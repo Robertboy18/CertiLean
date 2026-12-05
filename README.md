@@ -149,6 +149,13 @@ what to change for Lean 4.35. CompCert and its ports are for research use only, 
 repository comes with no warranty, and I take no responsibility for how it's used. I'm just trying to verify the
 compiler :)
 
+## How it compares
+
+[docs/COMPARISON.md](docs/COMPARISON.md) puts CertiLean next to MetaRocq and CertiRocq on the Rocq side, and next to
+[LeanExe](https://github.com/exaspec/leanexe), a verified compiler for a first-order subset of Lean, with a diagram of
+each pipeline. Those are verified compilers, proved once for every program they accept. CertiLean is a verified
+checker for the code Lean's own compiler emits.
+
 ## Building and checking
 
 The toolchain is the one in `lean-toolchain` (Lean 4.35.0), which elan picks up.
