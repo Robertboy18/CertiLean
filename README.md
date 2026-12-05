@@ -179,6 +179,12 @@ Two more checks need a CompCert 3.18 tree. `audit/compcert` holds Rocq lemmas ab
 Lean models of those functions, of the ground statics and of the object layouts
 ([audit/fixtures/README.md](audit/fixtures/README.md)).
 
+## Contributing
+
+[docs/ROADMAP.md](docs/ROADMAP.md) lists the open work in four tracks, each item with a check that says it's done,
+and a few good first tasks. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules, and [AGENTS.md](AGENTS.md) the same
+rules for coding agents, which are very welcome here.
+
 ## AI usage
 
 CertiLean was built with heavy use of LLM coding agents, directed by me. Every proof of the library and of the
