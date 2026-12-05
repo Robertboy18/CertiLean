@@ -19,10 +19,14 @@
 <p class="page-sub">Build the library, check its axioms, and run the checker on a module of your own.</p>
 <h2>Building and checking</h2>
 <p>The toolchain is the one in <code>lean-toolchain</code> (Lean 4.35.0), which elan picks up.</p>
-<div class="code"><div class="pre-label">bash</div><pre><code>lake build                       # the library
-lake test                        # the regression tests (LeanCodegenTest)
-lake env lean audit/Axioms.lean  # the axiom audit: only propext, Classical.choice and Quot.sound
-lake exe certify &lt;Module&gt;        # a verdict and the theorems for each function of &lt;Module&gt;</code></pre></div>
+<div class="code"><div class="pre-label">bash</div><pre><code># the library
+lake build
+# the regression tests (LeanCodegenTest)
+lake test
+# the axiom audit: only propext, Classical.choice and Quot.sound
+lake env lean audit/Axioms.lean
+# a verdict and the theorems for each function of &lt;Module&gt;
+lake exe certify &lt;Module&gt;</code></pre></div>
 <p><code>lake exe certify --json &lt;Module&gt;</code> prints the report as JSON. With <code>--strict</code> it exits with 1 when a function isn't certified or the trust policy names anything beyond the three axioms. The Lean library itself is still called <code>LeanCodegen</code> (<code>import LeanCodegen</code>); the name will follow the project in a later release.</p>
 <h2>The CertiLean package and the Rocq bridge</h2>
 <p>The CertiLean package builds on its own, against this library and a copy of CompCert4Lean (<a href="https://github.com/Robertboy18/CertiLean/blob/main/CertiLean/README.md"><code>CertiLean/README.md</code></a>). CompCert4Lean isn't part of the repository: get it from <a href="https://github.com/fanlong/compcert4lean">its authors</a>, and <a href="https://github.com/Robertboy18/CertiLean/blob/main/CertiLean/PORTING.md"><code>CertiLean/PORTING.md</code></a> says what to change for Lean 4.35. The Rocq bridge has its own instructions in <a href="https://github.com/Robertboy18/CertiLean/blob/main/audit/bridge/README.md"><code>audit/bridge/README.md</code></a>.</p>

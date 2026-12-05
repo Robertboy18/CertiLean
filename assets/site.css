@@ -45,15 +45,14 @@ p { margin: 0 0 1em; }
 .btn.primary { background: var(--accent); color: #fff; }
 .btn.primary:hover { background: var(--accent-strong); color: #fff; }
 code { font-family: var(--code); font-size: 0.88em; background: #eef3f0; padding: 0.08em 0.32em; border-radius: 4px; }
-.code { margin: 1.1em calc(-1 * min(90px, max(0px, (100vw - 780px) / 2))) 1.3em; border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); overflow: hidden; }
+.code { margin: 1.1em 0 1.3em; border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); overflow: hidden; }
 .code .pre-label { font-size: 12.5px; color: var(--muted); padding: 7px 14px 0; letter-spacing: 0.02em; }
-pre { margin: 0; padding: 12px 16px 14px; overflow-x: auto; font: 14px/1.55 var(--code); }
+pre { margin: 0; padding: 12px 16px 14px; overflow-x: auto; font: 13.5px/1.55 var(--code); white-space: pre-wrap; overflow-wrap: break-word; }
 pre code { background: none; padding: 0; font-size: inherit; }
 .kw { color: var(--accent); font-weight: 600; }
 .cm { color: var(--faint); font-style: italic; }
 .nu { color: #9a5b13; }
 .fig { margin: 2em 0 2.2em; }
-.fig.wide { margin-left: calc(-1 * min(100px, max(0px, (100vw - 780px) / 2))); margin-right: calc(-1 * min(100px, max(0px, (100vw - 780px) / 2))); }
 .fig img, .fig svg { display: block; width: 100%; height: auto; }
 .scroll { overflow-x: auto; }
 .fig img { border: 1px solid var(--rule); border-radius: 12px; }
@@ -94,7 +93,7 @@ table.t td.n { font-variant-numeric: tabular-nums; white-space: nowrap; font-wei
 .note { border-left: 3px solid var(--open); background: var(--open-soft); padding: 11px 16px; border-radius: 0 10px 10px 0; margin: 1.3em 0; font-size: 15.5px; }
 .note p:last-child { margin-bottom: 0; }
 /* tabs, CSS only: the first panel shows unless another tab is chosen */
-.tabs { margin: 1.2em calc(-1 * min(90px, max(0px, (100vw - 780px) / 2))) 1.4em; }
+.tabs { margin: 1.2em 0 1.4em; }
 .tabs > input { position: absolute; opacity: 0; pointer-events: none; }
 .tabs .labels { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: -1px; }
 .tabs .labels label { cursor: pointer; font-size: 14.5px; padding: 7px 14px; border: 1px solid var(--rule); border-bottom: 0;
@@ -136,9 +135,7 @@ footer.site a { color: var(--muted); }
   .hero h1 { font-size: 36px; }
   .stats { grid-template-columns: repeat(2, 1fr); }
   .cards { grid-template-columns: 1fr; }
-  .fig.wide { margin-left: 0; margin-right: 0; }
-  .code, .tabs { margin-left: 0; margin-right: 0; }
   nav.top { overflow-x: auto; max-width: 100%; }
-  .scroll svg { min-width: 760px; }
+  .scroll svg { min-width: 640px; }
   .hero { padding-top: 28px; }
 }
