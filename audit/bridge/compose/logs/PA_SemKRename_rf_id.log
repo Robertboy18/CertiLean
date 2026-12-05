@@ -1,0 +1,5 @@
+SemKRename.rf_id
+     : forall g : AST.ident -> AST.ident,
+       (forall x : AST.ident, g x = x) ->
+       forall f : Clight.function, Globals.rf g f = f
+Closed under the global context

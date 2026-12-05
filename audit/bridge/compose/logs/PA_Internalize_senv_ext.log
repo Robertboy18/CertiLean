@@ -1,0 +1,9 @@
+Internalize.senv_ext
+     : forall s1 s2 : Globalenvs.Senv.t,
+       Globalenvs.Senv.equiv s1 s2 ->
+       Globalenvs.Senv.nextblock s2 = Globalenvs.Senv.nextblock s1 -> s2 = s1
+Axioms:
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

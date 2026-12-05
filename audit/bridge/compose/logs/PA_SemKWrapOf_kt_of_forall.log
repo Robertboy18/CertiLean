@@ -1,0 +1,10 @@
+SemKWrapOf.kt_of_forall
+     : forall (P : Internalize.contract -> Prop)
+         (h : list (AST.ident * String.string * Internalize.contract)),
+       ListDef.Forall
+         (fun e : AST.ident * String.string * Internalize.contract =>
+          P (snd e))
+         h ->
+       forall (ef : AST.external_function) (K : Internalize.contract),
+       SemK.kt_of h ef = Some K -> P K
+Closed under the global context

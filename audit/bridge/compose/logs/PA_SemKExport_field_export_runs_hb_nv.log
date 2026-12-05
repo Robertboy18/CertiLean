@@ -1,0 +1,117 @@
+SemKExport.field_export_runs_hb_nv
+     : SemKFront.kt_external (SemK.kt_of SemKWrapOf.wrapof_hb) /\
+       SemKWrapOf.kt_inject (SemK.kt_of SemKWrapOf.wrapof_hb) /\
+       SemKRename.kt_silent (SemK.kt_of SemKWrapOf.wrapof_hb) /\
+       SemKFront.field_contracts (SemK.kt_of SemKWrapOf.wrapof_hb) /\
+       (forall ef : AST.external_function,
+        List.In ef FrontendTable.wrapof_A ->
+        SemK.kt_of SemKWrapOf.wrapof_hb ef = None ->
+        List.In ef (ListDef.map fst nil)) /\
+       (forall cq : Clight.program,
+        Program.program_of_lean
+          (SemKExport.L.LeanCodegen_EmitC_EntryPointClight_zeroParameterProgram
+             SemKExport.L.BridgeWrapOf_wrapOfInput
+             SemKExport.L.BridgeShortPath_entryIdentifier
+             (SemKExport.L.BridgeWrapOf_wrapOfFieldMain
+                (Expr.uint32_to_lean
+                   (Integers.Int.repr
+                      (BinInt.Z.pos (BinNums.xI (BinNums.xI BinNums.xH))))))) =
+        Errors.OK cq ->
+        BridgeCheck.bridge_check cq SemKFront.wrapof_field_adm = true /\
+        List.forallb ContractEntry.globdef_not_volatile (Ctypes.prog_defs cq) =
+        true /\
+        SemKMain.kt_none_b (SemK.kt_of SemKWrapOf.wrapof_hb)
+          (SemKChain.reach_builtins cq) =
+        true /\
+        TransportCheck.chain_adm_b FrontendTable.wrapof_A
+          FrontendCompare.globdef_b cq FrontendTable.wrapof_all =
+        true /\
+        ListDef.Forall
+          (Transport.row_ok
+             (TransportCheck.with_types cq FrontendTable.wrapof_all)
+             (TransportCheck.mid
+                (TransportCheck.with_types cq FrontendTable.wrapof_all)
+                FrontendTable.wrapof_all))
+          nil /\
+        (FieldMain.field_call_adm_b FrontendTable.wrapof_A
+           FrontendCompare.globdef_b
+           (FrontendCompare.export_renaming NamesWrapOfWrap.names
+              ExportWrapOfWrap.__884)
+           (FrontendCompare.export_renaming NamesWrapOfWrap.names
+              ExportWrapOfWrap._lean_ctor_get)
+           (FrontendCompare.export_renaming NamesWrapOfWrap.names
+              ExportWrapOfWrap._lean_unbox)
+           (TransportCheck.main_swap
+              (TransportCheck.with_types cq FrontendTable.wrapof_all)
+              FrontendTable.wrapof_all)
+           FrontendTable.wrapof_all &&
+         SemKMain.kt_none_b (SemK.kt_of SemKWrapOf.wrapof_hb)
+           (SemKMain.prog_builtins
+              (TransportCheck.main_swap
+                 (TransportCheck.with_types cq FrontendTable.wrapof_all)
+                 FrontendTable.wrapof_all)))%bool =
+        true /\
+        ListDef.Forall
+          (Transport.row_ok
+             (TransportCheck.main_swap
+                (TransportCheck.with_types cq FrontendTable.wrapof_all)
+                FrontendTable.wrapof_all)
+             FrontendTable.wrapof_all)
+          nil) /\
+       SemKMain.get_ext_K (SemK.kt_of SemKWrapOf.wrapof_hb)
+         (Clight.globalenv FrontendTable.wrapof_all)
+         (FrontendCompare.export_renaming NamesWrapOfWrap.names
+            ExportWrapOfWrap._lean_ctor_get)
+         (FrontendCompare.export_renaming NamesWrapOfWrap.names
+            ExportWrapOfWrap.__884) /\
+       SemKMain.unbox_ext_K (SemK.kt_of SemKWrapOf.wrapof_hb)
+         (Clight.globalenv FrontendTable.wrapof_all)
+         (FrontendCompare.export_renaming NamesWrapOfWrap.names
+            ExportWrapOfWrap._lean_unbox)
+         (FrontendCompare.export_renaming NamesWrapOfWrap.names
+            ExportWrapOfWrap.__884) /\
+       Tags.check_tags (FrontendTable.export_pairs NamesWrapOfWrap.names)
+         FrontendTable.wrapof_all FrontendTable.wrapof_rn =
+       true /\
+       Globals.check_rn (FrontendTable.export_pairs NamesWrapOfWrap.names)
+         FrontendTable.wrapof_rn FrontendTable.wrapof_q1 =
+       true /\
+       BridgeCheck.bridge_check FrontendTable.wrapof_rn
+         (SemKRename.kt_adm (SemK.kt_of SemKWrapOf.wrapof_h)) =
+       true /\
+       (forall (ef : AST.external_function) (tys : list Ctypes.type)
+          (ty : Ctypes.type) (cc : AST.calling_convention),
+        SemKRename.kt_adm (SemK.kt_of SemKWrapOf.wrapof_h) ef tys ty cc =
+        true -> SemK.kt_of SemKWrapOf.wrapof_hb ef <> None)
+Axioms:
+Lean.eq_inst1 relies on definitional UIP.
+Lean.eq relies on definitional UIP.
+ImportStep.True relies on definitional UIP.
+SemKRename.L.HEq_inst1 relies on definitional UIP.
+SemKExport.L.HEq_inst1 relies on definitional UIP.
+SemKChain.L.HEq_inst1 relies on definitional UIP.
+Offsets.L.HEq_inst1 relies on definitional UIP.
+Memory.L.HEq_inst1 relies on definitional UIP.
+Layout.L.HEq_inst1 relies on definitional UIP.
+KeepOpt.L.HEq_inst1 relies on definitional UIP.
+ImportStep.HEq_inst1 relies on definitional UIP.
+ImportStep.WellFounded_intro relies on an unsafe hierarchy.
+ImportStep.Iff_intro relies on an unsafe hierarchy.
+ImportStep.Acc_intro relies on an unsafe hierarchy.
+ImportStep.WellFounded relies on an unsafe hierarchy.
+ImportStep.Iff relies on an unsafe hierarchy.
+ImportStep.Acc relies on an unsafe hierarchy.
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+ImportStep.propext : forall a b : SProp, ImportStep.Iff a b -> Lean.eq a b
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

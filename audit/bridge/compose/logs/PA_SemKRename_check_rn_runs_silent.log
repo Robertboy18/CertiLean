@@ -1,0 +1,29 @@
+SemKRename.check_rn_runs_silent
+     : forall (KT : SemK.ktable) (m : list (AST.ident * AST.ident))
+         (p tp : Clight.program) (R : BridgeCheck.external_check),
+       SemKRename.kt_silent KT ->
+       Globals.check_rn m p tp = true ->
+       BridgeCheck.bridge_check p R = true ->
+       (forall (ef : AST.external_function) (tys : list Ctypes.type)
+          (ty : Ctypes.type) (cc : AST.calling_convention),
+        R ef tys ty cc = true -> KT ef <> None) ->
+       forall (t : Events.trace) (r : Integers.Int.int),
+       BackendCertificateSemantics.lean_terminates
+         (SemK.sem_K KT Clight.function_entry1 p) t r ->
+       BackendCertificateSemantics.lean_terminates
+         (SemK.sem_K KT Clight.function_entry1 tp)
+         (Globals.rtr (Temps.sw_app (Temps.sw_build m nil)) t) r
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

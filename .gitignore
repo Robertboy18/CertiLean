@@ -1,0 +1,15 @@
+/.lake
+/build
+# ClightAt.v is generated (audit/bridge/certify/params/clightat.py) into build/, never tracked
+/audit/bridge/certify/params/ClightAt.v
+*.olean
+*.ilean
+*.vo
+*.vok
+*.vos
+*.glob
+.*.aux
+/audit/fixtures/*.o
+/audit/fixtures/*.cm
+__pycache__/
+*.pyc

@@ -1,0 +1,533 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import LeanCodegen.Runtime.Header.Nat
+import LeanCodegen.Tactic.ListEntries
+
+/-!
+# The runtime header boundary
+
+The reconstructed `lean.h` as part of the complete generated program: the internal
+`lean_box` helper, and the boundary that closes module initialization and the
+process entry point over the runtime names they use.
+-/
+
+/-!
+## Lean runtime boundary for complete generated Clight programs
+
+This module closes the generated program over the Lean 4.35.0 runtime names
+used by module initialization and the process entry point. `lean_box` and
+`lean_io_result_mk_ok` use their independently reconstructed header bodies.
+The remaining operations are named external semantic boundaries with the
+exact types used by the generated calls.
+-/
+
+namespace LeanCodegen.EmitC.RuntimeHeaderClight
+
+open LeanCodegen.CompCert.V318
+open LeanCodegen.EmitC
+
+export LeanCodegen.EmitC.ToClight (Result)
+
+export LeanCodegen.EmitC.ScalarClight (boolType signedIntType uint8Type uint16Type uint64Type
+  float32Type float64Type)
+export LeanCodegen.EmitC.InitializationHeaderClight (uint32Type objectPointerType
+  objectSetParameters)
+
+def voidPointerType : Clight.CType :=
+  .pointer .void Clight.noAttr
+
+def charType (context : ToClight.Context) : Clight.CType :=
+  .int .i8 (ToClight.ofSignedness context.target.charSignedness)
+    Clight.noAttr
+
+def charPointerType (context : ToClight.Context) : Clight.CType :=
+  .pointer (charType context) Clight.noAttr
+
+def argumentVectorType (context : ToClight.Context) : Clight.CType :=
+  .pointer (charPointerType context) Clight.noAttr
+
+def runMainFunctionType (context : ToClight.Context) : Clight.CType :=
+  .function [signedIntType, argumentVectorType context]
+    (objectPointerType context) Clight.defaultCallingConvention
+
+def runMainPointerType (context : ToClight.Context) : Clight.CType :=
+  .pointer (runMainFunctionType context) Clight.noAttr
+
+structure ExternalSpec where
+  name : String
+  arguments : List Clight.CType
+  result : Clight.CType
+
+/--
+The pinned Lean 4.35.0 runtime header exposes fixed closure-application
+entry points for arities one through sixteen.
+-/
+def closureMaxArgs : Nat :=
+  16
+
+/-- External declaration of one fixed-arity closure application. -/
+def closureApplySmallSpec
+    (context : ToClight.Context)
+    (arity : Nat) : ExternalSpec :=
+  {
+    name := "lean_apply_" ++ toString arity
+    arguments :=
+      List.replicate (arity + 1) (objectPointerType context)
+    result := objectPointerType context
+  }
+
+/--
+The sixteen fixed-arity declarations in pinned-header order: `closureApplySmallSpec context arity`
+for the arities `1` to `closureMaxArgs`. The list is the literal that `entries%` generates from that
+map when this definition is elaborated, with the names `"lean_apply_1"` to `"lean_apply_16"` as
+string literals and the argument lists as list literals, so evaluating it builds no name.
+`closureApplySmallSpecs_eq_map` is the equation with the map, by `rfl`.
+-/
+def closureApplySmallSpecs
+    (context : ToClight.Context) : List ExternalSpec :=
+  entries% ((List.range closureMaxArgs).map fun offset =>
+    closureApplySmallSpec context (offset + 1))
+
+/-- `closureApplySmallSpecs` is `closureApplySmallSpec` mapped over the arities `1` to
+`closureMaxArgs`. -/
+theorem closureApplySmallSpecs_eq_map
+    (context : ToClight.Context) :
+    closureApplySmallSpecs context =
+      (List.range closureMaxArgs).map fun offset =>
+        closureApplySmallSpec context (offset + 1) :=
+  rfl
+
+/-- External declaration of the array-taking closure application. -/
+def closureApplyManySpec
+    (context : ToClight.Context) : ExternalSpec :=
+  {
+    name := "lean_apply_m"
+    arguments := [
+      objectPointerType context,
+      uint32Type,
+      .pointer (objectPointerType context) Clight.noAttr
+    ]
+    result := objectPointerType context
+  }
+
+/--
+Semantic-boundary declaration used for the pinned static-inline
+`lean_alloc_closure` helper.
+-/
+def closureAllocationSpec
+    (context : ToClight.Context) : ExternalSpec :=
+  {
+    name := "lean_alloc_closure"
+    arguments := [voidPointerType, uint32Type, uint32Type]
+    result := objectPointerType context
+  }
+
+/--
+Semantic-boundary declaration used for the pinned static-inline
+`lean_closure_set` helper.
+-/
+def closureSetSpec
+    (context : ToClight.Context) : ExternalSpec :=
+  {
+    name := "lean_closure_set"
+    arguments := [objectPointerType context, uint32Type,
+      objectPointerType context]
+    result := .void
+  }
+
+/--
+`lean_once_cell_t`: the structure of the composite the context names `lean_once_cell_t`
+(`OnceCellClight.type`), or `void` for a context that names none, on which every header build
+fails at `OnceCellClight.identifiers`.
+-/
+def onceCellType (context : ToClight.Context) : Clight.CType :=
+  match context.identifier OnceCellClight.typeName with
+  | some composite => .struct composite Clight.noAttr
+  | none => .void
+
+/--
+`lean_object *lean_obj_once_cold(lean_object **loc, lean_once_cell_t *tok,
+lean_object *(*init)(void))` (lean.h:3514), the cold path of the header body `lean_obj_once`
+(lean.h:3516-3521), defined in `object.cpp` of the runtime library. `lean_obj_once` calls it only
+when the state of `tok` is not 1, so a read of a warm once cell never calls it.
+-/
+def onceColdSpec (context : ToClight.Context) : ExternalSpec where
+  name := "lean_obj_once_cold"
+  arguments := [.pointer (objectPointerType context) Clight.noAttr,
+    .pointer (onceCellType context) Clight.noAttr,
+    .pointer (.function [] (objectPointerType context) Clight.defaultCallingConvention)
+      Clight.noAttr]
+  result := objectPointerType context
+
+/-- The Clight type of the slot of the scalar once read `kind` (`lean.h` lines 3523-3584):
+`uint8_t`, `uint16_t`, `uint32_t`, `uint64_t`, `size_t` of the context, `float` and `double`. -/
+def scalarOnceSlotType (context : ToClight.Context) :
+    OnceHeaderClight.ScalarOnceKind → Clight.CType
+  | .uint8 => uint8Type
+  | .uint16 => uint16Type
+  | .uint32 => uint32Type
+  | .uint64 => uint64Type
+  | .usize => InitializationHeaderClight.sizeType context
+  | .float32 => float32Type
+  | .float => float64Type
+
+/--
+The cold path of the scalar once read `kind` (`lean.h` lines 3523-3584), defined in `object.cpp`
+of the runtime library: for `kind = .uint8`, `uint8_t lean_uint8_once_cold(uint8_t *loc,
+lean_once_cell_t *tok, uint8_t (*init)(void))` (lean.h:3523), and likewise for `uint16_t`,
+`uint32_t`, `uint64_t`, `size_t`, `float` and `double` (`scalarOnceSlotType`; the cold paths
+`lean_float32_once_cold` and `lean_float_once_cold` of the `float` and `double` slots are at
+lean.h:3568 and lean.h:3577). The read `lean_uint8_once` and the others call it only when the
+state of `tok` is not 1, as `lean_obj_once` calls `onceColdSpec`.
+-/
+def scalarOnceColdSpec (context : ToClight.Context)
+    (kind : OnceHeaderClight.ScalarOnceKind) : ExternalSpec where
+  name := kind.onceColdName
+  arguments := [.pointer (scalarOnceSlotType context kind) Clight.noAttr,
+    .pointer (onceCellType context) Clight.noAttr,
+    .pointer (.function [] (scalarOnceSlotType context kind) Clight.defaultCallingConvention)
+      Clight.noAttr]
+  result := scalarOnceSlotType context kind
+
+def externalSpecs (context : ToClight.Context) :
+    List ExternalSpec :=
+  let object := objectPointerType context
+  let size := InitializationHeaderClight.sizeType context
+  [
+    ⟨"lean_internal_panic_unreachable", [], .void⟩,
+    ⟨"lean_io_result_is_error", [object], boolType⟩,
+    ⟨"lean_inc", [object], .void⟩,
+    ⟨"lean_inc_ref", [object], .void⟩,
+    ⟨"lean_inc_n", [object, size], .void⟩,
+    ⟨"lean_inc_ref_n", [object, size], .void⟩,
+    ⟨"lean_dec", [object], .void⟩,
+    ⟨"lean_dec_ref", [object], .void⟩,
+    ⟨"lean_dec_ref_known", [object, uint32Type], .void⟩,
+    ⟨"lean_del_object", [object], .void⟩,
+    ⟨"lean_ctor_set_tag", [object, uint8Type], .void⟩,
+    ⟨"lean_ctor_set_usize", [object, uint32Type, size], .void⟩,
+    ⟨"lean_ctor_set_float", [object, uint32Type, float64Type], .void⟩,
+    ⟨"lean_ctor_set_float32", [object, uint32Type, float32Type], .void⟩,
+    ⟨"lean_ctor_set_uint8", [object, uint32Type, uint8Type], .void⟩,
+    ⟨"lean_ctor_set_uint16", [object, uint32Type, uint16Type], .void⟩,
+    ⟨"lean_ctor_set_uint32", [object, uint32Type, uint32Type], .void⟩,
+    ⟨"lean_ctor_set_uint64", [object, uint32Type, uint64Type], .void⟩,
+    ⟨"lean_box_uint32", [uint32Type], object⟩,
+    ⟨"lean_box_uint64", [uint64Type], object⟩,
+    ⟨"lean_box_usize", [size], object⟩,
+    ⟨"lean_box_float", [float64Type], object⟩,
+    ⟨"lean_box_float32", [float32Type], object⟩,
+    ⟨"lean_unbox", [object], size⟩,
+    ⟨"lean_unbox_uint32", [object], uint32Type⟩,
+    ⟨"lean_unbox_uint64", [object], uint64Type⟩,
+    ⟨"lean_unbox_usize", [object], size⟩,
+    ⟨"lean_unbox_float", [object], float64Type⟩,
+    ⟨"lean_unbox_float32", [object], float32Type⟩,
+    ⟨"lean_mark_persistent", [object], .void⟩,
+    ⟨"lean_mk_string_unchecked",
+      [charPointerType context, size, size], object⟩,
+    ⟨"lean_mk_string", [charPointerType context], object⟩,
+    ⟨"lean_cstr_to_nat", [charPointerType context], object⟩,
+    ⟨"lean_big_usize_to_nat", [size], object⟩,
+    ⟨"lean_io_mark_end_initialization", [], .void⟩,
+    ⟨"lean_io_result_is_ok", [object], boolType⟩,
+    ⟨"lean_init_task_manager", [], .void⟩,
+    ⟨"lean_run_main",
+      [runMainPointerType context, signedIntType,
+        argumentVectorType context],
+      object⟩,
+    ⟨"lean_finalize_task_manager", [], .void⟩,
+    ⟨"lean_io_result_get_value", [object], object⟩,
+    ⟨"lean_io_result_show_error", [object], .void⟩
+  ] ++ closureApplySmallSpecs context ++
+    [closureApplyManySpec context, closureAllocationSpec context,
+      closureSetSpec context, onceColdSpec context] ++
+    OnceHeaderClight.ScalarOnceKind.all.map (scalarOnceColdSpec context)
+
+def importedInitializationSpec
+    (context : ToClight.Context)
+    (name : String) : ExternalSpec :=
+  {
+    name
+    arguments := [uint8Type]
+    result := objectPointerType context
+  }
+
+section ByteComparisons
+
+attribute [local instance high] Utf8.decEq
+
+/--
+The external declarations of the imported initialization functions, each name once, in the order of its first
+occurrence, the duplicates found by comparing the bytes of the names. Every runtime header appends it to its own
+external declarations (`externalSpecsWithInitializers`); `importedInitializationSpecs_eq` is its form with the
+default string equality.
+-/
+def importedInitializationSpecs
+    (context : ToClight.Context)
+    (importedInitializationFunctions : List String) :
+    List ExternalSpec :=
+  importedInitializationFunctions.eraseDups.map (importedInitializationSpec context)
+
+end ByteComparisons
+
+/-- `importedInitializationSpecs` with the default string equality: its duplicate removal by bytes is
+`List.eraseDups`. -/
+theorem importedInitializationSpecs_eq
+    (context : ToClight.Context)
+    (importedInitializationFunctions : List String) :
+    importedInitializationSpecs context importedInitializationFunctions =
+      importedInitializationFunctions.eraseDups.map (importedInitializationSpec context) := by
+  rw [importedInitializationSpecs, Utf8.beq_eq]
+
+/-- `externalSpecs` followed by the imported initialization functions (`importedInitializationSpecs`). -/
+def externalSpecsWithInitializers
+    (context : ToClight.Context)
+    (importedInitializationFunctions : List String) :
+    List ExternalSpec :=
+  externalSpecs context ++ importedInitializationSpecs context importedInitializationFunctions
+
+/-- `externalSpecsWithInitializers` with the default string equality: its duplicate removal by bytes is
+`List.eraseDups`. -/
+theorem externalSpecsWithInitializers_eq
+    (context : ToClight.Context)
+    (importedInitializationFunctions : List String) :
+    externalSpecsWithInitializers context importedInitializationFunctions =
+      externalSpecs context ++
+        importedInitializationFunctions.eraseDups.map
+          (importedInitializationSpec context) := by
+  rw [externalSpecsWithInitializers, importedInitializationSpecs_eq]
+
+def externalFundef
+    (context : ToClight.Context)
+    (specification : ExternalSpec) : Clight.Fundef :=
+  let convention := Clight.defaultCallingConvention
+  let signature :=
+    ToClight.externalSignature specification.arguments
+      specification.result convention
+  .external
+    (ToClight.externalFunction context specification.name signature)
+    specification.arguments specification.result convention
+
+set_option backward.match.sparseCases false in
+def lowerExternal
+    (context : ToClight.Context)
+    (specification : ExternalSpec) :
+    Result (Clight.Ident × Clight.GlobDef) := do
+  let some identifier := context.identifier specification.name
+    | throw (.missingIdentifier specification.name)
+  pure (identifier,
+    .function (externalFundef context specification))
+
+/--
+One successful `mapM` retains the exact lowered declaration of every member
+of its input specification list.
+-/
+theorem lowerExternal_mem_of_mapM
+    (context : ToClight.Context)
+    {specifications : List ExternalSpec}
+    {definitions : List (Clight.Ident × Clight.GlobDef)}
+    {specification : ExternalSpec}
+    (member : specification ∈ specifications)
+    (lowered :
+      specifications.mapM (lowerExternal context) =
+        .ok definitions) :
+    ∃ identifier,
+      context.identifier specification.name = some identifier ∧
+        (identifier, .function (externalFundef context specification)) ∈
+          definitions := by
+  induction specifications generalizing definitions with
+  | nil =>
+      simp at member
+  | cons head tail inductionHypothesis =>
+      lowering_cases lowered with headDefinition tailDefinitions
+      subst lowered
+      simp only [List.mem_cons] at member
+      rcases member with head_eq | tailMember
+      · subst specification
+        lowering_cases hheadDefinition [lowerExternal] with identifier
+        subst hheadDefinition
+        exact ⟨identifier, hidentifier, by simp⟩
+      · obtain ⟨identifier, identifier_eq, definitionMember⟩ :=
+          inductionHypothesis tailMember htailDefinitions
+        exact
+          ⟨identifier, identifier_eq,
+            List.mem_cons_of_mem headDefinition definitionMember⟩
+
+def build
+    (context : ToClight.Context)
+    (importedInitializationFunctions : List String) :
+    Result Program.HeaderBoundary := do
+  let onceCellIds ← OnceCellClight.identifiers context
+  let ids ← identifiers context
+  let literalIds ← LiteralInlineClight.identifiers context
+  let externalDefinitions ←
+    (externalSpecsWithInitializers
+      context importedInitializationFunctions).mapM
+        (lowerExternal context)
+  let definitions := [
+    (ids.box,
+      .function (.internal
+        (InitializationHeaderClight.boxFunction context ids))),
+    (ids.mkOk,
+      .function (.internal
+        (InitializationHeaderClight.mkOkFunction context ids))),
+    (literalIds.usizeToNat,
+      .function (.internal
+        (LiteralInlineClight.usizeToNatFunction context ids literalIds))),
+    (literalIds.unsignedToNat,
+      .function (.internal
+        (LiteralInlineClight.unsignedToNatFunction context literalIds))),
+    (ids.allocCtor,
+      .function
+        (InitializationHeaderClight.allocCtorFundef context)),
+    (ids.ctorSet,
+      .function
+        (InitializationHeaderClight.ctorSetFundef context))
+  ] ++ externalDefinitions
+  pure {
+    compositeTypes := [OnceCellClight.composite onceCellIds]
+    definitions
+    publicInDefinitionOrder :=
+      [ids.allocCtor, ids.ctorSet] ++
+        externalDefinitions.map Prod.fst
+  }
+
+/--
+Name resolution and header membership for one runtime external
+declaration.
+-/
+structure ExternalBoundaryCertificate
+    (context : ToClight.Context)
+    (header : Program.HeaderBoundary)
+    (specification : ExternalSpec) where
+  identifier : Clight.Ident
+  identifier_eq :
+    context.identifier specification.name = some identifier
+  member :
+    (identifier, .function (externalFundef context specification)) ∈
+      header.definitions
+
+/--
+Successful construction of the reconstructed runtime header supplies an
+exact certificate for every fixed external specification.
+-/
+theorem externalBoundaryCertificate_of_build
+    (context : ToClight.Context)
+    (importedInitializationFunctions : List String)
+    (header : Program.HeaderBoundary)
+    (specification : ExternalSpec)
+    (specificationMember :
+      specification ∈ externalSpecs context)
+    (built :
+      build context importedInitializationFunctions = .ok header) :
+    Nonempty
+      (ExternalBoundaryCertificate context header specification) := by
+  lowering_cases built [build] with _ _ _ externalDefinitions
+  subst built
+  have allMember :
+      specification ∈
+        externalSpecsWithInitializers
+          context importedInitializationFunctions := by
+    unfold externalSpecsWithInitializers
+    exact List.mem_append_left _ specificationMember
+  obtain ⟨identifier, identifier_eq, definitionMember⟩ :=
+    lowerExternal_mem_of_mapM
+      context allMember hexternalDefinitions
+  exact ⟨{
+    identifier
+    identifier_eq
+    member := List.mem_append_right _ definitionMember
+  }⟩
+
+end LeanCodegen.EmitC.RuntimeHeaderClight
+
+/-!
+## Internal boxing helper in the reconstructed Lean runtime header
+
+The pinned runtime header defines `lean_box` as an internal Clight function.
+This module isolates that exact program boundary from any instruction that
+happens to call it:
+
+* the resolved runtime-header identifier;
+* membership of the exact internal fundef;
+* agreement of the fundef and generated-call types;
+* reconstruction from a successful runtime-header build.
+
+Lowering and execution are handled by `Box` and `BoxExecution`.
+-/
+
+namespace LeanCodegen.EmitC.BoxHeaderClight
+
+open LeanCodegen.CompCert.V318
+open LeanCodegen.EmitC
+
+def boxName : String :=
+  "lean_box"
+
+abbrev Identifiers :=
+  InitializationHeaderClight.Identifiers
+
+def boxFunctionType
+    (context : ToClight.Context) : Clight.CType :=
+  InitializationHeaderClight.boxFunctionType context
+
+def boxFunction
+    (context : ToClight.Context)
+    (ids : Identifiers) : Clight.Function :=
+  InitializationHeaderClight.boxFunction context ids
+
+/-- Box-only view of the reconstructed runtime header. -/
+structure HeaderBoundaryCertificate
+    (context : ToClight.Context)
+    (header : Program.HeaderBoundary) : Type where
+  ids : Identifiers
+  initialization :
+    InitializationHeaderClight.HeaderBoundaryCertificate
+      context header ids
+
+namespace HeaderBoundaryCertificate
+
+def boxIdentifier
+    {context : ToClight.Context}
+    {header : Program.HeaderBoundary}
+    (certificate : HeaderBoundaryCertificate context header) :
+    Clight.Ident :=
+  certificate.ids.box
+
+theorem boxIdentifier_eq
+    {context : ToClight.Context}
+    {header : Program.HeaderBoundary}
+    (certificate : HeaderBoundaryCertificate context header) :
+    context.identifier boxName = some certificate.boxIdentifier := by
+  simpa [boxName, boxIdentifier] using
+    certificate.initialization.boxIdentifier_eq
+
+theorem boxMember
+    {context : ToClight.Context}
+    {header : Program.HeaderBoundary}
+    (certificate : HeaderBoundaryCertificate context header) :
+    (certificate.boxIdentifier,
+      .function (.internal (boxFunction context certificate.ids))) ∈
+        header.definitions := by
+  simpa [boxIdentifier, boxFunction] using
+    certificate.initialization.boxMember
+
+end HeaderBoundaryCertificate
+
+theorem boxFunction_type
+    (context : ToClight.Context)
+    (ids : Identifiers) :
+    ClightSemantics.functionType (boxFunction context ids) =
+      boxFunctionType context := by
+  rfl
+
+end LeanCodegen.EmitC.BoxHeaderClight
+
+/- Realized here, once, for the modules that use them (each would otherwise realize its own copy): the equation
+lemmas of the definitions below (`eq_<n>`, with the `else_eq` lemmas of their `_sparseCasesOn_<n>` definitions). -/
+attribute [local simp] LeanCodegen.EmitC.RuntimeHeaderClight.externalFundef

@@ -1,0 +1,14 @@
+HelperBodies.objs_offset
+     : forall (env : Ctypes.composite_env) (obj : BinNums.positive)
+         (hdr objs : AST.ident) (co : Ctypes.composite),
+       objs <> hdr ->
+       Maps.PTree.get obj env = Some co ->
+       Ctypes.co_sizeof co = LeanHeaderConstants.lean_object_size ->
+       Ctypes.field_offset env objs
+         (Ctypes.Member_plain hdr (Ctypes.Tstruct obj Ctypes.noattr)
+          :: Ctypes.Member_plain objs
+               (Ctypesdefs.tarray (HelperBodies.tobj obj) BinNums.Z0)
+             :: nil)%list =
+       Errors.OK
+         (LeanHeaderConstants.lean_ctor_object_m_objs_offset, Ctypes.Full)
+Closed under the global context

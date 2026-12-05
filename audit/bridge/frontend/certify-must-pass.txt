@@ -1,0 +1,23 @@
+# The rows of CERT's entry table (audit/bridge/certify/entries.txt) that `c5.sh --table` must
+# cover in fail mode, one `<Lean module> <function>` per line as in that table.  A certify row
+# joins this list once it checks in fail mode, and stays: a row that once passed must keep
+# passing.  The rows of the generated table audit/bridge/frontend/entries.txt
+# are must-pass without being listed.  The rows covered by `c5.sh --table`
+# in fail mode at the certify block's bridge (compose/run.sh), by row number: #1 #2 #3 #4 #5 #6 #7 #8 #9 #10 #11 #12 #13 #14.
+# Row 15 is covered in fail mode by `c5.sh --table` of a rows.sh batch over
+# the 15 default requests (`16 rows, 1 must-pass; covered 16`).
+LeanCodegen.EndToEnd.ToneOf.Source LeanCodegen.EndToEnd.ToneOf.tone
+LeanCodegen.EndToEnd.Examples.Cases LeanCodegen.EndToEnd.Examples.classify
+LeanCodegen.EndToEnd.Examples LeanCodegen.EndToEnd.Examples.answer
+LeanCodegen.EndToEnd.Examples LeanCodegen.EndToEnd.Examples.addOne
+LeanCodegen.EndToEnd.Examples LeanCodegen.EndToEnd.Examples.identity
+Init.System.Uri System.Uri.UriEscape.letterA
+Init.System.Uri System.Uri.UriEscape.letterF
+Init.System.Uri System.Uri.UriEscape.lettera
+Init.System.Uri System.Uri.UriEscape.letterf
+Init.System.Uri System.Uri.UriEscape.nine
+Init.System.Uri System.Uri.UriEscape.zero
+Init.System.FilePath System.FilePath.extSeparator
+Std.Time.Zoned.Database.Basic Std.Time.TimeZone.convertUt
+Std.Time.Zoned.Database.Basic Std.Time.TimeZone.convertWall
+LeanCodegenTest.Codegen.Calls LeanCodegenTest.Codegen.Calls.usePick

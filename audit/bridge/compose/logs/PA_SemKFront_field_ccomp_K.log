@@ -1,0 +1,47 @@
+SemKFront.field_ccomp_K
+     : forall (KT : SemK.ktable)
+         (i : SemKFront.L.LeanCodegen_CompCert_V318_Clight_ProgramInput)
+         (x : SemKFront.L.LeanCodegen_CompCert_V318_Clight_Ident)
+         (main : SemKFront.L.LeanCodegen_CompCert_V318_Clight_Function)
+         (inits : list String.string)
+         (init_run : Values.val ->
+                     Memory.Mem.mem -> Memory.Mem.mem -> Values.val -> Prop)
+         (mark_run : Memory.Mem.mem -> Values.val -> Memory.Mem.mem -> Prop)
+         (io_error : Memory.Mem.mem -> Values.val -> Prop)
+         (sem : String.string -> AST.signature -> Events.extcall_sem)
+         (cq : Clight.program),
+       SemKFront.kt_external KT ->
+       SemKWrapOf.kt_inject KT ->
+       SemKFront.field_contracts KT ->
+       SetterInject.es_inject Events.external_functions_sem ->
+       SetterInject.es_inject Events.inline_assembly_sem ->
+       Program.program_of_lean
+         (SemKFront.L.LeanCodegen_EmitC_EntryPointClight_zeroParameterProgram
+            i x main) =
+       Errors.OK cq ->
+       BridgeCheck.bridge_check cq SemKFront.wrapof_field_adm = true ->
+       List.forallb ContractEntry.globdef_not_volatile (Ctypes.prog_defs cq) =
+       true ->
+       SemKLean.lean_ccomp_K i x main
+         (HelperAlloc.record_table inits init_run mark_run io_error sem) KT
+         cq
+Axioms:
+Lean.eq_inst1 relies on definitional UIP.
+Lean.eq relies on definitional UIP.
+ImportStep.True relies on definitional UIP.
+SemKLean.L.HEq_inst1 relies on definitional UIP.
+SemKFront.L.HEq_inst1 relies on definitional UIP.
+ImportStep.HEq_inst1 relies on definitional UIP.
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

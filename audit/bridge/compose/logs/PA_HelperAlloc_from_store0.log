@@ -1,0 +1,7 @@
+HelperAlloc.from_store0
+     : forall (chunk : AST.memory_chunk) (ma : Memory.Mem.mem)
+         (b : Values.block) (ofs : BinNums.Z) (v : Values.val)
+         (m : Memory.Mem.mem),
+       Memory.Mem.store chunk ma b ofs v = Some m ->
+       HelperAlloc.from_stores ma b m
+Closed under the global context

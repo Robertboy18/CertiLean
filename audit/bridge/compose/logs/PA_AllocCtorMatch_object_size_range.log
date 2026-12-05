@@ -1,0 +1,10 @@
+AllocCtorMatch.object_size_range
+     : forall z : BinNums.Z,
+       BinInt.Z.le BinNums.Z0 z ->
+       (BinInt.Z.le z (LeanRuntimeContracts.object_size z) /\
+        BinInt.Z.le (LeanRuntimeContracts.object_size z)
+          (BinInt.Z.add z (BinInt.Z.pos (BinNums.xI (BinNums.xI BinNums.xH))))) /\
+       BinInt.Z.modulo (LeanRuntimeContracts.object_size z)
+         (BinInt.Z.pos (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH)))) =
+       BinNums.Z0
+Closed under the global context

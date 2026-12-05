@@ -1,0 +1,27 @@
+FieldWord.byte_addr_eval
+     : forall (ge : Clight.genv) (e : Clight.env)
+         (le : Maps.PTree.tree Values.val) (m : Memory.Mem.mem)
+         (t : BinNums.positive) (ty : Ctypes.type) 
+         (sg : Ctypes.signedness) (k : Integers.Int.int) 
+         (b : Values.block) (o : Integers.Ptrofs.int),
+       Maps.PTree.get t le = Some (Values.Vptr b o) ->
+       Cop.classify_cast ty
+         (Ctypes.Tpointer (Ctypes.Tint Ctypes.I8 sg Ctypes.noattr)
+            Ctypes.noattr) =
+       Cop.cast_case_pointer ->
+       Clight.eval_expr ge e le m (FieldWord.byte_addr t ty sg k)
+         (Values.Vptr b
+            (Integers.Ptrofs.add o
+               (Integers.Ptrofs.mul
+                  (Integers.Ptrofs.repr (BinInt.Z.pos BinNums.xH))
+                  (Integers.Ptrofs.of_ints k))))
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

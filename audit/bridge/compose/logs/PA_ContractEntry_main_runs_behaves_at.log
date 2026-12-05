@@ -1,0 +1,154 @@
+ContractEntry.main_runs_behaves_at
+     : forall
+         (i : ContractEntry.L.LeanCodegen_CompCert_V318_Clight_ProgramInput)
+         (x : ContractEntry.L.LeanCodegen_CompCert_V318_Clight_Ident)
+         (main : ContractEntry.L.LeanCodegen_CompCert_V318_Clight_Function)
+         (w : ContractEntry.L.UInt32)
+         (R : AST.external_function ->
+              list Ctypes.type ->
+              Ctypes.type -> AST.calling_convention -> bool)
+         (T : ContractEntry.contract_table),
+       (exists ce : Ctypes.composite_env,
+          Ctypes.build_composite_env
+            (Stmt.list_of_lean Program.composite_of_lean
+               (ContractEntry.L.LeanCodegen_CompCert_V318_Clight_ProgramInput_compositeTypes
+                  i)) =
+          Errors.OK ce) ->
+       (forall (ef : AST.external_function) (tys : list Ctypes.type)
+          (ty : Ctypes.type) (cc : AST.calling_convention),
+        R ef tys ty cc = true -> ContractEntry.table_allows T ef) ->
+       (forall cq : Clight.program,
+        Program.program_of_lean
+          (ContractEntry.L.LeanCodegen_EmitC_EntryPointClight_zeroParameterProgram
+             i x main) =
+        Errors.OK cq -> BridgeCheck.bridge_check cq R = true) ->
+       (forall cq : Clight.program,
+        Program.program_of_lean
+          (ContractEntry.L.LeanCodegen_EmitC_EntryPointClight_zeroParameterProgram
+             i x main) =
+        Errors.OK cq ->
+        EvalExpr.Box
+          (ContractEntry.L.BridgeGeneralEntry_MainRunsAt i x main w
+             (ContractEntry.contract_runtime T
+                (Globalenvs.Genv.to_senv
+                   (Clight.genv_genv (Clight.globalenv cq)))))) ->
+       exists cq : Clight.program,
+         Program.program_of_lean
+           (ContractEntry.L.LeanCodegen_EmitC_EntryPointClight_zeroParameterProgram
+              i x main) =
+         Errors.OK cq /\
+         (forall tp : Asm.program,
+          BackendCertificateSemantics.lean_forward_simulation
+            (Clight.semantics1 cq) (Asm.semantics tp) ->
+          Smallstep.determinate (Asm.semantics tp) ->
+          Behaviors.program_behaves (Asm.semantics tp)
+            (Behaviors.Terminates Events.E0 (Expr.uint32_of_lean w)) /\
+          (forall beh : Behaviors.program_behavior,
+           Behaviors.program_behaves (Asm.semantics tp) beh ->
+           beh = Behaviors.Terminates Events.E0 (Expr.uint32_of_lean w)))
+Axioms:
+Lean.eq_inst1 relies on definitional UIP.
+Lean.eq relies on definitional UIP.
+Statement.L.True relies on definitional UIP.
+ShortPath.L.True relies on definitional UIP.
+Layout.L.True relies on definitional UIP.
+External.L.True relies on definitional UIP.
+ContractEntry.L.True relies on definitional UIP.
+Call.L.True relies on definitional UIP.
+ImportStep.True relies on definitional UIP.
+Statement.L.HEq_inst1 relies on definitional UIP.
+ShortPath.L.HEq_inst1 relies on definitional UIP.
+Scalar.L.HEq_inst1 relies on definitional UIP.
+Offsets.L.HEq_inst1 relies on definitional UIP.
+Memory.L.HEq_inst1 relies on definitional UIP.
+Layout.L.HEq_inst1 relies on definitional UIP.
+KeepOpt.L.HEq_inst1 relies on definitional UIP.
+Initial.L.HEq_inst1 relies on definitional UIP.
+External.L.HEq_inst1 relies on definitional UIP.
+EvalExpr.L.HEq_inst1 relies on definitional UIP.
+ContractEntry.L.HEq_inst1 relies on definitional UIP.
+Call.L.HEq_inst1 relies on definitional UIP.
+Access.L.HEq_inst1 relies on definitional UIP.
+ImportStep.HEq_inst1 relies on definitional UIP.
+ImportStep.HEq relies on definitional UIP.
+ImportStep.WellFounded_intro relies on an unsafe hierarchy.
+ImportStep.Subsingleton_intro relies on an unsafe hierarchy.
+ImportStep.ReflBEq_mk_inst1 relies on an unsafe hierarchy.
+ImportStep.PartialEquivBEq_mk_inst1 relies on an unsafe hierarchy.
+ImportStep.NeZero_mk_inst1 relies on an unsafe hierarchy.
+ImportStep.LawfulGetElem_mk_inst7 relies on an unsafe hierarchy.
+ImportStep.LawfulBEq_mk_inst1 relies on an unsafe hierarchy.
+Statement.L.Iff_intro relies on an unsafe hierarchy.
+ShortPath.L.Iff_intro relies on an unsafe hierarchy.
+Layout.L.Iff_intro relies on an unsafe hierarchy.
+Initial.L.Iff_intro relies on an unsafe hierarchy.
+External.L.Iff_intro relies on an unsafe hierarchy.
+EvalExpr.L.Iff_intro relies on an unsafe hierarchy.
+ContractEntry.L.Iff_intro relies on an unsafe hierarchy.
+Call.L.Iff_intro relies on an unsafe hierarchy.
+Access.L.Iff_intro relies on an unsafe hierarchy.
+ImportStep.Iff_intro relies on an unsafe hierarchy.
+Statement.L.Float_Model_Format_Valid_mk relies on an unsafe hierarchy.
+ShortPath.L.Float_Model_Format_Valid_mk relies on an unsafe hierarchy.
+Scalar.L.Float_Model_Format_Valid_mk relies on an unsafe hierarchy.
+Layout.L.Float_Model_Format_Valid_mk relies on an unsafe hierarchy.
+Initial.L.Float_Model_Format_Valid_mk relies on an unsafe hierarchy.
+External.L.Float_Model_Format_Valid_mk relies on an unsafe hierarchy.
+EvalExpr.L.Float_Model_Format_Valid_mk relies on an unsafe hierarchy.
+ContractEntry.L.Float_Model_Format_Valid_mk relies on an unsafe hierarchy.
+Call.L.Float_Model_Format_Valid_mk relies on an unsafe hierarchy.
+Access.L.Float_Model_Format_Valid_mk relies on an unsafe hierarchy.
+ImportStep.Float_Model_Format_Valid_mk relies on an unsafe hierarchy.
+ImportStep.EquivBEq_mk_inst1 relies on an unsafe hierarchy.
+ImportStep.Acc_intro relies on an unsafe hierarchy.
+ImportStep.WellFounded relies on an unsafe hierarchy.
+ImportStep.Subsingleton relies on an unsafe hierarchy.
+ImportStep.ReflBEq_inst1 relies on an unsafe hierarchy.
+ImportStep.PartialEquivBEq_inst1 relies on an unsafe hierarchy.
+ImportStep.NeZero_inst1 relies on an unsafe hierarchy.
+ImportStep.LawfulGetElem_inst7 relies on an unsafe hierarchy.
+ImportStep.LawfulBEq_inst1 relies on an unsafe hierarchy.
+Statement.L.Iff relies on an unsafe hierarchy.
+ShortPath.L.Iff relies on an unsafe hierarchy.
+Layout.L.Iff relies on an unsafe hierarchy.
+Initial.L.Iff relies on an unsafe hierarchy.
+External.L.Iff relies on an unsafe hierarchy.
+EvalExpr.L.Iff relies on an unsafe hierarchy.
+ContractEntry.L.Iff relies on an unsafe hierarchy.
+Call.L.Iff relies on an unsafe hierarchy.
+Access.L.Iff relies on an unsafe hierarchy.
+ImportStep.Iff relies on an unsafe hierarchy.
+Statement.L.Float_Model_Format_Valid relies on an unsafe hierarchy.
+ShortPath.L.Float_Model_Format_Valid relies on an unsafe hierarchy.
+Scalar.L.Float_Model_Format_Valid relies on an unsafe hierarchy.
+Layout.L.Float_Model_Format_Valid relies on an unsafe hierarchy.
+Initial.L.Float_Model_Format_Valid relies on an unsafe hierarchy.
+External.L.Float_Model_Format_Valid relies on an unsafe hierarchy.
+EvalExpr.L.Float_Model_Format_Valid relies on an unsafe hierarchy.
+ContractEntry.L.Float_Model_Format_Valid relies on an unsafe hierarchy.
+Call.L.Float_Model_Format_Valid relies on an unsafe hierarchy.
+Access.L.Float_Model_Format_Valid relies on an unsafe hierarchy.
+ImportStep.Float_Model_Format_Valid relies on an unsafe hierarchy.
+ImportStep.EquivBEq_inst1 relies on an unsafe hierarchy.
+ImportStep.Acc relies on an unsafe hierarchy.
+Archi.win64 : bool
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+ImportStep.propext : forall a b : SProp, ImportStep.Iff a b -> Lean.eq a b
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P
+ImportStep.Quot_sound :
+  forall (_UU03b1_ : Type) (r : _UU03b1_ -> _UU03b1_ -> SProp)
+    (a b : _UU03b1_),
+  r a b -> Lean.eq (Lean.Quot.mk r a) (Lean.Quot.mk r b)
+ImportStep.Classical_choice :
+  forall _UU03b1_ : Type, ImportStep.Nonempty _UU03b1_ -> _UU03b1_

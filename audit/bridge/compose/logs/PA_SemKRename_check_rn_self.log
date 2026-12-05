@@ -1,0 +1,3 @@
+SemKRename.check_rn_self
+     : forall p : Clight.program, Globals.check_rn nil p p = true
+Closed under the global context

@@ -1,0 +1,119 @@
+From c859d7a7009e2da182de1368556fb65e97416709 Mon Sep 17 00:00:00 2001
+From: LeanCodegen <leancodegen@localhost>
+Date: Sun, 15 Nov 2026 01:26:04 +0000
+Subject: [PATCH] Required libraries: the load function of the
+ LEAN-IMPORT-STATE object merges the saved maps into the current ones (a Lean
+ name bound to two different constants is an error naming both), and a failed
+ import restores the state it started from
+
+---
+ src/lean.ml | 72 ++++++++++++++++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 69 insertions(+), 3 deletions(-)
+
+diff --git a/src/lean.ml b/src/lean.ml
+index 682f57d..ca0d768 100644
+--- a/src/lean.ml
++++ b/src/lean.ml
+@@ -2793,6 +2793,55 @@ let rec do_input state ~from ~until ch =
+ 
+ let pstate = Summary.ref ~name:"lean-parse-state" LeanParse.empty_state
+ 
++(* Loading a Required library MERGES its maps into the current ones.  Each
++   import saves its whole maps (the LEAN-IMPORT-STATE object below); loading
++   used to overwrite the current maps, so of two libraries imported on top of a
++   common one and Required together only the last one loaded counted, and an
++   import on top of both failed with "missing" for a name of the other.  The
++   union keeps the current binding of a name both maps have; a Lean name at an
++   instance that the two bind to different Rocq constants (two independent
++   imports of one name), or a Set+n with two different levels, is an error
++   naming both.  The parse state of the old text format stays the last
++   library's (NDJSON imports start from an empty table). *)
++let merge_error what a b =
++  CErrors.user_err
++    Pp.(
++      what ++ str " is declared by two Required libraries as different constants: "
++      ++ a ++ str " and " ++ b ++ str ".")
++
++let merge_declared cur inc =
++  if cur == inc || N.Map.is_empty inc then cur
++  else if N.Map.is_empty cur then inc
++  else
++    N.Map.union
++      (fun n mc mi ->
++        if mc == mi then Some mc
++        else
++          Some
++            (Int.Map.union
++               (fun i a b ->
++                 if GlobRef.CanOrd.equal a.ref b.ref then Some a
++                 else
++                   merge_error
++                     Pp.(str "Lean name " ++ N.pp n ++ str " (instance " ++ int i ++ str ")")
++                     (Printer.pr_global a.ref) (Printer.pr_global b.ref))
++               mc mi))
++      cur inc
++
++let merge_keep cur inc =
++  if cur == inc || N.Map.is_empty inc then cur
++  else if N.Map.is_empty cur then inc
++  else N.Map.union (fun _ a _ -> Some a) cur inc
++
++let merge_sets cur inc =
++  Int.Map.union
++    (fun n a b ->
++      if Level.equal a b then Some a
++      else
++        merge_error Pp.(str "The level of Set+" ++ int n)
++          (Pp.str (Level.to_string a)) (Pp.str (Level.to_string b)))
++    cur inc
++
+ let lean_obj =
+   let open Summary.Ref in
+   let cache (pstatev, setsv, declaredv, entriesv, squash_infov, heightv) =
+@@ -2804,12 +2853,21 @@ let lean_obj =
+     height_cache := heightv;
+     ()
+   in
++  (* every merge before any assignment: an error leaves the maps unchanged *)
++  let load (pstatev, setsv, declaredv, entriesv, squash_infov, heightv) =
++    let declaredv = merge_declared !declared declaredv in
++    let setsv = merge_sets !sets setsv in
++    let entriesv = merge_keep !entries entriesv in
++    let squash_infov = merge_keep !squash_info squash_infov in
++    let heightv = merge_keep !height_cache heightv in
++    cache (pstatev, setsv, declaredv, entriesv, squash_infov, heightv)
++  in
+   let open Libobject in
+   declare_object
+     {
+       (default_object "LEAN-IMPORT-STATE") with
+       cache_function = cache;
+-      load_function = (fun _ v -> cache v);
++      load_function = (fun _ v -> load v);
+       classify_function = (fun _ -> Keep);
+     }
+ 
+@@ -2837,10 +2895,18 @@ let import ~from ~until f =
+       close_in_noerr ch;
+       raise e
+   in
++  (* An import that fails (Error Mode "Fail", or any other error) adds nothing:
++     the entries before the failing one are undone too, as under Rocq's Fail. *)
++  let st0 = freeze () in
+   (* silence the definition messages from Coq *)
+   let { pstate = pstatev } =
+-    Flags.silently (fun () ->
+-        do_input { pstate = initial_pstate; skips = 0 } ~from ~until (open_in f)) ()
++    try
++      Flags.silently (fun () ->
++          do_input { pstate = initial_pstate; skips = 0 } ~from ~until (open_in f)) ()
++    with e ->
++      let e = Exninfo.capture e in
++      unfreeze st0;
++      Exninfo.iraise e
+   in
+   let old_pstatev =
+     match pstatev with OldParser pstatev -> pstatev | NdjsonParser _ -> !pstate
+-- 
+2.50.1
+

@@ -1,0 +1,5 @@
+AllocModel.vptrofs_intu
+     : forall n : Integers.Int.int,
+       Values.Vptrofs (Integers.Ptrofs.of_intu n) =
+       Values.Vlong (Integers.Int64.repr (Integers.Int.unsigned n))
+Closed under the global context

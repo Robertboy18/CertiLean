@@ -1,0 +1,22 @@
+CallsAdmitted.find_label_ok
+     : forall
+         (adm : AST.external_function -> option (list Values.val -> bool))
+         (defs : Maps.PTree.t (AST.globdef Clight.fundef Ctypes.type))
+         (lbl : Clight.label) (L : list AST.ident) 
+         (s : Clight.statement) (k : Clight.cont) 
+         (s' : Clight.statement) (k' : Clight.cont),
+       CallsAdmitted.stmt_ok adm defs L s = true ->
+       CallsAdmitted.cont_ok adm defs L k ->
+       Clight.find_label lbl s k = Some (s', k') ->
+       CallsAdmitted.stmt_ok adm defs L s' = true /\
+       CallsAdmitted.cont_ok adm defs L k'
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

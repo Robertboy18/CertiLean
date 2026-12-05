@@ -1,0 +1,6 @@
+SemKRename.rs_id
+     : forall g : AST.ident -> AST.ident,
+       (forall x : AST.ident, g x = x) ->
+       (forall s : Clight.statement, Globals.rs g s = s) /\
+       (forall ls : Clight.labeled_statements, Globals.rls g ls = ls)
+Closed under the global context

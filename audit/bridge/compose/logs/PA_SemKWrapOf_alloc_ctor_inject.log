@@ -1,0 +1,6 @@
+SemKWrapOf.alloc_ctor_inject
+     : SemKSimpl.k_inject
+         (LeanRuntimeContracts.alloc_init_sem LeanRuntimeContracts.ctor_spec
+            (Globalenvs.Genv.to_senv
+               (Clight.genv_genv (Clight.globalenv ExportWrapOfWrap.prog))))
+Closed under the global context

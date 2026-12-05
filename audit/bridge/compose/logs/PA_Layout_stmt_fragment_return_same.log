@@ -1,0 +1,6 @@
+Layout.stmt_fragment_return_same
+     : forall (f : Clight.function) (a : Clight.expr),
+       Access.s5_fragment a ->
+       Clight.typeof a = Clight.fn_return f ->
+       Layout.stmt_fragment f (Clight.Sreturn (Some a))
+Closed under the global context

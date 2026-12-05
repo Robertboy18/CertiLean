@@ -1,0 +1,6 @@
+SemKWrapOf.kt_of_app_some
+     : forall
+         (h h' : list (AST.ident * String.string * Internalize.contract))
+         (ef : AST.external_function) (K : Internalize.contract),
+       SemK.kt_of h ef = Some K -> SemK.kt_of (h ++ h') ef = Some K
+Closed under the global context

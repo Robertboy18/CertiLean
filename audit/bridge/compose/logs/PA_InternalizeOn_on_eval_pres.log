@@ -1,0 +1,27 @@
+InternalizeOn.on_eval_pres
+     : forall (fe : Internalize.entry)
+         (A : AST.external_function -> list Values.val -> Prop)
+         (p p' : Clight.program),
+       InternalizeOn.internalized_on fe A p p' ->
+       forall (e : Clight.env) (le : Clight.temp_env) (m : Memory.Mem.mem),
+       (forall (a : Clight.expr) (v : Values.val),
+        Clight.eval_expr (Clight.globalenv p) e le m a v ->
+        Clight.eval_expr (Clight.globalenv p') e le m a v) /\
+       (forall (a : Clight.expr) (b : Values.block)
+          (ofs : Integers.Ptrofs.int) (bf : Ctypes.bitfield),
+        Clight.eval_lvalue (Clight.globalenv p) e le m a b ofs bf ->
+        Clight.eval_lvalue (Clight.globalenv p') e le m a b ofs bf)
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

@@ -1,0 +1,6 @@
+SemKFront.casted_third
+     : forall (a1 a2 x : Values.val) (t1 t2 t3 : Ctypes.type),
+       Coqlib.list_forall2 Cop.val_casted (a1 :: a2 :: x :: nil)
+         (t1 :: t2 :: t3 :: nil) ->
+       Cop.val_casted x t3
+Closed under the global context

@@ -1,0 +1,7 @@
+HelperAlloc.valid_access_same_access
+     : forall (m1 m2 : Memory.Mem.mem') (chunk : AST.memory_chunk)
+         (b : Values.block) (ofs : BinNums.Z) (p : Memtype.permission),
+       Memory.Mem.mem_access m1 = Memory.Mem.mem_access m2 ->
+       Memory.Mem.valid_access m1 chunk b ofs p ->
+       Memory.Mem.valid_access m2 chunk b ofs p
+Closed under the global context

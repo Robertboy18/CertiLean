@@ -1,0 +1,62 @@
+SemKExport.wrapof_export_ccomp_K
+     : forall (inits : list String.string)
+         (init_run : Values.val ->
+                     Memory.Mem.mem -> Memory.Mem.mem -> Values.val -> Prop)
+         (mark_run : Memory.Mem.mem -> Values.val -> Memory.Mem.mem -> Prop)
+         (io_error : Memory.Mem.mem -> Values.val -> Prop)
+         (sem : String.string -> AST.signature -> Events.extcall_sem),
+       SemKLean.lean_ccomp_K SemKExport.L.BridgeWrapOf_wrapOfInput
+         SemKExport.L.BridgeShortPath_entryIdentifier
+         (SemKExport.L.BridgeWrapOf_wrapOfFieldMain
+            (Expr.uint32_to_lean
+               (Integers.Int.repr
+                  (BinInt.Z.pos (BinNums.xI (BinNums.xI BinNums.xH))))))
+         (HelperAlloc.record_table inits init_run mark_run io_error sem)
+         (SemK.kt_of SemKWrapOf.wrapof_h) FrontendTable.wrapof_q1 /\
+       SemKLean.lean_ccomp_K SemKExport.L.BridgeWrapOf_wrapOfInput
+         SemKExport.L.BridgeShortPath_entryIdentifier
+         (SemKExport.L.BridgeWrapOf_wrapOfFieldMain
+            (Expr.uint32_to_lean
+               (Integers.Int.repr
+                  (BinInt.Z.pos (BinNums.xI (BinNums.xI BinNums.xH))))))
+         (HelperAlloc.record_table inits init_run mark_run io_error sem)
+         (SemK.kt_of SemKWrapOf.wrapof_hb) FrontendTable.wrapof_q1
+Axioms:
+Lean.eq_inst1 relies on definitional UIP.
+Lean.eq relies on definitional UIP.
+ImportStep.True relies on definitional UIP.
+SemKRename.L.HEq_inst1 relies on definitional UIP.
+SemKLean.L.HEq_inst1 relies on definitional UIP.
+SemKExport.L.HEq_inst1 relies on definitional UIP.
+SemKChain.L.HEq_inst1 relies on definitional UIP.
+Offsets.L.HEq_inst1 relies on definitional UIP.
+Memory.L.HEq_inst1 relies on definitional UIP.
+Layout.L.HEq_inst1 relies on definitional UIP.
+KeepOpt.L.HEq_inst1 relies on definitional UIP.
+ImportStep.HEq_inst1 relies on definitional UIP.
+ImportStep.WellFounded_intro relies on an unsafe hierarchy.
+ImportStep.Iff_intro relies on an unsafe hierarchy.
+ImportStep.Acc_intro relies on an unsafe hierarchy.
+ImportStep.WellFounded relies on an unsafe hierarchy.
+ImportStep.Iff relies on an unsafe hierarchy.
+ImportStep.Acc relies on an unsafe hierarchy.
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+ImportStep.propext : forall a b : SProp, ImportStep.Iff a b -> Lean.eq a b
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Events.inline_assembly_properties :
+  forall (id : String.string) (sg : AST.signature),
+  Events.extcall_properties (Events.inline_assembly_sem id sg) sg
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Events.external_functions_properties :
+  forall (id : String.string) (sg : AST.signature),
+  Events.extcall_properties (Events.external_functions_sem id sg) sg
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

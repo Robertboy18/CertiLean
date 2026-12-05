@@ -1,0 +1,702 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import LeanCodegen.EmitC.Direct.SupportedType
+import LeanCodegen.Impure.Semantics
+
+/-!
+# Readiness of impure LCNF code
+
+The static invariants that impure LCNF must satisfy before C emission.
+`RuntimeLimits` records the limits hard-coded in `lean.h`, with `RuntimeLimits.lean64` for
+64-bit releases. `GlobalInfo` holds the function arities and constructor tags read from the
+environment (`GlobalInfo.ofConstructorTags` takes a tag table; `GlobalInfo.empty` has none),
+and `Scope` tracks lexical variables and join points with their arities. On top of these
+come per-construct conditions: argument scoping, constructor limits, stored and boxing
+scalar types, literal types (`LiteralTypeReady`), let values (`LetReady`) and the tag
+conditions of a `cases` (`CasesReady`). Impure LCNF names a `cases` by the impure
+representation of its type (`UInt8` for `Bool` and for a three-constructor enumeration
+alike), so `CasesReady` takes the tags of the inspected type from the constructors its
+alternatives name (`caseTags`): a body may case on several types with the same
+representation.
+
+The mutual inductives `CodeReady` and `AltReady` are defined over Lean's actual `Code
+.impure`. `DeclReady` combines the signature, parameter freshness and body readiness of
+a whole declaration. The remaining theorems invert these predicates: consequences of
+`LetReady` for partial applications and boxing, decrement counts, readiness of every
+continuation and join body,
+and `cases_selected`, which passes the readiness of a case expression on to the alternative
+chosen by `selectAlt?`.
+-/
+
+namespace LeanCodegen
+
+open Lean
+open Lean.Compiler.LCNF
+
+/-- C runtime limits that are hard-coded in `lean.h`. -/
+structure RuntimeLimits where
+  wordBytes : Nat
+  maxCtorTag : Nat := 243
+  maxCtorFields : Nat := 256
+  maxCtorScalarBytes : Nat := 1024
+  /--
+  Closure applications pass their argument count through `uint32_t`. The
+  generated local-array initializer is lowered with signed 32-bit element
+  indices, so a length of at most `2^31` keeps every index exact as well.
+  -/
+  maxClosureArguments : Nat := 2 ^ 31
+  maxClosureArguments_le : maxClosureArguments ≤ 2 ^ 31 := by omega
+
+/-- The limits of the 64-bit runtime used by official Lean releases. -/
+def RuntimeLimits.lean64 : RuntimeLimits where
+  wordBytes := 8
+
+/--
+Information from the compilation environment that `EmitC` reads through
+environment extensions.
+-/
+structure GlobalInfo where
+  /-- The number of parameters of each function. -/
+  functionArity : Name → Option Nat
+  /--
+  For the name of a constructor, the tags (`cidx`) of the constructors of its
+  inductive type, as the environment records them.
+  -/
+  constructorTags : Name → List Nat
+
+/--
+The global information of a module that calls no function and builds no
+constructor: no function has an arity and no name has constructor tags.
+-/
+def GlobalInfo.empty : GlobalInfo where
+  functionArity _ := none
+  constructorTags _ := []
+
+/--
+The global information of a module that calls no function, with the constructor tags `tags`:
+no function has an arity and a constructor name `name` has the tags `tags name`.
+-/
+def GlobalInfo.ofConstructorTags (tags : Name → List Nat) : GlobalInfo where
+  functionArity _ := none
+  constructorTags := tags
+
+/-- Lexical variable and join-point scope for impure LCNF. -/
+structure Scope where
+  variables : FVarId → Prop
+  joins : FVarId → Nat → Prop
+  used : FVarId → Prop
+
+def Scope.empty : Scope where
+  variables := fun _ => False
+  joins := fun _ _ => False
+  used := fun _ => False
+
+def Scope.addVariable (scope : Scope) (fvarId : FVarId) : Scope where
+  variables := fun candidate => candidate = fvarId ∨ scope.variables candidate
+  joins := scope.joins
+  used := fun candidate => candidate = fvarId ∨ scope.used candidate
+
+def Scope.addJoin (scope : Scope) (fvarId : FVarId) (arity : Nat) : Scope where
+  variables := scope.variables
+  joins := fun candidate candidateArity =>
+    (candidate = fvarId ∧ candidateArity = arity) ∨
+      scope.joins candidate candidateArity
+  used := fun candidate => candidate = fvarId ∨ scope.used candidate
+
+def Scope.addParam (scope : Scope) (param : Param .impure) : Scope :=
+  scope.addVariable param.fvarId
+
+def Scope.addParams (scope : Scope) : List (Param .impure) → Scope
+  | [] => scope
+  | param :: params => (scope.addParam param).addParams params
+
+def Scope.Fresh (scope : Scope) (fvarId : FVarId) : Prop :=
+  ¬scope.used fvarId
+
+/--
+Fresh identifiers have a different name from every identifier already
+recorded by the lexical scope.
+-/
+theorem Scope.Fresh.name_ne
+    {scope : Scope} {freshId candidateId : FVarId}
+    (hfresh : scope.Fresh freshId)
+    (hcandidate : scope.used candidateId) :
+    candidateId.name ≠ freshId.name := by
+  intro hname
+  apply hfresh
+  cases candidateId
+  cases freshId
+  simp_all
+
+/--
+Every join identifier admitted by a lexical scope is also recorded in its
+used-name predicate.
+
+This is the scope-accounting invariant needed to distinguish a newly inserted
+join from every older declaration that could otherwise be shadowed.
+-/
+def Scope.JoinNamesUsed (scope : Scope) : Prop :=
+  ∀ fvarId arity, scope.joins fvarId arity → scope.used fvarId
+
+namespace Scope.JoinNamesUsed
+
+/-- The empty lexical scope has no join identifiers. -/
+theorem empty :
+    Scope.JoinNamesUsed Scope.empty := by
+  intro fvarId arity hjoin
+  exact hjoin.elim
+
+/-- Adding a local variable preserves join-name accounting. -/
+theorem addVariable
+    {scope : Scope}
+    (hscope : Scope.JoinNamesUsed scope)
+    (fvarId : FVarId) :
+    Scope.JoinNamesUsed (scope.addVariable fvarId) := by
+  intro candidateId arity hjoin
+  exact Or.inr (hscope candidateId arity hjoin)
+
+/-- Adding one parameter preserves join-name accounting. -/
+theorem addParam
+    {scope : Scope}
+    (hscope : Scope.JoinNamesUsed scope)
+    (param : Param .impure) :
+    Scope.JoinNamesUsed (scope.addParam param) :=
+  Scope.JoinNamesUsed.addVariable hscope param.fvarId
+
+/-- Adding a parameter list preserves join-name accounting. -/
+theorem addParams
+    {scope : Scope}
+    (hscope : Scope.JoinNamesUsed scope)
+    (params : List (Param .impure)) :
+    Scope.JoinNamesUsed (scope.addParams params) := by
+  induction params generalizing scope with
+  | nil =>
+      exact hscope
+  | cons param params ih =>
+      exact ih (Scope.JoinNamesUsed.addParam hscope param)
+
+/-- Adding a join records its identifier and preserves every older entry. -/
+theorem addJoin
+    {scope : Scope}
+    (hscope : Scope.JoinNamesUsed scope)
+    (fvarId : FVarId)
+    (arity : Nat) :
+    Scope.JoinNamesUsed (scope.addJoin fvarId arity) := by
+  intro candidateId candidateArity hjoin
+  change
+    (candidateId = fvarId ∧ candidateArity = arity) ∨
+      scope.joins candidateId candidateArity
+    at hjoin
+  change candidateId = fvarId ∨ scope.used candidateId
+  exact hjoin.elim
+    (fun hnew => Or.inl hnew.1)
+    (fun hold =>
+      Or.inr (hscope candidateId candidateArity hold))
+
+end Scope.JoinNamesUsed
+
+def Every (predicate : α → Prop) : List α → Prop
+  | [] => True
+  | value :: values => predicate value ∧ Every predicate values
+
+/-- Every member of a list satisfies a predicate that holds for `Every` element. -/
+theorem Every.of_mem {predicate : α → Prop} {value : α} :
+    ∀ {values : List α}, Every predicate values → value ∈ values →
+      predicate value
+  | _ :: _, ⟨head, _⟩, .head _ => head
+  | _ :: _, ⟨_, tail⟩, .tail _ member => Every.of_mem tail member
+
+/-- `Every.of_mem` at a member whose value is the body `code`: a readiness of declaration values
+that holds of the value of every member holds of `.code code` at that member. -/
+theorem Every.code_of_mem {valueReady : Decl .impure → DeclValue .impure → Prop}
+    {declarations : List (Decl .impure)} {declaration : Decl .impure} {code : Code .impure}
+    (ready : Every (fun declaration => valueReady declaration declaration.value) declarations)
+    (member : declaration ∈ declarations) (value : declaration.value = .code code) :
+    valueReady declaration (.code code) :=
+  value ▸ Every.of_mem (predicate := fun declaration => valueReady declaration declaration.value)
+    ready member
+
+def ParamsFresh (scope : Scope) (params : List (Param .impure)) : Prop :=
+  List.Pairwise (fun left right => left.fvarId ≠ right.fvarId) params ∧
+    Every (fun param => scope.Fresh param.fvarId) params
+
+def ParamsDistinctFrom (fvarId : FVarId)
+    (params : List (Param .impure)) : Prop :=
+  Every (fun param => param.fvarId ≠ fvarId) params
+
+def ArgReady (scope : Scope) : Arg .impure → Prop
+  | .erased => True
+  | .fvar fvarId => scope.variables fvarId
+
+def ArgsReady (scope : Scope) (args : Array (Arg .impure)) : Prop :=
+  Every (ArgReady scope) args.toList
+
+def CtorReady (limits : RuntimeLimits) (info : CtorInfo) : Prop :=
+  info.cidx ≤ limits.maxCtorTag ∧
+    info.size < limits.maxCtorFields ∧
+    limits.wordBytes * info.usize + info.ssize < limits.maxCtorScalarBytes
+
+/-- The byte width of a scalar type stored in a constructor's scalar area: 1 for `UInt8`, 2 for `UInt16`, 4 for `UInt32`
+and `Float32`, 8 for `UInt64` and `Float`, else none. The supported type is found by the UTF-8 bytes of the name
+(`EmitC.Correspondence.SupportedType.ofExpr?`), so an evaluation compares no strings. -/
+def scalarByteWidth? (type : Expr) : Option Nat :=
+  match EmitC.Correspondence.SupportedType.ofExpr? type with
+  | some .uint8 => some 1
+  | some .uint16 => some 2
+  | some .uint32 | some .float32 => some 4
+  | some .uint64 | some .float => some 8
+  | _ => none
+
+def StoredScalarType (type : Expr) : Prop :=
+  scalarByteWidth? type ≠ none
+
+def storedScalarType? (type : Expr) : Bool :=
+  (scalarByteWidth? type).isSome
+
+theorem storedScalarType?_eq_true_iff (type : Expr) :
+    storedScalarType? type = true ↔ StoredScalarType type := by
+  simp [storedScalarType?, StoredScalarType, Option.isSome_iff_ne_none]
+
+/-- Scalar types accepted by Lean's boxing and unboxing accessors: `UInt8`, `UInt16`, `UInt32`, `UInt64`, `USize`,
+`Float` and `Float32`. The supported type is found by the UTF-8 bytes of the name
+(`EmitC.Correspondence.SupportedType.ofExpr?`), so an evaluation compares no strings. -/
+def boxingScalarType? (type : Expr) : Bool :=
+  match EmitC.Correspondence.SupportedType.ofExpr? type with
+  | some .uint8
+  | some .uint16
+  | some .uint32
+  | some .uint64
+  | some .usize
+  | some .float
+  | some .float32 => true
+  | _ => false
+
+def BoxingScalarType (type : Expr) : Prop :=
+  boxingScalarType? type = true
+
+/--
+Scalar literals retain their exact unboxed LCNF type.
+
+Natural and string literals are intentionally unrestricted here because the
+explicit-boxing pass selects their object representation from the value and
+pipeline position. The five unboxed scalar constructors have one stable type
+before and after that pass.
+-/
+def LiteralTypeReady (resultType : Expr) : LitValue → Prop
+  | .nat _ | .str _ => True
+  | .uint8 _ => resultType = ImpureType.uint8
+  | .uint16 _ => resultType = ImpureType.uint16
+  | .uint32 _ => resultType = ImpureType.uint32
+  | .uint64 _ => resultType = ImpureType.uint64
+  | .usize _ => resultType = ImpureType.usize
+
+/--
+The readiness condition of one let value of final impure LCNF.
+
+`reset` and `reuse` are rejected. In Lean 4.35 they occur only between
+`insertResetReuse` (`Lean/Compiler/LCNF/ResetReuse.lean:318`) and
+`expandResetReuse` (`Lean/Compiler/LCNF/ExpandResetReuse.lean:371`); both passes
+are enabled by the same `compiler.reuse` option, and `expandResetReuse` runs
+before the emitter and replaces every `reset` let and its `reuse` (on the
+fast path by in-place updates, on the slow path by a release and a fresh
+allocation), so the final impure LCNF that `EmitC` receives never contains
+them.
+-/
+def LetReady (globals : GlobalInfo) (limits : RuntimeLimits)
+    (scope : Scope) (resultType : Expr) : LetValue .impure → Prop
+  | .lit literal => LiteralTypeReady resultType literal
+  | .erased => True
+  | .fvar fvarId args =>
+      scope.variables fvarId ∧ args.size > 0 ∧
+        args.size ≤ limits.maxClosureArguments ∧ ArgsReady scope args
+  | .ctor info args =>
+      CtorReady limits info ∧ args.size = info.size ∧ ArgsReady scope args
+  | .oproj _ fvarId | .uproj _ fvarId =>
+      scope.variables fvarId
+  | .sproj _ _ fvarId =>
+      scope.variables fvarId ∧ StoredScalarType resultType
+  | .fap functionName args =>
+      globals.functionArity functionName = some args.size ∧ ArgsReady scope args
+  | .pap functionName args =>
+      (match globals.functionArity functionName with
+       | some arity => args.size < arity
+       | none => False) ∧ ArgsReady scope args
+  | .reset _ _ | .reuse _ _ _ _ => False
+  | .box type fvarId =>
+      scope.variables fvarId ∧ BoxingScalarType type
+  | .unbox fvarId =>
+      scope.variables fvarId ∧ BoxingScalarType resultType
+  | .isShared fvarId =>
+      scope.variables fvarId
+
+def AltTag : Alt .impure → Option Nat
+  | .ctorAlt info _ => some info.cidx
+  | .default _ => none
+
+def explicitTags (alts : Array (Alt .impure)) : List Nat :=
+  alts.toList.filterMap AltTag
+
+def defaultCount (alts : Array (Alt .impure)) : Nat :=
+  alts.toList.countP fun alt =>
+    match alt with
+    | .default _ => true
+    | .ctorAlt _ _ => false
+
+def TagsUnique (alts : Array (Alt .impure)) : Prop :=
+  (explicitTags alts).Pairwise (· ≠ ·)
+
+/-- The constructor information of an explicit alternative. -/
+def AltConstructor : Alt .impure → Option CtorInfo
+  | .ctorAlt info _ => some info
+  | .default _ => none
+
+/-- The constructors named by the explicit alternatives, in order. -/
+def explicitConstructors (alts : Array (Alt .impure)) : List CtorInfo :=
+  alts.toList.filterMap AltConstructor
+
+/--
+The tags of the type a `cases` inspects: `globals.constructorTags` of the constructor
+named by its first explicit alternative, or `[]` if it has none.
+
+`ToImpure` replaces the type name of a `cases` by the name of the type's impure
+representation, which several types share, but each explicit alternative keeps the
+`CtorInfo` of its constructor of the inspected type.
+-/
+def caseTags (globals : GlobalInfo) (alts : Array (Alt .impure)) : List Nat :=
+  match explicitConstructors alts with
+  | [] => []
+  | info :: _ => globals.constructorTags info.name
+
+/--
+Every explicit alternative names a constructor whose type has the tags `caseTags`, and
+its tag is one of them.
+-/
+def TagsLegal (globals : GlobalInfo) (alts : Array (Alt .impure)) : Prop :=
+  Every
+    (fun info =>
+      globals.constructorTags info.name = caseTags globals alts ∧
+        info.cidx ∈ caseTags globals alts)
+    (explicitConstructors alts)
+
+/-- Every tag of the inspected type has an explicit alternative. -/
+def Tags (globals : GlobalInfo) (alts : Array (Alt .impure)) : Prop :=
+  Every (fun tag => tag ∈ explicitTags alts) (caseTags globals alts)
+
+/--
+The tag conditions of a `cases`, checked against the type its alternatives' constructors
+belong to (`caseTags`), not against the representation name `cases.typeName`.
+
+There is at least one alternative, the explicit tags are pairwise different and are tags
+of the inspected type, at most one alternative is a default, and without a default every
+tag of the type occurs explicitly. This covers a single-constructor type and the emitter's
+`ensureHasDefault`, which turns the last explicit alternative of a `cases` without a
+default into C's `default`.
+-/
+def CasesReady (globals : GlobalInfo) (cases : Cases .impure) : Prop :=
+  cases.alts.size > 0 ∧
+    TagsUnique cases.alts ∧
+    TagsLegal globals cases.alts ∧
+    defaultCount cases.alts ≤ 1 ∧
+    (defaultCount cases.alts = 1 ∨ Tags globals cases.alts)
+
+mutual
+
+  /--
+  Structural and emitter-readiness invariants for impure LCNF.
+
+  This is deliberately defined over Lean's actual `Code .impure`, not a copy
+  of the compiler IR.
+  -/
+  inductive CodeReady (globals : GlobalInfo) (limits : RuntimeLimits) :
+      Scope → Code .impure → Prop where
+    | letDecl
+        (hvalue : LetReady globals limits scope decl.type decl.value)
+        (hfresh : scope.Fresh decl.fvarId)
+        (hnext : CodeReady globals limits (scope.addVariable decl.fvarId) next) :
+        CodeReady globals limits scope (.let decl next)
+    | joinPoint
+        (hjoinFresh : scope.Fresh decl.fvarId)
+        (hparamsFresh : ParamsFresh scope decl.params.toList)
+        (hparamsDistinct :
+          ParamsDistinctFrom decl.fvarId decl.params.toList)
+        (hbody :
+          CodeReady globals limits (scope.addParams decl.params.toList) decl.value)
+        (hnext :
+          CodeReady globals limits
+            (scope.addJoin decl.fvarId decl.params.size) next) :
+        CodeReady globals limits scope (.jp decl next)
+    | jump
+        (hjoin : scope.joins fvarId args.size)
+        (hargs : ArgsReady scope args) :
+        CodeReady globals limits scope (.jmp fvarId args)
+    | cases
+        (hdiscr : scope.variables caseInfo.discr)
+        (hcases : CasesReady globals caseInfo)
+        (halts :
+          ∀ alt ∈ caseInfo.alts.toList,
+            AltReady globals limits scope alt) :
+        CodeReady globals limits scope (.cases caseInfo)
+    | return
+        (hvalue : scope.variables fvarId) :
+        CodeReady globals limits scope (.return fvarId)
+    | unreachable :
+        CodeReady globals limits scope (.unreach type)
+    | objectSet
+        (hobject : scope.variables fvarId)
+        (hvalue : ArgReady scope value)
+        (hnext : CodeReady globals limits scope next) :
+        CodeReady globals limits scope (.oset fvarId index value next)
+    | usizeSet
+        (hobject : scope.variables fvarId)
+        (hvalue : scope.variables valueId)
+        (hnext : CodeReady globals limits scope next) :
+        CodeReady globals limits scope (.uset fvarId index valueId next)
+    | scalarSet
+        (hobject : scope.variables fvarId)
+        (hvalue : scope.variables valueId)
+        (htype : StoredScalarType type)
+        (hnext : CodeReady globals limits scope next) :
+        CodeReady globals limits scope
+          (.sset fvarId index offset valueId type next)
+    | setTag
+        (hobject : scope.variables fvarId)
+        (htag : tag ≤ limits.maxCtorTag)
+        (hnext : CodeReady globals limits scope next) :
+        CodeReady globals limits scope (.setTag fvarId tag next)
+    | increment
+        (hvalue : scope.variables fvarId)
+        (hnext : CodeReady globals limits scope next) :
+        CodeReady globals limits scope
+          (.inc fvarId count check persistent next)
+    | decrement
+        (hvalue : scope.variables fvarId)
+        (hcount : count = 1)
+        (hnext : CodeReady globals limits scope next) :
+        CodeReady globals limits scope
+          (.dec fvarId count check persistent objects next)
+    | delete
+        (hvalue : scope.variables fvarId)
+        (hnext : CodeReady globals limits scope next) :
+        CodeReady globals limits scope (.del fvarId next)
+
+  inductive AltReady (globals : GlobalInfo) (limits : RuntimeLimits) :
+      Scope → Alt .impure → Prop where
+    | constructor
+        (hctor : CtorReady limits info)
+        (hcode : CodeReady globals limits scope code) :
+        AltReady globals limits scope (.ctorAlt info code)
+    | default
+        (hcode : CodeReady globals limits scope code) :
+        AltReady globals limits scope (.default code)
+
+end
+
+def DeclValueReady (globals : GlobalInfo) (limits : RuntimeLimits)
+    (scope : Scope) : DeclValue .impure → Prop
+  | .code code => CodeReady globals limits scope code
+  | .extern _ => True
+
+/-- Readiness of an LCNF declaration. -/
+structure DeclReady (globals : GlobalInfo) (limits : RuntimeLimits)
+    (decl : Decl .impure) : Prop where
+  signature : globals.functionArity decl.name = some decl.params.size
+  paramsFresh : ParamsFresh Scope.empty decl.params.toList
+  body : DeclValueReady globals limits
+    (Scope.empty.addParams decl.params.toList) decl.value
+
+theorem LetReady.partial_application_arity
+    (h :
+      LetReady globals limits scope resultType (.pap functionName args)) :
+    ∃ arity, globals.functionArity functionName = some arity ∧
+      args.size < arity := by
+  generalize hlookup : globals.functionArity functionName = arity? at h
+  cases arity? with
+  | none => simp [LetReady, hlookup] at h
+  | some arity =>
+      exact ⟨arity, rfl, by simpa [LetReady, hlookup] using h.1⟩
+
+theorem LetReady.box_type
+    (hready :
+      LetReady globals limits scope resultType (.box type fvarId)) :
+    BoxingScalarType type :=
+  hready.2
+
+end LeanCodegen
+
+namespace LeanCodegen
+
+open Lean.Compiler.LCNF
+
+namespace CodeReady
+
+theorem letDecl_value
+    (ready :
+      CodeReady globals limits scope (.let declaration next)) :
+    LetReady globals limits scope declaration.type declaration.value := by
+  cases ready
+  assumption
+
+theorem letDecl_literalType
+    (ready :
+      CodeReady globals limits scope (.let declaration next))
+    (value : declaration.value = .lit literal) :
+    LiteralTypeReady declaration.type literal := by
+  have readyValue := letDecl_value ready
+  rw [value] at readyValue
+  exact readyValue
+
+theorem usizeSet_next
+    (ready :
+      CodeReady globals limits scope
+        (.uset objectId index valueId next)) :
+    CodeReady globals limits scope next := by
+  cases ready
+  assumption
+
+theorem scalarSet_next
+    (ready :
+      CodeReady globals limits scope
+        (.sset objectId index offset valueId type next)) :
+    CodeReady globals limits scope next := by
+  cases ready
+  assumption
+
+theorem increment_next
+    (ready :
+      CodeReady globals limits scope
+        (.inc objectId count check persistent next)) :
+    CodeReady globals limits scope next := by
+  cases ready
+  assumption
+
+theorem decrement_next
+    (ready :
+      CodeReady globals limits scope
+        (.dec objectId count check persistent knownObjects next)) :
+    CodeReady globals limits scope next := by
+  cases ready
+  assumption
+
+/-- Readiness of every alternative implies readiness of a selected constructor arm. -/
+theorem of_findCtorBody?_some
+    {globals : GlobalInfo}
+    {limits : RuntimeLimits}
+    {scope : Scope}
+    {alternatives : List (Alt .impure)}
+    (alternativesReady :
+      ∀ alternative ∈ alternatives,
+        AltReady globals limits scope alternative)
+    (selection :
+      findCtorBody? tag alternatives = some body) :
+    CodeReady globals limits scope body := by
+  obtain ⟨info, member⟩ := findCtorBody?_mem selection
+  cases alternativesReady _ member
+  assumption
+
+/-- Readiness of every alternative implies readiness of a selected default arm. -/
+theorem of_findDefaultBody?_some
+    {globals : GlobalInfo}
+    {limits : RuntimeLimits}
+    {scope : Scope}
+    {alternatives : List (Alt .impure)}
+    (alternativesReady :
+      ∀ alternative ∈ alternatives,
+        AltReady globals limits scope alternative)
+    (selection :
+      findDefaultBody? alternatives = some body) :
+    CodeReady globals limits scope body := by
+  cases alternativesReady _ (findDefaultBody?_mem selection)
+  assumption
+
+/-- Readiness of every alternative implies readiness of the selected case body. -/
+theorem of_selectAlt?_some
+    {globals : GlobalInfo}
+    {limits : RuntimeLimits}
+    {scope : Scope}
+    {alternatives : List (Alt .impure)}
+    (alternativesReady :
+      ∀ alternative ∈ alternatives,
+        AltReady globals limits scope alternative)
+    (selection :
+      selectAlt? tag alternatives = some body) :
+    CodeReady globals limits scope body := by
+  unfold selectAlt? at selection
+  cases constructorSelection : findCtorBody? tag alternatives with
+  | none =>
+      rw [constructorSelection] at selection
+      exact of_findDefaultBody?_some alternativesReady selection
+  | some constructorBody =>
+      rw [constructorSelection] at selection
+      have bodyEqual : constructorBody = body :=
+        Option.some.inj selection
+      subst body
+      exact of_findCtorBody?_some alternativesReady constructorSelection
+
+/--
+Readiness of a case expression transfers to the exact alternative
+selected by the source semantics.
+-/
+theorem cases_selected
+    (ready :
+      CodeReady globals limits scope (.cases caseInfo))
+    (selection :
+      selectAlt? tag caseInfo.alts.toList = some body) :
+    CodeReady globals limits scope body := by
+  cases ready with
+  | cases _discriminantReady _casesReady alternativesReady =>
+      exact of_selectAlt?_some alternativesReady selection
+
+end CodeReady
+
+namespace CasesReady
+
+private theorem findCtorBody?_of_mem
+    {alts : List (Alt .impure)} {info : CtorInfo} {code : Code .impure}
+    (unique : (alts.filterMap AltTag).Pairwise (· ≠ ·))
+    (member : .ctorAlt info code ∈ alts) :
+    findCtorBody? info.cidx alts = some code := by
+  induction alts with
+  | nil => simp at member
+  | cons alt alts induction =>
+      cases alt with
+      | alt _ _ _ impossible => cases impossible
+      | ctorAlt head body =>
+          simp only [List.filterMap_cons, AltTag, List.pairwise_cons] at unique
+          rcases List.mem_cons.mp member with same | tailMember
+          · cases same
+            simp [findCtorBody?]
+          · have different : head.cidx ≠ info.cidx :=
+              unique.1 info.cidx
+                (List.mem_filterMap.mpr ⟨_, tailMember, rfl⟩)
+            simp [findCtorBody?, different, induction unique.2 tailMember]
+      | default body =>
+          simp only [List.filterMap_cons, AltTag] at unique
+          have tailMember : .ctorAlt info code ∈ alts := by simpa using member
+          simp [findCtorBody?, induction unique tailMember]
+
+/-- In a ready `cases`, the tag of an explicit alternative selects that alternative. -/
+theorem selectAlt?_ctorAlt
+    {globals : GlobalInfo} {cases : Cases .impure}
+    {info : CtorInfo} {code : Code .impure}
+    (ready : CasesReady globals cases)
+    (member : .ctorAlt info code ∈ cases.alts.toList) :
+    selectAlt? info.cidx cases.alts.toList = some code := by
+  simp [selectAlt?, findCtorBody?_of_mem ready.2.1 member]
+
+end CasesReady
+
+end LeanCodegen
+
+/- Realized here, once, for the modules that use them (each would otherwise realize its own copy): the equation
+lemmas of the definitions below (`eq_<n>`, with the `else_eq` lemmas of their `_sparseCasesOn_<n>` definitions) and
+the `eq_def` lemmas below. -/
+attribute [local simp] LeanCodegen.AltConstructor LeanCodegen.ArgReady LeanCodegen.ArgsReady
+  LeanCodegen.BoxingScalarType LeanCodegen.CasesReady LeanCodegen.CtorReady LeanCodegen.Every LeanCodegen.Every.eq_def
+  LeanCodegen.LiteralTypeReady LeanCodegen.Scope.Fresh LeanCodegen.Scope.addJoin LeanCodegen.Scope.addParam
+  LeanCodegen.Scope.addParams LeanCodegen.Scope.addParams.eq_def LeanCodegen.Scope.addVariable LeanCodegen.Scope.empty
+  LeanCodegen.Tags LeanCodegen.TagsLegal LeanCodegen.TagsUnique LeanCodegen.caseTags LeanCodegen.defaultCount
+  LeanCodegen.explicitConstructors LeanCodegen.explicitTags

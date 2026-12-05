@@ -1,0 +1,15 @@
+ContractEntry.uint32_ofNat_unsigned
+     : forall n : Lean.Nat,
+       BinInt.Z.lt (BinInt.Z.of_N (Lean.N_of_Nat n)) Integers.Int.modulus ->
+       Integers.Int.unsigned
+         (Expr.uint32_of_lean (ContractEntry.L.UInt32_ofNat n)) =
+       BinInt.Z.of_N (Lean.N_of_Nat n)
+Axioms:
+Lean.eq_inst1 relies on definitional UIP.
+Lean.eq relies on definitional UIP.
+ImportStep.True relies on definitional UIP.
+Memory.L.HEq_inst1 relies on definitional UIP.
+ImportStep.HEq_inst1 relies on definitional UIP.
+ImportStep.Iff_intro relies on an unsafe hierarchy.
+ImportStep.Iff relies on an unsafe hierarchy.
+ImportStep.propext : forall a b : SProp, ImportStep.Iff a b -> Lean.eq a b

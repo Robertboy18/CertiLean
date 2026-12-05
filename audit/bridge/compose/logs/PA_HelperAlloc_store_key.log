@@ -1,0 +1,12 @@
+HelperAlloc.store_key
+     : forall (chunk : AST.memory_chunk) (m : Memory.Mem.mem)
+         (b : Values.block) (ofs : BinNums.Z) (v : Values.val)
+         (m' : Memory.Mem.mem),
+       Memory.Mem.store chunk m b ofs v = Some m' ->
+       forall q : BinNums.Z,
+       HelperAlloc.zkey (Maps.PMap.get b (Memory.Mem.mem_contents m')) q =
+       (Coqlib.proj_sumbool (Coqlib.zle ofs q) &&
+        Coqlib.proj_sumbool
+          (Coqlib.zlt q (BinInt.Z.add ofs (Memdata.size_chunk chunk)))
+        || HelperAlloc.zkey (Maps.PMap.get b (Memory.Mem.mem_contents m)) q)%bool
+Closed under the global context

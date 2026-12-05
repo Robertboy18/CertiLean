@@ -1,0 +1,6 @@
+HelperSetters.forall2_in
+     : forall (A B : Type) (P Q : A -> B -> Prop) (l : list A) (l' : list B),
+       List.Forall2 P l l' ->
+       (forall (a : A) (b : B), List.In a l -> P a b -> Q a b) ->
+       List.Forall2 Q l l'
+Closed under the global context

@@ -1,0 +1,10 @@
+SemK.kt_find_in
+     : forall (h : list (AST.ident * String.string * Internalize.contract))
+         (id : AST.ident) (n : String.string) (K : Internalize.contract),
+       Coqlib.list_norepet
+         (ListDef.map
+            (fun x : AST.ident * String.string * Internalize.contract =>
+             snd (fst x))
+            h) ->
+       List.In (id, n, K) h -> SemK.kt_find h n = Some K
+Closed under the global context

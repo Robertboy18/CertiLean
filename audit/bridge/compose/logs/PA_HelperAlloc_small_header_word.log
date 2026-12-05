@@ -1,0 +1,63 @@
+HelperAlloc.small_header_word
+     : forall (ma : Memory.Mem.mem) (b : Values.block) 
+         (V : Values.val) (a : Integers.Int.int) (pd : bool)
+         (m2 m3 mc mp h1 : Memory.Mem.mem),
+       Memory.Mem.store AST.Mptr ma b
+         (BinInt.Z.opp (Memdata.size_chunk AST.Mptr)) V =
+       Some m2 ->
+       Memory.Mem.store AST.Mint64 m2 b BinNums.Z0
+         (Values.Vlong Integers.Int64.zero) =
+       Some m3 ->
+       Memory.Mem.store AST.Mint16unsigned m3 b
+         LeanHeaderConstants.lean_header_word_offset 
+         (Values.Vint a) =
+       Some mc ->
+       (if pd
+        then
+         Memory.Mem.store AST.Mint64 mc b
+           (BinInt.Z.sub (Integers.Int.unsigned a)
+              (BinInt.Z.pos (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH)))))
+           (Values.Vlong Integers.Int64.zero) =
+         Some mp
+        else mp = mc) ->
+       Memory.Mem.store AST.Mint32 mp b BinNums.Z0
+         (Values.Vint Integers.Int.one) =
+       Some h1 ->
+       (pd = true ->
+        BinInt.Z.le
+          (BinInt.Z.pos
+             (BinNums.xO (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH)))))
+          (Integers.Int.unsigned a)) ->
+       BinInt.Z.lt (Integers.Int.unsigned a)
+         (BinInt.Z.pos
+            (BinNums.xO
+               (BinNums.xO
+                  (BinNums.xO
+                     (BinNums.xO
+                        (BinNums.xO
+                           (BinNums.xO
+                              (BinNums.xO
+                                 (BinNums.xO
+                                    (BinNums.xO
+                                       (BinNums.xO
+                                          (BinNums.xO
+                                             (BinNums.xO
+                                                (BinNums.xO
+                                                 (BinNums.xO
+                                                 (BinNums.xO
+                                                 (BinNums.xO BinNums.xH))))))))))))))))) ->
+       Memory.Mem.valid_access h1 AST.Mint32 b
+         LeanHeaderConstants.lean_header_word_offset Memtype.Readable ->
+       Memory.Mem.load AST.Mint32 h1 b
+         LeanHeaderConstants.lean_header_word_offset =
+       Some (Values.Vint a)
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

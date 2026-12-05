@@ -1,0 +1,5 @@
+SemKSimpl.idx_inj
+     : forall (l : list AST.external_function) (a b : AST.external_function)
+         (i : nat),
+       SemKSimpl.idx a l = Some i -> SemKSimpl.idx b l = Some i -> a = b
+Closed under the global context

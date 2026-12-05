@@ -1,0 +1,28 @@
+SemKSimpl.frz_stuck
+     : forall (KT : SemK.ktable) (L : list AST.external_function)
+         (fe : Internalize.entry) (ge : Clight.genv)
+         (ef : AST.external_function) (targs : list Ctypes.type)
+         (tres : Ctypes.type) (cc : AST.calling_convention)
+         (vargs : list Values.val) (k : Clight.cont) 
+         (m : Memory.Mem.mem) (t : Events.trace) (S' : Clight.state),
+       SemKSimpl.cold KT ef = true ->
+       List.In ef L ->
+       ~
+       Internalize.stepf fe ge
+         (SemKSimpl.frz_st KT L
+            (Clight.Callstate (Ctypes.External ef targs tres cc) vargs k m))
+         t S'
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

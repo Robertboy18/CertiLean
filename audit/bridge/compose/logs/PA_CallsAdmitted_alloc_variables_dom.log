@@ -1,0 +1,10 @@
+CallsAdmitted.alloc_variables_dom
+     : forall (ge : Clight.genv) (e0 : Clight.env) 
+         (m : Memory.Mem.mem) (vars : list (AST.ident * Ctypes.type))
+         (e : Clight.env) (m' : Memory.Mem.mem),
+       Clight.alloc_variables ge e0 m vars e m' ->
+       forall (id : BinNums.positive) (x : Values.block * Ctypes.type),
+       Maps.PTree.get id e = Some x ->
+       (exists y : Values.block * Ctypes.type, Maps.PTree.get id e0 = Some y) \/
+       List.In id (Clight.var_names vars)
+Closed under the global context

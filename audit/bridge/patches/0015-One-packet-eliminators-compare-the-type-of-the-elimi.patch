@@ -1,0 +1,169 @@
+From 67e42c94caf6dc74d04c4349cfe6ec99dcf2e9fc Mon Sep 17 00:00:00 2001
+From: LeanCodegen <leancodegen@localhost>
+Date: Mon, 23 Nov 2026 07:00:42 +0000
+Subject: [PATCH] One-packet eliminators: compare the type of the eliminator
+ with the exported recursor type (translated at the recursor's instance)
+ before it is registered as the Lean recursor; a mismatch is an error naming
+ the eliminator
+
+On the one-packet path lean_scheme's eliminator is declared with quickdef
+~types:None, so the kernel checks it at the type it infers, and it was
+registered as the Lean recursor with no comparison with the recursor type
+in the export; only the nested and mutual paths declare the recursor at the
+translated exported type. check_scheme_type translates the exported
+recursor type at the recursor's instance, instantiates the declared
+eliminator at the matching universe levels (the motive's level when the
+eliminator is into Type, then the inductive's instance at the major
+premise) and requires the two types to be convertible by the kernel's
+conversion, universes included. Anything else is an error naming the
+eliminator, the recursor and the instance; in Error Mode Skip the
+eliminator stays declared and is not registered, and the skip line now
+gives the reason ("Skipping scheme: " and the error; it was "Skipping
+scheme" alone, for every failure of a scheme). The text format exports no
+recursor, so its eliminator is registered unchecked; an NDJSON inductive
+record always has its recursor (Lean declares one per inductive type), and
+a record with an empty "recs" array is now a parse error naming the type:
+before, it took the one-packet path with no recursor to
+compare with and its eliminators were registered unchecked, in Error Mode
+Fail too. The declared terms, and so their Print, are unchanged.
+---
+ src/lean.ml            | 84 +++++++++++++++++++++++++++++++++++++++++-
+ src/leanParseNdjson.ml | 13 +++++++
+ 2 files changed, 96 insertions(+), 1 deletion(-)
+
+diff --git a/src/lean.ml b/src/lean.ml
+index 029a4c3..44d1251 100644
+--- a/src/lean.ml
++++ b/src/lean.ml
+@@ -2120,6 +2120,19 @@ and declare_ind ({ name = n; params; ty; ctors; univs; recs; mutuals } as ind) i
+       else if sort == SchemeType then 2 * i
+       else (2 * i) + 1
+     in
++    (* The export's recursor type: Lean declares one recursor per inductive
++       type, so a one-packet NDJSON record that is not nested has exactly one
++       (the NDJSON parser rejects an empty "recs" array), and the
++       eliminator is compared with it: see [check_scheme_type]. The text
++       format exports no recursor (LeanParse gives [recs = []]), so its
++       eliminator is registered unchecked. Two or more recursors take the
++       nested path above. *)
++    let () =
++      match recs with
++      | [ r ] -> check_scheme_type ~mind ~motive:(sort = SchemeType) ~nrec r j elim.ref
++      | [] -> ()
++      | _ :: _ :: _ -> assert false
++    in
+     add_declared nrec j elim
+   in
+   let () =
+@@ -2127,7 +2140,7 @@ and declare_ind ({ name = n; params; ty; ctors; univs; recs; mutuals } as ind) i
+       (fun x ->
+         try declare_one_scheme x
+         with e when CErrors.noncritical e && error_mode e = Skip ->
+-          Feedback.msg_info Pp.(str "Skipping scheme"))
++          Feedback.msg_info Pp.(str "Skipping scheme: " ++ CErrors.print e))
+       elims
+   in
+   inst
+@@ -2187,6 +2200,75 @@ and declare_nested_recs_at j recs =
+     (fun m _ -> if not (List.mem m block) then ignore (declare_one m globals))
+     recs
+ 
++(** The check of a one-packet eliminator (patch 0015). [c] is the
++    eliminator [declare_ind] has just declared for the one-packet inductive
++    [mind] as the Lean recursor [nrec] at instance [j]: the term of
++    [lean_scheme], declared at the type the kernel infers for it. Its type is
++    compared with the exported recursor type [r.rec_ty], translated at
++    instance [j] as [declare_nested_recs_at] translates it. [c] is
++    instantiated at the levels of that translation: the motive's level when
++    [motive] (the scheme into Type, whose universe context is the motive's
++    level followed by the inductive's), then the universe instance of the
++    inductive at the major premise (the last binder of the translated type).
++    The two types must be convertible by the kernel's conversion, universes
++    included. Anything else is an error, so the eliminator is not registered
++    as the Lean recursor: another recursor name, another head at the major
++    premise, another number of levels, or types that are not convertible. *)
++and check_scheme_type ~mind ~motive ~nrec r j c =
++  let c = match c with GlobRef.ConstRef c -> c | _ -> assert false in
++  let fail why =
++    CErrors.user_err
++      Pp.(str "Eliminator " ++ Id.print (Constant.label c) ++ str " of "
++          ++ N.pp nrec ++ str " (instance " ++ int j ++ str "): " ++ why
++          ++ str ".")
++  in
++  if not (N.equal r.rec_name nrec) then
++    fail Pp.(str "the exported recursor is " ++ N.pp r.rec_name);
++  let uconv = start_uconv r.rec_univs j in
++  let uconv, ty = to_constr empty_env r.rec_ty uconv in
++  let ind_levels =
++    match Term.decompose_prod_decls ty with
++    | major :: _, _ -> (
++      match Constr.kind (fst (Constr.decompose_app (RelDecl.get_type major))) with
++      | Constr.Ind ((mind', 0), u) when MutInd.CanOrd.equal mind mind' ->
++        snd (Instance.to_array u)
++      | _ ->
++        fail
++          (Pp.str
++             "the major premise of the exported recursor type is not of the \
++              inductive"))
++    | [], _ -> fail (Pp.str "the exported recursor type has no binder")
++  in
++  let levels =
++    if not motive then ind_levels
++    else
++      match r.rec_univs with
++      | u :: _ -> (
++        match N.Map.get u uconv.map with
++        | Level l -> Array.append [| l |] ind_levels
++        | LSProp ->
++          fail (Pp.str "the motive universe is SProp at this instance"))
++      | [] -> fail (Pp.str "the exported recursor has no universe")
++  in
++  with_env_evm empty_env uconv
++    (fun env _ () ->
++      let nlev = snd (AbstractContext.size (Environ.constant_context env c)) in
++      if nlev <> Array.length levels then
++        fail
++          Pp.(str "it has " ++ int nlev
++              ++ str " universe levels, the exported recursor type gives "
++              ++ int (Array.length levels));
++      let cty =
++        Environ.constant_type_in env (c, Instance.of_array ([||], levels))
++      in
++      match Conversion.conv env cty ty with
++      | Ok () -> ()
++      | Error () ->
++        fail
++          (Pp.str
++             "its type is not convertible with the exported recursor type"))
++    ()
++
+ (** Declare a mutual group (see [LeanExpr.ind]) at instance [i]: one Rocq
+     mutual inductive with a packet per member (never a record), then the
+     recursors. For a group in Type without indices they are built as for
+diff --git a/src/leanParseNdjson.ml b/src/leanParseNdjson.ml
+index 5ac916c..33a765f 100644
+--- a/src/leanParseNdjson.ml
++++ b/src/leanParseNdjson.ml
+@@ -339,6 +339,19 @@ let parse_inductive ~lcnt state payload =
+   let types = require_list ~lcnt "types" payload in
+   let ctors = require_list ~lcnt "ctors" payload in
+   let recs = require_list ~lcnt "recs" payload in
++  (* Lean declares a recursor for every inductive type and lean4export exports
++     it in "recs". The one-packet path compares its eliminators with that
++     recursor's type ([Lean.check_scheme_type], patch 0015), so a record with
++     an empty "recs" is an error: its eliminators would be
++     registered as the Lean recursor without the comparison. Only the text
++     format, which exports no recursor, registers them unchecked. *)
++  (match recs, types with
++   | [], t :: _ ->
++     let n = get_name ~lcnt state (require_int ~lcnt "name" t) in
++     err ~lcnt
++       ("inductive " ^ LeanName.to_lean_string n
++        ^ ": the recs array is empty (Lean exports a recursor for every inductive type)")
++   | _ -> ());
+   match types with
+   | [ ind_json ] -> (state, Some (parse_ind_val ~lcnt state ind_json ctors recs))
+   | _ :: _ :: _ ->
+-- 
+2.50.1
+

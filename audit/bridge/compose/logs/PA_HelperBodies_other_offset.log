@@ -1,0 +1,12 @@
+HelperBodies.other_offset
+     : forall (env : Ctypes.composite_env) (rc cs other tag : AST.ident),
+       other <> rc ->
+       other <> cs ->
+       Ctypes.field_offset env other
+         (HelperBodies.obj_members rc cs other tag) =
+       Errors.OK
+         (LeanHeaderConstants.lean_header_word_offset,
+          Ctypes.Bits Ctypes.I32 Ctypes.Unsigned
+            LeanHeaderConstants.lean_object_m_other_bit
+            (BinInt.Z.pos (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH)))))
+Closed under the global context

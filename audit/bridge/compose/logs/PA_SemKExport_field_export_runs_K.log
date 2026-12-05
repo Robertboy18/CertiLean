@@ -1,0 +1,84 @@
+SemKExport.field_export_runs_K
+     : forall
+         (i : SemKExport.L.LeanCodegen_CompCert_V318_Clight_ProgramInput)
+         (x : SemKExport.L.LeanCodegen_CompCert_V318_Clight_Ident)
+         (main : SemKExport.L.LeanCodegen_CompCert_V318_Clight_Function)
+         (inits : list String.string)
+         (init_run : Values.val ->
+                     Memory.Mem.mem -> Memory.Mem.mem -> Values.val -> Prop)
+         (mark_run : Memory.Mem.mem -> Values.val -> Memory.Mem.mem -> Prop)
+         (io_error : Memory.Mem.mem -> Values.val -> Prop)
+         (sem : String.string -> AST.signature -> Events.extcall_sem)
+         (e q0 q1 : Clight.program) (mt m : list (AST.ident * AST.ident))
+         (A : list AST.external_function)
+         (rows mrows : list (AST.external_function * Events.extcall_sem))
+         (R : BridgeCheck.external_check) (obj get unbox : AST.ident),
+       SetterInject.es_inject Events.external_functions_sem ->
+       SetterInject.es_inject Events.inline_assembly_sem ->
+       (forall ef : AST.external_function,
+        List.In ef A ->
+        SemK.kt_of SemKWrapOf.wrapof_h ef = None ->
+        List.In ef (ListDef.map fst rows)) ->
+       (forall ef : AST.external_function,
+        List.In ef A ->
+        SemK.kt_of SemKWrapOf.wrapof_h ef = None ->
+        List.In ef (ListDef.map fst mrows)) ->
+       (forall cq : Clight.program,
+        Program.program_of_lean
+          (SemKExport.L.LeanCodegen_EmitC_EntryPointClight_zeroParameterProgram
+             i x main) =
+        Errors.OK cq ->
+        BridgeCheck.bridge_check cq SemKFront.wrapof_field_adm = true /\
+        List.forallb ContractEntry.globdef_not_volatile (Ctypes.prog_defs cq) =
+        true /\
+        SemKMain.kt_none_b (SemK.kt_of SemKWrapOf.wrapof_h)
+          (SemKChain.reach_builtins cq) =
+        true /\
+        TransportCheck.chain_adm_b A FrontendCompare.globdef_b cq e = true /\
+        ListDef.Forall
+          (Transport.row_ok (TransportCheck.with_types cq e)
+             (TransportCheck.mid (TransportCheck.with_types cq e) e))
+          rows /\
+        (FieldMain.field_call_adm_b A FrontendCompare.globdef_b obj get unbox
+           (TransportCheck.main_swap (TransportCheck.with_types cq e) e) e &&
+         SemKMain.kt_none_b (SemK.kt_of SemKWrapOf.wrapof_h)
+           (SemKMain.prog_builtins
+              (TransportCheck.main_swap (TransportCheck.with_types cq e) e)))%bool =
+        true /\
+        ListDef.Forall
+          (Transport.row_ok
+             (TransportCheck.main_swap (TransportCheck.with_types cq e) e) e)
+          mrows) ->
+       SemKMain.get_ext_K (SemK.kt_of SemKWrapOf.wrapof_h)
+         (Clight.globalenv e) get obj ->
+       SemKMain.unbox_ext_K (SemK.kt_of SemKWrapOf.wrapof_h)
+         (Clight.globalenv e) unbox obj ->
+       Tags.check_tags mt e q0 = true ->
+       Globals.check_rn m q0 q1 = true ->
+       BridgeCheck.bridge_check q0 R = true ->
+       (forall (ef : AST.external_function) (tys : list Ctypes.type)
+          (ty : Ctypes.type) (cc : AST.calling_convention),
+        R ef tys ty cc = true -> SemK.kt_of SemKWrapOf.wrapof_h ef <> None) ->
+       SemKLean.lean_ccomp_runs_K i x main
+         (HelperAlloc.record_table inits init_run mark_run io_error sem)
+         (SemK.kt_of SemKWrapOf.wrapof_h) q1
+Axioms:
+Lean.eq_inst1 relies on definitional UIP.
+Lean.eq relies on definitional UIP.
+ImportStep.True relies on definitional UIP.
+SemKLean.L.HEq_inst1 relies on definitional UIP.
+SemKExport.L.HEq_inst1 relies on definitional UIP.
+ImportStep.HEq_inst1 relies on definitional UIP.
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

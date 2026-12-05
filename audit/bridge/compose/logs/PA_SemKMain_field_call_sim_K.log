@@ -1,0 +1,37 @@
+SemKMain.field_call_sim_K
+     : forall (A : list AST.external_function)
+         (rows : list (AST.external_function * Events.extcall_sem))
+         (eqd : AST.globdef Clight.fundef Ctypes.type ->
+                AST.globdef Clight.fundef Ctypes.type -> bool),
+       (forall d d' : AST.globdef Clight.fundef Ctypes.type,
+        eqd d d' = true -> d = d') ->
+       forall (KT : SemK.ktable) (obj get unbox : AST.ident)
+         (p q : Clight.program),
+       FieldMain.field_call_adm_b A eqd obj get unbox p q = true ->
+       Ctypes.prog_comp_env q = Ctypes.prog_comp_env p ->
+       ListDef.Forall (Transport.row_ok p q) rows ->
+       (forall ef : AST.external_function,
+        List.In ef A -> KT ef = None -> List.In ef (ListDef.map fst rows)) ->
+       (forall ef : AST.external_function,
+        List.In ef (SemKMain.prog_builtins p) -> KT ef = None) ->
+       (forall (ef : AST.external_function) (K : Bridge.Internalize.contract),
+        KT ef = Some K -> SemKSimpl.k_inject K) ->
+       SemKMain.get_ext_K KT (Clight.globalenv q) get obj ->
+       SemKMain.unbox_ext_K KT (Clight.globalenv q) unbox obj ->
+       BackendCertificateSemantics.lean_forward_simulation
+         (SemK.sem_K KT Clight.function_entry1 p)
+         (SemK.sem_K KT Clight.function_entry1 q)
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

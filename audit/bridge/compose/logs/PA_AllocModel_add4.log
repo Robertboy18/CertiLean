@@ -1,0 +1,15 @@
+AllocModel.add4
+     : forall (ce : Ctypes.composite_env) (b : Values.block)
+         (m : Memory.Mem.mem),
+       Cop.sem_binary_operation ce Cop.Oadd
+         (Values.Vptr b Integers.Ptrofs.zero)
+         (Ctypesdefs.tptr Ctypesdefs.tschar)
+         (Values.Vint
+            (Integers.Int.repr
+               (BinInt.Z.pos (BinNums.xO (BinNums.xO BinNums.xH)))))
+         Ctypesdefs.tint m =
+       Some
+         (Values.Vptr b
+            (Integers.Ptrofs.repr
+               (BinInt.Z.pos (BinNums.xO (BinNums.xO BinNums.xH)))))
+Closed under the global context

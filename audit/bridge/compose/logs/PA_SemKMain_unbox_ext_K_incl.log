@@ -1,0 +1,10 @@
+SemKMain.unbox_ext_K_incl
+     : forall
+         (KT1
+          KT2 : AST.external_function -> option Bridge.Internalize.contract)
+         (ge : Clight.genv) (unbox obj : AST.ident),
+       (forall (ef : AST.external_function) (K : Bridge.Internalize.contract),
+        KT1 ef = Some K -> KT2 ef = Some K) ->
+       SemKMain.unbox_ext_K KT1 ge unbox obj ->
+       SemKMain.unbox_ext_K KT2 ge unbox obj
+Closed under the global context

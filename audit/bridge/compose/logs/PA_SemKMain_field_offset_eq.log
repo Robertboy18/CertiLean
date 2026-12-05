@@ -1,0 +1,13 @@
+SemKMain.field_offset_eq
+     : forall (ofs : Integers.Ptrofs.int) (n : Integers.Int.int),
+       Integers.Ptrofs.add ofs (LeanRuntimeContracts.field_offset n) =
+       Integers.Ptrofs.add
+         (Integers.Ptrofs.add ofs
+            (Integers.Ptrofs.repr
+               LeanHeaderConstants.lean_ctor_object_m_objs_offset))
+         (Integers.Ptrofs.mul
+            (Integers.Ptrofs.repr
+               (BinInt.Z.pos
+                  (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH)))))
+            (Integers.Ptrofs.repr (Integers.Int.unsigned n)))
+Closed under the global context

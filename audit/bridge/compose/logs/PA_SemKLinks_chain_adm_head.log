@@ -1,0 +1,11 @@
+SemKLinks.chain_adm_head
+     : forall (A : list AST.external_function)
+         (eqd : AST.globdef Clight.fundef Ctypes.type ->
+                AST.globdef Clight.fundef Ctypes.type -> bool)
+         (p e : Clight.program),
+       TransportCheck.chain_adm_b A eqd p e =
+       (SemKChain.chain_head_b A eqd p e &&
+        Skip.check_norm
+          (TransportCheck.mid (TransportCheck.with_types p e) e)
+          (TransportCheck.main_swap (TransportCheck.with_types p e) e))%bool
+Closed under the global context

@@ -1,0 +1,62 @@
+HelperAccess.alloc_ctor_state
+     : forall (se : Globalenvs.Senv.t)
+         (s : Memory.L.LeanCodegen_CompCert_V318_Concrete_Memory_State)
+         (m : Memory.Mem.mem) (vargs : list Values.val) 
+         (t : Events.trace) (v : Values.val) (m' : Memory.Mem.mem),
+       Memory.mem_match s m ->
+       LeanRuntimeContracts.alloc_init_sem LeanRuntimeContracts.ctor_spec se
+         vargs m t v m' ->
+       exists
+         (sz : Integers.Ptrofs.int) (l : list
+                                           (AST.memory_chunk * BinNums.Z *
+                                            Values.val)) 
+       (m2 : Memory.Mem.mem),
+         LeanRuntimeContracts.ctor_spec vargs = Some (sz, l) /\
+         t = Events.E0 /\
+         v =
+         Values.Vptr
+           (Types.positive_of_lean
+              (HelperAccess.L.LeanCodegen_CompCert_V318_Concrete_Memory_State_nextBlock
+                 s))
+           Integers.Ptrofs.zero /\
+         LeanRuntimeContracts.store_list m2
+           (Types.positive_of_lean
+              (HelperAccess.L.LeanCodegen_CompCert_V318_Concrete_Memory_State_nextBlock
+                 s))
+           l =
+         Some m' /\
+         (forall size : ImportStep.Int,
+          Types.Z_of_lean size = Integers.Ptrofs.unsigned sz ->
+          exists
+            s2 : HelperAccess.L.LeanCodegen_CompCert_V318_Concrete_Memory_State,
+            HelperAccess.L.LeanCodegen_CompCert_V318_Concrete_Memory_State_malloc
+              s size =
+            HelperAccess.L.Option_some_inst1
+              HelperAccess.L.LeanCodegen_CompCert_V318_Concrete_Memory_State
+              s2 /\
+            Memory.mem_match s2 m2)
+Axioms:
+Lean.eq_inst1 relies on definitional UIP.
+Lean.eq relies on definitional UIP.
+ImportStep.True relies on definitional UIP.
+Offsets.L.HEq_inst1 relies on definitional UIP.
+Memory.L.HEq_inst1 relies on definitional UIP.
+HelperAccess.L.HEq_inst1 relies on definitional UIP.
+Access.L.HEq_inst1 relies on definitional UIP.
+ImportStep.HEq_inst1 relies on definitional UIP.
+ImportStep.WellFounded_intro relies on an unsafe hierarchy.
+ImportStep.Iff_intro relies on an unsafe hierarchy.
+ImportStep.Acc_intro relies on an unsafe hierarchy.
+ImportStep.WellFounded relies on an unsafe hierarchy.
+ImportStep.Iff relies on an unsafe hierarchy.
+ImportStep.Acc relies on an unsafe hierarchy.
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+ImportStep.propext : forall a b : SProp, ImportStep.Iff a b -> Lean.eq a b
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

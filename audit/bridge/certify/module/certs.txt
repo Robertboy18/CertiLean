@@ -1,0 +1,11 @@
+# The module-form certify rows: TAG SHA256 LINES FUNCTION POINT MEMBERS DEPTH.
+# Each row's file LeanCodegenEntryCertificate/TAG.lean is the entry certificate that lake exe certify --bridge
+# FUNCTION POINT --emit-certificate <E> LeanCodegenTest.Codegen.Calls publishes, of the module form
+# (EntryCheck.check at EntryCheck.Route.module, MEMBERS members, fuel DEPTH, then the certificate's lean.h links);
+# TAG.expected is its pin (certify's lines of the row, tests/check_module_row.py --normalize). A later run
+# (ModuleCertificate.mk takes the links) regenerated the row: the log copy is the certify run of
+# tests/check_certificate.sh's case module (certify --bridge FUNCTION POINT --bridge-dir <W>/module-bridge
+# --emit-certificate <W>/module LeanCodegenTest.Codegen.Calls, 18 functions) at the tree ec3dd29f6
+# (certify sha256 ac7d56e24a576f15), exit 0, 361.46 s.
+# log=calls.log log_sha256=a2c12707da6e415f348cf5b1da41ac7fa123f498058d873db7d5abd17bdc3a77
+LeanCodegenTest_2e_Codegen_2e_Calls_2e_usePick 32b54a1c0a7bac685834db1f463c1e9e9ab7b2e1b54481e935d3ab40e1d3742c 92 LeanCodegenTest.Codegen.Calls.usePick uint8:1,uint8:5 2 4096

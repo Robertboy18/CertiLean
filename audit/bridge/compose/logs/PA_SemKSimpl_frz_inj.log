@@ -1,0 +1,6 @@
+SemKSimpl.frz_inj
+     : forall (KT : SemK.ktable) (L : list AST.external_function)
+         (a b : AST.external_function),
+       List.In a L ->
+       List.In b L -> SemKSimpl.frz KT L a = SemKSimpl.frz KT L b -> a = b
+Closed under the global context

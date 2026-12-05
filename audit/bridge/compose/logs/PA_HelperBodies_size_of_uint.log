@@ -1,0 +1,7 @@
+HelperBodies.size_of_uint
+     : forall x : Integers.Int.int,
+       Integers.Ptrofs.unsigned
+         (Integers.Ptrofs.of_int64
+            (Integers.Int64.repr (Integers.Int.unsigned x))) =
+       Integers.Int.unsigned x
+Closed under the global context

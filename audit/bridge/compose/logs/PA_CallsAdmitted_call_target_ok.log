@@ -1,0 +1,33 @@
+CallsAdmitted.call_target_ok
+     : forall
+         (adm : AST.external_function -> option (list Values.val -> bool))
+         (p : Clight.program),
+       CallsAdmitted.prog_ok adm p = true ->
+       forall (f : Clight.function) (e : Clight.env) 
+         (le : Clight.temp_env) (m : Memory.Mem.mem) 
+         (a : Clight.expr) (al : list Clight.expr)
+         (tyargs : list Ctypes.type) (tyres : Ctypes.type)
+         (cconv : AST.calling_convention) (vf : Values.val)
+         (vargs : list Values.val) (fd : Clight.fundef),
+       CallsAdmitted.env_in (CallsAdmitted.locals f) e ->
+       CallsAdmitted.call_ok adm
+         (AST.prog_defmap (Ctypes.program_of_program p))
+         (CallsAdmitted.locals f) a al =
+       true ->
+       Cop.classify_fun (Clight.typeof a) = Cop.fun_case_f tyargs tyres cconv ->
+       Clight.eval_expr (Clight.globalenv p) e le m a vf ->
+       Clight.eval_exprlist (Clight.globalenv p) e le m al tyargs vargs ->
+       Globalenvs.Genv.find_funct (Clight.genv_genv (Clight.globalenv p)) vf =
+       Some fd ->
+       CallsAdmitted.fd_ok adm
+         (AST.prog_defmap (Ctypes.program_of_program p)) fd vargs
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

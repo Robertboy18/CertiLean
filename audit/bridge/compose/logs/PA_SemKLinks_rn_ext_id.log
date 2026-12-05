@@ -1,0 +1,5 @@
+SemKLinks.rn_ext_id
+     : forall r : AST.ident -> AST.ident,
+       (forall x : AST.ident, r x = x) ->
+       forall a : Clight.expr, Temps.rn r a = a
+Closed under the global context

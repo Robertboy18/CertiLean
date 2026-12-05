@@ -1,0 +1,32 @@
+SemKLinks.lift_K
+     : forall (KT : SemK.ktable) (g : Clight.genv) 
+         (f' : Clight.function) (s : Clight.statement) 
+         (k : Clight.cont) (s' : Clight.statement) 
+         (k' : Clight.cont) (e : Clight.env) (le : Clight.temp_env)
+         (m : Memory.Mem.mem) (t : Events.trace) (P : Clight.state -> Prop),
+       Skip.key s k = Skip.key s' k' ->
+       Skip.settled s k ->
+       (forall (s0 : Clight.statement) (k0 : Clight.cont),
+        Skip.settled s0 k0 ->
+        Skip.head_of s = Skip.head_of s0 ->
+        Skip.nk k = Skip.nk k0 ->
+        exists R : Clight.state,
+          Clight.step1 g (Clight.State f' s0 k0 e le m) t R /\ P R) ->
+       exists R : Clight.state,
+         Smallstep.plus (SemK.stepK KT Clight.function_entry1) g
+           (Clight.State f' s' k' e le m) t R /\
+         P R
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

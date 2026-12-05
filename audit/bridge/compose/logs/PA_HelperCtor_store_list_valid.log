@@ -1,0 +1,9 @@
+HelperCtor.store_list_valid
+     : forall (l : list (AST.memory_chunk * BinNums.Z * Values.val))
+         (m : Memory.Mem.mem) (b : Values.block) (m' : Memory.Mem.mem)
+         (chunk : AST.memory_chunk) (b' : Values.block) 
+         (ofs : BinNums.Z) (p : Memtype.permission),
+       LeanRuntimeContracts.store_list m b l = Some m' ->
+       Memory.Mem.valid_access m chunk b' ofs p ->
+       Memory.Mem.valid_access m' chunk b' ofs p
+Closed under the global context

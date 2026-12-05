@@ -1,0 +1,6 @@
+log/PA_empty_byte_reaches_panic_of_lean.log: 45 assumptions, 0 not in ../../audit/bridge/compose/trusted-assumptions.txt (5 import flags under a module alias, each Located as syntactically equal to a listed flag)
+  alias EmptyByteCompose.L.Float_Model_Format_Valid@unsafe-hierarchy = ImportStep.Float_Model_Format_Valid@unsafe-hierarchy (Locate: Bridge.EmptyByteCompose.L.Float_Model_Format_Valid syntactically equal to Bridge.ImportStep.Float_Model_Format_Valid)
+  alias EmptyByteCompose.L.Float_Model_Format_Valid_mk@unsafe-hierarchy = ImportStep.Float_Model_Format_Valid_mk@unsafe-hierarchy (Locate: Bridge.EmptyByteCompose.L.Float_Model_Format_Valid_mk syntactically equal to Bridge.ImportStep.Float_Model_Format_Valid_mk)
+  alias EmptyByteCompose.L.Iff@unsafe-hierarchy = ImportStep.Iff@unsafe-hierarchy (Locate: Bridge.EmptyByteCompose.L.Iff syntactically equal to Bridge.ImportStep.Iff)
+  alias EmptyByteCompose.L.Iff_intro@unsafe-hierarchy = ImportStep.Iff_intro@unsafe-hierarchy (Locate: Bridge.EmptyByteCompose.L.Iff_intro syntactically equal to Bridge.ImportStep.Iff_intro)
+  alias EmptyByteCompose.L.True@definitional-UIP = ImportStep.True@definitional-UIP (Locate: Bridge.EmptyByteCompose.L.True syntactically equal to Bridge.ImportStep.True)

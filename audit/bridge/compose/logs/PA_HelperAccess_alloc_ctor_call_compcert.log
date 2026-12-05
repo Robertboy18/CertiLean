@@ -1,0 +1,109 @@
+HelperAccess.alloc_ctor_call_compcert
+     : forall
+         (r : HelperAccess.L.LeanCodegen_CompCert_V318_Concrete_Runtime_Interface)
+         (ge : Clight.genv)
+         (tr : HelperAccess.L.LeanCodegen_CompCert_V318_Concrete_Runtime_Interface_Trace
+                 r ->
+               Events.trace -> Prop)
+         (n : ImportStep.String)
+         (sg : ImportStep.LeanCodegen_CompCert_V318_Clight_Signature),
+       LeanRuntimeContracts.LeanRuntimeContracts
+         Events.external_functions_sem ->
+       Stmt.string_of_lean n =
+       String.String
+         (Ascii.Ascii false false true true false true true false)
+         (String.String
+            (Ascii.Ascii true false true false false true true false)
+            (String.String
+               (Ascii.Ascii true false false false false true true false)
+               (String.String
+                  (Ascii.Ascii false true true true false true true false)
+                  (String.String
+                     (Ascii.Ascii true true true true true false true false)
+                     (String.String
+                        (Ascii.Ascii true false false false false true true
+                           false)
+                        (String.String
+                           (Ascii.Ascii false false true true false true true
+                              false)
+                           (String.String
+                              (Ascii.Ascii false false true true false true
+                                 true false)
+                              (String.String
+                                 (Ascii.Ascii true true true true false true
+                                    true false)
+                                 (String.String
+                                    (Ascii.Ascii true true false false false
+                                       true true false)
+                                    (String.String
+                                       (Ascii.Ascii true true true true true
+                                          false true false)
+                                       (String.String
+                                          (Ascii.Ascii true true false false
+                                             false true true false)
+                                          (String.String
+                                             (Ascii.Ascii false false true
+                                                false true true true false)
+                                             (String.String
+                                                (Ascii.Ascii true true true
+                                                 true false true true false)
+                                                (String.String
+                                                 (Ascii.Ascii false true
+                                                 false false true true true
+                                                 false) String.EmptyString)))))))))))))) ->
+       Stmt.signature_of_lean sg = LeanRuntimeContracts.sig_alloc_ctor ->
+       (forall (vargs : list Values.val)
+          (s : HelperAccess.L.LeanCodegen_CompCert_V318_Concrete_Memory_State)
+          (m : Memory.Mem.mem)
+          (E : HelperAccess.L.LeanCodegen_CompCert_V318_Concrete_Runtime_Interface_Trace
+                 r)
+          (v : HelperAccess.L.LeanCodegen_CompCert_V318_Concrete_Value)
+          (s' : HelperAccess.L.LeanCodegen_CompCert_V318_Concrete_Memory_State),
+        Memory.mem_match s m ->
+        EvalExpr.Box
+          (HelperAccess.L.LeanCodegen_CompCert_V318_Concrete_Runtime_Interface_externalCall
+             r
+             (HelperAccess.L.LeanCodegen_CompCert_V318_Clight_ExternalFunction_external
+                n sg)
+             (Stmt.list_to_lean Value.val_to_lean vargs) s E v s') ->
+        E =
+        HelperAccess.L.LeanCodegen_CompCert_V318_Concrete_Runtime_Interface_emptyTrace
+          r /\
+        HelperAccess.ctor_lean vargs s (Value.val_of_lean v) s') ->
+       tr
+         (HelperAccess.L.LeanCodegen_CompCert_V318_Concrete_Runtime_Interface_emptyTrace
+            r)
+         Events.E0 ->
+       External.external_call_compcert r ge tr
+         (HelperAccess.L.LeanCodegen_CompCert_V318_Clight_ExternalFunction_external
+            n sg)
+Axioms:
+Lean.eq_inst1 relies on definitional UIP.
+Lean.eq relies on definitional UIP.
+ImportStep.True relies on definitional UIP.
+Offsets.L.HEq_inst1 relies on definitional UIP.
+Memory.L.HEq_inst1 relies on definitional UIP.
+HelperAccess.L.HEq_inst1 relies on definitional UIP.
+External.L.HEq_inst1 relies on definitional UIP.
+Access.L.HEq_inst1 relies on definitional UIP.
+ImportStep.HEq_inst1 relies on definitional UIP.
+ImportStep.WellFounded_intro relies on an unsafe hierarchy.
+ImportStep.Iff_intro relies on an unsafe hierarchy.
+ImportStep.Acc_intro relies on an unsafe hierarchy.
+ImportStep.WellFounded relies on an unsafe hierarchy.
+ImportStep.Iff relies on an unsafe hierarchy.
+ImportStep.Acc relies on an unsafe hierarchy.
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+ImportStep.propext : forall a b : SProp, ImportStep.Iff a b -> Lean.eq a b
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

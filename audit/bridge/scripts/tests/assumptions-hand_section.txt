@@ -1,0 +1,3 @@
+log/PA_hand_section.log: 36 assumptions, 2 not in log/trusted-compiled.txt (0 import flags under a module alias, each Located as syntactically equal to a listed flag)
+  runs@section-variable:ImportStep.BridgeCertifyEntry_S_Runs
+  w@section-variable:forall x : nat, x = x

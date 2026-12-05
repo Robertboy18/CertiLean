@@ -1,0 +1,5 @@
+SemKRename.cenv_b_id
+     : forall g : AST.ident -> AST.ident,
+       (forall x : AST.ident, g x = x) ->
+       forall ce : Ctypes.composite_env, Globals.cenv_b g ce ce = true
+Closed under the global context

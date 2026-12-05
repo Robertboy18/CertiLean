@@ -1,0 +1,80 @@
+CallsAdmitted.ctor_bodies
+     : forall (p : Clight.program) (id : BinNums.positive)
+         (f : Clight.function),
+       LeanRuntimeContracts.LeanRuntimeContracts
+         Events.external_functions_sem ->
+       Events.extcall_properties
+         (Events.external_functions_sem
+            (String.String
+               (Ascii.Ascii false false true true false true true false)
+               (String.String
+                  (Ascii.Ascii true false true false false true true false)
+                  (String.String
+                     (Ascii.Ascii true false false false false true true
+                        false)
+                     (String.String
+                        (Ascii.Ascii false true true true false true true
+                           false)
+                        (String.String
+                           (Ascii.Ascii true true true true true false true
+                              false)
+                           (String.String
+                              (Ascii.Ascii true false false false false true
+                                 true false)
+                              (String.String
+                                 (Ascii.Ascii false false true true false
+                                    true true false)
+                                 (String.String
+                                    (Ascii.Ascii false false true true false
+                                       true true false)
+                                    (String.String
+                                       (Ascii.Ascii true true true true false
+                                          true true false)
+                                       (String.String
+                                          (Ascii.Ascii true true false false
+                                             false true true false)
+                                          (String.String
+                                             (Ascii.Ascii true true true true
+                                                true false true false)
+                                             (String.String
+                                                (Ascii.Ascii true true false
+                                                 false false true true false)
+                                                (String.String
+                                                 (Ascii.Ascii false false
+                                                 true false true true true
+                                                 false)
+                                                 (String.String
+                                                 (Ascii.Ascii true true true
+                                                 true false true true false)
+                                                 (String.String
+                                                 (Ascii.Ascii false true
+                                                 false false true true true
+                                                 false) String.EmptyString)))))))))))))))
+            LeanRuntimeContracts.sig_alloc_ctor)
+         LeanRuntimeContracts.sig_alloc_ctor ->
+       Coqlib.list_norepet
+         (AST.prog_defs_names (Ctypes.program_of_program p)) ->
+       Maps.PTree.get id (AST.prog_defmap (Ctypes.program_of_program p)) =
+       Some (AST.Gfun (Ctypes.Internal f)) ->
+       (forall se : Globalenvs.Senv.t,
+        Internalize.body_meets Clight.function_entry2
+          (LeanRuntimeContracts.alloc_init_sem LeanRuntimeContracts.ctor_spec
+             se)
+          f (Clight.globalenv p)) ->
+       CallsAdmitted.ext_bodies Clight.function_entry2
+         (CallsAdmitted.admits CallsAdmitted.ctor_adm)
+         ((id, CallsAdmitted.ext_fd CallsAdmitted.ctor_ef f) :: nil) p
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

@@ -1,0 +1,5 @@
+HelperCtor.alloc_ctor_externals_on_of
+     : forall sem : String.string -> AST.signature -> Events.extcall_sem,
+       HelperCtor.alloc_ctor_externals sem ->
+       HelperCtor.alloc_ctor_externals_on sem
+Closed under the global context

@@ -1,0 +1,15 @@
+FieldWord.unbox_uint32
+     : forall n : Integers.Int.int,
+       Integers.Int.repr
+         (Integers.Int64.unsigned
+            (Integers.Int64.shru
+               (Integers.Int64.repr
+                  (BinInt.Z.add
+                     (BinInt.Z.mul (BinInt.Z.pos (BinNums.xO BinNums.xH))
+                        (Integers.Int.unsigned n))
+                     (BinInt.Z.pos BinNums.xH)))
+               (Integers.Int64.repr
+                  (Integers.Int.unsigned
+                     (Integers.Int.repr (BinInt.Z.pos BinNums.xH)))))) =
+       n
+Closed under the global context

@@ -1,0 +1,4 @@
+AllocModel.spec_sem_properties
+     : forall (name : String.string) (sg : AST.signature),
+       Events.extcall_properties (AllocModel.spec_sem name sg) sg
+Closed under the global context

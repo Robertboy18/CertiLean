@@ -1,0 +1,52 @@
+HelperCtor.alloc_ctor_exists
+     : forall
+         (init_run : Values.val ->
+                     Memory.Mem.mem -> Memory.Mem.mem -> Values.val -> Prop)
+         (mark_run : Memory.Mem.mem -> Values.val -> Memory.Mem.mem -> Prop)
+         (io_error : Memory.Mem.mem -> Values.val -> Prop)
+         (sem : String.string -> AST.signature -> Events.extcall_sem)
+         (se : Globalenvs.Senv.t) (vargs : list Values.val)
+         (m : Memory.Mem.mem),
+       LeanRuntimeHelpers.LeanRuntimeHelperContracts init_run mark_run
+         io_error sem ->
+       LeanRuntimeContracts.ctor_spec vargs <> None ->
+       exists (v : Values.val) (m' : Memory.Mem.mem),
+         HelperCtor.ctor_body_out
+           (sem
+              (String.String
+                 (Ascii.Ascii true false true true false true true false)
+                 (String.String
+                    (Ascii.Ascii true false false true false true true false)
+                    (String.String
+                       (Ascii.Ascii true true true true true false true false)
+                       (String.String
+                          (Ascii.Ascii true false true true false true true
+                             false)
+                          (String.String
+                             (Ascii.Ascii true false false false false true
+                                true false)
+                             (String.String
+                                (Ascii.Ascii false false true true false true
+                                   true false)
+                                (String.String
+                                   (Ascii.Ascii false false true true false
+                                      true true false)
+                                   (String.String
+                                      (Ascii.Ascii true true true true false
+                                         true true false)
+                                      (String.String
+                                         (Ascii.Ascii true true false false
+                                            false true true false)
+                                         String.EmptyString)))))))))
+              LeanRuntimeHelpers.sig_alloc_object se)
+           vargs m Events.E0 v m'
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

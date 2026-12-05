@@ -1,0 +1,9 @@
+SemKRename.rn_sem_one
+     : forall (b : Globals.bij) (L : Smallstep.semantics)
+         (s : Smallstep.state L) (t : Events.trace) 
+         (s' : Smallstep.state L),
+       Smallstep.step L (Smallstep.globalenv L) s
+         (Globals.rtr (Globals.fw b) t) s' ->
+       Smallstep.starN (Smallstep.step (Globals.rn_sem b L))
+         (Smallstep.globalenv (Globals.rn_sem b L)) 1 s t s'
+Closed under the global context

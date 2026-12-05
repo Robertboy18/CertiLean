@@ -1,0 +1,10 @@
+HelperBodies.cs_offset
+     : forall (env : Ctypes.composite_env) (rc cs other tag : AST.ident),
+       cs <> rc ->
+       Ctypes.field_offset env cs (HelperBodies.obj_members rc cs other tag) =
+       Errors.OK
+         (LeanHeaderConstants.lean_header_word_offset,
+          Ctypes.Bits Ctypes.I32 Ctypes.Unsigned
+            LeanHeaderConstants.lean_object_m_cs_sz_bit
+            LeanHeaderConstants.lean_object_m_cs_sz_width)
+Closed under the global context

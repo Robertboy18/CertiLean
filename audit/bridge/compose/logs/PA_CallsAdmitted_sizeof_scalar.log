@@ -1,0 +1,5 @@
+CallsAdmitted.sizeof_scalar
+     : forall (env env' : Ctypes.composite_env) (t : Ctypes.type),
+       CallsAdmitted.scalar t = true ->
+       Ctypes.sizeof env t = Ctypes.sizeof env' t
+Closed under the global context

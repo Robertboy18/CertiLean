@@ -1,0 +1,10 @@
+SemKSimpl.frz_bwd
+     : forall (KT : SemK.ktable) (L : list AST.external_function)
+         (q : Clight.program),
+       Linking.match_program
+         (fun (_ : AST.program Clight.fundef Ctypes.type)
+            (fd' fd : Clight.fundef) =>
+          fd' = SemKSimpl.frz_fd KT L fd)
+         eq (Ctypes.program_of_program (SemKSimpl.frz_prog KT L q))
+         (Ctypes.program_of_program q)
+Closed under the global context

@@ -1,0 +1,16 @@
+HelperAlloc.store_get_same
+     : forall (chunk : AST.memory_chunk) (m : Memory.Mem.mem)
+         (b : Values.block) (ofs : BinNums.Z) (v : Values.val)
+         (m' : Memory.Mem.mem),
+       Memory.Mem.store chunk m b ofs v = Some m' ->
+       forall q : Maps.ZIndexed.t,
+       Maps.ZMap.get q (Maps.PMap.get b (Memory.Mem.mem_contents m')) =
+       (if
+         (Coqlib.proj_sumbool (Coqlib.zle ofs q) &&
+          Coqlib.proj_sumbool
+            (Coqlib.zlt q (BinInt.Z.add ofs (Memdata.size_chunk chunk))))%bool
+        then
+         ListDef.nth (BinInt.Z.to_nat (BinInt.Z.sub q ofs))
+           (Memdata.encode_val chunk v) Memdata.Undef
+        else Maps.ZMap.get q (Maps.PMap.get b (Memory.Mem.mem_contents m)))
+Closed under the global context

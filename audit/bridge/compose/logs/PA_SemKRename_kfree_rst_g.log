@@ -1,0 +1,5 @@
+SemKRename.kfree_rst_g
+     : forall (KT : SemK.ktable) (g : AST.ident -> AST.ident)
+         (S : Clight.state),
+       SemK.kfree KT S -> SemK.kfree KT (Globals.rst g S)
+Closed under the global context

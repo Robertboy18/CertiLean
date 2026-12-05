@@ -1,0 +1,13 @@
+SemK.ext_table_find
+     : forall (p : Clight.program)
+         (h : list (AST.ident * String.string * Internalize.contract))
+         (id : AST.ident) (fd : Clight.fundef),
+       CallsAdmitted.ext_find (SemK.ext_table p h) id = Some fd ->
+       exists
+         (n : String.string) (K : Internalize.contract) 
+       (f : Clight.function),
+         List.In (id, n, K) h /\
+         Maps.PTree.get id (AST.prog_defmap (Ctypes.program_of_program p)) =
+         Some (AST.Gfun (Ctypes.Internal f)) /\
+         fd = CallsAdmitted.ext_fd (SemK.helper_ef n f) f
+Closed under the global context

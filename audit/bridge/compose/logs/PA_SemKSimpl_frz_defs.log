@@ -1,0 +1,21 @@
+SemKSimpl.frz_defs
+     : forall (KT : SemK.ktable) (L : list AST.external_function)
+         (c1 c2 : AST.program Clight.fundef Ctypes.type)
+         (l l' : list (AST.ident * AST.globdef Clight.fundef Ctypes.type)),
+       Coqlib.list_forall2
+         (Linking.match_ident_globdef
+            (fun (_ : AST.program Clight.fundef Ctypes.type)
+               (f tf : Clight.fundef) =>
+             SimplLocals.transf_fundef f = Errors.OK tf)
+            eq c1)
+         l l' ->
+       Coqlib.list_forall2
+         (Linking.match_ident_globdef
+            (fun (_ : AST.program Clight.fundef Ctypes.type)
+               (f tf : Clight.fundef) =>
+             SimplLocals.transf_fundef f = Errors.OK tf)
+            eq c2)
+         (ListDef.map (SemKSimpl.frz_def KT L) l)
+         (ListDef.map (SemKSimpl.frz_def KT L) l')
+Axioms:
+Compopts.debug : unit -> bool

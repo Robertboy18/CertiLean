@@ -1,0 +1,39 @@
+HelperAlloc.header_word_insert
+     : forall a no tg : Integers.Int.int,
+       BinInt.Z.lt (Integers.Int.unsigned a)
+         (BinInt.Z.pos
+            (BinNums.xO
+               (BinNums.xO
+                  (BinNums.xO
+                     (BinNums.xO
+                        (BinNums.xO
+                           (BinNums.xO
+                              (BinNums.xO
+                                 (BinNums.xO
+                                    (BinNums.xO
+                                       (BinNums.xO
+                                          (BinNums.xO
+                                             (BinNums.xO
+                                                (BinNums.xO
+                                                 (BinNums.xO
+                                                 (BinNums.xO
+                                                 (BinNums.xO BinNums.xH))))))))))))))))) ->
+       BinInt.Z.lt (Integers.Int.unsigned no)
+         (BinInt.Z.pos
+            (BinNums.xO
+               (BinNums.xO
+                  (BinNums.xO
+                     (BinNums.xO
+                        (BinNums.xO
+                           (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH))))))))) ->
+       Integers.Int.bitfield_insert
+         LeanHeaderConstants.lean_object_m_other_bit
+         (BinInt.Z.pos (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH))))
+         (Integers.Int.bitfield_insert
+            LeanHeaderConstants.lean_object_m_tag_bit
+            (BinInt.Z.pos (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH))))
+            a tg)
+         no =
+       LeanRuntimeContracts.header_word (Integers.Int.unsigned a)
+         (Integers.Int.unsigned no) (Integers.Int.unsigned tg)
+Closed under the global context

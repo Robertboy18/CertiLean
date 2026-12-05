@@ -1,0 +1,6 @@
+SemKLinks.dec_b_refl
+     : forall (d : forall x y : ?A, {x = y} + {x <> y}) (x : ?A),
+       ClightEq.dec_b d x x = true
+where
+?A : [ |- Type]
+Closed under the global context

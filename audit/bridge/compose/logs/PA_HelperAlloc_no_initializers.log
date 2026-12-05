@@ -1,0 +1,4 @@
+HelperAlloc.no_initializers
+     : forall sem : String.string -> AST.signature -> Events.extcall_sem,
+       LeanRuntimeContracts.ModuleInitializerContracts nil sem
+Closed under the global context

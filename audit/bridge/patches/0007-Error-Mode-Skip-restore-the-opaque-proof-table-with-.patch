@@ -1,0 +1,39 @@
+From 941cc27d73d0c667f1eb9eb12454fdace634f1c4 Mon Sep 17 00:00:00 2001
+From: LeanCodegen <leancodegen@localhost>
+Date: Fri, 6 Nov 2026 00:55:29 +0000
+Subject: [PATCH] Error Mode Skip: restore the opaque proof table with the
+ summaries
+
+---
+ src/lean.ml | 14 ++++++++++----
+ 1 file changed, 10 insertions(+), 4 deletions(-)
+
+diff --git a/src/lean.ml b/src/lean.ml
+index c878e3c..377e0dd 100644
+--- a/src/lean.ml
++++ b/src/lean.ml
+@@ -2218,11 +2218,17 @@ let do_prefix_line state l =
+     Exninfo.iraise e
+ 
+ let before_from = function None -> false | Some from -> !lcnt < from
+-let freeze () = (Lib.Interp.freeze (), Summary.Interp.freeze_summaries ())
+-
+-let unfreeze (lib, sum) =
++(* The table of opaque proofs ([Opaques.Summary]) is not part of the
++   summaries: restore it too, or a skipped declaration leaves a stale handle
++   and the next opaque declaration hits the assertion in opaques.ml. *)
++let freeze () =
++  (Lib.Interp.freeze (), Summary.Interp.freeze_summaries (),
++   Opaques.Summary.freeze ())
++
++let unfreeze (lib, sum, opaques) =
+   Lib.Interp.unfreeze lib;
+-  Summary.Interp.unfreeze_summaries sum
++  Summary.Interp.unfreeze_summaries sum;
++  Opaques.Summary.unfreeze opaques
+ 
+ let rec do_input state ~from ~until ch =
+   if until = Some !lcnt then begin
+-- 
+2.50.1
+

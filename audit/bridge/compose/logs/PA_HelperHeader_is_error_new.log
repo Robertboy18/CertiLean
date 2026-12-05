@@ -1,0 +1,21 @@
+HelperHeader.is_error_new
+     : forall (K : Internalize.contract) (vargs : list Values.val)
+         (m : Memory.Mem.mem) (t : Events.trace) (r : Values.val)
+         (m1 m2 : Memory.Mem.mem) (t' : Events.trace) 
+         (v' : Values.val) (m3 : Memory.Mem.mem),
+       HelperHeader.new_obj K ->
+       K vargs m t r m1 ->
+       HelperBodies.hdr_kept m1 m2 ->
+       HelperBodies.is_error_field (r :: nil)%list m2 t' v' m3 ->
+       HelperBodies.is_result_out (BinInt.Z.pos BinNums.xH) 
+         (r :: nil)%list m2 t' v' m3
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

@@ -1,0 +1,6 @@
+SemKLinks.rn_stmt_ext_id
+     : forall r : AST.ident -> AST.ident,
+       (forall x : AST.ident, r x = x) ->
+       (forall s : Clight.statement, Temps.rn_stmt r s = s) /\
+       (forall ls : Clight.labeled_statements, Temps.rn_ls r ls = ls)
+Closed under the global context

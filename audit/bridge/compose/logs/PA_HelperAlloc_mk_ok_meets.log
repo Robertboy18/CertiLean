@@ -1,0 +1,46 @@
+HelperAlloc.mk_ok_meets
+     : forall (ge : Clight.genv)
+         (dbg : list (AST.ident * Ctypes.type) ->
+                Clight.statement -> Clight.statement),
+       HelperBodies.debug_ok ge dbg ->
+       forall (a r t1 obj alloc cset : AST.ident) 
+         (st_r : Clight.statement) (ba : Values.block) 
+         (ha : Clight.function) (bs : Values.block) 
+         (hs : Clight.function) (KA KS : Internalize.contract),
+       Coqlib.list_norepet (a :: r :: t1 :: nil) ->
+       Globalenvs.Genv.find_symbol (Clight.genv_genv ge) alloc = Some ba ->
+       Globalenvs.Genv.find_funct_ptr (Clight.genv_genv ge) ba =
+       Some (Ctypes.Internal ha) ->
+       Clight.type_of_function ha =
+       Ctypes.Tfunction
+         (Ctypesdefs.tuint :: Ctypesdefs.tuint :: Ctypesdefs.tuint :: nil)
+         (HelperBodies.tobj obj) AST.cc_default ->
+       Internalize.body_meets Clight.function_entry2 KA ha ge ->
+       Globalenvs.Genv.find_symbol (Clight.genv_genv ge) cset = Some bs ->
+       Globalenvs.Genv.find_funct_ptr (Clight.genv_genv ge) bs =
+       Some (Ctypes.Internal hs) ->
+       Clight.type_of_function hs =
+       Ctypes.Tfunction
+         (HelperBodies.tobj obj
+          :: Ctypesdefs.tuint :: HelperBodies.tobj obj :: nil)
+         Ctypesdefs.tvoid AST.cc_default ->
+       Internalize.body_meets Clight.function_entry2 KS hs ge ->
+       HelperBodies.sets_ptr ge st_r r
+         (Clight.Etempvar t1 (HelperBodies.tobj obj)) ->
+       Internalize.body_meets Clight.function_entry2
+         (HelperAlloc.mk_ok_out KA KS)
+         (HelperAlloc.mk_ok_fn dbg a r t1 obj alloc cset st_r) ge
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

@@ -1,0 +1,12 @@
+AllocModel.extcall_properties_iff
+     : forall (s1 s2 : Events.extcall_sem) (sg : AST.signature),
+       (forall (ge : Globalenvs.Senv.t) (vargs : list Values.val)
+          (m : Memory.Mem.mem) (t : Events.trace) 
+          (v : Values.val) (m' : Memory.Mem.mem),
+        s1 ge vargs m t v m' -> s2 ge vargs m t v m') ->
+       (forall (ge : Globalenvs.Senv.t) (vargs : list Values.val)
+          (m : Memory.Mem.mem) (t : Events.trace) 
+          (v : Values.val) (m' : Memory.Mem.mem),
+        s2 ge vargs m t v m' -> s1 ge vargs m t v m') ->
+       Events.extcall_properties s1 sg -> Events.extcall_properties s2 sg
+Closed under the global context

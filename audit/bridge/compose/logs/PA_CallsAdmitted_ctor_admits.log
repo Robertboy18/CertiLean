@@ -1,0 +1,6 @@
+CallsAdmitted.ctor_admits
+     : forall vargs : list Values.val,
+       CallsAdmitted.admits CallsAdmitted.ctor_adm CallsAdmitted.ctor_ef
+         vargs <->
+       LeanRuntimeContracts.ctor_spec vargs <> None
+Closed under the global context

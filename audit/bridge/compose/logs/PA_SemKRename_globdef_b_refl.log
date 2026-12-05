@@ -1,0 +1,4 @@
+SemKRename.globdef_b_refl
+     : forall d : AST.globdef Clight.fundef Ctypes.type,
+       FrontendCompare.globdef_b d d = true
+Closed under the global context

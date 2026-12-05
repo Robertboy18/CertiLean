@@ -1,0 +1,7 @@
+SemKLinks.option_b_refl
+     : forall f : ?A -> ?A -> bool,
+       (forall a : ?A, f a a = true) ->
+       forall o : option ?A, FrontendCompare.option_b f o o = true
+where
+?A : [ |- Type]
+Closed under the global context

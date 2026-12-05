@@ -1,0 +1,42 @@
+SemKChain.wrapof_ccomp_runs_chain_nv
+     : exists (A : list AST.external_function) (e q1 : Clight.program),
+         (forall ef : AST.external_function,
+          List.In ef A ->
+          SemK.kt_of SemKWrapOf.wrapof_h ef = None ->
+          List.In ef (ListDef.map fst nil)) /\
+         (forall cq : Clight.program,
+          Program.program_of_lean
+            (SemKChain.L.LeanCodegen_EmitC_EntryPointClight_zeroParameterProgram
+               SemKChain.L.BridgeWrapOf_wrapOfInput
+               SemKChain.L.BridgeShortPath_entryIdentifier
+               (SemKChain.L.BridgeWrapOf_wrapOfFieldMain
+                  (Expr.uint32_to_lean
+                     (Integers.Int.repr
+                        (BinInt.Z.pos (BinNums.xI (BinNums.xI BinNums.xH))))))) =
+          Errors.OK cq ->
+          SemKChain.chain_head_b A FrontendCompare.globdef_b cq e = true /\
+          ListDef.Forall
+            (Transport.row_ok (TransportCheck.with_types cq e)
+               (TransportCheck.mid (TransportCheck.with_types cq e) e))
+            nil /\
+          SemKChain.runs_K (SemK.kt_of SemKWrapOf.wrapof_h)
+            (TransportCheck.mid (TransportCheck.with_types cq e) e) q1)
+Axioms:
+Lean.eq_inst1 relies on definitional UIP.
+Lean.eq relies on definitional UIP.
+ImportStep.True relies on definitional UIP.
+SemKChain.L.HEq_inst1 relies on definitional UIP.
+ImportStep.HEq_inst1 relies on definitional UIP.
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

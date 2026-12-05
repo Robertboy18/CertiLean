@@ -1,0 +1,81 @@
+From 7b0de27ca7fb506e560bf778513ed76f142203f8 Mon Sep 17 00:00:00 2001
+From: LeanCodegen <leancodegen@localhost>
+Date: Fri, 13 Nov 2026 16:57:34 +0000
+Subject: [PATCH] Mutual inductives in Type with indices: the recursors
+ of the members of a group without universe parameters of its own are Rocq's
+ mutual induction schemes with the motive at the recursor's universe (instance
+ 2i) and in SProp (2i+1), each declared with the translated exported recursor
+ type
+
+---
+ src/lean.ml | 47 +++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 47 insertions(+)
+
+diff --git a/src/lean.ml b/src/lean.ml
+index f56797f..682f57d 100644
+--- a/src/lean.ml
++++ b/src/lean.ml
+@@ -2277,6 +2277,8 @@ and declare_mutual_ind { name = n; params; ty; ctors; univs; recs; mutuals } i =
+     declare_nested_recs ~squashy i recs
+   else if squashy.lean_squashes && List.length recs = List.length members then
+     declare_mutual_schemes i mind recs
++  else if (not squashy.maybe_prop) && List.length recs = List.length members then
++    declare_mutual_type_schemes i mind recs
+   else
+     CErrors.user_err
+       Pp.(str "Mutual group not supported (indices in Type, or nested in Prop): "
+@@ -2313,6 +2315,51 @@ and declare_mutual_schemes i mind recs =
+       add_declared r.rec_name i { ref; algs })
+     (List.combine recs bodies)
+ 
++(** The recursors of a mutual group in Type with indices (not nested) at
++    instance [i] (used by LeanCodegen.EmitC.JoinResolutionReadiness
++    .CodeReady, AltReady and AltsReady, indexed by LCNF code). As for a group in
++    Prop ([declare_mutual_schemes]) they are Rocq's mutual induction schemes with
++    the induction hypotheses moved after the fields ([lean_mutual_schemes]), here
++    with the motive at the recursor's first universe (Lean's [rec.{u}]): at
++    instance [2 i] in [Type@{u}], at [2 i + 1] in SProp (u = 0, Lean's Prop), as
++    [declare_nested_recs] does for a group without indices. Each recursor is
++    declared with the translated exported recursor type, so Rocq's kernel checks
++    it. Only a group without universe parameters of its own is handled (the
++    instance of [mind] is then empty). *)
++and declare_mutual_type_schemes i mind recs =
++  let r0 = List.hd recs in
++  if List.length r0.rec_univs <> 1 then
++    CErrors.user_err
++      Pp.(str "Mutual group in Type with indices and universe parameters not supported: "
++          ++ N.pp r0.rec_name);
++  List.iter
++    (fun j ->
++      let uconv = start_uconv r0.rec_univs j in
++      let motive = N.Map.get (List.hd r0.rec_univs) uconv.map in
++      let uconv, tys =
++        CList.fold_left_map
++          (fun uconv r -> to_constr empty_env r.rec_ty uconv)
++          uconv recs
++      in
++      let recs, tys = sort_recs_by_motive recs tys in
++      let univs, algs = univ_entry uconv r0.rec_univs in
++      let uctx =
++        match fst univs with
++        | UState.Polymorphic_entry uctx -> uctx
++        | UState.Monomorphic_entry _ -> UContext.empty
++      in
++      let env = Environ.push_context ~strict:true uctx (Global.env ()) in
++      let bodies = lean_mutual_schemes env ~dep:true mind Instance.empty motive in
++      List.iteri
++        (fun m (r, body) ->
++          let ref =
++            quickdef ~name:(name_for r.rec_name j) ~types:(Some (List.nth tys m))
++              ~univs body
++          in
++          add_declared r.rec_name j { ref; algs })
++        (List.combine recs bodies))
++    [ 2 * i; (2 * i) + 1 ]
++
+ (** Generate and add the squashy info *)
+ let squashify { name = n; params; ty; ctors; univs } =
+   let uconvP =
+-- 
+2.50.1
+

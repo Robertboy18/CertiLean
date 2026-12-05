@@ -1,0 +1,7 @@
+HelperCtor.cenv_simpl
+     : forall p tp : Clight.program,
+       SimplLocals.transf_program p = Errors.OK tp ->
+       Clight.genv_cenv (Clight.globalenv tp) =
+       Clight.genv_cenv (Clight.globalenv p)
+Axioms:
+Compopts.debug : unit -> bool

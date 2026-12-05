@@ -1,0 +1,7 @@
+SemKLinks.kfree_call_same
+     : forall (KT : SemK.ktable) (fd : Clight.fundef) 
+         (a : list Values.val) (k k' : Clight.cont) 
+         (m : Memory.Mem.mem),
+       SemK.kfree KT (Clight.Callstate fd a k m) ->
+       SemK.kfree KT (Clight.Callstate fd a k' m)
+Closed under the global context

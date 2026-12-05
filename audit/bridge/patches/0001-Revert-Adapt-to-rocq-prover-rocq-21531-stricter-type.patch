@@ -1,0 +1,27 @@
+From da00de2256e7784ba840ef60cde92272770c4f93 Mon Sep 17 00:00:00 2001
+From: LeanCodegen <leancodegen@localhost>
+Date: Fri, 6 Nov 2026 00:23:20 +0000
+Subject: [PATCH] Revert "Adapt to rocq-prover/rocq#21531 (stricter
+ type-in-type)"
+
+This reverts commit 50802fbc22c96706189a070ab7e9da6f34a90409.
+---
+ src/lean.ml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/lean.ml b/src/lean.ml
+index 7d808b6..c8e2637 100644
+--- a/src/lean.ml
++++ b/src/lean.ml
+@@ -219,7 +219,7 @@ let lean_scheme env ~dep mind u s =
+ 
+ let with_unsafe_univs f () =
+   let flags = Global.typing_flags () in
+-  Global.set_typing_flags { flags with check_eliminations = false };
++  Global.set_typing_flags { flags with check_universes = false };
+   try
+     let v = f () in
+     Global.set_typing_flags flags;
+-- 
+2.50.1
+

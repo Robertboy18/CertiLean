@@ -1,0 +1,623 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import LeanCodegen.Tactic.Codegen.Diagnostics
+import LeanCodegen.Tactic.Header.Table
+import LeanCodegen.Tactic.Codegen.Ground
+import LeanCodegen.Tactic.Codegen.Size
+
+/-!
+# Verdicts and the phases R, B and S of the certification decision
+
+The types of `certifyDeclaration`'s verdict (`Certified`, `Rejection`, `Residual`, `Verdict`) and
+of its costs (`KernelCost`, `StepCost`), the monad `DecisionM` of the phases, the helpers that add
+the generated declarations (`addDefinition`, `addTheorem`), and the phases that come before the
+kernel evaluation: R (record: `kindRejection`, `noTotalReason?`, `recordDeclaration` with the size
+limit `Size.tooLarge?`, `addRecorded`), B (bridge: `bridgeRecorded`) and S (selection:
+`selectBody`). The call route is in `Tactic.Codegen.CallRoute`, the other phases and
+`certifyDeclaration` in `Tactic.Codegen.Verdict`, whose module docstring describes every phase.
+-/
+
+namespace LeanCodegen.Tactic.Codegen
+
+open Lean Meta Elab
+open Lean.Elab.Term (TermElabM elabTermEnsuringType synthesizeSyntheticMVarsNoPostponing
+  withDeclName)
+open Lean.Compiler.LCNF
+open LeanCodegen.EndToEnd
+open LeanCodegen.Tactic
+/-! ## Verdicts -/
+
+/-- The kernel's check of one theorem: heartbeats, in thousands, and milliseconds. -/
+structure KernelCost where
+  heartbeats : Nat := 0
+  milliseconds : Nat := 0
+
+/--
+The cost of one step of the decision: the wall-clock milliseconds and the
+heartbeats (in the thousands that `maxHeartbeats` counts) of the whole step,
+the part of them that the kernel spends checking the theorems the step adds,
+and the size of the declarations it adds. The rest of the step is
+elaboration: the interpreter, quotation, the meta code of the phase, and the
+kernel's checks of definitions and of the auxiliary lemmas of `decide +kernel`.
+-/
+structure StepCost where
+  /-- The step: `record`, `bridge`, `instantiation` (`program`, `function`, `params`
+  and `code`), `audit`, or the suffix under `f.codegen` of the theorem it adds. -/
+  step : String
+  /-- Wall-clock milliseconds of the step. -/
+  milliseconds : Nat
+  /-- Heartbeats of the step, in thousands. -/
+  heartbeats : Nat
+  /-- The kernel's checks of the theorems the step adds. -/
+  kernel : KernelCost
+  /-- The `Expr` objects of the types and values of the declarations the step adds,
+  with sharing (`Expr.numObjs`), summed over the declarations. -/
+  size : Nat
+
+/-- The cost as the reports print it. -/
+def StepCost.text (cost : StepCost) : String :=
+  s!"{cost.step} {cost.milliseconds} ms {cost.heartbeats}k (kernel \
+    {cost.kernel.milliseconds} ms {cost.kernel.heartbeats}k) size {cost.size}"
+
+/-- The step `total`: the sums of the costs. -/
+def StepCost.total (costs : Array StepCost) : StepCost :=
+  let zero : StepCost :=
+    { step := "total", milliseconds := 0, heartbeats := 0, kernel := {}, size := 0 }
+  costs.foldl (init := zero) fun total cost => { total with
+    milliseconds := total.milliseconds + cost.milliseconds
+    heartbeats := total.heartbeats + cost.heartbeats
+    kernel := {
+      heartbeats := total.kernel.heartbeats + cost.kernel.heartbeats
+      milliseconds := total.kernel.milliseconds + cost.kernel.milliseconds }
+    size := total.size + cost.size }
+
+/-- The costs as the reports print them: the LCNF nodes, the total and each step. -/
+def StepCost.report (nodes : Nat) (costs : Array StepCost) : String :=
+  s!"{nodes} LCNF nodes; {", ".intercalate
+    ((#[StepCost.total costs] ++ costs).toList.map StepCost.text)}"
+
+/--
+The residual obligation of the validator route, as the reports print it: the name of
+`f.codegen.residual`, its statement, the witness of the body and the first node of each body
+under a hole of the witness.
+-/
+structure Residual where
+  /-- The name `f.codegen.residual`. -/
+  name : Name
+  /-- The statement of `f.codegen.residual`. -/
+  statement : String
+  /-- The witness of the body (`Tactic.Body.witnessFormat`). -/
+  witness : String
+  /-- The first node of each body under a hole, in order. -/
+  holes : Array String
+
+/--
+Why a declaration is not certified: the phase that decided it and the reason,
+and the costs of the steps before, with the nodes of the impure LCNF body when
+the selection phase found it.
+-/
+structure Rejection where
+  phase : String
+  reason : String
+  nodes : Nat := 0
+  costs : Array StepCost := #[]
+  /-- The residual obligation of the validator route, when the phase is G (residual). -/
+  residual? : Option Residual := none
+
+/-- The kind of the principal certificate of a route (`Certified.refines`, `Certified.kind`). -/
+inductive CertificateKind where
+  /-- `f.codegen.refines`: the Clight function refines the recorded impure LCNF body, level (1)
+  (`EndToEnd.Refines` and the routes' variants of it). -/
+  | refines
+  /-- `f.codegen.computes` of the call route (`certifyCalls`): the Clight function computes the
+  word of the Lean value `f parts` from the words of the arguments
+  (`Runtime.Header.Inline.Computes`), from which the route states `f.codegen.total`. It is not a
+  refinement of the recorded LCNF body, and the reports do not count it at level (1). -/
+  | computes
+  deriving BEq, Repr
+
+/-- The name of the kind in the reports of `certify` (the field `certificate` of `--json`). -/
+def CertificateKind.text : CertificateKind → String
+  | .refines => "refines"
+  | .computes => "computes"
+
+/-- The theorems that certify a declaration and the kernel's heartbeats per step. -/
+structure Certified where
+  /-- The name of the fragment of the body: `Fragment.text`, `objectTag` or
+  `objectField` for `ObjectTagReady` with the fragment `ObjectFragment.tag` or
+  `ObjectFragment.field`, `callee` for the validator route, `line` for its line route,
+  `contract` for its contract route (`EndToEnd.ContractCallRefines`, level 1 under the contract
+  scope), `ground`, `counted` or `shaped` for the ground, counted or shaped route, or `calls` for
+  the call route (`certifyCalls`). -/
+  fragment : String
+  /-- The name of the route's principal certificate: the refinement theorem `f.codegen.refines`,
+  except on the call route (`certifyCalls`), which has no `f.codegen.refines` and names its
+  `Computes` theorem `f.codegen.computes` here (`kind`). -/
+  refines : Name
+  /-- The kind of the principal certificate `refines`: `computes` on the call route, `refines`
+  on every other route. -/
+  kind : CertificateKind := .refines
+  /-- The return theorem `f.codegen.returns`, when every way through the body returns a
+  computed scalar (`EndToEnd.Returns`; on the call route, and for a body of another route whose
+  total the call route gives, with the scalar of the Lean definition applied to the arguments as
+  the result, `Calls.returnsTheorem`). -/
+  returns? : Option Name
+  /-- The theorem `f.codegen.returnsAtCalls` when there is no `returns?` and no `returnsValue?`
+  (which states it at a total at every runtime interface): `EndToEnd.ReturnsAtCalls`
+  from a scalar `f.codegen.total`, the call on the scalars of the arguments returning the scalar
+  of the Lean definition applied to them from every memory and call continuation of the runtime
+  interfaces of the total, or of every runtime interface that meets the helper contracts for a total
+  in `GeneratedRuntime base` for every `base` (`returnsAtCallsTheorem?`,
+  `EndToEnd.ReturnsAtCalls.of_totalCorrect`, `EndToEnd.ReturnsAtCalls.of_generatedRuntime`). -/
+  returnsAtCalls? : Option Name := none
+  /-- The theorem `f.codegen.returnsValue` when `returns?` is not the Lean definition applied and
+  `f.codegen.total` is scalar at every runtime interface: the call on the scalars of the Lean
+  arguments `a` returns the scalar of the Lean definition applied to `a` (`EndToEnd.Returns`;
+  `returnsValueTheorem?`, `EndToEnd.Returns.of_forall_totalCorrect`). -/
+  returnsValue? : Option Name := none
+  /-- Why an attempt at `f.codegen.returns` of the call route, at `f.codegen.returnsAtCalls` or at
+  `f.codegen.returnsValue` failed, when one did: the error of the kernel or of the statement
+  (prefixed `returnsAtCalls: ` or `returnsValue: `). -/
+  returnsReason? : Option String := none
+  /-- The level-(3) theorem `f.codegen.total` when the types of `f` admit one, from the first of
+  these routes of `Tactic.Codegen.Verdict` that states it:
+  - the scalar route (`Tactic.Codegen.totalTheorem?`), in every runtime interface, for `Bool`,
+    `UInt8` to `USize`, `Char`, enumeration and one-field-structure parameters
+    (`Tactic.Codegen.LeanScalar`), and a scalar result when the Clight body is call-free, or a
+    `Nat` result returned tagged below `2 ^ 63` (`Source.Claim.totalCorrect_of_refines_denote_nat`;
+    the body may call the header's `lean_unsigned_to_nat`);
+  - the module route (`Tactic.Codegen.moduleTotalTheorem?`), for such parameters and a scalar
+    result, or an `Option` or product result read from the final memory, from the refinement of
+    the module in `GeneratedRuntime base program EndToEnd.dispatcherIds`
+    (`Closing.moduleCallRefines_linked_at`; `Tactic.Codegen.moduleGeneratedTotal?`): for every
+    `base` at a scalar result, and for every `base` with `GeneratedRuntime.ExcludesOn base` at an
+    `Option` or product result; in the runtime interface `EndToEnd.dispatcher` of the program only
+    when that statement is not elaborated or the kernel rejects it;
+  - the call route (`callsTotal`), in every runtime interface, for such parameters, also beside
+    erased parameters passed as `lean_box(0)`, and a scalar result, when the body calls functions
+    of the C file;
+  - the callee route, from the refinement of the callee or the line route
+    (`Closing.Input.CalleeReady.callRefines`, `Closing.Input.LineCalleeReady.callRefines` and
+    their `_linked` forms), for such parameters and the result `lean_box(0)` of a type with one
+    value or an `Option` or product result read from the final memory
+    (`Tactic.Codegen.calleeTotalTheorem?`), in `GeneratedRuntime base program
+    EndToEnd.dispatcherIds` for every `base` without a transition for a payload external function
+    (`GeneratedRuntime.ExcludesOn base`; `Tactic.Codegen.calleeGeneratedTotal?`,
+    `Source.Claim.totalCorrect_of_generatedRuntime_image_scalars`), and in `EndToEnd.dispatcher`
+    only when that statement is not elaborated or the kernel rejects it; or in every runtime
+    interface for `Nat`
+    parameters, passed tagged below `2 ^ 63` as `lean_box(n)` (the statement quantifies over
+    `Fin (2 ^ 63)`, not over every `Nat`), beside parameters of the scalar route, with a scalar
+    result or a `Nat` result returned tagged as `lean_box(n)`, from the refinement in the silent
+    runtime interface `Concrete.Runtime.Interface.silent`, whose runs make no external call
+    (`Tactic.Codegen.calleeNatTotalTheorem?`);
+  - the image routes, for one `Option UInt32` parameter passed as an object of the input heap
+    image (`Source.Claim.imageInputs`) beside scalar and tagged `Nat` parameters, with a scalar
+    result: in every runtime interface on the callee route, when the Clight body is call-free or
+    calls only the header-table functions linked to it (`f.codegen.links`), over the Clight
+    functions closed under these calls (`Tactic.Codegen.calleeImageTotalTheorem?`), and on the
+    module route without `Nat` parameters (`Tactic.Codegen.moduleImageTotalTheorem?`), in
+    `GeneratedRuntime base program EndToEnd.dispatcherIds` for every `base`, or else in
+    `EndToEnd.dispatcher`;
+  - the object-tag route (`Tactic.Codegen.objectTotalTheorem?`), for one `Option UInt32`
+    parameter and a scalar result, in `IsScalarRuntimeLayer.extend base` for every base runtime
+    interface `base` without a transition of `lean_is_scalar`. -/
+  total? : Option Name := none
+  /-- The scope of `f.codegen.total`, when there is one (`Tactic.Codegen.TotalScope`). Its runtime
+  interfaces (`Tactic.Codegen.TotalRuntime`): `every`, the statement quantifies over `runtime`
+  (the scalar and call routes, and the callee route at `Nat` parameters or on an input image);
+  `dispatcher`, the runtime interface `EndToEnd.dispatcher` of the program only (the module
+  routes, also on an input image, and the callee route, when the statement in every generated
+  runtime fails); `isScalarExtension`, `IsScalarRuntimeLayer.extend base` for every `base` without
+  a transition of `lean_is_scalar` (the object-tag route); and `generatedRuntime`,
+  `GeneratedRuntime base program EndToEnd.dispatcherIds` for every `base` without a transition for
+  a payload external function (`GeneratedRuntime.ExcludesOn base`; `EndToEnd.dispatcher` is the
+  one over the empty interface): the callee route, from the refinement of the callee or the line
+  route, for a result with one value or an `Option` or product result
+  (`Tactic.Codegen.calleeGeneratedTotal?`,
+  `Source.Claim.totalCorrect_of_generatedRuntime_image_scalars`), and the module routes, also on
+  an input image, from the refinement of the module there (`Tactic.Codegen.moduleGeneratedTotal?`,
+  `Closing.moduleCallRefines_linked_at`), for every `base` at a scalar result and for every `base`
+  with `GeneratedRuntime.ExcludesOn base` at an `Option` or product result. The representations of the arguments and of the result
+  (`Tactic.Codegen.TotalRepresentation`): `scalar`, the Clight value of a scalar; `taggedNat`, a
+  `Nat` below `2 ^ 63` as `lean_box(n)`; `constructor`, a constructor block read from the final
+  memory; `single`, `lean_box(0)` of a type with one value; and `optionObject`, an `Option UInt32`
+  argument as `lean_box(0)` or a pointer to a constructor block in the caller's memory
+  (`Source.Claim.objectInputs`, or on the input image `Source.Claim.imageInputs`, built by
+  `Concrete.Runtime.objectImage`). -/
+  totalScope? : Option TotalScope := none
+  /-- Why there is no `f.codegen.total`, when there is none: the reason of the scalar route, of
+  the module route (prefixed `module: `), of the call route (prefixed `calls: `), or why the
+  callee and object-tag routes have none. -/
+  totalReason? : Option String := none
+  /-- Why the claim of the ground route is not the one at the initial memory of the program, when
+  it falls back to `EndToEnd.GroundCallRefines`: the error of the claim at the initial memory. -/
+  groundFallback? : Option String := none
+  /-- The axioms the theorems depend on. -/
+  axioms : Array Name
+  /--
+  The heartbeats of each checked step, in the thousands that `maxHeartbeats`
+  counts: the kernel's, and for `checks` also those of the elaboration of its proof.
+  -/
+  kernelHeartbeats : Array (String × Nat)
+  /-- The number of nodes of the impure LCNF body (`Code.size`). -/
+  nodes : Nat := 0
+  /-- The cost of each step, in order; the steps `record` and `bridge` when the caller
+  ran them. -/
+  costs : Array StepCost := #[]
+
+/-- The costs as the reports print them (`StepCost.report`). -/
+def Certified.costText (certified : Certified) : String :=
+  StepCost.report certified.nodes certified.costs
+
+/-- The decision for one declaration. -/
+inductive Verdict where
+  | certified (certified : Certified)
+  | rejected (rejection : Rejection)
+
+/-! ## Adding declarations -/
+
+/-- Add the noncomputable definition `name : type := value` with the docstring `doc`; its
+  equation lemmas can be realized, so `simp` and `unfold` take it. -/
+def addDefinition (name : Name) (type value : Expr) (doc : String) : CoreM Unit := do
+  let env ← getEnv
+  addDecl <| .defnDecl {
+    name, levelParams := [], type, value
+    hints := .regular (getMaxHeight env value + 1), safety := .safe }
+  modifyEnv (addNoncomputable · name)
+  enableRealizationsForConst name
+  addDocStringCore name doc
+
+/-- Add the theorem `name : type := value` with the docstring `doc`; the kernel's cost. When the
+kernel rejects it, the environment is restored before the error is rethrown: `addDecl` keeps a
+rejected theorem as an axiom of its statement (its recovery from errors), which must not stay when
+the caller catches the error (the `total` theorem, the validator route). Its level parameters are
+those of `type` and `value` (a universe polymorphic `f` in `f.codegen.total`). -/
+def addTheorem (name : Name) (type value : Expr) (doc : String) : CoreM KernelCost := do
+  let start ← IO.monoMsNow
+  let env ← getEnv
+  let levelParams := (collectLevelParams (collectLevelParams {} type) value).params.toList
+  let heartbeats ← try addDeclHeartbeats <| .thmDecl { name, levelParams, type, value }
+    catch error =>
+      setEnv env
+      throw error
+  let milliseconds := (← IO.monoMsNow) - start
+  addDocStringCore name doc
+  return { heartbeats, milliseconds }
+
+/-- A point of the decision: the wall clock, in milliseconds, and the heartbeats so far. -/
+structure Mark where
+  milliseconds : Nat
+  heartbeats : Nat
+
+/-- The current point. -/
+def Mark.now : BaseIO Mark := do
+  return { milliseconds := ← IO.monoMsNow, heartbeats := ← IO.getNumHeartbeats }
+
+/-- The `Expr` objects of the types and values of those of `names` the environment holds. -/
+def declarationSize (names : List Name) : CoreM Nat := do
+  let env ← getEnv
+  names.foldlM (init := 0) fun size name => do
+    let some info := env.find? name | return size
+    let value ← match info.value? with
+      | some value => value.numObjs
+      | none => pure 0
+    return size + (← info.type.numObjs) + value
+
+/--
+The cost of the step `step` from `mark` to now, in which the kernel checked
+theorems at the cost `kernel` and which added the declarations `names`.
+-/
+def StepCost.since (mark : Mark) (step : String) (names : List Name)
+    (kernel : KernelCost := {}) : CoreM StepCost := do
+  let now ← Mark.now
+  let size ← declarationSize names
+  return {
+    step
+    milliseconds := now.milliseconds - mark.milliseconds
+    heartbeats := (now.heartbeats - mark.heartbeats) / 1000
+    kernel
+    size }
+
+/-- The decision so far: a rejection or a value. -/
+abbrev DecisionM := ExceptT Rejection TermElabM
+
+/-- Run `action` in the phase `phase`, turning its errors into rejections. -/
+def inPhase {α : Type} (phase : String) (action : TermElabM α) : DecisionM α := do
+  let attempt : TermElabM (Except String α) := do
+    try .ok <$> action catch error => return .error (← error.toMessageData.toString)
+  match ← attempt with
+  | .ok value => pure value
+  | .error reason => throwThe Rejection { phase, reason }
+
+/-- Run `action` in the phase `phase`, turning its errors, those of the resource limits
+included, into rejections whose reasons start with `step`, the step of the phase that fails. -/
+def inStep {α : Type} (phase step : String) (action : TermElabM α) : DecisionM α :=
+  inPhase phase <| tryCatchRuntimeEx action fun error =>
+    throwError "{step}: {error.toMessageData}"
+
+/-- Reject in the phase `phase` with the reason `reason`. -/
+def reject {α : Type} (phase reason : String) : DecisionM α :=
+  throwThe Rejection { phase, reason }
+
+/-! ## The phases -/
+
+/-- R: why `f` is not a declaration with an impure LCNF body of this module, or `none`. The
+reason of an extern names its header theorem (`Header.headerTheorem?`) only when a module of the
+header table, `Tactic.Header`, states it: `@[header_row]` registers any theorem whose statement
+mentions `f` and `Computes`. -/
+def kindRejection (f : Name) : CoreM (Option String) := do
+  let env ← getEnv
+  if let some symbol := getExternNameFor env `c f then
+    if let some header ← Header.headerTheorem? f symbol then
+      let module? := (env.getModuleIdxFor? header).bind (env.header.moduleNames[·.toNat]?)
+      if module?.any (`LeanCodegen.Tactic.Header).isPrefixOf then
+        return some s!"extern: implemented by the C function {symbol}; the Clight body of its \
+          lean.h definition computes {f} ({header})"
+    return some s!"extern: implemented by the C function {symbol}"
+  if isExtern env f then
+    return some "extern: implemented by an external function"
+  if let some target := Compiler.getImplementedBy? env f then
+    return some s!"implemented_by {target}, and no bridge lemma (replacement = definition) \
+      is proved"
+  if let some info := env.find? f then
+    if info.isUnsafe then
+      return some "unsafe: the C code matches the LCNF only; there is no definitional \
+        specification"
+  if (← getLocalImpureDecl? f).isNone then
+    return some "no impure LCNF declaration in this module (noncomputable, a theorem, \
+      or not compiled here)"
+  return none
+
+/--
+Why `f` has no `f.codegen.total` whatever its body, in the environment of its module: `f` is a
+`partial def`, the opaque constant Lean's compiler compiles from `f._unsafe_rec` (its test,
+`Compiler.mkUnsafeRecName`; structural and well-founded recursion add `f._unsafe_rec` to a
+definition), whose value no theorem gives, or a `partial_fixpoint` definition
+(`PartialFixpoint.eqnInfoExt`), the least fixed point of its equation, whose value where the C
+code does not end is the least element of the order of its result type (`none` for `Option`).
+-/
+def noTotalReason? (f : Name) : CoreM (Option String) := do
+  let env ← getEnv
+  if (Elab.PartialFixpoint.eqnInfoExt.find? env f).isSome then
+    return some s!"no level 3: partial_fixpoint: {f} is the least fixed point of its equation \
+      in the order of its result type, whose value where the C code does not end is the least \
+      element of that order"
+  if let some (.opaqueInfo _) := env.find? f then
+    if (env.find? (Compiler.mkUnsafeRecName f)).isSome then
+      return some s!"no level 3: partial: {f} is an opaque constant, whose value no theorem \
+        gives; Lean compiles it from {Compiler.mkUnsafeRecName f}"
+  return none
+
+/-- R: the recording of the declaration `f` of the current module, after `kindRejection`; a
+recording with a body over certify's size limit is rejected before any `addDecl`
+(`Size.tooLarge?`). -/
+def recordDeclaration (f : Name) : DecisionM Recording := do
+  if let some reason ← inPhase "R (record)" (kindRejection f) then
+    reject "R (record)" reason
+  -- `recordingFor`, step by step.
+  let (used, _) ← inStep "R (record)" "collectUsedDecls" (collectUsedDecls #[f])
+  let names := #[f] ++ (used.map (·.name)).filter (· != f)
+  let recording ← inStep "R (record)" "prepare" do
+    match ← recordOf (← getMainModule) names with
+    | .ok recording => pure recording
+    | .error message => throwError "record_codegen: {message}"
+  if let some reason := Size.tooLarge? recording then
+    reject "R (record)" reason
+  return recording
+
+/--
+The recursion limit (`maxRecDepth`) under which `addRecorded` compiles `f.codegen.record` for
+`evalConst`. The quoted recording nests one `List.cons` per element of each of its lists
+(`mkList`), so its depth grows with what it records; under the default limit Lean's compiler fails
+on the recording of `LeanCodegen.EndToEnd.JoinLit.functionSection`, of 163 declarations.
+-/
+def recordingRecDepth : Nat := 1 <<< 16
+
+/--
+R: add `f.codegen.record` holding `recording`, where `f` is its first
+declaration name, and return its name and the value the interpreter computes
+for it.
+-/
+def addRecorded (recording : Recording) : DecisionM (Name × Recording) := do
+  let step := s!"addAndCompile {recording.declarationNames[0]! ++ `codegen ++ `record}"
+  let name ← inStep "R (record)" step <|
+    withOptions (maxRecDepth.set · recordingRecDepth) (addRecordingConstant recording)
+  let evaluated ← inStep "R (record)" s!"evalConst {name}" (evalRecording name)
+  return (name, evaluated)
+
+/--
+B: `bridgeCheck` on `recording`, the recording of the constant `recordName`,
+in the environment of the module it records.
+-/
+def bridgeRecorded (recordName : Name) (recording : Recording) : DecisionM Unit := do
+  match ← inPhase "B (bridge)" (bridgeCheck recording) with
+  | .ok () => pure ()
+  | .error message => reject "B (bridge)" s!"check_bridge {recordName}: {message}"
+
+/-- Whether `name` is `g.codegen.sections` for some `g`. -/
+def isSectionsName : Name → Bool
+  | .str (.str _ "codegen") "sections" => true
+  | _ => false
+
+/-- The name of the fragment `fragment` of the object-tag route in the rejection reasons. -/
+def objectFragmentText : ObjectFragment → String
+  | .tag => "objectTag"
+  | .field => "objectField"
+
+/--
+K: the first two tests of `Evaluation.globalsCheck` on `evaluation`, run by the interpreter:
+the reason when two lowered globals of `evaluation` have the same name or a lowered global
+has the name of a CompCert helper or of a definition of the header of `configName` and is not
+an external declaration that the header repeats (`Program.repeatsDeclaration`), and
+`none` otherwise. `object` selects the names and the header of `Config.lp64InlineClosure` over
+those of `Config.lp64`.
+-/
+def globalsRejection? (evaluation : Evaluation) (object : Bool) (configName : Name) :
+    Option String :=
+  let globals := evaluation.lowered.stringGlobals ++ evaluation.lowered.definitions
+  let globalNumbers := (globals.map Prod.fst).map CompCert.V318.Clight.Positive.toNat
+  if !natNodupCheck globalNumbers then
+    some "two lowered globals of the evaluation have the same name"
+  else
+    let reservedNumbers :=
+      if object then lp64InlineClosureReservedNumbers else lp64ReservedNumbers
+    let taken := globals.filter fun global =>
+      reservedNumbers.contains (CompCert.V318.Clight.Positive.toNat global.1)
+    let taken :=
+      if taken.isEmpty then taken
+      else
+        let headerDefinitions :=
+          match (if object then Config.lp64InlineClosure else Config.lp64).header with
+          | .ok header => header.definitions
+          | .error _ => []
+        taken.filter fun global => !EmitC.Program.repeatsDeclaration headerDefinitions global
+    if taken.isEmpty then none
+    else some s!"the CompCert helpers or the header of {configName} define the lowered \
+      globals {taken.map fun global => identifierText global.1}"
+
+/-- S: the C definition of a declaration in an evaluation and the route that takes its body. -/
+structure BodySelection where
+  /-- The position of the C definition in `Evaluation.definitions`. -/
+  index : Nat
+  /-- The C definition: its impure LCNF declaration and its lowering. -/
+  functionEvaluation : FunctionEvaluation
+  /-- The body of the declaration of `functionEvaluation`. -/
+  code : Code .impure
+  /-- The free variables of the parameters of the declaration, with their names. -/
+  names : List (FVarId × Name)
+  /-- Whether the body goes through the callee route (`CalleeBodyReady`). -/
+  callee : Bool
+  /-- Whether the body goes through the line route of the validator (`LineCalleeReady`), with
+  `callee`. -/
+  line : Bool
+  /-- The fragment of the plain route that `Fragment.select` picks for the body. -/
+  fragment : Fragment
+  /-- The fragment of the object-tag route that `ObjectTagReady.select` picks for the body. -/
+  objectFragment : ObjectFragment
+  /-- The name of the route or fragment in the rejection reasons. -/
+  fragmentText : String
+
+/--
+Why the declaration `f` has no C definition in an evaluation, from its function information `info?`
+in the function table: `Direct.emitFunctionDefinition` emits no function for a declaration with an
+`[init]` attribute, whose global the module initializer sets, nor for a simple ground declaration,
+for which `Direct.emitGroundItems` (Lean's `emitGroundDecl`) emits a global that points to a static
+object. With the option `codegen.ground`, `selectBody` adds to the reason of a simple ground
+declaration what the ground route (`Tactic.Codegen.Ground.groundRejection`) proves about it.
+-/
+def noDefinitionRejection (f : Name) : Option EmitC.Direct.FunctionInfo → String
+  | some info =>
+      if info.hasInitAttribute then
+        s!"{f} has an [init] attribute: the C file has no function for it, and the module \
+          initializer sets its global {info.declarationCName}"
+      else if info.declarationMode == .simpleGround then
+        s!"{f} is a simple ground declaration: the C file has no function for it, only the global \
+          {info.cName} that points to a static object, and certify has no route for ground \
+          constants"
+      else s!"{f} has no C definition in the evaluation"
+  | none => s!"{f} has no C definition in the evaluation"
+
+/-- The start of the reason of the rejection in S of a body that the object-tag route does not take
+(`selectBody`), after which `certifyRecorded` tries the other routes under `Config.lp64`. -/
+def objectTagRejection : String := "objectTag, objectField: "
+
+/--
+S: the C definition of `f` in `evaluation`, the evaluation of `recording`, and the route
+that takes its body: the object-tag route when `object` holds, the callee route when
+`parameterRejection` rejects the parameters of `f`, and the plain fragment of
+`Fragment.select` otherwise. When `line` holds and the callee route or the plain fragment does
+not take the body, the line route of the validator (`Closing.lineCheck`, with the globals
+`Closing.lineGlobals`) takes it when its parameters are those of the callee route; when `line` and
+`lineFirst` hold, the line route takes a body of the callee route that it accepts, before the
+callee route, so that the module route may take its calls; when `line` holds, so it takes a body
+with a leading increment or constructor (`Closing.ProjectedLineReady.hasIncrement`,
+`Closing.ProjectedLineReady.hasConstructor`). Rejects when `f` has no C
+definition in `evaluation` (with the reason `noDefinitionRejection`), no route takes the body, or
+`lexicalRejection` rejects a body of the callee route or of a plain fragment. `spent` receives
+the number of nodes of the body.
+-/
+def selectBody (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recording : Recording)
+    (object : Bool) (evaluation : Evaluation) (line : Bool) (lineFirst : Bool := false) :
+    DecisionM BodySelection := do
+  let some index := evaluation.definitions.findIdx? (·.declaration.name == f)
+    | let info? := evaluation.functions.lookup f
+      let reason := noDefinitionRejection f info?
+      if info?.any fun info => !info.hasInitAttribute && info.declarationMode == .simpleGround then
+        reject "S (selection)" (← groundRejection f (f ++ `codegen ++ `record) recording reason)
+      else reject "S (selection)" reason
+  let some functionEvaluation := evaluation.definitions[index]?
+    | reject "S (selection)" s!"{f} has no C definition in the evaluation"
+  let declaration := functionEvaluation.declaration
+  let parameters := declaration.params.toList
+  let code ← match declaration.value with
+    | .code code => pure code
+    | .extern _ => reject "S (selection)" "the declaration is extern"
+  spent.modify fun (_, costs) => (code.size, costs)
+  let names := parameters.map fun parameter => (parameter.fvarId, parameter.binderName)
+  let callee := !object && (parameterRejection parameters).isSome
+  if callee then
+    if let some reason := calleeParameterRejection parameters then
+      reject "S (selection)" reason
+  let directContext ← match h : EmitC.Resolve.resolveFunctionTable recording.emitEnvironment
+      recording.internalized.declarations recording.otherModuleDeclarations with
+    | .ok functions =>
+        pure <| EmitC.FunctionContext.forDeclaration
+          ((recording.functionSection functions h).context recording.runtime) declaration
+    | .error _ => reject "S (selection)" "the function table does not resolve"
+  let fragment := Fragment.select code
+  let objectFragment := ObjectTagReady.select directContext code
+  -- The line route, when `line` holds and the parameters are those of the callee route; the
+  -- rejection `reason` of the other routes otherwise, with the line route's when it ran.
+  let lineOr (reason : String) : DecisionM Bool := do
+    unless line && (calleeParameterRejection parameters).isNone do
+      reject "S (selection)" reason
+    match lineRejection (Closing.lineGlobals directContext code) directContext.currentFunction
+        names (parameters.map (·.fvarId)) code with
+    | none => return true
+    | some lineReason => reject "S (selection)" s!"{reason}\n  line: {lineReason}"
+  let mut lineSelected := false
+  if object then
+    unless ObjectTagReady.check objectFragment directContext code do
+      reject "S (selection)" s!"{objectTagRejection}the body of {f} is not a cases block \
+        on an object with two constructor alternatives whose arms are straight-line, or \
+        field projections and UInt32 unboxes before straight-line code: \
+        {codeText names code}"
+  else if callee then
+    if (lineFirst || Closing.ProjectedLineReady.hasIncrement code ||
+        Closing.ProjectedLineReady.hasConstructor code) && line && (lineRejection
+        (Closing.lineGlobals directContext code) directContext.currentFunction names
+        (parameters.map (·.fvarId)) code).isNone then
+      lineSelected := true
+    else if !Closing.ProjectedLineReady.check directContext code then
+      let reason := (casesLineRejection directContext names (projectedLineRest code)).getD
+        s!"a field projection of a type that is not an object, an unbox to a type other than \
+          UInt32, a partial application of a function that the emitter context does not \
+          resolve to one with more parameters than arguments, or a constructor beyond the \
+          limits of the runtime or with a number of arguments other than its number of fields: \
+          {codeText names code}"
+      lineSelected ← lineOr s!"callee: the validator route takes the bodies of the fragment \
+        casesLine after increments, field projections, UInt32 unboxes, partial applications and \
+        constructors: {reason}"
+  else
+    unless fragment.accepts directContext code do
+      let lines := [("return", returnRejection names code),
+        ("straightLine", straightLineRejection names code),
+        ("casesLine", casesLineRejection directContext names code)].filterMap
+          fun (name, reason?) => reason?.map fun reason => s!"{name}: {reason}"
+      lineSelected ←
+        lineOr s!"no fragment accepts the body of {f}:\n  {"\n  ".intercalate lines}"
+  let fragmentText := if object then objectFragmentText objectFragment
+    else if lineSelected then "line" else if callee then "callee" else fragment.text
+  unless lineSelected do
+    if let some reason := lexicalRejection (bodyGlobals code) names (parameters.map (·.fvarId))
+        code then
+      reject "S (selection)" s!"{fragmentText}: {reason}"
+  return ⟨index, functionEvaluation, code, names, callee || lineSelected, lineSelected, fragment,
+    objectFragment, fragmentText⟩
+
+end LeanCodegen.Tactic.Codegen

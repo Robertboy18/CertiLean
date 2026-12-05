@@ -1,0 +1,34 @@
+HelperBodies.obj_cptr_meets
+     : forall (ge : Clight.genv)
+         (dbg : list (AST.ident * Ctypes.type) ->
+                Clight.statement -> Clight.statement),
+       HelperBodies.debug_ok ge dbg ->
+       forall (o t1 obj cobj hdr objs tc : AST.ident) 
+         (b : Values.block) (h : Clight.function),
+       o <> t1 ->
+       objs <> hdr ->
+       HelperBodies.ctor_layout ge obj cobj hdr objs ->
+       Globalenvs.Genv.find_symbol (Clight.genv_genv ge) tc = Some b ->
+       Globalenvs.Genv.find_funct_ptr (Clight.genv_genv ge) b =
+       Some (Ctypes.Internal h) ->
+       Clight.type_of_function h =
+       Ctypes.Tfunction (HelperBodies.tobj obj :: nil)
+         (Ctypesdefs.tptr (Ctypes.Tstruct cobj Ctypes.noattr)) AST.cc_default ->
+       Internalize.body_meets Clight.function_entry2 HelperBodies.same_out h
+         ge ->
+       Internalize.body_meets Clight.function_entry2 HelperBodies.objs_out
+         (HelperBodies.obj_cptr_fn dbg o t1 obj cobj objs tc) ge
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

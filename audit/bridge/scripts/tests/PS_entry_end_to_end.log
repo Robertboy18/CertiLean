@@ -1,0 +1,237 @@
+EntryCompose.entry_end_to_end
+     : forall
+         r : EntryCompose.L.LeanCodegen_CompCert_V318_Concrete_Runtime_Interface,
+       Program.program_of_lean
+         (EntryCompose.L.LeanCodegen_CompCert_V318_Concrete_CheckedProgram_input
+            EntryCompose.entry) =
+       Errors.OK EntryCompose.entry_cp /\
+       Ctypes.prog_main EntryCompose.entry_cp =
+       EntryCompose.lean_source_ident
+         (String.String
+            (Ascii.Ascii false false true true false true true false)
+            (String.String
+               (Ascii.Ascii true false true false false true true false)
+               (String.String
+                  (Ascii.Ascii true false false false false true true false)
+                  (String.String
+                     (Ascii.Ascii false true true true false true true false)
+                     (String.String
+                        (Ascii.Ascii true true true true true false true
+                           false)
+                        (String.String
+                           (Ascii.Ascii true true false false false true true
+                              false)
+                           (String.String
+                              (Ascii.Ascii true true true true false true
+                                 true false)
+                              (String.String
+                                 (Ascii.Ascii false false true false false
+                                    true true false)
+                                 (String.String
+                                    (Ascii.Ascii true false true false false
+                                       true true false)
+                                    (String.String
+                                       (Ascii.Ascii true true true false
+                                          false true true false)
+                                       (String.String
+                                          (Ascii.Ascii true false true false
+                                             false true true false)
+                                          (String.String
+                                             (Ascii.Ascii false true true
+                                                true false true true false)
+                                             (String.String
+                                                (Ascii.Ascii true true true
+                                                 true true false true false)
+                                                (String.String
+                                                 (Ascii.Ascii true false true
+                                                 false false true true false)
+                                                 (String.String
+                                                 (Ascii.Ascii false true true
+                                                 true false true true false)
+                                                 (String.String
+                                                 (Ascii.Ascii false false
+                                                 true false true true true
+                                                 false)
+                                                 (String.String
+                                                 (Ascii.Ascii false true
+                                                 false false true true true
+                                                 false)
+                                                 (String.String
+                                                 (Ascii.Ascii true false
+                                                 false true true true true
+                                                 false) String.EmptyString)))))))))))))))))) /\
+       (exists S0 : Clight.state,
+          Clight.initial_state EntryCompose.entry_cp S0 /\
+          (exists fd : Ctypes.fundef Clight.function,
+             Maps.PTree.get (Ctypes.prog_main EntryCompose.entry_cp)
+               (AST.prog_defmap
+                  (Ctypes.program_of_program EntryCompose.entry_cp)) =
+             Some (AST.Gfun fd) /\
+             Clight.type_of_fundef fd =
+             Ctypes.Tfunction nil Ctypes.type_int32s AST.cc_default) /\
+          (exists
+             L0 : EntryCompose.L.LeanCodegen_CompCert_V318_ClightSemantics_State
+                    (EntryCompose.L.LeanCodegen_CompCert_V318_Concrete_clightModel
+                       EntryCompose.entry r),
+             EvalExpr.Box
+               (EntryCompose.L.LeanCodegen_CompCert_V318_ClightSemantics_InitialState
+                  (EntryCompose.L.LeanCodegen_CompCert_V318_Concrete_clightModel
+                     EntryCompose.entry r)
+                  (EntryCompose.L.LeanCodegen_CompCert_V318_Concrete_CheckedProgram_input
+                     EntryCompose.entry)
+                  L0) /\
+             Statement.state_match EntryCompose.entry r L0 S0) /\
+          (EntryCompose.R.LeanRuntimeContracts Events.external_functions_sem ->
+           EntryCompose.R.ModuleInitializerContracts EntryCompose.entry_inits
+             Events.external_functions_sem ->
+           (exists
+              (b b' : Values.block) (f caller : Clight.function) 
+            (optid : option AST.ident) (e : Clight.env) 
+            (le : Clight.temp_env) (k : Clight.cont) 
+            (m : Memory.Mem.mem),
+              Globalenvs.Genv.find_symbol
+                (Clight.genv_genv (Clight.globalenv EntryCompose.entry_cp))
+                EntryCompose.lean_main_id =
+              Some b /\
+              Globalenvs.Genv.find_funct_ptr
+                (Clight.genv_genv (Clight.globalenv EntryCompose.entry_cp)) b =
+              Some (Ctypes.Internal f) /\
+              Globalenvs.Genv.find_symbol
+                (Clight.genv_genv (Clight.globalenv EntryCompose.entry_cp))
+                EntryCompose.run_main_id =
+              Some b' /\
+              Globalenvs.Genv.find_funct_ptr
+                (Clight.genv_genv (Clight.globalenv EntryCompose.entry_cp))
+                b' =
+              Some (Ctypes.Internal caller) /\
+              Smallstep.star Clight.step1
+                (Clight.globalenv EntryCompose.entry_cp) S0 Events.E0
+                (Clight.Callstate (Ctypes.Internal f) nil
+                   (Clight.Kcall optid caller e le k) m)) /\
+           EntryCompose.B.lean_terminates
+             (Clight.semantics1 EntryCompose.entry_cp) Events.E0
+             (Integers.Int.repr
+                (BinInt.Z.pos (BinNums.xI (BinNums.xI BinNums.xH)))) /\
+           (forall tp : Asm.program,
+            Compiler.transf_clight_program EntryCompose.entry_cp =
+            Errors.OK tp ->
+            EntryCompose.B.lean_terminates (Asm.semantics tp) Events.E0
+              (Integers.Int.repr
+                 (BinInt.Z.pos (BinNums.xI (BinNums.xI BinNums.xH)))) /\
+            Behaviors.program_behaves (Asm.semantics tp)
+              (Behaviors.Terminates Events.E0
+                 (Integers.Int.repr
+                    (BinInt.Z.pos (BinNums.xI (BinNums.xI BinNums.xH))))))))
+Axioms:
+Lean.eq_inst1 relies on definitional UIP.
+Lean.eq relies on definitional UIP.
+ImportStep.True relies on definitional UIP.
+Statement.L.HEq_inst1 relies on definitional UIP.
+Offsets.L.HEq_inst1 relies on definitional UIP.
+Memory.L.HEq_inst1 relies on definitional UIP.
+Layout.L.HEq_inst1 relies on definitional UIP.
+Initial.L.HEq_inst1 relies on definitional UIP.
+EvalExpr.L.HEq_inst1 relies on definitional UIP.
+EntryCompose.L.HEq_inst1 relies on definitional UIP.
+Call.L.HEq_inst1 relies on definitional UIP.
+Access.L.HEq_inst1 relies on definitional UIP.
+ImportStep.HEq_inst1 relies on definitional UIP.
+ImportStep.HEq relies on definitional UIP.
+ImportStep.WellFounded_intro relies on an unsafe hierarchy.
+ImportStep.Subsingleton_intro relies on an unsafe hierarchy.
+ImportStep.ReflBEq_mk_inst1 relies on an unsafe hierarchy.
+ImportStep.PartialEquivBEq_mk_inst1 relies on an unsafe hierarchy.
+ImportStep.NeZero_mk_inst1 relies on an unsafe hierarchy.
+ImportStep.LawfulGetElem_mk_inst7 relies on an unsafe hierarchy.
+ImportStep.LawfulBEq_mk_inst1 relies on an unsafe hierarchy.
+Statement.L.Iff_intro relies on an unsafe hierarchy.
+Initial.L.Iff_intro relies on an unsafe hierarchy.
+EvalExpr.L.Iff_intro relies on an unsafe hierarchy.
+EntryCompose.L.Iff_intro relies on an unsafe hierarchy.
+ImportStep.Iff_intro relies on an unsafe hierarchy.
+Statement.L.Float_Model_Format_Valid_mk relies on an unsafe hierarchy.
+Initial.L.Float_Model_Format_Valid_mk relies on an unsafe hierarchy.
+EvalExpr.L.Float_Model_Format_Valid_mk relies on an unsafe hierarchy.
+EntryCompose.L.Float_Model_Format_Valid_mk relies on an unsafe hierarchy.
+ImportStep.Float_Model_Format_Valid_mk relies on an unsafe hierarchy.
+ImportStep.EquivBEq_mk_inst1 relies on an unsafe hierarchy.
+ImportStep.Acc_intro relies on an unsafe hierarchy.
+ImportStep.WellFounded relies on an unsafe hierarchy.
+ImportStep.Subsingleton relies on an unsafe hierarchy.
+ImportStep.ReflBEq_inst1 relies on an unsafe hierarchy.
+ImportStep.PartialEquivBEq_inst1 relies on an unsafe hierarchy.
+ImportStep.NeZero_inst1 relies on an unsafe hierarchy.
+ImportStep.LawfulGetElem_inst7 relies on an unsafe hierarchy.
+ImportStep.LawfulBEq_inst1 relies on an unsafe hierarchy.
+Statement.L.Iff relies on an unsafe hierarchy.
+Initial.L.Iff relies on an unsafe hierarchy.
+EvalExpr.L.Iff relies on an unsafe hierarchy.
+EntryCompose.L.Iff relies on an unsafe hierarchy.
+ImportStep.Iff relies on an unsafe hierarchy.
+Statement.L.Float_Model_Format_Valid relies on an unsafe hierarchy.
+Initial.L.Float_Model_Format_Valid relies on an unsafe hierarchy.
+EvalExpr.L.Float_Model_Format_Valid relies on an unsafe hierarchy.
+EntryCompose.L.Float_Model_Format_Valid relies on an unsafe hierarchy.
+ImportStep.Float_Model_Format_Valid relies on an unsafe hierarchy.
+ImportStep.EquivBEq_inst1 relies on an unsafe hierarchy.
+ImportStep.Acc relies on an unsafe hierarchy.
+Archi.win64 : bool
+Compopts.va_strict : unit -> bool
+SelectOp.symbol_is_relocatable : AST.ident -> bool
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Inlining.should_inline :
+  Inlining.inlining_info -> AST.ident -> RTL.function -> bool
+Allocation.regalloc : RTL.function -> Errors.res LTL.function
+ImportStep.propext : forall a b : SProp, ImportStep.Iff a b -> Lean.eq a b
+Compopts.propagate_float_constants : unit -> bool
+Axioms.proof_irr : ClassicalFacts.proof_irrelevance
+Compiler.print_RTL : BinNums.Z -> RTL.program -> unit
+Compiler.print_Mach : Mach.program -> unit
+Compiler.print_LTL : LTL.program -> unit
+Compiler.print_Cminor : Cminor.program -> unit
+Compiler.print_Clight : Clight.program -> unit
+Compopts.optim_tailcalls : unit -> bool
+Compopts.optim_redundancy : unit -> bool
+Compopts.optim_for_size : unit -> bool
+Compopts.optim_constprop : unit -> bool
+Compopts.optim_CSE : unit -> bool
+RTLgen.more_likely :
+  CminorSel.condexpr -> CminorSel.stmt -> CminorSel.stmt -> bool
+Inlining.inlining_info : Type
+Inlining.inlining_analysis : RTL.program -> Inlining.inlining_info
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Events.inline_assembly_properties :
+  forall (id : String.string) (sg : AST.signature),
+  Events.extcall_properties (Events.inline_assembly_sem id sg) sg
+Selection.if_conversion_heuristic :
+  AST.ident ->
+  Cminor.expr ->
+  Cminor.expr -> Cminor.expr -> AST.typ -> CminorSel.stmt -> bool
+Compopts.generate_float_constants : unit -> bool
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Events.external_functions_properties :
+  forall (id : String.string) (sg : AST.signature),
+  Events.extcall_properties (Events.external_functions_sem id sg) sg
+Eqdep.Eq_rect_eq.eq_rect_eq :
+  forall (U : Type) (p : U) (Q : U -> Type) (x : Q p) (h : p = p),
+  x = eq_rect p Q x p h
+Linearize.enumerate_aux : LTL.function -> Maps.PMap.t bool -> list LTL.node
+Compopts.debug : unit -> bool
+Selection.compile_switch :
+  BinNums.Z -> nat -> Switch.table -> Switch.comptree
+Classical_Prop.classic : forall P : Prop, P \/ ~ P
+ImportStep.Quot_sound :
+  forall (_UU03b1_ : Type) (r : _UU03b1_ -> _UU03b1_ -> SProp)
+    (a b : _UU03b1_),
+  r a b -> Lean.eq (Lean.Quot.mk r a) (Lean.Quot.mk r b)
+ImportStep.Classical_choice :
+  forall _UU03b1_ : Type, ImportStep.Nonempty _UU03b1_ -> _UU03b1_

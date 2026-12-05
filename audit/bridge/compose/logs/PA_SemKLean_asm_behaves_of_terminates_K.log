@@ -1,0 +1,73 @@
+SemKLean.asm_behaves_of_terminates_K
+     : forall (cq : Clight.program) (KT1 KT : SemK.ktable)
+         (q1 q p p2 : Clight.program) (tp : Asm.program)
+         (r : Integers.Int.int),
+       BackendCertificateSemantics.lean_terminates
+         (SemK.sem_K KT1 Clight.function_entry1 cq) Events.E0 r ->
+       BackendCertificateSemantics.lean_forward_simulation
+         (SemK.sem_K KT1 Clight.function_entry1 cq)
+         (SemK.sem_K KT Clight.function_entry1 q1) ->
+       SemKSimpl.simpl_K KT ->
+       SimplLocals.transf_program q1 = Errors.OK q ->
+       SimplLocals.transf_program p = Errors.OK p2 ->
+       SemK.internalized_K Clight.function_entry2 KT q p2 ->
+       Compiler.transf_clight_program p = Errors.OK tp ->
+       Behaviors.program_behaves (Asm.semantics tp)
+         (Behaviors.Terminates Events.E0 r) /\
+       (forall beh : Behaviors.program_behavior,
+        Behaviors.program_behaves (Asm.semantics tp) beh ->
+        beh = Behaviors.Terminates Events.E0 r)
+Axioms:
+Archi.win64 : bool
+Compopts.va_strict : unit -> bool
+SelectOp.symbol_is_relocatable : AST.ident -> bool
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Inlining.should_inline :
+  Inlining.inlining_info -> AST.ident -> RTL.function -> bool
+Allocation.regalloc : RTL.function -> Errors.res LTL.function
+Compopts.propagate_float_constants : unit -> bool
+Axioms.proof_irr : ClassicalFacts.proof_irrelevance
+Compiler.print_RTL : BinNums.Z -> RTL.program -> unit
+Compiler.print_Mach : Mach.program -> unit
+Compiler.print_LTL : LTL.program -> unit
+Compiler.print_Cminor : Cminor.program -> unit
+Compiler.print_Clight : Clight.program -> unit
+Compopts.optim_tailcalls : unit -> bool
+Compopts.optim_redundancy : unit -> bool
+Compopts.optim_for_size : unit -> bool
+Compopts.optim_constprop : unit -> bool
+Compopts.optim_CSE : unit -> bool
+RTLgen.more_likely :
+  CminorSel.condexpr -> CminorSel.stmt -> CminorSel.stmt -> bool
+Inlining.inlining_info : Type
+Inlining.inlining_analysis : RTL.program -> Inlining.inlining_info
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Events.inline_assembly_properties :
+  forall (id : String.string) (sg : AST.signature),
+  Events.extcall_properties (Events.inline_assembly_sem id sg) sg
+Selection.if_conversion_heuristic :
+  AST.ident ->
+  Cminor.expr ->
+  Cminor.expr -> Cminor.expr -> AST.typ -> CminorSel.stmt -> bool
+Compopts.generate_float_constants : unit -> bool
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Events.external_functions_properties :
+  forall (id : String.string) (sg : AST.signature),
+  Events.extcall_properties (Events.external_functions_sem id sg) sg
+Eqdep.Eq_rect_eq.eq_rect_eq :
+  forall (U : Type) (p : U) (Q : U -> Type) (x : Q p) (h : p = p),
+  x = eq_rect p Q x p h
+Linearize.enumerate_aux : LTL.function -> Maps.PMap.t bool -> list LTL.node
+Compopts.debug : unit -> bool
+Selection.compile_switch :
+  BinNums.Z -> nat -> Switch.table -> Switch.comptree
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

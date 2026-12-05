@@ -1,0 +1,7 @@
+SemKExport.ext_table_simpl
+     : forall (p p2 : Clight.program)
+         (h : list (AST.ident * String.string * Bridge.Internalize.contract)),
+       SimplLocals.transf_program p = Errors.OK p2 ->
+       SemK.ext_table p2 h = SemK.ext_table p h
+Axioms:
+Compopts.debug : unit -> bool

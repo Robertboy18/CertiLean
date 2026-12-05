@@ -1,0 +1,32 @@
+SemKLinks.skip_step_K
+     : forall (KT : SemK.ktable) (p tp : Clight.program),
+       Skip.match_prog p tp ->
+       forall (S1 : Clight.state) (t : Events.trace) (S2 : Clight.state),
+       Clight.step1 (Clight.globalenv p) S1 t S2 ->
+       SemK.kfree KT S1 ->
+       forall R1 : Clight.state,
+       Skip.match_states S1 R1 ->
+       (exists R2 : Clight.state,
+          Smallstep.plus (SemK.stepK KT Clight.function_entry1)
+            {|
+              Clight.genv_genv :=
+                Globalenvs.Genv.globalenv (Ctypes.program_of_program tp);
+              Clight.genv_cenv := Clight.genv_cenv (Clight.globalenv p)
+            |} R1 t R2 /\
+          Skip.match_states S2 R2) \/
+       Skip.measure S2 < Skip.measure S1 /\
+       t = Events.E0 /\ Skip.match_states S2 R1
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

@@ -1,0 +1,34 @@
+From 8f914ec05d3bca1bdede2a9c8022a3d1e65bf100 Mon Sep 17 00:00:00 2001
+From: LeanCodegen <leancodegen@localhost>
+Date: Fri, 6 Nov 2026 00:23:50 +0000
+Subject: [PATCH] Rocq 9.2: Summary.Ref shim
+
+---
+ src/lean.ml | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/src/lean.ml b/src/lean.ml
+index 9b124d6..7db1f03 100644
+--- a/src/lean.ml
++++ b/src/lean.ml
+@@ -12,6 +12,17 @@ open Names
+ open Univ
+ open UVars
+ module RelDecl = Context.Rel.Declaration
++
++(* Rocq 9.2 compatibility: [Summary.ref] returns a plain [ref]; the
++   [Summary.Ref] module came with rocq-prover/rocq#22372 (9.4+rc1). *)
++module Summary = struct
++  include Summary
++  module Ref = struct
++    type 'a t = 'a ref
++    let ( ! ) = Stdlib.( ! )
++    let ( := ) = Stdlib.( := )
++  end
++end
+ open LeanExpr
+ 
+ let __ () = assert false
+-- 
+2.50.1
+

@@ -1,0 +1,992 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import LeanCodegen.Runtime.Header.MainBoundary
+import LeanCodegen.Runtime.Header.Release
+import LeanCodegen.Runtime.Header.IsShared
+import LeanCodegen.Tactic.Kernel
+
+/-!
+# The runtime header with the reference-count bodies
+
+`DataRuntimeHeaderClight.build` is `InlineRuntimeHeaderClight.build` with six
+more static-inline helpers of Lean 4.35's `lean.h` supplied by their pinned
+bodies:
+
+* `lean_internal_get_rc`, `lean_internal_sub_rc`, `lean_dec_ref` and
+  `lean_dec`, pinned in `CtorReleaseHeaderClight`;
+* `lean_is_st` and `lean_is_exclusive`, pinned in `IsSharedHeaderClight`.
+
+Both modules pin `lean_internal_get_rc`. At the identifiers of this header
+(`exclusiveIdentifiers`) the two bodies are the same function by definition
+(`exclusiveGetRcFunction_eq`), and the header contains it once. The exclusivity
+fixture's `lean_object` is an anonymous `typedef struct`; here its bodies use the
+header's `lean_object` composite, whose members are those of the fixture
+(`isSharedObjectComposite_eq`).
+
+The fixtures are post-`SimplLocals` Clight2. As in `InlineRuntimeHeaderClight`,
+the header carries the Clight1 forms (`Clight1Header.withoutLiftedLocals`:
+parameters are read from memory; none of the six helpers has a source local).
+
+The external declarations of the six names are dropped the way
+`InlineRuntimeHeaderClight.externalSpecs` drops its transparent names: `externalSpecs`
+is the list literal of the other entries, generated when it is elaborated, and
+`externalSpecs_eq_filter` is its equation with the filter by `isInternalName`, so no
+declaration of `externalSpecs` has one of the six names.
+`lean_dec_ref` calls the out-of-line `lean_dec_ref_cold`, which is not among
+the runtime declarations of `RuntimeHeaderClight.externalSpecs`; it is added as
+an external declaration (`decRefColdSpec`). `lean_dec` calls the adapted
+external `lean_is_scalar` already declared by the inline slice. The increment
+entry points `lean_inc`, `lean_inc_ref`, `lean_inc_n` and `lean_inc_ref_n`
+remain external declarations.
+
+From one successful build (`buildWitness_nonempty`) the header supplies:
+
+* `boxCertificate_of_build` and `literalCertificate_of_build`, the source-stage
+  `lean_box` and literal boundaries;
+* `inlineBoundaryCertificate_of_build`, the generated-main inline slice;
+* `ownershipCertificate_of_build`, the four increment declarations;
+* `releaseBoundaryCertificate_of_build`, the Clight1 `lean_dec` /
+  `lean_dec_ref` chain with `lean_is_scalar` and `lean_dec_ref_cold`;
+* `exclusiveBoundaryCertificate_of_build`, the Clight1 `lean_is_exclusive`
+  chain.
+
+`lp64Header` is the header built for `LP64ClightContext.context`, evaluated by
+the kernel.
+
+The initialization, box, external and inline certificates and `lp64Header`
+with `lp64Header_eq` are declared by the commands `data_header_certificates`
+and `data_header_lp64`, which `DataSetterRuntimeHeaderClight` runs as well;
+`build_compositeTypes_eq` comes from the command `header_compositeTypes_eq` of
+`InlineRuntimeHeaderClight`.
+-/
+
+namespace LeanCodegen.EmitC.GeneratedMain.DataRuntimeHeaderClight
+
+open LeanCodegen.CompCert.V318
+open LeanCodegen.EmitC
+open LeanCodegen.EmitC.GeneratedMain
+
+-- The result monad of header construction.
+export LeanCodegen.EmitC.ToClight (Result)
+
+/-! ## Names and external declarations -/
+
+/-- Header names supplied here by internal bodies. -/
+def internalNames : List String := [
+  "lean_internal_get_rc",
+  "lean_internal_sub_rc",
+  "lean_dec_ref",
+  "lean_dec",
+  "lean_is_st",
+  "lean_is_exclusive"
+]
+
+def isInternalName (name : String) : Bool :=
+  internalNames.contains name
+
+/-- The out-of-line `void lean_dec_ref_cold(lean_object *)` called by `lean_dec_ref`. -/
+def decRefColdSpec
+    (context : ToClight.Context) : RuntimeHeaderClight.ExternalSpec :=
+  ⟨"lean_dec_ref_cold", [RuntimeHeaderClight.objectPointerType context], .void⟩
+
+/--
+The external declarations of `InlineRuntimeHeaderClight` whose names are not
+supplied here by internal bodies, followed by `lean_dec_ref_cold`: the entries of
+`InlineRuntimeHeaderClight.externalSpecs context`, in their order, whose names are not in
+`internalNames`, as the list literal that `entries_except%` generates when this definition is
+elaborated, marking an entry by `isInternalName` of its name at `LP64ClightContext.context` (no
+name depends on the context). Evaluating it unfolds the kept entries only and compares no names;
+`externalSpecs_eq_filter` is the equation with the filter by `isInternalName`, at every context.
+-/
+def externalSpecs
+    (context : ToClight.Context) :
+    List RuntimeHeaderClight.ExternalSpec :=
+  entries_except%
+      ((InlineRuntimeHeaderClight.externalSpecs LP64ClightContext.context).map fun specification =>
+        isInternalName specification.name)
+      (InlineRuntimeHeaderClight.externalSpecs context) ++
+    [decRefColdSpec context]
+
+/--
+`externalSpecs` is `InlineRuntimeHeaderClight.externalSpecs` without the entries whose names are
+internal, followed by `lean_dec_ref_cold`.
+-/
+theorem externalSpecs_eq_filter
+    (context : ToClight.Context) :
+    externalSpecs context =
+      (InlineRuntimeHeaderClight.externalSpecs context).filter
+          (fun specification => !isInternalName specification.name) ++
+        [decRefColdSpec context] :=
+  rfl
+
+/-- `externalSpecs` followed by the imported initialization functions
+(`RuntimeHeaderClight.importedInitializationSpecs`). -/
+def externalSpecsWithInitializers
+    (context : ToClight.Context)
+    (importedInitializationFunctions : List String) :
+    List RuntimeHeaderClight.ExternalSpec :=
+  externalSpecs context ++
+    RuntimeHeaderClight.importedInitializationSpecs context importedInitializationFunctions
+
+/--
+A member of `RuntimeHeaderClight.externalSpecs` whose name is in neither
+`InlineRuntimeHeaderClight.transparentNames` nor `internalNames` is a member of
+`externalSpecs`.
+-/
+theorem mem_externalSpecs
+    {context : ToClight.Context}
+    {specification : RuntimeHeaderClight.ExternalSpec}
+    (member : specification ∈ RuntimeHeaderClight.externalSpecs context)
+    (transparent :
+      InlineRuntimeHeaderClight.isTransparentName specification.name = false)
+    (internal : isInternalName specification.name = false) :
+    specification ∈ externalSpecs context := by
+  rw [externalSpecs_eq_filter]
+  exact List.mem_append_left _ <|
+    List.mem_filter.mpr
+      ⟨InlineRuntimeHeaderClight.mem_externalSpecs member transparent, by simp [internal]⟩
+
+/-- `lean_dec_ref_cold` is a member of `externalSpecs`. -/
+theorem decRefColdSpec_mem_externalSpecs
+    (context : ToClight.Context) :
+    decRefColdSpec context ∈ externalSpecs context :=
+  List.mem_append_right _ (List.mem_singleton_self _)
+
+/-! ## Identifiers -/
+
+/-- A successful `resolveIdentifier` returns the context's identifier of the name. -/
+theorem identifier_eq_of_resolveIdentifier
+    {context : ToClight.Context}
+    {name : String}
+    {identifier : Clight.Ident}
+    (resolved :
+      InlineHeaderClight.resolveIdentifier context name = .ok identifier) :
+    context.identifier name = some identifier := by
+  unfold InlineHeaderClight.resolveIdentifier at resolved
+  revert resolved
+  cases context.identifier name with
+  | none => intro resolved; cases resolved
+  | some found => intro resolved; cases resolved; rfl
+
+/-- A successful `resolveFreshIdentifier` returns the context's fresh identifier. -/
+theorem freshIdentifier_eq_of_resolveFreshIdentifier
+    {context : ToClight.Context}
+    {index : Nat}
+    {identifier : Clight.Ident}
+    (resolved :
+      InlineHeaderClight.resolveFreshIdentifier context index =
+        .ok identifier) :
+    context.freshIdentifier index = some identifier := by
+  unfold InlineHeaderClight.resolveFreshIdentifier at resolved
+  revert resolved
+  cases context.freshIdentifier index with
+  | none => intro resolved; cases resolved
+  | some found => intro resolved; cases resolved; rfl
+
+/--
+The exclusivity identifiers at the release slice's `lean_object` layout,
+object parameter and call temporaries: `callTemporary` is the release slice's
+first temporary and `secondCallTemporary` its second.
+-/
+def exclusiveIdentifiers (ids : Identifiers) :
+    IsSharedHeaderClight.Identifiers where
+  objectComposite := ids.release.projection.objectComposite
+  referenceCountField := ids.release.projection.referenceCountField
+  scalarSizeField := ids.release.projection.scalarSizeField
+  otherField := ids.release.projection.otherField
+  tagField := ids.release.projection.tagField
+  objectParameter := ids.release.projection.objectParameter
+  getRc := ids.release.getRc
+  isSt := ids.isSt
+  isExclusive := ids.isExclusive
+  callTemporary := ids.release.projection.callTemporary
+  secondCallTemporary := ids.release.secondCallTemporary
+
+/-- The frontend names of the identifiers used by the reference-count bodies. -/
+structure IdentifierCertificate
+    (context : ToClight.Context)
+    (inlineIds : InlineHeaderClight.Identifiers)
+    (ids : Identifiers) : Prop where
+  projection_eq : ids.release.projection = inlineIds.projection
+  isScalar_eq : ids.release.isScalar = inlineIds.isScalar
+  objectCompositeIdentifier_eq :
+    context.identifier "lean_object" =
+      some ids.release.projection.objectComposite
+  referenceCountFieldIdentifier_eq :
+    context.identifier "m_rc" =
+      some ids.release.projection.referenceCountField
+  scalarSizeFieldIdentifier_eq :
+    context.identifier "m_cs_sz" =
+      some ids.release.projection.scalarSizeField
+  otherFieldIdentifier_eq :
+    context.identifier "m_other" = some ids.release.projection.otherField
+  tagFieldIdentifier_eq :
+    context.identifier "m_tag" = some ids.release.projection.tagField
+  objectParameterIdentifier_eq :
+    context.identifier "o" = some ids.release.projection.objectParameter
+  callTemporaryIdentifier_eq :
+    context.freshIdentifier 0 = some ids.release.projection.callTemporary
+  secondCallTemporaryIdentifier_eq :
+    context.freshIdentifier 1 = some ids.release.secondCallTemporary
+  isScalarIdentifier_eq :
+    context.identifier "lean_is_scalar" = some ids.release.isScalar
+  getRcIdentifier_eq :
+    context.identifier "lean_internal_get_rc" = some ids.release.getRc
+  subRcIdentifier_eq :
+    context.identifier "lean_internal_sub_rc" = some ids.release.subRc
+  subParameterIdentifier_eq :
+    context.identifier "sub" = some ids.release.subParameter
+  decRefColdIdentifier_eq :
+    context.identifier "lean_dec_ref_cold" = some ids.release.decRefCold
+  decRefIdentifier_eq :
+    context.identifier "lean_dec_ref" = some ids.release.decRef
+  decIdentifier_eq :
+    context.identifier "lean_dec" = some ids.release.dec
+  releaseIdentifier_eq :
+    context.identifier "lean_ctor_release" = some ids.release.release
+  objectsLocalIdentifier_eq :
+    context.identifier "objs" = some ids.release.objectsLocal
+  isStIdentifier_eq :
+    context.identifier "lean_is_st" = some ids.isSt
+  isExclusiveIdentifier_eq :
+    context.identifier "lean_is_exclusive" = some ids.isExclusive
+
+/--
+The identifiers resolved by `identifiers` from a successful
+`InlineHeaderClight.identifiers` satisfy `IdentifierCertificate`.
+-/
+theorem identifierCertificate_of_identifiers
+    {context : ToClight.Context}
+    {inlineIds : InlineHeaderClight.Identifiers}
+    {initializationIds : InitializationHeaderClight.Identifiers}
+    {ids : Identifiers}
+    (inlineResolved :
+      InlineHeaderClight.identifiers context = .ok inlineIds)
+    (resolved :
+      identifiers context inlineIds initializationIds = .ok ids) :
+    IdentifierCertificate context inlineIds ids := by
+  lowering_cases resolved [identifiers]
+    with getRc subRc subParameter decRefCold decRef dec ctorRelease
+      objectsLocal isSt isExclusive
+  subst resolved
+  lowering_cases inlineResolved [InlineHeaderClight.identifiers]
+    with objectComposite ctorComposite referenceCountField scalarSizeField
+      otherField tagField headerField objectsField objectParameter
+      indexParameter offsetParameter resultParameter toCtor
+      objectPointerData objectGet usizeGet uint8Get uint16Get uint32Get
+      uint64Get floatGet float32Get isScalar unbox pointerTag objectTag
+      unboxUInt32 resultIsOk resultGetValue firstTemporary secondTemporary
+      thirdTemporary
+  subst inlineResolved
+  exact {
+    projection_eq := rfl
+    isScalar_eq := rfl
+    objectCompositeIdentifier_eq :=
+      identifier_eq_of_resolveIdentifier hobjectComposite
+    referenceCountFieldIdentifier_eq :=
+      identifier_eq_of_resolveIdentifier hreferenceCountField
+    scalarSizeFieldIdentifier_eq :=
+      identifier_eq_of_resolveIdentifier hscalarSizeField
+    otherFieldIdentifier_eq :=
+      identifier_eq_of_resolveIdentifier hotherField
+    tagFieldIdentifier_eq := identifier_eq_of_resolveIdentifier htagField
+    objectParameterIdentifier_eq :=
+      identifier_eq_of_resolveIdentifier hobjectParameter
+    callTemporaryIdentifier_eq :=
+      freshIdentifier_eq_of_resolveFreshIdentifier hfirstTemporary
+    secondCallTemporaryIdentifier_eq :=
+      freshIdentifier_eq_of_resolveFreshIdentifier hsecondTemporary
+    isScalarIdentifier_eq := identifier_eq_of_resolveIdentifier hisScalar
+    getRcIdentifier_eq := identifier_eq_of_resolveIdentifier hgetRc
+    subRcIdentifier_eq := identifier_eq_of_resolveIdentifier hsubRc
+    subParameterIdentifier_eq :=
+      identifier_eq_of_resolveIdentifier hsubParameter
+    decRefColdIdentifier_eq :=
+      identifier_eq_of_resolveIdentifier hdecRefCold
+    decRefIdentifier_eq := identifier_eq_of_resolveIdentifier hdecRef
+    decIdentifier_eq := identifier_eq_of_resolveIdentifier hdec
+    releaseIdentifier_eq := identifier_eq_of_resolveIdentifier hctorRelease
+    objectsLocalIdentifier_eq :=
+      identifier_eq_of_resolveIdentifier hobjectsLocal
+    isStIdentifier_eq := identifier_eq_of_resolveIdentifier hisSt
+    isExclusiveIdentifier_eq :=
+      identifier_eq_of_resolveIdentifier hisExclusive }
+
+/-! ## Clight1 bodies -/
+
+/-- Clight1 `lean_internal_get_rc`. -/
+def getRcFunction
+    (ids : CtorReleaseHeaderClight.Identifiers) : Clight.Function :=
+  Clight1Header.withoutLiftedLocals (CtorReleaseHeaderClight.getRcFunction ids)
+
+/-- Clight1 `lean_internal_sub_rc`. -/
+def subRcFunction
+    (ids : CtorReleaseHeaderClight.Identifiers) : Clight.Function :=
+  Clight1Header.withoutLiftedLocals (CtorReleaseHeaderClight.subRcFunction ids)
+
+/-- Clight1 `lean_dec_ref`. -/
+def decRefFunction
+    (ids : CtorReleaseHeaderClight.Identifiers) : Clight.Function :=
+  Clight1Header.withoutLiftedLocals
+    (CtorReleaseHeaderClight.decRefFunction ids)
+
+/-- Clight1 `lean_internal_get_rc` as pinned by the exclusivity fixture. -/
+def exclusiveGetRcFunction
+    (ids : IsSharedHeaderClight.Identifiers) : Clight.Function :=
+  Clight1Header.withoutLiftedLocals (IsSharedHeaderClight.getRcFunction ids)
+
+/-- Clight1 `lean_is_st`. -/
+def isStFunction
+    (ids : IsSharedHeaderClight.Identifiers) : Clight.Function :=
+  Clight1Header.withoutLiftedLocals (IsSharedHeaderClight.isStFunction ids)
+
+/-- Clight1 `lean_is_exclusive`. -/
+def isExclusiveFunction
+    (ids : IsSharedHeaderClight.Identifiers) : Clight.Function :=
+  Clight1Header.withoutLiftedLocals
+    (IsSharedHeaderClight.isExclusiveFunction ids)
+
+/--
+The Clight1 forms of the two `lean_internal_get_rc` bodies are equal at
+`exclusiveIdentifiers`.
+-/
+theorem exclusiveGetRcFunction_eq (ids : Identifiers) :
+    exclusiveGetRcFunction (exclusiveIdentifiers ids) =
+      getRcFunction ids.release :=
+  rfl
+
+/--
+The exclusivity fixture's `lean_object` layout at `exclusiveIdentifiers` is the
+header's `lean_object` composite.
+-/
+theorem isSharedObjectComposite_eq (ids : Identifiers) :
+    IsSharedHeaderClight.objectComposite (exclusiveIdentifiers ids) =
+      ProjectionHeaderClight.objectComposite ids.release.projection :=
+  rfl
+
+/--
+The header's `lean_dec_ref_cold` declaration is the release slice's when
+`lean_object` is the release slice's object type.
+-/
+theorem externalFundef_decRefColdSpec
+    {context : ToClight.Context}
+    {ids : CtorReleaseHeaderClight.Identifiers}
+    (leanObjectType :
+      context.leanObjectType = CtorReleaseHeaderClight.objectType ids) :
+    RuntimeHeaderClight.externalFundef context (decRefColdSpec context) =
+      CtorReleaseHeaderClight.decRefColdFundef context ids := by
+  have pointer :
+      RuntimeHeaderClight.objectPointerType context =
+        CtorReleaseHeaderClight.objectPointerType ids := by
+    change ToClight.pointerType context.leanObjectType = _
+    rw [leanObjectType]
+    rfl
+  simp only [RuntimeHeaderClight.externalFundef,
+    CtorReleaseHeaderClight.decRefColdFundef, decRefColdSpec, pointer]
+
+/--
+The six internal definitions: `lean_internal_get_rc`, `lean_internal_sub_rc`,
+`lean_dec_ref`, `lean_dec`, `lean_is_st` and `lean_is_exclusive`.
+-/
+def definitions (ids : Identifiers) :
+    List (Clight.Ident × Clight.GlobDef) := [
+  (ids.release.getRc, .function (.internal (getRcFunction ids.release))),
+  (ids.release.subRc, .function (.internal (subRcFunction ids.release))),
+  (ids.release.decRef, .function (.internal (decRefFunction ids.release))),
+  (ids.release.dec, .function (.internal (decFunction ids.release))),
+  (ids.isSt, .function (.internal (isStFunction (exclusiveIdentifiers ids)))),
+  (ids.isExclusive,
+    .function (.internal (isExclusiveFunction (exclusiveIdentifiers ids))))
+]
+
+/-- The Clight1 inline definitions contain the adapted external `lean_is_scalar`. -/
+theorem isScalar_mem_inlineDefinitions
+    (ids : InlineHeaderClight.Identifiers) :
+    (ids.isScalar,
+      .function
+        (LeanObjectTagClight.isScalarFundef
+          (InlineHeaderClight.objectTagIdentifiers ids))) ∈
+        Clight1Header.inlineDefinitions ids := by
+  have member :
+      (ids.isScalar,
+        .function
+          (LeanObjectTagClight.isScalarFundef
+            (InlineHeaderClight.objectTagIdentifiers ids))) ∈
+        InlineHeaderClight.definitions ids := by
+    simp [InlineHeaderClight.definitions,
+      InlineHeaderClight.objectTagIdentifiers,
+      LeanObjectTagClight.definitions]
+  simpa [Clight1Header.inlineDefinitions,
+    Clight1.RestoreLiftedBindings.definition,
+    Clight1.RestoreLiftedBindings.globDef,
+    Clight1.RestoreLiftedBindings.fundef,
+    LeanObjectTagClight.isScalarFundef,
+    AdaptedHeader.isScalarFundef] using
+    Clight1.RestoreLiftedBindings.definition_mem_definitionsWithoutLiftedLocals
+      member
+
+/-! ## The header -/
+
+/--
+`InlineRuntimeHeaderClight.build` with `definitions` after the inline slice and
+the external declarations of `externalSpecsWithInitializers` in place of those of
+`InlineRuntimeHeaderClight.externalSpecsWithInitializers`. The composites and the public
+names are built as there.
+-/
+def build
+    (context : ToClight.Context)
+    (importedInitializationFunctions : List String) :
+    Result Program.HeaderBoundary := do
+  let onceCellIds ← OnceCellClight.identifiers context
+  let initializationIds ← RuntimeHeaderClight.identifiers context
+  let literalIds ← LiteralInlineClight.identifiers context
+  let inlineIds ← InlineHeaderClight.identifiers context
+  let dataIds ← identifiers context inlineIds initializationIds
+  let externalDefinitions ←
+    (externalSpecsWithInitializers
+      context importedInitializationFunctions).mapM
+        (RuntimeHeaderClight.lowerExternal context)
+  let headerDefinitions := [
+    (initializationIds.box,
+      .function (.internal
+        (Clight1Header.boxFunction context initializationIds))),
+    (initializationIds.mkOk,
+      .function (.internal
+        (Clight1Header.mkOkFunction
+          context initializationIds))),
+    (literalIds.usizeToNat,
+      .function (.internal
+        (Clight1Header.usizeToNatFunction
+          context initializationIds literalIds))),
+    (literalIds.unsignedToNat,
+      .function (.internal
+        (Clight1Header.unsignedToNatFunction context literalIds))),
+    (initializationIds.allocCtor,
+      .function
+        (InitializationHeaderClight.allocCtorFundef context)),
+    (initializationIds.ctorSet,
+      .function
+        (InitializationHeaderClight.ctorSetFundef context))
+  ] ++ Clight1Header.inlineDefinitions inlineIds ++
+    definitions dataIds ++ externalDefinitions
+  pure {
+    compositeTypes :=
+      Clight1Header.compositeTypes inlineIds ++
+        [OnceCellClight.composite onceCellIds]
+    definitions := headerDefinitions
+    publicInDefinitionOrder :=
+      [initializationIds.allocCtor, initializationIds.ctorSet,
+        inlineIds.isScalar] ++
+        externalDefinitions.map Prod.fst
+  }
+
+/--
+The data of one successful build: the resolved identifiers, the lowered
+external definitions, the two `lean_object` composites, and the membership of
+each internal definition in the header.
+-/
+structure BuildWitness
+    (context : ToClight.Context)
+    (importedInitializationFunctions : List String)
+    (header : Program.HeaderBoundary) : Type
+    extends SourceStageWitness context
+      (externalSpecsWithInitializers context importedInitializationFunctions) header where
+  inlineIds : InlineHeaderClight.Identifiers
+  dataIds : Identifiers
+  inlineIdentifiers_eq :
+    InlineHeaderClight.identifiers context = .ok inlineIds
+  identifiers_eq :
+    identifiers context inlineIds initializationIds = .ok dataIds
+  objectCompositeMember :
+    ProjectionHeaderClight.objectComposite inlineIds.projection ∈
+      header.compositeTypes
+  ctorCompositeMember :
+    ProjectionHeaderClight.ctorComposite inlineIds.projection ∈
+      header.compositeTypes
+  inlineMember :
+    ∀ definition ∈ Clight1Header.inlineDefinitions inlineIds,
+      definition ∈ header.definitions
+  dataMember :
+    ∀ definition ∈ definitions dataIds,
+      definition ∈ header.definitions
+
+/-! ## The certificates every data header shares -/
+
+set_option hygiene false in
+/--
+`data_header_certificates` declares, in the current namespace, the four
+certificates that a successful `build` gives through `buildWitness_nonempty`
+whenever the build witness extends `SourceStageWitness` with the inline-slice
+fields `inlineIds`, `inlineIdentifiers_eq`, `objectCompositeMember`,
+`ctorCompositeMember` and `inlineMember`:
+`initializationBoundaryCertificate_of_build`, `boxCertificate_of_build`,
+`externalBoundaryCertificate_of_build` (for every member of the namespace's
+`externalSpecs`) and `inlineBoundaryCertificate_of_build`. This header and
+`DataSetterRuntimeHeaderClight` run it.
+-/
+macro "data_header_certificates" : command => `(
+  /--
+  Successful construction retains the source-stage initialization slice:
+  `lean_box`, `lean_io_result_mk_ok`, `lean_alloc_ctor` and `lean_ctor_set`
+  with their resolved identifiers.
+  -/
+  theorem initializationBoundaryCertificate_of_build
+      (context : ToClight.Context)
+      (importedInitializationFunctions : List String)
+      (header : Program.HeaderBoundary)
+      (built :
+        build context importedInitializationFunctions = .ok header) :
+      ∃ ids,
+        Clight1.RuntimeHeader.InitializationBoundaryCertificate
+          context header ids :=
+    (buildWitness_nonempty context importedInitializationFunctions header built).elim
+      fun witness => ⟨_, witness.toSourceStageWitness.initializationBoundaryCertificate⟩
+
+  /-- Successful construction exposes the source-stage `lean_box`. -/
+  theorem boxCertificate_of_build
+      (context : ToClight.Context)
+      (importedInitializationFunctions : List String)
+      (header : Program.HeaderBoundary)
+      (built :
+        build context importedInitializationFunctions = .ok header) :
+      Nonempty (Clight1.BoxHeader.HeaderBoundaryCertificate context header) :=
+    (buildWitness_nonempty context importedInitializationFunctions header built).elim
+      fun witness => witness.toSourceStageWitness.boxCertificate
+
+  /-- Successful construction declares every member of `externalSpecs`. -/
+  theorem externalBoundaryCertificate_of_build
+      (context : ToClight.Context)
+      (importedInitializationFunctions : List String)
+      (header : Program.HeaderBoundary)
+      (specification : RuntimeHeaderClight.ExternalSpec)
+      (specificationMember : specification ∈ externalSpecs context)
+      (built :
+        build context importedInitializationFunctions = .ok header) :
+      Nonempty
+        (RuntimeHeaderClight.ExternalBoundaryCertificate
+          context header specification) :=
+    (buildWitness_nonempty context importedInitializationFunctions header built).elim
+      fun witness =>
+        witness.toSourceStageWitness.externalBoundaryCertificate
+          (List.mem_append_left _ specificationMember)
+
+  /-- Successful construction retains the transparent generated-main inline slice. -/
+  theorem inlineBoundaryCertificate_of_build
+      (context : ToClight.Context)
+      (importedInitializationFunctions : List String)
+      (header : Program.HeaderBoundary)
+      (ids : InlineHeaderClight.Identifiers)
+      (identifiers_eq :
+        InlineHeaderClight.identifiers context = .ok ids)
+      (pointerBits : context.target.pointerBits = 64)
+      (leanObjectType :
+        context.leanObjectType = InlineHeaderClight.objectType ids)
+      (built :
+        build context importedInitializationFunctions = .ok header) :
+      Clight1Header.HeaderBoundaryCertificate context header ids := by
+    obtain ⟨witness⟩ :=
+      buildWitness_nonempty
+        context importedInitializationFunctions header built
+    obtain rfl : witness.inlineIds = ids :=
+      Except.ok.inj (witness.inlineIdentifiers_eq.symm.trans identifiers_eq)
+    exact {
+      identifiers_eq
+      pointerBits
+      leanObjectType
+      objectCompositeMember := witness.objectCompositeMember
+      ctorCompositeMember := witness.ctorCompositeMember
+      definitionsMember := witness.inlineMember })
+
+set_option hygiene false in
+/--
+`data_header_lp64` declares, in the current namespace, `lp64Header`, the
+header that the namespace's `build` gives for `LP64ClightContext.context`
+(evaluated by the kernel), and `lp64Header_eq`, the equation of that build.
+-/
+macro "data_header_lp64" : command => `(
+  /-- The header built for `LP64ClightContext.context`, evaluated by the kernel. -/
+  def lp64Header : Program.HeaderBoundary :=
+    LeanCodegen.EndToEnd.okValue (build LP64ClightContext.context [])
+      (by decide +kernel)
+
+  /-- `build` succeeds on `LP64ClightContext.context` with `lp64Header`. -/
+  theorem lp64Header_eq :
+      build LP64ClightContext.context [] = .ok lp64Header :=
+    LeanCodegen.EndToEnd.eq_okValue _ _)
+
+/-- Extract the build witness from a successful build. -/
+theorem buildWitness_nonempty
+    (context : ToClight.Context)
+    (importedInitializationFunctions : List String)
+    (header : Program.HeaderBoundary)
+    (built :
+      build context importedInitializationFunctions = .ok header) :
+    Nonempty
+      (BuildWitness context importedInitializationFunctions header) := by
+  lowering_cases built [build]
+    with onceCellIds initializationIds literalIds inlineIds dataIds
+      externalDefinitions
+  subst built
+  exact ⟨{
+    initializationIds
+    literalIds
+    inlineIds
+    dataIds
+    externalDefinitions
+    initializationIdentifiers_eq := hinitializationIds
+    literalIdentifiers_eq := hliteralIds
+    inlineIdentifiers_eq := hinlineIds
+    identifiers_eq := hdataIds
+    externalDefinitions_eq := hexternalDefinitions
+    boxMember := by simp [Clight1Header.boxFunction]
+    mkOkMember := by simp [Clight1Header.mkOkFunction]
+    usizeToNatMember := by simp [Clight1Header.usizeToNatFunction]
+    unsignedToNatMember := by simp [Clight1Header.unsignedToNatFunction]
+    allocCtorMember := by simp
+    ctorSetMember := by simp
+    objectCompositeMember := by
+      simp [Clight1Header.compositeTypes,
+        InlineHeaderClight.compositeTypes]
+    ctorCompositeMember := by
+      simp [Clight1Header.compositeTypes,
+        InlineHeaderClight.compositeTypes]
+    inlineMember := by
+      intro definition member
+      simp only [List.mem_append]
+      exact Or.inl (Or.inl (Or.inr member))
+    dataMember := by
+      intro definition member
+      simp only [List.mem_append]
+      exact Or.inl (Or.inr member)
+    externalMember := by
+      intro definition member
+      simp [member] }⟩
+
+header_compositeTypes_eq
+
+/-! ## Source-stage and inline boundaries -/
+
+data_header_certificates
+
+/-- Successful construction exposes the complete source-stage literal slice. -/
+theorem literalCertificate_of_build
+    (context : ToClight.Context)
+    (importedInitializationFunctions : List String)
+    (header : Program.HeaderBoundary)
+    (built :
+      build context importedInitializationFunctions = .ok header) :
+    Nonempty
+      (Clight1.LiteralRuntimeHeader.BoundaryCertificate context header) := by
+  obtain ⟨witness⟩ :=
+    buildWitness_nonempty
+      context importedInitializationFunctions header built
+  have external :=
+    externalBoundaryCertificate_of_build context importedInitializationFunctions header
+  exact
+    Clight1.LiteralRuntimeHeader.BoundaryCertificate.nonempty_of_members
+      witness.initializationIdentifiers_eq witness.literalIdentifiers_eq witness.boxMember
+      witness.usizeToNatMember witness.unsignedToNatMember
+      (external _
+        (mem_externalSpecs (LiteralHeaderClight.cstrToNatSpec_mem_externalSpecs context) rfl rfl)
+        built)
+      (external _
+        (mem_externalSpecs
+          (LiteralHeaderClight.mkStringUncheckedSpec_mem_externalSpecs context) rfl rfl)
+        built)
+      (external _
+        (mem_externalSpecs
+          (LiteralHeaderClight.bigUSizeToNatSpec_mem_externalSpecs context) rfl rfl)
+        built)
+
+/-! ## Generated-main boundaries -/
+
+/--
+Successful construction declares `lean_inc`, `lean_inc_ref`, `lean_inc_n` and
+`lean_inc_ref_n` as external functions.
+-/
+theorem ownershipCertificate_of_build
+    (context : ToClight.Context)
+    (importedInitializationFunctions : List String)
+    (header : Program.HeaderBoundary)
+    (built :
+      build context importedInitializationFunctions = .ok header) :
+    Nonempty (OwnershipHeaderClight.HeaderBoundaryCertificate context header) := by
+  have external :=
+    externalBoundaryCertificate_of_build context importedInitializationFunctions header
+  exact
+    OwnershipHeaderClight.HeaderBoundaryCertificate.nonempty_of_externals
+      (external _
+        (mem_externalSpecs (OwnershipHeaderClight.incSpec_mem_externalSpecs context) rfl rfl)
+        built)
+      (external _
+        (mem_externalSpecs (OwnershipHeaderClight.incRefSpec_mem_externalSpecs context) rfl rfl)
+        built)
+      (external _
+        (mem_externalSpecs (OwnershipHeaderClight.incNSpec_mem_externalSpecs context) rfl rfl)
+        built)
+      (external _
+        (mem_externalSpecs (OwnershipHeaderClight.incRefNSpec_mem_externalSpecs context) rfl rfl)
+        built)
+
+/-! ## Reference-count boundaries -/
+
+/--
+The Clight1 `lean_dec` / `lean_dec_ref` chain of a header: the frontend names
+of the release identifiers it uses, the `lean_object` layout, the adapted
+external `lean_is_scalar`, the Clight1 bodies of `lean_internal_get_rc`,
+`lean_internal_sub_rc`, `lean_dec_ref` and `lean_dec`, and the external
+`lean_dec_ref_cold`.
+-/
+structure ReleaseBoundaryCertificate
+    (context : ToClight.Context)
+    (header : Program.HeaderBoundary)
+    (ids : CtorReleaseHeaderClight.Identifiers) : Prop where
+  pointerBits : context.target.pointerBits = 64
+  leanObjectType :
+    context.leanObjectType = CtorReleaseHeaderClight.objectType ids
+  objectCompositeMember :
+    ProjectionHeaderClight.objectComposite ids.projection ∈
+      header.compositeTypes
+  objectCompositeIdentifier_eq :
+    context.identifier "lean_object" = some ids.projection.objectComposite
+  referenceCountFieldIdentifier_eq :
+    context.identifier "m_rc" = some ids.projection.referenceCountField
+  scalarSizeFieldIdentifier_eq :
+    context.identifier "m_cs_sz" = some ids.projection.scalarSizeField
+  otherFieldIdentifier_eq :
+    context.identifier "m_other" = some ids.projection.otherField
+  tagFieldIdentifier_eq :
+    context.identifier "m_tag" = some ids.projection.tagField
+  objectParameterIdentifier_eq :
+    context.identifier "o" = some ids.projection.objectParameter
+  callTemporaryIdentifier_eq :
+    context.freshIdentifier 0 = some ids.projection.callTemporary
+  secondCallTemporaryIdentifier_eq :
+    context.freshIdentifier 1 = some ids.secondCallTemporary
+  isScalarIdentifier_eq :
+    context.identifier "lean_is_scalar" = some ids.isScalar
+  getRcIdentifier_eq :
+    context.identifier "lean_internal_get_rc" = some ids.getRc
+  subRcIdentifier_eq :
+    context.identifier "lean_internal_sub_rc" = some ids.subRc
+  subParameterIdentifier_eq :
+    context.identifier "sub" = some ids.subParameter
+  decRefColdIdentifier_eq :
+    context.identifier "lean_dec_ref_cold" = some ids.decRefCold
+  decRefIdentifier_eq :
+    context.identifier "lean_dec_ref" = some ids.decRef
+  decIdentifier_eq :
+    context.identifier "lean_dec" = some ids.dec
+  isScalarMember :
+    (ids.isScalar, .function (CtorReleaseHeaderClight.isScalarFundef ids)) ∈
+      header.definitions
+  getRcMember :
+    (ids.getRc, .function (.internal (getRcFunction ids))) ∈
+      header.definitions
+  subRcMember :
+    (ids.subRc, .function (.internal (subRcFunction ids))) ∈
+      header.definitions
+  decRefColdMember :
+    (ids.decRefCold,
+      .function (CtorReleaseHeaderClight.decRefColdFundef context ids)) ∈
+      header.definitions
+  decRefMember :
+    (ids.decRef, .function (.internal (decRefFunction ids))) ∈
+      header.definitions
+  decMember :
+    (ids.dec, .function (.internal (decFunction ids))) ∈
+      header.definitions
+
+/--
+The Clight1 `lean_is_exclusive` chain of a header: the frontend names of the
+exclusivity identifiers, the `lean_object` layout, and the Clight1 bodies of
+`lean_internal_get_rc`, `lean_is_st` and `lean_is_exclusive`.
+-/
+structure ExclusiveBoundaryCertificate
+    (context : ToClight.Context)
+    (header : Program.HeaderBoundary)
+    (ids : IsSharedHeaderClight.Identifiers) : Prop where
+  pointerBits : context.target.pointerBits = 64
+  leanObjectType :
+    context.leanObjectType = IsSharedHeaderClight.objectType ids
+  objectCompositeMember :
+    IsSharedHeaderClight.objectComposite ids ∈ header.compositeTypes
+  objectCompositeIdentifier_eq :
+    context.identifier "lean_object" = some ids.objectComposite
+  referenceCountFieldIdentifier_eq :
+    context.identifier "m_rc" = some ids.referenceCountField
+  scalarSizeFieldIdentifier_eq :
+    context.identifier "m_cs_sz" = some ids.scalarSizeField
+  otherFieldIdentifier_eq :
+    context.identifier "m_other" = some ids.otherField
+  tagFieldIdentifier_eq :
+    context.identifier "m_tag" = some ids.tagField
+  objectParameterIdentifier_eq :
+    context.identifier "o" = some ids.objectParameter
+  callTemporaryIdentifier_eq :
+    context.freshIdentifier 0 = some ids.callTemporary
+  secondCallTemporaryIdentifier_eq :
+    context.freshIdentifier 1 = some ids.secondCallTemporary
+  getRcIdentifier_eq :
+    context.identifier "lean_internal_get_rc" = some ids.getRc
+  isStIdentifier_eq :
+    context.identifier "lean_is_st" = some ids.isSt
+  isExclusiveIdentifier_eq :
+    context.identifier "lean_is_exclusive" = some ids.isExclusive
+  getRcMember :
+    (ids.getRc, .function (.internal (exclusiveGetRcFunction ids))) ∈
+      header.definitions
+  isStMember :
+    (ids.isSt, .function (.internal (isStFunction ids))) ∈
+      header.definitions
+  isExclusiveMember :
+    (ids.isExclusive, .function (.internal (isExclusiveFunction ids))) ∈
+      header.definitions
+
+/--
+Successful construction retains the Clight1 `lean_dec` / `lean_dec_ref` chain, at identifiers
+whose projection identifiers are those of `inlineIds`.
+-/
+theorem releaseBoundaryCertificate_of_build
+    (context : ToClight.Context)
+    (importedInitializationFunctions : List String)
+    (header : Program.HeaderBoundary)
+    (inlineIds : InlineHeaderClight.Identifiers)
+    (inlineIdentifiers_eq :
+      InlineHeaderClight.identifiers context = .ok inlineIds)
+    (pointerBits : context.target.pointerBits = 64)
+    (leanObjectType :
+      context.leanObjectType = InlineHeaderClight.objectType inlineIds)
+    (built :
+      build context importedInitializationFunctions = .ok header) :
+    ∃ ids, ReleaseBoundaryCertificate context header ids ∧
+      ids.projection = inlineIds.projection := by
+  obtain ⟨witness⟩ :=
+    buildWitness_nonempty
+      context importedInitializationFunctions header built
+  obtain rfl : witness.inlineIds = inlineIds :=
+    Except.ok.inj
+      (witness.inlineIdentifiers_eq.symm.trans inlineIdentifiers_eq)
+  have names :=
+    identifierCertificate_of_identifiers
+      witness.inlineIdentifiers_eq witness.identifiers_eq
+  have objectType :
+      context.leanObjectType =
+        CtorReleaseHeaderClight.objectType witness.dataIds.release := by
+    rw [leanObjectType]
+    show ProjectionHeaderClight.objectType witness.inlineIds.projection =
+      ProjectionHeaderClight.objectType witness.dataIds.release.projection
+    rw [names.projection_eq]
+  obtain ⟨decRefCold⟩ :=
+    externalBoundaryCertificate_of_build
+      context importedInitializationFunctions header
+      (decRefColdSpec context) (decRefColdSpec_mem_externalSpecs context)
+      built
+  have decRefColdIdentifier :
+      decRefCold.identifier = witness.dataIds.release.decRefCold :=
+    Option.some.inj
+      (decRefCold.identifier_eq.symm.trans names.decRefColdIdentifier_eq)
+  refine ⟨witness.dataIds.release, {
+    pointerBits
+    leanObjectType := objectType
+    objectCompositeMember := by
+      rw [names.projection_eq]
+      exact witness.objectCompositeMember
+    objectCompositeIdentifier_eq := names.objectCompositeIdentifier_eq
+    referenceCountFieldIdentifier_eq :=
+      names.referenceCountFieldIdentifier_eq
+    scalarSizeFieldIdentifier_eq := names.scalarSizeFieldIdentifier_eq
+    otherFieldIdentifier_eq := names.otherFieldIdentifier_eq
+    tagFieldIdentifier_eq := names.tagFieldIdentifier_eq
+    objectParameterIdentifier_eq := names.objectParameterIdentifier_eq
+    callTemporaryIdentifier_eq := names.callTemporaryIdentifier_eq
+    secondCallTemporaryIdentifier_eq :=
+      names.secondCallTemporaryIdentifier_eq
+    isScalarIdentifier_eq := names.isScalarIdentifier_eq
+    getRcIdentifier_eq := names.getRcIdentifier_eq
+    subRcIdentifier_eq := names.subRcIdentifier_eq
+    subParameterIdentifier_eq := names.subParameterIdentifier_eq
+    decRefColdIdentifier_eq := names.decRefColdIdentifier_eq
+    decRefIdentifier_eq := names.decRefIdentifier_eq
+    decIdentifier_eq := names.decIdentifier_eq
+    isScalarMember := ?_
+    getRcMember := witness.dataMember _ (by simp [definitions])
+    subRcMember := witness.dataMember _ (by simp [definitions])
+    decRefColdMember := ?_
+    decRefMember := witness.dataMember _ (by simp [definitions])
+    decMember := witness.dataMember _ (by simp [definitions]) },
+    names.projection_eq⟩
+  · have member :=
+      witness.inlineMember _ (isScalar_mem_inlineDefinitions witness.inlineIds)
+    rw [names.isScalar_eq]
+    unfold CtorReleaseHeaderClight.isScalarFundef
+      CtorReleaseHeaderClight.objectPointerType
+    rw [names.projection_eq]
+    exact member
+  · rw [← decRefColdIdentifier, ← externalFundef_decRefColdSpec objectType]
+    exact decRefCold.member
+
+/-- Successful construction retains the Clight1 `lean_is_exclusive` chain. -/
+theorem exclusiveBoundaryCertificate_of_build
+    (context : ToClight.Context)
+    (importedInitializationFunctions : List String)
+    (header : Program.HeaderBoundary)
+    (inlineIds : InlineHeaderClight.Identifiers)
+    (inlineIdentifiers_eq :
+      InlineHeaderClight.identifiers context = .ok inlineIds)
+    (pointerBits : context.target.pointerBits = 64)
+    (leanObjectType :
+      context.leanObjectType = InlineHeaderClight.objectType inlineIds)
+    (built :
+      build context importedInitializationFunctions = .ok header) :
+    ∃ ids, ExclusiveBoundaryCertificate context header ids := by
+  obtain ⟨witness⟩ :=
+    buildWitness_nonempty
+      context importedInitializationFunctions header built
+  obtain rfl : witness.inlineIds = inlineIds :=
+    Except.ok.inj
+      (witness.inlineIdentifiers_eq.symm.trans inlineIdentifiers_eq)
+  have names :=
+    identifierCertificate_of_identifiers
+      witness.inlineIdentifiers_eq witness.identifiers_eq
+  refine ⟨exclusiveIdentifiers witness.dataIds, {
+    pointerBits
+    leanObjectType := ?_
+    objectCompositeMember := ?_
+    objectCompositeIdentifier_eq := names.objectCompositeIdentifier_eq
+    referenceCountFieldIdentifier_eq :=
+      names.referenceCountFieldIdentifier_eq
+    scalarSizeFieldIdentifier_eq := names.scalarSizeFieldIdentifier_eq
+    otherFieldIdentifier_eq := names.otherFieldIdentifier_eq
+    tagFieldIdentifier_eq := names.tagFieldIdentifier_eq
+    objectParameterIdentifier_eq := names.objectParameterIdentifier_eq
+    callTemporaryIdentifier_eq := names.callTemporaryIdentifier_eq
+    secondCallTemporaryIdentifier_eq :=
+      names.secondCallTemporaryIdentifier_eq
+    getRcIdentifier_eq := names.getRcIdentifier_eq
+    isStIdentifier_eq := names.isStIdentifier_eq
+    isExclusiveIdentifier_eq := names.isExclusiveIdentifier_eq
+    getRcMember := ?_
+    isStMember :=
+      witness.dataMember _ (by simp [definitions, exclusiveIdentifiers])
+    isExclusiveMember :=
+      witness.dataMember _ (by simp [definitions, exclusiveIdentifiers]) }⟩
+  · rw [leanObjectType]
+    show ProjectionHeaderClight.objectType witness.inlineIds.projection =
+      .struct witness.dataIds.release.projection.objectComposite Clight.noAttr
+    rw [names.projection_eq]
+    rfl
+  · rw [isSharedObjectComposite_eq, names.projection_eq]
+    exact witness.objectCompositeMember
+  · rw [exclusiveGetRcFunction_eq]
+    exact witness.dataMember _ (by simp [definitions, exclusiveIdentifiers])
+
+/-! ## The LP64 header -/
+
+data_header_lp64
+
+end LeanCodegen.EmitC.GeneratedMain.DataRuntimeHeaderClight

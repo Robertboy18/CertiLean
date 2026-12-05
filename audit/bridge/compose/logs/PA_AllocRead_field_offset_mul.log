@@ -1,0 +1,13 @@
+AllocRead.field_offset_mul
+     : forall (i k : Integers.Int.int) (c : BinNums.Z),
+       BinInt.Z.le BinNums.Z0 c /\ BinInt.Z.le c Integers.Ptrofs.max_unsigned ->
+       BinInt.Z.mul c (Integers.Int.signed k) =
+       BinInt.Z.add
+         (BinInt.Z.pos (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH))))
+         (BinInt.Z.mul
+            (BinInt.Z.pos (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH))))
+            (Integers.Int.unsigned i)) ->
+       LeanRuntimeContracts.field_offset i =
+       Integers.Ptrofs.mul (Integers.Ptrofs.repr c)
+         (Integers.Ptrofs.of_ints k)
+Closed under the global context

@@ -1,0 +1,5 @@
+HelperAlloc.setN_fst
+     : forall (vl : list Memdata.memval) (p : BinNums.Z)
+         (c : Maps.ZMap.t Memdata.memval),
+       fst (Memory.Mem.setN vl p c) = fst c
+Closed under the global context

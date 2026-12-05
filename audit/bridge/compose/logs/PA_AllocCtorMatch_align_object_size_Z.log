@@ -1,0 +1,17 @@
+AllocCtorMatch.align_object_size_Z
+     : forall n : Lean.Nat,
+       Types.Z_of_lean
+         (EvalExpr.L.LeanCodegen_CompCert_V318_Concrete_Runtime_alignObjectSize
+            (EvalExpr.L.Int_ofNat n)) =
+       Coqlib.align (BinInt.Z.of_N (Lean.N_of_Nat n))
+         (BinInt.Z.pos (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH))))
+Axioms:
+Lean.eq_inst1 relies on definitional UIP.
+Lean.eq relies on definitional UIP.
+ImportStep.True relies on definitional UIP.
+Memory.L.HEq_inst1 relies on definitional UIP.
+EvalExpr.L.HEq_inst1 relies on definitional UIP.
+ImportStep.HEq_inst1 relies on definitional UIP.
+ImportStep.Iff_intro relies on an unsafe hierarchy.
+ImportStep.Iff relies on an unsafe hierarchy.
+ImportStep.propext : forall a b : SProp, ImportStep.Iff a b -> Lean.eq a b

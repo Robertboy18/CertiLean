@@ -1,0 +1,32 @@
+HelperCtor.ctor_sizes
+     : forall tg no ss : Integers.Int.int,
+       LeanRuntimeContracts.ctor_spec
+         (Values.Vint tg :: Values.Vint no :: Values.Vint ss :: nil) <>
+       None ->
+       (BinInt.Z.le
+          (BinInt.Z.pos (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH))))
+          (Integers.Int.unsigned (HelperAlloc.ctor_size no ss)) /\
+        BinInt.Z.le (Integers.Int.unsigned (HelperAlloc.ctor_size no ss))
+          (Integers.Int.unsigned
+             (HelperBodies.align8 (HelperAlloc.ctor_size no ss)))) /\
+       BinInt.Z.lt
+         (Integers.Int.unsigned
+            (HelperBodies.align8 (HelperAlloc.ctor_size no ss)))
+         (BinInt.Z.pos
+            (BinNums.xO
+               (BinNums.xO
+                  (BinNums.xO
+                     (BinNums.xO
+                        (BinNums.xO
+                           (BinNums.xO
+                              (BinNums.xO
+                                 (BinNums.xO
+                                    (BinNums.xO
+                                       (BinNums.xO
+                                          (BinNums.xO
+                                             (BinNums.xO
+                                                (BinNums.xO
+                                                 (BinNums.xO
+                                                 (BinNums.xO
+                                                 (BinNums.xO BinNums.xH)))))))))))))))))
+Closed under the global context

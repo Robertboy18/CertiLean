@@ -1,0 +1,8 @@
+HelperBodies.elem_addr
+     : forall (ofs : Integers.Ptrofs.int) (a s u : BinNums.Z),
+       Integers.Ptrofs.add (Integers.Ptrofs.add ofs (Integers.Ptrofs.repr a))
+         (Integers.Ptrofs.mul (Integers.Ptrofs.repr s)
+            (Integers.Ptrofs.repr u)) =
+       Integers.Ptrofs.add ofs
+         (Integers.Ptrofs.repr (BinInt.Z.add a (BinInt.Z.mul s u)))
+Closed under the global context

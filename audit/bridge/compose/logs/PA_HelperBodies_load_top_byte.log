@@ -1,0 +1,26 @@
+HelperBodies.load_top_byte
+     : forall (m : Memory.Mem.mem) (b : Values.block) 
+         (ofs : BinNums.Z) (c : Integers.Int.int),
+       Memory.Mem.load AST.Mint32 m b ofs = Some (Values.Vint c) ->
+       Memory.Mem.load AST.Mint8unsigned m b
+         (BinInt.Z.add ofs (BinInt.Z.pos (BinNums.xI BinNums.xH))) =
+       Some
+         (Values.Vint
+            (Integers.Int.zero_ext
+               (BinInt.Z.pos
+                  (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH))))
+               (Integers.Int.shru c
+                  (Integers.Int.repr
+                     (BinInt.Z.pos
+                        (BinNums.xO
+                           (BinNums.xO (BinNums.xO (BinNums.xI BinNums.xH)))))))))
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

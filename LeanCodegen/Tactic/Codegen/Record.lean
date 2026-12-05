@@ -1,0 +1,196 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import LeanCodegen.Tactic.Codegen.Bridge
+import LeanCodegen.Tactic.Quote.LCNF
+
+/-!
+# `record_codegen`
+
+`record_codegen f g ...` runs Lean's compiler output and the emitter's
+preparation for the declarations `f g ...` (closed under the local declarations
+they use, as `emitCForDecls` requires) and adds the definition
+`f.codegen.record : Recording` holding what they computed. The definition is
+quoted data the kernel reduces, so statements about the recording are proved by
+`kernel_rfl`; `check_bridge f.codegen.record` checks it against the real
+compiler and emitter.
+-/
+
+namespace LeanCodegen.Tactic.Codegen
+
+open Lean Meta Elab Command
+open Lean.Compiler.LCNF
+open LeanCodegen.EmitC
+open LeanCodegen.EndToEnd
+open LeanCodegen.Tactic.Quote
+
+/-- Quote a module import. -/
+def quoteImport (i : Import) : Expr :=
+  mkApp4 (mkConst ``Import.mk) (toExpr i.module) (toExpr i.importAll) (toExpr i.isExported)
+    (toExpr i.isMeta)
+
+/-- Quote a finite table with the given key and value quoters. -/
+def quoteTable {κ α : Type} (κT αT : Expr) (key : κ → QuoteM Expr)
+    (value : α → QuoteM Expr) (t : Table κ α) : QuoteM Expr := do
+  let entries ← t.entries.mapM fun (k, v) => return mkPair κT αT (← key k) (← value v)
+  return mkApp4 (mkConst ``Table.mk) κT αT (mkList (mkProd κT αT) entries) (← value t.default)
+
+private def nameT : Expr := mkConst ``Name
+private def optT (t : Expr) : Expr := mkApp (mkConst ``Option [Level.zero]) t
+
+/-- Quote an argument of a simple ground value. -/
+def quoteSimpleGroundArg : SimpleGroundArg → Expr
+  | .tagged value => mkApp (mkConst ``SimpleGroundArg.tagged) (toExpr value)
+  | .reference name => mkApp (mkConst ``SimpleGroundArg.reference) (toExpr name)
+  | .rawReference name => mkApp (mkConst ``SimpleGroundArg.rawReference) (toExpr name)
+
+/-- Quote a simple ground value. -/
+def quoteSimpleGroundExpr : SimpleGroundExpr → Expr
+  | .ctor index objects words scalars =>
+      mkApp4 (mkConst ``SimpleGroundExpr.ctor) (toExpr index)
+        (mkArray (mkConst ``SimpleGroundArg) (objects.map quoteSimpleGroundArg))
+        (toExpr words) (toExpr scalars)
+  | .string data => mkApp (mkConst ``SimpleGroundExpr.string) (toExpr data)
+  | .pap function arguments =>
+      mkApp2 (mkConst ``SimpleGroundExpr.pap) (toExpr function)
+        (mkArray (mkConst ``SimpleGroundArg) (arguments.map quoteSimpleGroundArg))
+  | .nameMkStr components => mkApp (mkConst ``SimpleGroundExpr.nameMkStr) (toExpr components)
+  | .reference name => mkApp (mkConst ``SimpleGroundExpr.reference) (toExpr name)
+  | .array elements =>
+      mkApp (mkConst ``SimpleGroundExpr.array)
+        (mkArray (mkConst ``SimpleGroundArg) (elements.map quoteSimpleGroundArg))
+  | .byteArray data => mkApp (mkConst ``SimpleGroundExpr.byteArray) (toExpr data)
+
+/-- Quote the recorded environment answers. -/
+def quoteEnvironment (r : EnvironmentRecord) : QuoteM Expr := do
+  let n (x : Name) : QuoteM Expr := pure (toExpr x)
+  let b (x : Bool) : QuoteM Expr := pure (toExpr x)
+  let boolT := mkConst ``Bool
+  let pkgT := mkConst ``String
+  let tb (t : Table Name Bool) := quoteTable nameT boolT n b t
+  let on (t : Table Name (Option Name)) :=
+    quoteTable nameT (optT nameT) n (fun x => pure (toExpr x)) t
+  return mkAppN (mkConst ``EnvironmentRecord.mk) #[
+    mkArray (mkConst ``Import) (r.imports.map quoteImport), toExpr r.isModule,
+    toExpr r.package?,
+    ← quoteTable nameT (optT (optT pkgT)) n (fun x => pure (toExpr x)) r.importPackage?,
+    ← tb r.usesModuleFrom,
+    ← quoteTable nameT (optT (mkConst ``Expr)) n
+        (fun x => return mkOption (mkConst ``Expr) (← x.mapM quoteExpr)) r.constantType?,
+    ← on r.exportName?,
+    ← quoteTable nameT pkgT n (fun x => pure (toExpr x)) r.symbolStem,
+    ← tb r.isSimpleGroundDecl, ← tb r.isClosedTermName,
+    ← quoteTable nameT (optT (mkConst ``ExternAttrData)) n
+        (fun x => pure (mkOption (mkConst ``ExternAttrData) (x.map quoteExternAttrData)))
+        r.externAttrData?,
+    ← quoteTable (mkProd nameT nameT) (optT pkgT)
+        (fun (a, c) => pure (mkPair nameT nameT (toExpr a) (toExpr c)))
+        (fun x => pure (toExpr x)) r.externNameFor?,
+    ← tb r.isExternC, ← tb r.hasInitAttr, ← tb r.isIOUnitInitFn,
+    ← tb r.isIOUnitBuiltinInitFn, ← on r.initFnName?, ← on r.builtinInitFnName?,
+    ← tb r.isMarkedMeta,
+    ← quoteTable nameT (optT (mkConst ``SimpleGroundExpr)) n
+        (fun x => pure (mkOption (mkConst ``SimpleGroundExpr) (x.map quoteSimpleGroundExpr)))
+        r.simpleGroundExpr?]
+
+/-- Quote the internalized local context. -/
+def quoteLocalTable (t : Resolve.LocalTable) : QuoteM Expr := do
+  let fvarT := mkConst ``FVarId
+  let pairs {α : Type} (αT : Expr) (q : α → QuoteM Expr) (xs : List (FVarId × α)) :
+      QuoteM Expr := do
+    return mkList (mkProd fvarT αT)
+      (← xs.mapM fun (f, x) => return mkPair fvarT αT (toExpr f) (← q x))
+  return mkApp3 (mkConst ``Resolve.LocalTable.mk)
+    (← pairs (atImpure ``LetDecl) quoteLetDecl t.letDecls)
+    (← pairs (atImpure ``Param) quoteParam t.params)
+    (← pairs (atImpure ``FunDecl) quoteFunDecl t.funDecls)
+
+/-- Quote a recording. -/
+def quoteRecording (r : Recording) : QuoteM Expr := do
+  let declT := atImpure ``Decl
+  return mkAppN (mkConst ``Recording.mk) #[toExpr r.moduleName, toExpr r.declarationNames,
+    ← quoteEnvironment r.environment,
+    mkArray declT (← r.localDeclarations.mapM quoteDecl),
+    mkApp2 (mkConst ``Resolve.InternalizedDeclarations.mk)
+      (mkArray declT (← r.internalized.declarations.mapM quoteDecl))
+      (← quoteLocalTable r.internalized.locals),
+    mkArray (atImpure ``Signature) (← r.otherModuleDeclarations.mapM quoteSignature),
+    toExpr r.closureMaxArgs]
+
+/-! ## The command -/
+
+/-- Record the compiler and preparation output for `names` in module `moduleName`. -/
+def recordOf (moduleName : Name) (names : Array Name) :
+    CoreM (Except String Recording) := do
+  let resolved ← match ← prepare names with
+    | .ok resolved => pure resolved
+    | .error message => return .error message
+  let queried := (resolved.localDeclarations.map (·.name) ++
+    resolved.otherModuleDeclarations.map (·.name)).toList
+  return .ok {
+    moduleName
+    declarationNames := names
+    environment := .ofView (.ofEnvironment (← getEnv)) queried
+    localDeclarations := resolved.localDeclarations
+    internalized := resolved.internalized
+    otherModuleDeclarations := resolved.otherModuleDeclarations
+    closureMaxArgs := Lean.closureMaxArgs }
+
+/--
+The recording of the declarations `requested` of the current module, closed
+under the local declarations they use: what Lean's compiler and the emitter's
+preparation compute for `emitCForDecls` on them.
+-/
+def recordingFor (requested : Array Name) : CoreM Recording := do
+  -- The emitter sorts the used local declarations by their index among
+  -- the targets, so the targets are closed under local dependencies.
+  let (used, _) ← collectUsedDecls requested
+  let names := requested ++ (used.map (·.name)).filter (!requested.contains ·)
+  match ← recordOf (← getMainModule) names with
+  | .ok recording => pure recording
+  | .error message => throwError "record_codegen: {message}"
+
+/--
+Add `f.codegen.record : Recording` holding `recording`, where `f` is the first
+declaration name of `recording`, and return its name.
+-/
+def addRecordingConstant (recording : Recording) : CoreM Name := do
+  let names := recording.declarationNames
+  let value ← match quoteRecording recording with
+    | .ok value => pure value
+    | .error message => throwError "record_codegen: cannot quote {message}"
+  let declName := names[0]! ++ `codegen ++ `record
+  addAndCompile <| .defnDecl {
+    name := declName, levelParams := [], type := mkConst ``Recording, value
+    hints := .regular 0, safety := .safe }
+  addDocStringCore declName
+    s!"What Lean's compiler and the emitter's preparation compute for \
+      `emitCForDecls` on {names.toList}."
+  return declName
+
+/--
+Add `f.codegen.record : Recording` for the declarations `requested`, whose
+first name is `f`, closed under the local declarations they use, and return
+its name.
+-/
+def addRecording (requested : Array Name) : CoreM Name := do
+  addRecordingConstant (← recordingFor requested)
+
+/--
+`record_codegen f g ...` adds `f.codegen.record : Recording`, what Lean's
+compiler and the emitter's preparation compute for `emitCForDecls` on `f g ...`
+in the current module.
+-/
+syntax (name := recordCodegen) "record_codegen " ident+ : command
+
+@[command_elab recordCodegen] def elabRecordCodegen : CommandElab := fun stx => do
+  match stx with
+  | `(record_codegen $ids*) =>
+      liftCoreM do
+        discard <| addRecording (← ids.mapM fun id => realizeGlobalConstNoOverloadWithInfo id)
+  | _ => throwUnsupportedSyntax
+
+end LeanCodegen.Tactic.Codegen

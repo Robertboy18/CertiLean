@@ -1,0 +1,11 @@
+SemKRename.kt_of_silent
+     : forall
+         h : list (AST.ident * String.string * Bridge.Internalize.contract),
+       ListDef.Forall
+         (fun e : AST.ident * String.string * Bridge.Internalize.contract =>
+          forall (vargs : list Values.val) (m : Memory.Mem.mem)
+            (t : Events.trace) (v : Values.val) (m' : Memory.Mem.mem),
+          snd e vargs m t v m' -> t = Events.E0)
+         h ->
+       SemKRename.kt_silent (SemK.kt_of h)
+Closed under the global context

@@ -1,0 +1,99 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import LeanCodegen.CompCert.V318.Concrete.Model
+
+/-!
+# Adding external-call rules to a runtime interface
+
+Every operational runtime layer extends a base interface by a set of rules for
+named external calls, keeping the base trace type. `externalUnion runtime added`
+is that extension. If `runtime` already admits every rule of `added`, the
+extension is `runtime` itself (`externalUnion_eq_of_included`): this is how a
+step lemma proved for `L.extend base` transfers to any runtime that includes
+the rules of `L`. `externalCall_externalUnion_left` and
+`externalCall_externalUnion_right` give the two kinds of call of the union: a
+call of `runtime` and a rule of `added`.
+-/
+
+namespace LeanCodegen.CompCert.V318.Concrete.Runtime
+
+open LeanCodegen.CompCert.V318
+open LeanCodegen.CompCert.V318.Concrete
+
+/-- The interface whose external calls are those of `runtime` or of `added`. -/
+def externalUnion
+    (runtime : Runtime.Interface)
+    (added :
+      Clight.ExternalFunction → List Value → Memory.State →
+        runtime.Trace → Value → Memory.State → Prop) :
+    Runtime.Interface where
+  Trace := runtime.Trace
+  emptyTrace := runtime.emptyTrace
+  externalCall :=
+    fun external arguments memory trace result finalMemory =>
+      runtime.externalCall external arguments memory trace result
+          finalMemory ∨
+        added external arguments memory trace result finalMemory
+
+/-- Every call of `runtime` is a call of `externalUnion runtime added`. -/
+theorem externalCall_externalUnion_left
+    {runtime : Runtime.Interface}
+    {added :
+      Clight.ExternalFunction → List Value → Memory.State →
+        runtime.Trace → Value → Memory.State → Prop}
+    {external : Clight.ExternalFunction} {arguments : List Value}
+    {memory finalMemory : Memory.State} {trace : runtime.Trace} {result : Value}
+    (call : runtime.externalCall external arguments memory trace result finalMemory) :
+    (externalUnion runtime added).externalCall external arguments memory trace result
+      finalMemory :=
+  Or.inl call
+
+/-- Every rule of `added` is a call of `externalUnion runtime added`. -/
+theorem externalCall_externalUnion_right
+    {runtime : Runtime.Interface}
+    {added :
+      Clight.ExternalFunction → List Value → Memory.State →
+        runtime.Trace → Value → Memory.State → Prop}
+    {external : Clight.ExternalFunction} {arguments : List Value}
+    {memory finalMemory : Memory.State} {trace : runtime.Trace} {result : Value}
+    (call : added external arguments memory trace result finalMemory) :
+    (externalUnion runtime added).externalCall external arguments memory trace result
+      finalMemory :=
+  Or.inr call
+
+/-- Adding rules that `runtime` already admits gives back `runtime`. -/
+theorem externalUnion_eq_of_included
+    {runtime : Runtime.Interface}
+    {added :
+      Clight.ExternalFunction → List Value → Memory.State →
+        runtime.Trace → Value → Memory.State → Prop}
+    (included :
+      ∀ {external : Clight.ExternalFunction}
+        {arguments : List Value}
+        {memory : Memory.State}
+        {trace : runtime.Trace}
+        {result : Value}
+        {finalMemory : Memory.State},
+        added external arguments memory trace result finalMemory →
+          runtime.externalCall external arguments memory trace result
+            finalMemory) :
+    externalUnion runtime added = runtime := by
+  cases runtime with
+  | mk Trace emptyTrace externalCall =>
+      have calls :
+          (fun external arguments memory trace result finalMemory =>
+            externalCall external arguments memory trace result
+                finalMemory ∨
+              added external arguments memory trace result finalMemory) =
+            externalCall := by
+        funext external arguments memory trace result finalMemory
+        exact propext ⟨fun call => call.elim id included, Or.inl⟩
+      unfold externalUnion
+      dsimp only
+      rw [calls]
+
+end LeanCodegen.CompCert.V318.Concrete.Runtime

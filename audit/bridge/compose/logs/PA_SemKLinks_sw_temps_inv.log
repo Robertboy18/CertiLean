@@ -1,0 +1,4 @@
+SemKLinks.sw_temps_inv
+     : forall (f : Clight.function) (y : AST.ident),
+       Temps.sw_inv (Temps.sw_temps f f) y = y
+Closed under the global context

@@ -1,0 +1,6 @@
+AllocModel.core_model_spec_stores
+     : forall (args : list Values.val) (sz : Integers.Ptrofs.int)
+         (l : list (AST.memory_chunk * BinNums.Z * Values.val)),
+       AllocModel.core_model_spec args = Some (sz, l) ->
+       LeanRuntimeContracts.stores_numeric l
+Closed under the global context

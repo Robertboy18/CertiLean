@@ -1,0 +1,9 @@
+CallsAdmitted.ext_def_eq
+     : forall (t : list (AST.ident * Clight.fundef)) 
+         (i : AST.ident) (g : AST.globdef Clight.fundef Ctypes.type),
+       CallsAdmitted.ext_def t (i, g) =
+       match CallsAdmitted.ext_find t i with
+       | Some fd => (i, AST.Gfun fd)
+       | None => (i, g)
+       end
+Closed under the global context

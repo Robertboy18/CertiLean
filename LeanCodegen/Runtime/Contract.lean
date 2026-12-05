@@ -1,0 +1,729 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import LeanCodegen.Simulation.Concrete.Layers.Union
+import LeanCodegen.Simulation.Concrete.State
+import LeanCodegen.Source.Model
+
+/-!
+# Contracts for C runtime functions
+
+Some runtime functions that the emitted C calls are compiled C++ (`runtime/object.cpp`), not
+`static inline` functions of `lean.h`, so no Clight body of theirs exists to run. This module
+states what such a function does as a *contract*, an operational rule of the external-call
+interface, in the style of the other runtime layers (`ScalarBoxingRuntimeLayer`,
+Simulation/Concrete/Layers.lean):
+
+* `MpzGhost`: the ghost reading `mpzOf` of the runtime's private MPZ objects (the concrete state
+  relation leaves their memory unconstrained), and `MpzGhost.Ties`, which ties that reading to
+  the source `.mpz` payloads of `Source.Model.NatRep` (Source/Model.lean). The concrete
+  ghost `MpzGhost.ofHeap` ties every heap (`MpzGhost.ofHeap_ties`). `MpzGhost.Framed` is the frame
+  law of a ghost: its reading of a block survives a memory change that keeps the block and a store
+  of the reference count at offset 0 of the block.
+* `MpzTied`: the memory-reading invariant of the contract route, in the shape of an entry premise
+  of `LocatedRecursiveWith`: the world extends the entry world and the ghost ties the heap of the
+  state in the memory. The concrete state relation `AllocationStateRelation`
+  (Simulation/Concrete/State.lean, unchanged) leaves the memory of MPZ objects unconstrained;
+  `MpzTied` adds the tie.
+* `Contract.Entry`, `Contract.registry`: the contracts, each a C symbol, its `ExternalSpec` and a
+  rule over the ghost. The registry holds `lean_nat_big_eq`, `lean_nat_big_lt`,
+  `lean_nat_big_le` (lean.h:1625-1627) and `lean_int_big_eq`, `lean_int_big_le`,
+  `lean_int_big_lt` (lean.h:1837-1839), the slow paths of `lean_nat_dec_eq`, `lean_nat_dec_lt`,
+  `lean_nat_dec_le` (lean.h:1734-1778), `lean_int_dec_eq`, `lean_int_dec_le` and
+  `lean_int_dec_lt` (lean.h:2124-2128). Each rule is stated on the domain lean.h calls it on
+  (arguments not both tagged words), is deterministic (`NatComparison.rule_det`) and leaves the
+  memory unchanged. The registry also holds `lean_unbox` (`unboxEntry`), which the fast path of
+  the `Int` orders calls through `lean_scalar_to_int`: a `static inline` function of lean.h:350
+  that the lp64 header declares as an external (Runtime/Header/Basic.lean), with its lean.h
+  body `(size_t)o >> 1` on a word as its rule. These are the contracts the comparison and `ofNat`
+  routes call.
+* `Contract.layerRegistry`: the contracts of the layer, the registry and `lean_big_size_t_to_int`
+  (`bigSizeToIntEntry`, lean.h:1844), the big branch of `lean_nat_to_int` (lean.h:1879-1889): on
+  a word in `[2^31, 2^63)` its rule `BigSizeToInt` allocates one fresh block, which the ghost
+  reads as the word, and keeps the ghost reading of every existing block (its satisfiability is
+  `Contract.bigSizeToInt_exists`, Runtime/Contract/BigSizeToInt.lean). The `Int.ofNat` route
+  calls it through the `lean_nat_to_int` body of the certified program
+  (`Contract.IntOfNat.Slice`, Runtime/Contract/IntOfNat.lean).
+* `ContractLayer`: the layer. `ContractLayer.extend base ghost` adds the rules of
+  `layerRegistry` at `ghost`; `ContractLayer.IncludesOf entries runtime ghost` says every rule of
+  `entries` at `ghost` is an external call of `runtime`, and `ContractLayer.Includes runtime
+  ghost`, the premise of the comparison and `ofNat` routes, is `IncludesOf registry`;
+  `includesOf_extend` and `includes_extend` are their instances at every base runtime, with
+  `IncludesOf.mono`, `Includes.lift` and `extend_eq_of_includes`.
+* `Contract.NatComparison.inline_of_prim`: the link to the source. At every runtime that includes
+  the layer at a ghost tying the source MPZ objects, a source `Nat.decEq`, `Nat.decLt`,
+  `Nat.decLe`, `Int.decEq`, `Int.decLt` or `Int.decLe` step (`Source.Model.Prim`) on two related
+  arguments is answered by the meaning of the inline `lean.h` function, `NatComparison.Inline`:
+  the word comparison when both arguments are tagged, otherwise a call of the contract; the
+  result represents the source `Bool`.
+
+The C++ source of the six slow paths is not part of the pinned toolchain (only `lean.h` is), so
+the rules are contracts, not transcriptions. Each states the comparison of the represented
+numbers on normalized arguments: an MPZ object of a `Nat` holds a value of at least `2^63`, the
+bound `natOf` checks, as `Source.Readback.natOf?` does.
+-/
+
+namespace LeanCodegen.CompCert.V318.Concrete.Runtime
+
+open LeanCodegen.CompCert.V318
+open LeanCodegen.CompCert.V318.Concrete
+open LeanCodegen.EmitC
+
+/-! ## The ghost reading of MPZ objects -/
+
+/--
+The ghost reading of the runtime's private MPZ objects: `mpzOf memory block = some value` says
+that the MPZ object at offset zero of `block` holds the integer `value` in `memory`.
+
+The digits of an MPZ object stay in the runtime's own layout, which the concrete state relation
+(`AllocationStateRelation`, Simulation/Concrete/State.lean) does not constrain. Contracts on MPZ
+arguments are stated over this reading, and `MpzGhost.Ties` relates it to the source heap.
+-/
+structure MpzGhost where
+  /-- The integer held by the MPZ object at offset zero of a block in a memory, `none` if the
+  block holds no MPZ object. -/
+  mpzOf : Memory.State → Block → Option Int
+
+namespace MpzGhost
+
+/--
+The natural number a target value represents under `ghost` at `memory`: a tagged word
+`2 n + 1` (`lean_box n`) represents `n`, and a pointer at offset zero to an MPZ object holding a
+value `n ≥ 2^63` represents `n`, as in the source representation `Source.Model.NatRep`.
+-/
+def natOf (ghost : MpzGhost) (memory : Memory.State) : Value → Option Nat
+  | .long word => if word % 2 = 1 then some (word.toNat / 2) else none
+  | .pointer block offset =>
+      if offset = Offset.zero then
+        match ghost.mpzOf memory block with
+        | some (.ofNat n) => if Source.Model.bound ≤ n then some n else none
+        | _ => none
+      else none
+  | _ => none
+
+/--
+`ghost` reads every MPZ object of the source heap `heap` that `allocation` maps: the block of an
+allocated address whose object has the payload `.mpz value` reads `value` in `memory`.
+-/
+def Ties (ghost : MpzGhost) (allocation : BlockAllocation) (heap : LeanCodegen.Runtime.Heap)
+    (memory : Memory.State) : Prop :=
+  ∀ ⦃address : SourceAddress⦄ ⦃object : LeanCodegen.Runtime.HeapObject⦄ ⦃value : Int⦄,
+    address < allocation.sourceNext → heap address = some object →
+      object.payload = .mpz value →
+        ghost.mpzOf memory (allocation.embedding address) = some value
+
+/--
+The frame law of a ghost: its reading of a block depends on that block only. A memory change
+that keeps the contents and permissions of the block (`Memory.State.AgreesAt`) keeps the reading,
+and so does a store of the reference-count word at offset 0 of the block (the `int32` store of
+`lean_inc` and `lean_dec`). `MpzGhost.withWord_framed` (Runtime/Contract/BigSizeToInt.lean) is an
+instance.
+-/
+structure Framed (ghost : MpzGhost) : Prop where
+  /-- A change that keeps the block keeps its reading. -/
+  agrees : ∀ ⦃memory later : Memory.State⦄ ⦃block : Block⦄, memory.AgreesAt later block →
+    ghost.mpzOf later block = ghost.mpzOf memory block
+  /-- A store of the reference-count word at offset 0 of the block keeps its reading. -/
+  count : ∀ ⦃memory later : Memory.State⦄ ⦃block : Block⦄ ⦃word : Value⦄,
+    memory.store .int32 block 0 word = some later →
+      ghost.mpzOf later block = ghost.mpzOf memory block
+
+/-- The LP64 word of `lean_box n` for `n < 2^63` is `2 n + 1`. -/
+theorem taggedWord_toNat {n : Nat} (fits : n < Source.Model.bound) :
+    (taggedWord n).toNat = 2 * n + 1 := by
+  have bound : Source.Model.bound = 2 ^ 63 := rfl
+  simp only [taggedWord, UInt64.toNat_ofNat']
+  exact Nat.mod_eq_of_lt (by omega)
+
+/-- The word of `lean_box n` for `n < 2^63` has its low bit set. -/
+theorem taggedWord_odd {n : Nat} (fits : n < Source.Model.bound) :
+    taggedWord n % 2 = 1 := by
+  apply UInt64.toNat_inj.mp
+  rw [UInt64.toNat_mod, taggedWord_toNat fits]
+  simp only [UInt64.reduceToNat]
+  omega
+
+/-- The ghost reading of a tagged word. -/
+theorem natOf_taggedWord (ghost : MpzGhost) (memory : Memory.State) {n : Nat}
+    (fits : n < Source.Model.bound) :
+    ghost.natOf memory (.long (taggedWord n)) = some n := by
+  simp only [natOf, taggedWord_odd fits, ite_true, taggedWord_toNat fits]
+  congr 1
+  omega
+
+/--
+Under a ghost that ties the source heap, a target value related to a source value that
+represents `n` reads `n`.
+-/
+theorem natOf_of_natRep {ghost : MpzGhost} {allocation : BlockAllocation}
+    {state : LeanCodegen.Runtime.State} {memory : Memory.State} {n : Nat}
+    {source : SourceValue} {target : Value}
+    (ties : ghost.Ties allocation state.heap memory)
+    (rep : Source.Model.NatRep state n source)
+    (related : allocation.ValueRelation source target) :
+    ghost.natOf memory target = some n := by
+  rcases rep with ⟨small, rfl⟩ | ⟨large, address, object, rfl, found, payload⟩
+  · cases related.representation with
+    | tagged _ _ => exact natOf_taggedWord ghost memory small
+  · obtain ⟨below, rfl⟩ := EmbeddedValueRelation.heap_iff.mp related
+    simp only [natOf, ite_true, ties below found payload, large]
+
+/--
+The integer a target value represents under `ghost` at `memory`: a tagged word `2 n + 1` with
+`n < 2^32` (`lean_box((unsigned)i)`, lean.h:1847-1861) represents `Source.Model.intOfPayload n`
+(`lean_scalar_to_int`, lean.h:1871-1877), and a pointer at offset zero to an MPZ object holding
+an integer outside `[-2^31, 2^31)` represents it, as in the source representation
+`Source.Model.IntRep`.
+-/
+def intOf (ghost : MpzGhost) (memory : Memory.State) : Value → Option Int
+  | .long word =>
+      if word % 2 = 1 ∧ word.toNat / 2 < 2 ^ 32 then
+        some (Source.Model.intOfPayload (word.toNat / 2))
+      else none
+  | .pointer block offset =>
+      if offset = Offset.zero then
+        match ghost.mpzOf memory block with
+        | some i => if Source.Model.IntSmall i then none else some i
+        | none => none
+      else none
+  | _ => none
+
+/--
+Under a ghost that ties the source heap, a target value related to a source value that
+represents the integer `i` reads `i`.
+-/
+theorem intOf_of_intRep {ghost : MpzGhost} {allocation : BlockAllocation}
+    {state : LeanCodegen.Runtime.State} {memory : Memory.State} {i : Int}
+    {source : SourceValue} {target : Value}
+    (ties : ghost.Ties allocation state.heap memory)
+    (rep : Source.Model.IntRep state i source)
+    (related : allocation.ValueRelation source target) :
+    ghost.intOf memory target = some i := by
+  rcases rep with ⟨small, rfl⟩ | ⟨large, address, object, rfl, found, payload⟩
+  · cases related.representation with
+    | tagged _ _ =>
+        have fits := Source.Model.intPayload_lt i
+        have bound : Source.Model.bound = 2 ^ 63 := rfl
+        have below : Source.Model.intPayload i < Source.Model.bound := by omega
+        have half : (taggedWord (Source.Model.intPayload i)).toNat / 2 =
+            Source.Model.intPayload i := by
+          rw [taggedWord_toNat below]
+          omega
+        simp only [intOf]
+        rw [half, ite_eq_left ⟨taggedWord_odd below, fits⟩,
+          Source.Model.intOfPayload_intPayload small]
+  · obtain ⟨below, rfl⟩ := EmbeddedValueRelation.heap_iff.mp related
+    simp only [intOf, ite_true, ties below found payload, large, ite_false]
+
+/--
+The ghost reading of the MPZ payloads of a source heap through an allocation: the block of an
+allocated address reads the payload of its MPZ object, every other block reads `none`. It does
+not depend on the memory.
+-/
+noncomputable def ofHeap (allocation : BlockAllocation) (heap : LeanCodegen.Runtime.Heap) :
+    MpzGhost where
+  mpzOf _ block :=
+    open Classical in
+    if found : ∃ address, address < allocation.sourceNext ∧ allocation.embedding address = block
+    then
+      match heap (Classical.choose found) with
+      | some ⟨_, .mpz value⟩ => some value
+      | _ => none
+    else none
+
+/-- `ofHeap allocation heap` ties `heap` at every memory: `Ties` has an instance. -/
+theorem ofHeap_ties (allocation : BlockAllocation) (heap : LeanCodegen.Runtime.Heap)
+    (memory : Memory.State) : (ofHeap allocation heap).Ties allocation heap memory := by
+  intro address object value below found payload
+  have mapped :
+      ∃ other, other < allocation.sourceNext ∧
+        allocation.embedding other = allocation.embedding address :=
+    ⟨address, below, rfl⟩
+  have chosen := Classical.choose_spec mapped
+  have same : Classical.choose mapped = address :=
+    allocation.embedding.injective_below chosen.1 below chosen.2
+  obtain ⟨header, payload'⟩ := object
+  cases payload
+  simp only [ofHeap, mapped, ↓reduceDIte, same, found]
+
+end MpzGhost
+
+/-! ## The invariant of the contract route -/
+
+/--
+The memory-reading invariant of the contract route at the ghost `ghost` from the entry world
+`entry`: the world `allocation` extends `entry`, and `ghost` reads in `memory` every MPZ object of
+the heap of `state` that `allocation` maps (`MpzGhost.Ties`), the objects allocated since the
+entry included. It has the shape of an entry premise of `LocatedRecursiveWith` (a world, a source
+state and a memory). It holds at the entry at the ghost `MpzGhost.withWord entry state.heap`
+(`MpzGhost.withWord_mpzTied`, Runtime/Contract/BigSizeToInt.lean), and
+`MpzGhost.Ties.of_mpzGrown` (Runtime/Contract/Call.lean) carries its tie across a source step
+that grows the MPZ objects.
+-/
+def MpzTied (ghost : MpzGhost) (entry allocation : BlockAllocation)
+    (state : LeanCodegen.Runtime.State) (memory : Memory.State) : Prop :=
+  entry.Extends allocation ∧ ghost.Ties allocation state.heap memory
+
+/-! ## The registry -/
+
+namespace Contract
+
+/--
+A target value is a tagged word: a `long` with its low bit set, the values on which
+`lean_is_scalar` (lean.h:348) answers `1`.
+-/
+def IsTaggedWord : Value → Prop
+  | .long word => word % 2 = 1
+  | _ => False
+
+/-- A tagged word is a `long` with its low bit set. -/
+theorem IsTaggedWord.exists_long {v : Value} (tagged : IsTaggedWord v) :
+    ∃ word, v = .long word ∧ word % 2 = 1 := by
+  cases v with
+  | long word => exact ⟨word, rfl, tagged⟩
+  | _ => exact tagged.elim
+
+/-- The number domains of the comparisons: natural numbers and integers. -/
+inductive NumberDomain
+  | nat
+  | int
+
+namespace NumberDomain
+
+/-- A source value represents an integer of the domain: a natural number by
+`Source.Model.NatRep`, an integer by `Source.Model.IntRep`. -/
+def Rep : NumberDomain → LeanCodegen.Runtime.State → Int → SourceValue → Prop
+  | .nat, state, a, v => ∃ n : Nat, a = n ∧ Source.Model.NatRep state n v
+  | .int, state, a, v => Source.Model.IntRep state a v
+
+/-- The ghost reading of the domain, as an integer: `MpzGhost.natOf` or `MpzGhost.intOf`. -/
+def read : NumberDomain → MpzGhost → Memory.State → Value → Option Int
+  | .nat, ghost, memory, v => (ghost.natOf memory v).map fun n : Nat => (n : Int)
+  | .int, ghost, memory, v => ghost.intOf memory v
+
+/-- Under a ghost that ties the source heap, a target value related to a source value that
+represents `a` in the domain reads `a`. -/
+theorem read_of_rep (d : NumberDomain) {ghost : MpzGhost} {allocation : BlockAllocation}
+    {state : LeanCodegen.Runtime.State} {memory : Memory.State} {a : Int}
+    {source : SourceValue} {target : Value}
+    (ties : ghost.Ties allocation state.heap memory) (rep : d.Rep state a source)
+    (related : allocation.ValueRelation source target) :
+    d.read ghost memory target = some a := by
+  cases d with
+  | nat =>
+      obtain ⟨n, rfl, rep⟩ := rep
+      simp only [read, MpzGhost.natOf_of_natRep ties rep related, Option.map_some]
+  | int => exact MpzGhost.intOf_of_intRep ties rep related
+
+end NumberDomain
+
+/--
+One contract: the C symbol, argument types and result type of a runtime function (`spec`), and
+the calls it admits (`rule ghost arguments memory result finalMemory`), read through the ghost
+reading of MPZ objects.
+-/
+structure Entry where
+  /-- The C symbol and signature, as `RuntimeHeaderClight.externalSpecs` states its entries. -/
+  spec : RuntimeHeaderClight.ExternalSpec
+  /-- The calls the contract admits: arguments, memory, result and final memory. -/
+  rule : MpzGhost → List Value → Memory.State → Value → Memory.State → Prop
+
+/-- The Clight external of an entry, as `RuntimeHeaderClight.externalFundef` declares it. -/
+def Entry.external (entry : Entry) : Clight.ExternalFunction :=
+  ToClight.externalFunction LP64ClightContext.context entry.spec.name
+    (ToClight.externalSignature entry.spec.arguments entry.spec.result
+      Clight.defaultCallingConvention)
+
+/--
+The comparisons whose slow paths call the runtime, one family over the number domain
+(`domain`) and the relation: `Nat.decEq`, `Nat.decLt`, `Nat.decLe`, `Int.decEq`, `Int.decLt` and
+`Int.decLe`. The name of the type is the one the bridge exports (audit/bridge/run.sh).
+-/
+inductive NatComparison
+  | eq
+  | lt
+  | le
+  | intEq
+  | intLt
+  | intLe
+  deriving Repr
+
+namespace NatComparison
+
+/-- The members of the family, in the order of their constructors. -/
+def all : List NatComparison := [.eq, .lt, .le, .intEq, .intLt, .intLe]
+
+/-- The number domain of the comparison. -/
+def domain : NatComparison → NumberDomain
+  | .eq | .lt | .le => .nat
+  | .intEq | .intLt | .intLe => .int
+
+/-- The source extern of the comparison (`Source.Model.Prim`). -/
+def source : NatComparison → Lean.Name
+  | .eq => ``Nat.decEq
+  | .lt => ``Nat.decLt
+  | .le => ``Nat.decLe
+  | .intEq => ``Int.decEq
+  | .intLt => ``Int.decLt
+  | .intLe => ``Int.decLe
+
+/-- The C symbol of the slow path (lean.h:1625-1627, :1837-1839). -/
+def symbol : NatComparison → String
+  | .eq => "lean_nat_big_eq"
+  | .lt => "lean_nat_big_lt"
+  | .le => "lean_nat_big_le"
+  | .intEq => "lean_int_big_eq"
+  | .intLt => "lean_int_big_lt"
+  | .intLe => "lean_int_big_le"
+
+/-- The relation of the comparison, on the integers of its domain. -/
+def test : NatComparison → Int → Int → Bool
+  | .eq, a, b | .intEq, a, b => decide (a = b)
+  | .lt, a, b | .intLt, a, b => decide (a < b)
+  | .le, a, b | .intLe, a, b => decide (a ≤ b)
+
+/-- The fast path on two tagged words: `a1 == a2`, `a1 < a2`, `a1 <= a2` (lean.h:1737, :1755,
+:1769, :2079), and for the `Int` orders the signed 32-bit comparison of the payloads
+`(int)(unsigned)lean_unbox(a)` of `lean_scalar_to_int` (lean.h:1871-1877, :2091, :2099). -/
+def wordTest : NatComparison → UInt64 → UInt64 → Bool
+  | .eq, x, y | .intEq, x, y => decide (x = y)
+  | .lt, x, y => decide (x < y)
+  | .le, x, y => decide (x ≤ y)
+  | .intLt, x, y => ((x >>> 1).toBitVec.truncate 32).slt ((y >>> 1).toBitVec.truncate 32)
+  | .intLe, x, y => ((x >>> 1).toBitVec.truncate 32).sle ((y >>> 1).toBitVec.truncate 32)
+
+/--
+The rule of the slow path `c.symbol`, on the domain lean.h calls it on: two arguments that are
+not both tagged words (the `else` branches of `lean_nat_eq`, `lean_nat_le`, `lean_nat_lt`,
+`lean_int_eq`, `lean_int_le` and `lean_int_lt`, lean.h:1739-1741, :1757-1759, :1771-1773,
+:2081-2082, :2092-2093, :2100-2101), each representing an integer of the domain of `c` under the
+ghost (`NumberDomain.read`). The result is the C `bool` of the comparison and the memory is
+unchanged.
+-/
+def Rule (c : NatComparison) (ghost : MpzGhost) (arguments : List Value)
+    (memory : Memory.State) (result : Value) (finalMemory : Memory.State) : Prop :=
+  ∃ x y a b, arguments = [x, y] ∧ ¬ (IsTaggedWord x ∧ IsTaggedWord y) ∧
+    c.domain.read ghost memory x = some a ∧ c.domain.read ghost memory y = some b ∧
+    result = .int (if c.test a b then 1 else 0) ∧ finalMemory = memory
+
+/-- The registry entry of the comparison: `bool c.symbol(lean_object *, lean_object *)`. -/
+def entry (c : NatComparison) : Entry where
+  spec :=
+    ⟨c.symbol,
+      [RuntimeHeaderClight.objectPointerType LP64ClightContext.context,
+        RuntimeHeaderClight.objectPointerType LP64ClightContext.context],
+      ScalarClight.boolType⟩
+  rule := c.Rule
+
+/-- The rule of a comparison is deterministic: the arguments and the memory fix the result and
+the final memory. -/
+theorem rule_det {c : NatComparison} {ghost : MpzGhost} {arguments : List Value}
+    {memory : Memory.State} {result result' : Value} {finalMemory finalMemory' : Memory.State}
+    (call : c.Rule ghost arguments memory result finalMemory)
+    (call' : c.Rule ghost arguments memory result' finalMemory') :
+    result = result' ∧ finalMemory = finalMemory' := by
+  obtain ⟨x, y, a, b, rfl, -, hx, hy, rfl, rfl⟩ := call
+  obtain ⟨x', y', a', b', same, -, hx', hy', rfl, rfl⟩ := call'
+  obtain ⟨rfl, rfl⟩ : x = x' ∧ y = y' := by simpa using same
+  obtain rfl : a = a' := Option.some.inj (hx.symm.trans hx')
+  obtain rfl : b = b' := Option.some.inj (hy.symm.trans hy')
+  exact ⟨rfl, rfl⟩
+
+end NatComparison
+
+/-- `size_t lean_unbox(lean_object *)` (lean.h:350), declared as an external by the lp64 header
+(Runtime/Header/Basic.lean): on a word `w` it returns `w >>> 1`, its lean.h body
+`(size_t)o >> 1`, and leaves the memory unchanged. -/
+def unboxEntry : Entry where
+  spec :=
+    ⟨"lean_unbox", [RuntimeHeaderClight.objectPointerType LP64ClightContext.context],
+      InitializationHeaderClight.sizeType LP64ClightContext.context⟩
+  rule _ arguments memory result finalMemory :=
+    ∃ w : UInt64, arguments = [.long w] ∧ result = .long (w >>> 1) ∧ finalMemory = memory
+
+/--
+The calls of `lean_object * lean_big_size_t_to_int(size_t v)` (lean.h:1844) that the contract
+admits at the ghost `ghost`, on the domain on which `lean_nat_to_int` (lean.h:1879-1889) calls it:
+a word `v` above `LEAN_MAX_SMALL_INT` (`INT_MAX` on LP64, lean.h:1826) and below `2^63` (the
+payload of a tagged natural). The result is the pointer at offset zero of the fresh block
+`memory.nextBlock`; the final memory allocates that one block and preserves every existing block
+(`ObjectAllocationMemory`); `ghost` reads the integer `v` at the fresh block and reads every
+existing block as before. Unlike the other rules of the registry, this one allocates.
+-/
+def BigSizeToInt (ghost : MpzGhost) (arguments : List Value) (memory : Memory.State)
+    (result : Value) (finalMemory : Memory.State) : Prop :=
+  ∃ w : UInt64, arguments = [.long w] ∧ 2 ^ 31 ≤ w.toNat ∧ w.toNat < 2 ^ 63 ∧
+    result = .pointer memory.nextBlock Offset.zero ∧
+    ObjectAllocationMemory memory finalMemory ∧
+    ghost.mpzOf finalMemory memory.nextBlock = some (w.toNat : Int) ∧
+    ∀ ⦃block : Block⦄, memory.validBlock block →
+      ghost.mpzOf finalMemory block = ghost.mpzOf memory block
+
+/-- The registry entry of `lean_object * lean_big_size_t_to_int(size_t)` (lean.h:1844), the
+big branch of `lean_nat_to_int` (lean.h:1879-1889), with the rule `BigSizeToInt`. -/
+def bigSizeToIntEntry : Entry where
+  spec :=
+    ⟨"lean_big_size_t_to_int", [InitializationHeaderClight.sizeType LP64ClightContext.context],
+      RuntimeHeaderClight.objectPointerType LP64ClightContext.context⟩
+  rule := BigSizeToInt
+
+/-- The registry of contracts: `lean_unbox`, then the slow paths of the comparisons. These are the
+contracts the comparison and `ofNat` routes call (`ContractLayer.Includes`). -/
+def registry : List Entry :=
+  unboxEntry :: NatComparison.all.map NatComparison.entry
+
+theorem NatComparison.entry_mem_registry (c : NatComparison) : c.entry ∈ registry :=
+  List.mem_cons_of_mem _ (List.mem_map_of_mem (by cases c <;> simp [NatComparison.all]))
+
+theorem unboxEntry_mem_registry : unboxEntry ∈ registry :=
+  List.mem_cons_self
+
+/-- The contracts of the contract layer (`ContractLayer.extend`): `lean_unbox`,
+`lean_big_size_t_to_int`, then the slow paths of the comparisons: the registry and
+`lean_big_size_t_to_int`, which the `Int.ofNat` route calls. -/
+def layerRegistry : List Entry :=
+  unboxEntry :: bigSizeToIntEntry :: NatComparison.all.map NatComparison.entry
+
+/-- Every contract of the registry is a contract of the layer. -/
+theorem mem_layerRegistry_of_mem_registry ⦃entry : Entry⦄ (member : entry ∈ registry) :
+    entry ∈ layerRegistry := by
+  rcases List.mem_cons.1 member with rfl | member
+  · exact List.mem_cons_self
+  · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ member)
+
+end Contract
+
+/-! ## The contract layer -/
+
+namespace ContractLayer
+
+open Contract
+
+/-- The calls of the contracts `entries` at `ghost`: a call of the external of an entry of
+`entries`, with the empty trace, by the entry's rule. -/
+inductive Call (entries : List Entry) (ghost : MpzGhost) (base : Runtime.Interface) :
+    Clight.ExternalFunction → List Value → Memory.State →
+      base.Trace → Value → Memory.State → Prop
+  | entry
+      {entry : Entry}
+      {external : Clight.ExternalFunction}
+      {arguments : List Value}
+      {memory finalMemory : Memory.State}
+      {trace : base.Trace}
+      {result : Value}
+      (member : entry ∈ entries)
+      (external_eq : external = entry.external)
+      (trace_eq : trace = base.emptyTrace)
+      (rule : entry.rule ghost arguments memory result finalMemory) :
+      Call entries ghost base external arguments memory trace result finalMemory
+
+/-- Extend a runtime interface with the contracts of the layer (`layerRegistry`) at `ghost`. -/
+def extend (base : Runtime.Interface) (ghost : MpzGhost) : Runtime.Interface :=
+  externalUnion base (Call layerRegistry ghost base)
+
+/--
+Every contract of `entries` at `ghost`, read at the trace type of `runtime`, is an external call
+of `runtime`.
+-/
+structure IncludesOf (entries : List Entry) (runtime : Runtime.Interface) (ghost : MpzGhost) :
+    Prop where
+  call :
+    ∀ {external : Clight.ExternalFunction}
+      {arguments : List Value}
+      {memory : Memory.State}
+      {trace : runtime.Trace}
+      {result : Value}
+      {finalMemory : Memory.State},
+      Call entries ghost runtime external arguments memory trace result finalMemory →
+        runtime.externalCall external arguments memory trace result finalMemory
+
+/--
+Every contract of the registry (`lean_unbox` and the slow paths of the comparisons) at `ghost`
+is an external call of `runtime`: the contracts the comparison and `ofNat` routes call.
+-/
+abbrev Includes (runtime : Runtime.Interface) (ghost : MpzGhost) : Prop :=
+  IncludesOf registry runtime ghost
+
+/-- A runtime that includes the contracts of `entries` includes those of every list whose entries
+are entries of `entries`. -/
+theorem IncludesOf.mono {entries smaller : List Entry} {runtime : Runtime.Interface}
+    {ghost : MpzGhost} (includes : IncludesOf entries runtime ghost)
+    (sub : ∀ ⦃entry : Entry⦄, entry ∈ smaller → entry ∈ entries) :
+    IncludesOf smaller runtime ghost := by
+  constructor
+  intro external arguments memory trace result finalMemory call
+  cases call with
+  | entry member external_eq trace_eq rule =>
+      exact includes.call (.entry (sub member) external_eq trace_eq rule)
+
+/-- The extended interface includes the contracts of the layer. -/
+theorem includesOf_extend (base : Runtime.Interface) (ghost : MpzGhost) :
+    IncludesOf layerRegistry (extend base ghost) ghost := by
+  constructor
+  intro external arguments memory trace result finalMemory call
+  cases call with
+  | entry member external_eq trace_eq rule =>
+      exact Or.inr (.entry member external_eq trace_eq rule)
+
+/-- The extended interface includes the contracts of the registry. -/
+theorem includes_extend (base : Runtime.Interface) (ghost : MpzGhost) :
+    Includes (extend base ghost) ghost :=
+  (includesOf_extend base ghost).mono mem_layerRegistry_of_mem_registry
+
+/-- Adding further rules to a runtime keeps the contracts. -/
+theorem Includes.lift {runtime : Runtime.Interface} {ghost : MpzGhost}
+    (includes : Includes runtime ghost)
+    (added :
+      Clight.ExternalFunction → List Value → Memory.State →
+        runtime.Trace → Value → Memory.State → Prop) :
+    Includes (externalUnion runtime added) ghost := by
+  constructor
+  intro external arguments memory trace result finalMemory call
+  cases call with
+  | entry member external_eq trace_eq rule =>
+      exact Or.inl (includes.call (.entry member external_eq trace_eq rule))
+
+/-- Extending a runtime that already includes the contracts of the layer gives back the same
+runtime. -/
+theorem extend_eq_of_includes {runtime : Runtime.Interface} {ghost : MpzGhost}
+    (includes : IncludesOf layerRegistry runtime ghost) :
+    extend runtime ghost = runtime :=
+  externalUnion_eq_of_included (added := Call layerRegistry ghost runtime) includes.call
+
+/-- A call admitted by the rule of a registry entry is an external call of every runtime that
+includes the contracts. -/
+theorem Includes.external {runtime : Runtime.Interface} {ghost : MpzGhost}
+    (includes : Includes runtime ghost) {entry : Entry} (member : entry ∈ registry)
+    {arguments : List Value} {memory finalMemory : Memory.State} {result : Value}
+    (rule : entry.rule ghost arguments memory result finalMemory) :
+    runtime.externalCall entry.external arguments memory runtime.emptyTrace result
+      finalMemory :=
+  includes.call (.entry member rfl rfl rule)
+
+end ContractLayer
+
+/-! ## The link to the source comparisons -/
+
+namespace Contract.NatComparison
+
+/-- A source comparison step: two arguments representing integers of the domain, the state
+kept, the `Bool` of the comparison. -/
+theorem prim_inv {c : NatComparison} {va vb result : SourceValue}
+    {state finalState : LeanCodegen.Runtime.State}
+    (step : Source.Model.Prim c.source [va, vb] state finalState result) :
+    ∃ a b, c.domain.Rep state a va ∧ c.domain.Rep state b vb ∧
+      finalState = state ∧ result = Source.Model.boolVal (c.test a b) := by
+  generalize named : c.source = name at step
+  cases step with
+  | natDecEq ha hb | natDecLt ha hb | natDecLe ha hb =>
+      cases c <;> first
+        | exact absurd named (by decide)
+        | exact ⟨_, _, ⟨_, rfl, ha⟩, ⟨_, rfl, hb⟩, rfl, by simp [test, Int.ofNat_inj]⟩
+  | intDecEq ha hb | intDecLt ha hb | intDecLe ha hb =>
+      cases c <;> first
+        | exact absurd named (by decide)
+        | exact ⟨_, _, ha, hb, rfl, rfl⟩
+  | natAdd _ _ _ | natSub _ _ _ | natMul _ _ _ =>
+      cases c <;> exact absurd named (by decide)
+  | row call =>
+      subst named
+      cases c <;> exact absurd (Source.Model.rowCall?_mem call) (by decide +kernel)
+  | cAlias canonical ne _ =>
+      subst named canonical
+      cases c <;> exact absurd (by decide +kernel) ne
+
+/-- The fast path decides the comparison: on two words that the domain reads as `a` and `b`,
+the word comparison is the comparison of the integers. -/
+theorem wordTest_of_read (c : NatComparison) {ghost : MpzGhost} {memory : Memory.State}
+    {wx wy : UInt64} {a b : Int} (readX : c.domain.read ghost memory (.long wx) = some a)
+    (readY : c.domain.read ghost memory (.long wy) = some b) :
+    c.wordTest wx wy = c.test a b := by
+  have odd : ∀ {w : UInt64}, w % 2 = 1 → w.toNat % 2 = 1 := fun odd => by
+    simpa [UInt64.toNat_mod] using congrArg UInt64.toNat odd
+  have word_eq : ∀ {x y : UInt64}, x % 2 = 1 → y % 2 = 1 → x.toNat / 2 = y.toNat / 2 → x = y :=
+    fun oddX oddY half => UInt64.toNat_inj.mp (by have := odd oddX; have := odd oddY; omega)
+  have payload : ∀ {w : UInt64}, w.toNat / 2 < 2 ^ 32 →
+      ((w >>> 1).toBitVec.truncate 32).toNat = w.toNat / 2 := fun bound => by
+    simp [BitVec.toNat_setWidth, Nat.shiftRight_eq_div_pow]
+    omega
+  cases c <;>
+    simp only [domain, NumberDomain.read, MpzGhost.natOf, MpzGhost.intOf] at readX readY <;>
+    split at readX <;> split at readY <;>
+    simp only [Option.map_some, Option.map_none, Option.some.injEq, reduceCtorEq] at readX readY <;>
+    rename_i oddX oddY <;> subst readX readY <;> simp only [wordTest, test]
+  · exact decide_eq_decide.mpr ⟨fun same => by rw [same], fun same => word_eq oddX oddY (by omega)⟩
+  · have := odd oddX
+    have := odd oddY
+    simp only [UInt64.lt_iff_toNat_lt]
+    exact decide_eq_decide.mpr (by omega)
+  · have := odd oddX
+    have := odd oddY
+    simp only [UInt64.le_iff_toNat_le]
+    exact decide_eq_decide.mpr (by omega)
+  · refine decide_eq_decide.mpr ⟨fun same => by rw [same], fun same => word_eq oddX.1 oddY.1 ?_⟩
+    have := congrArg Source.Model.intPayload same
+    rwa [(Source.Model.intPayload_intOfPayload oddX.2).2,
+      (Source.Model.intPayload_intOfPayload oddY.2).2] at this
+  · simp only [BitVec.slt, BitVec.toInt_eq_toNat_cond, payload oddX.2, payload oddY.2,
+      Source.Model.intOfPayload]
+    exact decide_eq_decide.mpr (by split <;> split <;> split <;> split <;> omega)
+  · simp only [BitVec.sle, BitVec.toInt_eq_toNat_cond, payload oddX.2, payload oddY.2,
+      Source.Model.intOfPayload]
+    exact decide_eq_decide.mpr (by split <;> split <;> split <;> split <;> omega)
+
+/--
+The meaning of the inline `lean_nat_dec_eq`, `lean_nat_dec_lt`, `lean_nat_dec_le` and
+`lean_int_dec_eq` (lean.h:1734-1778, :2077-2083, :2124) on the arguments `x`, `y` at `runtime`
+from `memory`: on two tagged words the C `bool` of the word comparison (the `then` branch),
+otherwise a call of the slow path `c.symbol` with the empty trace and the memory unchanged (the
+`else` branch).
+-/
+def Inline (runtime : Runtime.Interface) (c : NatComparison) (x y : Value)
+    (memory : Memory.State) (result : Value) : Prop :=
+  (∃ wx wy, x = .long wx ∧ y = .long wy ∧ wx % 2 = 1 ∧ wy % 2 = 1 ∧
+      result = .int (if c.wordTest wx wy then 1 else 0)) ∨
+    (¬ (IsTaggedWord x ∧ IsTaggedWord y) ∧
+      runtime.externalCall c.entry.external [x, y] memory runtime.emptyTrace result memory)
+
+/-- The C `bool` of a test represents the source `Bool` of the same test. -/
+theorem boolResult_related (allocation : BlockAllocation) (test : Bool) :
+    allocation.ValueRelation (Source.Model.boolVal test) (.int (if test then 1 else 0)) := by
+  cases test
+  · exact ⟨.uint8 0, trivial⟩
+  · exact ⟨.uint8 1, trivial⟩
+
+/--
+**The contract link of the comparisons.** Let `runtime` be any runtime that includes the
+contract layer at `ghost`, and let `ghost` tie the source MPZ objects of `state` in `memory`
+through `allocation`. A source step of `Nat.decEq`, `Nat.decLt`, `Nat.decLe` or `Int.decEq`
+(`c.source`) on two arguments
+related to `x` and `y` keeps the state, and the inline `lean.h` function on `x`, `y` at
+`runtime` returns a result that represents the source result: by the word comparison when both
+are tagged, by a call of the contract `c.symbol` otherwise.
+-/
+theorem inline_of_prim {runtime : Runtime.Interface} {ghost : MpzGhost}
+    (includes : ContractLayer.Includes runtime ghost) (c : NatComparison)
+    {allocation : BlockAllocation} {state finalState : LeanCodegen.Runtime.State}
+    {memory : Memory.State} {va vb result : SourceValue} {x y : Value}
+    (ties : ghost.Ties allocation state.heap memory)
+    (step : Source.Model.Prim c.source [va, vb] state finalState result)
+    (relatedX : allocation.ValueRelation va x) (relatedY : allocation.ValueRelation vb y) :
+    finalState = state ∧
+      ∃ target, c.Inline runtime x y memory target ∧ allocation.ValueRelation result target := by
+  obtain ⟨a, b, ha, hb, rfl, rfl⟩ := prim_inv step
+  have readX := c.domain.read_of_rep ties ha relatedX
+  have readY := c.domain.read_of_rep ties hb relatedY
+  refine ⟨rfl, .int (if c.test a b then 1 else 0), ?_, boolResult_related allocation _⟩
+  by_cases fast : IsTaggedWord x ∧ IsTaggedWord y
+  · obtain ⟨wx, rfl, oddX⟩ := fast.1.exists_long
+    obtain ⟨wy, rfl, oddY⟩ := fast.2.exists_long
+    exact Or.inl ⟨wx, wy, rfl, rfl, oddX, oddY, by rw [wordTest_of_read c readX readY]⟩
+  · exact Or.inr ⟨fast, includes.external (c.entry_mem_registry)
+      ⟨x, y, a, b, rfl, fast, readX, readY, rfl, rfl⟩⟩
+
+end Contract.NatComparison
+
+end LeanCodegen.CompCert.V318.Concrete.Runtime

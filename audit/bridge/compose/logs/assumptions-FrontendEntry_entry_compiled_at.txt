@@ -1,0 +1,8 @@
+log/PA_FrontendEntry_entry_compiled_at.log: 115 assumptions, 0 not in log/trusted-compiled.txt (7 import flags under a module alias, each Located as syntactically equal to a listed flag)
+  alias External.L.Float_Model_Format_Valid@unsafe-hierarchy = ImportStep.Float_Model_Format_Valid@unsafe-hierarchy (Locate: Bridge.External.L.Float_Model_Format_Valid syntactically equal to Bridge.ImportStep.Float_Model_Format_Valid)
+  alias External.L.Float_Model_Format_Valid_mk@unsafe-hierarchy = ImportStep.Float_Model_Format_Valid_mk@unsafe-hierarchy (Locate: Bridge.External.L.Float_Model_Format_Valid_mk syntactically equal to Bridge.ImportStep.Float_Model_Format_Valid_mk)
+  alias External.L.HEq_inst1@definitional-UIP = ImportStep.HEq_inst1@definitional-UIP (Locate: Bridge.External.L.HEq_inst1 syntactically equal to Bridge.ImportStep.HEq_inst1)
+  alias External.L.Iff@unsafe-hierarchy = ImportStep.Iff@unsafe-hierarchy (Locate: Bridge.External.L.Iff syntactically equal to Bridge.ImportStep.Iff)
+  alias External.L.Iff_intro@unsafe-hierarchy = ImportStep.Iff_intro@unsafe-hierarchy (Locate: Bridge.External.L.Iff_intro syntactically equal to Bridge.ImportStep.Iff_intro)
+  alias External.L.True@definitional-UIP = ImportStep.True@definitional-UIP (Locate: Bridge.External.L.True syntactically equal to Bridge.ImportStep.True)
+  alias KeepOpt.L.HEq_inst1@definitional-UIP = ImportStep.HEq_inst1@definitional-UIP (Locate: Bridge.KeepOpt.L.HEq_inst1 syntactically equal to Bridge.ImportStep.HEq_inst1)

@@ -1,0 +1,3 @@
+HelperHeader.box_val_out
+     : HelperHeader.val_out HelperBodies.box_out
+Closed under the global context

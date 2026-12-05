@@ -1,0 +1,8 @@
+SemKSimpl.tr_ext
+     : forall (ef : AST.external_function) (targs : list Ctypes.type)
+         (tres : Ctypes.type) (cc : AST.calling_convention)
+         (tfd : Clight.fundef),
+       SimplLocals.transf_fundef (Ctypes.External ef targs tres cc) =
+       Errors.OK tfd -> tfd = Ctypes.External ef targs tres cc
+Axioms:
+Compopts.debug : unit -> bool

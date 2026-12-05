@@ -1,0 +1,18 @@
+AllocCtorMatch.bind_some
+     : forall (o : AllocCtorMatch.L.Option_inst1 ?A)
+         (f : ?A -> AllocCtorMatch.L.Option_inst1 ?B) (y : ?B),
+       AllocCtorMatch.L.Option_bind_inst3 ?A ?B o f =
+       AllocCtorMatch.L.Option_some_inst1 ?B y ->
+       exists x : ?A,
+         o = AllocCtorMatch.L.Option_some_inst1 ?A x /\
+         f x = AllocCtorMatch.L.Option_some_inst1 ?B y
+where
+?A : [ |- Type]
+?B : [x : ?A |- Type]
+?P : [o : AllocCtorMatch.L.Option_inst1 ?A y : ?B |- Prop]
+?Q : [o : AllocCtorMatch.L.Option_inst1 ?A
+      f : ?A -> AllocCtorMatch.L.Option_inst1 ?B |- Prop]
+
+Axioms:
+ImportStep.True relies on definitional UIP.
+ImportStep.propext : forall a b : SProp, ImportStep.Iff a b -> Lean.eq a b

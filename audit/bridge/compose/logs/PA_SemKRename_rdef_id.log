@@ -1,0 +1,6 @@
+SemKRename.rdef_id
+     : forall g : AST.ident -> AST.ident,
+       (forall x : AST.ident, g x = x) ->
+       forall d : AST.ident * AST.globdef Clight.fundef Ctypes.type,
+       Globals.rdef g d = d
+Closed under the global context

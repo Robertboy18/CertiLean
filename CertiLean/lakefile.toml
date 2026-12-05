@@ -1,0 +1,15 @@
+name = "certiLean"
+version = "0.1.0"
+defaultTargets = ["CertiLean"]
+
+[[require]]
+name = "leanCodegen"
+path = ".."
+
+[[require]]
+name = "compcert4lean"
+path = "deps/compcert4lean"
+
+[[lean_lib]]
+name = "CertiLean"
+globs = ["CertiLean.+"]

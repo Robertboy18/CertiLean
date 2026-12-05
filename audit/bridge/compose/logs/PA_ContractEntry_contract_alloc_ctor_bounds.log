@@ -1,0 +1,97 @@
+ContractEntry.contract_alloc_ctor_bounds
+     : forall (inits : list String.string)
+         (init_run : Values.val ->
+                     Memory.Mem.mem -> Memory.Mem.mem -> Values.val -> Prop)
+         (mark_run : Memory.Mem.mem -> Values.val -> Memory.Mem.mem -> Prop)
+         (io_error : Memory.Mem.mem -> Values.val -> Prop)
+         (sem : String.string -> AST.signature -> Events.extcall_sem)
+         (se : Globalenvs.Senv.t)
+         (ef : ImportStep.LeanCodegen_CompCert_V318_Clight_ExternalFunction)
+         (sg : AST.signature) (tag no ss : Integers.Int.int)
+         (s : Memory.L.LeanCodegen_CompCert_V318_Concrete_Memory_State)
+         (m : Memory.Mem.mem)
+         (tr : ContractEntry.L.LeanCodegen_CompCert_V318_Concrete_Runtime_Interface_Trace
+                 (ContractEntry.contract_runtime
+                    (HelperAlloc.record_table inits init_run mark_run
+                       io_error sem)
+                    se))
+         (v : ContractEntry.L.LeanCodegen_CompCert_V318_Concrete_Value)
+         (s' : ContractEntry.L.LeanCodegen_CompCert_V318_Concrete_Memory_State),
+       Stmt.ef_of_lean ef =
+       AST.EF_external
+         (String.String
+            (Ascii.Ascii false false true true false true true false)
+            (String.String
+               (Ascii.Ascii true false true false false true true false)
+               (String.String
+                  (Ascii.Ascii true false false false false true true false)
+                  (String.String
+                     (Ascii.Ascii false true true true false true true false)
+                     (String.String
+                        (Ascii.Ascii true true true true true false true
+                           false)
+                        (String.String
+                           (Ascii.Ascii true false false false false true
+                              true false)
+                           (String.String
+                              (Ascii.Ascii false false true true false true
+                                 true false)
+                              (String.String
+                                 (Ascii.Ascii false false true true false
+                                    true true false)
+                                 (String.String
+                                    (Ascii.Ascii true true true true false
+                                       true true false)
+                                    (String.String
+                                       (Ascii.Ascii true true false false
+                                          false true true false)
+                                       (String.String
+                                          (Ascii.Ascii true true true true
+                                             true false true false)
+                                          (String.String
+                                             (Ascii.Ascii true true false
+                                                false false true true false)
+                                             (String.String
+                                                (Ascii.Ascii false false true
+                                                 false true true true false)
+                                                (String.String
+                                                 (Ascii.Ascii true true true
+                                                 true false true true false)
+                                                 (String.String
+                                                 (Ascii.Ascii false true
+                                                 false false true true true
+                                                 false) String.EmptyString)))))))))))))))
+         sg ->
+       Memory.mem_match s m ->
+       EvalExpr.Box
+         (ContractEntry.L.LeanCodegen_CompCert_V318_Concrete_Runtime_Interface_externalCall
+            (ContractEntry.contract_runtime
+               (HelperAlloc.record_table inits init_run mark_run io_error sem)
+               se)
+            ef
+            (Stmt.list_to_lean Value.val_to_lean
+               (Values.Vint tag :: Values.Vint no :: Values.Vint ss :: nil))
+            s tr v s') ->
+       BinInt.Z.le (Integers.Int.unsigned tag)
+         LeanHeaderConstants.lean_max_ctor_tag /\
+       BinInt.Z.lt (Integers.Int.unsigned no)
+         LeanHeaderConstants.lean_max_ctor_fields /\
+       BinInt.Z.lt (Integers.Int.unsigned ss)
+         LeanHeaderConstants.lean_max_ctor_scalars_size
+Axioms:
+Lean.eq_inst1 relies on definitional UIP.
+Lean.eq relies on definitional UIP.
+ImportStep.True relies on definitional UIP.
+ContractEntry.L.HEq_inst1 relies on definitional UIP.
+ImportStep.HEq_inst1 relies on definitional UIP.
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P
+ImportStep.Classical_choice :
+  forall _UU03b1_ : Type, ImportStep.Nonempty _UU03b1_ -> _UU03b1_

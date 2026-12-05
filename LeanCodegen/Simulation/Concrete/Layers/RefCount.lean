@@ -1,0 +1,1025 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import LeanCodegen.Simulation.Concrete.Layers.Union
+import LeanCodegen.Simulation.Concrete.RefCount
+
+/-!
+# Operational runtime layer for reference-count increments, decrements and the cold release
+
+The Clight1 header gives `lean_inc`, `lean_inc_ref`, `lean_inc_n`,
+`lean_inc_ref_n`, `lean_dec`, `lean_dec_ref`, `lean_dec_ref_cold` and `lean_del_object` no
+bodies, so in the concrete CompCert 3.18 model each call is an `EF_external` transition.  This layer
+states those transitions through the `Int32` count model of
+`LeanCodegen.Runtime.RcModel`, so that refinement of the count model is the
+rule itself:
+
+* a heap increment by `n` reads the count `rc` at byte 0 and either stores
+  `RcModel.incRefN rc n` there, or leaves memory unchanged when
+  `RcModel.incRefN rc n = rc` (persistent and stuck counts, which the C does
+  not write);
+* `lean_inc` and `lean_inc_n` on a tagged scalar word leave memory unchanged;
+* an amount above `LEAN_RC_INC_MAX` (`lean.h:679`) takes `lean_inc_ref_huge_n`
+  (`lean.h:691`, called at `lean.h:699-702`), which `RcModel.incRefN` models by
+  `RcModel.incRefHugeN`, so the heap increment rule covers it; it is not an
+  external of the generated program;
+* `lean_dec_ref` (`lean.h:721-727`) has the effect `DecRefRuntimeLayer.Release`:
+  above a count of 1 it stores the count minus 1, at a nonzero count of at
+  most 1 it is `lean_dec_ref_cold` (`ColdRelease`), and at count 0 (a
+  persistent object) it leaves memory unchanged; `lean_dec` (`lean.h:730`) on a
+  tagged scalar word leaves memory unchanged and on an object is
+  `lean_dec_ref`; `lean_dec_ref` on a tagged scalar word has no rule (the C
+  reads its count); on a count that a drop keeps (`RcModel.decRef rc = some rc'`)
+  the effect is the store of `rc'`, or no write when `rc' = rc`
+  (`Release.of_decRef`, `exists_release_of_decRef`);
+* `lean_del_object` (`lean.h:591-595`) on a tagged scalar word leaves memory
+  unchanged, and on a constructor is `lean_free_object`, which frees the block
+  without reading a field (`ConstructorFree`);
+* `lean_dec_ref_cold` is `ColdRelease`, the Lean 4.35 `object.cpp` release
+  under the worklist condition (below): a never-freed count is kept, a thread-shared count is incremented
+  atomically, and a count that reaches zero runs the deletion loop
+  (`Cascade`), which applies `lean_del_core` (`ConstructorRelease`) to the
+  most recent block of the worklist until it is empty.  `lean_del_core`
+  runs `dec` (`FieldDrop`) on each object field of a constructor in order,
+  which decrements a shared field, pushes a field whose count reaches zero,
+  and skips scalars and never-freed fields, and then frees the block.
+
+The worklist links that `set_next` writes into header bytes 0..5 of a
+pushed block, and the count write of a thread-shared `-1` root, land in
+blocks that the loop frees, and `ColdRelease` does not write them
+(`set_next` packs a pointer into an integer with `|`, which has no CompCert
+value).  Instead every field drop carries the worklist condition
+`fieldFresh`: no object field of a block the loop frees names that block or
+a block already on the worklist, whose headers hold a link in the C.  Under
+it the C reads a link only to pop the worklist, never as a count or a header
+field: `Layers/RefCountLinked.lean` states the loop with its links
+(`LinkedColdRelease`: a push stores the address of the worklist head into
+header bytes 0..5, the pop decodes the next block from the stored link, and
+`mi_free` releases the `m_cs_sz` bytes held at entry), proves that each of
+its runs is a `ColdRelease` run whose final memory has the same permissions
+and frontier and differs only in header bytes 0..5 of blocks it leaves
+without permission (`LinkedColdRelease.coldRelease`), and conversely that
+each `ColdRelease` run from a memory whose blocks with a readable count have
+writable 8-byte headers, sizes of at least 8 and addresses below `2 ^ 48` is
+such a run (`ColdRelease.linked`).  The
+condition holds on heaps whose counts are sufficient for every pushed child,
+and `GeneratedFunctionStateRelation.exists_fieldDrops` derives it from
+the source heap relation (distinct source objects have distinct blocks) for
+the releases of generated code.  On an undercounted heap it fails and the
+layer has no transition: for a root of count 1 with fields `[B, C, C]`, `B`
+of count 1, `C` of count -1 (thread-shared), both with only tagged fields,
+the C pushes `B`, increments `C` to 0 and pushes it, storing the link to `B`
+in `C`'s header, and the second `C` field then decrements the low word of
+that link as `C`'s count,
+corrupting the worklist; that field names the queued `C`, so it is not
+`fieldFresh` and no `FieldDrops` covers the root.
+
+Increments are total: on the inline path Lean 4.35 `lean_internal_add_rc` adds in unsigned
+arithmetic (`lean.h:390-404`), so a single-threaded count past `INT_MAX` wraps to a word in
+`[INT_MIN, INT_MIN + LEAN_RC_INC_MAX)`, inside the sticky range at or below `LEAN_RC_STICKY`
+(`lean.h:651`), and `IncrementMemory` stores that word (`RcModel.incRefN`) for every count.
+One fact stays outside the layer:
+
+* `lean_del_core` on objects other than constructors (`m_tag` above
+  `LeanMaxCtorTag`, which is 243 in Lean 4.35 `lean.h` and
+  `RuntimeLimits.lean64.maxCtorTag` here; 244 is `LeanPromise`) has no rule,
+  so a release reaching such an object has no transition; likewise
+  `lean_del_object` on such an object has no rule (`ConstructorFree`).
+
+`coldRelease?` computes a `ColdRelease` transition on a concrete memory and the blocks it frees
+in order (`coldRelease?_sound`).
+-/
+
+namespace LeanCodegen.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer
+
+open LeanCodegen.CompCert.V318
+open LeanCodegen.CompCert.V318.Concrete
+open LeanCodegen.EmitC
+open LeanCodegen.Runtime
+
+/-- The external payload of a one-argument `void` runtime function. -/
+def unaryExternal (context : ToClight.Context) (name : String) :
+    Clight.ExternalFunction :=
+  ToClight.externalFunction context name
+    (ToClight.externalSignature [RuntimeHeaderClight.objectPointerType context]
+      .void Clight.defaultCallingConvention)
+
+/-- The external payload of a `void (lean_object *, size_t)` runtime function. -/
+def countedExternal (context : ToClight.Context) (name : String) :
+    Clight.ExternalFunction :=
+  ToClight.externalFunction context name
+    (ToClight.externalSignature
+      [RuntimeHeaderClight.objectPointerType context,
+        InitializationHeaderClight.sizeType context]
+      .void Clight.defaultCallingConvention)
+
+/--
+The memory effect of `lean_inc_ref_n(o, n)` on the object at `block`: the
+count `rc` at byte 0 becomes `RcModel.incRefN rc n`, either by a store or,
+when the count does not change, by leaving memory as it is.  Every count has
+an effect: a single-threaded count past `INT_MAX` wraps into the sticky range,
+as the unsigned addition of `lean_internal_add_rc` does.
+-/
+def IncrementMemory (memory : Memory.State) (block : Block) (n : USize)
+    (finalMemory : Memory.State) : Prop :=
+  ∃ rc : Int32,
+    DecRef.CountAt memory block Offset.zero rc ∧
+      (memory.store .int32 block 0 (.int (RcModel.incRefN rc n).toUInt32) =
+          some finalMemory ∨
+        (RcModel.incRefN rc n = rc ∧ finalMemory = memory))
+
+/--
+`dec(c, todo)` of Lean 4.35 `object.cpp`, which `lean_del_core` runs on each object field word
+`c` with the deletion worklist `todo` (most recent block first), from `memory` to `later` and
+`laterTodo`:
+
+* `scalar`: a tagged scalar word (odd) is skipped;
+* `shared`: a count `rc > 1`, stated `¬ rc ≤ 1` (`FieldDrop.shared_of_lt` is the rule with
+  `1 < rc`), becomes `rc - 1` (`lean_internal_sub_rc`);
+* `last`: a count of 1 pushes the block;
+* `neverFreed`: a count that is neither above 1 nor 1 and, read as unsigned, is at most
+  `LEAN_RC_STICKY_DROP` (zero and the sticky counts, `lean_is_never_freed`) is skipped;
+* `threaded`: any other count, a live thread-shared one, becomes `rc + 1`
+  (`atomic_fetch_add`), and the block is pushed when `rc` was `-1`.
+
+A push links the worklist through header bytes 0..5 of the pushed block (`set_next`); those
+bytes are not written here, since the block is freed before the loop ends.  `FieldDrops` runs
+the rule only on a `fieldFresh` field (the worklist condition), so it never reads the count of a
+block whose header holds a link; `LinkedFieldDrop` is the rule with the links, and
+`LinkedFieldDrop.simulate` proves the two agree.
+-/
+inductive FieldDrop (memory : Memory.State) (todo : List Block) :
+    Value → Memory.State → List Block → Prop
+  | scalar {word : UInt64} (odd : word % 2 = 1) :
+      FieldDrop memory todo (.long word) memory todo
+  | shared {block : Block} {rc : Int32} {later : Memory.State}
+      (count : DecRef.CountAt memory block Offset.zero rc)
+      (above : ¬ rc ≤ 1)
+      (store : memory.store .int32 block 0 (.int (rc - 1).toUInt32) = some later) :
+      FieldDrop memory todo (.pointer block Offset.zero) later todo
+  | last {block : Block}
+      (count : DecRef.CountAt memory block Offset.zero 1) :
+      FieldDrop memory todo (.pointer block Offset.zero) memory (block :: todo)
+  | neverFreed {block : Block} {rc : Int32}
+      (count : DecRef.CountAt memory block Offset.zero rc)
+      (notAbove : ¬ 1 < rc)
+      (notOne : rc ≠ 1)
+      (frozen : rc.toUInt32 ≤ RcModel.LEAN_RC_STICKY_DROP.toUInt32) :
+      FieldDrop memory todo (.pointer block Offset.zero) memory todo
+  | threaded {block : Block} {rc : Int32} {later : Memory.State}
+      (count : DecRef.CountAt memory block Offset.zero rc)
+      (notAbove : ¬ 1 < rc)
+      (notOne : rc ≠ 1)
+      (live : RcModel.LEAN_RC_STICKY_DROP.toUInt32 < rc.toUInt32)
+      (store : memory.store .int32 block 0 (.int (rc + 1).toUInt32) = some later) :
+      FieldDrop memory todo (.pointer block Offset.zero) later
+        (if rc = -1 then block :: todo else todo)
+
+/--
+The constructor `FieldDrop.shared` stated with the hypothesis `1 < rc`
+(`Int32.not_le`): a count `rc > 1` becomes `rc - 1`. The constructor states `¬ rc ≤ 1`: the
+induction scheme of `FieldDrops`, which nests `FieldDrop`, is computed in the Rocq import by
+reducing the equations among the constructor hypotheses, and `1 < rc` is the equation
+`BitVec.slt (1 : Int32).toBitVec rc.toBitVec = true`, whose reduction there does not end.
+-/
+theorem FieldDrop.shared_of_lt {memory : Memory.State} {todo : List Block} {block : Block}
+    {rc : Int32} {later : Memory.State}
+    (count : DecRef.CountAt memory block Offset.zero rc)
+    (above : 1 < rc)
+    (store : memory.store .int32 block 0 (.int (rc - 1).toUInt32) = some later) :
+    FieldDrop memory todo (.pointer block Offset.zero) later todo :=
+  .shared count (Int32.not_le.mpr above) store
+
+/--
+The worklist condition on `dec(c, todo)` while `lean_del_core` frees the constructor at
+`block`: a pointer field word `c` names neither `block` nor a block already on the worklist
+`todo`. In the C both of those hold a worklist link (or, for a thread-shared root, the count
+0) in header bytes 0..5, not their count, so `dec` would read the link as the count; on a
+heap whose counts are sufficient no other reference to such a block remains. Scalar words
+always satisfy it.
+-/
+def fieldFresh (block : Block) (todo : List Block) : Value → Bool
+  | .pointer target _ => target != block && !todo.contains target
+  | _ => true
+
+/-- `fieldFresh` on a pointer field: the field names neither the block nor a queued block. -/
+theorem fieldFresh_pointer {block target : Block} {todo : List Block} {offset : Offset} :
+    fieldFresh block todo (.pointer target offset) = true ↔ target ≠ block ∧ target ∉ todo := by
+  simp [fieldFresh]
+
+/--
+`FieldDrops block index count memory todo later laterTodo`: `dec` on the `count` object fields
+of the constructor at `block` from field `index` on, in order, each read as the 8-byte word at
+byte `8 + 8 * index` of the memory left by the previous one, and each `fieldFresh` for the
+worklist it runs with (the worklist condition).
+-/
+inductive FieldDrops (block : Block) :
+    Nat → Nat → Memory.State → List Block → Memory.State → List Block → Prop
+  | done {index : Nat} {memory : Memory.State} {todo : List Block} :
+      FieldDrops block index 0 memory todo memory todo
+  | next {index count : Nat} {memory middle later : Memory.State}
+      {todo middleTodo laterTodo : List Block} {field : Value}
+      (read : memory.load .int64 block (Int.ofNat (8 + 8 * index)) = some field)
+      (fresh : fieldFresh block todo field = true)
+      (drop : FieldDrop memory todo field middle middleTodo)
+      (rest : FieldDrops block (index + 1) count middle middleTodo later laterTodo) :
+      FieldDrops block index (count + 1) memory todo later laterTodo
+
+/--
+`lean_del_core` of Lean 4.35 `object.cpp` on a constructor block (`m_tag ≤ LeanMaxCtorTag`,
+which is 243 in `lean.h`, `RuntimeLimits.lean64.maxCtorTag`), with the worklist `todo`: `dec`
+on each of its `m_other` object fields in order, then `lean_free_small_object`, which frees the
+block.  The field count `objectFields` is the value of the 8-bit `m_other` field, which
+`otherFit` (below `UInt32.size`) singles out among the numbers that `UInt32.ofNat` sends to the
+value read, so that the rule is functional (`RefCountRuntimeLayer.ColdRelease.functional`).  The
+block is freed by CompCert's `free` (`Memory.State.mallocFree`, `extcall_free_sem`): it reads the
+size word at byte `-8` that `malloc` stored, below the header, which the `set_next` links do not
+write.  Objects of the other kinds (closures, arrays, strings, big numbers,
+thunks, references, tasks, promises at tag 244, external objects) have no rule.
+-/
+inductive ConstructorRelease (memory : Memory.State) (block : Block) (todo : List Block) :
+    Memory.State → List Block → Prop
+  | intro {tag objectFields : Nat} {dropped finalMemory : Memory.State}
+      {laterTodo : List Block}
+      (tagRead :
+        Memory.dereference ProjectionHeaderClight.signedIntType memory block
+          Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
+          (.int (UInt32.ofNat tag)))
+      (tagFit : tag ≤ RuntimeLimits.lean64.maxCtorTag)
+      (otherRead :
+        Memory.dereference ProjectionHeaderClight.signedIntType memory block
+          Layout.packedHeaderOffset (.bits .i32 .unsigned 16 8)
+          (.int (UInt32.ofNat objectFields)))
+      (otherFit : objectFields < UInt32.size)
+      (drops : FieldDrops block 0 objectFields memory todo dropped laterTodo)
+      (freed : dropped.mallocFree block = some finalMemory) :
+      ConstructorRelease memory block todo finalMemory laterTodo
+
+/--
+The deletion loop of `lean_dec_ref_cold`: `lean_del_core` on the most recent block of the
+worklist with the rest of the worklist, until the worklist is empty.
+
+The rules do not write the worklist links. Under the worklist condition of `FieldDrops` (no
+field names the block being freed or a block on the worklist, whose headers hold a link in the
+C) every run of the C loop, which writes them (`LinkedCascade`), is a run of `Cascade`
+(`LinkedCascade.simulate`).
+-/
+inductive Cascade : Memory.State → List Block → Memory.State → Prop
+  | done {memory : Memory.State} : Cascade memory [] memory
+  | next {memory middle finalMemory : Memory.State} {block : Block}
+      {todo laterTodo : List Block}
+      (release : ConstructorRelease memory block todo middle laterTodo)
+      (rest : Cascade middle laterTodo finalMemory) :
+      Cascade memory (block :: todo) finalMemory
+
+/--
+The memory effect of `lean_dec_ref_cold(o)` of Lean 4.35 `object.cpp` on the object at
+`block`, whose count is `rc`:
+
+* `retained`: `RcModel.decRefCold rc = some rc`, the count is never freed
+  (`lean_is_never_freed`) and the C returns without writing;
+* `counted`: the thread-shared count moves to `rc' ≠ rc` (`atomic_fetch_add`) and the object
+  is kept;
+* `released`: `RcModel.decRefCold rc = none` (a count of 1, or a thread-shared count of
+  `-1`), and the deletion loop runs from the worklist `[block]` (`Cascade`), freeing every
+  constructor whose count reaches zero.  Every field drop satisfies the worklist condition
+  `fieldFresh`, which fails on the undercounted heap of the module docstring.
+
+The count write of the `-1` case and the worklist links land in blocks that the loop frees and
+are not written. Every run of the C that writes them (`LinkedColdRelease`) is a run of this rule
+whose final memory differs only in header bytes 0..5 of blocks without permission
+(`LinkedColdRelease.coldRelease`), and from a memory that satisfies `LinkReady` over a set of
+object blocks every run of this rule on a block of the set is such a run of the C
+(`ColdRelease.linked`).
+-/
+inductive ColdRelease (memory : Memory.State) (block : Block) :
+    Memory.State → Prop
+  | retained
+      {rc : Int32}
+      (count : DecRef.CountAt memory block Offset.zero rc)
+      (cold : RcModel.decRefCold rc = some rc) :
+      ColdRelease memory block memory
+  | counted
+      {rc rc' : Int32}
+      {finalMemory : Memory.State}
+      (count : DecRef.CountAt memory block Offset.zero rc)
+      (cold : RcModel.decRefCold rc = some rc')
+      (changed : rc' ≠ rc)
+      (store :
+        memory.store .int32 block 0 (.int rc'.toUInt32) = some finalMemory) :
+      ColdRelease memory block finalMemory
+  | released
+      {rc : Int32}
+      {finalMemory : Memory.State}
+      (count : DecRef.CountAt memory block Offset.zero rc)
+      (cold : RcModel.decRefCold rc = none)
+      (cascade : Cascade memory [block] finalMemory) :
+      ColdRelease memory block finalMemory
+
+/--
+The memory effect of `lean_free_object(o)` of Lean 4.35 `object.cpp` on a constructor at `block`,
+which `lean_del_object(o)` (`lean.h:591-595`) calls on an object that is not a scalar: the tag
+`m_tag` at bits 24..31 of the header word at byte 4 is at most `LeanMaxCtorTag` (243,
+`RuntimeLimits.lean64.maxCtorTag`), and CompCert's `free` (`Memory.State.mallocFree`,
+`extcall_free_sem`) frees the block with the size word that `malloc` stored at byte `-8`, without
+reading a field.
+
+For every tag outside 245..250 the machine code of `lean_free_object` in the 4.35 `libleanrt.a`
+(offset `3b0`) tail-calls `mi_free(o)`, which is
+`lean_free_small_object` (`lean.h:576-584`), the release of the whole allocation. Objects of the
+other kinds (promises at tag 244, closures, arrays, scalar arrays, strings, big numbers, thunks,
+tasks, references, external objects) have no rule.
+-/
+inductive ConstructorFree (memory : Memory.State) (block : Block) : Memory.State → Prop
+  | intro {tag : Nat} {finalMemory : Memory.State}
+      (tagRead :
+        Memory.dereference ProjectionHeaderClight.signedIntType memory block
+          Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
+          (.int (UInt32.ofNat tag)))
+      (tagFit : tag ≤ RuntimeLimits.lean64.maxCtorTag)
+      (freed : memory.mallocFree block = some finalMemory) :
+      ConstructorFree memory block finalMemory
+
+end LeanCodegen.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer
+
+namespace LeanCodegen.CompCert.V318.Concrete.Runtime.DecRefRuntimeLayer
+
+open LeanCodegen.CompCert.V318
+open LeanCodegen.CompCert.V318.Concrete
+open LeanCodegen.EmitC
+open LeanCodegen.Runtime
+
+/--
+The memory effect of `lean_dec_ref(o)` (`lean.h:721-727` of Lean 4.35) on the
+object at `block`, whose `m_rc` field holds `rc`:
+
+* `decrement`: `rc > 1`, stated `¬ rc ≤ 1` (`Release.decrement_of_lt` is the rule with
+  `1 < rc`), and `o->m_rc--` stores `rc - 1`;
+* `cold`: `rc ≤ 1` and `rc ≠ 0`, and `lean_dec_ref_cold(o)` runs, with the
+  effect `RefCountRuntimeLayer.ColdRelease`;
+* `persistent`: `rc = 0` (a persistent object), and the body does nothing.
+-/
+inductive Release (memory : Memory.State) (block : Block) :
+    Memory.State → Prop
+  | decrement
+      {rc : Int32}
+      {finalMemory : Memory.State}
+      (count : DecRef.CountAt memory block Offset.zero rc)
+      (above : ¬ rc ≤ 1)
+      (store :
+        memory.store .int32 block 0 (.int (rc - 1).toUInt32) =
+          some finalMemory) :
+      Release memory block finalMemory
+  | cold
+      {rc : Int32}
+      {finalMemory : Memory.State}
+      (count : DecRef.CountAt memory block Offset.zero rc)
+      (notAbove : ¬ 1 < rc)
+      (nonzero : rc ≠ 0)
+      (release : RefCountRuntimeLayer.ColdRelease memory block finalMemory) :
+      Release memory block finalMemory
+  | persistent
+      (count : DecRef.CountAt memory block Offset.zero 0) :
+      Release memory block memory
+
+/--
+The constructor `Release.decrement` stated with the hypothesis `1 < rc`
+(`Int32.not_le`): `o->m_rc--` stores `rc - 1`. The constructor states `¬ rc ≤ 1` for the reason
+of `RefCountRuntimeLayer.FieldDrop.shared_of_lt`: the induction scheme of
+`RefCountRuntimeLayer.Call`, which nests `Release`, is computed in the Rocq import by reducing
+the equations among the constructor hypotheses, and the reduction of `1 < rc` there does not end.
+-/
+theorem Release.decrement_of_lt {memory : Memory.State} {block : Block} {rc : Int32}
+    {finalMemory : Memory.State}
+    (count : DecRef.CountAt memory block Offset.zero rc)
+    (above : 1 < rc)
+    (store :
+      memory.store .int32 block 0 (.int (rc - 1).toUInt32) =
+        some finalMemory) :
+    Release memory block finalMemory :=
+  .decrement count (Int32.not_le.mpr above) store
+
+/--
+`lean_dec_ref` on an object whose `m_rc` field holds a count `rc` that a drop keeps
+(`RcModel.decRef rc = some rc'`): when `rc' = rc` (the persistent count 0, or a count that
+`lean_dec_ref_cold` keeps) it leaves the memory unchanged, and otherwise it stores `rc'` (`rc - 1`
+above 1, the incremented thread-shared count in `lean_dec_ref_cold`).
+-/
+theorem Release.of_decRef {memory finalMemory : Memory.State} {block : Block} {rc rc' : Int32}
+    (count : DecRef.CountAt memory block Offset.zero rc)
+    (dropped : RcModel.decRef rc = some rc')
+    (effect :
+      (rc' = rc ∧ finalMemory = memory) ∨
+        (rc' ≠ rc ∧ memory.store .int32 block 0 (.int rc'.toUInt32) = some finalMemory)) :
+    Release memory block finalMemory := by
+  by_cases above : 1 < rc
+  · rw [RcModel.decRef_of_one_lt above, Option.some.injEq] at dropped
+    subst dropped
+    rcases effect with ⟨same, -⟩ | ⟨-, stored⟩
+    · have values := congrArg Int32.toInt same
+      rw [RcModel.toInt_sub_one above] at values
+      omega
+    · exact .decrement_of_lt count above stored
+  · by_cases zero : rc = 0
+    · subst zero
+      rw [RcModel.decRef_zero, Option.some.injEq] at dropped
+      subst dropped
+      rcases effect with ⟨-, rfl⟩ | ⟨different, -⟩
+      · exact .persistent count
+      · exact absurd rfl different
+    · have cold : RcModel.decRefCold rc = some rc' := by
+        have nonzeroBool : (rc != 0) = true := bne_iff_ne.mpr zero
+        simpa only [RcModel.decRef, GT.gt, above, nonzeroBool, ↓reduceIte] using dropped
+      rcases effect with ⟨rfl, rfl⟩ | ⟨different, stored⟩
+      · exact .cold count above zero (.retained count cold)
+      · exact .cold count above zero (.counted count cold different stored)
+
+/--
+`lean_dec_ref` on an object whose writable `m_rc` field holds a count `rc` that a drop keeps
+(`RcModel.decRef rc = some rc'`) has an effect (`Release.of_decRef`): the store of `rc'`, or no
+write when `rc' = rc`.
+-/
+theorem exists_release_of_decRef {memory : Memory.State} {block : Block} {rc rc' : Int32}
+    (count : DecRef.CountAt memory block Offset.zero rc)
+    (writable : memory.validAccess .int32 block 0 .writable = true)
+    (dropped : RcModel.decRef rc = some rc') :
+    ∃ finalMemory,
+      Release memory block finalMemory ∧
+        (memory.store .int32 block 0 (.int rc'.toUInt32) = some finalMemory ∨
+          (rc' = rc ∧ finalMemory = memory)) := by
+  by_cases same : rc' = rc
+  · exact ⟨memory, .of_decRef count dropped (.inl ⟨same, rfl⟩), .inr ⟨same, rfl⟩⟩
+  · obtain ⟨finalMemory, stored⟩ := DecRef.store_some (.int rc'.toUInt32) writable
+    exact ⟨finalMemory, .of_decRef count dropped (.inr ⟨same, stored⟩), .inl stored⟩
+
+end LeanCodegen.CompCert.V318.Concrete.Runtime.DecRefRuntimeLayer
+
+namespace LeanCodegen.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer
+
+open LeanCodegen.CompCert.V318
+open LeanCodegen.CompCert.V318.Concrete
+open LeanCodegen.EmitC
+open LeanCodegen.Runtime
+
+/-- Concrete reference-count calls contributed by this runtime layer. -/
+inductive Call (base : Runtime.Interface) :
+    Clight.ExternalFunction → List Value → Memory.State →
+      base.Trace → Value → Memory.State → Prop
+  | taggedInc
+      {memory : Memory.State}
+      {word : UInt64}
+      (odd : word % 2 = 1) :
+      Call base (unaryExternal LP64ClightContext.context "lean_inc")
+        [.long word] memory base.emptyTrace .undefined memory
+  | taggedIncN
+      {memory : Memory.State}
+      {word amount : UInt64}
+      (odd : word % 2 = 1) :
+      Call base (countedExternal LP64ClightContext.context "lean_inc_n")
+        [.long word, .long amount] memory base.emptyTrace .undefined memory
+  | heapInc
+      {external : Clight.ExternalFunction}
+      {memory finalMemory : Memory.State}
+      {block : Block}
+      (external_eq :
+        external = unaryExternal LP64ClightContext.context "lean_inc" ∨
+          external = unaryExternal LP64ClightContext.context "lean_inc_ref")
+      (increment : IncrementMemory memory block 1 finalMemory) :
+      Call base external [.pointer block Offset.zero] memory base.emptyTrace
+        .undefined finalMemory
+  | heapIncN
+      {external : Clight.ExternalFunction}
+      {memory finalMemory : Memory.State}
+      {block : Block}
+      {amount : UInt64}
+      (external_eq :
+        external = countedExternal LP64ClightContext.context "lean_inc_n" ∨
+          external =
+            countedExternal LP64ClightContext.context "lean_inc_ref_n")
+      (increment : IncrementMemory memory block amount.toUSize finalMemory) :
+      Call base external [.pointer block Offset.zero, .long amount] memory
+        base.emptyTrace .undefined finalMemory
+  | decRefCold
+      {memory finalMemory : Memory.State}
+      {block : Block}
+      (release : ColdRelease memory block finalMemory) :
+      Call base (unaryExternal LP64ClightContext.context "lean_dec_ref_cold")
+        [.pointer block Offset.zero] memory base.emptyTrace .undefined
+        finalMemory
+  /-- `lean_del_object` on a tagged scalar word (`lean_is_scalar`, `lean.h:348`) does nothing
+  (`lean.h:591-595`). -/
+  | taggedDel
+      {memory : Memory.State}
+      {word : UInt64}
+      (odd : word % 2 = 1) :
+      Call base (unaryExternal LP64ClightContext.context "lean_del_object")
+        [.long word] memory base.emptyTrace .undefined memory
+  /-- `lean_del_object` on a constructor is `lean_free_object` (`ConstructorFree`). -/
+  | heapDel
+      {memory finalMemory : Memory.State}
+      {block : Block}
+      (free : ConstructorFree memory block finalMemory) :
+      Call base (unaryExternal LP64ClightContext.context "lean_del_object")
+        [.pointer block Offset.zero] memory base.emptyTrace .undefined
+        finalMemory
+  /-- `lean_dec` on a tagged scalar word (`lean_is_scalar`, `lean.h:348`) does nothing
+  (`lean.h:730`). -/
+  | taggedDec
+      {memory : Memory.State}
+      {word : UInt64}
+      (odd : word % 2 = 1) :
+      Call base (unaryExternal LP64ClightContext.context "lean_dec")
+        [.long word] memory base.emptyTrace .undefined memory
+  /-- `lean_dec` and `lean_dec_ref` on an object have the effect of `lean_dec_ref`
+  (`DecRefRuntimeLayer.Release`, `lean.h:721-727,730`). -/
+  | heapDec
+      {external : Clight.ExternalFunction}
+      {memory finalMemory : Memory.State}
+      {block : Block}
+      (external_eq :
+        external = unaryExternal LP64ClightContext.context "lean_dec" ∨
+          external = unaryExternal LP64ClightContext.context "lean_dec_ref")
+      (release : DecRefRuntimeLayer.Release memory block finalMemory) :
+      Call base external [.pointer block Offset.zero] memory base.emptyTrace
+        .undefined finalMemory
+
+/-- Extend a runtime interface with the reference-count calls. -/
+def extend (base : Runtime.Interface) : Runtime.Interface where
+  Trace := base.Trace
+  emptyTrace := base.emptyTrace
+  externalCall :=
+    fun external arguments memory trace result finalMemory =>
+      base.externalCall external arguments memory trace result finalMemory ∨
+        Call base external arguments memory trace result finalMemory
+
+/--
+Every reference-count rule, read at the trace type of `runtime`, is an
+external call of `runtime`.
+-/
+structure Includes (runtime : Runtime.Interface) : Prop where
+  call :
+    ∀ {external : Clight.ExternalFunction}
+      {arguments : List Value}
+      {memory : Memory.State}
+      {trace : runtime.Trace}
+      {result : Value}
+      {finalMemory : Memory.State},
+      Call runtime external arguments memory trace result finalMemory →
+        runtime.externalCall external arguments memory trace result finalMemory
+
+/-- The extended interface includes the reference-count rules. -/
+theorem includes_extend (base : Runtime.Interface) :
+    Includes (extend base) := by
+  constructor
+  intro external arguments memory trace result finalMemory call
+  cases call with
+  | taggedInc odd => exact Or.inr (.taggedInc odd)
+  | taggedIncN odd => exact Or.inr (.taggedIncN odd)
+  | heapInc external_eq increment => exact Or.inr (.heapInc external_eq increment)
+  | heapIncN external_eq increment =>
+      exact Or.inr (.heapIncN external_eq increment)
+  | decRefCold release => exact Or.inr (.decRefCold release)
+  | taggedDel odd => exact Or.inr (.taggedDel odd)
+  | heapDel free => exact Or.inr (.heapDel free)
+  | taggedDec odd => exact Or.inr (.taggedDec odd)
+  | heapDec external_eq release => exact Or.inr (.heapDec external_eq release)
+
+/-- Adding further rules to a runtime keeps the reference-count rules. -/
+theorem Includes.lift
+    {runtime : Runtime.Interface}
+    (includes : Includes runtime)
+    (added :
+      Clight.ExternalFunction → List Value → Memory.State →
+        runtime.Trace → Value → Memory.State → Prop) :
+    Includes (externalUnion runtime added) := by
+  constructor
+  intro external arguments memory trace result finalMemory call
+  cases call with
+  | taggedInc odd => exact Or.inl (includes.call (.taggedInc odd))
+  | taggedIncN odd => exact Or.inl (includes.call (.taggedIncN odd))
+  | heapInc external_eq increment =>
+      exact Or.inl (includes.call (.heapInc external_eq increment))
+  | heapIncN external_eq increment =>
+      exact Or.inl (includes.call (.heapIncN external_eq increment))
+  | decRefCold release => exact Or.inl (includes.call (.decRefCold release))
+  | taggedDel odd => exact Or.inl (includes.call (.taggedDel odd))
+  | heapDel free => exact Or.inl (includes.call (.heapDel free))
+  | taggedDec odd => exact Or.inl (includes.call (.taggedDec odd))
+  | heapDec external_eq release =>
+      exact Or.inl (includes.call (.heapDec external_eq release))
+
+/--
+Extending a runtime that already includes the reference-count rules gives
+back the same runtime.
+-/
+theorem extend_eq_of_includes
+    {runtime : Runtime.Interface}
+    (includes : Includes runtime) :
+    extend runtime = runtime :=
+  externalUnion_eq_of_included (added := Call runtime) includes.call
+
+/-! ## Inhabitation: every rule has a transition on a related memory -/
+
+/--
+An increment by `n` of a count `rc` stored in a writable `m_rc` field has a
+memory effect.
+-/
+theorem exists_incrementMemory {memory : Memory.State} {block : Block}
+    {n : USize} {rc : Int32}
+    (count : DecRef.CountAt memory block Offset.zero rc)
+    (writable : memory.validAccess .int32 block 0 .writable = true) :
+    ∃ finalMemory, IncrementMemory memory block n finalMemory := by
+  obtain ⟨finalMemory, stored⟩ :=
+    DecRef.store_some (.int (RcModel.incRefN rc n).toUInt32) writable
+  exact ⟨finalMemory, rc, count, Or.inl stored⟩
+
+/-- `lean_dec` on a tagged scalar word has a transition, leaving memory unchanged. -/
+theorem exists_taggedDec_transition (base : Runtime.Interface)
+    (memory : Memory.State) {word : UInt64} (odd : word % 2 = 1) :
+    ∃ result finalMemory,
+      Call base (unaryExternal LP64ClightContext.context "lean_dec")
+        [.long word] memory base.emptyTrace result finalMemory :=
+  ⟨_, _, .taggedDec odd⟩
+
+/--
+`lean_dec` and `lean_dec_ref` on an object whose `m_rc` field holds a count `rc` and is writable
+have a transition when, for a nonzero count of at most 1, `lean_dec_ref_cold` has one (`cold`):
+above 1 the store of `rc - 1`, at 0 none.
+-/
+theorem exists_heapDec_transition (base : Runtime.Interface)
+    {external : Clight.ExternalFunction}
+    (external_eq :
+      external = unaryExternal LP64ClightContext.context "lean_dec" ∨
+        external = unaryExternal LP64ClightContext.context "lean_dec_ref")
+    {memory : Memory.State} {block : Block} {rc : Int32}
+    (count : DecRef.CountAt memory block Offset.zero rc)
+    (writable : memory.validAccess .int32 block 0 .writable = true)
+    (cold : ¬ 1 < rc → rc ≠ 0 → ∃ finalMemory, ColdRelease memory block finalMemory) :
+    ∃ finalMemory,
+      Call base external [.pointer block Offset.zero] memory base.emptyTrace
+        .undefined finalMemory := by
+  cases dropped : RcModel.decRef rc with
+  | some rc' =>
+      obtain ⟨finalMemory, release, -⟩ :=
+        DecRefRuntimeLayer.exists_release_of_decRef count writable dropped
+      exact ⟨finalMemory, .heapDec external_eq release⟩
+  | none =>
+      have above : ¬ 1 < rc := fun above =>
+        nomatch dropped.symm.trans (RcModel.decRef_of_one_lt above)
+      have zero : rc ≠ 0 := by
+        rintro rfl
+        exact nomatch dropped.symm.trans RcModel.decRef_zero
+      obtain ⟨finalMemory, release⟩ := cold above zero
+      exact ⟨finalMemory, .heapDec external_eq (.cold count above zero release)⟩
+
+/--
+`dec` on object fields that are all tagged scalar words skips each of them: from field `index`
+on, `count` such fields leave memory and the worklist as they are.
+-/
+theorem FieldDrops.of_tagged {block : Block} {memory : Memory.State} {todo : List Block} :
+    ∀ {index count : Nat},
+      (∀ offset, offset < count →
+        ∃ word : UInt64,
+          memory.load .int64 block (Int.ofNat (8 + 8 * (index + offset))) =
+              some (.long word) ∧
+            word % 2 = 1) →
+      FieldDrops block index count memory todo memory todo
+  | _, 0, _ => .done
+  | index, count + 1, tagged => by
+      obtain ⟨word, read, odd⟩ := tagged 0 (Nat.succ_pos count)
+      exact
+        .next read rfl (.scalar odd)
+          (FieldDrops.of_tagged (index := index + 1) (count := count) (fun offset below => by
+            obtain ⟨word, read, odd⟩ := tagged (offset + 1) (Nat.succ_lt_succ below)
+            exact ⟨word, by rw [← read, Nat.add_assoc, Nat.add_comm 1 offset], odd⟩))
+
+/--
+`dec` on a heap field follows `RcModel.decRef`, the drop of `tests/elab/rc_model.lean`: it pushes
+the block onto the worklist exactly when `RcModel.decRef rc = none`, and otherwise leaves the
+worklist as it was and the field holding the count `RcModel.decRef` returns.
+-/
+theorem FieldDrop.decRef {memory later : Memory.State} {todo laterTodo : List Block}
+    {block : Block} {rc : Int32}
+    (count : DecRef.CountAt memory block Offset.zero rc)
+    (drop : FieldDrop memory todo (.pointer block Offset.zero) later laterTodo) :
+    (RcModel.decRef rc = none ∧ laterTodo = block :: todo) ∨
+      ∃ rc', RcModel.decRef rc = some rc' ∧ laterTodo = todo ∧
+        DecRef.CountAt later block Offset.zero rc' := by
+  cases drop with
+  | shared read above store =>
+      cases DecRef.CountAt.unique count read
+      exact .inr ⟨rc - 1, RcModel.decRef_of_one_lt (Int32.not_le.mp above), rfl,
+        DecRef.CountAt.of_store store⟩
+  | last read =>
+      cases DecRef.CountAt.unique count read
+      exact .inl ⟨RcModel.decRef_one, rfl⟩
+  | neverFreed read notAbove notOne frozen =>
+      cases DecRef.CountAt.unique count read
+      refine .inr ⟨rc, ?_, rfl, count⟩
+      by_cases zero : rc = 0
+      · subst zero
+        decide
+      · simp only [RcModel.decRef, RcModel.decRefCold_eq, GT.gt, notAbove, bne_iff_ne, ne_eq,
+          zero, notOne, frozen, not_false_eq_true, ↓reduceIte]
+  | threaded read notAbove notOne live store =>
+      cases DecRef.CountAt.unique count read
+      by_cases minus : rc = -1
+      · subst minus
+        exact .inl ⟨RcModel.decRef_neg_one, ite_eq_left rfl⟩
+      · have zero : rc ≠ 0 := by
+          rintro rfl
+          exact absurd live (by decide)
+        have notFrozen : ¬ rc.toUInt32 ≤ RcModel.LEAN_RC_STICKY_DROP.toUInt32 :=
+          fun frozen => absurd live (UInt32.not_lt.mpr frozen)
+        refine .inr ⟨rc + 1, ?_, ite_eq_right minus, DecRef.CountAt.of_store store⟩
+        simp only [RcModel.decRef, RcModel.decRefCold_eq, GT.gt, notAbove, bne_iff_ne, ne_eq,
+          zero, notOne, notFrozen, minus, not_false_eq_true, ↓reduceIte]
+
+/-! ## An executable form of the cold release
+
+`coldRelease?` computes one transition of `ColdRelease` on a concrete memory, following the
+rules in order; `coldRelease?_sound` shows that what it returns is a transition. It also returns
+the blocks the deletion loop frees, in the order of the loop.
+-/
+
+/-- The count in the `m_rc` field of the object at `block`, as `DecRef.CountAt` reads it. -/
+def countAt? (memory : Memory.State) (block : Block) : Option Int32 :=
+  match memory.load .int32 block (Int.ofNat Offset.zero.toNat) with
+  | some (.int word) => some word.toInt32
+  | _ => none
+
+/-- A count that `countAt?` reads is the count `DecRef.CountAt` reads at offset 0. -/
+theorem countAt?_sound {memory : Memory.State} {block : Block} {rc : Int32}
+    (read : countAt? memory block = some rc) : DecRef.CountAt memory block Offset.zero rc := by
+  unfold countAt? at read
+  split at read
+  · rename_i word load
+    cases read
+    exact load
+  · cases read
+
+/-- `dec` on the field word `field` with the worklist `todo`, by the cases of `FieldDrop`. -/
+def fieldDrop? (memory : Memory.State) (todo : List Block) :
+    Value → Option (Memory.State × List Block)
+  | .long word => if word % 2 = 1 then some (memory, todo) else none
+  | .pointer block offset =>
+      if offset = Offset.zero then
+        match countAt? memory block with
+        | none => none
+        | some rc =>
+            if 1 < rc then
+              (memory.store .int32 block 0 (.int (rc - 1).toUInt32)).map fun later =>
+                (later, todo)
+            else if rc = 1 then some (memory, block :: todo)
+            else if rc.toUInt32 ≤ RcModel.LEAN_RC_STICKY_DROP.toUInt32 then some (memory, todo)
+            else
+              (memory.store .int32 block 0 (.int (rc + 1).toUInt32)).map fun later =>
+                (later, if rc = -1 then block :: todo else todo)
+      else none
+  | _ => none
+
+/-- What `fieldDrop?` returns is a `FieldDrop` step. -/
+theorem fieldDrop?_sound {memory later : Memory.State} {todo laterTodo : List Block}
+    {field : Value}
+    (run : fieldDrop? memory todo field = some (later, laterTodo)) :
+    FieldDrop memory todo field later laterTodo := by
+  unfold fieldDrop? at run
+  split at run
+  · rename_i word
+    split at run
+    · rename_i odd
+      cases run
+      exact .scalar odd
+    · cases run
+  · rename_i block offset
+    split at run
+    · rename_i zero
+      subst zero
+      split at run
+      · cases run
+      · rename_i rc read
+        have count := countAt?_sound read
+        split at run
+        · rename_i above
+          cases stored : memory.store .int32 block 0 (.int (rc - 1).toUInt32) with
+          | none => rw [stored] at run; cases run
+          | some stored' =>
+              rw [stored] at run
+              cases run
+              exact .shared_of_lt count above stored
+        · rename_i notAbove
+          split at run
+          · rename_i one
+            subst one
+            cases run
+            exact .last count
+          · rename_i notOne
+            split at run
+            · rename_i frozen
+              cases run
+              exact .neverFreed count notAbove notOne frozen
+            · rename_i live
+              cases stored : memory.store .int32 block 0 (.int (rc + 1).toUInt32) with
+              | none => rw [stored] at run; cases run
+              | some stored' =>
+                  rw [stored] at run
+                  cases run
+                  exact .threaded count notAbove notOne (UInt32.not_le.mp live) stored
+    · cases run
+  · cases run
+
+/-- `dec` on `count` object fields of the block from field `index` on, as in `FieldDrops`,
+failing on a field that is not `fieldFresh`. -/
+def fieldDrops? (block : Block) :
+    Nat → Nat → Memory.State → List Block → Option (Memory.State × List Block)
+  | _, 0, memory, todo => some (memory, todo)
+  | index, count + 1, memory, todo =>
+      match memory.load .int64 block (Int.ofNat (8 + 8 * index)) with
+      | none => none
+      | some field =>
+          if fieldFresh block todo field then
+            match fieldDrop? memory todo field with
+            | none => none
+            | some (middle, middleTodo) => fieldDrops? block (index + 1) count middle middleTodo
+          else none
+
+/-- What `fieldDrops?` returns is a `FieldDrops` run. -/
+theorem fieldDrops?_sound {block : Block} :
+    ∀ {index count : Nat} {memory later : Memory.State} {todo laterTodo : List Block},
+      fieldDrops? block index count memory todo = some (later, laterTodo) →
+        FieldDrops block index count memory todo later laterTodo
+  | _, 0, _, _, _, _, run => by
+      unfold fieldDrops? at run
+      cases run
+      exact .done
+  | index, count + 1, memory, later, todo, laterTodo, run => by
+      unfold fieldDrops? at run
+      split at run
+      · cases run
+      · rename_i field read
+        split at run
+        · rename_i fresh
+          split at run
+          · cases run
+          · rename_i middle middleTodo drop
+            exact .next read fresh (fieldDrop?_sound drop) (fieldDrops?_sound run)
+        · cases run
+
+/-- The 8-bit or 16-bit field of the packed header word at `position`, as `lean_del_core`
+reads it. -/
+def headerField? (memory : Memory.State) (block : Block) (position width : Nat) : Option Nat :=
+  match Memory.dereferenceLocation ProjectionHeaderClight.signedIntType memory block
+      Layout.packedHeaderOffset (.bits .i32 .unsigned position width) with
+  | some (.int word) => some word.toNat
+  | _ => none
+
+/-- A header field that `headerField?` reads is the value the `Memory.dereference` of that
+bit field gives. -/
+theorem headerField?_sound {memory : Memory.State} {block : Block} {position width value : Nat}
+    (read : headerField? memory block position width = some value) :
+    Memory.dereference ProjectionHeaderClight.signedIntType memory block
+      Layout.packedHeaderOffset (.bits .i32 .unsigned position width)
+      (.int (UInt32.ofNat value)) := by
+  unfold headerField? at read
+  split at read
+  · rename_i word load
+    cases read
+    unfold Memory.dereference
+    rw [load, UInt32.ofNat_toNat]
+  · cases read
+
+/-- A header field that `headerField?` reads is below `UInt32.size`. -/
+theorem headerField?_lt {memory : Memory.State} {block : Block} {position width value : Nat}
+    (read : headerField? memory block position width = some value) : value < UInt32.size := by
+  unfold headerField? at read
+  split at read
+  · rename_i word _
+    cases read
+    exact word.toNat_lt_size
+  · cases read
+
+/-- `lean_del_core` on the constructor at `block`, as in `ConstructorRelease`. -/
+def constructorRelease? (memory : Memory.State) (block : Block) (todo : List Block) :
+    Option (Memory.State × List Block) :=
+  match headerField? memory block 24 8, headerField? memory block 16 8 with
+  | some tag, some objectFields =>
+      if tag ≤ RuntimeLimits.lean64.maxCtorTag then
+        match fieldDrops? block 0 objectFields memory todo with
+        | none => none
+        | some (dropped, laterTodo) =>
+            (dropped.mallocFree block).map fun finalMemory => (finalMemory, laterTodo)
+      else none
+  | _, _ => none
+
+/-- What `constructorRelease?` returns is a `ConstructorRelease` step. -/
+theorem constructorRelease?_sound {memory finalMemory : Memory.State} {block : Block}
+    {todo laterTodo : List Block}
+    (run : constructorRelease? memory block todo = some (finalMemory, laterTodo)) :
+    ConstructorRelease memory block todo finalMemory laterTodo := by
+  unfold constructorRelease? at run
+  split at run
+  · rename_i tag objectFields tagRead otherRead
+    split at run
+    · rename_i tagFit
+      split at run
+      · cases run
+      · rename_i dropped middleTodo drops
+        cases freed : dropped.mallocFree block with
+        | none => rw [freed] at run; cases run
+        | some freed' =>
+            rw [freed] at run
+            cases run
+            exact .intro (headerField?_sound tagRead) tagFit (headerField?_sound otherRead)
+              (headerField?_lt otherRead) (fieldDrops?_sound drops) freed
+    · cases run
+  · cases run
+
+/--
+The deletion loop from the worklist `todo`, with at most `fuel` iterations: the final memory and
+the blocks freed, in the order the loop frees them.
+-/
+def cascade? : Nat → Memory.State → List Block → Option (Memory.State × List Block)
+  | _, memory, [] => some (memory, [])
+  | 0, _, _ :: _ => none
+  | fuel + 1, memory, block :: todo =>
+      match constructorRelease? memory block todo with
+      | none => none
+      | some (middle, laterTodo) =>
+          (cascade? fuel middle laterTodo).map fun (finalMemory, freed) =>
+            (finalMemory, block :: freed)
+
+/-- The final memory that `cascade?` returns is the end of a `Cascade` run from `todo`. -/
+theorem cascade?_sound :
+    ∀ {fuel : Nat} {memory finalMemory : Memory.State} {todo freed : List Block},
+      cascade? fuel memory todo = some (finalMemory, freed) → Cascade memory todo finalMemory
+  | _, _, _, [], _, run => by
+      unfold cascade? at run
+      cases run
+      exact .done
+  | 0, _, _, _ :: _, _, run => by
+      unfold cascade? at run
+      cases run
+  | fuel + 1, memory, finalMemory, block :: todo, freed, run => by
+      unfold cascade? at run
+      split at run
+      · cases run
+      · rename_i middle laterTodo release
+        cases rest : cascade? fuel middle laterTodo with
+        | none => rw [rest] at run; cases run
+        | some result =>
+            rw [rest] at run
+            cases run
+            exact .next (constructorRelease?_sound release) (cascade?_sound rest)
+
+/--
+`lean_dec_ref_cold` on the object at `block`, as in `ColdRelease`, with at most `fuel`
+iterations of the deletion loop: the final memory and the blocks freed, in order.
+-/
+def coldRelease? (fuel : Nat) (memory : Memory.State) (block : Block) :
+    Option (Memory.State × List Block) :=
+  match countAt? memory block with
+  | none => none
+  | some rc =>
+      match RcModel.decRefCold rc with
+      | some rc' =>
+          if rc' = rc then some (memory, [])
+          else
+            (memory.store .int32 block 0 (.int rc'.toUInt32)).map fun finalMemory =>
+              (finalMemory, [])
+      | none => cascade? fuel memory [block]
+
+/-- What `coldRelease?` returns is a `ColdRelease` transition. -/
+theorem coldRelease?_sound {fuel : Nat} {memory finalMemory : Memory.State} {block : Block}
+    {freed : List Block}
+    (run : coldRelease? fuel memory block = some (finalMemory, freed)) :
+    ColdRelease memory block finalMemory := by
+  unfold coldRelease? at run
+  split at run
+  · cases run
+  · rename_i rc read
+    have count := countAt?_sound read
+    split at run
+    · rename_i rc' cold
+      split at run
+      · rename_i same
+        subst same
+        cases run
+        exact .retained count cold
+      · rename_i changed
+        cases stored : memory.store .int32 block 0 (.int rc'.toUInt32) with
+        | none => rw [stored] at run; cases run
+        | some stored' =>
+            rw [stored] at run
+            cases run
+            exact .counted count cold changed stored
+    · rename_i cold
+      exact .released count cold (cascade?_sound run)
+
+end LeanCodegen.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer
+
+/- Realized here, once, for the modules that use them (each would otherwise realize its own copy): the equation
+lemmas of the definitions below (`eq_<n>`, with the `else_eq` lemmas of their `_sparseCasesOn_<n>` definitions). -/
+attribute [local simp] LeanCodegen.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.countedExternal

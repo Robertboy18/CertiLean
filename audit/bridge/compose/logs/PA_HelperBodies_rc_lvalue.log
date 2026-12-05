@@ -1,0 +1,23 @@
+HelperBodies.rc_lvalue
+     : forall (ge : Clight.genv) (le : Maps.PTree.tree Values.val)
+         (m : Memory.Mem.mem) (o : BinNums.positive)
+         (obj rc cs other tag : AST.ident) (b : Values.block)
+         (ofs : Integers.Ptrofs.int),
+       HelperBodies.obj_layout ge obj rc cs other tag ->
+       Maps.PTree.get o le = Some (Values.Vptr b ofs) ->
+       Clight.eval_lvalue ge Clight.empty_env le m
+         (Clight.Efield
+            (Clight.Ederef (Clight.Etempvar o (HelperBodies.tobj obj))
+               (Ctypes.Tstruct obj Ctypes.noattr))
+            rc Ctypesdefs.tint)
+         b ofs Ctypes.Full
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

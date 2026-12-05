@@ -1,0 +1,16 @@
+HelperBodies.is_error_field_out
+     : forall (vargs : list Values.val) (m : Memory.Mem.mem)
+         (t : Events.trace) (v : Values.val) (m' : Memory.Mem.mem),
+       HelperBodies.under HelperBodies.obj_arg HelperBodies.is_error_field
+         vargs m t v m' ->
+       HelperBodies.is_result_out (BinInt.Z.pos BinNums.xH) vargs m t v m'
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

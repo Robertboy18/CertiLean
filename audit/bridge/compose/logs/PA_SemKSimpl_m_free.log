@@ -1,0 +1,13 @@
+SemKSimpl.m_free
+     : forall (R : Clight.fundef -> Clight.fundef -> Prop)
+         (q q' : Clight.program),
+       Linking.match_program
+         (fun _ : AST.program Clight.fundef Ctypes.type => R) eq
+         (Ctypes.program_of_program q) (Ctypes.program_of_program q') ->
+       Ctypes.prog_types q' = Ctypes.prog_types q ->
+       forall (m : Memory.Mem.mem) (e : Clight.env) (m' : Memory.Mem.mem),
+       Memory.Mem.free_list m (Clight.blocks_of_env (Clight.globalenv q) e) =
+       Some m' ->
+       Memory.Mem.free_list m (Clight.blocks_of_env (Clight.globalenv q') e) =
+       Some m'
+Closed under the global context

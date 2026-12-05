@@ -1,0 +1,6 @@
+HelperAlloc.granted_allows
+     : forall (sem : String.string -> AST.signature -> Events.extcall_sem)
+         (name : String.string) (sg : AST.signature)
+         (K : Internalize.contract),
+       HelperBodies.allows sem name sg (HelperAlloc.granted sem name sg K)
+Closed under the global context

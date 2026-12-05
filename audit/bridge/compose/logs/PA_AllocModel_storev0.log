@@ -1,0 +1,6 @@
+AllocModel.storev0
+     : forall (chunk : AST.memory_chunk) (m : Memory.Mem.mem)
+         (b : Values.block) (v : Values.val),
+       Memory.Mem.storev chunk m (Values.Vptr b Integers.Ptrofs.zero) v =
+       Memory.Mem.store chunk m b BinNums.Z0 v
+Closed under the global context

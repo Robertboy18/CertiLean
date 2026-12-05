@@ -1,0 +1,51 @@
+HelperAlloc.lean_order_ctor_stores
+     : forall (ma : Memory.Mem.mem) (b : Values.block) 
+         (V : Values.val) (bs : BinNums.Z) (pd : bool)
+         (c w : Integers.Int.int) (m1 m2 m3 m4 m' : Memory.Mem.mem),
+       Memory.Mem.store AST.Mptr ma b
+         (BinInt.Z.opp (Memdata.size_chunk AST.Mptr)) V =
+       Some m1 ->
+       Memory.Mem.store AST.Mint32 m1 b
+         LeanHeaderConstants.lean_header_word_offset 
+         (Values.Vint c) =
+       Some m2 ->
+       (if pd
+        then
+         Memory.Mem.store AST.Mint64 m2 b
+           (BinInt.Z.sub bs
+              (BinInt.Z.pos (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH)))))
+           (Values.Vlong Integers.Int64.zero) =
+         Some m3
+        else m3 = m2) ->
+       Memory.Mem.store AST.Mint32 m3 b
+         LeanHeaderConstants.lean_object_m_rc_offset
+         (Values.Vint Integers.Int.one) =
+       Some m4 ->
+       Memory.Mem.store AST.Mint32 m4 b
+         LeanHeaderConstants.lean_header_word_offset 
+         (Values.Vint w) =
+       Some m' ->
+       (pd = true ->
+        BinInt.Z.le
+          (BinInt.Z.pos
+             (BinNums.xO (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH)))))
+          bs) ->
+       LeanRuntimeContracts.store_list ma b
+         ((AST.Mptr, BinInt.Z.opp (Memdata.size_chunk AST.Mptr), V)
+          :: (if pd
+              then
+               ((AST.Mint64,
+                 BinInt.Z.sub bs
+                   (BinInt.Z.pos
+                      (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH)))),
+                 Values.Vlong Integers.Int64.zero)
+                :: nil)%list
+              else nil) ++
+             (AST.Mint32, LeanHeaderConstants.lean_object_m_rc_offset,
+              Values.Vint Integers.Int.one)
+             :: (AST.Mint32, LeanHeaderConstants.lean_header_word_offset,
+                 Values.Vint w)
+                :: nil) =
+       Some m'
+Axioms:
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

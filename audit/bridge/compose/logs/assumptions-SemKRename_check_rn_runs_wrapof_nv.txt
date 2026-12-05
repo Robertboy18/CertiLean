@@ -1,0 +1,3 @@
+log/PA_SemKRename_check_rn_runs_wrapof_nv.log: 20 assumptions, 0 not in ../../audit/bridge/compose/trusted-assumptions.txt (2 import flags under a module alias, each Located as syntactically equal to a listed flag)
+  alias KeepOpt.L.HEq_inst1@definitional-UIP = ImportStep.HEq_inst1@definitional-UIP (Locate: Bridge.KeepOpt.L.HEq_inst1 syntactically equal to Bridge.ImportStep.HEq_inst1)
+  alias SemKRename.L.HEq_inst1@definitional-UIP = ImportStep.HEq_inst1@definitional-UIP (Locate: Bridge.SemKRename.L.HEq_inst1 syntactically equal to Bridge.ImportStep.HEq_inst1)

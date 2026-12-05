@@ -1,0 +1,5 @@
+SemKMain.kt_none_b_sound
+     : forall (KT : SemK.ktable) (l : list AST.external_function),
+       SemKMain.kt_none_b KT l = true ->
+       forall ef : AST.external_function, List.In ef l -> KT ef = None
+Closed under the global context

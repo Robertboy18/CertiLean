@@ -1,0 +1,5 @@
+SemKLinks.kfree_rst
+     : forall (KT : SemK.ktable) (tg : AST.ident -> AST.ident)
+         (S : Clight.state),
+       SemK.kfree KT S -> SemK.kfree KT (Tags.rst tg S)
+Closed under the global context

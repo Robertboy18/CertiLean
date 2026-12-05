@@ -1,0 +1,6 @@
+AllocModel.alloc_ctor_call_on_call
+     : forall (name : String.string) (sg : AST.signature)
+         (vargs : list Values.val),
+       AllocModel.alloc_ctor_call_on name sg vargs ->
+       AllocModel.alloc_ctor_call name sg vargs
+Closed under the global context

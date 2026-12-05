@@ -1,0 +1,10 @@
+SemKWrapOf.k_inject_pure
+     : forall K : Internalize.contract,
+       (forall (vargs : list Values.val) (m : Memory.Mem.mem)
+          (t : Events.trace) (v : Values.val) (m' : Memory.Mem.mem),
+        K vargs m t v m' ->
+        ListDef.Forall LeanRuntimeContracts.numeric vargs /\
+        LeanRuntimeContracts.numeric v /\
+        m' = m /\ (forall m1 : Memory.Mem.mem, K vargs m1 t v m1)) ->
+       SemKSimpl.k_inject K
+Closed under the global context

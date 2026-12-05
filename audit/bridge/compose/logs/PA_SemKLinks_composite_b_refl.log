@@ -1,0 +1,4 @@
+SemKLinks.composite_b_refl
+     : forall c : Ctypes.composite_definition,
+       FrontendCompare.composite_b c c = true
+Closed under the global context

@@ -1,0 +1,9 @@
+HelperBodies.box_val_u32
+     : forall n : Integers.Int.int,
+       HelperBodies.box_val (Integers.Int64.repr (Integers.Int.unsigned n)) =
+       Integers.Int64.repr
+         (BinInt.Z.add
+            (BinInt.Z.mul (BinInt.Z.pos (BinNums.xO BinNums.xH))
+               (Integers.Int.unsigned n))
+            (BinInt.Z.pos BinNums.xH))
+Closed under the global context

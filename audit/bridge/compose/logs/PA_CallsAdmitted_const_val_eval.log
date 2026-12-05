@@ -1,0 +1,16 @@
+CallsAdmitted.const_val_eval
+     : forall (ge : Clight.genv) (e : Clight.env) 
+         (le : Clight.temp_env) (m : Memory.Mem.mem) 
+         (a : Clight.expr) (v w : Values.val),
+       CallsAdmitted.const_val a = Some v ->
+       Clight.eval_expr ge e le m a w -> w = v
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

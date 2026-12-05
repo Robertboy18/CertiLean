@@ -1,0 +1,136 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+import LeanCodegen.Runtime.Header.Inline.IntArithDefinitions
+import LeanCodegen.EmitC.Utf8Of
+
+/-!
+# The pre-encoded keys of the header selections of the lowering
+
+`lowerTranslationUnit` (`LeanCodegen/ToClight/Function.lean`) adds to the definitions of a unit the bodies of the
+`lean.h` functions that the unit declares and does not define: the entries of `EmitC.UIntHeaderClight.definitions`
+(`headerBodies`), the comparisons of `EmitC.NatCompareClight.comparisons` (`natCompareBodies`), the kinds of
+`EmitC.OfNatClight.Kind.all` by their `ofBitVec`, conversion, signed conversion and `Int` conversion symbols
+(`ofBitVecBodies`, `ofNatBodies`, `intOfNatBodies`, `ofIntBodies`), the kinds of `EmitC.IntArithClight.Kind.all`
+(`intArithBodies`), and `lean_dec`, `lean_nat_to_int`, `lean_scalar_to_int64` and `lean_int64_to_int` (`decBody`,
+`natToIntBody`, `scalarToInt64Bodies`, `intArithFlags`). The selections compare the UTF-8 bytes of
+the names of the unit (`Utf8.bytes`) with the bytes of these keys, which this module gives as list literals that
+the elaborator computes (`utf8_bytes_of%` for a table, `utf8_bytes%` for one name), so that a kernel evaluation of
+the lowering encodes no key and compares no two strings. Each key list but the three of the `Int` functions has its
+link with the bytes of the keys (`_eq`, by `decide +kernel`), from which the selections' `_eq` theorems restate them
+as filters by the strings; `intArithSymbolBytes`, `toIntSymbolBytes` and `int64ToIntNameBytes`, which no theorem
+restates by the strings, are checked against the bytes of their keys by `#guard` when this module is elaborated.
+-/
+
+namespace LeanCodegen.EmitC.ToClight
+
+/-- The UTF-8 bytes of the symbols of `EmitC.UIntHeaderClight.definitions`, in table order, which the elaborator
+computes (`utf8_bytes_of%`): `headerBodies` compares them with the bytes of the names of `items`, so that the symbols
+of the table are not encoded when it is evaluated. -/
+def headerSymbolBytes : List (List UInt8) :=
+  utf8_bytes_of% (EmitC.UIntHeaderClight.definitions.map (·.symbol))
+
+/-- `headerSymbolBytes` is the bytes of the symbols of `EmitC.UIntHeaderClight.definitions`. -/
+theorem headerSymbolBytes_eq :
+    headerSymbolBytes = EmitC.UIntHeaderClight.definitions.map fun definition => Utf8.bytes definition.symbol := by
+  decide +kernel
+
+/-- The UTF-8 bytes of the `dec` wrappers of `EmitC.NatCompareClight.comparisons`, in table order, which the
+elaborator computes (`utf8_bytes_of%`), for `natCompareBodies`. -/
+def natCompareDecBytes : List (List UInt8) :=
+  utf8_bytes_of% (EmitC.NatCompareClight.comparisons.map (·.dec))
+
+/-- `natCompareDecBytes` is the bytes of the `dec` wrappers of `EmitC.NatCompareClight.comparisons`. -/
+theorem natCompareDecBytes_eq :
+    natCompareDecBytes = EmitC.NatCompareClight.comparisons.map fun comparison => Utf8.bytes comparison.dec := by
+  decide +kernel
+
+/-- The UTF-8 bytes of the `ofBitVec` symbols (`EmitC.OfNatClight.Kind.mkSymbol`) of `EmitC.OfNatClight.Kind.all`, in
+table order, which the elaborator computes (`utf8_bytes_of%`), for `ofBitVecBodies`. -/
+def ofBitVecSymbolBytes : List (List UInt8) :=
+  utf8_bytes_of% (EmitC.OfNatClight.Kind.all.map (·.mkSymbol))
+
+/-- `ofBitVecSymbolBytes` is the bytes of the `ofBitVec` symbols of `EmitC.OfNatClight.Kind.all`. -/
+theorem ofBitVecSymbolBytes_eq :
+    ofBitVecSymbolBytes = EmitC.OfNatClight.Kind.all.map fun kind => Utf8.bytes kind.mkSymbol := by
+  decide +kernel
+
+/-- The UTF-8 bytes of the conversion symbols (`EmitC.OfNatClight.Kind.symbol`) of `EmitC.OfNatClight.Kind.all`, in
+table order, which the elaborator computes (`utf8_bytes_of%`), for `ofNatBodies`. -/
+def ofNatSymbolBytes : List (List UInt8) :=
+  utf8_bytes_of% (EmitC.OfNatClight.Kind.all.map (·.symbol))
+
+/-- `ofNatSymbolBytes` is the bytes of the conversion symbols of `EmitC.OfNatClight.Kind.all`. -/
+theorem ofNatSymbolBytes_eq :
+    ofNatSymbolBytes = EmitC.OfNatClight.Kind.all.map fun kind => Utf8.bytes kind.symbol := by
+  decide +kernel
+
+/-- The UTF-8 bytes of the signed conversion symbols (`EmitC.OfNatClight.Kind.intSymbol`) of
+`EmitC.OfNatClight.Kind.all`, in table order, which the elaborator computes (`utf8_bytes_of%`), for
+`intOfNatBodies`. -/
+def intOfNatSymbolBytes : List (List UInt8) :=
+  utf8_bytes_of% (EmitC.OfNatClight.Kind.all.map (·.intSymbol))
+
+/-- `intOfNatSymbolBytes` is the bytes of the signed conversion symbols of `EmitC.OfNatClight.Kind.all`. -/
+theorem intOfNatSymbolBytes_eq :
+    intOfNatSymbolBytes = EmitC.OfNatClight.Kind.all.map fun kind => Utf8.bytes kind.intSymbol := by
+  decide +kernel
+
+/-- The UTF-8 bytes of the `Int` conversion symbols (`EmitC.OfNatClight.Kind.ofIntSymbol`) of
+`EmitC.OfNatClight.Kind.all`, in table order, which the elaborator computes (`utf8_bytes_of%`), for `ofIntBodies`. -/
+def ofIntSymbolBytes : List (List UInt8) :=
+  utf8_bytes_of% (EmitC.OfNatClight.Kind.all.map (·.ofIntSymbol))
+
+/-- `ofIntSymbolBytes` is the bytes of the `Int` conversion symbols of `EmitC.OfNatClight.Kind.all`. -/
+theorem ofIntSymbolBytes_eq :
+    ofIntSymbolBytes = EmitC.OfNatClight.Kind.all.map fun kind => Utf8.bytes kind.ofIntSymbol := by
+  decide +kernel
+
+/-- The UTF-8 bytes of `"lean_dec"`, a list literal that `utf8_bytes%` computes from the string literal, for
+`decBody`. -/
+def decNameBytes : List UInt8 := utf8_bytes% "lean_dec"
+
+/-- `decNameBytes` is the bytes of `"lean_dec"`. -/
+theorem decNameBytes_eq : decNameBytes = Utf8.bytes "lean_dec" := by
+  decide +kernel
+
+/-- The UTF-8 bytes of `EmitC.NatToIntClight.symbol` (`lean_nat_to_int`), a list literal that `utf8_bytes%`
+computes from the string literal, for `natToIntBody`. -/
+def natToIntSymbolBytes : List UInt8 := utf8_bytes% "lean_nat_to_int"
+
+/-- `natToIntSymbolBytes` is the bytes of `EmitC.NatToIntClight.symbol`. -/
+theorem natToIntSymbolBytes_eq : natToIntSymbolBytes = Utf8.bytes EmitC.NatToIntClight.symbol := by
+  decide +kernel
+
+/-- The UTF-8 bytes of `EmitC.NatCompareClight.scalarToInt64Name` (`lean_scalar_to_int64`), a list literal that
+`utf8_bytes%` computes from the string literal, for `scalarToInt64Bodies`. -/
+def scalarToInt64NameBytes : List UInt8 := utf8_bytes% "lean_scalar_to_int64"
+
+/-- `scalarToInt64NameBytes` is the bytes of `EmitC.NatCompareClight.scalarToInt64Name`. -/
+theorem scalarToInt64NameBytes_eq :
+    scalarToInt64NameBytes = Utf8.bytes EmitC.NatCompareClight.scalarToInt64Name := by
+  decide +kernel
+
+/-- The UTF-8 bytes of the symbols of `EmitC.IntArithClight.Kind.all` (`lean_int_neg`, `lean_int_add`, `lean_int_sub`
+and `lean_int_mul`), in table order, which the elaborator computes (`utf8_bytes_of%`), for `intArithBodies`. -/
+def intArithSymbolBytes : List (List UInt8) :=
+  utf8_bytes_of% (EmitC.IntArithClight.Kind.all.map (·.symbol))
+
+/-- The UTF-8 bytes of the symbols of `EmitC.IntArithClight.Signed.all` (`lean_int8_to_int`, `lean_int16_to_int`
+and `lean_int32_to_int`), in table order, which the elaborator computes (`utf8_bytes_of%`), for `toIntBodies`. -/
+def toIntSymbolBytes : List (List UInt8) :=
+  utf8_bytes_of% (EmitC.IntArithClight.Signed.all.map (·.symbol))
+
+/-- The UTF-8 bytes of `EmitC.IntArithClight.int64ToIntName` (`lean_int64_to_int`), a list literal that `utf8_bytes%`
+computes from the string literal, for `intArithFlags`. -/
+def int64ToIntNameBytes : List UInt8 := utf8_bytes% "lean_int64_to_int"
+
+#guard intArithSymbolBytes = EmitC.IntArithClight.Kind.all.map fun kind => Utf8.bytes kind.symbol
+
+#guard toIntSymbolBytes = EmitC.IntArithClight.Signed.all.map fun signed => Utf8.bytes signed.symbol
+
+#guard int64ToIntNameBytes = Utf8.bytes EmitC.IntArithClight.int64ToIntName
+
+end LeanCodegen.EmitC.ToClight

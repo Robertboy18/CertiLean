@@ -1,0 +1,41 @@
+SemKExport.field_runs_K
+     : forall (KT : SemK.ktable) (inits : list String.string)
+         (init_run : Values.val ->
+                     Memory.Mem.mem -> Memory.Mem.mem -> Values.val -> Prop)
+         (mark_run : Memory.Mem.mem -> Values.val -> Memory.Mem.mem -> Prop)
+         (io_error : Memory.Mem.mem -> Values.val -> Prop)
+         (sem : String.string -> AST.signature -> Events.extcall_sem)
+         (cq : Clight.program),
+       SemKFront.kt_external KT ->
+       SemKWrapOf.kt_inject KT ->
+       SemKFront.field_contracts KT ->
+       SetterInject.es_inject Events.external_functions_sem ->
+       SetterInject.es_inject Events.inline_assembly_sem ->
+       BridgeCheck.bridge_check cq SemKFront.wrapof_field_adm = true ->
+       List.forallb ContractEntry.globdef_not_volatile (Ctypes.prog_defs cq) =
+       true ->
+       forall (t : Events.trace) (r : Integers.Int.int),
+       BackendCertificateSemantics.lean_terminates
+         (SemK.sem_K
+            (SemKLean.kt_lean
+               (HelperAlloc.record_table inits init_run mark_run io_error sem)
+               (Globalenvs.Genv.to_senv
+                  (Clight.genv_genv (Clight.globalenv cq))))
+            Clight.function_entry1 cq)
+         t r ->
+       BackendCertificateSemantics.lean_terminates
+         (SemK.sem_K KT Clight.function_entry1 cq) t r
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

@@ -1,0 +1,29 @@
+SemKWrapOf.wrapof_internalized_K
+     : forall E2 : Clight.program,
+       SimplLocals.transf_program ExportWrapOfWrap.prog = Errors.OK E2 ->
+       forall
+         (init_run : Values.val ->
+                     Memory.Mem.mem -> Memory.Mem.mem -> Values.val -> Prop)
+         (mark_run : Memory.Mem.mem -> Values.val -> Memory.Mem.mem -> Prop)
+         (io_error : Memory.Mem.mem -> Values.val -> Prop),
+       LeanRuntimeHelpers.LeanRuntimeHelperContracts init_run mark_run
+         io_error Events.external_functions_sem ->
+       SemK.internalized_K Clight.function_entry2
+         (SemK.kt_of SemKWrapOf.wrapof_h)
+         (CallsAdmitted.ext_prog (SemK.ext_table E2 SemKWrapOf.wrapof_h) E2)
+         E2
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Compopts.debug : unit -> bool
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

@@ -1,0 +1,68 @@
+SemKLinks.wrapof_ccomp_runs_swap
+     : forall (w : SemKLinks.L.UInt32) (inits : list String.string)
+         (init_run : Values.val ->
+                     Memory.Mem.mem -> Memory.Mem.mem -> Values.val -> Prop)
+         (mark_run : Memory.Mem.mem -> Values.val -> Memory.Mem.mem -> Prop)
+         (io_error : Memory.Mem.mem -> Values.val -> Prop)
+         (sem : String.string -> AST.signature -> Events.extcall_sem)
+         (q1 : Clight.program) (A : list AST.external_function)
+         (rows : list (AST.external_function * Events.extcall_sem))
+         (e : Clight.program),
+       SetterInject.es_inject Events.external_functions_sem ->
+       SetterInject.es_inject Events.inline_assembly_sem ->
+       (forall ef : AST.external_function,
+        List.In ef A ->
+        SemK.kt_of SemKWrapOf.wrapof_h ef = None ->
+        List.In ef (ListDef.map fst rows)) ->
+       (forall cq : Clight.program,
+        Program.program_of_lean
+          (SemKLinks.L.LeanCodegen_EmitC_EntryPointClight_zeroParameterProgram
+             SemKLinks.L.BridgeWrapOf_wrapOfInput
+             SemKLinks.L.BridgeShortPath_entryIdentifier
+             (SemKLinks.L.BridgeWrapOf_wrapOfFieldMain w)) =
+        Errors.OK cq ->
+        TransportCheck.chain_adm_b A FrontendCompare.globdef_b cq e = true /\
+        ListDef.Forall
+          (Transport.row_ok (TransportCheck.with_types cq e)
+             (TransportCheck.mid (TransportCheck.with_types cq e) e))
+          rows /\
+        SemKChain.runs_K (SemK.kt_of SemKWrapOf.wrapof_h)
+          (TransportCheck.main_swap (TransportCheck.with_types cq e) e) q1) ->
+       SemKLean.lean_ccomp_runs_K SemKLinks.L.BridgeWrapOf_wrapOfInput
+         SemKLinks.L.BridgeShortPath_entryIdentifier
+         (SemKLinks.L.BridgeWrapOf_wrapOfFieldMain w)
+         (HelperAlloc.record_table inits init_run mark_run io_error sem)
+         (SemK.kt_of SemKWrapOf.wrapof_h) q1
+Axioms:
+Lean.eq_inst1 relies on definitional UIP.
+Lean.eq relies on definitional UIP.
+ImportStep.True relies on definitional UIP.
+SemKLinks.L.HEq_inst1 relies on definitional UIP.
+SemKLean.L.HEq_inst1 relies on definitional UIP.
+SemKFront.L.HEq_inst1 relies on definitional UIP.
+SemKChain.L.HEq_inst1 relies on definitional UIP.
+Offsets.L.HEq_inst1 relies on definitional UIP.
+Memory.L.HEq_inst1 relies on definitional UIP.
+Layout.L.HEq_inst1 relies on definitional UIP.
+KeepOpt.L.HEq_inst1 relies on definitional UIP.
+ImportStep.HEq_inst1 relies on definitional UIP.
+ImportStep.WellFounded_intro relies on an unsafe hierarchy.
+ImportStep.Iff_intro relies on an unsafe hierarchy.
+ImportStep.Acc_intro relies on an unsafe hierarchy.
+ImportStep.WellFounded relies on an unsafe hierarchy.
+ImportStep.Iff relies on an unsafe hierarchy.
+ImportStep.Acc relies on an unsafe hierarchy.
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+ImportStep.propext : forall a b : SProp, ImportStep.Iff a b -> Lean.eq a b
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

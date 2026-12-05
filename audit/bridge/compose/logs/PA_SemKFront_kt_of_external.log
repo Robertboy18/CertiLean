@@ -1,0 +1,5 @@
+SemKFront.kt_of_external
+     : forall
+         h : list (AST.ident * String.string * Bridge.Internalize.contract),
+       SemKFront.kt_external (SemK.kt_of h)
+Closed under the global context

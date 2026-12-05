@@ -1,0 +1,13 @@
+ContractEntry.store_list_writable
+     : forall (b : Values.block) (lo hi : BinNums.Z)
+         (l : list (AST.memory_chunk * BinNums.Z * Values.val))
+         (m : Memory.Mem.mem),
+       Memory.Mem.range_perm m b lo hi Memtype.Cur Memtype.Writable ->
+       (forall (c : AST.memory_chunk) (o : BinNums.Z) (v : Values.val),
+        List.In (c, o, v) l ->
+        BinInt.Z.le lo o /\
+        BinInt.Z.le (BinInt.Z.add o (Memdata.size_chunk c)) hi /\
+        BinInt.Z.divide (Memdata.align_chunk c) o) ->
+       exists m' : Memory.Mem.mem,
+         LeanRuntimeContracts.store_list m b l = Some m'
+Closed under the global context

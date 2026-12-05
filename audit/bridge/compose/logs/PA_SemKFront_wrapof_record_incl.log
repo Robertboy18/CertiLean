@@ -1,0 +1,29 @@
+SemKFront.wrapof_record_incl
+     : forall (inits : list String.string)
+         (init_run : Values.val ->
+                     Memory.Mem.mem -> Memory.Mem.mem -> Values.val -> Prop)
+         (mark_run : Memory.Mem.mem -> Values.val -> Memory.Mem.mem -> Prop)
+         (io_error : Memory.Mem.mem -> Values.val -> Prop)
+         (sem : String.string -> AST.signature -> Events.extcall_sem)
+         (se : Globalenvs.Senv.t) (name : String.string) 
+         (sg : AST.signature) (tys : list Ctypes.type) 
+         (ty : Ctypes.type) (cc : AST.calling_convention)
+         (vargs : list Values.val) (m : Memory.Mem.mem) 
+         (t : Events.trace) (v : Values.val) (m' : Memory.Mem.mem),
+       SemKFront.wrapof_field_adm (AST.EF_external name sg) tys ty cc = true ->
+       Coqlib.list_forall2 Cop.val_casted vargs tys ->
+       HelperAlloc.record_table inits init_run mark_run io_error sem name sg
+         se vargs m t v m' ->
+       exists K : Bridge.Internalize.contract,
+         SemK.kt_of SemKWrapOf.wrapof_h (AST.EF_external name sg) = Some K /\
+         K vargs m t v m'
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

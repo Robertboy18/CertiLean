@@ -1,0 +1,31 @@
+HelperCtor.alloc_ctor_small_exists
+     : forall (mi : Internalize.contract) (tg no ss : Integers.Int.int)
+         (m : Memory.Mem.mem),
+       LeanRuntimeContracts.ctor_spec
+         (Values.Vint tg :: Values.Vint no :: Values.Vint ss :: nil) <>
+       None ->
+       BinInt.Z.le
+         (Integers.Int.unsigned
+            (HelperBodies.align8 (HelperAlloc.ctor_size no ss)))
+         (BinInt.Z.mul
+            (BinInt.Z.pos
+               (BinNums.xO
+                  (BinNums.xO
+                     (BinNums.xO
+                        (BinNums.xO
+                           (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH))))))))
+            (BinInt.Z.pos (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH))))) ->
+       exists (v : Values.val) (m' : Memory.Mem.mem),
+         HelperCtor.ctor_body_out mi
+           (Values.Vint tg :: Values.Vint no :: Values.Vint ss :: nil)%list m
+           Events.E0 v m'
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

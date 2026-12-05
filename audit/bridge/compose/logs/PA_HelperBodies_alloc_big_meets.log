@@ -1,0 +1,76 @@
+HelperBodies.alloc_big_meets
+     : forall (ge : Clight.genv)
+         (dbg : list (AST.ident * Ctypes.type) ->
+                Clight.statement -> Clight.statement),
+       HelperBodies.debug_ok ge dbg ->
+       forall
+         (sz t1 t2 t3 mem o obj rc cs other tag align core hb mim
+          oom : AST.ident)
+         (st st_mem st_o : Clight.statement) (ba : Values.block)
+         (ha : Clight.function) (bh : Values.block)
+         (efh : AST.external_function) (bm : Values.block)
+         (efm : AST.external_function)
+         (mi : list Values.val ->
+               Memory.Mem.mem ->
+               Events.trace -> Values.val -> Memory.Mem.mem -> Prop),
+       sz <> mem ->
+       sz <> o ->
+       sz <> t3 ->
+       sz <> t2 ->
+       sz <> t1 ->
+       mem <> t3 ->
+       o <> mem ->
+       o <> t3 ->
+       cs <> rc ->
+       HelperBodies.obj_layout ge obj rc cs other tag ->
+       Globalenvs.Genv.find_symbol (Clight.genv_genv ge) align = Some ba ->
+       Globalenvs.Genv.find_funct_ptr (Clight.genv_genv ge) ba =
+       Some (Ctypes.Internal ha) ->
+       Clight.type_of_function ha =
+       Ctypes.Tfunction (Ctypesdefs.tulong :: Ctypesdefs.tulong :: nil)
+         Ctypesdefs.tulong AST.cc_default ->
+       Internalize.body_meets Clight.function_entry2 HelperBodies.align_out
+         ha ge ->
+       HelperBodies.sets_l2i ge st sz t1 ->
+       HelperBodies.sets_ptr ge st_mem mem
+         (Clight.Etempvar t3 (Ctypesdefs.tptr Ctypesdefs.tvoid)) ->
+       HelperBodies.sets_ptr ge st_o o
+         (Clight.Ecast
+            (Clight.Etempvar mem (Ctypesdefs.tptr Ctypesdefs.tvoid))
+            (HelperBodies.tobj obj)) ->
+       Globalenvs.Genv.find_symbol (Clight.genv_genv ge) hb = Some bh ->
+       Globalenvs.Genv.find_funct_ptr (Clight.genv_genv ge) bh =
+       Some (Ctypes.External efh nil Ctypesdefs.tvoid AST.cc_default) ->
+       (forall m : Memory.Mem.mem,
+        Events.external_call efh
+          (Globalenvs.Genv.to_senv (Clight.genv_genv ge)) nil m Events.E0
+          Values.Vundef m) ->
+       Globalenvs.Genv.find_symbol (Clight.genv_genv ge) mim = Some bm ->
+       Globalenvs.Genv.find_funct_ptr (Clight.genv_genv ge) bm =
+       Some
+         (Ctypes.External efm (Ctypesdefs.tulong :: nil)
+            (Ctypesdefs.tptr Ctypesdefs.tvoid) AST.cc_default) ->
+       (forall (vargs : list Values.val) (m : Memory.Mem.mem)
+          (t : Events.trace) (v : Values.val) (m' : Memory.Mem.mem),
+        mi vargs m t v m' ->
+        Events.external_call efm
+          (Globalenvs.Genv.to_senv (Clight.genv_genv ge)) vargs m t v m') ->
+       Internalize.body_meets Clight.function_entry2
+         (HelperBodies.alloc_big_out mi)
+         (HelperBodies.alloc_small_fn dbg sz t1 t2 t3 mem o obj align core st
+            (HelperBodies.alloc_big sz t3 mem o obj cs hb mim oom st_mem st_o))
+         ge
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

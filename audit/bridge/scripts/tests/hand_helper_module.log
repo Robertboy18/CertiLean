@@ -1,0 +1,36 @@
+LeanRuntimeContracts.run_contracts_terminates
+     : forall (p : Clight.program) (inits : list String.string) 
+         (fuel : nat) (t : Events.trace) (r : Integers.Int.int),
+       LeanRuntimeContracts.LeanRuntimeContracts
+         Events.external_functions_sem ->
+       LeanRuntimeContracts.ModuleInitializerContracts inits
+         Events.external_functions_sem ->
+       match
+         ClightExec.run_program_rec p
+           (LeanRuntimeContracts.contract_oracle
+              (Globalenvs.Genv.to_senv
+                 (Clight.genv_genv (Clight.globalenv p)))
+              inits)
+           fuel
+       with
+       | Some (t', r', _) => t' = t /\ r' = r
+       | None => False
+       end ->
+       Behaviors.program_behaves (Clight.semantics1 p)
+         (Behaviors.Terminates t r)
+Axioms:
+LeanRuntimeHelpers.layout_ok : Prop
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Axioms.proof_irr : ClassicalFacts.proof_irrelevance
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

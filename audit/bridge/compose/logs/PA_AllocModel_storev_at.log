@@ -1,0 +1,9 @@
+AllocModel.storev_at
+     : forall (chunk : AST.memory_chunk) (m : Memory.Mem.mem)
+         (b : Values.block) (o : BinNums.Z) (v : Values.val),
+       BinInt.Z.le BinNums.Z0 o /\
+       BinInt.Z.le o
+         (BinInt.Z.pos (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH)))) ->
+       Memory.Mem.storev chunk m (Values.Vptr b (Integers.Ptrofs.repr o)) v =
+       Memory.Mem.store chunk m b o v
+Closed under the global context

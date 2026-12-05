@@ -1,0 +1,20 @@
+FrontendTable.wrapof_check_adm
+     : forall x : ImportStep.UInt32,
+       FrontendEntry.main_check_adm_b FrontendTable.wrapof_A
+         ImportStep.BridgeWrapOf_wrapOfInput
+         (ImportStep.BridgeWrapOf_wrapOfFieldMain x) =
+       true
+Axioms:
+Lean.eq_inst1 relies on definitional UIP.
+Lean.eq relies on definitional UIP.
+ImportStep.True relies on definitional UIP.
+ImportStep.HEq_inst1 relies on definitional UIP.
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

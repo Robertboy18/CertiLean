@@ -1,0 +1,6 @@
+SemKLinks.sw_build_diag
+     : forall (l : list AST.ident) (acc : list (AST.ident * AST.ident)),
+       (forall x : AST.ident, Temps.sw_app acc x = x) ->
+       forall x : AST.ident,
+       Temps.sw_app (Temps.sw_build (List.combine l l) acc) x = x
+Closed under the global context

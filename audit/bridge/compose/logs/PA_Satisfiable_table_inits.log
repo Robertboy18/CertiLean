@@ -1,0 +1,14 @@
+Satisfiable.table_inits
+     : forall (l : list String.string) (name : String.string)
+         (sg : AST.signature),
+       Satisfiable.table (ListDef.map Satisfiable.init_row l)
+         Satisfiable.never name sg =
+       (if List.in_dec String.string_dec name l
+        then
+         if AST.signature_eq sg LeanRuntimeContracts.sig_module_initializer
+         then
+          LeanRuntimeContracts.alloc_init_sem
+            LeanRuntimeContracts.initializer_spec
+         else LeanRuntimeContracts.empty_sem
+        else LeanRuntimeContracts.empty_sem)
+Closed under the global context

@@ -1,0 +1,82 @@
+# The t4 measurement (README.md here, "Results"): the rows of
+# measure/must-pass.txt outside certify's table of 14, one quarter at a time, each at one tree. A
+# measurement of how many rows the general route reaches, not a theorem: a composed row is one program's
+# conditional assembly theorem (Make(Row) at that row, with link 3 and `W`, `Archi.win64 = false`, open, as at the
+# 14 rows), and no row of this file is certified by it. One line per quarter (EXIT, tree,
+# stages as "name exit seconds", every try), then one line per row, tab-separated: quarter, row (its line among
+# the rows of must-pass.txt), function, point, certified level (certify's line in the quarter's measure),
+# composed, c4, c5 --table, frontend, release application, rows.py summary, stop, Rocq seconds of the row's
+# instance, tag.
+# First run (its q1, 0 of 17 rows composed because the compose stopped on an empty root list, is replaced by the q1 of the second run):
+# t4q2: EXIT 0; tree 5c583dcbd; stages: build 0 1; build-corpus 0 1; measure-reuse 0 7; select 0 0; certify 0 825; generate 0 1; compose 1 719; compose 0 1876; table 0 0; c0 0 73; c4 0 637; c5 0 303; frontend 0 0; release 0 375; wrongrow 0 118
+# t4q2: measure reused from t4q1 (T4_MEASURE_FROM, fingerprint and rows file equal); the first compose stopped exactly as t4q1's (auto: 0 entries, KeyError ''), so the driver ran compose once more without ROOTS_AUTO (with 0 entries lerefl.py writes an empty pair list and changes no file: the same inputs); release.py: release application <tag>_release checked at 17 of 17, hypotheses Box Runs and the compilation equation; rows.py summary: release application compiled at 17 of 17 in-scope rows; c5-wrong-row.sh ok (sample29 at the expected int 2 fails the table); entry certificates (job t4q2-entry): 12 of 17, sample79, sample83, sample85, sample90 and sample10 not in the fragment
+# t4q2: 17 of 17 rows composed
+# Second run:
+# t4q1: EXIT 0; tree 99e7f464c; stages: build 0 1; build-corpus 0 1; measure 0 1429; select 0 0; certify 0 978; generate 0 0; compose 0 1768; table 0 0; c0 0 71; c4 0 527; c5 0 278; frontend 0 0; release 0 374; wrongrow 0 119
+# t4q1: entry certificates of the 17 rows (run t4q1-entry, EXIT 0, at tree 99e7f464c with no changed tracked file; certify sha256 9dea371fb2c02c77, the quarter's): certify --bridge over the quarter's 17 requests with --emit-certificate, 1486 s, "17 bridged, 0 refused"; 17 certificates and 17 manifests, each certificate exit 0 with 0 errors in a fresh consumer (13.9-16.3 s)
+# t4q1: each of the 17 rows is in the fragment of EntryCheck.check (route straightLine) and has its entry certificate, each exit 0 with 0 errors in a fresh consumer (9.5-12.0 s); the manifest's entry holds its path, SHA-256 and consumer record; files: build/t4/t4q1-entry/published/<tag>.entry.lean, <tag>.lean and <tag>.json, <tag> = LeanCodegenTest_2e_Corpus_2e_RandomSeed9_2e_<function>
+# t4q1: 17 of 17 rows composed
+# t4q3: EXIT 0; tree 99e7f464c; stages: build 0 1; build-corpus 0 0; measure-reuse 0 6; select 0 0; certify 0 930; generate 0 0; compose 0 1695; table 0 0; c0 0 66; c4 0 609; c5 0 333; frontend 0 0; release 0 384; wrongrow 0 127
+# t4q3: entry certificates of the 16 rows (run t4q3-entry, EXIT 0, at tree 1beef04e1 with no changed tracked file and the Lean inputs of 99e7f464c; certify sha256 9dea371fb2c02c77, the quarter's): certify --bridge over the quarter's 16 requests with --emit-certificate, 1436 s; 16 certificates and 16 manifests, each certificate exit 0 with 0 errors in a fresh consumer (13.7-24.4 s)
+# t4q3: 8 rows are in the fragment of EntryCheck.check and have their entry certificate (sample101, sample20, sample38, sample44, sample68, sample116, sample31: route straightLine; sample111: route return), each exit 0 with 0 errors in a fresh consumer (9.5-13.7 s); 8 have none, certify's line "not in the fragment": sample45, sample92, sample95, sample103, sample104 (the route calls; given the calls form, EntryCheck.Calls, by the third run) and sample00, sample19, sample28 (the route line); files: build/t4/t4q3-entry/published/<tag>.entry.lean, <tag>.lean and <tag>.json, <tag> = LeanCodegenTest_2e_Corpus_2e_RandomSeed9_2e_<function>
+# t4q3: 16 of 16 rows composed
+# Third run: no quarter line (q4 was not run). The entry
+# certificates of the 13 composed rows that had none (run q3e, EXIT 0, at tree 6c916f777 with no changed tracked
+# file; certify sha256 92ab76cac3459bca): certify --bridge over the 13 requests at each row's point
+# with --emit-certificate, 1473 s, "13 bridged, 0 refused"; 13 certificates, each exit 0 with 0
+# errors in a fresh consumer (14.0-19.4 s), and 13 entry certificates of the calls form (`EntryCheck.Calls.check`,
+# fuel 4096), each exit 0 with 0 errors in a fresh consumer (10.0-14.5 s): q3's sample45, sample92, sample95,
+# sample103, sample104 (route calls) and sample00, sample19, sample28 (route line); q2's sample79, sample10 (route
+# calls) and sample83, sample85, sample90 (route line); measure/t4-entry.txt.
+# t4q2, t4q3: every composed row has an entry certificate: q1 17 of 17 (fragment), q2 17 of 17 (12 fragment, 5 calls
+# form), q3 16 of 16 (8 fragment, 8 calls form)
+t4q1	1	sample11	uint8:0,uint8:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify1_sample11Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample11
+t4q1	2	sample110	uint8:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify2_sample110Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample110
+t4q1	3	sample115	uint8:0,uint16:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify3_sample115Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample115
+t4q1	4	sample117	uint16:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify4_sample117Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample117
+t4q1	5	sample12	usize:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify5_sample12Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample12
+t4q1	6	sample120	uint8:0,uint32:0,uint8:0	3 (every runtime interface; scalar, scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify6_sample120Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample120
+t4q1	7	sample124	uint8:0,uint16:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify7_sample124Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample124
+t4q1	8	sample21	uint8:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify8_sample21Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample21
+t4q1	9	sample35	uint32:0,uint16:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify9_sample35Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample35
+t4q1	10	sample54	uint32:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify10_sample54Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample54
+t4q1	11	sample58	uint32:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify11_sample58Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample58
+t4q1	12	sample59	uint16:0,uint8:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify12_sample59Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample59
+t4q1	13	sample61	uint16:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify13_sample61Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample61
+t4q1	14	sample75	uint8:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify14_sample75Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample75
+t4q1	15	sample88	uint8:0,uint8:0,uint8:0	3 (every runtime interface; scalar, scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify15_sample88Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample88
+t4q1	16	sample102	usize:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify16_sample102Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample102
+t4q1	17	sample17	uint16:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify17_sample17Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample17
+t4q2	18	sample29	uint8:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify1_sample29Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample29
+t4q2	19	sample46	uint8:0,usize:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify2_sample46Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample46
+t4q2	20	sample52	uint8:0,uint64:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify3_sample52Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample52
+t4q2	21	sample55	usize:0,uint16:0,uint8:0	3 (every runtime interface; scalar, scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify4_sample55Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample55
+t4q2	22	sample60	usize:0,uint16:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify5_sample60Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample60
+t4q2	23	sample67	uint8:0,uint8:0,uint32:0	3 (every runtime interface; scalar, scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify6_sample67Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample67
+t4q2	24	sample73	uint32:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify7_sample73Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample73
+t4q2	25	sample78	uint16:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify8_sample78Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample78
+t4q2	26	sample79	uint64:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify9_sample79Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample79
+t4q2	27	sample82	usize:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify10_sample82Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample82
+t4q2	28	sample83	uint64:0,uint32:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify11_sample83Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample83
+t4q2	29	sample85	uint8:0,uint8:0,uint16:0	3 (every runtime interface; scalar, scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 9	certify12_sample85Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample85
+t4q2	30	sample90	uint64:0,uint32:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify13_sample90Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample90
+t4q2	32	sample03	uint16:0,uint8:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify14_sample03Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample03
+t4q2	33	sample07	usize:0,uint16:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify15_sample07Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample07
+t4q2	34	sample08	uint8:0,uint64:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify16_sample08Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample08
+t4q2	35	sample10	uint32:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify17_sample10Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample10
+t4q3	36	sample101	uint64:0,uint8:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify1_sample101Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample101
+t4q3	37	sample20	usize:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify2_sample20Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample20
+t4q3	38	sample38	uint16:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify3_sample38Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample38
+t4q3	39	sample44	uint16:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify4_sample44Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample44
+t4q3	40	sample68	uint64:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify5_sample68Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample68
+t4q3	52	sample103	uint32:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify6_sample103Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample103
+t4q3	53	sample104	uint16:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify7_sample104Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample104
+t4q3	54	sample111	uint16:0,uint8:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify8_sample111Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample111
+t4q3	55	sample116	uint16:0,uint16:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify9_sample116Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample116
+t4q3	59	sample00	uint8:0,usize:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 9	certify10_sample00Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample00
+t4q3	60	sample19	uint32:0,uint16:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 9	certify11_sample19Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample19
+t4q3	61	sample28	uint8:0,uint8:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 9	certify12_sample28Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample28
+t4q3	62	sample31	uint64:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify13_sample31Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample31
+t4q3	63	sample45	usize:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify14_sample45Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample45
+t4q3	64	sample92	uint16:0,usize:0	3 (every runtime interface; scalar, scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 9	certify15_sample92Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample92
+t4q3	65	sample95	uint8:0	3 (every runtime interface; scalar -> scalar)	yes	ok	covered	ok	checked	compiled	-	compose 8	certify16_sample95Wrap_LeanCodegenTest_Corpus_RandomSeed9_sample95

@@ -1,0 +1,111 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import LeanCodegen.EndToEnd.Dispatcher
+
+/-!
+# The release calls of the dispatcher are functional
+
+`GeneratedRuntime.Payload` leaves out `lean_dec` and `lean_dec_ref`, the release calls of the
+reference-count layer (`RefCountRuntimeLayer.Call.taggedDec`, `RefCountRuntimeLayer.Call.heapDec`;
+`RefCountRuntimeLayer.Payload` says why). At the dispatcher no other layer answers them, so their
+calls are functional there too:
+
+* `ReleaseExternal`: `lean_dec` and `lean_dec_ref` of the LP64 context;
+* `refCountCall_of_dispatcher_release`: a call of the dispatcher at a release external is a call
+  of its reference-count layer, since every call of the closure, constructor, scalar boxing,
+  `lean_is_scalar` and scalar setter layers is at a `NonReleaseName` (the per-layer name lemmas of
+  `EndToEnd.Dispatcher`, such as `closure_nonReleaseName`);
+* `externalsFunctional_dispatcher_release`: the release calls of the dispatcher are functional
+  (`RefCountRuntimeLayer.Call.functional`);
+* `externalsFunctional_dispatcher_payloadRelease`: the payload and release calls of the dispatcher
+  are functional, the `ExternalsFunctional` premise of level (3) for a body that calls `lean_dec`
+  (`Tactic.Header.totalCorrect_of_computes_calledExternalsCheck`).
+
+`GeneratedRuntime.Payload` and `RefCountRuntimeLayer.Payload` are unchanged: the release calls
+enter only here, at the dispatcher, whose base `Runtime.Interface.empty` has no transition.
+
+Claim level: facts of the runtime model, no claim about a source function.
+-/
+
+namespace LeanCodegen.EndToEnd
+
+open LeanCodegen.CompCert.V318
+open LeanCodegen.CompCert.V318.Concrete
+open LeanCodegen.CompCert.V318.Concrete.Runtime
+open LeanCodegen.EmitC
+open LeanCodegen.EmitC.RuntimeRefinement
+
+/-- `lean_dec` and `lean_dec_ref` of the LP64 context, the release calls of
+`RefCountRuntimeLayer` outside its `Payload` (a definition of the runtime model, no claim
+level). -/
+def ReleaseExternal (external : Clight.ExternalFunction) : Prop :=
+  external = RefCountRuntimeLayer.unaryExternal LP64ClightContext.context "lean_dec" ∨
+    external = RefCountRuntimeLayer.unaryExternal LP64ClightContext.context "lean_dec_ref"
+
+/-- A release external is an `EF_external` function whose C name is `lean_dec` or
+`lean_dec_ref`, so not a `NonReleaseName`. -/
+theorem ReleaseExternal.named {external : Clight.ExternalFunction}
+    (release : ReleaseExternal external) :
+    ∃ name signature, external = .external name signature ∧ ¬ NonReleaseName name := by
+  rcases release with rfl | rfl <;>
+    exact ⟨_, _, (by
+      simp [RefCountRuntimeLayer.unaryExternal, ToClight.externalFunction_eq]
+      exact ⟨rfl, rfl⟩), fun nonRelease => by simp [NonReleaseName] at nonRelease⟩
+
+/-- A call of the dispatcher at `lean_dec` or `lean_dec_ref` is a call of its reference-count
+layer: the calls of the other five layers are at a `NonReleaseName`
+(`externalCall_dispatcher_iff` and the per-layer name lemmas). -/
+theorem refCountCall_of_dispatcher_release {program : CheckedProgram}
+    {external : Clight.ExternalFunction} {arguments : List Value}
+    {memory finalMemory : Memory.State} {trace : Unit} {result : Value}
+    (release : ReleaseExternal external)
+    (h : (dispatcher program).externalCall external arguments memory trace result finalMemory) :
+    RefCountRuntimeLayer.Call
+      (ScalarSetRuntimeLayer.extend
+        (IsScalarRuntimeLayer.extend
+          (ScalarBoxingRuntimeLayer.extend
+            (ConstructorRuntimeLayer.extend dispatcherBase program dispatcherIds)))
+        program)
+      external arguments memory trace result finalMemory := by
+  obtain ⟨_, _, named, released⟩ := release.named
+  rcases externalCall_dispatcher_iff.mp h with h | h | h | h | h | h
+  · exact absurd (closure_nonReleaseName named h) released
+  · exact absurd (constructor_nonReleaseName named h) released
+  · exact absurd (scalarBoxing_nonReleaseName named h) released
+  · exact absurd (isScalar_nonReleaseName named h) released
+  · exact absurd (scalarSet_nonReleaseName named h) released
+  · exact h
+
+/-- **The release calls of the dispatcher are functional.** In `clightModel program'
+(dispatcher program)`, two calls of `lean_dec` or `lean_dec_ref` on the same arguments and memory
+have the same trace, result and final memory (`RefCountRuntimeLayer.Call.functional`; a
+runtime-model fact, no claim level). -/
+theorem externalsFunctional_dispatcher_release (program' program : CheckedProgram) :
+    ClightSemantics.ExternalsFunctional (clightModel program' (dispatcher program))
+      ReleaseExternal := fun release h h' =>
+  RefCountRuntimeLayer.Call.functional
+    (base := ScalarSetRuntimeLayer.extend
+      (IsScalarRuntimeLayer.extend
+        (ScalarBoxingRuntimeLayer.extend
+          (ConstructorRuntimeLayer.extend dispatcherBase program dispatcherIds)))
+      program)
+    (refCountCall_of_dispatcher_release release h) (refCountCall_of_dispatcher_release release h')
+
+/-- **The payload and release calls of the dispatcher are functional.** In `clightModel program'
+(dispatcher program)`, two calls of an external function of `GeneratedRuntime.Payload` or of
+`lean_dec` or `lean_dec_ref` (`ReleaseExternal`) on the same arguments and memory have the same
+trace, result and final memory: the `ExternalsFunctional` premise of level (3) for a body that
+releases objects (a runtime-model fact, no claim level). -/
+theorem externalsFunctional_dispatcher_payloadRelease (program' program : CheckedProgram) :
+    ClightSemantics.ExternalsFunctional (clightModel program' (dispatcher program))
+      fun external => GeneratedRuntime.Payload external ∨ ReleaseExternal external := by
+  intro _ _ _ _ _ _ _ _ _ external h h'
+  rcases external with payload | release
+  · exact externalsFunctional_dispatcher program' program payload h h'
+  · exact externalsFunctional_dispatcher_release program' program release h h'
+
+end LeanCodegen.EndToEnd

@@ -1,0 +1,4 @@
+SemKSimpl.se0_inject
+     : forall j : Values.block -> option (Values.block * BinNums.Z),
+       Events.symbols_inject j SemKSimpl.se0 SemKSimpl.se0
+Closed under the global context

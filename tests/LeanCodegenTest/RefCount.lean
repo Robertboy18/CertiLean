@@ -1,0 +1,681 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import LeanCodegen.Runtime.RefCount.KeptFields
+import LeanCodegen.Simulation.Concrete.Layers.RefCount
+import LeanCodegen.Simulation.Concrete.Layers.RefCountLinked
+
+/-!
+# Model runs of the `lean_dec_ref_cold` contract
+
+Kernel-checked runs of the model `RefCountRuntimeLayer.ColdRelease` on CompCert memories
+constructed here; they show what the contract admits on these memories and do not check the real
+Lean 4.35 deletion loop against the contract.
+
+The first six checks release a constructor at `parentBlock` with count 1 and one object field,
+which points to a leaf constructor at `childBlock` with count `childCount`, and read the final
+memory, following the cases of `dec` in Lean 4.35 `object.cpp` and of `RcModel.decRef`:
+
+* 1 and -1: the child is pushed and the loop frees both blocks;
+* 2 and -2: the child count becomes 1 and -1 and only the parent is freed;
+* 0 and `LEAN_RC_STICKY`: the child is never freed and keeps its count.
+
+The next two check the constructor-tag boundary of `lean.h` on a count-1 object without fields:
+with `m_tag = 243` (`LeanMaxCtorTag`) the release frees the block, and with `m_tag = 244`
+(`LeanPromise`) no `ColdRelease` transition exists. `not_coldRelease_of_undercounted` checks
+an undercounted heap (a count-1 root with fields `[B, C, C]`, `B` of count 1, `C` of
+thread-shared count -1): the worklist condition `fieldFresh` fails on the third field, so no
+`ColdRelease` transition exists, where the real loop corrupts its worklist.
+
+`heap_linkReady` checks the conditions of `LinkReady` over the blocks whose count can be read on
+the two-block heap, with the block `n` at address `16 n`, and `linkedRelease_of_one` and
+`linkedRelease_of_neg_one` turn the first two runs into runs of the loop with its links
+(`LinkedColdRelease`) through `ColdRelease.linked`. `heapWithLocal` adds an unrelated 4-byte
+allocation holding 7 to the heap with a child count of 1. Its count-sized read is permitted, but
+its 8 header bytes cannot be written, so `LinkReady` over all readable blocks fails
+(`not_linkReady_readable`). `LinkReady` over the
+two object blocks holds (`heapWithLocal_linkReady`), and the loop with its links frees both
+objects and leaves the local holding 7 (`linkedRelease_with_local`).
+
+`KeptFieldsChecks` evaluates the source premise `KeptFields` of the final `dec` of a
+constructor on source states built here: a field naming a leaf of count 2 once is kept and its
+release erases the parent and leaves the leaf at count 1; the same leaf named twice, or a leaf
+of count 1 named once, is not kept, since the release frees it.
+-/
+
+namespace LeanCodegen.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Checks
+
+open LeanCodegen.CompCert.V318
+open LeanCodegen.CompCert.V318.Concrete
+open LeanCodegen.EmitC
+open LeanCodegen.Runtime
+
+/-- The block of the released constructor. -/
+def parentBlock : Block :=
+  .one
+
+/-- The block of the constructor its object field points to. -/
+def childBlock : Block :=
+  .bit0 .one
+
+/--
+The memory with the 16-byte parent (count 1, `m_cs_sz` 16, `m_other` 1, `m_tag` 0, field at
+byte 8 pointing to the child) and the 8-byte child (count `childCount`, `m_cs_sz` 8, no fields,
+`m_tag` 0), both allocated by `malloc`, which stores their sizes at byte `-8`.
+-/
+def heap (childCount : Int32) : Memory.State :=
+  Option.getD
+    (do
+      let first ← Memory.empty.malloc 16
+      let second ← first.malloc 8
+      let parentCount ← second.store .int32 parentBlock 0 (.int (1 : Int32).toUInt32)
+      let parentHeader ← parentCount.store .int32 parentBlock 4
+        (.int (UInt32.ofNat (16 + 1 * 0x10000)))
+      let parentField ← parentHeader.store .int64 parentBlock 8 (.pointer childBlock 0)
+      let childCountStored ← parentField.store .int32 childBlock 0 (.int childCount.toUInt32)
+      childCountStored.store .int32 childBlock 4 (.int (UInt32.ofNat 8)))
+    Memory.empty
+
+/-- Closes a `DecRef.CountAt` or `Memory.dereference` goal on a concrete memory. -/
+macro "read_heap" : tactic =>
+  `(tactic| ((first | unfold DecRef.CountAt | unfold Memory.dereference); decide))
+
+/-- With a child count of 1 the child is pushed and the loop frees both blocks. -/
+theorem release_of_one :
+    ∃ final, ColdRelease (heap 1) parentBlock final ∧
+      final.load .int32 parentBlock 0 = none ∧ final.load .int32 childBlock 0 = none :=
+  ⟨_,
+    .released (rc := 1) (by read_heap) (by decide)
+      (.next
+        (.intro (tag := 0) (objectFields := 1) (by read_heap) (by decide)
+          (by read_heap) (by decide)
+          (.next (by decide) (by decide) (.last (block := childBlock) (by read_heap)) .done)
+          (Option.eq_some_of_isSome (by decide)))
+        (.next (block := childBlock)
+          (.intro (tag := 0) (objectFields := 0) (by read_heap) (by decide)
+            (by read_heap) (by decide) .done (Option.eq_some_of_isSome (by decide)))
+          .done)),
+    by decide, by decide⟩
+
+/--
+With a thread-shared child count of -1 the count becomes 0, the child is pushed and the loop
+frees both blocks.
+-/
+theorem release_of_neg_one :
+    ∃ final, ColdRelease (heap (-1)) parentBlock final ∧
+      final.load .int32 parentBlock 0 = none ∧ final.load .int32 childBlock 0 = none :=
+  ⟨_,
+    .released (rc := 1) (by read_heap) (by decide)
+      (.next
+        (.intro (tag := 0) (objectFields := 1) (by read_heap) (by decide)
+          (by read_heap) (by decide)
+          (.next (by decide) (by decide)
+            (.threaded (block := childBlock) (rc := -1)
+              (by read_heap) (by decide) (by decide) (by decide)
+              (Option.eq_some_of_isSome (by decide)))
+            .done)
+          (Option.eq_some_of_isSome (by decide)))
+        (.next (block := childBlock)
+          (.intro (tag := 0) (objectFields := 0) (by read_heap) (by decide)
+            (by read_heap) (by decide) .done (Option.eq_some_of_isSome (by decide)))
+          .done)),
+    by decide, by decide⟩
+
+/-- With a child count of 2 the child count becomes 1 and only the parent is freed. -/
+theorem release_of_two :
+    ∃ final, ColdRelease (heap 2) parentBlock final ∧
+      final.load .int32 parentBlock 0 = none ∧ DecRef.CountAt final childBlock Offset.zero 1 :=
+  ⟨_,
+    .released (rc := 1) (by read_heap) (by decide)
+      (.next
+        (.intro (tag := 0) (objectFields := 1) (by read_heap) (by decide)
+          (by read_heap) (by decide)
+          (.next (by decide) (by decide)
+            (.shared (block := childBlock) (rc := 2) (by read_heap) (by decide)
+              (Option.eq_some_of_isSome (by decide)))
+            .done)
+          (Option.eq_some_of_isSome (by decide)))
+        .done),
+    by decide, by read_heap⟩
+
+/--
+With a thread-shared child count of -2 the child count becomes -1 and only the parent is freed.
+-/
+theorem release_of_neg_two :
+    ∃ final, ColdRelease (heap (-2)) parentBlock final ∧
+      final.load .int32 parentBlock 0 = none ∧ DecRef.CountAt final childBlock Offset.zero (-1) :=
+  ⟨_,
+    .released (rc := 1) (by read_heap) (by decide)
+      (.next
+        (.intro (tag := 0) (objectFields := 1) (by read_heap) (by decide)
+          (by read_heap) (by decide)
+          (.next (by decide) (by decide)
+            (.threaded (block := childBlock) (rc := -2)
+              (by read_heap) (by decide) (by decide) (by decide)
+              (Option.eq_some_of_isSome (by decide)))
+            .done)
+          (Option.eq_some_of_isSome (by decide)))
+        .done),
+    by decide, by read_heap⟩
+
+/-- With a persistent child count of 0 the child is never freed and keeps its count. -/
+theorem release_of_zero :
+    ∃ final, ColdRelease (heap 0) parentBlock final ∧
+      final.load .int32 parentBlock 0 = none ∧ DecRef.CountAt final childBlock Offset.zero 0 :=
+  ⟨_,
+    .released (rc := 1) (by read_heap) (by decide)
+      (.next
+        (.intro (tag := 0) (objectFields := 1) (by read_heap) (by decide)
+          (by read_heap) (by decide)
+          (.next (by decide) (by decide)
+            (.neverFreed (block := childBlock) (rc := 0)
+              (by read_heap) (by decide) (by decide) (by decide))
+            .done)
+          (Option.eq_some_of_isSome (by decide)))
+        .done),
+    by decide, by read_heap⟩
+
+/-- With the sticky child count `LEAN_RC_STICKY` the child is never freed and keeps its count. -/
+theorem release_of_sticky :
+    ∃ final, ColdRelease (heap RcModel.LEAN_RC_STICKY) parentBlock final ∧
+      final.load .int32 parentBlock 0 = none ∧
+        DecRef.CountAt final childBlock Offset.zero RcModel.LEAN_RC_STICKY :=
+  ⟨_,
+    .released (rc := 1) (by read_heap) (by decide)
+      (.next
+        (.intro (tag := 0) (objectFields := 1) (by read_heap) (by decide)
+          (by read_heap) (by decide)
+          (.next (by decide) (by decide)
+            (.neverFreed (block := childBlock)
+              (rc := RcModel.LEAN_RC_STICKY) (by read_heap) (by decide) (by decide) (by decide))
+            .done)
+          (Option.eq_some_of_isSome (by decide)))
+        .done),
+    by decide, by read_heap⟩
+
+/--
+The memory with one 8-byte object at `parentBlock`, allocated by `malloc`: count 1, `m_cs_sz` 8,
+no object fields and `m_tag = tag`.
+-/
+def leaf (tag : Nat) : Memory.State :=
+  Option.getD
+    (do
+      let first ← Memory.empty.malloc 8
+      let counted ← first.store .int32 parentBlock 0 (.int (1 : Int32).toUInt32)
+      counted.store .int32 parentBlock 4 (.int (UInt32.ofNat (8 + tag * 0x1000000))))
+    Memory.empty
+
+/-- A count-1 object with `m_tag = 243`, `LeanMaxCtorTag`, is released and its block freed. -/
+theorem release_of_maxCtorTag :
+    ∃ final, ColdRelease (leaf RuntimeLimits.lean64.maxCtorTag) parentBlock final ∧
+      final.load .int32 parentBlock 0 = none :=
+  ⟨_,
+    .released (rc := 1) (by read_heap) (by decide)
+      (.next
+        (.intro (tag := RuntimeLimits.lean64.maxCtorTag) (objectFields := 0)
+          (by read_heap) (Nat.le_refl _) (by read_heap) (by decide)
+          .done
+          (Option.eq_some_of_isSome (by decide)))
+        .done),
+    by decide⟩
+
+/--
+A count-1 object with `m_tag = 244`, `LeanPromise`, has no `ColdRelease` transition: its count
+sends it to the deletion loop, whose only rule reads a constructor tag of at most
+`RuntimeLimits.lean64.maxCtorTag`.
+-/
+theorem not_coldRelease_of_promise :
+    ¬ ∃ final, ColdRelease (leaf 244) parentBlock final := by
+  rintro ⟨final, release⟩
+  have one : DecRef.CountAt (leaf 244) parentBlock Offset.zero 1 := by read_heap
+  have tagWord :
+      Memory.dereferenceLocation ProjectionHeaderClight.signedIntType (leaf 244) parentBlock
+        Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) = some (.int 244) := by
+    decide
+  have released : RcModel.decRefCold 1 = none := by decide
+  cases release with
+  | retained count cold =>
+      cases DecRef.CountAt.unique one count
+      rw [released] at cold
+      cases cold
+  | counted count cold _ _ =>
+      cases DecRef.CountAt.unique one count
+      rw [released] at cold
+      cases cold
+  | released _ _ cascade =>
+      cases cascade with
+      | next constructor _ =>
+          cases constructor with
+          | @intro tag _ _ _ _ tagRead tagFit _ _ _ _ =>
+              unfold Memory.dereference at tagRead
+              rw [tagWord] at tagRead
+              have fit : tag ≤ 243 := tagFit
+              have word : (244 : UInt32).toNat = (UInt32.ofNat tag).toNat :=
+                congrArg UInt32.toNat (Value.int.inj (Option.some.inj tagRead))
+              rw [UInt32.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt fit (by decide))] at word
+              have promise : (244 : UInt32).toNat = 244 := rfl
+              omega
+
+/-- The third block of `undercounted`. -/
+def cBlock : Block :=
+  .bit1 .one
+
+/--
+An undercounted heap: the 32-byte root (count 1, `m_cs_sz` 32, `m_other`
+3, fields `[B, C, C]`), the 8-byte `B` of count 1 and the 8-byte `C` of thread-shared count -1,
+which counts one of the two fields naming it, all allocated by `malloc`.
+-/
+def undercounted : Memory.State :=
+  Option.getD
+    (do
+      let first ← Memory.empty.malloc 32
+      let second ← first.malloc 8
+      let third ← second.malloc 8
+      let rootCount ← third.store .int32 parentBlock 0 (.int (1 : Int32).toUInt32)
+      let rootHeader ← rootCount.store .int32 parentBlock 4
+        (.int (UInt32.ofNat (32 + 3 * 0x10000)))
+      let first ← rootHeader.store .int64 parentBlock 8 (.pointer childBlock 0)
+      let second ← first.store .int64 parentBlock 16 (.pointer cBlock 0)
+      let third ← second.store .int64 parentBlock 24 (.pointer cBlock 0)
+      let bCount ← third.store .int32 childBlock 0 (.int (1 : Int32).toUInt32)
+      let bHeader ← bCount.store .int32 childBlock 4 (.int (UInt32.ofNat 8))
+      let cCount ← bHeader.store .int32 cBlock 0 (.int (-1 : Int32).toUInt32)
+      cCount.store .int32 cBlock 4 (.int (UInt32.ofNat 8)))
+    Memory.empty
+
+/--
+The undercounted heap has no `ColdRelease` transition: the loop pushes `B`, moves `C` from -1 to
+0 and pushes it, and the third field names `C`, which is on the worklist, so it is not
+`fieldFresh`. The real loop stores the link to `B` in `C`'s header when it pushes `C` and the
+third field decrements the low word of that link as `C`'s count.
+-/
+theorem not_coldRelease_of_undercounted :
+    ¬ ∃ final, ColdRelease undercounted parentBlock final := by
+  rintro ⟨final, release⟩
+  have rootOne : DecRef.CountAt undercounted parentBlock Offset.zero 1 := by read_heap
+  have bOne : DecRef.CountAt undercounted childBlock Offset.zero 1 := by read_heap
+  have cShared : DecRef.CountAt undercounted cBlock Offset.zero (-1) := by read_heap
+  have released : RcModel.decRefCold 1 = none := by decide
+  cases release with
+  | retained count cold =>
+      cases DecRef.CountAt.unique rootOne count
+      rw [released] at cold
+      cases cold
+  | counted count cold _ _ =>
+      cases DecRef.CountAt.unique rootOne count
+      rw [released] at cold
+      cases cold
+  | released _ _ cascade =>
+  cases cascade with
+  | next constructor _ =>
+  cases constructor with
+  | @intro _ objectFields _ _ _ _ _ otherRead _ drops _ =>
+  have otherWord :
+      Memory.dereferenceLocation ProjectionHeaderClight.signedIntType undercounted parentBlock
+        Layout.packedHeaderOffset (.bits .i32 .unsigned 16 8) = some (.int 3) := by
+    decide
+  unfold Memory.dereference at otherRead
+  rw [otherWord] at otherRead
+  have word : (3 : UInt32).toNat = (UInt32.ofNat objectFields).toNat :=
+    congrArg UInt32.toNat (Value.int.inj (Option.some.inj otherRead))
+  simp only [UInt32.toNat_ofNat, UInt32.toNat_ofNat', Nat.reducePow, Nat.reduceMod] at word
+  obtain ⟨more, rfl⟩ : ∃ more, objectFields = more + 3 := ⟨objectFields - 3, by omega⟩
+  cases drops with
+  | next read fresh drop rest =>
+  have field0 : undercounted.load .int64 parentBlock (Int.ofNat (8 + 8 * 0)) =
+      some (.pointer childBlock 0) := by decide
+  rw [field0] at read
+  cases read
+  cases drop with
+  | shared count above _ =>
+      cases DecRef.CountAt.unique bOne count
+      exact absurd above (by decide)
+  | neverFreed count _ notOne _ =>
+      exact notOne (DecRef.CountAt.unique bOne count).symm
+  | threaded count _ notOne _ _ =>
+      exact notOne (DecRef.CountAt.unique bOne count).symm
+  | last _ =>
+  cases rest with
+  | next read fresh drop rest =>
+  have field1 : undercounted.load .int64 parentBlock (Int.ofNat (8 + 8 * (0 + 1))) =
+      some (.pointer cBlock 0) := by decide
+  rw [field1] at read
+  cases read
+  cases drop with
+  | shared count above _ =>
+      cases DecRef.CountAt.unique cShared count
+      exact absurd above (by decide)
+  | last count =>
+      exact absurd (DecRef.CountAt.unique cShared count) (by decide)
+  | neverFreed count _ _ frozen =>
+      cases DecRef.CountAt.unique cShared count
+      exact absurd frozen (by decide)
+  | threaded count _ _ _ store =>
+  cases DecRef.CountAt.unique cShared count
+  cases rest with
+  | next read fresh _ _ =>
+  have agreement := Memory.State.store_agreesAt_of_ne (observedBlock := parentBlock)
+    (by decide) store
+  have field2 : undercounted.load .int64 parentBlock (Int.ofNat (8 + 8 * (0 + 1 + 1))) =
+      some (.pointer cBlock 0) := by decide
+  rw [← agreement.load, field2] at read
+  cases read
+  exact absurd fresh (by decide)
+
+
+/-! ## The loop with its links on `heap` -/
+
+/-- The permissions of `heap` are those of its two allocations. -/
+theorem heap_currentPermission (childCount : Int32) :
+    (heap childCount).currentPermission =
+      ((Memory.empty.allocate (-8) 16).1.allocate (-8) 8).1.currentPermission :=
+  rfl
+
+/-- The only blocks of `heap` whose count can be read are the parent and the child. -/
+theorem heap_readable {childCount : Int32} {block : Block}
+    (readable : (heap childCount).validAccess .int32 block 0 .readable = true) :
+    block = parentBlock ∨ block = childBlock := by
+  by_cases one : block = parentBlock
+  · exact .inl one
+  by_cases two : block = childBlock
+  · exact .inr two
+  exfalso
+  have cleared : (heap childCount).currentPermission block 0 = none := by
+    rw [heap_currentPermission]
+    show Memory.updateBlock
+      (Memory.updateBlock (fun _ _ => none : Block → Int → Option Memory.Permission) .one _)
+      (.bit0 .one) _ block 0 = none
+    simp only [parentBlock, childBlock] at one two
+    simp only [Memory.updateBlock, one, two, ↓reduceIte]
+  simp only [Memory.State.validAccess, Memory.State.rangePermission, Memory.State.hasPermission,
+    Memory.State.permissionAt, Bool.and_eq_true] at readable
+  rw [show ((0 : Int) + Int.ofNat (Memory.chunkSize .int32) - 0).toNat = 3 + 1 from rfl]
+    at readable
+  simp only [Memory.allOffsets, cleared, Bool.false_and, Bool.false_eq_true, false_and] at readable
+
+/-- `heap` satisfies `LinkReady` over the blocks whose count can be read, with the block `n` at
+address `16 n`: the parent and the child have writable 8-byte headers and size words 16 and 8 at
+byte `-8`. -/
+theorem heap_linkReady (childCount : Int32) :
+    LinkReady LinkEncoding.spaced
+      (fun block => (heap childCount).validAccess .int32 block 0 .readable = true)
+      (heap childCount) := by
+  refine LinkReady.ofReadable (fun block readable => ?_) (fun block size readable read => ?_)
+    (fun block readable => ?_)
+  · have range : (heap childCount).rangePermission .current block 0 8 .writable =
+        ((Memory.empty.allocate (-8) 16).1.allocate (-8) 8).1.rangePermission .current block 0 8
+          .writable := by
+      simp only [Memory.State.rangePermission, Memory.State.hasPermission,
+        Memory.State.permissionAt, heap_currentPermission]
+    rw [range]
+    rcases heap_readable readable with rfl | rfl <;> decide
+  · rcases heap_readable readable with rfl | rfl
+    · have word : (heap childCount).load .int64 parentBlock (-8) = some (.long 16) := rfl
+      rw [word] at read
+      cases read
+      decide
+    · have word : (heap childCount).load .int64 childBlock (-8) = some (.long 8) := rfl
+      rw [word] at read
+      cases read
+      decide
+  · rcases heap_readable readable with rfl | rfl <;> decide
+
+/-- A block whose count `ColdRelease` cannot read in the end cannot be read in a final memory
+that agrees with it up to link bytes. -/
+theorem load_none_of_agree {linked : List Block} {model real : Memory.State} {block : Block}
+    (agree : LinkAgree linked model real) (unread : model.load .int32 block 0 = none) :
+    real.load .int32 block 0 = none := by
+  unfold Memory.State.load at unread ⊢
+  rw [← agree.validAccess]
+  split at unread
+  · cases unread
+  · rename_i invalid
+    simp [invalid]
+
+/--
+With a child count of 1 the loop with its links frees both blocks of `heap 1`: the field drop
+of the child stores its link (the worklist head is empty, so the link is 0), and the pop
+after the parent's `mi_free` decodes it. This is `ColdRelease.linked` on `release_of_one`.
+-/
+theorem linkedRelease_of_one :
+    ∃ final, LinkedColdRelease LinkEncoding.spaced (heap 1) parentBlock final ∧
+      final.load .int32 parentBlock 0 = none ∧ final.load .int32 childBlock 0 = none := by
+  obtain ⟨_, run, parentFreed, childFreed⟩ := release_of_one
+  obtain ⟨final, _, linkedRun, agree, _⟩ :=
+    ColdRelease.linked (heap_linkReady 1) run.count_readable run
+  exact ⟨final, linkedRun, load_none_of_agree agree parentFreed,
+    load_none_of_agree agree childFreed⟩
+
+/--
+With a thread-shared child count of -1 the loop with its links moves the count to 0, stores
+the child's link and frees both blocks of `heap (-1)`. This is `ColdRelease.linked` on
+`release_of_neg_one`.
+-/
+theorem linkedRelease_of_neg_one :
+    ∃ final, LinkedColdRelease LinkEncoding.spaced (heap (-1)) parentBlock final ∧
+      final.load .int32 parentBlock 0 = none ∧ final.load .int32 childBlock 0 = none := by
+  obtain ⟨_, run, parentFreed, childFreed⟩ := release_of_neg_one
+  obtain ⟨final, _, linkedRun, agree, _⟩ :=
+    ColdRelease.linked (heap_linkReady (-1)) run.count_readable run
+  exact ⟨final, linkedRun, load_none_of_agree agree parentFreed,
+    load_none_of_agree agree childFreed⟩
+
+/-! ## A release next to an unrelated 4-byte allocation -/
+
+/--
+`heap 1` with an unrelated 4-byte allocation at `cBlock` that holds the int 7, as a 4-byte local
+of a generated function would.
+-/
+def heapWithLocal : Memory.State :=
+  let (withLocal, _) := (heap 1).allocate 0 4
+  Option.getD (withLocal.store .int32 cBlock 0 (.int 7)) withLocal
+
+/--
+The 4-byte allocation of `heapWithLocal` can be read as a count, but its 8 header bytes cannot
+be written.
+-/
+theorem heapWithLocal_local :
+    heapWithLocal.validAccess .int32 cBlock 0 .readable = true ∧
+      heapWithLocal.rangePermission .current cBlock 0 8 .writable = false := by
+  decide
+
+/--
+`heapWithLocal` has no `LinkReady` over all blocks whose count can be read: the 4-byte local
+fails the header condition `writable`.
+-/
+theorem not_linkReady_readable :
+    ¬ LinkReady LinkEncoding.spaced
+      (fun block => heapWithLocal.validAccess .int32 block 0 .readable = true) heapWithLocal :=
+  fun ready => by
+    have writable := ready.writable cBlock heapWithLocal_local.1 heapWithLocal_local.1
+    rw [heapWithLocal_local.2] at writable
+    cases writable
+
+/-- The Lean object blocks of `heapWithLocal`: the parent and the child. -/
+def heapObjects (block : Block) : Prop :=
+  block = parentBlock ∨ block = childBlock
+
+/-- The permissions of `heapWithLocal` are those of its three allocations. -/
+theorem heapWithLocal_currentPermission :
+    heapWithLocal.currentPermission =
+      (((Memory.empty.allocate (-8) 16).1.allocate (-8) 8).1.allocate 0 4).1.currentPermission :=
+  rfl
+
+/-- `heapWithLocal` has no permission on the parent from byte 16 on or on the child from byte 8
+on. -/
+theorem heapWithLocal_cleared {block : Block} {offset : Int}
+    (outside : (block = parentBlock ∧ 16 ≤ offset) ∨ (block = childBlock ∧ 8 ≤ offset)) :
+    heapWithLocal.currentPermission block offset = none := by
+  rw [heapWithLocal_currentPermission]
+  rcases outside with ⟨rfl, high⟩ | ⟨rfl, high⟩
+  · have above : ¬ offset < 16 := by omega
+    simp [Memory.State.allocate, Memory.empty, Memory.updateBlock, FrontendHelpers.positiveSucc,
+      parentBlock, above]
+  · have above : ¬ offset < 8 := by omega
+    simp [Memory.State.allocate, Memory.empty, Memory.updateBlock, FrontendHelpers.positiveSucc,
+      childBlock, above]
+
+/-- An 8-byte load from a byte without permission fails. -/
+theorem load_int64_none {memory : Memory.State} {block : Block} {offset : Int}
+    (cleared : memory.currentPermission block offset = none) :
+    memory.load .int64 block offset = none := by
+  have invalid : memory.validAccess .int64 block offset .readable = false := by
+    simp only [Memory.State.validAccess, Memory.State.rangePermission, Memory.State.hasPermission,
+      Memory.State.permissionAt, Bool.and_eq_false_iff]
+    left
+    rw [show (offset + Int.ofNat (Memory.chunkSize .int64) - offset).toNat = 7 + 1 by
+      show (offset + Int.ofNat 8 - offset).toNat = 7 + 1
+      simp only [Int.ofNat_eq_natCast]
+      omega]
+    simp only [Memory.allOffsets, cleared, Bool.false_and]
+  unfold Memory.State.load
+  simp [invalid]
+
+/--
+`heapWithLocal` satisfies `LinkReady` over its two object blocks: they have writable 8-byte
+headers, size words 16 and 8 at byte `-8` and addresses below `2 ^ 48`, and the only object
+field, the parent's, points to the child.
+-/
+theorem heapWithLocal_linkReady : LinkReady LinkEncoding.spaced heapObjects heapWithLocal where
+  writable block member _ := by
+    rcases member with rfl | rfl <;> decide
+  size block size member _ read := by
+    rcases member with rfl | rfl
+    · have word : heapWithLocal.load .int64 parentBlock (-8) = some (.long 16) := by decide
+      rw [word] at read
+      cases read
+      decide
+    · have word : heapWithLocal.load .int64 childBlock (-8) = some (.long 8) := by decide
+      rw [word] at read
+      cases read
+      decide
+  fits block member _ := by
+    rcases member with rfl | rfl <;> decide
+  closed block objectFields index target member _ _ _ _ field _ := by
+    rcases member with rfl | rfl
+    · cases index with
+      | zero =>
+          have field0 : heapWithLocal.load .int64 parentBlock (Int.ofNat (8 + 8 * 0)) =
+              some (.pointer childBlock 0) := by decide
+          rw [field0] at field
+          cases field
+          exact Or.inr rfl
+      | succ index =>
+          rw [load_int64_none (heapWithLocal_cleared
+            (Or.inl ⟨rfl, by simp only [Int.ofNat_eq_natCast]; omega⟩))] at field
+          cases field
+    · rw [load_int64_none (heapWithLocal_cleared
+        (Or.inr ⟨rfl, by simp only [Int.ofNat_eq_natCast]; omega⟩))] at field
+      cases field
+
+/-- The release of the parent of `heapWithLocal` pushes the child and frees both blocks. -/
+theorem release_with_local :
+    ∃ final, ColdRelease heapWithLocal parentBlock final ∧
+      final.load .int32 parentBlock 0 = none ∧ final.load .int32 childBlock 0 = none :=
+  ⟨_,
+    .released (rc := 1) (by read_heap) (by decide)
+      (.next
+        (.intro (tag := 0) (objectFields := 1) (by read_heap) (by decide)
+          (by read_heap) (by decide)
+          (.next (by decide) (by decide) (.last (block := childBlock) (by read_heap)) .done)
+          (Option.eq_some_of_isSome (by decide)))
+        (.next (block := childBlock)
+          (.intro (tag := 0) (objectFields := 0) (by read_heap) (by decide)
+            (by read_heap) (by decide) .done (Option.eq_some_of_isSome (by decide)))
+          .done)),
+    by decide, by decide⟩
+
+/--
+The loop with its links frees the parent and the child of `heapWithLocal` and leaves the
+4-byte local as it was: `ColdRelease.linked` over the two object blocks on
+`release_with_local`, in a memory without `LinkReady` over all blocks whose count can be read
+(`not_linkReady_readable`).
+-/
+theorem linkedRelease_with_local :
+    ∃ final, LinkedColdRelease LinkEncoding.spaced heapWithLocal parentBlock final ∧
+      final.load .int32 parentBlock 0 = none ∧ final.load .int32 childBlock 0 = none ∧
+      final.load .int32 cBlock 0 = some (.int 7) := by
+  obtain ⟨_, run, parentFreed, childFreed⟩ := release_with_local
+  obtain ⟨final, _, linkedRun, agree, _, _, frame⟩ :=
+    ColdRelease.linked heapWithLocal_linkReady (Or.inl rfl) run
+  have outside : ¬ heapObjects cBlock := by
+    unfold heapObjects
+    decide
+  have kept : heapWithLocal.load .int32 cBlock 0 = some (.int 7) := by decide
+  refine ⟨final, linkedRun, load_none_of_agree agree parentFreed,
+    load_none_of_agree agree childFreed, ?_⟩
+  rw [← (frame cBlock outside).load]
+  exact kept
+
+end LeanCodegen.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Checks
+
+namespace LeanCodegen.Runtime.KeptFieldsChecks
+
+open LeanCodegen.Runtime
+
+/-- A constructor without fields at single-threaded count `count`. -/
+def leaf (count : Nat) : HeapObject where
+  header := { references := .singleThreaded count, tag := 1, other := 0 }
+  payload := .constructor [] [] []
+
+/-- A constructor of count 1 whose object fields are `fields`. -/
+def parent (fields : List Value) : HeapObject where
+  header := { references := .singleThreaded 1, tag := 0, other := fields.length }
+  payload := .constructor fields [] []
+
+/--
+The source state with `parent fields` at address 0, the leaf of count `count` at address 1,
+and the parent bound to the free variable `x`.
+-/
+def state (fields : List Value) (count : Nat) : State where
+  locals := fun _ => some (.heap 0)
+  heap := (Heap.empty.insert 0 (parent fields)).insert 1 (leaf count)
+  next := 2
+
+/-- One field naming the leaf of count 2: the release keeps it. -/
+example : KeptFields (state [.heap 1, .tagged 3] 2) [.heap 1, .tagged 3] := by
+  intro address member
+  simp only [List.mem_cons, Value.heap.injEq, reduceCtorEq, List.not_mem_nil, or_false]
+    at member
+  subst member
+  exact ⟨leaf 2, rfl, .inr ⟨2, rfl, by decide⟩⟩
+
+/-- Two fields naming the leaf of count 2: the second decrement frees it. -/
+example : ¬ KeptFields (state [.heap 1, .heap 1] 2) [.heap 1, .heap 1] := by
+  intro kept
+  obtain ⟨object, lookup, counted⟩ := kept 1 (List.mem_cons_self ..)
+  obtain rfl : leaf 2 = object := Option.some.inj lookup
+  rcases counted with uncounted | ⟨references, single, below⟩
+  · cases uncounted
+  · cases single
+    exact absurd below (by decide)
+
+/-- One field naming the leaf of count 1: the release frees it. -/
+example : ¬ KeptFields (state [.heap 1] 1) [.heap 1] := by
+  intro kept
+  obtain ⟨object, lookup, counted⟩ := kept 1 (List.mem_cons_self ..)
+  obtain rfl : leaf 1 = object := Option.some.inj lookup
+  rcases counted with uncounted | ⟨references, single, below⟩
+  · cases uncounted
+  · cases single
+    exact absurd below (by decide)
+
+/--
+The source release of the parent with one field naming the leaf of count 2 and one tagged
+field erases the parent and leaves the leaf at count 1.
+-/
+example :
+    SynchronousRelease [.heap 0] (state [.heap 1, .tagged 3] 2) []
+      (((state [.heap 1, .tagged 3] 2).eraseObject 0).replaceObject 1
+        ((leaf 2).withReferences (.singleThreaded 1))) :=
+  .tail (.final (object := parent [.heap 1, .tagged 3]) rfl .singleThreaded rfl)
+    (.tail (.nonfinal (object := leaf 2) rfl rfl)
+      (.tail (.tagged 3 [] _) (.refl _ _)))
+
+/-- `heapCount` counts the heap fields. -/
+example : heapCount [.heap 1, .tagged 3, .heap 1] = 2 := rfl
+
+end LeanCodegen.Runtime.KeptFieldsChecks

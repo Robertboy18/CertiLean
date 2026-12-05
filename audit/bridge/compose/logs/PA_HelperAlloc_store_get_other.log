@@ -1,0 +1,10 @@
+HelperAlloc.store_get_other
+     : forall (chunk : AST.memory_chunk) (m : Memory.Mem.mem)
+         (b : Values.block) (ofs : BinNums.Z) (v : Values.val)
+         (m' : Memory.Mem.mem),
+       Memory.Mem.store chunk m b ofs v = Some m' ->
+       forall (b' : Values.block) (q : Maps.ZIndexed.t),
+       b' <> b ->
+       Maps.ZMap.get q (Maps.PMap.get b' (Memory.Mem.mem_contents m')) =
+       Maps.ZMap.get q (Maps.PMap.get b' (Memory.Mem.mem_contents m))
+Closed under the global context

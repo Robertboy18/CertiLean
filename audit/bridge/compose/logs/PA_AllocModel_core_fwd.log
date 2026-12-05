@@ -1,0 +1,41 @@
+AllocModel.core_fwd
+     : forall (n : Integers.Int.int) (m : Memory.Mem.mem)
+         (m1 : Memory.Mem.mem') (b : Values.block)
+         (m2 m3 m4 : Memory.Mem.mem),
+       Memory.Mem.alloc m (BinInt.Z.opp (Memdata.size_chunk AST.Mptr))
+         (Integers.Ptrofs.unsigned (Integers.Ptrofs.of_intu n)) =
+       (m1, b) ->
+       Memory.Mem.store AST.Mptr m1 b
+         (BinInt.Z.opp (Memdata.size_chunk AST.Mptr))
+         (Values.Vptrofs (Integers.Ptrofs.of_intu n)) =
+       Some m2 ->
+       Memory.Mem.store AST.Mint64 m2 b BinNums.Z0
+         (Values.Vlong Integers.Int64.zero) =
+       Some m3 ->
+       Memory.Mem.store AST.Mint16unsigned m3 b
+         (BinInt.Z.pos (BinNums.xO (BinNums.xO BinNums.xH))) 
+         (Values.Vint n) =
+       Some m4 ->
+       Smallstep.star (Internalize.stepf Clight.function_entry2)
+         AllocModel.model_ge
+         (Clight.Callstate
+            (Ctypes.Internal AllocModelC.f_lean_alloc_small_object_core)
+            (Values.Vint n :: nil) Clight.Kstop m)
+         Events.E0
+         (Clight.Returnstate (Values.Vptr b Integers.Ptrofs.zero)
+            Clight.Kstop m4)
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Axioms.proof_irr : ClassicalFacts.proof_irrelevance
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

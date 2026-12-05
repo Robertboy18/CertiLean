@@ -1,0 +1,191 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import LeanCodegen.Simulation.Concrete.Heap.Boundary
+import LeanCodegen.Simulation.Concrete.Layers.RefCountLinked
+import LeanCodegen.Simulation.Concrete.Data.ReleaseFields
+
+/-!
+# The linked release premise from the heap relation
+
+`ColdRelease.linked` turns a run of the cold release rules into a run of `lean_dec_ref_cold` that
+writes its worklist links, under `LinkReady encoding objects memory`. This module derives
+`LinkReady` over the blocks of the source objects (`HeapBlocks`) from the source-to-target heap
+relation (`AllocationStateRelation.linkReady`, `HeapBoundary.linkReady`) when every source object is a
+constructor, every heap field of a constructor names a source object (`FieldsAllocated`), and the
+link encoding places every block below the frontier under `2 ^ 48`. The other blocks of the
+memory, such as the locals of the generated frame, are not constrained, and the linked run keeps
+them (`HeapBoundary.coldRelease_linked`).
+-/
+
+namespace LeanCodegen.Simulation.Concrete.Heap
+
+open LeanCodegen
+open LeanCodegen.CompCert.V318
+open LeanCodegen.CompCert.V318.Concrete
+open LeanCodegen.CompCert.V318.Concrete.Laws
+open LeanCodegen.EmitC
+open LeanCodegen.CompCert.V318.Concrete.Runtime
+open LeanCodegen.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer
+
+/-- The blocks of the objects of the source state `source` in the world `allocation`. -/
+def HeapBlocks (allocation : BlockAllocation) (source : LeanCodegen.Runtime.State) (block : Block) :
+    Prop :=
+  ∃ address object, source.heap address = some object ∧ allocation.embedding address = block
+
+/-- Every heap field of every constructor of `source` names an object of `source`. -/
+def FieldsAllocated (source : LeanCodegen.Runtime.State) : Prop :=
+  ∀ address object objectFields usizeFields scalarBytes child,
+    source.heap address = some object →
+    object.payload = .constructor objectFields usizeFields scalarBytes →
+    (.heap child : SourceValue) ∈ objectFields →
+    ∃ childObject, source.heap child = some childObject
+
+/--
+`LinkReady` over the blocks of the source objects holds in every memory related to a source
+state whose objects are constructors and whose heap fields name source objects, whose count words
+are writable (`CountsReady`), for a link encoding that places the blocks below the frontier
+`memory.nextBlock` under `2 ^ 48`: the 8 header bytes of a related constructor block with a
+writable `m_rc` word lie in its freeable `constructorBlockBytes …` bytes
+(`ConstructorStorage.freeable_of_countWritable`), the word at its byte `-8` is the size word
+`constructorBlockBytes …` that `malloc` stored (`ConstructorStorage.sizeWord_of_countWritable`),
+which covers the 8 header bytes, and its first `m_other` 8-byte words after the header are its
+related object fields, whose pointers name source objects.
+-/
+theorem _root_.LeanCodegen.CompCert.V318.Concrete.Runtime.AllocationStateRelation.linkReady
+    {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop} {allocation : BlockAllocation}
+    {source : LeanCodegen.Runtime.State} {memory : Memory.State} {encoding : LinkEncoding}
+    {headroom : Nat}
+    (relation : AllocationStateRelation ids reserved allocation source memory)
+    (counts : CountsReady headroom allocation source memory)
+    (constructors : ∀ address object, source.heap address = some object →
+      ∃ objectFields usizeFields scalarBytes,
+        object.payload = .constructor objectFields usizeFields scalarBytes)
+    (allocated : FieldsAllocated source)
+    (fits : ∀ block : Block, block.toNat < memory.nextBlock.toNat →
+      encoding.address block < 2 ^ 48) :
+    LinkReady encoding (HeapBlocks allocation source) memory where
+  writable := by
+    rintro _ ⟨address, object, lookup, rfl⟩ _
+    obtain ⟨objectFields, usizeFields, scalarBytes, payload⟩ := constructors address object lookup
+    have header :=
+      (relation.constructors address object objectFields usizeFields scalarBytes lookup
+        payload).headerRead
+    have lower := constructorAllocationBytes_le_blockBytes objectFields.length
+      usizeFields.length scalarBytes.length
+    have eight := eight_le_constructorAllocationBytes objectFields.length usizeFields.length
+      scalarBytes.length
+    exact Memory.State.rangePermission_of_freeable
+      (memory.rangePermission_of_subrange .current _ (-8) _ 0 8 .freeable
+        (header.storage.freeable_of_countWritable (counts address object lookup).2.2)
+        (by omega) (by decide) (by omega) (by decide)) .writable
+  size := by
+    rintro _ size ⟨address, object, lookup, rfl⟩ _ read
+    obtain ⟨objectFields, usizeFields, scalarBytes, payload⟩ := constructors address object lookup
+    have header :=
+      (relation.constructors address object objectFields usizeFields scalarBytes lookup
+        payload).headerRead
+    have valid := relation.sourceWellFormed.validObjects address object lookup
+    unfold LeanCodegen.Runtime.HeapObject.Valid at valid
+    rw [payload] at valid
+    obtain ⟨_, _, _, fieldsFit, scalarsFit, _⟩ := valid
+    have small := constructorBlockBytes_toNat_lt (usizeFields := usizeFields.length)
+      (scalarBytes := scalarBytes.length) fieldsFit scalarsFit
+    rw [header.storage.sizeWord_of_countWritable (counts address object lookup).2.2] at read
+    injection read with read
+    injection read with read
+    subst read
+    have lower := constructorAllocationBytes_le_blockBytes objectFields.length
+      usizeFields.length scalarBytes.length
+    have eight := eight_le_constructorAllocationBytes objectFields.length usizeFields.length
+      scalarBytes.length
+    have cast := Offset.intOfNat_toNat_ofInt (show (0 : Int) ≤
+      constructorBlockBytes objectFields.length usizeFields.length scalarBytes.length by omega)
+      (by omega)
+    simp only [Int.ofNat_eq_natCast] at cast
+    omega
+  fits := by
+    rintro _ ⟨address, object, lookup, rfl⟩ _
+    apply fits
+    rw [relation.targetNext_eq]
+    exact allocation.embedding.maps_below (relation.heapAddressBelow lookup)
+  closed := by
+    rintro _ objectFields index target ⟨address, object, lookup, rfl⟩ _ other fit below field _
+    obtain ⟨fields, usizeFields, scalarBytes, payload⟩ := constructors address object lookup
+    have blockRelation :=
+      relation.constructors address object fields usizeFields scalarBytes lookup payload
+    have valid := relation.sourceWellFormed.validObjects address object lookup
+    unfold LeanCodegen.Runtime.HeapObject.Valid at valid
+    rw [payload] at valid
+    obtain ⟨_, _, otherEq, fieldsFit, _, _⟩ := valid
+    have otherFits : object.header.other < 256 := by rw [otherEq]; exact fieldsFit
+    have headerOther := blockRelation.headerRead.otherRead otherFits
+    unfold Memory.dereference at other headerOther
+    rw [other] at headerOther
+    injection headerOther with headerOther
+    injection headerOther with headerOther
+    have same := congrArg UInt32.toNat headerOther
+    simp only [UInt32.toNat_ofNat', Nat.reducePow] at same
+    have fit' : objectFields < 4294967296 := fit
+    have indexBelow : index < fields.length := by omega
+    obtain ⟨value, lookupField⟩ : ∃ value, fields[index]? = some value :=
+      ⟨_, List.getElem?_eq_getElem indexBelow⟩
+    have member : value ∈ fields := List.mem_iff_getElem?.mpr ⟨index, lookupField⟩
+    obtain ⟨targetValue, related, load⟩ := relation.objectFieldLoad lookup payload lookupField
+    rw [load] at field
+    injection field with field
+    subst field
+    cases related with
+    | heap child =>
+        obtain ⟨childObject, childLookup⟩ :=
+          allocated address object fields usizeFields scalarBytes child lookup payload member
+        exact ⟨child, childObject, childLookup, rfl⟩
+
+namespace HeapBoundary
+
+variable {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
+  {shapes : ShapeContext} {headroom : Nat} {allocation : BlockAllocation}
+  {source : LeanCodegen.Runtime.State} {memory : Memory.State} {encoding : LinkEncoding}
+
+/-- `LinkReady` over the blocks of the source objects at a `HeapBoundary` whose objects are
+constructors with allocated heap fields (`AllocationStateRelation.linkReady`). -/
+theorem linkReady (boundary : HeapBoundary ids reserved shapes headroom allocation source memory)
+    (constructors : ∀ address object, source.heap address = some object →
+      ∃ objectFields usizeFields scalarBytes,
+        object.payload = .constructor objectFields usizeFields scalarBytes)
+    (allocated : FieldsAllocated source)
+    (fits : ∀ block : Block, block.toNat < memory.nextBlock.toNat →
+      encoding.address block < 2 ^ 48) :
+    LinkReady encoding (HeapBlocks allocation source) memory :=
+  boundary.relation.linkReady boundary.counts constructors allocated fits
+
+/--
+`ColdRelease.linked` at a `HeapBoundary`: every `ColdRelease` run on the block of a source object
+is a run of the loop with its worklist links from the same memory, with the same frontier, and it
+keeps the contents and permissions of every block that is not the block of a source object, such
+as a local of the generated frame.
+-/
+theorem coldRelease_linked
+    (boundary : HeapBoundary ids reserved shapes headroom allocation source memory)
+    (constructors : ∀ address object, source.heap address = some object →
+      ∃ objectFields usizeFields scalarBytes,
+        object.payload = .constructor objectFields usizeFields scalarBytes)
+    (allocated : FieldsAllocated source)
+    (fits : ∀ block : Block, block.toNat < memory.nextBlock.toNat →
+      encoding.address block < 2 ^ 48)
+    {address : SourceAddress} {object : LeanCodegen.Runtime.HeapObject}
+    {modelFinal : Memory.State} (lookup : source.heap address = some object)
+    (run : ColdRelease memory (allocation.embedding address) modelFinal) :
+    ∃ final linked, LinkedColdRelease encoding memory (allocation.embedding address) final ∧
+      LinkAgree linked modelFinal final ∧ (∀ freedBlock ∈ linked, HeaderFreed final freedBlock) ∧
+      final.nextBlock = memory.nextBlock ∧
+      ∀ other, ¬ HeapBlocks allocation source other → memory.AgreesAt final other :=
+  ColdRelease.linked (boundary.linkReady constructors allocated fits)
+    ⟨address, object, lookup, rfl⟩ run
+
+end HeapBoundary
+
+end LeanCodegen.Simulation.Concrete.Heap

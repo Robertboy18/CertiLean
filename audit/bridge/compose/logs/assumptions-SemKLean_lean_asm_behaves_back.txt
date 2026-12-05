@@ -1,0 +1,2 @@
+log/PA_SemKLean_lean_asm_behaves_back.log: 15 assumptions, 0 not in log/trusted-compiled.txt (1 import flags under a module alias, each Located as syntactically equal to a listed flag)
+  alias SemKLean.L.HEq_inst1@definitional-UIP = ImportStep.HEq_inst1@definitional-UIP (Locate: Bridge.SemKLean.L.HEq_inst1 syntactically equal to Bridge.ImportStep.HEq_inst1)

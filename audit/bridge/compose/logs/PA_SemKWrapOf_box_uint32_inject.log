@@ -1,0 +1,3 @@
+SemKWrapOf.box_uint32_inject
+     : SemKSimpl.k_inject HelperBodies.box_uint32_out
+Closed under the global context

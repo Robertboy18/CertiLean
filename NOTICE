@@ -1,0 +1,117 @@
+CertiLean
+Copyright (c) 2026 Robert Joseph George
+
+CertiLean (the `LeanCodegen` Lean library and the CertiLean package) is
+distributed under the Apache License, Version 2.0 (LICENSE,
+LICENSES/Apache-2.0.txt), except for the files listed below under "CertiLean
+package", "CompCert", "Rocq bridge" and "rocq-lean-import".
+
+CertiLean package
+-----------------
+The Lean package in CertiLean/ is our own code, distributed under the Apache
+License, Version 2.0 (CertiLean/LICENSE), except for one file:
+
+  CertiLean/CertiLean/ClightAsm.lean adapts the proof of
+    transf_c_program_correct in CompCert4Lean's Driver/Compiler.lean, a
+    translation of CompCert's driver/Compiler.v that CompCert4Lean distributes
+    under the INRIA Non-Commercial License Agreement. This file is distributed
+    under the same agreement (LICENSES/LicenseRef-INRIA-NC-CompCert.txt), for
+    educational, research or evaluation use only, and carries the SPDX header
+    LicenseRef-INRIA-NC-CompCert.
+
+The package builds against CompCert4Lean
+(https://github.com/fanlong/compcert4lean, commit 0aeaf3278af8), the Lean port
+of CompCert 3.17 by Cong Wang, Zhiyang Chen, Fan Long and Martin Rinard, which
+is not included in this repository. CompCert4Lean's LICENSE puts its authors'
+own work under the MIT License and keeps the upstream terms for what it
+translates: CompCert's INRIA Non-Commercial License Agreement for Backend/,
+Cfrontend/, Driver/ and X86/, apart from the modules that CompCert
+dual-licenses (LGPL-2.1-or-later or the INRIA agreement), and the licenses of
+Flocq and of Coq's standard library for their translations. So the compiler
+passes that CertiLean uses are under the INRIA Non-Commercial License
+Agreement.
+
+CompCert
+--------
+The following files transcribe definitions of CompCert 3.18, the verified C
+compiler, Copyright Institut National de Recherche en Informatique et en
+Automatique (INRIA) and AbsInt Angewandte Informatik GmbH. The CompCert sources
+they transcribe are dual-licensed by INRIA under the INRIA Non-Commercial License
+Agreement and under the GNU Lesser General Public License, version 2.1 or (at
+your option) any later version. These files are distributed under the GNU Lesser
+General Public License, version 3 or (at your option) any later version
+(LICENSES/LGPL-3.0-or-later.txt, which supplements LICENSES/GPL-3.0-or-later.txt);
+each carries an SPDX header naming the CompCert sources it transcribes:
+
+  LeanCodegen/CompCert/V318/Backend.lean  (common/Smallstep.v)
+  LeanCodegen/CompCert/V318/Clight.lean  (common/AST.v, cfrontend/Ctypes.v, cfrontend/Cop.v, cfrontend/Clight.v)
+  LeanCodegen/CompCert/V318/Concrete/Cop.lean  (cfrontend/Cop.v)
+  LeanCodegen/CompCert/V318/Concrete/Layout.lean  (cfrontend/Ctypes.v)
+  LeanCodegen/CompCert/V318/Concrete/Link.lean  (common/AST.v, common/Linking.v, cfrontend/Ctypes.v)
+  LeanCodegen/CompCert/V318/Concrete/Memory/Basic.lean  (common/Memtype.v, common/Memdata.v, common/Memory.v, cfrontend/Clight.v)
+  LeanCodegen/CompCert/V318/Concrete/Memory/Locals.lean  (cfrontend/Clight.v)
+  LeanCodegen/CompCert/V318/Concrete/Model.lean  (common/Globalenvs.v)
+  LeanCodegen/CompCert/V318/Concrete/Value.lean  (common/Values.v, lib/Integers.v, cfrontend/Cop.v)
+  LeanCodegen/CompCert/V318/Semantics/Eval.lean  (cfrontend/Clight.v)
+  LeanCodegen/CompCert/V318/Semantics/Step.lean  (cfrontend/Clight.v)
+  LeanCodegen/CompCert/V318/Semantics/Steps.lean  (cfrontend/Clight.v)
+
+The other modules of LeanCodegen/CompCert/V318 contain our own definitions and
+proofs about these definitions, and are Apache-2.0.
+
+Rocq bridge
+-----------
+The Rocq bridge checks CertiLean's output with CompCert 3.18 in Rocq. It
+imports CompCert's modules (Require Import, open), among them modules that INRIA
+distributes only under the INRIA Non-Commercial License Agreement (Compiler, Asm,
+RTL and the backend passes). Some of its files also repeat or adapt CompCert
+code:
+
+  audit/compcert/LeanClightRepresentation.v transcribes datatype definitions of
+    common/AST.v, cfrontend/Ctypes.v, cfrontend/Cop.v and cfrontend/Clight.v;
+  audit/compcert/ProgramExtraction.v repeats the extraction directives of
+    extraction/extraction.v and x86/extractionMachdep.v;
+  audit/compcert/ClightBackendSemantics.v repeats the pass list of
+    driver/Compiler.v and follows its proof of transf_c_program_match;
+  audit/compcert/PermProg.v adapts the proof of Asm.semantics_determinate
+    (x86/Asm.v);
+  audit/compcert/PermDefs.v adapts proof steps of backend/Unusedglobproof.v;
+  audit/bridge/frontend/rocq/InjectCall.v and audit/compcert/AllocLink.v
+    restate ec_mem_inject of common/Events.v.
+
+The following files are distributed under the INRIA Non-Commercial License
+Agreement for the CompCert verified compiler
+(LICENSES/LicenseRef-INRIA-NC-CompCert.txt), for educational, research or
+evaluation use only, and carry the SPDX header LicenseRef-INRIA-NC-CompCert:
+
+  the Rocq files (*.v), the Rocq templates (*.v.in) and the scripts (*.sh, *.py,
+    *.ml) under audit/bridge and audit/compcert;
+  audit/fixtures/*.v, clightgen output for the C slices of lean.h.
+
+The Lean files under audit/ (for example audit/Axioms.lean and
+audit/fixtures/HeaderModels.lean), the C files, the documentation and the
+recorded logs and tables are Apache-2.0. Running the bridge needs CompCert 3.18,
+which is not part of this repository and comes under its own license: the INRIA
+Non-Commercial License Agreement, or a Software Usage Agreement of AbsInt
+Angewandte Informatik GmbH for commercial use.
+
+rocq-lean-import
+----------------
+audit/bridge/patches/*.patch modify rocq-lean-import
+(https://github.com/rocq-community/rocq-lean-import), which is distributed under
+the GNU Lesser General Public License, version 2.1 (LGPL-2.1-only). The patches
+are distributed under the same license (LICENSES/LGPL-2.1.txt).
+
+Lean 4
+------
+Parts of CertiLean are derived from Lean 4 (https://github.com/leanprover/lean4,
+tag v4.35.0), Copyright Microsoft Corporation and the Lean FRO, distributed under
+the Apache License, Version 2.0:
+  LeanCodegen/Runtime/RefCount/Machine.lean is a copy of tests/elab/rc_model.lean
+    (its header lists the changes);
+  LeanCodegen/EmitC (Upstream.lean, Mangle.lean, Direct.lean and the Text modules)
+    reconstructs src/Lean/Compiler/LCNF/EmitC.lean and its name mangling;
+  LeanCodegen/Runtime/Header and the Clight bodies under LeanCodegen/Simulation
+    transcribe functions of src/include/lean/lean.h;
+  audit/compcert/lean_is_scalar_adapted.patch and the C fixtures under audit/
+    contain or patch excerpts of lean.h.

@@ -1,0 +1,30 @@
+SemKSimpl.m_step
+     : forall fe : Internalize.entry,
+       Internalize.fe_cenv fe ->
+       forall R : Clight.fundef -> Clight.fundef -> Prop,
+       (forall fd fd' : Clight.fundef,
+        R fd fd' -> Clight.type_of_fundef fd' = Clight.type_of_fundef fd) ->
+       forall q q' : Clight.program,
+       Linking.match_program
+         (fun _ : AST.program Clight.fundef Ctypes.type => R) eq
+         (Ctypes.program_of_program q) (Ctypes.program_of_program q') ->
+       Ctypes.prog_types q' = Ctypes.prog_types q ->
+       forall (s : Clight.state) (t : Events.trace) (s' : Clight.state),
+       Internalize.stepf fe (Clight.globalenv q) s t s' ->
+       exists s'' : Clight.state,
+         Internalize.stepf fe (Clight.globalenv q') s t s'' /\
+         SemKSimpl.rst R s' s''
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

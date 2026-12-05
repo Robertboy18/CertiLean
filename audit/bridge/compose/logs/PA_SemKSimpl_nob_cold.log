@@ -1,0 +1,4 @@
+SemKSimpl.nob_cold
+     : forall (KT : SemK.ktable) (ef : AST.external_function),
+       SemKSimpl.nob ef = true -> SemKSimpl.cold KT ef = true
+Closed under the global context

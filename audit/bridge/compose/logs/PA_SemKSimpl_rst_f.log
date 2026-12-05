@@ -1,0 +1,7 @@
+SemKSimpl.rst_f
+     : forall (KT : SemK.ktable) (L : list AST.external_function)
+         (X Y : Clight.state),
+       SemKSimpl.rst (fun a b : Clight.fundef => b = SemKSimpl.frz_fd KT L a)
+         X Y ->
+       Y = SemKSimpl.frz_st KT L X
+Closed under the global context

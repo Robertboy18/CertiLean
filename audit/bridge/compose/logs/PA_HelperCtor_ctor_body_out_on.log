@@ -1,0 +1,40 @@
+HelperCtor.ctor_body_out_on
+     : forall mi1 mi2 : Internalize.contract,
+       (forall (n : Integers.Int.int) (m m3 : Memory.Mem.mem)
+          (b : Values.block),
+        BinInt.Z.lt
+          (BinInt.Z.mul
+             (BinInt.Z.pos
+                (BinNums.xO
+                   (BinNums.xO
+                      (BinNums.xO
+                         (BinNums.xO
+                            (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH))))))))
+             (BinInt.Z.pos (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH)))))
+          (Integers.Int.unsigned (HelperBodies.align8 n)) ->
+        mi1
+          (Values.Vlong
+             (Integers.Int64.repr
+                (Integers.Int.unsigned (HelperBodies.align8 n)))
+           :: nil)%list
+          m Events.E0 (Values.Vptr b Integers.Ptrofs.zero) m3 ->
+        mi2
+          (Values.Vlong
+             (Integers.Int64.repr
+                (Integers.Int.unsigned (HelperBodies.align8 n)))
+           :: nil)%list
+          m Events.E0 (Values.Vptr b Integers.Ptrofs.zero) m3) ->
+       forall (vargs : list Values.val) (m : Memory.Mem.mem)
+         (t : Events.trace) (v : Values.val) (m' : Memory.Mem.mem),
+       HelperCtor.ctor_body_out mi1 vargs m t v m' ->
+       HelperCtor.ctor_body_out mi2 vargs m t v m'
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

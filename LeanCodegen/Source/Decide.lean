@@ -1,0 +1,84 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import LeanCodegen.Source.Claim
+
+/-!
+# Soundness of `certified_decide`
+
+`certified_decide` (`Tactic.Decide`) proves a closed decidable proposition `p` from the compiled
+code of a decision procedure. The decision procedure is a root `r : A → Bool` with `r a = decide p`
+at one input `a`; the tactic uses the constant `root : Bool := decide p`, whose level-(3) claim
+`root.codegen.total` from `certify` is about `fun (_ : Unit) => root`, a function on the input
+tuple `Unit` of a declaration without parameters.
+
+The theorems here are stated for an arbitrary transition system `S`, input representation `I` and
+output representation `O` (`Claim.StepSystem`, `Claim.Inputs`, `Claim.Outputs`); `certify` states
+them with `Claim.clightSystem`, `Claim.clightCallInputs` and `Claim.clightOutputs` (the Clight
+steps of a call of the root's function in `Concrete.clightModel`, the encoded arguments, and the
+Clight value of the returned Boolean).
+
+* `PartialCorrect.eq_true_of_run`: level (2) for `r` and one run from a represented input of `a`
+  that ends in an outcome representing `true` give `r a = true`.
+* `TotalCorrect.of_run_true`: level (3) for `r`, `r a = decide p` and such an observed run give
+  `p`. The observation is the one premise that is not a claim about all executions.
+* `TotalCorrect.of_exists_run_true`: the same with the run, its input and its outcome under one
+  existential. That premise is what a per-use axiom for a native run would state; nothing assumes
+  it.
+* `TotalCorrect.of_totalCorrect_true`: level (3) for `r`, `r a = decide p` and level (3) of the
+  same system for the constant function `true` give `p`. This is the form of the kernel mode of
+  `certified_decide`: the kernel checks the second claim by evaluating the denotation of the
+  recorded impure LCNF body of the root (the code that EmitC prints) against `true`, and the
+  refinement of `certify` carries that evaluation to the Clight program.
+
+Only partial correctness and the coverage and termination parts of level (3) are used: the
+observed run fixes one outcome, and `Outputs.distinguishes` makes that outcome decide `r a`.
+-/
+
+namespace LeanCodegen.Source.Claim
+
+variable {A X Q Y : Type}
+
+/-- Level (2) for a Boolean function `r` and one run of `Run` from a represented input `x` of `a`
+that ends in an outcome `y` representing `true` give `r a = true`. -/
+theorem PartialCorrect.eq_true_of_run {Run : X → Y → Prop} {I : Inputs A X}
+    {O : Outputs X Bool Y} {r : A → Bool} (h : PartialCorrect Run I O r) {a : A} {x : X} {y : Y}
+    (hx : I.Rep a x) (hrun : Run x y) (hy : O.Rep x true y) : r a = true :=
+  O.distinguishes x _ _ y (h a x hx y hrun) hy
+
+/-- **Soundness of an observed run.** Level (3) for a Boolean function `r` over the transition
+system `S`, `r a = decide p`, and one execution of `S` from a represented input `x` of `a` that ends
+(`StepSystem.Run`) in an outcome `y` representing `true` prove `p`. -/
+theorem TotalCorrect.of_run_true {S : StepSystem X Q Y} {I : Inputs A X} {O : Outputs X Bool Y}
+    {r : A → Bool} {p : Prop} [Decidable p] (h : TotalCorrect S I O r) {a : A}
+    (hr : r a = decide p) {x : X} {y : Y} (hx : I.Rep a x) (hrun : S.Run x y)
+    (hy : O.Rep x true y) : p :=
+  of_decide_eq_true (hr ▸ h.partialCorrect.eq_true_of_run hx hrun hy)
+
+/-- **Soundness of the kernel mode.** Level (3) for a Boolean function `r` over the transition
+system `S`, `r a = decide p`, and level (3) over the same system and representations for the
+constant function `true` prove `p`: the second claim gives a represented input of `a`
+(`Inputs.covers`) and an execution from it that ends (`StepSystem.Halts.ends`) in an outcome
+representing `true`. -/
+theorem TotalCorrect.of_totalCorrect_true {S : StepSystem X Q Y} {I : Inputs A X}
+    {O : Outputs X Bool Y} {r : A → Bool} {p : Prop} [Decidable p] (h : TotalCorrect S I O r)
+    {a : A} (hr : r a = decide p) (htrue : TotalCorrect S I O fun _ => true) : p := by
+  obtain ⟨x, hx⟩ := I.covers a
+  obtain ⟨y, hrun⟩ := (htrue.terminates a x hx).ends
+  exact h.of_run_true hr hx hrun (htrue.partialCorrect a x hx y hrun)
+
+/-- **Soundness of an observed run, packed.** Level (3) for a Boolean function `r` over the
+transition system `S`, `r a = decide p`, and some execution of `S` from a represented input of `a`
+that ends in an outcome representing `true` prove `p`. The input and the execution are existential
+because a run of a binary does not determine them; a per-use axiom for a native run of
+`certified_decide` would state this premise, and nothing in the repository assumes it. -/
+theorem TotalCorrect.of_exists_run_true {S : StepSystem X Q Y} {I : Inputs A X}
+    {O : Outputs X Bool Y} {r : A → Bool} {p : Prop} [Decidable p] (h : TotalCorrect S I O r)
+    {a : A} (hr : r a = decide p) (hrun : ∃ x y, I.Rep a x ∧ S.Run x y ∧ O.Rep x true y) : p :=
+  let ⟨_, _, hx, hrun, hy⟩ := hrun
+  h.of_run_true hr hx hrun hy
+
+end LeanCodegen.Source.Claim

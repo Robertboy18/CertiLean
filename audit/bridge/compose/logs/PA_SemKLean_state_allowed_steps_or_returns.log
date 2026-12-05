@@ -1,0 +1,30 @@
+SemKLean.state_allowed_steps_or_returns
+     : forall (ge : Clight.genv) (A : Ctypes.fundef Clight.function -> Prop)
+         (E : Clight.function -> Clight.env -> Prop)
+         (st : Clight.state -> Events.trace -> Clight.state -> Prop)
+         (S : Clight.state) (t : Events.trace) (S' : Clight.state),
+       (forall f : Clight.function,
+        A (Ctypes.Internal f) ->
+        Layout.stmt_fragment f (Clight.fn_body f) /\
+        Layout.stmt_calls ge A E f (Clight.fn_body f)) ->
+       (forall (f : Clight.function) (vargs : list Values.val)
+          (m : Memory.Mem.mem) (e : Clight.env) (le : Clight.temp_env)
+          (m' : Memory.Mem.mem),
+        Clight.function_entry1 ge f vargs m e le m' -> E f e) ->
+       SemKLean.steps_or_returns ge st ->
+       st S t S' ->
+       Layout.state_allowed ge A E S -> Layout.state_allowed ge A E S'
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

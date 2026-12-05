@@ -1,0 +1,42 @@
+# The assumptions, beside those of compose/trusted-assumptions.txt, of a theorem stated at Compiler.transf_clight_program E = OK tp
+# (audit/bridge/frontend/c5.sh, the generated Compiled<X>.v). The checks
+# of such theorems read compose/trusted-assumptions.txt and this list together (trusted-compiled.txt of c5.sh and compose/run.sh) in
+# fail mode, so nothing else may appear, and print the count against compose/trusted-assumptions.txt alone; every other fail-mode check
+# reads compose/trusted-assumptions.txt alone. Names as Rocq prints them, then the class, then the file:line and what reads it.
+# - 22 are a "computational Parameter": a constant that CompCert's Rocq development leaves abstract and its extracted OCaml
+#   compiler implements (5 print hooks, 8 optimization switches, the register allocator, 3 inlining, 2 ordering, the relocation oracle,
+#   the switch compilation and the if-conversion oracles). Print Assumptions of `forall p tp, Compiler.transf_clight_program p = OK tp ->
+#   True` lists them beside 6 of compose/trusted-assumptions.txt, because it reads the definition of transf_clight_program, so they
+#   cannot be quantified away while the statement names CompCert's compiler; CompCert's correctness proof holds at every value of each,
+#   so each adds a constant, not a logical principle. Whether to accept them is an open decision.
+# - 1 is a "proof assumption", Axioms.proof_irr (proof irrelevance), a logical axiom that a definition transf_clight_program reads uses;
+#   it follows from Classical_Prop.classic (compose/ProofIrr.v, proof_irr_of_classic); it is accepted.
+# - 3 are a "CompCert proof axiom" (the theorem down to assembly uses CompCert's own proofs; a name
+#   beyond the accepted axioms goes into TRUST with its reason): the axioms that CompCert's pass proofs and Asm.semantics_determinate bring
+#   in (ClightBackendSemantics.lean_transf_clight_program_correct). Accepted ONLY for a theorem that applies those proofs. Events.external_functions_properties and Events.inline_assembly_properties also for a theorem that applies Events.v's external-call lemmas.
+Allocation.regalloc                computational Parameter (register allocation oracle)   CompCert 3.18 Parameter (backend/Allocation.v:1355, the register allocator, OCaml side): Allocation.transf_program
+Compiler.print_Clight              computational Parameter (print hook)                   CompCert 3.18 Parameter (driver/Compiler.v:77, a printing hook, unit-valued): Compiler.transf_clight_program
+Compiler.print_Cminor              computational Parameter (print hook)                   CompCert 3.18 Parameter (driver/Compiler.v:78, a printing hook, unit-valued): Compiler.transf_cminor_program
+Compiler.print_RTL                 computational Parameter (print hook)                   CompCert 3.18 Parameter (driver/Compiler.v:79, a printing hook, unit-valued): Compiler.transf_rtl_program
+Compiler.print_LTL                 computational Parameter (print hook)                   CompCert 3.18 Parameter (driver/Compiler.v:80, a printing hook, unit-valued): Compiler.transf_rtl_program
+Compiler.print_Mach                computational Parameter (print hook)                   CompCert 3.18 Parameter (driver/Compiler.v:81, a printing hook, unit-valued): Compiler.transf_rtl_program
+Compopts.optim_for_size            computational Parameter (optimization switch)          CompCert 3.18 Parameter (driver/Compopts.v:21, the flag -Os): Selection and the RTL passes
+Compopts.propagate_float_constants computational Parameter (optimization switch)          CompCert 3.18 Parameter (driver/Compopts.v:24, the flag -ffloat-const-prop): Constprop
+Compopts.generate_float_constants  computational Parameter (optimization switch)          CompCert 3.18 Parameter (driver/Compopts.v:25, the float constant switch): SelectOp, Constprop
+Compopts.va_strict                 computational Parameter (optimization switch)          CompCert 3.18 Parameter (driver/Compopts.v:28, the value analysis switch): ValueAnalysis (Constprop, CSE, Deadcode)
+Compopts.optim_tailcalls           computational Parameter (optimization switch)          CompCert 3.18 Parameter (driver/Compopts.v:31, the flag -ftailcalls): Compiler.transf_rtl_program
+Compopts.optim_constprop           computational Parameter (optimization switch)          CompCert 3.18 Parameter (driver/Compopts.v:34, the flag -fconst-prop): Compiler.transf_rtl_program
+Compopts.optim_CSE                 computational Parameter (optimization switch)          CompCert 3.18 Parameter (driver/Compopts.v:37, the flag -fcse): Compiler.transf_rtl_program
+Compopts.optim_redundancy          computational Parameter (optimization switch)          CompCert 3.18 Parameter (driver/Compopts.v:40, the flag -fredundancy): Compiler.transf_rtl_program
+Inlining.inlining_info             computational Parameter (inlining)                     CompCert 3.18 Parameter (backend/Inlining.v:30, the inliner's information type, OCaml side): Inlining.transf_program
+Inlining.inlining_analysis         computational Parameter (inlining)                     CompCert 3.18 Parameter (backend/Inlining.v:32, the inliner's analysis, OCaml side): Inlining.transf_program
+Inlining.should_inline             computational Parameter (inlining)                     CompCert 3.18 Parameter (backend/Inlining.v:34, the inliner's oracle, OCaml side): Inlining.transf_program
+Linearize.enumerate_aux            computational Parameter (ordering)                     CompCert 3.18 Parameter (backend/Linearize.v:97, the block ordering oracle, OCaml side): Linearize.transf_program
+RTLgen.more_likely                 computational Parameter (ordering)                     CompCert 3.18 Parameter (backend/RTLgen.v:542, the branch ordering oracle, OCaml side): RTLgen.transl_program
+SelectOp.symbol_is_relocatable     computational Parameter (relocation)                   CompCert 3.18 Parameter (x86/SelectOp.vp:54, the relocation oracle, OCaml side): Selection.sel_program
+Selection.compile_switch           computational Parameter (switch compilation)           CompCert 3.18 Parameter (backend/Selection.v:290, the switch compilation oracle, OCaml side): Selection.sel_program
+Selection.if_conversion_heuristic  computational Parameter (if-conversion)                CompCert 3.18 Parameter (backend/Selection.v:369, the if-conversion oracle, OCaml side): Selection.sel_program
+Axioms.proof_irr                   proof assumption (proof irrelevance)                   CompCert 3.18 Axiom, not a Parameter (lib/Axioms.v:49, proof irrelevance): a definition that transf_clight_program reads uses it; it follows from Classical_Prop.classic, which compose/trusted-assumptions.txt lists (Stdlib Logic/Classical_Prop.v:99)
+Eqdep.Eq_rect_eq.eq_rect_eq            CompCert proof axiom (dependent equality)                Rocq Stdlib Axiom (Logic/Eqdep.v:28, Streicher's eq_rect_eq): CompCert's Cminorgen proof uses it (cfrontend/Cminorgenproof.v:15 imports Program.Equality, whose dependent induction at :1931, :1943, :2058, :2070 and :2080 rests on it); it follows from Classical_Prop.classic (compose/ProofIrr.v, eq_rect_eq_of_classic)
+Events.external_functions_properties   CompCert proof axiom (external call properties)          CompCert 3.18 Axiom (common/Events.v:1485): every external function's semantics external_functions_sem id sg meets extcall_properties; CompCert's pass proofs and Asm.semantics_determinate use it at every program; it constrains the Parameter external_functions_sem (compose/trusted-assumptions.txt), so it cannot be proved
+Events.inline_assembly_properties      CompCert proof axiom (inline assembly properties)        CompCert 3.18 Axiom (common/Events.v:1492): the same for the Parameter inline_assembly_sem; CompCert's pass proofs and Asm.semantics_determinate use it at every program

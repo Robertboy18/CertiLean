@@ -1,0 +1,9 @@
+SemKWrapOf.inj_ptr
+     : forall (f : Values.Val.meminj) (b : Values.block)
+         (ofs : Integers.Ptrofs.int) (v : Values.val),
+       Values.Val.inject f (Values.Vptr b ofs) v ->
+       exists (b2 : Values.block) (d : BinNums.Z),
+         f b = Some (b2, d) /\
+         v =
+         Values.Vptr b2 (Integers.Ptrofs.add ofs (Integers.Ptrofs.repr d))
+Closed under the global context

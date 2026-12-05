@@ -1,0 +1,8 @@
+SemKWrapOf.kt_of_inject
+     : forall h : list (AST.ident * String.string * Internalize.contract),
+       ListDef.Forall
+         (fun e : AST.ident * String.string * Internalize.contract =>
+          SemKSimpl.k_inject (snd e))
+         h ->
+       SemKWrapOf.kt_inject (SemK.kt_of h)
+Closed under the global context

@@ -1,0 +1,158 @@
+From 0d871aa22a1b90cfd27b14f04df083c5eb64c40f Mon Sep 17 00:00:00 2001
+From: LeanCodegen <leancodegen@localhost>
+Date: Mon, 9 Nov 2026 11:33:41 +0000
+Subject: [PATCH] Mutual inductives in Type: the recursors of the members of
+ the block are one mutual fixpoint, so that the iota rule of each calls the
+ others and not an inner copy
+
+---
+ src/lean.ml | 95 ++++++++++++++++++++++++++++++++++++++++++++++-------
+ 1 file changed, 84 insertions(+), 11 deletions(-)
+
+diff --git a/src/lean.ml b/src/lean.ml
+index 9a8106e..df0c4b3 100644
+--- a/src/lean.ml
++++ b/src/lean.ml
+@@ -1205,6 +1205,27 @@ let sort_recs_by_motive recs tys =
+     then List.split (List.map snd sorted)
+     else CErrors.user_err Pp.(str "Recursors do not cover the motives.")
+ 
++(** The motives of a nested recursor group whose major premise is in the
++    mutual block of [A_0] (one Rocq mutual inductive); the others
++    are the auxiliary types of nested occurrences. [tys] are the recursor
++    types sorted by motive. *)
++let nested_block_motives ~ngamma (tys : Constr.t array) =
++  let mind_of ty =
++    let _, rest = Term.decompose_prod_n_decls ngamma ty in
++    match Constr.kind rest with
++    | Prod (_, a, _) -> (
++      match Constr.kind (fst (Constr.decompose_app_list a)) with
++      | Ind ((mind, _), _) -> Some mind
++      | _ -> None)
++    | _ -> None
++  in
++  let m0 = mind_of tys.(0) in
++  List.filter
++    (fun q ->
++      q = 0
++      || (m0 <> None && Option.equal Names.MutInd.CanOrd.equal m0 (mind_of tys.(q))))
++    (List.init (Array.length tys) (fun q -> q))
++
+ (** Lean-style recursors for an inductive type with nested occurrences
+     (Lean's [numMotives > 1] for a single type), built from the translated
+     types of the exported recursors.
+@@ -1291,7 +1312,9 @@ let nested_rec_body env0 ~nparams ~nmotives ~nminors (tys : Constr.t array)
+     Context.make_annot (Name (Id.of_string id))
+       (Retyping.relevance_of_type env sigma ty)
+   in
+-  let rec fix_for q avail d env =
++  (* The fixpoint name and type of the recursor of motive [q] at depth [d]:
++     [rec_q : forall x : A_q, motive_q x]. *)
++  let fix_decl q d env =
+     let aq_d = Vars.lift d (a_of q) in
+     let xa = annot env "x" aq_d in
+     let fty = mkProd (xa, aq_d, mkApp (rel_motive (d + 1) q, [| mkRel 1 |])) in
+@@ -1302,11 +1325,16 @@ let nested_rec_body env0 ~nparams ~nmotives ~nminors (tys : Constr.t array)
+         (Retyping.relevance_of_type env' sigma
+            (mkApp (rel_motive (d + 1) q, [| mkRel 1 |])))
+     in
+-    let env1 = push_rel (RelDecl.LocalAssum (ga, fty)) env in
+-    let avail1 = (q, `Local d) :: avail in
+-    let aq_d1 = Vars.lift (d + 1) (a_of q) in
++    (ga, fty)
++  in
++  (* [fun x : A_q => match x with c fields => minor_c fields ihs end] at depth
++     [dfix] in [env1], where [avail1] already names the fixpoint variables in
++     scope. Returns the body and the inductive of [A_q]. *)
++  let rec fix_body q avail1 dfix env1 =
++    let aq_d1 = Vars.lift dfix (a_of q) in
++    let xa = annot env1 "x" aq_d1 in
+     let env2 = push_rel (RelDecl.LocalAssum (xa, aq_d1)) env1 in
+-    let cur = d + 2 in
++    let cur = dfix + 1 in
+     let aq_cur = Vars.lift cur (a_of q) in
+     let indt = Inductiveops.find_rectype env2 sigma aq_cur in
+     let indf, realargs = Inductiveops.dest_ind_type indt in
+@@ -1354,19 +1382,60 @@ let nested_rec_body env0 ~nparams ~nmotives ~nminors (tys : Constr.t array)
+       Inductiveops.make_case_or_project env2 sigma indt ci (pred, case_rel)
+         (mkRel 1) branches
+     in
+-    let body = mkLambda (xa, aq_d1, case) in
++    (mkLambda (xa, aq_d1, case), ind)
++  and fix_for q avail d env =
++    let ga, fty = fix_decl q d env in
++    let env1 = push_rel (RelDecl.LocalAssum (ga, fty)) env in
++    let avail1 = (q, `Local d) :: avail in
++    let body, ind = fix_body q avail1 (d + 1) env1 in
+     (* Rocq accepts fixpoints only over [Finite] types; an auxiliary type that
+        is a primitive record (e.g. [Array T], a structure over [List T]) is
+        not recursive itself, so its recursor is a plain function. *)
+-    let mib = Environ.lookup_mind (fst ind) env2 in
++    let mib = Environ.lookup_mind (fst ind) env1 in
+     if mib.Declarations.mind_finite <> Declarations.Finite
+        && EConstr.Vars.noccurn sigma 1 body
+     then Vars.lift (-1) body
+     else mkFix (([| 0 |], 0), ([| ga |], [| fty |], [| body |]))
+   in
++  (* The members of the mutual block of [A_0] (Lean's [all]): their
++     recursors are one Rocq mutual fixpoint, so that the iota rule of each
++     calls the others, as Lean's does, and not an inner copy of them (two
++     fixpoints with different bodies are not convertible). The auxiliary
++     motives of nested occurrences stay inner fixpoints. *)
++  let block = nested_block_motives ~ngamma tys in
+   let env_g = Environ.push_rel_context gamma env0 in
+-  let avail0 = List.map (fun (q, c) -> (q, `Global c)) globals in
+-  let fix = fix_for m0 avail0 0 env_g in
++  let fix =
++    if List.mem m0 block then begin
++      let n = List.length block in
++      let decls = List.map (fun q -> fix_decl q 0 env_g) block in
++      let env1 =
++        List.fold_left
++          (fun (env, i) (ga, fty) ->
++            (push_rel (RelDecl.LocalAssum (ga, Vars.lift i fty)) env, i + 1))
++          (env_g, 0) decls
++        |> fst
++      in
++      let avail1 =
++        List.mapi (fun i q -> (q, `Local i)) block
++        @ List.filter_map
++            (fun (q, c) -> if List.mem q block then None else Some (q, `Global c))
++            globals
++      in
++      let bodies = List.map (fun q -> fst (fix_body q avail1 n env1)) block in
++      let rec index_of i = function
++        | [] -> assert false
++        | q :: rest -> if q = m0 then i else index_of (i + 1) rest
++      in
++      mkFix
++        ( (Array.make n 0, index_of 0 block),
++          ( Array.of_list (List.map fst decls),
++            Array.of_list (List.map snd decls),
++            Array.of_list bodies ) )
++    end
++    else
++      let avail0 = List.map (fun (q, c) -> (q, `Global c)) globals in
++      fix_for m0 avail0 0 env_g
++  in
+   Term.it_mkLambda_or_LetIn (EConstr.to_constr sigma fix) gamma
+ 
+ let lcnt = ref 0
+@@ -2060,8 +2129,12 @@ and declare_nested_recs_at j recs =
+     | GlobRef.ConstRef c -> Constr.mkConstU (c, inst)
+     | _ -> assert false
+   in
+-  let c0 = declare_one 0 [] in
+-  List.iteri (fun m _ -> if m > 0 then ignore (declare_one m [ (0, c0) ])) recs
++  let ngamma = r0.rec_nparams + r0.rec_nmotives + r0.rec_nminors in
++  let block = nested_block_motives ~ngamma tys in
++  let globals = List.map (fun m -> (m, declare_one m [])) block in
++  List.iteri
++    (fun m _ -> if not (List.mem m block) then ignore (declare_one m globals))
++    recs
+ 
+ (** Declare a mutual group (see [LeanExpr.ind]) at instance [i]: one Rocq
+     mutual inductive with a packet per member (never a record), then the
+-- 
+2.50.1
+

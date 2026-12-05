@@ -1,0 +1,1580 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+SPDX-License-Identifier: LGPL-3.0-or-later
+This file transcribes definitions of CompCert 3.18 (cfrontend/Cop.v),
+Copyright Institut National de Recherche en Informatique et en Automatique (INRIA),
+which INRIA distributes under the GNU Lesser General Public License 2.1 or later. This
+file is distributed under the GNU Lesser General Public License 3.0 or later; see
+LICENSES/LGPL-3.0-or-later.txt and NOTICE.
+Authors: Robert Joseph George
+-/
+
+import LeanCodegen.CompCert.V318.Concrete.Layout
+
+/-!
+# Concrete CompCert 3.18 operators
+
+The executable scalar layer of `clightModel` for the pinned x86-64 LP64 target:
+the type classifications of `cfrontend/Cop.v`, the context that scalar operations
+read (composite sizes and pointer validity), casts and truth conversion, the usual
+binary conversions and arithmetic, pointer arithmetic, shifts and comparisons,
+unary operations, the assembled scalar semantics, and the closure properties the
+generated-C simulation needs.
+-/
+
+/-!
+## Concrete CompCert 3.18 operator classification
+
+This module mirrors the executable type-classification layer of pinned
+CompCert 3.18 `cfrontend/Cop.v` for the x86-64 LP64 target. These functions
+select the exact scalar, pointer, aggregate, and failure cases used by casts,
+truth tests, unary operations, binary operations, calls, and switches.
+-/
+
+namespace LeanCodegen.CompCert.V318.Concrete
+
+open LeanCodegen.CompCert.V318
+
+/-- Replace the top-level attributes of a type when it carries attributes. -/
+def changeAttributes
+    (transform : Clight.Attr → Clight.Attr) :
+    Clight.CType → Clight.CType
+  | .void => .void
+  | .int size signedness attr =>
+      .int size signedness (transform attr)
+  | .long signedness attr =>
+      .long signedness (transform attr)
+  | .float size attr =>
+      .float size (transform attr)
+  | .pointer element attr =>
+      .pointer element (transform attr)
+  | .array element length attr =>
+      .array element length (transform attr)
+  | .function arguments result callingConvention =>
+      .function arguments result callingConvention
+  | .struct name attr =>
+      .struct name (transform attr)
+  | .union name attr =>
+      .union name (transform attr)
+
+/-- Erase the top-level attributes of a type. -/
+def removeAttributes (type : Clight.CType) : Clight.CType :=
+  changeAttributes (fun _ => Clight.noAttr) type
+
+/--
+CompCert's usual unary conversion: promote small integers and decay arrays
+and functions to pointers.
+-/
+def typeConversion : Clight.CType → Clight.CType
+  | .int .i8 _ _
+  | .int .i16 _ _
+  | .int .ibool _ _ =>
+      .int .i32 .signed Clight.noAttr
+  | .array element _ _ =>
+      .pointer element Clight.noAttr
+  | type@(.function _ _ _) =>
+      .pointer type Clight.noAttr
+  | type =>
+      removeAttributes type
+
+/-- The 25 cast classes used by CompCert's scalar semantics. -/
+inductive CastCase where
+  | pointer
+  | intToInt (size : Clight.IntSize) (signedness : Clight.Signedness)
+  | floatToFloat
+  | singleToSingle
+  | floatToSingle
+  | singleToFloat
+  | intToFloat (signedness : Clight.Signedness)
+  | intToSingle (signedness : Clight.Signedness)
+  | floatToInt (size : Clight.IntSize) (signedness : Clight.Signedness)
+  | singleToInt (size : Clight.IntSize) (signedness : Clight.Signedness)
+  | longToLong
+  | intToLong (signedness : Clight.Signedness)
+  | longToInt (size : Clight.IntSize) (signedness : Clight.Signedness)
+  | longToFloat (signedness : Clight.Signedness)
+  | longToSingle (signedness : Clight.Signedness)
+  | floatToLong (signedness : Clight.Signedness)
+  | singleToLong (signedness : Clight.Signedness)
+  | intToBool
+  | longToBool
+  | floatToBool
+  | singleToBool
+  | struct (source target : Clight.Ident)
+  | union (source target : Clight.Ident)
+  | void
+  | default
+  deriving Repr
+
+/-- Cast classification specialized from CompCert's target test to LP64. -/
+def classifyCast
+    (source target : Clight.CType) :
+    CastCase :=
+  match target, source with
+  | .void, _ =>
+      .void
+  | .int sizeTarget signednessTarget _, .int _ _ _ =>
+      if sizeTarget = .ibool then
+        .intToBool
+      else
+        .intToInt sizeTarget signednessTarget
+  | .int sizeTarget signednessTarget _, .long _ _ =>
+      if sizeTarget = .ibool then
+        .longToBool
+      else
+        .longToInt sizeTarget signednessTarget
+  | .int sizeTarget signednessTarget _, .float .f64 _ =>
+      if sizeTarget = .ibool then
+        .floatToBool
+      else
+        .floatToInt sizeTarget signednessTarget
+  | .int sizeTarget signednessTarget _, .float .f32 _ =>
+      if sizeTarget = .ibool then
+        .singleToBool
+      else
+        .singleToInt sizeTarget signednessTarget
+  | .int sizeTarget signednessTarget _, .pointer _ _
+  | .int sizeTarget signednessTarget _, .array _ _ _
+  | .int sizeTarget signednessTarget _, .function _ _ _ =>
+      if sizeTarget = .ibool then
+        .longToBool
+      else
+        .longToInt sizeTarget signednessTarget
+  | .long _ _, .long _ _ =>
+      .pointer
+  | .long _ _, .int _ signednessSource _ =>
+      .intToLong signednessSource
+  | .long signednessTarget _, .float .f64 _ =>
+      .floatToLong signednessTarget
+  | .long signednessTarget _, .float .f32 _ =>
+      .singleToLong signednessTarget
+  | .long _ _, .pointer _ _
+  | .long _ _, .array _ _ _
+  | .long _ _, .function _ _ _ =>
+      .pointer
+  | .float .f64 _, .int _ signednessSource _ =>
+      .intToFloat signednessSource
+  | .float .f32 _, .int _ signednessSource _ =>
+      .intToSingle signednessSource
+  | .float .f64 _, .long signednessSource _ =>
+      .longToFloat signednessSource
+  | .float .f32 _, .long signednessSource _ =>
+      .longToSingle signednessSource
+  | .float .f64 _, .float .f64 _ =>
+      .floatToFloat
+  | .float .f32 _, .float .f32 _ =>
+      .singleToSingle
+  | .float .f64 _, .float .f32 _ =>
+      .singleToFloat
+  | .float .f32 _, .float .f64 _ =>
+      .floatToSingle
+  | .pointer _ _, .int _ signednessSource _ =>
+      .intToLong signednessSource
+  | .pointer _ _, .long _ _ =>
+      .pointer
+  | .pointer _ _, .pointer _ _
+  | .pointer _ _, .array _ _ _
+  | .pointer _ _, .function _ _ _ =>
+      .pointer
+  | .struct targetName _, .struct sourceName _ =>
+      .struct sourceName targetName
+  | .union targetName _, .union sourceName _ =>
+      .union sourceName targetName
+  | _, _ =>
+      .default
+
+/-- Classification for interpretation as a C truth value. -/
+inductive BoolCase where
+  | int
+  | long
+  | float
+  | single
+  | default
+  deriving Repr
+
+/-- Truth-value classification specialized to LP64 pointers. -/
+def classifyBool (type : Clight.CType) : BoolCase :=
+  match typeConversion type with
+  | .int _ _ _ => .int
+  | .pointer _ _ => .long
+  | .float .f64 _ => .float
+  | .float .f32 _ => .single
+  | .long _ _ => .long
+  | _ => .default
+
+/-- Classification for arithmetic negation and floating absolute value. -/
+inductive NegativeCase where
+  | int (signedness : Clight.Signedness)
+  | float
+  | single
+  | long (signedness : Clight.Signedness)
+  | default
+
+def classifyNegative : Clight.CType → NegativeCase
+  | .int .i32 .unsigned _ => .int .unsigned
+  | .int _ _ _ => .int .signed
+  | .float .f64 _ => .float
+  | .float .f32 _ => .single
+  | .long signedness _ => .long signedness
+  | _ => .default
+
+/-- Classification for bitwise complement. -/
+inductive NotIntCase where
+  | int (signedness : Clight.Signedness)
+  | long (signedness : Clight.Signedness)
+  | default
+
+def classifyNotInt : Clight.CType → NotIntCase
+  | .int .i32 .unsigned _ => .int .unsigned
+  | .int _ _ _ => .int .signed
+  | .long signedness _ => .long signedness
+  | _ => .default
+
+/-- Common arithmetic class selected by the usual binary conversions. -/
+inductive BinaryArithmeticCase where
+  | int (signedness : Clight.Signedness)
+  | long (signedness : Clight.Signedness)
+  | float
+  | single
+  | default
+  deriving Repr
+
+def classifyBinaryArithmetic
+    (left right : Clight.CType) :
+    BinaryArithmeticCase :=
+  match left, right with
+  | .int .i32 .unsigned _, .int _ _ _
+  | .int _ _ _, .int .i32 .unsigned _ =>
+      .int .unsigned
+  | .int _ _ _, .int _ _ _ =>
+      .int .signed
+  | .long .signed _, .long .signed _ =>
+      .long .signed
+  | .long _ _, .long _ _ =>
+      .long .unsigned
+  | .long signedness _, .int _ _ _
+  | .int _ _ _, .long signedness _ =>
+      .long signedness
+  | .float .f32 _, .float .f32 _ =>
+      .single
+  | .float _ _, .float _ _ =>
+      .float
+  | .float .f64 _, .int _ _ _
+  | .float .f64 _, .long _ _
+  | .int _ _ _, .float .f64 _
+  | .long _ _, .float .f64 _ =>
+      .float
+  | .float .f32 _, .int _ _ _
+  | .float .f32 _, .long _ _
+  | .int _ _ _, .float .f32 _
+  | .long _ _, .float .f32 _ =>
+      .single
+  | _, _ =>
+      .default
+
+/-- Static result type selected by a binary arithmetic class. -/
+def binaryArithmeticType : BinaryArithmeticCase → Clight.CType
+  | .int signedness =>
+      .int .i32 signedness Clight.noAttr
+  | .long signedness =>
+      .long signedness Clight.noAttr
+  | .float =>
+      .float .f64 Clight.noAttr
+  | .single =>
+      .float .f32 Clight.noAttr
+  | .default =>
+      .void
+
+/-- Pointer and scalar cases for addition. -/
+inductive AddCase where
+  | pointerInt (element : Clight.CType) (signedness : Clight.Signedness)
+  | pointerLong (element : Clight.CType)
+  | intPointer (signedness : Clight.Signedness) (element : Clight.CType)
+  | longPointer (element : Clight.CType)
+  | default
+  deriving Repr
+
+def classifyAdd (left right : Clight.CType) : AddCase :=
+  match typeConversion left, typeConversion right with
+  | .pointer element _, .int _ signedness _ =>
+      .pointerInt element signedness
+  | .pointer element _, .long _ _ =>
+      .pointerLong element
+  | .int _ signedness _, .pointer element _ =>
+      .intPointer signedness element
+  | .long _ _, .pointer element _ =>
+      .longPointer element
+  | _, _ =>
+      .default
+
+/-- Pointer and scalar cases for subtraction. -/
+inductive SubtractCase where
+  | pointerInt (element : Clight.CType) (signedness : Clight.Signedness)
+  | pointerPointer (element : Clight.CType)
+  | pointerLong (element : Clight.CType)
+  | default
+  deriving Repr
+
+def classifySubtract (left right : Clight.CType) : SubtractCase :=
+  match typeConversion left, typeConversion right with
+  | .pointer element _, .int _ signedness _ =>
+      .pointerInt element signedness
+  | .pointer element _, .pointer _ _ =>
+      .pointerPointer element
+  | .pointer element _, .long _ _ =>
+      .pointerLong element
+  | _, _ =>
+      .default
+
+/-- Independent conversion cases for left and right shift. -/
+inductive ShiftCase where
+  | intInt (signedness : Clight.Signedness)
+  | longLong (signedness : Clight.Signedness)
+  | intLong (signedness : Clight.Signedness)
+  | longInt (signedness : Clight.Signedness)
+  | default
+
+def classifyShift (left right : Clight.CType) : ShiftCase :=
+  match typeConversion left, typeConversion right with
+  | .int .i32 .unsigned _, .int _ _ _ =>
+      .intInt .unsigned
+  | .int _ _ _, .int _ _ _ =>
+      .intInt .signed
+  | .int .i32 .unsigned _, .long _ _ =>
+      .intLong .unsigned
+  | .int _ _ _, .long _ _ =>
+      .intLong .signed
+  | .long signedness _, .int _ _ _ =>
+      .longInt signedness
+  | .long signedness _, .long _ _ =>
+      .longLong signedness
+  | _, _ =>
+      .default
+
+/-- Pointer and scalar cases for comparisons. -/
+inductive CompareCase where
+  | pointerPointer
+  | pointerInt (signedness : Clight.Signedness)
+  | intPointer (signedness : Clight.Signedness)
+  | pointerLong
+  | longPointer
+  | default
+  deriving Repr
+
+def classifyCompare (left right : Clight.CType) : CompareCase :=
+  match typeConversion left, typeConversion right with
+  | .pointer _ _, .pointer _ _ =>
+      .pointerPointer
+  | .pointer _ _, .int _ signedness _ =>
+      .pointerInt signedness
+  | .int _ signedness _, .pointer _ _ =>
+      .intPointer signedness
+  | .pointer _ _, .long _ _ =>
+      .pointerLong
+  | .long _ _, .pointer _ _ =>
+      .longPointer
+  | _, _ =>
+      .default
+
+/-- Successful function classification retains its complete static type. -/
+inductive FunctionCase where
+  | function
+      (arguments : List Clight.CType)
+      (result : Clight.CType)
+      (callingConvention : Clight.CallingConvention)
+  | default
+
+def classifyFunction : Clight.CType → FunctionCase
+  | .function arguments result callingConvention
+  | .pointer (.function arguments result callingConvention) _ =>
+      .function arguments result callingConvention
+  | _ =>
+      .default
+
+/-- Switch discriminants are either 32-bit integers or 64-bit integers. -/
+inductive SwitchCase where
+  | int
+  | long
+  | default
+  deriving Repr
+
+def classifySwitch : Clight.CType → SwitchCase
+  | .int _ _ _ => .int
+  | .long _ _ => .long
+  | _ => .default
+
+end LeanCodegen.CompCert.V318.Concrete
+
+/-!
+## Context for concrete CompCert scalar operations
+
+Scalar Clight operations depend on composite sizes and on the current
+memory's pointer-validity predicate. This module isolates those two inputs
+from the numeric operation definitions.
+-/
+
+namespace LeanCodegen.CompCert.V318.Concrete.Scalar
+
+open LeanCodegen.CompCert.V318
+open LeanCodegen.CompCert.V318.Concrete
+
+/--
+The memory-dependent inputs used by CompCert's scalar operations.
+
+The offset of `validPointer` is an integer rather than a modular word because
+CompCert tests `unsigned offset - 1` when recognizing a one-past pointer.
+-/
+structure Context (Memory : Type) where
+  composites : CompositeEnvironment
+  validPointer : Memory → Block → Int → Bool
+
+def Context.sizeOf
+    {Memory : Type}
+    (context : Context Memory)
+    (type : Clight.CType) :
+    Int :=
+  Concrete.sizeOf context.composites type
+
+def Context.weakValidPointer
+    {Memory : Type}
+    (context : Context Memory)
+    (memory : Memory)
+    (block : Block)
+    (offset : Offset) :
+    Bool :=
+  let unsignedOffset : Int := Int.ofNat offset.toNat
+  context.validPointer memory block unsignedOffset ||
+    context.validPointer memory block (unsignedOffset - 1)
+
+/-- The six comparisons used by CompCert integer, float, and pointer values. -/
+inductive Comparison where
+  | equal
+  | notEqual
+  | less
+  | lessEqual
+  | greater
+  | greaterEqual
+  deriving Repr
+
+def comparisonOfOperation :
+    Clight.BinaryOperation → Option Comparison
+  | .equal => some .equal
+  | .notEqual => some .notEqual
+  | .less => some .less
+  | .lessEqual => some .lessEqual
+  | .greater => some .greater
+  | .greaterEqual => some .greaterEqual
+  | _ => none
+
+/-- CompCert `Val.of_bool`. -/
+def valueOfBool (value : Bool) : Value :=
+  if value then
+    .int Word32.one
+  else
+    .int Word32.zero
+
+def compareDifferentBlocks : Comparison → Option Bool
+  | .equal => some false
+  | .notEqual => some true
+  | .less
+  | .lessEqual
+  | .greater
+  | .greaterEqual => none
+
+def compareWord32
+    (signedness : Clight.Signedness)
+    (comparison : Comparison)
+    (left right : UInt32) :
+    Bool :=
+  match comparison, signedness with
+  | .equal, _ => Word32.equal left right
+  | .notEqual, _ => !(Word32.equal left right)
+  | .less, .signed => Word32.signedLess left right
+  | .less, .unsigned => Word32.unsignedLess left right
+  | .lessEqual, .signed => Word32.signedLessEqual left right
+  | .lessEqual, .unsigned => Word32.unsignedLessEqual left right
+  | .greater, .signed => Word32.signedLess right left
+  | .greater, .unsigned => Word32.unsignedLess right left
+  | .greaterEqual, .signed => Word32.signedLessEqual right left
+  | .greaterEqual, .unsigned => Word32.unsignedLessEqual right left
+
+def compareWord64
+    (signedness : Clight.Signedness)
+    (comparison : Comparison)
+    (left right : UInt64) :
+    Bool :=
+  match comparison, signedness with
+  | .equal, _ => Word64.equal left right
+  | .notEqual, _ => !(Word64.equal left right)
+  | .less, .signed => Word64.signedLess left right
+  | .less, .unsigned => Word64.unsignedLess left right
+  | .lessEqual, .signed => Word64.signedLessEqual left right
+  | .lessEqual, .unsigned => Word64.unsignedLessEqual left right
+  | .greater, .signed => Word64.signedLess right left
+  | .greater, .unsigned => Word64.unsignedLess right left
+  | .greaterEqual, .signed => Word64.signedLessEqual right left
+  | .greaterEqual, .unsigned => Word64.unsignedLessEqual right left
+
+def compareBinary64
+    (comparison : Comparison)
+    (left right : Binary64.Word) :
+    Bool :=
+  match comparison with
+  | .equal => Binary64.equal left right
+  | .notEqual => Binary64.notEqual left right
+  | .less => Binary64.less left right
+  | .lessEqual => Binary64.lessEqual left right
+  | .greater => Binary64.greater left right
+  | .greaterEqual => Binary64.greaterEqual left right
+
+def compareBinary32
+    (comparison : Comparison)
+    (left right : Word32.Word) :
+    Bool :=
+  match comparison with
+  | .equal => Binary32.equal left right
+  | .notEqual => Binary32.notEqual left right
+  | .less => Binary32.less left right
+  | .lessEqual => Binary32.lessEqual left right
+  | .greater => Binary32.greater left right
+  | .greaterEqual => Binary32.greaterEqual left right
+
+/--
+CompCert `Val.cmplu_bool` on the pinned pointer-width-64 target.
+
+This operation compares unsigned long values and pointers, including the
+defined null-versus-valid-pointer and same/different-block cases.
+-/
+def pointerCompare
+    {Memory : Type}
+    (context : Context Memory)
+    (memory : Memory)
+    (comparison : Comparison)
+    (left right : Value) :
+    Option Bool :=
+  match left, right with
+  | .long leftBits, .long rightBits =>
+      some (compareWord64 .unsigned comparison leftBits rightBits)
+  | .long leftBits, .pointer rightBlock rightOffset =>
+      if Word64.equal leftBits Word64.zero &&
+          context.weakValidPointer memory rightBlock rightOffset then
+        compareDifferentBlocks comparison
+      else
+        none
+  | .pointer leftBlock leftOffset, .pointer rightBlock rightOffset =>
+      if leftBlock = rightBlock then
+        if context.weakValidPointer memory leftBlock leftOffset &&
+            context.weakValidPointer memory rightBlock rightOffset then
+          some
+            (compareWord64 .unsigned comparison leftOffset rightOffset)
+        else
+          none
+      else
+        let leftValid :=
+          context.validPointer memory leftBlock (Int.ofNat leftOffset.toNat)
+        let rightValid :=
+          context.validPointer memory rightBlock (Int.ofNat rightOffset.toNat)
+        if leftValid && rightValid then
+          compareDifferentBlocks comparison
+        else
+          none
+  | .pointer leftBlock leftOffset, .long rightBits =>
+      if Word64.equal rightBits Word64.zero &&
+          context.weakValidPointer memory leftBlock leftOffset then
+        compareDifferentBlocks comparison
+      else
+        none
+  | _, _ =>
+      none
+
+@[simp]
+theorem valueOfBool_true :
+    valueOfBool true = .int Word32.one := by
+  rfl
+
+@[simp]
+theorem valueOfBool_false :
+    valueOfBool false = .int Word32.zero := by
+  rfl
+
+end LeanCodegen.CompCert.V318.Concrete.Scalar
+
+/-!
+## Concrete CompCert casts and truth conversion
+
+These definitions execute the cast, truth-value, and switch-discriminant
+branches selected by the pinned CompCert 3.18 classifications.
+-/
+
+namespace LeanCodegen.CompCert.V318.Concrete.Scalar
+
+open LeanCodegen.CompCert.V318
+open LeanCodegen.CompCert.V318.Concrete
+
+def cast
+    {Memory : Type}
+    (context : Context Memory)
+    (value : Value)
+    (source target : Clight.CType)
+    (memory : Memory) :
+    Option Value :=
+  match classifyCast source target with
+  | .pointer =>
+      match value with
+      | .pointer _ _
+      | .long _ =>
+          some value
+      | _ =>
+          none
+  | .intToInt size signedness =>
+      match value with
+      | .int bits => some (.int (Word32.cast size signedness bits))
+      | _ => none
+  | .floatToFloat =>
+      match value with
+      | .float _ => some value
+      | _ => none
+  | .singleToSingle =>
+      match value with
+      | .single _ => some value
+      | _ => none
+  | .floatToSingle =>
+      match value with
+      | .float bits => some (.single (Binary64.toSingle bits))
+      | _ => none
+  | .singleToFloat =>
+      match value with
+      | .single bits => some (.float (Binary64.ofSingle bits))
+      | _ => none
+  | .intToFloat signedness =>
+      match value with
+      | .int bits => some (.float (Binary64.ofWord32 signedness bits))
+      | _ => none
+  | .intToSingle signedness =>
+      match value with
+      | .int bits => some (.single (Binary32.ofWord32 signedness bits))
+      | _ => none
+  | .floatToInt size signedness =>
+      match value with
+      | .float bits =>
+          (Binary64.toWord32 signedness bits).map
+            (fun converted =>
+              .int (Word32.cast size signedness converted))
+      | _ => none
+  | .singleToInt size signedness =>
+      match value with
+      | .single bits =>
+          (Binary32.toWord32 signedness bits).map
+            (fun converted =>
+              .int (Word32.cast size signedness converted))
+      | _ => none
+  | .longToLong =>
+      match value with
+      | .long _ => some value
+      | _ => none
+  | .intToLong signedness =>
+      match value with
+      | .int bits => some (.long (Word32.toLong signedness bits))
+      | _ => none
+  | .longToInt size signedness =>
+      match value with
+      | .long bits => some (.int (Word64.toInt size signedness bits))
+      | _ => none
+  | .longToFloat signedness =>
+      match value with
+      | .long bits => some (.float (Binary64.ofWord64 signedness bits))
+      | _ => none
+  | .longToSingle signedness =>
+      match value with
+      | .long bits => some (.single (Binary32.ofWord64 signedness bits))
+      | _ => none
+  | .floatToLong signedness =>
+      match value with
+      | .float bits =>
+          (Binary64.toWord64 signedness bits).map Value.long
+      | _ => none
+  | .singleToLong signedness =>
+      match value with
+      | .single bits =>
+          (Binary32.toWord64 signedness bits).map Value.long
+      | _ => none
+  | .intToBool =>
+      match value with
+      | .int bits =>
+          some (valueOfBool (!(Word32.equal bits Word32.zero)))
+      | _ =>
+          none
+  | .longToBool =>
+      match value with
+      | .long bits =>
+          some (valueOfBool (!(Word64.equal bits Word64.zero)))
+      | .pointer block offset =>
+          if context.weakValidPointer memory block offset then
+            some (valueOfBool true)
+          else
+            none
+      | _ =>
+          none
+  | .floatToBool =>
+      match value with
+      | .float bits => some (valueOfBool (Binary64.truth bits))
+      | _ => none
+  | .singleToBool =>
+      match value with
+      | .single bits => some (valueOfBool (Binary32.truth bits))
+      | _ => none
+  | .struct sourceName targetName =>
+      match value with
+      | .pointer _ _ =>
+          if sourceName = targetName then some value else none
+      | _ =>
+          none
+  | .union sourceName targetName =>
+      match value with
+      | .pointer _ _ =>
+          if sourceName = targetName then some value else none
+      | _ =>
+          none
+  | .void =>
+      some value
+  | .default =>
+      none
+
+def boolValue
+    {Memory : Type}
+    (context : Context Memory)
+    (value : Value)
+    (type : Clight.CType)
+    (memory : Memory) :
+    Option Bool :=
+  match classifyBool type with
+  | .int =>
+      match value with
+      | .int bits => some (!(Word32.equal bits Word32.zero))
+      | _ => none
+  | .long =>
+      match value with
+      | .long bits => some (!(Word64.equal bits Word64.zero))
+      | .pointer block offset =>
+          if context.weakValidPointer memory block offset then
+            some true
+          else
+            none
+      | _ => none
+  | .float =>
+      match value with
+      | .float bits => some (Binary64.truth bits)
+      | _ => none
+  | .single =>
+      match value with
+      | .single bits => some (Binary32.truth bits)
+      | _ => none
+  | .default =>
+      none
+
+/-- At a type of the `int` truth class (`classifyBool type = .int`: the `.int` types of every size
+and signedness, which `typeConversion` keeps or promotes to `int`), the truth value of the `int`
+word `bits` is whether `bits` is not zero, at every context and memory. -/
+theorem boolValue_int
+    {Memory : Type}
+    (context : Context Memory)
+    {type : Clight.CType}
+    (int : classifyBool type = .int)
+    (bits : UInt32)
+    (memory : Memory) :
+    boolValue context (.int bits) type memory = some (!(Word32.equal bits Word32.zero)) := by
+  simp only [boolValue, int]
+
+def switchArgument
+    (value : Value)
+    (type : Clight.CType) :
+    Option Int :=
+  match classifySwitch type with
+  | .int =>
+      match value with
+      | .int bits => some (Int.ofNat (Word32.unsigned bits))
+      | _ => none
+  | .long =>
+      match value with
+      | .long bits => some (Int.ofNat (Word64.unsigned bits))
+      | _ => none
+  | .default =>
+      none
+
+end LeanCodegen.CompCert.V318.Concrete.Scalar
+
+/-!
+## Concrete CompCert common arithmetic
+
+This module implements CompCert's usual binary conversions and the numeric
+operation selected after both operands have been cast to the common type.
+-/
+
+namespace LeanCodegen.CompCert.V318.Concrete.Scalar
+
+open LeanCodegen.CompCert.V318
+open LeanCodegen.CompCert.V318.Concrete
+
+def evaluateWord32
+    (operation : Clight.BinaryOperation)
+    (signedness : Clight.Signedness)
+    (left right : UInt32) :
+    Option Value :=
+  match operation with
+  | .add => some (.int (Word32.add left right))
+  | .sub => some (.int (Word32.sub left right))
+  | .mul => some (.int (Word32.mul left right))
+  | .div => (Word32.div? signedness left right).map Value.int
+  | .mod => (Word32.rem? signedness left right).map Value.int
+  | .and => some (.int (Word32.bitAnd left right))
+  | .or => some (.int (Word32.bitOr left right))
+  | .xor => some (.int (Word32.bitXor left right))
+  | .equal
+  | .notEqual
+  | .less
+  | .lessEqual
+  | .greater
+  | .greaterEqual =>
+      (comparisonOfOperation operation).map
+        (fun comparison =>
+          valueOfBool
+            (compareWord32 signedness comparison left right))
+  | .shiftLeft
+  | .shiftRight =>
+      none
+
+def evaluateWord64
+    (operation : Clight.BinaryOperation)
+    (signedness : Clight.Signedness)
+    (left right : UInt64) :
+    Option Value :=
+  match operation with
+  | .add => some (.long (Word64.add left right))
+  | .sub => some (.long (Word64.sub left right))
+  | .mul => some (.long (Word64.mul left right))
+  | .div => (Word64.div? signedness left right).map Value.long
+  | .mod => (Word64.rem? signedness left right).map Value.long
+  | .and => some (.long (Word64.bitAnd left right))
+  | .or => some (.long (Word64.bitOr left right))
+  | .xor => some (.long (Word64.bitXor left right))
+  | .equal
+  | .notEqual
+  | .less
+  | .lessEqual
+  | .greater
+  | .greaterEqual =>
+      (comparisonOfOperation operation).map
+        (fun comparison =>
+          valueOfBool
+            (compareWord64 signedness comparison left right))
+  | .shiftLeft
+  | .shiftRight =>
+      none
+
+def evaluateBinary64
+    (operation : Clight.BinaryOperation)
+    (left right : Binary64.Word) :
+    Option Value :=
+  match operation with
+  | .add => some (.float (Binary64.add left right))
+  | .sub => some (.float (Binary64.sub left right))
+  | .mul => some (.float (Binary64.mul left right))
+  | .div => some (.float (Binary64.div left right))
+  | .equal
+  | .notEqual
+  | .less
+  | .lessEqual
+  | .greater
+  | .greaterEqual =>
+      (comparisonOfOperation operation).map
+        (fun comparison =>
+          valueOfBool (compareBinary64 comparison left right))
+  | .mod
+  | .and
+  | .or
+  | .xor
+  | .shiftLeft
+  | .shiftRight =>
+      none
+
+def evaluateBinary32
+    (operation : Clight.BinaryOperation)
+    (left right : Word32.Word) :
+    Option Value :=
+  match operation with
+  | .add => some (.single (Binary32.add left right))
+  | .sub => some (.single (Binary32.sub left right))
+  | .mul => some (.single (Binary32.mul left right))
+  | .div => some (.single (Binary32.div left right))
+  | .equal
+  | .notEqual
+  | .less
+  | .lessEqual
+  | .greater
+  | .greaterEqual =>
+      (comparisonOfOperation operation).map
+        (fun comparison =>
+          valueOfBool (compareBinary32 comparison left right))
+  | .mod
+  | .and
+  | .or
+  | .xor
+  | .shiftLeft
+  | .shiftRight =>
+      none
+
+def binaryArithmetic
+    {Memory : Type}
+    (context : Context Memory)
+    (operation : Clight.BinaryOperation)
+    (left : Value)
+    (leftType : Clight.CType)
+    (right : Value)
+    (rightType : Clight.CType)
+    (memory : Memory) :
+    Option Value :=
+  let classification := classifyBinaryArithmetic leftType rightType
+  let commonType := binaryArithmeticType classification
+  match cast context left leftType commonType memory,
+      cast context right rightType commonType memory with
+  | some convertedLeft, some convertedRight =>
+      match classification, convertedLeft, convertedRight with
+      | .int signedness, .int leftBits, .int rightBits =>
+          evaluateWord32 operation signedness leftBits rightBits
+      | .long signedness, .long leftBits, .long rightBits =>
+          evaluateWord64 operation signedness leftBits rightBits
+      | .float, .float leftBits, .float rightBits =>
+          evaluateBinary64 operation leftBits rightBits
+      | .single, .single leftBits, .single rightBits =>
+          evaluateBinary32 operation leftBits rightBits
+      | _, _, _ =>
+          none
+  | _, _ =>
+      none
+
+end LeanCodegen.CompCert.V318.Concrete.Scalar
+
+/-!
+## Concrete CompCert pointer arithmetic, shifts, and comparisons
+-/
+
+namespace LeanCodegen.CompCert.V318.Concrete.Scalar
+
+open LeanCodegen.CompCert.V318
+open LeanCodegen.CompCert.V318.Concrete
+
+def offsetOfWord32
+    (signedness : Clight.Signedness)
+    (value : UInt32) :
+    Offset :=
+  Word32.toLong signedness value
+
+def scaledOffset
+    (size : Int)
+    (index : UInt64) :
+    Offset :=
+  Word64.mul (Word64.repr size) index
+
+def addPointerInt
+    {Memory : Type}
+    (context : Context Memory)
+    (element : Clight.CType)
+    (signedness : Clight.Signedness)
+    (pointer integer : Value) :
+    Option Value :=
+  match pointer, integer with
+  | .pointer block offset, .int bits =>
+      some
+        (.pointer block
+          (Word64.add offset
+            (scaledOffset (context.sizeOf element)
+              (offsetOfWord32 signedness bits))))
+  | .long address, .int bits =>
+      some
+        (.long
+          (Word64.add address
+            (scaledOffset (context.sizeOf element)
+              (Word32.toLong signedness bits))))
+  | _, _ =>
+      none
+
+def addPointerLong
+    {Memory : Type}
+    (context : Context Memory)
+    (element : Clight.CType)
+    (pointer integer : Value) :
+    Option Value :=
+  match pointer, integer with
+  | .pointer block offset, .long bits =>
+      some
+        (.pointer block
+          (Word64.add offset
+            (scaledOffset (context.sizeOf element) bits)))
+  | .long address, .long bits =>
+      some
+        (.long
+          (Word64.add address
+            (scaledOffset (context.sizeOf element) bits)))
+  | _, _ =>
+      none
+
+def add
+    {Memory : Type}
+    (context : Context Memory)
+    (left : Value)
+    (leftType : Clight.CType)
+    (right : Value)
+    (rightType : Clight.CType)
+    (memory : Memory) :
+    Option Value :=
+  match classifyAdd leftType rightType with
+  | .pointerInt element signedness =>
+      addPointerInt context element signedness left right
+  | .pointerLong element =>
+      addPointerLong context element left right
+  | .intPointer signedness element =>
+      addPointerInt context element signedness right left
+  | .longPointer element =>
+      addPointerLong context element right left
+  | .default =>
+      binaryArithmetic context .add left leftType right rightType memory
+
+def subtractPointerInt
+    {Memory : Type}
+    (context : Context Memory)
+    (element : Clight.CType)
+    (signedness : Clight.Signedness)
+    (pointer integer : Value) :
+    Option Value :=
+  match pointer, integer with
+  | .pointer block offset, .int bits =>
+      some
+        (.pointer block
+          (Word64.sub offset
+            (scaledOffset (context.sizeOf element)
+              (offsetOfWord32 signedness bits))))
+  | .long address, .int bits =>
+      some
+        (.long
+          (Word64.sub address
+            (scaledOffset (context.sizeOf element)
+              (Word32.toLong signedness bits))))
+  | _, _ =>
+      none
+
+def subtractPointerLong
+    {Memory : Type}
+    (context : Context Memory)
+    (element : Clight.CType)
+    (pointer integer : Value) :
+    Option Value :=
+  match pointer, integer with
+  | .pointer block offset, .long bits =>
+      some
+        (.pointer block
+          (Word64.sub offset
+            (scaledOffset (context.sizeOf element) bits)))
+  | .long address, .long bits =>
+      some
+        (.long
+          (Word64.sub address
+            (scaledOffset (context.sizeOf element) bits)))
+  | _, _ =>
+      none
+
+def subtractPointers
+    {Memory : Type}
+    (context : Context Memory)
+    (element : Clight.CType)
+    (left right : Value) :
+    Option Value :=
+  match left, right with
+  | .pointer leftBlock leftOffset, .pointer rightBlock rightOffset =>
+      if leftBlock = rightBlock then
+        let size := context.sizeOf element
+        if 0 < size ∧ size ≤ (2 ^ 63 - 1 : Int) then
+          (Word64.div? .signed
+            (Word64.sub leftOffset rightOffset)
+            (Word64.repr size)).map Value.long
+        else
+          none
+      else
+        none
+  | _, _ =>
+      none
+
+def subtract
+    {Memory : Type}
+    (context : Context Memory)
+    (left : Value)
+    (leftType : Clight.CType)
+    (right : Value)
+    (rightType : Clight.CType)
+    (memory : Memory) :
+    Option Value :=
+  match classifySubtract leftType rightType with
+  | .pointerInt element signedness =>
+      subtractPointerInt context element signedness left right
+  | .pointerPointer element =>
+      subtractPointers context element left right
+  | .pointerLong element =>
+      subtractPointerLong context element left right
+  | .default =>
+      binaryArithmetic context .sub left leftType right rightType memory
+
+def shift
+    (operation : Clight.BinaryOperation)
+    (left : Value)
+    (leftType : Clight.CType)
+    (right : Value)
+    (rightType : Clight.CType) :
+    Option Value :=
+  let shiftWord32
+      (signedness : Clight.Signedness)
+      (value amount : UInt32) :=
+    match operation with
+    | .shiftLeft => Word32.shiftLeft value amount
+    | .shiftRight => Word32.shiftRight signedness value amount
+    | _ => none
+  let shiftWord32Long
+      (signedness : Clight.Signedness)
+      (value : UInt32)
+      (amount : UInt64) :=
+    match operation with
+    | .shiftLeft => Word32.shiftLeftLong value amount
+    | .shiftRight => Word32.shiftRightLong signedness value amount
+    | _ => none
+  let shiftWord64Int
+      (signedness : Clight.Signedness)
+      (value : UInt64)
+      (amount : UInt32) :=
+    match operation with
+    | .shiftLeft => Word64.shiftLeftInt value amount
+    | .shiftRight => Word64.shiftRightInt signedness value amount
+    | _ => none
+  let shiftWord64
+      (signedness : Clight.Signedness)
+      (value amount : UInt64) :=
+    match operation with
+    | .shiftLeft => Word64.shiftLeft value amount
+    | .shiftRight => Word64.shiftRight signedness value amount
+    | _ => none
+  match classifyShift leftType rightType, left, right with
+  | .intInt signedness, .int leftBits, .int rightBits =>
+      (shiftWord32 signedness leftBits rightBits).map Value.int
+  | .intLong signedness, .int leftBits, .long rightBits =>
+      (shiftWord32Long signedness leftBits rightBits).map Value.int
+  | .longInt signedness, .long leftBits, .int rightBits =>
+      (shiftWord64Int signedness leftBits rightBits).map Value.long
+  | .longLong signedness, .long leftBits, .long rightBits =>
+      (shiftWord64 signedness leftBits rightBits).map Value.long
+  | _, _, _ =>
+      none
+
+def compare
+    {Memory : Type}
+    (context : Context Memory)
+    (comparison : Comparison)
+    (left : Value)
+    (leftType : Clight.CType)
+    (right : Value)
+    (rightType : Clight.CType)
+    (memory : Memory) :
+    Option Value :=
+  let comparePointers (first second : Value) :=
+    (pointerCompare context memory comparison first second).map valueOfBool
+  match classifyCompare leftType rightType with
+  | .pointerPointer =>
+      comparePointers left right
+  | .pointerInt signedness =>
+      match right with
+      | .int bits =>
+          comparePointers left (.long (Word32.toLong signedness bits))
+      | _ =>
+          none
+  | .intPointer signedness =>
+      match left with
+      | .int bits =>
+          comparePointers (.long (Word32.toLong signedness bits)) right
+      | _ =>
+          none
+  | .pointerLong =>
+      match right with
+      | .long _
+      | .pointer _ _ =>
+          comparePointers left right
+      | _ =>
+          none
+  | .longPointer =>
+      match left with
+      | .long _
+      | .pointer _ _ =>
+          comparePointers left right
+      | _ =>
+          none
+  | .default =>
+      let operation :=
+        match comparison with
+        | .equal => Clight.BinaryOperation.equal
+        | .notEqual => .notEqual
+        | .less => .less
+        | .lessEqual => .lessEqual
+        | .greater => .greater
+        | .greaterEqual => .greaterEqual
+      binaryArithmetic context operation
+        left leftType right rightType memory
+
+end LeanCodegen.CompCert.V318.Concrete.Scalar
+
+/-!
+## Concrete CompCert unary operations
+-/
+
+namespace LeanCodegen.CompCert.V318.Concrete.Scalar
+
+open LeanCodegen.CompCert.V318
+open LeanCodegen.CompCert.V318.Concrete
+
+def notBool
+    {Memory : Type}
+    (context : Context Memory)
+    (value : Value)
+    (type : Clight.CType)
+    (memory : Memory) :
+    Option Value :=
+  (boolValue context value type memory).map
+    (fun truth => valueOfBool (!truth))
+
+def notInt
+    (value : Value)
+    (type : Clight.CType) :
+    Option Value :=
+  match classifyNotInt type, value with
+  | .int _, .int bits => some (.int (Word32.bitNot bits))
+  | .long _, .long bits => some (.long (Word64.bitNot bits))
+  | _, _ => none
+
+def negative
+    (value : Value)
+    (type : Clight.CType) :
+    Option Value :=
+  match classifyNegative type, value with
+  | .int _, .int bits => some (.int (Word32.neg bits))
+  | .float, .float bits => some (.float (Binary64.neg bits))
+  | .single, .single bits => some (.single (Binary32.neg bits))
+  | .long _, .long bits => some (.long (Word64.neg bits))
+  | _, _ => none
+
+def absFloat
+    (value : Value)
+    (type : Clight.CType) :
+    Option Value :=
+  match classifyNegative type, value with
+  | .int signedness, .int bits =>
+      some (.float (Binary64.abs (Binary64.ofWord32 signedness bits)))
+  | .float, .float bits =>
+      some (.float (Binary64.abs bits))
+  | .single, .single bits =>
+      some (.float (Binary64.abs (Binary64.ofSingle bits)))
+  | .long signedness, .long bits =>
+      some (.float (Binary64.abs (Binary64.ofWord64 signedness bits)))
+  | _, _ =>
+      none
+
+def unary
+    {Memory : Type}
+    (context : Context Memory)
+    (operation : Clight.UnaryOperation)
+    (value : Value)
+    (type : Clight.CType)
+    (memory : Memory) :
+    Option Value :=
+  match operation with
+  | .notBool => notBool context value type memory
+  | .notInt => notInt value type
+  | .neg => negative value type
+  | .absFloat => absFloat value type
+
+end LeanCodegen.CompCert.V318.Concrete.Scalar
+
+/-!
+## Concrete CompCert 3.18 scalar semantics
+
+This facade assembles casts, truth conversion, unary operations, binary
+arithmetic, pointer operations, comparisons, shifts, and switch arguments
+for the pinned x86-64 LP64 target.
+-/
+
+namespace LeanCodegen.CompCert.V318.Concrete.Scalar
+
+open LeanCodegen.CompCert.V318
+open LeanCodegen.CompCert.V318.Concrete
+
+def binary
+    {Memory : Type}
+    (context : Context Memory)
+    (operation : Clight.BinaryOperation)
+    (left : Value)
+    (leftType : Clight.CType)
+    (right : Value)
+    (rightType : Clight.CType)
+    (memory : Memory) :
+    Option Value :=
+  match operation with
+  | .add =>
+      add context left leftType right rightType memory
+  | .sub =>
+      subtract context left leftType right rightType memory
+  | .mul
+  | .div
+  | .mod
+  | .and
+  | .or
+  | .xor =>
+      binaryArithmetic context operation
+        left leftType right rightType memory
+  | .shiftLeft
+  | .shiftRight =>
+      shift operation left leftType right rightType
+  | .equal
+  | .notEqual
+  | .less
+  | .lessEqual
+  | .greater
+  | .greaterEqual =>
+      match comparisonOfOperation operation with
+      | some comparison =>
+          compare context comparison
+            left leftType right rightType memory
+      | none =>
+          none
+
+end LeanCodegen.CompCert.V318.Concrete.Scalar
+
+/-!
+## Properties of the concrete CompCert 3.18 scalar semantics
+
+This module proves the semantic closure properties required by the
+IR-to-generated-C simulation.
+-/
+
+namespace LeanCodegen.CompCert.V318.Concrete.Scalar
+
+open LeanCodegen.CompCert.V318
+open LeanCodegen.CompCert.V318.Concrete
+
+/--
+The concrete values that are stable representations of a Clight target type.
+
+Integer values record the truncation or extension invariant imposed by their
+target integer type. The other scalar and aggregate cases record the exact
+value constructors accepted by a same-type CompCert cast.
+-/
+def CanonicalFor :
+    Clight.CType → Value → Prop
+  | .void, _ =>
+      True
+  | .int size signedness _, .int bits =>
+      Word32.cast size signedness bits = bits
+  | .long _ _, .long _ =>
+      True
+  | .long _ _, .pointer _ _ =>
+      True
+  | .float .f64 _, .float _ =>
+      True
+  | .float .f32 _, .single _ =>
+      True
+  | .pointer _ _, .long _ =>
+      True
+  | .pointer _ _, .pointer _ _ =>
+      True
+  | .struct _ _, .pointer _ _ =>
+      True
+  | .union _ _, .pointer _ _ =>
+      True
+  | _, _ =>
+      False
+
+/--
+The CompCert truth conversion returns the original word when that word is
+already a canonical `_Bool` representation.
+-/
+theorem valueOfBool_not_equal_of_bool_canonical
+    (bits : UInt32)
+    (canonical :
+      (if Word32.equal bits Word32.zero then
+        Word32.zero
+      else
+        Word32.one) = bits) :
+    valueOfBool (!(Word32.equal bits Word32.zero)) =
+      .int bits := by
+  cases equalEquation : Word32.equal bits Word32.zero <;>
+    simp_all [valueOfBool]
+
+@[simp]
+theorem canonicalFor_valueOfBool
+    (signedness : Clight.Signedness)
+    (attr : Clight.Attr)
+    (truth : Bool) :
+    CanonicalFor
+      (.int .ibool signedness attr)
+      (valueOfBool truth) := by
+  cases truth <;>
+    simp [CanonicalFor]
+
+/-- A canonical value is fixed by another cast to its represented type. -/
+theorem cast_canonical
+    {Memory : Type}
+    (context : Context Memory)
+    {target : Clight.CType}
+    {value : Value}
+    {memory : Memory}
+    (canonical : CanonicalFor target value) :
+    cast context value target target memory = some value := by
+  cases target with
+  | void =>
+      simp [cast, classifyCast]
+  | int size signedness attr =>
+      cases size <;> cases signedness <;> cases value <;>
+        simp_all [CanonicalFor, cast, classifyCast, Word32.cast,
+          valueOfBool_not_equal_of_bool_canonical]
+  | long signedness attr =>
+      cases value <;>
+        simp_all [CanonicalFor, cast, classifyCast]
+  | float size attr =>
+      cases size <;> cases value <;>
+        simp_all [CanonicalFor, cast, classifyCast]
+  | pointer element attr =>
+      cases value <;>
+        simp_all [CanonicalFor, cast, classifyCast]
+  | array element length attr =>
+      cases value <;>
+        simp_all [CanonicalFor]
+  | function arguments result convention =>
+      cases value <;>
+        simp_all [CanonicalFor]
+  | struct name attr =>
+      cases value <;>
+        simp_all [CanonicalFor, cast, classifyCast]
+  | union name attr =>
+      cases value <;>
+        simp_all [CanonicalFor, cast, classifyCast]
+
+set_option maxHeartbeats 1000000 in
+/-- Every successful concrete cast produces a canonical target value. -/
+theorem canonical_of_cast
+    {Memory : Type}
+    (context : Context Memory)
+    {value converted : Value}
+    {source target : Clight.CType}
+    {memory : Memory}
+    (convertedEquation :
+      cast context value source target memory = some converted) :
+    CanonicalFor target converted := by
+  cases target with
+  | void =>
+      simp [CanonicalFor]
+  | int size signedness attr =>
+      cases size <;> cases signedness <;>
+        cases source <;> cases value <;>
+        (try cases ‹Clight.FloatSize›) <;>
+        simp_all [cast, classifyCast, Word64.toInt]
+      all_goals
+        first
+        | rw [← convertedEquation]
+          first
+          | exact canonicalFor_valueOfBool _ _ _
+          | simp [CanonicalFor, Word32.cast_idempotent]
+        | rcases convertedEquation with
+            ⟨convertedBits, conversionEquation, valueEquation⟩
+          rw [← valueEquation]
+          simp [CanonicalFor, Word32.cast_idempotent]
+        | rcases convertedEquation with
+            ⟨conditionEquation, valueEquation⟩
+          rw [← valueEquation]
+          simp [CanonicalFor]
+  | long signedness attr =>
+      cases source <;> cases value <;>
+        (try cases ‹Clight.FloatSize›) <;>
+        simp_all [cast, classifyCast]
+      all_goals
+        first
+        | rw [← convertedEquation]
+          simp [CanonicalFor]
+        | rcases convertedEquation with
+            ⟨convertedBits, conversionEquation, valueEquation⟩
+          rw [← valueEquation]
+          simp [CanonicalFor]
+  | float size attr =>
+      cases size <;> cases source <;> cases value <;>
+        (try cases ‹Clight.FloatSize›) <;>
+        simp_all [CanonicalFor, cast, classifyCast] <;>
+        (try rw [← convertedEquation]) <;>
+        (try simp_all)
+  | pointer element attr =>
+      cases source <;> cases value <;>
+        simp_all [CanonicalFor, cast, classifyCast] <;>
+        (try rw [← convertedEquation]) <;>
+        (try simp_all)
+  | array element length attr =>
+      cases source <;> cases value <;>
+        simp_all [cast, classifyCast]
+  | function arguments result convention =>
+      cases source <;> cases value <;>
+        simp_all [cast, classifyCast]
+  | struct name attr =>
+      cases source <;> cases value <;>
+        simp_all [CanonicalFor, cast, classifyCast]
+      all_goals
+        rcases convertedEquation with
+          ⟨nameEquation, valueEquation⟩
+        subst converted
+        simp
+  | union name attr =>
+      cases source <;> cases value <;>
+        simp_all [CanonicalFor, cast, classifyCast]
+      all_goals
+        rcases convertedEquation with
+          ⟨nameEquation, valueEquation⟩
+        subst converted
+        simp
+
+/--
+A successful concrete cast produces a value fixed by the same target cast.
+-/
+theorem cast_idempotent
+    {Memory : Type}
+    (context : Context Memory)
+    {value converted : Value}
+    {source target : Clight.CType}
+    {memory : Memory}
+    (convertedEquation :
+      cast context value source target memory = some converted) :
+    cast context converted target target memory = some converted :=
+  cast_canonical context (canonical_of_cast context convertedEquation)
+
+end LeanCodegen.CompCert.V318.Concrete.Scalar
+
+/- Realized here, once, for the modules that use them (each would otherwise realize its own copy): the equation
+lemmas of the definitions below (`eq_<n>`, with the `else_eq` lemmas of their `_sparseCasesOn_<n>` definitions) and
+the `else_eq` lemmas below. -/
+attribute [local simp] LeanCodegen.CompCert.V318.Concrete.Scalar.Context.sizeOf
+  LeanCodegen.CompCert.V318.Concrete.Scalar.add LeanCodegen.CompCert.V318.Concrete.Scalar.addPointerInt
+  LeanCodegen.CompCert.V318.Concrete.Scalar.binary LeanCodegen.CompCert.V318.Concrete.Scalar.binaryArithmetic
+  LeanCodegen.CompCert.V318.Concrete.Scalar.binaryArithmetic._sparseCasesOn_1.else_eq
+  LeanCodegen.CompCert.V318.Concrete.Scalar.binaryArithmetic._sparseCasesOn_4.else_eq
+  LeanCodegen.CompCert.V318.Concrete.Scalar.compare LeanCodegen.CompCert.V318.Concrete.Scalar.compareWord64
+  LeanCodegen.CompCert.V318.Concrete.Scalar.comparisonOfOperation
+  LeanCodegen.CompCert.V318.Concrete.Scalar.evaluateBinary64 LeanCodegen.CompCert.V318.Concrete.Scalar.evaluateWord32
+  LeanCodegen.CompCert.V318.Concrete.Scalar.evaluateWord64 LeanCodegen.CompCert.V318.Concrete.Scalar.negative
+  LeanCodegen.CompCert.V318.Concrete.Scalar.notInt LeanCodegen.CompCert.V318.Concrete.Scalar.offsetOfWord32
+  LeanCodegen.CompCert.V318.Concrete.Scalar.scaledOffset LeanCodegen.CompCert.V318.Concrete.Scalar.shift
+  LeanCodegen.CompCert.V318.Concrete.Scalar.shift._sparseCasesOn_1.else_eq
+  LeanCodegen.CompCert.V318.Concrete.Scalar.shift._sparseCasesOn_4.else_eq
+  LeanCodegen.CompCert.V318.Concrete.Scalar.unary LeanCodegen.CompCert.V318.Concrete.binaryArithmeticType
+  LeanCodegen.CompCert.V318.Concrete.changeAttributes LeanCodegen.CompCert.V318.Concrete.classifyAdd
+  LeanCodegen.CompCert.V318.Concrete.classifyBinaryArithmetic LeanCodegen.CompCert.V318.Concrete.classifyCompare
+  LeanCodegen.CompCert.V318.Concrete.classifyNegative._sparseCasesOn_2.else_eq
+  LeanCodegen.CompCert.V318.Concrete.classifyNegative._sparseCasesOn_3.else_eq
+  LeanCodegen.CompCert.V318.Concrete.classifyShift LeanCodegen.CompCert.V318.Concrete.removeAttributes
+  LeanCodegen.CompCert.V318.Concrete.typeConversion

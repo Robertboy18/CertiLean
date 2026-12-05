@@ -1,0 +1,39 @@
+FieldWord.field_word_eval
+     : forall (ge : Clight.genv) (e : Clight.env)
+         (le : Maps.PTree.tree Values.val) (m : Memory.Mem.mem)
+         (t : BinNums.positive) (ty : Ctypes.type) 
+         (k : Integers.Int.int) (b : Values.block) 
+         (o : Integers.Ptrofs.int) (n : Integers.Int.int),
+       Maps.PTree.get t le = Some (Values.Vptr b o) ->
+       Cop.classify_cast ty
+         (Ctypes.Tpointer (Ctypes.Tlong Ctypes.Unsigned Ctypes.noattr)
+            Ctypes.noattr) =
+       Cop.cast_case_pointer ->
+       Memory.Mem.loadv AST.Mint64 m
+         (Values.Vptr b
+            (Integers.Ptrofs.add o
+               (Integers.Ptrofs.mul
+                  (Integers.Ptrofs.repr
+                     (BinInt.Z.pos
+                        (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH)))))
+                  (Integers.Ptrofs.of_ints k)))) =
+       Some
+         (Values.Vlong
+            (Integers.Int64.repr
+               (BinInt.Z.add
+                  (BinInt.Z.mul (BinInt.Z.pos (BinNums.xO BinNums.xH))
+                     (Integers.Int.unsigned n))
+                  (BinInt.Z.pos BinNums.xH)))) ->
+       Clight.eval_expr ge e le m
+         (FieldWord.unbox_word (FieldWord.word_addr t ty k)) 
+         (Values.Vint n)
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

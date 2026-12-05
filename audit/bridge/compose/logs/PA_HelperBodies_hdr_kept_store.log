@@ -1,0 +1,22 @@
+HelperBodies.hdr_kept_store
+     : forall (chunk : AST.memory_chunk) (m : Memory.Mem.mem)
+         (b : Values.block) (ofs : BinNums.Z) (v : Values.val)
+         (m' : Memory.Mem.mem),
+       Memory.Mem.store chunk m b ofs v = Some m' ->
+       BinInt.Z.le
+         (BinInt.Z.add LeanHeaderConstants.lean_header_word_offset
+            (BinInt.Z.pos (BinNums.xO (BinNums.xO BinNums.xH))))
+         ofs \/
+       BinInt.Z.le (BinInt.Z.add ofs (Memdata.size_chunk chunk))
+         LeanHeaderConstants.lean_header_word_offset ->
+       HelperBodies.hdr_kept m m'
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

@@ -1,0 +1,7 @@
+AllocCtorMatch.some_pair_inj
+     : forall (a c : ?A) (b d : ?B),
+       Some (a, b) = Some (c, d) -> a = c /\ b = d
+where
+?A : [ |- Type]
+?B : [ |- Type]
+Closed under the global context

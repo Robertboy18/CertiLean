@@ -1,0 +1,20 @@
+composite lean_object: Composite _lean_object Struct (Member_plain _m_rc tint :: Member_bitfield _m_cs_sz I32 Unsigned noattr 16 false :: Member_bitfield _m_other I32 Unsigned noattr 8 false :: Member_bitfield _m_tag I32 Unsigned noattr 8 false :: nil) noattr
+layout lean_object: 8 4 0
+composite lean_ctor_object: Composite _lean_ctor_object Struct (Member_plain _m_header (Tstruct _lean_object noattr) :: Member_plain _m_objs (tarray (tptr (Tstruct _lean_object noattr)) 0) :: nil) noattr
+layout lean_ctor_object: 8 8 0 8
+composite lean_array_object: Composite _lean_array_object Struct (Member_plain _m_header (Tstruct _lean_object noattr) :: Member_plain _m_size tulong :: Member_plain _m_capacity tulong :: Member_plain _m_data (tarray (tptr (Tstruct _lean_object noattr)) 0) :: nil) noattr
+layout lean_array_object: 24 8 0 8 16 24
+composite lean_sarray_object: Composite _lean_sarray_object Struct (Member_plain _m_header (Tstruct _lean_object noattr) :: Member_plain _m_size tulong :: Member_plain _m_capacity tulong :: Member_plain _m_data (tarray tuchar 0) :: nil) noattr
+layout lean_sarray_object: 24 8 0 8 16 24
+composite lean_string_object: Composite _lean_string_object Struct (Member_plain _m_header (Tstruct _lean_object noattr) :: Member_plain _m_size tulong :: Member_plain _m_capacity tulong :: Member_plain _m_length tulong :: Member_plain _m_data (tarray tschar 0) :: nil) noattr
+layout lean_string_object: 32 8 0 8 16 24 32
+composite lean_closure_object: Composite _lean_closure_object Struct (Member_plain _m_header (Tstruct _lean_object noattr) :: Member_plain _m_fun (tptr tvoid) :: Member_plain _m_arity tushort :: Member_plain _m_num_fixed tushort :: Member_plain _m_objs (tarray (tptr (Tstruct _lean_object noattr)) 0) :: nil) noattr
+layout lean_closure_object: 24 8 0 8 16 18 24
+composite lean_ref_object: Composite _lean_ref_object Struct (Member_plain _m_header (Tstruct _lean_object noattr) :: Member_plain _m_value (tptr (Tstruct _lean_object noattr)) :: nil) noattr
+layout lean_ref_object: 16 8 0 8
+composite lean_thunk_object: Composite _lean_thunk_object Struct (Member_plain _m_header (Tstruct _lean_object noattr) :: Member_plain _m_value (tptr (Tstruct _lean_object noattr)) :: Member_plain _m_closure (tptr (Tstruct _lean_object noattr)) :: nil) noattr
+layout lean_thunk_object: 24 8 0 8 16
+composite lean_task_imp: Composite _lean_task_imp Struct (Member_plain _m_closure (tptr (Tstruct _lean_object noattr)) :: Member_plain _m_head_dep (tptr (Tstruct _lean_task_object noattr)) :: Member_plain _m_next_dep (tptr (Tstruct _lean_task_object noattr)) :: Member_plain _m_prio tuint :: Member_plain _m_canceled tuchar :: Member_plain _m_keep_alive tuchar :: Member_plain _m_deleted tuchar :: nil) noattr
+layout lean_task_imp: 32 8 0 8 16 24 28 29 30
+composite lean_task_object: Composite _lean_task_object Struct (Member_plain _m_header (Tstruct _lean_object noattr) :: Member_plain _m_value (tptr (Tstruct _lean_object noattr)) :: Member_plain _m_imp (tptr (Tstruct _lean_task_imp noattr)) :: nil) noattr
+layout lean_task_object: 24 8 0 8 16

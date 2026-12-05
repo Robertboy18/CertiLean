@@ -1,0 +1,15 @@
+SemKSimpl.m_entry
+     : forall fe : Internalize.entry,
+       Internalize.fe_cenv fe ->
+       forall (R : Clight.fundef -> Clight.fundef -> Prop)
+         (q q' : Clight.program),
+       Linking.match_program
+         (fun _ : AST.program Clight.fundef Ctypes.type => R) eq
+         (Ctypes.program_of_program q) (Ctypes.program_of_program q') ->
+       Ctypes.prog_types q' = Ctypes.prog_types q ->
+       forall (f : Clight.function) (vargs : list Values.val)
+         (m : Memory.Mem.mem) (e : Clight.env) (le : Clight.temp_env)
+         (m' : Memory.Mem.mem),
+       fe (Clight.globalenv q) f vargs m e le m' ->
+       fe (Clight.globalenv q') f vargs m e le m'
+Closed under the global context

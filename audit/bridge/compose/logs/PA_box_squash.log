@@ -1,0 +1,3 @@
+Axioms:
+ImportStep.Classical_choice :
+  forall _UU03b1_ : Type, ImportStep.Nonempty _UU03b1_ -> _UU03b1_

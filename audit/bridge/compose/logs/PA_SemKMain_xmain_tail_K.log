@@ -1,0 +1,55 @@
+SemKMain.xmain_tail_K
+     : forall (KT : SemK.ktable) (t1 t2 t3 get : AST.ident)
+         (i : Integers.Int.int) (unbox obj : AST.ident)
+         (z : Integers.Int.int) (ge : Clight.genv) 
+         (fq : Clight.function) (le0 : Clight.temp_env) 
+         (b2 : Values.block) (o2 : Integers.Ptrofs.int) 
+         (tm : Memory.Mem.mem) (y : Integers.Int64.int),
+       Memory.Mem.loadv AST.Mptr tm
+         (Values.Vptr b2
+            (Integers.Ptrofs.add
+               (Integers.Ptrofs.add o2
+                  (Integers.Ptrofs.repr
+                     LeanHeaderConstants.lean_ctor_object_m_objs_offset))
+               (Integers.Ptrofs.mul
+                  (Integers.Ptrofs.repr
+                     (BinInt.Z.pos
+                        (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH)))))
+                  (Integers.Ptrofs.repr (Integers.Int.unsigned i))))) =
+       Some (Values.Vlong y) ->
+       SemKMain.get_ext_K KT ge get obj ->
+       SemKMain.unbox_ext_K KT ge unbox obj ->
+       Clight.fn_return fq =
+       Ctypes.Tint Ctypes.I32 Ctypes.Signed Ctypes.noattr ->
+       Smallstep.star (SemK.stepK KT Clight.function_entry1) ge
+         (Clight.Returnstate (Values.Vptr b2 o2)
+            (Clight.Kcall (Some t1) fq Clight.empty_env le0
+               (Clight.Kseq (FieldMain.xcall2 t1 t2 get i obj)
+                  (Clight.Kseq (FieldMain.xcall3 t2 t3 unbox obj)
+                     (Clight.Kseq (FieldMain.xret1 t3)
+                        (Clight.Kseq (FieldMain.xret0 z) Clight.Kstop)))))
+            tm)
+         Events.E0
+         (Clight.Returnstate
+            (Values.Vint
+               (Integers.Int.repr
+                  (Integers.Int64.unsigned
+                     (Integers.Int64.shru y
+                        (Integers.Int64.repr
+                           (Integers.Int.unsigned
+                              (Integers.Int.repr (BinInt.Z.pos BinNums.xH))))))))
+            Clight.Kstop tm)
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

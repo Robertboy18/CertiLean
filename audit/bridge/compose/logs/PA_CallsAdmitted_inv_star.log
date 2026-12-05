@@ -1,0 +1,27 @@
+CallsAdmitted.inv_star
+     : forall
+         (adm : AST.external_function -> option (list Values.val -> bool))
+         (fe : Internalize.entry),
+       CallsAdmitted.entry_locals fe ->
+       forall p : Clight.program,
+       CallsAdmitted.prog_ok adm p = true ->
+       forall (s : Clight.state) (t : Events.trace) (s' : Clight.state),
+       Smallstep.star (Internalize.stepf fe) (Clight.globalenv p) s t s' ->
+       CallsAdmitted.inv adm (AST.prog_defmap (Ctypes.program_of_program p))
+         s ->
+       CallsAdmitted.inv adm (AST.prog_defmap (Ctypes.program_of_program p))
+         s'
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

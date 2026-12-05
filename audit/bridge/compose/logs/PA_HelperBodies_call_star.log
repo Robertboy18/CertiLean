@@ -1,0 +1,38 @@
+HelperBodies.call_star
+     : forall (ge : Clight.genv) (f : Clight.function)
+         (optid : option AST.ident) (g : AST.ident) 
+         (tyf : Ctypes.type) (targs : list Ctypes.type) 
+         (tres : Ctypes.type) (cc : AST.calling_convention)
+         (args : list Clight.expr) (le : Clight.temp_env)
+         (m : Memory.Mem.mem) (b : Values.block) (h : Clight.function)
+         (vargs : list Values.val) (K : Internalize.contract)
+         (t : Events.trace) (v : Values.val) (m' : Memory.Mem.mem)
+         (k : Clight.cont),
+       Globalenvs.Genv.find_symbol (Clight.genv_genv ge) g = Some b ->
+       Globalenvs.Genv.find_funct_ptr (Clight.genv_genv ge) b =
+       Some (Ctypes.Internal h) ->
+       tyf = Clight.type_of_function h ->
+       Cop.classify_fun tyf = Cop.fun_case_f targs tres cc ->
+       Clight.eval_exprlist ge Clight.empty_env le m args targs vargs ->
+       Internalize.body_meets Clight.function_entry2 K h ge ->
+       K vargs m t v m' ->
+       Smallstep.star (Internalize.stepf Clight.function_entry2) ge
+         (Clight.State f (Clight.Scall optid (Clight.Evar g tyf) args) k
+            Clight.empty_env le m)
+         t
+         (Clight.State f Clight.Sskip k Clight.empty_env
+            (Clight.set_opttemp optid v le) m')
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

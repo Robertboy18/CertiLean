@@ -1,0 +1,5 @@
+SemKRename.rx_id
+     : forall g : AST.ident -> AST.ident,
+       (forall x : AST.ident, g x = x) ->
+       forall a : Clight.expr, Globals.rx g a = a
+Closed under the global context

@@ -1,0 +1,65 @@
+SemKExport.alloc_ctor_externals_fields_none
+     : (forall (name : String.string) (sg : AST.signature),
+        Events.extcall_properties (SetterInject.es_none name sg) sg) /\
+       ~ LeanRuntimeHelpers.small_core_layout SetterInject.es_none /\
+       ~
+       (forall (ge : Globalenvs.Senv.t) (m : Memory.Mem.mem),
+        SetterInject.es_none
+          (String.String
+             (Ascii.Ascii false false true true false true true false)
+             (String.String
+                (Ascii.Ascii true false true false false true true false)
+                (String.String
+                   (Ascii.Ascii true false false false false true true false)
+                   (String.String
+                      (Ascii.Ascii false true true true false true true false)
+                      (String.String
+                         (Ascii.Ascii true true true true true false true
+                            false)
+                         (String.String
+                            (Ascii.Ascii true false false true false true
+                               true false)
+                            (String.String
+                               (Ascii.Ascii false true true true false true
+                                  true false)
+                               (String.String
+                                  (Ascii.Ascii true true false false false
+                                     true true false)
+                                  (String.String
+                                     (Ascii.Ascii true true true true true
+                                        false true false)
+                                     (String.String
+                                        (Ascii.Ascii false false false true
+                                           false true true false)
+                                        (String.String
+                                           (Ascii.Ascii true false true false
+                                              false true true false)
+                                           (String.String
+                                              (Ascii.Ascii true false false
+                                                 false false true true false)
+                                              (String.String
+                                                 (Ascii.Ascii false true
+                                                 false false true true true
+                                                 false)
+                                                 (String.String
+                                                 (Ascii.Ascii false false
+                                                 true false true true true
+                                                 false)
+                                                 (String.String
+                                                 (Ascii.Ascii false true
+                                                 false false false true true
+                                                 false)
+                                                 (String.String
+                                                 (Ascii.Ascii true false true
+                                                 false false true true false)
+                                                 (String.String
+                                                 (Ascii.Ascii true false
+                                                 false false false true true
+                                                 false)
+                                                 (String.String
+                                                 (Ascii.Ascii false false
+                                                 true false true true true
+                                                 false) String.EmptyString))))))))))))))))))
+          LeanRuntimeContracts.sig_void ge nil m Events.E0 Values.Vundef m) /\
+       ~ LeanRuntimeHelpers.mi_malloc_layout SetterInject.es_none
+Closed under the global context

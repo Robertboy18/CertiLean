@@ -1,0 +1,90 @@
+HelperCtor.patch_on_mi
+     : forall
+         (sem sem0 : String.string -> AST.signature -> Events.extcall_sem)
+         (sg : AST.signature) (ge : Globalenvs.Senv.t)
+         (vargs : list Values.val) (m : Memory.Mem.mem) 
+         (t : Events.trace) (v : Values.val) (m' : Memory.Mem.mem),
+       HelperCtor.alloc_ctor_patch_on sem sem0
+         (String.String
+            (Ascii.Ascii true false true true false true true false)
+            (String.String
+               (Ascii.Ascii true false false true false true true false)
+               (String.String
+                  (Ascii.Ascii true true true true true false true false)
+                  (String.String
+                     (Ascii.Ascii true false true true false true true false)
+                     (String.String
+                        (Ascii.Ascii true false false false false true true
+                           false)
+                        (String.String
+                           (Ascii.Ascii false false true true false true true
+                              false)
+                           (String.String
+                              (Ascii.Ascii false false true true false true
+                                 true false)
+                              (String.String
+                                 (Ascii.Ascii true true true true false true
+                                    true false)
+                                 (String.String
+                                    (Ascii.Ascii true true false false false
+                                       true true false)
+                                    String.EmptyString)))))))))
+         sg ge vargs m t v m' =
+       (if HelperCtor.mi_args_ok vargs
+        then
+         sem
+           (String.String
+              (Ascii.Ascii true false true true false true true false)
+              (String.String
+                 (Ascii.Ascii true false false true false true true false)
+                 (String.String
+                    (Ascii.Ascii true true true true true false true false)
+                    (String.String
+                       (Ascii.Ascii true false true true false true true
+                          false)
+                       (String.String
+                          (Ascii.Ascii true false false false false true true
+                             false)
+                          (String.String
+                             (Ascii.Ascii false false true true false true
+                                true false)
+                             (String.String
+                                (Ascii.Ascii false false true true false true
+                                   true false)
+                                (String.String
+                                   (Ascii.Ascii true true true true false
+                                      true true false)
+                                   (String.String
+                                      (Ascii.Ascii true true false false
+                                         false true true false)
+                                      String.EmptyString)))))))))
+           sg ge vargs m t v m'
+        else
+         sem0
+           (String.String
+              (Ascii.Ascii true false true true false true true false)
+              (String.String
+                 (Ascii.Ascii true false false true false true true false)
+                 (String.String
+                    (Ascii.Ascii true true true true true false true false)
+                    (String.String
+                       (Ascii.Ascii true false true true false true true
+                          false)
+                       (String.String
+                          (Ascii.Ascii true false false false false true true
+                             false)
+                          (String.String
+                             (Ascii.Ascii false false true true false true
+                                true false)
+                             (String.String
+                                (Ascii.Ascii false false true true false true
+                                   true false)
+                                (String.String
+                                   (Ascii.Ascii true true true true false
+                                      true true false)
+                                   (String.String
+                                      (Ascii.Ascii true true false false
+                                         false true true false)
+                                      String.EmptyString)))))))))
+           sg ge vargs m t v m')
+Closed under the global context

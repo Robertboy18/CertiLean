@@ -1,0 +1,5 @@
+SemKSimpl.frz_warm
+     : forall (KT : SemK.ktable) (L : list AST.external_function)
+         (ef : AST.external_function),
+       SemKSimpl.cold KT ef = false -> SemKSimpl.frz KT L ef = ef
+Closed under the global context

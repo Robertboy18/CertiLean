@@ -1,0 +1,34 @@
+SemK.table_internalized_K
+     : forall (fe : Internalize.entry)
+         (h : list (BinNums.positive * String.string * Internalize.contract))
+         (p : Clight.program),
+       Coqlib.list_norepet
+         (AST.prog_defs_names (Ctypes.program_of_program p)) ->
+       Coqlib.list_norepet
+         (ListDef.map
+            (fun x : BinNums.positive * String.string * Internalize.contract =>
+             snd (fst x))
+            h) ->
+       (forall (id : BinNums.positive) (n : String.string)
+          (K : Internalize.contract) (f : Clight.function),
+        List.In (id, n, K) h ->
+        Maps.PTree.get id (AST.prog_defmap (Ctypes.program_of_program p)) =
+        Some (AST.Gfun (Ctypes.Internal f)) ->
+        Internalize.body_meets fe K f (Clight.globalenv p)) ->
+       SemK.kt_none (SemK.kt_of h) (Ctypes.prog_defs p) = true ->
+       SemK.internalized_K fe (SemK.kt_of h)
+         (CallsAdmitted.ext_prog (SemK.ext_table p h) p) p
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

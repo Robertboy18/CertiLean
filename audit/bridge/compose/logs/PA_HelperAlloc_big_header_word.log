@@ -1,0 +1,36 @@
+HelperAlloc.big_header_word
+     : forall (a w : Integers.Int.int) (pd : bool)
+         (mc mp h1 : Memory.Mem.mem) (b : Values.block)
+         (c : Integers.Int.int),
+       Memory.Mem.load AST.Mint32 mc b
+         LeanHeaderConstants.lean_header_word_offset =
+       Some (Values.Vint w) ->
+       (if pd
+        then
+         Memory.Mem.store AST.Mint64 mc b
+           (BinInt.Z.sub (Integers.Int.unsigned a)
+              (BinInt.Z.pos (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH)))))
+           (Values.Vlong Integers.Int64.zero) =
+         Some mp
+        else mp = mc) ->
+       Memory.Mem.store AST.Mint32 mp b BinNums.Z0
+         (Values.Vint Integers.Int.one) =
+       Some h1 ->
+       (pd = true ->
+        BinInt.Z.le
+          (BinInt.Z.pos
+             (BinNums.xO (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH)))))
+          (Integers.Int.unsigned a)) ->
+       Memory.Mem.load AST.Mint32 h1 b
+         LeanHeaderConstants.lean_header_word_offset =
+       Some (Values.Vint c) -> c = w
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

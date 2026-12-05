@@ -1,0 +1,22 @@
+HelperHeader.core_malloc_sem
+     : forall (se : Globalenvs.Senv.t) (vargs : list Values.val)
+         (m : Memory.Mem.mem) (t : Events.trace) (v : Values.val)
+         (m' : Memory.Mem.mem),
+       HelperBodies.core_out vargs m t v m' ->
+       exists
+         (n : Integers.Int.int) (b : Values.block) 
+       (m2 m3 : Memory.Mem.mem),
+         vargs = (Values.Vint n :: nil)%list /\
+         t = Events.E0 /\
+         v = Values.Vptr b Integers.Ptrofs.zero /\
+         Events.extcall_malloc_sem se
+           (Values.Vptrofs (Integers.Ptrofs.of_intu n) :: nil) m Events.E0
+           (Values.Vptr b Integers.Ptrofs.zero) m2 /\
+         Memory.Mem.store AST.Mint64 m2 b BinNums.Z0
+           (Values.Vlong Integers.Int64.zero) =
+         Some m3 /\
+         Memory.Mem.store AST.Mint16unsigned m3 b
+           LeanHeaderConstants.lean_header_word_offset 
+           (Values.Vint n) =
+         Some m'
+Closed under the global context

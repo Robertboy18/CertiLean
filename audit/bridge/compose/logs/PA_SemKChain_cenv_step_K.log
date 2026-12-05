@@ -1,0 +1,24 @@
+SemKChain.cenv_step_K
+     : forall (KT : SemK.ktable) (ge tge : Clight.genv),
+       Clight.genv_genv tge = Clight.genv_genv ge ->
+       (forall (v : Values.val) (fd : Clight.fundef),
+        Globalenvs.Genv.find_funct (Clight.genv_genv ge) v = Some fd ->
+        Cenv.fd_b (Clight.genv_cenv ge) (Clight.genv_cenv tge) fd = true) ->
+       forall (s : Clight.state) (t : Events.trace) (s' : Clight.state),
+       SemK.stepK KT Clight.function_entry1 ge s t s' ->
+       Cenv.s_ok ge tge s ->
+       SemK.stepK KT Clight.function_entry1 tge s t s' /\ Cenv.s_ok ge tge s'
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

@@ -1,0 +1,5 @@
+SemKRename.match_rn_id
+     : forall g : AST.ident -> AST.ident,
+       (forall x : AST.ident, g x = x) ->
+       forall p : Clight.program, Globals.match_rn g p p
+Closed under the global context

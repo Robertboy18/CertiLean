@@ -1,0 +1,14 @@
+HelperCtor.alloc_init_det
+     : forall
+         (spec : list Values.val ->
+                 option
+                   (Integers.Ptrofs.int *
+                    list (AST.memory_chunk * BinNums.Z * Values.val)))
+         (se : Globalenvs.Senv.t) (vargs : list Values.val)
+         (m : Memory.Mem.mem) (t1 : Events.trace) 
+         (v1 : Values.val) (m1 : Memory.Mem.mem) (t2 : Events.trace)
+         (v2 : Values.val) (m2 : Memory.Mem.mem),
+       LeanRuntimeContracts.alloc_init_sem spec se vargs m t1 v1 m1 ->
+       LeanRuntimeContracts.alloc_init_sem spec se vargs m t2 v2 m2 ->
+       t1 = t2 /\ v1 = v2 /\ m1 = m2
+Closed under the global context

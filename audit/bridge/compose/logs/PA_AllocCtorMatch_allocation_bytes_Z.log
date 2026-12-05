@@ -1,0 +1,19 @@
+AllocCtorMatch.allocation_bytes_Z
+     : forall no uf sb : Lean.Nat,
+       Types.Z_of_lean
+         (EvalExpr.L.LeanCodegen_CompCert_V318_Concrete_Runtime_constructorAllocationBytes
+            no uf sb) =
+       BinInt.Z.add
+         (BinInt.Z.add
+            (BinInt.Z.pos (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH))))
+            (BinInt.Z.mul
+               (BinInt.Z.pos
+                  (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH))))
+               (BinInt.Z.of_N (Lean.N_of_Nat no))))
+         (BinInt.Z.add
+            (BinInt.Z.mul
+               (BinInt.Z.pos
+                  (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH))))
+               (BinInt.Z.of_N (Lean.N_of_Nat uf)))
+            (BinInt.Z.of_N (Lean.N_of_Nat sb)))
+Closed under the global context

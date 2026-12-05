@@ -1,0 +1,26 @@
+SemKSimpl.bwd
+     : forall (KT : SemK.ktable) (L : list AST.external_function)
+         (fe : Internalize.entry),
+       Internalize.fe_cenv fe ->
+       forall (q : Clight.program) (X : Clight.state) 
+         (t : Events.trace) (Y : Clight.state),
+       Internalize.stepf fe (Clight.globalenv (SemKSimpl.frz_prog KT L q))
+         (SemKSimpl.frz_st KT L X) t Y ->
+       SemKSimpl.occ L X ->
+       exists X' : Clight.state,
+         SemK.stepK KT fe (Clight.globalenv q) X t X' /\
+         SemKSimpl.frz_st KT L X' = Y
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

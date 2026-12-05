@@ -1,0 +1,16 @@
+Satisfiable.es_table
+     : forall (inits : list String.string) (name : String.string)
+         (sg : AST.signature),
+       Satisfiable.ES inits name sg =
+       Satisfiable.table (Satisfiable.es_rows inits) Satisfiable.never name
+         sg
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

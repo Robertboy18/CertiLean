@@ -1,0 +1,5 @@
+Layout.stmt_fragment_ctor_get
+     : forall (f : Clight.function) (cptr o offset tmp sid : AST.ident),
+       Layout.stmt_fragment f
+         (Layout.ctor_get_body cptr o offset tmp sid (Clight.fn_return f))
+Closed under the global context

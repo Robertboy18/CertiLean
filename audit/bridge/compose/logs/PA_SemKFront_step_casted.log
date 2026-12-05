@@ -1,0 +1,22 @@
+SemKFront.step_casted
+     : forall (ge : Clight.genv)
+         (fe : Clight.function ->
+               list Values.val ->
+               Memory.Mem.mem ->
+               Clight.env -> Clight.temp_env -> Memory.Mem.mem -> Prop)
+         (s : Clight.state) (t : Events.trace) (s' : Clight.state),
+       Clight.step ge fe s t s' -> SemKFront.casted_call s'
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

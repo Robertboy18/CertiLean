@@ -1,0 +1,96 @@
+HelperBodies.ctor_set_field_eq
+     : forall
+         sem : String.string ->
+               AST.signature ->
+               Globalenvs.Senv.t ->
+               list Values.val ->
+               Memory.Mem.mem ->
+               Events.trace -> Values.val -> Memory.Mem.mem -> Prop,
+       (forall (se : Globalenvs.Senv.t) (b : Values.block)
+          (o : Integers.Ptrofs.int) (i : Integers.Int.int) 
+          (x : Values.val) (m m' : Memory.Mem.mem),
+        Globalenvs.Senv.block_is_volatile se b = false ->
+        Memory.Mem.storev AST.Mptr m
+          (Values.Vptr b
+             (Integers.Ptrofs.add o (LeanRuntimeContracts.field_offset i)))
+          x =
+        Some m' ->
+        sem
+          (String.String
+             (Ascii.Ascii false false true true false true true false)
+             (String.String
+                (Ascii.Ascii true false true false false true true false)
+                (String.String
+                   (Ascii.Ascii true false false false false true true false)
+                   (String.String
+                      (Ascii.Ascii false true true true false true true false)
+                      (String.String
+                         (Ascii.Ascii true true true true true false true
+                            false)
+                         (String.String
+                            (Ascii.Ascii true true false false false true
+                               true false)
+                            (String.String
+                               (Ascii.Ascii false false true false true true
+                                  true false)
+                               (String.String
+                                  (Ascii.Ascii true true true true false true
+                                     true false)
+                                  (String.String
+                                     (Ascii.Ascii false true false false true
+                                        true true false)
+                                     (String.String
+                                        (Ascii.Ascii true true true true true
+                                           false true false)
+                                        (String.String
+                                           (Ascii.Ascii true true false false
+                                              true true true false)
+                                           (String.String
+                                              (Ascii.Ascii true false true
+                                                 false false true true false)
+                                              (String.String
+                                                 (Ascii.Ascii false false
+                                                 true false true true true
+                                                 false) String.EmptyString)))))))))))))
+          LeanRuntimeContracts.sig_ctor_set se
+          (Values.Vptr b o :: Values.Vint i :: x :: nil)%list m Events.E0
+          Values.Vundef m') <->
+       HelperBodies.allows sem
+         (String.String
+            (Ascii.Ascii false false true true false true true false)
+            (String.String
+               (Ascii.Ascii true false true false false true true false)
+               (String.String
+                  (Ascii.Ascii true false false false false true true false)
+                  (String.String
+                     (Ascii.Ascii false true true true false true true false)
+                     (String.String
+                        (Ascii.Ascii true true true true true false true
+                           false)
+                        (String.String
+                           (Ascii.Ascii true true false false false true true
+                              false)
+                           (String.String
+                              (Ascii.Ascii false false true false true true
+                                 true false)
+                              (String.String
+                                 (Ascii.Ascii true true true true false true
+                                    true false)
+                                 (String.String
+                                    (Ascii.Ascii false true false false true
+                                       true true false)
+                                    (String.String
+                                       (Ascii.Ascii true true true true true
+                                          false true false)
+                                       (String.String
+                                          (Ascii.Ascii true true false false
+                                             true true true false)
+                                          (String.String
+                                             (Ascii.Ascii true false true
+                                                false false true true false)
+                                             (String.String
+                                                (Ascii.Ascii false false true
+                                                 false true true true false)
+                                                String.EmptyString)))))))))))))
+         LeanRuntimeContracts.sig_ctor_set HelperBodies.ctor_set_field
+Closed under the global context

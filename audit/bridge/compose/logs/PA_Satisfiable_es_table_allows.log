@@ -1,0 +1,56 @@
+Satisfiable.es_table_allows
+     : forall inits : list String.string,
+       ListDef.Forall
+         (fun n : String.string =>
+          String.prefix
+            (String.String
+               (Ascii.Ascii true false false true false true true false)
+               (String.String
+                  (Ascii.Ascii false true true true false true true false)
+                  (String.String
+                     (Ascii.Ascii true false false true false true true false)
+                     (String.String
+                        (Ascii.Ascii false false true false true true true
+                           false)
+                        (String.String
+                           (Ascii.Ascii true false false true false true true
+                              false)
+                           (String.String
+                              (Ascii.Ascii true false false false false true
+                                 true false)
+                              (String.String
+                                 (Ascii.Ascii false false true true false
+                                    true true false)
+                                 (String.String
+                                    (Ascii.Ascii true false false true false
+                                       true true false)
+                                    (String.String
+                                       (Ascii.Ascii false true false true
+                                          true true true false)
+                                       (String.String
+                                          (Ascii.Ascii true false true false
+                                             false true true false)
+                                          (String.String
+                                             (Ascii.Ascii true true true true
+                                                true false true false)
+                                             String.EmptyString)))))))))))
+            n =
+          true)
+         inits ->
+       forall (io_error : Memory.Mem.mem -> Values.val -> Prop)
+         (ef : AST.external_function),
+       Satisfiable.table_allows_at (Satisfiable.ES inits)
+         (HelperAlloc.record_table inits LeanRuntimeHelpers.init_box0
+            LeanRuntimeHelpers.mark_scalar io_error 
+            (Satisfiable.ES inits))
+         ef
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

@@ -1,0 +1,24 @@
+SemKExport.ext_entry_simpl
+     : forall (ctx : Ctypes.program ?F) (id : AST.ident) 
+         (n : String.string) (t : list (AST.ident * Clight.fundef))
+         (a b : option (AST.globdef Clight.fundef Ctypes.type)),
+       Coqlib.option_rel
+         (Linking.match_globdef
+            (fun (_ : Ctypes.program ?F) (f tf : Clight.fundef) =>
+             SimplLocals.transf_fundef f = Errors.OK tf)
+            eq ctx)
+         a b ->
+       match b with
+       | Some (AST.Gfun (Ctypes.Internal f)) =>
+           ((id, CallsAdmitted.ext_fd (SemK.helper_ef n f) f) :: t)%list
+       | _ => t
+       end =
+       match a with
+       | Some (AST.Gfun (Ctypes.Internal f)) =>
+           ((id, CallsAdmitted.ext_fd (SemK.helper_ef n f) f) :: t)%list
+       | _ => t
+       end
+where
+?F : [ |- Type]
+Axioms:
+Compopts.debug : unit -> bool

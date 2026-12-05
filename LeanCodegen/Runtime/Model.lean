@@ -1,0 +1,469 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import LeanCodegen.Runtime.Scalar
+
+/-!
+# The impure runtime model
+
+The concrete runtime on which the impure LCNF semantics runs. Object and machine-word
+projections read constructor payloads without changing the state. `Value.caseTag?` is
+the value observed by case dispatch, bounded by the byte tag of well-formed heaps and,
+through `Value.ObjectCaseTagBounded`, by the `unsigned` result of `lean_obj_tag`.
+Exclusivity and the `IsShared` observation are read from the reference count.
+
+`Primitives` collects the runtime operations that do not yet have concrete models.
+Constructor allocation, object-field updates (`ObjectSet`), tag updates (`SetTag`) and
+machine-word updates (`USizeSet`) are defined on the heap, with validity of the updated
+objects and preservation of well-formedness. `model` assembles these into the
+`RuntimeModel` used by the semantics, and its tag observation agrees with
+`Value.caseTag?`.
+-/
+
+namespace LeanCodegen.Runtime
+
+open Lean
+
+open Lean.Compiler.LCNF
+
+/-- Read one object field from a constructor payload. -/
+inductive ObjectProjection :
+    Nat → Value → State → State → Value → Prop where
+  | constructor
+      (hlookup : state.heap address = some object)
+      (hpayload :
+        object.payload =
+          .constructor objectFields usizeFields scalarBytes)
+      (hfield : objectFields[index]? = some result) :
+      ObjectProjection index (.heap address) state state result
+
+/-- Read one machine-word scalar field from a constructor payload. -/
+inductive USizeProjection :
+    Nat → Value → State → State → Value → Prop where
+  | constructor
+      (hlookup : state.heap address = some object)
+      (hpayload :
+        object.payload =
+          .constructor objectFields usizeFields scalarBytes)
+      (hindex : objectFields.length ≤ index)
+      (hfield :
+        usizeFields[index - objectFields.length]? = some result) :
+      USizeProjection index (.heap address) state state
+        (.scalar (.usize result))
+
+theorem ObjectProjection.preservesState
+    (hprojection :
+      ObjectProjection index value state state' result) :
+    state' = state := by
+  cases hprojection
+  rfl
+
+theorem USizeProjection.preservesState
+    (hprojection :
+      USizeProjection index value state state' result) :
+    state' = state := by
+  cases hprojection
+  rfl
+
+def Scalar.caseTag? : Scalar → Option Nat
+  | .uint8 value => some value.toNat
+  | .uint16 value => some value.toNat
+  | .uint32 value => some value.toNat
+  | .uint64 value => some value.toNat
+  | .usize value => some value.toNat
+  | .floatBits _ | .float32Bits _ => none
+
+/-- The value observed by `EmitC.emitTag` for object and scalar locals. -/
+def Value.caseTag? : Value → State → Option Nat
+  | .tagged payload, _ => some payload
+  | .heap address, state => (state.heap address).map (·.header.tag)
+  | .scalar value, _ => Scalar.caseTag? value
+
+theorem State.WellFormed.heap_caseTag_le_byte
+    {state : State}
+    {address : Address}
+    {tag : Nat}
+    (hstate : state.WellFormed RuntimeLimits.lean64)
+    (htag :
+      Value.caseTag? (.heap address) state = some tag) :
+    tag ≤ 255 := by
+  cases hlookup : state.heap address with
+  | none =>
+      simp [Value.caseTag?, hlookup] at htag
+  | some object =>
+      have htag' : some object.header.tag = some tag := by
+        simpa [Value.caseTag?, hlookup] using htag
+      cases Option.some.inj htag'
+      exact
+        (hstate.validObjects address object hlookup).tag_le_byte
+          (by decide)
+
+theorem State.WellFormed.heap_caseTag_lt_uint32
+    {state : State}
+    {address : Address}
+    {tag : Nat}
+    (hstate : state.WellFormed RuntimeLimits.lean64)
+    (htag :
+      Value.caseTag? (.heap address) state = some tag) :
+    tag < UInt32.size :=
+  Nat.lt_of_le_of_lt
+    (hstate.heap_caseTag_le_byte htag)
+    (by decide)
+
+/--
+Source object values whose tags are exactly representable by the unsigned
+result of `lean_obj_tag`.
+
+Heap values obtain the bound from the validated object header. Tagged values
+carry the separate invariant that their unboxed payload fits in `unsigned`.
+-/
+inductive Value.ObjectCaseTagBounded : Value → Prop where
+  | tagged
+      (payload : Nat)
+      (hfit : payload < UInt32.size) :
+      Value.ObjectCaseTagBounded (.tagged payload)
+  | heap (address : Address) :
+      Value.ObjectCaseTagBounded (.heap address)
+
+theorem Value.ObjectCaseTagBounded.caseTag_lt_uint32
+    {value : Value}
+    {state : State}
+    {tag : Nat}
+    (hvalue : value.ObjectCaseTagBounded)
+    (hstate : state.WellFormed RuntimeLimits.lean64)
+    (htag : value.caseTag? state = some tag) :
+    tag < UInt32.size := by
+  cases hvalue with
+  | tagged payload hfit =>
+      have htag' : some payload = some tag := by
+        simpa [Value.caseTag?] using htag
+      cases Option.some.inj htag'
+      exact hfit
+  | heap address =>
+      exact hstate.heap_caseTag_lt_uint32 htag
+
+def RefCount.isExclusive : RefCount → Bool
+  | .singleThreaded 1 => true
+  | _ => false
+
+theorem RefCount.isExclusive_singleThreaded_eq_false
+    (references : Nat) (hne : references ≠ 1) :
+    (RefCount.singleThreaded references).isExclusive = false := by
+  cases references with
+  | zero => rfl
+  | succ references =>
+      cases references with
+      | zero => exact (hne rfl).elim
+      | succ references => rfl
+
+def RefCount.sharedFlag (references : RefCount) : UInt8 :=
+  if references.isExclusive then 0 else 1
+
+/-- The `!lean_is_exclusive` observation emitted for impure `isShared`. -/
+inductive IsShared : Value → State → State → Value → Prop where
+  | heap
+      (hlookup : state.heap address = some object) :
+      IsShared (.heap address) state state
+        (.scalar (.uint8 object.header.references.sharedFlag))
+
+theorem IsShared.preservesState
+    (hshared : IsShared value state state' result) :
+    state' = state := by
+  cases hshared
+  rfl
+
+/--
+Runtime operations not yet replaced by concrete LeanCodegen definitions.
+
+Fields leave this structure as they receive verified models. The concrete
+`RuntimeModel` below already fixes values, states, local access, erased values,
+constructor allocation, and increments.
+-/
+structure Primitives where
+  byteOrder : ByteOrder
+  literal : LitValue → State → State → Value → Prop
+  call : Name → List Value → State → State → Value → Prop
+  partialApply : Name → List Value → State → State → Value → Prop
+  applyClosure : Value → List Value → State → State → Value → Prop
+  reset : Nat → Value → State → State → Value → Prop
+  reuse : Value → CtorInfo → Bool → List Value → State → State → Value → Prop
+  box : Expr → Value → State → State → Value → Prop
+  unbox : Expr → Value → State → State → Value → Prop
+  decrement : Value → Nat → Bool → Bool → Option Nat → State → State → Prop
+  delete : Value → State → State → Prop
+
+/--
+Deterministic constructor allocation in the concrete heap model. A constructor with no object,
+`usize` or scalar field (`CtorInfo.isScalar`; Lean 4.35 gives it the type `tagged`,
+Lean/Compiler/LCNF/Basic.lean:153-160) yields the boxed scalar `.tagged info.cidx` and leaves the
+state unchanged, as the emitter prints `lean_box(cidx)` for it (the `.ctor` case of
+`Direct.emitLet`, and Lean 4.35's `emitCtor` in Lean/Compiler/LCNF/EmitC.lean:584-585); every other constructor
+allocates its heap object (`State.allocateConstructor`).
+-/
+def ConstructorAllocation
+    (info : CtorInfo) (fields : List Value)
+    (state state' : State) (result : Value) : Prop :=
+  if info.isScalar then
+    state' = state ∧ result = .tagged info.cidx
+  else
+    state.allocateConstructor info fields = (state', result)
+
+/--
+The post-state and value of `ConstructorAllocation` as a function: the unchanged state and the
+boxed scalar `.tagged info.cidx` for a constructor with `CtorInfo.isScalar`, the allocation
+`State.allocateConstructor` otherwise.
+-/
+def State.constructorAllocation (state : State) (info : CtorInfo) (fields : List Value) :
+    State × Value :=
+  if info.isScalar then (state, .tagged info.cidx) else state.allocateConstructor info fields
+
+namespace ConstructorAllocation
+
+/-- `State.constructorAllocation` computes `ConstructorAllocation`. -/
+theorem iff_constructorAllocation_eq
+    {info : CtorInfo} {fields : List Value} {state state' : State} {result : Value} :
+    ConstructorAllocation info fields state state' result ↔
+      state.constructorAllocation info fields = (state', result) := by
+  unfold ConstructorAllocation State.constructorAllocation
+  split
+  · constructor
+    · rintro ⟨rfl, rfl⟩
+      rfl
+    · intro allocation
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj allocation
+      exact ⟨rfl, rfl⟩
+  · exact Iff.rfl
+
+/-- A constructor with no runtime field is the boxed scalar of its index and keeps the state. -/
+theorem scalar_iff
+    {info : CtorInfo} {fields : List Value} {state state' : State} {result : Value}
+    (scalar : info.isScalar = true) :
+    ConstructorAllocation info fields state state' result ↔
+      state' = state ∧ result = .tagged info.cidx := by
+  simp only [ConstructorAllocation, scalar, ite_true]
+
+/-- A constructor with a runtime field allocates its heap object. -/
+theorem reference_iff
+    {info : CtorInfo} {fields : List Value} {state state' : State} {result : Value}
+    (reference : info.isScalar = false) :
+    ConstructorAllocation info fields state state' result ↔
+      state.allocateConstructor info fields = (state', result) := by
+  simp only [ConstructorAllocation, reference, Bool.false_eq_true, ite_false]
+
+/--
+The field test of the emitter: a constructor with an object, `usize` or scalar field is not
+scalar.
+-/
+theorem isScalar_eq_false_of_reference
+    {info : CtorInfo}
+    (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0)) :
+    info.isScalar = false := by
+  unfold CtorInfo.isScalar CtorInfo.isRef
+  by_cases size : info.size = 0 <;> by_cases usize : info.usize = 0 <;>
+    by_cases ssize : info.ssize = 0 <;> simp_all <;> omega
+
+/--
+At a constructor that the emitter allocates with `lean_alloc_ctor` (one with an object, `usize`
+or scalar field), the allocation is that of its heap object.
+-/
+theorem allocate_of_reference
+    {info : CtorInfo} {fields : List Value} {state state' : State} {result : Value}
+    (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
+    (allocation : ConstructorAllocation info fields state state' result) :
+    state.allocateConstructor info fields = (state', result) :=
+  (reference_iff (isScalar_eq_false_of_reference reference)).mp allocation
+
+end ConstructorAllocation
+
+def HeapObject.withObjectField
+    (object : HeapObject) (index : Nat) (value : Value) : HeapObject :=
+  match object.payload with
+  | .constructor objectFields usizeFields scalarBytes =>
+      { object with
+        payload :=
+          .constructor (objectFields.set index value)
+            usizeFields scalarBytes }
+  | _ => object
+
+def HeapObject.withTag (object : HeapObject) (tag : Nat) : HeapObject :=
+  { object with header := { object.header with tag } }
+
+def HeapObject.withUSizeField
+    (object : HeapObject) (index : Nat) (value : UInt64) : HeapObject :=
+  match object.payload with
+  | .constructor objectFields usizeFields scalarBytes =>
+      { object with
+        payload :=
+          .constructor objectFields (usizeFields.set index value)
+            scalarBytes }
+  | _ => object
+
+theorem allObjectValues_set
+    (values : List Value) (index : Nat) (value : Value)
+    (hvalues : allObjectValues values)
+    (hvalue : value.IsObject) :
+    allObjectValues (values.set index value) := by
+  intro candidate hcandidate
+  match List.mem_or_eq_of_mem_set hcandidate with
+  | .inl hmember => exact hvalues candidate hmember
+  | .inr heq => exact heq ▸ hvalue
+
+theorem HeapObject.withObjectField_valid
+    (object : HeapObject) (index : Nat) (value : Value)
+    (hobject : object.Valid limits)
+    (hpayload :
+      object.payload =
+        .constructor objectFields usizeFields scalarBytes)
+    (hvalue : value.IsObject) :
+    (object.withObjectField index value).Valid limits := by
+  unfold HeapObject.Valid at hobject ⊢
+  rw [hpayload] at hobject
+  simpa [HeapObject.withObjectField, hpayload, List.length_set] using
+    ⟨hobject.1, hobject.2.1, hobject.2.2.1,
+      hobject.2.2.2.1, hobject.2.2.2.2.1,
+      allObjectValues_set objectFields index value
+        hobject.2.2.2.2.2 hvalue⟩
+
+theorem HeapObject.withTag_valid
+    (object : HeapObject) (tag : Nat)
+    (hobject : object.Valid limits)
+    (hpayload :
+      object.payload =
+        .constructor objectFields usizeFields scalarBytes)
+    (htag : tag ≤ limits.maxCtorTag) :
+    (object.withTag tag).Valid limits := by
+  unfold HeapObject.Valid at hobject ⊢
+  rw [hpayload] at hobject
+  simpa [HeapObject.withTag, hpayload] using
+    ⟨hobject.1, htag, hobject.2.2⟩
+
+theorem HeapObject.withUSizeField_valid
+    (object : HeapObject) (index : Nat) (value : UInt64)
+    (hobject : object.Valid limits)
+    (hpayload :
+      object.payload =
+        .constructor objectFields usizeFields scalarBytes) :
+    (object.withUSizeField index value).Valid limits := by
+  unfold HeapObject.Valid at hobject ⊢
+  rw [hpayload] at hobject
+  simpa [HeapObject.withUSizeField, hpayload, List.length_set] using hobject
+
+/-- Write one object field of a constructor payload. -/
+inductive ObjectSet :
+    Value → Nat → Value → State → State → Prop where
+  | constructor
+      (hlookup : state.heap address = some object)
+      (hpayload :
+        object.payload =
+          .constructor objectFields usizeFields scalarBytes)
+      (hindex : index < objectFields.length)
+      (hvalue : value.IsObject) :
+      ObjectSet (.heap address) index value state
+        (state.replaceObject address <|
+          object.withObjectField index value)
+
+/-- Change the constructor tag stored in an object header. -/
+inductive SetTag : Value → Nat → State → State → Prop where
+  | constructor
+      (hlookup : state.heap address = some object)
+      (hpayload :
+        object.payload =
+          .constructor objectFields usizeFields scalarBytes) :
+      SetTag (.heap address) tag state
+        (state.replaceObject address <| object.withTag tag)
+
+/-- Write one machine-word scalar field of a constructor payload. -/
+inductive USizeSet :
+    Value → Nat → Value → State → State → Prop where
+  | constructor
+      (hlookup : state.heap address = some object)
+      (hpayload :
+        object.payload =
+          .constructor objectFields usizeFields scalarBytes)
+      (hbase : objectFields.length ≤ index)
+      (hindex : index - objectFields.length < usizeFields.length) :
+      USizeSet (.heap address) index (.scalar (.usize value)) state
+        (state.replaceObject address <|
+          object.withUSizeField (index - objectFields.length) value)
+
+theorem ObjectSet.preserves_wellFormed
+    (hset : ObjectSet object index value state state')
+    (hstate : state.WellFormed limits) :
+    state'.WellFormed limits := by
+  cases hset with
+  | constructor hlookup hpayload _ hvalue =>
+      exact State.replaceObject_wellFormed
+        state _ _ _ hstate hlookup
+        (HeapObject.withObjectField_valid
+          _ _ _ (hstate.validObjects _ _ hlookup)
+          hpayload hvalue)
+
+theorem SetTag.preserves_wellFormed
+    (hset : SetTag object tag state state')
+    (hstate : state.WellFormed limits)
+    (htag : tag ≤ limits.maxCtorTag) :
+    state'.WellFormed limits := by
+  cases hset with
+  | constructor hlookup hpayload =>
+      exact State.replaceObject_wellFormed
+        state _ _ _ hstate hlookup
+        (HeapObject.withTag_valid
+          _ _ (hstate.validObjects _ _ hlookup)
+          hpayload htag)
+
+theorem USizeSet.preserves_wellFormed
+    (hset : USizeSet object index value state state')
+    (hstate : state.WellFormed limits) :
+    state'.WellFormed limits := by
+  cases hset with
+  | constructor hlookup hpayload _ _ =>
+      exact State.replaceObject_wellFormed
+        state _ _ _ hstate hlookup
+        (HeapObject.withUSizeField_valid
+          _ _ _ (hstate.validObjects _ _ hlookup)
+          hpayload)
+
+/--
+The progressively concrete runtime used by impure-LCNF semantics.
+
+This definition prevents the already modeled operations from being replaced
+by unrelated semantic oracles in later pass proofs.
+-/
+def model (primitives : Primitives) : RuntimeModel where
+  Value := Value
+  State := State
+  erased := Value.erased
+  literal := primitives.literal
+  read := State.read
+  write := State.write
+  allocCtor := ConstructorAllocation
+  objectProj := ObjectProjection
+  usizeProj := USizeProjection
+  scalarProj := ScalarProjection primitives.byteOrder
+  call := primitives.call
+  partialApply := primitives.partialApply
+  applyClosure := primitives.applyClosure
+  reset := primitives.reset
+  reuse := primitives.reuse
+  box := primitives.box
+  unbox := primitives.unbox
+  isShared := IsShared
+  tag := Value.caseTag?
+  objectSet := ObjectSet
+  usizeSet := USizeSet
+  scalarSet := ScalarSet primitives.byteOrder
+  setTag := SetTag
+  increment := Increment
+  decrement := primitives.decrement
+  delete := primitives.delete
+
+end LeanCodegen.Runtime
+
+/- Realized here, once, for the modules that use them (each would otherwise realize its own copy): the equation
+lemmas of the definitions below (`eq_<n>`, with the `else_eq` lemmas of their `_sparseCasesOn_<n>` definitions) and
+the `else_eq` lemmas below. -/
+attribute [local simp] LeanCodegen.Runtime.HeapObject.withObjectField._sparseCasesOn_1.else_eq
+  LeanCodegen.Runtime.RefCount.isExclusive LeanCodegen.Runtime.RefCount.sharedFlag LeanCodegen.Runtime.model

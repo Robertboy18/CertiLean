@@ -1,0 +1,15 @@
+SemKChain.wrapof_field_adm_kt
+     : forall (ef : AST.external_function) (tys : list Ctypes.type)
+         (ty : Ctypes.type) (cc : AST.calling_convention),
+       SemKFront.wrapof_field_adm ef tys ty cc = true ->
+       SemK.kt_of SemKWrapOf.wrapof_h ef <> None
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

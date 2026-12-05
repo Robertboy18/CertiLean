@@ -1,0 +1,37 @@
+WrapOfComparison.wrapof_export_comparison_false
+     : forall (cq : Clight.program) (f : Clight.function),
+       Program.program_of_lean
+         (ImportStep.LeanCodegen_EmitC_EntryPointClight_zeroParameterProgram
+            ImportStep.BridgeWrapOf_wrapOfInput
+            ImportStep.BridgeShortPath_entryIdentifier
+            (ImportStep.BridgeWrapOf_wrapOfFieldMain
+               (Expr.uint32_to_lean
+                  (Integers.Int.repr
+                     (BinInt.Z.pos (BinNums.xI (BinNums.xI BinNums.xH))))))) =
+       Errors.OK cq ->
+       ~
+       Smallstep.forward_simulation (Clight.semantics1 cq)
+         (Clight.semantics1
+            (CallsAdmitted.ext_prog
+               ((ExportWrapOfWrap._lean_alloc_ctor,
+                 CallsAdmitted.ext_fd CallsAdmitted.ctor_ef f)
+                :: nil)
+               ExportWrapOfWrap.prog))
+Axioms:
+Lean.eq_inst1 relies on definitional UIP.
+Lean.eq relies on definitional UIP.
+ImportStep.True relies on definitional UIP.
+ImportStep.HEq_inst1 relies on definitional UIP.
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

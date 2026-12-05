@@ -1,0 +1,3 @@
+SemKLinks.attr_b_refl
+     : forall a : Ctypes.attr, FrontendCompare.attr_b a a = true
+Closed under the global context

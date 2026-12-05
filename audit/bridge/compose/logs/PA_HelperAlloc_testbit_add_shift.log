@@ -1,0 +1,15 @@
+HelperAlloc.testbit_add_shift
+     : forall x y k i : BinNums.Z,
+       BinInt.Z.le BinNums.Z0 k ->
+       BinInt.Z.le BinNums.Z0 x /\
+       BinInt.Z.lt x (BinInt.Z.pow (BinInt.Z.pos (BinNums.xO BinNums.xH)) k) ->
+       BinInt.Z.le BinNums.Z0 y ->
+       BinInt.Z.testbit
+         (BinInt.Z.add x
+            (BinInt.Z.mul y
+               (BinInt.Z.pow (BinInt.Z.pos (BinNums.xO BinNums.xH)) k)))
+         i =
+       (if Coqlib.zlt i k
+        then BinInt.Z.testbit x i
+        else BinInt.Z.testbit y (BinInt.Z.sub i k))
+Closed under the global context

@@ -1,0 +1,35 @@
+# Modules of this repository whose emitted C audit/bridge/frontend/c7.sh checks, one per line
+# (certify/run.sh and certify/measure/measure.sh also read it). The six certify inputs:
+LeanCodegen.EndToEnd.Examples
+LeanCodegen.EndToEnd.Examples.Cases
+LeanCodegenTest.Codegen.Certify
+LeanCodegenTest.Codegen.Certified
+LeanCodegenTest.Codegen.Plain
+LeanCodegenTest.Codegen.Forged
+# The source modules of the closed examples:
+LeanCodegen.EndToEnd.CallChain.Source
+LeanCodegen.EndToEnd.DropExport.Source
+LeanCodegen.EndToEnd.EmptyByte.Source
+LeanCodegen.EndToEnd.ExitSeven.Source
+LeanCodegen.EndToEnd.FieldOf.Source
+LeanCodegen.EndToEnd.FirstExport.Source
+LeanCodegen.EndToEnd.FlipLoop.Source
+LeanCodegen.EndToEnd.GetOr0.Source
+LeanCodegen.EndToEnd.IsSome.Source
+LeanCodegen.EndToEnd.JoinLit.Source
+LeanCodegen.EndToEnd.KeepOpt.Source
+LeanCodegen.EndToEnd.MkPair32.Source
+LeanCodegen.EndToEnd.PairWith.Source
+LeanCodegen.EndToEnd.ShiftLoop.Source
+LeanCodegen.EndToEnd.ToneOf.Source
+LeanCodegen.EndToEnd.WrapOf.Source
+# The generated samples (Random: seed 8, 40 functions; RandomSeedN: seed N, 125 functions):
+LeanCodegenTest.Corpus.Random
+LeanCodegenTest.Corpus.RandomSeed9
+LeanCodegenTest.Corpus.RandomSeed10
+LeanCodegenTest.Corpus.RandomSeed11
+LeanCodegenTest.Corpus.RandomSeed12
+LeanCodegenTest.Corpus.RandomSeed13
+LeanCodegenTest.Corpus.RandomSeed14
+LeanCodegenTest.Corpus.RandomSeed15
+LeanCodegenTest.Corpus.RandomSeed16

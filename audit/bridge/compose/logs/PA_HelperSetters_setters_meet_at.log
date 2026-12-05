@@ -1,0 +1,61 @@
+HelperSetters.setters_meet_at
+     : forall p tp : Clight.program,
+       SimplLocals.transf_program p = Errors.OK tp ->
+       forall
+         dbg : list (AST.ident * Ctypes.type) ->
+               Clight.statement -> Clight.statement,
+       HelperBodies.debug_ok (Clight.globalenv tp) dbg ->
+       forall
+         (o t1 obj cobj clo rc cs other tag chdr hdr fn ar nf objs cptr tc
+          tctor po pt : AST.ident)
+         (f1 f2 f3 : Clight.function)
+         (l : list (AST.ident * Clight.function * AST.ident * AST.ident)),
+       tag <> rc ->
+       tag <> cs ->
+       tag <> other ->
+       HelperBodies.obj_layout (Clight.globalenv p) obj rc cs other tag ->
+       objs <> chdr ->
+       HelperBodies.ctor_layout (Clight.globalenv p) obj cobj chdr objs ->
+       objs <> hdr ->
+       objs <> fn ->
+       objs <> ar ->
+       objs <> nf ->
+       HelperSetters.closure_layout (Clight.globalenv p) obj clo hdr fn ar nf
+         objs ->
+       po <> pt ->
+       HelperSetters.at_sym (Clight.globalenv p) tctor f1 ->
+       SimplLocals.transf_function f1 =
+       Errors.OK (HelperBodies.to_ctor_fn dbg po obj cobj) ->
+       HelperSetters.at_sym (Clight.globalenv p) tc f2 ->
+       SimplLocals.transf_function f2 =
+       Errors.OK (HelperBodies.to_ctor_fn dbg po obj clo) ->
+       HelperSetters.at_sym (Clight.globalenv p) cptr f3 ->
+       SimplLocals.transf_function f3 =
+       Errors.OK (HelperBodies.obj_cptr_fn dbg po pt obj cobj objs tctor) ->
+       List.Forall2
+         (HelperSetters.export_ok p dbg o t1 obj cptr tc clo objs tag)
+         HelperSetters.lean_setters l ->
+       List.Forall2
+         (fun (s : HelperSetters.setter) '(id, f, _, _) =>
+          exists f' : Clight.function,
+            HelperSetters.at_sym (Clight.globalenv tp) id f' /\
+            SimplLocals.transf_function f = Errors.OK f' /\
+            Internalize.body_meets Clight.function_entry2
+              (HelperSetters.setter_out (Clight.globalenv tp) s) f'
+              (Clight.globalenv tp))
+         HelperSetters.lean_setters l
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Compopts.debug : unit -> bool
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

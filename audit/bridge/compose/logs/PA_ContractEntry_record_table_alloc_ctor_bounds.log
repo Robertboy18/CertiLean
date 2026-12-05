@@ -1,0 +1,72 @@
+ContractEntry.record_table_alloc_ctor_bounds
+     : forall (inits : list String.string)
+         (init_run : Values.val ->
+                     Memory.Mem.mem -> Memory.Mem.mem -> Values.val -> Prop)
+         (mark_run : Memory.Mem.mem -> Values.val -> Memory.Mem.mem -> Prop)
+         (io_error : Memory.Mem.mem -> Values.val -> Prop)
+         (sem : String.string -> AST.signature -> Events.extcall_sem)
+         (sg : AST.signature) (se : Globalenvs.Senv.t)
+         (tag no ss : Integers.Int.int) (m : Memory.Mem.mem)
+         (t : Events.trace) (v : Values.val) (m' : Memory.Mem.mem),
+       HelperAlloc.record_table inits init_run mark_run io_error sem
+         (String.String
+            (Ascii.Ascii false false true true false true true false)
+            (String.String
+               (Ascii.Ascii true false true false false true true false)
+               (String.String
+                  (Ascii.Ascii true false false false false true true false)
+                  (String.String
+                     (Ascii.Ascii false true true true false true true false)
+                     (String.String
+                        (Ascii.Ascii true true true true true false true
+                           false)
+                        (String.String
+                           (Ascii.Ascii true false false false false true
+                              true false)
+                           (String.String
+                              (Ascii.Ascii false false true true false true
+                                 true false)
+                              (String.String
+                                 (Ascii.Ascii false false true true false
+                                    true true false)
+                                 (String.String
+                                    (Ascii.Ascii true true true true false
+                                       true true false)
+                                    (String.String
+                                       (Ascii.Ascii true true false false
+                                          false true true false)
+                                       (String.String
+                                          (Ascii.Ascii true true true true
+                                             true false true false)
+                                          (String.String
+                                             (Ascii.Ascii true true false
+                                                false false true true false)
+                                             (String.String
+                                                (Ascii.Ascii false false true
+                                                 false true true true false)
+                                                (String.String
+                                                 (Ascii.Ascii true true true
+                                                 true false true true false)
+                                                 (String.String
+                                                 (Ascii.Ascii false true
+                                                 false false true true true
+                                                 false) String.EmptyString)))))))))))))))
+         sg se
+         (Values.Vint tag :: Values.Vint no :: Values.Vint ss :: nil)%list m
+         t v m' ->
+       BinInt.Z.le (Integers.Int.unsigned tag)
+         LeanHeaderConstants.lean_max_ctor_tag /\
+       BinInt.Z.lt (Integers.Int.unsigned no)
+         LeanHeaderConstants.lean_max_ctor_fields /\
+       BinInt.Z.lt (Integers.Int.unsigned ss)
+         LeanHeaderConstants.lean_max_ctor_scalars_size
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

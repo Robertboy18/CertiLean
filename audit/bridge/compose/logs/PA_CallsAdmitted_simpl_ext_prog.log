@@ -1,0 +1,8 @@
+CallsAdmitted.simpl_ext_prog
+     : forall (t : list (AST.ident * Clight.fundef)) (p p2 : Clight.program),
+       CallsAdmitted.ext_only t ->
+       SimplLocals.transf_program p = Errors.OK p2 ->
+       SimplLocals.transf_program (CallsAdmitted.ext_prog t p) =
+       Errors.OK (CallsAdmitted.ext_prog t p2)
+Axioms:
+Compopts.debug : unit -> bool

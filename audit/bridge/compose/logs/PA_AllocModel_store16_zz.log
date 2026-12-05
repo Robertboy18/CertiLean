@@ -1,0 +1,18 @@
+AllocModel.store16_zz
+     : forall (m : Memory.Mem.mem) (b : Values.block) 
+         (o : BinNums.Z) (n : Integers.Int.int) (m' : Memory.Mem.mem),
+       Memory.Mem.store AST.Mint16unsigned m b o (Values.Vint n) = Some m' ->
+       Memory.Mem.store AST.Mint16unsigned m b o
+         (Values.Vint
+            (Integers.Int.zero_ext
+               (BinInt.Z.pos
+                  (BinNums.xO
+                     (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH)))))
+               (Integers.Int.zero_ext
+                  (BinInt.Z.pos
+                     (BinNums.xO
+                        (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH)))))
+                  n))) =
+       Some m'
+Axioms:
+Axioms.proof_irr : ClassicalFacts.proof_irrelevance

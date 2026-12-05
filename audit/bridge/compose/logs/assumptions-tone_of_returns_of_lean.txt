@@ -1,0 +1,8 @@
+log/PA_tone_of_returns_of_lean.log: 82 assumptions, 0 not in ../../audit/bridge/compose/trusted-assumptions.txt (7 import flags under a module alias, each Located as syntactically equal to a listed flag)
+  alias Initial.L.True@definitional-UIP = ImportStep.True@definitional-UIP (Locate: Bridge.Initial.L.True syntactically equal to Bridge.ImportStep.True)
+  alias ToneOfCompose.L.Float_Model_Format_Valid@unsafe-hierarchy = ImportStep.Float_Model_Format_Valid@unsafe-hierarchy (Locate: Bridge.ToneOfCompose.L.Float_Model_Format_Valid syntactically equal to Bridge.ImportStep.Float_Model_Format_Valid)
+  alias ToneOfCompose.L.Float_Model_Format_Valid_mk@unsafe-hierarchy = ImportStep.Float_Model_Format_Valid_mk@unsafe-hierarchy (Locate: Bridge.ToneOfCompose.L.Float_Model_Format_Valid_mk syntactically equal to Bridge.ImportStep.Float_Model_Format_Valid_mk)
+  alias ToneOfCompose.L.HEq_inst1@definitional-UIP = ImportStep.HEq_inst1@definitional-UIP (Locate: Bridge.ToneOfCompose.L.HEq_inst1 syntactically equal to Bridge.ImportStep.HEq_inst1)
+  alias ToneOfCompose.L.Iff@unsafe-hierarchy = ImportStep.Iff@unsafe-hierarchy (Locate: Bridge.ToneOfCompose.L.Iff syntactically equal to Bridge.ImportStep.Iff)
+  alias ToneOfCompose.L.Iff_intro@unsafe-hierarchy = ImportStep.Iff_intro@unsafe-hierarchy (Locate: Bridge.ToneOfCompose.L.Iff_intro syntactically equal to Bridge.ImportStep.Iff_intro)
+  alias ToneOfCompose.L.True@definitional-UIP = ImportStep.True@definitional-UIP (Locate: Bridge.ToneOfCompose.L.True syntactically equal to Bridge.ImportStep.True)

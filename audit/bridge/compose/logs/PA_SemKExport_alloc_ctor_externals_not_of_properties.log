@@ -1,0 +1,6 @@
+SemKExport.alloc_ctor_externals_not_of_properties
+     : exists ES : String.string -> AST.signature -> Events.extcall_sem,
+         (forall (name : String.string) (sg : AST.signature),
+          Events.extcall_properties (ES name sg) sg) /\
+         ~ HelperCtor.alloc_ctor_externals ES
+Closed under the global context

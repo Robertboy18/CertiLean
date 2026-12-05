@@ -1,0 +1,26 @@
+ContractEntry.program_of_lean_not_volatile
+     : forall (u : ImportStep.LeanCodegen_CompCert_V318_Clight_ProgramInput)
+         (cq : Clight.program),
+       Program.program_of_lean u = Errors.OK cq ->
+       List.forallb ContractEntry.globdef_not_volatile
+         (Stmt.list_of_lean Program.entry_of_lean
+            (ContractEntry.L.definitions u)) =
+       true ->
+       forall b : Values.block,
+       Globalenvs.Senv.block_is_volatile
+         (Globalenvs.Genv.to_senv (Clight.genv_genv (Clight.globalenv cq))) b =
+       false
+Axioms:
+Lean.eq_inst1 relies on definitional UIP.
+Lean.eq relies on definitional UIP.
+ImportStep.True relies on definitional UIP.
+ImportStep.HEq_inst1 relies on definitional UIP.
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

@@ -1,0 +1,1716 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import LeanCodegen.Tactic.Header.Claim
+import LeanCodegen.Source.Claim.ObjectCall
+import LeanCodegen.Source.Claim.TotalNat
+
+/-!
+# Level 3 at Clight for the certified scalar bodies and module results
+
+`certify` states `f.codegen.total`, level (3) at Clight (`Source.Claim.TotalCorrect` over
+`Source.Claim.clightSystem`), next to `f.codegen.refines` for a declaration `f` whose body it
+certifies on the scalar route, when
+
+* the Clight body of the function is call-free (`Clight.Statement.callFree`),
+* the parameters of `f` (explicit or not) are of the types `Bool`, `UInt8`, `UInt16`, `UInt32`,
+  `UInt64`, `USize`, `Char` (its code point `c.val`, a `uint32_t`), an enumeration (an inductive
+  type without parameters, indices or fields, with 2 to 255 constructors) or a structure whose one
+  field, not a proof, is again of such a type (`Int8` through the `UInt8` of its bits, `ISize`,
+  `Std.IO.Process.PId`, `Inhabited Ordering`), in the rows of the impure parameters, and its result
+  type is `Bool`, `UInt8`, `UInt16`, `UInt32`, `UInt64`, `USize`, `Char`, such an enumeration or
+  such a structure, and
+* the kernel checks the readback equation of the recorded body on each constructor of the
+  `Bool` and enumeration parameters.
+
+There is no `f.codegen.total` for a `Nat` parameter: a level-3 claim over `Nat` states its values
+through `Represent.nat` and `MemRep.nat`, the tagged values below `2^63`, and never over an `mpz`
+object, which the heap boundary relates through its count word alone. A `Nat` result whose
+readback is `.tagged n` has the statement of `Source.Claim.totalCorrect_of_refines_denote_nat`
+with the output `MemRep.nat`, at every runtime interface and for a Clight body that may call the
+header's `lean_unsigned_to_nat` (the run at the silent runtime `Runtime.Interface.silent` is the
+only execution, `Source.Claim.totalCorrect_of_silentRuns`).
+
+The theorem is `totalCorrect_of_refines_denote`: `Source.Claim.totalCorrect_of_callFree` applied to
+`Source.Claim.returnsCorrectly_of_refines_denote`. The input `a` is the tuple of the arguments
+(right-nested pairs, `Unit` without parameters), encoded as the scalars `scalarArgument` of its
+components; the outcome is the Clight value `scalarValue (scalarResult b)` of the result `b`, which
+is injective (`uint8Value_injective`, ..., `Source.Claim.boolValue_injective`,
+`charValue_injective` for a `Char` by `Char.ext`,
+`enumValue_injective` for an enumeration, with the left inverse `enumBack` of its bytes, and for a
+structure with one field that of its field under `congrArg` of the constructor and structure eta).
+
+`totalTheorem?` builds the statement and the proof; the kernel checks the call-free body (not
+for a `Nat` result), the types of the encoded arguments, the scoping of the join points and the
+readback equation (each by `Eq.refl`) when `certify` adds the theorem. When the kernel rejects
+the readback equation by `Eq.refl` (a `USize` result, whose Lean value depends on the opaque
+`System.Platform.numBits`, or a body the compiler simplified, such as `if c then x else x` to
+`x`), `certify` states it again with the right side of each case rewritten by `simp` with the
+representation and readback equations `readbackLemmas`, by type and width (`normalizedLeaf`).
+
+Every statement comes with its scope (`TotalStatement`, `TotalScope`), which the report prints next
+to the theorem: the runtime interfaces it is about (`TotalRuntime`: every runtime interface for
+`totalTheorem?` and the call route; for the module route `moduleTotalTheorem?`,
+`GeneratedRuntime base program EndToEnd.dispatcherIds` for every `base` from the refinement of the
+module there (`Tactic.Codegen.moduleGeneratedTotal?`; for a result read from the final memory,
+every `base` with `GeneratedRuntime.ExcludesOn base`), or else `EndToEnd.dispatcher` only) and
+the representations of the arguments and of the result
+(`TotalRepresentation`: scalars, a tagged `Nat` below `2 ^ 63`, or a constructor read from the
+final memory).
+
+On the module route, a result of an `Option` or a product type whose fields are `Bool`, `UInt8`,
+`UInt16`, `UInt32`, `Char`, `Nat` or again such types (`resultEncoding?`) is read from the final
+memory (`moduleObjectTotalTheorem?`,
+`Source.Claim.totalCorrect_of_moduleCallRefines_image_scalars` over
+`Source.Claim.clightMemorySystem`, or `Source.Claim.totalCorrect_of_generatedRuntime_image_scalars`
+in every generated runtime): the readback equation is that the image
+(`Source.Claim.Image.read?`) of the result of the declaration in its final state is the image of
+`f a`, with constructor allocations and the boxings of small scalars answered by the closed
+summaries of the module, and the C functions are closed under calls into `lean_alloc_ctor` and
+`lean_ctor_set` (and `lean_box_uint32`, which boxes a `UInt32` or a `Char` field). A result
+`none` is the tagged image of `lean_box(0)`, the boxed scalar `0` that the model of the source
+gives a constructor with no runtime field (`ConstructorAllocation`).
+On the callee route, a function whose result type has one value (`singleValued?`), such as `Unit`
+or a structure without fields, has the same statement with the encoding
+`Source.Claim.Encoding.single`, whose one image is `lean_box(0)` (`calleeTotalTheorem?`): its
+refinement is that of the module route of its one declaration, whose C function is closed alone
+or with `lean_box`. A function on the callee route whose result is an `Option` or a product with
+an encoding of `resultEncoding?` (`WrapOf.wrap`) has the statement of the module route at that
+encoding, in every generated runtime (`Tactic.Codegen.calleeGeneratedTotal?`) or else over
+`EndToEnd.dispatcher` only, with a constructor read from the final memory.
+-/
+
+namespace LeanCodegen.Source.Claim
+
+open Lean Lean.Compiler.LCNF
+open LeanCodegen.Runtime
+open LeanCodegen.CompCert.V318
+open LeanCodegen.CompCert.V318.Concrete
+open LeanCodegen.EndToEnd
+
+/-- **Level 3 at Clight from level 1 and a readback equation, for a call-free body.** A refinement
+whose contract holds for `literalPrimitives`, a call-free Clight body, a body whose join points are
+lexically scoped and the equation that the denotation of the body from the entry state of every
+input `a` returns the scalar `res (f a)` give, in every runtime interface, that every execution of
+`clightSystem` from a call on `(enc a).map scalarValue` with a call continuation, from every
+memory, ends, and every outcome at which it ends is `scalarValue (res (f a))`. -/
+theorem totalCorrect_of_refines_denote {A B : Type} {program : CheckedProgram}
+    {function : Clight.Function} {parameters : List (Param .impure)} {code : Code .impure}
+    {contract : Primitives → Prop} (refines : Refines program function parameters code contract)
+    (holds : contract literalPrimitives) {enc : A → List LeanCodegen.Runtime.Scalar}
+    {res : B → LeanCodegen.Runtime.Scalar}
+    (inj : ∀ b b', scalarValue (res b) = scalarValue (res b') → b = b') {f : A → B}
+    (hbody : function.body.callFree = true)
+    (typed : ∀ a, (enc a).map Scalar.impureType = parameters.map (·.type))
+    (hscoped : Guard.scopedOk [] code = true)
+    (readback : ∀ a, (Readback.denote literalSummaries code Readback.JoinDen.empty
+      (entryState parameters (enc a))).map Prod.fst = some (.scalar (res (f a))))
+    (runtime : Concrete.Runtime.Interface) :
+    TotalCorrect (clightSystem program runtime function)
+      (clightCallInputs program runtime fun a => (enc a).map scalarValue)
+      (clightOutputs program runtime (fun b => scalarValue (res b)) inj) f :=
+  totalCorrect_of_callFree (fun _ _ h => h) hbody
+    (returnsCorrectly_of_refines_denote refines holds inj typed hscoped readback runtime)
+
+set_option hygiene false in
+/-- `value_injective name T word ctor inj doc` declares, with the docstring `doc`, the theorem
+`name : ∀ b b' : T, ctor (word b) = ctor (word b') → b = b'`: the Clight value `ctor (word b)` of a
+result `b : T` determines `b`, by the injectivity `inj : word a = word b ↔ a = b` of the conversion
+`word` and that of the constructor `ctor`. One row below per unsigned result width whose Clight
+value is a conversion of it (`UInt8` and `UInt16` into the `int` word, `USize` into the `long`
+word). -/
+local macro "value_injective " name:ident T:ident word:ident ctor:ident inj:ident doc:str :
+    command => do
+  let doc : TSyntax ``Lean.Parser.Command.docComment :=
+    ⟨Syntax.node .none ``Lean.Parser.Command.docComment
+      #[Syntax.atom .none "/--", Syntax.atom .none (" " ++ doc.getString ++ " -/")]⟩
+  `($doc:docComment
+    theorem $name : ∀ b b' : $T, $ctor ($word b) = $ctor ($word b') → b = b' :=
+      fun _ _ h => Iff.mp $inj (by injection h))
+
+value_injective uint8Value_injective UInt8 UInt8.toUInt32 Concrete.Value.int UInt8.toUInt32_inj
+  "`UInt8` results as the zero-extended `int` word `b.toUInt32`."
+value_injective uint16Value_injective UInt16 UInt16.toUInt32 Concrete.Value.int UInt16.toUInt32_inj
+  "`UInt16` results as the zero-extended `int` word `b.toUInt32`."
+value_injective usizeValue_injective USize USize.toUInt64 Concrete.Value.long USize.toUInt64_inj
+  "`USize` results as the `long` word `b.toUInt64`."
+
+/-! The statements of the three rows, which `LeanScalar.injective` names by `mkConst`. -/
+
+example : ∀ b b' : UInt8, Concrete.Value.int b.toUInt32 = .int b'.toUInt32 → b = b' :=
+  uint8Value_injective
+
+example : ∀ b b' : UInt16, Concrete.Value.int b.toUInt32 = .int b'.toUInt32 → b = b' :=
+  uint16Value_injective
+
+example : ∀ b b' : USize, Concrete.Value.long b.toUInt64 = .long b'.toUInt64 → b = b' :=
+  usizeValue_injective
+
+/-- Enumeration results as the zero-extended byte of the index `index b`, for an index whose bytes
+have a left inverse `back`. -/
+theorem enumValue_injective {T : Type} (index : T → Nat) (back : UInt8 → T)
+    (left : ∀ a, back (index a).toUInt8 = a) :
+    ∀ b b' : T, Concrete.Value.int (index b).toUInt8.toUInt32 =
+      .int (index b').toUInt8.toUInt32 → b = b' :=
+  fun b b' h => (left b).symm.trans ((congrArg back (uint8Value_injective _ _ h)).trans (left b'))
+
+/-- `Char` results as the `int` word of the code point `c.val`. -/
+theorem charValue_injective :
+    ∀ c c' : Char, Concrete.Value.int c.val = .int c'.val → c = c' :=
+  fun _ _ h => Char.ext (by injection h)
+
+/-! The `long` word of a `USize` sum, difference or product of values below `2 ^ 32` (on both
+platforms of `System.Platform.numBits`), for the readback equations of `USize` results
+(`Tactic.Codegen.readbackLemmas`). -/
+
+/-- The `long` word of a `USize` sum below `2 ^ 32` is the sum of the words. -/
+theorem usize_toUInt64_add_of_lt {a b : USize}
+    (h : a.toUInt64.toNat + b.toUInt64.toNat < 4294967296) :
+    (a + b).toUInt64 = a.toUInt64 + b.toUInt64 := by
+  apply UInt64.toNat_inj.1
+  simp only [USize.toNat_toUInt64, USize.toNat_add, UInt64.toNat_add] at h ⊢
+  have hs := USize.le_size
+  rw [USize.size_eq_two_pow] at hs
+  rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+
+/-- The `long` word of a `USize` product below `2 ^ 32` is the product of the words. -/
+theorem usize_toUInt64_mul_of_lt {a b : USize}
+    (h : a.toUInt64.toNat * b.toUInt64.toNat < 4294967296) :
+    (a * b).toUInt64 = a.toUInt64 * b.toUInt64 := by
+  apply UInt64.toNat_inj.1
+  simp only [USize.toNat_toUInt64, USize.toNat_mul, UInt64.toNat_mul] at h ⊢
+  have hs := USize.le_size
+  rw [USize.size_eq_two_pow] at hs
+  rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+
+/-- The `long` word of a `USize` difference without borrow is the difference of the words. -/
+theorem usize_toUInt64_sub_of_le {a b : USize}
+    (h : b.toUInt64.toNat ≤ a.toUInt64.toNat) :
+    (a - b).toUInt64 = a.toUInt64 - b.toUInt64 := by
+  apply UInt64.toNat_inj.1
+  simp only [USize.toNat_toUInt64] at h
+  rw [USize.toNat_toUInt64, USize.toNat_sub_of_le _ _ (USize.le_iff_toNat_le.2 h),
+    UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by simpa using h))]
+  simp
+
+/-- Whether the body of every declaration of `P` with a body has lexically scoped join points
+(`Guard.scopedOk` from no join point). -/
+def bodiesScopedCheck (P : List (Decl .impure)) : Bool :=
+  P.all fun declaration => match declaration.value with
+    | .code body => Guard.scopedOk [] body
+    | .extern _ => true
+
+/-- A passing `bodiesScopedCheck P` gives the `joinsScoped` premise of
+`totalCorrect_of_closedBody`: every body of a declaration of `P` has lexically scoped join
+points. -/
+theorem joinsScoped_of_bodiesScopedCheck {P : List (Decl .impure)}
+    (checked : bodiesScopedCheck P = true) :
+    ∀ declaration ∈ P, ∀ body, declaration.value = .code body →
+      Guard.scopedOk [] body = true := by
+  intro declaration member body value
+  have scopedBody := List.all_eq_true.mp checked declaration member
+  rw [value] at scopedBody
+  exact scopedBody
+
+/-- Scalar arguments of the types of the parameters of the declaration of a C definition whose
+entry check passes (`Closing.Input.entryCheck`) have Clight values that the casts to the
+parameter types of its Clight function fix, in every program, runtime interface and memory
+(`argumentsCasted_of_ready`). -/
+theorem argumentsCasted_of_entryCheck (input : Closing.Input)
+    (checked : input.entryCheck = true) {program : CheckedProgram}
+    {runtime : Concrete.Runtime.Interface} {memory : Memory.State}
+    {arguments : List LeanCodegen.Runtime.Scalar}
+    (typed :
+      arguments.map LeanCodegen.Runtime.Scalar.impureType = input.parameters.map (·.type)) :
+    Concrete.Runtime.ArgumentsCasted program runtime memory
+      (input.function.parameters.map Prod.snd)
+      (arguments.map scalarValue) := by
+  obtain ⟨_, _, _, ready, _⟩ := input.of_entryCheck checked
+  exact argumentsCasted_of_ready ready typed
+
+end LeanCodegen.Source.Claim
+
+namespace LeanCodegen.Tactic.Codegen
+
+open Lean Meta
+open Lean.Compiler.LCNF
+open LeanCodegen.EndToEnd
+
+/-- The `Runtime.Scalar` constructor of a row. -/
+def _root_.LeanCodegen.EndToEnd.ScalarRow.scalarConstructor : ScalarRow → Name
+  | .uint8 => ``LeanCodegen.Runtime.Scalar.uint8
+  | .uint16 => ``LeanCodegen.Runtime.Scalar.uint16
+  | .uint32 => ``LeanCodegen.Runtime.Scalar.uint32
+  | .uint64 => ``LeanCodegen.Runtime.Scalar.uint64
+  | .usize => ``LeanCodegen.Runtime.Scalar.usize
+
+/-- The byte `(type.ctorIdx c).toUInt8` of the constructor `c` of the enumeration `type`. -/
+def enumByte (type : Name) (c : Expr) : Expr :=
+  mkApp (mkConst ``Nat.toUInt8) (mkApp (mkConst (Name.str type "ctorIdx")) c)
+
+/-! ## The scope of `f.codegen.total`
+
+Each `f.codegen.total` that `certify` adds is level (3) under a scope, which the report prints next
+to the theorem (`TotalScope.text`, and the JSON field `level3Scope`, `TotalScope.toJson`): the
+runtime interfaces the statement is about, and how it represents the arguments and the result at
+Clight. -/
+
+/-- The runtime interfaces over which a statement `f.codegen.total` holds. -/
+inductive TotalRuntime where
+  /-- Every `Concrete.Runtime.Interface`: the statement quantifies over `runtime`. -/
+  | every
+  /-- The runtime interface `EndToEnd.dispatcher program` of the program only (the generated
+  runtime `GeneratedRuntime` over the empty interface, at the identifiers `dispatcherIds`). -/
+  | dispatcher
+  /-- `GeneratedRuntime base program ids` for every `base` without a transition for a payload
+  external function (`GeneratedRuntime.ExcludesOn base`), or for every `base` (the module route
+  of a scalar result, whose Clight functions call no external function). -/
+  | generatedRuntime
+  /-- `IsScalarRuntimeLayer.extend base` for every `base` without a transition of
+  `lean_is_scalar` (`Tactic.Codegen.objectTotalTheorem?`). -/
+  | isScalarExtension
+  deriving Repr
+
+/-- How a statement `f.codegen.total` represents an argument or the result of `f` at Clight. -/
+inductive TotalRepresentation where
+  /-- The Clight value `scalarValue` of the scalar of a `Bool`, an unsigned integer or an
+  enumeration (`Tactic.Codegen.LeanScalar.encode`). -/
+  | scalar
+  /-- A natural number below `2 ^ 63` as `lean_box(n)` (`Source.Claim.Represent.nat`,
+  `Source.Claim.MemRep.nat`); no `mpz` object. -/
+  | taggedNat
+  /-- A pointer to a constructor block whose tag and fields the final memory of the call reads
+  (`Source.Claim.MemRep.ctor`). -/
+  | constructor
+  /-- The one element of a type with one element as `lean_box(0)`
+  (`Source.Claim.Encoding.single`). -/
+  | single
+  /-- An `Option UInt32` argument as `lean_box(0)` for `none` or a pointer to a fresh constructor
+  block with the field `lean_box(n)` for `some n` in the caller's memory
+  (`Source.Claim.objectInputs`; on the input image of the arguments `Source.Claim.imageInputs`,
+  built by `Concrete.Runtime.objectImage`). -/
+  | optionObject
+  /-- An `Int` between `-2 ^ 31` and `2 ^ 31` (`Source.Model.IntSmall`) as its scalar object
+  `lean_box((unsigned)i)`, the word `taggedWord (Source.Model.intPayload i)`
+  (`Tactic.Codegen.LeanScalar.smallInt`). -/
+  | smallInt
+  deriving BEq, Repr
+
+/-- The scope of a statement `f.codegen.total`: its runtime interfaces, and the representations of
+the arguments of `f`, in order, and of its result. -/
+structure TotalScope where
+  /-- The runtime interfaces of the statement. -/
+  runtime : TotalRuntime
+  /-- The representation of each argument, in order. -/
+  inputs : List TotalRepresentation
+  /-- The representation of the result. -/
+  output : TotalRepresentation
+
+/-- The runtime interfaces as the report prints them. -/
+def TotalRuntime.text : TotalRuntime → String
+  | .every => "every runtime interface"
+  | .dispatcher => "EndToEnd.dispatcher"
+  | .generatedRuntime => "GeneratedRuntime"
+  | .isScalarExtension => "IsScalarRuntimeLayer.extend without lean_is_scalar"
+
+/-- A representation as the report prints it. -/
+def TotalRepresentation.text : TotalRepresentation → String
+  | .scalar => "scalar"
+  | .taggedNat => "tagged Nat < 2^63"
+  | .constructor => "constructor read from the final memory"
+  | .single => "lean_box(0) of a type with one value"
+  | .optionObject => "Option UInt32 object"
+  | .smallInt => "small Int scalar object"
+
+/-- The scope as the plain report prints it after `f.codegen.total`:
+`level 3: <runtime>; <arguments> -> <result>`, with `no argument` for a function without
+arguments. -/
+def TotalScope.text (scope : TotalScope) : String :=
+  let inputs := if scope.inputs.isEmpty then "no argument" else
+    ", ".intercalate (scope.inputs.map TotalRepresentation.text)
+  s!"level 3: {scope.runtime.text}; {inputs} -> {scope.output.text}"
+
+/-- The scope as the JSON report prints it in the field `level3Scope`: the object with the fields
+`runtime`, `inputs` (one per argument) and `output`, each as `text` prints it. -/
+def TotalScope.toJson (scope : TotalScope) : Json :=
+  Json.mkObj [("runtime", scope.runtime.text),
+    ("inputs", Json.arr (scope.inputs.toArray.map fun r => Json.str r.text)),
+    ("output", scope.output.text)]
+
+/-- A statement `f.codegen.total`, its proof, which the kernel checks when `certify` adds the
+theorem, and its scope. -/
+structure TotalStatement where
+  /-- The statement. -/
+  type : Expr
+  /-- The proof. -/
+  value : Expr
+  /-- The scope of the statement. -/
+  scope : TotalScope
+
+/-- The Lean types `f.codegen.total` encodes as a `Runtime.Scalar`: a row of an unsigned integer
+type, `Bool` (the byte `b.toUInt8`), `Char` (the `UInt32` code point `c.val`), an enumeration
+(the byte of its constructor index) and a structure whose one field is such a type (the scalar of
+the field). -/
+inductive LeanScalar where
+  /-- `UInt8`, `UInt16`, `UInt32`, `UInt64` (the value) or `USize` (its `toUInt64`). -/
+  | row (row : ScalarRow)
+  /-- `Bool`, as the byte `b.toUInt8`. -/
+  | bool
+  /-- `Char`, as the `UInt32` word of its code point `c.val`, the type `uint32_t` of the C
+  function. -/
+  | char
+  /-- The enumeration `type` with the constructors `constructors`, as the byte of the index
+  `type.ctorIdx`. -/
+  | enum (type : Name) (constructors : List Name)
+  /-- The structure type `type` (an application of a structure without indices, which is not
+  recursive, to its parameters) whose one field has the type of `inner`, as the scalar of that
+  field: `constructor : innerType → type` and `projection : type → innerType` are the constructor
+  and the projection of the field applied to the parameters. `Int8` (the `UInt8` of its bits),
+  `ISize`, `Std.IO.Process.PId` and `Inhabited Ordering` are such types; a structure with a field
+  of type `Prop`, such as `Float.Model`, is not one. -/
+  | wrap (type constructor projection : Expr) (inner : LeanScalar)
+
+namespace LeanScalar
+
+/-- The type `{i : Int // Source.Model.IntSmall i}` of the Lean value of a `smallInt`. -/
+def smallIntType : Expr :=
+  mkApp2 (mkConst ``Subtype [1]) (mkConst ``Int) (mkConst ``Source.Model.IntSmall)
+
+/-- The `Int` `x.val` of the Lean value `x : {i : Int // IntSmall i}` of a `smallInt`. -/
+def smallIntValue (x : Expr) : Expr :=
+  mkApp3 (mkConst ``Subtype.val [1]) (mkConst ``Int) (mkConst ``Source.Model.IntSmall) x
+
+/-- The proof `x.property : IntSmall x.val` of the proposition `goal` when it is
+`Source.Model.IntSmall (smallIntValue x)`, the bound of the Lean value `x` of a `smallInt`. -/
+def smallIntBound? (goal : Expr) : Option Expr :=
+  if goal.isAppOfArity ``Source.Model.IntSmall 1 &&
+      goal.appArg!.isAppOfArity ``Subtype.val 3 then
+    some (mkApp3 (mkConst ``Subtype.property [1]) (mkConst ``Int)
+      (mkConst ``Source.Model.IntSmall) goal.appArg!.appArg!)
+  else none
+
+/-- The scalar of an `Int` parameter between `-2 ^ 31` and `2 ^ 31` (`Source.Model.IntSmall`)
+of a callee of the call route: the structure `{i : Int // IntSmall i}` (`smallIntType`) as the
+`UInt64` word `taggedWord (Source.Model.intPayload x.val)` of its scalar object
+`lean_box((unsigned)i)`, the Clight value `Value.long (taggedWord (intPayload i))` that
+`Calls.taggedInt?` reads. It is a `wrap` whose projection is
+`fun x => taggedWord (intPayload x.val)`, so `encode`, `leanType`, `impureRow` and the casted
+argument of `wrap` (`Calls.castedLemma`) are those of the word; its constructor field is the
+structure's own `Subtype.mk` (on the `Int` and its bound, not on the word): the readers of a
+parameter (`Calls.argumentOf`, the bridge's decoder) test `isSmallInt` before `wrap`, and no
+result is a small `Int` (`ofType?` gives it to no type), so `injective` never reads it. The
+parameter signature gives it to an `Int` parameter whose impure parameter is an object
+(`parameterSignatureOf?`). -/
+def smallInt : LeanScalar :=
+  .wrap smallIntType
+    (mkApp2 (mkConst ``Subtype.mk [1]) (mkConst ``Int) (mkConst ``Source.Model.IntSmall))
+    (.lam `x smallIntType (mkApp (mkConst ``CompCert.V318.Concrete.Runtime.taggedWord)
+      (mkApp (mkConst ``Source.Model.intPayload) (smallIntValue (.bvar 0)))) .default)
+    (.row .uint64)
+
+/-- Whether a `LeanScalar` is `smallInt` (a `wrap` of `smallIntType`). -/
+def isSmallInt : LeanScalar → Bool
+  | .wrap type .. => type == smallIntType
+  | _ => false
+
+/-- The proposition `n < 2 ^ 63` (at the literal `9223372036854775808`) of a `Nat` `n`: the
+bound below which the scalar object `lean_box(n)` of `n` is the tagged word
+`Concrete.Runtime.taggedWord n` (`LEAN_MAX_SMALL_NAT`, lean.h:1615, on a 64-bit target). -/
+def smallNatBoundOf (n : Expr) : Expr :=
+  mkApp4 (mkConst ``LT.lt [0]) (mkConst ``Nat) (mkConst ``instLTNat) n (mkNatLit (2 ^ 63))
+
+/-- The predicate `fun n => n < 2 ^ 63` (`smallNatBoundOf`) of the Lean value of a `smallNat`. -/
+def smallNatPredicate : Expr :=
+  .lam `n (mkConst ``Nat) (smallNatBoundOf (.bvar 0)) .default
+
+/-- The type `{n : Nat // n < 2 ^ 63}` of the Lean value of a `smallNat`. -/
+def smallNatType : Expr :=
+  mkApp2 (mkConst ``Subtype [1]) (mkConst ``Nat) smallNatPredicate
+
+/-- The `Nat` `x.val` of the Lean value `x : {n : Nat // n < 2 ^ 63}` of a `smallNat`. -/
+def smallNatValue (x : Expr) : Expr :=
+  mkApp3 (mkConst ``Subtype.val [1]) (mkConst ``Nat) smallNatPredicate x
+
+/-- The scalar of a `Nat` parameter below `2 ^ 63` of a callee of the call route: the structure
+`{n : Nat // n < 2 ^ 63}` (`smallNatType`) as the `UInt64` word `taggedWord x.val` of its scalar
+object `lean_box(n)`, the Clight value `Value.long (taggedWord n)` that `Calls.taggedNat?` reads.
+As `smallInt`, it is a `wrap` whose projection is `fun x => taggedWord x.val`, and its constructor
+field is the structure's own `Subtype.mk`. Only the call route asks for it
+(`parameterSignatureWith?` at `taggedNat := true`, through `scalarSignatureWith?`;
+`parameterSignatureOf?` passes `false`). -/
+def smallNat : LeanScalar :=
+  .wrap smallNatType
+    (mkApp2 (mkConst ``Subtype.mk [1]) (mkConst ``Nat) smallNatPredicate)
+    (.lam `x smallNatType (mkApp (mkConst ``CompCert.V318.Concrete.Runtime.taggedWord)
+      (smallNatValue (.bvar 0))) .default)
+    (.row .uint64)
+
+/-- Whether a `LeanScalar` is `smallNat` (a `wrap` of `smallNatType`). -/
+def isSmallNat : LeanScalar → Bool
+  | .wrap type .. => type == smallNatType
+  | _ => false
+
+/-- Whether a `LeanScalar` is the scalar object of a tagged value, whose impure parameter is an
+object: a `smallInt` or a `smallNat`. -/
+def isTagged (scalar : LeanScalar) : Bool := scalar.isSmallInt || scalar.isSmallNat
+
+/-- The proof `x.property : x.val < 2 ^ 63` of the proposition `goal` when it is `x.val < b` for
+the Lean value `x` of a `smallNat` (`smallNatValue`) and a `b` that is `2 ^ 63` up to
+definitional unfolding (such as the literal or `2 ^ 63`), the bound of a header row's `Nat`
+argument at a parameter of a callee. -/
+def smallNatBound? (goal : Expr) : MetaM (Option Expr) := do
+  unless goal.isAppOfArity ``LT.lt 4 && (goal.getArg! 0).isConstOf ``Nat do return none
+  let value := goal.getArg! 2
+  unless value.isAppOfArity ``Subtype.val 3 && value.appFn!.appArg! == smallNatPredicate do
+    return none
+  unless ← isDefEq (goal.getArg! 3) (mkNatLit (2 ^ 63)) do return none
+  return some (mkApp3 (mkConst ``Subtype.property [1]) (mkConst ``Nat) smallNatPredicate
+    value.appArg!)
+
+/-- The `LeanScalar` of a Lean type, if it is one: `Bool`, `Char`, an unsigned integer type, an
+enumeration (`enum?`) or a structure whose one field has a `LeanScalar` type (`wrap?`). -/
+partial def ofType? (type : Expr) : MetaM (Option LeanScalar) := do
+  if let .const name [] := type then
+    if name == ``Bool then return some .bool
+    if name == ``Char then return some .char
+    if let some r := ScalarRow.ofTypeName name then return some (.row r)
+    if let some scalar ← enum? name then return some scalar
+  wrap? type
+where
+  /-- The enumeration `name`: an inductive type without parameters, indices, fields or level
+  parameters, with 2 to 255 constructors and a `ctorIdx`. -/
+  enum? (name : Name) : MetaM (Option LeanScalar) := do
+    let some (.inductInfo info) := (← getEnv).find? name | return none
+    unless info.numParams == 0 && info.numIndices == 0 && !info.isRec &&
+        info.levelParams.isEmpty && 2 ≤ info.ctors.length && info.ctors.length < 256 do
+      return none
+    unless (← getEnv).contains (Name.str name "ctorIdx") do return none
+    for constructor in info.ctors do
+      let some constructorInfo := (← getEnv).find? constructor | return none
+      unless constructorInfo.type == mkConst name do return none
+    return some (.enum name info.ctors)
+  /-- The closed application `type` of a structure without indices, which is not recursive, to
+  all its parameters, with exactly one field, whose type is not a `Prop` and is a `LeanScalar`
+  (`wrap`). -/
+  wrap? (type : Expr) : MetaM (Option LeanScalar) := do
+    if type.hasFVar || type.hasMVar || type.hasLevelParam then return none
+    let .const name levels := type.getAppFn | return none
+    let env ← getEnv
+    let some fields := getStructureInfo? env name | return none
+    let some (.inductInfo info) := env.find? name | return none
+    let parameters := type.getAppArgs
+    unless info.numIndices == 0 && !info.isRec && info.numParams == parameters.size &&
+        fields.fieldNames.size == 1 do
+      return none
+    let [constructorName] := info.ctors | return none
+    let some projectionName := getProjFnForField? env name fields.fieldNames[0]! | return none
+    let some constructorInfo := env.find? constructorName | return none
+    let constructorType ← Meta.instantiateForall (constructorInfo.instantiateTypeLevelParams levels)
+      parameters
+    let .forallE _ fieldType result _ := constructorType | return none
+    if result.hasLooseBVars || (← isProp fieldType) then return none
+    let some inner ← ofType? fieldType | return none
+    return some (.wrap type (mkAppN (mkConst constructorName levels) parameters)
+      (mkAppN (mkConst projectionName levels) parameters) inner)
+
+/-- Whether a parameter or the result of `f` has a structure type with a scalar field
+(`LeanScalar.wrap`). The line route keeps a body that reaches such a definition, as one that
+reaches a `Char` signature (`charSignature`): the call route then may still give its total. -/
+def wrapSignature (f : Name) : MetaM Bool := do
+  let some info := (← getEnv).find? f | return false
+  forallTelescope info.type fun xs result => do
+    for type in (← xs.mapM inferType).push result do
+      if let some (.wrap ..) ← ofType? type then return true
+    return false
+
+/-- The row of the impure LCNF parameter of a `LeanScalar`. -/
+def impureRow : LeanScalar → ScalarRow
+  | .row r => r
+  | .bool | .enum .. => .uint8
+  | .char => .uint32
+  | .wrap _ _ _ inner => inner.impureRow
+
+/-- Whether the impure LCNF parameter type `type` is that of a `LeanScalar`: its row
+(`impureRow`), or for a tagged scalar (`isTagged`: a `smallInt` or a `smallNat`) an object type
+other than `lcErased` (`EmitC.Direct.isObjectType`). -/
+def fitsImpure (scalar : LeanScalar) (type : Expr) : Bool :=
+  if scalar.isTagged then EmitC.Direct.isObjectType type && !type.isConstOf ``lcErased
+  else ScalarRow.ofImpureType? type == some scalar.impureRow
+
+/-- The Lean value of the parameter `x` of a `LeanScalar` as the function takes it: the `Int`
+`x.val` of a `smallInt` (`smallIntValue`), the `Nat` `x.val` of a `smallNat` (`smallNatValue`),
+and `x` itself otherwise. -/
+def value (x : Expr) (scalar : LeanScalar) : Expr :=
+  if scalar.isSmallInt then smallIntValue x else if scalar.isSmallNat then smallNatValue x else x
+
+/-- The `Runtime.Scalar` of the value `x` of a `LeanScalar`. -/
+def encode (x : Expr) : LeanScalar → Expr
+  | .row .usize => mkApp (mkConst ``LeanCodegen.Runtime.Scalar.usize) (mkApp (mkConst ``USize.toUInt64) x)
+  | .row r => mkApp (mkConst r.scalarConstructor) x
+  | .bool => mkApp (mkConst ``LeanCodegen.Runtime.Scalar.uint8) (mkApp (mkConst ``Bool.toUInt8) x)
+  | .char => mkApp (mkConst ``LeanCodegen.Runtime.Scalar.uint32) (mkApp (mkConst ``Char.val) x)
+  | .enum type _ => mkApp (mkConst ``LeanCodegen.Runtime.Scalar.uint8) (enumByte type x)
+  | .wrap _ _ projection inner => inner.encode (mkApp projection x)
+
+/-- The `casesOn` of a `Bool` or enumeration and its constructors, for the readback cases. -/
+def cases? : LeanScalar → Option (Name × List Expr)
+  | .bool => some (``Bool.casesOn, [mkConst ``Bool.false, mkConst ``Bool.true])
+  | .enum type constructors => some (Name.str type "casesOn", constructors.map mkConst)
+  | .row _ | .char | .wrap .. => none
+
+/-- The Lean type of a `LeanScalar` value. -/
+def leanType : LeanScalar → Expr
+  | .row .uint8 => mkConst ``UInt8
+  | .row .uint16 => mkConst ``UInt16
+  | .row .uint32 => mkConst ``UInt32
+  | .row .uint64 => mkConst ``UInt64
+  | .row .usize => mkConst ``USize
+  | .bool => mkConst ``Bool
+  | .char => mkConst ``Char
+  | .enum type _ => mkConst type
+  | .wrap type .. => type
+
+end LeanScalar
+
+/-- A proof of the equation `goal`, by `casesOn` on each of `splits` (variables of `Bool` or
+enumeration type) and the proof `leaf` of the equation at each leaf. -/
+partial def casesProve (leaf : Expr → MetaM Expr) (goal : Expr) :
+    List (Expr × Name × List Expr) → MetaM Expr
+  | [] => leaf goal
+  | (x, casesOn, constructors) :: rest => do
+    let motive ← withLocalDeclD `x (← inferType x) fun y =>
+      mkLambdaFVars #[y] (goal.replaceFVar x y)
+    let minors ← constructors.mapM fun constructor =>
+      casesProve leaf (goal.replaceFVar x constructor) rest
+    return mkAppN (mkConst casesOn [Level.zero]) (#[motive, x] ++ minors.toArray)
+
+/-- `Eq.refl` of the right side of the equation `goal`, checked by the kernel. -/
+def reflLeaf (goal : Expr) : MetaM Expr := do
+  let some (type, _, right) := goal.eq? | throwError "not an equation: {goal}"
+  let .const _ [level] := goal.getAppFn | throwError "not an equation: {goal}"
+  return mkApp2 (mkConst ``Eq.refl [level]) type right
+
+/-- A proof of the equation `goal`, by `casesOn` on each of `splits` (variables of `Bool` or
+enumeration type) and `Eq.refl` of the right side at each leaf. -/
+def casesRefl (goal : Expr) (splits : List (Expr × Name × List Expr)) : MetaM Expr :=
+  casesProve reflLeaf goal splits
+
+/-- The representation and readback equations by which `normalizedLeaf` rewrites the right side
+of a readback equation, by type and width and not per function: `ite_self`; for each of `UInt8`,
+`UInt16`, `UInt32`, `UInt64` and `USize`, its identities `x ||| 0 = x`, `0 ||| x = x`,
+`x &&& 0 = 0`, `0 &&& x = 0`, `x ^^^ 0 = x`, `0 ^^^ x = x`, `x ^^^ x = 0`, `x &&& x = x`,
+`x ||| x = x`, `x + 0 = x`, `0 + x = x`, `x * 0 = 0`, `0 * x = 0`, `x - 0 = x`, `x - x = 0`,
+`x * 1 = x`, `1 * x = x`, `¬ x < x`, `¬ x < 0` and `x ≤ x`, and the identities that Lean 4.36's
+constant folder adds (`Lean.Compiler.LCNF.Simp.ConstantFold`): `0 / x = 0`, `x / 1 = x`,
+`x % 0 = x`, `0 % x = 0`, `x % 1 = 0`, `x % x = 0`, `x <<< 0 = x`, `0 <<< x = 0`, `x >>> 0 = x`,
+`0 >>> x = 0`, `-1 &&& x = x`, `x &&& -1 = x`, `-1 ||| x = -1` and `x ||| -1 = -1`, the last four
+also at the all-ones numeral of `UInt8`, `UInt16`, `UInt32` and `UInt64` (`2 ^ bits - 1` of the
+width table below: each entry is the core statement with `-1` replaced by the numeral, proved by
+the core lemma, the kernel checking `-1` against the numeral; the constant folder folds
+`65535 &&& x` to `x` by the `leftRightNeutral (-1)` rule of `land` and the
+`leftRightAnnihilator (-1)` rule of `lor`, and a source that writes the numeral is not matched by
+`UInt16.neg_one_and`, which states `-1`; `USize` has no numeral form, its all-ones word depends on
+`System.Platform.numBits`); and the `long` word of a `USize` literal below `2 ^ 32`
+(`USize.toUInt64_ofNat`), of `&&&`, `|||` and `^^^`
+(`USize.toUInt64_and`, ...) and of sums, products and differences below `2 ^ 32`
+(`Source.Claim.usize_toUInt64_add_of_lt`, ...), which do not depend on
+`System.Platform.numBits`. -/
+def readbackLemmas : MetaM SimpTheorems := do
+  let env ← getEnv
+  let mut names := #[``ite_self, ``USize.toUInt64_ofNat, ``USize.toUInt64_and,
+    ``USize.toUInt64_or, ``USize.toUInt64_xor, ``Source.Claim.usize_toUInt64_add_of_lt,
+    ``Source.Claim.usize_toUInt64_mul_of_lt, ``Source.Claim.usize_toUInt64_sub_of_le]
+  for type in [`UInt8, `UInt16, `UInt32, `UInt64, `USize] do
+    for identity in [`or_zero, `zero_or, `and_zero, `zero_and, `xor_zero, `zero_xor, `xor_self,
+        `and_self, `or_self, `add_zero, `zero_add, `mul_zero, `zero_mul, `sub_zero, `sub_self,
+        `mul_one, `one_mul, `lt_irrefl, `not_lt_zero, `le_refl, `zero_div, `div_one, `mod_zero,
+        `zero_mod, `mod_one, `mod_self, `shiftLeft_zero, `zero_shiftLeft, `shiftRight_zero,
+        `zero_shiftRight, `neg_one_and, `and_neg_one, `neg_one_or, `or_neg_one] do
+      if env.contains (type ++ identity) then names := names.push (type ++ identity)
+  let mut theorems ← names.foldlM (init := {}) fun theorems name => theorems.addConst name
+  for (type, bits) in [(`UInt8, 8), (`UInt16, 16), (`UInt32, 32), (`UInt64, 64)] do
+    let allOnes ← mkNumeral (mkConst type) (2 ^ bits - 1)
+    for identity in [`neg_one_and, `and_neg_one, `neg_one_or, `or_neg_one] do
+      let name := type ++ identity
+      if !env.contains name then continue
+      let core := (← getConstInfo name).type
+      let stated := core.replace fun e =>
+        if e.isAppOfArity ``Neg.neg 3 && (e.getArg! 2).isAppOfArity ``OfNat.ofNat 3 &&
+            (e.getArg! 2).getArg! 1 == mkRawNatLit 1 then some allOnes else none
+      if stated == core then throwError "readbackLemmas: no `-1` in {name}"
+      theorems ← theorems.add (.other (name ++ `allOnes)) #[]
+        (← mkExpectedTypeHint (mkConst name) stated)
+  return theorems
+
+/-- Whether `name` is unfolded by `normalizedLeaf`: a definition of the module `module` (`none`
+for the current module), which is neither a matcher, an instance, a projection nor compiled by
+structural or well-founded recursion. -/
+def unfoldsInReadback (env : Environment) (module : Option ModuleIdx) (name : Name) : Bool :=
+  env.getModuleIdxFor? name == module && !isMatcherCore env name && !isInstanceCore env name &&
+    !env.isProjectionFn name &&
+    match env.find? name with
+    | some (.defnInfo info) => (info.value.find? fun e => match e with
+        | .const c _ => c == ``WellFounded.fix || c.isStr && (c.getString! == "brecOn" ||
+            c.getString! == "rec" || c.getString! == "binductionOn")
+        | _ => false).isNone
+    | _ => false
+
+/-- A proof of the leaf equation `goal` of the readback of `f`: the right side, with the
+definitions of the module of `f` unfolded (`unfoldsInReadback`, by `deltaExpand`, which the
+kernel checks by `δ`), is rewritten by `simp` with `readbackLemmas` and the default simprocs
+(`zeta`, `iota`, ground literal arithmetic, `if` on decided conditions) to `r`, and the left side
+is `r` by `Eq.refl` (checked by the kernel). Without a rewrite, `reflLeaf`. -/
+def normalizedLeaf (f : Name) (goal : Expr) : MetaM Expr := do
+  let some (type, left, right) := goal.eq? | throwError "not an equation: {goal}"
+  let .const _ [level] := goal.getAppFn | throwError "not an equation: {goal}"
+  let env ← getEnv
+  let module := env.getModuleIdxFor? f
+  let expanded ← deltaExpand right (unfoldsInReadback env module)
+  let config : Meta.Simp.Config := { zeta := true, beta := true, iota := true, decide := false }
+  let context ← Meta.Simp.mkContext config (simpTheorems := #[← readbackLemmas])
+    (congrTheorems := ← getSimpCongrTheorems)
+  let (result, _) ← simp expanded context (simprocs := #[← Meta.Simp.getSimprocs])
+  let some proof := result.proof? | reflLeaf goal
+  -- `Eq.trans (Eq.refl r : left = r) (proof : right = r).symm`
+  return mkApp6 (mkConst ``Eq.trans [level]) type left result.expr right
+    (mkApp2 (mkConst ``Eq.refl [level]) type result.expr)
+    (mkApp4 (mkConst ``Eq.symm [level]) type right result.expr proof)
+
+/-- The left inverse of the bytes of the constructors `constructors` of the enumeration `type`:
+`fun u => if u = enumByte c₀ then c₀ else if ... else cₙ` (the last constructor when no earlier
+byte is `u`). -/
+def enumBack (type : Name) (constructors : List Name) : MetaM Expr := do
+  let some last := constructors.getLast? | throwError "{type} has no constructors"
+  let byteType := mkConst ``UInt8
+  withLocalDeclD `u byteType fun u => do
+    let body := constructors.dropLast.foldr (init := mkConst last) fun c rest =>
+      let byte := enumByte type (mkConst c)
+      mkApp5 (mkConst ``ite [1]) (mkConst type) (mkApp3 (mkConst ``Eq [1]) byteType u byte)
+        (mkApp2 (mkConst ``instDecidableEqUInt8) u byte) (mkConst c) rest
+    mkLambdaFVars #[u] body
+
+/-- The proof that the Clight value of the scalar of a result type is injective:
+`Source.Claim.uint8Value_injective`, ..., `Source.Claim.boolValue_injective`, for an
+enumeration `Source.Claim.enumValue_injective` with `enumBack` and its left inverse equation, by
+`casesOn` and `Eq.refl` on each constructor, and for a structure with a scalar field
+(`LeanScalar.wrap`) `fun b b' h => congrArg constructor (inner (projection b) (projection b') h)`
+from the proof `inner` of its field, whose type `constructor (projection b) = constructor
+(projection b')` is `b = b'` by the eta rule of structures, which the kernel checks. -/
+def LeanScalar.injective : LeanScalar → MetaM Expr
+  | .row .uint8 => return mkConst ``Source.Claim.uint8Value_injective
+  | .row .uint16 => return mkConst ``Source.Claim.uint16Value_injective
+  | .row .uint32 => return mkConst ``Source.Claim.uint32Value_injective
+  | .row .uint64 => return mkConst ``Tactic.Header.longValue_injective
+  | .row .usize => return mkConst ``Source.Claim.usizeValue_injective
+  | .bool => return mkConst ``Source.Claim.boolValue_injective
+  | .char => return mkConst ``Source.Claim.charValue_injective
+  | .enum type constructors => do
+    let back ← enumBack type constructors
+    let left ← withLocalDeclD `a (mkConst type) fun a => do
+      let goal ← mkEq (mkApp back (enumByte type a)).headBeta a
+      mkLambdaFVars #[a]
+        (← casesRefl goal [(a, Name.str type "casesOn", constructors.map mkConst)])
+    return mkApp4 (mkConst ``Source.Claim.enumValue_injective) (mkConst type)
+      (mkConst (Name.str type "ctorIdx")) back left
+  | .wrap type constructor projection inner => do
+    let innerE ← inner.injective
+    let innerType := inner.leanType
+    let (innerLevel, level) := (← getLevel innerType, ← getLevel type)
+    withLocalDeclD `b type fun b => withLocalDeclD `b' type fun b' => do
+      let (x, x') := (mkApp projection b, mkApp projection b')
+      let .forallE _ premise _ _ ← whnfR (← Meta.instantiateForall (← inferType innerE) #[x, x'])
+        | throwError "unexpected injectivity of {innerType}"
+      withLocalDeclD `h premise fun h =>
+        mkLambdaFVars #[b, b', h] <| mkAppN (mkConst ``congrArg [innerLevel, level])
+          #[innerType, type, x, x', constructor, mkApp3 innerE x x' h]
+
+/-- The right-nested tuple of `values` (`Unit.unit` without values). -/
+def tupleOf : List Expr → MetaM Expr
+  | [] => return mkConst ``Unit.unit
+  | [x] => return x
+  | x :: rest => do mkAppM ``Prod.mk #[x, ← tupleOf rest]
+
+/-- The binder of the next `∀` of `type`, instantiated with `value`. -/
+def instantiateNext (type value : Expr) : MetaM Expr := do
+  let .forallE _ _ body _ ← whnfR type | throwError "not a `∀`: {type}"
+  return body.instantiate1 value
+
+/-- The scalar signature of a function `f` whose parameters and result are `LeanScalar`s: the
+scalars of its parameters and of its result, the right-nested tuple type of its parameters, the
+encoding `enc = fun a => [encode a.1, ...]` of a tuple as the `Runtime.Scalar`s of the impure
+parameters, the encoding `res = fun b => encode b` of a result and `fn = fun a => f a.1 ...`. -/
+structure ScalarSignature where
+  /-- The scalars of the parameters, in order. -/
+  scalars : Array LeanScalar
+  /-- The scalar of the result. -/
+  result : LeanScalar
+  /-- The result type. -/
+  resultType : Expr
+  /-- The right-nested tuple type of the parameters (`Unit` without parameters). -/
+  inputType : Expr
+  /-- `fun a => [encode a.1, ...]`. -/
+  enc : Expr
+  /-- `fun b => encode b`. -/
+  res : Expr
+  /-- `fun a => f a.1 ...`. -/
+  fn : Expr
+
+/-- The signature of a function `f` whose parameters are `LeanScalar`s: the scalars of its
+parameters, its result type, the right-nested tuple type of its parameters, the encoding
+`enc = fun a => [encode a.1, ...]` of a tuple as the `Runtime.Scalar`s of the impure parameters
+and `fn = fun a => f a.1 ...` (at a `smallInt` or a `smallNat`, `a.1.val`: `LeanScalar.value`). -/
+structure ParameterSignature where
+  /-- The scalars of the parameters, in order. -/
+  scalars : Array LeanScalar
+  /-- The result type. -/
+  resultType : Expr
+  /-- The right-nested tuple type of the parameters (`Unit` without parameters). -/
+  inputType : Expr
+  /-- `fun a => [encode a.1, ...]`. -/
+  enc : Expr
+  /-- `fun a => f a.1 ...`. -/
+  fn : Expr
+
+/-- The parameter signature of the Lean function `fn` of type `type` (a constant `f.{u, ...}`, or
+a function of the parameters of `f` that are not erased, `withErasedParameters`) with the impure
+parameters `parameters` (`ParameterSignature`), or why it has none: a parameter is neither a
+`LeanScalar` nor an `Int` (a `LeanScalar.smallInt`), the impure parameters are not those of the
+Lean parameters (`LeanScalar.fitsImpure`: the rows of the scalars, an object for an `Int` and,
+at `taggedNat`, for a `Nat`), or
+the result type depends on the parameters. An implicit parameter is a component of the input
+tuple like an explicit one (`fn` applies to every argument). At `taggedNat`, which only the call
+route sets (`scalarSignatureWith?`), a `Nat` parameter whose impure parameter is an object is a
+`LeanScalar.smallNat`; `parameterSignatureOf?` is this function at `false`. -/
+def parameterSignatureWith? (taggedNat : Bool) (fn type : Expr) (parameters : List (Param .impure)) :
+    MetaM (Except String ParameterSignature) := do
+  forallTelescope type fun xs result => do
+    let mut scalars := #[]
+    for x in xs do
+      let decl ← x.fvarId!.getDecl
+      -- `Int`, or `@& Int` (the annotation `borrowed` of a borrowed parameter)
+      if decl.type.consumeMData.isConstOf ``Int then
+        scalars := scalars.push LeanScalar.smallInt
+        continue
+      -- `Nat` or `@& Nat`, at the call route only (`taggedNat`)
+      if taggedNat && decl.type.consumeMData.isConstOf ``Nat then
+        scalars := scalars.push LeanScalar.smallNat
+        continue
+      let some scalar ← LeanScalar.ofType? decl.type
+        | return .error s!"the parameter {decl.userName} has the type {← ppExpr decl.type}, \
+            which is not Bool, an unsigned integer type or an enumeration"
+      scalars := scalars.push scalar
+    unless parameters.length == scalars.size &&
+        (parameters.zip scalars.toList).all fun (parameter, scalar) =>
+          scalar.fitsImpure parameter.type do
+      return .error "the impure parameters are not the rows of the Lean parameters"
+    if result.hasFVar then return .error "the result type depends on the parameters"
+    let types := scalars.toList.map LeanScalar.leanType
+    let inputType ← match types with
+      | [] => pure (mkConst ``Unit)
+      | _ => types.dropLast.foldrM (fun t rest => mkAppM ``Prod #[t, rest]) types.getLast!
+    let scalarType := mkConst ``LeanCodegen.Runtime.Scalar
+    let (encE, fE) ← withLocalDeclD `a inputType fun a => do
+      let parts ← if xs.isEmpty then pure #[] else
+        Tactic.Header.tupleComponents a xs.size
+      let arguments ← mkListLit scalarType
+        ((parts.toList.zip scalars.toList).map fun (x, scalar) => scalar.encode x)
+      let values := (parts.toList.zip scalars.toList).map fun (x, scalar) => scalar.value x
+      return (← mkLambdaFVars #[a] arguments,
+        ← mkLambdaFVars #[a] (mkAppN fn values.toArray).headBeta)
+    return .ok ⟨scalars, result, inputType, encE, fE⟩
+
+/-- The parameter signature of `fn` (`parameterSignatureWith?` without `smallNat` parameters): a
+`Nat` parameter has none. -/
+def parameterSignatureOf? (fn type : Expr) (parameters : List (Param .impure)) :
+    MetaM (Except String ParameterSignature) :=
+  parameterSignatureWith? false fn type parameters
+
+/-- Why the level-(3) routes over the source model take no statement of a signature with the
+parameter scalars `scalars`: a parameter is a small `Int` (`LeanScalar.smallInt`), whose argument
+is the scalar object of a tagged value of the source model and not a scalar of it; the call route
+(`Calls.computesTheoremAt`), whose statements are at Clight, takes it. -/
+def LeanScalar.intParameter? (scalars : Array LeanScalar) : Option String :=
+  if scalars.any (·.isSmallInt) then
+    some "an Int parameter is the scalar object of a small Int, an argument of the call route \
+      only and not a scalar of the source model"
+  else none
+
+/-- The parameter signature of `f` with the impure parameters `parameters`
+(`parameterSignatureOf?` of `f.{u, ...}` at its own level parameters, which the statements built
+from `fn` then quantify), or why `f` has none. -/
+def parameterSignature? (f : Name) (parameters : List (Param .impure)) :
+    MetaM (Except String ParameterSignature) := do
+  let some info := (← getEnv).find? f | return .error s!"{f} is not a declaration"
+  parameterSignatureOf? (mkConst f (info.levelParams.map .param)) info.type parameters
+
+/-- Whether the compiler erases a parameter of the type `type`: a type, a type former or a proof
+(an instance of a `Prop`-valued class included). Its impure parameter has the type `lcErased`, and
+its C argument is `lean_box(0)`. -/
+def erasedParameter (type : Expr) : MetaM Bool := do
+  return (← isTypeFormerType type) || (← isProp type)
+
+/-- Runs `k` on the erased parameters (`erasedParameter`) of `f` with the impure parameters
+`parameters`, as local variables, on `slots`, for each impure parameter whether it is erased
+(`lcErased`), on `fn = fun x₁ ... => f.{u, ...} ...`, which applies `f` to every argument, of the
+parameters `x₁ ...` that are not erased, on its type and on the impure parameters of the
+`x₁ ...`; or why there is no such split: the type of an erased parameter depends on a parameter
+that is not erased, or the erased impure parameters are not those of the erased Lean parameters. -/
+def withErasedParameters {m : Type → Type} [Monad m] [MonadControlT MetaM m] [MonadLiftT MetaM m]
+    {α : Type} (f : Name) (parameters : List (Param .impure))
+    (k : Array Expr → List Bool → Expr → Expr → List (Param .impure) → m α) :
+    m (Except String α) := do
+  let some info := (← (getEnv : MetaM Environment)).find? f
+    | return .error s!"{f} is not a declaration"
+  forallTelescope info.type fun xs result => do
+    let mut erased := #[]
+    let mut kept := #[]
+    let mut leanSlots := #[]
+    for x in xs do
+      let decl ← x.fvarId!.getDecl
+      let isErased ← erasedParameter decl.type
+      if isErased then
+        if kept.any (decl.type.containsFVar ·.fvarId!) then
+          return .error s!"the type of the erased parameter {decl.userName} depends on a \
+            parameter that is not erased"
+        erased := erased.push x
+      else
+        kept := kept.push x
+      leanSlots := leanSlots.push isErased
+    let slots := parameters.map (·.type.isConstOf ``lcErased)
+    unless slots == leanSlots.toList do
+      return .error "the erased impure parameters are not those of the erased Lean parameters"
+    let fn ← mkLambdaFVars kept (mkAppN (mkConst f (info.levelParams.map .param)) xs)
+    let type ← mkForallFVars kept result
+    return .ok (← k erased slots fn type (parameters.filter (!·.type.isConstOf ``lcErased)))
+
+/-- The scalar signature of a parameter signature (`ScalarSignature`), or why it has none: the
+result is not a `LeanScalar`. -/
+def ParameterSignature.scalarSignature? (signature : ParameterSignature) :
+    MetaM (Except String ScalarSignature) := do
+  let result := signature.resultType
+  let some resultScalar ← LeanScalar.ofType? result
+    | return .error s!"the result type {← ppExpr result} is not Bool, an unsigned integer type \
+        or an enumeration"
+  let resE ← withLocalDeclD `b result fun b => mkLambdaFVars #[b] (resultScalar.encode b)
+  return .ok ⟨signature.scalars, resultScalar, result, signature.inputType, signature.enc, resE,
+    signature.fn⟩
+
+/-- The scalar signature of `f` with the impure parameters `parameters` (`ScalarSignature`), or
+why `f` has none: it has no parameter signature (`parameterSignature?`), or the result is not a
+`LeanScalar`. At `taggedNat` (the call route's callees, `CallGraph.nodeOf?`) a `Nat` parameter is
+a `LeanScalar.smallNat` (`parameterSignatureWith?`); `scalarSignature?` is this function at
+`false`. -/
+def scalarSignatureWith? (taggedNat : Bool) (f : Name) (parameters : List (Param .impure)) :
+    MetaM (Except String ScalarSignature) := do
+  let some info := (← getEnv).find? f | return .error s!"{f} is not a declaration"
+  let signature ← match ← parameterSignatureWith? taggedNat
+      (mkConst f (info.levelParams.map .param)) info.type parameters with
+    | .error reason => return .error reason
+    | .ok signature => pure signature
+  let result := signature.resultType
+  let some resultScalar ← LeanScalar.ofType? result
+    | return .error s!"the result type {← ppExpr result} is not Bool, an unsigned integer type \
+        or an enumeration"
+  let resE ← withLocalDeclD `b result fun b => mkLambdaFVars #[b] (resultScalar.encode b)
+  return .ok ⟨signature.scalars, resultScalar, result, signature.inputType, signature.enc, resE,
+    signature.fn⟩
+
+/-- The scalar signature of `f` (`scalarSignatureWith?` without `smallNat` parameters), or why `f`
+has none: it has no parameter signature (`parameterSignature?`), or the result is not a
+`LeanScalar`. -/
+def scalarSignature? (f : Name) (parameters : List (Param .impure)) :
+    MetaM (Except String ScalarSignature) :=
+  scalarSignatureWith? false f parameters
+
+/-- Whether `f` has a scalar signature once its erased parameters (`withErasedParameters`) are
+quantified, with the impure parameters `parameters`: the number of its erased parameters (`0` when
+it has a scalar signature, `scalarSignature?`), or why it has none, the first reason after the
+erased parameters (a parameter that is not erased is not a `LeanScalar`, the impure parameters are
+not its rows, the result type is not a `LeanScalar` or depends on the parameters, or the type of
+an erased parameter depends on a parameter that is not erased). Without erased parameters, the
+reason is that of `scalarSignature?`. -/
+def erasedScalarSignature? (f : Name) (parameters : List (Param .impure)) :
+    MetaM (Except String Nat) := do
+  let reason ← match ← scalarSignature? f parameters with
+    | .ok _ => return .ok 0
+    | .error reason => pure reason
+  let some info := (← getEnv).find? f | return .error reason
+  let erasedCount ← forallTelescope info.type fun xs _ =>
+    xs.foldlM (fun n x => return if ← erasedParameter (← x.fvarId!.getType) then n + 1 else n) 0
+  if erasedCount == 0 then return .error reason
+  let split ← withErasedParameters f parameters fun _ _ fn type kept => do
+    match ← parameterSignatureOf? fn type kept with
+    | .error reason => return .error reason
+    | .ok signature => return (← signature.scalarSignature?).map fun _ => erasedCount
+  return match split with
+    | .ok result => result
+    | .error reason => .error reason
+
+/-- Whether the type of `f` has a `Char` (`LeanScalar.char`). The line route keeps a body that
+reaches such a definition: the call route decides a branch only by a `Bool` or enumeration
+parameter (`casesProve`), not by a `Char` comparison, and it then may give the total of the body. -/
+def charSignature (f : Name) : MetaM Bool := do
+  let some info := (← getEnv).find? f | return false
+  return (info.type.find? (·.isConstOf ``Char)).isSome
+
+/-- The scope of a statement of `f.codegen.total` over `runtime` for the scalar signature of `f`:
+each argument is a scalar or a small `Int` (`TotalRepresentation.smallInt`), and the result is a
+scalar. -/
+def ScalarSignature.scope (signature : ScalarSignature) (runtime : TotalRuntime) : TotalScope :=
+  { runtime, output := .scalar
+    inputs := signature.scalars.toList.map fun scalar =>
+      if scalar.isSmallInt then .smallInt else if scalar.isSmallNat then .taggedNat else .scalar }
+
+/--
+The statement, proof and scope (every runtime interface, scalar arguments, a scalar or tagged
+`Nat` result) of
+`f.codegen.total` (`Source.Claim.totalCorrect_of_refines_denote`) for the certified scalar body
+`code` of `f` with the parameters `parameters` (the constant `paramsE`), the Clight function
+`functionE` of the program `programE`, the fragment `fragmentE` and the refinement `refinesE`, or
+why there is none. `callFree` is whether the body of the Clight function is call-free
+(`Clight.Statement.callFree`, computed by the caller on the lowered function; the kernel checks it
+again in the proof). The statement is
+`∀ runtime, TotalCorrect (clightSystem programE runtime functionE)
+(clightCallInputs programE runtime fun a => List.map scalarValue [...])
+(clightOutputs programE runtime (fun b => scalarValue (...)) inj) fun a => f a.1 ...`.
+The readback equation is proved on each constructor of the `Bool` and enumeration parameters by
+`Eq.refl` (`reflLeaf`), or with `normalize` by `normalizedLeaf`, which first rewrites its right
+side with the representation and readback equations `readbackLemmas`. For a `Nat` result the
+theorem is `Source.Claim.totalCorrect_of_refines_denote_nat`, with the outputs
+`clightValueOutputs programE runtime (MemRep.nat.holds Memory.empty) _` (the tagged value
+`.long (taggedWord n)` with `n < 2 ^ 63`, scope output `.taggedNat`) and the readback equation
+`... = some (.tagged (f a))`; `callFree` is not needed. A signature with a small `Int` parameter
+has none (`LeanScalar.intParameter?`).
+-/
+def totalTheorem? (f : Name) (parameters : List (Param .impure)) (callFree : Bool)
+    (programE functionE paramsE codeE fragmentE refinesE : Expr) (normalize : Bool := false) :
+    MetaM (Except String TotalStatement) := do
+  let parameterSignature ← match ← parameterSignature? f parameters with
+    | .error reason => return .error reason
+    | .ok signature => pure signature
+  if let some reason := LeanScalar.intParameter? parameterSignature.scalars then
+    return .error reason
+  -- A `Nat` result: `Source.Claim.totalCorrect_of_refines_denote_nat`, without `callFree`.
+  let natResult := parameterSignature.resultType.isConstOf ``Nat
+  let signature? ← if natResult then pure none else
+    match ← scalarSignature? f parameters with
+    | .error reason => return .error reason
+    | .ok signature => pure (some signature)
+  unless natResult || callFree do return .error "the Clight body has a call or a builtin"
+  let signature := parameterSignature
+  let scalars := signature.scalars
+  let result := signature.resultType
+  let splits := scalars.toList.filterMap LeanScalar.cases?
+  let leaves := splits.foldl (fun n (_, constructors) => n * constructors.length) 1
+  unless leaves ≤ 64 do
+    return .error s!"the readback equation has {leaves} cases (more than 64)"
+  let types := scalars.toList.map LeanScalar.leanType
+  let inputType := signature.inputType
+  let (encE, fE) := (signature.enc, signature.fn)
+  let contractE := mkApp (mkConst ``Fragment.Contract) fragmentE
+  let holdsE := mkApp (mkConst ``Fragment.contract_literalPrimitives) fragmentE
+  let hbodyE := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let (theoremE, given, scope) ← match signature? with
+    | some scalarSignature =>
+      pure (mkConst ``Source.Claim.totalCorrect_of_refines_denote,
+        #[inputType, result, programE, functionE, paramsE, codeE, contractE, refinesE, holdsE,
+          encE, scalarSignature.res, ← scalarSignature.result.injective, fE, hbodyE],
+        scalarSignature.scope .every)
+    | none =>
+      pure (mkConst ``Source.Claim.totalCorrect_of_refines_denote_nat,
+        #[inputType, programE, functionE, paramsE, codeE, contractE, refinesE, holdsE, encE, fE],
+        { runtime := .every, inputs := scalars.toList.map fun _ => .scalar,
+          output := .taggedNat })
+  let typedType ← Meta.instantiateForall (← inferType theoremE) given
+  -- typed
+  let .forallE _ typedDomain _ _ := typedType | return .error "unexpected statement"
+  let .forallE aName aType typedEq _ := typedDomain | return .error "unexpected statement"
+  let some (listType, _, typedRight) := typedEq.eq? | return .error "unexpected statement"
+  let .const _ [listLevel] := typedEq.getAppFn | return .error "unexpected statement"
+  let typedE := Expr.lam aName aType (mkApp2 (mkConst ``Eq.refl [listLevel]) listType typedRight)
+    .default
+  let scopedType ← instantiateNext typedType typedE
+  -- hscoped
+  let hscopedE := hbodyE
+  let readbackType ← instantiateNext scopedType hscopedE
+  -- readback
+  let .forallE _ readbackDomain _ _ := readbackType | return .error "unexpected statement"
+  let .forallE _ _ readbackBody _ := readbackDomain | return .error "unexpected statement"
+  let binders := (List.range scalars.size).zip types |>.map fun (i, type) =>
+    (Name.mkSimple s!"x{i}", fun _ => pure type)
+  let readbackE ← withLocalDeclsD binders.toArray fun ys => do
+    let goal ← Core.betaReduce (readbackBody.instantiate1 (← tupleOf ys.toList))
+    let caseSplits := (ys.toList.zip scalars.toList).filterMap fun (y, scalar) =>
+      scalar.cases?.map fun (casesOn, constructors) => (y, casesOn, constructors)
+    let leaf := if normalize then normalizedLeaf f else reflLeaf
+    let curried ← mkLambdaFVars ys (← casesProve leaf goal caseSplits)
+    withLocalDeclD `a inputType fun a => do
+      let parts ← if scalars.isEmpty then pure #[] else Tactic.Header.tupleComponents a scalars.size
+      mkLambdaFVars #[a] (mkAppN curried parts)
+  let conclusion ← instantiateNext readbackType readbackE
+  let .forallE runtimeName runtimeType _ _ := conclusion | return .error "unexpected statement"
+  let (type, value) ← withLocalDeclD runtimeName runtimeType fun runtime => do
+    let type ← Core.betaReduce (← instantiateNext conclusion runtime)
+    let value := mkAppN theoremE (given ++ #[typedE, hscopedE, readbackE, runtime])
+    return (← mkForallFVars #[runtime] type, ← mkLambdaFVars #[runtime] value)
+  return .ok { type, value, scope }
+
+/-- A refinement of the module route, `ModuleCallRefines program P function declaration code`,
+whose declarations `P` are `members.map Closing.Input.declaration` for a list literal of members
+(`Closing.Input`s, the input of `f` first). -/
+structure ModuleRefinement where
+  /-- The program. -/
+  program : Expr
+  /-- The declarations `P` of the module. -/
+  declarations : Expr
+  /-- The Clight function. -/
+  function : Expr
+  /-- The declaration of `f`. -/
+  declaration : Expr
+  /-- The body of the declaration. -/
+  code : Expr
+  /-- The list literal of the members. -/
+  membersList : Expr
+  /-- The members, in order. -/
+  members : List Expr
+  /-- The first member, the input of `f`. -/
+  first : Expr
+  /-- The predicate of the results of `ClightCallRun` in the refinement. -/
+  resultTyped : Expr
+
+/-- The parts of the refinement `refinesE` of the module route (`ModuleRefinement`), or why it is
+not one. -/
+def ModuleRefinement.of? (refinesE : Expr) : MetaM (Except String ModuleRefinement) := do
+  let refinesType ← inferType refinesE
+  unless refinesType.isAppOfArity ``ModuleCallRefines 5 do
+    return .error "the refinement is not a `ModuleCallRefines`"
+  let #[programE, declarationsE, functionE, declarationE, codeE] := refinesType.getAppArgs
+    | return .error "unexpected refinement"
+  unless declarationsE.isAppOfArity ``List.map 4 do
+    return .error "the declarations of the module are not the declarations of its members"
+  let membersE := declarationsE.appArg!
+  let some (_, members) := membersE.listLit? | return .error "the members are not a list literal"
+  let some first := members.head? | return .error "the module has no member"
+  -- `ModuleCallRefines` unfolds to `ModuleCallRefinesAt` at the dispatcher, and that to a `∀`
+  let unfolded ← whnfD refinesType
+  unless unfolded.isForall do return .error "unexpected refinement"
+  let resultTyped? ← forallTelescope unfolded fun _ body => pure body.getAppArgs[4]?
+  let some resultTypedE := resultTyped? | return .error "unexpected refinement"
+  if resultTypedE.hasFVar then return .error "unexpected refinement"
+  return .ok ⟨programE, declarationsE, functionE, declarationE, codeE, membersE, members, first,
+    resultTypedE⟩
+
+/-- The C names of the members of a module refinement. -/
+def ModuleRefinement.names (module : ModuleRefinement) : List Expr :=
+  module.members.map fun member =>
+    mkApp (mkConst ``EmitC.Surface.FunctionDefinition.name)
+      (mkApp (mkConst ``Closing.Input.definition) member)
+
+/-- The proof `declaration ∈ P` of a module refinement: the declaration of its first member. -/
+def ModuleRefinement.memProof (module : ModuleRefinement) : MetaM Expr := do
+  let memInputs ← mkAppOptM ``List.mem_cons_self
+    #[mkConst ``Closing.Input, module.first, module.membersList.appArg!]
+  mkAppOptM ``List.mem_map_of_mem
+    #[none, none, none, none, mkConst ``Closing.Input.declaration, memInputs]
+
+/-- A proof of `domain`, the premise `NamedFunctions program names function` of level 3, at the
+first name of the list literal `namesE`, whose definition the kernel checks to be `function`. -/
+def firstNamedFunction? (namesE domain : Expr) : MetaM (Except String Expr) := do
+  let .app (.app (.const ``Exists [level]) nameType) named ← whnfD domain
+    | return .error "unexpected statement"
+  let some (_, firstName :: _) := namesE.listLit? | return .error "unexpected names"
+  let conjunction := (mkApp named firstName).headBeta
+  let memName ← mkAppOptM ``List.mem_cons_self #[mkConst ``String, firstName, namesE.appArg!]
+  return .ok <| mkApp4 (mkConst ``Exists.intro [level]) nameType named firstName
+    (mkApp4 (mkConst ``And.intro) conjunction.appFn!.appArg! conjunction.appArg! memName
+      (← reflLeaf conjunction.appArg!))
+
+/-- The first list of C names of `candidates` (quoted) for which the kernel accepts
+`Source.Claim.namesClosedCheck program externals names = true` at the program `programE` and the
+external names `externalsE`, quoted as a list, with the proof of that equation (an auxiliary
+lemma, one kernel evaluation per candidate tried); `none` when the kernel accepts none. -/
+def namesClosedProof? (programE externalsE : Expr) (candidates : List (List Expr)) :
+    MetaM (Option (Expr × Expr)) := do
+  let trueEq := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
+  for names in candidates do
+    let namesE ← mkListLit (mkConst ``String) names
+    let checkType ← mkEq
+      (mkAppN (mkConst ``Source.Claim.namesClosedCheck) #[programE, externalsE, namesE])
+      (mkConst ``Bool.true)
+    let checked? ← try
+        some <$> withOptions (Elab.async.set · false) (mkAuxLemma [] checkType trueEq)
+      catch _ => pure none
+    if let some checkName := checked? then
+      return some (namesE, mkConst checkName)
+  return none
+
+/-- The C names whose definitions the closure of a module refinement takes, quoted as a list, with
+the proof of `Source.Claim.namesClosedCheck program externals names = true` at the external names
+`externalsE`: the C names of the members (`ModuleRefinement.names`) by `Eq.refl` when
+`headerSymbols` is empty; else the members alone, then the members with the C names
+`headerSymbols` of the functions of `lean.h` with a header row that the bodies of the C file call
+(`Calls.lineHeaders`, such as `lean_uint16_sub`), the first that the kernel accepts
+(`namesClosedProof?`); `none` when it accepts neither. -/
+def ModuleRefinement.closedNames? (module : ModuleRefinement) (externalsE : Expr)
+    (headerSymbols : List String) : MetaM (Option (Expr × Expr)) := do
+  if headerSymbols.isEmpty then
+    let trueEq := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
+    return some (← mkListLit (mkConst ``String) module.names, trueEq)
+  namesClosedProof? module.program externalsE
+    [module.names, module.names ++ headerSymbols.map mkStrLit]
+
+/-- The encoding (`Source.Claim.Encoding`) of a result type read from the final memory, and the
+depth at which `Source.Claim.Image.read?` reads its image: `Bool`, `UInt8`, `UInt16`, `UInt32`,
+`Char` and `Nat` as tagged values (depth 1), and `Option` and products of such types as
+constructor objects (one more than their deepest field); `none` for any other type. -/
+partial def resultEncoding? (type : Expr) : Option (Expr × Nat) :=
+  match type.consumeMData with
+  | .const ``Bool [] => some (mkConst ``Source.Claim.Encoding.bool, 1)
+  | .const ``UInt8 [] => some (mkConst ``Source.Claim.Encoding.uint8, 1)
+  | .const ``UInt16 [] => some (mkConst ``Source.Claim.Encoding.uint16, 1)
+  | .const ``UInt32 [] => some (mkConst ``Source.Claim.Encoding.uint32, 1)
+  | .const ``Char [] => some (mkConst ``Source.Claim.Encoding.char, 1)
+  | .const ``Nat [] => some (mkConst ``Source.Claim.Encoding.nat, 1)
+  | .app (.const ``Option _) inner => do
+    let (encoding, depth) ← resultEncoding? inner
+    return (mkApp2 (mkConst ``Source.Claim.Encoding.option) inner encoding, depth + 1)
+  | .app (.app (.const ``Prod _) first) second => do
+    let (left, depth) ← resultEncoding? first
+    let (right, depth') ← resultEncoding? second
+    return (mkApp4 (mkConst ``Source.Claim.Encoding.prod) first second left right,
+      max depth depth' + 1)
+  | _ => none
+
+/--
+The statement, proof and scope (`EndToEnd.dispatcher`, scalar arguments, a constructor read from
+the final memory) of `f.codegen.total` through the module route
+(`Source.Claim.totalCorrect_of_moduleCallRefines_image_scalars`) for `f` with the parameter
+signature `signature`, whose result type is an `Option` or a product with the encoding
+`encodingE` read at the depth `depth` (`resultEncoding?`), from the refinement `module` of the
+module route (`refinesE`), or why there is none. The statement is over `clightMemorySystem` (the
+outcome is the returned value and the final memory) in the runtime interface `dispatcher program`
+only, with the outputs `MemRep.image dispatcherIds encodingE`. The C functions of the members,
+with `lean_box` if the members alone are not closed, and then also with the functions of `lean.h`
+with a header row `headerSymbols` that the C file calls (`namesClosedProof?`), are closed under
+calls into themselves and
+into the payloads `lean_alloc_ctor` and `lean_ctor_set` of the generated runtime, and
+`lean_box_uint32` if they are not closed without it and the program defines it as the boxing of
+a `uint32` (`externalCallsClosed_of_names` from `namesClosedCheck`, which the kernel checks once
+for each candidate list, `payloadExternals_of_namedFundefs` and
+`payloadExternals_cons_boxUInt32`); the bodies of the module have lexically
+scoped join points (`bodiesScopedCheck`) and the scalars of the arguments are fixed by the casts
+to the C parameter types (`argumentsCasted_of_entryCheck`), each by one kernel evaluation; the
+readback equation, that the image (`Image.read?`) of the result of the declaration under the
+closed calls of the module in its final state is the image of `f a`, is proved on each
+constructor of the `Bool` and enumeration parameters by `Eq.refl` at the fuel of the number of
+members and the depth `depth`.
+-/
+def moduleObjectTotalTheorem? (signature : ParameterSignature) (encodingE : Expr) (depth : Nat)
+    (refinesE : Expr) (module : ModuleRefinement)
+    (generated? : Option (Expr × Expr × Expr) := none) (headerSymbols : List String := []) :
+    Elab.TermElabM (Except String TotalStatement) := do
+  let splits := signature.scalars.toList.filterMap LeanScalar.cases?
+  let leaves : Nat := splits.foldl (fun n (_, constructors) => n * constructors.length) 1
+  unless leaves ≤ 64 do
+    return .error s!"the readback equation has {leaves} cases (more than 64)"
+  let programE := module.program
+  let idsE := mkConst ``dispatcherIds
+  let runtimeE := match generated? with
+    | some (baseE, _) =>
+      mkApp3 (mkConst ``CompCert.V318.Concrete.Runtime.GeneratedRuntime) baseE programE idsE
+    | none => mkApp (mkConst ``dispatcher) programE
+  let trueEq := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let stringType := mkConst ``String
+  -- body
+  let bodyHead := match generated? with
+    | some (_, _, refinesAtE) => mkAppN (mkConst ``Source.Claim.ClosedBody.ofModuleCallRefinesAt)
+      #[programE, runtimeE, idsE, module.declarations, module.function, module.declaration,
+        module.code, refinesAtE]
+    | none => mkAppN (mkConst ``Source.Claim.ClosedBody.ofModuleCallRefines)
+      #[programE, module.declarations, module.function, module.declaration, module.code, refinesE]
+  let bodyHead := mkApp bodyHead (← module.memProof)
+  let .forallE _ valueDomain _ _ ← whnfR (← inferType bodyHead)
+    | return .error "unexpected statement"
+  let bodyE := mkApp2 bodyHead (← reflLeaf valueDomain)
+    (mkApp2 (mkConst ``Source.Claim.joinsScoped_of_bodiesScopedCheck) module.declarations trueEq)
+  -- closed: the C names of the members, then with `lean_box`; the externals `lean_alloc_ctor`
+  -- and `lean_ctor_set`, then with `lean_box_uint32` when the program defines it as the boxing
+  -- of a `uint32` (one kernel check of its definition)
+  let baseExternalsE ← mkListLit stringType [mkStrLit "lean_alloc_ctor", mkStrLit "lean_ctor_set"]
+  let boxHead := mkApp2 (mkConst ``Source.Claim.payloadExternals_cons_boxUInt32) programE
+    baseExternalsE
+  let .forallE _ boxDomain _ _ ← whnfR (← inferType boxHead)
+    | return .error "unexpected statement"
+  let extras := [[], [mkStrLit "lean_box"]]
+  let candidates := extras.map (module.names ++ ·) ++
+    if headerSymbols.isEmpty then [] else
+      extras.map (module.names ++ · ++ headerSymbols.map mkStrLit)
+  let mut closure? : Option (Expr × Expr × Expr × Option Expr) := none
+  for boxed in [false, true] do
+    let mut boxProof? : Option Expr := none
+    if boxed then
+      boxProof? ← try
+          some <$> mkConst <$> withOptions (Elab.async.set · false)
+            (mkAuxLemma [] boxDomain (← reflLeaf boxDomain))
+        catch _ => pure none
+      if boxProof?.isNone then break
+    let externalsE ← if boxed then mkAppM ``List.cons #[mkStrLit "lean_box_uint32", baseExternalsE]
+      else pure baseExternalsE
+    if let some (namesE, checkE) ← namesClosedProof? programE externalsE candidates then
+      closure? := some (externalsE, namesE, checkE, boxProof?)
+      break
+  let some (externalsE, namesE, checkE, boxProof?) := closure?
+    | return .error "the C functions of the module, with or without `lean_box` and the \
+        header-table functions they call, are not closed under calls into themselves, \
+        `lean_alloc_ctor`, `lean_ctor_set` and `lean_box_uint32`"
+  let payloadHead := mkApp (mkConst ``Source.Claim.payloadExternals_of_namedFundefs) programE
+  let .forallE _ allocDomain allocBody _ ← whnfR (← inferType payloadHead)
+    | return .error "unexpected statement"
+  let allocE ← reflLeaf allocDomain
+  let .forallE _ setDomain _ _ ← whnfR (allocBody.instantiate1 allocE)
+    | return .error "unexpected statement"
+  let baseExternalE := mkApp2 payloadHead allocE (← reflLeaf setDomain)
+  let externalE := match boxProof? with
+    | some boxProof => mkApp2 boxHead boxProof baseExternalE
+    | none => baseExternalE
+  let certificateE := mkApp (mkConst ``Closing.Input.programCertificate) module.first
+  let namesNodupE ← mkAppOptM ``EmitC.Program.Certificate.definitionNamesNodup
+    #[none, none, none, none, none, none, none, none, certificateE]
+  let closedE := mkAppN (mkConst ``Source.Claim.externalCallsClosed_of_names)
+    #[programE, runtimeE, mkConst ``CompCert.V318.Concrete.Runtime.GeneratedRuntime.Payload,
+      externalsE, namesE, namesNodupE, checkE, externalE]
+  let closedArgs := (← inferType closedE).getAppArgs
+  unless closedArgs.size ≥ 3 do return .error "unexpected closure"
+  let functionsE := closedArgs[closedArgs.size - 3]!
+  let calleeE := closedArgs[closedArgs.size - 1]!
+  -- hfunction: the first name
+  let hfunctionDomain := mkApp functionsE module.function
+  let hfunctionE ← match ← firstNamedFunction? namesE hfunctionDomain with
+    | .error reason => return .error reason
+    | .ok proof => pure proof
+  -- typed
+  let typesEq (a : Expr) : MetaM (Expr × Expr) := do
+    let arguments := (mkApp signature.enc a).headBeta
+    let left ← mkAppM ``List.map #[mkConst ``LeanCodegen.Runtime.Scalar.impureType, arguments]
+    return (arguments, mkApp2 (mkConst ``Eq.refl [1]) (← inferType left) left)
+  let typedE ← withLocalDeclD `a signature.inputType fun a => do
+    mkLambdaFVars #[a] (← typesEq a).2
+  let tail := #[bodyE, functionsE, calleeE, closedE, hfunctionE, signature.enc, encodingE,
+    signature.fn, typedE]
+  let (theoremE, given) := match generated? with
+    | some (baseE, excludesE, _) =>
+      (mkConst ``Source.Claim.totalCorrect_of_generatedRuntime_image_scalars,
+        #[signature.inputType, signature.resultType, baseE, excludesE, programE, idsE,
+          module.declarations, module.declaration, module.code, module.function] ++ tail)
+    | none => (mkConst ``Source.Claim.totalCorrect_of_moduleCallRefines_image_scalars,
+        #[signature.inputType, signature.resultType, programE, module.declarations,
+          module.declaration, module.code, module.function] ++ tail)
+  let castedStep ← Meta.instantiateForall (← inferType theoremE) given
+  -- casted
+  let .forallE _ castedDomain _ _ := castedStep | return .error "unexpected statement"
+  let castedE ← forallBoundedTelescope castedDomain (some 2) fun xs _ => do
+    let #[a, memory] := xs | throwError "unexpected statement"
+    let (arguments, typesE) ← typesEq a
+    mkLambdaFVars xs (mkAppN (mkConst ``Source.Claim.argumentsCasted_of_entryCheck)
+      #[module.first, trueEq, programE, runtimeE, memory, arguments, typesE])
+  let readbackStep ← instantiateNext castedStep castedE
+  -- readback
+  let .forallE _ readbackDomain _ _ := readbackStep | return .error "unexpected statement"
+  let .forallE _ _ readbackBody _ := readbackDomain | return .error "unexpected statement"
+  let fuel := mkNatLit module.members.length
+  let depthE := mkNatLit depth
+  let leaf (goal : Expr) : MetaM Expr := do
+    let .app (.app (.const ``Exists [level]) natType) body ← whnfR goal
+      | throwError "not an existential: {goal}"
+    let inner := (mkApp body fuel).headBeta
+    let .app (.app (.const ``Exists [level']) natType') body' ← whnfR inner
+      | throwError "not an existential: {inner}"
+    let proof := mkApp4 (mkConst ``Exists.intro [level']) natType' body' depthE
+      (← reflLeaf (mkApp body' depthE).headBeta)
+    return mkApp4 (mkConst ``Exists.intro [level]) natType body fuel proof
+  let scalars := signature.scalars
+  let binders := (List.range scalars.size).zip (scalars.toList.map LeanScalar.leanType) |>.map
+    fun (i, type) => (Name.mkSimple s!"x{i}", fun _ => pure type)
+  let readbackE ← withLocalDeclsD binders.toArray fun ys => do
+    let goal ← Core.betaReduce (readbackBody.instantiate1 (← tupleOf ys.toList))
+    let caseSplits := (ys.toList.zip scalars.toList).filterMap fun (y, scalar) =>
+      scalar.cases?.map fun (casesOn, constructors) => (y, casesOn, constructors)
+    let curried ← mkLambdaFVars ys (← casesProve leaf goal caseSplits)
+    withLocalDeclD `a signature.inputType fun a => do
+      let parts ← if scalars.isEmpty then pure #[] else Tactic.Header.tupleComponents a scalars.size
+      mkLambdaFVars #[a] (mkAppN curried parts)
+  let type ← Core.betaReduce (← instantiateNext readbackStep readbackE)
+  let value := mkAppN theoremE (given ++ #[castedE, readbackE])
+  let inputs : List TotalRepresentation := scalars.toList.map fun _ => .scalar
+  match generated? with
+  | some (baseE, excludesE, _) =>
+    let statement ← mkForallFVars #[baseE, excludesE] type
+    let proof ← mkLambdaFVars #[baseE, excludesE] value
+    return .ok ⟨statement, proof, { runtime := .generatedRuntime, inputs, output := .constructor }⟩
+  | none =>
+    return .ok { type, value, scope := { runtime := .dispatcher, inputs, output := .constructor } }
+
+/--
+The statement, proof and scope (`EndToEnd.dispatcher` or `GeneratedRuntime`, scalar arguments and
+result) of `f.codegen.total` through the module route (`Source.Claim.totalCorrect_of_closedBody`)
+for `f` with the impure parameters `parameters`, from the refinement `refinesE` of the module
+route, whose statement is `ModuleCallRefines program P function declaration code` over the
+declarations `P` of a list literal of members (`Closing.Input`s, the input of `f` first), or why
+there is none. Without `generated?` the runtime interface is `dispatcher program` and the
+projection identifiers `dispatcherIds`, those of `ModuleCallRefines`, and the statement is about
+that runtime interface only. With `generated? = some (base, excludes, refinesAt)`, where
+`refinesAt` is the refinement of the module route at `GeneratedRuntime base program dispatcherIds`
+(`ModuleCallRefinesAt`) for the local `base`, the statement is about that runtime interface for
+every `base` (the scope `TotalRuntime.generatedRuntime`; `excludes` is used by a result read from
+the final memory, `moduleObjectTotalTheorem?`). The C functions of the members, with the
+functions of `lean.h` with a header row `headerSymbols` that the C file calls when the members
+alone are not closed (`ModuleRefinement.closedNames?`), are closed under calls into themselves
+with no external function (`externalCallsClosed_of_names` from `namesClosedCheck`), the bodies of
+`P` have lexically scoped join points (`bodiesScopedCheck`) and the scalars of the arguments are
+fixed by the casts to the C parameter types (`argumentsCasted_of_entryCheck`), each by one kernel
+evaluation; the readback equation is proved on each constructor of the `Bool` and enumeration
+parameters by `Eq.refl` at the fuel of the number of members. A signature with a small `Int`
+parameter has none (`LeanScalar.intParameter?`).
+-/
+def moduleTotalTheorem? (f : Name) (parameters : List (Param .impure)) (refinesE : Expr)
+    (headerSymbols : List String := []) (generated? : Option (Expr × Expr × Expr) := none) :
+    Elab.TermElabM (Except String TotalStatement) := do
+  if let .ok parameterSignature ← parameterSignature? f parameters then
+    if let some reason := LeanScalar.intParameter? parameterSignature.scalars then
+      return .error reason
+  let signature ← match ← scalarSignature? f parameters with
+    | .error reason =>
+      -- a result of an `Option` or a product type, read from the final memory
+      let .ok parameterSignature ← parameterSignature? f parameters | return .error reason
+      let resultType := parameterSignature.resultType
+      unless resultType.isAppOf ``Option || resultType.isAppOf ``Prod do return .error reason
+      let some (encodingE, depth) := resultEncoding? resultType | return .error reason
+      let module ← match ← ModuleRefinement.of? refinesE with
+        | .error reason => return .error reason
+        | .ok module => pure module
+      return ← moduleObjectTotalTheorem? parameterSignature encodingE depth refinesE module
+        (generated? := generated?) (headerSymbols := headerSymbols)
+    | .ok signature => pure signature
+  let splits := signature.scalars.toList.filterMap LeanScalar.cases?
+  let leaves : Nat := splits.foldl (fun n (_, constructors) => n * constructors.length) 1
+  unless leaves ≤ 64 do
+    return .error s!"the readback equation has {leaves} cases (more than 64)"
+  let module ← match ← ModuleRefinement.of? refinesE with
+    | .error reason => return .error reason
+    | .ok module => pure module
+  let programE := module.program
+  let declarationsE := module.declarations
+  let functionE := module.function
+  let declarationE := module.declaration
+  let codeE := module.code
+  let members := module.members
+  let first := module.first
+  let resultTypedE := module.resultTyped
+  -- in `GeneratedRuntime base program dispatcherIds` from the refinement there, or else in
+  -- `dispatcher program` from `refinesE`
+  let (runtimeE, refinesAtE) := match generated? with
+    | some (baseE, _, refinesAtE) =>
+      (mkApp3 (mkConst ``CompCert.V318.Concrete.Runtime.GeneratedRuntime) baseE programE
+        (mkConst ``dispatcherIds), refinesAtE)
+    | none => (mkApp (mkConst ``dispatcher) programE, refinesE)
+  let trueEq := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let theoremE := mkConst ``Source.Claim.totalCorrect_of_closedBody
+  let head := #[signature.inputType, signature.resultType, programE, runtimeE,
+    mkConst ``dispatcherIds, declarationsE, declarationE, codeE, functionE, resultTypedE]
+  let refinesStep ← Meta.instantiateForall (← inferType theoremE) head
+  -- mem
+  let memE ← module.memProof
+  let valueStep ← instantiateNext (← instantiateNext refinesStep refinesAtE) memE
+  -- value
+  let .forallE _ valueDomain _ _ := valueStep | return .error "unexpected statement"
+  let valueE ← reflLeaf valueDomain
+  let closedStep ← instantiateNext valueStep valueE
+  -- closed: the C names of the members, with the header-table functions they call when the
+  -- members alone are not closed, with no external function
+  let stringType := mkConst ``String
+  let nilE := mkApp (mkConst ``List.nil [0]) stringType
+  let some (namesE, checkE) ← module.closedNames? nilE headerSymbols
+    | return .error "the C functions of the module, with or without the header-table functions \
+        they call, are not closed under calls into themselves"
+  let certificateE := mkApp (mkConst ``Closing.Input.programCertificate) first
+  let namesNodupE ← mkAppOptM ``EmitC.Program.Certificate.definitionNamesNodup
+    #[none, none, none, none, none, none, none, none, certificateE]
+  let noneE := Expr.lam `external (mkConst ``CompCert.V318.Clight.ExternalFunction)
+    (mkConst ``False) .default
+  let closedHead := mkAppN (mkConst ``Source.Claim.externalCallsClosed_of_names)
+    #[programE, runtimeE, noneE, nilE, namesE, namesNodupE, checkE]
+  let .forallE _ externalDomain _ _ ← whnfR (← inferType closedHead)
+    | return .error "unexpected statement"
+  let externalE ← elabProof (← `(fun _ member => (List.not_mem_nil member).elim)) externalDomain
+  let closedE := mkApp closedHead externalE
+  let closedArgs := (← inferType closedE).getAppArgs
+  unless closedArgs.size ≥ 3 do return .error "unexpected closure"
+  let functionsE := closedArgs[closedArgs.size - 3]!
+  let functionalStep ← instantiateNext (← Meta.instantiateForall closedStep
+    #[functionsE, closedArgs[closedArgs.size - 2]!, closedArgs[closedArgs.size - 1]!]) closedE
+  -- functional
+  let .forallE _ functionalDomain _ _ := functionalStep | return .error "unexpected statement"
+  let functionalE ← elabProof (← `(fun outside => outside.elim)) functionalDomain
+  let hfunctionStep ← instantiateNext functionalStep functionalE
+  -- hfunction: the first name
+  let .forallE _ hfunctionDomain _ _ := hfunctionStep | return .error "unexpected statement"
+  let hfunctionE ← match ← firstNamedFunction? namesE hfunctionDomain with
+    | .error reason => return .error reason
+    | .ok proof => pure proof
+  let scopedStep ← instantiateNext hfunctionStep hfunctionE
+  -- joinsScoped
+  let scopedE := mkApp2 (mkConst ``Source.Claim.joinsScoped_of_bodiesScopedCheck) declarationsE
+    trueEq
+  let typedStep ← Meta.instantiateForall (← instantiateNext scopedStep scopedE)
+    #[signature.enc, signature.res, ← signature.result.injective, signature.fn]
+  -- typed
+  let paramsE := mkApp (mkConst ``Closing.Input.parameters) first
+  let typesEq (a : Expr) : MetaM (Expr × Expr) := do
+    let arguments := (mkApp signature.enc a).headBeta
+    let left ← mkAppM ``List.map #[mkConst ``LeanCodegen.Runtime.Scalar.impureType, arguments]
+    return (arguments, mkApp2 (mkConst ``Eq.refl [1]) (← inferType left) left)
+  let typedE ← withLocalDeclD `a signature.inputType fun a => do
+    let (arguments, typesE) ← typesEq a
+    mkLambdaFVars #[a] (← mkAppOptM ``parametersTyped_of_scalars #[paramsE, arguments, typesE])
+  let castedStep ← instantiateNext typedStep typedE
+  -- casted
+  let .forallE _ castedDomain _ _ := castedStep | return .error "unexpected statement"
+  let castedE ← forallBoundedTelescope castedDomain (some 2) fun xs _ => do
+    let #[a, memory] := xs | throwError "unexpected statement"
+    let (arguments, typesE) ← typesEq a
+    mkLambdaFVars xs (mkAppN (mkConst ``Source.Claim.argumentsCasted_of_entryCheck)
+      #[first, trueEq, programE, runtimeE, memory, arguments, typesE])
+  let readbackStep ← instantiateNext castedStep castedE
+  -- readback
+  let .forallE _ readbackDomain _ _ := readbackStep | return .error "unexpected statement"
+  let .forallE _ _ readbackBody _ := readbackDomain | return .error "unexpected statement"
+  let fuel := mkNatLit members.length
+  let leaf (goal : Expr) : MetaM Expr := do
+    let .app (.app (.const ``Exists [level]) natType) body ← whnfR goal
+      | throwError "not an existential: {goal}"
+    return mkApp4 (mkConst ``Exists.intro [level]) natType body fuel
+      (← reflLeaf (mkApp body fuel).headBeta)
+  let scalars := signature.scalars
+  let binders := (List.range scalars.size).zip (scalars.toList.map LeanScalar.leanType) |>.map
+    fun (i, type) => (Name.mkSimple s!"x{i}", fun _ => pure type)
+  let readbackE ← withLocalDeclsD binders.toArray fun ys => do
+    let goal ← Core.betaReduce (readbackBody.instantiate1 (← tupleOf ys.toList))
+    let caseSplits := (ys.toList.zip scalars.toList).filterMap fun (y, scalar) =>
+      scalar.cases?.map fun (casesOn, constructors) => (y, casesOn, constructors)
+    let curried ← mkLambdaFVars ys (← casesProve leaf goal caseSplits)
+    withLocalDeclD `a signature.inputType fun a => do
+      let parts ← if scalars.isEmpty then pure #[] else Tactic.Header.tupleComponents a scalars.size
+      mkLambdaFVars #[a] (mkAppN curried parts)
+  let type ← Core.betaReduce (← instantiateNext readbackStep readbackE)
+  let value := mkAppN theoremE (head ++ #[refinesAtE, memE, valueE, functionsE,
+    closedArgs[closedArgs.size - 2]!, closedArgs[closedArgs.size - 1]!, closedE, functionalE,
+    hfunctionE, scopedE, signature.enc, signature.res, ← signature.result.injective, signature.fn,
+    typedE, castedE, readbackE])
+  match generated? with
+  | some (baseE, _, _) =>
+    -- no external function: for every `base`, without `GeneratedRuntime.ExcludesOn base`
+    return .ok ⟨← mkForallFVars #[baseE] type, ← mkLambdaFVars #[baseE] value,
+      signature.scope .generatedRuntime⟩
+  | none => return .ok { type, value, scope := signature.scope .dispatcher }
+where
+  /-- The elaboration of `term` at the type `type`, with no metavariable left. -/
+  elabProof (term : Syntax.Term) (type : Expr) : Elab.TermElabM Expr := do
+    let proof ← Elab.Term.elabTermEnsuringType term type
+    Elab.Term.synthesizeSyntheticMVarsNoPostponing
+    let proof ← instantiateMVars proof
+    if proof.hasExprMVar then throwError "the proof of {type} has metavariables"
+    return proof
+
+/-- The docstring of a statement `f.codegen.total` of the module route (`moduleTotalTheorem?`) with
+the scope `scope`, in the namespace `ns` of the certificate of `f`, from the module refinement
+`refinesName`: a scalar result (`Source.Claim.totalCorrect_of_closedBody`) or a constructor read
+from the final memory (`Source.Claim.totalCorrect_of_moduleCallRefines_image_scalars`, or
+`Source.Claim.totalCorrect_of_generatedRuntime_image_scalars` in every generated runtime); in the
+runtime interface `EndToEnd.dispatcher` only, or in every generated runtime
+(`TotalRuntime.generatedRuntime`). -/
+def moduleTotalDoc (f ns refinesName : Name) (scope : TotalScope) : String :=
+  let program := ns ++ `program
+  let constructor := scope.output == .constructor
+  let (runtimeText, interface, source, objectTheorem) := match scope.runtime with
+    | .generatedRuntime =>
+      let bases := if constructor then "every `base` without a transition for a payload \
+          external function (`GeneratedRuntime.ExcludesOn base`)" else "every `base`"
+      (s!"in the runtime interface `GeneratedRuntime base {program} EndToEnd.dispatcherIds` for \
+        {bases} (`EndToEnd.dispatcher {program}` is the one over the empty interface)",
+        s!"GeneratedRuntime base {program} EndToEnd.dispatcherIds",
+        s!"the refinement of the module route in that runtime interface, from the body \
+        validations of the members checked again there \
+        (`Concrete.Runtime.BodyProfile.generatedRuntime`, `Closing.moduleCallRefines_linked_at`; \
+        `{refinesName}` is the one at `EndToEnd.dispatcher {program}`)",
+        "Source.Claim.totalCorrect_of_generatedRuntime_image_scalars")
+    | _ => (s!"in the runtime interface `EndToEnd.dispatcher {program}` only",
+        s!"EndToEnd.dispatcher {program}", s!"the module refinement `{refinesName}`",
+        "Source.Claim.totalCorrect_of_moduleCallRefines_image_scalars")
+  if constructor then
+    s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over \
+      `Source.Claim.clightMemorySystem`, whose outcome is the returned value and the final \
+      memory) {runtimeText}: every execution of `clightMemorySystem {program} ({interface}) \
+      {ns ++ `function}` from a call on the Clight values of the scalars of the arguments `a` of \
+      `{f}` (`Tactic.Codegen.LeanScalar.encode`) with a call continuation, from every memory, \
+      ends, and every outcome at which it ends holds the image of `{f}` on `a` in its final \
+      memory (`Source.Claim.MemRep.image`): a pointer to a constructor block with its tag and \
+      fields, or `lean_box(n)`. From {source}, the closure of the C functions of the module \
+      (with the functions of `lean.h` with a header row that they call, when they are not \
+      closed without them) under calls into themselves, `lean_alloc_ctor`, `lean_ctor_set` and, \
+      if they box a `UInt32` or a `Char`, `lean_box_uint32`, and the readback equation of the \
+      declaration under the closed calls of the module (`{objectTheorem}`)."
+  else
+    s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over \
+      `Source.Claim.clightSystem`) {runtimeText}: every execution of \
+      `clightSystem {program} ({interface}) {ns ++ `function}` from a call on the Clight values \
+      of the scalars of the arguments `a` of `{f}` (`Tactic.Codegen.LeanScalar.encode`) with a \
+      call continuation, from every memory, ends, and every outcome at which it ends is the \
+      Clight value of the scalar of `{f}` on `a`. From {source}, the closure of the C functions \
+      of the module (with the functions of `lean.h` with a header row that they call, when they \
+      are not closed without them) under calls into themselves and the readback equation of the \
+      declaration under the closed calls of the module (`Source.Claim.totalCorrect_of_closedBody`)."
+
+/-- A proof of `∀ b b' : type, b = b'` for a type `type : Type` with one element, or `none` when
+it is not found: `type` is an inductive type without indices with one constructor, and the proof
+is `rfl`, or `cases` on the first element and `rfl` (by the definitional equality of the elements
+of a structure without fields, of proofs and the eta rule of structures). A type with several
+elements, such as a structure with a field of type `Prop`, has none. -/
+def singleValued? (type : Expr) : Elab.TermElabM (Option Expr) := do
+  unless ← isDefEq (← inferType type) (mkSort Level.one) do return none
+  let .const typeName _ := (← whnfD type).getAppFn | return none
+  let .inductInfo info ← getConstInfo typeName | return none
+  unless info.ctors.length == 1 && info.numIndices == 0 do return none
+  let goal ← withLocalDeclD `b type fun b => withLocalDeclD `b' type fun b' => do
+    mkForallFVars #[b, b'] (← mkEq b b')
+  let saved ← saveState
+  try
+    let proof ← Elab.Term.withoutErrToSorry do
+      let proof ← Elab.Term.elabTermEnsuringType
+        (← `(by intro b b'; first | exact rfl | (cases b; exact rfl))) goal
+      Elab.Term.synthesizeSyntheticMVarsNoPostponing
+      instantiateMVars proof
+    if proof.hasExprMVar || proof.hasSorry then
+      saved.restore
+      return none
+    return some proof
+  catch _ =>
+    saved.restore
+    return none
+
+/--
+The statement, proof and scope (`EndToEnd.dispatcher`, scalar arguments, and the result
+`lean_box(0)` of a type with one value or a constructor read from the final memory) of
+`f.codegen.total` through the callee route for `f` with the impure parameters `parameters`, from
+the refinement `refinesE : EndToEnd.CallRefines programE functionE declarationE codeE` of the
+callee route of the input `inputE`, when the result type of `f` has one element
+(`singleValued?`), or else is an `Option` or a product with an encoding read from the final memory
+(`resultEncoding?`); `none` when `f` has no parameter signature (`parameterSignature?`), a small
+`Int` parameter (`LeanScalar.intParameter?`) or a result type that is neither, or why there is
+none (the reason starts with the kind of the result). The
+refinement is that of the module route of the one member `inputE` (`EndToEnd.CallRefines` is
+`EndToEnd.ModuleCallRefines` at it by definition), and the statement is that of
+`moduleObjectTotalTheorem?` with the encoding `Source.Claim.Encoding.single` at the depth 1 (every
+outcome holds `lean_box(0)`, the image of `f a`), or with the encoding and depth of
+`resultEncoding?` (every outcome holds the image of `f a` in its final memory), whose readback
+equation the kernel checks by `Eq.refl`. With `refinesAt?`, which gives for a runtime base
+`base` the refinement of the callee route at `GeneratedRuntime base program dispatcherIds`
+(`ModuleCallRefinesAt`), the statement is that of `moduleObjectTotalTheorem?` in that runtime
+interface for every `base` with `GeneratedRuntime.ExcludesOn base` (the scope
+`TotalRuntime.generatedRuntime`).
+-/
+def calleeTotalTheorem? (f : Name) (parameters : List (Param .impure))
+    (programE functionE declarationE codeE inputE refinesE : Expr)
+    (refinesAt? : Option (Expr → MetaM Expr) := none) :
+    Elab.TermElabM (Except String (Option TotalStatement)) := do
+  let .ok signature ← parameterSignature? f parameters | return .ok none
+  if (LeanScalar.intParameter? signature.scalars).isSome then return .ok none
+  let resultType := signature.resultType
+  let encoding? ← match ← singleValued? resultType with
+    | some unique => pure <| some (mkApp2 (mkConst ``Source.Claim.Encoding.single) resultType
+        unique, 1, TotalRepresentation.single, "a result with one value")
+    | none =>
+      if resultType.isAppOf ``Option || resultType.isAppOf ``Prod then
+        pure <| (resultEncoding? resultType).map fun (encodingE, depth) =>
+          (encodingE, depth, TotalRepresentation.constructor, "a result read from the final memory")
+      else pure none
+  let some (encodingE, depth, output, kind) := encoding? | return .ok none
+  let membersE ← mkListLit (mkConst ``Closing.Input) [inputE]
+  let declarationsE ← mkAppM ``List.map #[mkConst ``Closing.Input.declaration, membersE]
+  let moduleType := mkAppN (mkConst ``ModuleCallRefines)
+    #[programE, declarationsE, functionE, declarationE, codeE]
+  let moduleRefinesE ← mkExpectedTypeHint refinesE moduleType
+  let module ← match ← ModuleRefinement.of? moduleRefinesE with
+    | .error reason => return .error s!"{kind}: {reason}"
+    | .ok module => pure module
+  let statement ← match refinesAt? with
+    | none => moduleObjectTotalTheorem? signature encodingE depth moduleRefinesE module
+    | some refinesAt =>
+      -- in `GeneratedRuntime base program dispatcherIds` for every `base` with
+      -- `GeneratedRuntime.ExcludesOn base`, from the refinement there
+      withLocalDeclD `base (mkConst ``CompCert.V318.Concrete.Runtime.Interface) fun baseE =>
+        withLocalDeclD `excludes
+            (mkApp (mkConst ``CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesOn) baseE)
+            fun excludesE => do
+          moduleObjectTotalTheorem? signature encodingE depth moduleRefinesE module
+            (some (baseE, excludesE, ← refinesAt baseE))
+  match statement with
+  | .error reason => return .error s!"{kind}: {reason}"
+  | .ok statement =>
+    return .ok (some { statement with scope := { statement.scope with output } })
+
+/-- The docstring of a statement `f.codegen.total` of the callee route (`calleeTotalTheorem?`) with
+the scope `scope`, in the namespace `ns` of the certificate of `f`, from the refinement
+`refinesName`: a result type with one value, or a constructor read from the final memory; in the
+runtime interface `EndToEnd.dispatcher` only, or in every generated runtime
+(`TotalRuntime.generatedRuntime`). -/
+def calleeTotalDoc (f ns refinesName : Name) (scope : TotalScope) : String :=
+  let program := ns ++ `program
+  let (runtimeText, interface, source, theoremName) := match scope.runtime with
+    | .generatedRuntime =>
+      (s!"in the runtime interface `GeneratedRuntime base {program} EndToEnd.dispatcherIds` for \
+        every `base` without a transition for a payload external function \
+        (`GeneratedRuntime.ExcludesOn base`; `EndToEnd.dispatcher {program}` is the one over \
+        the empty interface)", s!"GeneratedRuntime base {program} EndToEnd.dispatcherIds",
+        s!"the refinement of the callee route in that runtime interface, from the body \
+        validation of `{refinesName}` checked again there \
+        (`Concrete.Runtime.BodyProfile.generatedRuntime`, \
+        `Closing.Input.CalleeEntryReady.callRefines_linked_at`; `{refinesName}` is the one at \
+        `EndToEnd.dispatcher {program}`)",
+        "Source.Claim.totalCorrect_of_generatedRuntime_image_scalars")
+    | _ => (s!"in the runtime interface `EndToEnd.dispatcher {program}` only",
+        s!"EndToEnd.dispatcher {program}", s!"the refinement `{refinesName}`",
+        "Source.Claim.totalCorrect_of_moduleCallRefines_image_scalars")
+  if scope.output == .constructor then
+    s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over \
+      `Source.Claim.clightMemorySystem`, whose outcome is the returned value and the final \
+      memory) {runtimeText}: every \
+      execution of `clightMemorySystem {program} ({interface}) \
+      {ns ++ `function}` from a call on the Clight values of the scalars of the arguments `a` of \
+      `{f}` (`Tactic.Codegen.LeanScalar.encode`) with a call continuation, from every memory, \
+      ends, and every outcome at which it ends holds the image of `{f}` on `a` in its final \
+      memory (`Source.Claim.MemRep.image`): a pointer to a constructor block with its tag and \
+      fields, or `lean_box(n)`. From {source}, that of the module route of \
+      the one declaration of `{f}` (`EndToEnd.CallRefines`, by definition), the closure of its C \
+      function, with `lean_box` if it is not closed alone, under calls into themselves, \
+      `lean_alloc_ctor`, `lean_ctor_set` and, if it boxes a `UInt32` or a `Char`, \
+      `lean_box_uint32`, and the readback equation of the declaration \
+      (`{theoremName}`)."
+  else
+  s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over \
+    `Source.Claim.clightMemorySystem`, whose outcome is the returned value and the final \
+    memory) {runtimeText}: every \
+    execution of `clightMemorySystem {program} ({interface}) \
+    {ns ++ `function}` from a call on the Clight values of the scalars of the arguments `a` of \
+    `{f}` (`Tactic.Codegen.LeanScalar.encode`) with a call continuation, from every memory, \
+    ends, and every outcome at which it ends is `lean_box(0)`, the image of `{f}` on `a` in the \
+    type of its result, which has one value (`Source.Claim.Encoding.single`). From \
+    {source}, that of the module route of the one declaration of `{f}` \
+    (`EndToEnd.CallRefines`, by definition), the closure of its C function, with \
+    `lean_box` if it is not closed alone, under calls into themselves, `lean_alloc_ctor` and \
+    `lean_ctor_set`, and the readback equation of the declaration \
+    (`{theoremName}`)."
+
+end LeanCodegen.Tactic.Codegen

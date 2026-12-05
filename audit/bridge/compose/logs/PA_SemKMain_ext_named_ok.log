@@ -1,0 +1,14 @@
+SemKMain.ext_named_ok
+     : forall (p : Clight.program) (id : AST.ident) 
+         (n : String.string) (targs : list Ctypes.type) 
+         (tres : Ctypes.type),
+       SemKMain.ext_named_b p id n targs tres = true ->
+       exists (b : Values.block) (sg : AST.signature),
+         Globalenvs.Genv.find_symbol (Clight.genv_genv (Clight.globalenv p))
+           id =
+         Some b /\
+         Globalenvs.Genv.find_funct_ptr
+           (Clight.genv_genv (Clight.globalenv p)) b =
+         Some
+           (Ctypes.External (AST.EF_external n sg) targs tres AST.cc_default)
+Closed under the global context

@@ -1,0 +1,41 @@
+SatisfiableK.semk_premises_satisfiable
+     : exists E2 : Clight.program,
+         SimplLocals.transf_program ExportWrapOfWrap.prog = Errors.OK E2 /\
+         ListDef.map fst (SemK.ext_table E2 SatisfiableK.pure_h) =
+         (ExportWrapOfWrap._lean_box_uint32
+          :: ExportWrapOfWrap._lean_ctor_set
+             :: ExportWrapOfWrap._lean_ctor_get
+                :: ExportWrapOfWrap._lean_unbox :: nil)%list /\
+         SemKSimpl.simpl_K (SemK.kt_of SatisfiableK.pure_h) /\
+         (forall (ef : AST.external_function) (K : Internalize.contract),
+          SemK.kt_of SatisfiableK.pure_h ef = Some K -> SemKSimpl.k_inject K) /\
+         SimplLocals.transf_program
+           (CallsAdmitted.ext_prog (SemK.ext_table E2 SatisfiableK.pure_h)
+              ExportWrapOfWrap.prog) =
+         Errors.OK
+           (CallsAdmitted.ext_prog (SemK.ext_table E2 SatisfiableK.pure_h) E2) /\
+         SemK.internalized_K Clight.function_entry2
+           (SemK.kt_of SatisfiableK.pure_h)
+           (CallsAdmitted.ext_prog (SemK.ext_table E2 SatisfiableK.pure_h) E2)
+           E2
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Events.inline_assembly_properties :
+  forall (id : String.string) (sg : AST.signature),
+  Events.extcall_properties (Events.inline_assembly_sem id sg) sg
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Events.external_functions_properties :
+  forall (id : String.string) (sg : AST.signature),
+  Events.extcall_properties (Events.external_functions_sem id sg) sg
+Compopts.debug : unit -> bool
+Classical_Prop.classic : forall P : Prop, P \/ ~ P

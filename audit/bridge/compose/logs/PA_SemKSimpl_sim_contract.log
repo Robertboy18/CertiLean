@@ -1,0 +1,33 @@
+SemKSimpl.sim_contract
+     : forall (KT : SemK.ktable) (L : list AST.external_function),
+       (forall (ef : AST.external_function) (K : Internalize.contract),
+        KT ef = Some K -> SemKSimpl.k_inject K) ->
+       forall (p tp : Clight.program) (ef : AST.external_function)
+         (targs : list Ctypes.type) (tres : Ctypes.type)
+         (cc : AST.calling_convention) (vargs : list Values.val)
+         (k : Clight.cont) (m : Memory.Mem.mem) (K : Internalize.contract)
+         (t : Events.trace) (v : Values.val) (m' : Memory.Mem.mem),
+       KT ef = Some K ->
+       K vargs m t v m' ->
+       forall T : Clight.state,
+       SemKSimpl.match_K KT L p
+         (Clight.Callstate (Ctypes.External ef targs tres cc) vargs k m) T ->
+       exists T' : Clight.state,
+         Smallstep.plus (SemK.stepK KT Clight.function_entry2)
+           (Clight.globalenv tp) T t T' /\
+         SemKSimpl.match_K KT L p (Clight.Returnstate v k m') T'
+Axioms:
+ClassicalDedekindReals.sig_not_dec : forall P : Prop, {~ ~ P} + {~ P}
+ClassicalDedekindReals.sig_forall_dec :
+  forall P : nat -> Prop,
+  (forall n : nat, {P n} + {~ P n}) ->
+  {n : nat | ~ P n} + {forall n : nat, P n}
+Events.inline_assembly_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+FunctionalExtensionality.functional_extensionality_dep :
+  forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+  (forall x : A, f x = g x) -> f = g
+Events.external_functions_sem :
+  String.string -> AST.signature -> Events.extcall_sem
+Compopts.debug : unit -> bool
+Classical_Prop.classic : forall P : Prop, P \/ ~ P
