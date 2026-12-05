@@ -86,6 +86,12 @@ a.card:hover { border-color: var(--accent); background: var(--panel); color: var
   padding: 2px 9px; min-width: 64px; text-align: center; }
 .pill.ok { background: var(--accent-soft); color: var(--accent); }
 .pill.open { background: var(--open-soft); color: var(--open); }
+.pill.prog { background: var(--open-soft); color: var(--open); }
+.pill.first { background: var(--accent-soft); color: var(--accent); }
+.roadmap .pill { font-size: 11px; padding: 1px 8px; min-width: 0; vertical-align: 1px; margin: 0 2px; }
+.roadmap li { margin-bottom: 0.55em; }
+.roadmap ol, .roadmap ul { padding-left: 1.4em; }
+.src { font-size: 14.5px; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 14px; margin-top: 2.4em; }
 table.t { border-collapse: collapse; width: 100%; margin: 1em 0 1.5em; font-size: 15px; }
 table.t th, table.t td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
 table.t th { font-size: 13px; color: var(--muted); font-weight: 650; letter-spacing: 0.02em; }
@@ -123,6 +129,9 @@ table.t td.n { font-variant-numeric: tabular-nums; white-space: nowrap; font-wei
 .legend span::before { content: ""; display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--accent); vertical-align: middle; margin-right: 7px; }
 .legend .hyp::before { border-top: 2px dashed var(--open); }
 .legend .grey::before { border-top-color: var(--grey); }
+.legend.boxes span::before { width: 14px; height: 10px; border: 1.5px solid var(--accent); background: var(--accent-soft); border-radius: 3px; }
+.legend.boxes .prog::before { border-color: var(--open); background: var(--open-soft); }
+.legend.boxes .todo::before { border-color: #c9d1d8; background: #fff; }
 .pipeline:has(.c1:hover) .s0 rect, .pipeline:has(.c1:hover) .s1 rect, .pipeline:has(.c1:hover) .s2 rect, .pipeline:has(.c1:hover) .s3 rect { stroke: var(--accent); stroke-width: 2.4; fill: var(--accent-soft); }
 .pipeline:has(.c2:hover) .s3 rect, .pipeline:has(.c2:hover) .s4 rect { stroke: var(--accent); stroke-width: 2.4; fill: var(--accent-soft); }
 .pipeline:has(.c3:hover) .s4 rect { stroke: var(--accent); stroke-width: 2.4; fill: var(--accent-soft); }
