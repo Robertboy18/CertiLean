@@ -10,8 +10,8 @@ import CertiLean.Initial
 /-!
 # One program: `int main(void) { return 42; }`
 
-Witnesses of three premises of `headline` at one program (not the general pipeline): `answer`
-passes `initialCheck` (`answer_initialCheck`), the kernel evaluates its translation to
+Witnesses of two premises of `headline` and of H1 at one program (not the general pipeline):
+`answer` passes `initialCheck` (`answer_initialCheck`), the kernel evaluates its translation to
 CompCert4Lean's Clight (`answer_translate`), and H1 holds at it (`answer_clightAgrees`): every run
 of our Clight semantics from it ends in 42 (`answer_result`, which assumes a run and does not show
 one exists), and CompCert4Lean's Clight semantics runs its translation to 42 at every external-call

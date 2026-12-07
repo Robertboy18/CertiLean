@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import Lean.Elab.Term
 import LeanCodegen.CompCert.V318.Concrete.Value
 import CertiLean.Translate
+import CertiLean.Names
 
 /-!
 # Machine words: LeanCodegen's words are CompCert4Lean's words
@@ -47,12 +48,11 @@ open CompCert4Lean.Lib.Integers
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq
 
 open Lean Elab Term Meta in
-/-- `private% n`: the declaration `n` that an imported module declares `private`. -/
+/-- `private% n`: the private declaration `n` of the one imported module that declares it
+(`CertiLean.privateConst?`); an error when no imported module declares `n` `private`, and an
+error that names the modules when more than one does. -/
 elab "private% " n:ident : term => do
-  let env ← getEnv
-  match env.header.moduleNames.findSome? fun m =>
-      let c := .num (`_private ++ m) 0 ++ n.getId
-      if env.contains c then some c else none with
+  match ← withRef n (CertiLean.privateConst? n.getId) with
   | some c => mkConstWithFreshMVarLevels c
   | none => throwError "no imported private declaration {n.getId}"
 
@@ -78,6 +78,16 @@ theorem val_word (b : BitVec w) : (word b).val = b.toNat := by
   rw [word, val_repr]
   change (intOfZ (zOfInt (b.toNat : Int)) % ((2 ^ w : Nat) : Int)).toNat = _
   rw [intOfZ_zOfInt, ← Int.natCast_emod, Int.toNat_natCast, Nat.mod_eq_of_lt b.isLt]
+
+/-- The unsigned value of the word of a bit vector is the vector's value, at every width. -/
+theorem unsigned_word (b : BitVec w) :
+    WordCore.unsigned (word b) = ZArith.BinInt.Z.of_nat b.toNat := by
+  rw [← zOfInt_intOfZ (WordCore.unsigned _), intOfZ_unsigned, val_word]
+  rfl
+
+/-- `zOfInt` is injective. -/
+theorem zOfInt_injective : Function.Injective zOfInt := fun a b h => by
+  rw [← intOfZ_zOfInt a, ← intOfZ_zOfInt b, h]
 
 /-- Distinct bit vectors have distinct words. -/
 theorem word_injective : Function.Injective (word (w := w)) := fun a b h =>

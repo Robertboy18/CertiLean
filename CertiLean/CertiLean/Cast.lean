@@ -6,12 +6,13 @@ Authors: Robert Joseph George
 
 import CertiLean.Classify
 import CertiLean.Values
+import CertiLean.IEEE.Round
 
 /-!
 # Casts, the usual arithmetic conversions and the operators: ours are CompCert4Lean's
 
 For every value and every pair of types (so for all programs), at every memory whose weak pointer
-validity is ours (`WeakValid`), given `FloatOps`:
+validity is ours (`WeakValid`):
 * `sem_cast_val`: if our cast `Scalar.cast` of `v` from `s` to `t` gives `v'`, then
   CompCert4Lean's `sem_cast` of `val v` from `type s` to `type t` gives `val v'`;
 * `sem_binarith_val`: if our `binaryArithmetic` of an operation gives `r`, then `sem_binarith` gives
@@ -23,10 +24,11 @@ validity is ours (`WeakValid`), given `FloatOps`:
 * `sem_add_val`, `sem_sub_val`: `+` and `-`, pointer cases included (a pointer plus or minus an
   `int` or a `long`, and the difference of two pointers into one block), given also a composite
   environment whose `sizeof` is our size at the translation of every type;
-* `bool_val_val`, `sem_unary_val`: `bool_val` of the translations is our `boolValue`, and
+* `bool_val_val`, `sem_unary_val`: `bool_val` of the translations is our
+  `boolValue`, and
   `sem_unary_operation` of the translations (`!`, `~`, `-` and the absolute value) is the
   translation of our `Scalar.unary`, undefined cases included;
-* `sem_shl_val`, `sem_shr_val` (at every memory and without `FloatOps`): `sem_shl` and `sem_shr`
+* `sem_shl_val`, `sem_shr_val` (at every memory): `sem_shl` and `sem_shr`
   of the translations are the translations of our `<<` and `>>`, for every pair of operands and
   types, so both are undefined at the same operands, among them the amounts not below the width
   of the left operand.
@@ -37,8 +39,10 @@ blocks included), `cmp_ptr_val`, and `sem_cmp_val` (our `compare` is `sem_cmp` a
 comparison `comparison c`, pointer cases included). `sem_binary_val` collects all sixteen binary
 operators: if our `Scalar.binary` gives `r`, then `sem_binary_operation` gives `val r`.
 
-`FloatOps` says that our floating-point conversions, truth values, arithmetic and comparisons are
-CompCert4Lean's. It is not proved here: it is part of the floating-point agreement of H1.
+The floating-point operations are CompCert4Lean's, for every bit pattern and word, by the
+theorems of `CertiLean.IEEE`: truth values, arithmetic, negation, absolute value, comparisons and
+the conversions to integers; and, in `CertiLean.IEEE.Round`, the conversions of `int` and `long` to
+doubles and singles, of doubles to singles and of singles to doubles.
 -/
 
 namespace CertiLean.Cast
@@ -54,7 +58,7 @@ open CompCert4Lean.Flocq.IEEE754.Binary (BinaryNormalizeCertificate)
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq.ZArith.BinInt (Z.of_nat)
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq (zOfInt intOfZ intOfZ_zOfInt)
 open Translate (int32 int64 float single signedness type)
-open Values (val)
+open Values (val comparison)
 open CompCert4Lean.Common.Values.val (Vint Vlong Vfloat Vsingle Vptr)
 
 /-- The value of a boolean is CompCert4Lean's `Vint` of one or zero. -/
@@ -86,9 +90,7 @@ def Valid {M : Type} (ctx : Scalar.Context M) (memory : M)
 /-- The unsigned value of the word of an offset is the offset. -/
 theorem unsigned_offset (o : Offset) :
     Integers.Ptrofs.unsigned (Integers.Ptrofs.repr (Z.of_nat o.toNat)) = zOfInt o.toNat := by
-  rw [← CompCert4Lean.Foundation.Numbers.Rocq.Coq.zOfInt_intOfZ (Integers.Ptrofs.unsigned _)]
-  exact congrArg zOfInt ((Words.intOfZ_unsigned _).trans
-    (congrArg Nat.cast (Words.val_word o.toBitVec)))
+  exact Words.unsigned_word (w := 64) o.toBitVec
 
 /-- `Z.sub` of `zOfInt z` and one is `zOfInt (z - 1)`. -/
 private theorem sub_one (z : Int) :
@@ -106,15 +108,6 @@ theorem Valid.weak {M : Type} {ctx : Scalar.Context M} {memory : M}
   unfold CompCert4Lean.Common.Memory.Mem.weak_valid_pointer
   simp only [unsigned_offset, sub_one, valid]
   rfl
-
-/-- Our six comparisons as CompCert4Lean's, constructor for constructor. -/
-def comparison : Scalar.Comparison → Integers.comparison
-  | .equal => .Ceq
-  | .notEqual => .Cne
-  | .less => .Clt
-  | .lessEqual => .Cle
-  | .greater => .Cgt
-  | .greaterEqual => .Cge
 
 /-- A truth test with the zero comparison `c` is the boolean value of `!c`. -/
 theorem truth (c : Bool) :
@@ -370,50 +363,28 @@ private theorem zle_bool (x y : CompCert4Lean.Foundation.Numbers.Rocq.Coq.Z) :
   | left hl => exact (decide_eq_true (show intOfZ x ≤ intOfZ y from hl)).symm
   | right hg => exact (decide_eq_false (Int.not_le.mpr (show intOfZ x > intOfZ y from hg))).symm
 
+/-- **Truth values agree**, for every value `v` and type `t`: `bool_val` of the translations is our
+`boolValue`, at every CompCert4Lean memory `m` with the weak pointer validity of ours. -/
+theorem bool_val_val {M : Type} {ctx : Scalar.Context M} {memory : M}
+    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m)
+    (v : Value) (t : Clight.CType) :
+    bool_val (val v) (type t) m = Scalar.boolValue ctx v t memory := by
+  unfold WeakValid at valid
+  unfold bool_val Scalar.boolValue
+  rw [Classify.classify_bool_type]
+  cases classifyBool t <;> cases v <;>
+    simp only [Classify.boolCase, val, Values.eq_int32_zero, Values.eq_int64_zero,
+      IEEE.floatTruth, IEEE.singleTruth, valid, CompCert4Lean.X86_64.Archi.ptr64,
+      Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+
 variable [BinaryNormalizeCertificate (Z.of_nat 53) (Z.of_nat 1024)]
   [BinaryNormalizeCertificate (Z.of_nat 24) (Z.of_nat 128)]
 
-/-- Our floating-point operations are CompCert4Lean's, on every bit pattern and word and at every
-signedness: the conversions, the truth values, addition, subtraction, multiplication, division,
-negation and the six comparisons at both widths, and the absolute value of doubles. -/
-structure FloatOps : Prop where
-  toSingle : ∀ b, single (Binary64.toSingle b) = Floats.Float.to_single (float b)
-  ofSingle : ∀ b, float (Binary64.ofSingle b) = Floats.Float.of_single (single b)
-  intToFloat : ∀ g b, float (Binary64.ofWord32 g b) = cast_int_float (signedness g) (int32 b)
-  intToSingle : ∀ g b, single (Binary32.ofWord32 g b) = cast_int_single (signedness g) (int32 b)
-  longToFloat : ∀ g b, float (Binary64.ofWord64 g b) = cast_long_float (signedness g) (int64 b)
-  longToSingle : ∀ g b,
-    single (Binary32.ofWord64 g b) = cast_long_single (signedness g) (int64 b)
-  floatToInt : ∀ g b, (Binary64.toWord32 g b).map int32 = cast_float_int (signedness g) (float b)
-  singleToInt : ∀ g b,
-    (Binary32.toWord32 g b).map int32 = cast_single_int (signedness g) (single b)
-  floatToLong : ∀ g b,
-    (Binary64.toWord64 g b).map int64 = cast_float_long (signedness g) (float b)
-  singleToLong : ∀ g b,
-    (Binary32.toWord64 g b).map int64 = cast_single_long (signedness g) (single b)
-  floatTruth : ∀ b, Binary64.truth b = !Floats.Float.cmp .Ceq (float b) Floats.Float.zero
-  singleTruth : ∀ b, Binary32.truth b = !Floats.Float32.cmp .Ceq (single b) Floats.Float32.zero
-  floatAdd : ∀ a b, float (Binary64.add a b) = Floats.Float.add (float a) (float b)
-  floatSub : ∀ a b, float (Binary64.sub a b) = Floats.Float.sub (float a) (float b)
-  floatMul : ∀ a b, float (Binary64.mul a b) = Floats.Float.mul (float a) (float b)
-  floatDiv : ∀ a b, float (Binary64.div a b) = Floats.Float.div (float a) (float b)
-  singleAdd : ∀ a b, single (Binary32.add a b) = Floats.Float32.add (single a) (single b)
-  singleSub : ∀ a b, single (Binary32.sub a b) = Floats.Float32.sub (single a) (single b)
-  singleMul : ∀ a b, single (Binary32.mul a b) = Floats.Float32.mul (single a) (single b)
-  singleDiv : ∀ a b, single (Binary32.div a b) = Floats.Float32.div (single a) (single b)
-  floatNeg : ∀ b, float (Binary64.neg b) = Floats.Float.neg (float b)
-  singleNeg : ∀ b, single (Binary32.neg b) = Floats.Float32.neg (single b)
-  floatAbs : ∀ b, float (Binary64.abs b) = Floats.Float.abs (float b)
-  floatCompare : ∀ c a b, Floats.Float.cmp (comparison c) (float a) (float b) =
-    Scalar.compareBinary64 c a b
-  singleCompare : ∀ c a b, Floats.Float32.cmp (comparison c) (single a) (single b) =
-    Scalar.compareBinary32 c a b
-
 /-- **Casts agree**, for every value `v` and every pair of types `s`, `t`: if our cast of `v`
 gives `v'`, then `sem_cast` of `val v` gives `val v'`, at every CompCert4Lean memory `m` with the
-weak pointer validity of ours, given `FloatOps`. -/
+weak pointer validity of ours. -/
 theorem sem_cast_val {M : Type} {ctx : Scalar.Context M} {memory : M}
-    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m) (floats : FloatOps)
+    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m)
     {v v' : Value} {s t : Clight.CType} (h : Scalar.cast ctx v s t memory = some v') :
     sem_cast (val v) (type s) (type t) m = some (val v') := by
   unfold WeakValid at valid
@@ -427,14 +398,14 @@ theorem sem_cast_val {M : Type} {ctx : Scalar.Context M} {memory : M}
   all_goals try
     simp only [Option.map_eq_some_iff] at h
     obtain ⟨_, h, rfl⟩ := h
-    simp only [val, ← floats.floatToInt, ← floats.singleToInt, ← floats.floatToLong,
-      ← floats.singleToLong, h, Option.map_some]
+    simp only [val, ← IEEE.floatToInt, ← IEEE.singleToInt, ← IEEE.floatToLong,
+      ← IEEE.singleToLong, h, Option.map_some]
   all_goals (try subst h)
   all_goals (try subst_vars)
   all_goals try simp only [val_valueOfBool]
   all_goals try simp only [val, Values.int32_cast, Values.int64_toLong, Values.int32_toInt,
-    floats.toSingle, floats.ofSingle, floats.intToFloat, floats.intToSingle,
-    floats.longToFloat, floats.longToSingle, floats.floatTruth, floats.singleTruth,
+    IEEE.toSingle, IEEE.ofSingle, IEEE.intToFloat, IEEE.intToSingle,
+    IEEE.longToFloat, IEEE.longToSingle, IEEE.floatTruth, IEEE.singleTruth,
     CompCert4Lean.X86_64.Archi.ptr64, truth, Values.eq_int32_zero, Values.eq_int64_zero, valid,
     Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   all_goals (try simp only [*, ↓reduceIte])
@@ -444,13 +415,12 @@ theorem sem_cast_val {M : Type} {ctx : Scalar.Context M} {memory : M}
     · rfl
     · rename_i hc; exact (hc (decide_self _ _)).elim
 
-/-- **The usual arithmetic conversions agree**, for every operation `op`, values `v`, `w` and
-types `s`, `t`: if `binaryArithmetic` gives `r`, then `sem_binarith` of the translations gives
-`val r`, for any per-kind operations `onInt`, `onLong`, `onFloat`, `onSingle` of CompCert4Lean that
-are ours for `op` on every word, at every memory `m` with the weak pointer validity of ours, given
-`FloatOps`. -/
+/-- **The usual arithmetic conversions agree**, for every operation `op`, values `v`, `w` and types
+`s`, `t`: if `binaryArithmetic` gives `r`, then `sem_binarith` of the translations gives `val r`,
+for any per-kind operations `onInt`, `onLong`, `onFloat`, `onSingle` of CompCert4Lean that are ours
+for `op` on every word, at every memory `m` with the weak pointer validity of ours. -/
 theorem sem_binarith_val {M : Type} {ctx : Scalar.Context M} {memory : M}
-    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m) (floats : FloatOps)
+    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m)
     {op : Clight.BinaryOperation}
     {onInt : CompCert4Lean.Cfrontend.Ctypes.signedness → Integers.int → Integers.int →
       Option CompCert4Lean.Common.Values.val}
@@ -477,7 +447,7 @@ theorem sem_binarith_val {M : Type} {ctx : Scalar.Context M} {memory : M}
   dsimp only at h ⊢
   split at h
   next v1 w1 h1 h2 =>
-    rw [sem_cast_val valid floats h1, sem_cast_val valid floats h2]
+    rw [sem_cast_val valid h1, sem_cast_val valid h2]
     cases c <;> cases v1 <;> cases w1 <;>
       simp only [Classify.binarithCase, val, reduceCtorEq] at h ⊢ <;>
       simp only [int, long, float, single, h, Option.map_some] <;> rfl
@@ -485,45 +455,45 @@ theorem sem_binarith_val {M : Type} {ctx : Scalar.Context M} {memory : M}
 
 /-- `*` agrees, for every pair of operands and types (`sem_binarith_val`). -/
 theorem sem_mul_val {M : Type} {ctx : Scalar.Context M} {memory : M}
-    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m) (floats : FloatOps)
+    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m)
     {v w r : Value} {s t : Clight.CType}
     (h : Scalar.binaryArithmetic ctx .mul v s w t memory = some r) :
     sem_mul (val v) (type s) (val w) (type t) m = some (val r) :=
-  sem_binarith_val valid floats
+  sem_binarith_val valid
     (fun _ a b => congrArg (some ∘ Vint) (Words.word_mul a.toBitVec b.toBitVec).symm)
     (fun _ a b => congrArg (some ∘ Vlong) (Words.word_mul a.toBitVec b.toBitVec).symm)
-    (fun a b => congrArg (some ∘ Vfloat) (floats.floatMul a b).symm)
-    (fun a b => congrArg (some ∘ Vsingle) (floats.singleMul a b).symm) h
+    (fun a b => congrArg (some ∘ Vfloat) (IEEE.floatMul a b).symm)
+    (fun a b => congrArg (some ∘ Vsingle) (IEEE.singleMul a b).symm) h
 
 /-- `&` agrees, for every pair of operands and types (`sem_binarith_val`). -/
 theorem sem_and_val {M : Type} {ctx : Scalar.Context M} {memory : M}
-    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m) (floats : FloatOps)
+    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m)
     {v w r : Value} {s t : Clight.CType}
     (h : Scalar.binaryArithmetic ctx .and v s w t memory = some r) :
     sem_and (val v) (type s) (val w) (type t) m = some (val r) :=
-  sem_binarith_val valid floats
+  sem_binarith_val valid
     (fun _ a b => congrArg (some ∘ Vint) (Words.word_and a.toBitVec b.toBitVec).symm)
     (fun _ a b => congrArg (some ∘ Vlong) (Words.word_and a.toBitVec b.toBitVec).symm)
     (fun _ _ => rfl) (fun _ _ => rfl) h
 
 /-- `|` agrees, for every pair of operands and types (`sem_binarith_val`). -/
 theorem sem_or_val {M : Type} {ctx : Scalar.Context M} {memory : M}
-    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m) (floats : FloatOps)
+    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m)
     {v w r : Value} {s t : Clight.CType}
     (h : Scalar.binaryArithmetic ctx .or v s w t memory = some r) :
     sem_or (val v) (type s) (val w) (type t) m = some (val r) :=
-  sem_binarith_val valid floats
+  sem_binarith_val valid
     (fun _ a b => congrArg (some ∘ Vint) (Words.word_or a.toBitVec b.toBitVec).symm)
     (fun _ a b => congrArg (some ∘ Vlong) (Words.word_or a.toBitVec b.toBitVec).symm)
     (fun _ _ => rfl) (fun _ _ => rfl) h
 
 /-- `^` agrees, for every pair of operands and types (`sem_binarith_val`). -/
 theorem sem_xor_val {M : Type} {ctx : Scalar.Context M} {memory : M}
-    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m) (floats : FloatOps)
+    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m)
     {v w r : Value} {s t : Clight.CType}
     (h : Scalar.binaryArithmetic ctx .xor v s w t memory = some r) :
     sem_xor (val v) (type s) (val w) (type t) m = some (val r) :=
-  sem_binarith_val valid floats
+  sem_binarith_val valid
     (fun _ a b => congrArg (some ∘ Vint) (Words.word_xor a.toBitVec b.toBitVec).symm)
     (fun _ a b => congrArg (some ∘ Vlong) (Words.word_xor a.toBitVec b.toBitVec).symm)
     (fun _ _ => rfl) (fun _ _ => rfl) h
@@ -531,58 +501,43 @@ theorem sem_xor_val {M : Type} {ctx : Scalar.Context M} {memory : M}
 /-- `/` agrees on successful evaluations, for every pair of operands and types
 (`sem_binarith_val`): if our `/` gives `r`, CompCert4Lean's `sem_div` gives `val r`. The statement
 says nothing where ours is undefined (at integer words: a zero divisor, and `-2 ^ (w - 1)` by `-1`
-when signed); at floats both are IEEE division, given `FloatOps`. -/
+when signed); at floats both are IEEE division. -/
 theorem sem_div_val {M : Type} {ctx : Scalar.Context M} {memory : M}
-    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m) (floats : FloatOps)
+    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m)
     {v w r : Value} {s t : Clight.CType}
     (h : Scalar.binaryArithmetic ctx .div v s w t memory = some r) :
     sem_div (val v) (type s) (val w) (type t) m = some (val r) :=
-  sem_binarith_val valid floats
+  sem_binarith_val valid
     (by checked Vint FixedWidth.signedDiv FixedWidth.unsignedDiv Words.word_divs Words.word_divu)
     (by checked Vlong FixedWidth.signedDiv FixedWidth.unsignedDiv Words.word_divs Words.word_divu)
-    (fun a b => congrArg (some ∘ Vfloat) (floats.floatDiv a b).symm)
-    (fun a b => congrArg (some ∘ Vsingle) (floats.singleDiv a b).symm) h
+    (fun a b => congrArg (some ∘ Vfloat) (IEEE.floatDiv a b).symm)
+    (fun a b => congrArg (some ∘ Vsingle) (IEEE.singleDiv a b).symm) h
 
 /-- `%` agrees on successful evaluations, for every pair of operands and types
 (`sem_binarith_val`): if our `%` gives `r`, CompCert4Lean's `sem_mod` gives `val r`. Ours is defined
 at integer operands only. -/
 theorem sem_mod_val {M : Type} {ctx : Scalar.Context M} {memory : M}
-    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m) (floats : FloatOps)
+    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m)
     {v w r : Value} {s t : Clight.CType}
     (h : Scalar.binaryArithmetic ctx .mod v s w t memory = some r) :
     sem_mod (val v) (type s) (val w) (type t) m = some (val r) :=
-  sem_binarith_val valid floats
+  sem_binarith_val valid
     (by checked Vint FixedWidth.signedRem FixedWidth.unsignedRem Words.word_mods Words.word_modu)
     (by checked Vlong FixedWidth.signedRem FixedWidth.unsignedRem Words.word_mods Words.word_modu)
     (fun _ _ => rfl) (fun _ _ => rfl) h
 
-/-- **Truth values agree**, for every value `v` and type `t`: `bool_val` of the translations is our
-`boolValue`, at every CompCert4Lean memory `m` with the weak pointer validity of ours, given
-`FloatOps`. -/
-theorem bool_val_val {M : Type} {ctx : Scalar.Context M} {memory : M}
-    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m) (floats : FloatOps)
-    (v : Value) (t : Clight.CType) :
-    bool_val (val v) (type t) m = Scalar.boolValue ctx v t memory := by
-  unfold WeakValid at valid
-  unfold bool_val Scalar.boolValue
-  rw [Classify.classify_bool_type]
-  cases classifyBool t <;> cases v <;>
-    simp only [Classify.boolCase, val, Values.eq_int32_zero, Values.eq_int64_zero,
-      floats.floatTruth, floats.singleTruth, valid, CompCert4Lean.X86_64.Archi.ptr64,
-      Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-
+omit [BinaryNormalizeCertificate (Z.of_nat 24) (Z.of_nat 128)] in
 /-- **The unary operators agree**, for every operator `op`, value `v` and type `t`:
-`sem_unary_operation` of the translations is the translation of our `Scalar.unary`, undefined
-cases included, at every CompCert4Lean memory `m` with the weak pointer validity of ours, given
-`FloatOps`. -/
+`sem_unary_operation` of the translations is the translation of our `Scalar.unary`, undefined cases
+included, at every CompCert4Lean memory `m` with the weak pointer validity of ours. -/
 theorem sem_unary_val {M : Type} {ctx : Scalar.Context M} {memory : M}
-    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m) (floats : FloatOps)
+    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m)
     (op : Clight.UnaryOperation) (v : Value) (t : Clight.CType) :
     sem_unary_operation (Translate.unop op) (val v) (type t) m =
       (Scalar.unary ctx op v t memory).map val := by
   cases op
   · show (bool_val (val v) (type t) m).map _ = _
-    rw [bool_val_val valid floats]
+    rw [bool_val_val valid]
     unfold Scalar.unary Scalar.notBool
     cases Scalar.boolValue ctx v t memory with
     | none => rfl
@@ -597,19 +552,19 @@ theorem sem_unary_val {M : Type} {ctx : Scalar.Context M} {memory : M}
     · exact congrArg (some ∘ Vint) (Words.word_not _).symm
     · exact congrArg (some ∘ Vlong) (Words.word_not _).symm
   · cases classifyNegative t <;> cases v <;> simp only [Classify.negCase, val, Option.map_some,
-      Option.map_none, floats.floatNeg, floats.singleNeg]
+      Option.map_none, IEEE.floatNeg, IEEE.singleNeg]
     · exact congrArg (some ∘ Vint) (Words.word_neg _).symm
     · exact congrArg (some ∘ Vlong) (Words.word_neg _).symm
   · cases classifyNegative t <;> cases v <;> simp only [Classify.negCase, val, Option.map_some,
-      Option.map_none, floats.floatAbs, floats.intToFloat, floats.ofSingle, floats.longToFloat] <;>
+      Option.map_none, IEEE.floatAbs, IEEE.intToFloat, IEEE.ofSingle, IEEE.longToFloat] <;>
       rfl
 
 /-- **`+` agrees**, for every pair of values and types: if our `+` of `v` and `w` gives `r`, then
 `sem_add` of the translations gives `val r`, pointer cases included, at every CompCert4Lean memory
-`m` with the weak pointer validity of ours, given `FloatOps` and a composite environment `cenv`
-whose `sizeof` is our size at the translation of every type. -/
+`m` with the weak pointer validity of ours, given a composite environment `cenv` whose `sizeof` is
+our size at the translation of every type. -/
 theorem sem_add_val {M : Type} {ctx : Scalar.Context M} {memory : M}
-    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m) (floats : FloatOps)
+    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m)
     {cenv : CompCert4Lean.Cfrontend.Ctypes.composite_env}
     (sizes : ∀ t, CompCert4Lean.Cfrontend.Ctypes.sizeof cenv (type t) = zOfInt (ctx.sizeOf t))
     {v w r : Value} {s t : Clight.CType} (h : Scalar.add ctx v s w t memory = some r) :
@@ -622,19 +577,19 @@ theorem sem_add_val {M : Type} {ctx : Scalar.Context M} {memory : M}
   · exact add_pointer_long sizes h
   · exact add_pointer_int sizes h
   · exact add_pointer_long sizes h
-  · exact sem_binarith_val valid floats
+  · exact sem_binarith_val valid
       (fun _ a b => congrArg (some ∘ Vint) (Words.word_add a.toBitVec b.toBitVec).symm)
       (fun _ a b => congrArg (some ∘ Vlong) (Words.word_add a.toBitVec b.toBitVec).symm)
-      (fun a b => congrArg (some ∘ Vfloat) (floats.floatAdd a b).symm)
-      (fun a b => congrArg (some ∘ Vsingle) (floats.singleAdd a b).symm) h
+      (fun a b => congrArg (some ∘ Vfloat) (IEEE.floatAdd a b).symm)
+      (fun a b => congrArg (some ∘ Vsingle) (IEEE.singleAdd a b).symm) h
 
 /-- **`-` agrees**, for every pair of values and types: if our `-` of `v` and `w` gives `r`, then
 `sem_sub` of the translations gives `val r`, pointer cases included (pointer minus `int` or `long`,
 and the difference of two pointers into one block), at every CompCert4Lean memory `m` with the weak
-pointer validity of ours, given `FloatOps` and a composite environment `cenv` whose `sizeof` is our
-size at the translation of every type. -/
+pointer validity of ours, given a composite environment `cenv` whose `sizeof` is our size at the
+translation of every type. -/
 theorem sem_sub_val {M : Type} {ctx : Scalar.Context M} {memory : M}
-    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m) (floats : FloatOps)
+    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : WeakValid ctx memory m)
     {cenv : CompCert4Lean.Cfrontend.Ctypes.composite_env}
     (sizes : ∀ t, CompCert4Lean.Cfrontend.Ctypes.sizeof cenv (type t) = zOfInt (ctx.sizeOf t))
     {v w r : Value} {s t : Clight.CType} (h : Scalar.subtract ctx v s w t memory = some r) :
@@ -684,17 +639,17 @@ theorem sem_sub_val {M : Type} {ctx : Scalar.Context M} {memory : M}
       · rw [ite_eq_right range] at h; cases h
     · simp only [same, ↓reduceIte] at h; cases h
   case default =>
-    exact sem_binarith_val valid floats
+    exact sem_binarith_val valid
       (fun _ a b => congrArg (some ∘ Vint) (Words.word_sub a.toBitVec b.toBitVec).symm)
       (fun _ a b => congrArg (some ∘ Vlong) (Words.word_sub a.toBitVec b.toBitVec).symm)
-      (fun a b => congrArg (some ∘ Vfloat) (floats.floatSub a b).symm)
-      (fun a b => congrArg (some ∘ Vsingle) (floats.singleSub a b).symm) h
+      (fun a b => congrArg (some ∘ Vfloat) (IEEE.floatSub a b).symm)
+      (fun a b => congrArg (some ∘ Vsingle) (IEEE.singleSub a b).symm) h
 
 /-- **Comparisons agree**, for every comparison and pair of operands and types, pointer cases
 included: if our `compare` gives `r`, then `sem_cmp` of the translations gives `val r`, at every
-memory `m` with the pointer validity of ours, given `FloatOps`. -/
+memory `m` with the pointer validity of ours. -/
 theorem sem_cmp_val {M : Type} {ctx : Scalar.Context M} {memory : M}
-    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : Valid ctx memory m) (floats : FloatOps)
+    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : Valid ctx memory m)
     {c : Scalar.Comparison} {v w r : Value} {s t : Clight.CType}
     (h : Scalar.compare ctx c v s w t memory = some r) :
     sem_cmp (comparison c) (val v) (type s) (val w) (type t) m = some (val r) := by
@@ -727,10 +682,10 @@ theorem sem_cmp_val {M : Type} {ctx : Scalar.Context M} {memory : M}
   case default =>
     have ic := cmp_int32 c
     have lc := cmp_int64 c
-    have fc := floats.floatCompare c
-    have sc := floats.singleCompare c
+    have fc := IEEE.floatCompare c
+    have sc := IEEE.singleCompare c
     cases c <;>
-      exact sem_binarith_val valid.weak floats
+      exact sem_binarith_val valid.weak
         (fun g a b => (congrArg some (of_bool_val _)).trans
           (congrArg (some ∘ val ∘ Scalar.valueOfBool) (ic g a b)))
         (fun g a b => (congrArg some (of_bool_val _)).trans
@@ -742,10 +697,10 @@ theorem sem_cmp_val {M : Type} {ctx : Scalar.Context M} {memory : M}
 
 /-- **Binary operators agree**, for every operator and pair of operands and types: if our
 `Scalar.binary` gives `r`, then `sem_binary_operation` of the translations gives `val r`, at every
-memory `m` with the pointer validity of ours, given `FloatOps` and a composite environment `cenv`
-whose `sizeof` is our size at the translation of every type. -/
+memory `m` with the pointer validity of ours, given a composite environment `cenv` whose `sizeof`
+is our size at the translation of every type. -/
 theorem sem_binary_val {M : Type} {ctx : Scalar.Context M} {memory : M}
-    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : Valid ctx memory m) (floats : FloatOps)
+    {m : CompCert4Lean.Common.Memory.Mem.mem} (valid : Valid ctx memory m)
     {cenv : CompCert4Lean.Cfrontend.Ctypes.composite_env}
     (sizes : ∀ t, CompCert4Lean.Cfrontend.Ctypes.sizeof cenv (type t) = zOfInt (ctx.sizeOf t))
     {op : Clight.BinaryOperation} {v w r : Value} {s t : Clight.CType}
@@ -753,21 +708,21 @@ theorem sem_binary_val {M : Type} {ctx : Scalar.Context M} {memory : M}
     sem_binary_operation cenv (Translate.binop op) (val v) (type s) (val w) (type t) m =
       some (val r) := by
   cases op
-  case add => exact sem_add_val valid.weak floats sizes h
-  case sub => exact sem_sub_val valid.weak floats sizes h
-  case mul => exact sem_mul_val valid.weak floats h
-  case div => exact sem_div_val valid.weak floats h
-  case mod => exact sem_mod_val valid.weak floats h
-  case and => exact sem_and_val valid.weak floats h
-  case or => exact sem_or_val valid.weak floats h
-  case xor => exact sem_xor_val valid.weak floats h
+  case add => exact sem_add_val valid.weak sizes h
+  case sub => exact sem_sub_val valid.weak sizes h
+  case mul => exact sem_mul_val valid.weak h
+  case div => exact sem_div_val valid.weak h
+  case mod => exact sem_mod_val valid.weak h
+  case and => exact sem_and_val valid.weak h
+  case or => exact sem_or_val valid.weak h
+  case xor => exact sem_xor_val valid.weak h
   case shiftLeft => exact (sem_shl_val v w s t).trans (congrArg (Option.map val) h)
   case shiftRight => exact (sem_shr_val v w s t).trans (congrArg (Option.map val) h)
-  case equal => exact sem_cmp_val (c := .equal) valid floats h
-  case notEqual => exact sem_cmp_val (c := .notEqual) valid floats h
-  case less => exact sem_cmp_val (c := .less) valid floats h
-  case greater => exact sem_cmp_val (c := .greater) valid floats h
-  case lessEqual => exact sem_cmp_val (c := .lessEqual) valid floats h
-  case greaterEqual => exact sem_cmp_val (c := .greaterEqual) valid floats h
+  case equal => exact sem_cmp_val (c := .equal) valid h
+  case notEqual => exact sem_cmp_val (c := .notEqual) valid h
+  case less => exact sem_cmp_val (c := .less) valid h
+  case greater => exact sem_cmp_val (c := .greater) valid h
+  case lessEqual => exact sem_cmp_val (c := .lessEqual) valid h
+  case greaterEqual => exact sem_cmp_val (c := .greaterEqual) valid h
 
 end CertiLean.Cast

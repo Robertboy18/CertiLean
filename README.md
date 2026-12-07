@@ -5,9 +5,10 @@ actually runs is the C that Lean's compiler produces. [Lean4Lean](https://github
 kernel side of trust: is the proof really a proof? I think the compiler side matters just as much: is the program
 really the definition? CertiLean proves in Lean, one function at a time, that the C code Lean's compiler emits for a
 function does what the compiler's own intermediate code for it does, in a Lean transcription of CompCert 3.18's Clight
-semantics. For some scalar functions it also proves that the C computes the function itself. Below Clight, we're
-connecting these results to CompCert's correctness theorem, in Rocq and in Lean, to get all the way down to x86-64
-assembly.
+semantics. For some scalar functions it also proves that the C computes the function itself. Below Clight,
+CompCert4Lean's correctness theorem takes these results down to x86-64 assembly inside Lean: for a certified function
+with an integer result, one Lean theorem says that the assembly CompCert produces returns the value of the Lean
+definition.
 
 The Lean library itself is still called `LeanCodegen` (`import LeanCodegen`); the name will follow the project in a later release.
 
@@ -99,7 +100,8 @@ Lean's compiler and emitter as they run, and the contracts we assume of the exte
 ## Two ways down to assembly
 
 CompCert proves that its compiler preserves the behaviour of a Clight program all the way down to x86-64 assembly, so
-the natural thing is to compose that theorem with ours. There are two ways to do it here, and neither is finished.
+the natural thing is to compose that theorem with ours. There are two ways to do it here. The one in Lean works for
+functions with integer arguments and results; the one in Rocq isn't finished.
 
 ### In Rocq, with CompCert itself
 
@@ -124,21 +126,25 @@ CompCert leaves as a parameter. [audit/bridge/README.md](audit/bridge/README.md)
 Cong Wang, Zhiyang Chen, Fan Long and Martin Rinard recently ported CompCert to Lean
 ([CompCert4Lean](https://arxiv.org/abs/2611.21084)). Very cool work, and I think it's the missing half of this
 project: with it, the whole chain from a Lean definition to assembly can become one Lean theorem, checked by one
-kernel. That's what the CertiLean package ([CertiLean/README.md](CertiLean/README.md)) does, under one hypothesis for
-now. `CertiLean.headline` says that for every entry program that passes the entry check and the initial-state check
-(a `main` that calls one function at fixed arguments and returns its result), the x86-64 assembly CompCert4Lean
-produces from it has exactly one behaviour: it terminates with the result the entry check certified. It takes
-CompCert's usual premise that compilation succeeds, and one named hypothesis, H1 (Clight agreement): the CompCert4Lean
-Clight program our translation gives runs the way our Clight program does. H1 is a theorem argument, not an axiom, and
-`#print axioms CertiLean.headline` shows only the three standard ones.
+kernel. That's what the CertiLean package ([CertiLean/README.md](CertiLean/README.md)) does.
 
-So how much of H1 have we proved? For every checked program, from our semantics to theirs: machine words of every
-width with every integer operation of Clight, casts, truth values and all the unary and binary operators (pointer
-cases included), the composite environment, the memory relation for loads, stores, allocation and freeing, and
-expression evaluation. Still open: the 25 equalities between our floating-point operations and CompCert4Lean's
-(`FloatOps`, a premise of the operator and expression results), `malloc` and `free` as external calls, the global
-environment and the initial memory, and statements, calls and the step simulation. We've also proved H1 itself for
-one program, `int main(void) { return 42; }`.
+`CertiLean.computes` is stated at the Lean definition. Take a function `f` that certify proves at level (3), with an
+integer result of at most 32 bits, and an argument `a`. If a few Boolean checks pass (the kernel evaluates them), the
+Clight program of the call translates to CompCert4Lean's Clight, and CompCert4Lean compiles it to some x86-64 assembly, then that assembly has exactly one behaviour: it
+terminates with the value of `f a`. `CertiLean.computesEvery` gives the same at every argument from the checks at one,
+and `CertiLean.headline` is the form at the entry check. The compile equation stays a premise for each program, as in
+CompCert's own theorem, and `#print axioms` shows only the three standard ones.
+
+The step in the middle was the hard part: our Clight semantics and CompCert4Lean's have to agree on the programs we
+check (H1, `ClightAgrees`). That's now proved for every checked program (`CertiLean.Lockstep.clightAgrees`): machine
+words and every integer operation, casts and all the operators, the 25 floating-point operations at every bit
+pattern, the composite environment, memory, expressions, statements, calls and the step simulation.
+
+And, well: `computes` holds at 25 worked examples, at all 72 functions and all 61 constants of Lean 4.35's Init and
+Std with scalar arguments and a scalar result that certify proves at level (3), and at 80 functions sampled at random
+from our random test programs. What's not covered yet: functions with object arguments or results, programs that call
+external functions (`malloc` included), and 64-bit results, where the `int` that `main` returns keeps the low 32 bits.
+[docs/ROADMAP.md](docs/ROADMAP.md) has what's next.
 
 Below Clight, both routes take CompCert's semantics of x86-64 assembly as what the program means, and neither covers
 the printing of the assembly, the assembler or the linker, which CompCert doesn't verify either.

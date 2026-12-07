@@ -1,0 +1,161 @@
+# The declared set: every function of Lean's `Init` and `Std` that LeanCodegen's corpus run (at
+# LeanCodegen commit 33db6651ac25) certifies at level 3 with at least one argument, scalar arguments
+# and a scalar result (source `level3`, 72 functions); all 61 constants (definitions without
+# arguments) of `Init` and `Std` with a scalar value that the same run certifies at level 3, the
+# rows of arity 0 of its table (source `level3-constant`, the groups `ConstInit`, `ConstUri`,
+# `ConstMeta`, `ConstPrelude`, `ConstIO`, `ConstHttp` and `ConstTime`: `Std.Format.defUnicode`,
+# `System.FilePath.extSeparator`, `Lean.idBeginEscape`, `Lean.idEndEscape`, the
+# `System.Uri.UriEscape` letters `letterA`, `letterF`, `lettera`, `letterf` and digits `nine`,
+# `zero`, 28 `Inhabited` instances of types with a scalar representation (`Char`, `Bool`, the
+# unsigned integer types, enumerations and structures of one scalar field) and 23 of their
+# `.default` definitions; the call of a constant is the constant); and three cases declared for
+# their interfaces (source `boundary`):
+# `ByteArray.utf8DecodeChar?.assemble₂` (an `Option Char` result), `Option.isSome` at an
+# `Option UInt32` argument (no function of `Init` or `Std` has an argument of type
+# `Option UInt32`), and `hash64` (a call of the opaque extern `mixHash`). It is not all of `Init` or
+# `Std`: only functions and constants with scalar interfaces in LeanCodegen's level-3 scope.
+#
+# The column `absent` names the Lean versions whose library lacks the function: Lean 4.36 has no
+# `ByteArray.utf8DecodeChar?.isInvalidContinuationByte` (absent `4.36`), so its module is left out
+# there and the declared set at Lean 4.36 is every other row. No row may be absent at the toolchain
+# of the package, where every row is kept: `scripts/corpus.py` refuses the list. The names of the
+# generated modules follow the groups and limits of this list (the group `Decode` at the limit 1
+# gives `Decode1` to `Decode7`) and change when the list changes; they are not an import interface:
+# import the modules that `scripts/corpus.py` prints for the current list.
+group	module	function	types	short	source	limit	absent
+Bool	Init.Data.Bool	Bool.and'	Bool,Bool		level3
+Bool	Init.Data.Bool	Bool.not'	Bool		level3
+Bool	Init.Data.Bool	Bool.or'	Bool,Bool		level3
+Bool	Init.Data.Bool	Bool.xor	Bool,Bool		level3
+Bool	Init.Prelude	Bool.Internal.not	Bool		level3
+Bool	Init.Prelude	Bool.beq	Bool,Bool		level3
+Char	Init.Data.Char.Basic	Char.isAlpha	Char		level3
+Char	Init.Data.Char.Basic	Char.isAlphanum	Char		level3
+Char	Init.Data.Char.Basic	Char.isDigit	Char		level3
+Char	Init.Data.Char.Basic	Char.isHexDigit	Char		level3
+Char	Init.Data.Char.Basic	Char.isLower	Char		level3
+Char	Init.Data.Char.Basic	Char.isUpper	Char		level3
+Char	Init.Data.Char.Basic	Char.isWhitespace	Char		level3
+Char	Init.Data.Char.Basic	Char.ofUInt8	UInt8		level3
+Char	Init.Data.Char.Basic	Char.toLower	Char		level3
+Char	Init.Data.Char.Basic	Char.toUInt8	Char		level3
+Char	Init.Data.Char.Basic	Char.toUpper	Char		level3
+Ord	Init.Data.Ord.Basic	Ordering.isEq	Ordering		level3
+Ord	Init.Data.Ord.Basic	Ordering.isGE	Ordering		level3
+Ord	Init.Data.Ord.Basic	Ordering.isGT	Ordering		level3
+Ord	Init.Data.Ord.Basic	Ordering.isLE	Ordering		level3
+Ord	Init.Data.Ord.Basic	Ordering.isLT	Ordering		level3
+Ord	Init.Data.Ord.Basic	Ordering.isNe	Ordering		level3
+Ord	Init.Data.Ord.Basic	Ordering.swap	Ordering		level3
+SInt	Init.Data.SInt.Basic	UInt16.toInt16	UInt16		level3
+SInt	Init.Data.SInt.Basic	UInt32.toInt32	UInt32		level3
+SInt	Init.Data.SInt.Basic	UInt64.toInt64	UInt64		level3
+SInt	Init.Data.SInt.Basic	UInt8.toInt8	UInt8		level3
+SInt	Init.Data.SInt.Basic	USize.toISize	USize		level3
+Decode	Init.Data.String.Decode	ByteArray.utf8DecodeChar?.assemble₂Unchecked	UInt8,UInt8		level3	1
+Decode	Init.Data.String.Decode	ByteArray.utf8DecodeChar?.assemble₃Unchecked	UInt8,UInt8,UInt8		level3
+Decode	Init.Data.String.Decode	ByteArray.utf8DecodeChar?.assemble₄Unchecked	UInt8,UInt8,UInt8,UInt8		level3
+Decode	Init.Data.String.Decode	ByteArray.utf8DecodeChar?.isInvalidContinuationByte	UInt8		level3		4.36
+Decode	Init.Data.String.Decode	ByteArray.utf8DecodeChar?.verify₂	UInt8,UInt8		level3
+Decode	Init.Data.String.Decode	ByteArray.utf8DecodeChar?.verify₃	UInt8,UInt8,UInt8		level3
+Decode	Init.Data.String.Decode	ByteArray.utf8DecodeChar?.verify₄	UInt8,UInt8,UInt8,UInt8		level3
+Decode	Init.Data.String.Decode	ByteArray.utf8DecodeChar?.assemble₂	UInt8,UInt8		boundary
+UInt	Init.Data.UInt.Basic	UInt8.toAsciiLower	UInt8		level3
+UInt	Init.Data.UInt.Basic	UInt8.toAsciiUpper	UInt8		level3
+Meta	Init.Meta.Defs	Lean.isGreek	Char		level3
+Meta	Init.Meta.Defs	Lean.isIdBeginEscape	Char		level3
+Meta	Init.Meta.Defs	Lean.isIdEndEscape	Char		level3
+Meta	Init.Meta.Defs	Lean.isNumericSubscript	Char		level3
+Meta	Init.Meta.Defs	Lean.isSubScriptAlnum	Char		level3
+Hash	Std.Data.DHashMap.Internal.Index	Std.DHashMap.Internal.scrambleHash	UInt64		level3
+Hash	Init.Data.Hashable	hash64	UInt64		boundary
+Option	Init.Data.Option.Basic	Option.isSome	Option UInt32		boundary
+Http	Std.Http.Data.Status	Std.Http.isKnownStatusCode	UInt16		level3	3
+Http	Std.Http.Internal.Char	Std.Http.Internal.Char.bws	Char		level3
+Http	Std.Http.Internal.Char	Std.Http.Internal.Char.ctext	Char		level3
+Http	Std.Http.Internal.Char	Std.Http.Internal.Char.etagc	Char		level3
+Http	Std.Http.Internal.Char	Std.Http.Internal.Char.fieldContent	Char		level3
+Http	Std.Http.Internal.Char	Std.Http.Internal.Char.fieldVchar	Char		level3
+Http	Std.Http.Internal.Char	Std.Http.Internal.Char.isAsciiByte	UInt8		level3
+Http	Std.Http.Internal.Char	Std.Http.Internal.Char.isHexDigit	Char	httpHexDigit	level3
+Http	Std.Http.Internal.Char	Std.Http.Internal.Char.ows	Char		level3
+Http	Std.Http.Internal.Char	Std.Http.Internal.Char.qdtext	Char		level3
+Http	Std.Http.Internal.Char	Std.Http.Internal.Char.quotedPairChar	Char		level3
+Http	Std.Http.Internal.Char	Std.Http.Internal.Char.quotedStringChar	Char		level3
+Http	Std.Http.Internal.Char	Std.Http.Internal.Char.reasonPhraseChar	Char		level3
+Http	Std.Http.Internal.Char	Std.Http.Internal.Char.rws	Char		level3
+Http	Std.Http.Internal.Char	Std.Http.Internal.Char.tchar	Char		level3
+Http	Std.Http.Internal.Char	Std.Http.Internal.Char.vchar	Char		level3
+Http	Std.Http.Protocol.H1.Message	Std.Http.Protocol.H1.Direction.swap	Std.Http.Protocol.H1.Direction	directionSwap	level3
+Sync	Std.Sync.Broadcast	Std.Broadcast.instHashableError.hash	Std.Broadcast.Error	broadcastHash	level3
+Sync	Std.Sync.Channel	Std.CloseableChannel.instHashableError.hash	Std.CloseableChannel.Error	channelHash	level3
+BVDecide	Std.Tactic.BVDecide.Bitblast.BVExpr.Basic	Std.Tactic.BVDecide.instHashableBVBinOp.hash	Std.Tactic.BVDecide.BVBinOp	binOpHash	level3
+BVDecide	Std.Tactic.BVDecide.Bitblast.BoolExpr.Basic	Std.Tactic.BVDecide.Gate.eval	Std.Tactic.BVDecide.Gate,Bool,Bool	gateEval	level3
+BVDecide	Std.Tactic.BVDecide.LRAT.Internal.Assignment	Std.Tactic.BVDecide.LRAT.Internal.AssignValue.ofBool	Bool	assignOfBool	level3
+Time	Std.Time.Date.Unit.Weekday	Std.Time.Weekday.isWeekend	Std.Time.Weekday		level3
+Time	Std.Time.Date.Unit.Weekday	Std.Time.Weekday.next	Std.Time.Weekday		level3
+Time	Std.Time.Format.Basic	_private.Std.Time.Format.Basic.0.Std.Time.GenericFormat.DateBuilder.markerOfDayPeriod	Std.Time.DayPeriod		level3
+Time	Std.Time.Format.Basic	_private.Std.Time.Format.Basic.0.Std.Time.GenericFormat.DateBuilder.markerOfExtendedDayPeriod	Std.Time.ExtendedDayPeriod		level3
+Time	Std.Time.Zoned.Database.Basic	Std.Time.TimeZone.convertUt	Bool		level3
+Time	Std.Time.Zoned.Database.Basic	Std.Time.TimeZone.convertWall	Bool		level3
+ConstInit	Init.Data.Char.Basic	Char.instInhabited			level3-constant
+ConstInit	Init.Data.Format.Basic	Std.Format.defUnicode			level3-constant
+ConstInit	Init.Data.Format.Basic	Std.Format.instInhabitedFlattenBehavior			level3-constant
+ConstInit	Init.Data.Format.Basic	Std.Format.instInhabitedFlattenBehavior.default		instInhabitedFlattenBehavior.default	level3-constant
+ConstInit	Init.Data.Ord.Basic	instInhabitedOrdering			level3-constant
+ConstInit	Init.Data.Ord.Basic	instInhabitedOrdering.default		instInhabitedOrdering.default	level3-constant
+ConstInit	Init.System.FilePath	System.FilePath.extSeparator			level3-constant
+ConstUri	Init.System.Uri	System.Uri.UriEscape.letterA			level3-constant
+ConstUri	Init.System.Uri	System.Uri.UriEscape.letterF			level3-constant
+ConstUri	Init.System.Uri	System.Uri.UriEscape.lettera			level3-constant
+ConstUri	Init.System.Uri	System.Uri.UriEscape.letterf			level3-constant
+ConstUri	Init.System.Uri	System.Uri.UriEscape.nine			level3-constant
+ConstUri	Init.System.Uri	System.Uri.UriEscape.zero			level3-constant
+ConstMeta	Init.Meta.Defs	Lean.idBeginEscape			level3-constant
+ConstMeta	Init.Meta.Defs	Lean.idEndEscape			level3-constant
+ConstMeta	Init.MetaTypes	Lean.Meta.instInhabitedEtaStructMode			level3-constant
+ConstMeta	Init.MetaTypes	Lean.Meta.instInhabitedEtaStructMode.default		instInhabitedEtaStructMode.default	level3-constant
+ConstMeta	Init.MetaTypes	Lean.Meta.instInhabitedTransparencyMode			level3-constant
+ConstMeta	Init.MetaTypes	Lean.Meta.instInhabitedTransparencyMode.default		instInhabitedTransparencyMode.default	level3-constant
+ConstPrelude	Init.Prelude	instInhabitedBool			level3-constant
+ConstPrelude	Init.Prelude	instInhabitedBool.default		instInhabitedBool.default	level3-constant
+ConstPrelude	Init.Prelude	instInhabitedUInt16			level3-constant
+ConstPrelude	Init.Prelude	instInhabitedUInt32			level3-constant
+ConstPrelude	Init.Prelude	instInhabitedUInt64			level3-constant
+ConstPrelude	Init.Prelude	instInhabitedUInt8			level3-constant
+ConstIO	Init.System.IO	IO.instInhabitedTaskState			level3-constant
+ConstIO	Init.System.IO	IO.instInhabitedTaskState.default		instInhabitedTaskState.default	level3-constant
+ConstIO	Std.Async.Process	Std.IO.Process.instInhabitedPId			level3-constant
+ConstIO	Std.Async.Process	Std.IO.Process.instInhabitedPId.default		instInhabitedPId.default	level3-constant
+ConstIO	Std.Net.Addr	Std.Net.instInhabitedAddressFamily			level3-constant
+ConstIO	Std.Net.Addr	Std.Net.instInhabitedAddressFamily.default		instInhabitedAddressFamily.default	level3-constant
+ConstHttp	Std.Http.Data.Method	Std.Http.instInhabitedMethod			level3-constant
+ConstHttp	Std.Http.Data.Method	Std.Http.instInhabitedMethod.default		instInhabitedMethod.default	level3-constant
+ConstHttp	Std.Http.Data.Version	Std.Http.instInhabitedVersion			level3-constant
+ConstHttp	Std.Http.Data.Version	Std.Http.instInhabitedVersion.default		instInhabitedVersion.default	level3-constant
+ConstHttp	Std.Http.Protocol.H1.Redirect	Std.Http.Protocol.H1.instInhabitedRedirectBodyAction			level3-constant
+ConstHttp	Std.Http.Protocol.H1.Redirect	Std.Http.Protocol.H1.instInhabitedRedirectBodyAction.default		instInhabitedRedirectBodyAction.default	level3-constant
+ConstTime	Std.Time.Date.Unit.Weekday	Std.Time.instInhabitedWeekday			level3-constant
+ConstTime	Std.Time.Date.Unit.Weekday	Std.Time.instInhabitedWeekday.default		instInhabitedWeekday.default	level3-constant
+ConstTime	Std.Time.Date.Unit.Year	Std.Time.Year.instInhabitedEra			level3-constant
+ConstTime	Std.Time.Date.Unit.Year	Std.Time.Year.instInhabitedEra.default		instInhabitedEra.default	level3-constant
+ConstTime	Std.Time.Format.Modifier	Std.Time.instInhabitedDayPeriod			level3-constant
+ConstTime	Std.Time.Format.Modifier	Std.Time.instInhabitedDayPeriod.default		instInhabitedDayPeriod.default	level3-constant
+ConstTime	Std.Time.Format.Modifier	Std.Time.instInhabitedExtendedDayPeriod			level3-constant
+ConstTime	Std.Time.Format.Modifier	Std.Time.instInhabitedExtendedDayPeriod.default		instInhabitedExtendedDayPeriod.default	level3-constant
+ConstTime	Std.Time.Format.Modifier	Std.Time.instInhabitedOffsetO			level3-constant
+ConstTime	Std.Time.Format.Modifier	Std.Time.instInhabitedOffsetO.default		instInhabitedOffsetO.default	level3-constant
+ConstTime	Std.Time.Format.Modifier	Std.Time.instInhabitedOffsetX			level3-constant
+ConstTime	Std.Time.Format.Modifier	Std.Time.instInhabitedOffsetX.default		instInhabitedOffsetX.default	level3-constant
+ConstTime	Std.Time.Format.Modifier	Std.Time.instInhabitedOffsetZ			level3-constant
+ConstTime	Std.Time.Format.Modifier	Std.Time.instInhabitedOffsetZ.default		instInhabitedOffsetZ.default	level3-constant
+ConstTime	Std.Time.Format.Modifier	Std.Time.instInhabitedText			level3-constant
+ConstTime	Std.Time.Format.Modifier	Std.Time.instInhabitedText.default		instInhabitedText.default	level3-constant
+ConstTime	Std.Time.Format.Modifier	Std.Time.instInhabitedZoneId			level3-constant
+ConstTime	Std.Time.Format.Modifier	Std.Time.instInhabitedZoneId.default		instInhabitedZoneId.default	level3-constant
+ConstTime	Std.Time.Format.Modifier	Std.Time.instInhabitedZoneName			level3-constant
+ConstTime	Std.Time.Format.Modifier	Std.Time.instInhabitedZoneName.default		instInhabitedZoneName.default	level3-constant
+ConstTime	Std.Time.Zoned.ZoneRules	Std.Time.TimeZone.instInhabitedStdWall			level3-constant
+ConstTime	Std.Time.Zoned.ZoneRules	Std.Time.TimeZone.instInhabitedStdWall.default		instInhabitedStdWall.default	level3-constant
+ConstTime	Std.Time.Zoned.ZoneRules	Std.Time.TimeZone.instInhabitedUTLocal			level3-constant
+ConstTime	Std.Time.Zoned.ZoneRules	Std.Time.TimeZone.instInhabitedUTLocal.default		instInhabitedUTLocal.default	level3-constant

@@ -15,8 +15,7 @@ For every checked program, every runtime and every expression: if our Clight sem
 (`ClightSemantics.EvalExpr` and `EvalLValue` in `clightModel`) evaluates an expression, then
 CompCert4Lean's (`Clight.eval_expr`, `Clight.eval_lvalue`) evaluates its translation to the
 translated value or location (`eval_expr_val`, `eval_lvalue_val`). The premises are `Agrees`
-(composite environments, local variables, temporaries, global symbols and memories) and
-`Cast.FloatOps`, the agreement of the floating-point operations, which is not proved.
+(composite environments, local variables, temporaries, global symbols and memories).
 
 The direction is forward only: where our evaluation is stuck, nothing is claimed. Reads through a
 bitfield (`deref_loc_val`) rest on `bitfield_extract`: our extraction is `Cop.bitfield_extract` on
@@ -29,7 +28,7 @@ open LeanCodegen.CompCert.V318 LeanCodegen.CompCert.V318.Concrete
 open CompCert4Lean.Cfrontend CompCert4Lean.Lib CompCert4Lean.Lib.Maps
 open CompCert4Lean.Common.Memory
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq (Z zOfInt intOfZ intOfZ_zOfInt)
-open CompCert4Lean.Foundation.Numbers.Rocq.Coq.ZArith.BinInt (Z.of_nat Z.le Z.add)
+open CompCert4Lean.Foundation.Numbers.Rocq.Coq.ZArith.BinInt (Z.of_nat Z.le Z.lt Z.add)
 open Translate (ident type int32 int64)
 open Values (val)
 
@@ -93,6 +92,32 @@ theorem bitsize_carrier (s : Clight.IntSize) :
     Cop.bitsize_carrier (Translate.intsize s) = zOfInt (Memory.bitfieldCarrierWidth s) := by
   cases s <;> rfl
 
+/-- For every size `s`, signedness `g`, position `p` and width `w` that pass our range check:
+the side conditions of CompCert4Lean's `load_bitfield` and `store_bitfield` hold at the
+translated size, position and width, and the translated signedness of the value type of the
+field is the one they require. -/
+theorem bitfield_conditions {s : Clight.IntSize} (g : Clight.Signedness) {p w : Int}
+    (hr : Memory.bitfieldRangeValid s p w = true) :
+    Z.le (zOfInt 0) (zOfInt p) ∧
+      (Z.lt (zOfInt 0) (zOfInt w) ∧
+        Z.le (zOfInt w) (Ctypes.bitsize_intsize (Translate.intsize s))) ∧
+      Z.le (Z.add (zOfInt p) (zOfInt w)) (Cop.bitsize_carrier (Translate.intsize s)) ∧
+      Translate.signedness (Memory.bitfieldValueSignedness s g w) =
+        (if (private% CompCert4Lean.Cfrontend.Cop.zltBool) (zOfInt w)
+          (Ctypes.bitsize_intsize (Translate.intsize s)) then .Signed
+        else Translate.signedness g) := by
+  simp only [Memory.bitfieldRangeValid, decide_eq_true_eq] at hr
+  obtain ⟨hp, hw, hws, hpw⟩ := hr
+  refine ⟨Words.le_iff.mpr hp, ⟨Words.lt_iff.mpr hw, ?_⟩, ?_, ?_⟩
+  · rw [Composites.bitsize_intsize]
+    exact Words.le_iff.mpr hws
+  · rw [Words.zOfInt_add, bitsize_carrier]
+    exact Words.le_iff.mpr hpw
+  · rw [Cast.zlt_bool, Composites.bitsize_intsize, intOfZ_zOfInt, intOfZ_zOfInt]
+    unfold Memory.bitfieldValueSignedness
+    by_cases hc : w < bitSizeOfIntSize s <;>
+      simp only [hc, ↓reduceIte, decide_true, decide_false] <;> rfl
+
 /-- For every type `t`, block `b`, offset `o` and bitfield `bf`, in memories that agree: if our
 `dereferenceLocation` reads `v`, then `Clight.deref_loc` reads `val v` at the translated location
 (by value, by reference, by copy or through a bitfield). -/
@@ -125,8 +150,11 @@ theorem deref_loc_val {memory : Memory.State} {m : Mem.mem} (h : CertiLean.Memor
     rename_i vs vg a
     split at hd
     next hc =>
-      simp only [Bool.and_eq_true, decide_eq_true_eq, Memory.bitfieldRangeValid] at hc
-      obtain ⟨⟨⟨hp, hw, hws, hpw⟩, rfl⟩, rfl⟩ := hc
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+      obtain ⟨⟨hr, rfl⟩, rfl⟩ := hc
+      obtain ⟨c0, c1, c2, c3⟩ := bitfield_conditions sg hr
+      simp only [Memory.bitfieldRangeValid, decide_eq_true_eq] at hr
+      obtain ⟨hp, hw, -, hpw⟩ := hr
       split at hd
       next carrier hl =>
         cases hd
@@ -136,34 +164,35 @@ theorem deref_loc_val {memory : Memory.State} {m : Mem.mem} (h : CertiLean.Memor
         rw [chunk_for_carrier] at hl'
         show Clight.deref_loc _ _ _ _ _ (.Vint (int32 _))
         rw [← bitfield_extract vs sg hp hw hpw32 carrier]
-        refine .deref_loc_bitfield _ _ _ _ _
-          (.load_bitfield_intro _ _ _ _ _ _ _ _ _ ?_ ?_ ?_ ?_ hl')
-        · exact (Words.le_iff (a := 0)).mpr hp
-        · refine ⟨(Words.lt_iff (a := 0)).mpr hw, ?_⟩
-          rw [Composites.bitsize_intsize]
-          exact Words.le_iff.mpr hws
-        · show Z.le (Z.add _ _) _
-          rw [Words.zOfInt_add, bitsize_carrier]
-          exact Words.le_iff.mpr hpw
-        · rw [Cast.zlt_bool, Composites.bitsize_intsize, intOfZ_zOfInt, intOfZ_zOfInt]
-          unfold Memory.bitfieldValueSignedness
-          by_cases hc : width < bitSizeOfIntSize vs <;>
-            simp only [hc, ↓reduceIte, decide_true, decide_false] <;> rfl
+        exact .deref_loc_bitfield _ _ _ _ _
+          (.load_bitfield_intro _ _ _ _ _ _ _ _ _ c0 c1 c2 c3 hl')
       next => cases hd
     next => cases hd
 
-/-- Our evaluation context agrees with CompCert4Lean's: the composite environments agree, every
-local variable is bound to the translated block and type (both ways), every temporary we hold is
-held translated (not conversely), every global symbol we find is found at the translated block, and
-the memories agree. -/
+/-- Our local variables agree with CompCert4Lean's local environment `e`: every identifier is bound
+to the translated block and type, or unbound in both. -/
+def Locals (locals : ClightSemantics.LocalEnvironmentData Block) (e : Clight.env) : Prop :=
+  ∀ i, PTree.get (ident i) e = (locals.lookup i).map fun p => (ident p.1, type p.2)
+
+/-- Every temporary we hold is held translated in `le` (not conversely). -/
+def Temps (temps : Clight.Ident → Option Value) (le : Clight.temp_env) : Prop :=
+  ∀ i v, temps i = some v → PTree.get (ident i) le = some (val v)
+
+/-- Every global symbol of `program` that we find is found in `ge` at the translated block. -/
+def Symbols (program : CheckedProgram) (ge : Clight.genv) : Prop :=
+  ∀ i b, (Global.ofProgram program.input).findSymbol i = some b →
+    CompCert4Lean.Common.Globalenvs.Genv.find_symbol ge.genv_genv (ident i) = some (ident b)
+
+/-- Our evaluation context agrees with CompCert4Lean's: the composite environments, the local
+variables (`Locals`), the temporaries (`Temps`), the global symbols (`Symbols`) and the memories
+agree. -/
 structure Agrees (program : CheckedProgram) (ge : Clight.genv)
     (locals : ClightSemantics.LocalEnvironmentData Block) (temps : Clight.Ident → Option Value)
     (memory : Memory.State) (e : Clight.env) (le : Clight.temp_env) (m : Mem.mem) : Prop where
   composites : Composites.Agree program.composites ge.genv_cenv
-  locals : ∀ i, PTree.get (ident i) e = (locals.lookup i).map fun p => (ident p.1, type p.2)
-  temps : ∀ i v, temps i = some v → PTree.get (ident i) le = some (val v)
-  symbols : ∀ i b, (Global.ofProgram program.input).findSymbol i = some b →
-    CompCert4Lean.Common.Globalenvs.Genv.find_symbol ge.genv_genv (ident i) = some (ident b)
+  locals : Locals locals e
+  temps : Temps temps le
+  symbols : Symbols program ge
   memory : CertiLean.Memory.Agrees memory m
 
 open CompCert4Lean.Flocq.IEEE754.Binary (BinaryNormalizeCertificate)
@@ -176,10 +205,9 @@ variable [BinaryNormalizeCertificate (Z.of_nat 53) (Z.of_nat 1024)]
 
 mutual
 
-/-- **Expressions agree.** For every checked program, runtime and expression `a`, given `Agrees`
-and `FloatOps`: if our semantics evaluates `a` to `v`, CompCert4Lean's evaluates the translation of
-`a` to `val v`. -/
-theorem eval_expr_val (h : Agrees program ge locals temps memory e le m) (floats : Cast.FloatOps) :
+/-- **Expressions agree.** For every checked program, runtime and expression `a`, given `Agrees`: if
+our semantics evaluates `a` to `v`, CompCert4Lean's evaluates the translation of `a` to `val v`. -/
+theorem eval_expr_val (h : Agrees program ge locals temps memory e le m) :
     ∀ {a : Clight.Expr} {v : Value},
       ClightSemantics.EvalExpr (clightModel program runtime) locals temps memory a v →
         Clight.eval_expr ge e le m (Translate.expr a) (val v)
@@ -188,19 +216,19 @@ theorem eval_expr_val (h : Agrees program ge locals temps memory e le m) (floats
   | _, _, .constSingle => .const_single _ _
   | _, _, .constLong => .const_long _ _
   | _, _, .temp hl => .eval_Etempvar _ _ _ (h.temps _ _ hl)
-  | _, _, .addressOf hl => .eval_Eaddrof _ _ _ _ (eval_lvalue_val h floats hl)
-  | _, _, .unary hv ho => .unary _ _ _ _ _ (eval_expr_val h floats hv) (by
+  | _, _, .addressOf hl => .eval_Eaddrof _ _ _ _ (eval_lvalue_val h hl)
+  | _, _, .unary hv ho => .unary _ _ _ _ _ (eval_expr_val h hv) (by
       rw [typeof_expr]
-      exact (Cast.sem_unary_val (CertiLean.Memory.valid h.memory _).weak floats _ _ _).trans
+      exact (Cast.sem_unary_val (CertiLean.Memory.valid h.memory _).weak _ _ _).trans
         (congrArg (Option.map val) ho))
   | _, _, .binary hl hr ho =>
-      .binary _ _ _ _ _ _ _ (eval_expr_val h floats hl) (eval_expr_val h floats hr) (by
+      .binary _ _ _ _ _ _ _ (eval_expr_val h hl) (eval_expr_val h hr) (by
         rw [typeof_expr, typeof_expr]
-        exact Cast.sem_binary_val (CertiLean.Memory.valid h.memory _) floats
+        exact Cast.sem_binary_val (CertiLean.Memory.valid h.memory _)
           (Composites.sizeof h.composites) ho)
-  | _, _, .cast hv hc => .cast _ _ _ _ (eval_expr_val h floats hv) (by
+  | _, _, .cast hv hc => .cast _ _ _ _ (eval_expr_val h hv) (by
       rw [typeof_expr]
-      exact Cast.sem_cast_val (CertiLean.Memory.valid h.memory _).weak floats hc)
+      exact Cast.sem_cast_val (CertiLean.Memory.valid h.memory _).weak hc)
   | _, _, .sizeOf (measured := t) (type := t') => by
       have k := Clight.eval_expr.sizeof_type (ge := ge) (e := e) (le := le) (m := m)
         (type t) (type t')
@@ -211,16 +239,15 @@ theorem eval_expr_val (h : Agrees program ge locals temps memory e le m) (floats
         (type t) (type t')
       rw [Composites.alignof h.composites, repr_ofInt, Cast.vptrofs_int64] at k
       exact k
-  | _, _, .lvalue hl hd => .eval_Elvalue _ _ _ _ _ (eval_lvalue_val h floats hl) (by
+  | _, _, .lvalue hl hd => .eval_Elvalue _ _ _ _ _ (eval_lvalue_val h hl) (by
       rw [typeof_expr]
       exact deref_loc_val h.memory hd)
 
-/-- **L-values agree.** For every checked program, runtime and expression `a`, given `Agrees` and
-`FloatOps`: if our semantics evaluates `a` as an l-value to block `b`, offset `o` and bitfield
-`bf`, CompCert4Lean's evaluates the translation of `a` to `ident b`, the word of `o` and the
-translated bitfield. -/
-theorem eval_lvalue_val (h : Agrees program ge locals temps memory e le m)
-    (floats : Cast.FloatOps) :
+/-- **L-values agree.** For every checked program, runtime and expression `a`, given `Agrees`: if
+our semantics evaluates `a` as an l-value to block `b`, offset `o` and bitfield `bf`,
+CompCert4Lean's evaluates the translation of `a` to `ident b`, the word of `o` and the translated
+bitfield. -/
+theorem eval_lvalue_val (h : Agrees program ge locals temps memory e le m) :
     ∀ {a : Clight.Expr} {b : Block} {o : Offset} {bf : Bitfield},
       ClightSemantics.EvalLValue (clightModel program runtime) locals temps memory a b o bf →
         Clight.eval_lvalue ge e le m (Translate.expr a) (ident b)
@@ -230,30 +257,31 @@ theorem eval_lvalue_val (h : Agrees program ge locals temps memory e le m)
   | _, _, _, _, .global hl hg =>
       .eval_Evar_global _ _ _ (by rw [h.locals]; rw [show locals.lookup _ = _ from hl]; rfl)
         (h.symbols _ _ hg)
-  | _, _, _, _, .dereference hp => .eval_Ederef _ _ _ _ (eval_expr_val h floats hp)
+  | _, _, _, _, .dereference hp => .eval_Ederef _ _ _ _ (eval_expr_val h hp)
   | _, _, _, _, .structField hp ht hf => by
       obtain ⟨co, δ, hco, hoff, rfl⟩ := Composites.struct_field h.composites hf
       refine (congrArg (fun x => Clight.eval_lvalue ge e le m _ _ x _) (repr_add _ δ)).mpr ?_
-      exact .eval_Efield_struct _ _ _ _ _ _ co _ _ _ (eval_expr_val h floats hp)
+      exact .eval_Efield_struct _ _ _ _ _ _ co _ _ _ (eval_expr_val h hp)
         (by rw [typeof_expr, ht]; rfl) hco hoff
   | _, _, _, _, .unionField hp ht hf => by
       obtain ⟨co, δ, hco, hoff, rfl⟩ := Composites.union_field h.composites hf
       refine (congrArg (fun x => Clight.eval_lvalue ge e le m _ _ x _) (repr_add _ δ)).mpr ?_
-      exact .eval_Efield_union _ _ _ _ _ _ co _ _ _ (eval_expr_val h floats hp)
+      exact .eval_Efield_union _ _ _ _ _ _ co _ _ _ (eval_expr_val h hp)
         (by rw [typeof_expr, ht]; rfl) hco hoff
 
 end
 
 /-! ## Checks -/
 
-/-- A checked program with no composites and no definitions. -/
-private def blank : CheckedProgram where
+/-- A checked program with no composites, no definitions and no public names (a witness for the
+relations of this package). -/
+def blank : CheckedProgram where
   input := { compositeTypes := [], definitions := [], publicNames := [], main := .one }
   composites := CompositeEnvironment.empty
   compositeCheck := rfl
 
 /-- No local variables. -/
-private def noLocals : ClightSemantics.LocalEnvironmentData Block where
+def noLocals : ClightSemantics.LocalEnvironmentData Block where
   lookup _ := .none
   elements := []
   elementsOrdered := .nil

@@ -17,8 +17,7 @@ bounds:
   cells (`storebytes`);
 * allocation preserves agreement and returns the same block (`alloc`);
 * a free of ours that succeeds succeeds in CompCert4Lean, and the memories after it agree
-  (`free`); likewise for sequences of frees (`free_list`) and for permission drops
-  (`drop_perm`).
+  (`free`); likewise for permission drops (`drop_perm`).
 -/
 
 namespace CertiLean.Memory
@@ -38,16 +37,6 @@ open CertiLean.Values (val)
 variable {memory : State} {m : Mem.mem}
 
 /-! ## Encoding -/
-
-/-- `zOfInt` is injective. -/
-private theorem zOfInt_injective : Function.Injective zOfInt := fun a b h => by
-  rw [← intOfZ_zOfInt a, ← intOfZ_zOfInt b, h]
-
-/-- The unsigned value of the word of a bit vector is the vector's value. -/
-private theorem unsigned_word {w : Nat} (b : BitVec w) :
-    Integers.WordCore.unsigned (Words.word b) = Z.of_nat b.toNat := by
-  rw [← zOfInt_intOfZ (Integers.WordCore.unsigned _), Words.intOfZ_unsigned, Words.val_word]
-  rfl
 
 /-- `Int.repr` of a natural number is the byte of its residue modulo `256`. -/
 private theorem repr_byte (n : Nat) :
@@ -111,22 +100,22 @@ theorem encode_val_map (c : Clight.MemoryChunk) (v : Value) :
   case int.bool | int.int8Signed | int.int8Unsigned =>
     show Memdata.inj_bytes (Memdata.encode_int 1 (Integers.WordCore.unsigned
       (Words.word (w := 32) _))) = _
-    rw [unsigned_word]
+    rw [Words.unsigned_word]
     exact inj_bytes_eq 1 _
   case int.int16Signed | int.int16Unsigned =>
     show Memdata.inj_bytes (Memdata.encode_int 2 (Integers.WordCore.unsigned
       (Words.word (w := 32) _))) = _
-    rw [unsigned_word]
+    rw [Words.unsigned_word]
     exact inj_bytes_eq 2 _
   case int.int32 =>
     show Memdata.inj_bytes (Memdata.encode_int 4 (Integers.WordCore.unsigned
       (Words.word (w := 32) _))) = _
-    rw [unsigned_word]
+    rw [Words.unsigned_word]
     exact inj_bytes_eq 4 _
   case long.int64 =>
     show Memdata.inj_bytes (Memdata.encode_int 8 (Integers.WordCore.unsigned
       (Words.word (w := 64) _))) = _
-    rw [unsigned_word]
+    rw [Words.unsigned_word]
     exact inj_bytes_eq 8 _
   case single.float32 =>
     show Memdata.inj_bytes (Memdata.encode_int 4 (Integers.Int.unsigned
@@ -134,7 +123,7 @@ theorem encode_val_map (c : Clight.MemoryChunk) (v : Value) :
     rw [to_bits_single]
     show Memdata.inj_bytes (Memdata.encode_int 4 (Integers.WordCore.unsigned
       (Words.word (w := 32) _))) = _
-    rw [unsigned_word]
+    rw [Words.unsigned_word]
     exact inj_bytes_eq 4 _
   case float.float64 =>
     show Memdata.inj_bytes (Memdata.encode_int 8 (Integers.Int64.unsigned
@@ -142,7 +131,7 @@ theorem encode_val_map (c : Clight.MemoryChunk) (v : Value) :
     rw [to_bits_float]
     show Memdata.inj_bytes (Memdata.encode_int 8 (Integers.WordCore.unsigned
       (Words.word (w := 64) _))) = _
-    rw [unsigned_word]
+    rw [Words.unsigned_word]
     exact inj_bytes_eq 8 _
   all_goals rfl
 
@@ -159,7 +148,7 @@ private theorem cells_set {f : Int → MemValue} {c : ZMap.t Memdata.memval} (h 
     rw [ite_eq_left rfl]
     exact ZMap.gss_proof _ _ _ _
   · rw [ite_eq_right e]
-    exact (ZMap.gso_proof _ _ _ _ _ (fun e' => e (zOfInt_injective e'))).trans (h o')
+    exact (ZMap.gso_proof _ _ _ _ _ (fun e' => e (Words.zOfInt_injective e'))).trans (h o')
 
 /-- `setN` writes our cells, at every list of cells and offset. -/
 theorem cells_setN : ∀ (cells : List MemValue) (o : Int) {f : Int → MemValue}
@@ -345,29 +334,6 @@ theorem free (h : Agrees memory m) {b : Block} {lo hi : Int} {memory' : State}
       fun k b' o => (access_range h b lo hi none k b' o).trans (by cases k <;> rfl), h.nextblock⟩
   · rw [ite_eq_right hr] at hf
     cases hf
-
-/-- A sequence of frees of ours that succeeds succeeds in CompCert4Lean on the translated
-ranges, and the memories after it agree, at every list of ranges. -/
-theorem free_list : ∀ {memory : State} {m : Mem.mem} (ranges : List (Block × Int × Int))
-    {memory' : State}, Agrees memory m → memory.freeList ranges = some memory' →
-      ∃ m', Mem.free_list m (ranges.map fun r => (ident r.1, zOfInt r.2.1, zOfInt r.2.2)) =
-        some m' ∧ Agrees memory' m'
-  | _, _, [], _, h, hf => by
-      cases hf
-      exact ⟨_, rfl, h⟩
-  | memory, m, (b, lo, hi) :: ranges, memory', h, hf => by
-      unfold State.freeList at hf
-      cases e : memory.free b lo hi with
-      | none =>
-          rw [e] at hf
-          cases hf
-      | some freed =>
-          rw [e] at hf
-          obtain ⟨m1, h1, a1⟩ := free h e
-          obtain ⟨m2, h2, a2⟩ := free_list ranges a1 hf
-          refine ⟨m2, ?_, a2⟩
-          simp only [List.map_cons, Mem.free_list, h1]
-          exact h2
 
 /-- A permission drop of ours that succeeds succeeds in CompCert4Lean with the translated
 permission, and the memories after it agree, at every block, bounds and permission. -/

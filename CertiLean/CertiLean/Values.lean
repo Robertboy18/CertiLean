@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CompCert4Lean.Cfrontend.Cop
+import LeanCodegen.CompCert.V318.Concrete.Cop
 import CertiLean.Words
 
 /-!
@@ -21,7 +22,8 @@ For every word, the integer conversions of our casts are CompCert4Lean's: `Word3
 `cast_int_int`, `Word32.toLong` is `cast_int_long`, `Word64.lowWord` is `Int64.loword`, and
 `Word64.toInt` is `cast_int_int` after `Int.repr (Int64.unsigned ·)`; `Word32.equal` is `Int.eq`
 and `Word64.equal` is `Int64.eq`.
-These are the integer conversions of `sem_cast`.
+These are the integer conversions of `sem_cast`. `comparison` maps our six comparisons to
+CompCert4Lean's, constructor for constructor.
 -/
 
 namespace CertiLean.Values
@@ -139,5 +141,14 @@ theorem int32_toInt (sz : Clight.IntSize) (sg : Clight.Signedness) (a : UInt64) 
       (Integers.Int.repr (Integers.Int64.unsigned (int64 a))) := by
   rw [Word64.toInt, int32_cast, int32_lowWord]
   rfl
+
+/-- Our six comparisons as CompCert4Lean's, constructor for constructor. -/
+def comparison : Scalar.Comparison → Integers.comparison
+  | .equal => .Ceq
+  | .notEqual => .Cne
+  | .less => .Clt
+  | .lessEqual => .Cle
+  | .greater => .Cgt
+  | .greaterEqual => .Cge
 
 end CertiLean.Values

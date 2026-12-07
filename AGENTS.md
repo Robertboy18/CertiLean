@@ -11,7 +11,7 @@ compiler's impure LCNF for it, in a Lean transcription of CompCert 3.18's Clight
 it computes the Lean definition (level 3). `certify_codegen f` records the impure LCNF, prints its C with an emitter
 the kernel can run, checks that the text is Lean's, lowers it to Clight and adds the theorems under `f.codegen`, or
 fails with a phase and a reason. The Lean library is still called `LeanCodegen`. The `CertiLean/` package takes checked
-programs down to x86-64 assembly through CompCert4Lean, under one hypothesis (H1).
+programs down to x86-64 assembly through CompCert4Lean (`CertiLean.computes`, `CertiLean.headline`).
 
 ## Commands
 

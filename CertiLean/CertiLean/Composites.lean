@@ -489,18 +489,17 @@ open CompCert4Lean.Flocq.IEEE754.Binary (BinaryNormalizeCertificate) in
 translation `q` of its input, every operator, operands and types, and every CompCert4Lean memory
 `m` with the pointer validity of our memory: if our `Scalar.binary` at the scalar context of
 `p.composites` gives `r`, then `sem_binary_operation` of the translations in the environment of
-`q` gives `val r`, pointer cases included, given `FloatOps` (`Cast.sem_binary_val` with
-`context_sizes`). -/
+`q` gives `val r`, pointer cases included (`Cast.sem_binary_val` with `context_sizes`). -/
 theorem binary [BinaryNormalizeCertificate (Z.of_nat 53) (Z.of_nat 1024)]
     [BinaryNormalizeCertificate (Z.of_nat 24) (Z.of_nat 128)] (p : CheckedProgram)
     {q : Clight.program} (e : Translate.program p.input = .OK q) {memory : Memory.State}
     {m : CompCert4Lean.Common.Memory.Mem.mem}
-    (valid : Cast.Valid (Memory.scalarContext p.composites) memory m) (floats : Cast.FloatOps)
+    (valid : Cast.Valid (Memory.scalarContext p.composites) memory m)
     {op : Clight.BinaryOperation} {v w r : Value} {s t : Clight.CType}
     (h : Scalar.binary (Memory.scalarContext p.composites) op v s w t memory = some r) :
     Cop.sem_binary_operation q.prog_comp_env (Translate.binop op) (Values.val v) (type s)
       (Values.val w) (type t) m = some (Values.val r) :=
-  Cast.sem_binary_val valid floats (context_sizes p e) h
+  Cast.sem_binary_val valid (context_sizes p e) h
 
 /-! ## Field offsets -/
 

@@ -19,9 +19,11 @@ Lean definition
 
 The library's theorems end at the Clight execution. At level (1) their source side is our semantics `Exec` of the
 impure LCNF body that Lean's compiler stored, at level (3) it is the Lean definition itself, and their target side is
-the Clight function in `Concrete.clightModel`. `CertiLean.headline` (the CertiLean package) carries one of them, the
-entry check's run of a `main` that calls one function at fixed arguments (`EndToEnd.EntryCheck.check_sound`), on to
-the x86-64 assembly that CompCert4Lean compiles, under one hypothesis, H1 (`CertiLean/README.md`).
+the Clight function in `Concrete.clightModel`. The CertiLean package carries them on to the x86-64 assembly that
+CompCert4Lean compiles: `CertiLean.computes` from a function's level-(3) theorem, and `CertiLean.headline` from the
+entry check's run of a `main` that calls one function at fixed arguments (`EndToEnd.EntryCheck.check_sound`). The
+agreement of our Clight semantics with CompCert4Lean's that both use (H1, `ClightAgrees`) is proved for every checked
+program (`CertiLean/README.md`).
 
 ## What is proved for every function that certify accepts
 
@@ -96,7 +98,8 @@ A premise is part of a theorem's statement. Nothing discharges it for you, and c
 ## What is not proved
 
 - That the assembly a C compiler makes from the emitted C behaves as the Lean definition says, for any program,
-  without premises. The library's theorems stop at our Clight model, `CertiLean.headline` keeps H1 as a hypothesis,
+  without premises. The library's theorems stop at our Clight model. The CertiLean package's theorems reach the
+  assembly for programs without external calls and with an integer result, with the compile equation as a premise,
   and the Rocq theorems above keep `Box` open.
 - That our Clight program is the one CompCert's front end builds from the C file. `ToClight` is our own lowering, no
   theorem relates the two, and they differ: CompCert's program has other bodies for some inline `lean.h` functions,
@@ -163,8 +166,8 @@ Each item is assumed, not proved, by the results above.
   parser, elaborator and C2C), which CompCert does not verify.
 - **After Clight, for `CertiLean.headline`.** CompCert4Lean at commit 0aeaf3278af8 with the changes of
   `CertiLean/PORTING.md`: its Clight semantics and its x86-64 assembly semantics, taken as what the programs mean.
-  Lean's kernel checks its proofs, with the three axioms. The compile equation is a premise and H1 (`ClightAgrees`) a
-  hypothesis of the theorem. The printing of the assembly, the assembler and the linker are not verified.
+  Lean's kernel checks its proofs, with the three axioms. The compile equation is a premise of the theorems, as in
+  CompCert's own. The printing of the assembly, the assembler and the linker are not verified.
 - **The Rocq bridge.** lean4export, which writes the Lean declarations, and rocq-lean-import with its patches
   (`audit/bridge/patches`), whose translation of Lean's primitives is trusted. Rocq 9.2.0's kernel with definitional
   UIP and an unsafe universe hierarchy for eleven imported Lean `Prop` inductives, which Rocq would otherwise squash.

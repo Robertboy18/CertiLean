@@ -9,12 +9,15 @@ import CompCert4Lean.Common.Behaviors
 import CertiLean.Translate
 
 /-!
-# The hypotheses left of the headline theorem
+# The hypotheses of the headline theorem
 
-`Hypotheses`, the hypotheses of `headline` that are not yet proved, as one structure of named
-fields, each a theorem argument and not an axiom. There is one:
+`Hypotheses`, the hypotheses of the Clight part of `headline`, as one structure of named fields,
+for one program:
 * H1 `ClightAgrees`: the CompCert4Lean Clight program that a program translates to runs as our Clight
-  program does, for the result that our Clight semantics gives it (the Clight simulation).
+  program does, for the result that our Clight semantics gives it (the Clight simulation). It is
+  proved for every checked program (`Lockstep.clightAgrees`, so `Lockstep.hypotheses` gives
+  `Hypotheses`), and `headline` takes it from that proof. Hypotheses
+  left: 0.
 
 The runtime interface `closed` has no external calls. The float certificates that CompCert4Lean's
 semantics take as instance arguments are instances here, from CompCert4Lean's proofs of them.
@@ -64,7 +67,7 @@ def ClightAgrees (program : CheckedProgram) : Prop :=
     ∀ xi : ExternalCalls,
       program_behaves (Clight.semantics1 xi q) (Terminates E0 (Translate.int32 w))
 
-/-- The hypotheses left of `headline`, for the Clight program `program`. -/
+/-- The hypotheses of the Clight part of `headline`, for the Clight program `program`. -/
 structure Hypotheses (program : CheckedProgram) : Prop where
   /-- H1: the translation runs as `program` does. -/
   clight : ClightAgrees program

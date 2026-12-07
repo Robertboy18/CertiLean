@@ -1,0 +1,95 @@
+# The declared list: a seeded sample of LeanCodegen's random corpus, the random typed programs
+# that its `audit/corpus/generate.py` writes into `LeanCodegenTest.Corpus.Random` (seed 8) and
+# `LeanCodegenTest.Corpus.RandomSeed9` to `RandomSeed16` (seeds 9 to 16). LeanCodegen's corpus run
+# (`audit/corpus/out`) gives 490 of their functions a level-3 scope with scalar inputs (at least
+# one) and a scalar output; the 80 rows below are `random.Random(1).sample(rows, 80)` of these 490
+# rows sorted, drawn before any run, and none is replaced by another: first its first 20 draws (the
+# rows of `random.Random(1).sample(rows, 20)`), then the other 60, each part sorted, so the first
+# function of each module, which owns the module's shared `sections` certificates, stays the one of
+# the first 20. Eighteen rows call earlier samples of their module in the source. Lean's compiler
+# removes the calls at seventeen; `RandomSeed9.sample90` keeps its call of `sample83` as a call of
+# `sample83._redArg` (the compiler's copy of `sample83` without its unused arguments), which the
+# recording of `sample90` declares with it.
+# The group of `LeanCodegenTest.Corpus.Random` is empty (its corpus module is `Random`), the group
+# of `RandomSeedN` is `SeedN`; each group is one module (the limit 12).
+group	module	function	types	short	source	limit
+	LeanCodegenTest.Corpus.Random	LeanCodegenTest.Corpus.Random.sample39	Bool,UInt64	sample39	seeded sample	12
+Seed10	LeanCodegenTest.Corpus.RandomSeed10	LeanCodegenTest.Corpus.RandomSeed10.sample14	Bool	Seed10.sample14	seeded sample	12
+Seed10	LeanCodegenTest.Corpus.RandomSeed10	LeanCodegenTest.Corpus.RandomSeed10.sample58	UInt32	Seed10.sample58	seeded sample	12
+Seed10	LeanCodegenTest.Corpus.RandomSeed10	LeanCodegenTest.Corpus.RandomSeed10.sample79	UInt64,UInt32	Seed10.sample79	seeded sample	12
+Seed10	LeanCodegenTest.Corpus.RandomSeed10	LeanCodegenTest.Corpus.RandomSeed10.sample94	UInt16	Seed10.sample94	seeded sample	12
+Seed11	LeanCodegenTest.Corpus.RandomSeed11	LeanCodegenTest.Corpus.RandomSeed11.sample51	Bool	Seed11.sample51	seeded sample	12
+Seed11	LeanCodegenTest.Corpus.RandomSeed11	LeanCodegenTest.Corpus.RandomSeed11.sample91	USize,Bool	Seed11.sample91	seeded sample	12
+Seed12	LeanCodegenTest.Corpus.RandomSeed12	LeanCodegenTest.Corpus.RandomSeed12.sample91	Bool	Seed12.sample91	seeded sample	12
+Seed13	LeanCodegenTest.Corpus.RandomSeed13	LeanCodegenTest.Corpus.RandomSeed13.sample34	UInt64,UInt64	Seed13.sample34	seeded sample	12
+Seed13	LeanCodegenTest.Corpus.RandomSeed13	LeanCodegenTest.Corpus.RandomSeed13.sample69	Bool,UInt64	Seed13.sample69	seeded sample	12
+Seed13	LeanCodegenTest.Corpus.RandomSeed13	LeanCodegenTest.Corpus.RandomSeed13.sample88	UInt8	Seed13.sample88	seeded sample	12
+Seed13	LeanCodegenTest.Corpus.RandomSeed13	LeanCodegenTest.Corpus.RandomSeed13.sample94	UInt32,UInt32,USize	Seed13.sample94	seeded sample	12
+Seed14	LeanCodegenTest.Corpus.RandomSeed14	LeanCodegenTest.Corpus.RandomSeed14.sample34	UInt8	Seed14.sample34	seeded sample	12
+Seed15	LeanCodegenTest.Corpus.RandomSeed15	LeanCodegenTest.Corpus.RandomSeed15.sample109	UInt64	Seed15.sample109	seeded sample	12
+Seed16	LeanCodegenTest.Corpus.RandomSeed16	LeanCodegenTest.Corpus.RandomSeed16.sample119	UInt16	Seed16.sample119	seeded sample	12
+Seed16	LeanCodegenTest.Corpus.RandomSeed16	LeanCodegenTest.Corpus.RandomSeed16.sample123	UInt16,UInt64	Seed16.sample123	seeded sample	12
+Seed16	LeanCodegenTest.Corpus.RandomSeed16	LeanCodegenTest.Corpus.RandomSeed16.sample36	Bool	Seed16.sample36	seeded sample	12
+Seed16	LeanCodegenTest.Corpus.RandomSeed16	LeanCodegenTest.Corpus.RandomSeed16.sample47	Bool	Seed16.sample47	seeded sample	12
+Seed16	LeanCodegenTest.Corpus.RandomSeed16	LeanCodegenTest.Corpus.RandomSeed16.sample92	UInt8,USize	Seed16.sample92	seeded sample	12
+Seed9	LeanCodegenTest.Corpus.RandomSeed9	LeanCodegenTest.Corpus.RandomSeed9.sample20	USize	Seed9.sample20	seeded sample	12
+	LeanCodegenTest.Corpus.Random	LeanCodegenTest.Corpus.Random.sample05	UInt32,Bool	sample05	seeded sample	12
+	LeanCodegenTest.Corpus.Random	LeanCodegenTest.Corpus.Random.sample10	UInt64	sample10	seeded sample	12
+	LeanCodegenTest.Corpus.Random	LeanCodegenTest.Corpus.Random.sample30	Bool	sample30	seeded sample	12
+	LeanCodegenTest.Corpus.Random	LeanCodegenTest.Corpus.Random.sample37	UInt32,USize	sample37	seeded sample	12
+Seed10	LeanCodegenTest.Corpus.RandomSeed10	LeanCodegenTest.Corpus.RandomSeed10.sample02	UInt16,UInt64	Seed10.sample02	seeded sample	12
+Seed10	LeanCodegenTest.Corpus.RandomSeed10	LeanCodegenTest.Corpus.RandomSeed10.sample62	UInt16,UInt16	Seed10.sample62	seeded sample	12
+Seed10	LeanCodegenTest.Corpus.RandomSeed10	LeanCodegenTest.Corpus.RandomSeed10.sample63	Bool	Seed10.sample63	seeded sample	12
+Seed10	LeanCodegenTest.Corpus.RandomSeed10	LeanCodegenTest.Corpus.RandomSeed10.sample80	UInt16,UInt32	Seed10.sample80	seeded sample	12
+Seed11	LeanCodegenTest.Corpus.RandomSeed11	LeanCodegenTest.Corpus.RandomSeed11.sample20	UInt64	Seed11.sample20	seeded sample	12
+Seed11	LeanCodegenTest.Corpus.RandomSeed11	LeanCodegenTest.Corpus.RandomSeed11.sample55	UInt8	Seed11.sample55	seeded sample	12
+Seed11	LeanCodegenTest.Corpus.RandomSeed11	LeanCodegenTest.Corpus.RandomSeed11.sample57	Bool,USize,UInt32	Seed11.sample57	seeded sample	12
+Seed11	LeanCodegenTest.Corpus.RandomSeed11	LeanCodegenTest.Corpus.RandomSeed11.sample58	Bool	Seed11.sample58	seeded sample	12
+Seed11	LeanCodegenTest.Corpus.RandomSeed11	LeanCodegenTest.Corpus.RandomSeed11.sample67	UInt16,USize	Seed11.sample67	seeded sample	12
+Seed11	LeanCodegenTest.Corpus.RandomSeed11	LeanCodegenTest.Corpus.RandomSeed11.sample70	UInt8,UInt64	Seed11.sample70	seeded sample	12
+Seed11	LeanCodegenTest.Corpus.RandomSeed11	LeanCodegenTest.Corpus.RandomSeed11.sample71	UInt32,Bool	Seed11.sample71	seeded sample	12
+Seed12	LeanCodegenTest.Corpus.RandomSeed12	LeanCodegenTest.Corpus.RandomSeed12.sample00	USize,Bool	Seed12.sample00	seeded sample	12
+Seed12	LeanCodegenTest.Corpus.RandomSeed12	LeanCodegenTest.Corpus.RandomSeed12.sample116	UInt16,UInt8	Seed12.sample116	seeded sample	12
+Seed12	LeanCodegenTest.Corpus.RandomSeed12	LeanCodegenTest.Corpus.RandomSeed12.sample121	Bool	Seed12.sample121	seeded sample	12
+Seed12	LeanCodegenTest.Corpus.RandomSeed12	LeanCodegenTest.Corpus.RandomSeed12.sample24	UInt32	Seed12.sample24	seeded sample	12
+Seed12	LeanCodegenTest.Corpus.RandomSeed12	LeanCodegenTest.Corpus.RandomSeed12.sample43	UInt32,UInt32,Bool	Seed12.sample43	seeded sample	12
+Seed12	LeanCodegenTest.Corpus.RandomSeed12	LeanCodegenTest.Corpus.RandomSeed12.sample54	Bool	Seed12.sample54	seeded sample	12
+Seed12	LeanCodegenTest.Corpus.RandomSeed12	LeanCodegenTest.Corpus.RandomSeed12.sample93	Bool,USize	Seed12.sample93	seeded sample	12
+Seed13	LeanCodegenTest.Corpus.RandomSeed13	LeanCodegenTest.Corpus.RandomSeed13.sample02	Bool,UInt16	Seed13.sample02	seeded sample	12
+Seed13	LeanCodegenTest.Corpus.RandomSeed13	LeanCodegenTest.Corpus.RandomSeed13.sample119	UInt64,UInt64	Seed13.sample119	seeded sample	12
+Seed13	LeanCodegenTest.Corpus.RandomSeed13	LeanCodegenTest.Corpus.RandomSeed13.sample121	UInt64	Seed13.sample121	seeded sample	12
+Seed13	LeanCodegenTest.Corpus.RandomSeed13	LeanCodegenTest.Corpus.RandomSeed13.sample17	UInt8,UInt64	Seed13.sample17	seeded sample	12
+Seed13	LeanCodegenTest.Corpus.RandomSeed13	LeanCodegenTest.Corpus.RandomSeed13.sample21	USize,UInt8,UInt64	Seed13.sample21	seeded sample	12
+Seed13	LeanCodegenTest.Corpus.RandomSeed13	LeanCodegenTest.Corpus.RandomSeed13.sample30	UInt32	Seed13.sample30	seeded sample	12
+Seed13	LeanCodegenTest.Corpus.RandomSeed13	LeanCodegenTest.Corpus.RandomSeed13.sample51	USize,Bool	Seed13.sample51	seeded sample	12
+Seed14	LeanCodegenTest.Corpus.RandomSeed14	LeanCodegenTest.Corpus.RandomSeed14.sample110	UInt64,UInt8	Seed14.sample110	seeded sample	12
+Seed14	LeanCodegenTest.Corpus.RandomSeed14	LeanCodegenTest.Corpus.RandomSeed14.sample122	UInt32,UInt8,Bool	Seed14.sample122	seeded sample	12
+Seed14	LeanCodegenTest.Corpus.RandomSeed14	LeanCodegenTest.Corpus.RandomSeed14.sample22	UInt32	Seed14.sample22	seeded sample	12
+Seed14	LeanCodegenTest.Corpus.RandomSeed14	LeanCodegenTest.Corpus.RandomSeed14.sample23	Bool,USize	Seed14.sample23	seeded sample	12
+Seed14	LeanCodegenTest.Corpus.RandomSeed14	LeanCodegenTest.Corpus.RandomSeed14.sample57	Bool,USize	Seed14.sample57	seeded sample	12
+Seed14	LeanCodegenTest.Corpus.RandomSeed14	LeanCodegenTest.Corpus.RandomSeed14.sample70	UInt8	Seed14.sample70	seeded sample	12
+Seed14	LeanCodegenTest.Corpus.RandomSeed14	LeanCodegenTest.Corpus.RandomSeed14.sample90	UInt16,USize	Seed14.sample90	seeded sample	12
+Seed15	LeanCodegenTest.Corpus.RandomSeed15	LeanCodegenTest.Corpus.RandomSeed15.sample08	USize	Seed15.sample08	seeded sample	12
+Seed15	LeanCodegenTest.Corpus.RandomSeed15	LeanCodegenTest.Corpus.RandomSeed15.sample106	Bool	Seed15.sample106	seeded sample	12
+Seed15	LeanCodegenTest.Corpus.RandomSeed15	LeanCodegenTest.Corpus.RandomSeed15.sample32	Bool,UInt32,UInt32	Seed15.sample32	seeded sample	12
+Seed15	LeanCodegenTest.Corpus.RandomSeed15	LeanCodegenTest.Corpus.RandomSeed15.sample40	UInt8	Seed15.sample40	seeded sample	12
+Seed15	LeanCodegenTest.Corpus.RandomSeed15	LeanCodegenTest.Corpus.RandomSeed15.sample54	Bool	Seed15.sample54	seeded sample	12
+Seed15	LeanCodegenTest.Corpus.RandomSeed15	LeanCodegenTest.Corpus.RandomSeed15.sample72	UInt16	Seed15.sample72	seeded sample	12
+Seed15	LeanCodegenTest.Corpus.RandomSeed15	LeanCodegenTest.Corpus.RandomSeed15.sample79	UInt16,UInt32	Seed15.sample79	seeded sample	12
+Seed15	LeanCodegenTest.Corpus.RandomSeed15	LeanCodegenTest.Corpus.RandomSeed15.sample80	USize	Seed15.sample80	seeded sample	12
+Seed15	LeanCodegenTest.Corpus.RandomSeed15	LeanCodegenTest.Corpus.RandomSeed15.sample82	USize,UInt8	Seed15.sample82	seeded sample	12
+Seed16	LeanCodegenTest.Corpus.RandomSeed16	LeanCodegenTest.Corpus.RandomSeed16.sample03	UInt32,USize	Seed16.sample03	seeded sample	12
+Seed16	LeanCodegenTest.Corpus.RandomSeed16	LeanCodegenTest.Corpus.RandomSeed16.sample12	USize	Seed16.sample12	seeded sample	12
+Seed16	LeanCodegenTest.Corpus.RandomSeed16	LeanCodegenTest.Corpus.RandomSeed16.sample124	USize,UInt16	Seed16.sample124	seeded sample	12
+Seed16	LeanCodegenTest.Corpus.RandomSeed16	LeanCodegenTest.Corpus.RandomSeed16.sample74	Bool	Seed16.sample74	seeded sample	12
+Seed16	LeanCodegenTest.Corpus.RandomSeed16	LeanCodegenTest.Corpus.RandomSeed16.sample77	USize	Seed16.sample77	seeded sample	12
+Seed9	LeanCodegenTest.Corpus.RandomSeed9	LeanCodegenTest.Corpus.RandomSeed9.sample08	Bool,UInt64	Seed9.sample08	seeded sample	12
+Seed9	LeanCodegenTest.Corpus.RandomSeed9	LeanCodegenTest.Corpus.RandomSeed9.sample117	UInt16	Seed9.sample117	seeded sample	12
+Seed9	LeanCodegenTest.Corpus.RandomSeed9	LeanCodegenTest.Corpus.RandomSeed9.sample21	Bool	Seed9.sample21	seeded sample	12
+Seed9	LeanCodegenTest.Corpus.RandomSeed9	LeanCodegenTest.Corpus.RandomSeed9.sample29	UInt8	Seed9.sample29	seeded sample	12
+Seed9	LeanCodegenTest.Corpus.RandomSeed9	LeanCodegenTest.Corpus.RandomSeed9.sample52	Bool,UInt64	Seed9.sample52	seeded sample	12
+Seed9	LeanCodegenTest.Corpus.RandomSeed9	LeanCodegenTest.Corpus.RandomSeed9.sample58	UInt32	Seed9.sample58	seeded sample	12
+Seed9	LeanCodegenTest.Corpus.RandomSeed9	LeanCodegenTest.Corpus.RandomSeed9.sample60	USize,UInt16	Seed9.sample60	seeded sample	12
+Seed9	LeanCodegenTest.Corpus.RandomSeed9	LeanCodegenTest.Corpus.RandomSeed9.sample75	UInt8	Seed9.sample75	seeded sample	12
+Seed9	LeanCodegenTest.Corpus.RandomSeed9	LeanCodegenTest.Corpus.RandomSeed9.sample82	USize	Seed9.sample82	seeded sample	12
+Seed9	LeanCodegenTest.Corpus.RandomSeed9	LeanCodegenTest.Corpus.RandomSeed9.sample90	UInt64,UInt32	Seed9.sample90	seeded sample	12

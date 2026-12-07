@@ -26,6 +26,9 @@ For all agreeing memories, at every block, offset, chunk and permission:
   ours that succeeds succeeds in CompCert4Lean with the translated value (`load`, `loadv`), and
   `loadbytes` is our `loadBytes` with the cells translated (`loadbytes`).
 
+At every memory of ours, `rangePermission` is `hasPermission` at every offset of the range
+(`rangePermission_iff`).
+
 Stores, allocation and freeing are in `CertiLean.Memory.Store`.
 -/
 
@@ -177,17 +180,27 @@ theorem valid (h : Agrees memory m) (ce : CompositeEnvironment) :
     Cast.Valid (Concrete.Memory.scalarContext ce) memory m :=
   fun b z => valid_pointer h b z
 
-/-- `range_perm` is our `rangePermission`, at every kind, block, bounds and permission. -/
-theorem range_perm_iff (h : Agrees memory m) (k : PermissionKind) (b : Block) (lo hi : Int)
+/-- Our `rangePermission` holds exactly when `hasPermission` holds at every offset of the range,
+at every memory, kind, block, bounds and permission, with no premise on the order of the
+bounds. -/
+theorem rangePermission_iff (memory : State) (k : PermissionKind) (b : Block) (lo hi : Int)
     (p : Permission) :
-    Mem.range_perm m (ident b) (zOfInt lo) (zOfInt hi) (kind k) (permission p) ↔
-      memory.rangePermission k b lo hi p = true := by
+    memory.rangePermission k b lo hi p = true ↔
+      ∀ o, lo ≤ o → o < hi → memory.hasPermission k b o p = true := by
   unfold State.rangePermission
   rw [allOffsets_eq_true_iff_range]
   have bound : ∀ o, lo ≤ o → (o < lo + Int.ofNat (hi - lo).toNat ↔ o < hi) := by
     intro o hlo
     rw [Int.ofNat_eq_natCast]
     omega
+  exact ⟨fun hr o a c => hr o a ((bound o a).mpr c), fun hr o a c => hr o a ((bound o a).mp c)⟩
+
+/-- `range_perm` is our `rangePermission`, at every kind, block, bounds and permission. -/
+theorem range_perm_iff (h : Agrees memory m) (k : PermissionKind) (b : Block) (lo hi : Int)
+    (p : Permission) :
+    Mem.range_perm m (ident b) (zOfInt lo) (zOfInt hi) (kind k) (permission p) ↔
+      memory.rangePermission k b lo hi p = true := by
+  refine Iff.trans ?_ (rangePermission_iff memory k b lo hi p).symm
   constructor
   · intro hr o hlo hhi
     refine (perm_iff h k b o p).mp (hr (zOfInt o) ⟨?_, ?_⟩)
@@ -196,7 +209,7 @@ theorem range_perm_iff (h : Agrees memory m) (k : PermissionKind) (b : Block) (l
       exact hlo
     · show intOfZ (zOfInt o) < intOfZ (zOfInt hi)
       rw [intOfZ_zOfInt, intOfZ_zOfInt]
-      exact (bound o hlo).mp hhi
+      exact hhi
   · intro hr z hz
     have hlo : lo ≤ intOfZ z := by
       have e : intOfZ (zOfInt lo) ≤ intOfZ z := hz.1
@@ -205,7 +218,7 @@ theorem range_perm_iff (h : Agrees memory m) (k : PermissionKind) (b : Block) (l
       have e : intOfZ z < intOfZ (zOfInt hi) := hz.2
       rwa [intOfZ_zOfInt] at e
     rw [← zOfInt_intOfZ z]
-    exact (perm_iff h k b _ p).mpr (hr _ hlo ((bound _ hlo).mpr hhi))
+    exact (perm_iff h k b _ p).mpr (hr _ hlo hhi)
 
 /-- The size of a translated chunk is our chunk size. -/
 private theorem size_chunk_eq (c : Clight.MemoryChunk) :

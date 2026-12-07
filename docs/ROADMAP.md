@@ -7,72 +7,33 @@ test whose pinned rejection would turn into a certified verdict. If you're new, 
 [the good first tasks](#good-first-tasks). [AGENTS.md](../AGENTS.md) has the rules for coding agents, and
 [CONTRIBUTING.md](../CONTRIBUTING.md) the same rules for people.
 
-Items marked **in progress** are ones we're working on right now. Help is welcome there too, but please open an issue
-first, so that nobody does the same proof twice.
+## Track 1: down to assembly, for more programs
 
-## Track 1: no hypothesis left in the headline theorem
+`CertiLean.computes` takes a function that certify proves at level (3), with an integer result of at most 32 bits,
+down to x86-64 assembly through CompCert4Lean's correctness theorem. The agreement of our Clight semantics with
+CompCert4Lean's that it rests on (H1, `ClightAgrees`) is proved for every checked program
+(`CertiLean.Lockstep.clightAgrees`), and [CertiLean/README.md](../CertiLean/README.md) has the details. What's left:
 
-`CertiLean.headline` ([CertiLean/CertiLean/Headline.lean](../CertiLean/CertiLean/Headline.lean)) takes the Clight
-program of a checked entry down to x86-64 assembly through CompCert4Lean's correctness theorem. It has one hypothesis,
-H1 (`ClightAgrees`, in [Hypotheses.lean](../CertiLean/CertiLean/Hypotheses.lean)): the CompCert4Lean Clight program our
-translation gives runs the way our Clight program does. Everything below Clight is already proved
-(`ClightAsm.transf_clight_program_correct` composes CompCert4Lean's passes, and Asm's determinacy gives uniqueness).
-
-Of H1, these parts are proved for every checked program: machine words of every width with every integer operation
-of Clight, values, casts, truth values and all the unary and binary operators (pointer cases included, the float cases
-given `FloatOps` below), the composite environment, the memory relation for loads, stores, allocation and freeing, and
-expression evaluation. H1 itself is proved for one program, `int main(void) { return 42; }`
-([Answer.lean](../CertiLean/CertiLean/Answer.lean)).
-
-What's left, in the order the pieces depend on each other:
-
-1. **`FloatOps`, the 25 floating-point equalities** (in progress). `CertiLean.Cast.FloatOps`
-   ([Cast.lean](../CertiLean/CertiLean/Cast.lean)) is a structure of 25 equalities between our floating-point
-   operations and CompCert4Lean's: the integer conversions, truth values, negation and absolute value, the four
-   arithmetic operations at each width, the comparisons, and the single/double conversions with their NaN payloads.
-   The fields are independent, so the work splits field by field. *Done when* a term of type `CertiLean.Cast.FloatOps`
-   builds with only the three axioms.
-2. **`malloc` and `free` as external calls.** If `State.malloc` (or `State.mallocFree`) succeeds at agreeing memories,
-   CompCert4Lean's `EF_malloc` (or `EF_free`) succeeds with the empty trace, at memories that still agree. They should
-   follow from `Memory.alloc` with `Memory.store`, and from `Memory.load` with `Memory.free`, which is how ours are
-   built. H1 doesn't need them at the `closed` interface it's stated for, but item 9 does. *Done when* both theorems
-   build in the package.
-3. **The global environment and the initial memory** (in progress). Symbol lookup and function lookup agree through
-   `Translate`, and *done when*
-   `Global.initialMemory p.input = some mem → ∃ m0, Genv.init_mem (Ctypes.program_of_program q) = some m0 ∧ Memory.Agrees mem m0`
-   builds for every checked program `p` with `Translate.program p.input = .OK q`, together with the initial state.
-4. **`switch`, case selection and call arguments.** `Cop.sem_switch_arg` against our `switchArgument`,
-   `select_switch` and `seq_of_labeled_statement` against `Translate`, and a forward `eval_exprlist` from
-   `eval_expr_val`. *Done when* the three theorems build.
-5. **Assignment to a location** (in progress). A forward theorem from our `assignLocation` to CompCert4Lean's
-   `assign_loc`, at agreeing memories and composite environments. *Done when* it builds and covers the by-value,
-   by-copy and bitfield cases.
-6. **Function entry and freeing the locals.** CompCert4Lean's `function_entry1` from our `FunctionEntry1`, and a lemma
-   that `Mem.free_list` on two orders of the same ranges gives memories that agree. *Done when* both build.
-7. **The step simulation** (in progress). A match relation between our states and continuations and CompCert4Lean's,
-   and a CompCert4Lean step for each of the 27 constructors of our `Step`, up to termination. *Done when*
-   `Cast.FloatOps → ∀ program : CheckedProgram, ClightAgrees program` builds with only the three axioms.
-8. **H1 for every checked program.** Items 1 and 7 together. *Done when* `CertiLean.headline` has no `Hypotheses`
-   argument and `#print axioms CertiLean.headline` still lists only `propext`, `Classical.choice` and `Quot.sound`.
-
-Each open piece except `FloatOps` has a counterpart in the Rocq route, proved for its imported copy of our model on
-stated fragments (`audit/bridge/rocq`: `Access.v` for `malloc` and `free`, `Layout.v` for `assign_loc` and single
-steps, `Initial.v` for the initial state). Those proofs are good blueprints.
-
-Around the theorem:
-
-9. **Beyond the closed runtime.** A `headline` at a runtime interface that has external calls, starting with `malloc`
-   and `free`, so it applies to an entry that allocates a Lean object.
-10. **Beyond `int(void)` wrappers.** A statement about the assembly of a call of one certified function at every
-    argument value. It needs a call-level counterpart of the whole-program composition.
-11. **A headline from a run statement.** A variant of `headline` that takes the run statement
-    (`EndToEnd.RunsToFinal`) in place of the entry check, with `headline` proved from it. Then a level (3) theorem
-    reaches assembly for every argument value it covers.
-12. **An instance with no hypothesis.** `headline` at one certified entry (the `answer` row, say), with H1 proved
-    there, so the theorem about that entry's assembly has no `Hypotheses` argument.
-13. **A compile equation in the kernel.** `transf_clight_program … q = .OK tp` for one concrete program, by evaluating
-    CompCert4Lean's compiler at concrete configuration and oracle values. With `asm_behaves_iff` that's a statement
-    about the assembly of one program with no premise at all.
+1. **External calls.** H1 is stated for programs without external calls. Extend it to a runtime interface that has
+   them, starting with `malloc` and `free`: if `State.malloc` (or `State.mallocFree`) succeeds at agreeing memories,
+   CompCert4Lean's `EF_malloc` (or `EF_free`) succeeds with the empty trace, at memories that still agree. Then the
+   `builtin` and `externalFunction` cases of the step simulation. *Done when* a form of `computes` holds at a
+   function whose code allocates a Lean object.
+2. **Object arguments and results.** `computes` covers scalar arguments and results. It needs level (3) beyond
+   scalars (Track 2) and a statement of what the assembly's result represents. *Done when* `computes` holds at a
+   function with an object argument, a product for example.
+3. **64-bit results.** The entry `main` returns an `int`, so at a `UInt64` or `USize` result the assembly returns the
+   low 32 bits (`computes_uint64`, `computes_usize`). *Done when* a statement gives all 64 bits, for example through
+   an entry that returns both halves.
+4. **The premises at every checked entry.** `computesEvery` proves all the premises but the compile equation at every
+   argument of a function with a `computes` instance. That they hold at every checked entry isn't proved.
+5. **A compile equation in the kernel.** `Compiled.compile` gives the compile equation for
+   `int main(void) { return 42; }`. The same for a certified entry would give a statement about that program's
+   assembly with no premise at all.
+6. **Guard the package's axioms in its build** (good first). Add `#assert_axioms CertiLean.computes CertiLean.headline`
+   (with `import LeanCodegen.Tactic.Axioms`), so a new axiom fails `lake build` in `CertiLean/`.
+7. **More of Init and Std.** The corpus (`CertiLean/scripts/corpus.tsv`, generated by `scripts/corpus.py`) covers the
+   functions and constants with scalar arguments and results that certify proves at level (3). It grows with Track 2.
 
 Building the package needs CompCert4Lean from its authors; [CertiLean/README.md](../CertiLean/README.md) and
 [CertiLean/PORTING.md](../CertiLean/PORTING.md) say how.
@@ -139,8 +100,8 @@ verdict; that's the check.
 
 [docs/TRUST.md](TRUST.md) lists what no proof checks, with the reason for each item. Each of these would shrink it.
 
-- **The transcription of CompCert 3.18.** Track 1: once H1 is proved, our Clight model no longer has to be trusted for
-  the way down to assembly.
+- **The transcription of CompCert 3.18.** With H1 proved, our Clight model no longer has to be trusted on the way
+  down to assembly, for the programs the package covers. The library's own theorems still stop at it.
 - **A second checker.** Re-check every declaration of the library and of the package with a checker other than Lean's
   own kernel (Lean4Lean, for example).
 - **The semantics of impure LCNF.** A differential check: run an evaluator proved sound for our semantics on recorded
@@ -182,16 +143,13 @@ status of every premise.
 
 Small, self-contained, and each with a check you can run locally:
 
-- **Guard the headline's axioms in the package's build.** Add `#assert_axioms CertiLean.headline` (with
-  `import LeanCodegen.Tactic.Axioms`), so a new axiom fails `lake build` in `CertiLean/`.
+- **Guard the package's axioms in its build** (Track 1, item 6).
 - **Guard the tests' bare `#print axioms` lines** (Track 4).
 - **The root imports check** (Track 4).
 - **The census script** (Track 2).
 - **certify on modules from other packages** (Track 2).
 - **Script the `lean_is_scalar` check.** Turn `audit/compcert/lean_is_scalar_check.c` into a script that applies the
   adapted patch, builds the check against the Lean 4.35.0 headers, runs it and fails on a mismatch.
-- **A headline from a run statement** (Track 1, item 11).
-- **`malloc` and `free` as external calls** (Track 1, item 2), and **`switch`, case selection and call arguments**
-  (item 4): small proofs with clear statements.
+- **`malloc` and `free` as external calls** (Track 1, item 1): two forward theorems with clear statements.
 
 To claim one, or to ask about anything here, open an issue on GitHub.
