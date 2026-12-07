@@ -9,7 +9,7 @@
 :root {
   --ink: #1d2730; --muted: #59646f; --faint: #8b95a0; --rule: #e2e6e9; --bg: #ffffff;
   --panel: #f5f8f6; --accent: #2f6f5e; --accent-strong: #245848; --accent-soft: #e2f0e8;
-  --open: #a8741f; --open-soft: #fbf0dc; --grey: #9aa5b1;
+  --open: #a8741f; --open-soft: #fbf0dc; --once: #3a6ea5; --once-soft: #e3edf7; --grey: #9aa5b1;
   --sans: "CL Sans", "Noto Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
   --code: "CL Code", "Source Code Pro", ui-monospace, Menlo, Consolas, monospace;
 }
@@ -128,6 +128,7 @@ table.t td.n { font-variant-numeric: tabular-nums; white-space: nowrap; font-wei
 .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13.5px; color: var(--muted); margin-top: 10px; }
 .legend span::before { content: ""; display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--accent); vertical-align: middle; margin-right: 7px; }
 .legend .hyp::before { border-top: 2px dashed var(--open); }
+.legend .once::before { border-top-color: var(--once); }
 .legend .grey::before { border-top-color: var(--grey); }
 .legend.boxes span::before { width: 14px; height: 10px; border: 1.5px solid var(--accent); background: var(--accent-soft); border-radius: 3px; }
 .legend.boxes .prog::before { border-color: var(--open); background: var(--open-soft); }
@@ -135,7 +136,7 @@ table.t td.n { font-variant-numeric: tabular-nums; white-space: nowrap; font-wei
 .pipeline:has(.c1:hover) .s0 rect, .pipeline:has(.c1:hover) .s1 rect, .pipeline:has(.c1:hover) .s2 rect, .pipeline:has(.c1:hover) .s3 rect { stroke: var(--accent); stroke-width: 2.4; fill: var(--accent-soft); }
 .pipeline:has(.c2:hover) .s3 rect, .pipeline:has(.c2:hover) .s4 rect { stroke: var(--accent); stroke-width: 2.4; fill: var(--accent-soft); }
 .pipeline:has(.c3:hover) .s4 rect { stroke: var(--accent); stroke-width: 2.4; fill: var(--accent-soft); }
-.pipeline:has(.c4:hover) .s4 rect, .pipeline:has(.c4:hover) .s5 rect { stroke: var(--open); stroke-width: 2.4; fill: var(--open-soft); }
+.pipeline:has(.c4:hover) .s4 rect, .pipeline:has(.c4:hover) .s5 rect { stroke: var(--once); stroke-width: 2.4; fill: var(--once-soft); }
 footer.site { border-top: 1px solid var(--rule); color: var(--faint); font-size: 14px; }
 footer.site .bar { max-width: 1040px; margin: 0 auto; padding: 22px 24px 34px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 footer.site a { color: var(--muted); }
