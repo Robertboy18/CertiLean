@@ -1,2 +1,0 @@
-log/PA_AllocRead_wrapOf_word_read.log: 19 assumptions, 0 not in ../../audit/bridge/compose/trusted-assumptions.txt (1 import flags under a module alias, each Located as syntactically equal to a listed flag)
-  alias HelperAccess.L.HEq_inst1@definitional-UIP = ImportStep.HEq_inst1@definitional-UIP (Locate: Bridge.HelperAccess.L.HEq_inst1 syntactically equal to Bridge.ImportStep.HEq_inst1)

@@ -15,8 +15,8 @@ import LeanCodegen.EndToEnd.ExitSevenRocq
 no parameters and no string globals), and `entryProgram`, the assembled program of
 `ExitSeven.executable` with the lowered entry at the fresh identifier `entryIdentifier` as its
 `main`. `entryProgram?` computes `entryProgram` from the recording (`entryProgram?_eq`);
-`audit/bridge/entry/EntryRocqFile.lean` writes its Rocq encoding, for which
-`audit/bridge/entry/EntryInitialState.v` proves that CompCert's `Clight.initial_state` holds.
+the retired Rocq route writes its Rocq encoding, for which
+the retired Rocq route proves that CompCert's `Clight.initial_state` holds.
 -/
 
 namespace LeanCodegenTest.Program.ZeroParameterMain

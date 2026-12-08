@@ -1,9 +1,0 @@
-SemKFront.kfree_match
-     : forall (BOK XOK : AST.external_function -> Prop)
-         (p q : Clight.program) (S : AST.ident -> bool)
-         (KT1 KT2 : SemK.ktable),
-       (forall ef : AST.external_function, KT1 ef = None -> KT2 ef = None) ->
-       forall s ts : Clight.state,
-       Transport.match_states BOK XOK p q S s ts ->
-       SemK.kfree KT1 s -> SemK.kfree KT2 ts
-Closed under the global context

@@ -1,6 +1,0 @@
-SemKWrapOf.found_defmap
-     : forall (p : Clight.program) (id : AST.ident) (fd : Clight.fundef),
-       HelperCtor.found (Clight.globalenv p) id fd ->
-       Maps.PTree.get id (AST.prog_defmap (Ctypes.program_of_program p)) =
-       Some (AST.Gfun fd)
-Closed under the global context

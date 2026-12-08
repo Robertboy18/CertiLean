@@ -1,3 +1,0 @@
-SemKLinks.check_temps_refl
-     : forall f : Clight.function, Temps.check_temps f f = true
-Closed under the global context

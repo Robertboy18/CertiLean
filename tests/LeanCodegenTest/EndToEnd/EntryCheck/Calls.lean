@@ -17,7 +17,7 @@ and one hand-built Clight function (`breakSwitch`).
 
 `addOne` (`x + 1` at `UInt32`, certified by `certify_codegen` on the `calls` route: its C body
 calls `lean_uint32_add`, whose body the lowered file takes from `lean.h`) is the function of the
-row `Certify4_addOne` of `audit/bridge/certify`, which `EntryCheck.check` does not cover (no closed
+row `Certify4_addOne` of the retired Rocq route, which `EntryCheck.check` does not cover (no closed
 fragment has a call). The certificate is data (`EntryCheck.Calls.Certificate`): the recording
 `codegen.record` of the function, the flags `inlineClosure` and `filtered` (both `false`), the
 index `0` and the fuel `64`. The kernel evaluates the pipeline on the recording, rechecks its
@@ -30,7 +30,7 @@ entry is the bridge's (`lean_codegen_entry`, the temporary `freshIdentifier 0`).
 
 **`switch`.** The emitter turns a `cases` with three or more alternatives into a
 `switch` whose arms return, which `Calls.runStmt` runs (`CallsReturn.switch`):
-* `classify` (`casesLine` row of `audit/bridge/certify`, two enumerations and two words): at its
+* `classify` (`casesLine` row of the retired Rocq route, two enumerations and two words): at its
   certificate (its recording, the flags `false`, the index `0`, certify's fuel `4096`,
   `LeanCodegenCertify.callsFuel`), `Calls.check` is `true` at `red`, `green`, `5`, `7`, the
   result `7` and the word `7` (`classify_check`, `classify_runs`) and `false` at the result `5`

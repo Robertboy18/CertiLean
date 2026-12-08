@@ -1,9 +1,0 @@
-SemKRename.kt_krn
-     : forall (KT : SemK.ktable) (g : AST.ident -> AST.ident),
-       SemKRename.kt_silent KT ->
-       forall (ef : AST.external_function) (K : Bridge.Internalize.contract),
-       KT ef = Some K ->
-       forall (vargs : list Values.val) (m : Memory.Mem.mem)
-         (t : Events.trace) (v : Values.val) (m' : Memory.Mem.mem),
-       K vargs m t v m' -> K vargs m (Globals.rtr g t) v m'
-Closed under the global context

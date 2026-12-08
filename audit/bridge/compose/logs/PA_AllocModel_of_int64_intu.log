@@ -1,6 +1,0 @@
-AllocModel.of_int64_intu
-     : forall n : Integers.Int.int,
-       Integers.Ptrofs.of_int64
-         (Integers.Int64.repr (Integers.Int.unsigned n)) =
-       Integers.Ptrofs.of_intu n
-Closed under the global context

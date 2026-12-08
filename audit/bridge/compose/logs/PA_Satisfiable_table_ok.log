@@ -1,9 +1,0 @@
-Satisfiable.table_ok
-     : forall (rows : list Satisfiable.row)
-         (rest : String.string -> AST.signature -> Events.extcall_sem),
-       ListDef.Forall Satisfiable.row_props rows ->
-       (forall (name : String.string) (sg : AST.signature),
-        Events.extcall_properties (rest name sg) sg) ->
-       forall (name : String.string) (sg : AST.signature),
-       Events.extcall_properties (Satisfiable.table rows rest name sg) sg
-Closed under the global context

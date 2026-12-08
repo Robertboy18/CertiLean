@@ -1,6 +1,0 @@
-AllocModel.alloc_ctor_externals_on_refused_empty
-     : ~
-       HelperCtor.alloc_ctor_externals_on
-         (fun (_ : String.string) (_ : AST.signature) =>
-          LeanRuntimeContracts.empty_sem)
-Closed under the global context

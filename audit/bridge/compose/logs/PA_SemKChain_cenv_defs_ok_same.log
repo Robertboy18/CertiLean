@@ -1,5 +1,0 @@
-SemKChain.cenv_defs_ok_same
-     : forall (ce : Ctypes.composite_env)
-         (l : list (AST.ident * AST.globdef Clight.fundef Ctypes.type)),
-       Cenv.defs_ok_b ce ce l = true
-Closed under the global context

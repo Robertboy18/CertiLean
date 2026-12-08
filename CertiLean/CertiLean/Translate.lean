@@ -13,7 +13,7 @@ import CompCert4Lean.Cfrontend.Clight
 Total, structurally recursive functions from the Clight syntax of LeanCodegen
 (`LeanCodegen.CompCert.V318.Clight`, a transcription of CompCert 3.18) to the Clight syntax of
 CompCert4Lean (a port of CompCert 3.17), constructor for constructor. They mirror the Rocq bridge
-`audit/compcert/LeanClightRepresentation.v`, which translates the same syntax into CompCert itself.
+the retired Rocq route, which translates the same syntax into CompCert itself.
 The functions are defined for all programs. Each is structurally recursive or not recursive, so
 the kernel can evaluate it; the check at the end evaluates `program` on a program with a composite
 (`CertiLean.Answer` evaluates it on `int main(void) { return 42; }`).

@@ -1,8 +1,0 @@
-HelperBodies.last_two
-     : forall (x r c : ?A) (l : list ?A),
-       (x :: l ++ r :: c :: nil)%list =
-       ((x :: l ++ r :: nil) ++ c :: nil)%list
-where
-?A : [ |- Type]
-Hand.hidden : False
-Closed under the global context

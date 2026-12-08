@@ -27,7 +27,7 @@ generated runtime).
 * `checked_variables_not_volatile`: no global variable of `checked` is volatile (a kernel check).
   The Rocq premise `Senv.block_is_volatile se b = false` of `lean_ctor_set`'s contract comes from
   the same check at the converted definitions (`program_of_lean_not_volatile`,
-  audit/bridge/compose/ContractEntry.v), not from this theorem;
+  the retired Rocq route), not from this theorem;
 * `wrapOfReturns_some_of_includesFor`: `wrapOfReturns_some` at every runtime with
   `IncludesFor`. The run at the generated runtime over `runtime` is a run at `runtime`
   (`GeneratedRuntime.Steps.of_callsClosedCheck`, through the kernel check
@@ -105,7 +105,7 @@ theorem calledExternals_eq : CalledExternals checked functionIdentifiers = Calle
 is initialized readable or writable (`globalPermission`). The Rocq premise
 `Senv.block_is_volatile se b = false` of `lean_ctor_set`'s contract, at every block `b` of the
 global environment, is proved on the Rocq side from the same check at the converted definitions
-(`program_of_lean_not_volatile`, audit/bridge/compose/ContractEntry.v), not imported from this
+(`program_of_lean_not_volatile`, the retired Rocq route), not imported from this
 theorem. Scope: this one program. -/
 theorem checked_variables_not_volatile :
     ∀ (name : Clight.Ident) (globalVariable : Clight.GlobVar Clight.CType),

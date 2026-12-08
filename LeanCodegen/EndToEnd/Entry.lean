@@ -150,7 +150,7 @@ def entryProgram (program : CheckedProgram) (identifier : Clight.Ident)
 at the runtime interface `runtime`, the Clight steps at `Clight1FunctionEntry` reach a final
 state (`ClightSemantics.FinalState`) with result `word`. The traces of the run are not stated.
 It is the conclusion of `EntryRuns` (the entry theorems) at every initial state of the entry
-program and of the statements of the Rocq composition (`audit/bridge/compose`). -/
+program and of the statements of the retired Rocq route. -/
 def RunsToFinal (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
     (state : ClightSemantics.State (clightModel program runtime)) (word : UInt32) : Prop :=
   ∃ traces final,

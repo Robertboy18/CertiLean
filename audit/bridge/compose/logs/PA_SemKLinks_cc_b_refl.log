@@ -1,3 +1,0 @@
-SemKLinks.cc_b_refl
-     : forall c : AST.calling_convention, FrontendCompare.cc_b c c = true
-Closed under the global context

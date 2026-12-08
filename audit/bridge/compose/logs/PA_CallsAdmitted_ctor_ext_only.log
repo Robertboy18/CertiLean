@@ -1,5 +1,0 @@
-CallsAdmitted.ctor_ext_only
-     : forall (id : AST.ident) (f : Clight.function),
-       CallsAdmitted.ext_only
-         ((id, CallsAdmitted.ext_fd CallsAdmitted.ctor_ef f) :: nil)
-Closed under the global context

@@ -1,3 +1,0 @@
-HelperHeader.box_uint32_val_out
-     : HelperHeader.val_out HelperBodies.box_uint32_out
-Closed under the global context

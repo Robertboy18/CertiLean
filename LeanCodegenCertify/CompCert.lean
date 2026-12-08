@@ -41,9 +41,9 @@ checked by the kernel (`addValueReusing`), and prints its axioms; `run` adds the
 
 Both files are about the program that `RocqExport.program?` computes from the recording, not
 about the Clight program that ccomp's front end makes of the emitted C file (`ccomp
--export-clight`): the comparison of `audit/bridge/frontend/c4.sh` finds the two different for
+-export-clight`): the comparison of the retired Rocq route finds the two different for
 each of the five modules it checks. `ccomp wrapper.c`, for the wrapper of
-`audit/bridge/frontend/README.md`, is the intended target; it is not reached, since the step from
+the retired Rocq route, is the intended target; it is not reached, since the step from
 one program to the other is not proved. Before the files are written, `Literals.refuse?` stops with
 the reason
 `literal outside ccomp's C` when ccomp 3.18 does not compile the C file at all.
@@ -160,9 +160,9 @@ def runFile (module : Name) (initializers : List String) : String :=
   `LeanCodegen.EndToEnd.RocqExport.program?` of the recording of the module
   (`main.codegen.exported_eq`).  [leancodegen_run_program] is that program
   with the internal [lean_run_main] of [wrap_run_main]
-  (audit/compcert/LeanRuntimeContracts.v).  [leancodegen_trace] and
+  (the retired Rocq route).  [leancodegen_trace] and
   [leancodegen_result] are the trace and the result that [run_program_rec]
-  (audit/compcert/ClightExec.v) computes for it under [contract_oracle] in at
+  (the retired Rocq route) computes for it under [contract_oracle] in at
   most [leancodegen_fuel] steps; the file does not check if that run does not
   end in that many steps.
 
@@ -372,7 +372,7 @@ def run (arguments : Arguments) : IO UInt32 := do
     --   Clight.ProgramInput.OffsetsInRange main.codegen.exported`
     -- is the instance of the general theorem `RocqExport.program?_offsetsInRange` at
     -- `main.codegen.exported_eq`: every `addressOf` initializer of the program has its offset in
-    -- `[0, 2^64)`, the Lean side of `program_in_range` of `audit/bridge/rocq/Program.v`.
+    -- `[0, 2^64)`, the Lean side of `program_in_range` of the retired Rocq route.
     let rangeName := `main.codegen.exported_offsetsInRange
     let rangeType := mkApp (mkConst ``LeanCodegen.CompCert.V318.Clight.ProgramInput.OffsetsInRange)
       (mkConst exportedName)

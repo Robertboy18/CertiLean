@@ -1,4 +1,0 @@
-WrapOfComparison.not_in_existsb
-     : forall (x : AST.ident) (l : list BinNums.positive),
-       List.existsb (BinPos.Pos.eqb x) l = false -> ~ List.In x l
-Closed under the global context

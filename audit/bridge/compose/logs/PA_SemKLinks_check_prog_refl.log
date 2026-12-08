@@ -1,3 +1,0 @@
-SemKLinks.check_prog_refl
-     : forall p : Clight.program, Temps.check_prog p p = true
-Closed under the global context

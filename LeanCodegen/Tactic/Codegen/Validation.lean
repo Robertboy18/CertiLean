@@ -271,7 +271,7 @@ Whether the private constant `name`, named like a certificate of `f` (`certifica
 named as the certification of `f` itself names its constants: `f` is private and `name` has `f`'s
 private prefix (`_private.<module>.0`), so `name` is `f.codegen.s` (the certificates of a private
 function are named after its private constant). A private name of a public `f`, or one under
-another private prefix, is not (`audit/bridge/certify/tests/private/BridgePrivateForged.lean`
+another private prefix, is not (the retired Rocq route
 tests both). Macro scopes are erased first
 (`Name.append` puts the suffix before them).
 -/

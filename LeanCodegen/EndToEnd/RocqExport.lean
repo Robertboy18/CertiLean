@@ -10,7 +10,7 @@ import LeanCodegen.EndToEnd.Evaluation
 # The program a recording exports to Rocq
 
 For the recording of a module with a process entry `main`, `program?` is the
-Clight program that the Rocq side (audit/compcert) runs: the CompCert helpers, the
+Clight program that the retired Rocq route runs: the CompCert helpers, the
 inline-closure LP64 header that declares the module's imported initializers,
 the lowered C file of the recording, and the zero-parameter wrapper
 `lean_codegen_process_entry` around the generated two-parameter `main`, which

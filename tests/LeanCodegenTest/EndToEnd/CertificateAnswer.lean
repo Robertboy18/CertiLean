@@ -22,7 +22,7 @@ import LeanCodegen.EndToEnd.Examples
 /-!
 # The certificate data of the row `answer` (`Certificate.fileText`)
 
-The row `LeanCodegen.EndToEnd.Examples.answer` of `audit/bridge/certify/entries.txt` (route
+The row `LeanCodegen.EndToEnd.Examples.answer` of the retired Rocq route (route
 `straightLine`, in the fragment of the first `Entry.check`: scalar, no runtime, no call). This
 module is the text that `LeanCodegenCertify.Certificate.fileText`, the generator of
 `certify --emit-certificate`, writes for `answer` in the environment of

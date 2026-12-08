@@ -1,4 +1,0 @@
-SemKLinks.check_def_refl
-     : forall d : AST.ident * AST.globdef Clight.fundef Ctypes.type,
-       Temps.check_def d d = true
-Closed under the global context

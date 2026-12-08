@@ -83,7 +83,7 @@ route, `check` is `inputCheck` at the pipeline input and the fragment.
 program whose input is `input` with the entry `callEntry callee temp function arguments`
 appended as `main` runs, at every runtime interface, from every initial state by the Clight steps
 of `clightModel` to a final state with the word `word`: the statement `Entry.Runs` of
-`audit/bridge/compose/GeneralEntryStatement.lean` at the entry with these fields. The proof
+the retired Rocq route at the entry with these fields. The proof
 gives `Returns` at either route (`of_routeCheckAt`): at a fragment `of_inputCheckAt`, from
 `Closing.Input.checkWithoutNumbers_eq`, `Closing.Input.of_check` and `Closing.Input.returns`; at
 the module route `returns_of_moduleCheck`, which is `Calls.returns_of_calleesCheck`, whose
@@ -377,7 +377,7 @@ then every checked program whose input is `input` with the entry
 `callEntry callee temp function arguments` appended as `main` (`zeroParameterProgram`) runs at
 every runtime interface from every initial state by the Clight steps of `clightModel` at
 `Clight1FunctionEntry` to a final state with result `word` (`RunsToFinal`): `Entry.Runs` of
-`audit/bridge/compose/GeneralEntryStatement.lean` at the entry with these fields. No premise but
+the retired Rocq route at the entry with these fields. No premise but
 the check: a corollary of `inputCheckAt_sound`. -/
 theorem inputCheck_sound {input : Clight.ProgramInput} {callee entry temp : Clight.Ident}
     {function : Clight.Function} {arguments : List LeanCodegen.Runtime.Scalar}
@@ -922,7 +922,7 @@ inductive Route where
 
 /-- A closed fragment is the route of its fragment, so that a certificate names it as before: the
 certificate text of `certify --emit-certificate` (`LeanCodegenCertify.Certificate.entryFormText`)
-gives the fragment constant as the route, e.g. the row set t4q1 (audit/bridge/certify/t4/t4q1). -/
+gives the fragment constant as the route, e.g. the row set t4q1 (the retired Rocq route). -/
 instance : Coe Fragment Route :=
   ⟨Route.fragment⟩
 
@@ -1254,7 +1254,7 @@ theorem checkAt_sound {entry temp : Clight.Ident} {arguments : List LeanCodegen.
 whose input is `input` with the entry `callEntry callee temp function arguments` appended as
 `main` (`zeroParameterProgram`) runs at every runtime interface from every initial state by the
 Clight steps of `clightModel` at `Clight1FunctionEntry` to a final state with result `word`
-(`RunsToFinal`): `Entry.Runs` of `audit/bridge/compose/GeneralEntryStatement.lean` at the entry
+(`RunsToFinal`): `Entry.Runs` of the retired Rocq route at the entry
 with these fields. No premise but the check, whose certificate is data: a corollary of
 `checkAt_sound` by `check_eq`. -/
 theorem check_sound {input : Clight.ProgramInput} {callee entry temp : Clight.Ident}

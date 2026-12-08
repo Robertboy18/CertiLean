@@ -1,7 +1,0 @@
-HelperCtor.mi_malloc_layout_patch_on
-     : forall sem sem0 : String.string -> AST.signature -> Events.extcall_sem,
-       HelperCtor.mi_malloc_layout_on sem ->
-       LeanRuntimeHelpers.mi_malloc_layout sem0 ->
-       LeanRuntimeHelpers.mi_malloc_layout
-         (HelperCtor.alloc_ctor_patch_on sem sem0)
-Closed under the global context

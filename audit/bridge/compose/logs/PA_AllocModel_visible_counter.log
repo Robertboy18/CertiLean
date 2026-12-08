@@ -1,9 +1,0 @@
-AllocModel.visible_counter
-     : forall (name : String.string) (sg : AST.signature)
-         (ge : Globalenvs.Senv.t) (vargs : list Values.val)
-         (m : Memory.Mem.mem) (t : Events.trace) (v : Values.val)
-         (m' : Memory.Mem.mem),
-       AllocModel.visible AllocModel.counter_runtime name sg ge vargs m t v
-         m' <->
-       AllocModel.spec_sem name sg ge vargs m t v m'
-Closed under the global context

@@ -1,4 +1,0 @@
-AllocModel.vptrofs_of_int64
-     : forall n : Integers.Int64.int,
-       Values.Vptrofs (Integers.Ptrofs.of_int64 n) = Values.Vlong n
-Closed under the global context

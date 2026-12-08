@@ -1,8 +1,0 @@
-SemKWrapOf.inj_cons
-     : forall (f : Values.Val.meminj) (a : Values.val)
-         (l l' : list Values.val),
-       Values.Val.inject_list f (a :: l) l' ->
-       exists (a' : Values.val) (l2 : list Values.val),
-         l' = (a' :: l2)%list /\
-         Values.Val.inject f a a' /\ Values.Val.inject_list f l l2
-Closed under the global context

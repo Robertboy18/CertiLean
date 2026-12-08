@@ -1,5 +1,0 @@
-SemK.ext_table_only
-     : forall (p : Clight.program)
-         (h : list (AST.ident * String.string * Internalize.contract)),
-       CallsAdmitted.ext_only (SemK.ext_table p h)
-Closed under the global context

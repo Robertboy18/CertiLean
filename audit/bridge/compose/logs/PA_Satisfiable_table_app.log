@@ -1,7 +1,0 @@
-Satisfiable.table_app
-     : forall (l1 l2 : list Satisfiable.row)
-         (rest : String.string -> AST.signature -> Events.extcall_sem)
-         (name : String.string) (sg : AST.signature),
-       Satisfiable.table (l1 ++ l2) rest name sg =
-       Satisfiable.table l1 (Satisfiable.table l2 rest) name sg
-Closed under the global context

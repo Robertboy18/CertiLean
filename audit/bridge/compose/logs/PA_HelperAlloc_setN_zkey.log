@@ -1,9 +1,0 @@
-HelperAlloc.setN_zkey
-     : forall (vl : list Memdata.memval) (p : BinNums.Z)
-         (c : Maps.ZMap.t Memdata.memval) (q : BinNums.Z),
-       HelperAlloc.zkey (Memory.Mem.setN vl p c) q =
-       (Coqlib.proj_sumbool (Coqlib.zle p q) &&
-        Coqlib.proj_sumbool
-          (Coqlib.zlt q (BinInt.Z.add p (BinInt.Z.of_nat (length vl))))
-        || HelperAlloc.zkey c q)%bool
-Closed under the global context

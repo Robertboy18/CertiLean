@@ -1,3 +1,0 @@
-FrontendTable.ext_prog_nil
-     : forall p : Clight.program, CallsAdmitted.ext_prog nil p = p
-Closed under the global context

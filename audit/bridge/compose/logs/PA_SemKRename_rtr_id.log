@@ -1,5 +1,0 @@
-SemKRename.rtr_id
-     : forall g : AST.ident -> AST.ident,
-       (forall x : AST.ident, g x = x) ->
-       forall t : Events.trace, Globals.rtr g t = t
-Closed under the global context

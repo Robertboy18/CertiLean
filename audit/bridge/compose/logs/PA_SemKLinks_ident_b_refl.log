@@ -1,3 +1,0 @@
-SemKLinks.ident_b_refl
-     : forall x : BinNums.positive, FrontendCompare.ident_b x x = true
-Closed under the global context

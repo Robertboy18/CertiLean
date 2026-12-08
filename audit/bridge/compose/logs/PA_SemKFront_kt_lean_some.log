@@ -1,7 +1,0 @@
-SemKFront.kt_lean_some
-     : forall (T : ContractEntry.contract_table) (se : Globalenvs.Senv.t)
-         (ef : AST.external_function) (K : Bridge.Internalize.contract),
-       SemKLean.kt_lean T se ef = Some K ->
-       exists (name : String.string) (sg : AST.signature),
-         ef = AST.EF_external name sg /\ K = T name sg se
-Closed under the global context

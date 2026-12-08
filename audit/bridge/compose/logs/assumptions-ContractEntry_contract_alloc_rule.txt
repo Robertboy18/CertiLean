@@ -1,2 +1,0 @@
-log/PA_ContractEntry_contract_alloc_rule.log: 34 assumptions, 0 not in ../../audit/bridge/compose/trusted-assumptions.txt (1 import flags under a module alias, each Located as syntactically equal to a listed flag)
-  alias ContractEntry.L.HEq_inst1@definitional-UIP = ImportStep.HEq_inst1@definitional-UIP (Locate: Bridge.ContractEntry.L.HEq_inst1 syntactically equal to Bridge.ImportStep.HEq_inst1)

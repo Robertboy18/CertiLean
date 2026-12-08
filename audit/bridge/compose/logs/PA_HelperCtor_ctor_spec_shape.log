@@ -1,7 +1,0 @@
-HelperCtor.ctor_spec_shape
-     : forall vargs : list Values.val,
-       LeanRuntimeContracts.ctor_spec vargs <> None ->
-       exists tg no ss : Integers.Int.int,
-         vargs =
-         (Values.Vint tg :: Values.Vint no :: Values.Vint ss :: nil)%list
-Closed under the global context

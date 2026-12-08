@@ -22,8 +22,7 @@ anything beyond the three axioms. There's no CI: run these locally before you op
 request which ones you ran.
 
 The CertiLean package (`CertiLean/`) builds on its own, against this library and a copy of CompCert4Lean from its
-authors ([CertiLean/README.md](CertiLean/README.md), [CertiLean/PORTING.md](CertiLean/PORTING.md)). The Rocq bridge
-has its own instructions in [audit/bridge/README.md](audit/bridge/README.md).
+authors ([CertiLean/README.md](CertiLean/README.md), [CertiLean/PORTING.md](CertiLean/PORTING.md)).
 
 ## Writing a test
 
@@ -60,8 +59,7 @@ through, replace the expected error with the certified output in the same commit
 
 A contribution is under the license of the files it changes. The library, the tests, certify and the CertiLean package
 are Apache-2.0. The files of `LeanCodegen/CompCert/V318` that transcribe CompCert's dual-licensed definitions are
-LGPL-3.0-or-later. The Rocq bridge and `CertiLean/CertiLean/ClightAsm.lean` are under CompCert's INRIA Non-Commercial
-License Agreement. [NOTICE](NOTICE) lists the files under each.
+LGPL-3.0-or-later. `CertiLean/CertiLean/ClightAsm.lean` is under CompCert's INRIA Non-Commercial License Agreement. [NOTICE](NOTICE) lists the files under each.
 
 ## Coding agents
 

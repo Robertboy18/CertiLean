@@ -4,7 +4,7 @@ Copyright (c) 2026 Robert Joseph George
 CertiLean (the `LeanCodegen` Lean library and the CertiLean package) is
 distributed under the Apache License, Version 2.0 (LICENSE,
 LICENSES/Apache-2.0.txt), except for the files listed below under "CertiLean
-package", "CompCert", "Rocq bridge" and "rocq-lean-import".
+package" and "CompCert".
 
 CertiLean package
 -----------------
@@ -59,49 +59,6 @@ each carries an SPDX header naming the CompCert sources it transcribes:
 The other modules of LeanCodegen/CompCert/V318 contain our own definitions and
 proofs about these definitions, and are Apache-2.0.
 
-Rocq bridge
------------
-The Rocq bridge checks CertiLean's output with CompCert 3.18 in Rocq. It
-imports CompCert's modules (Require Import, open), among them modules that INRIA
-distributes only under the INRIA Non-Commercial License Agreement (Compiler, Asm,
-RTL and the backend passes). Some of its files also repeat or adapt CompCert
-code:
-
-  audit/compcert/LeanClightRepresentation.v transcribes datatype definitions of
-    common/AST.v, cfrontend/Ctypes.v, cfrontend/Cop.v and cfrontend/Clight.v;
-  audit/compcert/ProgramExtraction.v repeats the extraction directives of
-    extraction/extraction.v and x86/extractionMachdep.v;
-  audit/compcert/ClightBackendSemantics.v repeats the pass list of
-    driver/Compiler.v and follows its proof of transf_c_program_match;
-  audit/compcert/PermProg.v adapts the proof of Asm.semantics_determinate
-    (x86/Asm.v);
-  audit/compcert/PermDefs.v adapts proof steps of backend/Unusedglobproof.v;
-  audit/bridge/frontend/rocq/InjectCall.v and audit/compcert/AllocLink.v
-    restate ec_mem_inject of common/Events.v.
-
-The following files are distributed under the INRIA Non-Commercial License
-Agreement for the CompCert verified compiler
-(LICENSES/LicenseRef-INRIA-NC-CompCert.txt), for educational, research or
-evaluation use only, and carry the SPDX header LicenseRef-INRIA-NC-CompCert:
-
-  the Rocq files (*.v), the Rocq templates (*.v.in) and the scripts (*.sh, *.py,
-    *.ml) under audit/bridge and audit/compcert;
-  audit/fixtures/*.v, clightgen output for the C slices of lean.h.
-
-The Lean files under audit/ (for example audit/Axioms.lean and
-audit/fixtures/HeaderModels.lean), the C files, the documentation and the
-recorded logs and tables are Apache-2.0. Running the bridge needs CompCert 3.18,
-which is not part of this repository and comes under its own license: the INRIA
-Non-Commercial License Agreement, or a Software Usage Agreement of AbsInt
-Angewandte Informatik GmbH for commercial use.
-
-rocq-lean-import
-----------------
-audit/bridge/patches/*.patch modify rocq-lean-import
-(https://github.com/rocq-community/rocq-lean-import), which is distributed under
-the GNU Lesser General Public License, version 2.1 (LGPL-2.1-only). The patches
-are distributed under the same license (LICENSES/LGPL-2.1.txt).
-
 Lean 4
 ------
 Parts of CertiLean are derived from Lean 4 (https://github.com/leanprover/lean4,
@@ -112,6 +69,4 @@ the Apache License, Version 2.0:
   LeanCodegen/EmitC (Upstream.lean, Mangle.lean, Direct.lean and the Text modules)
     reconstructs src/Lean/Compiler/LCNF/EmitC.lean and its name mangling;
   LeanCodegen/Runtime/Header and the Clight bodies under LeanCodegen/Simulation
-    transcribe functions of src/include/lean/lean.h;
-  audit/compcert/lean_is_scalar_adapted.patch and the C fixtures under audit/
-    contain or patch excerpts of lean.h.
+    transcribe functions of src/include/lean/lean.h.

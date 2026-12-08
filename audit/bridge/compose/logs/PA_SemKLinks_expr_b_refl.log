@@ -1,3 +1,0 @@
-SemKLinks.expr_b_refl
-     : forall a : Clight.expr, FrontendCompare.expr_b a a = true
-Closed under the global context

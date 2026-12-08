@@ -18,7 +18,7 @@ unused closure with one fixed argument and an object named only inside a string 
 `LeanCodegenCertify.Literals.reachable` is tested on a repeated reference (`a` names `b` once
 and `c` four times, the case where a bound by scheduled names stopped before `b`) and on
 branching (`b` and `c` both name `d`). The checks are `#guard`s, evaluated when this module is
-elaborated; ccomp's side of the description is `audit/bridge/frontend/c7.sh`.
+elaborated; ccomp's side of the description is the retired Rocq route.
 -/
 
 open LeanCodegenCertify.Literals in

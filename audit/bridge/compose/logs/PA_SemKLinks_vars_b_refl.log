@@ -1,4 +1,0 @@
-SemKLinks.vars_b_refl
-     : forall l : list (BinNums.positive * Ctypes.type),
-       FrontendCompare.vars_b l l = true
-Closed under the global context

@@ -1,9 +1,0 @@
-HelperCtor.found_simpl_ext
-     : forall (p tp : Clight.program) (ef : AST.external_function)
-         (ts : list Ctypes.type) (t : Ctypes.type)
-         (cc : AST.calling_convention) (id : AST.ident),
-       SimplLocals.transf_program p = Errors.OK tp ->
-       HelperCtor.found (Clight.globalenv p) id (Ctypes.External ef ts t cc) ->
-       HelperCtor.found (Clight.globalenv tp) id (Ctypes.External ef ts t cc)
-Axioms:
-Compopts.debug : unit -> bool

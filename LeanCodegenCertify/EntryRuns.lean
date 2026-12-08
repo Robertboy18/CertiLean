@@ -24,7 +24,7 @@ entry's `return`. At an integer return type that is the 32-bit Clight value of `
 64-bit return type (`long`: UInt64 and USize results) it is the low 32 bits of the 64-bit value
 (`Word64.toInt .i32 .signed`, the case `.longToInt` of `Concrete.Scalar.cast`), and the high 32
 bits are not stated. This
-is the statement `Entry.Runs` (`audit/bridge/compose/GeneralEntryStatement.lean`) at the entry of
+is the statement `Entry.Runs` (the retired Rocq route) at the entry of
 `a`; the call returns by `EndToEnd.ReturnsAtCalls.of_totalCorrect`, at each runtime interface,
 and no `Returns` and no value computed by the interpreter is a premise. It holds at every
 program, function, encoding and Lean function, not at one example.
@@ -98,7 +98,7 @@ theorem entry_runs_of_value_total {A B : Type} {program : CheckedProgram}
   -- `res (f a)`: the total's outcomes at `a`, which `Rep` relates to `f a`, are that result's
   -- Clight value by `value`. Its premise `inj` (two `Unit` values are equal) is proved by cases on
   -- both, not by `rfl`: `rfl` needs eta for `Unit`, which the Rocq import of this proof lacks
-  -- (audit/bridge/box/run.sh imports it).
+  -- (the retired Rocq route imports it).
   have returns : ReturnsAtCalls program runtime function (enc a) (res (f a)) :=
     ReturnsAtCalls.of_totalCorrect (enc := fun _ : Unit => enc a) (res := fun _ : Unit => res (f a))
       (inj := fun b b' _ => by cases b; cases b'; rfl) (f := id)

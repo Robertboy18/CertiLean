@@ -1,5 +1,0 @@
-SemKRename.rm_list_id
-     : forall g : AST.ident -> AST.ident,
-       (forall x : AST.ident, g x = x) ->
-       forall l : list Ctypes.member, ListDef.map (Globals.rm g) l = l
-Closed under the global context

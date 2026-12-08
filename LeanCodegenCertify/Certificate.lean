@@ -757,7 +757,7 @@ def moduleForm (input : Expr) : MetaM EntryForm := do
 /-- The entry certificate of the row `request` of the module `module` (whose elaborated environment
 is `moduleEnv`) of the form `form` and the bridge's entry at its point `point`, in the certifying
 environment, with the line that certify prints for it (the fragment form is that of
-audit/bridge/certify/entry/mkentry.py, with every name printed in full by `nameText`; there are also
+the retired Rocq route, with every name printed in full by `nameText`; there are also
 the calls form and the module form). Below, `C` is the check's
 module `form.checkModule` (`EntryCheck`, or `EntryCheck.Calls` for the calls form). Under
 `LeanCodegenEntryCertificate.<f>`: `recording`, the recording of `f.codegen.input` with the

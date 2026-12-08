@@ -1,3 +1,0 @@
-FrontendTable.fsim_refl
-     : forall L : Smallstep.semantics, Smallstep.forward_simulation L L
-Closed under the global context

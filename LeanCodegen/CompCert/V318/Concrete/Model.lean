@@ -956,7 +956,7 @@ def classifyFunctionType (type : Clight.CType) :
 Concrete counterpart of CompCert `Clight.blocks_of_env`: one range `(block, 0, size)` for each
 local variable, with the size of its type. The ranges are listed in the order of
 `locals.elements`, by increasing identifier, which is not the order of CompCert's
-`PTree.elements` (`blocks_order_differs`, audit/bridge/rocq/Statement.v). The order does not
+`PTree.elements` (`blocks_order_differs`, the retired Rocq route). The order does not
 change the freed memory. In the Rocq bridge, the two lists of agreeing local environments whose
 variable sizes agree are permutations of each other (`blocks_permutation`); `Mem.free_list` on
 two permutations of a list of ranges fails on both or gives memories with the same next block,

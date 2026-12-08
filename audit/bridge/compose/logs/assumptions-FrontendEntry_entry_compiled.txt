@@ -1,3 +1,0 @@
-log/PA_FrontendEntry_entry_compiled.log: 110 assumptions, 0 not in log/trusted-compiled.txt (2 import flags under a module alias, each Located as syntactically equal to a listed flag)
-  alias External.L.HEq_inst1@definitional-UIP = ImportStep.HEq_inst1@definitional-UIP (Locate: Bridge.External.L.HEq_inst1 syntactically equal to Bridge.ImportStep.HEq_inst1)
-  alias KeepOpt.L.HEq_inst1@definitional-UIP = ImportStep.HEq_inst1@definitional-UIP (Locate: Bridge.KeepOpt.L.HEq_inst1 syntactically equal to Bridge.ImportStep.HEq_inst1)

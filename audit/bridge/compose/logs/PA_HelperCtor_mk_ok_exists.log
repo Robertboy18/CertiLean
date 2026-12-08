@@ -1,9 +1,0 @@
-HelperCtor.mk_ok_exists
-     : forall (se : Globalenvs.Senv.t) (x : Values.val) (m : Memory.Mem.mem),
-       HelperBodies.ptr_val x ->
-       exists (v : Values.val) (m' : Memory.Mem.mem),
-         HelperAlloc.mk_ok_out
-           (LeanRuntimeContracts.alloc_init_sem
-              LeanRuntimeContracts.ctor_spec se)
-           HelperBodies.ctor_set_out (x :: nil)%list m Events.E0 v m'
-Closed under the global context

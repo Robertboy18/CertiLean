@@ -1,2 +1,0 @@
-log/PA_hand_union_stale.log: 34 assumptions, 1 not in log/trusted-compiled.txt (0 import flags under a module alias, each Located as syntactically equal to a listed flag)
-  Hand.not_in_the_log

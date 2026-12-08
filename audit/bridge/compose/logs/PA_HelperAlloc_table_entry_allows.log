@@ -1,9 +1,0 @@
-HelperAlloc.table_entry_allows
-     : forall (sem : String.string -> AST.signature -> Events.extcall_sem)
-         (name n : String.string) (sg s : AST.signature)
-         (K rest : Globalenvs.Senv.t -> Internalize.contract),
-       HelperBodies.allows sem n s K ->
-       HelperBodies.allows sem name sg rest ->
-       HelperBodies.allows sem name sg
-         (HelperAlloc.table_entry name n sg s K rest)
-Closed under the global context

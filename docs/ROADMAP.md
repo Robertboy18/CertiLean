@@ -106,14 +106,16 @@ verdict; that's the check.
   own kernel (Lean4Lean, for example).
 - **The semantics of impure LCNF.** A differential check: run an evaluator proved sound for our semantics on recorded
   bodies and compare with what the compiled Lean function returns, in tests with `#guard`.
-- **The lowering to Clight.** Tie `ToClight`'s program to CompCert's own front end for every certified function,
-  starting with the `cc_default`/`cc_unproto` difference for calls before a definition.
+- **The lowering to Clight.** Take `ToClight` out of the trusted base with CompCert4Lean's verified front end: a small
+  reader from the C text that Lean prints to CompCert C syntax, CompCert4Lean's `SimplExpr` evaluated in the kernel on
+  it, and a check that the result is the Clight program our theorems are about. Then `computes` holds from the C
+  program through CompCert's `transf_c_program`, and only the reader is trusted, as CompCert's parser is.
 - **The emitter.** Today certify compares our emitter's text with Lean's at run time. A theorem that our emitter's
   text equals `emitCForDecls`'s for every declaration list it accepts would replace the comparison.
-- **The runtime contracts.** A scripted check of each relation against Lean 4.35.0's runtime, as
-  `audit/compcert/lean_is_scalar_check.c` does for one function, or a proof against a tested model.
-- **The header bodies.** Compare the `once` reads' Clight with `clightgen`'s output for their `lean.h` definitions, in
-  `audit/fixtures`.
+- **The runtime contracts.** A scripted check of each relation against Lean 4.35.0's runtime (running the real
+  `libleanrt` function on generated inputs), or a proof against a tested model.
+- **The header bodies.** The Clight bodies of the `lean.h` functions we use (the `once` reads, for example) are
+  transcribed by hand. With the front-end reader above, they could come from `lean.h` itself.
 - **certify's own computations.** Write every certified claim as a Lean file that restates the theorem at its reported
   level and scope, and have a fresh process check it.
 - **Untrusted modules.** Check the certificates in a process that never ran the module's code.
@@ -130,15 +132,6 @@ verdict; that's the check.
 - **Axioms of the tests' own theorems** (good first). 75 lines in 13 files under `tests/` start with a bare
   `#print axioms`. Guard them with `#guard_msgs` or replace them with `#assert_axioms`.
 
-## The Rocq route
-
-The Rocq route ([audit/bridge](../audit/bridge/README.md)) isn't where we're pushing now that the step below Clight
-lives in Lean, but it's all still there, and contributions are welcome. Its main open item is the run statement at the
-15 release rows, which Rocq gets without its proof (the kernel's evaluation of our pipeline, far slower over Rocq's
-unary naturals). Two smaller ones are floating point in the bridge's scalar layer, and `audit/bridge/run.sh full`
-finishing with no skipped entries. [audit/bridge/compose/PREMISES.md](../audit/bridge/compose/PREMISES.md) has the
-status of every premise.
-
 ## Good first tasks
 
 Small, self-contained, and each with a check you can run locally:
@@ -148,8 +141,6 @@ Small, self-contained, and each with a check you can run locally:
 - **The root imports check** (Track 4).
 - **The census script** (Track 2).
 - **certify on modules from other packages** (Track 2).
-- **Script the `lean_is_scalar` check.** Turn `audit/compcert/lean_is_scalar_check.c` into a script that applies the
-  adapted patch, builds the check against the Lean 4.35.0 headers, runs it and fails on a mismatch.
 - **`malloc` and `free` as external calls** (Track 1, item 1): two forward theorems with clear statements.
 
 To claim one, or to ask about anything here, open an issue on GitHub.

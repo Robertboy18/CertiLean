@@ -1,8 +1,0 @@
-HelperBodies.ctor_set_field_out
-     : forall (se : Globalenvs.Senv.t) (vargs : list Values.val)
-         (m : Memory.Mem.mem) (t : Events.trace) (v : Values.val)
-         (m' : Memory.Mem.mem),
-       HelperBodies.under HelperBodies.stored_repr
-         (HelperBodies.ctor_set_field se) vargs m t v m' ->
-       HelperBodies.ctor_set_out vargs m t v m'
-Closed under the global context

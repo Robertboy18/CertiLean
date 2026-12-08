@@ -1,7 +1,0 @@
-SemKFront.kt_lean_none_K
-     : forall (T : ContractEntry.contract_table) (se : Globalenvs.Senv.t)
-         (KT : SemK.ktable),
-       SemKFront.kt_external KT ->
-       forall ef : AST.external_function,
-       SemKLean.kt_lean T se ef = None -> KT ef = None
-Closed under the global context

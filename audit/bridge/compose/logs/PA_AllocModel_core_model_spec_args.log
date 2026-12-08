@@ -1,7 +1,0 @@
-AllocModel.core_model_spec_args
-     : forall (args : list Values.val)
-         (r : Integers.Ptrofs.int *
-              list (AST.memory_chunk * BinNums.Z * Values.val)),
-       AllocModel.core_model_spec args = Some r ->
-       ListDef.Forall LeanRuntimeContracts.numeric args
-Closed under the global context

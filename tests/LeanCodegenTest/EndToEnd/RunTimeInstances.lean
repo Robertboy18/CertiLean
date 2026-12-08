@@ -26,7 +26,7 @@ finds it, so that a deletion fails here.
 A certificate gives a fragment constant where `EntryCheck.check` takes a route: the certificate
 text of `lake exe certify --emit-certificate` (`entryFormText` in
 `LeanCodegenCertify/Certificate.lean`) and the pinned certificate files of the row set t4q1
-(`audit/bridge/certify/t4/t4q1`) elaborate through the coercion of a fragment to a route, which no
+(the retired Rocq route) elaborate through the coercion of a fragment to a route, which no
 declaration of the library or the tests needs. The example of the section Route names it.
 -/
 

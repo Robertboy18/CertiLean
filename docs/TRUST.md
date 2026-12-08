@@ -2,7 +2,7 @@
 
 The theorems of this repository hold for stated programs and under stated premises, and they rest on a few things that
 no proof checks. Versions: Lean 4.35.0 (`lean-toolchain`), CompCert 3.18 (tag v3.18) for the transcribed Clight
-semantics, Rocq 9.2.0 for the bridge in `audit/bridge`, and CompCert4Lean at commit 0aeaf3278af8, a Lean port of
+semantics, and CompCert4Lean at commit 0aeaf3278af8, a Lean port of
 CompCert 3.17, for the CertiLean package.
 
 ## The pipeline
@@ -14,7 +14,7 @@ Lean definition
                                  with the text of Lean's own emitCForDecls
   -> Clight program              ToClight, with the parts of lean.h it needs (Runtime/Header)
   -> Clight execution            CompCert/V318 (Concrete.clightModel)
-  -> CompCert assembly           in Rocq (audit/bridge) and in Lean (CertiLean/), under premises
+  -> CompCert assembly           in Lean (CertiLean/), with CompCert's compile equation as a premise
 ```
 
 The library's theorems end at the Clight execution. At level (1) their source side is our semantics `Exec` of the
@@ -75,8 +75,6 @@ A premise is part of a theorem's statement. Nothing discharges it for you, and c
   concrete literal relation), which `Runtime.withConcreteLiteral_refines` shows satisfiable, and
   `Runtime.Lean64ImmediateNatContract` (`Lean.maxSmallNat + 1 = 2 ^ 63`), which the kernel cannot derive from the
   opaque `lean_max_small_nat`.
-- **In Rocq.** The runtime contracts of the Rocq theorems (`LeanRuntimeContracts`, `ModuleInitializerContracts`) are
-  premises, and a script fails the bridge's check if one of them appears as an axiom.
 
 ## What holds for one example
 
@@ -85,22 +83,12 @@ A premise is part of a theorem's statement. Nothing discharges it for you, and c
 - **Hand-written Clight theorems.** A few functions of `EndToEnd.Examples` and of the tests have hand-written
   theorems at Clight besides certify's, for example `identity_totalCorrect` in
   `tests/LeanCodegenTest/Readback/Claim.lean`.
-- **Assembly, in Rocq.** `ReleaseMake.ReleaseAt(P, AB).release_at` (`audit/bridge/certify/params/release/ReleaseMake.v`)
-  is one theorem over every program. From `Box` of the Lean run statement, a few checks that evaluate to `true` and
-  the equation of the compiler `Make(P)`, it concludes that the assembly terminates with the entry's word and has no
-  other behaviour. `Make(P)` is CompCert 3.18's compiler with its Parameters set to values recorded from `ccomp`, and
-  a checked script (`audit/bridge/certify/artifact.sh`) compares its assembly with `ccomp`'s byte for byte. The
-  theorem is instantiated at 15 example programs (`ReleaseRow_<M>.v` in the same directory, one program each), and
-  each instance keeps only `Box` and `Archi.win64 = false` as premises. Rocq gets the Lean run statement but not its
-  proof. Discharging `Box` needs the Rocq import of that proof's closure (`ReleaseBox_<M>.v`), which has not passed,
-  so `Box` is open at all 15. `audit/bridge/README.md` has the details.
 
 ## What is not proved
 
 - That the assembly a C compiler makes from the emitted C behaves as the Lean definition says, for any program,
   without premises. The library's theorems stop at our Clight model. The CertiLean package's theorems reach the
-  assembly for programs without external calls and with an integer result, with the compile equation as a premise,
-  and the Rocq theorems above keep `Box` open.
+  assembly for programs without external calls and with an integer result, with the compile equation as a premise.
 - That our Clight program is the one CompCert's front end builds from the C file. `ToClight` is our own lowering, no
   theorem relates the two, and they differ: CompCert's program has other bodies for some inline `lean.h` functions,
   or treats them as external. A call of a module function before its definition, as in a `mutual` block, is lowered
@@ -128,9 +116,9 @@ Each item is assumed, not proved, by the results above.
   (`LeanCodegen/Runtime/Model.lean`) are our definition of what impure LCNF and Lean's runtime do. They are not
   checked against Lean's IR interpreter or its C runtime.
 - **The CompCert 3.18 model.** `LeanCodegen/CompCert/V318` is written by hand after CompCert 3.18's Rocq sources, and
-  each module names the file it follows (`NOTICE`). It is not imported from Rocq. The bridge re-checks its
-  declarations in Rocq's kernel and proves parts of them equal or corresponding to CompCert's
-  (`audit/bridge/README.md`).
+  each module names the file it follows (`NOTICE`). It is not imported from Rocq. On the way to assembly it is no
+  longer trusted for the programs the CertiLean package covers: H1 (`CertiLean.Lockstep.clightAgrees`) proves that,
+  on every checked program, it runs as CompCert4Lean's Clight does. The library's own theorems still stop at it.
 - **The lowering to Clight.** `ToClight` stands in for CompCert's front end, and every Lean theorem is about its
   output, so the claim that this program is what the C text means is trusted.
 - **Lean's compiler and its emitter, as they run.** The impure LCNF that Lean's compiler stores is taken as it is.
@@ -156,26 +144,7 @@ Each item is assumed, not proved, by the results above.
   change it. The module's code can still stop certify or print lines that look like report lines, and it is assumed to
   leave the memory of the process, certify's code included, as it is. The plain report states this on its second line
   (`threatModelLine`).
-- **After Clight, for the Rocq theorems.** CompCert 3.18's Rocq development with its Parameters
-  `external_functions_sem` and `inline_assembly_sem`, and, for a theorem that applies CompCert's correctness proof,
-  the compiler's own Parameters and the axioms of that proof (`audit/bridge/frontend/compiler-statement.txt`).
-  `Archi.win64 = false`: CompCert declares `win64` as a Parameter with no equation, and its value is fixed by building
-  `ccomp` for x86_64 Linux. The printing of the assembly, the
-  assembler and the linker, which CompCert does not verify either, and the artifact check that ties the assembly to
-  `ccomp`'s output. When the C file itself goes through `ccomp`, CompCert's front end before Clight (preprocessor,
-  parser, elaborator and C2C), which CompCert does not verify.
-- **After Clight, for `CertiLean.headline`.** CompCert4Lean at commit 0aeaf3278af8 with the changes of
+- **After Clight, for the CertiLean package.** CompCert4Lean at commit 0aeaf3278af8 with the changes of
   `CertiLean/PORTING.md`: its Clight semantics and its x86-64 assembly semantics, taken as what the programs mean.
   Lean's kernel checks its proofs, with the three axioms. The compile equation is a premise of the theorems, as in
   CompCert's own. The printing of the assembly, the assembler and the linker are not verified.
-- **The Rocq bridge.** lean4export, which writes the Lean declarations, and rocq-lean-import with its patches
-  (`audit/bridge/patches`), whose translation of Lean's primitives is trusted. Rocq 9.2.0's kernel with definitional
-  UIP and an unsafe universe hierarchy for eleven imported Lean `Prop` inductives, which Rocq would otherwise squash.
-  Lean's three axioms as imported, and Rocq's real-number axioms with `classic` and `functional_extensionality_dep`,
-  which CompCert's floats use. The exact list, one line and one reason per item, is
-  `audit/bridge/compose/trusted-assumptions.txt`. No Lean theorem rests on the bridge.
-- **The CompCert-side checks.** `audit/compcert` proves facts in Rocq about CompCert 3.18's Clight: the `lean.h`
-  constants and object tags, the runtime-helper contracts and the allocator model. `audit/fixtures` compares our Lean
-  models of `lean.h` functions, ground statics and object layouts with `clightgen` and `ccomp` output. Both trust the
-  same CompCert tree and Rocq kernel as the bridge, and the fixtures also trust `clightgen`. No Lean theorem rests on
-  them.

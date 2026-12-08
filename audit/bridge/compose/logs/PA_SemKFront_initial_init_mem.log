@@ -1,6 +1,0 @@
-SemKFront.initial_init_mem
-     : forall (u : Clight.program) (s0 : Clight.state),
-       Clight.initial_state u s0 ->
-       exists m0 : Memory.Mem.mem,
-         Globalenvs.Genv.init_mem (Ctypes.program_of_program u) = Some m0
-Closed under the global context

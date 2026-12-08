@@ -1,8 +1,0 @@
-HelperAlloc.setN_get_in
-     : forall (vl : list Memdata.memval) (p : BinNums.Z)
-         (c : Maps.ZMap.t Memdata.memval) (q : BinNums.Z),
-       BinInt.Z.le p q /\
-       BinInt.Z.lt q (BinInt.Z.add p (BinInt.Z.of_nat (length vl))) ->
-       Maps.ZMap.get q (Memory.Mem.setN vl p c) =
-       ListDef.nth (BinInt.Z.to_nat (BinInt.Z.sub q p)) vl Memdata.Undef
-Closed under the global context

@@ -1,4 +1,0 @@
-SemKMain.kfree_plug
-     : forall (KT : SemK.ktable) (K : Clight.cont) (s : Clight.state),
-       SemK.kfree KT s -> SemK.kfree KT (TransportCheck.Plug.plug K s)
-Closed under the global context

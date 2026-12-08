@@ -1,5 +1,0 @@
-SemKLinks.sw_app_snoc
-     : forall (l : list (AST.ident * AST.ident)) (a b x : AST.ident),
-       Temps.sw_app (l ++ (a, b) :: nil) x =
-       Temps.swap a b (Temps.sw_app l x)
-Closed under the global context

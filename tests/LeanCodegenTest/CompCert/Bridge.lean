@@ -31,7 +31,7 @@ than the total's. `run`: a run that fails at the environment step, or whose writ
 wrote part of the temporary file, leaves no bridge module of an earlier run and no temporary file;
 `tagOf` gives two names that differ only in punctuation two tags. The checks are `#guard_msgs`
 tests, evaluated when this module is elaborated; the end-to-end regressions (a stale `.olean`, a forged
-certificate, rejected requests) are `audit/bridge/certify/tests/run.sh`.
+certificate, rejected requests) are the retired Rocq route.
 -/
 
 namespace LeanCodegenTest.CertifyBridge

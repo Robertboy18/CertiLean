@@ -1,3 +1,0 @@
-AllocModel.P64
-     : Archi.ptr64 = true
-Closed under the global context

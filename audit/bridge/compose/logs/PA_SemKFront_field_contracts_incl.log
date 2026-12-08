@@ -1,8 +1,0 @@
-SemKFront.field_contracts_incl
-     : forall
-         KT1
-          KT2 : AST.external_function -> option Bridge.Internalize.contract,
-       (forall (ef : AST.external_function) (K : Bridge.Internalize.contract),
-        KT1 ef = Some K -> KT2 ef = Some K) ->
-       SemKFront.field_contracts KT1 -> SemKFront.field_contracts KT2
-Closed under the global context

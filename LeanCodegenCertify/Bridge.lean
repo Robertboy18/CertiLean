@@ -17,7 +17,7 @@ program that calls `<f>` at every argument `a` to the word of `<f> a`
 (`LeanCodegenCertify.entry_runs_of_total`; `entry_runs_of_value_total` for a total whose outputs
 are a relation that pins the Clight value, a `Nat` result below `2 ^ 63`). The scalar arguments
 `<arguments>` (`uint8:1,uint32:7`; `-` for none) name one argument, the point at which the Rocq
-side evaluates `entry_check` once (`entry_runs_arguments`, audit/bridge/compose/ShortPath.v); the
+side evaluates `entry_check` once (`entry_runs_arguments`, the retired Rocq route); the
 run is stated at every argument. With `ns = f ++ codegen` and `b = ns ++ bridge`:
 
 * `b.input`, `b.function`, `b.callee`, `b.entry` and `b.temp` are literals that the interpreter
@@ -48,8 +48,8 @@ run is stated at every argument. With `ns = f ++ codegen` and `b = ns ++ bridge`
   entry `callEntry b.callee b.temp b.function (b.arguments a)` appended as `main`, every runtime
   interface and every initial state, a run by the Clight steps of the concrete model to a final
   state with the word `b.word a` (`Entry.Runs` at the entry of `a`,
-  audit/bridge/compose/GeneralEntryStatement.lean), and `b.runs` proves it from `ns.total`. `b.Runs`
-  and the literals are what `audit/bridge/certify/run.sh` exports to Rocq; the proofs are not;
+  the retired Rocq route), and `b.runs` proves it from `ns.total`. `b.Runs`
+  and the literals are what the retired Rocq route exports to Rocq; the proofs are not;
 * `b.pointArguments`, `b.pointResult` and `b.pointWord` are the literals of `b.arguments b.point`,
   `b.result b.point` and `b.word b.point`: the kernel reduces each value to its literal, or, where
   that reduction stops at the opaque platform word size, the value is equal to it by a theorem by
@@ -74,7 +74,7 @@ is partial), or the arguments of the request are not a Lean value of the paramet
 that `--bridge` writes is a Lean result (the level-3 total and the run of the entry program in the
 Clight semantics of this library, `b.Runs`); it
 is not an acceptance by the assembly route (the Rocq composition of the entry, `entryAtPoint` and
-audit/bridge/compose).
+the retired Rocq route).
 
 The declarations are made in an environment that imports the module's imports and
 `bridgeModules`, not the module itself (`environment`, imported before the module elaborates, as
@@ -101,7 +101,7 @@ the module written. The constants reached that the `.olean` lacks are added (`tr
 module is written by a write to a temporary name and a rename (`publish`). Publication is per
 request: a refused request leaves out only its own declarations. A run that bridges
 every request writes the module `BridgeCertify.<tag>` (`moduleOf`, `tagOf`: one file per module
-name) to `<Directory>/BridgeCertify/<tag>.olean`, the input of `audit/bridge/certify/run.sh`, and
+name) to `<Directory>/BridgeCertify/<tag>.olean`, the input of the retired Rocq route, and
 exits with 0. A run that refuses some request and bridges another writes the declarations of the
 bridged ones as the partial module `BridgePartial.<tag>` (`moduleOf module false`) to
 `<Directory>/BridgePartial/<tag>.olean`, another name and another file than the complete module,
@@ -174,7 +174,7 @@ def roots (requests : Array Request) : List Name :=
 /-- The tag of `module` in the name of its bridge module: its name with each character that is
 not an ASCII letter or digit written `_<hex>_`, its code point in lowercase hexadecimal (`.` is
 `_2e_`, `_` is `_5f_`). A tag reads back as one name, so two modules never share an output file
-(`outputPath`); `audit/bridge/certify/run.sh` and `generate.py` compute the same tag. -/
+(`outputPath`); the retired Rocq route and `generate.py` compute the same tag. -/
 def tagOf (module : Name) : String :=
   String.join (module.toString.toList.map fun c =>
     if c.isAlphanum then c.toString else "_" ++ String.ofList (Nat.toDigits 16 c.toNat) ++ "_")
@@ -309,7 +309,7 @@ elaborates (as `environment` is) and without the data of the environment extensi
 (`loadExts := false`), so that no code of the module runs. The bridge declarations are made in
 `environment`, where the kernel checks every constant of the module that they use; the module
 written imports `module` instead of holding copies of its constants, so it imports together with
-a module that imports `module` (`audit/bridge/compose/run.sh` imports `EndToEnd.ToneOf.Source`,
+a module that imports `module` (the retired Rocq route imports `EndToEnd.ToneOf.Source`,
 where `tone` is defined), and `run` refuses a request whose bridge declarations reach a constant
 that is not the constant of that `.olean` under its name (`reach`). -/
 def moduleEnvironment (certifying : Environment) (module : Name) (options : Options) :
@@ -895,7 +895,7 @@ def pointLiteralDoc (e what : String) (byCases : List Nat) (count : Nat) (use : 
     {body} {use}"
 
 /-- **The Rocq `Entry` of a request at its point** (`Entry`,
-audit/bridge/compose/GeneralEntryStatement.lean), at every return type that `wordOf` takes: the
+the retired Rocq route), at every return type that `wordOf` takes: the
 literals `b.pointArguments`, `b.pointResult` and `b.pointWord` of `b.arguments b.point`,
 `b.result b.point` and `b.word b.point`, the theorem `b.pointResult_eq`
 (`b.result b.point = b.pointResult`, by `Eq.refl` where the kernel reduces the left side), and the
@@ -1175,7 +1175,7 @@ def add (request : Request) : TermElabM Added := do
     ({b ++ `arguments} a)` appended as `main`, at every runtime interface, every initial state \
     runs by the Clight steps of `clightModel` at `Clight1FunctionEntry` to a final state with the \
     word `{b ++ `word} a` of `{f}` applied (`Entry.Runs` at the entry of `a`, \
-    audit/bridge/compose/GeneralEntryStatement.lean)."
+    the retired Rocq route)."
   let name := b ++ `runs
   let cost ← addTheorem name (mkConst (b ++ `Runs))
     (mkAppN (mkConst theoremName) (implicits ++ #[totalE] ++ theorems.map mkConst))

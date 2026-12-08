@@ -1,9 +1,0 @@
-HelperCtor.found_transf
-     : forall (p tp : Clight.program) (id : AST.ident)
-         (fd tfd : Clight.fundef),
-       SimplLocals.transf_program p = Errors.OK tp ->
-       HelperCtor.found (Clight.globalenv p) id fd ->
-       SimplLocals.transf_fundef fd = Errors.OK tfd ->
-       HelperCtor.found (Clight.globalenv tp) id tfd
-Axioms:
-Compopts.debug : unit -> bool

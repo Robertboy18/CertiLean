@@ -1,9 +1,0 @@
-HelperAlloc.answer_allows
-     : forall (sem : String.string -> AST.signature -> Events.extcall_sem)
-         (name : String.string) (sg : AST.signature)
-         (a : Globalenvs.Senv.t -> LeanRuntimeContracts.answer),
-       (forall se : Globalenvs.Senv.t,
-        LeanRuntimeContracts.AnswerSound (a se) (sem name sg) se) <->
-       HelperBodies.allows sem name sg
-         (fun se : Globalenvs.Senv.t => HelperAlloc.answer_out (a se))
-Closed under the global context

@@ -1,3 +1,0 @@
-Internalize.entry2_cenv
-     : Internalize.fe_cenv Clight.function_entry2
-Closed under the global context

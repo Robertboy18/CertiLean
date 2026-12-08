@@ -1,5 +1,0 @@
-HelperBodies.rc_offset
-     : forall (env : Ctypes.composite_env) (rc cs other tag : AST.ident),
-       Ctypes.field_offset env rc (HelperBodies.obj_members rc cs other tag) =
-       Errors.OK (BinNums.Z0, Ctypes.Full)
-Closed under the global context

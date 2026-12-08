@@ -1,5 +1,0 @@
-SemKRename.defs_b_refl
-     : forall
-         l : list (BinNums.positive * AST.globdef Clight.fundef Ctypes.type),
-       FrontendCompare.defs_b l l = true
-Closed under the global context

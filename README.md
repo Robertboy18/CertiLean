@@ -97,31 +97,10 @@ semantics of impure LCNF and of Lean's runtime, and the hand transcription of Co
 Lean's compiler and emitter as they run, and the contracts we assume of the external C functions.
 [docs/TRUST.md](docs/TRUST.md) has the full list, with the reason for each item.
 
-## Two ways down to assembly
+## Down to assembly
 
 CompCert proves that its compiler preserves the behaviour of a Clight program all the way down to x86-64 assembly, so
-the natural thing is to compose that theorem with ours. There are two ways to do it here. The one in Lean works for
-functions with integer arguments and results; the one in Rocq isn't finished.
-
-### In Rocq, with CompCert itself
-
-`audit/bridge` takes our Lean model of CompCert 3.18's Clight into Rocq. lean4export writes the Lean declarations out,
-rocq-lean-import reads them into Rocq, and Rocq's kernel checks every imported definition and proof again (the parts
-we export, not the whole library). Then we relate the imported model to CompCert's own, in Rocq. The 14
-classification functions of `Cop` are equal to CompCert's on every input, the two syntaxes are related by bijections
-and injections, and memory, expression evaluation and single steps correspond on stated fragments, under stated
-hypotheses. (So it isn't a full equivalence of the two semantics.) On top of this sits one release theorem, which
-holds for every program: from the Lean run statement, a few checks that evaluate to `true` and the compile equation,
-the assembly terminates with the entry's result and does nothing else. The compiler in it is CompCert 3.18 with its
-parameters set to values recorded from `ccomp`, and a script checks that its assembly is `ccomp`'s, byte for byte. We
-instantiate the theorem at 15 example programs, where the checks and the compile equation are proved.
-
-What isn't finished is the run statement. Rocq gets the statement but not its proof, which holds the kernel's
-evaluation of our pipeline. Rocq's imported natural numbers are unary, so that evaluation is far slower there, and it
-hasn't gone through yet. The run statement is still a premise at all 15, along with `Archi.win64 = false`, which
-CompCert leaves as a parameter. [audit/bridge/README.md](audit/bridge/README.md) has the details.
-
-### In Lean, with CompCert4Lean
+the natural thing is to compose that theorem with ours, and we do it inside Lean.
 
 Cong Wang, Zhiyang Chen, Fan Long and Martin Rinard recently ported CompCert to Lean
 ([CompCert4Lean](https://arxiv.org/abs/2611.21084)). Very cool work, and I think it's the missing half of this
@@ -146,7 +125,7 @@ from our random test programs. What's not covered yet: functions with object arg
 external functions (`malloc` included), and 64-bit results, where the `int` that `main` returns keeps the low 32 bits.
 [docs/ROADMAP.md](docs/ROADMAP.md) has what's next.
 
-Below Clight, both routes take CompCert's semantics of x86-64 assembly as what the program means, and neither covers
+Below Clight, we take CompCert's semantics of x86-64 assembly as what the program means, and neither covers
 the printing of the assembly, the assembler or the linker, which CompCert doesn't verify either.
 
 Neither CompCert nor CompCert4Lean is part of this repository. If you want to build the Lean route, get CompCert4Lean
@@ -174,16 +153,8 @@ lake exe certify <Module>        # a verdict and the theorems for each function 
 ```
 
 `lake exe certify --json <Module>` prints the report as JSON. With `--strict` it exits with 1 when a function isn't
-certified or the trust policy names anything beyond the three axioms. The Rocq bridge has its own instructions in
-[audit/bridge/README.md](audit/bridge/README.md). The CertiLean package builds on its own, against this library and a
-copy of CompCert4Lean ([CertiLean/README.md](CertiLean/README.md)).
-
-Two more checks need a CompCert 3.18 tree. `audit/compcert` holds Rocq lemmas about CompCert's own Clight: the
-`lean.h` constants and object tags, the contracts of the runtime helpers, and a C model of the allocator linked with
-`ccomp`'s output. Its scripts take the tree as `COMPCERT_TREE` ([audit/compcert/README.md](audit/compcert/README.md)).
-`audit/fixtures` holds `clightgen` and `ccomp` output for slices of `lean.h`, and scripts that compare it with our
-Lean models of those functions, of the ground statics and of the object layouts
-([audit/fixtures/README.md](audit/fixtures/README.md)).
+certified or the trust policy names anything beyond the three axioms. The CertiLean package builds on its own, against this library
+and a copy of CompCert4Lean ([CertiLean/README.md](CertiLean/README.md)).
 
 ## Contributing
 
@@ -194,23 +165,19 @@ rules for coding agents, which are very welcome here.
 ## AI usage
 
 CertiLean was built with heavy use of LLM coding agents, directed by me. Every proof of the library and of the
-CertiLean package is checked by Lean's kernel, with no axioms beyond `propext`, `Classical.choice` and `Quot.sound`,
-and every Rocq proof that the bridge's scripts compile is checked by Rocq's kernel. A few tests declare axioms or skip
-the kernel's check on purpose, to test that certify catches them. What the kernels don't check is listed in
+CertiLean package is checked by Lean's kernel, with no axioms beyond `propext`, `Classical.choice` and `Quot.sound`.
+A few tests declare axioms or skip
+the kernel's check on purpose, to test that certify catches them. What the kernel doesn't check is listed in
 [docs/TRUST.md](docs/TRUST.md).
 
 ## License
 
 The library and the CertiLean package are Apache-2.0 (`LICENSE`, `CertiLean/LICENSE`), copyright Robert Joseph
 George. The twelve files under `LeanCodegen/CompCert/V318` that transcribe CompCert's dual-licensed definitions are
-LGPL-3.0-or-later. The Rocq bridge (the Rocq files and scripts of `audit/bridge` and `audit/compcert`, and the `.v`
-files of `audit/fixtures`) imports parts of CompCert that INRIA licenses for non-commercial use only, so it is under
-CompCert's own INRIA Non-Commercial License Agreement (`LICENSES/LicenseRef-INRIA-NC-CompCert.txt`): educational,
-research or evaluation use only. So is one file of the package, `CertiLean/CertiLean/ClightAsm.lean`, which adapts a
-proof of CompCert4Lean's `Driver/Compiler.lean`, a file under those same terms. Our patches to rocq-lean-import are
-LGPL-2.1, like rocq-lean-import. Running the bridge needs CompCert 3.18 under its own license: research use is free,
-commercial use needs a license from AbsInt. Building the CertiLean package needs CompCert4Lean, which isn't part of
-this repository either. Its LICENSE puts its authors' own work under MIT and keeps CompCert's non-commercial terms for
+LGPL-3.0-or-later. One file of the package, `CertiLean/CertiLean/ClightAsm.lean`, adapts a proof of CompCert4Lean's
+`Driver/Compiler.lean`, a file under CompCert's INRIA Non-Commercial License Agreement, so it is under that agreement
+too (`LICENSES/LicenseRef-INRIA-NC-CompCert.txt`): educational, research or evaluation use only. Building the CertiLean package needs CompCert4Lean, which isn't part of
+this repository. Its LICENSE puts its authors' own work under MIT and keeps CompCert's non-commercial terms for
 its `Backend`, `Cfrontend`, `Driver` and `X86` parts, apart from the modules CompCert dual-licenses. Those parts are
 the compiler passes, so that build is also for educational, research or evaluation use only. `NOTICE` lists the files
 under each license and credits CompCert, CompCert4Lean and Lean, and `LICENSES/` has the texts.

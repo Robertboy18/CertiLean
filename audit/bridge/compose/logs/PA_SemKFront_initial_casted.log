@@ -1,4 +1,0 @@
-SemKFront.initial_casted
-     : forall (cq : Clight.program) (s : Clight.state),
-       Clight.initial_state cq s -> SemKFront.casted_call s
-Closed under the global context

@@ -1,4 +1,0 @@
-ContractEntry.lean_nat_le_N
-     : forall a b : Lean.Nat,
-       Lean.Nat_le a b -> BinNat.N.le (Lean.N_of_Nat a) (Lean.N_of_Nat b)
-Closed under the global context

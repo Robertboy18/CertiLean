@@ -1,6 +1,0 @@
-SemKRename.kt_adm_kt
-     : forall (KT : SemK.ktable) (ef : AST.external_function)
-         (tys : list Ctypes.type) (ty : Ctypes.type)
-         (cc : AST.calling_convention),
-       SemKRename.kt_adm KT ef tys ty cc = true -> KT ef <> None
-Closed under the global context

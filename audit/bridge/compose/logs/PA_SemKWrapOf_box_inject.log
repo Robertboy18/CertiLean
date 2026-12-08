@@ -1,3 +1,0 @@
-SemKWrapOf.box_inject
-     : SemKSimpl.k_inject HelperBodies.box_out
-Closed under the global context

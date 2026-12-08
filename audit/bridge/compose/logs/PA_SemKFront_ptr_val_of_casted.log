@@ -1,4 +1,0 @@
-SemKFront.ptr_val_of_casted
-     : forall (x : Values.val) (ty : Ctypes.type) (a : Ctypes.attr),
-       Cop.val_casted x (Ctypes.Tpointer ty a) -> HelperBodies.ptr_val x
-Closed under the global context

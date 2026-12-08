@@ -1,6 +1,0 @@
-SemKFront.kt_lean_none
-     : forall (T : ContractEntry.contract_table) (se : Globalenvs.Senv.t)
-         (h : list (AST.ident * String.string * Bridge.Internalize.contract))
-         (ef : AST.external_function),
-       SemKLean.kt_lean T se ef = None -> SemK.kt_of h ef = None
-Closed under the global context

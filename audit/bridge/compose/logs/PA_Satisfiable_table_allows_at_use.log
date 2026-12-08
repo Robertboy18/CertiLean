@@ -1,7 +1,0 @@
-Satisfiable.table_allows_at_use
-     : forall (T : ContractEntry.contract_table) (ef : AST.external_function),
-       Satisfiable.table_allows_at Events.external_functions_sem T ef <->
-       ContractEntry.table_allows T ef
-Axioms:
-Events.external_functions_sem :
-  String.string -> AST.signature -> Events.extcall_sem

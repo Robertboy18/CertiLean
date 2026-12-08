@@ -12,7 +12,7 @@ import LeanCodegen.EndToEnd.RocqExport
 The Rocq bridge maps the initializer `Clight.InitData.addressOf name offset` to CompCert's
 `Init_addrof name (Ptrofs.repr offset)`, which is injective on the offsets in `[0, 2^64)`; its
 theorem `program_of_lean_injective` assumes `program_in_range` of the two inputs
-(`offset_in_range` and `program_in_range`, `audit/bridge/rocq/Program.v`). This
+(`offset_in_range` and `program_in_range`, the retired Rocq route). This
 module states that condition in Lean (`Clight.InitData.OffsetInRange`,
 `Clight.GlobDef.OffsetsInRange`, `Clight.ProgramInput.OffsetsInRange`), decides it
 (`Clight.ProgramInput.offsetsInRange`), and proves it of every program that
@@ -30,7 +30,7 @@ module states that condition in Lean (`Clight.InitData.OffsetInRange`,
 
 The statement is about the Lean value; that the Rocq term `lake exe certify --compcert` writes is
 the image of that value under the bridge's translation is the transcription claim of
-`audit/bridge/README.md`.
+the retired Rocq route.
 -/
 
 namespace LeanCodegen.CompCert.V318.Clight
@@ -59,7 +59,7 @@ An initializer that is not an `addressOf` is in range. As a `simp` lemma it prov
 
 /--
 The initializers of a global variable are in range; a function has none. This is the bridge's
-`globdef_in_range` (`audit/bridge/rocq/Program.v`).
+`globdef_in_range` (the retired Rocq route).
 -/
 def GlobDef.OffsetsInRange : GlobDef → Prop
   | .function _ => True
@@ -81,7 +81,7 @@ theorem GlobDef.offsetsInRange_variable {globalVariable : GlobVar CType} :
 
 /--
 Every definition of `program` is in range: the Lean statement of the bridge's `program_in_range`
-(`audit/bridge/rocq/Program.v`).
+(the retired Rocq route).
 -/
 def ProgramInput.OffsetsInRange (program : ProgramInput) : Prop :=
   ∀ definition ∈ program.definitions, definition.2.OffsetsInRange
@@ -433,7 +433,7 @@ theorem exported?_offsetsInRange {importedInitializers : List String}
 /--
 Every program that `lake exe certify --compcert` exports, `RocqExport.program?` of a recording,
 has the offsets of its `addressOf` initializers in `[0, 2^64)`: the hypothesis `program_in_range`
-of the bridge's `program_of_lean_injective` (`audit/bridge/rocq/Program.v`), stated in Lean.
+of the bridge's `program_of_lean_injective` (the retired Rocq route), stated in Lean.
 -/
 theorem program?_offsetsInRange {recording : Recording} {program : Clight.ProgramInput}
     (exported : program? recording = some program) :

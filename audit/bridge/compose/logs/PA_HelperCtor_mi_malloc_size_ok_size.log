@@ -1,6 +1,0 @@
-HelperCtor.mi_malloc_size_ok_size
-     : forall n : Integers.Int64.int,
-       HelperCtor.mi_malloc_size_ok n = true ->
-       BinInt.Z.le LeanHeaderConstants.lean_object_size
-         (Integers.Ptrofs.unsigned (Integers.Ptrofs.of_int64 n))
-Closed under the global context

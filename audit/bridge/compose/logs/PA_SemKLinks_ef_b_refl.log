@@ -1,3 +1,0 @@
-SemKLinks.ef_b_refl
-     : forall e : AST.external_function, FrontendCompare.ef_b e e = true
-Closed under the global context

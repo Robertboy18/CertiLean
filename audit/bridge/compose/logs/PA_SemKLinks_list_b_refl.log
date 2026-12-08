@@ -1,7 +1,0 @@
-SemKLinks.list_b_refl
-     : forall f : ?A -> ?A -> bool,
-       (forall a : ?A, f a a = true) ->
-       forall l : list ?A, FrontendCompare.list_b f l l = true
-where
-?A : [ |- Type]
-Closed under the global context

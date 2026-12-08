@@ -1,5 +1,0 @@
-AllocModel.intu_range
-     : forall n : Integers.Int.int,
-       BinInt.Z.le BinNums.Z0 (Integers.Int.unsigned n) /\
-       BinInt.Z.le (Integers.Int.unsigned n) Integers.Ptrofs.max_unsigned
-Closed under the global context

@@ -11,7 +11,7 @@ import LeanCodegen.EndToEnd.Examples.Cases
 # Instances of `EntryCheck.check`, one in each closed fragment
 
 Scope: five functions of `LeanCodegen.EndToEnd.Examples`, each certified by `certify_codegen`:
-`answer` (`fun _ => 42` at `UInt32`, the row `Certify3_answer` of `audit/bridge/certify`) in
+`answer` (`fun _ => 42` at `UInt32`, the row `Certify3_answer` of the retired Rocq route) in
 `Fragment.straightLine` at `3`; `identity` (the row of `identity`) in `Fragment.return` at `7`;
 `classify` (the row of `classify`) in `Fragment.casesLine` at `red`, `green`, `5` and `9` (the
 colors as their tags `0` and `1`); and the 64-bit results `mask` (`UInt64`,

@@ -1,6 +1,0 @@
-log/PA_SemKExport_wrapof_export_ccomp_K.log: 27 assumptions, 0 not in log/trusted-compiled.txt (5 import flags under a module alias, each Located as syntactically equal to a listed flag)
-  alias KeepOpt.L.HEq_inst1@definitional-UIP = ImportStep.HEq_inst1@definitional-UIP (Locate: Bridge.KeepOpt.L.HEq_inst1 syntactically equal to Bridge.ImportStep.HEq_inst1)
-  alias SemKChain.L.HEq_inst1@definitional-UIP = ImportStep.HEq_inst1@definitional-UIP (Locate: Bridge.SemKChain.L.HEq_inst1 syntactically equal to Bridge.ImportStep.HEq_inst1)
-  alias SemKExport.L.HEq_inst1@definitional-UIP = ImportStep.HEq_inst1@definitional-UIP (Locate: Bridge.SemKExport.L.HEq_inst1 syntactically equal to Bridge.ImportStep.HEq_inst1)
-  alias SemKLean.L.HEq_inst1@definitional-UIP = ImportStep.HEq_inst1@definitional-UIP (Locate: Bridge.SemKLean.L.HEq_inst1 syntactically equal to Bridge.ImportStep.HEq_inst1)
-  alias SemKRename.L.HEq_inst1@definitional-UIP = ImportStep.HEq_inst1@definitional-UIP (Locate: Bridge.SemKRename.L.HEq_inst1 syntactically equal to Bridge.ImportStep.HEq_inst1)

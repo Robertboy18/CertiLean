@@ -1,8 +1,0 @@
-SemKSimpl.frz_m
-     : forall (KT : SemK.ktable) (L : list AST.external_function)
-         (p tp : Clight.program),
-       SimplLocals.transf_program p = Errors.OK tp ->
-       SimplLocalsproof.match_prog (SemKSimpl.frz_prog KT L p)
-         (SemKSimpl.frz_prog KT L tp)
-Axioms:
-Compopts.debug : unit -> bool

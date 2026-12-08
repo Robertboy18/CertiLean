@@ -1,4 +1,0 @@
-FragmentCheck.cast_float_free_b_sound
-     : forall c : Cop.classify_cast_cases,
-       FragmentCheck.cast_float_free_b c = true -> Scalar.cast_float_free c
-Closed under the global context

@@ -1,6 +1,0 @@
-SemKRename.main_swap_self
-     : forall p : Clight.program,
-       Coqlib.list_norepet
-         (AST.prog_defs_names (Ctypes.program_of_program p)) ->
-       TransportCheck.main_swap (TransportCheck.with_types p p) p = p
-Closed under the global context

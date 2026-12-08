@@ -1,5 +1,0 @@
-SemKLinks.stmt_b_refl_both
-     : (forall s : Clight.statement, FrontendCompare.stmt_b s s = true) /\
-       (forall ls : Clight.labeled_statements,
-        FrontendCompare.lstmt_b ls ls = true)
-Closed under the global context

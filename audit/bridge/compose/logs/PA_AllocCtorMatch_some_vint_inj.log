@@ -1,4 +1,0 @@
-AllocCtorMatch.some_vint_inj
-     : forall a c : Integers.Int.int,
-       Some (Values.Vint a) = Some (Values.Vint c) -> a = c
-Closed under the global context

@@ -10,11 +10,11 @@ import LeanCodegen.EndToEnd.Recording
 # Literals outside ccomp's C
 
 For the CompCert theorem only. Its intended target is `ccomp wrapper.c`, where the wrapper
-includes the C file of the recording of `main` byte for byte (`audit/bridge/frontend/README.md`).
+includes the C file of the recording of `main` byte for byte (the retired Rocq route).
 The theorem that `lake exe certify --compcert` reaches is about the Clight program
 that `RocqExport.program?` computes from the recording (`LeanCodegenCertify/CompCert.lean`), not
 about the program ccomp's front end makes of that C file, which differs from it for every module
-that the comparison of `audit/bridge/frontend/c4.sh` checks; this module refuses the C files that
+that the comparison of the retired Rocq route checks; this module refuses the C files that
 ccomp 3.18 does
 not compile at all.
 
@@ -44,13 +44,13 @@ whose initializer has an empty brace list. An object is used when a line that is
 one-line static definition names it (outside literals and comments), or a used one-line static
 definition does (`reachable`, a search that schedules each name once). `refuse? module
 recording` takes the C file of `recording` (`cFile?`, the file that
-`audit/bridge/frontend/EmitFiles.lean` writes for the recorded examples) and, when `rejected`
+the retired Rocq route writes for the recorded examples) and, when `rejected`
 lists a line, prints the reason `literal outside ccomp's C` with the number of lines of each kind
 and the first line, and returns the exit code 1. `LeanCodegenCertify.CompCert.run` calls it after
 `bridgeRecorded` has checked that this file is what Lean's emitter computes for the recording;
 Lean-side certification does not read this module.
 
-`audit/bridge/frontend/c7.sh` checks the description against ccomp 3.18: on each file, the lines
+the retired Rocq route checks the description against ccomp 3.18: on each file, the lines
 ccomp rejects are exactly the lines `rejected` lists; its
 fixture `c7/Spellings.c` has a line of each kind and spacing, among them an unused zero-capture
 closure. `tests/LeanCodegenTest/CompCert/Literals.lean` tests `rejected` and `reachable` on the

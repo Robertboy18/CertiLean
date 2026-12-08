@@ -1,3 +1,0 @@
-SemKLinks.type_b_refl
-     : forall t : Ctypes.type, FrontendCompare.type_b t t = true
-Closed under the global context

@@ -1,5 +1,0 @@
-AllocModel.free_list_empty
-     : forall (ge : Clight.genv) (m m' : Memory.Mem.mem),
-       Memory.Mem.free_list m (Clight.blocks_of_env ge Clight.empty_env) =
-       Some m' -> m' = m
-Closed under the global context

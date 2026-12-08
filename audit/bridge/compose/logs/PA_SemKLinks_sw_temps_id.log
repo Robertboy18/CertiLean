@@ -1,4 +1,0 @@
-SemKLinks.sw_temps_id
-     : forall (f : Clight.function) (x : AST.ident),
-       Temps.sw_app (Temps.sw_temps f f) x = x
-Closed under the global context

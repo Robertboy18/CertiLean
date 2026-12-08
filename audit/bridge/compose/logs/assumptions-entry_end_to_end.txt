@@ -1,5 +1,0 @@
-log/PA_entry_end_to_end.log: 89 assumptions, 0 not in log/trusted-compiled.txt (4 import flags under a module alias, each Located as syntactically equal to a listed flag)
-  alias EntryCompose.L.Float_Model_Format_Valid@unsafe-hierarchy = ImportStep.Float_Model_Format_Valid@unsafe-hierarchy (Locate: Bridge.EntryCompose.L.Float_Model_Format_Valid syntactically equal to Bridge.ImportStep.Float_Model_Format_Valid)
-  alias EntryCompose.L.Float_Model_Format_Valid_mk@unsafe-hierarchy = ImportStep.Float_Model_Format_Valid_mk@unsafe-hierarchy (Locate: Bridge.EntryCompose.L.Float_Model_Format_Valid_mk syntactically equal to Bridge.ImportStep.Float_Model_Format_Valid_mk)
-  alias EntryCompose.L.Iff@unsafe-hierarchy = ImportStep.Iff@unsafe-hierarchy (Locate: Bridge.EntryCompose.L.Iff syntactically equal to Bridge.ImportStep.Iff)
-  alias EntryCompose.L.Iff_intro@unsafe-hierarchy = ImportStep.Iff_intro@unsafe-hierarchy (Locate: Bridge.EntryCompose.L.Iff_intro syntactically equal to Bridge.ImportStep.Iff_intro)

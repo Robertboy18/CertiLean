@@ -5077,7 +5077,7 @@ def targets : Array Name := #[
   `LeanCodegen.CompCert.V318.Concrete.Runtime.instCoeFunBlockMapForallSourceAddressBlock,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.instCoeFunBlockEmbeddingForallSourceAddressBlock,
   -- the route of a closed fragment: the certificate text of `certify
-  -- --emit-certificate` and the row set t4q1 (audit/bridge/certify/t4/t4q1) give the fragment
+  -- --emit-certificate` and the row set t4q1 (the retired Rocq route) give the fragment
   -- constant as the route of `EntryCheck.Certificate.mk`
   `LeanCodegen.EndToEnd.EntryCheck.instCoeFragmentRoute,
   -- applied as a function in `exists_assign` (Simulation/Locals/Store.lean) and in

@@ -340,7 +340,7 @@ def Entry.external (entry : Entry) : Clight.ExternalFunction :=
 /--
 The comparisons whose slow paths call the runtime, one family over the number domain
 (`domain`) and the relation: `Nat.decEq`, `Nat.decLt`, `Nat.decLe`, `Int.decEq`, `Int.decLt` and
-`Int.decLe`. The name of the type is the one the bridge exports (audit/bridge/run.sh).
+`Int.decLe`. The name of the type is the one the bridge exports (the retired Rocq route).
 -/
 inductive NatComparison
   | eq

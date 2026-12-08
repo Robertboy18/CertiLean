@@ -1,3 +1,0 @@
-SemKLinks.check_norm_refl
-     : forall p : Clight.program, Skip.check_norm p p = true
-Closed under the global context

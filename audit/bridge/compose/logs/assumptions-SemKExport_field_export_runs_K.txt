@@ -1,3 +1,0 @@
-log/PA_SemKExport_field_export_runs_K.log: 12 assumptions, 0 not in ../../audit/bridge/compose/trusted-assumptions.txt (2 import flags under a module alias, each Located as syntactically equal to a listed flag)
-  alias SemKExport.L.HEq_inst1@definitional-UIP = ImportStep.HEq_inst1@definitional-UIP (Locate: Bridge.SemKExport.L.HEq_inst1 syntactically equal to Bridge.ImportStep.HEq_inst1)
-  alias SemKLean.L.HEq_inst1@definitional-UIP = ImportStep.HEq_inst1@definitional-UIP (Locate: Bridge.SemKLean.L.HEq_inst1 syntactically equal to Bridge.ImportStep.HEq_inst1)

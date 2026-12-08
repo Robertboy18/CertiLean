@@ -1,3 +1,0 @@
-EvalExpr.cast_float_free_same
-     : forall t : Ctypes.type, Scalar.cast_float_free (Cop.classify_cast t t)
-Closed under the global context

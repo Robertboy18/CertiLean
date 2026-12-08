@@ -1,9 +1,0 @@
-HelperSetters.at_simpl
-     : forall p tp : Clight.program,
-       SimplLocals.transf_program p = Errors.OK tp ->
-       forall (id : AST.ident) (f f' : Clight.function),
-       HelperSetters.at_sym (Clight.globalenv p) id f ->
-       SimplLocals.transf_function f = Errors.OK f' ->
-       HelperSetters.at_sym (Clight.globalenv tp) id f'
-Axioms:
-Compopts.debug : unit -> bool
