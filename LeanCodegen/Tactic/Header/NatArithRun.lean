@@ -26,8 +26,10 @@ that source step, for every Clight function with such a run:
   (`returns`). A result below `2 ^ 63` is the tagged word; a larger one is the fresh block of the
   contract call, which the final world maps the fresh source address to
   (`AllocationStateRelation.allocateFresh`).
-* `clightCallRunAt_mpzTied`: the instance at the memory-reading invariant
-  `MpzTied (MpzGhost.withWord entry entryHeap) entry` of the route, where the three premises hold.
+* `mpzTied_reads` and `mpzTied_grows`: the premises `reads` and `grows` at the memory-reading
+  invariant `MpzTied (MpzGhost.withWord entry entryHeap) entry` of the route, for every family of
+  contracts and every MPZ object of a result; the slow paths of the `Int` arithmetic share them.
+* `clightCallRunAt_mpzTied`: the instance at that invariant, where the three premises hold.
 * `arguments_of_prim`, `functions` and `callsRefineAt_prim`: the typed calls of the modeled
   externs refine over the map of the source name to the function under that invariant
   (`CallsRefineAt`), for every module that declares no name with that canonical name.
@@ -180,15 +182,79 @@ theorem clightCallRunAt
           (by rw [mapped]; exact mpz),
         allocated, typed⟩
 
+/-- **The premise `reads` of `clightCallRunAt` at the ghost of the route.** At a world that
+`AllocationStateRelation` relates to `memory` where `MpzTied (MpzGhost.withWord entry entryHeap)
+entry` holds, the ghost `MpzGhost.withWord entry entryHeap` admits the contracts of every family
+(`Contract.Family.withWord_admits`: the blocks of the entry world stay valid) and ties the source
+heap (`MpzTied.of_preservesExistingBlocks`) in every memory that preserves the blocks of
+`memory`. -/
+theorem mpzTied_reads {S K : Type} (family : Contract.Family S K) {entry : BlockAllocation}
+    {entryHeap : LeanCodegen.Runtime.Heap} {projectionIds : ProjectionHeaderClight.Identifiers}
+    {reserved : Block → Prop} {allocation : BlockAllocation}
+    {state : LeanCodegen.Runtime.State} {memory laterMemory : Memory.State}
+    (relation : AllocationStateRelation projectionIds reserved allocation state memory)
+    (tied : MpzTied (MpzGhost.withWord entry entryHeap) entry allocation state memory)
+    (preserved : memory.PreservesExistingBlocks laterMemory) :
+    family.Admits (MpzGhost.withWord entry entryHeap) laterMemory ∧
+      (MpzGhost.withWord entry entryHeap).Ties allocation state.heap laterMemory := by
+  have framed := MpzGhost.withWord_framed entry entryHeap
+  refine ⟨family.withWord_admits fun address below => ?_,
+    (MpzTied.of_preservesExistingBlocks framed relation tied
+      (BlockAllocation.Extends.refl allocation) preserved).2⟩
+  rw [← tied.1.toBlock_eq below]
+  apply preserved.validBlock
+  unfold Memory.State.validBlock
+  rw [relation.targetNext_eq]
+  exact allocation.embedding.maps_below (Nat.lt_of_lt_of_le below tied.1.sourceBound)
+
+/-- **The premise `grows` of `clightCallRunAt` at the ghost of the route.** When
+`MpzTied (MpzGhost.withWord entry entryHeap) entry` holds at a world that
+`AllocationStateRelation` relates to `memory`, it holds after the allocation of an MPZ object
+holding `value` at every world that extends the world by one source address mapped to a block that
+the ghost reads as `value`, in every memory that preserves the blocks: the tie carries across the
+fresh object (`MpzGhost.Ties.of_mpzGrown` at `MpzGrown.allocate`). -/
+theorem mpzTied_grows {object : LeanCodegen.Runtime.HeapObject} {value : Int}
+    (holding : object.payload = .mpz value) {entry : BlockAllocation}
+    {entryHeap : LeanCodegen.Runtime.Heap} {projectionIds : ProjectionHeaderClight.Identifiers}
+    {reserved : Block → Prop} {allocation laterAllocation : BlockAllocation}
+    {state : LeanCodegen.Runtime.State} {memory laterMemory : Memory.State}
+    (relation : AllocationStateRelation projectionIds reserved allocation state memory)
+    (tied : MpzTied (MpzGhost.withWord entry entryHeap) entry allocation state memory)
+    (extension : allocation.Extends laterAllocation)
+    (laterNext : laterAllocation.sourceNext = allocation.sourceNext + 1)
+    (preserved : memory.PreservesExistingBlocks laterMemory)
+    (reading : (MpzGhost.withWord entry entryHeap).mpzOf laterMemory
+      (laterAllocation.embedding allocation.sourceNext) = some value) :
+    MpzTied (MpzGhost.withWord entry entryHeap) entry laterAllocation (state.allocate object).1
+      laterMemory := by
+  have framed := MpzGhost.withWord_framed entry entryHeap
+  refine ⟨tied.1.trans extension,
+    MpzGhost.Ties.of_mpzGrown tied.2 (fun _ _ found => relation.heapAddressBelow found)
+      relation.sourceNext_eq extension (MpzGrown.allocate _ _) (fun address below => ?_)
+      (fun address stored storedValue above laterBelow found payload => ?_)⟩
+  · have valid : memory.validBlock (allocation.embedding address) := by
+      unfold Memory.State.validBlock
+      rw [relation.targetNext_eq]
+      exact allocation.embedding.maps_below below
+    exact framed.agrees (preserved.agrees _ valid)
+  · have fresh : address = state.next := by
+      rw [relation.sourceNext_eq]
+      rw [laterNext] at laterBelow
+      exact Nat.le_antisymm (Nat.le_of_lt_succ laterBelow) above
+    subst fresh
+    rw [LeanCodegen.Runtime.State.allocate_lookup] at found
+    cases found
+    rw [holding] at payload
+    cases payload
+    rw [← relation.sourceNext_eq] at reading
+    exact reading
+
 /--
 **The non-vacuity of `clightCallRunAt`: its premises hold at the ghost of the route.** At the
 memory-reading invariant `MpzTied (MpzGhost.withWord entry entryHeap) entry` and the ghost
 `MpzGhost.withWord entry entryHeap` (which has the frame law, `MpzGhost.withWord_framed`), every
-source step of the operation has a `ClightCallRunAt` of the function: in every memory that
-preserves the blocks the ghost admits the contracts of the family (`Contract.withWord_admits`:
-the blocks of the entry world stay valid) and the invariant holds
-(`MpzTied.of_preservesExistingBlocks`), and the tie carries across the fresh MPZ object
-(`MpzGhost.Ties.of_mpzGrown` at `MpzGrown.allocate`).
+source step of the operation has a `ClightCallRunAt` of the function: `mpzTied_reads` gives
+`reads`, `MpzTied.of_preservesExistingBlocks` gives `keeps` and `mpzTied_grows` gives `grows`.
 -/
 theorem clightCallRunAt_mpzTied {op : Contract.NatArith} (stepped : op.Stepped)
     {function : Clight.Function} {entry : BlockAllocation} {entryHeap : LeanCodegen.Runtime.Heap}
@@ -199,41 +265,15 @@ theorem clightCallRunAt_mpzTied {op : Contract.NatArith} (stepped : op.Stepped)
     (step : Source.Model.Prim op.source [va, vb] state finalState result)
     (typed : resultTyped result) :
     ClightCallRunAt (MpzTied (MpzGhost.withWord entry entryHeap) entry) program runtime
-      projectionIds function resultTyped [va, vb] state finalState result := by
-  have framed := MpzGhost.withWord_framed entry entryHeap
-  refine clightCallRunAt stepped returns ?_ (MpzTied.of_preservesExistingBlocks framed) ?_ step
-    typed
-  · intro _ allocation _ _ relation tied preserved
-    refine ⟨Contract.NatArith.family.withWord_admits fun address below => ?_,
-      (MpzTied.of_preservesExistingBlocks framed relation tied
-        (BlockAllocation.Extends.refl allocation) preserved).2⟩
-    rw [← tied.1.toBlock_eq below]
-    apply preserved.validBlock
-    unfold Memory.State.validBlock
-    rw [relation.targetNext_eq]
-    exact allocation.embedding.maps_below (Nat.lt_of_lt_of_le below tied.1.sourceBound)
-  · intro n _ allocates _ allocation laterAllocation memory _ relation tied extension laterNext
-      preserved reading
-    subst allocates
-    refine ⟨tied.1.trans extension,
-      MpzGhost.Ties.of_mpzGrown tied.2 (fun _ _ found => relation.heapAddressBelow found)
-        relation.sourceNext_eq extension (MpzGrown.allocate _ _) (fun address below => ?_)
-        (fun address object value above laterBelow found payload => ?_)⟩
-    · have valid : memory.validBlock (allocation.embedding address) := by
-        unfold Memory.State.validBlock
-        rw [relation.targetNext_eq]
-        exact allocation.embedding.maps_below below
-      exact framed.agrees (preserved.agrees _ valid)
-    · have fresh : address = state.next := by
-        rw [relation.sourceNext_eq]
-        rw [laterNext] at laterBelow
-        exact Nat.le_antisymm (Nat.le_of_lt_succ laterBelow) above
-      subst fresh
-      rw [LeanCodegen.Runtime.State.allocate_lookup] at found
-      cases found
-      cases payload
-      rw [← relation.sourceNext_eq] at reading
-      exact reading
+      projectionIds function resultTyped [va, vb] state finalState result :=
+  clightCallRunAt stepped returns
+    (fun _ _ _ _ relation tied preserved =>
+      mpzTied_reads Contract.NatArith.family relation tied preserved)
+    (MpzTied.of_preservesExistingBlocks (MpzGhost.withWord_framed entry entryHeap))
+    (fun _ _ allocates _ _ _ _ _ relation tied extension laterNext preserved reading => by
+      subst allocates
+      exact mpzTied_grows rfl relation tied extension laterNext preserved reading)
+    step typed
 
 /-- A source step of an operation with one has two arguments. -/
 theorem arguments_of_prim {op : Contract.NatArith} (stepped : op.Stepped)

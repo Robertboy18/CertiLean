@@ -595,12 +595,17 @@ def addLocal (binding : LocalBinding) : LowerM Unit := do
 /--
 The automatic-variable list `variables` with `entry` added in front, unless `variables` already
 has an entry of the same identifier and type. Two declarations of one source name have disjoint
-lifetimes (`addLocal` rejects a declaration of a bound name), so they share one Clight variable,
-and a function whose blocks declare the same temporary still has distinct variable names.
+lifetimes (`addLocal` rejects a declaration of a bound name), so they share one Clight variable.
+The names stay distinct only when `variables` has distinct names and every declaration of an
+identifier has the same type: an identifier declared again at another type is added as a second
+entry with the same name. Identifiers are compared by their numbers `Clight.Positive.toNat` (two
+numbers compare in one step), not by `==` on `Clight.Positive`, which compares two names bit by bit
+at each of the `n ^ 2 / 2` pairs of a function with `n` variables.
 -/
 def addVariable (entry : Clight.Ident × Clight.CType)
     (variables : List (Clight.Ident × Clight.CType)) : List (Clight.Ident × Clight.CType) :=
-  if variables.any fun listed => listed.1 == entry.1 && Source.Claim.typeBeq listed.2 entry.2 then
+  if variables.any fun listed =>
+      listed.1.toNat == entry.1.toNat && Source.Claim.typeBeq listed.2 entry.2 then
     variables
   else
     entry :: variables
@@ -616,7 +621,7 @@ theorem mem_addVariable {entry listed : Clight.Ident × Clight.CType}
     obtain ⟨found, member, same⟩ := List.any_eq_true.mp shared
     simp only [Bool.and_eq_true, beq_iff_eq] at same
     have found_eq : found = entry :=
-      Prod.ext same.1 (Source.Claim.eq_of_typeBeq same.2)
+      Prod.ext (Clight.Positive.toNat_injective same.1) (Source.Claim.eq_of_typeBeq same.2)
     subst found_eq
     constructor
     · exact Or.inr
@@ -635,7 +640,7 @@ theorem addVariable_of_not_mem {entry : Clight.Ident × Clight.CType}
     obtain ⟨found, member, same⟩ := List.any_eq_true.mp shared
     simp only [Bool.and_eq_true, beq_iff_eq] at same
     have found_eq : found = entry :=
-      Prod.ext same.1 (Source.Claim.eq_of_typeBeq same.2)
+      Prod.ext (Clight.Positive.toNat_injective same.1) (Source.Claim.eq_of_typeBeq same.2)
     subst found_eq
     exact absurd member fresh
   · rfl

@@ -19,10 +19,17 @@ Clight, both over every program and runtime interface; the row of `USize.add` is
 is rejected, since the certificates exist. `certify_codegen Float.add` and `certify_codegen Float.neg`
 take the level-(3) header rows of `Tactic.Header.LeanFloat` (`@[header_total]`): each adds
 `f.codegen.total` alone, for the `double`s whose bits read as the arguments, and a second
-`certify_codegen Float.add` is rejected. `UInt32.ofNat`, `Nat.add` and `Float.toUInt8` are
-`@[extern]` functions whose C functions have no header row: they are rejected in R with the reason
-naming the missing row. The premise `first ≠ second` of the row theorems holds of distinct
-identifiers (the `example`s on `UInt32.add.codegen.computes` and `Float.add.codegen.total`).
+`certify_codegen Float.add` is rejected. `certify_codegen Float32.add` and
+`certify_codegen Float32.neg` take the level-(3) header rows of `Tactic.Header.LeanFloat32` in the
+same way, and `certify_codegen Float32.beq` its header row on the bits `Float32.toBits` of the
+arguments. `certify_codegen Float.toUInt8` and `certify_codegen Float.toInt8` take the header rows
+of `Tactic.Header.FloatCast` on the bits `Float.toBits` of the argument. `UInt32.ofNat`,
+`Nat.add`, `Float.toUSize`, `Float.toISize`, `Float32.toUInt8`, `Float.toFloat32` and
+`Float32.toFloat` are `@[extern]` functions whose C functions have no header row: they are
+rejected in R with the reason naming the missing row. The premises `first ≠ second` and
+`first ≠ result` of the row theorems hold of distinct identifiers (the `example`s on
+`UInt32.add.codegen.computes`, `Float.add.codegen.total`, `Float32.add.codegen.total`,
+`Float32.beq.codegen.computes` and `Float.toInt8.codegen.computes`).
 -/
 
 open LeanCodegen
@@ -206,6 +213,57 @@ info: @Float.neg.codegen.total : ∀ {program : CompCert.V318.Concrete.CheckedPr
 #guard_msgs in
 #check @Float.neg.codegen.total
 
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certify_codegen Float32.add
+
+/--
+info: @Float32.add.codegen.total : ∀ {program : CompCert.V318.Concrete.CheckedProgram}
+  {runtime : CompCert.V318.Concrete.Runtime.Interface} {first second : CompCert.V318.Clight.Ident},
+  first ≠ second →
+    Source.Claim.TotalCorrect (Source.Claim.clightSystem program runtime (EmitC.Float32HeaderClight.add first second))
+      ((Source.Claim.clightValueInputs program runtime Tactic.Header.LeanFloat32.Float32PairRep
+            Tactic.Header.LeanFloat32.float32PairRep_covers).atCalls
+        ⋯)
+      (Source.Claim.clightValueOutputs program runtime Tactic.Header.LeanFloat32.Float32Rep
+        Tactic.Header.LeanFloat32.float32Rep_distinguishes)
+      fun a => a.fst.add a.snd
+-/
+#guard_msgs in
+#check @Float32.add.codegen.total
+
+/-- info: 'Float32.add.codegen.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Float32.add.codegen.total
+
+/-- The premise `first ≠ second` of `Float32.add.codegen.total` holds of the identifiers `1` and
+`2`. -/
+example (program : CompCert.V318.Concrete.CheckedProgram)
+    (runtime : CompCert.V318.Concrete.Runtime.Interface) :=
+  Float32.add.codegen.total (program := program) (runtime := runtime) (first := .one)
+    (second := .bit0 .one) (by decide)
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certify_codegen Float32.neg
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certify_codegen Float32.beq
+
+/-- The premise `first ≠ second` of `Float32.beq.codegen.computes` holds of the identifiers `1` and
+`2`. -/
+example (program : CompCert.V318.Concrete.CheckedProgram)
+    (runtime : CompCert.V318.Concrete.Runtime.Interface) :=
+  Float32.beq.codegen.computes (program := program) (runtime := runtime) (first := .one)
+    (second := .bit0 .one) (by decide)
+
+/--
+error: certify_codegen: R (record): extern: implemented by the C function lean_float32_to_float; no header row of Float32.toFloat and lean_float32_to_float (`@[header_row Float32.toFloat "lean_float32_to_float"]`, `Tactic.Header.headerTheorem?`)
+-/
+#guard_msgs in
+certify_codegen Float32.toFloat
+
 /--
 error: certify_codegen: R (record): extern: implemented by the C function lean_uint32_of_nat; no header row of UInt32.ofNat and lean_uint32_of_nat (`@[header_row UInt32.ofNat "lean_uint32_of_nat"]`, `Tactic.Header.headerTheorem?`)
 -/
@@ -218,11 +276,86 @@ error: certify_codegen: R (record): extern: implemented by the C function lean_n
 #guard_msgs in
 certify_codegen Nat.add
 
-/--
-error: certify_codegen: R (record): extern: implemented by the C function lean_float_to_uint8; no header row of Float.toUInt8 and lean_float_to_uint8 (`@[header_row Float.toUInt8 "lean_float_to_uint8"]`, `Tactic.Header.headerTheorem?`)
--/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certify_codegen Float.toUInt8
+
+/--
+info: @Float.toUInt8.codegen.computes : ∀ {program : CompCert.V318.Concrete.CheckedProgram}
+  {runtime : CompCert.V318.Concrete.Runtime.Interface} {first temporary : CompCert.V318.Clight.Ident} (a : Float),
+  Runtime.Header.Inline.Computes program runtime
+    (EmitC.FloatCastClight.unsignedCast EmitC.ScalarClight.float64Type EmitC.FloatCastClight.Target.uint8 first
+      temporary)
+    [CompCert.V318.Concrete.Value.float a.toBits] (CompCert.V318.Concrete.Value.int a.toUInt8.toUInt32)
+-/
+#guard_msgs in
+#check @Float.toUInt8.codegen.computes
+
+/-- info: 'Float.toUInt8.codegen.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Float.toUInt8.codegen.total
+
+/-- The row of `Float.toUInt8` at the identifiers `1` and `2`. -/
+example (program : CompCert.V318.Concrete.CheckedProgram)
+    (runtime : CompCert.V318.Concrete.Runtime.Interface) (a : Float) :
+    Runtime.Header.Inline.Computes program runtime
+      (EmitC.FloatCastClight.unsignedCast EmitC.ScalarClight.float64Type
+        EmitC.FloatCastClight.Target.uint8 .one (.bit0 .one))
+      [.float a.toBits] (.int a.toUInt8.toUInt32) :=
+  Float.toUInt8.codegen.computes a
+
+/--
+error: certify_codegen: R (record): extern: implemented by the C function lean_float_to_usize; no header row of Float.toUSize and lean_float_to_usize (`@[header_row Float.toUSize "lean_float_to_usize"]`, `Tactic.Header.headerTheorem?`)
+-/
+#guard_msgs in
+certify_codegen Float.toUSize
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certify_codegen Float.toInt8
+
+/--
+info: @Float.toInt8.codegen.computes : ∀ {program : CompCert.V318.Concrete.CheckedProgram}
+  {runtime : CompCert.V318.Concrete.Runtime.Interface} {first result temporary : CompCert.V318.Clight.Ident},
+  first ≠ result →
+    ∀ (a : Float),
+      Runtime.Header.Inline.Computes program runtime
+        (EmitC.FloatCastClight.signedCast EmitC.FloatCastClight.SignedTarget.int8 first result temporary)
+        [CompCert.V318.Concrete.Value.float a.toBits] (CompCert.V318.Concrete.Value.int a.toInt8.toUInt8.toUInt32)
+-/
+#guard_msgs in
+#check @Float.toInt8.codegen.computes
+
+/-- info: 'Float.toInt8.codegen.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Float.toInt8.codegen.total
+
+/-- The row of `Float.toInt8` at the identifiers `1`, `2` and `3`. -/
+example (program : CompCert.V318.Concrete.CheckedProgram)
+    (runtime : CompCert.V318.Concrete.Runtime.Interface) (a : Float) :
+    Runtime.Header.Inline.Computes program runtime
+      (EmitC.FloatCastClight.signedCast EmitC.FloatCastClight.SignedTarget.int8 .one (.bit0 .one)
+        (.bit1 .one))
+      [.float a.toBits] (.int a.toInt8.toUInt8.toUInt32) :=
+  Float.toInt8.codegen.computes (by decide) a
+
+/--
+error: certify_codegen: R (record): extern: implemented by the C function lean_float_to_isize; no header row of Float.toISize and lean_float_to_isize (`@[header_row Float.toISize "lean_float_to_isize"]`, `Tactic.Header.headerTheorem?`)
+-/
+#guard_msgs in
+certify_codegen Float.toISize
+
+/--
+error: certify_codegen: R (record): extern: implemented by the C function lean_float32_to_uint8; no header row of Float32.toUInt8 and lean_float32_to_uint8 (`@[header_row Float32.toUInt8 "lean_float32_to_uint8"]`, `Tactic.Header.headerTheorem?`)
+-/
+#guard_msgs in
+certify_codegen Float32.toUInt8
+
+/--
+error: certify_codegen: R (record): extern: implemented by the C function lean_float_to_float32; no header row of Float.toFloat32 and lean_float_to_float32 (`@[header_row Float.toFloat32 "lean_float_to_float32"]`, `Tactic.Header.headerTheorem?`)
+-/
+#guard_msgs in
+certify_codegen Float.toFloat32
 
 /-- A rejection adds nothing. -/
 example : True := by

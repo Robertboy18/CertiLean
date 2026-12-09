@@ -49,8 +49,8 @@ The theorems, by claim level (`LeanCodegen/Source/Claim.lean`):
 - `f.codegen.total`, level (3), `Source.Claim.TotalCorrect`: every run from a represented input terminates, and its
   result represents `f a`. Level (3) implies level (2) (`TotalCorrect.partialCorrect`). certify states it for
   functions whose parameters and result are scalars (`Bool`, `UInt8` to `USize`, `Char`, enumerations and one-field
-  structures of these), and for a few other shapes, such as `lean_box(0)` of a type with one value or a constructor
-  that the module route reads from the final memory.
+  structures of these), for small `Nat` results (the scope `tagged Nat < 2^63`), and for a few other shapes, such as
+  `lean_box(0)` of a type with one value or a constructor that the module route reads from the final memory.
 
 certify states nothing at level (2), partial correctness against a specification (`Source.Claim.PartialCorrect`).
 
@@ -109,7 +109,8 @@ Each item is assumed, not proved, by the results above.
 - **Lean's kernel and three axioms.** The kernel of Lean 4.35.0 checks every theorem of the library and of the
   CertiLean package, and the only axioms they use are `propext`, `Classical.choice` and `Quot.sound`
   (`Tactic.Axioms.defaultAllowed`, checked by `audit/Axioms.lean` for every constant under `LeanCodegen` in the
-  library and in the tests it imports, and by `#print axioms CertiLean.headline`). A few other tests declare axioms
+  library and in the tests it imports, and in the build of the package by `#assert_axioms` in `CertiLean.Axioms`,
+  for H1, the headline forms, the `computes` forms and `computesEvery`). A few other tests declare axioms
   or skip the kernel's check on purpose, to test that certify catches them. Values that compiled code proposes
   (`kernel_eval`) enter only with an equation that the kernel checks.
 - **The source semantics.** `Exec` (`LeanCodegen/Impure/Semantics.lean`) and `Runtime.model`
@@ -128,9 +129,12 @@ Each item is assumed, not proved, by the results above.
   those forms the trusted steps from the C text are the reader and the elaboration, as CompCert's own parser and
   elaborator are trusted; `ToClight` stays trusted for what the printed functions do not define: the `lean.h` helpers
   and their adapted bodies, the entry wrapper, external declarations, globals and types. In the forms of
-  `FrontEnd.Emitted` the text is the one Lean's emitter prints for the recording, and a check that the kernel
-  evaluates (`covered`) says that every function the reading defines has its own definition in the Clight program
-  and that every other internal function of that program is one the text does not define.
+  `FrontEnd.Emitted` the text is the one Lean's emitter prints for the recording, the bodies of the `lean.h`
+  functions that a verbatim excerpt of `lean.h` defines (27 so far) are read from that excerpt instead of taken from
+  `ToClight`, and a check that the kernel evaluates (`covered`) says that the unit defines at least one function,
+  that the reading defines exactly the functions of the unit at distinct identifiers, each with a definition in the
+  Clight program, and that the excerpt's bodies agree with that program; so every other internal function of the
+  program is one the text does not define (`helper_of_covers`).
 - **Lean's compiler and its emitter, as they run.** The impure LCNF that Lean's compiler stores is taken as it is.
   The theorems are about `Direct`'s text, and the build compares it with the real `emitCForDecls` (`bridgeCheck`,
   `LeanCodegen/Tactic/Codegen/Bridge.lean`), so the comparison runs as compiled code, outside the kernel.

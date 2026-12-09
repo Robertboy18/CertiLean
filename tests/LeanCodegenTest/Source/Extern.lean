@@ -19,7 +19,10 @@ satisfies. A `Nat.ble` call steps by the `Nat.decLe` primitive (`Prim.cAlias`) f
 arguments, the readback `prim?` answers the same call, and a name outside the table and the header
 rows (`Nat.pow`) has no primitive step. The `Int` arithmetic steps by `Prim.intArith` at a small
 result (`Int.add 2 3`, `Int.neg 3`) and at a big one (`Int.mul 65536 65536`, one fresh MPZ object),
-and the readback answers the same calls.
+and the readback answers the same calls. On a big argument by the tagged zero the remainders
+`Int.tmod` and `Int.emod` return that argument with its count incremented and allocate nothing, a
+fresh copy is no step, and `Int.tdiv` returns the tagged zero and `Int.add` with zero one fresh
+object; the readback answers the same calls.
 -/
 
 open Lean LeanCodegen LeanCodegen.Source LeanCodegen.Source.Model
@@ -173,6 +176,77 @@ example (s : rt.State) : prim? ``Int.neg [.tagged 3] s = some (s, .tagged 429496
 example (s : rt.State) :
     prim? ``Int.mul [.tagged 65536, .tagged 65536] s =
       some (Runtime.State.allocate s (intObject 4294967296)) := rfl
+
+/-- The state of the remainder tests: one MPZ object holding the big `2 ^ 31` with one reference at
+the address `0`, and the next address `1`. -/
+def bigState : Runtime.State :=
+  (Runtime.State.allocate Runtime.State.empty (intObject (2 ^ 31))).1
+
+/-- The object of `bigState` with two references. -/
+def bigTwice : Runtime.HeapObject :=
+  (intObject (2 ^ 31)).withReferences (.singleThreaded 2)
+
+/-- `Int.tmod` of the big `2 ^ 31` by the tagged zero returns its argument, as `lean_int_big_mod`
+runs `lean_inc(a1); return a1;`: the same address `0`, its count incremented to two, nothing
+allocated. -/
+example : Prim ``Int.tmod [.heap 0, .tagged 0] bigState (bigState.replaceObject 0 bigTwice)
+    (.heap 0) :=
+  .intArith (op := .tmod) (is := [2 ^ 31, 0]) (i := 2 ^ 31)
+    (.cons (.inr ⟨by decide, 0, intObject (2 ^ 31), rfl, rfl, rfl⟩)
+      (.cons (.inl ⟨by decide, rfl⟩) .nil))
+    (by decide) ⟨rfl, .heap (object := intObject (2 ^ 31)) rfl⟩
+
+/-- `Int.emod` of the big `2 ^ 31` by the tagged zero returns its argument, as
+`lean_int_big_emod` does. -/
+example : Prim ``Int.emod [.heap 0, .tagged 0] bigState (bigState.replaceObject 0 bigTwice)
+    (.heap 0) :=
+  .intArith (op := .emod) (is := [2 ^ 31, 0]) (i := 2 ^ 31)
+    (.cons (.inr ⟨by decide, 0, intObject (2 ^ 31), rfl, rfl, rfl⟩)
+      (.cons (.inl ⟨by decide, rfl⟩) .nil))
+    (by decide) ⟨rfl, .heap (object := intObject (2 ^ 31)) rfl⟩
+
+/-- The retaining step keeps the next address: the remainder allocates nothing. -/
+example : (bigState.replaceObject 0 bigTwice).next = bigState.next := rfl
+
+/-- A fresh copy of `2 ^ 31` at the next address is no step of `Int.tmod` on these arguments
+(`Prim.det`): the remainder returns the address `0`, not `1`. -/
+example (s' : Runtime.State) : ¬Prim ``Int.tmod [.heap 0, .tagged 0] bigState s' (.heap 1) :=
+  fun h => by
+    have retained : Prim ``Int.tmod [.heap 0, .tagged 0] bigState
+        (bigState.replaceObject 0 bigTwice) (.heap 0) :=
+      .intArith (op := .tmod) (is := [2 ^ 31, 0]) (i := 2 ^ 31)
+        (.cons (.inr ⟨by decide, 0, intObject (2 ^ 31), rfl, rfl, rfl⟩)
+          (.cons (.inl ⟨by decide, rfl⟩) .nil))
+        (by decide) ⟨rfl, .heap (object := intObject (2 ^ 31)) rfl⟩
+    cases (Prim.det _ _ _ _ _ _ _ h retained).2
+
+/-- `Int.tdiv` of the big `2 ^ 31` by the tagged zero builds its result, which is the tagged
+zero, and keeps the state: `lean_int_big_div` returns its scalar argument `a2`. -/
+example : Prim ``Int.tdiv [.heap 0, .tagged 0] bigState bigState (.tagged 0) :=
+  .intArith (op := .tdiv) (is := [2 ^ 31, 0]) (i := 0)
+    (.cons (.inr ⟨by decide, 0, intObject (2 ^ 31), rfl, rfl, rfl⟩)
+      (.cons (.inl ⟨by decide, rfl⟩) .nil))
+    (by decide) (.inl ⟨by decide, rfl, rfl⟩)
+
+/-- `Int.add` of the big `2 ^ 31` and the tagged zero builds one fresh MPZ object holding `2 ^ 31`
+at the next address `1` (`lean_int_big_add` returns `mpz_to_int` of the sum). -/
+example : Prim ``Int.add [.heap 0, .tagged 0] bigState
+    (Runtime.State.allocate bigState (intObject (2 ^ 31))).1 (.heap 1) :=
+  .intArith (op := .add) (is := [2 ^ 31, 0]) (i := 2 ^ 31)
+    (.cons (.inr ⟨by decide, 0, intObject (2 ^ 31), rfl, rfl, rfl⟩)
+      (.cons (.inl ⟨by decide, rfl⟩) .nil))
+    (by decide) (.inr ⟨by decide, rfl, rfl⟩)
+
+/-- The readback answers both remainders of `2 ^ 31` by zero with the retained address. -/
+example : prim? ``Int.tmod [.heap 0, .tagged 0] bigState =
+    some (bigState.replaceObject 0 bigTwice, .heap 0) := rfl
+
+example : prim? ``Int.emod [.heap 0, .tagged 0] bigState =
+    some (bigState.replaceObject 0 bigTwice, .heap 0) := rfl
+
+/-- The readback answers `Int.add` of `2 ^ 31` and zero with the fresh object. -/
+example : prim? ``Int.add [.heap 0, .tagged 0] bigState =
+    some (Runtime.State.allocate bigState (intObject (2 ^ 31))) := rfl
 
 /-- `Int.pow` is outside the `Int` arithmetic table and the header rows. -/
 example : ``Int.pow ∉ primNames := by decide

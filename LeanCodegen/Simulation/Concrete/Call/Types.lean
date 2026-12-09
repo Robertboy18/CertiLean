@@ -24,9 +24,10 @@ type (`ModuleResultTyped`), has the `let`'s type (`CallResultType.of_checkModule
 `Int.decLe`) or an extern with a `Nat` or `Int` object result
 (`CallResultType.natObjectNames`: `USize.toNat`, `UInt64.toNat`, `UInt8.toNat`, `UInt16.toNat`
 and `UInt32.toNat`, whose steps return a tagged `Nat`, `Int.ofNat`, whose step returns its
-argument or one fresh MPZ object, and `Nat.add` and `Nat.sub`, whose steps return a tagged `Nat`
-or one fresh MPZ object, each a `lean_object*`), which no
-declaration of `P` names, from its specification (`Source.Model.Prim`,
+argument or one fresh MPZ object, `Nat.add` and `Nat.sub`, whose steps return a tagged `Nat`
+or one fresh MPZ object, and the `Int` arithmetic externs of `Source.Model.IntOp`, whose steps
+return a tagged `Int`, one fresh MPZ object or their first argument, each a `lean_object*`),
+which no declaration of `P` names, from its specification (`Source.Model.Prim`,
 `CallResultType.of_checkExtern`); it rejects every other extern.
 -/
 
@@ -229,12 +230,17 @@ of its word, `Int.ofNat` (`lean_nat_to_int`), whose source step
 (`Source.Model.Prim.intOfNat`, `Source.Model.IntOfNatResult`) returns its tagged or MPZ argument
 or one fresh MPZ object, and `Nat.add` and `Nat.sub` (`lean_nat_add`, `lean_nat_sub`), whose
 source steps (`Source.Model.Prim.natAdd`, `Source.Model.Prim.natSub`) return the tagged `Nat` or
-the fresh MPZ object of the result (`LiteralEvaluation`); each result is a `lean_object*`. A
-call of another constant with one of their C functions (`USize.toBitVec`, `UInt64.toBitVec`,
-`UInt8.toBitVec`, …, `Source.canonical`) is typed as the call of the `toNat` extern. -/
+the fresh MPZ object of the result (`LiteralEvaluation`), and the `Int` arithmetic externs
+of the table `Source.Model.IntOp` (`Source.Model.IntOp.names`: `lean_int_neg`, `lean_int_add`,
+`lean_int_sub`, `lean_int_mul`, `lean_int_div`, `lean_int_mod`, `lean_int_ediv`,
+`lean_int_emod`), whose source step (`Source.Model.Prim.intArith`, `Source.Model.IntOp.Result`)
+returns the tagged `Int`, one fresh MPZ object or, for a remainder of a big `Int` by zero, its
+first argument; each result is a `lean_object*`. A call of another constant with one of their C
+functions (`USize.toBitVec`, `UInt64.toBitVec`, `UInt8.toBitVec`, …, `Source.canonical`) is typed
+as the call of the extern. -/
 def CallResultType.natObjectNames : List Name :=
   [``USize.toNat, ``UInt64.toNat, ``UInt8.toNat, ``UInt16.toNat, ``UInt32.toNat, ``Int.ofNat,
-    ``Nat.add, ``Nat.sub]
+    ``Nat.add, ``Nat.sub] ++ Source.Model.IntOp.names
 
 section ByteComparisons
 
@@ -481,11 +487,24 @@ theorem CallResultType.of_prim {P : List (Decl .impure)} {name : Name} {type : E
             .ok (CallResultType.kindType kind) := by
           cases kind <;> rfl
         exact (GeneratedValueType.scalar _).ofSameEmission (emitted.trans native.symm)
-    | intArith _ _ _ =>
-        cases ‹Source.Model.IntOp› <;>
-        · have present := congrArg Option.isSome known
-          rw [Option.isSome_some] at present
-          exact absurd present (by decide +kernel)
+    | @intArith _ _ op _ vs _ _ _ _ result =>
+        -- the facts of the table (`Source.Model.IntOp.facts`) and one `decide` over its names
+        have outside : ∀ name ∈ Source.Model.IntOp.names, name ∉ CallResultType.contractNames := by
+          decide +kernel
+        have facts := Source.Model.IntOp.facts op
+        rw [CallResultType.externType?_of_natObjectNames
+          (Source.rowOf?_eq_none_of_mem_externNames facts.1)
+          (by rw [facts.2.1]; exact outside _ (Source.Model.IntOp.mem_names op))
+          (by rw [facts.2.1]; exact List.mem_append_right _ (Source.Model.IntOp.mem_names op))]
+          at known
+        cases known
+        unfold Source.Model.IntOp.Result at result
+        split at result
+        · obtain ⟨rfl, -⟩ := result
+          exact .heap _ _ emitted
+        · rcases result with ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩
+          · exact .tagged _ _ emitted
+          · exact .heap _ _ emitted
     | _ =>
         have present := congrArg Option.isSome known
         rw [Option.isSome_some] at present

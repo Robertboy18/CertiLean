@@ -7,6 +7,8 @@ Authors: Robert Joseph George
 import LeanCodegen.Tactic.Header.Claim
 import LeanCodegen.Tactic.Header.Float
 import LeanCodegen.Tactic.Header.Generate.Float
+import LeanCodegen.Tactic.Header.Generate.FloatHeader
+import LeanCodegen.Tactic.Header.Generate.FloatModel
 import LeanCodegen.Tactic.Header.SignedCompare
 
 /-!
@@ -23,11 +25,18 @@ and no argument is one, `Binary64.add` returns `Binary64.defaultNaN`, whose sign
 therefore represents the `Float` that `Float.ofBits` reads from it (`FloatRep`), and several bit
 patterns represent the NaN.
 
-The facts about Lean's model this needs are proved here: `UnpackedFloat.pack` inverts
-`UnpackedFloat.unpack` on the valid binary64 bit patterns (`pack_unpack`), so
-`Float.Model.ofBits x.toBits = x` (`model_ofBits_toBits`); a model whose `isNaN` holds is
-`Float.Model.nan` (`model_eq_nan_of_isNaN`); and the four operations return the NaN when an
-argument is the NaN (`nan_add`, `add_nan` and the others).
+The facts about Lean's model this needs are proved here once for every format
+`Float.Model.Format`: `UnpackedFloat.pack` inverts `UnpackedFloat.unpack` on the valid bit
+patterns (`pack_unpack`), a valid pattern whose exponent field is all ones and whose mantissa
+field is not zero unpacks to the NaN (`unpack_eq_notANumber`), and flipping the sign field
+negates the unpacked float (`unpack_of_neg_sign`). Lean's `Float.Model` and `Float32.Model` are
+two structures with the same definitions over `UnpackedFloat`, so the facts about each of them are
+generated from one text by `float_model_theorems` (`Tactic.Header.Generate.FloatModel`):
+`Float.Model.ofBits x.toBits = x` (`model_ofBits_toBits`), a model whose `isNaN` holds is
+`Float.Model.nan` (`model_eq_nan_of_isNaN`), and the four operations return the NaN when an
+argument is the NaN (`nan_add`, `add_nan` and the others). The facts about the concrete
+`Binary64` below (the masks, `model_add`, `model_neg`, the comparisons) are generated in the same
+way by `binary_word_theorems`, whose binary32 instances are in `Tactic.Header.LeanFloat32`.
 
 Level 3 at Lean's `Float` (`totalCorrect_add`, `totalCorrect_sub`, `totalCorrect_mul`,
 `totalCorrect_div`): for every program and runtime, every execution of
@@ -82,7 +91,7 @@ open Float.Model Float.Model.UnpackedFloat
 
 namespace LeanCodegen.Tactic.Header.LeanFloat
 
-/-! ## Lean's binary64 model -/
+/-! ## Lean's unpacked model, for every format -/
 
 /-- The sign that `Sign.ofBitVec` reads from a bit has that bit. -/
 theorem sign_toBitVec_ofBitVec (s : BitVec 1) : (Sign.ofBitVec s).toBitVec = s := by
@@ -95,16 +104,16 @@ theorem sign_toBitVec_ofBitVec (s : BitVec 1) : (Sign.ofBitVec s).toBitVec = s :
     have : s.toNat ≠ 0 := fun h' => h (BitVec.eq_of_toNat_eq h')
     simp [Sign.toBitVec]; omega
 
-/-- A binary64 bit pattern is its sign, exponent and mantissa fields put together. -/
-theorem packComponents_unpack (b : BitVec 64) :
-    packComponents Format.binary64 (Sign.ofBitVec (unpackSign (spec := .binary64) b))
-      (unpackExponent (spec := .binary64) b) (unpackMantissa (spec := .binary64) b) = b := by
+/-- A bit pattern of a format is its sign, exponent and mantissa fields put together. -/
+theorem packComponents_unpack {spec : Format} (b : BitVec spec.numBits) :
+    packComponents spec (Sign.ofBitVec (unpackSign b))
+      (unpackExponent b) (unpackMantissa b) = b := by
   unfold packComponents
   rw [sign_toBitVec_ofBitVec]
   ext i hi
   simp only [unpackSign, unpackExponent, unpackMantissa, BitVec.getElem_append]
   simp
-  have hi' : i < 64 := hi
+  have hi' : i < spec.numBits := hi
   rw [← BitVec.getLsbD_eq_getElem]
   split
   · rfl
@@ -112,10 +121,10 @@ theorem packComponents_unpack (b : BitVec 64) :
     · congr 1; omega
     · congr 1; omega
 
-/-- `UnpackedFloat.pack` inverts `UnpackedFloat.unpack` on every valid binary64 bit pattern (one
-whose NaNs are the canonical NaN). -/
-theorem pack_unpack {b : BitVec Format.binary64.numBits} (h : Format.binary64.Valid b) :
-    UnpackedFloat.pack Format.binary64 (UnpackedFloat.unpack Format.binary64 b) = b := by
+/-- `UnpackedFloat.pack` inverts `UnpackedFloat.unpack` on every valid bit pattern of every
+format (one whose NaNs are the canonical NaN). -/
+theorem pack_unpack {spec : Format} {b : BitVec spec.numBits} (h : spec.Valid b) :
+    UnpackedFloat.pack spec (UnpackedFloat.unpack spec b) = b := by
   conv => rhs; rw [← packComponents_unpack b]
   unfold UnpackedFloat.unpack
   simp only
@@ -136,97 +145,47 @@ theorem pack_unpack {b : BitVec Format.binary64.numBits} (h : Format.binary64.Va
         rw [he]
         have hne : (unpackMantissa b).toNat ≠ 0 := fun h0 =>
           hm (BitVec.eq_of_toNat_eq (by simpa using h0))
-        have hlog : (unpackMantissa b).toNat.log2 < 52 :=
+        have hlog : (unpackMantissa b).toNat.log2 < spec.mantissaBitsWithoutImplicit :=
           (Nat.log2_lt hne).2 (unpackMantissa b).isLt
         have hnormal :
-            ¬ ((unpackMantissa b).toNat.log2 + 1 = Format.binary64.mantissaBits) := by
-          show ¬ (_ = 53); omega
-        rw [ite_eq_right (by decide), ite_eq_right hnormal, BitVec.ofNat_toNat,
+            ¬ ((unpackMantissa b).toNat.log2 + 1 = spec.mantissaBits) := by
+          unfold Format.mantissaBits; omega
+        have he2 := spec.he
+        have hpow : 4 ≤ 2 ^ spec.exponentBits :=
+          (Nat.pow_le_pow_right (by decide) he2 : 2 ^ 2 ≤ _)
+        rw [ite_eq_right (by simp; omega), ite_eq_right hnormal, BitVec.ofNat_toNat,
           BitVec.setWidth_eq]
     · rename_i he1 he0
       simp only [UnpackedFloat.pack]
-      have hlt : (unpackExponent b).toNat < 2048 := (unpackExponent b).isLt
-      have h1 : (unpackExponent b).toNat ≠ 2047 := fun h' =>
-        he1 (BitVec.eq_of_toNat_eq (by simp [h']))
+      have hlt : (unpackExponent b).toNat < 2 ^ spec.exponentBits := (unpackExponent b).isLt
+      have h1 : (unpackExponent b).toNat ≠ 2 ^ spec.exponentBits - 1 := fun h' =>
+        he1 (BitVec.eq_of_toNat_eq (by rw [h', BitVec.neg_one_eq_allOnes, BitVec.toNat_allOnes]))
       have h0 : (unpackExponent b).toNat ≠ 0 := fun h' =>
         he0 (BitVec.eq_of_toNat_eq (by simp [h']))
-      have hm52 : (unpackMantissa b).toNat < 2 ^ 52 := (unpackMantissa b).isLt
-      have hmant : (1#1 ++ unpackMantissa b).toNat = 2 ^ 52 + (unpackMantissa b).toNat := by
+      have hm52 : (unpackMantissa b).toNat < 2 ^ spec.mantissaBitsWithoutImplicit :=
+        (unpackMantissa b).isLt
+      have hmant : (1#1 ++ unpackMantissa b).toNat =
+          2 ^ spec.mantissaBitsWithoutImplicit + (unpackMantissa b).toNat := by
         rw [BitVec.toNat_append, ← Nat.shiftLeft_add_eq_or_of_lt hm52]
-        rfl
-      have hlog : (1#1 ++ unpackMantissa b).toNat.log2 = 52 := by
+        simp [Nat.shiftLeft_eq]
+      have hlog : (1#1 ++ unpackMantissa b).toNat.log2 = spec.mantissaBitsWithoutImplicit := by
         rw [hmant, Nat.log2_eq_iff (by omega)]
-        omega
-      have hlog' : (1#1 ++ unpackMantissa b).toNat.log2 + 1 = Format.binary64.mantissaBits := by
-        rw [hlog]; rfl
+        rw [Nat.pow_succ]; omega
+      have hlog' : (1#1 ++ unpackMantissa b).toNat.log2 + 1 = spec.mantissaBits := by
+        rw [hlog]; unfold Format.mantissaBits; omega
       simp only [Int.add_assoc, Int.sub_add_cancel, Int.toNat_natCast]
       rw [ite_eq_right (by omega), ite_eq_left hlog', BitVec.ofNat_toNat, BitVec.setWidth_eq,
         BitVec.ofNat_toNat]
       congr 1
       apply BitVec.eq_of_toNat_eq
       rw [BitVec.toNat_setWidth, hmant]
-      omega
-
-/-- `Float.Model.ofBits` of the bits of a model is that model. -/
-theorem model_ofBits_toBits (x : Float.Model) : Float.Model.ofBits x.toBits = x := by
-  obtain ⟨t, valid⟩ := x
-  simp only [Float.Model.ofBits, Float.Model.pack, Float.Model.mk.injEq]
-  rw [pack_unpack valid]
-
-/-- `Float.ofBits` of the bits of a float is that float. -/
-theorem ofBits_toBits (x : Float) : Float.ofBits x.toBits = x :=
-  congrArg Float.ofModel (model_ofBits_toBits x.toModel)
-
-/-- A model whose `isNaN` holds is the NaN. -/
-theorem model_eq_nan_of_isNaN {x : Float.Model} (h : x.isNaN = true) : x = Float.Model.nan := by
-  rw [← model_ofBits_toBits x]
-  have hu : x.unpack = .notANumber := by
-    revert h
-    unfold Float.Model.isNaN
-    cases x.unpack <;> simp [UnpackedFloat.isNaN]
-  show Float.Model.pack x.unpack = _
-  rw [hu]; rfl
-
-/-- The NaN of the model unpacks to `UnpackedFloat.notANumber`. -/
-theorem nan_unpack : Float.Model.nan.unpack = .notANumber := rfl
-
-/-- The sum of the NaN and a float is the NaN. -/
-theorem nan_add (y : Float.Model) : Float.Model.add .nan y = .nan := by
-  unfold Float.Model.add; rw [nan_unpack]; rfl
-
-/-- The sum of a float and the NaN is the NaN. -/
-theorem add_nan (x : Float.Model) : Float.Model.add x .nan = .nan := by
-  unfold Float.Model.add; rw [nan_unpack]; cases x.unpack <;> rfl
-
-/-- The difference of the NaN and a float is the NaN. -/
-theorem nan_sub (y : Float.Model) : Float.Model.sub .nan y = .nan := by
-  unfold Float.Model.sub; rw [nan_unpack]; rfl
-
-/-- The difference of a float and the NaN is the NaN. -/
-theorem sub_nan (x : Float.Model) : Float.Model.sub x .nan = .nan := by
-  unfold Float.Model.sub; rw [nan_unpack]; cases x.unpack <;> rfl
-
-/-- The product of the NaN and a float is the NaN. -/
-theorem nan_mul (y : Float.Model) : Float.Model.mul .nan y = .nan := by
-  unfold Float.Model.mul; rw [nan_unpack]; rfl
-
-/-- The product of a float and the NaN is the NaN. -/
-theorem mul_nan (x : Float.Model) : Float.Model.mul x .nan = .nan := by
-  unfold Float.Model.mul; rw [nan_unpack]; cases x.unpack <;> rfl
-
-/-- The quotient of the NaN and a float is the NaN. -/
-theorem nan_div (y : Float.Model) : Float.Model.div .nan y = .nan := by
-  unfold Float.Model.div; rw [nan_unpack]; rfl
-
-/-- The quotient of a float and the NaN is the NaN. -/
-theorem div_nan (x : Float.Model) : Float.Model.div x .nan = .nan := by
-  unfold Float.Model.div; rw [nan_unpack]; cases x.unpack <;> rfl
+      rw [Nat.add_mod_left, Nat.mod_eq_of_lt hm52]
 
 /-- A bit pattern whose exponent field is all ones and whose mantissa field is not zero unpacks to
 the NaN. -/
-theorem unpack_eq_notANumber {b : BitVec Format.binary64.numBits}
+theorem unpack_eq_notANumber {spec : Format} {b : BitVec spec.numBits}
     (he : unpackExponent b = -1#_) (hm : unpackMantissa b ≠ 0#_) :
-    UnpackedFloat.unpack Format.binary64 b = .notANumber := by
+    UnpackedFloat.unpack spec b = .notANumber := by
   unfold UnpackedFloat.unpack
   simp only
   rw [ite_eq_left he, ite_eq_right hm]
@@ -245,21 +204,19 @@ theorem unpack_of_neg_sign {spec : Format} {b b' : BitVec spec.numBits}
     · by_cases h2 : unpackMantissa b = 0#_ <;> simp [h2, h3, UnpackedFloat.neg] <;> split <;> rfl
     · simp [h1, h3, UnpackedFloat.neg]
 
-/-- A binary64 bit pattern that does not unpack to the NaN is valid. -/
-theorem valid_of_unpack_ne {b : BitVec Format.binary64.numBits}
-    (h : UnpackedFloat.unpack .binary64 b ≠ .notANumber) : Format.binary64.Valid b :=
+/-- A bit pattern of a format that does not unpack to the NaN is valid. -/
+theorem valid_of_unpack_ne {spec : Format} {b : BitVec spec.numBits}
+    (h : UnpackedFloat.unpack spec b ≠ .notANumber) : spec.Valid b :=
   ⟨fun he hm => absurd (unpack_eq_notANumber he hm) h⟩
 
+/-! ## Lean's binary64 model
 
-/-- `Float.decLt` decides `a < b` by the Boolean `Float.lt a b`. -/
-theorem decide_lt (a b : Float) : decide (a < b) = a.lt b := by
-  show decide (a.lt b = true) = a.lt b
-  cases a.lt b <;> rfl
+`model_ofBits_toBits`, `ofBits_toBits`, `model_eq_nan_of_isNaN`, `nan_unpack`, the NaN
+propagation lemmas `nan_add`, `add_nan`, …, `div_nan`, and `decide_lt`, `decide_le`, generated by
+`float_model_theorems` (`Tactic.Header.Generate.FloatModel`), as for `Float32.Model`
+(`Tactic.Header.LeanFloat32`). -/
 
-/-- `Float.decLe` decides `a ≤ b` by the Boolean `Float.le a b`. -/
-theorem decide_le (a b : Float) : decide (a ≤ b) = a.le b := by
-  show decide (a.le b = true) = a.le b
-  cases a.le b <;> rfl
+float_model_theorems Float.Model Float
 
 end LeanCodegen.Tactic.Header.LeanFloat
 
@@ -267,197 +224,19 @@ namespace LeanCodegen.CompCert.V318.Concrete.Binary64
 
 open LeanCodegen.Tactic.Header.LeanFloat
 
-/-! ## The binary64 operations of the concrete model -/
+/-! ## The binary64 operations of the concrete model
 
-/-- The exponent test of `isNaN`: the exponent field is all ones. -/
-theorem exponent_of_and_exponentMask {v : Word} (h : v &&& exponentMask = exponentMask) :
-    BitVec.extractLsb' 52 11 v.toBitVec = -1#11 := by
-  have hb := congrArg UInt64.toBitVec h
-  rw [UInt64.toBitVec_and] at hb
-  have hE : ∀ j < 11, exponentMask.toBitVec.getLsbD (52 + j) = true := by decide
-  ext j hj
-  have := congrArg (·.getLsbD (52 + j)) hb
-  simp only [BitVec.getLsbD_and, hE j hj, Bool.and_true] at this
-  rw [BitVec.getElem_extractLsb', BitVec.neg_one_eq_allOnes, BitVec.getElem_allOnes, this]
+The mask lemmas of `isNaN`, `quietNaN` and `neg`, `model_binary`, `model_add`, …, `model_div`,
+`ofBits_add`, …, `ofBits_div`, `unpack_neg`, `model_neg`, `ofBits_neg`, and the comparisons
+`equal_eq_beq`, `less_eq_lt`, `lessEqual_eq_le`, generated by `binary_word_theorems`
+(`Tactic.Header.Generate.FloatModel`) at the widths of binary64 (64-bit words, a 52-bit mantissa
+field, an 11-bit exponent field, the quiet bit 51), as for `Binary32`
+(`Tactic.Header.LeanFloat32`). -/
 
-/-- The fraction test of `isNaN`: the mantissa field is not zero. -/
-theorem mantissa_of_and_fractionMask {v : Word} (h : v &&& fractionMask ≠ 0) :
-    BitVec.extractLsb' 0 52 v.toBitVec ≠ 0#52 := by
-  intro hm
-  apply h
-  apply UInt64.toBitVec_inj.1
-  rw [UInt64.toBitVec_and]
-  have hF : ∀ i < 64, 52 ≤ i → fractionMask.toBitVec.getLsbD i = false := by decide
-  ext i hi
-  by_cases hlt : i < 52
-  · have := congrArg (·.getLsbD i) hm
-    simp [hlt] at this
-    have h1 : v.toBitVec[i] = false := by rw [← BitVec.getLsbD_eq_getElem]; exact this
-    simp [h1]
-  · have h2 : fractionMask.toBitVec[i] = false := by
-      rw [← BitVec.getLsbD_eq_getElem]; exact hF i hi (by omega)
-    simp [h2]
+binary_word_theorems LeanCodegen.Tactic.Header.LeanFloat Float.Model Float Format.binary64 UInt64
+  Word 64 52 11 51
 
-/-- `quietNaN` keeps the exponent field. -/
-theorem exponent_quietNaN (v : Word) :
-    BitVec.extractLsb' 52 11 (quietNaN v).toBitVec = BitVec.extractLsb' 52 11 v.toBitVec := by
-  have hQ : ∀ j < 11, quietMask.toBitVec.getLsbD (52 + j) = false := by decide
-  ext j hj
-  simp only [BitVec.getElem_extractLsb', quietNaN, UInt64.toBitVec_or, BitVec.getLsbD_or,
-    hQ j hj, Bool.or_false]
-
-/-- The mantissa field of `quietNaN v` is not zero: its quiet bit is set. -/
-theorem mantissa_quietNaN (v : Word) : BitVec.extractLsb' 0 52 (quietNaN v).toBitVec ≠ 0#52 := by
-  intro h
-  have hQ : quietMask.toBitVec[51] = true := by decide
-  have := congrArg (·.getLsbD 51) h
-  simp [quietNaN, UInt64.toBitVec_or, hQ] at this
-
-/-- A bit pattern that `isNaN` accepts unpacks to the NaN. -/
-theorem unpack_of_isNaN {v : Word} (h : isNaN v = true) :
-    UnpackedFloat.unpack Format.binary64 v.toBitVec = .notANumber :=
-  have h := of_decide_eq_true h
-  unpack_eq_notANumber (exponent_of_and_exponentMask h.1) (mantissa_of_and_fractionMask h.2)
-
-/-- The quieted bit pattern of a NaN unpacks to the NaN. -/
-theorem unpack_quietNaN {v : Word} (h : isNaN v = true) :
-    UnpackedFloat.unpack Format.binary64 (quietNaN v).toBitVec = .notANumber :=
-  have h := of_decide_eq_true h
-  unpack_eq_notANumber ((exponent_quietNaN v).trans (exponent_of_and_exponentMask h.1))
-    (mantissa_quietNaN v)
-
-/-- A bit pattern that unpacks to the NaN reads as the NaN. -/
-theorem model_of_unpack {v : Word}
-    (h : UnpackedFloat.unpack Format.binary64 v.toBitVec = .notANumber) :
-    model v = .nan := by
-  unfold model Float.Model.ofBits; rw [h]; rfl
-
-/-- **`binary` is the operation of the model on the floats the bits read as**, for an operation
-that returns the NaN when an argument is the NaN: the NaN results of `binary` (the quieted NaN
-argument, or `defaultNaN`) read as the NaN, and its other results are the bits of the model's
-result. -/
-theorem model_binary {operation : Float.Model → Float.Model → Float.Model}
-    (left : ∀ y, operation .nan y = .nan) (right : ∀ x, operation x .nan = .nan) (a b : Word) :
-    model (binary operation a b) = operation (model a) (model b) := by
-  unfold binary
-  split
-  · rename_i ha
-    rw [model_of_unpack (unpack_quietNaN ha), model_of_unpack (unpack_of_isNaN ha), left]
-  · split
-    · rename_i hb
-      rw [model_of_unpack (unpack_quietNaN hb), model_of_unpack (unpack_of_isNaN hb), right]
-    · simp only
-      split
-      · rename_i hr
-        rw [model_eq_nan_of_isNaN hr]
-        decide
-      · exact model_ofBits_toBits _
-
-/-- `add a b` reads as the sum of the floats `a` and `b` read as. -/
-theorem model_add (a b : Word) : model (add a b) = .add (model a) (model b) :=
-  model_binary nan_add add_nan a b
-
-/-- `sub a b` reads as the difference of the floats `a` and `b` read as. -/
-theorem model_sub (a b : Word) : model (sub a b) = .sub (model a) (model b) :=
-  model_binary nan_sub sub_nan a b
-
-/-- `mul a b` reads as the product of the floats `a` and `b` read as. -/
-theorem model_mul (a b : Word) : model (mul a b) = .mul (model a) (model b) :=
-  model_binary nan_mul mul_nan a b
-
-/-- `div a b` reads as the quotient of the floats `a` and `b` read as. -/
-theorem model_div (a b : Word) : model (div a b) = .div (model a) (model b) :=
-  model_binary nan_div div_nan a b
-
-/-- `Float.ofBits (add a b) = Float.ofBits a + Float.ofBits b`. -/
-theorem ofBits_add (a b : Word) : Float.ofBits (add a b) = Float.ofBits a + Float.ofBits b :=
-  congrArg Float.ofModel (model_add a b)
-
-/-- `Float.ofBits (sub a b) = Float.ofBits a - Float.ofBits b`. -/
-theorem ofBits_sub (a b : Word) : Float.ofBits (sub a b) = Float.ofBits a - Float.ofBits b :=
-  congrArg Float.ofModel (model_sub a b)
-
-/-- `Float.ofBits (mul a b) = Float.ofBits a * Float.ofBits b`. -/
-theorem ofBits_mul (a b : Word) : Float.ofBits (mul a b) = Float.ofBits a * Float.ofBits b :=
-  congrArg Float.ofModel (model_mul a b)
-
-/-- `Float.ofBits (div a b) = Float.ofBits a / Float.ofBits b`. -/
-theorem ofBits_div (a b : Word) : Float.ofBits (div a b) = Float.ofBits a / Float.ofBits b :=
-  congrArg Float.ofModel (model_div a b)
-
-/-- `neg` keeps the mantissa field. -/
-theorem mantissa_neg (v : Word) :
-    BitVec.extractLsb' 0 52 (neg v).toBitVec = BitVec.extractLsb' 0 52 v.toBitVec := by
-  have hS : ∀ j < 52, signMask.toBitVec.getLsbD (0 + j) = false := by decide
-  ext j hj
-  simp only [BitVec.getElem_extractLsb', neg, UInt64.toBitVec_xor, BitVec.getLsbD_xor, hS j hj,
-    Bool.xor_false]
-
-/-- `neg` keeps the exponent field. -/
-theorem exponent_neg (v : Word) :
-    BitVec.extractLsb' 52 11 (neg v).toBitVec = BitVec.extractLsb' 52 11 v.toBitVec := by
-  have hS : ∀ j < 11, signMask.toBitVec.getLsbD (52 + j) = false := by decide
-  ext j hj
-  simp only [BitVec.getElem_extractLsb', neg, UInt64.toBitVec_xor, BitVec.getLsbD_xor, hS j hj,
-    Bool.xor_false]
-
-/-- The sign that the sign field of `neg v` reads as is the opposite of the sign of `v`. -/
-theorem sign_neg (v : Word) :
-    Sign.ofBitVec (BitVec.extractLsb' 63 1 (neg v).toBitVec) =
-      -Sign.ofBitVec (BitVec.extractLsb' 63 1 v.toBitVec) := by
-  have hS : signMask.toBitVec[63] = true := by decide
-  have hx : BitVec.extractLsb' 63 1 (neg v).toBitVec =
-      BitVec.extractLsb' 63 1 v.toBitVec ^^^ 1#1 := by
-    ext j hj
-    obtain rfl : j = 0 := by omega
-    simp [BitVec.getElem_extractLsb', neg, UInt64.toBitVec_xor, hS]
-  rw [hx]
-  generalize BitVec.extractLsb' 63 1 v.toBitVec = x
-  have : x = 0#1 ∨ x = 1#1 := by
-    have := x.isLt
-    rcases Nat.lt_or_ge x.toNat 1 with h | h
-    · left; apply BitVec.eq_of_toNat_eq; simp; omega
-    · right; apply BitVec.eq_of_toNat_eq; simp; omega
-  rcases this with rfl | rfl <;> decide
-
-/-- `neg v` unpacks to the negation of the unpacking of `v`. -/
-theorem unpack_neg (v : Word) :
-    UnpackedFloat.unpack Format.binary64 (neg v).toBitVec =
-      (UnpackedFloat.unpack Format.binary64 v.toBitVec).neg :=
-  unpack_of_neg_sign (mantissa_neg v) (exponent_neg v) (sign_neg v)
-
-/-- **`neg v` reads as the negation of the float `v` reads as**, for every bit pattern (a NaN reads
-as the NaN, whatever its sign bit). -/
-theorem model_neg (v : Word) : model (neg v) = -model v := by
-  show Float.Model.pack (UnpackedFloat.unpack Format.binary64 (neg v).toBitVec) =
-    Float.Model.pack (UnpackedFloat.unpack Format.binary64
-      (UInt64.ofBitVec (UnpackedFloat.pack Format.binary64
-        (UnpackedFloat.unpack Format.binary64 v.toBitVec))).toBitVec).neg
-  rw [unpack_neg, UInt64.toBitVec_ofBitVec]
-  by_cases h : UnpackedFloat.unpack Format.binary64 v.toBitVec = .notANumber
-  · rw [h]; rfl
-  · rw [pack_unpack (valid_of_unpack_ne h)]
-
-/-- `Float.ofBits (neg v) = -Float.ofBits v`. -/
-theorem ofBits_neg (v : Word) : Float.ofBits (neg v) = -Float.ofBits v :=
-  congrArg Float.ofModel (model_neg v)
-
-
-/-! ## The comparisons and the unsigned conversions of the concrete model -/
-
-/-- `Binary64.equal x y` is `Float.beq` of the floats that `Float.ofBits` reads from `x` and `y`. -/
-theorem equal_eq_beq (x y : Word) : equal x y = (Float.ofBits x == Float.ofBits y) := rfl
-
-/-- `Binary64.less x y` is `Float.lt` of the floats that `Float.ofBits` reads from `x` and `y`. -/
-theorem less_eq_lt (x y : Word) : less x y = (Float.ofBits x).lt (Float.ofBits y) := by
-  show Float.Model.lt (model x) (model y) = decide (Float.Model.lt (model x) (model y) = true)
-  cases Float.Model.lt (model x) (model y) <;> rfl
-
-/-- `Binary64.lessEqual x y` is `Float.le` of the floats that `Float.ofBits` reads from `x` and
-`y`. -/
-theorem lessEqual_eq_le (x y : Word) : lessEqual x y = (Float.ofBits x).le (Float.ofBits y) := by
-  show Float.Model.le (model x) (model y) = decide (Float.Model.le (model x) (model y) = true)
-  cases Float.Model.le (model x) (model y) <;> rfl
+/-! ## The unsigned and signed conversions of the concrete model -/
 
 /-- `Binary64.ofWord32 .unsigned a` is the bits of `UInt32.toFloat a`. -/
 theorem ofWord32_unsigned (a : UInt32) : ofWord32 .unsigned a = a.toFloat.toBits := rfl
@@ -528,18 +307,16 @@ theorem ofWord64_signed_int64 (a : Int64) : ofWord64 .signed a.toUInt64 = a.toFl
 
 end LeanCodegen.CompCert.V318.Concrete.Binary64
 
-/-! ## Header rows at Lean's `Float`
+/-! ## Header rows of the conversions to `double`
 
-`Tactic.Header.Float.computes_beq_toBits` to `computes_decLe_toBits`: the `double` comparisons of
-`lean.h` on the bits `Float.toBits` of `a` and `b` return the Boolean of `Float.beq`, `Float.lt`,
-`Float.decLt`, `Float.le` and `Float.decLe` on `a` and `b`. `Tactic.Header.UInt8.computes_toFloat`
-and the others: the unsigned conversions to `double` return the bits of `UInt8.toFloat` to
-`USize.toFloat`. `Tactic.Header.Int8.computes_toFloat` to `Tactic.Header.Int64.computes_toFloat`:
-the signed conversions to `double` on the bits of `a` return the bits of `Int8.toFloat a` to
-`Int64.toFloat a`. `Tactic.Header.ISize.computes_toFloat`: when `System.Platform.numBits = 64`,
-the conversion of `ISize` to `double` on the `size_t` word of `a` returns the bits of
-`ISize.toFloat a`. Each is registered by `@[header_row]` (`Tactic.Header.Row`). The ten
-conversions are generated by `float_conversion_header_theorems` (`Tactic.Header.Generate.Float`). -/
+`Tactic.Header.UInt8.computes_toFloat` and the others: the unsigned conversions to `double`
+return the bits of `UInt8.toFloat` to `USize.toFloat`. `Tactic.Header.Int8.computes_toFloat` to
+`Tactic.Header.Int64.computes_toFloat`: the signed conversions to `double` on the bits of `a`
+return the bits of `Int8.toFloat a` to `Int64.toFloat a`. `Tactic.Header.ISize.computes_toFloat`:
+when `System.Platform.numBits = 64`, the conversion of `ISize` to `double` on the `size_t` word of
+`a` returns the bits of `ISize.toFloat a`. Each is registered by `@[header_row]`
+(`Tactic.Header.Row`). The ten conversions are generated by `float_conversion_header_theorems`
+(`Tactic.Header.Generate.Float`). -/
 
 section Rows
 
@@ -551,208 +328,19 @@ open LeanCodegen.EmitC
 variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
   {first second : Clight.Ident}
 
-namespace LeanCodegen.Tactic.Header.Float
-
-/-- `lean_float_beq` on the bits of `a` and `b` returns `Float.beq a b` as a `uint8_t`. -/
-@[header_row Float.beq "lean_float_beq"]
-theorem computes_beq_toBits (distinct : first ≠ second) (a b : _root_.Float) :
-    Computes program runtime (FloatHeaderClight.beq first second)
-      [.float a.toBits, .float b.toBits] (.int (Float.beq a b).toUInt8.toUInt32) := by
-  have h := computes_beq (program := program) (runtime := runtime) distinct a.toBits b.toBits
-  rwa [Binary64.equal_eq_beq, LeanFloat.ofBits_toBits, LeanFloat.ofBits_toBits] at h
-
-/-- `lean_float_decLt` on the bits of `a` and `b` returns `Float.lt a b` as a `uint8_t`. -/
-@[header_row Float.lt "lean_float_decLt"]
-theorem computes_lt_toBits (distinct : first ≠ second) (a b : _root_.Float) :
-    Computes program runtime (FloatHeaderClight.decLt first second)
-      [.float a.toBits, .float b.toBits] (.int (Float.lt a b).toUInt8.toUInt32) := by
-  have h := computes_decLt (program := program) (runtime := runtime) distinct a.toBits b.toBits
-  rwa [Binary64.less_eq_lt, LeanFloat.ofBits_toBits, LeanFloat.ofBits_toBits] at h
-
-/-- `lean_float_decLt` on the bits of `a` and `b` returns `decide (a < b)` (`Float.decLt`) as a
-`uint8_t`. -/
-@[header_row Float.decLt "lean_float_decLt"]
-theorem computes_decLt_toBits (distinct : first ≠ second) (a b : _root_.Float) :
-    Computes program runtime (FloatHeaderClight.decLt first second)
-      [.float a.toBits, .float b.toBits] (.int (decide (a < b)).toUInt8.toUInt32) := by
-  rw [LeanFloat.decide_lt]
-  exact computes_lt_toBits distinct a b
-
-/-- `lean_float_decLe` on the bits of `a` and `b` returns `Float.le a b` as a `uint8_t`. -/
-@[header_row Float.le "lean_float_decLe"]
-theorem computes_le_toBits (distinct : first ≠ second) (a b : _root_.Float) :
-    Computes program runtime (FloatHeaderClight.decLe first second)
-      [.float a.toBits, .float b.toBits] (.int (Float.le a b).toUInt8.toUInt32) := by
-  have h := computes_decLe (program := program) (runtime := runtime) distinct a.toBits b.toBits
-  rwa [Binary64.lessEqual_eq_le, LeanFloat.ofBits_toBits, LeanFloat.ofBits_toBits] at h
-
-/-- `lean_float_decLe` on the bits of `a` and `b` returns `decide (a ≤ b)` (`Float.decLe`) as a
-`uint8_t`. -/
-@[header_row Float.decLe "lean_float_decLe"]
-theorem computes_decLe_toBits (distinct : first ≠ second) (a b : _root_.Float) :
-    Computes program runtime (FloatHeaderClight.decLe first second)
-      [.float a.toBits, .float b.toBits] (.int (decide (a ≤ b)).toUInt8.toUInt32) := by
-  rw [LeanFloat.decide_le]
-  exact computes_le_toBits distinct a b
-
-end LeanCodegen.Tactic.Header.Float
-
 float_conversion_header_theorems
 
 end Rows
 
-namespace LeanCodegen.Tactic.Header.LeanFloat
+/-! ## The header rows of the comparisons and level 3 at Lean's `Float`
 
-open LeanCodegen.CompCert.V318
-open LeanCodegen.CompCert.V318.Concrete
-open LeanCodegen.Source.Claim
-open LeanCodegen.EmitC
+`float_header_theorems` (`Tactic.Header.Generate.FloatHeader`) declares the header rows
+`Tactic.Header.Float.computes_beq_toBits` to `computes_decLe_toBits` of the comparisons on the bits
+`Float.toBits` of the arguments; `FloatRep` (a `double` represents the `Float` that `Float.ofBits`
+reads from its bits), `FloatPairRep`, `FloatArgRep` and their `floatRep_distinguishes`,
+`floatPairRep_covers` and `floatArgRep_covers`; the level-(3) header rows `totalCorrect_add`,
+`totalCorrect_sub`, `totalCorrect_mul`, `totalCorrect_div` and `totalCorrect_neg` of `Float.add`, …,
+`Float.neg`; and `totalCorrect_beq`, `totalCorrect_lt`, `totalCorrect_le`, from the `Computes`
+theorems of `Tactic.Header.Float`. The binary32 instance is in `Tactic.Header.LeanFloat32`. -/
 
-/-! ## Level 3 at Lean's `Float` -/
-
-/-- A Clight value represents the float `a` when it is a `double` whose bits `Float.ofBits` reads
-as `a`. -/
-def FloatRep (a : Float) (v : Concrete.Value) : Prop :=
-  ∃ bits, v = .float bits ∧ Float.ofBits bits = a
-
-/-- A Clight value represents at most one float. -/
-theorem floatRep_distinguishes (a a' : Float) (v : Concrete.Value) :
-    FloatRep a v → FloatRep a' v → a = a' := by
-  rintro ⟨bits, rfl, rfl⟩ ⟨bits', h, rfl⟩
-  cases h
-  rfl
-
-/-- Two `double` arguments represent the pair of floats their bits read as. -/
-def FloatPairRep (a : Float × Float) (vs : List Concrete.Value) : Prop :=
-  ∃ x y, vs = [.float x, .float y] ∧ Float.ofBits x = a.1 ∧ Float.ofBits y = a.2
-
-/-- Every pair of floats is represented, by the bits `Float.toBits` of its components. -/
-theorem floatPairRep_covers (a : Float × Float) : ∃ vs, FloatPairRep a vs :=
-  ⟨_, a.1.toBits, a.2.toBits, rfl, ofBits_toBits a.1, ofBits_toBits a.2⟩
-
-/-- One `double` argument represents the float its bits read as. -/
-def FloatArgRep (a : Float) (vs : List Concrete.Value) : Prop :=
-  ∃ x, vs = [.float x] ∧ Float.ofBits x = a
-
-/-- Every float is represented, by its bits `Float.toBits`. -/
-theorem floatArgRep_covers (a : Float) : ∃ vs, FloatArgRep a vs :=
-  ⟨_, a.toBits, rfl, ofBits_toBits a⟩
-
-variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
-  {first second : Clight.Ident}
-
-/-- **Level 3 of `lean_float_add` at `Float.add`.** Every execution of the call of its Clight body
-on two `double`s that read as `a.1` and `a.2`, with a call continuation, from every memory, ends,
-and it ends with a `double` that reads as `a.1 + a.2`. -/
-@[header_total Float.add "lean_float_add"]
-theorem totalCorrect_add (distinct : first ≠ second) :
-    TotalCorrect (clightSystem program runtime (FloatHeaderClight.add first second))
-      ((clightValueInputs program runtime FloatPairRep floatPairRep_covers).atCalls
-        fun _ _ h => h)
-      (clightValueOutputs program runtime FloatRep floatRep_distinguishes)
-      (fun a : Float × Float => a.1 + a.2) :=
-  totalCorrect_of_computes_values floatPairRep_covers floatRep_distinguishes rfl
-    fun _ _ ⟨x, y, hvs, hx, hy⟩ =>
-      ⟨_, ⟨_, rfl, by rw [Binary64.ofBits_add, hx, hy]⟩, hvs ▸ Float.computes_add distinct x y⟩
-
-/-- **Level 3 of `lean_float_sub` at `Float.sub`.** Every execution of the call of its Clight body
-on two `double`s that read as `a.1` and `a.2`, with a call continuation, from every memory, ends,
-and it ends with a `double` that reads as `a.1 - a.2`. -/
-@[header_total Float.sub "lean_float_sub"]
-theorem totalCorrect_sub (distinct : first ≠ second) :
-    TotalCorrect (clightSystem program runtime (FloatHeaderClight.sub first second))
-      ((clightValueInputs program runtime FloatPairRep floatPairRep_covers).atCalls
-        fun _ _ h => h)
-      (clightValueOutputs program runtime FloatRep floatRep_distinguishes)
-      (fun a : Float × Float => a.1 - a.2) :=
-  totalCorrect_of_computes_values floatPairRep_covers floatRep_distinguishes rfl
-    fun _ _ ⟨x, y, hvs, hx, hy⟩ =>
-      ⟨_, ⟨_, rfl, by rw [Binary64.ofBits_sub, hx, hy]⟩, hvs ▸ Float.computes_sub distinct x y⟩
-
-/-- **Level 3 of `lean_float_mul` at `Float.mul`.** Every execution of the call of its Clight body
-on two `double`s that read as `a.1` and `a.2`, with a call continuation, from every memory, ends,
-and it ends with a `double` that reads as `a.1 * a.2`. -/
-@[header_total Float.mul "lean_float_mul"]
-theorem totalCorrect_mul (distinct : first ≠ second) :
-    TotalCorrect (clightSystem program runtime (FloatHeaderClight.mul first second))
-      ((clightValueInputs program runtime FloatPairRep floatPairRep_covers).atCalls
-        fun _ _ h => h)
-      (clightValueOutputs program runtime FloatRep floatRep_distinguishes)
-      (fun a : Float × Float => a.1 * a.2) :=
-  totalCorrect_of_computes_values floatPairRep_covers floatRep_distinguishes rfl
-    fun _ _ ⟨x, y, hvs, hx, hy⟩ =>
-      ⟨_, ⟨_, rfl, by rw [Binary64.ofBits_mul, hx, hy]⟩, hvs ▸ Float.computes_mul distinct x y⟩
-
-/-- **Level 3 of `lean_float_div` at `Float.div`.** Every execution of the call of its Clight body
-on two `double`s that read as `a.1` and `a.2`, with a call continuation, from every memory, ends,
-and it ends with a `double` that reads as `a.1 / a.2`. -/
-@[header_total Float.div "lean_float_div"]
-theorem totalCorrect_div (distinct : first ≠ second) :
-    TotalCorrect (clightSystem program runtime (FloatHeaderClight.div first second))
-      ((clightValueInputs program runtime FloatPairRep floatPairRep_covers).atCalls
-        fun _ _ h => h)
-      (clightValueOutputs program runtime FloatRep floatRep_distinguishes)
-      (fun a : Float × Float => a.1 / a.2) :=
-  totalCorrect_of_computes_values floatPairRep_covers floatRep_distinguishes rfl
-    fun _ _ ⟨x, y, hvs, hx, hy⟩ =>
-      ⟨_, ⟨_, rfl, by rw [Binary64.ofBits_div, hx, hy]⟩, hvs ▸ Float.computes_div distinct x y⟩
-
-/-- **Level 3 of `lean_float_negate` at `Float.neg`.** Every execution of the call of its Clight
-body on a `double` that reads as `a`, with a call continuation, from every memory, ends, and it ends
-with a `double` that reads as `-a`. -/
-@[header_total Float.neg "lean_float_negate"]
-theorem totalCorrect_neg :
-    TotalCorrect (clightSystem program runtime (FloatHeaderClight.negate first))
-      ((clightValueInputs program runtime FloatArgRep floatArgRep_covers).atCalls fun _ _ h => h)
-      (clightValueOutputs program runtime FloatRep floatRep_distinguishes)
-      (fun a : Float => -a) :=
-  totalCorrect_of_computes_values floatArgRep_covers floatRep_distinguishes rfl
-    fun _ _ ⟨x, hvs, hx⟩ =>
-      ⟨_, ⟨_, rfl, by rw [Binary64.ofBits_neg, hx]⟩, hvs ▸ Float.computes_negate x⟩
-
-
-/-- **Level 3 of `lean_float_beq` at `Float.beq`.** Every execution of the call of its Clight body
-on two `double`s that read as `a.1` and `a.2`, with a call continuation, from every memory, ends,
-and it ends with the Boolean `a.1 == a.2` as a `uint8_t`. -/
-theorem totalCorrect_beq (distinct : first ≠ second) :
-    TotalCorrect (clightSystem program runtime (FloatHeaderClight.beq first second))
-      ((clightValueInputs program runtime FloatPairRep floatPairRep_covers).atCalls
-        fun _ _ h => h)
-      (clightOutputs program runtime (fun b : Bool => .int b.toUInt8.toUInt32) boolValue_injective)
-      (fun a : Float × Float => a.1 == a.2) :=
-  totalCorrect_of_computes_values (OutRep := fun b v => v = .int b.toUInt8.toUInt32)
-    floatPairRep_covers (fun b b' _ h h' => boolValue_injective b b' (h.symm.trans h')) rfl
-    fun _ _ ⟨x, y, hvs, hx, hy⟩ =>
-      ⟨_, by rw [Binary64.equal_eq_beq, hx, hy], hvs ▸ Float.computes_beq distinct x y⟩
-
-/-- **Level 3 of `lean_float_decLt` at `Float.lt`.** Every execution of the call of its Clight body
-on two `double`s that read as `a.1` and `a.2`, with a call continuation, from every memory, ends,
-and it ends with the Boolean `Float.lt a.1 a.2` as a `uint8_t`, which is `decide (a.1 < a.2)`
-(`decide_lt`). -/
-theorem totalCorrect_lt (distinct : first ≠ second) :
-    TotalCorrect (clightSystem program runtime (FloatHeaderClight.decLt first second))
-      ((clightValueInputs program runtime FloatPairRep floatPairRep_covers).atCalls
-        fun _ _ h => h)
-      (clightOutputs program runtime (fun b : Bool => .int b.toUInt8.toUInt32) boolValue_injective)
-      (fun a : Float × Float => a.1.lt a.2) :=
-  totalCorrect_of_computes_values (OutRep := fun b v => v = .int b.toUInt8.toUInt32)
-    floatPairRep_covers (fun b b' _ h h' => boolValue_injective b b' (h.symm.trans h')) rfl
-    fun _ _ ⟨x, y, hvs, hx, hy⟩ =>
-      ⟨_, by rw [Binary64.less_eq_lt, hx, hy], hvs ▸ Float.computes_decLt distinct x y⟩
-
-/-- **Level 3 of `lean_float_decLe` at `Float.le`.** Every execution of the call of its Clight body
-on two `double`s that read as `a.1` and `a.2`, with a call continuation, from every memory, ends,
-and it ends with the Boolean `Float.le a.1 a.2` as a `uint8_t`, which is `decide (a.1 ≤ a.2)`
-(`decide_le`). -/
-theorem totalCorrect_le (distinct : first ≠ second) :
-    TotalCorrect (clightSystem program runtime (FloatHeaderClight.decLe first second))
-      ((clightValueInputs program runtime FloatPairRep floatPairRep_covers).atCalls
-        fun _ _ h => h)
-      (clightOutputs program runtime (fun b : Bool => .int b.toUInt8.toUInt32) boolValue_injective)
-      (fun a : Float × Float => a.1.le a.2) :=
-  totalCorrect_of_computes_values (OutRep := fun b v => v = .int b.toUInt8.toUInt32)
-    floatPairRep_covers (fun b b' _ h h' => boolValue_injective b b' (h.symm.trans h')) rfl
-    fun _ _ ⟨x, y, hvs, hx, hy⟩ =>
-      ⟨_, by rw [Binary64.lessEqual_eq_le, hx, hy], hvs ▸ Float.computes_decLe distinct x y⟩
-
-end LeanCodegen.Tactic.Header.LeanFloat
+float_header_theorems Float float Binary64 "double"

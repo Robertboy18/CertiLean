@@ -112,9 +112,12 @@ def auditedAxioms (names : List Name) : DecisionM (Array Name) := do
     return all
 
 /-- The representation of a value of `type` in a level-(3) header row: a `Float` by the bits of a
-`double` (the relations of `Tactic.Header.LeanFloat`); no other type has such a row. -/
+`double` (the relations of `Tactic.Header.LeanFloat`) and a `Float32` by the bits of a `float`
+(those of `Tactic.Header.LeanFloat32`); no other type has such a row. -/
 def totalRowRepresentation (type : Expr) : MetaM TotalRepresentation := do
-  if (← whnfR type).isConstOf ``Float then return .float
+  let type ← whnfR type
+  if type.isConstOf ``Float then return .float
+  if type.isConstOf ``Float32 then return .float32
   throwError "no level-(3) header row represents a value of {type}"
 
 /-- The scope of the level-(3) theorem of a row of `f`: every runtime interface, and the

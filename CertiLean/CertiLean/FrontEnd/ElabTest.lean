@@ -21,6 +21,9 @@ instances do, and each `#guard` checks the result by compiled code (no kernel; o
   that declares a name twice is `none`; `swapTwice`, whose two self tail calls Lean 4.35 emits as
   two blocks that each declare `_tmp_0`, `_tmp_1` and `_tmp_2`, elaborates (with the globals of
   its Clight program) to a function whose variables are distinct;
+* brace initializers: `uint8_t a[] = {x, y};` elaborates to the variable `a` of type `uint8_t[2]`
+  and the assignments `a[0] = x;` and `a[1] = y;`; a brace initializer with fewer elements than its
+  array (which CompCert completes with zeros) and one of a scalar are `none`;
 * the embedding of Clight: `t = f(); return t + 1;` embeds to `return f() + 1;`, and the embedding
   is `none` at `t = f(); return t + t;` (two reads), at `t = f(); return 0;` (no read), at
   `t = f(); return x + t;` (a read of memory beside the call) and at `t = x; g(); return t;` (a
@@ -29,9 +32,18 @@ instances do, and each `#guard` checks the result by compiled code (no kernel; o
   is `none` when the branches set two temporaries, when a branch has another effect, at a constant
   other than SimplExpr's, and at a read of memory beside a call; the whole Clight program of
   `swapTwice`, whose `lean.h` comparisons set a temporary in this way, elaborates;
-* the reader corpus: of the 10 function definitions of the C files of `ReadTest`, 6 elaborate; the
-  others call `lean_ctor_get` or `lean_obj_tag`, which ToClight lowers in place, so that the Clight
-  program has no definition of them, or declare an array with a brace initializer.
+* calls of `lean.h` functions: a call elaborates at the type of the definition of its function in
+  the Clight program. `optionOr0`, whose C text calls `lean_obj_tag`, `lean_ctor_get` and
+  `lean_unbox`, elaborates with the globals of its Clight program at the inline-closure header,
+  which defines these as internal functions, and is `none` with those of its Clight program
+  without that header, which has no definition at the identifiers of `lean_obj_tag` and
+  `lean_ctor_get`;
+* the reader corpus: of the 10 function definitions of the C files of `ReadTest`, 7 elaborate with
+  the globals of the Clight program of `swapTwice` (the one that passes 17 arguments in a local
+  array with a brace initializer among them), whose header does not define `lean_ctor_get` and
+  `lean_obj_tag`; the others call them. With the globals of the Clight program of `optionOr0`
+  instead, the two of these in the files `getOr0` and `body` elaborate, and the one of `clight`
+  stays `none`: it calls `lean_is_exclusive`, which that program does not define.
 -/
 
 namespace CertiLean.FrontEnd.ElabTest
@@ -288,20 +300,88 @@ def swapElaborated : Option Csyntax.program := do
 
 #guard swapElaborated.isSome
 
+/-! ## Brace initializers -/
+
+/-- An array of unknown length declared with a brace initializer, then read at an index. -/
+def braced : String := "uint8_t b(uint8_t x, uint8_t y){\nuint8_t a[] = {x, y};\nreturn a[1];\n}\n"
+
+/-- The C type `uint8_t[2]`. -/
+abbrev pair : Ctypes.type := .Tarray u8 (Z.of_nat 2) Ctypes.noattr
+
+/-- The location `a[k]` of the array `a` of type `uint8_t[2]`. -/
+def element (k : Nat) : Csyntax.expr :=
+  Elab.index (.Evalof (.Evar (identOf "a") pair) pair) (constant k) u8
+
+#guard (parseChars braced.toList).toOption.map Surface.TranslationUnit.render == some braced
+
+#guard same (elaborated noProgram braced)
+  (some { fn_return := u8, fn_callconv := Common.AST.cc_default
+          fn_params := [(identOf "x", u8), (identOf "y", u8)]
+          fn_vars := [(identOf "a", pair)]
+          fn_body := Elab.sequence [Elab.sequence [.Sdo (.Eassign (element 0) (get "x") u8),
+              .Sdo (.Eassign (element 1) (get "y") u8)],
+            .Sreturn (some (.Evalof (element 1) u8))] })
+
+/-- A brace initializer with fewer elements than its array. -/
+def short : String := "uint8_t b(uint8_t x, uint8_t y){\nuint8_t a[3] = {x, y};\nreturn a[1];\n}\n"
+
+#guard (parseChars short.toList).toOption.isSome
+#guard (elaborated noProgram short).isNone
+
+/-- A brace initializer of a scalar. -/
+def scalar : String := "uint8_t b(uint8_t x){\nuint8_t a = {x};\nreturn a;\n}\n"
+
+#guard (parseChars scalar.toList).toOption.isSome
+#guard (elaborated noProgram scalar).isNone
+
+/-! ## Calls of `lean.h` functions -/
+
+/-- The value of an `Option UInt8`, or `0`. -/
+def optionOr0 : Option UInt8 → UInt8
+  | some x => x
+  | none => 0
+
+record_codegen optionOr0
+
+/-- The Clight program of the C file of `optionOr0` with the declarations of the initializers, at
+the inline-closure header (`c = true`) or without it. -/
+def optionProgram (c : Bool) : Clight.program :=
+  Entry.clight (fun input _ _ => Declarations.extend input
+      ((Declarations.initializers optionOr0.codegen.record).getD []))
+    (Entry.target optionOr0.codegen.record 0 c false)
+
+/-- The CompCert C function of `optionOr0`: the elaboration of its definition in the reading of its
+C file at the flag `c`, with the globals of the reading and of `optionProgram c` in scope. -/
+def optionFunction (c : Bool) : Option Csyntax.function := do
+  let reading ← (parseChars (unitOf optionOr0.codegen.record c).render.toList).toOption
+  let d ← (Elab.definitions reading).find? (·.name.endsWith "optionOr0")
+  Elab.function (table c) (Elab.globals (table c) reading (optionProgram c)) d
+
+-- the text calls `lean_obj_tag`, `lean_ctor_get` and `lean_unbox`
+#guard ["lean_obj_tag(", "lean_ctor_get(", "lean_unbox("].all fun s =>
+  (((unitOf optionOr0.codegen.record true).render.splitOn s).length > 1 : Bool)
+
+#guard (optionFunction true).isSome
+#guard (optionFunction false).isNone
+
 /-! ## The reader corpus -/
 
 /-- The number of function definitions in the function section of the C file `text` and the
-number of them that elaborate, with the globals of the section and of `swapProgram` (the CompCert
-helpers and `lean.h`) in scope. -/
-def corpus (text : String) : Option (Nat × Nat) := do
+number of them that elaborate, with the globals of the section and of `q` in scope, under the
+table of the flag `c`. -/
+def corpus (c : Bool) (q : Clight.program) (text : String) : Option (Nat × Nat) := do
   let file ← (readFile text).toOption
-  let g := Elab.globals (table false) file.functions swapProgram
+  let g := Elab.globals (table c) file.functions q
   let ds := Elab.definitions file.functions
-  return (ds.length, (ds.filter fun d => (Elab.function (table false) g d).isSome).length)
+  return (ds.length, (ds.filter fun d => (Elab.function (table c) g d).isSome).length)
 
 #guard [ReadTest.promised, ReadTest.getOr0, ReadTest.body, ReadTest.reservedNumbers,
-    ReadTest.groundHook, ReadTest.closureParameter, ReadTest.clight, ReadTest.sx].map corpus ==
-  [some (0, 0), some (1, 0), some (2, 1), some (2, 2), some (0, 0), some (3, 2), some (1, 0),
+    ReadTest.groundHook, ReadTest.closureParameter, ReadTest.clight, ReadTest.sx].map
+      (corpus false swapProgram) ==
+  [some (0, 0), some (1, 0), some (2, 1), some (2, 2), some (0, 0), some (3, 3), some (1, 0),
     some (1, 1)]
+
+#guard [ReadTest.getOr0, ReadTest.body, ReadTest.clight].map (corpus true (optionProgram true)) ==
+  [some (1, 1), some (2, 2), some (1, 0)]
 
 end CertiLean.FrontEnd.ElabTest

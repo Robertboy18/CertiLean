@@ -25,6 +25,9 @@ import LeanCodegen.Tactic.Axioms
   tagged `0` one that returns `-2 ^ 40`, a call of `lean_int_big_sub`, and the inline
   `lean_int_emod` on the same arguments one that retains the big argument, a call of
   `lean_int_big_emod`.
+* The source steps and the runtime calls retain together (`IntArith.retained?_iff_effect`):
+  `Int.emod` and `Int.tmod` of a source heap argument by the tagged zero retain on both sides,
+  `Int.tdiv` on the same arguments and `Int.emod` by the tagged `1` on neither.
 * Non-vacuity on the contract route: at the route ghost `MpzGhost.withWord` over the entry world
   of the blocks of a memory, the family admits every call of its domains whose effect is ready
   (`Family.withWord_admits`).
@@ -147,6 +150,44 @@ example (base : Runtime.Interface) :
   IntArith.inline_returns (IntArith.family.includes_ofExtent base)
     (IntArith.family.ofExtent_admits countedMemory) .emod countedMemory_reads
     (IntArith.intOf_tagged _ _ (by decide)) countedMemory_ready
+
+/-! ## The source steps and the runtime calls retain together -/
+
+/-- On a source heap argument and the tagged zero, related to their runtime values, `Int.emod`
+returns its first argument on both sides: the source step retains the address `0`
+(`Source.Model.IntOp.retained?`), so the runtime call retains its pointer
+(`IntArith.retained?_iff_effect`). The `Int` premise holds at the tagged zero. -/
+example (allocation : BlockAllocation) (state : LeanCodegen.Runtime.State) {x y : Value}
+    (rx : allocation.ValueRelation (.heap 0) x) (ry : allocation.ValueRelation (.tagged 0) y) :
+    IntArith.emod.effect x y = .retained x :=
+  ((IntArith.emod.retained?_iff_effect (state := state) (j := 0) rx ry
+    (.inl ⟨by decide, rfl⟩)).mp rfl).2
+
+/-- The same for `Int.tmod`, at the pointer of the block of the address `0`. -/
+example (allocation : BlockAllocation) (state : LeanCodegen.Runtime.State)
+    (ry : allocation.ValueRelation (.tagged 0) (.long (taggedWord 0)))
+    (rx : allocation.ValueRelation (.heap 0)
+      (.pointer (allocation.embedding.toBlock 0) Offset.zero)) :
+    IntArith.tmod.effect (.pointer (allocation.embedding.toBlock 0) Offset.zero)
+        (.long (taggedWord 0)) =
+      .retained (.pointer (allocation.embedding.toBlock 0) Offset.zero) :=
+  ((IntArith.tmod.retained?_iff_effect (state := state) (j := 0) rx ry
+    (.inl ⟨by decide, rfl⟩)).mp rfl).2
+
+/-- `Int.tdiv` on the same arguments retains on neither side: its source step builds the tagged
+zero, so the runtime call builds its result too. -/
+example (allocation : BlockAllocation) (state : LeanCodegen.Runtime.State) {x y : Value}
+    (rx : allocation.ValueRelation (.heap 0) x) (ry : allocation.ValueRelation (.tagged 0) y) :
+    IntArith.tdiv.effect x y ≠ .retained x := fun retained =>
+  absurd ((IntArith.tdiv.retained?_iff_effect (state := state) (j := 0) (a := 0) rx ry
+    (.inl ⟨by decide, rfl⟩)).mpr ⟨rfl, retained⟩) (by decide)
+
+/-- `Int.emod` of a source heap argument by the tagged `1` retains on neither side. -/
+example (allocation : BlockAllocation) (state : LeanCodegen.Runtime.State) {x y : Value}
+    (rx : allocation.ValueRelation (.heap 0) x) (ry : allocation.ValueRelation (.tagged 1) y) :
+    IntArith.emod.effect x y ≠ .retained x := fun retained =>
+  absurd ((IntArith.emod.retained?_iff_effect (state := state) (j := 1) (a := 0) rx ry
+    (.inl ⟨by decide, rfl⟩)).mpr ⟨rfl, retained⟩) (by decide)
 
 /-! ## Non-vacuity on the contract route -/
 

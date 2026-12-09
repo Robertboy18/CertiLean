@@ -55,30 +55,34 @@ The meaning, construct by construct, on every tree (`none` on the constructs lis
   (`rename`); a name declared twice in one block is `none`;
 * statements: an expression statement is `Sdo`, `l = r;` is `Sdo (Eassign l r (typeof l))`, the
   declaration of an automatic variable is the assignment of its initializer to the variable
-  (`Sskip` without one), a block is the right-nested sequence of its statements with the empty
-  statements dropped (CompCert's `Cutil.sseq`), `if`, `switch`, `while`, `return`, `goto` and
-  labels are `Sifthenelse`, `Sswitch`, `Swhile`, `Sreturn`, `Sgoto` and `Slabel`;
+  (`Sskip` without one), that of an array with a brace initializer of expressions the sequence of
+  the assignments `x[k] = e_k;` of its elements in order, at `int` constants `k` (CompCert's
+  `Unblock`), the array of unknown length completed to the number of the elements; a block is the
+  right-nested sequence of its statements with the empty statements dropped (CompCert's
+  `Cutil.sseq`), `if`, `switch`, `while`, `return`, `goto` and labels are `Sifthenelse`,
+  `Sswitch`, `Swhile`, `Sreturn`, `Sgoto` and `Slabel`;
 * function definitions: the result type, the default calling convention, the named parameters,
   the variables of its declarations and the body.
-String literals, static and extern local declarations, brace initializers of locals and unnamed
-parameters elaborate to `none`.
+String literals, static and extern local declarations, nested and designated initializers, a
+brace initializer of a scalar or of an array of another length and unnamed parameters elaborate to
+`none`.
 
 `program` builds the whole CompCert C program from a Clight program `q` (the program that
-`Translate.program` gives, whose composites, public names and main it keeps): each internal
-function that the unit defines is its elaboration, every other internal function (the CompCert
-helpers, the adapted `lean.h` bodies and the entry wrapper) is the embedding `embedFunction` of
-its Clight into CompCert C, and the external functions and the globals are those of `q`. In the
+`Translate.program` gives, whose composites, public names and main it keeps): each internal function
+that the unit defines is its elaboration, every other internal function (the adapted `lean.h` bodies
+and the entry wrapper) is the embedding `embedFunction` of its Clight into CompCert C, and the
+external functions (CompCert's runtime helpers among them) and the globals are those of `q`. In the
 embedding a value is its `Eval`, a variable read is `Evalof`, an assignment and a call without
 result are `Sdo`, `t = e` (`Sset`, or a call with a result) binds the temporary `t` to the
-expression, which replaces the read of `t` that follows, and an `if (c)` whose two branches only
-set one temporary `t` binds `t` to `c && r`, `c || r` or `c ? r1 : r2` (`Eseqand`, `Eseqor`,
-`Econdition`) when the branches are those that SimplExpr makes of it: `t = (_Bool) r;` and
-`t = 0;`, `t = 1;` and `t = (_Bool) r;`, `t = (ty) r1;` and `t = (ty) r2;` (`condition`). That is
-the meaning of the Clight only when every temporary that is set is read exactly once, the
-temporaries in the order they were set, before any other effect, and when no call in the
-expression that results is an operand beside one that calls or reads memory (CompCert C evaluates
-the operands of a node in either order, but those of `&&`, `||` and `?:` in order):
-`embedFunction` checks this and is `none` otherwise (and on a builtin and a loop).
+expression, which replaces the read of `t` that follows, and an `if (c)` whose two branches only set
+one temporary `t` binds `t` to `c && r`, `c || r` or `c ? r1 : r2` (`Eseqand`, `Eseqor`,
+`Econdition`) when the branches are those that SimplExpr makes of it: `t = (_Bool) r;` and `t = 0;`,
+`t = 1;` and `t = (_Bool) r;`, `t = (ty) r1;` and `t = (ty) r2;` (`condition`). That is the meaning
+of the Clight only when every temporary that is set is read exactly once, the temporaries in the
+order they were set, before any other effect, and when no call in the expression that results is an
+operand beside one that calls or reads memory (CompCert C evaluates the operands of a node in either
+order, but those of `&&`, `||` and `?:` in order): `embedFunction` checks this and is `none`
+otherwise (and on a builtin and a loop).
 -/
 
 namespace CertiLean.FrontEnd.Elab
@@ -385,14 +389,32 @@ def rename (t : Table) (g : Globals) (ps : List positive) (e : Env) (name : Stri
   let taken y := ps.contains y || e.vars.any (·.1 == y) || (g y).isSome
   if taken x then firstFree t taken name (ps.length + e.vars.length + 1) 1 else some x
 
+/-- The declared type `ty` completed by the initializer `init`: an array of unknown length with a
+brace initializer has the number of its elements (C11 6.7.9 §22). -/
+def complete : Surface.CType → Option Surface.Initializer → Surface.CType
+  | .array e none, some (.list vs) | .array e none, some (.listWith _ vs) =>
+      .array e (some vs.length)
+  | ty, _ => ty
+
+/-- The assignments `a[k] = v_k;`, `k = i, i + 1, …`, of the expressions `vs` of a brace
+initializer to the elements of type `ty` of the array read as `a`, in the scope `s`, each index an
+`int` constant (CompCert's `Unblock`); `none` at a nested or designated initializer. -/
+def elements (t : Table) (s : Scope) (a : Csyntax.expr) (ty : Ctypes.type) :
+    Nat → List Surface.Initializer → Option (List Csyntax.statement)
+  | _, [] => some []
+  | i, .expression v :: vs => do
+      let l := index a (.Eval (integer i Ctypes.type_int32s) Ctypes.type_int32s) ty
+      return .Sdo (.Eassign l (← rvalue t s v) ty) :: (← elements t s a ty (i + 1) vs)
+  | _, _ => none
+
 mutual
 
 /-- The CompCert C statement of a C statement from the environment `e` (with the parameters `ps`
 and the globals `g`), with the environment after it: a declaration adds its variable to the
 innermost block (`none` if the block declares the name already) and is the assignment of its
-initializer, in the scope that includes it; a braced block, each branch of an `if`, the body of
-a `while` and the arms of a `switch` together are inner blocks; a label and an unbraced sequence
-are in the enclosing block. -/
+initializer (of the elements of a brace initializer), in the scope that includes it; a braced
+block, each branch of an `if`, the body of a `while` and the arms of a `switch` together are inner
+blocks; a label and an unbraced sequence are in the enclosing block. -/
 def statement (t : Table) (g : Globals) (ps : List positive) :
     Env → Surface.Statement → Option (Csyntax.statement × Env)
   | e, .skip => some (.Sskip, e)
@@ -400,17 +422,22 @@ def statement (t : Table) (g : Globals) (ps : List positive) :
   | e, .assign l r => do
       let l ← lvalue t (e.resolve g) l
       return (.Sdo (.Eassign l (← rvalue t (e.resolve g) r) (Csyntax.typeof l)), e)
-  | e, .declare .automatic ty name init => do
+  | e, .declare .automatic declared name init => do
       let x ← t.ident name
       guard !(e.block.contains x)
-      let ty ← type t ty
+      let ty ← type t (complete declared init)
       let y ← rename t g ps e name x
       let e := { scope := (x, y, ty) :: e.scope, block := x :: e.block, vars := (y, ty) :: e.vars }
       match init with
       | none => return (.Sskip, e)
       | some (.expression v) =>
           return (.Sdo (.Eassign (.Evar y ty) (← rvalue t (e.resolve g) v) ty), e)
-      | some _ => none
+      | some (.list vs) | some (.listWith _ vs) => do
+          let .array elem (some n) := complete declared init | none
+          guard (n = vs.length)
+          let assigned ← elements t (e.resolve g) (.Evalof (.Evar y ty) ty) (← type t elem) 0 vs
+          return (sequence assigned, e)
+      | some (.designated _ _) => none
   | _, .declare _ _ _ _ => none
   | e, .block body | e, .codeBlock body => do
       let (body, inner) ← statements t g ps e.enter body

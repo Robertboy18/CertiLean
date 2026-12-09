@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import LeanCodegen.Tactic.Codegen.ContractModule
 import LeanCodegen.Tactic.Codegen.ContractOnce
 import LeanCodegen.Tactic.Codegen.NatArithCalls
+import LeanCodegen.Tactic.Codegen.IntArithCalls
 import LeanCodegen.Tactic.Codegen.Counted
 import LeanCodegen.Tactic.Codegen.RunCheck
 import LeanCodegen.Tactic.Codegen.Wrapper
@@ -104,7 +105,13 @@ phases of AUTOMATION_PLAN 5.3:
   `Closing.Input.CalleeEntryReady.natArithCallRefines_linked`, level 1 under the contract scope
   and the contracts of `Contract.NatArith.family`; at the inline-closure header
   `EndToEnd.headerNatArithRuntime`, `BodyProfile.headerNatArith` and
-  `EndToEnd.HeaderNatArithCallRefines`), and the body passes
+  `EndToEnd.HeaderNatArithCallRefines`), or, without once reads and Nat arithmetic, `Int.add`,
+  `Int.sub` or `Int.mul`, whose `lean_int_add`, `lean_int_sub` or `lean_int_mul` body the lowered
+  file defines (`Calls.intArithNode?`; then the same with `EndToEnd.intArithRuntime`,
+  `Closing.Input.contractFunctionsInt`, `BodyProfile.intArith`, `EndToEnd.IntArithCallRefines`
+  and `Closing.Input.CalleeEntryReady.intArithCallRefines_linked` and the contracts of
+  `Contract.IntArith.family`; at the inline-closure header `EndToEnd.headerIntArithRuntime`,
+  `BodyProfile.headerIntArith` and `EndToEnd.HeaderIntArithCallRefines`), and the body passes
   `ContractLine.check [] [declaration]`:
   `body_ready` states `CalleeBodyReady` at every entry world and entry heap for the runtime
   `EndToEnd.contractRuntime` over `Closing.Input.contractFunctionsTied`, from one kernel
@@ -1098,6 +1105,10 @@ def certifyRecordedCostingWith (shaped : Bool) (taken : IO.Ref Bool)
     -- (`Calls.natArithNode?`): its claim is `EndToEnd.NatArithCallRefines`, or
     -- `EndToEnd.HeaderNatArithCallRefines` at the inline-closure header.
     let mut contractNatArith := false
+    -- Whether the contract route calls the lowered `lean_int_add`, `lean_int_sub` or
+    -- `lean_int_mul` (`Calls.intArithNode?`): its claim is `EndToEnd.IntArithCallRefines`, or
+    -- `EndToEnd.HeaderIntArithCallRefines` at the inline-closure header.
+    let mut contractIntArith := false
     -- The table `f.codegen.cells` of the contract route at once reads and the closed terms read
     -- (`Tactic.Codegen.ContractOnce`).
     let mut contractCells? : Option (Expr × List Name) := none
@@ -1274,10 +1285,23 @@ def certifyRecordedCostingWith (shaped : Bool) (taken : IO.Ref Bool)
               inPhase "I (instantiation)" (natArithKinds.filterMapM
                 fun kind => Calls.natArithNode? evaluation inputE namesNodupE inline kind)
             else pure []
+          -- The binary `Int` operations that the holes call, or at the inline-closure header the
+          -- body, with the lowered functions and slices (`Calls.intArithNode?`), without once
+          -- reads and without Nat arithmetic: the claim has the contracts of one of the families.
+          let intArithOperations := Calls.intArithOperations.filter fun operation =>
+            holes.any (fun hole => (Calls.intArithCall? hole).any (·.1 == operation)) ||
+              (contractHeader && Calls.callsIntArith operation code)
+          let intArithNodes ← if closeResidual?.isNone && !checkedHoles.isEmpty &&
+              cellReads.isEmpty && natArithNodes.isEmpty then
+              inPhase "I (instantiation)" (intArithOperations.filterMapM
+                fun operation => Calls.intArithNode? evaluation inputE namesNodupE inline operation)
+            else pure []
           let holeCallees := contractHoles.mapM fun hole => Contract.contractCallee? hole <|>
             (if natToIntNode?.isSome then Calls.natToIntCallee? hole else none) <|>
             ((Calls.natArithCall? hole).filter fun call =>
-              natArithNodes.any (·.kind == call.1)).map (·.2)
+              natArithNodes.any (·.kind == call.1)).map (·.2) <|>
+            ((Calls.intArithCall? hole).filter fun call =>
+              intArithNodes.any (·.operation == call.1)).map (·.2)
           -- G: the residual of the body validator, or its proof by the closing tactic.
           let residualPath : DecisionM KernelCost := do
             if checkedHoles.isEmpty && closeResidual?.isNone then
@@ -1368,7 +1392,7 @@ def certifyRecordedCostingWith (shaped : Bool) (taken : IO.Ref Bool)
               let (selectedE, idsE, slicesE) ← inPhase "I (instantiation)"
                 (Calls.contractSelection nodes programE namesNodupE
                   (ofNat := !ofNatNodes.isEmpty || !ofIntNodes.isEmpty || natToIntNode?.isSome ||
-                    !natArithNodes.isEmpty))
+                    !natArithNodes.isEmpty || !intArithNodes.isEmpty))
               let (ofNatSelectedE, ofNatIdsE, ofNatSlicesE) ← inPhase "I (instantiation)"
                 (Calls.ofNatSelection ofNatNodes programE namesNodupE)
               let (ofIntSelectedE, ofIntIdsE, scalarToInt64E, ofIntSlicesE) ←
@@ -1389,11 +1413,16 @@ def certifyRecordedCostingWith (shaped : Bool) (taken : IO.Ref Bool)
                   scalarToInt64E, ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE]
               let (natSelectedE, natSlicedE) ← inPhase "I (instantiation)"
                 (Calls.natArithSelection inputE natArithNodes)
-              let contractFunctionsE := if natArithNodes.isEmpty then
-                  mkAppN (mkConst ``Closing.Input.contractFunctionsTied)
-                    #[inputE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE]
-                else mkAppN (mkConst ``Closing.Input.contractFunctionsNat)
-                  #[inputE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE, natSelectedE]
+              let (arithSelectedE, arithSlicedE) ← inPhase "I (instantiation)"
+                (Calls.intArithSelection inputE intArithNodes)
+              let contractFunctionsE := if !natArithNodes.isEmpty then
+                  mkAppN (mkConst ``Closing.Input.contractFunctionsNat)
+                    #[inputE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE, natSelectedE]
+                else if !intArithNodes.isEmpty then
+                  mkAppN (mkConst ``Closing.Input.contractFunctionsInt)
+                    #[inputE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE, arithSelectedE]
+                else mkAppN (mkConst ``Closing.Input.contractFunctionsTied)
+                  #[inputE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE]
               -- At once reads: the table `f.codegen.cells` of the reads, the function map without
               -- the names of the cells (`Closing.Input.contractCellFunctions`) and the once targets
               -- of the reads (`Once.targetE`).
@@ -1413,7 +1442,8 @@ def certifyRecordedCostingWith (shaped : Bool) (taken : IO.Ref Bool)
                 ofIntNodes.flatMap (·.targets programE functionsE namesNodupE) ++
                 natToIntNodes.flatMap (·.targets programE functionsE namesNodupE) ++
                 ofBitVecNodes.flatMap (·.targets programE functionsE namesNodupE) ++
-                natArithNodes.flatMap (·.targets programE functionsE namesNodupE)
+                natArithNodes.flatMap (·.targets programE functionsE namesNodupE) ++
+                intArithNodes.flatMap (·.targets programE functionsE namesNodupE)
               let targetNames := (headers.map (fun header => some header.row.function) ++
                 (nodes.flatMap fun node => node.names.map some) ++
                 (ofNatNodes.flatMap fun node => node.names.map some) ++
@@ -1421,21 +1451,26 @@ def certifyRecordedCostingWith (shaped : Bool) (taken : IO.Ref Bool)
                 (natToIntNodes.flatMap fun _ => Calls.natToIntNames.map some) ++
                 (ofBitVecNodes.flatMap fun node => node.names.map some) ++
                 (natArithNodes.flatMap fun node =>
-                  (Calls.natArithNames node.kind).map some)).toArray
+                  (Calls.natArithNames node.kind).map some) ++
+                (intArithNodes.flatMap fun node =>
+                  (Calls.intArithNames node.operation).map some)).toArray
               let contractReady : MetaM (Except String (Expr × Expr × String)) :=
                 ContractOnce.bodyReady contractHeader inputE programE globalsE entryReadyE
                   calleeBodyE declarations primitivesE functionsE codeE targets targetNames
                   (cellsE?.map (·, cellReads)) (natArith := !natArithNodes.isEmpty)
+                  (intArith := !intArithNodes.isEmpty)
               match ← contractReady with
               | .ok (type, value, witnessText) =>
                   discard <| inPhase "G (residual)" (addResidual #[] witnessText)
                   let doc := (if cellsE?.isSome then
                       ContractOnce.bodyReadyDoc natToIntNode?.isSome ns f witnessText
                     else ContractHeader.bodyReadyDoc contractHeader natToIntNode?.isSome ns f
-                      witnessText (natArith := !natArithNodes.isEmpty)) ++
+                      witnessText (natArith := !natArithNodes.isEmpty)
+                      (intArith := !intArithNodes.isEmpty)) ++
                     Module.profileDoc (filtered && !contractHeader)
-                      (if natArithNodes.isEmpty then "BodyProfile.contract"
-                        else "BodyProfile.natArith")
+                      (if !natArithNodes.isEmpty then "BodyProfile.natArith"
+                        else if !intArithNodes.isEmpty then "BodyProfile.intArith"
+                        else "BodyProfile.contract")
                   -- A kernel error at a body that the route did not take before it is a rejection.
                   let kernel ← if newShapes then
                       inPhase "K (kernel evaluation)" (addTheorem bodyReadyName type value doc)
@@ -1444,7 +1479,9 @@ def certifyRecordedCostingWith (shaped : Bool) (taken : IO.Ref Bool)
                     mkAppN (mkConst ``Closing.ContractSelection.Slices.mk)
                       #[selectionE, programE, slicesE, ofNatSlicesE, ofIntSlicesE,
                         ofBitVecSlicesE], intSelectedE, Calls.natToIntIdsE, intSlicedE] ++
-                    (if natArithNodes.isEmpty then #[] else #[natSelectedE, natSlicedE]),
+                    (if !natArithNodes.isEmpty then #[natSelectedE, natSlicedE]
+                      else if !intArithNodes.isEmpty then #[arithSelectedE, arithSlicedE]
+                      else #[]),
                     cellsE?)
               | .error reason => return .error reason
             let attempt ← tryCatchThe Rejection contractAttempt fun rejection =>
@@ -1456,6 +1493,7 @@ def certifyRecordedCostingWith (shaped : Bool) (taken : IO.Ref Bool)
                 contractRoute := true
                 contractNatToInt := natToIntNode?.isSome
                 contractNatArith := !natArithNodes.isEmpty
+                contractIntArith := !intArithNodes.isEmpty
                 pure kernel
             | .error reason =>
                 setEnv envBefore
@@ -1624,10 +1662,11 @@ def certifyRecordedCostingWith (shaped : Bool) (taken : IO.Ref Bool)
     else if let some (linksE, selectionArgs) := contractSlices? then
       let linkedE' := if headers.isEmpty then Calls.externLinksNil
         else Calls.externLinked headers linksE linkedE
-      let (claim, claimTheorem) := ContractHeader.claimNames contractHeader contractNatArith
+      let (claim, claimTheorem) :=
+        ContractHeader.claimNames contractHeader contractNatArith contractIntArith
       let lineE := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
       let baseArgs ← inPhase "I (instantiation)"
-        (ContractHeader.claimBaseArgs contractHeader contractNatArith programE)
+        (ContractHeader.claimBaseArgs contractHeader contractNatArith programE contractIntArith)
       -- At once reads, the claim is `ContractOnceCallRefines`, under the premise
       -- `OnceStatics.Warm` of the caller world (`ContractOnce.refinesClaim`), and the reason for
       -- no `total` states the premise.
@@ -1647,7 +1686,7 @@ def certifyRecordedCostingWith (shaped : Bool) (taken : IO.Ref Bool)
                 #[mkConst bodyReadyName, mkApp (mkConst ``List.nil [0]) (mkConst ``Lean.Name),
                   lineE]))
             (ContractHeader.refinesDoc contractHeader contractNatToInt ns f paramsE.constName!
-              contractNatArith)
+              contractNatArith contractIntArith)
       if let some (_, names) := contractCells? then
         totalReason? := some (ContractOnce.premise refinesName names)
       kernelHeartbeats := kernelHeartbeats.push ("refines", kernel.heartbeats)

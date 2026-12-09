@@ -54,22 +54,23 @@ open LeanCodegen.CompCert.V318
 abbrev float64Type : Clight.CType :=
   ScalarClight.float64Type
 
-/-- A header function of `double` parameters `first` and `second` with return type `returnType`
-returning `value`. -/
+/-- A header function of parameters `first` and `second` of the floating type `type` (`double`
+unless given) with return type `returnType` returning `value`. -/
 def binaryFunction (returnType : Clight.CType) (first second : Clight.Ident)
-    (value : Clight.Expr) : Clight.Function where
+    (value : Clight.Expr) (type : Clight.CType := float64Type) : Clight.Function where
   returnType := returnType
   callingConvention := Clight.defaultCallingConvention
-  parameters := [(first, float64Type), (second, float64Type)]
+  parameters := [(first, type), (second, type)]
   variables := []
   temporaries := []
   body := .return (some value)
 
-/-- A `double` header function returning `a op b` of type `double`. -/
-def arithmetic (operation : Clight.BinaryOperation) (first second : Clight.Ident) :
-    Clight.Function :=
-  binaryFunction float64Type first second
-    (.binary operation (.variable first float64Type) (.variable second float64Type) float64Type)
+/-- A header function of the floating type `type` (`double` unless given) returning `a op b` of
+type `type`. -/
+def arithmetic (operation : Clight.BinaryOperation) (first second : Clight.Ident)
+    (type : Clight.CType := float64Type) : Clight.Function :=
+  binaryFunction type first second
+    (.binary operation (.variable first type) (.variable second type) type) type
 
 /-- `lean_float_add`: `return a + b;`. -/
 def add (first second : Clight.Ident) : Clight.Function :=
@@ -92,12 +93,13 @@ def negate (first : Clight.Ident) : Clight.Function :=
   UIntHeaderClight.unaryFunction float64Type float64Type first
     (.unary .neg (.variable first float64Type) float64Type)
 
-/-- A `double` comparison `a op b` of type `int`, returned as `uint8_t`. -/
-def comparison (operation : Clight.BinaryOperation) (first second : Clight.Ident) :
-    Clight.Function :=
+/-- A comparison `a op b` of type `int` of the floating type `type` (`double` unless given),
+returned as `uint8_t`. -/
+def comparison (operation : Clight.BinaryOperation) (first second : Clight.Ident)
+    (type : Clight.CType := float64Type) : Clight.Function :=
   binaryFunction ScalarClight.uint8Type first second
-    (.binary operation (.variable first float64Type) (.variable second float64Type)
-      UIntHeaderClight.intType)
+    (.binary operation (.variable first type) (.variable second type) UIntHeaderClight.intType)
+    type
 
 /-- `lean_float_beq`: `return a == b;`. -/
 def beq (first second : Clight.Ident) : Clight.Function :=

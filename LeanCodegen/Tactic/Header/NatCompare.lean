@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import LeanCodegen.Runtime.Header.Inline.CallSite
 import LeanCodegen.Runtime.Contract.NatCompare
-import LeanCodegen.Tactic.Header.Unbox
+import LeanCodegen.Tactic.Header.UnboxCall
 
 /-!
 # The `Nat` and `Int` comparisons on two small tagged words, at a runtime with only the
@@ -24,7 +24,9 @@ two `Nat`s below `Source.Model.bound`. Both hold at every runtime that includes 
 `lean_is_scalar` is that adapted external, the `dec` wrapper calls the comparison
 `clight1CompareFunction` of `c`, and, for the `Int` orders (fast path `.int`),
 `lean_scalar_to_int` is `clight1ScalarToIntFunction` and `lean_unbox` the inline header's body
-`Clight1Header.unboxFunction`. The contracts of the slow paths (`lean_nat_big_eq`,
+`Clight1Header.unboxFunction`. `computes_scalarToIntAt_of_unboxCall` runs `lean_scalar_to_int`
+at either header's `lean_unbox` (`Unbox.UnboxCall`), so the contract route takes it too. The
+contracts of the slow paths (`lean_nat_big_eq`,
 `lean_int_big_lt`, ...) and of `lean_unbox` are not assumed: on two tagged words the slow path is
 not called, and the call of `lean_unbox` is the header's body by `Unbox.computes_unbox`. The
 premises that stay are the runtime premise `IsScalarRuntimeLayer.Includes runtime`, the call
@@ -92,17 +94,18 @@ theorem declaredParameterValue?_parameters {V : Type} {ids : Identifiers}
     List.find?_cons, different, Bool.false_and, decide_true, Bool.true_and,
     objectPointerType_declarationTypeBEq, Option.map_some]
 
-/-- **`lean_scalar_to_int` and `lean_scalar_to_int64` on a word, at every return type.** In every
-program whose `lean_unbox` at `unbox` is the inline header's body
-`Clight1Header.unboxFunction headerIds` (`CallTarget`), the Clight1 body
+/-- **`lean_scalar_to_int` and `lean_scalar_to_int64` on a word, at every return type and at
+either header.** In every program whose `lean_unbox` at `unbox` is the inline header's body or
+the external of the contract header (`Unbox.UnboxCall`), the Clight1 body
 `clight1ScalarToIntFunction` over the `lean_object *` of `headerIds` at the return type
 `returnType` returns, on every word `w`, the value `result` that the model's conversion `cast`
 gives from the `int` of the low 32 bits of `w >>> 1` (`(int)(unsigned)lean_unbox(a)`) to
 `returnType` (the `return` statement converts its `int` to the return type). -/
-theorem computes_scalarToIntAt {unbox first temporary : Clight.Ident} {returnType : Clight.CType}
-    (unboxTarget : CallTarget program
+theorem computes_scalarToIntAt_of_unboxCall {unbox first temporary : Clight.Ident}
+    {returnType : Clight.CType}
+    (unboxCall : Unbox.UnboxCall program runtime
       (clight1ScalarToIntFunction (objectPointer headerIds) unbox first temporary returnType)
-      unbox (Clight1Header.unboxFunction headerIds))
+      unbox (objectPointer headerIds))
     (w : UInt64) {result : (clightModel program runtime).Value}
     (cast : ∀ memory, (clightModel program runtime).cast (.int (Word64.lowWord (w >>> 1)))
       ScalarClight.signedIntType returnType memory = some result) :
@@ -121,13 +124,13 @@ theorem computes_scalarToIntAt {unbox first temporary : Clight.Ident} {returnTyp
     ⟨fun _ => rfl, trivial⟩ member_of_declaredParameterValue? fun temps => ?_
   refine .sequence (.next (.ifThenElse (u := .int (UInt32.ofNat 1)) (decision := true)
     (fun _ => rfl) (fun _ => rfl) ?_))
-  refine .sequence (.sequence (.next (.call unboxTarget
+  refine .sequence (.sequence (.next (unboxCall.callsReturn
     (fun memory => by
       show evalArgs? _ _ _ _
         [.variable first (objectPointer headerIds)]
         [objectPointer headerIds] = _
       simp only [evalArgs?, evalExpr?, argumentRead]; rfl)
-    (Unbox.computes_unbox headerIds w) (.next ?_))))
+    (.next ?_))))
   refine .tail fun memory => ?_
   have value : evalExpr? (clightModel program runtime)
       (declaredParameterValue? [(first, objectPointer headerIds)] [.long w])
@@ -138,6 +141,25 @@ theorem computes_scalarToIntAt {unbox first temporary : Clight.Ident} {returnTyp
     rfl
   simp only [execStmt?, value, Clight.Expr.typeOf, clight1ScalarToIntFunction]
   exact congrArg (Option.map Outcome.returned) (cast memory)
+
+/-- **`lean_scalar_to_int` and `lean_scalar_to_int64` on a word, at every return type.** In every
+program whose `lean_unbox` at `unbox` is the inline header's body
+`Clight1Header.unboxFunction headerIds` (`CallTarget`), the Clight1 body
+`clight1ScalarToIntFunction` over the `lean_object *` of `headerIds` at the return type
+`returnType` returns, on every word `w`, the value `result` that the model's conversion `cast`
+gives from the `int` of the low 32 bits of `w >>> 1`: `computes_scalarToIntAt_of_unboxCall` at
+`Unbox.UnboxCall.internal`. -/
+theorem computes_scalarToIntAt {unbox first temporary : Clight.Ident} {returnType : Clight.CType}
+    (unboxTarget : CallTarget program
+      (clight1ScalarToIntFunction (objectPointer headerIds) unbox first temporary returnType)
+      unbox (Clight1Header.unboxFunction headerIds))
+    (w : UInt64) {result : (clightModel program runtime).Value}
+    (cast : ∀ memory, (clightModel program runtime).cast (.int (Word64.lowWord (w >>> 1)))
+      ScalarClight.signedIntType returnType memory = some result) :
+    Computes program runtime
+      (clight1ScalarToIntFunction (objectPointer headerIds) unbox first temporary returnType)
+      [.long w] result :=
+  computes_scalarToIntAt_of_unboxCall (.internal rfl unboxTarget) w cast
 
 /-- **`lean_scalar_to_int` on a word.** In every program whose `lean_unbox` at `unbox` is the
 inline header's body `Clight1Header.unboxFunction headerIds` (`CallTarget`), the Clight1

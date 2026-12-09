@@ -23,10 +23,10 @@ On the Lean side, [Lean4Lean](https://github.com/digama0/lean4lean) checks Lean'
 exists yet for the compiler. Lean elaborates a definition into an `Expr`, the compiler lowers that into LCNF and runs
 its optimizations there, the last stage (impure LCNF) adds boxing and reference counts, and EmitC prints C straight
 from that. Then clang or gcc does the rest. CertiLean leaves all of this alone and proves, for each function, that the
-C (as Clight) matches the impure LCNF, and for some functions also that the impure LCNF computes the definition. From
+C (as Clight) matches the impure LCNF, and for some functions also that the C computes the definition. From
 Clight down, [CompCert4Lean](https://arxiv.org/abs/2611.21084) (CompCert ported to Lean by Cong Wang, Zhiyang Chen,
 Fan Long and Martin Rinard) takes it to x86-64 assembly inside Lean.
-The [README](../README.md#two-ways-down-to-assembly) says how far each route gets.
+The [README](../README.md#down-to-assembly) says how far it gets.
 
 ## LeanExe
 

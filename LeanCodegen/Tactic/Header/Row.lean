@@ -24,14 +24,14 @@ It also rejects a vacuous row (`checkNotVacuous`). The conclusion must be a `Com
 which asserts a run of the C function that returns, so the C side of a row returns. The attribute
 then exhibits arguments for the whole telescope of the theorem, in order: the distinct identifiers
 `1`, `2`, … for its binders of type `Clight.Ident`, `0` for one of type `UInt8`, `UInt16`, `UInt32`,
-`UInt64`, `USize`, `Int8`, `Int16`, `Int32`, `Int64`, `ISize` or `Float`, `false` for one of type
-`Bool`, the checked program with no composite type, no definition, no public name and the main
-identifier `1` for one of type `Concrete.CheckedProgram` and `Runtime.Interface.empty` for one of
-type `Concrete.Runtime.Interface`; a hypothesis must mention no binder other than the identifiers,
-and its `Decidable` instance must evaluate to `true` there. Any other binder (of type `Empty`,
-`Fin 0`, a class, …) is rejected, an instance argument included. The one hypothesis it takes as
-stated is the platform premise `System.Platform.numBits = 64` (`isPlatformPremise`), which the
-kernel does not decide: a row under it (`lean_uint64_to_usize`, some `USize` rows, most rows at
+`UInt64`, `USize`, `Int8`, `Int16`, `Int32`, `Int64`, `ISize`, `Float` or `Float32`, `false` for
+one of type `Bool`, the checked program with no composite type, no definition, no public name and
+the main identifier `1` for one of type `Concrete.CheckedProgram` and `Runtime.Interface.empty` for
+one of type `Concrete.Runtime.Interface`; a hypothesis must mention no binder other than the
+identifiers, and its `Decidable` instance must evaluate to `true` there. Any other binder (of type
+`Empty`, `Fin 0`, a class, …) is rejected, an instance argument included. The one hypothesis it
+takes as stated is the platform premise `System.Platform.numBits = 64` (`isPlatformPremise`), which
+the kernel does not decide: a row under it (`lean_uint64_to_usize`, some `USize` rows, most rows at
 `ISize`) is a row of 64-bit targets only, and its source row has no result elsewhere.
 -/
 
@@ -55,15 +55,15 @@ partial def positiveLiteral (n : Nat) : Expr :=
     mkApp (mkConst digit) (positiveLiteral (n / 2))
 
 /-- The argument `checkNotVacuous` gives a data binder of type `type` (in weak head normal form at
-reducible transparency) other than an identifier: `0` for the integer types (`ISize` included)
-and `Float`, `false`
-for `Bool`, the checked program with no composite type, no definition, no public name and the main
-identifier `1` (its composite environment `CompositeEnvironment.empty`, by `rfl`) for
-`Concrete.CheckedProgram`, and `Runtime.Interface.empty`; `none` for every other type. -/
+reducible transparency) other than an identifier: `0` for the integer types (`ISize` included),
+`Float` and `Float32`, `false` for `Bool`, the checked program with no composite type, no
+definition, no public name and the main identifier `1` (its composite environment
+`CompositeEnvironment.empty`, by `rfl`) for `Concrete.CheckedProgram`, and
+`Runtime.Interface.empty`; `none` for every other type. -/
 def dataWitness? (type : Expr) : MetaM (Option Expr) := do
   let .const name [] := type | return none
   if [``UInt8, ``UInt16, ``UInt32, ``UInt64, ``USize, ``Int8, ``Int16, ``Int32, ``Int64,
-      ``ISize, ``Float].contains name then
+      ``ISize, ``Float, ``Float32].contains name then
     return some (← mkNumeral type 0)
   if name == ``Bool then return some (mkConst ``Bool.false)
   if name == ``LeanCodegen.CompCert.V318.Concrete.CheckedProgram then
@@ -154,7 +154,7 @@ def checkNotVacuous (decl : Name) (type : Expr)
         else
           let some witness ← dataWitness? head
             | throwError "the binder {name.eraseMacroScopes} : {binderType} of {decl} is not of \
-                type `Clight.Ident`, an integer type, `Float`, `Bool`, \
+                type `Clight.Ident`, an integer type, `Float`, `Float32`, `Bool`, \
                 `Concrete.CheckedProgram` or `Concrete.Runtime.Interface`, so `header_row` gives \
                 it no argument and the row may be vacuous"
           argument := witness

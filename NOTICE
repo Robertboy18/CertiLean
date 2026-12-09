@@ -33,8 +33,10 @@ is not included in this repository. CompCert4Lean's LICENSE puts its authors'
 own work under the MIT License and keeps the upstream terms for what it
 translates: CompCert's INRIA Non-Commercial License Agreement for Backend/,
 Cfrontend/, Driver/ and X86/, apart from the modules that CompCert
-dual-licenses (LGPL-2.1-or-later or the INRIA agreement), and the licenses of
-Flocq and of Coq's standard library for their translations. So the compiler
+dual-licenses (LGPL-2.1-or-later or the INRIA agreement), for the allocator
+adaptations in Allocator/ and for the CompCert-derived parts of Prototype/
+(the switch compilation of Prototype/RuntimeHelpers.lean among them), and the
+licenses of Flocq and of Coq's standard library for their translations. So the compiler
 passes that CertiLean uses are under the INRIA Non-Commercial License
 Agreement.
 
@@ -77,3 +79,5 @@ the Apache License, Version 2.0:
     reconstructs src/Lean/Compiler/LCNF/EmitC.lean and its name mangling;
   LeanCodegen/Runtime/Header and the Clight bodies under LeanCodegen/Simulation
     transcribe functions of src/include/lean/lean.h.
+  CertiLean/CertiLean/FrontEnd/Header.lean holds a verbatim excerpt of
+    src/include/lean/lean.h (typedefs, two macros and 27 function definitions).

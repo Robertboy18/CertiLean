@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import LeanCodegen.Tactic.Header.Bool
+import LeanCodegen.Tactic.Header.FloatCast
 import LeanCodegen.Tactic.Header.LeanFloat32
 import LeanCodegen.Tactic.Header.SignedWord
 import LeanCodegen.Tactic.Header.Strict
@@ -69,7 +70,10 @@ for `f` and `symbol` by `@[header_row f "symbol"]` (`Tactic.Header.Row`):
 * the 10 rows of `Tactic.Header.LeanFloat32` at Lean's `Float32`: `UInt8.toFloat32` to
   `USize.toFloat32`, `Int8.toFloat32` to `Int64.toFloat32` and `ISize.toFloat32` (assuming
   `System.Platform.numBits = 64`), whose results are the bits of the `Float32`
-  (`Tactic.Header.UInt8.computes_toFloat32` and the others).
+  (`Tactic.Header.UInt8.computes_toFloat32` and the others);
+* the 8 rows of `Tactic.Header.FloatCast` of the casts of `double`: `Float.toUInt8` to
+  `Float.toUInt64` and `Float.toInt8` to `Float.toInt64` on the bits `Float.toBits` of the
+  argument (`Tactic.Header.Float.computes_toUInt8` and the others).
 
 The other `double` theorems of `Tactic.Header.Float` are not registered: they state the binary64
 operations of the concrete model, and a row encodes each result by one value, while a `double`

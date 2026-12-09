@@ -40,8 +40,10 @@ states the program certificate against that filtered header.
   external `lean_dec`, under `declarationTypeBEq`. No other name of the unit is a header name.
 
 These results hold for every configuration, recording and evaluation, except
-`lp64OfBitVecUnit_defined`, which is about the LP64 header and context. No `certify` route goes
-through this module.
+`lp64OfBitVecUnit_defined`, which is about the LP64 header and context. Every `certify` route goes
+through this module: the certificate of every closing input, `Closing.Input.programCertificate`, is
+`definedCertificate`. For a unit that defines no header declaration the filtered header is the
+header (`withoutDefined_eq`); `Closing.Input.ofDefinedChecks` takes the units that do.
 
 Scope: the OfBitVec development models lean.h:2156's sequence (the borrowed conversion, then
 `lean_dec`, then the scalar) and restricts itself to tagged inputs below `2^63`, with no claim for

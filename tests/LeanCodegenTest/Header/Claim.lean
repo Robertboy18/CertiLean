@@ -58,7 +58,7 @@ theorem uint8_toUInt64_totalCorrect :
       UInt8.toUInt64 :=
   totalCorrect_of_computes longValue_injective rfl fun a => UInt8.computes_toUInt64 a
 
-/-- info: 237 header rows at level 3, axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 250 header rows at level 3, axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 run_meta do
   let rows ← headerRows

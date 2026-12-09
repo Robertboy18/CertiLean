@@ -53,7 +53,8 @@ through, replace the expected error with the certified output in the same commit
 - **Trusted definitions.** The semantics of impure LCNF and of Lean's runtime, the transcription of CompCert 3.18 in
   `LeanCodegen/CompCert/V318` and the other items of [docs/TRUST.md](docs/TRUST.md) are trusted, so a change to them
   needs its reason. A change to the transcription cites the CompCert 3.18 definition it follows.
-- **No CompCert or CompCert4Lean code in the repository.** The package uses CompCert4Lean as an outside dependency.
+- **No new CompCert or CompCert4Lean code in the repository.** The package uses CompCert4Lean as an outside dependency.
+  The two files of the package that adapt its code ([NOTICE](NOTICE)) are the exceptions, under CompCert's license.
 
 ## Licenses
 

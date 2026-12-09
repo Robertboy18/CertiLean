@@ -65,14 +65,15 @@ kernel evaluation of `BodyModule.validate` on it (`BodyModule.validate_sound`). 
 `cells? = some (cellsE, reads)` the call table has no static and the once targets of the reads
 `reads` (`Once.targetE`), and the theorem is `CalleeBodyReadyWith` at the table `cellsE` (not
 counted); at `none` it is `CalleeBodyReady` over `BodyModule.ofTargets`. With `natArith` the
-runtime and the profile are those of the Nat arithmetic (`EndToEnd.natArithRuntime`). It returns
+runtime and the profile are those of the Nat arithmetic (`EndToEnd.natArithRuntime`), with
+`intArith` those of the binary `Int` arithmetic (`EndToEnd.intArithRuntime`). It returns
 the type and the proof, over `entry` and `entryHeap`, and the short form of the witness, or the
 text of the error.
 -/
 def bodyReady (header : Bool) (inputE programE globalsE entryReadyE calleeBodyE declarations
     primitivesE functionsE codeE : Expr) (targets : List Expr) (targetNames : Array (Option Name))
-    (cells? : Option (Expr × List Once.Read)) (natArith : Bool := false) :
-    MetaM (Except String (Expr × Expr × String)) := do
+    (cells? : Option (Expr × List Once.Read)) (natArith : Bool := false)
+    (intArith : Bool := false) : MetaM (Except String (Expr × Expr × String)) := do
   try
     let targetsE ← mkListLit
       (mkApp2 (mkConst ``CompCert.V318.Concrete.Runtime.CallTarget) programE functionsE) targets
@@ -93,7 +94,7 @@ def bodyReady (header : Bool) (inputE programE globalsE entryReadyE calleeBodyE 
     withLocalDeclD `entry (mkConst ``CompCert.V318.Concrete.Runtime.BlockAllocation) fun entry =>
     withLocalDeclD `entryHeap (mkConst ``LeanCodegen.Runtime.Heap) fun entryHeap => do
       let (runtimeE, profileE) ← ContractHeader.runtimeProfileOf header inputE programE globalsE
-        entry entryHeap natArith
+        entry entryHeap natArith intArith
       let calleeE := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.callee)
         #[inputE, entryReadyE, calleeBodyE, programE, runtimeE,
           ← Module.sameInputE inputE programE]

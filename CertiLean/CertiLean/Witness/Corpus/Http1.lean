@@ -35,9 +35,6 @@ structure with one field such as `Int8`):
 
 open LeanCodegen.EmitC
 
-section
-set_option maxHeartbeats 400000
-
 /-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certify_imported Std.Http.isKnownStatusCode
@@ -46,8 +43,6 @@ computes_witness CertiLean.Corpus.isKnownStatusCode
   (call := Std.Http.isKnownStatusCode 300)
   (entry := LP64ClightContext.sourceIdentifier "lean_codegen_entry")
   (temp := LP64ClightContext.freshIdentifier 0)
-
-end
 
 /-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

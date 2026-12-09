@@ -9,6 +9,7 @@ import LeanCodegen.Tactic.Axioms
 import LeanCodegen.Tactic.Codegen.Returns
 import LeanCodegen.Tactic.Codegen.DispatcherNodes
 import LeanCodegen.Tactic.Codegen.Recursion
+import LeanCodegen.Tactic.Codegen.IntArithCalls
 import LeanCodegen.Tactic.Codegen.NatArithCalls
 
 /-!
@@ -615,9 +616,9 @@ whose global the C file reads), the reason says so, with the reason of `outside`
 for the constant (`Statics.outsideReason?` at the function table: an ordinary constant of another
 module or at a scalar IR type); `Contract.holeReason?` covers contract calls.
 Holes that all call comparisons of the registry, `ofNat` or `ofInt` externs
-(`Contract.contractCallee?`), `Int.ofNat` (`Calls.natToIntCallee?`) or `Nat.add` or `Nat.sub`
-(`Calls.natArithCall?`), in a body that passes `ContractLine.check []`, are left to the contract
-route.
+(`Contract.contractCallee?`), `Int.ofNat` (`Calls.natToIntCallee?`), `Nat.add` or `Nat.sub`
+(`Calls.natArithCall?`) or `Int.add`, `Int.sub` or `Int.mul` (`Calls.intArithCall?`), in a body
+that passes `ContractLine.check []`, are left to the contract route.
 The search reads the `let`s of the ground statics `staticNames` of the body's unit as `read` nodes
 (`Statics.staticReads`), which the ground route of the validator takes.
 -/
@@ -637,10 +638,11 @@ def uncheckedHoleRejection? (f : Name) (selection : BodySelection)
   let (witness, _) ← (Body.search context codeE).run #[]
   let holes := witness.holes selection.code
   if holes.isEmpty then return none
-  -- The contract route: holes that all call comparisons of the registry, `Int.ofNat`, `Nat.add`
-  -- or `Nat.sub`, in a body that passes `ContractLine.check []`, are left to the contract route.
+  -- The contract route: holes that all call comparisons of the registry, `Int.ofNat`, `Nat.add`,
+  -- `Nat.sub`, `Int.add`, `Int.sub` or `Int.mul`, in a body that passes `ContractLine.check []`,
+  -- are left to the contract route.
   if (holes.mapM fun hole => Contract.contractCallee? hole <|> Calls.natToIntCallee? hole <|>
-      (Calls.natArithCall? hole).map (·.2)).isSome &&
+      (Calls.natArithCall? hole).map (·.2) <|> (Calls.intArithCall? hole).map (·.2)).isSome &&
       CompCert.V318.Concrete.Runtime.ContractLine.check [] [] selection.code then
     return none
   let readsConstant (hole : Code .impure) : Bool := match hole with

@@ -115,7 +115,7 @@ applied, unreduced, through the cast of its row: `f a` at `UInt32`, `(f a).val` 
 `(f a).toUInt32` at `UInt8`, `UInt16`, `UInt64` and `USize`, `(f a).toUInt8.toUInt32` at `Bool` and
 `(f a).ctorIdx.toUInt8.toUInt32` at byte-represented enumerations, `(taggedWord (f a)).toUInt32` at `Nat`,
 and that of the field at a structure with one such field (`default.val` at `Char.instInhabited`). In each
-of the twenty-nine namespaces the
+of the thirty-two namespaces the
 command also adds `every`, `computesEvery` at the same return theorem, row and checks: for every argument
 `x₁ … xₖ`, the entry program at the scalar arguments of the return theorem at them translates to some `q`,
 and every assembly program compiled from `q` has, at every external-call model, exactly the behaviours
@@ -220,8 +220,8 @@ proves all of them but the compile equation, and at `answer` the initial-state c
 The Clight part is `CertiLean.Hypotheses`, proved for every checked program
 (`Lockstep.hypotheses`), and `headline` takes it from that proof.
 
-`#print axioms CertiLean.computes` and `#print axioms CertiLean.headline`: `propext`, `Classical.choice`,
-`Quot.sound`.
+The build of the package checks with `#assert_axioms` (`CertiLean.Axioms`) that H1, the headline forms, the
+`computes` forms and `computesEvery` use only `propext`, `Classical.choice` and `Quot.sound`.
 
 ## H1 discharged
 
@@ -230,8 +230,8 @@ remain premises of `headline`. The floating-point agreement that the proof of H1
 `CertiLean.IEEE.Round` proves the 6 equalities between our conversions to floating point and
 CompCert4Lean's (double to single, single to double, `int` to double and to single, and `long` to double
 and to single), at every bit pattern, word and signedness. The other 19 floating-point equalities (the
-truth values, addition, subtraction, multiplication, division, negation, the absolute value, the six
-comparisons and the conversions to integers, at both widths) are theorems of IEEE, IEEE.Compare and
+truth values, addition, subtraction, multiplication, division, negation, the six comparisons and the
+conversions to integers, at both widths, and the absolute value of doubles) are theorems of IEEE, IEEE.Compare and
 IEEE.ToInt.
 
 `Hypotheses` (CertiLean/Hypotheses.lean), the Clight part of `headline`, is a structure with one field:
@@ -302,6 +302,7 @@ IEEE.ToInt.
 | Declarations | for every program: `extend` appends definitions, `freshCheck` decides that their names are new, `initializers` declares the imported module initializers of a recording; appending fresh definitions is an identity step relocation (`relocation`), and an entry whose check passes runs in the extended program (`runs_of_returns`, from the return of its function; `runs` and `runsCalls` at the two entry checks, `EntryCheck.check_sound` and `EntryCheck.Calls.check_sound` at `extra := []`) |
 | Computes | for every pipeline input: `behaves_of_returns` (an entry whose call returns `result` compiles to assembly that returns its word), `computesAt` (the assembly returns the word of the Lean definition applied, from `f.codegen.returnsValue`), its rows `computes` (results of at most 32 bits: `UInt8`, `UInt16`, `UInt32`, `Bool`, enumerations), `computes_uint32` (`UInt32`, `Char`), `computes_uint64` and `computes_usize`, `computes_nat` (`Nat`, the low 32 bits of its tagged word), the Boolean checks `Computes.checkAt` and `Computes.check` with their soundness `Computes.of_checkAt` and `Computes.of_check`, the word facts at every return type of its test (`Computes.wordCheck_of_isInt` at `int`, `Computes.wordCheck_of_isLong` at `long`, `Computes.wordCheck_of_isWide` at `long` or a pointer); for every program input, the initial-state check of an entry program does not depend on the arguments of its call (`initialCheck_entry`, `initialCheck_callEntry`) |
 | Every | for every pipeline input, Lean function with an integer result row and argument: `computesEvery`, `computesAt` at every argument from the checks at one argument (`Computes.checkAt_congr`, `Computes.translates`); the compile equation remains a premise at each argument |
+| Axioms | the check, in the build of the package, that H1, the headline forms, the `computes` forms and `computesEvery` use only `propext`, `Classical.choice` and `Quot.sound` (`#assert_axioms`, 12 theorems); no module imports it |
 | Headline | `behaves_of_runs` (a checked program that runs to `w` compiles to assembly that returns `w`), and its corollaries `headline` and `headlineCalls` at the two entry checks: H1 discharged (from `Lockstep.hypotheses`); the checks, the program identity, the translation and the successful compilation remain premises |
 | Eval | tools for any concrete program: `Lean.ToExpr` for CompCert4Lean's Clight, LTL and x86 programs; `def_eval n : T := e`, which adds the definition `n` of the closed term of the value of `e`, computed by compiled code, with no equation; `#kernel_variant f`, which adds a copy `f.kernel` of `f` whose well-founded recursions the kernel unfolds (through `Kernel.gen`, the padding of the patch's `accGen` for Lean's `WellFounded`) and the theorem `f.kernel_eq : f = f.kernel` |
 | Oracles | for every program and configuration: the RTL program before register allocation (`rtl`), tables of the answers of the allocation and enumeration oracles (`allocations`, `orders`) and the oracles that look them up (`allocation`, `enumeration`); the kernel variants of `tunnel_program` and `transf_clight_program` |
@@ -335,11 +336,12 @@ IEEE.ToInt.
 | FrontEnd.Split | for every program: `transf_c_program` is SimplExpr followed by `transf_clight_program` (`compiles_iff`), which runs the passes up to RTL generation (`generated`) and then `transf_rtl_program` (`transf_clight_program_eq`); a CompCert C program whose SimplExpr image generates the RTL program of `q` compiles as `q` does (`compiles_eq`, `compiles_of`) |
 | FrontEnd.Headline | for every CompCert C program `p`: `FrontEnd.behaves_of_runs`, `FrontEnd.headline`, `FrontEnd.headlineCalls` and `FrontEnd.computesAt`, the forms whose compile premise is `transf_c_program … ctx p = .OK tp`, with the premises `simplified` (the SimplExpr image `q'` of `p`), `lowered` (`q'` generates the RTL program of `q`) and `readSource` (`p` is what `FrontEnd.read` gives from a C text within `q`) |
 | FrontEnd.Witness | the commands `front_end_witness n [calls]` (in the namespace of an `entry_witness`: the unit of the recording, the characters of its text, the reader's reading of them, its elaboration `source`, `readSource`, the SimplExpr image, `lowered`, `compiledC`, each checked by the kernel, and `behavesC`) and `front_end_checks n` (the same premises in the namespace of a `computes_witness`) |
-| FrontEnd.Witness.Identity, ..., .Zero, .Computes | one example each, complete instances of the front-end forms at the 17 `entry_witness` instances above in 16 modules (`Witness.EntryChecks` has two; `behavesC` by `front_end_witness`) and at `Computes.identity` (`computesC` by `front_end_computes`); the program `source` is the elaboration of the reader's reading of the printed text of the emitter's unit (`read`, `readSource`) |
+| FrontEnd.Witness.Identity, ..., .Zero, .Computes | one example each, complete instances of the front-end forms at 17 of the 18 `entry_witness` instances above (all but `CertiLean.Witness`) in 16 modules (`Witness.EntryChecks` has two; `behavesC` by `front_end_witness`) and at `Computes.identity` (`computesC` by `front_end_computes`); the program `source` is the elaboration of the reader's reading of the printed text of the emitter's unit (`read`, `readSource`) |
 | FrontEnd.Corpus | the command `front_end_computes n`, for the namespace of every `computes_witness`: `front_end_checks n` (with `readSource`) and `computesC`, the statement of `computes` proved by its own proof with the compile premise `compiled` replaced by `compiles_of compiledC simplified lowered`, checked by the kernel; a test of its error at a namespace without `computes` |
 | FrontEnd.Witness.Corpus.Bool, ..., .RandomSeed16 | generated by `scripts/corpus.py` (not edited by hand), one beside each corpus module above with a `computes` instance (65 of the 67; `Hash` and `Option` have none): one `front_end_computes` per `computes` instance of its corpus module, 376 in all, one program each; at Lean 4.36 without the front-end modules of the corpus modules left out there (`scripts/corpus.py excluded 4.36`) |
-| FrontEnd.Emitted | the forms of `FrontEnd.Headline` with the text fixed to the function section that Lean's emitter prints for the recording (`(unitOf recording c).render`) and the premise `covered`, a check evaluated by the kernel that every function definition of the reading has its own identifier with a definition in `q` and that every other internal function of `q` is one the unit does not define (`helpers`: the runtime helpers, the adapted `lean.h` bodies, the entry wrapper); `covers_of_read`: the check is about the reading that `p` is elaborated from; the commands `emitted_witness n [calls]` and `emitted_computes n` |
-| FrontEnd.Emitted.Identity, ..., .Computes, FrontEnd.Emitted.Corpus.Bool, ..., .RandomSeed16 | generated by `scripts/emitted.py` (not edited by hand), one beside each front-end module above: `covered` and `behavesE` at the 17 `entry_witness` instances, `covered` and `computesE` at `Computes.identity` and the 376 corpus instances, 394 programs in all, one program each |
+| FrontEnd.Header, .HeaderTest | the bodies of 27 `lean.h` functions that Lean's emitter calls and doesn't print, read from a verbatim excerpt of the toolchain's `lean.h` (`HeaderTest` compares each block with the toolchain's file) by the reader, with the header's macros expanded, and elaborated like the emitted C; `agrees`, the per-program check that they are the functions of the Clight program |
+| FrontEnd.Emitted | the forms of `FrontEnd.Headline` with the text fixed to the function section that Lean's emitter prints for the recording (`(unitOf recording c).render`), the `lean.h` bodies read from `lean.h`'s text (`readText`), and the premise `covered`, a check evaluated by the kernel: the unit defines at least one function, the reading defines exactly the functions of the unit at the same identifiers, the Clight program has a definition at each of them and no two are the same, and the `lean.h` bodies agree with it, so every other internal function of the program is one the unit doesn't define (`helper_of_covers`); the commands `emitted_witness n [calls]` and `emitted_computes n` |
+| FrontEnd.Emitted.Identity, ..., .Computes, FrontEnd.Emitted.Corpus.Bool, ..., .RandomSeed16 | generated by `scripts/emitted.py` (not edited by hand), one beside each front-end module above: `covered` and `behavesE` at the 17 `entry_witness` instances, `covered` and `computesE` (an instance of `Emitted.computesAt`) at `Computes.identity` and the 376 corpus instances, 394 programs in all, one program each |
 
 ## Building
 
@@ -368,5 +370,6 @@ adapts the switch compilation of CompCert4Lean's `Prototype/RuntimeHelpers.lean`
 under that agreement too (`LICENSES/LicenseRef-INRIA-NC-CompCert.txt` at the root of the repository). CompCert4Lean's
 own LICENSE puts its authors' original work under MIT and keeps CompCert's terms for what it translates from CompCert.
 The compiler passes that CertiLean uses (its Backend, Cfrontend, Driver and X86 parts, apart from a few dual-licensed
-modules) are under the INRIA Non-Commercial License Agreement, so a build that includes them is for research use only.
-This package comes with no warranty, and I take no responsibility for how it's used.
+modules, the allocator adaptations in Allocator/ and the CompCert-derived parts of Prototype/) are under the INRIA
+Non-Commercial License Agreement, so a build that includes them is for research use only. This package comes with no
+warranty, and I take no responsibility for how it's used.

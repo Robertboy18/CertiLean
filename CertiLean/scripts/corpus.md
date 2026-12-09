@@ -1,7 +1,7 @@
 # The corpus of `scripts/corpus.tsv`
 
-The declared set: every function of Lean's `Init` and `Std` that LeanCodegen's corpus run (at
-LeanCodegen commit 33db6651ac25) certifies at level 3 with at least one argument, scalar arguments
+The declared set: every function of Lean's `Init` and `Std` that LeanCodegen's corpus run (of
+26 November 2026) certifies at level 3 with at least one argument, scalar arguments
 and a scalar result (source `level3`, 72 functions); all 61 constants (definitions without
 arguments) of `Init` and `Std` with a scalar value that the same run certifies at level 3, the
 rows of arity 0 of its table (source `level3-constant`, the groups `ConstInit`, `ConstUri`,
@@ -39,7 +39,7 @@ so `record_imported` finds no compiled code of `T.ctorIdx`); they stay declared 
 `R`, and their modules are left out there. No row may be absent or rejected at the toolchain of
 the package, where every row is kept: `scripts/corpus.py` refuses the list. The column
 `heartbeats` gives the `maxHeartbeats` of a row whose certification takes more than the default
-200000: `Std.Http.isKnownStatusCode` takes between 200000 and 300000 and has 400000. The names of the
+200000; no row uses it. The names of the
 generated modules follow the groups and limits of this list (the group `Decode` at the limit 1
 gives `Decode1` to `Decode7`) and change when the list changes; they are not an import interface:
 import the modules that `scripts/corpus.py` prints for the current list.

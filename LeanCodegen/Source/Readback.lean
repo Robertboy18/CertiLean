@@ -1153,10 +1153,41 @@ theorem intOp?_eq_none {f : Name} (h : f ∉ IntOp.names) : intOp? f = none :=
 theorem intOp?_of_name (op : IntOp) : intOp? op.name = some op := by
   cases op <;> decide
 
+/-- The post-state and value of the step of `op` on `vs` whose value is `i` (`IntOp.Result`): the
+retained argument `.heap a` with its count incremented by one when `op.retained? vs = some a` and
+the object is present, otherwise the built result `intResult? s i`. -/
+def intStep? (op : IntOp) (vs : List rt.Value) (s : rt.State) (i : Int) :
+    Option (rt.State × rt.Value) :=
+  match op.retained? vs with
+  | some a => (s.heap a).map fun o =>
+      (State.replaceObject s a (o.withReferences (o.header.references.increment 1)), .heap a)
+  | none => some (intResult? s i)
+
+/-- `intStep?` computes `IntOp.Result`. -/
+theorem intStep?_iff {op : IntOp} {vs : List rt.Value} {s s' : rt.State} {i : Int}
+    {r : rt.Value} : intStep? op vs s i = some (s', r) ↔ op.Result vs s i s' r := by
+  unfold intStep? IntOp.Result
+  cases op.retained? vs with
+  | some a =>
+    dsimp only
+    constructor
+    · intro h
+      obtain ⟨o, found, same⟩ := Option.map_eq_some_iff.1 h
+      cases same
+      exact ⟨rfl, .heap found⟩
+    · rintro ⟨rfl, step⟩
+      cases step with
+      | heap found => rw [found, Option.map_some]
+  | none =>
+    dsimp only
+    rw [Option.some.injEq]
+    exact intResult?_iff
+
 /-- The post-state and value of the `Int` arithmetic extern `op` on `vs` (`Model.Prim.intArith`):
-the `IntResult` of the meaning `op.eval` on the `Int`s that the arguments represent. -/
+the `IntOp.Result` (`intStep?`) of the meaning `op.eval` on the `Int`s that the arguments
+represent. -/
 def intArith? (op : IntOp) (vs : List rt.Value) (s : rt.State) : Option (rt.State × rt.Value) :=
-  (intsOf? s vs).bind fun is => (op.eval is).map (intResult? s)
+  (intsOf? s vs).bind fun is => (op.eval is).bind (intStep? op vs s)
 
 /-- The literal summary of the 64-bit runtime (`LiteralEvaluation`). -/
 def literal? : LitValue → rt.State → Option (rt.State × rt.Value)
@@ -1453,8 +1484,8 @@ theorem prim_of_primExtern? {f : Name} {vs : List rt.Value} {s s' : rt.State} {v
     rw [found] at h
     obtain rfl := intOp?_name found
     obtain ⟨is, his, h⟩ := Option.bind_eq_some_iff.1 h
-    obtain ⟨i, hi, h⟩ := Option.map_eq_some_iff.1 h
-    exact .intArith (intsOf?_iff.1 his) hi (intResult?_iff.1 h)
+    obtain ⟨i, hi, h⟩ := Option.bind_eq_some_iff.1 h
+    exact .intArith (intsOf?_iff.1 his) hi (intStep?_iff.1 h)
 
 /-- A primitive step of a name without a row call that is its own canonical name is answered by
 `primExtern?`. -/
@@ -1467,7 +1498,7 @@ theorem primExtern?_of_prim {f : Name} {vs : List rt.Value} {s s' : rt.State} {v
     obtain ⟨is, i, reps, eval, hr⟩ := Prim.intArith_inv h
     rw [intOp?_of_name op]
     show (intsOf? s vs).bind _ = _
-    rw [intsOf?_iff.2 reps, Option.bind_some, eval, Option.map_some, intResult?_iff.2 hr]
+    rw [intsOf?_iff.2 reps, Option.bind_some, eval, Option.bind_some, intStep?_iff.2 hr]
   · rw [intOp?_eq_none int]
     exact primBase?_of_prim h same row int
 
@@ -1650,6 +1681,17 @@ theorem intResult?_locals (s : rt.State) (i : Int) :
   · simp only [small, ↓reduceIte]
     rfl
 
+/-- The post-state of `intStep?` has the locals of `s`. -/
+theorem intStep?_locals {op : IntOp} {vs : List rt.Value} {s s' : rt.State} {i : Int}
+    {v : rt.Value} (h : intStep? op vs s i = some (s', v)) : State.locals s' = State.locals s := by
+  unfold intStep? at h
+  split at h
+  · obtain ⟨o, -, h⟩ := Option.map_eq_some_iff.1 h
+    cases h
+    rfl
+  · exact (congrArg (fun p : rt.State × rt.Value => State.locals p.1)
+      (Option.some.inj h)).symm.trans (intResult?_locals s i)
+
 /-- The primitive summary keeps the locals. -/
 theorem prim?_locals {f : Name} {vs : List rt.Value} {s s' : rt.State} {v : rt.Value}
     (h : prim? f vs s = some (s', v)) : State.locals s' = State.locals s := by
@@ -1662,9 +1704,8 @@ theorem prim?_locals {f : Name} {vs : List rt.Value} {s s' : rt.State} {v : rt.V
   split at h
   · unfold intArith? at h
     obtain ⟨is, -, h⟩ := Option.bind_eq_some_iff.1 h
-    obtain ⟨i, -, h⟩ := Option.map_eq_some_iff.1 h
-    exact (congrArg (fun p : rt.State × rt.Value => State.locals p.1) h).symm.trans
-      (intResult?_locals s i)
+    obtain ⟨i, -, h⟩ := Option.bind_eq_some_iff.1 h
+    exact intStep?_locals h
   unfold primBase? at h
   split at h
   all_goals first

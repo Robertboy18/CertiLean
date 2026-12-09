@@ -630,8 +630,8 @@ theorem CallsShaped.prim {P : List (Decl .impure)} {signature : ShapeSignature}
     (results : ∀ name, name ∈ LeanCodegen.Source.primNames → signature.result name = none) :
     CallsShaped P signature LeanCodegen.Source.Model.Prim := by
   intro name arguments state state' result call _ below
-  obtain ⟨grow, below', read_eq⟩ := LeanCodegen.Source.Model.Prim.frame below call
-  refine ⟨ShapeStep.of_grow grow below' read_eq, ?_⟩
+  obtain ⟨step, below', read_eq⟩ := LeanCodegen.Source.Model.Prim.frame below call
+  refine ⟨step.elim (fun grow => ShapeStep.of_grow grow below' read_eq) ShapeStep.increment, ?_⟩
   rw [results name (LeanCodegen.Source.Model.Prim.mem_primNames call)]
   exact Shaped.none _ _
 

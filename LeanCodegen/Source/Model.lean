@@ -44,12 +44,18 @@ applications, `reset` and `reuse` empty.
 * `IntOfNatResult`: the result of `Int.ofNat` (`lean_nat_to_int`, lean.h:1879-1889), which
   consumes its argument: the argument itself, or one fresh MPZ object for a tagged `Nat` above
   `INT_MAX` (`IntOfNatResult.frame`, `IntOfNatResult.unique`).
-* `IntResult`: the result of an `Int`-valued extern with value `i`, for every `Int` `i`: the
-  tagged payload of a small `i` with the state kept, otherwise one fresh MPZ object of `i`
-  (`intObject`; `IntResult.frame`, `IntResult.unique`, `IntResult.exists`).
+* `IntResult`: the result of an `Int`-valued extern with value `i` that builds it, for every
+  `Int` `i`: the tagged payload of a small `i` with the state kept, otherwise one fresh MPZ object
+  of `i` (`intObject`; `IntResult.frame`, `IntResult.unique`, `IntResult.exists`).
 * `IntOp`: the one table of the `Int` arithmetic externs `Int.neg`, `Int.add`, `Int.sub`,
   `Int.mul`, `Int.tdiv`, `Int.tmod`, `Int.ediv` and `Int.emod`, each with its name
-  (`IntOp.name`) and its meaning on the `Int`s of its arguments (`IntOp.eval`).
+  (`IntOp.name`), its meaning on the `Int`s of its arguments (`IntOp.eval`) and the argument its
+  step returns itself (`IntOp.retained?`: the remainders `Int.tmod` and `Int.emod` of a heap
+  object by the tagged zero, which `lean_int_big_mod` and `lean_int_big_emod` return with
+  `lean_inc`). `IntOp.Result` is the result of a step: that argument with one more reference
+  (`Increment`, nothing allocated) when it is retained, otherwise the `IntResult` of the value
+  (`IntOp.Result.frame`: the value represented, the state grown or the result incremented, the
+  invariant and the locals kept; `IntOp.Result.unique`, `IntOp.Result.exists`).
 * `rowCall?`: the externs with a header row (`Source.rowOf?`, `Source.rowTable`), each by the
   kernel function of its row on the words of its unboxed arguments (`ScalarKind.words?`).
 * `Prim`, `prim`: the modeled externs, each defined by its kernel function, the header rows
@@ -57,7 +63,7 @@ applications, `reset` and `reuse` empty.
   comparisons `Int.decEq`, `Int.decLt` and `Int.decLe` on represented arguments
   (`Prim.intDecEq`, `intDecLt`, `intDecLe`), `Int.ofNat` (`Prim.intOfNat`), the `Int`
   arithmetic of `IntOp` on represented arguments by one constructor over the table
-  (`Prim.intArith`: the `IntResult` of `IntOp.eval`; `Prim.intArith_inv`, `intArith_contract`),
+  (`Prim.intArith`: the `IntOp.Result` of `IntOp.eval`; `Prim.intArith_inv`, `intArith_contract`),
   `USize.toNat` on a
   word below `2 ^ 63` (`Prim.usizeToNat`, the small branch of `lean_usize_to_nat`, lean.h:1635:
   the tagged `Nat`; a larger word has no step, so every claim over a source run is silent about
@@ -74,7 +80,8 @@ applications, `reset` and `reuse` empty.
   `UInt16.toBitVec`, `UInt32.toBitVec` and `UInt64.toBitVec` as `UInt8.toNat`, `UInt16.toNat`,
   `UInt32.toNat` and `UInt64.toNat`;
   `Prim.of_canonical`, `Prim.toCanonical`); the `Nat`
-  contract theorems (`natAdd_contract` ... `natDecLe_contract`), `Prim.frame`, and `Prim.eq_none`,
+  contract theorems (`natAdd_contract` ... `natDecLe_contract`), `Prim.frame` (every step grows
+  the state, except a retained `Int` remainder, which increments its result), and `Prim.eq_none`,
   `Prim.not_of_not_mem` for names outside `primNames`.
 * `Prim.det`, `literal_det`, `Program.det`: the externs and the literals are deterministic, so the
   closed relation of every program accepted by the guard is deterministic (results and final
@@ -351,9 +358,10 @@ result of `lean.h` allocates (`lean_big_int64_to_int`, `lean_int_big_add`, …).
 `HeapObject.initialMPZ` with an `Int` payload. -/
 def intObject (i : Int) : HeapObject := { HeapObject.initialMPZ 0 with payload := .mpz i }
 
-/-- The result of an `Int`-valued extern whose value is `i`, from the state `s`: the tagged payload
-of `i` with the state kept when `i` is small (`IntSmall`, the box of `lean_int64_to_int`),
-otherwise one fresh MPZ object holding `i` (`intObject`). It is defined for every `Int`. -/
+/-- The built result of an `Int`-valued extern whose value is `i`, from the state `s`: the tagged
+payload of `i` with the state kept when `i` is small (`IntSmall`, the box of `lean_int64_to_int`),
+otherwise one fresh MPZ object holding `i` (`intObject`). It is defined for every `Int`; the steps
+of `IntOp` that return an argument itself are `IntOp.Result`. -/
 def IntResult (s : State) (i : Int) (s' : State) (r : Value) : Prop :=
   (IntSmall i ∧ s' = s ∧ r = .tagged (intPayload i)) ∨
   (¬ IntSmall i ∧ s' = (s.allocate (intObject i)).1 ∧ r = (s.allocate (intObject i)).2)
@@ -736,12 +744,112 @@ theorem IntOp.facts (op : IntOp) :
         op.name ∉ ofBitVecNames :=
   intOpNames_facts _ (IntOp.mem_names op)
 
+/-- The address of the argument that the step of `op` on the values `vs` returns itself: the
+remainders `Int.tmod` and `Int.emod` on a heap object and the tagged zero, on which
+`lean_int_big_mod` and `lean_int_big_emod` run `lean_inc(a1); return a1;` (object.cpp of
+Lean 4.35.0); `none` for every other operation and argument list. A heap argument of an `Int`
+extern is a big `Int` (`IntRep`), and the tagged zero is the `Int` `0`. -/
+def IntOp.retained? : IntOp → List Value → Option Address
+  | .tmod, [.heap a, .tagged 0] | .emod, [.heap a, .tagged 0] => some a
+  | _, _ => none
+
+/-- A retained step is a remainder of a heap object by the tagged zero. -/
+theorem IntOp.retained?_some {op : IntOp} {vs : List Value} {a : Address}
+    (h : op.retained? vs = some a) : (op = .tmod ∨ op = .emod) ∧ vs = [.heap a, .tagged 0] := by
+  unfold IntOp.retained? at h
+  split at h <;> first | (cases h; simp) | cases h
+
+/-- The retained argument represents the value of the step: on the arguments of `retained?` the
+divisor is `0`, and the remainder by `0` is the dividend. -/
+theorem IntOp.rep_of_retained? {op : IntOp} {s : State} {is : List Int} {vs : List Value}
+    {a : Address} {i : Int} (h : op.retained? vs = some a) (reps : IntReps s is vs)
+    (eval : op.eval is = some i) : IntRep s i (.heap a) := by
+  obtain ⟨named, rfl⟩ := IntOp.retained?_some h
+  cases reps with
+  | cons head tail =>
+    cases tail with
+    | cons zero rest =>
+      cases rest
+      obtain rfl : _ = (0 : Int) := zero.unique (.inl ⟨by decide, rfl⟩)
+      rcases named with rfl | rfl <;>
+        · obtain rfl := Option.some.inj eval
+          simpa [Int.tmod_zero, Int.emod_zero] using head
+
+/-- The result of the step of `op` on the arguments `vs` whose value is `i`, from the state `s`:
+the argument `.heap a` itself with one more reference when `op.retained? vs = some a` (the model's
+step of `lean_inc`, `Increment` by one, nothing allocated), otherwise the built result
+`IntResult s i s' r`. -/
+def IntOp.Result (op : IntOp) (vs : List Value) (s : State) (i : Int) (s' : State) (r : Value) :
+    Prop :=
+  match op.retained? vs with
+  | some a => r = .heap a ∧ Increment (.heap a) 1 true false s s'
+  | none => IntResult s i s' r
+
+/-- **The frame of an `Int` step.** From a valid state, on arguments that represent `is` with the
+value `i`, the result represents `i`, the state grows (a built result) or is the increment of the
+result (a retained argument), and the invariant and the locals are kept. -/
+theorem IntOp.Result.frame {op : IntOp} {vs : List Value} {s s' : State} {is : List Int} {i : Int}
+    {r : Value} (hs : Inv s) (reps : IntReps s is vs) (eval : op.eval is = some i)
+    (h : op.Result vs s i s' r) :
+    IntRep s' i r ∧ (Grow s s' ∨ Increment r 1 true false s s') ∧ Inv s' ∧
+      ∀ x, s'.read x = s.read x := by
+  unfold IntOp.Result at h
+  split at h
+  · rename_i a retained
+    obtain ⟨rfl, step⟩ := h
+    have rep := IntOp.rep_of_retained? retained reps eval
+    cases step with
+    | heap lookup =>
+      rcases rep with ⟨-, bad⟩ | ⟨big, a', o, same, found, payload⟩
+      · cases bad
+      · cases same
+        obtain rfl := Option.some.inj (lookup.symm.trans found)
+        exact ⟨.inr ⟨big, a, _, rfl, Heap.insert_self _ _ _, payload⟩, .inr (.heap lookup),
+          State.replaceObject_heapBelowNext _ _ _ _ hs lookup, fun _ => rfl⟩
+  · obtain ⟨rep, grow, inv, locals⟩ := h.frame hs
+    exact ⟨rep, .inl grow, inv, locals⟩
+
+/-- The result of an `Int` step is unique: its state and value are determined by the operation,
+the arguments, the start state and `i`. -/
+theorem IntOp.Result.unique {op : IntOp} {vs : List Value} {s s₁ s₂ : State} {i : Int}
+    {r₁ r₂ : Value} (h₁ : op.Result vs s i s₁ r₁) (h₂ : op.Result vs s i s₂ r₂) :
+    s₁ = s₂ ∧ r₁ = r₂ := by
+  unfold IntOp.Result at h₁ h₂
+  split at h₁
+  · rename_i a retained
+    rw [retained] at h₂
+    obtain ⟨rfl, step₁⟩ := h₁
+    obtain ⟨rfl, step₂⟩ := h₂
+    cases step₁ with
+    | heap found₁ =>
+      cases step₂ with
+      | heap found₂ =>
+        obtain rfl := Option.some.inj (found₁.symm.trans found₂)
+        exact ⟨rfl, rfl⟩
+  · rename_i built
+    rw [built] at h₂
+    exact h₁.unique h₂
+
+/-- Every `Int` step on represented arguments with a value has a result: the increment of the
+retained argument, which is present, or the built result. -/
+theorem IntOp.Result.exists (s : State) {op : IntOp} {is : List Int} {vs : List Value} {i : Int}
+    (reps : IntReps s is vs) (eval : op.eval is = some i) : ∃ s' r, op.Result vs s i s' r := by
+  unfold IntOp.Result
+  split
+  · rename_i a retained
+    rcases IntOp.rep_of_retained? retained reps eval with ⟨-, bad⟩ | ⟨-, a', o, same, found, -⟩
+    · cases bad
+    · cases same
+      exact ⟨_, _, rfl, .heap found⟩
+  · exact IntResult.exists s i
+
 /-! ## The modeled externs -/
 
 /-- The externs of `Source.primNames`, each defined by its kernel function: the `Nat` externs,
 the `Int` comparisons and `Int.ofNat` on represented arguments, the `Int` arithmetic externs of
-`IntOp` on represented arguments (`intArith`, one constructor over the table: the state kept when
-the result `op.eval` of the `Int`s of the arguments is small and its tagged payload, otherwise one
+`IntOp` on represented arguments (`intArith`, one constructor over the table, `IntOp.Result`:
+the retained argument of a remainder by zero with one more reference; otherwise the state kept
+when the result `op.eval` of the `Int`s of the arguments is small and its tagged payload, else one
 fresh MPZ object of it, `IntResult`; the arguments are borrowed, as `lean_int_add`, …, take
 them), `USize.toNat` on a word `n` with
 `n.toNat < bound` (`usizeToNat`: the state kept and the tagged `Nat` `n.toNat`, the small branch
@@ -802,7 +910,7 @@ inductive Prim : Name → List Value → State → State → Value → Prop
       (hr : IntOfNatResult s n va s' r) : Prim ``Int.ofNat [va] s s' r
   | intArith {s s' : State} {op : IntOp} {is : List Int} {vs : List Value} {i : Int} {r : Value}
       (reps : IntReps s is vs) (eval : op.eval is = some i)
-      (hr : IntResult s i s' r) : Prim op.name vs s s' r
+      (hr : op.Result vs s i s' r) : Prim op.name vs s s' r
   | usizeToNat {s : State} {n : UInt64} (small : n.toNat < bound) :
       Prim ``USize.toNat [.scalar (.usize n)] s s (.tagged n.toNat)
   | uint64ToNat {s : State} {n : UInt64} (small : n.toNat < bound) :
@@ -1010,15 +1118,18 @@ theorem Prim.eq_none {α : Type} {lookup : Name → Option α}
     {vs : List Value} {s s' : State} {r : Value} (h : Prim f vs s s' r) : lookup f = none :=
   Option.isNone_iff_eq_none.1 (List.all_eq_true.1 unmapped f h.mem_primNames)
 
-/-- Every primitive step from a valid state grows the heap, keeps the invariant and the locals. -/
+/-- Every primitive step from a valid state grows the heap or, for a retained `Int` remainder
+(`IntOp.retained?`), increments its result by one, and keeps the invariant and the locals. -/
 theorem Prim.frame {f : Name} {vs : List Value} {s s' : State} {r : Value} (hs : Inv s)
-    (h : Prim f vs s s' r) : Grow s s' ∧ Inv s' ∧ ∀ x, s'.read x = s.read x := by
+    (h : Prim f vs s s' r) :
+    (Grow s s' ∨ Increment r 1 true false s s') ∧ Inv s' ∧ ∀ x, s'.read x = s.read x := by
   induction h with
-  | natAdd _ _ hr | natSub _ _ hr | natMul _ _ hr => exact (natLiteral_frame hs hr).2
-  | intOfNat ha hr => exact (hr.frame hs ha).2
-  | intArith _ _ hr => exact (hr.frame hs).2
+  | natAdd _ _ hr | natSub _ _ hr | natMul _ _ hr =>
+    exact (natLiteral_frame hs hr).2.imp_left .inl
+  | intOfNat ha hr => exact (hr.frame hs ha).2.imp_left .inl
+  | intArith reps eval hr => exact (hr.frame hs reps eval).2
   | cAlias _ _ _ ih => exact ih hs
-  | _ => exact ⟨Grow.refl _, hs, fun _ => rfl⟩
+  | _ => exact ⟨.inl (Grow.refl _), hs, fun _ => rfl⟩
 
 /-- A primitive step of a name with a row call keeps the state and returns that call's
 result. -/
@@ -1221,11 +1332,11 @@ theorem Prim.uintOfBitVec_inv {kind : ScalarKind} {name : Name}
 
 /-- **A primitive step of an `Int` arithmetic extern is the step `intArith`.** For every operation
 `op` of `IntOp`, every primitive step of `op.name` is on values that represent `Int`s `is`
-(`IntReps`) on which `op.eval` is some `i`, and its state and value are the `IntResult` of `i`: the
-other constructors name another function (`intOpNames_facts`). -/
+(`IntReps`) on which `op.eval` is some `i`, and its state and value are the `IntOp.Result` of
+`i`: the other constructors name another function (`intOpNames_facts`). -/
 theorem Prim.intArith_inv {op : IntOp} {vs : List Value} {s s' : State} {r : Value}
     (h : Prim op.name vs s s' r) :
-    ∃ is i, IntReps s is vs ∧ op.eval is = some i ∧ IntResult s i s' r := by
+    ∃ is i, IntReps s is vs ∧ op.eval is = some i ∧ op.Result vs s i s' r := by
   have facts := op.facts
   generalize hg : op.name = g at h
   cases h with
@@ -1416,13 +1527,14 @@ theorem natMul_contract {s : State} (hs : Inv s) {a b : Nat} {va vb : Value}
 
 /-- **The `Int` arithmetic contract.** For every operation `op` of `IntOp`, on values that
 represent `Int`s `is` on which `op.eval` is `i`, from a valid state, the extern `op.name` returns
-a representation of `i`, grows the heap and keeps the invariant and the locals. -/
+a representation of `i`, grows the heap or increments the retained result (`IntOp.Result.frame`)
+and keeps the invariant and the locals. -/
 theorem intArith_contract {s : State} (hs : Inv s) {op : IntOp} {is : List Int} {i : Int}
     {vs : List Value} (reps : IntReps s is vs) (eval : op.eval is = some i) :
-    ∃ r s', prim op.name vs s s' r ∧ IntRep s' i r ∧ Grow s s' ∧ Inv s' ∧
-      ∀ x, s'.read x = s.read x := by
-  obtain ⟨s', r, hr⟩ := IntResult.exists s i
-  exact ⟨r, s', .intArith reps eval hr, hr.frame hs⟩
+    ∃ r s', prim op.name vs s s' r ∧ IntRep s' i r ∧ (Grow s s' ∨ Increment r 1 true false s s') ∧
+      Inv s' ∧ ∀ x, s'.read x = s.read x := by
+  obtain ⟨s', r, hr⟩ := IntOp.Result.exists s reps eval
+  exact ⟨r, s', .intArith reps eval hr, hr.frame hs reps eval⟩
 
 /-- `Nat.decEq` on represented arguments returns `boolVal (decide (a = b))` and keeps the state. -/
 theorem natDecEq_contract {s : State} {a b : Nat} {va vb : Value}

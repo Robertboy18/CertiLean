@@ -51,7 +51,11 @@ integer. Every statement is made once over the family:
   (`Family.includes_ofExtent`, `Family.ofExtent_admits`).
 
 The source steps of the `Int` arithmetic are `Source.Model.Prim.intArith`, over the operations of
-`Source.Model.IntOp`; no route calls these contracts yet.
+`Source.Model.IntOp` (`intOp`, `intOp_agrees`). A source step returns its first argument with one
+more reference exactly when the runtime call retains it (`retained?_iff_effect`). The certify claims
+of the bodies that call `Int.add`, `Int.sub` or `Int.mul` assume the contracts of
+`lean_int_big_add`, `lean_int_big_sub`, `lean_int_big_mul` and `lean_big_int64_to_int`
+(`EndToEnd.IntArithCallRefines`); no route calls those of the division and remainder yet.
 -/
 
 namespace LeanCodegen.CompCert.V318.Concrete.Runtime
@@ -139,6 +143,42 @@ def effect (op : IntArith) (x y : Value) : Effect :=
 /-- Every operation builds its result on two words. -/
 theorem effect_long (op : IntArith) (wx wy : UInt64) : op.effect (.long wx) (.long wy) = .built :=
   by cases op <;> rfl
+
+/-- **The source step and the runtime call retain together.** On source values `vx` and `vy`
+related to the runtime values `x` and `y` (`BlockAllocation.ValueRelation`), where `vy` represents
+an `Int` (`Source.Model.IntRep`), the source step of the operation returns its first argument, the
+address `a` (`Source.Model.IntOp.retained?`, the retaining branch of `Source.Model.IntOp.Result`),
+exactly when `vx` is that address and the runtime call retains `x` (`effect`, the retaining
+branch of `Returns`). -/
+theorem retained?_iff_effect (op : IntArith) {allocation : BlockAllocation}
+    {state : LeanCodegen.Runtime.State} {j : Int} {vx vy : SourceValue} {x y : Value}
+    (rx : allocation.ValueRelation vx x) (ry : allocation.ValueRelation vy y)
+    (int : Source.Model.IntRep state j vy) {a : LeanCodegen.Runtime.Address} :
+    op.intOp.retained? [vx, vy] = some a ↔ vx = .heap a ∧ op.effect x y = .retained x := by
+  constructor
+  · intro retained
+    obtain ⟨ops, same⟩ := Source.Model.IntOp.retained?_some retained
+    obtain ⟨rfl, rfl⟩ : vx = .heap a ∧ vy = .tagged 0 := by simpa using same
+    refine ⟨rfl, ?_⟩
+    cases rx.representation
+    cases ry.representation
+    cases op <;> simp_all [intOp, effect, Effect.remainder]
+  · rintro ⟨rfl, retained⟩
+    cases rx.representation
+    have long : y = .long (taggedWord 0) := by
+      cases op <;> first
+        | exact (Effect.remainder_retained retained).2
+        | cases retained
+    rcases int with ⟨-, rfl⟩ | ⟨-, b, o, rfl, -, -⟩
+    · cases ry.representation with
+      | tagged _ fits =>
+          have words := congrArg (fun w : UInt64 => (w >>> 1).toNat) (Value.long.inj long)
+          simp only [MpzGhost.taggedWord_shiftRight_toNat fits,
+            MpzGhost.taggedWord_shiftRight_toNat (show 0 < Source.Model.bound by decide)] at words
+          rw [words]
+          cases op <;> first | rfl | cases retained
+    · cases ry.representation
+      cases long
 
 /-- The `int64_t` value of a scalar on LP64, `(int)((unsigned)lean_unbox(a))`
 (`lean_scalar_to_int64` and `lean_scalar_to_int`, lean.h:1863-1877). -/

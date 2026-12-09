@@ -7,8 +7,8 @@ really the definition? CertiLean proves in Lean, one function at a time, that th
 function does what the compiler's own intermediate code for it does, in a Lean transcription of CompCert 3.18's Clight
 semantics. For some scalar functions it also proves that the C computes the function itself. Below Clight,
 CompCert4Lean's correctness theorem takes these results down to x86-64 assembly inside Lean: for a certified function
-with an integer result, one Lean theorem says that the assembly CompCert produces returns the value of the Lean
-definition.
+with a result of at most 32 bits, one Lean theorem says that the assembly CompCert produces returns the value of the
+Lean definition.
 
 The Lean library itself is still called `LeanCodegen` (`import LeanCodegen`); the name will follow the project in a later release.
 
@@ -83,8 +83,8 @@ scope of its theorems.
 
 We ran `lake exe certify` on every module of Lean 4.35.0's Init and Std, about 16,000 functions. About 1,600 of them
 are certified at level (1). About 1,750 more are at level (1) under a premise about the entry state (e.g., that every
-object's reference count is in the `m_rc` word of its block, or that every once cell is already filled). About 490 are
-at level (3), about 240 of them `@[extern]` functions whose `lean.h` body is proved to compute the Lean definition. So, a bit under a tenth of the functions at level (1) with no premise. Much work remains here. Every
+object's reference count is in the `m_rc` word of its block, or that every once cell is already filled). About 510 are
+at level (3), about 260 of them `@[extern]` functions whose `lean.h` body is proved to compute the Lean definition. So, a bit under a tenth of the functions at level (1) with no premise. Much work remains here. Every
 function that isn't certified gets a reason in its report, and if certify breaks on a module of yours, please send it
 over :)
 
@@ -111,17 +111,20 @@ kernel. That's what the CertiLean package ([CertiLean/README.md](CertiLean/READM
 integer result of at most 32 bits, and an argument `a`. If a few Boolean checks pass (the kernel evaluates them), the
 Clight program of the call translates to CompCert4Lean's Clight, and CompCert4Lean compiles it to some x86-64 assembly, then that assembly has exactly one behaviour: it
 terminates with the value of `f a`. `CertiLean.computesEvery` gives the same at every argument from the checks at one,
-and `CertiLean.headline` is the form at the entry check. The compile equation stays a premise for each program, as in
-CompCert's own theorem, and `#print axioms` shows only the three standard ones.
+and `CertiLean.headline` is the form at the entry check. The compile equation is a premise, as in CompCert's own theorem,
+and at each instance the kernel proves it by running CompCert4Lean's compiler. The package's build checks that these
+theorems use only the three standard axioms.
 
 The C text itself can be the starting point too. CertiLean's front end reads the C that Lean prints into CompCert
 C syntax, and at every instance the kernel checks that CompCert4Lean's verified `SimplExpr` turns it into a program
 that compiles as ours does. So `computes` and `headline` also hold for the C program compiled by CompCert's whole C
 compiler (`transf_c_program`), and what's trusted there is the reader and the elaboration, as CompCert's own parser
 and elaborator are, in place of our own lowering for the functions Lean prints. In the forms of `FrontEnd.Emitted`
-the text is the one Lean's emitter prints for the function, and a check that the kernel evaluates says where every
-function of the compiled program comes from: the text, or the runtime helpers and the entry wrapper that the text
-doesn't define. They hold at all 394 programs of the package's instances.
+the text is the one Lean's emitter prints for the function, the `lean.h` functions it calls are read from a verbatim
+excerpt of `lean.h` where the excerpt has them (27 functions so far), and a check that the kernel evaluates says that
+the reading defines exactly the functions of the printed unit and that every other function of the compiled program
+is one the text doesn't define.
+They hold at 394 programs: 17 of the 18 headline instances, `Computes.identity`, and the 376 corpus instances.
 
 The step in the middle was the hard part: our Clight semantics and CompCert4Lean's have to agree on the programs we
 check (H1, `ClightAgrees`). That's now proved for every checked program (`CertiLean.Lockstep.clightAgrees`): machine
@@ -169,7 +172,7 @@ and a copy of CompCert4Lean ([CertiLean/README.md](CertiLean/README.md)).
 
 ## Contributing
 
-[docs/ROADMAP.md](docs/ROADMAP.md) lists the open work in four tracks, each item with a check that says it's done,
+[docs/ROADMAP.md](docs/ROADMAP.md) lists the open work in four tracks, most items with a check that says it's done,
 and a few good first tasks. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules, and [AGENTS.md](AGENTS.md) the same
 rules for coding agents, which are very welcome here.
 
@@ -191,6 +194,7 @@ License Agreement, so they are under that agreement too: `CertiLean/CertiLean/Cl
 `Prototype/RuntimeHelpers.lean`). That agreement (`LICENSES/LicenseRef-INRIA-NC-CompCert.txt`) allows
 educational, research or evaluation use only. Building the CertiLean package needs CompCert4Lean, which isn't part of
 this repository. Its LICENSE puts its authors' own work under MIT and keeps CompCert's non-commercial terms for
-its `Backend`, `Cfrontend`, `Driver` and `X86` parts, apart from the modules CompCert dual-licenses. Those parts are
-the compiler passes, so that build is also for educational, research or evaluation use only. `NOTICE` lists the files
+its `Backend`, `Cfrontend`, `Driver` and `X86` parts (apart from the modules CompCert dual-licenses), for the
+allocator adaptations in `Allocator/` and for the CompCert-derived parts of `Prototype/`. Those parts are the compiler
+passes, so that build is also for educational, research or evaluation use only. `NOTICE` lists the files
 under each license and credits CompCert, CompCert4Lean and Lean, and `LICENSES/` has the texts.

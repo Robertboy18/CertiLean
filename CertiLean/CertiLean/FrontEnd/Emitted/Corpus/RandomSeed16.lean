@@ -14,9 +14,9 @@ import CertiLean.FrontEnd.Witness.Corpus.RandomSeed16
 `emitted_computes` (`CertiLean.FrontEnd.Emitted`) at each instance of
 `CertiLean.FrontEnd.Witness.Corpus.RandomSeed16`: in its namespace, `covered`, the coverage check of
 the reading of the C unit that Lean's emitter prints for the recording (evaluated by the kernel),
-and `computesE`, the statement of its `computes` proved with `compiled` replaced by
-`Emitted.compiles_of readSource covered compiledC simplified lowered`. Each instance covers one
-program:
+and `computesE`, the statement of its `computes` proved by `Emitted.computesAt` at the arguments of
+`CertiLean.computesAt` in the proof of `computes`, with `simplified`, `lowered`, `compiledC`,
+`readSource` and `covered` for its compile premise. Each instance covers one program:
 - `Corpus.Random.Seed16.sample119.computesE`;
 - `Corpus.Random.Seed16.sample123.computesE`;
 - `Corpus.Random.Seed16.sample36.computesE`;

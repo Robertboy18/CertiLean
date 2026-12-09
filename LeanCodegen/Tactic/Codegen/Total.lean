@@ -299,6 +299,9 @@ inductive TotalRepresentation where
   /-- A `Float` as a `double` whose bits `Float.ofBits` reads as it
   (`Tactic.Header.LeanFloat.FloatRep`): several bit patterns of a NaN represent one value. -/
   | float
+  /-- A `Float32` as a `float` whose bits `Float32.ofBits` reads as it
+  (`Tactic.Header.LeanFloat32.Float32Rep`): several bit patterns of a NaN represent one value. -/
+  | float32
   deriving BEq, Repr
 
 /-- The scope of a statement `f.codegen.total`: its runtime interfaces, and the representations of
@@ -327,6 +330,7 @@ def TotalRepresentation.text : TotalRepresentation → String
   | .optionObject => "Option UInt32 object"
   | .smallInt => "small Int scalar object"
   | .float => "double whose bits read as the Float"
+  | .float32 => "float whose bits read as the Float32"
 
 /-- The scope as the plain report prints it after `f.codegen.total`:
 `level 3: <runtime>; <arguments> -> <result>`, with `no argument` for a function without

@@ -20,8 +20,9 @@ CompCert 3.18 keeps a heap pointer cast to `size_t` as a pointer value, and
 `Cop.sem_and` has no result on a pointer, so the unchanged body has no CompCert execution on any
 heap object.
 
-The verified build therefore compiles `lean.h` with `-DLEAN_COMPCERT`. Under that macro the header
-only declares `lean_is_scalar`, CompCert's frontend turns the declaration into an
+The toolchain's `lean.h` has no `LEAN_COMPCERT` branch. The verified build therefore first applies
+an adaptation patch that adds one, then compiles the patched header with `-DLEAN_COMPCERT`. Under
+that macro the header only declares `lean_is_scalar`, CompCert's frontend turns the declaration into an
 `EF_external "lean_is_scalar"` global, and the helper itself is linked from a C file compiled by
 the system C compiler. No other header function changes; the ones that test for scalars keep
 calling `lean_is_scalar`, now through the external.

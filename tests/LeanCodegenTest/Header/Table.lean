@@ -63,6 +63,15 @@ run_meta expectRow `Float.beq "lean_float_beq" (some ``Float.computes_beq_toBits
 -- `Float.lt` and `Float.decLt` share the C function `lean_float_decLt`.
 run_meta expectRow `Float.lt "lean_float_decLt" (some ``Float.computes_lt_toBits)
 run_meta expectRow `Float.decLt "lean_float_decLt" (some ``Float.computes_decLt_toBits)
+run_meta expectRow `Float.toUInt8 "lean_float_to_uint8" (some ``Float.computes_toUInt8)
+run_meta expectRow `Float.toUInt64 "lean_float_to_uint64" (some ``Float.computes_toUInt64)
+run_meta expectRow `Float.toUSize "lean_float_to_usize" (none)
+run_meta expectRow `Float.toUInt16 "lean_float_to_uint32" (none)
+run_meta expectRow `Float32.toUInt8 "lean_float32_to_uint8" (none)
+run_meta expectRow `Float.toInt8 "lean_float_to_int8" (some ``Float.computes_toInt8)
+run_meta expectRow `Float.toInt64 "lean_float_to_int64" (some ``Float.computes_toInt64)
+run_meta expectRow `Float.toISize "lean_float_to_isize" (none)
+run_meta expectRow `Float.toInt16 "lean_float_to_int32" (none)
 -- `lean_float_add` returns a `double` that reads as the sum, not one value per sum: not listed.
 run_meta expectRow `Float.add "lean_float_add" (none)
 -- `USize.computes_add`, `USize.computes_mul` and `UInt64.computes_toUSize` assume
@@ -176,7 +185,7 @@ run_meta do
 
 -- Every extern function of the twelve namespaces, and the 74 of `Init.Data.UInt.Basic`.
 /--
-info: 329 extern functions, 235 with a header theorem
+info: 329 extern functions, 243 with a header theorem
 Init.Data.UInt.Basic: 74 extern functions, 73 with a header theorem
 -/
 #guard_msgs in
@@ -255,7 +264,7 @@ theorem zeroAdd {program : Concrete.CheckedProgram} {runtime : Concrete.Runtime.
 -- And one with a binder of an empty type, which no argument inhabits: `Empty`, `Fin 0`, and an
 -- instance of the empty class `Inhabited Empty`.
 /--
-error: the binder impossible : Empty of emptyAdd is not of type `Clight.Ident`, an integer type, `Float`, `Bool`, `Concrete.CheckedProgram` or `Concrete.Runtime.Interface`, so `header_row` gives it no argument and the row may be vacuous
+error: the binder impossible : Empty of emptyAdd is not of type `Clight.Ident`, an integer type, `Float`, `Float32`, `Bool`, `Concrete.CheckedProgram` or `Concrete.Runtime.Interface`, so `header_row` gives it no argument and the row may be vacuous
 -/
 #guard_msgs (whitespace := lax) in
 open LeanCodegen.CompCert.V318 LeanCodegen.EmitC LeanCodegen.Runtime.Header.Inline in
@@ -267,7 +276,7 @@ theorem emptyAdd {program : Concrete.CheckedProgram} {runtime : Concrete.Runtime
   nomatch impossible
 
 /--
-error: the binder index : Fin 0 of finZeroAdd is not of type `Clight.Ident`, an integer type, `Float`, `Bool`, `Concrete.CheckedProgram` or `Concrete.Runtime.Interface`, so `header_row` gives it no argument and the row may be vacuous
+error: the binder index : Fin 0 of finZeroAdd is not of type `Clight.Ident`, an integer type, `Float`, `Float32`, `Bool`, `Concrete.CheckedProgram` or `Concrete.Runtime.Interface`, so `header_row` gives it no argument and the row may be vacuous
 -/
 #guard_msgs (whitespace := lax) in
 open LeanCodegen.CompCert.V318 LeanCodegen.EmitC LeanCodegen.Runtime.Header.Inline in
@@ -279,7 +288,7 @@ theorem finZeroAdd {program : Concrete.CheckedProgram} {runtime : Concrete.Runti
   index.elim0
 
 /--
-error: the binder inst : Inhabited Empty of emptyInstanceAdd is not of type `Clight.Ident`, an integer type, `Float`, `Bool`, `Concrete.CheckedProgram` or `Concrete.Runtime.Interface`, so `header_row` gives it no argument and the row may be vacuous
+error: the binder inst : Inhabited Empty of emptyInstanceAdd is not of type `Clight.Ident`, an integer type, `Float`, `Float32`, `Bool`, `Concrete.CheckedProgram` or `Concrete.Runtime.Interface`, so `header_row` gives it no argument and the row may be vacuous
 -/
 #guard_msgs (whitespace := lax) in
 open LeanCodegen.CompCert.V318 LeanCodegen.EmitC LeanCodegen.Runtime.Header.Inline in

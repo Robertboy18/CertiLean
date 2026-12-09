@@ -16,6 +16,10 @@ The second branch of `Contract.NatArith.Inline` is the call of the runtime funct
 contract (`NatArith.family`). This module runs the Clight1 bodies whose heap branch is the call
 `lean_nat_big_op(a1, a2)` on that branch when an argument is a heap pointer:
 
+* `heap_callReturn`: the Clight run of every such body on a heap argument (`HeapPair`), at any
+  external `big` that returns from every memory that preserves the blocks with a property
+  `outcome`; the run returns the external's result to every caller after freeing the local
+  blocks. The slow paths of the `Int` arithmetic share it.
 * `big_callReturn`: every Clight1 function whose parameters are `a1` and `a2` and whose body has
   the shape of `lean_nat_add` and `lean_nat_sub` (the two `lean_is_scalar` tests, any statement on
   two scalars, otherwise `return lean_nat_big_op(a1, a2);`), at every runtime that includes the
@@ -110,6 +114,207 @@ def CallReturnsNat (program : CheckedProgram) (runtime : Concrete.Runtime.Interf
         (.executing caller .skip continuation callerLocals
           (callerTemps.set target result) finalMemory)
 
+/-- **A body of the shape of `lean_nat_add` on a heap argument, at its slow-path external.** Let
+`function` return a `lean_object *`, have the two parameters `a1` (`first`) and `a2` (`second`)
+and duplicate-free parameter and local variable names, and let its body be that of
+`lean_nat_add` over the reads of `a1` and `a2` with any statement `small` on two scalars and
+otherwise the call of the external `big` (`ExternalTarget`). Let `lean_is_scalar` be the adapted
+external and the runtime include it. Let `x` be a pointer, or `x` a tagged word and `y` a
+pointer (`HeapPair`), both canonical for the object pointer type, and let the external return,
+from every memory that preserves the blocks of `memory`, on `x` and `y`, a value canonical for the
+object pointer type in a memory that preserves the blocks, with the property `outcome`. Then the
+entry of `function` reaches a memory `bodyMemory` that preserves the blocks of `memory`, from
+which the external returns `result` in `callMemory` with `outcome`, and the call of `function` on
+`x` and `y` from `memory` runs back to every caller with `result` in a final memory that
+preserves the blocks of `memory`, has the frontier of `callMemory` and agrees with it at the
+frontier block of `bodyMemory`, since the local blocks it frees lie below that block. It is the
+Clight run of the slow paths of the Nat and the `Int` arithmetic. -/
+theorem heap_callReturn {function : Clight.Function}
+    {headerIds : InlineHeaderClight.Identifiers}
+    {isScalarId big first second firstScalar secondScalar scalars callTemporary : Clight.Ident}
+    {small : Clight.Statement}
+    (parameters : function.parameters =
+      [(first, objectPointer headerIds), (second, objectPointer headerIds)])
+    (returnType : function.returnType = objectPointer headerIds)
+    (body : function.body =
+      .sequence
+        (Clight.Statement.makeSeq [
+          NatCompareClight.isScalarCall (objectPointer headerIds) isScalarId firstScalar
+            (.variable first (objectPointer headerIds)),
+          .ifThenElse (.tempVariable firstScalar ScalarClight.uint8Type)
+            (Clight.Statement.makeSeq [
+              NatCompareClight.isScalarCall (objectPointer headerIds) isScalarId secondScalar
+                (.variable second (objectPointer headerIds)),
+              .setTemp scalars
+                (.cast (.tempVariable secondScalar ScalarClight.uint8Type)
+                  ScalarClight.boolType)])
+            (.setTemp scalars ScalarClight.zero)])
+        (.ifThenElse (.tempVariable scalars ScalarClight.signedIntType) small
+          (IntArithClight.returnCall (objectPointer headerIds) callTemporary
+            (.variable big
+              (NatCompareClight.binaryType (objectPointer headerIds) (objectPointer headerIds)))
+            [.variable first (objectPointer headerIds),
+              .variable second (objectPointer headerIds)])))
+    (namesNodup : ((function.parameters ++ function.variables).map Prod.fst).Nodup)
+    (isScalarTarget : ExternalTarget program function isScalarId AdaptedHeader.isScalar
+      [objectPointer headerIds] AdaptedHeader.uint8Type Clight.defaultCallingConvention)
+    {external : Clight.ExternalFunction}
+    (bigTarget : ExternalTarget program function big external
+      [objectPointer headerIds, objectPointer headerIds] (objectPointer headerIds)
+      Clight.defaultCallingConvention)
+    (isScalar : IsScalarRuntimeLayer.Includes runtime) {x y : Value} (heap : HeapPair x y)
+    (castX : ClightSemantics.CastedValue (clightModel program runtime) (objectPointer headerIds) x)
+    (castY : ClightSemantics.CastedValue (clightModel program runtime) (objectPointer headerIds) y)
+    (memory : Memory.State) (outcome : Memory.State → Value → Memory.State → Prop)
+    (call : ∀ later : Memory.State, memory.PreservesExistingBlocks later →
+      ∃ result callMemory,
+        runtime.externalCall external [x, y] later runtime.emptyTrace result callMemory ∧
+          later.PreservesExistingBlocks callMemory ∧
+          (clightModel program runtime).cast result (objectPointer headerIds)
+            (objectPointer headerIds) callMemory = some result ∧
+          outcome later result callMemory) :
+    ∃ bodyMemory result callMemory finalMemory,
+      memory.PreservesExistingBlocks bodyMemory ∧ outcome bodyMemory result callMemory ∧
+      memory.PreservesExistingBlocks finalMemory ∧
+      finalMemory.nextBlock = callMemory.nextBlock ∧
+      callMemory.AgreesAt finalMemory bodyMemory.nextBlock ∧
+      ∀ (caller : Clight.Function) (target : Clight.Ident)
+        (callerLocals : LocalEnvironment (clightModel program runtime))
+        (callerTemps : TempEnvironment (clightModel program runtime))
+        (continuation : Continuation (clightModel program runtime)),
+        ∃ traces, Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
+          (.calling (.internal function) [x, y]
+            (.call (some target) caller callerLocals callerTemps continuation) memory)
+          traces
+          (.executing caller .skip continuation callerLocals
+            (callerTemps.set target result) finalMemory) := by
+  have byValue : ∀ parameter ∈ function.parameters,
+      ClightSemantics.ByValueType parameter.2 := fun _ member => by
+    simp only [parameters, List.mem_cons, List.not_mem_nil, or_false] at member
+    rcases member with rfl | rfl <;> exact .pointer _ _
+  obtain ⟨locals, temps, bodyMemory, entry⟩ :=
+    Laws.functionEntry_nonempty program runtime
+      function [x, y] memory namesNodup byValue (by rw [parameters]; rfl)
+  have bodyPreservation : memory.PreservesExistingBlocks bodyMemory :=
+    Memory.functionEntry_preservesExistingBlocks program runtime entry
+  obtain ⟨result, callMemory, externalCall, callPreservation, returnCast, holds⟩ :=
+    call bodyMemory bodyPreservation
+  obtain ⟨firstRead⟩ := GeneratedMain.Clight1Execution.Parameters.selected_nonempty entry
+    (identifier := first) (type := objectPointer headerIds) (value := x)
+    (by rw [parameters]; exact .head _ _)
+    ((byValueAssignment program runtime).byValueReadback (.pointer _ _) castX)
+  obtain ⟨secondRead⟩ := GeneratedMain.Clight1Execution.Parameters.selected_nonempty entry
+    (identifier := second) (type := objectPointer headerIds) (value := y)
+    (by rw [parameters]; exact .tail _ _ _ (.head _ _))
+    ((byValueAssignment program runtime).byValueReadback (.pointer _ _) castY)
+  let isScalarFunction :=
+    (Laws.globalEnvironment program runtime bodyMemory).resolveFunctionMember
+      isScalarTarget.namesNodup isScalarTarget.member locals
+      (entry.localAbsent isScalarTarget.absent)
+  let bigFunction :=
+    (Laws.globalEnvironment program runtime bodyMemory).resolveFunctionMember
+      bigTarget.namesNodup bigTarget.member locals (entry.localAbsent bigTarget.absent)
+  have invariant := Memory.functionEntry_localAllocationInvariant program runtime entry
+  have injective : locals.BlocksInjective :=
+    Memory.functionEntry_localBlocksInjective program runtime entry
+  obtain ⟨finalMemory, freeLocals⟩ :=
+    Memory.LocalAllocationInvariant.freeLocalsExists (runtime := runtime)
+      (invariant.ofPreservesExistingBlocks callPreservation) injective
+  have notFreed : ∀ range ∈ (clightModel program runtime).blocksOfLocals locals,
+      bodyMemory.nextBlock ≠ range.1 := by
+    intro range member same
+    obtain ⟨_, _, lookup⟩ := Runtime.localBlock_of_mem_blocksOfLocals member
+    exact bodyMemory.validBlock_ne_nextBlock _ (invariant.blockValid lookup) same.symm
+  have firstArgument : ∀ temps : TempEnvironment (clightModel program runtime),
+      EvalExprList (clightModel program runtime) locals temps bodyMemory
+        [.variable first (objectPointer headerIds)] [objectPointer headerIds] [x] :=
+    fun _ => .cons firstRead.evaluation (castX bodyMemory) .nil
+  have bothArguments : ∀ temps : TempEnvironment (clightModel program runtime),
+      EvalExprList (clightModel program runtime) locals temps bodyMemory
+        [.variable first (objectPointer headerIds), .variable second (objectPointer headerIds)]
+        [objectPointer headerIds, objectPointer headerIds] [x, y] :=
+    fun _ => .cons firstRead.evaluation (castX bodyMemory)
+      (.cons secondRead.evaluation (castY bodyMemory) .nil)
+  have bigSteps : ∀ (caller : Clight.Function) (temporary : Clight.Ident)
+      (locals : LocalEnvironment (clightModel program runtime))
+      (temps : TempEnvironment (clightModel program runtime))
+      (continuation : Continuation (clightModel program runtime)),
+      Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
+        (.calling (.external external [objectPointer headerIds, objectPointer headerIds]
+            (objectPointer headerIds) Clight.defaultCallingConvention) [x, y]
+          (.call (some temporary) caller locals temps continuation) bodyMemory)
+        [runtime.emptyTrace, (clightModel program runtime).emptyTrace]
+        (.executing caller .skip continuation locals (temps.set temporary result)
+          callMemory) :=
+    fun _ _ _ _ _ => .cons (.externalFunction externalCall) (.cons .returnState (.refl _))
+  have zeroEval : ∀ temps : TempEnvironment (clightModel program runtime),
+      EvalExpr (clightModel program runtime) locals temps bodyMemory ScalarClight.zero
+        ((clightModel program runtime).intValue (UInt32.ofNat 0)) :=
+    fun _ => .constInt
+  have finalPreservation : memory.PreservesExistingBlocks finalMemory :=
+    (bodyPreservation.trans callPreservation).freeList
+      (Memory.functionEntry_blocksOfLocalsFresh program runtime entry) freeLocals
+  have returnCast' : (clightModel program runtime).cast result (objectPointer headerIds)
+      function.returnType callMemory = some result := by
+    rw [returnType]
+    exact returnCast
+  have classifyIsScalar : (clightModel program runtime).classifyFunction
+      (NatCompareClight.isScalarType (objectPointer headerIds)) =
+        some ([objectPointer headerIds], ScalarClight.uint8Type,
+          Clight.defaultCallingConvention) := rfl
+  have classifyBig : (clightModel program runtime).classifyFunction
+      (NatCompareClight.binaryType (objectPointer headerIds) (objectPointer headerIds)) =
+        some ([objectPointer headerIds, objectPointer headerIds], objectPointer headerIds,
+          Clight.defaultCallingConvention) := rfl
+  have zeroFalse : (clightModel program runtime).boolValue
+      ((clightModel program runtime).intValue (UInt32.ofNat 0)) ScalarClight.signedIntType
+        bodyMemory = some false := rfl
+  have answerFalse : (clightModel program runtime).boolValue (.int (UInt32.ofNat 0))
+      ScalarClight.uint8Type bodyMemory = some false := rfl
+  have answerTrue : (clightModel program runtime).boolValue (.int (UInt32.ofNat 1))
+      ScalarClight.uint8Type bodyMemory = some true := rfl
+  refine ⟨bodyMemory, result, callMemory, finalMemory, bodyPreservation, holds,
+    finalPreservation, Memory.State.nextBlock_freeList freeLocals,
+    callMemory.freeList_agreesAt_of_blocks_ne notFreed freeLocals, ?_⟩
+  rcases heap with ⟨block, offset, rfl, even⟩ | ⟨word, rfl, odd, block, offset, rfl, even⟩
+  · have firstSteps := fun (caller : Clight.Function) => AdaptedHeader.isScalar_steps
+      (functionEntry := Clight1FunctionEntry program runtime)
+      (objectPointerType := objectPointer headerIds) (memory := bodyMemory)
+      (isScalar.call (.heap (memory := bodyMemory) (block := block) even)) caller firstScalar
+    intro caller target callerLocals callerTemps continuation
+    apply Exists.intro
+    clight_steps [entry, body, classifyIsScalar, isScalarFunction.evaluation,
+      isScalarFunction.findFunction, firstArgument, firstSteps, answerFalse, zeroEval,
+      zeroFalse, classifyBig, bigFunction.evaluation, bigFunction.findFunction, bothArguments,
+      bigSteps, returnCast', freeLocals]
+  · have secondArgument : ∀ temps : TempEnvironment (clightModel program runtime),
+        EvalExprList (clightModel program runtime) locals temps bodyMemory
+          [.variable second (objectPointer headerIds)] [objectPointer headerIds]
+          [.pointer block offset] :=
+      fun _ => .cons secondRead.evaluation (castY bodyMemory) .nil
+    have bothEval : ∀ temps : TempEnvironment (clightModel program runtime),
+        EvalExpr (clightModel program runtime) locals
+          (temps.set secondScalar (.int (UInt32.ofNat 0))) bodyMemory
+          (.cast (.tempVariable secondScalar ScalarClight.uint8Type) ScalarClight.boolType)
+          (.int (UInt32.ofNat 0)) :=
+      fun _ => .cast LeanCodegen.Tactic.ClightSteps.EvalExpr.temp_set_self rfl
+    have bothFalse : (clightModel program runtime).boolValue (.int (UInt32.ofNat 0))
+        ScalarClight.signedIntType bodyMemory = some false := rfl
+    have firstSteps := fun (caller : Clight.Function) => AdaptedHeader.isScalar_steps
+      (functionEntry := Clight1FunctionEntry program runtime)
+      (objectPointerType := objectPointer headerIds) (memory := bodyMemory)
+      (isScalar.call (.tagged (memory := bodyMemory) odd)) caller firstScalar
+    have secondSteps := fun (caller : Clight.Function) => AdaptedHeader.isScalar_steps
+      (functionEntry := Clight1FunctionEntry program runtime)
+      (objectPointerType := objectPointer headerIds) (memory := bodyMemory)
+      (isScalar.call (.heap (memory := bodyMemory) (block := block) even)) caller secondScalar
+    intro caller target callerLocals callerTemps continuation
+    apply Exists.intro
+    clight_steps [entry, body, classifyIsScalar, isScalarFunction.evaluation,
+      isScalarFunction.findFunction, firstArgument, firstSteps, answerTrue, secondArgument,
+      secondSteps, bothEval, bothFalse, classifyBig, bigFunction.evaluation,
+      bigFunction.findFunction, bothArguments, bigSteps, returnCast', freeLocals]
+
 /-- **A body of the shape of `lean_nat_add` on a heap argument, under the contract of the runtime
 function.** Let `function` return a `lean_object *`, have the two parameters `a1` (`first`) and
 `a2` (`second`) and duplicate-free parameter and local variable names, and let its body be that
@@ -165,163 +370,44 @@ theorem big_callReturn {function : Clight.Function}
       Contract.NatArith.family.Admits ghost later ∧ ghost.natOf later x = some a ∧
         ghost.natOf later y = some b) :
     CallReturnsNat program runtime ghost function [x, y] memory (op.apply a b) := by
-  have byValue : ∀ parameter ∈ function.parameters,
-      ClightSemantics.ByValueType parameter.2 := fun _ member => by
-    simp only [parameters, List.mem_cons, List.not_mem_nil, or_false] at member
-    rcases member with rfl | rfl <;> exact .pointer _ _
-  obtain ⟨locals, temps, bodyMemory, entry⟩ :=
-    Laws.functionEntry_nonempty program runtime
-      function [x, y] memory namesNodup byValue (by rw [parameters]; rfl)
-  have bodyPreservation : memory.PreservesExistingBlocks bodyMemory :=
-    Memory.functionEntry_preservesExistingBlocks program runtime entry
-  obtain ⟨admits, readX, readY⟩ := reads bodyMemory bodyPreservation
-  obtain ⟨result, callMemory, external, returns⟩ :=
-    Contract.NatArith.family.call_returns contracts admits (s := .big op) (arguments := [x, y])
-      ⟨x, y, a, b, rfl, Or.inr heap.not_tagged, readX, readY, guard, rfl⟩
-      (by show (op.effect x y).Ready bodyMemory; rw [built]; trivial)
-  have outcome : Contract.NatArith.Returns ghost bodyMemory .built (op.apply a b) result
-      callMemory := by
-    have effect : Contract.NatArith.family.effect (.big op) [x, y] = .built := built
-    rw [effect] at returns
-    exact returns
-  have callPreservation : bodyMemory.PreservesExistingBlocks callMemory := by
-    rcases outcome with ⟨-, -, rfl⟩ | ⟨-, -, allocation, -⟩
-    · exact .refl _
-    · exact allocation.preservesExistingBlocks
-  have returnCast : (clightModel program runtime).cast result (objectPointer headerIds)
-      (objectPointer headerIds) callMemory = some result := by
-    rcases outcome with ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩ <;> rfl
-  have castX := castedValue_of_natOf (program := program) (runtime := runtime) headerIds readX
-  have castY := castedValue_of_natOf (program := program) (runtime := runtime) headerIds readY
-  obtain ⟨firstRead⟩ := GeneratedMain.Clight1Execution.Parameters.selected_nonempty entry
-    (identifier := first) (type := objectPointer headerIds) (value := x)
-    (by rw [parameters]; exact .head _ _)
-    ((byValueAssignment program runtime).byValueReadback (.pointer _ _) castX)
-  obtain ⟨secondRead⟩ := GeneratedMain.Clight1Execution.Parameters.selected_nonempty entry
-    (identifier := second) (type := objectPointer headerIds) (value := y)
-    (by rw [parameters]; exact .tail _ _ _ (.head _ _))
-    ((byValueAssignment program runtime).byValueReadback (.pointer _ _) castY)
-  let isScalarFunction :=
-    (Laws.globalEnvironment program runtime bodyMemory).resolveFunctionMember
-      isScalarTarget.namesNodup isScalarTarget.member locals
-      (entry.localAbsent isScalarTarget.absent)
-  let bigFunction :=
-    (Laws.globalEnvironment program runtime bodyMemory).resolveFunctionMember
-      bigTarget.namesNodup bigTarget.member locals (entry.localAbsent bigTarget.absent)
-  have invariant := Memory.functionEntry_localAllocationInvariant program runtime entry
-  have injective : locals.BlocksInjective :=
-    Memory.functionEntry_localBlocksInjective program runtime entry
-  obtain ⟨finalMemory, freeLocals⟩ :=
-    Memory.LocalAllocationInvariant.freeLocalsExists (runtime := runtime)
-      (invariant.ofPreservesExistingBlocks callPreservation) injective
-  have notFreed : ∀ range ∈ (clightModel program runtime).blocksOfLocals locals,
-      bodyMemory.nextBlock ≠ range.1 := by
-    intro range member same
-    obtain ⟨_, _, lookup⟩ := Runtime.localBlock_of_mem_blocksOfLocals member
-    exact bodyMemory.validBlock_ne_nextBlock _ (invariant.blockValid lookup) same.symm
-  have firstArgument : ∀ temps : TempEnvironment (clightModel program runtime),
-      EvalExprList (clightModel program runtime) locals temps bodyMemory
-        [.variable first (objectPointer headerIds)] [objectPointer headerIds] [x] :=
-    fun _ => .cons firstRead.evaluation (castX bodyMemory) .nil
-  have bothArguments : ∀ temps : TempEnvironment (clightModel program runtime),
-      EvalExprList (clightModel program runtime) locals temps bodyMemory
-        [.variable first (objectPointer headerIds), .variable second (objectPointer headerIds)]
-        [objectPointer headerIds, objectPointer headerIds] [x, y] :=
-    fun _ => .cons firstRead.evaluation (castX bodyMemory)
-      (.cons secondRead.evaluation (castY bodyMemory) .nil)
-  have bigSteps : ∀ (caller : Clight.Function) (temporary : Clight.Ident)
-      (locals : LocalEnvironment (clightModel program runtime))
-      (temps : TempEnvironment (clightModel program runtime))
-      (continuation : Continuation (clightModel program runtime)),
-      Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
-        (.calling (.external (Contract.NatArith.family.entry (.big op)).external
-            [objectPointer headerIds, objectPointer headerIds] (objectPointer headerIds)
-            Clight.defaultCallingConvention) [x, y]
-          (.call (some temporary) caller locals temps continuation) bodyMemory)
-        [runtime.emptyTrace, (clightModel program runtime).emptyTrace]
-        (.executing caller .skip continuation locals (temps.set temporary result)
-          callMemory) :=
-    fun _ _ _ _ _ => .cons (.externalFunction external) (.cons .returnState (.refl _))
-  have zeroEval : ∀ temps : TempEnvironment (clightModel program runtime),
-      EvalExpr (clightModel program runtime) locals temps bodyMemory ScalarClight.zero
-        ((clightModel program runtime).intValue (UInt32.ofNat 0)) :=
-    fun _ => .constInt
-  have finalPreservation : memory.PreservesExistingBlocks finalMemory :=
-    (bodyPreservation.trans callPreservation).freeList
-      (Memory.functionEntry_blocksOfLocalsFresh program runtime entry) freeLocals
+  obtain ⟨-, readX, readY⟩ := reads memory (.refl _)
+  obtain ⟨bodyMemory, result, callMemory, finalMemory, bodyPreservation, outcome,
+      finalPreservation, frontier, agreesAt, steps⟩ :=
+    heap_callReturn parameters returnType body namesNodup isScalarTarget bigTarget isScalar heap
+      (castedValue_of_natOf headerIds readX) (castedValue_of_natOf headerIds readY) memory
+      (fun later result callMemory =>
+        Contract.NatArith.Returns ghost later .built (op.apply a b) result callMemory)
+      fun later preservation => by
+        obtain ⟨admits, readX, readY⟩ := reads later preservation
+        obtain ⟨result, callMemory, external, returns⟩ :=
+          Contract.NatArith.family.call_returns contracts admits (s := .big op)
+            (arguments := [x, y])
+            ⟨x, y, a, b, rfl, Or.inr heap.not_tagged, readX, readY, guard, rfl⟩
+            (by show (op.effect x y).Ready later; rw [built]; trivial)
+        have outcome : Contract.NatArith.Returns ghost later .built (op.apply a b) result
+            callMemory := by
+          have effect : Contract.NatArith.family.effect (.big op) [x, y] = .built := built
+          rw [effect] at returns
+          exact returns
+        refine ⟨result, callMemory, external, ?_, ?_, outcome⟩
+        · rcases outcome with ⟨-, -, rfl⟩ | ⟨-, -, allocation, -⟩
+          · exact .refl _
+          · exact allocation.preservesExistingBlocks
+        · rcases outcome with ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩ <;> rfl
   have back := Contract.NatArith.natOf_of_returns outcome
   have reading : ghost.natOf finalMemory result = some (op.apply a b) := by
     rcases outcome with ⟨fits, rfl, -⟩ | ⟨-, rfl, -⟩
     · exact MpzGhost.natOf_taggedWord ghost finalMemory fits
-    · have agrees := framed.agrees
-        (callMemory.freeList_agreesAt_of_blocks_ne notFreed freeLocals)
+    · have agrees := framed.agrees agreesAt
       simp only [MpzGhost.natOf, ite_true] at back ⊢
       rw [agrees]
       exact back
-  have returnCast' : (clightModel program runtime).cast result (objectPointer headerIds)
-      function.returnType callMemory = some result := by
-    rw [returnType]
-    exact returnCast
-  have classifyIsScalar : (clightModel program runtime).classifyFunction
-      (NatCompareClight.isScalarType (objectPointer headerIds)) =
-        some ([objectPointer headerIds], ScalarClight.uint8Type,
-          Clight.defaultCallingConvention) := rfl
-  have classifyBig : (clightModel program runtime).classifyFunction
-      (NatCompareClight.binaryType (objectPointer headerIds) (objectPointer headerIds)) =
-        some ([objectPointer headerIds, objectPointer headerIds], objectPointer headerIds,
-          Clight.defaultCallingConvention) := rfl
-  have zeroFalse : (clightModel program runtime).boolValue
-      ((clightModel program runtime).intValue (UInt32.ofNat 0)) ScalarClight.signedIntType
-        bodyMemory = some false := rfl
-  have answerFalse : (clightModel program runtime).boolValue (.int (UInt32.ofNat 0))
-      ScalarClight.uint8Type bodyMemory = some false := rfl
-  have answerTrue : (clightModel program runtime).boolValue (.int (UInt32.ofNat 1))
-      ScalarClight.uint8Type bodyMemory = some true := rfl
-  unfold CallReturnsNat
-  refine ⟨result, finalMemory, finalPreservation, reading, fun large => ?_, ?_⟩
-  · rcases outcome with ⟨fits, -, -⟩ | ⟨-, rfl, allocation, -⟩
-    · exact absurd large (Nat.not_le.mpr fits)
-    · refine ⟨bodyMemory.nextBlock, rfl, bodyPreservation.frontierMonotone, ?_⟩
-      rw [Memory.State.nextBlock_freeList freeLocals]
-      exact allocation.freshBlockValid
-  rcases heap with ⟨block, offset, rfl, even⟩ | ⟨word, rfl, odd, block, offset, rfl, even⟩
-  · have firstSteps := fun (caller : Clight.Function) => AdaptedHeader.isScalar_steps
-      (functionEntry := Clight1FunctionEntry program runtime)
-      (objectPointerType := objectPointer headerIds) (memory := bodyMemory)
-      (isScalar.call (.heap (memory := bodyMemory) (block := block) even)) caller firstScalar
-    intro caller target callerLocals callerTemps continuation
-    apply Exists.intro
-    clight_steps [entry, body, classifyIsScalar, isScalarFunction.evaluation,
-      isScalarFunction.findFunction, firstArgument, firstSteps, answerFalse, zeroEval,
-      zeroFalse, classifyBig, bigFunction.evaluation, bigFunction.findFunction, bothArguments,
-      bigSteps, returnCast', freeLocals]
-  · have secondArgument : ∀ temps : TempEnvironment (clightModel program runtime),
-        EvalExprList (clightModel program runtime) locals temps bodyMemory
-          [.variable second (objectPointer headerIds)] [objectPointer headerIds]
-          [.pointer block offset] :=
-      fun _ => .cons secondRead.evaluation (castY bodyMemory) .nil
-    have bothEval : ∀ temps : TempEnvironment (clightModel program runtime),
-        EvalExpr (clightModel program runtime) locals
-          (temps.set secondScalar (.int (UInt32.ofNat 0))) bodyMemory
-          (.cast (.tempVariable secondScalar ScalarClight.uint8Type) ScalarClight.boolType)
-          (.int (UInt32.ofNat 0)) :=
-      fun _ => .cast LeanCodegen.Tactic.ClightSteps.EvalExpr.temp_set_self rfl
-    have bothFalse : (clightModel program runtime).boolValue (.int (UInt32.ofNat 0))
-        ScalarClight.signedIntType bodyMemory = some false := rfl
-    have firstSteps := fun (caller : Clight.Function) => AdaptedHeader.isScalar_steps
-      (functionEntry := Clight1FunctionEntry program runtime)
-      (objectPointerType := objectPointer headerIds) (memory := bodyMemory)
-      (isScalar.call (.tagged (memory := bodyMemory) odd)) caller firstScalar
-    have secondSteps := fun (caller : Clight.Function) => AdaptedHeader.isScalar_steps
-      (functionEntry := Clight1FunctionEntry program runtime)
-      (objectPointerType := objectPointer headerIds) (memory := bodyMemory)
-      (isScalar.call (.heap (memory := bodyMemory) (block := block) even)) caller secondScalar
-    intro caller target callerLocals callerTemps continuation
-    apply Exists.intro
-    clight_steps [entry, body, classifyIsScalar, isScalarFunction.evaluation,
-      isScalarFunction.findFunction, firstArgument, firstSteps, answerTrue, secondArgument,
-      secondSteps, bothEval, bothFalse, classifyBig, bigFunction.evaluation,
-      bigFunction.findFunction, bothArguments, bigSteps, returnCast', freeLocals]
+  refine ⟨result, finalMemory, finalPreservation, reading, fun large => ?_, steps⟩
+  rcases outcome with ⟨fits, -, -⟩ | ⟨-, rfl, allocation, -⟩
+  · exact absurd large (Nat.not_le.mpr fits)
+  · refine ⟨bodyMemory.nextBlock, rfl, bodyPreservation.frontierMonotone, ?_⟩
+    rw [frontier]
+    exact allocation.freshBlockValid
 
 
 /-- **`lean_nat_add` on a heap argument, under the contract of `lean_nat_big_add`.** The
