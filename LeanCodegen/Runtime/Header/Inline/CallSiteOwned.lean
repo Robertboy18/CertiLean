@@ -386,7 +386,7 @@ theorem CallsReturnOwned.setter {program : CheckedProgram}
 `ClosureApplicationRuntimeLayer.extend program base`, let `identifier` name the external
 definition of `lean_apply_1`. When from every state of `S` the arguments `args` evaluate to an
 owned closure `.pointer block 0` and some `argument`, the closure gives the callee and its
-arguments in the exclusive saturating case (`ApplyOneExclusiveCall`), the callee is an internal
+arguments in the exclusive saturating case (`ApplyExclusiveCall`), the callee is an internal
 function of the callee type, it runs silently in `clightModel program base` from its calling
 state to some `v` in a memory that preserves the blocks of the calling memory outside `owned`,
 the free of the closure block succeeds there, and the memory after it with `v` in `result` is a
@@ -417,7 +417,7 @@ theorem CallsReturnOwned.applyOneExclusive {program : CheckedProgram}
             (Concrete.Runtime.ClosureApplicationRuntimeLayer.extend program base))
             var temps memory args argumentTypes = some [closure, argument] ∧
           closure = .pointer block Concrete.Offset.zero ∧ owned block ∧
-          Concrete.Runtime.ApplyOneExclusiveCall memory closure argument callee calleeArguments
+          Concrete.Runtime.ApplyExclusiveCall memory closure [argument] callee calleeArguments
             fixedCount ∧
           (clightModel program base).findFunction callee = some (.internal calleeFunction) ∧
           ClightSemantics.functionType calleeFunction =
@@ -445,7 +445,7 @@ theorem CallsReturnOwned.applyOneExclusive {program : CheckedProgram}
       calleeTraces, run, silent, preservation, freeing, next⟩ := hcall memory var temps hS
     exact ⟨_, evaluated, base.emptyTrace, exitMemory, v,
       preservation.mallocFree (.inr inside) freeing,
-      Concrete.Runtime.ClosureApplicationRuntimeLayer.exclusive_external call lookup calleeType
+      Concrete.Runtime.ClosureApplicationRuntimeLayer.exclusive_external rfl call lookup calleeType
         run silent ⟨block, closure_eq, freeing⟩,
       next⟩) hrest
 
@@ -575,7 +575,7 @@ theorem CallsReturnOwned.applyOneShared {program : CheckedProgram}
         (fun fixedBlock member => .inr (fixedOwned fixedBlock member)) increments).trans
         calleePreservation).trans releasePreservation,
       Concrete.Runtime.ClosureApplicationRuntimeLayer.call_external
-        (.shared rfl rfl direct countRead notExclusive arityRead fixedCountRead calleeRead loads
+        (.shared rfl rfl rfl direct countRead notExclusive arityRead fixedCountRead calleeRead loads
           increments lookup calleeType run silent rfl release),
       next⟩) hrest
 

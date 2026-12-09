@@ -14,7 +14,8 @@ import LeanCodegen.CompCert.V318.Concrete.Cop
 
 `decide` and `rfl` checks of `clightModel`, run when `lake build LeanCodegenTest`
 elaborates this module: the global environment and its initialization, the
-memory model, the assembled Clight model, and the scalar semantics.
+memory model, the assembled Clight model, and the scalar semantics. Each section
+below keeps the checks of one former `*Checks` module.
 -/
 
 /-!
@@ -22,7 +23,9 @@ memory model, the assembled Clight model, and the scalar semantics.
 
 `Environment.publicSymbol` mirrors CompCert's `Genv.public_symbol`, whose consumers are
 `eventval_match` and `eventval_valid` (common/Events.v:280/:354). The concrete model has no
-event values, so no library declaration uses it, and it lives here beside its two checks.
+event values, so no library declaration uses it, and it lives here beside its two checks with
+its statement and body unchanged (it was declared in
+`LeanCodegen/CompCert/V318/Concrete/Model.lean`).
 -/
 
 namespace LeanCodegen.CompCert.V318.Concrete.Global
@@ -85,7 +88,7 @@ def sampleSignature : Clight.Signature where
 
 def sampleFunction : Clight.Fundef :=
   .external
-    (.runtime "runtime_sample" sampleSignature)
+    (.runtime "certilean_sample" sampleSignature)
     []
     .void
     Clight.defaultCallingConvention
@@ -281,7 +284,9 @@ end LeanCodegen.CompCert.V318.Concrete.GlobalChecks
 
 `normalizeBitfield` is CompCert's `bitfield_normalize` (cfrontend/Cop.v:1121), the value of
 a bitfield assignment expression. Clight's `assign_loc_bitfield` drops that value
-(cfrontend/Clight.v:246-248), so no library declaration uses it, and it lives here beside its check.
+(cfrontend/Clight.v:246-248), so no library declaration uses it, and it lives here beside its
+check with its statement and body unchanged (it was declared in
+`LeanCodegen/CompCert/V318/Concrete/Memory/Basic.lean`).
 -/
 
 namespace LeanCodegen.CompCert.V318.Concrete.Memory

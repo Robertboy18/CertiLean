@@ -12,17 +12,36 @@
 # their interfaces (source `boundary`):
 # `ByteArray.utf8DecodeChar?.assemble₂` (an `Option Char` result), `Option.isSome` at an
 # `Option UInt32` argument (no function of `Init` or `Std` has an argument of type
-# `Option UInt32`), and `hash64` (a call of the opaque extern `mixHash`). It is not all of `Init` or
-# `Std`: only functions and constants with scalar interfaces in LeanCodegen's level-3 scope.
+# `Option UInt32`), and `hash64` (a call of the opaque extern `mixHash`). Declared too: the 64
+# functions and constants of `Init` and `Std` that the same run certifies at level 3 with a `Nat`
+# result (its scope `tagged Nat < 2^63`) and scalar arguments or none (source `level3-nat`, the
+# groups `NatInit`, `NatStd`, `NatTime` and `NatConst`): `Bool.toNat`, `Char.toNat`,
+# `Std.Time.Weekday.toNat`, the private `ByteArray.utf8DecodeChar?.FirstByte.utf8ByteSize`, the
+# `ctorIdx` of 41 enumerations and 19 constants; the word of a `Nat` result, the low 32 bits of its
+# tagged word `2 * n + 1`, determines `n` modulo `2 ^ 31` only. Declared too: the 52 constants of
+# `Init` and `Std` that the same run certifies at level 3 with a result type with one value (its
+# scope `lean_box(0) of a type with one value`; source `level3-single`, the groups `SingleCat`,
+# `SingleRepr` and `SingleOther`): 29 syntax categories `Lean.Parser.Category.*`, 17 instances
+# `instReprAtom*`, `Unit.unit`, `Std.WP.EStackEnd.mk`, 2 `Inhabited` instances and 2 definitions
+# named `default`; their word is `1`, the low 32 bits of `lean_box(0)`, the same at every value of
+# such a type, so `computes` says only that the call returns. With these the declared set is every
+# one of the 249 functions and constants of `Init` and `Std` that the run certifies at level 3; it
+# is not all of `Init` or `Std`: only those with interfaces in LeanCodegen's level-3 scope.
 #
 # The column `absent` names the Lean versions whose library lacks the function: Lean 4.36 has no
 # `ByteArray.utf8DecodeChar?.isInvalidContinuationByte` (absent `4.36`), so its module is left out
-# there and the declared set at Lean 4.36 is every other row. No row may be absent at the toolchain
-# of the package, where every row is kept: `scripts/corpus.py` refuses the list. The names of the
+# there and the declared set at Lean 4.36 is every other row. The column `rejected` names the Lean
+# versions whose `certify_imported` rejects a row that the toolchain certifies: at Lean 4.36 the 41
+# `ctorIdx` rows (Lean 4.36 implements `T.ctorIdx` by `T.ctorIdx._impl`, a call of `getObjTagNat`,
+# so `record_imported` finds no compiled code of `T.ctorIdx`); they stay declared there and count as
+# `R`, and their modules are left out there. No row may be absent or rejected at the toolchain of
+# the package, where every row is kept: `scripts/corpus.py` refuses the list. The column
+# `heartbeats` gives the `maxHeartbeats` of a row whose certification takes more than the default
+# 200000: `Std.Http.isKnownStatusCode` takes between 200000 and 300000 and has 400000. The names of the
 # generated modules follow the groups and limits of this list (the group `Decode` at the limit 1
 # gives `Decode1` to `Decode7`) and change when the list changes; they are not an import interface:
 # import the modules that `scripts/corpus.py` prints for the current list.
-group	module	function	types	short	source	limit	absent
+group	module	function	types	short	source	limit	absent	rejected	heartbeats
 Bool	Init.Data.Bool	Bool.and'	Bool,Bool		level3
 Bool	Init.Data.Bool	Bool.not'	Bool		level3
 Bool	Init.Data.Bool	Bool.or'	Bool,Bool		level3
@@ -70,7 +89,7 @@ Meta	Init.Meta.Defs	Lean.isSubScriptAlnum	Char		level3
 Hash	Std.Data.DHashMap.Internal.Index	Std.DHashMap.Internal.scrambleHash	UInt64		level3
 Hash	Init.Data.Hashable	hash64	UInt64		boundary
 Option	Init.Data.Option.Basic	Option.isSome	Option UInt32		boundary
-Http	Std.Http.Data.Status	Std.Http.isKnownStatusCode	UInt16		level3	3
+Http	Std.Http.Data.Status	Std.Http.isKnownStatusCode	UInt16		level3	3			400000
 Http	Std.Http.Internal.Char	Std.Http.Internal.Char.bws	Char		level3
 Http	Std.Http.Internal.Char	Std.Http.Internal.Char.ctext	Char		level3
 Http	Std.Http.Internal.Char	Std.Http.Internal.Char.etagc	Char		level3
@@ -159,3 +178,119 @@ ConstTime	Std.Time.Zoned.ZoneRules	Std.Time.TimeZone.instInhabitedStdWall			leve
 ConstTime	Std.Time.Zoned.ZoneRules	Std.Time.TimeZone.instInhabitedStdWall.default		instInhabitedStdWall.default	level3-constant
 ConstTime	Std.Time.Zoned.ZoneRules	Std.Time.TimeZone.instInhabitedUTLocal			level3-constant
 ConstTime	Std.Time.Zoned.ZoneRules	Std.Time.TimeZone.instInhabitedUTLocal.default		instInhabitedUTLocal.default	level3-constant
+NatInit	Init.Data.Bool	Bool.toNat	Bool	Bool.toNat	level3-nat
+NatInit	Init.Data.Char.Basic	Char.toNat	Char	Char.toNat	level3-nat
+NatInit	Init.Data.String.Decode	_private.Init.Data.String.Decode.0.ByteArray.utf8DecodeChar?.FirstByte.utf8ByteSize	ByteArray.utf8DecodeChar?.FirstByte		level3-nat
+NatInit	Init.Data.Float.Model.Unpacked.Sign	Float.Model.UnpackedFloat.Sign.ctorIdx	Float.Model.UnpackedFloat.Sign	Sign.ctorIdx	level3-nat			4.36
+NatInit	Init.Data.Format.Basic	Std.Format.FlattenBehavior.ctorIdx	Std.Format.FlattenBehavior	FlattenBehavior.ctorIdx	level3-nat			4.36
+NatInit	Init.Data.Ord.Basic	Ordering.ctorIdx	Ordering	Ordering.ctorIdx	level3-nat			4.36
+NatInit	Init.Data.String.Decode	ByteArray.utf8DecodeChar?.FirstByte.ctorIdx	ByteArray.utf8DecodeChar?.FirstByte	FirstByte.ctorIdx	level3-nat			4.36
+NatInit	Init.Meta.Defs	Lean.Meta.ApplyNewGoals.ctorIdx	Lean.Meta.ApplyNewGoals	ApplyNewGoals.ctorIdx	level3-nat			4.36
+NatInit	Init.MetaTypes	Lean.Meta.EtaStructMode.ctorIdx	Lean.Meta.EtaStructMode	EtaStructMode.ctorIdx	level3-nat			4.36
+NatInit	Init.MetaTypes	Lean.Meta.TransparencyMode.ctorIdx	Lean.Meta.TransparencyMode	TransparencyMode.ctorIdx	level3-nat			4.36
+NatInit	Init.Prelude	Bool.ctorIdx	Bool	Bool.ctorIdx	level3-nat			4.36
+NatInit	Init.System.IO	IO.FS.FileType.ctorIdx	IO.FS.FileType	FileType.ctorIdx	level3-nat			4.36
+NatInit	Init.System.IO	IO.FS.Mode.ctorIdx	IO.FS.Mode	Mode.ctorIdx	level3-nat			4.36
+NatInit	Init.System.IO	IO.Process.Stdio.ctorIdx	IO.Process.Stdio	Stdio.ctorIdx	level3-nat			4.36
+NatInit	Init.System.IO	IO.TaskState.ctorIdx	IO.TaskState	TaskState.ctorIdx	level3-nat			4.36
+NatStd	Std.Async.Signal	Std.Async.Signal.ctorIdx	Std.Async.Signal	Signal.ctorIdx	level3-nat			4.36
+NatStd	Std.Async.UDP	Std.Async.UDP.Membership.ctorIdx	Std.Async.UDP.Membership	Membership.ctorIdx	level3-nat			4.36
+NatStd	Std.Http.Data.Body.Full	_private.Std.Http.Data.Body.Full.0.Std.Http.Body.Full.State.ctorIdx	Std.Http.Body.Full.State	State.ctorIdx	level3-nat			4.36
+NatStd	Std.Http.Data.Method	Std.Http.Method.ctorIdx	Std.Http.Method	Method.ctorIdx	level3-nat			4.36
+NatStd	Std.Http.Data.Version	Std.Http.Version.ctorIdx	Std.Http.Version	Version.ctorIdx	level3-nat			4.36
+NatStd	Std.Http.Protocol.H1.Message	Std.Http.Protocol.H1.Direction.ctorIdx	Std.Http.Protocol.H1.Direction	Direction.ctorIdx	level3-nat			4.36
+NatStd	Std.Http.Protocol.H1.Redirect	Std.Http.Protocol.H1.RedirectBodyAction.ctorIdx	Std.Http.Protocol.H1.RedirectBodyAction	RedirectBodyAction.ctorIdx	level3-nat			4.36
+NatStd	Std.Net.Addr	Std.Net.AddressFamily.ctorIdx	Std.Net.AddressFamily	AddressFamily.ctorIdx	level3-nat			4.36
+NatStd	Std.Sync.Broadcast	Std.Broadcast.Error.ctorIdx	Std.Broadcast.Error	Broadcast.Error.ctorIdx	level3-nat			4.36
+NatStd	Std.Sync.Channel	Std.CloseableChannel.Error.ctorIdx	Std.CloseableChannel.Error	CloseableChannel.Error.ctorIdx	level3-nat			4.36
+NatStd	Std.Tactic.BVDecide.Bitblast.BVExpr.Basic	Std.Tactic.BVDecide.BVBinOp.ctorIdx	Std.Tactic.BVDecide.BVBinOp	BVBinOp.ctorIdx	level3-nat			4.36
+NatStd	Std.Tactic.BVDecide.Bitblast.BVExpr.Basic	Std.Tactic.BVDecide.BVBinPred.ctorIdx	Std.Tactic.BVDecide.BVBinPred	BVBinPred.ctorIdx	level3-nat			4.36
+NatStd	Std.Tactic.BVDecide.Bitblast.BoolExpr.Basic	Std.Tactic.BVDecide.Gate.ctorIdx	Std.Tactic.BVDecide.Gate	Gate.ctorIdx	level3-nat			4.36
+NatStd	Std.Tactic.BVDecide.LRAT.Internal.Assignment	Std.Tactic.BVDecide.LRAT.Internal.AssignValue.ctorIdx	Std.Tactic.BVDecide.LRAT.Internal.AssignValue	AssignValue.ctorIdx	level3-nat			4.36
+NatStd	Std.Tactic.BVDecide.Syntax	Lean.Elab.Tactic.BVDecide.SolverMode.ctorIdx	Lean.Elab.Tactic.BVDecide.SolverMode	SolverMode.ctorIdx	level3-nat			4.36
+NatTime	Std.Time.Date.Unit.Weekday	Std.Time.Weekday.toNat	Std.Time.Weekday	Weekday.toNat	level3-nat
+NatTime	Std.Time.Date.Unit.Weekday	Std.Time.Weekday.ctorIdx	Std.Time.Weekday	Weekday.ctorIdx	level3-nat			4.36
+NatTime	Std.Time.Date.Unit.Year	Std.Time.Year.Era.ctorIdx	Std.Time.Year.Era	Era.ctorIdx	level3-nat			4.36
+NatTime	Std.Time.Format.Basic	_private.Std.Time.Format.Basic.0.Std.Time.Reason.ctorIdx	Std.Time.Reason	Reason.ctorIdx	level3-nat			4.36
+NatTime	Std.Time.Format.Modifier	Std.Time.DayPeriod.ctorIdx	Std.Time.DayPeriod	DayPeriod.ctorIdx	level3-nat			4.36
+NatTime	Std.Time.Format.Modifier	Std.Time.ExtendedDayPeriod.ctorIdx	Std.Time.ExtendedDayPeriod	ExtendedDayPeriod.ctorIdx	level3-nat			4.36
+NatTime	Std.Time.Format.Modifier	Std.Time.OffsetO.ctorIdx	Std.Time.OffsetO	OffsetO.ctorIdx	level3-nat			4.36
+NatTime	Std.Time.Format.Modifier	Std.Time.OffsetX.ctorIdx	Std.Time.OffsetX	OffsetX.ctorIdx	level3-nat			4.36
+NatTime	Std.Time.Format.Modifier	Std.Time.OffsetZ.ctorIdx	Std.Time.OffsetZ	OffsetZ.ctorIdx	level3-nat			4.36
+NatTime	Std.Time.Format.Modifier	Std.Time.Text.ctorIdx	Std.Time.Text	Text.ctorIdx	level3-nat			4.36
+NatTime	Std.Time.Format.Modifier	Std.Time.ZoneId.ctorIdx	Std.Time.ZoneId	ZoneId.ctorIdx	level3-nat			4.36
+NatTime	Std.Time.Format.Modifier	Std.Time.ZoneName.ctorIdx	Std.Time.ZoneName	ZoneName.ctorIdx	level3-nat			4.36
+NatTime	Std.Time.Time.HourMarker	Std.Time.HourMarker.ctorIdx	Std.Time.HourMarker	HourMarker.ctorIdx	level3-nat			4.36
+NatTime	Std.Time.Zoned.ZoneRules	Std.Time.TimeZone.StdWall.ctorIdx	Std.Time.TimeZone.StdWall	StdWall.ctorIdx	level3-nat			4.36
+NatTime	Std.Time.Zoned.ZoneRules	Std.Time.TimeZone.UTLocal.ctorIdx	Std.Time.TimeZone.UTLocal	UTLocal.ctorIdx	level3-nat			4.36
+NatConst	Init.Data.Char.Ordinal	Char.numCodePoints			level3-nat
+NatConst	Init.Data.Char.Ordinal	Char.numSurrogates			level3-nat
+NatConst	Init.Data.Format.Basic	Std.Format.defIndent			level3-nat
+NatConst	Init.Data.Format.Basic	Std.Format.defWidth			level3-nat
+NatConst	Init.Data.Int.Linear	Int.Internal.Linear.hugeFuel		Int.hugeFuel	level3-nat
+NatConst	Init.Data.Nat.Internal.Linear	Nat.Internal.Linear.fixedVar			level3-nat
+NatConst	Init.Data.Nat.Internal.Linear	Nat.Internal.Linear.hugeFuel		Nat.hugeFuel	level3-nat
+NatConst	Init.Data.SInt.Basic	Int16.size		Int16.size	level3-nat
+NatConst	Init.Data.SInt.Basic	Int8.size		Int8.size	level3-nat
+NatConst	Init.Grind.AC	Lean.Grind.AC.hugeFuel		AC.hugeFuel	level3-nat
+NatConst	Init.Grind.Ring.CommSolver	Lean.Grind.CommRing.hugeFuel		CommRing.hugeFuel	level3-nat
+NatConst	Init.MetaTypes	Lean.Meta.Simp.defaultMaxSteps			level3-nat
+NatConst	Init.Prelude	Lean.defaultMaxRecDepth			level3-nat
+NatConst	Init.Prelude	Lean.firstFrontendMacroScope			level3-nat
+NatConst	Init.Prelude	Lean.reservedMacroScope			level3-nat
+NatConst	Init.Prelude	UInt16.size		UInt16.size	level3-nat
+NatConst	Init.Prelude	UInt8.size		UInt8.size	level3-nat
+NatConst	Std.Data.DTreeMap.Internal.Def	Std.DTreeMap.Internal.delta			level3-nat
+NatConst	Std.Data.DTreeMap.Internal.Def	Std.DTreeMap.Internal.ratio			level3-nat
+SingleCat	Init.BinderPredicates	Lean.Parser.Category.binderPred			level3-single
+SingleCat	Init.Conv	Lean.Parser.Category.conv			level3-single
+SingleCat	Init.Grind.Attr	Lean.Parser.Category.grind_mod			level3-single
+SingleCat	Init.Grind.Interactive	Lean.Parser.Category.grind			level3-single
+SingleCat	Init.Grind.Interactive	Lean.Parser.Category.grind_filter			level3-single
+SingleCat	Init.Grind.Interactive	Lean.Parser.Category.grind_ref			level3-single
+SingleCat	Init.Notation	Lean.Parser.Category.attr			level3-single
+SingleCat	Init.Notation	Lean.Parser.Category.command			level3-single
+SingleCat	Init.Notation	Lean.Parser.Category.doElem			level3-single
+SingleCat	Init.Notation	Lean.Parser.Category.level			level3-single
+SingleCat	Init.Notation	Lean.Parser.Category.prec			level3-single
+SingleCat	Init.Notation	Lean.Parser.Category.prio			level3-single
+SingleCat	Init.Notation	Lean.Parser.Category.rawStx			level3-single
+SingleCat	Init.Notation	Lean.Parser.Category.structInstFieldDecl			level3-single
+SingleCat	Init.Notation	Lean.Parser.Category.stx			level3-single
+SingleCat	Init.Notation	Lean.Parser.Category.tactic			level3-single
+SingleCat	Init.Notation	Lean.Parser.Category.term			level3-single
+SingleCat	Init.RCases	Lean.Parser.Category.rcasesPat			level3-single
+SingleCat	Init.RCases	Lean.Parser.Category.rintroPat			level3-single
+SingleCat	Init.Sym.DSimp.DSimprocDSL	Lean.Parser.Category.sym_dsimp_field			level3-single
+SingleCat	Init.Sym.DSimp.DSimprocDSL	Lean.Parser.Category.sym_dsimproc			level3-single
+SingleCat	Init.Sym.Simp.SimprocDSL	Lean.Parser.Category.sym_discharger			level3-single
+SingleCat	Init.Sym.Simp.SimprocDSL	Lean.Parser.Category.sym_simp_field			level3-single
+SingleCat	Init.Sym.Simp.SimprocDSL	Lean.Parser.Category.sym_simproc			level3-single
+SingleCat	Std.Tactic.Do.Syntax	Lean.Parser.Category.mcasesPat			level3-single
+SingleCat	Std.Tactic.Do.Syntax	Lean.Parser.Category.mintroPat			level3-single
+SingleCat	Std.Tactic.Do.Syntax	Lean.Parser.Category.mrefinePat			level3-single
+SingleCat	Std.Tactic.Do.Syntax	Lean.Parser.Category.mrevertPat			level3-single
+SingleCat	Std.Tactic.Do.Syntax	Lean.Parser.Category.vcgenDischarge			level3-single
+SingleRepr	Init.Data.Float.Float	instReprAtomFloat			level3-single
+SingleRepr	Init.Data.Float.Float32	instReprAtomFloat32			level3-single
+SingleRepr	Init.Data.Repr	instReprAtomBool			level3-single
+SingleRepr	Init.Data.Repr	instReprAtomChar			level3-single
+SingleRepr	Init.Data.Repr	instReprAtomInt			level3-single
+SingleRepr	Init.Data.Repr	instReprAtomNat			level3-single
+SingleRepr	Init.Data.Repr	instReprAtomString			level3-single
+SingleRepr	Init.Data.Repr	instReprAtomUInt16			level3-single
+SingleRepr	Init.Data.Repr	instReprAtomUInt32			level3-single
+SingleRepr	Init.Data.Repr	instReprAtomUInt64			level3-single
+SingleRepr	Init.Data.Repr	instReprAtomUInt8			level3-single
+SingleRepr	Init.Data.Repr	instReprAtomUSize			level3-single
+SingleRepr	Init.Data.SInt.Basic	instReprAtomISize			level3-single
+SingleRepr	Init.Data.SInt.Basic	instReprAtomInt16			level3-single
+SingleRepr	Init.Data.SInt.Basic	instReprAtomInt32			level3-single
+SingleRepr	Init.Data.SInt.Basic	instReprAtomInt64			level3-single
+SingleRepr	Init.Data.SInt.Basic	instReprAtomInt8			level3-single
+SingleOther	Init.Prelude	Unit.unit			level3-single
+SingleOther	Std.Do.SPred.SVal	Std.Do.SVal.instInhabitedStateTupleNil			level3-single
+SingleOther	Std.Http.Data.Body.Empty	Std.Http.Body.instInhabitedEmpty			level3-single
+SingleOther	Std.Http.Data.Body.Empty	Std.Http.Body.instInhabitedEmpty.default		instInhabitedEmpty.default	level3-single
+SingleOther	Std.Time.Zoned.Database.Windows	Std.Time.Database.WindowsDb.default		WindowsDb.default	level3-single
+SingleOther	Std.WP.EStack	Std.WP.EStackEnd.mk			level3-single

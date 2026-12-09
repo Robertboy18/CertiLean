@@ -25,16 +25,19 @@ is a `cases` block whose discriminant is not a byte (`checkCases`, the check of 
 node checks), or when it is a full application of its own function, which the line route that the
 members must take rejects (`lineValueCheck`).
 
-A call of a comparison of the contract registry, of an `ofNat` extern (`Contract.contractCallee?`)
-or of `Int.ofNat` (`Calls.natToIntCallee?`) has the class `contractCall`, not `externCall`: the
-contract route takes it as a call target in a body taken alone, as a module of one declaration
-(`Closing.Input.CalleeEntryReady.contractCallRefines_linked`), and in the bodies of a module that
-the contract module route takes (`EndToEnd.ContractModuleCallRefines`: every body of
-the module passes `ContractLine.check [] []`, and `Int.ofNat` is not a call target there); the
-module route has no case for it. A full application of a declaration of the module whose body has
-such a call has the class `contractCallee`: outside the contract module route, no route composes the
-refinement of the contract route (`EndToEnd.ContractCallRefines`) into a caller, so the walk names
-the call in the caller and goes on into the callee's body, whose calls of the contract route it
+A call of a comparison of the contract registry, of an `ofNat` extern (`Contract.contractCallee?`),
+of `Int.ofNat` (`Calls.natToIntCallee?`) or of `Nat.add` or `Nat.sub` (`Calls.natArithCall?`) has
+the class `contractCall`, not `externCall`: the contract route takes it as a call target in a body
+taken alone, as a module of one declaration
+(`Closing.Input.CalleeEntryReady.contractCallRefines_linked`, and
+`Closing.Input.CalleeEntryReady.natArithCallRefines_linked` for `Nat.add` and `Nat.sub`), and in
+the bodies of a module that the contract module route takes (`EndToEnd.ContractModuleCallRefines`,
+where every body of the module passes `ContractLine.check [] []`, and neither `Int.ofNat`
+nor `Nat.add` and `Nat.sub` are call targets there); the module route has no case for it. A full
+application of a declaration of the module whose body has such a call has the class
+`contractCallee`: outside the contract module route, no route composes the refinement of the
+contract route (`EndToEnd.ContractCallRefines`) into a caller, so the walk names the call in the
+caller and goes on into the callee's body, whose calls of the contract route it
 names too. The walk does not run `ContractLine.check`, so it names these calls in the bodies of the
 contract module route too.
 
@@ -63,9 +66,10 @@ inductive BlockerClass where
   (`contractCall`). -/
   | externCall
   /-- A full application of a comparison of the contract registry, of an `ofNat` extern
-  (`Contract.contractCallee?`) or of `Int.ofNat` (`Calls.natToIntCallee?`), which the contract
-  route takes as a call target in a body taken alone (the contract module route in the bodies of a
-  module, except `Int.ofNat`) and the module route does not. -/
+  (`Contract.contractCallee?`), of `Int.ofNat` (`Calls.natToIntCallee?`) or of `Nat.add` or
+  `Nat.sub` (`Calls.natArithCall?`), which the contract route takes as a call target in a body
+  taken alone (the contract module route in the bodies of a module, except `Int.ofNat`, `Nat.add`
+  and `Nat.sub`) and the module route does not. -/
   | contractCall
   /-- A full application of a declaration of the module whose body has a `contractCall`: only the
   contract module route composes the refinement of the contract route into a caller,
@@ -198,11 +202,12 @@ partial def stripSetters (target : FVarId) : Code .impure → Code .impure
   | code => code
 
 /-- Whether an impure LCNF body has a `let` of a call of a comparison of the contract registry, of
-an `ofNat` extern (`Contract.contractCallee?`) or of `Int.ofNat` (`Calls.natToIntCallee?`),
-through every node and every alternative. -/
+an `ofNat` extern (`Contract.contractCallee?`), of `Int.ofNat` (`Calls.natToIntCallee?`) or of
+`Nat.add` or `Nat.sub` (`Calls.natArithCall?`), through every node and every alternative. -/
 partial def callsContract : Code .impure → Bool
   | code@(.let _ next) =>
-    (Contract.contractCallee? code <|> Calls.natToIntCallee? code).isSome || callsContract next
+    (Contract.contractCallee? code <|> Calls.natToIntCallee? code <|>
+      (Calls.natArithCall? code).map (·.2)).isSome || callsContract next
   | .oset _ _ _ next _ | .uset _ _ _ next _ | .sset _ _ _ _ _ next _ | .setTag _ _ next _
   | .del _ next _ | .inc _ _ _ _ next _ | .dec _ _ _ _ _ next _ => callsContract next
   | .fun declaration next _ | .jp declaration next =>
@@ -229,7 +234,8 @@ partial def walk (scope : Scope) (body : Name) (names : List (FVarId × Name))
       let names' := (declaration.fvarId, declaration.binderName) :: names
       let types' := (declaration.fvarId, declaration.type) :: types
       let headerCall (name : Name) : WalkM Unit :=
-        if (Contract.contractCallee? code <|> Calls.natToIntCallee? code).isSome then
+        if (Contract.contractCallee? code <|> Calls.natToIntCallee? code <|>
+            (Calls.natArithCall? code).map (·.2)).isSome then
           block .contractCall
         else unless scope.headerFunctions.contains name do block .externCall
       let mut next := next
@@ -333,8 +339,8 @@ def auxiliaryNames (declarations : PHashMap Name (Decl .impure)) (functions : Ar
 
 /-- Whether `certify --blockers` decides the auxiliary `name` with its routes: every auxiliary
 but a boxed entry (last component `_boxed`), whose body boxes and unboxes around a call of another
-body. The decisions of the boxed entries can take longer than those of the module's reported
-functions, as on `Std.Data.DTreeMap.Internal.Queries` with its 159 boxed entries. -/
+body. On `Std.Data.DTreeMap.Internal.Queries` the decisions on its 159 boxed entries took 365 s,
+more than the 197 s of its 138 reported functions, and those on its 276 other auxiliaries 60 s. -/
 def decided : Name → Bool
   | .str _ "_boxed" => false
   | _ => true

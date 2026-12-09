@@ -238,7 +238,8 @@ theorem runFunction_computes {block : Block}
           refine ⟨.pointer bodyMemory.nextBlock Offset.zero, .long applied,
             .pointer block Offset.zero, [.long fixed, .long applied], 1, firstFunction,
             bodyMemory.nextBlock, rfl, rfl, Nat.le_refl _,
-            ⟨by decide, bodyMemory.nextBlock, [.long fixed], rfl, ?_, ?_, ?_, ?_, ?_, rfl⟩,
+            ⟨by simp only [List.length_singleton]; decide, bodyMemory.nextBlock, [.long fixed], rfl,
+              ?_, ?_, ?_, ?_, ?_, rfl⟩,
             found, rfl, .long fixed, returnMemory, _, calleeTraces, internal.toSteps,
             internal.traces_empty, calleePreservation.outside _,
             Memory.State.mallocFree_eq_clearRange (size := closureAllocationBytes 1) ?_

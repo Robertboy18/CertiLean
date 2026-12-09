@@ -8,7 +8,7 @@ Authors: Robert Joseph George
 # String comparisons by UTF-8 bytes
 
 The header facts of the LP64 configuration (`EndToEnd.lp64Header_eq` and its neighbours) are
-kernel evaluations that the Rocq importer re-checks by conversion. There `String.decEq` on two
+kernel evaluations. Checked by conversion, `String.decEq` on two
 equal literals, `String.toList` (the well-founded UTF-8 decoder `ByteArray.utf8Decode?.go`) and
 `String.startsWith` (the well-founded `memcmpStr.go`) are slow or stuck, while a decision on two
 lists of bytes is fast. This module gives the byte forms that the lowering uses instead:
@@ -171,7 +171,7 @@ theorem startsWith_eq (s pattern : String) : startsWith s pattern = s.startsWith
 /-- The bytes of the strings of a list contain the bytes of `s` exactly when the list contains `s` (`bytes_inj`).
 The byte lists are compared by `List.instBEq` of `instBEqOfDecidableEq` of `instDecidableEqUInt8`: `BEq (List UInt8)`
 elaborates to `BEq UInt8` of the order package of `UInt8` (`Std.PreorderPackage.toBEq`), whose definitions the kernel
-and the Rocq importer would unfold as well. -/
+would unfold as well. -/
 theorem contains_map_bytes (strings : List String) (s : String) :
     @List.contains _ (@List.instBEq _ instBEqOfDecidableEq) (strings.map bytes) (bytes s) = strings.contains s := by
   apply Bool.eq_iff_iff.mpr

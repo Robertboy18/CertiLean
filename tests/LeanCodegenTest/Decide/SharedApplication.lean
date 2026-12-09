@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import LeanCodegen.Runtime.ClosureApplication.Shared
+import LeanCodegen.Source.Model
 
 /-!
 # The saturating closure application of the source model
@@ -23,6 +24,11 @@ empty state (`State.allocateClosure`, count one). It is applied under the call r
 * `overApplication_open`: the missing witness. The application to two arguments over-saturates
   the closure, and `saturatingApplyClosure` has no transition for it (`lean_apply_2` past the
   arity is not modeled).
+* `applyLet_runs`: in the source model of `EndToEnd.EntryCountedRefinesWith` at the closure
+  applications `saturatingApplyClosure boxZero` (`Primitives.withApplyClosure`), at every arity
+  table, the body `let y := f a; return y` runs through the application of the closure, so the
+  claim at these applications is not the vacuous `EndToEnd.EntryCountedRefines`, whose source
+  model has no run through a closure application.
 
 These are examples of the definitions, not facts about every program.
 -/
@@ -115,5 +121,33 @@ info: 'LeanCodegen.Tactic.DecideTests.SharedApplication.overApplication_open' de
 -/
 #guard_msgs in
 #print axioms overApplication_open
+
+/-- `allocated` with `f` bound to the closure at address 0 and `a` to `lean_box(1)`. -/
+abbrev bound : State := (allocated.write ⟨`f⟩ (.heap 0)).write ⟨`a⟩ (.tagged 1)
+
+open Lean.Compiler.LCNF in
+/-- In the source model of `EndToEnd.EntryCountedRefinesWith` at the arities `globals` and the closure
+applications `saturatingApplyClosure boxZero`, the body `let y := f a; return y` runs from
+`bound`: the application takes the exclusive rule, erases the closure and binds `y` to
+`lean_box(0)`, which the body returns. -/
+theorem applyLet_runs (globals : GlobalInfo) :
+    LeanCodegen.Exec
+      (model ((Source.Model.prims.withPartialApply globals).withApplyClosure
+        (saturatingApplyClosure boxZero)))
+      .empty bound (.let ⟨⟨`y⟩, `y, .const ``Nat [], .fvar ⟨`f⟩ #[.fvar ⟨`a⟩]⟩ (.return ⟨`y⟩))
+      (.returned (.tagged 0) ((bound.eraseObject 0).write ⟨`y⟩ (.tagged 0))) :=
+  .letStep
+    (.closureApply rfl (.cons (.fvar rfl) .nil)
+      (.inl ⟨0, _, `f, [.tagged 3], bound, rfl, allocated_lookup, rfl, rfl, Nat.one_pos,
+        Nat.le_of_ble_eq_true rfl, ⟨rfl, rfl⟩, rfl⟩))
+    (.return rfl)
+
+/--
+info: 'LeanCodegen.Tactic.DecideTests.SharedApplication.applyLet_runs' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms applyLet_runs
 
 end LeanCodegen.Tactic.DecideTests.SharedApplication

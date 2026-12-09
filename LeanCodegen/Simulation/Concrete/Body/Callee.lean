@@ -106,10 +106,11 @@ of `returnType` (`ReturnTypeReadiness.CodeReady`) has a `FramedLocatedRecursive`
 execution continuation, entry locals, root world, `reserved` blocks, root memory, join environment
 and source result, when:
 
-* the table `pointers` with the source addresses `address` is placed in the root memory at
-  `reserved` blocks in the root world (`GroundStatics.Placed`) and every call of the name of an
-  entry under `R` leaves the state unchanged and returns the address of the name (`reads`, as
-  under `Primitives.withGroundStatics`);
+* the table `pointers` with the source values `staticValue`, each a tagged scalar or a heap
+  address, is placed in the root memory at `reserved` blocks in the root world
+  (`StaticValues.Placed`) and every call of the name of an entry under `R` leaves the state
+  unchanged and returns the value of the name (`reads`, as under `Primitives.withWarmCells` at
+  `StaticValues.stored`);
 * for every entry `(c, type, slot, cell)` of the table `cells` and source values `value`, the
   value of `c` has the IR type `type` (`valueTyped`), the cell is filled with it at the root of
   the frame for every initializer symbol of the program (`RootFrame.OnceFilled`, `filled`), and
@@ -158,13 +159,14 @@ theorem framedLocatedRecursive
     {rootMemory : Memory.State}
     {sourceJoins : JoinEnv}
     {sourceResult : ExecResult (Runtime.model { primitives with call := R })}
-    {address : Name → SourceAddress}
+    {staticValue : Name → SourceValue}
     (placed :
-      (GroundStatics.mk pointers address).Placed program.input reserved rootAllocation rootMemory)
+      (StaticValues.mk pointers staticValue).Placed program.input reserved rootAllocation
+        rootMemory)
     (reads :
       ∀ entry ∈ pointers, ∀ {arguments state finalState result},
         R entry.1 arguments state finalState result →
-          finalState = state ∧ result = .heap (address entry.1))
+          finalState = state ∧ result = staticValue entry.1)
     {value : Name → SourceValue}
     (valueTyped : ∀ entry ∈ cells, GeneratedValueType (value entry.1) entry.2.1)
     (filled :
@@ -321,7 +323,7 @@ theorem framedLocatedRecursive
   | groundRead member valueShape objectType notCurrent infoRequired callMode referenceMode
       parameters identifierResolution notLocal _ nextRecursive =>
       exact FramedLocatedRecursive.of_onTrue <|
-        LocatedRecursiveWith.groundReadLet (statics := ⟨pointers, address⟩) valueShape
+        LocatedRecursiveWith.groundReadLet (statics := ⟨pointers, staticValue⟩) valueShape
           objectType notCurrent infoRequired callMode referenceMode parameters
           identifierResolution notLocal member placed (reads _ member) letPreserves_true
           ((nextRecursive returnsReady.letDecl_next).on _)
@@ -346,8 +348,9 @@ end CalleeBodyReadyWith
 
 `CalleeBodyReadyWith.framedLocatedRecursive` at no once cell (`CalleeBodyReadyAt`): every body
 certified by `CalleeBodyReadyAt … false pointers` has a `FramedLocatedRecursive` simulation in
-`callee.lowered` when the table `pointers` is placed at the root (`GroundStatics.Placed`) and
-every call of the name of an entry under `R` returns its address (`reads`).
+`callee.lowered` when the table `pointers` with the values `staticValue` is placed at the root
+(`StaticValues.Placed`) and every call of the name of an entry under `R` returns its value
+(`reads`).
 -/
 theorem CalleeBodyReadyAt.framedLocatedRecursive
     {moduleName : Name}
@@ -390,18 +393,19 @@ theorem CalleeBodyReadyAt.framedLocatedRecursive
     {rootMemory : Memory.State}
     {sourceJoins : JoinEnv}
     {sourceResult : ExecResult (Runtime.model { primitives with call := R })}
-    {address : Name → SourceAddress}
+    {staticValue : Name → SourceValue}
     (placed :
-      (GroundStatics.mk pointers address).Placed program.input reserved rootAllocation rootMemory)
+      (StaticValues.mk pointers staticValue).Placed program.input reserved rootAllocation
+        rootMemory)
     (reads :
       ∀ entry ∈ pointers, ∀ {arguments state finalState result},
         R entry.1 arguments state finalState result →
-          finalState = state ∧ result = .heap (address entry.1)) :
+          finalState = state ∧ result = staticValue entry.1) :
     FramedLocatedRecursive program runtime { primitives with call := R } projectionIds
       callee.directContext callee.lowered functionContinuation executionContinuation targetLocals
       rootAllocation reserved rootMemory returnType sourceJoins sourceResult code :=
   CalleeBodyReadyWith.framedLocatedRecursive checkedProgramInput baseContext_eq closed refined
-    ready returnsReady placed reads (value := fun name => .heap (address name))
+    ready returnsReady placed reads (value := staticValue)
     (fun _ member => nomatch member) (fun member => nomatch member)
     (fun _ member => nomatch member)
 
@@ -416,7 +420,7 @@ certified by `CalleeBodyReady` whose returns have the representation of `returnT
 (`ReturnTypeReadiness.CodeReady`) has a `FramedLocatedRecursive` simulation in `callee.lowered` at
 `returnType` over the primitives with calls `R`, at every function and execution continuation,
 entry locals, root world, `reserved` blocks, root memory, join environment and source result. It
-is `CalleeBodyReadyAt.framedLocatedRecursive` at the empty table (`GroundStatics.placed_nil`).
+is `CalleeBodyReadyAt.framedLocatedRecursive` at the empty table (`StaticValues.placed_nil`).
 -/
 theorem CalleeBodyReady.framedLocatedRecursive
     {moduleName : Name}
@@ -461,7 +465,7 @@ theorem CalleeBodyReady.framedLocatedRecursive
       callee.directContext callee.lowered functionContinuation executionContinuation targetLocals
       rootAllocation reserved rootMemory returnType sourceJoins sourceResult code :=
   CalleeBodyReadyAt.framedLocatedRecursive checkedProgramInput baseContext_eq closed refined ready
-    returnsReady (address := fun _ => 0) (GroundStatics.placed_nil _ _ _ _ _)
+    returnsReady (staticValue := fun _ => .tagged 0) (StaticValues.placed_nil _ _ _ _ _)
     fun _ member => nomatch member
 
 /--

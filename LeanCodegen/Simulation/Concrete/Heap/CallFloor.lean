@@ -610,6 +610,17 @@ theorem CountedCallRunReady.countsDropWithin
       exact
         nextDrop (above.decrementNonfinal nonfinal) (fits.decrementNonfinal nonfinal)
           (drop.decrementNonfinal read shared nonfinal) next
+  | @decCall _ floor _ _ _ decrementRefinement _ _ shared _ nextDrop =>
+      intro joins state value final above fits drop execution
+      obtain ⟨object, decremented, read, decrement, next⟩ :=
+        (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).1 execution
+      have nonfinal :=
+        CountsAbove.decrementNonfinal_of_referenceDecrement above.countsAbove
+          (floor := fun fvarId => floor fvarId - 1) (Nat.sub_pos_of_lt shared) read
+          (decrementRefinement.decrement decrement)
+      exact
+        nextDrop (above.decrementNonfinal nonfinal) (fits.decrementNonfinal nonfinal)
+          (drop.decrementNonfinal read shared nonfinal) next
   | persistentInc _ nextDrop =>
       intro joins state value final above fits drop execution
       obtain ⟨object, incremented, -, increment, next⟩ :=

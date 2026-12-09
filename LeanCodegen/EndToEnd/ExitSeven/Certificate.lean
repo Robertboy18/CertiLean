@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import LeanCodegen.EndToEnd.ExitSeven.Source
-import LeanCodegen.EndToEnd.RocqExport
+import LeanCodegen.EndToEnd.Evaluation
 import LeanCodegen.Simulation.Concrete.Main.Program
 import LeanCodegen.Tactic.IdentifierNodup
 import LeanCodegen.Tactic.Codegen.Certificate
@@ -46,7 +46,7 @@ and `valid` gives the facts of every stage. From them:
   `lean_setup_args` and runtime-initializer declarations from the unit's
   function definitions;
 * `adapter`, the process-entry adapter certificate of `executable` (the
-  zero-parameter wrapper `RocqExport.wrapperIdentifier` around the two-parameter
+  zero-parameter wrapper `wrapperIdentifier` around the two-parameter
   generated `main`), and the adapted program `adaptedProgram` checked against
   `header`, whose `EmittedProgram.Certificate`
   (`EmittedProgram.Certificate.ofEntryAdapter` at `adapter`, an example in
@@ -228,14 +228,22 @@ def checkedExecutable :
 
 /-! ## The process-entry adapter -/
 
+/-- The identifier of the zero-parameter wrapper that calls generated `main`. -/
+def wrapperIdentifier : Clight.Ident :=
+  LP64ClightContext.sourceIdentifier "lean_codegen_process_entry"
+
+/-- The identifier of the wrapper's local holding the result of generated `main`. -/
+def resultIdentifier : Clight.Ident :=
+  LP64ClightContext.sourceIdentifier "lean_codegen_process_result"
+
 /-- The wrapper identifier names no definition of the assembled program. -/
 theorem wrapperFresh :
-    RocqExport.wrapperIdentifier ∉ executable.assembled.program.definitions.map Prod.fst := by
+    wrapperIdentifier ∉ executable.assembled.program.definitions.map Prod.fst := by
   decide +kernel
 
 /-- The process-entry adapter certificate of `executable`. -/
 def adapter : EntryAdapter.Certificate executable :=
-  .ofExecutable executable RocqExport.wrapperIdentifier RocqExport.resultIdentifier
+  .ofExecutable executable wrapperIdentifier resultIdentifier
     wrapperFresh
 
 /-- The adapted program checked against `header`. -/

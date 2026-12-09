@@ -152,6 +152,18 @@ theorem CountedCallRunReady.returnShaped
       exact ReturnShaped.prepend step.kept
         (nextShaped (above.decrementNonfinal nonfinal) (fits.decrementNonfinal nonfinal)
           (step.belowNext below) next)
+  | @decCall _ floor _ _ _ decrementRefinement _ _ shared _ nextShaped =>
+      intro joins state outcome above fits below execution
+      obtain ⟨value, decremented, read, decrement, next⟩ :=
+        (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).1 execution
+      have nonfinal :=
+        CountsAbove.decrementNonfinal_of_referenceDecrement above.countsAbove
+          (floor := fun fvarId => floor fvarId - 1) (Nat.sub_pos_of_lt shared) read
+          (decrementRefinement.decrement decrement)
+      have step := ShapeStep.decrementNonfinal nonfinal
+      exact ReturnShaped.prepend step.kept
+        (nextShaped (above.decrementNonfinal nonfinal) (fits.decrementNonfinal nonfinal)
+          (step.belowNext below) next)
   | persistentInc _ nextShaped =>
       intro joins state outcome above fits below execution
       obtain ⟨value, incremented, -, increment, next⟩ :=

@@ -43,7 +43,8 @@ the parameters and the case hypotheses only (`computes_add`, `computes_sub`, `co
 `false_toUInt8_toUInt32`), but the 8-, 16- and 32-bit cases of `computes_mul` and the fixed
 widths of `computes_shiftLeft` and `computes_shiftRight`, which run the body one step at a time
 (`mul_exec_uint8`, `mul_exec_uint16`, `mul_exec_uint32`, `shift_exec_uint8`, …, `shift_exec_uint64`).
-The header rows of `Tactic.Header.UInt8`, …, `Tactic.Header.USize` are their instances.
+The header rows of
+`Tactic.Header.UInt8`, …, `Tactic.Header.USize` are their instances.
 -/
 
 /- `simp` closes `a ≤ a` with `Std.le_refl`, whose `Std.Refl` instance Lean finds through the type's
@@ -68,14 +69,17 @@ open LeanCodegen.EmitC
 /-- The unsigned integer types of Lean whose operations `lean.h` implements by the bodies of
 `Runtime.Header.Inline.UInt`: the five kinds `EmitC.OfNatClight.Kind` of the words of `lean.h`,
 `.uint8` (`UInt8`, `uint8_t`), `.uint16` (`UInt16`, `uint16_t`), `.uint32` (`UInt32`, `uint32_t`),
-`.uint64` (`UInt64`, `uint64_t`) and `.usize` (`USize`, `size_t` on the LP64 targets). -/
+`.uint64` (`UInt64`, `uint64_t`) and `.usize` (`USize`, `size_t` on the LP64 targets). Until shift
+106 this was an inductive type of its own with these five constructors in this order (the gate's
+DUPIND group of the four such types); it is kept word for word in
+`LeanCodegenTest.Header.UIntTypeBefore106`. -/
 abbrev UIntType := LeanCodegen.EmitC.OfNatClight.Kind
 
 open Lean Meta Simp in
 /-- The `simp` step from `(some a).bind f` to `f a` with the proof `Option.bind_some a f`.
 `Option.bind_some` is a `rfl` theorem, which `simp` applies by reducing the `bind` in place, with no
 step in the proof: the reduction leaves junctions `Option.bind ≟ Option.map` in the proof at which
-the Rocq import of the theorem computes the words. With `Option.bind_some` out of the simp
+a kernel check of the theorem computes the words. With `Option.bind_some` out of the simp
 set, this step names it at the variables `a` and `f` instead. `UIntType.computes_add`,
 `computes_sub`, `computes_mul`, `computes_div`, `computes_mod`, `computes_complement`,
 `computes_neg`, `computes_decEq`, `computes_decLt` and `computes_decLe` use it, and so do
@@ -243,8 +247,8 @@ theorem mod_two_pow_of_lt {n k w : Nat} (h : n < 2 ^ k) (hk : k ≤ w) : n % 2 ^
 
 /-- The `toNat` of the numbers of bits `8#32`, `16#32`, `32#32` and `64#64` (`BitVec.toNat_ofNat`)
 and of a `uint8_t` or `uint16_t` shift amount widened to 32 bits (`BitVec.toNat_setWidth`), by
-`mod_two_pow_of_lt`, without evaluating `2 ^ 32` or `2 ^ 64`, which the Rocq import of the shifts
-computes in unary. `toNat_toBitVec_bits` states the first four through `toNat`. -/
+`mod_two_pow_of_lt`, without evaluating `2 ^ 32` or `2 ^ 64`. `toNat_toBitVec_bits` states the
+first four through `toNat`. -/
 theorem shift_mod_two_pow :
     8 % 2 ^ 32 = 8 ∧ 16 % 2 ^ 32 = 16 ∧ 32 % 2 ^ 32 = 32 ∧ 64 % 2 ^ 64 = 64 ∧
       (∀ b : UInt8, b.toNat % 2 ^ 32 = b.toNat) ∧ ∀ b : UInt16, b.toNat % 2 ^ 32 = b.toNat :=
@@ -262,8 +266,8 @@ theorem uint32_toUInt64_one : (1 : UInt32).toUInt64 = 1 :=
   UInt64.toNat_inj.mp (by rw [UInt32.toNat_toUInt64, UInt32.toNat_one, UInt64.toNat_one])
 
 /-- The value of the `size_t` word `0`, through `toNat`. `computes_div` and `computes_mod` rewrite
-with it at `b = 0`, with `USize.toUInt64_ofNat` out of the simp set: that lemma's proof names
-`UInt32.size_le_usizeSize`, whose Rocq import overflows the stack. -/
+with it at `b = 0`, with `USize.toUInt64_ofNat` out of the simp set (that lemma's proof names
+`UInt32.size_le_usizeSize`). -/
 theorem usize_toUInt64_zero : (0 : USize).toUInt64 = 0 :=
   UInt64.toNat_inj.mp (by rw [USize.toNat_toUInt64, USize.toNat_zero, UInt64.toNat_zero])
 
@@ -322,8 +326,8 @@ theorem word32_one_mul (x : Word32.Word) : Word32.mul 1 x = x := by
 /-- The run of the body `return 1U*a1*a2;` of `lean_uint8_mul` (`UIntHeaderClight.mul`) on `a` and
 `b`, one step at a time: the parameter reads (`parameterValue?_first`, `parameterValue?_second`),
 the two products (`binary_mul_uint32Type`), `Option.bind_some`, `word32_one_mul`, the return cast
-(`cast_word32_unsigned`) and the word equation. `computes_mul` uses it in place of `header_exec`, whose
-`simp` run of the whole body the Rocq import of `computes_mul` does not check in time. -/
+(`cast_word32_unsigned`) and the word equation. `computes_mul` uses it in place of a `simp` run
+of the whole body by `header_exec`. -/
 theorem mul_exec_uint8 (distinct : first ≠ second) (a b : UInt8) :
     ∀ memory temps, execStmt? (clightModel program runtime)
       (parameterValue? (UIntHeaderClight.mul (UIntType.width .uint8) first second).parameters
@@ -473,8 +477,8 @@ theorem toNat_toBitVec_bits :
     (BitVec.toNat_ofNat 64 64).trans shift_mod_two_pow.2.2.2.1⟩
 
 /-- The divisors `32` and `64` of the shift amounts of `lean_uint32_shift_left`, …,
-`lean_uint64_shift_right` are not `0`, through `toNat` (`toNat_toBitVec_bits`): `simp` would decide
-the equations of the words, which the Rocq import of the shifts computes. -/
+`lean_uint64_shift_right` are not `0`, through `toNat` (`toNat_toBitVec_bits`), where `simp`
+would decide the equations of the words. -/
 theorem toBitVec_bits_eq_zero :
     ((32 : UInt32).toBitVec = BitVec.ofInt 32 0) = False ∧
       ((64 : UInt64).toBitVec = BitVec.ofInt 64 0) = False :=
@@ -616,8 +620,7 @@ theorem binary_shiftRight_uint16Type (a b : UInt16) (memory : (clightModel progr
 parameter reads (`parameterValue?_first`, `parameterValue?_second`), the amount
 (`binary_mod_promoted`), the shift `hv` to the `int` word `v`, `Option.bind_some`, the return cast
 (`cast_word32_unsigned`) and `hw`, the word `v % 256` of the result `w`. `computes_shiftLeft` and
-`computes_shiftRight` use it in place of `header_exec`, whose `simp` run of the whole body the Rocq
-import of the theorems does not check in time. -/
+`computes_shiftRight` use it in place of a `simp` run of the whole body by `header_exec`. -/
 theorem shift_exec_uint8 (distinct : first ≠ second) (operation : Clight.BinaryOperation)
     (a b w : UInt8) (v : UInt32)
     (hv : ∀ memory, (clightModel program runtime).binary operation (Value.int a.toUInt32)
@@ -791,8 +794,8 @@ theorem computes_neg (t : UIntType) (platform : t.Platform) (a : t.Carrier) :
 
 /-- `false` as a `uint8_t`, widened to `unsigned int`, is `0`, through `toNat`. `computes_decEq`,
 `computes_decLt` and `computes_decLe` rewrite with it: without it `header_exec` closes their `false`
-cases, `0 = false.toUInt8.toUInt32`, by `rfl`, which the Rocq import of the theorems does not check
-in time. `header_signed_compare` (`Tactic.Header.SignedCompare`) rewrites with it in its
+cases, `0 = false.toUInt8.toUInt32`, by `rfl`. `header_signed_compare`
+(`Tactic.Header.SignedCompare`) rewrites with it in its
 `simp_all`. -/
 theorem false_toUInt8_toUInt32 : false.toUInt8.toUInt32 = 0 :=
   UInt32.toNat_inj.mp (by simp [Bool.toUInt8])

@@ -90,8 +90,9 @@ def isPlatformPremise (type : Expr) : Bool :=
     lhs.isConstOf ``System.Platform.numBits && (rhs.nat? == some 64 || rhs.rawNatLit? == some 64)
   | none => false
 
-/-- Fails unless the theorem `decl` of statement `type` is a `Computes` statement that holds at the
-arguments it builds for the whole telescope of `type`, in order: the distinct identifiers `1`, `2`,
+/-- Fails unless the theorem `decl` of statement `type` is a `head` statement (by default
+`Computes`; `Source.Claim.TotalCorrect` for the level-(3) rows of `Tactic.Header.Claim`) that holds
+at the arguments it builds for the whole telescope of `type`, in order: the distinct identifiers `1`, `2`,
 … for the binders of type `Clight.Ident` (CompCert's `Positive`), `dataWitness?` for every other
 binder whose type is not a proposition, and for a hypothesis (a binder whose type is a proposition,
 an instance argument included), which must mention no binder other than the identifiers, the proof
@@ -102,11 +103,12 @@ unsatisfiable hypotheses, such as `first = second` beside `first ≠ second`, an
 hypothesis it does not decide, about an argument. The platform premise
 `System.Platform.numBits = 64` (`isPlatformPremise`) is the one hypothesis it does not decide: it
 takes it as a local hypothesis, the premise of a row of 64-bit targets only. -/
-def checkNotVacuous (decl : Name) (type : Expr) : MetaM Unit := do
+def checkNotVacuous (decl : Name) (type : Expr)
+    (head : Name := `LeanCodegen.Runtime.Header.Inline.Computes) : MetaM Unit := do
   -- the hypotheses as stated, for the messages
   let statedHypotheses ← forallTelescope type fun binders conclusion => do
-    unless conclusion.isAppOfArity `LeanCodegen.Runtime.Header.Inline.Computes 5 do
-      throwError "the conclusion of {decl} is not a `Computes` statement"
+    unless conclusion.isAppOf head do
+      throwError "the conclusion of {decl} is not a `{head.components.getLast!}` statement"
     let mut identifiers := #[]
     for binder in binders do
       if (← whnfR (← inferType binder)).isConstOf `LeanCodegen.CompCert.V318.Clight.Positive then

@@ -8,10 +8,11 @@ import LeanCodegen.Runtime.Concrete.ClosureBlock
 import LeanCodegen.Runtime.Header.Basic
 
 /-!
-# The exclusive saturating case of `lean_apply_1`
+# The exclusive saturating case of `lean_apply_n`
 
-`lean_apply_1(f, a)` of the Lean 4.35 runtime (`src/runtime/apply.cpp`, in `libleanrt.a`) on a
-closure `f` with `m_arity = k + 1` and `m_num_fixed = k` (the saturating case) has two calling
+`lean_apply_n(f, a_1, …, a_n)` (`1 ≤ n ≤ closureMaxArgs`) of the Lean 4.35 runtime
+(`src/runtime/apply.cpp`, in `libleanrt.a`, generated for every `n` from one template) on a
+closure `f` with `m_arity = k + n` and `m_num_fixed = k` (the saturating case) has two calling
 conventions, separated by `LEAN_CLOSURE_MAX_ARGS = 16` (`lean.h:31`;
 `RuntimeHeaderClight.closureMaxArgs` of `Runtime/Header/Basic.lean`, written `closureMaxArgs`
 below, the number of fixed-arity `lean_apply_N` entry points of the header; the limit
@@ -19,38 +20,43 @@ below, the number of fixed-arity `lean_apply_N` entry points of the header; the 
 `lean_object** _args`, `EmitC.lean:949`, is the same number, read from the runtime by an opaque
 function):
 
-* `k + 1 ≤ 16`: it calls `m_fun(m_objs[0], …, m_objs[k - 1], a)` and returns its result. If `f`
+* `k + n ≤ 16`: it calls `m_fun(m_objs[0], …, m_objs[k - 1], a_1, …, a_n)` and returns its
+  result. If `f`
   is exclusive (`m_rc = 1`), the call runs in the memory as it is, passing the ownership of the
   fixed arguments to the callee, and after the callee returns `lean_free_object(f)` frees the
   closure block. If `f` is shared, it increments every fixed argument before the call and runs
   `lean_dec_ref(f)` after it.
-* `k + 1 > 16`, exclusive or shared: it copies the fixed arguments, incrementing each heap one,
-  and then `a` into an array on its stack, calls `m_fun` with the address of that array and runs
-  `lean_dec_ref(f)` after it. This module does not specify that case.
+* `k + n > 16`, exclusive or shared: it copies the fixed arguments, incrementing each heap one,
+  and then `a_1, …, a_n` into an array on its stack, calls `m_fun` with the address of that array
+  and runs `lean_dec_ref(f)` after it. This module does not specify that case.
 
 The callee is a function of the Clight program, and a CompCert external call cannot call back
 into the program, so this behaviour is not an external-call rule of a runtime layer. This module
-states the two memory-level halves of the exclusive direct case (`k + 1 ≤ closureMaxArgs`) and
-derives both from `ClosureBlockRelation`:
+states the two memory-level halves of the exclusive direct case (`k + n ≤ closureMaxArgs`) and
+derives both from `ClosureBlockRelation`, at every `n`:
 
 * `closureArgumentLoads`: the loads of `m_objs[index]`, …, `m_objs[index + count - 1]`;
-* `ApplyOneExclusiveCall`: the callee and its arguments in the exclusive saturating case of arity
-  at most `closureMaxArgs`;
+* `ApplyExclusiveCall`: the callee and its arguments in the exclusive saturating case of arity
+  at most `closureMaxArgs`, for the nonempty applied arguments `applied` (`n = applied.length`,
+  `1 ≤ n`, as `EmitC` emits `lean_apply_n` only on a nonempty argument list);
 * `ApplyOneExclusiveRelease`: the free of the closure block after the callee returns, CompCert's
   `free` (`Memory.State.mallocFree`, `extcall_free_sem`): it reads the size word at byte `-8` and
   frees the block from byte `-8`;
 * `ClosureBlockRelation.exists_closureArgumentLoads`: the loads of a related block return targets
   that represent the fixed arguments;
-* `ClosureBlockRelation.exists_applyOneExclusiveCall`: a related block of arity
-  `fixedArgs.length + 1 ≤ closureMaxArgs` with count 1 has this call, with callee
-  `code function` and arguments that represent `fixedArgs` followed by the applied argument;
+* `ClosureBlockRelation.exists_applyExclusiveCall`: a related block of arity
+  `fixedArgs.length + applied.length ≤ closureMaxArgs` with count 1 and nonempty `applied` has
+  this call, with callee
+  `code function` and arguments that represent `fixedArgs` followed by `applied`;
 * `ClosureBlockRelation.exists_applyOneExclusiveRelease`: the free succeeds in every memory that
   agrees on the block with a memory in which the block is related;
 * `ApplyOneExclusiveRelease.agreesAt_of_ne`, `ApplyOneExclusiveRelease.nextBlock_eq`: every other
   block and the frontier are unchanged by the free.
 
-`LEAN_CLOSURE_MAX_ARGS` is `closureMaxArgs`. Arities 17 to 20 use the array convention, which
-`ApplyOneExclusiveCall` excludes.
+A conformance check runs the real `lean_apply_n` against these clauses for every `n` from 1 to
+16 on saturating closures of arity `n` to 20, checks that `LEAN_CLOSURE_MAX_ARGS` is
+`closureMaxArgs`, and shows the array convention, which `ApplyExclusiveCall` excludes, for
+arities 17 to 20. The gcc build covers every `n`; the CompCert build covers `n = 1` only.
 -/
 namespace LeanCodegen.CompCert.V318.Concrete.Runtime
 
@@ -66,31 +72,37 @@ def closureArgumentLoads (memory : Memory.State) (block : Block) : Nat → Nat �
         (closureArgumentLoads memory block (index + 1) count).map (value :: ·)
 
 /--
-`ApplyOneExclusiveCall memory closure argument callee arguments fixedCount`: the exclusive
-saturating case of `lean_apply_1(closure, argument)` with the direct calling convention, up to the
-call of `m_fun`. The arity `fixedCount + 1` is at most `closureMaxArgs` (above it `lean_apply_1`
-passes an argument array instead, a case this relation excludes); `closure` points to the start of
-a block with `m_rc = 1`, `m_arity = fixedCount + 1` and `m_num_fixed = fixedCount`; `callee` is
-`m_fun`; and `arguments` are `m_objs[0..fixedCount)` followed by `argument`. In this case
-`lean_apply_1` calls `callee` on `arguments` in `memory` itself, then frees the closure block
-(`ApplyOneExclusiveRelease`) and returns what the callee returned.
+`ApplyExclusiveCall memory closure applied callee arguments fixedCount`: the exclusive saturating
+case of `lean_apply_n(closure, applied…)` at `n = applied.length` with the direct calling
+convention, up to the call of `m_fun`. `applied` is nonempty (`EmitC` emits `lean_apply_n` only
+for `n ≥ 1`), and the arity `fixedCount + applied.length` is at most
+`closureMaxArgs` (above it `lean_apply_n` passes an argument array instead, a case this relation
+excludes); `closure` points to the start of a block with `m_rc = 1`,
+`m_arity = fixedCount + applied.length` and `m_num_fixed = fixedCount`; `callee` is `m_fun`; and
+`arguments` are `m_objs[0..fixedCount)` followed by `applied`. In this case `lean_apply_n` calls
+`callee` on `arguments` in `memory` itself, then frees the closure block
+(`ApplyOneExclusiveRelease`) and returns what the callee returned. `lean_apply_1(closure, a)` is
+the case `applied = [a]`.
 -/
-def ApplyOneExclusiveCall (memory : Memory.State) (closure argument callee : Value)
-    (arguments : List Value) (fixedCount : Nat) : Prop :=
-  fixedCount + 1 ≤ LeanCodegen.EmitC.RuntimeHeaderClight.closureMaxArgs ∧
+def ApplyExclusiveCall (memory : Memory.State) (closure : Value) (applied : List Value)
+    (callee : Value) (arguments : List Value) (fixedCount : Nat) : Prop :=
+  (0 < applied.length ∧
+      fixedCount + applied.length ≤ LeanCodegen.EmitC.RuntimeHeaderClight.closureMaxArgs) ∧
     ∃ block fixed,
       closure = .pointer block Offset.zero ∧
         memory.load .int32 block 0 = some (.int 1) ∧
-        memory.load .int16Unsigned block 16 = some (halfwordValue (fixedCount + 1)) ∧
+        memory.load .int16Unsigned block 16 =
+          some (halfwordValue (fixedCount + applied.length)) ∧
         memory.load .int16Unsigned block 18 = some (halfwordValue fixedCount) ∧
         memory.load .int64 block 8 = some callee ∧
         closureArgumentLoads memory block 0 fixedCount = some fixed ∧
-        arguments = fixed ++ [argument]
+        arguments = fixed ++ applied
 
 /--
 `ApplyOneExclusiveRelease closure returnMemory exitMemory`: after the callee of the exclusive
-saturating case returns in `returnMemory`, `lean_free_object(closure)` frees the closure block
-with CompCert's `free` (`Memory.State.mallocFree`, `extcall_free_sem`), giving `exitMemory`.
+saturating case of `lean_apply_n` (every `n`) returns in `returnMemory`, `lean_free_object(closure)`
+frees the closure block with CompCert's `free` (`Memory.State.mallocFree`, `extcall_free_sem`),
+giving `exitMemory`.
 -/
 def ApplyOneExclusiveRelease (closure : Value) (returnMemory exitMemory : Memory.State) : Prop :=
   ∃ block, closure = .pointer block Offset.zero ∧ returnMemory.mallocFree block = some exitMemory
@@ -146,21 +158,21 @@ theorem exists_closureArgumentLoads
             targetLookup
 
 /--
-`lean_apply_1(p, argument)` on the block `p` of a related closure of arity
-`fixedArgs.length + 1 ≤ closureMaxArgs` whose count is the single-threaded count 1 reaches the
-exclusive saturating call with the direct calling convention: the callee is `code function` and
-the arguments are targets that represent `fixedArgs` followed by `argument`.
+`lean_apply_n(p, applied…)` at `n = applied.length ≥ 1` on the block `p` of a related closure of
+arity `fixedArgs.length + applied.length ≤ closureMaxArgs` whose count is the single-threaded count
+1 reaches the exclusive saturating call with the direct calling convention: the callee is
+`code function` and the arguments are targets that represent `fixedArgs` followed by `applied`.
 -/
-theorem exists_applyOneExclusiveCall
+theorem exists_applyExclusiveCall (applied : List Value)
     (relation :
-      ClosureBlockRelation embedding code header function (fixedArgs.length + 1) fixedArgs
-        memory block)
-    (exclusive : header.references = .singleThreaded 1)
-    (direct : fixedArgs.length + 1 ≤ LeanCodegen.EmitC.RuntimeHeaderClight.closureMaxArgs)
-    (argument : Value) :
+      ClosureBlockRelation embedding code header function (fixedArgs.length + applied.length)
+        fixedArgs memory block)
+    (exclusive : header.references = .singleThreaded 1) (nonempty : 0 < applied.length)
+    (direct :
+      fixedArgs.length + applied.length ≤ LeanCodegen.EmitC.RuntimeHeaderClight.closureMaxArgs) :
     ∃ targets,
-      ApplyOneExclusiveCall memory (.pointer block Offset.zero) argument (code function)
-          (targets ++ [argument]) fixedArgs.length ∧
+      ApplyExclusiveCall memory (.pointer block Offset.zero) applied (code function)
+          (targets ++ applied) fixedArgs.length ∧
         targets.length = fixedArgs.length ∧
         ∀ (index : Nat) sourceValue targetValue,
           fixedArgs[index]? = some sourceValue →
@@ -173,14 +185,14 @@ theorem exists_applyOneExclusiveCall
   have rcOne : rc = 1 := Int32.toInt_inj.mp (by rw [encodes.2]; rfl)
   subst rcOne
   refine ⟨targets,
-    ⟨direct, block, targets, rfl, rcRead, relation.arityRead, relation.fixedCountRead,
+    ⟨⟨nonempty, direct⟩, block, targets, rfl, rcRead, relation.arityRead, relation.fixedCountRead,
       relation.functionRead, loads, rfl⟩, length, ?_⟩
   intro index sourceValue targetValue sourceLookup targetLookup
   exact related index sourceValue targetValue (by simpa using sourceLookup) targetLookup
 
 /--
 If the closure block is related in `memory` and a later memory `returnMemory` agrees with `memory`
-on that block (the callee of `lean_apply_1` did not touch it), and the block has fewer than
+on that block (the callee of `lean_apply_n` did not touch it), and the block has fewer than
 `2 ^ 64` bytes (CompCert's `malloc` takes a 64-bit size), the free of the exclusive saturating case
 succeeds in `returnMemory` and removes the permissions of the block on
 `[-8, closureAllocationBytes fixedArgs.length)` (`Memory.State.mallocFree_eq_clearRange`).

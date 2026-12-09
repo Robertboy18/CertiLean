@@ -14,8 +14,7 @@ import LeanCodegen.Simulation.Main.Adapter
 with at most one trace, and `adaptedProgramClightTerminates` turns the
 standard whole-program execution of the adapted process entry into
 `Terminates` of the checked-Clight semantics. The step to CompCert's assembly
-is the Rocq theorem `leancodegen_asm_terminates` of the run file that
-`lake exe certify --compcert` exports.
+is not proved in this library.
 -/
 
 namespace LeanCodegen.CompCert.V318.BackendBridge

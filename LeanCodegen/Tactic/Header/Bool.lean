@@ -20,8 +20,7 @@ at `b.toUInt8`, rewritten at every Boolean by `toUInt8_toUInt16`, `toUInt8_toUIn
 `toUInt8_toUInt64` and `toUInt8_toUSize` (`b.toUInt8.toUInt32 = b.toUInt32`, …); they hold at every
 `System.Platform.numBits`. The lemmas compare the values (`UInt32.toNat`, …) on each Boolean, so
 no step of their proofs reduces a word modulo `2 ^ 32` or `2 ^ 64`, as a definitional unfolding
-of `b.toUInt32` at a concrete Boolean would (the Rocq import of `EntryCheck.check_sound` stops at
-such reductions). The command `bool_word_lemmas` declares `toUInt8_toUInt16`,
+of `b.toUInt32` at a concrete Boolean would. The command `bool_word_lemmas` declares `toUInt8_toUInt16`,
 `toUInt8_toUInt32`, `toUInt8_toUInt64` and the two signed lemmas below by one proof
 (`boolWordLemma`); `toUInt8_toUSize` is proved by `simp` at every `System.Platform.numBits`.
 
@@ -164,13 +163,13 @@ theorem computes_toISize (b : Bool) :
 
 /-- **`lean_box` returns the tagged word of its argument.** The Clight1 body of `lean_box`
 (`lean.h`: `return (lean_object*)(((size_t)(n) << 1) | 1);`,
-`Clight1.InitializationHeader.boxFunction`) at the LP64 context, called by the concrete model on
-the `size_t` word `n`, `Computes` `taggedWord n.toNat`, the word `2 * n.toNat + 1` modulo `2 ^ 64`
-(`Clight1Literal.boxTaggedWord_eq_taggedWord`), for every `n`, `ids` and runtime interface: for
-every initial memory there is a final memory preserving its blocks such that, for every
-continuation, some finite run returns that word to its call continuation in that memory. For
-`n.toNat < 2 ^ 63` it is the scalar object of `n.toNat` (`Concrete.Runtime.ValueRelation.tagged`);
-a `Bool` `b`, widened to `b.toUInt64`, is boxed to `taggedWord b.toNat`. It is not a header row. -/
+`Clight1.InitializationHeader.boxFunction`) at the LP64 context, run by the concrete model on the
+`size_t` word `n`, returns `taggedWord n.toNat`, the word `2 * n.toNat + 1` modulo `2 ^ 64`
+(`Clight1Literal.boxTaggedWord_eq_taggedWord`), for every `n`, every identifiers `ids` and every
+runtime interface. For `n.toNat < 2 ^ 63` this is the scalar object of `n.toNat`
+(`Concrete.Runtime.ValueRelation.tagged`); a `Bool` `b`, widened to `b.toUInt64` at the call, is
+boxed to `taggedWord b.toNat`. It is not a header row: no Lean function has the C function
+`lean_box`. -/
 theorem computes_box (ids : InitializationHeaderClight.Identifiers) (n : UInt64) :
     Computes program runtime
       (Clight1.InitializationHeader.boxFunction LP64ClightContext.context ids)

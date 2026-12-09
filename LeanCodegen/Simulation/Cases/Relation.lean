@@ -310,7 +310,7 @@ The four unsigned-integer cases of CompCert's `sem_switch_arg`, `Cop.sem_cmp`,
 and `bool_val` needed by generated LCNF case dispatch.
 
 These equations are deliberately pointwise in CompCert values and Clight
-types. They are the remaining proof obligations for a concrete Rocq-backed
+types. They are the remaining proof obligations for a concrete
 `ClightSemantics.Model`, rather than a second source-language relation.
 -/
 structure CompCertUnsignedCaseOperatorLaws
@@ -411,8 +411,7 @@ structure CompCertUnsignedCaseOperatorLaws
 
 /--
 The two LP64 comparison equations for one concrete unsigned scalar
-representation. These fields match the signed-`int` and signed-`long` cases
-proved by the pinned Rocq audit.
+representation, at the signed-`int` and signed-`long` cases.
 -/
 structure CompCertLp64ScalarEqualityLaws
     (model : ClightSemantics.Model)
@@ -456,8 +455,8 @@ LP64 operator facts in the exact case split exposed by CompCert 3.18 and the
 pinned C frontend.
 
 Unlike `CompCertUnsignedCaseOperatorLaws`, this structure does not mention
-the derived emitted-literal helper. Its fields line up directly with the
-independently compiled Rocq switch and comparison theorems.
+the derived emitted-literal helper: its fields are CompCert's switch and
+comparison cases themselves.
 -/
 structure CompCertLp64CaseOperatorLaws
     (model : ClightSemantics.Model)

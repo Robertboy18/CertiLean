@@ -16,8 +16,9 @@ returns (`ReturnPath`, `resultsOf`), the constructor counts and the `Option UInt
 parameters (`constructorCounts`, `optionParameter`), and the binder names of the statement
 (`binderNameOf`). `Tactic.Codegen.Verdict` builds the statement from these.
 `returnsAtCallsTheorem?` states `f.codegen.returnsAtCalls`, `EndToEnd.ReturnsAtCalls` from a scalar
-`f.codegen.total`, and `returnsValueTheorem?` states `f.codegen.returnsValue`, `EndToEnd.Returns`
-of the Lean definition applied, from a scalar `f.codegen.total` at every runtime interface (both
+`f.codegen.total` (scalar arguments, a scalar result or a result tagged as `lean_box(n)`), and
+`returnsValueTheorem?` states `f.codegen.returnsValue`, `EndToEnd.Returns` of the Lean definition
+applied, from a scalar `f.codegen.total` at every runtime interface (both
 read the total with `scalarTotal?`, and each is one application of a lemma for every program).
 -/
 
@@ -196,10 +197,20 @@ def generatedBase? (binders : Array Expr) (runtime : Expr) :
     if binder != base && (← inferType binder).containsFVar base.fvarId! then return none
   return some (base, args[1]!, args[2]!, index)
 
+/-- How the outputs of a scalar total relate the result `b` to its scalar `R[b]`. -/
+inductive ScalarOutputs where
+  /-- `clightOutputs program runtime (fun b => scalarValue R[b]) inj`. -/
+  | scalar (inj : Expr)
+  /-- `clightValueOutputs program runtime rep distinguishes`, a tagged result: `rep` is
+  `MemRep.nat.holds memory` (a `Nat` result, `R[n] = .uint64 (taggedWord n)`) or
+  `fun b => MemRep.nat.holds memory I[b]` (`R[b] = .uint64 (taggedWord I[b])`), and `value` the
+  proof `∀ b v, rep b v → v = scalarValue R[b]` from `MemRep.nat_value memory`. -/
+  | value (rep distinguishes value : Expr)
+
 /-- A theorem `f.codegen.total` in the form that certify states for scalar arguments and a scalar
-result, under its binders `binders` (`scalarTotal?`): `TotalCorrect (clightSystem program runtime
-function) (clightCallInputs program runtime args) (clightOutputs program runtime (fun b =>
-scalarValue R[b]) inj) f` with `args = fun a => List.map scalarValue E[a]`. -/
+or tagged result, under its binders `binders` (`scalarTotal?`): `TotalCorrect (clightSystem
+program runtime function) (clightCallInputs program runtime args) outputs f` with
+`args = fun a => List.map scalarValue E[a]` and the outputs `ScalarOutputs`. -/
 structure ScalarTotal where
   /-- The constant `f.codegen.total` at its level parameters. -/
   total : Expr
@@ -222,14 +233,23 @@ structure ScalarTotal where
   encode : Expr
   /-- `fun b => R[b]`, the scalar of the result. -/
   resultOf : Expr
-  /-- The injectivity proof of the outputs. -/
-  inj : Expr
+  /-- The outputs. -/
+  outputs : ScalarOutputs
   /-- The Lean function. -/
   f : Expr
 
+/-- The lemma that turns the total of `t` into a return, `scalar` for `.scalar` outputs or `tagged`
+for `.value` outputs, with its arguments from `enc` to `f`: `enc res inj f`, or
+`enc res Rep distinguishes f` and the `value` premise. -/
+def ScalarTotal.returnLemma (t : ScalarTotal) (scalar tagged : Name) : Name × Array Expr :=
+  match t.outputs with
+  | .scalar inj => (scalar, #[t.encode, t.resultOf, inj, t.f])
+  | .value rep distinguishes value =>
+    (tagged, #[t.encode, t.resultOf, rep, distinguishes, t.f, value])
+
 /-- `k` on the statement of the theorem `total` in the scalar form (`ScalarTotal`), inside the
-telescope of its binders; `none` for another form (inputs built in memory, a result read from the
-memory or a tagged `Nat`). -/
+telescope of its binders; `none` for another form (inputs built in memory or a result read from the
+memory). -/
 def scalarTotal? {α : Type} (total : Name) (k : ScalarTotal → MetaM (Option α)) :
     MetaM (Option α) := do
   let info ← getConstInfo total
@@ -242,27 +262,51 @@ def scalarTotal? {α : Type} (total : Name) (k : ScalarTotal → MetaM (Option �
     let inputs := args[args.size - 3]!
     let outputs := args[args.size - 2]!
     unless system.isAppOfArity ``Source.Claim.clightSystem 3 &&
-        inputs.isAppOfArity ``Source.Claim.clightCallInputs 4 &&
-        outputs.isAppOfArity ``Source.Claim.clightOutputs 5 do return none
+        inputs.isAppOfArity ``Source.Claim.clightCallInputs 4 do return none
     let systemArgs := system.getAppArgs
     let some (argumentName, inputType, scalars) := scalarValueBody? true inputs.appArg!
       | return none
-    let some (resultName, outputType, result) := scalarValueBody? false outputs.appFn!.appArg!
-      | return none
+    let some (outputType, resultOf, outputs') ← resultOf? outputs | return none
     k { total := mkConst total levels, binders, program := systemArgs[0]!,
         runtime := systemArgs[1]!, function := systemArgs[2]!, inputType, outputType,
         args := inputs.appArg!, encode := .lam argumentName inputType scalars .default,
-        resultOf := .lam resultName outputType result .default, inj := outputs.appArg!,
-        f := args[args.size - 1]! }
+        resultOf, outputs := outputs', f := args[args.size - 1]! }
+where
+  /-- The result type, `fun b => R[b]` and the `ScalarOutputs` of the outputs. -/
+  resultOf? (outputs : Expr) : MetaM (Option (Expr × Expr × ScalarOutputs)) := do
+    if outputs.isAppOfArity ``Source.Claim.clightOutputs 5 then
+      let some (name, type, result) := scalarValueBody? false outputs.appFn!.appArg!
+        | return none
+      return some (type, .lam name type result .default, .scalar outputs.appArg!)
+    unless outputs.isAppOfArity ``Source.Claim.clightValueOutputs 5 do return none
+    let rep := outputs.appFn!.appArg!
+    let tagged (index : Expr) := mkApp (mkConst ``LeanCodegen.Runtime.Scalar.uint64)
+      (mkApp (mkConst ``CompCert.V318.Concrete.Runtime.taggedWord) index)
+    let natValue (memory index : Expr) :=
+      mkApp2 (mkConst ``Source.Claim.MemRep.nat_value) memory index
+    let isNat (holds : Expr) (arity : Nat) :=
+      holds.isAppOfArity ``Source.Claim.MemRep.holds arity &&
+        (holds.getArg! 1).isConstOf ``Source.Claim.MemRep.nat
+    if isNat rep 3 then
+      let nat := mkConst ``Nat
+      return some (nat, .lam `n nat (tagged (.bvar 0)) .default,
+        .value rep outputs.appArg! (mkApp (mkConst ``Source.Claim.MemRep.nat_value) rep.appArg!))
+    let .lam name type body _ := rep | return none
+    unless isNat body 4 && !(body.getArg! 2).hasLooseBVars do return none
+    let memory := body.getArg! 2
+    let index := body.getArg! 3
+    return some (type, .lam name type (tagged index) .default,
+      .value rep outputs.appArg! (.lam name type (natValue memory index) .default))
 
 /--
 The statement and proof of `f.codegen.returnsAtCalls` from the theorem `total`, `f.codegen.total`,
 when its statement has the scalar form (`scalarTotal?`) under its binders `ρ …`. The statement is
 `∀ ρ … a, ReturnsAtCalls program runtime function E[a] R[f a]`, the proof
-`EndToEnd.ReturnsAtCalls.of_totalCorrect` on `total ρ …` at `a`, for every program and runtime
-interface. At `runtime = GeneratedRuntime base program' ids` for every `base` that no other binder
-mentions (`generatedBase?`), the statement is at every runtime `base` that meets the helper
-contracts at every external function instead: `∀ base (includes : GeneratedRuntime.IncludesOn
+`EndToEnd.ReturnsAtCalls.of_totalCorrect` (scalar result) or `EndToEnd.ReturnsAtCalls.of_totalValue`
+(tagged result, `R[b] = .uint64 (taggedWord I[b])`) on `total ρ …` at `a`, for every program and
+runtime interface. At `runtime = GeneratedRuntime base program' ids` for every `base` that no
+other binder mentions (`generatedBase?`), the statement is at every runtime `base` that meets the
+helper contracts at every external function instead: `∀ base (includes : GeneratedRuntime.IncludesOn
 (fun _ => True) base program' ids) … a, ReturnsAtCalls program base function E[a] R[f a]`, by
 `EndToEnd.ReturnsAtCalls.of_generatedRuntime` (the two statements are equivalent,
 `GeneratedRuntime.IncludesOn.generatedRuntime`). `none` for
@@ -279,9 +323,11 @@ def returnsAtCallsTheorem? (total : Name) : MetaM (Option (Expr × Expr)) :=
         let resultA := t.resultOf.beta #[(mkApp t.f a).headBeta]
         let type := mkAppN (mkConst ``ReturnsAtCalls)
           #[t.program, runtime', t.function, scalarsA, resultA]
-        let value := mkAppN (mkConst ``ReturnsAtCalls.of_totalCorrect)
-          #[t.inputType, t.outputType, t.program, t.runtime, t.function, t.encode, t.resultOf,
-            t.inj, t.f, mkAppN t.total t.binders, a]
+        let (lemma, args) :=
+          t.returnLemma ``ReturnsAtCalls.of_totalCorrect ``ReturnsAtCalls.of_totalValue
+        let value := mkAppN (mkConst lemma)
+          (#[t.inputType, t.outputType, t.program, t.runtime, t.function] ++ args ++
+            #[mkAppN t.total t.binders, a])
         let all := outer.push a
         return some (← mkForallFVars all type,
           ← mkLambdaFVars all (transport scalarsA resultA value))
@@ -305,8 +351,9 @@ The statement and proof of `f.codegen.returnsValue` from the theorem `total`, `f
 when its statement has the scalar form (`scalarTotal?`) at every runtime interface (its one binder
 is the runtime interface): `∀ a, Returns program function E[a] R[f a]`. The call on the scalars of
 the Lean arguments `a` returns the scalar of the Lean definition applied, `R[f a]`, at every
-runtime interface: the proof is `EndToEnd.Returns.of_forall_totalCorrect` on `total`, for every
-program. Whatever scalar the call returns otherwise (for example the one of a conjunct of
+runtime interface: the proof is `EndToEnd.Returns.of_forall_totalCorrect` (scalar result) or
+`EndToEnd.Returns.of_forall_totalValue` (tagged result) on `total`, for every program.
+Whatever scalar the call returns otherwise (for example the one of a conjunct of
 `f.codegen.returns`, the result of the LCNF interpreter) is that one
 (`EndToEnd.Returns.of_totalCorrect`). `none` for another form or a total at fewer runtime
 interfaces.
@@ -314,15 +361,16 @@ interfaces.
 def returnsValueTheorem? (total : Name) : MetaM (Option (Expr × Expr)) :=
   scalarTotal? total fun t => do
     unless t.binders.size == 1 && t.runtime == t.binders[0]! do return none
-    let closed := #[t.program, t.function, t.args, t.encode, t.resultOf, t.inj, t.f]
+    let (lemma, args) :=
+      t.returnLemma ``Returns.of_forall_totalCorrect ``Returns.of_forall_totalValue
+    let closed := #[t.program, t.function, t.args] ++ args
     if closed.any (·.containsFVar t.runtime.fvarId!) then return none
     withLocalDeclD `a t.inputType fun a => do
       let scalarsA := t.encode.beta #[a]
       let resultA := t.resultOf.beta #[(mkApp t.f a).headBeta]
       let type := mkAppN (mkConst ``Returns) #[t.program, t.function, scalarsA, resultA]
-      let value := mkAppN (mkConst ``Returns.of_forall_totalCorrect)
-        #[t.inputType, t.outputType, t.program, t.function, t.encode, t.resultOf, t.inj, t.f,
-          t.total, a]
+      let value := mkAppN (mkConst lemma)
+        (#[t.inputType, t.outputType, t.program, t.function] ++ args ++ #[t.total, a])
       return some (← mkForallFVars #[a] type, ← mkLambdaFVars #[a] value)
 
 end LeanCodegen.Tactic.Codegen

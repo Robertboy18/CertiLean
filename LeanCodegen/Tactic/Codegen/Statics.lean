@@ -10,17 +10,28 @@ import LeanCodegen.EndToEnd.Closing.GroundLiteral
 # The ground statics of the callee route
 
 What the callee route of `certify` needs to certify a body that reads static constants. The ground
-statics of a body (`staticReads`) are the simple ground declarations that its `let`s read, with the
-C names of their globals, from the function table of its unit. Their table (`staticsExpr`) pairs
-each name with the LP64 identifier of its global, as `BodyModule.checkGroundRead` takes it.
+statics of a body (`staticReads`) are the declarations with no parameter at an object type that its
+`let`s read, with the C names of their globals, from the function table of its unit: the simple
+ground declarations, read through their pointer globals, and the ordinary declarations of the unit
+itself at an object type, read from the `lean_object *` globals that the module initializer sets.
+The global of a simple ground declaration and of an ordinary declaration at `object` holds a heap
+pointer; the global of an ordinary declaration at `tobject`, `tagged` or `erased` holds a heap
+pointer or a tagged scalar (`lean_box`). The reads that stay outside, each with its own reason
+(`outsideReason?`), are those of an ordinary constant of another unit, whose global is an `extern`
+declaration, and of an ordinary constant at a scalar IR type, whose global is a C scalar. The table
+of the statics (`staticsExpr`) pairs each name with the LP64 identifier of its global, as
+`BodyModule.checkGroundRead` takes it.
 `bodyReady` searches the body over the call table with these statics and no call target, or, at a
 body that calls functions of `lean.h` with header rows, their header targets at the function map of
 their links (`HeaderCalls`, `callTable`), and certifies it over the generated callee
 (`CalleeBodyReadyAt` at the statics) with one kernel evaluation of `BodyModule.validate`.
-`refinesClaim` states and proves the claim of such a body, `GroundCallRefines` at every source
-address of the statics, by `Closing.Input.CalleeEntryReady.groundCallRefines`, or by
-`Closing.Input.CalleeEntryReady.groundLinkedCallRefines` at the header links; the claims below are
-stated at a body without header calls only. `initialClaim` states and proves the claim at
+`refinesClaim` states and proves the claim of such a body: when every static holds a heap pointer
+(`heapValued`), `GroundCallRefines` at every source address of the statics, by
+`Closing.Input.CalleeEntryReady.groundCallRefines`, or by
+`Closing.Input.CalleeEntryReady.groundLinkedCallRefines` at the header links; otherwise
+`StaticCallRefines` at every source value of the statics, a tagged scalar or a heap address, by
+`Closing.Input.CalleeEntryReady.staticCallRefines` or `staticLinkedCallRefines`. The claims below
+are stated at a body without header calls and heap-valued statics only. `initialClaim` states and proves the claim at
 the initial memory of the program, `GroundInitialRefines`, by
 `Closing.Input.CalleeEntryReady.groundInitialRefines`, when the kernel checks the pointer
 globals of the statics (`Closing.Input.groundReadCheck`). When the recorded declaration of every
@@ -41,8 +52,8 @@ run of a body that selects an arm by the tag of a parameter and returns a static
 `GroundConstructorInitialRuns`, by `Closing.Input.CalleeEntryReady.groundConstructorInitialRuns`,
 when the kernel also checks the literals (`Closing.Input.constructorLiteralCheck`).
 `Tactic.Codegen.Verdict` takes the ground route when
-the validator route leaves holes, and passes the names of the statics to the G check of
-`uncheckedHoleRejection?`.
+the validator route leaves holes, and passes the names of the statics and `outsideReason?` to the
+G check of `uncheckedHoleRejection?`.
 -/
 
 namespace LeanCodegen.Tactic.Codegen.Statics
@@ -54,15 +65,57 @@ open LeanCodegen.EndToEnd
 open LeanCodegen.CompCert.V318
 open LeanCodegen.CompCert.V318.Concrete.Runtime
 
-/-- The ground static that a `let` of `name` applied to `arguments` reads, by the function table
-`functions`: `name` with the C name of its global, when the read has no argument and `functions`
-has `name` as an ordinary declaration with no parameter and the reference mode `simpleGround`, as
-`BodyModule.checkGroundRead` asks. -/
-def static? (functions : Resolve.FunctionTable) (name : Name) (arguments : Array (Arg .impure)) :
-    Option (Name × String) := do
+/-- Whether the impure type `type` is `object`, the type whose values are heap pointers: `tobject`,
+`tagged` and `erased` values may be tagged scalars (`lean_box`), odd words that point to no object. -/
+def isHeapType (type : Expr) : Bool :=
+  match Correspondence.SupportedType.ofExpr? type with
+  | some .object => true
+  | _ => false
+
+/-- Whether every static of `statics` holds a heap pointer by the function table `functions`: a
+simple ground declaration, whose global points to its static object, or an ordinary declaration at
+the IR type `object` (`isHeapType`). The claims of the ground route at heap values
+(`GroundCallRefines` and the claims at the initial memory) are stated for such tables; a table
+with an ordinary declaration at `tobject`, `tagged` or `erased` has the claim at source values
+(`StaticCallRefines`). -/
+def heapValued (functions : Resolve.FunctionTable) (statics : Array (Name × String)) : Bool :=
+  statics.all fun (name, _) => match functions.lookup name with
+    | some info => info.referenceMode == .simpleGround || isHeapType info.signature.type
+    | none => false
+
+/-- Why the ground route leaves out the read of `name` with no argument by the function table
+`functions`, for an ordinary declaration with no parameter that is not a static (`static?`): an
+ordinary constant of another unit (`declarationIsExternal`), whose global the unit declares
+`extern` with no initializer data, or an ordinary constant of the unit at a scalar IR type, whose
+global is a C scalar rather than a `lean_object *`. `none` for every other name. -/
+def outsideReason? (functions : Resolve.FunctionTable) (name : Name) : Option String := do
   let info ← functions.lookup name
-  guard (arguments.isEmpty && info.signature.params.isEmpty &&
-    info.referenceMode == .simpleGround)
+  guard (info.signature.params.isEmpty && info.referenceMode == .ordinary)
+  if info.declarationIsExternal then
+    some "a hole reads an ordinary constant of another module, whose global the unit declares \
+      `extern` without its value, which the ground route does not model"
+  else if !Direct.isObjectType info.signature.type then
+    some "a hole reads an ordinary constant at a scalar IR type, whose global is a C scalar, \
+      not a `lean_object *`, which the ground route does not model"
+  else none
+
+/-- The ground static that a `let` of `name` applied to `arguments` at the IR type `type` reads, by
+the function table `functions`: `name` with the C name of its global, when the read has no
+argument, `type` is an object type and `functions` has `name` as an ordinary declaration with no
+parameter and the reference mode `simpleGround`, or the reference mode `ordinary` and a global of
+the unit itself (not `declarationIsExternal`), as `BodyModule.checkGroundRead` asks. The global of
+a simple ground declaration points to its static object, and the global of an ordinary
+declaration holds the value that the module initializer stores, a heap pointer or, at `tobject`,
+`tagged` or `erased`, a tagged scalar: the word that `StaticValues.Placed` relates to the source
+value of the name. The route leaves out the ordinary declarations of another unit, whose global is
+an `extern` declaration, which the lowering gives no initializer data (`ToClight` at `external`
+linkage), and reads at a scalar type (`outsideReason?`). -/
+def static? (functions : Resolve.FunctionTable) (name : Name) (arguments : Array (Arg .impure))
+    (type : Expr) : Option (Name × String) := do
+  let info ← functions.lookup name
+  guard (arguments.isEmpty && info.signature.params.isEmpty && Direct.isObjectType type &&
+    (info.referenceMode == .simpleGround ||
+      (info.referenceMode == .ordinary && !info.declarationIsExternal)))
   match info.callMode with
   | .ordinary => some (name, info.cName)
   | _ => none
@@ -75,7 +128,7 @@ partial def staticReads (functions : Resolve.FunctionTable) (code : Code .impure
   match code with
   | .let declaration next =>
       let found := match declaration.value with
-        | .fap name arguments => match static? functions name arguments with
+        | .fap name arguments => match static? functions name arguments declaration.type with
           | some entry => if found.any (·.1 == entry.1) then found else found.push entry
           | none => found
         | _ => found
@@ -185,30 +238,40 @@ def bodyReady (certificateE programE runtimeE declarations primitivesE calleeE p
   return (type, ← instantiateMVars goal, toString (Body.witnessFormat witness))
 
 /--
-The claim of the ground route and its proof: `GroundCallRefines programE ⟨staticsE, address⟩
-functionE declarationE codeE` at every source address `address` of the statics, from the entry
-facts `entryReadyE` and body facts `bodyE` of the input `inputE`, the kernel's check
-`Closing.Input.groundTableCheck` of the statics (by `Eq.refl true`), and the body's
-`CalleeBodyReadyAt` theorem `bodyReadyE` at the statics
+The claim of the ground route and its proof. When the statics are heap-valued (`heap`, by
+`heapValued`): `GroundCallRefines programE ⟨staticsE, address⟩ functionE declarationE codeE` at
+every source address `address` of the statics, from the entry facts `entryReadyE` and body facts
+`bodyE` of the input `inputE`, the kernel's check `Closing.Input.groundTableCheck` of the statics
+(by `Eq.refl true`), and the body's `CalleeBodyReadyAt` theorem `bodyReadyE` at the statics
 (`Closing.Input.CalleeEntryReady.groundCallRefines`); at a body with the header calls `headers?`,
 from the theorem at the function map of their links, with the links, their proof and the check
 that no static is linked (by `Eq.refl true`;
-`Closing.Input.CalleeEntryReady.groundLinkedCallRefines`).
+`Closing.Input.CalleeEntryReady.groundLinkedCallRefines`). Otherwise
+`StaticCallRefines programE ⟨staticsE, value⟩ functionE declarationE codeE` at every source value
+`value` of the statics, from the same arguments
+(`Closing.Input.CalleeEntryReady.staticCallRefines`, `staticLinkedCallRefines`).
 -/
 def refinesClaim (inputE entryReadyE bodyE staticsE bodyReadyE programE functionE declarationE
-    codeE : Expr) (headers? : Option HeaderCalls := none) : MetaM (Expr × Expr) := do
-  withLocalDeclD `address (← mkArrow (mkConst ``Name) (mkConst ``SourceAddress)) fun address => do
-    let statics := mkApp2 (mkConst ``GroundStatics.mk) staticsE address
-    let type := mkAppN (mkConst ``GroundCallRefines) #[programE, statics, functionE, declarationE,
-      codeE]
+    codeE : Expr) (heap : Bool) (headers? : Option HeaderCalls := none) : MetaM (Expr × Expr) := do
+  let (valueType, table, claim, plain, linked) := if heap then
+      (mkConst ``SourceAddress, ``GroundStatics.mk, ``GroundCallRefines,
+        ``Closing.Input.CalleeEntryReady.groundCallRefines,
+        ``Closing.Input.CalleeEntryReady.groundLinkedCallRefines)
+    else
+      (mkConst ``SourceValue, ``StaticValues.mk, ``StaticCallRefines,
+        ``Closing.Input.CalleeEntryReady.staticCallRefines,
+        ``Closing.Input.CalleeEntryReady.staticLinkedCallRefines)
+  withLocalDeclD `value (← mkArrow (mkConst ``Name) valueType) fun value => do
+    let statics := mkApp2 (mkConst table) staticsE value
+    let type := mkAppN (mkConst claim) #[programE, statics, functionE, declarationE, codeE]
     let checked := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
-    let value := match headers? with
-      | none => mkAppN (mkConst ``Closing.Input.CalleeEntryReady.groundCallRefines)
-          #[inputE, entryReadyE, bodyE, staticsE, checked, bodyReadyE, address]
-      | some headers => mkAppN (mkConst ``Closing.Input.CalleeEntryReady.groundLinkedCallRefines)
+    let proof := match headers? with
+      | none => mkAppN (mkConst plain)
+          #[inputE, entryReadyE, bodyE, staticsE, checked, bodyReadyE, value]
+      | some headers => mkAppN (mkConst linked)
           #[inputE, entryReadyE, bodyE, headers.links, headers.linked, staticsE, checked, checked,
-            bodyReadyE, address]
-    return (← mkForallFVars #[address] type, ← mkLambdaFVars #[address] value)
+            bodyReadyE, value]
+    return (← mkForallFVars #[value] type, ← mkLambdaFVars #[value] proof)
 
 /--
 The claim of the ground route at the initial memory of the program and its proof:
@@ -343,7 +406,8 @@ def constructorRunsClaim (inputE entryReadyE bodyE staticsE bodyReadyE programE 
 /-- The docstring of the ground statics `f.codegen.statics` of `f`. -/
 def staticsDoc (f : Name) : String :=
   s!"The ground statics of the unit of `{f}` that its body reads (`Statics.staticReads`): each \
-    simple ground declaration with the LP64 identifier of the C name of its global."
+    simple ground declaration or ordinary constant of the unit with the LP64 identifier of the C \
+    name of its global."
 
 /-- The docstring of the theorem `f.codegen.body_ready` of the ground route, on the witness with the
 short form `witnessText`, at the function map of the header links `f.codegen.links` when `linked`
@@ -361,22 +425,33 @@ def bodyReadyDoc (ns f : Name) (witnessText : String) (linked : Bool := false) :
     {targets} and these statics on the witness `{witnessText}` (`BodyModule.validate_sound`)."
 
 /-- The docstring of the claim `f.codegen.refines` of the ground route, of the declaration
-`declaration`, whose calls of the functions of the header links `f.codegen.links` are header-row
-steps when `linked`. -/
-def refinesDoc (ns f declaration : Name) (linked : Bool := false) : String :=
+`declaration`: `GroundCallRefines` when the statics are heap-valued (`heap`), and otherwise
+`StaticCallRefines`, whose calls of the functions of the header links `f.codegen.links` are
+header-row steps when `linked`. -/
+def refinesDoc (ns f declaration : Name) (heap : Bool) (linked : Bool := false) : String :=
+  let model := if heap then
+      s!"(`EndToEnd.GroundCallRefines`, level 1 under the premise `GroundStatics.Placed` of the \
+        caller world): at every source address of the statics, in the model of the top-half \
+        primitives whose calls of the statics read their static objects \
+        (`Primitives.withGroundStatics`)"
+    else
+      s!"(`EndToEnd.StaticCallRefines`, level 1 under the premise `StaticValues.Placed` of the \
+        caller world): at every source value of the statics, a tagged scalar or a heap address, \
+        in the model of the top-half primitives whose calls of the statics return their values \
+        (`Primitives.withWarmCells`)"
+  let placed := if heap then "GroundStatics.Placed" else "StaticValues.Placed: the global of each \
+    static holds the word related to its value"
   s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines the impure \
     LCNF body `{ns ++ `code}` of the declaration `{declaration}` of `{f}` with its calls closed, \
-    over the ground statics `{ns ++ `statics}` (`EndToEnd.GroundCallRefines`, level 1 under the \
-    premise `GroundStatics.Placed` of the caller world): at every source address of the statics, \
-    in the model of the top-half primitives whose calls of the statics read their static objects \
-    (`Primitives.withGroundStatics`) and whose calls of the declaration run its body, every \
-    terminating run of the body entered with arguments of the parameter types gives a run of the \
-    function in `clightModel {ns ++ `program} (EndToEnd.dispatcher {ns ++ `program})`, from every \
-    caller world that places the statics at its reserved blocks (`GroundStatics.Placed`), to the \
+    over the ground statics `{ns ++ `statics}` {model} and whose calls of the declaration run its \
+    body, every terminating run of the body entered with arguments of the parameter types gives a \
+    run of the function in `clightModel {ns ++ `program} (EndToEnd.dispatcher {ns ++ `program})`, \
+    from every caller world that places the statics at its reserved blocks ({placed}), to the \
     related final state and a result of the generated type of the declaration's result type" ++
     (if linked then s!"; the calls of the functions of `lean.h` of the header links \
       `{ns ++ `links}` are header-row steps \
-      (`Closing.Input.CalleeEntryReady.groundLinkedCallRefines`)." else ".")
+      (`Closing.Input.CalleeEntryReady.{if heap then "ground" else "static"}LinkedCallRefines`)."
+      else ".")
 
 /-- The docstring of the claim `f.codegen.refines` of the ground route at the initial memory of
 the program, of the declaration `declaration`. -/

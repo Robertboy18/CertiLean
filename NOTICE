@@ -9,7 +9,7 @@ package" and "CompCert".
 CertiLean package
 -----------------
 The Lean package in CertiLean/ is our own code, distributed under the Apache
-License, Version 2.0 (CertiLean/LICENSE), except for one file:
+License, Version 2.0 (CertiLean/LICENSE), except for two files:
 
   CertiLean/CertiLean/ClightAsm.lean adapts the proof of
     transf_c_program_correct in CompCert4Lean's Driver/Compiler.lean, a
@@ -18,6 +18,13 @@ License, Version 2.0 (CertiLean/LICENSE), except for one file:
     under the same agreement (LICENSES/LicenseRef-INRIA-NC-CompCert.txt), for
     educational, research or evaluation use only, and carries the SPDX header
     LicenseRef-INRIA-NC-CompCert.
+
+  CertiLean/CertiLean/Entry/Switch.lean adapts normalizeSwitch and compileSwitch
+    of CompCert4Lean's Prototype/RuntimeHelpers.lean, which include the switch
+    compilation of CompCert's common/Switchaux.ml and the heuristics of
+    backend/Selectionaux.ml, and which CompCert4Lean's LICENSE keeps under
+    CompCert's terms. This file is distributed under the INRIA Non-Commercial
+    License Agreement too, and carries the same SPDX header.
 
 The package builds against CompCert4Lean
 (https://github.com/fanlong/compcert4lean, commit 0aeaf3278af8), the Lean port

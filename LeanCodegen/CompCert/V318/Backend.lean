@@ -19,10 +19,7 @@ whole-program semantics `clightSemantics`, its finite executions `Star`, and
 `Terminates`, a complete finite execution from an initial state to a result.
 `Terminates.ofClightSteps` packages a run of the Clight step relation.
 
-The step from Clight to CompCert's assembly is proved in Rocq, not here. For
-each closed program that `lake exe certify --compcert` exports, the generated
-run file proves `leancodegen_asm_terminates` from CompCert's own
-`Clight.semantics1` and `Compiler.transf_clight_program`.
+The step from Clight to CompCert's assembly is not proved in this library.
 -/
 namespace LeanCodegen.CompCert.V318.BackendBridge
 

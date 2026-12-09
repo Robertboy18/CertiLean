@@ -41,7 +41,7 @@ structure EvalFunctional (model : Model) : Prop where
 
 -- `EvalExpr.unique` is proved by the recursor of the mutual inductive `EvalExpr`/`EvalLValue`
 -- with both motives, not by well-founded mutual recursion, whose `_mutual` term carries `sizeOf`
--- decrease proofs that a kernel (the Rocq import) checks again.
+-- decrease proofs.
 theorem EvalExpr.unique (hmodel : EvalFunctional model) {expression : Clight.Expr}
     {value value' : model.Value}
     (h : EvalExpr model locals temps memory expression value)

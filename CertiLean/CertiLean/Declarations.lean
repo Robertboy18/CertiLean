@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import LeanCodegen.EndToEnd.EntryCheck.Calls
-import LeanCodegen.EndToEnd.RocqExport
+import LeanCodegen.EndToEnd.Evaluation
 
 /-!
 # Declarations appended to the program of a checked entry
@@ -57,11 +57,11 @@ def freshCheck (input : Clight.ProgramInput) (entry : Clight.Ident)
       decide (definition.1 ∉ input.definitions.map Prod.fst) && decide (definition.1 ≠ entry)
 
 /-- The external declarations of the initializers of the modules that the module of `recording`
-imports (`RocqExport.importedInitializers?`), each once, lowered in the LP64 context as the runtime
+imports (`Recording.importedInitializers?`), each once, lowered in the LP64 context as the runtime
 headers lower them (`RuntimeHeaderClight.importedInitializationSpecs`,
 `RuntimeHeaderClight.lowerExternal`): `none` when the build of the module or a lowering fails. -/
 def initializers (recording : Recording) : Option (List (Clight.Ident × Clight.GlobDef)) :=
-  (RocqExport.importedInitializers? recording).bind fun names =>
+  recording.importedInitializers?.bind fun names =>
     match (RuntimeHeaderClight.importedInitializationSpecs Config.lp64.context names).mapM
         (RuntimeHeaderClight.lowerExternal Config.lp64.context) with
     | .ok declarations => some declarations

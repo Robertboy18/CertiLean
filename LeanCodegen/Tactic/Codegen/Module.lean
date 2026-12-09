@@ -89,8 +89,11 @@ def memberPapTargets (evaluation : Evaluation) (members : List Nat) : List Nat :
 /-- The positions in `evaluation` of the members of the module route for its definition `index`:
 `index` first, then the other definitions it reaches by the full applications of the impure
 bodies (`codeCalls`), in the order of a breadth-first search. Calls of names that are not
-definitions of the evaluation are not followed. `none` when `index` reaches no other definition. -/
-def members? (evaluation : Evaluation) (index : Nat) : Option (List Nat) := Id.run do
+definitions of the evaluation are not followed. `none` when `index` reaches no other definition,
+unless `alone` holds: then `[index]`, the module of the definition alone (the counted route at the
+inline-closure header, `Counted.takesCalls`). -/
+def members? (evaluation : Evaluation) (index : Nat) (alone : Bool := false) :
+    Option (List Nat) := Id.run do
   let names := evaluation.definitions.map (·.declaration.name)
   let mut reached : Array Nat := #[index]
   let mut pending : List Nat := [index]
@@ -104,14 +107,15 @@ def members? (evaluation : Evaluation) (index : Nat) : Option (List Nat) := Id.r
         unless reached.contains j do
           reached := reached.push j
           pending := pending ++ [j]
-  if reached.size ≤ 1 then none else some reached.toList
+  if reached.size ≤ 1 && !alone then none else some reached.toList
 
 /-- The call targets and bodies of the module route for the definition `index` of `evaluation`:
 the names of its members (`members?`), in their order, and the impure bodies of its members other
-than `index`; `none` when `index` reaches no other definition. -/
-def memberBodies? (evaluation : Evaluation) (index : Nat) :
+than `index`; `none` when `index` reaches no other definition, unless `alone` holds (`members?`).
+-/
+def memberBodies? (evaluation : Evaluation) (index : Nat) (alone : Bool := false) :
     Option (Array (Option Name) × List (Code .impure)) :=
-  (members? evaluation index).map fun members =>
+  (members? evaluation index alone).map fun members =>
     let definitions := members.filterMap (evaluation.definitions[·]?)
     (definitions.toArray.map (some ·.declaration.name),
       members.tail.filterMap fun i => match evaluation.definitions[i]? with

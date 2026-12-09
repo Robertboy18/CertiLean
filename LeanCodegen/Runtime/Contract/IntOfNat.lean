@@ -489,6 +489,7 @@ theorem _root_.LeanCodegen.Source.Model.Prim.intOfNat_inv
   | intOfInt kind =>
     subst named
     exact absurd (Source.ScalarKind.ofIntName_mem kind) (by decide +kernel)
+  | intArith => exact absurd named (Source.Model.IntOp.name_ne (by decide +kernel))
   | _ =>
     first
       | exact absurd named (by decide)

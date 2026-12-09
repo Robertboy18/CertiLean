@@ -12,7 +12,8 @@ import LeanCodegen.Tactic.Codegen.Certify
 `callWord` (a call of `someWord` on an `Option UInt32`) and `nestSome` (a call of
 `nestSome._redArg`, the body without the type parameter) are bodies of the callee route whose
 calls the module route takes (`Module.takesCalls`), so they go through the line route; `pickSome`
-is not, since the body of `pickSome._redArg` decrements an object (phase G). The bodies on scalar
+is not, since the body of `pickSome._redArg` decrements an object (phase G) with `lean_dec`, which
+the run check does not take either. The bodies on scalar
 parameters are in `LeanCodegenTest.Codegen.LineModule`.
 -/
 
@@ -66,8 +67,10 @@ example :
   nestSome.codegen.refines
 
 /-- `some` or `none` on an object of a type parameter: the body of `pickSome._redArg` decrements
-the object in the `false` arm, which the body validator does not certify, so the module route does
-not take the call of `pickSome._redArg` (phase G). -/
+the object in the `false` arm with `lean_dec` (`dec o 1 true false`, which tests for a scalar
+first) and returns the scalar constructor `none`. The body validator certifies neither, so the
+module route does not take the call of `pickSome._redArg` (phase G), and the run check, which has
+no call, checked decrement or scalar constructor node, does not take the body of `pickSome`. -/
 def pickSome {α : Type} (b : Bool) (o : α) : Option α := if b then some o else none
 
 /--

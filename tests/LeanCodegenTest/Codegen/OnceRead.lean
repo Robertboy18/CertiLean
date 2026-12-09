@@ -24,8 +24,10 @@ namespace `OnceRead`: `preorderOfLE` and `linearOfLE` with the same default tact
 `linearOfLE._auto_1` reads the closed term `OnceRead.preorderOfLE._auto_1._closed_42` and returns
 it), `onceBinder` (`syntax ... binderPred ... : term`) and `onceAttr` (`syntax ... : attr`).
 
-`certify_codegen` takes the once route (`Tactic.Codegen.Once`, fragment `once`) for `onceBinder`
-and `onceAttr`, whose recordings have 21 and 16 declarations: it certifies the whole body with its
+`certify_codegen` takes the once route (`Tactic.Codegen.Once`, fragment `once`) for
+`linearOfLE._auto_1`, `onceBinder` and `onceAttr`, whose recordings have 44, 21 and 16
+declarations (the recording of `linearOfLE._auto_1` holds the chain of closed terms that build the
+syntax it reads): it certifies the whole body with its
 once read (`f.codegen.body_ready`, one kernel evaluation of the validator at the table
 `f.codegen.cells` of the closed terms the body reads, with no call target and no ground static;
 the validator's node `once i`, `BodyModule.checkOnceRead`, checks the read against the target `i`
@@ -35,17 +37,22 @@ entry ∈ f.codegen.cells, GeneratedValueType (value entry.1) entry.2.1) → End
 ...` (`Closing.Input.CalleeEntryReady.onceCellsCallRefines`): claim level 1 under the premise that
 the once cells read are warm (`OnceStatics.Warm` of the caller world: the once cell of each closed
 term holds the state 1 and its slot a target value related to `value` at it, the pointer to the
-object for a heap object). The recording of `linearOfLE._auto_1` has 44 declarations,
-more than `Once.maxDeclarations` (21), so the once route does not take it and certify rejects it
-before the kernel evaluation as without the route. The once route takes `onceScalar`, as
+object for a heap object). The recording of `onceLong`, a `syntax` command with a binder
+identifier and forty atoms, has more than `Once.maxDeclarations` declarations, so the once route
+does not take it and certify rejects it before the kernel evaluation as without the route. The
+once route takes `onceScalar`, as
 `Int8.maxValueSealed` (Init.Data.Range.Polymorphic.SInt), whose body reads its closed term
-through the scalar once read `lean_uint8_once` (lean.h:3525-3530) at the IR type `UInt8`, with
-the same theorem `onceCellsCallRefines` at the slot type `uint8_t` (`onceScalar_refines` at the byte
-127; `LeanCodegenTest.Codegen.OnceScalar` has a closed term at each of the five scalar once
-reads). At `onceScalar` it also states `f.codegen.refines_cold`, the claim from a caller world
-whose once cell is cold or warm (`OnceColdCallRefines`, under the premise `OnceInitRefines` of
-the initializer), and at the object once read of `onceBinder` none. It does not take
-`onceThenMul`, whose body after the read of a closed
+through the scalar once read `lean_uint8_once` (lean.h:3525-3530) at the IR type `UInt8`, with the
+same theorem `onceCellsCallRefines` at the slot type `uint8_t` (`onceScalar_refines` at the byte 127;
+`Codegen/OnceScalar.lean` has a closed term at each of the five scalar once reads). At `onceScalar`
+it also states `f.codegen.refines_cold`, the claim from a caller world whose once cell is cold or
+warm (`OnceColdCallRefines`, under the premise `OnceInitRefines` of the initializer), and at the
+object once read of `onceBinder` none. It takes `onceTactic`, a `syntax` command of the category
+`tactic` with the arguments of `Lean.Parser.Tactic.simpArith` (Init.Meta), also under
+`maxRecDepth 256`: the kernel's check of
+`evaluation_eq` alone stops with deep recursion under that limit, and `certify_codegen` runs the
+kernel checks of the once route and of the steps before it under its own limit
+(`recordingRecDepth`). It does not take `onceThenMul`, whose body after the read of a closed
 integer through `lean_obj_once` multiplies (`Int.mul`, a node the search has no case for):
 certify rejects it before the kernel evaluation with the text it gives without the route
 (`onceRejection?` in `Tactic.Codegen.Verdict`).
@@ -97,6 +104,14 @@ syntax (name := onceBinder) "once∀ " binderIdent binderPred ", " term : term
 syntax (name := onceAttr) "once_simproc"
   (Lean.Parser.Tactic.simpPre <|> Lean.Parser.Tactic.simpPost)? : attr
 
+open Lean in
+/-- A `syntax` command of the category `term` with a binder identifier and forty atoms: the parser
+descriptor that its body reads is the last of a chain of closed terms, one for each atom and each
+sequence of two parsers, so its recording has more than `Once.maxDeclarations` declarations. -/
+syntax (name := onceLong) "once_long" binderIdent "a0" "a1" "a2" "a3" "a4" "a5" "a6" "a7" "a8" "a9"
+  "b0" "b1" "b2" "b3" "b4" "b5" "b6" "b7" "b8" "b9" "c0" "c1" "c2" "c3" "c4" "c5" "c6" "c7" "c8"
+  "c9" "d0" "d1" "d2" "d3" "d4" "d5" "d6" "d7" "d8" "d9" : term
+
 /-- A constant of a scalar type, as `Int8.maxValueSealed`: its body reads the closed term
 `onceScalar._closed_0` through the once cell `lean_uint8_once`. -/
 def onceScalar : Int8 := Int8.maxValue
@@ -104,6 +119,12 @@ def onceScalar : Int8 := Int8.maxValue
 /-- A product with a closed integer: the body reads the closed term of the literal through
 `lean_obj_once`, then multiplies. -/
 def onceThenMul (n : Int) : Int := n * 100000000000000000000
+
+open Lean.Parser.Tactic in
+/-- A `syntax` command of the category `tactic` with the arguments of
+`Lean.Parser.Tactic.simpArith`. -/
+syntax (name := onceTactic) "once_tactic " optConfig (discharger)? (&" only")?
+  (" [" (simpStar <|> simpErase <|> simpLemma),* "]")? (location)? : tactic
 
 end OnceRead
 
@@ -120,11 +141,23 @@ certify_codegen OnceRead.onceBinder
 set_option maxHeartbeats 400000 in
 certify_codegen OnceRead.onceAttr
 
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+set_option maxHeartbeats 1000000 in
+certify_codegen OnceRead.linearOfLE._auto_1
+
+-- Under a recursion limit below the one the kernel's checks of the recording need.
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+set_option maxRecDepth 256 in
+set_option maxHeartbeats 1000000 in
+certify_codegen OnceRead.onceTactic
+
 /--
-error: certify_codegen: G (residual): callee: the body validator leaves 1 hole in the body of OnceRead.linearOfLE._auto_1 (witness hole, without node checks): let _x.117 := OnceRead.preorderOfLE._auto_1._closed_42; a hole reads a constant, which the validator has no case for, so certify stops before the kernel evaluation
+error: certify_codegen: G (residual): callee: the body validator leaves 1 hole in the body of OnceRead.onceLong (witness hole, without node checks): let _x.300 := OnceRead.onceLong._closed_125; a hole reads a constant, which the validator has no case for, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
-certify_codegen OnceRead.linearOfLE._auto_1
+certify_codegen OnceRead.onceLong
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
@@ -136,9 +169,12 @@ error: certify_codegen: G (residual): callee: the body validator leaves 1 hole i
 #guard_msgs (drop warning, all) in
 certify_codegen OnceRead.onceThenMul
 
+#check @OnceRead.linearOfLE._auto_1.codegen.refines
 #check @OnceRead.onceBinder.codegen.refines
 
 #check @OnceRead.onceAttr.codegen.refines
+
+#check @OnceRead.onceTactic.codegen.refines
 
 #check @OnceRead.onceScalar.codegen.refines
 

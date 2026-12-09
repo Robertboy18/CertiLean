@@ -15,7 +15,7 @@ import Lean.Elab.Tactic.Location
 constant without universe levels whose name is one string under the anonymous name (`Float`, `Float32`, `UInt8`,
 `UInt16`, `UInt32`, `UInt64`, `USize`, `obj`, `tagged`, `tobj`, `lcErased` and `lcVoid`; `expr_eq`). A `match` of a
 type on the `ImpureType` patterns, as the emitter's helper selections were written, compares the string of its name
-with the string of each pattern (`String.decEq`), which an evaluation of the entry check by the Rocq importer would
+with the string of each pattern (`String.decEq`), which a kernel evaluation of the entry check would
 run. `SupportedType.ofExpr?` finds the supported type of an expression instead by comparing the UTF-8 bytes of the
 name's string (`Utf8.bytes`) with the bytes of the twelve names, which the elaborator computes (`nameBytes`,
 `utf8_bytes_of%`, with its `decide +kernel` link `nameBytes_eq`), and `ofExpr?_eq_some_iff` says that it finds

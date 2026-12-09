@@ -21,14 +21,13 @@ by a newline. `identity.codegen.output_eq` proves that the transparent emitter's
 C file `identity.codegen.evaluation.output identity.codegen.record` is `file`:
 the kernel computes the text and compares it with the literal.
 
-A script can read the literal lines from this module, write `file` to a C
-file and compile it with CompCert and with `leanc`; the C text it compiles is
-the text the kernel computed. `identity.codegen.file_certificate` gives that text the
-complete-program certificate whose program is `identity.codegen.program`, the
-program of `identity.codegen.returns`. For the program CompCert builds from the
+The kernel-computed C text is written to `build/identity/identity.c` and compiled with CompCert and
+with `leanc`. `identity.codegen.file_certificate` gives that text the complete-program certificate
+whose program is `identity.codegen.program`, the program of `identity.codegen.returns`. For the
+program CompCert builds from the
 file, the theorem still relies on CompCert's front end turning the file and
-`lean.h` into that program, and on CompCert's correctness proof, which is in
-Rocq.
+`lean.h` into that program, and on CompCert's correctness proof, which this
+library does not check.
 
 Lean's real emitter does not enter this argument. `certify_codegen` runs
 `check_bridge` on the recording, which runs `emitCForDecls` while the build

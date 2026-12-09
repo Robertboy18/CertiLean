@@ -295,8 +295,7 @@ theorem FunctionEntry1.singletonParameterByValueStoresAvailable
 
 /--
 The local-block distinctness result supplied by CompCert
-`function_entry1`. The concrete Rocq audit derives this property from
-`SimplLocalsproof.alloc_variables_injective`.
+`function_entry1` (in CompCert, `SimplLocalsproof.alloc_variables_injective`).
 -/
 def FunctionEntry1LocalBlocksInjective
     (model : Model)
@@ -314,8 +313,8 @@ def FunctionEntry1LocalBlocksInjective
 Every block valid before `function_entry1` is distinct from every automatic
 local block freshly allocated during entry.
 
-For the concrete CompCert model, `validBlock` is `Mem.valid_block`. The pinned
-Rocq audit derives this law from `SimplLocalsproof.alloc_variables_range`.
+For the concrete CompCert model, `validBlock` is `Mem.valid_block` (in CompCert,
+`SimplLocalsproof.alloc_variables_range`).
 -/
 def FunctionEntry1PreexistingBlockDistinctFromLocals
     (model : Model)
@@ -339,8 +338,8 @@ The pointer-local assignment availability established by CompCert's
 `function_entry1` for the exact singleton pointer parameter used by generated
 boxed functions.
 
-The pinned Rocq audit derives this from `alloc_variables`, the singleton
-`bind_parameters` store, and CompCert's valid-access/store theorems.
+In CompCert it follows from `alloc_variables`, the singleton `bind_parameters`
+store, and the valid-access and store theorems.
 -/
 def FunctionEntry1PointerLocalStoresAvailable
     (model : Model)

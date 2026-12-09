@@ -45,7 +45,7 @@ final memory), on immediate arguments:
   or a `Char` field;
 * `totalCorrect_of_generatedRuntime_image_scalars` and
   `totalCorrect_of_moduleCallRefines_image_scalars`: the same on scalar arguments, the statements
-  of `f.codegen.total` that `certify` adds for an `Option`, product or one-value result, in every
+  of `f.codegen.total` that `certify` adds for an `Option` or product result, in every
   generated runtime on the module, callee and line routes, and over the dispatcher when that
   statement is not checked.
 
@@ -373,8 +373,8 @@ parameter types of `declaration` (`Immediate.scalar`): in `GeneratedRuntime base
 every `base` without a transition for a payload (`GeneratedRuntime.ExcludesOn base`), every
 execution of `clightMemorySystem` from a call on their Clight values (`scalarValue`) ends, and
 every outcome at which it ends holds the image of `f a` in the final memory. This is the statement
-of `f.codegen.total` that `certify` adds on the callee and line routes for an `Option`, product or
-one-value result (`Tactic.Codegen.calleeTotalTheorem?`). -/
+of `f.codegen.total` that `certify` adds on the callee and line routes for an `Option` or product
+result (`Tactic.Codegen.calleeTotalTheorem?`). -/
 theorem totalCorrect_of_generatedRuntime_image_scalars {A B : Type}
     {base : Concrete.Runtime.Interface} (excludes : GeneratedRuntime.ExcludesOn base)
     {program : CheckedProgram} {ids : ProjectionHeaderClight.Identifiers}

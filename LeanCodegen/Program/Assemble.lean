@@ -821,8 +821,4 @@ def definitions (first : Positive) : List (Ident × GlobDef) :=
 def identifiers (first : Positive) : List Ident :=
   helperIdentifiers runtimeHelpers first
 
-/-- The first identifier after the complete helper prelude. -/
-def nextIdentifier (first : Positive) : Positive :=
-  positiveAdvance first runtimeHelpers.length
-
 end LeanCodegen.CompCert.V318.FrontendHelpers

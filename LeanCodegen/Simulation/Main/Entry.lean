@@ -1118,8 +1118,8 @@ incoming values after `function_entry1` has allocated and initialized all
 automatic locals.
 
 The law package is deliberately value- and type-specific at the readback
-boundary. Its Rocq counterpart proves these facts for `Vint Int.zero` and
-the LP64 `Vlong Int64.zero` null representation used by the process adapter.
+boundary: its facts are about `Vint Int.zero` and the LP64 `Vlong Int64.zero`
+null representation used by the process adapter.
 -/
 structure CompCertV318GeneratedMainParameterLaws
     (model : ClightSemantics.Model)

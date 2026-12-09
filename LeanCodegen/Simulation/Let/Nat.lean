@@ -105,9 +105,8 @@ theorem ofEmission
     Nonempty
       (NaturalUnsignedLiteralLowering
         header destination value fresh) := by
-  -- The Rocq import's kernel overflows its stack converting
-  -- `emitLiteralValue directContext (.nat value)` against its `if` body from
-  -- the `if` side, whose test reduces `UInt32.size`. `unfold` is an `Eq.refl`
+  -- No conversion of `emitLiteralValue directContext (.nat value)` against
+  -- its `if` body from the `if` side, whose test reduces `UInt32.size`: `unfold` is an `Eq.refl`
   -- of the `if` body and the error step is over any literal, so no check of
   -- this proof reduces the test.
   have unfold :

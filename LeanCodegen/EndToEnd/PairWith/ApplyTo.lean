@@ -37,7 +37,7 @@ The frame lemmas used on the way are general:
 * `Memory.LocalAllocationInvariant.ofAgreesAt_of_le`: the local allocation invariant survives a
   memory change that does not lower the frontier and leaves every local block unchanged (the case
   of an equal frontier is `LocalAllocationInvariant.ofAgreesAt` of `Simulation/Concrete/Data/Release`);
-* `closureArgumentLoads_congr`, `ApplyOneExclusiveCall.of_agreesAt`: the exclusive saturating case
+* `closureArgumentLoads_congr`, `ApplyExclusiveCall.of_agreesAt`: the exclusive saturating case
   of `lean_apply_1` survives a memory change that leaves the closure block unchanged.
 -/
 
@@ -98,15 +98,15 @@ theorem closureArgumentLoads_congr {memory later : Memory.State} {block : Block}
   | succ count inductionHypothesis =>
       simp only [closureArgumentLoads, agreement.load, inductionHypothesis]
 
-/-- The exclusive saturating case of `lean_apply_1` on a closure block holds in every memory that
-agrees with `memory` on the block. -/
-theorem ApplyOneExclusiveCall.of_agreesAt {memory later : Memory.State} {block : Block}
-    {argument callee : Value} {arguments : List Value} {fixedCount : Nat}
+/-- The exclusive saturating case of `lean_apply_n` on a closure block, at every fixed arity, holds
+in every memory that agrees with `memory` on the block. -/
+theorem ApplyExclusiveCall.of_agreesAt {memory later : Memory.State} {block : Block}
+    {applied : List Value} {callee : Value} {arguments : List Value} {fixedCount : Nat}
     (call :
-      ApplyOneExclusiveCall memory (.pointer block Offset.zero) argument callee arguments
+      ApplyExclusiveCall memory (.pointer block Offset.zero) applied callee arguments
         fixedCount)
     (agreement : memory.AgreesAt later block) :
-    ApplyOneExclusiveCall later (.pointer block Offset.zero) argument callee arguments
+    ApplyExclusiveCall later (.pointer block Offset.zero) applied callee arguments
       fixedCount := by
   obtain ⟨bound, closureBlock, fixed, closure_eq, countRead, arityRead, fixedCountRead,
     functionRead, loads, arguments_eq⟩ := call
@@ -233,7 +233,7 @@ theorem applyOneIdentifier_eq
 The run of `applyTo`'s C function in the concrete model over `applyDispatcher`, on the closure
 block `block`, valid in the calling memory `memory`, and the argument `argument`, an object-pointer
 value (`CastedValue`), when `lean_apply_1(block, argument)` is the exclusive saturating case
-(`ApplyOneExclusiveCall`) whose callee `callee` is the internal function `function` of
+(`ApplyExclusiveCall`) whose callee `callee` is the internal function `function` of
 `checked` of the type through which `lean_apply_1` calls it.
 
 The entry gives a memory `callMemory`, the memory of the call of `lean_apply_1`, that preserves
@@ -259,7 +259,7 @@ theorem applyTo_steps
       ClightSemantics.CastedValue (clightModel checked applyDispatcher)
         (RuntimeHeaderClight.objectPointerType clightContext) argument)
     (call :
-      ApplyOneExclusiveCall memory (.pointer block Offset.zero) argument callee calleeArguments
+      ApplyExclusiveCall memory (.pointer block Offset.zero) [argument] callee calleeArguments
         fixedCount)
     {function : Clight.Function}
     (calleeLookup :
@@ -369,7 +369,7 @@ theorem applyTo_steps
         (ClosureApplicationRuntimeLayer.applyOneExternal clightContext)
         [.pointer block Offset.zero, argument] callMemory (dispatcher checked).emptyTrace result
         exitMemory :=
-    ClosureApplicationRuntimeLayer.exclusive_external
+    ClosureApplicationRuntimeLayer.exclusive_external rfl
       (call.of_agreesAt (entryPreservation.agrees block valid)) calleeLookup calleeType run silent
       release
   -- The frame of `applyTo` across the call.

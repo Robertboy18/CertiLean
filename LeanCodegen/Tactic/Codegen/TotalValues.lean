@@ -34,8 +34,8 @@ from the source state of the image (`Concrete.Runtime.HeapImage.source`).
   `Source.Claim.totalCorrect_of_closedBody_images`, with the closure, the hfunction and the
   join-point premises of `moduleTotalTheorem?`.
 
-* The callee and line routes for a result type with one value or an `Option` or a product read
-  from the final memory (`calleeGeneratedTotal?`): the statement of `calleeTotalTheorem?` in
+* The callee and line routes for an `Option` or a product result read from the final memory
+  (`calleeGeneratedTotal?`): the statement of `calleeTotalTheorem?` in
   `GeneratedRuntime base program EndToEnd.dispatcherIds` for every `base` with
   `GeneratedRuntime.ExcludesOn base`, from the refinement there
   (`calleeRefinesAtGenerated?`, `Closing.Input.CalleeEntryReady.callRefines_linked_at` with the body
@@ -486,7 +486,7 @@ def moduleImageTotalTheorem? (f : Name) (parameters : List (Param .impure)) (ref
     | .error reason => return .error reason
     | .ok none => return .ok none
     | .ok (some signature) => pure signature
-  -- a signature with a `Nat` gets no total over the dispatcher only
+  -- no `Nat` total over the dispatcher only
   if signature.kinds.any fun | .nat => true | _ => false then return .ok none
   let module ← match ← ModuleRefinement.of? refinesE with
     | .error reason => return .error reason

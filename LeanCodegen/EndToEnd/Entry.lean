@@ -150,7 +150,7 @@ def entryProgram (program : CheckedProgram) (identifier : Clight.Ident)
 at the runtime interface `runtime`, the Clight steps at `Clight1FunctionEntry` reach a final
 state (`ClightSemantics.FinalState`) with result `word`. The traces of the run are not stated.
 It is the conclusion of `EntryRuns` (the entry theorems) at every initial state of the entry
-program and of the statements of the retired Rocq route. -/
+program. -/
 def RunsToFinal (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
     (state : ClightSemantics.State (clightModel program runtime)) (word : UInt32) : Prop :=
   ∃ traces final,
@@ -374,7 +374,7 @@ caller frame, a call continuation.
 What `word` is. At an integer return type `.int size signedness attr`, `word` is the 32-bit Clight
 value of `result` (`entryProgram_runs_atCalls`). At a 64-bit return type `.long signedness attr`
 (the C type of a UInt64 or USize result), the cast is CompCert's long-to-int cast
-(`.longToInt` in `Concrete.Scalar.cast`), and `word` is `Word64.toInt .i32 .signed` of the 64-bit
+(`.longToInt`, Concrete/Cop.lean:679), and `word` is `Word64.toInt .i32 .signed` of the 64-bit
 Clight value of `result`: its low 32 bits (`Word64.lowWord`, CompCert's `Int64.loword`). The run
 then states the low 32 bits of `result` as the exit word and nothing about its high 32 bits. At a
 floating-point return type the cast to `int` is partial (none out of range), so `converted`

@@ -201,7 +201,7 @@ theorem closure_applyOne (memory : Memory.State) {payload : Nat}
     rw [pairCode_pair symbol]
     exact pair_findFunction symbol
   exact ⟨exitMemory,
-    ClosureApplicationRuntimeLayer.exclusive_external call lookup pairLowered_functionType run
+    ClosureApplicationRuntimeLayer.exclusive_external rfl call lookup pairLowered_functionType run
       silent freed⟩
 
 end LeanCodegen.EndToEnd.PairWith

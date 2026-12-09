@@ -186,8 +186,8 @@ theorem lower_declaration_without_initializer_resolves_generated
                     simpa [binding, hlowering.2] using resolved⟩
 
 /--
-An uninitialized automatic declaration prepends exactly its checked identifier
-and type to the Clight automatic-variable list.
+An uninitialized automatic declaration adds exactly its checked identifier and type to the
+Clight automatic-variable list (`addVariable`).
 -/
 theorem lower_declaration_without_initializer_variables_eq
     {context : Context}
@@ -207,7 +207,7 @@ theorem lower_declaration_without_initializer_variables_eq
           initialState =
         .ok (statement, finalState)) :
     finalState.variables =
-      (identifier, clightType) :: initialState.variables := by
+      addVariable (identifier, clightType) initialState.variables := by
   exact addDeclaredLocal_variable_success rfl
     (lower_declaration_without_initializer_add hidentifier htype hlowering)
 
@@ -419,9 +419,9 @@ theorem lower_declaration_expression_decompose
                   · exact (congrArg Prod.fst output_eq).symm
 
 /--
-An expression-initialized automatic declaration prepends exactly its checked
-identifier and type to the Clight automatic-variable list. Expression
-temporaries do not change that list.
+An expression-initialized automatic declaration adds exactly its checked identifier and type to
+the Clight automatic-variable list (`addVariable`). Expression temporaries do not change that
+list.
 -/
 theorem lower_declaration_expression_variables_eq
     {context : Context}
@@ -444,7 +444,7 @@ theorem lower_declaration_expression_variables_eq
           (some (.expression value)))).run initialState =
         .ok (statement, finalState)) :
     finalState.variables =
-      (identifier, clightType) :: initialState.variables := by
+      addVariable (identifier, clightType) initialState.variables := by
   obtain ⟨decomposedType, decomposedClightType, kind,
       decomposedIdentifier, identifierState, addedState, loweredValue,
       declarationTypeLowering, identifierLowering, addLocalLowering,
@@ -728,7 +728,7 @@ theorem lowerStatements_uninitialized_declaration_member_variable
   apply lowerStatements_preservesVariable context rest afterState
     restStatements finalState (identifier, clightType) htail
   rw [lower_declaration_without_initializer_variables_eq hidentifier htype hhead]
-  exact List.mem_cons_self
+  exact mem_addVariable.mpr (Or.inl rfl)
 
 /--
 An automatic declaration occurring directly in a successfully lowered

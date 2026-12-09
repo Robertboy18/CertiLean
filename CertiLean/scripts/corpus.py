@@ -18,38 +18,58 @@ columns
              rows of a group that give it give the same.
   absent     (optional) the Lean versions whose library lacks the function, separated by commas
              (a version is its major and minor number, `4.36`); empty when every version has it.
-             A module of a group closes where the versions of its rows change, so the rows absent
-             at a version form whole modules, which `excluded` names.
+  rejected   (optional) the Lean versions at which `certify_imported` rejects the function while the
+             toolchain certifies it, separated by commas: there the row stays declared and counts
+             as `R` with the message recorded there (`certify@V`, which must be a rejection), and
+             its module is left out of the package, as the module of an absent row is.
+             A module of a group closes where the versions at which its rows are left out (absent
+             or rejected) change, so those rows form whole modules, which `excluded` names.
+  heartbeats (optional) the `maxHeartbeats` of the commands of the row, for a function whose
+             certification takes more than the default 200000; the generated module runs them
+             in a `section` that sets it.
 The modules of the declared set at a Lean version are all corpus modules except those of the rows
-absent there; at the toolchain of the package (`lean-toolchain`) every row is kept, and a list
-with a row absent there is refused.
+absent or rejected there; at the toolchain of the package (`lean-toolchain`) every row is kept,
+and a list with a row absent or rejected there is refused.
 The outcome of each function, the message of each command, is kept in `<list>.out.tsv`, which
 `read` fills from the output of the elaboration; the modules and the table `<list>.md` are
 generated from the list and its outcomes.
 The package is built at its toolchain and at each Lean version of `BUILT`, and the outcomes are
 recorded per version: `read --lean V` keeps those of an elaboration at V apart (the kinds
 `certify@V`, `probe@V`, ... of `<list>.out.tsv`), and `probe`, `deprecated` and `theorems` with
-`--lean V` write their modules for the rows kept at V. The generator compares the outcomes of every
-generated command at every version: where only the count of the `#assert_axioms` report of
-`certify_imported` differs, the module drops the infos of that command (`#guard_msgs (drop info,
-check all)`, which still fails on any error or warning) and a comment names each count; any other
-difference (a rejection at one version only, another row of the call) is refused, as is a row
-without its outcomes at a version where it is kept.
+`--lean V` write their modules for the rows kept at V. The generator compares, at every version,
+the outcomes of `certify_imported` and of the probe with those at the toolchain: where only the
+count of the `#assert_axioms` report of `certify_imported` differs, the module drops the infos of
+that command (`#guard_msgs (drop info, check all)`, which still fails on any error or warning) and
+a comment names each count; any other difference (a rejection at one version only, another row of
+the call) is refused, as is a row without these outcomes at a version where it is kept. A
+`computes_witness` rejected at a version, with another or no outcome at the toolchain, is refused
+too, and so is one accepted at a version and rejected at the toolchain.
+The phases are derived per version from the outcomes recorded there: the modules follow those at
+the toolchain, and the table counts at each version only the witnesses confirmed there (a witness
+without an outcome at a version, or not confirmed by its module, is pending there; one killed
+there is `K` there; one that no corpus module kept there checks is `untested` there), and the
+`existing` instances, which the build of the package checks at every version.
+A row whose arguments are one enumeration of the table `LAST` has a second witness
+`<N>.<short>.last` at the last constructor of the enumeration, beside the first one (whose
+statements it leaves unchanged): `read` records its outcome as the kind `last`, which takes its
+phase by the rules of the witness and is compared across the versions as the witness is; a
+module leaves it out where it or the first one is rejected at the toolchain, and the table records
+it.
 
 Run from the package root, with `--list <file>` (default scripts/corpus.tsv), `--prefix <P>`
 (modules CertiLean/Witness/Corpus/<P><group>.lean, default empty) and `--namespace <N>` (the
 namespace of the instances, default CertiLean.Corpus), and `--lean V` (the Lean version of `read`,
 `probe`, `deprecated`, `theorems` and `targets`, default the toolchain of the package):
-  python3 scripts/corpus.py [options] probe       write the probe modules
-        CertiLean/Witness/Corpus/Probe/<P><group>.lean: `certify_imported f`, then
-        `computes_witness` with the field `(row := probe)`, which stops at the row of the type of
-        the call (or its rejection), before any return theorem is tried and any kernel check;
-        print their module names
-  python3 scripts/corpus.py [options] deprecated  write the scratch module
-        CertiLean/Witness/Corpus/Probe/<P>Deprecated.lean, which logs, per declared function, the
-        constants of its call (the function, resolved as `certify_imported` resolves it, and the
-        terms of its arguments) that are `@[deprecated]` (`read` its log); a corpus module sets
-        `linter.deprecated` to false exactly when one of its calls names one
+  python3 scripts/corpus.py [options] probe       write the probe modules Probe/<P><group>.lean
+        (like every scratch module, outside the lib glob `CertiLean.+`: a build of the package never
+        builds them): `certify_imported f`, then `computes_witness` with the field
+        `(row := probe)`, which stops at the row of the type of the call (or its rejection), before
+        any return theorem is tried and any kernel check; print their module names
+  python3 scripts/corpus.py [options] deprecated  write the scratch module Probe/<P>Deprecated.lean,
+        which logs, per declared function, the constants of its call (the function, resolved as
+        `certify_imported` resolves it, and the terms of its arguments) that are `@[deprecated]`
+        (`read` its log); a corpus module sets `linter.deprecated` to false exactly when one of its
+        calls names one
   python3 scripts/corpus.py [options] read LOG...  read the messages of the elaboration of probe,
         deprecation or corpus modules (the output of the one-module check: its `== <module>` line,
         the messages of `lean` and the line of `/usr/bin/time`, one module per log) into the
@@ -60,17 +80,23 @@ namespace of the instances, default CertiLean.Corpus), and `--lean V` (the Lean 
         module has no error outside its commands; otherwise it is `unconfirmed` (still pending),
         or not finished when the check was stopped (`--timeout <s>`, default 900, the time limit
         of the check, is recorded) or killed by a signal (the memory limit)
-  python3 scripts/corpus.py [options]             write the corpus modules and the table; print
-        the module names, and name each module of CertiLean/Witness that adds by `record_imported`
-        the recording of a function that a corpus module certifies without being imported there
-        (the two recordings clash: that module imports the corpus module instead)
+  python3 scripts/corpus.py [options]             write the corpus modules and the table, and beside
+        each corpus module with a `computes` instance its front-end module
+        CertiLean/FrontEnd/Witness/Corpus/<P><group>.lean, which imports it and
+        `CertiLean.FrontEnd.Corpus` and has one `front_end_computes` per instance, in the order of the
+        corpus module (`computesC`, its `computes` with CompCert's C compiler as the compile premise);
+        print the names of the corpus modules, then on a second line those of the front-end modules,
+        and name each module of CertiLean/Witness that adds by `record_imported` the recording of a
+        function that a corpus module certifies without being imported there (the two recordings
+        clash: that module imports the corpus module instead)
   python3 scripts/corpus.py [options] excluded V  print the corpus modules to leave out at the Lean
         version V (`4.36`), one file per line relative to the package root: the modules of the
-        rows absent at V; fail when a module mixes rows absent at V and kept rows, or when a row
-        absent at V is certified in a module that the script does not write
-  python3 scripts/corpus.py [options] theorems    write the scratch module
-        CertiLean/Witness/Corpus/Probe/<P>Theorems.lean, which imports the corpus modules and logs
-        the public theorems that each adds (`read` its log)
+        rows absent or rejected at V, then the front-end modules of those modules (which import
+        them), then every other module of CertiLean/ that imports one of these, directly or through
+        another (`importers`); fail when a module mixes those rows and kept rows, or when such a row
+        is certified in a module that the script does not write
+  python3 scripts/corpus.py [options] theorems    write the scratch module Probe/<P>Theorems.lean,
+        which imports the corpus modules and logs the public theorems each adds (`read` its log)
   python3 scripts/corpus.py [options] targets     print the audit lines of the corpus modules: one
         `import` per module, then one `#print axioms` per public theorem that they add (the
         theorems of `certify_imported`, `f.codegen.*`, and of `computes_witness`, `<N>.<short>.*`),
@@ -80,12 +106,21 @@ Phases: `R` (`certify_imported` rejects), `W` (`computes_witness` rejects before
 probe, the type of the call; in the corpus module, an error of `computes_witness`, `uncurry%` or
 `returns_arguments%`, for example no return theorem taken), `K` (a kernel check of a premise
 fails, or any other error of the command; or its module is stopped at the time or memory limit
-of the check before its end, so not finished: kept out of the modules, recorded in the table),
+of the check before its end, so not finished: kept out of the modules, recorded in the table; to try
+it again, for example after a fix, remove its `witness` lines from `<list>.out.tsv`: it is pending
+again and its module gets the witness),
 `accepted` (`computes` elaborates), `existing` (certified in CertiLean/Certify.lean or in a module of
 CertiLean/Witness, with a `computes` instance in a module of CertiLean/Witness, so not certified
-again; the table shows the call of that instance), `pending` (the probe accepts it; its corpus
+again; the table shows the call of that instance; `existing` at every version, where the build
+of the package checks that module), `pending` (the probe accepts it; its corpus
 module is not elaborated yet, or its last elaboration did not confirm it), `unknown` (not probed
-yet).
+yet), `untested` (at a version after the toolchain only: no corpus module kept there checks the
+witness, as for a row `K` or `unknown` at the toolchain or a second witness that its module leaves
+out; the reason gives its phase there).
+
+Every command refuses to run while CertiLean/Witness/Corpus/Probe exists: older versions of the
+script wrote their scratch modules there, inside the lib glob `CertiLean.+`, so a build of the
+package would build them with their expected errors.
 """
 
 import argparse
@@ -94,8 +129,19 @@ import re
 import sys
 import textwrap
 
+LICENSE = ('/-\n'
+           'Copyright (c) 2026 Robert Joseph George. All rights reserved.\n'
+           'Released under Apache 2.0 license as described in the file LICENSE.\n'
+           'Authors: Robert Joseph George\n'
+           '-/')
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTDIR = os.path.join(ROOT, 'CertiLean', 'Witness', 'Corpus')
+# the front-end modules, one beside each corpus module with a `computes` instance
+FRONTDIR = os.path.join(ROOT, 'CertiLean', 'FrontEnd', 'Witness', 'Corpus')
+SCRATCH = os.path.join(ROOT, 'Probe')
+# the scratch directory of older versions of the script, inside the lib glob `CertiLean.+`
+OLD_SCRATCH = os.path.join(OUTDIR, 'Probe')
 PER_MODULE = 6
 # set by `main` from the command line
 DECLARED = OUT = TABLE = None
@@ -123,7 +169,7 @@ ARGUMENTS = {
     'Int32': '(-3)',
     'Int64': '(-3)',
     'Option UInt32': '(some (70000 : UInt32))',
-    # enumerations: the first constructor
+    # enumerations: the first constructor (`private% c` for a private one, `CertiLean.Words`)
     'Ordering': 'Ordering.lt',
     'Std.Http.Protocol.H1.Direction': 'Std.Http.Protocol.H1.Direction.receiving',
     'Std.Broadcast.Error': 'Std.Broadcast.Error.closed',
@@ -133,11 +179,91 @@ ARGUMENTS = {
     'Std.Time.Weekday': 'Std.Time.Weekday.monday',
     'Std.Time.DayPeriod': 'Std.Time.DayPeriod.am',
     'Std.Time.ExtendedDayPeriod': 'Std.Time.ExtendedDayPeriod.midnight',
+    'Float.Model.UnpackedFloat.Sign': 'Float.Model.UnpackedFloat.Sign.negative',
+    'Std.Format.FlattenBehavior': 'Std.Format.FlattenBehavior.allOrNone',
+    'ByteArray.utf8DecodeChar?.FirstByte': 'ByteArray.utf8DecodeChar?.FirstByte.invalid',
+    'Lean.Meta.ApplyNewGoals': 'Lean.Meta.ApplyNewGoals.nonDependentFirst',
+    'Lean.Meta.EtaStructMode': 'Lean.Meta.EtaStructMode.all',
+    'Lean.Meta.TransparencyMode': 'Lean.Meta.TransparencyMode.all',
+    'IO.FS.FileType': 'IO.FS.FileType.dir',
+    'IO.FS.Mode': 'IO.FS.Mode.read',
+    'IO.Process.Stdio': 'IO.Process.Stdio.piped',
+    'IO.TaskState': 'IO.TaskState.waiting',
+    'Std.Async.Signal': 'Std.Async.Signal.sighup',
+    'Std.Async.UDP.Membership': 'Std.Async.UDP.Membership.leaveGroup',
+    'Std.Http.Body.Full.State': '(private% Std.Http.Body.Full.State.ready)',
+    'Std.Http.Method': 'Std.Http.Method.acl',
+    'Std.Http.Version': 'Std.Http.Version.v10',
+    'Std.Http.Protocol.H1.RedirectBodyAction': 'Std.Http.Protocol.H1.RedirectBodyAction.empty',
+    'Std.Net.AddressFamily': 'Std.Net.AddressFamily.ipv4',
+    'Std.Tactic.BVDecide.BVBinPred': 'Std.Tactic.BVDecide.BVBinPred.eq',
+    'Std.Tactic.BVDecide.LRAT.Internal.AssignValue': 'Std.Tactic.BVDecide.LRAT.Internal.AssignValue.unassigned',
+    'Lean.Elab.Tactic.BVDecide.SolverMode': 'Lean.Elab.Tactic.BVDecide.SolverMode.proof',
+    'Std.Time.Year.Era': 'Std.Time.Year.Era.bce',
+    'Std.Time.Reason': '(private% Std.Time.Reason.yes)',
+    'Std.Time.OffsetO': 'Std.Time.OffsetO.short',
+    'Std.Time.OffsetX': 'Std.Time.OffsetX.hour',
+    'Std.Time.OffsetZ': 'Std.Time.OffsetZ.hourMinute',
+    'Std.Time.Text': 'Std.Time.Text.short',
+    'Std.Time.ZoneId': 'Std.Time.ZoneId.unknown',
+    'Std.Time.ZoneName': 'Std.Time.ZoneName.short',
+    'Std.Time.HourMarker': 'Std.Time.HourMarker.am',
+    'Std.Time.TimeZone.StdWall': 'Std.Time.TimeZone.StdWall.wall',
+    'Std.Time.TimeZone.UTLocal': 'Std.Time.TimeZone.UTLocal.ut',
+}
+
+# The last constructor of each enumeration of `ARGUMENTS`, whose entry there is the first (each read
+# from the environment, the last of the constructors of the inductive type): a row whose arguments are
+# one of these enumerations gets a second witness `<short>.last` at it (`last`). `Bool` is not here: its
+# argument `true` is its last constructor.
+LAST = {
+    'Ordering': 'Ordering.gt',
+    'Std.Http.Protocol.H1.Direction': 'Std.Http.Protocol.H1.Direction.sending',
+    'Std.Broadcast.Error': 'Std.Broadcast.Error.notSubscribed',
+    'Std.CloseableChannel.Error': 'Std.CloseableChannel.Error.alreadyClosed',
+    'Std.Tactic.BVDecide.BVBinOp': 'Std.Tactic.BVDecide.BVBinOp.umod',
+    'Std.Tactic.BVDecide.Gate': 'Std.Tactic.BVDecide.Gate.or',
+    'Std.Time.Weekday': 'Std.Time.Weekday.sunday',
+    'Std.Time.DayPeriod': 'Std.Time.DayPeriod.midnight',
+    'Std.Time.ExtendedDayPeriod': 'Std.Time.ExtendedDayPeriod.evening',
+    'Float.Model.UnpackedFloat.Sign': 'Float.Model.UnpackedFloat.Sign.positive',
+    'Std.Format.FlattenBehavior': 'Std.Format.FlattenBehavior.fill',
+    'ByteArray.utf8DecodeChar?.FirstByte': 'ByteArray.utf8DecodeChar?.FirstByte.threeMore',
+    'Lean.Meta.ApplyNewGoals': 'Lean.Meta.ApplyNewGoals.all',
+    'Lean.Meta.EtaStructMode': 'Lean.Meta.EtaStructMode.none',
+    'Lean.Meta.TransparencyMode': 'Lean.Meta.TransparencyMode.implicit',
+    'IO.FS.FileType': 'IO.FS.FileType.other',
+    'IO.FS.Mode': 'IO.FS.Mode.append',
+    'IO.Process.Stdio': 'IO.Process.Stdio.null',
+    'IO.TaskState': 'IO.TaskState.finished',
+    'Std.Async.Signal': 'Std.Async.Signal.sigsys',
+    'Std.Async.UDP.Membership': 'Std.Async.UDP.Membership.enterGroup',
+    'Std.Http.Body.Full.State': '(private% Std.Http.Body.Full.State.closed)',
+    'Std.Http.Method': 'Std.Http.Method.versionControl',
+    'Std.Http.Version': 'Std.Http.Version.v30',
+    'Std.Http.Protocol.H1.RedirectBodyAction': 'Std.Http.Protocol.H1.RedirectBodyAction.replay',
+    'Std.Net.AddressFamily': 'Std.Net.AddressFamily.ipv6',
+    'Std.Tactic.BVDecide.BVBinPred': 'Std.Tactic.BVDecide.BVBinPred.ult',
+    'Std.Tactic.BVDecide.LRAT.Internal.AssignValue': 'Std.Tactic.BVDecide.LRAT.Internal.AssignValue.false',
+    'Lean.Elab.Tactic.BVDecide.SolverMode': 'Lean.Elab.Tactic.BVDecide.SolverMode.default',
+    'Std.Time.Year.Era': 'Std.Time.Year.Era.ce',
+    'Std.Time.Reason': '(private% Std.Time.Reason.optional)',
+    'Std.Time.OffsetO': 'Std.Time.OffsetO.full',
+    'Std.Time.OffsetX': 'Std.Time.OffsetX.hourMinuteSecondColon',
+    'Std.Time.OffsetZ': 'Std.Time.OffsetZ.hourMinuteSecondColon',
+    'Std.Time.Text': 'Std.Time.Text.twoLetterShort',
+    'Std.Time.ZoneId': 'Std.Time.ZoneId.full',
+    'Std.Time.ZoneName': 'Std.Time.ZoneName.full',
+    'Std.Time.HourMarker': 'Std.Time.HourMarker.pm',
+    'Std.Time.TimeZone.StdWall': 'Std.Time.TimeZone.StdWall.standard',
+    'Std.Time.TimeZone.UTLocal': 'Std.Time.TimeZone.UTLocal.local',
 }
 
 ENTRY = '(entry := LP64ClightContext.sourceIdentifier "lean_codegen_entry")'
 TEMP = '(temp := LP64ClightContext.freshIdentifier 0)'
 WIDTH = 100
+# the function of a `(call := ...)` line
+CALL = re.compile(r'\(call := ([^\s)]+)')
 PROBE_OK = re.compile(r'^error: computes_witness: \(row := probe\) but the call (.*) has the row (\w+)$', re.S)
 PRE_KERNEL = ('error: computes_witness:', 'error: uncurry%:', 'error: returns_arguments%:')
 THEOREMS = re.compile(r'^theorems of (CertiLean\.Witness\.Corpus\.\S+): ?(.*)$')
@@ -179,9 +305,9 @@ def toolchain():
 
 def versions(rows):
     """The toolchain of the package, then every version of `BUILT` and every version at which a
-    row is absent."""
+    row is absent or rejected."""
     base = toolchain()
-    return [base] + sorted(({v for r in rows for v in r['absent']} | set(BUILT)) - {base}, key=order)
+    return [base] + sorted(({v for r in rows for v in left(r)} | set(BUILT)) - {base}, key=order)
 
 
 def at(kind, v=None):
@@ -189,6 +315,12 @@ def at(kind, v=None):
     toolchain of the package, `kind@v` at another version."""
     v = v or LEAN or toolchain()
     return kind if v == toolchain() else f'{kind}@{v}'
+
+
+def left(r):
+    """The Lean versions whose package leaves out the module of the row `r`: those at which it is
+    absent or rejected."""
+    return tuple(sorted(set(r['absent']) | set(r['rejected']), key=order))
 
 
 def kept(rows, v):
@@ -218,9 +350,16 @@ def declared():
         r['source'] = r.get('source') or 'declared'
         r['absent'] = tuple(sorted({version(v) for v in r.get('absent', '').split(',') if v.strip()},
                                    key=order))
-        if base in r['absent']:
-            sys.exit(f"corpus.py: {r['function']}: absent at {base}, the version of the package, "
-                     'where every row is kept')
+        r['rejected'] = tuple(sorted({version(v) for v in r.get('rejected', '').split(',') if v.strip()},
+                                     key=order))
+        if base in r['absent'] or base in r['rejected']:
+            sys.exit(f"corpus.py: {r['function']}: absent or rejected at {base}, the version of the "
+                     'package, where every row is kept')
+        if set(r['absent']) & set(r['rejected']):
+            sys.exit(f"corpus.py: {r['function']}: both absent and rejected at "
+                     f"{sorted(set(r['absent']) & set(r['rejected']))}")
+        if r.get('heartbeats') and not r['heartbeats'].isdigit():
+            sys.exit(f"corpus.py: {r['function']}: heartbeats {r['heartbeats']!r} is not a number")
         if not r.get('arguments'):
             unknown = [t for t in r['types'] if t not in ARGUMENTS]
             if unknown:
@@ -272,6 +411,20 @@ def call(r):
     return f"{ident(r['function'])} {args}".rstrip()
 
 
+def last(r):
+    """The call of the row `r` at the last constructor of its argument (`LAST`), for a row whose
+    arguments are one enumeration of that table; else None."""
+    types = r.get('types', [])
+    if r.get('arguments') or len(types) != 1 or types[0] not in LAST:
+        return None
+    return f"{ident(r['function'])} {LAST[types[0]]}"
+
+
+def seconds(rows):
+    """The names of the second witnesses of the rows (`last`)."""
+    return {f"{NAMESPACE}.{r['short']}.last" for r in rows if last(r)}
+
+
 def balanced(text, i):
     """The text from `i` to the parenthesis that closes at depth 0, its spaces collapsed."""
     depth, j = 0, i
@@ -291,7 +444,8 @@ def witness_modules():
 def existing():
     """The functions certified outside the corpus, each with the module that certifies it
     (CertiLean/Certify.lean or a module of CertiLean/Witness), and for each function the module of
-    CertiLean/Witness with a `computes` instance of it and the call of that instance."""
+    CertiLean/Witness with a `computes` instance of it and the call of that instance (a command
+    under `#guard_msgs` with an error is one only when the error is of `every`, after `computes`)."""
     certified = {}
     sources = [('CertiLean.Certify', open(os.path.join(ROOT, 'CertiLean', 'Certify.lean')).read())]
     for mod, text in sources + witness_modules():
@@ -303,7 +457,12 @@ def existing():
                 certified.setdefault(m.group(1), mod)
     instances = {}
     for mod, text in witness_modules():
-        for m in re.finditer(r'^computes_witness \S+\n\s*\(call := ', text, re.M):
+        for m in re.finditer(r'(?:^/--((?:(?!-/).)*)-/\n#guard_msgs in\n)?^computes_witness \S+\n\s*\(call := ',
+                             text, re.M | re.S):
+            # a guarded command adds `computes` only when its error is one of `every`, after it
+            if m.group(1) is not None and 'error:' in m.group(1) and \
+                    not re.search(r'error: computes_witness: `every`:', m.group(1)):
+                continue
             c = balanced(text, m.end())
             instances.setdefault(c.split()[0], (mod, c))
     return certified, instances
@@ -320,34 +479,63 @@ def recorded():
     return rec
 
 
-def phase(r, out, certified, instances):
-    """The phase of the row `r`, and its message (for `accepted`, the probe's message)."""
+def phase(r, out, certified, instances, v):
+    """The phase of the row `r` at the Lean version `v`, from the outcomes recorded there, and its
+    message (for `accepted`, the probe's message): a witness without an outcome at `v` is
+    pending there."""
     fn = r['function']
-    o = out.get(fn, {})
+    o = {kind: out.get(fn, {}).get(at(kind, v)) for kind in ('certify', 'probe', 'witness')}
     if fn in certified and fn in instances:
         return 'existing', instances[fn][0]
     if fn not in certified:
-        c = o.get('certify')
+        c = o['certify']
         if c is None:
             return 'unknown', ''
         if c.startswith('error: '):
             return 'R', c[len('error: '):]
-    p, w = o.get('probe'), o.get('witness')
+    p, w = o['probe'], o['witness']
     if p is None:
         return 'unknown', ''
     if not PROBE_OK.match(p):
         return 'W', p[len('error: '):]
-    if w is None:
+    return judge(w, p)
+
+
+def judge(w, p):
+    """The phase of a witness from its outcome `w` (None: none recorded) and the probe's message `p`."""
+    if w is None or w.startswith('unconfirmed: '):
         return 'pending', p
     if w.startswith(PRE_KERNEL):
         return 'W', w[len('error: '):]
-    if w.startswith('unconfirmed: '):
-        return 'pending', p
     if w.startswith('killed: '):
         return 'K', 'not finished: its corpus module was ' + w[len('killed: '):]
     if w != 'ok':
         return 'K', w[len('error: '):] if w.startswith('error: ') else w
     return 'accepted', p
+
+
+def last_phase(r, out, v):
+    """The phase of the second witness of the row `r` (`last`) at the Lean version `v`, from its
+    outcome `last` there by the rules of `judge`; None for a row without one."""
+    if last(r) is None:
+        return None
+    return judge(out.get(r['function'], {}).get(at('last', v)), '')
+
+
+def second(r):
+    """Whether the module of the row `r` has its second witness: the row has one (`last`), its
+    witness is accepted or pending at the toolchain, and so is its second witness (one rejected there
+    is left out, the table records it)."""
+    return r['phase'] in ('accepted', 'pending') and r.get('lasts', {}).get(toolchain()) is not None \
+        and r['lasts'][toolchain()][0] in ('accepted', 'pending')
+
+
+def emits(r):
+    """The witnesses that the corpus module of the row `r` writes: `witness` when its phase at the
+    toolchain is `W` (under `#guard_msgs` with its message), `accepted` or `pending`, and `last`
+    (its second witness) when `second(r)`."""
+    return (('witness',) if r['phase'] in ('W', 'accepted', 'pending') else ()) + \
+        (('last',) if second(r) else ())
 
 
 def row_of(probe):
@@ -399,13 +587,17 @@ def imports(rows):
     return ['import CertiLean.Certify', 'import CertiLean.Entry'] + [f'import {m}' for m in mods]
 
 
-def witness(r, extra=''):
-    return '\n'.join([f"computes_witness {NAMESPACE}.{r['short']}",
-                      f"  (call := {call(r)})", f"  {ENTRY}", f"  {TEMP}" + extra])
+def witness(r, extra='', second=False):
+    """The `computes_witness` command of the row `r` at its call, or with `second` its second witness
+    `<short>.last` at the last constructor of its argument (`last`)."""
+    name, c = (r['short'] + '.last', last(r)) if second else (r['short'], call(r))
+    return '\n'.join([f"computes_witness {NAMESPACE}.{name}",
+                      f"  (call := {c})", f"  {ENTRY}", f"  {TEMP}" + extra])
 
 
 def header():
-    return (f'-- Generated by scripts/corpus.py from {rel(DECLARED)} and {rel(OUT)}; '
+    return (LICENSE + '\n\n'
+            f'-- Generated by scripts/corpus.py from {rel(DECLARED)} and {rel(OUT)}; '
             'do not edit by hand.')
 
 
@@ -416,11 +608,35 @@ def groups(rows):
     return gs
 
 
+def scratch(name):
+    """The file and the module name of the scratch module `name` (a probe, theorems or deprecation
+    module): Probe/<name>.lean at the package root, outside the lib glob `CertiLean.+`, so that a
+    build of the package never builds it."""
+    return os.path.join(SCRATCH, name + '.lean'), 'Probe.' + name
+
+
+def old_scratch():
+    """Fails while the scratch directory of older versions of the script exists: the package build
+    covers it (the lib glob `CertiLean.+`) and would build its modules with their expected errors;
+    its files are not this script's to delete."""
+    if os.path.isdir(OLD_SCRATCH):
+        sys.exit(f'corpus.py: {rel(OLD_SCRATCH)} holds the scratch modules of an older corpus.py, which '
+                 'the build of the package builds (the lib glob `CertiLean.+`) with their expected '
+                 'errors: move it out of the package; the scratch modules are now under '
+                 f'{rel(SCRATCH)}/')
+
+
+def write_scratch(name, text):
+    """Writes the scratch module `name` with the text `text`; returns its module name."""
+    path, module = scratch(name)
+    os.makedirs(SCRATCH, exist_ok=True)
+    open(path, 'w').write(text)
+    return module
+
+
 def probe():
     rows = kept(declared(), LEAN)
     certified, instances = existing()
-    pdir = os.path.join(OUTDIR, 'Probe')
-    os.makedirs(pdir, exist_ok=True)
     names = []
     for g, rs in groups([r for r in rows
                          if not (r['function'] in certified and r['function'] in instances)]).items():
@@ -431,11 +647,9 @@ def probe():
                 '', '/-! A probe of the corpus: certification, and the row of `computes_witness`. -/', '',
                 'open LeanCodegen.EmitC', '']
             for r in chunk:
-                if r['function'] not in certified:
-                    text += [f"certify_imported {ident(r['function'])}", '']
-                text += [witness(r, ' (row := probe)'), '']
-            open(os.path.join(pdir, name + '.lean'), 'w').write('\n'.join(text))
-            names.append('CertiLean.Witness.Corpus.Probe.' + name)
+                row = [f"certify_imported {ident(r['function'])}", ''] if r['function'] not in certified else []
+                text += scoped(r, row + [witness(r, ' (row := probe)'), ''])
+            names.append(write_scratch(name, '\n'.join(text)))
     print(' '.join(names))
 
 
@@ -479,7 +693,9 @@ def ends(l):
 
 def read(logs):
     out = outcomes()
-    names = {ident(r['function']): r['function'] for r in declared()}
+    rows = declared()
+    names = {ident(r['function']): r['function'] for r in rows}
+    lasts = seconds(rows)
     for log in logs:
         lines = open(log).read().split('\n')
         module = next((l[3:].strip() for l in lines if l.startswith('== ')), None)
@@ -532,8 +748,9 @@ def read(logs):
                 fn, kind = src[k].split()[1], 'certify'
                 failed.add(k)
             else:
-                fn = re.match(r'\(call := ([^\s)]+)', src[k + 1].strip()).group(1)
-                kind = 'probe' if '(row := probe)' in src[k + 3] else 'witness'
+                fn = re.match(CALL, src[k + 1].strip()).group(1)
+                kind = 'probe' if '(row := probe)' in src[k + 3] else \
+                    'last' if src[k].split()[1] in lasts else 'witness'
             fn = names.get(fn, fn)
             # the messages of one command in one log, in order, replace the earlier ones
             msgs = seen.setdefault((fn, kind), [])
@@ -552,15 +769,22 @@ def read(logs):
         failure = None if status is None else f'exit status {status}'
         if any(sev == 'error' for sev, _ in diagnostics):
             failure = (failure + ', ' if failure else '') + 'errors outside its commands'
-        if '.Probe.' not in module:
+        if not module.startswith('Probe.'):
             # a corpus module: a `computes_witness` without a message elaborated only when the
-            # check completed with status 0 and the module has no error of its own
+            # check completed with status 0 and the module has no error of its own; a guarded one
+            # then gave the message of the toolchain, its outcome at another version
             for k, l in enumerate(src):
-                if l.startswith('computes_witness ') and k not in errors and src[k - 1] != '#guard_msgs in':
-                    fn = re.match(r'\(call := ([^\s)]+)', src[k + 1].strip()).group(1)
-                    out.setdefault(names.get(fn, fn), {})[at('witness')] = \
-                        f'killed: {ended}' if ended else \
-                        f'unconfirmed: its corpus module failed ({failure})' if failure else 'ok'
+                if l.startswith('computes_witness ') and k not in errors:
+                    fn = re.match(CALL, src[k + 1].strip()).group(1)
+                    rec = out.setdefault(names.get(fn, fn), {})
+                    kind = 'last' if l.split()[1] in lasts else 'witness'
+                    done = 'ok'
+                    if src[k - 1] == '#guard_msgs in':
+                        if at(kind) == kind or kind not in rec:
+                            continue
+                        done = rec[kind]
+                    rec[at(kind)] = f'killed: {ended}' if ended else \
+                        f'unconfirmed: its corpus module failed ({failure})' if failure else done
             out.setdefault('@' + module, {})[at('elaboration')] = (timing or 'not finished') + \
                 (f', {ended}' if signal is not None else ', killed' if ended else '') + \
                 (f', {failure}' if failure else '')
@@ -585,8 +809,12 @@ def plan():
     rows = declared()
     out = outcomes()
     certified, instances = existing()
+    vs = versions(rows)
     for r in rows:
-        r['phase'], r['message'] = phase(r, out, certified, instances)
+        # the modules follow the phases at the toolchain; the table reports those of each version
+        r['phases'] = {v: phase(r, out, certified, instances, v) for v in vs if v not in r['absent']}
+        r['phase'], r['message'] = r['phases'][vs[0]]
+        r['lasts'] = {v: last_phase(r, out, v) for v in r['phases']}
         # the call of the row: the one of the existing instance, else the one of the list
         r['call'] = instances[r['function']][1] if r['phase'] == 'existing' else call(r)
         r['witness'] = out.get(r['function'], {}).get('witness')
@@ -601,7 +829,8 @@ def plan():
             if r['phase'] in ('existing', 'K', 'unknown'):
                 continue
             if cur and (r['phase'] in ('accepted', 'pending') and n == limit
-                        or r['absent'] != cur[-1]['absent']):
+                        or (set(r['absent']), set(r['rejected'])) !=
+                        (set(cur[-1]['absent']), set(cur[-1]['rejected']))):
                 chunks.append(cur)
                 cur, n = [], 0
             cur.append(r)
@@ -611,21 +840,75 @@ def plan():
         for j, chunk in enumerate(chunks):
             modules.append((PREFIX + g + (str(j + 1) if len(chunks) > 1 else ''), chunk,
                             rs if j == 0 else []))
+    settle(rows, modules)
     return rows, out, certified, modules
 
 
+def settle(rows, modules):
+    """At each Lean version after the toolchain, each witness of a row (`witness`, and `last`, its
+    second) that no corpus module kept there writes (`emits`) and whose outcomes there give
+    `accepted` or `pending` is `untested` there, its message naming its phase at the toolchain: a
+    witness of a row `K` or `unknown` at the toolchain (left out of the modules), of a row of a
+    module left out there, or a second witness that its module leaves out."""
+    base, *later = versions(rows)
+    for v in later:
+        checked = {(r['function'], kind) for _, chunk, _ in at_version(modules, v) for r in chunk
+                   for kind in emits(r)}
+        for r in rows:
+            for kind, ps in (('witness', r['phases']), ('last', r.get('lasts', {}))):
+                if (r['function'], kind) not in checked and \
+                        (ps.get(v) or ('',))[0] in ('accepted', 'pending'):
+                    ps[v] = ('untested', untested(v, *ps[base]))
+
+
+def untested(v, p, msg):
+    """The message of a row whose witness no corpus module checks at the Lean version `v`, whose
+    phase at the toolchain is `p` with the message `msg`."""
+    first = msg.split('\n')[0][:120]
+    return f'no corpus module kept at Lean {v} checks its witness; at Lean {toolchain()} it is {p}' + \
+        (f': {first}' if first else '')
+
+
 def at_version(modules, v):
-    """The corpus modules of the declared set at the Lean version `v`."""
-    return [m for m in modules if not any(v in r['absent'] for r in m[1])]
+    """The corpus modules of the package at the Lean version `v`: those without a row absent or
+    rejected there."""
+    return [m for m in modules if not any(v in left(r) for r in m[1])]
+
+
+def check_rejected(rows, out, certified, v):
+    """Fails when a row declared rejected at the Lean version `v` is not rejected by
+    `certify_imported` there or not certified at the toolchain, or when `certify_imported` rejects a
+    row there (in a corpus module or not) that it certifies at the toolchain and the column `rejected`
+    does not name `v`."""
+    base = versions(rows)[0]
+    for r in rows:
+        fn, o = r['function'], out.get(r['function'], {})
+        a, b = o.get('certify'), o.get(at('certify', v))
+        if v in r['rejected']:
+            if fn in certified or a is None or a.startswith('error: ') or b is None or \
+                    not b.startswith('error: '):
+                sys.exit(f'corpus.py: {fn}: declared rejected at Lean {v}, but `certify_imported` there '
+                         f'is {(b or "not recorded")[:200]!r} and at Lean {base} '
+                         f'{(a or "not recorded")[:200]!r}: the column `rejected` names a version '
+                         f'whose certification fails while the one at Lean {base} succeeds')
+        elif fn not in certified and v not in r['absent'] and a is not None and \
+                not a.startswith('error: ') and b is not None and b.startswith('error: '):
+            sys.exit(f'corpus.py: {fn}: `certify_imported` rejects it at Lean {v} ({b[:200]!r}) and '
+                     f'certifies it at Lean {base}, but the column `rejected` does not name {v}')
 
 
 def compare(rows, out, certified, modules):
     """Per function of a corpus module whose `#assert_axioms` count differs between the Lean
-    versions, the count at each version where it is kept; fails when the outcomes of a generated
-    command at a version are missing or differ otherwise."""
+    versions, the count at each version where it is kept; fails when the outcomes of
+    `certify_imported` or of the probe at a version are missing or differ otherwise, when
+    `computes_witness` is rejected at a version with another outcome at the toolchain, or with none
+    there, or when it is accepted at a version and rejected at the toolchain (a witness without an
+    outcome at a version is pending there), the same for its second witness (`last`), or when the
+    column `rejected` disagrees with the outcomes of `certify_imported` (`check_rejected`)."""
     base, *later = versions(rows)
     missing, counts = [], {}
     for v in later:
+        check_rejected(rows, out, certified, v)
         for _, chunk, _ in at_version(modules, v):
             for r in chunk:
                 fn, o = r['function'], out.get(r['function'], {})
@@ -645,6 +928,18 @@ def compare(rows, out, certified, modules):
                         sys.exit(f'corpus.py: {fn}: the message of {kind} at Lean {v} differs from the '
                                  f'one at Lean {base}{beyond} ({a[:200]!r}, {b[:200]!r}): one module cannot '
                                  'test both')
+                for kind in ('witness', 'last') if last(r) else ('witness',):
+                    a, b = o.get(kind), o.get(at(kind, v))
+                    what = 'computes_witness' + (' at the last constructor' if kind == 'last' else '')
+                    if r['phase'] in ('W', 'accepted', 'pending') and b is not None and \
+                            b.startswith('error: ') and a != b:
+                        there = 'has no outcome' if a is None else f'is {a[:200]!r}'
+                        sys.exit(f'corpus.py: {fn}: {what} is rejected at Lean {v} ({b[:200]!r}) '
+                                 f'and its outcome at Lean {base} {there}: one module cannot test both')
+                    if r['phase'] in ('W', 'accepted', 'pending') and b == 'ok' and a is not None and \
+                            a.startswith('error: '):
+                        sys.exit(f'corpus.py: {fn}: {what} is accepted at Lean {v} and rejected at '
+                                 f'Lean {base} ({a[:200]!r}): one module cannot test both')
         if missing:
             n = len(set(missing))
             sys.exit(f'corpus.py: no outcomes at Lean {v} of {sorted(set(missing))[:6]} '
@@ -658,8 +953,11 @@ def generate():
     counts = compare(rows, out, certified, modules)
     os.makedirs(OUTDIR, exist_ok=True)
     rec = recorded()
+    fronts = []
     for name, chunk, others in modules:
         write_module(name, chunk, others, certified, out, counts)
+        if write_front(name, chunk):
+            fronts.append(name)
         for r in chunk:
             for mod, imp in rec.get(r['function'], []) if r['function'] not in certified else []:
                 if name not in imp:
@@ -668,12 +966,11 @@ def generate():
                           'module there instead', file=sys.stderr)
     write_table(rows, out, modules, counts)
     print(' '.join('CertiLean.Witness.Corpus.' + m[0] for m in modules))
+    print(' '.join('CertiLean.FrontEnd.Witness.Corpus.' + m for m in fronts))
 
 
 def theorems():
     modules = ['CertiLean.Witness.Corpus.' + m[0] for m in at_version(plan()[3], LEAN)]
-    pdir = os.path.join(OUTDIR, 'Probe')
-    os.makedirs(pdir, exist_ok=True)
     text = [f'-- Generated by scripts/corpus.py theorems from {rel(DECLARED)}; a scratch module.'] + [
         f'import {m}' for m in modules] + ['', '/-! The public theorems of the corpus modules. -/', '',
         'open Lean Elab Command in',
@@ -687,17 +984,14 @@ def theorems():
         '        && !isPrivateName n then some n.toString else none',
         '    logInfo m!"theorems of {m.getId}: {" ".intercalate names.mergeSort}"',
         '', '#corpus_theorems ' + ' '.join(modules), '']
-    open(os.path.join(pdir, PREFIX + 'Theorems.lean'), 'w').write('\n'.join(text))
-    print(f'CertiLean.Witness.Corpus.Probe.{PREFIX}Theorems')
+    print(write_scratch(PREFIX + 'Theorems', '\n'.join(text)))
 
 
 def deprecated():
     rows = kept(declared(), LEAN)
     mods = sorted({r['module'] for r in rows if not r['module'].startswith('Init')})
-    pdir = os.path.join(OUTDIR, 'Probe')
-    os.makedirs(pdir, exist_ok=True)
     text = [f'-- Generated by scripts/corpus.py deprecated from {rel(DECLARED)}; a scratch module.',
-            'import Lean.Elab.Command', 'import Lean.Linter.Deprecated', 'import CertiLean.Names'] + [
+            'import Lean.Elab.Command', 'import Lean.Linter.Deprecated', 'import CertiLean.Words'] + [
             f'import {m}' for m in mods] + [
         '', '/-! The deprecated constants of the calls of the declared list. -/', '',
         'set_option linter.deprecated false', '',
@@ -720,8 +1014,7 @@ def deprecated():
         '  | none => logInfo m!"deprecated of {f.getString} unknown: the call does not elaborate"', '']
     for r in rows:
         text.append(f"#corpus_deprecated \"{r['function']}\" {call(r)}")
-    open(os.path.join(pdir, PREFIX + 'Deprecated.lean'), 'w').write('\n'.join(text) + '\n')
-    print(f'CertiLean.Witness.Corpus.Probe.{PREFIX}Deprecated')
+    print(write_scratch(PREFIX + 'Deprecated', '\n'.join(text) + '\n'))
 
 
 def targets():
@@ -741,23 +1034,69 @@ def targets():
 
 def excluded(v):
     v = version(v)
-    rows, _, certified, modules = plan()
+    rows, out, certified, modules = plan()
+    check_rejected(rows, out, certified, v)
     for r in rows:
-        if v in r['absent'] and r['phase'] == 'existing':
-            sys.exit(f"corpus.py: {r['function']} is absent at Lean {v} but certified in "
+        if v in left(r) and r['phase'] == 'existing':
+            sys.exit(f"corpus.py: {r['function']} is absent or rejected at Lean {v} but certified in "
                      f"{certified[r['function']]}, which this script does not write")
-    paths = []
+    paths, fronts = [], []
     for name, chunk, _ in modules:
-        gone = [r['function'] for r in chunk if v in r['absent']]
+        gone = [r['function'] for r in chunk if v in left(r)]
         if gone and len(gone) < len(chunk):
-            sys.exit(f'corpus.py: the module {name} mixes rows absent at Lean {v} ({gone}) and kept rows')
+            sys.exit(f'corpus.py: the module {name} mixes rows absent or rejected at Lean {v} ({gone}) '
+                     'and kept rows')
         path = os.path.join('CertiLean', 'Witness', 'Corpus', name + '.lean')
         if gone and not os.path.exists(os.path.join(ROOT, path)):
             sys.exit(f'corpus.py: no module {path}: run the generator first')
         if gone:
             paths.append(path)
+            # its front-end module, which imports it
+            if front_instances(chunk):
+                path = os.path.join('CertiLean', 'FrontEnd', 'Witness', 'Corpus', name + '.lean')
+                if not os.path.exists(os.path.join(ROOT, path)):
+                    sys.exit(f'corpus.py: no module {path}: run the generator first')
+                fronts.append(path)
     if paths:
-        print('\n'.join(paths))
+        print('\n'.join(paths + fronts + importers(paths + fronts)))
+
+
+def header_imports(text):
+    """The modules that the header of the Lean source `text` imports: the `import` commands (with
+    `public`, `meta` or `all`) after `module` or `prelude`, up to the first other command, comments
+    skipped."""
+    words = re.sub(r'--[^\n]*', ' ', re.sub(r'/-.*?-/', ' ', text, flags=re.S)).split()
+    out, i = [], 0
+    while i < len(words) and words[i] in ('module', 'prelude', 'public', 'meta', 'import'):
+        if words[i] == 'import':
+            i += 1 + (i + 1 < len(words) and words[i + 1] == 'all')
+            if i < len(words):
+                out.append(words[i])
+        i += 1
+    return out
+
+
+def importers(paths):
+    """The modules of the package under CertiLean/ outside `paths` (files relative to the package
+    root) that import a module of `paths`, directly or through such a module, sorted: none of them
+    builds without the modules of `paths`."""
+    def module(path):
+        return path[:-len('.lean')].replace(os.sep, '.')
+    graph = {}
+    for d, _, files in os.walk(os.path.join(ROOT, 'CertiLean')):
+        for f in files:
+            if f.endswith('.lean'):
+                path = rel(os.path.join(d, f))
+                with open(os.path.join(ROOT, path)) as h:
+                    graph[path] = set(header_imports(h.read()))
+    gone = {module(p) for p in paths}
+    out = set()
+    while True:
+        new = {p for p, im in graph.items() if p not in out and module(p) not in gone and im & gone}
+        if not new:
+            return sorted(out)
+        out |= new
+        gone |= {module(p) for p in new}
 
 
 def doc_module(title, chunk, others, certified):
@@ -765,31 +1104,57 @@ def doc_module(title, chunk, others, certified):
     acc = [r for r in chunk if r['phase'] in ('accepted', 'pending')]
     rej = [r for r in chunk if r['phase'] in ('R', 'W')]
     ns = NAMESPACE.split('.')[-1]
+    two = [r for r in acc if second(r)]
+    if all(not r['types'] and not r.get('arguments') for r in chunk):
+        adds = ('`recordImported` checks against its module, as the theorems of its route state; then '
+                '`computes_witness` (`CertiLean.Entry`) adds at the constant every premise of the theorem '
+                'of the result row, each checked by the kernel, `computes`, and `every`, its statement '
+                'with the compile equation a premise.')
+    else:
+        adds = ('`recordImported` checks against its module, for all its arguments as the theorems of its '
+                'route state; then `computes_witness` (`CertiLean.Entry`) adds at one argument tuple, '
+                'chosen by type from the table of the script, every premise of the theorem of the result '
+                'row, each checked by the kernel, `computes`, and `every`, its statement at every argument '
+                'tuple with the compile equation a premise at each' +
+                (f'; a function of one enumeration argument has a second instance `{ns}.<f>.last` at '
+                 'the last constructor of the enumeration.' if two else '.'))
     d = [f'# The corpus: {title}', '',
          f"Functions of {', '.join('`' + m + '`' for m in mods)}, generated by `scripts/corpus.py` "
-         f'from the declared list `{rel(DECLARED)}`. Each function is '
-         'certified by `certify_imported` (`CertiLean.Certify`) from the recording that '
-         '`recordImported` checks against its module, for all its arguments as the theorems of its '
-         'route state; then `computes_witness` (`CertiLean.Entry`) adds at one argument tuple, '
-         'chosen by type from the table of the script, every premise of the theorem of the result '
-         'row, each checked by the kernel, and `computes`.']
+         f'from the declared list `{rel(DECLARED)}`. Each function' +
+         (', but the rejected ones listed at the end,' if rej else '') + ' is '
+         'certified by `certify_imported` (`CertiLean.Certify`) from the recording that ' + adds]
     gone = chunk[0]['absent'] if chunk else ()
     if gone:
         one = len(chunk) == 1
         d += ['', f'Not in {lean(gone)}: ' + ', '.join(f"`{r['function']}`" for r in chunk) +
               (' is' if one else ' are') + ' not declared there, so this module is left out of the '
               f"package at {'that version' if len(gone) == 1 else 'those versions'}."]
+    no = chunk[0]['rejected'] if chunk else ()
+    if no:
+        d += ['', f'Rejected at {lean(no)}: `certify_imported` rejects ' +
+              (f"`{chunk[0]['function']}`" if len(chunk) == 1 else 'each function of this module') +
+              f" there (the table of the declared list gives the message), so this module is left out "
+              f"of the package at {'that version' if len(no) == 1 else 'those versions'}."]
     if acc:
-        d += ['', f'`{ns}.<f>.computes` (one example each): at every external-call model, the only '
+        # the word at `Nat` is named in the modules with a row `nat` only
+        nat = ('`(taggedWord c).toUInt32` at `Nat`, the low 32 bits of the tagged word `2 * c + 1`, '
+               'which determine `c` modulo `2 ^ 31` only, '
+               if any(row_of(r['message']) == 'nat' for r in acc) else '')
+        d += ['', f'`{ns}.<f>.computes` (one example each' +
+              (f', and `{ns}.<f>.last.computes` a second one' if two else '') +
+              '): at every external-call model, the only '
               'behaviour of the x86-64 assembly `tp` that CompCert4Lean compiles from the entry '
               '`lean_codegen_entry` calling the function at the arguments is to terminate with the '
               'empty trace and `Translate.int32 (word% c)`, at the call `c`: the 32-bit word that '
               'the type of the call gives (`c.toUInt8.toUInt32` at `Bool`, `c.ctorIdx.toUInt8.toUInt32` '
               'at an enumeration, `c.toUInt32` at `UInt8`, `UInt16` and, the low 32 bits, at `UInt64` '
-              'and `USize`, `c` at `UInt32`, `c.val` at `Char`, the word of the field at a structure '
-              'with one field such as `Int8`):']
+              f'and `USize`, `c` at `UInt32`, `c.val` at `Char`, {nat}the word of the field at a '
+              'structure with one field such as `Int8`):']
         for r in acc:
             d.append(f"- `{ns}.{r['short']}.computes`: `{r['call']}`, the row `.{row_of(r['message'])}`;")
+            if second(r):
+                d.append(f"- `{ns}.{r['short']}.last.computes`: `{last(r)}`, the row "
+                         f"`.{row_of(r['message'])}`;")
         d[-1] = d[-1][:-1] + '.'
     if rej:
         d += ['', 'Each rejection is kept as a test of its exact message:']
@@ -820,9 +1185,17 @@ def doc_module(title, chunk, others, certified):
     return '/-!\n' + '\n'.join(wrap(d)) + '\n-/'
 
 
+def scoped(r, lines):
+    """The commands `lines` of the row `r`, inside a section that sets `maxHeartbeats` to the row's
+    `heartbeats` when it gives one."""
+    if not r.get('heartbeats'):
+        return lines
+    return ['section', f"set_option maxHeartbeats {r['heartbeats']}", ''] + lines + ['end', '']
+
+
 def write_module(name, chunk, others, certified, out, counts):
     # the deprecation records of the rows at every version where they are kept
-    vs = [(r, v) for r in chunk if r['phase'] != 'R' for v in versions(chunk) if v not in r['absent']]
+    vs = [(r, v) for r in chunk if r['phase'] != 'R' for v in versions(chunk) if v not in left(r)]
     unchecked = [(r['function'], v) for r, v in vs if at('deprecated', v) not in out.get(r['function'], {})]
     if unchecked:
         sys.exit(f'corpus.py: no deprecation record of {unchecked}: elaborate the module of '
@@ -834,23 +1207,73 @@ def write_module(name, chunk, others, certified, out, counts):
         'open LeanCodegen.EmitC', '']
     for r in chunk:
         fn = r['function']
+        row = []
         if fn in counts:
             note = ('`#assert_axioms` reports ' +
                     ' and '.join(f'`checked {n}` at Lean {v}' for v, n in counts[fn]) +
                     ': the guard drops the infos and fails on any error or warning')
-            text += ['-- ' + l for l in textwrap.wrap(note, WIDTH - 3)] + [
+            row += ['-- ' + l for l in textwrap.wrap(note, WIDTH - 3)] + [
                 DROP, f'certify_imported {ident(fn)}', '']
         elif fn not in certified:
             kind, msg = out[fn]['certify'].split(': ', 1)
-            text += [guard(kind, msg), '#guard_msgs in', f'certify_imported {ident(fn)}', '']
-        if r['phase'] == 'W':
-            text += [guard('error', r['message']), '#guard_msgs in', witness(r), '']
-        elif r['phase'] in ('accepted', 'pending'):
-            text += [witness(r), '']
+            row += [guard(kind, msg), '#guard_msgs in', f'certify_imported {ident(fn)}', '']
+        if 'witness' in emits(r):
+            row += ([guard('error', r['message']), '#guard_msgs in'] if r['phase'] == 'W' else []) + \
+                [witness(r), '']
+        if 'last' in emits(r):
+            row += [witness(r, second=True), '']
+        text += scoped(r, row)
     open(os.path.join(OUTDIR, name + '.lean'), 'w').write('\n'.join(text))
 
 
+def front_instances(chunk):
+    """The `computes` instances that the corpus module of the rows `chunk` adds, in its order: per
+    row, the namespace under `NAMESPACE` and the call of its witness when the module writes it and
+    the witness adds `computes` (accepted or pending, or guarded with an error of `every`, which
+    comes after `computes`), then those of its second witness (`last`) when the module writes it."""
+    out = []
+    for r in chunk:
+        if 'witness' in emits(r) and (r['phase'] != 'W' or
+                                       r['message'].startswith('computes_witness: `every`:')):
+            out.append((r['short'], r['call']))
+        if 'last' in emits(r):
+            out.append((r['short'] + '.last', last(r)))
+    return out
+
+
+def write_front(name, chunk):
+    """Writes the front-end module of the corpus module `name` of the rows `chunk`,
+    CertiLean/FrontEnd/Witness/Corpus/<name>.lean: one `front_end_computes` per `computes` instance
+    of the corpus module (`front_instances`), in its order; nothing for a module without one. Returns
+    whether it wrote the module."""
+    adds = front_instances(chunk)
+    if not adds:
+        return False
+    ns = NAMESPACE.split('.')[-1]
+    d = [f'# The corpus from CompCert C: {name}', '',
+         f'`front_end_computes` (`CertiLean.FrontEnd.Corpus`) at each `computes` instance of '
+         f'`CertiLean.Witness.Corpus.{name}`, generated by `scripts/corpus.py` with that module from the '
+         f'declared list `{rel(DECLARED)}`: in the namespace of the instance, the premises of '
+         '`FrontEnd.computesAt` at the CompCert C program of the C unit that Lean\'s emitter prints for '
+         'the recording, each checked by the kernel (`front_end_checks`), and `computesC`, the statement '
+         'of its `computes` proved with CompCert\'s C compiler (`transf_c_program`) as the compile '
+         'premise. '
+         'Each instance covers one program, the entry that calls the function at the arguments:']
+    d += [f'- `{ns}.{n}.computesC`: `{c}`;' for n, c in adds]
+    d[-1] = d[-1][:-1] + '.'
+    text = [header(), 'import CertiLean.FrontEnd.Corpus', f'import CertiLean.Witness.Corpus.{name}', '',
+            '/-!\n' + '\n'.join(wrap(d)) + '\n-/', ''] + \
+        [f'front_end_computes {NAMESPACE}.{n}\n' for n, _ in adds]
+    os.makedirs(FRONTDIR, exist_ok=True)
+    open(os.path.join(FRONTDIR, name + '.lean'), 'w').write('\n'.join(text))
+    return True
+
+
 def reason(r):
+    lp = r.get('lasts', {}).get(toolchain())
+    if r['phase'] in ('accepted', 'pending') and lp and lp[0] in ('K', 'W'):
+        first = lp[1].split('\n')[0][:120].replace('|', '\\|')
+        return reason(dict(r, lasts={})) + f'; at the last constructor {lp[0]}: {first}'
     if r['phase'] == 'accepted':
         return f"`{NAMESPACE.split('.')[-1]}.{r['short']}.computes`, row `.{row_of(r['message'])}`"
     if r['phase'] == 'pending':
@@ -867,18 +1290,31 @@ def reason(r):
 
 
 def write_table(rows, out, modules, counts):
-    def holds(rs):
-        return sum(r['phase'] in ('accepted', 'existing') for r in rs)
+    def holds(rs, v):
+        return sum(r['phases'][v][0] in ('accepted', 'existing') for r in rs)
 
-    def counted(rs):
+    def counted(rs, v):
         by = groups([dict(r, group=r['source']) for r in rs])
-        return f'at {holds(rs)} of {len(rs)} declared functions (' + ', '.join(
-            f'{holds(s)} of the {len(s)} of source `{k}`' for k, s in by.items()) + ')'
+        return f'at {holds(rs, v)} of {len(rs)} declared functions (' + ', '.join(
+            f'{holds(s, v)} of the {len(s)} of source `{k}`' for k, s in by.items()) + ')'
 
-    def phases(rs):
+    def twice(rs, v):
+        """The rows whose arguments are one enumeration (`last`) with both witnesses accepted at `v`."""
+        two = [r for r in rs if last(r)]
+        n = sum(r['phases'][v][0] == 'accepted' and (r['lasts'].get(v) or ('',))[0] == 'accepted'
+                for r in two)
+        return n, len(two)
+
+    def cell(r, v):
+        """The phase of the second witness of the row `r` at `v`; empty without one."""
+        if not last(r) or r['phases'].get(v, ('',))[0] not in ('accepted', 'pending'):
+            return ''
+        return (r['lasts'].get(v) or ('',))[0]
+
+    def phases(rs, v):
         counts = {}
         for r in rs:
-            counts[r['phase']] = counts.get(r['phase'], 0) + 1
+            counts[r['phases'][v][0]] = counts.get(r['phases'][v][0], 0) + 1
         return ', '.join(f'{k} {n}' for k, n in sorted(counts.items()))
     base, *later = versions(rows)
     where = {r['function']: name for name, chunk, _ in modules for r in chunk}
@@ -886,20 +1322,46 @@ def write_table(rows, out, modules, counts):
          f'Generated by `scripts/corpus.py` from `{rel(DECLARED)}` (the declared list) and '
          f'`{rel(OUT)}` (the messages of the elaboration); do not edit by hand.', '',
          f'At Lean {base}, the toolchain of the package, with every declared row: `computes` holds '
-         f'{counted(rows)}, each at one argument tuple chosen by type (one example per function, not '
-         'every argument).']
+         f'{counted(rows, base)}, each at one argument tuple chosen by type (one example per function, not '
+         'every argument); at the last constructor of the enumeration too (`<f>.last.computes`, a second '
+         'example) at {} of the {} declared functions whose arguments are one enumeration.'.format(
+             *twice(rows, base))]
     for v in later:
         rs = kept(rows, v)
         n = len(rows) - len(rs)
         rows_n = f"{n} {'row' if n == 1 else 'rows'}"
         t += ['', f'At Lean {v}, ' + (f'without the {rows_n} absent there (the column `absent`)' if n else
                                       'with every declared row') +
-              f' and the same phases (the outcomes recorded there, `--lean {v}`): '
-              f'`computes` holds {counted(rs)}.']
-    t += ['', '| Lean | declared | `computes` holds | phases |', '|---|---|---|---|']
+              f' and the phases of the outcomes recorded there (`--lean {v}`; a row whose '
+              f'witness has no outcome there, or whose module did not confirm it, is pending there; '
+              f'a witness that no corpus module kept there checks (of a row in none, or a second '
+              f'witness that its module leaves out) and that its outcomes there would count as accepted '
+              f'or pending is `untested` there, its phase at Lean {base} in the columns `phase`, '
+              f'`reason` and `last`; '
+              f'an `existing` row is counted from the build of the package there, which checks the '
+              f'module of its instance): '
+              f'`computes` holds {counted(rs, v)}; at the last constructor too at {{}} of the {{}} whose '
+              'arguments are one enumeration.'.format(*twice(rs, v))]
+    t += ['', '| Lean | declared | `computes` holds | at the last constructor too | phases |',
+          '|---|---|---|---|---|']
     for v in [base] + later:
         rs = kept(rows, v)
-        t.append(f'| {v} | {len(rs)} | {holds(rs)} | {phases(rs)} |')
+        t.append(f'| {v} | {len(rs)} | {holds(rs, v)} | ' + '{} of {}'.format(*twice(rs, v)) +
+                 f' | {phases(rs, v)} |')
+    for v in later:
+        no = [r for r in rows if v in r['rejected']]
+        if no:
+            # the messages, with the function and its module written `f` and `M`
+            msgs = sorted({r['phases'][v][1].split(chr(10))[0].replace(r['function'], 'f')
+                           .replace(r['module'], 'M')[:160] for r in no})
+            t += ['', f"Rejected at Lean {v} (the column `rejected`): `certify_imported` rejects {len(no)} "
+                  f"declared {'function' if len(no) == 1 else 'functions'} there that it certifies at Lean "
+                  f"{base}, so they count as `R` there and " +
+                  ('their modules are' if all(r['function'] in where for r in no) else
+                   f"the modules of the {sum(r['function'] in where for r in no)} of them in a module are") +
+                  f" left out of the package there (`scripts/corpus.py excluded {v}` prints them), with the "
+                  f"{'message' if len(msgs) == 1 else 'messages'} " +
+                  ', '.join(f'`{m}`' for m in msgs) + ' (the function `f` of the module `M`).']
     for v in later:
         if not any(v in r['absent'] for r in rows):
             continue
@@ -937,10 +1399,15 @@ def write_table(rows, out, modules, counts):
             t += ['', f'Certificates that differ at Lean {v} (the theorems `<f>.codegen.*` of '
                   f'`certify_imported`; the audit lines of each version, '
                   f'`scripts/corpus.py targets --lean {v}`, print the theorems of that version):'] + diff
-    t += ['', '| function | module | call | phase | reason |', '|---|---|---|---|---|']
+    t += ['', '| function | module | call | phase | reason |' +
+          ''.join(f' phase at {v} |' for v in later) + ' last |' + ''.join(f' last at {v} |' for v in later),
+          '|---|---|---|---|---|' + '---|' * (2 * len(later) + 1)]
     for r in rows:
-        gone = f" (not in {lean(r['absent'])})" if r['absent'] else ''
-        t.append(f"| `{r['function']}` | `{r['module']}` | `{r['call']}` | {r['phase']} | {reason(r)}{gone} |")
+        gone = (f" (not in {lean(r['absent'])})" if r['absent'] else '') + \
+            (f" (rejected at {lean(r['rejected'])})" if r['rejected'] else '')
+        t.append(f"| `{r['function']}` | `{r['module']}` | `{r['call']}` | {r['phase']} | {reason(r)}{gone} |" +
+                 ''.join(f" {r['phases'][v][0] if v in r['phases'] else 'absent'} |" for v in later) +
+                 ''.join(f' {cell(r, v)} |' for v in [base] + later))
     diags = [(m, out['@' + m]['diagnostics']) for m in ('CertiLean.Witness.Corpus.' + n for n, _, _ in modules)
              if 'diagnostics' in out.get('@' + m, {})]
     if diags:
@@ -966,6 +1433,7 @@ def main():
     ap.add_argument('logs', nargs='*',
                     help='read: outputs of the elaboration, one module each; excluded: the Lean version')
     a = ap.parse_args()
+    old_scratch()
     DECLARED = os.path.join(ROOT, a.list)
     stem = DECLARED[:-4] if DECLARED.endswith('.tsv') else DECLARED
     OUT, TABLE = stem + '.out.tsv', stem + '.md'

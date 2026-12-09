@@ -25,6 +25,9 @@ of the negation of its `Float` are the canonical NaN (`neg_bits_ne`); the floats
 The signed conversions to `double` at the parameter identifier `1` on the bits of `-1` (`255`,
 `65535`, `4294967295` and `18446744073709551615`) return the bits of `Int8.toFloat (-1)` to
 `Int64.toFloat (-1)`, which are the bits `13830554455654793216` of `-1.0`.
+The level-(3) theorems of `lean_float_add`, `lean_float_sub`, `lean_float_mul`, `lean_float_div`
+and `lean_float_negate` are the five rows of `@[header_total]`, and the attribute rejects four
+wrong rows (section `Rows`).
 -/
 
 namespace LeanCodegenTest.Header.LeanFloat
@@ -207,5 +210,82 @@ example : (Int8.toFloat (-1)).toBits = minusOneBits := by decide +kernel
 example : (Int64.toFloat (-1)).toBits = minusOneBits := by decide +kernel
 
 end Signed
+
+section Rows
+
+/-! The level-(3) header rows (`@[header_total]`): the five of `Tactic.Header.LeanFloat`, and the
+attribute rejects a C function that is not the `@[extern]` name of the function, a conclusion whose
+function is not the function, a hypothesis that does not hold at distinct identifiers, and a
+theorem that is not a `TotalCorrect` statement; none of these is registered. -/
+
+open Lean
+open LeanCodegen.Tactic.Header
+
+/--
+info: [Float.add lean_float_add LeanCodegen.Tactic.Header.LeanFloat.totalCorrect_add, Float.sub lean_float_sub LeanCodegen.Tactic.Header.LeanFloat.totalCorrect_sub, Float.mul lean_float_mul LeanCodegen.Tactic.Header.LeanFloat.totalCorrect_mul, Float.div lean_float_div LeanCodegen.Tactic.Header.LeanFloat.totalCorrect_div, Float.neg lean_float_negate LeanCodegen.Tactic.Header.LeanFloat.totalCorrect_neg]
+-/
+#guard_msgs in
+run_meta do
+  IO.println ((totalRowExtension.getState (← getEnv)).toList.map fun row =>
+    s!"{row.function} {row.symbol} {row.total}")
+
+variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
+  {first second : Clight.Ident}
+
+/-- error: Float.add is not implemented by the C function lean_float_sub -/
+#guard_msgs in
+@[header_total Float.add "lean_float_sub"]
+theorem wrongSymbol (distinct : first ≠ second) :
+    TotalCorrect (clightSystem program runtime (FloatHeaderClight.add first second))
+      ((clightValueInputs program runtime FloatPairRep floatPairRep_covers).atCalls
+        fun _ _ h => h)
+      (clightValueOutputs program runtime FloatRep floatRep_distinguishes)
+      (fun a : Float × Float => a.1 + a.2) :=
+  totalCorrect_add distinct
+
+/--
+error: the function of the conclusion of LeanCodegenTest.Header.LeanFloat.wrongFunction is not Float.sub applied to the components of its argument
+-/
+#guard_msgs in
+@[header_total Float.sub "lean_float_sub"]
+theorem wrongFunction (distinct : first ≠ second) :
+    TotalCorrect (clightSystem program runtime (FloatHeaderClight.add first second))
+      ((clightValueInputs program runtime FloatPairRep floatPairRep_covers).atCalls
+        fun _ _ h => h)
+      (clightValueOutputs program runtime FloatRep floatRep_distinguishes)
+      (fun a : Float × Float => a.1 + a.2) :=
+  totalCorrect_add distinct
+
+/--
+error: the hypothesis first =
+  second of LeanCodegenTest.Header.LeanFloat.vacuous is not decided true at the distinct identifiers 1, 2, …, so the row may be vacuous
+-/
+#guard_msgs in
+@[header_total Float.add "lean_float_add"]
+theorem vacuous (same : first = second) (distinct : first ≠ second) :
+    TotalCorrect (clightSystem program runtime (FloatHeaderClight.add first second))
+      ((clightValueInputs program runtime FloatPairRep floatPairRep_covers).atCalls
+        fun _ _ h => h)
+      (clightValueOutputs program runtime FloatRep floatRep_distinguishes)
+      (fun a : Float × Float => a.1 + a.2) :=
+  totalCorrect_add distinct
+
+/-- error: the conclusion of LeanCodegenTest.Header.LeanFloat.notTotal is not a `TotalCorrect` statement -/
+#guard_msgs in
+@[header_total Float.add "lean_float_add"]
+theorem notTotal : True := trivial
+
+/--
+info: 5
+(some LeanCodegen.Tactic.Header.LeanFloat.totalCorrect_add)
+none
+-/
+#guard_msgs in
+run_meta do
+  IO.println ((totalRowExtension.getState (← getEnv)).size)
+  IO.println (← headerTotalTheorem? `Float.add "lean_float_add")
+  IO.println (← headerTotalTheorem? `Float.add "lean_float_sub")
+
+end Rows
 
 end LeanCodegenTest.Header.LeanFloat

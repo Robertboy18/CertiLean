@@ -14,9 +14,10 @@ gives, `ReturnsAtCalls.of_totalCorrect`) states the return of the call from ever
 continuation (`stop` or a caller frame); `ReturnsAt` states it from every continuation, the
 sequence, loop and switch frames above the caller frame included. This file proves that the first
 gives the second (`ReturnsAt.of_atCalls`), so a total gives `ReturnsAt`, and at every runtime
-interface `Returns` (`Returns.of_forall_returnsAtCalls`): a scalar total at every runtime interface
-gives `Returns` of the Lean definition applied (`Returns.of_forall_totalCorrect`, the statement of
-`f.codegen.returnsValue`).
+interface `Returns` (`Returns.of_forall_returnsAtCalls`): a total at every runtime interface whose
+output relation pins the result scalar gives `Returns` of the Lean definition applied
+(`Returns.of_forall_totalValue`; `Returns.of_forall_totalCorrect` at scalar outputs, the statement
+of `f.codegen.returnsValue`).
 
 `ClightSemantics.Steps.rebase_returning`: a run from a calling or executing state (`State.Inner`)
 that ends in the return state `.returning value .stop memory` with a defined value, rebased onto
@@ -29,7 +30,8 @@ the called function itself (its continuation has no caller frame): `return` give
 the end of the body returns the undefined value, which the run does not return.
 
 Claim level: facts of the Clight semantics, no claim about a source function, except
-`Returns.of_forall_totalCorrect`, which reads a level-3 total of a Lean function (every program).
+`Returns.of_forall_totalValue` and `Returns.of_forall_totalCorrect`, which read a level-3 total of a
+Lean function (every program).
 -/
 
 namespace LeanCodegen.CompCert.V318.ClightSemantics
@@ -263,13 +265,37 @@ theorem Returns.of_forall_returnsAtCalls {program : CheckedProgram}
     Returns program function arguments result :=
   returns_iff_forall_returnsAt.2 fun runtime => ReturnsAt.of_atCalls (returns runtime)
 
+/-- **A call returns the Lean definition applied, from a total at every runtime interface, at any
+output relation that pins the result scalar (every program).** Let `f.codegen.total` hold at every
+runtime interface from the call inputs `fun a => (enc a).map scalarValue` to the outputs
+`clightValueOutputs program runtime Rep _`, where every value that `Rep` relates to a result `b`
+is the Clight value of the scalar `res b` (`value`). Then for every `a` the call on the scalars
+`enc a` returns the scalar `res (f a)` at every runtime interface:
+`ReturnsAtCalls.of_totalValue` at each one and `Returns.of_forall_returnsAtCalls`. At a tagged
+result of `MemRep.nat` at an index `I[b]` of the result (`res b = .uint64 (taggedWord I[b])`,
+`value` from `MemRep.nat_value Memory.empty`; `I[n] = n` at a `Nat` result, `I[b] = 0` at a type
+with one value) certify states this as `f.codegen.returnsValue`. -/
+theorem Returns.of_forall_totalValue {A B : Type} {program : CheckedProgram}
+    {function : Clight.Function} {enc : A → List LeanCodegen.Runtime.Scalar}
+    {res : B → LeanCodegen.Runtime.Scalar} {Rep : B → Concrete.Value → Prop}
+    {distinguishes : ∀ b b' v, Rep b v → Rep b' v → b = b'} {f : A → B}
+    (value : ∀ b v, Rep b v → v = scalarValue (res b))
+    (total : ∀ runtime,
+      Source.Claim.TotalCorrect (Source.Claim.clightSystem program runtime function)
+        (Source.Claim.clightCallInputs program runtime fun a => (enc a).map scalarValue)
+        (Source.Claim.clightValueOutputs program runtime Rep distinguishes) f)
+    (a : A) :
+    Returns program function (enc a) (res (f a)) :=
+  Returns.of_forall_returnsAtCalls fun runtime =>
+    ReturnsAtCalls.of_totalValue value (total runtime) a
+
 /-- **A call returns the Lean definition applied, from a total at every runtime interface (every
 program).** Let `f.codegen.total` hold at every runtime interface in the form that certify states
 for scalar arguments and a scalar result (`TotalCorrect` over `clightSystem program runtime
 function` from the call inputs `fun a => (enc a).map scalarValue` to the outputs
 `fun b => scalarValue (res b)`). Then for every `a` the call on the scalars `enc a` returns the
-scalar `res (f a)` at every runtime interface: `ReturnsAtCalls.of_totalCorrect` at each one and
-`Returns.of_forall_returnsAtCalls`. No `Returns` of the row is a premise; certify states this as
+scalar `res (f a)` at every runtime interface: `Returns.of_forall_totalValue` at
+`Rep b v := v = scalarValue (res b)`. No `Returns` of the row is a premise; certify states this as
 `f.codegen.returnsValue` (`returnsValueTheorem?`), and `Returns.of_totalCorrect`, whose premise
 is a `Returns` of the call, is this without its premise. -/
 theorem Returns.of_forall_totalCorrect {A B : Type} {program : CheckedProgram}
@@ -282,6 +308,7 @@ theorem Returns.of_forall_totalCorrect {A B : Type} {program : CheckedProgram}
         (Source.Claim.clightOutputs program runtime (fun b => scalarValue (res b)) inj) f)
     (a : A) :
     Returns program function (enc a) (res (f a)) :=
-  Returns.of_forall_returnsAtCalls fun runtime => ReturnsAtCalls.of_totalCorrect (total runtime) a
+  Returns.of_forall_totalValue (Rep := fun b v => v = scalarValue (res b))
+    (distinguishes := fun b b' _ h h' => inj b b' (h.symm.trans h')) (fun _ _ h => h) total a
 
 end LeanCodegen.EndToEnd

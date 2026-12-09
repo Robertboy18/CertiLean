@@ -11,6 +11,7 @@ import LeanCodegenTest.Codegen.LinkCaller
 import LeanCodegenTest.Codegen.ObjectCasesModuleRun
 import LeanCodegenTest.Codegen.ModuleWrapperRun
 import LeanCodegenTest.Codegen.LinkImport
+import LeanCodegenTest.Codegen.LinkImportCall
 import LeanCodegenTest.Codegen.CountedPap
 import LeanCodegenTest.Codegen.OnceRead
 import LeanCodegenTest.Codegen.OnceCells
@@ -45,7 +46,7 @@ lake build LeanCodegen LeanCodegenTest
 lake env lean audit/Axioms.lean
 ```
 
-The command checks 6265 declarations: each must exist
+The command checks 6444 declarations: each must exist
 and depend on no axiom other than `propext`, `Classical.choice` and
 `Quot.sound`. It fails with every deviation (through
 `LeanCodegen.Tactic.Axioms.assertAxioms`) and otherwise reports the number of
@@ -53,8 +54,9 @@ declarations checked. A final `#assert_axioms prefix LeanCodegen` checks the
 same for every constant under the `LeanCodegen` namespace that this file
 imports, so a declaration missing from the list is still audited.
 
-The instrumented-emitter theorems are in the test library, so
-`LeanCodegenTest.EmitC` is imported.-/
+The instrumented-emitter theorems now live in the test library, which is why
+`LeanCodegenTest.EmitC` is imported.
+-/
 
 namespace LeanCodegen.Audit.Axioms
 
@@ -1784,8 +1786,9 @@ def targets : Array Name := #[
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.Includes.stateRelation_of_initialization,
   -- the call and the release of the exclusive saturating case of `lean_apply_1`
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.exists_closureArgumentLoads,
-  `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.exists_applyOneExclusiveCall,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.exists_applyExclusiveCall,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.exists_applyOneExclusiveRelease,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.decode_exclusiveApplyClosure,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ApplyOneExclusiveRelease.agreesAt_of_ne,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ApplyOneExclusiveRelease.nextBlock_eq,
   -- the closure of `pairWith` in the dispatcher runtime
@@ -2349,16 +2352,6 @@ def targets : Array Name := #[
   `LeanCodegen.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.LinkedConstructorRelease.simulate,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.LinkedCascade.simulate,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.LinkedColdRelease.coldRelease,
-  -- the program of `identity` that its Rocq backend-certificate file encodes
-  `LeanCodegen.EndToEnd.Examples.identity.codegen.exported?_eq,
-  `LeanCodegen.EndToEnd.Examples.identity.codegen.rocqFile?_eq,
-  -- the backend certificate whose target is the source semantics, for identity
-  -- the adapted program of ExitSeven that its Rocq backend-certificate file encodes
-  `LeanCodegen.EndToEnd.ExitSeven.assembled?_eq,
-  `LeanCodegen.EndToEnd.ExitSeven.mainLookup_eq,
-  `LeanCodegen.EndToEnd.ExitSeven.exported?_eq,
-  `LeanCodegen.EndToEnd.ExitSeven.rocqFile?_eq,
-  `LeanCodegen.EndToEnd.ExitSeven.cFile?_eq,
   -- the generated function of joinLit runs its join point and the call of
   -- lean_uint8_dec_eq: the anchored root at its entry, the located recursive simulations of the
   -- join body and of the whole body, the exact body certificate, the closed theorem, the source run
@@ -2525,11 +2518,15 @@ def targets : Array Name := #[
   -- the exclusive closure application and its runtime layer
   `LeanCodegen.Runtime.exclusiveApplyClosure,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.applyOneArity,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.applyExternal,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.applyOneExternal,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.ApplyPayload,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.arity_cases,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.Call,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.call_external,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.Call.payload,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.exclusive_external,
   `LeanCodegen.EmitC.Simulation.closureApplicationClightStatement,
   `LeanCodegen.EmitC.Simulation.ClosureApplicationLetExecution,
@@ -2558,7 +2555,7 @@ def targets : Array Name := #[
   -- the closed run of applyTo
   `LeanCodegen.CompCert.V318.Concrete.Memory.LocalAllocationInvariant.ofAgreesAt_of_le,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.closureArgumentLoads_congr,
-  `LeanCodegen.CompCert.V318.Concrete.Runtime.ApplyOneExclusiveCall.of_agreesAt,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ApplyExclusiveCall.of_agreesAt,
   `LeanCodegen.EndToEnd.PairWith.applyToClosureParameter,
   `LeanCodegen.EndToEnd.PairWith.applyToArgumentParameter,
   `LeanCodegen.EndToEnd.PairWith.applyToResultLocal,
@@ -3150,6 +3147,18 @@ def targets : Array Name := #[
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ClightCallRun.entryCountedCallRun,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.EntryCountedCallRun.of_countedFramedLocatedRecursive,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.lower_entryCountedCallRun,
+  -- the run check of bodies that release their owned parameters, and the call of such a body
+  `LeanCodegen.Runtime.ArgumentsReady,
+  `LeanCodegen.Runtime.OwnedLocalsReady.of_arguments,
+  `LeanCodegen.Runtime.OwnedLocalsReady.of_bindParams,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.HeapImage.argumentsReady,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.LocalsRunReady.countedClightCallReturn,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.BodyProfile.checkRun,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.BodyProfile.checkRun_sound,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ArgumentsCountedRefines,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.BodyProfile.checkRun_argumentsCountedRefines,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ReleaseFacts.of_inlineBuild,
+  `LeanCodegen.EndToEnd.inlineDecrementHeader,
   -- counted call runs from the caller's side (argument shapes and count floors)
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ParametersAbove,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ParametersAbove.zero,
@@ -3918,13 +3927,6 @@ def targets : Array Name := #[
   `LeanCodegen.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.ColdRelease.functional,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Call.functional,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.externalsFunctional_extend,
-  -- the input placement of heap images and image arguments
-  -- (Simulation/Concrete/Heap/Boundary.lean) and a counted module called on placed arguments
-  -- the initializers that the header of ExitSeven declares and the program that
-  -- `RocqExport.program?` (the exporter of `lake exe certify --compcert`) computes from its
-  -- recording (EndToEnd/ExitSevenRocq.lean)
-  `LeanCodegen.EndToEnd.ExitSeven.importedInitializers?_eq,
-  `LeanCodegen.EndToEnd.ExitSeven.program?_eq,
   -- (Simulation/Concrete/Heap/ModuleBoundary.lean)
   `LeanCodegen.CompCert.V318.Concrete.Runtime.HeapImage.sourceFrom_heap,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ImageArguments,
@@ -3938,6 +3940,7 @@ def targets : Array Name := #[
   -- of a counted module (Simulation/Concrete/Heap/ModuleRun.lean, ModuleBoundary.lean)
   `LeanCodegen.CompCert.V318.Concrete.Runtime.CountedClightCallReturn,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.CountedClightCallReturn.callRun,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.CountedClightCallRun.callReturn,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.CountedClightCallReturn.returning,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.CountedClightCallReturn.of_countedReturnRecursive,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.lower_countedCallClightCallReturn,
@@ -4199,19 +4202,6 @@ def targets : Array Name := #[
   `LeanCodegen.EndToEnd.Closing.Input.CalleeEntryReady.readyCallee,
   `LeanCodegen.EndToEnd.Closing.Input.LineCalleeReady.readyCallee,
   `LeanCodegen.EndToEnd.Closing.moduleCallRefines,
-  -- every program that `RocqExport.program?` exports has the offsets of its
-  -- `addressOf` initializers in [0, 2^64), the bridge's `program_in_range`
-  -- (EndToEnd/ExportOffsets.lean)
-  `LeanCodegen.CompCert.V318.Clight.ProgramInput.offsetsInRange_eq_true_iff,
-  `LeanCodegen.EmitC.ToClight.lp64_globalInitializer_offsetsInRange,
-  `LeanCodegen.EmitC.ToClight.lowerGlobalDefinition_offsetsInRange,
-  `LeanCodegen.EmitC.ToClight.lowerFunction_stringGlobals_offsetsInRange,
-  `LeanCodegen.EmitC.ToClight.lowerItems_offsetsInRange,
-  `LeanCodegen.EmitC.ToClight.helperDefinitions_offsetsInRange,
-  `LeanCodegen.EmitC.ToClight.inlineClosureHeader_offsetsInRange,
-  `LeanCodegen.EndToEnd.RocqExport.assembled?_offsetsInRange,
-  `LeanCodegen.EndToEnd.RocqExport.exported?_offsetsInRange,
-  `LeanCodegen.EndToEnd.RocqExport.program?_offsetsInRange,
   -- level 3 with the result read from the final memory: the readback of constructor
   -- allocations and boxings, images of results in memory, and the module route over
   -- clightMemorySystem (Source/Readback.lean, Source/Claim/ScalarCall.lean,
@@ -4292,6 +4282,8 @@ def targets : Array Name := #[
   `LeanCodegen.Tactic.Header.Bool.computes_toInt64,
   `LeanCodegen.Tactic.Header.Bool.toISize_toUSize_toNat,
   `LeanCodegen.Tactic.Header.Bool.computes_toISize,
+  `LeanCodegen.Tactic.Header.Bool.computes_strictOr,
+  `LeanCodegen.Tactic.Header.Bool.computes_strictAnd,
   -- and the signed conversions to `double` (Tactic/Header/Float.lean, LeanFloat.lean)
   `LeanCodegen.Tactic.Header.Float.computes_ofInt8,
   `LeanCodegen.Tactic.Header.Float.computes_ofInt16,
@@ -4843,9 +4835,7 @@ def targets : Array Name := #[
   `LeanCodegen.CompCert.V318.Concrete.Runtime.GroundStatics,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.GroundStatics.PointerBlock,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.GroundStatics.Placed,
-  `LeanCodegen.CompCert.V318.Concrete.Runtime.GroundStatics.Placed.transport,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.GroundStatics.Placed.mono,
-  `LeanCodegen.CompCert.V318.Concrete.Runtime.GroundStatics.placed_nil,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.BlockAllocation.identity,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.BlockAllocation.identity_toBlock,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.GroundStatics.placed_identityAllocation,
@@ -5076,17 +5066,12 @@ def targets : Array Name := #[
   `LeanCodegen.CompCert.V318.ClightSemantics.instCoeFunLocalEnvironmentDataForallIdentOptionProdCType,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.instCoeFunBlockMapForallSourceAddressBlock,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.instCoeFunBlockEmbeddingForallSourceAddressBlock,
-  -- the route of a closed fragment: the certificate text of `certify
-  -- --emit-certificate` and the row set t4q1 (the retired Rocq route) give the fragment
-  -- constant as the route of `EntryCheck.Certificate.mk`
-  `LeanCodegen.EndToEnd.EntryCheck.instCoeFragmentRoute,
   -- applied as a function in `exists_assign` (Simulation/Locals/Store.lean) and in
   -- `GeneratedBoxedArgumentDestinationLocals.existsStoreResources` (Simulation/Entry/Args.lean)
   `LeanCodegen.CompCert.V318.ClightSemantics.instCoeFunByValueLocalStoreAvailableForallForallForallForallForallByValueTypeForallEqOptionProdBlockCTypeLookupSomeMkExistsMemoryAssignZeroOffsetFullBitfield,
   -- `ToExpr` instances synthesized when a term is quoted: `certify --compcert` at run time
   -- (pinned by tests/LeanCodegenTest/EndToEnd/RunTimeInstances.lean), `kernel_eval lp64Header`
   -- (EndToEnd/Config.lean) and `kernel_eval evaluation` (the examples' Certificate modules)
-  `LeanCodegen.Tactic.Quote.instToExprProgramInput,
   `LeanCodegen.Tactic.Quote.instToExprHeaderBoundary,
   `LeanCodegen.EndToEnd.instToExprEvaluation,
   -- the `cpass` installer that Lean's pass manager runs under `leanCodegen.source.dropRC`
@@ -5101,7 +5086,9 @@ def targets : Array Name := #[
   -- the frontend helpers of the Rocq encoding fixture
   `LeanCodegen.CompCert.V318.FrontendHelpers.definitions,
   `LeanCodegen.CompCert.V318.FrontendHelpers.identifiers,
-  `LeanCodegen.CompCert.V318.FrontendHelpers.nextIdentifier,
+  -- the imported initializers of a recording, which the declarations of CertiLean read
+  -- (CertiLean/CertiLean/Declarations.lean)
+  `LeanCodegen.EndToEnd.Recording.importedInitializers?,
   -- the `RefCount` view agrees with the Lean FRO's `m_rc` model (`RcModel.run_spec`) over every
   -- sequence of increments and drops, the stuck band included
   `LeanCodegen.Runtime.RefCount.Encodes.run,
@@ -5268,6 +5255,8 @@ def targets : Array Name := #[
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ContractLayer.extend_eq_of_includes,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.NatComparison.rule_det,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ContractLayer.Includes.lift,
+  -- contract theorems that only the elaboration of
+  -- tests/LeanCodegenTest/Header/Contract.lean uses (no compiled term refers to them)
   `LeanCodegen.EmitC.Direct.unboxOperationResultType_ne_void,
   `LeanCodegen.EmitC.Correspondence.SupportedType.boxOperationName_eq,
   `LeanCodegen.EmitC.Correspondence.SupportedType.unboxOperationName_eq,
@@ -5635,6 +5624,10 @@ def targets : Array Name := #[
   `LeanCodegen.CompCert.V318.Concrete.Runtime.DecrementKept,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.DecrementKept.of_countsAbove,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.DecrementKept.of_pairCell,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.DecrementKept.decrementReady,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.DecrementReady,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.DecrementReady.of_ownedLocalsReady,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.DecrementReady.of_countsAbove,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ReadySignaturesAt.exists_of_callees,
   `LeanCodegen.EndToEnd.ModuleEntryCountedRefines,
   `LeanCodegen.EndToEnd.Closing.Input.CalleeEntryReady.exists_countedCallee,
@@ -5698,7 +5691,6 @@ def targets : Array Name := #[
   `LeanCodegen.CompCert.V318.Concrete.Runtime.GroundStatics.staticAddress,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.GroundStatics.staticAddress_of_mem,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.GroundStatics.withGroundStatics_read,
-  `LeanCodegen.CompCert.V318.Concrete.Runtime.GroundStatics.withGroundStatics_call,
   `LeanCodegen.CompCert.V318.Concrete.Global.GroundRepresents.pointer,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.GroundStatics.placed_initialMemory,
   -- the ground read `x = (lean_object *)(g);`, its lowering inversion and the step lemma at
@@ -5809,6 +5801,32 @@ def targets : Array Name := #[
   `LeanCodegenTest.Codegen.LinkImport.importResolution_resolve,
   `LeanCodegenTest.Codegen.LinkImport.tagImportRuntime,
   `LeanCodegenTest.Codegen.LinkImport.tagByte_importCall,
+  -- the call of a function definition, internal or external, and the import calls of a caller
+  -- module into a certified callee module (LeanCodegen/Simulation/Concrete/Call/Module.lean,
+  -- LeanCodegen/Simulation/Concrete/Call/Let.lean, LeanCodegen/Simulation/Concrete/Call/External.lean,
+  -- LeanCodegen/EndToEnd/Closing/ImportCall.lean, tests/LeanCodegenTest/Codegen/LinkImportCall.lean)
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ArgumentsCasted.transfer,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.FundefCallRunAt,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ClightCallRunAt.fundefCallRunAt,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.LetCallOutcome.nonempty_of_fundefRun_of_avoids,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.fundefCallAssignment_after_of_avoids,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ExternalCallRunAt,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ExternalCallRunAt.fundefCallRunAt,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.GeneratedRuntime.externalCall_of_base,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ImportRuntimeLayer.interface,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ImportRuntimeLayer.Call.assigned,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ImportRuntimeLayer.not_externalCall_interface,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ImportRuntimeLayer.excludesOn_interface,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ImportCallsRefine,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.importCallsRefine_of_callsRefine,
+  `LeanCodegenTest.Codegen.LinkImportCall.tagExternal,
+  `LeanCodegenTest.Codegen.LinkImportCall.tagSignature,
+  `LeanCodegenTest.Codegen.LinkImportCall.tagExternal_eq,
+  `LeanCodegenTest.Codegen.LinkImportCall.tagExternals,
+  `LeanCodegenTest.Codegen.LinkImportCall.tagImports_excludesOn,
+  `LeanCodegenTest.Codegen.LinkImportCall.tagByte_importCallsRefine,
+  `LeanCodegenTest.Codegen.LinkImportCall.tagByte_fundefCallRunAt,
+  `LeanCodegenTest.Codegen.LinkImportCall.not_importCall_unlisted,
   -- the induction over `allocateVariables` behind the local-block facts
   -- (LeanCodegen/CompCert/V318/Concrete/Memory/Locals.lean), and the shared proof of the
   -- internal call of a generated callee from its body simulation, with the counts at the entry
@@ -5911,9 +5929,18 @@ def targets : Array Name := #[
   -- callee at the caller worlds that place the table (LeanCodegen/EndToEnd/Closing/Ground.lean)
   `LeanCodegen.CompCert.V318.Concrete.Runtime.GeneratedCallee.callRun_at,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCall,
-  `LeanCodegen.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt.withGroundStatics,
   `LeanCodegen.EndToEnd.Closing.Input.of_groundTableCheck,
   `LeanCodegen.EndToEnd.Closing.Input.CalleeEntryReady.groundCallRefines,
+  `LeanCodegen.EndToEnd.Closing.Input.CalleeEntryReady.staticCallRefines,
+  `LeanCodegen.EndToEnd.Closing.Input.CalleeEntryReady.staticLinkedCallRefines,
+  `LeanCodegen.EndToEnd.groundCallRefines_iff,
+  `LeanCodegen.Runtime.Primitives.withGroundStatics_eq_withWarmCells,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.GroundStatics.values_stored,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.GroundStatics.placed_iff,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.StaticValues.Placed.transport,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.StaticValues.placed_nil,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.StaticValues.stored_of_mem,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.StaticValues.exists_mem_of_stored,
   -- the initial memory of a certificate with the Clight1 header
   -- (LeanCodegen/Program/InitMem/Clight1.lean), the valid pointer blocks of the ground statics in
   -- the initial memory and a source state in AllocationStateRelation with a world at the frontier
@@ -6228,6 +6255,7 @@ def targets : Array Name := #[
   `LeanCodegen.Source.Claim.holds_of_valueRelation_tagged,
   `LeanCodegen.EndToEnd.Closing.Input.CalleeEntryReady.totalCorrect_of_silentImmediates,
   `LeanCodegen.EndToEnd.Closing.Input.CalleeEntryReady.totalCorrect_of_silentNatImmediates,
+  `LeanCodegen.EndToEnd.Closing.Input.CalleeEntryReady.totalCorrect_of_silentTaggedImmediates,
   -- the cold path of a once cell: the contract of `lean_obj_once_cold`, the
   -- `lean_mark_persistent` memory effect keeps the global blocks, a cold transition leaves the
   -- cell warm with the initializer's value, and a cold call whose initializer refines the source
@@ -6602,6 +6630,11 @@ def targets : Array Name := #[
   -- at every runtime interface, the statement of `f.codegen.returnsValue` (
   -- LeanCodegen/EndToEnd/Runtime/ReturnsAt.lean)
   `LeanCodegen.EndToEnd.Returns.of_forall_totalCorrect,
+  -- the same from a total whose outcomes pin the result scalar, as the tagged word of a `Nat` result
+  -- (`MemRep.nat_value`): the statement of `f.codegen.returnsValue` at a `Nat` result
+  `LeanCodegen.EndToEnd.ReturnsAtCalls.of_totalValue,
+  `LeanCodegen.EndToEnd.Returns.of_forall_totalValue,
+  `LeanCodegen.Source.Claim.MemRep.nat_value,
   -- the links of a body to the table bodies of the header or to the functions of the
   -- narrow conversions `lean_uint8/16/32_to_nat` (`Header.ExternLink`): their calls refine at the
   -- function map of the links at every runtime interface, by `Header.callsRefine_rows` or by
@@ -6704,7 +6737,7 @@ def targets : Array Name := #[
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.FixedIncrements.functional,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.Call.functional,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.externalsFunctional_extend,
-  `LeanCodegen.CompCert.V318.Concrete.Runtime.GeneratedRuntime.applyOne_not_call,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.GeneratedRuntime.apply_not_call,
   `LeanCodegen.CompCert.V318.Concrete.Runtime.GeneratedRuntime.externalsFunctional_application,
   `LeanCodegen.EndToEnd.externalsFunctional_applyDispatcher,
   -- the body of `lean_uint64_to_nat` that the lowered file defines (the table entry
@@ -8009,6 +8042,54 @@ def targets : Array Name := #[
   -- behind the extern `Nat.add` before its wiring
   `LeanCodegen.Tactic.Header.NatAdd.computes_usizeToNat_small,
   `LeanCodegen.Tactic.Header.NatAdd.computes_natAdd_small,
+  -- the Clight1 `lean_nat_add` and `lean_nat_sub` bodies on the fast path of the arithmetic
+  -- contract (Tactic/Header/NatArithFast.lean)
+  `LeanCodegen.Tactic.Header.NatArithFast.computes_natAdd_inline_fast,
+  `LeanCodegen.Tactic.Header.NatArithFast.computes_natSub_inline_fast,
+  -- the Clight1 `lean_nat_add` and `lean_nat_sub` bodies on a heap argument, under the
+  -- contracts of `lean_nat_big_add` and `lean_nat_big_sub` (Tactic/Header/NatArithBig.lean)
+  `LeanCodegen.Tactic.Header.NatArithBig.HeapPair.not_tagged,
+  `LeanCodegen.Tactic.Header.NatArithBig.castedValue_of_natOf,
+  `LeanCodegen.Tactic.Header.NatArithBig.big_callReturn,
+  `LeanCodegen.Tactic.Header.NatArithBig.natAdd_big_callReturn,
+  `LeanCodegen.Tactic.Header.NatArithBig.natSub_big_callReturn,
+  `LeanCodegen.Tactic.Header.NatArithBig.natSub_callReturn,
+  `LeanCodegen.Tactic.Header.NatArithBig.usizeToNat_big_callReturn,
+  `LeanCodegen.Tactic.Header.NatArithBig.natAdd_overflow_callReturn,
+  `LeanCodegen.Tactic.Header.NatArithBig.natAdd_callReturn,
+  `LeanCodegen.Tactic.Header.NatArithRun.mpzOf_of_natOf,
+  `LeanCodegen.Tactic.Header.NatArithRun.clightCallRunAt,
+  `LeanCodegen.Tactic.Header.NatArithRun.clightCallRunAt_mpzTied,
+  `LeanCodegen.Tactic.Header.NatArithRun.arguments_of_prim,
+  `LeanCodegen.Tactic.Header.NatArithRun.callsRefineAt_prim,
+  `LeanCodegen.Tactic.Header.NatArithRun.kindDefinitions_lp64,
+  -- the generic `lean_unbox` call of the arithmetic bodies, internal or external
+  -- (Tactic/Header/UnboxCall.lean), the slice of a lowered program at one arithmetic kind and its
+  -- return premise (Tactic/Header/NatArithRun.lean), the lowering of the arithmetic definitions
+  -- (ToClight/Function.lean), and the primitive route over a selection of kinds
+  -- (Tactic/Header/NatArithRoute.lean)
+  `LeanCodegen.Tactic.Header.Unbox.UnboxCall.absent,
+  `LeanCodegen.Tactic.Header.Unbox.UnboxCall.callsReturn,
+  `LeanCodegen.Tactic.Header.Unbox.UnboxCall.steps,
+  `LeanCodegen.Tactic.Header.NatArithRun.Slice.returnsApply,
+  `LeanCodegen.EmitC.ToClight.exists_of_mem_natArithDefinitions,
+  `LeanCodegen.Tactic.Header.NatArithRun.includesOf_extend,
+  `LeanCodegen.Tactic.Header.NatArithRun.kindOp_stepped,
+  `LeanCodegen.Tactic.Header.NatArithRun.callsRefineAt_selected,
+  -- the contract claim at the Nat arithmetic contracts: the run joined with a further function
+  -- map (Runtime/Contract/Closing.lean), the claim at `NatArithRun.extend` and the slice of the
+  -- assembled program of a closing input (Tactic/Header/NatArithClosing.lean)
+  `LeanCodegen.EndToEnd.Closing.Input.CalleeEntryReady.contractCallRunAt_with,
+  `LeanCodegen.EndToEnd.Closing.Input.CalleeEntryReady.natArithCallRefines_linked,
+  `LeanCodegen.Tactic.Header.NatArithRun.lookup_sliceHeaderDefinitions,
+  `LeanCodegen.Tactic.Header.NatArithRun.mem_of_sliceHeaderDefinitions,
+  `LeanCodegen.Tactic.Header.NatArithRun.Slice.ofInput,
+  -- the claim at every base runtime, the `lean_is_scalar` layer of its base at the inline-closure
+  -- header, and the call of `lean_unbox` of a slice at either header
+  -- (Tactic/Header/NatArithClosing.lean, NatArithRun.lean)
+  `LeanCodegen.EndToEnd.Closing.Input.CalleeEntryReady.natArithCallRefinesOver_linked,
+  `LeanCodegen.EndToEnd.headerNatArith_isScalar,
+  `LeanCodegen.Tactic.Header.NatArithRun.Slice.unboxCall,
   -- the Clight1 `lean_int64_to_int_sint` on an `Int64` with a small
   -- `Int` (Tactic/Header/Int64Sint.lean), the row behind `Int64.toInt` before its wiring
   `LeanCodegen.Tactic.Header.IntArith.ofNat_toInt_emod,
@@ -8067,7 +8148,128 @@ def targets : Array Name := #[
   `LeanCodegen.Tactic.Header.IntArith.tmod_bounds,
   `LeanCodegen.Tactic.Header.IntArith.tmod_small,
   `LeanCodegen.Tactic.Header.IntArith.rem?_ofNat_tmod,
-  `LeanCodegen.Tactic.Header.IntArith.computes_intTmod_small
+  `LeanCodegen.Tactic.Header.IntArith.computes_intTmod_small,
+  -- the release cascade of `lean_del_core` on a heap whose counts cover the references, its
+  -- source release in any order, the `lean_dec_ref` call that runs it, and the two-object heap
+  -- whose child reaches count zero
+  `LeanCodegen.Runtime.ReleaseReady.final,
+  `LeanCodegen.Runtime.ReleaseReady.nonfinal,
+  `LeanCodegen.Runtime.ReleaseReady.count_le_one,
+  `LeanCodegen.Runtime.State.parentChild_releaseReady,
+  `LeanCodegen.Runtime.State.parentChild_release,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_cascadeDrops,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_cascade,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_coldRelease,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.DecRef.exists_decRefCascadeExecution,
+  -- the counted `lean_dec_ref` step on a heap whose counts cover the references, and the heap
+  -- invariant of the locals that a body releases
+  `LeanCodegen.Runtime.LocalsReady.releaseReady,
+  `LeanCodegen.Runtime.State.parentChild_localsReady,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedDecCascadeRecursive,
+  -- the `Nat` arithmetic of `lean.h`: its fast paths against the Lean definitions, its runtime
+  -- functions as contracts, their satisfiability at `MpzGhost.ofExtent`, and the meaning of the
+  -- inline functions under the contracts
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.MpzGhost.ofExtent_framed,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.MpzGhost.ofExtent_preserved,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.NatArith.fastPath_tagged,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.NatArith.fastPath_some,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.NatArith.natOf_of_returns,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.NatArith.domain_exists,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.NatArith.Slow.Domain.retained,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.NatArith.returns_exists,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.NatArith.slowCall_effect,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.NatArith.inline_returns,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.NatArith.prim_inv,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.NatArith.inline_of_prim,
+  -- the `Int` arithmetic of `lean.h` likewise, and the allocation the runtime functions share
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.MpzGhost.taggedWord_shiftRight_toNat,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.MpzGhost.ofExtent_allocate,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.allocates_exists,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.Family.entry_mem_entries,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.Family.rule_result_eq,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.Family.ofExtent_admits,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.Family.includes_ofExtent,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.Family.call_returns,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.MpzGhost.ofExtent_store,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.Effect.remainder_retained,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.retains_exists,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.Retains.natOf_eq,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.Retains.intOf_eq,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.withWord_allocates,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.ofExtent_satisfiable,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.withWord_satisfiable,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.Family.admits_of_satisfiable,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.Family.withWord_admits,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.IntArith.fastPath_tagged,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.IntArith.ediv_value,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.IntArith.emod_value,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.IntArith.intOf_of_returns,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.IntArith.domain_exists,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.IntArith.Slow.Domain.retained,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.IntArith.returns_exists,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.IntArith.apply_bounds,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.IntArith.inline_returns,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.FundefLetTarget,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.CallLetTarget.toFundef,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.FundefCallLet,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.CallLet.toFundef,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.FundefCallLet.lowering_setup,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.CallsRefineAt.fundefCalls,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.fundefCallLetAt_of_lowering,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.fundefCallLet_of_lowering,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ImportCallLet,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ImportCallsRefine.fundefCalls,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.importCallLet,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ImportTarget,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ImportTarget.check,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ImportTarget.elim_check,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.importCallLet_of_check,
+  `LeanCodegen.EndToEnd.ResultTypesAgree,
+  `LeanCodegen.EndToEnd.NamesDisjoint.resultTypesAgree,
+  `LeanCodegen.EndToEnd.resultTypesAgree_self,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.withReferences,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.storeCount,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ClosureBlockRelation.countWritable,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.increment,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.decrement,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.release,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.countsReady,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsIncrementZero,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsDecrement,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsRelease,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.keepsPreserveTarget,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.ApplyOneExclusiveRelease.release,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.exists_fixedIncrements,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.decode_sharedApplyClosure,
+  `LeanCodegen.Source.Model.IntResult.frame,
+  `LeanCodegen.Source.Model.IntResult.unique,
+  `LeanCodegen.Source.Model.IntResult.exists,
+  `LeanCodegen.Source.Model.IntReps.unique,
+  `LeanCodegen.Source.Model.IntOp.mem_all,
+  `LeanCodegen.Source.Model.IntOp.name_inj,
+  `LeanCodegen.Source.Model.intOpNames_facts,
+  `LeanCodegen.Source.Model.IntOp.facts,
+  `LeanCodegen.Source.Model.Prim.intArith_inv,
+  `LeanCodegen.Source.Model.intArith_contract,
+  `LeanCodegen.Source.Model.intResult?_iff,
+  `LeanCodegen.Source.Model.intsOf?_iff,
+  `LeanCodegen.Source.Model.intOp?_name,
+  `LeanCodegen.Source.Model.intOp?_eq_none,
+  `LeanCodegen.Source.Model.intOp?_of_name,
+  `LeanCodegen.Source.Model.prim_of_primExtern?,
+  `LeanCodegen.Source.Model.primExtern?_of_prim,
+  `LeanCodegen.Source.Model.intResult?_locals,
+  `LeanCodegen.Source.Model.Prim.wideToNat_inv,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.IntArith.intOp_agrees,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.exists_nonfinalRelease,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.CountedStoppedCallRun.of_computes,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.exists_sharedCall,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.exists_exclusiveCall,
+  `LeanCodegen.CompCert.V318.Concrete.Runtime.countedApplicationsRefine,
+  `LeanCodegen.EmitC.ToClight.addVariable,
+  `LeanCodegen.EmitC.ToClight.mem_addVariable,
+  `LeanCodegen.EmitC.ToClight.addVariable_of_not_mem,
+  `LeanCodegen.EmitC.SemanticBridge.BoxedArgumentEntryStoreLowering.variables_eq
   ]
 
 run_cmd do

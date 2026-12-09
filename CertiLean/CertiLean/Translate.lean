@@ -12,8 +12,7 @@ import CompCert4Lean.Cfrontend.Clight
 
 Total, structurally recursive functions from the Clight syntax of LeanCodegen
 (`LeanCodegen.CompCert.V318.Clight`, a transcription of CompCert 3.18) to the Clight syntax of
-CompCert4Lean (a port of CompCert 3.17), constructor for constructor. They mirror the Rocq bridge
-the retired Rocq route, which translates the same syntax into CompCert itself.
+CompCert4Lean (a port of CompCert 3.17), constructor for constructor.
 The functions are defined for all programs. Each is structurally recursive or not recursive, so
 the kernel can evaluate it; the check at the end evaluates `program` on a program with a composite
 (`CertiLean.Answer` evaluates it on `int main(void) { return 42; }`).
@@ -26,15 +25,15 @@ Representation:
   to `N`;
 * integer and floating constants and init data: the raw bits `b : UInt32` or `UInt64` become
   `Int.repr (Z.of_nat b.toNat)` or `Int64.repr (Z.of_nat b.toNat)`, floats `Float.of_bits` and
-  `Float32.of_bits` of those words, and address offsets `Ptrofs.repr`, as in the Rocq bridge;
+  `Float32.of_bits` of those words, and address offsets `Ptrofs.repr`;
 * strings (external-function names, annotation and assembly texts, clobbers): their UTF-8 bytes,
-  as a Rocq byte string, as in `RocqEncoding.renderString`;
+  as a byte string of CompCert4Lean (`str`);
 * attributes, calling conventions, signatures, memory chunks, external functions, functions, global
   variables and definitions, composites and members: field for field and constructor for
   constructor;
 * programs: `prog_public` is the translated `publicNames`, `prog_main` the translated `main`.
 Every construct of either syntax has its counterpart. On values every map is injective except
-`Ptrofs.repr`, which reduces address offsets modulo `2 ^ 64`, as in the Rocq bridge.
+`Ptrofs.repr`, which reduces address offsets modulo `2 ^ 64`.
 
 `program` takes a `Clight.ProgramInput`, the arguments of CompCert's `make_program`, and builds
 the program as `make_program` does, with the composite environment of CompCert4Lean's

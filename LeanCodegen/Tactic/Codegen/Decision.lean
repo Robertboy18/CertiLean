@@ -113,17 +113,24 @@ inductive CertificateKind where
   /-- `f.codegen.refines`: the Clight function refines the recorded impure LCNF body, level (1)
   (`EndToEnd.Refines` and the routes' variants of it). -/
   | refines
-  /-- `f.codegen.computes` of the call route (`certifyCalls`): the Clight function computes the
-  word of the Lean value `f parts` from the words of the arguments
+  /-- `f.codegen.computes` of the call route (`certifyCalls`), of the closure route
+  (`ClosureRoute.certifyClosure`) or of the header route at a header row (`headerRoute?`): the
+  Clight function computes the word of the Lean value `f parts` from the words of the arguments
   (`Runtime.Header.Inline.Computes`), from which the route states `f.codegen.total`. It is not a
   refinement of the recorded LCNF body, and the reports do not count it at level (1). -/
   | computes
+  /-- `f.codegen.total` alone, of the header route at a level-(3) header row
+  (`Tactic.Codegen.totalRowRoute`): `Source.Claim.TotalCorrect` at Clight for the arguments and
+  results that the relations of the row represent. It is neither a refinement of the recorded LCNF
+  body nor a `Computes` theorem, and the reports do not count it at level (1). -/
+  | total
   deriving BEq, Repr
 
 /-- The name of the kind in the reports of `certify` (the field `certificate` of `--json`). -/
 def CertificateKind.text : CertificateKind → String
   | .refines => "refines"
   | .computes => "computes"
+  | .total => "total"
 
 /-- The theorems that certify a declaration and the kernel's heartbeats per step. -/
 structure Certified where
@@ -135,11 +142,13 @@ structure Certified where
   the call route (`certifyCalls`). -/
   fragment : String
   /-- The name of the route's principal certificate: the refinement theorem `f.codegen.refines`,
-  except on the call route (`certifyCalls`), which has no `f.codegen.refines` and names its
-  `Computes` theorem `f.codegen.computes` here (`kind`). -/
+  except on the call route (`certifyCalls`), the closure route (`ClosureRoute.certifyClosure`) and
+  the header route (`headerRoute?`), which have no `f.codegen.refines` and name their `Computes`
+  theorem `f.codegen.computes` here, and at a level-(3) header row (`totalRowRoute`), which names
+  `f.codegen.total` (`kind`). -/
   refines : Name
-  /-- The kind of the principal certificate `refines`: `computes` on the call route, `refines`
-  on every other route. -/
+  /-- The kind of the principal certificate `refines`: `computes` on the call route, the closure
+  route and the header route, `total` at a level-(3) header row, `refines` on every other route. -/
   kind : CertificateKind := .refines
   /-- The return theorem `f.codegen.returns`, when every way through the body returns a
   computed scalar (`EndToEnd.Returns`; on the call route, and for a body of another route whose
@@ -152,12 +161,15 @@ structure Certified where
   of the Lean definition applied to them from every memory and call continuation of the runtime
   interfaces of the total, or of every runtime interface that meets the helper contracts for a total
   in `GeneratedRuntime base` for every `base` (`returnsAtCallsTheorem?`,
-  `EndToEnd.ReturnsAtCalls.of_totalCorrect`, `EndToEnd.ReturnsAtCalls.of_generatedRuntime`). -/
+  `EndToEnd.ReturnsAtCalls.of_totalCorrect` for a scalar result,
+  `EndToEnd.ReturnsAtCalls.of_totalValue` for a tagged one,
+  `EndToEnd.ReturnsAtCalls.of_generatedRuntime`). -/
   returnsAtCalls? : Option Name := none
   /-- The theorem `f.codegen.returnsValue` when `returns?` is not the Lean definition applied and
   `f.codegen.total` is scalar at every runtime interface: the call on the scalars of the Lean
   arguments `a` returns the scalar of the Lean definition applied to `a` (`EndToEnd.Returns`;
-  `returnsValueTheorem?`, `EndToEnd.Returns.of_forall_totalCorrect`). -/
+  `returnsValueTheorem?`, `EndToEnd.Returns.of_forall_totalCorrect` for a scalar result,
+  `EndToEnd.Returns.of_forall_totalValue` for a tagged one). -/
   returnsValue? : Option Name := none
   /-- Why an attempt at `f.codegen.returns` of the call route, at `f.codegen.returnsAtCalls` or at
   `f.codegen.returnsValue` failed, when one did: the error of the kernel or of the statement
@@ -182,9 +194,8 @@ structure Certified where
     of the C file;
   - the callee route, from the refinement of the callee or the line route
     (`Closing.Input.CalleeReady.callRefines`, `Closing.Input.LineCalleeReady.callRefines` and
-    their `_linked` forms), for such parameters and the result `lean_box(0)` of a type with one
-    value or an `Option` or product result read from the final memory
-    (`Tactic.Codegen.calleeTotalTheorem?`), in `GeneratedRuntime base program
+    their `_linked` forms), for such parameters and an `Option` or product result read from the
+    final memory (`Tactic.Codegen.calleeTotalTheorem?`), in `GeneratedRuntime base program
     EndToEnd.dispatcherIds` for every `base` without a transition for a payload external function
     (`GeneratedRuntime.ExcludesOn base`; `Tactic.Codegen.calleeGeneratedTotal?`,
     `Source.Claim.totalCorrect_of_generatedRuntime_image_scalars`), and in `EndToEnd.dispatcher`
@@ -192,7 +203,8 @@ structure Certified where
     interface for `Nat`
     parameters, passed tagged below `2 ^ 63` as `lean_box(n)` (the statement quantifies over
     `Fin (2 ^ 63)`, not over every `Nat`), beside parameters of the scalar route, with a scalar
-    result or a `Nat` result returned tagged as `lean_box(n)`, from the refinement in the silent
+    result or a `Nat` result returned tagged as `lean_box(n)`, and for such parameters (or none)
+    with the result `lean_box(0)` of a type with one value, from the refinement in the silent
     runtime interface `Concrete.Runtime.Interface.silent`, whose runs make no external call
     (`Tactic.Codegen.calleeNatTotalTheorem?`);
   - the image routes, for one `Option UInt32` parameter passed as an object of the input heap
@@ -209,7 +221,8 @@ structure Certified where
   total? : Option Name := none
   /-- The scope of `f.codegen.total`, when there is one (`Tactic.Codegen.TotalScope`). Its runtime
   interfaces (`Tactic.Codegen.TotalRuntime`): `every`, the statement quantifies over `runtime`
-  (the scalar and call routes, and the callee route at `Nat` parameters or on an input image);
+  (the scalar and call routes, and the callee route at `Nat` parameters, at a result with one
+  value or on an input image);
   `dispatcher`, the runtime interface `EndToEnd.dispatcher` of the program only (the module
   routes, also on an input image, and the callee route, when the statement in every generated
   runtime fails); `isScalarExtension`, `IsScalarRuntimeLayer.extend base` for every `base` without
@@ -217,7 +230,7 @@ structure Certified where
   `GeneratedRuntime base program EndToEnd.dispatcherIds` for every `base` without a transition for
   a payload external function (`GeneratedRuntime.ExcludesOn base`; `EndToEnd.dispatcher` is the
   one over the empty interface): the callee route, from the refinement of the callee or the line
-  route, for a result with one value or an `Option` or product result
+  route, for an `Option` or product result
   (`Tactic.Codegen.calleeGeneratedTotal?`,
   `Source.Claim.totalCorrect_of_generatedRuntime_image_scalars`), and the module routes, also on
   an input image, from the refinement of the module there (`Tactic.Codegen.moduleGeneratedTotal?`,
@@ -235,7 +248,8 @@ structure Certified where
   callee and object-tag routes have none. -/
   totalReason? : Option String := none
   /-- Why the claim of the ground route is not the one at the initial memory of the program, when
-  it falls back to `EndToEnd.GroundCallRefines`: the error of the claim at the initial memory. -/
+  it falls back to `EndToEnd.GroundCallRefines` or `EndToEnd.StaticCallRefines`: the error of the
+  claim at the initial memory. -/
   groundFallback? : Option String := none
   /-- The axioms the theorems depend on. -/
   axioms : Array Name

@@ -18,7 +18,9 @@ string globals, and defines the lowering `State` with its `StringTable` and the 
 `LowerM`.
 
 Local management follows: `resolveIdentifier`, `findLocal?`, `addLocal` and
-`addDeclaredLocal` with their success and preservation lemmas, `freshTemporary` with
+`addDeclaredLocal` with their success and preservation lemmas (a declared automatic variable
+enters the variable list through `addVariable`, which adds no second entry of the same
+identifier and type, compared by `Source.Claim.typeBeq`, `Source.Claim.eq_of_typeBeq`), `freshTemporary` with
 `FreshTemporaryCertificate`, and `registerString`. The expression lowerers `lowerExpr`,
 `lowerExprList` and `lowerLValue` place calls in fresh temporaries behind setup
 statements. Finally, `FreshIdentifierSupply` certifies a resolved, injective temporary
@@ -26,6 +28,59 @@ identifier at every allocator index, and `certificate` specializes it to the nex
 temporary of one lowering state, so clients need neither classical choice nor an
 unrelated temporary name.
 -/
+
+namespace LeanCodegen.Source.Claim
+
+open LeanCodegen.CompCert.V318
+
+mutual
+/-- Boolean equality of Clight types. -/
+def typeBeq : Clight.CType → Clight.CType → Bool
+  | .void, .void => true
+  | .int size signedness attr, .int size' signedness' attr' =>
+    decide (size = size') && decide (signedness = signedness') && decide (attr = attr')
+  | .long signedness attr, .long signedness' attr' =>
+    decide (signedness = signedness') && decide (attr = attr')
+  | .float size attr, .float size' attr' => decide (size = size') && decide (attr = attr')
+  | .pointer element attr, .pointer element' attr' =>
+    typeBeq element element' && decide (attr = attr')
+  | .array element length attr, .array element' length' attr' =>
+    typeBeq element element' && decide (length = length') && decide (attr = attr')
+  | .function arguments result convention, .function arguments' result' convention' =>
+    typesBeq arguments arguments' && typeBeq result result' && decide (convention = convention')
+  | .struct name attr, .struct name' attr' => decide (name = name') && decide (attr = attr')
+  | .union name attr, .union name' attr' => decide (name = name') && decide (attr = attr')
+  | _, _ => false
+/-- Boolean equality of lists of Clight types. -/
+def typesBeq : List Clight.CType → List Clight.CType → Bool
+  | [], [] => true
+  | type :: types, type' :: types' => typeBeq type type' && typesBeq types types'
+  | _, _ => false
+end
+
+/-- `typeBeq` decides equality. -/
+theorem eq_of_typeBeq :
+    ∀ {type type' : Clight.CType}, typeBeq type type' = true → type = type' := by
+  intro type
+  induction type using Clight.CType.rec
+    (motive_2 := fun types => ∀ {types'}, typesBeq types types' = true → types = types') with
+  | void => intro type' h; cases type' <;> simp_all [typeBeq]
+  | int => intro type' h; cases type' <;> simp_all [typeBeq]
+  | long => intro type' h; cases type' <;> simp_all [typeBeq]
+  | float => intro type' h; cases type' <;> simp_all [typeBeq]
+  | pointer _ _ ih =>
+    intro type' h; cases type' <;> simp [typeBeq] at h; rw [ih h.1, h.2]
+  | array _ _ _ ih =>
+    intro type' h; cases type' <;> simp [typeBeq] at h; rw [ih h.1.1, h.1.2, h.2]
+  | function _ _ _ ih ih' =>
+    intro type' h; cases type' <;> simp [typeBeq] at h; rw [ih h.1.1, ih' h.1.2, h.2]
+  | struct => intro type' h; cases type' <;> simp_all [typeBeq]
+  | union => intro type' h; cases type' <;> simp_all [typeBeq]
+  | nil => rename_i types' h; cases types' <;> simp_all [typesBeq]
+  | cons _ _ ih ih' =>
+    rename_i types' h; cases types' <;> simp [typesBeq] at h; rw [ih h.1, ih' h.2]
+
+end LeanCodegen.Source.Claim
 
 namespace LeanCodegen.EmitC.ToClight
 
@@ -537,16 +592,63 @@ def addLocal (binding : LocalBinding) : LowerM Unit := do
     throw (.duplicateLocal binding.sourceName)
   modify fun state => { state with locals := binding :: state.locals }
 
-/-- Add `binding` as a local and record it in the automatic-variable list or the temporary list, according to its
-kind. -/
+/--
+The automatic-variable list `variables` with `entry` added in front, unless `variables` already
+has an entry of the same identifier and type. Two declarations of one source name have disjoint
+lifetimes (`addLocal` rejects a declaration of a bound name), so they share one Clight variable,
+and a function whose blocks declare the same temporary still has distinct variable names.
+-/
+def addVariable (entry : Clight.Ident × Clight.CType)
+    (variables : List (Clight.Ident × Clight.CType)) : List (Clight.Ident × Clight.CType) :=
+  if variables.any fun listed => listed.1 == entry.1 && Source.Claim.typeBeq listed.2 entry.2 then
+    variables
+  else
+    entry :: variables
+
+/-- A variable is listed by `addVariable entry variables` exactly when it is `entry` or is listed
+by `variables`. -/
+theorem mem_addVariable {entry listed : Clight.Ident × Clight.CType}
+    {variables : List (Clight.Ident × Clight.CType)} :
+    listed ∈ addVariable entry variables ↔ listed = entry ∨ listed ∈ variables := by
+  unfold addVariable
+  split
+  · rename_i shared
+    obtain ⟨found, member, same⟩ := List.any_eq_true.mp shared
+    simp only [Bool.and_eq_true, beq_iff_eq] at same
+    have found_eq : found = entry :=
+      Prod.ext same.1 (Source.Claim.eq_of_typeBeq same.2)
+    subst found_eq
+    constructor
+    · exact Or.inr
+    · rintro (rfl | listedMember)
+      · exact member
+      · exact listedMember
+  · simp
+
+/-- `addVariable` adds `entry` in front of a list that does not list it. -/
+theorem addVariable_of_not_mem {entry : Clight.Ident × Clight.CType}
+    {variables : List (Clight.Ident × Clight.CType)} (fresh : entry ∉ variables) :
+    addVariable entry variables = entry :: variables := by
+  unfold addVariable
+  split
+  · rename_i shared
+    obtain ⟨found, member, same⟩ := List.any_eq_true.mp shared
+    simp only [Bool.and_eq_true, beq_iff_eq] at same
+    have found_eq : found = entry :=
+      Prod.ext same.1 (Source.Claim.eq_of_typeBeq same.2)
+    subst found_eq
+    exact absurd member fresh
+  · rfl
+
+/-- Add `binding` as a local and record it in the automatic-variable list (`addVariable`) or the
+temporary list, according to its kind. -/
 def addDeclaredLocal (binding : LocalBinding) : LowerM Unit := do
   addLocal binding
   match binding.kind with
   | .variable =>
       modify fun state =>
         { state with
-          variables := (binding.identifier, binding.type) ::
-            state.variables }
+          variables := addVariable (binding.identifier, binding.type) state.variables }
   | .temporary =>
       modify fun state =>
         { state with
@@ -657,8 +759,8 @@ theorem addDeclaredLocal_success
         exact inserted
 
 /--
-Inserting an automatic variable prepends its exact checked pair to the
-accumulated Clight automatic-variable list.
+Inserting an automatic variable adds its exact checked pair to the accumulated Clight
+automatic-variable list by `addVariable`.
 -/
 theorem addDeclaredLocal_variable_success
     {binding : LocalBinding}
@@ -669,7 +771,7 @@ theorem addDeclaredLocal_variable_success
       (addDeclaredLocal binding).run initialState =
         .ok ((), finalState)) :
     finalState.variables =
-      (binding.identifier, binding.type) :: initialState.variables := by
+      addVariable (binding.identifier, binding.type) initialState.variables := by
   rw [addDeclaredLocal, StateT.run_bind] at lowered
   cases hlocal :
       (addLocal binding).run initialState with
@@ -686,8 +788,8 @@ theorem addDeclaredLocal_variable_success
         StateT.run, Pure.pure, Except.pure] at lowered
       cases lowered
       change
-        (binding.identifier, binding.type) :: localState.variables =
-          (binding.identifier, binding.type) :: initialState.variables
+        addVariable (binding.identifier, binding.type) localState.variables =
+          addVariable (binding.identifier, binding.type) initialState.variables
       rw [localVariables]
 
 /--

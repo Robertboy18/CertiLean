@@ -8,10 +8,10 @@ import LeanCodegen.Simulation.Concrete.Data.ApplicationTower
 import LeanCodegen.Tactic.Header.ClaimDispatcher
 
 /-!
-# Level 3 over the dispatcher with `lean_apply_1`, from Boolean checks
+# Level 3 over the dispatcher with `lean_apply_n`, from Boolean checks
 
 `totalCorrect_of_computes_calledExternalsCheck` (`Tactic.Header.ClaimDispatcher`) gives level (3)
-at the dispatcher, which has no rule for `lean_apply_1` (`src/runtime/apply.cpp`). The runtime
+at the dispatcher, which has no rule for `lean_apply_n` (`src/runtime/apply.cpp`). The runtime
 `ClosureApplicationRuntimeLayer.extend program (dispatcher program)` adds the rules `exclusive` and
 `shared` of `ClosureApplicationRuntimeLayer.Call`, whose callee, an internal function of `program`
 of the type `ClosureApplicationRuntimeLayer.calleeFunctionType arity`, runs inside the program at
@@ -25,10 +25,11 @@ the dispatcher. This module states level (3) at that runtime from Boolean checks
 * `totalCorrect_of_computes_applyCalleesCheck_tower`: level (3) at
   `ClosureApplicationRuntimeLayer.tower program (dispatcher program) n`, for every `n`, when the
   checks of `totalCorrect_of_computes_calledExternalsCheck` hold, the list `allowed` may also hold
-  `lean_alloc_closure`, `lean_closure_set` (`GeneratedRuntime.ClosurePayload`) and `lean_apply_1`,
-  and `applyCalleesCheck program functions` holds. The callees of `lean_apply_1` are then in the
-  same set closed under calls at every level, the dispatcher has no transition for `lean_apply_1`
-  (`GeneratedRuntime.applyOne_not_call`), and the calls of every level are functional
+  `lean_alloc_closure`, `lean_closure_set` (`GeneratedRuntime.ClosurePayload`) and `lean_apply_n`
+  at every fixed arity (`ClosureApplicationRuntimeLayer.ApplyPayload`), and `applyCalleesCheck
+  program functions` holds. The callees of `lean_apply_n` are then in the same set closed under
+  calls at every level, the dispatcher has no transition for any `lean_apply_n`
+  (`GeneratedRuntime.apply_not_call`), and the calls of every level are functional
   (`ClosureApplicationRuntimeLayer.externalsFunctional_tower`): `n` nested levels of application;
 * `totalCorrect_of_computes_applyCalleesCheck`: its case `n = 1`, at
   `ClosureApplicationRuntimeLayer.extend program (dispatcher program)` (one level of application).
@@ -48,7 +49,7 @@ open LeanCodegen.EndToEnd
 open LeanCodegen.Runtime.Header.Inline
 
 /-- Whether every internal function that `program` defines at the type through which
-`lean_apply_1` calls the function of a closure of its number of parameters
+`lean_apply_n` calls the function of a closure of its number of parameters
 (`ClosureApplicationRuntimeLayer.calleeFunctionType`) is defined at an identifier of `functions`. -/
 def applyCalleesCheck (program : CheckedProgram) (functions : List Clight.Ident) : Bool :=
   program.input.definitions.all fun definition =>
@@ -59,7 +60,7 @@ def applyCalleesCheck (program : CheckedProgram) (functions : List Clight.Ident)
         functions.contains definition.1
     | _ => true
 
-/-- **The callees of `lean_apply_1` from a Boolean check.** When the definition names of `program`
+/-- **The callees of `lean_apply_n` from a Boolean check.** When the definition names of `program`
 are distinct and `applyCalleesCheck program functions` holds, every internal function that the
 global environment of `program` finds at a value and whose type is
 `ClosureApplicationRuntimeLayer.calleeFunctionType arity` is defined at an identifier of
@@ -107,10 +108,10 @@ theorem definedFunctions_of_applyCalleesCheck {program : CheckedProgram}
 /-- **Level 3 over `n` application layers on the dispatcher, from Boolean checks.** The checks
 of `totalCorrect_of_computes_applyCalleesCheck` give level (3) at
 `ClosureApplicationRuntimeLayer.tower program (dispatcher program) n` for every `n`: the callees
-of `lean_apply_1` at every level are in the set of `functions` closed under calls
+of `lean_apply_n` at every level are in the set of `functions` closed under calls
 (`applyCalleesCheck`), and the calls are functional at every level
 (`ClosureApplicationRuntimeLayer.externalsFunctional_tower`, over the dispatcher, which has no rule
-for `lean_apply_1`). -/
+for `lean_apply_n` at any fixed arity). -/
 theorem totalCorrect_of_computes_applyCalleesCheck_tower {A B : Type} {program : CheckedProgram}
     {functions : List Clight.Ident} {allowed : List Clight.ExternalFunction}
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
@@ -119,7 +120,7 @@ theorem totalCorrect_of_computes_applyCalleesCheck_tower {A B : Type} {program :
     (allowedFunctional : ∀ external ∈ allowed,
       ((GeneratedRuntime.Payload external ∨ GeneratedRuntime.ClosurePayload external) ∨
           ReleaseExternal external ∨ BignumExternal external) ∨
-        external = ClosureApplicationRuntimeLayer.applyOneExternal LP64ClightContext.context)
+        ClosureApplicationRuntimeLayer.ApplyPayload external)
     (calleesCheck : applyCalleesCheck program functions = true)
     {identifier : Clight.Ident} (member : identifier ∈ functions) {function : Clight.Function}
     (lookup : program.input.definitions.lookup identifier = some (.function (.internal function)))
@@ -135,13 +136,13 @@ theorem totalCorrect_of_computes_applyCalleesCheck_tower {A B : Type} {program :
         (ClosureApplicationRuntimeLayer.tower program (dispatcher program) n) args)
       (clightOutputs program
         (ClosureApplicationRuntimeLayer.tower program (dispatcher program) n) out inj) f := by
-  have notApply : ∀ {arguments : List Concrete.Value} {memory : Memory.State}
-      {trace : (dispatcher program).Trace} {result : Concrete.Value} {finalMemory : Memory.State},
-      ¬ (dispatcher program).externalCall
-        (ClosureApplicationRuntimeLayer.applyOneExternal LP64ClightContext.context) arguments
-        memory trace result finalMemory :=
-    GeneratedRuntime.applyOne_not_call (base := Runtime.Interface.empty) (program := program)
-      (ids := dispatcherIds) fun call => call
+  have notApply : ∀ {external : Clight.ExternalFunction} {arguments : List Concrete.Value}
+      {memory : Memory.State} {trace : (dispatcher program).Trace} {result : Concrete.Value}
+      {finalMemory : Memory.State},
+      ClosureApplicationRuntimeLayer.ApplyPayload external →
+        ¬ (dispatcher program).externalCall external arguments memory trace result finalMemory :=
+    GeneratedRuntime.apply_not_call (base := Runtime.Interface.empty) (program := program)
+      (ids := dispatcherIds) fun _ call => call
   have dispatcherFunctional : ClightSemantics.ExternalsFunctional
       (clightModel program (dispatcher program))
         (fun external =>
@@ -157,7 +158,7 @@ theorem totalCorrect_of_computes_applyCalleesCheck_tower {A B : Type} {program :
   have sub : ∀ {external}, CalledExternals program functions external →
       ((GeneratedRuntime.Payload external ∨ GeneratedRuntime.ClosurePayload external) ∨
           ReleaseExternal external ∨ BignumExternal external) ∨
-        external = ClosureApplicationRuntimeLayer.applyOneExternal LP64ClightContext.context :=
+        ClosureApplicationRuntimeLayer.ApplyPayload external :=
     fun called => allowedFunctional _ (mem_of_calledExternalsCheck externalsCheck called)
   exact totalCorrect_of_computes_externalCallsClosed
     (externalCallsClosed_of_callsClosedCheck namesNodup closedCheck)
@@ -168,13 +169,14 @@ theorem totalCorrect_of_computes_applyCalleesCheck_tower {A B : Type} {program :
       dispatcherFunctional notApply n (sub called) h h')
     ⟨identifier, member, lookup⟩ inj h
 
-/-- **Level 3 over the dispatcher with `lean_apply_1`, from Boolean checks.** When the definition
+/-- **Level 3 over the dispatcher with `lean_apply_n`, from Boolean checks.** When the definition
 names of `program` are distinct, `callsClosedCheck program functions` holds, every external
 function that the functions of `functions` call is in `allowed` (`calledExternalsCheck`), each
 member of `allowed` is a payload of the generated runtime, `lean_alloc_closure` or
 `lean_closure_set` (`GeneratedRuntime.ClosurePayload`), a release call, a big-number function of
-`lean.h` (`EndToEnd.BignumExternal`) or `lean_apply_1`, every internal function of `program` at a
-callee type of `lean_apply_1` is defined at an identifier of `functions` (`applyCalleesCheck`),
+`lean.h` (`EndToEnd.BignumExternal`) or `lean_apply_n` at a fixed arity
+(`ClosureApplicationRuntimeLayer.ApplyPayload`), every internal function of `program` at a
+callee type of `lean_apply_n` is defined at an identifier of `functions` (`applyCalleesCheck`),
 `function` is the internal function that `program` defines at a member of `functions`, and the
 call of `function` on `args a` at `ClosureApplicationRuntimeLayer.extend program (dispatcher
 program)` `Computes` `out (f a)` for every `a`, then every execution of `clightSystem program
@@ -191,7 +193,7 @@ theorem totalCorrect_of_computes_applyCalleesCheck {A B : Type} {program : Check
     (allowedFunctional : ∀ external ∈ allowed,
       ((GeneratedRuntime.Payload external ∨ GeneratedRuntime.ClosurePayload external) ∨
           ReleaseExternal external ∨ BignumExternal external) ∨
-        external = ClosureApplicationRuntimeLayer.applyOneExternal LP64ClightContext.context)
+        ClosureApplicationRuntimeLayer.ApplyPayload external)
     (calleesCheck : applyCalleesCheck program functions = true)
     {identifier : Clight.Ident} (member : identifier ∈ functions) {function : Clight.Function}
     (lookup : program.input.definitions.lookup identifier = some (.function (.internal function)))
@@ -225,13 +227,14 @@ def closureAllowed : List Clight.ExternalFunction :=
 `closureAllowed ++ bignums`**, for every list `bignums` of big-number functions of `lean.h`
 (`check`, which the kernel decides). Every member is a payload or a release call of the
 dispatcher, a closure payload (`GeneratedRuntime.ClosurePayload`), a big-number function
-(`BignumExternal`, `bignumExternal_of_eq_true`) or `lean_apply_1`. -/
+(`BignumExternal`, `bignumExternal_of_eq_true`) or `lean_apply_1`, an external of
+`ClosureApplicationRuntimeLayer.ApplyPayload`. -/
 theorem functional_of_mem_closureAllowed {bignums : List Clight.ExternalFunction}
     (check : bignums.all bignumExternal = true) :
     ∀ external ∈ closureAllowed ++ bignums,
       ((GeneratedRuntime.Payload external ∨ GeneratedRuntime.ClosurePayload external) ∨
           ReleaseExternal external ∨ BignumExternal external) ∨
-        external = ClosureApplicationRuntimeLayer.applyOneExternal LP64ClightContext.context := by
+        ClosureApplicationRuntimeLayer.ApplyPayload external := by
   intro external member
   rcases List.mem_append.mp member with member | member
   · rcases List.mem_append.mp member with member | member
@@ -243,7 +246,7 @@ theorem functional_of_mem_closureAllowed {bignums : List Clight.ExternalFunction
       rcases List.mem_cons.mp member with rfl | member
       · exact .inl (.inl (.inr (.inr rfl)))
       rcases List.mem_cons.mp member with rfl | member
-      · exact .inr rfl
+      · exact .inr ⟨_, rfl⟩
       · exact absurd member List.not_mem_nil
   · exact .inl (.inr (.inr
       (bignumExternal_of_eq_true (List.all_eq_true.mp check external member))))

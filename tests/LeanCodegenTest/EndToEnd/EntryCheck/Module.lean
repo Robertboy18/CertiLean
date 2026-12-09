@@ -17,7 +17,7 @@ target 1 of the call table `EntryCheck.moduleTargets`, which is `next`, twice; a
 three value alternatives), and the fuel 4 of the readback.
 
 * `nextTwice_check`: `EntryCheck.check` holds at the certifier's program input, identifier and
-  function of `nextTwice`, the bridge's entry `lean_codegen_entry`, the shade `s`, the result
+  function of `nextTwice`, the entry `lean_codegen_entry`, the shade `s`, the result
   `nextTwice s` and the word of its index, for every shade (one kernel evaluation each).
 * `nextTwice_runs`: `EntryCheck.check_sound` at `nextTwice_check`: every checked program whose
   input is that of `nextTwice` with the entry that calls `nextTwice`'s function on `s` runs at
@@ -33,13 +33,12 @@ three value alternatives), and the fuel 4 of the readback.
 table body the lowered file defines) and no function of its module. Its certificate takes the
 module route with the link `UInt32.add`: the plain data `addOneModule` holds the index
 0 of `addOne` with the witness of its body (the literal `1`, then the call target 0 of
-`EntryCheck.moduleTargets`, which is the link `UInt32.add`), the fuel `callsFuel` of certify's
-module form and the link.
+`EntryCheck.moduleTargets`, which is the link `UInt32.add`), the fuel `4096` and the link.
 
 * `addOne_moduleCheck`: `EntryCheck.check` holds at the certifier's program input, identifier and
-  function of `addOne`, the bridge's entry, the argument `3`, the result `4` and the word `4` (one
-  kernel evaluation: one example; `EntryCheck.check_sound` covers every certificate that the check
-  accepts).
+  function of `addOne`, the entry `lean_codegen_entry`, the argument `3`, the result `4` and the
+  word `4` (one kernel evaluation: one example; `EntryCheck.check_sound` covers every certificate
+  that the check accepts).
 * `addOne_moduleRuns`: `EntryCheck.check_sound` at `addOne_moduleCheck`: every checked program
   whose input is that of `addOne` with the entry that calls `addOne`'s function on `3` runs at
   every runtime interface from every initial state to a final state with the result `4`.
@@ -106,7 +105,7 @@ theorem nextTwice_check_fragment :
 
 /-- The module certificate of `addOne`, plain data: `addOne` at the index 0 of its evaluation,
 whose body binds the literal `1` and calls the call target 0 (the link `UInt32.add`,
-`lean_uint32_add` of `lean.h`); the readback fuel 4096 (`Certificate.callsFuel`); the link
+`lean_uint32_add` of `lean.h`); the readback fuel 4096; the link
 `UInt32.add`. -/
 abbrev addOneModule : EntryCheck.ModuleCertificate :=
   ⟨[(0, .value (.call 0 .leaf))], 4096, [`UInt32.add]⟩

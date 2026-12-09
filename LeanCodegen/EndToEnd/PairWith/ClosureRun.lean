@@ -104,7 +104,7 @@ theorem closure_applyOneCall
           ClosureBlockRelation embedding code
             (LeanCodegen.Runtime.HeapObject.initialClosure ``pair 2 [.tagged payload]).header
             ``pair 2 [.tagged payload] finalMemory memory.nextBlock) ∧
-        ApplyOneExclusiveCall finalMemory (.pointer memory.nextBlock Offset.zero) argument
+        ApplyExclusiveCall finalMemory (.pointer memory.nextBlock Offset.zero) [argument]
           (code ``pair) [.long (taggedWord payload), argument] 1 ∧
         ∀ returnMemory, finalMemory.AgreesAt returnMemory memory.nextBlock →
           ∃ exitMemory,
@@ -129,8 +129,9 @@ theorem closure_applyOneCall
         (taggedArgument_related fits embedding) objects
   let embedding := (BlockAllocation.entry memory.nextBlock).embedding
   obtain ⟨targets, call, length, targetsRelated⟩ :=
-    (block embedding).exists_applyOneExclusiveCall (fixedArgs := [.tagged payload]) rfl
-      (by simp only [List.length_singleton]; decide) argument
+    (block embedding).exists_applyExclusiveCall (fixedArgs := [.tagged payload]) [argument] rfl
+      Nat.one_pos
+      (by simp only [List.length_singleton]; decide)
   obtain ⟨target, rfl⟩ : ∃ target, targets = [target] := by
     match targets, length with
     | [target], _ => exact ⟨target, rfl⟩

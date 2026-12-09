@@ -123,8 +123,11 @@ theorem addDeclaredLocal_preservesIdentifierAbsence
     change identifier ∉ finalState.variables.map Prod.fst
     change identifier ∉ initialState.variables.map Prod.fst at absent
     rw [variables_eq]
-    simp only [List.map_cons, List.mem_cons, not_or]
-    exact ⟨identifier_ne.symm, absent⟩
+    intro member
+    obtain ⟨listed, listedMember, listed_eq⟩ := List.mem_map.mp member
+    rcases ToClight.mem_addVariable.mp listedMember with rfl | earlier
+    · exact identifier_ne listed_eq
+    · exact absent (List.mem_map.mpr ⟨listed, earlier, listed_eq⟩)
   · rw [ToClight.addDeclaredLocal, StateT.run_bind] at lowered
     cases localLowering :
         (ToClight.addLocal binding).run initialState with

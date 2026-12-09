@@ -49,9 +49,9 @@ lowered file takes from `UIntHeaderClight.uint64ToNatDefinition` (`ToClight.head
 as a conversion (`Clight1Literal.callsRefine_uint64ToNat`, for the small branch only, as for
 `natOfSize`), and is certified.
 
-The negative tests: the sum of two converted bytes calls `Nat.add`, which has no header row; the
-body validator has no call target for it, and the body is rejected in G before the kernel
-evaluation, with the hole. `ownToNat` calls `UInt64.toNat` in a file without the table body of
+The sum of two converted bytes, `natSum`, calls `Nat.add`, which has no header row: the contract
+route certifies it with the two conversions as header links and the lowered `lean_nat_add` as a
+call target (`EndToEnd.NatArithCallRefines`). The negative test: `ownToNat` calls `UInt64.toNat` in a file without the table body of
 `lean_uint64_to_nat`, which the file defines as `ownToNat` itself (`@[export lean_uint64_to_nat]`):
 the lowered function at the symbol is not the table body, so the call has no link, and the body is
 rejected in G with the hole.
@@ -403,14 +403,14 @@ example : bitsOfByte.codegen.links.map Prod.fst = [``UInt8.toBitVec] := rfl
 `Nat.add`, which has no header row. -/
 def natSum (x y : UInt8) : Nat := x.toNat + y.toNat
 
-/--
-error: certify_codegen: G (residual): callee: the body validator leaves 1 hole in the body of
-LeanCodegenTest.Header.RowCalls.natSum (witness call 0 (call 0 (hole)), without node checks): let
-_x.5 := Nat.add _uniq.3 _uniq.4; the search has no case for this node, and the search with node
-checks leaves a hole at it or above it, so certify stops before the kernel evaluation
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certify_codegen natSum
+
+/-- The claim of `natSum` is the contract claim with the Nat arithmetic contracts. -/
+example : LeanCodegen.EndToEnd.NatArithCallRefines natSum.codegen.program natSum.codegen.function
+    natSum.codegen.declaration natSum.codegen.code :=
+  natSum.codegen.refines
 
 /-- The natural number of a `UInt64`, exported as `lean_uint64_to_nat`: the lowered file of this
 body defines `lean_uint64_to_nat` by this function, so it has no table body of that symbol
@@ -429,7 +429,7 @@ certify_codegen ownToNat
 example : True := by
   run_tac do
     let env ← Lean.getEnv
-    for f in [``natSum, ``ownToNat] do
+    for f in [``ownToNat] do
       if env.contains (f ++ `codegen.refines) then
         throwError "{f}.codegen.refines was added"
   trivial

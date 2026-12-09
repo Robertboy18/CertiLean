@@ -904,7 +904,7 @@ splitter lemma) and decides each `if` by `ite_eq_left`/`ite_eq_right` at the bou
 no comparison with `bound` is ever evaluated. Each case first states the value of `natOf?`
 as `e : x = natOf? s v`, `natOf?` on the expected side (`rfl` for an immediate, `natOf?.eq_2` and
 the heap and payload equations for a heap object), and reads the hypothesis as `e.trans h`; the
-hypothesis itself is never converted to an `if`, which the Rocq import checks for over 120 s. -/
+hypothesis itself is never converted to an `if`. -/
 theorem natOf?_iff {s : rt.State} {v : rt.Value} {n : Nat} :
     natOf? s v = some n ↔ NatRep s n v := by
   constructor
@@ -975,8 +975,8 @@ def intOf? (s : rt.State) : rt.Value → Option Int
 As in `natOf?_iff`, the proof cases on the value, the heap read and the payload directly (no
 `split`, `simp` or splitter lemma) and decides each `if` by `ite_eq_left`/`ite_eq_right` at its
 hypothesis, so neither `n < 2 ^ 32` nor `IntSmall` is ever evaluated. The tagged case states
-its unfolding as `rfl : (if ..) = intOf? ..`, with `intOf?` on the expected side: the other way round
-(`(ite_eq_left hm).symm.trans h`, or `intOf?.eq_1`) the Rocq import takes over 120 s. -/
+its unfolding as `rfl : (if ..) = intOf? ..`, with `intOf?` on the expected side, not the other way
+round (`(ite_eq_left hm).symm.trans h`, or `intOf?.eq_1`). -/
 theorem intOf?_iff {s : rt.State} {v : rt.Value} {i : Int} :
     intOf? s v = some i ↔ IntRep s i v := by
   constructor
@@ -1081,6 +1081,82 @@ theorem intOfNatResult?_iff {s s' : rt.State} {n : Nat} {v r : rt.Value} :
     · rintro (⟨-, rfl, rfl⟩ | ⟨h, h', -⟩)
       · rfl
       · exact absurd ⟨h, h'⟩ hn
+
+/-- The post-state and value of an `Int`-valued extern whose value is `i` (`IntResult`): the
+state kept and the tagged payload of a small `i`, otherwise one fresh MPZ object of `i`. -/
+def intResult? (s : rt.State) (i : Int) : rt.State × rt.Value :=
+  if IntSmall i then (s, .tagged (intPayload i)) else State.allocate s (intObject i)
+
+/-- `intResult?` computes `IntResult`. -/
+theorem intResult?_iff {s s' : rt.State} {i : Int} {r : rt.Value} :
+    intResult? s i = (s', r) ↔ IntResult s i s' r := by
+  unfold IntResult
+  by_cases small : IntSmall i
+  · rw [show intResult? s i = (s, .tagged (intPayload i)) from ite_eq_left small]
+    constructor
+    · intro h
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
+      exact .inl ⟨small, rfl, rfl⟩
+    · rintro (⟨-, rfl, rfl⟩ | ⟨big, -, -⟩)
+      · rfl
+      · exact absurd small big
+  · rw [show intResult? s i = State.allocate s (intObject i) from ite_eq_right small]
+    constructor
+    · intro h
+      exact .inr ⟨small, (congrArg Prod.fst h).symm, (congrArg Prod.snd h).symm⟩
+    · rintro (⟨k, -, -⟩ | ⟨-, rfl, rfl⟩)
+      · exact absurd k small
+      · rfl
+
+/-- The `Int`s that the values `vs` represent at `s`, one by one (`intOf?`, `IntReps`). -/
+def intsOf? (s : rt.State) : List rt.Value → Option (List Int)
+  | [] => some []
+  | v :: vs => (intOf? s v).bind fun i => (intsOf? s vs).map (i :: ·)
+
+/-- `intsOf?` decodes `IntReps`. -/
+theorem intsOf?_iff {s : rt.State} : ∀ {vs : List rt.Value} {is : List Int},
+    intsOf? s vs = some is ↔ IntReps s is vs
+  | [], is => by
+    constructor
+    · intro h
+      obtain rfl := Option.some.inj h
+      exact .nil
+    · intro h
+      cases h
+      rfl
+  | v :: vs, is => by
+    constructor
+    · intro h
+      obtain ⟨i, hi, h⟩ := Option.bind_eq_some_iff.1 h
+      obtain ⟨is', his, rfl⟩ := Option.map_eq_some_iff.1 h
+      exact .cons (intOf?_iff.1 hi) (intsOf?_iff.1 his)
+    · intro h
+      cases h with
+      | cons head tail =>
+        simp only [intsOf?, intOf?_iff.2 head, intsOf?_iff.2 tail, Option.bind_some,
+          Option.map_some]
+
+/-- The operation of `IntOp` whose extern is `f`, if any. -/
+def intOp? (f : Name) : Option IntOp :=
+  IntOp.all.find? fun op => decide (op.name = f)
+
+/-- The operation found for a name has that name as its extern. -/
+theorem intOp?_name {f : Name} {op : IntOp} (h : intOp? f = some op) : op.name = f := by
+  have found := List.find?_some h
+  exact of_decide_eq_true found
+
+/-- A name outside `IntOp.names` has no operation. -/
+theorem intOp?_eq_none {f : Name} (h : f ∉ IntOp.names) : intOp? f = none :=
+  List.find?_eq_none.2 fun op _ same => h (of_decide_eq_true same ▸ IntOp.mem_names op)
+
+/-- The extern of every operation finds that operation. -/
+theorem intOp?_of_name (op : IntOp) : intOp? op.name = some op := by
+  cases op <;> decide
+
+/-- The post-state and value of the `Int` arithmetic extern `op` on `vs` (`Model.Prim.intArith`):
+the `IntResult` of the meaning `op.eval` on the `Int`s that the arguments represent. -/
+def intArith? (op : IntOp) (vs : List rt.Value) (s : rt.State) : Option (rt.State × rt.Value) :=
+  (intsOf? s vs).bind fun is => (op.eval is).map (intResult? s)
 
 /-- The literal summary of the 64-bit runtime (`LiteralEvaluation`). -/
 def literal? : LitValue → rt.State → Option (rt.State × rt.Value)
@@ -1211,13 +1287,20 @@ def primBase? : Name → List rt.Value → rt.State → Option (rt.State × rt.V
 
 end ByteComparisons
 
+/-- The primitive summary of the externs without a header row: the `Int` arithmetic of `IntOp`
+by `intArith?`, the others by `primBase?`. -/
+def primExtern? (f : Name) (vs : List rt.Value) (s : rt.State) : Option (rt.State × rt.Value) :=
+  match intOp? f with
+  | some op => intArith? op vs s
+  | none => primBase? f vs s
+
 /-- The primitive summary: each modeled extern by its kernel function on the represented
 arguments (`Model.Prim`): a header-row extern by its row (`rowCall?`), the others by
-`primBase?` at the extern of their C function (`canonical`); every other call `none`. -/
+`primExtern?` at the extern of their C function (`canonical`); every other call `none`. -/
 def prim? (f : Name) (vs : List rt.Value) (s : rt.State) : Option (rt.State × rt.Value) :=
   match rowCall? f vs with
   | some r => some (s, r)
-  | none => primBase? (canonical f) vs s
+  | none => primExtern? (canonical f) vs s
 
 /-- `primBase?` answers only primitive steps. -/
 theorem prim_of_primBase? {f : Name} {vs : List rt.Value} {s s' : rt.State} {v : rt.Value}
@@ -1274,14 +1357,15 @@ theorem prim_of_primBase? {f : Name} {vs : List rt.Value} {s s' : rt.State} {v :
          | exact .uintToNat (kind := .uint32) rfl rfl)
     | cases h
 
-/-- A primitive step of a name without a row call that is its own canonical name is answered by
-`primBase?`. -/
+/-- A primitive step of a name without a row call, outside the `Int` arithmetic (`IntOp.names`),
+that is its own canonical name is answered by `primBase?`. -/
 theorem primBase?_of_prim {f : Name} {vs : List rt.Value} {s s' : rt.State} {v : rt.Value}
-    (h : prim f vs s s' v) (same : f = canonical f) (row : rowCall? f vs = none) :
-    primBase? f vs s = some (s', v) := by
+    (h : prim f vs s s' v) (same : f = canonical f) (row : rowCall? f vs = none)
+    (int : f ∉ IntOp.names) : primBase? f vs s = some (s', v) := by
   cases h with
   | row call => rw [row] at call; cases call
   | cAlias named ne _ => exact absurd (same.trans named) ne
+  | intArith => exact absurd (IntOp.mem_names _) int
     | natAdd ha hb hr =>
       exact (primBase?.eq_1 _ _ _).trans (by
         simp only [natOf?_iff.2 ha, natOf?_iff.2 hb, Option.bind_some, Option.map_some,
@@ -1359,12 +1443,39 @@ theorem primBase?_of_prim {f : Name} {vs : List rt.Value} {s s' : rt.State} {v :
       · exact (primBase?.eq_34 _ _).trans (ite_eq_left small)
       · exact (primBase?.eq_35 _ _).trans (ite_eq_left small)
 
+/-- `primExtern?` answers only primitive steps. -/
+theorem prim_of_primExtern? {f : Name} {vs : List rt.Value} {s s' : rt.State} {v : rt.Value}
+    (h : primExtern? f vs s = some (s', v)) : prim f vs s s' v := by
+  unfold primExtern? at h
+  cases found : intOp? f with
+  | none => rw [found] at h; exact prim_of_primBase? h
+  | some op =>
+    rw [found] at h
+    obtain rfl := intOp?_name found
+    obtain ⟨is, his, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨i, hi, h⟩ := Option.map_eq_some_iff.1 h
+    exact .intArith (intsOf?_iff.1 his) hi (intResult?_iff.1 h)
+
+/-- A primitive step of a name without a row call that is its own canonical name is answered by
+`primExtern?`. -/
+theorem primExtern?_of_prim {f : Name} {vs : List rt.Value} {s s' : rt.State} {v : rt.Value}
+    (h : prim f vs s s' v) (same : f = canonical f) (row : rowCall? f vs = none) :
+    primExtern? f vs s = some (s', v) := by
+  unfold primExtern?
+  by_cases int : f ∈ IntOp.names
+  · obtain ⟨op, -, rfl⟩ := List.mem_map.1 int
+    obtain ⟨is, i, reps, eval, hr⟩ := Prim.intArith_inv h
+    rw [intOp?_of_name op]
+    show (intsOf? s vs).bind _ = _
+    rw [intsOf?_iff.2 reps, Option.bind_some, eval, Option.map_some, intResult?_iff.2 hr]
+  · rw [intOp?_eq_none int]
+    exact primBase?_of_prim h same row int
+
 /-- `prim?` computes the primitive relation of the source model.
 
 Both directions case on `rowCall? f vs` and state the value of `prim?` in each case from the
 computed side, as `e : x = prim? f vs s` (`unfold prim?` and the row equation) or by rewriting the
-goal; the hypothesis `prim? f vs s = some (s', v)` is never unfolded or split (the Rocq import of
-a `split at h` proof exceeds its 120 s line timeout). The row case takes the equation
+goal; the hypothesis `prim? f vs s = some (s', v)` is never unfolded or split. The row case takes the equation
 `some (s, r) = some (s', v)` apart with `Option.some.inj` and `Prod.mk.inj` instead of `cases`,
 so the term holds no `noConfusion` or `HEq` step. -/
 theorem prim?_iff {f : Name} {vs : List rt.Value} {s s' : rt.State} {v : rt.Value} :
@@ -1380,10 +1491,10 @@ theorem prim?_iff {f : Name} {vs : List rt.Value} {s s' : rt.State} {v : rt.Valu
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (e.trans h))
       exact .row row
     | none =>
-      have e : primBase? (canonical f) vs s = prim? f vs s := by
+      have e : primExtern? (canonical f) vs s = prim? f vs s := by
         unfold prim?
         rw [row]
-      have step := prim_of_primBase? (e.trans h)
+      have step := prim_of_primExtern? (e.trans h)
       by_cases same : canonical f = f
       · exact same ▸ step
       · exact .cAlias rfl (Ne.symm same) step
@@ -1394,15 +1505,15 @@ theorem prim?_iff {f : Name} {vs : List rt.Value} {s s' : rt.State} {v : rt.Valu
       unfold prim?
       rw [row]
     | none =>
-      have e : primBase? (canonical f) vs s = prim? f vs s := by
+      have e : primExtern? (canonical f) vs s = prim? f vs s := by
         unfold prim?
         rw [row]
       refine e.symm.trans ?_
       by_cases same : f = canonical f
       · rw [← same]
-        exact primBase?_of_prim h same row
+        exact primExtern?_of_prim h same row
       · obtain ⟨member, idem⟩ := canonical_of_ne same
-        exact primBase?_of_prim (Prim.of_canonical h rfl same) idem.symm
+        exact primExtern?_of_prim (Prim.of_canonical h rfl same) idem.symm
           (Option.eq_none_iff_forall_ne_some.2 fun _ call =>
             not_mem_rowNames_of_mem_externNames _ member (rowCall?_mem call))
 
@@ -1530,6 +1641,15 @@ theorem intOfNatResult?_locals (s : rt.State) (n : Nat) (v : rt.Value) :
     rfl
   · simp only [hn, ↓reduceIte]
 
+/-- The post-state of `intResult?` has the locals of `s`. -/
+theorem intResult?_locals (s : rt.State) (i : Int) :
+    State.locals (intResult? s i).1 = State.locals s := by
+  unfold intResult?
+  by_cases small : IntSmall i
+  · simp only [small, ↓reduceIte]
+  · simp only [small, ↓reduceIte]
+    rfl
+
 /-- The primitive summary keeps the locals. -/
 theorem prim?_locals {f : Name} {vs : List rt.Value} {s s' : rt.State} {v : rt.Value}
     (h : prim? f vs s = some (s', v)) : State.locals s' = State.locals s := by
@@ -1538,6 +1658,13 @@ theorem prim?_locals {f : Name} {vs : List rt.Value} {s s' : rt.State} {v : rt.V
   · cases h
     rfl
   generalize canonical f = g at h
+  unfold primExtern? at h
+  split at h
+  · unfold intArith? at h
+    obtain ⟨is, -, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨i, -, h⟩ := Option.map_eq_some_iff.1 h
+    exact (congrArg (fun p : rt.State × rt.Value => State.locals p.1) h).symm.trans
+      (intResult?_locals s i)
   unfold primBase? at h
   split at h
   all_goals first

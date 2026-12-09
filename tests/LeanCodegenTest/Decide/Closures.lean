@@ -56,6 +56,7 @@ lambda, so that they allocate a closure (`lean_alloc_closure`) before they call 
   (dispatcher program)`, two answers of `lean_apply_1(closure, argument)` from the same memory
   agree, trace included, when the callees of `lean_apply_1` are in a set closed under calls
   (`EndToEnd.externalsFunctional_applyDispatcher`), whether the closure is exclusive or shared.
+* `apply_unique`: the same for `lean_apply_n(closure, applied…)` at every fixed arity.
 * `scalarIncrements`: the increments of the fixed arguments of a shared closure skip tagged
   scalars, so on two scalar arguments they leave memory unchanged, and that is their only answer
   (`ClosureApplicationRuntimeLayer.FixedIncrements.functional`).
@@ -127,13 +128,48 @@ theorem applyOne_unique (program' program : CheckedProgram) {S : Clight.Function
       (ClosureApplicationRuntimeLayer.applyOneExternal LP64ClightContext.context)
       [closure, argument] memory trace' result' finalMemory') :
     trace = trace' ∧ result = result' ∧ finalMemory = finalMemory' :=
-  externalsFunctional_applyDispatcher program' program closed callees (Or.inr rfl) h h'
+  externalsFunctional_applyDispatcher program' program closed callees (Or.inr ⟨_, rfl⟩) h h'
 
 /--
 info: 'LeanCodegen.Tactic.DecideTests.Closures.applyOne_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms applyOne_unique
+
+/-- In the same model, two answers of `lean_apply_n(closure, applied…)` at every fixed arity
+`arity` (`n = arity.value`, 1 to 16) from the same memory agree, trace included, under the same
+premises: the externals of every arity are in `ClosureApplicationRuntimeLayer.ApplyPayload`. -/
+theorem apply_unique (program' program : CheckedProgram) {S : Clight.Function → Prop}
+    {callee : Clight.Expr → Bool}
+    (closed : ClightSemantics.ExternalCallsClosed (clightModel program (dispatcher program))
+      (Laws.Clight1FunctionEntry program (dispatcher program)) S
+      (fun external =>
+        GeneratedRuntime.Payload external ∨ GeneratedRuntime.ClosurePayload external) callee)
+    (callees : ∀ {value : Value} {function : Clight.Function} {arity : Nat},
+      (clightModel program (dispatcher program)).findFunction value =
+          some (.internal function) →
+        ClightSemantics.functionType function =
+          ClosureApplicationRuntimeLayer.calleeFunctionType arity → S function)
+    (arity : ClosureApplicationHeaderClight.FixedArity)
+    {closure result result' : Value} {applied : List Value}
+    {memory finalMemory finalMemory' : Memory.State}
+    {trace trace' : (dispatcher program).Trace}
+    (h : (clightModel program'
+        (ClosureApplicationRuntimeLayer.extend program (dispatcher program))).externalCall
+      (ClosureApplicationRuntimeLayer.applyExternal LP64ClightContext.context arity)
+      (closure :: applied) memory trace result finalMemory)
+    (h' : (clightModel program'
+        (ClosureApplicationRuntimeLayer.extend program (dispatcher program))).externalCall
+      (ClosureApplicationRuntimeLayer.applyExternal LP64ClightContext.context arity)
+      (closure :: applied) memory trace' result' finalMemory') :
+    trace = trace' ∧ result = result' ∧ finalMemory = finalMemory' :=
+  externalsFunctional_applyDispatcher program' program closed callees (Or.inr ⟨arity, rfl⟩) h h'
+
+/--
+info: 'LeanCodegen.Tactic.DecideTests.Closures.apply_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms apply_unique
 
 /-- The increments of two tagged scalar fixed arguments (`lean_box(0)` and `lean_box(1)`, the words
 1 and 3) leave memory unchanged, and every answer of them is that memory. -/

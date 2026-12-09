@@ -9,11 +9,12 @@ import LeanCodegen.Simulation.Concrete.Body.Callee
 import LeanCodegen.Tactic.Axioms
 
 /-!
-# The framed simulation of a body at a nonempty table of ground statics
+# The framed simulation of a body at a nonempty table of statics
 
 `CalleeBodyReadyAt.framedLocatedRecursive` takes the certificate of a body at a table `pointers`
-of ground statics and, with the table placed at the root (`GroundStatics.Placed`) and every call
-of an entry of the table reading its address, gives the framed simulation of the body: its
+of statics and, with the table placed at the root (`StaticValues.Placed`: the global of each entry
+holds the word related to its source value, a tagged scalar or a heap address) and every call of
+an entry of the table reading its value, gives the framed simulation of the body: its
 `groundRead` case is `LocatedRecursiveWith.groundReadLet`. The example below applies it to the
 certificate that one kernel evaluation of the validator gives at the one-entry table of `closed`
 (`RefCount.leafIncReadyAtStatics`).
@@ -35,8 +36,8 @@ abbrev closedPointers : List (Name × Clight.Ident) :=
 
 /-- The certificate of `leafIncCode true` at the table `closedPointers`, which the validator gives,
 has the framed simulation in `(leafCallee runtime).lowered` over the primitives with calls `R`,
-for every source address of `closed` at which the table is placed at the root and the calls of
-`closed` read. -/
+for every source value of `closed`, a tagged scalar or a heap address, at which the table is
+placed at the root and that the calls of `closed` read. -/
 theorem leafInc_framedLocatedRecursive {runtime : Concrete.Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     (boxing : ScalarBoxingRuntimeLayer.Includes runtime)
@@ -61,13 +62,13 @@ theorem leafInc_framedLocatedRecursive {runtime : Concrete.Runtime.Interface}
     {rootAllocation : BlockAllocation} {reserved : Block → Prop} {rootMemory : Memory.State}
     {sourceJoins : JoinEnv}
     {sourceResult : ExecResult (LeanCodegen.Runtime.model { primitives with call := R })}
-    {address : Name → SourceAddress}
+    {value : SourceValue}
     (placed :
-      (GroundStatics.mk closedPointers address).Placed checked.input reserved rootAllocation
+      (StaticValues.mk closedPointers fun _ => value).Placed checked.input reserved rootAllocation
         rootMemory)
     (reads :
       ∀ {arguments state finalState result}, R `closed arguments state finalState result →
-        finalState = state ∧ result = .heap (address `closed)) :
+        finalState = state ∧ result = value) :
     FramedLocatedRecursive checked runtime { primitives with call := R } projectionIds
       (leafCallee runtime).directContext (leafCallee runtime).lowered functionContinuation
       executionContinuation targetLocals rootAllocation reserved rootMemory returnType sourceJoins

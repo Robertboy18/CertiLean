@@ -7,22 +7,24 @@ Authors: Robert Joseph George
 /-!
 # Constructors with no runtime field
 
-The module imports only `Init`. The Lean 4.35 compiler emits a constructor with no runtime field
-as `lean_box` of its index, and the source model gives it as the boxed scalar of that index
+The module imports only `Init`. The Lean 4.35 compiler emits a constructor with no runtime field as
+`lean_box` of its index, and the source model gives it as the boxed scalar of that index
 (`Runtime.ConstructorAllocation`). `noWord` returns `none`, `unitOf` the unit, `noWords` the empty
-list, `natLE` an `LE` structure whose only field is a proposition, and `dotOf` the first
-constructor of `Shape`: each is a `let` of a constructor with no runtime field and the index `0`,
-which `CalleeBodyReady.scalarConstructor` covers, so each is certified. The result types of
-`unitOf`, `tokenOf` (a structure without fields) and `unitDefault` (`Inhabited Unit`) have one
-value, and their `total` holds `lean_box(0)` in the final memory (level 3 in `GeneratedRuntime base`
-for every `base` with `GeneratedRuntime.ExcludesOn base`, `Tactic.Codegen.calleeGeneratedTotal?`);
-those of `noWords`, `natLE`, `dotOf` and `claimOf` (a structure whose only field is a proposition,
-with the two values `⟨True⟩` and `⟨False⟩`) have several, and these have no `total`. `noWord` and
-`someByte` return an `Option`, and their `total` reads it from the final memory (level 3 in the same
-runtimes). `byteIf` and `noneAndSome` return `none`, or a pair with `none`, next to a call of
-`someByte`: the module route takes them, and their `total` reads the result from the final memory,
-where `none` is `lean_box(0)` (level 3 in the same runtimes, from the refinement of the module
-there, `Tactic.Codegen.moduleGeneratedTotal?`). `blankOf` returns the third
+list, `natLE` an `LE` structure whose only field is a proposition, and `dotOf` the first constructor
+of `Shape`: each is a `let` of a constructor with no runtime field and the index `0`, which
+`CalleeBodyReady.scalarConstructor` covers, so each is certified. The result types of `unitOf`,
+`tokenOf` (a structure without fields), `unitDefault` (`Inhabited Unit`) and the constant
+`unitConst` have one value, and their `total` returns `lean_box(0)`, the tagged `0` of
+`Source.Claim.MemRep.nat` (level 3 in every runtime interface,
+`Tactic.Codegen.calleeNatTotalTheorem?`), with `returnsValue`; those of `noWords`, `natLE`, `dotOf`,
+the constant `dotConst` and `claimOf` (a structure whose only field is a proposition, with the two
+values `⟨True⟩` and `⟨False⟩`) have several, and these have no `total`. `noWord` and `someByte`
+return an `Option`, and their `total` reads it from the final memory (level 3 in `GeneratedRuntime
+base` for every `base` with `GeneratedRuntime.ExcludesOn base`,
+`Tactic.Codegen.calleeGeneratedTotal?`). `byteIf` and `noneAndSome` return `none`, or a pair with
+`none`, next to a call of `someByte`: the module route takes them, and their `total` reads the
+result from the final memory, where `none` is `lean_box(0)` (level 3 in the same runtimes, from the
+refinement of the module there, `Tactic.Codegen.moduleGeneratedTotal?`). `blankOf` returns the third
 constructor of `Shape`, whose C code is `lean_box(2)`; `stepDone` returns the third constructor of
 `Step`, the shape of `Std.IterStep.done`, and `plausibleDone` the same in a subtype, the shape of
 `Std.PlausibleIterStep.done`, both `lean_box(2)`; `rawDefault` returns the empty `Raw`, a structure
@@ -53,6 +55,9 @@ structure Token where
 /-- The token, ignoring a byte. -/
 def tokenOf (_ : UInt8) : Token := {}
 
+/-- The unit, a constant without parameters, the shape of `Unit.unit`. -/
+def unitConst : Unit := ()
+
 /-- The default unit, ignoring a byte. -/
 @[instance_reducible]
 def unitDefault (_ : UInt8) : Inhabited Unit := ⟨()⟩
@@ -75,6 +80,10 @@ inductive Shape where
 
 /-- `Shape.dot`, ignoring a byte. -/
 def dotOf (_ : UInt8) : Shape := .dot
+
+/-- `Shape.dot`, a constant without parameters: `lean_box(0)` at a type with several values, the
+shape of `Lean.instInhabitedName`. -/
+def dotConst : Shape := .dot
 
 /-- `Shape.blank`, ignoring a byte. -/
 def blankOf (_ : UInt8) : Shape := .blank

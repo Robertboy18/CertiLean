@@ -869,8 +869,7 @@ theorem uint64ToNatFunctions_eq {name : Lean.Name}
   -- `RestoreLiftedBindings` is unfolded by the generic equations `rem` .. `sR` below, never by
   -- its definitions: a definition unfolding is a definitional step that the kernel checks again,
   -- and its check of the `.tempVariable` case decides `bindingType?` on the closed LP64
-  -- identifiers (UTF-8 encodings of the temporary and parameter names), which the Rocq import
-  -- evaluates
+  -- identifiers (UTF-8 encodings of the temporary and parameter names).
   have size :
       LiteralInlineClight.sizeType LP64ClightContext.context = ScalarClight.uint64Type := rfl
   have size' :

@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import LeanCodegen.Runtime.Header.Inline.NatSubDefinitions
 import LeanCodegen.Tactic.Header.IntArith
+import LeanCodegen.Tactic.Header.UnboxCall
 
 /-!
 # The execution of `lean_nat_sub` on two small `Nat`s
@@ -17,11 +18,12 @@ concrete model on the tagged words `taggedWord a` and `taggedWord b` of every `a
 the scalar object of the truncated difference, in both branches of `n1 < n2`: `lean_box(0)` when
 `a < b`, and `lean_box(n1 - n2)` otherwise. It holds at every runtime that includes the adapted
 `lean_is_scalar` (`IsScalarRuntimeLayer.Includes`) and in every program in which `lean_is_scalar` is
-that adapted external, `lean_unbox` is the inline header's body (`Clight1Header.unboxFunction`) and
-`lean_box` is the Clight1 `lean_box` of LP64 (`Clight1.InitializationHeader.boxFunction`), over the
-same `lean_object *` (`boxPointer`): it covers all programs with these call targets, not one
-example. No contract of `lean_unbox` or `lean_box` is assumed (`Unbox.computes_unbox`,
-`Bool.computes_box`), and the slow path `lean_nat_big_sub` is not called, as both arguments are
+that adapted external, `lean_unbox` is the inline header's body or the contract header's external
+(`Unbox.UnboxCall`) and `lean_box` is the Clight1 `lean_box` of LP64
+(`Clight1.InitializationHeader.boxFunction`), over the same `lean_object *` (`boxPointer`): it
+covers all programs with these call targets, not one example. No contract of `lean_box` is assumed
+(`Bool.computes_box`); `lean_unbox` is either run (`Unbox.computes_unbox`) or the external under
+`Contract.unboxEntry`, and the slow path `lean_nat_big_sub` is not called, as both arguments are
 tagged words. On a heap argument the theorem says nothing: that is the runtime's `lean_nat_big_sub`.
 
 Here a call *has an execution returning* a value when it `Computes` that value: for every initial
@@ -48,9 +50,9 @@ variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
 
 /-- **`lean_nat_sub` on two small `Nat`s.** In every program whose `lean_is_scalar` at
 `ids.isScalar` is the adapted external (`ExternalTarget`), whose `lean_unbox` at `ids.unbox` is the
-inline header's body `Clight1Header.unboxFunction headerIds` and whose `lean_box` at `ids.box` is
-the Clight1 `lean_box` of LP64 (`CallTarget`s), over the `lean_object *` of `headerIds` and of LP64
-(`boxPointer`), at every runtime that includes the adapted `lean_is_scalar`, the Clight1
+inline header's body or the contract header's external (`Unbox.UnboxCall`) and whose `lean_box` at
+`ids.box` is the Clight1 `lean_box` of LP64 (`CallTarget`), over the `lean_object *` of `headerIds`
+and of LP64 (`boxPointer`), at every runtime that includes the adapted `lean_is_scalar`, the Clight1
 `lean_nat_sub` (`NatSubClight.clight1NatSubFunction`, lean.h:1665-1676) has an execution returning,
 on the tagged words of every `a < 2 ^ 63` and `b < 2 ^ 63`, the tagged word of `a - b`, when its
 parameters `a1` and `a2` and its locals `n1` and `n2` differ. Its slow path `lean_nat_big_sub` is
@@ -63,8 +65,8 @@ theorem computes_natSub_small {ids : Identifiers} {headerIds : InlineHeaderCligh
     (isScalarTarget : ExternalTarget program (clight1NatSubFunction (objectPointer headerIds) ids)
       ids.isScalar AdaptedHeader.isScalar [objectPointer headerIds] AdaptedHeader.uint8Type
       Clight.defaultCallingConvention)
-    (unboxTarget : CallTarget program (clight1NatSubFunction (objectPointer headerIds) ids)
-      ids.unbox (Clight1Header.unboxFunction headerIds))
+    (unboxCall : Unbox.UnboxCall program runtime
+      (clight1NatSubFunction (objectPointer headerIds) ids) ids.unbox (objectPointer headerIds))
     (boxTarget : CallTarget program (clight1NatSubFunction (objectPointer headerIds) ids) ids.box
       (Clight1.InitializationHeader.boxFunction LP64ClightContext.context boxIds))
     (boxPointer : InitializationHeaderClight.objectPointerType LP64ClightContext.context =
@@ -129,23 +131,16 @@ theorem computes_natSub_small {ids : Identifiers} {headerIds : InlineHeaderCligh
     (fun _ => by simp [evalExpr?, setOptionalTemp, TempEnvironment.set]; rfl) (.next ?_)
   refine .ifThenElse (u := .int (UInt32.ofNat 1)) (decision := true)
     (fun _ => by simp [evalExpr?, TempEnvironment.set]) (fun _ => rfl) ?_
-  refine .sequence (.sequence (.sequence (.next (.call unboxTarget
-    (fun memory => by
-      show evalArgs? _ _ _ _ [.variable ids.first (objectPointer headerIds)]
-        [objectPointer headerIds] = _
-      simp only [evalArgs?, evalExpr?, firstRead]; rfl)
-    (Unbox.computes_unbox headerIds (taggedWord a)) (.next ?_)))))
+  refine .sequence (.sequence (.sequence (.next (unboxCall.callsReturn
+    (fun memory => by simp only [evalArgs?, evalExpr?, firstRead]; rfl) (.next ?_)))))
   refine .assign (u := .long (UInt64.ofNat a)) (v := .long (UInt64.ofNat a))
     (by simp [clight1NatSubFunction]) byValue
     (fun _ => by simp [evalExpr?, TempEnvironment.set, firstUnboxed]) (fun _ => rfl) (.next ?_)
-  refine .sequence (.sequence (.sequence (.next (.call unboxTarget
+  refine .sequence (.sequence (.sequence (.next (unboxCall.callsReturn
     (fun memory => by
-      show evalArgs? _ _ _ _ [.variable ids.second (objectPointer headerIds)]
-        [objectPointer headerIds] = _
       simp only [evalArgs?, evalExpr?, setVariable, second_ne_firstValue, ↓reduceIte,
         secondRead]
-      rfl)
-    (Unbox.computes_unbox headerIds (taggedWord b)) (.next ?_)))))
+      rfl) (.next ?_)))))
   refine .assign (u := .long (UInt64.ofNat b)) (v := .long (UInt64.ofNat b))
     (by simp [clight1NatSubFunction]) byValue
     (fun _ => by simp [evalExpr?, TempEnvironment.set, secondUnboxed]) (fun _ => rfl) (.next ?_)

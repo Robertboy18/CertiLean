@@ -20,7 +20,7 @@ returns the result of the external `lean_int_big_mod(a1, a2)` (`modStatement`).
 
 This module holds definitions only; `Tactic.Header.IntMod` states the execution of
 `clight1IntModFunction` on small tagged words. The function is in the form before `SimplLocals`
-(Clight1), numbered as `clightgen` numbers it
+(Clight1), numbered as CompCert 3.18's `clightgen` numbers it for this C text
 (`f_lean_int_mod`): the parameters and the locals `v1` and `v2` of its two branches are variables in
 memory (`ModIdentifiers`); `_t'1` and `_t'2` hold the results of `lean_scalar_to_int64(a1)` and
 `lean_scalar_to_int64(a2)`, `_t'3` (`resultTemporary`) the result of `lean_int64_to_int`, `_t'4` and

@@ -17,16 +17,13 @@ lean_lib LeanCodegenTest where
   globs := #[.submodules `LeanCodegenTest]
 
 /--
-The modules of `lake exe certify` besides its root: the exporter of `--compcert`, the blockers
-of `--blockers`, the bridge of `--bridge` and the theorem it applies, the certificate data of
-`--emit-certificate`, the trust policy of the report and the compilation by Lean's compiler of
-certify's binary.
+The modules of `lake exe certify` besides its root: the elaboration context, the blockers of
+`--blockers`, the header and extern checks, the trust policy of the report and the compilation by
+Lean's compiler of certify's binary.
 -/
 lean_lib LeanCodegenCertify where
   globs := #[.one `LeanCodegenCertify.Blockers, .one `LeanCodegenCertify.Builtin,
-    .one `LeanCodegenCertify.Bridge, .one `LeanCodegenCertify.Certificate,
-    .one `LeanCodegenCertify.CompCert,
-    .one `LeanCodegenCertify.EntryRuns, .one `LeanCodegenCertify.Literals,
+    .one `LeanCodegenCertify.Context, .one `LeanCodegenCertify.Extern,
     .one `LeanCodegenCertify.CompilerData, .one `LeanCodegenCertify.Controlled,
     .one `LeanCodegenCertify.Residual, .one `LeanCodegenCertify.TrustPolicy]
 

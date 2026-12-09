@@ -675,10 +675,11 @@ attribute [local instance high] EmitC.Utf8.Name.bytesBEq
 
 /-- The check of a `let` of a ground read in a body of `callee`: the value is a closed constant
 `fap g #[]` at an object type; `g` is not the current function; the emitter's function table has
-`g` as an ordinary declaration with no parameter and the reference mode `simpleGround`, whose C
-name has an LP64 identifier that is not a parameter or variable of the callee's function; and the
-pair of `g` and that identifier is an entry of `module.statics`. The names are compared by the UTF-8
-bytes of their components (`EmitC.Utf8.Name.bytesBEq`). -/
+`g` as an ordinary declaration with no parameter and a reference mode other than `closedTerm`
+(`simpleGround` or `ordinary`), whose C name has an LP64 identifier that is not a parameter or
+variable of the callee's function; and the pair of `g` and that identifier is an entry of
+`module.statics`. The names are compared by the UTF-8 bytes of their components
+(`EmitC.Utf8.Name.bytesBEq`). -/
 def BodyModule.checkGroundRead (module : BodyModule program functions)
     (callee : GeneratedCallee program runtime) (declaration : LetDecl .impure) : Bool :=
   match declaration.value with
@@ -691,7 +692,7 @@ def BodyModule.checkGroundRead (module : BodyModule program functions)
               | some identifier =>
                   arguments.isEmpty && Direct.isObjectType declaration.type &&
                     !(callee.directContext.currentFunction == name) &&
-                    decide (info.referenceMode = .simpleGround) &&
+                    decide (info.referenceMode ≠ .closedTerm) &&
                     info.signature.params.isEmpty &&
                     decide
                       (identifier ∉

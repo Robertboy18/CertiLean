@@ -179,11 +179,9 @@ inductive FieldDrop (memory : Memory.State) (todo : List Block) :
         (if rc = -1 then block :: todo else todo)
 
 /--
-The constructor `FieldDrop.shared` stated with the hypothesis `1 < rc`
-(`Int32.not_le`): a count `rc > 1` becomes `rc - 1`. The constructor states `¬ rc ≤ 1`: the
-induction scheme of `FieldDrops`, which nests `FieldDrop`, is computed in the Rocq import by
-reducing the equations among the constructor hypotheses, and `1 < rc` is the equation
-`BitVec.slt (1 : Int32).toBitVec rc.toBitVec = true`, whose reduction there does not end.
+The old statement of the constructor `FieldDrop.shared`, with the hypothesis `1 < rc`
+(`Int32.not_le`): a count `rc > 1` becomes `rc - 1`. The constructor states `¬ rc ≤ 1`, not
+the equation `BitVec.slt (1 : Int32).toBitVec rc.toBitVec = true` that `1 < rc` unfolds to.
 -/
 theorem FieldDrop.shared_of_lt {memory : Memory.State} {todo : List Block} {block : Block}
     {rc : Int32} {later : Memory.State}
@@ -386,11 +384,9 @@ inductive Release (memory : Memory.State) (block : Block) :
       Release memory block memory
 
 /--
-The constructor `Release.decrement` stated with the hypothesis `1 < rc`
-(`Int32.not_le`): `o->m_rc--` stores `rc - 1`. The constructor states `¬ rc ≤ 1` for the reason
-of `RefCountRuntimeLayer.FieldDrop.shared_of_lt`: the induction scheme of
-`RefCountRuntimeLayer.Call`, which nests `Release`, is computed in the Rocq import by reducing
-the equations among the constructor hypotheses, and the reduction of `1 < rc` there does not end.
+The old statement of the constructor `Release.decrement`, with the hypothesis `1 < rc`
+(`Int32.not_le`): `o->m_rc--` stores `rc - 1`. The constructor states `¬ rc ≤ 1`, as
+`RefCountRuntimeLayer.FieldDrop.shared_of_lt` does.
 -/
 theorem Release.decrement_of_lt {memory : Memory.State} {block : Block} {rc : Int32}
     {finalMemory : Memory.State}

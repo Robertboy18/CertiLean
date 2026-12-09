@@ -31,7 +31,7 @@ list of stored values, and gives the steps of `CallsReturnOwned` for both statem
   `DecRef.CountAt memory block Offset.zero count.toInt32` of the reference-count rules);
   `storeCount` (the stores of `lean_inc`/`lean_dec_ref`), `preserved` (every memory that
   preserves the existing blocks), `applyOneExclusiveCall` (count 1, arity `k + 1`: the
-  exclusive saturating case of `lean_apply_1` on every argument, `ApplyOneExclusiveCall`);
+  exclusive saturating case of `lean_apply_1` on every argument, `ApplyExclusiveCall`);
 * `ClosureInitialization.closureObject`: once all `k` values are stored, the closure under
   construction is a closure object of count 1;
 * `CallsReturnOwned.allocation`: the call of `lean_alloc_closure` as a step of
@@ -357,10 +357,10 @@ arguments are `values ++ [argument]`. -/
 theorem applyOneExclusiveCall {argument : Value}
     (object : ClosureObject memory block 1 code (values.length + 1) values)
     (withinMax : values.length + 1 ≤ LeanCodegen.EmitC.RuntimeHeaderClight.closureMaxArgs) :
-    ApplyOneExclusiveCall memory (.pointer block Offset.zero) argument code
+    ApplyExclusiveCall memory (.pointer block Offset.zero) [argument] code
       (values ++ [argument]) values.length :=
-  ⟨withinMax, block, values, rfl, object.countRead, object.arityRead, object.fixedCountRead,
-    object.functionRead, object.argumentLoads, rfl⟩
+  ⟨⟨Nat.one_pos, withinMax⟩, block, values, rfl, object.countRead, object.arityRead,
+    object.fixedCountRead, object.functionRead, object.argumentLoads, rfl⟩
 
 end ClosureObject
 

@@ -34,7 +34,7 @@ preprocesses them:
 This module holds definitions only; `Tactic.Header.IntArith` states their executions on small tagged
 words. The functions are in the form before `SimplLocals` (Clight1): the parameters live in memory
 (`.variable`). `SimplExpr` translates the branches of an `if` before its condition, so the
-temporaries are numbered as `clightgen` numbers them on these functions: in
+temporaries are numbered as CompCert 3.18's `clightgen` numbers them for this C text: in
 `lean_int64_to_int`, `_t'1` (`boxTemporary`) holds the result of `lean_box`, `_t'2` (`bigTemporary`)
 that of `lean_big_int64_to_int`, `_t'3` (`minimumTemporary`) the `int` value of
 `LEAN_MIN_SMALL_INT`, `_t'4` (`bothTemporary`) the value of the `&&` and `_t'5` (`maximumTemporary`)

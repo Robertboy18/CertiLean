@@ -63,7 +63,7 @@ cast of that value from the return type to `int` is `word` (`EntryCheck.wordChec
 `check … = true` alone the statement of `EntryCheck.check_sound`: every checked program whose
 input is `input` with the entry `callEntry callee temp function arguments` appended as `main`
 runs, at every runtime interface, from every initial state to a final state with the word
-`word` (`Entry.Runs` of the retired Rocq route). It holds at every
+`word` (`RunsToFinal`). It holds at every
 certificate, not one program. `result` is the value the C function returns; that it is the Lean
 function's value on `arguments` is the row's `f.codegen.returns`, not this check.
 
@@ -742,8 +742,8 @@ noncomputable def check (input : Clight.ProgramInput) (callee entry : Clight.Ide
 whose input is `input` with the entry `callEntry callee temp function arguments` appended as
 `main` (`zeroParameterProgram`) runs at every runtime interface from every initial state by the
 Clight steps of `clightModel` at `Clight1FunctionEntry` to a final state with result `word`
-(`RunsToFinal`): `Entry.Runs` of the retired Rocq route at the entry
-with these fields, the statement of `EntryCheck.check_sound`. No premise but the check, whose
+(`RunsToFinal` at the entry with these fields), the statement of `EntryCheck.check_sound`. No
+premise but the check, whose
 certificate is data. -/
 theorem check_sound {input : Clight.ProgramInput} {callee entry temp : Clight.Ident}
     {function : Clight.Function} {arguments : List LeanCodegen.Runtime.Scalar}

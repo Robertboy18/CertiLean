@@ -9,6 +9,7 @@ import LeanCodegen.Tactic.Axioms
 import LeanCodegen.Tactic.Codegen.Returns
 import LeanCodegen.Tactic.Codegen.DispatcherNodes
 import LeanCodegen.Tactic.Codegen.Recursion
+import LeanCodegen.Tactic.Codegen.NatArithCalls
 
 /-!
 # The call route of the certification decision
@@ -181,7 +182,8 @@ def theoremAttempt (name : Name) (state : MetaM (Option (Expr × Expr))) (doc : 
 when its statement has the scalar form of `returnsAtCallsTheorem?`: `EndToEnd.ReturnsAtCalls` of
 the call on the scalars of the arguments, with the scalar of `f` applied to them as the result,
 from every memory and call continuation of the runtime interfaces of the total
-(`ReturnsAtCalls.of_totalCorrect`), or, for a total in `GeneratedRuntime base` for every `base`,
+(`ReturnsAtCalls.of_totalCorrect` for a scalar result, `ReturnsAtCalls.of_totalValue` for a tagged
+one), or, for a total in `GeneratedRuntime base` for every `base`,
 of every runtime interface that meets the helper contracts (`ReturnsAtCalls.of_generatedRuntime`)
 (`theoremAttempt`). Certify states it when it states no `f.codegen.returns`. -/
 def returnsAtCallsAttempt (f totalName : Name) :
@@ -195,13 +197,15 @@ def returnsAtCallsAttempt (f totalName : Name) :
       the helper contracts, `GeneratedRuntime.IncludesOn (fun _ => True)`), Clight steps reach \
       the returning state \
       with its Clight value and the continuation `continuation.callContinuation`. \
-      `EndToEnd.ReturnsAtCalls.of_totalCorrect` on `{totalName}`; no `EndToEnd.Returns` of \
-      `{f}` is a premise."
+      `EndToEnd.ReturnsAtCalls.of_totalCorrect` (a scalar result) or \
+      `EndToEnd.ReturnsAtCalls.of_totalValue` (a tagged result) on `{totalName}`; no \
+      `EndToEnd.Returns` of `{f}` is a premise."
 
 /-- V: the theorem `f.codegen.returnsValue` from `f.codegen.total`, the theorem `totalName`, when
 its statement has the scalar form at every runtime interface of `returnsValueTheorem?`: the call on
 the scalars of the Lean arguments `a` returns the scalar of `f` applied to `a` at every runtime
-interface (`EndToEnd.Returns`, by `Returns.of_forall_totalCorrect`) (`theoremAttempt`). Certify
+interface (`EndToEnd.Returns`, by `Returns.of_forall_totalCorrect` for a scalar result or
+`Returns.of_forall_totalValue` for a tagged one) (`theoremAttempt`). Certify
 states it unless its `f.codegen.returns` is already the Lean definition applied (the call
 route). -/
 def returnsValueAttempt (f totalName : Name) :
@@ -212,7 +216,8 @@ def returnsValueAttempt (f totalName : Name) :
       (`EndToEnd.Returns`, every runtime interface, every memory and continuation); whatever \
       scalar it returns otherwise (for example by a conjunct of \
       `{f ++ `codegen ++ `returns}`, whose result the LCNF interpreter computes) has the same \
-      Clight value. `EndToEnd.Returns.of_forall_totalCorrect` on `{totalName}`."
+      Clight value. `EndToEnd.Returns.of_forall_totalCorrect` (a scalar result) or \
+      `EndToEnd.Returns.of_forall_totalValue` (a tagged result) on `{totalName}`."
 
 /--
 The theorems of the call route for the declaration `f`, whose C definition is the definition
@@ -606,16 +611,20 @@ checked witness. Without a tactic that closes the residual, a checked witness wi
 unless K or the readiness check of S rejects first, so the kernel evaluation of the program cannot
 certify these bodies. When a hole reads a constant (a `let` whose value applies a declaration to no
 arguments, such as a simple ground declaration, an extracted closed term or an `[init]` declaration,
-whose global the C file reads), the reason says so; `Contract.holeReason?` covers contract calls.
+whose global the C file reads), the reason says so, with the reason of `outside` when it has one
+for the constant (`Statics.outsideReason?` at the function table: an ordinary constant of another
+module or at a scalar IR type); `Contract.holeReason?` covers contract calls.
 Holes that all call comparisons of the registry, `ofNat` or `ofInt` externs
-(`Contract.contractCallee?`) or `Int.ofNat` (`Calls.natToIntCallee?`), in a body that passes
-`ContractLine.check []`, are left to the contract route.
+(`Contract.contractCallee?`), `Int.ofNat` (`Calls.natToIntCallee?`) or `Nat.add` or `Nat.sub`
+(`Calls.natArithCall?`), in a body that passes `ContractLine.check []`, are left to the contract
+route.
 The search reads the `let`s of the ground statics `staticNames` of the body's unit as `read` nodes
 (`Statics.staticReads`), which the ground route of the validator takes.
 -/
 def uncheckedHoleRejection? (f : Name) (selection : BodySelection)
     (module : Option (Array (Option Name) × List (Code .impure)) := none)
-    (headerNames : Array (Option Name) := #[]) (staticNames : Array Name := #[]) :
+    (headerNames : Array (Option Name) := #[]) (staticNames : Array Name := #[])
+    (outside : Name → Option String := fun _ => none) :
     MetaM (Option String) := do
   let .ok codeE := Quote.quoteCode selection.code | return none
   let unused := mkConst ``Unit.unit
@@ -628,9 +637,10 @@ def uncheckedHoleRejection? (f : Name) (selection : BodySelection)
   let (witness, _) ← (Body.search context codeE).run #[]
   let holes := witness.holes selection.code
   if holes.isEmpty then return none
-  -- The contract route: holes that all call comparisons of the registry or `Int.ofNat`, in a
-  -- body that passes `ContractLine.check []`, are left to the contract route.
-  if (holes.mapM fun hole => Contract.contractCallee? hole <|> Calls.natToIntCallee? hole).isSome &&
+  -- The contract route: holes that all call comparisons of the registry, `Int.ofNat`, `Nat.add`
+  -- or `Nat.sub`, in a body that passes `ContractLine.check []`, are left to the contract route.
+  if (holes.mapM fun hole => Contract.contractCallee? hole <|> Calls.natToIntCallee? hole <|>
+      (Calls.natArithCall? hole).map (·.2)).isSome &&
       CompCert.V318.Concrete.Runtime.ContractLine.check [] [] selection.code then
     return none
   let readsConstant (hole : Code .impure) : Bool := match hole with
@@ -638,9 +648,16 @@ def uncheckedHoleRejection? (f : Name) (selection : BodySelection)
       | .fap _ arguments => arguments.isEmpty
       | _ => false
     | _ => false
+  let outsideRead? (hole : Code .impure) : Option String := match hole with
+    | .let declaration _ => match declaration.value with
+      | .fap name arguments => if arguments.isEmpty then outside name else none
+      | _ => none
+    | _ => none
   let holeTexts := holes.map (codeText selection.names)
   let count := if holes.length == 1 then "1 hole" else s!"{holes.length} holes"
-  let why := (← Contract.holeReason? holes).getD <| if holes.any readsConstant then
+  let why := (← Contract.holeReason? holes).getD <|
+    if let some reason := holes.findSome? outsideRead? then reason
+    else if holes.any readsConstant then
       "a hole reads a constant, which the validator has no case for"
     else if holes.length == 1 then
       "the search has no case for this node, and the search with node checks leaves a hole at \

@@ -21,7 +21,7 @@ and `lean_int_to_int`; otherwise it returns the result of the external `lean_int
 
 This module holds definitions only; `Tactic.Header.IntEmod` states the execution of
 `clight1IntEmodFunction` on small tagged words. The function is in the form before `SimplLocals`
-(Clight1), numbered as `clightgen` numbers it: the
+(Clight1), numbered as CompCert 3.18's `clightgen` numbers it for this C text: the
 parameters and the locals `n`, `d` and `r` of its two branches are variables in memory
 (`EmodIdentifiers`); `_t'1` and `_t'2` hold the results of `lean_scalar_to_int64(a1)` and
 `lean_scalar_to_int64(a2)`, `_t'3` the value of the 64-bit conditional, `_t'4` (`resultTemporary`)

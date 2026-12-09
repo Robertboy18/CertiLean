@@ -4,18 +4,22 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+/-
+Copyright (c) 2026 Robert Joel.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joel
+-/
+
 import LeanCodegen.CompCert.V318.Concrete.LocalBody
 import LeanCodegen.EndToEnd.CallChain.IncludesFor
-import LeanCodegen.EndToEnd.Closing.Import
+import LeanCodegen.EndToEnd.Closing.ImportCall
 import LeanCodegen.EndToEnd.EmptyByte
 import LeanCodegen.EndToEnd.EntryCheck.CallSteps
 import LeanCodegen.EndToEnd.Examples.IdentityFile
 import LeanCodegen.EndToEnd.ExitSeven.Exit
-import LeanCodegen.EndToEnd.ExportOffsets
 import LeanCodegen.EndToEnd.FieldOf.Call
 import LeanCodegen.EndToEnd.FirstExport.Execution
 import LeanCodegen.EndToEnd.FlipLoop.Execution
-import LeanCodegen.EndToEnd.IdentityRocq
 import LeanCodegen.EndToEnd.JoinLit.Execution
 import LeanCodegen.EndToEnd.KeepOpt
 import LeanCodegen.EndToEnd.MkPair32
@@ -27,7 +31,7 @@ import LeanCodegen.Passes.Boxing.Checker
 import LeanCodegen.Passes.Boxing.Pass
 import LeanCodegen.Passes.CoalesceRC
 import LeanCodegen.Passes.ElimDead.ObjectReadiness
-import LeanCodegen.Runtime.ClosureApplication.Shared
+import LeanCodegen.Runtime.Contract.IntArith
 import LeanCodegen.Runtime.Contract.OfBitVecDec
 import LeanCodegen.Runtime.Contract.OfBitVecRoute
 import LeanCodegen.Runtime.Header.ConstantsAgree
@@ -35,6 +39,8 @@ import LeanCodegen.Runtime.Header.Inline.CallSiteOwned
 import LeanCodegen.Runtime.Header.Inline.CallSitePap
 import LeanCodegen.Runtime.Header.Inline.CallSiteString
 import LeanCodegen.Runtime.Header.Inline.CodePointer
+import LeanCodegen.Simulation.Concrete.Closure.Application
+import LeanCodegen.Simulation.Concrete.Closure.Counts
 import LeanCodegen.Simulation.Concrete.Closure.VariableLetStep
 import LeanCodegen.Simulation.Concrete.Heap.CalleesModule
 import LeanCodegen.Simulation.Concrete.Heap.CountedErase
@@ -75,8 +81,6 @@ import LeanCodegen.Tactic.Header.Domain
 import LeanCodegen.Tactic.Header.Int64Sint
 import LeanCodegen.Tactic.Header.IntEmod
 import LeanCodegen.Tactic.Header.IntMod
-import LeanCodegen.Tactic.Header.NatAdd
-import LeanCodegen.Tactic.Header.NatSub
 import LeanCodegen.Tactic.Header.UIntOfNat
 import LeanCodegen.Tactic.Ownership.Search
 import LeanCodegen.Tactic.Readback.CodegenEq

@@ -39,7 +39,7 @@ open LeanCodegen.EmitC
 /--
 The `Cop.sem_add` law used by generated boxed-argument loads. This is the exact
 pointer-plus-signed-integer branch of CompCert 3.18, isolated as a named
-Rocq-to-Lean bridge property.
+property.
 -/
 structure CompCertGeneratedPointerAdditionLaws
     (model : ClightSemantics.Model)
@@ -65,8 +65,8 @@ They correspond to the signed-`int` and signed-`long` literal forms selected
 by natural-literal emission.
 
 Unlike `CompCertGeneratedPointerAdditionLaws`, these fields do not mention
-the derived emitted-literal helpers. Their statements line up with the
-independently checked `Cop.sem_add` reductions in the pinned Rocq audit.
+the derived emitted-literal helpers: their statements are `Cop.sem_add`
+reductions themselves.
 -/
 structure CompCertLp64GeneratedPointerAdditionLaws
     (model : ClightSemantics.Model)

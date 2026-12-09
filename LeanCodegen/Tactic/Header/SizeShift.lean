@@ -41,8 +41,8 @@ The 4 bodies are entries of the lowering table `UIntHeaderClight.definitions` an
 rows of `Source.Header.rowTable`: the `USize` rows from `Tactic.Header.Generate.operations`, the
 `ISize` rows from `Tactic.Header.Generate.signedShiftRows`.
 
-The proofs of the 4 bodies are split into lemmas so that the Rocq import of the rows checks each
-in time. The lemmas are of four kinds, and not all of them are steps of a body:
+The proofs of the 4 bodies are split into lemmas. The lemmas are of four kinds, and not all of
+them are steps of a body:
 * word identities, which do not mention the model: `UIntType.sizeBits_toBitVec`,
   `ISize.shiftRight_word`, and `ISize.signedRem?_sizeBits`, `ISize.amount_toNat`,
   `ISize.toUInt64_shiftLeft` and `ISize.toUInt64_shiftRight` of `Tactic.Header.SignedShift`;
@@ -127,8 +127,7 @@ theorem toInt64_shiftRight (numBits : System.Platform.numBits = 64) (a b : _root
 
 /-- On 64-bit targets `ISize.toInt64` commutes with the shift. The last step is
 `BitVec.signExtend_eq` only: a plain `simp` also rewrites `x <<< y` to `x <<< y.toNat`
-(`BitVec.shiftLeft_eq'`), and the Rocq import does not check that conversion between the two
-`HShiftLeft` instances in time. -/
+(`BitVec.shiftLeft_eq'`), a conversion between the two `HShiftLeft` instances. -/
 theorem toInt64_shiftLeft (numBits : System.Platform.numBits = 64) (a b : _root_.ISize) :
     (ISize.shiftLeft a b).toInt64 = Int64.shiftLeft a.toInt64 b.toInt64 := by
   show (a <<< b).toInt64 = a.toInt64 <<< b.toInt64
@@ -173,7 +172,7 @@ variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
 
 /-- `sizeof(size_t) * 8` in the words: the `unsigned long` `8` times the `int` `8` widened to `long`
 is `64`, through `toNat` (`toNat_toBitVec_bits`, `mod_two_pow_of_lt`), without evaluating `2 ^ 32`
-or `2 ^ 64`, which the Rocq import computes in unary: `rewrite`, not `rw`, whose closing
+or `2 ^ 64`: `rewrite`, not `rw`, whose closing
 `rfl` would decide `8 * 8 % 2 ^ 64 = 64`. -/
 theorem sizeBits_toBitVec :
     (8 : UInt64).toBitVec * (Word32.toLong .signed 8).toBitVec = (64 : UInt64).toBitVec := by
@@ -213,8 +212,7 @@ theorem binary_mod_sizeBits (b : UInt64) (memory : (clightModel program runtime)
 `lean_usize_shift_right` (`UIntHeaderClight.sizeShift`) on the `size_t` words of `a` and `b`, one
 step at a time, as `shift_exec_uint64`: `sizeof(size_t)` by `SizeShift.sizeOf_long`, the amount by
 `binary_mul_sizeBits` and `binary_mod_sizeBits`, the shift by `hv` (the return cast is the
-identity). It replaces `header_computes`, whose whole-body `simp` the Rocq import of
-`computes_sizeShiftLeft` does not check in time. -/
+identity). It replaces the whole-body `simp` of `header_computes`. -/
 theorem sizeShift_exec (distinct : first ≠ second) (operation : Clight.BinaryOperation)
     (a b : USize) (v : UInt64)
     (hv : ∀ memory, (clightModel program runtime).binary operation (Value.long a.toUInt64)
@@ -456,9 +454,9 @@ theorem shiftRight_return_exec (distinctLhsSize : lhs ≠ size) (distinctLhsRhs 
 /-- The run of the body of `lean_isize_shift_right` (`SignedHeaderClight.sizeShiftRight`) on the
 `uint64_t` words of `a b : Int64`, one step at a time: `lhs` is the word of `a` (`lhs_exec`),
 `size` and `rhs` the steps of `amount_exec`, and the shift of `lhs` by `rhs` the word of
-`Int64.shiftRight a b` (`binary_shiftRight_long`, `amount_toNat`, `toUInt64_shiftRight`). It is
-used instead of a whole-body `simp` of `header_size_shift`, whose `decide := true` puts literals
-of `2 ^ 64` into the proof. -/
+`Int64.shiftRight a b` (`binary_shiftRight_long`, `amount_toNat`, `toUInt64_shiftRight`). It
+replaces the whole-body `simp` of `header_size_shift`, whose `decide := true` put literals of
+`2 ^ 64` into the proof. -/
 theorem sizeShiftRight_exec (distinct : first ≠ second) (distinctLhsSize : lhs ≠ size)
     (distinctLhsRhs : lhs ≠ rhs) (a b : Int64) :
     ∀ memory temps, execStmt? (clightModel program runtime)
@@ -479,9 +477,9 @@ theorem sizeShiftRight_exec (distinct : first ≠ second) (distinctLhsSize : lhs
 /-- The run of the body of `lean_isize_shift_left` (`SignedHeaderClight.sizeShiftLeft`) on the
 `uint64_t` words of `a b : Int64`, one step at a time: `size` and `rhs` the steps of
 `amount_exec`, and the shift of `a` by `rhs` the word of `Int64.shiftLeft a b`
-(`binary_shiftLeft_long`, `amount_toNat`, `toUInt64_shiftLeft`). It is used instead of a
-whole-body `simp` of `header_size_shift`, whose `decide := true` puts literals of `2 ^ 64` into
-the proof. -/
+(`binary_shiftLeft_long`, `amount_toNat`, `toUInt64_shiftLeft`). It replaces the whole-body
+`simp` of `header_size_shift`, whose `decide := true` put literals of `2 ^ 64` into the proof
+. -/
 theorem sizeShiftLeft_exec (distinct : first ≠ second) (a b : Int64) :
     ∀ memory temps, execStmt? (clightModel program runtime)
       (parameterValue? (SignedHeaderClight.sizeShiftLeft first second size rhs).parameters

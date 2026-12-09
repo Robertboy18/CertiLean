@@ -81,10 +81,10 @@ scope of its theorems.
 
 ## How far does it get on Init and Std?
 
-We ran `lake exe certify` on every module of Lean 4.35.0's Init and Std, about 16,000 functions. About 1,500 of them
-are certified at level (1). About 1,250 more are at level (1) under a premise about the entry state (e.g., that every
-object's reference count is in the `m_rc` word of its block, or that every once cell is already filled). About 250 are
-at level (3). So, a bit under a tenth of the functions at level (1) with no premise. Much work remains here. Every
+We ran `lake exe certify` on every module of Lean 4.35.0's Init and Std, about 16,000 functions. About 1,600 of them
+are certified at level (1). About 1,750 more are at level (1) under a premise about the entry state (e.g., that every
+object's reference count is in the `m_rc` word of its block, or that every once cell is already filled). About 490 are
+at level (3), about 240 of them `@[extern]` functions whose `lean.h` body is proved to compute the Lean definition. So, a bit under a tenth of the functions at level (1) with no premise. Much work remains here. Every
 function that isn't certified gets a reason in its report, and if certify breaks on a module of yours, please send it
 over :)
 
@@ -114,15 +114,26 @@ terminates with the value of `f a`. `CertiLean.computesEvery` gives the same at 
 and `CertiLean.headline` is the form at the entry check. The compile equation stays a premise for each program, as in
 CompCert's own theorem, and `#print axioms` shows only the three standard ones.
 
+The C text itself can be the starting point too. CertiLean's front end reads the C that Lean prints into CompCert
+C syntax, and at every instance the kernel checks that CompCert4Lean's verified `SimplExpr` turns it into a program
+that compiles as ours does. So `computes` and `headline` also hold for the C program compiled by CompCert's whole C
+compiler (`transf_c_program`), and what's trusted there is the reader and the elaboration, as CompCert's own parser
+and elaborator are, in place of our own lowering for the functions Lean prints. In the forms of `FrontEnd.Emitted`
+the text is the one Lean's emitter prints for the function, and a check that the kernel evaluates says where every
+function of the compiled program comes from: the text, or the runtime helpers and the entry wrapper that the text
+doesn't define. They hold at all 394 programs of the package's instances.
+
 The step in the middle was the hard part: our Clight semantics and CompCert4Lean's have to agree on the programs we
 check (H1, `ClightAgrees`). That's now proved for every checked program (`CertiLean.Lockstep.clightAgrees`): machine
 words and every integer operation, casts and all the operators, the 25 floating-point operations at every bit
 pattern, the composite environment, memory, expressions, statements, calls and the step simulation.
 
-And, well: `computes` holds at 25 worked examples, at all 72 functions and all 61 constants of Lean 4.35's Init and
-Std with scalar arguments and a scalar result that certify proves at level (3), and at 80 functions sampled at random
-from our random test programs. What's not covered yet: functions with object arguments or results, programs that call
-external functions (`malloc` included), and 64-bit results, where the `int` that `main` returns keeps the low 32 bits.
+And, well: `computes` holds at 32 worked examples, at 248 of the 249 functions and constants of Lean 4.35's Init and
+Std that certify proves at level (3) without a `lean.h` row (all with scalar arguments or none; their results are
+scalars, small `Nat`s, which the assembly returns as the low 32 bits of the tagged word, or values of a type with one
+value), and at 80 functions sampled at random from our random test programs. What's not covered yet: object
+arguments and other object results, programs that call external functions (`malloc` included), and 64-bit results,
+where the `int` that `main` returns keeps the low 32 bits.
 [docs/ROADMAP.md](docs/ROADMAP.md) has what's next.
 
 Below Clight, we take CompCert's semantics of x86-64 assembly as what the program means, and neither covers
@@ -174,9 +185,11 @@ the kernel's check on purpose, to test that certify catches them. What the kerne
 
 The library and the CertiLean package are Apache-2.0 (`LICENSE`, `CertiLean/LICENSE`), copyright Robert Joseph
 George. The twelve files under `LeanCodegen/CompCert/V318` that transcribe CompCert's dual-licensed definitions are
-LGPL-3.0-or-later. One file of the package, `CertiLean/CertiLean/ClightAsm.lean`, adapts a proof of CompCert4Lean's
-`Driver/Compiler.lean`, a file under CompCert's INRIA Non-Commercial License Agreement, so it is under that agreement
-too (`LICENSES/LicenseRef-INRIA-NC-CompCert.txt`): educational, research or evaluation use only. Building the CertiLean package needs CompCert4Lean, which isn't part of
+LGPL-3.0-or-later. Two files of the package adapt CompCert4Lean code that is under CompCert's INRIA Non-Commercial
+License Agreement, so they are under that agreement too: `CertiLean/CertiLean/ClightAsm.lean` (a proof of
+`Driver/Compiler.lean`) and `CertiLean/CertiLean/Entry/Switch.lean` (the switch compilation of
+`Prototype/RuntimeHelpers.lean`). That agreement (`LICENSES/LicenseRef-INRIA-NC-CompCert.txt`) allows
+educational, research or evaluation use only. Building the CertiLean package needs CompCert4Lean, which isn't part of
 this repository. Its LICENSE puts its authors' own work under MIT and keeps CompCert's non-commercial terms for
 its `Backend`, `Cfrontend`, `Driver` and `X86` parts, apart from the modules CompCert dual-licenses. Those parts are
 the compiler passes, so that build is also for educational, research or evaluation use only. `NOTICE` lists the files

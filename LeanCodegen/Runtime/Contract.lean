@@ -19,7 +19,7 @@ Simulation/Concrete/Layers.lean):
 
 * `MpzGhost`: the ghost reading `mpzOf` of the runtime's private MPZ objects (the concrete state
   relation leaves their memory unconstrained), and `MpzGhost.Ties`, which ties that reading to
-  the source `.mpz` payloads of `Source.Model.NatRep` (Source/Model.lean). The concrete
+  the source `.mpz` payloads of `Source.Model.NatRep` (Source/Model.lean:140-142). The concrete
   ghost `MpzGhost.ofHeap` ties every heap (`MpzGhost.ofHeap_ties`). `MpzGhost.Framed` is the frame
   law of a ghost: its reading of a block survives a memory change that keeps the block and a store
   of the reference count at offset 0 of the block.
@@ -37,7 +37,7 @@ Simulation/Concrete/Layers.lean):
   (arguments not both tagged words), is deterministic (`NatComparison.rule_det`) and leaves the
   memory unchanged. The registry also holds `lean_unbox` (`unboxEntry`), which the fast path of
   the `Int` orders calls through `lean_scalar_to_int`: a `static inline` function of lean.h:350
-  that the lp64 header declares as an external (Runtime/Header/Basic.lean), with its lean.h
+  that the lp64 header declares as an external (Runtime/Header/Basic.lean:179), with its lean.h
   body `(size_t)o >> 1` on a word as its rule. These are the contracts the comparison and `ofNat`
   routes call.
 * `Contract.layerRegistry`: the contracts of the layer, the registry and `lean_big_size_t_to_int`
@@ -340,7 +340,7 @@ def Entry.external (entry : Entry) : Clight.ExternalFunction :=
 /--
 The comparisons whose slow paths call the runtime, one family over the number domain
 (`domain`) and the relation: `Nat.decEq`, `Nat.decLt`, `Nat.decLe`, `Int.decEq`, `Int.decLt` and
-`Int.decLe`. The name of the type is the one the bridge exports (the retired Rocq route).
+`Int.decLe`.
 -/
 inductive NatComparison
   | eq
@@ -435,7 +435,7 @@ theorem rule_det {c : NatComparison} {ghost : MpzGhost} {arguments : List Value}
 end NatComparison
 
 /-- `size_t lean_unbox(lean_object *)` (lean.h:350), declared as an external by the lp64 header
-(Runtime/Header/Basic.lean): on a word `w` it returns `w >>> 1`, its lean.h body
+(Runtime/Header/Basic.lean:179): on a word `w` it returns `w >>> 1`, its lean.h body
 `(size_t)o >> 1`, and leaves the memory unchanged. -/
 def unboxEntry : Entry where
   spec :=
@@ -628,6 +628,8 @@ theorem prim_inv {c : NatComparison} {va vb result : SourceValue}
         | exact ⟨_, _, ha, hb, rfl, rfl⟩
   | natAdd _ _ _ | natSub _ _ _ | natMul _ _ _ =>
       cases c <;> exact absurd named (by decide)
+  | intArith =>
+      cases c <;> exact absurd named (Source.Model.IntOp.name_ne (by decide +kernel))
   | row call =>
       subst named
       cases c <;> exact absurd (Source.Model.rowCall?_mem call) (by decide +kernel)

@@ -56,7 +56,7 @@ The level-(3) claim is `Header.totalCorrect_of_computes_applyCalleesCheck` (`clo
 its `_tower` form, at the externals `Header.closureAllowed` and the big-number functions that the
 functions call (`closureBignums`). The route takes closures with one argument missing (arity one
 more than the fixed arguments), those that `lean_apply_1` runs; a release of the closure on a
-taken branch is rejected (the route has no runtime layer for the release).
+taken branch is rejected (the release runtime layer is an open question).
 -/
 
 namespace LeanCodegen.Tactic.Codegen.ClosureRoute
@@ -185,9 +185,8 @@ structure Walk where
 word when the kernel reduces the word to a literal and checks the two values equal
 (`Kernel.whnf`, `Kernel.isDefEq`); otherwise `value`. The values of a derivation are computed one
 from another (a cast of the unboxed result of a call of the boxed result of a call, ...), and
-without this form the term of each nests the terms of all before it: on the goal
-`Bool.eq_false_or_eq_true` the reduction of the condition of the receiver's branch stops at the
-default `maxRecDepth`. -/
+without this form the term of each nests the terms of all before it: on goal 4 the reduction of the
+condition of the receiver's branch stopped at the default `maxRecDepth`. -/
 def literalOf (value : Expr) : MetaM Expr := do
   if value.hasFVar || value.hasMVar then return value
   let env ← getEnv
@@ -1124,8 +1123,8 @@ partial def ownedFrom (owned : Owned) (state : State) (var : Expr)
         return (mkAppN partialE #[hargs, owned.inside, rest], w)
       throwError "a call of the external function {text} in a closure derivation, whose rules take \
         the external calls lean_inc_ref, lean_inc, lean_apply_1, lean_alloc_closure and \
-        lean_closure_set (a release of the closure needs the release runtime layer, which these \
-        rules do not cover)"
+        lean_closure_set (a release of the closure needs the release runtime layer, an open \
+        question)"
     | some (.function (.internal callee)) =>
       let some result := result? | throwError "a call of {text} without a result"
       let resultE := resultOptionE.getArg! 1
@@ -1477,8 +1476,8 @@ def certifyClosure (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluati
     name := f, index, function, identifier, input := inputE, signature
     computes := computesName f }
   -- The `Computes` theorem of the root, derived under the recursion limit `recordingRecDepth`:
-  -- under the default limit the derivation of the goal `Bool.eq_false_or_eq_true` stops with
-  -- 'maximum recursion depth has been reached'.
+  -- under the default limit the derivation of goal 4 (`Bool.eq_false_or_eq_true`, toolchain list)
+  -- stops with 'maximum recursion depth has been reached'.
   let computesAttempt : TermElabM (Except String (Expr × KernelCost)) := do
     tryCatchRuntimeEx (withOptions (maxRecDepth.set · recordingRecDepth) do
       let (proof, w) ← rootComputes walk runtime shape function functionE arguments

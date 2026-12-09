@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import LeanCodegen.EndToEnd.Closing.Module
 import LeanCodegen.Simulation.Concrete.Body.CountedValidate
 import LeanCodegen.Simulation.Concrete.Heap.HeaderCalls
+import LeanCodegen.Runtime.ClosureApplication.Shared
 
 /-!
 # The counted route of the closing theorem
@@ -27,6 +28,11 @@ further premise on the caller's memory that `EntryCountedCallRun` states.
   in `clightModel program (dispatcher program)`: a `ClightCallRun` from every caller whose memory
   has, besides `AllocationStateRelation`, `CountsReady headroom` (every heap object has a count
   word `m_rc` that encodes its count, has room for `headroom` more increments, and is writable).
+* `EntryCountedRefinesWith program function declaration code headroom globals applyClosure`:
+  `EntryCountedRefines … globals` in the model whose closure applications are `applyClosure`
+  (`Primitives.withApplyClosure`). `EntryCountedRefines` is its instance at the closure
+  applications of `Source.Model.prims`, which relate nothing; at
+  `Runtime.saturatingApplyClosure call` the saturating applications of `lean_apply_n` have runs.
 * `Closing.Input.CalleeEntryReady.entryCountedRefines` and its forms
   `CalleeReady.entryCountedRefines` and `LineCalleeReady.entryCountedRefines`: a body that is
   `CalleeBodyReadyAt … counted` over the generated callee of the declaration, for either value of
@@ -86,6 +92,37 @@ open LeanCodegen.EmitC.Simulation
 open LeanCodegen.EmitC.RuntimeRefinement
 
 /--
+`EntryCountedRefinesWith program function declaration code headroom globals applyClosure`:
+`EntryCountedRefines program function declaration code headroom globals` in the model of the
+top-half primitives with the partial applications at the arities `globals` and the closure
+applications `applyClosure` (`(Source.Model.prims.withPartialApply globals).withApplyClosure
+applyClosure`): every terminating run of `code` in that model, entered with arguments of the
+parameter types of `declaration` bound in the frame `Source.Model.enter state`, to `result` in
+`bodyState`, is an `EntryCountedCallRun` of `function` in `clightModel program (dispatcher
+program)`, at the projection identifiers `dispatcherIds` and `headroom`, from `state` to
+`Source.Model.leave state bodyState` with `result`. At `Runtime.saturatingApplyClosure call` the
+saturating closure applications of `lean_apply_n` have runs that call `call`.
+-/
+def EntryCountedRefinesWith (program : CheckedProgram) (function : Clight.Function)
+    (declaration : Decl .impure) (code : Code .impure) (headroom : Nat) (globals : GlobalInfo)
+    (applyClosure :
+      LeanCodegen.Runtime.Value → List LeanCodegen.Runtime.Value → LeanCodegen.Runtime.State →
+        LeanCodegen.Runtime.State → LeanCodegen.Runtime.Value → Prop) : Prop :=
+  ∀ arguments state entryState result bodyState,
+    ParametersTyped declaration.params.toList arguments →
+    bindParams
+        (LeanCodegen.Runtime.model
+          ((Source.Model.prims.withPartialApply globals).withApplyClosure applyClosure))
+        declaration.params.toList arguments (Source.Model.enter state) = some entryState →
+    Exec
+        (LeanCodegen.Runtime.model
+          ((Source.Model.prims.withPartialApply globals).withApplyClosure applyClosure))
+        .empty entryState code (.returned result bodyState) →
+    EntryCountedCallRun program (dispatcher program) dispatcherIds function
+      (GeneratedValueType · declaration.type) headroom arguments state
+      (Source.Model.leave state bodyState) result
+
+/--
 `EntryCountedRefines program function declaration code headroom globals`: the Clight function
 `function` of the checked program `program` refines the impure LCNF body `code` of the
 declaration `declaration` from every caller whose memory has the counts of the source state with
@@ -102,21 +139,15 @@ projection identifiers `dispatcherIds` and `headroom`, from `state` to
 type of `declaration`: a `ClightCallRun` from every caller memory with `CountsReady headroom`
 (every heap object has a count word `m_rc` that encodes its count, has room for `headroom` more
 increments, and is a writable `int32`).
+
+It is `EntryCountedRefinesWith` at the closure applications of `Source.Model.prims`, which relate
+nothing: a body whose runs must pass a closure application meets it vacuously.
 -/
 def EntryCountedRefines (program : CheckedProgram) (function : Clight.Function)
     (declaration : Decl .impure) (code : Code .impure) (headroom : Nat)
     (globals : GlobalInfo := GlobalInfo.ofDecls [declaration]) : Prop :=
-  ∀ arguments state entryState result bodyState,
-    ParametersTyped declaration.params.toList arguments →
-    bindParams
-        (LeanCodegen.Runtime.model (Source.Model.prims.withPartialApply globals))
-        declaration.params.toList arguments (Source.Model.enter state) = some entryState →
-    Exec
-        (LeanCodegen.Runtime.model (Source.Model.prims.withPartialApply globals))
-        .empty entryState code (.returned result bodyState) →
-    EntryCountedCallRun program (dispatcher program) dispatcherIds function
-      (GeneratedValueType · declaration.type) headroom arguments state
-      (Source.Model.leave state bodyState) result
+  EntryCountedRefinesWith program function declaration code headroom globals
+    Source.Model.prims.applyClosure
 
 /-- The declarations of the definitions of `evaluation` at the positions `positions`, in their
 order; a position past the last definition gives none. The counted route states

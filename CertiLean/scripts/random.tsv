@@ -1,7 +1,7 @@
 # The declared list: a seeded sample of LeanCodegen's random corpus, the random typed programs
-# that its `audit/corpus/generate.py` writes into `LeanCodegenTest.Corpus.Random` (seed 8) and
+# that its generator writes into `LeanCodegenTest.Corpus.Random` (seed 8) and
 # `LeanCodegenTest.Corpus.RandomSeed9` to `RandomSeed16` (seeds 9 to 16). LeanCodegen's corpus run
-# (`audit/corpus/out`) gives 490 of their functions a level-3 scope with scalar inputs (at least
+# (`lake exe certify --json` on these modules) gives 490 of their functions a level-3 scope with scalar inputs (at least
 # one) and a scalar output; the 80 rows below are `random.Random(1).sample(rows, 80)` of these 490
 # rows sorted, drawn before any run, and none is replaced by another: first its first 20 draws (the
 # rows of `random.Random(1).sample(rows, 20)`), then the other 60, each part sorted, so the first

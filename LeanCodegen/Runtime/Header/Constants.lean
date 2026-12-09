@@ -9,7 +9,7 @@ Authors: Robert Joseph George
 
 This file is generated from `lean.h`
 (sha256 `eb951e1171d39b828e7ad60aed0b90759598b678bfe58cf85c65a1559c021bf9`).
-Do not edit it: regenerate it after a toolchain change.
+Do not edit it: regenerate after a toolchain change.
 
 `LeanHeader.constants` holds the values of `lean.h` compiled for x86-64 LP64: the macros
 (`#define`, by line), the bit positions of the header bit-fields `m_cs_sz`, `m_other` and

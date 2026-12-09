@@ -207,6 +207,8 @@ theorem Prim.rowCall?
   | uintOfBitVec kindNamed =>
       exact absurd (Source.rowOf?_mem named) (Source.Model.ofBitVecNames_facts _
         (Source.ScalarKind.ofBitVecName_mem kindNamed)).2.2.1
+  | intArith =>
+      exact absurd (Source.rowOf?_mem named) (Source.Model.IntOp.facts ‹Source.Model.IntOp›).2.2.1
   | _ =>
       -- the step's name is in `externNames` (by its index, as in
       -- `Source.Model.Prim.of_rowCall?`), so it has no header row: no `decide` of `Name` equality

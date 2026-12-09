@@ -119,8 +119,18 @@ Each item is assumed, not proved, by the results above.
   each module names the file it follows (`NOTICE`). It is not imported from Rocq. On the way to assembly it is no
   longer trusted for the programs the CertiLean package covers: H1 (`CertiLean.Lockstep.clightAgrees`) proves that,
   on every checked program, it runs as CompCert4Lean's Clight does. The library's own theorems still stop at it.
-- **The lowering to Clight.** `ToClight` stands in for CompCert's front end, and every Lean theorem is about its
-  output, so the claim that this program is what the C text means is trusted.
+- **The lowering to Clight.** `ToClight` stands in for CompCert's front end, and every theorem of the library is
+  about its output, so the claim that this program is what the C text means is trusted there. The CertiLean package
+  also has forms of `headline` and `computes` that start from the C text instead (`CertiLean/CertiLean/FrontEnd`):
+  their compile premise is CompCert's whole compiler from CompCert C, `transf_c_program`, on the program `p` that
+  CertiLean's reader and elaboration give from the text, and at every instance the kernel checks that the reader reads
+  the printed text back and that CompCert4Lean's `SimplExpr` makes from `p` a program that compiles as ours does. For
+  those forms the trusted steps from the C text are the reader and the elaboration, as CompCert's own parser and
+  elaborator are trusted; `ToClight` stays trusted for what the printed functions do not define: the `lean.h` helpers
+  and their adapted bodies, the entry wrapper, external declarations, globals and types. In the forms of
+  `FrontEnd.Emitted` the text is the one Lean's emitter prints for the recording, and a check that the kernel
+  evaluates (`covered`) says that every function the reading defines has its own definition in the Clight program
+  and that every other internal function of that program is one the text does not define.
 - **Lean's compiler and its emitter, as they run.** The impure LCNF that Lean's compiler stores is taken as it is.
   The theorems are about `Direct`'s text, and the build compares it with the real `emitCForDecls` (`bridgeCheck`,
   `LeanCodegen/Tactic/Codegen/Bridge.lean`), so the comparison runs as compiled code, outside the kernel.

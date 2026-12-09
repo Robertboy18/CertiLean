@@ -32,7 +32,8 @@ every result relation:
   of an unboxed scalar literal, whose target step assigns the destination local, whose block holds
   no heap object: `CountsReady.assignLocation`), and `countedScalarSwitchRecursive` (a `cases` on a
   `uint8_t` local by the general switch route, whose dispatch enters the selected alternative at the
-  same world, memory and source state);
+  same world, memory and source state), and `countedScalarIfRecursive` (an optimized two-arm
+  scalar `cases` lowered to a Clight `if`, `scalarIfSimulation`, likewise);
 * `countedReturnRecursive`: `return x` at headroom `headroom` and every final headroom below it.
   The return frees only the blocks of the callee's locals, and no heap object lies in one of them
   (`CountsReady.freeLocals`);
@@ -985,6 +986,64 @@ theorem countedScalarSwitchRecursive
           arms alternative membership armContinuation armReturn reservedValid rootAvoids
             rootBelow localsUnreserved armLocated counts holds sourceTyped rootExtension
             rootFrame armExecution)
+
+/--
+`LocatedRecursiveWith.scalarIf` (`Cases/If.lean`) for the counted simulations, at every result
+relation `resultRelation`: a `cases` block on a discriminant of LCNF type `UInt8` whose alternatives
+the emitter lowers to a C `if` (`caseAlternativesUseSwitch alternatives = false`) has a counted
+simulation at `headroom` and `fact` when every arm emits no nested join point and has one at the
+same headroom, fact and continuations (`scalarIfSimulation`). The dispatch enters the selected arm
+at the same world, memory and source state, so `CountsReady headroom` and `fact` carry over.
+-/
+theorem countedScalarIfRecursive
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {typeName : Name}
+    {resultType : Expr}
+    {discriminant : FVarId}
+    {alternatives : List (Alt .impure)}
+    {headroom : Nat}
+    {fact : Runtime.State → Prop}
+    (compatibility :
+      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
+    (discriminantType :
+      directContext.localType discriminant = some ImpureType.uint8)
+    (route : caseAlternativesUseSwitch alternatives = false)
+    (armsJoins :
+      ∀ alt ∈ alternatives,
+        Direct.emitJoinPoints directContext alt.getCode = .ok [])
+    (armsRecursive :
+      ∀ alt ∈ alternatives,
+        CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
+          lowered functionContinuation executionContinuation targetLocals rootAllocation reserved
+          rootMemory sourceJoins sourceResult resultRelation headroom fact alt.getCode) :
+    CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
+      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+      sourceJoins sourceResult resultRelation headroom fact
+      (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) := by
+  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
+    targetMemory sourceState located counts holds sourceTyped rootExtension rootFrame execution
+  obtain ⟨_, _, _, shape⟩ := OptimizedIfAlternatives.of_route route
+  exact scalarIfSimulation shape compatibility discriminantType armsJoins located sourceTyped
+    execution fun alt mem _ armLocated armExecution =>
+      armsRecursive alt mem reservedValid rootAvoids rootBelow localsUnreserved armLocated
+        counts holds sourceTyped rootExtension rootFrame armExecution
 
 end LocatedEntryRelation
 

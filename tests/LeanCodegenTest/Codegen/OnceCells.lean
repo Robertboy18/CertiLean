@@ -31,8 +31,8 @@ functions compiled in its own module:
 A read whose cell is not in the table stays refused: the validator's node `once i` is `false` at
 a module with no target `i`, and at a target of another closed term, for every module, callee and
 `let` (the two `example`s below). `Signal22.toInt32` is `Std.Async.Signal.toInt32` with its 22
-signals: its recording has more than `Once.maxDeclarations` declarations, so the table of the
-once route is empty and certify rejects it with no claim.
+signals: its recording, which holds its 22 closed terms, is within `Once.maxDeclarations`, and
+`Signal22.toInt32.codegen.refines` is the claim at the 22 once reads of its body.
 -/
 
 namespace OnceCells
@@ -95,19 +95,15 @@ certify_codegen OnceCells.boolToInt
 set_option maxHeartbeats 400000 in
 certify_codegen OnceCells.Signal.toInt32
 
--- `Signal22.toInt32` has a recording of more than `Once.maxDeclarations` declarations: certify
--- rejects it (its message is an error) and states no claim.
-#guard_msgs (drop warning, drop error) in
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+set_option maxHeartbeats 1000000 in
 certify_codegen OnceCells.Signal22.toInt32
-
-open Lean in
-run_meta do
-  if (← getEnv).contains `OnceCells.Signal22.toInt32.codegen.refines then
-    throwError "certify stated a claim at the 22 once reads of OnceCells.Signal22.toInt32"
 
 #check @OnceCells.boolToInt.codegen.cells
 #check @OnceCells.boolToInt.codegen.refines
 #check @OnceCells.Signal.toInt32.codegen.refines
+#check @OnceCells.Signal22.toInt32.codegen.refines
 
 open Lean
 open Lean.Compiler.LCNF

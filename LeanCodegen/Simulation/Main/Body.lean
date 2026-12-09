@@ -1420,14 +1420,14 @@ theorem InitializationPrefixLoweringData.afterFinalizeTaskManager_variables_eq
       moduleVariables
     _ = data.afterDeclaration.variables :=
       setupVariables
-    _ = (data.resultIdentifier,
-          GeneratedMain.objectPointerType context) ::
+    _ = ToClight.addVariable (data.resultIdentifier,
+          GeneratedMain.objectPointerType context)
         certificate.parameterState.variables :=
       declarationVariables
     _ = [
         (data.resultIdentifier,
           GeneratedMain.objectPointerType context)
-      ] := by rw [certificate_parameterState_variables_eq certificate]
+      ] := by rw [certificate_parameterState_variables_eq certificate]; rfl
 
 /--
 Automatic-variable layout recovered from the complete generated-main
@@ -1596,10 +1596,10 @@ theorem GeneratedMainVariableLoweringData.nonempty
         successReturnVariables
       _ = afterReturnDeclaration.variables :=
         successDecrementVariables
-      _ = (returnIdentifier, EntryAdapter.signedIntType) ::
+      _ = ToClight.addVariable (returnIdentifier, EntryAdapter.signedIntType)
           data.returnResult.conditionState.variables :=
         returnVariables
-      _ = (returnIdentifier, EntryAdapter.signedIntType) ::
+      _ = ToClight.addVariable (returnIdentifier, EntryAdapter.signedIntType)
           data.afterFinalizeTaskManager.variables := by
         rw [conditionVariables]
       _ = [
@@ -1608,6 +1608,8 @@ theorem GeneratedMainVariableLoweringData.nonempty
             GeneratedMain.objectPointerType context)
         ] := by
         rw [data.afterFinalizeTaskManager_variables_eq]
+        exact ToClight.addVariable_of_not_mem fun member => by
+          cases congrArg Prod.snd (List.mem_singleton.mp member)
   have functionVariables :
       occurrence.loweredFunction.function.variables = [
         (data.resultIdentifier,

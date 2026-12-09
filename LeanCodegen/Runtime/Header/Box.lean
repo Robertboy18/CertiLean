@@ -16,9 +16,9 @@ runtime-header definitions used by a successful module initializer:
 * `lean_box`
 * `lean_io_result_mk_ok`
 
-The definitions below follow the output of CompCert 3.18's frontend and
-retain the redundant cast in `lean_box`, the left/right sequence association
-in `lean_io_result_mk_ok`, and every generated temporary.
+The definitions below follow CompCert 3.18's `clightgen` output: they retain the redundant cast in
+`lean_box`, the left/right sequence association in `lean_io_result_mk_ok`, and every generated
+temporary.
 -/
 
 namespace LeanCodegen.EmitC.InitializationHeaderClight

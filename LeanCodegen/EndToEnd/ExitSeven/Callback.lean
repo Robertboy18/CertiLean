@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import LeanCodegen.EndToEnd.ExitSeven.Prefix
-import LeanCodegen.EndToEnd.ExitSevenRocq
+import LeanCodegen.EndToEnd.ExitSeven.Certificate
 
 /-!
 # ExitSeven's `run_main` callback
@@ -607,6 +607,25 @@ theorem runMain_run (argc argv : Value) {memory : Memory.State} {globalBlock : B
     preservation leanPreservation leanInvariant invariant entryPreservation declarations
     argc_ne_argv
   clight_steps [entry, body, leanCall, leanExecution, returnCast, freed]
+
+/-- A member of a list with distinct keys is what `List.lookup` finds under its key. -/
+theorem lookup_eq_of_mem {definitions : List (Clight.Ident × Clight.GlobDef)}
+    {name : Clight.Ident} {definition : Clight.GlobDef}
+    (nodup : (definitions.map Prod.fst).Nodup) (member : (name, definition) ∈ definitions) :
+    definitions.lookup name = some definition := by
+  induction definitions with
+  | nil => cases member
+  | cons head tail ih =>
+      obtain ⟨key, value⟩ := head
+      rw [List.map_cons, List.nodup_cons] at nodup
+      rcases List.mem_cons.mp member with head_eq | tail_mem
+      · cases head_eq
+        exact List.lookup_cons_self
+      · have name_ne : name ≠ key := by
+          rintro rfl
+          exact nodup.1 (List.mem_map.mpr ⟨_, tail_mem, rfl⟩)
+        rw [List.lookup_cons, show (name == key) = false by simpa using name_ne]
+        exact ih nodup.2 tail_mem
 
 /-- The selected `run_main` occurrence of `adapter` is named `run_main`. -/
 theorem runMainOccurrence_identifier :

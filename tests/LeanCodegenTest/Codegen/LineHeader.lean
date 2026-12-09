@@ -19,9 +19,10 @@ bodies the lowered C file takes from `UIntHeaderClight.definitions` (`lineHeader
 `Header.callsRefine_rows`.
 
 `eqSome` and `eq64Some` box the result of a call of `lean_uint32_dec_eq`, resp.
-`lean_uint64_dec_eq`, into an `Option Bool`; both are certified. `addSome` calls `Nat.add`, an
-modeled extern without a row of the header table: the validator has no call target for it and
-rejects the body in G before the kernel evaluation.
+`lean_uint64_dec_eq`, into an `Option Bool`; both are certified. `addSome` calls `Nat.add`, a
+modeled extern without a row of the header table: the line route has no call target for it, and the
+contract route certifies it with the lowered `lean_nat_add` as its call target
+(`EndToEnd.NatArithCallRefines`).
 
 On the module route (`Module.certify`) the header functions are call targets after the members:
 `zeroWide`, whose body calls `zeroWide._redArg`, whose body calls `lean_uint64_dec_eq`, is
@@ -66,24 +67,17 @@ certify_codegen eq64Some
 example : eq64Some.codegen.links.map Prod.fst = [``UInt64.decEq] := rfl
 
 /-- The sum of two natural numbers, as an `Option`: a call of `Nat.add`, which has no row of the
-header table. -/
+header table, and the allocation of `some`. -/
 def addSome (x y : Nat) : Option Nat := some (x + y)
 
-/--
-error: certify_codegen: G (residual): callee: the body validator leaves 1 hole in the body of
-LeanCodegen.Tactic.LineHeaderTests.addSome (witness hole, without node checks): let _x.3 :=
-Nat.add x.1 y.2; the search has no case for this node, and the search with node checks leaves a
-hole at it or above it, so certify stops before the kernel evaluation
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certify_codegen addSome
 
-/-- A rejection adds nothing. -/
-example : True := by
-  run_tac do
-    if (← Lean.getEnv).contains (`LeanCodegen.Tactic.LineHeaderTests.addSome ++ `codegen.refines)
-    then throwError "addSome.codegen.refines was added"
-  trivial
+/-- The claim of `addSome` is the contract claim with the Nat arithmetic contracts. -/
+example : LeanCodegen.EndToEnd.NatArithCallRefines addSome.codegen.program
+    addSome.codegen.function addSome.codegen.declaration addSome.codegen.code :=
+  addSome.codegen.refines
 
 /-- `65536` when a `UInt64` is zero and `1` otherwise, with an unused `Option` parameter: the
 compiler moves the body into `zeroWide._redArg`, a call of `lean_uint64_dec_eq`, and the body of

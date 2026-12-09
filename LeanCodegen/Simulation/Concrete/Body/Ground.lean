@@ -25,11 +25,16 @@ globals (`CalleeBodyReadyAt.framedLocatedRecursive`) takes `Placed` at its root.
   identifier names a block of `Global.ofProgram input` that is in `reserved`, the address of the
   name is allocated in `allocation`, and the block holds, readable as a 64-bit word at offset 0,
   the pointer to offset 0 of the block that `allocation` maps the address to.
-* `GroundStatics.Placed.transport`: `Placed` passes to an allocation that extends `allocation`
-  and to a memory that preserves the `reserved` blocks of `memory`, as every framed call step
-  provides (`Memory.State.PreservesReservedBlocks`).
 * `GroundStatics.Placed.mono`: `Placed` passes to a larger reserved set.
-* `GroundStatics.placed_nil`: the empty table is placed in every memory.
+* `StaticValues`: a table of globals with a source value per name, a tagged scalar or a heap
+  address; `StaticValues.Placed`: the global of each entry holds a word related to the value of
+  its name (`BlockAllocation.ValueRelation`); `StaticValues.Placed.transport`: `Placed` passes to
+  an allocation that extends `allocation` and to a memory that preserves the `reserved` blocks of
+  `memory`, as every framed call step provides (`Memory.State.PreservesReservedBlocks`);
+  `StaticValues.placed_nil`: the empty table is placed in every memory;
+  `StaticValues.stored`: the stored values that `Primitives.withWarmCells` reads.
+  `GroundStatics.placed_iff`: `GroundStatics.Placed` is `StaticValues.Placed` at the heap values
+  of the addresses (`GroundStatics.values`).
 * `GroundStatics.placed_identityAllocation`: if each pointer block holds a pointer to offset 0 of
   a valid block, given as a function of the name, the table is placed in `memory` by
   `BlockAllocation.identity memory`, which maps the source address `n` to the block `n + 1`,
@@ -71,8 +76,7 @@ of each name of the table, and no address for any other name.
 `GroundStatics.withGroundStatics_read`: under `Primitives.withGroundStatics statics.staticAddress`,
 the call of a name of the table with no arguments, at a state whose heap holds an uncounted
 object at the address of the name, returns that address and leaves the state unchanged.
-`GroundStatics.withGroundStatics_call`: every call of a name of the table under these primitives
-is such a read.
+`Primitives.withWarmCells_call_eq` (`StaticValues.stored`) states the read for the claims.
 
 ## The guard
 
@@ -144,21 +148,6 @@ def Placed (input : Clight.ProgramInput) (statics : GroundStatics) (reserved : B
       memory.load .int64 block 0 =
         some (.pointer (allocation.embedding.toBlock (statics.address entry.1)) (Offset.ofInt 0))
 
-/-- `Placed` passes to an allocation that extends `allocation` and to a memory that preserves the
-`reserved` blocks of `memory`. -/
-theorem Placed.transport {input : Clight.ProgramInput} {statics : GroundStatics}
-    {reserved : Block → Prop} {allocation laterAllocation : BlockAllocation}
-    {memory laterMemory : Memory.State}
-    (placed : statics.Placed input reserved allocation memory)
-    (extends_ : allocation.Extends laterAllocation)
-    (preserves : memory.PreservesReservedBlocks reserved laterMemory) :
-    statics.Placed input reserved laterAllocation laterMemory := by
-  intro entry member
-  obtain ⟨block, symbol, reservedBlock, allocated, load⟩ := placed entry member
-  refine ⟨block, symbol, reservedBlock, Nat.lt_of_lt_of_le allocated extends_.sourceBound, ?_⟩
-  rw [← (preserves.agrees block reservedBlock).load .int64 0, load,
-    extends_.toBlock_eq allocated]
-
 /-- `Placed` passes to a larger reserved set. -/
 theorem Placed.mono {input : Clight.ProgramInput} {statics : GroundStatics}
     {reserved larger : Block → Prop} {allocation : BlockAllocation} {memory : Memory.State}
@@ -169,12 +158,107 @@ theorem Placed.mono {input : Clight.ProgramInput} {statics : GroundStatics}
   obtain ⟨block, symbol, reservedBlock, allocated, load⟩ := placed entry member
   exact ⟨block, symbol, subset block reservedBlock, allocated, load⟩
 
+end GroundStatics
+
+/--
+A table of statics with a source value per name: pairs of the name of a declaration with no
+parameter and the identifier of its `lean_object *` global (`pointers`), and the source value that
+stands for the value of each name (`value`). The global of an ordinary declaration of the unit at
+the IR type `tobject` holds what the module initializer stores, a boxed scalar (`lean_box n`) or a
+heap pointer; `StaticValues.Placed` places either. `GroundStatics.values` is the table of a
+`GroundStatics` with the heap values of its addresses.
+-/
+structure StaticValues where
+  pointers : List (Name × Clight.Ident)
+  value : Name → SourceValue
+
+namespace StaticValues
+
+/--
+`statics` is placed in `memory`: for every entry `(name, identifier)`, the identifier names a block
+of `Global.ofProgram input` that is in `reserved`, the value of `name` is an object value, a tagged
+scalar or a heap address (`Value.IsObject`), and the block holds, readable as a 64-bit word at
+offset 0, a word that `allocation` relates to that value (`BlockAllocation.ValueRelation`): the
+tagged word `2 n + 1` of a scalar `n` below `2 ^ 63`, or the pointer to offset 0 of the block that
+`allocation` maps an allocated address to.
+-/
+def Placed (input : Clight.ProgramInput) (statics : StaticValues) (reserved : Block → Prop)
+    (allocation : BlockAllocation) (memory : Memory.State) : Prop :=
+  ∀ entry ∈ statics.pointers, ∃ block word,
+    (Global.ofProgram input).findSymbol entry.2 = some block ∧ reserved block ∧
+      (statics.value entry.1).IsObject ∧ memory.load .int64 block 0 = some word ∧
+      allocation.ValueRelation (statics.value entry.1) word
+
+/-- `Placed` passes to an allocation that extends `allocation` and to a memory that preserves the
+`reserved` blocks of `memory`. -/
+theorem Placed.transport {input : Clight.ProgramInput} {statics : StaticValues}
+    {reserved : Block → Prop} {allocation laterAllocation : BlockAllocation}
+    {memory laterMemory : Memory.State}
+    (placed : statics.Placed input reserved allocation memory)
+    (extends_ : allocation.Extends laterAllocation)
+    (preserves : memory.PreservesReservedBlocks reserved laterMemory) :
+    statics.Placed input reserved laterAllocation laterMemory := by
+  intro entry member
+  obtain ⟨block, word, symbol, reservedBlock, object, load, related⟩ := placed entry member
+  refine ⟨block, word, symbol, reservedBlock, object, ?_, related.transport extends_⟩
+  rw [← (preserves.agrees block reservedBlock).load .int64 0, load]
+
 /-- The table with no entries is placed in every memory. -/
-theorem placed_nil (input : Clight.ProgramInput) (address : Name → SourceAddress)
+theorem placed_nil (input : Clight.ProgramInput) (value : Name → SourceValue)
     (reserved : Block → Prop) (allocation : BlockAllocation) (memory : Memory.State) :
-    (GroundStatics.mk [] address).Placed input reserved allocation memory := by
+    (StaticValues.mk [] value).Placed input reserved allocation memory := by
   intro entry member
   cases member
+
+/-- The stored values of `statics`, the argument of `Primitives.withWarmCells`: the value of the
+name of every entry, and none for the other names. -/
+def stored (statics : StaticValues) (name : Name) : Option SourceValue :=
+  if statics.pointers.any (·.1 == name) then some (statics.value name) else none
+
+/-- The name of an entry has its stored value. -/
+theorem stored_of_mem {statics : StaticValues} {name : Name} {identifier : Clight.Ident}
+    (member : (name, identifier) ∈ statics.pointers) :
+    statics.stored name = some (statics.value name) := by
+  have found : statics.pointers.any (·.1 == name) = true :=
+    List.any_eq_true.mpr ⟨_, member, beq_self_eq_true name⟩
+  simp only [stored, found, ↓reduceIte]
+
+/-- A name with a stored value is the name of an entry. -/
+theorem exists_mem_of_stored {statics : StaticValues} {name : Name}
+    (found : (statics.stored name).isSome = true) :
+    ∃ identifier, (name, identifier) ∈ statics.pointers := by
+  unfold stored at found
+  split at found
+  · rename_i any
+    obtain ⟨⟨other, identifier⟩, member, same⟩ := List.any_eq_true.mp any
+    have : other = name := beq_iff_eq.mp same
+    subst this
+    exact ⟨identifier, member⟩
+  · cases found
+
+end StaticValues
+
+namespace GroundStatics
+
+/-- The table of `statics` with the heap value `.heap (statics.address name)` of every name. -/
+def values (statics : GroundStatics) : StaticValues :=
+  ⟨statics.pointers, fun name => .heap (statics.address name)⟩
+
+/-- `Placed` is `StaticValues.Placed` at the heap values of the addresses (`values`): a word
+related to `.heap address` is the pointer to offset 0 of the block of the allocated `address`. -/
+theorem placed_iff {input : Clight.ProgramInput} {statics : GroundStatics}
+    {reserved : Block → Prop} {allocation : BlockAllocation} {memory : Memory.State} :
+    statics.Placed input reserved allocation memory ↔
+      statics.values.Placed input reserved allocation memory := by
+  constructor
+  · intro placed entry member
+    obtain ⟨block, symbol, reservedBlock, allocated, load⟩ := placed entry member
+    exact ⟨block, _, symbol, reservedBlock, trivial, load,
+      EmbeddedValueRelation.heap_iff.mpr ⟨allocated, rfl⟩⟩
+  · intro placed entry member
+    obtain ⟨block, word, symbol, reservedBlock, -, load, related⟩ := placed entry member
+    obtain ⟨allocated, rfl⟩ := EmbeddedValueRelation.heap_iff.mp related
+    exact ⟨block, symbol, reservedBlock, allocated, load⟩
 
 end GroundStatics
 
@@ -360,28 +444,6 @@ theorem withGroundStatics_read (primitives : LeanCodegen.Runtime.Primitives)
   simp only [LeanCodegen.Runtime.Primitives.withGroundStatics, static, Option.isSome_some,
     ↓reduceIte]
   exact .read static lookup uncounted
-
-/--
-Under `Primitives.withGroundStatics statics.staticAddress`, for every primitives, every call of the
-name of an entry of `statics` is the read of its static: it has no arguments, leaves the state
-unchanged and returns the address of the name, at which the heap holds an uncounted object.
--/
-theorem withGroundStatics_call {primitives : LeanCodegen.Runtime.Primitives}
-    {statics : GroundStatics} {name : Name} {identifier : Clight.Ident}
-    (member : (name, identifier) ∈ statics.pointers) {arguments : List LeanCodegen.Runtime.Value}
-    {state state' : LeanCodegen.Runtime.State} {result : LeanCodegen.Runtime.Value}
-    (call : (primitives.withGroundStatics statics.staticAddress).call name arguments state state'
-      result) :
-    arguments = [] ∧ state' = state ∧ result = .heap (statics.address name) ∧
-      ∃ object, state.heap (statics.address name) = some object ∧
-        object.header.references = .uncounted := by
-  have static := staticAddress_of_mem member
-  simp only [LeanCodegen.Runtime.Primitives.withGroundStatics, static, Option.isSome_some,
-    ↓reduceIte] at call
-  obtain ⟨rfl, rfl, address, object, static', rfl, lookup, uncounted⟩ := call.uncounted
-  rw [static] at static'
-  cases static'
-  exact ⟨rfl, rfl, rfl, object, lookup, uncounted⟩
 
 end GroundStatics
 

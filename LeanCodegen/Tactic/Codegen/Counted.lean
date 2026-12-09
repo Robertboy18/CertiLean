@@ -63,8 +63,10 @@ the same premise. When the members partially apply definitions of the C file tha
 `Closing.moduleEntryCountedRefinesWith_linked` (with no links when the bodies call no header row).
 
 At the inline-closure header (`Context.header`), for a module whose bodies project or unbox objects
-(`Module.projects`), whose facts `BodyProfile.dispatcher` lacks, the inputs of `f` and of the
-members are evaluated with that header, the bodies are certified under the profile
+(`Module.projects`), whose facts `BodyProfile.dispatcher` lacks, the module of a body of the line
+route that calls no other definition of the C file is the declaration alone (`Module.members?` at
+`alone`), as for `ForInStep.value` (`let x := oproj[0] s; inc x; ret x`); the inputs of `f` and of
+the members are evaluated with that header, the bodies are certified under the profile
 `BodyProfile.header` over the generated callees `Closing.Input.LineCalleeReady.callee` at
 `Closing.Input.headerProgram` and `Closing.Input.headerRuntime`, the function map is
 `Closing.moduleLinkedFunctions` (with no links when the bodies call no header row), and
@@ -85,7 +87,9 @@ the memory at the entry), as the report states it. -/
 def premise : String :=
   "CountsReady 0 at the entry: for every object of the source heap, of any kind, the m_rc word at \
     byte 0 of its block encodes its count, a stuck count (RefCount.stuck) by a word of the drop \
-    band, and the word is a writable int32 location; no room for increments is asked"
+    band, and the word is a writable int32 location; no room for increments is asked. The claim \
+    is about one thread: the semantics has no interleaving, so updates of a shared count by other \
+    threads are not modeled"
 
 /-- The data of the route for `f`. The constants `input`, `ready`, `program`, `function`,
 `declaration` and `code` under `f.codegen` exist, and `ready` is the `LineCalleeReady` of `input`
@@ -191,15 +195,16 @@ partial def persistentDecs : Code .impure → Bool
   | .jmp .. | .return _ | .unreach _ => true
 
 /-- Whether the counted route may take the calls of the impure body `code` of the definition
-`index` of `evaluation` on the module route: `index` reaches another definition
-(`Module.memberBodies?`), the bodies of the members have a nonpersistent increment
-(`codeCountedIncs`) or a partial application (`Module.codePartialApplications`; without either
-they are the module route's, `Module.takesCalls`) and no nonpersistent decrement
-(`persistentDecs`), and the search of `Module.holeFreeAt true` with one call target per member
-and the call targets `headerNames` after them leaves no hole in these bodies. -/
+`index` of `evaluation` on the module route: `index` reaches another definition, or `alone`
+holds and the module is `index` alone (`Module.memberBodies?`), the bodies of the members have a
+nonpersistent increment (`codeCountedIncs`) or a partial application
+(`Module.codePartialApplications`; without either they are the module route's,
+`Module.takesCalls`) and no nonpersistent decrement (`persistentDecs`), and the search of
+`Module.holeFreeAt true` with one call target per member and the call targets `headerNames` after
+them leaves no hole in these bodies. -/
 def takesCalls (evaluation : Evaluation) (index : Nat) (code : Code .impure)
-    (headerNames : Array (Option Name) := #[]) : MetaM Bool := do
-  let some (targetNames, bodies) := Module.memberBodies? evaluation index | return false
+    (headerNames : Array (Option Name) := #[]) (alone : Bool := false) : MetaM Bool := do
+  let some (targetNames, bodies) := Module.memberBodies? evaluation index alone | return false
   if !(code :: bodies).any fun body =>
       codeCountedIncs body != 0 || !(Module.codePartialApplications body).isEmpty then
     return false

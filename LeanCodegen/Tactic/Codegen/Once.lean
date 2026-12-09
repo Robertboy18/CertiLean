@@ -117,11 +117,16 @@ def onceRead? (functions : Resolve.FunctionTable) (code : Code .impure) : Option
   | _ => none
 
 /-- The most declarations of a recording (`Recording.declarationNames`: the declaration and the
-local declarations it uses) whose body the once route takes. The kernel's evaluation of the
-pipeline on the recording and the claim grow with it: about 38 s for `Lean.«term∀__,_»` of
-Init.BinderPredicates at 21, 74 s for `Lean.Parser.Attr.cbvSimprocAttr` of Init.CbvSimproc at
-25. -/
-def maxDeclarations : Nat := 21
+local declarations it uses) whose body the once route takes. The route evaluates the pipeline on
+the whole recording in the kernel (`evaluation_eq`, then `checks`, `ready` and `body_ready` on
+it), so its cost grows with the recording, closed terms that the body reaches only through the
+cells it reads included: in `lake exe certify --timings`, about 16 s for `Lean.«term∀__,_»` of
+Init.BinderPredicates at 21 declarations, 22 s for `Lean.Parser.Attr.cbvSimprocBuiltinAttr` of
+Init.CbvSimproc at 25, 43 s for `Lean.Parser.«command__Builtin_cbv_simproc____(_):=_»` at 51,
+59 s for `Lean.Parser.Tactic.Conv.«convNext__=>_»` of Init.Conv at 57 and 116 s for
+`Lean.Parser.Tactic.Conv.enter` at 94, the evaluation of the pipeline about two thirds of each.
+A larger recording keeps the rejection before K. -/
+def maxDeclarations : Nat := 64
 
 /-- The once reads (`onceRead?`) at every `let` of the body `code`, in every arm of its `cases`,
 in the bodies of its join points and local functions and after its stores and reference-count
@@ -368,8 +373,8 @@ The claim of the once route from cold or warm caller worlds and its proof, at th
 read of a closed term `c`, a proof that `value c` has the IR type of its `let`
 (`GeneratedValueType`), every internal function `initFunction` that the lowered program defines
 at the initializer of `c` and the premise `EndToEnd.OnceInitRefines programE initFunction
-(value c)` (the initializer takes no parameter and every run of it at the runtime of the claims
-returns a value related to `value c`; this premise is not proved),
+(value c)` (the initializer takes no parameter and every run of it at the runtime of
+the claims returns a value related to `value c`, not proved),
 `OnceColdCallRefines programE (OnceStatics.mk [(c₁, slot₁, cell₁), …] value) functionE
 declarationE codeE`, by `Closing.Input.CalleeEntryReady.onceColdReadsCallRefines` with the
 `ReadProofs` of the reads, the proof by `decide` that their cells are apart

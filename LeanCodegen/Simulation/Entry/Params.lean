@@ -358,7 +358,7 @@ private theorem boxedArgumentListStoreLowering_parameterGeneratedLocal
               (by
                 simpa [binding] using destinationInsertion)
           rw [finalState_eq, variables_eq, identifierState_eq]
-          exact List.mem_cons_self
+          exact ToClight.mem_addVariable.mpr (Or.inl rfl)
         have variablesFinal :
             (binding.identifier, binding.type) ∈
               finalState.variables :=

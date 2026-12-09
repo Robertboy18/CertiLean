@@ -450,7 +450,7 @@ end LeanCodegen.CompCert.V318.Concrete.Memory
 This module mirrors the executable memory operations from pinned CompCert
 3.18 `common/Memory.v`. Blocks contain byte-or-fragment cells and carry both
 current and maximal permissions. Allocation uses the current `nextBlock`,
-then advances it with Rocq `Pos.succ`.
+then advances it with `Pos.succ`.
 -/
 
 namespace LeanCodegen.CompCert.V318.Concrete.Memory

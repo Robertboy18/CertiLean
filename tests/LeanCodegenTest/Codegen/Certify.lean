@@ -56,8 +56,8 @@ example (x : UInt32) :
   identity.codegen.returnsValue x
 
 open LeanCodegen.EndToEnd in
-/-- The weaker statement that whatever scalar the call returns it returns `identity x` is a
-corollary of `identity.codegen.returnsValue`. -/
+/-- The earlier statement of `identity.codegen.returnsValue`, whatever scalar the call returns it
+returns `identity x`, is its corollary. -/
 example (x : UInt32) (result : LeanCodegen.Runtime.Scalar)
     (_ : Returns identity.codegen.program identity.codegen.function [.uint32 x] result) :
     Returns identity.codegen.program identity.codegen.function [.uint32 x]
@@ -66,7 +66,7 @@ example (x : UInt32) (result : LeanCodegen.Runtime.Scalar)
 
 open LeanCodegen.EndToEnd in
 /-- The statement of `f.codegen.returnsAtCalls` at a scalar total at every runtime interface, which
-certify does not state there (`f.codegen.returnsValue` states it), at
+certify no longer states there (`f.codegen.returnsValue` states it), at
 `identity`: at every runtime interface, from every memory and call continuation, the call returns
 the scalar of `identity x`. It is `identity.codegen.returnsValue` at each runtime interface
 (`returns_iff_forall_returnsAt`) at the call continuations (`ReturnsAt.atCalls`). -/
@@ -77,8 +77,8 @@ example : ∀ (runtime : LeanCodegen.CompCert.V318.Concrete.Runtime.Interface) (
     (returns_iff_forall_returnsAt.1 (identity.codegen.returnsValue x) runtime).atCalls
 
 /-! The suffix of a certificate of a private function, both names under its private prefix, is
-the suffix of the certificate: `certificateSuffix` reads both names without their private
-prefixes. -/
+the suffix of the certificate (the private prefix of `f.codegen` was once kept, so no suffix of
+a private function's certificate matched). -/
 
 #guard LeanCodegen.Tactic.Codegen.certificateSuffix
     (Lean.mkPrivateNameCore `PrivForge `secret ++ `codegen)
@@ -98,7 +98,8 @@ def addOne (x : UInt32) : UInt32 := x + 1
 certify_codegen addOne
 
 /-- The binary logarithm on `UInt32`, a call of `lean_uint32_log2`, whose body (a loop) the C
-file takes from `lean.h`: the call route takes it by the header row `UInt32.computes_log2`. -/
+file takes from `lean.h`: the call route takes it by the header row
+`UInt32.computes_log2`. -/
 def log2Of (x : UInt32) : UInt32 := x.log2
 
 /-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
@@ -210,7 +211,7 @@ certify_codegen mixWhen
 opaque external : UInt32 → UInt32
 
 /--
-error: certify_codegen: R (record): extern: implemented by the C function lean_certify_test_external
+error: certify_codegen: R (record): extern: implemented by the C function lean_certify_test_external; no header row of LeanCodegen.Tactic.CertifyTests.external and lean_certify_test_external (`@[header_row LeanCodegen.Tactic.CertifyTests.external "lean_certify_test_external"]`, `Tactic.Header.headerTheorem?`)
 -/
 #guard_msgs (drop warning, all) in
 certify_codegen external

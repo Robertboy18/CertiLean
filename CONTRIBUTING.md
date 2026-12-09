@@ -59,7 +59,9 @@ through, replace the expected error with the certified output in the same commit
 
 A contribution is under the license of the files it changes. The library, the tests, certify and the CertiLean package
 are Apache-2.0. The files of `LeanCodegen/CompCert/V318` that transcribe CompCert's dual-licensed definitions are
-LGPL-3.0-or-later. `CertiLean/CertiLean/ClightAsm.lean` is under CompCert's INRIA Non-Commercial License Agreement. [NOTICE](NOTICE) lists the files under each.
+LGPL-3.0-or-later. `CertiLean/CertiLean/ClightAsm.lean` and `CertiLean/CertiLean/Entry/Switch.lean` adapt
+CompCert4Lean code under CompCert's INRIA Non-Commercial License Agreement and are under it too. [NOTICE](NOTICE)
+lists the files under each.
 
 ## Coding agents
 

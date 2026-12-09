@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import LeanCodegen.Simulation.Concrete.Heap.Call
+import LeanCodegen.Simulation.Concrete.Heap.CallRun
 import LeanCodegenTest.Body.CallSite
 
 /-!
@@ -14,7 +14,9 @@ Clight function of `getOr0` on `some 5` (`LeanCodegenTest.Body.CallSite.someCall
 heap is one `Option.some` constructor with count 1. The call is counted from every headroom to
 every final headroom `h` with `1 + h < 2 ^ 31`. `someCall_heapBoundary` carries the caller's
 `HeapBoundary` through that call (`CountedClightCallRun.heapBoundary`, with `ShapeStep.refl`: the
-call keeps the source state).
+call keeps the source state). `someCallReturn_counted` is the same call with the continuation
+`stop` (`CountedClightCallRun.callReturn`): it returns `5` to `stop`, the form in which
+`lean_apply_n` runs the code of a closure.
 -/
 
 open Lean Lean.Compiler.LCNF
@@ -52,6 +54,16 @@ theorem someCallRun_counted {headroom finalHeadroom : Nat} (room : 1 + finalHead
     · cases lookup
       exact ⟨⟨_, _, _, rfl⟩, room, by intro uncounted; cases uncounted⟩
     · cases lookup
+
+/-- **A counted call to `stop`.** The call of `getOr0` on `some 5` with the continuation `stop` is
+a `CountedClightCallReturn` from every headroom to every final headroom `finalHeadroom` with
+`1 + finalHeadroom < 2 ^ 31`, by `CountedClightCallRun.callReturn` on `someCallRun_counted`. -/
+theorem someCallReturn_counted {headroom finalHeadroom : Nat} (room : 1 + finalHeadroom < 2 ^ 31) :
+    CountedClightCallReturn callProgram callRuntime
+      Program.GeneratedMainInlineHeader.identifiers.projection getOr0.codegen.function
+      (GeneratedValueType · EndToEnd.uint32) headroom finalHeadroom [(objectSource (some 5)).2]
+      (objectSource (some 5)).1 (objectSource (some 5)).1 (.scalar (.uint32 5)) :=
+  (someCallRun_counted room).callReturn
 
 /--
 **The caller's boundary through the call.** Suppose the `HeapBoundary` holds at `headroom` under

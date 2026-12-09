@@ -658,9 +658,9 @@ theorem BoxedArgumentEntryStoreLowering.ofLowering
 
 /--
 The destination pair appearing in the exact generated Clight store is precisely
-the automatic variable prepended by checked declaration lowering.
+the automatic variable added (`ToClight.addVariable`) by checked declaration lowering.
 -/
-theorem BoxedArgumentEntryStoreLowering.variables_eq_cons
+theorem BoxedArgumentEntryStoreLowering.variables_eq
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
     {argumentBinding : ToClight.LocalBinding}
@@ -684,7 +684,7 @@ theorem BoxedArgumentEntryStoreLowering.variables_eq_cons
                 (ToClight.pointerType elementType))
               elementType)))) :
     finalState.variables =
-      (destinationIdentifier, elementType) :: initialState.variables := by
+      ToClight.addVariable (destinationIdentifier, elementType) initialState.variables := by
   obtain
     ⟨_storeDestination, _storeIndex, _storeType, loweringEq,
       _elementTranslation, _argumentBefore, _argumentAfter,
@@ -734,15 +734,15 @@ theorem BoxedArgumentEntryStoreLowering.variables_eq_cons
     finalState.variables = addedState.variables := by
       rw [finalStateEq]
     _ =
-        (loweredDestinationIdentifier, loweredElementType) ::
+        ToClight.addVariable (loweredDestinationIdentifier, loweredElementType)
           identifierState.variables :=
       variablesEq
     _ =
-        (loweredDestinationIdentifier, loweredElementType) ::
+        ToClight.addVariable (loweredDestinationIdentifier, loweredElementType)
           initialState.variables := by
       rw [identifierStateEq]
     _ =
-        (destinationIdentifier, elementType) ::
+        ToClight.addVariable (destinationIdentifier, elementType)
           initialState.variables := by
       rw [destinationPairEq]
 
@@ -861,10 +861,10 @@ theorem BoxedArgumentListStoreLowering.preservesVariable
         head
       subst clightStatement
       have variablesEq :=
-        BoxedArgumentEntryStoreLowering.variables_eq_cons headCopy
+        BoxedArgumentEntryStoreLowering.variables_eq headCopy
       apply inductionHypothesis
       rw [variablesEq]
-      exact List.mem_cons_of_mem _ member
+      exact ToClight.mem_addVariable.mpr (Or.inr member)
 
 /--
 Structural record that every exact generated boxed store targets a pair present
@@ -940,12 +940,12 @@ theorem BoxedArgumentListStoreLowering.destinationMembers
         head
       subst clightStatement
       have variablesEq :=
-        BoxedArgumentEntryStoreLowering.variables_eq_cons headCopy
+        BoxedArgumentEntryStoreLowering.variables_eq headCopy
       have middleMember :
           (destinationIdentifier, elementType) ∈
             middleState.variables := by
         rw [variablesEq]
-        exact List.mem_cons_self
+        exact ToClight.mem_addVariable.mpr (Or.inl rfl)
       exact
         .cons (tail.preservesVariable middleMember)
           inductionHypothesis

@@ -44,12 +44,21 @@ applications, `reset` and `reuse` empty.
 * `IntOfNatResult`: the result of `Int.ofNat` (`lean_nat_to_int`, lean.h:1879-1889), which
   consumes its argument: the argument itself, or one fresh MPZ object for a tagged `Nat` above
   `INT_MAX` (`IntOfNatResult.frame`, `IntOfNatResult.unique`).
+* `IntResult`: the result of an `Int`-valued extern with value `i`, for every `Int` `i`: the
+  tagged payload of a small `i` with the state kept, otherwise one fresh MPZ object of `i`
+  (`intObject`; `IntResult.frame`, `IntResult.unique`, `IntResult.exists`).
+* `IntOp`: the one table of the `Int` arithmetic externs `Int.neg`, `Int.add`, `Int.sub`,
+  `Int.mul`, `Int.tdiv`, `Int.tmod`, `Int.ediv` and `Int.emod`, each with its name
+  (`IntOp.name`) and its meaning on the `Int`s of its arguments (`IntOp.eval`).
 * `rowCall?`: the externs with a header row (`Source.rowOf?`, `Source.rowTable`), each by the
   kernel function of its row on the words of its unboxed arguments (`ScalarKind.words?`).
 * `Prim`, `prim`: the modeled externs, each defined by its kernel function, the header rows
   by one constructor (`Prim.row`, whose premise is `rfl` at every row and words), the `Int`
   comparisons `Int.decEq`, `Int.decLt` and `Int.decLe` on represented arguments
-  (`Prim.intDecEq`, `intDecLt`, `intDecLe`), `Int.ofNat` (`Prim.intOfNat`), `USize.toNat` on a
+  (`Prim.intDecEq`, `intDecLt`, `intDecLe`), `Int.ofNat` (`Prim.intOfNat`), the `Int`
+  arithmetic of `IntOp` on represented arguments by one constructor over the table
+  (`Prim.intArith`: the `IntResult` of `IntOp.eval`; `Prim.intArith_inv`, `intArith_contract`),
+  `USize.toNat` on a
   word below `2 ^ 63` (`Prim.usizeToNat`, the small branch of `lean_usize_to_nat`, lean.h:1635:
   the tagged `Nat`; a larger word has no step, so every claim over a source run is silent about
   `USize.toNat` of a word of `2 ^ 63` or more), `UInt64.toNat` on a word below `2 ^ 63`
@@ -337,6 +346,59 @@ theorem IntOfNatResult.unique {s s₁ s₂ : State} {n : Nat} {v r₁ r₂ : Val
   · omega
   · exact ⟨rfl, rfl⟩
 
+/-- A fresh MPZ object holding the `Int` `i`, with one reference: the object that a big `Int`
+result of `lean.h` allocates (`lean_big_int64_to_int`, `lean_int_big_add`, …). It is
+`HeapObject.initialMPZ` with an `Int` payload. -/
+def intObject (i : Int) : HeapObject := { HeapObject.initialMPZ 0 with payload := .mpz i }
+
+/-- The result of an `Int`-valued extern whose value is `i`, from the state `s`: the tagged payload
+of `i` with the state kept when `i` is small (`IntSmall`, the box of `lean_int64_to_int`),
+otherwise one fresh MPZ object holding `i` (`intObject`). It is defined for every `Int`. -/
+def IntResult (s : State) (i : Int) (s' : State) (r : Value) : Prop :=
+  (IntSmall i ∧ s' = s ∧ r = .tagged (intPayload i)) ∨
+  (¬ IntSmall i ∧ s' = (s.allocate (intObject i)).1 ∧ r = (s.allocate (intObject i)).2)
+
+/-- An `Int` result from a valid state represents `i`, grows the state, keeps the invariant and
+the locals. -/
+theorem IntResult.frame {s s' : State} {i : Int} {r : Value} (hs : Inv s)
+    (h : IntResult s i s' r) : IntRep s' i r ∧ Grow s s' ∧ Inv s' ∧ ∀ x, s'.read x = s.read x := by
+  rcases h with ⟨small, rfl, rfl⟩ | ⟨big, rfl, rfl⟩
+  · exact ⟨.inl ⟨small, rfl⟩, Grow.refl _, hs, fun _ => rfl⟩
+  · obtain ⟨hg, hi, hr⟩ := allocate_frame s hs (intObject i)
+    exact ⟨.inr ⟨big, s.next, intObject i, rfl, by simp [State.allocate], rfl⟩, hg, hi, hr⟩
+
+/-- An `Int` result is unique: its state and value are determined by the start state and `i`. -/
+theorem IntResult.unique {s s₁ s₂ : State} {i : Int} {r₁ r₂ : Value}
+    (h₁ : IntResult s i s₁ r₁) (h₂ : IntResult s i s₂ r₂) : s₁ = s₂ ∧ r₁ = r₂ := by
+  rcases h₁ with ⟨h, rfl, rfl⟩ | ⟨h, rfl, rfl⟩ <;> rcases h₂ with ⟨k, rfl, rfl⟩ | ⟨k, rfl, rfl⟩
+  · exact ⟨rfl, rfl⟩
+  · exact absurd h k
+  · exact absurd k h
+  · exact ⟨rfl, rfl⟩
+
+/-- Every `Int` has a result from every state: the tagged payload of a small one, the fresh
+object of every other one. -/
+theorem IntResult.exists (s : State) (i : Int) : ∃ s' r, IntResult s i s' r := by
+  by_cases small : IntSmall i
+  · exact ⟨s, _, .inl ⟨small, rfl, rfl⟩⟩
+  · exact ⟨_, _, .inr ⟨small, rfl, rfl⟩⟩
+
+/-- `vs` represent the `Int`s `is` at `s`, one by one (`IntRep`): the arguments of an `Int`
+extern. -/
+inductive IntReps (s : State) : List Int → List Value → Prop
+  | nil : IntReps s [] []
+  | cons {i : Int} {v : Value} {is : List Int} {vs : List Value} (head : IntRep s i v)
+      (tail : IntReps s is vs) : IntReps s (i :: is) (v :: vs)
+
+/-- Values represent at most one list of `Int`s at a given state. -/
+theorem IntReps.unique {s : State} {is is' : List Int} {vs : List Value}
+    (h : IntReps s is vs) (h' : IntReps s is' vs) : is = is' := by
+  induction h generalizing is' with
+  | nil => cases h'; rfl
+  | cons head _ ih =>
+    cases h' with
+    | cons head' tail' => rw [head.unique head', ih tail']
+
 /-! ## The header rows -/
 
 /-- The unboxed scalar of the word `w` of kind `kind`. -/
@@ -591,10 +653,97 @@ theorem rowCall?_eq_some {name : Name} {arguments : List Value} {r : Value}
   obtain ⟨w, evaluated, rfl⟩ := Option.map_eq_some_iff.1 h
   exact ⟨row, words, w, found, decoded, evaluated, rfl⟩
 
+/-! ## The `Int` arithmetic externs -/
+
+/-- The `Int` arithmetic externs of the source model, one table: `Int.neg` and the binary
+`Int.add`, `Int.sub`, `Int.mul`, `Int.tdiv`, `Int.tmod`, `Int.ediv` and `Int.emod` (`lean_int_neg`,
+`lean_int_add`, …, `lean_int_emod`), each with its name (`IntOp.name`) and its meaning on the
+`Int`s of its arguments (`IntOp.eval`). -/
+inductive IntOp
+  | neg
+  | add
+  | sub
+  | mul
+  | tdiv
+  | tmod
+  | ediv
+  | emod
+  deriving DecidableEq
+
+namespace IntOp
+
+/-- Every operation of the table. -/
+def all : List IntOp := [.neg, .add, .sub, .mul, .tdiv, .tmod, .ediv, .emod]
+
+/-- Every operation is in `all`. -/
+theorem mem_all (op : IntOp) : op ∈ all := by
+  cases op <;> decide
+
+/-- The extern of the operation. -/
+def name : IntOp → Name
+  | .neg => ``Int.neg
+  | .add => ``Int.add
+  | .sub => ``Int.sub
+  | .mul => ``Int.mul
+  | .tdiv => ``Int.tdiv
+  | .tmod => ``Int.tmod
+  | .ediv => ``Int.ediv
+  | .emod => ``Int.emod
+
+/-- The meaning of the operation on the `Int`s of its arguments: `-a` on one, the Lean `a + b`,
+`a - b`, `a * b`, `a.tdiv b`, `a.tmod b`, `a / b` and `a % b` on two; `none` on another number of
+arguments. -/
+def eval : IntOp → List Int → Option Int
+  | .neg, [a] => some (-a)
+  | .add, [a, b] => some (a + b)
+  | .sub, [a, b] => some (a - b)
+  | .mul, [a, b] => some (a * b)
+  | .tdiv, [a, b] => some (a.tdiv b)
+  | .tmod, [a, b] => some (a.tmod b)
+  | .ediv, [a, b] => some (a / b)
+  | .emod, [a, b] => some (a % b)
+  | _, _ => none
+
+/-- The externs of the table. -/
+def names : List Name := all.map name
+
+/-- The extern of every operation is in `names`. -/
+theorem mem_names (op : IntOp) : op.name ∈ names :=
+  List.mem_map_of_mem (mem_all op)
+
+/-- Two operations with the same extern are the same operation. -/
+theorem name_inj {op op' : IntOp} (same : op.name = op'.name) : op = op' := by
+  cases op <;> cases op' <;> first | rfl | exact absurd same (by decide)
+
+/-- A name outside `names` is the extern of no operation. -/
+theorem name_ne {op : IntOp} {f : Name} (outside : f ∉ names) : f ≠ op.name :=
+  fun same => outside (same ▸ mem_names op)
+
+end IntOp
+
+attribute [local instance high] LeanCodegen.EmitC.Utf8.Name.bytesDecEq LeanCodegen.EmitC.Utf8.Name.bytesBEq in
+/-- The `Int` arithmetic externs are externs of `externNames`, their own canonical names, have no
+header row and are no narrow `toNat` extern, no `ofNat`, no `ofInt` and no `ofBitVec` extern. -/
+theorem intOpNames_facts :
+    ∀ name ∈ IntOp.names, name ∈ externNames ∧ canonical name = name ∧ name ∉ rowNames ∧
+      name ∉ narrowToNatNames ∧ name ∉ ofNatNames ∧ name ∉ ofIntNames ∧ name ∉ ofBitVecNames := by
+  decide +kernel
+
+/-- The facts of `intOpNames_facts` for the extern of the operation `op`. -/
+theorem IntOp.facts (op : IntOp) :
+    op.name ∈ externNames ∧ canonical op.name = op.name ∧ op.name ∉ rowNames ∧
+      op.name ∉ narrowToNatNames ∧ op.name ∉ ofNatNames ∧ op.name ∉ ofIntNames ∧
+        op.name ∉ ofBitVecNames :=
+  intOpNames_facts _ (IntOp.mem_names op)
+
 /-! ## The modeled externs -/
 
 /-- The externs of `Source.primNames`, each defined by its kernel function: the `Nat` externs,
-the `Int` comparisons and `Int.ofNat` on represented arguments, `USize.toNat` on a word `n` with
+the `Int` comparisons and `Int.ofNat` on represented arguments, the `Int` arithmetic externs of
+`IntOp` on represented arguments (`intArith`, one constructor over the table: the state kept when
+the result `op.eval` of the `Int`s of the arguments is small and its tagged payload, otherwise one
+fresh MPZ object of it, `IntResult`; the arguments are borrowed, as `lean_int_add`, …, take
+them), `USize.toNat` on a word `n` with
 `n.toNat < bound` (`usizeToNat`: the state kept and the tagged `Nat` `n.toNat`, the small branch
 of `lean_usize_to_nat`; a larger word, whose result is an MPZ object, has no step, so a claim over
 source runs says nothing about `USize.toNat` at or above `2 ^ 63`), `UInt64.toNat` on a word `n`
@@ -651,6 +800,9 @@ inductive Prim : Name → List Value → State → State → Value → Prop
       Prim ``Int.decLe [va, vb] s s (boolVal (decide (a ≤ b)))
   | intOfNat {s s' : State} {n : Nat} {va r : Value} (ha : NatRep s n va)
       (hr : IntOfNatResult s n va s' r) : Prim ``Int.ofNat [va] s s' r
+  | intArith {s s' : State} {op : IntOp} {is : List Int} {vs : List Value} {i : Int} {r : Value}
+      (reps : IntReps s is vs) (eval : op.eval is = some i)
+      (hr : IntResult s i s' r) : Prim op.name vs s s' r
   | usizeToNat {s : State} {n : UInt64} (small : n.toNat < bound) :
       Prim ``USize.toNat [.scalar (.usize n)] s s (.tagged n.toNat)
   | uint64ToNat {s : State} {n : UInt64} (small : n.toNat < bound) :
@@ -801,6 +953,7 @@ theorem Prim.mem_primNames {f : Name} {vs : List Value} {s s' : State} {r : Valu
       exact List.mem_append_left _ (ofIntNames_facts _ (ScalarKind.ofIntName_mem named)).1
   | uintOfBitVec named =>
       exact List.mem_append_left _ (ofBitVecNames_facts _ (ScalarKind.ofBitVecName_mem named)).1
+  | intArith => exact List.mem_append_left _ (IntOp.facts ‹IntOp›).1
   | _ => exact List.mem_append_left _ (by mem_by_index)
 
 /-- A name with a row call is its own canonical name. -/
@@ -829,6 +982,7 @@ theorem Prim.of_canonical {name f : Name} {vs : List Value} {s s' : State} {r : 
   | uintOfBitVec kindNamed =>
       exact absurd ((ofBitVecNames_facts _
         (ScalarKind.ofBitVecName_mem kindNamed)).2.1.symm.trans named) ne
+  | intArith => exact absurd ((IntOp.facts ‹IntOp›).2.1.symm.trans named) ne
   | _ =>
       -- the step's name is its own canonical name: by its position among the heads of
       -- `externTable` when it is one, otherwise by deciding `canonical`
@@ -862,6 +1016,7 @@ theorem Prim.frame {f : Name} {vs : List Value} {s s' : State} {r : Value} (hs :
   induction h with
   | natAdd _ _ hr | natSub _ _ hr | natMul _ _ hr => exact (natLiteral_frame hs hr).2
   | intOfNat ha hr => exact (hr.frame hs ha).2
+  | intArith _ _ hr => exact (hr.frame hs).2
   | cAlias _ _ _ ih => exact ih hs
   | _ => exact ⟨Grow.refl _, hs, fun _ => rfl⟩
 
@@ -882,41 +1037,58 @@ theorem Prim.of_rowCall? {f : Name} {vs : List Value} {s s' : State} {r r' : Val
   | uintOfBitVec named =>
       exact absurd (rowCall?_mem call)
         (ofBitVecNames_facts _ (ScalarKind.ofBitVecName_mem named)).2.2.1
+  | intArith => exact absurd (rowCall?_mem call) (IntOp.facts ‹IntOp›).2.2.1
   | _ =>
       -- the step's name is in `externNames` (by its index, as in `Prim.mem_primNames`), so it
       -- has no header row: no `decide` of `Name` equality against every row name
       exact absurd (rowCall?_mem call) (not_mem_rowNames_of_mem_externNames _ (by mem_by_index))
 
 attribute [local instance high] LeanCodegen.EmitC.Utf8.Name.bytesDecEq LeanCodegen.EmitC.Utf8.Name.bytesBEq in
+/-- **A primitive step of a wide `toNat` extern is its literal step.** A primitive step of
+`USize.toNat` (with the scalar constructor `.usize`) or of `UInt64.toNat` (with `.uint64`) is on one
+word `n` with `n.toNat < bound` under that constructor, keeps the state and returns the tagged
+`Nat` `n.toNat`: every other constructor names another function. -/
+theorem Prim.wideToNat_inv {f : Name} {mk : UInt64 → Scalar}
+    (wide : f = ``USize.toNat ∧ mk = Scalar.usize ∨ f = ``UInt64.toNat ∧ mk = Scalar.uint64)
+    {vs : List Value} {s s' : State} {r : Value} (h : Prim f vs s s' r) :
+    ∃ n : UInt64, n.toNat < bound ∧ vs = [.scalar (mk n)] ∧ s' = s ∧ r = .tagged n.toNat := by
+  cases h with
+  | usizeToNat small =>
+    rcases wide with ⟨-, rfl⟩ | ⟨named, -⟩
+    · exact ⟨_, small, rfl, rfl, rfl⟩
+    · exact absurd named (by decide)
+  | uint64ToNat small =>
+    rcases wide with ⟨named, -⟩ | ⟨-, rfl⟩
+    · exact absurd named (by decide)
+    · exact ⟨_, small, rfl, rfl, rfl⟩
+  | row call =>
+    rcases wide with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> exact absurd (rowCall?_mem call) (by decide +kernel)
+  | cAlias named ne _ =>
+    rcases wide with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> (subst named; exact absurd (by decide +kernel) ne)
+  | uintToNat named =>
+    rcases wide with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;>
+      exact absurd (ScalarKind.mem_narrowToNatNames named) (by decide +kernel)
+  | uintOfNat named =>
+    rcases wide with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;>
+      exact absurd (ScalarKind.ofNatName_mem named) (by decide +kernel)
+  | intOfInt named =>
+    rcases wide with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;>
+      exact absurd (ScalarKind.ofIntName_mem named) (by decide +kernel)
+  | uintOfBitVec named =>
+    rcases wide with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;>
+      exact absurd (ScalarKind.ofBitVecName_mem named) (by decide +kernel)
+  | intArith =>
+    rcases wide with ⟨named, -⟩ | ⟨named, -⟩ <;>
+      exact absurd named.symm (IntOp.name_ne (by decide +kernel))
+  | _ => rcases wide with ⟨named, -⟩ | ⟨named, -⟩ <;> exact absurd named (by decide)
+
 /-- A primitive step of `USize.toNat` is the step `usizeToNat`: on one word `n` with
 `n.toNat < bound`, it keeps the state and returns the tagged `Nat` `n.toNat`. -/
 theorem Prim.usizeToNat_inv {vs : List Value} {s s' : State} {r : Value}
     (h : Prim ``USize.toNat vs s s' r) :
-    ∃ n : UInt64, n.toNat < bound ∧ vs = [.scalar (.usize n)] ∧ s' = s ∧ r = .tagged n.toNat := by
-  generalize hg : ``USize.toNat = g at h
-  cases h with
-  | usizeToNat small => exact ⟨_, small, rfl, rfl, rfl⟩
-  | row call =>
-    subst hg
-    exact absurd (rowCall?_mem call) (by decide +kernel)
-  | cAlias named ne _ =>
-    subst hg named
-    exact absurd (by decide +kernel) ne
-  | uintToNat named =>
-    subst hg
-    exact absurd (ScalarKind.mem_narrowToNatNames named) (by decide +kernel)
-  | uintOfNat named =>
-    subst hg
-    exact absurd (ScalarKind.ofNatName_mem named) (by decide +kernel)
-  | intOfInt named =>
-    subst hg
-    exact absurd (ScalarKind.ofIntName_mem named) (by decide +kernel)
-  | uintOfBitVec named =>
-    subst hg
-    exact absurd (ScalarKind.ofBitVecName_mem named) (by decide +kernel)
-  | _ => exact absurd hg (by decide)
+    ∃ n : UInt64, n.toNat < bound ∧ vs = [.scalar (.usize n)] ∧ s' = s ∧ r = .tagged n.toNat :=
+  Prim.wideToNat_inv (.inl ⟨rfl, rfl⟩) h
 
-attribute [local instance high] LeanCodegen.EmitC.Utf8.Name.bytesDecEq LeanCodegen.EmitC.Utf8.Name.bytesBEq in
 /-- **A primitive step of `UInt64.toNat` is the step `uint64ToNat`.** Every primitive step of
 `UInt64.toNat` is on one unboxed `uint64` word `n` with `n.toNat < bound`, keeps the state and
 returns `.tagged n.toNat`: the other constructors name another function (`row`, `uintToNat`: no
@@ -924,21 +1096,8 @@ header row and no narrow conversion has the name `UInt64.toNat`; `cAlias`: the n
 canonical name). -/
 theorem Prim.uint64ToNat_inv {vs : List Value} {s s' : State} {r : Value}
     (h : Prim ``UInt64.toNat vs s s' r) :
-    ∃ n : UInt64, n.toNat < bound ∧ vs = [.scalar (.uint64 n)] ∧ s' = s ∧ r = .tagged n.toNat := by
-  generalize hg : ``UInt64.toNat = g at h
-  cases h with
-  | uint64ToNat small => exact ⟨_, small, rfl, rfl, rfl⟩
-  | row call => subst hg; exact absurd (rowCall?_mem call) (by decide +kernel)
-  | cAlias named ne _ => subst hg named; exact absurd (by decide +kernel) ne
-  | uintToNat named =>
-    subst hg; exact absurd (ScalarKind.mem_narrowToNatNames named) (by decide +kernel)
-  | uintOfNat named =>
-    subst hg; exact absurd (ScalarKind.ofNatName_mem named) (by decide +kernel)
-  | intOfInt named =>
-    subst hg; exact absurd (ScalarKind.ofIntName_mem named) (by decide +kernel)
-  | uintOfBitVec named =>
-    subst hg; exact absurd (ScalarKind.ofBitVecName_mem named) (by decide +kernel)
-  | _ => exact absurd hg (by decide)
+    ∃ n : UInt64, n.toNat < bound ∧ vs = [.scalar (.uint64 n)] ∧ s' = s ∧ r = .tagged n.toNat :=
+  Prim.wideToNat_inv (.inr ⟨rfl, rfl⟩) h
 
 attribute [local instance high] LeanCodegen.EmitC.Utf8.Name.bytesDecEq LeanCodegen.EmitC.Utf8.Name.bytesBEq in
 /-- **A primitive step of a narrow `toNat` extern is the step `uintToNat`.** For a kind `kind`
@@ -968,6 +1127,8 @@ theorem Prim.uintToNat_inv {kind : ScalarKind} {name : Name}
   | uintOfBitVec ofNamed =>
     exact absurd (ScalarKind.mem_narrowToNatNames named)
       (ofBitVecNames_facts _ (ScalarKind.ofBitVecName_mem ofNamed)).2.2.2.1
+  | intArith =>
+    exact absurd (ScalarKind.mem_narrowToNatNames named) (IntOp.facts ‹IntOp›).2.2.2.1
   | _ => exact absurd (ScalarKind.mem_narrowToNatNames named) (by decide +kernel)
 
 /-- **A primitive step of an `ofNat` extern is the step `uintOfNat`.** For a kind `kind` and a
@@ -995,6 +1156,7 @@ theorem Prim.uintOfNat_inv {kind : ScalarKind} {signed : Bool} {name : Name}
   | uintOfBitVec bitVecNamed =>
     exact absurd (ScalarKind.ofNatName_mem named)
       (ofBitVecNames_facts _ (ScalarKind.ofBitVecName_mem bitVecNamed)).2.2.2.2.1
+  | intArith => exact absurd (ScalarKind.ofNatName_mem named) (IntOp.facts ‹IntOp›).2.2.2.2.1
   | _ => exact absurd (ScalarKind.ofNatName_mem named) (by decide +kernel)
 
 /-- **A primitive step of an `ofInt` extern is the step `intOfInt`.** For a kind `kind` with the
@@ -1020,6 +1182,7 @@ theorem Prim.intOfInt_inv {kind : ScalarKind} {name : Name}
   | uintOfBitVec bitVecNamed =>
     exact absurd (ScalarKind.ofIntName_mem named)
       (ofBitVecNames_facts _ (ScalarKind.ofBitVecName_mem bitVecNamed)).2.2.2.2.2
+  | intArith => exact absurd (ScalarKind.ofIntName_mem named) (IntOp.facts ‹IntOp›).2.2.2.2.2.1
   | _ => exact absurd (ScalarKind.ofIntName_mem named) (by decide +kernel)
 
 /-- The step `intOfInt` on a tagged payload `p < 2 ^ 32`: the payload of the small `Int`
@@ -1052,7 +1215,32 @@ theorem Prim.uintOfBitVec_inv {kind : ScalarKind} {name : Name}
     exact absurd (ScalarKind.mem_narrowToNatNames narrowNamed) facts.2.2.2.1
   | uintOfNat ofNamed => exact absurd (ScalarKind.ofNatName_mem ofNamed) facts.2.2.2.2.1
   | intOfInt intNamed => exact absurd (ScalarKind.ofIntName_mem intNamed) facts.2.2.2.2.2
+  | intArith =>
+    exact absurd (ScalarKind.ofBitVecName_mem named) (IntOp.facts ‹IntOp›).2.2.2.2.2.2
   | _ => exact absurd (ScalarKind.ofBitVecName_mem named) (by decide +kernel)
+
+/-- **A primitive step of an `Int` arithmetic extern is the step `intArith`.** For every operation
+`op` of `IntOp`, every primitive step of `op.name` is on values that represent `Int`s `is`
+(`IntReps`) on which `op.eval` is some `i`, and its state and value are the `IntResult` of `i`: the
+other constructors name another function (`intOpNames_facts`). -/
+theorem Prim.intArith_inv {op : IntOp} {vs : List Value} {s s' : State} {r : Value}
+    (h : Prim op.name vs s s' r) :
+    ∃ is i, IntReps s is vs ∧ op.eval is = some i ∧ IntResult s i s' r := by
+  have facts := op.facts
+  generalize hg : op.name = g at h
+  cases h with
+  | intArith reps eval hr =>
+    obtain rfl := IntOp.name_inj hg
+    exact ⟨_, _, reps, eval, hr⟩
+  | row call => subst hg; exact absurd (rowCall?_mem call) facts.2.2.1
+  | cAlias named ne _ => subst hg; exact absurd (facts.2.1.symm.trans named) ne
+  | uintToNat named =>
+    subst hg; exact absurd (ScalarKind.mem_narrowToNatNames named) facts.2.2.2.1
+  | uintOfNat named => subst hg; exact absurd (ScalarKind.ofNatName_mem named) facts.2.2.2.2.1
+  | intOfInt named => subst hg; exact absurd (ScalarKind.ofIntName_mem named) facts.2.2.2.2.2.1
+  | uintOfBitVec named =>
+    subst hg; exact absurd (ScalarKind.ofBitVecName_mem named) facts.2.2.2.2.2.2
+  | _ => exact absurd hg.symm (IntOp.name_ne (by decide +kernel))
 
 /-- The externs are deterministic: two calls of one extern on the same arguments from the same
 state end in the same state with the same result. -/
@@ -1069,6 +1257,7 @@ theorem Prim.det : CallRel.Det prim := by
   | natAdd ha hb hr | natSub ha hb hr | natMul ha hb hr =>
     cases h₂ <;> first
       | exact absurd hg (by decide)
+      | exact absurd hg (IntOp.name_ne (by decide +kernel))
       | (rename_i ha' hb' hr'
          obtain rfl := ha.unique ha'
          obtain rfl := hb.unique hb'
@@ -1093,6 +1282,7 @@ theorem Prim.det : CallRel.Det prim := by
   | intDecLe ha hb =>
     cases h₂ <;> first
       | exact absurd hg (by decide)
+      | exact absurd hg (IntOp.name_ne (by decide +kernel))
       | (rename_i ha' hb'
          obtain rfl := ha.unique ha'
          obtain rfl := hb.unique hb'
@@ -1116,6 +1306,7 @@ theorem Prim.det : CallRel.Det prim := by
   | intOfNat ha hr =>
     cases h₂ <;> first
       | exact absurd hg (by decide)
+      | exact absurd hg (IntOp.name_ne (by decide +kernel))
       | (rename_i ha' hr'
          obtain rfl := ha.unique ha'
          exact hr.unique hr')
@@ -1138,6 +1329,7 @@ theorem Prim.det : CallRel.Det prim := by
   | usizeToNat | uint64ToNat =>
     cases h₂ <;> first
       | exact absurd hg (by decide)
+      | exact absurd hg (IntOp.name_ne (by decide +kernel))
       | exact ⟨rfl, rfl⟩
       | (rename_i call
          subst hg
@@ -1174,6 +1366,11 @@ theorem Prim.det : CallRel.Det prim := by
     obtain ⟨_, _, same, rfl, rfl⟩ := Prim.uintOfBitVec_inv named h₂'
     obtain rfl := Value.tagged.inj (List.cons.inj same).1
     exact ⟨rfl, rfl⟩
+  | intArith reps eval hr =>
+    obtain ⟨_, _, reps', eval', hr'⟩ := Prim.intArith_inv h₂'
+    obtain rfl := reps.unique reps'
+    obtain rfl := Option.some.inj (eval.symm.trans eval')
+    exact hr.unique hr'
 
 /-- Literal evaluation of the 64-bit runtime is deterministic. -/
 theorem literal_det : LiteralDet rt := fun _ _ _ _ _ _ h₁ h₂ =>
@@ -1216,6 +1413,16 @@ theorem natMul_contract {s : State} (hs : Inv s) {a b : Nat} {va vb : Value}
     ∃ r s', prim ``Nat.mul [va, vb] s s' r ∧ NatRep s' (a * b) r ∧ Grow s s' ∧ Inv s' ∧
       ∀ x, s'.read x = s.read x :=
   natResult_contract hs _ fun _ _ h => .natMul ha hb h
+
+/-- **The `Int` arithmetic contract.** For every operation `op` of `IntOp`, on values that
+represent `Int`s `is` on which `op.eval` is `i`, from a valid state, the extern `op.name` returns
+a representation of `i`, grows the heap and keeps the invariant and the locals. -/
+theorem intArith_contract {s : State} (hs : Inv s) {op : IntOp} {is : List Int} {i : Int}
+    {vs : List Value} (reps : IntReps s is vs) (eval : op.eval is = some i) :
+    ∃ r s', prim op.name vs s s' r ∧ IntRep s' i r ∧ Grow s s' ∧ Inv s' ∧
+      ∀ x, s'.read x = s.read x := by
+  obtain ⟨s', r, hr⟩ := IntResult.exists s i
+  exact ⟨r, s', .intArith reps eval hr, hr.frame hs⟩
 
 /-- `Nat.decEq` on represented arguments returns `boolVal (decide (a = b))` and keeps the state. -/
 theorem natDecEq_contract {s : State} {a b : Nat} {va vb : Value}

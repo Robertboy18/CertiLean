@@ -173,51 +173,6 @@ def OnceCallRefines (program : CheckedProgram) (statics : OnceStatics)
         finalAllocation.ValueRelation result resultValue ∧
         GeneratedValueType result declaration.type
 
-/--
-A body certified over the primitives `primitives` is certified over the primitives that read the
-warm cells with the stored values `stored` (`Primitives.withWarmCells`), when the context of the
-callee calls no name with a stored value as a standard extern (`externs`): an instance of
-`CalleeBodyReadyWith.withCall`.
--/
-theorem _root_.LeanCodegen.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withWarmCells
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {P : List (Decl .impure)}
-    {primitives : LeanCodegen.Runtime.Primitives}
-    {functions : Name → Option Clight.Function}
-    {callee : GeneratedCallee program runtime}
-    {counted : Bool}
-    {pointers : List (Name × Clight.Ident)}
-    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
-    {code : Code .impure}
-    {stored : Name → Option LeanCodegen.Runtime.Value}
-    (externs :
-      ∀ name info cName, (stored name).isSome = true →
-        Direct.requireFunction callee.directContext name = .ok info →
-          info.callMode ≠ .standardExtern cName)
-    (ready :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells code) :
-    CalleeBodyReadyWith certified program runtime projectionIds P
-      (primitives.withWarmCells stored) functions callee counted pointers cells code :=
-  ready.withCall (call := (primitives.withWarmCells stored).call)
-    (fun name => (stored name).isSome)
-    (fun name other _ _ _ _ step =>
-      LeanCodegen.Runtime.Primitives.withWarmCells_call_other (primitives := primitives)
-        (cells := stored) (name := name) (by cases found : stored name <;> simp_all) ▸ step)
-    externs
-
 namespace Closing.Input
 
 variable {input : Input}
@@ -418,7 +373,7 @@ theorem CalleeEntryReady.onceCellsLinkedCallRefines (ready : input.CalleeEntryRe
       exact FramedLocatedRecursive.on _
         (CalleeBodyReadyWith.framedLocatedRecursive rfl rfl (fun _ _ _ _ _ call => call)
           refined warmReady returns
-          (address := fun _ => 0) (GroundStatics.placed_nil _ _ _ _ _)
+          (staticValue := value) (StaticValues.placed_nil _ _ _ _ _)
           (fun _ member => nomatch member) (value := value) valueTyped
           (fun member => fun initSymbol =>
             RootFrame.OnceFilled.of_warm

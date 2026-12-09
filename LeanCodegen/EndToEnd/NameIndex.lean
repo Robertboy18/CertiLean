@@ -13,7 +13,7 @@ duplicate through numbers: `natNodupCheck` of the `Clight.Positive.toNat` of the
 and of the `stringNat` of the C names of the local table. Those numbers are as large as the names
 are long (`sourceIdentifier` appends 21 bits per character; `stringNat` is a base-256 number with
 one digit per byte), which is no cost for Lean's kernel (GMP) but is for a computation over unary
-naturals, as Rocq's `vm_compute` of the imported check is (the plugin's `Nat` is unary). This module
+naturals. This module
 decides the same two facts over the names themselves (`decide` of `List.Nodup`: binary
 `Clight.Positive` and the comparisons of the byte lists of the C names, no number) and proves the two
 forms equal:

@@ -21,17 +21,19 @@ have `Nat.add`, a function of the runtime with no header row. The walk of `block
 the impure LCNF bodies of this module, compiled at their definitions
 (`compiler.postponeCompile false`), gives no blocker for `natOfByte`, `natOfWord`, `natOfSize` and
 `natOfWide`, whose bodies call `UInt8.toNat`, `UInt32.toNat`, `USize.toNat` and `UInt64.toNat`,
-and gives the class `externCall` to the call of `Nat.add` in the body of `sumOf`.
+and gives the class `externCall` to the call of `Nat.mul` in the body of `productOf`.
 
-A call of a comparison of the contract registry has the class `contractCall`, not
-`externCall`: the call of `Int.decEq` in the body of `intEqual`, and the five in the derived
-`decEq` of `Times`, a record of five integers with a derived `DecidableEq`, as
-`Std.Async.System.CPUTimes`; the instance `instDecidableEqTimes` calls that `decEq`, and its call
-has the class `contractCallee`, followed by the five calls of the callee's body.
+A call of a comparison of the contract registry has the class `contractCall`, not `externCall`:
+the call of `Int.decEq` in the body of `intEqual`, and the five in the derived `decEq` of `Times`,
+a record of five integers with a derived `DecidableEq`, as `Std.Async.System.CPUTimes`; the
+instance `instDecidableEqTimes` calls that `decEq`, and its call has the class `contractCallee`,
+followed by the five calls of the callee's body.
 
-A call of `Int.ofNat`, whose C function `lean_nat_to_int` the contract
-route takes (`Calls.natToIntCallee?`), has the class `contractCall` too: the call in the body of
-`intOfNat`. The checks are `#guard_msgs` of `#eval`s, evaluated when this module is elaborated.
+A call of `Int.ofNat`, whose C function `lean_nat_to_int` the contract route takes
+(`Calls.natToIntCallee?`), has the class `contractCall` too: the call in the body of `intOfNat`,
+and so has a call of `Nat.add`, whose C function `lean_nat_add` the contract route takes at the
+lowered slice of the Nat arithmetic (`Calls.natArithCall?`): the call in the body of `sumOf`. The
+checks are `#guard_msgs` of `#eval`s, evaluated when this module is elaborated.
 -/
 
 namespace LeanCodegenTest.Header.Blockers
@@ -57,6 +59,11 @@ def natOfWide (x : UInt64) : Nat := x.toNat
 set_option compiler.postponeCompile false in
 /-- The sum of two natural numbers, a call of the runtime's `lean_nat_add`. -/
 def sumOf (x y : Nat) : Nat := x + y
+
+set_option compiler.postponeCompile false in
+/-- The product of two natural numbers, a call of the runtime's `lean_nat_mul`, which no route
+takes. -/
+def productOf (x y : Nat) : Nat := x * y
 
 set_option compiler.postponeCompile false in
 /-- Whether two integers are equal: a call of `Int.decEq`, a comparison of the contract
@@ -120,9 +127,13 @@ def blockersOf (name : Name) : CoreM (Option (List (String × String))) := do
 #guard_msgs in
 #eval blockersOf ``natOfWide
 
-/-- info: some [("externCall", "let _x.1 := Nat.add x y")] -/
+/-- info: some [("contractCall", "let _x.1 := Nat.add x y")] -/
 #guard_msgs in
 #eval blockersOf ``sumOf
+
+/-- info: some [("externCall", "let _x.1 := Nat.mul x y")] -/
+#guard_msgs in
+#eval blockersOf ``productOf
 
 /-- info: some [("contractCall", "let _x.1 := Int.decEq x y")] -/
 #guard_msgs in

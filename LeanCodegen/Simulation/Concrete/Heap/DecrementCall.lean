@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import LeanCodegen.Simulation.Concrete.Data.Release
+import LeanCodegen.Simulation.Concrete.Data.ReleaseCascade
 import LeanCodegen.Simulation.Concrete.Heap.Run
 
 /-!
@@ -26,9 +26,14 @@ reference-count layer (`RefCountRuntimeLayer.Includes`), whose rules are `Call.t
   wherever the count is not final, so at a positive floor of `CountsAbove`
   (`DecrementKept.of_countsAbove`), and at a `PairCell` with a field count above 1
   (`DecrementKept.of_pairCell`).
+* `DecrementReady x`: a state where an object of `x` at a final count is either such a
+  constructor or of single-threaded count `1` with a `ReleaseReady` worklist, so that its release
+  may free fields whose count reaches zero; `DecrementKept x` gives it
+  (`DecrementKept.decrementReady`), and so do owned locals `OwnedLocalsReady` of which `x` is one
+  (`DecrementReady.of_ownedLocalsReady`).
 * `LocatedEntryRelation.countedDecCallRecursive`: the step at `CountedLocatedRecursiveWith`, at
   every result relation, headroom, frame and pair of facts, when every state of the fact is
-  `DecrementKept x` (`live`); the object at the address of `x` is found by the source release.
+  `DecrementReady x` (`live`); the object at the address of `x` is found by the source release.
   A tagged scalar takes `Call.taggedDec` (`lean_dec` only, since `lean_dec_ref` of a tagged value
   is not emitted: `ReferenceDecrement` has no such case) and keeps the state. An uncounted object
   (`m_rc = 0`) takes `Call.heapDec` with `DecRefRuntimeLayer.Release.persistent`, and a stuck one
@@ -40,10 +45,11 @@ reference-count layer (`RefCountRuntimeLayer.Includes`), whose rules are `Call.t
   (`exists_nonfinalDecrementStep`). A constructor at a final count takes `Call.heapDec` with
   `DecRefRuntimeLayer.Release.cold`, whose `ColdRelease.released` drops the fields and frees the
   block (`exists_finalReleaseStep_of_keptFields`); the freed block is no source address after the
-  release and no reserved block of the caller.
-
-The release of a field whose count reaches zero (the cascade of `lean_del_core` over its
-worklist) is not covered here.
+  release and no reserved block of the caller. An object of single-threaded count `1` with a
+  `ReleaseReady` worklist takes `Call.heapDec` with `DecRefRuntimeLayer.Release.cold`, whose
+  `ColdRelease.released` runs the deletion loop of `lean_del_core` over every object whose count
+  reaches zero (`GeneratedFunctionStateRelation.exists_coldRelease`); that loop is the external
+  contract `RefCountRuntimeLayer.ColdRelease`, not a verified C++ implementation.
 
 All results are operational refinement statements (claim level (1)).
 -/
@@ -178,6 +184,57 @@ theorem DecrementKept.of_pairCell {objectId fieldId : FVarId} {fieldCount : Nat}
   obtain rfl := Option.some.inj (foundLookup.symm.trans lookup)
   exact ⟨objectFields, usizeFields, scalarBytes, payload, kept⟩
 
+/--
+`DecrementReady objectId source`: when `source` binds `objectId` to a heap object at a final count
+(single-threaded or thread-shared `1`), either the object is a constructor whose object fields the
+source release keeps alive (`KeptFields`), or its count is single-threaded `1` and its worklist
+`[.heap address]` is `ReleaseReady` (every object that the release reaches is uncounted or a
+single-threaded constructor whose count covers the references to it), so that the release may free
+the fields whose count reaches zero. These are the states at which the final `dec` of `objectId`
+has a counted step (`LocatedEntryRelation.countedDecCallRecursive`). `DecrementKept objectId` gives
+it (`DecrementKept.decrementReady`), and so does `OwnedLocalsReady` with `objectId` owned
+(`DecrementReady.of_ownedLocalsReady`).
+-/
+def DecrementReady (objectId : FVarId) (source : Runtime.State) : Prop :=
+  ∀ {address : LeanCodegen.Runtime.Address} {object : LeanCodegen.Runtime.HeapObject},
+    source.read objectId = some (.heap address) → source.heap address = some object →
+      object.header.references.Final →
+        (∃ objectFields usizeFields scalarBytes,
+          object.payload = .constructor objectFields usizeFields scalarBytes ∧
+            LeanCodegen.Runtime.KeptFields source objectFields) ∨
+          (object.header.references = .singleThreaded 1 ∧
+            LeanCodegen.Runtime.ReleaseReady source [.heap address])
+
+/-- A state that is `DecrementKept objectId` is `DecrementReady objectId`. -/
+theorem DecrementKept.decrementReady {objectId : FVarId} {source : Runtime.State}
+    (kept : DecrementKept objectId source) : DecrementReady objectId source :=
+  fun read lookup final => .inl (kept read lookup final)
+
+/-- Owned locals that are `OwnedLocalsReady` are `DecrementReady`: the object of an owned local
+is single-threaded, so at a final count it has count `1`, and its worklist is `ReleaseReady`
+(`LocalsReady.releaseReady`). -/
+theorem DecrementReady.of_ownedLocalsReady {owned borrowed : List FVarId} {objectId : FVarId}
+    {source : Runtime.State} (ready : LeanCodegen.Runtime.OwnedLocalsReady owned borrowed source)
+    (member : objectId ∈ owned) : DecrementReady objectId source := by
+  intro address object read lookup final
+  obtain ⟨found, references, foundLookup, single⟩ := ready.single member read
+  obtain rfl := Option.some.inj (foundLookup.symm.trans lookup)
+  rw [single] at final
+  cases final
+  exact .inr ⟨single, ready.1.releaseReady member read⟩
+
+/-- A state with `CountsAbove floor` is `DecrementReady objectId` when `0 < floor objectId`: the
+object of `objectId` has a single-threaded count above `floor objectId`, which is not final. -/
+theorem DecrementReady.of_countsAbove {floor : FVarId → Nat} {objectId : FVarId}
+    {source : Runtime.State} (above : CountsAbove floor source)
+    (positive : 0 < floor objectId) : DecrementReady objectId source := by
+  intro address object read lookup final
+  obtain ⟨found, references, foundLookup, single, gt⟩ := above objectId address positive read
+  obtain rfl := Option.some.inj (foundLookup.symm.trans lookup)
+  rw [single] at final
+  cases final
+  omega
+
 namespace LocatedEntryRelation
 
 /--
@@ -186,11 +243,12 @@ A nonpersistent single decrement `dec x 1 check false none`, emitted as `lean_de
 `header` of the runtime header, extends a counted simulation of its continuation `next` at
 `headroom` and the fact `nextFact` to one of `dec x 1 check false none; next` at `headroom` and the
 fact `fact`, at every result relation `resultRelation` and frame, under any runtime that includes
-the reference-count layer (`includes`). Every state with `fact` is `DecrementKept x` (`live`): when
-it binds `x` to a heap object at a final count (single-threaded or thread-shared `1`), the object is
-a constructor whose object fields the source release keeps alive (each field is tagged, an
-uncounted object, or a single-threaded object whose count is above the number of times the fields
-name it). The premise asks nothing of the states where `x` is tagged or names an object at a count
+the reference-count layer (`includes`). Every state with `fact` is `DecrementReady x` (`live`):
+when it binds `x` to a heap object at a final count (single-threaded or thread-shared `1`), the
+object is a constructor whose object fields the source release keeps alive (each field is tagged,
+an uncounted object, or a single-threaded object whose count is above the number of times the
+fields name it), or an object of single-threaded count `1` whose worklist is `ReleaseReady`. The
+premise asks nothing of the states where `x` is tagged or names an object at a count
 that is not final, and the object at the address of `x` is not assumed: the source release finds
 it. Every source decrement of the value of `x` from a state with `fact` reaches a
 state with `nextFact` (`transport`). On a tagged scalar (`check = true` only) the target call is
@@ -198,8 +256,12 @@ state with `nextFact` (`transport`). On a tagged scalar (`check = true` only) th
 stuck one `Call.heapDec` with `ColdRelease.retained`; these three keep the memory and the source
 state. On a single-threaded object above `1` it is `Call.heapDec` with the store of `rc - 1`, and
 on a thread-shared one above `1` `Call.heapDec` with `ColdRelease.counted`, the store of `rc + 1`
-(`exists_nonfinalDecrementStep`); on a constructor at a final count it is `Call.heapDec` with the
-cold release, which drops the fields and frees the block (`exists_finalReleaseStep_of_keptFields`).
+(`exists_nonfinalDecrementStep`); on a constructor at a final count with kept fields it is
+`Call.heapDec` with the cold release, which drops the fields and frees the block
+(`exists_finalReleaseStep_of_keptFields`), and on a `ReleaseReady` object of count `1`
+`Call.heapDec` with the cold release that frees every object whose count reaches zero
+(`GeneratedFunctionStateRelation.exists_coldRelease`, the external contract
+`RefCountRuntimeLayer.ColdRelease`).
 The primitive decrement refines the concrete one (`decrementRefinement`), `checkedProgramInput`
 fixes the checked program and `functionNames` the function's emitted names.
 -/
@@ -248,7 +310,7 @@ theorem countedDecCallRecursive
     {next : Code .impure}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
-    (live : ∀ {source : Runtime.State}, fact source → DecrementKept objectId source)
+    (live : ∀ {source : Runtime.State}, fact source → DecrementReady objectId source)
     (transport :
       ∀ {source later : Runtime.State} {value : Runtime.Value},
         fact source → source.read objectId = some value →
@@ -395,8 +457,33 @@ theorem countedDecCallRecursive
             check none).external
           [read.targetValue] targetMemory runtime.emptyTrace .undefined finalMemory
       by_cases final : object.header.references.Final
-      · obtain ⟨objectFields, usizeFields, scalarBytes, payload, kept⟩ :=
-          live holds valueRead lookup final
+      · rcases live holds valueRead lookup final with
+            ⟨objectFields, usizeFields, scalarBytes, payload, kept⟩ | ⟨single, releaseReady⟩
+        rotate_left
+        · have relation := located.entry.invariant.state
+          obtain ⟨cascadeMemory, coldRelease, cascadeRelation, cascadeCounts, keeps, agree, frame,
+              _, _⟩ :=
+            relation.exists_coldRelease counts lookup single releaseReady release
+          have preservation := Memory.State.PreservesExistingBlocks.refl cascadeMemory
+          obtain ⟨laterAllocation, extension, _, laterRelation⟩ :=
+            cascadeRelation.preserveTarget preservation
+          have call : Call cascadeMemory := by
+            show runtime.externalCall _ [read.targetValue] targetMemory runtime.emptyTrace
+              .undefined cascadeMemory
+            rw [pointer]
+            rcases final.encodes_eq encodes with rfl | rfl <;>
+              exact includes.call
+                (.heapDec external_eq (.cold countAt (by decide) (by decide) coldRelease))
+          exact
+            ⟨cascadeMemory, laterAllocation, call, extension,
+              located.afterDecrement reads agree cascadeRelation.callerLocals extension
+                preservation laterRelation parentEmission childEmission functionLowering
+                argumentsLowering,
+              cascadeCounts.preserveTarget cascadeRelation.runtime extension preservation,
+              fun reserved _ avoids => frame reserved avoids,
+              fun premise keepsDecrement keepsRelease keepsPreserve held =>
+                keepsPreserve cascadeRelation.runtime extension preservation
+                  (keeps premise keepsDecrement keepsRelease held)⟩
         obtain ⟨finalMemory, laterAllocation, call, extension, childLocated, laterCounts, _,
             frame, keeps⟩ :=
           exists_finalReleaseStep_of_keptFields (Call := Call)

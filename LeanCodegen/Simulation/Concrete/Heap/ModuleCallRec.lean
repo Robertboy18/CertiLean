@@ -206,6 +206,24 @@ inductive CountedCallRunReady
       CountedCallRunReady certified program runtime projectionIds primitives directContext
         returnType caller signatures finalHeadroom headroom floor
         (.dec objectId 1 true false none next)
+  /-- `dec x 1 c false none; next` (`lean_dec` or `lean_dec_ref`, emitted as a call of the
+  external declarations `header`) with `1 < floor x`, with `next` at the floor
+  `CountsAtLeast.lowerFloor floor`, under a runtime that includes the reference-count layer. -/
+  | decCall {headroom : Nat} {floor : FVarId → Nat} {objectId : FVarId} {check : Bool}
+      {next : Code .impure}
+      (decrementRefinement : LeanCodegen.Runtime.DecrementRefinement primitives)
+      (header :
+        OwnershipDecrementHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
+          runtimeHeader)
+      (includes : RefCountRuntimeLayer.Includes runtime)
+      (shared : 1 < floor objectId)
+      (nextReady :
+        CountedCallRunReady certified program runtime projectionIds primitives directContext
+          returnType caller signatures finalHeadroom headroom (CountsAtLeast.lowerFloor floor)
+          next) :
+      CountedCallRunReady certified program runtime projectionIds primitives directContext
+        returnType caller signatures finalHeadroom headroom floor
+        (.dec objectId 1 check false none next)
   /-- `inc x n c true; next`, persistent, for every count and check flag. -/
   | persistentInc {headroom : Nat} {floor : FVarId → Nat} {objectId : FVarId} {count : Nat}
       {check : Bool} {next : Code .impure}
@@ -298,6 +316,7 @@ theorem CountedCallRunReady.ofCountedRunReady
   | inc a b c _ ih => exact .inc a b c ih
   | dec a b c d e _ ih => exact .dec a b c d e ih
   | checkedDec a b c d e f _ ih => exact .checkedDec a b c d e f ih
+  | decCall a b c d _ ih => exact .decCall a b c d ih
   | persistentInc _ ih => exact .persistentInc ih
   | persistentDec a _ ih => exact .persistentDec a ih
 
@@ -334,6 +353,7 @@ theorem CountedCallRunReady.withCall
   | dec a b c d e _ ih => exact .dec (decrementRefinement_withCall a call) b c d e ih
   | checkedDec a b c d e f _ ih =>
       exact .checkedDec a (decrementRefinement_withCall b call) c d e f ih
+  | decCall a b c d _ ih => exact .decCall (decrementRefinement_withCall a call) b c d ih
   | persistentInc _ ih => exact .persistentInc ih
   | persistentDec a _ ih => exact .persistentDec (decrementRefinement_withCall a call) ih
   | call a notTail b c d e f g _ ih => exact .call a notTail b c d e f g ih

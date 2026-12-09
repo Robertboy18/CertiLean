@@ -73,11 +73,10 @@ summaries of the module, and the C functions are closed under calls into `lean_a
 `lean_ctor_set` (and `lean_box_uint32`, which boxes a `UInt32` or a `Char` field). A result
 `none` is the tagged image of `lean_box(0)`, the boxed scalar `0` that the model of the source
 gives a constructor with no runtime field (`ConstructorAllocation`).
-On the callee route, a function whose result type has one value (`singleValued?`), such as `Unit`
-or a structure without fields, has the same statement with the encoding
-`Source.Claim.Encoding.single`, whose one image is `lean_box(0)` (`calleeTotalTheorem?`): its
-refinement is that of the module route of its one declaration, whose C function is closed alone
-or with `lean_box`. A function on the callee route whose result is an `Option` or a product with
+A function on the callee route whose result type has one value (`singleValued?`), such as `Unit`
+or a structure without fields, returns `lean_box(0)` in every runtime interface
+(`Tactic.Codegen.calleeNatTotalTheorem?`). A function on the callee route whose result is an
+`Option` or a product with
 an encoding of `resultEncoding?` (`WrapOf.wrap`) has the statement of the module route at that
 encoding, in every generated runtime (`Tactic.Codegen.calleeGeneratedTotal?`) or else over
 `EndToEnd.dispatcher` only, with a constructor read from the final memory.
@@ -285,8 +284,8 @@ inductive TotalRepresentation where
   /-- A pointer to a constructor block whose tag and fields the final memory of the call reads
   (`Source.Claim.MemRep.ctor`). -/
   | constructor
-  /-- The one element of a type with one element as `lean_box(0)`
-  (`Source.Claim.Encoding.single`). -/
+  /-- The one element of a type with one element as `lean_box(0)` (`Source.Claim.MemRep.nat` at
+  `0`, `Closing.Input.CalleeEntryReady.totalCorrect_of_silentTaggedImmediates`). -/
   | single
   /-- An `Option UInt32` argument as `lean_box(0)` for `none` or a pointer to a fresh constructor
   block with the field `lean_box(n)` for `some n` in the caller's memory
@@ -297,6 +296,9 @@ inductive TotalRepresentation where
   `lean_box((unsigned)i)`, the word `taggedWord (Source.Model.intPayload i)`
   (`Tactic.Codegen.LeanScalar.smallInt`). -/
   | smallInt
+  /-- A `Float` as a `double` whose bits `Float.ofBits` reads as it
+  (`Tactic.Header.LeanFloat.FloatRep`): several bit patterns of a NaN represent one value. -/
+  | float
   deriving BEq, Repr
 
 /-- The scope of a statement `f.codegen.total`: its runtime interfaces, and the representations of
@@ -324,6 +326,7 @@ def TotalRepresentation.text : TotalRepresentation → String
   | .single => "lean_box(0) of a type with one value"
   | .optionObject => "Option UInt32 object"
   | .smallInt => "small Int scalar object"
+  | .float => "double whose bits read as the Float"
 
 /-- The scope as the plain report prints it after `f.codegen.total`:
 `level 3: <runtime>; <arguments> -> <result>`, with `no argument` for a function without
@@ -1601,19 +1604,17 @@ def singleValued? (type : Expr) : Elab.TermElabM (Option Expr) := do
     return none
 
 /--
-The statement, proof and scope (`EndToEnd.dispatcher`, scalar arguments, and the result
-`lean_box(0)` of a type with one value or a constructor read from the final memory) of
-`f.codegen.total` through the callee route for `f` with the impure parameters `parameters`, from
-the refinement `refinesE : EndToEnd.CallRefines programE functionE declarationE codeE` of the
-callee route of the input `inputE`, when the result type of `f` has one element
-(`singleValued?`), or else is an `Option` or a product with an encoding read from the final memory
-(`resultEncoding?`); `none` when `f` has no parameter signature (`parameterSignature?`), a small
-`Int` parameter (`LeanScalar.intParameter?`) or a result type that is neither, or why there is
-none (the reason starts with the kind of the result). The
-refinement is that of the module route of the one member `inputE` (`EndToEnd.CallRefines` is
-`EndToEnd.ModuleCallRefines` at it by definition), and the statement is that of
-`moduleObjectTotalTheorem?` with the encoding `Source.Claim.Encoding.single` at the depth 1 (every
-outcome holds `lean_box(0)`, the image of `f a`), or with the encoding and depth of
+The statement, proof and scope (`EndToEnd.dispatcher`, scalar arguments, and a constructor read
+from the final memory) of `f.codegen.total` through the callee route for `f` with the impure
+parameters `parameters`, from the refinement
+`refinesE : EndToEnd.CallRefines programE functionE declarationE codeE` of the callee route of the
+input `inputE`, when the result type of `f` is an `Option` or a product with an encoding read from
+the final memory (`resultEncoding?`); `none` when `f` has no parameter signature
+(`parameterSignature?`), a small `Int` parameter (`LeanScalar.intParameter?`) or another result
+type (a result type with one value takes `calleeNatTotalTheorem?`), or why there is none (the
+reason starts with the kind of the result). The refinement is that of the module route of the one
+member `inputE` (`EndToEnd.CallRefines` is `EndToEnd.ModuleCallRefines` at it by definition), and
+the statement is that of `moduleObjectTotalTheorem?` with the encoding and depth of
 `resultEncoding?` (every outcome holds the image of `f a` in its final memory), whose readback
 equation the kernel checks by `Eq.refl`. With `refinesAt?`, which gives for a runtime base
 `base` the refinement of the callee route at `GeneratedRuntime base program dispatcherIds`
@@ -1628,15 +1629,9 @@ def calleeTotalTheorem? (f : Name) (parameters : List (Param .impure))
   let .ok signature ← parameterSignature? f parameters | return .ok none
   if (LeanScalar.intParameter? signature.scalars).isSome then return .ok none
   let resultType := signature.resultType
-  let encoding? ← match ← singleValued? resultType with
-    | some unique => pure <| some (mkApp2 (mkConst ``Source.Claim.Encoding.single) resultType
-        unique, 1, TotalRepresentation.single, "a result with one value")
-    | none =>
-      if resultType.isAppOf ``Option || resultType.isAppOf ``Prod then
-        pure <| (resultEncoding? resultType).map fun (encodingE, depth) =>
-          (encodingE, depth, TotalRepresentation.constructor, "a result read from the final memory")
-      else pure none
-  let some (encodingE, depth, output, kind) := encoding? | return .ok none
+  unless resultType.isAppOf ``Option || resultType.isAppOf ``Prod do return .ok none
+  let some (encodingE, depth) := resultEncoding? resultType | return .ok none
+  let kind := "a result read from the final memory"
   let membersE ← mkListLit (mkConst ``Closing.Input) [inputE]
   let declarationsE ← mkAppM ``List.map #[mkConst ``Closing.Input.declaration, membersE]
   let moduleType := mkAppN (mkConst ``ModuleCallRefines)
@@ -1659,13 +1654,12 @@ def calleeTotalTheorem? (f : Name) (parameters : List (Param .impure))
   match statement with
   | .error reason => return .error s!"{kind}: {reason}"
   | .ok statement =>
-    return .ok (some { statement with scope := { statement.scope with output } })
+    return .ok (some { statement with scope := { statement.scope with output := .constructor } })
 
 /-- The docstring of a statement `f.codegen.total` of the callee route (`calleeTotalTheorem?`) with
 the scope `scope`, in the namespace `ns` of the certificate of `f`, from the refinement
-`refinesName`: a result type with one value, or a constructor read from the final memory; in the
-runtime interface `EndToEnd.dispatcher` only, or in every generated runtime
-(`TotalRuntime.generatedRuntime`). -/
+`refinesName`: a constructor read from the final memory; in the runtime interface
+`EndToEnd.dispatcher` only, or in every generated runtime (`TotalRuntime.generatedRuntime`). -/
 def calleeTotalDoc (f ns refinesName : Name) (scope : TotalScope) : String :=
   let program := ns ++ `program
   let (runtimeText, interface, source, theoremName) := match scope.runtime with
@@ -1683,34 +1677,19 @@ def calleeTotalDoc (f ns refinesName : Name) (scope : TotalScope) : String :=
     | _ => (s!"in the runtime interface `EndToEnd.dispatcher {program}` only",
         s!"EndToEnd.dispatcher {program}", s!"the refinement `{refinesName}`",
         "Source.Claim.totalCorrect_of_moduleCallRefines_image_scalars")
-  if scope.output == .constructor then
-    s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over \
-      `Source.Claim.clightMemorySystem`, whose outcome is the returned value and the final \
-      memory) {runtimeText}: every \
-      execution of `clightMemorySystem {program} ({interface}) \
-      {ns ++ `function}` from a call on the Clight values of the scalars of the arguments `a` of \
-      `{f}` (`Tactic.Codegen.LeanScalar.encode`) with a call continuation, from every memory, \
-      ends, and every outcome at which it ends holds the image of `{f}` on `a` in its final \
-      memory (`Source.Claim.MemRep.image`): a pointer to a constructor block with its tag and \
-      fields, or `lean_box(n)`. From {source}, that of the module route of \
-      the one declaration of `{f}` (`EndToEnd.CallRefines`, by definition), the closure of its C \
-      function, with `lean_box` if it is not closed alone, under calls into themselves, \
-      `lean_alloc_ctor`, `lean_ctor_set` and, if it boxes a `UInt32` or a `Char`, \
-      `lean_box_uint32`, and the readback equation of the declaration \
-      (`{theoremName}`)."
-  else
   s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over \
     `Source.Claim.clightMemorySystem`, whose outcome is the returned value and the final \
     memory) {runtimeText}: every \
     execution of `clightMemorySystem {program} ({interface}) \
     {ns ++ `function}` from a call on the Clight values of the scalars of the arguments `a` of \
     `{f}` (`Tactic.Codegen.LeanScalar.encode`) with a call continuation, from every memory, \
-    ends, and every outcome at which it ends is `lean_box(0)`, the image of `{f}` on `a` in the \
-    type of its result, which has one value (`Source.Claim.Encoding.single`). From \
-    {source}, that of the module route of the one declaration of `{f}` \
-    (`EndToEnd.CallRefines`, by definition), the closure of its C function, with \
-    `lean_box` if it is not closed alone, under calls into themselves, `lean_alloc_ctor` and \
-    `lean_ctor_set`, and the readback equation of the declaration \
+    ends, and every outcome at which it ends holds the image of `{f}` on `a` in its final \
+    memory (`Source.Claim.MemRep.image`): a pointer to a constructor block with its tag and \
+    fields, or `lean_box(n)`. From {source}, that of the module route of \
+    the one declaration of `{f}` (`EndToEnd.CallRefines`, by definition), the closure of its C \
+    function, with `lean_box` if it is not closed alone, under calls into themselves, \
+    `lean_alloc_ctor`, `lean_ctor_set` and, if it boxes a `UInt32` or a `Char`, \
+    `lean_box_uint32`, and the readback equation of the declaration \
     (`{theoremName}`)."
 
 end LeanCodegen.Tactic.Codegen

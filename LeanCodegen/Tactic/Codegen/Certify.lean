@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import LeanCodegen.Tactic.Codegen.Validation
+import LeanCodegen.Tactic.Codegen.HeaderRoute
 
 /-!
 # `certify_codegen`
@@ -50,6 +51,11 @@ same `f.codegen.holes`, `[]`, and `f.codegen.residual` when the validator
 certifies the body by itself, so that the executable accepts the certificates
 of `certify_codegen f by tac` then.
 
+For an `@[extern]` function `f` the command first runs the header route (`headerRoute?`,
+`Tactic.Codegen.HeaderRoute`): when the header table has the row of `f` and its C function, it adds
+`f.codegen.computes` (the row's `Computes` theorem) and `f.codegen.total` (level (3) at Clight
+from it); when the table has none, it fails in R with the reason naming the missing row.
+
 When `certifyDeclaration` rejects `f`, the command adds nothing and fails
 with `certify_codegen: <phase>: <reason>`. The kernel's heartbeats per step
 (`Certified.kernelHeartbeats`) are traced under `trace.LeanCodegen.kernel`, and
@@ -66,7 +72,7 @@ open Lean Elab Command
 
 /--
 The kernel budget of one declaration, in the thousands of heartbeats that
-`maxHeartbeats` counts. Under `lake env lean`,
+`maxHeartbeats` counts; AUTOMATION_PLAN 5.6 sets 5 s. Under `lake env lean`,
 the declarations of `EndToEnd.Examples` use 24300 to 24900 heartbeats and the
 casesLine declarations of `EndToEnd.Examples.Cases` 25100 to 26400; `lake build`
 counts about 5% more, up to 27900. The casesLine declarations cost more for
@@ -101,7 +107,11 @@ syntax (name := certifyCodegen) "certify_codegen " ident (" by " tacticSeq)? : c
           return true
         Term.reportUnsolvedGoals remaining
         return false
-      match ← liftTermElabM (certifyDeclaration f closeResidual?).run with
+      -- An `@[extern]` function: its header row (`headerRoute?`), before the other phases.
+      let decision : DecisionM Certified := do
+        if let some certified ← headerRoute? f then return certified
+        certifyDeclaration f closeResidual?
+      match ← liftTermElabM decision.run with
       | .error rejection =>
           setEnv saved
           throwError "certify_codegen: {rejection.phase}: {rejection.reason}"

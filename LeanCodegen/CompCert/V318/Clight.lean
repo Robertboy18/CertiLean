@@ -15,14 +15,13 @@ import Init
 # CompCert 3.18 Clight syntax
 
 The abstract syntax CompCert 3.18 uses in `common/AST.v`, `cfrontend/Ctypes.v`,
-`cfrontend/Cop.v` and `cfrontend/Clight.v`: Rocq's `Positive` identifiers with their
+`cfrontend/Cop.v` and `cfrontend/Clight.v`: CompCert's `positive` identifiers with their
 injective natural-number encoding, C types, unary and binary operators, expressions with
 `Expr.typeOf`, external-function signatures and memory chunks, statements and labeled
 statements, functions, global definitions, composite definitions, and `ProgramInput`,
 the arguments accepted by `Ctypes.make_program`. Fixed-width integers and floating
-constants are represented by their bit patterns; the Rocq bridge runs `make_program` and
-must show that these encodings agree with CompCert's integer and floating-point
-libraries.
+constants are represented by their bit patterns; nothing here relates these encodings to
+CompCert's integer and floating-point libraries.
 
 The module also defines the two sequencing shapes generated code takes:
 `Statement.makeSeq` (CompCert's left-associated `SimplExpr.makeseq`) and
@@ -51,7 +50,7 @@ theorem Positive.toNat_pos (value : Positive) :
     0 < value.toNat := by
   induction value <;> simp_all [Positive.toNat]
 
-/-- The natural-number encoding of Rocq positive identifiers is injective. -/
+/-- The natural-number encoding of positive identifiers is injective. -/
 theorem Positive.toNat_injective :
     Function.Injective Positive.toNat := by
   intro left right equal
@@ -567,8 +566,8 @@ structure CompositeDefinition where
 /--
 The proof-relevant inputs to CompCert 3.18's `Ctypes.make_program`.
 
-The Rocq bridge constructs the actual `Clight.program`, including its checked
-composite environment, from these fields.
+CompCert's `make_program` builds the `Clight.program`, with its checked composite
+environment, from these fields.
 -/
 structure ProgramInput where
   compositeTypes : List CompositeDefinition
@@ -582,7 +581,7 @@ namespace LeanCodegen.CompCert.V318.FrontendHelpers
 
 open Clight
 
-/-- Successor on Rocq's positive binary identifiers. -/
+/-- Successor on positive binary identifiers (CompCert's `Pos.succ`). -/
 def positiveSucc : Positive → Positive
   | .one => .bit0 .one
   | .bit0 rest => .bit1 rest

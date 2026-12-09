@@ -120,7 +120,7 @@ theorem testFunction_totalCorrect_application :
     (by decide) (by decide) (by decide)
     (by
       simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-      exact ⟨.inl (.inl (.inl (by simp [Runtime.GeneratedRuntime.Payload]))), .inr trivial⟩)
+      exact ⟨.inl (.inl (.inl (by simp [Runtime.GeneratedRuntime.Payload]))), .inr ⟨_, rfl⟩⟩)
     (by decide) (.head _) rfl (fun _ _ _ => rfl)
     fun a => testFunction_computes_application a.1 a.2
 

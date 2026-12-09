@@ -116,6 +116,7 @@ theorem CountedRunReady.callErasable
   | inc _ _ _ _ ih => exact .inc ih
   | dec decrementRefinement _ _ _ _ _ ih => exact .dec decrementRefinement ih
   | checkedDec _ decrementRefinement _ _ _ _ _ ih => exact .dec decrementRefinement ih
+  | decCall decrementRefinement _ _ _ _ ih => exact .dec decrementRefinement ih
   | persistentInc _ ih => exact .inc ih
   | persistentDec decrementRefinement _ ih => exact .dec decrementRefinement ih
 
@@ -256,6 +257,7 @@ theorem CountedCallRunReady.callErasable
   | inc _ _ _ _ ih => exact .inc ih
   | dec decrementRefinement _ _ _ _ _ ih => exact .dec decrementRefinement ih
   | checkedDec _ decrementRefinement _ _ _ _ _ ih => exact .dec decrementRefinement ih
+  | decCall decrementRefinement _ _ _ _ ih => exact .dec decrementRefinement ih
   | persistentInc _ ih => exact .inc ih
   | persistentDec decrementRefinement _ ih => exact .dec decrementRefinement ih
   | call callLet _ signature_eq _ _ _ _ _ _ ih =>

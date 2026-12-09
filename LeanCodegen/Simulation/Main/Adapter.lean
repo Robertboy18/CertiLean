@@ -216,7 +216,7 @@ def wrapperCallContinuation
 /--
 The exact CompCert 3.18 computations used by the standard-entry wrapper.
 
-The corresponding Rocq theorem is `lean_process_entry_laws_checked`: function classification is
+Function classification is
 structural, signed 32-bit same-type casts are identity, LP64 converts integer
 zero to the `Vlong` null representation for `char **`, and freeing the empty
 wrapper-local environment leaves memory unchanged.

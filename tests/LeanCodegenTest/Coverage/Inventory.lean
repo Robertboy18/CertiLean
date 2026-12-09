@@ -57,8 +57,8 @@ The inventory gate (`Coverage.gate`) requires of every row a validator node (a `
 constructor in `ready`), a framed step and an ownership rule, except the requirements that
 `exemptions` lists with their reasons. The gate fails when a row meets an exempted requirement,
 so an exemption goes as soon as its requirement is met; the `#guard_msgs` below pins the number of
-exemptions. A requirement is met when the cited
-names exist, not by what they state (`Coverage.Row.meets`).
+exemptions. A requirement is met when the cited names exist, not by what they state
+(`Coverage.Row.meets`).
 -/
 
 namespace LeanCodegenTest.Coverage
@@ -96,10 +96,11 @@ def letValueRows : List Row := [
       the constructor, not derived from the checked program." },
   { construct := ``LetValue.fvar
     located := [``ClosureApplicationLetExecution.steps,
-      ``ClosureBlockRelation.exists_applyOneExclusiveCall]
+      ``ClosureBlockRelation.exists_applyExclusiveCall]
     obligation := "Closure application: only the Clight steps of the statement given the \
-      execution of the `lean_apply_n` call, and `lean_apply_1` on an exclusive closure that it \
-      saturates; under- and over-application, shared closures and `lean_apply_m` are open." },
+      execution of the `lean_apply_n` call, and `lean_apply_n` (every fixed arity `n`) on an \
+      exclusive closure that it saturates; under- and over-application, shared closures and \
+      `lean_apply_m` are open." },
   { construct := ``LetValue.ctor
     ready := [``CalleeBodyReady.constructor, ``CalleeBodyReady.constructorSetters,
       ``CalleeBodyReady.scalarConstructor]
@@ -143,18 +144,18 @@ def letValueRows : List Row := [
       outside `Source.primNames` (the `Nat` externs and the {Source.rowNames.length} integer and \
       `Bool` externs of the header rows, `UInt8.decEq` among them, `Source.rowOf?`), and self tail \
       calls in `CalleeBodyReady` are open; the calls of the header-table externs run on Clight \
-      (`Header.callsRefine_prim`), and the line route and the module route \
-      link them into the generated program (`Header.HeaderLink`, \
+      (`Header.callsRefine_prim`), and the line route (since hdr 99f43f46) and the module route \
+      (since hdr 5759656d) link them into the generated program (`Header.HeaderLink`, \
       `LineCalleeReady.callRefines_linked`, `moduleCallRefines_linked`), at level (1) only; the \
       counted call `let` of a counted callee (`CountedCallRunReady.call`, \
-      `countedCalleeLetRecursive`, `LeanCodegen/Simulation/Concrete/Heap/CallLet.lean`) runs \
+      `countedCalleeLetRecursive`, `LeanCodegen/Simulation/Concrete/Heap/CallLet.lean:578`) runs \
       in the closed-call semantics \
       of the module; the closed calls of a counted module, whose declarations may call each \
       other, are counted call runs that keep the caller's `HeapBoundary` \
       (`CountedModule.countedCallRuns`, `CountedModule.heapBoundary_of_closedCall`); the call \
       route of `certify` states level (3), without `f.codegen.refines`, for a generated body \
       whose calls are of functions of the C file that it certifies first \
-      (`Tactic.Codegen.certifyCalls`, `LeanCodegen/Tactic/Codegen/CallRoute.lean`); no \
+      (`Tactic.Codegen.certifyCalls`, `LeanCodegen/Tactic/Codegen/CallRoute.lean:516`); no \
       `certify_codegen` fragment." },
   { construct := ``LetValue.pap
     ready := [``CalleeBodyReadyAt.pap]
@@ -162,25 +163,25 @@ def letValueRows : List Row := [
     located := [``LocatedEntryRelation.papLetRecursive]
     obligation := "Only in counted bodies: the constructor `CalleeBodyReadyAt.pap` asks \
       `counted = true`, and the validator's `pap` node gives it (`BodyProfile.checkPap_sound`, \
-      `LeanCodegen/Simulation/Concrete/Body/Validate.lean`) for a `let` at an object type \
+      `LeanCodegen/Simulation/Concrete/Body/Validate.lean:1258`) for a `let` at an object type \
       whose arguments are variables or erased (EmitC stores `lean_box(0)` for an erased one, with \
       the header of `lean_box` in the profile), of a function whose emitted C function checks \
       (`papSourceCheck`), with more parameters than arguments and fewer than `2 ^ 16`, at the \
       arity that the profile's partial applications give it (on the counted route of `certify`, \
       the arities of the definitions of the C file, `Counted.papReason?`). Its step is the \
       counted `countedPapLetRecursive` \
-      (`LeanCodegen/Simulation/Concrete/Heap/CountedPap.lean`), which writes the fresh \
+      (`LeanCodegen/Simulation/Concrete/Heap/CountedPap.lean:128`), which writes the fresh \
       closure's count `1`, in the counted simulation of a certified body \
       (`CalleeBodyReadyAt.countedReturnRecursive`, \
-      `LeanCodegen/Simulation/Concrete/Heap/CountedSteps.lean`), which gives \
+      `LeanCodegen/Simulation/Concrete/Heap/CountedSteps.lean:746`), which gives \
       `EntryCountedRefines` at headroom 0 (`CalleeEntryReady.entryCountedRefines`, \
-      `LeanCodegen/EndToEnd/Closing/Counted.lean`): level (1) under the entry premise \
+      `LeanCodegen/EndToEnd/Closing/Counted.lean:262`): level (1) under the entry premise \
       `CountsReady 0`; the generated callee of a body that creates partial applications has the \
       partial-application readiness of its Clight model \
       (`Closing.Input.partialApplicationsReadyAt`). On the compiler's body of `addTo`, whose \
       closure captures an object parameter, `addTo_checkPap` evaluates `checkPap` in the kernel, \
       `addTo_bodyReady` applies `checkPap_sound` to it, and `addTo_clightRun` \
-      (`tests/LeanCodegenTest/Codegen/CountedPap.lean`) runs the Clight function of `addTo` \
+      (`tests/LeanCodegenTest/Codegen/CountedPap.lean:206`) runs the Clight function of `addTo` \
       on every heap argument from the source run `addTo_sourceRun` (`:184`); `lengthAdder` \
       partially applies `addLength._boxed` to an erased argument. Open: partial applications \
       outside counted bodies, or of a function that is not a definition of the C file \
@@ -208,7 +209,7 @@ def letValueRows : List Row := [
     examples := [``Source.GetOr0.getOr0_clight]
     obligation := "Only `UInt32`: unboxing to `UInt8`, `UInt16`, `UInt64`, `USize`, `Float` and \
       `Float32` is open. The counted step runs in counted call runs (`EndToEnd.FieldOf` as a \
-      counted module, `fieldOf_countedModule`, `tests/LeanCodegenTest/Heap/FieldOf.lean`)." },
+      counted module, `fieldOf_countedModule`, `tests/LeanCodegenTest/Heap/FieldOf.lean:221`)." },
   { construct := ``LetValue.isShared
     obligation := "No step: `lean_is_exclusive` and its relation to ownership are open." }]
 
@@ -226,16 +227,16 @@ def codeRows : List Row := [
     obligation := "No `CalleeBodyReady` constructor (`CalleeBodyReady.emitJoinPoints_eq`: a \
       certified body emits no join point); the join environment and its invariant are premises. \
       The framed step at every Clight tail and lexical root (`FramedLocatedRecursiveOn`, \
-      `LeanCodegen/Simulation/Concrete/Call/Framed.lean`) gives the framed body of `joinLit` \
-      (`framedBodyCertificate`, `tests/LeanCodegenTest/Body/ShapedJoin.lean`), with the jump \
+      `LeanCodegen/Simulation/Concrete/Call/Framed.lean:122`) gives the framed body of `joinLit` \
+      (`framedBodyCertificate`, `tests/LeanCodegenTest/Body/ShapedJoin.lean:371`), with the jump \
       environment from the emitted origins of any number of joins on the emission spine \
       (`EmittedFunctionSpineJoinOrigins.ofCertifiedJoinsOnSpine`, \
-      `LeanCodegen/Simulation/Concrete/Jump/Spine.lean`, under `CodeJoinsOnSpine`, checked \
+      `LeanCodegen/Simulation/Concrete/Jump/Spine.lean:1204`, under `CodeJoinsOnSpine`, checked \
       by `CodeJoinsOnSpine.check`, `:553`); the join bodies are not a circular premise: under \
       every source join environment that extends a syntactic one they grow by one fresh \
       declaration proved at the smaller environment (`FramedJoinBodies.insert`, \
-      `LeanCodegen/Simulation/Concrete/Jump/Bodies.lean`), which gives the body of `joinLit` \
-      (`underRecursive`, `tests/LeanCodegenTest/Body/JoinBodies.lean`); `certify` does not \
+      `LeanCodegen/Simulation/Concrete/Jump/Bodies.lean:286`), which gives the body of `joinLit` \
+      (`underRecursive`, `tests/LeanCodegenTest/Body/JoinBodies.lean:131`); `certify` does not \
       use it (`GeneratedCallee.joinPoints`)." },
   { construct := ``Code.jmp
     framed := [``JumpStructuralEnvironment.framedJumpRecursiveOnAt,
@@ -244,10 +245,10 @@ def codeRows : List Row := [
     obligation := "No `CalleeBodyReady` constructor; the jump environment, the argument setup \
       and the continuation simulation are premises, also of the framed step at every Clight \
       tail and lexical root (`framedJumpRecursiveOnAt`, \
-      `LeanCodegen/Simulation/Concrete/Jump/Framed.lean`). The \
+      `LeanCodegen/Simulation/Concrete/Jump/Framed.lean:145`). The \
       structural jump environment is built from the emitted origins of the spine joins \
       (`JumpStructuralEnvironment.ofSpineJoinOrigins`, \
-      `LeanCodegen/Simulation/Concrete/Jump/Spine.lean`), which \
+      `LeanCodegen/Simulation/Concrete/Jump/Spine.lean:1301`), which \
       `EmittedFunctionSpineJoinOrigins.ofCertifiedJoinsOnSpine` (`:1204`) gives from the function \
       section certificate for any number of joins on the emission spine (`CodeJoinsOnSpine`, \
       `:421`, with its Bool check `CodeJoinsOnSpine.check`, `:553`) when the entry is not boxed \
@@ -268,7 +269,7 @@ def codeRows : List Row := [
       ``Source.Pick.pick_clight, ``Source.IsSome.isSome_clight, ``Source.GetOr0.getOr0_clight]
     obligation := "`UInt16`/`UInt32` enum discriminants are open; the object-tag `if` and \
       `switch` (`ShapedBodyReady.objectTagIf`, `objectTagSwitch`; certify's shaped route takes \
-      both) read the heap-shape invariant \
+      both since top 76ea6de2) read the heap-shape invariant \
       `HeapInvariant`, which the erased, small-natural, scalar-literal, constructor, `oproj`, \
       `UInt32` `unbox` and `box` lets preserve, and so do module and modeled extern call lets \
       when the closed calls are shaped (`ShapedBodyReady.erased`, `natural`, `scalarLiteral`, \
@@ -326,31 +327,31 @@ def codeRows : List Row := [
       simulation (`CountedBodyReady.countedFramedLocatedRecursive`) takes `CountsReady` headroom \
       and the heap fact at the entry as premises. Certify takes a body whose nonpersistent \
       increments sit anywhere among the nodes of the body validator at counted \
-      (`BodyModule.validateAt_sound`, `LeanCodegen/Simulation/Concrete/Body/Validate.lean`, \
+      (`BodyModule.validateAt_sound`, `LeanCodegen/Simulation/Concrete/Body/Validate.lean:1574`, \
       the constructor `CalleeBodyReadyAt.inc`) and states \
       `EntryCountedRefines` at headroom 0 (`CalleeEntryReady.entryCountedRefines`, \
-      `LeanCodegen/EndToEnd/Closing/Counted.lean`, \
+      `LeanCodegen/EndToEnd/Closing/Counted.lean:262`, \
       through `CalleeBodyReadyAt.countedClightCallRun_zero`, \
-      `LeanCodegen/Simulation/Concrete/Body/CountedValidate.lean`): \
+      `LeanCodegen/Simulation/Concrete/Body/CountedValidate.lean:277`): \
       level 1 under the entry premise `CountsReady 0`, reported with the \
       fragment `counted`, for primitive calls and the calls of header rows over the links of the \
       callee route (`Header.countedCallsRefine_links`). A `CountedBodyReady` body at the zero floor, a run of \
       increments that begins a body certified by `CalleeBodyReady`, is such a body \
       (`CountedBodyReady.calleeBodyReadyAt`, \
-      `LeanCodegen/Simulation/Concrete/Body/CountedValidate.lean`). Its increments are the step \
-      `framedIncRecursive_zero` (`LeanCodegen/Simulation/Concrete/Heap/Run.lean`, \
+      `LeanCodegen/Simulation/Concrete/Body/CountedValidate.lean:204`). Its increments are the step \
+      `framedIncRecursive_zero` (`LeanCodegen/Simulation/Concrete/Heap/Run.lean:341`, \
       through `CountedBodyReady.countedFramedLocatedRecursive_zero`, \
-      `LeanCodegen/Simulation/Concrete/Body/CountedValidate.lean`), whose count premise is \
+      `LeanCodegen/Simulation/Concrete/Body/CountedValidate.lean:67`), whose count premise is \
       `CountsReady 0`, for every count: on a count without room the word enters the drop band \
       (`RefCount.Encodes.isDropStopped_incRefN`), which encodes the source count \
       `RefCount.stuck` that the increment gives (`CountsReady.increment_zero`, \
-      `LeanCodegen/Simulation/Concrete/Heap/Tracked.lean`). At a module call the entry premises come from the caller: \
+      `LeanCodegen/Simulation/Concrete/Heap/Tracked.lean:69`). At a module call the entry premises come from the caller: \
       `lower_entryCountedCallRun_of_arguments` \
-      (`LeanCodegen/Simulation/Concrete/Body/Counted.lean`) takes `CountsReady` at the call \
+      (`LeanCodegen/Simulation/Concrete/Body/Counted.lean:517`) takes `CountsReady` at the call \
       and the argument floors (`ParametersAbove`), and `lower_countedCallRun` (`:577`) gives \
       `CountsReady` after the return (`CountedClightCallRun`) when the final heap holds only \
       constructors; `CountedClightCallRun.of_countedReturnRecursive` \
-      (`LeanCodegen/Simulation/Concrete/Heap/Run.lean`, from the counted top-level call \
+      (`LeanCodegen/Simulation/Concrete/Heap/Run.lean:1191`, from the counted top-level call \
       `CountedClightCallReturn.of_countedReturnRecursive`, `:1141`) gives it for a callee body \
       with a \
       `CountedReturnRecursive` simulation, with no condition on the kinds of the heap objects; \
@@ -360,7 +361,7 @@ def codeRows : List Row := [
       with the counted call run `lower_countedClightCallRun` on heaps of every object kind and \
       the caller's `HeapBoundary` after it (`lower_countedClightCallRun_heapBoundary`, through \
       `CountedRunReady.returnShaped`; tested on the generated callee of `firstExport`, \
-      `mixed_call`, `tests/LeanCodegenTest/Heap/Run.lean`); increments after other instructions are open. \
+      `mixed_call`, `tests/LeanCodegenTest/Heap/Run.lean:335`); increments after other instructions are open. \
       A step by any \
       `n ≤ LEAN_RC_INC_MAX` for every count and result relation: `exists_incrementStep`. At the \
       source, \
@@ -370,7 +371,8 @@ def codeRows : List Row := [
   { construct := ``Code.dec
     ready := [``CalleeBodyReady.persistentDec, ``ShapedBodyReady.persistentDec,
       ``CountedBodyReady.dec, ``CountedBodyReady.checkedDec, ``CountedBodyReady.persistentDec,
-      ``CountedRunReady.dec, ``CountedRunReady.checkedDec, ``CountedRunReady.persistentDec]
+      ``CountedRunReady.dec, ``CountedRunReady.checkedDec, ``CountedRunReady.decCall,
+      ``CountedRunReady.persistentDec]
     framed := [``LocatedEntryRelation.persistentDecRecursive,
       ``LocatedEntryRelation.framedDecHeapRecursive,
       ``LocatedEntryRelation.framedCheckedDecHeapRecursive]
@@ -382,7 +384,8 @@ def codeRows : List Row := [
       a local above its floor, before a certified body (`CountedBodyReady.dec`, \
       `CountedBodyReady.checkedDec`), with the entry premises of `inc`, or in any order with \
       projections and increments before a return (`CountedRunReady.dec`, \
-      `CountedRunReady.checkedDec`). Outside callee bodies, \
+      `CountedRunReady.checkedDec`, and `CountedRunReady.decCall` as a call of the external \
+      declarations). Outside callee bodies, \
       the release of a two-field `PairCell`; the release \
       cascade of other objects is open. The converse of the linked deletion loop \
       (`ColdRelease.linked`) takes `LinkReady` as a premise; `LinkReady` over the blocks of the \
@@ -390,18 +393,20 @@ def codeRows : List Row := [
       `HeapBoundary.linkReady`, `HeapBoundary.coldRelease_linked`, Heap/Link.lean) when every \
       object is a constructor, `FieldsAllocated` holds and the encoding places the blocks below \
       2^48. At the source it is ghost, as `inc`. The source model of the claims that `certify` \
-      generates runs `dec` by the concrete reference decrement: `Source.Model.prims` sets `decrement` to `ReferenceDecrement` and \
+      generates runs `dec` by the concrete reference decrement: `Source.Model.prims` \
+      (`LeanCodegen/Source/Model.lean:684`) sets `decrement` to `ReferenceDecrement` and \
       `delete` to `DeleteObject`, so in `Runtime.model (Source.Model.prims.withPartialApply \
       globals)`, the model of `EntryCountedRefines`, a persistent `dec` \
       (`Source.Model.exec_dec_persistent`) and a `dec` of a heap object whose count stays live \
       (`Source.Model.exec_dec_nonfinal`) have an `Exec` for every continuation that has one \
-      (`tests/LeanCodegenTest/Codegen/CountedHeader.lean`), and so do a checked `dec` of a \
+      (`tests/LeanCodegenTest/Codegen/CountedHeader.lean:76-118`), and so do a checked `dec` of a \
       tagged value and a `dec` that frees at a count of one; code without `dec` and `del` has \
       the runs it has at the empty relations (`Source.Model.exec_model_iff_of_releaseFree`). \
       A concrete body with a persistent `dec` and a `dec` of a shared object returns at that \
-      model (`decBody_exec`, `tests/LeanCodegenTest/Codegen/CountedHeader.lean`), and every \
+      model (`decBody_exec`, `tests/LeanCodegenTest/Codegen/CountedHeader.lean:185`), and every \
       `EntryCountedRefines` for it gives a Clight run from that source run. `certify` takes only \
-      persistent `dec` nodes (`CalleeBodyReadyAt.persistentDec`); no `certify` input reaches a \
+      persistent `dec` nodes (`CalleeBodyReadyAt.persistentDec`, \
+      `LeanCodegen/Simulation/Concrete/Body/Ready.lean:381`); no `certify` input reaches a \
       nonpersistent `dec` yet: the dispatcher has rules for `lean_dec` and `lean_dec_ref` \
       (`RefCountRuntimeLayer.Call.taggedDec`, `RefCountRuntimeLayer.Call.heapDec`), and \
       `LocatedEntryRelation.countedDecCallRecursive` (Heap/DecrementCall.lean) is a counted step \
@@ -420,7 +425,8 @@ def codeRows : List Row := [
 def ownershipOpen : String :=
   "Open: the ownership checker of the final impure LCNF (`Source.Ownership.check`, whose \
     rejections name a `Source.Ownership.Rule`) decides the rules, but no theorem states that its \
-    acceptance of a body implies an ownership invariant for the whole body. The invariant `Source.Ownership.Tracks` (`Holds`, the token accounting, with `Values`, \
+    acceptance of a body implies an ownership invariant for the whole body. \
+    The invariant `Source.Ownership.Tracks` (`Holds`, the token accounting, with `Values`, \
     the meaning of the checker's records of kinds, field projections, known constructors with \
     their whole layout and scalar slots in the counted state) is preserved by one accepted step \
     of the plain rules (`Holds.check_objectProjection` to `Holds.check_box`, `Values.letScalar` \
@@ -432,8 +438,8 @@ def ownershipOpen : String :=
     checks. The lifts \
     `Source.Ownership.Invariant.Entry.lift` to `Entry.lift_fragmentFinal_closeCalls` relate a \
     logical and a counted run of the runtime model from the premise `Entry`, which the checker \
-    does not supply; they are not memory safety, and the two-arm correspondence \
-    of the `isShared` switch is unproved."
+    does not supply; they are not memory safety: the two-arm correspondence \
+    of the `isShared` switch is unproved, and so is the case of a reuse cell with a child."
 
 /-- The exemptions of `construct` from each of `requirements`, all for the reason `reason`. -/
 def exempt (construct : Name) (requirements : List Requirement) (reason : String) :
@@ -443,7 +449,7 @@ def exempt (construct : Name) (requirements : List Requirement) (reason : String
 /-- The exemptions from the inventory gate, with their reasons. -/
 def exemptions : List Exemption :=
   exempt ``LetValue.fvar Requirement.all
-      "Out of this window: closure application." ++
+      "Not covered yet: closure application." ++
     exempt ``LetValue.pap [.ownership]
       "Open: the ownership checker of the final impure LCNF rejects every partial application \
         (`Source.Ownership.Rule.partialApplication`)." ++
@@ -513,11 +519,18 @@ the certified scalar bodies whose Clight body is call-free and whose parameter a
 `Bool`, unsigned integer types, enumerations, `Char` (its code point) or structures with one such
 field, with erased parameters passed as `lean_box(0)`
 (`Source.Claim.totalCorrect_of_refines_denote`, `Tactic.Codegen.totalTheorem?`; enumeration results
-through `Tactic.Codegen.enumValue_injective`: `nextShade` in
-`tests/LeanCodegenTest/Codegen/Total.lean`), and for such parameters and a `Nat`
+since cert ea90922, through `Tactic.Codegen.enumValue_injective`: `nextShade` in
+`tests/LeanCodegenTest/Codegen/Total.lean`), and, since 02d58e02, for such parameters and a `Nat`
 result returned tagged, below `2 ^ 63` (`Source.Claim.totalCorrect_of_refines_denote_nat`), whose
 Clight body may call the header's `lean_unsigned_to_nat` on its small branch, not the external
-`lean_big_usize_to_nat`; across internal
+`lean_big_usize_to_nat`; on the callee route, for every runtime interface, with `Nat` parameters
+passed tagged below `2 ^ 63` beside such parameters and a scalar or tagged `Nat` result, and, since
+2c5a7a8a, for such parameters (or none) with the result `lean_box(0)` of a type with one value,
+such as `Unit` (`Tactic.Codegen.calleeNatTotalTheorem?`, through
+`EndToEnd.Closing.Input.CalleeEntryReady.totalCorrect_of_silentTaggedImmediates`, at the tagged
+index `0` for a type with one value, from the refinement in the silent runtime interface, whose runs
+make no external call: `unitConst` in `tests/LeanCodegenTest/Codegen/Nullary.lean`, `unitOfNat` in
+`tests/LeanCodegenTest/Codegen/TotalSingle.lean`); across internal
 calls it holds for a function of a set of internal functions closed under calls
 (`Source.Claim.totalCorrect_of_externalCallsClosed` with no external function), with one
 instance, a body that calls the header function `lean_uint32_add`, whose run
@@ -525,13 +538,12 @@ instance, a body that calls the header function `lean_uint32_add`, whose run
 the theorem of its row (`Tactic.Header.totalCorrect_of_computes_callsClosed`,
 `tests/LeanCodegenTest/Source/ClaimCalls.lean`). `certify` states it for a body with calls of
 functions of the C file on the call route (`Tactic.Codegen.callsTotal`, each callee certified
-first), for every runtime interface, and on the module route
-(`Tactic.Codegen.moduleTotalTheorem?`, through `Source.Claim.totalCorrect_of_closedBody`), in
-`GeneratedRuntime base program EndToEnd.dispatcherIds` for every `base` (at a result
+first), for every runtime interface, and, since 515ab582, on the module route
+(`Tactic.Codegen.moduleTotalTheorem?`, through `Source.Claim.totalCorrect_of_closedBody`), since
+s33l3 in `GeneratedRuntime base program EndToEnd.dispatcherIds` for every `base` (at a result
 read from the final memory for every `base` with `GeneratedRuntime.ExcludesOn base`), or else in
 the runtime interface `EndToEnd.dispatcher` of the program only, not for every runtime interface, with
-scalar parameters, and with scalar results, `lean_box(0)` of a type with one value
-(`Source.Claim.Encoding.single`) or, read from the final memory, `Option` and product
+scalar parameters, and with scalar results or, read from the final memory, `Option` and product
 results (`Tactic.Codegen.moduleObjectTotalTheorem?`, whose only external calls are
 `lean_alloc_ctor` and `lean_ctor_set` of the generated runtime); it takes no other calls of
 external functions and no parameter in memory. Across reference-count calls the level (3) of `keepOpt`

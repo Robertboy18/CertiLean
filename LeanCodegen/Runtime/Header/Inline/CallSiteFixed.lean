@@ -270,7 +270,7 @@ theorem CallsReturnOwned.applySharedFixedAt {program : CheckedProgram}
     have quiet := Concrete.Steps.ofQuiet calleeSteps
     obtain ⟨exitMemory, release, releasePreservation, exitObject⟩ :=
       (object.preserved calleePreservation).release inside above next
-    obtain ⟨trace, call⟩ := applies (.shared rfl rfl withinMax object.countRead
+    obtain ⟨trace, call⟩ := applies (.shared rfl rfl rfl withinMax object.countRead
       (fun same => above (by subst same; decide)) object.arityRead object.fixedCountRead
       object.functionRead object.argumentLoads
       (ClosureApplicationRuntimeLayer.FixedIncrements.scalars tagged) lookup calleeType quiet.1
@@ -337,7 +337,7 @@ theorem CallsReturnOwned.applyExclusiveFixedAt {program : CheckedProgram}
         simp only [closureAllocationBytes, closureArgumentOffset, Int.ofNat_eq_natCast]
         omega)
       returned.freeable
-    obtain ⟨trace, call⟩ := applies (.exclusive rfl rfl
+    obtain ⟨trace, call⟩ := applies (.exclusive rfl rfl rfl
       (ClosureObject.applyOneExclusiveCall (argument := argument) object withinMax) lookup
       calleeType quiet.1 quiet.2 rfl ⟨block, rfl, freeing⟩)
     exact ⟨_, hargs memory, trace, _, v,

@@ -12,7 +12,8 @@ import LeanCodegen.Source.Claim.TotalNat
 
 The callee route to level 3 on immediate arguments (`Source.Claim.Immediate`: scalars, and natural
 numbers below the small-`Nat` bound `2 ^ 63` as the tagged words `lean_box(n)`), with a scalar or a
-tagged `Nat` result, in every runtime interface, from the run of the call in the silent runtime
+tagged `Nat` result or the result `lean_box(0)` of a type with one value, in every runtime
+interface, from the run of the call in the silent runtime
 interface `runtime.silent` (`Concrete.Runtime.Interface.silent`, no external call):
 
 * `Source.Claim.totalCorrect_of_silentClosedBody`: a body of a closed module whose refinement holds
@@ -26,7 +27,10 @@ interface `runtime.silent` (`Concrete.Runtime.Interface.silent`, no external cal
 * `Source.Claim.holds_of_valueRelation_tagged`: a Clight value related to `.tagged n` is
   `lean_box(n)` with `n < 2 ^ 63` (`MemRep.nat`).
 * `Closing.Input.CalleeEntryReady.totalCorrect_of_silentImmediates` (a scalar result) and
-  `Closing.Input.CalleeEntryReady.totalCorrect_of_silentNatImmediates` (a tagged `Nat` result):
+  `Closing.Input.CalleeEntryReady.totalCorrect_of_silentTaggedImmediates` (a tagged result
+  `lean_box(index b)` for an injective `index`; a `Nat` at `index := id`,
+  `Closing.Input.CalleeEntryReady.totalCorrect_of_silentNatImmediates`, and a result type with
+  one value at `index := fun _ => 0`):
   the callee route of an input with its entry facts, the facts of its body and header-table
   functions or narrow conversions linked to it (`Header.ExternLink`), from the body validation at
   `runtime.silent` (`Closing.Input.CalleeEntryReady.callRefines_linked_at`), the readback equation
@@ -187,15 +191,65 @@ theorem CalleeEntryReady.totalCorrect_of_silentImmediates {A B : Type}
     (fun _ _ _ related => related.representation.target_unique (valueRelation_scalarValue _ _))
     typed casted readback
 
+/-- **Level 3 at Clight for the callee route on immediate arguments with a tagged result, in every
+runtime interface.** `CalleeEntryReady.totalCorrect_of_silentImmediates` for a body whose readback
+equation answers the tagged natural number `.tagged (index (f a))`, for an injective `index`: in
+every runtime interface `runtime` every execution of `clightSystem` from a call on the Clight
+values of the immediates `enc a` with a call continuation ends, and every outcome at which it ends
+is `.long (taggedWord (index (f a)))`, `lean_box(index (f a))`, with
+`index (f a) < smallNatBound lean64` (`MemRep.nat` at `index (f a)`, by
+`holds_of_valueRelation_tagged`). A `Nat` result is `index := id`
+(`CalleeEntryReady.totalCorrect_of_silentNatImmediates`), and a result type with one value is
+`index := fun _ => 0`, whose outcome is `lean_box(0)`. The run in `runtime.silent` calls no
+external function, so a header function that would call `lean_big_usize_to_nat` on a large value
+takes its small branch. -/
+theorem CalleeEntryReady.totalCorrect_of_silentTaggedImmediates {A B : Type}
+    (ready : input.CalleeEntryReady) (body : input.CalleeBody)
+    (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
+    (runtime : Concrete.Runtime.Interface) (projectionIds : ProjectionHeaderClight.Identifiers)
+    (bodyReady :
+      CalleeBodyReady input.programCertificate input.program runtime.silent projectionIds
+        [input.declaration]
+        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
+        (input.linkedFunctions links) (ready.callee body input.program runtime.silent) input.code)
+    (bodyScoped : Guard.scopedOk [] input.code = true)
+    {enc : A → List Immediate} (fits : ∀ a, ∀ argument ∈ enc a, argument.Fits)
+    {index : B → Nat} (injective : ∀ b b', index b = index b' → b = b') {f : A → B}
+    (typed : ∀ a, ParametersTyped input.declaration.params.toList ((enc a).map Immediate.source))
+    (casted : ∀ a memory, ArgumentsCasted input.program runtime.silent memory
+      (input.function.parameters.map Prod.snd) ((enc a).map Immediate.clight))
+    (readback : ∀ a, ∃ n,
+      (Readback.declDenote
+          (Readback.closedSummaries [input.declaration] (closeCallsSummaries [input.declaration])
+            Source.Model.enter Source.Model.leave n)
+          Source.Model.enter Source.Model.leave input.declaration ((enc a).map Immediate.source)
+          LeanCodegen.Runtime.State.empty).map Prod.snd =
+        some (.tagged (index (f a)))) :
+    TotalCorrect (clightSystem input.program runtime input.function)
+      (clightCallInputs input.program runtime fun a => (enc a).map Immediate.clight)
+      (clightValueOutputs input.program runtime (fun b => MemRep.nat.holds Memory.empty (index b))
+        fun b b' v h h' => injective b b' (MemRep.nat.functional Memory.empty _ _ v h h')) f :=
+  totalCorrect_of_silentClosedBody (P := [input.declaration]) (projectionIds := projectionIds)
+    (ready.callRefines_linked_at body links linked runtime.silent projectionIds bodyReady)
+    (List.mem_singleton_self _) ready.value
+    (by
+      intro d member body value
+      rw [List.mem_singleton] at member
+      subst member
+      rw [ready.value] at value
+      cases value
+      exact bodyScoped)
+    (fun a allocation => argumentsRelation_immediates allocation (enc a) (fits a))
+    (res := fun b => .tagged (index b))
+    (fun _ _ _ related => holds_of_valueRelation_tagged related) typed casted readback
+
 /-- **Level 3 at Clight for the callee route on immediate arguments with a tagged `Nat` result, in
-every runtime interface.** `CalleeEntryReady.totalCorrect_of_silentImmediates` for a body whose
-readback equation answers the tagged natural number `.tagged (f a)`: in every runtime interface
-`runtime` every execution of `clightSystem` from a call on the Clight values of the immediates
-`enc a` with a call continuation ends, and every outcome at which it ends is
-`.long (taggedWord (f a))`, `lean_box(f a)`, with `f a < smallNatBound lean64` (`MemRep.nat`, by
-`holds_of_valueRelation_tagged`). The run in `runtime.silent` calls no external function, so a
-header function that would call `lean_big_usize_to_nat` on a large value takes its small
-branch. -/
+every runtime interface.** `CalleeEntryReady.totalCorrect_of_silentTaggedImmediates` at
+`index := id`: in every runtime interface `runtime` every execution of `clightSystem` from a call
+on the Clight values of the immediates `enc a` with a call continuation ends, and every outcome at
+which it ends is `.long (taggedWord (f a))`, `lean_box(f a)`, with `f a < smallNatBound lean64`
+(`MemRep.nat`). -/
 theorem CalleeEntryReady.totalCorrect_of_silentNatImmediates {A : Type}
     (ready : input.CalleeEntryReady) (body : input.CalleeBody)
     (links : List (Name × Clight.Function))
@@ -222,18 +276,7 @@ theorem CalleeEntryReady.totalCorrect_of_silentNatImmediates {A : Type}
       (clightCallInputs input.program runtime fun a => (enc a).map Immediate.clight)
       (clightValueOutputs input.program runtime (MemRep.nat.holds Memory.empty)
         (MemRep.nat.functional Memory.empty)) f :=
-  totalCorrect_of_silentClosedBody (P := [input.declaration]) (projectionIds := projectionIds)
-    (ready.callRefines_linked_at body links linked runtime.silent projectionIds bodyReady)
-    (List.mem_singleton_self _) ready.value
-    (by
-      intro d member body value
-      rw [List.mem_singleton] at member
-      subst member
-      rw [ready.value] at value
-      cases value
-      exact bodyScoped)
-    (fun a allocation => argumentsRelation_immediates allocation (enc a) (fits a))
-    (res := LeanCodegen.Runtime.Value.tagged)
-    (fun _ _ _ related => holds_of_valueRelation_tagged related) typed casted readback
+  ready.totalCorrect_of_silentTaggedImmediates body links linked runtime projectionIds bodyReady
+    bodyScoped fits (index := id) (fun _ _ h => h) typed casted readback
 
 end LeanCodegen.EndToEnd.Closing.Input

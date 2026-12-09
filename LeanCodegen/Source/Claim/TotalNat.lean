@@ -33,6 +33,9 @@ level 1 and a readback equation give the run.
   value `.long (taggedWord n)`). The Clight body may call the header's `lean_unsigned_to_nat`:
   its run at the silent runtime takes the small branch (`lean_box`), and the large branch, which
   calls the external `lean_big_usize_to_nat`, is not on it.
+* `MemRep.nat_value`: the Clight value that `MemRep.nat` relates to `n` is the value of the
+  scalar `.uint64 (taggedWord n)`, the `value` premise of `ReturnsAtCalls.of_totalValue` and
+  `Returns.of_forall_totalValue` at a tagged result.
 -/
 
 namespace LeanCodegen.EndToEnd
@@ -270,6 +273,14 @@ theorem returnsCorrectly_of_refines_denote_nat {A : Type} {program : CheckedProg
     refines.returns_tagged holds (typed a) (exec_literalPrimitives_of_denote hscoped h) runtime
       memory continuation
   exact ⟨_, ⟨traces, finalMemory, steps⟩, fits, rfl⟩
+
+/-- The Clight value that `MemRep.nat` relates to `n` is the value of the scalar
+`.uint64 (taggedWord n)` (every memory): the `value` premise of `ReturnsAtCalls.of_totalValue`
+at the tagged `Nat` results. -/
+theorem MemRep.nat_value (memory : Memory.State) (n : Nat) (v : Concrete.Value)
+    (holds : MemRep.nat.holds memory n v) :
+    v = EndToEnd.scalarValue (.uint64 (Concrete.Runtime.taggedWord n)) :=
+  holds.2
 
 /-- **Level 3 at Clight at every runtime for a tagged `Nat` result.** A refinement whose contract
 holds for `literalPrimitives`, a body whose join points are lexically scoped, and the readback

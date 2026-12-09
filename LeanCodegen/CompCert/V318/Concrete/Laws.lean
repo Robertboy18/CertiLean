@@ -643,8 +643,7 @@ end LeanCodegen.CompCert.V318.Concrete.Laws
 ## Function classification against `Concrete.classifyFunction`
 
 The `classifyFunction` field of `clightModel` is `classifyFunctionType`, which reads off
-`Concrete.classifyFunction`, the mirror of CompCert's `classify_fun` that the Rocq bridge
-relates to it (`classifyFunction_eq`, the retired Rocq route). The two agree on every
+`Concrete.classifyFunction`, the mirror of CompCert's `classify_fun`. The two agree on every
 type: the field accepts the function types and the pointers to function types, with the case
 that `classifyFunction` gives, and rejects exactly the types where `classifyFunction` gives
 `.default`.

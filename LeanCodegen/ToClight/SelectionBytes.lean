@@ -4,24 +4,29 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import LeanCodegen.Runtime.Header.Inline.IntArithDefinitions
+import LeanCodegen.Runtime.Header.Inline.NatArithDefinitions
 import LeanCodegen.EmitC.Utf8Of
 
 /-!
 # The pre-encoded keys of the header selections of the lowering
 
-`lowerTranslationUnit` (`LeanCodegen/ToClight/Function.lean`) adds to the definitions of a unit the bodies of the
-`lean.h` functions that the unit declares and does not define: the entries of `EmitC.UIntHeaderClight.definitions`
-(`headerBodies`), the comparisons of `EmitC.NatCompareClight.comparisons` (`natCompareBodies`), the kinds of
-`EmitC.OfNatClight.Kind.all` by their `ofBitVec`, conversion, signed conversion and `Int` conversion symbols
-(`ofBitVecBodies`, `ofNatBodies`, `intOfNatBodies`, `ofIntBodies`), the kinds of `EmitC.IntArithClight.Kind.all`
-(`intArithBodies`), and `lean_dec`, `lean_nat_to_int`, `lean_scalar_to_int64` and `lean_int64_to_int` (`decBody`,
-`natToIntBody`, `scalarToInt64Bodies`, `intArithFlags`). The selections compare the UTF-8 bytes of
-the names of the unit (`Utf8.bytes`) with the bytes of these keys, which this module gives as list literals that
-the elaborator computes (`utf8_bytes_of%` for a table, `utf8_bytes%` for one name), so that a kernel evaluation of
-the lowering encodes no key and compares no two strings. Each key list but the three of the `Int` functions has its
-link with the bytes of the keys (`_eq`, by `decide +kernel`), from which the selections' `_eq` theorems restate them
-as filters by the strings; `intArithSymbolBytes`, `toIntSymbolBytes` and `int64ToIntNameBytes`, which no theorem
-restates by the strings, are checked against the bytes of their keys by `#guard` when this module is elaborated.
+`lowerTranslationUnit` (`LeanCodegen/ToClight/Function.lean`) adds to the definitions of a unit the
+bodies of the `lean.h` functions that the unit declares and does not define: the entries of
+`EmitC.UIntHeaderClight.definitions` (`headerBodies`), the comparisons of
+`EmitC.NatCompareClight.comparisons` (`natCompareBodies`), the kinds of `EmitC.OfNatClight.Kind.all`
+by their `ofBitVec`, conversion, signed conversion and `Int` conversion symbols (`ofBitVecBodies`,
+`ofNatBodies`, `intOfNatBodies`, `ofIntBodies`), the kinds of `EmitC.IntArithClight.Kind.all`
+(`intArithBodies`) and of `EmitC.NatArithClight.Kind.all` (`natArithBodies`), and `lean_dec`,
+`lean_nat_to_int`, `lean_scalar_to_int64` and `lean_int64_to_int` (`decBody`, `natToIntBody`,
+`scalarToInt64Bodies`, `intArithFlags`). The selections compare the UTF-8 bytes of the names of the
+unit (`Utf8.bytes`) with the bytes of these keys, which this module gives as list literals that the
+elaborator computes (`utf8_bytes_of%` for a table, `utf8_bytes%` for one name), so that a kernel
+evaluation of the lowering encodes no key and compares no two strings. Each key list but the three
+of the `Int` functions and the one of the `Nat` arithmetic has its link with the bytes of the keys
+(`_eq`, by `decide +kernel`), from which the selections' `_eq` theorems restate them as filters by
+the strings; `intArithSymbolBytes`, `toIntSymbolBytes`, `int64ToIntNameBytes` and
+`natArithSymbolBytes`, which no theorem restates by the strings, are checked against the bytes of
+their keys by `#guard` when this module is elaborated.
 -/
 
 namespace LeanCodegen.EmitC.ToClight
@@ -126,6 +131,14 @@ def toIntSymbolBytes : List (List UInt8) :=
 /-- The UTF-8 bytes of `EmitC.IntArithClight.int64ToIntName` (`lean_int64_to_int`), a list literal that `utf8_bytes%`
 computes from the string literal, for `intArithFlags`. -/
 def int64ToIntNameBytes : List UInt8 := utf8_bytes% "lean_int64_to_int"
+
+/-- The UTF-8 bytes of the symbols of `EmitC.NatArithClight.Kind.all` (`lean_nat_add` and
+`lean_nat_sub`), in table order, which the elaborator computes (`utf8_bytes_of%`), for
+`natArithBodies`. -/
+def natArithSymbolBytes : List (List UInt8) :=
+  utf8_bytes_of% (EmitC.NatArithClight.Kind.all.map (·.symbol))
+
+#guard natArithSymbolBytes = EmitC.NatArithClight.Kind.all.map fun kind => Utf8.bytes kind.symbol
 
 #guard intArithSymbolBytes = EmitC.IntArithClight.Kind.all.map fun kind => Utf8.bytes kind.symbol
 

@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 import LeanCodegen.Simulation.Concrete.Heap.CallFloor
 import LeanCodegen.Simulation.Concrete.Heap.Unbox
+import LeanCodegen.CompCert.V318.Semantics.Unrebase
 
 /-!
 # The counted simulation of a body with counted calls
@@ -26,6 +27,9 @@ simulation needs, of each call relation of the primitives, what a counted call g
 * `lower_countedCallClightCallReturn`, `lower_countedCallClightCallRun`: the counted call of a
   generated function whose body is `CountedCallRunReady`, at the top level (to a returning state,
   `CountedClightCallReturn`) and from every caller frame.
+* `CountedClightCallRun.callReturn`: conversely, a counted call from every caller frame is a
+  counted call to `stop` (`ClightSemantics.Steps.returning_of_callReturn`), the form in which an
+  external call such as `lean_apply_n` runs its callee.
 
 `Heap/ModuleRun.lean` gives the `CountedCallRuns` of a `CountedModule`, whose callees call each
 other (`CountedModule.countedCallRuns`), by the knot of the closed-call induction
@@ -46,6 +50,30 @@ open LeanCodegen
 open LeanCodegen.EmitC
 open LeanCodegen.EmitC.Simulation
 open LeanCodegen.Simulation.Concrete.Heap
+
+/-- **A counted call from every caller frame is a counted call to `stop` (claim level (1)).** The
+converse of `CountedClightCallReturn.callRun`: at the caller frame
+`.call (some .one) function (emptyLocalEnvironment _) (fun _ => none) .stop`, the call of `function`
+steps back to that frame, so with the continuation `stop` it returns the same value in the same
+memory (`ClightSemantics.Steps.returning_of_callReturn`), with the same conclusions on the final
+memory and world. -/
+theorem CountedClightCallRun.callReturn
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
+    {resultTyped : Runtime.Value → Prop} {headroom finalHeadroom : Nat}
+    {arguments : List Runtime.Value} {state finalState : Runtime.State} {result : Runtime.Value}
+    (run :
+      CountedClightCallRun program runtime projectionIds function resultTyped headroom
+        finalHeadroom arguments state finalState result) :
+    CountedClightCallReturn program runtime projectionIds function resultTyped headroom
+      finalHeadroom arguments state finalState result := by
+  intro reserved allocation memory argumentValues relation counts valid related casted
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, rest⟩ :=
+    run reserved allocation memory argumentValues function
+      (ClightSemantics.emptyLocalEnvironment _) (fun _ => none) .stop .one relation counts valid
+      related casted
+  obtain ⟨before, returned⟩ := steps.returning_of_callReturn
+  exact ⟨resultValue, finalMemory, finalAllocation, before, returned, rest⟩
 
 /-- The signature of a counted callee: its generated callee, function section, cost and floor. -/
 def CountedCallee.toSignature
@@ -254,6 +282,19 @@ theorem CountedCallRunReady.countedReturnRecursive
           (definitionNamesNodup_of certified checkedProgramInput) functionNames
           (Nat.sub_pos_of_lt shared) (fun _ atLeast => atLeast.countsAbove)
           (fun atLeast _ step => atLeast.decrementNonfinal step) nextRecursive
+  | @decCall _ floor _ _ _ decrementRefinement header includes shared _ nextRecursive =>
+      exact
+        LocatedEntryRelation.countedDecCallRecursive (certified := certified)
+          includes decrementRefinement checkedProgramInput header functionNames
+          (fun atLeast =>
+            DecrementReady.of_countsAbove (floor := fun fvarId => floor fvarId - 1)
+              atLeast.countsAbove (Nat.sub_pos_of_lt shared))
+          (fun atLeast read step =>
+            atLeast.decrementNonfinal
+              (CountsAbove.decrementNonfinal_of_referenceDecrement atLeast.countsAbove
+                (floor := fun fvarId => floor fvarId - 1) (Nat.sub_pos_of_lt shared) read
+                step))
+          nextRecursive
   | persistentInc _ nextRecursive =>
       exact LocatedEntryRelation.countedPersistentIncRecursive nextRecursive
   | persistentDec decrementRefinement _ nextRecursive =>

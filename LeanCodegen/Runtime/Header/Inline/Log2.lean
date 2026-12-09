@@ -28,7 +28,7 @@ for `uint8_t` and `uint16_t`), cast to `uintN_t` by the assignment; the constant
 `2` are `int` and the comparison `a >= 2` has type `int`. CompCert's `while (e) s` is
 `loop (sequence (if (e) skip else break) s) skip` (`Clight.Swhile`). `log2` is this body at the
 width `width` with the parameter `first` (`a`) and the variable `result` (`res`): SimplLocals
-lifts both to temporaries, as `clightgen` prints.
+lifts both to temporaries, as CompCert 3.18's `clightgen` prints.
 -/
 
 namespace LeanCodegen.EmitC.UIntHeaderClight

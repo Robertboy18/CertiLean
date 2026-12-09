@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import LeanCodegen.EmitC.ZeroParameterMain
-import LeanCodegen.EndToEnd.ExitSevenRocq
+import LeanCodegen.EndToEnd.ExitSeven.Certificate
 
 /-!
 # The `int (void)` entry at `ExitSeven`
@@ -14,9 +14,7 @@ import LeanCodegen.EndToEnd.ExitSevenRocq
 `main : IO UInt32 := pure 7`: its lowering with the module's Clight context (`lowered`, with
 no parameters and no string globals), and `entryProgram`, the assembled program of
 `ExitSeven.executable` with the lowered entry at the fresh identifier `entryIdentifier` as its
-`main`. `entryProgram?` computes `entryProgram` from the recording (`entryProgram?_eq`);
-the retired Rocq route writes its Rocq encoding, for which
-the retired Rocq route proves that CompCert's `Clight.initial_state` holds.
+`main`.
 -/
 
 namespace LeanCodegenTest.Program.ZeroParameterMain
@@ -59,37 +57,5 @@ theorem entryProgram_main :
     entryProgram.main = entryIdentifier ∧
       entryProgram.definitions.lookup entryIdentifier = some (.function (.internal lowered.function)) :=
   zeroParameterProgram_main _ _ _ entryIdentifier_fresh
-
-/-- `entryProgram`, computed from the recording of `ExitSeven`. -/
-def entryProgram? : Option Clight.ProgramInput :=
-  (RocqExport.importedInitializers? ExitSeven.recording).bind fun initializers =>
-    (RocqExport.assembled? (RocqExport.config initializers) ExitSeven.recording).bind
-      fun program =>
-        match evaluate (RocqExport.config initializers) ExitSeven.recording with
-        | .ok evaluation =>
-            evaluation.sections.entryPoint.bind fun entry =>
-              match ToClight.lowerFunction clightContext
-                  (zeroParameterMain entry clightContext.target.charSignedness) {} with
-              | .ok function => some (zeroParameterProgram program entryIdentifier function.function)
-              | .error _ => none
-        | .error _ => none
-
-/-- The computed program is `entryProgram`. -/
-theorem entryProgram?_eq : entryProgram? = some entryProgram := by
-  rw [entryProgram?, ExitSeven.importedInitializers?_eq, Option.bind_some]
-  change (RocqExport.assembled? ExitSeven.config ExitSeven.recording).bind _ = _
-  rw [ExitSeven.assembled?_eq, Option.bind_some]
-  change (match evaluate ExitSeven.config ExitSeven.recording with
-    | .ok evaluation => _ | .error _ => _) = _
-  rw [ExitSeven.evaluation_eq]
-  change (ExitSeven.evaluation.sections.entryPoint.bind _) = _
-  rw [← Option.some_get ExitSeven.entryPoint_isSome, Option.bind_some]
-  change (match ToClight.lowerFunction clightContext
-      (zeroParameterMain ExitSeven.entryPoint clightContext.target.charSignedness) {} with
-    | .ok function => _ | .error _ => _) = _
-  rw [eq_okValue (ToClight.lowerFunction clightContext
-      (zeroParameterMain ExitSeven.entryPoint clightContext.target.charSignedness) {})
-    (by decide +kernel)]
-  rfl
 
 end LeanCodegenTest.Program.ZeroParameterMain

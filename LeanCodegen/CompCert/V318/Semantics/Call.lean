@@ -127,8 +127,8 @@ theorem GlobalFundefResolution.evaluation
 The semantic global environment corresponds to internal function definitions
 present in one assembled CompCert program input.
 
-Constructing this certificate from CompCert's `Genv` is the explicit
-Rocq-to-Lean transport obligation. Once supplied, every function lookup below
+Constructing this certificate from CompCert's own `Genv` is outside this
+library. Once supplied, every function lookup below
 is derived from program membership rather than introduced independently.
 -/
 structure ProgramGlobalEnvironment

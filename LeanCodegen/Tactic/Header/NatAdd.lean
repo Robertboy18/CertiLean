@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import LeanCodegen.Runtime.Header.Inline.NatAddDefinitions
 import LeanCodegen.Tactic.Header.IntArith
+import LeanCodegen.Tactic.Header.UnboxCall
 
 /-!
 # The execution of `lean_usize_to_nat` and `lean_nat_add` on small `Nat`s
@@ -23,12 +24,13 @@ import LeanCodegen.Tactic.Header.IntArith
   `taggedWord b` of every `a` and `b` with `a + b < 2 ^ 63`, has an execution returning
   `taggedWord (a + b)`, the scalar object of the sum. It holds at every runtime that includes the
   adapted `lean_is_scalar` (`IsScalarRuntimeLayer.Includes`) and in every program in which
-  `lean_is_scalar` is that adapted external, `lean_unbox` is the inline header's body
-  (`Clight1Header.unboxFunction`), `lean_usize_to_nat` is the Clight1 body of LP64 and its
-  `lean_box` the Clight1 `lean_box` of LP64, over the same `lean_object *` (`boxPointer`): it covers
-  all programs with these call targets, not one example. No contract of `lean_unbox`,
-  `lean_usize_to_nat` or `lean_box` is assumed (`Unbox.computes_unbox`, `computes_usizeToNat_small`,
-  `Bool.computes_box`), and neither `lean_nat_big_add` nor `lean_big_usize_to_nat` is called. On a
+  `lean_is_scalar` is that adapted external, `lean_unbox` is the inline header's body or the
+  contract header's external (`Unbox.UnboxCall`), `lean_usize_to_nat` is the Clight1 body of LP64
+  and its `lean_box` the Clight1 `lean_box` of LP64, over the same `lean_object *` (`boxPointer`):
+  it covers all programs with these call targets, not one example. No contract of
+  `lean_usize_to_nat` or `lean_box` is assumed (`computes_usizeToNat_small`, `Bool.computes_box`);
+  `lean_unbox` is either run (`Unbox.computes_unbox`) or the external under `Contract.unboxEntry`,
+  and neither `lean_nat_big_add` nor `lean_big_usize_to_nat` is called. On a
   heap argument, or on a sum of `2 ^ 63` or more, the theorem says nothing: that is the runtime's
   `lean_nat_big_add` or `lean_big_usize_to_nat`.
 
@@ -116,17 +118,18 @@ theorem computes_usizeToNat_small (initIds : InitializationHeaderClight.Identifi
 
 /-- **`lean_nat_add` on two small `Nat`s.** In every program whose `lean_is_scalar` at
 `ids.isScalar` is the adapted external (`ExternalTarget`), whose `lean_unbox` at `ids.unbox` is the
-inline header's body `Clight1Header.unboxFunction headerIds`, whose `lean_usize_to_nat` at
-`ids.usizeToNat` is the Clight1 body of LP64 over `initIds` and `literalIds`, and whose `lean_box`
-at `initIds.box` is the Clight1 `lean_box` of LP64 (`CallTarget`s), over the `lean_object *` of
-`headerIds` and of LP64 (`boxPointer`), at every runtime that includes the adapted `lean_is_scalar`,
-the Clight1 `lean_nat_add` (`NatAddClight.clight1NatAddFunction`, lean.h:1658-1663) has an execution
-returning, on the tagged words of every `a` and `b` with `a + b < 2 ^ 63`, the tagged word of
-`a + b`, when its parameters `a1` and `a2` differ, its two unbox temporaries differ, and the
-parameter of `lean_usize_to_nat` differs from its temporaries. Neither `lean_nat_big_add` nor
-`lean_big_usize_to_nat` is called. The statement is `Computes`: for every initial memory there
-exists a final memory preserving its existing blocks such that, for every continuation, some finite
-execution returns the stated value to `continuation.callContinuation` in that final memory. -/
+inline header's body or the contract header's external (`Unbox.UnboxCall`), whose
+`lean_usize_to_nat` at `ids.usizeToNat` is the Clight1 body of LP64 over `initIds` and `literalIds`,
+and whose `lean_box` at `initIds.box` is the Clight1 `lean_box` of LP64 (`CallTarget`s), over the
+`lean_object *` of `headerIds` and of LP64 (`boxPointer`), at every runtime that includes the
+adapted `lean_is_scalar`, the Clight1 `lean_nat_add` (`NatAddClight.clight1NatAddFunction`,
+lean.h:1658-1663) has an execution returning, on the tagged words of every `a` and `b` with
+`a + b < 2 ^ 63`, the tagged word of `a + b`, when its parameters `a1` and `a2` differ, its two
+unbox temporaries differ, and the parameter of `lean_usize_to_nat` differs from its temporaries.
+Neither `lean_nat_big_add` nor `lean_big_usize_to_nat` is called. The statement is `Computes`: for
+every initial memory there exists a final memory preserving its existing blocks such that, for every
+continuation, some finite execution returns the stated value to `continuation.callContinuation` in
+that final memory. -/
 theorem computes_natAdd_small {ids : Identifiers} {headerIds : InlineHeaderClight.Identifiers}
     (initIds : InitializationHeaderClight.Identifiers)
     {literalIds : LiteralInlineClight.Identifiers}
@@ -137,8 +140,8 @@ theorem computes_natAdd_small {ids : Identifiers} {headerIds : InlineHeaderCligh
     (isScalarTarget : ExternalTarget program (clight1NatAddFunction (objectPointer headerIds) ids)
       ids.isScalar AdaptedHeader.isScalar [objectPointer headerIds] AdaptedHeader.uint8Type
       Clight.defaultCallingConvention)
-    (unboxTarget : CallTarget program (clight1NatAddFunction (objectPointer headerIds) ids)
-      ids.unbox (Clight1Header.unboxFunction headerIds))
+    (unboxCall : Unbox.UnboxCall program runtime
+      (clight1NatAddFunction (objectPointer headerIds) ids) ids.unbox (objectPointer headerIds))
     (usizeTarget : CallTarget program (clight1NatAddFunction (objectPointer headerIds) ids)
       ids.usizeToNat (usizeToNat initIds literalIds))
     (boxTarget : CallTarget program (usizeToNat initIds literalIds) initIds.box
@@ -209,17 +212,11 @@ theorem computes_natAdd_small {ids : Identifiers} {headerIds : InlineHeaderCligh
   refine .ifThenElse (u := .int (UInt32.ofNat 1)) (decision := true)
     (fun _ => by simp [evalExpr?, TempEnvironment.set]) (fun _ => rfl) ?_
   rw [ite_eq_left rfl, NatAddClight.smallStatement, usizeType]
-  refine .sequence (.sequence (.sequence (.sequence (.next (.call unboxTarget
-    (fun memory => by
-      show evalArgs? _ _ _ _ [.variable ids.first (objectPointer headerIds)]
-        [objectPointer headerIds] = _
-      simp only [evalArgs?, evalExpr?, firstRead]; rfl)
-    (Unbox.computes_unbox headerIds (taggedWord a)) (.next (.call unboxTarget
-    (fun memory => by
-      show evalArgs? _ _ _ _ [.variable ids.second (objectPointer headerIds)]
-        [objectPointer headerIds] = _
-      simp only [evalArgs?, evalExpr?, secondRead]; rfl)
-    (Unbox.computes_unbox headerIds (taggedWord b)) (.next ?_))))))))
+  refine .sequence (.sequence (.sequence (.sequence (.next (unboxCall.callsReturn
+    (fun memory => by simp only [evalArgs?, evalExpr?, firstRead]; rfl)
+    (.next (unboxCall.callsReturn
+    (fun memory => by simp only [evalArgs?, evalExpr?, secondRead]; rfl)
+    (.next ?_))))))))
   refine .call usizeTarget (vs := [.long (UInt64.ofNat a + UInt64.ofNat b)])
     (v := .long (taggedWord (a + b)))
     (fun memory => by

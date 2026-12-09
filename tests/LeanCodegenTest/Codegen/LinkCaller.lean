@@ -70,6 +70,11 @@ tests build no such resolution for the link of the caller. LeanCodegenTest.Codeg
 one for a toy link (`LinkImport.importResolution`) and the import runtime of the caller's C file,
 whose call of `tagByte` runs it in the callee's program and follows its certificate there
 (`LinkImport.tagByte_importCall`); no certificate of `callTag` over that runtime is proved.
+LeanCodegenTest.Codegen.LinkImportCall states the contract of the caller's calls of `tagByte` as
+external calls of the generated runtime of the caller's program over the import interface of the
+callee's program (`LinkImportCall.tagByte_importCallsRefine`, from `callsRefine`, every premise
+closed); no node of the body validator uses it yet, so `certify_codegen callTag` still rejects
+the caller.
 -/
 
 namespace LeanCodegenTest.Codegen.LinkCaller
@@ -123,7 +128,7 @@ theorem callsRefine :
       callerRecording.localDeclarations.toList tagByte.codegen.input.functions
       (Source.Model.prims.importModule [tagByte.codegen.declaration]).call :=
   tagByte.codegen.ready.toCalleeEntryReady.callsRefine_importModule tagByte.codegen.refines
-    namesDisjoint
+    namesDisjoint.resultTypesAgree
 
 noncomputable section
 
@@ -356,7 +361,7 @@ theorem calleeFirst_callsRefine :
       ite_eq_right fun same : name = tagByte.codegen.input.declaration.name =>
         tagByte.codegen.ready.toCalleeEntryReady.notExtern
           (same ▸ Source.Model.Prim.mem_primNames primitive))
-    namesDisjoint
+    namesDisjoint.resultTypesAgree
 
 /-- The identifier that `duplicateFirst` defines twice. -/
 abbrev duplicateIdentifier : Clight.Ident := .bit0 .one
@@ -558,7 +563,7 @@ theorem twoBody_callsRefine :
       ite_eq_right fun same : name = tagByte.codegen.input.declaration.name =>
         tagByte.codegen.ready.toCalleeEntryReady.notExtern
           (same ▸ Source.Model.Prim.mem_primNames primitive))
-    namesDisjoint
+    namesDisjoint.resultTypesAgree
 
 end
 

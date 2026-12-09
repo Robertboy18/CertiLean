@@ -142,7 +142,9 @@ declaration of the module `P` whose Clight functions `functions` maps, in the ch
   fresh closure's count `1`;
 * `groundRead`, a `let` of a closed constant `g` (`fap g #[]` at an object type) of the module
   that is not the current function, an ordinary declaration with no parameter whose reference mode
-  is `simpleGround` and whose C name resolves to an identifier that is not a local of the function,
+  is not `closedTerm` (`simpleGround`, read through its pointer global, or `ordinary`, read from
+  its `lean_object *` global) and whose C name resolves to an identifier that is not a local of the
+  function,
   only when `(g, identifier)` is an entry of the table `pointers`; its step is
   `LocatedRecursiveWith.groundReadLet`, which reads the pointer that the static of `identifier`
   holds;
@@ -485,7 +487,7 @@ inductive CalleeBodyReadyWith
       (notCurrent : (callee.directContext.currentFunction == name) = false)
       (infoRequired : Direct.requireFunction callee.directContext name = .ok info)
       (callMode : info.callMode = .ordinary)
-      (referenceMode : info.referenceMode = .simpleGround)
+      (referenceMode : info.referenceMode ≠ .closedTerm)
       (parameters : info.signature.params = #[])
       (identifierResolution : LP64ClightContext.context.identifier info.cName = some identifier)
       (notLocal :

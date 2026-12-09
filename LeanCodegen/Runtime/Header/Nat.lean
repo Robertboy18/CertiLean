@@ -15,9 +15,9 @@ runtime-header definitions used by small natural literals:
 * `lean_usize_to_nat`;
 * `lean_unsigned_to_nat`.
 
-The definitions below follow CompCert 3.18's x86_64 frontend output and retain the
-LP64 maximum-`size_t` expression, both generated call temporaries, the source
-argument types at each call, and the call/return statement association.
+The definitions below follow CompCert 3.18's x86_64 `clightgen` output: they retain the LP64
+maximum-`size_t` expression, both generated call temporaries, the source argument types at each
+call, and the call/return statement association.
 
 The 32-bit maximum expression follows the same C definition
 `SIZE_MAX >> 1`; the CompCert composition selects the pinned LP64

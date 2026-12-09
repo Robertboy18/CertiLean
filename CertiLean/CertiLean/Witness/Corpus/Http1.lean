@@ -18,7 +18,8 @@ the declared list `scripts/corpus.tsv`. Each function is certified by `certify_i
 (`CertiLean.Certify`) from the recording that `recordImported` checks against its module, for all
 its arguments as the theorems of its route state; then `computes_witness` (`CertiLean.Entry`) adds
 at one argument tuple, chosen by type from the table of the script, every premise of the theorem of
-the result row, each checked by the kernel, and `computes`.
+the result row, each checked by the kernel, `computes`, and `every`, its statement at every argument
+tuple with the compile equation a premise at each.
 
 `Corpus.<f>.computes` (one example each): at every external-call model, the only behaviour of the
 x86-64 assembly `tp` that CompCert4Lean compiles from the entry `lean_codegen_entry` calling the
@@ -34,6 +35,9 @@ structure with one field such as `Int8`):
 
 open LeanCodegen.EmitC
 
+section
+set_option maxHeartbeats 400000
+
 /-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certify_imported Std.Http.isKnownStatusCode
@@ -42,6 +46,8 @@ computes_witness CertiLean.Corpus.isKnownStatusCode
   (call := Std.Http.isKnownStatusCode 300)
   (entry := LP64ClightContext.sourceIdentifier "lean_codegen_entry")
   (temp := LP64ClightContext.freshIdentifier 0)
+
+end
 
 /-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

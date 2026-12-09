@@ -611,8 +611,7 @@ private theorem equal_uint32_int
     Word32.equal,
     FixedWidth.equal] at binary ⊢
   subst conditionValue
-  -- `fit` widened without `omega`: the auxiliary theorem `omega` makes here is not checked in time by the Rocq
-  -- import of check_sound; 2 ^ 31 <= 2 ^ 32 is `Nat.pow_le_pow_right` and computes no power.
+  -- `fit` widened without `omega`: 2 ^ 31 <= 2 ^ 32 is `Nat.pow_le_pow_right` and computes no power.
   have fit32 : pivotTag < 2 ^ 32 :=
     Nat.lt_of_lt_of_le fit (Nat.pow_le_pow_right (by decide) (by decide))
   simp only [UInt32.toBitVec_ofNat', bitVec_eq_ofNat_iff value.toBitVec fit32,

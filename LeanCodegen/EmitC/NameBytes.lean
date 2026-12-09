@@ -11,7 +11,7 @@ import Lean.Compiler.LCNF.Types
 
 The checks that the entry certificates evaluate (`EntryCheck.typeCheck`, the lexical checks of
 `Fragment`) compare `Lean.Name`s and `Lean.FVarId`s. Lean's `Name.beq` compares the string
-components by `String.decEq`, which the Rocq importer evaluates slowly (see `Utf8`). This module
+components by `String.decEq`, which is slow to evaluate by conversion (see `Utf8`). This module
 gives the same comparisons with the string components compared by their UTF-8 bytes:
 
 * `Name.bytesEq`, structural on the two names, with `Name.bytesEq_eq` (it is `Name.beq`) and

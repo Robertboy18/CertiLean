@@ -885,9 +885,9 @@ def ByValueLocalStorePreservation
 The pointer-specific CompCert memory facts used by generated boxed-argument
 unpacking.
 
-These fields match the independently checked Rocq lemmas for pointer
-canonicality, same-type casts, scalar-local readback, and preservation of a
-pointer read across a full-width store to a different block.
+The fields are pointer canonicality, same-type casts, scalar-local readback,
+and preservation of a pointer read across a full-width store to a different
+block.
 -/
 structure PointerMemoryLaws (model : Model) : Prop where
   pointerCasted :

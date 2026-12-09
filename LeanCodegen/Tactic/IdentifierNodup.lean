@@ -9,7 +9,7 @@ import LeanCodegen.CompCert.V318.Clight
 /-!
 # Duplicate-free identifier lists, decided on natural numbers
 
-CompCert identifiers are Rocq `positive`s (`Clight.Positive`), whose derived `DecidableEq`
+CompCert identifiers are binary `positive`s (`Clight.Positive`), whose derived `DecidableEq`
 compares two identifiers constructor by constructor. The kernel spends tens of seconds deciding
 `List.Nodup` of the hundred or so global names of an assembled program that way, because
 `LP64ClightContext.sourceIdentifier` encodes each character in 21 bits and most names share long

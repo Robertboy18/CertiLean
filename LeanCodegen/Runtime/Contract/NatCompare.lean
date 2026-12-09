@@ -794,6 +794,7 @@ theorem prim_arguments {c : NatComparison} {arguments : List SourceValue}
       subst named
       cases c <;> exact absurd (Source.Model.rowCall?_mem call) (by decide +kernel)
   | intOfNat | usizeToNat | uint64ToNat => cases c <;> exact absurd named (by decide)
+  | intArith => cases c <;> exact absurd named (Source.Model.IntOp.name_ne (by decide +kernel))
   | uintToNat kindNamed =>
       subst named
       cases c <;>

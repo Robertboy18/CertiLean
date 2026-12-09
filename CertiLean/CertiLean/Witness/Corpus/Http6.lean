@@ -18,18 +18,23 @@ Functions of `Std.Http.Internal.Char`, `Std.Http.Protocol.H1.Message`, generated
 `certify_imported` (`CertiLean.Certify`) from the recording that `recordImported` checks against its
 module, for all its arguments as the theorems of its route state; then `computes_witness`
 (`CertiLean.Entry`) adds at one argument tuple, chosen by type from the table of the script, every
-premise of the theorem of the result row, each checked by the kernel, and `computes`.
+premise of the theorem of the result row, each checked by the kernel, `computes`, and `every`, its
+statement at every argument tuple with the compile equation a premise at each; a function of one
+enumeration argument has a second instance `Corpus.<f>.last` at the last constructor of the
+enumeration.
 
-`Corpus.<f>.computes` (one example each): at every external-call model, the only behaviour of the
-x86-64 assembly `tp` that CompCert4Lean compiles from the entry `lean_codegen_entry` calling the
-function at the arguments is to terminate with the empty trace and `Translate.int32 (word% c)`, at
-the call `c`: the 32-bit word that the type of the call gives (`c.toUInt8.toUInt32` at `Bool`,
-`c.ctorIdx.toUInt8.toUInt32` at an enumeration, `c.toUInt32` at `UInt8`, `UInt16` and, the low 32
-bits, at `UInt64` and `USize`, `c` at `UInt32`, `c.val` at `Char`, the word of the field at a
-structure with one field such as `Int8`):
+`Corpus.<f>.computes` (one example each, and `Corpus.<f>.last.computes` a second one): at every
+external-call model, the only behaviour of the x86-64 assembly `tp` that CompCert4Lean compiles from
+the entry `lean_codegen_entry` calling the function at the arguments is to terminate with the empty
+trace and `Translate.int32 (word% c)`, at the call `c`: the 32-bit word that the type of the call
+gives (`c.toUInt8.toUInt32` at `Bool`, `c.ctorIdx.toUInt8.toUInt32` at an enumeration, `c.toUInt32`
+at `UInt8`, `UInt16` and, the low 32 bits, at `UInt64` and `USize`, `c` at `UInt32`, `c.val` at
+`Char`, the word of the field at a structure with one field such as `Int8`):
 - `Corpus.vchar.computes`: `Std.Http.Internal.Char.vchar 'a'`, the row `.uint8`;
 - `Corpus.directionSwap.computes`: `Std.Http.Protocol.H1.Direction.swap
-  Std.Http.Protocol.H1.Direction.receiving`, the row `.uint8`.
+  Std.Http.Protocol.H1.Direction.receiving`, the row `.uint8`;
+- `Corpus.directionSwap.last.computes`: `Std.Http.Protocol.H1.Direction.swap
+  Std.Http.Protocol.H1.Direction.sending`, the row `.uint8`.
 -/
 
 open LeanCodegen.EmitC
@@ -49,5 +54,10 @@ certify_imported Std.Http.Protocol.H1.Direction.swap
 
 computes_witness CertiLean.Corpus.directionSwap
   (call := Std.Http.Protocol.H1.Direction.swap Std.Http.Protocol.H1.Direction.receiving)
+  (entry := LP64ClightContext.sourceIdentifier "lean_codegen_entry")
+  (temp := LP64ClightContext.freshIdentifier 0)
+
+computes_witness CertiLean.Corpus.directionSwap.last
+  (call := Std.Http.Protocol.H1.Direction.swap Std.Http.Protocol.H1.Direction.sending)
   (entry := LP64ClightContext.sourceIdentifier "lean_codegen_entry")
   (temp := LP64ClightContext.freshIdentifier 0)

@@ -1,0 +1,162 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import LeanCodegen.Tactic.Codegen.Certify
+import LeanCodegenCertify.Context
+
+/-!
+# The header and extern checks of `lake exe certify`
+
+The parts of `lake exe certify` (`LeanCodegenCertify.Main`) about the `@[extern]` functions of a
+module and the functions of `lean.h` its C calls:
+
+* `natCompareExterns` and `ofNatExterns`: the external C functions that the bodies of the
+  comparison wrappers and of the `ofNat`, `ofInt`, `Int` arithmetic and `toInt` conversions that the
+  lowered C file defines call, as the report prints them;
+* `externDisagreement` and `headerVerdict?`: the verdict of the header route (`headerRoute?`) for an
+  `@[extern]` function of the module, decided in the certifying environment, with the rejections
+  when the certifying environment's copy is not the module's declaration or binds another C
+  function;
+* `implementationOf` and `implementationCallees`: the external C functions and the functions of
+  other modules that a function's code calls, through `@[implemented_by]`;
+* `tableSymbols`: the symbols of the functions of `lean.h` whose table bodies a lowered unit
+  defines.
+
+These are programs of the binary, not theorems: nothing here is proved.
+-/
+
+open Lean Elab
+open LeanCodegen.EndToEnd
+open LeanCodegen.Tactic.Codegen
+
+namespace LeanCodegenCertify
+
+/--
+The external C functions that the bodies of the comparison wrappers `decs` call
+(`EmitC.NatCompareClight.definitionsIn`), as the report prints them: the adapted
+`lean_is_scalar`, then `lean_unbox` when a wrapper is an `Int` order (`lean_scalar_to_int`
+calls it), then the slow path of each (`Comparison.big`, such as `lean_int_big_eq`).
+-/
+def natCompareExterns (decs : Array String) : Array String :=
+  let selected := LeanCodegen.EmitC.NatCompareClight.comparisons.filter (decs.contains ·.dec)
+  if selected.isEmpty then #[]
+  else (s!"{LeanCodegen.EmitC.NatCompareClight.isScalarName} (lean.h, adapted)" ::
+    ((if selected.any (·.fastPath.isInt) then
+        [s!"{LeanCodegen.EmitC.NatCompareClight.unboxName} (lean.h)"]
+      else []) ++
+      selected.map fun comparison => s!"{comparison.big} (lean.h)")).toArray
+
+/--
+The external C functions that the bodies of the `ofNat` and `ofInt` conversions `symbols`
+(`EmitC.OfNatClight.definition`, `EmitC.OfNatClight.intDefinition`,
+`EmitC.OfNatClight.ofIntDefinition`, whose `lean_scalar_to_int64` calls `lean_unbox`) call, as the
+report prints them: the adapted `lean_is_scalar`, `lean_unbox`, then the slow path of each unsigned
+conversion (`OfNatClight.Kind.bigSymbol`, such as `lean_uint8_of_big_nat`), then that of each kind
+with a signed one (`OfNatClight.Kind.intBigSymbol`, such as `lean_int8_of_big_int`, the slow path
+of both `lean_int8_of_nat` and `lean_int8_of_int`), then for `lean_nat_to_int`
+(`EmitC.NatToIntClight.clight1NatToIntFunction`) its big path `lean_big_size_t_to_int`, then for
+the `Int` arithmetic (`EmitC.IntArithClight.Kind`, whose `lean_scalar_to_int64` calls
+`lean_unbox`) the big path of each (`Kind.bigName`, such as `lean_int_big_add`), and for the `Int`
+arithmetic or the conversions `lean_int8_to_int` to `lean_int32_to_int`
+(`EmitC.IntArithClight.Signed`) the big path `lean_big_int64_to_int` of their `lean_int64_to_int`.
+-/
+def ofNatExterns (symbols : Array String) : Array String :=
+  let unsigned := LeanCodegen.EmitC.OfNatClight.Kind.all.filter (symbols.contains ·.symbol)
+  let signed := LeanCodegen.EmitC.OfNatClight.Kind.all.filter fun kind =>
+    symbols.contains kind.intSymbol || symbols.contains kind.ofIntSymbol
+  let natToInt := symbols.contains LeanCodegen.EmitC.NatToIntClight.symbol
+  let intArith := LeanCodegen.EmitC.IntArithClight.Kind.all.filter (symbols.contains ·.symbol)
+  let toInt := LeanCodegen.EmitC.IntArithClight.Signed.all.filter (symbols.contains ·.symbol)
+  if unsigned.isEmpty && signed.isEmpty && !natToInt && intArith.isEmpty && toInt.isEmpty then #[]
+  else (s!"{LeanCodegen.EmitC.NatCompareClight.isScalarName} (lean.h, adapted)" ::
+    s!"{LeanCodegen.EmitC.NatCompareClight.unboxName} (lean.h)" ::
+      (unsigned.map fun kind => s!"{kind.bigSymbol} (lean.h)") ++
+      (signed.map fun kind => s!"{kind.intBigSymbol} (lean.h)") ++
+      (if natToInt then [s!"{LeanCodegen.EmitC.NatToIntClight.bigName} (lean.h)"] else []) ++
+      (intArith.map fun kind => s!"{kind.bigName} (lean.h)") ++
+      (if intArith.isEmpty && toInt.isEmpty then []
+        else [s!"{LeanCodegen.EmitC.IntArithClight.bigInt64ToIntName} (lean.h)"])).toArray
+
+/-- The reason for an `@[extern]` function `f` whose module binds it to the C function `symbol`
+while the certifying environment's copy of `f` has another `@[extern]` attribute, with the C
+function `other` when it names one: no header row of the certifying environment is about the
+module's binding. -/
+def externDisagreement (f : Name) (symbol : String) (other : Option String) : String :=
+  let theirs := match other with
+    | some other => s!"the C function {other}"
+    | none => "no C function"
+  s!"extern: the module implements {f} by the C function {symbol}, the certifying environment's \
+    copy of {f} has another `@[extern]` attribute, with {theirs}; no header row is about the \
+    module's C function"
+
+/-- The verdict of the header route (`headerRoute?`) for `name`, an `@[extern]` function of the
+module with a C function and without `@[implemented_by]`, decided in the certifying environment,
+which has the header table (the module's environment has it only when the module imports it);
+`none` for any other function. When the certifying environment does not have `name` as the same
+declaration as the module (`sameCopy`), or has it as a copy without its `@[extern]` attribute (the
+copy of a constant of the module that an earlier function uses), the table has no row of the
+module's `name`, which is rejected in R with `noRowReason`. When the certifying environment's copy
+has an `@[extern]` attribute other than the module's (`externDisagreement`), the row it selects is
+about a C function other than the one the module's code calls, which is rejected in R as well. -/
+def headerVerdict? (context : Context) (moduleEnv : Environment) (certifying : Option Environment)
+    (name : Name) : IO (Option (Verdict × Option Environment)) := do
+  let some symbol := getExternNameFor moduleEnv `c name | return none
+  if (Compiler.getImplementedBy? moduleEnv name).isSome then return none
+  let some env := certifying | return none
+  let same := match env.find? name, moduleEnv.find? name with
+    | some info, some moduleInfo => sameCopy moduleInfo info
+    | _, _ => false
+  unless same do
+    return some (.rejected { phase := "R (record)", reason := noRowReason name symbol }, certifying)
+  if let some data := getExternAttrData? env name then
+    unless some data == getExternAttrData? moduleEnv name do
+      let reason := externDisagreement name symbol (getExternNameFor env `c name)
+      return some (.rejected { phase := "R (record)", reason }, certifying)
+  let (result, env) ← context.run env (headerRoute? name).run
+  return match result with
+    | .ok (some certified) => some (.certified certified, some env)
+    -- a copy of the module's `name` without its `@[extern]` attribute: no row is about it
+    | .ok none =>
+        some (.rejected { phase := "R (record)", reason := noRowReason name symbol }, some env)
+    | .error rejection => some (.rejected rejection, some env)
+
+/--
+The end of the chain of `@[implemented_by]` attributes from `name` in `env`: `name` when it has
+none, followed while the chain does not come back to a constant already on it.
+-/
+partial def implementationOf (env : Environment) (name : Name) (visited : NameSet := {}) : Name :=
+  match Compiler.getImplementedBy? env name with
+  | some next => if visited.contains next || next == name then name
+      else implementationOf env next (visited.insert name)
+  | none => name
+
+/--
+The external C functions and the functions of other modules that the code of the function `f`
+of the module calls, as `calleesOf` gives them, through `@[implemented_by]`: Lean's compiler
+compiles the implementation instead of `f` (`implementationOf`), so `f` has no impure LCNF
+declaration. An external implementation is the external C function; an implementation of
+another module, whose body is not followed, is a call into that module; for one of the module,
+`calleesOf` of the implementation. A function without `@[implemented_by]` gets `calleesOf f`.
+-/
+def implementationCallees (f : Name) :
+    CoreM (Array (Name × Option String) × Array Name × Except String HeaderCalls) := do
+  let env ← getEnv
+  let target := implementationOf env f
+  if target == f then return ← calleesOf f
+  if isExtern env target then return (#[(target, getExternNameFor env `c target)], #[], .ok {})
+  if (env.getModuleIdxFor? target).isSome then return (#[], #[target], .ok {})
+  calleesOf target
+
+/--
+The symbols of the functions of `lean.h` whose bodies `ToClight.headerBodies` adds to a lowered
+unit that declares them: those of `EmitC.UIntHeaderClight.definitions` that
+`ToClight.headerFunctionNames` does not list.
+-/
+def tableSymbols : Array String :=
+  ((LeanCodegen.EmitC.UIntHeaderClight.definitions.map (·.symbol)).filter
+    (!LeanCodegen.EmitC.ToClight.headerFunctionNames.contains ·)).toArray
+
+end LeanCodegenCertify

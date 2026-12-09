@@ -30,9 +30,8 @@ The application has three parts:
    the closure). This release reads the count again, so it is final and frees a counted closure
    when the callee has released the other references.
 
-The compiled runtime releases in this order. The
-Clight counterpart is the rule `shared` of `ClosureApplicationRuntimeLayer.Call`
-(`Simulation/Concrete/Layers/ClosureApplication.lean`).
+The compiled runtime observes this order. The Clight counterpart is the rule `shared` of
+`ClosureApplicationRuntimeLayer.Call` (`Simulation/Concrete/Layers/ClosureApplication.lean`).
 
 `exclusiveApplyClosure` (`Runtime/ClosureApplication.lean`) is unchanged. An application
 that does not saturate the closure or saturates it with
@@ -41,7 +40,12 @@ transition in either rule.
 
 * `sharedApplyClosure`: the shared case;
 * `saturatingApplyClosure`: the exclusive or the shared case, the saturating applications of
-  `lean_apply_n` at an arity of at most 16.
+  `lean_apply_n` at an arity of at most 16;
+* `Primitives.withApplyClosure`: primitives with their closure applications replaced. The
+  level-(1) claim `EndToEnd.EntryCountedRefinesWith` reads its source model through it;
+  `EndToEnd.EntryCountedRefines` takes the closure applications of `Source.Model.prims` (none),
+  and a claim about bodies that apply a closure takes `saturatingApplyClosure call`, where the
+  source application has runs.
 -/
 
 namespace LeanCodegen.Runtime
@@ -83,5 +87,11 @@ def saturatingApplyClosure (call : Name → List Value → State → State → V
     (closure : Value) (arguments : List Value) (state state' : State) (result : Value) : Prop :=
   exclusiveApplyClosure call closure arguments state state' result ∨
     sharedApplyClosure call closure arguments state state' result
+
+/-- `primitives` with `applyClosure` replaced by `applyClosure`, for instance by the saturating
+applications `saturatingApplyClosure call` of `lean_apply_n`. -/
+def Primitives.withApplyClosure (primitives : Primitives)
+    (applyClosure : Value → List Value → State → State → Value → Prop) : Primitives :=
+  { primitives with applyClosure := applyClosure }
 
 end LeanCodegen.Runtime

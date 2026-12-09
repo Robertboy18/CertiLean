@@ -24,10 +24,11 @@ no run is evaluated, the call is given by its proof.
 `Terminates E0 (Translate.int32 (word (f a)))`, where `word b` is the cast of the Clight value of
 `res b` to the entry's `int` at every return type that passes the test `test` (`value`, a fact of
 the row). Its per-input facts are one Boolean check, `Computes.checkAt test`
-(`Computes.of_checkAt`), which includes that the return type passes `test`. The two tests are
-`Computes.isInt` and `Computes.isLong`, with their word facts `Computes.wordCheck_of_isInt` (an
-`int` value keeps its 32 bits) and `Computes.wordCheck_of_isLong` (a `long` value is truncated to
-its low 32 bits).
+(`Computes.of_checkAt`), which includes that the return type passes `test`. The tests are
+`Computes.isInt`, `Computes.isLong` and `Computes.isWide` (a `long` or a pointer), with their word
+facts `Computes.wordCheck_of_isInt` (an `int` value keeps its 32 bits) and
+`Computes.wordCheck_of_isWide` (a `long` value is truncated to its low 32 bits at a `long` or
+pointer return type; `Computes.wordCheck_of_isLong` is its corollary at `isLong`).
 
 The rows are corollaries of `computesAt`:
 - `computes`: an integer result row of at most 32 bits (`value : ∀ b, scalarValue (res b) = .int
@@ -38,7 +39,12 @@ The rows are corollaries of `computesAt`:
 - `computes_uint64` and `computes_usize`: a `UInt64` or `USize` result, whose Clight value is the
   `long` of the word (of `(f a).toUInt64` for `USize`), at the check `Computes.checkAt
   Computes.isLong`; conclusion `Terminates E0 (Translate.int32 (f a).toUInt32)`, the low 32 bits
-  of the Lean definition applied.
+  of the Lean definition applied;
+- `computes_nat`: a `Nat` result, whose Clight value is the `long` of its tagged word
+  `taggedWord (f a)` (`2 * f a + 1`, returned as a `lean_object *`), at the check
+  `Computes.checkAt Computes.isWide`; conclusion
+  `Terminates E0 (Translate.int32 (taggedWord (f a)).toUInt32)`, which determines `f a % 2 ^ 31`
+  and not `f a`.
 
 All statements are for every pipeline input, every Lean function and every argument; the
 premises that remain per program are the checks, the program identity (`entryProgram`), the
@@ -82,6 +88,12 @@ def isLong : Clight.CType → Bool
   | .long _ _ => true
   | _ => false
 
+/-- Whether a Clight type is a `long` or a pointer type, the 64-bit return types of the LP64
+target: those of `isLong` and the `lean_object *` of a `Nat` result. -/
+def isWide : Clight.CType → Bool
+  | .long _ _ | .pointer _ _ => true
+  | _ => false
+
 /-- **The word fact at an integer return type (every function, every scalar).** If the return
 type of `function` is an integer type and the Clight value of `result` is the 32-bit integer
 `word`, the cast of the entry's `return` gives `word` (`EntryCheck.wordCheck`): a cast between
@@ -95,22 +107,32 @@ theorem wordCheck_of_isInt {function : Clight.Function} {result : LeanCodegen.Ru
   revert int
   cases function.returnType <;> intro int <;> (try cases int) <;> exact decide_eq_true rfl
 
-/-- **The word fact at a `long` return type (every function, every scalar).** If the return type
-of `function` is a `long` type and the Clight value of `result` is the 64-bit integer `word`, the
-cast of the entry's `return` gives its low 32 bits `word.toUInt32` (`EntryCheck.wordCheck`):
-CompCert's cast from `long` to `int` truncates. -/
-theorem wordCheck_of_isLong {function : Clight.Function} {result : LeanCodegen.Runtime.Scalar}
-    {word : UInt64} (long : isLong function.returnType = true)
+/-- **The word fact at a `long` or pointer return type (every function, every scalar).** If the
+return type of `function` is a `long` or a pointer type and the Clight value of `result` is the
+64-bit integer `word`, the cast of the entry's `return` gives its low 32 bits `word.toUInt32`
+(`EntryCheck.wordCheck`): CompCert's casts from `long` and from a pointer to `int` truncate. -/
+theorem wordCheck_of_isWide {function : Clight.Function} {result : LeanCodegen.Runtime.Scalar}
+    {word : UInt64} (wide : isWide function.returnType = true)
     (value : scalarValue result = .long word) :
     EntryCheck.wordCheck function result word.toUInt32 = true := by
   unfold EntryCheck.wordCheck
   rw [value]
-  revert long
-  cases function.returnType <;> intro long <;> (try cases long) <;> exact decide_eq_true rfl
+  revert wide
+  cases function.returnType <;> intro wide <;> (try cases wide) <;> exact decide_eq_true rfl
+
+/-- **The word fact at a `long` return type (every function, every scalar).**
+`wordCheck_of_isWide` at a `long` return type: the cast of the entry's `return` gives the low 32
+bits `word.toUInt32` of the 64-bit integer `word`, the Clight value of `result`. -/
+theorem wordCheck_of_isLong {function : Clight.Function} {result : LeanCodegen.Runtime.Scalar}
+    {word : UInt64} (long : isLong function.returnType = true)
+    (value : scalarValue result = .long word) :
+    EntryCheck.wordCheck function result word.toUInt32 = true :=
+  wordCheck_of_isWide (by
+    revert long; cases function.returnType <;> intro long <;> (try cases long) <;> rfl) value
 
 /-- Whether the lowered definitions of `input` define its function (`EntryCheck.memberCheck`),
 `entry` names no definition of its program, the Clight parameter types of its function are those
-of `arguments`, and its return type passes `test` (`isInt` or `isLong`). -/
+of `arguments`, and its return type passes `test` (`isInt`, `isLong` or `isWide`). -/
 noncomputable def checkAt (test : Clight.CType → Bool) (input : Closing.Input)
     (entry : Clight.Ident) (arguments : List LeanCodegen.Runtime.Scalar) : Bool :=
   EntryCheck.memberCheck input &&
@@ -321,6 +343,35 @@ theorem computes_usize {α : Sort _} {f : α → USize} {enc : α → List LeanC
   computesAt (res := fun w => .usize w.toUInt64) (word := USize.toUInt32)
     (fun w _ long => Computes.wordCheck_of_isLong (word := w.toUInt64) long rfl) returns a checked
     fresh entryProgram initial translated compiled xi b
+
+/-- **CompCert's assembly computes the low 32 bits of the tagged word of the Lean definition at a
+`Nat` result (every pipeline input, every Lean function to `Nat`, every argument).** `computesAt`
+at the row `.uint64` of the tagged word `taggedWord (f a)` (`2 * f a + 1`, the `lean_object *`
+that represents `f a`) and `Computes.isWide`: if the call of the function of `input` on `enc a`
+returns `.uint64 (taggedWord (f a))` for every `a` (the statement of `f.codegen.returnsValue`),
+`Computes.checkAt Computes.isWide input entry (enc a)` passes and the other premises of
+`computesAt` hold at `a`, then at every external-call model `xi` the behaviours of `tp` are
+exactly `Terminates E0 (Translate.int32 (taggedWord (f a)).toUInt32)`. The word is
+`(2 * f a + 1) % 2 ^ 32`, so it determines `f a % 2 ^ 31`, not `f a`. -/
+theorem computes_nat {α : Sort _} {f : α → Nat} {enc : α → List LeanCodegen.Runtime.Scalar}
+    (returns : ∀ a, Returns input.program input.function (enc a)
+      (.uint64 (Concrete.Runtime.taggedWord (f a)))) (a : α)
+    (checked : Computes.checkAt Computes.isWide input entry (enc a) = true)
+    (fresh : Declarations.freshCheck input.program.input entry extra = true)
+    (entryProgram : program.input =
+      zeroParameterProgram (Declarations.extend input.program.input extra) entry
+        (callEntry input.identifier temp input.function (enc a)))
+    (initial : initialCheck program = true)
+    (translated : Translate.program program.input = .OK q)
+    (compiled : transf_clight_program cfg selectionOracle inlineCfg regallocOracle
+      enumerationService q = .OK tp)
+    (xi : ExternalCalls) (b : program_behavior) :
+    program_behaves (Asm.semantics cfg xi tp) b ↔
+      b = Terminates E0 (Translate.int32 (Concrete.Runtime.taggedWord (f a)).toUInt32) :=
+  computesAt (res := fun n => .uint64 (Concrete.Runtime.taggedWord n))
+    (word := fun n => (Concrete.Runtime.taggedWord n).toUInt32)
+    (fun n _ wide => Computes.wordCheck_of_isWide (word := Concrete.Runtime.taggedWord n) wide rfl)
+    returns a checked fresh entryProgram initial translated compiled xi b
 
 /-! ## The initial-state check does not depend on the arguments of the entry -/
 

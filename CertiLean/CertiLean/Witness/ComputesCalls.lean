@@ -31,8 +31,8 @@ a premise).
 Three negative tests. The first two stop before any kernel check: `computes_witness` at `same 2`,
 the identity of `UInt32` with the recording and pipeline input of `addPair` supplied by hand and a
 `returnsValue` whose result `.uint32 (same x + 3)` is arithmetic around the call, refuses that
-theorem because its result is not the scalar `.uint32 (same 2)` of the call; at `Nat.succ 1` it
-names `Nat`, a type outside its table of scalar results. The third is at `flag true`, a constant
+theorem because its result is not the scalar `.uint32 (same 2)` of the call; at `Int.neg 1` it
+names `Int`, a type outside its table of scalar results. The third is at `flag true`, a constant
 function of a `Bool` with the certificate of `addPair` supplied by hand and a `returnsValue` whose
 argument list is an `if` on the argument. The command passes every kernel check at `true` and adds
 `computes`, then stops at `every`: at a variable argument the argument list does not reduce, so
@@ -124,14 +124,14 @@ computes_witness CertiLean.Computes.same
 
 /--
 error: computes_witness: the type
-  Nat
+  Int
 of the call
-  Nat.succ 1
-is not a scalar result: `Bool`, `Char`, `UInt8`, `UInt16`, `UInt32`, `UInt64`, `USize`, an enumeration with 2 to 255 constructors or a structure with one field of such a type
+  Int.neg 1
+is not a scalar result: `Bool`, `Char`, `UInt8`, `UInt16`, `UInt32`, `UInt64`, `USize`, `Nat`, an enumeration with 2 to 255 constructors, a structure with one field of such a type other than `Nat`, or a type with one value
 -/
 #guard_msgs in
-computes_witness CertiLean.Computes.succ
-  (call := Nat.succ 1)
+computes_witness CertiLean.Computes.neg
+  (call := Int.neg 1)
   (entry := LP64ClightContext.sourceIdentifier "lean_codegen_entry")
   (temp := LP64ClightContext.freshIdentifier 0)
 

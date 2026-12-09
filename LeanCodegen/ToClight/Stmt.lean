@@ -266,7 +266,7 @@ theorem addDeclaredLocal_preservesVariable (binding : LocalBinding) :
   · have variablesEq :=
       addDeclaredLocal_variable_success hkind lowered
     rw [variablesEq]
-    exact List.mem_cons_of_mem _ member
+    exact mem_addVariable.mpr (Or.inr member)
   · rw [addDeclaredLocal, StateT.run_bind] at lowered
     cases hlocal :
         (addLocal binding).run initialState with

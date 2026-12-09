@@ -525,6 +525,32 @@ def signedSymbols (items : List Surface.ExternalItem) : List String :=
   EmitC.IntArithClight.toIntSymbolsOf (toIntBodies items) (toIntInt64ToInt items) ++
     (intBigKinds items).map (·.intBigSymbol)
 
+/-- The kinds of `EmitC.NatArithClight.Kind.all` whose functions (`lean_nat_add` and
+`lean_nat_sub`, `lean.h` lines 1658-1676, which `lean.h` defines `static inline`)
+`lowerTranslationUnit` adds to the definitions of `items`: those that `items` declares, does not
+define, and that `headerFunctionNames` does not list. -/
+def natArithBodies (items : List Surface.ExternalItem) : List EmitC.NatArithClight.Kind :=
+  Utf8.selectByBytes natArithSymbolBytes EmitC.NatArithClight.Kind.all
+    ((functionDeclarationNames items).map Utf8.bytes)
+    ((functionDefinitionNames items ++ headerFunctionNames).map Utf8.bytes)
+
+/-- The declaration of the adapted `lean_is_scalar` that the bodies of `natArithBodies items`
+call, when no earlier part of the header definitions declares it: the name `lean_is_scalar` when
+`natArithBodies items` is not empty, the first flag of `intArithFlags items` holds (neither
+`ofNatIsScalarNames items` nor the comparison definitions of `natCompareBodies items` declare it)
+and `intArithBodies items` is empty (so `intArithDefinitions` does not declare it either), and no
+name otherwise. -/
+def natArithIsScalarNames (items : List Surface.ExternalItem) : List String :=
+  if (natArithBodies items).isEmpty || !(intArithFlags items).1 ||
+      !(intArithBodies items).isEmpty then []
+  else [EmitC.NatCompareClight.isScalarName]
+
+/-- The C symbols of the definitions of `natArithDefinitions`: `natArithIsScalarNames items`, then
+for each kind of `natArithBodies items` its slow path `lean_nat_big_<op>` and its symbol. -/
+def natArithSymbols (items : List Surface.ExternalItem) : List String :=
+  natArithIsScalarNames items ++
+    (natArithBodies items).flatMap fun kind => [kind.bigName, kind.symbol]
+
 /--
 The function names whose prototypes in `items` `lowerTranslationUnit` lowers to no external
 function: the names of the function definitions of `items`, then `headerFunctionNames`, then the
@@ -534,7 +560,7 @@ is selected, and for each comparison its slow path, the comparison and its `dec`
 `ofNatIsScalarNames items`, the symbols of `ofNatBodies items`, the signed symbols of
 `intOfNatBodies items`, the symbol of `scalarToInt64Bodies items`, the `Int` symbols of
 `ofIntBodies items`, `natToIntSymbols items`, `ofBitVecSymbols items`,
-`intArithSymbols items` and `signedSymbols items`.
+`intArithSymbols items`, `signedSymbols items` and `natArithSymbols items`.
 Generated C includes `lean.h`, so a prototype of a function that `lean.h` defines `static inline`
 takes the internal linkage of that definition and refers to it (C11 6.2.2p4-5).
 -/
@@ -545,7 +571,7 @@ def definedFunctionNames (items : List Surface.ExternalItem) : List String :=
     ofNatIsScalarNames items ++ (ofNatBodies items).map (·.symbol) ++
     (intOfNatBodies items).map (·.intSymbol) ++ (scalarToInt64Bodies items).map (·.symbol) ++
     (ofIntBodies items).map (·.ofIntSymbol) ++ natToIntSymbols items ++ ofBitVecSymbols items ++
-    intArithSymbols items ++ signedSymbols items
+    intArithSymbols items ++ signedSymbols items ++ natArithSymbols items
 
 section ByteComparisons
 
@@ -701,13 +727,30 @@ declarations of the large branches `lean_intN_of_big_int` of the conversions of
 `EmitC.IntArithClight.toIntDefinitionsIn` at the flag `toIntInt64ToInt items` (the external
 `lean_big_int64_to_int` and the Clight1 `lean_int64_to_int` when no other part of the unit
 defines them, then the conversions), then `intBigDefinitions`. A unit with no conversion of
-`toIntBodies items` and no kind of `intBigKinds items` gets none. -/
+`toIntBodies items` and no kind of `intBigKinds items` gets none, so its lowering is the earlier
+one (`LeanCodegenTest.Header.LoweringBefore84.headerDefinitions_eq`). -/
 def signedDefinitions (context : Context) (items : List Surface.ExternalItem) :
     Result (List (Clight.Ident × Clight.GlobDef)) := do
   let toInt ← EmitC.IntArithClight.toIntDefinitionsIn context (toIntBodies items)
     (toIntInt64ToInt items)
   let intBig ← intBigDefinitions context items
   pure (toInt ++ intBig)
+
+/-- The definitions of the `Nat` functions of `natArithBodies items` that `lowerTranslationUnit`
+adds to the definitions of `items`: the adapted `lean_is_scalar` (`AdaptedHeader.isScalarFundef`)
+at each name of `natArithIsScalarNames items`, then `EmitC.NatArithClight.definitionsIn` of
+`natArithBodies items` (for each kind, the external `lean_nat_big_<op>` and the Clight1 body).
+The bodies call `lean_is_scalar` and the `lean_unbox`, `lean_box` and `lean_usize_to_nat` of the
+header. -/
+def natArithDefinitions (context : Context) (items : List Surface.ExternalItem) :
+    Result (List (Clight.Ident × Clight.GlobDef)) := do
+  let isScalar ← (natArithIsScalarNames items).mapM fun name => do
+    let identifier ← EmitC.UIntHeaderClight.identifierIn context name
+    pure (identifier,
+      Clight.GlobDef.function
+        (AdaptedHeader.isScalarFundef (pointerType context.leanObjectType)))
+  let bodies ← EmitC.NatArithClight.definitionsIn context (natArithBodies items)
+  pure (isScalar ++ bodies)
 
 /--
 The header definitions that `lowerTranslationUnit` adds to the lowered definitions of `items`:
@@ -716,7 +759,7 @@ comparison definitions of `natCompareBodies items` (`EmitC.NatCompareClight.defi
 the `ofNat` definitions of `ofNatDefinitions`, then the definitions of the once reads
 of `onceDefinitions`, then the `ofBitVec` definitions of `ofBitVecUnitDefinitions`, then the `Int`
 definitions of `intArithDefinitions`, then the conversions and declarations of
-`signedDefinitions`.
+`signedDefinitions`, then the `Nat` definitions of `natArithDefinitions`.
 -/
 def headerDefinitions (context : Context) (items : List Surface.ExternalItem) :
     Result (List (Clight.Ident × Clight.GlobDef)) := do
@@ -727,8 +770,9 @@ def headerDefinitions (context : Context) (items : List Surface.ExternalItem) :
   let ofBitVecBodies ← ofBitVecUnitDefinitions context items
   let intArithBodies ← intArithDefinitions context items
   let signedBodies ← signedDefinitions context items
+  let natArithBodies ← natArithDefinitions context items
   pure (bodies ++ natBodies ++ ofNatBodies ++ onceBodies ++ ofBitVecBodies ++ intArithBodies ++
-    signedBodies)
+    signedBodies ++ natArithBodies)
 
 /-- Every value of a successful `entries.mapM f` satisfies `property` when every successful
 `f entry` does. -/
@@ -1027,6 +1071,36 @@ theorem exists_of_mem_signedDefinitions {context : Context} {items : List Surfac
         cases built
         exact ⟨_, _, rfl⟩) hintBig entry intBigMember
 
+/-- Every definition of a successful `natArithDefinitions context items` is a function. -/
+theorem exists_of_mem_natArithDefinitions {context : Context} {items : List Surface.ExternalItem}
+    {definitions : List (Clight.Ident × Clight.GlobDef)}
+    (built : natArithDefinitions context items = .ok definitions)
+    {entry : Clight.Ident × Clight.GlobDef} (member : entry ∈ definitions) :
+    ∃ name function, entry = (name, .function function) := by
+  unfold natArithDefinitions at built
+  lowering_cases built with isScalar bodies
+  subst built
+  rcases List.mem_append.mp member with isScalarMember | bodyMember
+  · refine forall_mem_of_mapM_eq_ok
+      (property := fun entry => ∃ name function, entry = (name, .function function))
+      (fun {name entry} built => ?_) hisScalar entry isScalarMember
+    obtain ⟨_, -, built⟩ := LeanCodegen.Tactic.LoweringCases.bind_ok.mp built
+    cases built
+    exact ⟨_, _, rfl⟩
+  · unfold EmitC.NatArithClight.definitionsIn at hbodies
+    obtain ⟨lists, hlists, hbodies⟩ := LeanCodegen.Tactic.LoweringCases.bind_ok.mp hbodies
+    cases hbodies
+    obtain ⟨list, listMember, entryMember⟩ := List.mem_flatten.mp bodyMember
+    refine forall_mem_of_mapM_eq_ok
+      (property := fun list => ∀ entry ∈ list, ∃ name function, entry = (name, .function function))
+      (fun {kind list} built => ?_) hlists list listMember entry entryMember
+    unfold EmitC.NatArithClight.kindDefinitions at built
+    lowering_cases built with symbol big function
+    cases built
+    intro entry member
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+    rcases member with rfl | rfl <;> exact ⟨_, _, rfl⟩
+
 /-- Every definition of a successful `headerDefinitions context items` is a function. -/
 theorem exists_of_mem_headerDefinitions {context : Context} {items : List Surface.ExternalItem}
     {definitions : List (Clight.Ident × Clight.GlobDef)}
@@ -1035,8 +1109,11 @@ theorem exists_of_mem_headerDefinitions {context : Context} {items : List Surfac
     ∃ name function, entry = (name, .function function) := by
   unfold headerDefinitions at built
   lowering_cases built with bodies natBodies ofNatBodies onceBodies ofBitVecBodies intArithBodies
-    signedBodies
+    signedBodies natArithBodies
   subst built
+  rcases List.mem_append.mp member with member | natArithMember
+  rotate_left
+  · exact exists_of_mem_natArithDefinitions hnatArithBodies natArithMember
   rcases List.mem_append.mp member with member | signedMember
   rotate_left
   · exact exists_of_mem_signedDefinitions hsignedBodies signedMember

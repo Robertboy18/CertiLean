@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import LeanCodegen.Tactic.Header.Domain
 import LeanCodegenCertify.Blockers
 import LeanCodegenCertify.Controlled
-import LeanCodegenCertify.Certificate
+import LeanCodegenCertify.Extern
 import LeanCodegenCertify.Residual
 import LeanCodegenCertify.TrustPolicy
 
@@ -15,7 +15,6 @@ import LeanCodegenCertify.TrustPolicy
 # `lake exe certify`
 
 `lake exe certify [--json] [--strict] [--timings] [--ground] [--blockers] [--auxiliaries]
-[--bridge <f> <arguments>]... [--bridge-dir <Directory>] [--emit-certificate <Directory>]
 [--package <Package>] <Module>`
 elaborates
 the source of the module `<Module>` (found under the working directory or `tests/`) with the
@@ -25,9 +24,11 @@ is one (`manifestPackage?`; Lake elaborates a module of a package with the packa
 compiler's C symbol names depend on, and the `#guard_msgs` of a test that prints them), then
 decides each function of the module: a function is
 *certified* when the kernel checks the theorem `f.codegen.refines` generated
-for its current recording (on the call route its `Computes` theorem `f.codegen.computes`, which is
-not a refinement of the recorded LCNF body: the JSON report gives it the field
-`"certificate": "computes"`, `Certified.kind`), and *not certified* otherwise, with the phase and
+for its current recording (on the call route, the closure route and the header route its
+`Computes` theorem `f.codegen.computes`, which is not a refinement of the recorded LCNF body: the
+JSON report gives it the field `"certificate": "computes"`; at a level-(3) header row its
+level-(3) theorem `f.codegen.total` alone, with `"certificate": "total"`; `Certified.kind`), and
+*not certified* otherwise, with the phase and
 the reason. A function is certified only when the kernel checks again, in the environment of
 the module's imports, the declarations of the module that the function and the constants of the
 module named like its certificates depend on, the proofs of theorems included (`replayClosure`):
@@ -37,7 +38,9 @@ a limit of Lean (`maxRecDepth`, `maxHeartbeats`: a runtime exception, which `try
 `CoreM` and `MetaM` does not catch, passed on by `Context.run` as `runtimeException?`) is not
 certified in the phase `X (runtime exception)` with the exception's message in its reason and, with
 `--blockers`, one blocker of the class `runtimeException` (`runtimeRejection`,
-`withRuntimeException`); the other functions of the module keep their verdicts.
+`withRuntimeException`); the other functions of the module keep their verdicts
+(at `deepPlus`; `inf` (the once route at a filtered input), which reached the limit in an
+earlier version, is now certified).
 
 The record phase runs in the environment after certify's own compilation of the module
 (`recordDeclaration`, `compileControlled`, below), the bridge phase in the module's environment
@@ -104,8 +107,10 @@ that their C calls, as `symbol (lean.h)`, read off the typed C of the transparen
 calls (`initializerExterns`) and the functions with `@[extern]` whose symbols are functions of
 `lean.h` that the lowered C file defines by their table body, `UIntHeaderClight.definitions`
 (`tableBodies`, `ToClight.headerBodies`; for a function with `@[extern]` itself, its symbol when
-it is one of the table, `tableSymbols`), and the `dec` wrappers of the comparisons that the
-lowered C file defines by their bodies (`natCompareBodies`, `ToClight.natCompareBodies`), whose
+it is one of the table, `tableSymbols`) of the certified functions, and on a line of its own those
+of the functions that are not certified (`rejectedBindings`), and the `dec` wrappers of the
+comparisons that the lowered C file defines by their bodies (`natCompareBodies`,
+`ToClight.natCompareBodies`), whose
 calls of the adapted `lean_is_scalar`, of the slow paths such as `lean_nat_big_eq` or
 `lean_int_big_lt`, and for the `Int` orders of `lean_unbox` (through `lean_scalar_to_int`) are
 among the external C functions (`natCompareExterns`), the `ofNat` conversions `lean_uint8_of_nat`
@@ -153,8 +158,7 @@ the generated residual, the constants of the module it uses are compared with th
 certificates or copied, each checked by the kernel (`copyProofDependencies`), and the kernel
 checks the proof again in the theorem the residual closes, whose axioms pass the audit.
 
-certify accepts compiler data only from its own compilation of the module (`compileControlled`).
-After the last command, Lean's compiler of certify's
+certify accepts compiler data only from its own compilation of the module (`compileControlled`). After the last command, Lean's compiler of certify's
 binary, with its built-in passes and constant folders, compiles again the declarations that each
 call of Lean's compiler through `Lean.compileDeclsRef` received while the module elaborated, in the
 order the calls began, a call nested in another left to it (`recordingCompiler`), in the
@@ -180,14 +184,13 @@ a constant of the module, its own name included, a declaration that is not the c
 constant's definition by the call of certify's compilation that received it, as Lean's compiler
 stores the reduced declaration of `victim` under `victim._redArg` whatever constant has that name
 (`Origin.own`, the reason saying `is not known to be the compilation of the definition of the
-constant`), or the declaration of a constant
-of an imported module that the module compiled again.
+constant`), or the declaration of a constant of an imported module that the module compiled again.
 Neither is any function of the module that Lean's compiler compiled when a call of the compiler,
 while the module elaborated, ran with passes other than Lean's built-in ones
 (`passesCustomized?`; the reason starts with `compiler passes customized`).
 The code of the module and of its imports runs in certify's process, and the check assumes that it
 leaves certify's own code as it is; the second line of the plain report says so
-(`threatModelLine`, `docs/TRUST.md`, "Untrusted modules").
+(`threatModelLine`, "Untrusted modules").
 
 The output is one line per function, in name order, or a JSON object with
 `--json`. The plain output prints names by `nameText`, different for different names and on one
@@ -244,38 +247,12 @@ the error (`withGroundFallback`), so that a fallback is never silent. The report
 (`Blockers.auxiliaryNames`), outside `functions`: its name, its status and its blockers. The status
 is `not run` unless `--auxiliaries` is given; then it is the verdict that certify's routes give the
 body (`decideFunction`, in an environment that the report does not use further), and `not run` for
-a boxed entry, which is not decided (`Blockers.decided`), and when the decision throws. These
-decisions can take longer than the decisions of the module's functions themselves, so `--blockers`
-does not imply `--auxiliaries`. Under `--timings`, the standard error
+a boxed entry, which is not decided (`Blockers.decided`), and when the decision throws. On
+`Std.Data.DTreeMap.Internal.Operations` these decisions took 531 s, more than the 470 s of its 108
+functions, so the corpus run passes `--blockers` alone. Under `--timings`, the standard error
 gets `certify: auxiliaries of <Module> in <ms> ms`. Without `--blockers` the report has neither
 field; the text report is the same with and without it.
 
-After the report, each `--bridge <f> <arguments>` states and proves, from the total
-`f.codegen.total` this run generated, the run of the entry program that calls `f` at every
-argument `a` to the word of `f a` (`LeanCodegenCertify.entry_runs_of_total`, and
-`entry_runs_of_value_total` for a tagged `Nat` result), with `<arguments>` the scalar arguments of
-one call, the point at which the Rocq side evaluates `entry_check`. It works in an environment
-imported with the certifying environment that does not import the module, and writes the result as
-a module (`LeanCodegenCertify.Bridge`). A request for a function without a total at every runtime
-interface with scalar arguments and a scalar or tagged `Nat` result is refused with the reason
-(`bridgeRefusal?`). The module of an earlier run is removed first (when the removal or the lock of
-`<Directory>/.lock` fails, as in a read-only bridge directory without it, certify stops there,
-before any check, with exit 1 and the line `certify --bridge: <error>; BridgeCertify.<tag> is not
-written`); the module is then written with the bridged requests alone (publication is per
-request), and with no bridged request no module is written. A request that is refused or fails
-makes the exit code 1.
-
-With `--emit-certificate <Directory>`, before the bridge, certify writes for each `--bridge`
-request the equations that the certificates of `f` this run generated prove by `Eq.refl` (the
-kernel checks of its route: `Closing.Input.check` on the fragment routes, `BodyModule.validate` on
-the validator routes, and the others), the arguments of each as closed terms and the theorem that
-the kernel accepts it, with the route of the verdict, with its manifest `<tag>.json`, to
-`<Directory>/<tag>.lean`, published only when the run exits 0 and a fresh consumer elaborates it
-(`LeanCodegenCertify.Certificate`); a request whose file is not written makes the exit code 1.
-The certificates, entry certificates and manifests of the requests that an earlier run left in
-`<Directory>` are removed first, with the module of the bridge, each removal tried whether or not
-the other succeeds; when this one or the lock of `<Directory>/.lock` fails (a read-only directory
-without it), certify stops before any check with the same one line and exit 1.
 -/
 
 open Lean Elab
@@ -301,10 +278,6 @@ structure Arguments where
   /-- Whether, with `--blockers`, the auxiliaries are decided by certify's routes
   (`--auxiliaries`). -/
   auxiliaries : Bool := false
-  /-- The calls whose entry runs `--bridge <f> <arguments>` states (`Bridge`). -/
-  bridge : Array Bridge.Request := #[]
-  /-- The directory `--bridge` writes its module to (`--bridge-dir`). -/
-  bridgeDirectory : System.FilePath := "build/bridge/certify"
 
 /-- Read the command line. -/
 def parseArguments : List String → Arguments → Option Arguments
@@ -319,11 +292,6 @@ def parseArguments : List String → Arguments → Option Arguments
       parseArguments rest { parsed with package? := some package }
   | "--allow-axiom" :: name :: rest, parsed =>
       parseArguments rest { parsed with allowed := parsed.allowed.push name }
-  | "--bridge" :: function :: literals :: rest, parsed => do
-      let request ← Bridge.Request.parse? function literals
-      parseArguments rest { parsed with bridge := parsed.bridge.push request }
-  | "--bridge-dir" :: directory :: rest, parsed =>
-      parseArguments rest { parsed with bridgeDirectory := directory }
   | name :: rest, parsed =>
       if parsed.module.isAnonymous && !name.startsWith "-" then
         parseArguments rest { parsed with module := name.toName }
@@ -519,44 +487,15 @@ structure Entry where
   coldClaim? : Option (Name × Array String) := none
   /-- With `--blockers`, the JSON of the blockers of the module route (`Blockers.blockersJson`). -/
   blockers? : Option Json := none
-
-/-- Why `--bridge` refuses a request for `function`, given the entries of this run: none when the
-entry of `function` (under its name or, for a private declaration, its name without the private
-prefix) is certified with the total `function.codegen.total` at every runtime interface with scalar
-arguments and a scalar or tagged `Nat` result (its `TotalScope`: the output `.scalar` or
-`.taggedNat`, the word `lean_box(n)` of a `Nat` below `2 ^ 63`), under no premise, and the
-transparent emitter prints its C; otherwise the reason: no entry (not decided by this run), a
-rejected verdict with its phase and reason, no total (with the verdict's reason, `totalReason?`), a
-total of another scope (at a runtime interface of the program, or with arguments or a result in
-memory, whose run the entry program of the bridge does not state), the premises of its claim, or
-the unlisted calls of `lean.h`. `Bridge.add` also refuses a total whose statement is the premise
-`total` neither of `entry_runs_of_total` nor of `entry_runs_of_value_total`
-(`Bridge.totalForm`). -/
-def bridgeRefusal? (entries : Array Entry) (function : Name) : Option String :=
-  let named (entry : Entry) := entry.name == function || privateToUserName entry.name == function
-  let total := function ++ `codegen ++ `total
-  match entries.find? named with
-  | none => some s!"{function} is not a function that this run of certify decided"
-  | some entry => match entry.verdict with
-    | .rejected rejection =>
-        some s!"{function} is not certified: {rejection.phase}: {rejection.reason}"
-    | .certified certified =>
-        match certified.total?, certified.totalScope? with
-        | some _, some scope =>
-          if !(scope.runtime matches .every) || scope.inputs.any (· != .scalar) ||
-              !(scope.output == .scalar || scope.output == .taggedNat) then
-            some s!"{function} has the total {total} at {scope.text}, not at every runtime \
-              interface with scalar arguments and a scalar or tagged Nat result"
-          else if !entry.premises.isEmpty then
-            some s!"{function} is certified under the premises \
-              {", ".intercalate entry.premises.toList}"
-          else entry.unlisted?.map fun reason =>
-            s!"{function} is certified, but the transparent emitter does not print its C: {reason}"
-        | _, _ => some s!"{function} is certified without the total {total}\
-            {match certified.totalReason? with | some reason => s!": {reason}" | none => ""}"
+  /-- The header row of a function certified by the header route (fragment `header`,
+  `headerRoute?`): its C function, its theorem, and whether its statement has the premise
+  `System.Platform.numBits = 64` (`hasPlatformPremise`), and whether it is a level-(3) row
+  (`@[header_total]`, `totalRowOf?`), whose theorem is the certificate total; none otherwise. -/
+  headerRow? : Option (String × Name × Bool × Bool) := none
 
 /-- The blockers `blockers` of the function `name` with the verdict `verdict`, and after them, when
-the claim of the ground route falls back to `EndToEnd.GroundCallRefines`
+the claim of the ground route falls back to `EndToEnd.GroundCallRefines` or
+`EndToEnd.StaticCallRefines`
 (`Certified.groundFallback?`), one more of the class `groundInitial` whose node is the error of the
 claim at the initial memory of the program, so that no fallback is silent. -/
 def withGroundFallback (name : Name) (verdict : Verdict) (blockers : Json) : Json :=
@@ -578,7 +517,7 @@ def runtimeReasonHead (name : Name) : String :=
     catches for each function, so that the module's other functions keep their verdicts: "
 
 /-- The rejection of the function `name` whose decision (`decideFunction`) raised the runtime
-exception `message` (so that a `maxRecDepth` exception does not end the run and lose the report of
+exception `message` (a `maxRecDepth` exception would otherwise end the run and lose the report of
 the module): not certified in the phase `runtimePhase`, with `message` in its reason. -/
 def runtimeRejection (name : Name) (message : String) : Rejection :=
   { phase := runtimePhase, reason := runtimeReasonHead name ++ message }
@@ -602,13 +541,24 @@ def withRuntimeException (name : Name) (verdict : Verdict) (blockers : Json) : J
   | _ => blockers
 
 /--
-One line of the plain report: the names as `nameText` prints them, the reason on one line with the
+One line of the plain report: the names as `nameText` prints them (the total once when it is the
+principal certificate, kind `total`), the reason on one line with the
 characters that `isUnprintable` accepts escaped (`printable`), the first line of the error of a
 failed attempt at the return theorem (`Certified.returnsReason?`, so that no failure is silent),
 and, after the `@[csimp]` theorems of the module active while the function was compiled, when
 there are some.
 -/
 def Entry.line (entry : Entry) : String :=
+  let headerText : Option (String × Name × Bool × Bool) → String
+    | some (symbol, row, platform, total) =>
+        let premise := if platform then
+          "; under System.Platform.numBits = 64, for 64-bit targets only" else ""
+        let certificate := if total then
+            "total by the level-(3) header row, arguments and result represented by relations,"
+          else "computes by the header row"
+        s!"; certificate {certificate} {nameText row}; \
+          trusted: {headerTrusted symbol}{premise}"
+    | none => ""
   let csimp := if entry.csimp.isEmpty then "" else
     s!" (compiled under @[csimp] {", ".intercalate (entry.csimp.toList.map nameText)})"
   let name := nameText entry.name
@@ -625,10 +575,12 @@ def Entry.line (entry : Entry) : String :=
         | none => ""
       s!"certified {name}: {nameText certified.refines}\
         {match certified.returns? with | some returns => s!", {nameText returns}" | none => ""}\
-        {match certified.total? with | some total => s!", {nameText total}" | none => ""}\
+        {match certified.total? with
+          | some total => if total == certified.refines then "" else s!", {nameText total}"
+          | none => ""}\
         {match certified.totalScope? with | some scope => s!" [{scope.text}]" | none => ""}\
         {returnsAtCalls} \
-        (fragment {certified.fragment}){failure}{csimp}"
+        (fragment {certified.fragment}{headerText entry.headerRow?}){failure}{csimp}"
   | .rejected rejection =>
       match (rejection.reason.splitOn "\n").map (printable ·.trimAscii.toString) with
       | [] => s!"not certified {name}: {rejection.phase}{csimp}"
@@ -749,7 +701,13 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
         (certified.returnsReason?.map fun reason => ("returnsReason", toJson reason)).toList ++
         [("axioms", toJson (certified.axioms.map toString))] ++
         (if certified.kind == .refines then []
-          else [("certificate", toJson certified.kind.text)]) ++ costs ++ calls
+          else [("certificate", toJson certified.kind.text)]) ++
+        (entry.headerRow?.map fun (symbol, row, platform, total) => ("headerRow", Json.mkObj
+          ([("symbol", toJson symbol), ("theorem", toJson row.toString),
+            ("platformPremise", toJson platform)] ++
+            (if total then [("total", toJson true)] else []) ++ [
+            ("trusted", toJson (headerTrusted symbol))]))).toList ++
+        costs ++ calls
   | .rejected rejection =>
       let costs : List (String × Json) := if timings && !rejection.costs.isEmpty then
           [("nodes", rejection.nodes),
@@ -785,7 +743,10 @@ refinements of the shaped route (`Shaped.certify?`), which hold from arguments w
 reason for no `total` states in full), `GroundStatics.Placed caller` when it is
 `GroundCallRefines` at every source address of the statics, the refinement of the ground route
 (`Tactic.Codegen.Statics`), which holds from the caller worlds that place the ground statics
-`f.codegen.statics` at their reserved blocks, `OnceStatics.Warm caller` when it is
+`f.codegen.statics` at their reserved blocks, `StaticValues.Placed caller` when it is
+`StaticCallRefines` at every source value of the statics, the refinement of the ground route at
+statics that may hold tagged scalars, which holds from the caller worlds whose global of each
+static holds the word related to its value, `OnceStatics.Warm caller` when it is
 `OnceCallRefines` at every source address, the refinement of the once route
 (`Tactic.Codegen.Once`), or `ContractOnceCallRefines`, the refinement of the contract route at
 once reads (`Tactic.Codegen.ContractOnce`), which hold from the caller worlds whose once cells of
@@ -820,9 +781,15 @@ def claimPremises (env : Environment) (refines : Name) : Array String :=
           some `LeanCodegen.CompCert.V318.Concrete.Runtime.ShapedModuleCallRefines].contains
           info.type.consumeMData.getAppFn.constName? then
         #["ParametersShaped entry", "HeapBelowNext entry"]
+      else if info.type.consumeMData.getAppFn.constName? ==
+          some `LeanCodegen.CompCert.V318.Concrete.Runtime.ArgumentsCountedRefines then
+        #["ArgumentsReady entry", "CountsReady entry"]
       else if info.type.consumeMData.getForallBody.consumeMData.getAppFn.constName? ==
           some `LeanCodegen.EndToEnd.GroundCallRefines then
         #["GroundStatics.Placed caller"]
+      else if info.type.consumeMData.getForallBody.consumeMData.getAppFn.constName? ==
+          some `LeanCodegen.EndToEnd.StaticCallRefines then
+        #["StaticValues.Placed caller"]
       else if [some `LeanCodegen.EndToEnd.OnceCallRefines,
           some `LeanCodegen.EndToEnd.ContractOnceCallRefines].contains
           info.type.consumeMData.getForallBody.consumeMData.getAppFn.constName? then
@@ -886,6 +853,15 @@ def claimRunsBody (env : Environment) (refines : Name) : Bool :=
       some `LeanCodegen.EndToEnd.GroundStringInitialRuns
   | none => false
 
+/-- The runtime scope of `EndToEnd.NatArithCallRefines` (`claimScope`). -/
+def natArithScope : String :=
+  "EndToEnd.dispatcher with the assumed big-number contracts and the Nat arithmetic contracts"
+
+/-- The runtime scope of `EndToEnd.HeaderNatArithCallRefines` (`claimScope`). -/
+def headerNatArithScope : String :=
+  "generated-main data runtime with the assumed big-number contracts and the Nat arithmetic \
+    contracts"
+
 /--
 The runtime scope of the level-(1) claim of the certified function whose principal certificate is
 `refines` (`Certified.refines`), read from the statement of the theorem after its leading
@@ -898,7 +874,8 @@ binders, not from the fragment or a route's name:
   route);
 - `EndToEnd.dispatcher`: a statement in `clightModel program (dispatcher program)` only:
   `CallRefines`, `ModuleCallRefines`, `EntryCountedRefines`, `ModuleEntryCountedRefines`,
-  `OnceCallRefines` and `GroundCallRefines`, or a statement at the runtime interface
+  `OnceCallRefines`, `GroundCallRefines` and `StaticCallRefines`, or a statement at the runtime
+  interface
   `dispatcher program` (`ModuleCallRefinesAt`, `ModuleEntryCountedRefinesAt`,
   `ModuleEntryCountedRefinesWith`, `ShapedCallRefines`,
   `ShapedModuleCallRefines`, `Computes`);
@@ -914,7 +891,28 @@ binders, not from the fragment or a route's name:
 - `generated-main data runtime with the assumed big-number contracts`:
   `HeaderContractCallRefines`, `HeaderContractModuleCallRefines`, `ContractCallRefinesTied` in the
   data runtime layers over `dispatcherBase` at the generated-main projection identifiers, extended
-  by the same contracts (the contract route).
+  by the same contracts (the contract route);
+- `EndToEnd.dispatcher with the assumed big-number contracts and the Nat arithmetic contracts`
+  (`natArithScope`): `NatArithCallRefines`, in `EndToEnd.natArithRuntime`, the same layer over
+  `NatArithRun.extend (dispatcher program)`, which also assumes the contracts of
+  `Contract.NatArith.family` (the contract route at calls of `Nat.add` or `Nat.sub`);
+- `generated-main data runtime with the assumed big-number contracts and the Nat arithmetic
+  contracts` (`headerNatArithScope`): `HeaderNatArithCallRefines`, in
+  `EndToEnd.headerNatArithRuntime`, the contract layer over `NatArithRun.extend` of the data
+  runtime layers over `dispatcherBase` at the generated-main projection identifiers, which assumes
+  the big-number contracts and those of `Contract.NatArith.family` (the contract route at the
+  inline-closure header at calls of `Nat.add` or `Nat.sub`);
+- `<runtime> from callers whose arguments are ArgumentsReady and whose memory is CountsReady at the
+  headroom: uncounted objects and single-threaded constructors only, one thread`:
+  `ArgumentsCountedRefines` at the runtime interface `<runtime>` of its statement (as the list
+  above names it; `Closing.Input.headerRuntime` on the run-check route, `Tactic.Codegen.RunCheck`),
+  which holds for the callers whose arguments have the parameter types (`ParametersTyped`) and whose
+  source state makes them `Runtime.ArgumentsReady` (every object they reach allocated, uncounted or
+  a single-threaded constructor counted at least as often as the arguments and the heap name it,
+  every object of the heap single-threaded and below the allocation frontier) and whose memory is
+  in `AllocationStateRelation` with it and `CountsReady` at the headroom of the statement, the
+  target model having no release rule for thread-shared counts or objects other than constructors
+  (`CountedClightCallReturn`).
 Another statement is named by its head constant: `statement <name>`, or `runtime <name>` for a
 statement of the list above at another runtime interface, whose head constant is `<name>`.
 -/
@@ -939,7 +937,8 @@ def claimScope (env : Environment) (refines : Name) : String :=
               ``LeanCodegen.EndToEnd.EntryCountedRefines,
               ``LeanCodegen.EndToEnd.ModuleEntryCountedRefines,
               ``LeanCodegen.EndToEnd.OnceCallRefines,
-              ``LeanCodegen.EndToEnd.GroundCallRefines].contains name then
+              ``LeanCodegen.EndToEnd.GroundCallRefines,
+              ``LeanCodegen.EndToEnd.StaticCallRefines].contains name then
             "EndToEnd.dispatcher"
           else if [``LeanCodegen.EndToEnd.GroundInitialRefines,
               ``LeanCodegen.EndToEnd.GroundStringInitialRefines,
@@ -954,6 +953,14 @@ def claimScope (env : Environment) (refines : Name) : String :=
           else if [``LeanCodegen.EndToEnd.HeaderContractCallRefines,
               ``LeanCodegen.EndToEnd.HeaderContractModuleCallRefines].contains name then
             "generated-main data runtime with the assumed big-number contracts"
+          else if name == ``LeanCodegen.EndToEnd.NatArithCallRefines then natArithScope
+          else if name == ``LeanCodegen.EndToEnd.HeaderNatArithCallRefines then headerNatArithScope
+          else if name == ``LeanCodegen.CompCert.V318.Concrete.Runtime.ArgumentsCountedRefines then
+            match body.getAppArgs[1]? with
+            | some runtime => s!"{runtimeText runtime} from callers whose arguments are \
+                ArgumentsReady and whose memory is CountsReady at the headroom: uncounted objects \
+                and single-threaded constructors only, one thread"
+            | none => s!"statement {name}"
           else if name == ``LeanCodegen.EndToEnd.ContractCallRefinesTied then
             match body.getAppArgs[1]? with
             | some runtime =>
@@ -975,52 +982,6 @@ def claimScope (env : Environment) (refines : Name) : String :=
 def externText : Name × Option String → String
   | (name, some symbol) => s!"{printable symbol} ({nameText name})"
   | (name, none) => s!"inline C ({nameText name})"
-
-/--
-The external C functions that the bodies of the comparison wrappers `decs` call
-(`EmitC.NatCompareClight.definitionsIn`), as the report prints them: the adapted
-`lean_is_scalar`, then `lean_unbox` when a wrapper is an `Int` order (`lean_scalar_to_int`
-calls it), then the slow path of each (`Comparison.big`, such as `lean_int_big_eq`).
--/
-def natCompareExterns (decs : Array String) : Array String :=
-  let selected := LeanCodegen.EmitC.NatCompareClight.comparisons.filter (decs.contains ·.dec)
-  if selected.isEmpty then #[]
-  else (s!"{LeanCodegen.EmitC.NatCompareClight.isScalarName} (lean.h, adapted)" ::
-    ((if selected.any (·.fastPath.isInt) then
-        [s!"{LeanCodegen.EmitC.NatCompareClight.unboxName} (lean.h)"]
-      else []) ++
-      selected.map fun comparison => s!"{comparison.big} (lean.h)")).toArray
-
-/--
-The external C functions that the bodies of the `ofNat` and `ofInt` conversions `symbols`
-(`EmitC.OfNatClight.definition`, `EmitC.OfNatClight.intDefinition`,
-`EmitC.OfNatClight.ofIntDefinition`, whose `lean_scalar_to_int64` calls `lean_unbox`) call, as the
-report prints them: the adapted `lean_is_scalar`, `lean_unbox`, then the slow path of each unsigned
-conversion (`OfNatClight.Kind.bigSymbol`, such as `lean_uint8_of_big_nat`), then that of each kind
-with a signed one (`OfNatClight.Kind.intBigSymbol`, such as `lean_int8_of_big_int`, the slow path
-of both `lean_int8_of_nat` and `lean_int8_of_int`), then for `lean_nat_to_int`
-(`EmitC.NatToIntClight.clight1NatToIntFunction`) its big path `lean_big_size_t_to_int`, then for
-the `Int` arithmetic (`EmitC.IntArithClight.Kind`, whose `lean_scalar_to_int64` calls
-`lean_unbox`) the big path of each (`Kind.bigName`, such as `lean_int_big_add`), and for the `Int`
-arithmetic or the conversions `lean_int8_to_int` to `lean_int32_to_int`
-(`EmitC.IntArithClight.Signed`) the big path `lean_big_int64_to_int` of their `lean_int64_to_int`.
--/
-def ofNatExterns (symbols : Array String) : Array String :=
-  let unsigned := LeanCodegen.EmitC.OfNatClight.Kind.all.filter (symbols.contains ·.symbol)
-  let signed := LeanCodegen.EmitC.OfNatClight.Kind.all.filter fun kind =>
-    symbols.contains kind.intSymbol || symbols.contains kind.ofIntSymbol
-  let natToInt := symbols.contains LeanCodegen.EmitC.NatToIntClight.symbol
-  let intArith := LeanCodegen.EmitC.IntArithClight.Kind.all.filter (symbols.contains ·.symbol)
-  let toInt := LeanCodegen.EmitC.IntArithClight.Signed.all.filter (symbols.contains ·.symbol)
-  if unsigned.isEmpty && signed.isEmpty && !natToInt && intArith.isEmpty && toInt.isEmpty then #[]
-  else (s!"{LeanCodegen.EmitC.NatCompareClight.isScalarName} (lean.h, adapted)" ::
-    s!"{LeanCodegen.EmitC.NatCompareClight.unboxName} (lean.h)" ::
-      (unsigned.map fun kind => s!"{kind.bigSymbol} (lean.h)") ++
-      (signed.map fun kind => s!"{kind.intBigSymbol} (lean.h)") ++
-      (if natToInt then [s!"{LeanCodegen.EmitC.NatToIntClight.bigName} (lean.h)"] else []) ++
-      (intArith.map fun kind => s!"{kind.bigName} (lean.h)") ++
-      (if intArith.isEmpty && toInt.isEmpty then []
-        else [s!"{LeanCodegen.EmitC.IntArithClight.bigInt64ToIntName} (lean.h)"])).toArray
 
 /-- The `@[csimp]` entries of `env`: the global ones, and the local and scoped ones in force. -/
 def csimpEntries (env : Environment) : List Compiler.CSimp.Entry :=
@@ -1160,13 +1121,13 @@ them is under the name of a constant of an imported module (`Provenance.imported
 compiler compiled that constant again in the module, through `Lean.compileDecls` too, so the C
 file of the module defines the C function of a function of another module, which the C file of
 that module defines too, and which of the two a call runs is not known. Also when, after that
-compilation, one of them has
-no origin (`ControlledCompilation.origins`), when one under the name of a constant of the module,
-`name` included, is not the compilation of that constant's definition (`Origin.own`), and when one
-replaced a declaration that an earlier call stored under its name (`Origin.replaced`): Lean's
-compiler names the declarations it derives from a declaration `f` after `f`, whatever constant has
-that name, so that the declaration under the name of a constant is then one that the compiler
-generated, or one of two. The reason names the declarations that the calls received.
+compilation, one of them has no origin (`ControlledCompilation.origins`), when one under the name
+of a constant of the module, `name` included, is not the compilation of that constant's definition
+(`Origin.own`), and when one replaced a declaration that an earlier call stored under its name
+(`Origin.replaced`): Lean's compiler names the declarations it derives from a declaration `f` after
+`f`, whatever constant has that name, so that the declaration under the name of a constant is then
+one that the compiler generated, or one of two. The reason names the declarations that the calls
+received.
 -/
 def Provenance.rejection? (provenance : Provenance) (name : Name)
     (declarations : Array (Compiler.LCNF.Decl .impure)) : Option String := do
@@ -1216,8 +1177,7 @@ header is `header`: the environment of the module's imports and `Tactic.Codegen.
 main module of `header`, so that a constant the module imports is the same constant there; when
 the two do not import together, the environment of `Tactic.Codegen.Certify` alone. `run` imports
 it once, after the module's imports and before the first command of the module elaborates, so that
-no code of the module has run when certify reads these .olean files (`docs/TRUST.md`, "Untrusted
-modules").
+no code of the module has run when certify reads these .olean files ("Untrusted modules").
 -/
 def certifyingEnvironment (header : EnvironmentHeader) (options : Options) : IO Environment := do
   let certify : Import := { module := `LeanCodegen.Tactic.Codegen.Certify }
@@ -1235,7 +1195,7 @@ def certifyingEnvironment (header : EnvironmentHeader) (options : Options) : IO 
 /--
 A constant added to `env` after its imports, other than `name`, whose name without a private
 prefix is that of `name`. Lean panics when it adds `name` to an environment with such a constant
-(`AsyncConsts.add` in `Lean/Environment.lean`).
+(`AsyncConsts.add`, `Lean/Environment.lean:459`).
 -/
 def privateHomonym? (env : Environment) (name : Name) : Option Name :=
   let user := privateToUserName name
@@ -1451,7 +1411,8 @@ def notPreloaded : String :=
   "certify: the certifying environment was not imported before the module elaborated"
 
 /--
-The verdict for the function `name` of the module elaborated in `moduleEnv`,
+The verdict for the function `name` of the module elaborated in `moduleEnv`: for an `@[extern]`
+function, that of the header route (`headerVerdict?`); otherwise
 from the record phase in the environment of certify's compilation of the module
 (`Provenance.controlled`), the bridge phase, `constructorCounts`, `optionParameter` and
 `noTotalReason?` in `moduleEnv`, and
@@ -1465,10 +1426,9 @@ when one is not the module's
 (`moduleDifference?`). Not certified when `name` depends on a constant
 of the module other than `name` that the certifying environment lacks and that is named like a
 certificate (`certificateOwner?`): a copy would take the name of a certificate that certify
-generates, or when the certifying environment has a constant whose
-name without a private prefix is that of a constant it would copy (`privateHomonym?`). The names of
-the constants of the module it copies are
-added to `copied`. When the kernel rejects the copy, its error is the reason the result gives for
+generates, or when the certifying environment has a constant whose name without a private prefix is
+that of a constant it would copy (`privateHomonym?`). The names of the constants of the module it
+copies are added to `copied`. When the kernel rejects the copy, its error is the reason the result gives for
 no `name.codegen.total` of a certified `name` (unless `noTotalReason?` gives one), or is added to
 the reason of the rejection. A rejection in `G (residual)` with the residual open when the module
 holds a proof of `name.codegen.residual` (`moduleResidualProof?`) is followed by a second
@@ -1479,6 +1439,7 @@ the certifying environment with the declarations added.
 def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : Provenance)
     (certifying : Option Environment) (copied : IO.Ref NameSet) (name : Name) :
     IO (Verdict × Option Environment) := do
+  if let some verdict ← headerVerdict? context moduleEnv certifying name then return verdict
   let start ← Mark.now
   let controlledEnv := provenance.controlled.env
   let recording ← match (← context.run controlledEnv (recordDeclaration name).run).1 with
@@ -1584,12 +1545,11 @@ to the certifying environment, neither imported nor a constant of the module tha
 A constant of `existing` that certify copied, as a function decided before `name`, rejects
 `name` before `generateVerdict`: the certificates of `name` would be added beside a constant of
 the same name up to a private prefix, which Lean does not do (`privateHomonym?`). Every constant
-certify copies named like a certificate
-is such a function (`generateVerdict` copies no other), so after `generateVerdict` a constant of
-`existing` can only be compared with an imported one, and only when the import closure of
-`Tactic.Codegen.Certify` has a constant named like a certificate that the module does not import
-(Lean rejects a private declaration whose name is that of a public constant the module imports
-or declares); in this library that closure has no such constant.
+certify copies named like a certificate is such a function (`generateVerdict` copies no other), so
+after `generateVerdict` a constant of `existing` can only be compared with an imported one, and
+only when the import closure of `Tactic.Codegen.Certify` has a constant named like a certificate
+that the module does not import (Lean rejects a private declaration whose name is that of a public
+constant the module imports or declares); that closure has none today.
 -/
 def decideFunction (context : Context) (moduleEnv : Environment) (provenance : Provenance)
     (certifying : Option Environment) (copied : IO.Ref NameSet) (existing : Array Name)
@@ -1741,42 +1701,6 @@ def csimpText : Compiler.CSimp.Entry × String → String
   | (entry, reason) => s!"{nameText entry.thmName} (replaces {nameText entry.fromDeclName} by \
       {nameText entry.toDeclName}: {printable reason})"
 
-/--
-The end of the chain of `@[implemented_by]` attributes from `name` in `env`: `name` when it has
-none, followed while the chain does not come back to a constant already on it.
--/
-partial def implementationOf (env : Environment) (name : Name) (visited : NameSet := {}) : Name :=
-  match Compiler.getImplementedBy? env name with
-  | some next => if visited.contains next || next == name then name
-      else implementationOf env next (visited.insert name)
-  | none => name
-
-/--
-The external C functions and the functions of other modules that the code of the function `f`
-of the module calls, as `calleesOf` gives them, through `@[implemented_by]`: Lean's compiler
-compiles the implementation instead of `f` (`implementationOf`), so `f` has no impure LCNF
-declaration. An external implementation is the external C function; an implementation of
-another module, whose body is not followed, is a call into that module; for one of the module,
-`calleesOf` of the implementation. A function without `@[implemented_by]` gets `calleesOf f`.
--/
-def implementationCallees (f : Name) :
-    CoreM (Array (Name × Option String) × Array Name × Except String HeaderCalls) := do
-  let env ← getEnv
-  let target := implementationOf env f
-  if target == f then return ← calleesOf f
-  if isExtern env target then return (#[(target, getExternNameFor env `c target)], #[], .ok {})
-  if (env.getModuleIdxFor? target).isSome then return (#[], #[target], .ok {})
-  calleesOf target
-
-/--
-The symbols of the functions of `lean.h` whose bodies `ToClight.headerBodies` adds to a lowered
-unit that declares them: those of `EmitC.UIntHeaderClight.definitions` that
-`ToClight.headerFunctionNames` does not list.
--/
-def tableSymbols : Array String :=
-  ((LeanCodegen.EmitC.UIntHeaderClight.definitions.map (·.symbol)).filter
-    (!LeanCodegen.EmitC.ToClight.headerFunctionNames.contains ·)).toArray
-
 /-- The elements of the arrays, each once, in their first order. -/
 def union {α : Type} [BEq α] (arrays : Array (Array α)) : Array α :=
   arrays.foldl (init := #[]) fun acc array =>
@@ -1795,7 +1719,7 @@ def manifestPackage? : IO (Option String) := do
 
 /--
 The second line of the plain report, after `module <Module>`: what certify assumes about the
-module it certifies (`docs/TRUST.md`, "Untrusted modules"). The JSON report does not have it.
+module it certifies ("Untrusted modules"). The JSON report does not have it.
 -/
 def threatModelLine : String :=
   "threat model: the module's code ran in this process while the module elaborated, and can stop \
@@ -1804,26 +1728,8 @@ def threatModelLine : String :=
   process, certify's code included, as it was; the kernel checked each certificate in that \
   environment (docs/TRUST.md, \"Untrusted modules\")"
 
-/--
-The command line `args` without the options `--emit-certificate <Directory>`, and the directory
-of the last one (`runWith`); `parseArguments` reads the rest.
--/
-def certificateArguments : List String → List String × Option System.FilePath
-  | "--emit-certificate" :: directory :: rest =>
-      let (others, last?) := certificateArguments rest
-      (others, last? <|> some (System.FilePath.mk directory))
-  | argument :: rest =>
-      let (others, last?) := certificateArguments rest
-      (argument :: others, last?)
-  | [] => ([], none)
-
-/-- Certify the functions of the module and print the report; the exit code. With
-`certificateDirectory?` (`--emit-certificate`), the certificate data of the `--bridge` requests
-are staged in that directory first (`Certificate.emit`), and after the bridge the entry
-certificates of the rows of the fragment and of the calls form (`Certificate.emitEntries`, at the
-entries of `Bridge.entryPoints`); `main` publishes them (`publish`). -/
-def runWith (arguments : Arguments) (certificateDirectory? : Option System.FilePath) :
-    IO UInt32 := do
+/-- Certify the functions of the module and print the report; the exit code. -/
+def run (arguments : Arguments) : IO UInt32 := do
   let some path ← sourceOf arguments.module
     | IO.eprintln s!"certify: no source file for {arguments.module}"; return 2
   initSearchPath (← findSysroot)
@@ -1846,15 +1752,9 @@ def runWith (arguments : Arguments) (certificateDirectory? : Option System.FileP
   -- The certifying environment is imported here, after the module's imports and before its first
   -- command: code that the module runs while it elaborates comes later, so it cannot change the
   -- .olean files certify checks the certificates with before certify reads them (the threat
-  -- model, `docs/TRUST.md`, "Untrusted modules").
+  -- model, "Untrusted modules").
   let importStarted ← IO.monoMsNow
   let certifyingEnv ← certifyingEnvironment env.header context.options
-  -- The environment of `--bridge` (the module's imports, not the module) is imported here too,
-  -- and the one its module is written from (with the module's .olean, `moduleEnvironment`).
-  let bridgeEnv ← if arguments.bridge.isEmpty then pure (.error "no --bridge request")
-    else Bridge.environment certifyingEnv arguments.module context.options
-  let writeEnv ← if arguments.bridge.isEmpty then pure (.error "no --bridge request")
-    else Bridge.moduleEnvironment certifyingEnv arguments.module context.options
   let importMs := (← IO.monoMsNow) - importStarted
   let elaborated ← elaborateCommands inputCtx parserState (Command.mkState env messages options)
   let messages := elaborated.state.messages
@@ -2021,6 +1921,17 @@ def runWith (arguments : Arguments) (certificateDirectory? : Option System.FileP
     let unlisted? := match header with
       | .ok _ => none
       | .error reason => some reason
+    let mut headerRow? : Option (String × Name × Bool × Bool) := none
+    if let (.certified certified, some env) := (verdict, certifying) then
+      if certified.fragment == headerFragment then
+        let row? := match (← context.run env (headerRowOf? name)).1 with
+          | some (symbol, row) => some (symbol, row, false)
+          | none => none
+        let row? := row? <|> ((← context.run env (totalRowOf? name)).1.map
+          fun (symbol, row) => (symbol, row, true))
+        if let some (symbol, row, total) := row? then
+          let platform := (← context.run env (do hasPlatformPremise (← getConstInfo row).type)).1
+          headerRow? := some (symbol, row, platform, total)
     let mut domains : Array String := #[]
     if let (.certified _, some env) := (verdict, certifying) then
       domains := (← context.run env
@@ -2040,7 +1951,8 @@ def runWith (arguments : Arguments) (certificateDirectory? : Option System.FileP
           | _, _ => ""
         coldClaim? := match verdict, certifying with
           | .certified certified, some env => claimCold? env certified.refines
-          | _, _ => none }
+          | _, _ => none
+        headerRow? }
     if arguments.timings then
       IO.eprintln s!"certify: {name} in {(← IO.monoMsNow) - functionStarted} ms"
       (← IO.getStderr).flush
@@ -2106,16 +2018,21 @@ def runWith (arguments : Arguments) (certificateDirectory? : Option System.FileP
   let externs := union (entries.map (·.externs))
   let initializerExterns := (union (entries.map (·.initializerExterns))).filter
     (!externs.contains ·)
-  let tableBodies := (union (entries.map (·.tableBodies))).filter (!externs.contains ·)
+  -- The table functions of the certified functions; those of the functions that are not
+  -- certified, an `@[extern]` function's own C function included, are listed apart.
+  let (certifiedEntries, rejectedEntries) := entries.partition fun entry =>
+    match entry.verdict with | .certified _ => true | .rejected _ => false
+  let tableBodies := (union (certifiedEntries.map (·.tableBodies))).filter (!externs.contains ·)
+  let rejectedBindings := (union (rejectedEntries.map (·.tableBodies))).filter
+    (!(externs ++ tableBodies).contains ·)
   let natCompareBodies := (union (entries.map (·.natCompareBodies))).filter (!externs.contains ·)
   let ofNatBodies := (union (entries.map (·.ofNatBodies))).filter (!externs.contains ·)
   let onceBodies := union (entries.map (·.onceBodies))
   let coldPathExterns := (union (entries.map (·.coldPathExterns))).filter
     (externs ++ initializerExterns).contains
   let others := union (entries.map (·.others))
-  let certifiedCount := (entries.filter fun entry =>
-    match entry.verdict with | .certified _ => true | .rejected _ => false).size
-  let rejectedCount := entries.size - certifiedCount
+  let certifiedCount := certifiedEntries.size
+  let rejectedCount := rejectedEntries.size
   let policy := TrustPolicy.ofTrustedBase axioms (csimp.map (·.1.thmName))
   let listText (texts : List String) := if texts.isEmpty then "none" else ", ".intercalate texts
   if arguments.json then
@@ -2126,6 +2043,8 @@ def runWith (arguments : Arguments) (certificateDirectory? : Option System.FileP
         ("externs", toJson externs),
         ("initializerExterns", toJson initializerExterns),
         ("tableBodies", toJson tableBodies)] ++
+        (if rejectedBindings.isEmpty then []
+          else [("rejectedBindings", toJson rejectedBindings)]) ++
         (if natCompareBodies.isEmpty then []
           else [("natCompareBodies", toJson natCompareBodies)]) ++
         (if ofNatBodies.isEmpty then []
@@ -2172,6 +2091,9 @@ def runWith (arguments : Arguments) (certificateDirectory? : Option System.FileP
     IO.println s!"trusted external C functions of the module initializer: \
       {listText initializerExterns.toList}"
     IO.println s!"lean.h functions defined by their table body: {listText tableBodies.toList}"
+    unless rejectedBindings.isEmpty do
+      IO.println s!"lean.h table functions of functions not certified: \
+        {listText rejectedBindings.toList}"
     unless natCompareBodies.isEmpty do
       IO.println s!"lean.h comparison wrappers defined by their bodies \
         (`EmitC.NatCompareClight`, lean.h:1734-1778, 1871-1877, 2077-2128), whose calls of the \
@@ -2243,6 +2165,21 @@ def runWith (arguments : Arguments) (certificateDirectory? : Option System.FileP
         each MPZ object of the source heap (`MpzTied`), assuming the lean.h externals \
         {listText contractExterns} meet their contracts in `LeanCodegen.Runtime.Contract`): \
         {listText (contracted.toList.map (nameText ·.name))}"
+    -- The contract route at calls of `Nat.add` or `Nat.sub`: also under the contracts of the
+    -- slow paths of the Nat arithmetic of `lean.h` (`NatArithCallRefines`, and
+    -- `HeaderNatArithCallRefines` at the inline-closure header), one line for each.
+    let natArithExterns :=
+      LeanCodegen.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.entries.map
+        (·.spec.name)
+    for (scope, runtime) in [(natArithScope,
+          "`EndToEnd.natArithRuntime`, the contract layer over `NatArithRun.extend`"),
+        (headerNatArithScope, "`EndToEnd.headerNatArithRuntime`, the contract layer over \
+          `NatArithRun.extend` of the generated-main data runtime")] do
+      let natArithContracted := contracted.filter (·.level1Scope == scope)
+      unless natArithContracted.isEmpty do
+        IO.println s!"of these, certified also assuming the lean.h externals \
+          {listText natArithExterns} meet their contracts in `Contract.NatArith.family` (the \
+          runtime {runtime}): {listText (natArithContracted.toList.map (nameText ·.name))}"
     -- The contract route at once reads: also under the premise `OnceStatics.Warm caller`
     -- (`ContractOnceCallRefines`).
     let contractWarm := contracted.filter (·.premises.contains "OnceStatics.Warm caller")
@@ -2259,7 +2196,8 @@ def runWith (arguments : Arguments) (certificateDirectory? : Option System.FileP
     -- `claimRunsCases`), with the constructor objects (`GroundConstructorInitialRefines`,
     -- `claimTiesConstructors`) or
     -- without them (`GroundInitialRefines`), with no premise, or level 1 under the premise
-    -- `GroundStatics.Placed caller` (`GroundCallRefines`).
+    -- `GroundStatics.Placed caller` (`GroundCallRefines`), or under the premise
+    -- `StaticValues.Placed caller` (`StaticCallRefines`).
     let grounded := entries.filter fun entry => match entry.verdict with
       | .certified certified => certified.fragment == "ground"
       | .rejected _ => false
@@ -2284,6 +2222,7 @@ def runWith (arguments : Arguments) (certificateDirectory? : Option System.FileP
     let groundedInitial := grounded.filter fun entry =>
       entry.premises.isEmpty && !tiesStrings entry && !tiesConstructors entry
     let groundedPlaced := grounded.filter (·.premises.contains "GroundStatics.Placed caller")
+    let groundedValues := grounded.filter (·.premises.contains "StaticValues.Placed caller")
     unless groundedRuns.isEmpty do
       IO.println s!"certified at level 1 at the initial memory of f.codegen.program with the \
         values of the statics and the run of the body (fragment ground; the ground statics \
@@ -2339,6 +2278,11 @@ def runWith (arguments : Arguments) (certificateDirectory? : Option System.FileP
       IO.println s!"certified at level 1 under the premise GroundStatics.Placed caller (fragment \
         ground; from the caller worlds that place the ground statics f.codegen.statics at their \
         reserved blocks): {listText (groundedPlaced.toList.map (nameText ·.name))}"
+    unless groundedValues.isEmpty do
+      IO.println s!"certified at level 1 under the premise StaticValues.Placed caller (fragment \
+        ground; for every source value of each static of f.codegen.statics, a tagged scalar or a \
+        heap address, from the caller worlds whose global of each static holds the word related \
+        to its value): {listText (groundedValues.toList.map (nameText ·.name))}"
     -- The once route: its claim is level 1 under the premise `OnceStatics.Warm caller`
     -- (`OnceCallRefines`), that the once cells the body reads are warm.
     let onceWarm := entries.filter fun entry =>
@@ -2375,40 +2319,6 @@ def runWith (arguments : Arguments) (certificateDirectory? : Option System.FileP
       {listText (others.toList.map nameText)}"
     IO.println (policy.line nameText)
     IO.println s!"summary: {certifiedCount} certified, {rejectedCount} not certified"
-  if !arguments.bridge.isEmpty then
-    let some env := certifying | throw <| IO.userError notPreloaded
-    -- A private function is requested without its `_private` prefix: its certificates are
-    -- named after the constant that this run decided (`Bridge.Request.constant`), the function
-    -- of that name, or else the one whose name without the prefix it is.
-    let requests := arguments.bridge.map fun request =>
-      match entries.find? (·.name == request.function) <|>
-          entries.find? (privateToUserName ·.name == request.function) with
-      | some entry => { request with constant := entry.name }
-      | none => request
-    let routeOf (request : Bridge.Request) : Option String :=
-      match entries.find? (·.name == request.constant) with
-      | some { verdict := .certified certified, .. } => some certified.fragment
-      | _ => none
-    let closureOf (request : Bridge.Request) := localClosure env (Bridge.roots #[request]) {}
-    -- `--emit-certificate`: the certificate data of each request, from the certifying
-    -- environment, staged before the bridge and published by `main` when the run exits 0.
-    let emitFailed ← match certificateDirectory? with
-      | some directory =>
-          Certificate.emit context env moduleEnv arguments.module requests routeOf closureOf
-            directory
-      | none => pure 0
-    let code ← Bridge.run context bridgeEnv writeEnv closureOf
-      (bridgeRefusal? entries ·.function) arguments.module requests
-      arguments.bridgeDirectory
-    if code != 0 then return code
-    if emitFailed != 0 then return 1
-    -- the entry certificates of the rows of the fragment and of the calls
-    -- form, at the bridge's entries, staged after the bridge and published
-    -- with the certificates
-    if let some directory := certificateDirectory? then
-      let entryFailed ← Certificate.emitEntries context env moduleEnv arguments.module requests
-        routeOf closureOf (← Bridge.entryPoints.get) directory
-      if entryFailed != 0 then return 1
   for name in arguments.allowed do
     unless policy.extra.any fun extra => name == toString extra || name == nameText extra do
       IO.eprintln s!"certify: --allow-axiom {name}: not a name of the trusted base beyond \
@@ -2419,54 +2329,13 @@ def runWith (arguments : Arguments) (certificateDirectory? : Option System.FileP
       {", ".intercalate (unadmitted.toList.map nameText)} of the trusted base"
   return if arguments.strict && (rejectedCount > 0 || !unadmitted.isEmpty) then 1 else 0
 
-/-- Certify the functions of the module and print the report; the exit code (`runWith` without
-`--emit-certificate`). -/
-def run (arguments : Arguments) : IO UInt32 :=
-  runWith arguments none
-
 end LeanCodegenCertify
 
-/--
-The entry point of `lake exe certify`; with `--compcert`, the exporter of
-`LeanCodegenCertify.CompCert`.
--/
+/-- The entry point of `lake exe certify`. -/
 def main (args : List String) : IO UInt32 := do
-  if let "--compcert" :: rest := args then
-    match LeanCodegenCertify.CompCert.parseArguments rest {} with
-    | some arguments => return ← LeanCodegenCertify.CompCert.run arguments
-    | none => IO.eprintln LeanCodegenCertify.CompCert.usage; return 2
-  let (args, certificateDirectory?) := LeanCodegenCertify.certificateArguments args
   match LeanCodegenCertify.parseArguments args {} with
-  | some arguments =>
-      -- `--bridge`: the outputs of earlier runs (the bridge module, and with `--emit-certificate`
-      -- the certificates of the requests) are removed before anything else, so that no failure of
-      -- this run (before the bridge starts or in it) leaves them in place. Both removals are tried,
-      -- so that a failure at one directory leaves no earlier output at the other; a failure of
-      -- either or of its lock (for example in a read-only directory without `.lock`) is the one
-      -- failure line of the bridge, exit 1, before any check.
-      unless arguments.bridge.isEmpty do
-        let mut errors : Array String := #[]
-        try LeanCodegenCertify.Bridge.invalidate arguments.bridgeDirectory arguments.module
-        catch error => errors := errors.push (toString error)
-        if let some directory := certificateDirectory? then
-          try LeanCodegenCertify.Certificate.invalidate directory arguments.bridge
-          catch error => errors := errors.push (toString error)
-        unless errors.isEmpty do
-          return ← LeanCodegenCertify.Bridge.notWritten
-            (LeanCodegenCertify.Bridge.moduleOf arguments.module)
-            ("; ".intercalate errors.toList.eraseDups)
-      match certificateDirectory? with
-      | none => LeanCodegenCertify.run arguments
-      | some directory =>
-          -- the certificates are published only when the run exits 0; a failure retracts only
-          -- this run's publications (`retract`)
-          let code ← try LeanCodegenCertify.runWith arguments certificateDirectory?
-            catch error =>
-              LeanCodegenCertify.Certificate.retract directory arguments.bridge; throw error
-          LeanCodegenCertify.Certificate.publish directory arguments.module arguments.bridge code
+  | some arguments => LeanCodegenCertify.run arguments
   | none =>
       IO.eprintln "usage: lake exe certify [--json] [--strict] [--allow-axiom <name>]... \
-        [--timings] [--ground] [--blockers] [--auxiliaries] [--bridge <f> <arguments>]... \
-        [--bridge-dir <Directory>] [--emit-certificate <Directory>] [--package <Package>] \
-        <Module>"
+        [--timings] [--ground] [--blockers] [--auxiliaries] [--package <Package>] <Module>"
       return 2

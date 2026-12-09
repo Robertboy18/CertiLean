@@ -8,18 +8,21 @@ import LeanCodegen.Tactic.Codegen.Calls
 import LeanCodegen.Source.Claim.ImmediateCall
 
 /-!
-# `f.codegen.total` at `Nat` parameters or a `Nat` result, in every runtime interface
+# `f.codegen.total` on immediate arguments, in every runtime interface
 
 The callee route of `certify_codegen` (`Tactic.Codegen.Verdict`) states `f.codegen.total` for a
-function `f` whose parameters are `Bool`s, unsigned integers, enumerations or natural numbers and
-whose result is such a scalar or a natural number, at least one of them a `Nat`
-(`calleeNatTotalTheorem?`): level 3 at Clight in every runtime interface `runtime`, on the
-immediate arguments of `f` (`Source.Claim.Immediate`), a `Nat` below `2 ^ 63` as the tagged word
-`lean_box(n)`, with the Clight value of a scalar result, or the tagged word `lean_box(n)` of a
-`Nat` result `n < 2 ^ 63` (`Source.Claim.MemRep.nat`).
+function `f` whose parameters, if any, are `Bool`s, unsigned integers, enumerations or natural
+numbers and whose result is such a scalar, a natural number or the one value of a type with one
+value (`singleValued?`), with a `Nat` parameter at a scalar result (`calleeNatTotalTheorem?`):
+level 3 at Clight in every runtime interface `runtime`, on the immediate arguments of `f`
+(`Source.Claim.Immediate`), a `Nat` below `2 ^ 63` as the tagged word `lean_box(n)`, with the
+Clight value of a scalar result, the tagged word `lean_box(n)` of a `Nat` result `n < 2 ^ 63`
+(`Source.Claim.MemRep.nat`), or `lean_box(0)` for a result with one value (`MemRep.nat` at `0`).
 
-The proof is `Closing.Input.CalleeEntryReady.totalCorrect_of_silentImmediates` (a scalar result)
-or `Closing.Input.CalleeEntryReady.totalCorrect_of_silentNatImmediates` (a `Nat` result), over the
+The proof is `Closing.Input.CalleeEntryReady.totalCorrect_of_silentImmediates` (a scalar result),
+`Closing.Input.CalleeEntryReady.totalCorrect_of_silentNatImmediates` (a `Nat` result) or
+`Closing.Input.CalleeEntryReady.totalCorrect_of_silentTaggedImmediates` at `index := fun _ => 0`
+(a result with one value), over the
 links of the refinement of the callee or line route: the run of the call in the silent runtime
 interface `runtime.silent` (`Concrete.Runtime.Interface.silent`, no external call) is the one
 execution in `runtime`, so the Clight function may call header functions such as
@@ -55,22 +58,28 @@ def bodyReadyAt (bodyReady runtime : Expr) : Expr :=
     else if e.isAppOfArity ``EndToEnd.dispatcher 1 then some runtime
     else none
 
-/-- The parameters of a function `f` without level parameters, with at least one parameter, whose
-parameters are `LeanScalar`s or `Nat`s and whose result is a `LeanScalar` or a `Nat` that does not
-depend on them, at least one of them a `Nat`, with the impure parameters `parameters`: for each
-parameter its `LeanScalar` (`none` for a `Nat`, whose impure parameter is not a scalar row), the
-`LeanScalar` of the result (`none` for a `Nat`) and the result type; or `none` when `f` is not
-such a function. -/
+/-- The result of a function of the route at every runtime interface (`natParameters?`). -/
+inductive ImmediateResult where
+  /-- A `LeanScalar`. -/
+  | scalar (scalar : LeanScalar)
+  /-- A `Nat`, returned tagged as `lean_box(n)`. -/
+  | nat
+  /-- The one value of a type with one value, returned as `lean_box(0)`; `unique` is the proof of
+  `∀ b b', b = b'` (`singleValued?`). -/
+  | single (unique : Expr)
+
+/-- The parameters of a function `f` without level parameters whose parameters are `LeanScalar`s
+or `Nat`s and whose result does not depend on them, with the impure parameters `parameters`: for
+each parameter its `LeanScalar` (`none` for a `Nat`, whose impure parameter is not a scalar row),
+the result (`ImmediateResult`: a `LeanScalar`, a `Nat`, or the one value of a type with one value,
+`singleValued?`) and the result type; or `none` when `f` is not such a function, its result is
+a `LeanScalar` and no parameter is a `Nat`, or it has no parameter and a `Nat` result. -/
 def natParameters? (f : Name) (parameters : List (Param .impure)) :
-    MetaM (Option (Array (Option LeanScalar) × Option LeanScalar × Expr)) := do
+    Elab.TermElabM (Option (Array (Option LeanScalar) × ImmediateResult × Expr)) := do
   let some info := (← getEnv).find? f | return none
   unless info.levelParams.isEmpty do return none
   forallTelescope info.type fun xs result => do
-    if result.hasFVar || xs.isEmpty || xs.size != parameters.length then return none
-    let resultScalar ← if result.isConstOf ``Nat then pure none else
-      match ← LeanScalar.ofType? result with
-      | some scalar => pure (some scalar)
-      | none => return none
+    if result.hasFVar || xs.size != parameters.length then return none
     let mut kinds := #[]
     for (x, parameter) in xs.zip parameters.toArray do
       let type ← inferType x
@@ -82,8 +91,12 @@ def natParameters? (f : Name) (parameters : List (Param .impure)) :
         let some scalar ← LeanScalar.ofType? type | return none
         unless row == some scalar.impureRow do return none
         kinds := kinds.push (some scalar)
-    unless resultScalar.isNone || kinds.any Option.isNone do return none
-    return some (kinds, resultScalar, result)
+    let kind? : Option ImmediateResult ← if result.isConstOf ``Nat then
+        pure (if xs.isEmpty then none else some .nat)
+      else match ← LeanScalar.ofType? result with
+        | some scalar => pure (if kinds.any Option.isNone then some (.scalar scalar) else none)
+        | none => return (← singleValued? result).map fun unique => (kinds, .single unique, result)
+    return kind?.map fun kind => (kinds, kind, result)
 
 /-- The proof that a body validation `bodyReady` over the function map `input.functions` holds over
 `input.linkedFunctions []`, the function map of its binder type `domain`
@@ -140,8 +153,9 @@ def comparedLeaf (f : Name) (goal : Expr) : MetaM Expr := do
 
 /--
 The statement, proof and scope (every runtime interface, scalar and tagged `Nat` arguments, a
-scalar or tagged `Nat` result) of `f.codegen.total` through the callee route for a function `f`
-with `Nat` parameters or a `Nat` result (`natParameters?`) and the impure parameters `parameters`,
+scalar, a tagged `Nat` or the result `lean_box(0)` of a type with one value) of `f.codegen.total`
+through the callee route for a function `f` with `Nat` parameters, a `Nat` result or a result with
+one value (`natParameters?`) and the impure parameters `parameters`,
 from the refinement `refinesE` of the callee or line route
 (`Closing.Input.CalleeReady.callRefines input ready bodyReady`,
 `Closing.Input.LineCalleeReady.callRefines`, or their forms `callRefines_linked` with the links
@@ -153,12 +167,18 @@ The statement is, for a scalar result,
   (clightCallInputs program runtime fun a => (enc a).map Immediate.clight)
   (clightOutputs program runtime (fun b => scalarValue (res b)) inj) (fun a => f ...)`
 
-and for a `Nat` result the outputs are
+for a `Nat` result the outputs are
 `clightValueOutputs program runtime (MemRep.nat.holds Memory.empty) (MemRep.nat.functional _)`,
-over the right-nested tuples `a` of the parameters, a `Nat` parameter as `Fin (2 ^ 63)` (the
-argument `Immediate.tagged x.val`, and `x.val` in `f`). The proof is
-`Closing.Input.CalleeEntryReady.totalCorrect_of_silentImmediates` or
-`Closing.Input.CalleeEntryReady.totalCorrect_of_silentNatImmediates` at `runtime`, from the body
+and for a result with one value
+`clightValueOutputs program runtime (fun b => MemRep.nat.holds Memory.empty 0) _`, over the
+right-nested tuples `a` of the parameters (`Unit` without parameters), a `Nat` parameter as
+`Fin (2 ^ 63)` (the argument `Immediate.tagged x.val`, and `x.val` in `f`). At a result with one
+value and scalar parameters only (or none), the inputs are stated as
+`fun a => List.map scalarValue E[a]`, the same values (`Immediate.clight (.scalar s)` is
+`scalarValue s`), the form that `scalarTotal?` reads. The proof
+is `Closing.Input.CalleeEntryReady.totalCorrect_of_silentImmediates`,
+`Closing.Input.CalleeEntryReady.totalCorrect_of_silentNatImmediates` or
+`Closing.Input.CalleeEntryReady.totalCorrect_of_silentTaggedImmediates` at `runtime`, from the body
 validation of `bodyReady` at `runtime.silent` (`bodyReadyAt`, over `input.linkedFunctions []` by
 `linkedNil` without a link). The readback equation at each `Bool` or enumeration case is proved
 by `Eq.refl` at fuel `1` (`reflLeaf`), or with `normalize` by `comparedLeaf`, which first
@@ -167,9 +187,11 @@ rewrites its right side with `readbackLemmas` or `comparisonLemmas`.
 def calleeNatTotalTheorem? (f : Name) (parameters : List (Param .impure))
     (programE functionE refinesE : Expr) (normalize : Bool := false) :
     Elab.TermElabM (Except String (Option TotalStatement)) := do
-  let some (kinds, result?, resultType) ← natParameters? f parameters | return .ok none
-  let unlinked : Except String (Option TotalStatement) := .error "a Nat parameter or \
-    result: the refinement is not of the callee or line route (the route at every runtime interface takes \
+  let some (kinds, result, resultType) ← natParameters? f parameters | return .ok none
+  let kind := if result matches .single _ then "a result with one value" else
+    "a Nat parameter or result"
+  let unlinked : Except String (Option TotalStatement) := .error s!"{kind}: the refinement is \
+    not of the callee or line route (the route at every runtime interface takes \
     `Closing.Input.CalleeReady.callRefines` or `Closing.Input.LineCalleeReady.callRefines` of a \
     body validation, or their forms `callRefines_linked`)"
   let .const refinesName _ := refinesE | return unlinked
@@ -202,26 +224,45 @@ def calleeNatTotalTheorem? (f : Name) (parameters : List (Param .impure))
   Elab.Term.synthesizeSyntheticMVarsNoPostponing
   let natType ← instantiateMVars natType
   let types := kinds.toList.map fun kind => kind.elim natType LeanScalar.leanType
-  let inputType ← types.dropLast.foldrM (fun t rest => mkAppM ``Prod #[t, rest]) types.getLast!
+  let inputType ← match types with
+    | [] => pure (mkConst ``Unit)
+    | _ => types.dropLast.foldrM (fun t rest => mkAppM ``Prod #[t, rest]) types.getLast!
   let count := kinds.size
+  let components (a : Expr) : MetaM (Array Expr) :=
+    if count == 0 then pure #[] else Tactic.Header.tupleComponents a count
   let immediateType := mkConst ``Source.Claim.Immediate
-  let (encE, fnE) ← withLocalDeclD `a inputType fun a => do
-    let parts ← Tactic.Header.tupleComponents a count
+  let (encE, scalarsE, fnE) ← withLocalDeclD `a inputType fun a => do
+    let parts ← components a
     let arguments ← (parts.toList.zip kinds.toList).mapM fun (x, kind) => match kind with
       | none => return mkApp (mkConst ``Source.Claim.Immediate.tagged) (← mkAppM ``Fin.val #[x])
       | some scalar => return mkApp (mkConst ``Source.Claim.Immediate.scalar) (scalar.encode x)
+    let scalars := (parts.toList.zip kinds.toList).filterMap fun (x, kind) =>
+      kind.map (·.encode x)
     let values ← (parts.toList.zip kinds.toList).mapM fun (x, kind) => match kind with
       | none => mkAppM ``Fin.val #[x]
       | some _ => pure x
     return (← mkLambdaFVars #[a] (← mkListLit immediateType arguments),
+      ← mkLambdaFVars #[a] (← mkAppM ``List.map #[mkConst ``scalarValue,
+        ← mkListLit (mkConst ``LeanCodegen.Runtime.Scalar) scalars]),
       ← mkLambdaFVars #[a] (mkAppN (mkConst f) values.toArray))
-  -- a scalar result: its encoding and the injectivity of its Clight value
-  let resultE? ← result?.mapM fun result => do
-    return (← withLocalDeclD `b resultType fun b => mkLambdaFVars #[b] (result.encode b),
-      ← result.injective)
-  let theoremE := mkConst (if result?.isSome
-    then ``Closing.Input.CalleeEntryReady.totalCorrect_of_silentImmediates
-    else ``Closing.Input.CalleeEntryReady.totalCorrect_of_silentNatImmediates)
+  -- a scalar result: its encoding and the injectivity of its Clight value; a result with one
+  -- value: the index `fun _ => 0` and its injectivity
+  let resultE? : Option (Expr × Expr) ← match result with
+    | .scalar scalar => do
+      let resE ← withLocalDeclD `b resultType fun b => mkLambdaFVars #[b] (scalar.encode b)
+      pure (some (resE, ← scalar.injective))
+    | .nat => pure none
+    | .single unique => do
+      let zero := mkNatLit 0
+      let same ← mkEq zero zero
+      let indexE ← withLocalDeclD `b resultType fun b => mkLambdaFVars #[b] zero
+      let injectiveE ← withLocalDeclD `b resultType fun b => withLocalDeclD `b' resultType
+        fun b' => withLocalDeclD `h same fun h => mkLambdaFVars #[b, b', h] (mkApp2 unique b b')
+      pure (some (indexE, injectiveE))
+  let theoremE := mkConst <| match result with
+    | .scalar _ => ``Closing.Input.CalleeEntryReady.totalCorrect_of_silentImmediates
+    | .nat => ``Closing.Input.CalleeEntryReady.totalCorrect_of_silentNatImmediates
+    | .single _ => ``Closing.Input.CalleeEntryReady.totalCorrect_of_silentTaggedImmediates
   let trueEq := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
   let inputProgramE := mkApp (mkConst ``Closing.Input.program) inputE
   let inputFunctionE := mkApp (mkConst ``Closing.Input.function) inputE
@@ -263,7 +304,7 @@ def calleeNatTotalTheorem? (f : Name) (parameters : List (Param .impure))
     -- casted: the cast of a scalar fixes it (`Calls.castedLemma`), that of a tagged word too
     let .forallE _ castedDomain _ _ ← whnfR castedStep | return .error "unexpected statement"
     let castedFns ← kinds.mapIdxM fun i kind => withLocalDeclD `a inputType fun a => do
-      let parts ← Tactic.Header.tupleComponents a count
+      let parts ← components a
       match kind with
       | none => pure none
       | some scalar =>
@@ -299,26 +340,36 @@ def calleeNatTotalTheorem? (f : Name) (parameters : List (Param .impure))
         (kind.bind LeanScalar.cases?).map fun (casesOn, constructors) => (y, casesOn, constructors)
       let curried ← mkLambdaFVars ys (← casesProve leaf goal caseSplits)
       withLocalDeclD `a inputType fun a => do
-        mkLambdaFVars #[a] (mkAppN curried (← Tactic.Header.tupleComponents a count))
+        mkLambdaFVars #[a] (mkAppN curried (← components a))
     let type ← Core.betaReduce (← instantiateNext readbackStep readbackE)
     -- the statement names the program and the function of the certificate
     let type := type.replace fun e =>
       if e == inputProgramE then some programE
       else if e == inputFunctionE then some functionE
       else none
+    -- with scalar arguments only, the inputs `fun a => List.map scalarValue E[a]`, the form that
+    -- `scalarTotal?` reads (`Immediate.clight` of `Immediate.scalar s` is `scalarValue s`)
+    let type := if result matches .single _ && kinds.all Option.isSome then
+        type.replace fun e =>
+          if e.isAppOfArity ``Source.Claim.clightCallInputs 4 then some (mkApp e.appFn! scalarsE)
+          else none
+      else type
     let value := mkAppN theoremE (head ++ #[fitsE] ++ resultArgs ++ #[typedE, castedE, readbackE])
     let inputs := kinds.toList.map fun kind =>
       if kind.isNone then TotalRepresentation.taggedNat else .scalar
     let statement ← mkForallFVars #[runtime] type
     let proof ← mkLambdaFVars #[runtime] value
-    let scope : TotalScope :=
-      { runtime := .every, inputs := inputs, output := if result?.isSome then .scalar else .taggedNat }
+    let output := match result with
+      | .scalar _ => .scalar
+      | .nat => .taggedNat
+      | .single _ => .single
+    let scope : TotalScope := { runtime := .every, inputs, output }
     return .ok (some ⟨statement, proof, scope⟩)
 
-/-- The docstring of a statement `f.codegen.total` of the callee route at `Nat` parameters or a
-`Nat` result (`calleeNatTotalTheorem?`) of the scope `scope`, in the namespace `ns` of the
-certificate of `f`, from the refinement `refinesName`, with the readback equation rewritten when
-`normalize`. -/
+/-- The docstring of a statement `f.codegen.total` of the callee route at `Nat` parameters, a
+`Nat` result or a result with one value (`calleeNatTotalTheorem?`) of the scope `scope`, in the
+namespace `ns` of the certificate of `f`, from the refinement `refinesName`, with the readback
+equation rewritten when `normalize`. -/
 def calleeNatTotalDoc (f ns refinesName : Name) (scope : TotalScope) (normalize : Bool := false) :
     String :=
   let rewritten := if normalize then ", after rewriting its right side with \
@@ -327,6 +378,9 @@ def calleeNatTotalDoc (f ns refinesName : Name) (scope : TotalScope) (normalize 
     | .taggedNat => (s!"the tagged word `lean_box(n)` (`Source.Claim.MemRep.nat`) of the value \
         `n` of `{f}` on `a`, with `n < 2 ^ 63`",
         "Closing.Input.CalleeEntryReady.totalCorrect_of_silentNatImmediates")
+    | .single => (s!"`lean_box(0)`, the word `.long (taggedWord 0)`, for the one value of the \
+        result type of `{f}` (`Source.Claim.MemRep.nat` at `0`)",
+        "Closing.Input.CalleeEntryReady.totalCorrect_of_silentTaggedImmediates")
     | _ => (s!"the Clight value of the scalar of `{f}` on `a`",
         "Closing.Input.CalleeEntryReady.totalCorrect_of_silentImmediates")
   s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over `Source.Claim.clightSystem`) in \

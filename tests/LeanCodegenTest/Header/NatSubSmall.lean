@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import LeanCodegen.Tactic.Header.NatSub
+import LeanCodegen.Tactic.Header.NatArithFast
 import LeanCodegen.Tactic.Axioms
 
 /-!
@@ -20,6 +21,9 @@ Scope: `Tactic.Header.NatSub.computes_natSub_small`.
   execution returning `taggedWord (a - b)` on `taggedWord a` and `taggedWord b` for every
   `a < 2 ^ 63` and `b < 2 ^ 63`: the premises of `computes_natSub_small` hold at that program and
   runtime (the satisfiability instance).
+* `natSub_inline_computes`: the premises of `NatArithFast.computes_natSub_inline_fast` hold at
+  that program and runtime: on the fast path of `NatArith.sub.Inline` on the tagged `3` and `5`,
+  `lean_nat_sub` has an execution returning the tagged `0`.
 
 Here a call *has an execution returning* a value when it `Computes` that value: for every initial
 memory there exists a final memory preserving its existing blocks such that, for every continuation,
@@ -107,11 +111,26 @@ theorem natSub_computes (base : Interface) {a b : Nat} (firstSmall : a < 2 ^ 63)
       (clight1NatSubFunction (InlineHeaderClight.objectPointerType headerIds) ids)
       [.long (taggedWord a), .long (taggedWord b)] (.long (taggedWord (a - b))) :=
   computes_natSub_small boxIds (by decide) ⟨by decide, .head _, by decide⟩
-    ⟨by decide, .tail _ (.head _), by decide⟩ ⟨by decide, .tail _ (.tail _ (.head _)), by decide⟩
+    (.internal rfl ⟨by decide, .tail _ (.head _), by decide⟩)
+    ⟨by decide, .tail _ (.tail _ (.head _)), by decide⟩
     rfl (IsScalarRuntimeLayer.includes_extend base) firstSmall secondSmall
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- **The satisfiability instance of `computes_natSub_inline_fast`.** At every runtime
+`IsScalarRuntimeLayer.extend base`, from every memory, on the fast path of `NatArith.sub.Inline` on
+the tagged `3` and `5`, `lean_nat_sub` of `testProgram` has an execution returning the tagged
+`0`. -/
+theorem natSub_inline_computes (base : Interface) (memory : Memory.State) :
+    Computes testProgram (IsScalarRuntimeLayer.extend base)
+      (clight1NatSubFunction (InlineHeaderClight.objectPointerType headerIds) ids)
+      [.long (taggedWord 3), .long (taggedWord 5)] (.long (taggedWord 0)) :=
+  LeanCodegen.Tactic.Header.NatArithFast.computes_natSub_inline_fast boxIds (by decide)
+    ⟨by decide, .head _, by decide⟩ (.internal rfl ⟨by decide, .tail _ (.head _), by decide⟩)
+    ⟨by decide, .tail _ (.tail _ (.head _)), by decide⟩
+    rfl (IsScalarRuntimeLayer.includes_extend base) (memory := memory) (finalMemory := memory)
+    ⟨_, _, _, rfl, rfl, by decide, by decide, by decide, rfl, rfl⟩
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#assert_axioms natSub_computes
+#assert_axioms natSub_computes natSub_inline_computes
 
 end LeanCodegenTest.Header.NatSubSmall

@@ -919,8 +919,8 @@ concrete LP64 Clight model. The constructors are the six constructors of
 CompCert 3.18 `Values.val`; integer and floating values retain their exact bit
 patterns, and pointer offsets use 64-bit modular arithmetic.
 
-`Block` reuses the repository's constructor-complete mirror of Rocq
-`positive`. The memory module is responsible for maintaining CompCert's
+`Block` reuses `Clight.Positive`, the mirror of CompCert's `positive`. The
+memory module is responsible for maintaining CompCert's
 strictly positive, monotonically allocated block range.
 -/
 
@@ -973,8 +973,7 @@ end Offset
 /--
 The six constructors of CompCert 3.18 `Values.val`.
 
-The fixed-width arguments are bit patterns, matching the checked Clight
-syntax mirror and the existing Rocq encoder.
+The fixed-width arguments are bit patterns, as in the Clight syntax mirror.
 -/
 inductive Value where
   | undefined

@@ -8,6 +8,7 @@ import CertiLean.Names
 import CertiLean.Oracles
 import CertiLean.Computes
 import CertiLean.Every
+import CertiLean.Entry.Switch
 import LeanCodegen.EndToEnd.Evaluation.Certificates
 import LeanCodegen.Tactic.Codegen.Total
 
@@ -26,13 +27,16 @@ assembly `tp`. `Closing.Input.program` is noncomputable, so `q` is computed from
 program of the pipeline input computed by computable definitions; the theorem `translated` checks
 `q` against the real pipeline input in the kernel, so `target` is data, not trust.
 
-The switch oracle of `Prototype.selectionOracle` normalizes a table with a hash set, whose bucket
-index depends on the opaque `System.Platform.numBits`, and sorts it with the well-founded
-`List.mergeSort`; the kernel evaluates neither. `normalizeSwitch_eq` proves it equal to
-`normalized`, which keeps the keys seen in a list, for every table; `#kernel_variant_by` adds the
-variant `selectionOracle.kernel` with `normalized` in its place and the variant of
-`List.mergeSort`, and `selection_eq` proves it equal to `selectionOracle`, so that the kernel
-evaluates the compilation of programs with `switch` statements.
+The switch oracle of `Prototype.selectionOracle`, `Prototype.compileSwitch`, normalizes a table
+with a hash set and reads the targets of a jump table from a hash map, whose bucket indices depend
+on the opaque `System.Platform.numBits`, and sorts the table with the well-founded
+`List.mergeSort`; the kernel evaluates none of them. `compileSwitch_eq` proves `compileSwitch`
+equal to `switch`, which keeps the keys seen in a list (`normalized`, `normalizeSwitch_eq`) and
+reads the targets from the list of cases (`lookup`, `get?_foldl`), for every table;
+`#kernel_variant_by` adds the variant `selectionOracle.kernel` with the variant `switch.kernel` of
+`switch` (with the variant of `List.mergeSort`) in place of `compileSwitch`, and `selection_eq`
+proves it equal to `selectionOracle`, so that the kernel evaluates the compilation of programs with
+`switch` statements, jump tables included.
 
 The check and the headline are parameters of the command: `(type := T) (check := f)
 (headline := h)` replace the fragment form `EntryCheck.Certificate`, `EntryCheck.check` and
@@ -48,15 +52,18 @@ It states `computes : program_behaves (Asm.semantics cfg xi tp) b ↔ b = Termin
 one table (LeanCodegen's `LeanScalar.ofType?` and `LeanScalar.encode`, and the word of the row of
 the result scalar): `w` is `f x₁ … xₖ` at `UInt32`, `(f x₁ … xₖ).val` at `Char`,
 `(f x₁ … xₖ).toUInt32` at `UInt8`, `UInt16`, `UInt64` and `USize`, `(f x₁ … xₖ).toUInt8.toUInt32`
-at `Bool` and `(f x₁ … xₖ).ctorIdx.toUInt8.toUInt32` at an enumeration that Lean represents by a
-byte (2 to 255 constructors), the Lean definition applied, not reduced, and no run of the LCNF. Its
-proof is the corollary of `computesAt` of the row at the first of `f.codegen.returnsValue` and
-`f.codegen.returns` whose result scalar at the arguments is the one of the table, and the command
-adds every premise of that corollary. It also states `every`: for all `x₁ … xₖ`, the entry
-program at them translates to some Clight program `q`, and every assembly compiled from `q` has
-exactly the behaviour `Terminates E0 (Translate.int32 w)` with `w` the word at `f x₁ … xₖ`, by
-`computesEvery` (`CertiLean.Every`) from the kernel checks at the arguments of the call; the
-compile equation stays a premise. The two commands share the commands from `extra` to `compiled`.
+at `Bool`, `(f x₁ … xₖ).ctorIdx.toUInt8.toUInt32` at an enumeration that Lean represents by a
+byte (2 to 255 constructors), `(taggedWord (f x₁ … xₖ)).toUInt32` at `Nat` (the low 32 bits of
+the tagged word `2 * n + 1`, which determine `n` modulo `2 ^ 31` only) and `(taggedWord 0).toUInt32`,
+the word `1` of `lean_box(0)`, at a type with one value, the Lean definition applied, not reduced,
+and no run of the LCNF. Its proof is the corollary of `computesAt` of the
+row at the first of `f.codegen.returnsValue` and `f.codegen.returns` whose result scalar at the
+arguments is the one of the table, and the command adds every premise of that corollary. It also
+states `every`: for all `x₁ … xₖ`, the entry program at them translates to some Clight program `q`,
+and every assembly compiled from `q` has exactly the behaviour `Terminates E0 (Translate.int32 w)`
+with `w` the word at `f x₁ … xₖ`, by `computesEvery` (`CertiLean.Every`) from the kernel checks at
+the arguments of the call; the compile equation stays a premise. The two commands share the
+commands from `extra` to `compiled`.
 -/
 
 namespace CertiLean.Entry
@@ -107,40 +114,6 @@ def assembly
   | .OK tp => tp
   | .Error _ => { prog_defs := [], prog_public := [], prog_main := .xH }
 
-open CompCert4Lean.Common.Switch CompCert4Lean.Foundation.Numbers.Rocq.Coq in
-/-- `Prototype.normalizeSwitch` with the keys seen kept in a list instead of a hash set: the cases
-of the first occurrence of each key, in reverse order (all tables). The kernel evaluates it. -/
-def normalized (cases : table) : table :=
-  (cases.foldl (fun (state : List Int × table) (key, target) =>
-    if state.1.contains (intOfZ key) then state
-    else (intOfZ key :: state.1, (key, target) :: state.2)) ([], [])).2
-
-open CompCert4Lean.Common.Switch CompCert4Lean.Foundation.Numbers.Rocq.Coq in
-/-- The fold of `Prototype.normalizeSwitch` and that of `normalized` give the same cases from
-states whose sets of keys agree (all tables and states). -/
-theorem foldl_normalized (rest : table) (s : Std.HashSet Int) (l : List Int) (acc : table)
-    (h : ∀ k, s.contains k = l.contains k) :
-    (rest.foldl (fun (state : Std.HashSet Int × table) (key, target) =>
-      if state.1.contains (intOfZ key) then state
-      else (state.1.insert (intOfZ key), (key, target) :: state.2)) (s, acc)).2 =
-    (rest.foldl (fun (state : List Int × table) (key, target) =>
-      if state.1.contains (intOfZ key) then state
-      else (intOfZ key :: state.1, (key, target) :: state.2)) (l, acc)).2 := by
-  induction rest generalizing s l acc with
-  | nil => rfl
-  | cons c rest ih =>
-    obtain ⟨key, target⟩ := c
-    simp only [List.foldl_cons, h]
-    split
-    · exact ih s l acc h
-    · exact ih _ _ _ fun k => by
-        rw [Std.HashSet.contains_insert, List.contains_cons, h, BEq.comm]
-
-/-- `Prototype.normalizeSwitch` is `normalized` (all tables). -/
-theorem normalizeSwitch_eq : CompCert4Lean.Prototype.normalizeSwitch = normalized :=
-  funext fun cases => foldl_normalized cases {} [] [] fun k => by
-    rw [Std.HashSet.contains_empty]; rfl
-
 open Lean Elab Command in
 /-- `#kernel_variant_by h f`, for an equation `h : c = c'` between two constants: adds the variants
 `.kernel` of `f` and of the definitions that it uses and that reach `c` or a variant that exists
@@ -172,25 +145,35 @@ end CertiLean.Entry
 #guard_msgs in
 #kernel_variant List.mergeSort
 
-/--
-info: CompCert4Lean.Prototype.selectionOracle.kernel: variants of [CompCert4Lean.Prototype.compileSwitch,
- CompCert4Lean.Prototype.selectionOracle,
- CompCert4Lean.Prototype.selectionFor]
--/
+/-- info: CertiLean.Entry.switch.kernel: 2 variants; WellFounded.fix in [] -/
 #guard_msgs in
-#kernel_variant_by CertiLean.Entry.normalizeSwitch_eq CompCert4Lean.Prototype.selectionOracle
+#kernel_variant CertiLean.Entry.switch
 
 namespace CertiLean.Entry
 
-/-- `Prototype.selectionOracle` is its variant `selectionOracle.kernel`, whose switch oracle uses
-`normalized` and the variant of `List.mergeSort` (`normalizeSwitch_eq`,
-`List.mergeSort.kernel_eq`). -/
+/-- `Prototype.compileSwitch` is the variant `switch.kernel` of `switch` (`compileSwitch_eq`, all
+tables). -/
+theorem compileSwitch_kernel : CompCert4Lean.Prototype.compileSwitch = switch.kernel := by
+  rw [compileSwitch_eq, switch.kernel_eq]
+
+end CertiLean.Entry
+
+/--
+info: CompCert4Lean.Prototype.selectionOracle.kernel: variants of [CompCert4Lean.Prototype.selectionOracle,
+ CompCert4Lean.Prototype.selectionFor]
+-/
+#guard_msgs in
+#kernel_variant_by CertiLean.Entry.compileSwitch_kernel CompCert4Lean.Prototype.selectionOracle
+
+namespace CertiLean.Entry
+
+/-- `Prototype.selectionOracle` is its variant `selectionOracle.kernel`, whose switch oracle is
+`switch.kernel` (`compileSwitch_kernel`). -/
 theorem selection_eq :
     CompCert4Lean.Prototype.selectionOracle = CompCert4Lean.Prototype.selectionOracle.kernel := by
   delta CompCert4Lean.Prototype.selectionOracle CompCert4Lean.Prototype.selectionOracle.kernel
     CompCert4Lean.Prototype.selectionFor CompCert4Lean.Prototype.selectionFor.kernel
-    CompCert4Lean.Prototype.compileSwitch CompCert4Lean.Prototype.compileSwitch.kernel
-  rw [normalizeSwitch_eq, List.mergeSort.kernel_eq]
+  rw [compileSwitch_kernel]
 
 open Lean Elab Term Meta in
 /-- `whnf% e` is the weak head normal form of the term `e`: for example a field of a noncomputable
@@ -271,7 +254,8 @@ are read from it as elaborated. Every command that the command adds refers to th
 elaborated terms (`given%`), never to their syntax, so that no declaration, scoped instance or
 notation of the namespace `n` changes them. A given term with a metavariable, a free variable or
 a universe parameter is an error, and so is a second command of the name `n` in one file.
-A premise that fails stops the command with the error of its kernel check. -/
+A premise that fails is an error with the message of its kernel check; the commands after it
+are elaborated too and can fail with errors that follow from it. -/
 syntax (name := entryWitness) "entry_witness " ident (ppSpace Lean.Parser.Term.namedArgument)+ :
   command
 
@@ -297,7 +281,8 @@ set_option hygiene false in
 `compiled` of the docstring of `entry_witness`, at the arguments `a`, with `pipeline := p`. -/
 private def backend (a p : Term) : MacroM (Array (TSyntax `command)) :=
   return #[
-      ← `(/-- The declarations of the imported module initializers of the recording
+      ← `(set_option maxRecDepth 100000 in
+        /-- The declarations of the imported module initializers of the recording
         (`Declarations.initializers`), computed by compiled code (one example). -/
         def_eval extra : List (LeanCodegen.CompCert.V318.Clight.Ident ×
             LeanCodegen.CompCert.V318.Clight.GlobDef) :=
@@ -556,7 +541,9 @@ command of the name `n` in one file.
 The statement of `computes` is fixed by the call alone: the result scalar `s` and the word `w` come
 from the call `f x₁ … xₖ` and its type `T` by one table, LeanCodegen's scalar results
 `Tactic.Codegen.LeanScalar` (`ofType?` gives the entry of `T`, `encode` gives `s`); the row is the
-constructor of `s`, and `w` is the word of the row at the value of `s` (`word%`):
+constructor of `s` (at `Nat` the row `nat` and at a type with one value the row `single`, whose
+`s` is a `uint64`), and `w` is the word of the row
+at the value of `s` (`word%`):
 - `T = UInt32`: `s = .uint32 (f x₁ … xₖ)` and `w = f x₁ … xₖ`; `T = Char`:
   `s = .uint32 (f x₁ … xₖ).val` and `w = (f x₁ … xₖ).val` (the row `uint32`);
 - `T = UInt8` or `UInt16`: `s = .uint8 (f x₁ … xₖ)` or `.uint16 (f x₁ … xₖ)` and
@@ -565,8 +552,17 @@ constructor of `s`, and `w` is the word of the row at the value of `s` (`word%`)
   `s = .uint8 (f x₁ … xₖ).ctorIdx.toUInt8` and `w = (f x₁ … xₖ).ctorIdx.toUInt8.toUInt32`;
 - `T = UInt64`: `s = .uint64 (f x₁ … xₖ)`; `T = USize`: `s = .usize (f x₁ … xₖ).toUInt64`; at both
   `w = (f x₁ … xₖ).toUInt32`, the low 32 bits that the entry's `int` return keeps;
-- `T` a structure with one field whose type `T'` is one of these (for example `Int8` or
-  `Inhabited Char`): the entry of `T'` at the field of `f x₁ … xₖ`.
+- `T = Nat`: `s = .uint64 (taggedWord (f x₁ … xₖ))`, the tagged word `2 * n + 1` that Lean returns
+  as a `lean_object *`, and `w = (taggedWord (f x₁ … xₖ)).toUInt32` (the row `nat`, whose value is
+  the `Nat`; `w` determines `f x₁ … xₖ % 2 ^ 31`, not `f x₁ … xₖ`);
+- `T` a structure with one field whose type `T'` is one of these other than `Nat` (for example
+  `Int8` or `Inhabited Char`): the entry of `T'` at the field of `f x₁ … xₖ`. The row `nat` takes a
+  call whose type is `Nat` itself: an abbreviation of `Nat` or a structure with one `Nat` field is
+  refused;
+- `T` outside this table with one value (LeanCodegen's `singleValued?`: one constructor, no
+  indices, all values equal, such as `Unit` or a structure without fields): `s = .uint64
+  (taggedWord 0)`, the `lean_box(0)` that represents the one value, and `w = (taggedWord
+  0).toUInt32`, the word `1` (the row `single`, the row `nat` at the tagged index `0`).
 Lean represents an enumeration (an inductive type whose constructors have no relevant fields) with
 one constructor as a tagged scalar, with 2 to 255 constructors as a `uint8`, with 256 to
 `2 ^ 16 - 1` as a `uint16` and with `2 ^ 16` to `2 ^ 32 - 1` as a `uint32` (`impureTypeForEnum` in
@@ -576,7 +572,9 @@ other. The rows, their checks and theorems:
 - `uint8`, `uint16`: `Computes.check` and `computes` with `res` the constructor, the word
   `UInt8.toUInt32` or `UInt16.toUInt32` and the `value` fact by `rfl`;
 - `uint32`: `Computes.check` and `computes_uint32`;
-- `uint64`, `usize`: `Computes.checkAt Computes.isLong` and `computes_uint64` or `computes_usize`.
+- `uint64`, `usize`: `Computes.checkAt Computes.isLong` and `computes_uint64` or `computes_usize`;
+- `nat`: `Computes.checkAt Computes.isWide` and `computes_nat`; `single`: the same at the tagged
+  index `0`.
 The return theorem is the first of `f.codegen.returnsValue` and `f.codegen.returns`, independently
 of the route that certified `f`, whose binders are the tuple of the arguments (`()` at `k = 0`) or
 the `k` arguments and whose statement at the arguments is `Returns program function arguments s'`
@@ -585,13 +583,14 @@ with `s'`, after the projections of the tuple are reduced, equal to `s` at reduc
 result is another term, for example arithmetic around the call, is not taken; when neither is
 taken, or `T` is outside the table (the error names it), the command stops before any kernel
 check. The optional field `(row := r)` names the row that the call must give (`uint8`, `uint16`,
-`uint32`, `uint64` or `usize`). The Lean definition appears applied, not reduced, in the statement
-of `computes`; no run of the LCNF computes the word. A premise that fails stops the command with
-the error of its kernel check. Before `every`, the command compares the Clight types of the scalar
-arguments of the return theorem at `x₁ … xₖ` with those at the arguments of the call, by
-definitional equality (the premise `types` of `computesEvery`); if they differ, or if `every` does
-not follow from `computesEvery` otherwise, the command adds the other theorems and stops with an
-error. -/
+`uint32`, `uint64`, `usize`, `nat` or `single`). The Lean definition appears applied, not reduced,
+in the statement of `computes`; no run of the LCNF computes the word. A premise that fails is an error
+with the message of its kernel check; the commands after it are elaborated too and can fail with
+errors that follow from it. Before `every`, the command compares the Clight types
+of the scalar arguments of the return theorem at `x₁ … xₖ` with those at the arguments of the
+call, by definitional equality (the premise `types` of `computesEvery`); if they differ, or if
+`every` does not follow from `computesEvery` otherwise, the command adds the other theorems and
+stops with an error. -/
 syntax (name := computesWitness) "computes_witness " ident
   (ppSpace Lean.Parser.Term.namedArgument)+ : command
 
@@ -602,9 +601,11 @@ the named arguments that give that theorem the row, those that give `computesEve
 result scalar and the word of the theorem as functions, and the words of the docstrings of
 `computes` and `every` for the value. -/
 private structure Row where
-  /-- The name of the row, the last component of its `Runtime.Scalar` constructor. -/
+  /-- The name of the row, the last component of its `Runtime.Scalar` constructor, `nat` or
+  `single`. -/
   name : Name
-  /-- The check of the row (`Computes.check` or `Computes.checkAt Computes.isLong`). -/
+  /-- The check of the row (`Computes.check`, or `Computes.checkAt` at `Computes.isLong` or
+  `Computes.isWide`). -/
   check : Term
   /-- The theorem of the row. -/
   headline : Name
@@ -628,7 +629,9 @@ zero-extension to 32 bits as `word` and its `value` fact by `rfl`, `uint32` at `
 floating-point scalar. The named arguments of `computesEvery` are the same `res` and `word`
 (`res` with its binder type at `usize`), the return-type test `Computes.isInt` or
 `Computes.isLong` of the check, and the `value` fact from `Computes.wordCheck_of_isInt` or
-`Computes.wordCheck_of_isLong`. -/
+`Computes.wordCheck_of_isLong`. At `k = Nat` the row `nat` of a `Nat` result: `computes_nat`,
+`res := fun n => .uint64 (taggedWord n)`, `word := fun n => (taggedWord n).toUInt32`, the check
+`Computes.checkAt Computes.isWide` and the `value` fact from `Computes.wordCheck_of_isWide`. -/
 private def rowOf? {m : Type → Type} [Monad m] [MonadQuotation m] (k : Name) :
     m (Option Row) := do
   let int ← `(CertiLean.Computes.check)
@@ -669,22 +672,57 @@ private def rowOf? {m : Type → Type} [Monad m] [MonadQuotation m] (k : Name) :
       (← `(fun w : USize => LeanCodegen.Runtime.Scalar.usize (USize.toUInt64 w)))
       (← `(fun w _ long =>
         CertiLean.Computes.wordCheck_of_isLong (word := USize.toUInt64 w) long rfl)) "size_t")
+  | ``Nat =>
+    let nat : Expr := mkConst ``Nat
+    let tagged : Expr :=
+      mkApp (mkConst ``LeanCodegen.CompCert.V318.Concrete.Runtime.taggedWord) (.bvar 0)
+    return some {
+      name := `nat, check := ← `(CertiLean.Computes.checkAt CertiLean.Computes.isWide),
+      headline := ``CertiLean.computes_nat, facts := #[],
+      every := #[(`test, ← `(CertiLean.Computes.isWide)),
+        (`res, ← `(fun n : Nat => LeanCodegen.Runtime.Scalar.uint64
+          (LeanCodegen.CompCert.V318.Concrete.Runtime.taggedWord n))),
+        (`word, ← `(fun n : Nat =>
+          (LeanCodegen.CompCert.V318.Concrete.Runtime.taggedWord n).toUInt32)),
+        (`value, ← `(fun n _ wide => CertiLean.Computes.wordCheck_of_isWide
+          (word := LeanCodegen.CompCert.V318.Concrete.Runtime.taggedWord n) wide rfl))],
+      res := .lam `n nat (mkApp (mkConst ``LeanCodegen.Runtime.Scalar.uint64) tagged) .default,
+      word := .lam `n nat (mkApp (mkConst ``UInt64.toUInt32) tagged) .default,
+      value := "the low 32 bits of the tagged word `2 * n + 1` of the value `n` of the Lean \
+        definition at the arguments, its `lean_object *` result, which the entry's `int` return \
+        keeps" }
   | _ => return none
 
 /-- The row, the result scalar `s` and the word that `computes_witness` states at the call `c`,
-from `c` and its type `T` alone, by one table: LeanCodegen's scalar result `LeanScalar.ofType? T`,
-`s := LeanScalar.encode c`, the row of the constructor of `s` (`LeanScalar.impureRow`, `rowOf?`)
-and the word `word v` of the row at the `v` with `res v = s` at reducible transparency. A type
-outside the table is an error that names it. -/
+from `c` and its type `T` alone, by one table: at `T = Nat` the row `nat` (`rowOf? ``Nat`) and
+`s := .uint64 (taggedWord c)`; at LeanCodegen's scalar result `LeanScalar.ofType? T`,
+`s := LeanScalar.encode c` and the row of the constructor of `s` (`LeanScalar.impureRow`,
+`rowOf?`); otherwise, at a type with one value (`singleValued?`, as LeanCodegen's total of such
+a result), the row `single`, the row `nat` at the tagged index `0`: `s := .uint64 (taggedWord 0)`,
+`lean_box(0)`. The word is `word v` of the row at the `v` with `res v = s` at reducible
+transparency. A type outside the table is an error that names it. -/
 private def expectation (c : Expr) : TermElabM (Row × Expr × Expr) := do
   let type ← instantiateMVars (← inferType c)
-  let some scalar ← LeanCodegen.Tactic.Codegen.LeanScalar.ofType? type
-    | throwError "computes_witness: the type{indentExpr type}\nof the call{indentExpr c}\nis not \
-        a scalar result: `Bool`, `Char`, `UInt8`, `UInt16`, `UInt32`, `UInt64`, `USize`, an \
-        enumeration with 2 to 255 constructors or a structure with one field of such a type"
-  let s := scalar.encode c
-  let some row ← rowOf? scalar.impureRow.scalarConstructor
-    | throwError "computes_witness: {s} is not an integer row"
+  let (row, s) ← if type.isConstOf ``Nat then
+      let some row ← rowOf? ``Nat | throwError "computes_witness: no row of `Nat`"
+      pure (row, (mkApp row.res c).headBeta)
+    else if let some scalar ← LeanCodegen.Tactic.Codegen.LeanScalar.ofType? type then
+      let s := scalar.encode c
+      let some row ← rowOf? scalar.impureRow.scalarConstructor
+        | throwError "computes_witness: {s} is not an integer row"
+      pure (row, s)
+    else
+      let some _ ← LeanCodegen.Tactic.Codegen.singleValued? type
+        | throwError "computes_witness: the type{indentExpr type}\nof the call{indentExpr c}\nis \
+            not a scalar result: `Bool`, `Char`, `UInt8`, `UInt16`, `UInt32`, `UInt64`, `USize`, \
+            `Nat`, an enumeration with 2 to 255 constructors, a structure with one field of such \
+            a type other than `Nat`, or a type with one value"
+      let some row ← rowOf? ``Nat | throwError "computes_witness: no row of `Nat`"
+      pure ({ row with
+        name := `single,
+        value := "the word `1`, the low 32 bits of the tagged word `taggedWord 0`, the \
+          `lean_box(0)` that represents the one value of the result type of the Lean definition, \
+          its `lean_object *` result" }, (mkApp row.res (mkNatLit 0)).headBeta)
   let v ← mkFreshExprMVar (← inferType row.res).bindingDomain!
   unless ← withReducible (isDefEq (mkApp row.res v) s) do
     throwError "computes_witness: {s} is not a value of the row {row.name}"
@@ -693,8 +731,9 @@ private def expectation (c : Expr) : TermElabM (Row × Expr × Expr) := do
 /-- `word% c` is the word of the conclusion of the theorem `computes` that `computes_witness`
 states at the call `c` (`expectation`): `c` at `UInt32`, `c.val` at `Char`, `c.toUInt32` at
 `UInt8`, `UInt16`, `UInt64` and `USize`, `c.toUInt8.toUInt32` at `Bool`,
-`c.ctorIdx.toUInt8.toUInt32` at a byte-represented enumeration, and that of the field at a
-structure with one scalar field. -/
+`c.ctorIdx.toUInt8.toUInt32` at a byte-represented enumeration, `(taggedWord c).toUInt32` at
+`Nat`, that of the field at a structure with one scalar field, and `(taggedWord 0).toUInt32`
+at a type with one value. -/
 elab "word% " c:term : term => do
   let c ← elabTerm c none
   synthesizeSyntheticMVarsNoPostponing

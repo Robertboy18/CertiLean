@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import LeanCodegen.Simulation.Concrete.Body.Shaped
 import LeanCodegen.Simulation.Concrete.Body.Validate
 import LeanCodegen.Simulation.Concrete.Heap.AtLeast
+import LeanCodegen.Simulation.Concrete.Heap.DecrementCall
 import LeanCodegen.Simulation.Concrete.Heap.Run
 
 /-!
@@ -642,6 +643,8 @@ The instructions are
   (`CountsAtLeast.lowerFloor floor`), when the decrement and deletion steps of the primitives are
   the concrete relations (`DecrementRefinement`), at the projection identifiers of a release
   header;
+* `dec x 1 c false none` with `1 < floor x`, emitted as a call of the external decrement
+  declarations of the runtime header, under a runtime with the reference-count layer;
 * `inc x n c true` and `dec x n c true k`, persistent, which change nothing;
 * `return x` with the representation of `returnType`, when `finalHeadroom ≤ headroom`.
 
@@ -749,6 +752,22 @@ inductive CountedRunReady
           returnType finalHeadroom headroom (CountsAtLeast.lowerFloor floor) next) :
       CountedRunReady certified program runtime projectionIds primitives directContext returnType
         finalHeadroom headroom floor (.dec objectId 1 true false none next)
+  /-- `dec x 1 c false none; next` (`lean_dec` or `lean_dec_ref`, emitted as a call of the
+  external declarations `header`) with `1 < floor x`, with `next` at the floor
+  `CountsAtLeast.lowerFloor floor`, under a runtime that includes the reference-count layer. -/
+  | decCall {headroom : Nat} {floor : FVarId → Nat} {objectId : FVarId} {check : Bool}
+      {next : Code .impure}
+      (decrementRefinement : LeanCodegen.Runtime.DecrementRefinement primitives)
+      (header :
+        OwnershipDecrementHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
+          runtimeHeader)
+      (includes : RefCountRuntimeLayer.Includes runtime)
+      (shared : 1 < floor objectId)
+      (nextReady :
+        CountedRunReady certified program runtime projectionIds primitives directContext
+          returnType finalHeadroom headroom (CountsAtLeast.lowerFloor floor) next) :
+      CountedRunReady certified program runtime projectionIds primitives directContext returnType
+        finalHeadroom headroom floor (.dec objectId 1 check false none next)
   /-- `inc x n c true; next`, persistent, for every count and check flag. -/
   | persistentInc {headroom : Nat} {floor : FVarId → Nat} {objectId : FVarId} {count : Nat}
       {check : Bool} {next : Code .impure}
@@ -855,6 +874,19 @@ theorem CountedRunReady.countedReturnRecursive
           (definitionNamesNodup_of certified checkedProgramInput) functionNames
           (Nat.sub_pos_of_lt shared) (fun _ atLeast => atLeast.countsAbove)
           (fun atLeast _ step => atLeast.decrementNonfinal step) nextRecursive
+  | @decCall _ floor _ _ _ decrementRefinement header includes shared _ nextRecursive =>
+      exact
+        LocatedEntryRelation.countedDecCallRecursive (certified := certified)
+          includes decrementRefinement checkedProgramInput header functionNames
+          (fun atLeast =>
+            DecrementReady.of_countsAbove (floor := fun fvarId => floor fvarId - 1)
+              atLeast.countsAbove (Nat.sub_pos_of_lt shared))
+          (fun atLeast read step =>
+            atLeast.decrementNonfinal
+              (CountsAbove.decrementNonfinal_of_referenceDecrement atLeast.countsAbove
+                (floor := fun fvarId => floor fvarId - 1) (Nat.sub_pos_of_lt shared) read
+                step))
+          nextRecursive
   | persistentInc _ nextRecursive =>
       exact LocatedEntryRelation.countedPersistentIncRecursive nextRecursive
   | persistentDec decrementRefinement _ nextRecursive =>
@@ -926,6 +958,18 @@ theorem CountedRunReady.returnShaped
         (nextShaped (above.decrementNonfinal nonfinal) (fits.decrementNonfinal nonfinal)
           (step.belowNext below) next)
   | @checkedDec _ floor _ _ _ _ _ decrementRefinement _ _ _ shared _ nextShaped =>
+      intro joins state outcome above fits below execution
+      obtain ⟨value, decremented, read, decrement, next⟩ :=
+        (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).1 execution
+      have nonfinal :=
+        CountsAbove.decrementNonfinal_of_referenceDecrement above.countsAbove
+          (floor := fun fvarId => floor fvarId - 1) (Nat.sub_pos_of_lt shared) read
+          (decrementRefinement.decrement decrement)
+      have step := ShapeStep.decrementNonfinal nonfinal
+      exact ReturnShaped.prepend step.kept
+        (nextShaped (above.decrementNonfinal nonfinal) (fits.decrementNonfinal nonfinal)
+          (step.belowNext below) next)
+  | @decCall _ floor _ _ _ decrementRefinement _ _ shared _ nextShaped =>
       intro joins state outcome above fits below execution
       obtain ⟨value, decremented, read, decrement, next⟩ :=
         (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).1 execution

@@ -21,6 +21,9 @@ branch makes no external call
   parameter);
 * `Tone.ctorIdx : Tone → Nat` and `Tone.rank : Tone → Nat` (a `cases` block on an enumeration
   parameter);
+* from `f.codegen.total`, `certify_codegen` also states `f.codegen.returnsValue`, the call
+  returning the tagged word `.uint64 (taggedWord (f x))` (`Returns.of_forall_totalValue`; tested
+  at `five`);
 * `wide : UInt8 → Nat` (the literal `2 ^ 32`, which the emitter builds with `lean_cstr_to_nat`):
   no `total`; the body validator leaves its literal as a hole, so `certify_codegen` fails.
 -/
@@ -47,6 +50,14 @@ example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
         (MemRep.nat.functional CompCert.V318.Concrete.Memory.empty))
       five :=
   five.codegen.total runtime
+
+/-- The call of `five`'s Clight function on `x` returns the tagged word of `five x`:
+`five.codegen.returnsValue` (`Returns.of_forall_totalValue` on `five.codegen.total`, whose
+outcomes `MemRep.nat.holds` pin the word by `MemRep.nat_value`), with no `Returns` as a premise. -/
+example (x : UInt32) :
+    Returns five.codegen.program five.codegen.function [.uint32 x]
+      (.uint64 (CompCert.V318.Concrete.Runtime.taggedWord (five x))) :=
+  five.codegen.returnsValue x
 
 /-- `1` when `b` is true and `2` otherwise. -/
 def natOf (b : Bool) : Nat := if b then 1 else 2

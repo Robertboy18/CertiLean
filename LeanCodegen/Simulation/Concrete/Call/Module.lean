@@ -76,12 +76,17 @@ invariant `good`, which the call keeps. `ClightCallRunWhen good`, `ModuleCallRun
 invariant. The contract route uses them at the memory-reading invariant `MpzTied ghost entry`
 (Runtime/Contract.lean).
 
-`LetCallOutcome.nonempty_of_callRun_of_avoids` turns one `ClightCallRunAt good` of the callee,
+`FundefCallRunAt good … fundef parameterTypes …` is `ClightCallRunAt good` for a call of the
+function definition `fundef`, internal or external, with parameter types `parameterTypes`;
+`ClightCallRunAt.fundefCallRunAt` is its instance at an internal definition, and
+`ExternalCallRunAt.fundefCallRunAt` (Call/External.lean) its instance at an external one.
+`LetCallOutcome.nonempty_of_fundefRun_of_avoids` turns one `FundefCallRunAt good` of the callee,
 from a world, source state and memory that satisfy `good`, into the target outcome
 `LetCallOutcome` of the generated statement `{ ; t = g(arguments); } x = t;` of
 `let x := g arguments`, together with the Clight steps of the call from the calling state to the
 caller's frame and `good` at the outcome's world, the source state after the call and the memory
-after the call, and keeps every block of a set that the caller's world avoids.
+after the call, and keeps every block of a set that the caller's world avoids;
+`LetCallOutcome.nonempty_of_callRun_of_avoids` is its instance at an internal callee.
 -/
 
 namespace LeanCodegen.Runtime
@@ -671,6 +676,67 @@ theorem callsRefine_closeCalls
     moduleCallRun_of_closedCall (primitives := primitives.withPartialApply (GlobalInfo.ofDecls P))
       primitiveRuns bodies call
 
+/--
+The call of the function definition `fundef`, internal or external, with the parameter types
+`parameterTypes`, refines one source call from `state` with arguments `arguments` that returned
+`result` in `finalState`, for the worlds, source states and memories that satisfy `good`: as
+`ClightCallRunAt good` states it for an internal function, the calling state of `fundef` steps to
+the caller's frame with the result in the temporary, in a memory related to `finalState` that
+keeps the `reserved` blocks, in a world extending the caller's, with `good` kept and the result
+related to `result`, and `result` satisfies `resultTyped`.
+-/
+def FundefCallRunAt
+    (good : BlockAllocation → LeanCodegen.Runtime.State → Memory.State → Prop)
+    (program : CheckedProgram)
+    (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers)
+    (fundef : Clight.Fundef)
+    (parameterTypes : List Clight.CType)
+    (resultTyped : LeanCodegen.Runtime.Value → Prop)
+    (arguments : List LeanCodegen.Runtime.Value)
+    (state finalState : LeanCodegen.Runtime.State)
+    (result : LeanCodegen.Runtime.Value) : Prop :=
+  ∀ (reserved : Block → Prop) (allocation : BlockAllocation) (memory : Memory.State)
+    (argumentValues : List Value) (caller : Clight.Function)
+    (callerLocals : ClightSemantics.LocalEnvironment (clightModel program runtime))
+    (callerTemps : ClightSemantics.TempEnvironment (clightModel program runtime))
+    (continuation : ClightSemantics.Continuation (clightModel program runtime))
+    (temporary : Clight.Ident),
+    AllocationStateRelation projectionIds reserved allocation state memory →
+    good allocation state memory →
+    (∀ block, reserved block → memory.validBlock block) →
+    allocation.ArgumentsRelation arguments argumentValues →
+    ArgumentsCasted program runtime memory parameterTypes argumentValues →
+    ∃ resultValue finalMemory finalAllocation traces,
+      ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
+        (.calling fundef argumentValues
+          (.call (some temporary) caller callerLocals callerTemps continuation) memory)
+        traces
+        (.executing caller .skip continuation callerLocals
+          (callerTemps.set temporary resultValue) finalMemory) ∧
+      allocation.Extends finalAllocation ∧
+      memory.PreservesReservedBlocks reserved finalMemory ∧
+      AllocationStateRelation projectionIds reserved finalAllocation finalState finalMemory ∧
+      good finalAllocation finalState finalMemory ∧
+      finalAllocation.ValueRelation result resultValue ∧
+      resultTyped result
+
+/-- A `ClightCallRunAt good` of the internal function `function` is a `FundefCallRunAt good` of
+its internal definition with its parameter types. -/
+theorem ClightCallRunAt.fundefCallRunAt
+    {good : BlockAllocation → LeanCodegen.Runtime.State → Memory.State → Prop}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
+    {resultTyped : LeanCodegen.Runtime.Value → Prop}
+    {arguments : List LeanCodegen.Runtime.Value} {state finalState : LeanCodegen.Runtime.State}
+    {result : LeanCodegen.Runtime.Value}
+    (run :
+      ClightCallRunAt good program runtime projectionIds function resultTyped arguments state
+        finalState result) :
+    FundefCallRunAt good program runtime projectionIds (.internal function)
+      (function.parameters.map Prod.snd) resultTyped arguments state finalState result :=
+  run
+
 /-- The result predicate `resultTyped` of a `ClightCallRunAt good` holds of its result as soon as
 one caller state that satisfies `good` is related: a memory related to the caller's source state in
 `allocation` (`GeneratedFunctionStateRelation`), at which `allocation` and the source state satisfy
@@ -767,6 +833,130 @@ theorem ClightCallRun.resultTyped_of_relation
 namespace LetCallOutcome
 
 /--
+One `FundefCallRunAt good` of the function definition `fundef` for the source call from
+`sourceState` to `evaluatedState` with result `sourceResult`, from the caller's block-world
+relation at `allocation`, `sourceState` and `initialMemory`, which satisfy `good`, with argument
+values related to the source arguments and fixed by the casts to `parameterTypes`, gives the
+target outcome of the generated statement `{ ; t = g(arguments); } x = t;` of
+`let x := g arguments` (`t` is `temporary`), when the call keeps the caller's local reads, the
+destination local of `x` is by value, and every target value related to `sourceResult` is cast to
+its type; and the call of `fundef` from the calling state steps to the caller's frame with the
+outcome's result value in `t` and the outcome's call memory. The call memory also keeps every
+block of a set `reserved` that the caller's world avoids and whose blocks are valid in
+`initialMemory`, and `good` holds at the outcome's world, `evaluatedState` and the call memory.
+-/
+theorem nonempty_of_fundefRun_of_avoids
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {allocation : BlockAllocation}
+    {sourceState evaluatedState : LeanCodegen.Runtime.State}
+    {initialMemory : Memory.State}
+    {directContext : Direct.Context}
+    {loweringState : ToClight.State}
+    {declaration : LetDecl .impure}
+    {destination :
+      LetLocal directContext LP64ClightContext.context loweringState declaration}
+    {sourceResult : LeanCodegen.Runtime.Value}
+    {fundef : Clight.Fundef}
+    {parameterTypes : List Clight.CType}
+    {resultTyped : LeanCodegen.Runtime.Value → Prop}
+    {arguments : List LeanCodegen.Runtime.Value}
+    {argumentValues : List Value}
+    {block : Block}
+    {reserved : Block → Prop}
+    {good : BlockAllocation → LeanCodegen.Runtime.State → Memory.State → Prop}
+    (initialRelation :
+      GeneratedFunctionStateRelation projectionIds program.composites targetLocals allocation
+        sourceState initialMemory)
+    (run :
+      FundefCallRunAt good program runtime projectionIds fundef parameterTypes resultTyped
+        arguments sourceState evaluatedState sourceResult)
+    (goodNow : good allocation sourceState initialMemory)
+    (argumentsRelated : allocation.ArgumentsRelation arguments argumentValues)
+    (argumentsCasted :
+      ArgumentsCasted program runtime initialMemory parameterTypes argumentValues)
+    (reads : ∀ fvarId, evaluatedState.read fvarId = sourceState.read fvarId)
+    (destinationLookup :
+      targetLocals destination.generatedLocal.binding.identifier =
+        some (block, destination.generatedLocal.binding.type))
+    (byValue : ClightSemantics.ByValueType destination.generatedLocal.binding.type)
+    (resultCasted : ∀ (laterAllocation : BlockAllocation) (value : Value),
+      laterAllocation.ValueRelation sourceResult value →
+        ClightSemantics.CastedValue (clightModel program runtime)
+          destination.generatedLocal.binding.type value)
+    (caller : Clight.Function)
+    (callerTemps : ClightSemantics.TempEnvironment (clightModel program runtime))
+    (continuation : ClightSemantics.Continuation (clightModel program runtime))
+    (temporary : Clight.Ident)
+    (avoids : allocation.embedding.Avoids reserved)
+    (reservedValid : ∀ block, reserved block → initialMemory.validBlock block) :
+    ∃ outcome : LetCallOutcome program runtime projectionIds targetLocals allocation sourceState
+        evaluatedState initialMemory destination sourceResult,
+      initialMemory.PreservesReservedBlocks reserved outcome.callMemory ∧
+      good outcome.laterAllocation evaluatedState outcome.callMemory ∧
+      ∃ traces,
+        ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
+          (.calling fundef argumentValues
+            (.call (some temporary) caller targetLocals callerTemps continuation) initialMemory)
+          traces
+          (.executing caller .skip continuation targetLocals
+            (callerTemps.set temporary outcome.resultValue) outcome.callMemory) := by
+  obtain ⟨resultValue, callMemory, laterAllocation, traces, steps, extension, frame,
+      relation, finalGood, valueRelated, -⟩ :=
+    run (fun block => LocalBlock targetLocals block ∨ reserved block) allocation initialMemory
+      argumentValues caller targetLocals callerTemps continuation temporary
+      { initialRelation.runtime with
+        avoidsReserved := fun address below member =>
+          member.elim (initialRelation.runtime.avoidsReserved address below)
+            (avoids address below) }
+      goodNow
+      (fun block member =>
+        member.elim (fun ⟨_, _, lookup⟩ => initialRelation.callerLocals.blockValid lookup)
+          (reservedValid block))
+      argumentsRelated argumentsCasted
+  have callRelation :
+      GeneratedFunctionStateRelation projectionIds program.composites targetLocals
+        laterAllocation evaluatedState callMemory :=
+    ⟨{ relation with
+        avoidsReserved := fun address below member =>
+          relation.avoidsReserved address below (Or.inl member) },
+      initialRelation.callerLocals.ofPreservesReservedBlocks frame
+        (fun lookup => Or.inl ⟨_, _, lookup⟩)⟩
+  obtain ⟨finalMemory, assignResult⟩ :=
+    callRelation.callerLocals.toStoresAvailable.scalar (value := resultValue) byValue
+      destinationLookup
+  have assignment :
+      Memory.assign program.composites destination.generatedLocal.binding.type callMemory block
+        (clightModel program runtime).zeroOffset (clightModel program runtime).fullBitfield
+        resultValue finalMemory := by
+    simpa [clightModel] using assignResult
+  exact ⟨{
+    resultValue
+    laterAllocation
+    callMemory
+    finalMemory
+    block
+    initialRelation
+    allocationExtension := extension
+    frame :=
+      { frontierMonotone := frame.frontierMonotone
+        agrees := fun block member => frame.agrees block (Or.inl member) }
+    destinationLookup
+    assignment
+    valueRelated
+    byValue
+    casted := resultCasted laterAllocation resultValue valueRelated
+    evaluatedRead_eq := reads
+    finalRelation :=
+      callRelation.writeAssignLocal destinationLookup declaration.fvarId sourceResult assignment
+  },
+    { frontierMonotone := frame.frontierMonotone
+      agrees := fun block member => frame.agrees block (Or.inr member) },
+    finalGood, traces, steps⟩
+
+/--
 One `ClightCallRunAt good` of the callee `function` for the source call from `sourceState` to
 `evaluatedState` with result `sourceResult`, from the caller's block-world relation at `allocation`,
 `sourceState` and `initialMemory`, where `allocation`, `sourceState` and `initialMemory` satisfy
@@ -836,59 +1026,10 @@ theorem nonempty_of_callRun_of_avoids
             (.call (some temporary) caller targetLocals callerTemps continuation) initialMemory)
           traces
           (.executing caller .skip continuation targetLocals
-            (callerTemps.set temporary outcome.resultValue) outcome.callMemory) := by
-  obtain ⟨resultValue, callMemory, laterAllocation, traces, steps, extension, frame,
-      relation, finalGood, valueRelated, -⟩ :=
-    run (fun block => LocalBlock targetLocals block ∨ reserved block) allocation initialMemory
-      argumentValues caller targetLocals callerTemps continuation temporary
-      { initialRelation.runtime with
-        avoidsReserved := fun address below member =>
-          member.elim (initialRelation.runtime.avoidsReserved address below)
-            (avoids address below) }
-      goodNow
-      (fun block member =>
-        member.elim (fun ⟨_, _, lookup⟩ => initialRelation.callerLocals.blockValid lookup)
-          (reservedValid block))
-      argumentsRelated argumentsCasted
-  have callRelation :
-      GeneratedFunctionStateRelation projectionIds program.composites targetLocals
-        laterAllocation evaluatedState callMemory :=
-    ⟨{ relation with
-        avoidsReserved := fun address below member =>
-          relation.avoidsReserved address below (Or.inl member) },
-      initialRelation.callerLocals.ofPreservesReservedBlocks frame
-        (fun lookup => Or.inl ⟨_, _, lookup⟩)⟩
-  obtain ⟨finalMemory, assignResult⟩ :=
-    callRelation.callerLocals.toStoresAvailable.scalar (value := resultValue) byValue
-      destinationLookup
-  have assignment :
-      Memory.assign program.composites destination.generatedLocal.binding.type callMemory block
-        (clightModel program runtime).zeroOffset (clightModel program runtime).fullBitfield
-        resultValue finalMemory := by
-    simpa [clightModel] using assignResult
-  exact ⟨{
-    resultValue
-    laterAllocation
-    callMemory
-    finalMemory
-    block
-    initialRelation
-    allocationExtension := extension
-    frame :=
-      { frontierMonotone := frame.frontierMonotone
-        agrees := fun block member => frame.agrees block (Or.inl member) }
-    destinationLookup
-    assignment
-    valueRelated
-    byValue
-    casted := resultCasted laterAllocation resultValue valueRelated
-    evaluatedRead_eq := reads
-    finalRelation :=
-      callRelation.writeAssignLocal destinationLookup declaration.fvarId sourceResult assignment
-  },
-    { frontierMonotone := frame.frontierMonotone
-      agrees := fun block member => frame.agrees block (Or.inr member) },
-    finalGood, traces, steps⟩
+            (callerTemps.set temporary outcome.resultValue) outcome.callMemory) :=
+  nonempty_of_fundefRun_of_avoids initialRelation run.fundefCallRunAt goodNow argumentsRelated
+    argumentsCasted reads destinationLookup byValue resultCasted caller callerTemps continuation
+    temporary avoids reservedValid
 
 end LetCallOutcome
 

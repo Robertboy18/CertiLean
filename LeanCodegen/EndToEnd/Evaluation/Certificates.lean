@@ -71,7 +71,6 @@ deriving instance ToExpr for Clight.GlobDef
 deriving instance ToExpr for Clight.StructOrUnion
 deriving instance ToExpr for Clight.Member
 deriving instance ToExpr for Clight.CompositeDefinition
-deriving instance ToExpr for Clight.ProgramInput
 
 /-! ## Surface C and the typed initialization sections -/
 

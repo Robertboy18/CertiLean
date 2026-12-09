@@ -17,7 +17,10 @@ tests). Each function below takes an owned object of another kind (the `export` 
 off borrow inference, so Lean 4.35 emits `lean_dec(x)` before the return) and returns a scalar.
 `certify_codegen` reports each one as not certified, with the body validator's hole at the
 nonpersistent `dec` (phase G): a closure, a string, an array, a `Nat` (an MPZ object above
-`2^63`), a thunk and a reference.
+`2^63`), a thunk and a reference. The run-check route (`Tactic.Codegen.RunCheck`) does not take
+them either: it takes a body only when every object it releases is a constructor
+(`RunCheck.candidate`), and the `Nat` is released by `lean_dec`, which the run check has no node
+for.
 -/
 
 namespace LeanCodegenTest.Heap.DecReport

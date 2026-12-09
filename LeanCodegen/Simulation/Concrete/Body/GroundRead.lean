@@ -12,22 +12,24 @@ import LeanCodegen.Simulation.Concrete.Closure.Setter
 # The ground read step `x = (lean_object *)(g);`
 
 A `let x := g` whose value is the full application, without arguments, of a simple ground
-declaration `g` (`fap g #[]`) is emitted as the read of the pointer global of `g`. This module
-gives the inversion of that emission and lowering, and the step lemma at
-`LocatedRecursiveWith`.
+declaration `g` (`fap g #[]`) is emitted as the read of the pointer global of `g`; that of an
+ordinary declaration `g` with no parameter at an object type, as the read `x = g;` of its
+`lean_object *` global, which the module initializer sets. This module is
+step A3 of the closed-constants design: the inversion of that emission and lowering, and the step
+lemma at `LocatedRecursiveWith`.
 
 * `groundReadLowering`: in the simple-ground reference mode, `Direct.emitLet` gives the single
   assignment `x = ((lean_object *)(g));`, which lowers without setup to
-  `x = (lean_object *)(g);` (`groundReadExpression`).
-* `evalGroundReadExpression`: that expression evaluates to the pointer that the block of `g`
-  holds at offset 0.
+  `x = (lean_object *)(g);` (`groundReadExpression`); in the ordinary mode, `x = g;`.
+* `evalGroundReadExpression`: that expression evaluates to the word, a pointer or a 64-bit
+  integer, that the block of `g` holds at offset 0.
 * `LetAssignmentExecution`: one same-world assignment `x = e;` of a `let` to its generated local,
   with its three Clight steps (`steps`), the read of `x` after it (`capturedRead`,
   `afterCapturedReads`) and the advance of a located entry of the `let` to one of its
   continuation (`afterLocated`). `LetAssignmentExecution.groundRead` builds it for the ground
-  read, with the source value `.heap address`.
-* `RootFrame.StaticsPlaced`: the table of ground statics is placed at the root of a frame
-  (`GroundStatics.Placed` at `some`, the empty table at `none`); `RootFrame.StaticsPlaced.entry`
+  read, with a source value that is a tagged scalar or a heap address and a related word.
+* `RootFrame.StaticsPlaced`: the table of statics is placed at the root of a frame
+  (`StaticValues.Placed` at `some`, the empty table at `none`); `RootFrame.StaticsPlaced.entry`
   reads an entry in every later world and preserving memory.
 * `LocatedRecursiveWith.groundReadLet`: the ground read extends a recursive simulation of the
   continuation to the `let`, at every root frame, invariant, result relation and Clight tail.
@@ -44,24 +46,33 @@ open LeanCodegen
 open LeanCodegen.EmitC
 open LeanCodegen.EmitC.Simulation
 
-/-- The Clight value `(lean_object *)(g)` of the read of the ground static whose Clight
-identifier is `identifier`: the cast to `lean_object *` of the variable `identifier` of type
-`lean_object *`. -/
-def groundReadExpression (identifier : Clight.Ident) : Clight.Expr :=
-  .cast (.variable identifier (RuntimeHeaderClight.objectPointerType LP64ClightContext.context))
-    (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)
+/-- The Clight value of the read of the global whose Clight identifier is `identifier`, a
+variable of type `lean_object *`, in the reference mode `mode`: `(lean_object *)(g)`, its cast to
+`lean_object *`, in the simple-ground mode, and the variable `g` itself in the other modes. -/
+def groundReadExpression (mode : Direct.ReferenceMode) (identifier : Clight.Ident) : Clight.Expr :=
+  match mode with
+  | .simpleGround =>
+      .cast (.variable identifier (RuntimeHeaderClight.objectPointerType LP64ClightContext.context))
+        (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)
+  | _ => .variable identifier (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)
 
-/-- The Surface C value `((lean_object *)(g))` emitted for the read of the simple ground static
-`g`. -/
-def groundReadSurfaceValue (cName : String) : Surface.Expr :=
-  .parenthesized (.cast .leanObjectPointer (.parenthesized (.global cName .leanObjectPointer)))
+/-- The Surface C value emitted for the read of the global `g` of a declaration with no parameter
+at an object type in the reference mode `mode` (`Direct.leanFunctionReference`):
+`((lean_object *)(g))` in the simple-ground mode, and `g` in the other modes. -/
+def groundReadSurfaceValue (mode : Direct.ReferenceMode) (cName : String) : Surface.Expr :=
+  match mode with
+  | .simpleGround =>
+      .parenthesized (.cast .leanObjectPointer (.parenthesized (.global cName .leanObjectPointer)))
+  | _ => .global cName .leanObjectPointer
 
 /--
 The emission of `let x := g` (`fap g #[]`), where `g` is a function of the direct context with no
-parameters, the ordinary call mode and the simple-ground reference mode, at an object type, is the
-single assignment `x = ((lean_object *)(g));`, and at the LP64 context, where the C name of `g`
+parameters, the ordinary call mode and a reference mode other than `closedTerm`, at an object type,
+is the single assignment `x = ((lean_object *)(g));` in the simple-ground mode and `x = g;` in the
+ordinary mode (`groundReadSurfaceValue`), and at the LP64 context, where the C name of `g`
 resolves to `identifier`, that assignment lowers without setup and without changing the lowering
-state to `x = (lean_object *)(g);` on the generated local of `x`.
+state to `x = (lean_object *)(g);`, or `x = g;`, on the generated local of `x`
+(`groundReadExpression`).
 -/
 theorem groundReadLowering
     {directContext : Direct.Context}
@@ -76,32 +87,40 @@ theorem groundReadLowering
     (objectType : Direct.isObjectType declaration.type = true)
     (infoRequired : Direct.requireFunction directContext name = .ok info)
     (callMode : info.callMode = .ordinary)
-    (referenceMode : info.referenceMode = .simpleGround)
+    (referenceMode : info.referenceMode ≠ .closedTerm)
     (parameters : info.signature.params = #[])
     (identifierResolution : LP64ClightContext.context.identifier info.cName = some identifier) :
     Direct.emitLet directContext declaration =
-        .ok [scalarLiteralSurfaceStatement destination (groundReadSurfaceValue info.cName)] ∧
+        .ok [scalarLiteralSurfaceStatement destination
+          (groundReadSurfaceValue info.referenceMode info.cName)] ∧
       (ToClight.lowerStatement LP64ClightContext.context
-          (scalarLiteralSurfaceStatement destination (groundReadSurfaceValue info.cName))).run
+          (scalarLiteralSurfaceStatement destination
+            (groundReadSurfaceValue info.referenceMode info.cName))).run
           loweringState =
         .ok
           (.sequence .skip
             (.assign (ToClight.localExpr destination.generatedLocal.binding)
-              (groundReadExpression identifier)),
+              (groundReadExpression info.referenceMode identifier)),
             loweringState) := by
   have surfaceType : Direct.ofImpureType declaration.type = .ok .leanObjectPointer :=
     Direct.ofImpureType_of_isObjectType declaration.type objectType
   have destinationSurfaceType : destination.destinationSurfaceType = .leanObjectPointer :=
     Except.ok.inj (destination.typeEmission.symm.trans surfaceType)
+  have mode : info.referenceMode = .simpleGround ∨ info.referenceMode = .ordinary := by
+    cases equal : info.referenceMode
+    · exact .inr rfl
+    · exact .inl rfl
+    · exact absurd equal referenceMode
   have reference :
-      Direct.leanFunctionReference info declaration.type = .ok (groundReadSurfaceValue info.cName) := by
+      Direct.leanFunctionReference info declaration.type =
+        .ok (groundReadSurfaceValue info.referenceMode info.cName) := by
     unfold Direct.leanFunctionReference
     rw [surfaceType]
-    simp only [referenceMode]
-    rfl
+    rcases mode with mode | mode <;> simp only [mode, parameters] <;> rfl
   have full :
       Direct.emitFullApplication directContext declaration name #[] =
-        .ok [scalarLiteralSurfaceStatement destination (groundReadSurfaceValue info.cName)] := by
+        .ok [scalarLiteralSurfaceStatement destination
+          (groundReadSurfaceValue info.referenceMode info.cName)] := by
     simp only [Direct.emitFullApplication, EmitC.Utf8.Expr.bytesIsVoid_eq,
         infoRequired, Direct.emitArgs, parameters, callMode,
       reference, Direct.assignment, surfaceType, scalarLiteralSurfaceStatement,
@@ -118,15 +137,17 @@ theorem groundReadLowering
         destination.destinationSurfaceType destination.generatedLocal.resolves
         destination.generatedLocal.kind
     have rightLowering :
-        (ToClight.lowerExpr LP64ClightContext.context (groundReadSurfaceValue info.cName)).run
-            loweringState =
-          .ok ({ setup := [], value := groundReadExpression identifier }, loweringState) := by
+        (ToClight.lowerExpr LP64ClightContext.context
+            (groundReadSurfaceValue info.referenceMode info.cName)).run loweringState =
+          .ok ({ setup := [], value := groundReadExpression info.referenceMode identifier },
+            loweringState) := by
       have decay :
           ToClight.decayArray
               (.variable identifier
                 (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)) =
             .variable identifier
               (RuntimeHeaderClight.objectPointerType LP64ClightContext.context) := rfl
+      rcases mode with mode | mode <;> rw [mode] <;>
       simp [groundReadSurfaceValue, groundReadExpression, ToClight.lowerExpr,
         ToClight.resolveIdentifier, identifierResolution, decay,
         RuntimeHeaderClight.ofType_leanObjectPointer, Bind.bind, Pure.pure, Except.bind,
@@ -152,21 +173,26 @@ theorem dereference_objectPointer_of_load
   simp only [Memory.dereferenceLocation, Memory.State.loadPointer_eq, access]
   exact load
 
-/-- In the concrete Clight model of `program`, the read `(lean_object *)(g)` of a variable `g`
-that is no local and whose symbol is `block` evaluates, in a memory whose 64-bit word at offset 0
-of `block` is the pointer to offset 0 of `target`, to that pointer. -/
-theorem evalGroundReadExpression
+/-- In the concrete Clight model of `program`, the read `(lean_object *)(g)` or `g`
+(`groundReadExpression` in the reference mode `mode`) of a variable `g` that is no local and whose
+symbol is `block` evaluates, in a memory whose 64-bit word at offset 0 of `block` is `word`, a
+pointer or a 64-bit integer (`shape`), to `word`. -/
+theorem evalGroundReadExpression {mode : Direct.ReferenceMode}
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
     {targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {memory : Memory.State} {identifier : Clight.Ident} {block target : Block}
+    {memory : Memory.State} {identifier : Clight.Ident} {block : Block} {word : Value}
     (absent : targetLocals identifier = none)
     (symbol : (Global.ofProgram program.input).findSymbol identifier = some block)
-    (load : memory.load .int64 block 0 = some (.pointer target (Offset.ofInt 0))) :
+    (load : memory.load .int64 block 0 = some word)
+    (shape : (∃ target offset, word = .pointer target offset) ∨ ∃ bits, word = .long bits) :
     ClightSemantics.EvalExpr (clightModel program runtime) targetLocals targetTemps memory
-      (groundReadExpression identifier) (.pointer target (Offset.ofInt 0)) :=
-  .cast (.lvalue (.global absent symbol) (dereference_objectPointer_of_load load))
-    (Closure.cast_objectPointer_self (.inl ⟨_, _, rfl⟩))
+      (groundReadExpression mode identifier) word := by
+  cases mode
+  · exact .lvalue (.global absent symbol) (dereference_objectPointer_of_load load)
+  · exact .cast (.lvalue (.global absent symbol) (dereference_objectPointer_of_load load))
+      (Closure.cast_objectPointer_self shape)
+  · exact .lvalue (.global absent symbol) (dereference_objectPointer_of_load load)
 
 /--
 A same-world assignment `x = e;` of the `let` `declaration` to its generated local
@@ -450,18 +476,21 @@ theorem afterLocated
   }
 
 /--
-The ground read `x = (lean_object *)(g);` of a `let x := v` of object type is a same-world
-assignment with the source value `.heap address`, when the generated function relation holds,
-the local `x` has the block `destinationBlock`, `g` is no local and names the block `block`, and
-`block` holds at offset 0 the pointer to offset 0 of the block of the allocated source address
-`address`.
+The ground read `x = (lean_object *)(g);` or `x = g;` (`groundReadExpression` in the reference mode
+`mode`) of a `let x := v` of object type is a same-world assignment with the source value `value`,
+when the generated function relation holds, the local `x` has the block `destinationBlock`, `g` is
+no local and names the block `block`, `value` is an object value, a tagged scalar or a heap
+address (`Value.IsObject`), and `block` holds at offset 0 a word related to `value` in the world
+`allocation`: the tagged word of the scalar, or the pointer to offset 0 of the block of the
+allocated address.
 -/
-theorem groundRead
+theorem groundRead {mode : Direct.ReferenceMode}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {sourceState : Runtime.State}
     {identifier : Clight.Ident}
     {block destinationBlock : Block}
-    {address : SourceAddress}
+    {value : SourceValue}
+    {word : Value}
     (relation :
       GeneratedFunctionStateRelation projectionIds program.composites targetLocals allocation
         sourceState initialMemory)
@@ -472,36 +501,35 @@ theorem groundRead
         some (destinationBlock, destination.generatedLocal.binding.type))
     (absent : targetLocals identifier = none)
     (symbol : (Global.ofProgram program.input).findSymbol identifier = some block)
-    (allocated : address < allocation.sourceNext)
-    (load :
-      initialMemory.load .int64 block 0 =
-        some (.pointer (allocation.embedding.toBlock address) (Offset.ofInt 0))) :
+    (object : value.IsObject)
+    (load : initialMemory.load .int64 block 0 = some word)
+    (related : allocation.ValueRelation value word) :
     Nonempty
       (LetAssignmentExecution program runtime targetLocals targetTemps allocation initialMemory
-        destination (groundReadExpression identifier) (.heap address)) := by
+        destination (groundReadExpression mode identifier) value) := by
   have byValue : ClightSemantics.ByValueType destination.generatedLocal.binding.type :=
     generatedLocal_byValue_of_impureType destination.generatedLocal destination.typeEmission
   have destinationType := letObjectDestinationType destination objectType
+  have shape : (∃ target offset, word = .pointer target offset) ∨ ∃ bits, word = .long bits := by
+    rcases related with ⟨representation, -⟩
+    cases representation <;> simp_all [LeanCodegen.Runtime.Value.IsObject]
   obtain ⟨finalMemory, assignment⟩ :=
-    relation.callerLocals.toStoresAvailable.scalar
-      (value := .pointer (allocation.embedding.toBlock address) (Offset.ofInt 0)) byValue
-      destinationLookup
+    relation.callerLocals.toStoresAvailable.scalar (value := word) byValue destinationLookup
   have casted :
       ClightSemantics.CastedValue (clightModel program runtime)
-        destination.generatedLocal.binding.type
-        (.pointer (allocation.embedding.toBlock address) (Offset.ofInt 0)) := by
+        destination.generatedLocal.binding.type word := by
     intro memory
     rw [destinationType]
-    exact Closure.cast_objectPointer_self (.inl ⟨_, _, rfl⟩)
+    exact Closure.cast_objectPointer_self shape
   exact ⟨{
-    rightValue := .pointer (allocation.embedding.toBlock address) (Offset.ofInt 0)
-    evaluateRight := evalGroundReadExpression absent symbol load
-    converted := .pointer (allocation.embedding.toBlock address) (Offset.ofInt 0)
+    rightValue := word
+    evaluateRight := evalGroundReadExpression absent symbol load shape
+    converted := word
     cast := by
-      have typeOf : (groundReadExpression identifier).typeOf =
+      have typeOf : (groundReadExpression mode identifier).typeOf =
           destination.generatedLocal.binding.type := by
         rw [destinationType]
-        rfl
+        cases mode <;> rfl
       rw [typeOf]
       exact casted initialMemory
     block := destinationBlock
@@ -509,7 +537,7 @@ theorem groundRead
     finalMemory := finalMemory
     assignment := assignment
     casted := casted
-    valueRelated := EmbeddedValueRelation.heap_iff.mpr ⟨allocated, rfl⟩
+    valueRelated := related
   }⟩
 
 end LetAssignmentExecution
@@ -517,35 +545,34 @@ end LetAssignmentExecution
 /--
 `RootFrame.StaticsPlaced frame input statics rootAllocation`: at `some ⟨reserved, rootMemory, _⟩`,
 the table `statics` is placed in `rootMemory` at `reserved` blocks in the world `rootAllocation`
-(`GroundStatics.Placed`); at `none`, where no root memory is fixed, the table is empty.
+(`StaticValues.Placed`); at `none`, where no root memory is fixed, the table is empty.
 -/
 def RootFrame.StaticsPlaced (frame : Option RootFrame) (input : Clight.ProgramInput)
-    (statics : GroundStatics) (rootAllocation : BlockAllocation) : Prop :=
+    (statics : StaticValues) (rootAllocation : BlockAllocation) : Prop :=
   match frame with
   | none => statics.pointers = []
   | some ⟨reserved, rootMemory, _⟩ => statics.Placed input reserved rootAllocation rootMemory
 
 /-- A table placed at the root of `frame` stays readable in every world that the root world
 extends and every memory that preserves the frame: the identifier of each entry names a block
-that holds, at offset 0, the pointer to the block of the allocated address of the entry's name. -/
+that holds, at offset 0, a word related to the value of the entry's name, an object value. -/
 theorem RootFrame.StaticsPlaced.entry {frame : Option RootFrame} {input : Clight.ProgramInput}
-    {statics : GroundStatics} {rootAllocation allocation : BlockAllocation}
+    {statics : StaticValues} {rootAllocation allocation : BlockAllocation}
     {memory : Memory.State} {name : Name} {identifier : Clight.Ident}
     (placed : RootFrame.StaticsPlaced frame input statics rootAllocation)
     (extension : rootAllocation.Extends allocation)
     (preserved : RootFrame.Preserves frame memory)
     (member : (name, identifier) ∈ statics.pointers) :
-    ∃ block, (Global.ofProgram input).findSymbol identifier = some block ∧
-      statics.address name < allocation.sourceNext ∧
-      memory.load .int64 block 0 =
-        some (.pointer (allocation.embedding.toBlock (statics.address name)) (Offset.ofInt 0)) := by
+    ∃ block word, (Global.ofProgram input).findSymbol identifier = some block ∧
+      (statics.value name).IsObject ∧ memory.load .int64 block 0 = some word ∧
+      allocation.ValueRelation (statics.value name) word := by
   rcases frame with _ | ⟨reserved, rootMemory, returnType⟩
   · change statics.pointers = [] at placed
     rw [placed] at member
     cases member
-  · obtain ⟨block, symbol, _, allocated, load⟩ :=
-      GroundStatics.Placed.transport placed extension preserved _ member
-    exact ⟨block, symbol, allocated, load⟩
+  · obtain ⟨block, word, symbol, _, object, load, related⟩ :=
+      StaticValues.Placed.transport placed extension preserved _ member
+    exact ⟨block, word, symbol, object, load, related⟩
 
 namespace LocatedRecursiveWith
 
@@ -573,18 +600,20 @@ variable
 /--
 A ground read `let x := g` (`fap g #[]`, object type, `g` not the current function) extends a
 recursive simulation `LocatedRecursiveWith` of its continuation `next` at every root frame,
-invariant, result relation and Clight tail to the `let`, when:
-the emitter's entry `info` of `g` is an ordinary simple-ground reference without parameters,
-whose C name resolves to the Clight identifier `identifier`; `identifier` is no parameter or
-variable of the lowered function; `(g, identifier)` is an entry of the table `statics`, placed at
-the root of the frame (`RootFrame.StaticsPlaced`); every call of `g` in `primitives` leaves the
-state unchanged and returns the address of `g` in `statics` (`reads`, as under
-`Primitives.withGroundStatics`, `GroundStatics.withGroundStatics_call`); and the `let` preserves
-the invariant (`preserves`). The step is the assignment `x = (lean_object *)(g);` of the pointer
-that the block of `identifier` holds; it writes only the block of `x`, which is not reserved.
+invariant, result relation and Clight tail to the `let`, when: the emitter's entry `info` of `g` is
+an ordinary declaration without parameters whose reference mode is not `closedTerm` (a simple ground
+declaration or an ordinary one), whose C name resolves to the Clight identifier `identifier`;
+`identifier` is no parameter or variable of the lowered function; `(g, identifier)` is an entry of
+the table `statics`, placed at the root of the frame (`RootFrame.StaticsPlaced`), so the value of
+`g` in `statics` is a tagged scalar or a heap address; every call of `g` in `primitives` leaves the
+state unchanged and returns that value (`reads`, as under `Primitives.withWarmCells` at
+`StaticValues.stored`); and the `let` preserves the invariant (`preserves`). The step is the
+assignment `x = (lean_object *)(g);`, or `x = g;` in the ordinary mode, of the word that the block
+of `identifier` holds, the tagged word or the pointer; it writes only the block of `x`, which is
+not reserved.
 -/
 theorem groundReadLet
-    {statics : GroundStatics}
+    {statics : StaticValues}
     {declaration : LetDecl .impure}
     {next : Code .impure}
     {name : Name}
@@ -595,7 +624,7 @@ theorem groundReadLet
     (notCurrent : (directContext.currentFunction == name) = false)
     (infoRequired : Direct.requireFunction directContext name = .ok info)
     (callMode : info.callMode = .ordinary)
-    (referenceMode : info.referenceMode = .simpleGround)
+    (referenceMode : info.referenceMode ≠ .closedTerm)
     (parameters : info.signature.params = #[])
     (identifierResolution : LP64ClightContext.context.identifier info.cName = some identifier)
     (notLocal :
@@ -604,7 +633,7 @@ theorem groundReadLet
     (placed : RootFrame.StaticsPlaced frame program.input statics rootAllocation)
     (reads :
       ∀ {arguments state state' result}, primitives.call name arguments state state' result →
-        state' = state ∧ result = .heap (statics.address name))
+        state' = state ∧ result = statics.value name)
     (preserves : LetPreservesWith invariant primitives declaration)
     (nextRecursive :
       LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
@@ -640,19 +669,25 @@ theorem groundReadLet
     obtain ⟨emission, lowering⟩ :=
       groundReadLowering destination valueShape objectType infoRequired callMode referenceMode
         parameters identifierResolution
-    obtain ⟨block, symbol, allocated, load⟩ := placed.entry rootExtension preserved member
+    obtain ⟨block, word, symbol, object, load, related⟩ :=
+      placed.entry rootExtension preserved member
     obtain ⟨execution⟩ :=
-      LetAssignmentExecution.groundRead (targetTemps := targetTemps) located.entry.invariant.state
+      LetAssignmentExecution.groundRead (mode := info.referenceMode) (targetTemps := targetTemps)
+        located.entry.invariant.state
         destination objectType destinationLookup
         (ClightSemantics.FunctionEntry1LocalAllocation.localAbsent
           located.entry.invariant.localEntry.functionAllocation notLocal)
-        symbol allocated load
+        symbol object load related
+    have valueTyped : GeneratedValueType (statics.value name) declaration.type := by
+      have emission := Direct.ofImpureType_of_isObjectType declaration.type objectType
+      generalize statics.value name = value at object ⊢
+      cases value with
+      | tagged payload => exact .tagged payload declaration.type emission
+      | heap address => exact .heap address declaration.type emission
+      | scalar _ => exact object.elim
     have childTyped :
-        SourceStateTyped directContext
-          (sourceState.write declaration.fvarId (.heap (statics.address name))) :=
-      sourceTyped.writeEmitted destination.localEmission destination.typeEmission
-        (.heap (statics.address name) declaration.type
-          (Direct.ofImpureType_of_isObjectType declaration.type objectType))
+        SourceStateTyped directContext (sourceState.write declaration.fvarId (statics.value name)) :=
+      sourceTyped.writeEmitted destination.localEmission destination.typeEmission valueTyped
     obtain ⟨child⟩ :=
       nextRecursive.elim premises (execution.afterLocated located notTail emission lowering)
         childTyped (preserves.holds holds valueStep) rootExtension

@@ -66,7 +66,10 @@ and `ofWord32_signed_int16`, `ofWord32_signed_int32`, `ofWord64_signed_int64`). 
 `Binary64.neg`, the sign-bit flip of `lean_float_negate`, reads as the negation of the float its
 argument reads as (`Binary64.model_neg`, `Binary64.ofBits_neg`), for all bit patterns: flipping the
 sign field negates the unpacked float (`unpack_of_neg_sign`). So `totalCorrect_neg` is level 3 of
-`lean_float_negate` at `Float.neg` on a `double` that reads as the argument. Its result is not the
+`lean_float_negate` at `Float.neg` on a `double` that reads as the argument. The five theorems
+`totalCorrect_add`, `totalCorrect_sub`, `totalCorrect_mul`, `totalCorrect_div` and `totalCorrect_neg`
+are the level-(3) header rows (`@[header_total]`, `Tactic.Header.Claim`) of `Float.add`, `Float.sub`,
+`Float.mul`, `Float.div` and `Float.neg`, by which the header route certifies these externs. Its result is not the
 bits `Float.toBits (-a)`: the negation of the canonical NaN has its sign bit set, and `-a` is then
 the canonical NaN; so `lean_float_negate` has no header row.
 
@@ -641,6 +644,7 @@ variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
 /-- **Level 3 of `lean_float_add` at `Float.add`.** Every execution of the call of its Clight body
 on two `double`s that read as `a.1` and `a.2`, with a call continuation, from every memory, ends,
 and it ends with a `double` that reads as `a.1 + a.2`. -/
+@[header_total Float.add "lean_float_add"]
 theorem totalCorrect_add (distinct : first ≠ second) :
     TotalCorrect (clightSystem program runtime (FloatHeaderClight.add first second))
       ((clightValueInputs program runtime FloatPairRep floatPairRep_covers).atCalls
@@ -654,6 +658,7 @@ theorem totalCorrect_add (distinct : first ≠ second) :
 /-- **Level 3 of `lean_float_sub` at `Float.sub`.** Every execution of the call of its Clight body
 on two `double`s that read as `a.1` and `a.2`, with a call continuation, from every memory, ends,
 and it ends with a `double` that reads as `a.1 - a.2`. -/
+@[header_total Float.sub "lean_float_sub"]
 theorem totalCorrect_sub (distinct : first ≠ second) :
     TotalCorrect (clightSystem program runtime (FloatHeaderClight.sub first second))
       ((clightValueInputs program runtime FloatPairRep floatPairRep_covers).atCalls
@@ -667,6 +672,7 @@ theorem totalCorrect_sub (distinct : first ≠ second) :
 /-- **Level 3 of `lean_float_mul` at `Float.mul`.** Every execution of the call of its Clight body
 on two `double`s that read as `a.1` and `a.2`, with a call continuation, from every memory, ends,
 and it ends with a `double` that reads as `a.1 * a.2`. -/
+@[header_total Float.mul "lean_float_mul"]
 theorem totalCorrect_mul (distinct : first ≠ second) :
     TotalCorrect (clightSystem program runtime (FloatHeaderClight.mul first second))
       ((clightValueInputs program runtime FloatPairRep floatPairRep_covers).atCalls
@@ -680,6 +686,7 @@ theorem totalCorrect_mul (distinct : first ≠ second) :
 /-- **Level 3 of `lean_float_div` at `Float.div`.** Every execution of the call of its Clight body
 on two `double`s that read as `a.1` and `a.2`, with a call continuation, from every memory, ends,
 and it ends with a `double` that reads as `a.1 / a.2`. -/
+@[header_total Float.div "lean_float_div"]
 theorem totalCorrect_div (distinct : first ≠ second) :
     TotalCorrect (clightSystem program runtime (FloatHeaderClight.div first second))
       ((clightValueInputs program runtime FloatPairRep floatPairRep_covers).atCalls
@@ -693,6 +700,7 @@ theorem totalCorrect_div (distinct : first ≠ second) :
 /-- **Level 3 of `lean_float_negate` at `Float.neg`.** Every execution of the call of its Clight
 body on a `double` that reads as `a`, with a call continuation, from every memory, ends, and it ends
 with a `double` that reads as `-a`. -/
+@[header_total Float.neg "lean_float_negate"]
 theorem totalCorrect_neg :
     TotalCorrect (clightSystem program runtime (FloatHeaderClight.negate first))
       ((clightValueInputs program runtime FloatArgRep floatArgRep_covers).atCalls fun _ _ h => h)

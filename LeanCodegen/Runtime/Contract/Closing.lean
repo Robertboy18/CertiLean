@@ -28,12 +28,14 @@ conversions of `lean.h`, and `Int.ofNat`, whose `lean_nat_to_int` may allocate a
   `EndToEnd.ContractCallRefines` is it at `dispatcher program` and `dispatcherIds`, whose runtime
   is `EndToEnd.contractRuntime`. The ghost's word reading is a satisfiability model of the
   contracts, not the runtime MPZ layout (`MpzGhost.withWord`, Runtime/Contract/BigSizeToInt.lean).
-* `Closing.Input.CalleeEntryReady.contractCallRefinesAt_linked`: the non-allocating form of
-  `ContractCallRefines`, with its definitions written out: at the runtime
-  `ContractLayer.extend runtime (MpzGhost.ofHeap entry entryHeap)`, for every entry heap whose
-  objects lie below `entry.sourceNext`, under the heap invariant (the world extends `entry` and
-  every MPZ object of the heap that it maps is one of the entry heap), which does not read the
-  memory, before and after the call (`ClightCallRunWhen`).
+  It is `EndToEnd.ContractCallRefinesOver` at a runtime that does not depend on the ghost; that
+  claim takes a runtime `base ghost` at the route ghost, for contracts outside the layer.
+* `Closing.Input.CalleeEntryReady.contractCallRefinesAt_linked`: the earlier statement of
+  `ContractCallRefines`, with the old definitions written out: at the
+  runtime `ContractLayer.extend runtime (MpzGhost.ofHeap entry entryHeap)`, for every entry heap
+  whose objects lie below `entry.sourceNext`, under the old invariant (the world extends `entry`
+  and every MPZ object of the heap that it maps is one of the entry heap), which does not read
+  the memory, before and after the call (`ClightCallRunWhen`).
 * `Closing.Input.CalleeEntryReady.bodiesRefineAt_mpzTied`: the body of a declaration certified
   over its generated callee (`CalleeBodyReady`) that passes `ContractLine.check` refines as a
   module of one declaration under `MpzTied` (`BodiesRefineAt`).
@@ -52,11 +54,12 @@ conversions of `lean.h`, and `Int.ofNat`, whose `lean_nat_to_int` may allocate a
   (`ContractCallRefines`). On the callee and line routes it applies at
   `ready.toCalleeEntryReady` and `ready.calleeBody`, whose generated callee is `ready.callee` by
   definition.
-  Both it and `contractCallRefinesAt_linked` (the non-allocating form, at the ghost of the
+  Both it and `contractCallRefinesAt_linked` (the earlier statement, at the ghost of the
   entry heap with `Int.ofNat` unselected) are instances of
   `Closing.Input.CalleeEntryReady.contractCallRunAt_linked`, the run under
   `MpzTied ghost entry` at every framed ghost (at `MpzGhost.withWord` when `Int.ofNat` is
-  selected).
+  selected), which is `contractCallRunAt_with` at no further function: that theorem joins a map
+  `extra` of further functions whose calls refine (`CallsRefineAt`) to the function map.
 * `EndToEnd.ContractOnceCallRefines` and
   `Closing.Input.CalleeEntryReady.contractOnceCallRefines_linked`: the contract route at a body
   that reads closed terms through their once cells (`CalleeBodyReadyWith` at a table of once
@@ -175,23 +178,25 @@ noncomputable def contractRuntime (program : CheckedProgram) (entry : BlockAlloc
   ContractLayer.extend (dispatcher program) (MpzGhost.withWord entry entryHeap)
 
 /--
-The Clight function `function` of the checked program `program` refines the impure LCNF body
-`code` of the declaration `declaration` with its calls closed under the contracts over the runtime
-`runtime`, under the memory-reading invariant: for every entry world `entry` and entry heap
-`entryHeap`, in the model of the top-half primitives whose calls of `declaration` run its body
-(`Primitives.closeCalls [declaration]`), every terminating run of `code` entered with arguments of
-the parameter types of `declaration`, bound in the frame `Source.Model.enter state`, to `result`
-in `bodyState` is a `ClightCallRunAt (MpzTied (MpzGhost.withWord entry entryHeap) entry)` of
-`function` in `clightModel program (ContractLayer.extend runtime (MpzGhost.withWord entry
-entryHeap))`, at the projection identifiers `projectionIds`, from `state` to
+The Clight function `function` of the checked program `program` refines the impure LCNF body `code`
+of the declaration `declaration` with its calls closed under the contracts over the runtime `base
+ghost` at the route ghost `ghost`, under the memory-reading invariant: for every entry world `entry`
+and entry heap `entryHeap`, in the model of the top-half primitives whose calls of `declaration` run
+its body (`Primitives.closeCalls [declaration]`), every terminating run of `code` entered with
+arguments of the parameter types of `declaration`, bound in the frame `Source.Model.enter state`, to
+`result` in `bodyState` is a `ClightCallRunAt (MpzTied (MpzGhost.withWord entry entryHeap) entry)`
+of `function` in `clightModel program (ContractLayer.extend (base ghost) ghost)` at `ghost =
+MpzGhost.withWord entry entryHeap`, at the projection identifiers `projectionIds`, from `state` to
 `Source.Model.leave state bodyState` with `result`, which has the generated type of the result type
 of `declaration`: from every caller world that extends `entry` and whose memory the ghost ties to
 the source heap of the caller (`MpzTied`), to such a world. `MpzTied` reads the memory, so the run
 may allocate MPZ objects (`lean_big_size_t_to_int` behind `Int.ofNat`); at the caller's own world
 and heap the entry premise is `MpzGhost.withWord_mpzTied`. The ghost's word reading is a
 satisfiability model of the contracts, not the runtime MPZ layout (`MpzGhost.withWord`).
+`ContractCallRefinesTied` is it at a runtime that does not depend on the ghost; a runtime that does
+adds contracts at the route ghost, as the Nat arithmetic of `lean.h` does.
 -/
-def ContractCallRefinesTied (program : CheckedProgram) (runtime : Runtime.Interface)
+def ContractCallRefinesOver (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
     (projectionIds : ProjectionHeaderClight.Identifiers) (function : Clight.Function)
     (declaration : Decl .impure) (code : Code .impure) : Prop :=
   ∀ (entry : BlockAllocation) (entryHeap : LeanCodegen.Runtime.Heap) arguments state entryState
@@ -202,9 +207,17 @@ def ContractCallRefinesTied (program : CheckedProgram) (runtime : Runtime.Interf
     Exec (LeanCodegen.Runtime.model (Source.Model.prims.closeCalls [declaration])) .empty
         entryState code (.returned result bodyState) →
     ClightCallRunAt (MpzTied (MpzGhost.withWord entry entryHeap) entry) program
-      (ContractLayer.extend runtime (MpzGhost.withWord entry entryHeap)) projectionIds function
+      (ContractLayer.extend (base (MpzGhost.withWord entry entryHeap))
+        (MpzGhost.withWord entry entryHeap)) projectionIds function
       (GeneratedValueType · declaration.type) arguments state
       (Source.Model.leave state bodyState) result
+
+/-- `ContractCallRefinesOver` at a runtime `runtime` that does not depend on the ghost: the
+runtime of every run is `ContractLayer.extend runtime (MpzGhost.withWord entry entryHeap)`. -/
+def ContractCallRefinesTied (program : CheckedProgram) (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (function : Clight.Function)
+    (declaration : Decl .impure) (code : Code .impure) : Prop :=
+  ContractCallRefinesOver (fun _ => runtime) program projectionIds function declaration code
 
 /--
 `ContractCallRefinesTied` over the runtime of the closed theorems `dispatcher program` at the
@@ -600,13 +613,84 @@ whose call may allocate an MPZ object, is selected only at a ghost `MpzGhost.wit
 entryHeap` (`intGhost`): if the body `input.code` is certified over the generated callee of the
 declaration at `ContractLayer.extend runtime ghost` and `projectionIds` for the top-half
 primitives with the partial applications at the arities of the declaration and the function map
-`input.contractFunctionsTied links selection intSelected intIds` (`CalleeBodyReady`), and the body
-passes `ContractLine.check excluded` for some list `excluded`, then every terminating run of the
-body with the calls of the declaration closed, entered with arguments of the parameter types, is
-a `ClightCallRunAt (MpzTied ghost entry)` of `input.function` over
-`ContractLayer.extend runtime ghost`. The body is `CalleeEntryReady.bodiesRefineAt_mpzTied` at
-`framed`; the primitive calls are `CalleeEntryReady.contractPrimitivesRefineAt`; the knot is
-`callsRefineAt_closeCalls`.
+`input.contractFunctionsTied links selection intSelected intIds`, at the other names a map
+`extra` whose typed primitive calls refine under `MpzTied ghost entry` (`extraRefined`,
+`CallsRefineAt`), (`CalleeBodyReady`), and the body passes `ContractLine.check excluded` for some
+list `excluded`, then every terminating run of the body with the calls of the declaration closed,
+entered with arguments of the parameter types, is a `ClightCallRunAt (MpzTied ghost entry)` of
+`input.function` over `ContractLayer.extend runtime ghost`. The body is
+`CalleeEntryReady.bodiesRefineAt_mpzTied` at `framed`; the primitive calls are
+`CalleeEntryReady.contractPrimitivesRefineAt` joined with `extraRefined` (`CallsRefineAt.or`); the
+knot is `callsRefineAt_closeCalls`.
+`contractCallRunAt_linked` is it at the map `extra` of no name; the Nat arithmetic of `lean.h`
+takes `extra` as the Clight1 functions of its selected kinds
+(`Closing.Input.CalleeEntryReady.natArithCallRefines_linked`).
+-/
+theorem CalleeEntryReady.contractCallRunAt_with (ready : input.CalleeEntryReady)
+    (body : input.CalleeBody) (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (isScalar : IsScalarRuntimeLayer.Includes runtime)
+    {selection : ContractSelection} (sliced : selection.Slices input.program)
+    {intSelected : Bool} {intIds : NatToIntClight.Identifiers}
+    (intSliced : intSelected = true → Contract.IntOfNat.Slice input.program intIds)
+    {entry : BlockAllocation} {ghost : MpzGhost} (framed : ghost.Framed)
+    (intGhost : intSelected = true → ∃ entryHeap, ghost = MpzGhost.withWord entry entryHeap)
+    {extra : Name → Option Clight.Function}
+    (extraRefined :
+      CallsRefineAt (MpzTied ghost entry) input.program (ContractLayer.extend runtime ghost)
+        projectionIds [input.declaration] extra Source.Model.prims.call)
+    (bodyReady :
+      CalleeBodyReady input.programCertificate input.program
+        (ContractLayer.extend runtime ghost) projectionIds [input.declaration]
+        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
+        (fun name => (input.contractFunctionsTied links selection intSelected intIds name).or
+          (extra name))
+        (ready.callee body input.program (ContractLayer.extend runtime ghost)) input.code)
+    {excluded : List Name}
+    (line : ContractLine.check excluded [input.declaration] input.code = true) :
+    ∀ arguments state entryState result bodyState,
+      ParametersTyped input.declaration.params.toList arguments →
+      bindParams (LeanCodegen.Runtime.model (Source.Model.prims.closeCalls [input.declaration]))
+          input.declaration.params.toList arguments (Source.Model.enter state) = some entryState →
+      Exec (LeanCodegen.Runtime.model (Source.Model.prims.closeCalls [input.declaration])) .empty
+          entryState input.code (.returned result bodyState) →
+      ClightCallRunAt (MpzTied ghost entry) input.program (ContractLayer.extend runtime ghost)
+        projectionIds input.function (GeneratedValueType · input.declaration.type) arguments state
+        (Source.Model.leave state bodyState) result := by
+  have own : (input.contractFunctionsTied links selection intSelected intIds
+      input.declaration.name).or (extra input.declaration.name) = some input.function := by
+    change (((input.functions input.declaration.name).or _).or _).or _ = _
+    rw [show input.functions input.declaration.name = some input.function from ite_eq_left rfl,
+      Option.some_or, Option.some_or, Option.some_or]
+  have bodies :=
+    ready.bodiesRefineAt_mpzTied body own framed (entry := entry) bodyReady line
+  have refined :=
+    callsRefineAt_closeCalls
+      ((ready.contractPrimitivesRefineAt links linked isScalar sliced intSliced framed
+        intGhost).or extraRefined)
+      bodies
+  intro arguments state entryState result bodyState typed bound execution
+  exact bodies (Source.Model.prims.closeCalls [input.declaration]).call
+    (fun _ _ _ _ _ call => call) refined input.declaration (List.mem_singleton_self _) input.code
+    ready.value input.function own arguments state entryState result bodyState typed
+    ((Source.bindParams_withCall
+      (rt := LeanCodegen.Runtime.model
+        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration])))
+      (Source.Model.prims.closeCalls [input.declaration]).call _ _ _).symm.trans bound)
+    execution
+
+/--
+**The body of a declaration runs under the memory-reading invariant at every framed ghost, linked
+with header-row and conversion functions, the comparisons and `Int.ofNat`, over a runtime with the
+`lean_is_scalar` layer (claim level 1 under the contract scope).**
+
+`contractCallRunAt_with` at the map `extra` of no name: the premises of
+`contractCallRefinesTied_linked` at one entry world `entry` and one ghost `ghost` with the frame
+law (`framed`) in place of `MpzGhost.withWord entry entryHeap`, where `Int.ofNat` is selected only
+at a ghost `MpzGhost.withWord entry entryHeap` (`intGhost`), give a
+`ClightCallRunAt (MpzTied ghost entry)` of `input.function` over
+`ContractLayer.extend runtime ghost` for every terminating run of the body.
 `contractCallRefinesTied_linked` is it at `MpzGhost.withWord` (`MpzGhost.withWord_framed`), and
 `contractCallRefinesAt_linked` at `MpzGhost.ofHeap` (`MpzGhost.ofHeap_framed`), with `Int.ofNat`
 unselected.
@@ -637,27 +721,10 @@ theorem CalleeEntryReady.contractCallRunAt_linked (ready : input.CalleeEntryRead
           entryState input.code (.returned result bodyState) →
       ClightCallRunAt (MpzTied ghost entry) input.program (ContractLayer.extend runtime ghost)
         projectionIds input.function (GeneratedValueType · input.declaration.type) arguments state
-        (Source.Model.leave state bodyState) result := by
-  have own : input.contractFunctionsTied links selection intSelected intIds
-      input.declaration.name = some input.function := by
-    change ((input.functions input.declaration.name).or _).or _ = _
-    rw [show input.functions input.declaration.name = some input.function from ite_eq_left rfl,
-      Option.some_or, Option.some_or]
-  have bodies :=
-    ready.bodiesRefineAt_mpzTied body own framed (entry := entry) bodyReady line
-  have refined :=
-    callsRefineAt_closeCalls
-      (ready.contractPrimitivesRefineAt links linked isScalar sliced intSliced framed intGhost)
-      bodies
-  intro arguments state entryState result bodyState typed bound execution
-  exact bodies (Source.Model.prims.closeCalls [input.declaration]).call
-    (fun _ _ _ _ _ call => call) refined input.declaration (List.mem_singleton_self _) input.code
-    ready.value input.function own arguments state entryState result bodyState typed
-    ((Source.bindParams_withCall
-      (rt := LeanCodegen.Runtime.model
-        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration])))
-      (Source.Model.prims.closeCalls [input.declaration]).call _ _ _).symm.trans bound)
-    execution
+        (Source.Model.leave state bodyState) result :=
+  ready.contractCallRunAt_with body links linked isScalar sliced intSliced framed intGhost
+    (extra := fun _ => none) (fun _ _ _ _ _ _ _ mapped => nomatch mapped)
+    (by simpa only [Option.or_none] using bodyReady) line
 
 /--
 **The body of a declaration refines under its closed calls and the contracts, linked with
@@ -873,7 +940,7 @@ theorem CalleeEntryReady.contractOnceCallRefines_linked (ready : input.CalleeEnt
 /--
 **The body of a declaration refines under its closed calls and the contracts, linked with
 header-row and conversion functions and the comparisons, over a runtime with the `lean_is_scalar`
-layer (claim level 1 under the contract scope): the non-allocating form.**
+layer (claim level 1 under the contract scope): the earlier non-allocating statement.**
 
 For an input whose `CalleeEntryReady` holds, the facts `body` of its body (`CalleeBody`), a list
 `links` of extern names with Clight functions, each the function of the table body of its name
@@ -893,20 +960,21 @@ lie below `entry.sourceNext`, every terminating run of the body is a `ClightCall
 invariant that the world extends `entry` and every MPZ object of the heap that it maps is one of
 `entryHeap` that `entry` maps, which does not read the memory.
 
-The statement writes its definitions out: at this ghost the heap invariant is `MpzTied` at every
-memory, so it needs no definitions of its own. It holds at every list `excluded`, among them
-`Source.Model.allocatingNames`, the `Nat.add`, `Nat.sub`, `Nat.mul` and `Int.ofNat` externs. It is proved by the tied route: `contractCallRunAt_linked` at the ghost
-`MpzGhost.ofHeap entry entryHeap`
+It is the earlier statement with its definitions written out (the definitions
+`ContractCallRefinesAt`, `ContractCallRefinesWith`, `ContractInvariant` and `MpzGhost.MpzWithin`
+of b576ef1c1 are not kept, since at this ghost the old invariant is `MpzTied` at every memory),
+then at `excluded = Source.Model.allocatingNames`, the `Nat.add`, `Nat.sub`, `Nat.mul` and
+`Int.ofNat` externs; it holds at every list. It is proved by the tied route: `contractCallRunAt_linked` at the ghost `MpzGhost.ofHeap entry entryHeap`
 (`MpzGhost.ofHeap_framed`) with `Int.ofNat` unselected, whose function map is
 `input.contractFunctions links selection` (`Option.or_none`), and the run under
-`MpzTied (MpzGhost.ofHeap entry entryHeap) entry` is the run under the heap invariant
-(`ClightCallRunAt.of_good`): the heap invariant gives the tie through `MpzGhost.ofHeap_ties` and the
+`MpzTied (MpzGhost.ofHeap entry entryHeap) entry` is the run under the old invariant
+(`ClightCallRunAt.of_good`): the old invariant gives the tie through `MpzGhost.ofHeap_ties` and the
 extension; back, the ghost reads a block only when the entry world maps an address to it, and since
 the world extends `entry` and maps the addresses below its frontier injectively, that address is
 the address of the object, so the object is below `entry.sourceNext` with the same payload in
 `entryHeap`.
 The entry heap bound is not used. At `dispatcher input.program` and `dispatcherIds` it is the
-non-allocating form of `ContractCallRefines` (the example of
+earlier statement of `ContractCallRefines` (the regression example of
 tests/LeanCodegenTest/Decide/ContractGhost.lean).
 -/
 theorem CalleeEntryReady.contractCallRefinesAt_linked (ready : input.CalleeEntryReady)
@@ -1027,31 +1095,39 @@ open LeanCodegen
 open LeanCodegen.EmitC
 
 /--
-The profile `BodyProfile.dispatcher program globals` at the runtime with the contracts at the
-ghost `ghost`, `ContractLayer.extend (EndToEnd.dispatcher program) ghost`: the same facts, with the
-specialized-boxing, constructor, scalar-set and reference-count layers of the dispatcher lifted to
-the contract layer (`DataRuntimeIncludes.lift`). The contract route takes it at
-`MpzGhost.withWord entry entryHeap` (`BodyProfile.contract`).
+The profile `BodyProfile.dispatcher program globals` at every runtime `runtime` that includes the
+five data layers (`data`): the same facts, with the specialized-boxing, constructor, scalar-set and
+reference-count layers of `data`. `BodyProfile.contractWith` takes it at the runtime with the
+contracts, and the Nat arithmetic route at the runtime with the contracts of its slow paths too.
+-/
+noncomputable def BodyProfile.contractOver {runtime : Runtime.Interface} (program : CheckedProgram)
+    (globals : GlobalInfo) (data : DataRuntimeIncludes runtime program EndToEnd.dispatcherIds) :
+    BodyProfile program runtime EndToEnd.dispatcherIds EndToEnd.Config.lp64Facts.header
+      (Source.Model.prims.withPartialApply globals) :=
+  BodyProfile.withLP64Header
+    { literal := some ⟨prims_withPartialApply_literalRefinement globals⟩
+      boxing := some ⟨prims_withPartialApply_boxingRefinement globals⟩
+      littleEndian := some ⟨rfl⟩
+      scalarBoxingLayer := some ⟨data.scalarBoxing⟩
+      constructorLayer := some ⟨data.constructor⟩
+      setterLayer := some ⟨data.scalarSet⟩
+      externCalls := some ⟨fun _ _ _ _ _ call => call⟩
+      decrement := some ⟨prims_withPartialApply_decrementRefinement globals⟩
+      counts := some ⟨⟨data.refCount, EndToEnd.lp64OwnershipHeader⟩⟩ }
+
+/--
+The profile `BodyProfile.dispatcher program globals` at the runtime with the contracts at the ghost
+`ghost`, `ContractLayer.extend (EndToEnd.dispatcher program) ghost`: `BodyProfile.contractOver` with
+the data layers of the dispatcher lifted to the contract layer (`DataRuntimeIncludes.lift`). The
+contract route takes it at `MpzGhost.withWord entry entryHeap` (`BodyProfile.contract`).
 -/
 noncomputable def BodyProfile.contractWith (program : CheckedProgram) (globals : GlobalInfo)
     (ghost : MpzGhost) :
     BodyProfile program (ContractLayer.extend (EndToEnd.dispatcher program) ghost)
       EndToEnd.dispatcherIds EndToEnd.Config.lp64Facts.header
       (Source.Model.prims.withPartialApply globals) :=
-  BodyProfile.withLP64Header
-    { literal := some ⟨prims_withPartialApply_literalRefinement globals⟩
-      boxing := some ⟨prims_withPartialApply_boxingRefinement globals⟩
-      littleEndian := some ⟨rfl⟩
-      scalarBoxingLayer :=
-        some ⟨((EndToEnd.dataRuntimeIncludes_dispatcher program).lift _).scalarBoxing⟩
-      constructorLayer :=
-        some ⟨((EndToEnd.dataRuntimeIncludes_dispatcher program).lift _).constructor⟩
-      setterLayer := some ⟨((EndToEnd.dataRuntimeIncludes_dispatcher program).lift _).scalarSet⟩
-      externCalls := some ⟨fun _ _ _ _ _ call => call⟩
-      decrement := some ⟨prims_withPartialApply_decrementRefinement globals⟩
-      counts :=
-        some ⟨⟨((EndToEnd.dataRuntimeIncludes_dispatcher program).lift _).refCount,
-          EndToEnd.lp64OwnershipHeader⟩⟩ }
+  BodyProfile.contractOver program globals
+    ((EndToEnd.dataRuntimeIncludes_dispatcher program).lift _)
 
 /-- `BodyProfile.contractWith` at the ghost `MpzGhost.withWord entry entryHeap`, the runtime
 `EndToEnd.contractRuntime program entry entryHeap` of the contract route. -/

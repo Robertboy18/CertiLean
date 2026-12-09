@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import LeanCodegen.Tactic.Header.Bool
 import LeanCodegen.Tactic.Header.LeanFloat32
 import LeanCodegen.Tactic.Header.SignedWord
+import LeanCodegen.Tactic.Header.Strict
 import LeanCodegen.Tactic.Header.UInt16
 import LeanCodegen.Tactic.Header.UInt32
 import LeanCodegen.Tactic.Header.UInt64
@@ -57,6 +58,8 @@ for `f` and `symbol` by `@[header_row f "symbol"]` (`Tactic.Header.Row`):
   `Int8` … `Int64`;
 * the 10 conversions of `Tactic.Header.Bool`, `Bool.toUInt8` to `Bool.toUSize` and `Bool.toInt8`
   to `Bool.toISize`;
+* the 2 functions of `Tactic.Header.Strict`, `strictOr` and `strictAnd`, of the bodies of
+  `return b1 || b2;` and `return b1 && b2;`;
 * the 15 rows of `Tactic.Header.LeanFloat` at Lean's `Float`: `Float.beq`, `Float.lt`,
   `Float.decLt`, `Float.le` and `Float.decLe` on the bits `Float.toBits` of the arguments
   (`Tactic.Header.Float.computes_beq_toBits` to `computes_decLe_toBits`), and `UInt8.toFloat` to

@@ -65,6 +65,7 @@ theorem CountedRunReady.countErasable
   | persistentInc _ ih => exact .inc ih
   | dec _ _ _ _ _ _ ih => exact .dec ih
   | checkedDec _ _ _ _ _ _ _ ih => exact .dec ih
+  | decCall _ _ _ _ _ ih => exact .dec ih
   | persistentDec _ _ ih => exact .dec ih
 
 /--

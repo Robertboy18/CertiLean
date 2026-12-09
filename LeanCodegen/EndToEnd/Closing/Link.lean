@@ -23,8 +23,9 @@ checked program:
   maps refines under the closed calls of `P` (`ModuleCallRefines`), what `certify_codegen`
   proves for each declaration it certifies (`Input.CalleeEntryReady.moduleCertified`);
 * `callsRefine_importModule`: from the certificates of `P`, when no top-half primitive answers a
-  name that `functions` maps and no declaration of the caller's typing context `Q` is named like
-  one of `P` (`NamesDisjoint`), the typed calls of `importModule P` refine over `functions` for
+  name that `functions` maps and the result types of `P` agree with the caller's typing context
+  `Q` (`ResultTypesAgree`: `Q` names no declaration of `P` (`NamesDisjoint.resultTypesAgree`),
+  or `Q = P` (`resultTypesAgree_self`)), the typed calls of `importModule P` refine over `functions` for
   `Q` (claim level 1); `Input.CalleeEntryReady.callsRefine_importModule` is its case of one
   declaration certified on the line or validator route;
 * `SignaturesAgree signatures P`: the signatures that the caller's recording keeps for the
@@ -444,6 +445,23 @@ open LeanCodegen.EmitC.Simulation
 def NamesDisjoint (P Q : List (Decl .impure)) : Prop :=
   ∀ d ∈ P, ∀ e ∈ Q, d.name ≠ e.name
 
+/-- `ResultTypesAgree P Q`: a value of the generated type of the result type of a declaration of
+`P` has the result type of the declarations of `Q` with its name (`ModuleResultTyped Q`). It holds
+when no declaration of `Q` is named like one of `P` (`NamesDisjoint.resultTypesAgree`) and at
+`Q = P` (`resultTypesAgree_self`). -/
+def ResultTypesAgree (P Q : List (Decl .impure)) : Prop :=
+  ∀ d ∈ P, ∀ result, GeneratedValueType result d.type → ModuleResultTyped Q d.name result
+
+/-- With no declaration of `Q` named like one of `P`, the result types agree: `ModuleResultTyped
+Q` asks nothing at the names of `P`. -/
+theorem NamesDisjoint.resultTypesAgree {P Q : List (Decl .impure)}
+    (disjoint : NamesDisjoint P Q) : ResultTypesAgree P Q :=
+  fun d member _ _ ⟨e, eMember, named⟩ => absurd named.symm (disjoint d member e eMember)
+
+/-- The result types of `P` agree with themselves. -/
+theorem resultTypesAgree_self (P : List (Decl .impure)) : ResultTypesAgree P P :=
+  fun d member _ typed _ => ⟨d, member, rfl, typed⟩
+
 /-- The signatures `signatures` have the parameter types and the result type of every declaration
 of `P` with their name. -/
 def SignaturesAgree (signatures : List (Signature .impure)) (P : List (Decl .impure)) : Prop :=
@@ -464,8 +482,8 @@ def ModuleCertified (program : CheckedProgram) (P : List (Decl .impure))
 
 Let every declaration of the module `P` that `functions` maps refine under the closed calls of
 `P` in the checked program `program` (`ModuleCertified`), no call of the top-half primitives
-answer a name that `functions` maps (`notPrimitive`), and no declaration of the typing context
-`Q` be named like a declaration of `P` (`NamesDisjoint`). Then the typed calls of the primitives
+answer a name that `functions` maps (`notPrimitive`), and the result types of `P` agree with the
+typing context `Q` (`ResultTypesAgree`: `Q` names no declaration of `P`, or `Q = P`). Then the typed calls of the primitives
 of a caller of `P` (`Primitives.importModule P`) refine over `functions` for `Q`
 (`CallsRefine`, at the runtime `dispatcher program` and the identifiers `dispatcherIds`): a call
 of a declaration `d` of `P` with arguments of its parameter types runs its body, and the function
@@ -477,7 +495,7 @@ theorem callsRefine_importModule {program : CheckedProgram} {P Q : List (Decl .i
     (notPrimitive :
       ∀ name arguments state finalState result,
         Source.Model.prims.call name arguments state finalState result → functions name = none)
-    (disjoint : NamesDisjoint P Q) :
+    (agree : ResultTypesAgree P Q) :
     CallsRefine program (dispatcher program) dispatcherIds Q functions
       (Source.Model.prims.importModule P).call := by
   rintro name arguments state finalState result ⟨-, typed, closed⟩ function mapped
@@ -494,7 +512,7 @@ theorem callsRefine_importModule {program : CheckedProgram} {P Q : List (Decl .i
             (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)))
           (Source.Model.prims.closeCalls P).call _ _ _).trans bound)
         execution
-    exact run.mono fun _ ⟨e, eMember, named⟩ => absurd named.symm (disjoint d member e eMember)
+    exact run.mono (agree d member _)
 
 /-- **The dispatcher reads a program only through its composite environment**: the dispatcher of
 `program` is the dispatcher of every checked program with the composite environment of
@@ -603,21 +621,22 @@ theorem CalleeEntryReady.moduleCertified (ready : input.CalleeEntryReady)
 
 For an input whose `CalleeEntryReady` holds and whose function refines its body as
 `certify_codegen` states it on the line and validator routes (`CallRefines`), and a typing
-context `Q` with no declaration named like the input's (`NamesDisjoint`), the typed calls of the
+context `Q` with which the result type of the declaration agrees (`ResultTypesAgree`: `Q` names
+no declaration like the input's, or `Q = [input.declaration]`), the typed calls of the
 primitives of a caller of the declaration (`Primitives.importModule [input.declaration]`) refine
 over `input.functions` for `Q` (`callsRefine_importModule`): the declaration is no modeled
 extern, so no top-half primitive answers its name.
 -/
 theorem CalleeEntryReady.callsRefine_importModule (ready : input.CalleeEntryReady)
     (refines : CallRefines input.program input.function input.declaration input.code)
-    {Q : List (Decl .impure)} (disjoint : NamesDisjoint [input.declaration] Q) :
+    {Q : List (Decl .impure)} (agree : ResultTypesAgree [input.declaration] Q) :
     CallsRefine input.program (dispatcher input.program) dispatcherIds Q input.functions
       (Source.Model.prims.importModule [input.declaration]).call :=
   EndToEnd.callsRefine_importModule (ready.moduleCertified refines)
     (fun name _ _ _ _ primitive =>
       ite_eq_right fun same : name = input.declaration.name =>
         ready.notExtern (same ▸ Source.Model.Prim.mem_primNames primitive))
-    disjoint
+    agree
 
 end Closing.Input
 

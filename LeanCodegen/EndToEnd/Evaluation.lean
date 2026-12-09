@@ -19,7 +19,9 @@ checks the callable occurrences of the file unit and lowers it, and emits and
 lowers each function definition. It returns the intermediate values as an
 `Evaluation`, or the first failing stage as an `Evaluation.Error`. It does not
 keep the initialization text, which the kernel would build character by
-character; `Recording.initializationText` is that text. `kernel_eval` reduces
+character; `Recording.initializationText` is that text, and
+`Recording.importedInitializers?` the imported initializers that its section
+declares. `kernel_eval` reduces
 `evaluate` in the kernel on the recordings of the tests; `certify_codegen` does
 the same on the recording of each declaration it certifies.
 
@@ -117,6 +119,15 @@ def Recording.initializationText (r : Recording) : String :=
       r.localDeclarations with
   | .ok text => text
   | .error _ => ""
+
+/--
+The imported initializers of the initialization section that `Clight.build`
+builds for `r`, or `none` when the build fails.
+-/
+def Recording.importedInitializers? (r : Recording) : Option (List String) :=
+  match Clight.build r.moduleName r.emitEnvironment r.localDeclarations with
+  | .ok sections => some sections.initialization.importedDeclarations
+  | .error _ => none
 
 /-- The Surface unit of the C file of `e`: the function section followed by the typed sections. -/
 def Evaluation.fileUnit (e : Evaluation) (cfg : Config) : Surface.TranslationUnit :=

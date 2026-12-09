@@ -10,15 +10,18 @@ import LeanCodegen.Simulation.Concrete.Heap.DecrementCall
 # Tests for the release premise of the counted `dec` step
 
 `LocatedEntryRelation.countedDecCallRecursive` (`Heap/DecrementCall.lean`) asks that every state of
-its fact be `DecrementKept x`: when the state binds `x` to a heap object at a final count, the
-object is a constructor whose object fields the source release keeps alive. The premise asks nothing
-of a state where the count is not final, and the object at the address of `x` is found by the source
+its fact be `DecrementReady x`: when the state binds `x` to a heap object at a final count, the
+object is a constructor whose object fields the source release keeps alive (`DecrementKept x`), or
+an object of single-threaded count 1 whose worklist is `ReleaseReady`. The premise asks nothing of a
+state where the count is not final, and the object at the address of `x` is found by the source
 release, not assumed. The first example is an instance at a concrete state: `entryState` of
 `LeanCodegenTest.Codegen.CountedHeader`, whose `y` names a constructor of single-threaded count 2,
 is `DecrementKept y`. The second shows that the fact `fun _ => True` of the counted route of
 `BodyModule.checkAt` is not `DecrementKept x`: at `cascadeState` a final `dec x` frees a field too.
-The last derives from `countedDecCallRecursive` a variant whose premise asks for an object at the
-address of `x` at every state of the fact.
+The third is the cascade case of `DecrementReady`: the parent of `State.parentChild`, whose release
+frees its child, is `DecrementReady` without being `DecrementKept`.
+The last derives the earlier statement of `countedDecCallRecursive`, whose premise asked for
+an object at the address of `x` at every state of the fact, from the restated theorem.
 -/
 
 namespace LeanCodegenTest.Codegen.CountedHeader
@@ -77,6 +80,43 @@ example : ¬ CompCert.V318.Concrete.Runtime.DecrementKept ⟨`x⟩ cascadeState 
     subst single
     simp at below
 
+/-- `x` names the parent of `State.parentChild` at address 0. -/
+def parentChildState : State := State.parentChild fun _ => some (.heap 0)
+
+/-- **The cascade case of `DecrementReady`.** At `parentChildState` the parent has the final
+count 1 and its worklist is `ReleaseReady` (`State.parentChild_releaseReady`), so the state is
+`DecrementReady x`, although the release frees the child, whose count 1 reaches zero. -/
+example : CompCert.V318.Concrete.Runtime.DecrementReady ⟨`x⟩ parentChildState := by
+  intro address object read lookup _
+  have xRead : parentChildState.read ⟨`x⟩ = some (.heap 0) := rfl
+  rw [xRead] at read
+  cases read
+  have parentLookup :
+      parentChildState.heap 0 =
+        some ⟨⟨.singleThreaded 1, 0, 1⟩, .constructor [.heap 1] [] []⟩ := rfl
+  rw [parentLookup] at lookup
+  cases lookup
+  exact .inr ⟨rfl, State.parentChild_releaseReady _⟩
+
+/-- `parentChildState` is not `DecrementKept x`: the only object field of the parent names the
+child, whose count 1 does not cover the field once the parent is released. -/
+example : ¬ CompCert.V318.Concrete.Runtime.DecrementKept ⟨`x⟩ parentChildState := by
+  intro kept
+  obtain ⟨fields, usizeFields, scalarBytes, payload, keptFields⟩ :=
+    kept (address := 0) (object := ⟨⟨.singleThreaded 1, 0, 1⟩, .constructor [.heap 1] [] []⟩)
+      rfl rfl .singleThreaded
+  cases payload
+  obtain ⟨object, lookup, kind⟩ := keptFields 1 (by simp)
+  have childLookup :
+      parentChildState.heap 1 = some ⟨⟨.singleThreaded 1, 0, 0⟩, .constructor [] [] []⟩ := rfl
+  rw [childLookup] at lookup
+  cases lookup
+  rcases kind with uncounted | ⟨references, single, below⟩
+  · simp at uncounted
+  · simp only [RefCount.singleThreaded.injEq] at single
+    subst single
+    simp at below
+
 end LeanCodegenTest.Codegen.CountedHeader
 
 namespace LeanCodegen.CompCert.V318.Concrete.Runtime
@@ -92,9 +132,9 @@ open LeanCodegen.EmitC.RuntimeRefinement
 open LeanCodegen.EmitC.SemanticBridge
 open LeanCodegen.EmitC.Simulation
 
-/-- A variant of `LocatedEntryRelation.countedDecCallRecursive` whose `live` asks for an object at
-the address of `x` at every state of `fact` and for the release premise at a final count follows
-from the theorem, whose `live` is `DecrementKept x` at every state
+/-- The earlier statement of `LocatedEntryRelation.countedDecCallRecursive`, whose `live`
+asks for an object at the address of `x` at every state of `fact` and for the release premise at a
+final count, follows from the restated theorem, whose `live` is `DecrementKept x` at every state
 of `fact` (the object is found by the source release). -/
 example
     {moduleName : Name}
@@ -169,7 +209,7 @@ example
       intro address object read lookup final
       obtain ⟨found, foundLookup, kept⟩ := live holds read
       obtain rfl := Option.some.inj (foundLookup.symm.trans lookup)
-      exact kept final)
+      exact .inl (kept final))
     transport nextRecursive
 
 end LeanCodegen.CompCert.V318.Concrete.Runtime

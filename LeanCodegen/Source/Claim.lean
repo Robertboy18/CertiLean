@@ -1065,19 +1065,50 @@ theorem clightSystem_steps_of_ends {program : CheckedProgram}
     obtain ⟨traces, memory, steps⟩ := ih
     exact ⟨trace :: traces, memory, .cons hstep steps⟩
 
+/-- **A call returns the Lean definition applied, from level 3 at any output relation that pins
+the result scalar (every program, one runtime interface).** Let `f.codegen.total` hold at
+`runtime` from the call inputs `fun a => (enc a).map scalarValue` to the outputs
+`clightValueOutputs program runtime Rep _`, where every value that `Rep` relates to a result `b`
+is the Clight value of the scalar `res b` (`value`). Then for every `a` the call on the scalars
+`enc a` returns the scalar `res (f a)` from every memory and every call continuation of `runtime`
+(`EndToEnd.ReturnsAtCalls`): the execution from that call halts (`Terminates`), so one of its
+executions ends (`StepSystem.Halts.ends`), at an outcome that `Rep` relates to `f a`
+(`PartialCorrect`), which is `scalarValue (res (f a))` by `value`, and that execution is the run
+(`clightSystem_steps_of_ends`). No `Returns` of the row is a premise, and `res` need not be
+injective: the tagged `Nat` results of `MemRep.nat` (`res n = .uint64 (taggedWord n)`,
+`MemRep.nat_value`) are injective only below `2 ^ 63`. `ReturnsAtCalls.of_totalCorrect` is the
+case `Rep b v := v = scalarValue (res b)`. -/
+theorem _root_.LeanCodegen.EndToEnd.ReturnsAtCalls.of_totalValue {A B : Type}
+    {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
+    {function : Clight.Function} {enc : A → List LeanCodegen.Runtime.Scalar}
+    {res : B → LeanCodegen.Runtime.Scalar} {Rep : B → Concrete.Value → Prop}
+    {distinguishes : ∀ b b' v, Rep b v → Rep b' v → b = b'} {f : A → B}
+    (value : ∀ b v, Rep b v → v = scalarValue (res b))
+    (total : TotalCorrect (clightSystem program runtime function)
+      (clightCallInputs program runtime fun a => (enc a).map scalarValue)
+      (clightValueOutputs program runtime Rep distinguishes) f) (a : A) :
+    ReturnsAtCalls program runtime function (enc a) (res (f a)) := by
+  intro initialMemory continuation call
+  let x : ClightCall program runtime := ⟨(enc a).map scalarValue, initialMemory, continuation⟩
+  have rep : (clightCallInputs program runtime fun a => (enc a).map scalarValue).Rep a x :=
+    ⟨rfl, call⟩
+  obtain ⟨v, ends⟩ := (total.terminates a x rep).ends
+  have same : v = scalarValue (res (f a)) := value _ _ (total.partialCorrect a x rep v ends)
+  subst same
+  exact clightSystem_steps_of_ends ends
+
 /-- **A call returns the Lean definition applied, from level 3 (every program, one runtime
 interface).** Let `f.codegen.total` hold at `runtime` in the form that certify states for scalar
 arguments and a scalar result (`TotalCorrect` over `clightSystem program runtime function` from
 the call inputs `fun a => (enc a).map scalarValue` to the outputs `fun b => scalarValue (res b)`).
 Then for every `a` the call on the scalars `enc a` returns the scalar `res (f a)` from every
-memory and every call continuation of `runtime` (`EndToEnd.ReturnsAtCalls`): the execution from
-that call halts (`Terminates`), so one of its executions ends (`StepSystem.Halts.ends`), at the
-outcome `scalarValue (res (f a))` (`PartialCorrect`), and that execution is the run
-(`clightSystem_steps_of_ends`). No `Returns` of the row is a premise. `runtime` is a parameter: a
-total at every runtime interface, at every `GeneratedRuntime base program dispatcherIds` or at
-`EndToEnd.dispatcher program` gives the conclusion there (`f.codegen.returnsAtCalls`). The total
-covers only call continuations (`clightCallInputs`); `ReturnsAt` at the same runtime interface
-follows (`ReturnsAt.of_atCalls`, EndToEnd/Runtime/ReturnsAt.lean). -/
+memory and every call continuation of `runtime` (`EndToEnd.ReturnsAtCalls`):
+`ReturnsAtCalls.of_totalValue` at `Rep b v := v = scalarValue (res b)`. No `Returns` of the row
+is a premise. `runtime` is a parameter: a total at every runtime interface, at every
+`GeneratedRuntime base program dispatcherIds` or at `EndToEnd.dispatcher program` gives the
+conclusion there (`f.codegen.returnsAtCalls`). The total covers only call continuations
+(`clightCallInputs`); `ReturnsAt` at the same runtime interface follows (`ReturnsAt.of_atCalls`,
+EndToEnd/Runtime/ReturnsAt.lean). -/
 theorem _root_.LeanCodegen.EndToEnd.ReturnsAtCalls.of_totalCorrect {A B : Type}
     {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
     {function : Clight.Function} {enc : A → List LeanCodegen.Runtime.Scalar}
@@ -1086,14 +1117,8 @@ theorem _root_.LeanCodegen.EndToEnd.ReturnsAtCalls.of_totalCorrect {A B : Type}
     (total : TotalCorrect (clightSystem program runtime function)
       (clightCallInputs program runtime fun a => (enc a).map scalarValue)
       (clightOutputs program runtime (fun b => scalarValue (res b)) inj) f) (a : A) :
-    ReturnsAtCalls program runtime function (enc a) (res (f a)) := by
-  intro initialMemory continuation call
-  let x : ClightCall program runtime := ⟨(enc a).map scalarValue, initialMemory, continuation⟩
-  have rep : (clightCallInputs program runtime fun a => (enc a).map scalarValue).Rep a x :=
-    ⟨rfl, call⟩
-  obtain ⟨v, ends⟩ := (total.terminates a x rep).ends
-  have same : v = scalarValue (res (f a)) := total.partialCorrect a x rep v ends
-  subst same
-  exact clightSystem_steps_of_ends ends
+    ReturnsAtCalls program runtime function (enc a) (res (f a)) :=
+  ReturnsAtCalls.of_totalValue (Rep := fun b v => v = scalarValue (res b))
+    (distinguishes := fun b b' _ h h' => inj b b' (h.symm.trans h')) (fun _ _ h => h) total a
 
 end LeanCodegen.Source.Claim

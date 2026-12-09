@@ -180,27 +180,6 @@ noncomputable def MainOccurrence.select
       lowering_eq := selectedLowered.2.1
       definitionMember := selectedLowered.2.2 }
 
-theorem MainOccurrence.identifier_eq_main
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certificate :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    (occurrence : MainOccurrence certificate) :
-    occurrence.identifier = main := by
-  have identifier_eq := occurrence.identifier_eq
-  rw [show
-      (EntryPointClight.mainDefinition certificate.entryPoint
-        context.target.charSignedness).name = "main" by rfl,
-    certificate.mainIdentifier_eq] at identifier_eq
-  exact Option.some.inj identifier_eq |>.symm
-
 theorem MainOccurrence.parameterCount
     {moduleName : Name}
     {declarationNames : Array Name}

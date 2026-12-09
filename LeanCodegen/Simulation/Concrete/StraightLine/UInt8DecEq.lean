@@ -58,6 +58,7 @@ theorem exists_of_prim
   generalize name_eq : ``UInt8.decEq = name at call
   cases call <;> first
     | exact absurd name_eq (by decide)
+    | exact absurd name_eq (Source.Model.IntOp.name_ne (by decide +kernel))
     | (rename_i named ne _
        subst name_eq named
        exact absurd (by decide +kernel) ne)

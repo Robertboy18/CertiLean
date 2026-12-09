@@ -7,21 +7,30 @@ import LeanCodegen.EndToEnd.Closing.Callee
 import LeanCodegen.Program.InitMem.Clight1
 
 /-!
-# The claim of a body that reads ground statics
+# The claim of a body that reads statics
 
-A body that reads a static `_closed_N` constant (`CalleeBodyReadyAt … pointers`, the `groundRead`
-case) loads the pointer global of the constant, so its call refines only in the caller worlds that
-place the static table (`GroundStatics.Placed`). This module states that claim and proves it for
-bodies certified at the function map of a list of header links (`Header.ExternLink`), whose `call`
-nodes call the linked functions of `lean.h`, and with no names when the list is empty:
+A body that reads an ordinary or static `_closed_N` constant (`CalleeBodyReadyAt … pointers`, the
+`groundRead` case) loads the global of the constant, so its call refines only in the caller worlds
+that place the static table. The global of a constant at IR type `object` or of a `_closed_N`
+static holds a pointer to a heap object; the global of a constant at IR type `tobject` holds
+either such a pointer or a boxed scalar `lean_box n`. This module states that claim and proves it
+for bodies certified at the function map of a list of header links (`Header.ExternLink`), whose
+`call` nodes call the linked functions of `lean.h`, and with no names when the list is empty:
 
-* `GroundCallRefines`: `CallRefines` over the primitives that read the table
-  (`Primitives.withGroundStatics`), for every caller world that places the table;
-* `Closing.Input.CalleeEntryReady.groundLinkedCallRefines`: the claim from a certificate at the
+* `StaticCallRefines`: `CallRefines` over the primitives whose reads of the table return the
+  source value of each name, a tagged scalar or a heap address
+  (`Primitives.withWarmCells StaticValues.stored`), for every caller world that places the table
+  (`StaticValues.Placed`: the global of each name holds the word related to its value);
+* `Closing.Input.CalleeEntryReady.staticLinkedCallRefines`: the claim from a certificate at the
   table and the function map of the links (`CalleeBodyReadyAt.framedLocatedRecursive`, with the
   calls of the linked functions refined by `Closing.Input.CalleeEntryReady.callsRefine_links`),
-  through the call at one caller world (`GeneratedCallee.callRun_at`);
-  `Closing.Input.CalleeEntryReady.groundCallRefines` is its instance with no link.
+  through the call at one caller world (`GeneratedCallee.callRun_at`), for every value of each
+  name; `Closing.Input.CalleeEntryReady.staticCallRefines` is its instance with no link;
+* `GroundCallRefines`: `StaticCallRefines` at heap values: `CallRefines` over the primitives that
+  read the table's addresses (`Primitives.withGroundStatics`), for every caller world that places
+  the table (`GroundStatics.Placed`); `groundCallRefines_iff` states the equivalence, and
+  `Closing.Input.CalleeEntryReady.groundLinkedCallRefines` and
+  `Closing.Input.CalleeEntryReady.groundCallRefines` are the instances.
 
 `GroundStatics.placed_avoids_initialMemory` places the table of an LP64 program in its initial
 memory, in a world that avoids the pointer globals. The last section states the claim at the
@@ -105,13 +114,117 @@ def GroundCallRefines (program : CheckedProgram) (statics : GroundStatics)
         GeneratedValueType result declaration.type
 
 /--
+The Clight function `function` of the checked program `program` refines the impure LCNF body
+`code` of the declaration `declaration` with its calls closed, over the statics `statics` with
+source values: as `GroundCallRefines`, in the model of the top-half primitives whose calls of the
+names of `statics` return their values (`Primitives.withWarmCells statics.stored`: no arguments,
+the state unchanged, a persistent value) and whose calls of `declaration` run its body, for every
+caller world in which the global of each entry holds a word related to the value of its name, a
+tagged scalar or a heap address (`StaticValues.Placed`). `GroundCallRefines` is its instance at
+the heap values of the addresses of a `GroundStatics` (`groundCallRefines_iff`).
+-/
+def StaticCallRefines (program : CheckedProgram) (statics : StaticValues)
+    (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure) : Prop :=
+  ∀ arguments state entryState result bodyState,
+    ParametersTyped declaration.params.toList arguments →
+    bindParams
+        (LeanCodegen.Runtime.model
+          ((Source.Model.prims.withWarmCells statics.stored).closeCalls [declaration]))
+        declaration.params.toList arguments (Source.Model.enter state) = some entryState →
+    Exec
+        (LeanCodegen.Runtime.model
+          ((Source.Model.prims.withWarmCells statics.stored).closeCalls [declaration]))
+        .empty entryState code (.returned result bodyState) →
+    ∀ (reserved : Block → Prop) (allocation : BlockAllocation) (memory : Memory.State)
+      (argumentValues : List Value) (caller : Clight.Function)
+      (callerLocals : ClightSemantics.LocalEnvironment (clightModel program (dispatcher program)))
+      (callerTemps : ClightSemantics.TempEnvironment (clightModel program (dispatcher program)))
+      (continuation : ClightSemantics.Continuation (clightModel program (dispatcher program)))
+      (temporary : Clight.Ident),
+      AllocationStateRelation dispatcherIds reserved allocation state memory →
+      (∀ block, reserved block → memory.validBlock block) →
+      statics.Placed program.input reserved allocation memory →
+      allocation.ArgumentsRelation arguments argumentValues →
+      ArgumentsCasted program (dispatcher program) memory (function.parameters.map Prod.snd)
+        argumentValues →
+      ∃ resultValue finalMemory finalAllocation traces,
+        ClightSemantics.Steps (clightModel program (dispatcher program))
+          (Clight1FunctionEntry program (dispatcher program))
+          (.calling (.internal function) argumentValues
+            (.call (some temporary) caller callerLocals callerTemps continuation) memory)
+          traces
+          (.executing caller .skip continuation callerLocals
+            (callerTemps.set temporary resultValue) finalMemory) ∧
+        allocation.Extends finalAllocation ∧
+        memory.PreservesReservedBlocks reserved finalMemory ∧
+        AllocationStateRelation dispatcherIds reserved finalAllocation
+          (Source.Model.leave state bodyState) finalMemory ∧
+        finalAllocation.ValueRelation result resultValue ∧
+        GeneratedValueType result declaration.type
+
+/-- The read of a ground static at the address `address` is the warm read of the stored value
+`.heap address`: both take no arguments, leave the state unchanged and return the address, at
+which the heap holds an uncounted object (`State.Persistent` of a heap value). -/
+theorem _root_.LeanCodegen.Runtime.Primitives.withGroundStatics_eq_withWarmCells
+    (primitives : LeanCodegen.Runtime.Primitives)
+    (statics : Name → Option LeanCodegen.Runtime.Address) :
+    primitives.withGroundStatics statics =
+      primitives.withWarmCells fun name => (statics name).map .heap := by
+  have reads : ∀ name arguments state state' result,
+      LeanCodegen.Runtime.GroundStaticRead statics name arguments state state' result ↔
+        LeanCodegen.Runtime.WarmCellRead (fun name => (statics name).map .heap) name arguments
+          state state' result := by
+    intro name arguments state state' result
+    constructor
+    · intro read
+      cases read with
+      | read static lookup uncounted =>
+          refine .read (by simp [static]) fun address equal => ?_
+          cases equal
+          exact ⟨_, lookup, uncounted⟩
+    · intro read
+      cases read with
+      | read stored persistent =>
+          obtain ⟨address, static, rfl⟩ := Option.map_eq_some_iff.mp stored
+          obtain ⟨object, lookup, uncounted⟩ := persistent address rfl
+          exact .read static lookup uncounted
+  simp only [LeanCodegen.Runtime.Primitives.withGroundStatics,
+    LeanCodegen.Runtime.Primitives.withWarmCells, Option.isSome_map]
+  congr
+  funext name arguments state state' result
+  split
+  · exact propext (reads name arguments state state' result)
+  · rfl
+
+/-- The stored values of the table of a `GroundStatics` with the heap values of its addresses are
+the heap values of its static addresses. -/
+theorem _root_.LeanCodegen.CompCert.V318.Concrete.Runtime.GroundStatics.values_stored
+    (statics : GroundStatics) :
+    statics.values.stored = fun name => (statics.staticAddress name).map .heap := by
+  funext name
+  unfold StaticValues.stored GroundStatics.staticAddress GroundStatics.values
+  split <;> rfl
+
+/-- `GroundCallRefines` is `StaticCallRefines` at the heap values of the addresses of the table
+(`GroundStatics.values`): the primitives are the same
+(`Primitives.withGroundStatics_eq_withWarmCells`), and so is the placement
+(`GroundStatics.placed_iff`). -/
+theorem groundCallRefines_iff {program : CheckedProgram} {statics : GroundStatics}
+    {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure} :
+    GroundCallRefines program statics function declaration code ↔
+      StaticCallRefines program statics.values function declaration code := by
+  unfold GroundCallRefines StaticCallRefines
+  rw [LeanCodegen.Runtime.Primitives.withGroundStatics_eq_withWarmCells,
+    ← GroundStatics.values_stored]
+  simp only [GroundStatics.placed_iff]
+
+/--
 A body certified over the primitives `primitives` is certified over the primitives
 `{ primitives with call := call }`, whose calls are those of `primitives` at every name outside
 `replaced` (`other`), when the context of the callee calls no name of `replaced` as a standard
 extern (`externs`): the two sets differ only in their calls, and the one premise of
 `CalleeBodyReadyWith` on the calls is that of `externCall`, at a name that the context calls as a
-standard extern. `CalleeBodyReadyAt.withGroundStatics` and `CalleeBodyReadyWith.withWarmCells`
-(Closing/Once.lean) are its two instances.
+standard extern. `CalleeBodyReadyWith.withWarmCells` is its instance.
 -/
 theorem _root_.LeanCodegen.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCall
     {moduleName : Name}
@@ -187,11 +300,11 @@ theorem _root_.LeanCodegen.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.wi
 
 /--
 A body certified over the primitives `primitives` is certified over the primitives that read the
-ground statics `statics` (`Primitives.withGroundStatics`), when the context of the callee calls no
-name with a static address as a standard extern (`externs`): an instance of
+warm cells with the stored values `stored` (`Primitives.withWarmCells`), when the context of the
+callee calls no name with a stored value as a standard extern (`externs`): an instance of
 `CalleeBodyReadyWith.withCall`.
 -/
-theorem _root_.LeanCodegen.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt.withGroundStatics
+theorem _root_.LeanCodegen.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withWarmCells
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -211,22 +324,23 @@ theorem _root_.LeanCodegen.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt.with
     {callee : GeneratedCallee program runtime}
     {counted : Bool}
     {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
     {code : Code .impure}
-    {statics : Name → Option LeanCodegen.Runtime.Address}
+    {stored : Name → Option LeanCodegen.Runtime.Value}
     (externs :
-      ∀ name info cName, (statics name).isSome = true →
+      ∀ name info cName, (stored name).isSome = true →
         Direct.requireFunction callee.directContext name = .ok info →
           info.callMode ≠ .standardExtern cName)
     (ready :
-      CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
-        counted pointers code) :
-    CalleeBodyReadyAt certified program runtime projectionIds P
-      (primitives.withGroundStatics statics) functions callee counted pointers code :=
-  ready.withCall (call := (primitives.withGroundStatics statics).call)
-    (fun name => (statics name).isSome)
-    (fun name other arguments state state' result step =>
-      (LeanCodegen.Runtime.Primitives.withGroundStatics_call_other
-        (by cases static : statics name <;> simp_all) arguments state state' result).mp step)
+      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells code) :
+    CalleeBodyReadyWith certified program runtime projectionIds P
+      (primitives.withWarmCells stored) functions callee counted pointers cells code :=
+  ready.withCall (call := (primitives.withWarmCells stored).call)
+    (fun name => (stored name).isSome)
+    (fun name other _ _ _ _ step =>
+      LeanCodegen.Runtime.Primitives.withWarmCells_call_other (primitives := primitives)
+        (cells := stored) (name := name) (by cases found : stored name <;> simp_all) ▸ step)
     externs
 
 namespace Closing.Input
@@ -262,28 +376,129 @@ theorem of_groundTableCheck {pointers : List (Name × Clight.Ident)}
     simp [mode] at this
 
 /--
-**The body of a declaration that reads ground statics and calls header-table functions refines
-under its closed calls (claim level 1 under the premise `GroundStatics.Placed` of the caller
-world).**
+**The body of a declaration that reads statics and calls header-table functions refines under its
+closed calls (claim level 1 under the premise `StaticValues.Placed` of the caller world).**
 
 For an input whose `CalleeEntryReady` holds, the facts `body` of its body (`CalleeBody`), a list
 `links` of extern names with Clight functions, each the function of the table body of its name
 over an injective naming, the table body of a narrow conversion `UInt8.toNat`, `UInt16.toNat` or
 `UInt32.toNat`, or the header's `lean_usize_to_nat` for `USize.toNat` and its alias `USize.toBitVec`,
 or the body of `lean_uint64_to_nat` for `UInt64.toNat` and its alias `UInt64.toBitVec`
-(`Header.ExternLink`), and a table `pointers` of ground statics that passes `groundTableCheck` and
+(`Header.ExternLink`), and a table `pointers` of statics that passes `groundTableCheck` and
 none of whose names is a name of `links` (`apart`), at the runtime
 `EndToEnd.dispatcher input.program`, if the body `input.code` is certified at the table over the
 generated callee `ready.callee body` of the declaration for the top-half primitives with the
 partial applications at the arities of the declaration and the function map of the lookup of
 `links` (`CalleeBodyReadyAt`, which `BodyModule.validate_sound` gives for a call table with the
-header targets of `links` and the statics `pointers`), then for every source address of the names
-of the table, the Clight function `input.function` refines the body over the table with those
-addresses (`GroundCallRefines`). The certificate holds over the primitives that read the table
-(`CalleeBodyReadyAt.withGroundStatics`); the body simulation is rooted at the caller's world,
-where the table is placed, and the closed calls refine over the lookup of `links`
-(`CalleeEntryReady.callsRefine_links`): a linked name has no static address, so its call is a call
-of the source model.
+header targets of `links` and the statics `pointers`), then for every source value of each name of
+the table, a tagged scalar or a heap address, the Clight function `input.function` refines the body
+over the table with those values (`StaticCallRefines`). The certificate holds over the primitives
+that read the table (`CalleeBodyReadyWith.withWarmCells`); the body simulation is rooted at the
+caller's world, where the table is placed, and the closed calls refine over the lookup of `links`
+(`CalleeEntryReady.callsRefine_links`): a linked name has no stored value, so its call is a call of
+the source model.
+-/
+theorem CalleeEntryReady.staticLinkedCallRefines (ready : input.CalleeEntryReady)
+    (body : input.CalleeBody) (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
+    {pointers : List (Name × Clight.Ident)}
+    (checked : input.groundTableCheck pointers = true)
+    (apart : (pointers.all fun entry => (links.lookup entry.1).isNone) = true)
+    (bodyReady :
+      CalleeBodyReadyAt input.programCertificate input.program (dispatcher input.program)
+        dispatcherIds [input.declaration]
+        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
+        (fun name => links.lookup name) (ready.callee body input.program (dispatcher input.program))
+        false pointers input.code)
+    (value : Name → SourceValue) :
+    StaticCallRefines input.program ⟨pointers, value⟩ input.function input.declaration
+      input.code := by
+  obtain ⟨own, externs⟩ := of_groundTableCheck checked
+  have staticReady := CalleeBodyReadyWith.withWarmCells
+    (stored := (StaticValues.mk pointers value).stored) (fun name info cName found => by
+      obtain ⟨identifier, member⟩ := StaticValues.exists_mem_of_stored found
+      exact externs _ member info cName) bodyReady
+  have refined := ready.callsRefine_links linked
+    (dispatcher input.program) dispatcherIds
+    (primitives := (Source.Model.prims.withPartialApply
+      (GlobalInfo.ofDecls [input.declaration])).withWarmCells
+        (StaticValues.mk pointers value).stored)
+    fun name arguments state finalState result isLinked call => by
+      have unplaced : (StaticValues.mk pointers value).stored name = none := by
+        cases found : (StaticValues.mk pointers value).stored name with
+        | none => rfl
+        | some _ =>
+          obtain ⟨identifier, member⟩ := StaticValues.exists_mem_of_stored
+            (show ((StaticValues.mk pointers value).stored name).isSome = true by rw [found]; rfl)
+          have unlinked := List.all_eq_true.mp apart _ member
+          rw [Option.isNone_iff_eq_none] at unlinked
+          rw [unlinked] at isLinked
+          cases isLinked
+      rw [LeanCodegen.Runtime.Primitives.withWarmCells_call_other unplaced] at call
+      exact call
+  intro arguments state entryState result bodyState typed bound execution reserved allocation
+    memory argumentValues caller callerLocals callerTemps continuation temporary relation
+    reservedValid placed related casted
+  exact (ready.callee body input.program (dispatcher input.program)).callRun_at
+    (invariant := fun _ => True) caller callerLocals callerTemps continuation temporary
+    (fun _ _ rootAllocation extension =>
+      (CalleeBodyReadyAt.framedLocatedRecursive (staticValue := value) rfl rfl
+        (fun _ _ _ _ _ call => call)
+        refined staticReady
+        (ready.callee body input.program (dispatcher input.program)).returnTypesReady
+        (placed.transport extension (Memory.State.PreservesReservedBlocks.refl _ _))
+        fun entry member _ _ _ _ call => by
+          obtain ⟨name, identifier⟩ := entry
+          rcases Source.closedCall_cases call with prim | ⟨d, dMember, named, -⟩
+          · exact LeanCodegen.Runtime.Primitives.withWarmCells_call_eq
+              (StaticValues.stored_of_mem member) prim
+          · rw [List.mem_singleton] at dMember
+            subst dMember
+            exact absurd named.symm (own _ member)).on _)
+    bound
+    (SourceStateTyped.of_bindParams
+      (ready.callee body input.program (dispatcher input.program)).parameterTypes typed
+      (SourceStateTyped.enter _ state) bound)
+    trivial execution relation reservedValid related casted
+
+/--
+**The body of a declaration that reads statics refines under its closed calls (claim level 1 under
+the premise `StaticValues.Placed` of the caller world).**
+
+`CalleeEntryReady.staticLinkedCallRefines` with no link: for an input whose `CalleeEntryReady`
+holds, the facts `body` of its body (`CalleeBody`) and a table `pointers` of statics that passes
+`groundTableCheck`, at the runtime `EndToEnd.dispatcher input.program`, if the body `input.code` is
+certified at the table over the generated callee `ready.callee body` of the declaration for the
+top-half primitives with the partial applications at the arities of the declaration and the
+function map with no names (`CalleeBodyReadyAt`, which `BodyModule.validate_sound` gives for a
+call table with no target and the statics `pointers`), then for every source value of each name of
+the table, a tagged scalar or a heap address, the Clight function `input.function` refines the body
+over the table with those values (`StaticCallRefines`).
+-/
+theorem CalleeEntryReady.staticCallRefines (ready : input.CalleeEntryReady)
+    (body : input.CalleeBody) {pointers : List (Name × Clight.Ident)}
+    (checked : input.groundTableCheck pointers = true)
+    (bodyReady :
+      CalleeBodyReadyAt input.programCertificate input.program (dispatcher input.program)
+        dispatcherIds [input.declaration]
+        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
+        (fun _ => none) (ready.callee body input.program (dispatcher input.program)) false
+        pointers input.code)
+    (value : Name → SourceValue) :
+    StaticCallRefines input.program ⟨pointers, value⟩ input.function input.declaration
+      input.code :=
+  ready.staticLinkedCallRefines body [] (Header.externLinks_of_headerLinks Header.headerLinks_nil)
+    checked (List.all_eq_true.mpr fun _ _ => rfl) bodyReady value
+
+/--
+**The body of a declaration that reads ground statics and calls header-table functions refines
+under its closed calls (claim level 1 under the premise `GroundStatics.Placed` of the caller
+world).**
+
+`CalleeEntryReady.staticLinkedCallRefines` at the heap values of the addresses
+(`groundCallRefines_iff`): under the premises of that theorem, for every source address of the
+names of the table, the Clight function `input.function` refines the body over the table with those
+addresses (`GroundCallRefines`).
 -/
 theorem CalleeEntryReady.groundLinkedCallRefines (ready : input.CalleeEntryReady)
     (body : input.CalleeBody) (links : List (Name × Clight.Function))
@@ -299,72 +514,18 @@ theorem CalleeEntryReady.groundLinkedCallRefines (ready : input.CalleeEntryReady
         false pointers input.code)
     (address : Name → SourceAddress) :
     GroundCallRefines input.program ⟨pointers, address⟩ input.function input.declaration
-      input.code := by
-  obtain ⟨own, externs⟩ := of_groundTableCheck checked
-  have groundReady := bodyReady.withGroundStatics
-    (statics := (GroundStatics.mk pointers address).staticAddress) fun name info cName static =>
-      by
-        obtain ⟨entry, member, rfl⟩ : ∃ entry ∈ pointers, entry.1 = name := by
-          simpa [GroundStatics.staticAddress] using static
-        exact externs entry member info cName
-  have refined := ready.callsRefine_links linked
-    (dispatcher input.program) dispatcherIds
-    (primitives := (Source.Model.prims.withPartialApply
-      (GlobalInfo.ofDecls [input.declaration])).withGroundStatics
-        (GroundStatics.mk pointers address).staticAddress)
-    fun name arguments state finalState result isLinked call => by
-      have unplaced : (GroundStatics.mk pointers address).staticAddress name = none := by
-        cases found : (GroundStatics.mk pointers address).staticAddress name with
-        | none => rfl
-        | some _ =>
-          obtain ⟨entry, member, rfl⟩ : ∃ entry ∈ pointers, entry.1 = name := by
-            simpa [GroundStatics.staticAddress] using
-              (show ((GroundStatics.mk pointers address).staticAddress name).isSome = true by
-                rw [found]; rfl)
-          have unlinked := List.all_eq_true.mp apart entry member
-          rw [Option.isNone_iff_eq_none] at unlinked
-          rw [unlinked] at isLinked
-          cases isLinked
-      exact (LeanCodegen.Runtime.Primitives.withGroundStatics_call_other unplaced arguments state
-        finalState result).mp call
-  intro arguments state entryState result bodyState typed bound execution reserved allocation
-    memory argumentValues caller callerLocals callerTemps continuation temporary relation
-    reservedValid placed related casted
-  exact (ready.callee body input.program (dispatcher input.program)).callRun_at
-    (invariant := fun _ => True) caller callerLocals callerTemps continuation temporary
-    (fun _ _ rootAllocation extension =>
-      (groundReady.framedLocatedRecursive (address := address) rfl rfl
-        (fun _ _ _ _ _ call => call)
-        refined
-        (ready.callee body input.program (dispatcher input.program)).returnTypesReady
-        (placed.transport extension (Memory.State.PreservesReservedBlocks.refl _ _))
-        fun entry member _ _ _ _ call => by
-          rcases Source.closedCall_cases call with prim | ⟨d, dMember, named, -⟩
-          · obtain ⟨-, rfl, rfl, -⟩ := GroundStatics.withGroundStatics_call
-              (statics := ⟨pointers, address⟩) member prim
-            exact ⟨rfl, rfl⟩
-          · rw [List.mem_singleton] at dMember
-            subst dMember
-            exact absurd named.symm (own entry member)).on _)
-    bound
-    (SourceStateTyped.of_bindParams
-      (ready.callee body input.program (dispatcher input.program)).parameterTypes typed
-      (SourceStateTyped.enter _ state) bound)
-    trivial execution relation reservedValid related casted
+      input.code :=
+  groundCallRefines_iff.mpr
+    (ready.staticLinkedCallRefines body links linked checked apart bodyReady _)
 
 /--
 **The body of a declaration that reads ground statics refines under its closed calls (claim level
 1 under the premise `GroundStatics.Placed` of the caller world).**
 
-`CalleeEntryReady.groundLinkedCallRefines` with no link: for an input whose `CalleeEntryReady`
-holds, the facts `body` of its body (`CalleeBody`) and a table `pointers` of ground statics that
-passes `groundTableCheck`, at the runtime `EndToEnd.dispatcher input.program`, if the body
-`input.code` is certified at the table over the generated callee `ready.callee body` of the
-declaration for the top-half primitives with the partial applications at the arities of the
-declaration and the function map with no names (`CalleeBodyReadyAt`, which
-`BodyModule.validate_sound` gives for a call table with no target and the statics `pointers`),
-then for every source address of the names of the table, the Clight function `input.function`
-refines the body over the table with those addresses (`GroundCallRefines`).
+`CalleeEntryReady.staticCallRefines` at the heap values of the addresses
+(`groundCallRefines_iff`): under the premises of that theorem, for every source address of the
+names of the table, the Clight function `input.function` refines the body over the table with those
+addresses (`GroundCallRefines`).
 -/
 theorem CalleeEntryReady.groundCallRefines (ready : input.CalleeEntryReady)
     (body : input.CalleeBody) {pointers : List (Name × Clight.Ident)}
@@ -378,9 +539,7 @@ theorem CalleeEntryReady.groundCallRefines (ready : input.CalleeEntryReady)
     (address : Name → SourceAddress) :
     GroundCallRefines input.program ⟨pointers, address⟩ input.function input.declaration
       input.code :=
-  ready.groundLinkedCallRefines body [] (Header.externLinks_of_headerLinks Header.headerLinks_nil)
-    checked
-    (List.all_eq_true.mpr fun _ _ => rfl) bodyReady address
+  groundCallRefines_iff.mpr (ready.staticCallRefines body checked bodyReady _)
 
 end Closing.Input
 

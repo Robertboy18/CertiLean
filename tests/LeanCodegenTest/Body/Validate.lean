@@ -35,7 +35,7 @@ missing profile fact or call target leaves the nodes that need it as the open go
 Extern calls (`ExternGuard`): `BodyProfile.dispatcher` and `BodyProfile.header`, the
 profiles of the top-half primitives, whose call step is the relation of the modeled externs
 `Source.Model.Prim`, have the extern steps, and under every profile `CallTarget.checkExtern` is
-`false` for the externs `UInt32.toFloat` and `Nat.add`, which have no row of the header table.
+`false` for the externs `UInt32.toFloat` and `Nat.mul`, which have no row of the header table.
 -/
 
 open Lean Lean.Compiler.LCNF
@@ -377,7 +377,7 @@ The call step of `Source.Model.prims` is the relation of the modeled externs
 steps (`externCalls`). Under every profile, `CallTarget.checkExtern`, the check of every extern
 call, is `false` for an extern without a row of the header table that is not a `Nat`
 comparison of the contract registry (`CallResultType.contractNames`)
-(`CallTarget.checkExtern_eq_false`): `UInt32.toFloat` and `Nat.add`.
+(`CallTarget.checkExtern_eq_false`): `UInt32.toFloat` and `Nat.mul`.
 -/
 
 /-- `BodyProfile.dispatcher` has the extern steps, for every program and table of arities. -/
@@ -414,16 +414,17 @@ theorem dispatcher_checkExtern_toFloat (program : CheckedProgram) (globals : Glo
   CallTarget.checkExtern_eq_false _ target directContext arguments resultSurfaceType info cName
     (CallResultType.checkExtern_eq_false_of_rowOf? type rfl (by decide +kernel))
 
-/-- Under `BodyProfile.dispatcher`, the extern call check of `Nat.add`, which has no row of the
-header table, is `false` for every call target, emitter context, module, arguments, types,
-function information and C name. -/
-theorem dispatcher_checkExtern_natAdd (program : CheckedProgram) (globals : GlobalInfo)
+/-- Under `BodyProfile.dispatcher`, the extern call check of `Nat.mul`, which has no row of the
+header table and is no extern with a `Nat` object result that the check types
+(`CallResultType.natObjectNames`, which has `Nat.add` and `Nat.sub`), is `false` for every call
+target, emitter context, module, arguments, types, function information and C name. -/
+theorem dispatcher_checkExtern_natMul (program : CheckedProgram) (globals : GlobalInfo)
     {functions : Name → Option Clight.Function} (target : CallTarget program functions)
     (directContext : Direct.Context) (P : List (Decl .impure))
     (arguments : Array (Arg .impure)) (type : Expr) (resultSurfaceType : Surface.CType)
     (info : Direct.FunctionInfo) (cName : String) :
     CallTarget.checkExtern (BodyProfile.dispatcher program globals) target directContext P
-      ``Nat.add arguments type resultSurfaceType info cName = false :=
+      ``Nat.mul arguments type resultSurfaceType info cName = false :=
   CallTarget.checkExtern_eq_false _ target directContext arguments resultSurfaceType info cName
     (CallResultType.checkExtern_eq_false_of_rowOf? type rfl (by decide +kernel))
 

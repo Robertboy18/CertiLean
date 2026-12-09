@@ -28,9 +28,13 @@ premise for each program, as in CompCert's own theorem; the initial-state check 
 arguments of the entry (`initialCheck_callEntry`), so one kernel check of it covers every argument.
 At a `UInt64` or `USize` result, whose Clight return type is `long`, `CertiLean.computes_uint64` and
 `CertiLean.computes_usize` conclude `Terminates E0 (Translate.int32 (f a).toUInt32)`: the entry returns an
-`int`, so the assembly returns the low 32 bits of the Lean definition. All four are corollaries of
-`CertiLean.computesAt`, whose return-type test (`Computes.isInt`, `Computes.isLong`) is part of its Boolean
-check, and that is `CertiLean.behaves_of_returns`, which takes one `Returns` of the call.
+`int`, so the assembly returns the low 32 bits of the Lean definition. At a `Nat` result, a
+`lean_object *` (a Clight pointer) holding the tagged word `taggedWord n = 2 * n + 1` of a small natural
+number, `CertiLean.computes_nat` concludes `Terminates E0 (Translate.int32 (taggedWord (f a)).toUInt32)`:
+the low 32 bits of the tagged word, which determine `f a` modulo `2 ^ 31`, not `f a` itself. All five are
+corollaries of `CertiLean.computesAt`, whose return-type test (`Computes.isInt`, `Computes.isLong`,
+`Computes.isWide`) is part of its Boolean check, and that is `CertiLean.behaves_of_returns`, which takes
+one `Returns` of the call.
 
 `CertiLean.computesEvery` (CertiLean/Every.lean) is `computesAt` at every argument, from the checks at one
 argument. It is stated for every pipeline input `input`, every Lean function `f` with an integer result row
@@ -73,11 +77,13 @@ references an undefined global. `Declarations.initializers` gives, for every rec
 declarations that Lean's C emitter writes for them (one `uint8_t` argument, the result `lean_object *`),
 lowered as LeanCodegen lowers its runtime headers.
 
-All the premises of `computes`, `computes_uint32`, `computes_uint64` or `computes_usize` hold together at
-twenty-five examples (twenty-five examples, not a family), each by one call of the command `computes_witness`
+All the premises of `computes`, `computes_uint32`, `computes_uint64`, `computes_usize` or `computes_nat` hold
+together at thirty-two examples (thirty-two examples, not a family), each by one call of the command
+`computes_witness`
 (`Entry`) at a certified function. The statement of each is fixed by the call: the command computes the
 result scalar and the word from the call and its type alone, by one table (LeanCodegen's
-`LeanScalar.ofType?` and `LeanScalar.encode`), and takes the first of `f.codegen.returnsValue` and
+`LeanScalar.ofType?` and `LeanScalar.encode`; at a type with one value, LeanCodegen's
+`singleValued?`, the tagged word `lean_box(0)`), and takes the first of `f.codegen.returnsValue` and
 `f.codegen.returns` whose result at the arguments is that scalar, independently of the route that
 certified the function; at a call without arguments the argument is `a := ()`. Nine are functions of LeanCodegen's examples that `certify_codegen`
 certifies: with a `UInt32` result, `Examples.answer 3` and `Examples.identity 7` (`Witness.Computes`),
@@ -88,6 +94,17 @@ certified by `certify_codegen` in the witness modules: with a `UInt8`, `UInt16`,
 `Char` result, `pickByte true 7 9`, `lastShort 1 300`, `isWarm .red`, `nextShade .blue` and
 `pickChar false 'a' 'b'` (`Witness.ComputesRows`); on the call route, from `f.codegen.returns`, `addPair 2 3`
 and `addLong 2000000000`, whose `UInt64` value `5000000000` is at least `2 ^ 32` (`Witness.ComputesCalls`).
+Four more, with a `Nat` result, are defined and certified by `certify_codegen` in `Witness.ComputesNat`,
+from `f.codegen.returnsValue`: the constants `fortyTwo` and `large` (`3000000000`, above `2 ^ 31`),
+`fiveOf 7` and `rankOf false`. The entry returns an `int`, so their exit word is the low 32 bits of the
+tagged word `2 * n + 1` of the result `n`, which determines `n` modulo `2 ^ 31` only (`large_word`: the
+word of `large` is `1705032705`).
+Three more, with a result type with one value, are defined and certified by `certify_codegen` in
+`Witness.ComputesSingle`: `unitOf 7`, the constant `unitConst` and `tokenOf true`, from
+`f.codegen.returnsValue` with the result scalar `lean_box(0)`; their exit word is `1`, the same at every
+value of such a type, so `computes` says only that the call returns. The type alone does not fix the
+representation (`Unit × Token` has one value but is a constructor object with two fields): the
+command refuses `pairOf 3`, which has no return theorem.
 Nine are functions of Lean's core and standard library, certified by `certify_imported` (`Certify`):
 `Bool.xor true false` and `Ordering.isEq .eq` (`Witness.CoreBool`), `Char.isUpper 'A'`, `Char.toUpper 'a'`,
 `Char.isAlpha 'z'` and the constant `Char.instInhabited` of `Inhabited Char`, without arguments
@@ -96,8 +113,9 @@ Nine are functions of Lean's core and standard library, certified by `certify_im
 Each `computes` theorem there states `Terminates E0 (Translate.int32 w)` with `w` the Lean definition
 applied, unreduced, through the cast of its row: `f a` at `UInt32`, `(f a).val` at `Char`,
 `(f a).toUInt32` at `UInt8`, `UInt16`, `UInt64` and `USize`, `(f a).toUInt8.toUInt32` at `Bool` and
-`(f a).ctorIdx.toUInt8.toUInt32` at byte-represented enumerations, and that of the field at a structure
-with one such field (`default.val` at `Char.instInhabited`). In each of the twenty-five namespaces the
+`(f a).ctorIdx.toUInt8.toUInt32` at byte-represented enumerations, `(taggedWord (f a)).toUInt32` at `Nat`,
+and that of the field at a structure with one such field (`default.val` at `Char.instInhabited`). In each
+of the twenty-nine namespaces the
 command also adds `every`, `computesEvery` at the same return theorem, row and checks: for every argument
 `x₁ … xₖ`, the entry program at the scalar arguments of the return theorem at them translates to some `q`,
 and every assembly program compiled from `q` has, at every external-call model, exactly the behaviours
@@ -115,20 +133,59 @@ and 23 of their `.default` definitions), and three boundary cases: `computes` ho
 (65 instances in `Witness.Corpus`, two of them at `private` functions of `Std.Time`, 7 earlier ones)
 and at all 61 constants (60 instances in `Witness.Corpus.ConstInit`, `ConstUri`, `ConstMeta`,
 `ConstPrelude`, `ConstIO`, `ConstHttp` and `ConstTime1` to `ConstTime4`, `Char.instInhabited` in
-`Witness.CoreChar`). `certify_imported` rejects one boundary case (`hash64`, which calls the opaque
+`Witness.CoreChar`). It also declares the 64 functions and constants of `Init` and `Std` that
+LeanCodegen certifies at level 3 with a `Nat` result in its scope `tagged Nat < 2^63` and scalar
+arguments or none (source `level3-nat`): `Bool.toNat`, `Char.toNat`, `Std.Time.Weekday.toNat`, the
+private `ByteArray.utf8DecodeChar?.FirstByte.utf8ByteSize`, the `ctorIdx` of 41 enumerations (two of
+them private) and 19 constants. `computes` holds at 63 of these 64 (`Witness.Corpus.NatInit1` to
+`NatInit3`, `NatStd1` to `NatStd3`, `NatTime1` to `NatTime4` and `NatConst1` to `NatConst4`), at the
+word of the row `nat`: the low 32 bits of the tagged word `2 * n + 1`, which determine `n` modulo
+`2 ^ 31` only. Not at `Char.toNat`: `certify_imported Char.toNat` adds no return theorem, so
+`computes_witness` rejects it before any kernel check. It also declares the 52 constants of `Init`
+and `Std` that LeanCodegen certifies at level 3 with a result type with one value, whose code returns
+`lean_box(0)` (source `level3-single`): 29 syntax categories `Lean.Parser.Category.*`, 17 instances
+`instReprAtom*`, `Unit.unit`, `Std.WP.EStackEnd.mk`, 2 `Inhabited` instances and 2 definitions named
+`default`. `computes` holds at all 52 (`Witness.Corpus.SingleCat1` to `SingleCat5`, `SingleRepr1` to
+`SingleRepr3` and `SingleOther`), at the word of the row `single`, `1`, the same at every value of
+such a type, so it says only that the call returns. With these the list declares every one of the
+249 functions and constants of `Init` and `Std` that LeanCodegen certifies at level 3. The 57 rows whose arguments are one value
+of an enumeration other than `Bool` (whose argument `true` is its last constructor), 40 `ctorIdx`
+among them, have a second instance, `<N>.last`, at the last constructor of that enumeration, but
+`Ordering.isEq`, whose instance in `Witness.CoreBool` is written by hand; `computes` holds at all 56.
+`certify_imported` rejects one boundary case (`hash64`, which calls the opaque
 extern `mixHash`) and `computes_witness` the other two (an `Option Char` result and a boxed
 `Option UInt32` argument). The corpus does not cover all of `Init` or `Std`: not functions with object
-arguments or results, nor constants with object values. These counts are at Lean 4.35, the toolchain of
-the package, where the list declares 72 functions and 61 constants. Lean 4.36 has no
+arguments, nor functions or constants with an object result other than a tagged `Nat` or the `lean_box(0)` of
+a type with one value. These counts are at Lean 4.35, the toolchain of
+the package, where the list declares 117 functions and 132 constants (72 and 61 with a scalar
+result, 45 and 19 with a `Nat` result, 52 constants with a result type with one value) and the three
+boundary cases, 252 rows. Lean 4.36 has no
 `ByteArray.utf8DecodeChar?.isInvalidContinuationByte`: the list marks it absent at 4.36 (its column
 `absent`), its module `Witness.Corpus.Decode4` is left out there (`scripts/corpus.py excluded 4.36`
 prints the modules to leave out; a row absent at 4.35, the toolchain of the package, is refused),
-and at Lean 4.36 the list declares 71 functions and the same 61 constants and, with the same
-phases, `computes` holds there at all 71 functions and all 61 constants (`scripts/corpus.md`
-gives the counts per version). The generator records the outcomes of its commands at both versions
-(`scripts/corpus.py --lean 4.36`) and compares them: where only the count of the `#assert_axioms`
-report of `certify_imported` differs, the module drops the infos of that command and fails on any
-error or warning; any other difference is refused.
+and at Lean 4.36 the list declares the other 251 rows. Lean 4.36 implements `T.ctorIdx` of every
+enumeration by `T.ctorIdx._impl`, a call of `getObjTagNat` (`implemented_by`), so `record_imported`
+finds no compiled code of `T.ctorIdx` there and `certify_imported` rejects the 41 `ctorIdx` rows: the
+list marks them rejected at 4.36 (its column `rejected`; a rejection at the toolchain is refused),
+they count as rejections there, and `scripts/corpus.py excluded 4.36` prints their eight modules. At
+Lean 4.36 the evidence is the build of the package there, with every other corpus module kept there
+(each module fails to build if one of its witnesses fails): `computes` holds there at all 71
+functions and all 61 constants with a scalar result and at 22 of the 23 rows with a `Nat` result
+that are not `ctorIdx` (not at `Char.toNat`, rejected there with the same message) and at all 52 with a result type with
+one value, and the second
+instance `.last` at the 16 of the 56 that are not `ctorIdx`. `scripts/corpus.md` counts a generated
+row at a version only from the outcome of its witness recorded at that version (`scripts/corpus.py
+read --lean 4.36` of a one-module check: here the `lake build` of each module kept there) and reports
+a row with no such outcome as pending there, and a row in no module kept there as `untested`, with its
+phase at 4.35 in its reason (no row of the current list); it counts the 8 `existing` rows, whose instances are in hand-written modules of
+`Witness`, from the build of the package at each version. The generator records the
+outcomes of its commands at both versions (`scripts/corpus.py --lean 4.36`) and compares those of
+`certify_imported` and of the probe: where only the count of the `#assert_axioms` report of
+`certify_imported` differs, the module drops the infos of that command and fails on any error or
+warning; any other difference of these outcomes is refused, as is a `computes_witness` rejected at
+a later version with another or no outcome at the toolchain, or accepted at a later version and
+rejected at the toolchain (`scripts/corpus_test.py` tests both directions and the phases at the
+other version).
 The names of the generated modules follow the groups and limits of the declared list (the group
 `Decode` gives `Witness.Corpus.Decode1` to `Decode7`) and may change when the list changes; they are
 not an import interface: import the modules that `scripts/corpus.py` prints for the current list.
@@ -243,30 +300,46 @@ IEEE.ToInt.
 | Hypotheses | `ClightAgrees` (H1) and the structure `Hypotheses`, the Clight part of `headline` |
 | Answer | two premises of `headline` and H1 witnessed at `int main(void) { return 42; }`; not a complete instance |
 | Declarations | for every program: `extend` appends definitions, `freshCheck` decides that their names are new, `initializers` declares the imported module initializers of a recording; appending fresh definitions is an identity step relocation (`relocation`), and an entry whose check passes runs in the extended program (`runs_of_returns`, from the return of its function; `runs` and `runsCalls` at the two entry checks, `EntryCheck.check_sound` and `EntryCheck.Calls.check_sound` at `extra := []`) |
-| Computes | for every pipeline input: `behaves_of_returns` (an entry whose call returns `result` compiles to assembly that returns its word), `computesAt` (the assembly returns the word of the Lean definition applied, from `f.codegen.returnsValue`), its rows `computes` (results of at most 32 bits: `UInt8`, `UInt16`, `UInt32`, `Bool`, enumerations), `computes_uint32` (`UInt32`, `Char`), `computes_uint64` and `computes_usize`, the Boolean checks `Computes.checkAt` and `Computes.check` with their soundness `Computes.of_checkAt` and `Computes.of_check`, the word facts at every `int` and `long` return type (`Computes.wordCheck_of_isInt`, `Computes.wordCheck_of_isLong`); for every program input, the initial-state check of an entry program does not depend on the arguments of its call (`initialCheck_entry`, `initialCheck_callEntry`) |
+| Computes | for every pipeline input: `behaves_of_returns` (an entry whose call returns `result` compiles to assembly that returns its word), `computesAt` (the assembly returns the word of the Lean definition applied, from `f.codegen.returnsValue`), its rows `computes` (results of at most 32 bits: `UInt8`, `UInt16`, `UInt32`, `Bool`, enumerations), `computes_uint32` (`UInt32`, `Char`), `computes_uint64` and `computes_usize`, `computes_nat` (`Nat`, the low 32 bits of its tagged word), the Boolean checks `Computes.checkAt` and `Computes.check` with their soundness `Computes.of_checkAt` and `Computes.of_check`, the word facts at every return type of its test (`Computes.wordCheck_of_isInt` at `int`, `Computes.wordCheck_of_isLong` at `long`, `Computes.wordCheck_of_isWide` at `long` or a pointer); for every program input, the initial-state check of an entry program does not depend on the arguments of its call (`initialCheck_entry`, `initialCheck_callEntry`) |
 | Every | for every pipeline input, Lean function with an integer result row and argument: `computesEvery`, `computesAt` at every argument from the checks at one argument (`Computes.checkAt_congr`, `Computes.translates`); the compile equation remains a premise at each argument |
 | Headline | `behaves_of_runs` (a checked program that runs to `w` compiles to assembly that returns `w`), and its corollaries `headline` and `headlineCalls` at the two entry checks: H1 discharged (from `Lockstep.hypotheses`); the checks, the program identity, the translation and the successful compilation remain premises |
 | Eval | tools for any concrete program: `Lean.ToExpr` for CompCert4Lean's Clight, LTL and x86 programs; `def_eval n : T := e`, which adds the definition `n` of the closed term of the value of `e`, computed by compiled code, with no equation; `#kernel_variant f`, which adds a copy `f.kernel` of `f` whose well-founded recursions the kernel unfolds (through `Kernel.gen`, the padding of the patch's `accGen` for Lean's `WellFounded`) and the theorem `f.kernel_eq : f = f.kernel` |
 | Oracles | for every program and configuration: the RTL program before register allocation (`rtl`), tables of the answers of the allocation and enumeration oracles (`allocations`, `orders`) and the oracles that look them up (`allocation`, `enumeration`); the kernel variants of `tunnel_program` and `transf_clight_program` |
 | Compiled | one example, not a complete instance: for `int main(void) { return 42; }` with the 19 runtime helpers of CompCert's C frontend, `Translate.program` gives `q` (`translate`), and CompCert4Lean compiles `q` to `tp` (`compile`, checked by the kernel), with the oracles of `Oracles` |
 | Names | for any command: `resolveConst`, the constant that an identifier names (the global constant of ordinary resolution, with its errors, an ambiguity among them; only when ordinary resolution has no candidate, the `private` declaration of the one imported module that declares the name, `privateConst?`, with an error naming the modules when several do), which `certify_imported` and `computes_witness` certify; `privateConst?` is also the lookup of `private%`; `freeze ns es`, `given% i` and `given% i at x₁ … xₖ`: terms elaborated where a command is written, recorded for the commands it adds in the namespace `ns` and used there as elaborated (with their implicit and instance arguments), or with the head applied at new explicit arguments; `computes_witness` freezes its call, entry, temporary and the explicit arguments of the call this way before it opens its namespace, and `entry_witness` the terms it is given, so that no binder, declaration, scoped instance or notation of that namespace changes them |
-| Entry | for every entry certificate: the pipeline input computed by computable definitions (`target`), its Clight and assembly programs (`clight`, `assembly`); the command `entry_witness`, which adds every premise of `headline` (or, with `type`, `check` and `headline` given, of `headlineCalls`) at one certificate, each checked by the kernel, and the headline there; the command `computes_witness`, which adds every premise of the row of the result of a certified function (`computes`, `computes_uint32`, `computes_uint64` or `computes_usize`, read from the result scalar; `(row := r)` checks it) at one argument, from `f.codegen.input` and the first of `f.codegen.returnsValue` and `f.codegen.returns` whose result at the arguments is the result scalar of the call (independently of the route), and `computes` there, its statement fixed by the call and its type (`word%`, LeanCodegen's `LeanScalar`), and `every`, `computesEvery` at the same theorems at every argument; CompCert4Lean's switch oracle equals a variant that the kernel evaluates (`normalizeSwitch_eq`, `selection_eq`, for every table) |
+| Entry | for every entry certificate: the pipeline input computed by computable definitions (`target`), its Clight and assembly programs (`clight`, `assembly`); the command `entry_witness`, which adds every premise of `headline` (or, with `type`, `check` and `headline` given, of `headlineCalls`) at one certificate, each checked by the kernel, and the headline there; the command `computes_witness`, which adds every premise of the row of the result of a certified function (`computes`, `computes_uint32`, `computes_uint64`, `computes_usize` or `computes_nat`, read from the result scalar or, at a `Nat` result, from the type; `(row := r)` checks it) at one argument, from `f.codegen.input` and the first of `f.codegen.returnsValue` and `f.codegen.returns` whose result at the arguments is the result scalar of the call (independently of the route), and `computes` there, its statement fixed by the call and its type (`word%`, LeanCodegen's `LeanScalar`), and `every`, `computesEvery` at the same theorems at every argument; CompCert4Lean's switch oracle equals a variant that the kernel evaluates (`normalizeSwitch_eq`, `selection_eq`, for every table) |
 | Witness | one example, a complete instance: every premise of `headline` at the checked entry of `Examples.answer` with its imported initializers declared (`checked`, `fresh`, `entryProgram`, `initial`, `translated`, `compiled`, all checked by the kernel), and `behaves`, `headline` there, by `entry_witness` |
 | Record | the command `record_imported f …`, which adds `f.codegen.record`, the recording that `record_codegen f …` adds at the end of the module of `f`, an imported module, by elaborating that module again from its source; it refuses unless `bridgeCheck` passes there (Lean's compiler, the preparation, the environment answers and Lean's C emitter compute the recording) and the kernel declarations, the IR (`codeDifference?`) and the emitter's environment answers (`answerDifferences`) of the recorded declarations are those of the imported build; not checked: the impure LCNF beyond its IR, the Lake `leanOptions` of the imported package and the two answers about the main module; the kernel checks every statement about the recording |
 | Certify | the command `certify_imported f`, which adds the declarations under `f.codegen` that `certify_codegen f` adds (`input`, `refines` or on the call route `computes`, `returns`, `total`, `returnsValue`, ..., whichever the route of `f` adds), for a function `f` of an imported module, from the recording of `record_imported`; tests at eight functions of Lean's `Init` and `Std` (`Char.isUpper`, `Char.toUpper`, `Char.isAlpha`, `Bool.xor`, `Bool.and'`, `Ordering.isEq`, `UInt8.toAsciiLower`, `Std.DHashMap.Internal.scrambleHash`), each for all its arguments |
 | Witness.Identity, Witness.Classify, Witness.Tone, Witness.AddOne, Witness.UsePick | one example each, complete instances by `entry_witness`: `Examples.identity`, `Examples.classify` and `ToneOf.tone` for `headline`, `Examples.addOne` and the test `Calls.usePick` (`usePick true 5 = 5`) for `headlineCalls` |
 | Witness.Computes, Witness.ComputesCases, Witness.ComputesNested, Witness.ComputesWide | one example each, complete instances of `computes_uint32`, `computes_usize` and `computes_uint64` by `computes_witness`: `Examples.answer 3`, `identity 7`, `choose true 3 4`, `colorCode .green`, `pick .blue 1 2 3`, `classify .red .green 5 7`, `mixed .red false`, `second 5 (USize.ofNat32 9 _)`, `mask 1 2`, and `every` at each, at every argument; `Computes.answer.initial_at`: the initial-state check of the entry of `answer` at every argument |
 | Witness.ComputesRows, Witness.ComputesCalls | one example each, complete instances by `computes_witness` at functions certified there by `certify_codegen`: of `computes` at a `UInt8`, `UInt16`, `Bool` and enumeration result and of `computes_uint32` at a `Char` result (`pickByte true 7 9`, `lastShort 1 300`, `isWarm .red`, `nextShade .blue`, `pickChar false 'a' 'b'`); on the call route, `addPair 2 3` (`computes_uint32`) and `addLong 2000000000` (`computes_uint64`, the low 32 bits of `5000000000`), and `every` at each, at every argument; three negative tests of `computes_witness` (a return theorem whose result is not the scalar of the call, a result type outside its table, an argument list whose Clight types depend on the argument) |
+| Witness.ComputesNat | one example each, complete instances of `computes_nat` by `computes_witness` at functions with a `Nat` result certified there by `certify_codegen`, from `f.codegen.returnsValue`: the constants `fortyTwo` and `large` (`3000000000`), `fiveOf 7` and `rankOf false`; each `computes` states the low 32 bits of the tagged word `2 * n + 1` of the result, which determine it modulo `2 ^ 31` only (`large_word`: the word of `large` is `1705032705`, not `2 * large + 1`) |
+| Witness.ComputesSingle | one example each, complete instances of `computes_nat` at the tagged index `0` (the row `single`) by `computes_witness` at functions with a result type with one value certified there by `certify_codegen`, from `f.codegen.returnsValue` at `lean_box(0)`: `unitOf 7`, the constant `unitConst` and `tokenOf true` (a structure without fields), and `every` at each, at every argument; two negative tests (`Lean.instInhabitedName`, `lean_box(0)` at a type with more than one value, has no row; `pairOf 3`, a type with one value represented by a constructor object, has no return theorem) |
 | Witness.ComputesSeeds | one example each, tests of `computes_witness` at arguments of the call that are globals named like the binders of `every`: `Examples.identity x` at a global `x` and `Examples.mask x₁ 7` at a global `x₁`; `computes` is at the global and `every` at every argument (`#guard_msgs` on both statements) |
 | Witness.ComputesScoped | one example, a test of `computes_witness` in a namespace that exists before the command with a scoped instance of high priority reading `7 : UInt32` as `9`: at the call `Examples.identity (7 : UInt32)` written outside it, `arguments` and `computes` are at the standard `7` |
 | Witness.Ambiguous | one test of `resolveConst`: an identifier that `open A B` makes ambiguous between two public declarations and that is also the name of the private declaration of one imported module; `certify_imported` reports the ambiguity and certifies nothing |
 | Witness.EntryScoped | one example, a test of `entry_witness` in a namespace that exists before the command with a scoped instance of high priority reading `3 : UInt32` as `5`: at the checked entry of `Examples.identity` with the arguments, result and word written outside it, `checked` and `behaves` are at the standard `3` |
 | Witness.EntryChecks | two examples, tests of `entry_witness` at checks given as terms that are not identifiers: at the checked entry of `Examples.identity` with the argument `3 : UInt32`, the check `EntryCheck.check` in parentheses (`EntryParen`) and a function that applies it (`EntryLambda`); `checked` is at that check and `behaves` at the word `3` |
+| Witness.Switch | four tests of `compileSwitch_kernel` (`Entry`), each one table checked by `decide +kernel`: the dense table of 6 cases compiles to a decision tree, those of 8, 22 and 40 cases to jump tables with their targets in order |
 | Witness.SameNamespace | one test of `freeze`: a second `computes_witness` with the name of an earlier one in the same file is refused with one error, and the first is unchanged |
 | Witness.CoreBool, .CoreChar, .CoreWord, .CoreUtf16 | one example each, complete instances by `certify_imported` and `computes_witness` at functions of Lean's core and standard library: `Bool.xor true false`, `Ordering.isEq .eq`, `Char.isUpper 'A'`, `Char.toUpper 'a'`, `Char.isAlpha 'z'`, `Char.instInhabited` (no arguments), `Std.DHashMap.Internal.scrambleHash 5`, `UInt8.toAsciiLower 65`, `Lean.Char.utf16Size 'a'` (where `certify_imported Lean.Char.utf16Size` runs), and `every` at each, at every argument |
 | Witness.ExtSeparator, .UpperA, .LowerA, .UpperF, .LowerF, .Nine, .Zero, .ConvertUt, .ConvertWall | one example each, complete instances by `entry_witness` at functions of Lean's core and standard library: `System.FilePath.extSeparator` (`46`), `System.Uri.UriEscape.letterA`, `lettera`, `letterF`, `letterf`, `nine`, `zero` (`65`, `97`, `70`, `102`, `57`, `48`), `Std.Time.TimeZone.convertUt` and `convertWall` at the tag `1` (`0`, `1`); their recordings from `certify_imported` in `Witness.Corpus.ConstInit`, `Witness.Corpus.ConstUri` and `Witness.Corpus.Time` (generated modules of the current corpus list, whose names may change with it) |
-| Witness.Corpus.Bool, ..., .Time, .ConstInit, .ConstUri, .ConstMeta, .ConstPrelude, .ConstIO, .ConstHttp, .ConstTime1, ..., .ConstTime4 | generated by `scripts/corpus.py` (not edited by hand): complete instances by `certify_imported` and `computes_witness`, one argument tuple each and `every` at every argument, at 65 functions and 60 constants of Lean's `Init` and `Std` (`scripts/corpus.md`), with a test of the exact message of each rejection by `certify_imported` or `computes_witness`; at Lean 4.36 without `Witness.Corpus.Decode4` (`isInvalidContinuationByte`, not in Lean 4.36); the module names follow the groups and limits of `scripts/corpus.tsv` and may change with it (not an import interface) |
-| Witness.Corpus.Random, .RandomSeed9, ..., .RandomSeed16 | generated by `scripts/corpus.py` from `scripts/random.tsv` (not edited by hand): complete instances by `certify_imported` and `computes_witness`, one argument tuple each and `every` at every argument, at 80 functions of LeanCodegen's random test programs (`LeanCodegenTest.Corpus.Random`, `RandomSeed9` to `RandomSeed16`), a seeded sample of the 490 that LeanCodegen certifies at level 3 with scalar arguments and a scalar result, drawn before any run (`scripts/random.md`); one of them, `RandomSeed9.sample90`, still calls another sample (`sample83._redArg`) after compilation; at Lean 4.36, whose compiler also folds `x ^^^ x` and `&&&` with all ones, three compile differently: `Random.sample10` and `RandomSeed15.sample79` without calls (`certify_imported` proves `refines`, `returns`, `returnsValue` and `total` there, four theorems, against three at 4.35, so their modules drop the infos of these two `certify_imported` commands, the report of `#assert_axioms`, and fail on any error or warning) and `RandomSeed13.sample119` without the theorems `body_ready`, `ready` and `refines` (`scripts/random.md` lists the differences; the audit lines of each version, `scripts/corpus.py targets --lean V`, print the theorems of that version); `computes` and `every` hold at all 80 at both versions; the module names follow the groups of `scripts/random.tsv` and may change with it (not an import interface) |
+| Witness.Corpus.Bool, ..., .Time, .ConstInit, .ConstUri, .ConstMeta, .ConstPrelude, .ConstIO, .ConstHttp, .ConstTime1, ..., .ConstTime4, .NatInit1, ..., .NatConst4, .SingleCat1, ..., .SingleCat5, .SingleRepr1, ..., .SingleRepr3, .SingleOther | generated by `scripts/corpus.py` (not edited by hand): complete instances by `certify_imported` and `computes_witness`, one argument tuple each and `every` at every argument (the compile equation stays a premise), at 65 functions and 60 constants of Lean's `Init` and `Std` with a scalar result and 44 functions and 19 constants with a `Nat` result (the row `nat`, the low 32 bits of the tagged word) and 52 constants with a result type with one value (the row `single`, word `1`) (`scripts/corpus.md`), and a second instance `.last` at the last constructor at 56 rows whose arguments are one value of an enumeration other than `Bool`, with a test of the exact message of each rejection by `certify_imported` or `computes_witness`; at Lean 4.36 without `Witness.Corpus.Decode4` (`isInvalidContinuationByte`, not in Lean 4.36) and the eight modules of the 41 `ctorIdx` rows, which `certify_imported` rejects there (`scripts/corpus.py excluded 4.36`); the module names follow the groups and limits of `scripts/corpus.tsv` and may change with it (not an import interface) |
+| Witness.Corpus.Random, .RandomSeed9, ..., .RandomSeed16 | generated by `scripts/corpus.py` from `scripts/random.tsv` (not edited by hand): complete instances by `certify_imported` and `computes_witness`, one argument tuple each and `every` at every argument (the compile equation stays a premise), at 80 functions of LeanCodegen's random test programs (`LeanCodegenTest.Corpus.Random`, `RandomSeed9` to `RandomSeed16`), a seeded sample of the 490 that LeanCodegen certifies at level 3 with scalar arguments and a scalar result, drawn before any run (`scripts/random.md`); one of them, `RandomSeed9.sample90`, still calls another sample (`sample83._redArg`) after compilation; at Lean 4.36, whose compiler also folds `x ^^^ x` and `&&&` with all ones, three compile differently: `Random.sample10` and `RandomSeed15.sample79` without calls (`certify_imported` proves `refines`, `returns`, `returnsValue` and `total` there, four theorems, against three at 4.35, so their modules drop the infos of these two `certify_imported` commands, the report of `#assert_axioms`, and fail on any error or warning) and `RandomSeed13.sample119` without the theorems `body_ready`, `ready` and `refines` (`scripts/random.md` lists the differences; the audit lines of each version, `scripts/corpus.py targets --lean V`, print the theorems of that version); `computes` and `every` hold at all 80 at both versions (the evidence at 4.36 is the build of the package there, recorded in `scripts/random.md` by the `lake build` of each module); the module names follow the groups of `scripts/random.tsv` and may change with it (not an import interface) |
+| FrontEnd.Render | for every unit: `TranslationUnit.renderChars`, the characters of the text that `TranslationUnit.render` prints, one function per renderer of `EmitC.Surface`, and `TranslationUnit.toList_render`, `u.render.toList = u.renderChars` (likewise for every other renderer); the kernel evaluates it without the `String` operations of the renderers (it decodes only the names and literals stored in the tree), and function bodies are built in front of the rest of the text (`Statement.renderAllOnto`), so each character of a nested statement is built once |
+| FrontEnd.Read, .Read.Lex, .Read.Parse | the reader of the C text that Lean's emitter prints: `parseChars` (the form the kernel evaluates), `parse`, which keeps a result only if it prints back as the text (`render_of_parse`, for every text), `parse_render` (for every unit: `parse u.render = .ok reading` from `u.renderChars = chars`, `parseChars chars = .ok reading` and `reading.renderChars = chars`), `read`, the trusted reader and elaborator (`parse`, then `Elab.program`), and `readFile`, a whole emitted C file (header, function section, initialization functions, footer) read the same way (`render_of_readFile`); a file with a `main` entry point is not read; trusted as CompCert's parser is |
+| FrontEnd.ReadTest | tests of the reader at whole C files emitted by Lean 4.35 for modules of this repository, each read and printed back byte for byte, and the rejections of a `main` entry point and of the initialization functions on their own, with their messages |
+| FrontEnd.Elab | `Elab.program`: a C unit (the reader's reading of a text) as a CompCert C program (`Csyntax`), construct by construct as CompCert's elaborator gives it, with C block scopes and `Rename`'s fresh names; trusted, nothing is proved; the functions the unit does not define (runtime helpers, lean.h bodies, the entry wrapper) are ToClight's Clight, embedded under a checked read-once condition (`embedFunction`) |
+| FrontEnd.ElabTest | tests of `Elab` at readings of C texts, by compiled code (one example each): precedence as C reads it, block scopes with fresh names (`swapTwice`, two tail-call blocks that each declare `_tmp_0`), a name declared twice in one block rejected, the embedding's accepted and rejected shapes, and the 6 of the 10 reader-corpus functions that elaborate |
+| FrontEnd.Split | for every program: `transf_c_program` is SimplExpr followed by `transf_clight_program` (`compiles_iff`), which runs the passes up to RTL generation (`generated`) and then `transf_rtl_program` (`transf_clight_program_eq`); a CompCert C program whose SimplExpr image generates the RTL program of `q` compiles as `q` does (`compiles_eq`, `compiles_of`) |
+| FrontEnd.Headline | for every CompCert C program `p`: `FrontEnd.behaves_of_runs`, `FrontEnd.headline`, `FrontEnd.headlineCalls` and `FrontEnd.computesAt`, the forms whose compile premise is `transf_c_program … ctx p = .OK tp`, with the premises `simplified` (the SimplExpr image `q'` of `p`), `lowered` (`q'` generates the RTL program of `q`) and `readSource` (`p` is what `FrontEnd.read` gives from a C text within `q`) |
+| FrontEnd.Witness | the commands `front_end_witness n [calls]` (in the namespace of an `entry_witness`: the unit of the recording, the characters of its text, the reader's reading of them, its elaboration `source`, `readSource`, the SimplExpr image, `lowered`, `compiledC`, each checked by the kernel, and `behavesC`) and `front_end_checks n` (the same premises in the namespace of a `computes_witness`) |
+| FrontEnd.Witness.Identity, ..., .Zero, .Computes | one example each, complete instances of the front-end forms at the 17 `entry_witness` instances above in 16 modules (`Witness.EntryChecks` has two; `behavesC` by `front_end_witness`) and at `Computes.identity` (`computesC` by `front_end_computes`); the program `source` is the elaboration of the reader's reading of the printed text of the emitter's unit (`read`, `readSource`) |
+| FrontEnd.Corpus | the command `front_end_computes n`, for the namespace of every `computes_witness`: `front_end_checks n` (with `readSource`) and `computesC`, the statement of `computes` proved by its own proof with the compile premise `compiled` replaced by `compiles_of compiledC simplified lowered`, checked by the kernel; a test of its error at a namespace without `computes` |
+| FrontEnd.Witness.Corpus.Bool, ..., .RandomSeed16 | generated by `scripts/corpus.py` (not edited by hand), one beside each corpus module above with a `computes` instance (65 of the 67; `Hash` and `Option` have none): one `front_end_computes` per `computes` instance of its corpus module, 376 in all, one program each; at Lean 4.36 without the front-end modules of the corpus modules left out there (`scripts/corpus.py excluded 4.36`) |
+| FrontEnd.Emitted | the forms of `FrontEnd.Headline` with the text fixed to the function section that Lean's emitter prints for the recording (`(unitOf recording c).render`) and the premise `covered`, a check evaluated by the kernel that every function definition of the reading has its own identifier with a definition in `q` and that every other internal function of `q` is one the unit does not define (`helpers`: the runtime helpers, the adapted `lean.h` bodies, the entry wrapper); `covers_of_read`: the check is about the reading that `p` is elaborated from; the commands `emitted_witness n [calls]` and `emitted_computes n` |
+| FrontEnd.Emitted.Identity, ..., .Computes, FrontEnd.Emitted.Corpus.Bool, ..., .RandomSeed16 | generated by `scripts/emitted.py` (not edited by hand), one beside each front-end module above: `covered` and `behavesE` at the 17 `entry_witness` instances, `covered` and `computesE` at `Computes.identity` and the 376 corpus instances, 394 programs in all, one program each |
 
 ## Building
 
@@ -288,11 +361,12 @@ The first build takes a while. CompCert4Lean alone took us a bit under an hour o
 
 ## License
 
-CertiLean's own files are under Apache-2.0 ([LICENSE](LICENSE)), apart from `CertiLean/ClightAsm.lean`. That one
-adapts the proof of `transf_c_program_correct` in CompCert4Lean's `Driver/Compiler.lean`, which is under CompCert's
-INRIA Non-Commercial License Agreement, so it is under that agreement too (`LICENSES/LicenseRef-INRIA-NC-CompCert.txt`
-at the root of the repository). CompCert4Lean's own LICENSE puts its authors' original work under MIT and keeps
-CompCert's terms for what it translates from CompCert. The compiler passes that CertiLean uses (its Backend,
-Cfrontend, Driver and X86 parts, apart from a few dual-licensed modules) are under the INRIA Non-Commercial License
-Agreement, so a build that includes them is for research use only. This package comes with no warranty, and I take no
-responsibility for how it's used.
+CertiLean's own files are under Apache-2.0 ([LICENSE](LICENSE)), apart from two. `CertiLean/ClightAsm.lean` adapts the
+proof of `transf_c_program_correct` in CompCert4Lean's `Driver/Compiler.lean`, and `CertiLean/Entry/Switch.lean`
+adapts the switch compilation of CompCert4Lean's `Prototype/RuntimeHelpers.lean` (from CompCert's `Switchaux.ml` and
+`Selectionaux.ml`). Both originals are under CompCert's INRIA Non-Commercial License Agreement, so these two files are
+under that agreement too (`LICENSES/LicenseRef-INRIA-NC-CompCert.txt` at the root of the repository). CompCert4Lean's
+own LICENSE puts its authors' original work under MIT and keeps CompCert's terms for what it translates from CompCert.
+The compiler passes that CertiLean uses (its Backend, Cfrontend, Driver and X86 parts, apart from a few dual-licensed
+modules) are under the INRIA Non-Commercial License Agreement, so a build that includes them is for research use only.
+This package comes with no warranty, and I take no responsibility for how it's used.

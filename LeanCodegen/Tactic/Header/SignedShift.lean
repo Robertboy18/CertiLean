@@ -37,7 +37,7 @@ low `N` bits are the shift at `N` bits.
 (`Shift.shiftRight_steps`, `Shift.shiftLeft_steps`) one statement at a time from the steps of the
 concrete model (`Shift.lift_eval`, `Shift.binary_mod_int`, `Shift.signedRem?_ofNat`, ..., and
 `Shift.cast_int` and `Shift.widths`, declared in `Tactic.Header.SignedArithmetic`), so that
-no step evaluates `2 ^ 32`, which the Rocq import computes in unary. At `Int64` it is
+no step evaluates `2 ^ 32`. At `Int64` it is
 `Shift.shiftRight_long_exec` or `Shift.shiftLeft_long_exec` (`Shift.shiftRight_long_steps`,
 `Shift.shiftLeft_long_steps`, from `Shift.amount_eval`, `Shift.binary_mod_long`,
 `Checked.cast_steps`, ...), on the word identities and the shifts at `long` that the `ISize` rows
@@ -184,8 +184,7 @@ open LeanCodegen.EmitC
 
 /-- The signed remainder `x % N` at `w` bits by the bit vector of a constant `N` with `0 < N`,
 `2 * N < 2 ^ k` and `k ≤ w` is defined: `N` is not `0`, and its sign bit is clear while that of `-1`
-is set, so `FixedWidth.signedRem?` returns `x.srem N`. The bound is on `2 ^ k`, not `2 ^ w`, which
-the Rocq import computes in unary. -/
+is set, so `FixedWidth.signedRem?` returns `x.srem N`. The bound is on `2 ^ k`, not `2 ^ w`. -/
 theorem signedRem?_ofNat {w N k : Nat} (x : BitVec w) (pos : 0 < N) (small : 2 * N < 2 ^ k)
     (le : k ≤ w) :
     FixedWidth.signedRem? x (BitVec.ofNat w N) = some (x.srem (BitVec.ofNat w N)) := by
@@ -526,7 +525,7 @@ variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
 
 /-- The signed remainder `x % 64` of the `long` words is defined: `64` is not `0`, and it is not
 `-1` (its sign bit is clear, that of `-1` is set), so `FixedWidth.signedRem?` returns
-`x.srem 64`, without evaluating `2 ^ 64`, which the Rocq import computes in unary. -/
+`x.srem 64`, without evaluating `2 ^ 64`. -/
 theorem signedRem?_sizeBits (x : UInt64) :
     FixedWidth.signedRem? x.toBitVec (64 : UInt64).toBitVec =
       some (x.toBitVec.srem (64 : UInt64).toBitVec) := by
