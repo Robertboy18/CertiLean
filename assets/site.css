@@ -133,7 +133,7 @@ table.t td.n { font-variant-numeric: tabular-nums; white-space: nowrap; font-wei
 .legend.boxes span::before { width: 14px; height: 10px; border: 1.5px solid var(--accent); background: var(--accent-soft); border-radius: 3px; }
 .legend.boxes .prog::before { border-color: var(--open); background: var(--open-soft); }
 .legend.boxes .todo::before { border-color: #c9d1d8; background: #fff; }
-.pipeline:has(.c1:hover) .s0 rect, .pipeline:has(.c1:hover) .s1 rect, .pipeline:has(.c1:hover) .s2 rect, .pipeline:has(.c1:hover) .s3 rect { stroke: var(--accent); stroke-width: 2.4; fill: var(--accent-soft); }
+.pipeline:has(.c1:hover) .s0 rect, .pipeline:has(.c1:hover) .s1 rect, .pipeline:has(.c1:hover) .s2 rect, .pipeline:has(.c1:hover) .s3 rect, .pipeline:has(.c1:hover) .s4 rect { stroke: var(--accent); stroke-width: 2.4; fill: var(--accent-soft); }
 .pipeline:has(.c2:hover) .s3 rect, .pipeline:has(.c2:hover) .s4 rect { stroke: var(--accent); stroke-width: 2.4; fill: var(--accent-soft); }
 .pipeline:has(.c3:hover) .s4 rect { stroke: var(--accent); stroke-width: 2.4; fill: var(--accent-soft); }
 .pipeline:has(.c4:hover) .s4 rect, .pipeline:has(.c4:hover) .s5 rect { stroke: var(--once); stroke-width: 2.4; fill: var(--once-soft); }

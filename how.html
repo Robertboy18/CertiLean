@@ -34,7 +34,7 @@
 <tr><td class="n">~16,000</td><td>compiled functions in Init and Std, every one run through the checker</td></tr>
 <tr><td class="n">~1,600</td><td>certified at level (1), with no premise</td></tr>
 <tr><td class="n">~1,750</td><td>more at level (1) under a premise about the entry state, e.g. that every object's reference count is in the <code>m_rc</code> word of its block, or that every once cell is already filled</td></tr>
-<tr><td class="n">~490</td><td>at level (3), about 240 of them <code>@[extern]</code> functions whose <code>lean.h</code> body is proved to compute the Lean definition</td></tr>
+<tr><td class="n">~510</td><td>at level (3), about 260 of them <code>@[extern]</code> functions whose <code>lean.h</code> body is proved to compute the Lean definition</td></tr>
 </tbody></table>
 <p>So, a bit under a tenth of the functions at level (1) with no premise. Much work remains here. Every function that isn't certified gets a reason in its report, and if certify breaks on a module of yours, please send it over :)</p>
 <h2>What is proved, and what is trusted</h2>
