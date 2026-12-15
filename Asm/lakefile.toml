@@ -1,0 +1,15 @@
+name = "certiLeanAsm"
+version = "0.1.0"
+defaultTargets = ["CertiLeanAsm"]
+
+[[require]]
+name = "certiLean"
+path = ".."
+
+[[require]]
+name = "compcert4lean"
+path = "deps/compcert4lean"
+
+[[lean_lib]]
+name = "CertiLeanAsm"
+globs = ["CertiLeanAsm.+"]

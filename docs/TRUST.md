@@ -3,7 +3,7 @@
 The theorems of this repository hold for stated programs and under stated premises, and they rest on a few things that
 no proof checks. Versions: Lean 4.35.0 (`lean-toolchain`), CompCert 3.18 (tag v3.18) for the transcribed Clight
 semantics, and CompCert4Lean at commit 0aeaf3278af8, a Lean port of
-CompCert 3.17, for the CertiLean package.
+CompCert 3.17, for the assembly package.
 
 ## The pipeline
 
@@ -14,39 +14,39 @@ Lean definition
                                  with the text of Lean's own emitCForDecls
   -> Clight program              ToClight, with the parts of lean.h it needs (Runtime/Header)
   -> Clight execution            CompCert/V318 (Concrete.clightModel)
-  -> CompCert assembly           in Lean (CertiLean/), with CompCert's compile equation as a premise
+  -> CompCert assembly           in Lean (Asm/), with CompCert's compile equation as a premise
 ```
 
 The library's theorems end at the Clight execution. At level (1) their source side is our semantics `Exec` of the
 impure LCNF body that Lean's compiler stored, at level (3) it is the Lean definition itself, and their target side is
-the Clight function in `Concrete.clightModel`. The CertiLean package carries them on to the x86-64 assembly that
+the Clight function in `Concrete.clightModel`. The assembly package carries them on to the x86-64 assembly that
 CompCert4Lean compiles: `CertiLean.computes` from a function's level-(3) theorem, and `CertiLean.headline` from the
 entry check's run of a `main` that calls one function at fixed arguments (`EndToEnd.EntryCheck.check_sound`). The
 agreement of our Clight semantics with CompCert4Lean's that both use (H1, `ClightAgrees`) is proved for every checked
-program (`CertiLean/README.md`).
+program (`Asm/README.md`).
 
 ## What is proved for every function that certify accepts
 
-`certify_codegen f`, and `lake exe certify <Module>` for every function of a module, records `f`'s impure LCNF, prints
+`certilean f`, and `lake exe certify <Module>` for every function of a module, records `f`'s impure LCNF, prints
 its C with `Direct`, lowers it to Clight and tries its routes in turn. Each route rests on general theorems, proved once
 for every program that meets the route's conditions. certify checks those conditions on `f` by kernel evaluation and
 states `f`'s theorems as instances. The kernel checks each instance, and `#assert_axioms` checks that it uses only
-`propext`, `Classical.choice` and `Quot.sound`. A theorem `f.codegen.*` is about the one function `f`. Nothing is
+`propext`, `Classical.choice` and `Quot.sound`. A theorem `f.certified.*` is about the one function `f`. Nothing is
 claimed about a function that certify rejects, and its report gives the phase and the reason.
 
-The theorems, by claim level (`LeanCodegen/Source/Claim.lean`):
+The theorems, by claim level (`CertiLean/Source/Claim.lean`):
 
-- `f.codegen.refines`, level (1), `EndToEnd.Refines` and its variants: every execution of the stored impure LCNF body
+- `f.certified.refines`, level (1), `EndToEnd.Refines` and its variants: every execution of the stored impure LCNF body
   is matched by Clight steps of the lowered function, ending in a related state. It does not mention the Lean
   definition `f`, and it is vacuous on inputs where the body has no execution.
-- `f.codegen.computes`, on the call route instead of `refines`: from every memory, some finite run of the call on the
+- `f.certified.computes`, on the call route instead of `refines`: from every memory, some finite run of the call on the
   words of the arguments returns the word of `f a`, in a memory that keeps every existing block
   (`Runtime.Header.Inline.Computes`). It is an existential statement, says nothing about the other runs, and is not
   counted at level (1).
-- `f.codegen.returns`, when every way through the body returns a scalar: from every memory and continuation of every
+- `f.certified.returns`, when every way through the body returns a scalar: from every memory and continuation of every
   runtime interface, some run of the call returns the scalar that the body computes (`EndToEnd.Returns`, also an
   existential statement).
-- `f.codegen.total`, level (3), `Source.Claim.TotalCorrect`: every run from a represented input terminates, and its
+- `f.certified.total`, level (3), `Source.Claim.TotalCorrect`: every run from a represented input terminates, and its
   result represents `f a`. Level (3) implies level (2) (`TotalCorrect.partialCorrect`). certify states it for
   functions whose parameters and result are scalars (`Bool`, `UInt8` to `USize`, `Char`, enumerations and one-field
   structures of these), for small `Nat` results (the scope `tagged Nat < 2^63`), and for a few other shapes, such as
@@ -55,7 +55,7 @@ The theorems, by claim level (`LeanCodegen/Source/Claim.lean`):
 certify states nothing at level (2), partial correctness against a specification (`Source.Claim.PartialCorrect`).
 
 Each theorem holds in a runtime scope, which the report names (the JSON fields `level1Scope` and, for
-`f.codegen.total`, `level3Scope`). `Concrete.clightModel` fixes every C operation and leaves only the external calls to
+`f.certified.total`, `level3Scope`). `Concrete.clightModel` fixes every C operation and leaves only the external calls to
 a `Concrete.Runtime.Interface`. The widest scope is every runtime interface, so the theorem holds whatever the external
 functions do. Narrower scopes are the runtime `IsScalarRuntimeLayer.extend base` for every `base`, the runtimes
 `GeneratedRuntime base`, the one runtime `EndToEnd.dispatcher` of the program, the program's initial memory only, or the
@@ -68,7 +68,7 @@ A premise is part of a theorem's statement. Nothing discharges it for you, and c
 - **At the entry.** Some routes state a premise about the state at the call (the report's field `premises`):
   `CountsReady` on the counted route (every object's reference count is in the `m_rc` word of its block),
   `OnceStatics.Warm` (every listed once cell is already filled), `ParametersShaped` and `HeapBelowNext` on the shaped
-  route (the arguments have the shapes that `f.codegen.shapes` claims, and the heap's addresses are below its
+  route (the arguments have the shapes that `f.certified.shapes` claims, and the heap's addresses are below its
   allocation frontier), and `GroundStatics.Placed`. The README counts these functions apart from the ones at level (1)
   with no premise.
 - **Literals.** Some results take `literalRefinement` (every literal step of the source primitives is a step of the
@@ -78,16 +78,16 @@ A premise is part of a theorem's statement. Nothing discharges it for you, and c
 
 ## What holds for one example
 
-- **Level (2)** is stated only at the source model (`Source.Claim`, `Tactic.Readback.CodegenEq`), for a few recorded
+- **Level (2)** is stated only at the source model (`Source.Claim`, `Tactic.Readback.CertiLeanEq`), for a few recorded
   programs, never at Clight.
 - **Hand-written Clight theorems.** A few functions of `EndToEnd.Examples` and of the tests have hand-written
   theorems at Clight besides certify's, for example `identity_totalCorrect` in
-  `tests/LeanCodegenTest/Readback/Claim.lean`.
+  `tests/CertiLeanTest/Readback/Claim.lean`.
 
 ## What is not proved
 
 - That the assembly a C compiler makes from the emitted C behaves as the Lean definition says, for any program,
-  without premises. The library's theorems stop at our Clight model. The CertiLean package's theorems reach the
+  without premises. The library's theorems stop at our Clight model. The assembly package's theorems reach the
   assembly for programs without external calls and with an integer result, with the compile equation as a premise.
 - That our Clight program is the one CompCert's front end builds from the C file. `ToClight` is our own lowering, no
   theorem relates the two, and they differ: CompCert's program has other bodies for some inline `lean.h` functions,
@@ -99,7 +99,7 @@ A premise is part of a theorem's statement. Nothing discharges it for you, and c
   closures, calls into another module, `Nat` values from `2 ^ 63` on, and whole modules with their initialization.
 - Memory safety. The ownership lifts of `Source.Ownership` are conditional, and no level-(3) claim or certify route
   rests on the ownership checker, so the checker is not trusted either.
-- certify's size limit (`Tactic.Codegen.Size.maxChain`, a chain of at most 300 `let`s on one path) is a measured
+- certify's size limit (`Tactic.Certify.Size.maxChain`, a chain of at most 300 `let`s on one path) is a measured
   resource heuristic, not a guarantee that a function under it certifies within a time or memory budget.
 
 ## What is trusted
@@ -107,22 +107,22 @@ A premise is part of a theorem's statement. Nothing discharges it for you, and c
 Each item is assumed, not proved, by the results above.
 
 - **Lean's kernel and three axioms.** The kernel of Lean 4.35.0 checks every theorem of the library and of the
-  CertiLean package, and the only axioms they use are `propext`, `Classical.choice` and `Quot.sound`
-  (`Tactic.Axioms.defaultAllowed`, checked by `audit/Axioms.lean` for every constant under `LeanCodegen` in the
+  assembly package, and the only axioms they use are `propext`, `Classical.choice` and `Quot.sound`
+  (`Tactic.Axioms.defaultAllowed`, checked by `audit/Axioms.lean` for every constant under `CertiLean` in the
   library and in the tests it imports, and in the build of the package by `#assert_axioms` in `CertiLean.Axioms`,
   for H1, the headline forms, the `computes` forms and `computesEvery`). A few other tests declare axioms
   or skip the kernel's check on purpose, to test that certify catches them. Values that compiled code proposes
   (`kernel_eval`) enter only with an equation that the kernel checks.
-- **The source semantics.** `Exec` (`LeanCodegen/Impure/Semantics.lean`) and `Runtime.model`
-  (`LeanCodegen/Runtime/Model.lean`) are our definition of what impure LCNF and Lean's runtime do. They are not
+- **The source semantics.** `Exec` (`CertiLean/Impure/Semantics.lean`) and `Runtime.model`
+  (`CertiLean/Runtime/Model.lean`) are our definition of what impure LCNF and Lean's runtime do. They are not
   checked against Lean's IR interpreter or its C runtime.
-- **The CompCert 3.18 model.** `LeanCodegen/CompCert/V318` is written by hand after CompCert 3.18's Rocq sources, and
+- **The CompCert 3.18 model.** `CertiLean/CompCert/V318` is written by hand after CompCert 3.18's Rocq sources, and
   each module names the file it follows (`NOTICE`). It is not imported from Rocq. On the way to assembly it is no
-  longer trusted for the programs the CertiLean package covers: H1 (`CertiLean.Lockstep.clightAgrees`) proves that,
+  longer trusted for the programs the assembly package covers: H1 (`CertiLean.Lockstep.clightAgrees`) proves that,
   on every checked program, it runs as CompCert4Lean's Clight does. The library's own theorems still stop at it.
 - **The lowering to Clight.** `ToClight` stands in for CompCert's front end, and every theorem of the library is
-  about its output, so the claim that this program is what the C text means is trusted there. The CertiLean package
-  also has forms of `headline` and `computes` that start from the C text instead (`CertiLean/CertiLean/FrontEnd`):
+  about its output, so the claim that this program is what the C text means is trusted there. The assembly package
+  also has forms of `headline` and `computes` that start from the C text instead (`Asm/CertiLeanAsm/FrontEnd`):
   their compile premise is CompCert's whole compiler from CompCert C, `transf_c_program`, on the program `p` that
   CertiLean's reader and elaboration give from the text, and at every instance the kernel checks that the reader reads
   the printed text back and that CompCert4Lean's `SimplExpr` makes from `p` a program that compiles as ours does. For
@@ -137,11 +137,11 @@ Each item is assumed, not proved, by the results above.
   program is one the text does not define (`helper_of_covers`).
 - **Lean's compiler and its emitter, as they run.** The impure LCNF that Lean's compiler stores is taken as it is.
   The theorems are about `Direct`'s text, and the build compares it with the real `emitCForDecls` (`bridgeCheck`,
-  `LeanCodegen/Tactic/Codegen/Bridge.lean`), so the comparison runs as compiled code, outside the kernel.
+  `CertiLean/Tactic/Certify/Bridge.lean`), so the comparison runs as compiled code, outside the kernel.
 - **The adapted parts of `lean.h`.** `lean_is_scalar` tests the low bit of a pointer, which has no value in CompCert's
   C, so it is an external function with the relation `IsScalarRuntimeLayer.Call`. CompCert 3.18 rejects the static
   objects with flexible array members that Lean prints for ground declarations, so they are lowered from an adapted
-  form (`LeanCodegen/ToClight/Ground.lean`).
+  form (`CertiLean/ToClight/Ground.lean`).
 - **The transcribed header bodies.** Bodies such as `OnceHeaderClight.onceFunction`, the Clight form of `lean_obj_once`
   from Lean 4.35.0's `lean.h`, are transcribed by hand.
 - **The runtime contracts.** Each external C function that a proved run calls enters as a named relation of a runtime
@@ -158,7 +158,7 @@ Each item is assumed, not proved, by the results above.
   change it. The module's code can still stop certify or print lines that look like report lines, and it is assumed to
   leave the memory of the process, certify's code included, as it is. The plain report states this on its second line
   (`threatModelLine`).
-- **After Clight, for the CertiLean package.** CompCert4Lean at commit 0aeaf3278af8 with the changes of
-  `CertiLean/PORTING.md`: its Clight semantics and its x86-64 assembly semantics, taken as what the programs mean.
+- **After Clight, for the assembly package.** CompCert4Lean at commit 0aeaf3278af8 with the changes of
+  `Asm/PORTING.md`: its Clight semantics and its x86-64 assembly semantics, taken as what the programs mean.
   Lean's kernel checks its proofs, with the three axioms. The compile equation is a premise of the theorems, as in
   CompCert's own. The printing of the assembly, the assembler and the linker are not verified.

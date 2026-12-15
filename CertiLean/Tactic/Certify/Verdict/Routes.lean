@@ -1,0 +1,670 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import CertiLean.Tactic.Certify.ArrayModule
+import CertiLean.Tactic.Certify.ContractModule
+import CertiLean.Tactic.Certify.ContractOnce
+import CertiLean.Tactic.Certify.NatArithCalls
+import CertiLean.Tactic.Certify.IntArithCalls
+import CertiLean.Tactic.Certify.Counted
+import CertiLean.Tactic.Certify.RunCheck
+import CertiLean.Tactic.Certify.Wrapper
+import CertiLean.EmitC.Calls
+import CertiLean.Tactic.Certify.OfBitVecCalls
+import CertiLean.Tactic.Certify.TotalOption
+import CertiLean.Tactic.Certify.TotalValues
+import CertiLean.Tactic.Certify.ClosureRoute
+import CertiLean.Tactic.Certify.SelfTail
+import CertiLean.Tactic.Certify.ArrayClosing
+import CertiLean.Tactic.Certify.ArrayCounted
+import CertiLean.Tactic.Certify.CoveredRoute
+import CertiLean.Tactic.Certify.CoveredReadRoute
+import CertiLean.Tactic.Certify.CoveredJoinsWrapperRoute
+import CertiLean.Tactic.Certify.WarmModule
+import CertiLean.Tactic.Certify.CountedRead
+import CertiLean.Tactic.Certify.CoveredContract
+import CertiLean.Tactic.Certify.ContractShaped
+import CertiLean.Tactic.Certify.JoinedModule
+import CertiLean.Tactic.Certify.JoinData
+import CertiLean.Tactic.Certify.JoinShaped
+import CertiLean.Tactic.Certify.JoinFields
+import CertiLean.Tactic.Certify.ArrayHeader
+import CertiLean.Tactic.Certify.ScalarPrefix
+import CertiLean.Tactic.Certify.CountedMembers
+import CertiLean.Tactic.Certify.CoveredJoinsRoute
+import CertiLean.Tactic.Certify.CountedJoins
+
+/-!
+# The routes of the certification decision
+
+The route flags of `certifyRecordedCostingWith` (`Tactic.Certify.Verdict`): which route may take the
+body of a declaration, decided on its evaluation under `Config.lp64` before G, and whether the body
+is evaluated under `Config.lp64InlineClosure` (`RouteFlags.inline`). `routeFlags` is the block of
+the decision that computes them, over the values of the decision that it reads; it is meta code and
+states no theorem. `closureMemberBodies` gives the bodies of the other members of a module that the
+search before G reads when the counted route may call them (`ClosureStep.call`).
+-/
+
+namespace CertiLean.Tactic.Certify.Verdict
+
+open Lean Meta Elab
+open Lean.Elab.Term (TermElabM elabTermEnsuringType synthesizeSyntheticMVarsNoPostponing
+  withDeclName)
+open Lean.Compiler.LCNF
+open CertiLean.EndToEnd
+open CertiLean.Tactic
+
+/-- The route flags of `certifyRecordedCostingWith`, computed by `routeFlags` on the evaluation of a
+declaration under `Config.lp64` before G: a flag or a candidate per route, in the order of the
+decision, and the configuration flag `inline`. -/
+structure RouteFlags where
+  /-- The candidate of the shaped route (`Shaped.candidate?`): a body whose parameters the plain
+  route rejects and that the covered route does not take with a known-count decrement
+  (`CoveredRoute.takesKnownCases`), over the call targets and shaped members of
+  `Shaped.moduleTargets` on the module route, with counted members for a body with an increment or
+  a decrement that is not persistent that the covered route does not take
+  (`Shaped.Candidate.countedModule`, `CoveredRoute.takesCases`); else the candidate whose members
+  are counted
+  (`Shaped.countedCandidate?`); else, for a body that reaches no other definition, the candidate
+  with self tail calls of its declaration, at any increments and decrements
+  (`Shaped.tailCandidate?` at `counts = false`). -/
+  shapedCandidate? : Option Shaped.Candidate
+  /-- The candidate of the wrapper route (`Wrapper.candidate?`), for a body that is no candidate of
+  the shaped route. -/
+  wrapperCandidate? : Option Wrapper.Candidate
+  /-- The calls of the other functions of the module of `f` that the run-check route takes beside
+  the body (`RunCheck.memberCalls`) in an evaluation, none when the covered route takes the module
+  (`CoveredRoute.takes`). -/
+  runCalls : Evaluation → Array Name
+  /-- Whether the run-check route at the inline-closure header may take the body
+  (`RunCheck.candidate`), with object `cases` when `cases` is set (the run-check route with `cases`,
+  after the counted route) and else only where the counted route at that header does not go: a body
+  that no route above takes, with a nonpersistent decrement, whose nodes the run check takes, beside
+  the ground statics and once cells it reads and the calls `runCalls`. -/
+  runCandidateWith : (cases : Bool) → DecisionM Bool
+  /-- Whether the run-check route at the inline-closure header may take the body
+  (`RunCheck.candidate`): a body that no route above takes, with a nonpersistent decrement, whose
+  nodes the run check takes, beside the ground statics and once cells it reads and the calls
+  `runCalls`. -/
+  runHeader : Bool
+  /-- Whether the covered route after reads of ground statics or once cells
+  (`CoveredReadRoute.takesAt`) takes the body: a body that is no candidate of the shaped, wrapper or
+  call route and that the counted and covered routes at the inline-closure header do not take. It
+  goes where the covered route goes, and `CoveredReadRoute.certify?` takes it after
+  `CoveredRoute.certify?` and the run-check route; the owned kind (`CoveredReadRoute.takesAt true`)
+  is left to the other routes while `casesLast` is unset, which is then set. -/
+  coveredRead : Bool
+  /-- The covered route at the inline-closure header (`CoveredRoute.takes`): a body that no route
+  above and not the call route takes, whose module has a nonpersistent decrement and only nodes of
+  the covered check. -/
+  coveredHeader : Bool
+  /-- The contract route with its own body check at the inline-closure header, for a body that no
+  route above takes: before a covered run (`CoveredContract.candidate`), a body that begins with
+  calls of comparisons of the contract registry and goes on with a covered run with a
+  nonpersistent decrement; or a counted body with object `cases` whose arms call those
+  comparisons, with self calls only in tail position (`ContractShaped.candidate`), which without a
+  self call in tail position is left to the other routes while `casesLast` is unset. -/
+  coveredContract : Bool
+  /-- Whether the contract route at the inline-closure header may take the body
+  (`ContractHeader.candidate`, or `coveredContract` with its own body check), for a body that no
+  route above takes. -/
+  contractHeader : Bool
+  /-- The contract route for a module with members (`ContractModule.candidate`), for a body that no
+  route above takes, at the inline-closure header when a body of the module projects or unboxes an
+  object; a candidate at the header that the route does not take is rejected, and
+  `certifyRecordedCosting` decides it again under `Config.lp64`. -/
+  contractModule? : Option Bool
+  /-- Whether the contract route for a module with members takes the body at the inline-closure
+  header (`contractModule? = some true`). -/
+  contractModuleHeader : Bool
+  /-- The call route at the dispatcher (`Calls.dispatcherNodes`): a body that no route above takes,
+  that the call route may take, in a lowered file whose bodies call a function with a node at the
+  dispatcher (`Calls.bodiesCallDispatcher`: `lean_nat_to_int`, the `Int` functions and
+  `lean_intN_of_nat`), whose `Computes` theorems (such as
+  `Tactic.Header.NatToInt.computes_natToInt_small`) call the internal `lean_unbox` of the
+  inline-closure header, is evaluated under `Config.lp64InlineClosure`; a rejection there is decided
+  again under `Config.lp64`. So is a body whose lowered file calls a `Nat` comparison
+  (`Calls.bodiesCallNatDec`, `natDec`; its rows call the adapted `lean_is_scalar`) and that neither
+  the closure route below nor a route above takes, except the contract module route under
+  `Config.lp64` (`ContractModule.candidate` = `some false`), which then runs at the inline-closure
+  header too, beside the call route's level-(3) claim at the dispatcher. -/
+  natDec : Bool
+  /-- The closure route (`ClosureRoute.candidate?`): a root that no route above takes, whose lowered
+  body allocates a closure of an internal function and passes it to an internal function, is
+  evaluated under `Config.lp64InlineClosure`, whose header defines the `lean_unbox` and `lean_box`
+  that the code of the closure calls; the call route does not take it (`lean_alloc_closure` has no
+  header row). -/
+  closureHeader : Bool
+  /-- The once route with counts at the inline-closure header (`ContractOnce.countedHeader`), for a
+  body no route above takes; a rejection there is decided again under `Config.lp64`. -/
+  onceHeader : Bool
+  /-- The covered route for a body that begins with object `cases` (`CoveredRoute.takesCases`), at
+  the inline-closure header: a body that no route above and not the call route takes, after every
+  other route (`casesLast`); a rejection there is decided again under `Config.lp64`. -/
+  coveredCases : Bool
+  /-- The join route with projections at the inline-closure header (`JoinData.candidate`, with the
+  bodies whose spine starts with field reads, `ScalarPrefix.prefixRead`), for a body that no route
+  above, not the call route and not the selection under `Config.lp64` takes; a rejection there is
+  decided again under `Config.lp64`. -/
+  joinDataHeader : Bool
+  /-- Whether the counted route at the inline-closure header takes the body: `Counted.takesCalls` on
+  its module, or the closure applications of that route (`closureCounted`, and after the other
+  routes of that header `closureReleases`, `Counted.releasesClosure`, or a head that releases before
+  partial applications, `releasesBeforePap`, or a first call of a definition whose body
+  `Counted.releasesClosure` takes). -/
+  countedHeader : Bool
+  /-- Whether the body is evaluated under `Config.lp64InlineClosure` (the object-tag route, any
+  route above at that header, with `runCases` the run-check route with `cases` for a body of
+  object `cases`, the wrapper route's `topCandidate?` or the join route with object `cases` on
+  parameters, `joinShaped?`) rather than `Config.lp64`. -/
+  inline : Bool
+  /-- The array route at the inline-closure header (`ArrayHeader.candidate`): a body that no route
+  above takes, that projects or unboxes an object and calls an operation of the `Array` table, and
+  that passes the line check, is evaluated under `Config.lp64InlineClosure` (`inline` holds), whose
+  profile `BodyProfile.headerArray` takes the projections; a rejection there is decided again under
+  `Config.lp64`. -/
+  arrayHeader : Bool := false
+  /-- The array module route at the inline-closure header (`ArrayModule.headerCandidate`): a body
+  that no route above takes, whose module is a candidate of the array module route and has a body
+  that projects or unboxes an object, is evaluated under `Config.lp64InlineClosure` (`inline`
+  holds), whose profile `BodyProfile.headerArray` takes the projections; a rejection there is
+  decided again under `Config.lp64`. -/
+  arrayModuleHeader : Bool := false
+  /-- The candidate of the wrapper route for a body in the place of the callee of a wrapper
+  (`Wrapper.topCandidate?`, `Wrapper.Candidate.top`): a body that no route above takes and that is
+  no candidate of the wrapper route, evaluated under `Config.lp64InlineClosure` (`inline`
+  holds). -/
+  topCandidate? : Option Wrapper.Candidate := none
+  /-- The claims of the join route with object `cases` on parameters (`JoinShaped.candidate?`):
+  for a body that no route above takes, that declares a join point and has an object `cases` on a
+  parameter, the parameters with their types and constructors; with no such `cases`, the
+  parameters whose fields the body reads before a reset block of them, when the covered route with
+  reset blocks finds a budget at them (`CoveredJoinsRoute.resetCandidate?`); with field claims
+  (`joinFields`), the claims on parameters, none when there are none. The check of the route
+  is the kernel evaluation of `Closing.Input.joinShapedCheck` at their shape context
+  (`JoinFields.shapesE`, `JoinShaped.readyE`). -/
+  joinShaped? : Option (List (FVarId × Name × List CtorInfo)) := none
+  /-- The budget of the covered route with reset blocks (`CoveredJoinsRoute.candidate?`): for a
+  candidate of the join route with object `cases` on parameters (`joinShaped?`), the least budget
+  at which `checkCoveredJoins` accepts its body at the layouts of the claims of that route (with
+  field claims and no claim on a parameter, also at the field layouts of `joinFields`,
+  `CoveredJoinsRoute.Budget.fields`), or else `checkScalarJoins`
+  (`CoveredJoinsRoute.Budget.scalar`). When the kernel rejects the readiness
+  check of the join route for the body, the decision takes the covered route instead
+  (`CoveredJoinsRoute.certify`). -/
+  coveredJoins? : Option CoveredJoinsRoute.Budget := none
+  /-- Whether the budget of `coveredJoins?` takes calls of the other members of the module of the
+  body (`CoveredJoinsRoute.callsMembers`): the decision then leaves the join route with call
+  `let`s, which takes calls of header targets only, for the readiness check of the join route
+  without calls, whose rejection leads to the covered route. -/
+  coveredJoinsCalls : Bool := false
+  /-- The claims and the budget of the covered route for a wrapper of a member with reset blocks
+  or join points (`CoveredJoinsWrapperRoute.candidate?`), for a body that no route above takes;
+  the decision takes `CoveredJoinsWrapperRoute.certify?` at the inline-closure header. -/
+  joinsWrapper? : Option (List (FVarId × Name × List CtorInfo) × CoveredJoinsRoute.Budget) := none
+  /-- The field claims of the join route (`JoinFields.candidate?`): for a body that no route above
+  takes, that declares a join point and has an object `cases` on a read `let y := proj[i] x` out of
+  an object parameter `x` that no claim of `joinShaped?` is on, the fields shape of each such `x`
+  at those positions and the constructor shape of each read of them. With field claims
+  `joinShaped?` holds, with no claim when the body has no object `cases` on a parameter, and the
+  check of the route is at the shape context of both (`JoinFields.shapesE`). Not for the claims of
+  the covered route with reset blocks (`CoveredJoinsRoute.resetCandidate?`). -/
+  joinFields : List (FVarId × CertiLean.Simulation.Concrete.Heap.ObjectShape) := []
+
+/-- The route flags (`RouteFlags`) of the declaration `f` at its recording `recording`, from its
+evaluation under `Config.lp64` (`lp64Compiled?`) and the candidate of the call route (`candidate?`);
+a flag of a route that evaluates the body under `Config.lp64InlineClosure` sets `taken`, and the
+covered route for object `cases` and the contract route for a body of object `cases` without a
+self call in tail position (`ContractShaped.candidate`) are left to the other routes while
+`casesLast` is unset, which is then set. With `runCases` (the pass of the run-check route with `cases`), a body of object `cases`
+that this route may take (`runCandidateWith true`) is evaluated under `Config.lp64InlineClosure`.
+A candidate of the contract module route sets `contractSeen?`; without `contractModule` the body is
+no candidate of that route, and the routes below it decide it (`certifyRecordedCosting`). -/
+def routeFlags (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name)
+    (candidate? : Evaluation → MetaM (Option Nat)) (recording : Recording) (casesLast : IO.Ref Bool)
+    (taken : IO.Ref Bool) (spent : IO.Ref (Nat × Array StepCost)) (object : Bool)
+    (lineAllowed : Evaluation → MetaM Bool) (runCases : Bool)
+    (contractSeen? : Option (IO.Ref Bool) := none) (contractModule : Bool := true) :
+    DecisionM RouteFlags := do
+  -- On the module route, the call targets of the search of a candidate and its shaped members
+  -- (`Shaped.moduleTargets`).
+  let shapedCandidate? : Option Shaped.Candidate ← match lp64Compiled? with
+    | some (.ok evaluation) =>
+      match evaluation.definitions.findIdx? (·.declaration.name == f) with
+      | some index =>
+        let some definition := evaluation.definitions[index]? | pure none
+        match definition.declaration.value with
+        | .code code =>
+          if (parameterRejection definition.declaration.params.toList).isSome &&
+              !CoveredRoute.takesKnownCases evaluation index then
+            let (targets, members) ← Shaped.moduleTargets evaluation f
+            let headerNames := ((← Calls.lineHeaders evaluation index (mkConst ``Unit.unit)).map
+              fun header => some header.row.function).toArray
+            let shaped ← Shaped.candidate? definition.declaration.params code targets headerNames
+              (scalarReads := true) members
+            -- A body with an increment or a decrement that is not persistent, with counted members
+            -- (`Shaped.Candidate.countedModule`), when the covered route for a body that begins
+            -- with object `cases` does not take it (`CoveredRoute.takesCases`).
+            let shaped := if CoveredRoute.takesCases evaluation index then shaped
+              else shaped.map (·.countedModule code targets)
+            -- Else a body with field reads whose members are counted
+            -- (`Shaped.countedCandidate?`), or a body with self tail calls that reaches no other
+            -- definition of the C file, maybe through the header calls `headerNames`
+            -- (`Shaped.tailCandidate?`, or for a body that does not start with an object `cases`
+            -- and that no contract route below may take, `Shaped.bodyTailCandidate?`, else for a
+            -- body that calls itself outside tail position, `Shaped.selfCandidate?`, also with
+            -- the other definitions it reaches when the search took them all).
+            if shaped.isSome then pure shaped
+            else
+              let counted ← Shaped.countedCandidate? evaluation f definition.declaration.params code
+              let others := Module.members? evaluation index
+              if counted.isSome || others.any (fun all => !Module.callsItself evaluation index ||
+                  all.length != targets.size + 1) then pure counted
+              else
+                let tail ← if others.isSome then pure none
+                  else Shaped.tailCandidate? definition.declaration (counts := false) headerNames
+                if tail.isSome || ContractHeader.candidate lp64Compiled? f ||
+                    CoveredContract.candidate lp64Compiled? f ||
+                    (ContractModule.candidate lp64Compiled? f).isSome ||
+                    (← ContractShaped.candidate lp64Compiled? f).isSome then
+                  pure tail
+                else
+                  let body ← if others.isSome then pure none
+                    else Shaped.bodyTailCandidate? definition.declaration headerNames
+                  -- Else, for a body with a nonpersistent increment or decrement that also calls
+                  -- itself outside tail position, the same two with self calls
+                  -- (`Shaped.Candidate.selfCalls`).
+                  let body ← if body.isSome || others.isSome then pure body else do
+                    let withSelf ← Shaped.tailCandidate? definition.declaration (counts := false)
+                      headerNames (selfCalls := !Module.persistentCounts code)
+                    if withSelf.isSome then pure withSelf
+                    else
+                      Shaped.bodyTailCandidate? definition.declaration headerNames
+                        (selfCalls := true)
+                  if body.isSome then pure body
+                  else Shaped.selfCandidate? definition.declaration headerNames targets members
+          else pure none
+        | _ => pure none
+      | none => pure none
+    | _ => pure none
+  let wrapperCandidate? ← Wrapper.candidate? f lp64Compiled? shapedCandidate?
+  -- The counted route at the inline-closure header (`Counted.Context.header`): a body that is not
+  -- the shaped or wrapper route's, that the call route may not take, and whose module the counted
+  -- route may take (`Counted.takesCalls`) with a projection or an unboxing in a body
+  -- (`Module.projects`), whose facts `BodyProfile.dispatcher` lacks, is evaluated under
+  -- `Config.lp64InlineClosure`. A body that calls no other definition of the C file is a module of
+  -- its own (`alone`), unless the contract route at that header may take it
+  -- (`ContractHeader.candidate`).
+  let countedHeader ← match lp64Compiled?, shapedCandidate?, wrapperCandidate? with
+    | some (.ok evaluation), none, none => do
+      let some index := evaluation.definitions.findIdx? (·.declaration.name == f) | pure false
+      let some definition := evaluation.definitions[index]? | pure false
+      let .code code := definition.declaration.value | pure false
+      let alone := !ContractHeader.candidate lp64Compiled? f
+      let some (_, bodies) := Module.memberBodies? evaluation index alone | pure false
+      if !(code :: bodies).any Module.projects || (← candidate? evaluation).isSome then
+        pure false
+      else
+        let headerNames := ((← Calls.lineHeaders evaluation index (mkConst ``Unit.unit)).map
+          fun header => some header.row.function).toArray
+        Counted.takesCalls evaluation index code headerNames alone
+    | _, _, _ => pure false
+  -- The run-check route at the inline-closure header (`RunCheck.candidate`): a body that no route
+  -- above takes, with a nonpersistent decrement, whose nodes the run check takes, beside the
+  -- ground statics that the body reads (`Statics.staticReads`) and the once cells it reads
+  -- (`Once.onceReadsWithin`) and the calls of the other functions of its module
+  -- (`RunCheck.memberCalls`), in a module that the covered route does not take. `runCandidateWith
+  -- true` is the candidate of the run-check route with `cases`, which runs after every other route,
+  -- the counted route among them, and needs no nonpersistent decrement.
+  let runCalls (evaluation : Evaluation) : Array Name :=
+    match evaluation.definitions.findIdx? (·.declaration.name == f) with
+    | some index =>
+      if CoveredRoute.takes evaluation index then #[] else RunCheck.memberCalls evaluation index
+    | none => #[]
+  let runCandidateWith (cases : Bool) : DecisionM Bool :=
+    match lp64Compiled?, wrapperCandidate? with
+    | some (.ok evaluation), none =>
+      if countedHeader && !cases then pure false
+      else match evaluation.definitions.find? (·.declaration.name == f) with
+        | some definition =>
+          match definition.declaration.value with
+            | .code code =>
+              RunCheck.candidate definition.declaration
+                ((Statics.staticReads evaluation.functions code).map (·.1))
+                ((Once.onceReadsWithin recording evaluation.functions code).map (·.name)).toArray
+                (runCalls evaluation) cases
+            | _ => RunCheck.candidate definition.declaration
+        | none => pure false
+    | _, _ => pure false
+  let runCandidate ← runCandidateWith false
+  -- A shaped candidate takes the run-check route only when the shaped route does not take it.
+  let runHeader := runCandidate && shapedCandidate?.isNone
+  -- The covered route at the inline-closure header (`CoveredRoute.takes`): a body that no route
+  -- above and not the call route takes, whose module has a nonpersistent decrement and only nodes
+  -- of the covered check.
+  let coveredHeader ← match lp64Compiled?, shapedCandidate?, wrapperCandidate? with
+    | some (.ok evaluation), none, none =>
+      if countedHeader || runHeader || (← candidate? evaluation).isSome then pure false
+      else pure (((evaluation.definitions.findIdx? (·.declaration.name == f)).map
+        (CoveredRoute.takes evaluation)).getD false)
+    | _, _, _ => pure false
+  -- The covered route after reads of ground statics (`CoveredReadRoute.takes`), where the covered
+  -- route does not take the bodies: it goes where the covered route goes, and
+  -- `CoveredReadRoute.certify?` takes it after `CoveredRoute.certify?` and the run-check route.
+  -- The owned kind (`CoveredReadRoute.takesAt true`, `some true`) comes after every other route
+  -- (`casesLast`), so that a route that certifies the body without it, such as the ground route,
+  -- keeps it.
+  let last ← casesLast.get
+  let coveredRead? : Option Bool := match lp64Compiled?, shapedCandidate?, wrapperCandidate? with
+    | some (.ok evaluation), none, none =>
+      if countedHeader || coveredHeader then none
+      else (evaluation.definitions.findIdx? (·.declaration.name == f)).bind fun index =>
+        if CoveredReadRoute.takesAt false evaluation index then some false
+        else if CoveredReadRoute.takesAt true evaluation index then some true
+        else none
+    | _, _, _ => none
+  let coveredRead ← if coveredRead?.isSome then match lp64Compiled? with
+      | some (.ok evaluation) => pure (← candidate? evaluation).isNone
+      | _ => pure false
+    else pure false
+  let coveredRead ← if coveredRead && coveredRead? == some true && !last then
+      casesLast.set true *> pure false
+    else pure coveredRead
+  let coveredHeader := coveredHeader || coveredRead
+  let routed := shapedCandidate?.isSome || wrapperCandidate?.isSome || countedHeader || runHeader ||
+    coveredHeader
+  -- The contract route with its own body check at the inline-closure header, for a body that no
+  -- route above takes: before a covered run (`CoveredContract.candidate`), a body that begins with
+  -- calls of comparisons of the contract registry and goes on with a covered run with a
+  -- nonpersistent decrement; or a counted body with object `cases` whose arms call those
+  -- comparisons, with self calls only in tail position (`ContractShaped.candidate`). A body of
+  -- the latter without a self call in tail position is left to the other routes while `casesLast`
+  -- is unset, which is then set; with `casesLast` set it is taken when neither the covered route
+  -- for object `cases` (`CoveredRoute.takesCases`) nor the run-check route with `cases` may take
+  -- it, so that a route that certifies the body without it keeps it.
+  let coveredContract ← if routed then pure false
+    else if CoveredContract.candidate lp64Compiled? f then pure true
+    else match ← ContractShaped.candidate lp64Compiled? f, lp64Compiled? with
+      | some true, _ => pure true
+      | some false, some (.ok evaluation) =>
+        if !last then casesLast.set true *> pure false
+        else if ((evaluation.definitions.findIdx? (·.declaration.name == f)).map
+            (CoveredRoute.takesCases evaluation)).getD false then pure false
+        else (! ·) <$> runCandidateWith true
+      | _, _ => pure false
+  -- A body with count steps (`ContractModule.countSteps`) that calls an operation of the `Array`
+  -- table (`ArrayHeader.callsArray`) is left to the contract module route below, which takes it at
+  -- the inline-closure header (`EndToEnd.HeaderCountedContractArrayModuleCallRefines`); without
+  -- that route (`contractModule` unset, the decision again after its rejection) the contract route
+  -- at that header may take it.
+  let arrayCounted := match lp64Compiled? with
+    | some (.ok evaluation) =>
+      match evaluation.definitions.find? (·.declaration.name == f) with
+      | some definition => match definition.declaration.value with
+        | .code code => ContractModule.countSteps [code] && ArrayHeader.callsArray code
+        | _ => false
+      | none => false
+    | _ => false
+  let contractHeader := !routed &&
+    (ContractHeader.candidate lp64Compiled? f && !(contractModule && arrayCounted) || coveredContract)
+  -- The contract route for a module with members (`ContractModule.candidate`), for a body that no
+  -- route above takes, at the inline-closure header when a body of the module projects or unboxes
+  -- an object. A candidate that the route does not take is decided again without the route
+  -- (`contractModule` unset, `certifyRecordedCosting`), where the call route at the dispatcher below
+  -- may take it.
+  let contractModule? := if contractModule && !routed && !contractHeader then
+      ContractModule.candidate lp64Compiled? f
+    else none
+  if contractModule?.isSome then
+    if let some seen := contractSeen? then seen.set true
+  let contractModuleHeader := contractModule? == some true
+  -- The call route at the dispatcher (`Calls.dispatcherNodes`): a body that no route above takes,
+  -- that the call route may take, in a lowered file whose bodies call a function with a node at
+  -- the dispatcher (`Calls.bodiesCallDispatcher`: `lean_nat_to_int`, the `Int` functions and
+  -- `lean_intN_of_nat`), whose `Computes` theorems (such as
+  -- `Tactic.Header.NatToInt.computes_natToInt_small`) call the internal `lean_unbox` of the
+  -- inline-closure header, is evaluated under `Config.lp64InlineClosure`; a rejection there is
+  -- decided again under `Config.lp64`. So is a body whose lowered file calls a `Nat` comparison
+  -- (`Calls.bodiesCallNatDec`, `natDec`; its rows call the adapted `lean_is_scalar`) and that
+  -- neither the closure route below nor a route above takes, except the contract module route
+  -- under `Config.lp64` (`ContractModule.candidate` = `some false`), which then runs at the
+  -- inline-closure header too, beside the call route's level-(3) claim at the dispatcher.
+  let natDec := match lp64Compiled? with
+    | some (.ok evaluation) => !routed && !contractHeader && contractModule? != some true &&
+      Calls.bodiesCallNatDec evaluation && (ClosureRoute.candidate? evaluation f).isNone
+    | _ => false
+  let dispatcherHeader ← match lp64Compiled? with
+    | some (.ok evaluation) =>
+      if routed || contractHeader || (contractModule?.isSome && !natDec) then pure false
+      else if Calls.bodiesCallDispatcher evaluation || natDec then
+        pure (← candidate? evaluation).isSome
+      else pure false
+    | _ => pure false
+  if routed || contractHeader || contractModuleHeader || dispatcherHeader then taken.set true
+  -- The closure route (`ClosureRoute.candidate?`): a root that no route above takes, whose lowered
+  -- body allocates a closure of an internal function and passes it to an internal function, is
+  -- evaluated under `Config.lp64InlineClosure`, whose header defines the `lean_unbox` and
+  -- `lean_box` that the code of the closure calls; the call route does not take it
+  -- (`lean_alloc_closure` has no header row).
+  let closureHeader := match lp64Compiled? with
+    | some (.ok evaluation) =>
+      !(routed || contractHeader || contractModule?.isSome || dispatcherHeader) &&
+        (ClosureRoute.candidate? evaluation f).isSome
+    | _ => false
+  -- The closure applications of the counted route at the inline-closure header
+  -- (`Counted.takesClosure`): a body that no route above takes and the call route may not take,
+  -- whose head projects fields before closure applications or starts with a `cases` on the result
+  -- of a closure application (`Counted.appliesCases`), or begins with a `cases` on a parameter
+  -- of object type (`CoveredRoute.objectCasesTop`) with closure applications in its arms, or that
+  -- first calls a definition whose body is such or releases before partial applications and a
+  -- return (`releasesBeforePap`), or is one `cases` block with such a head in an arm
+  -- (`releasesBeforePapCases`) (`Counted.takesClosureCall`, also when the call route may take
+  -- it), or that first calls a definition whose body begins with a `cases` on a parameter of
+  -- object type (`CoveredRoute.objectCasesTop`) with closure applications in its arms, also when
+  -- no arm projects (the callee route `casesCallee?` of `Counted.certifyClosure`), is evaluated
+  -- under `Config.lp64InlineClosure` for the counted route
+  -- (`Counted.Context.header`); a rejection there is decided again under `Config.lp64`.
+  let closureCounted ← match lp64Compiled?, shapedCandidate?, wrapperCandidate? with
+    | some (.ok evaluation), none, none =>
+      if routed || contractHeader || contractModule?.isSome || dispatcherHeader ||
+          closureHeader then
+        pure false
+      else
+        match evaluation.definitions.find? (·.declaration.name == f) with
+        | some definition => match definition.declaration.value with
+          | .code code =>
+            if Counted.takesClosure code || ((Counted.closureTail? true code).isSome &&
+                ((evaluation.definitions.findIdx? (·.declaration.name == f)).map
+                  (CoveredRoute.objectCasesTop evaluation)).getD false) then
+              pure (← candidate? evaluation).isNone
+            else if Counted.takesClosureCall evaluation code fun callee =>
+                Counted.takesClosure callee || releasesBeforePap false callee ||
+                  releasesBeforePapCases callee then
+              pure true
+            else if (match code with
+                | .let declaration _ => match declaration.value with
+                  | .fap name _ =>
+                    match evaluation.definitions.findIdx? (·.declaration.name == name) with
+                    | some index => CoveredRoute.objectCasesTop evaluation index &&
+                      (evaluation.definitions[index]?.any fun callee =>
+                        match callee.declaration.value with
+                        | .code callee => (Counted.closureTail? true callee).isSome
+                        | .extern _ => false)
+                    | none => false
+                  | _ => false
+                | _ => false : Bool) then
+              pure true
+            else pure false
+          | .extern _ => pure false
+        | none => pure false
+    | _, _, _ => pure false
+  if closureCounted then taken.set true
+  -- The once route with counts at the inline-closure header (`ContractOnce.countedHeader`), for a
+  -- body no route above takes; a rejection there is decided again under `Config.lp64`.
+  let onceHeader := !(routed || contractHeader || contractModule?.isSome || dispatcherHeader ||
+    closureHeader || closureCounted) && ContractOnce.countedHeader lp64Compiled? recording f
+  if onceHeader then taken.set true
+  -- The covered route for a body that begins with object `cases` (`CoveredRoute.takesCases`), at
+  -- the inline-closure header: a body that no route above and not the call route takes, after
+  -- every other route (`casesLast`); a rejection there is decided again under `Config.lp64`.
+  let coveredCases ← match lp64Compiled?, shapedCandidate?, wrapperCandidate? with
+    | some (.ok evaluation), none, none =>
+      if routed || contractHeader || contractModule?.isSome || dispatcherHeader || closureHeader ||
+          closureCounted || onceHeader || (← candidate? evaluation).isSome then pure false
+      else pure (((evaluation.definitions.findIdx? (·.declaration.name == f)).map
+        (CoveredRoute.takesCases evaluation)).getD false)
+    | _, _, _ => pure false
+  let coveredCases ← if coveredCases && !last then casesLast.set true *> pure false
+    else pure coveredCases
+  if coveredCases then taken.set true
+  -- The join route with projections at the inline-closure header (`JoinData.candidate`, with the
+  -- bodies whose spine starts with field reads, `ScalarPrefix.prefixRead`), for a body that no
+  -- route above, not the call route and not the selection under `Config.lp64` takes; a rejection
+  -- there is decided again under `Config.lp64`. Its check takes no object `cases`, so a candidate
+  -- of the join route with object `cases` on parameters (`JoinShaped.candidate?`) or on fields of
+  -- parameters (`JoinFields.candidate?`) goes there.
+  let joinDataHeader ← match lp64Compiled? with
+    | some (.ok evaluation) =>
+      if routed || contractHeader || contractModule?.isSome || dispatcherHeader || closureHeader ||
+          closureCounted || onceHeader || coveredCases ||
+          !JoinData.candidate (fun code => JoinData.hasDataLet code || ScalarPrefix.prefixRead code)
+            lp64Compiled? f ||
+          (← JoinShaped.candidate? lp64Compiled? f).isSome ||
+          (← JoinFields.candidate? lp64Compiled? f []).isSome ||
+          (← candidate? evaluation).isSome then
+        pure false
+      else
+        let attempt : TermElabM (Except Rejection BodySelection) :=
+          ExceptT.run (selectBody spent f recording object evaluation (← lineAllowed evaluation))
+        pure ((← (ExceptT.lift attempt : DecisionM _)) matches .error _)
+    | _ => pure false
+  if joinDataHeader then taken.set true
+  -- The array route at the inline-closure header (`ArrayHeader.candidate`), for a body that no
+  -- route above takes; a rejection there is decided again under `Config.lp64`.
+  let arrayHeader := !(routed || contractHeader || contractModule?.isSome || dispatcherHeader ||
+    closureHeader || closureCounted || onceHeader || coveredCases || joinDataHeader) &&
+    ArrayHeader.candidate lp64Compiled? f
+  if arrayHeader then taken.set true
+  -- The array module route at the inline-closure header (`ArrayModule.headerCandidate`), for a
+  -- body that no route above takes; a rejection there is decided again under `Config.lp64`.
+  let arrayModuleHeader := !(routed || contractHeader || contractModule?.isSome ||
+    dispatcherHeader || closureHeader || closureCounted || onceHeader || coveredCases ||
+    joinDataHeader || arrayHeader) && ArrayModule.headerCandidate lp64Compiled? f
+  if arrayModuleHeader then taken.set true
+  -- The closure applications of the counted route at the inline-closure header after a head with
+  -- releases (`Counted.releasesClosure`): a body that no route above and not the call route takes,
+  -- whose head before closure applications has what only the counted route at that header reads,
+  -- or whose head releases before partial applications and a return (`releasesBeforePap`), or
+  -- that is one `cases` block with such a head in an arm (`releasesBeforePapCases`), or that first
+  -- calls a definition whose body has such a head (`Counted.takesClosureCall` at
+  -- `Counted.releasesClosure`), is evaluated under `Config.lp64InlineClosure` for the counted route
+  -- (`Counted.Context.header`); a rejection there is decided again under `Config.lp64`.
+  let closureReleases ← match lp64Compiled?, shapedCandidate?, wrapperCandidate? with
+    | some (.ok evaluation), none, none =>
+      if routed || contractHeader || contractModule?.isSome || dispatcherHeader ||
+          closureHeader || closureCounted || onceHeader || coveredCases || joinDataHeader ||
+          arrayHeader || arrayModuleHeader then
+        pure false
+      else
+        match evaluation.definitions.find? (·.declaration.name == f) with
+        | some definition => match definition.declaration.value with
+          | .code code =>
+            if Counted.releasesClosure code || releasesBeforePap false code ||
+                releasesBeforePapCases code ||
+                Counted.takesClosureCall evaluation code Counted.releasesClosure then
+              pure (← candidate? evaluation).isNone
+            else pure false
+          | .extern _ => pure false
+        | none => pure false
+    | _, _, _ => pure false
+  if closureReleases then taken.set true
+  -- From here on, the counted route at the inline-closure header includes these bodies.
+  let countedHeader := countedHeader || closureCounted || closureReleases
+  -- With `runCases`, a body of object `cases` that the run-check route with `cases` may take is
+  -- evaluated under the inline-closure header, whose `Closing.Input.inlineClosure` that route
+  -- needs, also when no flag above holds for it.
+  let casesBody := match lp64Compiled? with
+    | some (.ok evaluation) =>
+      (evaluation.definitions.find? (·.declaration.name == f)).any fun definition =>
+        (definition.declaration.value matches .code (.cases ..))
+    | _ => false
+  let runCasesHeader ← if runCases && casesBody then runCandidateWith true else pure false
+  let inline := object || routed || contractHeader || contractModuleHeader || dispatcherHeader ||
+    closureHeader || closureCounted || onceHeader || coveredCases || joinDataHeader ||
+    arrayHeader || closureReleases || runCasesHeader || arrayModuleHeader
+  -- The wrapper route for a body in the place of the callee of a wrapper
+  -- (`Wrapper.topCandidate?`), for a body that no route above takes.
+  let topCandidate? ← if inline || wrapperCandidate?.isSome then pure none
+    else Wrapper.topCandidate? f lp64Compiled? shapedCandidate?
+  let inline := inline || topCandidate?.isSome
+  -- The join route with object `cases` on parameters (`JoinShaped.candidate?`), for a body that no
+  -- route above takes.
+  let joinShaped? ← if inline || wrapperCandidate?.isSome || shapedCandidate?.isSome then pure none
+    else JoinShaped.candidate? lp64Compiled? f
+  let parameterClaims := joinShaped?.isSome
+  -- With no claim there, the claims of the parameters whose fields the body reads before a reset
+  -- block of them, when the covered route with reset blocks finds a budget at them
+  -- (`CoveredJoinsRoute.resetCandidate?`).
+  let joinShaped? ← if joinShaped?.isSome || inline || wrapperCandidate?.isSome ||
+      shapedCandidate?.isSome then pure joinShaped?
+    else CoveredJoinsRoute.resetCandidate? recording lp64Compiled? f
+  -- The field claims of the join route (`JoinFields.candidate?`) outside the parameters of its
+  -- claims, for a body that no route above takes and not for the claims of the covered route with
+  -- reset blocks; with field claims, the join route has a candidate.
+  let joinFields ← if inline || wrapperCandidate?.isSome || shapedCandidate?.isSome ||
+      (!parameterClaims && joinShaped?.isSome) then pure []
+    else pure ((← JoinFields.candidate? lp64Compiled? f ((joinShaped?.getD []).map (·.1))).getD [])
+  let joinShaped? := if joinFields.isEmpty then joinShaped? else some (joinShaped?.getD [])
+  -- That route evaluates the body under the inline-closure header; a rejection there is decided
+  -- again under `Config.lp64` with no route of that header (`taken`).
+  if joinShaped?.isSome then taken.set true
+  let inline := inline || joinShaped?.isSome
+  -- The covered route with reset blocks, for a candidate of that route whose body passes
+  -- `checkCoveredJoins` at a budget.
+  -- With field claims and no claim on a parameter, at the field layouts of the field claims.
+  let coveredJoins? := joinShaped?.bind fun claims =>
+    CoveredJoinsRoute.candidate? recording lp64Compiled? f claims
+      (if parameterClaims then [] else joinFields)
+  let coveredJoinsCalls := coveredJoins?.isSome && CoveredJoinsRoute.callsMembers lp64Compiled? f
+  -- The covered route for a wrapper of a member with reset blocks or join points
+  -- (`CoveredJoinsWrapperRoute.candidate?`), for a body that no route above takes; a rejection
+  -- there is decided again under `Config.lp64` with no route of that header (`taken`).
+  let joinsWrapper? ← if inline || wrapperCandidate?.isSome || shapedCandidate?.isSome then
+      pure none
+    else CoveredJoinsWrapperRoute.candidate? recording lp64Compiled? f
+  if joinsWrapper?.isSome then taken.set true
+  let inline := inline || joinsWrapper?.isSome
+  return {
+    shapedCandidate? := shapedCandidate?, wrapperCandidate? := wrapperCandidate?,
+    runCalls := runCalls, runCandidateWith := runCandidateWith, runHeader := runHeader,
+    coveredRead := coveredRead, coveredHeader := coveredHeader, coveredContract := coveredContract,
+    contractHeader := contractHeader, contractModule? := contractModule?,
+    contractModuleHeader := contractModuleHeader, natDec := natDec, closureHeader := closureHeader,
+    onceHeader := onceHeader, coveredCases := coveredCases, joinDataHeader := joinDataHeader,
+    countedHeader := countedHeader, inline := inline, arrayHeader := arrayHeader,
+    arrayModuleHeader := arrayModuleHeader, topCandidate? := topCandidate?,
+    joinShaped? := joinShaped?, coveredJoins? := coveredJoins?,
+    coveredJoinsCalls := coveredJoinsCalls, joinFields := joinFields,
+    joinsWrapper? := joinsWrapper? }
+
+/-- Whether the contract route of the body `code` calls `lean_nat_to_int`: the body calls
+`Int.ofNat` (`Module.codeCalls`), at a hole or after one, since a hole covers its continuation (the
+arms of a `cases` after a comparison, the rest of the body after a call of the arithmetic). -/
+def callsNatToInt (code : Code .impure) : Bool :=
+  (Module.codeCalls code).any Calls.natToIntNames.contains
+
+/-- The call targets and member bodies `module` of the module route (`Module.memberBodies?`), each
+body after the closure applications at its head (`Counted.closureTail` at `projections`): the
+members whose bodies start with closure applications are the callees of the call node of the
+counted route (`ClosureStep.call`, `Counted.certifyClosure`), which takes those applications with
+closure steps, so the search before G (`uncheckedHoleRejection?`) reads the rest of each body. -/
+def closureMemberBodies (projections : Bool) :
+    Option (Array (Option Name) × List (Code .impure)) →
+      Option (Array (Option Name) × List (Code .impure))
+  | some (names, bodies) => some (names, bodies.map (Counted.closureTail · projections))
+  | none => none
+
+end CertiLean.Tactic.Certify.Verdict

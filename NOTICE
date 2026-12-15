@@ -1,17 +1,17 @@
 CertiLean
 Copyright (c) 2026 Robert Joseph George
 
-CertiLean (the `LeanCodegen` Lean library and the CertiLean package) is
+CertiLean (the `CertiLean` Lean library and the assembly package) is
 distributed under the Apache License, Version 2.0 (LICENSE,
-LICENSES/Apache-2.0.txt), except for the files listed below under "CertiLean
+LICENSES/Apache-2.0.txt), except for the files listed below under "Assembly
 package" and "CompCert".
 
-CertiLean package
------------------
-The Lean package in CertiLean/ is our own code, distributed under the Apache
-License, Version 2.0 (CertiLean/LICENSE), except for two files:
+Assembly package
+----------------
+The Lean package in Asm/ is our own code, distributed under the Apache
+License, Version 2.0 (Asm/LICENSE), except for two files:
 
-  CertiLean/CertiLean/ClightAsm.lean adapts the proof of
+  Asm/CertiLeanAsm/ClightAsm.lean adapts the proof of
     transf_c_program_correct in CompCert4Lean's Driver/Compiler.lean, a
     translation of CompCert's driver/Compiler.v that CompCert4Lean distributes
     under the INRIA Non-Commercial License Agreement. This file is distributed
@@ -19,7 +19,7 @@ License, Version 2.0 (CertiLean/LICENSE), except for two files:
     educational, research or evaluation use only, and carries the SPDX header
     LicenseRef-INRIA-NC-CompCert.
 
-  CertiLean/CertiLean/Entry/Switch.lean adapts normalizeSwitch and compileSwitch
+  Asm/CertiLeanAsm/Entry/Switch.lean adapts normalizeSwitch and compileSwitch
     of CompCert4Lean's Prototype/RuntimeHelpers.lean, which include the switch
     compilation of CompCert's common/Switchaux.ml and the heuristics of
     backend/Selectionaux.ml, and which CompCert4Lean's LICENSE keeps under
@@ -52,20 +52,20 @@ General Public License, version 3 or (at your option) any later version
 (LICENSES/LGPL-3.0-or-later.txt, which supplements LICENSES/GPL-3.0-or-later.txt);
 each carries an SPDX header naming the CompCert sources it transcribes:
 
-  LeanCodegen/CompCert/V318/Backend.lean  (common/Smallstep.v)
-  LeanCodegen/CompCert/V318/Clight.lean  (common/AST.v, cfrontend/Ctypes.v, cfrontend/Cop.v, cfrontend/Clight.v)
-  LeanCodegen/CompCert/V318/Concrete/Cop.lean  (cfrontend/Cop.v)
-  LeanCodegen/CompCert/V318/Concrete/Layout.lean  (cfrontend/Ctypes.v)
-  LeanCodegen/CompCert/V318/Concrete/Link.lean  (common/AST.v, common/Linking.v, cfrontend/Ctypes.v)
-  LeanCodegen/CompCert/V318/Concrete/Memory/Basic.lean  (common/Memtype.v, common/Memdata.v, common/Memory.v, cfrontend/Clight.v)
-  LeanCodegen/CompCert/V318/Concrete/Memory/Locals.lean  (cfrontend/Clight.v)
-  LeanCodegen/CompCert/V318/Concrete/Model.lean  (common/Globalenvs.v)
-  LeanCodegen/CompCert/V318/Concrete/Value.lean  (common/Values.v, lib/Integers.v, cfrontend/Cop.v)
-  LeanCodegen/CompCert/V318/Semantics/Eval.lean  (cfrontend/Clight.v)
-  LeanCodegen/CompCert/V318/Semantics/Step.lean  (cfrontend/Clight.v)
-  LeanCodegen/CompCert/V318/Semantics/Steps.lean  (cfrontend/Clight.v)
+  CertiLean/CompCert/V318/Backend.lean  (common/Smallstep.v)
+  CertiLean/CompCert/V318/Clight.lean  (common/AST.v, cfrontend/Ctypes.v, cfrontend/Cop.v, cfrontend/Clight.v)
+  CertiLean/CompCert/V318/Concrete/Cop.lean  (cfrontend/Cop.v)
+  CertiLean/CompCert/V318/Concrete/Layout.lean  (cfrontend/Ctypes.v)
+  CertiLean/CompCert/V318/Concrete/Link.lean  (common/AST.v, common/Linking.v, cfrontend/Ctypes.v)
+  CertiLean/CompCert/V318/Concrete/Memory/Basic.lean  (common/Memtype.v, common/Memdata.v, common/Memory.v, cfrontend/Clight.v)
+  CertiLean/CompCert/V318/Concrete/Memory/Locals.lean  (cfrontend/Clight.v)
+  CertiLean/CompCert/V318/Concrete/Model.lean  (common/Globalenvs.v)
+  CertiLean/CompCert/V318/Concrete/Value.lean  (common/Values.v, lib/Integers.v, cfrontend/Cop.v)
+  CertiLean/CompCert/V318/Semantics/Eval.lean  (cfrontend/Clight.v)
+  CertiLean/CompCert/V318/Semantics/Step.lean  (cfrontend/Clight.v)
+  CertiLean/CompCert/V318/Semantics/Steps.lean  (cfrontend/Clight.v)
 
-The other modules of LeanCodegen/CompCert/V318 contain our own definitions and
+The other modules of CertiLean/CompCert/V318 contain our own definitions and
 proofs about these definitions, and are Apache-2.0.
 
 Lean 4
@@ -73,11 +73,11 @@ Lean 4
 Parts of CertiLean are derived from Lean 4 (https://github.com/leanprover/lean4,
 tag v4.35.0), Copyright Microsoft Corporation and the Lean FRO, distributed under
 the Apache License, Version 2.0:
-  LeanCodegen/Runtime/RefCount/Machine.lean is a copy of tests/elab/rc_model.lean
+  CertiLean/Runtime/RefCount/Machine.lean is a copy of tests/elab/rc_model.lean
     (its header lists the changes);
-  LeanCodegen/EmitC (Upstream.lean, Mangle.lean, Direct.lean and the Text modules)
+  CertiLean/EmitC (Upstream.lean, Mangle.lean, Direct.lean and the Text modules)
     reconstructs src/Lean/Compiler/LCNF/EmitC.lean and its name mangling;
-  LeanCodegen/Runtime/Header and the Clight bodies under LeanCodegen/Simulation
+  CertiLean/Runtime/Header and the Clight bodies under CertiLean/Simulation
     transcribe functions of src/include/lean/lean.h.
-  CertiLean/CertiLean/FrontEnd/Header.lean holds a verbatim excerpt of
+  Asm/CertiLeanAsm/FrontEnd/Header.lean holds a verbatim excerpt of
     src/include/lean/lean.h (typedefs, two macros and 27 function definitions).

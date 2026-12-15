@@ -11,8 +11,8 @@ The library has no dependencies (no Mathlib).
 
 ```bash
 lake build                       # the library
-lake test                        # the regression tests (LeanCodegenTest)
-lake env lean audit/Axioms.lean  # the axiom audit, after lake build LeanCodegen LeanCodegenTest
+lake test                        # the regression tests (CertiLeanTest)
+lake env lean audit/Axioms.lean  # the axiom audit, after lake build CertiLean CertiLeanTest
 lake exe certify <Module>        # a verdict and the theorems for each function of <Module>
 ```
 
@@ -21,23 +21,23 @@ function it doesn't certify. With `--strict` it exits with 1 when a function isn
 anything beyond the three axioms. There's no CI: run these locally before you open a pull request, and say in the pull
 request which ones you ran.
 
-The CertiLean package (`CertiLean/`) builds on its own, against this library and a copy of CompCert4Lean from its
-authors ([CertiLean/README.md](CertiLean/README.md), [CertiLean/PORTING.md](CertiLean/PORTING.md)).
+The assembly package (`Asm/`) builds on its own, against this library and a copy of CompCert4Lean from its
+authors ([Asm/README.md](Asm/README.md), [Asm/PORTING.md](Asm/PORTING.md)).
 
 ## Writing a test
 
-A test is a Lean file under `tests/LeanCodegenTest`, with the license header and a module docstring that lists its
-cases; the lakefile picks up new files by itself. `tests/LeanCodegenTest/Codegen/Calls.lean` shows the pattern: a
+A test is a Lean file under `tests/CertiLeanTest`, with the license header and a module docstring that lists its
+cases; the lakefile picks up new files by itself. `tests/CertiLeanTest/Certify/Calls.lean` shows the pattern: a
 `def`, then
 
 ```lean
 /-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
-certify_codegen addOne
+certilean addOne
 ```
 
 then usually an `example` that restates the theorem in full, so the statement itself is pinned. A rejection is tested
-by its expected `/-- error: certify_codegen: <phase>: <reason> -/`. When your work makes a pinned rejection go
+by its expected `/-- error: certilean: <phase>: <reason> -/`. When your work makes a pinned rejection go
 through, replace the expected error with the certified output in the same commit.
 
 ## Rules
@@ -45,22 +45,22 @@ through, replace the expected error with the certified output in the same commit
 - **Axioms.** Every declaration depends only on `propext`, `Classical.choice` and `Quot.sound`. No `sorry`, `admit`,
   `native_decide` or new `axiom`: `#assert_axioms` and the audit fail on anything else, and a test that declares an
   axiom on purpose (to check that certify catches it) says so in its docstring.
-- **The audit sees what `LeanCodegen.lean` imports.** A new library module that no other library module imports goes
-  into `LeanCodegen.lean`. `audit/Axioms.lean` also checks a list of named declarations; if you rename or delete one,
+- **The audit sees what `CertiLean.lean` imports.** A new library module that no other library module imports goes
+  into `CertiLean.lean`. `audit/Axioms.lean` also checks a list of named declarations; if you rename or delete one,
   update the list.
 - **Never weaken a statement to make a proof go through.** Don't change, weaken or delete an existing theorem's
   statement, a test's pinned output or a specification without saying so, and why, in the pull request.
 - **Trusted definitions.** The semantics of impure LCNF and of Lean's runtime, the transcription of CompCert 3.18 in
-  `LeanCodegen/CompCert/V318` and the other items of [docs/TRUST.md](docs/TRUST.md) are trusted, so a change to them
+  `CertiLean/CompCert/V318` and the other items of [docs/TRUST.md](docs/TRUST.md) are trusted, so a change to them
   needs its reason. A change to the transcription cites the CompCert 3.18 definition it follows.
 - **No new CompCert or CompCert4Lean code in the repository.** The package uses CompCert4Lean as an outside dependency.
   The two files of the package that adapt its code ([NOTICE](NOTICE)) are the exceptions, under CompCert's license.
 
 ## Licenses
 
-A contribution is under the license of the files it changes. The library, the tests, certify and the CertiLean package
-are Apache-2.0. The files of `LeanCodegen/CompCert/V318` that transcribe CompCert's dual-licensed definitions are
-LGPL-3.0-or-later. `CertiLean/CertiLean/ClightAsm.lean` and `CertiLean/CertiLean/Entry/Switch.lean` adapt
+A contribution is under the license of the files it changes. The library, the tests, certify and the assembly package
+are Apache-2.0. The files of `CertiLean/CompCert/V318` that transcribe CompCert's dual-licensed definitions are
+LGPL-3.0-or-later. `Asm/CertiLeanAsm/ClightAsm.lean` and `Asm/CertiLeanAsm/Entry/Switch.lean` adapt
 CompCert4Lean code under CompCert's INRIA Non-Commercial License Agreement and are under it too. [NOTICE](NOTICE)
 lists the files under each.
 

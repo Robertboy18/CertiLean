@@ -1,0 +1,1191 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import CertiLean.Tactic.Certify.ContractModule
+import CertiLean.Tactic.Certify.ContractOnce
+import CertiLean.Tactic.Certify.NatArithCalls
+import CertiLean.Tactic.Certify.IntArithCalls
+import CertiLean.Tactic.Certify.NatAbsCalls
+import CertiLean.Tactic.Certify.Counted
+import CertiLean.Tactic.Certify.RunCheck
+import CertiLean.Tactic.Certify.Wrapper
+import CertiLean.EmitC.Calls
+import CertiLean.Tactic.Certify.OfBitVecCalls
+import CertiLean.Tactic.Certify.TotalOption
+import CertiLean.Tactic.Certify.TotalValues
+import CertiLean.Tactic.Certify.ClosureRoute
+import CertiLean.Tactic.Certify.SelfTail
+import CertiLean.Tactic.Certify.ArrayClosing
+import CertiLean.Tactic.Certify.ArrayCounted
+import CertiLean.Tactic.Certify.CoveredRoute
+import CertiLean.Tactic.Certify.CoveredReadRoute
+import CertiLean.Tactic.Certify.WarmModule
+import CertiLean.Tactic.Certify.CoveredContract
+import CertiLean.Tactic.Certify.ContractShaped
+import CertiLean.Tactic.Certify.JoinedModule
+import CertiLean.Tactic.Certify.JoinData
+import CertiLean.Tactic.Certify.ArrayHeader
+import CertiLean.EndToEnd.Closing.ArrayGroundInitial
+import CertiLean.Tactic.Certify.ContractArray
+import CertiLean.Tactic.Certify.NatClosing
+import CertiLean.Tactic.Certify.OnceInitCalls
+
+/-!
+# Steps of the certification decision
+
+The definitions of this module are the steps of the validator, contract, array, once, ground and
+total routes of `certifyRecordedCostingWith` (`Tactic.Certify.Verdict`): each is the body of one
+local closure of that decision, and takes the values of the decision that it reads as explicit
+parameters, in the order of their first use. They are meta code; they state no theorem of their own:
+they add the declarations that the decision documents (`f.certified.holes`, `residual`, `body_ready`,
+`statics`, `cells`, `refines`, `total` and the others), and the decision checks them as it checks
+its other steps.
+
+The definitions: `addResidual`, `bodyAttempt`, `ground`, `once`, `residualPath`,
+`arrayAttempt`, `contractArrayProfile`, `contractArrayDoc`, `contractAttempt`,
+`coveredRefines`, `contractArrayAttempt`, `contractArrayRefines`, `totalAttempt`, `moduleAttempt`,
+`calleeTotalAttempt`.
+-/
+
+namespace CertiLean.Tactic.Certify.Verdict
+
+open Lean Meta Elab
+open Lean.Elab.Term (TermElabM elabTermEnsuringType synthesizeSyntheticMVarsNoPostponing
+  withDeclName)
+open Lean.Compiler.LCNF
+open CertiLean.EndToEnd
+open CertiLean.Tactic
+
+/--
+`let addResidual` of `certifyRecordedCostingWith`: G of the validator route: adds `f.certified.holes`,
+the bodies under the holes `holes` of the witness `witnessText`, and `f.certified.residual`, the
+obligation that each of them is certified over the generated callee (`CalleeBodyReady`), and returns
+the residual.
+-/
+def addResidual (holesName : Name) (codeType : Expr) (ns : Name) (f : Name)
+    (readyOf : Expr → TermElabM Expr) (residualName : Name) (holes : Array Expr)
+    (witnessText : String) : TermElabM Expr := do
+  addDefinition holesName (mkApp (mkConst ``List [.zero]) codeType)
+    (← mkListLit codeType holes.toList)
+    s!"The bodies under the holes of the witness `{witnessText}` of the body \
+      `{ns ++ `code}` of `{f}`, in order: the nodes the body validator has no case for, or \
+      whose check fails, under the profile `BodyProfile.dispatcher`."
+  let statement ← withLocalDeclD `hole codeType fun hole => do
+    let member ← mkAppM ``Membership.mem #[mkConst holesName, hole]
+    withLocalDeclD `member member fun memberFVar => do
+      mkForallFVars #[hole, memberFVar] (← readyOf hole)
+  addDefinition residualName (mkSort .zero) statement
+    s!"The residual obligation of the validator route for `{f}`: every body under a \
+      hole of the witness of `{ns ++ `code}` (`{holesName}`) is certified over the \
+      generated callee of the declaration (`CalleeBodyReady`), for the program, \
+      runtime and primitives of `{ns ++ `body_ready}`."
+  pure statement
+
+/--
+`let attempt` of `certifyRecordedCostingWith`: I of the validator route: when the search left no
+hole (or a closing tactic is given), adds `f.certified.body_ready` from one kernel evaluation of
+`BodyModule.validate` under the profile of the input on the witness (`BodyModule.validate_sound`);
+returns its kernel cost or the error.
+-/
+def bodyAttempt (holes : Array Expr) (closeResidual? : Option (MVarId → TermElabM Bool))
+    (witness : CompCert.V318.Concrete.Runtime.BodyWitness) (profileE : Expr) (moduleE : Expr)
+    (declarations : Expr) (calleeE : Expr) (codeE : Expr) (inputE : Expr) (programE : Expr)
+    (runtimeE : Expr) (primitivesE : Expr) (functionsE : Expr) (bodyReadyName : Name) (ns : Name)
+    (f : Name) : TermElabM (Except String KernelCost) := do
+  try
+    unless holes.isEmpty && closeResidual?.isNone do
+      throwError "the witness {Body.witnessFormat witness} has holes"
+    let witnessE ← Body.witnessExpr witness
+    let valid ← mkAppM ``CompCert.V318.Concrete.Runtime.BodyModule.validate
+      #[profileE, moduleE, declarations, calleeE, witnessE, codeE]
+    let validEq ← mkEq valid (mkConst ``Bool.true)
+    let type ← mkAppM ``CompCert.V318.Concrete.Runtime.CalleeBodyReady
+      #[mkApp (mkConst ``Closing.Input.programCertificate) inputE, programE, runtimeE,
+        mkConst ``EndToEnd.dispatcherIds, declarations, primitivesE, functionsE, calleeE,
+        codeE]
+    let goal ← mkFreshExprMVar type
+    Body.applyWith goal.mvarId!
+      ``CompCert.V318.Concrete.Runtime.BodyModule.validate_sound
+      #[← mkExpectedTypeHint
+        (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
+        validEq]
+    let value ← instantiateMVars goal
+    .ok <$> addTheorem bodyReadyName type value
+      s!"The body `{ns ++ `code}` of `{f}` is certified over the generated callee of its \
+        declaration (`CalleeBodyReady`), for the runtime of the closed theorems \
+        `EndToEnd.dispatcher {ns ++ `program}` and the top-half primitives with the \
+        partial applications at the arities of the declaration: one kernel evaluation of \
+        `BodyModule.validate` under the profile `BodyProfile.dispatcher` on the witness \
+        `{Body.witnessFormat witness}` (`BodyModule.validate_sound`)."
+  catch error => return .error (← error.toMessageData.toString)
+
+/--
+`let ground` of `certifyRecordedCostingWith`: The ground route: adds the ground statics
+`f.certified.statics` that the body reads and `f.certified.body_ready` over them (`Statics.bodyReady`),
+and returns the statics and the kernel cost; `none`, with the environment restored, when the kernel
+rejects either.
+-/
+def ground (ns : Name) (statics : Array (Name × String)) (f : Name) (inputE : Expr)
+    (programE : Expr) (runtimeE : Expr) (declarations : Expr) (primitivesE : Expr) (calleeE : Expr)
+    (profileE : Expr) (codeE : Expr) (headerCalls? : Option Statics.HeaderCalls)
+    (addResidual : Array Expr → String → TermElabM Expr) (bodyReadyName : Name) (filtered : Bool) :
+    TermElabM (Option (Expr × KernelCost)) := do
+  let env ← getEnv
+  try
+    let staticsName := ns ++ `statics
+    let staticsE ← Statics.staticsExpr statics
+    addDefinition staticsName (← inferType staticsE) staticsE (Statics.staticsDoc f)
+    let (type, value, witnessText) ← Statics.bodyReady
+      (mkApp (mkConst ``Closing.Input.programCertificate) inputE) programE runtimeE
+      declarations primitivesE calleeE profileE (mkConst staticsName) codeE headerCalls?
+    discard <| addResidual #[] witnessText
+    let kernel ← addTheorem bodyReadyName type value
+      (Statics.bodyReadyDoc ns f witnessText headerCalls?.isSome ++
+        Module.profileDoc filtered "BodyProfile.dispatcher")
+    return some (mkConst staticsName, kernel)
+  catch _ =>
+    setEnv env
+    return none
+
+/--
+`let once` of `certifyRecordedCostingWith`: The once route (`Tactic.Certify.Once`): `none` without
+once reads; else the names of the closed terms read, the kernel costs of `body_ready` and `refines`,
+the outcome of the cold claim, the statics with whether they are scalar, and whether the body is
+counted. After the cold claim and `refines_initial`, `closed` of the closed terms read adds the
+claim with no premise (`Once.addInitialClosedClaim`), whose cost the outcome adds.
+-/
+def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.impure)
+    (statics : Array (Name × String)) (ns : Name) (f : Name) (onceHeader : Bool) (inputE : Expr)
+    (entryReadyE : Expr) (calleeBodyE : Expr) (programE : Expr) (globalsE : Expr) (runtimeE : Expr)
+    (profileE : Expr) (calleeE : Expr) (declarations : Expr) (primitivesE : Expr) (codeE : Expr)
+    (headerCalls? : Option Statics.HeaderCalls) (addResidual : Array Expr → String → TermElabM Expr)
+    (bodyReadyName : Name) (filtered : Bool) (functionE : Expr) (paramsE : Expr)
+    (refinesName : Name) (closed : List Name → TermElabM KernelCost := fun _ => pure {}) :
+    TermElabM
+    (Option (List Name × KernelCost × KernelCost × Once.ColdOutcome × Option (Name × Bool) × Bool)) :=
+    withOptions (maxRecDepth.set · recordingRecDepth) do
+  let reads := Once.onceReadsWithin recording evaluation.functions code
+  if reads.isEmpty then return none
+  let names := reads.map (·.name)
+  let env ← getEnv
+  try
+    let staticsName? ← if statics.isEmpty then pure none else do
+      let staticsName := ns ++ `statics
+      let staticsE ← Statics.staticsExpr statics
+      addDefinition staticsName (← inferType staticsE) staticsE (Statics.staticsDoc f)
+      pure (some staticsName)
+    let staticsE? := staticsName?.map mkConst
+    let counted := onceHeader || Counted.codeCountedIncs code > 0
+    let cellsName := ns ++ `cells
+    let cellsE ← Once.cellsE reads
+    addDefinition cellsName (← inferType cellsE) cellsE (Once.cellsDoc f names)
+    let (onceRuntimeE, onceIdsE, onceProfileE, onceCalleeE) ←
+      if onceHeader then
+        ContractOnce.countedHeaderAt inputE entryReadyE calleeBodyE programE globalsE
+      else pure (runtimeE, mkConst ``EndToEnd.dispatcherIds, profileE, calleeE)
+    let (type, value, witnessText) ← Once.bodyReady
+      (mkApp (mkConst ``Closing.Input.programCertificate) inputE) programE onceRuntimeE
+      declarations primitivesE onceCalleeE onceProfileE inputE (mkConst cellsName) codeE
+      reads headerCalls? staticsE? counted onceIdsE
+    discard <| addResidual #[] witnessText
+    let (runtimeDoc, profileDoc, idsDoc) := ContractOnce.onceDocAt onceHeader
+    let kernel ← addTheorem bodyReadyName type value
+      (Once.bodyReadyDoc ns f witnessText runtimeDoc profileDoc
+          (linked := headerCalls?.isSome) (statics := staticsE?.isSome)
+          (counted := counted) ++ Module.profileDoc filtered profileDoc ++ idsDoc)
+    -- A static at a scalar IR type, or a counted body: the claim under
+    -- `StaticValues.PlacedAt` (`Statics.scalarValued`).
+    let scalar := counted || Statics.scalarValued evaluation.functions statics
+    let (claimType, claimValue) ← Once.refinesClaim inputE entryReadyE calleeBodyE
+      (mkConst bodyReadyName) (mkConst cellsName) programE functionE paramsE codeE
+      headerCalls? staticsE? scalar counted
+      (if onceHeader then some (onceRuntimeE, onceIdsE) else none)
+    let claimKernel ← addTheorem refinesName claimType claimValue
+      (Once.refinesDoc ns f paramsE.constName! names headerCalls?.isSome
+        staticsE?.isSome scalar counted (if onceHeader then some runtimeDoc
+          else none) ++ idsDoc)
+    -- Not applicable (none) at a body with ground statics, at a recording without the
+    -- chains of its closed terms (`Recording.isCut`), without a head chain of
+    -- scalar once reads with no once read after it, or when the heartbeats left do not
+    -- fit; an error of the attempt is a failure, kept with its message for the reason
+    -- (`Once.tryCold`).
+    let cold : TermElabM Once.ColdOutcome := Once.tryCold do
+      if staticsE?.isSome || counted then return none
+      -- A recording without the chains of its closed terms declares their
+      -- initializers without defining them, and the cold claim runs them.
+      if recording.isCut then return none
+      let (chain, rest, nextE) ← Once.headReads evaluation.functions code codeE
+      if chain.isEmpty || !(Once.codeReads evaluation.functions rest).isEmpty then
+        return none
+      -- The cold claim costs about the kernel time of the body and of the warm claim
+      -- again: it is tried only when that fits in the heartbeats left.
+      let context ← readThe Core.Context
+      let used := (← IO.getNumHeartbeats) - context.initHeartbeats
+      if context.maxHeartbeats != 0 &&
+          used + 2 * 1000 * (kernel.heartbeats + claimKernel.heartbeats) >
+            context.maxHeartbeats then
+        return none
+      let coldRuntimeE := mkApp (mkConst ``EndToEnd.onceColdDispatcher) programE
+      let coldCalleeE := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.callee)
+        #[inputE, entryReadyE, calleeBodyE, programE, coldRuntimeE,
+          ← Module.sameInputE inputE programE]
+      -- At a filtered input, the cold profile at the header of its certificate too
+      -- (`Module.profileAtInput`).
+      let coldProfileE ← Module.profileAtInput inputE (mkApp2
+        (mkConst ``CompCert.V318.Concrete.Runtime.BodyProfile.onceCold)
+        programE globalsE)
+      let (coldType, coldValue, coldWitness) ← Once.bodyReady
+        (mkApp (mkConst ``Closing.Input.programCertificate) inputE) programE
+        coldRuntimeE declarations primitivesE coldCalleeE coldProfileE inputE
+        (← Once.cellsE []) nextE [] headerCalls?
+      let coldBodyName := ns ++ `body_ready_cold
+      let coldBodyKernel ← addTheorem coldBodyName coldType coldValue
+        (Once.bodyReadyDoc ns f coldWitness "EndToEnd.onceColdDispatcher"
+          "BodyProfile.onceCold" true headerCalls?.isSome ++
+          Module.profileDoc filtered "BodyProfile.onceCold")
+      let claim (initial? : Option Expr) := Once.refinesColdClaim inputE entryReadyE
+        calleeBodyE nextE (mkConst coldBodyName) programE functionE paramsE codeE chain
+        headerCalls? (initial? := initial?)
+      let (type, value) ← claim none
+      let coldKernel ← addTheorem (ns ++ `refines_cold) type value
+        (Once.refinesColdDoc ns f paramsE.constName! (chain.map (·.1.name))
+          headerCalls?.isSome)
+      -- The claim from the initial memory, `refines_initial`, after the cold claim.
+      let initialKernel ← Once.addInitialClaim ns
+        (Once.refinesInitialDoc ns f paramsE.constName! (chain.map (·.1.name))) coldKernel claim
+      -- The claim from the initial memory with no premise, `refines_initial_closed`, when the
+      -- call route certifies every initializer (`closed`).
+      let closedKernel ← closed (chain.map (·.1.name))
+      return some { heartbeats := coldBodyKernel.heartbeats + coldKernel.heartbeats +
+                      initialKernel.heartbeats + closedKernel.heartbeats
+                    milliseconds := coldBodyKernel.milliseconds +
+                      coldKernel.milliseconds + initialKernel.milliseconds +
+                      closedKernel.milliseconds }
+    return some (names, kernel, claimKernel, ← cold, staticsName?.map (·, scalar),
+      counted)
+  catch error =>
+    setEnv env
+    trace[CertiLean.kernel] "the once route does not take {f}: {error.toMessageData}"
+    return none
+
+/--
+`let residualPath` of `certifyRecordedCostingWith`: G of the validator route after the checked
+search: rejects in S when the checked search leaves no hole and there is no closing tactic; else
+adds the residual of the holes and proves `f.certified.body_ready` by the closing tactic
+(`BodyModule.check_sound_of_holes`), or rejects with the residual when there is none.
+-/
+def residualPath (checkedHoles : Array Expr) (closeResidual? : Option (MVarId → TermElabM Bool))
+    (kernelError : String) (addResidual : Array Expr → String → TermElabM Expr)
+    (checkedWitness : CompCert.V318.Concrete.Runtime.BodyWitness) (code : Code Purity.impure)
+    (names : List (FVarId × Name)) (leftHoleReason? : Option String) (f : Name)
+    (residualName : Name) (profileE : Expr) (moduleE : Expr) (declarations : Expr) (calleeE : Expr)
+    (codeE : Expr) (holesName : Name) (readyOf : Expr → TermElabM Expr) (bodyReadyName : Name)
+    (ns : Name) : DecisionM KernelCost := do
+  if checkedHoles.isEmpty && closeResidual?.isNone then
+    reject "S (selection)" s!"callee: the kernel rejects the body validator: \
+      {kernelError}"
+  -- G
+  let residualE ← inPhase "G (residual)"
+    (addResidual checkedHoles (toString (Body.witnessFormat checkedWitness)))
+  let some closeResidual := closeResidual?
+    | let statement ← inPhase "G (residual)" do
+          return (← ppExpr residualE).pretty 1000000
+      let holeTexts := (checkedWitness.holes code).toArray.map (codeText names)
+      let count := if checkedHoles.size == 1 then "1 hole" else
+        s!"{checkedHoles.size} holes"
+      let left := (leftHoleReason?.map ("; " ++ ·)).getD ""
+      throwThe Rejection {
+        phase := "G (residual)"
+        reason := s!"callee: the body validator leaves {count} in the body of {f} \
+          (witness {Body.witnessFormat checkedWitness}): \
+          {"; ".intercalate holeTexts.toList}{left}; \
+          the residual {residualName} is open: {statement}"
+        residual? := some
+          { name := residualName, statement,
+            witness := toString (Body.witnessFormat checkedWitness),
+            holes := holeTexts } }
+  let closing : TermElabM (Except String KernelCost) := do
+    try
+      let goal ← mkFreshExprSyntheticOpaqueMVar (mkConst residualName)
+      unless ← closeResidual goal.mvarId! do
+        throwError "the tactic leaves {residualName} open"
+      let residualProof ← instantiateMVars goal
+      if residualProof.hasMVar then
+        throwError "the proof of {residualName} has metavariables"
+      let witnessE ← Body.witnessExpr checkedWitness
+      let checked ← mkAppM ``CompCert.V318.Concrete.Runtime.BodyModule.check
+        #[profileE, moduleE, declarations, calleeE, witnessE, codeE]
+      let holesOf ← mkAppM ``CompCert.V318.Concrete.Runtime.BodyWitness.holes
+        #[witnessE, codeE]
+      let holesEq ← mkExpectedTypeHint (← mkEqRefl holesOf)
+        (← mkEq holesOf (mkConst holesName))
+      let checkedEq ← mkExpectedTypeHint
+        (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
+        (← mkEq checked (mkConst ``Bool.true))
+      let type ← readyOf codeE
+      let goal ← mkFreshExprMVar type
+      Body.applyWith goal.mvarId!
+        ``CompCert.V318.Concrete.Runtime.BodyModule.check_sound_of_holes
+        #[holesEq, checkedEq, residualProof]
+      let value ← instantiateMVars goal
+      .ok <$> addTheorem bodyReadyName type value
+        s!"The body `{ns ++ `code}` of `{f}` is certified over the generated callee of \
+          its declaration (`CalleeBodyReady`), for the runtime of the closed theorems \
+          `EndToEnd.dispatcher {ns ++ `program}` and the top-half primitives with the \
+          partial applications at the arities of the declaration: one kernel \
+          evaluation of `BodyModule.check` under the profile `BodyProfile.dispatcher` \
+          on the witness `{Body.witnessFormat checkedWitness}` and of its holes \
+          `{holesName}`, and the proof of the residual `{residualName}` \
+          (`BodyModule.check_sound_of_holes`)."
+    catch error => return .error (← error.toMessageData.toString)
+  match ← closing with
+  | .ok kernel => pure kernel
+  | .error reason => reject "G (residual)" s!"callee: {reason}"
+
+/--
+The proof of `ArrayCallees.Externals` of the callees of the program `programE` with the distinct
+definition names `namesNodupE`: one kernel reduction of a mask, whose bit `i` says whether the
+program defines the `i`-th operation of the table (`ArrayCallees.fundef` is `some`), then one field
+per operation, in constructor order, by `Or.inl` or `Or.inr` of `Eq.refl`, which the kernel checks
+when the theorem that uses it is added. A program that defines an operation with another function
+fails that check.
+-/
+def arrayExternals (programE namesNodupE : Expr) : TermElabM Expr := do
+  let calleesE := mkApp2
+    (mkConst ``CompCert.V318.Concrete.Runtime.ArrayCallees.ofNodup) programE
+    namesNodupE
+  let fundefType := mkConst ``CompCert.V318.Clight.Fundef
+  let opType := mkConst ``Source.Model.ArrayOp
+  let fundefOf (op : Expr) := mkApp3
+    (mkConst ``CompCert.V318.Concrete.Runtime.ArrayCallees.fundef) programE calleesE op
+  -- `ArrayOp.all.foldr (fun op acc => 2 * acc + ((callees.fundef op).isSome).toNat) 0`
+  let natType := mkConst ``Nat
+  let step := Expr.lam `op opType (Expr.lam `acc natType
+    (mkApp2 (mkConst ``Nat.add) (mkApp2 (mkConst ``Nat.mul) (mkRawNatLit 2) (.bvar 0))
+      (mkApp (mkConst ``Bool.toNat)
+        (mkApp2 (mkConst ``Option.isSome [Level.zero]) fundefType (fundefOf (.bvar 1)))))
+    .default) .default
+  let maskE := mkApp5 (mkConst ``List.foldr [Level.zero, Level.zero]) opType natType step
+    (mkRawNatLit 0) (mkConst ``Source.Model.ArrayOp.all)
+  let mask ← match ← Body.kernelWhnf maskE with
+    | .lit (.natVal n) => pure n
+    | e => throwError "the definitions of the array table do not reduce{indentExpr e}"
+  let field (i : Nat) (op : Name) : TermElabM Expr := do
+    let fundefE := fundefOf (mkConst op)
+    let noneE := mkApp (mkConst ``Option.none [Level.zero]) fundefType
+    let someE := mkApp2 (mkConst ``Option.some [Level.zero]) fundefType
+      (mkApp (mkConst ``Tactic.Certify.ArrayCall.callee) (mkConst op))
+    let isNone ← mkEq fundefE noneE
+    let isSome ← mkEq fundefE someE
+    if !mask.testBit i then
+      let proof ← mkExpectedTypeHint (← mkEqRefl noneE) isNone
+      return mkApp3 (mkConst ``Or.inl) isNone isSome proof
+    let proof ← mkExpectedTypeHint (← mkEqRefl someE) isSome
+    return mkApp3 (mkConst ``Or.inr) isNone isSome proof
+  -- one field of `ArrayCallees.Externals` per operation, in constructor order
+  let some (.inductInfo table) := (← getEnv).find? ``Source.Model.ArrayOp
+    | throwError "no table of the array route"
+  return mkAppN
+    (mkConst ``CompCert.V318.Concrete.Runtime.ArrayCallees.Externals.mk)
+    (#[programE, calleesE] ++ (← table.ctors.toArray.zipIdx.mapM fun (op, i) => field i op))
+
+/--
+The note `note` of a verdict of the array route on the source step of the operation `op` of
+`Source.Model.ArrayOp`, when the proof `externalsE` of `ArrayCallees.Externals`
+(`arrayExternals`) proves that the program defines the C function of `op` (its field of `op` is
+`Or.inr`); else the empty string.
+-/
+def operationNote (externalsE : Expr) (op : Name) (note : String) : CoreM String := do
+  let some (.inductInfo table) := (← getEnv).find? ``Source.Model.ArrayOp | return ""
+  let some i := table.ctors.findIdx? (· == op) | return ""
+  return if (externalsE.getAppArgs[2 + i]?).any (·.isAppOf ``Or.inr) then note else ""
+
+/--
+The note of a verdict of the array route on the source step of `Array.replicate`: when the proof
+`externalsE` of `ArrayCallees.Externals` (`arrayExternals`) proves that the program defines
+`lean_mk_array` (its field of `ArrayOp.replicate` is `Or.inr`), the note says that the step takes
+a heap element only at 1 to 65,537 copies (`lean_inc_ref_n` of at most `LEAN_RC_INC_MAX`); else it
+is empty.
+-/
+def replicateNote (externalsE : Expr) : CoreM String :=
+  operationNote externalsE ``Source.Model.ArrayOp.replicate
+    ", and `Array.replicate` steps on a heap element only at 1 to 65,537 copies"
+
+/--
+The note of a verdict of the array route on the source step of `Array.pop`: when the proof
+`externalsE` of `ArrayCallees.Externals` proves that the program defines `lean_array_pop`, the
+note says that the step pops only in place, on an array object with the single-threaded count one
+that is empty or whose last element is a scalar; else it is empty.
+-/
+def popNote (externalsE : Expr) : CoreM String :=
+  operationNote externalsE ``Source.Model.ArrayOp.pop
+    ", and `Array.pop` steps only in place (count one, empty or a scalar last element)"
+
+/--
+The note of a verdict of the array route on the source steps of `Array.swap` and
+`Array.swapIfInBounds`: when the proof `externalsE` of `ArrayCallees.Externals` proves that the
+program defines `lean_array_fswap`, the note says that the step exchanges the two elements only in
+place, on an array object with the single-threaded count one; when it proves that the program
+defines `lean_array_swap`, the note says the same of the exchange at two indices below the size;
+else it is empty.
+-/
+def swapNote (externalsE : Expr) : CoreM String :=
+  return (← operationNote externalsE ``Source.Model.ArrayOp.swap
+      ", and `Array.swap` steps only in place (count one)") ++
+    (← operationNote externalsE ``Source.Model.ArrayOp.swapIfInBounds
+      ", and `Array.swapIfInBounds` steps in bounds only in place (count one)")
+
+/--
+The note of a verdict of the array route on the source step of `Thunk.get`: when the proof
+`externalsE` of `ArrayCallees.Externals` proves that the program defines `lean_thunk_get_own`, the
+note says that the step reads only a forced thunk; else it is empty.
+-/
+def thunkGetNote (externalsE : Expr) : CoreM String :=
+  operationNote externalsE ``Source.Model.ArrayOp.thunkGet
+    ", and `Thunk.get` steps only on a forced thunk"
+
+/-- `hole` is a `let` of a read of one of the ground statics `statics` (an application of its name):
+a hole of the search without the statics that the array route searches with them. -/
+def arrayStaticHole (statics : Array (Name × String)) : Code .impure → Bool
+  | .let declaration _ => match declaration.value with
+    | .fap name _ => statics.any (·.1 == name)
+    | _ => false
+  | _ => false
+
+/-- The ground statics of the array route at the body `code`: the statics that `code` reads
+(`Statics.staticReads`) closed under the fields of their constructor statics
+(`Statics.closeReads`) at the declarations of the recording `recording`, by the function table of
+`evaluation`. -/
+def closedReads (evaluation : Evaluation) (recording : Recording) (code : Code Purity.impure) :
+    Array (Name × String) :=
+  Statics.closeReads evaluation.functions recording.internalized.declarations
+    (Statics.staticReads evaluation.functions code)
+
+/--
+`let arrayAttempt` of `certifyRecordedCostingWith`: The array route (`EndToEnd.arrayRuntime`):
+`none` when the holes are not all calls of the array operations (`arrayRouteHole`) or reads of the
+ground statics of the body (`arrayStaticHole`), the body has header rows or once reads, or it has
+ground statics and calls no operation of the table (`ArrayHeader.callsArray`); else
+`body_ready` under `BodyProfile.array` at every ghost, the proof of `ArrayCallees.Externals` and
+whether the route is counted, or the error. The ground statics `statics` are those of
+`closedReads evaluation recording code`: the statics the body reads and the closed terms that the
+fields of their constructor statics name. At these statics the body is searched
+with the table `f.certified.statics` (`BodyModule.mk targets statics []`), which must pass the
+kernel's check `Closing.Input.staticTableCheck`, and `body_ready` is `CalleeBodyReadyAt` at the
+table and `counted = false`; such a body is not counted, and when the route does not take it, it
+keeps the residual of the body validator (`none`), as before the route took such bodies. The route
+is counted at a body with count steps (`countedLine`) and at a program that defines the C function
+of an owned operation (`ArrayCall.OwnedDefined`, decided by the kernel's reduction of
+`ArrayCall.definesOps ArrayCall.ownedOp`), whose calls write the count of the element. At the
+inline-closure header (`header`, `ArrayHeader.candidate`) the runtime is
+`EndToEnd.headerArrayRuntime`, the profile `BodyProfile.headerArray`, which takes the projections,
+and the projection identifiers those of the generated-main inline header; there the holes may be
+any node (the projections the search under the profile of the dispatcher leaves among them). With
+`nat`, the route of the exported `Nat` runtime functions: every hole is a `let` of a call of an
+operation of that table (`natRouteHole`), the body passes `ContractLine.check`, the runtime is
+`EndToEnd.natCallRuntime`, the profile `BodyProfile.natCall`, the route is never counted, and the
+proof is that of `NatExternal.Externals` (`natExternals`).
+-/
+def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedHoles : Array Expr)
+    (headers : List Calls.HeaderNode) (evaluation : Evaluation) (recording : Recording)
+    (cellReads : List Once.Read)
+    (contractHeader : Bool) (holes : List (Code Purity.impure)) (countedLine : Bool)
+    (declaration : Decl Purity.impure) (code : Code Purity.impure) (inputE : Expr) (programE : Expr)
+    (entryReadyE : Expr) (calleeBodyE : Expr) (globalsE : Expr) (namesNodupE : Expr)
+    (context : Body.SearchContext) (codeE : Expr) (names : List (FVarId × Name)) (moduleE : Expr)
+    (declarations : Expr) (primitivesE : Expr) (functionsE : Expr)
+    (addResidual : Array Expr → String → TermElabM Expr) (bodyReadyName : Name) (ns : Name)
+    (f : Name) (filtered : Bool) (header : Bool := false) (nat : Bool := false) :
+    TermElabM (Option (Except String (KernelCost × Expr × Bool))) := do
+  let statics := closedReads evaluation recording code
+  unless closeResidual?.isNone && !checkedHoles.isEmpty && headers.isEmpty &&
+      (statics.isEmpty || !nat && !header && !countedLine && ArrayHeader.callsArray code) &&
+      cellReads.isEmpty && !contractHeader &&
+      holes.all (fun hole => if nat then natRouteHole hole else header || arrayRouteHole hole ||
+        arrayStaticHole statics hole ||
+        countedLine && ContractHeader.countStep hole) &&
+      (CompCert.V318.Concrete.Runtime.ContractLine.check [] [declaration] code ||
+        !nat && countedLine) do
+    return none
+  let env ← getEnv
+  try
+    let counted ← if nat then pure false else do
+      pure (countedLine || (← Body.kernelTrue (mkApp2
+        (mkConst ``Tactic.Certify.ArrayCall.definesOps)
+        (mkConst ``Tactic.Certify.ArrayCall.ownedOp) programE)))
+    if !statics.isEmpty && counted then
+      return none
+    -- At ground statics: the table `f.certified.statics`, checked by the kernel.
+    let staticsE? ← if statics.isEmpty then pure none else do
+      let staticsName := ns ++ `statics
+      let staticsE ← Statics.staticsExpr statics
+      addDefinition staticsName (← inferType staticsE) staticsE (Statics.staticsDoc f)
+      unless ← Body.kernelTrue
+          (mkApp2 (mkConst ``Closing.Input.staticTableCheck) inputE (mkConst staticsName)) do
+        throwError "the statics {staticsName} fail Closing.Input.staticTableCheck"
+      pure (some (mkConst staticsName))
+    let moduleE := match staticsE? with
+      | some staticsE => mkApp5 (mkConst ``CompCert.V318.Concrete.Runtime.BodyModule.mk) programE
+          functionsE (moduleE.getAppArgs[2]?.getD moduleE) staticsE
+          (mkApp (mkConst ``List.nil [.zero])
+            (mkApp (mkConst ``CompCert.V318.Concrete.Runtime.OnceTarget) programE))
+      | none => moduleE
+    let certificateE := mkApp (mkConst ``Closing.Input.programCertificate) inputE
+    let sameE ← Module.sameInputE inputE programE
+    let ghostType := mkConst ``CompCert.V318.Concrete.Runtime.MpzGhost
+    let runtimeName := if nat then ``EndToEnd.natCallRuntime
+      else if header then ``EndToEnd.headerArrayRuntime else ``EndToEnd.arrayRuntime
+    let profileName := if nat then ``CompCert.V318.Concrete.Runtime.BodyProfile.natCall
+      else if header then ``CompCert.V318.Concrete.Runtime.BodyProfile.headerArray
+      else ``CompCert.V318.Concrete.Runtime.BodyProfile.array
+    let profileText := if nat then "BodyProfile.natCall"
+      else if header then "BodyProfile.headerArray" else "BodyProfile.array"
+    let idsE ← if header then
+        mkProjection
+          (mkConst ``CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers)
+          `projection
+      else pure (mkConst ``EndToEnd.dispatcherIds)
+    let (type, value, witnessText) ← withLocalDeclD `ghost ghostType fun ghost => do
+      let arrayRuntimeE := mkApp2 (mkConst runtimeName) programE ghost
+      let arrayCalleeE := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.callee)
+        #[inputE, entryReadyE, calleeBodyE, programE, arrayRuntimeE, sameE]
+      -- At the header the profile is stated at the header of the input's certificate itself.
+      let arrayProfileE ← if header then
+          pure (mkAppN (mkConst profileName)
+            #[inputE, mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true),
+              globalsE, ghost, namesNodupE])
+        else
+          Module.profileAtInput inputE
+            (mkAppN (mkConst profileName) #[programE, globalsE, ghost, namesNodupE])
+      let arrayContext := { context with
+        profile := arrayProfileE, module := moduleE, callee := arrayCalleeE, checkNodes := true,
+        counted }
+      let (arrayWitness, arrayHoles) ← (Body.search arrayContext codeE).run #[]
+      unless arrayHoles.isEmpty do
+        let holeTexts := (arrayWitness.holes code).map (codeText names)
+        throwError "the search with node checks under {profileText} leaves \
+          {if holeTexts.length == 1 then "1 hole" else s!"{holeTexts.length} holes"} \
+          (witness {Body.witnessFormat arrayWitness}): {"; ".intercalate holeTexts}"
+      let witnessE ← Body.witnessExpr arrayWitness
+      let valid ← if counted then
+          mkAppM ``CompCert.V318.Concrete.Runtime.BodyModule.validateAt
+            #[arrayProfileE, moduleE, declarations, arrayCalleeE, mkConst ``Bool.true,
+              witnessE, codeE]
+        else
+          mkAppM ``CompCert.V318.Concrete.Runtime.BodyModule.validate
+            #[arrayProfileE, moduleE, declarations, arrayCalleeE, witnessE, codeE]
+      let validEq ← mkEq valid (mkConst ``Bool.true)
+      let noPointers ← mkListLit
+        (← mkAppM ``Prod #[mkConst ``Name, mkConst ``CompCert.V318.Clight.Ident]) []
+      let type ← if counted || staticsE?.isSome then
+          mkAppM ``CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt
+            #[certificateE, programE, arrayRuntimeE, idsE,
+              declarations, primitivesE, functionsE, arrayCalleeE, toExpr counted,
+              staticsE?.getD noPointers, codeE]
+        else
+          mkAppM ``CompCert.V318.Concrete.Runtime.CalleeBodyReady
+            #[certificateE, programE, arrayRuntimeE, idsE,
+              declarations, primitivesE, functionsE, arrayCalleeE, codeE]
+      let goal ← mkFreshExprMVar type
+      Body.applyWith goal.mvarId!
+        (if counted then ``CompCert.V318.Concrete.Runtime.BodyModule.validateAt_sound
+          else ``CompCert.V318.Concrete.Runtime.BodyModule.validate_sound)
+        #[← mkExpectedTypeHint
+          (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
+          validEq]
+      let value ← instantiateMVars goal
+      return (← mkForallFVars #[ghost] type, ← mkLambdaFVars #[ghost] value,
+        toString (Body.witnessFormat arrayWitness))
+    let externalsE ← if nat then natExternals programE else arrayExternals programE namesNodupE
+    discard <| addResidual #[] witnessText
+    let kernel ← addTheorem bodyReadyName type value
+      (s!"The body `{ns ++ `code}` of `{f}` is certified over the generated callee of \
+        its declaration ({if counted then "`CalleeBodyReadyAt` at `counted = true`"
+          else if staticsE?.isSome then s!"`CalleeBodyReadyAt` at the ground statics \
+            `{ns ++ `statics}`" else "`CalleeBodyReady`"}), at every ghost `ghost`, for the \
+        runtime `EndToEnd.{if nat then "natCallRuntime" else if header then "headerArrayRuntime"
+          else "arrayRuntime"} \
+        {ns ++ `program} ghost` of the {if header then "data runtime layers at the \
+        generated-main projection identifiers" else "closed theorems"} with \
+        the calls of the contracts of {if nat then "the table of the exported `Nat` runtime \
+          functions" else "the `Array` table"} and the top-half primitives \
+        with the partial applications at the arities of the declaration: one kernel \
+        evaluation of {if counted then "`BodyModule.validateAt` at `counted = true`"
+          else "`BodyModule.validate`"} under the profile `{profileText}` on \
+        the witness `{witnessText}` ({if counted then "`BodyModule.validateAt_sound`"
+          else "`BodyModule.validate_sound`"})." ++
+        (if header then "" else Module.profileDoc filtered profileText))
+    return some (.ok (kernel, externalsE, counted))
+  catch error =>
+    setEnv env
+    if !statics.isEmpty then return none
+    return some (.error (← error.toMessageData.toString))
+
+/-- The runtime `EndToEnd.contractArrayRuntime program ghost` and the profile
+`BodyProfile.contractArray program globals ghost namesNodup` at the input `inputE`
+(`Module.profileAtInput`), at the ghost `MpzGhost.withWord entry entryHeap` of the entry world
+`entry` and the entry heap `entryHeap`; at the inline-closure header (`header`, for an input
+evaluated with it, which has no filtered input) `EndToEnd.headerContractArrayRuntime program ghost`
+and `BodyProfile.headerContractArray input rfl globals ghost namesNodup`. -/
+def contractArrayProfile (header : Bool)
+    (inputE programE globalsE namesNodupE entry entryHeap : Expr) : MetaM (Expr × Expr) := do
+  let ghost := mkApp2 (mkConst ``CompCert.V318.Concrete.Runtime.MpzGhost.withWord) entry entryHeap
+  if header then
+    return (mkApp2 (mkConst ``EndToEnd.headerContractArrayRuntime) programE ghost,
+      mkAppN (mkConst ``CompCert.V318.Concrete.Runtime.BodyProfile.headerContractArray)
+        #[inputE, mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true),
+          globalsE, ghost, namesNodupE])
+  return (mkApp2 (mkConst ``EndToEnd.contractArrayRuntime) programE ghost,
+    ← Module.profileAtInput inputE
+      (mkAppN (mkConst ``CompCert.V318.Concrete.Runtime.BodyProfile.contractArray)
+        #[programE, globalsE, ghost, namesNodupE]))
+
+/-- The documentation of the theorem `f.certified.body_ready` of the contract route at the reads of
+the `Array` table, of the body of `f` in the namespace `ns`, on the witness `witness`, at the
+inline-closure header when `header`. -/
+def contractArrayDoc (header : Bool) (ns f : Name) (witness : String) : String :=
+  s!"The body `{ns ++ `code}` of `{f}` is certified over the generated callee of its declaration \
+    (`CalleeBodyReady`) at every entry world `entry` and entry heap `entryHeap`, for the runtime \
+    `EndToEnd.{if header then "headerContractArrayRuntime" else "contractArrayRuntime"} \
+    {ns ++ `program} (MpzGhost.withWord entry entryHeap)` with \
+    the contracts of the registry comparisons, of the `Array` table and of the Nat arithmetic \
+    and the top-half primitives with the partial applications at the arities of the declaration \
+    (`Closing.Input.contractFunctionsNat`): one kernel evaluation of `BodyModule.validate` \
+    with node checks under the profile \
+    `BodyProfile.{if header then "headerContractArray" else "contractArray"}` on the witness \
+    `{witness}` \
+    (`BodyModule.validate_sound`)."
+
+/--
+`let contractAttempt` of `certifyRecordedCostingWith`: The contract route: the selections and slices
+of the comparisons, of `lean_nat_to_int` and of the Nat or Int arithmetic that the holes call,
+and with `natAbs` (with count steps) the lowered `lean_nat_abs` and its program facts
+(`Calls.natAbsNode?`), `body_ready` under the contract profile (with the once cells at once reads),
+and returns its kernel cost, the links, the selection arguments of the claim and the cells, or the
+error. With `array`, the runtime and the profile are those of the contract route at the reads of
+the `Array` table (`contractArrayProfile`, at the inline-closure header when `arrayHeader`), whose
+search checks each node, the function map is `Closing.Input.contractFunctionsNat` (at the selection
+of the Nat arithmetic, empty or not), and the selection arguments end with the selection, the
+slices and `noMod` of the Nat arithmetic.
+-/
+def contractAttempt (natToIntNode? : Option Calls.NatToIntNode) (programE : Expr)
+    (evaluation : Evaluation) (inputE : Expr) (inline : Bool) (namesNodupE : Expr)
+    (natArithNodes : List Calls.NatArithNode) (intArithNodes : List Calls.IntArithNode)
+    (headers : List Calls.HeaderNode) (linksName : Name) (countedLine : Bool)
+    (cellReads : List Once.Read) (ns : Name) (f : Name) (coveredContract : Bool)
+    (entryReadyE : Expr) (calleeBodyE : Expr) (code : Code Purity.impure)
+    (addResidual : Array Expr → String → TermElabM Expr) (bodyReadyName : Name)
+    (contractHeader : Bool) (globalsE : Expr) (declarations : Expr) (primitivesE : Expr)
+    (codeE : Expr) (filtered : Bool) (newShapes : Bool) (natAbs : Bool := false)
+    (array : Bool := false) (arrayHeader : Bool := false) :
+    DecisionM (Except String (KernelCost × Expr × Array Expr × Option Expr)) := do
+  let natToIntNodes := natToIntNode?.toList
+  let (intSelectedE, intSlicedE) ← inPhase "I (instantiation)"
+    (Calls.natToIntSelection programE natToIntNode?)
+  let nodes ← inPhase "I (instantiation)"
+    (Calls.contractNodes evaluation inputE inline)
+  let ofNatNodes ← inPhase "I (instantiation)"
+    (Calls.ofNatNodes evaluation inputE inline)
+  let ofIntNodes ← inPhase "I (instantiation)"
+    (Calls.ofIntNodes evaluation inputE inline)
+  let (selectedE, idsE, slicesE) ← inPhase "I (instantiation)"
+    (Calls.contractSelection nodes programE namesNodupE
+      (ofNat := !ofNatNodes.isEmpty || !ofIntNodes.isEmpty || natToIntNode?.isSome ||
+        !natArithNodes.isEmpty || !intArithNodes.isEmpty))
+  let (ofNatSelectedE, ofNatIdsE, ofNatSlicesE) ← inPhase "I (instantiation)"
+    (Calls.ofNatSelection ofNatNodes programE namesNodupE)
+  let natAbsNode? ← inPhase "I (instantiation)" do
+    if natAbs then Calls.natAbsNode? evaluation inputE namesNodupE inline nodes slicesE
+    else pure none
+  if natAbs && natAbsNode?.isNone then
+    return .error "the lowered file defines no `lean_nat_abs` with the program facts of \
+      `NatAbs.Targets` at the LP64 header (`Calls.natAbsNode?`)"
+  let (ofIntSelectedE, ofIntIdsE, scalarToInt64E, ofIntSlicesE) ←
+    inPhase "I (instantiation)" (Calls.ofIntSelection ofIntNodes programE namesNodupE)
+  let linksE := if headers.isEmpty then
+      mkApp (mkConst ``List.nil [0]) Calls.linkType
+    else mkConst linksName
+  -- the `ofBitVec` constructors `lean_uintN_of_nat_mk` that the lowered file defines
+  -- with the internal `lean_dec` (`Calls.ofBitVecNodes`), whose slices
+  -- `Calls.ofBitVecSelection` proves; with none, no kind is selected
+  let ofBitVecNodes ← inPhase "I (instantiation)"
+    (Calls.ofBitVecNodes evaluation inputE inline ofNatNodes)
+  let (ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE, ofBitVecSlicesE) ←
+    inPhase "I (instantiation)"
+      (Calls.ofBitVecSelection ofBitVecNodes programE namesNodupE)
+  let selectionE := mkAppN (mkConst ``Closing.ContractSelection.mk)
+    #[selectedE, idsE, ofNatSelectedE, ofNatIdsE, ofIntSelectedE, ofIntIdsE,
+      scalarToInt64E, ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE]
+  let (natSelectedE, natSlicedE) ← inPhase "I (instantiation)"
+    (Calls.natArithSelection inputE natArithNodes)
+  let (arithSelectedE, arithSlicedE) ← inPhase "I (instantiation)"
+    (Calls.intArithSelection inputE intArithNodes (core := countedLine))
+  let contractFunctionsE := if natAbsNode?.isSome then
+      mkAppN (mkConst ``Closing.Input.contractFunctionsNatAbs)
+        #[inputE, linksE, selectionE, Calls.natToIntIdsE, arithSelectedE,
+          mkConst ``CompCert.V318.Concrete.Runtime.Contract.NatAbs.lp64Identifiers, intSelectedE]
+    else if array || !natArithNodes.isEmpty then
+      mkAppN (mkConst ``Closing.Input.contractFunctionsNat)
+        #[inputE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE, natSelectedE]
+    else if !intArithNodes.isEmpty then
+      mkAppN (mkConst ``Closing.Input.contractFunctionsInt)
+        #[inputE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE, arithSelectedE]
+    else mkAppN (mkConst ``Closing.Input.contractFunctionsTied)
+      #[inputE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE]
+  -- At once reads: the table `f.certified.cells` of the reads, the function map without
+  -- the names of the cells (`Closing.Input.contractCellFunctions`, with the functions
+  -- of the selected `Int` arithmetic as its further map) and the once targets of the
+  -- reads (`Once.targetE`).
+  let cellsE? : Option Expr ← if cellReads.isEmpty then pure none else do
+    let cellsName := ns ++ `cells
+    let cellsE ← Once.cellsE cellReads
+    addDefinition cellsName (← inferType cellsE) cellsE
+      (Once.cellsDoc f (cellReads.map (·.name)))
+    pure (some (mkConst cellsName))
+  -- For a candidate of `ContractShaped.candidate?` (`shapedTail`): `ContractShaped.functionsE`, or
+  -- with self calls outside tail position (`shapedSelf`), `ContractShaped.memberFunctionsE`.
+  let shaped? ← if coveredContract then inPhase "I (instantiation)" do
+      match evaluation.definitions.find? (·.declaration.name == f) with
+      | some definition => ContractShaped.candidate? definition.declaration
+      | none => pure none
+    else pure none
+  let shapedTail := shaped?.isSome
+  let shapedSelf := shaped?.any (·.selfCalls) && cellsE?.isNone
+  let functionsE ← if shapedSelf then
+      ContractShaped.memberFunctionsE inputE linksE selectionE intSelectedE Calls.natToIntIdsE
+    else if shapedTail && cellsE?.isNone then
+      ContractShaped.functionsE inputE linksE selectionE intSelectedE Calls.natToIntIdsE
+    else pure <| match cellsE? with
+    | some cellsE => mkAppN (mkConst ``Closing.Input.contractCellFunctions)
+        #[inputE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE,
+          if !intArithNodes.isEmpty then
+            mkApp (mkConst ``Tactic.Header.IntArithRun.selectedFunctions) arithSelectedE
+          else mkLambda `_ .default (mkConst ``Name)
+            (mkApp (mkConst ``Option.none [Level.zero])
+              (mkConst ``CompCert.V318.Clight.Function)),
+          cellsE]
+    | none => contractFunctionsE
+  -- With `shapedSelf`, the target of the declaration itself first (`Module.memberTargets`).
+  let ownTargets ← if shapedSelf then
+      Module.memberTargets
+        #[{ name := f, input := inputE, ready := entryReadyE, bodyReady := .anonymous }]
+        functionsE namesNodupE
+    else pure fun _ => []
+  let targets := ownTargets programE ++ headers.map (·.target programE functionsE namesNodupE) ++
+    nodes.flatMap (·.targets programE functionsE namesNodupE) ++
+    ofNatNodes.flatMap (·.targets programE functionsE namesNodupE) ++
+    ofIntNodes.flatMap (·.targets programE functionsE namesNodupE) ++
+    natToIntNodes.flatMap (·.targets programE functionsE namesNodupE) ++
+    ofBitVecNodes.flatMap (·.targets programE functionsE namesNodupE) ++
+    natArithNodes.flatMap (·.targets programE functionsE namesNodupE) ++
+    intArithNodes.flatMap (·.targets programE functionsE namesNodupE) ++
+    natAbsNode?.toList.flatMap (·.targets programE functionsE namesNodupE)
+  let targetNames := ((if shapedSelf then [some f] else []) ++
+    headers.map (fun header => some header.row.function) ++
+    (nodes.flatMap fun node => node.names.map some) ++
+    (ofNatNodes.flatMap fun node => node.names.map some) ++
+    (ofIntNodes.flatMap fun node => node.names.map some) ++
+    (natToIntNodes.flatMap fun _ => Calls.natToIntNames.map some) ++
+    (ofBitVecNodes.flatMap fun node => node.names.map some) ++
+    (natArithNodes.flatMap fun node =>
+      (Calls.natArithNames node.kind).map some) ++
+    (intArithNodes.flatMap fun node =>
+      (Calls.intArithNames node.kind).map some) ++
+    (natAbsNode?.toList.flatMap fun _ => Calls.natAbsNames.map some)).toArray
+  -- Before a covered run: `f.certified.body_ready` is the check of
+  -- `CoveredContract.bodyReady` at the call table of the targets, which the selection
+  -- arguments carry last, with `Int.ofNat` not selected. For a candidate of
+  -- `ContractShaped.candidate?` (`shapedTail`), without `Int.ofNat`, the `Nat` or `Int` arithmetic
+  -- and once reads:
+  -- `f.certified.shapes` of `ContractShaped.shapesE` and the check of `ContractShaped.bodyReady`
+  -- at that table, whose signature and witness the selection arguments carry after it.
+  if coveredContract then
+    let moduleE := mkApp3 (mkConst ``CompCert.V318.Concrete.Runtime.BodyModule.ofTargets)
+      programE functionsE (← mkListLit
+        (mkApp2 (mkConst ``CompCert.V318.Concrete.Runtime.CallTarget) programE
+          functionsE) targets)
+    let slicedE := mkAppN (mkConst ``Closing.ContractSelection.Slices.mk)
+      #[selectionE, programE, slicesE, ofNatSlicesE, ofIntSlicesE, ofBitVecSlicesE]
+    if let some candidate := shaped? then
+      unless natToIntNode?.isNone && natAbsNode?.isNone && natArithNodes.isEmpty &&
+          intArithNodes.isEmpty && cellReads.isEmpty do
+        return .error "the counted shaped body of the contract route calls `Int.ofNat`, the \
+          `Nat` or `Int` arithmetic or reads once cells"
+      let shapesName := ns ++ `shapes
+      addDefinition shapesName ContractShaped.shapesType
+        (← inPhase "I (instantiation)" (ContractShaped.shapesE candidate))
+        (ContractShaped.shapesDoc f candidate)
+      let (signatureE, type, value, witnessE, text) ← inPhase "I (instantiation)" do
+        let signatureE ← ContractShaped.signatureE (mkConst shapesName)
+        let (type, value, witnessE, text) ← ContractShaped.bodyReady inputE entryReadyE
+          calleeBodyE signatureE moduleE targetNames
+          (candidate.trees.map (·.1) ++ candidate.objectShapes.map (·.1)) f code
+        pure (signatureE, type, value, witnessE, text)
+      discard <| inPhase "G (residual)" (addResidual #[] (toString text))
+      let kernel ← inPhase "K (kernel evaluation)"
+        (addTheorem bodyReadyName type value
+          (ContractShaped.bodyReadyDoc ns f text (selfCalls := candidate.selfCalls)))
+      return .ok (kernel, linksE,
+        #[selectionE, slicedE, Calls.natToIntIdsE, moduleE, signatureE, witnessE], none)
+    let (type, value) ← inPhase "I (instantiation)"
+      (CoveredContract.bodyReady inputE entryReadyE calleeBodyE moduleE code)
+    discard <| inPhase "G (residual)" (addResidual #[] "checkCoveredContract")
+    let kernel ← inPhase "K (kernel evaluation)"
+      (addTheorem bodyReadyName type value (CoveredContract.bodyReadyDoc ns f))
+    return .ok (kernel, linksE, #[selectionE, slicedE, Calls.natToIntIdsE, moduleE],
+      none)
+  let contractReady : MetaM (Except String (Expr × Expr × String)) :=
+    ContractOnce.bodyReady contractHeader inputE programE globalsE entryReadyE
+      calleeBodyE declarations primitivesE functionsE codeE targets targetNames
+      (cellsE?.map (·, cellReads)) (natArith := !natArithNodes.isEmpty)
+      (intArith := !intArithNodes.isEmpty) (counted := countedLine)
+      (natAbs := natAbsNode?.isSome)
+      (runtimeProfile? := if array then
+          some (contractArrayProfile arrayHeader inputE programE globalsE namesNodupE)
+        else none)
+  match ← contractReady with
+  | .ok (type, value, witnessText) =>
+      discard <| inPhase "G (residual)" (addResidual #[] witnessText)
+      let doc := (if array then contractArrayDoc arrayHeader ns f witnessText
+        else if cellsE?.isSome then
+          ContractOnce.bodyReadyDoc natToIntNode?.isSome ns f witnessText
+            (intArith := !intArithNodes.isEmpty) (header := contractHeader)
+        else ContractHeader.bodyReadyDoc contractHeader natToIntNode?.isSome ns f
+          witnessText (natArith := !natArithNodes.isEmpty)
+          (intArith := !intArithNodes.isEmpty) (counted := countedLine)
+          (natAbs := natAbsNode?.isSome)) ++
+        Module.profileDoc (filtered && !contractHeader)
+          (if array then
+              (if arrayHeader then "BodyProfile.headerContractArray"
+                else "BodyProfile.contractArray")
+            else if natAbsNode?.isSome then "BodyProfile.natAbs"
+            else if !natArithNodes.isEmpty then "BodyProfile.natArith"
+            else if !intArithNodes.isEmpty then "BodyProfile.intArith"
+            else "BodyProfile.contract")
+      -- A kernel error at a body that the route did not take before it is a rejection.
+      let kernel ← if newShapes then
+          inPhase "K (kernel evaluation)" (addTheorem bodyReadyName type value doc)
+        else addTheorem bodyReadyName type value doc
+      let slicedE := mkAppN (mkConst ``Closing.ContractSelection.Slices.mk)
+        #[selectionE, programE, slicesE, ofNatSlicesE, ofIntSlicesE, ofBitVecSlicesE]
+      -- With count steps and `Int.ofNat`, the selection of `Int.ofNat` and its slice (the
+      -- premises of the theorems `_withInt` of `ContractHeader.claimNames`). With the calls of
+      -- `Int.natAbs`, the `Int` arithmetic and then the identifiers and the program facts of
+      -- `lean_nat_abs`.
+      if countedLine then
+        let intArgs := if natToIntNode?.isSome then
+            #[intSelectedE, Calls.natToIntIdsE, intSlicedE]
+          else #[Calls.natToIntIdsE]
+        return .ok (kernel, linksE, #[selectionE, slicedE] ++ intArgs ++
+          (if let some node := natAbsNode? then #[arithSelectedE, arithSlicedE] ++ node.claimArgs
+            else if !natArithNodes.isEmpty then #[natSelectedE, natSlicedE]
+            else if !intArithNodes.isEmpty then #[arithSelectedE, arithSlicedE]
+            else #[]),
+          cellsE?)
+      -- Without count steps, no kind is `.mod`: the premise `noMod` by `decide`.
+      let noModE ← inPhase "I (instantiation)" do
+        mkDecideProof (mkNot (← mkAppM ``Membership.mem
+          #[natSelectedE, mkConst ``CertiLean.EmitC.NatArithClight.Kind.mod]))
+      return .ok (kernel, linksE,
+        #[selectionE, slicedE, intSelectedE, Calls.natToIntIdsE, intSlicedE] ++
+        (if array || !natArithNodes.isEmpty then #[natSelectedE, natSlicedE, noModE]
+          else if !intArithNodes.isEmpty then #[arithSelectedE, arithSlicedE]
+          else #[]),
+        cellsE?)
+  | .error reason => return .error reason
+
+/-- The statement, the proof and the documentation of `f.certified.refines` of the contract route
+with its own body check (`coveredContract`), for `f` in the namespace `ns`, from the selection
+arguments `selectionArgs` of `contractAttempt`: with a signature and a witness after the call table
+(a counted self tail body), `ContractShaped.refines` at the shape context `f.certified.shapes`;
+otherwise `CoveredContract.refines`. -/
+def coveredRefines (ns f : Name) (input entryReady calleeBody links linked : Expr)
+    (selectionArgs : Array Expr) (bodyReady program function declaration codeE : Expr)
+    (code : Code .impure) : MetaM (Expr × Expr × String) := do
+  if let #[selection, sliced, intIds, table, signature, witness] := selectionArgs then
+    let (type, value) ← ContractShaped.refines input entryReady calleeBody links linked selection
+      sliced intIds signature table witness bodyReady program (mkConst (ns ++ `shapes)) function
+      declaration codeE
+    return (type, value,
+      ContractShaped.refinesDoc ns f (selfCalls := ContractShaped.memberTable table))
+  let (type, value) ← CoveredContract.refines input entryReady calleeBody links linked
+    selectionArgs[0]! selectionArgs[1]! selectionArgs[2]! selectionArgs[3]! bodyReady program
+    function declaration codeE code
+  return (type, value, CoveredContract.refinesDoc ns f)
+
+/--
+`let contractArrayAttempt` of `certifyRecordedCostingWith`: The contract route at the reads of the
+`Array` table (`EndToEnd.contractArrayRuntime`, at the inline-closure header
+`EndToEnd.headerContractArrayRuntime` when `contractHeader` or `arrayHeader`), for a body that the
+array route or the contract route does not take: `none` unless each hole is a call of an
+operation of the table (`arrayRouteHole`), of the contract registry (`Contract.contractCallee?`) or
+of the Nat arithmetic (`Calls.natArithCall?`) (any hole at the inline-closure header, whose profile
+takes the projections the search with node checks leaves holes at), the body calls a comparison of
+the contract registry (`ContractHeader.callsContract`) or a kind of the Nat arithmetic, and an
+operation of the table (`ArrayHeader.callsArray`), every kind of the Nat arithmetic that it calls
+(`Calls.callsNatArith`) is one of the nodes `natArithNodes` and none is `.mod`, it calls no
+function of the `Int` arithmetic (`Calls.callsIntArith`), it has no header row, static, once read,
+count step or covered run, it passes `ContractLine.check`, and the program defines the C function
+of no operation of the table other than the reads (`ArrayCall.keptOp`, decided by the kernel's
+reduction of `ArrayCall.definesOps`); else `contractAttempt` with `array` at `natArithNodes`, and
+returns its kernel cost, the links, the selection arguments of the claim and the proof of
+`ArrayCallees.Externals` (`arrayExternals`), or the error.
+-/
+def contractArrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool))
+    (checkedHoles : Array Expr) (headers : List Calls.HeaderNode) (statics : Array (Name × String))
+    (cellReads : List Once.Read) (contractHeader arrayHeader : Bool)
+    (holes : List (Code Purity.impure)) (countedLine coveredContract : Bool)
+    (declaration : Decl Purity.impure)
+    (code : Code Purity.impure) (programE : Expr) (evaluation : Evaluation) (inputE : Expr)
+    (inline : Bool) (namesNodupE : Expr) (natArithNodes : List Calls.NatArithNode)
+    (linksName ns f : Name) (entryReadyE calleeBodyE : Expr)
+    (addResidual : Array Expr → String → TermElabM Expr) (bodyReadyName : Name)
+    (globalsE declarations primitivesE codeE : Expr) (filtered : Bool) :
+    DecisionM (Option (Except String (KernelCost × Expr × Array Expr × Expr))) := do
+  unless closeResidual?.isNone && !checkedHoles.isEmpty && headers.isEmpty && statics.isEmpty &&
+      cellReads.isEmpty && !countedLine && !coveredContract &&
+      (contractHeader || arrayHeader || holes.all (fun hole => arrayRouteHole hole ||
+        (Contract.contractCallee? hole).isSome || (Calls.natArithCall? hole).isSome)) &&
+      (ContractHeader.callsContract code || !natArithNodes.isEmpty) &&
+      ArrayHeader.callsArray code &&
+      natArithNodes.all (·.kind != .mod) &&
+      CertiLean.EmitC.NatArithClight.Kind.all.all (fun kind =>
+        !Calls.callsNatArith kind code || natArithNodes.any (·.kind == kind)) &&
+      CertiLean.EmitC.IntArithClight.Kind.all.all (!Calls.callsIntArith · code) &&
+      CompCert.V318.Concrete.Runtime.ContractLine.check [] [declaration] code do
+    return none
+  let changesE := mkApp2 (mkConst ``Tactic.Certify.ArrayCall.definesOps)
+    (mkLambda `op .default (mkConst ``Source.Model.ArrayOp)
+      (mkApp (mkConst ``Bool.not) (mkApp (mkConst ``Tactic.Certify.ArrayCall.keptOp) (.bvar 0))))
+    programE
+  let kept ← tryCatchThe Rejection
+    (inPhase "I (instantiation)" (Body.kernelTrue (mkApp (mkConst ``Bool.not) changesE)))
+    fun _ => pure false
+  unless kept do return none
+  let envBefore ← getEnv
+  tryCatchThe Rejection
+    (do
+      match ← contractAttempt none programE evaluation inputE inline namesNodupE natArithNodes [] []
+          linksName false [] ns f false entryReadyE calleeBodyE code addResidual bodyReadyName false
+          globalsE declarations primitivesE codeE filtered (newShapes := true) (array := true)
+          (arrayHeader := contractHeader || arrayHeader) with
+      | .ok (kernel, linksE, selectionArgs, _) =>
+          return some (.ok (kernel, linksE, selectionArgs,
+            ← inPhase "I (instantiation)" (arrayExternals programE namesNodupE)))
+      | .error reason =>
+          setEnv envBefore
+          return some (.error reason))
+    fun rejection => do
+      setEnv envBefore
+      return some (.error rejection.reason)
+
+/--
+The branch of the contract route at the reads of the `Array` table of `certifyRecordedCostingWith`:
+adds `refines` (`refinesName`) of the declaration `paramsE` of `f`,
+`EndToEnd.ArrayContractCallRefines` (`Closing.Input.CalleeEntryReady.contractArrayCallRefines`), at
+the inline-closure header (`header`) `EndToEnd.HeaderArrayContractCallRefines`
+(`Closing.Input.CalleeEntryReady.contractArrayCallRefinesAt` over the data runtime at the
+generated-main projection identifiers, with its `lean_is_scalar` layer from
+`DataRuntimeIncludes.dataRuntime`), at the links `linksE`, which name
+no operation of the table, the selection arguments `selectionArgs` of `contractAttempt` with `array`
+(the contract selection and its slices, the identifiers of `Int.ofNat`, and the selection, the
+slices and `noMod` of the Nat arithmetic, from index 5) and the externals `externalsE` of the
+`Array` table in the program `programE` (`ArrayCallees.Externals` from the mask `namesNodupE`), and
+returns its kernel cost and the reason why the route states no total.
+-/
+def contractArrayRefines (header : Bool)
+    (paramsE inputE entryReadyE calleeBodyE programE namesNodupE : Expr)
+    (linksE : Expr) (selectionArgs : Array Expr) (externalsE : Expr)
+    (bodyReadyName refinesName : Name) (functionE codeE : Expr) (ns f : Name) :
+    DecisionM (KernelCost × String) := do
+  let kernel ← inPhase "I (instantiation)" do
+    let names ← mkAppM ``List.map
+      #[mkConst ``Source.Model.ArrayOp.name, mkConst ``Source.Model.ArrayOp.all]
+    let notArray ← mkDecideProof (mkNot (← mkAppM ``Membership.mem
+      #[names, ← mkProjection paramsE `name]))
+    let unlinked ← withLocalDeclD `op (mkConst ``Source.Model.ArrayOp) fun op => do
+      mkLambdaFVars #[op] (← mkEqRefl
+        (mkApp (mkConst ``Option.none [0]) (mkConst ``CompCert.V318.Clight.Function)))
+    let boolRefl (value : Name) := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool)
+      (mkConst value)
+    -- At the header: the base runtime, its `lean_is_scalar` layer and the projection identifiers
+    -- of `contractArrayCallRefinesAt`.
+    let headerArgs ← if header then do
+        let idsE ← mkProjection
+          (mkConst ``CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers)
+          `projection
+        let baseE := mkApp3 (mkConst ``CompCert.V318.Concrete.Runtime.DataRuntime)
+          (mkConst ``EndToEnd.dispatcherBase) programE idsE
+        let includesE := mkApp3
+          (mkConst ``CompCert.V318.Concrete.Runtime.DataRuntimeIncludes.dataRuntime)
+          (mkConst ``EndToEnd.dispatcherBase) programE idsE
+        pure #[baseE, ← mkAppM
+          ``CompCert.V318.Concrete.Runtime.DataRuntimeIncludes.isScalar #[includesE], idsE]
+      else pure #[]
+    addTheorem refinesName
+      (mkAppN (mkConst (if header then ``EndToEnd.HeaderArrayContractCallRefines
+          else ``EndToEnd.ArrayContractCallRefines)) #[programE, functionE, paramsE, codeE])
+      (mkAppN (mkConst (if header then
+            ``Closing.Input.CalleeEntryReady.contractArrayCallRefinesAt
+          else ``Closing.Input.CalleeEntryReady.contractArrayCallRefines))
+        (#[inputE, entryReadyE, calleeBodyE, linksE, Calls.externLinksNil, unlinked] ++
+          headerArgs ++ #[
+          selectionArgs[0]!, selectionArgs[1]!, selectionArgs[3]!, namesNodupE, externalsE,
+          boolRefl ``Bool.false, notArray, selectionArgs[5]!, selectionArgs[6]!, selectionArgs[7]!,
+          mkConst bodyReadyName,
+          mkApp (mkConst ``List.nil [0]) (mkConst ``Lean.Name), boolRefl ``Bool.true]))
+      s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines \
+        the impure LCNF body `{ns ++ `code}` of the declaration `{paramsE.constName!}` of \
+        `{f}` at the source model with the `Array` calls under the contracts of the registry, \
+        of the `Array` table and of the Nat arithmetic \
+        (`EndToEnd.{if header then "HeaderArrayContractCallRefines"
+          else "ArrayContractCallRefines"}`): \
+        at every entry world \
+        `entry` and entry heap `entryHeap`, in the model of the top-half primitives with the \
+        calls of the `Array` table whose calls of the declaration run its body, every \
+        terminating run of the body entered with arguments of the parameter types is a \
+        `ClightCallRunAt` of the function in `clightModel {ns ++ `program} \
+        (EndToEnd.{if header then "headerContractArrayRuntime" else "contractArrayRuntime"} \
+        {ns ++ `program} (MpzGhost.withWord entry entryHeap))` \
+        whose result has the generated type of the declaration's result type, from every \
+        caller world whose memory the ghost ties to the source heap (`MpzTied`) and whose \
+        array objects, and its string objects when the program defines a `String` extern \
+        (`ArrayCall.StringsDefined`), are tied to memory (`ArrayCall.RouteTie`). The \
+        definitions of the program at the C names of the operations are the externals of the \
+        table (`ArrayCallees.Externals`, by kernel reduction), and the program defines the C \
+        function of no operation of the table other than the reads (`ArrayCall.keptOp`, by \
+        kernel reduction of `ArrayCall.definesOps`)."
+  return (kernel, s!"the contract route at the reads of the `Array` table\
+    {if header then " at the inline-closure header" else ""} states no total; \
+    {refinesName} holds at the source model with the `Array` calls under the contracts of the \
+    registry, of the table and of the Nat arithmetic and the array tie \
+    (`EndToEnd.{if header then "HeaderArrayContractCallRefines"
+      else "ArrayContractCallRefines"}`)")
+
+/--
+`let attempt` of `certifyRecordedCostingWith`: T of the plain fragments: `f.certified.total` from
+`totalTheorem?` (with the readback equation rewritten by `Tactic.Certify.readbackLemmas` when
+`normalize` holds), with its kernel cost and scope, or the reason.
+-/
+def totalAttempt (f : Name) (parameters : List (Param Purity.impure))
+    (functionEvaluation : FunctionEvaluation) (programE : Expr) (functionE : Expr) (paramsE : Expr)
+    (codeE : Expr) (fragmentE : Expr) (refinesName : Name) (ns : Name) (totalName : Name)
+    (normalize : Bool) : TermElabM (Except String (KernelCost × TotalScope)) := do
+  tryFresh
+    (do
+      match ← totalTheorem? f parameters functionEvaluation.lowered.function.body.callFree
+          programE functionE paramsE codeE fragmentE (mkConst refinesName) normalize with
+      | .error reason => return .error reason
+      | .ok { type, value, scope } =>
+        let rewritten := if normalize then ", after rewriting its right side with \
+          `Tactic.Certify.readbackLemmas`" else ""
+        let readback := s!"the readback equation of `{ns ++ `code}` (checked by the kernel \
+          on each constructor of the `Bool` and enumeration parameters{rewritten})"
+        let (outcome, source) := if scope.output == .taggedNat then
+          (s!"`.long (taggedWord n)` (`lean_box(n)`) for the value `n < 2 ^ 63` of `{f}` on \
+            `a` (`Source.Claim.MemRep.nat`)", s!"From `{refinesName}` and {readback}: the \
+            run at the runtime interface without external calls is the only execution \
+            (`Source.Claim.totalCorrect_of_refines_denote_nat`).")
+          else (s!"the Clight value of the scalar of `{f}` on `a`", s!"From \
+            `{refinesName}`, {readback} and the call-free Clight body \
+            (`Source.Claim.totalCorrect_of_refines_denote`).")
+        let doc := s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over \
+          `Source.Claim.clightSystem`): for every runtime interface `runtime`, every \
+          execution of `clightSystem {ns ++ `program} runtime {ns ++ `function}` from a \
+          call on the Clight values of the scalars of the arguments `a` of `{f}` \
+          (`Tactic.Certify.LeanScalar.encode`) with a call continuation, from every \
+          memory, ends, and every outcome at which it ends is {outcome}. {source}"
+        return .ok (← addTheorem totalName type value doc, scope))
+    fun error => return .error s!"{kernelRejects}{← error.toMessageData.toString}"
+
+/--
+`let moduleAttempt` of `certifyRecordedCostingWith`: M: `f.certified.total` through the module route
+over `EndToEnd.dispatcher`, then in every generated runtime when the kernel accepts it there
+(`moduleGeneratedTotal?`).
+-/
+def moduleAttempt (f : Name) (parameters : List (Param Purity.impure)) (refinesName : Name)
+    (ns : Name) (totalName : Name) (symbols : List String) : TermElabM
+    (Except String (KernelCost × TotalScope)) := do
+  let moduleEnv ← getEnv
+  let dispatcherAttempt : TermElabM (Except String (KernelCost × TotalScope)) :=
+    tryFresh
+      (do
+        match ← moduleTotalTheorem? f parameters (mkConst refinesName) symbols with
+        | .error reason =>
+          -- one `Option UInt32` parameter, on the input image (`moduleImageTotal?`)
+          match ← moduleImageTotal? f ns totalName refinesName parameters symbols with
+          | .ok (some outcome) => return .ok outcome
+          | .ok none => return .error reason
+          | .error imageReason => return .error imageReason
+        | .ok { type, value, scope } =>
+          let doc := moduleTotalDoc f ns refinesName scope
+          return .ok (← addTheorem totalName type value doc, scope))
+      fun error => return .error s!"{kernelRejects}{← error.toMessageData.toString}"
+  match ← dispatcherAttempt with
+  | .error reason => return .error reason
+  | .ok outcome =>
+    -- the statement in every generated runtime, from the environment before the module route
+    let dispatcherEnv ← getEnv
+    setEnv moduleEnv
+    let generated ← moduleGeneratedTotal? f ns totalName refinesName parameters symbols
+    match generated with
+    | some generatedOutcome => return .ok generatedOutcome
+    | none =>
+      setEnv dispatcherEnv
+      return .ok outcome
+
+/--
+`let attempt` of `certifyRecordedCostingWith`: L: `f.certified.total` through the callee route
+(`calleeTotalTheorem?`), or for `Nat` parameters (`calleeNatTotalTheorem?`) or one `Option UInt32`
+parameter on the input image (`calleeImageTotal?`); `none` when none applies.
+-/
+def calleeTotalAttempt (f : Name) (parameters : List (Param Purity.impure)) (programE : Expr)
+    (functionE : Expr) (paramsE : Expr) (codeE : Expr) (inputE : Expr) (refinesName : Name)
+    (ns : Name) (totalName : Name) (functionEvaluation : FunctionEvaluation)
+    (headers : List Calls.HeaderNode) : TermElabM (Except String (Option (KernelCost × TotalScope))) :=
+  tryFresh
+    (do
+      match ← calleeTotalTheorem? f parameters programE functionE paramsE codeE inputE
+          (mkConst refinesName) with
+      | .error reason => return .error reason
+      | .ok none =>
+        -- `Nat` parameters, in every runtime interface (`calleeNatTotalTheorem?`): by
+        -- `Eq.refl` first; when the kernel rejects that, with the rewritten readback equation
+        let natEnv ← getEnv
+        let nat (normalize : Bool) :
+            TermElabM (Except String (Option (KernelCost × TotalScope))) :=
+          tryFresh
+            (do
+              match ← calleeNatTotalTheorem? f parameters programE functionE
+                  (mkConst refinesName) normalize with
+              | .error reason => return .error reason
+              | .ok none => return .ok none
+              | .ok (some { type, value, scope }) =>
+                let doc := calleeNatTotalDoc f ns refinesName scope normalize
+                return .ok (some (← addTheorem totalName type value doc, scope)))
+            fun error => return .error s!"{kernelRejects}{← error.toMessageData.toString}"
+        match ← nat false with
+        | .error reason =>
+          if reason.startsWith kernelRejects then
+            setEnv natEnv
+            nat true
+          else return .error reason
+        | .ok none =>
+          -- one `Option UInt32` parameter, on the input image (`calleeImageTotal?`)
+          calleeImageTotal? f ns totalName refinesName parameters
+            functionEvaluation.lowered.function.body.callFree (headers.map (·.row.symbol))
+            programE functionE
+        | outcome => return outcome
+      | .ok (some { type, value, scope }) =>
+        -- in every generated runtime first (`calleeGeneratedTotal?`)
+        if let some outcome ← calleeGeneratedTotal? f ns totalName refinesName parameters
+            programE functionE paramsE codeE inputE then
+          return .ok (some outcome)
+        let doc := calleeTotalDoc f ns refinesName scope
+        return .ok (some (← addTheorem totalName type value doc, scope)))
+    fun error => return .error s!"{kernelRejects}{← error.toMessageData.toString}"
+
+end CertiLean.Tactic.Certify.Verdict

@@ -1,0 +1,497 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import CertiLean.Tactic.Certify.GroundVerdict
+import CertiLean.Tactic.Certify.Verdict
+
+/-!
+# The certification of one declaration and the names of its certificates
+
+`certifyDeclaration f` decides whether the C code Lean's emitter produces for the declaration `f`
+of the current module is certified, adding the theorems that certify it: it records `f` (R,
+`recordDeclaration`), checks the bridge (B, `bridgeRecorded`) and decides the recording with
+`certifyRecorded`. `certifyRecorded` runs `certifyRecordedCosting`, which runs the decision
+`certifyRecordedCostingWith` (`Tactic.Certify.Verdict`, the phases K to A) with the shaped route
+and, when that route takes the body and does not certify it, again without it; when
+`optionParameter f` holds, first at the object-tag route and then under `Config.lp64`. A simple
+ground declaration goes to the ground route first (`groundVerdict?`).
+`certificateSuffixes`, `certificateOwner?` and `certificateSuffix` name the constants that the
+certification adds; `headerCallsOf` and `calleesOf` give the functions of `lean.h` and the external
+C functions that the C code of a declaration calls.
+-/
+
+namespace CertiLean.Tactic.Certify
+
+open Lean Meta Elab
+open Lean.Elab.Term (TermElabM elabTermEnsuringType synthesizeSyntheticMVarsNoPostponing
+  withDeclName)
+open Lean.Compiler.LCNF
+open CertiLean.EndToEnd
+open CertiLean.Tactic
+
+/--
+`certifyRecordedCostingWith true`: when a candidate of the shaped route is not certified by it
+(`taken` is set and the attempt fails), `certifyRecordedCostingWith false` decides `f` in the
+environment and with the costs before the attempt, so that the reason of its rejection is the
+one without the shaped route. When the line route takes a body after a failed call route
+(`callsFailure` is set), a rejection or an error (other than an interrupt) is the call route's
+rejection, so that a function that the line route does not certify either is rejected with the
+call route's reason. A body that the covered route for object `cases` or the covered route after
+owned reads would take at the inline-closure header (`casesLast` is set) is decided by the other
+routes first; when they reject it, it is decided again with that route, and when that route does
+not certify it either, the rejection is the first one. So is a body of object `cases` that every
+attempt leaves to the run-check route with `cases` (`runCasesSeen` is set): it is decided again
+with that route last. A candidate of the contract module route that the decision rejects
+(`contractSeen` is set) is decided again first without that route, so that the routes after it,
+such as the call route at the dispatcher, decide it; when they reject it too, the rejection is the
+first one.
+-/
+def certifyRecordedCosting (spent : IO.Ref (Nat × Array StepCost)) (f : Name)
+    (recording : Recording) (counts : List (Option Nat)) (optionParameter : Bool)
+    (closeResidual? : Option (MVarId → TermElabM Bool) := none)
+    (noTotal? : Option String := none) :
+    DecisionM Certified := do
+  let env ← getEnv
+  let before ← spent.get
+  let taken ← IO.mkRef false
+  let casesLast ← IO.mkRef false
+  let callsFailure ← IO.mkRef none
+  let runCasesSeen ← IO.mkRef false
+  let contractSeen ← IO.mkRef false
+  -- After a failed call route, a rejection or an error of the line route (other than an
+  -- interrupt) is the call route's rejection.
+  let run (shaped runCases : Bool) (contractModule : Bool := true) : DecisionM Certified :=
+    tryCatchThe Rejection
+      (tryCatchThe Exception
+        (certifyRecordedCostingWith shaped taken casesLast callsFailure runCases runCasesSeen spent
+          f recording counts optionParameter closeResidual? noTotal? (some contractSeen)
+          contractModule)
+        fun error => do
+          let some rejection ← callsFailure.get | throw error
+          if error.isInterrupt || error.isRuntime then throw error
+          throwThe Rejection rejection)
+      fun rejection => do throwThe Rejection ((← callsFailure.get).getD rejection)
+  -- The rejection without the shaped routes keeps the contract module error of `first?`.
+  let fallback (first? : Option String) : DecisionM Certified := do
+    taken.set false
+    callsFailure.set none
+    setEnv env
+    spent.set before
+    tryCatchThe Rejection (run false false) fun rejection =>
+      throwThe Rejection { rejection with
+        reason := ContractModule.keptFailure first? rejection.reason }
+  let firstWith (contractModule : Bool) : DecisionM Certified :=
+    tryCatchThe Rejection
+      (tryCatchThe Exception (run true false contractModule)
+        fun error => do
+          if ← taken.get then
+            trace[CertiLean.kernel] "certilean {f}: decided again under Config.lp64 \
+              after {error.toMessageData}"
+            fallback none
+          else throw error)
+      fun rejection => do
+        if ← taken.get then
+          trace[CertiLean.kernel] "certilean {f}: decided again under Config.lp64 \
+            after {rejection.reason}"
+          fallback (some rejection.reason)
+        else throwThe Rejection rejection
+  -- `decided`, and when it rejects `f` and `seen` is set, `attempt` in the environment and with the
+  -- costs before the first attempt; when `attempt` does not certify `f` either, the rejection of
+  -- `decided`.
+  let again (decided : DecisionM Certified) (seen : IO.Ref Bool) (attempt : DecisionM Certified) :
+      DecisionM Certified :=
+    tryCatchThe Rejection decided fun rejection => do
+      unless ← seen.get do throwThe Rejection rejection
+      let failed ← getEnv
+      let failedSpent ← spent.get
+      let kept : DecisionM Certified := do
+        setEnv failed
+        spent.set failedSpent
+        throwThe Rejection rejection
+      taken.set false
+      callsFailure.set none
+      setEnv env
+      spent.set before
+      tryCatchThe Rejection
+        (tryCatchThe Exception attempt fun error => do
+          if error.isInterrupt || error.isRuntime then throw error
+          kept)
+        fun _ => kept
+  -- A candidate of the contract module route without that route, with the first rejection; the
+  -- covered route for object `cases` or after owned reads after the other routes, with the first
+  -- rejection; then the run-check route for a body of object `cases`, with the rejection before it.
+  let first := again (firstWith true) contractSeen (casesLast.set false *> firstWith false)
+  again (again first casesLast (run true false)) runCasesSeen
+    (casesLast.set false *> run true true)
+
+/--
+The principal claims that state the run of the C function from the arguments of the parameters of
+the declaration that are not void (`nonvoidEntries`): `ModuleCallRefinesAt` and its instances
+`ModuleCallRefines` and `CallRefines`, and the counted claims `EntryCountedRefines`,
+`ModuleEntryCountedRefinesAt`, `ModuleEntryCountedRefinesWith`, `ModuleEntryCountedRefines` and
+`CountedShapedModuleCallRefines`, and the claims of the closure counted route
+`ModuleEntryClosureCountedRefinesWith` and `ModuleEntryClosureOwnedRefines`, and the claims of the
+array route `ArrayCallRefines`,
+`ArrayCallRefinesAt`, `ArrayModuleCallRefines`, `ArrayModuleCallRefinesAt`,
+`CountedArrayCallRefines` and `CountedArrayModuleCallRefines`, and at statics
+`ArrayGroundCallRefines` and `ArrayStaticCallRefines`, stated at every address or value of the
+statics (the claim is the head of the statement past its binders), and from the initial memory
+`ArrayGroundStringInitialRuns` and `ArrayGroundValueInitialRuns`, and the claims of the calls of
+the exported `Nat` runtime functions `NatCallRefines`, `NatModuleCallRefines` and
+`ModelCallRefinesAt`, and the claims of the modules with checked drops, which are
+`CountedDropsModuleCallRefinesAtPrims` or `ContractModuleCallRefinesOn` at some arguments:
+`CountedDropsModuleCallRefines`, `HeaderCountedDropsModuleCallRefines`,
+`Closing.Input.CountedDropsNatArithModuleCallRefines`,
+`HeaderCountedDropsNatArithModuleCallRefines`, `Closing.Input.CountedDropsNatCallModuleCallRefines`,
+`Closing.Input.CountedDropsIntArithModuleCallRefines`,
+`DeepSetsModuleCallRefines`, `HeaderDeepSetsModuleCallRefines`,
+`DeepSetsNatArithModuleCallRefines` and `HeaderDeepSetsNatArithModuleCallRefines`, and with ground
+statics and once cells `CountedDropsTablesModuleCallRefines`,
+`CountedDropsNatArithTablesModuleCallRefines`, `CountedDropsNatAbsTablesModuleCallRefines` and
+`CountedDropsNatArithNatAbsTablesModuleCallRefines`, which are
+`CountedDropsWarmModuleCallRefinesAtPrims` at every map of values of the cells. Every other
+claim relates the argument values of the C function to the arguments of all of the parameters,
+and the C function of a declaration with a void parameter has no C parameter at it
+(`emitDefinitionParameters`), so there no argument values meet that premise and such a claim holds
+of every C function.
+-/
+def nonvoidClaims : List Name :=
+  [``ModuleCallRefinesAt, ``ModuleCallRefines, ``CallRefines, ``EntryCountedRefines,
+    ``ModuleEntryCountedRefinesAt, ``ModuleEntryCountedRefinesWith, ``ModuleEntryCountedRefines,
+    ``CompCert.V318.Concrete.Runtime.CountedShapedModuleCallRefines,
+    ``ModuleEntryClosureCountedRefinesWith, ``ModuleEntryClosureOwnedRefines, ``ArrayCallRefines,
+    ``ArrayCallRefinesAt, ``ArrayModuleCallRefines, ``ArrayModuleCallRefinesAt,
+    ``CountedArrayCallRefines, ``CountedArrayModuleCallRefines, ``ArrayGroundCallRefines,
+    ``ArrayStaticCallRefines, ``ArrayGroundStringInitialRuns, ``ArrayGroundValueInitialRuns,
+    ``NatCallRefines, ``NatModuleCallRefines, ``ModelCallRefinesAt, ``CountedDropsModuleCallRefines,
+    ``HeaderCountedDropsModuleCallRefines, ``Closing.Input.CountedDropsNatArithModuleCallRefines,
+    ``HeaderCountedDropsNatArithModuleCallRefines,
+    ``Closing.Input.CountedDropsNatCallModuleCallRefines,
+    ``Closing.Input.CountedDropsIntArithModuleCallRefines, ``DeepSetsModuleCallRefines,
+    ``HeaderDeepSetsModuleCallRefines, ``DeepSetsNatArithModuleCallRefines,
+    ``HeaderDeepSetsNatArithModuleCallRefines, ``CountedDropsTablesModuleCallRefines,
+    ``CountedDropsNatArithTablesModuleCallRefines, ``CountedDropsNatAbsTablesModuleCallRefines,
+    ``CountedDropsNatArithNatAbsTablesModuleCallRefines]
+
+/--
+`certified`, when the declaration `f` of `recording` has no void parameter or `certified` is a
+refinement theorem whose claim (past its binders) is one of `nonvoidClaims`, with no other
+certificate; otherwise the rejection in S that names the void parameter and the claim of the route
+(`voidParameter`).
+-/
+def voidParameterCheck (f : Name) (recording : Recording) (certified : Certified) :
+    DecisionM Certified := do
+  unless recording.localDeclarations.any fun declaration =>
+      declaration.name == f && declaration.params.any (·.type.isVoid) do
+    return certified
+  let claim :=
+    (← getConstInfo certified.refines).type.getForallBody.consumeMData.getAppFn.constName?
+  if certified.kind == .refines && claim.any nonvoidClaims.contains && certified.returns?.isNone &&
+      certified.returnsAtCalls?.isNone && certified.returnsValue?.isNone &&
+      certified.total?.isNone then
+    return certified
+  reject "S (selection)" s!"voidParameter: {f} has a void parameter, and the claim \
+    {claim.getD certified.refines} of the {certified.fragment} route relates the argument values of \
+    its C function to the arguments of all of its parameters, which that function, with no C \
+    parameter at a void one, does not take; only {nonvoidClaims} state the run from the arguments \
+    of the parameters that are not void"
+
+/--
+`certifyRecordedCosting`, with the nodes of the impure LCNF body and the
+costs of the steps in the result, or in the rejection when `f` is not
+certified. When `optionParameter` holds and the object-tag route does not take
+the body (the rejection in S starts with `objectTagRejection`), the other
+routes decide under `Config.lp64` (`certifyRecordedCosting` with
+`optionParameter` false) in the environment before the first attempt; the
+reason of a rejection of theirs in S ends with the reason of the object-tag
+route. A declaration with a void parameter is certified only by a claim of
+`nonvoidClaims` (`voidParameterCheck`). The verdict of the ground route on a simple ground
+declaration (`groundVerdict?`) comes first; when the route does not certify it, a rejection in S
+ends with the reason of the route.
+-/
+def certifyRecorded (f : Name) (recording : Recording) (counts : List (Option Nat))
+    (optionParameter : Bool) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
+    (noTotal? : Option String := none) :
+    DecisionM Certified := do
+  let ground ← groundVerdict? f recording
+  if let some (.ok certified) := ground then return certified
+  -- The other routes; a rejection of theirs in S ends with the reason of the ground route.
+  let routes : DecisionM Certified := do
+    let attempt (object : Bool) : DecisionM Certified := do
+      let spent ← IO.mkRef (0, #[])
+      tryCatchThe Rejection
+        (certifyRecordedCosting spent f recording counts object closeResidual? noTotal?)
+        fun rejection => do
+          let (nodes, costs) ← spent.get
+          throwThe Rejection { rejection with nodes, costs := rejection.costs ++ costs }
+    unless optionParameter do
+      return ← voidParameterCheck f recording (← attempt false)
+    let env ← getEnv
+    let certified ← tryCatchThe Rejection (attempt true) fun rejection => do
+      unless rejection.phase == "S (selection)" && rejection.reason.startsWith objectTagRejection do
+        throwThe Rejection rejection
+      -- The object-tag route does not take the body: the other routes under `Config.lp64`.
+      setEnv env
+      tryCatchThe Rejection (attempt false) fun other => do
+        if other.phase == "S (selection)" then
+          throwThe Rejection { other with reason := s!"{other.reason}\n  {rejection.reason}" }
+        throwThe Rejection other
+    voidParameterCheck f recording certified
+  let some (.error reason) := ground | routes
+  tryCatchThe Rejection routes fun rejection => do
+    if rejection.phase == "S (selection)" then
+      throwThe Rejection { rejection with reason := s!"{rejection.reason}; {reason}" }
+    throwThe Rejection rejection
+
+/--
+The constants under `f.certified` that `certifyDeclaration f` adds, in the order
+it adds them; `sections`, `sections_render`, `params`, `declaration`,
+`parameter`, `links`, `statics` (the ground route), `holes`, `residual`, `body_ready`, `returns`,
+`computes` and `total` only in some cases. The call route (`certifyCalls`) also adds
+`callee.g.input` and `callee.g.computes` for each callee `g` of `f`, and the
+module route (`Module.certify`) `callee.g.input`, `callee.g.ready` and
+`callee.g.body_ready`.
+-/
+def certificateSuffixes : List Name :=
+  [`record, `evaluation, `evaluation_eq, `valid, `sections, `sections_eq, `sections_render,
+    `checks, `input, `ready, `program, `function, `params, `declaration, `code, `parameter,
+    `links, `statics, `holes, `residual, `body_ready, `refines, `returns, `computes, `total]
+
+/--
+The function `f` when `name`, without a private prefix, is named like a constant that
+`certifyDeclaration f` or `certilean_record f` adds: `f.certified.s` for `s` in
+`certificateSuffixes`, or `f.certified.callee.g.s` for a name `g` and `s` among `input` and
+`computes` (the call route, `callsTotal`) and `ready` and `body_ready` (the module route,
+`Module.certify`). `f` is never anonymous, so a declaration named
+`certified` or `A.certified` is not named like a certificate; for a name of both forms the first
+gives `f`. The executable validates every constant of the module named like a certificate of
+one of its functions (`checkCertificate`), and lists a definition so named as a function unless it
+is the constant that the certification of `f` generates under its name. A name with macro scopes
+is matched without them (`Name.append` puts `certified.total` before the scopes), and `f` gets them
+back, so that `f` is the hygienic name of the function.
+-/
+def certificateOwner? (name : Name) : Option Name :=
+  let user := privateToUserName name
+  if user.hasMacroScopes then
+    let view := extractMacroScopes user
+    (plainOwner? view.name).map fun owner => { view with name := owner }.review
+  else plainOwner? user
+where
+  /-- `certificateOwner?` for a name without a private prefix and without macro scopes. -/
+  plainOwner? (name : Name) : Option Name :=
+    let components := name.components
+    match components.reverse with
+    | suffix :: certified :: owner@(_ :: _) =>
+        if certified == `certified && certificateSuffixes.contains suffix then
+          some (owner.foldr (fun component name => name ++ component) .anonymous)
+        else calleeOwner? components
+    | _ => none
+  /-- `f` for the components of `f.certified.callee.g.s` for `s` among `input`, `computes`,
+  `ready` and `body_ready`, with the first `certified.callee` that leaves `f` and `g` nonempty. -/
+  calleeOwner? (components : List Name) : Option Name := Id.run do
+    let last := components.getLast?.getD .anonymous
+    unless [`input, `computes, `ready, `body_ready].contains last do
+      return none
+    for i in [1:components.length] do
+      if components[i]? == some `certified && components[i + 1]? == some `callee &&
+          i + 3 < components.length then
+        return some ((components.take i).foldl (· ++ ·) .anonymous)
+    return none
+
+/--
+The suffix `s` of a constant `f.certified.s` for `ns = f.certified`, read without the private
+prefixes and the macro scopes of both (`Name.append` puts `s` before the scopes of `f`), so that
+the suffix of a certificate of a private function, under its private prefix, is `s` too.
+-/
+def certificateSuffix (ns name : Name) : Name :=
+  (privateToUserName name).eraseMacroScopes.replacePrefix (privateToUserName ns).eraseMacroScopes
+    .anonymous
+
+/--
+Decide whether the C code of the declaration `f` of the current module is
+certified, adding the declarations under `f.certified` that certify it. None of
+them may exist already, except `f.certified.record` when its value is the
+recording `recordDeclaration f` computes.
+-/
+def certifyDeclaration (f : Name) (closeResidual? : Option (MVarId → TermElabM Bool) := none) :
+    DecisionM Certified := do
+  let ns := f ++ `certified
+  let recordName := ns ++ `record
+  let start ← Mark.now
+  -- R
+  for suffix in certificateSuffixes.tail do
+    if (← getEnv).contains (ns ++ suffix) then
+      reject "R (record)" s!"{ns ++ suffix} exists already; certilean adds it"
+  let recording ← recordDeclaration f
+  let (recordName, recording) ← match (← getEnv).find? recordName with
+    | none => addRecorded recording
+    | some info => do
+        let quoted ← match quoteRecording recording with
+          | .ok quoted => pure quoted
+          | .error message => reject "R (record)" s!"cannot quote the recording: {message}"
+        match info with
+        | .defnInfo definition =>
+            unless definition.type == mkConst ``Recording && definition.value == quoted do
+              reject "R (record)" s!"{recordName} exists but is not the recording of {f}"
+        | _ => reject "R (record)" s!"{recordName} exists but is not a definition"
+        pure (recordName, recording)
+  let recordCost ← StepCost.since start "record" [recordName]
+  let start ← Mark.now
+  -- B
+  bridgeRecorded recordName recording
+  let bridgeCost ← StepCost.since start "bridge" []
+  let certified ← tryCatchThe Rejection
+    (certifyRecorded f recording (← constructorCounts f) (← optionParameter f) closeResidual?
+      (← noTotalReason? f))
+    fun rejection => throwThe Rejection
+      { rejection with costs := #[recordCost, bridgeCost] ++ rejection.costs }
+  return { certified with costs := #[recordCost, bridgeCost] ++ certified.costs }
+
+/-- The functions of `lean.h` that the C code of a declaration calls (`headerCallsOf`). -/
+structure HeaderCalls where
+  /-- Those that the function section calls and neither defines nor declares. -/
+  functionSection : Array String := #[]
+  /-- Those that only the module initializer calls. -/
+  initializer : Array String := #[]
+  /-- The functions of `EmitC.UIntHeaderClight.definitions` that the function section declares
+  and that the lowering defines by their table body (`ToClight.headerBodies`). -/
+  tableBodies : Array String := #[]
+  /-- The `dec` wrappers of the comparisons (`EmitC.NatCompareClight.comparisons`, such as
+  `lean_nat_dec_eq`) that the function section declares and that the lowering defines by their
+  bodies (`ToClight.natCompareBodies`, `EmitC.NatCompareClight.definitionsIn`). -/
+  natCompareBodies : Array String := #[]
+  /-- The `ofNat` and `ofInt` conversions of `lean.h` (`lean_uint8_of_nat` to `lean_usize_of_nat`,
+  then `lean_int8_of_nat` to `lean_isize_of_nat`, then `lean_int8_of_int` to `lean_isize_of_int`,
+  then `lean_nat_to_int`), then the `Int` arithmetic (`lean_int_neg`, `lean_int_add`,
+  `lean_int_sub`, `lean_int_mul`), then the conversions `lean_int8_to_int` to `lean_int32_to_int`,
+  that the function section declares and that the lowering
+  defines by their bodies (`ToClight.ofNatBodies`, `EmitC.OfNatClight.definition`,
+  `ToClight.intOfNatBodies`, `EmitC.OfNatClight.intDefinition`, `ToClight.ofIntBodies`,
+  `EmitC.OfNatClight.ofIntDefinition`, `ToClight.natToIntDefinitions`,
+  `ToClight.intArithBodies`, `EmitC.IntArithClight.definitionsIn`, `ToClight.toIntBodies`,
+  `EmitC.IntArithClight.toIntDefinitionsIn`). -/
+  ofNatBodies : Array String := #[]
+  /-- The once reads of `lean.h` that the lowering defines as internal helpers of the lowered
+  program for the once cells of the unit (`ToClight.onceDefinitions`, `Once.definedReads`) and that
+  the C calls: `lean_obj_once` (`EmitC.OnceHeaderClight.clight1Function`, `lean.h` lines
+  3516-3521) and `lean_uint8_once` to `lean_float_once`
+  (`EmitC.OnceHeaderClight.clight1TypedFunction` at the type of the slot, lines 3523-3584), when
+  the unit defines a once cell (`ToClight.isOnceCellDefinition`). -/
+  onceBodies : Array String := #[]
+  /-- The functions that the bodies of `onceBodies` call and the lowered program does not define:
+  the cold path of each (`lean_obj_once_cold`, `lean_uint8_once_cold` to `lean_float_once_cold`),
+  which its once read calls only for a cell whose state is not 1, declared external
+  (`RuntimeHeaderClight.onceColdSpec`, `RuntimeHeaderClight.scalarOnceColdSpec`). -/
+  onceDependencies : Array String := #[]
+
+/--
+The functions of `lean.h` that the C code of the declaration `f` of the current module calls, and
+that of the module's declarations it calls: the functions that the transparent emitter's function
+section for them (`recordingFor`, `Resolve.FunctionSection.emit`), with the `_init_` functions of
+the constants among them, and the module initializer for them (`InitializationClight.build`, the
+initializer of each phase, which runs the `_init_` functions and marks the values persistent)
+call and neither define nor declare (`Surface.TranslationUnit.undeclaredCalls`), such as
+`lean_alloc_ctor` and `lean_mark_persistent`, except the initializers of the imported modules,
+which the initializer declares apart (`InitializationClight.Program.importedDeclarations`); or
+why the emitter or the initializer builder fails. `functionSection` holds those that the function
+section calls (`Surface.TranslationUnit.calledFunctions`), `initializer` those that only the
+module initializer calls, each in the order of its first call, and `tableBodies` the functions
+that the function section declares and whose bodies the lowering takes from
+`UIntHeaderClight.definitions` (`ToClight.headerBodies`), such as `lean_uint32_add`,
+`natCompareBodies` the `dec` wrappers of the comparisons that the lowering defines
+(`ToClight.natCompareBodies`), such as `lean_nat_dec_eq`, `ofNatBodies` the `ofNat` and `ofInt`
+conversions, the `lean_nat_to_int` of `Int.ofNat`, the `Int` arithmetic and the conversions
+`lean_intN_to_int` that the lowering defines (`ToClight.ofNatBodies`, `ToClight.intOfNatBodies`,
+`ToClight.ofIntBodies`, `ToClight.natToIntDefinitions`, `ToClight.intArithBodies`,
+`ToClight.toIntBodies`), such as `lean_uint8_of_nat`, `lean_int8_of_nat`, `lean_int8_of_int`,
+`lean_int_add` and `lean_int8_to_int`,
+and `onceBodies` the once reads, such as
+`lean_obj_once`, that the lowering defines as internal helpers for the once cells of the unit
+(`ToClight.onceDefinitions`), which `functionSection` and `initializer` replace by the functions
+their bodies call on the cold path (`onceDependencies`), such as `lean_obj_once_cold`, which the
+program declares external. The runtime initializer that the initializer declares and calls
+(`lean_initialize_runtime_module` or `lean_initialize`, `Initialization.runtimeInitialization?`),
+not a function of `lean.h`, is not among them.
+-/
+def headerCallsOf (f : Name) : CoreM (Except String HeaderCalls) := do
+  let recording? : Except String Recording ← tryCatchRuntimeEx (.ok <$> recordingFor #[f])
+    fun error => return .error (← error.toMessageData.toString)
+  let recording ← match recording? with
+    | .ok recording => pure recording
+    | .error message => return .error message
+  let resolved ← match recording.resolved with
+    | .ok resolved => pure resolved
+    | .error message => return .error message
+  let unit ← match resolved.emit recording.runtime with
+    | .ok unit => pure unit
+    | .error error => return .error s!"the function section emitter failed: {reprStr error}"
+  let initialization ← match EmitC.InitializationClight.build recording.moduleName
+      resolved.environment resolved.localDeclarations with
+    | .ok initialization => pure initialization
+    | .error error => return .error s!"the initializer builder failed: {reprStr error}"
+  let combined : EmitC.Surface.TranslationUnit :=
+    { items := unit.items ++ initialization.surfaceUnit.items }
+  let calls := combined.undeclaredCalls.filter (!initialization.importedDeclarations.contains ·)
+  -- The once reads: a unit that defines a once cell gets the Clight bodies of the once
+  -- reads it calls among its definitions (`ToClight.onceDefinitions`), so those calls are to
+  -- internal functions, and the external that the cold path of each calls, such as
+  -- `lean_obj_once_cold`, takes its place in the list.
+  let onceBodies : Array String :=
+    if unit.items.any EmitC.ToClight.isOnceCellDefinition then
+      (Once.definedReads.map (·.1)).toArray.filter calls.contains
+    else #[]
+  let coldOf (symbol : String) : Option String :=
+    if onceBodies.contains symbol then Once.definedReads.lookup symbol else none
+  let onceDependencies : Array String := onceBodies.filterMap coldOf
+  let calls := (calls.foldl (init := #[]) fun kept symbol =>
+      let symbol := (coldOf symbol).getD symbol
+      if kept.contains symbol then kept else kept.push symbol)
+  let sectionCalls := unit.calledFunctions
+  let inSection (symbol : String) : Bool :=
+    sectionCalls.contains symbol ||
+      onceBodies.any fun body => sectionCalls.contains body && coldOf body == some symbol
+  return .ok { functionSection := calls.filter inSection
+               initializer := calls.filter (!inSection ·)
+               tableBodies := ((EmitC.ToClight.headerBodies unit.items).map (·.symbol)).toArray
+               natCompareBodies :=
+                 ((EmitC.ToClight.natCompareBodies unit.items).map (·.dec)).toArray
+               ofNatBodies := ((EmitC.ToClight.ofNatBodies unit.items).map (·.symbol) ++
+                 (EmitC.ToClight.intOfNatBodies unit.items).map (·.intSymbol) ++
+                 (EmitC.ToClight.ofIntBodies unit.items).map (·.ofIntSymbol) ++
+                 (if EmitC.ToClight.natToIntBody unit.items then [EmitC.NatToIntClight.symbol]
+                   else []) ++
+                 (EmitC.ToClight.intArithBodies unit.items).map (·.symbol) ++
+                 (EmitC.ToClight.toIntBodies unit.items).map (·.symbol)).toArray
+               onceBodies, onceDependencies }
+
+/--
+The external C functions the code of the declaration `f` of the current
+module calls, the declarations of other modules it calls that are not
+external, and the functions of `lean.h` its C calls (`headerCallsOf`), or why they are not known.
+When `f` is `extern`, the first array is `f` alone and the others are empty. Otherwise the first
+two come from the calls (`fap` and `pap`) of the impure LCNF body of `f`
+and, transitively, of the module's declarations it calls; the bodies of other
+modules' declarations are not followed. Each external function carries the
+symbol Lean's emitter calls, or `none` for an inline C pattern.
+-/
+def calleesOf (f : Name) :
+    CoreM (Array (Name × Option String) × Array Name × Except String HeaderCalls) := do
+  let env ← getEnv
+  if isExtern env f then
+    return (#[(f, getExternNameFor env `c f)], #[], .ok {})
+  if (← getLocalImpureDecl? f).isNone then
+    return (#[], #[], .ok {})
+  let (locals, signatures) ← collectUsedDecls #[f]
+  let mut externs : Array (Name × Option String) := #[]
+  let mut others : Array Name := #[]
+  for name in locals.map (·.name) do
+    if isExtern env name then externs := externs.push (name, getExternNameFor env `c name)
+  for name in signatures.map (·.name) do
+    if isExtern env name then externs := externs.push (name, getExternNameFor env `c name)
+    else others := others.push name
+  return (externs, others, ← headerCallsOf f)
+
+end CertiLean.Tactic.Certify

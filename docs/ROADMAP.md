@@ -12,7 +12,7 @@ test whose pinned rejection would turn into a certified verdict. If you're new, 
 `CertiLean.computes` takes a function that certify proves at level (3), with an integer result of at most 32 bits,
 down to x86-64 assembly through CompCert4Lean's correctness theorem. The agreement of our Clight semantics with
 CompCert4Lean's that it rests on (H1, `ClightAgrees`) is proved for every checked program
-(`CertiLean.Lockstep.clightAgrees`), and [CertiLean/README.md](../CertiLean/README.md) has the details. What's left:
+(`CertiLean.Lockstep.clightAgrees`), and [Asm/README.md](../CertiLean/README.md) has the details. What's left:
 
 1. **External calls.** H1 is stated for programs without external calls. Extend it to a runtime interface that has
    them, starting with `malloc` and `free`: if `State.malloc` (or `State.mallocFree`) succeeds at agreeing memories,
@@ -32,17 +32,17 @@ CompCert4Lean's that it rests on (H1, `ClightAgrees`) is proved for every checke
    the compile equation by running CompCert4Lean's compiler in the kernel (`compiled`, at the configuration and
    oracles of the certificate), so `behaves` and `computes` hold there with no premise at all. `every`, the form at
    every argument, still takes the compile equation as a premise at each argument.
-6. **More of Init and Std.** The corpus (declared in `CertiLean/scripts/corpus.tsv`; `scripts/corpus.py` generates its
+6. **More of Init and Std.** The corpus (declared in `Asm/scripts/corpus.tsv`; `scripts/corpus.py` generates its
    modules and `corpus.md`) covers the 249 functions and constants that certify proves at level (3) without a `lean.h` row, and `computes` holds at 248.
    It grows with Track 2.
 
-Building the package needs CompCert4Lean from its authors; [CertiLean/README.md](../CertiLean/README.md) and
-[CertiLean/PORTING.md](../CertiLean/PORTING.md) say how.
+Building the package needs CompCert4Lean from its authors; [Asm/README.md](../CertiLean/README.md) and
+[Asm/PORTING.md](../CertiLean/PORTING.md) say how.
 
 ## Track 2: more of what Lean's compiler emits
 
-We ran `lake exe certify` on Lean 4.35.0's Init and Std, about 16,000 functions: about 1,600 are certified at level (1),
-about 1,750 more under a premise about the entry state, and about 510 at level (3). `lake exe certify --json --blockers
+We ran `lake exe certify` on Lean 4.35.0's Init and Std, about 16,000 functions: about 1,650 are certified at level (1),
+about 2,900 more under a premise about the entry state, and about 560 at level (3). `lake exe certify --json --blockers
 <Module>` gives every function it doesn't certify a phase and a reason, and every node a blocker class, so you can see
 what stops a function of yours. Most items below come with a test whose pinned rejection would turn into a certified
 verdict; that's the check.
@@ -51,54 +51,54 @@ verdict; that's the check.
   prints counts by status, phase, reason, blocker class and scope. Then publish the Init and Std reports it reads, so
   the numbers above are reproducible and each item below gets a count.
 - **Calls into other modules.** A function of another module is an external declaration in the caller's C file.
-  *Done when* `certify_codegen callTag` in `tests/LeanCodegenTest/Codegen/LinkCaller.lean` is certified.
+  *Done when* `certilean callTag` in `tests/CertiLeanTest/Certify/LinkCaller.lean` is certified.
 - **`Nat` and `Int` arithmetic and other externs.** Calls of `Nat.add`, `Nat.sub`, `Int.add`, `Int.sub` and `Int.mul`
   are certified on the contract route, with the big paths of `lean.h` as contracts (`addSome`, `natSum` and the
   `Int` tests are certified). Left: `Nat.mul`, whose `lean_nat_mul` the lowering doesn't define yet, `Int.neg` and the
   other `Int` operations, and source steps for the externs that have none. *Done when* `mulOf`
-  (`tests/LeanCodegenTest/Codegen/NatArith.lean`) and `negOf` (`tests/LeanCodegenTest/Codegen/IntArith.lean`) are
+  (`tests/CertiLeanTest/Certify/NatArith.lean`) and `negOf` (`tests/CertiLeanTest/Certify/IntArith.lean`) are
   certified.
 - **Reference counting.** The release cascade through `lean_del_core` is proved on heaps whose counts cover the
-  references (`LeanCodegen.Runtime.ReleaseReady`). Left: a validator node for nonpersistent `dec` that uses it.
-  *Done when* `pickSome` (`tests/LeanCodegenTest/Codegen/LineModuleWord.lean`) is certified.
+  references (`CertiLean.Runtime.ReleaseReady`). Left: a validator node for nonpersistent `dec` that uses it.
+  *Done when* `pickSome` (`tests/CertiLeanTest/Certify/LineModuleWord.lean`) is certified.
 - **Join points and jumps on the validator routes.** The framed steps exist. *Done when* the `jp` and `jmp` exemptions
-  of the coverage inventory (`tests/LeanCodegenTest/Coverage/Inventory.lean`) are gone.
+  of the coverage inventory (`tests/CertiLeanTest/Coverage/Inventory.lean`) are gone.
 - **Object fields.** Field projections under the dispatcher profile and in the arms of object cases. *Done when*
-  `fstOf` (`tests/LeanCodegenTest/Residual/Open.lean`) is certified without a tactic.
+  `fstOf` (`tests/CertiLeanTest/Residual/Open.lean`) is certified without a tactic.
 - **Scalar fields, `isShared`, `setTag` and in-place `oset`.** *Done when* these constructors meet the validator and
   framed requirements of the coverage inventory.
 - **Closures and partial applications.** Under- and over-application, shared closures and `lean_apply_m`. *Done when*
-  `addBoxed` (`tests/LeanCodegenTest/Codegen/CountedPap.lean`) is certified.
+  `addBoxed` (`tests/CertiLeanTest/Certify/CountedPap.lean`) is certified.
 - **Wider `cases`, string literals and big `Nat` literals.** *Done when* `wide`
-  (`tests/LeanCodegenTest/Codegen/TotalNat.lean`) is certified.
+  (`tests/CertiLeanTest/Certify/TotalNat.lean`) is certified.
 - **Recursion.** Structural recursion on the call route, non-tail recursion and self calls on the validator routes
-  (`tests/LeanCodegenTest/Codegen/Recursion.lean`).
+  (`tests/CertiLeanTest/Certify/Recursion.lean`).
 - **`partial_fixpoint` definitions.** A level (2) claim at Clight against the fixpoint equation, for `still` or `search`
-  in `tests/LeanCodegenTest/Codegen/Recursion.lean`.
+  in `tests/CertiLeanTest/Certify/Recursion.lean`.
 - **Ground and `[init]` declarations.** A claim about the module initializer. *Done when* `farewell`
-  (`tests/LeanCodegenTest/Codegen/Ground.lean`) is certified.
+  (`tests/CertiLeanTest/Certify/Ground.lean`) is certified.
 - **`Float` and `Float32`.** The `lean.h` operations of both formats and eight casts are certified at level (3)
   through their `lean.h` rows. A function with float parameters or a float result of its own isn't yet: the
-  fragments and the readback don't take floats. *Done when* `floatIdentity` (`tests/LeanCodegenTest/Codegen/Certify.lean`) is certified.
+  fragments and the readback don't take floats. *Done when* `floatIdentity` (`tests/CertiLeanTest/Certify/Certify.lean`) is certified.
 - **`@[implemented_by]`.** Certify such a function from a proved equation between the replacement and the definition.
-  *Done when* `fast` (`tests/LeanCodegenTest/Codegen/Certify.lean`) is certified once that lemma is supplied.
+  *Done when* `fast` (`tests/CertiLeanTest/Certify/Certify.lean`) is certified once that lemma is supplied.
 - **Kernel cost.** A recording is refused past 300 `let`s on one path (`Size.maxChain`, with its measurements in
-  `LeanCodegen/Tactic/Codegen/Size.lean`). A cheaper kernel evaluation would raise the bound; *done when* `sum300`
-  (`tests/LeanCodegenTest/Codegen/Size.lean`) is recorded.
+  `CertiLean/Tactic/Certify/Size.lean`). A cheaper kernel evaluation would raise the bound; *done when* `sum300`
+  (`tests/CertiLeanTest/Certify/Size.lean`) is recorded.
 - **Emitter, resolver and lowering refusals.** Once the census says which occur, cover them.
 - **Level (3) beyond scalars.** Products, lists, arrays, strings and structures as inputs and results. *Done when*
-  `fstOf` gets `fstOf.codegen.total`.
+  `fstOf` gets `fstOf.certified.total`.
 - **`Nat` and `Int` beyond the small range.** The big paths of `Nat.add` and `Nat.sub` are stated as contracts
   (`lean_nat_big_add`, `lean_nat_big_sub`) over a model of big numbers (`MpzGhost`), and they're satisfiable there.
   Left: the other big paths, proofs of the contracts against Lean's runtime, and big numbers as inputs and results at
   level (3).
 - **The entry-state premises.** Discharge `CountsReady` (the `m_rc` premise; *done when* `natIdentity` in
-  `tests/LeanCodegenTest/Codegen/Certify.lean` reports no premise), `OnceStatics.Warm` (filled once cells), and
+  `tests/CertiLeanTest/Certify/Certify.lean` reports no premise), `OnceStatics.Warm` (filled once cells), and
   `ParametersShaped` with `GroundStatics.Placed`.
-- **Residual holes by tactic.** When the validator search leaves holes, `certify_codegen f by tac` can close them. A
+- **Residual holes by tactic.** When the validator search leaves holes, `certilean f by tac` can close them. A
   first test with a nonempty hole list closed this way would be nice.
 - **Mutual inductive types.** Copy whole mutual blocks into the certifying environment, so functions over mutual types
-  get `f.codegen.total`.
+  get `f.certified.total`.
 - **Compiler-made bodies.** Verdicts for the auxiliaries and the boxed entries, so every C function of a module has one.
 - **Modules from other packages** (good first). A documented and tested way to run `certify` on a module of another
   Lake package, without copying it into `tests/`. If certify breaks on a module of yours, please send it over :)
@@ -135,10 +135,8 @@ verdict; that's the check.
 - **Lean 4.36.** Bump both toolchains, re-check the emitter aliases and the `lean.h` line references, regenerate the
   fixture slices, and model 4.36's `lean_apply_1` in the closure rows. *Done when* `lake build`, `lake test`, the axiom
   audit and the package build pass on 4.36.
-- **The library's name.** The library is still `LeanCodegen`. Renaming it means picking names that don't collide with
-  the `CertiLean` package, then the package, libraries, namespaces and imports.
-- **Root imports** (good first). A check that fails when a module under `LeanCodegen/` is imported neither by another
-  library module nor by `LeanCodegen.lean`, since the axiom audit reaches the library only through `import LeanCodegen`.
+- **Root imports** (good first). A check that fails when a module under `CertiLean/` is imported neither by another
+  library module nor by `CertiLean.lean`, since the axiom audit reaches the library only through `import CertiLean`.
 - **Axioms of the tests' own theorems** (good first). 107 lines in 14 files under `tests/` start with a bare
   `#print axioms`. Guard them with `#guard_msgs` or replace them with `#assert_axioms`.
 

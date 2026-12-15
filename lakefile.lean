@@ -2,30 +2,32 @@ import Lake
 
 open Lake DSL
 
-package leanCodegen where
+package certiLean where
   version := v!"0.1.0"
 
-/-- The library: every module under `LeanCodegen/`, checked by `lake build`. -/
+/-- The library: every module under `CertiLean/`, checked by `lake build`. -/
 @[default_target]
-lean_lib LeanCodegen where
-  globs := #[.andSubmodules `LeanCodegen]
+lean_lib CertiLean where
+  globs := #[.andSubmodules `CertiLean]
 
-/-- Regression tests, elaborated by `lake test` (or `lake build LeanCodegenTest`). -/
+/-- Regression tests, elaborated by `lake test` (or `lake build CertiLeanTest`). -/
 @[test_driver]
-lean_lib LeanCodegenTest where
+lean_lib CertiLeanTest where
   srcDir := "tests"
-  globs := #[.submodules `LeanCodegenTest]
+  globs := #[.submodules `CertiLeanTest]
 
 /--
 The modules of `lake exe certify` besides its root: the elaboration context, the blockers of
-`--blockers`, the header and extern checks, the trust policy of the report and the compilation by
+`--blockers`, the claims of certified functions as the report states them, the header and extern
+checks, the trust policy of the report and the compilation by
 Lean's compiler of certify's binary.
 -/
-lean_lib LeanCodegenCertify where
-  globs := #[.one `LeanCodegenCertify.Blockers, .one `LeanCodegenCertify.Builtin,
-    .one `LeanCodegenCertify.Context, .one `LeanCodegenCertify.Extern,
-    .one `LeanCodegenCertify.CompilerData, .one `LeanCodegenCertify.Controlled,
-    .one `LeanCodegenCertify.Residual, .one `LeanCodegenCertify.TrustPolicy]
+lean_lib CertiLeanCertify where
+  globs := #[.one `CertiLeanCertify.Blockers, .one `CertiLeanCertify.Builtin,
+    .one `CertiLeanCertify.Claim,
+    .one `CertiLeanCertify.Context, .one `CertiLeanCertify.Extern,
+    .one `CertiLeanCertify.CompilerData, .one `CertiLeanCertify.Controlled,
+    .one `CertiLeanCertify.Residual, .one `CertiLeanCertify.TrustPolicy]
 
 /--
 `lake exe certify [--json] [--strict] [--allow-axiom <name>]... <Module>`: elaborate
@@ -33,5 +35,5 @@ lean_lib LeanCodegenCertify where
 C code or the reason it is not certified, with the trusted base and its trust policy.
 -/
 lean_exe certify where
-  root := `LeanCodegenCertify.Main
+  root := `CertiLeanCertify.Main
   supportInterpreter := true

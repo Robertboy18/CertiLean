@@ -10,17 +10,17 @@ CompCert4Lean's correctness theorem takes these results down to x86-64 assembly 
 with a result of at most 32 bits, one Lean theorem says that the assembly CompCert produces returns the value of the
 Lean definition.
 
-The Lean library itself is still called `LeanCodegen` (`import LeanCodegen`); the name will follow the project in a later release.
+The library is `import CertiLean`, and the assembly package (`Asm/`) is `import CertiLeanAsm`.
 
 Lean's compiler turns a definition into impure LCNF (its last intermediate form) and then prints C. For a declaration
-`f`, `certify_codegen f` records that impure LCNF and prints its C with an emitter the kernel can evaluate. It checks
+`f`, `certilean f` records that impure LCNF and prints its C with an emitter the kernel can evaluate. It checks
 that this text is exactly what Lean's own emitter prints, and lowers it to a Clight program. Then it either adds
-theorems about that program under `f.codegen` or fails with the reason. `lake exe certify <Module>` does this for every
+theorems about that program under `f.certified` or fails with the reason. `lake exe certify <Module>` does this for every
 function of a module and prints one verdict per function. The library uses Lean 4.35.0 and nothing else (no Mathlib).
 
 ## A small example
 
-Here's one from our test suite (`tests/LeanCodegenTest/Codegen/Calls.lean`):
+Here's one from our test suite (`tests/CertiLeanTest/Certify/Calls.lean`):
 
 ```lean
 /-- `x + 1`, a call of `lean_uint32_add`, whose body the C file takes from `lean.h`. -/
@@ -28,33 +28,33 @@ def addOne (x : UInt32) : UInt32 := x + 1
 
 /-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
-certify_codegen addOne
+certilean addOne
 ```
 
 The C that Lean emits for `addOne` calls `lean_uint32_add`, and our Clight program takes that function's body from
-`lean.h`. Among the theorems `certify_codegen` adds is `addOne.codegen.computes`. For every runtime interface `runtime`
-and every `a : UInt32` it states (`Tactic.Codegen.Calls.computesType` builds the statement)
+`lean.h`. Among the theorems `certilean` adds is `addOne.certified.computes`. For every runtime interface `runtime`
+and every `a : UInt32` it states (`Tactic.Certify.Calls.computesType` builds the statement)
 
 ```lean
-Computes addOne.codegen.program runtime addOne.codegen.function
+Computes addOne.certified.program runtime addOne.certified.function
   (List.map scalarValue [.uint32 a]) (scalarValue (.uint32 (addOne a)))
 ```
 
-Here `addOne.codegen.function` is the Clight function and `addOne.codegen.program` the Clight program around it.
+Here `addOne.certified.function` is the Clight function and `addOne.certified.program` the Clight program around it.
 `Computes` (`Runtime.Header.Inline.Computes`) says that from every memory, some finite run of the call on the word of
 `a` returns the word of `addOne a`, in a memory that keeps every block that was there. That's an existential
-statement. It says nothing about other runs. The stronger theorem is `addOne.codegen.total`, which the test file
+statement. It says nothing about other runs. The stronger theorem is `addOne.certified.total`, which the test file
 states as
 
 ```lean
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
-    TotalCorrect (clightSystem addOne.codegen.program runtime addOne.codegen.function)
-      (clightCallInputs addOne.codegen.program runtime fun a : UInt32 =>
+    TotalCorrect (clightSystem addOne.certified.program runtime addOne.certified.function)
+      (clightCallInputs addOne.certified.program runtime fun a : UInt32 =>
         List.map scalarValue [.uint32 a])
-      (clightOutputs addOne.codegen.program runtime (fun b => scalarValue (.uint32 b))
+      (clightOutputs addOne.certified.program runtime (fun b => scalarValue (.uint32 b))
         uint32Value_injective)
       (fun a => addOne a) :=
-  addOne.codegen.total runtime
+  addOne.certified.total runtime
 ```
 
 i.e., every run of the call terminates, and its result is the word of `addOne a`. Nothing particularly exciting about
@@ -64,15 +64,15 @@ interface, so it doesn't depend on what the external C functions do.
 ## Three claim levels
 
 So what exactly do we prove about a function? Every result is at one of three levels, and we count them separately
-(`LeanCodegen/Source/Claim.lean`):
+(`CertiLean/Source/Claim.lean`):
 
-1. **Operational refinement** (`EndToEnd.Refines`, the theorem `f.codegen.refines`). Every execution of the stored
+1. **Operational refinement** (`EndToEnd.Refines`, the theorem `f.certified.refines`). Every execution of the stored
    impure LCNF body is matched by Clight steps of the emitted function, ending in a related state. It doesn't mention
    the Lean definition, and it says nothing on inputs where the body has no execution.
 2. **Partial correctness against a specification** (`Source.Claim.PartialCorrect`). Every run that ends gives a value
    that meets the specification. It says nothing about runs that don't end. certify states nothing at this level, and
    we prove it only at the source model.
-3. **Total correctness against the Lean definition** (`Source.Claim.TotalCorrect`, the theorem `f.codegen.total`).
+3. **Total correctness against the Lean definition** (`Source.Claim.TotalCorrect`, the theorem `f.certified.total`).
    Every run from a represented input terminates, and its result represents `f a`.
 
 Level (3) implies level (2). certify states level (3) mostly for functions whose parameters and result are scalars
@@ -81,10 +81,10 @@ scope of its theorems.
 
 ## How far does it get on Init and Std?
 
-We ran `lake exe certify` on every module of Lean 4.35.0's Init and Std, about 16,000 functions. About 1,600 of them
-are certified at level (1). About 1,750 more are at level (1) under a premise about the entry state (e.g., that every
-object's reference count is in the `m_rc` word of its block, or that every once cell is already filled). About 510 are
-at level (3), about 260 of them `@[extern]` functions whose `lean.h` body is proved to compute the Lean definition. So, a bit under a tenth of the functions at level (1) with no premise. Much work remains here. Every
+We ran `lake exe certify` on every module of Lean 4.35.0's Init and Std, about 16,000 functions. About 1,650 of them
+are certified at level (1). About 2,900 more are at level (1) under a premise about the entry state (e.g., that every
+object's reference count is in the `m_rc` word of its block, or that every once cell is already filled). About 560 are
+at level (3), about 260 of them `@[extern]` functions whose `lean.h` body is proved to compute the Lean definition. So, about a tenth of the functions at level (1) with no premise. Much work remains here. Every
 function that isn't certified gets a reason in its report, and if certify breaks on a module of yours, please send it
 over :)
 
@@ -93,7 +93,7 @@ over :)
 The library's theorems are checked by Lean's kernel, and `audit/Axioms.lean` checks that they use only `propext`,
 `Classical.choice` and `Quot.sound`. They stop at our Clight model. They rest on a few things no proof checks: our
 semantics of impure LCNF and of Lean's runtime, and the hand transcription of CompCert 3.18 in
-`LeanCodegen/CompCert/V318`. Also our lowering of the C text to Clight, which stands in for CompCert's front end,
+`CertiLean/CompCert/V318`. Also our lowering of the C text to Clight, which stands in for CompCert's front end,
 Lean's compiler and emitter as they run, and the contracts we assume of the external C functions.
 [docs/TRUST.md](docs/TRUST.md) has the full list, with the reason for each item.
 
@@ -105,7 +105,7 @@ the natural thing is to compose that theorem with ours, and we do it inside Lean
 Cong Wang, Zhiyang Chen, Fan Long and Martin Rinard recently ported CompCert to Lean
 ([CompCert4Lean](https://arxiv.org/abs/2611.21084)). Very cool work, and I think it's the missing half of this
 project: with it, the whole chain from a Lean definition to assembly can become one Lean theorem, checked by one
-kernel. That's what the CertiLean package ([CertiLean/README.md](CertiLean/README.md)) does.
+kernel. That's what the assembly package ([Asm/README.md](Asm/README.md)) does.
 
 `CertiLean.computes` is stated at the Lean definition. Take a function `f` that certify proves at level (3), with an
 integer result of at most 32 bits, and an argument `a`. If a few Boolean checks pass (the kernel evaluates them), the
@@ -143,7 +143,7 @@ Below Clight, we take CompCert's semantics of x86-64 assembly as what the progra
 the printing of the assembly, the assembler or the linker, which CompCert doesn't verify either.
 
 Neither CompCert nor CompCert4Lean is part of this repository. If you want to build the Lean route, get CompCert4Lean
-from [its authors](https://github.com/fanlong/compcert4lean), and [CertiLean/PORTING.md](CertiLean/PORTING.md) says
+from [its authors](https://github.com/fanlong/compcert4lean), and [Asm/PORTING.md](Asm/PORTING.md) says
 what to change for Lean 4.35. CompCert and its ports are for research use only, under CompCert's own license. This
 repository comes with no warranty, and I take no responsibility for how it's used. I'm just trying to verify the
 compiler :)
@@ -161,38 +161,38 @@ The toolchain is the one in `lean-toolchain` (Lean 4.35.0), which elan picks up.
 
 ```bash
 lake build                       # the library
-lake test                        # the regression tests (LeanCodegenTest)
+lake test                        # the regression tests (CertiLeanTest)
 lake env lean audit/Axioms.lean  # the axiom audit: only propext, Classical.choice and Quot.sound
 lake exe certify <Module>        # a verdict and the theorems for each function of <Module>
 ```
 
 `lake exe certify --json <Module>` prints the report as JSON. With `--strict` it exits with 1 when a function isn't
-certified or the trust policy names anything beyond the three axioms. The CertiLean package builds on its own, against this library
-and a copy of CompCert4Lean ([CertiLean/README.md](CertiLean/README.md)).
+certified or the trust policy names anything beyond the three axioms. The assembly package builds on its own, against this library
+and a copy of CompCert4Lean ([Asm/README.md](Asm/README.md)).
 
 ## Contributing
 
 [docs/ROADMAP.md](docs/ROADMAP.md) lists the open work in four tracks, most items with a check that says it's done,
 and a few good first tasks. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules, and [AGENTS.md](AGENTS.md) the same
-rules for coding agents, which are very welcome here.
+rules for coding agents, which are very welcome here (with a skill for them in `.claude/skills/certilean`).
 
 ## AI usage
 
 CertiLean was built with heavy use of LLM coding agents, directed by me. Every proof of the library and of the
-CertiLean package is checked by Lean's kernel, with no axioms beyond `propext`, `Classical.choice` and `Quot.sound`.
+assembly package is checked by Lean's kernel, with no axioms beyond `propext`, `Classical.choice` and `Quot.sound`.
 A few tests declare axioms or skip
 the kernel's check on purpose, to test that certify catches them. What the kernel doesn't check is listed in
 [docs/TRUST.md](docs/TRUST.md).
 
 ## License
 
-The library and the CertiLean package are Apache-2.0 (`LICENSE`, `CertiLean/LICENSE`), copyright Robert Joseph
-George. The twelve files under `LeanCodegen/CompCert/V318` that transcribe CompCert's dual-licensed definitions are
+The library and the assembly package are Apache-2.0 (`LICENSE`, `Asm/LICENSE`), copyright Robert Joseph
+George. The twelve files under `CertiLean/CompCert/V318` that transcribe CompCert's dual-licensed definitions are
 LGPL-3.0-or-later. Two files of the package adapt CompCert4Lean code that is under CompCert's INRIA Non-Commercial
-License Agreement, so they are under that agreement too: `CertiLean/CertiLean/ClightAsm.lean` (a proof of
-`Driver/Compiler.lean`) and `CertiLean/CertiLean/Entry/Switch.lean` (the switch compilation of
+License Agreement, so they are under that agreement too: `Asm/CertiLeanAsm/ClightAsm.lean` (a proof of
+`Driver/Compiler.lean`) and `Asm/CertiLeanAsm/Entry/Switch.lean` (the switch compilation of
 `Prototype/RuntimeHelpers.lean`). That agreement (`LICENSES/LicenseRef-INRIA-NC-CompCert.txt`) allows
-educational, research or evaluation use only. Building the CertiLean package needs CompCert4Lean, which isn't part of
+educational, research or evaluation use only. Building the assembly package needs CompCert4Lean, which isn't part of
 this repository. Its LICENSE puts its authors' own work under MIT and keeps CompCert's non-commercial terms for
 its `Backend`, `Cfrontend`, `Driver` and `X86` parts (apart from the modules CompCert dual-licenses), for the
 allocator adaptations in `Allocator/` and for the CompCert-derived parts of `Prototype/`. Those parts are the compiler
