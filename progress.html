@@ -1,0 +1,2185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progress · CertiLean</title>
+<meta name="description" content="How many functions of Lean&#x27;s Init and Std CertiLean certifies: 17% done, 25% under a premise, 58% left.">
+<meta property="og:title" content="Progress · CertiLean">
+<meta property="og:description" content="How many functions of Lean&#x27;s Init and Std CertiLean certifies: 17% done, 25% under a premise, 58% left.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="#2f6f5e"/><path d="M7 12.5l3.2 3.2L17.5 8.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="how.html">How it works</a><a href="assembly.html">Down to assembly</a><a href="compare.html">Comparison</a><a href="progress.html" class="here">Progress</a><a href="roadmap.html">Roadmap</a><a href="start.html">Get started</a><a href="https://github.com/Robertboy18/CertiLean">GitHub</a></nav></div></header>
+<main>
+<h1 class="page-title">Progress</h1>
+<p class="page-sub">Every function of Lean's <code>Init</code> and <code>Std</code> that has compiled code of its own, and how far CertiLean has got with it. Green is done, red is left.</p>
+<div class="overall"><span class="pbar big" role="img" aria-label="17% certified, 25% under a premise, 58% left"><span class="done" style="width:17.23%"></span><span class="premise" style="width:25.14%"></span><span class="left" style="width:57.63%"></span></span>
+<p class="overall-n"><strong>17%</strong> certified (2,023 of 11,744, 561 of them at level 3) · <strong>25%</strong> under a premise (2,953) · <strong>58%</strong> left (6,768)</p>
+<p class="plegend"><span class="key done"></span>certified (level 1 or 3) <span class="key premise"></span>certified under a premise <span class="key left"></span>not certified yet</p></div>
+<p>From the main line's census of 2026-12-15: <code>lake exe certify --json --blockers</code> on every module of Init and Std, each function counted as in <code>audit/corpus/census.py</code>. Functions with no code of their own (projections and <code>@[inline]</code> functions, compiled into their callers) and with no code by nature (noncomputable, <code>@[extern]</code>, proofs) are left out. A function under a premise is certified at level 1 assuming a fact about the state it starts in that isn't proved yet; proving the premise turns all of them green at once.</p>
+<h2>By area</h2>
+<table class="areas"><thead><tr><th>Area</th><th>Progress</th><th class="num">Done</th><th class="num">Functions</th><th>Module groups</th></tr></thead>
+<tbody><tr><td><code>Init.BinderNameHint</code></td><td><span class="pbar" role="img" aria-label="0% certified, 100% under a premise, 0% left"><span class="premise" style="width:100.00%"></span></span></td><td class="num">0%</td><td class="num">1</td><td class="groups"><a href="progress-Init.BinderNameHint.html">Init.BinderNameHint</a></td></tr><tr><td><code>Init.BinderPredicates</code></td><td><span class="pbar" role="img" aria-label="6% certified, 12% under a premise, 81% left"><span class="done" style="width:6.25%"></span><span class="premise" style="width:12.50%"></span><span class="left" style="width:81.25%"></span></span></td><td class="num">6%</td><td class="num">16</td><td class="groups"><a href="progress-Init.BinderPredicates.html">Init.BinderPredicates</a></td></tr><tr><td><code>Init.ByCases</code></td><td><span class="pbar" role="img" aria-label="0% certified, 0% under a premise, 100% left"><span class="left" style="width:100.00%"></span></span></td><td class="num">0%</td><td class="num">2</td><td class="groups"><a href="progress-Init.ByCases.html">Init.ByCases</a></td></tr><tr><td><code>Init.CbvSimproc</code></td><td><span class="pbar" role="img" aria-label="0% certified, 50% under a premise, 50% left"><span class="premise" style="width:50.00%"></span><span class="left" style="width:50.00%"></span></span></td><td class="num">0%</td><td class="num">8</td><td class="groups"><a href="progress-Init.CbvSimproc.html">Init.CbvSimproc</a></td></tr><tr><td><code>Init.Classical</code></td><td><span class="pbar" role="img" aria-label="100% certified, 0% under a premise, 0% left"><span class="done" style="width:100.00%"></span></span></td><td class="num">100%</td><td class="num">1</td><td class="groups"><a href="progress-Init.Classical.html">Init.Classical</a></td></tr><tr><td><code>Init.Coe</code></td><td><span class="pbar" role="img" aria-label="35% certified, 65% under a premise, 0% left"><span class="done" style="width:34.78%"></span><span class="premise" style="width:65.22%"></span></span></td><td class="num">35%</td><td class="num">23</td><td class="groups"><a href="progress-Init.Coe.html">Init.Coe</a></td></tr><tr><td><code>Init.Control</code></td><td><span class="pbar" role="img" aria-label="9% certified, 69% under a premise, 22% left"><span class="done" style="width:9.04%"></span><span class="premise" style="width:68.93%"></span><span class="left" style="width:22.03%"></span></span></td><td class="num">9%</td><td class="num">177</td><td class="groups"><a href="progress-Init.Control.html">Init.Control</a></td></tr><tr><td><code>Init.Conv</code></td><td><span class="pbar" role="img" aria-label="3% certified, 42% under a premise, 55% left"><span class="done" style="width:2.63%"></span><span class="premise" style="width:42.11%"></span><span class="left" style="width:55.26%"></span></span></td><td class="num">3%</td><td class="num">38</td><td class="groups"><a href="progress-Init.Conv.html">Init.Conv</a></td></tr><tr><td><code>Init.Core</code></td><td><span class="pbar" role="img" aria-label="29% certified, 37% under a premise, 35% left"><span class="done" style="width:28.57%"></span><span class="premise" style="width:36.84%"></span><span class="left" style="width:34.59%"></span></span></td><td class="num">29%</td><td class="num">133</td><td class="groups"><a href="progress-Init.Core.html">Init.Core</a></td></tr><tr><td><code>Init.Data</code></td><td><span class="pbar" role="img" aria-label="22% certified, 28% under a premise, 50% left"><span class="done" style="width:22.18%"></span><span class="premise" style="width:27.66%"></span><span class="left" style="width:50.16%"></span></span></td><td class="num">22%</td><td class="num">3,764</td><td class="groups"><a href="progress-Init.Data.html">Init.Data</a>, <a href="progress-Init.Data.Array.html">Array</a>, <a href="progress-Init.Data.BitVec.html">BitVec</a>, <a href="progress-Init.Data.ByteArray.html">ByteArray</a>, <a href="progress-Init.Data.Fin.html">Fin</a>, <a href="progress-Init.Data.Float.html">Float</a>, <a href="progress-Init.Data.Format.html">Format</a>, <a href="progress-Init.Data.Int.html">Int</a>, <a href="progress-Init.Data.Iterators.html">Iterators</a>, <a href="progress-Init.Data.List.html">List</a>, <a href="progress-Init.Data.Nat.html">Nat</a>, <a href="progress-Init.Data.Option.html">Option</a>, <a href="progress-Init.Data.Ord.html">Ord</a>, <a href="progress-Init.Data.Order.html">Order</a>, <a href="progress-Init.Data.Range.html">Range</a>, <a href="progress-Init.Data.Repr.html">Repr</a>, <a href="progress-Init.Data.SInt.html">SInt</a>, <a href="progress-Init.Data.Slice.html">Slice</a>, <a href="progress-Init.Data.String.html">String</a>, <a href="progress-Init.Data.UInt.html">UInt</a>, <a href="progress-Init.Data.Vector.html">Vector</a></td></tr><tr><td><code>Init.Dynamic</code></td><td><span class="pbar" role="img" aria-label="27% certified, 27% under a premise, 45% left"><span class="done" style="width:27.27%"></span><span class="premise" style="width:27.27%"></span><span class="left" style="width:45.45%"></span></span></td><td class="num">27%</td><td class="num">11</td><td class="groups"><a href="progress-Init.Dynamic.html">Init.Dynamic</a></td></tr><tr><td><code>Init.Ext</code></td><td><span class="pbar" role="img" aria-label="0% certified, 0% under a premise, 100% left"><span class="left" style="width:100.00%"></span></span></td><td class="num">0%</td><td class="num">1</td><td class="groups"><a href="progress-Init.Ext.html">Init.Ext</a></td></tr><tr><td><code>Init.GetElem</code></td><td><span class="pbar" role="img" aria-label="11% certified, 39% under a premise, 50% left"><span class="done" style="width:11.11%"></span><span class="premise" style="width:38.89%"></span><span class="left" style="width:50.00%"></span></span></td><td class="num">11%</td><td class="num">18</td><td class="groups"><a href="progress-Init.GetElem.html">Init.GetElem</a></td></tr><tr><td><code>Init.Grind</code></td><td><span class="pbar" role="img" aria-label="9% certified, 28% under a premise, 62% left"><span class="done" style="width:9.27%"></span><span class="premise" style="width:28.48%"></span><span class="left" style="width:62.25%"></span></span></td><td class="num">9%</td><td class="num">302</td><td class="groups"><a href="progress-Init.Grind.html">Init.Grind</a>, <a href="progress-Init.Grind.Ordered.html">Ordered</a>, <a href="progress-Init.Grind.Ring.html">Ring</a></td></tr><tr><td><code>Init.GrindInstances</code></td><td><span class="pbar" role="img" aria-label="0% certified, 100% under a premise, 0% left"><span class="premise" style="width:100.00%"></span></span></td><td class="num">0%</td><td class="num">3</td><td class="groups"><a href="progress-Init.GrindInstances.html">Init.GrindInstances</a></td></tr><tr><td><code>Init.Hints</code></td><td><span class="pbar" role="img" aria-label="0% certified, 0% under a premise, 100% left"><span class="left" style="width:100.00%"></span></span></td><td class="num">0%</td><td class="num">1</td><td class="groups"><a href="progress-Init.Hints.html">Init.Hints</a></td></tr><tr><td><code>Init.Internal</code></td><td><span class="pbar" role="img" aria-label="72% certified, 19% under a premise, 9% left"><span class="done" style="width:71.70%"></span><span class="premise" style="width:18.87%"></span><span class="left" style="width:9.43%"></span></span></td><td class="num">72%</td><td class="num">53</td><td class="groups"><a href="progress-Init.Internal.Order.html">Order</a></td></tr><tr><td><code>Init.LawfulBEqTactics</code></td><td><span class="pbar" role="img" aria-label="0% certified, 0% under a premise, 100% left"><span class="left" style="width:100.00%"></span></span></td><td class="num">0%</td><td class="num">8</td><td class="groups"><a href="progress-Init.LawfulBEqTactics.html">Init.LawfulBEqTactics</a></td></tr><tr><td><code>Init.LetFun</code></td><td><span class="pbar" role="img" aria-label="0% certified, 100% under a premise, 0% left"><span class="premise" style="width:100.00%"></span></span></td><td class="num">0%</td><td class="num">1</td><td class="groups"><a href="progress-Init.LetFun.html">Init.LetFun</a></td></tr><tr><td><code>Init.MacroTrace</code></td><td><span class="pbar" role="img" aria-label="0% certified, 0% under a premise, 100% left"><span class="left" style="width:100.00%"></span></span></td><td class="num">0%</td><td class="num">1</td><td class="groups"><a href="progress-Init.MacroTrace.html">Init.MacroTrace</a></td></tr><tr><td><code>Init.Meta</code></td><td><span class="pbar" role="img" aria-label="8% certified, 17% under a premise, 75% left"><span class="done" style="width:8.05%"></span><span class="premise" style="width:16.53%"></span><span class="left" style="width:75.42%"></span></span></td><td class="num">8%</td><td class="num">236</td><td class="groups"><a href="progress-Init.Meta.html">Init.Meta</a>, <a href="progress-Init.Meta.Defs.html">Defs</a></td></tr><tr><td><code>Init.MetaTypes</code></td><td><span class="pbar" role="img" aria-label="80% certified, 0% under a premise, 20% left"><span class="done" style="width:80.00%"></span><span class="left" style="width:20.00%"></span></span></td><td class="num">80%</td><td class="num">15</td><td class="groups"><a href="progress-Init.MetaTypes.html">Init.MetaTypes</a></td></tr><tr><td><code>Init.Notation</code></td><td><span class="pbar" role="img" aria-label="8% certified, 0% under a premise, 92% left"><span class="done" style="width:8.11%"></span><span class="left" style="width:91.89%"></span></span></td><td class="num">8%</td><td class="num">148</td><td class="groups"><a href="progress-Init.Notation.html">Init.Notation</a></td></tr><tr><td><code>Init.NotationExtra</code></td><td><span class="pbar" role="img" aria-label="0% certified, 15% under a premise, 85% left"><span class="premise" style="width:15.25%"></span><span class="left" style="width:84.75%"></span></span></td><td class="num">0%</td><td class="num">59</td><td class="groups"><a href="progress-Init.NotationExtra.html">Init.NotationExtra</a></td></tr><tr><td><code>Init.Omega</code></td><td><span class="pbar" role="img" aria-label="0% certified, 6% under a premise, 94% left"><span class="premise" style="width:6.25%"></span><span class="left" style="width:93.75%"></span></span></td><td class="num">0%</td><td class="num">80</td><td class="groups"><a href="progress-Init.Omega.html">Init.Omega</a></td></tr><tr><td><code>Init.Prelude</code></td><td><span class="pbar" role="img" aria-label="23% certified, 36% under a premise, 41% left"><span class="done" style="width:23.31%"></span><span class="premise" style="width:35.50%"></span><span class="left" style="width:41.19%"></span></span></td><td class="num">23%</td><td class="num">369</td><td class="groups"><a href="progress-Init.Prelude.html">Init.Prelude</a></td></tr><tr><td><code>Init.PropLemmas</code></td><td><span class="pbar" role="img" aria-label="30% certified, 50% under a premise, 20% left"><span class="done" style="width:30.00%"></span><span class="premise" style="width:50.00%"></span><span class="left" style="width:20.00%"></span></span></td><td class="num">30%</td><td class="num">10</td><td class="groups"><a href="progress-Init.PropLemmas.html">Init.PropLemmas</a></td></tr><tr><td><code>Init.RCases</code></td><td><span class="pbar" role="img" aria-label="67% certified, 33% under a premise, 0% left"><span class="done" style="width:66.67%"></span><span class="premise" style="width:33.33%"></span></span></td><td class="num">67%</td><td class="num">3</td><td class="groups"><a href="progress-Init.RCases.html">Init.RCases</a></td></tr><tr><td><code>Init.ShareCommon</code></td><td><span class="pbar" role="img" aria-label="12% certified, 25% under a premise, 62% left"><span class="done" style="width:12.50%"></span><span class="premise" style="width:25.00%"></span><span class="left" style="width:62.50%"></span></span></td><td class="num">12%</td><td class="num">16</td><td class="groups"><a href="progress-Init.ShareCommon.html">Init.ShareCommon</a></td></tr><tr><td><code>Init.Simproc</code></td><td><span class="pbar" role="img" aria-label="0% certified, 47% under a premise, 53% left"><span class="premise" style="width:47.06%"></span><span class="left" style="width:52.94%"></span></span></td><td class="num">0%</td><td class="num">17</td><td class="groups"><a href="progress-Init.Simproc.html">Init.Simproc</a></td></tr><tr><td><code>Init.SizeOf</code></td><td><span class="pbar" role="img" aria-label="67% certified, 33% under a premise, 0% left"><span class="done" style="width:66.67%"></span><span class="premise" style="width:33.33%"></span></span></td><td class="num">67%</td><td class="num">3</td><td class="groups"><a href="progress-Init.SizeOf.html">Init.SizeOf</a></td></tr><tr><td><code>Init.Sym</code></td><td><span class="pbar" role="img" aria-label="100% certified, 0% under a premise, 0% left"><span class="done" style="width:100.00%"></span></span></td><td class="num">100%</td><td class="num">5</td><td class="groups"><a href="progress-Init.Sym.html">Init.Sym</a></td></tr><tr><td><code>Init.Syntax</code></td><td><span class="pbar" role="img" aria-label="0% certified, 50% under a premise, 50% left"><span class="premise" style="width:50.00%"></span><span class="left" style="width:50.00%"></span></span></td><td class="num">0%</td><td class="num">2</td><td class="groups"><a href="progress-Init.Syntax.html">Init.Syntax</a></td></tr><tr><td><code>Init.System</code></td><td><span class="pbar" role="img" aria-label="26% certified, 20% under a premise, 54% left"><span class="done" style="width:26.02%"></span><span class="premise" style="width:20.07%"></span><span class="left" style="width:53.90%"></span></span></td><td class="num">26%</td><td class="num">269</td><td class="groups"><a href="progress-Init.System.html">Init.System</a>, <a href="progress-Init.System.IO.html">IO</a>, <a href="progress-Init.System.ST.html">ST</a></td></tr><tr><td><code>Init.TacticsExtra</code></td><td><span class="pbar" role="img" aria-label="0% certified, 12% under a premise, 88% left"><span class="premise" style="width:12.50%"></span><span class="left" style="width:87.50%"></span></span></td><td class="num">0%</td><td class="num">8</td><td class="groups"><a href="progress-Init.TacticsExtra.html">Init.TacticsExtra</a></td></tr><tr><td><code>Init.Task</code></td><td><span class="pbar" role="img" aria-label="0% certified, 0% under a premise, 100% left"><span class="left" style="width:100.00%"></span></span></td><td class="num">0%</td><td class="num">2</td><td class="groups"><a href="progress-Init.Task.html">Init.Task</a></td></tr><tr><td><code>Init.Try</code></td><td><span class="pbar" role="img" aria-label="0% certified, 50% under a premise, 50% left"><span class="premise" style="width:50.00%"></span><span class="left" style="width:50.00%"></span></span></td><td class="num">0%</td><td class="num">6</td><td class="groups"><a href="progress-Init.Try.html">Init.Try</a></td></tr><tr><td><code>Init.Util</code></td><td><span class="pbar" role="img" aria-label="0% certified, 0% under a premise, 100% left"><span class="left" style="width:100.00%"></span></span></td><td class="num">0%</td><td class="num">15</td><td class="groups"><a href="progress-Init.Util.html">Init.Util</a></td></tr><tr><td><code>Init.WF</code></td><td><span class="pbar" role="img" aria-label="65% certified, 24% under a premise, 12% left"><span class="done" style="width:64.71%"></span><span class="premise" style="width:23.53%"></span><span class="left" style="width:11.76%"></span></span></td><td class="num">65%</td><td class="num">17</td><td class="groups"><a href="progress-Init.WF.html">Init.WF</a></td></tr><tr><td><code>Init.WFComputable</code></td><td><span class="pbar" role="img" aria-label="17% certified, 0% under a premise, 83% left"><span class="done" style="width:16.67%"></span><span class="left" style="width:83.33%"></span></span></td><td class="num">17%</td><td class="num">6</td><td class="groups"><a href="progress-Init.WFComputable.html">Init.WFComputable</a></td></tr><tr><td><code>Init.WFExtrinsicFix</code></td><td><span class="pbar" role="img" aria-label="0% certified, 0% under a premise, 100% left"><span class="left" style="width:100.00%"></span></span></td><td class="num">0%</td><td class="num">9</td><td class="groups"><a href="progress-Init.WFExtrinsicFix.html">Init.WFExtrinsicFix</a></td></tr><tr><td><code>Init.WFTactics</code></td><td><span class="pbar" role="img" aria-label="0% certified, 0% under a premise, 100% left"><span class="left" style="width:100.00%"></span></span></td><td class="num">0%</td><td class="num">10</td><td class="groups"><a href="progress-Init.WFTactics.html">Init.WFTactics</a></td></tr><tr><td><code>Init.While</code></td><td><span class="pbar" role="img" aria-label="0% certified, 33% under a premise, 67% left"><span class="premise" style="width:33.33%"></span><span class="left" style="width:66.67%"></span></span></td><td class="num">0%</td><td class="num">6</td><td class="groups"><a href="progress-Init.While.html">Init.While</a></td></tr><tr><td><code>Std.Async</code></td><td><span class="pbar" role="img" aria-label="16% certified, 17% under a premise, 67% left"><span class="done" style="width:16.03%"></span><span class="premise" style="width:17.18%"></span><span class="left" style="width:66.79%"></span></span></td><td class="num">16%</td><td class="num">262</td><td class="groups"><a href="progress-Std.Async.html">Std.Async</a>, <a href="progress-Std.Async.Basic.html">Basic</a>, <a href="progress-Std.Async.System.html">System</a></td></tr><tr><td><code>Std.Data</code></td><td><span class="pbar" role="img" aria-label="9% certified, 22% under a premise, 69% left"><span class="done" style="width:9.29%"></span><span class="premise" style="width:21.85%"></span><span class="left" style="width:68.86%"></span></span></td><td class="num">9%</td><td class="num">2,572</td><td class="groups"><a href="progress-Std.Data.html">Std.Data</a>, <a href="progress-Std.Data.DHashMap.html">DHashMap</a>, <a href="progress-Std.Data.DTreeMap.html">DTreeMap</a>, <a href="progress-Std.Data.ExtDHashMap.html">ExtDHashMap</a>, <a href="progress-Std.Data.ExtDTreeMap.html">ExtDTreeMap</a>, <a href="progress-Std.Data.ExtHashMap.html">ExtHashMap</a>, <a href="progress-Std.Data.ExtTreeMap.html">ExtTreeMap</a>, <a href="progress-Std.Data.ExtTreeSet.html">ExtTreeSet</a>, <a href="progress-Std.Data.HashMap.html">HashMap</a>, <a href="progress-Std.Data.HashSet.html">HashSet</a>, <a href="progress-Std.Data.Internal.html">Internal</a>, <a href="progress-Std.Data.Iterators.html">Iterators</a>, <a href="progress-Std.Data.TreeMap.html">TreeMap</a>, <a href="progress-Std.Data.TreeSet.html">TreeSet</a></td></tr><tr><td><code>Std.Do</code></td><td><span class="pbar" role="img" aria-label="8% certified, 41% under a premise, 52% left"><span class="done" style="width:7.63%"></span><span class="premise" style="width:40.68%"></span><span class="left" style="width:51.69%"></span></span></td><td class="num">8%</td><td class="num">118</td><td class="groups"><a href="progress-Std.Do.html">Std.Do</a></td></tr><tr><td><code>Std.Http</code></td><td><span class="pbar" role="img" aria-label="10% certified, 22% under a premise, 68% left"><span class="done" style="width:10.16%"></span><span class="premise" style="width:21.51%"></span><span class="left" style="width:68.34%"></span></span></td><td class="num">10%</td><td class="num">837</td><td class="groups"><a href="progress-Std.Http.html">Std.Http</a>, <a href="progress-Std.Http.Data.html">Data</a>, <a href="progress-Std.Http.Internal.html">Internal</a>, <a href="progress-Std.Http.Protocol.html">Protocol</a></td></tr><tr><td><code>Std.Internal</code></td><td><span class="pbar" role="img" aria-label="12% certified, 25% under a premise, 62% left"><span class="done" style="width:12.31%"></span><span class="premise" style="width:25.38%"></span><span class="left" style="width:62.31%"></span></span></td><td class="num">12%</td><td class="num">130</td><td class="groups"><a href="progress-Std.Internal.html">Std.Internal</a>, <a href="progress-Std.Internal.Order.html">Order</a>, <a href="progress-Std.Internal.Parsec.html">Parsec</a></td></tr><tr><td><code>Std.Net</code></td><td><span class="pbar" role="img" aria-label="20% certified, 43% under a premise, 37% left"><span class="done" style="width:19.57%"></span><span class="premise" style="width:43.48%"></span><span class="left" style="width:36.96%"></span></span></td><td class="num">20%</td><td class="num">46</td><td class="groups"><a href="progress-Std.Net.Addr.html">Addr</a></td></tr><tr><td><code>Std.Sat</code></td><td><span class="pbar" role="img" aria-label="9% certified, 22% under a premise, 69% left"><span class="done" style="width:8.88%"></span><span class="premise" style="width:21.89%"></span><span class="left" style="width:69.23%"></span></span></td><td class="num">9%</td><td class="num">169</td><td class="groups"><a href="progress-Std.Sat.AIG.html">AIG</a>, <a href="progress-Std.Sat.CNF.html">CNF</a></td></tr><tr><td><code>Std.Sync</code></td><td><span class="pbar" role="img" aria-label="9% certified, 13% under a premise, 77% left"><span class="done" style="width:9.38%"></span><span class="premise" style="width:13.28%"></span><span class="left" style="width:77.34%"></span></span></td><td class="num">9%</td><td class="num">128</td><td class="groups"><a href="progress-Std.Sync.html">Std.Sync</a>, <a href="progress-Std.Sync.Broadcast.html">Broadcast</a></td></tr><tr><td><code>Std.Tactic</code></td><td><span class="pbar" role="img" aria-label="8% certified, 19% under a premise, 73% left"><span class="done" style="width:8.12%"></span><span class="premise" style="width:18.51%"></span><span class="left" style="width:73.38%"></span></span></td><td class="num">8%</td><td class="num">308</td><td class="groups"><a href="progress-Std.Tactic.BVDecide.html">BVDecide</a>, <a href="progress-Std.Tactic.Do.html">Do</a></td></tr><tr><td><code>Std.Time</code></td><td><span class="pbar" role="img" aria-label="29% certified, 24% under a premise, 47% left"><span class="done" style="width:29.05%"></span><span class="premise" style="width:24.44%"></span><span class="left" style="width:46.51%"></span></span></td><td class="num">29%</td><td class="num">1,260</td><td class="groups"><a href="progress-Std.Time.html">Std.Time</a>, <a href="progress-Std.Time.Date.html">Date</a>, <a href="progress-Std.Time.DateTime.html">DateTime</a>, <a href="progress-Std.Time.Format.html">Format</a>, <a href="progress-Std.Time.Internal.html">Internal</a>, <a href="progress-Std.Time.Notation.html">Notation</a>, <a href="progress-Std.Time.Time.html">Time</a>, <a href="progress-Std.Time.Zoned.html">Zoned</a></td></tr><tr><td><code>Std.WP</code></td><td><span class="pbar" role="img" aria-label="22% certified, 44% under a premise, 34% left"><span class="done" style="width:21.95%"></span><span class="premise" style="width:43.90%"></span><span class="left" style="width:34.15%"></span></span></td><td class="num">22%</td><td class="num">41</td><td class="groups"><a href="progress-Std.WP.html">Std.WP</a></td></tr></tbody></table>
+<h2>Dependency graph</h2>
+<figure class="fig wide" id="figure-1"><div class="graphwrap"><svg class="depgraph"
+viewBox="0.00 0.00 1161.40 2206.40" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(7.2 2199.2)">
+<title>G</title>
+<polygon fill="white" stroke="transparent" points="-7.2,7.2 -7.2,-2199.2 1154.2,-2199.2 1154.2,7.2 -7.2,7.2"/>
+Init.BinderNameHint 
+<g id="node1" class="node">
+<title>Init.BinderNameHint</title>
+<g id="a_node1"><a href="progress-Init.BinderNameHint.html" xlink:title="Init.BinderNameHint: 0 certified, 1 under a premise, 0 left" target="_top">
+<polygon fill="white" stroke="transparent" points="19,-742 19,-768 177,-768 177,-742 19,-742"/>
+<text text-anchor="start" x="23" y="-756.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.BinderNameHint</text>
+<text text-anchor="start" x="130" y="-756.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 1</text>
+<polygon fill="#d9a23a" stroke="transparent" points="20,-743 20,-749 176,-749 176,-743 20,-743"/>
+<polygon fill="none" stroke="#c9d1d8" points="19,-742 19,-768 177,-768 177,-742 19,-742"/>
+</a>
+</g>
+</g>
+Init.BinderPredicates 
+<g id="node2" class="node">
+<title>Init.BinderPredicates</title>
+<g id="a_node2"><a href="progress-Init.BinderPredicates.html" xlink:title="Init.BinderPredicates: 1 certified, 2 under a premise, 13 left" target="_top">
+<polygon fill="white" stroke="transparent" points="754.5,-985 754.5,-1011 922.5,-1011 922.5,-985 754.5,-985"/>
+<text text-anchor="start" x="758.5" y="-999.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.BinderPredicates</text>
+<text text-anchor="start" x="869.5" y="-999.2" font-family="Helvetica" font-size="11.00"> &#160;6% of 16</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="755.5,-986 755.5,-992 785.5,-992 785.5,-986 755.5,-986"/>
+<polygon fill="#d9a23a" stroke="transparent" points="785.5,-986 785.5,-992 811.5,-992 811.5,-986 785.5,-986"/>
+<polygon fill="#c4483c" stroke="transparent" points="811.5,-986 811.5,-992 921.5,-992 921.5,-986 811.5,-986"/>
+<polygon fill="none" stroke="#c9d1d8" points="754.5,-985 754.5,-1011 922.5,-1011 922.5,-985 754.5,-985"/>
+</a>
+</g>
+</g>
+Init.Prelude 
+<g id="node49" class="node">
+<title>Init.Prelude</title>
+<g id="a_node49"><a href="progress-Init.Prelude.html" xlink:title="Init.Prelude: 86 certified, 131 under a premise, 152 left" target="_top">
+<polygon fill="white" stroke="transparent" points="1006,-625 1006,-651 1136,-651 1136,-625 1006,-625"/>
+<text text-anchor="start" x="1010" y="-639.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Prelude</text>
+<text text-anchor="start" x="1071" y="-639.2" font-family="Helvetica" font-size="11.00"> &#160;23% of 369</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="1007,-626 1007,-632 1039,-632 1039,-626 1007,-626"/>
+<polygon fill="#d9a23a" stroke="transparent" points="1039,-626 1039,-632 1084,-632 1084,-626 1039,-626"/>
+<polygon fill="#c4483c" stroke="transparent" points="1084,-626 1084,-632 1135,-632 1135,-626 1084,-626"/>
+<polygon fill="none" stroke="#c9d1d8" points="1006,-625 1006,-651 1136,-651 1136,-625 1006,-625"/>
+</a>
+</g>
+</g>
+Init.BinderPredicates&#45;&gt;Init.Prelude 
+<g id="edge39" class="edge">
+<title>Init.BinderPredicates&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.71" d="M930.78,-980.72C932.95,-979.27 935.02,-977.69 937,-976 1035.97,-891.12 1061.83,-722.87 1068.12,-661.28"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.71" points="1069.89,-661.15 1068.63,-656 1066.4,-660.81 1069.89,-661.15"/>
+</g>
+Init.ByCases 
+<g id="node3" class="node">
+<title>Init.ByCases</title>
+<g id="a_node3"><a href="progress-Init.ByCases.html" xlink:title="Init.ByCases: 0 certified, 0 under a premise, 2 left" target="_top">
+<polygon fill="white" stroke="transparent" points="777.5,-942 777.5,-968 899.5,-968 899.5,-942 777.5,-942"/>
+<text text-anchor="start" x="781.5" y="-956.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.ByCases</text>
+<text text-anchor="start" x="848.5" y="-956.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 2</text>
+<polygon fill="#c4483c" stroke="transparent" points="778.5,-943 778.5,-949 898.5,-949 898.5,-943 778.5,-943"/>
+<polygon fill="none" stroke="#c9d1d8" points="777.5,-942 777.5,-968 899.5,-968 899.5,-942 777.5,-942"/>
+</a>
+</g>
+</g>
+Init.ByCases&#45;&gt;Init.Prelude 
+<g id="edge80" class="edge">
+<title>Init.ByCases&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.88" d="M907.53,-946.69C918.19,-943.11 928.48,-938.07 937,-931 1024.22,-858.57 1056.74,-716.83 1066.47,-661.2"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.88" points="1068.23,-661.31 1067.34,-656.09 1064.78,-660.72 1068.23,-661.31"/>
+</g>
+Init.CbvSimproc 
+<g id="node4" class="node">
+<title>Init.CbvSimproc</title>
+<g id="a_node4"><a href="progress-Init.CbvSimproc.html" xlink:title="Init.CbvSimproc: 0 certified, 4 under a premise, 4 left" target="_top">
+<polygon fill="white" stroke="transparent" points="521.5,-884 521.5,-910 657.5,-910 657.5,-884 521.5,-884"/>
+<text text-anchor="start" x="525.5" y="-898.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.CbvSimproc</text>
+<text text-anchor="start" x="610.5" y="-898.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 8</text>
+<polygon fill="#d9a23a" stroke="transparent" points="522.5,-885 522.5,-891 589.5,-891 589.5,-885 522.5,-885"/>
+<polygon fill="#c4483c" stroke="transparent" points="589.5,-885 589.5,-891 656.5,-891 656.5,-885 589.5,-885"/>
+<polygon fill="none" stroke="#c9d1d8" points="521.5,-884 521.5,-910 657.5,-910 657.5,-884 521.5,-884"/>
+</a>
+</g>
+</g>
+Init.Meta.Defs 
+<g id="node44" class="node">
+<title>Init.Meta.Defs</title>
+<g id="a_node44"><a href="progress-Init.Meta.Defs.html" xlink:title="Init.Meta.Defs: 19 certified, 30 under a premise, 166 left" target="_top">
+<polygon fill="white" stroke="transparent" points="771,-884 771,-910 906,-910 906,-884 771,-884"/>
+<text text-anchor="start" x="775.5" y="-898.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Meta.Defs</text>
+<text text-anchor="start" x="847.5" y="-898.2" font-family="Helvetica" font-size="11.00"> &#160;9% of 215</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="772.5,-885 772.5,-891 789.5,-891 789.5,-885 772.5,-885"/>
+<polygon fill="#d9a23a" stroke="transparent" points="789.5,-885 789.5,-891 809.5,-891 809.5,-885 789.5,-885"/>
+<polygon fill="#c4483c" stroke="transparent" points="809.5,-885 809.5,-891 905.5,-891 905.5,-885 809.5,-885"/>
+<polygon fill="none" stroke="#c9d1d8" points="771,-884 771,-910 906,-910 906,-884 771,-884"/>
+</a>
+</g>
+</g>
+Init.CbvSimproc&#45;&gt;Init.Meta.Defs 
+<g id="edge51" class="edge">
+<title>Init.CbvSimproc&#45;&gt;Init.Meta.Defs</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.67" d="M665.61,-897C694.73,-897 728.11,-897 757.65,-897"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.67" points="757.74,-898.75 762.74,-897 757.74,-895.25 757.74,-898.75"/>
+</g>
+Init.CbvSimproc&#45;&gt;Init.Prelude 
+<g id="edge50" class="edge">
+<title>Init.CbvSimproc&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.2" d="M665.52,-914.38C726.73,-926.99 807.78,-939.66 837.5,-926"/>
+</g>
+Init.Classical 
+<g id="node5" class="node">
+<title>Init.Classical</title>
+<g id="a_node5"><a href="progress-Init.Classical.html" xlink:title="Init.Classical: 1 certified, 0 under a premise, 0 left" target="_top">
+<polygon fill="white" stroke="transparent" points="33,-828 33,-854 163,-854 163,-828 33,-828"/>
+<text text-anchor="start" x="37" y="-842.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Classical</text>
+<text text-anchor="start" x="104" y="-842.2" font-family="Helvetica" font-size="11.00"> &#160;100% of 1</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="34,-829 34,-835 162,-835 162,-829 34,-829"/>
+<polygon fill="none" stroke="#c9d1d8" points="33,-828 33,-854 163,-854 163,-828 33,-828"/>
+</a>
+</g>
+</g>
+Init.Coe 
+<g id="node6" class="node">
+<title>Init.Coe</title>
+<g id="a_node6"><a href="progress-Init.Coe.html" xlink:title="Init.Coe: 8 certified, 15 under a premise, 0 left" target="_top">
+<polygon fill="white" stroke="transparent" points="37,-871 37,-897 159,-897 159,-871 37,-871"/>
+<text text-anchor="start" x="41" y="-885.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Coe</text>
+<text text-anchor="start" x="82" y="-885.2" font-family="Helvetica" font-size="11.00"> &#160;35% of 23</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="38,-872 38,-878 80,-878 80,-872 38,-872"/>
+<polygon fill="#d9a23a" stroke="transparent" points="80,-872 80,-878 158,-878 158,-872 80,-872"/>
+<polygon fill="none" stroke="#c9d1d8" points="37,-871 37,-897 159,-897 159,-871 37,-871"/>
+</a>
+</g>
+</g>
+Init.Control 
+<g id="node7" class="node">
+<title>Init.Control</title>
+<g id="a_node7"><a href="progress-Init.Control.html" xlink:title="Init.Control: 16 certified, 122 under a premise, 39 left" target="_top">
+<polygon fill="white" stroke="transparent" points="777,-826 777,-852 900,-852 900,-826 777,-826"/>
+<text text-anchor="start" x="781.5" y="-840.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Control</text>
+<text text-anchor="start" x="841.5" y="-840.2" font-family="Helvetica" font-size="11.00"> &#160;9% of 177</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="778.5,-827 778.5,-833 789.5,-833 789.5,-827 778.5,-827"/>
+<polygon fill="#d9a23a" stroke="transparent" points="789.5,-827 789.5,-833 872.5,-833 872.5,-827 789.5,-827"/>
+<polygon fill="#c4483c" stroke="transparent" points="872.5,-827 872.5,-833 899.5,-833 899.5,-827 872.5,-827"/>
+<polygon fill="none" stroke="#c9d1d8" points="777,-826 777,-852 900,-852 900,-826 777,-826"/>
+</a>
+</g>
+</g>
+Init.Control&#45;&gt;Init.Prelude 
+<g id="edge29" class="edge">
+<title>Init.Control&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.85" d="M908.1,-830.04C918.28,-826.9 928.27,-822.68 937,-817 997.87,-777.39 1040.94,-699.72 1059.62,-661.04"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.85" points="1061.42,-661.34 1061.99,-656.07 1058.26,-659.83 1061.42,-661.34"/>
+</g>
+Init.Conv 
+<g id="node8" class="node">
+<title>Init.Conv</title>
+<g id="a_node8"><a href="progress-Init.Conv.html" xlink:title="Init.Conv: 1 certified, 16 under a premise, 21 left" target="_top">
+<polygon fill="white" stroke="transparent" points="776,-783 776,-809 901,-809 901,-783 776,-783"/>
+<text text-anchor="start" x="780.5" y="-797.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Conv</text>
+<text text-anchor="start" x="828.5" y="-797.2" font-family="Helvetica" font-size="11.00"> &#160;3% of 38</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="777.5,-784 777.5,-790 783.5,-790 783.5,-784 777.5,-784"/>
+<polygon fill="#d9a23a" stroke="transparent" points="783.5,-784 783.5,-790 834.5,-790 834.5,-784 783.5,-784"/>
+<polygon fill="#c4483c" stroke="transparent" points="834.5,-784 834.5,-790 900.5,-790 900.5,-784 834.5,-784"/>
+<polygon fill="none" stroke="#c9d1d8" points="776,-783 776,-809 901,-809 901,-783 776,-783"/>
+</a>
+</g>
+</g>
+Init.Conv&#45;&gt;Init.Prelude 
+<g id="edge13" class="edge">
+<title>Init.Conv&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="2.66" d="M909.25,-785.45C918.91,-782.52 928.44,-778.78 937,-774 988.12,-745.46 1032.22,-691.23 1054.51,-660.57"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="2.66" points="1056.13,-661.31 1057.64,-656.23 1053.29,-659.26 1056.13,-661.31"/>
+</g>
+Init.Core 
+<g id="node9" class="node">
+<title>Init.Core</title>
+<g id="a_node9"><a href="progress-Init.Core.html" xlink:title="Init.Core: 38 certified, 49 under a premise, 46 left" target="_top">
+<polygon fill="white" stroke="transparent" points="777.5,-740 777.5,-766 899.5,-766 899.5,-740 777.5,-740"/>
+<text text-anchor="start" x="781.5" y="-754.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Core</text>
+<text text-anchor="start" x="827.5" y="-754.2" font-family="Helvetica" font-size="11.00"> &#160;29% of 133</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="778.5,-741 778.5,-747 812.5,-747 812.5,-741 778.5,-741"/>
+<polygon fill="#d9a23a" stroke="transparent" points="812.5,-741 812.5,-747 856.5,-747 856.5,-741 812.5,-741"/>
+<polygon fill="#c4483c" stroke="transparent" points="856.5,-741 856.5,-747 898.5,-747 898.5,-741 856.5,-741"/>
+<polygon fill="none" stroke="#c9d1d8" points="777.5,-740 777.5,-766 899.5,-766 899.5,-740 777.5,-740"/>
+</a>
+</g>
+</g>
+Init.Core&#45;&gt;Init.Prelude 
+<g id="edge9" class="edge">
+<title>Init.Core&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="3" d="M907.73,-741.18C917.75,-738.42 927.79,-735.07 937,-731 978.34,-712.73 1020.1,-680.84 1045.51,-659.57"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="3" points="1046.75,-660.81 1049.45,-656.25 1044.5,-658.14 1046.75,-660.81"/>
+</g>
+Init.Data 
+<g id="node10" class="node">
+<title>Init.Data</title>
+<g id="a_node10"><a href="progress-Init.Data.html" xlink:title="Init.Data: 60 certified, 75 under a premise, 145 left" target="_top">
+<polygon fill="white" stroke="transparent" points="528.5,-1157 528.5,-1183 650.5,-1183 650.5,-1157 528.5,-1157"/>
+<text text-anchor="start" x="532.5" y="-1171.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data</text>
+<text text-anchor="start" x="576.5" y="-1171.2" font-family="Helvetica" font-size="11.00"> &#160;21% of 280</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="529.5,-1158 529.5,-1164 555.5,-1164 555.5,-1158 529.5,-1158"/>
+<polygon fill="#d9a23a" stroke="transparent" points="555.5,-1158 555.5,-1164 587.5,-1164 587.5,-1158 555.5,-1158"/>
+<polygon fill="#c4483c" stroke="transparent" points="587.5,-1158 587.5,-1164 649.5,-1164 649.5,-1158 587.5,-1158"/>
+<polygon fill="none" stroke="#c9d1d8" points="528.5,-1157 528.5,-1183 650.5,-1183 650.5,-1157 528.5,-1157"/>
+</a>
+</g>
+</g>
+Init.Data.Int 
+<g id="node17" class="node">
+<title>Init.Data.Int</title>
+<g id="a_node17"><a href="progress-Init.Data.Int.html" xlink:title="Init.Data.Int: 12 certified, 19 under a premise, 70 left" target="_top">
+<polygon fill="white" stroke="transparent" points="773.5,-1288 773.5,-1314 903.5,-1314 903.5,-1288 773.5,-1288"/>
+<text text-anchor="start" x="777.5" y="-1302.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.Int</text>
+<text text-anchor="start" x="838.5" y="-1302.2" font-family="Helvetica" font-size="11.00"> &#160;12% of 101</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="774.5,-1289 774.5,-1295 792.5,-1295 792.5,-1289 774.5,-1289"/>
+<polygon fill="#d9a23a" stroke="transparent" points="792.5,-1289 792.5,-1295 817.5,-1295 817.5,-1289 792.5,-1289"/>
+<polygon fill="#c4483c" stroke="transparent" points="817.5,-1289 817.5,-1295 902.5,-1295 902.5,-1289 817.5,-1289"/>
+<polygon fill="none" stroke="#c9d1d8" points="773.5,-1288 773.5,-1314 903.5,-1314 903.5,-1288 773.5,-1288"/>
+</a>
+</g>
+</g>
+Init.Data&#45;&gt;Init.Data.Int 
+<g id="edge53" class="edge">
+<title>Init.Data&#45;&gt;Init.Data.Int</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.02" d="M658.94,-1180.38C667.12,-1183.34 675.03,-1187.14 682,-1192 720.11,-1218.6 701.71,-1252.67 740,-1279 746.22,-1283.27 753.13,-1286.73 760.33,-1289.52"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.02" points="760.06,-1291.29 765.35,-1291.35 761.26,-1288 760.06,-1291.29"/>
+</g>
+Init.Data&#45;&gt;Init.Prelude 
+<g id="edge52" class="edge">
+<title>Init.Data&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.2" d="M658.95,-1157.76C666.96,-1155.11 674.82,-1151.9 682,-1148 713.22,-1131.05 707.57,-1107.5 740,-1093 759.85,-1084.13 820.36,-1098.37 837.5,-1085"/>
+</g>
+Init.Data.Array 
+<g id="node11" class="node">
+<title>Init.Data.Array</title>
+<g id="a_node11"><a href="progress-Init.Data.Array.html" xlink:title="Init.Data.Array: 11 certified, 60 under a premise, 213 left" target="_top">
+<polygon fill="white" stroke="transparent" points="769,-250 769,-276 908,-276 908,-250 769,-250"/>
+<text text-anchor="start" x="773.5" y="-264.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.Array</text>
+<text text-anchor="start" x="849.5" y="-264.2" font-family="Helvetica" font-size="11.00"> &#160;4% of 284</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="770.5,-251 770.5,-257 784.5,-257 784.5,-251 770.5,-251"/>
+<polygon fill="#d9a23a" stroke="transparent" points="784.5,-251 784.5,-257 813.5,-257 813.5,-251 784.5,-251"/>
+<polygon fill="#c4483c" stroke="transparent" points="813.5,-251 813.5,-257 907.5,-257 907.5,-251 813.5,-251"/>
+<polygon fill="none" stroke="#c9d1d8" points="769,-250 769,-276 908,-276 908,-250 769,-250"/>
+</a>
+</g>
+</g>
+Init.Data.Array&#45;&gt;Init.Prelude 
+<g id="edge32" class="edge">
+<title>Init.Data.Array&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.81" d="M916.08,-274.01C923.7,-277.32 930.87,-281.57 937,-287 1038.29,-376.74 1062.77,-551.85 1068.4,-614.78"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.81" points="1066.66,-614.99 1068.83,-619.82 1070.15,-614.69 1066.66,-614.99"/>
+</g>
+Init.Data.BitVec 
+<g id="node12" class="node">
+<title>Init.Data.BitVec</title>
+<g id="a_node12"><a href="progress-Init.Data.BitVec.html" xlink:title="Init.Data.BitVec: 21 certified, 31 under a premise, 90 left" target="_top">
+<polygon fill="white" stroke="transparent" points="763.5,-1245 763.5,-1271 913.5,-1271 913.5,-1245 763.5,-1245"/>
+<text text-anchor="start" x="767.5" y="-1259.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.BitVec</text>
+<text text-anchor="start" x="848.5" y="-1259.2" font-family="Helvetica" font-size="11.00"> &#160;15% of 142</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="764.5,-1246 764.5,-1252 796.5,-1252 796.5,-1246 764.5,-1246"/>
+<polygon fill="#d9a23a" stroke="transparent" points="796.5,-1246 796.5,-1252 829.5,-1252 829.5,-1246 796.5,-1246"/>
+<polygon fill="#c4483c" stroke="transparent" points="829.5,-1246 829.5,-1252 912.5,-1252 912.5,-1246 829.5,-1246"/>
+<polygon fill="none" stroke="#c9d1d8" points="763.5,-1245 763.5,-1271 913.5,-1271 913.5,-1245 763.5,-1245"/>
+</a>
+</g>
+</g>
+Init.Data.Nat 
+<g id="node20" class="node">
+<title>Init.Data.Nat</title>
+<g id="a_node20"><a href="progress-Init.Data.Nat.html" xlink:title="Init.Data.Nat: 11 certified, 37 under a premise, 95 left" target="_top">
+<polygon fill="white" stroke="transparent" points="1007,-1431 1007,-1457 1135,-1457 1135,-1431 1007,-1431"/>
+<text text-anchor="start" x="1011" y="-1445.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.Nat</text>
+<text text-anchor="start" x="1076" y="-1445.2" font-family="Helvetica" font-size="11.00"> &#160;8% of 143</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="1008,-1432 1008,-1438 1020,-1438 1020,-1432 1008,-1432"/>
+<polygon fill="#d9a23a" stroke="transparent" points="1020,-1432 1020,-1438 1052,-1438 1052,-1432 1020,-1432"/>
+<polygon fill="#c4483c" stroke="transparent" points="1052,-1432 1052,-1438 1134,-1438 1134,-1432 1052,-1432"/>
+<polygon fill="none" stroke="#c9d1d8" points="1007,-1431 1007,-1457 1135,-1457 1135,-1431 1007,-1431"/>
+</a>
+</g>
+</g>
+Init.Data.BitVec&#45;&gt;Init.Data.Nat 
+<g id="edge45" class="edge">
+<title>Init.Data.BitVec&#45;&gt;Init.Data.Nat</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.91" d="M921.67,-1270.11C927.17,-1272.81 932.36,-1276.08 937,-1280 989.03,-1324.05 944.39,-1376.33 995,-1422 995.19,-1422.17 995.38,-1422.34 995.57,-1422.51"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.91" points="994.76,-1424.1 999.76,-1425.84 996.94,-1421.36 994.76,-1424.1"/>
+</g>
+Init.Data.BitVec&#45;&gt;Init.Prelude 
+<g id="edge44" class="edge">
+<title>Init.Data.BitVec&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.61" d="M913.81,-1239.81C922.52,-1235.16 930.57,-1229.32 937,-1222 1013.17,-1135.24 1057.27,-759.61 1067.62,-661.51"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.61" points="1069.39,-661.4 1068.17,-656.25 1065.91,-661.04 1069.39,-661.4"/>
+</g>
+Init.Data.ByteArray 
+<g id="node13" class="node">
+<title>Init.Data.ByteArray</title>
+<g id="a_node13"><a href="progress-Init.Data.ByteArray.html" xlink:title="Init.Data.ByteArray: 3 certified, 10 under a premise, 45 left" target="_top">
+<polygon fill="white" stroke="transparent" points="19.5,-914 19.5,-940 176.5,-940 176.5,-914 19.5,-914"/>
+<text text-anchor="start" x="24" y="-928.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.ByteArray</text>
+<text text-anchor="start" x="124" y="-928.2" font-family="Helvetica" font-size="11.00"> &#160;5% of 58</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="21,-915 21,-921 44,-921 44,-915 21,-915"/>
+<polygon fill="#d9a23a" stroke="transparent" points="44,-915 44,-921 74,-921 74,-915 44,-915"/>
+<polygon fill="#c4483c" stroke="transparent" points="74,-915 74,-921 176,-921 176,-915 74,-915"/>
+<polygon fill="none" stroke="#c9d1d8" points="19.5,-914 19.5,-940 176.5,-940 176.5,-914 19.5,-914"/>
+</a>
+</g>
+</g>
+Init.Data.Fin 
+<g id="node14" class="node">
+<title>Init.Data.Fin</title>
+<g id="a_node14"><a href="progress-Init.Data.Fin.html" xlink:title="Init.Data.Fin: 10 certified, 38 under a premise, 24 left" target="_top">
+<polygon fill="white" stroke="transparent" points="34.5,-957 34.5,-983 161.5,-983 161.5,-957 34.5,-957"/>
+<text text-anchor="start" x="39" y="-971.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.Fin</text>
+<text text-anchor="start" x="103" y="-971.2" font-family="Helvetica" font-size="11.00"> &#160;14% of 72</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="36,-958 36,-964 55,-964 55,-958 36,-958"/>
+<polygon fill="#d9a23a" stroke="transparent" points="55,-958 55,-964 119,-964 119,-958 55,-958"/>
+<polygon fill="#c4483c" stroke="transparent" points="119,-958 119,-964 161,-964 161,-958 119,-958"/>
+<polygon fill="none" stroke="#c9d1d8" points="34.5,-957 34.5,-983 161.5,-983 161.5,-957 34.5,-957"/>
+</a>
+</g>
+</g>
+Init.Data.Float 
+<g id="node15" class="node">
+<title>Init.Data.Float</title>
+<g id="a_node15"><a href="progress-Init.Data.Float.html" xlink:title="Init.Data.Float: 60 certified, 21 under a premise, 161 left" target="_top">
+<polygon fill="white" stroke="transparent" points="518.5,-1114 518.5,-1140 660.5,-1140 660.5,-1114 518.5,-1114"/>
+<text text-anchor="start" x="522.5" y="-1128.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.Float</text>
+<text text-anchor="start" x="595.5" y="-1128.2" font-family="Helvetica" font-size="11.00"> &#160;25% of 242</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="519.5,-1115 519.5,-1121 559.5,-1121 559.5,-1115 519.5,-1115"/>
+<polygon fill="#d9a23a" stroke="transparent" points="559.5,-1115 559.5,-1121 574.5,-1121 574.5,-1115 559.5,-1115"/>
+<polygon fill="#c4483c" stroke="transparent" points="574.5,-1115 574.5,-1121 659.5,-1121 659.5,-1115 574.5,-1115"/>
+<polygon fill="none" stroke="#c9d1d8" points="518.5,-1114 518.5,-1140 660.5,-1140 660.5,-1114 518.5,-1114"/>
+</a>
+</g>
+</g>
+Init.Data.Float&#45;&gt;Init.Data.Int 
+<g id="edge81" class="edge">
+<title>Init.Data.Float&#45;&gt;Init.Data.Int</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.88" d="M668.83,-1140.38C673.53,-1142.81 677.98,-1145.66 682,-1149 730.65,-1189.45 691.07,-1238.9 740,-1279 746,-1283.92 752.87,-1287.78 760.14,-1290.82"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.88" points="759.92,-1292.62 765.22,-1292.8 761.19,-1289.36 759.92,-1292.62"/>
+</g>
+Init.Data.Float&#45;&gt;Init.Prelude 
+<g id="edge82" class="edge">
+<title>Init.Data.Float&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.69" d="M665.21,-1108.98C694.81,-1102.06 725.27,-1095.27 740,-1093 761.49,-1089.69 820.36,-1098.37 837.5,-1085"/>
+</g>
+Init.Data.Format 
+<g id="node16" class="node">
+<title>Init.Data.Format</title>
+<g id="a_node16"><a href="progress-Init.Data.Format.html" xlink:title="Init.Data.Format: 15 certified, 11 under a premise, 22 left" target="_top">
+<polygon fill="white" stroke="transparent" points="515.5,-1071 515.5,-1097 663.5,-1097 663.5,-1071 515.5,-1071"/>
+<text text-anchor="start" x="519.5" y="-1085.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.Format</text>
+<text text-anchor="start" x="604.5" y="-1085.2" font-family="Helvetica" font-size="11.00"> &#160;31% of 48</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="516.5,-1072 516.5,-1078 566.5,-1078 566.5,-1072 516.5,-1072"/>
+<polygon fill="#d9a23a" stroke="transparent" points="566.5,-1072 566.5,-1078 600.5,-1078 600.5,-1072 566.5,-1072"/>
+<polygon fill="#c4483c" stroke="transparent" points="600.5,-1072 600.5,-1078 662.5,-1078 662.5,-1072 600.5,-1072"/>
+<polygon fill="none" stroke="#c9d1d8" points="515.5,-1071 515.5,-1097 663.5,-1097 663.5,-1071 515.5,-1071"/>
+</a>
+</g>
+</g>
+Init.Data.Format&#45;&gt;Init.Data.Int 
+<g id="edge100" class="edge">
+<title>Init.Data.Format&#45;&gt;Init.Data.Int</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.67" d="M671.78,-1098.42C675.43,-1100.62 678.87,-1103.13 682,-1106 741.8,-1160.78 679.82,-1224.64 740,-1279 745.97,-1284.39 752.98,-1288.56 760.45,-1291.75"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.67" points="759.87,-1293.41 765.16,-1293.62 761.16,-1290.15 759.87,-1293.41"/>
+</g>
+Init.Data.Format&#45;&gt;Init.Prelude 
+<g id="edge99" class="edge">
+<title>Init.Data.Format&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.75" d="M671.67,-1089.24C738.58,-1092.75 824.54,-1095.1 837.5,-1085"/>
+</g>
+Init.Data.Int&#45;&gt;Init.Data.Nat 
+<g id="edge87" class="edge">
+<title>Init.Data.Int&#45;&gt;Init.Data.Nat</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.67" d="M911.69,-1310.15C920.72,-1313.29 929.44,-1317.47 937,-1323 978.16,-1353.1 954.81,-1390.61 995,-1422 995.45,-1422.35 995.91,-1422.7 996.38,-1423.05"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.67" points="995.58,-1424.62 1000.7,-1425.99 997.55,-1421.73 995.58,-1424.62"/>
+</g>
+Init.Data.Int&#45;&gt;Init.Prelude 
+<g id="edge86" class="edge">
+<title>Init.Data.Int&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.84" d="M911.59,-1294.76C921.08,-1291.23 929.95,-1286.18 937,-1279 1026.22,-1188.22 1061.13,-765.57 1068.47,-661.3"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.84" points="1070.23,-661.12 1068.83,-656.01 1066.74,-660.88 1070.23,-661.12"/>
+</g>
+Init.Data.Iterators 
+<g id="node18" class="node">
+<title>Init.Data.Iterators</title>
+<g id="a_node18"><a href="progress-Init.Data.Iterators.html" xlink:title="Init.Data.Iterators: 35 certified, 136 under a premise, 87 left" target="_top">
+<polygon fill="white" stroke="transparent" points="758.5,-697 758.5,-723 918.5,-723 918.5,-697 758.5,-697"/>
+<text text-anchor="start" x="762.5" y="-711.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.Iterators</text>
+<text text-anchor="start" x="853.5" y="-711.2" font-family="Helvetica" font-size="11.00"> &#160;14% of 258</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="759.5,-698 759.5,-704 794.5,-704 794.5,-698 759.5,-698"/>
+<polygon fill="#d9a23a" stroke="transparent" points="794.5,-698 794.5,-704 867.5,-704 867.5,-698 794.5,-698"/>
+<polygon fill="#c4483c" stroke="transparent" points="867.5,-698 867.5,-704 917.5,-704 917.5,-698 867.5,-698"/>
+<polygon fill="none" stroke="#c9d1d8" points="758.5,-697 758.5,-723 918.5,-723 918.5,-697 758.5,-697"/>
+</a>
+</g>
+</g>
+Init.Data.Iterators&#45;&gt;Init.Prelude 
+<g id="edge58" class="edge">
+<title>Init.Data.Iterators&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.11" d="M922.94,-691.98C927.71,-690.7 932.43,-689.37 937,-688 965.47,-679.48 996.6,-667.91 1021.58,-658.04"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.11" points="1022.49,-659.56 1026.49,-656.09 1021.2,-656.31 1022.49,-659.56"/>
+</g>
+Init.Data.List 
+<g id="node19" class="node">
+<title>Init.Data.List</title>
+<g id="a_node19"><a href="progress-Init.Data.List.html" xlink:title="Init.Data.List: 17 certified, 61 under a premise, 248 left" target="_top">
+<polygon fill="white" stroke="transparent" points="524.5,-308 524.5,-334 654.5,-334 654.5,-308 524.5,-308"/>
+<text text-anchor="start" x="528.5" y="-322.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.List</text>
+<text text-anchor="start" x="595.5" y="-322.2" font-family="Helvetica" font-size="11.00"> &#160;5% of 326</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="525.5,-309 525.5,-315 535.5,-315 535.5,-309 525.5,-309"/>
+<polygon fill="#d9a23a" stroke="transparent" points="535.5,-309 535.5,-315 559.5,-315 559.5,-309 535.5,-309"/>
+<polygon fill="#c4483c" stroke="transparent" points="559.5,-309 559.5,-315 653.5,-315 653.5,-309 559.5,-309"/>
+<polygon fill="none" stroke="#c9d1d8" points="524.5,-308 524.5,-334 654.5,-334 654.5,-308 524.5,-308"/>
+</a>
+</g>
+</g>
+Init.Data.List&#45;&gt;Init.Data.Array 
+<g id="edge19" class="edge">
+<title>Init.Data.List&#45;&gt;Init.Data.Array</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.72" d="M662.61,-304.07C691.82,-297.21 725.69,-289.25 755.81,-282.18"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.72" points="756.53,-283.81 761,-280.96 755.73,-280.4 756.53,-283.81"/>
+</g>
+Init.Data.List&#45;&gt;Init.Prelude 
+<g id="edge18" class="edge">
+<title>Init.Data.List&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="2.17" d="M662.54,-304.78C723.88,-292.39 806.79,-279.4 837.5,-292"/>
+</g>
+Init.Data.Option 
+<g id="node21" class="node">
+<title>Init.Data.Option</title>
+<g id="a_node21"><a href="progress-Init.Data.Option.html" xlink:title="Init.Data.Option: 7 certified, 35 under a premise, 13 left" target="_top">
+<polygon fill="white" stroke="transparent" points="25.5,-1000 25.5,-1026 170.5,-1026 170.5,-1000 25.5,-1000"/>
+<text text-anchor="start" x="30" y="-1014.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.Option</text>
+<text text-anchor="start" x="112" y="-1014.2" font-family="Helvetica" font-size="11.00"> &#160;13% of 55</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="27,-1001 27,-1007 54,-1007 54,-1001 27,-1001"/>
+<polygon fill="#d9a23a" stroke="transparent" points="54,-1001 54,-1007 136,-1007 136,-1001 54,-1001"/>
+<polygon fill="#c4483c" stroke="transparent" points="136,-1001 136,-1007 170,-1007 170,-1001 136,-1001"/>
+<polygon fill="none" stroke="#c9d1d8" points="25.5,-1000 25.5,-1026 170.5,-1026 170.5,-1000 25.5,-1000"/>
+</a>
+</g>
+</g>
+Init.Data.Ord 
+<g id="node22" class="node">
+<title>Init.Data.Ord</title>
+<g id="a_node22"><a href="progress-Init.Data.Ord.html" xlink:title="Init.Data.Ord: 18 certified, 20 under a premise, 5 left" target="_top">
+<polygon fill="white" stroke="transparent" points="33,-1043 33,-1069 163,-1069 163,-1043 33,-1043"/>
+<text text-anchor="start" x="37" y="-1057.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.Ord</text>
+<text text-anchor="start" x="104" y="-1057.2" font-family="Helvetica" font-size="11.00"> &#160;42% of 43</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="34,-1044 34,-1050 88,-1050 88,-1044 34,-1044"/>
+<polygon fill="#d9a23a" stroke="transparent" points="88,-1044 88,-1050 146,-1050 146,-1044 88,-1044"/>
+<polygon fill="#c4483c" stroke="transparent" points="146,-1044 146,-1050 162,-1050 162,-1044 146,-1044"/>
+<polygon fill="none" stroke="#c9d1d8" points="33,-1043 33,-1069 163,-1069 163,-1043 33,-1043"/>
+</a>
+</g>
+</g>
+Init.Data.Order 
+<g id="node23" class="node">
+<title>Init.Data.Order</title>
+<g id="a_node23"><a href="progress-Init.Data.Order.html" xlink:title="Init.Data.Order: 10 certified, 82 under a premise, 5 left" target="_top">
+<polygon fill="white" stroke="transparent" points="28,-1086 28,-1112 168,-1112 168,-1086 28,-1086"/>
+<text text-anchor="start" x="32" y="-1100.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.Order</text>
+<text text-anchor="start" x="109" y="-1100.2" font-family="Helvetica" font-size="11.00"> &#160;10% of 97</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="29,-1087 29,-1093 50,-1093 50,-1087 29,-1087"/>
+<polygon fill="#d9a23a" stroke="transparent" points="50,-1087 50,-1093 156,-1093 156,-1087 50,-1087"/>
+<polygon fill="#c4483c" stroke="transparent" points="156,-1087 156,-1093 167,-1093 167,-1087 156,-1087"/>
+<polygon fill="none" stroke="#c9d1d8" points="28,-1086 28,-1112 168,-1112 168,-1086 28,-1086"/>
+</a>
+</g>
+</g>
+Init.Data.Range 
+<g id="node24" class="node">
+<title>Init.Data.Range</title>
+<g id="a_node24"><a href="progress-Init.Data.Range.html" xlink:title="Init.Data.Range: 37 certified, 105 under a premise, 66 left" target="_top">
+<polygon fill="white" stroke="transparent" points="763.5,-654 763.5,-680 913.5,-680 913.5,-654 763.5,-654"/>
+<text text-anchor="start" x="767.5" y="-668.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.Range</text>
+<text text-anchor="start" x="848.5" y="-668.2" font-family="Helvetica" font-size="11.00"> &#160;18% of 208</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="764.5,-655 764.5,-661 799.5,-661 799.5,-655 764.5,-655"/>
+<polygon fill="#d9a23a" stroke="transparent" points="799.5,-655 799.5,-661 867.5,-661 867.5,-655 799.5,-655"/>
+<polygon fill="#c4483c" stroke="transparent" points="867.5,-655 867.5,-661 912.5,-661 912.5,-655 867.5,-655"/>
+<polygon fill="none" stroke="#c9d1d8" points="763.5,-654 763.5,-680 913.5,-680 913.5,-654 763.5,-654"/>
+</a>
+</g>
+</g>
+Init.Data.Range&#45;&gt;Init.Prelude 
+<g id="edge12" class="edge">
+<title>Init.Data.Range&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="3" d="M921.74,-656.65C944.82,-653.75 969.82,-650.6 992.61,-647.74"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="3" points="993,-649.45 997.74,-647.09 992.56,-645.98 993,-649.45"/>
+</g>
+Init.Data.Repr 
+<g id="node25" class="node">
+<title>Init.Data.Repr</title>
+<g id="a_node25"><a href="progress-Init.Data.Repr.html" xlink:title="Init.Data.Repr: 16 certified, 20 under a premise, 24 left" target="_top">
+<polygon fill="white" stroke="transparent" points="1003,-1388 1003,-1414 1139,-1414 1139,-1388 1003,-1388"/>
+<text text-anchor="start" x="1007" y="-1402.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.Repr</text>
+<text text-anchor="start" x="1080" y="-1402.2" font-family="Helvetica" font-size="11.00"> &#160;27% of 60</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="1004,-1389 1004,-1395 1043,-1395 1043,-1389 1004,-1389"/>
+<polygon fill="#d9a23a" stroke="transparent" points="1043,-1389 1043,-1395 1086,-1395 1086,-1389 1043,-1389"/>
+<polygon fill="#c4483c" stroke="transparent" points="1086,-1389 1086,-1395 1138,-1395 1138,-1389 1086,-1389"/>
+<polygon fill="none" stroke="#c9d1d8" points="1003,-1388 1003,-1414 1139,-1414 1139,-1388 1003,-1388"/>
+</a>
+</g>
+</g>
+Init.Data.SInt 
+<g id="node26" class="node">
+<title>Init.Data.SInt</title>
+<g id="a_node26"><a href="progress-Init.Data.SInt.html" xlink:title="Init.Data.SInt: 182 certified, 27 under a premise, 45 left" target="_top">
+<polygon fill="white" stroke="transparent" points="521,-1286 521,-1312 658,-1312 658,-1286 521,-1286"/>
+<text text-anchor="start" x="525.5" y="-1300.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.SInt</text>
+<text text-anchor="start" x="593.5" y="-1300.2" font-family="Helvetica" font-size="11.00"> &#160;72% of 254</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="522.5,-1287 522.5,-1293 615.5,-1293 615.5,-1287 522.5,-1287"/>
+<polygon fill="#d9a23a" stroke="transparent" points="615.5,-1287 615.5,-1293 632.5,-1293 632.5,-1287 615.5,-1287"/>
+<polygon fill="#c4483c" stroke="transparent" points="632.5,-1287 632.5,-1293 657.5,-1293 657.5,-1287 632.5,-1287"/>
+<polygon fill="none" stroke="#c9d1d8" points="521,-1286 521,-1312 658,-1312 658,-1286 521,-1286"/>
+</a>
+</g>
+</g>
+Init.Data.SInt&#45;&gt;Init.Data.BitVec 
+<g id="edge68" class="edge">
+<title>Init.Data.SInt&#45;&gt;Init.Data.BitVec</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.72" d="M666.29,-1286.42C692.85,-1282.01 722.9,-1277.02 750.33,-1272.47"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.72" points="750.77,-1274.17 755.41,-1271.63 750.2,-1270.72 750.77,-1274.17"/>
+</g>
+Init.Data.SInt&#45;&gt;Init.Prelude 
+<g id="edge67" class="edge">
+<title>Init.Data.SInt&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.07" d="M666.23,-1287.75C671.98,-1284.88 677.34,-1281.35 682,-1277 744.7,-1218.51 672.99,-1146.49 740,-1093 756.99,-1079.44 820.36,-1098.37 837.5,-1085"/>
+</g>
+Init.Data.Slice 
+<g id="node27" class="node">
+<title>Init.Data.Slice</title>
+<g id="a_node27"><a href="progress-Init.Data.Slice.html" xlink:title="Init.Data.Slice: 41 certified, 15 under a premise, 15 left" target="_top">
+<polygon fill="white" stroke="transparent" points="770.5,-596 770.5,-622 906.5,-622 906.5,-596 770.5,-596"/>
+<text text-anchor="start" x="774.5" y="-610.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.Slice</text>
+<text text-anchor="start" x="847.5" y="-610.2" font-family="Helvetica" font-size="11.00"> &#160;58% of 71</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="771.5,-597 771.5,-603 847.5,-603 847.5,-597 771.5,-597"/>
+<polygon fill="#d9a23a" stroke="transparent" points="847.5,-597 847.5,-603 876.5,-603 876.5,-597 847.5,-597"/>
+<polygon fill="#c4483c" stroke="transparent" points="876.5,-597 876.5,-603 905.5,-603 905.5,-597 876.5,-597"/>
+<polygon fill="none" stroke="#c9d1d8" points="770.5,-596 770.5,-622 906.5,-622 906.5,-596 770.5,-596"/>
+</a>
+</g>
+</g>
+Init.Data.Slice&#45;&gt;Init.Prelude 
+<g id="edge101" class="edge">
+<title>Init.Data.Slice&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.75" d="M914.66,-618.46C939.66,-621.6 967.54,-625.11 992.7,-628.27"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.75" points="992.51,-630.01 997.69,-628.9 992.95,-626.54 992.51,-630.01"/>
+</g>
+Init.Data.String 
+<g id="node28" class="node">
+<title>Init.Data.String</title>
+<g id="a_node28"><a href="progress-Init.Data.String.html" xlink:title="Init.Data.String: 131 certified, 186 under a premise, 384 left" target="_top">
+<polygon fill="white" stroke="transparent" points="764.5,-1028 764.5,-1054 912.5,-1054 912.5,-1028 764.5,-1028"/>
+<text text-anchor="start" x="768.5" y="-1042.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.String</text>
+<text text-anchor="start" x="847.5" y="-1042.2" font-family="Helvetica" font-size="11.00"> &#160;19% of 701</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="765.5,-1029 765.5,-1035 800.5,-1035 800.5,-1029 765.5,-1029"/>
+<polygon fill="#d9a23a" stroke="transparent" points="800.5,-1029 800.5,-1035 838.5,-1035 838.5,-1029 800.5,-1029"/>
+<polygon fill="#c4483c" stroke="transparent" points="838.5,-1029 838.5,-1035 911.5,-1035 911.5,-1029 838.5,-1029"/>
+<polygon fill="none" stroke="#c9d1d8" points="764.5,-1028 764.5,-1054 912.5,-1054 912.5,-1028 764.5,-1028"/>
+</a>
+</g>
+</g>
+Init.Data.String&#45;&gt;Init.Prelude 
+<g id="edge25" class="edge">
+<title>Init.Data.String&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.9" d="M920.96,-1029.63C926.77,-1026.77 932.21,-1023.27 937,-1019 1046.58,-921.24 1065.88,-728.15 1069.28,-661.37"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.9" points="1071.04,-661.12 1069.53,-656.04 1067.54,-660.96 1071.04,-661.12"/>
+</g>
+Init.Util 
+<g id="node63" class="node">
+<title>Init.Util</title>
+<g id="a_node63"><a href="progress-Init.Util.html" xlink:title="Init.Util: 0 certified, 0 under a premise, 15 left" target="_top">
+<polygon fill="white" stroke="transparent" points="1010,-1187 1010,-1213 1132,-1213 1132,-1187 1010,-1187"/>
+<text text-anchor="start" x="1014" y="-1201.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Util</text>
+<text text-anchor="start" x="1052" y="-1201.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 15</text>
+<polygon fill="#c4483c" stroke="transparent" points="1011,-1188 1011,-1194 1131,-1194 1131,-1188 1011,-1188"/>
+<polygon fill="none" stroke="#c9d1d8" points="1010,-1187 1010,-1213 1132,-1213 1132,-1187 1010,-1187"/>
+</a>
+</g>
+</g>
+Init.Data.String&#45;&gt;Init.Util 
+<g id="edge26" class="edge">
+<title>Init.Data.String&#45;&gt;Init.Util</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.97" d="M920.67,-1057.23C926.34,-1059.49 931.85,-1062.07 937,-1065 987.43,-1093.68 1031.49,-1146.9 1054.03,-1177.25"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.97" points="1052.82,-1178.56 1057.19,-1181.55 1055.64,-1176.49 1052.82,-1178.56"/>
+</g>
+Init.Data.UInt 
+<g id="node29" class="node">
+<title>Init.Data.UInt</title>
+<g id="a_node29"><a href="progress-Init.Data.UInt.html" xlink:title="Init.Data.UInt: 126 certified, 10 under a premise, 31 left" target="_top">
+<polygon fill="white" stroke="transparent" points="520.5,-1028 520.5,-1054 658.5,-1054 658.5,-1028 520.5,-1028"/>
+<text text-anchor="start" x="524.5" y="-1042.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.UInt</text>
+<text text-anchor="start" x="593.5" y="-1042.2" font-family="Helvetica" font-size="11.00"> &#160;75% of 167</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="521.5,-1029 521.5,-1035 620.5,-1035 620.5,-1029 521.5,-1029"/>
+<polygon fill="#d9a23a" stroke="transparent" points="620.5,-1029 620.5,-1035 631.5,-1035 631.5,-1029 620.5,-1029"/>
+<polygon fill="#c4483c" stroke="transparent" points="631.5,-1029 631.5,-1035 657.5,-1035 657.5,-1029 631.5,-1029"/>
+<polygon fill="none" stroke="#c9d1d8" points="520.5,-1028 520.5,-1054 658.5,-1054 658.5,-1028 520.5,-1028"/>
+</a>
+</g>
+</g>
+Init.Data.UInt&#45;&gt;Init.Data.Int 
+<g id="edge57" class="edge">
+<title>Init.Data.UInt&#45;&gt;Init.Data.Int</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.72" d="M666.87,-1052.27C672.41,-1055.14 677.55,-1058.67 682,-1063 753.21,-1132.35 668.31,-1210.15 740,-1279 745.91,-1284.67 752.95,-1289 760.51,-1292.29"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.72" points="759.99,-1293.97 765.28,-1294.21 761.29,-1290.72 759.99,-1293.97"/>
+</g>
+Init.Data.UInt&#45;&gt;Init.Prelude 
+<g id="edge56" class="edge">
+<title>Init.Data.UInt&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.14" d="M666.02,-1059.06C695.38,-1065.89 725.42,-1072.6 740,-1075 761.49,-1078.53 820.32,-1098.39 837.5,-1085"/>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.14" d="M839.5,-1085C874.53,-1057.68 904.34,-1093.11 937,-1063 1057.5,-951.92 1069.63,-733.4 1070.24,-661.53"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.14" points="1072,-661.22 1070.27,-656.21 1068.5,-661.2 1072,-661.22"/>
+</g>
+Init.Data.Vector 
+<g id="node30" class="node">
+<title>Init.Data.Vector</title>
+<g id="a_node30"><a href="progress-Init.Data.Vector.html" xlink:title="Init.Data.Vector: 12 certified, 42 under a premise, 100 left" target="_top">
+<polygon fill="white" stroke="transparent" points="517.5,-265 517.5,-291 661.5,-291 661.5,-265 517.5,-265"/>
+<text text-anchor="start" x="521.5" y="-279.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Data.Vector</text>
+<text text-anchor="start" x="602.5" y="-279.2" font-family="Helvetica" font-size="11.00"> &#160;8% of 154</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="518.5,-266 518.5,-272 538.5,-272 538.5,-266 518.5,-266"/>
+<polygon fill="#d9a23a" stroke="transparent" points="538.5,-266 538.5,-272 576.5,-272 576.5,-266 538.5,-266"/>
+<polygon fill="#c4483c" stroke="transparent" points="576.5,-266 576.5,-272 660.5,-272 660.5,-266 576.5,-266"/>
+<polygon fill="none" stroke="#c9d1d8" points="517.5,-265 517.5,-291 661.5,-291 661.5,-265 517.5,-265"/>
+</a>
+</g>
+</g>
+Init.Data.Vector&#45;&gt;Init.Data.Array 
+<g id="edge63" class="edge">
+<title>Init.Data.Vector&#45;&gt;Init.Data.Array</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.1" d="M669.67,-273.19C697.17,-271.52 728.05,-269.65 755.75,-267.96"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.1" points="756,-269.7 760.88,-267.65 755.79,-266.21 756,-269.7"/>
+</g>
+Init.Data.Vector&#45;&gt;Init.Prelude 
+<g id="edge64" class="edge">
+<title>Init.Data.Vector&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.09" d="M669.58,-281.24C738.86,-284.27 829.71,-288.8 837.5,-292"/>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.09" d="M839.5,-292C879.72,-308.51 902.1,-274.07 937,-300 1042.12,-378.09 1064.21,-551.9 1068.81,-614.75"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.09" points="1067.07,-614.92 1069.16,-619.78 1070.56,-614.68 1067.07,-614.92"/>
+</g>
+Init.Dynamic 
+<g id="node31" class="node">
+<title>Init.Dynamic</title>
+<g id="a_node31"><a href="progress-Init.Dynamic.html" xlink:title="Init.Dynamic: 3 certified, 3 under a premise, 5 left" target="_top">
+<polygon fill="white" stroke="transparent" points="33.5,-1129 33.5,-1155 162.5,-1155 162.5,-1129 33.5,-1129"/>
+<text text-anchor="start" x="38" y="-1143.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Dynamic</text>
+<text text-anchor="start" x="104" y="-1143.2" font-family="Helvetica" font-size="11.00"> &#160;27% of 11</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="35,-1130 35,-1136 71,-1136 71,-1130 35,-1130"/>
+<polygon fill="#d9a23a" stroke="transparent" points="71,-1130 71,-1136 105,-1136 105,-1130 71,-1130"/>
+<polygon fill="#c4483c" stroke="transparent" points="105,-1130 105,-1136 162,-1136 162,-1130 105,-1130"/>
+<polygon fill="none" stroke="#c9d1d8" points="33.5,-1129 33.5,-1155 162.5,-1155 162.5,-1129 33.5,-1129"/>
+</a>
+</g>
+</g>
+Init.Ext 
+<g id="node32" class="node">
+<title>Init.Ext</title>
+<g id="a_node32"><a href="progress-Init.Ext.html" xlink:title="Init.Ext: 0 certified, 0 under a premise, 1 left" target="_top">
+<polygon fill="white" stroke="transparent" points="777.5,-538 777.5,-564 899.5,-564 899.5,-538 777.5,-538"/>
+<text text-anchor="start" x="781.5" y="-552.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Ext</text>
+<text text-anchor="start" x="818.5" y="-552.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 1</text>
+<polygon fill="#c4483c" stroke="transparent" points="778.5,-539 778.5,-545 898.5,-545 898.5,-539 778.5,-539"/>
+<polygon fill="none" stroke="#c9d1d8" points="777.5,-538 777.5,-564 899.5,-564 899.5,-538 777.5,-538"/>
+</a>
+</g>
+</g>
+Init.Ext&#45;&gt;Init.Prelude 
+<g id="edge105" class="edge">
+<title>Init.Ext&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.72" d="M907.68,-565.92C917.61,-568.63 927.64,-571.67 937,-575 970.11,-586.78 1006.03,-604.09 1032.19,-617.58"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.72" points="1031.38,-619.14 1036.63,-619.89 1033,-616.03 1031.38,-619.14"/>
+</g>
+Init.GetElem 
+<g id="node33" class="node">
+<title>Init.GetElem</title>
+<g id="a_node33"><a href="progress-Init.GetElem.html" xlink:title="Init.GetElem: 2 certified, 7 under a premise, 9 left" target="_top">
+<polygon fill="white" stroke="transparent" points="774.5,-495 774.5,-521 902.5,-521 902.5,-495 774.5,-495"/>
+<text text-anchor="start" x="778.5" y="-509.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.GetElem</text>
+<text text-anchor="start" x="843.5" y="-509.2" font-family="Helvetica" font-size="11.00"> &#160;11% of 18</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="775.5,-496 775.5,-502 791.5,-502 791.5,-496 775.5,-496"/>
+<polygon fill="#d9a23a" stroke="transparent" points="791.5,-496 791.5,-502 839.5,-502 839.5,-496 791.5,-496"/>
+<polygon fill="#c4483c" stroke="transparent" points="839.5,-496 839.5,-502 901.5,-502 901.5,-496 839.5,-496"/>
+<polygon fill="none" stroke="#c9d1d8" points="774.5,-495 774.5,-521 902.5,-521 902.5,-495 774.5,-495"/>
+</a>
+</g>
+</g>
+Init.GetElem&#45;&gt;Init.Prelude 
+<g id="edge49" class="edge">
+<title>Init.GetElem&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.23" d="M910.59,-519.98C919.7,-522.69 928.73,-525.98 937,-530 981.7,-551.7 1024.7,-591.07 1049.18,-615.81"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.23" points="1048.2,-617.31 1052.95,-619.65 1050.7,-614.85 1048.2,-617.31"/>
+</g>
+Init.Grind 
+<g id="node34" class="node">
+<title>Init.Grind</title>
+<g id="a_node34"><a href="progress-Init.Grind.html" xlink:title="Init.Grind: 14 certified, 50 under a premise, 44 left" target="_top">
+<polygon fill="white" stroke="transparent" points="777,-1331 777,-1357 900,-1357 900,-1331 777,-1331"/>
+<text text-anchor="start" x="781.5" y="-1345.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Grind</text>
+<text text-anchor="start" x="830.5" y="-1345.2" font-family="Helvetica" font-size="11.00"> &#160;13% of 108</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="778.5,-1332 778.5,-1338 794.5,-1338 794.5,-1332 778.5,-1332"/>
+<polygon fill="#d9a23a" stroke="transparent" points="794.5,-1332 794.5,-1338 850.5,-1338 850.5,-1332 794.5,-1332"/>
+<polygon fill="#c4483c" stroke="transparent" points="850.5,-1332 850.5,-1338 899.5,-1338 899.5,-1332 850.5,-1332"/>
+<polygon fill="none" stroke="#c9d1d8" points="777,-1331 777,-1357 900,-1357 900,-1331 777,-1331"/>
+</a>
+</g>
+</g>
+Init.Grind&#45;&gt;Init.Data.Nat 
+<g id="edge15" class="edge">
+<title>Init.Grind&#45;&gt;Init.Data.Nat</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.66" d="M908.1,-1354.47C918.12,-1357.41 928.07,-1361.18 937,-1366 968.53,-1383.02 964.02,-1403.99 995,-1422 995.88,-1422.51 996.77,-1423.01 997.68,-1423.5"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.66" points="997.04,-1425.14 1002.28,-1425.86 998.63,-1422.02 997.04,-1425.14"/>
+</g>
+Init.Grind&#45;&gt;Init.Prelude 
+<g id="edge14" class="edge">
+<title>Init.Grind&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="2.29" d="M908.22,-1339.05C918.99,-1335.5 929.14,-1330.09 937,-1322 984.69,-1272.86 1052.05,-775.64 1066.99,-661.34"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="2.29" points="1068.75,-661.37 1067.66,-656.19 1065.28,-660.92 1068.75,-661.37"/>
+</g>
+Init.Grind.Ordered 
+<g id="node35" class="node">
+<title>Init.Grind.Ordered</title>
+<g id="a_node35"><a href="progress-Init.Grind.Ordered.html" xlink:title="Init.Grind.Ordered: 4 certified, 2 under a premise, 38 left" target="_top">
+<polygon fill="white" stroke="transparent" points="762.5,-1634 762.5,-1660 914.5,-1660 914.5,-1634 762.5,-1634"/>
+<text text-anchor="start" x="766.5" y="-1648.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Grind.Ordered</text>
+<text text-anchor="start" x="861.5" y="-1648.2" font-family="Helvetica" font-size="11.00"> &#160;9% of 44</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="763.5,-1635 763.5,-1641 788.5,-1641 788.5,-1635 763.5,-1635"/>
+<polygon fill="#d9a23a" stroke="transparent" points="788.5,-1635 788.5,-1641 801.5,-1641 801.5,-1635 788.5,-1635"/>
+<polygon fill="#c4483c" stroke="transparent" points="801.5,-1635 801.5,-1641 913.5,-1641 913.5,-1635 801.5,-1635"/>
+<polygon fill="none" stroke="#c9d1d8" points="762.5,-1634 762.5,-1660 914.5,-1660 914.5,-1634 762.5,-1634"/>
+</a>
+</g>
+</g>
+Init.Grind.Ordered&#45;&gt;Init.Data.Nat 
+<g id="edge94" class="edge">
+<title>Init.Grind.Ordered&#45;&gt;Init.Data.Nat</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.76" d="M922.63,-1630.9C927.66,-1628.61 932.5,-1625.99 937,-1623 997.33,-1582.91 1040.52,-1505.8 1059.39,-1467.21"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.76" points="1061.19,-1467.51 1061.79,-1462.25 1058.04,-1465.99 1061.19,-1467.51"/>
+</g>
+Init.Grind.Ring 
+<g id="node36" class="node">
+<title>Init.Grind.Ring</title>
+<g id="a_node36"><a href="progress-Init.Grind.Ring.html" xlink:title="Init.Grind.Ring: 10 certified, 34 under a premise, 106 left" target="_top">
+<polygon fill="white" stroke="transparent" points="519.5,-1619 519.5,-1645 659.5,-1645 659.5,-1619 519.5,-1619"/>
+<text text-anchor="start" x="523.5" y="-1633.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Grind.Ring</text>
+<text text-anchor="start" x="600.5" y="-1633.2" font-family="Helvetica" font-size="11.00"> &#160;7% of 150</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="520.5,-1620 520.5,-1626 537.5,-1626 537.5,-1620 520.5,-1620"/>
+<polygon fill="#d9a23a" stroke="transparent" points="537.5,-1620 537.5,-1626 568.5,-1626 568.5,-1620 537.5,-1620"/>
+<polygon fill="#c4483c" stroke="transparent" points="568.5,-1620 568.5,-1626 658.5,-1626 658.5,-1620 568.5,-1620"/>
+<polygon fill="none" stroke="#c9d1d8" points="519.5,-1619 519.5,-1645 659.5,-1645 659.5,-1619 519.5,-1619"/>
+</a>
+</g>
+</g>
+Init.Grind.Ring&#45;&gt;Init.Data.Int 
+<g id="edge55" class="edge">
+<title>Init.Grind.Ring&#45;&gt;Init.Data.Int</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.77" d="M667.61,-1620.8C672.91,-1617.91 677.8,-1614.35 682,-1610 772.32,-1516.31 649.02,-1416.05 740,-1323 745.83,-1317.04 752.9,-1312.54 760.54,-1309.17"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.77" points="761.4,-1310.71 765.37,-1307.21 760.08,-1307.47 761.4,-1310.71"/>
+</g>
+Init.Grind.Ring&#45;&gt;Init.Data.Nat 
+<g id="edge54" class="edge">
+<title>Init.Grind.Ring&#45;&gt;Init.Data.Nat</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.19" d="M667.84,-1628.2C766.32,-1623.14 925.25,-1614.11 937,-1608 997.55,-1576.53 1040.36,-1504.12 1059.22,-1466.94"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.19" points="1060.94,-1467.41 1061.61,-1462.15 1057.81,-1465.84 1060.94,-1467.41"/>
+</g>
+Init.GrindInstances 
+<g id="node37" class="node">
+<title>Init.GrindInstances</title>
+<g id="a_node37"><a href="progress-Init.GrindInstances.html" xlink:title="Init.GrindInstances: 0 certified, 3 under a premise, 0 left" target="_top">
+<polygon fill="white" stroke="transparent" points="22.5,-1172 22.5,-1198 173.5,-1198 173.5,-1172 22.5,-1172"/>
+<text text-anchor="start" x="27" y="-1186.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.GrindInstances</text>
+<text text-anchor="start" x="127" y="-1186.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 3</text>
+<polygon fill="#d9a23a" stroke="transparent" points="24,-1173 24,-1179 173,-1179 173,-1173 24,-1173"/>
+<polygon fill="none" stroke="#c9d1d8" points="22.5,-1172 22.5,-1198 173.5,-1198 173.5,-1172 22.5,-1172"/>
+</a>
+</g>
+</g>
+Init.Hints 
+<g id="node38" class="node">
+<title>Init.Hints</title>
+<g id="a_node38"><a href="progress-Init.Hints.html" xlink:title="Init.Hints: 0 certified, 0 under a premise, 1 left" target="_top">
+<polygon fill="white" stroke="transparent" points="37,-1215 37,-1241 159,-1241 159,-1215 37,-1215"/>
+<text text-anchor="start" x="41" y="-1229.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Hints</text>
+<text text-anchor="start" x="89" y="-1229.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 1</text>
+<polygon fill="#c4483c" stroke="transparent" points="38,-1216 38,-1222 158,-1222 158,-1216 38,-1216"/>
+<polygon fill="none" stroke="#c9d1d8" points="37,-1215 37,-1241 159,-1241 159,-1215 37,-1215"/>
+</a>
+</g>
+</g>
+Init.Internal.Order 
+<g id="node39" class="node">
+<title>Init.Internal.Order</title>
+<g id="a_node39"><a href="progress-Init.Internal.Order.html" xlink:title="Init.Internal.Order: 38 certified, 10 under a premise, 5 left" target="_top">
+<polygon fill="white" stroke="transparent" points="760.5,-452 760.5,-478 916.5,-478 916.5,-452 760.5,-452"/>
+<text text-anchor="start" x="764.5" y="-466.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Internal.Order</text>
+<text text-anchor="start" x="857.5" y="-466.2" font-family="Helvetica" font-size="11.00"> &#160;72% of 53</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="761.5,-453 761.5,-459 864.5,-459 864.5,-453 761.5,-453"/>
+<polygon fill="#d9a23a" stroke="transparent" points="864.5,-453 864.5,-459 895.5,-459 895.5,-453 864.5,-453"/>
+<polygon fill="#c4483c" stroke="transparent" points="895.5,-453 895.5,-459 915.5,-459 915.5,-453 895.5,-453"/>
+<polygon fill="none" stroke="#c9d1d8" points="760.5,-452 760.5,-478 916.5,-478 916.5,-452 760.5,-452"/>
+</a>
+</g>
+</g>
+Init.Internal.Order&#45;&gt;Init.Prelude 
+<g id="edge79" class="edge">
+<title>Init.Internal.Order&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.99" d="M924.79,-480.79C929.02,-482.64 933.12,-484.7 937,-487 991.64,-519.4 1035.76,-581.96 1056.74,-615.48"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.99" points="1055.3,-616.49 1059.42,-619.82 1058.28,-614.64 1055.3,-616.49"/>
+</g>
+Init.LawfulBEqTactics 
+<g id="node40" class="node">
+<title>Init.LawfulBEqTactics</title>
+<g id="a_node40"><a href="progress-Init.LawfulBEqTactics.html" xlink:title="Init.LawfulBEqTactics: 0 certified, 0 under a premise, 8 left" target="_top">
+<polygon fill="white" stroke="transparent" points="755.5,-409 755.5,-435 921.5,-435 921.5,-409 755.5,-409"/>
+<text text-anchor="start" x="759.5" y="-423.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.LawfulBEqTactics</text>
+<text text-anchor="start" x="874.5" y="-423.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 8</text>
+<polygon fill="#c4483c" stroke="transparent" points="756.5,-410 756.5,-416 920.5,-416 920.5,-410 756.5,-410"/>
+<polygon fill="none" stroke="#c9d1d8" points="755.5,-409 755.5,-435 921.5,-435 921.5,-409 755.5,-409"/>
+</a>
+</g>
+</g>
+Init.LawfulBEqTactics&#45;&gt;Init.Prelude 
+<g id="edge46" class="edge">
+<title>Init.LawfulBEqTactics&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.56" d="M929.85,-439.64C932.31,-440.99 934.7,-442.44 937,-444 1001.47,-487.72 1043.7,-573.99 1061.05,-615.13"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.56" points="1059.5,-615.98 1063.04,-619.92 1062.73,-614.63 1059.5,-615.98"/>
+</g>
+Init.LetFun 
+<g id="node41" class="node">
+<title>Init.LetFun</title>
+<g id="a_node41"><a href="progress-Init.LetFun.html" xlink:title="Init.LetFun: 0 certified, 1 under a premise, 0 left" target="_top">
+<polygon fill="white" stroke="transparent" points="37,-1258 37,-1284 159,-1284 159,-1258 37,-1258"/>
+<text text-anchor="start" x="41" y="-1272.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.LetFun</text>
+<text text-anchor="start" x="98" y="-1272.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 1</text>
+<polygon fill="#d9a23a" stroke="transparent" points="38,-1259 38,-1265 158,-1265 158,-1259 38,-1259"/>
+<polygon fill="none" stroke="#c9d1d8" points="37,-1258 37,-1284 159,-1284 159,-1258 37,-1258"/>
+</a>
+</g>
+</g>
+Init.MacroTrace 
+<g id="node42" class="node">
+<title>Init.MacroTrace</title>
+<g id="a_node42"><a href="progress-Init.MacroTrace.html" xlink:title="Init.MacroTrace: 0 certified, 0 under a premise, 1 left" target="_top">
+<polygon fill="white" stroke="transparent" points="773,-351 773,-377 904,-377 904,-351 773,-351"/>
+<text text-anchor="start" x="777.5" y="-365.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.MacroTrace</text>
+<text text-anchor="start" x="857.5" y="-365.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 1</text>
+<polygon fill="#c4483c" stroke="transparent" points="774.5,-352 774.5,-358 903.5,-358 903.5,-352 774.5,-352"/>
+<polygon fill="none" stroke="#c9d1d8" points="773,-351 773,-377 904,-377 904,-351 773,-351"/>
+</a>
+</g>
+</g>
+Init.MacroTrace&#45;&gt;Init.Prelude 
+<g id="edge95" class="edge">
+<title>Init.MacroTrace&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.76" d="M912.44,-374.63C921.26,-377.97 929.71,-382.32 937,-388 1014.07,-448.01 1051.62,-565.45 1064.57,-615.04"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.76" points="1062.88,-615.49 1065.82,-619.9 1066.27,-614.62 1062.88,-615.49"/>
+</g>
+Init.Meta 
+<g id="node43" class="node">
+<title>Init.Meta</title>
+<g id="a_node43"><a href="progress-Init.Meta.html" xlink:title="Init.Meta: 0 certified, 9 under a premise, 12 left" target="_top">
+<polygon fill="white" stroke="transparent" points="528.5,-394 528.5,-420 650.5,-420 650.5,-394 528.5,-394"/>
+<text text-anchor="start" x="532.5" y="-408.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Meta</text>
+<text text-anchor="start" x="577.5" y="-408.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 21</text>
+<polygon fill="#d9a23a" stroke="transparent" points="529.5,-395 529.5,-401 580.5,-401 580.5,-395 529.5,-395"/>
+<polygon fill="#c4483c" stroke="transparent" points="580.5,-395 580.5,-401 649.5,-401 649.5,-395 580.5,-395"/>
+<polygon fill="none" stroke="#c9d1d8" points="528.5,-394 528.5,-420 650.5,-420 650.5,-394 528.5,-394"/>
+</a>
+</g>
+</g>
+Init.Meta&#45;&gt;Init.Meta.Defs 
+<g id="edge38" class="edge">
+<title>Init.Meta&#45;&gt;Init.Meta.Defs</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.86" d="M601.09,-425.16C619.92,-458.14 659.35,-530.54 682,-596 721.43,-709.94 660.84,-770.06 740,-861 745.3,-867.09 751.72,-872.14 758.71,-876.35"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.86" points="757.92,-877.91 763.13,-878.86 759.65,-874.87 757.92,-877.91"/>
+</g>
+Init.Meta&#45;&gt;Init.Prelude 
+<g id="edge37" class="edge">
+<title>Init.Meta&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.74" d="M658.89,-396.55C667.08,-393.6 675.01,-389.83 682,-385 719.64,-359.03 700.47,-323 740,-300 758.79,-289.07 817.39,-283.74 837.5,-292"/>
+</g>
+Init.Meta.Defs&#45;&gt;Init.Data.Repr 
+<g id="edge11" class="edge">
+<title>Init.Meta.Defs&#45;&gt;Init.Data.Repr</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.17" d="M912.55,-915.05C921.79,-919.93 930.32,-926.13 937,-934 1021.46,-1033.58 956.69,-1097.18 995,-1222 1012.76,-1279.87 1042.53,-1344.68 1058.71,-1378.18"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.17" points="1057.24,-1379.16 1060.99,-1382.89 1060.39,-1377.63 1057.24,-1379.16"/>
+</g>
+Init.Meta.Defs&#45;&gt;Init.Prelude 
+<g id="edge10" class="edge">
+<title>Init.Meta.Defs&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="3" d="M914.3,-885.42C922.42,-882.22 930.19,-878.16 937,-873 1010.36,-817.4 1049.42,-708.85 1063.65,-661.28"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="3" points="1065.37,-661.62 1065.11,-656.33 1062.02,-660.63 1065.37,-661.62"/>
+</g>
+Init.MetaTypes 
+<g id="node45" class="node">
+<title>Init.MetaTypes</title>
+<g id="a_node45"><a href="progress-Init.MetaTypes.html" xlink:title="Init.MetaTypes: 12 certified, 0 under a premise, 3 left" target="_top">
+<polygon fill="white" stroke="transparent" points="28.5,-1301 28.5,-1327 167.5,-1327 167.5,-1301 28.5,-1301"/>
+<text text-anchor="start" x="33" y="-1315.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.MetaTypes</text>
+<text text-anchor="start" x="109" y="-1315.2" font-family="Helvetica" font-size="11.00"> &#160;80% of 15</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="30,-1302 30,-1308 134,-1308 134,-1302 30,-1302"/>
+<polygon fill="#c4483c" stroke="transparent" points="134,-1302 134,-1308 167,-1308 167,-1302 134,-1302"/>
+<polygon fill="none" stroke="#c9d1d8" points="28.5,-1301 28.5,-1327 167.5,-1327 167.5,-1301 28.5,-1301"/>
+</a>
+</g>
+</g>
+Init.Notation 
+<g id="node46" class="node">
+<title>Init.Notation</title>
+<g id="a_node46"><a href="progress-Init.Notation.html" xlink:title="Init.Notation: 12 certified, 0 under a premise, 136 left" target="_top">
+<polygon fill="white" stroke="transparent" points="774.5,-308 774.5,-334 902.5,-334 902.5,-308 774.5,-308"/>
+<text text-anchor="start" x="778.5" y="-322.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Notation</text>
+<text text-anchor="start" x="843.5" y="-322.2" font-family="Helvetica" font-size="11.00"> &#160;8% of 148</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="775.5,-309 775.5,-315 788.5,-315 788.5,-309 775.5,-309"/>
+<polygon fill="#c4483c" stroke="transparent" points="788.5,-309 788.5,-315 901.5,-315 901.5,-309 788.5,-309"/>
+<polygon fill="none" stroke="#c9d1d8" points="774.5,-308 774.5,-334 902.5,-334 902.5,-308 774.5,-308"/>
+</a>
+</g>
+</g>
+Init.Notation&#45;&gt;Init.Prelude 
+<g id="edge1" class="edge">
+<title>Init.Notation&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="3" d="M910.76,-328.88C920.25,-332.19 929.34,-336.75 937,-343 1025.33,-415.1 1057.2,-558.29 1066.61,-614.54"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="3" points="1064.92,-615.05 1067.45,-619.7 1068.38,-614.49 1064.92,-615.05"/>
+</g>
+Init.NotationExtra 
+<g id="node47" class="node">
+<title>Init.NotationExtra</title>
+<g id="a_node47"><a href="progress-Init.NotationExtra.html" xlink:title="Init.NotationExtra: 0 certified, 9 under a premise, 50 left" target="_top">
+<polygon fill="white" stroke="transparent" points="514.5,-351 514.5,-377 664.5,-377 664.5,-351 514.5,-351"/>
+<text text-anchor="start" x="518.5" y="-365.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.NotationExtra</text>
+<text text-anchor="start" x="611.5" y="-365.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 59</text>
+<polygon fill="#d9a23a" stroke="transparent" points="515.5,-352 515.5,-358 547.5,-358 547.5,-352 515.5,-352"/>
+<polygon fill="#c4483c" stroke="transparent" points="547.5,-352 547.5,-358 663.5,-358 663.5,-352 547.5,-352"/>
+<polygon fill="none" stroke="#c9d1d8" points="514.5,-351 514.5,-377 664.5,-377 664.5,-351 514.5,-351"/>
+</a>
+</g>
+</g>
+Init.NotationExtra&#45;&gt;Init.Meta.Defs 
+<g id="edge4" class="edge">
+<title>Init.NotationExtra&#45;&gt;Init.Meta.Defs</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.84" d="M672.51,-377.69C675.98,-380.08 679.17,-382.83 682,-386 823.54,-544.74 608.05,-694.2 740,-861 745.1,-867.45 751.47,-872.74 758.5,-877.08"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.84" points="757.75,-878.67 762.95,-879.67 759.51,-875.64 757.75,-878.67"/>
+</g>
+Init.NotationExtra&#45;&gt;Init.Prelude 
+<g id="edge3" class="edge">
+<title>Init.NotationExtra&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="3" d="M672.84,-345.87C675.97,-344.65 679.03,-343.37 682,-342 710.91,-328.69 710.15,-311.04 740,-300 760.39,-292.46 817.39,-283.74 837.5,-292"/>
+</g>
+Init.Omega 
+<g id="node48" class="node">
+<title>Init.Omega</title>
+<g id="a_node48"><a href="progress-Init.Omega.html" xlink:title="Init.Omega: 0 certified, 5 under a premise, 75 left" target="_top">
+<polygon fill="white" stroke="transparent" points="528.5,-1533 528.5,-1559 650.5,-1559 650.5,-1533 528.5,-1533"/>
+<text text-anchor="start" x="532.5" y="-1547.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Omega</text>
+<text text-anchor="start" x="589.5" y="-1547.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 80</text>
+<polygon fill="#d9a23a" stroke="transparent" points="529.5,-1534 529.5,-1540 537.5,-1540 537.5,-1534 529.5,-1534"/>
+<polygon fill="#c4483c" stroke="transparent" points="537.5,-1534 537.5,-1540 649.5,-1540 649.5,-1534 537.5,-1534"/>
+<polygon fill="none" stroke="#c9d1d8" points="528.5,-1533 528.5,-1559 650.5,-1559 650.5,-1533 528.5,-1533"/>
+</a>
+</g>
+</g>
+Init.Omega&#45;&gt;Init.Data.Int 
+<g id="edge108" class="edge">
+<title>Init.Omega&#45;&gt;Init.Data.Int</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.67" d="M657.49,-1527.97C666.59,-1523.27 675.15,-1517.38 682,-1510 741.21,-1446.23 676.09,-1382.06 740,-1323 745.91,-1317.54 752.88,-1313.33 760.33,-1310.11"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.67" points="761.03,-1311.71 765.02,-1308.23 759.73,-1308.46 761.03,-1311.71"/>
+</g>
+Init.Omega&#45;&gt;Init.Data.Repr 
+<g id="edge109" class="edge">
+<title>Init.Omega&#45;&gt;Init.Data.Repr</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.67" d="M658.89,-1560.85C666.75,-1563.03 674.6,-1565.42 682,-1568 708.85,-1577.37 712.51,-1587.72 740,-1595 782.03,-1606.13 795.22,-1613.15 837.5,-1603"/>
+</g>
+Init.PropLemmas 
+<g id="node50" class="node">
+<title>Init.PropLemmas</title>
+<g id="a_node50"><a href="progress-Init.PropLemmas.html" xlink:title="Init.PropLemmas: 3 certified, 5 under a premise, 2 left" target="_top">
+<polygon fill="white" stroke="transparent" points="21.5,-1344 21.5,-1370 174.5,-1370 174.5,-1344 21.5,-1344"/>
+<text text-anchor="start" x="26" y="-1358.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.PropLemmas</text>
+<text text-anchor="start" x="116" y="-1358.2" font-family="Helvetica" font-size="11.00"> &#160;30% of 10</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="23,-1345 23,-1351 74,-1351 74,-1345 23,-1345"/>
+<polygon fill="#d9a23a" stroke="transparent" points="74,-1345 74,-1351 142,-1351 142,-1345 74,-1345"/>
+<polygon fill="#c4483c" stroke="transparent" points="142,-1345 142,-1351 174,-1351 174,-1345 142,-1345"/>
+<polygon fill="none" stroke="#c9d1d8" points="21.5,-1344 21.5,-1370 174.5,-1370 174.5,-1344 21.5,-1344"/>
+</a>
+</g>
+</g>
+Init.RCases 
+<g id="node51" class="node">
+<title>Init.RCases</title>
+<g id="a_node51"><a href="progress-Init.RCases.html" xlink:title="Init.RCases: 2 certified, 1 under a premise, 0 left" target="_top">
+<polygon fill="white" stroke="transparent" points="37,-1387 37,-1413 159,-1413 159,-1387 37,-1387"/>
+<text text-anchor="start" x="41" y="-1401.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.RCases</text>
+<text text-anchor="start" x="101" y="-1401.2" font-family="Helvetica" font-size="11.00"> &#160;67% of 3</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="38,-1388 38,-1394 118,-1394 118,-1388 38,-1388"/>
+<polygon fill="#d9a23a" stroke="transparent" points="118,-1388 118,-1394 158,-1394 158,-1388 118,-1388"/>
+<polygon fill="none" stroke="#c9d1d8" points="37,-1387 37,-1413 159,-1413 159,-1387 37,-1387"/>
+</a>
+</g>
+</g>
+Init.ShareCommon 
+<g id="node52" class="node">
+<title>Init.ShareCommon</title>
+<g id="a_node52"><a href="progress-Init.ShareCommon.html" xlink:title="Init.ShareCommon: 2 certified, 4 under a premise, 10 left" target="_top">
+<polygon fill="white" stroke="transparent" points="17,-1430 17,-1456 179,-1456 179,-1430 17,-1430"/>
+<text text-anchor="start" x="21" y="-1444.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.ShareCommon</text>
+<text text-anchor="start" x="120" y="-1444.2" font-family="Helvetica" font-size="11.00"> &#160;12% of 16</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="18,-1431 18,-1437 53,-1437 53,-1431 18,-1431"/>
+<polygon fill="#d9a23a" stroke="transparent" points="53,-1431 53,-1437 93,-1437 93,-1431 53,-1431"/>
+<polygon fill="#c4483c" stroke="transparent" points="93,-1431 93,-1437 178,-1437 178,-1431 93,-1431"/>
+<polygon fill="none" stroke="#c9d1d8" points="17,-1430 17,-1456 179,-1456 179,-1430 17,-1430"/>
+</a>
+</g>
+</g>
+Init.Simproc 
+<g id="node53" class="node">
+<title>Init.Simproc</title>
+<g id="a_node53"><a href="progress-Init.Simproc.html" xlink:title="Init.Simproc: 0 certified, 8 under a premise, 9 left" target="_top">
+<polygon fill="white" stroke="transparent" points="528.5,-927 528.5,-953 650.5,-953 650.5,-927 528.5,-927"/>
+<text text-anchor="start" x="532.5" y="-941.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Simproc</text>
+<text text-anchor="start" x="596.5" y="-941.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 17</text>
+<polygon fill="#d9a23a" stroke="transparent" points="529.5,-928 529.5,-934 585.5,-934 585.5,-928 529.5,-928"/>
+<polygon fill="#c4483c" stroke="transparent" points="585.5,-928 585.5,-934 649.5,-934 649.5,-928 585.5,-928"/>
+<polygon fill="none" stroke="#c9d1d8" points="528.5,-927 528.5,-953 650.5,-953 650.5,-927 528.5,-927"/>
+</a>
+</g>
+</g>
+Init.Simproc&#45;&gt;Init.Meta.Defs 
+<g id="edge23" class="edge">
+<title>Init.Simproc&#45;&gt;Init.Meta.Defs</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.86" d="M658.65,-928.14C689.28,-922.8 725.64,-916.47 757.55,-910.92"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.86" points="758.01,-912.61 762.64,-910.03 757.41,-909.17 758.01,-912.61"/>
+</g>
+Init.Simproc&#45;&gt;Init.Prelude 
+<g id="edge22" class="edge">
+<title>Init.Simproc&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="2.01" d="M658.57,-937.37C728.86,-934.46 829.44,-929.7 837.5,-926"/>
+</g>
+Init.SizeOf 
+<g id="node54" class="node">
+<title>Init.SizeOf</title>
+<g id="a_node54"><a href="progress-Init.SizeOf.html" xlink:title="Init.SizeOf: 2 certified, 1 under a premise, 0 left" target="_top">
+<polygon fill="white" stroke="transparent" points="37,-1473 37,-1499 159,-1499 159,-1473 37,-1473"/>
+<text text-anchor="start" x="41" y="-1487.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.SizeOf</text>
+<text text-anchor="start" x="95" y="-1487.2" font-family="Helvetica" font-size="11.00"> &#160;67% of 3</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="38,-1474 38,-1480 118,-1480 118,-1474 38,-1474"/>
+<polygon fill="#d9a23a" stroke="transparent" points="118,-1474 118,-1480 158,-1480 158,-1474 118,-1474"/>
+<polygon fill="none" stroke="#c9d1d8" points="37,-1473 37,-1499 159,-1499 159,-1473 37,-1473"/>
+</a>
+</g>
+</g>
+Init.Sym 
+<g id="node55" class="node">
+<title>Init.Sym</title>
+<g id="a_node55"><a href="progress-Init.Sym.html" xlink:title="Init.Sym: 5 certified, 0 under a premise, 0 left" target="_top">
+<polygon fill="white" stroke="transparent" points="37,-1516 37,-1542 159,-1542 159,-1516 37,-1516"/>
+<text text-anchor="start" x="41" y="-1530.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Sym</text>
+<text text-anchor="start" x="84" y="-1530.2" font-family="Helvetica" font-size="11.00"> &#160;100% of 5</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="38,-1517 38,-1523 158,-1523 158,-1517 38,-1517"/>
+<polygon fill="none" stroke="#c9d1d8" points="37,-1516 37,-1542 159,-1542 159,-1516 37,-1516"/>
+</a>
+</g>
+</g>
+Init.Syntax 
+<g id="node56" class="node">
+<title>Init.Syntax</title>
+<g id="a_node56"><a href="progress-Init.Syntax.html" xlink:title="Init.Syntax: 0 certified, 1 under a premise, 1 left" target="_top">
+<polygon fill="white" stroke="transparent" points="37,-1559 37,-1585 159,-1585 159,-1559 37,-1559"/>
+<text text-anchor="start" x="41" y="-1573.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Syntax</text>
+<text text-anchor="start" x="97" y="-1573.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 2</text>
+<polygon fill="#d9a23a" stroke="transparent" points="38,-1560 38,-1566 98,-1566 98,-1560 38,-1560"/>
+<polygon fill="#c4483c" stroke="transparent" points="98,-1560 98,-1566 158,-1566 158,-1560 98,-1560"/>
+<polygon fill="none" stroke="#c9d1d8" points="37,-1559 37,-1585 159,-1585 159,-1559 37,-1559"/>
+</a>
+</g>
+</g>
+Init.System 
+<g id="node57" class="node">
+<title>Init.System</title>
+<g id="a_node57"><a href="progress-Init.System.html" xlink:title="Init.System: 35 certified, 12 under a premise, 40 left" target="_top">
+<polygon fill="white" stroke="transparent" points="528.5,-970 528.5,-996 650.5,-996 650.5,-970 528.5,-970"/>
+<text text-anchor="start" x="532.5" y="-984.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.System</text>
+<text text-anchor="start" x="591.5" y="-984.2" font-family="Helvetica" font-size="11.00"> &#160;40% of 87</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="529.5,-971 529.5,-977 577.5,-977 577.5,-971 529.5,-971"/>
+<polygon fill="#d9a23a" stroke="transparent" points="577.5,-971 577.5,-977 594.5,-977 594.5,-971 577.5,-971"/>
+<polygon fill="#c4483c" stroke="transparent" points="594.5,-971 594.5,-977 649.5,-977 649.5,-971 594.5,-971"/>
+<polygon fill="none" stroke="#c9d1d8" points="528.5,-970 528.5,-996 650.5,-996 650.5,-970 528.5,-970"/>
+</a>
+</g>
+</g>
+Init.System&#45;&gt;Init.Data.String 
+<g id="edge65" class="edge">
+<title>Init.System&#45;&gt;Init.Data.String</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.1" d="M658.55,-999.6C684.08,-1005.78 713.35,-1012.79 740,-1019 744.01,-1019.93 748.11,-1020.89 752.26,-1021.84"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.1" points="751.87,-1023.55 757.14,-1022.96 752.66,-1020.14 751.87,-1023.55"/>
+</g>
+Init.System&#45;&gt;Init.Prelude 
+<g id="edge66" class="edge">
+<title>Init.System&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.74" d="M658.89,-968.15C666.75,-965.97 674.6,-963.58 682,-961 708.85,-951.63 712.51,-941.28 740,-934 782.03,-922.87 797.99,-944.16 837.5,-926"/>
+</g>
+Init.System.IO 
+<g id="node58" class="node">
+<title>Init.System.IO</title>
+<g id="a_node58"><a href="progress-Init.System.IO.html" xlink:title="Init.System.IO: 22 certified, 25 under a premise, 95 left" target="_top">
+<polygon fill="white" stroke="transparent" points="518.5,-719 518.5,-745 660.5,-745 660.5,-719 518.5,-719"/>
+<text text-anchor="start" x="522.5" y="-733.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.System.IO</text>
+<text text-anchor="start" x="595.5" y="-733.2" font-family="Helvetica" font-size="11.00"> &#160;15% of 142</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="519.5,-720 519.5,-726 548.5,-726 548.5,-720 519.5,-720"/>
+<polygon fill="#d9a23a" stroke="transparent" points="548.5,-720 548.5,-726 574.5,-726 574.5,-720 548.5,-720"/>
+<polygon fill="#c4483c" stroke="transparent" points="574.5,-720 574.5,-726 659.5,-726 659.5,-720 574.5,-720"/>
+<polygon fill="none" stroke="#c9d1d8" points="518.5,-719 518.5,-745 660.5,-745 660.5,-719 518.5,-719"/>
+</a>
+</g>
+</g>
+Init.System.IO&#45;&gt;Init.Data.String 
+<g id="edge89" class="edge">
+<title>Init.System.IO&#45;&gt;Init.Data.String</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.79" d="M633.05,-750.22C650.58,-759.71 669.64,-772.94 682,-790 743.6,-875.02 664.8,-945.74 740,-1019 743.47,-1022.38 747.34,-1025.28 751.48,-1027.77"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.79" points="750.86,-1029.43 756.08,-1030.32 752.56,-1026.37 750.86,-1029.43"/>
+</g>
+Init.System.IO&#45;&gt;Init.Prelude 
+<g id="edge88" class="edge">
+<title>Init.System.IO&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.84" d="M613.68,-713.68C641.73,-692.76 691.27,-659.65 740,-646 785.63,-633.22 910.01,-633.61 992.36,-635.49"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.84" points="992.68,-637.25 997.72,-635.62 992.77,-633.75 992.68,-637.25"/>
+</g>
+Init.System.ST 
+<g id="node59" class="node">
+<title>Init.System.ST</title>
+<g id="a_node59"><a href="progress-Init.System.ST.html" xlink:title="Init.System.ST: 13 certified, 17 under a premise, 10 left" target="_top">
+<polygon fill="white" stroke="transparent" points="28.5,-1602 28.5,-1628 167.5,-1628 167.5,-1602 28.5,-1602"/>
+<text text-anchor="start" x="33" y="-1616.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.System.ST</text>
+<text text-anchor="start" x="109" y="-1616.2" font-family="Helvetica" font-size="11.00"> &#160;32% of 40</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="30,-1603 30,-1609 77,-1609 77,-1603 30,-1603"/>
+<polygon fill="#d9a23a" stroke="transparent" points="77,-1603 77,-1609 132,-1609 132,-1603 77,-1603"/>
+<polygon fill="#c4483c" stroke="transparent" points="132,-1603 132,-1609 167,-1609 167,-1603 132,-1603"/>
+<polygon fill="none" stroke="#c9d1d8" points="28.5,-1602 28.5,-1628 167.5,-1628 167.5,-1602 28.5,-1602"/>
+</a>
+</g>
+</g>
+Init.TacticsExtra 
+<g id="node60" class="node">
+<title>Init.TacticsExtra</title>
+<g id="a_node60"><a href="progress-Init.TacticsExtra.html" xlink:title="Init.TacticsExtra: 0 certified, 1 under a premise, 7 left" target="_top">
+<polygon fill="white" stroke="transparent" points="521.5,-841 521.5,-867 657.5,-867 657.5,-841 521.5,-841"/>
+<text text-anchor="start" x="525.5" y="-855.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.TacticsExtra</text>
+<text text-anchor="start" x="610.5" y="-855.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 8</text>
+<polygon fill="#d9a23a" stroke="transparent" points="522.5,-842 522.5,-848 544.5,-848 544.5,-842 522.5,-842"/>
+<polygon fill="#c4483c" stroke="transparent" points="544.5,-842 544.5,-848 656.5,-848 656.5,-842 544.5,-842"/>
+<polygon fill="none" stroke="#c9d1d8" points="521.5,-841 521.5,-867 657.5,-867 657.5,-841 521.5,-841"/>
+</a>
+</g>
+</g>
+Init.TacticsExtra&#45;&gt;Init.Meta.Defs 
+<g id="edge41" class="edge">
+<title>Init.TacticsExtra&#45;&gt;Init.Meta.Defs</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.69" d="M665.61,-867.08C694.73,-872.15 728.11,-877.96 757.65,-883.1"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.69" points="757.52,-884.85 762.74,-883.99 758.12,-881.4 757.52,-884.85"/>
+</g>
+Init.TacticsExtra&#45;&gt;Init.Prelude 
+<g id="edge40" class="edge">
+<title>Init.TacticsExtra&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.7" d="M665.72,-869.53C671.32,-871.46 676.81,-873.61 682,-876 710.91,-889.31 710.15,-906.96 740,-918 760.39,-925.54 817.75,-935.08 837.5,-926"/>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.7" d="M839.5,-926C879.01,-907.84 901.23,-942.72 937,-918 1026.86,-855.91 1057.83,-716.29 1066.81,-661.09"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.7" points="1068.56,-661.23 1067.61,-656.01 1065.1,-660.68 1068.56,-661.23"/>
+</g>
+Init.Task 
+<g id="node61" class="node">
+<title>Init.Task</title>
+<g id="a_node61"><a href="progress-Init.Task.html" xlink:title="Init.Task: 0 certified, 0 under a premise, 2 left" target="_top">
+<polygon fill="white" stroke="transparent" points="37,-1645 37,-1671 159,-1671 159,-1645 37,-1645"/>
+<text text-anchor="start" x="41" y="-1659.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Task</text>
+<text text-anchor="start" x="85" y="-1659.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 2</text>
+<polygon fill="#c4483c" stroke="transparent" points="38,-1646 38,-1652 158,-1652 158,-1646 38,-1646"/>
+<polygon fill="none" stroke="#c9d1d8" points="37,-1645 37,-1671 159,-1671 159,-1645 37,-1645"/>
+</a>
+</g>
+</g>
+Init.Try 
+<g id="node62" class="node">
+<title>Init.Try</title>
+<g id="a_node62"><a href="progress-Init.Try.html" xlink:title="Init.Try: 0 certified, 3 under a premise, 3 left" target="_top">
+<polygon fill="white" stroke="transparent" points="777.5,-192 777.5,-218 899.5,-218 899.5,-192 777.5,-192"/>
+<text text-anchor="start" x="781.5" y="-206.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.Try</text>
+<text text-anchor="start" x="818.5" y="-206.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 6</text>
+<polygon fill="#d9a23a" stroke="transparent" points="778.5,-193 778.5,-199 838.5,-199 838.5,-193 778.5,-193"/>
+<polygon fill="#c4483c" stroke="transparent" points="838.5,-193 838.5,-199 898.5,-199 898.5,-193 838.5,-193"/>
+<polygon fill="none" stroke="#c9d1d8" points="777.5,-192 777.5,-218 899.5,-218 899.5,-192 777.5,-192"/>
+</a>
+</g>
+</g>
+Init.Try&#45;&gt;Init.Prelude 
+<g id="edge85" class="edge">
+<title>Init.Try&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.86" d="M907.73,-212.35C918.49,-216.02 928.76,-221.34 937,-229 1052.4,-336.26 1067.92,-544.56 1069.81,-614.48"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.86" points="1068.07,-614.7 1069.93,-619.65 1071.57,-614.61 1068.07,-614.7"/>
+</g>
+Init.WF 
+<g id="node64" class="node">
+<title>Init.WF</title>
+<g id="a_node64"><a href="progress-Init.WF.html" xlink:title="Init.WF: 11 certified, 4 under a premise, 2 left" target="_top">
+<polygon fill="white" stroke="transparent" points="37,-1688 37,-1714 159,-1714 159,-1688 37,-1688"/>
+<text text-anchor="start" x="41" y="-1702.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.WF</text>
+<text text-anchor="start" x="78" y="-1702.2" font-family="Helvetica" font-size="11.00"> &#160;65% of 17</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="38,-1689 38,-1695 116,-1695 116,-1689 38,-1689"/>
+<polygon fill="#d9a23a" stroke="transparent" points="116,-1689 116,-1695 144,-1695 144,-1689 116,-1689"/>
+<polygon fill="#c4483c" stroke="transparent" points="144,-1689 144,-1695 158,-1695 158,-1689 144,-1689"/>
+<polygon fill="none" stroke="#c9d1d8" points="37,-1688 37,-1714 159,-1714 159,-1688 37,-1688"/>
+</a>
+</g>
+</g>
+Init.WFComputable 
+<g id="node65" class="node">
+<title>Init.WFComputable</title>
+<g id="a_node65"><a href="progress-Init.WFComputable.html" xlink:title="Init.WFComputable: 1 certified, 0 under a premise, 5 left" target="_top">
+<polygon fill="white" stroke="transparent" points="19,-1731 19,-1757 177,-1757 177,-1731 19,-1731"/>
+<text text-anchor="start" x="23" y="-1745.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.WFComputable</text>
+<text text-anchor="start" x="124" y="-1745.2" font-family="Helvetica" font-size="11.00"> &#160;17% of 6</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="20,-1732 20,-1738 58,-1738 58,-1732 20,-1732"/>
+<polygon fill="#c4483c" stroke="transparent" points="58,-1732 58,-1738 176,-1738 176,-1732 58,-1732"/>
+<polygon fill="none" stroke="#c9d1d8" points="19,-1731 19,-1757 177,-1757 177,-1731 19,-1731"/>
+</a>
+</g>
+</g>
+Init.WFExtrinsicFix 
+<g id="node66" class="node">
+<title>Init.WFExtrinsicFix</title>
+<g id="a_node66"><a href="progress-Init.WFExtrinsicFix.html" xlink:title="Init.WFExtrinsicFix: 0 certified, 0 under a premise, 9 left" target="_top">
+<polygon fill="white" stroke="transparent" points="22.5,-1774 22.5,-1800 173.5,-1800 173.5,-1774 22.5,-1774"/>
+<text text-anchor="start" x="27" y="-1788.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.WFExtrinsicFix</text>
+<text text-anchor="start" x="127" y="-1788.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 9</text>
+<polygon fill="#c4483c" stroke="transparent" points="24,-1775 24,-1781 173,-1781 173,-1775 24,-1775"/>
+<polygon fill="none" stroke="#c9d1d8" points="22.5,-1774 22.5,-1800 173.5,-1800 173.5,-1774 22.5,-1774"/>
+</a>
+</g>
+</g>
+Init.WFTactics 
+<g id="node67" class="node">
+<title>Init.WFTactics</title>
+<g id="a_node67"><a href="progress-Init.WFTactics.html" xlink:title="Init.WFTactics: 0 certified, 0 under a premise, 10 left" target="_top">
+<polygon fill="white" stroke="transparent" points="773,-149 773,-175 904,-175 904,-149 773,-149"/>
+<text text-anchor="start" x="777.5" y="-163.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.WFTactics</text>
+<text text-anchor="start" x="851.5" y="-163.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 10</text>
+<polygon fill="#c4483c" stroke="transparent" points="774.5,-150 774.5,-156 903.5,-156 903.5,-150 774.5,-150"/>
+<polygon fill="none" stroke="#c9d1d8" points="773,-149 773,-175 904,-175 904,-149 773,-149"/>
+</a>
+</g>
+</g>
+Init.WFTactics&#45;&gt;Init.Prelude 
+<g id="edge35" class="edge">
+<title>Init.WFTactics&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.75" d="M912.07,-169.12C921.26,-172.55 929.92,-177.35 937,-184 1064.77,-303.95 1071.94,-539.35 1070.79,-614.41"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.75" points="1069.04,-614.5 1070.7,-619.54 1072.54,-614.57 1069.04,-614.5"/>
+</g>
+Init.While 
+<g id="node68" class="node">
+<title>Init.While</title>
+<g id="a_node68"><a href="progress-Init.While.html" xlink:title="Init.While: 0 certified, 2 under a premise, 4 left" target="_top">
+<polygon fill="white" stroke="transparent" points="37,-1817 37,-1843 159,-1843 159,-1817 37,-1817"/>
+<text text-anchor="start" x="41" y="-1831.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Init.While</text>
+<text text-anchor="start" x="90" y="-1831.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 6</text>
+<polygon fill="#d9a23a" stroke="transparent" points="38,-1818 38,-1824 78,-1824 78,-1818 38,-1818"/>
+<polygon fill="#c4483c" stroke="transparent" points="78,-1818 78,-1824 158,-1824 158,-1818 78,-1818"/>
+<polygon fill="none" stroke="#c9d1d8" points="37,-1817 37,-1843 159,-1843 159,-1817 37,-1817"/>
+</a>
+</g>
+</g>
+Std.Async 
+<g id="node69" class="node">
+<title>Std.Async</title>
+<g id="a_node69"><a href="progress-Std.Async.html" xlink:title="Std.Async: 11 certified, 15 under a premise, 86 left" target="_top">
+<polygon fill="white" stroke="transparent" points="284.5,-115 284.5,-141 408.5,-141 408.5,-115 284.5,-115"/>
+<text text-anchor="start" x="288.5" y="-129.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Async</text>
+<text text-anchor="start" x="343.5" y="-129.2" font-family="Helvetica" font-size="11.00"> &#160;10% of 112</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="285.5,-116 285.5,-122 298.5,-122 298.5,-116 285.5,-116"/>
+<polygon fill="#d9a23a" stroke="transparent" points="298.5,-116 298.5,-122 314.5,-122 314.5,-116 298.5,-116"/>
+<polygon fill="#c4483c" stroke="transparent" points="314.5,-116 314.5,-122 407.5,-122 407.5,-116 314.5,-116"/>
+<polygon fill="none" stroke="#c9d1d8" points="284.5,-115 284.5,-141 408.5,-141 408.5,-115 284.5,-115"/>
+</a>
+</g>
+</g>
+Std.Async.Basic 
+<g id="node70" class="node">
+<title>Std.Async.Basic</title>
+<g id="a_node70"><a href="progress-Std.Async.Basic.html" xlink:title="Std.Async.Basic: 19 certified, 24 under a premise, 65 left" target="_top">
+<polygon fill="white" stroke="transparent" points="511.5,-7 511.5,-33 667.5,-33 667.5,-7 511.5,-7"/>
+<text text-anchor="start" x="515.5" y="-21.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Async.Basic</text>
+<text text-anchor="start" x="602.5" y="-21.2" font-family="Helvetica" font-size="11.00"> &#160;18% of 108</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="512.5,-8 512.5,-14 550.5,-14 550.5,-8 512.5,-8"/>
+<polygon fill="#d9a23a" stroke="transparent" points="550.5,-8 550.5,-14 585.5,-14 585.5,-8 550.5,-8"/>
+<polygon fill="#c4483c" stroke="transparent" points="585.5,-8 585.5,-14 666.5,-14 666.5,-8 585.5,-8"/>
+<polygon fill="none" stroke="#c9d1d8" points="511.5,-7 511.5,-33 667.5,-33 667.5,-7 511.5,-7"/>
+</a>
+</g>
+</g>
+Std.Async&#45;&gt;Std.Async.Basic 
+<g id="edge77" class="edge">
+<title>Std.Async&#45;&gt;Std.Async.Basic</title>
+<path fill="none" stroke="#b9c2ca" d="M373.61,-109.88C402.56,-90.54 451.24,-60.22 497,-42 498.96,-41.22 500.96,-40.46 502.99,-39.72"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" points="503.62,-41.35 507.76,-38.04 502.46,-38.05 503.62,-41.35"/>
+</g>
+Std.Sync 
+<g id="node97" class="node">
+<title>Std.Sync</title>
+<g id="a_node97"><a href="progress-Std.Sync.html" xlink:title="Std.Sync: 8 certified, 7 under a premise, 58 left" target="_top">
+<polygon fill="white" stroke="transparent" points="528.5,-222 528.5,-248 650.5,-248 650.5,-222 528.5,-222"/>
+<text text-anchor="start" x="532.5" y="-236.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Sync</text>
+<text text-anchor="start" x="580.5" y="-236.2" font-family="Helvetica" font-size="11.00"> &#160;11% of 73</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="529.5,-223 529.5,-229 542.5,-229 542.5,-223 529.5,-223"/>
+<polygon fill="#d9a23a" stroke="transparent" points="542.5,-223 542.5,-229 554.5,-229 554.5,-223 542.5,-223"/>
+<polygon fill="#c4483c" stroke="transparent" points="554.5,-223 554.5,-229 649.5,-229 649.5,-223 554.5,-223"/>
+<polygon fill="none" stroke="#c9d1d8" points="528.5,-222 528.5,-248 650.5,-248 650.5,-222 528.5,-222"/>
+</a>
+</g>
+</g>
+Std.Async&#45;&gt;Std.Sync 
+<g id="edge78" class="edge">
+<title>Std.Async&#45;&gt;Std.Sync</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.86" d="M373.9,-146.07C402.92,-165.18 451.46,-195 497,-213 502.93,-215.35 509.18,-217.49 515.52,-219.43"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.86" points="515.08,-221.13 520.38,-220.88 516.09,-217.78 515.08,-221.13"/>
+</g>
+Std.Async.Basic&#45;&gt;Init.Prelude 
+<g id="edge102" class="edge">
+<title>Std.Async.Basic&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.75" d="M675.81,-31.51C696.78,-34.15 719.18,-36.82 740,-39 761.62,-41.26 819.67,-34.56 837.5,-47"/>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.75" d="M839.5,-47C875.16,-71.87 904.15,-26.52 937,-55 1024.37,-130.74 1060.39,-516.11 1068.28,-614.9"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.75" points="1066.53,-615.08 1068.67,-619.93 1070.02,-614.8 1066.53,-615.08"/>
+</g>
+Std.Async.System 
+<g id="node71" class="node">
+<title>Std.Async.System</title>
+<g id="a_node71"><a href="progress-Std.Async.System.html" xlink:title="Std.Async.System: 12 certified, 6 under a premise, 24 left" target="_top">
+<polygon fill="white" stroke="transparent" points="758.5,-1561 758.5,-1587 918.5,-1587 918.5,-1561 758.5,-1561"/>
+<text text-anchor="start" x="762.5" y="-1575.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Async.System</text>
+<text text-anchor="start" x="859.5" y="-1575.2" font-family="Helvetica" font-size="11.00"> &#160;29% of 42</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="759.5,-1562 759.5,-1568 812.5,-1568 812.5,-1562 759.5,-1562"/>
+<polygon fill="#d9a23a" stroke="transparent" points="812.5,-1562 812.5,-1568 838.5,-1568 838.5,-1562 812.5,-1562"/>
+<polygon fill="#c4483c" stroke="transparent" points="838.5,-1562 838.5,-1568 917.5,-1568 917.5,-1562 838.5,-1562"/>
+<polygon fill="none" stroke="#c9d1d8" points="758.5,-1561 758.5,-1587 918.5,-1587 918.5,-1561 758.5,-1561"/>
+</a>
+</g>
+</g>
+Std.Async.System&#45;&gt;Init.Data.Repr 
+<g id="edge104" class="edge">
+<title>Std.Async.System&#45;&gt;Init.Data.Repr</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.74" d="M926.64,-1559.04C930.3,-1556.97 933.78,-1554.64 937,-1552 985.68,-1512.22 947.61,-1464.3 995,-1423 995.19,-1422.83 995.38,-1422.67 995.58,-1422.5"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.74" points="996.93,-1423.67 999.82,-1419.23 994.79,-1420.9 996.93,-1423.67"/>
+</g>
+Std.Data 
+<g id="node72" class="node">
+<title>Std.Data</title>
+<g id="a_node72"><a href="progress-Std.Data.html" xlink:title="Std.Data: 3 certified, 14 under a premise, 31 left" target="_top">
+<polygon fill="white" stroke="transparent" points="528,-1200 528,-1226 651,-1226 651,-1200 528,-1200"/>
+<text text-anchor="start" x="532.5" y="-1214.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Data</text>
+<text text-anchor="start" x="578.5" y="-1214.2" font-family="Helvetica" font-size="11.00"> &#160;6% of 48</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="529.5,-1201 529.5,-1207 537.5,-1207 537.5,-1201 529.5,-1201"/>
+<polygon fill="#d9a23a" stroke="transparent" points="537.5,-1201 537.5,-1207 572.5,-1207 572.5,-1201 537.5,-1201"/>
+<polygon fill="#c4483c" stroke="transparent" points="572.5,-1201 572.5,-1207 650.5,-1207 650.5,-1201 572.5,-1201"/>
+<polygon fill="none" stroke="#c9d1d8" points="528,-1200 528,-1226 651,-1226 651,-1200 528,-1200"/>
+</a>
+</g>
+</g>
+Std.Data.DHashMap 
+<g id="node73" class="node">
+<title>Std.Data.DHashMap</title>
+<g id="a_node73"><a href="progress-Std.Data.DHashMap.html" xlink:title="Std.Data.DHashMap: 13 certified, 54 under a premise, 284 left" target="_top">
+<polygon fill="white" stroke="transparent" points="505,-136 505,-162 674,-162 674,-136 505,-136"/>
+<text text-anchor="start" x="509.5" y="-150.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Data.DHashMap</text>
+<text text-anchor="start" x="615.5" y="-150.2" font-family="Helvetica" font-size="11.00"> &#160;4% of 351</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="506.5,-137 506.5,-143 535.5,-143 535.5,-137 506.5,-137"/>
+<polygon fill="#d9a23a" stroke="transparent" points="535.5,-137 535.5,-143 564.5,-143 564.5,-137 535.5,-137"/>
+<polygon fill="#c4483c" stroke="transparent" points="564.5,-137 564.5,-143 673.5,-143 673.5,-137 564.5,-137"/>
+<polygon fill="none" stroke="#c9d1d8" points="505,-136 505,-162 674,-162 674,-136 505,-136"/>
+</a>
+</g>
+</g>
+Std.Data.DHashMap&#45;&gt;Init.Data.Array 
+<g id="edge34" class="edge">
+<title>Std.Data.DHashMap&#45;&gt;Init.Data.Array</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.27" d="M675.1,-167.15C677.46,-168.35 679.77,-169.63 682,-171 715.86,-191.77 706.2,-218.14 740,-239 745.04,-242.11 750.46,-244.82 756.07,-247.18"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.27" points="755.54,-248.85 760.83,-249.08 756.83,-245.6 755.54,-248.85"/>
+</g>
+Std.Data.DHashMap&#45;&gt;Init.Prelude 
+<g id="edge33" class="edge">
+<title>Std.Data.DHashMap&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.79" d="M674.01,-167.05C676.74,-168.28 679.42,-169.6 682,-171 713.22,-187.95 707.57,-211.5 740,-226 759.85,-234.87 821.25,-219.56 837.5,-234"/>
+</g>
+Std.Data.DTreeMap 
+<g id="node74" class="node">
+<title>Std.Data.DTreeMap</title>
+<g id="a_node74"><a href="progress-Std.Data.DTreeMap.html" xlink:title="Std.Data.DTreeMap: 93 certified, 153 under a premise, 548 left" target="_top">
+<polygon fill="white" stroke="transparent" points="754,-1187 754,-1213 923,-1213 923,-1187 754,-1187"/>
+<text text-anchor="start" x="758.5" y="-1201.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Data.DTreeMap</text>
+<text text-anchor="start" x="858.5" y="-1201.2" font-family="Helvetica" font-size="11.00"> &#160;12% of 794</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="755.5,-1188 755.5,-1194 792.5,-1194 792.5,-1188 755.5,-1188"/>
+<polygon fill="#d9a23a" stroke="transparent" points="792.5,-1188 792.5,-1194 827.5,-1194 827.5,-1188 792.5,-1188"/>
+<polygon fill="#c4483c" stroke="transparent" points="827.5,-1188 827.5,-1194 922.5,-1194 922.5,-1188 827.5,-1188"/>
+<polygon fill="none" stroke="#c9d1d8" points="754,-1187 754,-1213 923,-1213 923,-1187 754,-1187"/>
+</a>
+</g>
+</g>
+Std.Data.DTreeMap&#45;&gt;Init.Prelude 
+<g id="edge20" class="edge">
+<title>Std.Data.DTreeMap&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="2.09" d="M931.09,-1183.06C933.17,-1181.51 935.14,-1179.82 937,-1178 1013.2,-1103.28 1056.98,-754.91 1067.5,-661.24"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="2.09" points="1069.25,-661.37 1068.06,-656.21 1065.77,-660.98 1069.25,-661.37"/>
+</g>
+Std.Data.DTreeMap&#45;&gt;Init.Util 
+<g id="edge21" class="edge">
+<title>Std.Data.DTreeMap&#45;&gt;Init.Util</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.64" d="M931.26,-1200C953.02,-1200 975.95,-1200 996.75,-1200"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.64" points="997,-1201.75 1002,-1200 997,-1198.25 997,-1201.75"/>
+</g>
+Std.Data.ExtDHashMap 
+<g id="node75" class="node">
+<title>Std.Data.ExtDHashMap</title>
+<g id="a_node75"><a href="progress-Std.Data.ExtDHashMap.html" xlink:title="Std.Data.ExtDHashMap: 2 certified, 16 under a premise, 38 left" target="_top">
+<polygon fill="white" stroke="transparent" points="8,-1860 8,-1886 188,-1886 188,-1860 8,-1860"/>
+<text text-anchor="start" x="12" y="-1874.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Data.ExtDHashMap</text>
+<text text-anchor="start" x="135" y="-1874.2" font-family="Helvetica" font-size="11.00"> &#160;4% of 56</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="9,-1861 9,-1867 43,-1867 43,-1861 9,-1861"/>
+<polygon fill="#d9a23a" stroke="transparent" points="43,-1861 43,-1867 91,-1867 91,-1861 43,-1861"/>
+<polygon fill="#c4483c" stroke="transparent" points="91,-1861 91,-1867 187,-1867 187,-1861 91,-1861"/>
+<polygon fill="none" stroke="#c9d1d8" points="8,-1860 8,-1886 188,-1886 188,-1860 8,-1860"/>
+</a>
+</g>
+</g>
+Std.Data.ExtDTreeMap 
+<g id="node76" class="node">
+<title>Std.Data.ExtDTreeMap</title>
+<g id="a_node76"><a href="progress-Std.Data.ExtDTreeMap.html" xlink:title="Std.Data.ExtDTreeMap: 6 certified, 27 under a premise, 144 left" target="_top">
+<polygon fill="white" stroke="transparent" points="748,-1374 748,-1400 929,-1400 929,-1374 748,-1374"/>
+<text text-anchor="start" x="752.5" y="-1388.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Data.ExtDTreeMap</text>
+<text text-anchor="start" x="870.5" y="-1388.2" font-family="Helvetica" font-size="11.00"> &#160;3% of 177</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="749.5,-1375 749.5,-1381 783.5,-1381 783.5,-1375 749.5,-1375"/>
+<polygon fill="#d9a23a" stroke="transparent" points="783.5,-1375 783.5,-1381 815.5,-1381 815.5,-1375 783.5,-1375"/>
+<polygon fill="#c4483c" stroke="transparent" points="815.5,-1375 815.5,-1381 928.5,-1381 928.5,-1375 815.5,-1375"/>
+<polygon fill="none" stroke="#c9d1d8" points="748,-1374 748,-1400 929,-1400 929,-1374 748,-1374"/>
+</a>
+</g>
+</g>
+Std.Data.ExtDTreeMap&#45;&gt;Init.Util 
+<g id="edge103" class="edge">
+<title>Std.Data.ExtDTreeMap&#45;&gt;Init.Util</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.75" d="M930.16,-1368.88C932.51,-1367.67 934.79,-1366.38 937,-1365 994.68,-1329.07 1038.36,-1259.09 1058.22,-1222.9"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.75" points="1059.91,-1223.47 1060.75,-1218.24 1056.83,-1221.8 1059.91,-1223.47"/>
+</g>
+Std.Data.ExtHashMap 
+<g id="node77" class="node">
+<title>Std.Data.ExtHashMap</title>
+<g id="a_node77"><a href="progress-Std.Data.ExtHashMap.html" xlink:title="Std.Data.ExtHashMap: 2 certified, 12 under a premise, 29 left" target="_top">
+<polygon fill="white" stroke="transparent" points="12,-1903 12,-1929 184,-1929 184,-1903 12,-1903"/>
+<text text-anchor="start" x="16" y="-1917.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Data.ExtHashMap</text>
+<text text-anchor="start" x="131" y="-1917.2" font-family="Helvetica" font-size="11.00"> &#160;5% of 43</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="13,-1904 13,-1910 44,-1910 44,-1904 13,-1904"/>
+<polygon fill="#d9a23a" stroke="transparent" points="44,-1904 44,-1910 89,-1910 89,-1904 44,-1904"/>
+<polygon fill="#c4483c" stroke="transparent" points="89,-1904 89,-1910 183,-1910 183,-1904 89,-1904"/>
+<polygon fill="none" stroke="#c9d1d8" points="12,-1903 12,-1929 184,-1929 184,-1903 12,-1903"/>
+</a>
+</g>
+</g>
+Std.Data.ExtTreeMap 
+<g id="node78" class="node">
+<title>Std.Data.ExtTreeMap</title>
+<g id="a_node78"><a href="progress-Std.Data.ExtTreeMap.html" xlink:title="Std.Data.ExtTreeMap: 4 certified, 20 under a premise, 101 left" target="_top">
+<polygon fill="white" stroke="transparent" points="752,-1460 752,-1486 925,-1486 925,-1460 752,-1460"/>
+<text text-anchor="start" x="756.5" y="-1474.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Data.ExtTreeMap</text>
+<text text-anchor="start" x="866.5" y="-1474.2" font-family="Helvetica" font-size="11.00"> &#160;3% of 125</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="753.5,-1461 753.5,-1467 783.5,-1467 783.5,-1461 753.5,-1461"/>
+<polygon fill="#d9a23a" stroke="transparent" points="783.5,-1461 783.5,-1467 814.5,-1467 814.5,-1461 783.5,-1461"/>
+<polygon fill="#c4483c" stroke="transparent" points="814.5,-1461 814.5,-1467 924.5,-1467 924.5,-1461 814.5,-1461"/>
+<polygon fill="none" stroke="#c9d1d8" points="752,-1460 752,-1486 925,-1486 925,-1460 752,-1460"/>
+</a>
+</g>
+</g>
+Std.Data.ExtTreeMap&#45;&gt;Init.Util 
+<g id="edge107" class="edge">
+<title>Std.Data.ExtTreeMap&#45;&gt;Init.Util</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.7" d="M931.43,-1454.87C933.35,-1453.66 935.21,-1452.37 937,-1451 976.93,-1420.47 1037.6,-1279.41 1060.66,-1223.21"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.7" points="1062.37,-1223.64 1062.65,-1218.35 1059.13,-1222.32 1062.37,-1223.64"/>
+</g>
+Std.Data.ExtTreeSet 
+<g id="node79" class="node">
+<title>Std.Data.ExtTreeSet</title>
+<g id="a_node79"><a href="progress-Std.Data.ExtTreeSet.html" xlink:title="Std.Data.ExtTreeSet: 4 certified, 16 under a premise, 56 left" target="_top">
+<polygon fill="white" stroke="transparent" points="16.5,-1946 16.5,-1972 179.5,-1972 179.5,-1946 16.5,-1946"/>
+<text text-anchor="start" x="21" y="-1960.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Data.ExtTreeSet</text>
+<text text-anchor="start" x="127" y="-1960.2" font-family="Helvetica" font-size="11.00"> &#160;5% of 76</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="18,-1947 18,-1953 45,-1953 45,-1947 18,-1947"/>
+<polygon fill="#d9a23a" stroke="transparent" points="45,-1947 45,-1953 80,-1953 80,-1947 45,-1947"/>
+<polygon fill="#c4483c" stroke="transparent" points="80,-1947 80,-1953 179,-1953 179,-1947 80,-1947"/>
+<polygon fill="none" stroke="#c9d1d8" points="16.5,-1946 16.5,-1972 179.5,-1972 179.5,-1946 16.5,-1946"/>
+</a>
+</g>
+</g>
+Std.Data.HashMap 
+<g id="node80" class="node">
+<title>Std.Data.HashMap</title>
+<g id="a_node80"><a href="progress-Std.Data.HashMap.html" xlink:title="Std.Data.HashMap: 6 certified, 32 under a premise, 101 left" target="_top">
+<polygon fill="white" stroke="transparent" points="509.5,-93 509.5,-119 669.5,-119 669.5,-93 509.5,-93"/>
+<text text-anchor="start" x="513.5" y="-107.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Data.HashMap</text>
+<text text-anchor="start" x="610.5" y="-107.2" font-family="Helvetica" font-size="11.00"> &#160;4% of 139</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="510.5,-94 510.5,-100 534.5,-100 534.5,-94 510.5,-94"/>
+<polygon fill="#d9a23a" stroke="transparent" points="534.5,-94 534.5,-100 571.5,-100 571.5,-94 534.5,-94"/>
+<polygon fill="#c4483c" stroke="transparent" points="571.5,-94 571.5,-100 668.5,-100 668.5,-94 571.5,-94"/>
+<polygon fill="none" stroke="#c9d1d8" points="509.5,-93 509.5,-119 669.5,-119 669.5,-93 509.5,-93"/>
+</a>
+</g>
+</g>
+Std.Data.HashMap&#45;&gt;Init.Data.Array 
+<g id="edge70" class="edge">
+<title>Std.Data.HashMap&#45;&gt;Init.Data.Array</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.95" d="M676.37,-124.04C678.32,-125.27 680.2,-126.59 682,-128 725.88,-162.24 696.21,-204.64 740,-239 744.82,-242.78 750.16,-245.98 755.78,-248.68"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.95" points="755.28,-250.38 760.56,-250.83 756.72,-247.18 755.28,-250.38"/>
+</g>
+Std.Data.HashMap&#45;&gt;Init.Prelude 
+<g id="edge69" class="edge">
+<title>Std.Data.HashMap&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.02" d="M676.28,-124.17C678.25,-125.36 680.16,-126.64 682,-128 722.71,-158.07 697.1,-199.15 740,-226 758.43,-237.53 821.25,-219.56 837.5,-234"/>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.02" d="M839.5,-234C855.75,-248.44 919.88,-228.6 937,-242 1057.76,-336.56 1069.77,-545.15 1070.29,-614.83"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.02" points="1068.54,-614.99 1070.31,-619.98 1072.04,-614.98 1068.54,-614.99"/>
+</g>
+Std.Data.HashSet 
+<g id="node81" class="node">
+<title>Std.Data.HashSet</title>
+<g id="a_node81"><a href="progress-Std.Data.HashSet.html" xlink:title="Std.Data.HashSet: 6 certified, 26 under a premise, 61 left" target="_top">
+<polygon fill="white" stroke="transparent" points="514.5,-50 514.5,-76 664.5,-76 664.5,-50 514.5,-50"/>
+<text text-anchor="start" x="518.5" y="-64.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Data.HashSet</text>
+<text text-anchor="start" x="611.5" y="-64.2" font-family="Helvetica" font-size="11.00"> &#160;6% of 93</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="515.5,-51 515.5,-57 536.5,-57 536.5,-51 515.5,-51"/>
+<polygon fill="#d9a23a" stroke="transparent" points="536.5,-51 536.5,-57 577.5,-57 577.5,-51 536.5,-51"/>
+<polygon fill="#c4483c" stroke="transparent" points="577.5,-51 577.5,-57 663.5,-57 663.5,-51 577.5,-51"/>
+<polygon fill="none" stroke="#c9d1d8" points="514.5,-50 514.5,-76 664.5,-76 664.5,-50 514.5,-50"/>
+</a>
+</g>
+</g>
+Std.Data.HashSet&#45;&gt;Init.Data.Array 
+<g id="edge72" class="edge">
+<title>Std.Data.HashSet&#45;&gt;Init.Data.Array</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.84" d="M672.92,-78.32C676.13,-80.3 679.18,-82.51 682,-85 736.83,-133.41 685.3,-190.45 740,-239 744.88,-243.33 750.42,-246.91 756.33,-249.87"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.84" points="755.63,-251.48 760.9,-252.01 757.11,-248.3 755.63,-251.48"/>
+</g>
+Std.Data.HashSet&#45;&gt;Init.Prelude 
+<g id="edge71" class="edge">
+<title>Std.Data.HashSet&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.02" d="M672.71,-52.64C739.26,-45.07 824.08,-37.64 837.5,-47"/>
+</g>
+Std.Data.Internal 
+<g id="node82" class="node">
+<title>Std.Data.Internal</title>
+<g id="a_node82"><a href="progress-Std.Data.Internal.html" xlink:title="Std.Data.Internal: 1 certified, 10 under a premise, 49 left" target="_top">
+<polygon fill="white" stroke="transparent" points="766,-1417 766,-1443 911,-1443 911,-1417 766,-1417"/>
+<text text-anchor="start" x="770.5" y="-1431.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Data.Internal</text>
+<text text-anchor="start" x="858.5" y="-1431.2" font-family="Helvetica" font-size="11.00"> &#160;2% of 60</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="767.5,-1418 767.5,-1424 782.5,-1424 782.5,-1418 767.5,-1418"/>
+<polygon fill="#d9a23a" stroke="transparent" points="782.5,-1418 782.5,-1424 807.5,-1424 807.5,-1418 782.5,-1418"/>
+<polygon fill="#c4483c" stroke="transparent" points="807.5,-1418 807.5,-1424 910.5,-1424 910.5,-1418 807.5,-1418"/>
+<polygon fill="none" stroke="#c9d1d8" points="766,-1417 766,-1443 911,-1443 911,-1417 766,-1417"/>
+</a>
+</g>
+</g>
+Std.Data.Internal&#45;&gt;Init.Util 
+<g id="edge110" class="edge">
+<title>Std.Data.Internal&#45;&gt;Init.Util</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.67" d="M919.45,-1417.55C925.66,-1414.94 931.6,-1411.79 937,-1408 1004.74,-1360.47 1045.95,-1266.33 1062.12,-1222.92"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.67" points="1063.8,-1223.43 1063.88,-1218.13 1060.51,-1222.22 1063.8,-1223.43"/>
+</g>
+Std.Data.Iterators 
+<g id="node83" class="node">
+<title>Std.Data.Iterators</title>
+<g id="a_node83"><a href="progress-Std.Data.Iterators.html" xlink:title="Std.Data.Iterators: 41 certified, 38 under a premise, 16 left" target="_top">
+<polygon fill="white" stroke="transparent" points="20,-1989 20,-2015 176,-2015 176,-1989 20,-1989"/>
+<text text-anchor="start" x="24" y="-2003.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Data.Iterators</text>
+<text text-anchor="start" x="117" y="-2003.2" font-family="Helvetica" font-size="11.00"> &#160;43% of 95</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="21,-1990 21,-1996 90,-1996 90,-1990 21,-1990"/>
+<polygon fill="#d9a23a" stroke="transparent" points="90,-1990 90,-1996 146,-1996 146,-1990 90,-1990"/>
+<polygon fill="#c4483c" stroke="transparent" points="146,-1990 146,-1996 175,-1996 175,-1990 146,-1990"/>
+<polygon fill="none" stroke="#c9d1d8" points="20,-1989 20,-2015 176,-2015 176,-1989 20,-1989"/>
+</a>
+</g>
+</g>
+Std.Data.TreeMap 
+<g id="node84" class="node">
+<title>Std.Data.TreeMap</title>
+<g id="a_node84"><a href="progress-Std.Data.TreeMap.html" xlink:title="Std.Data.TreeMap: 29 certified, 76 under a premise, 200 left" target="_top">
+<polygon fill="white" stroke="transparent" points="757.5,-1144 757.5,-1170 919.5,-1170 919.5,-1144 757.5,-1144"/>
+<text text-anchor="start" x="761.5" y="-1158.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Data.TreeMap</text>
+<text text-anchor="start" x="854.5" y="-1158.2" font-family="Helvetica" font-size="11.00"> &#160;10% of 305</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="758.5,-1145 758.5,-1151 789.5,-1151 789.5,-1145 758.5,-1145"/>
+<polygon fill="#d9a23a" stroke="transparent" points="789.5,-1145 789.5,-1151 829.5,-1151 829.5,-1145 789.5,-1145"/>
+<polygon fill="#c4483c" stroke="transparent" points="829.5,-1145 829.5,-1151 918.5,-1151 918.5,-1145 829.5,-1145"/>
+<polygon fill="none" stroke="#c9d1d8" points="757.5,-1144 757.5,-1170 919.5,-1170 919.5,-1144 757.5,-1144"/>
+</a>
+</g>
+</g>
+Std.Data.TreeMap&#45;&gt;Init.Prelude 
+<g id="edge73" class="edge">
+<title>Std.Data.TreeMap&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.02" d="M927.63,-1142.37C930.98,-1140.21 934.12,-1137.77 937,-1135 1007.71,-1067.03 1054.99,-749.89 1066.99,-661.13"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.02" points="1068.73,-661.29 1067.67,-656.11 1065.27,-660.83 1068.73,-661.29"/>
+</g>
+Std.Data.TreeMap&#45;&gt;Init.Util 
+<g id="edge74" class="edge">
+<title>Std.Data.TreeMap&#45;&gt;Init.Util</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.8" d="M927.63,-1173.44C950.55,-1177.72 974.99,-1182.28 997.03,-1186.39"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.8" points="996.76,-1188.12 1001.99,-1187.31 997.4,-1184.68 996.76,-1188.12"/>
+</g>
+Std.Data.TreeSet 
+<g id="node85" class="node">
+<title>Std.Data.TreeSet</title>
+<g id="a_node85"><a href="progress-Std.Data.TreeSet.html" xlink:title="Std.Data.TreeSet: 29 certified, 68 under a premise, 113 left" target="_top">
+<polygon fill="white" stroke="transparent" points="760,-1101 760,-1127 917,-1127 917,-1101 760,-1101"/>
+<text text-anchor="start" x="764.5" y="-1115.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Data.TreeSet</text>
+<text text-anchor="start" x="852.5" y="-1115.2" font-family="Helvetica" font-size="11.00"> &#160;14% of 210</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="761.5,-1102 761.5,-1108 795.5,-1108 795.5,-1102 761.5,-1102"/>
+<polygon fill="#d9a23a" stroke="transparent" points="795.5,-1102 795.5,-1108 842.5,-1108 842.5,-1102 795.5,-1102"/>
+<polygon fill="#c4483c" stroke="transparent" points="842.5,-1102 842.5,-1108 916.5,-1108 916.5,-1102 842.5,-1102"/>
+<polygon fill="none" stroke="#c9d1d8" points="760,-1101 760,-1127 917,-1127 917,-1101 760,-1101"/>
+</a>
+</g>
+</g>
+Std.Data.TreeSet&#45;&gt;Init.Prelude 
+<g id="edge75" class="edge">
+<title>Std.Data.TreeSet&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.02" d="M925.36,-1098.83C929.55,-1096.3 933.47,-1093.37 937,-1090 1063.15,-969.38 1071.41,-735.81 1070.66,-661.38"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.02" points="1072.41,-661.28 1070.59,-656.3 1068.91,-661.33 1072.41,-661.28"/>
+</g>
+Std.Data.TreeSet&#45;&gt;Init.Util 
+<g id="edge76" class="edge">
+<title>Std.Data.TreeSet&#45;&gt;Init.Util</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.7" d="M924.64,-1132C928.85,-1133.27 932.99,-1134.6 937,-1136 970.74,-1147.75 1007.18,-1165.69 1033.37,-1179.59"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.7" points="1032.58,-1181.15 1037.81,-1181.96 1034.23,-1178.06 1032.58,-1181.15"/>
+</g>
+Std.Do 
+<g id="node86" class="node">
+<title>Std.Do</title>
+<g id="a_node86"><a href="progress-Std.Do.html" xlink:title="Std.Do: 9 certified, 48 under a premise, 61 left" target="_top">
+<polygon fill="white" stroke="transparent" points="777.5,-106 777.5,-132 899.5,-132 899.5,-106 777.5,-106"/>
+<text text-anchor="start" x="781.5" y="-120.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Do</text>
+<text text-anchor="start" x="818.5" y="-120.2" font-family="Helvetica" font-size="11.00"> &#160;8% of 118</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="778.5,-107 778.5,-113 787.5,-113 787.5,-107 778.5,-107"/>
+<polygon fill="#d9a23a" stroke="transparent" points="787.5,-107 787.5,-113 836.5,-113 836.5,-107 787.5,-107"/>
+<polygon fill="#c4483c" stroke="transparent" points="836.5,-107 836.5,-113 898.5,-113 898.5,-107 836.5,-107"/>
+<polygon fill="none" stroke="#c9d1d8" points="777.5,-106 777.5,-132 899.5,-132 899.5,-106 777.5,-106"/>
+</a>
+</g>
+</g>
+Std.Do&#45;&gt;Init.Prelude 
+<g id="edge2" class="edge">
+<title>Std.Do&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="3" d="M907.76,-124.41C918.58,-127.92 928.87,-133.18 937,-141 1007.71,-208.97 1054.99,-526.11 1066.99,-614.87"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="3" points="1065.27,-615.17 1067.67,-619.89 1068.73,-614.71 1065.27,-615.17"/>
+</g>
+Std.Http 
+<g id="node87" class="node">
+<title>Std.Http</title>
+<g id="a_node87"><a href="progress-Std.Http.html" xlink:title="Std.Http: 2 certified, 8 under a premise, 56 left" target="_top">
+<polygon fill="white" stroke="transparent" points="35.5,-785 35.5,-811 160.5,-811 160.5,-785 35.5,-785"/>
+<text text-anchor="start" x="40" y="-799.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Http</text>
+<text text-anchor="start" x="84" y="-799.2" font-family="Helvetica" font-size="11.00"> &#160;3% of 66</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="37,-786 37,-792 43,-792 43,-786 37,-786"/>
+<polygon fill="#d9a23a" stroke="transparent" points="43,-786 43,-792 58,-792 58,-786 43,-786"/>
+<polygon fill="#c4483c" stroke="transparent" points="58,-786 58,-792 160,-792 160,-786 58,-786"/>
+<polygon fill="none" stroke="#c9d1d8" points="35.5,-785 35.5,-811 160.5,-811 160.5,-785 35.5,-785"/>
+</a>
+</g>
+</g>
+Std.Http.Protocol 
+<g id="node90" class="node">
+<title>Std.Http.Protocol</title>
+<g id="a_node90"><a href="progress-Std.Http.Protocol.html" xlink:title="Std.Http.Protocol: 19 certified, 43 under a premise, 180 left" target="_top">
+<polygon fill="white" stroke="transparent" points="269,-1200 269,-1226 424,-1226 424,-1200 269,-1200"/>
+<text text-anchor="start" x="273.5" y="-1214.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Http.Protocol</text>
+<text text-anchor="start" x="365.5" y="-1214.2" font-family="Helvetica" font-size="11.00"> &#160;8% of 242</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="270.5,-1201 270.5,-1207 296.5,-1207 296.5,-1201 270.5,-1201"/>
+<polygon fill="#d9a23a" stroke="transparent" points="296.5,-1201 296.5,-1207 325.5,-1207 325.5,-1201 296.5,-1201"/>
+<polygon fill="#c4483c" stroke="transparent" points="325.5,-1201 325.5,-1207 423.5,-1207 423.5,-1201 325.5,-1201"/>
+<polygon fill="none" stroke="#c9d1d8" points="269,-1200 269,-1226 424,-1226 424,-1200 269,-1200"/>
+</a>
+</g>
+</g>
+Std.Http&#45;&gt;Std.Http.Protocol 
+<g id="edge27" class="edge">
+<title>Std.Http&#45;&gt;Std.Http.Protocol</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.88" d="M168.83,-803.53C179,-807.08 188.53,-812.33 196,-820 288.56,-915.15 194.09,-994.54 254,-1113 269.8,-1144.23 298.13,-1172.93 319.09,-1191.5"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.88" points="318,-1192.87 322.92,-1194.84 320.31,-1190.23 318,-1192.87"/>
+</g>
+Std.Http&#45;&gt;Std.Sync 
+<g id="edge28" class="edge">
+<title>Std.Http&#45;&gt;Std.Sync</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.14" d="M168.59,-789.61C178.38,-786.38 187.86,-781.99 196,-776 410.81,-618.01 283.21,-416.37 497,-257 502.53,-252.88 508.73,-249.51 515.22,-246.77"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.14" points="516.23,-248.26 520.24,-244.8 514.94,-245 516.23,-248.26"/>
+</g>
+Std.Http.Data 
+<g id="node88" class="node">
+<title>Std.Http.Data</title>
+<g id="a_node88"><a href="progress-Std.Http.Data.html" xlink:title="Std.Http.Data: 47 certified, 103 under a premise, 298 left" target="_top">
+<polygon fill="white" stroke="transparent" points="519.5,-1243 519.5,-1269 659.5,-1269 659.5,-1243 519.5,-1243"/>
+<text text-anchor="start" x="523.5" y="-1257.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Http.Data</text>
+<text text-anchor="start" x="594.5" y="-1257.2" font-family="Helvetica" font-size="11.00"> &#160;10% of 448</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="520.5,-1244 520.5,-1250 541.5,-1250 541.5,-1244 520.5,-1244"/>
+<polygon fill="#d9a23a" stroke="transparent" points="541.5,-1244 541.5,-1250 573.5,-1250 573.5,-1244 541.5,-1244"/>
+<polygon fill="#c4483c" stroke="transparent" points="573.5,-1244 573.5,-1250 658.5,-1250 658.5,-1244 573.5,-1244"/>
+<polygon fill="none" stroke="#c9d1d8" points="519.5,-1243 519.5,-1269 659.5,-1269 659.5,-1243 519.5,-1243"/>
+</a>
+</g>
+</g>
+Std.Http.Data&#45;&gt;Init.Data.Repr 
+<g id="edge43" class="edge">
+<title>Std.Http.Data&#45;&gt;Init.Data.Repr</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.56" d="M667.82,-1243.26C755.16,-1230.35 891.11,-1215.13 937,-1237 998.76,-1266.43 1041.15,-1340.11 1059.6,-1377.88"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.56" points="1058.19,-1378.99 1061.94,-1382.74 1061.35,-1377.48 1058.19,-1378.99"/>
+</g>
+Std.Http.Data&#45;&gt;Init.Data.String 
+<g id="edge42" class="edge">
+<title>Std.Http.Data&#45;&gt;Init.Data.String</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.69" d="M667.75,-1243.58C672.89,-1240.95 677.71,-1237.78 682,-1234 736.83,-1185.59 688.81,-1132.24 740,-1080 747.35,-1072.5 756.32,-1066.4 765.82,-1061.46"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.69" points="766.82,-1062.91 770.52,-1059.12 765.26,-1059.78 766.82,-1062.91"/>
+</g>
+Std.Http.Internal 
+<g id="node89" class="node">
+<title>Std.Http.Internal</title>
+<g id="a_node89"><a href="progress-Std.Http.Internal.html" xlink:title="Std.Http.Internal: 17 certified, 26 under a premise, 38 left" target="_top">
+<polygon fill="white" stroke="transparent" points="514.5,-179 514.5,-205 664.5,-205 664.5,-179 514.5,-179"/>
+<text text-anchor="start" x="518.5" y="-193.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Http.Internal</text>
+<text text-anchor="start" x="605.5" y="-193.2" font-family="Helvetica" font-size="11.00"> &#160;21% of 81</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="515.5,-180 515.5,-186 554.5,-186 554.5,-180 515.5,-180"/>
+<polygon fill="#d9a23a" stroke="transparent" points="554.5,-180 554.5,-186 600.5,-186 600.5,-180 554.5,-180"/>
+<polygon fill="#c4483c" stroke="transparent" points="600.5,-180 600.5,-186 663.5,-186 663.5,-180 600.5,-180"/>
+<polygon fill="none" stroke="#c9d1d8" points="514.5,-179 514.5,-205 664.5,-205 664.5,-179 514.5,-179"/>
+</a>
+</g>
+</g>
+Std.Http.Internal&#45;&gt;Init.Data.Array 
+<g id="edge96" class="edge">
+<title>Std.Http.Internal&#45;&gt;Init.Data.Array</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.76" d="M669.6,-210.12C673.81,-211.36 677.97,-212.66 682,-214 708.63,-222.87 713.39,-230.06 740,-239 745.12,-240.72 750.44,-242.38 755.82,-243.96"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.76" points="755.49,-245.69 760.78,-245.39 756.46,-242.32 755.49,-245.69"/>
+</g>
+Std.Http.Protocol&#45;&gt;Std.Data 
+<g id="edge8" class="edge">
+<title>Std.Http.Protocol&#45;&gt;Std.Data</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.67" d="M432.13,-1213C459.08,-1213 488.68,-1213 514.79,-1213"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.67" points="514.97,-1214.75 519.97,-1213 514.97,-1211.25 514.97,-1214.75"/>
+</g>
+Std.Http.Protocol&#45;&gt;Std.Http.Data 
+<g id="edge7" class="edge">
+<title>Std.Http.Protocol&#45;&gt;Std.Http.Data</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="3" d="M432.13,-1228.1C456.19,-1232.39 482.34,-1237.06 506.26,-1241.33"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="3" points="506.1,-1243.07 511.33,-1242.23 506.71,-1239.63 506.1,-1243.07"/>
+</g>
+Std.Internal 
+<g id="node91" class="node">
+<title>Std.Internal</title>
+<g id="a_node91"><a href="progress-Std.Internal.html" xlink:title="Std.Internal: 4 certified, 0 under a premise, 6 left" target="_top">
+<polygon fill="white" stroke="transparent" points="776.5,-1518 776.5,-1544 900.5,-1544 900.5,-1518 776.5,-1518"/>
+<text text-anchor="start" x="780.5" y="-1532.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Internal</text>
+<text text-anchor="start" x="841.5" y="-1532.2" font-family="Helvetica" font-size="11.00"> &#160;40% of 10</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="777.5,-1519 777.5,-1525 826.5,-1525 826.5,-1519 777.5,-1519"/>
+<polygon fill="#c4483c" stroke="transparent" points="826.5,-1519 826.5,-1525 899.5,-1525 899.5,-1519 826.5,-1519"/>
+<polygon fill="none" stroke="#c9d1d8" points="776.5,-1518 776.5,-1544 900.5,-1544 900.5,-1518 776.5,-1518"/>
+</a>
+</g>
+</g>
+Std.Internal&#45;&gt;Init.Data.Repr 
+<g id="edge106" class="edge">
+<title>Std.Internal&#45;&gt;Init.Data.Repr</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.72" d="M908.56,-1520.7C918.63,-1517.34 928.46,-1512.89 937,-1507 974.34,-1481.24 958.23,-1449.58 995,-1423 995.47,-1422.66 995.94,-1422.33 996.42,-1422"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.72" points="997.56,-1423.35 1000.84,-1419.19 995.68,-1420.4 997.56,-1423.35"/>
+</g>
+Std.Internal.Order 
+<g id="node92" class="node">
+<title>Std.Internal.Order</title>
+<g id="a_node92"><a href="progress-Std.Internal.Order.html" xlink:title="Std.Internal.Order: 8 certified, 22 under a premise, 12 left" target="_top">
+<polygon fill="white" stroke="transparent" points="760,-63 760,-89 917,-89 917,-63 760,-63"/>
+<text text-anchor="start" x="764.5" y="-77.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Internal.Order</text>
+<text text-anchor="start" x="858.5" y="-77.2" font-family="Helvetica" font-size="11.00"> &#160;19% of 42</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="761.5,-64 761.5,-70 801.5,-70 801.5,-64 761.5,-64"/>
+<polygon fill="#d9a23a" stroke="transparent" points="801.5,-64 801.5,-70 873.5,-70 873.5,-64 801.5,-64"/>
+<polygon fill="#c4483c" stroke="transparent" points="873.5,-64 873.5,-70 916.5,-70 916.5,-64 873.5,-64"/>
+<polygon fill="none" stroke="#c9d1d8" points="760,-63 760,-89 917,-89 917,-63 760,-63"/>
+</a>
+</g>
+</g>
+Std.Internal.Order&#45;&gt;Init.Prelude 
+<g id="edge36" class="edge">
+<title>Std.Internal.Order&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.75" d="M925.05,-88.91C929.38,-91.47 933.41,-94.48 937,-98 1013.2,-172.72 1056.98,-521.09 1067.5,-614.76"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.75" points="1065.77,-615.02 1068.06,-619.79 1069.25,-614.63 1065.77,-615.02"/>
+</g>
+Std.Internal.Parsec 
+<g id="node93" class="node">
+<title>Std.Internal.Parsec</title>
+<g id="a_node93"><a href="progress-Std.Internal.Parsec.html" xlink:title="Std.Internal.Parsec: 4 certified, 11 under a premise, 63 left" target="_top">
+<polygon fill="white" stroke="transparent" points="268,-1078 268,-1104 425,-1104 425,-1078 268,-1078"/>
+<text text-anchor="start" x="272.5" y="-1092.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Internal.Parsec</text>
+<text text-anchor="start" x="372.5" y="-1092.2" font-family="Helvetica" font-size="11.00"> &#160;5% of 78</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="269.5,-1079 269.5,-1085 292.5,-1085 292.5,-1079 269.5,-1079"/>
+<polygon fill="#d9a23a" stroke="transparent" points="292.5,-1079 292.5,-1085 318.5,-1085 318.5,-1079 292.5,-1079"/>
+<polygon fill="#c4483c" stroke="transparent" points="318.5,-1079 318.5,-1085 424.5,-1085 424.5,-1079 318.5,-1079"/>
+<polygon fill="none" stroke="#c9d1d8" points="268,-1078 268,-1104 425,-1104 425,-1078 268,-1078"/>
+</a>
+</g>
+</g>
+Std.Internal.Parsec&#45;&gt;Init.Data.Repr 
+<g id="edge97" class="edge">
+<title>Std.Internal.Parsec&#45;&gt;Init.Data.Repr</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.76" d="M375.61,-1072.96C404.67,-1055.47 452.01,-1030.14 497,-1020 537.11,-1010.96 642.89,-1007.33 682,-1020 712.28,-1029.81 710.58,-1049.86 740,-1062 821.93,-1095.81 866.96,-1038.68 937,-1093 943.12,-1097.75 1031.04,-1307.6 1060.48,-1378.14"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.76" points="1058.95,-1379.04 1062.49,-1382.98 1062.18,-1377.69 1058.95,-1379.04"/>
+</g>
+Std.Internal.Parsec&#45;&gt;Std.Data 
+<g id="edge98" class="edge">
+<title>Std.Internal.Parsec&#45;&gt;Std.Data</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.7" d="M369.33,-1109.28C397.23,-1131.72 447.8,-1169.46 497,-1191 502.61,-1193.46 508.54,-1195.67 514.58,-1197.65"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.7" points="514.38,-1199.42 519.67,-1199.26 515.43,-1196.08 514.38,-1199.42"/>
+</g>
+Std.Net.Addr 
+<g id="node94" class="node">
+<title>Std.Net.Addr</title>
+<g id="a_node94"><a href="progress-Std.Net.Addr.html" xlink:title="Std.Net.Addr: 9 certified, 20 under a premise, 17 left" target="_top">
+<polygon fill="white" stroke="transparent" points="32.5,-2032 32.5,-2058 163.5,-2058 163.5,-2032 32.5,-2032"/>
+<text text-anchor="start" x="37" y="-2046.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Net.Addr</text>
+<text text-anchor="start" x="105" y="-2046.2" font-family="Helvetica" font-size="11.00"> &#160;20% of 46</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="34,-2033 34,-2039 62,-2039 62,-2033 34,-2033"/>
+<polygon fill="#d9a23a" stroke="transparent" points="62,-2033 62,-2039 116,-2039 116,-2033 62,-2033"/>
+<polygon fill="#c4483c" stroke="transparent" points="116,-2033 116,-2039 163,-2039 163,-2033 116,-2033"/>
+<polygon fill="none" stroke="#c9d1d8" points="32.5,-2032 32.5,-2058 163.5,-2058 163.5,-2032 32.5,-2032"/>
+</a>
+</g>
+</g>
+Std.Sat.AIG 
+<g id="node95" class="node">
+<title>Std.Sat.AIG</title>
+<g id="a_node95"><a href="progress-Std.Sat.AIG.html" xlink:title="Std.Sat.AIG: 10 certified, 30 under a premise, 82 left" target="_top">
+<polygon fill="white" stroke="transparent" points="284.5,-823 284.5,-849 408.5,-849 408.5,-823 284.5,-823"/>
+<text text-anchor="start" x="288.5" y="-837.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Sat.AIG</text>
+<text text-anchor="start" x="349.5" y="-837.2" font-family="Helvetica" font-size="11.00"> &#160;8% of 122</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="285.5,-824 285.5,-830 295.5,-830 295.5,-824 285.5,-824"/>
+<polygon fill="#d9a23a" stroke="transparent" points="295.5,-824 295.5,-830 325.5,-830 325.5,-824 295.5,-824"/>
+<polygon fill="#c4483c" stroke="transparent" points="325.5,-824 325.5,-830 407.5,-830 407.5,-824 325.5,-824"/>
+<polygon fill="none" stroke="#c9d1d8" points="284.5,-823 284.5,-849 408.5,-849 408.5,-823 284.5,-823"/>
+</a>
+</g>
+</g>
+Std.Sat.AIG&#45;&gt;Init.Data 
+<g id="edge60" class="edge">
+<title>Std.Sat.AIG&#45;&gt;Init.Data</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.8" d="M353.91,-854.32C375.47,-914.93 446.79,-1107.4 497,-1148 502.57,-1152.51 508.93,-1156.12 515.62,-1159"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.8" points="515.02,-1160.64 520.31,-1160.89 516.32,-1157.4 515.02,-1160.64"/>
+</g>
+Std.Sat.AIG&#45;&gt;Init.Prelude 
+<g id="edge59" class="edge">
+<title>Std.Sat.AIG&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.11" d="M356.17,-817.75C376.7,-775.66 431.51,-669.8 497,-596 542.96,-544.21 674.68,-423.97 740,-401 781.3,-386.48 899.22,-378.88 937,-401 1017.89,-448.36 1053.33,-564.96 1065.15,-614.8"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.11" points="1063.45,-615.21 1066.28,-619.69 1066.86,-614.42 1063.45,-615.21"/>
+</g>
+Std.Sat.CNF 
+<g id="node96" class="node">
+<title>Std.Sat.CNF</title>
+<g id="a_node96"><a href="progress-Std.Sat.CNF.html" xlink:title="Std.Sat.CNF: 5 certified, 7 under a premise, 35 left" target="_top">
+<polygon fill="white" stroke="transparent" points="34,-2075 34,-2101 162,-2101 162,-2075 34,-2075"/>
+<text text-anchor="start" x="38" y="-2089.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Sat.CNF</text>
+<text text-anchor="start" x="103" y="-2089.2" font-family="Helvetica" font-size="11.00"> &#160;11% of 47</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="35,-2076 35,-2082 51,-2082 51,-2076 35,-2076"/>
+<polygon fill="#d9a23a" stroke="transparent" points="51,-2076 51,-2082 70,-2082 70,-2076 51,-2076"/>
+<polygon fill="#c4483c" stroke="transparent" points="70,-2076 70,-2082 161,-2082 161,-2076 70,-2076"/>
+<polygon fill="none" stroke="#c9d1d8" points="34,-2075 34,-2101 162,-2101 162,-2075 34,-2075"/>
+</a>
+</g>
+</g>
+Std.Sync&#45;&gt;Init.Data.Array 
+<g id="edge111" class="edge">
+<title>Std.Sync&#45;&gt;Init.Data.Array</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.66" d="M658.65,-242.73C688.74,-246.14 724.36,-250.17 755.85,-253.74"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.66" points="755.71,-255.49 760.87,-254.31 756.1,-252.01 755.71,-255.49"/>
+</g>
+Std.Sync.Broadcast 
+<g id="node98" class="node">
+<title>Std.Sync.Broadcast</title>
+<g id="a_node98"><a href="progress-Std.Sync.Broadcast.html" xlink:title="Std.Sync.Broadcast: 4 certified, 10 under a premise, 41 left" target="_top">
+<polygon fill="white" stroke="transparent" points="17,-2118 17,-2144 179,-2144 179,-2118 17,-2118"/>
+<text text-anchor="start" x="21" y="-2132.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Sync.Broadcast</text>
+<text text-anchor="start" x="126" y="-2132.2" font-family="Helvetica" font-size="11.00"> &#160;7% of 55</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="18,-2119 18,-2125 47,-2125 47,-2119 18,-2119"/>
+<polygon fill="#d9a23a" stroke="transparent" points="47,-2119 47,-2125 79,-2125 79,-2119 47,-2119"/>
+<polygon fill="#c4483c" stroke="transparent" points="79,-2119 79,-2125 178,-2125 178,-2119 79,-2119"/>
+<polygon fill="none" stroke="#c9d1d8" points="17,-2118 17,-2144 179,-2144 179,-2118 17,-2118"/>
+</a>
+</g>
+</g>
+Std.Tactic.BVDecide 
+<g id="node99" class="node">
+<title>Std.Tactic.BVDecide</title>
+<g id="a_node99"><a href="progress-Std.Tactic.BVDecide.html" xlink:title="Std.Tactic.BVDecide: 20 certified, 34 under a premise, 192 left" target="_top">
+<polygon fill="white" stroke="transparent" points="262,-1279 262,-1305 431,-1305 431,-1279 262,-1279"/>
+<text text-anchor="start" x="266.5" y="-1293.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Tactic.BVDecide</text>
+<text text-anchor="start" x="372.5" y="-1293.2" font-family="Helvetica" font-size="11.00"> &#160;8% of 246</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="263.5,-1280 263.5,-1286 296.5,-1286 296.5,-1280 263.5,-1280"/>
+<polygon fill="#d9a23a" stroke="transparent" points="296.5,-1280 296.5,-1286 324.5,-1286 324.5,-1280 296.5,-1280"/>
+<polygon fill="#c4483c" stroke="transparent" points="324.5,-1280 324.5,-1286 430.5,-1286 430.5,-1280 324.5,-1280"/>
+<polygon fill="none" stroke="#c9d1d8" points="262,-1279 262,-1305 431,-1305 431,-1279 262,-1279"/>
+</a>
+</g>
+</g>
+Std.Tactic.BVDecide&#45;&gt;Init.Data 
+<g id="edge48" class="edge">
+<title>Std.Tactic.BVDecide&#45;&gt;Init.Data</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.1" d="M377.98,-1273.86C395.96,-1262.95 419.04,-1248.58 439,-1235 465.53,-1216.95 467.93,-1205.58 497,-1192 502.9,-1189.25 509.18,-1186.81 515.57,-1184.68"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.1" points="516.26,-1186.29 520.49,-1183.09 515.19,-1182.96 516.26,-1186.29"/>
+</g>
+Std.Tactic.BVDecide&#45;&gt;Init.Data.BitVec 
+<g id="edge47" class="edge">
+<title>Std.Tactic.BVDecide&#45;&gt;Init.Data.BitVec</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.26" d="M406.07,-1310.05C474.02,-1328.02 588.66,-1349.06 682,-1320 711.9,-1310.69 711.32,-1292.56 740,-1280 743.39,-1278.52 746.89,-1277.13 750.46,-1275.83"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.26" points="751.22,-1277.41 755.36,-1274.11 750.06,-1274.11 751.22,-1277.41"/>
+</g>
+Std.Tactic.Do 
+<g id="node100" class="node">
+<title>Std.Tactic.Do</title>
+<g id="a_node100"><a href="progress-Std.Tactic.Do.html" xlink:title="Std.Tactic.Do: 5 certified, 23 under a premise, 34 left" target="_top">
+<polygon fill="white" stroke="transparent" points="526,-798 526,-824 653,-824 653,-798 526,-798"/>
+<text text-anchor="start" x="530.5" y="-812.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Tactic.Do</text>
+<text text-anchor="start" x="600.5" y="-812.2" font-family="Helvetica" font-size="11.00"> &#160;8% of 62</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="527.5,-799 527.5,-805 539.5,-805 539.5,-799 527.5,-799"/>
+<polygon fill="#d9a23a" stroke="transparent" points="539.5,-799 539.5,-805 585.5,-805 585.5,-799 539.5,-799"/>
+<polygon fill="#c4483c" stroke="transparent" points="585.5,-799 585.5,-805 652.5,-805 652.5,-799 585.5,-799"/>
+<polygon fill="none" stroke="#c9d1d8" points="526,-798 526,-824 653,-824 653,-798 526,-798"/>
+</a>
+</g>
+</g>
+Std.Tactic.Do&#45;&gt;Init.Meta.Defs 
+<g id="edge17" class="edge">
+<title>Std.Tactic.Do&#45;&gt;Init.Meta.Defs</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.66" d="M661.31,-825.24C668.42,-827.5 675.44,-830.07 682,-833 710.59,-845.76 711.44,-860.16 740,-873 745.76,-875.59 751.85,-877.93 758.06,-880.04"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.66" points="757.52,-881.7 762.82,-881.6 758.61,-878.38 757.52,-881.7"/>
+</g>
+Std.Tactic.Do&#45;&gt;Init.Prelude 
+<g id="edge16" class="edge">
+<title>Std.Tactic.Do&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="2.26" d="M661.35,-826.54C668.38,-828.53 675.37,-830.68 682,-833 708.85,-842.37 712.24,-853.85 740,-860 782.74,-869.46 898.91,-881.58 937,-860 1013.94,-816.4 1051.19,-708.61 1064.3,-661.11"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="2.26" points="1066.02,-661.45 1065.64,-656.16 1062.64,-660.53 1066.02,-661.45"/>
+</g>
+Std.Time 
+<g id="node101" class="node">
+<title>Std.Time</title>
+<g id="a_node101"><a href="progress-Std.Time.html" xlink:title="Std.Time: 4 certified, 7 under a premise, 26 left" target="_top">
+<polygon fill="white" stroke="transparent" points="528.5,-1344 528.5,-1370 650.5,-1370 650.5,-1344 528.5,-1344"/>
+<text text-anchor="start" x="532.5" y="-1358.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Time</text>
+<text text-anchor="start" x="579.5" y="-1358.2" font-family="Helvetica" font-size="11.00"> &#160;11% of 37</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="529.5,-1345 529.5,-1351 542.5,-1351 542.5,-1345 529.5,-1345"/>
+<polygon fill="#d9a23a" stroke="transparent" points="542.5,-1345 542.5,-1351 565.5,-1351 565.5,-1345 542.5,-1345"/>
+<polygon fill="#c4483c" stroke="transparent" points="565.5,-1345 565.5,-1351 649.5,-1351 649.5,-1345 565.5,-1345"/>
+<polygon fill="none" stroke="#c9d1d8" points="528.5,-1344 528.5,-1370 650.5,-1370 650.5,-1344 528.5,-1344"/>
+</a>
+</g>
+</g>
+Std.Time.Date 
+<g id="node102" class="node">
+<title>Std.Time.Date</title>
+<g id="a_node102"><a href="progress-Std.Time.Date.html" xlink:title="Std.Time.Date: 125 certified, 99 under a premise, 92 left" target="_top">
+<polygon fill="white" stroke="transparent" points="518,-1402 518,-1428 661,-1428 661,-1402 518,-1402"/>
+<text text-anchor="start" x="522.5" y="-1416.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Time.Date</text>
+<text text-anchor="start" x="596.5" y="-1416.2" font-family="Helvetica" font-size="11.00"> &#160;40% of 316</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="519.5,-1403 519.5,-1409 576.5,-1409 576.5,-1403 519.5,-1403"/>
+<polygon fill="#d9a23a" stroke="transparent" points="576.5,-1403 576.5,-1409 619.5,-1409 619.5,-1403 576.5,-1403"/>
+<polygon fill="#c4483c" stroke="transparent" points="619.5,-1403 619.5,-1409 660.5,-1409 660.5,-1403 619.5,-1403"/>
+<polygon fill="none" stroke="#c9d1d8" points="518,-1402 518,-1428 661,-1428 661,-1402 518,-1402"/>
+</a>
+</g>
+</g>
+Std.Time.Date&#45;&gt;Init.Data.Int 
+<g id="edge83" class="edge">
+<title>Std.Time.Date&#45;&gt;Init.Data.Int</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.88" d="M669.23,-1397.83C673.67,-1395.8 677.97,-1393.53 682,-1391 715.64,-1369.88 706,-1343.53 740,-1323 746.34,-1319.17 753.27,-1316.01 760.42,-1313.4"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.88" points="761.25,-1314.96 765.4,-1311.68 760.11,-1311.66 761.25,-1314.96"/>
+</g>
+Std.Time.Date&#45;&gt;Init.Data.Repr 
+<g id="edge84" class="edge">
+<title>Std.Time.Date&#45;&gt;Init.Data.Repr</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.77" d="M622.87,-1433.18C662.99,-1455.54 727.61,-1490.93 740,-1494 782.49,-1504.54 897.45,-1512.76 937,-1494 973.81,-1476.54 961.04,-1445.52 995,-1423 995.64,-1422.58 996.28,-1422.16 996.93,-1421.76"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.77" points="997.9,-1423.22 1001.34,-1419.19 996.14,-1420.2 997.9,-1423.22"/>
+</g>
+Std.Time.DateTime 
+<g id="node103" class="node">
+<title>Std.Time.DateTime</title>
+<g id="a_node103"><a href="progress-Std.Time.DateTime.html" xlink:title="Std.Time.DateTime: 8 certified, 38 under a premise, 165 left" target="_top">
+<polygon fill="white" stroke="transparent" points="265,-1351 265,-1377 428,-1377 428,-1351 265,-1351"/>
+<text text-anchor="start" x="269.5" y="-1365.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Time.DateTime</text>
+<text text-anchor="start" x="369.5" y="-1365.2" font-family="Helvetica" font-size="11.00"> &#160;4% of 211</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="266.5,-1352 266.5,-1358 291.5,-1358 291.5,-1352 266.5,-1352"/>
+<polygon fill="#d9a23a" stroke="transparent" points="291.5,-1352 291.5,-1358 323.5,-1358 323.5,-1352 291.5,-1352"/>
+<polygon fill="#c4483c" stroke="transparent" points="323.5,-1352 323.5,-1358 427.5,-1358 427.5,-1352 323.5,-1352"/>
+<polygon fill="none" stroke="#c9d1d8" points="265,-1351 265,-1377 428,-1377 428,-1351 265,-1351"/>
+</a>
+</g>
+</g>
+Std.Time.DateTime&#45;&gt;Std.Time 
+<g id="edge30" class="edge">
+<title>Std.Time.DateTime&#45;&gt;Std.Time</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.84" d="M436.21,-1361.42C462.15,-1360.67 490.2,-1359.86 515.08,-1359.13"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.84" points="515.39,-1360.87 520.34,-1358.98 515.29,-1357.38 515.39,-1360.87"/>
+</g>
+Std.Time.DateTime&#45;&gt;Std.Time.Date 
+<g id="edge31" class="edge">
+<title>Std.Time.DateTime&#45;&gt;Std.Time.Date</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.6" d="M432.81,-1382.05C456.19,-1387 481.52,-1392.36 504.81,-1397.29"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.6" points="504.5,-1399.01 509.75,-1398.34 505.22,-1395.59 504.5,-1399.01"/>
+</g>
+Std.Time.Format 
+<g id="node104" class="node">
+<title>Std.Time.Format</title>
+<g id="a_node104"><a href="progress-Std.Time.Format.html" xlink:title="Std.Time.Format: 30 certified, 32 under a premise, 80 left" target="_top">
+<polygon fill="white" stroke="transparent" points="268,-1398 268,-1424 425,-1424 425,-1398 268,-1398"/>
+<text text-anchor="start" x="272.5" y="-1412.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Time.Format</text>
+<text text-anchor="start" x="360.5" y="-1412.2" font-family="Helvetica" font-size="11.00"> &#160;21% of 142</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="269.5,-1399 269.5,-1405 311.5,-1405 311.5,-1399 269.5,-1399"/>
+<polygon fill="#d9a23a" stroke="transparent" points="311.5,-1399 311.5,-1405 347.5,-1405 347.5,-1399 311.5,-1399"/>
+<polygon fill="#c4483c" stroke="transparent" points="347.5,-1399 347.5,-1405 424.5,-1405 424.5,-1399 347.5,-1399"/>
+<polygon fill="none" stroke="#c9d1d8" points="268,-1398 268,-1424 425,-1424 425,-1398 268,-1398"/>
+</a>
+</g>
+</g>
+Std.Time.Format&#45;&gt;Init.Data.String 
+<g id="edge91" class="edge">
+<title>Std.Time.Format&#45;&gt;Init.Data.String</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.81" d="M433.23,-1400.85C454.09,-1398.49 476.34,-1396.07 497,-1394 517.53,-1391.95 666.66,-1391.8 682,-1378 782.33,-1287.78 653.98,-1183.96 740,-1080 746.08,-1072.65 753.75,-1066.68 762.1,-1061.83"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.81" points="763.26,-1063.18 766.8,-1059.24 761.58,-1060.11 763.26,-1063.18"/>
+</g>
+Std.Time.Format&#45;&gt;Std.Time.Date 
+<g id="edge90" class="edge">
+<title>Std.Time.Format&#45;&gt;Std.Time.Date</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.84" d="M433.15,-1412.42C456.42,-1412.81 481.58,-1413.23 504.75,-1413.61"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.84" points="504.94,-1415.36 509.97,-1413.7 505,-1411.86 504.94,-1415.36"/>
+</g>
+Std.Time.Internal 
+<g id="node105" class="node">
+<title>Std.Time.Internal</title>
+<g id="a_node105"><a href="progress-Std.Time.Internal.html" xlink:title="Std.Time.Internal: 38 certified, 27 under a premise, 11 left" target="_top">
+<polygon fill="white" stroke="transparent" points="21.5,-2161 21.5,-2187 174.5,-2187 174.5,-2161 21.5,-2161"/>
+<text text-anchor="start" x="26" y="-2175.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Time.Internal</text>
+<text text-anchor="start" x="116" y="-2175.2" font-family="Helvetica" font-size="11.00"> &#160;50% of 76</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="23,-2162 23,-2168 98,-2168 98,-2162 23,-2162"/>
+<polygon fill="#d9a23a" stroke="transparent" points="98,-2162 98,-2168 149,-2168 149,-2162 98,-2162"/>
+<polygon fill="#c4483c" stroke="transparent" points="149,-2162 149,-2168 174,-2168 174,-2162 149,-2162"/>
+<polygon fill="none" stroke="#c9d1d8" points="21.5,-2161 21.5,-2187 174.5,-2187 174.5,-2161 21.5,-2161"/>
+</a>
+</g>
+</g>
+Std.Time.Notation 
+<g id="node106" class="node">
+<title>Std.Time.Notation</title>
+<g id="a_node106"><a href="progress-Std.Time.Notation.html" xlink:title="Std.Time.Notation: 0 certified, 0 under a premise, 43 left" target="_top">
+<polygon fill="white" stroke="transparent" points="513.5,-604 513.5,-630 665.5,-630 665.5,-604 513.5,-604"/>
+<text text-anchor="start" x="517.5" y="-618.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Time.Notation</text>
+<text text-anchor="start" x="612.5" y="-618.2" font-family="Helvetica" font-size="11.00"> &#160;0% of 43</text>
+<polygon fill="#c4483c" stroke="transparent" points="514.5,-605 514.5,-611 664.5,-611 664.5,-605 514.5,-605"/>
+<polygon fill="none" stroke="#c9d1d8" points="513.5,-604 513.5,-630 665.5,-630 665.5,-604 513.5,-604"/>
+</a>
+</g>
+</g>
+Std.Time.Notation&#45;&gt;Init.Meta.Defs 
+<g id="edge6" class="edge">
+<title>Std.Time.Notation&#45;&gt;Init.Meta.Defs</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.2" d="M612.7,-635.14C633.03,-652.73 662.81,-681.1 682,-711 720.6,-771.16 689.07,-810.85 740,-861 746.29,-867.2 753.74,-872.34 761.67,-876.6"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.2" points="760.88,-878.16 766.13,-878.89 762.48,-875.05 760.88,-878.16"/>
+</g>
+Std.Time.Notation&#45;&gt;Init.Prelude 
+<g id="edge5" class="edge">
+<title>Std.Time.Notation&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="3" d="M668.13,-598.94C738.72,-585.25 845.53,-571.38 937,-588 968.64,-593.75 1002.56,-606.61 1028.22,-617.85"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="3" points="1027.63,-619.51 1032.91,-619.93 1029.05,-616.31 1027.63,-619.51"/>
+</g>
+Std.Time.Time 
+<g id="node107" class="node">
+<title>Std.Time.Time</title>
+<g id="a_node107"><a href="progress-Std.Time.Time.html" xlink:title="Std.Time.Time: 148 certified, 85 under a premise, 49 left" target="_top">
+<polygon fill="white" stroke="transparent" points="517,-1475 517,-1501 662,-1501 662,-1475 517,-1475"/>
+<text text-anchor="start" x="521.5" y="-1489.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Time.Time</text>
+<text text-anchor="start" x="597.5" y="-1489.2" font-family="Helvetica" font-size="11.00"> &#160;52% of 282</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="518.5,-1476 518.5,-1482 592.5,-1482 592.5,-1476 518.5,-1476"/>
+<polygon fill="#d9a23a" stroke="transparent" points="592.5,-1476 592.5,-1482 634.5,-1482 634.5,-1476 592.5,-1476"/>
+<polygon fill="#c4483c" stroke="transparent" points="634.5,-1476 634.5,-1482 661.5,-1482 661.5,-1476 634.5,-1476"/>
+<polygon fill="none" stroke="#c9d1d8" points="517,-1475 517,-1501 662,-1501 662,-1475 517,-1475"/>
+</a>
+</g>
+</g>
+Std.Time.Time&#45;&gt;Init.Data.Int 
+<g id="edge92" class="edge">
+<title>Std.Time.Time&#45;&gt;Init.Data.Int</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.81" d="M635.09,-1469.82C651.32,-1461.6 668.88,-1450.62 682,-1437 721.43,-1396.05 695.13,-1357.9 740,-1323 746.01,-1318.33 752.82,-1314.61 759.99,-1311.65"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.81" points="760.96,-1313.16 765,-1309.73 759.71,-1309.89 760.96,-1313.16"/>
+</g>
+Std.Time.Time&#45;&gt;Init.Data.Repr 
+<g id="edge93" class="edge">
+<title>Std.Time.Time&#45;&gt;Init.Data.Repr</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.76" d="M647.97,-1506.16C659.8,-1511.26 671.77,-1517.51 682,-1525 714.61,-1548.85 704.17,-1576.33 740,-1595 778.56,-1615.09 795.22,-1613.15 837.5,-1603"/>
+<path fill="none" stroke="#b9c2ca" stroke-width="0.76" d="M839.5,-1603C881.78,-1592.85 902.75,-1621.79 937,-1595 1000.55,-1545.3 936.83,-1478.9 995,-1423 995.18,-1422.82 995.37,-1422.65 995.55,-1422.48"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="0.76" points="996.95,-1423.59 999.64,-1419.03 994.69,-1420.91 996.95,-1423.59"/>
+</g>
+Std.Time.Zoned 
+<g id="node108" class="node">
+<title>Std.Time.Zoned</title>
+<g id="a_node108"><a href="progress-Std.Time.Zoned.html" xlink:title="Std.Time.Zoned: 13 certified, 20 under a premise, 120 left" target="_top">
+<polygon fill="white" stroke="transparent" points="516.5,-1576 516.5,-1602 662.5,-1602 662.5,-1576 516.5,-1576"/>
+<text text-anchor="start" x="520.5" y="-1590.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.Time.Zoned</text>
+<text text-anchor="start" x="603.5" y="-1590.2" font-family="Helvetica" font-size="11.00"> &#160;8% of 153</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="517.5,-1577 517.5,-1583 539.5,-1583 539.5,-1577 517.5,-1577"/>
+<polygon fill="#d9a23a" stroke="transparent" points="539.5,-1577 539.5,-1583 561.5,-1583 561.5,-1577 539.5,-1577"/>
+<polygon fill="#c4483c" stroke="transparent" points="561.5,-1577 561.5,-1583 661.5,-1583 661.5,-1577 561.5,-1577"/>
+<polygon fill="none" stroke="#c9d1d8" points="516.5,-1576 516.5,-1602 662.5,-1602 662.5,-1576 516.5,-1576"/>
+</a>
+</g>
+</g>
+Std.Time.Zoned&#45;&gt;Init.Data.Int 
+<g id="edge62" class="edge">
+<title>Std.Time.Zoned&#45;&gt;Init.Data.Int</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.05" d="M670.85,-1575.7C674.89,-1573.23 678.65,-1570.35 682,-1567 760.72,-1488.08 660.73,-1401.37 740,-1323 745.82,-1317.24 752.82,-1312.86 760.35,-1309.54"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="1.05" points="761.13,-1311.11 765.1,-1307.61 759.81,-1307.87 761.13,-1311.11"/>
+</g>
+Std.Time.Zoned&#45;&gt;Init.Data.Repr 
+<g id="edge61" class="edge">
+<title>Std.Time.Zoned&#45;&gt;Init.Data.Repr</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="1.11" d="M670.62,-1598.52C730.44,-1604.7 806.91,-1610.35 837.5,-1603"/>
+</g>
+Std.WP 
+<g id="node109" class="node">
+<title>Std.WP</title>
+<g id="a_node109"><a href="progress-Std.WP.html" xlink:title="Std.WP: 9 certified, 18 under a premise, 14 left" target="_top">
+<polygon fill="white" stroke="transparent" points="777.5,-5 777.5,-31 899.5,-31 899.5,-5 777.5,-5"/>
+<text text-anchor="start" x="781.5" y="-19.2" font-family="Helvetica" font-weight="bold" font-size="11.00">Std.WP</text>
+<text text-anchor="start" x="821.5" y="-19.2" font-family="Helvetica" font-size="11.00"> &#160;22% of 41</text>
+<polygon fill="#2f8a5e" stroke="transparent" points="778.5,-6 778.5,-12 804.5,-12 804.5,-6 778.5,-6"/>
+<polygon fill="#d9a23a" stroke="transparent" points="804.5,-6 804.5,-12 857.5,-12 857.5,-6 804.5,-6"/>
+<polygon fill="#c4483c" stroke="transparent" points="857.5,-6 857.5,-12 898.5,-12 898.5,-6 857.5,-6"/>
+<polygon fill="none" stroke="#c9d1d8" points="777.5,-5 777.5,-31 899.5,-31 899.5,-5 777.5,-5"/>
+</a>
+</g>
+</g>
+Std.WP&#45;&gt;Init.Prelude 
+<g id="edge24" class="edge">
+<title>Std.WP&#45;&gt;Init.Prelude</title>
+<path fill="none" stroke="#b9c2ca" stroke-width="2.01" d="M907.6,-24.45C918.58,-28.2 928.95,-33.78 937,-42 1019.58,-126.4 1059.15,-515.21 1068.03,-614.74"/>
+<polygon fill="#b9c2ca" stroke="#b9c2ca" stroke-width="2.01" points="1066.3,-614.97 1068.48,-619.8 1069.78,-614.67 1066.3,-614.97"/>
+</g>
+</g>
+</svg>
+</div><figcaption><strong>Figure 1.</strong> The module groups of Init and Std, each with its bar (green certified, amber under a premise, red left). An arrow goes from a group to the (at most two) groups that its not-yet-certified functions call most, so a group waits on the ones it points to. Click a group for its functions.</figcaption></figure>
+<h2>Where to start</h2>
+<p>A red function lists what certify can't handle yet in its body, by class. The functions with a single class are the closest to done: one general proof for that class turns them all green. 6 of the 794 functions blocked only by calls into other modules call nothing that is red any more, so a census rerun of their modules may already certify them.</p>
+<table class="classes"><thead><tr><th>Class</th><th>What it is</th><th class="num">Only blocker</th><th class="num">Listed in</th></tr></thead>
+<tbody><tr><td><code>otherModuleCall</code></td><td>a call of a function of another module that is not certified yet</td><td class="num">794</td><td class="num">4,224</td></tr><tr><td><code>externCall</code></td><td>a call of a C function (<code>@[extern]</code>) with no model yet</td><td class="num">92</td><td class="num">2,983</td></tr><tr><td><code>closedRead</code></td><td>a read of a closed term the compiler extracted (<code>_closed_</code>)</td><td class="num">5</td><td class="num">3,124</td></tr><tr><td><code>other</code></td><td>any other node: a store, a tag update, a local function, ...</td><td class="num">5</td><td class="num">1,868</td></tr><tr><td><code>cases</code></td><td>a <code>cases</code> on a value that is not a byte</td><td class="num">3</td><td class="num">2,294</td></tr><tr><td><code>closureApplication</code></td><td>an application of a closure</td><td class="num">3</td><td class="num">1,553</td></tr><tr><td><code>pap</code></td><td>a partial application</td><td class="num">1</td><td class="num">1,255</td></tr><tr><td><code>rc</code></td><td>a reference count decrement, or a large increment</td><td class="num">0</td><td class="num">4,723</td></tr><tr><td><code>contractCall</code></td><td>a comparison or <code>ofNat</code> call the module route doesn't take yet</td><td class="num">0</td><td class="num">2,606</td></tr><tr><td><code>jp</code></td><td>a join point or a jump</td><td class="num">0</td><td class="num">2,256</td></tr><tr><td><code>contractCallee</code></td><td>a call of a function of the module that has a <code>contractCall</code></td><td class="num">0</td><td class="num">1,661</td></tr><tr><td><code>constantRead</code></td><td>a read of another constant</td><td class="num">0</td><td class="num">303</td></tr><tr><td><code>voidParameter</code></td><td>a call that passes the <code>IO</code> world token</td><td class="num">0</td><td class="num">101</td></tr><tr><td><code>selfCall</code></td><td>a call of the function itself with an argument that is not a variable</td><td class="num">0</td><td class="num">12</td></tr></tbody></table>
+<p>The premises that hold back the most amber functions:</p>
+<table class="classes"><thead><tr><th>Premise</th><th class="num">Functions</th></tr></thead><tbody><tr><td><code>CountsReady</code></td><td class="num">1,694</td></tr><tr><td><code>OnceStatics.Warm</code></td><td class="num">988</td></tr><tr><td><code>EmbeddedClosureHeapRelation</code></td><td class="num">573</td></tr><tr><td><code>ArgumentsReady</code></td><td class="num">392</td></tr><tr><td><code>CountsFit</code></td><td class="num">392</td></tr><tr><td><code>ParametersShaped</code></td><td class="num">143</td></tr><tr><td><code>HeapBelowNext</code></td><td class="num">116</td></tr><tr><td><code>ArrayCall.ArrayTie</code></td><td class="num">96</td></tr></tbody></table>
+<p>To take one on, read <code>CONTRIBUTING.md</code>, run <code>lake exe certify</code> on the module and look at its report; the agent skill in <code>.claude/skills/certilean</code> walks a coding agent through the same steps.</p>
+
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech</span>
+<span><a href="https://github.com/Robertboy18/CertiLean">Code</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/main/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/main/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>
