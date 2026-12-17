@@ -571,9 +571,10 @@ theorem AllocationCapturedLocalRead.bufferedTemporary
   have decay :
       ToClight.decayArray (ToClight.localExpr read.sourceBinding) =
         ToClight.localExpr read.sourceBinding := by
-    simpa only [AllocationCapturedLocalRead.generatedLocalBindingCertificate,
+    simpa only [CapturedLocalReadWith.toTargetRead,
+      RuntimeRefinement.CapturedLocalTargetRead.generatedLocalBindingCertificate,
       SemanticBridge.GeneratedLocalBindingCertificate.ofResolution] using
-      generatedLocal_decay_of_impureType read.generatedLocalBindingCertificate
+      generatedLocal_decay_of_impureType read.toTargetRead.generatedLocalBindingCertificate
         (Direct.Context.local_type read.argumentEmission sourceTypeLookup)
   have cast :
       (clightModel program runtime).cast read.targetValue
@@ -625,41 +626,36 @@ noncomputable def ofDistinctBlockAssignment
       Memory.assign program.composites assignedType memory assignedBlock
         assignedOffset assignedBitfield assignedValue assignedMemory) :
     AllocationBufferedTemporaryRead program runtime loweringState targetLocals
-      targetTemps allocation assignedMemory index surfaceType sourceValue where
-  generatedLocal := temporary.generatedLocal
-  readBlock := temporary.readBlock
-  targetValue := temporary.targetValue
-  localLookup := temporary.localLookup
-  valueRelated := temporary.valueRelated
-  casted := temporary.casted
-  evaluation := by
-    have readEvaluation := temporary.evaluation
-    have localLookup := temporary.localLookup
-    generalize hreadType : temporary.generatedLocal.binding.type = readType
-      at localLookup readEvaluation ⊢
-    cases readType
-    case array element length attributes =>
-      simp only [ToClight.localExpr, temporary.generatedLocal.kind,
-        ToClight.decayArray, Clight.Expr.typeOf, hreadType]
-        at readEvaluation ⊢
-      exact
-        ClightSemantics.EvalExpr.address_of_local_memory_irrelevant
-          localLookup readEvaluation
-    all_goals
-      simp only [ToClight.localExpr, temporary.generatedLocal.kind,
-        ToClight.decayArray, Clight.Expr.typeOf, hreadType]
-        at readEvaluation ⊢
-      exact .lvalue
-        (.local localLookup)
-        (by
-          have before :=
-            ClightSemantics.EvalExpr.local_variable_dereference
-              localLookup readEvaluation
-          simp only [Clight.Expr.typeOf, clightModel,
-            Memory.dereference] at before ⊢
-          exact
-            Memory.assign_preserves_other_dereference
-              different assignment before)
+      targetTemps allocation assignedMemory index surfaceType sourceValue :=
+  { temporary with
+    evaluation := by
+      have readEvaluation := temporary.evaluation
+      have localLookup := temporary.localLookup
+      generalize hreadType : temporary.generatedLocal.binding.type = readType
+        at localLookup readEvaluation ⊢
+      cases readType
+      case array element length attributes =>
+        simp only [ToClight.localExpr, temporary.generatedLocal.kind,
+          ToClight.decayArray, Clight.Expr.typeOf, hreadType]
+          at readEvaluation ⊢
+        exact
+          ClightSemantics.EvalExpr.address_of_local_memory_irrelevant
+            localLookup readEvaluation
+      all_goals
+        simp only [ToClight.localExpr, temporary.generatedLocal.kind,
+          ToClight.decayArray, Clight.Expr.typeOf, hreadType]
+          at readEvaluation ⊢
+        exact .lvalue
+          (.local localLookup)
+          (by
+            have before :=
+              ClightSemantics.EvalExpr.local_variable_dereference
+                localLookup readEvaluation
+            simp only [Clight.Expr.typeOf, clightModel,
+              Memory.dereference] at before ⊢
+            exact
+              Memory.assign_preserves_other_dereference
+                different assignment before) }
 
 /-- A lowering step that keeps the temporary's binding keeps the temporary's read. -/
 def rebaseLoweringState
@@ -685,17 +681,12 @@ def rebaseLoweringState
           ToClight.findLocal? ("_tmp_" ++ toString index) finalLoweringState.locals =
             some binding) :
     AllocationBufferedTemporaryRead program runtime finalLoweringState targetLocals
-      targetTemps allocation memory index surfaceType sourceValue where
-  generatedLocal :=
-    .ofResolution temporary.generatedLocal.binding
-      temporary.generatedLocal.typeTranslation temporary.generatedLocal.kind
-      (preserved temporary.generatedLocal.resolves)
-  readBlock := temporary.readBlock
-  targetValue := temporary.targetValue
-  localLookup := temporary.localLookup
-  valueRelated := temporary.valueRelated
-  casted := temporary.casted
-  evaluation := temporary.evaluation
+      targetTemps allocation memory index surfaceType sourceValue :=
+  { temporary with
+    generatedLocal :=
+      .ofResolution temporary.generatedLocal.binding
+        temporary.generatedLocal.typeTranslation temporary.generatedLocal.kind
+        (preserved temporary.generatedLocal.resolves) }
 
 end AllocationBufferedTemporaryRead
 

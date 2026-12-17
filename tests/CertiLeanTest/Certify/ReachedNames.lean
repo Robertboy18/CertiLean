@@ -1,0 +1,97 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import CertiLeanTest.Certify.Forge
+import CertiLeanCertify.Claim
+
+/-!
+# Names of the claims from the reached memories
+
+The certification of a function `f` names each claim from the reached memories after its source
+claim `n` as `n_reached` (`f.certified.refines_reached`, `f.certified.typed_reached`). These names are
+reserved (`CertiLean.Tactic.Certify.certificateSuffixes`): a constant of one of them that
+certify did not generate is named like a certificate of `f`
+(`CertiLean.Tactic.Certify.certificateOwner?`), and the certification of `f` rejects in the
+phase `R (record)` when one exists already. The report takes the reached claim of `f` only when
+the certification generated it (`CertiLeanCertify.claimTheorem` at
+`CertiLeanCertify.generatedNames`), never by its name alone:
+
+* an ordinary definition with that suffix, used as a dependency of another definition;
+* a theorem with that name that states a claim about another function;
+* a namesake of the generated claim with an extra hypothesis.
+-/
+
+namespace CertiLean.Tactic.ReachedNamesTests
+
+open Lean CertiLean.Tactic.Certify
+
+/-- The successor on `UInt32`. -/
+def bump (x : UInt32) : UInt32 := x + 1
+
+/-- An ordinary definition named like the reached claim of `bump`. -/
+def bump.certified.refines_reached : UInt32 := 7
+
+/-- A definition that uses it as a dependency. -/
+def seven : UInt32 := bump.certified.refines_reached
+
+/-- The identity on `UInt32`. -/
+def pass (x : UInt32) : UInt32 := x
+
+/-- A theorem named like the reached claim of `pass` that states a fact about `bump`. -/
+theorem pass.certified.refines_reached : ∀ x : UInt32, bump x = x + 1 := fun _ => rfl
+
+/-- The identity on `UInt32` again. -/
+def keep (x : UInt32) : UInt32 := x
+
+/-- A namesake of the reached claim of `keep` with an extra hypothesis. -/
+theorem keep.certified.typed_reached (_extra : keep 0 = 1) : ∀ x : UInt32, keep x = x :=
+  fun _ => rfl
+
+/--
+info: [some `CertiLean.Tactic.ReachedNamesTests.bump, some `CertiLean.Tactic.ReachedNamesTests.pass,
+  some `CertiLean.Tactic.ReachedNamesTests.keep]
+-/
+#guard_msgs in
+#eval [certificateOwner? ``bump.certified.refines_reached,
+  certificateOwner? ``pass.certified.refines_reached, certificateOwner? ``keep.certified.typed_reached]
+
+/--
+error: certilean: R (record): CertiLean.Tactic.ReachedNamesTests.bump.certified.refines_reached exists already; certilean adds it
+-/
+#guard_msgs (drop warning, all) in
+certilean bump
+
+/--
+error: certilean: R (record): CertiLean.Tactic.ReachedNamesTests.pass.certified.refines_reached exists already; certilean adds it
+-/
+#guard_msgs (drop warning, all) in
+certilean pass
+
+/--
+error: certilean: R (record): CertiLean.Tactic.ReachedNamesTests.keep.certified.typed_reached exists already; certilean adds it
+-/
+#guard_msgs (drop warning, all) in
+certilean keep
+
+-- For each source claim: the claim that the report takes at the names that a certification
+-- generated, none here, and the claim by its name alone, which a namesake answers.
+/--
+info: CertiLean.Tactic.ReachedNamesTests.bump.certified.refines CertiLean.Tactic.ReachedNamesTests.bump.certified.refines_reached
+CertiLean.Tactic.ReachedNamesTests.bump.certified.typed CertiLean.Tactic.ReachedNamesTests.bump.certified.typed
+CertiLean.Tactic.ReachedNamesTests.pass.certified.refines CertiLean.Tactic.ReachedNamesTests.pass.certified.refines_reached
+CertiLean.Tactic.ReachedNamesTests.pass.certified.typed CertiLean.Tactic.ReachedNamesTests.pass.certified.typed
+CertiLean.Tactic.ReachedNamesTests.keep.certified.refines CertiLean.Tactic.ReachedNamesTests.keep.certified.refines
+CertiLean.Tactic.ReachedNamesTests.keep.certified.typed CertiLean.Tactic.ReachedNamesTests.keep.certified.typed_reached
+-/
+#guard_msgs in
+#eval show CoreM Unit from do
+  let env ← getEnv
+  for f in [``bump, ``pass, ``keep] do
+    for source in [f ++ `certified.refines, f ++ `certified.typed] do
+      IO.println s!"{CertiLeanCertify.claimTheorem env source (some #[])} \
+        {CertiLeanCertify.claimTheorem env source}"
+
+end CertiLean.Tactic.ReachedNamesTests

@@ -8,6 +8,7 @@ import CertiLean.Simulation.Concrete.Closure.BodyReadyTo
 import CertiLean.Simulation.Concrete.Closure.OwnedSteps
 import CertiLean.Simulation.Concrete.Heap.CountedCascade
 import CertiLean.Simulation.Concrete.Heap.CoveredRun
+import CertiLean.Simulation.Concrete.Closure.KeepBig
 
 /-!
 # Owned locals in front of closure applications
@@ -35,7 +36,12 @@ counts of the objects it may free. This module carries the source fact of owned 
   the lowered function at the closure heap relation (`ownedCall`: the call of a callee that takes
   owned arguments, such as the compiler's `f._redArg` callees that release an instance argument
   before they apply a closure); a `cases` block as in `scalarIf` that the emitter lowers to a C
-  `switch` is `scalarSwitch`;
+  `switch` is `scalarSwitch`; a Nat arithmetic call `let n := f y₁ … yₙ` whose closed calls keep
+  the state with a result that names no heap address or allocate one big number, followed by a
+  closure application `let z := g x₁ … xₘ` that consumes `n` among its arguments, at any place,
+  held apart from the owned locals until the application consumes it (`natArithApply`), whose
+  call runs hold at every list of further premises under which the calls of the last index `nats`
+  refine;
 * `ClosureOwnedBodyReady.closureCountedRecursive`: its `ClosureCountedRecursive` simulation at
   headroom 0 and the fact `OwnedLocalsReady owned borrowed · true ∧ CountsFit room`, at which an
   owned local may reach closures, which a release frees with their fixed arguments (the closure
@@ -50,7 +56,13 @@ counts of the objects it may free. This module carries the source fact of owned 
   `Runtime.unboxLet_unnamed`, `scalarLiteralLet_unnamed` and `taggedBoxLet_unnamed`), and a
   closure application is `countedClosureApplicationLetRecursive`, whose result state is
   `OwnedLocalsReady.applyClosure_erased` of the consumed locals and erased values
-  (`EvalArgs.perm_erased`), with the room of `ApplicationsKeepRoom`;
+  (`EvalArgs.perm_erased`), with the room of `ApplicationsKeepRoom`; a Nat arithmetic call before
+  an application is `countedCallLetRecursiveWith_of_lowering` at the closure heap relation (its
+  runs at no further premise, where `nats` maps no name, so its calls refine vacuously), whose
+  result keeps the fact and is `State.BigAt` (`OwnedLocalsReady.natLetFact`), and then the
+  application at `OwnedLocalsReady.applyClosure_big`;
+* `CountedClightCallRunAboveTo.mono_good_after`: a call run from a stronger invariant to a weaker
+  final fact;
 * `ClosureOwnedBodyReady.closureCountedRecursiveOn`: that simulation to every result relation of
   its tails, where the owned calls (`ownedCall`, `ownedPapCall`) return to the states of the last
   index `after` of `ClosureOwnedBodyReady` at the code map (by default `True`, which every state
@@ -86,6 +98,34 @@ open CertiLean.EmitC
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
+
+/-- A `CountedClightCallRunAboveTo` from the states of `good` to the states of `after` is one from
+the states of every `stronger` invariant that implies `good` at the source state (`strengthen`)
+to the states of every `weaker` fact that `after` implies at the final source state (`weaken`). -/
+theorem CountedClightCallRunAboveTo.mono_good_after {program : CheckedProgram}
+    {runtime : Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
+    {function : Clight.Function} {resultTyped : Runtime.Value → Prop}
+    {headroom finalHeadroom : Nat} {arguments : List Runtime.Value}
+    {state finalState : Runtime.State} {result : Runtime.Value}
+    {good stronger after weaker : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {above : (Block → Prop) → BlockAllocation → Memory.State → Prop}
+    (strengthen :
+      ∀ allocation memory, stronger allocation state memory → good allocation state memory)
+    (weaken :
+      ∀ allocation memory, after allocation finalState memory → weaker allocation finalState memory)
+    (run :
+      CountedClightCallRunAboveTo above good after program runtime projectionIds function
+        resultTyped headroom finalHeadroom arguments state finalState result) :
+    CountedClightCallRunAboveTo above stronger weaker program runtime projectionIds function
+      resultTyped headroom finalHeadroom arguments state finalState result := by
+  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
+    temporary holds relation counts goodAt valid related casted
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, finalRelation,
+      finalCounts, finalAfter, valueRelated, typed⟩ :=
+    run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
+      temporary holds relation counts (strengthen _ _ goodAt) valid related casted
+  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, finalRelation,
+    finalCounts, weaken _ _ finalAfter, valueRelated, typed⟩
 
 /-- `ApplicationsKeepRoom room applyClosure`: an application of `applyClosure` from a state whose
 counts have room for `room` increments to a state whose counts fit ends in a state whose counts
@@ -149,7 +189,15 @@ object-represented destination, which the emitter lowers to `lean_unsigned_to_na
 literal header and the runtime evaluates to the tagged word `n`, makes `y` an owned local with no
 heap address, as `box` does, when its name is not that of an owned local (`natural`). The last
 index `after` (by default `True`) is the final premise of those call runs at the code map: at the
-closure heap relation, every owned call gives the closure blocks back to the caller.
+closure heap relation, every owned call gives the closure blocks back to the caller. A Nat
+arithmetic call `let n := f y₁ … yₙ` of a function of `targets` (`CallLetTarget`) whose emission
+lowers to the call of that function, as an ordinary or a standard extern call does, not a tail call,
+with no erased argument, whose closed calls keep the state with a result that names no heap address
+or allocate one big number, in front of a closure application `let z := g x₁ … xₘ` as in `apply`
+that consumes `n` among its arguments, in any order of them (`order_perm`), is `natArithApply`:
+its call runs hold at the closure heap relation bundled with every list `extra` of further premises
+(`ClosureHeapAnd code extra`) under which the calls that the last index `nats` maps to C functions
+(by default none) refine at that relation.
 -/
 inductive ClosureOwnedBodyReady
     {moduleName : Name}
@@ -171,17 +219,20 @@ inductive ClosureOwnedBodyReady
     (callee : GeneratedCallee program runtime) (paps : List Name) :
     List FVarId → List FVarId → Nat → Code .impure →
     optParam ((Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop)
-      (fun _ _ _ _ => True) → Prop where
+      (fun _ _ _ _ => True) →
+    optParam (Name → Option Clight.Function) (fun _ => none) → Prop where
   | closure
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {nats : Name → Option Clight.Function}
       {owned borrowed : List FVarId} {room : Nat} {code : Code .impure}
       (ready :
         ClosureBodyReady certified program runtime projectionIds P primitives functions callee
           paps (fun _ => none) code) :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed room code after
+        paps owned borrowed room code after nats
   | increment
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {nats : Name → Option Clight.Function}
       {owned borrowed : List FVarId} {room : Nat}
       {objectId : FVarId}
       {count : Nat}
@@ -194,11 +245,12 @@ inductive ClosureOwnedBodyReady
       (source : objectId ∈ owned ∨ objectId ∈ borrowed)
       (nextReady :
         ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-          callee paps (List.replicate count objectId ++ owned) borrowed room next after) :
+          callee paps (List.replicate count objectId ++ owned) borrowed room next after nats) :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed (room + count) (.inc objectId count check false next) after
+        paps owned borrowed (room + count) (.inc objectId count check false next) after nats
   | projection
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {nats : Name → Option Clight.Function}
       {owned borrowed : List FVarId} {room : Nat}
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -215,11 +267,12 @@ inductive ClosureOwnedBodyReady
       (fresh : ∀ other ∈ owned, other.name ≠ declaration.fvarId.name)
       (nextReady :
         ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-          callee paps owned (declaration.fvarId :: borrowed) room next after) :
+          callee paps owned (declaration.fvarId :: borrowed) room next after nats) :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed room (.let declaration next) after
+        paps owned borrowed room (.let declaration next) after nats
   | decrement
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {nats : Name → Option Clight.Function}
       {owned borrowed : List FVarId} {room : Nat}
       {objectId : FVarId}
       {check : Bool}
@@ -232,11 +285,12 @@ inductive ClosureOwnedBodyReady
       (member : objectId ∈ owned)
       (nextReady :
         ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-          callee paps (owned.erase objectId) [] room next after) :
+          callee paps (owned.erase objectId) [] room next after nats) :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed room (.dec objectId 1 check false none next) after
+        paps owned borrowed room (.dec objectId 1 check false none next) after nats
   | scalarIf
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {nats : Name → Option Clight.Function}
       {owned borrowed : List FVarId} {room : Nat}
       {typeName : Name}
       {resultType : Expr}
@@ -251,21 +305,23 @@ inductive ClosureOwnedBodyReady
       (armsReady :
         ∀ alternative ∈ alternatives,
           ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-            callee paps owned borrowed room alternative.getCode after) :
+            callee paps owned borrowed room alternative.getCode after nats) :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
         paps owned borrowed room (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
-        after
+        after nats
   | widen
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {nats : Name → Option Clight.Function}
       {owned borrowed : List FVarId} {room wider : Nat} {code : Code .impure}
       (fit : room ≤ wider)
       (ready :
         ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-          callee paps owned borrowed room code after) :
+          callee paps owned borrowed room code after nats) :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed wider code after
+        paps owned borrowed wider code after nats
   | decrementKnown
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {nats : Name → Option Clight.Function}
       {owned borrowed : List FVarId} {room : Nat}
       {objectId : FVarId}
       {check : Bool}
@@ -280,11 +336,12 @@ inductive ClosureOwnedBodyReady
       (member : objectId ∈ owned)
       (nextReady :
         ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-          callee paps (owned.erase objectId) [] room next after) :
+          callee paps (owned.erase objectId) [] room next after nats) :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed room (.dec objectId 1 check false (some objects) next) after
+        paps owned borrowed room (.dec objectId 1 check false (some objects) next) after nats
   | ownedCall
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {nats : Name → Option Clight.Function}
       {owned borrowed : List FVarId} {room : Nat}
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -318,11 +375,13 @@ inductive ClosureOwnedBodyReady
                 evaluatedState result)
       (nextReady :
         CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
-          counted [] next) :
+          counted [] next)
+      (leaf : ClosureLeafReady primitives next) :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed room (.let declaration next) after
+        paps owned borrowed room (.let declaration next) after nats
   | scalarSwitch
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {nats : Name → Option Clight.Function}
       {owned borrowed : List FVarId} {room : Nat}
       {typeName : Name}
       {resultType : Expr}
@@ -337,13 +396,14 @@ inductive ClosureOwnedBodyReady
       (armsReady :
         ∀ alternative ∈ alternatives,
           ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-            callee paps owned borrowed room alternative.getCode after) :
+            callee paps owned borrowed room alternative.getCode after nats) :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
         paps owned borrowed room (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
-        after
+        after nats
 
   | unbox
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {nats : Name → Option Clight.Function}
       {owned borrowed : List FVarId} {room : Nat}
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -361,11 +421,12 @@ inductive ClosureOwnedBodyReady
       (fresh : ∀ other ∈ owned, other.name ≠ declaration.fvarId.name)
       (nextReady :
         ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-          callee paps owned borrowed room next after) :
+          callee paps owned borrowed room next after nats) :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed room (.let declaration next) after
+        paps owned borrowed room (.let declaration next) after nats
   | scalarLiteral
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {nats : Name → Option Clight.Function}
       {owned borrowed : List FVarId} {room : Nat}
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -376,11 +437,12 @@ inductive ClosureOwnedBodyReady
       (fresh : ∀ other ∈ owned, other.name ≠ declaration.fvarId.name)
       (nextReady :
         ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-          callee paps owned borrowed room next after) :
+          callee paps owned borrowed room next after nats) :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed room (.let declaration next) after
+        paps owned borrowed room (.let declaration next) after nats
   | box
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {nats : Name → Option Clight.Function}
       {owned borrowed : List FVarId} {room : Nat}
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -398,11 +460,12 @@ inductive ClosureOwnedBodyReady
       (fresh : ∀ other ∈ owned, other.name ≠ declaration.fvarId.name)
       (nextReady :
         ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-          callee paps (declaration.fvarId :: owned) borrowed room next after) :
+          callee paps (declaration.fvarId :: owned) borrowed room next after nats) :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed room (.let declaration next) after
+        paps owned borrowed room (.let declaration next) after nats
   | apply
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {nats : Name → Option Clight.Function}
       {owned borrowed : List FVarId} {room : Nat}
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -432,11 +495,12 @@ inductive ClosureOwnedBodyReady
       (rooms : ApplicationsKeepRoom room primitives.applyClosure)
       (nextReady :
         ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-          callee paps (declaration.fvarId :: rest) [] room next after) :
+          callee paps (declaration.fvarId :: rest) [] room next after nats) :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed room (.let declaration next) after
+        paps owned borrowed room (.let declaration next) after nats
   | ownedPapCall
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {nats : Name → Option Clight.Function}
       {owned borrowed : List FVarId} {room : Nat}
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -476,11 +540,13 @@ inductive ClosureOwnedBodyReady
                 evaluatedState result)
       (nextReady :
         CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
-          counted [] next) :
+          counted [] next)
+      (leaf : ClosureLeafReady primitives next) :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed room (.let declaration next) after
+        paps owned borrowed room (.let declaration next) after nats
   | natural
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {nats : Name → Option Clight.Function}
       {owned borrowed : List FVarId} {room : Nat}
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -495,9 +561,112 @@ inductive ClosureOwnedBodyReady
       (fresh : ∀ other ∈ owned, other.name ≠ declaration.fvarId.name)
       (nextReady :
         ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-          callee paps (declaration.fvarId :: owned) borrowed room next after) :
+          callee paps (declaration.fvarId :: owned) borrowed room next after nats) :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed room (.let declaration next) after
+        paps owned borrowed room (.let declaration next) after nats
+  | natArithApply
+      {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {nats : Name → Option Clight.Function}
+      {owned borrowed : List FVarId} {room : Nat}
+      {declaration application : LetDecl .impure}
+      {next : Code .impure}
+      {targets : Name → Option Clight.Function}
+      {closure : FVarId}
+      {arguments : Array (Arg .impure)}
+      {arity : ClosureApplicationHeaderClight.FixedArity}
+      {consumed rest : List FVarId}
+      {order : List FVarId}
+      (call :
+        CallLetTarget program callee.directContext callee.lowered.function targets declaration)
+      (lowering :
+        ∀ {loweringState argumentState : ToClight.State}
+          (destination :
+            LetLocal callee.directContext LP64ClightContext.context loweringState declaration)
+          {surfaceArguments : List Surface.Expr} {setup : List Clight.Statement}
+          {clightArguments : List Clight.Expr},
+          call.arguments.toList.mapM (Direct.emitArg callee.directContext) = .ok surfaceArguments →
+          surfaceArguments.length = call.function.parameters.length →
+          (ToClight.lowerExprList LP64ClightContext.context surfaceArguments).run loweringState =
+            .ok ((setup, clightArguments), argumentState) →
+          ∀ fresh :
+            ToClight.FreshTemporaryCertificate LP64ClightContext.context argumentState
+              call.function.returnType,
+            ∃ surfaceFunction surfaceResult,
+              Direct.emitLet callee.directContext declaration =
+                  .ok [projectionSurfaceStatement destination surfaceFunction
+                    surfaceArguments surfaceResult] ∧
+                (ToClight.lowerStatement LP64ClightContext.context
+                    (projectionSurfaceStatement destination surfaceFunction
+                      surfaceArguments surfaceResult)).run loweringState =
+                  .ok
+                    (.sequence
+                      (.sequence (Clight.Statement.makeSeq setup)
+                        (.call (some fresh.identifier)
+                          (.variable call.identifier
+                            (ClightSemantics.functionType call.function))
+                          clightArguments))
+                      (.assign (ToClight.localExpr destination.generatedLocal.binding)
+                        (.tempVariable fresh.identifier call.function.returnType)),
+                      fresh.finalState))
+      (notTail :
+        Direct.isTailCall callee.directContext (.let declaration (.let application next)) = false)
+      (variables : ∀ argument ∈ call.arguments.toList, argument ≠ .erased)
+      (grows :
+        ∀ {values : List Runtime.Value} {sourceState evaluatedState : Runtime.State}
+          {result : Runtime.Value},
+          Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+              Source.Model.leave call.name values sourceState evaluatedState result →
+            (evaluatedState = sourceState ∧ ∀ address, result ≠ .heap address) ∨
+              ∃ n, (evaluatedState, result) =
+                sourceState.allocate (CertiLean.Runtime.HeapObject.initialMPZ n))
+      (runs :
+        ∀ {code : Name → Value}
+          {extra : List (BlockAllocation → Runtime.State → Memory.State → Prop)},
+          CallsRefineAt (WithCounts 0 (ClosureHeapAnd code extra)) program runtime projectionIds
+            P nats primitives.call →
+          ∀ {sourceState evaluatedState : Runtime.State} {values : List Runtime.Value}
+            {result : Runtime.Value},
+            CertiLean.Runtime.OwnedLocalsReady owned borrowed sourceState true →
+            CountsFit room sourceState →
+            SourceStateTyped callee.directContext sourceState →
+            EvalArgs (Runtime.model primitives) sourceState call.arguments.toList values →
+            Source.closedCall (rt := Runtime.model primitives) P primitives.call
+              Source.Model.enter Source.Model.leave call.name values sourceState evaluatedState
+              result →
+            (∀ fvarId, evaluatedState.read fvarId = sourceState.read fvarId) ∧
+              CountedClightCallRunAboveTo (fun _ _ _ => True) (ClosureHeapAnd code extra)
+                (ClosureHeapAnd code extra) program runtime projectionIds call.function
+                (fun value => GeneratedValueType value declaration.type) 0 0 values sourceState
+                evaluatedState result)
+      (freshOwned : ∀ other ∈ owned, other.name ≠ declaration.fvarId.name)
+      (freshBorrowed : ∀ other ∈ borrowed, other.name ≠ declaration.fvarId.name)
+      (roomFits : 1 + room < 2 ^ 31)
+      (header :
+        ClosureApplicationHeaderClight.FixedHeaderBoundaryCertificate LP64ClightContext.context
+          runtimeHeader arity)
+      (value_eq : application.value = .fvar closure arguments)
+      (size_eq : arguments.size = arity.value)
+      (objectType : Direct.ofImpureType application.type = .ok Surface.CType.leanObjectPointer)
+      (bounded : arguments.size ≤ callee.directContext.closureMaxArgs)
+      (argumentTypes :
+        CallArgumentTypes callee.directContext (.fvar closure :: arguments.toList)
+          (List.replicate (arity.value + 1)
+            (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)))
+      (erasedBox :
+        Arg.erased ∈ arguments.toList →
+          Nonempty
+            (Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader))
+      (order_perm : order.Perm (consumed ++ [declaration.fvarId]))
+      (arguments_eq : arguments.toList.filter (· != .erased) = order.map .fvar)
+      (perm : owned.Perm (closure :: consumed ++ rest))
+      (fresh : ∀ other ∈ rest, other.name ≠ application.fvarId.name)
+      (keeps : CertiLean.Runtime.ApplicationsKeepReadyBig primitives.applyClosure)
+      (rooms : ApplicationsKeepRoom room primitives.applyClosure)
+      (nextReady :
+        ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
+          callee paps (application.fvarId :: rest) [] room next after nats) :
+      ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
+        paps owned borrowed room (.let declaration (.let application next)) after nats
 
 /-- The arguments of the parameters that `keep` selects, in order: the values that
 `bindParams params arguments` binds to the parameters `params.filter keep`, and the arguments
@@ -616,6 +785,67 @@ theorem _root_.CertiLean.Runtime.OwnedLocalsReady.argumentsReady {closures : Boo
 
 namespace ClosureOwnedBodyReady
 
+/-- A body certified at the Nat call map that maps no name is certified at every Nat call map
+`nats`: only the call runs of `natArithApply` read the map, and they take the refinement of its
+calls, which holds at the map that maps no name (`CallsRefineAt` there asks nothing). -/
+theorem anyNats (nats : Name → Option Clight.Function)
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+    {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
+    {callee : GeneratedCallee program runtime} {paps : List Name}
+    {owned borrowed : List FVarId} {room : Nat} {body : Code .impure}
+    {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+    (ready :
+      ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
+        paps owned borrowed room body after) :
+    ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
+      paps owned borrowed room body after nats := by
+  generalize none_eq : (fun _ => none : Name → Option Clight.Function) = source at ready
+  induction ready
+  case natArithApply _ _ owned borrowed room declaration application next targets closure arguments
+      arity consumed rest order call lowering notTail variables grows runs freshOwned freshBorrowed
+      roomFits header value_eq size_eq objectType bounded argumentTypes erasedBox order_perm
+      arguments_eq perm fresh keeps rooms _ nextRecursive =>
+    subst none_eq
+    exact .natArithApply call lowering notTail variables grows
+      (fun _ => runs fun _ _ _ _ _ _ _ mapped => nomatch mapped) freshOwned freshBorrowed
+      roomFits header value_eq size_eq objectType bounded argumentTypes erasedBox order_perm
+      arguments_eq perm fresh keeps rooms (nextRecursive rfl)
+  all_goals solve
+    | (apply ClosureOwnedBodyReady.closure <;> assumption)
+    | (apply ClosureOwnedBodyReady.increment <;>
+        first | assumption | (apply_assumption <;> assumption))
+    | (apply ClosureOwnedBodyReady.projection <;>
+        first | assumption | (apply_assumption <;> assumption))
+    | (apply ClosureOwnedBodyReady.decrement <;>
+        first | assumption | (apply_assumption <;> assumption))
+    | (apply ClosureOwnedBodyReady.scalarIf <;>
+        first | assumption | (intros; apply_assumption <;> first | assumption | simp_all))
+    | (apply ClosureOwnedBodyReady.widen <;>
+        first | assumption | (apply_assumption <;> assumption))
+    | (apply ClosureOwnedBodyReady.decrementKnown <;>
+        first | assumption | (apply_assumption <;> assumption))
+    | (apply ClosureOwnedBodyReady.ownedCall <;> assumption)
+    | (apply ClosureOwnedBodyReady.scalarSwitch <;>
+        first | assumption | (intros; apply_assumption <;> first | assumption | simp_all))
+    | (apply ClosureOwnedBodyReady.unbox <;>
+        first | assumption | (apply_assumption <;> assumption))
+    | (apply ClosureOwnedBodyReady.scalarLiteral <;>
+        first | assumption | (apply_assumption <;> assumption))
+    | (apply ClosureOwnedBodyReady.box <;>
+        first | assumption | (apply_assumption <;> assumption))
+    | (apply ClosureOwnedBodyReady.apply <;>
+        first | assumption | (apply_assumption <;> assumption))
+    | (apply ClosureOwnedBodyReady.ownedPapCall <;> assumption)
+    | (apply ClosureOwnedBodyReady.natural <;>
+        first | assumption | (apply_assumption <;> assumption))
+
 section
 
 variable {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -646,6 +876,621 @@ include checkedProgramInput closed refined entries applications resultsObjects
 
 omit refined entries in
 /--
+**The simulation of a body that releases owned locals before it applies closures, at further
+entry premises, to every result relation of its tails.**
+
+`closureCountedRecursiveOn` at every list `extra` of further entry premises: under the same
+premises, with the source applications refined at `extra` (`applicationsWith`), every member of
+`extra` kept by the step classes of the body (`preserves`, `decrements`, `releases`, `erases`,
+`frees`, `increments`, `letAssigns`) and the calls of the Nat operations `nats` refined at the
+counts and `ClosureHeapAnd code extra` (`natCalls`), every body certified by
+`ClosureOwnedBodyReady … paps owned borrowed room body after nats` whose returns have the
+representation of `returnType` has a `ClosureCountedRecursiveWith` simulation at `extra`, with the
+leaves (`leaf`) and the bodies after an owned call (`callTail`) as in
+`closureCountedRecursiveOn`. The steps are the closure steps at further entry premises
+(`ClosureCountedRecursiveWith.incZero`, `.decCall`, `.decKnownCall`, `.projectionLet`,
+`.closureApplicationLet`, `LocatedEntryRelation.closureNaturalLetRecursiveWith`,
+`.closureScalarLiteralLetRecursiveWith`, `.closureTaggedBoxLetRecursiveWith`,
+`.closureUnboxLetRecursiveWith`); the leaves and the owned calls hold at `[]` and are weakened
+(`LocatedRecursiveWith.append_entryPremises`); a Nat operation in front of an application runs
+as `natCalls` gives, and the members of `extra` cross the store of its result (`letAssigns`). It
+holds for every program, primitives with calls `R`, closure code and list `extra` with these laws.
+-/
+theorem closureCountedRecursiveOnWith
+    {callee : GeneratedCallee program runtime}
+    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
+    {paps : List Name}
+    (codePointers :
+      ∀ {f : Name}, f ∈ paps → ∀ {info : Direct.FunctionInfo}
+        (source :
+          PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
+        block, (clightModel program runtime).findSymbol source.identifier = some block →
+          code f = .pointer block Offset.zero)
+    {owned borrowed : List FVarId}
+    {room : Nat}
+    {body : Code .impure}
+    {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+    (afterKeeps : TieKeeps projectionIds (after code))
+    {returnType : Expr}
+    {functionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {result : Runtime.Value}
+    {bodyState : Runtime.State}
+    {relation :
+      ClightSemantics.Continuation (clightModel program runtime) →
+        ExecResult (Runtime.model { primitives with call := R }) →
+          ClightSemantics.State (clightModel program runtime) → Prop}
+    {extra : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
+    (applicationsWith :
+      CountedApplicationsRefineWith runtime projectionIds code primitives.applyClosure 0 extra)
+    (preserves : ∀ premise ∈ extra, KeepsPreserveTarget premise)
+    (decrements : ∀ premise ∈ extra, KeepsDecrement premise)
+    (releases : ∀ premise ∈ extra, KeepsRelease premise)
+    (erases : ∀ premise ∈ extra, KeepsErase premise)
+    (frees : ∀ premise ∈ extra, KeepsFree premise)
+    (increments : ∀ premise ∈ extra, KeepsIncrementZero premise)
+    (letAssigns : ∀ premise ∈ extra, KeepsLetAssign premise)
+    {nats : Name → Option Clight.Function}
+    (natCalls :
+      CallsRefineAt (WithCounts 0 (ClosureHeapAnd code extra)) program runtime projectionIds P
+        nats primitives.call)
+    (leaf :
+      ∀ {body : Code .impure}
+        {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)},
+        ClosureBodyReady certified program runtime projectionIds P primitives functions callee
+            paps (fun _ => none) body →
+          ReturnTypeReadiness.CodeReady callee.directContext returnType body →
+          ClosureCountedRecursive program runtime { primitives with call := R } projectionIds
+            callee.directContext callee.lowered functionContinuation executionContinuation
+            targetLocals rootAllocation reserved rootMemory sourceJoins
+            (.returned result bodyState)
+            (FramedResultRelation reserved rootMemory returnType
+              (relation executionContinuation.callContinuation))
+            code 0 (fun _ => True) body)
+    (callTail :
+      ∀ {counted : Bool} {next : Code .impure}
+        {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)},
+        ClosureLeafReady primitives next →
+        CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
+            counted [] next →
+          ReturnTypeReadiness.CodeReady callee.directContext returnType next →
+          LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+            { primitives with call := R } projectionIds callee.directContext callee.lowered
+            functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+            (.returned result bodyState)
+            (FramedResultRelation reserved rootMemory returnType
+              (relation executionContinuation.callContinuation))
+            next (entryPremises := [CountsReady 0, fun _ _ _ => True, after code]))
+    (ready :
+      ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
+        paps owned borrowed room body after nats)
+    (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType body)
+    {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)} :
+    ClosureCountedRecursiveWith program runtime { primitives with call := R } projectionIds
+      callee.directContext callee.lowered functionContinuation executionContinuation targetLocals
+      rootAllocation reserved rootMemory sourceJoins (.returned result bodyState)
+      (FramedResultRelation reserved rootMemory returnType
+        (relation executionContinuation.callContinuation))
+      code 0
+      (fun source =>
+        CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
+      extra body := by
+  have directContext_eq :
+      callee.directContext = {
+        resolved.context runtimeBoundary with
+        currentFunction := callee.declaration.name
+        currentParameters := callee.declaration.params
+      } := by
+    rw [callee.context_eq, baseContext_eq]
+  have compatibility :
+      NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context :=
+    programNatLiteralTargetCompatibilityAtDeclaration certified directContext_eq rfl
+  have directTarget : callee.directContext.target = Surface.TargetModel.lp64 := by
+    rw [callee.context_eq, baseContext_eq]
+    exact certified.clight.source.envelope.functionSection.directTarget_eq
+  induction ready generalizing executionContinuation with
+  | closure ready =>
+      refine LocatedRecursiveWith.append_entryPremises (entryPremises := [_, _, _]) extra ?_
+      intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
+        allocation targetMemory sourceState located counts _ closures
+      exact
+        leaf ready returnsReady reservedValid rootAvoids rootBelow localsUnreserved located counts
+          trivial closures
+  | @increment _ _ owned borrowed room objectId count check next includes header small source _
+      nextRecursive =>
+      exact
+        ClosureCountedRecursiveWith.incZero (certified := certified)
+          (primitives := { primitives with call := R }) includes checkedProgramInput header
+          directTarget callee.functionNames
+          (fact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
+              CountsFit (room + count) source)
+          (nextFact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady (List.replicate count objectId ++ owned) borrowed
+              source true ∧ CountsFit room source)
+          small
+          (fun holds read step =>
+            ⟨holds.1.increment source read
+                (fun address object _ _ lookup counted => by
+                  have fits := holds.2.mono (Nat.le_add_left count room) address object lookup
+                  rw [counted] at fits
+                  exact fits)
+                step,
+              holds.2.increment step⟩)
+          increments
+          (nextRecursive afterKeeps natCalls callTail returnsReady.increment_next)
+  | @projection _ _ owned borrowed room declaration next index objectId projectionIds_eq certificate
+      composites_eq valueShape objectType source fresh _ nextRecursive =>
+      subst projectionIds_eq
+      exact
+        ClosureCountedRecursiveWith.projectionLet certificate composites_eq
+          callee.functionNames compatibility valueShape objectType
+          (fun holds read projection =>
+            ⟨holds.1.projection source read projection fresh, holds.2.write _ _⟩)
+          letAssigns
+          (nextRecursive afterKeeps natCalls callTail returnsReady.letDecl_next)
+  | @decrement _ _ owned borrowed room objectId check next decrementRefinement header includes
+      member _ nextRecursive =>
+      exact
+        ClosureCountedRecursiveWith.decCall (certified := certified)
+          (primitives := { primitives with call := R }) includes
+          ⟨decrementRefinement.decrement, decrementRefinement.delete⟩ checkedProgramInput header
+          callee.functionNames
+          (fact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
+              CountsFit room source)
+          (nextFact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady (owned.erase objectId) [] source true ∧
+              CountsFit room source)
+          (fun holds => DecrementReady.of_ownedLocalsReady holds.1 member)
+          (fun holds read decrement => by
+            have heading := holds.1.perm (List.perm_cons_erase member)
+            refine ⟨?_, holds.2.decrement decrement⟩
+            cases decrement with
+            | taggedChecked payload =>
+                exact heading.release read (.tail (.tagged payload [] _) (.refl [] _))
+            | genericHeap _ release => exact heading.release read release)
+          decrements releases preserves
+          (nextRecursive afterKeeps natCalls callTail returnsReady.decrement_next)
+  | scalarIf discriminantType route armsJoins _ armsRecursive =>
+      intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
+        allocation targetMemory sourceState located
+      refine withEntryPremises_iff.mpr fun held sourceTyped rootExtension rootFrame execution => ?_
+      obtain ⟨_, _, _, shape⟩ := OptimizedIfAlternatives.of_route route
+      exact
+        LocatedEntryRelation.scalarIfSimulation shape compatibility discriminantType armsJoins
+          located sourceTyped execution fun alternative member _ armLocated armExecution =>
+            withEntryPremises_iff.mp
+              (armsRecursive alternative member afterKeeps natCalls callTail
+                (returnsReady.alternative member) reservedValid rootAvoids rootBelow
+                localsUnreserved armLocated)
+              held sourceTyped rootExtension rootFrame armExecution
+  | widen fit _ nextRecursive =>
+      intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
+        allocation targetMemory sourceState located counts holds
+      exact
+        nextRecursive afterKeeps natCalls callTail returnsReady reservedValid rootAvoids rootBelow
+          localsUnreserved located
+          counts ⟨holds.1, holds.2.mono fit⟩
+  | @decrementKnown _ _ owned borrowed room objectId check objects next decrementRefinement header
+      includes fit member _ nextRecursive =>
+      exact
+        ClosureCountedRecursiveWith.decKnownCall (certified := certified)
+          (primitives := { primitives with call := R }) includes
+          ⟨decrementRefinement.decrement, decrementRefinement.delete⟩ checkedProgramInput header
+          directTarget callee.functionNames
+          (fact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
+              CountsFit room source)
+          (nextFact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady (owned.erase objectId) [] source true ∧
+              CountsFit room source)
+          fit (fun holds read => holds.1.1.releaseReady member read)
+          (fun holds read decrement => by
+            obtain ⟨rest, release⟩ :=
+              decrement.exists_release_of_known
+                (fun _ equal => holds.1.1.releaseReady member (by rw [← equal]; exact read))
+                holds.1.2.1
+            exact
+              ⟨(holds.1.perm (List.perm_cons_erase member)).release read release,
+                holds.2.release release⟩)
+          decrements releases erases frees preserves
+          (nextRecursive afterKeeps natCalls callTail returnsReady.decrement_next)
+  | @ownedCall after _ owned borrowed room declaration next counted targets call notTail variables
+      runs nextReady leaf =>
+      refine LocatedRecursiveWith.append_entryPremises (entryPremises := [_, _, _]) extra ?_
+      exact
+        LocatedEntryRelation.countedCallLetRecursiveWith_of_lowering
+          (primitives := { primitives with call := R })
+          (fact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
+          (nextFact := fun _ => True)
+          (extra := fun allocation sourceState targetMemory =>
+            EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap targetMemory)
+          (nextExtra := after code) (above := fun _ _ _ => True)
+          (EmbeddedClosureHeapRelation.keepsPreserveTarget code)
+          (by
+            intro _ _ _ _ _ _ _ outcome kept
+            exact afterKeeps.write kept outcome.finalRelation outcome.destinationLookup
+              outcome.assignment) (fun _ _ => trivial) call.toCallLetTarget notTail
+          (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
+            variables)
+          (by
+            intro _ _ destination _ _ _ argumentsEmission argumentsLength argumentsLowering fresh
+            exact ⟨_, _, call.lowering_setup destination argumentsEmission argumentsLength
+              argumentsLowering fresh⟩)
+          (fun holds sourceTyped evaluation called =>
+            (runs applications resultsObjects holds.1 holds.2 sourceTyped
+              (Source.evalArgs_withCall (rt := Runtime.model { primitives with call := R })
+                (c := primitives.call) evaluation)
+              (closed _ _ _ _ _ called)))
+          (fun _ _ _ => trivial)
+          (callTail leaf nextReady returnsReady.letDecl_next)
+  | scalarSwitch discriminantType route armsJoins _ armsRecursive =>
+      intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
+        allocation targetMemory sourceState located
+      refine withEntryPremises_iff.mpr fun held sourceTyped rootExtension rootFrame execution => ?_
+      exact
+        LocatedEntryRelation.scalarSwitchSimulation located route discriminantType rfl sourceTyped
+          execution fun {_ armContinuation armTail _ _} selection armJoins armLocated armExecution
+            armReturn => by
+          obtain ⟨alternative, member, rfl⟩ := selectAlt?_mem selection
+          obtain ⟨surfaceJoins, initialState, _, emission, lowering⟩ := armJoins
+          cases Except.ok.inj (emission.symm.trans (armsJoins alternative member))
+          rw [ToClight.lowerStatements] at lowering
+          cases congrArg Prod.fst
+            (Except.ok.inj (show Except.ok ([], initialState) = _ from lowering))
+          rw [← armReturn]
+          exact
+            withEntryPremises_iff.mp
+              (armsRecursive alternative member afterKeeps natCalls callTail
+                (returnsReady.alternative member) reservedValid rootAvoids rootBelow
+                localsUnreserved armLocated)
+              held sourceTyped rootExtension rootFrame armExecution
+  | @unbox _ _ owned borrowed room declaration next valueId type surface destinationClightType
+      projectionIds_eq certificate boxingRefinement scalar valueShape declarationType fresh _
+      nextRecursive =>
+      subst projectionIds_eq
+      exact
+        LocatedEntryRelation.closureUnboxLetRecursiveWith
+          (primitives := { primitives with call := R })
+          certificate callee.functionNames ⟨boxingRefinement.box, boxingRefinement.unbox⟩ scalar
+          valueShape declarationType
+          (fact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
+          (nextFact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
+          (fun holds step => by
+            rw [valueShape] at step
+            exact ⟨holds.1.write fresh
+                (CertiLean.Runtime.unboxLet_unnamed
+                  (primitives := { primitives with call := R })
+                  ⟨boxingRefinement.box, boxingRefinement.unbox⟩ step).2,
+              holds.2.write _ _⟩)
+          letAssigns (nextRecursive afterKeeps natCalls callTail returnsReady.letDecl_next)
+  | @scalarLiteral _ _ owned borrowed room declaration next literal literalRefinement valueShape
+      scalarLiteral fresh _ nextRecursive =>
+      exact
+        LocatedEntryRelation.closureScalarLiteralLetRecursiveWith (certified := certified)
+          (primitives := { primitives with call := R })
+          (functionDeclaration := callee.declaration) ⟨directContext_eq⟩ literalRefinement
+          valueShape scalarLiteral
+          (fact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
+          (nextFact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
+          (fun holds step => by
+            rw [valueShape] at step
+            obtain ⟨same, unnamed⟩ :=
+              CertiLean.Runtime.scalarLiteralLet_unnamed
+                (primitives := { primitives with call := R }) literalRefinement scalarLiteral step
+            subst same
+            exact ⟨holds.1.write fresh unnamed, holds.2.write _ _⟩)
+          letAssigns (nextRecursive afterKeeps natCalls callTail returnsReady.letDecl_next)
+  | @box _ _ owned borrowed room declaration next sourceType valueId includes scalarBoxHeader
+      boxingRefinement littleEndian valueShape tagged fresh _ nextRecursive =>
+      exact
+        LocatedEntryRelation.closureTaggedBoxLetRecursiveWith (certified := certified)
+          (primitives := { primitives with call := R }) includes scalarBoxHeader
+          checkedProgramInput callee.functionNames
+          ⟨boxingRefinement.box, boxingRefinement.unbox⟩ littleEndian valueShape tagged
+          (by decide)
+          (fact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
+          (nextFact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady (declaration.fvarId :: owned) borrowed source
+              true ∧ CountsFit room source)
+          (fun holds step => by
+            rw [valueShape] at step
+            obtain ⟨same, unnamed⟩ :=
+              CertiLean.Runtime.taggedBoxLet_unnamed
+                (primitives := { primitives with call := R })
+                ⟨boxingRefinement.box, boxingRefinement.unbox⟩ tagged step
+            subst same
+            exact ⟨(holds.1.write fresh unnamed).cons_unnamed
+                (CertiLean.Runtime.State.read_write_self _ _ _) unnamed,
+              holds.2.write _ _⟩)
+          letAssigns (nextRecursive afterKeeps natCalls callTail returnsReady.letDecl_next)
+  | @apply _ _ owned borrowed room declaration next closure arguments arity consumed rest header
+      value_eq size_eq objectType bounded argumentTypes erasedBox arguments_eq perm fresh keeps
+      rooms _ nextRecursive =>
+      intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
+        allocation targetMemory sourceState located
+      have functionAllocation := located.entry.invariant.localEntry.functionAllocation
+      have argumentsSetup :
+          CallArgumentsSetups { primitives with call := R } program runtime projectionIds
+            callee.directContext targetLocals (.fvar closure :: arguments.toList)
+            (List.replicate (arity.value + 1)
+              (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)) := by
+        by_cases erased : Arg.erased ∈ arguments.toList
+        · obtain ⟨boxHeader⟩ := erasedBox erased
+          exact AllocationRemainingFVarReads.callArgumentsSetups boxHeader compatibility
+            (fun temps memory =>
+              Clight1.BoxCallExecution.resolvedTarget (temps := temps)
+                certified boxHeader
+                (checkedProgramInput ▸ Laws.globalEnvironment program runtime memory)
+                (Laws.functionClassification program runtime)
+                (functionAllocation.elim (·.localAbsent
+                  (callee.functionNames.runtimeIdentifierAbsent Clight1.BoxHeader.boxName
+                    boxHeader.boxIdentifier BoxFunctionNames.boxGeneratedNameSeparation
+                    boxHeader.runtime.initialization.boxIdentifier_eq))))
+            argumentTypes
+        · refine AllocationRemainingFVarReads.callArgumentsSetups_of_variables argumentTypes ?_
+          intro argument member same
+          subst same
+          rcases List.mem_cons.mp member with head | tail
+          · cases head
+          · exact erased tail
+      exact
+        ClosureCountedRecursiveWith.closureApplicationLet header value_eq size_eq
+          objectType (by cases next <;> simp [Direct.isTailCall, value_eq])
+          (fun temps memory =>
+            Closure.applicationTarget_of_function_entry certified program checkedProgramInput
+              runtime arity header (temps := temps) (memory := memory) functionAllocation
+              (callee.functionNames.runtimeIdentifierAbsent _ header.identifier
+                (ClosureApplicationFunctionNames.fixedGeneratedNameSeparation _ arity)
+                header.identifier_eq))
+          argumentsSetup bounded argumentTypes applicationsWith resultsObjects
+          (fact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
+          (nextFact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady (declaration.fvarId :: rest) [] source true ∧
+              (CountsFit 0 source → CountsFit room source))
+          (fun holds _ step => by
+            rw [value_eq] at step
+            obtain ⟨closureValue, values, read, evaluation, applied⟩ := step.closureApply_inv
+            obtain ⟨_, reads, erased⟩ := evaluation.perm_erased arguments_eq
+            exact ⟨CertiLean.Runtime.OwnedLocalsReady.applyClosure_erased keeps holds.1 perm read
+              reads erased applied (applicationsWith _ _ _ _ _ applied).1 fresh,
+              fun fits => (rooms applied holds.2 (fits.of_heap_eq rfl)).write _ _⟩)
+          preserves letAssigns
+          (by
+            intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
+              allocation targetMemory sourceState located counts holds
+            exact
+              nextRecursive afterKeeps natCalls callTail returnsReady.letDecl_next reservedValid
+                rootAvoids rootBelow
+                localsUnreserved located counts
+                ⟨holds.1, holds.2 (CountsFit.of_countsReady counts)⟩)
+          reservedValid rootAvoids rootBelow localsUnreserved located
+  | @ownedPapCall after _ owned borrowed room declaration next counted targets call notTail
+      variables runs nextReady leaf =>
+      refine LocatedRecursiveWith.append_entryPremises (entryPremises := [_, _, _]) extra ?_
+      exact
+        LocatedEntryRelation.countedCallLetRecursiveWith_of_lowering
+          (primitives := { primitives with call := R })
+          (fact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
+          (nextFact := fun _ => True)
+          (extra := fun allocation sourceState targetMemory =>
+            EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap targetMemory)
+          (nextExtra := after code) (above := fun _ _ _ => True)
+          (EmbeddedClosureHeapRelation.keepsPreserveTarget code)
+          (by
+            intro _ _ _ _ _ _ _ outcome kept
+            exact afterKeeps.write kept outcome.finalRelation outcome.destinationLookup
+              outcome.assignment) (fun _ _ => trivial) call.toCallLetTarget notTail
+          (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
+            variables)
+          (by
+            intro _ _ destination _ _ _ argumentsEmission argumentsLength argumentsLowering fresh
+            exact ⟨_, _, call.lowering_setup destination argumentsEmission argumentsLength
+              argumentsLowering fresh⟩)
+          (fun holds sourceTyped evaluation called =>
+            (runs applications resultsObjects codePointers holds.1 holds.2 sourceTyped
+              (Source.evalArgs_withCall (rt := Runtime.model { primitives with call := R })
+                (c := primitives.call) evaluation)
+              (closed _ _ _ _ _ called)))
+          (fun _ _ _ => trivial)
+          (callTail leaf nextReady returnsReady.letDecl_next)
+  | @natural _ _ owned borrowed room declaration next literal literalHeader literalRefinement
+      valueShape range objectType fresh _ nextRecursive =>
+      exact
+        LocatedEntryRelation.closureNaturalLetRecursiveWith (certified := certified)
+          (primitives := { primitives with call := R })
+          (functionDeclaration := callee.declaration)
+          ⟨checkedProgramInput, directContext_eq, callee.functionNames⟩ literalHeader
+          literalRefinement valueShape range objectType
+          (fact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
+          (nextFact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady (declaration.fvarId :: owned) borrowed source
+              true ∧ CountsFit room source)
+          (fun holds step => by
+            rw [valueShape] at step
+            obtain ⟨same, unnamed⟩ :=
+              CertiLean.Runtime.naturalLiteralLet_unnamed
+                (primitives := { primitives with call := R }) literalRefinement range step
+            subst same
+            exact ⟨(holds.1.write fresh unnamed).cons_unnamed
+                (CertiLean.Runtime.State.read_write_self _ _ _) unnamed,
+              holds.2.write _ _⟩)
+          letAssigns (nextRecursive afterKeeps natCalls callTail returnsReady.letDecl_next)
+  | @natArithApply _ _ owned borrowed room declaration application next targets closure arguments
+      arity consumed rest order call lowering notTail variables grows runs freshOwned freshBorrowed
+      roomFits header value_eq size_eq objectType bounded argumentTypes erasedBox order_perm
+      arguments_eq perm fresh keeps rooms _ nextRecursive =>
+      refine ClosureCountedRecursiveWith.iff_bundled.mpr
+        (LocatedEntryRelation.countedCallLetRecursiveWith_of_lowering
+          (primitives := { primitives with call := R }) (headroom := 0) (nextHeadroom := 0)
+          (fact := fun source =>
+            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
+          (nextFact := fun source =>
+            (CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
+                CountsFit room source) ∧
+              ∀ address, source.read declaration.fvarId = some (.heap address) →
+                source.BigAt address)
+          (extra := ClosureHeapAnd code extra)
+          (nextExtra := fun allocation sourceState targetMemory =>
+            AllocationStateRelation projectionIds (LocalBlock targetLocals) allocation sourceState
+                targetMemory ∧
+              ClosureHeapAnd code extra allocation sourceState targetMemory)
+          (above := fun blocks _ _ => ∀ block, LocalBlock targetLocals block → blocks block)
+          (ClosureHeapAnd.keepsPreserveTarget code preserves) ?store
+          (fun _ _ _ inFrame => .inl inFrame) call notTail
+          (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
+            variables)
+          lowering ?calls ?transport
+          (LocatedRecursiveWith.of_entryPremises_imp ?drop
+            ((ClosureCountedRecursiveWith.iff_bundled (headroom := 0) (code := code)
+                (extra := extra)
+                (fact := fun source =>
+                  (CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
+                      CountsFit room source) ∧
+                    ∀ address, source.read declaration.fvarId = some (.heap address) →
+                      source.BigAt address)).mp
+              ?application)))
+      case store =>
+        intro _ _ _ _ _ _ _ outcome kept
+        refine ⟨outcome.finalRelation.runtime, ?_, fun premise member =>
+          letAssigns premise member kept.1 outcome.finalRelation.runtime
+            (CertiLean.Runtime.State.write_heap _ _ _) (BlockAllocation.Extends.refl _)
+            (Memory.State.PreservesExistingBlocks.refl _) outcome.destinationLookup
+            outcome.assignment (kept.2.2 premise member)⟩
+        show EmbeddedClosureHeapRelation _ code _ _
+        rw [CertiLean.Runtime.State.write_heap]
+        exact kept.2.1.transportAssign (fun _ _ lookup => kept.1.heapAddressBelow lookup)
+          (BlockAllocation.Extends.refl _) (Memory.State.PreservesExistingBlocks.refl _)
+          outcome.assignment outcome.destinationLookup outcome.finalRelation
+      case calls =>
+        intro _ _ _ _ holds sourceTyped evaluation called
+        obtain ⟨reads, run⟩ :=
+          runs natCalls holds.1 holds.2 sourceTyped
+            (Source.evalArgs_withCall (rt := Runtime.model { primitives with call := R })
+              (c := primitives.call) evaluation)
+            (closed _ _ _ _ _ called)
+        refine ⟨reads, ?_⟩
+        intro blocks allocation memory argumentValues caller callerLocals callerTemps
+          continuation temporary aboveHolds related counts extraHolds valid argumentsRelated casted
+        obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, preserved,
+            finalRelated, finalCounts, finalExtra, valueRelated, typed⟩ :=
+          run blocks allocation memory argumentValues caller callerLocals callerTemps
+            continuation temporary trivial related counts extraHolds valid argumentsRelated casted
+        exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, preserved,
+          finalRelated, finalCounts,
+          ⟨{ finalRelated with
+              avoidsReserved := fun address below inFrame =>
+                finalRelated.avoidsReserved address below (aboveHolds _ inFrame) },
+            finalExtra⟩,
+          valueRelated, typed⟩
+      case transport =>
+        intro sourceState evaluatedState value holds _ evaluation
+        rw [call.value_eq] at evaluation
+        obtain ⟨_, _, called⟩ := CertiLean.Source.evalLet_fap_inv evaluation
+        obtain ⟨facts, bigAt⟩ :=
+          CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocalsReady.natLetFact holds roomFits
+            (grows (closed _ _ _ _ _ called)) freshOwned freshBorrowed
+        exact ⟨facts, fun address read => bigAt address (Option.some.inj
+          ((CertiLean.Runtime.State.read_write_self _ _ _).symm.trans read))⟩
+      case drop =>
+        intro _ _ _ held premise member
+        rcases List.mem_cons.mp member with rfl | member
+        · exact held _ (List.mem_cons.mpr (.inl rfl))
+        rcases List.mem_cons.mp member with rfl | member
+        · exact held _ (List.mem_cons.mpr (.inr (List.mem_cons.mpr (.inl rfl))))
+        rcases List.mem_singleton.mp member with rfl
+        exact (held _ (List.mem_cons.mpr (.inr (List.mem_cons.mpr (.inr
+          (List.mem_singleton.mpr rfl)))))).2
+      case application =>
+        intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
+          allocation targetMemory sourceState located
+        have functionAllocation := located.entry.invariant.localEntry.functionAllocation
+        have argumentsSetup :
+            CallArgumentsSetups { primitives with call := R } program runtime projectionIds
+              callee.directContext targetLocals (.fvar closure :: arguments.toList)
+              (List.replicate (arity.value + 1)
+                (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)) := by
+          by_cases erased : Arg.erased ∈ arguments.toList
+          · obtain ⟨boxHeader⟩ := erasedBox erased
+            exact AllocationRemainingFVarReads.callArgumentsSetups boxHeader compatibility
+              (fun temps memory =>
+                Clight1.BoxCallExecution.resolvedTarget (temps := temps)
+                  certified boxHeader
+                  (checkedProgramInput ▸ Laws.globalEnvironment program runtime memory)
+                  (Laws.functionClassification program runtime)
+                  (functionAllocation.elim (·.localAbsent
+                    (callee.functionNames.runtimeIdentifierAbsent Clight1.BoxHeader.boxName
+                      boxHeader.boxIdentifier BoxFunctionNames.boxGeneratedNameSeparation
+                      boxHeader.runtime.initialization.boxIdentifier_eq))))
+              argumentTypes
+          · refine AllocationRemainingFVarReads.callArgumentsSetups_of_variables argumentTypes ?_
+            intro argument member same
+            subst same
+            rcases List.mem_cons.mp member with head | tail
+            · cases head
+            · exact erased tail
+        exact
+          ClosureCountedRecursiveWith.closureApplicationLet header value_eq size_eq
+            objectType (by cases next <;> simp [Direct.isTailCall, value_eq])
+            (fun temps memory =>
+              Closure.applicationTarget_of_function_entry certified program checkedProgramInput
+                runtime arity header (temps := temps) (memory := memory) functionAllocation
+                (callee.functionNames.runtimeIdentifierAbsent _ header.identifier
+                  (ClosureApplicationFunctionNames.fixedGeneratedNameSeparation _ arity)
+                  header.identifier_eq))
+            argumentsSetup bounded argumentTypes applicationsWith resultsObjects
+            (fact := fun source =>
+              (CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
+                  CountsFit room source) ∧
+                ∀ address, source.read declaration.fvarId = some (.heap address) →
+                  source.BigAt address)
+            (nextFact := fun source =>
+              CertiLean.Runtime.OwnedLocalsReady (application.fvarId :: rest) [] source true ∧
+                (CountsFit 0 source → CountsFit room source))
+            (fun {sourceState _ _} holds _ step => by
+              rw [value_eq] at step
+              obtain ⟨closureValue, values, read, evaluation, applied⟩ := step.closureApply_inv
+              obtain ⟨others, reads, erased⟩ := evaluation.perm_erased arguments_eq
+              replace reads := reads.trans ((order_perm.filterMap _).append_right others)
+              have reads' : values.Perm (consumed.filterMap sourceState.read ++ others ++
+                  [declaration.fvarId].filterMap sourceState.read) := by
+                rw [List.filterMap_append, List.append_assoc] at reads
+                rw [List.append_assoc]
+                exact reads.trans (List.Perm.append_left _ List.perm_append_comm)
+              refine ⟨CertiLean.Runtime.OwnedLocalsReady.applyClosure_big keeps holds.1.1 perm
+                  read reads' erased ?_
+                  applied (applicationsWith _ _ _ _ _ applied).1 fresh,
+                fun fits => (rooms applied holds.1.2 (fits.of_heap_eq rfl)).write _ _⟩
+              · intro value member address named
+                obtain ⟨x, xMember, xRead⟩ := List.mem_filterMap.mp member
+                rw [List.mem_singleton.mp xMember] at xRead
+                exact holds.2 address (xRead.trans (congrArg some named)))
+            preserves letAssigns
+            (by
+              intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
+                allocation targetMemory sourceState located counts holds
+              exact
+                nextRecursive afterKeeps natCalls callTail returnsReady.letDecl_next.letDecl_next
+                  reservedValid rootAvoids rootBelow localsUnreserved located counts
+                  ⟨holds.1, holds.2 (CountsFit.of_countsReady counts)⟩)
+            reservedValid rootAvoids rootBelow localsUnreserved located
+
+omit refined entries in
+/--
 **The simulation of a body that releases owned locals before it applies closures, to every result
 relation of its tails.**
 
@@ -660,7 +1505,8 @@ every body certified by `CalleeBodyReadyAt … counted []` has one under the ent
 `CountsReady 0`, `True` and `after code` (`callTail`, the body after an owned call), whose laws are
 those of `TieKeeps` (`afterKeeps`): the owned calls of the body return to the states of
 `after code`.
-At `after := True` and the counted result relation it is `closureCountedRecursive`.
+At `after := True` and the counted result relation it is `closureCountedRecursive`. It is
+`closureCountedRecursiveOnWith` at `extra := []` and the Nat operations `fun _ => none`.
 -/
 theorem closureCountedRecursiveOn
     {callee : GeneratedCallee program runtime}
@@ -706,6 +1552,7 @@ theorem closureCountedRecursiveOn
     (callTail :
       ∀ {counted : Bool} {next : Code .impure}
         {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)},
+        ClosureLeafReady primitives next →
         CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
             counted [] next →
           ReturnTypeReadiness.CodeReady callee.directContext returnType next →
@@ -729,363 +1576,94 @@ theorem closureCountedRecursiveOn
       code 0
       (fun source =>
         CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
-      body := by
-  have directContext_eq :
-      callee.directContext = {
-        resolved.context runtimeBoundary with
-        currentFunction := callee.declaration.name
-        currentParameters := callee.declaration.params
-      } := by
-    rw [callee.context_eq, baseContext_eq]
-  have compatibility :
-      NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context :=
-    programNatLiteralTargetCompatibilityAtDeclaration certified directContext_eq rfl
-  have directTarget : callee.directContext.target = Surface.TargetModel.lp64 := by
-    rw [callee.context_eq, baseContext_eq]
-    exact certified.clight.source.envelope.functionSection.directTarget_eq
-  induction ready generalizing executionContinuation with
-  | closure ready =>
-      unfold ClosureCountedRecursive
-      intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
-        allocation targetMemory sourceState located counts _ closures
-      exact
-        leaf ready returnsReady reservedValid rootAvoids rootBelow localsUnreserved located counts
-          trivial closures
-  | @increment _ owned borrowed room objectId count check next includes header small source _
-      nextRecursive =>
-      exact
-        LocatedEntryRelation.countedIncRecursiveWith_zero (certified := certified)
-          (primitives := { primitives with call := R }) includes checkedProgramInput header
-          directTarget callee.functionNames
-          (fact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
-              CountsFit (room + count) source)
-          (nextFact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady (List.replicate count objectId ++ owned) borrowed
-              source true ∧ CountsFit room source)
-          (extra := fun allocation sourceState targetMemory =>
-            EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap targetMemory)
-          small
-          (fun holds read step =>
-            ⟨holds.1.increment source read
-                (fun address object _ _ lookup counted => by
-                  have fits := holds.2.mono (Nat.le_add_left count room) address object lookup
-                  rw [counted] at fits
-                  exact fits)
-                step,
-              holds.2.increment step⟩)
-          (EmbeddedClosureHeapRelation.keepsIncrementZero code)
-          (nextRecursive afterKeeps callTail returnsReady.increment_next)
-  | @projection _ owned borrowed room declaration next index objectId projectionIds_eq certificate
-      composites_eq valueShape objectType source fresh _ nextRecursive =>
-      subst projectionIds_eq
-      exact
-        LocatedEntryRelation.closureProjectionLetRecursive certificate composites_eq
-          callee.functionNames compatibility valueShape objectType
-          (fun holds read projection =>
-            ⟨holds.1.projection source read projection fresh, holds.2.write _ _⟩)
-          (nextRecursive afterKeeps callTail returnsReady.letDecl_next)
-  | @decrement _ owned borrowed room objectId check next decrementRefinement header includes
-      member _ nextRecursive =>
-      exact
-        LocatedEntryRelation.countedDecCallRecursiveWith (certified := certified)
-          (primitives := { primitives with call := R }) includes
-          ⟨decrementRefinement.decrement, decrementRefinement.delete⟩ checkedProgramInput header
-          callee.functionNames
-          (fact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
-              CountsFit room source)
-          (nextFact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady (owned.erase objectId) [] source true ∧
-              CountsFit room source)
-          (extra := fun allocation sourceState targetMemory =>
-            EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap targetMemory)
-          (fun holds => DecrementReady.of_ownedLocalsReady holds.1 member)
-          (fun holds read decrement => by
-            have heading := holds.1.perm (List.perm_cons_erase member)
-            refine ⟨?_, holds.2.decrement decrement⟩
-            cases decrement with
-            | taggedChecked payload =>
-                exact heading.release read (.tail (.tagged payload [] _) (.refl [] _))
-            | genericHeap _ release => exact heading.release read release)
-          (EmbeddedClosureHeapRelation.keepsDecrement code)
-          (EmbeddedClosureHeapRelation.keepsRelease code)
-          (EmbeddedClosureHeapRelation.keepsPreserveTarget code)
-          (fun _ => fun holds => ⟨code, holds⟩)
-          (nextRecursive afterKeeps callTail returnsReady.decrement_next)
-  | scalarIf discriminantType route armsJoins _ armsRecursive =>
-      intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
-        allocation targetMemory sourceState located counts holds closures sourceTyped
-        rootExtension rootFrame execution
-      obtain ⟨_, _, _, shape⟩ := OptimizedIfAlternatives.of_route route
-      exact
-        LocatedEntryRelation.scalarIfSimulation shape compatibility discriminantType armsJoins
-          located sourceTyped execution fun alternative member _ armLocated armExecution =>
-            armsRecursive alternative member afterKeeps callTail (returnsReady.alternative member)
-              reservedValid
-              rootAvoids rootBelow localsUnreserved armLocated counts holds closures sourceTyped
-              rootExtension rootFrame armExecution
-  | widen fit _ nextRecursive =>
-      intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
-        allocation targetMemory sourceState located counts holds
-      exact
-        nextRecursive afterKeeps callTail returnsReady reservedValid rootAvoids rootBelow
-          localsUnreserved located
-          counts ⟨holds.1, holds.2.mono fit⟩
-  | @decrementKnown _ owned borrowed room objectId check objects next decrementRefinement header
-      includes fit member _ nextRecursive =>
-      exact
-        LocatedEntryRelation.countedDecKnownCallRecursiveWith (certified := certified)
-          (primitives := { primitives with call := R }) includes
-          ⟨decrementRefinement.decrement, decrementRefinement.delete⟩ checkedProgramInput header
-          directTarget callee.functionNames
-          (fact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
-              CountsFit room source)
-          (nextFact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady (owned.erase objectId) [] source true ∧
-              CountsFit room source)
-          (extra := fun allocation sourceState targetMemory =>
-            EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap targetMemory)
-          fit (fun holds read => holds.1.1.releaseReady member read)
-          (fun holds read decrement => by
-            obtain ⟨rest, release⟩ :=
-              decrement.exists_release_of_known
-                (fun _ equal => holds.1.1.releaseReady member (by rw [← equal]; exact read))
-                holds.1.2.1
-            exact
-              ⟨(holds.1.perm (List.perm_cons_erase member)).release read release,
-                holds.2.release release⟩)
-          (EmbeddedClosureHeapRelation.keepsDecrement code)
-          (EmbeddedClosureHeapRelation.keepsRelease code)
-          (EmbeddedClosureHeapRelation.keepsErase code)
-          (EmbeddedClosureHeapRelation.keepsFree code)
-          (EmbeddedClosureHeapRelation.keepsPreserveTarget code)
-          (fun _ => fun holds => ⟨code, holds⟩)
-          (nextRecursive afterKeeps callTail returnsReady.decrement_next)
-  | @ownedCall after owned borrowed room declaration next counted targets call notTail variables
-      runs nextReady =>
-      exact
-        LocatedEntryRelation.countedCallLetRecursiveWith_of_lowering
-          (primitives := { primitives with call := R })
-          (fact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
-          (nextFact := fun _ => True)
-          (extra := fun allocation sourceState targetMemory =>
-            EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap targetMemory)
-          (nextExtra := after code) (above := fun _ _ _ => True)
-          (EmbeddedClosureHeapRelation.keepsPreserveTarget code)
-          (by
-            intro _ _ _ _ _ _ _ outcome kept
-            exact afterKeeps.write kept outcome.finalRelation outcome.destinationLookup
-              outcome.assignment) (fun _ _ => trivial) call.toCallLetTarget notTail
-          (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
-            variables)
-          (by
-            intro _ _ destination _ _ _ argumentsEmission argumentsLength argumentsLowering fresh
-            exact ⟨_, _, call.lowering_setup destination argumentsEmission argumentsLength
-              argumentsLowering fresh⟩)
-          (fun holds sourceTyped evaluation called =>
-            (runs applications resultsObjects holds.1 holds.2 sourceTyped
-              (Source.evalArgs_withCall (rt := Runtime.model { primitives with call := R })
-                (c := primitives.call) evaluation)
-              (closed _ _ _ _ _ called)))
-          (fun _ _ _ => trivial)
-          (callTail nextReady returnsReady.letDecl_next)
-  | scalarSwitch discriminantType route armsJoins _ armsRecursive =>
-      intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
-        allocation targetMemory sourceState located counts holds closures sourceTyped
-        rootExtension rootFrame execution
-      exact
-        LocatedEntryRelation.scalarSwitchSimulation located route discriminantType rfl sourceTyped
-          execution fun {_ armContinuation armTail _ _} selection armJoins armLocated armExecution
-            armReturn => by
-          obtain ⟨alternative, member, rfl⟩ := selectAlt?_mem selection
-          obtain ⟨surfaceJoins, initialState, _, emission, lowering⟩ := armJoins
-          cases Except.ok.inj (emission.symm.trans (armsJoins alternative member))
-          rw [ToClight.lowerStatements] at lowering
-          cases congrArg Prod.fst
-            (Except.ok.inj (show Except.ok ([], initialState) = _ from lowering))
-          rw [← armReturn]
-          exact
-            armsRecursive alternative member afterKeeps callTail (returnsReady.alternative member)
-              reservedValid
-              rootAvoids rootBelow localsUnreserved armLocated counts holds closures sourceTyped
-              rootExtension rootFrame armExecution
-  | @unbox _ owned borrowed room declaration next valueId type surface destinationClightType
-      projectionIds_eq certificate boxingRefinement scalar valueShape declarationType fresh _
-      nextRecursive =>
-      subst projectionIds_eq
-      exact
-        LocatedEntryRelation.closureUnboxLetRecursive (primitives := { primitives with call := R })
-          certificate callee.functionNames ⟨boxingRefinement.box, boxingRefinement.unbox⟩ scalar
-          valueShape declarationType
-          (fact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
-          (nextFact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
-          (fun holds step => by
-            rw [valueShape] at step
-            exact ⟨holds.1.write fresh
-                (CertiLean.Runtime.unboxLet_unnamed
-                  (primitives := { primitives with call := R })
-                  ⟨boxingRefinement.box, boxingRefinement.unbox⟩ step).2,
-              holds.2.write _ _⟩)
-          (nextRecursive afterKeeps callTail returnsReady.letDecl_next)
-  | @scalarLiteral _ owned borrowed room declaration next literal literalRefinement valueShape
-      scalarLiteral fresh _ nextRecursive =>
-      exact
-        LocatedEntryRelation.closureScalarLiteralLetRecursive (certified := certified)
-          (primitives := { primitives with call := R })
-          (functionDeclaration := callee.declaration) ⟨directContext_eq⟩ literalRefinement
-          valueShape scalarLiteral
-          (fact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
-          (nextFact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
-          (fun holds step => by
-            rw [valueShape] at step
-            obtain ⟨same, unnamed⟩ :=
-              CertiLean.Runtime.scalarLiteralLet_unnamed
-                (primitives := { primitives with call := R }) literalRefinement scalarLiteral step
-            subst same
-            exact ⟨holds.1.write fresh unnamed, holds.2.write _ _⟩)
-          (nextRecursive afterKeeps callTail returnsReady.letDecl_next)
-  | @box _ owned borrowed room declaration next sourceType valueId includes scalarBoxHeader
-      boxingRefinement littleEndian valueShape tagged fresh _ nextRecursive =>
-      exact
-        LocatedEntryRelation.closureBoxLetRecursive (certified := certified)
-          (primitives := { primitives with call := R }) includes scalarBoxHeader
-          checkedProgramInput callee.functionNames
-          ⟨boxingRefinement.box, boxingRefinement.unbox⟩ littleEndian valueShape (by decide)
-          (fact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
-          (nextFact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady (declaration.fvarId :: owned) borrowed source
-              true ∧ CountsFit room source)
-          (fun holds step => by
-            rw [valueShape] at step
-            obtain ⟨same, unnamed⟩ :=
-              CertiLean.Runtime.taggedBoxLet_unnamed
-                (primitives := { primitives with call := R })
-                ⟨boxingRefinement.box, boxingRefinement.unbox⟩ tagged step
-            subst same
-            exact ⟨(holds.1.write fresh unnamed).cons_unnamed
-                (CertiLean.Runtime.State.read_write_self _ _ _) unnamed,
-              holds.2.write _ _⟩)
-          (nextRecursive afterKeeps callTail returnsReady.letDecl_next)
-  | @apply _ owned borrowed room declaration next closure arguments arity consumed rest header
-      value_eq size_eq objectType bounded argumentTypes erasedBox arguments_eq perm fresh keeps
-      rooms _ nextRecursive =>
-      intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
-        allocation targetMemory sourceState located
-      have functionAllocation := located.entry.invariant.localEntry.functionAllocation
-      have argumentsSetup :
-          CallArgumentsSetups { primitives with call := R } program runtime projectionIds
-            callee.directContext targetLocals (.fvar closure :: arguments.toList)
-            (List.replicate (arity.value + 1)
-              (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)) := by
-        by_cases erased : Arg.erased ∈ arguments.toList
-        · obtain ⟨boxHeader⟩ := erasedBox erased
-          exact AllocationRemainingFVarReads.callArgumentsSetups boxHeader compatibility
-            (fun temps memory =>
-              Clight1.BoxCallExecution.resolvedTarget_of_function_entry (temps := temps)
-                certified boxHeader
-                (checkedProgramInput ▸ Laws.globalEnvironment program runtime memory)
-                (Laws.functionClassification program runtime) functionAllocation
-                (callee.functionNames.runtimeIdentifierAbsent Clight1.BoxHeader.boxName
-                  boxHeader.boxIdentifier BoxFunctionNames.boxGeneratedNameSeparation
-                  boxHeader.boxIdentifier_eq))
-            argumentTypes
-        · refine AllocationRemainingFVarReads.callArgumentsSetups_of_variables argumentTypes ?_
-          intro argument member same
-          subst same
-          rcases List.mem_cons.mp member with head | tail
-          · cases head
-          · exact erased tail
-      exact
-        LocatedEntryRelation.countedClosureApplicationLetRecursive header value_eq size_eq
-          objectType (by cases next <;> simp [Direct.isTailCall, value_eq])
-          (fun temps memory =>
-            Closure.applicationTarget_of_function_entry certified program checkedProgramInput
-              runtime arity header (temps := temps) (memory := memory) functionAllocation
-              (callee.functionNames.runtimeIdentifierAbsent _ header.identifier
-                (ClosureApplicationFunctionNames.fixedGeneratedNameSeparation _ arity)
-                header.identifier_eq))
-          argumentsSetup bounded argumentTypes applications resultsObjects
-          (fact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
-          (nextFact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady (declaration.fvarId :: rest) [] source true ∧
-              (CountsFit 0 source → CountsFit room source))
-          (fun holds _ step => by
-            rw [value_eq] at step
-            obtain ⟨closureValue, values, read, evaluation, applied⟩ := step.closureApply_inv
-            obtain ⟨extra, reads, erased⟩ := evaluation.perm_erased arguments_eq
-            exact ⟨CertiLean.Runtime.OwnedLocalsReady.applyClosure_erased keeps holds.1 perm read
-              reads erased applied (applications _ _ _ _ _ applied).1 fresh,
-              fun fits => (rooms applied holds.2 (fits.of_heap_eq rfl)).write _ _⟩)
-          (by
-            intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
-              allocation targetMemory sourceState located counts holds
-            exact
-              nextRecursive afterKeeps callTail returnsReady.letDecl_next reservedValid rootAvoids
-                rootBelow
-                localsUnreserved located counts
-                ⟨holds.1, holds.2 (CountsFit.of_countsReady counts)⟩)
-          reservedValid rootAvoids rootBelow localsUnreserved located
-  | @ownedPapCall after owned borrowed room declaration next counted targets call notTail
-      variables runs nextReady =>
-      exact
-        LocatedEntryRelation.countedCallLetRecursiveWith_of_lowering
-          (primitives := { primitives with call := R })
-          (fact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
-          (nextFact := fun _ => True)
-          (extra := fun allocation sourceState targetMemory =>
-            EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap targetMemory)
-          (nextExtra := after code) (above := fun _ _ _ => True)
-          (EmbeddedClosureHeapRelation.keepsPreserveTarget code)
-          (by
-            intro _ _ _ _ _ _ _ outcome kept
-            exact afterKeeps.write kept outcome.finalRelation outcome.destinationLookup
-              outcome.assignment) (fun _ _ => trivial) call.toCallLetTarget notTail
-          (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
-            variables)
-          (by
-            intro _ _ destination _ _ _ argumentsEmission argumentsLength argumentsLowering fresh
-            exact ⟨_, _, call.lowering_setup destination argumentsEmission argumentsLength
-              argumentsLowering fresh⟩)
-          (fun holds sourceTyped evaluation called =>
-            (runs applications resultsObjects codePointers holds.1 holds.2 sourceTyped
-              (Source.evalArgs_withCall (rt := Runtime.model { primitives with call := R })
-                (c := primitives.call) evaluation)
-              (closed _ _ _ _ _ called)))
-          (fun _ _ _ => trivial)
-          (callTail nextReady returnsReady.letDecl_next)
-  | @natural _ owned borrowed room declaration next literal literalHeader literalRefinement
-      valueShape range objectType fresh _ nextRecursive =>
-      exact
-        LocatedEntryRelation.closureNaturalLetRecursive (certified := certified)
-          (primitives := { primitives with call := R })
-          (functionDeclaration := callee.declaration)
-          ⟨checkedProgramInput, directContext_eq, callee.functionNames⟩ literalHeader
-          literalRefinement valueShape range objectType
-          (fact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
-          (nextFact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady (declaration.fvarId :: owned) borrowed source
-              true ∧ CountsFit room source)
-          (fun holds step => by
-            rw [valueShape] at step
-            obtain ⟨same, unnamed⟩ :=
-              CertiLean.Runtime.naturalLiteralLet_unnamed
-                (primitives := { primitives with call := R }) literalRefinement range step
-            subst same
-            exact ⟨(holds.1.write fresh unnamed).cons_unnamed
-                (CertiLean.Runtime.State.read_write_self _ _ _) unnamed,
-              holds.2.write _ _⟩)
-          (nextRecursive afterKeeps callTail returnsReady.letDecl_next)
+      body :=
+  closureCountedRecursiveOnWith checkedProgramInput closed applications resultsObjects
+    baseContext_eq codePointers afterKeeps (extra := []) applications
+    (fun _ member => nomatch member) (fun _ member => nomatch member)
+    (fun _ member => nomatch member) (fun _ member => nomatch member)
+    (fun _ member => nomatch member) (fun _ member => nomatch member)
+    (fun _ member => nomatch member)
+    (fun _ _ _ _ _ _ _ mapped => by exact nomatch mapped) leaf callTail
+    ready returnsReady
+
+/--
+**The simulation of a body that releases owned locals before it applies closures, at further
+entry premises.** `closureCountedRecursive` at every list `extra` of further entry premises with
+the laws of `closureCountedRecursiveOnWith` and every Nat call map `nats` whose calls refine at the
+counts and `ClosureHeapAnd code extra` (`natCalls`): it is `closureCountedRecursiveOnWith` with
+the leaves and the bodies after an owned call of `closureCountedRecursive`. It holds for every
+program, primitives with calls `R`, closure code and list `extra` with these laws.
+-/
+theorem closureCountedRecursiveWith
+    {callee : GeneratedCallee program runtime}
+    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
+    {paps : List Name}
+    (codePointers :
+      ∀ {f : Name}, f ∈ paps → ∀ {info : Direct.FunctionInfo}
+        (source :
+          PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
+        block, (clightModel program runtime).findSymbol source.identifier = some block →
+          code f = .pointer block Offset.zero)
+    {owned borrowed : List FVarId}
+    {room : Nat}
+    {body : Code .impure}
+    {extra : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
+    (applicationsWith :
+      CountedApplicationsRefineWith runtime projectionIds code primitives.applyClosure 0 extra)
+    (preserves : ∀ premise ∈ extra, KeepsPreserveTarget premise)
+    (decrements : ∀ premise ∈ extra, KeepsDecrement premise)
+    (releases : ∀ premise ∈ extra, KeepsRelease premise)
+    (erases : ∀ premise ∈ extra, KeepsErase premise)
+    (frees : ∀ premise ∈ extra, KeepsFree premise)
+    (increments : ∀ premise ∈ extra, KeepsIncrementZero premise)
+    (letAssigns : ∀ premise ∈ extra, KeepsLetAssign premise)
+    {nats : Name → Option Clight.Function}
+    (natCalls :
+      CallsRefineAt (WithCounts 0 (ClosureHeapAnd code extra)) program runtime projectionIds P
+        nats primitives.call)
+    (ready :
+      ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
+        paps owned borrowed room body (fun _ _ _ _ => True) nats)
+    {returnType : Expr}
+    (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType body)
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {result : Runtime.Value}
+    {bodyState : Runtime.State} :
+    ClosureCountedRecursiveWith program runtime { primitives with call := R } projectionIds
+      callee.directContext callee.lowered functionContinuation executionContinuation targetLocals
+      rootAllocation reserved rootMemory sourceJoins (.returned result bodyState)
+      (FramedResultRelation reserved rootMemory returnType
+        (CountedResultRelation program runtime { primitives with call := R } projectionIds
+          executionContinuation.callContinuation targetLocals rootAllocation 0))
+      code 0
+      (fun source =>
+        CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
+      extra body :=
+  closureCountedRecursiveOnWith checkedProgramInput closed applications resultsObjects
+    baseContext_eq codePointers (by constructor <;> intros <;> trivial)
+    (relation := fun continuation =>
+      CountedResultRelation program runtime { primitives with call := R } projectionIds
+        continuation targetLocals rootAllocation 0)
+    applicationsWith preserves decrements releases erases frees increments letAssigns natCalls
+    (fun ready returnsReady =>
+      ready.closureCountedRecursive checkedProgramInput baseContext_eq closed refined entries
+        ClosureCallsRefine.of_none applications resultsObjects codePointers returnsReady)
+    (fun leaf nextReady nextReturns =>
+      (CalleeBodyReadyWith.countedReturnRecursive checkedProgramInput baseContext_eq closed
+          refined (fun _ _ => entries) (by decide) (Nat.le_refl 0) (fun _ => rfl) nextReady
+          (calls := false) (fun _ => leaf.2.withCalls R primitives.applyClosure) (fun _ => leaf.1)
+          nextReturns (statics := ⟨[], fun _ => .tagged 0⟩)
+          (value := fun _ => .tagged 0) (fun _ member => nomatch member)
+          (fun member => nomatch member) (fun _ member => nomatch member)
+          (fun _ member => nomatch member)
+          (fun _ member => nomatch member)).append_entryPremises [fun _ _ _ => True])
+    ready returnsReady
 
 /--
 **The simulation of a body that releases owned locals before it applies closures.**
@@ -1116,6 +1694,7 @@ has. An owned call is `countedCallLetRecursiveWith_of_lowering`: a call of `R` i
 (`closed`), whose run is the premise's at `code` (with the pointers `codePointers` for
 `ownedPapCall`), and the body after it is `CalleeBodyReadyWith.countedReturnRecursive` at the fact
 `True`.
+It is `closureCountedRecursiveWith` at `extra := []` and the Nat call map that maps no name.
 -/
 theorem closureCountedRecursive
     {callee : GeneratedCallee program runtime}
@@ -1154,23 +1733,13 @@ theorem closureCountedRecursive
       (fun source =>
         CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
       body :=
-  closureCountedRecursiveOn checkedProgramInput closed applications resultsObjects baseContext_eq
-    codePointers (by constructor <;> intros <;> trivial)
-    (relation := fun continuation =>
-      CountedResultRelation program runtime { primitives with call := R } projectionIds
-        continuation targetLocals rootAllocation 0)
-    (fun ready returnsReady =>
-      ready.closureCountedRecursive checkedProgramInput baseContext_eq closed refined entries
-        ClosureCallsRefine.of_none applications resultsObjects codePointers returnsReady)
-    (fun nextReady nextReturns =>
-      (CalleeBodyReadyWith.countedReturnRecursive checkedProgramInput baseContext_eq closed
-          refined (fun _ _ => entries) (by decide) (Nat.le_refl 0) (fun _ => rfl) nextReady
-          nextReturns (statics := ⟨[], fun _ => .tagged 0⟩)
-          (value := fun _ => .tagged 0) (fun _ member => nomatch member)
-          (fun member => nomatch member) (fun _ member => nomatch member)
-          (fun _ member => nomatch member)
-          (fun _ member => nomatch member)).append_entryPremises [fun _ _ _ => True])
-    ready returnsReady
+  closureCountedRecursiveWith checkedProgramInput closed refined entries applications resultsObjects
+    baseContext_eq codePointers (extra := []) applications
+    (fun _ member => nomatch member) (fun _ member => nomatch member)
+    (fun _ member => nomatch member) (fun _ member => nomatch member)
+    (fun _ member => nomatch member) (fun _ member => nomatch member)
+    (fun _ member => nomatch member) (fun _ _ _ _ _ _ _ mapped => by exact nomatch mapped) ready
+    returnsReady
 
 omit refined entries in
 /--
@@ -1259,9 +1828,10 @@ theorem closureCountedRecursiveAt
       ready.closureCountedRecursiveTo (closures := fun _ => none) checkedProgramInput
         baseContext_eq closed refined entries (fun _ _ _ _ _ _ _ mapped => nomatch mapped)
         applications resultsObjects codePointers returnsReady)
-    (fun nextReady nextReturns =>
+    (fun leaf nextReady nextReturns =>
       CalleeBodyReadyWith.closureReturnAt checkedProgramInput baseContext_eq closed refined entries
-        codePointers nextReady nextReturns)
+        codePointers nextReady (calls := false)
+        (fun _ => leaf.2.withCalls R primitives.applyClosure) (fun _ => leaf.1) nextReturns)
     ready returnsReady
 
 end

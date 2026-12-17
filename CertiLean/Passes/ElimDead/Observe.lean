@@ -534,6 +534,73 @@ theorem keepObjectSet
         hagrees⟩
 
 /--
+Retaining one field write `code` that reads the live `objectId` and `valueId` and takes one
+`step`, where `step` transports across every state agreement, transports the concrete heap
+update through the live-operand set: an observation of the continuation trace gives one of
+every trace from `code sourceNext` to `code targetNext` at `afterNext.insert valueId`.
+-/
+theorem keepFieldWrite
+    {primitives : Primitives}
+    {start afterNext : UsedLocalDecls}
+    {sourceNext targetNext : Code .impure}
+    {objectId valueId : FVarId}
+    {code : Code .impure → Code .impure}
+    {step : Value → Value → State → State → Prop}
+    {nextTrace :
+      DeadCodeTrace start sourceNext afterNext targetNext}
+    {trace :
+      DeadCodeTrace start (code sourceNext) (afterNext.insert valueId)
+        (code targetNext)}
+    (hexec :
+      ∀ joins state next
+        (result : ExecResult (model primitives.withConcreteBoxing)),
+        Exec (model primitives.withConcreteBoxing)
+            joins state (code next) result ↔
+          ∃ object value state',
+            (model primitives.withConcreteBoxing).read
+                state objectId = some object ∧
+              (model primitives.withConcreteBoxing).read
+                state valueId = some value ∧
+              step object value state state' ∧
+              Exec (model primitives.withConcreteBoxing)
+                joins state' next result)
+    (hstep :
+      ∀ {live : FVarId → Prop} {object value : Value}
+        {left right left' : State},
+        State.AgreesOn live left right →
+          step object value left left' →
+          ∃ right', step object value right right' ∧
+            State.AgreesOn live left' right')
+    (hlive : afterNext.contains objectId = true)
+    (hnext : DeadCodeTrace.Observation primitives nextTrace) :
+    DeadCodeTrace.Observation primitives trace where
+  simulate := by
+    intro joins left right leftResult hstates hsource
+    obtain ⟨object, fieldValue, left',
+        hobject, hvalue, hset, hcontinuation⟩ :=
+      (hexec joins left sourceNext leftResult).mp hsource
+    have hrightObject :
+        right.read objectId = some object :=
+      (hstates.read_eq objectId
+        (UsedLocalDecls.live_insert_of_live hlive)).symm.trans hobject
+    have hrightValue :
+        right.read valueId = some fieldValue :=
+      (hstates.read_eq valueId
+        (UsedLocalDecls.live_insert_self afterNext valueId)).symm.trans hvalue
+    obtain ⟨right', hrightSet, hafterSet⟩ := hstep hstates hset
+    obtain ⟨rightResult, htargetNext, hagrees⟩ :=
+      hnext.simulate
+        (State.AgreesOnUsed.mono
+          (UsedLocalDecls.insert_extends afterNext valueId) hafterSet)
+        hcontinuation
+    exact
+      ⟨rightResult,
+        (hexec joins right targetNext rightResult).mpr
+          ⟨object, fieldValue, right',
+            hrightObject, hrightValue, hrightSet, htargetNext⟩,
+        hagrees⟩
+
+/--
 Retaining one machine-word write transports the concrete heap update through
 the live-operand set.
 -/
@@ -549,44 +616,11 @@ theorem keepUSizeSet
     DeadCodeTrace.Observation primitives
       (DeadCodeTrace.keepUSizeSet
         (objectId := objectId) (index := index) (valueId := valueId)
-        nextTrace hlive) where
-  simulate := by
-    intro joins left right leftResult hstates hsource
-    obtain ⟨object, fieldValue, left',
-        hobject, hvalue, hset, hcontinuation⟩ :=
-      (Exec.usizeSet_iff
-        (model primitives.withConcreteBoxing)
-        joins left objectId index valueId sourceNext leftResult).mp hsource
-    have hobjectLive :
-        UsedLocalDecls.Live
-          (afterNext.insert valueId) objectId :=
-      UsedLocalDecls.live_insert_of_live hlive
-    have hvalueLive :
-        UsedLocalDecls.Live
-          (afterNext.insert valueId) valueId :=
-      UsedLocalDecls.live_insert_self afterNext valueId
-    have hrightObject :
-        right.read objectId = some object :=
-      (hstates.read_eq objectId hobjectLive).symm.trans hobject
-    have hrightValue :
-        right.read valueId = some fieldValue :=
-      (hstates.read_eq valueId hvalueLive).symm.trans hvalue
-    obtain ⟨right', hrightSet, hafterSet⟩ :=
-      hstates.usizeSet hset
-    have hafter :
-        State.AgreesOnUsed afterNext left' right' :=
-      State.AgreesOnUsed.mono
-        (UsedLocalDecls.insert_extends afterNext valueId) hafterSet
-    obtain ⟨rightResult, htargetNext, hagrees⟩ :=
-      hnext.simulate hafter hcontinuation
-    exact
-      ⟨rightResult,
-        (Exec.usizeSet_iff
-          (model primitives.withConcreteBoxing)
-          joins right objectId index valueId targetNext rightResult).mpr
-            ⟨object, fieldValue, right',
-              hrightObject, hrightValue, hrightSet, htargetNext⟩,
-        hagrees⟩
+        nextTrace hlive) :=
+  keepFieldWrite
+    (fun joins state next result =>
+      Exec.usizeSet_iff _ joins state objectId index valueId next result)
+    (fun hstates hset => hstates.usizeSet hset) hlive hnext
 
 /--
 Retaining one scalar-byte write transports the concrete heap update through
@@ -604,45 +638,69 @@ theorem keepScalarSet
     DeadCodeTrace.Observation primitives
       (DeadCodeTrace.keepScalarSet
         (objectId := objectId) (index := index) (offset := offset)
-        (valueId := valueId) (type := type) nextTrace hlive) where
+        (valueId := valueId) (type := type) nextTrace hlive) :=
+  keepFieldWrite
+    (fun joins state next result =>
+      Exec.scalarSet_iff _ joins state objectId index offset valueId type
+        next result)
+    (fun hstates hset => hstates.scalarSet hset) hlive hnext
+
+/--
+Retaining one instruction `code` that reads the live `objectId` and takes one `step` on its
+value, where `step` transports across every state agreement, transports the runtime effect
+through the live-operand set: an observation of the continuation trace gives one of every
+trace from `code sourceNext` to `code targetNext` at `afterNext.insert objectId`.
+-/
+theorem keepObjectStep
+    {primitives : Primitives}
+    {start afterNext : UsedLocalDecls}
+    {sourceNext targetNext : Code .impure}
+    {objectId : FVarId}
+    {code : Code .impure → Code .impure}
+    {step : Value → State → State → Prop}
+    {nextTrace :
+      DeadCodeTrace start sourceNext afterNext targetNext}
+    {trace :
+      DeadCodeTrace start (code sourceNext) (afterNext.insert objectId)
+        (code targetNext)}
+    (hexec :
+      ∀ joins state next
+        (result : ExecResult (model primitives.withConcreteBoxing)),
+        Exec (model primitives.withConcreteBoxing)
+            joins state (code next) result ↔
+          ∃ value state',
+            (model primitives.withConcreteBoxing).read
+                state objectId = some value ∧
+              step value state state' ∧
+              Exec (model primitives.withConcreteBoxing)
+                joins state' next result)
+    (hstep :
+      ∀ {live : FVarId → Prop} {value : Value}
+        {left right left' : State},
+        State.AgreesOn live left right →
+          step value left left' →
+          ∃ right', step value right right' ∧
+            State.AgreesOn live left' right')
+    (hnext : DeadCodeTrace.Observation primitives nextTrace) :
+    DeadCodeTrace.Observation primitives trace where
   simulate := by
     intro joins left right leftResult hstates hsource
-    obtain ⟨object, fieldValue, left',
-        hobject, hvalue, hset, hcontinuation⟩ :=
-      (Exec.scalarSet_iff
-        (model primitives.withConcreteBoxing)
-        joins left objectId index offset valueId type
-        sourceNext leftResult).mp hsource
-    have hobjectLive :
-        UsedLocalDecls.Live
-          (afterNext.insert valueId) objectId :=
-      UsedLocalDecls.live_insert_of_live hlive
-    have hvalueLive :
-        UsedLocalDecls.Live
-          (afterNext.insert valueId) valueId :=
-      UsedLocalDecls.live_insert_self afterNext valueId
-    have hrightObject :
-        right.read objectId = some object :=
-      (hstates.read_eq objectId hobjectLive).symm.trans hobject
+    obtain ⟨value, left', hvalue, hleftStep, hcontinuation⟩ :=
+      (hexec joins left sourceNext leftResult).mp hsource
     have hrightValue :
-        right.read valueId = some fieldValue :=
-      (hstates.read_eq valueId hvalueLive).symm.trans hvalue
-    obtain ⟨right', hrightSet, hafterSet⟩ :=
-      hstates.scalarSet hset
-    have hafter :
-        State.AgreesOnUsed afterNext left' right' :=
-      State.AgreesOnUsed.mono
-        (UsedLocalDecls.insert_extends afterNext valueId) hafterSet
+        right.read objectId = some value :=
+      (hstates.read_eq objectId
+        (UsedLocalDecls.live_insert_self afterNext objectId)).symm.trans hvalue
+    obtain ⟨right', hrightStep, hafter⟩ := hstep hstates hleftStep
     obtain ⟨rightResult, htargetNext, hagrees⟩ :=
-      hnext.simulate hafter hcontinuation
+      hnext.simulate
+        (State.AgreesOnUsed.mono
+          (UsedLocalDecls.insert_extends afterNext objectId) hafter)
+        hcontinuation
     exact
       ⟨rightResult,
-        (Exec.scalarSet_iff
-          (model primitives.withConcreteBoxing)
-          joins right objectId index offset valueId type
-          targetNext rightResult).mpr
-            ⟨object, fieldValue, right',
-              hrightObject, hrightValue, hrightSet, htargetNext⟩,
+        (hexec joins right targetNext rightResult).mpr
+          ⟨value, right', hrightValue, hrightStep, htargetNext⟩,
         hagrees⟩
 
 /--
@@ -659,35 +717,11 @@ theorem setTag
     (hnext : DeadCodeTrace.Observation primitives nextTrace) :
     DeadCodeTrace.Observation primitives
       (DeadCodeTrace.setTag
-        (objectId := objectId) (tag := tag) nextTrace) where
-  simulate := by
-    intro joins left right leftResult hstates hsource
-    obtain ⟨object, left', hobject, hset, hcontinuation⟩ :=
-      (Exec.setTag_iff
-        (model primitives.withConcreteBoxing)
-        joins left objectId tag sourceNext leftResult).mp hsource
-    have hobjectLive :
-        UsedLocalDecls.Live
-          (afterNext.insert objectId) objectId :=
-      UsedLocalDecls.live_insert_self afterNext objectId
-    have hrightObject :
-        right.read objectId = some object :=
-      (hstates.read_eq objectId hobjectLive).symm.trans hobject
-    obtain ⟨right', hrightSet, hafterSet⟩ :=
-      hstates.setTag hset
-    have hafter :
-        State.AgreesOnUsed afterNext left' right' :=
-      State.AgreesOnUsed.mono
-        (UsedLocalDecls.insert_extends afterNext objectId) hafterSet
-    obtain ⟨rightResult, htargetNext, hagrees⟩ :=
-      hnext.simulate hafter hcontinuation
-    exact
-      ⟨rightResult,
-        (Exec.setTag_iff
-          (model primitives.withConcreteBoxing)
-          joins right objectId tag targetNext rightResult).mpr
-            ⟨object, right', hrightObject, hrightSet, htargetNext⟩,
-        hagrees⟩
+        (objectId := objectId) (tag := tag) nextTrace) :=
+  keepObjectStep
+    (fun joins state next result =>
+      Exec.setTag_iff _ joins state objectId tag next result)
+    (fun hstates hset => hstates.setTag hset) hnext
 
 /--
 Retaining one reference-count increment transports the concrete heap update
@@ -705,37 +739,12 @@ theorem increment
     DeadCodeTrace.Observation primitives
       (DeadCodeTrace.increment
         (objectId := objectId) (count := count)
-        (check := check) (persistent := persistent) nextTrace) where
-  simulate := by
-    intro joins left right leftResult hstates hsource
-    obtain ⟨value, left', hvalue, hstep, hcontinuation⟩ :=
-      (Exec.increment_iff
-        (model primitives.withConcreteBoxing)
-        joins left objectId count check persistent
-        sourceNext leftResult).mp hsource
-    have hobjectLive :
-        UsedLocalDecls.Live
-          (afterNext.insert objectId) objectId :=
-      UsedLocalDecls.live_insert_self afterNext objectId
-    have hrightValue :
-        right.read objectId = some value :=
-      (hstates.read_eq objectId hobjectLive).symm.trans hvalue
-    obtain ⟨right', hrightStep, hafterStep⟩ :=
-      hstates.increment hstep
-    have hafter :
-        State.AgreesOnUsed afterNext left' right' :=
-      State.AgreesOnUsed.mono
-        (UsedLocalDecls.insert_extends afterNext objectId) hafterStep
-    obtain ⟨rightResult, htargetNext, hagrees⟩ :=
-      hnext.simulate hafter hcontinuation
-    exact
-      ⟨rightResult,
-        (Exec.increment_iff
-          (model primitives.withConcreteBoxing)
-          joins right objectId count check persistent
-          targetNext rightResult).mpr
-            ⟨value, right', hrightValue, hrightStep, htargetNext⟩,
-        hagrees⟩
+        (check := check) (persistent := persistent) nextTrace) :=
+  keepObjectStep
+    (fun joins state next result =>
+      Exec.increment_iff _ joins state objectId count check persistent
+        next result)
+    (fun hstates hstep => hstates.increment hstep) hnext
 
 /--
 Retaining one decrement transports its runtime effect through the exact
@@ -755,37 +764,12 @@ theorem decrement
       (DeadCodeTrace.decrement
         (objectId := objectId) (count := count)
         (check := check) (persistent := persistent)
-        (objects := objects) nextTrace) where
-  simulate := by
-    intro joins left right leftResult hstates hsource
-    obtain ⟨value, left', hvalue, hstep, hcontinuation⟩ :=
-      (Exec.decrement_iff
-        (model primitives.withConcreteBoxing)
-        joins left objectId count check persistent objects
-        sourceNext leftResult).mp hsource
-    have hobjectLive :
-        UsedLocalDecls.Live
-          (afterNext.insert objectId) objectId :=
-      UsedLocalDecls.live_insert_self afterNext objectId
-    have hrightValue :
-        right.read objectId = some value :=
-      (hstates.read_eq objectId hobjectLive).symm.trans hvalue
-    obtain ⟨right', hrightStep, hafterStep⟩ :=
-      hlaws.decrement hstates hstep
-    have hafter :
-        State.AgreesOnUsed afterNext left' right' :=
-      State.AgreesOnUsed.mono
-        (UsedLocalDecls.insert_extends afterNext objectId) hafterStep
-    obtain ⟨rightResult, htargetNext, hagrees⟩ :=
-      hnext.simulate hafter hcontinuation
-    exact
-      ⟨rightResult,
-        (Exec.decrement_iff
-          (model primitives.withConcreteBoxing)
-          joins right objectId count check persistent objects
-          targetNext rightResult).mpr
-            ⟨value, right', hrightValue, hrightStep, htargetNext⟩,
-        hagrees⟩
+        (objects := objects) nextTrace) :=
+  keepObjectStep
+    (fun joins state next result =>
+      Exec.decrement_iff _ joins state objectId count check persistent
+        objects next result)
+    (fun hstates hstep => hlaws.decrement hstates hstep) hnext
 
 /--
 Retaining one direct deletion transports its runtime effect through the exact
@@ -802,35 +786,11 @@ theorem delete
     (hnext : DeadCodeTrace.Observation primitives nextTrace) :
     DeadCodeTrace.Observation primitives
       (DeadCodeTrace.delete
-        (objectId := objectId) nextTrace) where
-  simulate := by
-    intro joins left right leftResult hstates hsource
-    obtain ⟨value, left', hvalue, hstep, hcontinuation⟩ :=
-      (Exec.delete_iff
-        (model primitives.withConcreteBoxing)
-        joins left objectId sourceNext leftResult).mp hsource
-    have hobjectLive :
-        UsedLocalDecls.Live
-          (afterNext.insert objectId) objectId :=
-      UsedLocalDecls.live_insert_self afterNext objectId
-    have hrightValue :
-        right.read objectId = some value :=
-      (hstates.read_eq objectId hobjectLive).symm.trans hvalue
-    obtain ⟨right', hrightStep, hafterStep⟩ :=
-      hlaws.delete hstates hstep
-    have hafter :
-        State.AgreesOnUsed afterNext left' right' :=
-      State.AgreesOnUsed.mono
-        (UsedLocalDecls.insert_extends afterNext objectId) hafterStep
-    obtain ⟨rightResult, htargetNext, hagrees⟩ :=
-      hnext.simulate hafter hcontinuation
-    exact
-      ⟨rightResult,
-        (Exec.delete_iff
-          (model primitives.withConcreteBoxing)
-          joins right objectId targetNext rightResult).mpr
-            ⟨value, right', hrightValue, hrightStep, htargetNext⟩,
-        hagrees⟩
+        (objectId := objectId) nextTrace) :=
+  keepObjectStep
+    (fun joins state next result =>
+      Exec.delete_iff _ joins state objectId next result)
+    (fun hstates hstep => hlaws.delete hstates hstep) hnext
 
 end DeadCodeTrace.Observation
 

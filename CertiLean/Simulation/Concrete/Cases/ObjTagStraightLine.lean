@@ -116,7 +116,7 @@ theorem objectTagIfStraightLineRecursive
         some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     (compatibility :
       NatLiteralTargetCompatibility directContext LP64ClightContext.context)
     (firstReady : StraightLineReady firstBody)
@@ -279,7 +279,7 @@ theorem body_of_objectTagStraightLine
         some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     (compatibility :
       NatLiteralTargetCompatibility directContext LP64ClightContext.context)
     (firstReady : StraightLineReady firstBody)

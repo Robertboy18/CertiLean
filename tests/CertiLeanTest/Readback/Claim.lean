@@ -45,6 +45,7 @@ open CertiLean CertiLean.Source CertiLean.Source.Claim
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EndToEnd CertiLean.EndToEnd.Examples
+open CertiLean.EndToEnd.ToneOf (Color)
 
 namespace CertiLeanTest.Readback
 

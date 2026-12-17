@@ -46,7 +46,7 @@ def ExclusiveChain (program : CheckedProgram) (projectionIds : ProjectionHeaderC
         LP64ClightContext.context header
         (GeneratedMain.DataRuntimeHeaderClight.exclusiveIdentifiers ids) ∧
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection) ∧
+        some ids.release.projection.objectLayout ∧
       (program.input.definitions.map Prod.fst).Nodup
 
 /-- Every program whose composite environment is the generated-main inline header's and whose
@@ -64,9 +64,8 @@ theorem ExclusiveChain.of_certificate {program : CheckedProgram} {header : Progr
   obtain ⟨ids, certificate, projection⟩ := certified
   refine ⟨ids, projection.symm, certificate, ?_, namesNodup⟩
   rw [projection, composites, IsScalarRuntimeLayer.compositeEnvironment_objectComposite]
-  simp only [ConcreteTypeLayout.ObjectTag.objectLayout,
-    ConcreteTypeLayout.Projection.objectLayout, ProjectionHeaderClight.objectComposite,
-    LeanObjectTagClight.objectComposite]
+  simp only [ObjectHeaderIdentifiers.objectLayout, ObjectHeaderIdentifiers.composite,
+    ObjectHeaderIdentifiers.composite]
   rfl
 
 /-- Every header built by `DataSetterRuntimeHeaderClight.build` at the LP64 context gives the

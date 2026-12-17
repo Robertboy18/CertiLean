@@ -233,12 +233,12 @@ theorem ClightCallRun.mono
     valueRelated, weaken typed⟩
 
 /--
-`ClightCallRun` restricted to the worlds `allocation`, source states `state` and memories `memory`
-that satisfy `good`: the call of `function` runs from every such state related to `memory` as
-`ClightCallRun` states, and the final world, source state and memory satisfy `good` again.
+`ClightCallRun` between the premise `pre` and the fact `post` on the world, the source state and the
+memory: the call of `function` runs from every state related to a memory where `pre` holds as
+`ClightCallRun` states, and the final world, source state and memory satisfy `post`.
 -/
-def ClightCallRunAt
-    (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
+def ClightCallRunBetween
+    (pre post : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
     (program : CheckedProgram)
     (runtime : Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers)
@@ -254,7 +254,7 @@ def ClightCallRunAt
     (continuation : ClightSemantics.Continuation (clightModel program runtime))
     (temporary : Clight.Ident),
     AllocationStateRelation projectionIds reserved allocation state memory →
-    good allocation state memory →
+    pre allocation state memory →
     (∀ block, reserved block → memory.validBlock block) →
     allocation.ArgumentsRelation arguments argumentValues →
     ArgumentsCasted program runtime memory (function.parameters.map Prod.snd) argumentValues →
@@ -268,9 +268,57 @@ def ClightCallRunAt
       allocation.Extends finalAllocation ∧
       memory.PreservesReservedBlocks reserved finalMemory ∧
       AllocationStateRelation projectionIds reserved finalAllocation finalState finalMemory ∧
-      good finalAllocation finalState finalMemory ∧
+      post finalAllocation finalState finalMemory ∧
       finalAllocation.ValueRelation result resultValue ∧
       resultTyped result
+
+/-- A `ClightCallRunBetween pre post` is one with every weaker result predicate, every stronger
+premise and every weaker fact after the return. -/
+theorem ClightCallRunBetween.mono
+    {pre post stronger weakerPost :
+      BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
+    {resultTyped weaker : CertiLean.Runtime.Value → Prop}
+    {arguments : List CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
+    {result : CertiLean.Runtime.Value}
+    (weaken : resultTyped result → weaker result)
+    (entry : ∀ {allocation state memory}, stronger allocation state memory →
+      pre allocation state memory)
+    (final : ∀ {allocation state memory}, post allocation state memory →
+      weakerPost allocation state memory)
+    (run :
+      ClightCallRunBetween pre post program runtime projectionIds function resultTyped arguments
+        state finalState result) :
+    ClightCallRunBetween stronger weakerPost program runtime projectionIds function weaker
+      arguments state finalState result := by
+  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
+    temporary relation holds valid related casted
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, finalRelation,
+      finalHolds, valueRelated, typed⟩ :=
+    run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
+      temporary relation (entry holds) valid related casted
+  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, finalRelation,
+    final finalHolds, valueRelated, weaken typed⟩
+
+/--
+`ClightCallRun` restricted to the worlds `allocation`, source states `state` and memories `memory`
+that satisfy `good`: the call of `function` runs from every such state related to `memory` as
+`ClightCallRun` states, and the final world, source state and memory satisfy `good` again
+(`ClightCallRunBetween good good`).
+-/
+def ClightCallRunAt
+    (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
+    (program : CheckedProgram)
+    (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers)
+    (function : Clight.Function)
+    (resultTyped : CertiLean.Runtime.Value → Prop)
+    (arguments : List CertiLean.Runtime.Value)
+    (state finalState : CertiLean.Runtime.State)
+    (result : CertiLean.Runtime.Value) : Prop :=
+  ClightCallRunBetween good good program runtime projectionIds function resultTyped arguments
+    state finalState result
 
 /-- `ClightCallRunAt` at an invariant `good` of the world and the source state that does not read
 the memory. -/

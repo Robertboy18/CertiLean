@@ -84,7 +84,7 @@ theorem closureCountedCallRunWith
     {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies [] false spines
+        paps applies [] false spines (fun _ => none)
         ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
         ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
         ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code
@@ -268,7 +268,7 @@ theorem closureCountedCallRunAt
     {closures : Bool}
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies [] false spines
+        paps applies [] false spines (fun _ => none)
         ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
         ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
         ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code

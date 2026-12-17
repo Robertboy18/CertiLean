@@ -251,7 +251,8 @@ theorem firstExportClosed :
       (Clight1FunctionEntry FirstExport.checked runtime)
       (NamedFunctions FirstExport.checked firstExportNames) RefCountRuntimeLayer.Payload
       (namedCallee FirstExport.checked (firstExportExternals ++ firstExportNames)) :=
-  externalCallsClosed_of_names FirstExport.namesNodup firstExportNames_check
+  externalCallsClosed_of_names (program := FirstExport.checked)
+    FirstExport.programCertificate.definitionNamesNodup firstExportNames_check
     fun name member _ h => by
       simp only [firstExportExternals, List.mem_cons, List.not_mem_nil, or_false] at member
       rcases member with rfl | rfl
@@ -288,7 +289,7 @@ theorem argumentImage_field (m : Memory.State) (k n : UInt32) :
     (.pointer m.nextBlock Offset.zero) (List.mem_singleton_self _)
   cases hblock
   have transition := ConstructorImage.allocate_transition
-    ⟨0, [.ref 0, .tagged n.toNat]⟩ ((objectImage (some k)).1.target m).1
+    ⟨0, [.ref 0, .tagged n.toNat], [], []⟩ ((objectImage (some k)).1.target m).1
   have fresh : ¬ ((objectImage (some k)).1.target m).1.validBlock
       ((objectImage (some k)).1.target m).1.nextBlock := by
     simp [Memory.State.validBlock]

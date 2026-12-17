@@ -49,10 +49,10 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq
 
 open Lean Elab Term Meta in
 /-- `private% n`: the private declaration `n` of the one imported module that declares it
-(`CertiLean.privateConst?`); an error when no imported module declares `n` `private`, and an
-error that names the modules when more than one does. -/
+(`CertiLean.Tactic.privateConst?`); an error when no imported module declares `n` `private`, and
+an error that names the modules when more than one does. -/
 elab "private% " n:ident : term => do
-  match ← withRef n (CertiLean.privateConst? n.getId) with
+  match ← withRef n (CertiLean.Tactic.privateConst? n.getId) with
   | some c => mkConstWithFreshMVarLevels c
   | none => throwError "no imported private declaration {n.getId}"
 

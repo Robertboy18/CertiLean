@@ -12,11 +12,13 @@ import CertiLean.Tactic.Header.Generate
 Lean's `Float.Model` (binary64) and `Float32.Model` (binary32) are two structures, over `UInt64`
 and `UInt32`, with the same definitions over the format-generic `Float.Model.UnpackedFloat`
 (`ofBits` is `pack (UnpackedFloat.unpack spec a.toBitVec)`, `add` is
-`pack (UnpackedFloat.add spec a.unpack b.unpack)`, …); the concrete model's `Binary64` and
-`Binary32` are two namespaces of the same definitions at the two widths (`isNaN`, `quietNaN`,
-`binary`, `neg`, …, `CompCert.V318.Concrete`). The facts about `UnpackedFloat` are proved once for
-every format (`Tactic.Header.LeanFloat.pack_unpack` and the others); the facts about the two
-structures and the two namespaces are generated here from one text per fact, once per width:
+`pack (UnpackedFloat.add spec a.unpack b.unpack)`, …); the concrete model's operations on the
+bits (`FloatFormat.isNaN`, `quietNaN`, `binary`, `neg`, …, `CompCert.V318.Concrete`) are defined
+once over the class `FloatFormat`, whose two instances read the bits through the two structures,
+with the masks of each width (`Binary64.exponentMask`, `Binary32.exponentMask`, …). The facts about
+`UnpackedFloat` are proved once for every format (`Tactic.Header.LeanFloat.pack_unpack` and the
+others); the facts about the two structures and the two instances are generated here from one
+text per fact, once per width:
 
 * `float_model_theorems M F`, in the namespace of the lemmas of the model `M` (`Float.Model` or
   `Float32.Model`) of the float type `F` (`Float` or `Float32`), declares
@@ -35,9 +37,10 @@ structures and the two namespaces are generated here from one text per fact, onc
   `unpack_neg`, `model_neg`, `ofBits_neg` (`F.ofBits (neg v) = -F.ofBits v`) and the comparisons
   `equal_eq_beq`, `less_eq_lt`, `lessEqual_eq_le`, for every bit pattern.
 
-The generated text is not hygienic: it names the constants of the width by the names of the
-namespace it runs in, and the modules that run the commands open `Float.Model` and
-`Float.Model.UnpackedFloat` (`Tactic.Header.LeanFloat`, `Tactic.Header.LeanFloat32`).
+The generated text is not hygienic: it names the masks of the width by the names of the
+namespace it runs in and the operations by their names in `FloatFormat`, and the modules that run
+the commands open `Float.Model` and `Float.Model.UnpackedFloat` (`Tactic.Header.LeanFloat`,
+`Tactic.Header.LeanFloat32`).
 -/
 
 namespace CertiLean.Tactic.Header.Generate
@@ -143,30 +146,33 @@ elab "binary_word_theorems " L:ident M:ident F:ident spec:ident U:ident W:ident 
     ← `(
     /-- `quietNaN` keeps the exponent field. -/
     theorem exponent_quietNaN (v : $W) :
-        BitVec.extractLsb' $p $k (quietNaN v).toBitVec = BitVec.extractLsb' $p $k v.toBitVec := by
+        BitVec.extractLsb' $p $k (FloatFormat.quietNaN v).toBitVec = BitVec.extractLsb' $p $k
+            v.toBitVec := by
       have hQ : ∀ j < $k, quietMask.toBitVec.getLsbD ($p + j) = false := by decide
       ext j hj
-      simp only [BitVec.getElem_extractLsb', quietNaN, $(nsIdent U "toBitVec_or"):ident,
+      simp only [BitVec.getElem_extractLsb', FloatFormat.quietNaN, FloatFormat.quietMask,
+          $(nsIdent U "toBitVec_or"):ident,
         BitVec.getLsbD_or, hQ j hj, Bool.or_false]),
     ← `(
     /-- The mantissa field of `quietNaN v` is not zero: its quiet bit is set. -/
     theorem mantissa_quietNaN (v : $W) :
-        BitVec.extractLsb' 0 $p (quietNaN v).toBitVec ≠ BitVec.ofNat $p 0 := by
+        BitVec.extractLsb' 0 $p (FloatFormat.quietNaN v).toBitVec ≠ BitVec.ofNat $p 0 := by
       intro h
       have hQ : quietMask.toBitVec[$q] = true := by decide
       have := congrArg (·.getLsbD $q) h
-      simp [quietNaN, $(nsIdent U "toBitVec_or"):ident, hQ] at this),
+      simp [FloatFormat.quietNaN, FloatFormat.quietMask, $(nsIdent U "toBitVec_or"):ident,
+          hQ] at this),
     ← `(
     /-- A bit pattern that `isNaN` accepts unpacks to the NaN. -/
-    theorem unpack_of_isNaN {v : $W} (h : isNaN v = true) :
+    theorem unpack_of_isNaN {v : $W} (h : FloatFormat.isNaN v = true) :
         UnpackedFloat.unpack $spec v.toBitVec = .notANumber :=
       have h := of_decide_eq_true h
       $(lemma "unpack_eq_notANumber") (exponent_of_and_exponentMask h.1)
         (mantissa_of_and_fractionMask h.2)),
     ← `(
     /-- The quieted bit pattern of a NaN unpacks to the NaN. -/
-    theorem unpack_quietNaN {v : $W} (h : isNaN v = true) :
-        UnpackedFloat.unpack $spec (quietNaN v).toBitVec = .notANumber :=
+    theorem unpack_quietNaN {v : $W} (h : FloatFormat.isNaN v = true) :
+        UnpackedFloat.unpack $spec (FloatFormat.quietNaN v).toBitVec = .notANumber :=
       have h := of_decide_eq_true h
       $(lemma "unpack_eq_notANumber")
         ((exponent_quietNaN v).trans (exponent_of_and_exponentMask h.1)) (mantissa_quietNaN v)),
@@ -182,8 +188,8 @@ elab "binary_word_theorems " L:ident M:ident F:ident spec:ident U:ident W:ident 
     the model's result. -/
     theorem model_binary {operation : $M → $M → $M}
         (left : ∀ y, operation .nan y = .nan) (right : ∀ x, operation x .nan = .nan) (a b : $W) :
-        model (binary operation a b) = operation (model a) (model b) := by
-      unfold binary
+        model (FloatFormat.binary operation a b) = operation (model a) (model b) := by
+      unfold FloatFormat.binary
       split
       · rename_i ha
         rw [model_of_unpack (unpack_quietNaN ha), model_of_unpack (unpack_of_isNaN ha), left]
@@ -193,36 +199,41 @@ elab "binary_word_theorems " L:ident M:ident F:ident spec:ident U:ident W:ident 
         · simp only
           split
           · rename_i hr
-            rw [$(nsIdent L "model_eq_nan_of_isNaN"):ident hr]
+            rw [$(nsIdent L "model_eq_nan_of_isNaN"):ident (x := operation (model a) (model b)) hr]
             decide
           · exact $(nsIdent L "model_ofBits_toBits") _),
     ← `(
     /-- `neg` keeps the mantissa field. -/
     theorem mantissa_neg (v : $W) :
-        BitVec.extractLsb' 0 $p (neg v).toBitVec = BitVec.extractLsb' 0 $p v.toBitVec := by
+        BitVec.extractLsb' 0 $p (FloatFormat.neg v).toBitVec = BitVec.extractLsb' 0 $p v.toBitVec
+            := by
       have hS : ∀ j < $p, signMask.toBitVec.getLsbD (0 + j) = false := by decide
       ext j hj
-      simp only [BitVec.getElem_extractLsb', neg, $(nsIdent U "toBitVec_xor"):ident,
+      simp only [BitVec.getElem_extractLsb', FloatFormat.neg, FloatFormat.signMask,
+          $(nsIdent U "toBitVec_xor"):ident,
         BitVec.getLsbD_xor, hS j hj, Bool.xor_false]),
     ← `(
     /-- `neg` keeps the exponent field. -/
     theorem exponent_neg (v : $W) :
-        BitVec.extractLsb' $p $k (neg v).toBitVec = BitVec.extractLsb' $p $k v.toBitVec := by
+        BitVec.extractLsb' $p $k (FloatFormat.neg v).toBitVec = BitVec.extractLsb' $p $k
+            v.toBitVec := by
       have hS : ∀ j < $k, signMask.toBitVec.getLsbD ($p + j) = false := by decide
       ext j hj
-      simp only [BitVec.getElem_extractLsb', neg, $(nsIdent U "toBitVec_xor"):ident,
+      simp only [BitVec.getElem_extractLsb', FloatFormat.neg, FloatFormat.signMask,
+          $(nsIdent U "toBitVec_xor"):ident,
         BitVec.getLsbD_xor, hS j hj, Bool.xor_false]),
     ← `(
     /-- The sign that the sign field of `neg v` reads as is the opposite of the sign of `v`. -/
     theorem sign_neg (v : $W) :
-        Sign.ofBitVec (BitVec.extractLsb' $s 1 (neg v).toBitVec) =
+        Sign.ofBitVec (BitVec.extractLsb' $s 1 (FloatFormat.neg v).toBitVec) =
           -Sign.ofBitVec (BitVec.extractLsb' $s 1 v.toBitVec) := by
       have hS : signMask.toBitVec[$s] = true := by decide
-      have hx : BitVec.extractLsb' $s 1 (neg v).toBitVec =
+      have hx : BitVec.extractLsb' $s 1 (FloatFormat.neg v).toBitVec =
           BitVec.extractLsb' $s 1 v.toBitVec ^^^ 1#1 := by
         ext j hj
         obtain rfl : j = 0 := by omega
-        simp [BitVec.getElem_extractLsb', neg, $(nsIdent U "toBitVec_xor"):ident, hS]
+        simp [BitVec.getElem_extractLsb', FloatFormat.neg, FloatFormat.signMask,
+            $(nsIdent U "toBitVec_xor"):ident, hS]
       rw [hx]
       generalize BitVec.extractLsb' $s 1 v.toBitVec = x
       have : x = 0#1 ∨ x = 1#1 := by
@@ -234,14 +245,14 @@ elab "binary_word_theorems " L:ident M:ident F:ident spec:ident U:ident W:ident 
     ← `(
     /-- `neg v` unpacks to the negation of the unpacking of `v`. -/
     theorem unpack_neg (v : $W) :
-        UnpackedFloat.unpack $spec (neg v).toBitVec =
+        UnpackedFloat.unpack $spec (FloatFormat.neg v).toBitVec =
           (UnpackedFloat.unpack $spec v.toBitVec).neg :=
       $(lemma "unpack_of_neg_sign") (mantissa_neg v) (exponent_neg v) (sign_neg v)),
     ← `(
     /-- **`neg v` reads as the negation of the float `v` reads as**, for every bit pattern (a NaN
     reads as the NaN, whatever its sign bit). -/
-    theorem model_neg (v : $W) : model (neg v) = -model v := by
-      show $(nsIdent M "pack") (UnpackedFloat.unpack $spec (neg v).toBitVec) =
+    theorem model_neg (v : $W) : model (FloatFormat.neg v) = -model v := by
+      show $(nsIdent M "pack") (UnpackedFloat.unpack $spec (FloatFormat.neg v).toBitVec) =
         $(nsIdent M "pack") (UnpackedFloat.unpack $spec
           ($(nsIdent U "ofBitVec") (UnpackedFloat.pack $spec
             (UnpackedFloat.unpack $spec v.toBitVec))).toBitVec).neg
@@ -250,19 +261,20 @@ elab "binary_word_theorems " L:ident M:ident F:ident spec:ident U:ident W:ident 
       · rw [h]; rfl
       · rw [$(lemma "pack_unpack"):ident ($(lemma "valid_of_unpack_ne") h)]),
     ← `(
-    $(docComment s!"`{F.getId}.ofBits (neg v) = -{F.getId}.ofBits v`."):docComment
-    theorem ofBits_neg (v : $W) : $(nsIdent F "ofBits") (neg v) = -$(nsIdent F "ofBits") v :=
+    $(docComment s!"`{F.getId}.ofBits (FloatFormat.neg v) = -{F.getId}.ofBits v`."):docComment
+    theorem ofBits_neg (v : $W) : $(nsIdent F "ofBits") (FloatFormat.neg v) =
+        -$(nsIdent F "ofBits") v :=
       congrArg $(nsIdent F "ofModel") (model_neg v)),
     ← `(
     $(docComment s!"`equal x y` is `{F.getId}.beq` of the floats that `{F.getId}.ofBits` reads \
       from `x` and `y`."):docComment
     theorem equal_eq_beq (x y : $W) :
-        equal x y = ($(nsIdent F "ofBits") x == $(nsIdent F "ofBits") y) := rfl),
+        FloatFormat.equal x y = ($(nsIdent F "ofBits") x == $(nsIdent F "ofBits") y) := rfl),
     ← `(
     $(docComment s!"`less x y` is `{F.getId}.lt` of the floats that `{F.getId}.ofBits` reads \
       from `x` and `y`."):docComment
     theorem less_eq_lt (x y : $W) :
-        less x y = ($(nsIdent F "ofBits") x).lt ($(nsIdent F "ofBits") y) := by
+        FloatFormat.less x y = ($(nsIdent F "ofBits") x).lt ($(nsIdent F "ofBits") y) := by
       show $(nsIdent M "lt") (model x) (model y) =
         decide ($(nsIdent M "lt") (model x) (model y) = true)
       cases $(nsIdent M "lt") (model x) (model y) <;> rfl),
@@ -270,14 +282,14 @@ elab "binary_word_theorems " L:ident M:ident F:ident spec:ident U:ident W:ident 
     $(docComment s!"`lessEqual x y` is `{F.getId}.le` of the floats that `{F.getId}.ofBits` \
       reads from `x` and `y`."):docComment
     theorem lessEqual_eq_le (x y : $W) :
-        lessEqual x y = ($(nsIdent F "ofBits") x).le ($(nsIdent F "ofBits") y) := by
+        FloatFormat.lessEqual x y = ($(nsIdent F "ofBits") x).le ($(nsIdent F "ofBits") y) := by
       show $(nsIdent M "le") (model x) (model y) =
         decide ($(nsIdent M "le") (model x) (model y) = true)
       cases $(nsIdent M "le") (model x) (model y) <;> rfl)]
   for cmd in cmds do elabCommand cmd
   for (op, noun) in floatOperations do
     let name := mkIdent (.mkSimple s!"model_{op}")
-    let operation := mkIdent (.mkSimple op)
+    let operation := mkIdent (`FloatFormat ++ Name.mkSimple op)
     let symbol := match op with
       | "add" => "+" | "sub" => "-" | "mul" => "*" | _ => "/"
     elabCommand (← `(

@@ -4,13 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EndToEnd.ToneOf.Source
 import CertiLean.Tactic.Certify.Certify
 
 /-!
 # Bodies with `cases` blocks on bytes certified by `certilean`
 
 Lean 4.35's code generator represents `Bool` and an enumeration such as
-`Color` by their constructor indices as `UInt8`, and compiles a `match` on
+`Color` (the enumeration of `EndToEnd.ToneOf.Source`) by their constructor indices as `UInt8`, and compiles a `match` on
 them to a `cases` block on that byte, which the emitter lowers to a C `if`
 for two alternatives and to a `switch` otherwise. Each `certilean f`
 below adds `f.certified.refines`, the theorem that the Clight function the
@@ -31,28 +32,22 @@ constructors of the parameter's type for a default alternative), the call of
 the Clight function returns the scalar that way returns. `Source.Choose` and
 its siblings take its conjuncts for the constructors of the source types.
 
-`isSome'` and `getOr0` take an `Option UInt32` object. They have no
-`certilean` line here: `EndToEnd.IsSome.Source` and
-`EndToEnd.GetOr0.Source` certify the same definitions through the object path
-of `certilean` (`EndToEnd.Closing.Object`; the fragment `objectTag` for
+The examples over an `Option UInt32` object are `EndToEnd.IsSome.Source` and
+`EndToEnd.GetOr0.Source`: they certify through the object path of
+`certilean` (`EndToEnd.Closing.Object`; the fragment `objectTag` for
 `isSome'`, whose arms are straight-line, and `objectField` for `getOr0`, whose
-`some` arm projects and unboxes the field), and
-`lake exe certify CertiLean.EndToEnd.Examples.Cases` certifies these copies
-through it too. The command reports every function of the module with its
-verdict.
+`some` arm projects and unboxes the field).
+`lake exe certify CertiLean.EndToEnd.Examples.Cases` reports every function
+of this module with its verdict.
 -/
 
 namespace CertiLean.EndToEnd.Examples
 
-/-- Three colors, which Lean represents by their constructor indices as `UInt8`. -/
-inductive Color where
-  | red
-  | green
-  | blue
+open CertiLean.EndToEnd.ToneOf (Color)
 
 /-- The constructor index by which Lean's compiled code represents a `Color`, the byte that
 `colorCode`, `pick`, `classify` and `mixed` receive for it. -/
-def Color.tag : Color → UInt8
+def _root_.CertiLean.EndToEnd.ToneOf.Color.tag : Color → UInt8
   | .red => 0
   | .green => 1
   | .blue => 2
@@ -89,17 +84,6 @@ def mixed (c : Color) (b : Bool) : UInt32 :=
   | .red => if b then 10 else 11
   | .green => 12
   | .blue => 13
-
-/-- Whether an optional word is present, as `1` or `0`; its parameter is an object. -/
-def isSome' : Option UInt32 → UInt32
-  | some _ => 1
-  | none => 0
-
-/-- The word of an optional word, or `0`; its borrowed parameter is an object. -/
-def getOr0 (o : @& Option UInt32) : UInt32 :=
-  match o with
-  | some x => x
-  | none => 0
 
 certilean choose
 certilean colorCode

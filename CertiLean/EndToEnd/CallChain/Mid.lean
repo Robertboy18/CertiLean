@@ -6,15 +6,15 @@ Authors: Robert Joseph George
 
 import CertiLean.EndToEnd.CallChain.Leaf
 import CertiLean.Tactic.Certify.Total
+import CertiLean.Runtime.Concrete.CtorRead
 
 /-!
 # `mid` as a framed callee that calls
 
 `midFunction.declaration`, the internalized declaration of `mid` that the pipeline run
 `evaluation` records, has the body `midCode`: `let _x.5 := leaf x.4; return _x.5`
-(`midValue_eq`, checked by the kernel). `midPlacement` places that body in its lowered C function
-`midLowered`, and `midFunctionNames` is the emitted-name certificate of that function, both
-computed by the kernel from the recorded module.
+(`midValue_eq`, checked by the kernel). `midPlacement`, computed by the kernel from the recorded
+module, places that body in its lowered C function `midLowered`.
 
 `chainDeclarations` is the module `[leafDeclaration, midDeclaration]` of the callees, and
 `functions` sends `leaf`, `mid` and `top` to their lowered C functions.
@@ -90,40 +90,31 @@ abbrev leafCallLet : LetDecl .impure where
 abbrev midCode : Code .impure :=
   .let leafCallLet (.return leafCallLet.fvarId)
 
-/-- The value of `midDeclaration` is the impure code `midCode`. -/
-theorem midValue_eq : midDeclaration.value = .code midCode := by
-  kernel_rfl
+certilean_certificate value_eq (name := midValue_eq) (declaration := midDeclaration) (code := midCode)
 
 /-- The parameters of `midDeclaration` are exactly `midParameter`. -/
-theorem midParams_eq : midDeclaration.params = #[midParameter] := by
-  kernel_rfl
+certilean_certificate params_eq (name := midParams_eq) (declaration := midDeclaration)
+    (parameters := #[midParameter])
 
 /-- `midDeclaration` is one of the internalized declarations of `resolved`. -/
 certilean_certificate declaration_mem (name := midDeclaration_mem)
     (declaration := midDeclaration) (function := midFunction)
 
 /-- The emitter context inside `mid`. -/
-abbrev midContext : Direct.Context :=
-  FunctionContext.forDeclaration (resolved.context runtime) midDeclaration
+certilean_certificate directContext (name := midContext) (declaration := midDeclaration)
 
 /-- The C names and modes the emitter resolves for `mid`. -/
-def midInformation : Direct.FunctionInfo :=
-  okValue (Direct.requireFunction (resolved.context runtime) midDeclaration.name)
-    (by decide +kernel)
+certilean_certificate information (name := midInformation) (declaration := midDeclaration)
 
 /-- `Direct.requireFunction` resolves the name of `midDeclaration` in the emitter context `resolved.context runtime` to
 `midInformation`. -/
-theorem midRequireFunction_eq :
-    Direct.requireFunction (resolved.context runtime) midDeclaration.name =
-      .ok midInformation :=
-  eq_okValue _ _
+certilean_certificate requireFunction_eq (name := midRequireFunction_eq)
+    (declaration := midDeclaration) (information := midInformation)
 
 /-- `Direct.emitFunctionDefinition` emits `midFunction.definition` for `midDeclaration` in the emitter context
 `resolved.context runtime`. -/
-theorem midDefinition_eq :
-    Direct.emitFunctionDefinition (resolved.context runtime) midDeclaration =
-      .ok (some midFunction.definition) := by
-  kernel_rfl
+certilean_certificate definition_eq (name := midDefinition_eq) (declaration := midDeclaration)
+    (definition := midFunction.definition)
 
 /-- `ToClight.lowerFunction` lowers `midFunction.definition` with its string table to `midLowered`. -/
 certilean_certificate lowered_eq (name := midLowered_eq) (function := midFunction)
@@ -132,101 +123,32 @@ certilean_certificate lowered_eq (name := midLowered_eq) (function := midFunctio
 /-! ## The emitted placement -/
 
 /-- The lowering of `mid`'s parameter list from the string table it is lowered with. -/
-def midParameterLowering : List (Clight.Ident × Clight.CType) × ToClight.State :=
-  okValue
-    ((midFunction.definition.parameters.mapM (ToClight.addParameter clightContext)).run
-      { stringTable := midFunction.stringTable })
-    (by decide +kernel)
+certilean_certificate parameterLowering (name := midParameterLowering)
+    (definition := midFunction.definition) (stringTable := midFunction.stringTable)
 
 /-- The lowering state at `_start` of `mid`. -/
-abbrev midStartState : ToClight.State :=
-  midParameterLowering.2
+certilean_certificate startState (name := midStartState) (lowering := midParameterLowering)
 
 /-- The Surface-C body the emitter produces for `mid`. -/
-def midSurfaceBody : Surface.Statement :=
-  okValue (Direct.emitCode midContext midCode) (by decide +kernel)
+certilean_certificate body (name := midSurfaceBody) (context := midContext) (code := midCode)
 
 /-- The checked Clight lowering of `mid`'s body at `_start`. -/
-def midBodyLowering : List Clight.Statement × ToClight.State :=
-  okValue ((ToClight.lowerStatements clightContext [midSurfaceBody]).run midStartState)
-    (by decide +kernel)
+certilean_certificate bodyLowering (name := midBodyLowering) (body := midSurfaceBody)
+    (state := midStartState)
 
 /-- The emitted placement of `mid`'s body inside its lowered C function: nothing precedes
 `_start`, as the parameter is an ordinary C parameter. -/
-def midPlacement
-    (runtime : Concrete.Runtime.Interface)
-    (continuation : ClightSemantics.Continuation (clightModel checked runtime)) :
-    EmittedFunctionStartPlacement midContext midCode clightContext midLowered
-      continuation where
-  definition := midFunction.definition
-  stringTable := midFunction.stringTable
-  parameters := midParameterLowering.1
-  parameterState := midStartState
-  bodyInitialLoweringState := midStartState
-  bodyFinalLoweringState := midBodyLowering.2
-  surfaceOuterBefore := []
-  body := midSurfaceBody
-  entryName := "_start"
-  entryLabel := LP64ClightContext.sourceIdentifier "_start"
-  clightOuterBefore := []
-  bodyStatements := midBodyLowering.1
-  bodyEmission := eq_okValue _ _
-  definitionBody := by kernel_rfl
-  parametersLowering := eq_okValue _ _
-  entryIdentifier := rfl
-  outerBeforeLowering := by
-    rw [ToClight.lowerStatements]
-    rfl
-  bodyLowering := eq_okValue _ _
-  functionLowering := midLowered_eq
-  outerLabelsAbsent := by
-    intro statement member
-    simp at member
-
-/-- The emitted function of `mid`, with the emission and placement data from which its
-separation from runtime helper names is derived. -/
-def midFunctionNames
-    (runtime : Concrete.Runtime.Interface)
-    (continuation : ClightSemantics.Continuation (clightModel checked runtime)) :
-    OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-      (model := clightModel checked runtime)
-      (clightContext := LP64ClightContext.context)
-      midContext midLowered.function where
-  code := midCode
-  lowered := midLowered
-  continuation := continuation
-  placement := midPlacement runtime continuation
-  function_eq := rfl
-  baseContext := resolved.context CallChain.runtime
-  declaration := midDeclaration
-  info := midInformation
-  sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-  requireFunction := midRequireFunction_eq
-  active := by decide +kernel
-  value_eq := midValue_eq
-  emission := midDefinition_eq
+certilean_certificate placement (name := midPlacement) (model := clightModel checked)
+    (definition := midFunction.definition) (stringTable := midFunction.stringTable)
+    (body := midSurfaceBody) (code := midCode) (context := midContext) (lowered := midLowered)
+    (lowering := midParameterLowering) (state := midStartState) (statements := midBodyLowering)
+    (lowered_eq := midLowered_eq)
 
 /-! ## Facts about the lowered function and the emitter context -/
-
-/-- The parameter of `mid`'s C function: `uint8_t v_x_4_`. -/
-theorem midLowered_parameters :
-    midLowered.function.parameters =
-      [(LP64ClightContext.sourceIdentifier "v_x_4_", ScalarClight.uint8Type)] := by
-  kernel_rfl
-
-/-- The local of `mid`'s C function: the object `leaf` returns. -/
-theorem midLowered_variables :
-    midLowered.function.variables =
-      [(LP64ClightContext.sourceIdentifier "v___x_5_", objectType)] := by
-  kernel_rfl
 
 /-- `Direct.emitJoinPoints` emits no join points for `midCode` in `midContext`. -/
 certilean_certificate emitJoinPoints_eq (name := midEmitJoinPoints_eq)
     (context := midContext) (code := midCode)
-
-/-- `midContext` gives the free variable `uniqFVarId 4` the type `uint8`. -/
-certilean_certificate localType (name := midContext_localType)
-    (context := midContext) (fvar := uniqFVarId 4) (type := uint8)
 
 /-! ## The module of the callees -/
 
@@ -252,17 +174,6 @@ def functions (name : Name) : Option Clight.Function :=
 
 /-! ## The compiler readiness of `mid` -/
 
-/-- The C local of the parameter of `mid`: `uint8_t v_x_4_`. -/
-def midParameterBinding : ToClight.LocalBinding where
-  sourceName := "v_x_4_"
-  identifier := LP64ClightContext.sourceIdentifier "v_x_4_"
-  type := ScalarClight.uint8Type
-  kind := .variable
-
-/-- The locals of `midStartState` are exactly `midParameterBinding`. -/
-theorem midStartState_locals : midStartState.locals = [midParameterBinding] := by
-  kernel_rfl
-
 /-- `mid` calls `leaf`, of arity one, and matches on no constructor. -/
 def midGlobals : GlobalInfo where
   functionArity name := if name = `CertiLean.EndToEnd.CallChain.leaf then some 1 else none
@@ -271,31 +182,6 @@ def midGlobals : GlobalInfo where
 /-- The emitter context `midContext` covers the global information `midGlobals` (`Readiness.ContextCoversGlobals`). -/
 certilean_certificate globalsCovered (name := midGlobalsCovered) (context := midContext)
     (globals := midGlobals) (information := leafInformation)
-
-/-- `ToClight.findLocal?` finds `midParameterBinding` under its source name among the locals of `midStartState`. -/
-theorem midParameterLookup :
-    ToClight.findLocal? midParameterBinding.sourceName midStartState.locals =
-      some midParameterBinding := by
-  rw [midStartState_locals]
-  simp [ToClight.findLocal?, midParameterBinding]
-
-/-- `ToClight.ofType` translates the Surface-C type `uint8` in `LP64ClightContext.context` to the type of
-`midParameterBinding`. -/
-theorem midParameterTypeTranslation :
-    ToClight.ofType LP64ClightContext.context .uint8 = .ok midParameterBinding.type := by
-  kernel_rfl
-
-/-- The checked binding of `mid`'s parameter at `_start`. -/
-def midParameterOrigin :
-    LocalBindingOrigin midContext LP64ClightContext.context midStartState
-      (uniqFVarId 4) where
-  sourceName := midParameterBinding.sourceName
-  sourceSurfaceType := .uint8
-  binding := midParameterBinding
-  localEmission := by kernel_rfl
-  bindingLookup := midParameterLookup
-  typeTranslation := midParameterTypeTranslation
-  variableKind := rfl
 
 /-- The compiler readiness of `mid`'s body: the call of `leaf` on the parameter, returned. -/
 theorem midCodeReady :
@@ -315,105 +201,25 @@ theorem midCodeReady :
       (.return (Or.inl rfl))
 
 /-- The lowering identifiers of `mid`'s locals at `_start` are their source identifiers. -/
-theorem midLoweringIdentifiers :
-    midStartState.SourceIdentifiersAgree LP64ClightContext.context := by
-  intro name binding found
-  rw [midStartState_locals] at found
-  simp only [ToClight.findLocal?] at found
-  split at found
-  · next sameName =>
-      cases found
-      rw [← sameName]
-      rfl
-  · cases found
+certilean_certificate startState_identifiers (name := midLoweringIdentifiers) (state := midStartState)
 
 /-- `mid`'s body calls `leaf`, not `mid`. -/
-theorem midSelfCallsReady :
-    Readiness.CodeSelfCallsReady midContext.currentFunction
-      midContext.currentParameters.toList midCode :=
-  .letDecl (fun same => absurd same (by decide +kernel)) .return
-
-/-- `mid`'s body creates no partial application. -/
-def midPartialApplicationsReady
-    (runtime : Concrete.Runtime.Interface) :
-    PartialApplicationReadiness.CodeReady
-      (clightModel checked runtime) midContext LP64ClightContext.context midCode :=
-  .letDecl () .return
-
-/-- `mid`'s body creates no partial application in its generated function. -/
-def midPartialApplicationLocalsReady :
-    PartialApplicationLocalReadiness.CodeReady midContext
-      LP64ClightContext.context midLowered.function midCode :=
-  .letDecl () .return
+certilean_certificate selfCallsReady (name := midSelfCallsReady) (context := midContext)
+    (code := midCode)
 
 /-! ## The callee -/
 
 /-- `mid` as a generated callee of `checked`: its emitted placement, readiness facts and
 parameter origin, each computed by the kernel from the recorded module. -/
-def midCallee (runtime : Concrete.Runtime.Interface) : GeneratedCallee checked runtime where
-  baseContext := resolved.context CallChain.runtime
-  directContext := midContext
-  declaration := midDeclaration
-  code := midCode
-  info := midInformation
-  lowered := midLowered
-  placement := midPlacement runtime .stop
-  outerEmpty := rfl
-  joinPoints := midEmitJoinPoints_eq
-  context_eq := rfl
-  functionInfo := midRequireFunction_eq
-  active := by decide +kernel
-  value := midValue_eq
-  functionEmission := midDefinition_eq
-  parametersReady :=
-    functionSectionCertificate.functionParametersCNamesReady midDeclaration_mem
-  boxedParametersReady :=
-    functionSectionCertificate.boxedEntryParametersReady midDeclaration_mem
-  labelsUnique :=
-    functionSectionCertificate.codeGeneratedLabelsUnique midDeclaration_mem midValue_eq
-  cNamesReady := functionSectionCertificate.codeCNamesReady midDeclaration_mem midValue_eq
-  joinResolutionReady :=
-    functionSectionCertificate.codeJoinResolutionReady midDeclaration_mem midValue_eq
-  jumpTypesReady :=
-    functionSectionCertificate.codeJumpTypesReady midDeclaration_mem midValue_eq
-  selfCallsReady := midSelfCallsReady
-  partialApplicationsReady := ⟨midPartialApplicationsReady runtime⟩
-  objectRepresentationsReady :=
-    functionSectionCertificate.codeObjectRepresentationsReady midDeclaration_mem midValue_eq
-  scalarBoxingReady :=
-    functionSectionCertificate.codeScalarBoxingReady midDeclaration_mem midValue_eq
-  returnTypesReady :=
-    functionSectionCertificate.codeReturnTypesReady midDeclaration_mem midValue_eq
-  partialApplicationLocalsReady :=
-    PartialApplicationLocalReadiness.Environment.empty
-      ⟨midPartialApplicationLocalsReady⟩
-  globals := midGlobals
-  globalsCovered := midGlobalsCovered
-  ready := midCodeReady
-  origins := .cons midParameterOrigin .nil
-  parameters_eq := midLowered_parameters
-  namesNodup := by
-    rw [midLowered_parameters, midLowered_variables]
-    simp [sourceIdentifier_eq_iff]
-  parametersByValue := by
-    rw [midLowered_parameters]
-    intro parameter member
-    simp only [List.mem_singleton] at member
-    subst member
-    exact .int _ _ _
-  loweringIdentifiers := midLoweringIdentifiers
-  localNamesInjective :=
-    localNamesInjective_of_nodup
-      (EmitC.Resolve.FunctionSection.context_localName resolved CallChain.runtime)
-      (by decide +kernel)
-  parametersNodup := by decide +kernel
-  parameterTypes := by
-    intro parameter member
-    have members : midDeclaration.params.toList = [midParameter] := by
-      rw [midParams_eq]
-    rw [members, List.mem_singleton] at member
-    subst member
-    exact midContext_localType
+certilean_certificate callee (name := midCallee) (code := midCode)
+    (context := midContext) (declaration := midDeclaration) (information := midInformation)
+    (lowered := midLowered) (placement := midPlacement runtime) (state := midStartState)
+    (joinPoints := midEmitJoinPoints_eq) (requireFunction_eq := midRequireFunction_eq)
+    (value_eq := midValue_eq) (definition_eq := midDefinition_eq)
+    (functionSection := functionSectionCertificate) (declaration_mem := midDeclaration_mem)
+    (selfCallsReady := midSelfCallsReady) (globals := midGlobals)
+    (globalsCovered := midGlobalsCovered) (ready := midCodeReady)
+    (loweringIdentifiers := midLoweringIdentifiers)
 
 /-! ## `mid` as a declaration of its module -/
 
@@ -525,13 +331,11 @@ abbrev midCallLet : LetDecl .impure where
 abbrev topCode : Code .impure :=
   .let midCallLet (.return midCallLet.fvarId)
 
-/-- The value of `topDeclaration` is the impure code `topCode`. -/
-theorem topValue_eq : topDeclaration.value = .code topCode := by
-  kernel_rfl
+certilean_certificate value_eq (name := topValue_eq) (declaration := topDeclaration) (code := topCode)
 
 /-- The parameters of `topDeclaration` are exactly `topParameter`. -/
-theorem topParams_eq : topDeclaration.params = #[topParameter] := by
-  kernel_rfl
+certilean_certificate params_eq (name := topParams_eq) (declaration := topDeclaration)
+    (parameters := #[topParameter])
 
 /-- The name of the internalized declaration of `top`. -/
 theorem topDeclaration_name : topDeclaration.name = `CertiLean.EndToEnd.CallChain.top := by
@@ -731,7 +535,7 @@ theorem topReturns_some
       Memory.dereference ProjectionHeaderClight.signedIntType finalMemory
         block Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
         (.int 1) ∧
-      Memory.dereference (ProjectionHeaderClight.objectPointerType projectionIds)
+      Memory.dereference projectionIds.objectPointerType
         finalMemory block (Layout.constructorObjectFieldOffset 0) .full
         (.long (taggedWord x.toNat)) := by
   obtain ⟨finalState, heap, run⟩ := exists_topClosedSourceRun x
@@ -741,23 +545,11 @@ theorem topReturns_some
   | returning value finalContinuation finalMemory =>
       obtain ⟨rfl, finalAllocation, _, stateRelated, valueRelated⟩ := related
       obtain ⟨_, rfl⟩ := EmbeddedValueRelation.heap_iff.mp valueRelated
-      have constructor := stateRelated.constructors 0 _ [.tagged x.toNat] [] [] heap rfl
-      obtain ⟨fieldValue, fieldRelated, fieldRead⟩ :=
-        constructor.layout.objectFieldRead 0 (.tagged x.toNat) rfl
-      cases fieldRelated
-      obtain ⟨rc, rcRead, encodes⟩ := constructor.headerRead.rcRead
-      have singleThreaded : CertiLean.Runtime.RefCount.Encodes (.singleThreaded 1) rc :=
-        encodes
-      have rc_eq : rc = 1 := Int32.toInt_inj.mp (by simpa using singleThreaded.2)
-      subst rc_eq
-      have one_eq : (1 : Int32).toUInt32 = 1 := by decide
-      rw [one_eq] at rcRead
+      obtain ⟨valid, rcRead, headerRead, tagRead, fieldRead⟩ :=
+        stateRelated.constructors.singleThreadedReads heap rfl rfl
       exact
-        ⟨traces, finalMemory, _, steps, constructor.layout.validBlock, rcRead,
-          (by
-            rw [← optionSome_header]
-            exact constructor.headerRead.headerWordRead),
-          constructor.layout.tagRead, fieldRead⟩
+        ⟨traces, finalMemory, _, steps, valid, rcRead,
+          (by rw [← optionSome_header]; exact headerRead), tagRead, fieldRead 0 _ rfl⟩
   | _ => cases related
 
 end ReturnedObject

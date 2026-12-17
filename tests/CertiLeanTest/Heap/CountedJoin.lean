@@ -410,7 +410,7 @@ theorem isSharedDelete_countedIsShared
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (deleteHeader :
       DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
@@ -912,7 +912,7 @@ theorem resetSwitchDelete_countedResetSwitch
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     {root : Option LexicalRoot}
     {clightTail : List Clight.Statement}
@@ -1052,7 +1052,7 @@ theorem resetBlockDelete_countedResetBlock
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     {root : Option LexicalRoot}
     (structural :
@@ -1189,7 +1189,8 @@ theorem resetBlockDelete_countedResetBlock
           root
 
 /-- Every reuse switch that `reuseSwitchOf?` reads, into join points whose body is `return x`,
-has a counted simulation at the fact `True` when the allocation of the slow arm has a field and
+has a counted simulation at the fact that the object of the token `t` is counted
+(`State.CountedAt`) when the allocation of the slow arm has a field and
 room for `headroom` and the slots of the scalar stores of the slow arm fit (`fits`): every jump to
 the target runs `return x` at the fact `True` (`JumpStructuralEnvironment.countedJumpRecursive`),
 so the jumps of both arms have counted simulations
@@ -1249,7 +1250,8 @@ theorem reuseSwitchReturn_countedReuseSwitch
       (FramedResultRelation reserved rootMemory returnType
         (CountedResultRelation program runtime primitives projectionIds
           executionContinuation.callContinuation targetLocals rootAllocation finalHeadroom))
-      headroom (fun _ => True) (.cases (.mk typeName resultType flag ⟨alternatives⟩)) root := by
+      headroom (fun source => source.CountedAt t)
+      (.cases (.mk typeName resultType flag ⟨alternatives⟩)) root := by
   have jumpAt :
       ∀ {args : Array (Arg .impure)},
         CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
@@ -1273,7 +1275,7 @@ theorem reuseSwitchReturn_countedReuseSwitch
             (LocatedEntryRelation.countedReturnRecursive x ready le) root
   exact LocatedEntryRelation.countedReuseSwitchRecursive includes setterIncludes
     argumentsEnvironment objectSetHeader tagHeader setters littleEndian compatibility switch
-    flagType reference room (fun _ => jumpAt) (fun _ => jumpAt) fits
+    flagType reference room (fun holds => holds) (fun _ => jumpAt) (fun _ => jumpAt) fits
 
 /-- The premises `switch`, `reference` and `fits` of `reuseSwitchReturn_countedReuseSwitch` hold
 of one switch: `reuseSwitchOf?` reads the alternatives whose fast arm `jmp r t` jumps with the
@@ -1297,10 +1299,11 @@ example :
   exact (by decide : 0 < UInt32.size)
 
 /-- Every reuse join point `jp r z := return x` followed by a reuse switch that `reuseSwitchOf?`
-reads and whose arms jump to `r` (`target`) has a counted simulation at every fact `fact` when the
-allocation of the slow arm has a field and room for `headroom` and the slots of the scalar stores
-of the slow arm fit (`fits`): the body `return x` runs at the fact `True`, which every binding of
-the parameters of `r` gives (`LocatedEntryRelation.countedReuseJoinRecursive`). -/
+reads and whose arms jump to `r` (`target`) has a counted simulation at every fact `fact` that
+makes the object of the token `t` counted (`counted`) when the allocation of the slow arm has a
+field and room for `headroom` and the slots of the scalar stores of the slow arm fit (`fits`): the
+body `return x` runs at the fact `True`, which every binding of the parameters of `r` gives
+(`LocatedEntryRelation.countedReuseJoinRecursive`). -/
 theorem reuseJoinReturn_countedReuseJoin
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
@@ -1346,6 +1349,7 @@ theorem reuseJoinReturn_countedReuseJoin
     (flagType : directContext.localType flag = some ImpureType.uint8)
     (reference : ¬(sw.info.size = 0 && sw.info.usize = 0 && sw.info.ssize = 0))
     (room : 1 + headroom < 2 ^ 31)
+    (counted : ∀ {source : CertiLean.Runtime.State}, fact source → source.CountedAt t)
     (body : reuseJoin.value = .return x)
     (ready : ReturnTypeReadiness.ReturnReady directContext returnType x)
     (le : finalHeadroom ≤ headroom)
@@ -1359,7 +1363,7 @@ theorem reuseJoinReturn_countedReuseJoin
       headroom fact (.jp reuseJoin (.cases (.mk typeName resultType flag ⟨alternatives⟩))) root :=
   LocatedEntryRelation.countedReuseJoinRecursive (bodyFact := fun _ => True) includes
     setterIncludes argumentsEnvironment objectSetHeader tagHeader setters littleEndian
-    compatibility boxHeader structural switch target flagType reference room fits
+    compatibility boxHeader structural switch target flagType reference room counted fits
     (by intros; trivial) (by intros; trivial)
     fun {bodyContinuation} callContinuation_eq {_ _ _ _} bodyLowering => by
       have bodyJoins : Direct.emitJoinPoints directContext reuseJoin.value = .ok [] := by
@@ -1375,8 +1379,10 @@ reset switch `next` that `resetSwitchOf?` reads off it with the arms of
 `resetSwitchDelete_countedResetSwitch`, whose body is a reuse join point into `return x` with a
 reuse switch that `reuseSwitchOf?` reads (`LocatedEntryRelation.countedResetReuseJoinRecursive`):
 the arms of the reset switch are those of `resetBlockDelete_countedResetBlock`, the jumps into `j`
-and into `r` give the fact `True`, at which the reuse switch and `return x` run from `headroom`,
-the headroom left after the slow arm's increments. -/
+and into `r` give the facts that the token `t` is counted (`State.CountedAt`) and `True`, at
+which the reuse switch and `return x` run from `headroom`, the headroom left after the slow arm's
+increments. The token is the first parameter of `j` (`params`, `tokenName`, `distinct`): the fast
+arm passes the live counted cell (`DeleteLive`), the slow arm the erased value. -/
 theorem resetReuseReturn_countedResetReuseBlock
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
@@ -1425,7 +1431,7 @@ theorem resetReuseReturn_countedResetReuseBlock
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     {root : Option LexicalRoot}
     (structural :
@@ -1438,6 +1444,9 @@ theorem resetReuseReturn_countedResetReuseBlock
     {t flag x : FVarId} {rsw : Source.Ownership.ReuseSwitch} {reuseFuel : Nat} {typeName : Name}
     {resultType : Expr} {alternatives : List (Alt .impure)} {reuseJoin : FunDecl .impure}
     (value : decl.value = .jp reuseJoin (.cases (.mk typeName resultType flag ⟨alternatives⟩)))
+    {tokenParam flagParam : Param .impure}
+    (params : decl.params.toList = [tokenParam, flagParam]) (tokenName : tokenParam.fvarId = t)
+    (distinct : t.name ≠ flagParam.fvarId.name)
     (constructorIncludes :
       ConstructorRuntimeLayer.Includes runtime program ids.release.projection)
     (setterIncludes : ScalarSetRuntimeLayer.Includes runtime program)
@@ -1492,7 +1501,8 @@ theorem resetReuseReturn_countedResetReuseBlock
       (IncrementsIn borrowed sw.origin code ∧
           ∃ owned, sw.origin ∈ owned ∧ CertiLean.Runtime.OwnedLocalsReady owned borrowed source) ∨
         ∃ target args, code = .jmp target args)
-    (bodyFact := fun _ => True) (reuseFact := fun _ => True) (armFact := fun _ _ => True)
+    (bodyFact := fun source => source.CountedAt t) (reuseFact := fun _ => True)
+    (armFact := fun _ source => source.CountedAt t)
     (allocatedFact := fun _ => True)
     switch projection_eq.symm checkedProgramInput directTarget certificate composites_eq includes
     decrementRefinement exclusive objectLayout namesNodup incrementHeader decrementHeader header
@@ -1553,11 +1563,47 @@ theorem resetReuseReturn_countedResetReuseBlock
       · exact DecrementReady.of_ownedLocalsReady ownedReady member
       · cases impossible)
     (fun _ _ _ _ => .inr ⟨_, _, rfl⟩) (Nat.le_add_left _ _)
-    (by intros; trivial) (by intros; trivial) value constructorIncludes setterIncludes
+    (fun {_} shape {state _ values} holds evaluated bound => by
+      rw [shape] at evaluated
+      rw [params] at bound
+      obtain ⟨_, live, _⟩ := holds
+      have lengths := evaluated.length_eq
+      rcases values with _ | ⟨_, _ | ⟨_, _ | ⟨_, _⟩⟩⟩ <;>
+        first | (simp [bindParams] at bound; done) | (simp at lengths; done) | skip
+      have originRead := EvalArg.fvar_read evaluated.head
+      simp only [bindParams] at bound
+      obtain rfl := Option.some.inj bound
+      intro address read object lookup
+      change ((state.write tokenParam.fvarId _).write flagParam.fvarId _).read t = _
+        at read
+      rw [CertiLean.Runtime.State.read_write_of_name_ne _ _ _ _ distinct, ← tokenName,
+        CertiLean.Runtime.State.read_write, ite_eq_left rfl] at read
+      cases read
+      exact (live originRead lookup).1)
+    (fun {_} shape {state _ values} _ evaluated bound => by
+      rw [shape] at evaluated
+      rw [params] at bound
+      have lengths := evaluated.length_eq
+      rcases values with _ | ⟨_, _ | ⟨_, _ | ⟨_, _⟩⟩⟩ <;>
+        first | (simp [bindParams] at bound; done) | (simp at lengths; done) | skip
+      have erased := EvalArg.erased_value evaluated.head
+      simp only [bindParams] at bound
+      obtain rfl := Option.some.inj bound
+      intro address read
+      change ((state.write tokenParam.fvarId _).write flagParam.fvarId _).read t = _
+        at read
+      rw [CertiLean.Runtime.State.read_write_of_name_ne _ _ _ _ distinct, ← tokenName,
+        CertiLean.Runtime.State.read_write, ite_eq_left rfl] at read
+      cases read
+      cases erased)
+    value constructorIncludes setterIncludes
     objectSetHeader tagHeader setters littleEndian reuseSwitch reuseTarget flagType reference
-    (by rw [Nat.add_sub_cancel]; exact reuseRoom) (by intros; trivial) (by intros; trivial)
-    (by intros; trivial) (by intros; trivial) (by intros; trivial) (by intros; trivial)
-    (by intros; trivial) fits (by intros; trivial) (by intros; trivial)
+    (by rw [Nat.add_sub_cancel]; exact reuseRoom) (fun holds _ _ => holds)
+    (fun holds _ set => holds.keep set.keepsCounted) (fun holds => holds)
+    (fun holds _ _ store => holds.keep store.keepsCounted)
+    (fun holds _ store => holds.keep store.keepsCounted) (fun holds => holds)
+    (by intros; trivial) (by intros; trivial) (by intros; trivial) fits (by intros; trivial)
+    (by intros; trivial)
     fun {bodyContinuation} callContinuation_eq {_ _ _ _} bodyLowering => by
       have bodyJoins : Direct.emitJoinPoints directContext reuseJoin.value = .ok [] := by
         rw [body]

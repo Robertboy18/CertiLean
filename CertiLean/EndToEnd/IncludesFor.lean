@@ -13,7 +13,7 @@ import CertiLean.EndToEnd.Runtime.CalledExternals
 set of the external functions that `program` defines at the callee identifiers of the bodies of
 `functions`. A program names that set itself, as a set `E` of its own (a disjunction of
 equations: `EndToEnd.CallChain.CalledExternal`, `EndToEnd.WrapOf.CalledExternal`), whose
-`GeneratedRuntime.IncludesOn E` is its runtime premise (`IncludesFor`). This module proves the
+`GeneratedRuntime.IncludesOn E` is its runtime premise. This module proves the
 equation of the two sets for every program from one kernel evaluation, so that a program gives
 only the list of its external functions:
 
@@ -28,9 +28,9 @@ only the list of its external functions:
 With it a program's `IncludesOn E` is the premise `IncludesOn (CalledExternals program functions)`
 of the general moves of a run from the generated runtime (`GeneratedRuntime.Steps.of_callsClosedCheck`,
 `EndToEnd.ReturnsFieldAtCalls.of_includesOn`), and the generated runtime cut down to `E` meets it
-(`GeneratedRuntime.includesOn_restrict`). `EndToEnd.CallChain.calledExternals_eq` and
-`EndToEnd.WrapOf.calledExternals_eq` are its instances at the programs of `top`, `mid` and `leaf`
-and of `wrapOf` and `wrap`. All hold for every program, list of identifiers, list of external
+(`GeneratedRuntime.includesOn_restrict`). `EndToEnd.CallChain.topReturnsField` and
+`EndToEnd.WrapOf.wrapOfReturns_some_of_includesFor` apply it at the programs of `top`, `mid` and
+`leaf` and of `wrapOf` and `wrap`. All hold for every program, list of identifiers, list of external
 functions and set.
 -/
 

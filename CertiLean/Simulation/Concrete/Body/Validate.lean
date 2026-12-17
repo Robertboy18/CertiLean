@@ -200,7 +200,7 @@ structure BodyProfile (program : CheckedProgram) (runtime : Runtime.Interface)
                 LP64ClightContext.context runtimeHeader ids) ∧
             projectionIds = ids.projection ∧
             program.composites ids.projection.objectComposite =
-              some (ConcreteTypeLayout.Projection.objectLayout ids.projection))) :=
+              some ids.projection.objectLayout)) :=
     none
   /-- `runtime` includes the scalar-setter runtime layer of `program` (used by
   `constructorSetters`). -/
@@ -270,7 +270,7 @@ structure BodyProfile (program : CheckedProgram) (runtime : Runtime.Interface)
               LP64ClightContext.context runtimeHeader
               (GeneratedMain.DataRuntimeHeaderClight.exclusiveIdentifiers ids) ∧
             program.composites ids.release.projection.objectComposite =
-              some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection) ∧
+              some ids.release.projection.objectLayout ∧
             (program.input.definitions.map Prod.fst).Nodup)) :=
     none
   /-- The header certificate of `lean_ctor_set_tag` (used by `setTag`, in a counted body). -/

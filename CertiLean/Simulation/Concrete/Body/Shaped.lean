@@ -247,7 +247,7 @@ structure ObjectTagLayer (program : CheckedProgram) (runtime : Runtime.Interface
   /-- The LP64 context's `lean_object` type is the object type of the header at `ids`. -/
   leanObjectType :
     LP64ClightContext.context.leanObjectType =
-      LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids)
+      (InlineHeaderClight.objectTagIdentifiers ids).objectType
 
 /--
 The object-tag layer of every LP64 program `certified.lp64_headerCheckedProgram imports
@@ -720,7 +720,8 @@ theorem framedLocatedRecursiveOn
       exact
         LocatedEntryRelation.framedObjectTagIfRecursive slice identifier
           leanObjectType compatibility
-          (callee.functionNames.objectTagLocalAbsent allocated (IsScalarRuntimeLayer.tagIds ids)
+          (callee.functionNames.objectTagLocalAbsent allocated
+              (InlineHeaderClight.objectTagIdentifiers ids)
             identifier)
           discriminantLookup objectType
           (.of_shape slice (HeapInvariant.discriminantShape shape)) route
@@ -845,7 +846,8 @@ theorem framedLocatedRecursiveOn
       subst runtime_eq
       exact
         LocatedEntryRelation.framedObjectTagSwitchJoinsRecursive slice identifier leanObjectType
-          (callee.functionNames.objectTagLocalAbsent allocated (IsScalarRuntimeLayer.tagIds ids)
+          (callee.functionNames.objectTagLocalAbsent allocated
+              (InlineHeaderClight.objectTagIdentifiers ids)
             identifier)
           discriminantLookup objectType
           (.of_shape slice (HeapInvariant.discriminantShape shape)) route
@@ -862,9 +864,6 @@ theorem framedLocatedRecursiveOn
 end ShapedBodyReadyWith
 
 namespace ShapedBodyReady
-
-export ShapedBodyReadyWith (body objectTagIf erased natural scalarLiteral constructor projection
-  unboxUInt32 box call externCall persistentInc persistentDec objectTagSwitch unboxNarrow)
 
 variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}

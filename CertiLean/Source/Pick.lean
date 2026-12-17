@@ -25,6 +25,7 @@ open CertiLean.EmitC
 open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
 open CertiLean.EndToEnd.Examples
+open CertiLean.EndToEnd.ToneOf (Color)
 
 namespace CertiLean.Source.Pick
 

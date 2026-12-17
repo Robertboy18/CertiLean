@@ -51,7 +51,7 @@ masked local `z` reads.
   `maskedReuse` with the result `w` and the allocation `a`) as the inner block, with the other
   owned locals `[c, d]`, inside an enclosing block that masks `[p, c, d]`: `nested_outerFresh`,
   `nested_reuseFresh`, `nested_ownedAllocFresh` and `nested_restKept` are the name premises of
-  `countedCoveredResetNestedReuseRecursive`, and `nested_checkFresh`, `nested_tokenFresh`,
+  `countedCoveredResetNestedLiteralsReuseRecursive`, and `nested_checkFresh`, `nested_tokenFresh`,
   `nested_flagFresh`, `nested_slowReorder`, `nested_allocFresh`, `nested_fastReorder` and
   `nested_zFresh` its premises that depend on `[c, d]` (the slow arm leaves `[d, c]`).
 * `nested_innerMasked`, `nested_outerSlowReorder` and `nested_outerFastReorder`: the premises of

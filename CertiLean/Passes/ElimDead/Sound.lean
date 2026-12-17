@@ -1322,31 +1322,31 @@ mutual
     | _, _, _, _, _, ready, .keepObjectSet hnext _ => do
         return .keepObjectSet ready
           (← DeadCodeTrace.checkClosedCertificate
-            primitives globals limits ready.objectSetNext hnext)
+            primitives globals limits (ready.straightNext rfl) hnext)
     | _, _, _, _, _, ready, .keepUSizeSet hnext _ => do
         return .keepUSizeSet ready
           (← DeadCodeTrace.checkClosedCertificate
-            primitives globals limits ready.usizeSetNext hnext)
+            primitives globals limits (ready.straightNext rfl) hnext)
     | _, _, _, _, _, ready, .keepScalarSet hnext _ => do
         return .keepScalarSet ready
           (← DeadCodeTrace.checkClosedCertificate
-            primitives globals limits ready.scalarSetNext hnext)
+            primitives globals limits (ready.straightNext rfl) hnext)
     | _, _, _, _, _, ready, .setTag hnext => do
         return .setTag ready
           (← DeadCodeTrace.checkClosedCertificate
-            primitives globals limits ready.setTagNext hnext)
+            primitives globals limits (ready.straightNext rfl) hnext)
     | _, _, _, _, _, ready, .increment hnext => do
         return .increment ready
           (← DeadCodeTrace.checkClosedCertificate
-            primitives globals limits ready.incrementNext hnext)
+            primitives globals limits (ready.straightNext rfl) hnext)
     | _, _, _, _, _, ready, .decrement hnext => do
         return .decrement ready
           (← DeadCodeTrace.checkClosedCertificate
-            primitives globals limits ready.decrementNext hnext)
+            primitives globals limits (ready.straightNext rfl) hnext)
     | _, _, _, _, _, ready, .delete hnext => do
         return .delete ready
           (← DeadCodeTrace.checkClosedCertificate
-            primitives globals limits ready.deleteNext hnext)
+            primitives globals limits (ready.straightNext rfl) hnext)
     | _, _, _, _, _, ready, trace => do
         let envSafe ←
           DeadCodeTrace.checkEnvSafeCertificate trace
@@ -1846,7 +1846,7 @@ theorem DeadCodeTrace.ClosedCertificate.simulateFinite
             obtain
               ⟨rightResult, htargetNext, hresults⟩ :=
               hnextIH hobserved
-                (.joinFree ready.objectSetNext nextEnvSafe)
+                (.joinFree (ready.straightNext rfl) nextEnvSafe)
                 fresh captured
                 (hjoins.monoUsed
                   (deadCollectArg_extends _ value))
@@ -1920,7 +1920,7 @@ theorem DeadCodeTrace.ClosedCertificate.simulateFinite
             obtain
               ⟨rightResult, htargetNext, hresults⟩ :=
               hnextIH hobserved
-                (.joinFree ready.usizeSetNext nextEnvSafe)
+                (.joinFree (ready.straightNext rfl) nextEnvSafe)
                 fresh captured
                 (hjoins.monoUsed
                   (UsedLocalDecls.insert_extends _ valueId))
@@ -1992,7 +1992,7 @@ theorem DeadCodeTrace.ClosedCertificate.simulateFinite
             obtain
               ⟨rightResult, htargetNext, hresults⟩ :=
               hnextIH hobserved
-                (.joinFree ready.scalarSetNext nextEnvSafe)
+                (.joinFree (ready.straightNext rfl) nextEnvSafe)
                 fresh captured
                 (hjoins.monoUsed
                   (UsedLocalDecls.insert_extends _ valueId))
@@ -2057,7 +2057,7 @@ theorem DeadCodeTrace.ClosedCertificate.simulateFinite
             obtain
               ⟨rightResult, htargetNext, hresults⟩ :=
               hnextIH hobserved
-                (.joinFree ready.setTagNext nextEnvSafe)
+                (.joinFree (ready.straightNext rfl) nextEnvSafe)
                 fresh captured
                 (hjoins.monoUsed
                   (UsedLocalDecls.insert_extends _ objectId))
@@ -2113,7 +2113,7 @@ theorem DeadCodeTrace.ClosedCertificate.simulateFinite
             obtain
               ⟨rightResult, htargetNext, hresults⟩ :=
               hnextIH hobserved
-                (.joinFree ready.incrementNext nextEnvSafe)
+                (.joinFree (ready.straightNext rfl) nextEnvSafe)
                 fresh captured
                 (hjoins.monoUsed
                   (UsedLocalDecls.insert_extends _ objectId))
@@ -2169,7 +2169,7 @@ theorem DeadCodeTrace.ClosedCertificate.simulateFinite
             obtain
               ⟨rightResult, htargetNext, hresults⟩ :=
               hnextIH hobserved
-                (.joinFree ready.decrementNext nextEnvSafe)
+                (.joinFree (ready.straightNext rfl) nextEnvSafe)
                 fresh captured
                 (hjoins.monoUsed
                   (UsedLocalDecls.insert_extends _ objectId))
@@ -2225,7 +2225,7 @@ theorem DeadCodeTrace.ClosedCertificate.simulateFinite
             obtain
               ⟨rightResult, htargetNext, hresults⟩ :=
               hnextIH hobserved
-                (.joinFree ready.deleteNext nextEnvSafe)
+                (.joinFree (ready.straightNext rfl) nextEnvSafe)
                 fresh captured
                 (hjoins.monoUsed
                   (UsedLocalDecls.insert_extends _ objectId))

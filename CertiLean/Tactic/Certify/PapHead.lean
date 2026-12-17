@@ -23,7 +23,7 @@ ret x_6
 applies no closure, so `closureApplications` reads no step of it. `papHead?` reads that head as
 the steps of the closure route of the counted route: the field projections, increments and
 releases up to the last release, which `ClosureOwnedBodyReady` certifies on the owned parameters
-that the head releases, then the partial applications, which `ClosureBodyReady.pap` certifies,
+that the head releases, then the partial applications, which `ClosureBodyReadyOn.pap` certifies,
 and the body after them. `Tactic/Certify/Decision.lean` selects such bodies for that route
 (`releasesBeforePap`). `papCases?` reads a body that is one `cases` block with such heads in its
 arms (`releasesBeforePapCases`), such as

@@ -13,9 +13,9 @@ The premises of `headline`, with the imported module initializers appended to th
 hold together at one example from the standard library: the checked entry of
 `Std.Time.TimeZone.convertWall` (module `Std.Time.Zoned.Database.Basic`; `convertWall true = .standard`, the argument `true`
 passed as `1` and the constructor returned by its tag `1`) at the certificate
-`⟨recording, false, false, 0, .fragment .casesLine⟩`, the entry `certilean_entry`, the
+`⟨⟨recording, false, false, 0⟩, .fragment .casesLine⟩`, the entry `certilean_entry`, the
 arguments `[.uint8 1]`, the result `.uint8 1` and the word `1`. The recording is
-`convertWall.certified.record`, which `certilean_imported` adds in `CertiLean.Witness.Corpus.Time`
+`convertWall.certified.record`, which `certilean` adds in `CertiLean.Witness.Corpus.Time`
 from Lean's compiler and the emitter's preparation on `Std.Time.Zoned.Database.Basic`
 elaborated again from its source.
 `entry_witness` (`CertiLean.Entry`) generates the premises, each checked by the kernel, and
@@ -26,7 +26,7 @@ open CertiLean.EmitC
 
 entry_witness CertiLean.Witness.convertWall
   (recording := Std.Time.TimeZone.convertWall.certified.record)
-  (certificate := ⟨recording, false, false, 0, .fragment .casesLine⟩)
+  (certificate := ⟨⟨recording, false, false, 0⟩, .fragment .casesLine⟩)
   (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
   (temp := LP64ClightContext.freshIdentifier 0)
   (arguments := [.uint8 1]) (result := .uint8 1) (word := 1)

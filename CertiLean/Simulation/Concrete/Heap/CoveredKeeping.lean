@@ -23,6 +23,8 @@ calls of the body may use `keeps` at their source states (`CoveredCallRunsAboveW
   object uncounted.
 * `CoveredCallRunsAboveWith keeps above …`: `CoveredCallRunsAbove above …` with each call run from
   a source state where `keeps` holds.
+* `LocatedEntryRelation.coveredCallLetRecursiveOfRunAt`: the covered call `let` under a third
+  entry premise on the world, the source state and the memory before the call and one after it;
 * `LocatedEntryRelation.coveredCallLetRecursiveOfRunTo`: the covered call `let` at the covered fact
   together with a fact before the call, to any fact after it that the evaluation of the `let`
   reaches, from the runs of the callee;
@@ -247,6 +249,145 @@ structure CoveredCallRunsAboveWith (keeps : CertiLean.Runtime.State → Prop)
     CertiLean.Runtime.CallContract (signatureFlagsCosts signatures) (signatureObjects signatures)
       primitives.call
 
+/-- **The covered call `let` with a premise on the world, the source state and the memory.**
+`LocatedEntryRelation.coveredCallLetRecursiveOfRunTo` with a third entry premise `extra` before the
+call and `nextExtra` after it: the runs of the callee start from the caller states of `extra` and
+end in states of `nextExtra` (`CountedClightCallRunAboveTo above extra nextExtra`), `extra` crosses
+the argument setup (`extraPreserve`) and `nextExtra` the store of the result (`extraStore`), and the
+continuation runs under `nextExtra`. It is `countedCallLetRecursiveWith_of_lowering` with the
+lowering of the call `let`, at every lexical root and before every Clight tail, for every program,
+fact and premise. -/
+theorem LocatedEntryRelation.coveredCallLetRecursiveOfRunAt
+    {keeps nextFact : CertiLean.Runtime.State → Prop}
+    {extra nextExtra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {above : (Block → Prop) → BlockAllocation → Memory.State → Prop}
+    {functions : Name → Option Clight.Function}
+    (aboveAt :
+      ∀ {allocation : BlockAllocation} {memory : Memory.State},
+        rootAllocation.Extends allocation → rootMemory.PreservesReservedBlocks reserved memory →
+          above (fun block => LocalBlock targetLocals block ∨ reserved block) allocation memory)
+    {headroom : Nat} {frame : List CertiLean.Runtime.Value} {owned consumed kept : List FVarId}
+    {declaration : LetDecl .impure} {next : Code .impure}
+    (extraPreserve : KeepsPreserveTarget extra)
+    (extraStore :
+      ∀ ⦃allocation : BlockAllocation⦄ ⦃sourceState evaluatedState : CertiLean.Runtime.State⦄
+        ⦃memory : Memory.State⦄ ⦃loweringState : ToClight.State⦄
+        ⦃destination : LetLocal directContext LP64ClightContext.context loweringState declaration⦄
+        ⦃result : CertiLean.Runtime.Value⦄
+        (outcome :
+          LetCallOutcome program runtime projectionIds targetLocals allocation sourceState
+            evaluatedState memory destination result),
+        nextExtra outcome.laterAllocation evaluatedState outcome.callMemory →
+          nextExtra outcome.laterAllocation (evaluatedState.write declaration.fvarId result)
+            outcome.finalMemory)
+    {params : List (Param .impure)} {type : Expr} {cost : Nat} {function : Clight.Function}
+    {ids : List FVarId}
+    (callLet :
+      CallLet program directContext lowered.function functions declaration)
+    (notTail : Direct.isTailCall directContext (.let declaration next) = false)
+    (lookup : functions callLet.name = some function)
+    (arguments_eq : callLet.arguments.toList = ids.map fun id => (.fvar id : Arg .impure))
+    (parameterTypes :
+      CallParameterTypes directContext callLet.arguments.toList
+        params)
+    (resultTyped :
+      ∀ result, GeneratedValueType result type →
+        GeneratedValueType result declaration.type)
+    (consumed_eq :
+      CertiLean.Runtime.ownedArguments
+          (params.map (·.borrow)) ids = consumed)
+    (ownedIds : ∀ id ∈ ids, id ∈ owned)
+    (reorder : owned.Perm (consumed ++ kept))
+    (run :
+      ∀ {state finalState : CertiLean.Runtime.State} {values : List CertiLean.Runtime.Value}
+        {result : CertiLean.Runtime.Value} {callerFrame : List CertiLean.Runtime.Value},
+        CoveredFact frame owned state → keeps state →
+        EvalArgs (Runtime.model primitives) state callLet.arguments.toList values →
+        ParametersTyped params values →
+        CertiLean.Source.Ownership.Invariant.Entry
+            (CertiLean.Runtime.ownedArguments
+              (params.map (·.borrow)) values ++ callerFrame)
+            state state →
+        (∀ address, CertiLean.Runtime.Value.heap address ∈ values →
+          (state.heap address).isSome) →
+        primitives.call callLet.name values state finalState result →
+        (∀ fvarId, finalState.read fvarId = state.read fvarId) ∧
+          CountedClightCallRunAboveTo above extra nextExtra program runtime projectionIds
+            function
+            (GeneratedValueType · type) (headroom + cost)
+            headroom values state finalState result)
+    (transport :
+      ∀ {sourceState evaluatedState : CertiLean.Runtime.State}
+        {value : CertiLean.Runtime.Value},
+        CoveredFact frame owned sourceState → keeps sourceState →
+        SourceStateTyped directContext sourceState →
+        CountsFit (headroom + cost) sourceState →
+        EvalLet (Runtime.model primitives) sourceState declaration.type declaration.value
+          evaluatedState value →
+        nextFact (evaluatedState.write declaration.fvarId value))
+    {root : Option LexicalRoot} {clightTail : List Clight.Statement}
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+        projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+        rootAllocation sourceJoins sourceResult resultRelation next clightTail root
+        (entryPremises := [CountsReady headroom, fun _ sourceState _ => nextFact sourceState,
+          nextExtra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation (.let declaration next) clightTail root
+      (entryPremises := [CountsReady (headroom + cost),
+        fun _ sourceState _ => CoveredFact frame owned sourceState ∧ keeps sourceState,
+        extra]) := by
+  have function_eq : callLet.function = function :=
+    Option.some.inj (callLet.functionLookup.symm.trans lookup)
+  have arguments :
+      ∀ {sourceState : CertiLean.Runtime.State} {values : List CertiLean.Runtime.Value},
+        CoveredFact frame owned sourceState →
+        EvalArgs (Runtime.model primitives) sourceState callLet.arguments.toList values →
+        CertiLean.Runtime.ownedArguments
+            (params.map (·.borrow)) values =
+            consumed.filterMap sourceState.read ∧
+          ∀ address, CertiLean.Runtime.Value.heap address ∈ values →
+            (sourceState.heap address).isSome := by
+    intro sourceState values holds evaluation
+    rw [arguments_eq] at evaluation
+    exact coveredArguments consumed_eq (fun id member => .inl (ownedIds id member)) holds
+      evaluation
+  intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts holds
+    extraHolds sourceTyped
+  exact countedCallLetRecursiveWith_of_lowering
+    (fact := fun sourceState =>
+      (CoveredFact frame owned sourceState ∧ keeps sourceState) ∧
+        SourceStateTyped directContext sourceState)
+    extraPreserve extraStore aboveAt callLet.toCallLetTarget
+    notTail
+    (AllocationRemainingFVarReads.callArgumentsSetups_of_variables callLet.argumentTypes
+      (by
+        intro argument member erased
+        rw [arguments_eq] at member
+        obtain ⟨id, _, rfl⟩ := List.mem_map.mp member
+        cases erased))
+    (by
+      intro _ _ destination _ _ _ argumentsEmission argumentsLength argumentsLowering fresh
+      exact ⟨_, _, callLet.lowering_setup destination argumentsEmission argumentsLength
+        argumentsLowering fresh⟩)
+    (fun {sourceState evaluatedState values result} holds sourceTyped evaluation called => by
+      obtain ⟨ownedValues, allocated⟩ := arguments holds.1.1 evaluation
+      have entry :
+          CertiLean.Source.Ownership.Invariant.Entry
+            ((consumed ++ kept).filterMap sourceState.read ++ frame) sourceState sourceState :=
+        holds.1.1.1.perm reorder
+      rw [List.filterMap_append, List.append_assoc, ← ownedValues] at entry
+      obtain ⟨reads, call⟩ :=
+        run holds.1.1 holds.1.2 evaluation
+          (CallParameterTypes.parametersTyped sourceTyped parameterTypes evaluation) entry
+          allocated called
+      rw [function_eq]
+      exact ⟨reads, call.mono (resultTyped _) (Nat.le_refl _) (Nat.le_refl _)⟩)
+    (fun holds fits evaluation => transport holds.1.1 holds.1.2 holds.2 fits evaluation)
+    nextRecursive reservedValid rootAvoids rootBelow localsUnreserved located counts
+    ⟨holds, sourceTyped⟩ extraHolds sourceTyped
+
 /-- **The covered call `let` of a counted declaration from the runs of its callee, to any fact.**
 A call `let y := f ids` on owned locals `ids` of a name `f` that the call table `functions` maps
 to `function`, with parameters `params`, result type `type` and cost `cost`, at the covered fact
@@ -255,8 +396,8 @@ holds, on the values of the arguments, is a counted run of `function` from the c
 `above` (`run`), and
 the evaluation of the `let` from such a typed state with room for the counts ends, with the result
 written, in a state of `nextFact` (`transport`), at which the continuation runs. It is
-`countedCallLetRecursiveWith_of_lowering` with the lowering of the call `let`
-(`CallLet.lowering_setup`), at every lexical root and before every Clight tail; with `nextFact`
+`LocatedEntryRelation.coveredCallLetRecursiveOfRunAt` with no third entry premise, at every
+lexical root and before every Clight tail; with `nextFact`
 the fact that always holds, it needs no call contract. -/
 theorem LocatedEntryRelation.coveredCallLetRecursiveOfRunTo
     {keeps nextFact : CertiLean.Runtime.State → Prop}
@@ -323,56 +464,14 @@ theorem LocatedEntryRelation.coveredCallLetRecursiveOfRunTo
       sourceJoins sourceResult resultRelation (headroom + cost)
       (fun state => CoveredFact frame owned state ∧ keeps state) (.let declaration next) root
       clightTail := by
-  have function_eq : callLet.function = function :=
-    Option.some.inj (callLet.functionLookup.symm.trans lookup)
-  have arguments :
-      ∀ {sourceState : CertiLean.Runtime.State} {values : List CertiLean.Runtime.Value},
-        CoveredFact frame owned sourceState →
-        EvalArgs (Runtime.model primitives) sourceState callLet.arguments.toList values →
-        CertiLean.Runtime.ownedArguments
-            (params.map (·.borrow)) values =
-            consumed.filterMap sourceState.read ∧
-          ∀ address, CertiLean.Runtime.Value.heap address ∈ values →
-            (sourceState.heap address).isSome := by
-    intro sourceState values holds evaluation
-    rw [arguments_eq] at evaluation
-    exact coveredArguments consumed_eq (fun id member => .inl (ownedIds id member)) holds
-      evaluation
   intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts holds
     sourceTyped
-  exact countedCallLetRecursiveWith_of_lowering (extra := fun _ _ _ => True)
-    (fact := fun sourceState =>
-      (CoveredFact frame owned sourceState ∧ keeps sourceState) ∧
-        SourceStateTyped directContext sourceState)
-    (nextExtra := fun _ _ _ => True) (fun _ _ _ _ => trivial)
-    (fun _ _ _ _ _ _ _ _ _ => trivial) aboveAt callLet.toCallLetTarget
-    notTail
-    (AllocationRemainingFVarReads.callArgumentsSetups_of_variables callLet.argumentTypes
-      (by
-        intro argument member erased
-        rw [arguments_eq] at member
-        obtain ⟨id, _, rfl⟩ := List.mem_map.mp member
-        cases erased))
-    (by
-      intro _ _ destination _ _ _ argumentsEmission argumentsLength argumentsLowering fresh
-      exact ⟨_, _, callLet.lowering_setup destination argumentsEmission argumentsLength
-        argumentsLowering fresh⟩)
-    (fun {sourceState evaluatedState values result} holds sourceTyped evaluation called => by
-      obtain ⟨ownedValues, allocated⟩ := arguments holds.1.1 evaluation
-      have entry :
-          CertiLean.Source.Ownership.Invariant.Entry
-            ((consumed ++ kept).filterMap sourceState.read ++ frame) sourceState sourceState :=
-        holds.1.1.1.perm reorder
-      rw [List.filterMap_append, List.append_assoc, ← ownedValues] at entry
-      obtain ⟨reads, call⟩ :=
-        run holds.1.1 holds.1.2 evaluation
-          (CallParameterTypes.parametersTyped sourceTyped parameterTypes evaluation) entry
-          allocated called
-      rw [function_eq]
-      exact ⟨reads, call.mono (resultTyped _) (Nat.le_refl _) (Nat.le_refl _)⟩)
-    (fun holds fits evaluation => transport holds.1.1 holds.1.2 holds.2 fits evaluation)
+  exact LocatedEntryRelation.coveredCallLetRecursiveOfRunAt (extra := fun _ _ _ => True)
+    (nextExtra := fun _ _ _ => True) aboveAt (extraPreserve := fun _ _ _ _ => trivial)
+    (extraStore := fun _ _ _ _ _ _ _ _ _ => trivial) callLet notTail lookup arguments_eq
+    parameterTypes resultTyped consumed_eq ownedIds reorder run transport
     (nextRecursive.append_entryPremises [fun _ _ _ => True]) reservedValid rootAvoids rootBelow
-    localsUnreserved located counts ⟨holds, sourceTyped⟩ trivial sourceTyped
+    localsUnreserved located counts holds trivial sourceTyped
 
 /-- **The covered call `let` of a counted declaration from the runs of its callee.** A call
 `let y := f ids` of the counted declaration `f` of `signatures` on owned locals `ids` (the `call`
@@ -907,44 +1006,31 @@ theorem CoveredRunReady.countedReturnRecursiveAboveWith
               holds.1.2.2.write _ _⟩, keeping.write _ _ holds.2⟩)
           (nextRecursive bounded)
   | @reference _ owned _ kept declaration _ info _ _ includes directContext_eq setterHeader
-      valueShape arguments_eq reference objectTypes reorder fresh _ nextRecursive =>
-      intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
-        allocation targetMemory sourceState located counts holds
+      valueShape arguments_eq reference objectTypes reorder fresh setterIncludes setters
+      littleEndian _ nextRecursive =>
       exact
-        LocatedEntryRelation.countedReferenceConstructorLetRecursiveWith includes
-          checkedProgramInput directContext_eq functionNames setterHeader valueShape reference
-          bounded (fact := fun state => CoveredFact frame owned state ∧ keeps state)
+        LocatedEntryRelation.countedConstructorLetStripRecursive includes setterIncludes
+          checkedProgramInput directContext_eq functionNames setterHeader setters littleEndian
+          valueShape reference bounded
+          (fact := fun state => CoveredFact frame owned state ∧ keeps state)
           (nextFact := fun state =>
             CoveredFact frame (declaration.fvarId :: kept) state ∧ keeps state)
           (fun holds typed evaluation => by
             refine ⟨holds.1.constructorLet valueShape arguments_eq reference objectTypes reorder
               fresh typed.objectLocalsBoxed evaluation, keeping.write _ _ ?_⟩
             rw [valueShape] at evaluation
-            obtain ⟨values, _, allocation⟩ :=
-              (EvalLet.constructor_iff _ _ _ _ _ _ _).mp evaluation
-            have kept := keeping.allocate info values
-              (CertiLean.Source.Ownership.Invariant.Entry.below holds.1.1) holds.2
-            rw [CertiLean.Runtime.ConstructorAllocation.allocate_of_reference reference
-              allocation] at kept
-            exact kept)
-          (extra := fun _ _ _ => True) (fun _ _ _ _ _ => trivial)
-          (by
-            intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
-              allocation targetMemory sourceState located
-            exact withEntryPremises_append [_]
-              (nextRecursive bounded reservedValid rootAvoids rootBelow localsUnreserved
-                located))
-          reservedValid rootAvoids rootBelow localsUnreserved located counts holds trivial
-  | scalarSet includes directContext_eq setters littleEndian offsetFit aligned _ nextRecursive =>
-      exact LocatedEntryRelation.countedOfTrueStep
-        (setters.countedScalarSetRecursiveWith (certified := certified) includes
-          ⟨checkedProgramInput, directContext_eq, functionNames⟩ littleEndian offsetFit aligned
+            obtain ⟨values, -, rfl, rfl⟩ := EvalLet.referenceConstructor_eq reference evaluation
+            exact keeping.allocate info values
+              (CertiLean.Source.Ownership.Invariant.Entry.below holds.1.1) holds.2)
           (fun holds step =>
             ⟨CoveredFact.scalarSet holds.1 step,
               keeping.scalarSet (CertiLean.Source.Ownership.Invariant.Entry.below holds.1.1)
                 step holds.2⟩)
-          (extra := fun _ _ _ => True) (fun _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ => trivial))
-        (nextRecursive bounded)
+          (fun holds step =>
+            ⟨CoveredFact.usizeSet holds.1 step,
+              keeping.usizeSet (CertiLean.Source.Ownership.Invariant.Entry.below holds.1.1)
+                step holds.2⟩)
+          (nextRecursive bounded)
   | unboxNarrow projectionIds_eq certificate boxing valueShape narrow fresh _ _ nextRecursive =>
       subst projectionIds_eq
       exact
@@ -954,19 +1040,10 @@ theorem CoveredRunReady.countedReturnRecursiveAboveWith
             ⟨⟨holds.1.1.writeOwned fresh (unboxLet_unheaped boxing valueShape evaluation).2,
               holds.1.2.1.write _ _, holds.1.2.2.write _ _⟩, keeping.write _ _ holds.2⟩)
           (nextRecursive bounded)
-  | usizeSet includes directContext_eq setters indexFit _ nextRecursive =>
-      exact LocatedEntryRelation.countedOfTrueStep
-        (setters.countedUSizeSetRecursiveWith (certified := certified) includes
-          ⟨checkedProgramInput, directContext_eq, functionNames⟩ indexFit
-          (fun holds step =>
-            ⟨CoveredFact.usizeSet holds.1 step,
-              keeping.usizeSet (CertiLean.Source.Ownership.Invariant.Entry.below holds.1.1)
-                step holds.2⟩)
-          (extra := fun _ _ _ => True) (fun _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ => trivial))
-        (nextRecursive bounded)
 
-/-- **A covered body has no `del`**: no constructor of `CoveredRunReady` is a `del`, and the
-alternatives of its case splits are covered. -/
+/-- **A covered body has no `del`**: no constructor of `CoveredRunReady` is a `del`, the
+alternatives of its case splits are covered, and the stores after a constructor have no `del`
+(`ScalarSetChain.delFree`). -/
 theorem CoveredRunReady.delFree {returnType : Expr} {caller : Clight.Function}
     {signatures : Name → Option (CountedSignature certified program runtime)}
     {frame : List CertiLean.Runtime.Value} {finalHeadroom headroom : Nat}
@@ -977,6 +1054,8 @@ theorem CoveredRunReady.delFree {returnType : Expr} {caller : Clight.Function}
     CertiLean.DelFree code := by
   induction ready with
   | scalarIf _ _ _ _ arms | scalarSwitch _ _ _ _ _ arms => exact .cases arms
+  | reference _ _ _ _ _ _ _ _ _ _ _ _ _ free =>
+      exact .let ((ScalarSetChain.strip_chain _ _).delFree free)
   | _ => constructor <;> assumption
 
 end CertiLean.CompCert.V318.Concrete.Runtime

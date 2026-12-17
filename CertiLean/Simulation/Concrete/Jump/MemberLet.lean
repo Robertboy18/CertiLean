@@ -1,0 +1,687 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+import CertiLean.Simulation.Concrete.Closure.ApplicationLet
+import CertiLean.Simulation.Concrete.Jump.ShapedReads
+
+/-!
+# Calls of members with shaped parameters in bodies with join points
+
+`JoinedCallee.shapedCallRunAt` takes the calls of the module through one premise `calls`, a
+`CallsRefineAt good` of every typed call: a member whose claim holds only for arguments of given
+constructor shapes (a body with an object `cases` on its parameter) does not give it. This module
+gives the step of such a call as a `let` of the class `other` of that theorem.
+
+* `JoinMemberLet program runtime projectionIds primitives good invariant directContext caller P`:
+  a `let y := g x₁ … xₙ` of a function `g` of a call table other than the current one, with
+  variable arguments of the parameter types and the result type of the declarations of `P` named
+  `g`, such that every typed call of `g` on the values of the arguments keeps the caller's locals
+  and, from a state with `invariant`, is a `FundefCallRunWith good good` of the Clight function of
+  `g` (`runs`).
+* `JoinMemberLet.stepRecursiveAt`: the step of such a `let`, in the form of the premise
+  `otherStep` of `JoinedCallee.shapedCallRunAt`, for every entry premise `good` with the laws of
+  the join route (`JoinLaws`): `LocatedRecursiveWith.presentCallLetAt_of_lowering` from the
+  precondition `good ∧ invariant`, which the entry premise and the invariant of the located entry
+  give, to the postcondition `good`.
+* `ScalarPrefix.premisedReadStepOf`: the step of a scalar or `size_t` field read of
+  `ScalarPrefix.readCheck` under one entry premise `good` that implies `ScalarHeapReady`.
+* `JoinMemberCall`: such a `let` as the join route checks it, by a call table, a shape signature
+  and the parameter claims of the members; its kernel check `JoinMemberCall.check` with
+  `JoinMemberCall.check_sound`; `JoinMemberCall.joinMemberLetAt`, a `JoinMemberLet` at every entry
+  premise `good` and the heap-shape invariant, from member claims from `good` to `good` without
+  claims (`memberRuns`); and its instance `JoinMemberCall.joinMemberLet` at `ScalarHeapReady` and
+  the calls of members `MemberCalls`.
+* `JoinedCallee.memberRefinesAt`: a callee with join points, object `cases`, calls of links,
+  field reads and calls of members of its module `P` refines its body from `good` to `good` at
+  `P` (`MemberCallRefinesWith good good`, the form of its own member claims), for every entry
+  premise `good` with the laws of the join route that implies `ScalarHeapReady`; and its instance
+  `JoinedCallee.memberShapedRefines`, `ScalarShapedCallRefines` at `P` from `MemberCalls`.
+
+Claim level (1), for every program, runtime, primitive set, entry premise with the laws,
+invariant, module and body.
+-/
+
+namespace CertiLean.CompCert.V318.Concrete.Runtime
+
+open Lean
+open Lean.Compiler.LCNF
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete
+open CertiLean.CompCert.V318.Concrete.Laws
+open CertiLean
+open CertiLean.EmitC
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.EmitC.Simulation
+open CertiLean.Simulation.Concrete.Heap
+
+/--
+The call `let`s of members whose claims ask for more than the entry premise: the full
+application `y := g x₁ … xₙ` of a function of the call table `members` other than the current
+one (`call`, `notCurrent`), with variable arguments of the parameter types of the declarations of
+`P` named `g` and their result type, such that every typed call of `g` in `primitives` on the
+values of the arguments keeps the caller's locals and, from a state with `invariant`, is a
+`FundefCallRunWith good good` of the Clight function of `g` whose result has the type of a
+declaration of `P` named `g` (`runs`).
+-/
+inductive JoinMemberLet (program : CheckedProgram) (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (primitives : Runtime.Primitives)
+    (good : BlockAllocation → Runtime.State → Memory.State → Prop)
+    (invariant : Runtime.State → Prop) (directContext : Direct.Context)
+    (caller : Clight.Function) (P : List (Decl .impure)) : LetDecl .impure → Prop where
+  | call {declaration : LetDecl .impure} {members : Name → Option Clight.Function}
+      (call : CallLet program directContext caller members declaration)
+      (notCurrent : (directContext.currentFunction == call.name) = false)
+      (parameterTypes :
+        CallParameterTypes.checkModule directContext P call.name call.arguments.toList = true)
+      (variables : ∀ argument ∈ call.arguments.toList, argument ≠ .erased)
+      (resultType : CallResultType.checkModule P call.name declaration.type = true)
+      (runs :
+        ∀ values state finalState result,
+          EvalArgs (Runtime.model primitives) state call.arguments.toList values →
+          typedCalls P primitives.call call.name values state finalState result →
+            (∀ fvarId, finalState.read fvarId = state.read fvarId) ∧
+              (invariant state →
+                FundefCallRunWith good good program runtime projectionIds
+                  (.internal call.function) (call.function.parameters.map Prod.snd)
+                  (ModuleResultTyped P call.name) values state finalState result)) :
+      JoinMemberLet program runtime projectionIds primitives good invariant directContext caller P
+        declaration
+
+/--
+**The step of a call `let` of a member with shaped parameters in a body with join points**, in
+the form of the premise `otherStep` of `JoinedCallee.shapedCallRunAt` (and of the `stepRecursive`
+premise of `JoinBodyReady.premisedRecursive` at `premises := [good]`): for every entry premise
+`good` with the laws of the join route (`laws`) and every invariant, a `let` with `JoinMemberLet`
+that keeps the invariant extends the simulation of its continuation at the entry premise `good`
+under every join environment that extends `env` to the `let`, at every result relation, Clight
+tail and lexical root. The entry premise and the invariant of the located entry give the
+precondition `good ∧ invariant` of `LocatedRecursiveWith.presentCallLetAt_of_lowering`; the
+argument setup keeps it (`JoinLaws.target`, the invariant reads the source state only), the run
+of the member ends in `good` (`runs`), and the store of the result keeps `good`
+(`JoinLaws.store`). The call is not a self tail call (`isTailCall_let_fap`). For every program,
+body and primitive set.
+-/
+theorem JoinMemberLet.stepRecursiveAt
+    {invariant : Runtime.State → Prop} {program : CheckedProgram}
+    {runtime : Runtime.Interface} {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation returnContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation} {reserved : Block → Prop} {rootMemory : Memory.State}
+    {returnType : Expr} {root : Option LexicalRoot} {P : List (Decl .impure)}
+    {good : BlockAllocation → Runtime.State → Memory.State → Prop}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    (laws : JoinLaws projectionIds good) :
+    ∀ ⦃declaration : LetDecl .impure⦄,
+      JoinMemberLet program runtime projectionIds primitives good invariant directContext
+          lowered.function P declaration →
+      LetPreserves invariant primitives declaration →
+      ∀ ⦃env : JoinEnv⦄ ⦃next : Code .impure⦄
+        ⦃executionContinuation : ClightSemantics.Continuation (clightModel program runtime)⦄,
+        executionContinuation.callContinuation = returnContinuation →
+        ∀ (clightTail : List Clight.Statement),
+          (∀ ⦃sourceJoins : JoinEnv⦄, JoinEnv.Extends sourceJoins env →
+            ∀ sourceResult : ExecResult (Runtime.model primitives),
+              LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some invariant)
+                program runtime primitives projectionIds directContext lowered
+                functionContinuation executionContinuation targetLocals rootAllocation
+                sourceJoins sourceResult resultRelation next clightTail root
+                (entryPremises := [good])) →
+          ∀ ⦃sourceJoins : JoinEnv⦄, JoinEnv.Extends sourceJoins env →
+            ∀ sourceResult : ExecResult (Runtime.model primitives),
+              LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some invariant)
+                program runtime primitives projectionIds directContext lowered
+                functionContinuation executionContinuation targetLocals rootAllocation
+                sourceJoins sourceResult resultRelation (.let declaration next) clightTail root
+                (entryPremises := [good]) := by
+  intro declaration step preserves env next executionContinuation _ clightTail nextRecursive
+    _ sourceExtends sourceResult
+  cases step with
+  | call call notCurrent parameterTypes variables resultType runs =>
+      refine LocatedRecursiveWith.intro_entryPremise
+        fun premises located entry typed holds extension preserved execution => ?_
+      exact
+        (LocatedRecursiveWith.presentCallLetAt_of_lowering
+          (frame := some ⟨reserved, rootMemory, returnType⟩)
+          (invariant := some invariant)
+          (pre := fun allocation state memory => good allocation state memory ∧ invariant state)
+          (post := good)
+          (fun _ _ _ _ _ relation _ _ later _ preservation ready =>
+            ⟨laws.target relation.runtime later preservation ready.1, ready.2⟩)
+          (fun _ _ _ _ _ _ _ outcome _ _ ready => laws.store outcome ready)
+          call.toCallLetTarget.toFundef.toPresent
+          (fun values state finalState result evaluated called =>
+            let ⟨reads, run⟩ := runs values state finalState result evaluated called
+            ⟨reads, fun reserved allocation memory argumentValues caller callerLocals callerTemps
+                continuation temporary relation ready =>
+              run ready.2 reserved allocation memory argumentValues caller callerLocals
+                callerTemps continuation temporary relation ready.1⟩)
+          (isTailCall_let_fap call.value_eq notCurrent)
+          (CallParameterTypes.of_checkModule parameterTypes)
+          (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
+            variables)
+          (by
+            intro _ _ destination _ _ _ argumentsEmission argumentsLength argumentsLowering fresh
+            exact ⟨_, _, call.toFundef.lowering_setup destination argumentsEmission
+              argumentsLength argumentsLowering fresh⟩)
+          (fun _ _ _ result _ => CallResultType.of_checkModule resultType result)
+          preserves
+          (nextRecursive sourceExtends sourceResult)
+          ).elim_entryPremise premises located ⟨entry, holds⟩ typed holds extension preserved
+            execution
+
+
+/--
+**A field read under one entry premise that implies `ScalarHeapReady`**, in the form of the
+`stepRecursive` premise of `JoinBodyReady.premisedRecursive` at the projection identifiers of the
+generated-main inline header and the entry premises `[good]`: for an entry premise `good` that
+survives the `let` assignments (`keeps`) and implies `ScalarHeapReady` (`scalar`), a `let` that
+`ScalarPrefix.readCheck` accepts extends the simulation of its continuation:
+`ScalarPrefix.premisedReadStep` at the entry premises `[good, ScalarHeapReady]`, from the
+continuation's simulation under `[good]` (`LocatedRecursiveWith.append_entryPremises`), back to
+`[good]` (`LocatedRecursiveWith.of_entryPremises_imp` at `scalar`). For every program and body.
+-/
+theorem ScalarPrefix.premisedReadStepOf
+    {reserved : Block → Prop} {rootMemory : Memory.State} {returnType : Expr}
+    {invariant : Runtime.State → Prop} {program : CheckedProgram} {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives} {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation returnContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {root : Option LexicalRoot}
+    {good : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
+    (composites_eq : program.composites = GeneratedMain.Clight1Execution.Layout.composites)
+    (getters : GetterMembers program)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program runtime) (clightContext := LP64ClightContext.context)
+        directContext lowered.function)
+    (compatibility : NatLiteralTargetCompatibility directContext LP64ClightContext.context)
+    (littleEndian : primitives.byteOrder = .little)
+    (keeps : KeepsLetAssign good)
+    (scalar : ∀ allocation state memory, good allocation state memory →
+      ScalarHeapReady allocation state memory) :
+    ∀ ⦃declaration : LetDecl .impure⦄, ScalarPrefix.readCheck declaration = true →
+      LetPreserves invariant primitives declaration →
+      ∀ ⦃env : JoinEnv⦄ ⦃next : Code .impure⦄
+        ⦃executionContinuation : ClightSemantics.Continuation (clightModel program runtime)⦄,
+        executionContinuation.callContinuation = returnContinuation →
+        ∀ (clightTail : List Clight.Statement),
+          (∀ ⦃sourceJoins : JoinEnv⦄, JoinEnv.Extends sourceJoins env →
+            ∀ sourceResult : ExecResult (Runtime.model primitives),
+              LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some invariant)
+                program runtime primitives Program.GeneratedMainInlineHeader.identifiers.projection
+                directContext lowered functionContinuation executionContinuation targetLocals
+                rootAllocation sourceJoins sourceResult resultRelation next clightTail root
+                (entryPremises := [good])) →
+          ∀ ⦃sourceJoins : JoinEnv⦄, JoinEnv.Extends sourceJoins env →
+            ∀ sourceResult : ExecResult (Runtime.model primitives),
+              LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some invariant)
+                program runtime primitives Program.GeneratedMainInlineHeader.identifiers.projection
+                directContext lowered functionContinuation executionContinuation targetLocals
+                rootAllocation sourceJoins sourceResult resultRelation (.let declaration next)
+                clightTail root (entryPremises := [good]) :=
+  fun _ checked preserves _ _ _ same clightTail nextRecursive _ sourceExtends sourceResult =>
+    LocatedRecursiveWith.of_entryPremises_imp
+      (fun allocation state memory held premise member => by
+        have first := held good (List.mem_singleton_self _)
+        rcases List.mem_cons.mp member with rfl | member
+        · exact first
+        · rcases List.mem_singleton.mp member with rfl
+          exact scalar _ _ _ first)
+      (ScalarPrefix.premisedReadStep (premises := [good, ScalarHeapReady]) certificate
+        composites_eq getters functionNames compatibility littleEndian
+        (List.mem_cons_of_mem _ (List.mem_singleton_self _))
+        (fun premise member => by
+          rcases List.mem_cons.mp member with rfl | member
+          · exact keeps
+          · rcases List.mem_singleton.mp member with rfl
+            exact ScalarHeapReady.keepsLetAssign)
+        checked preserves same clightTail
+        (fun _ nextExtends nextResult =>
+          (nextRecursive nextExtends nextResult).append_entryPremises [ScalarHeapReady])
+        sourceExtends sourceResult)
+
+/--
+The call `let`s of members that the join route checks: the full application `y := g x₁ … xₙ` of a
+function of the call table `members` other than the current one (`call`, `notCurrent`), with
+variable arguments of the parameter types of the declarations of `P` named `g` and their result
+type, whose arguments fit the parameter shapes `signature.locals g` from `shapes`
+(`callArgumentsFit`) and need no parameter claims of `memberClaims g` (`argumentsClaimed` from no
+claims). `JoinMemberCall.joinMemberLet` makes it a `JoinMemberLet` from the calls of members
+`MemberCalls`.
+-/
+inductive JoinMemberCall (program : CheckedProgram) (directContext : Direct.Context)
+    (caller : Clight.Function) (P : List (Decl .impure))
+    (members : Name → Option Clight.Function) (signature : ShapeSignature)
+    (shapes : ShapeContext) (memberClaims : Name → ClaimContext) :
+    LetDecl .impure → Prop where
+  | call {declaration : LetDecl .impure}
+      (call : CallLet program directContext caller members declaration)
+      (notCurrent : (directContext.currentFunction == call.name) = false)
+      (parameterTypes :
+        CallParameterTypes.checkModule directContext P call.name call.arguments.toList = true)
+      (variables : ∀ argument ∈ call.arguments.toList, argument ≠ .erased)
+      (resultType : CallResultType.checkModule P call.name declaration.type = true)
+      (fit : callArgumentsFit P signature shapes call.name call.arguments.toList = true)
+      (claimed :
+        ∀ d ∈ P, d.name = call.name →
+          argumentsClaimed (fun _ => []) (memberClaims call.name) d.params.toList
+            call.arguments.toList = true) :
+      JoinMemberCall program directContext caller P members signature shapes memberClaims
+        declaration
+
+/-- A call `let` of a member is a full application of a function other than the current one. -/
+theorem JoinMemberCall.fap {program : CheckedProgram} {directContext : Direct.Context}
+    {caller : Clight.Function} {P : List (Decl .impure)}
+    {members : Name → Option Clight.Function} {signature : ShapeSignature}
+    {shapes : ShapeContext} {memberClaims : Name → ClaimContext} {declaration : LetDecl .impure}
+    (step :
+      JoinMemberCall program directContext caller P members signature shapes memberClaims
+        declaration) :
+    ∃ name arguments, declaration.value = .fap name arguments ∧
+      name ≠ directContext.currentFunction := by
+  cases step with
+  | call call notCurrent =>
+      exact ⟨_, _, call.value_eq, fun same => beq_eq_false_iff_ne.mp notCurrent same.symm⟩
+
+/-- The check of a call `let` of a member in the function `caller` under the emitter context
+`directContext`, which the kernel evaluates: the value is the full application `g x₁ … xₙ` of a
+name other than the current function that the emitter's function table calls as an ordinary
+global, its arguments fit the parameter shapes `signature.locals g` of the declarations of `P`
+named `g` from `shapes` (`callArgumentsFit`) and need no parameter claims of `memberClaims g` from
+no claims (`argumentsClaimed`), and `BodyModule.checkCallAt` accepts the `let` at the first target
+of `module` with that name. The current function is compared by UTF-8 bytes
+(`Utf8.Name.bytesEq`). -/
+def JoinMemberCall.check {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {runtimeHeader : Program.HeaderBoundary}
+    {primitives : Runtime.Primitives} {members : Name → Option Clight.Function}
+    (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
+    (module : BodyModule program members) (P : List (Decl .impure))
+    (directContext : Direct.Context) (caller : Clight.Function) (signature : ShapeSignature)
+    (shapes : ShapeContext) (memberClaims : Name → ClaimContext) (declaration : LetDecl .impure) :
+    Bool :=
+  match declaration.value with
+  | .fap name arguments =>
+      !Utf8.Name.bytesEq directContext.currentFunction name &&
+        (match Direct.requireFunction directContext name with
+          | .ok info => (info.callMode matches .ordinary)
+          | .error _ => false) &&
+        callArgumentsFit P signature shapes name arguments.toList &&
+        P.all (fun d =>
+          d.name != name ||
+            argumentsClaimed (fun _ => []) (memberClaims name) d.params.toList
+              arguments.toList) &&
+        match module.targets.findIdx? fun target => Utf8.Name.bytesEq target.name name with
+        | some index =>
+            module.checkCallAt profile P directContext caller index declaration
+              (.return declaration.fvarId)
+        | none => false
+  | _ => false
+
+/-- `JoinMemberCall.check` is sound: a `let` that it accepts is a `JoinMemberCall` over the call
+table of the module. For every profile, module, declaration list, caller, shape signature, shape
+context, parameter claims and `let`. -/
+theorem JoinMemberCall.check_sound {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {runtimeHeader : Program.HeaderBoundary}
+    {primitives : Runtime.Primitives} {members : Name → Option Clight.Function}
+    {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
+    {module : BodyModule program members} {P : List (Decl .impure)}
+    {directContext : Direct.Context} {caller : Clight.Function} {signature : ShapeSignature}
+    {shapes : ShapeContext} {memberClaims : Name → ClaimContext} {declaration : LetDecl .impure}
+    (checked :
+      JoinMemberCall.check profile module P directContext caller signature shapes memberClaims
+          declaration =
+        true) :
+    JoinMemberCall program directContext caller P members signature shapes memberClaims
+      declaration := by
+  unfold JoinMemberCall.check at checked
+  split at checked
+  · rename_i name arguments valueShape
+    rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at checked
+    obtain ⟨⟨⟨⟨different, mode⟩, fit⟩, claimed⟩, found⟩ := checked
+    simp only [Bool.not_eq_true'] at different
+    split at found
+    · refine BodyModule.checkCallAt_elim found
+        (fun call parameterTypes variables resultType => ?_) (fun call _ _ _ _ => ?_)
+      · obtain ⟨same, sameArguments⟩ := LetValue.fap.inj (call.value_eq.symm.trans valueShape)
+        subst same
+        subst sameArguments
+        refine .call call ?_ parameterTypes variables resultType fit fun d member named => ?_
+        · exact beq_eq_false_iff_ne.mpr fun same =>
+            Bool.false_ne_true (different.symm.trans (Utf8.Name.bytesEq_iff.mpr same))
+        · have holds := List.all_eq_true.mp claimed d member
+          simp only [Bool.or_eq_true, bne_iff_ne, ne_eq] at holds
+          exact holds.resolve_left (not_not_intro named)
+      · have same : call.name = name :=
+          (LetValue.fap.inj (call.value_eq.symm.trans valueShape)).1
+        rw [← same, call.infoRequired] at mode
+        simp [call.callMode] at mode
+    · cases found
+  · cases checked
+
+/--
+**A checked call `let` of a member is a `JoinMemberLet` at the entry premise of the member claims
+and the heap-shape invariant.** Let `primitives` be `base` with the partial applications at the
+arities of the module `P` (`primitives_eq`), let no call of `base` answer a name of the call table
+`table` (`notPrimitive`), let every declaration of `P` with a name that `table` maps to a function
+have a body that the function refines from `good` to `good`, from the parameter shapes
+`signature.locals` and the parameter claims `memberClaims` of its name (`refines`,
+`MemberCallRefinesWith good good`), and let the call relation `R` be in the closed calls of `P`
+over `primitives` (`closed`). A `let` with `JoinMemberCall` over `table`, `signature` and
+`memberClaims` is a `JoinMemberLet` at the primitives with the calls `R`, the entry premise `good`
+and the invariant `HeapInvariant shapes`: its `runs` is `memberRuns`, from the field invariant
+without claims, which the heap-shape invariant is. For every program, module, primitive set,
+entry premise, call table, shape context, call relation and `let`.
+-/
+theorem JoinMemberCall.joinMemberLetAt {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+    {primitives base : Runtime.Primitives}
+    (primitives_eq : primitives = base.withPartialApply (GlobalInfo.ofDecls P))
+    {good : BlockAllocation → Runtime.State → Memory.State → Prop}
+    {table : Name → Option Clight.Function} {signature : ShapeSignature}
+    {memberClaims : Name → ClaimContext}
+    (notPrimitive :
+      ∀ name function, table name = some function →
+        ∀ values state finalState result, ¬ base.call name values state finalState result)
+    (refines :
+      ∀ name function, table name = some function → ∀ d ∈ P, d.name = name →
+        ∃ body, d.value = .code body ∧
+          MemberCallRefinesWith good good program runtime projectionIds base
+            (signature.locals name) (memberClaims name) P function d body)
+    {directContext : Direct.Context} {caller : Clight.Function} {shapes : ShapeContext}
+    {R : Source.CallRel (Runtime.model primitives)}
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+          Source.Model.leave name arguments state finalState result)
+    {declaration : LetDecl .impure}
+    (step :
+      JoinMemberCall program directContext caller P table signature shapes memberClaims
+        declaration) :
+    JoinMemberLet program runtime projectionIds { primitives with call := R } good
+      (HeapInvariant shapes) directContext caller P declaration := by
+  subst primitives_eq
+  cases step with
+  | call call notCurrent parameterTypes variables resultType fit claimed =>
+      exact .call call notCurrent parameterTypes variables resultType
+        fun values state finalState result evaluated typedCall =>
+          (memberRuns (notPrimitive _ _ call.functionLookup) (refines _ _ call.functionLookup)
+              fit claimed values state finalState result
+              (Source.evalArgs_withCall
+                (rt := Runtime.model
+                  { base.withPartialApply (GlobalInfo.ofDecls P) with call := R })
+                (c := (base.withPartialApply (GlobalInfo.ofDecls P)).call) evaluated)
+              ⟨typedCall.1, closed _ _ _ _ _ typedCall.2⟩).imp id
+            fun run invariant => run ⟨invariant, by intro _ _ _ _ _ member; exact nomatch member⟩
+
+/--
+**A checked call `let` of a member is a `JoinMemberLet` at `ScalarHeapReady` and the heap-shape
+invariant.** Let `members` be calls of members of the module `P` over `primitives` without claims
+(`MemberCalls … (fun _ => []) false`), and let the call relation `R` be in the closed calls of `P`
+over `primitives` (`closed`). A `let` with `JoinMemberCall` over the call table, the shape
+signature and the parameter claims of `members` is a `JoinMemberLet` at the primitives with the
+calls `R`, the entry premise `ScalarHeapReady` and the invariant `HeapInvariant shapes`:
+`JoinMemberCall.joinMemberLetAt` at the member claims of `members`, from and to `ScalarHeapReady`
+(`ScalarCallReady false` and `scalarMemberPost false`). For every program, module, primitive set,
+shape context, call relation and `let`.
+-/
+theorem JoinMemberCall.joinMemberLet {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+    {primitives : Runtime.Primitives} {directContext : Direct.Context}
+    {caller : Clight.Function} {shapes : ShapeContext}
+    (members : MemberCalls program runtime projectionIds P primitives (fun _ => []) false)
+    {R : Source.CallRel (Runtime.model primitives)}
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+          Source.Model.leave name arguments state finalState result)
+    {declaration : LetDecl .impure}
+    (step :
+      JoinMemberCall program directContext caller P members.table members.signature shapes
+        members.memberClaims declaration) :
+    JoinMemberLet program runtime projectionIds { primitives with call := R } ScalarHeapReady
+      (HeapInvariant shapes) directContext caller P declaration :=
+  JoinMemberCall.joinMemberLetAt (good := ScalarHeapReady) members.primitives_eq
+    members.notPrimitive members.refines closed step
+
+/--
+**A callee with join points, object `cases`, calls of links, calls of members and field reads
+refines in the model of the closed calls of its module from and to its entry premise (claim level
+1).** Let `callee` be a callee as in `JoinedCallee.scalarHeapShapedRefines`, now for a module `P`,
+and let `good` be an entry premise with the laws of the join route (`laws`) that implies
+`ScalarHeapReady` (`scalar`). Let `primitives` with the partial applications at the arities of `P`
+be `base` with them (`primitives_eq`), let the closed calls of `P` be shaped under `signature`
+(`callsShaped`), let no call of `base` answer a name of the call table `table` (`notPrimitive`),
+and let every declaration of `P` with a name that `table` maps to a function have a body that the
+function refines from `good` to `good` from the parameter shapes `signature.locals` and the
+parameter claims `memberClaims` of its name (`memberRefines`). Let every `let` that `letCheck`
+accepts be a call `let` of `P` over `functions` (`JoinCallStep`), a projection or unbox `let`
+(`JoinDataStep`), a field read of `ScalarPrefix.readCheck` or a call `let` of a member over
+`table` (`JoinMemberCall`, `letSound`), and let the closed calls of `P` over `primitives` refine
+over `functions` under `good` (`refined`; the names of the members need not be names of
+`functions`). When `JoinBodyReady.checkWith` accepts the body with the heap-shape tests of `shapes`
+at `signature` and the `let` check `letCheck` (`checked`), the Clight function of the callee
+refines its body from `good` to `good` at the module `P` and every claim context `claims`
+(`MemberCallRefinesWith good good`, the form of the member claims, so that the members of a module
+compose): `JoinedCallee.shapedCallRunAt` at the closed calls of `P`, with the field reads
+`ScalarPrefix.premisedReadStepOf` and the member calls `JoinMemberLet.stepRecursiveAt` of
+`JoinMemberCall.joinMemberLetAt` as the class `other`. For every program, runtime with the
+object-tag layer, primitive set, module, entry premise with those laws, call table, member claims,
+`let` check, shape context, claim context and body.
+-/
+theorem JoinedCallee.memberRefinesAt {program : CheckedProgram}
+    {runtime : Runtime.Interface} (callee : JoinedCallee program runtime)
+    {primitives : Runtime.Primitives} {P : List (Decl .impure)}
+    {functions : Name → Option Clight.Function}
+    {shapes : ShapeContext} {letCheck : LetDecl .impure → Bool}
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved runtimeBoundary
+        LP64ClightContext.context runtimeHeader main}
+    {functionDeclaration : Decl .impure}
+    (argumentsEnvironment :
+      ErasedLetProgramEnvironment certified program runtime functionDeclaration
+        callee.directContext callee.lowered.function)
+    (header : Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+    (literalHeader :
+      Clight1.LiteralRuntimeHeader.BoundaryCertificate LP64ClightContext.context runtimeHeader)
+    (structural :
+      JumpStructuralEnvironment program runtime
+        Program.GeneratedMainInlineHeader.identifiers.projection callee.directContext
+        callee.lowered .stop (some ⟨callee.declaration.params.toList, callee.code⟩))
+    (compatibility : NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context)
+    (literalEnvironment :
+      ScalarLiteralProgramEnvironment certified functionDeclaration callee.directContext)
+    (literalRefinement : Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
+    (boxing : Runtime.BoxingRefinement primitives)
+    (layer : ObjectTagLayer program runtime)
+    (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
+    (composites_eq : program.composites = GeneratedMain.Clight1Execution.Layout.composites)
+    (getters : GetterMembers program)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program runtime) (clightContext := LP64ClightContext.context)
+        callee.directContext callee.lowered.function)
+    (littleEndian : primitives.byteOrder = .little)
+    {good : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (laws : JoinLaws Program.GeneratedMainInlineHeader.identifiers.projection good)
+    (scalar : ∀ allocation state memory, good allocation state memory →
+      ScalarHeapReady allocation state memory)
+    {base : Runtime.Primitives}
+    (primitives_eq :
+      primitives.withPartialApply (GlobalInfo.ofDecls P) =
+        base.withPartialApply (GlobalInfo.ofDecls P))
+    {signature : ShapeSignature}
+    (callsShaped :
+      CallsShaped P signature
+        (Source.closedCall
+          (rt := Runtime.model (primitives.withPartialApply (GlobalInfo.ofDecls P))) P
+          (primitives.withPartialApply (GlobalInfo.ofDecls P)).call Source.Model.enter
+          Source.Model.leave))
+    {table : Name → Option Clight.Function} {memberClaims : Name → ClaimContext}
+    (notPrimitive :
+      ∀ name function, table name = some function →
+        ∀ values state finalState result, ¬ base.call name values state finalState result)
+    (memberRefines :
+      ∀ name function, table name = some function → ∀ d ∈ P, d.name = name →
+        ∃ body, d.value = .code body ∧
+          MemberCallRefinesWith good good program runtime
+            Program.GeneratedMainInlineHeader.identifiers.projection base
+            (signature.locals name) (memberClaims name) P function d body)
+    (letSound :
+      ∀ declaration, letCheck declaration = true →
+        JoinCallStep program (primitives.withPartialApply (GlobalInfo.ofDecls P))
+            callee.directContext callee.lowered.function functions P declaration ∨
+          JoinDataStep program Program.GeneratedMainInlineHeader.identifiers.projection
+              declaration ∨
+            ScalarPrefix.readCheck declaration = true ∨
+              JoinMemberCall program callee.directContext callee.lowered.function P table
+                signature shapes memberClaims declaration)
+    (refined :
+      CallsRefineAt good program runtime
+        Program.GeneratedMainInlineHeader.identifiers.projection P functions
+        (primitives.closeCalls P).call)
+    (checked :
+      JoinBodyReady.checkWith
+          (fun declaration => declaration.params.toList.all fun parameter =>
+            (shapes parameter.fvarId).isNone)
+          (fun declaration =>
+            letShapedWith P signature shapes true declaration.fvarId declaration.value)
+          (constructorShaped shapes) callee.directContext callee.declaration.type
+          (fun _ => false) letCheck [] callee.code =
+        true)
+    (claims : ClaimContext) :
+    MemberCallRefinesWith good good program runtime
+      Program.GeneratedMainInlineHeader.identifiers.projection primitives shapes claims P
+      callee.lowered.function callee.declaration callee.code :=
+  fun _ _ _ _ _ typedArguments shaped _ below bound execution =>
+    callee.shapedCallRunAt
+      (primitives := primitives.withPartialApply (GlobalInfo.ofDecls P)) (P := P)
+      (R := (primitives.closeCalls P).call)
+      argumentsEnvironment header literalHeader structural compatibility literalEnvironment
+      literalRefinement ⟨boxing.box, boxing.unbox⟩ layer functionNames laws
+      (fun _ _ _ _ _ call => call) refined callsShaped
+      (fun extra => extra.elim
+        (fun read => ScalarPrefix.premisedReadStepOf
+          (primitives := { primitives.withPartialApply (GlobalInfo.ofDecls P) with
+            call := (primitives.closeCalls P).call })
+          certificate composites_eq getters functionNames compatibility littleEndian
+          laws.letAssign scalar read)
+        fun member => JoinMemberLet.stepRecursiveAt laws
+          (member.joinMemberLetAt primitives_eq notPrimitive memberRefines
+            fun _ _ _ _ _ call => call))
+      letSound checked bound
+      (SourceStateTyped.of_bindParams callee.parameterTypes typedArguments
+        (SourceStateTyped.enter _ _) bound)
+      (HeapInvariant.bindParams_enter shaped below bound) execution
+
+/--
+**A callee with join points, object `cases`, calls of links, calls of members and field reads
+refines in the model of the closed calls of its module (claim level 1).** Let `callee` be a
+callee as in `JoinedCallee.scalarHeapShapedRefines`, now for a module `P`: let `members` be calls
+of members of `P` over `primitives` with the partial applications at the arities of `P`, without
+claims (`MemberCalls … (fun _ => []) false`), and let every `let` that `letCheck` accepts be a
+call `let` of `P` over `functions` (`JoinCallStep`), a projection or unbox `let`
+(`JoinDataStep`), a field read of `ScalarPrefix.readCheck` or a call `let` of a member over the
+call table of `members` (`JoinMemberCall`, `letSound`). Let the closed calls of `P` over
+`primitives` refine over `functions` under `ScalarHeapReady` (`refined`). When
+`JoinBodyReady.checkWith` accepts the body with the heap-shape tests of `shapes` at the shape
+signature of `members` and the `let` check `letCheck` (`checked`), the callee has
+`ScalarShapedCallRefines` of `callee.lowered.function` over `primitives` at the module `P` and
+every claim context `claims`: `JoinedCallee.memberRefinesAt` at `ScalarHeapReady` with
+`ScalarHeapReady.joinLaws` and the member claims of `members`, without the final
+`ScalarHeapReady` (`ClightCallRunAt.readyCallRun`). For every program, runtime with the
+object-tag layer, primitive set, module, calls of members, `let` check, shape context, claim
+context and body.
+-/
+theorem JoinedCallee.memberShapedRefines {program : CheckedProgram}
+    {runtime : Runtime.Interface} (callee : JoinedCallee program runtime)
+    {primitives : Runtime.Primitives} {P : List (Decl .impure)}
+    {functions : Name → Option Clight.Function}
+    {shapes : ShapeContext} {letCheck : LetDecl .impure → Bool}
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved runtimeBoundary
+        LP64ClightContext.context runtimeHeader main}
+    {functionDeclaration : Decl .impure}
+    (argumentsEnvironment :
+      ErasedLetProgramEnvironment certified program runtime functionDeclaration
+        callee.directContext callee.lowered.function)
+    (header : Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+    (literalHeader :
+      Clight1.LiteralRuntimeHeader.BoundaryCertificate LP64ClightContext.context runtimeHeader)
+    (structural :
+      JumpStructuralEnvironment program runtime
+        Program.GeneratedMainInlineHeader.identifiers.projection callee.directContext
+        callee.lowered .stop (some ⟨callee.declaration.params.toList, callee.code⟩))
+    (compatibility : NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context)
+    (literalEnvironment :
+      ScalarLiteralProgramEnvironment certified functionDeclaration callee.directContext)
+    (literalRefinement : Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
+    (boxing : Runtime.BoxingRefinement primitives)
+    (layer : ObjectTagLayer program runtime)
+    (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
+    (composites_eq : program.composites = GeneratedMain.Clight1Execution.Layout.composites)
+    (getters : GetterMembers program)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program runtime) (clightContext := LP64ClightContext.context)
+        callee.directContext callee.lowered.function)
+    (littleEndian : primitives.byteOrder = .little)
+    (members :
+      MemberCalls program runtime Program.GeneratedMainInlineHeader.identifiers.projection P
+        (primitives.withPartialApply (GlobalInfo.ofDecls P)) (fun _ => []) false)
+    (letSound :
+      ∀ declaration, letCheck declaration = true →
+        JoinCallStep program (primitives.withPartialApply (GlobalInfo.ofDecls P))
+            callee.directContext callee.lowered.function functions P declaration ∨
+          JoinDataStep program Program.GeneratedMainInlineHeader.identifiers.projection
+              declaration ∨
+            ScalarPrefix.readCheck declaration = true ∨
+              JoinMemberCall program callee.directContext callee.lowered.function P
+                members.table members.signature shapes members.memberClaims declaration)
+    (refined :
+      CallsRefineAt ScalarHeapReady program runtime
+        Program.GeneratedMainInlineHeader.identifiers.projection P functions
+        (primitives.closeCalls P).call)
+    (checked :
+      JoinBodyReady.checkWith
+          (fun declaration => declaration.params.toList.all fun parameter =>
+            (shapes parameter.fvarId).isNone)
+          (fun declaration =>
+            letShapedWith P members.signature shapes true declaration.fvarId declaration.value)
+          (constructorShaped shapes) callee.directContext callee.declaration.type
+          (fun _ => false) letCheck [] callee.code =
+        true)
+    (claims : ClaimContext) :
+    ScalarShapedCallRefines program runtime
+      Program.GeneratedMainInlineHeader.identifiers.projection primitives shapes claims P
+      callee.lowered.function callee.declaration callee.code :=
+  fun arguments state entryState bodyState result typed shaped claimed bound execution =>
+    ReadyCallRun.of_heapBelowNext fun below => ClightCallRunBetween.readyCallRun
+      (callee.memberRefinesAt argumentsEnvironment header literalHeader structural compatibility
+        literalEnvironment literalRefinement boxing layer certificate composites_eq getters
+        functionNames littleEndian (good := ScalarHeapReady) ScalarHeapReady.joinLaws
+        (fun _ _ _ held => held) members.primitives_eq members.callsShaped members.notPrimitive
+        members.refines letSound refined checked claims arguments state entryState bodyState
+        result typed shaped claimed below bound execution)
+
+end CertiLean.CompCert.V318.Concrete.Runtime

@@ -93,4 +93,4 @@ example) without reducing `Rwf`.
 ## Then build
 
 In the clone, `lake build CompCert4Lean` builds the library. It takes a while (a bit under an hour on one core for
-us). Then `lake build` in `CertiLean/` builds CertiLean against it, as in [README.md](README.md).
+us). Then `lake build` in `Asm/` builds CertiLean against it, as in [README.md](README.md).

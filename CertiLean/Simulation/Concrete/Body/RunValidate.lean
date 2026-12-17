@@ -206,7 +206,7 @@ def ReleaseFacts (program : CheckedProgram) (projectionIds : ProjectionHeaderCli
         runtimeHeader ids ∧
       projectionIds = ids.projection ∧
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection)) ∨
+        some ids.projection.objectLayout) ∨
     Nonempty
       (OwnershipDecrementHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
         runtimeHeader)

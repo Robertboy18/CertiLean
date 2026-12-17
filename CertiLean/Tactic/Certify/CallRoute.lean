@@ -649,7 +649,8 @@ leave these holes and which no route takes). Holes that all call `Array.mkEmpty`
 `ContractLine.check []` or `ContractLine.checkCounted []`, are left to the array route; so are
 the bodies of a module of several declarations (`module` with member bodies) that all pass
 `ContractLine.checkCounted []` when the search with the call targets of `module` and `headerNames`,
-without node checks, leaves only such holes in them (`ArrayModule.certify`).
+without node checks, reading the ground statics of the body and those of the member bodies
+(`moduleStaticNames`), leaves only such holes in them (`ArrayModule.certify`).
 Holes that all call the exported `Nat` runtime functions (`natRouteHole`), in a body that passes
 `ContractLine.check []`, are left to the array route with `nat` (`Verdict.arrayAttempt`).
 The search reads the `let`s of the ground statics `staticNames` of the body's unit as `read` nodes
@@ -661,7 +662,7 @@ def uncheckedHoleRejection? (f : Name) (selection : BodySelection)
     (module : Option (Array (Option Name) × List (Code .impure)) := none)
     (headerNames : Array (Option Name) := #[]) (staticNames : Array Name := #[])
     (outside : Name → Option String := fun _ => none) (contract : Bool := true)
-    (reasonOnly : Bool := false) :
+    (reasonOnly : Bool := false) (moduleStaticNames : Array Name := #[]) :
     MetaM (Option String) := do
   let .ok codeE := Quote.quoteCode selection.code | return none
   let unused := mkConst ``Unit.unit
@@ -671,13 +672,15 @@ def uncheckedHoleRejection? (f : Name) (selection : BodySelection)
   if let some (targetNames, bodies) := module then
     if ← Module.holeFreeAt true (targetNames ++ headerNames) (selection.code :: bodies) then
       return none
-    -- The array module route: the same search with these call targets leaves only holes that call
-    -- the operations of `Source.Model.ArrayOp` in the bodies of a module of several declarations,
+    -- The array module route: the same search with these call targets, reading the ground statics
+    -- `staticNames` of the body and `moduleStaticNames` of the other members (which the route
+    -- certifies the bodies at, `ArrayModule.moduleReads`), leaves only holes that call the
+    -- operations of `Source.Model.ArrayOp` in the bodies of a module of several declarations,
     -- which all pass `ContractLine.checkCounted []`.
     if contract && !bodies.isEmpty && (selection.code :: bodies).all
         (CompCert.V318.Concrete.Runtime.ContractLine.checkCounted [] []) then
       let moduleContext := { context with targetNames := targetNames ++ headerNames,
-                                          staticNames := #[] }
+                                          staticNames := staticNames ++ moduleStaticNames }
       if ← (selection.code :: bodies).allM fun code => do
           let .ok codeE := Quote.quoteCode code | return false
           let (witness, _) ← (Body.search moduleContext codeE).run #[]

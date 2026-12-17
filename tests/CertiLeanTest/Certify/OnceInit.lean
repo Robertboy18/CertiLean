@@ -56,16 +56,22 @@ closed term of a real Lean definition, at the program that certify certified
   attempt that states no claim is `notApplicable`, with no failure in the reason.
 
 Claim level: one function (one closed term), one once kind (`lean_uint32_once`). The rows of the
-corpus whose closed terms certify reads keep the premise: their initializers call functions that
-the header model does not define (`Float.ofModel`, the platform flags `System.Platform.getIs*`),
-call an `IntN.ofNat` or `IntN.ofInt` conversion, or read another once cell (the initializers of
+corpus whose closed terms certify reads keep the premise when their initializers call functions
+that the header model does not define (`Float.ofModel`, the platform flags
+`System.Platform.getIs*`), call an `IntN.ofNat` or `IntN.ofInt` conversion outside the
+inline-closure header, or read another once cell (the initializers of
 the `RandomSeed` rows call a `_redArg` with its own once read, and `OnceInitRefines` quantifies
 over every memory at the runtime `EndToEnd.dispatcher` of certify's claims, which has no cold
 path). The header model defines `lean_int8_of_nat` and the other `IntN.ofNat` by their bodies
 (`EmitC.OfNatClight.intDefinitions`), on a `Nat` below `2 ^ 63`, and `lean_int8_of_int` and the
 other `IntN.ofInt`, such as `ISize.ofInt` (`EmitC.OfNatClight.ofIntDefinitions`), on a small
-`Int`; no theorem discharges `OnceInitRefines` at an initializer that calls them, so certify
-states it as a cold premise of `int8Max` to `int64Max` of `CertiLeanTest.Certify.OnceScalar`.
+`Int`. Certify evaluates `int8Max` to `int64Max` of `CertiLeanTest.Certify.OnceScalar` with
+the inline-closure header, whose rows the call route takes; the once route validates their bodies
+under the facts of their profile with the certificates of the inline header
+(`BodyProfile.inlineHeader`), so
+the call route takes the initializers of `int8Max`, `int16Max` and `int32Max` and certify states
+`refines_initial_closed` of each with no premise. The initializer of `int64Max` calls
+`lean_cstr_to_nat`, which has no header row, so `int64Max` keeps the premise.
 -/
 
 open CertiLean CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

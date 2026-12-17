@@ -92,12 +92,55 @@ theorem contractCellFunctions_declaration {links : List (Name × Clight.Function
   simp [contractCellFunctions]
 
 /-- The closed calls of the declaration of `input` refine at the function map
+`input.contractCellFunctions links selection false intIds extra []` under every predicate `good`
+under which the primitive calls refine at the map that takes the function of
+`input.contractFunctionsTied links selection false intIds` at every name it maps and the function
+of `extra` at every other name (`primitives`), for every call relation `R` in the closed calls of
+the declaration (`closed`) and every further map `extra`: the map does not map the declaration,
+and at another name it is that map, so every call of `R` at a name that it maps is a primitive
+call (`Source.closedCall_cases`). -/
+theorem closedCallsRefineAt_contractCellFunctionsOr
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {runtime : Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
+    {links : List (Name × Clight.Function)} {selection : ContractSelection}
+    {intIds : NatToIntClight.Identifiers} {extra : Name → Option Clight.Function}
+    (primitives :
+      CallsRefineAt good input.program runtime projectionIds [input.declaration]
+        (fun name => (input.contractFunctionsTied links selection false intIds name).or
+          (extra name))
+        Source.Model.prims.call)
+    (R : Source.CallRel
+      (CertiLean.Runtime.model
+        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))))
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall
+          (rt := CertiLean.Runtime.model
+            (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration])))
+          [input.declaration]
+          (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration])).call
+          Source.Model.enter Source.Model.leave name arguments state finalState result) :
+    CallsRefineAt good input.program runtime projectionIds [input.declaration]
+      (input.contractCellFunctions links selection false intIds extra []) R := by
+  intro name arguments state finalState result call function mapped
+  unfold contractCellFunctions at mapped
+  split at mapped
+  · cases mapped
+  · rename_i fresh
+    simp only [Bool.or_eq_true, beq_iff_eq, not_or] at fresh
+    rcases Source.closedCall_cases (closed _ _ _ _ _ call.2) with
+      primitive | ⟨d, member, named, -⟩
+    · exact primitives name arguments state finalState result ⟨call.1, primitive⟩ function mapped
+    · rw [List.mem_singleton] at member
+      subst member
+      exact absurd named.symm fresh.1
+
+/-- The closed calls of the declaration of `input` refine at the function map
 `input.contractCellFunctions links selection false intIds (fun _ => none) []` under every
 predicate `good` under which the primitive calls of the contract route refine at
 `input.contractFunctionsTied links selection false intIds` (`primitives`), for every call relation
-`R` in the closed calls of the declaration (`closed`): the map maps neither the declaration nor, at
-another name, a function that `contractFunctionsTied` does not map, so every call of `R` at a
-name that it maps is a primitive call (`Source.closedCall_cases`). -/
+`R` in the closed calls of the declaration (`closed`): `closedCallsRefineAt_contractCellFunctionsOr`
+at the map that maps no name. -/
 theorem closedCallsRefineAt_contractCellFunctions
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {runtime : Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -118,20 +161,12 @@ theorem closedCallsRefineAt_contractCellFunctions
           (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration])).call
           Source.Model.enter Source.Model.leave name arguments state finalState result) :
     CallsRefineAt good input.program runtime projectionIds [input.declaration]
-      (input.contractCellFunctions links selection false intIds (fun _ => none) []) R := by
-  intro name arguments state finalState result call function mapped
-  unfold contractCellFunctions at mapped
-  split at mapped
-  · cases mapped
-  · rename_i fresh
-    simp only [Bool.or_eq_true, beq_iff_eq, not_or] at fresh
-    rcases Source.closedCall_cases (closed _ _ _ _ _ call.2) with
-      primitive | ⟨d, member, named, -⟩
-    · exact primitives name arguments state finalState result ⟨call.1, primitive⟩ function
-        (by simpa only [Option.or_none] using mapped)
-    · rw [List.mem_singleton] at member
-      subst member
-      exact absurd named.symm fresh.1
+      (input.contractCellFunctions links selection false intIds (fun _ => none) []) R :=
+  closedCallsRefineAt_contractCellFunctionsOr
+    (fun name arguments state finalState result call function mapped =>
+      primitives name arguments state finalState result call function
+        (by simpa only [Option.or_none] using mapped))
+    R closed
 
 /--
 **The contract claim of a counted self tail recursive body with object `cases`, at the

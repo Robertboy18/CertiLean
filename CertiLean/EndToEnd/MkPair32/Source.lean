@@ -137,14 +137,8 @@ def internalDeclaration : Decl .impure where
   inlineAttr? := none
 
 /-- The C names and modes the emitter resolves for `mkPair32`. -/
-def information : Direct.FunctionInfo where
-  signature := internalDeclaration.toSignature
-  cName := environment.symbolStem ``mkPair32
-  declarationCName := environment.symbolStem ``mkPair32
-  initName := "_init_" ++ environment.symbolStem ``mkPair32
-  referenceMode := .ordinary
-  declarationMode := .ordinary
-  callMode := .ordinary
+def information : Direct.FunctionInfo :=
+  ordinaryInfo internalDeclaration.toSignature (environment.symbolStem ``mkPair32)
 
 /-- The impure binders of the internalized local context. -/
 def locals : Resolve.LocalTable where

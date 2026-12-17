@@ -246,7 +246,8 @@ theorem ObjectTagLayer.casesRecursive
     ⟨runtime, (IsScalarRuntimeLayer.extend_eq_of_includes includes).symm⟩
   subst runtime_eq
   have absent :=
-    callee.functionNames.objectTagLocalAbsent allocated (IsScalarRuntimeLayer.tagIds ids)
+    callee.functionNames.objectTagLocalAbsent allocated
+        (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids)
       identifier
   cases route : caseAlternativesUseSwitch alternatives with
   | false =>

@@ -13,9 +13,8 @@ import CertiLean.Runtime.Contract.HeaderCountedShaped
 The claim of the contract shaped route (`HeaderContractShapedCallRefines`, a `ShapedCallRefinesAt`
 at every entry world and entry heap) takes the premise `ParametersShaped shapes`: each argument
 has the shape that the shape context claims for its parameter, a constructor, tree, `treeAt` or
-fields shape. This module states it from the types of the arguments in a type table
-(`ParametersOfTypes`, `TypeTable.Holds`) instead and proves it from the shaped claim, for every
-program:
+fields shape. This module restates that premise over a type table (`ParametersOfTypes`,
+`TypeTable.Holds`) and proves the restated claim from the shaped claim, for every program:
 
 * `TableCallRefinesAt`: `ShapedCallRefinesAt` with `ParametersOfTypes table types` in place of
   `ParametersShaped shapes`, and `ShapedCallRefinesAt.ofTypes`, its proof from
@@ -24,8 +23,12 @@ program:
   entry world and entry heap of the contract route.
 
 Claim level: (1) under the entry premise of the contract route (the counts at headroom `0` and the
-tie of the big-number ghost) at a type table whose types are the inductive types of the parameters
-with all their constructors.
+tie of the big-number ghost), that of the shaped claim. The typed claim is the shaped claim with
+its premise restated over a table, not a typing result: `table` and `types` are arbitrary.
+Certify's meta code makes them from the inductive types of the parameters with all their
+constructors, and no theorem says that the table is the typing of those types, so that it is the
+typing is trusted. At the empty table `TypeTable.Covers` holds and `ParametersOfTypes` holds of no
+argument, so the claim is vacuous there.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -115,7 +118,9 @@ def HeaderContractTypedCallRefines (program : CheckedProgram) (table : TypeTable
 /-- **The typed claim of the contract shaped route from its shaped claim**, for every program:
 when the type indices `types` of `table` cover `shapes` at the parameters of `declaration`
 (`TypeTable.Covers`), `HeaderContractShapedCallRefines` gives `HeaderContractTypedCallRefines`
-(`ShapedCallRefinesAt.ofTypes` at every entry world and entry heap). -/
+(`ShapedCallRefinesAt.ofTypes` at every entry world and entry heap): the shaped claim with its
+premise restated over `table`, at claim level (1), not a typing result, and vacuous at the empty
+table. -/
 theorem HeaderContractShapedCallRefines.typed {program : CheckedProgram} {shapes : ShapeContext}
     {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
     (table : TypeTable) (types : TableContext)

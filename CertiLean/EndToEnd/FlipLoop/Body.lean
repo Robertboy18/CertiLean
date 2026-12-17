@@ -89,7 +89,7 @@ theorem bodyRecursive
       (RootFrame.resultRelation frame
         (ResultRelation checked runtime primitives projectionIds
           executionContinuation.callContinuation targetLocals rootAllocation))
-      code [] root :=
+      (LoopParameters.loopCode trueArm) [] root :=
   LocatedRecursiveWith.scalarTwoConstructor compatibility b_localType
     (by
       intro alternative member

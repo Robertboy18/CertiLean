@@ -36,7 +36,7 @@ namespace CertiLean.Tactic.CertifyTests
 /-- The identity on `UInt32`. -/
 def identity (x : UInt32) : UInt32 := x
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean identity
 
@@ -130,7 +130,7 @@ example : True := by
 /-- A `cases` block on the byte of a `Bool` whose arms return literals. -/
 def tagOf (b : Bool) : UInt8 := if b then 7 else 9
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean tagOf
 

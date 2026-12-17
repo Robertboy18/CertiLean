@@ -8,6 +8,7 @@ import CertiLean.Simulation.Concrete.Body.CoveredJoinsCheck
 import CertiLean.Tactic.Certify.RecordingOf
 import CertiLean.EndToEnd.Evaluation
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Heap.CountedJoins
 
 /-!
 # `checkCoveredJoins` on bodies whose object `cases` arms declare reset blocks
@@ -22,19 +23,17 @@ second reset block inside the first.
 
 Each example below is one kernel evaluation (`decide +kernel`) of `checkCoveredJoins` on the
 recorded impure body (`recording_of%`), in the emitter context of the declaration, with the
-layouts of `List` (or `Option`) for its object parameters, no calls, fuel 64 and the budget
-shown:
+layouts of `List` for its object parameters, no calls, fuel 64 and the budget shown:
 * `listTail` and `listHead` pass it with budget 1 (the increment of the slow arm), so
   `checkCoveredJoins_sound` gives `CoveredJoinsReady` for their bodies, and not with budget 0;
-* `wrapBoth` and `bothList` do not pass it (shown with budget 4; the check fails at the first
-  node of the arm, whatever the budget): the check takes a reset block only after a field read
-  of its reset local.
+* `bothList`, whose first reset block holds a second one, does not pass it (shown with budget 4).
 
 certify takes `listTail` and `listHead` by the covered route with reset blocks
 (`CoveredJoinsRoute`): `f.certified.refines` is `CoveredJoinsEntryRefines` at budget 1 and the
 layouts of `List` at `xs`, from `Closing.Input.coveredJoinsEntryRefines`, which holds for every
-program; these two declarations are examples of it. `wrapBoth`, whose body fails the check, stays
-rejected.
+program; these two declarations are examples of it. certify also takes `wrapBoth`, whose reset
+block has no field read before it: the covered joins check takes such a block when its reset local
+is owned and has known layouts whose released fields are those of every selected constructor.
 
 `consWrap` and `nilCall` call `idList`, the other member of their module, in an arm with a reset
 block (after the reuse) and in an arm without one: certify takes them by the same route with the
@@ -56,10 +55,11 @@ not with budget 1, and certify takes it by the same route. `setCount`, whose bod
 field of `f` and then declares a reset block of `f` with no object field read, fails the check;
 `checkScalarJoinsWith` takes a scalar field read as the start of a reset
 (`checkScalarResetScalarWith`), so certify takes it by the same route with that check
-(`CoveredJoinsRoute.scalarBudget?`): its `refines` is `CoveredScalarJoinsEntryRefines`, a claim
-under the premise `ScalarHeapReady` at the entry. Its heap image has no object with a scalar area
-(`ConstructorImage`) and `Flagged` has a scalar field, so at `f` the claim covers no call with a
-heap-allocated argument.
+(`CoveredJoinsRoute.scalarBudget?`): its `refines` is `CoveredScalarJoinsEntryRefines`, which
+gives a world of the boundary that relates the scalar fields of the source heap to the placed
+memory (`ScalarHeapReady`) and states the call in it. The heap image places every object with its
+scalar bytes (`ConstructorImage`), so at `f` the claim covers calls with a heap-allocated
+`Flagged` argument.
 
 These are eight certified examples and one rejected one; `checkCoveredJoins_sound` and the
 theorems of the route hold for every program.
@@ -95,9 +95,6 @@ def bothList (xs ys : List Nat) (a b : Nat) : Nat × Nat := match xs, ys with
 
 /-- The layouts of `List`: `nil` with no field, `cons` with two object fields. -/
 def listLayouts : List ConstructorLayout := [⟨0, 0, 0, 0⟩, ⟨1, 2, 0, 0⟩]
-
-/-- The layouts of `Option`: `none` with no field, `some` with one object field. -/
-def optionLayouts : List ConstructorLayout := [⟨0, 0, 0, 0⟩, ⟨1, 1, 0, 0⟩]
 
 /-- The emitter context of the declaration `d` of the recording `r`, when its function table
 resolves. -/
@@ -135,8 +132,6 @@ example : verdict (recording_of% listHead) [some listLayouts] 1 = true := by dec
 
 example : verdict (recording_of% listHead) [some listLayouts] 0 = false := by decide +kernel
 
-example : verdict (recording_of% wrapBoth) [some optionLayouts] 4 = false := by decide +kernel
-
 example :
     verdict (recording_of% bothList) [some listLayouts, some listLayouts] 4 = false := by
   decide +kernel
@@ -173,10 +168,7 @@ example : CoveredJoinsEntryRefines
     listHead.certified.input.function 1 listHead.certified.layouts :=
   listHead.certified.refines
 
-/--
-error: certilean: S (selection): callee: the validator route takes the bodies of the fragment casesLine after increments, field projections, UInt32 unboxes, partial applications and constructors: cases on o.1 : tobj: the discriminant has the type tobj in the emitter context, not UInt8
-  line: join point resetjp.6 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean wrapBoth
 
@@ -291,8 +283,7 @@ certilean setFirst
 certilean setCount
 
 /-- `refines` of `setCount` is the claim of the covered route with the scalar join check at budget
-0 (its slow arm increments nothing) and the layouts of `Flagged` at `f`, under the premise
-`ScalarHeapReady` at the entry. -/
+0 (its slow arm increments nothing) and the layouts of `Flagged` at `f`. -/
 example : CoveredScalarJoinsEntryRefines
     (setCount.certified.input.headerProgram setCount.certified.inline_closure)
     (setCount.certified.input.headerRuntime setCount.certified.inline_closure)
@@ -306,5 +297,20 @@ example : CoveredScalarJoinsEntryRefines
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pushFront
+
+/-- The recorded impure body of `setCount`. -/
+abbrev setCountCode : Code .impure := body_of% setCount
+
+/-- The parameters of the recorded impure declaration of `setCount`. -/
+abbrev setCountParams : Array (Param .impure) := params_of% setCount
+
+/-- The body of the claim of `setCount` is the recorded body, by one kernel evaluation. -/
+theorem setCount_value : setCount.certified.input.declaration.value = .code setCountCode := by
+  kernel_rfl
+
+/-- The parameters of the claim of `setCount` are the recorded parameters, by one kernel
+evaluation. -/
+theorem setCount_params : setCount.certified.input.declaration.params = setCountParams := by
+  kernel_rfl
 
 end CertiLeanTest.Heap.CoveredJoinsCheck

@@ -7,6 +7,8 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.WrapOf.Callee
 import CertiLean.EndToEnd.SingleParameter
 import CertiLean.EndToEnd.Closing.Object
+import CertiLean.Runtime.Concrete.CtorRead
+import CertiLean.Simulation.Concrete.Reads.Entry
 
 /-!
 # The generated function of `wrapOf`
@@ -85,99 +87,54 @@ abbrev callLet : LetDecl .impure where
 abbrev wrapOfCode : Code .impure :=
   .let callLet (.return callLet.fvarId)
 
-/-- The value of `wrapOfDeclaration` is the code `wrapOfCode`. -/
-theorem wrapOfValue_eq : wrapOfDeclaration.value = .code wrapOfCode := by
-  kernel_rfl
+certilean_certificate value_eq (name := wrapOfValue_eq) (declaration := wrapOfDeclaration)
+    (code := wrapOfCode)
 
 /-- `wrapOfDeclaration` is one of the internalized declarations of `resolved`. -/
-theorem wrapOfDeclaration_mem :
-    wrapOfDeclaration ∈ resolved.internalized.declarations.toList :=
-  (valid.stages.definitions_emitted wrapOfFunction (by
-    unfold wrapOfFunction
-    exact List.getElem_mem _)).1
+certilean_certificate declaration_mem (name := wrapOfDeclaration_mem)
+    (declaration := wrapOfDeclaration) (function := wrapOfFunction)
 
 /-- The emitter context inside `wrapOf`. -/
-abbrev wrapOfContext : Direct.Context :=
-  FunctionContext.forDeclaration (resolved.context runtime) wrapOfDeclaration
+certilean_certificate directContext (name := wrapOfContext) (declaration := wrapOfDeclaration)
 
 /-- The C names and modes the emitter resolves for `wrapOf`. -/
-def wrapOfInformation : Direct.FunctionInfo :=
-  okValue (Direct.requireFunction (resolved.context runtime) wrapOfDeclaration.name)
-    (by decide +kernel)
+certilean_certificate information (name := wrapOfInformation) (declaration := wrapOfDeclaration)
 
 /-- `Direct.requireFunction` resolves the name of `wrapOfDeclaration` to `wrapOfInformation`. -/
-theorem wrapOfRequireFunction_eq :
-    Direct.requireFunction (resolved.context runtime) wrapOfDeclaration.name =
-      .ok wrapOfInformation :=
-  eq_okValue _ _
+certilean_certificate requireFunction_eq (name := wrapOfRequireFunction_eq)
+    (declaration := wrapOfDeclaration) (information := wrapOfInformation)
 
 /-- `Direct.emitFunctionDefinition` emits `wrapOfFunction.definition` for `wrapOfDeclaration`. -/
-theorem wrapOfDefinition_eq :
-    Direct.emitFunctionDefinition (resolved.context runtime) wrapOfDeclaration =
-      .ok (some wrapOfFunction.definition) := by
-  kernel_rfl
+certilean_certificate definition_eq (name := wrapOfDefinition_eq) (declaration := wrapOfDeclaration)
+    (definition := wrapOfFunction.definition)
 
 /-- `ToClight.lowerFunction` lowers `wrapOfFunction.definition` with its string table to `wrapOfLowered`. -/
-theorem wrapOfLowered_eq :
-    ToClight.lowerFunction clightContext wrapOfFunction.definition wrapOfFunction.stringTable =
-      .ok wrapOfLowered :=
-  (valid.stages.definitions_emitted wrapOfFunction (by
-    unfold wrapOfFunction
-    exact List.getElem_mem _)).2.2
+certilean_certificate lowered_eq (name := wrapOfLowered_eq) (function := wrapOfFunction)
+    (lowered := wrapOfLowered)
 
 /-! ## The emitted placement -/
 
 /-- The lowering of `wrapOf`'s parameter list from the string table it is lowered with. -/
-def wrapOfParameterLowering : List (Clight.Ident × Clight.CType) × ToClight.State :=
-  okValue
-    ((wrapOfFunction.definition.parameters.mapM (ToClight.addParameter clightContext)).run
-      { stringTable := wrapOfFunction.stringTable })
-    (by decide +kernel)
+certilean_certificate parameterLowering (name := wrapOfParameterLowering)
+    (definition := wrapOfFunction.definition) (stringTable := wrapOfFunction.stringTable)
 
 /-- The lowering state at `_start` of `wrapOf`. -/
-abbrev wrapOfStartState : ToClight.State :=
-  wrapOfParameterLowering.2
+certilean_certificate startState (name := wrapOfStartState) (lowering := wrapOfParameterLowering)
 
 /-- The Surface-C body the emitter produces for `wrapOf`. -/
-def wrapOfSurfaceBody : Surface.Statement :=
-  okValue (Direct.emitCode wrapOfContext wrapOfCode) (by decide +kernel)
+certilean_certificate body (name := wrapOfSurfaceBody) (context := wrapOfContext) (code := wrapOfCode)
 
 /-- The checked Clight lowering of `wrapOf`'s body at `_start`. -/
-def wrapOfBodyLowering : List Clight.Statement × ToClight.State :=
-  okValue ((ToClight.lowerStatements clightContext [wrapOfSurfaceBody]).run wrapOfStartState)
-    (by decide +kernel)
+certilean_certificate bodyLowering (name := wrapOfBodyLowering) (body := wrapOfSurfaceBody)
+    (state := wrapOfStartState)
 
 /-- The emitted placement of `wrapOf`'s body inside its lowered C function: nothing precedes
 `_start`, as the parameter is an ordinary C parameter. -/
-def wrapOfPlacement
-    (runtime : Concrete.Runtime.Interface)
-    (continuation : ClightSemantics.Continuation (clightModel checked runtime)) :
-    EmittedFunctionStartPlacement wrapOfContext wrapOfCode clightContext wrapOfLowered
-      continuation where
-  definition := wrapOfFunction.definition
-  stringTable := wrapOfFunction.stringTable
-  parameters := wrapOfParameterLowering.1
-  parameterState := wrapOfStartState
-  bodyInitialLoweringState := wrapOfStartState
-  bodyFinalLoweringState := wrapOfBodyLowering.2
-  surfaceOuterBefore := []
-  body := wrapOfSurfaceBody
-  entryName := "_start"
-  entryLabel := LP64ClightContext.sourceIdentifier "_start"
-  clightOuterBefore := []
-  bodyStatements := wrapOfBodyLowering.1
-  bodyEmission := eq_okValue _ _
-  definitionBody := by kernel_rfl
-  parametersLowering := eq_okValue _ _
-  entryIdentifier := rfl
-  outerBeforeLowering := by
-    rw [ToClight.lowerStatements]
-    rfl
-  bodyLowering := eq_okValue _ _
-  functionLowering := wrapOfLowered_eq
-  outerLabelsAbsent := by
-    intro statement member
-    simp at member
+certilean_certificate placement (name := wrapOfPlacement) (model := clightModel checked)
+    (definition := wrapOfFunction.definition) (stringTable := wrapOfFunction.stringTable)
+    (body := wrapOfSurfaceBody) (code := wrapOfCode) (context := wrapOfContext)
+    (lowered := wrapOfLowered) (lowering := wrapOfParameterLowering) (state := wrapOfStartState)
+    (statements := wrapOfBodyLowering) (lowered_eq := wrapOfLowered_eq)
 
 /-- The emitted function of `wrapOf`, with the emission and placement data from which its
 separation from runtime helper names is derived. -/
@@ -205,26 +162,20 @@ def wrapOfFunctionNames
 /-! ## Facts about the lowered function and the emitter context -/
 
 /-- The parameter of `wrapOf`'s C function: `uint32_t v_x_4_`. -/
-theorem wrapOfLowered_parameters :
-    wrapOfLowered.function.parameters =
-      [(LP64ClightContext.sourceIdentifier "v_x_4_", uint32Type)] := by
-  kernel_rfl
+certilean_certificate lowered_parameters (name := wrapOfLowered_parameters) (lowered := wrapOfLowered)
+    (parameters := [(LP64ClightContext.sourceIdentifier "v_x_4_", uint32Type)])
 
 /-- The local of `wrapOf`'s C function: the object `wrap` returns. -/
-theorem wrapOfLowered_variables :
-    wrapOfLowered.function.variables =
-      [(LP64ClightContext.sourceIdentifier "v___x_5_", objectType)] := by
-  kernel_rfl
+certilean_certificate lowered_variables (name := wrapOfLowered_variables) (lowered := wrapOfLowered)
+    (variables := [(LP64ClightContext.sourceIdentifier "v___x_5_", objectType)])
 
 /-- The body `wrapOfCode` emits no join points in `wrapOfContext`. -/
-theorem wrapOfEmitJoinPoints_eq :
-    Direct.emitJoinPoints wrapOfContext wrapOfCode = .ok [] := by
-  kernel_rfl
+certilean_certificate emitJoinPoints_eq (name := wrapOfEmitJoinPoints_eq) (context := wrapOfContext)
+    (code := wrapOfCode)
 
 /-- `wrapOfContext` gives the parameter `x.4` (`uniqFVarId 4`) the type `uint32`. -/
-theorem wrapOfContext_localType :
-    wrapOfContext.localType (uniqFVarId 4) = some uint32 := by
-  kernel_rfl
+certilean_certificate localType (name := wrapOfContext_localType) (context := wrapOfContext)
+    (fvar := uniqFVarId 4) (type := uint32)
 
 /-! ## The call of `wrap` -/
 
@@ -331,15 +282,12 @@ theorem closedPrimitives_callsRefine
 def wrapOfParameterName : String := "v_x_4_"
 
 /-- The C local of the parameter of `wrapOf`: `uint32_t v_x_4_`. -/
-def wrapOfParameterBinding : ToClight.LocalBinding where
-  sourceName := wrapOfParameterName
-  identifier := LP64ClightContext.sourceIdentifier wrapOfParameterName
-  type := uint32Type
-  kind := .variable
+certilean_certificate parameterBinding (name := wrapOfParameterBinding)
+    (sourceName := wrapOfParameterName) (type := uint32Type)
 
 /-- The locals of `wrapOfStartState` are `[wrapOfParameterBinding]`. -/
-theorem wrapOfStartState_locals : wrapOfStartState.locals = [wrapOfParameterBinding] := by
-  kernel_rfl
+certilean_certificate startState_locals (name := wrapOfStartState_locals) (state := wrapOfStartState)
+    (binding := wrapOfParameterBinding)
 
 /-- The source state at the entry of `wrapOf` as a root: the parameter holds `x`, the heap is
 empty. -/
@@ -350,15 +298,8 @@ def wrapOfEntryState (x : UInt32) : CertiLean.Runtime.State :=
 theorem wrapOfEntryState_read {x : UInt32} {fvarId : FVarId}
     {value : CertiLean.Runtime.Value}
     (read : (wrapOfEntryState x).read fvarId = some value) :
-    fvarId = uniqFVarId 4 ∧ value = .scalar (.uint32 x) := by
-  simp only [wrapOfEntryState, CertiLean.Runtime.State.write,
-    CertiLean.Runtime.State.read] at read
-  split at read
-  · next sameName =>
-      refine ⟨?_, (Option.some.inj read).symm⟩
-      cases fvarId
-      exact congrArg FVarId.mk sameName
-  · simp [CertiLean.Runtime.State.empty] at read
+    fvarId = uniqFVarId 4 ∧ value = .scalar (.uint32 x) :=
+  CertiLean.Runtime.State.read_write_unbound (fun _ => rfl) read
 
 /-- The root entry state of `wrapOf` is typed by the emitter context. -/
 theorem wrapOfRootEntryState_typed (x : UInt32) :
@@ -378,17 +319,14 @@ certilean_certificate globalsCovered (name := wrapOfGlobalsCovered) (context := 
 
 /-- `ToClight.findLocal?` finds `wrapOfParameterBinding` under `wrapOfParameterName` in the locals of
 `wrapOfStartState`. -/
-theorem wrapOfParameterLookup :
-    ToClight.findLocal? wrapOfParameterName wrapOfStartState.locals =
-      some wrapOfParameterBinding := by
-  rw [wrapOfStartState_locals]
-  simp [ToClight.findLocal?, wrapOfParameterBinding]
+certilean_certificate parameterLookup (name := wrapOfParameterLookup)
+    (parameter := wrapOfParameterName) (state := wrapOfStartState)
+    (binding := wrapOfParameterBinding) (locals := wrapOfStartState_locals)
 
 /-- `ToClight.ofType` translates the Surface-C type `.uint32` to the type of `wrapOfParameterBinding` under
 `LP64ClightContext.context`. -/
-theorem wrapOfParameterTypeTranslation :
-    ToClight.ofType LP64ClightContext.context .uint32 = .ok wrapOfParameterBinding.type := by
-  kernel_rfl
+certilean_certificate parameterTypeTranslation (name := wrapOfParameterTypeTranslation)
+    (type := .uint32) (binding := wrapOfParameterBinding)
 
 /-- The checked binding of `wrapOf`'s parameter at `_start`. -/
 def wrapOfParameterOrigin :
@@ -419,25 +357,10 @@ def wrapOfParameterReads
     ScopedCapturedReadBoundary checked runtime wrapOfContext
       (Scope.empty.addParams [wrapOfParameter]) wrapOfStartState entryLocals
       entryTemps (BlockAllocation.entry entryMemory.nextBlock) entryMemory
-      (wrapOfEntryState x) where
-  capture {fvarId} {sourceValue} _ sourceRead := by
-    obtain ⟨rfl, rfl⟩ := wrapOfEntryState_read sourceRead
-    exact {
-      sourceName := wrapOfParameterName
-      sourceSurfaceType := .uint32
-      sourceBinding := wrapOfParameterBinding
-      readBlock := block
-      targetValue := .int x
-      argumentEmission := by kernel_rfl
-      sourceBindingLookup := wrapOfParameterLookup
-      sourceTypeTranslation := wrapOfParameterTypeTranslation
-      sourceKind := rfl
-      sourceLocalLookup := lookup
-      valueRelated := {
-        representation := .uint32 x
-        allocated := trivial }
-      targetObjectCasted := fun surface => by cases surface
-      evaluation := .lvalue (.local lookup) stored }
+      (wrapOfEntryState x) :=
+  ScopedCapturedReadBoundary.ofOrigin wrapOfParameterOrigin wrapOfEntryState_read lookup
+    { representation := .uint32 x, allocated := trivial } (fun surface => by cases surface)
+    (.lvalue (.local lookup) stored)
 
 /-- The compiler readiness of `wrapOf`'s body: the call of `wrap` on the parameter, returned. -/
 theorem wrapOfCodeReady :
@@ -453,17 +376,8 @@ theorem wrapOfCodeReady :
     (.return (Or.inl rfl))
 
 /-- The lowering identifiers of `wrapOf`'s locals at `_start` are their source identifiers. -/
-theorem wrapOfLoweringIdentifiers :
-    wrapOfStartState.SourceIdentifiersAgree LP64ClightContext.context := by
-  intro name binding found
-  rw [wrapOfStartState_locals] at found
-  simp only [ToClight.findLocal?] at found
-  split at found
-  · next sameName =>
-      cases found
-      rw [← sameName]
-      rfl
-  · cases found
+certilean_certificate startState_identifiers (name := wrapOfLoweringIdentifiers)
+    (state := wrapOfStartState)
 
 /-- The root runtime invariant of `wrapOf` at its function entry. -/
 theorem wrapOfRootInvariant
@@ -528,10 +442,8 @@ theorem wrapOfRootEnvironment
     exact wrapOfRootInvariant projectionIds entry
 
 /-- `wrapOf`'s body calls `wrap`, not `wrapOf`. -/
-theorem wrapOfSelfCallsReady :
-    Readiness.CodeSelfCallsReady wrapOfContext.currentFunction
-      wrapOfContext.currentParameters.toList wrapOfCode :=
-  .letDecl (fun same => absurd same (by decide +kernel)) .return
+certilean_certificate selfCallsReady (name := wrapOfSelfCallsReady) (context := wrapOfContext)
+    (code := wrapOfCode)
 
 /-- `wrapOf`'s body creates no partial application. -/
 def wrapOfPartialApplicationsReady
@@ -846,7 +758,7 @@ theorem wrapOfReturns_some
       Memory.dereference ProjectionHeaderClight.signedIntType finalMemory
         block Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
         (.int 1) ∧
-      Memory.dereference (ProjectionHeaderClight.objectPointerType projectionIds)
+      Memory.dereference projectionIds.objectPointerType
         finalMemory block (Layout.constructorObjectFieldOffset 0) .full
         (.long (taggedWord x.toNat)) := by
   obtain ⟨entryLocals, rootAllocation, traces, targetState, steps, related⟩ :=
@@ -856,28 +768,11 @@ theorem wrapOfReturns_some
   | returning value finalContinuation finalMemory =>
       obtain ⟨rfl, finalAllocation, _, stateRelated, valueRelated⟩ := related
       obtain ⟨_, rfl⟩ := EmbeddedValueRelation.heap_iff.mp valueRelated
-      have constructor :=
-        stateRelated.constructors 0 _ [.tagged x.toNat] [] []
-          (wrapOfFinalState_heap x) rfl
-      obtain ⟨fieldValue, fieldRelated, fieldRead⟩ :=
-        constructor.layout.objectFieldRead 0 (.tagged x.toNat) rfl
-      cases fieldRelated
-      obtain ⟨rc, rcRead, encodes⟩ := constructor.headerRead.rcRead
-      have singleThreaded :
-          CertiLean.Runtime.RefCount.Encodes (.singleThreaded 1) rc :=
-        encodes
-      have rc_eq : rc = 1 :=
-        Int32.toInt_inj.mp (by simpa using singleThreaded.2)
-      subst rc_eq
-      have one_eq : (1 : Int32).toUInt32 = 1 := by decide
-      rw [one_eq] at rcRead
+      obtain ⟨valid, rcRead, headerRead, tagRead, fieldRead⟩ :=
+        stateRelated.constructors.singleThreadedReads (wrapOfFinalState_heap x) rfl rfl
       exact
-        ⟨traces, finalMemory, _, steps,
-          constructor.layout.validBlock, rcRead,
-          (by
-            rw [← optionSome_header]
-            exact constructor.headerRead.headerWordRead),
-          constructor.layout.tagRead, fieldRead⟩
+        ⟨traces, finalMemory, _, steps, valid, rcRead,
+          (by rw [← optionSome_header]; exact headerRead), tagRead, fieldRead 0 _ rfl⟩
   | _ => cases related
 
 /-- `wrapOfReturns_some` for the fixed runtime `dispatcher checked`. -/
@@ -898,7 +793,7 @@ theorem wrapOfReturns_some_dispatcher
       Memory.dereference ProjectionHeaderClight.signedIntType finalMemory
         block Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
         (.int 1) ∧
-      Memory.dereference (ProjectionHeaderClight.objectPointerType dispatcherIds)
+      Memory.dereference dispatcherIds.objectPointerType
         finalMemory block (Layout.constructorObjectFieldOffset 0) .full
         (.long (taggedWord x.toNat)) :=
   wrapOfReturns_some (dispatcher checked) dispatcherIds

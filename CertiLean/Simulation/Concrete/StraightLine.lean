@@ -196,9 +196,7 @@ theorem Clight1NaturalLetExecution.targetStepsAt
         (.executing caller .skip statementContinuation locals
           (temps.set fresh.identifier (.long (taggedWord value)))
           execution.targetExecution.finalMemory) := by
-  let assignment :=
-    execution.targetExecution.assignment.rebaseContinuation
-      (finalContinuation := statementContinuation)
+  let assignment := execution.targetExecution.assignment
   obtain ⟨traces, steps⟩ :
       ∃ traces,
         ClightSemantics.Steps
@@ -215,7 +213,9 @@ theorem Clight1NaturalLetExecution.targetStepsAt
           (.executing caller .skip statementContinuation locals
             (temps.set fresh.identifier assignment.resultValue)
             execution.targetExecution.finalMemory) :=
-    ⟨_, by simpa [literalCallClightStatement] using assignment.steps⟩
+    ⟨_, by
+      simpa [literalCallClightStatement] using
+        assignment.steps (continuation := statementContinuation)⟩
   have resultValue_eq :
       assignment.resultValue = .long (taggedWord value) :=
     execution.targetExecution.resultValue_eq
@@ -676,22 +676,14 @@ theorem boxedScalarLetSimulation
         (Clight.Statement.sourceSeq
           (child.simulation.clightStatements ++ clightTail))
         executionContinuation)
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail
         edge.execution.lowering.prefixEmission
         child.simulation.emission)
       edge.execution.lowering.statementLowering steps
-      (by simp [Clight1.boxedScalarLetClightStatement])
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation :=
-        .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+      (by simp [Clight1.boxedScalarLetClightStatement])⟩
 
 end LocatedEntryRelation
 
@@ -910,22 +902,13 @@ theorem naturalLetSimulation
         (Clight.Statement.sourceSeq
           (child.simulation.clightStatements ++ clightTail))
         executionContinuation)
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail
         edge.execution.lowering.prefixEmission
         child.simulation.emission)
-      edge.execution.lowering.statementLowering steps
-      (by simp [literalCallClightStatement])
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation :=
-        .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+      edge.execution.lowering.statementLowering steps (by simp [literalCallClightStatement])⟩
 
 end LocatedEntryRelation
 
@@ -1136,9 +1119,8 @@ theorem scalarLiteralLetSimulation
       (by rw [valueShape]; cases scalarLiteral <;> exact literalReady)
       literalRefinement valueStep
   obtain ⟨child⟩ := nextSimulation edge valueStep childTyped nextExecution
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail
         edge.execution.lowering.prefixEmission
@@ -1151,14 +1133,7 @@ theorem scalarLiteralLetSimulation
           (Clight.Statement.sourceSeq
             (child.simulation.clightStatements ++ clightTail))
           executionContinuation))
-      (by simp [scalarLiteralClightStatement])
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation :=
-        .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+      (by simp [scalarLiteralClightStatement])⟩
 
 end LocatedEntryRelation
 

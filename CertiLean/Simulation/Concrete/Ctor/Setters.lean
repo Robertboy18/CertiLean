@@ -478,7 +478,8 @@ theorem execute
             dsimp [step, ConstructorClight1SetterStep.nextCursor,
               ConstructorClight1SetterStep.ofFVar]
             exact
-              remainingReads.tail.ofConstructorFieldAssignment cursor.pending
+              AllocationRemainingFVarReads.ofConstructorFieldAssignment (reads := remainingReads.tail)
+                cursor.pending
                 execution.setterExecution.assignment
           have nextObjectRead_surfaceType_eq :
               nextObjectRead.surfaceType = resources.objectRead.surfaceType :=
@@ -622,7 +623,8 @@ theorem execute
                     execution.targetExecution.boxResultValue)
                   cursor.allocation.growTarget execution.boxMemory remainingSyntax
                   remainingValues :=
-              remainingReads.tail.transport cursor.pending.callerLocals
+              AllocationRemainingFVarReads.transport (reads := remainingReads.tail)
+                cursor.pending.callerLocals
                 cursor.allocation.growTarget_extends execution.boxPreservation
             let readsAfterAssignment :
                 AllocationRemainingFVarReads program
@@ -1015,8 +1017,7 @@ theorem ofBinding
         directContext fresh.finalState targetLocals resultTemps
         baseAllocation.extend binding.finalMemory arguments.toList
         sourceArguments :=
-    ScopedCapturedReadBoundary.evalArgsRemainingFVarReads
-      argumentsInScope finalCapturedReads argumentsEvaluated
+    finalCapturedReads.argReads argumentsEvaluated argumentsInScope
   let cursor :
       ConstructorClight1SetterCursor base program projectionIds
         targetLocals baseAllocation baseState

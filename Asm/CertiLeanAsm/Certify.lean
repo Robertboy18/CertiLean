@@ -5,115 +5,68 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanAsm.Names
-import CertiLeanAsm.Record
 import CertiLean.Tactic.Certify.Certify
 
 /-!
 # Certification of imported declarations
 
-`certilean_imported f` certifies the C code of a declaration `f` of an imported module `M` as
-CertiLean's `certilean f` certifies a declaration of the current module, and adds the same
-declarations under `f.certified` with the same statements (`f.certified.input`, `f.certified.refines` or,
-on the call route, `f.certified.computes`, `f.certified.returns`, `f.certified.total`,
-`f.certified.returnsValue`, ..., whichever the route of `f` adds). It differs from
-`certilean f` only in the recording step (R) and the bridge step (B):
-* R: the recording is `recordImported #[f]` (`CertiLean.Record`), computed in the environment of
-  `M` elaborated again from its source; CertiLean's `kindRejection f` (extern, implemented by
-  another declaration, unsafe, no impure LCNF declaration) runs in that environment, and the
-  recording is refused when it is over certify's size limit (`Size.tooLarge?`). It is added as
-  `f.certified.record` by CertiLean's `addRecorded`.
+Tests of CertiLean's `certilean f` at declarations `f` of imported modules of Lean's `Init`
+and `Std`. For a compiled declaration of an imported module `M` (not `@[extern]`, not
+`@[implemented_by]`) the command runs CertiLean's `certifyImported f`
+(`CertiLean.Tactic.Certify.Imported`), which differs from the certification of a declaration of
+the current module only in the recording step (R) and the bridge step (B):
+* R: the recording is `recordImported #[f]`, computed in the environment of `M` elaborated again
+  from its source; CertiLean's `kindRejection f` (extern, implemented by another declaration,
+  unsafe, no impure LCNF declaration) runs in that environment, and the recording is refused when
+  it is over certify's size limit (`Size.tooLarge?`). It is added as `f.certified.record` by
+  CertiLean's `addRecorded`.
 * B: `bridgeCheck` of the recording runs inside `recordImported`, in the elaborated environment,
-  whose main module is `M`; the current module has no impure LCNF declaration of `f`, so the bridge
-  step of `certilean` cannot run here.
-The other steps are CertiLean's `certifyRecorded` on the recording, called as
-`certifyDeclaration` calls it; then the axioms of the theorems are checked as `certilean`
-checks them (`Axioms.assertAxioms`, `propext`, `Classical.choice` and `Quot.sound`).
+  whose main module is `M`; the current module has no impure LCNF declaration of `f`.
+The other steps are CertiLean's `certifyRecorded` on the recording; then the axioms of the
+theorems (`refines` or `computes`, `returns`, `total`, `returnsAtCalls`, `returnsValue`) are
+checked (`Axioms.assertAxioms`, `propext`, `Classical.choice` and `Quot.sound`). `f` is a global
+constant or, by its name as written, the `private` declaration of one imported module
+(`CertiLean.Tactic.resolveConst`), whose certificates are then under its private name
+`_private.M.0.f.certified`. An `@[extern]` declaration takes the header route of `certilean`
+(the row of its C function in the header table).
 
 Trusted: the kernel checks every theorem the command adds, about the quoted recording. That the
 recording is what Lean's compiler and C emitter compute for the elaborated source, and that this
 source agrees with the build of `M` at the recorded declarations (kernel declarations, IR and the
 emitter's environment answers), are the checks of `recordImported`, run in the interpreter; what
-they leave unchecked is listed in `CertiLean.Record`.
+they leave unchecked is listed in `CertiLean.Tactic.Certify.Imported`.
 
-The tests at the end: refusals (a declaration of the current module, a theorem without compiled
-code, an `extern` function, a name that two imported modules declare `private`, a second
-certification), and `certilean_imported` at eight functions of
-Lean's `Init` and `Std` with scalar arguments and a scalar result whose modules elaborate in a few
-seconds; each certifies one function, for all its arguments as the theorems of its route state.
-Their certificates are declarations of this module, which every importing module sees.
+The tests below: refusals (a theorem without compiled code, a name that two imported modules
+declare `private`, a second certification), the header route at an `extern` function, and
+`certilean` at eight functions of Lean's `Init` and `Std` with scalar arguments and a scalar
+result whose modules elaborate in a few seconds; each certifies one function, for all its
+arguments as the theorems of its route state. Their certificates are declarations of this module,
+which every importing module sees.
 -/
 
 namespace CertiLean.Certify
 
-open Lean Elab Command
-open CertiLean.Tactic CertiLean.Tactic.Certify
-
-/-- The certification of the declaration `f` of an imported module: `certifyRecorded` (with the
-constructor counts, the `Option` parameter test and the reason for no `total` of `f`, as
-`certifyDeclaration` passes them) on the recording `recordImported #[f] (kindRejection f)`, added
-as `f.certified.record` by `addRecorded`. Rejects in the phase `R (record)` when a constant
-`f.certified.s` of `certificateSuffixes` exists already, `f` is of the current module, or
-`recordImported` fails (its message), and when the recording is over the size limit
-(`Size.tooLarge?`). -/
-def certifyImported (f : Name) : DecisionM Certified := do
-  let ns := f ++ `certified
-  for suffix in certificateSuffixes do
-    if (← getEnv).contains (ns ++ suffix) then
-      reject "R (record)" s!"{ns ++ suffix} exists already; certilean_imported adds it"
-  if ((← getEnv).getModuleIdxFor? f).isNone then
-    reject "R (record)" s!"{f} is a declaration of this module, not of an imported one \
-      (use certilean)"
-  let recording ← inPhase "R (record)" (Record.recordImported #[f] (kindRejection f))
-  if let some reason := Size.tooLarge? recording then
-    reject "R (record)" reason
-  let (_, recording) ← addRecorded recording
-  certifyRecorded f recording (← constructorCounts f) (← optionParameter f) none
-    (← noTotalReason? f)
-
-/-- `certilean_imported f` adds the declarations under `f.certified` that `certilean f` adds for
-a declaration of the current module, for the declaration `f` of an imported module
-(`certifyImported`), and checks that the theorems among them (`refines` or `computes`, `returns`,
-`total`, `returnsAtCalls`, `returnsValue`) use no axiom beyond `propext`, `Classical.choice` and
-`Quot.sound`. `f` is a global constant or, by its name as written, the `private` declaration of one
-imported module (`CertiLean.resolveConst`), whose certificates are then under its private name
-`_private.M.0.f.certified`. When `certifyImported` rejects `f`, the command adds nothing and fails
-with `certilean_imported: <phase>: <reason>`. -/
-elab "certilean_imported " id:ident : command => do
-  let f ← liftCoreM <| resolveConst id
-  let saved ← getEnv
-  match ← liftTermElabM (certifyImported f).run with
-  | .error rejection =>
-      setEnv saved
-      throwError "certilean_imported: {rejection.phase}: {rejection.reason}"
-  | .ok certified =>
-      trace[CertiLean.kernel] "certilean_imported {f}: {certified.fragment}; heartbeats: \
-        {certified.kernelHeartbeats.toList}"
-      Axioms.assertAxioms
-        (#[certified.refines] ++ certified.returns?.toArray ++ certified.total?.toArray ++
-          certified.returnsAtCalls?.toArray ++ certified.returnsValue?.toArray)
-        Axioms.defaultAllowed
-
 /-! ## Refusals -/
 
-/-- error: certilean_imported: R (record): CertiLean.Certify.certifyImported is a declaration of
-this module, not of an imported one (use certilean) -/
-#guard_msgs in
-certilean_imported certifyImported
-
-/-- error: certilean_imported: R (record): record_imported: Nat.add_comm has no compiled code in
+/-- error: certilean: R (record): record_imported: Nat.add_comm has no compiled code in
 Init.Data.Nat.Basic -/
 #guard_msgs in
-certilean_imported Nat.add_comm
-
-/-- error: certilean_imported: R (record): extern: implemented by the C function
-lean_bool_to_uint32 -/
-#guard_msgs in
-certilean_imported Bool.toUInt32
+certilean Nat.add_comm
 
 /-- error: Lean.Elab.Command.typelessBinder? is a private declaration of more than one imported
 module: Lean.Elab.MutualInductive, Lean.Elab.BuiltinCommand -/
 #guard_msgs in
-certilean_imported Lean.Elab.Command.typelessBinder?
+certilean Lean.Elab.Command.typelessBinder?
+
+/-! ## An `extern` function: the header route
+
+`Bool.toUInt32` is `@[extern "lean_bool_to_uint32"]`; the header table has the row of that C
+function, so `certilean` adds `Bool.toUInt32.certified.computes` and
+`Bool.toUInt32.certified.total` from it. -/
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean Bool.toUInt32
 
 /-! ## Functions of `Init` and `Std`
 
@@ -123,39 +76,39 @@ arguments as the theorems state): `Char.isUpper` and `Char.toUpper` on the line 
 route (`refines`, `returns`, `total`, `returnsValue`); `Char.isAlpha`, `UInt8.toAsciiLower` and
 `Std.DHashMap.Internal.scrambleHash` on the call route (`computes`, `total`, `returns`). These
 certificates are declarations of this module: an importing module uses them, and
-`certilean_imported` refuses to add them a second time. -/
+`certilean` refuses to add them a second time. -/
 
 /-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-certilean_imported Char.isUpper
+certilean Char.isUpper
 
 /-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-certilean_imported Char.toUpper
+certilean Char.toUpper
 
 /-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-certilean_imported Bool.xor
+certilean Bool.xor
 
 /-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-certilean_imported Bool.and'
+certilean Bool.and'
 
 /-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-certilean_imported Ordering.isEq
+certilean Ordering.isEq
 
 /-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-certilean_imported Char.isAlpha
+certilean Char.isAlpha
 
 /-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-certilean_imported UInt8.toAsciiLower
+certilean UInt8.toAsciiLower
 
 /-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-certilean_imported Std.DHashMap.Internal.scrambleHash
+certilean Std.DHashMap.Internal.scrambleHash
 
 /--
 info: Bool.xor.certified.returnsValue : ∀ (a : Bool × Bool),
@@ -175,9 +128,9 @@ info: Std.DHashMap.Internal.scrambleHash.certified.returns : ∀ (x0 : UInt64),
 #guard_msgs in
 #check @Std.DHashMap.Internal.scrambleHash.certified.returns
 
-/-- error: certilean_imported: R (record): Bool.xor.certified.record exists already; certilean_imported
+/-- error: certilean: R (record): Bool.xor.certified.record exists already; certilean
 adds it -/
 #guard_msgs in
-certilean_imported Bool.xor
+certilean Bool.xor
 
 end CertiLean.Certify

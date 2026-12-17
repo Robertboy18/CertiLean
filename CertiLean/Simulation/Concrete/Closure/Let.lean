@@ -616,10 +616,11 @@ theorem papSetterArguments
             Direct.Context.local_type_of_isObjectType read.argumentEmission typeLookup
               objectType
           obtain ⟨typeEq, expression, dereference⟩ := read.objectPointerVariable objectSurface
+          let readValue : Value := read.targetValue
           refine ⟨.local read.sourceName read.sourceSurfaceType :: surfaceTail,
             .variable read.sourceBinding.identifier
                 (RuntimeHeaderClight.objectPointerType LP64ClightContext.context) :: loweredTail,
-            read.targetValue :: targetTail, ?_, by simp [loweredLength],
+            readValue :: targetTail, ?_, by simp [loweredLength],
             by simp [targetLength], ?_, ?_, ?_⟩
           · rw [List.mapM_cons]
             simp only [Direct.emitArg, read.argumentEmission, emissionTail]

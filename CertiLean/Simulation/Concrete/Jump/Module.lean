@@ -252,12 +252,12 @@ def JoinedModuleCallee.ofStepCheck
   declaration_eq := declaration_eq
   functionLookup := functionLookup
   callRun R closed refined _ _ _ _ _ bound typed execution :=
-    (nonvoidEntries_of_nonvoid nonvoid).symm ▸
     callee.callRun_of_stepCheck (primitives := { primitives with call := R }) sectionCertificate
-      member notBoxed nonvoid
+      member notBoxed
       argumentsEnvironment header literalHeader compatibility literalEnvironment literalRefinement
       boxIncludes constructorIncludes scalarBoxHeader setterHeader checkedProgramInput
       directContext_eq functionNames ⟨boxingRefinement.box, boxingRefinement.unbox⟩ littleEndian
-      extraSound (extraRecursive R closed refined) checked bound typed execution
+      extraSound (by rw [filter_nonvoid_of_nonvoid nonvoid]; exact extraRecursive R closed refined)
+      checked bound typed execution
 
 end CertiLean.CompCert.V318.Concrete.Runtime

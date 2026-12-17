@@ -40,14 +40,14 @@ open CertiLean.EmitC
 open CertiLean.Simulation.Concrete.Heap
 
 /-- The constructor of the image: tag 1, the boxed field 7. -/
-def ctorImage : ConstructorImage := ⟨1, [.tagged 7]⟩
+def ctorImage : ConstructorImage := ⟨1, [.tagged 7], [], []⟩
 
 /-- A heap image with the one constructor object `ctorImage`. -/
 def image : HeapImage := [ctorImage]
 
 /-- The source object of `ctorImage`. -/
 def ctorObject : CertiLean.Runtime.HeapObject :=
-  CertiLean.Runtime.HeapObject.initialConstructor ctorImage.info [.tagged 7]
+  ctorImage.sourceObject [.tagged 7]
 
 /-- The string object `"lean"`. -/
 def stringObject : CertiLean.Runtime.HeapObject :=
@@ -99,7 +99,7 @@ theorem ctorState_heap (address : Nat) :
 
 /-- The image is well formed: tag 1, one field, and the field 7 is a small scalar. -/
 theorem image_wellFormed : HeapImage.WellFormedFrom 0 image := by
-  refine ⟨⟨by decide, by decide, ?_⟩, trivial⟩
+  refine ⟨⟨by decide, by decide, ?_, by decide⟩, trivial⟩
   intro value member
   simp only [ctorImage, List.mem_singleton] at member
   subst member

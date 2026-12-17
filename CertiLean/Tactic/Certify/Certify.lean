@@ -6,6 +6,8 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Validation
 import CertiLean.Tactic.Certify.HeaderRoute
+import CertiLean.Tactic.Certify.Imported
+import CertiLean.Tactic.Names
 
 /-!
 # `certilean`
@@ -56,6 +58,16 @@ For an `@[extern]` function `f` the command first runs the header route (`header
 `f.certified.computes` (the row's `Computes` theorem) and `f.certified.total` (level (3) at Clight
 from it); when the table has none, it fails in R with the reason naming the missing row.
 
+For a declaration `f` of an imported module that is neither `@[extern]` nor `@[implemented_by]`,
+the command runs `Imported.certifyImported f` (`Tactic.Certify.Imported`) instead of
+`certifyDeclaration f`: the recording is computed from the source of that module, elaborated
+again and compared with its build, and the other steps are the same; the certificates are
+declarations of the current module. So a module that imports `M` certifies the declarations of
+`M` without changing `M`. The identifier `f` is a global constant or, by its name as written, the
+`private` declaration of one imported module (`resolveConst`, `Tactic.Names`), whose certificates
+are then under its private name `_private.M.0.f.certified`. For such a declaration no budget warning
+is given.
+
 When `certifyDeclaration` rejects `f`, the command adds nothing and fails
 with `certilean: <phase>: <reason>`. The kernel's heartbeats per step
 (`Certified.kernelHeartbeats`) are traced under `trace.CertiLean.kernel`, and
@@ -90,15 +102,19 @@ def kernelBudget : Nat := 35000
 `certilean f` adds `f.certified.refines` and, when every way through the
 body returns a computed scalar, `f.certified.returns`, the theorems that the Clight function of
 `f` refines its impure LCNF body and returns its result, and runs
-`#assert_axioms` on them; see `certifyDeclaration`. `certilean f by tac` proves the
-residual `f.certified.residual` of the validator route with `tac` first.
+`#assert_axioms` on them and on `f.certified.total`, `f.certified.returnsAtCalls` and
+`f.certified.returnsValue` when certify states them; see `certifyDeclaration`, and
+`Imported.certifyImported` for a compiled declaration of an imported module, where `f` may also
+name, as written, the `private` declaration of one imported module (`resolveConst`).
+`certilean f by tac` proves the residual `f.certified.residual` of the validator route with
+`tac` first.
 -/
 syntax (name := certifyCertiLean) "certilean " ident (" by " tacticSeq)? : command
 
 @[command_elab certifyCertiLean] def elabCertifyCertiLean : CommandElab := fun stx => do
   match stx with
   | `(certilean $id $[by $tactic?]?) =>
-      let f ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo id
+      let f ← liftCoreM <| resolveConst id
       let saved ← getEnv
       let closeResidual? := tactic?.map fun tactic goal => do
         let remaining ← Tactic.run goal (Tactic.evalTactic tactic)
@@ -108,26 +124,32 @@ syntax (name := certifyCertiLean) "certilean " ident (" by " tacticSeq)? : comma
         Term.reportUnsolvedGoals remaining
         return false
       -- An `@[extern]` function: its header row (`headerRoute?`), before the other phases.
-      let decision : DecisionM Certified := do
-        if let some certified ← headerRoute? f then return certified
-        certifyDeclaration f closeResidual?
+      -- A compiled declaration of an imported module: its recording from the module's source.
+      -- The flag: whether the recording is that of an imported module.
+      let decision : DecisionM (Certified × Bool) := do
+        if let some certified ← headerRoute? f then return (certified, false)
+        let env ← getEnv
+        if (env.getModuleIdxFor? f).isSome && !isExtern env f &&
+            (Compiler.getImplementedBy? env f).isNone then
+          return (← Imported.certifyImported f closeResidual?, true)
+        return (← certifyDeclaration f closeResidual?, false)
       match ← liftTermElabM decision.run with
       | .error rejection =>
           setEnv saved
           throwError "certilean: {rejection.phase}: {rejection.reason}"
-      | .ok certified =>
+      | .ok (certified, imported) =>
           let total := certified.kernelHeartbeats.foldl (· + ·.2) 0
           let steps := ", ".intercalate (certified.kernelHeartbeats.toList.map
             fun (step, heartbeats) => s!"{step} {heartbeats}")
           trace[CertiLean.kernel] "certilean {f}: {certified.fragment}; \
             heartbeats: {steps}"
           trace[CertiLean.kernel] "certilean {f}: costs: {certified.costText}"
-          if total > kernelBudget then
+          if total > kernelBudget && !imported then
             logWarning m!"certilean: budget: the kernel used {total} heartbeats on {f} \
               (over {kernelBudget}): {steps}"
           Axioms.assertAxioms
             (#[certified.refines] ++ certified.returns?.toArray ++ certified.total?.toArray ++
-              certified.returnsAtCalls?.toArray)
+              certified.returnsAtCalls?.toArray ++ certified.returnsValue?.toArray)
             Axioms.defaultAllowed
   | _ => throwUnsupportedSyntax
 

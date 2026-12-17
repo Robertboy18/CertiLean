@@ -9,6 +9,7 @@ import CertiLean.Simulation.Entry.Ordinary
 import CertiLean.EndToEnd.KeepOpt.Certificate
 import CertiLean.EndToEnd.ObjectArgument
 import CertiLean.EndToEnd.SingleParameter
+import CertiLean.Simulation.Concrete.Reads.Entry
 
 /-!
 # End to end: `keepOpt` on `Option UInt32`
@@ -78,11 +79,7 @@ certilean_certificate directContext
 
 def parameterName : String := "v_p_1_"
 
-def parameterBinding : ToClight.LocalBinding where
-  sourceName := parameterName
-  identifier := LP64ClightContext.sourceIdentifier parameterName
-  type := objectType
-  kind := .variable
+certilean_certificate parameterBinding (type := objectType)
 
 certilean_certificate parameterLowering
 
@@ -96,10 +93,8 @@ certilean_certificate bodyLowering
 
 certilean_certificate placement (model := clightModel checked)
 
-theorem lowered_parameters :
-    lowered.function.parameters =
-      [(LP64ClightContext.sourceIdentifier parameterName, objectType)] := by
-  kernel_rfl
+certilean_certificate lowered_parameters
+    (parameters := [(LP64ClightContext.sourceIdentifier parameterName, objectType)])
 
 certilean_certificate lowered_variables
 
@@ -108,9 +103,8 @@ theorem directContext_local :
       .ok (.local parameterName (.pointer .leanObject)) := by
   kernel_rfl
 
-theorem directContext_localType :
-    directContext.localType internalParameter.fvarId = some tobj := by
-  kernel_rfl
+certilean_certificate localType (name := directContext_localType) (fvar := internalParameter.fvarId)
+    (type := tobj)
 
 certilean_certificate directContext_target
 
@@ -123,16 +117,8 @@ certilean_certificate entryState (parameter := internalParameter)
 theorem entryState_read {o : Option UInt32} {fvarId : FVarId}
     {value : CertiLean.Runtime.Value}
     (read : (entryState o).read fvarId = some value) :
-    fvarId = internalParameter.fvarId ∧ value = (objectSource o).2 := by
-  simp only [entryState, CertiLean.Runtime.State.write,
-    CertiLean.Runtime.State.read] at read
-  split at read
-  · next sameName =>
-      refine ⟨?_, (Option.some.inj read).symm⟩
-      cases fvarId
-      exact congrArg FVarId.mk sameName
-  · rw [objectSource_locals] at read
-    cases read
+    fvarId = internalParameter.fvarId ∧ value = (objectSource o).2 :=
+  CertiLean.Runtime.State.read_write_unbound (objectSource_locals o) read
 
 theorem entryState_read_parameter (o : Option UInt32) :
     (entryState o).read internalParameter.fvarId = some (objectSource o).2 := by
@@ -252,7 +238,7 @@ def parameterOrigin :
   variableKind := rfl
 
 /-- The source parameter is read from its generated local at entry. -/
-def parameterReads
+noncomputable def parameterReads
     {runtime : Concrete.Runtime.Interface}
     (o : Option UInt32)
     (initialMemory : Memory.State)
@@ -274,23 +260,9 @@ def parameterReads
         (objectArgument initialMemory o).2) :
     ScopedCapturedReadBoundary checked runtime directContext
       (Scope.empty.addParams [internalParameter]) startState entryLocals
-      entryTemps allocation entryMemory (entryState o) where
-  capture {fvarId} {sourceValue} _ sourceRead := by
-    obtain ⟨rfl, rfl⟩ := entryState_read sourceRead
-    exact {
-      sourceName := parameterName
-      sourceSurfaceType := .pointer .leanObject
-      sourceBinding := parameterBinding
-      readBlock := block
-      targetValue := (objectArgument initialMemory o).2
-      argumentEmission := directContext_local
-      sourceBindingLookup := parameterLookup
-      sourceTypeTranslation := parameterTypeTranslation
-      sourceKind := rfl
-      sourceLocalLookup := lookup
-      valueRelated := represented
-      targetObjectCasted := fun _ => objectType_casted o initialMemory
-      evaluation := .lvalue (.local lookup) stored }
+      entryTemps allocation entryMemory (entryState o) :=
+  ScopedCapturedReadBoundary.ofOrigin parameterOrigin entryState_read lookup represented
+    (fun _ => objectType_casted o initialMemory) (.lvalue (.local lookup) stored)
 
 /--
 The root runtime invariant of `keepOpt` at its function entry on `o`, in a
@@ -436,31 +408,7 @@ theorem locatedRoot
         ⟨partialApplicationsReady⟩),
     counts, represented⟩
 
-/--
-The emitted function of `keepOpt`, with the emission and placement data from
-which its separation from runtime helper names is derived.
--/
-def functionNames
-    (runtime : Concrete.Runtime.Interface)
-    (continuation :
-      ClightSemantics.Continuation (clightModel checked runtime)) :
-    OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-      (model := clightModel checked runtime)
-      (clightContext := LP64ClightContext.context)
-      directContext lowered.function where
-  code := code
-  lowered := lowered
-  continuation := continuation
-  placement := placement runtime continuation
-  function_eq := rfl
-  baseContext := resolved.context KeepOpt.runtime
-  declaration := internalDeclaration
-  info := information
-  sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-  requireFunction := requireFunction_eq
-  active := by decide
-  value_eq := value_eq
-  emission := definition_eq
+certilean_certificate functionNames
 
 /-! ## The closed theorem -/
 
@@ -662,8 +610,8 @@ theorem returns
     decrement _ _ _ _ _ _ _ := False
     delete _ _ _ := False }
   let projectionIds : ProjectionHeaderClight.Identifiers :=
-    ⟨.one, .one, .one, .one, .one, .one, .one, .one, .one, .one, .one, .one,
-      .one, .one, .one, .one, .one, .one, .one, .one, .one, .one⟩
+    ⟨⟨.one, .one, .one, .one, .one, .one⟩, .one, .one, .one, .one, .one, .one, .one, .one,
+      .one, .one, .one, .one, .one, .one, .one, .one⟩
   obtain ⟨finalState, sourceExecution⟩ := exists_sourceExecution primitives o
   obtain ⟨entryLocals, rootAllocation, traces, targetState, steps, related,
     represented⟩ :=
@@ -721,8 +669,8 @@ theorem returns_count
     decrement _ _ _ _ _ _ _ := False
     delete _ _ _ := False }
   let projectionIds : ProjectionHeaderClight.Identifiers :=
-    ⟨.one, .one, .one, .one, .one, .one, .one, .one, .one, .one, .one, .one,
-      .one, .one, .one, .one, .one, .one, .one, .one, .one, .one⟩
+    ⟨⟨.one, .one, .one, .one, .one, .one⟩, .one, .one, .one, .one, .one, .one, .one, .one,
+      .one, .one, .one, .one, .one, .one, .one, .one⟩
   let cell :=
     CertiLean.Runtime.HeapObject.initialConstructor someInfo
       [.tagged n.toNat]

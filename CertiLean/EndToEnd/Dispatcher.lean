@@ -57,8 +57,8 @@ setter `lean_ctor_set` stores through a pointer to the structure that
 `objectComposite` names.
 -/
 def dispatcherIds : ProjectionHeaderClight.Identifiers :=
-  ⟨.one, .one, .one, .one, .one, .one, .one, .one, .one, .one, .one, .one,
-    .one, .one, .one, .one, .one, .one, .one, .one, .one, .one⟩
+  ⟨⟨.one, .one, .one, .one, .one, .one⟩, .one, .one, .one, .one, .one, .one, .one, .one,
+    .one, .one, .one, .one, .one, .one, .one, .one⟩
 
 /-- The base of the data layers of the dispatcher: the closure layer over the empty interface. -/
 abbrev dispatcherBase : Runtime.Interface :=

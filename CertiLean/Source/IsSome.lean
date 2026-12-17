@@ -33,12 +33,9 @@ open CertiLean.EndToEnd.IsSome
 
 namespace CertiLean.Source.IsSome
 
-/-- The recorded program of `isSome'`. -/
-def program : List (Decl .impure) := [internalDeclaration]
-
 /-- The body of `isSome'` meets its spec. -/
 theorem step_isSome :
-    Step (Model.uint32Specs optionArgs isSome' OptionHeld) program Model.prim (fun _ _ => False)
+    Step (Model.uint32Specs optionArgs isSome' OptionHeld) [internalDeclaration] Model.prim (fun _ _ => False)
       internalDeclaration :=
   Model.uint32_step value_eq fun o _ hholds hinv _ => ⟨_, rfl, by
     cases o with
@@ -53,7 +50,7 @@ theorem step_isSome :
 /-- From the bottom half's entry state, the recorded body runs in the closed model and returns
 the representation of `isSome' o`. -/
 theorem isSome_source (o : Option UInt32) :
-    ∃ r s₁, Exec (Runtime.model (closedPrims program)) JoinEnv.empty (entryState o) code
+    ∃ r s₁, Exec (Runtime.model (closedPrims [internalDeclaration])) JoinEnv.empty (entryState o) code
         (.returned r s₁) ∧ r = .scalar (.uint32 (isSome' o)) :=
   Model.uint32_source optionArgs _ value_eq step_isSome o (inv_objectSource o)
     (Model.Grow.refl _) (s₀ := entryState o) (by cases o <;> rfl)
@@ -74,6 +71,6 @@ theorem isSome_clight (base : Concrete.Runtime.Interface) (o : Option UInt32)
           (objectArgument initialMemory o).1)
         traces (.returning (.int (isSome' o)) continuation.callContinuation finalMemory) :=
   returns_of_source (isSome_source o) fun ids _ h =>
-    execution base (closedPrims program) ids (fun _ _ _ _ h => h) o initialMemory continuation _ h
+    execution base (closedPrims [internalDeclaration]) ids (fun _ _ _ _ h => h) o initialMemory continuation _ h
 
 end CertiLean.Source.IsSome

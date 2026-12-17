@@ -81,6 +81,10 @@ theorem countedReturnRecursiveAt_true
     (ready :
       CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
         counted statics.pointers cells false false code)
+    {calls : Bool}
+    (keepsCounted :
+      counted = true → ({ primitives with call := R } : Runtime.Primitives).KeepsCountedAt calls)
+    (guarded : counted = true → Runtime.setsGuarded calls [] [] code = true)
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
     {functionContinuation executionContinuation :
@@ -124,6 +128,7 @@ theorem countedReturnRecursiveAt_true
     (by unfold KeepsReplaceStore; intros; trivial) (by unfold KeepsPreserveTarget; intros; trivial)
     (by intros; trivial) (by intros; trivial) (by intros; trivial)
     (fun _ _ _ papCallee => ⟨_, papCallee.codePointer, by intros; trivial⟩) refined
-    entries room le atZero ready returnsReady valueTyped filled onceReads placed staticReads
+    entries room le atZero ready keepsCounted guarded returnsReady valueTyped filled onceReads placed
+    staticReads
 
 end CertiLeanTest.Runtime.CountedReturnAt

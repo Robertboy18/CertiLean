@@ -461,10 +461,10 @@ theorem exists_decRefColdExecution_of_coldRelease (program : CheckedProgram)
     (includes : RefCountRuntimeLayer.Includes runtime)
     (pointerType :
       RuntimeHeaderClight.objectPointerType LP64ClightContext.context =
-        objectPointerType ids)
+        ids.projection.objectPointerType)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (getRcMember :
       (ids.getRc,
@@ -496,7 +496,7 @@ theorem exists_decRefColdExecution_of_coldRelease (program : CheckedProgram)
             GeneratedMain.Clight1Execution.RefCount.DecRefColdExecution
               (clightModel program runtime) (Laws.Clight1FunctionEntry program runtime) ids
               (ToClight.externalFunction LP64ClightContext.context "lean_dec_ref_cold"
-                (ToClight.externalSignature [objectPointerType ids] .void
+                (ToClight.externalSignature [ids.projection.objectPointerType] .void
                   Clight.defaultCallingConvention))
               (.pointer block Offset.zero) (.int rc.toUInt32)
               (Scalar.valueOfBool false) (.int rc.toUInt32)
@@ -506,7 +506,7 @@ theorem exists_decRefColdExecution_of_coldRelease (program : CheckedProgram)
   obtain ⟨locals, temps, entryMemory, entry⟩ :=
     Laws.GeneratedMain.Clight1Execution.Entry.unary_nonempty program runtime
       (GeneratedMain.DataRuntimeHeaderClight.decRefFunction ids)
-      ids.projection.objectParameter (objectPointerType ids) (.pointer block Offset.zero)
+      ids.projection.objectParameter ids.projection.objectPointerType (.pointer block Offset.zero)
       memory rfl rfl (.pointer _ _)
   have entryPreservation : memory.PreservesExistingBlocks entryMemory :=
     Memory.functionEntry_preservesExistingBlocks program runtime entry
@@ -545,14 +545,14 @@ theorem exists_decRefColdExecution_of_coldRelease (program : CheckedProgram)
   have externalEq :
       RefCountRuntimeLayer.unaryExternal LP64ClightContext.context "lean_dec_ref_cold" =
         ToClight.externalFunction LP64ClightContext.context "lean_dec_ref_cold"
-          (ToClight.externalSignature [objectPointerType ids] .void
+          (ToClight.externalSignature [ids.projection.objectPointerType] .void
             Clight.defaultCallingConvention) := by
     unfold RefCountRuntimeLayer.unaryExternal
     rw [pointerType]
   have externalCall :
       runtime.externalCall
         (ToClight.externalFunction LP64ClightContext.context "lean_dec_ref_cold"
-          (ToClight.externalSignature [objectPointerType ids] .void
+          (ToClight.externalSignature [ids.projection.objectPointerType] .void
             Clight.defaultCallingConvention))
         [.pointer block Offset.zero] innerCountMemory runtime.emptyTrace .undefined
         callMemory := by
@@ -597,10 +597,9 @@ theorem exists_decRefColdExecution_of_coldRelease (program : CheckedProgram)
               argumentCast := rfl
               classifyGetRc := rfl
               getRcResolution :=
-                InternalFunctionProgram.resolveInternal
-                  ((Laws.globalEnvironment program runtime
-                      entryMemory).toProgramGlobalEnvironment namesNodup)
-                  rfl getRcMember locals (absent _ getRcDistinct)
+                ((Laws.globalEnvironment program runtime
+                      entryMemory).toProgramGlobalEnvironment namesNodup).resolveInternal
+                  locals _ _ _ (absent _ getRcDistinct) rfl getRcMember
               getRcCallee := getRc.callee ids.secondCallTemporary locals temps
               comparison :=
                 (show _ = some (Scalar.valueOfBool
@@ -611,10 +610,9 @@ theorem exists_decRefColdExecution_of_coldRelease (program : CheckedProgram)
             Laws.LocalRead.afterEntryPreservation entry parameter countPreservation
           argumentCast := rfl
           getRcResolution :=
-            InternalFunctionProgram.resolveInternal
-              ((Laws.globalEnvironment program runtime
-                  countMemory).toProgramGlobalEnvironment namesNodup)
-              rfl getRcMember locals (absent _ getRcDistinct)
+            ((Laws.globalEnvironment program runtime
+                  countMemory).toProgramGlobalEnvironment namesNodup).resolveInternal
+              locals _ _ _ (absent _ getRcDistinct) rfl getRcMember
           getRcCallee :=
             innerGetRc.callee ids.projection.callTemporary locals
               (temps.set ids.secondCallTemporary (.int rc.toUInt32))
@@ -628,13 +626,7 @@ theorem exists_decRefColdExecution_of_coldRelease (program : CheckedProgram)
           (countPreservation.trans innerPreservation)
       argumentCast := rfl
       classify := rfl
-      resolution :=
-        { block := coldResolution.block
-          value := coldResolution.value
-          localAbsent := coldResolution.localAbsent
-          symbol := coldResolution.symbol
-          dereference := coldResolution.dereference
-          findFunction := coldResolution.findFunction }
+      resolution := coldResolution
       trace := runtime.emptyTrace
       externalCall := externalCall
       freeLocals := freeLocals }
@@ -709,10 +701,10 @@ theorem exists_decHeapColdExecution_of_coldRelease (program : CheckedProgram)
     (includes : RefCountRuntimeLayer.Includes runtime)
     (pointerType :
       RuntimeHeaderClight.objectPointerType LP64ClightContext.context =
-        objectPointerType ids)
+        ids.projection.objectPointerType)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (getRcMember :
       (ids.getRc,
@@ -760,7 +752,7 @@ theorem exists_decHeapColdExecution_of_coldRelease (program : CheckedProgram)
   obtain ⟨locals, temps, entryMemory, entry⟩ :=
     Laws.GeneratedMain.Clight1Execution.Entry.unary_nonempty program runtime
       (GeneratedMain.DataRuntimeHeaderClight.decFunction ids)
-      ids.projection.objectParameter (objectPointerType ids) (.pointer block Offset.zero)
+      ids.projection.objectParameter ids.projection.objectPointerType (.pointer block Offset.zero)
       memory rfl rfl (.pointer _ _)
   have entryPreservation : memory.PreservesExistingBlocks entryMemory :=
     Memory.functionEntry_preservesExistingBlocks program runtime entry
@@ -824,10 +816,9 @@ theorem exists_decHeapColdExecution_of_coldRelease (program : CheckedProgram)
       condition := rfl
       classifyDecRef := rfl
       decRefResolution :=
-        InternalFunctionProgram.resolveInternal
-          ((Laws.globalEnvironment program runtime entryMemory).toProgramGlobalEnvironment
-            namesNodup)
-          rfl decRefMember locals (absent _ decRefDistinct)
+        ((Laws.globalEnvironment program runtime entryMemory).toProgramGlobalEnvironment
+            namesNodup).resolveInternal
+          locals _ _ _ (absent _ decRefDistinct) rfl decRefMember
       decRefCallee := coldExecution.callee locals (temps.set ids.projection.callTemporary _)
       freeLocals := freeLocals }
 
@@ -1440,7 +1431,7 @@ theorem exists_finalDecRefStep
     (includes : RefCountRuntimeLayer.Includes runtime)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -1593,12 +1584,12 @@ theorem exists_finalDecRefStep
   have arguments :
       ClightSemantics.EvalExprList (clightModel program runtime) targetLocals targetTemps
         targetMemory [ToClight.decayArray (ToClight.localExpr read.sourceBinding)]
-        [CtorReleaseHeaderClight.objectPointerType ids]
+        [ids.projection.objectPointerType]
         [.pointer (allocation.embedding address) Offset.zero] := by
     rw [← DecRef.objectPointerType_eq release, ← pointer]
     exact
       ClightSemantics.EvalExprList.cons read.evaluation
-        ((read.toCapturedLocalRead (primitives := primitives)).objectPointerCast
+        (read.toTargetRead.objectPointerCast
           objectType)
         (ClightSemantics.EvalExprList.nil
           (model := clightModel program runtime) (locals := targetLocals)
@@ -1620,21 +1611,12 @@ theorem exists_finalDecRefStep
   have statementSteps :=
     ClightSemantics.Steps.cons ClightSemantics.Step.sequence
       (ClightSemantics.Steps.cons ClightSemantics.Step.skipSequence callSteps)
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
-      (.decrement valueRead decrementStep child.simulation.sourceExecution)
-      parentEmission
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
+      (.decrement valueRead decrementStep child.simulation.sourceExecution) parentEmission
       (SemanticBridge.lower_void_call LP64ClightContext.context loweringState
         loweringState loweringState _ _ _ _ functionLowering argumentsLowering)
-      statementSteps
-      (by intro equality; cases equality)
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation := .successor child.derivation .decrement resources
-    }⟩
+      statementSteps (by intro equality; cases equality)⟩
 
 /--
 A nonpersistent single decrement `dec x 1 false false none`, emitted as `lean_dec_ref(x)`,
@@ -1685,7 +1667,7 @@ theorem decReleaseSimulation_of_keptFields
     (includes : RefCountRuntimeLayer.Includes runtime)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -1824,7 +1806,7 @@ theorem exists_finalDecStep
     (includes : RefCountRuntimeLayer.Includes (IsScalarRuntimeLayer.extend base))
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -2141,7 +2123,7 @@ theorem exists_finalDecStep
         obtain
             ⟨finalMemory, laterAllocation, ⟨⟨_, _, execution⟩⟩, extension, childLocated,
               laterCounts, frame, keeps⟩ :=
-          exists_nonfinalDecrementStep located counts step reads countRead dropped
+          exists_nonfinalDecrementStep located counts step reads countRead nonzero dropped
             (fun valid stored storedEquation =>
               DecRef.exists_decHeapColdExecution_of_coldRelease program _ includes
                 (DecRef.objectPointerType_eq release) objectLayout namesNodup getRcMember
@@ -2217,11 +2199,11 @@ theorem exists_finalDecStep
       ClightSemantics.EvalExprList (clightModel program (IsScalarRuntimeLayer.extend base))
         targetLocals targetTemps targetMemory
         [ToClight.decayArray (ToClight.localExpr read.sourceBinding)]
-        [CtorReleaseHeaderClight.objectPointerType ids] [read.targetValue] := by
+        [ids.projection.objectPointerType] [read.targetValue] := by
     rw [← DecRef.objectPointerType_eq release]
     exact
       ClightSemantics.EvalExprList.cons read.evaluation
-        ((read.toCapturedLocalRead (primitives := primitives)).objectPointerCast
+        (read.toTargetRead.objectPointerCast
           objectType)
         (ClightSemantics.EvalExprList.nil
           (model := clightModel program (IsScalarRuntimeLayer.extend base))
@@ -2244,21 +2226,12 @@ theorem exists_finalDecStep
   have statementSteps :=
     ClightSemantics.Steps.cons ClightSemantics.Step.sequence
       (ClightSemantics.Steps.cons ClightSemantics.Step.skipSequence callSteps)
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
-      (.decrement valueRead decrementStep child.simulation.sourceExecution)
-      parentEmission
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
+      (.decrement valueRead decrementStep child.simulation.sourceExecution) parentEmission
       (SemanticBridge.lower_void_call LP64ClightContext.context loweringState
         loweringState loweringState _ _ _ _ functionLowering argumentsLowering)
-      statementSteps
-      (by intro equality; cases equality)
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation := .successor child.derivation .decrement resources
-    }⟩
+      statementSteps (by intro equality; cases equality)⟩
 
 /--
 A nonpersistent single decrement `dec x 1 true false none`, emitted as `lean_dec(x)`, at an
@@ -2312,7 +2285,7 @@ theorem checkedDecReleaseSimulation_of_keptFields
     (includes : RefCountRuntimeLayer.Includes (IsScalarRuntimeLayer.extend base))
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -2425,7 +2398,7 @@ theorem decReleasePairRecursive
     (includes : RefCountRuntimeLayer.Includes runtime)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate

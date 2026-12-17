@@ -180,7 +180,7 @@ theorem build_compositeEnvironment :
       .ok compositeEnvironment := by
   change
     buildCompositeEnvironment [
-        ProjectionHeaderClight.objectComposite identifiers.projection,
+        identifiers.projection.composite,
         ProjectionHeaderClight.ctorComposite identifiers.projection,
         OnceCellClight.composite
           LP64ClightContext.onceCellIdentifiers] =
@@ -384,7 +384,7 @@ theorem objectToCtorPointerCast
     (offset : Offset) :
     (clightModel program runtime).cast
         (.pointer block offset)
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
         (ProjectionHeaderClight.ctorPointerType ids.projection) memory =
       some (.pointer block offset) := by
   rfl
@@ -420,7 +420,7 @@ theorem resultTagReturnCast
     (program : CheckedProgram)
     (runtime : Runtime.Interface)
     (memory : Memory.State)
-    (view : IOResultView Value) :
+    (view : GeneratedMainRuntimeContract.IOResultView Value) :
     (clightModel program runtime).cast
         (.int view.tag)
         LeanObjectTagClight.signedIntType
@@ -434,7 +434,7 @@ theorem resultTagComparisonValue
     (program : CheckedProgram)
     (runtime : Runtime.Interface)
     (memory : Memory.State)
-    (view : IOResultView Value) :
+    (view : GeneratedMainRuntimeContract.IOResultView Value) :
     (clightModel program runtime).binary .equal
         (.int view.tag)
         LeanObjectTagClight.uint8Type
@@ -576,7 +576,7 @@ theorem modelCtorObjectsFieldOffset
 theorem result_preserved
     {result : Value}
     {memory later : Memory.State}
-    {view : IOResultView Value}
+    {view : GeneratedMainRuntimeContract.IOResultView Value}
     (representation : Result ids.projection result memory view)
     (preservation : memory.PreservesExistingBlocks later) :
     Result ids.projection result later view := by
@@ -593,7 +593,7 @@ theorem result_preserved
     exact tag
   · unfold Memory.dereference at payload ⊢
     rw [← preservation.dereferenceLocation valid
-      (ProjectionHeaderClight.objectPointerType ids.projection)
+      ids.projection.objectPointerType
       (Offset.add offset Runtime.Layout.constructorObjectsOffset)
       .full]
     exact payload
@@ -609,7 +609,7 @@ local.
 theorem result_preserved_by_assignment
     {result : Value}
     {memory assignedMemory : Memory.State}
-    {view : IOResultView Value}
+    {view : GeneratedMainRuntimeContract.IOResultView Value}
     {assignedType : Clight.CType}
     {assignedBlock : Block}
     {assignedOffset : Offset}
@@ -651,7 +651,7 @@ theorem objectStructByReference
     (block : Block)
     (offset : Offset) :
     (clightModel program runtime).dereference
-        (ProjectionHeaderClight.objectType ids.projection)
+        ids.projection.objectType
         memory block offset
         (clightModel program runtime).fullBitfield
         ((clightModel program runtime).pointerValue block offset) := by
@@ -734,10 +734,10 @@ theorem objectPointerIndexZero
     Scalar.scaledOffset, Scalar.offsetOfWord32,
     Memory.scalarContext, Scalar.Context.sizeOf,
     ProjectionHeaderClight.objectPointerPointerType,
-    ProjectionHeaderClight.objectPointerType,
-    ProjectionHeaderClight.objectType,
+    ObjectHeaderIdentifiers.objectPointerType,
+    ObjectHeaderIdentifiers.objectType,
     ProjectionHeaderClight.uint32Type]
-  simp [FixedWord.mul, Word64.repr, Word32.toLong, FixedWord.add,
-    Word64.ofBits, FixedWidth.mul, FixedWidth.add]
+  simp [FixedWord.mul, FixedWord.repr, Word32.toLong, FixedWord.add,
+    FixedWord.ofBits, Word64.ofBits, FixedWidth.mul, FixedWidth.add]
 
 end CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.Layout

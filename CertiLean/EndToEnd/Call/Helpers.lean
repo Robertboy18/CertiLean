@@ -18,6 +18,8 @@ The recorded modules `WrapOf` and `CallChain` share these facts:
   header equation `Config.lp64Facts.header_eq`.
 * `someLet`: the internalized `let _x.3 := Option.some _x.2` that ends the bodies of `wrap` and
   `leaf`.
+* `boxSomeCode boxLet`: the body `let _x.2 := box x.1; let _x.3 := Option.some _x.2; return _x.3`
+  of `wrap` and of `leaf`, at the internalized `let` of the box of each.
 -/
 
 namespace CertiLean.EndToEnd
@@ -42,5 +44,12 @@ abbrev someLet : LetDecl .impure where
   binderName := .num `_x 3
   type := obj
   value := .ctor someInfo #[.fvar (uniqFVarId 2)]
+
+open Lean Lean.Compiler.LCNF in
+/-- The impure LCNF body `let _x.2 := box x.1; let _x.3 := Option.some _x.2; return _x.3` of
+`wrap` and of `leaf`, at the internalized `let` `boxLet` of the box (of a `UInt32` in `wrap`, of a
+`UInt8` in `leaf`). -/
+abbrev boxSomeCode (boxLet : LetDecl .impure) : Code .impure :=
+  .let boxLet (.let someLet (.return (uniqFVarId 3)))
 
 end CertiLean.EndToEnd

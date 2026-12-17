@@ -3,6 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.EmitC.NumberTrie
 import CertiLean.Program.Ground.NameSource
 import CertiLean.Program.Ground.NameBodies
 import CertiLean.Simulation.Concrete.Call.Module
@@ -802,13 +803,21 @@ theorem nameReversedBytesEq_iff {left right : Name} :
 def nameReversedBytesDecEq : DecidableEq Name := fun left right =>
   decidable_of_iff (nameReversedBytesEq left right = true) nameReversedBytesEq_iff
 
-/-- Whether the names of `names` are distinct, compared by `nameReversedBytesEq`. -/
+/-- Whether the names of `names` are distinct: at once when their numbers `Name.index` are distinct
+(`KeyTrie.nodupCheck`), by comparing every two names by `nameReversedBytesEq` otherwise. -/
 def namesNodupCheck (names : List Name) : Bool :=
-  @decide names.Nodup (@List.nodupDecidable Name nameReversedBytesDecEq names)
+  KeyTrie.nodupCheck (names.map Name.index) ||
+    @decide names.Nodup (@List.nodupDecidable Name nameReversedBytesDecEq names)
 
 /-- `namesNodupCheck` decides `List.Nodup`. -/
-theorem namesNodupCheck_iff {names : List Name} : namesNodupCheck names = true ↔ names.Nodup :=
-  @decide_eq_true_iff _ (@List.nodupDecidable Name nameReversedBytesDecEq names)
+theorem namesNodupCheck_iff {names : List Name} : namesNodupCheck names = true ↔ names.Nodup := by
+  unfold namesNodupCheck
+  rw [Bool.or_eq_true,
+    @decide_eq_true_iff _ (@List.nodupDecidable Name nameReversedBytesDecEq names)]
+  exact ⟨fun checked => checked.elim (fun numbers => List.Pairwise.of_map Name.index
+    (fun _ _ differ same => differ (congrArg Name.index same))
+    (of_decide_eq_true ((KeyTrie.nodupCheck_eq_decide _).symm.trans numbers))) id,
+    Or.inr⟩
 
 /-- The first UTF-8 byte of the last string component of a name, `none` when the last component is
 a number or there is none. -/

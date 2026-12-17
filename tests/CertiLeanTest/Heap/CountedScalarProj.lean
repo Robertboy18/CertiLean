@@ -203,16 +203,16 @@ example {context : Direct.Context}
     SupportedType.ofExpr?_eq_some_iff.mpr rfl
   have found : scalarFieldTypeOf? declaration.type = some .uint8 := by
     simp [scalarFieldTypeOf?, typed, uint8]
-  have nextScalar :
-      checkScalarJoinsWith context call false budget shaped (fun _ => none) [] [] fuel next =
-        true := by
+  have nextCovered :
+      checkCoveredJoinsOnAt false context call false true budget shaped (fun _ => none)
+        (fun _ => none) [] [] fuel next = true := by
     cases next with
     | «let» nextDeclaration nextCode => exact absurd rfl (nextShape nextDeclaration nextCode)
     | _ => exact nextChecked
   have scalarChecked : scalarLocal context declaration.fvarId = true := by
     simp [scalarLocal, lookup, typed, Direct.isObjectType, uint8]
-  simp [checkScalarJoins, checkScalarJoinsWith, valueShape, found, scalarChecked, nextScalar,
-    UInt32.size]
+  simp [checkScalarJoins, checkScalarJoinsWith, checkScalarJoinsOn, checkScalarJoinsOnAt,
+    valueShape, found, scalarChecked, nextCovered, UInt32.size]
 
 end ByteComparisons
 

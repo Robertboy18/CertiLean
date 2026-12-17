@@ -72,7 +72,7 @@ open CertiLean.CompCert.V318 in
 /-- The claim of the contract module route over `base` is one over `base` with the external calls
 `added ghost` at every ghost: every external call of `ContractLayer.extend (base ghost) ghost` is
 one of `ContractLayer.extend (externalUnion (base ghost) (added ghost)) ghost`
-(`ClightCallRunAt.withExternalCall`). -/
+(`ClightCallRunBetween.withExternalCall`). -/
 theorem ContractModuleCallRefinesOver.externalUnion
     {base : MpzGhost → Runtime.Interface} {P : List (Decl .impure)}
     {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}

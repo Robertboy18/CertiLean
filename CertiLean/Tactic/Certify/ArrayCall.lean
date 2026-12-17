@@ -22,12 +22,13 @@ import CertiLean.Tactic.Header.ArraySize
 import CertiLean.Tactic.Certify.StringCall
 import CertiLean.Tactic.Certify.ArrayTie
 import CertiLean.Tactic.Certify.ThunkCall
+import CertiLean.Simulation.Concrete.Layers.CountedIncrement
 
 /-!
 # The call of an `Array` extern as a call run
 
 The tie of the array objects of the source heap to memory (`ArrayTie`), the tie of the array
-route with the string tie (`RouteTie`) and with the counts (`CountedTie`), all in
+route with the string tie (`RouteTie`) and with the counts (`GatedCountedTie`), all in
 `CertiLean.Tactic.Certify.ArrayTie`, are the invariants `good` of `ClightCallRunAt` and
 `ExternalCallRunAt` at the calls of the `Array` externs. This module proves the call steps over
 them, one per operation of the table.
@@ -37,14 +38,14 @@ them, one per operation of the table.
   `lean_array_get_size`, on the arguments without the erased one, as the C call passes them.
 * `push_callRunAt`: **the call step of `Array.push`.** At every runtime that includes the
   contract of `lean_array_push`, every source step of `ArrayOp.push` has an
-  `ExternalCallRunAt CountedTie` of `lean_array_push` on the arguments without the erased one.
+  `ExternalCallRunAt GatedCountedTie` of `lean_array_push` on the arguments without the erased one.
 * `empty_callRunAt`: **the call step of `Array.mkEmpty` and `Array.emptyWithCapacity`.** At every
   runtime that includes the contract of `lean_mk_empty_array_with_capacity`, every source step of
-  either has an `ExternalCallRunAt CountedTie` of `lean_mk_empty_array_with_capacity` on the boxed
+  either has an `ExternalCallRunAt GatedCountedTie` of `lean_mk_empty_array_with_capacity` on the boxed
   capacity, in a world with one more address, the fresh array tied.
 * `replicate_callRunAt`: **the call step of `Array.replicate`.** At every runtime that includes
   the contract of `lean_mk_array`, every source step of `ArrayOp.replicate` has an
-  `ExternalCallRunAt (CountedTie True)` of `lean_mk_array` on the boxed size and the element, in a
+  `ExternalCallRunAt (GatedCountedTie True)` of `lean_mk_array` on the boxed size and the element, in a
   world with one more address, the fresh array of `n` copies tied and the count of a heap element
   raised by `n - 1` under the counts.
 * `arrayReadExternal_callRunAt`: **the external call that reads one array.** At every runtime that
@@ -54,7 +55,7 @@ them, one per operation of the table.
   value: the step of `Array.size` and `Array.usize` (`keptCallee_callRunAt`).
 * `extractExternal_callRunAt`: **the external call step of `String.extract`.** At every runtime
   that includes the contract of `lean_string_utf8_extract_fast`, every source step of
-  `ArrayOp.extract` has an `ExternalCallRunAt CountedTie` of it, in a world with one more address,
+  `ArrayOp.extract` has an `ExternalCallRunAt GatedCountedTie` of it, in a world with one more address,
   the fresh string tied.
 * `arraySlotExternal_callRunAt`: **the external call that reads one slot of an array.** At every
   runtime that includes a contract whose rule admits, on the pointer to every block with the array
@@ -76,27 +77,27 @@ them, one per operation of the table.
   bounds.
 * `setExternal_callRunAt`: **the external call step of `Array.set`.** At every runtime that
   includes the contract of `lean_array_fset`, every source step of `ArrayOp.set` has an
-  `ExternalCallRunAt CountedTie` of it on the array, the boxed index and the value, which stores the
+  `ExternalCallRunAt GatedCountedTie` of it on the array, the boxed index and the value, which stores the
   value into the slot of the exclusive array in place and returns the array, the arrays and strings
   tied in the same world.
 * `popExternal_callRunAt`: **the external call step of `Array.pop`.** At every runtime that
   includes the contract of `lean_array_pop`, every source step of `ArrayOp.pop` has an
-  `ExternalCallRunAt CountedTie` of it on the array, which lowers the size word of the exclusive
+  `ExternalCallRunAt GatedCountedTie` of it on the array, which lowers the size word of the exclusive
   array in place (an empty array is kept) and returns the array, the arrays and strings tied in
   the same world.
 * `swapInPlaceExternal_callRunAt`, `swapExternal_callRunAt`: **the external call step of
   `Array.swap`.** At every runtime that includes a contract whose rule admits the in-place swap of
   `lean_array_fswap` (that of `lean_array_fswap`, or of `lean_array_swap`), every source step of
-  `ArrayOp.swap` has an `ExternalCallRunAt CountedTie` of it on the array and the two boxed
+  `ArrayOp.swap` has an `ExternalCallRunAt GatedCountedTie` of it on the array and the two boxed
   indices, which exchanges the two slots of the exclusive array in place and returns the array,
   the arrays and strings tied in the same world.
 * `swapIfInBoundsExternal_callRunAt`: **the external call step of `Array.swapIfInBounds`.** At
   every runtime that includes the contract of `lean_array_swap`, every source step of
-  `ArrayOp.swapIfInBounds` has an `ExternalCallRunAt CountedTie` of it on the array and the two
+  `ArrayOp.swapIfInBounds` has an `ExternalCallRunAt GatedCountedTie` of it on the array and the two
   boxed indices: the in-place swap, or, at an index without an element, the array returned in the
   same memory and the same world.
 * `arrayGetOwnedExternal_callRunAt`: **the external call that reads one slot of an array with one
-  more reference**, under the counts (`CountedTie True`): a tagged element keeps the memory; for a
+  more reference**, under the counts (`GatedCountedTie True`): a tagged element keeps the memory; for a
   heap element the counts give its count word and its write (`Contract.IncrementWord`), which keep
   the relation, the tie of the array route at the live count of a valid state
   (`RouteTie.increment`), the counts (`CountsReady.increment_zero`) and every reserved block.
@@ -104,7 +105,7 @@ them, one per operation of the table.
   `lean_array_fget` and `lean_array_uget`, on the boxed and the `USize` index.
 * `arrayEntries`, `callee`, `calleeParameters`, `callee_callRunAt`: **the table.** The Clight
   definition that the call of each operation runs, the `EF_external` of its contract, and for every
-  operation one `FundefCallRunAt CountedTie` of it, at every runtime that includes the contracts of
+  operation one `FundefCallRunAt GatedCountedTie` of it, at every runtime that includes the contracts of
   the table (`ContractLayer.includesOf_union` at every base runtime), on the values that the C call
   passes (`presentBy op.dropped`; `Source.Model.ArrayOp.dropped` marks the type argument of an
   `Array` extern and the proof argument of `Array.getInternalBorrowed`, `Array.set` and
@@ -120,7 +121,7 @@ them, one per operation of the table.
   (`ArrayOp.Step.reads`).
 * `keptOp`, `keptCallee_callRunAt`: **the reads of the table**, the operations whose calls keep the
   state and the memory. Their call step holds at every invariant `good` of the world that gives the
-  array tie and, at the operations on strings, the string tie, not only at `CountedTie`
+  array tie and, at the operations on strings, the string tie, not only at `GatedCountedTie`
   (`callee_callRunAt` takes it at the reads); `ContractLayer.IncludesOf.one`: a runtime that
   includes a list of contracts includes each of them alone.
 
@@ -211,20 +212,21 @@ theorem size_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
 /-- **The call step of `Array.push`.** At every runtime that includes the contract of
 `lean_array_push` (`ContractLayer.IncludesOf`), every source step of `ArrayOp.push` on the erased
 type argument `t` and `arguments` from `state` to `finalState` with a result that satisfies
-`resultTyped` has an `ExternalCallRunAt CountedTie` of `lean_array_push` on `arguments`, at every
+`resultTyped` has an `ExternalCallRunAt GatedCountedTie` of `lean_array_push` on `arguments`, at every
 list of parameter types: from every memory related to `state` with its arrays and strings tied, the
 runtime call writes the pushed value in place and returns the array, related to the result, in a
 memory related to `finalState` with its arrays and strings tied, in the same world: the store
 changes only the block of the array, which is no string (`StringCall.StringTie.replaceObject`). -/
 theorem push_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings : Prop} {ghost : MpzGhost}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings thunks : Prop}
+    {ghost : MpzGhost}
     (includes : ContractLayer.IncludesOf [Contract.arrayPushEntry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {t : CertiLean.Runtime.Value} {arguments : List CertiLean.Runtime.Value}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
     (step : ArrayOp.Step .push (t :: arguments) state finalState result)
     (typed : resultTyped result) :
-    ExternalCallRunAt (CountedTie counts strings) program runtime projectionIds
+    ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
       Contract.arrayPushEntry.external
       parameterTypes resultTyped arguments state finalState result := by
   intro reserved allocation memory argumentValues relation ⟨⟨tie, strings⟩, counts⟩ _reservedValid
@@ -292,7 +294,8 @@ theorem push_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
     ⟨⟨fun address object size capacity elements' found' payload' => ?_,
       fun used => ⟨(strings used).1.replaceObject relation found
         (fun _ _ _ _ same => by cases same) agree,
-        (strings used).2.replaceObject relation found (fun _ _ same => by cases same) agree⟩⟩,
+        fun thunked => ((strings used).2 thunked).replaceObject relation found
+          (fun _ _ same => by cases same) agree⟩⟩,
       fun held => (counts held).replaceObject_kept relation found rfl kept (access _ _ _) agree⟩,
     pointer, typed⟩
   by_cases here : address = a
@@ -326,14 +329,15 @@ theorem push_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
 includes the contract of `lean_mk_empty_array_with_capacity` (`ContractLayer.IncludesOf`), every
 source step of `ArrayOp.mkEmpty` or `ArrayOp.emptyWithCapacity` on the erased type argument `t`
 and `arguments` from `state` to `finalState` with a result that satisfies `resultTyped` has an
-`ExternalCallRunAt CountedTie` of `lean_mk_empty_array_with_capacity` on `arguments`, at every list
+`ExternalCallRunAt GatedCountedTie` of `lean_mk_empty_array_with_capacity` on `arguments`, at every list
 of parameter types: from every memory related to `state` with its arrays and strings tied, the
 runtime call allocates the empty array at the next block, and in a world with one more address,
 mapped to that block (`AllocationStateRelation.allocateFresh`), the result is related to the
 pointer, the arrays of `finalState`, the new one included, are tied, and so are its strings
 (`StringCall.StringTie.allocate`). -/
 theorem empty_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings : Prop} {ghost : MpzGhost}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings thunks : Prop}
+    {ghost : MpzGhost}
     (includes : ContractLayer.IncludesOf [Contract.arrayEmptyEntry] runtime ghost)
     {op : ArrayOp} (empty : op = .mkEmpty ∨ op = .emptyWithCapacity)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
@@ -341,7 +345,7 @@ theorem empty_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
     (step : ArrayOp.Step op (t :: arguments) state finalState result)
     (typed : resultTyped result) :
-    ExternalCallRunAt (CountedTie counts strings) program runtime projectionIds
+    ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
       Contract.arrayEmptyEntry.external
       parameterTypes resultTyped arguments state finalState result := by
   intro reserved allocation memory argumentValues relation ⟨⟨tie, strings⟩, counts⟩ reservedValid
@@ -388,7 +392,8 @@ theorem empty_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
     ⟨⟨fun address object size capacity elements found payload => ?_,
       fun used => ⟨(strings used).1.allocate relation preservation extension
         (fun _ _ _ _ same => by cases same),
-        (strings used).2.allocate relation preservation extension fun _ _ same => by cases same⟩⟩,
+        fun thunked => ((strings used).2 thunked).allocate relation preservation extension
+          fun _ _ same => by cases same⟩⟩,
       fun held => (counts held).allocateAt relation extension preservation
         ⟨1, by unfold DecRef.CountAt; rw [mapped, one_eq]; exact counted,
           show CertiLean.Runtime.RefCount.Encodes (.singleThreaded 1) 1 from
@@ -411,7 +416,7 @@ theorem empty_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
 /-- **The call step of `Array.replicate`.** At every runtime that includes the contract of
 `lean_mk_array` (`ContractLayer.IncludesOf`), every source step of `ArrayOp.replicate` on the
 erased type argument `t` and `arguments` (a tagged size `n` and an object element `v`) from `state`
-to `finalState` with a result that satisfies `resultTyped` has an `ExternalCallRunAt (CountedTie
+to `finalState` with a result that satisfies `resultTyped` has an `ExternalCallRunAt (GatedCountedTie
 True strings)` of `lean_mk_array` on `arguments`, at every list of parameter types: from every
 memory related to `state` with its arrays and strings tied and its counts ready, the runtime call
 allocates the array of `n` copies of the word of `v` at the next block (`arrayLiteral_exists`),
@@ -422,14 +427,15 @@ allocated state, the new one included, are tied, so are its strings (`StringCall
 write of `lean_inc_ref_n(v, n - 1)`, which keeps the relation, the tie and the counts
 (`AllocationStateRelation.increment`, `RouteTie.increment`, `CountsReady.increment_zero`). -/
 theorem replicate_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {strings : Prop} {ghost : MpzGhost}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {strings thunks : Prop}
+    {ghost : MpzGhost}
     (includes : ContractLayer.IncludesOf [Contract.arrayReplicateEntry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {t : CertiLean.Runtime.Value} {arguments : List CertiLean.Runtime.Value}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
     (step : ArrayOp.Step .replicate (t :: arguments) state finalState result)
     (typed : resultTyped result) :
-    ExternalCallRunAt (CountedTie True strings) program runtime projectionIds
+    ExternalCallRunAt (GatedCountedTie True strings thunks) program runtime projectionIds
       Contract.arrayReplicateEntry.external
       parameterTypes resultTyped arguments state finalState result := by
   intro reserved allocation memory argumentValues relation ⟨⟨tie, stringTie⟩, counts⟩ reservedValid
@@ -492,12 +498,13 @@ theorem replicate_callRunAt {program : CheckedProgram} {runtime : Runtime.Interf
         (fun _ member => by rw [List.eq_of_mem_replicate member]; exact object))
       (fun _ _ _ => by simp [CertiLean.Source.Model.arrayObject])
   have one_eq : (1 : Int32).toUInt32 = Word32.one := by decide
-  have tied : RouteTie strings later
+  have tied : GatedRouteTie strings thunks later
       (state.allocate (CertiLean.Source.Model.arrayObject n (List.replicate n v))).1 pushed := by
     refine ⟨fun address object size capacity elements found payload => ?_,
       fun used => ⟨(stringTie used).1.allocate relation preservation extension
         (fun _ _ _ _ same => by cases same),
-        (stringTie used).2.allocate relation preservation extension fun _ _ same => by cases same⟩⟩
+        fun thunked => ((stringTie used).2 thunked).allocate relation preservation extension
+          fun _ _ same => by cases same⟩⟩
     by_cases fresh : address = state.next
     · subst fresh
       rw [CertiLean.Runtime.State.allocate_lookup] at found
@@ -540,9 +547,10 @@ theorem replicate_callRunAt {program : CheckedProgram} {runtime : Runtime.Interf
         · cases same
         · exact bound
       obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp (element.transport extension)
-      obtain ⟨⟨rc, count, -⟩, -, countWritable'⟩ := ready b object' lookup
+      obtain ⟨⟨rc, count, countEncodes⟩, -, countWritable'⟩ := ready b object' lookup
       obtain ⟨finalMemory, effect⟩ :=
-        RefCountRuntimeLayer.exists_incrementMemory (n := USize.ofNat (n - 1)) count countWritable'
+        RefCountRuntimeLayer.exists_incrementMemory_of_encodes (n := USize.ofNat (n - 1)) count
+          countEncodes countWritable'
       have target : IncrementTarget later (.heap b) (USize.ofNat (n - 1)) pushed finalMemory :=
         effect
       have toNat : (USize.ofNat (n - 1)).toNat = n - 1 := USize.toNat_ofNat_of_lt_32 (by omega)
@@ -574,7 +582,7 @@ theorem replicate_callRunAt {program : CheckedProgram} {runtime : Runtime.Interf
 that includes the contract `Contract.stringExtractEntry symbol` of a C function `symbol`
 (`ContractLayer.IncludesOf`; `lean_string_utf8_extract_fast` and `lean_string_utf8_extract`), every
 source step of `ArrayOp.extract` (the step of `ArrayOp.rawExtract` too) on `arguments` from `state`
-to `finalState` with a result that satisfies `resultTyped` has an `ExternalCallRunAt (CountedTie
+to `finalState` with a result that satisfies `resultTyped` has an `ExternalCallRunAt (GatedCountedTie
 counts strings)` of `symbol` on `arguments`, at every list of parameter types, every premise
 `counts` and every premise `strings` that holds (`used`): from every memory related to `state` with
 its arrays and strings tied, the runtime call allocates a fresh string object of `text.extract start
@@ -584,7 +592,8 @@ pointer, the arrays of `finalState` are tied (the new object is no array) and so
 the new one included (`StringCall.StringTie.allocateString`), and at `counts` the counts too
 (`CountsReady.allocateAt`). -/
 theorem extractExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings : Prop} {ghost : MpzGhost}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings thunks : Prop}
+    {ghost : MpzGhost}
     {symbol : String} (used : strings)
     (includes : ContractLayer.IncludesOf [Contract.stringExtractEntry symbol] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
@@ -592,7 +601,7 @@ theorem extractExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
     (step : ArrayOp.Step .extract arguments state finalState result)
     (typed : resultTyped result) :
-    ExternalCallRunAt (CountedTie counts strings) program runtime projectionIds
+    ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
       (Contract.stringExtractEntry symbol).external parameterTypes resultTyped arguments state
       finalState result := by
   intro reserved allocation memory argumentValues relation ⟨⟨tie, strings⟩, counts⟩ reservedValid
@@ -649,7 +658,8 @@ theorem extractExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.
     preservation.preservesReservedBlocks reservedValid, laterRelation,
     ⟨⟨fun address object size capacity elements found payload => ?_,
       fun _ => ⟨(strings used).1.allocateString relation preservation extension mapped fresh.1,
-        (strings used).2.allocate relation preservation extension fun _ _ same => by cases same⟩⟩,
+        fun thunked => ((strings used).2 thunked).allocate relation preservation extension
+          fun _ _ same => by cases same⟩⟩,
       fun held => (counts held).allocateAt relation extension preservation
         ⟨1, by
           unfold DecRef.CountAt
@@ -677,7 +687,7 @@ pointer to every block with the array fields of size `n` and capacity `c`, the s
 single argument `.heap a` of such an array object, from `state` back to `state` with a result
 `result` related to `value` and satisfying `resultTyped`, has an `ExternalCallRunAt good` of `entry`
 at every list of parameter types and every invariant `good` of the world that gives the array tie
-(`arrays`; `CountedTie`, or `RouteTie`): the array tie gives the pointer and the fields of the block
+(`arrays`; `GatedCountedTie`, or `RouteTie`): the array tie gives the pointer and the fields of the block
 of `a`, and the runtime call returns `value` in the same memory and the same world. -/
 theorem arrayReadExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
@@ -715,7 +725,7 @@ value `word`, the word of the slot of `i` in the same memory, the source call on
 `.heap a` of such an array object and an index value `index` that is related only to `word`, from
 `state` back to `state` with the element `i < n` of the array as its result, satisfying
 `resultTyped`, has an `ExternalCallRunAt good` of `entry` at every list of parameter types and every
-invariant `good` of the world that gives the array tie (`arrays`; `CountedTie`, or `RouteTie`): the
+invariant `good` of the world that gives the array tie (`arrays`; `GatedCountedTie`, or `RouteTie`): the
 array tie gives the pointer, the fields and the slots of the block of `a` and relates the word of
 the slot to the element, and the runtime call returns it in the same memory and the same world. -/
 theorem arraySlotExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -772,7 +782,7 @@ contract of `lean_array_fget_borrowed` (`ContractLayer.IncludesOf`), every sourc
 `resultTyped` has an `ExternalCallRunAt good` of `lean_array_fget_borrowed` on the values at the
 arguments that the C call passes (`presentBy`: the array and the boxed index, without the erased
 type and proof arguments), at every list of parameter types and every invariant `good` of the world
-that gives the array tie (`arrays`; `CountedTie`, or `RouteTie`): from every memory related to
+that gives the array tie (`arrays`; `GatedCountedTie`, or `RouteTie`): from every memory related to
 `state` in a world of `good`, the runtime call returns the word of the slot of the index, which the
 array tie relates to the element, in the same memory and the same world
 (`arraySlotExternal_callRunAt` at the boxed index). -/
@@ -804,7 +814,7 @@ of `lean_array_uget_borrowed` (`ContractLayer.IncludesOf`), every source step of
 `resultTyped` has an `ExternalCallRunAt good` of `lean_array_uget_borrowed` on the values at the
 arguments that the C call passes (`presentBy`: the array and the `USize` index, without the erased
 type and proof arguments), at every list of parameter types and every invariant `good` of the world
-that gives the array tie (`arrays`; `CountedTie`, or `RouteTie`): from every memory related to
+that gives the array tie (`arrays`; `GatedCountedTie`, or `RouteTie`): from every memory related to
 `state` in a world of `good`, the runtime call returns the word of the slot of the word of the
 index, which the array tie relates to the element, in the same memory and the same world
 (`arraySlotExternal_callRunAt` at the `USize` index). -/
@@ -836,7 +846,7 @@ contract of `lean_array_get_borrowed` (`ContractLayer.IncludesOf`), every source
 `resultTyped` has an `ExternalCallRunAt good` of `lean_array_get_borrowed` on the values at the
 arguments that the C call passes (`presentBy`: the default value, the array and the boxed index,
 without the erased type argument), at every list of parameter types and every invariant `good` of
-the world that gives the array tie (`arrays`; `CountedTie`, or `RouteTie`): from every memory
+the world that gives the array tie (`arrays`; `GatedCountedTie`, or `RouteTie`): from every memory
 related to `state` in a world of `good`, the runtime call returns the word of the slot of the index
 below the size, which the array tie relates to the element, in the same memory and the same world
 (`arraySlotExternal_callRunAt` after the default value, at the boxed index). -/
@@ -868,14 +878,15 @@ of `Contract.ArraySetInPlace word` at a word `word` of the indices that `unword`
 source call on `.heap a` of an exclusive array object of size `n` and capacity `c`, an index value
 `index` that is related only to `word i` for `i < n` whose old element is a scalar object, and an
 object `v`, from `state` to the state that replaces the element `i` by `v`, with the array as its
-result, satisfying `resultTyped`, has an `ExternalCallRunAt CountedTie` of `entry` at every list
+result, satisfying `resultTyped`, has an `ExternalCallRunAt GatedCountedTie` of `entry` at every list
 of parameter types: from every memory related to `state` with its arrays and strings tied, the
 runtime call stores the word of `v` into the slot of `i` and returns the array, related to the
 result, in a memory related to the final state with its arrays and strings tied, in the same
 world: the store changes only the block of the array, which is no string
 (`StringCall.StringTie.replaceObject`). -/
 theorem arrayStoreExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings : Prop} {ghost : MpzGhost}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings thunks : Prop}
+    {ghost : MpzGhost}
     {entry : Contract.Entry} (includes : ContractLayer.IncludesOf [entry] runtime ghost)
     {word : Nat → UInt64} {unword : UInt64 → Nat}
     (unboxed : ∀ i, i < Source.Model.bound → unword (word i) = i)
@@ -895,8 +906,8 @@ theorem arrayStoreExternal_callRunAt {program : CheckedProgram} {runtime : Runti
     (indexWord : ∀ (allocation : BlockAllocation) target,
       allocation.ValueRelation index target → target = .long (word i))
     (typed : resultTyped (.heap a)) :
-    ExternalCallRunAt (CountedTie counts strings) program runtime projectionIds entry.external
-      parameterTypes resultTyped [.heap a, index, v] state
+    ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
+      entry.external parameterTypes resultTyped [.heap a, index, v] state
       (state.replaceObject a { o with payload := .array n c (elements.set i v) }) (.heap a) := by
   intro reserved allocation memory argumentValues relation ⟨⟨tie, strings⟩, counts⟩ _reservedValid
     related _casted
@@ -962,7 +973,8 @@ theorem arrayStoreExternal_callRunAt {program : CheckedProgram} {runtime : Runti
     ⟨⟨fun address object size capacity elements' found' payload' => ?_,
       fun used => ⟨(strings used).1.replaceObject relation found
         (fun _ _ _ _ same => by cases same) agree,
-        (strings used).2.replaceObject relation found (fun _ _ same => by cases same) agree⟩⟩,
+        fun thunked => ((strings used).2 thunked).replaceObject relation found
+          (fun _ _ same => by cases same) agree⟩⟩,
       fun held => (counts held).replaceObject_kept relation found rfl kept (access _ _ _) agree⟩,
     pointer, typed⟩
   by_cases here : address = a
@@ -993,7 +1005,7 @@ theorem arrayStoreExternal_callRunAt {program : CheckedProgram} {runtime : Runti
 /-- **The external call step of `Array.set`.** At every runtime that includes the contract of
 `lean_array_fset` (`ContractLayer.IncludesOf`), every source step of `ArrayOp.set` on `values`
 from `state` to `finalState` with a result that satisfies `resultTyped` has an
-`ExternalCallRunAt CountedTie` of `lean_array_fset` on the values at the arguments that the C call
+`ExternalCallRunAt GatedCountedTie` of `lean_array_fset` on the values at the arguments that the C call
 passes (`presentBy`: the array, the boxed index and the value, without the erased type and proof
 arguments), at every list of parameter types: from every memory related to `state` with its
 arrays and strings tied, the runtime call stores the value into the slot of the index of the
@@ -1002,14 +1014,15 @@ element, and returns the array, related to the result, in a memory related to `f
 its arrays and strings tied, in the same world (`arrayStoreExternal_callRunAt` at the boxed
 index). -/
 theorem setExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings : Prop} {ghost : MpzGhost}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings thunks : Prop}
+    {ghost : MpzGhost}
     (includes : ContractLayer.IncludesOf [Contract.arraySetEntry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {values : List CertiLean.Runtime.Value}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
     (step : ArrayOp.Step .set values state finalState result)
     (typed : resultTyped result) :
-    ExternalCallRunAt (CountedTie counts strings) program runtime projectionIds
+    ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
       Contract.arraySetEntry.external parameterTypes resultTyped
       (presentBy (ArrayOp.dropped .set) values) state finalState result := by
   have wellFormedOf := fun valid => ArrayOp.Step.wellFormed valid step
@@ -1027,7 +1040,7 @@ theorem setExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Inte
 /-- **The external call step of `Array.uset`.** At every runtime that includes the contract of
 `lean_array_uset` (`ContractLayer.IncludesOf`), every source step of `ArrayOp.uset` on `values`
 from `state` to `finalState` with a result that satisfies `resultTyped` has an
-`ExternalCallRunAt CountedTie` of `lean_array_uset` on the values at the arguments that the C call
+`ExternalCallRunAt GatedCountedTie` of `lean_array_uset` on the values at the arguments that the C call
 passes (`presentBy`: the array, the `USize` index and the value, without the erased type and proof
 arguments), at every list of parameter types: from every memory related to `state` with its
 arrays and strings tied, the runtime call stores the value into the slot of the word of the index
@@ -1035,14 +1048,15 @@ of the exclusive array and returns the array, related to the result, in a memory
 `finalState` with its arrays and strings tied, in the same world (`arrayStoreExternal_callRunAt`
 at the `USize` index). -/
 theorem usetExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings : Prop} {ghost : MpzGhost}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings thunks : Prop}
+    {ghost : MpzGhost}
     (includes : ContractLayer.IncludesOf [Contract.arrayUsetEntry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {values : List CertiLean.Runtime.Value}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
     (step : ArrayOp.Step .uset values state finalState result)
     (typed : resultTyped result) :
-    ExternalCallRunAt (CountedTie counts strings) program runtime projectionIds
+    ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
       Contract.arrayUsetEntry.external parameterTypes resultTyped
       (presentBy (ArrayOp.dropped .uset) values) state finalState result := by
   have wellFormedOf := fun valid => ArrayOp.Step.wellFormed valid step
@@ -1064,7 +1078,7 @@ theorem usetExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Int
 /-- **The external call step of `Array.pop`.** At every runtime that includes the contract of
 `lean_array_pop` (`ContractLayer.IncludesOf`), every source step of `ArrayOp.pop` on `values` from
 `state` to `finalState` with a result that satisfies `resultTyped` has an
-`ExternalCallRunAt CountedTie` of `lean_array_pop` on the values at the arguments that the C call
+`ExternalCallRunAt GatedCountedTie` of `lean_array_pop` on the values at the arguments that the C call
 passes (`presentBy`: the array, without the erased type argument), at every list of parameter
 types: from every memory related to `state` with its arrays and strings tied, the runtime call
 keeps an empty exclusive array and otherwise lowers its size word, its last slot the scalar object
@@ -1073,14 +1087,15 @@ related to the result, in a memory related to `finalState` with its arrays and s
 the same world: the call changes only the size word of the block of the array, which is no
 string. -/
 theorem popExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings : Prop} {ghost : MpzGhost}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings thunks : Prop}
+    {ghost : MpzGhost}
     (includes : ContractLayer.IncludesOf [Contract.arrayPopEntry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {values : List CertiLean.Runtime.Value}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
     (step : ArrayOp.Step .pop values state finalState result)
     (typed : resultTyped result) :
-    ExternalCallRunAt (CountedTie counts strings) program runtime projectionIds
+    ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
       Contract.arrayPopEntry.external parameterTypes resultTyped
       (presentBy (ArrayOp.dropped .pop) values) state finalState result := by
   have wellFormedOf := fun valid => ArrayOp.Step.wellFormed valid step
@@ -1143,7 +1158,8 @@ theorem popExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Inte
     ⟨⟨fun address object size capacity elements' found' payload' => ?_,
       fun used => ⟨(strings used).1.replaceObject relation found
         (fun _ _ _ _ same => by cases same) agree,
-        (strings used).2.replaceObject relation found (fun _ _ same => by cases same) agree⟩⟩,
+        fun thunked => ((strings used).2 thunked).replaceObject relation found
+          (fun _ _ same => by cases same) agree⟩⟩,
       fun held => (counts held).replaceObject_kept relation found rfl kept (access _ _ _) agree⟩,
     pointer, typed⟩
   by_cases here : address = a
@@ -1168,7 +1184,7 @@ theorem popExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Inte
 (`ContractLayer.IncludesOf`) whose rule admits every in-place swap (`Contract.ArraySwapInPlace`, as
 the contracts of `lean_array_fswap` and `lean_array_swap` do), every source step of `ArrayOp.swap`
 on `values` from `state` to `finalState` with a result that satisfies `resultTyped` has an
-`ExternalCallRunAt CountedTie` of `entry` on the values at the arguments that the C call passes
+`ExternalCallRunAt GatedCountedTie` of `entry` on the values at the arguments that the C call passes
 (`presentBy`: the array and the two boxed indices, without the erased type and proof arguments), at
 every list of parameter types: from every memory related to `state` with its arrays and strings
 tied, the runtime call exchanges the slots of the two indices of the exclusive array
@@ -1176,7 +1192,8 @@ tied, the runtime call exchanges the slots of the two indices of the exclusive a
 array, related to the result, in a memory related to `finalState` with its arrays and strings tied,
 in the same world: the call changes only two slots of the block of the array, which is no string. -/
 theorem swapInPlaceExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings : Prop} {ghost : MpzGhost}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings thunks : Prop}
+    {ghost : MpzGhost}
     {entry : Contract.Entry} (includes : ContractLayer.IncludesOf [entry] runtime ghost)
     (admits : ∀ arguments memory result finalMemory,
       Contract.ArraySwapInPlace arguments memory result finalMemory →
@@ -1186,7 +1203,7 @@ theorem swapInPlaceExternal_callRunAt {program : CheckedProgram} {runtime : Runt
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
     (step : ArrayOp.Step .swap values state finalState result)
     (typed : resultTyped result) :
-    ExternalCallRunAt (CountedTie counts strings) program runtime projectionIds
+    ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
       entry.external parameterTypes resultTyped
       (presentBy (ArrayOp.dropped .swap) values) state finalState result := by
   have wellFormedOf := fun valid => ArrayOp.Step.wellFormed valid step
@@ -1269,7 +1286,8 @@ theorem swapInPlaceExternal_callRunAt {program : CheckedProgram} {runtime : Runt
     ⟨⟨fun address object size capacity elements' found' payload' => ?_,
       fun used => ⟨(strings used).1.replaceObject relation found
         (fun _ _ _ _ same => by cases same) agree,
-        (strings used).2.replaceObject relation found (fun _ _ same => by cases same) agree⟩⟩,
+        fun thunked => ((strings used).2 thunked).replaceObject relation found
+          (fun _ _ same => by cases same) agree⟩⟩,
       fun held => (counts held).replaceObject_kept relation found rfl kept (access _ _ _) agree⟩,
     pointer, typed⟩
   by_cases here : address = a
@@ -1308,18 +1326,19 @@ theorem swapInPlaceExternal_callRunAt {program : CheckedProgram} {runtime : Runt
 
 /-- **The external call step of `Array.swap`.** At every runtime that includes the contract of
 `lean_array_fswap` (`ContractLayer.IncludesOf`), every source step of `ArrayOp.swap` has an
-`ExternalCallRunAt CountedTie` of `lean_array_fswap` on the values at the arguments that the C call
+`ExternalCallRunAt GatedCountedTie` of `lean_array_fswap` on the values at the arguments that the C call
 passes: `swapInPlaceExternal_callRunAt` at `Contract.arraySwapEntry`, whose rule is
 `Contract.ArraySwapInPlace`. -/
 theorem swapExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings : Prop} {ghost : MpzGhost}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings thunks : Prop}
+    {ghost : MpzGhost}
     (includes : ContractLayer.IncludesOf [Contract.arraySwapEntry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {values : List CertiLean.Runtime.Value}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
     (step : ArrayOp.Step .swap values state finalState result)
     (typed : resultTyped result) :
-    ExternalCallRunAt (CountedTie counts strings) program runtime projectionIds
+    ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
       Contract.arraySwapEntry.external parameterTypes resultTyped
       (presentBy (ArrayOp.dropped .swap) values) state finalState result :=
   swapInPlaceExternal_callRunAt includes (fun _ _ _ _ call => call) step typed
@@ -1327,7 +1346,7 @@ theorem swapExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Int
 /-- **The external call step of `Array.swapIfInBounds`.** At every runtime that includes the
 contract of `lean_array_swap` (`ContractLayer.IncludesOf`), every source step of
 `ArrayOp.swapIfInBounds` on `values` from `state` to `finalState` with a result that satisfies
-`resultTyped` has an `ExternalCallRunAt CountedTie` of `lean_array_swap` on the values at the
+`resultTyped` has an `ExternalCallRunAt GatedCountedTie` of `lean_array_swap` on the values at the
 arguments that the C call passes (`presentBy`: the array and the two boxed indices, without the
 erased type argument), at every list of parameter types: the in-place swap is that of
 `Array.swap` (`swapInPlaceExternal_callRunAt`, the first branch of
@@ -1336,14 +1355,14 @@ at or above its size, the call returns the array in the same memory and the same
 second branch, at the two indices below `2 ^ 63` that the boxed indices give). -/
 theorem swapIfInBoundsExternal_callRunAt {program : CheckedProgram}
     {runtime : Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
-    {counts strings : Prop} {ghost : MpzGhost}
+    {counts strings thunks : Prop} {ghost : MpzGhost}
     (includes : ContractLayer.IncludesOf [Contract.arraySwapIfInBoundsEntry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {values : List CertiLean.Runtime.Value}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
     (step : ArrayOp.Step .swapIfInBounds values state finalState result)
     (typed : resultTyped result) :
-    ExternalCallRunAt (CountedTie counts strings) program runtime projectionIds
+    ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
       Contract.arraySwapIfInBoundsEntry.external parameterTypes resultTyped
       (presentBy (ArrayOp.dropped .swapIfInBounds) values) state finalState result := by
   obtain ⟨t, a, o, i, j, n, c, elements, rfl, found, payload, rfl,
@@ -1391,12 +1410,13 @@ the pointer to every block with the array fields of size `n` and capacity `c` an
 the source call on `.heap a` of such an array object and an index value `index` that is related
 only to `word`, from `state` to `finalState` by the increment by one of the element `i < n` of
 the array, with that element as its result, satisfying `resultTyped`, has an
-`ExternalCallRunAt (CountedTie True strings)` of `entry` at every list of parameter types: a
+`ExternalCallRunAt (GatedCountedTie True strings thunks)` of `entry` at every list of parameter types: a
 tagged element keeps the memory and the state; for a heap element the counts give its count word
 and its write, which keeps the relation, the tie of the array route at the live count of a valid
 state, the counts and every reserved block, in the same world. -/
 theorem arrayGetOwnedExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {strings : Prop} {ghost : MpzGhost}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {strings thunks : Prop}
+    {ghost : MpzGhost}
     {entry : Contract.Entry} (includes : ContractLayer.IncludesOf [entry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value} {a} {o}
@@ -1412,7 +1432,7 @@ theorem arrayGetOwnedExternal_callRunAt {program : CheckedProgram} {runtime : Ru
         Contract.IncrementWord memory slot finalMemory →
           entry.rule ghost [.pointer block Offset.zero, word] memory slot finalMemory)
     (typed : resultTyped result) :
-    ExternalCallRunAt (CountedTie True strings) program runtime projectionIds entry.external
+    ExternalCallRunAt (GatedCountedTie True strings thunks) program runtime projectionIds entry.external
       parameterTypes resultTyped [.heap a, index] state finalState result := by
   intro reserved allocation memory argumentValues relation tie _reservedValid related _casted
   obtain ⟨target, target', rfl, pointer, indexed⟩ : ∃ target target',
@@ -1444,9 +1464,9 @@ theorem arrayGetOwnedExternal_callRunAt {program : CheckedProgram} {runtime : Ru
         BlockAllocation.Extends.refl allocation, Memory.State.PreservesReservedBlocks.refl _ _,
         relation, tie, slotRelated, typed⟩
   | @heap object b _ _ _ lookup =>
-      obtain ⟨⟨rc, count, -⟩, -, writable⟩ := counts b object lookup
+      obtain ⟨⟨rc, count, countEncodes⟩, -, writable⟩ := counts b object lookup
       obtain ⟨finalMemory, effect⟩ :=
-        RefCountRuntimeLayer.exists_incrementMemory (n := 1) count writable
+        RefCountRuntimeLayer.exists_incrementMemory_of_encodes (n := 1) count countEncodes writable
       have slotWord := (EmbeddedValueRelation.heap_iff.mp slotRelated).2
       have target : IncrementTarget allocation (.heap b) 1 memory finalMemory := effect
       have one : (1 : USize).toNat = 1 := by simp
@@ -1470,10 +1490,12 @@ theorem arrayGetOwnedExternal_callRunAt {program : CheckedProgram} {runtime : Ru
 
 /-- **The external call step of `Array.getInternal` under the counts.** At every runtime that
 includes the contract of `lean_array_fget`, the read of the element `i < n` of an array object
-at the boxed index with its increment by one has an `ExternalCallRunAt (CountedTie True strings)`
-of `lean_array_fget` on the array and the boxed index (`arrayGetOwnedExternal_callRunAt`). -/
+at the boxed index with its increment by one has an
+`ExternalCallRunAt (GatedCountedTie True strings thunks)` of `lean_array_fget` on the array and the boxed
+index (`arrayGetOwnedExternal_callRunAt`). -/
 theorem getOwnedExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {strings : Prop} {ghost : MpzGhost}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {strings thunks : Prop}
+    {ghost : MpzGhost}
     (includes : ContractLayer.IncludesOf [Contract.arrayFgetEntry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value} {a} {o}
@@ -1482,7 +1504,7 @@ theorem getOwnedExternal_callRunAt {program : CheckedProgram} {runtime : Runtime
     (got : elements[i]? = some result)
     (increment : CertiLean.Runtime.Increment result 1 true false state finalState)
     (typed : resultTyped result) :
-    ExternalCallRunAt (CountedTie True strings) program runtime projectionIds
+    ExternalCallRunAt (GatedCountedTie True strings thunks) program runtime projectionIds
       Contract.arrayFgetEntry.external parameterTypes resultTyped [.heap a, .tagged i] state
       finalState result :=
   arrayGetOwnedExternal_callRunAt includes found payload below got increment (.tagged i)
@@ -1494,7 +1516,8 @@ theorem getOwnedExternal_callRunAt {program : CheckedProgram} {runtime : Runtime
 /-- **The external call step of `Array.uget` under the counts.** The same for `lean_array_uget`
 on the array and the `USize` index `w`, `w.toNat < n` (`arrayGetOwnedExternal_callRunAt`). -/
 theorem ugetOwnedExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {strings : Prop} {ghost : MpzGhost}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {strings thunks : Prop}
+    {ghost : MpzGhost}
     (includes : ContractLayer.IncludesOf [Contract.arrayUgetEntry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value} {a} {o}
@@ -1503,7 +1526,7 @@ theorem ugetOwnedExternal_callRunAt {program : CheckedProgram} {runtime : Runtim
     (got : elements[w.toNat]? = some result)
     (increment : CertiLean.Runtime.Increment result 1 true false state finalState)
     (typed : resultTyped result) :
-    ExternalCallRunAt (CountedTie True strings) program runtime projectionIds
+    ExternalCallRunAt (GatedCountedTie True strings thunks) program runtime projectionIds
       Contract.arrayUgetEntry.external parameterTypes resultTyped [.heap a, .scalar (.usize w)]
       state finalState result :=
   arrayGetOwnedExternal_callRunAt includes found payload below got increment (.scalar (.usize w))
@@ -1847,7 +1870,7 @@ theorem keptCallee_callRunAt {program : CheckedProgram} {runtime : Runtime.Inter
 
 /-- **The call step of every operation of the table.** In every program, at every runtime that
 includes the contracts of `arrayEntries`, every source step of every operation `op` of the table on
-`values` with a result that satisfies `resultTyped` has a `FundefCallRunAt CountedTie` of
+`values` with a result that satisfies `resultTyped` has a `FundefCallRunAt GatedCountedTie` of
 `callee op` on the values at the arguments that the C call passes (`presentBy op.dropped values`),
 at every premise `strings` that holds at the operations on strings (`used`) and every premise
 `counts` that holds at the owned reads (`owned`): `keptCallee_callRunAt` at the reads (`keptOp`),
@@ -1858,13 +1881,14 @@ and `empty_callRunAt`, `push_callRunAt`, `extractExternal_callRunAt` (twice),
 `swapIfInBoundsExternal_callRunAt` at the other operations, one per row. -/
 theorem callee_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
-    {counts strings : Prop} (includes : ContractLayer.IncludesOf arrayEntries runtime ghost)
-    (op : ArrayOp) (used : stringOp op = true → strings) (owned : ownedOp op = true → counts)
+    {counts strings thunks : Prop} (includes : ContractLayer.IncludesOf arrayEntries runtime ghost)
+    (op : ArrayOp) (used : stringOp op = true → strings) (thunked : op = .thunkGet → thunks)
+    (owned : ownedOp op = true → counts)
     {resultTyped : CertiLean.Runtime.Value → Prop} {values : List CertiLean.Runtime.Value}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
     (step : ArrayOp.Step op values state finalState result)
     (typed : resultTyped result) :
-    FundefCallRunAt (CountedTie counts strings) program runtime projectionIds (callee op)
+    FundefCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds (callee op)
       (calleeParameters op) resultTyped (presentBy op.dropped values) state finalState result := by
   by_cases read : keptOp op = true
   · exact keptCallee_callRunAt includes op read (fun tie => tie.1.1)
@@ -1935,8 +1959,8 @@ theorem callee_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface
       rw [prefixed 1 1 rfl]
       obtain ⟨_, _, _, _, rfl, found, payload, -, increment⟩ := step
       obtain rfl : counts = True := eq_true (owned rfl)
-      exact (ThunkCall.thunkGetExternal_callRunAt thunk (used rfl) found payload increment
-        typed).fundefCallRunAt _ _
+      exact (ThunkCall.thunkGetExternal_callRunAt thunk (used rfl) (thunked rfl) found payload
+        increment typed).fundefCallRunAt _ _
   | swapIfInBounds =>
       exact (swapIfInBoundsExternal_callRunAt swapIf step typed).fundefCallRunAt _ _
 
@@ -2015,23 +2039,25 @@ theorem _root_.CertiLean.Source.Model.ArrayOp.Step.reads {op : ArrayOp}
 /-- **The calls of the table.** In every program, at every runtime that includes the contracts of
 `arrayEntries`, every call of the name of an operation `op` at `Source.Model.prims` with the `Array`
 calls keeps the local reads and, with a result that satisfies `resultTyped`, has a `FundefCallRunAt
-(CountedTie counts strings)` (`strings` holds at the operations on strings, `counts` at the owned
-reads) of `callee op` on its values at the arguments that the emitter passes to a standard extern
-(`presentBy op.dropped values`): `callee_callRunAt` and `ArrayOp.Step.reads`. -/
+(GatedCountedTie counts strings thunks)` (`strings` holds at the operations on strings, `thunks` at
+`Thunk.get`, `counts` at the owned reads) of `callee op` on its values at the arguments that the
+emitter passes to a standard extern (`presentBy op.dropped values`): `callee_callRunAt` and
+`ArrayOp.Step.reads`. -/
 theorem callee_calls {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
-    {counts strings : Prop} (includes : ContractLayer.IncludesOf arrayEntries runtime ghost)
-    (op : ArrayOp) (used : stringOp op = true → strings) (owned : ownedOp op = true → counts)
+    {counts strings thunks : Prop} (includes : ContractLayer.IncludesOf arrayEntries runtime ghost)
+    (op : ArrayOp) (used : stringOp op = true → strings) (thunked : op = .thunkGet → thunks)
+    (owned : ownedOp op = true → counts)
     {resultTyped : CertiLean.Runtime.Value → Prop} {values : List CertiLean.Runtime.Value}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
     (call : CertiLean.Source.Model.prims.withArrayCalls.call op.name values state finalState
       result)
     (typed : resultTyped result) :
     (∀ fvarId, finalState.read fvarId = state.read fvarId) ∧
-      FundefCallRunAt (CountedTie counts strings) program runtime projectionIds (callee op)
+      FundefCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds (callee op)
         (calleeParameters op) resultTyped (presentBy op.dropped values) state finalState
           result := by
   have step := (CertiLean.Source.Model.call_withArrayCalls_prims op).mp call
-  exact ⟨step.reads, callee_callRunAt includes op used owned step typed⟩
+  exact ⟨step.reads, callee_callRunAt includes op used thunked owned step typed⟩
 
 end CertiLean.Tactic.Certify.ArrayCall

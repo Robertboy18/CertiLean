@@ -50,6 +50,14 @@ that every run of a checked body keeps it.
   the fields of the discriminant there under the shape witness `altShapes` (`narrowAt`: the
   discriminant with the known tag `info.cidx`); `HeapInvariant.selected`: the alternative a
   `cases` selects keeps the invariant under its witness.
+* `TypedHolds heap table type value`, the shape `typed table type`: the values of a family of
+  types, each with the layouts of its constructors and, for each layout, the object-field
+  positions that hold values of a type of the family with the index of that type (any tagged
+  payload below `UInt32.size`, or an object of such a layout whose typed fields hold values of
+  their types, at every depth). The read of an object field that every layout of the type that
+  has the field gives the same type (`typedField`) has the typed shape of that type again
+  (`fieldShape`, `Shaped.field`), so a chain of reads keeps the shape at every depth.
+  `TypedHolds.of_lookup`, `TypedHolds.insert_replace`: as for `TreeHolds`.
 * `ShapeContext`: a shape witness, the shape each local of a body is claimed to have; computed
   outside the kernel and checked by `codeShapeOk`.
 * `HeapInvariant shapes state`: the shared heap invariant of a source state. Its first field
@@ -333,6 +341,71 @@ theorem TreeAtHolds.insert_replace {heap : CertiLean.Runtime.Heap}
           layout positions member matched known
           fun _ _ _ payload _ _ index field => children payload index field
 
+/-- `TypedHolds heap table type value`: `value` is a tagged payload below `UInt32.size`, or the
+address of an object of `heap` that matches the layout of an entry `(layout, children)` of the
+type `type` of `table`, whose object field at each position `index` with `(index, child)` in
+`children` is such a value of the type `child` again: a structural approximation of the values
+of a family of inductive types, whose fields hold values of other types of the family, at every
+depth. -/
+inductive TypedHolds (heap : CertiLean.Runtime.Heap)
+    (table : List (List (ConstructorLayout × List (Nat × Nat)))) :
+    Nat → CertiLean.Runtime.Value → Prop where
+  | tagged (type : Nat) (payload : Nat) (fits : payload < UInt32.size) :
+      TypedHolds heap table type (.tagged payload)
+  | heap (type : Nat) (address : CertiLean.Runtime.Address)
+      (object : CertiLean.Runtime.HeapObject) (lookup : heap address = some object)
+      (layout : ConstructorLayout) (children : List (Nat × Nat))
+      (member : (layout, children) ∈ table[type]?.getD []) (matched : layout.Matches object)
+      (fields : ∀ ⦃objectFields usizeFields scalarBytes⦄,
+        object.payload = .constructor objectFields usizeFields scalarBytes →
+        ∀ ⦃index child field⦄, (index, child) ∈ children → objectFields[index]? = some field →
+          TypedHolds heap table child field) :
+      TypedHolds heap table type (.heap address)
+
+/-- A heap that keeps every object of `heap` at its address keeps the values of `TypedHolds`. -/
+theorem TypedHolds.of_lookup {heap heap' : CertiLean.Runtime.Heap}
+    {table : List (List (ConstructorLayout × List (Nat × Nat)))} {type : Nat}
+    {value : CertiLean.Runtime.Value}
+    (lookup : ∀ address object, heap address = some object → heap' address = some object)
+    (holds : TypedHolds heap table type value) : TypedHolds heap' table type value := by
+  induction holds with
+  | tagged type payload fits => exact .tagged type payload fits
+  | heap type address object found layout children member matched _ next =>
+      exact .heap type address object (lookup _ _ found) layout children member matched
+        fun _ _ _ payload _ _ _ position field => next payload position field
+
+/-- Replacing an object by one with the same object fields that matches every layout the old one
+matches keeps the values of `TypedHolds`. -/
+theorem TypedHolds.insert_replace {heap : CertiLean.Runtime.Heap}
+    {address : CertiLean.Runtime.Address} {object object' : CertiLean.Runtime.HeapObject}
+    {table : List (List (ConstructorLayout × List (Nat × Nat)))} {type : Nat}
+    {value : CertiLean.Runtime.Value}
+    (lookup : heap address = some object)
+    (layoutsKept : ∀ layout : ConstructorLayout, layout.Matches object → layout.Matches object')
+    (fields : ∀ objectFields usizeFields scalarBytes,
+      object'.payload = .constructor objectFields usizeFields scalarBytes →
+        ∃ usizeFields' scalarBytes',
+          object.payload = .constructor objectFields usizeFields' scalarBytes')
+    (holds : TypedHolds heap table type value) :
+    TypedHolds (heap.insert address object') table type value := by
+  induction holds with
+  | tagged type payload fits => exact .tagged type payload fits
+  | heap type candidate found found_lookup layout children member matched _ next =>
+      by_cases same : candidate = address
+      · subst same
+        rw [lookup] at found_lookup
+        cases found_lookup
+        refine .heap type _ object' (CertiLean.Runtime.Heap.insert_self _ _ _) layout children
+          member (layoutsKept layout matched)
+          fun objectFields usizeFields scalarBytes payload _ _ _ position field => ?_
+        obtain ⟨usizeFields', scalarBytes', payload'⟩ :=
+          fields objectFields usizeFields scalarBytes payload
+        exact next payload' position field
+      · exact .heap type _ found
+          ((CertiLean.Runtime.Heap.insert_other _ _ _ _ same).trans found_lookup)
+          layout children member matched
+          fun _ _ _ payload _ _ _ position field => next payload position field
+
 /-- The shape of an object value the generated code relies on. -/
 inductive ObjectShape where
   /-- A value the runtime treats as a Lean object: a tagged payload below
@@ -366,6 +439,8 @@ inductive ObjectShape where
   position that `recursiveAt entries tag` allows has the shape `treeAt entries none` again
   (`fieldShape`, `Shaped.field`). -/
   | treeAt (entries : List (ConstructorLayout × List Nat)) (tag : Option Nat)
+  /-- A value of `TypedHolds table type`. -/
+  | typed (table : List (List (ConstructorLayout × List (Nat × Nat)))) (type : Nat)
   deriving DecidableEq
 
 /-- `ObjectShape.Holds heap shape value`: `value` has the shape `shape` in `heap`. -/
@@ -405,6 +480,9 @@ inductive ObjectShape.Holds (heap : CertiLean.Runtime.Heap) :
   | treeAt (entries : List (ConstructorLayout × List Nat)) (tag : Option Nat)
       (value : CertiLean.Runtime.Value) (holds : TreeAtHolds heap entries tag value) :
       ObjectShape.Holds heap (.treeAt entries tag) value
+  | typed (table : List (List (ConstructorLayout × List (Nat × Nat)))) (type : Nat)
+      (value : CertiLean.Runtime.Value) (holds : TypedHolds heap table type value) :
+      ObjectShape.Holds heap (.typed table type) value
 
 /-- `first.le second`: every value of shape `first` has shape `second` (`ObjectShape.Holds.mono`):
 a constructor value is live, and a constructor value of some layouts is one of more layouts; a
@@ -412,7 +490,8 @@ tree value is live, a constructor value of more layouts, and a tree value of mor
 fewer recursive positions; a value of a fields shape is live and a value of the fields shape of
 the same positions; a value of a `treeAt` shape is live, a constructor value of the layouts of its
 entries, and a value of the `treeAt` shape of the same entries with no known tag or the same
-one. -/
+one; a value of a `typed` shape is live, a constructor value of the layouts of its type, and a
+value of the same typed shape. -/
 def ObjectShape.le : ObjectShape → ObjectShape → Bool
   | .live, .live => true
   | .live, .constructor _ => false
@@ -445,6 +524,18 @@ def ObjectShape.le : ObjectShape → ObjectShape → Bool
   | .treeAt _ _, .fields _ => false
   | .treeAt entries tag, .treeAt entries' tag' =>
       decide (entries' = entries) && tag'.all fun expected => decide (tag = some expected)
+  | .live, .typed _ _ => false
+  | .constructor _, .typed _ _ => false
+  | .tree _ _, .typed _ _ => false
+  | .fields _, .typed _ _ => false
+  | .treeAt _ _, .typed _ _ => false
+  | .typed _ _, .live => true
+  | .typed table type, .constructor layouts' =>
+      (table[type]?.getD []).all fun entry => decide (entry.1 ∈ layouts')
+  | .typed _ _, .tree _ _ => false
+  | .typed _ _, .fields _ => false
+  | .typed _ _, .treeAt _ _ => false
+  | .typed table type, .typed table' type' => decide (table' = table) && decide (type' = type)
 
 /-- `UInt32.size` is below `smallNatBound lean64`, the bound of the live tagged payloads. -/
 theorem uint32Size_lt_smallNatBound :
@@ -464,6 +555,7 @@ theorem ObjectShape.Holds.mono {heap : CertiLean.Runtime.Heap} {first second : O
       | tree => simp [ObjectShape.le] at order
       | fields => simp [ObjectShape.le] at order
       | treeAt => simp [ObjectShape.le] at order
+      | typed => simp [ObjectShape.le] at order
   | liveHeap address object lookup =>
       cases second with
       | live => exact .liveHeap address object lookup
@@ -471,6 +563,7 @@ theorem ObjectShape.Holds.mono {heap : CertiLean.Runtime.Heap} {first second : O
       | tree => simp [ObjectShape.le] at order
       | fields => simp [ObjectShape.le] at order
       | treeAt => simp [ObjectShape.le] at order
+      | typed => simp [ObjectShape.le] at order
   | constructorTagged layouts payload fits =>
       cases second with
       | live => exact .liveTagged payload (Nat.lt_trans fits uint32Size_lt_smallNatBound)
@@ -478,6 +571,7 @@ theorem ObjectShape.Holds.mono {heap : CertiLean.Runtime.Heap} {first second : O
       | tree => simp [ObjectShape.le] at order
       | fields => simp [ObjectShape.le] at order
       | treeAt => simp [ObjectShape.le] at order
+      | typed => simp [ObjectShape.le] at order
   | constructorHeap layouts address object lookup layout member matched =>
       cases second with
       | live => exact .liveHeap address object lookup
@@ -488,6 +582,7 @@ theorem ObjectShape.Holds.mono {heap : CertiLean.Runtime.Heap} {first second : O
       | tree => simp [ObjectShape.le] at order
       | fields => simp [ObjectShape.le] at order
       | treeAt => simp [ObjectShape.le] at order
+      | typed => simp [ObjectShape.le] at order
   | tree layouts recursive value holds =>
       cases second with
       | live =>
@@ -507,6 +602,7 @@ theorem ObjectShape.Holds.mono {heap : CertiLean.Runtime.Heap} {first second : O
           exact .tree layouts' recursive' value (holds.mono order.1 order.2)
       | fields => simp [ObjectShape.le] at order
       | treeAt => simp [ObjectShape.le] at order
+      | typed => simp [ObjectShape.le] at order
   | fieldsTagged positions payload fits =>
       cases second with
       | live => exact .liveTagged payload (Nat.lt_trans fits uint32Size_lt_smallNatBound)
@@ -514,6 +610,7 @@ theorem ObjectShape.Holds.mono {heap : CertiLean.Runtime.Heap} {first second : O
       | tree => simp [ObjectShape.le] at order
       | fields positions' => exact .fieldsTagged positions' payload fits
       | treeAt => simp [ObjectShape.le] at order
+      | typed => simp [ObjectShape.le] at order
   | fieldsHeap positions address object lookup children =>
       cases second with
       | live => exact .liveHeap address object lookup
@@ -524,6 +621,7 @@ theorem ObjectShape.Holds.mono {heap : CertiLean.Runtime.Heap} {first second : O
           subst order
           exact .fieldsHeap _ address object lookup children
       | treeAt => simp [ObjectShape.le] at order
+      | typed => simp [ObjectShape.le] at order
   | treeAt entries tag value holds =>
       cases second with
       | live =>
@@ -544,6 +642,28 @@ theorem ObjectShape.Holds.mono {heap : CertiLean.Runtime.Heap} {first second : O
           simp only [ObjectShape.le, Bool.and_eq_true, decide_eq_true_eq] at order
           obtain ⟨rfl, order⟩ := order
           exact .treeAt _ _ value (holds.retag order)
+      | typed => simp [ObjectShape.le] at order
+  | typed table type value holds =>
+      cases second with
+      | live =>
+          cases holds with
+          | tagged _ payload fits =>
+              exact .liveTagged payload (Nat.lt_trans fits uint32Size_lt_smallNatBound)
+          | heap _ address object lookup => exact .liveHeap address object lookup
+      | constructor layouts' =>
+          cases holds with
+          | tagged _ payload fits => exact .constructorTagged layouts' payload fits
+          | heap _ address object lookup layout children member matched =>
+              have contained := List.all_eq_true.mp order (layout, children) member
+              exact .constructorHeap layouts' address object lookup layout
+                (of_decide_eq_true contained) matched
+      | tree => simp [ObjectShape.le] at order
+      | fields => simp [ObjectShape.le] at order
+      | treeAt => simp [ObjectShape.le] at order
+      | typed table' type' =>
+          simp only [ObjectShape.le, Bool.and_eq_true, decide_eq_true_eq] at order
+          obtain ⟨rfl, rfl⟩ := order
+          exact .typed _ _ value holds
 
 /-- The tagged payload `0` (the erased value, `lean_box(0)`) has every shape, the constructor
 shapes of every layout list included (`constructor []` too): the constructor shapes are a
@@ -555,6 +675,7 @@ theorem ObjectShape.Holds.tagged_zero (heap : CertiLean.Runtime.Heap) :
   | .tree layouts recursive => .tree layouts recursive _ (.tagged 0 (by decide))
   | .fields positions => .fieldsTagged positions 0 (by decide)
   | .treeAt entries tag => .treeAt entries tag _ (.tagged tag 0 (by decide))
+  | .typed table type => .typed table type _ (.tagged type 0 (by decide))
 
 /-- A tree value of `layouts` has the shape `constructor layouts`. -/
 theorem TreeHolds.constructor {heap : CertiLean.Runtime.Heap}
@@ -566,16 +687,63 @@ theorem TreeHolds.constructor {heap : CertiLean.Runtime.Heap}
   | heap address object lookup layout member matched _ =>
       exact .constructorHeap layouts address object lookup layout member matched
 
+/-- `typedField entries index`: the type of the object field `index` that every entry of
+`entries` whose layout has that field gives it, when the first entry that types it gives one and
+all agree. -/
+def typedField (entries : List (ConstructorLayout × List (Nat × Nat))) (index : Nat) :
+    Option Nat :=
+  match entries.findSome? (fun entry => entry.2.lookup index) with
+  | some child =>
+      if entries.all (fun entry => !decide (index < entry.1.objectFields) ||
+          entry.2.lookup index == some child) then some child else none
+  | none => none
+
+/-- A field that `typedField entries` types has that type in the entry of every layout of
+`entries` that has the field. -/
+theorem typedField_mem {entries : List (ConstructorLayout × List (Nat × Nat))} {index child : Nat}
+    (found : typedField entries index = some child)
+    {layout : ConstructorLayout} {children : List (Nat × Nat)}
+    (member : (layout, children) ∈ entries) (below : index < layout.objectFields) :
+    (index, child) ∈ children := by
+  unfold typedField at found
+  split at found
+  · split at found
+    · next agree =>
+        cases found
+        have entry := List.all_eq_true.mp agree (layout, children) member
+        simp only [below, decide_true, Bool.not_true, Bool.false_or, beq_iff_eq] at entry
+        obtain ⟨_, _, split, _⟩ := List.lookup_eq_some_iff.mp entry
+        rw [split]
+        simp
+    · cases found
+  · cases found
+
+/-- An object field that an object of a layout holds lies below the object fields of the
+layout. -/
+theorem ConstructorLayout.Matches.index_lt {layout : ConstructorLayout}
+    {object : CertiLean.Runtime.HeapObject} (matched : layout.Matches object)
+    {objectFields : List CertiLean.Runtime.Value} {usizeFields : List UInt64}
+    {scalarBytes : List UInt8}
+    (payload : object.payload = .constructor objectFields usizeFields scalarBytes) {index : Nat}
+    {field : CertiLean.Runtime.Value} (found : objectFields[index]? = some field) :
+    index < layout.objectFields := by
+  obtain ⟨_, objectFields', _, _, payload', length, _, _⟩ := matched
+  rw [payload] at payload'
+  cases payload'
+  exact length ▸ (List.getElem?_eq_some_iff.mp found).1
+
 /-- `fieldShape shape index`: the shape of the object field `index` of a value of the optional
 shape `shape`: the tree shape again at a recursive position of a tree shape, the constructor
 shape of the layouts of `index` in the positions of a fields shape, the shape `treeAt entries none`
-at a position that `recursiveAt entries tag` allows of a shape `treeAt entries tag`, else none. -/
+at a position that `recursiveAt entries tag` allows of a shape `treeAt entries tag`, the typed
+shape of the type `typedField` gives the field of a shape `typed table type`, else none. -/
 def fieldShape : Option ObjectShape → Nat → Option ObjectShape
   | some (.tree layouts recursive), index =>
       if index ∈ recursive then some (.tree layouts recursive) else none
   | some (.fields positions), index => (positions.lookup index).map .constructor
   | some (.treeAt entries tag), index =>
       if recursiveAt entries tag index then some (.treeAt entries none) else none
+  | some (.typed table type), index => (typedField (table[type]?.getD []) index).map (.typed table)
   | _, _ => none
 
 /-- `ShapeImplies first second`: the optional shape `first` guarantees the optional shape
@@ -668,6 +836,23 @@ theorem Shaped.field {state state' : CertiLean.Runtime.State} {shape : Option Ob
               cases shaped _ rfl with
               | treeAt _ _ _ holds => exact .treeAt _ _ _ (holds.field allowed projection)
           · cases present
+      | typed table type =>
+          simp only [fieldShape] at present
+          cases found : typedField (table[type]?.getD []) index with
+          | none => rw [found] at present; cases present
+          | some child =>
+              rw [found] at present
+              cases present
+              cases projection with
+              | constructor lookup payload field =>
+                  cases shaped _ rfl with
+                  | typed _ _ _ holds =>
+                      cases holds with
+                      | heap _ _ object' lookup' layout children member matched fields =>
+                          rw [lookup] at lookup'
+                          cases lookup'
+                          exact .typed _ _ _ (fields payload (typedField_mem found member
+                            (matched.index_lt payload field)) field)
 
 /-! ## Heap steps that keep shapes -/
 
@@ -712,6 +897,7 @@ theorem ShapesKept.of_lookup {heap heap' : CertiLean.Runtime.Heap}
       exact .fieldsHeap positions address object (lookup _ _ found)
         fun _ _ _ payload _ _ _ position field => children payload position field
   | treeAt entries tag value holds => exact .treeAt entries tag value (holds.of_lookup lookup)
+  | typed table type value holds => exact .typed table type value (holds.of_lookup lookup)
 
 /-- Inserting an object at an address without one keeps the shapes. -/
 theorem ShapesKept.insert_fresh {heap : CertiLean.Runtime.Heap}
@@ -773,6 +959,8 @@ theorem ShapesKept.insert_replace {heap : CertiLean.Runtime.Heap}
           fun _ _ _ payload _ _ _ position field => children payload position field
   | treeAt entries tag value holds =>
       exact .treeAt entries tag value (holds.insert_replace lookup layouts fields)
+  | typed table type value holds =>
+      exact .typed table type value (holds.insert_replace lookup layouts fields)
 
 /-- An object with the same header tag as `object` and, if `object` has a constructor payload, a
 constructor payload with the same field counts, matches every layout `object` matches. -/

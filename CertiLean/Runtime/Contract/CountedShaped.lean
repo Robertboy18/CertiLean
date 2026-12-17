@@ -155,8 +155,232 @@ holds and that the shape of the discriminant implies. The `body` case is
 each arm on the states of the invariant under its witness (`heapInvariant_altShapes`, so
 `tagRuns` is used at the shape contexts of the arms), and the `fieldProjection` case
 `LocatedEntryRelation.projectionLetSimulation` through `LocatedRecursiveWith.letCall` with
-`KeepsLetAssign.withCounts`. It holds for every program and every pair of tables.
+`KeepsLetAssign.withCounts`. The calls refine under `WithCounts 0 good` together with a predicate
+`within` of the caller worlds that every world of the root frame has (`withinEntry`) and that
+later worlds and the assignments of local blocks keep (`withinExisting`, `withinAssign`), such as
+the warm caller worlds of the frame (`RootFrame.WarmWithin`); at the trivial predicate it is
+`countedRecursiveAt`. It holds for every program, every pair of tables and every such predicate.
 -/
+theorem countedRecursiveAtWithin
+    {statics : StaticValues} {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    {callee : GeneratedCallee program runtime} {claims : ObjectShape → Prop} {tails : Bool}
+    (checkedProgramInput : program.input = certified.program)
+    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
+    {R : Source.CallRel (CertiLean.Runtime.model primitives)}
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall (rt := CertiLean.Runtime.model primitives) P
+          primitives.withArrayCalls.call Source.Model.enter Source.Model.leave name arguments
+          state finalState result)
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (keeps : TieKeeps projectionIds good)
+    (keepsIncrement : KeepsIncrementZero good)
+    (keepsStore : KeepsReplaceStore good)
+    (keepsPreserve : KeepsPreserveTarget good)
+    (keepsLet : KeepsLetAssign good)
+    {within : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (refined :
+      CallsRefineAt
+        (fun allocation state memory =>
+          WithCounts 0 good allocation state memory ∧ within allocation state memory)
+        program runtime projectionIds P functions R)
+    (entries :
+      CallsRefineWith
+        (fun name =>
+          EntriesRun
+            (ClightCallRunAt
+              (fun allocation state memory =>
+                WithCounts 0 good allocation state memory ∧ within allocation state memory)
+              program runtime projectionIds) P name)
+        P functions R)
+    (arrays :
+      TableCallsRefineAt Source.Model.ArrayOp.table (WithCounts 0 good) program runtime
+        projectionIds P primitives callee.directContext callee.lowered.function R)
+    (tagRuns :
+      ∀ {shapes : ShapeContext} {ids : GeneratedMain.InlineHeaderClight.Identifiers}
+        {base : Runtime.Interface} {discriminant : FVarId} {claimed : ObjectShape},
+        IsScalarRuntimeLayer.Clight1ObjectTagSlice program ids → claims claimed →
+          ShapeImplies (shapes discriminant) (some claimed) = true →
+            ObjectTagCalleeRuns program base ids projectionIds (HeapInvariant shapes)
+              [WithCounts 0 good] discriminant)
+    {excluded : List Name} {checked : List (Decl .impure)}
+    {code : Code .impure}
+    (ready :
+      CountedShapedReadyAt certified program runtime projectionIds P primitives functions callee
+        statics.pointers cells claims shapes tails
+        (fun leaf => ContractLine.checkCounted excluded checked leaf = true) code)
+    {returnType : Expr}
+    (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    (allocated :
+      ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
+        callee.lowered.function targetLocals)
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (CertiLean.Runtime.model { primitives with call := R })}
+    (placed :
+      statics.PlacedAt callee.directContext program.input reserved rootAllocation rootMemory)
+    (staticReads :
+      ∀ entry ∈ statics.pointers, ∀ {arguments state finalState result},
+        R entry.1 arguments state finalState result →
+          finalState = state ∧ result = statics.value entry.1)
+    {value : Name → SourceValue}
+    (valueTyped : ∀ entry ∈ cells, GeneratedValueType (value entry.1) entry.2.1)
+    (filled :
+      ∀ {name : Name} {type : Expr} {slot cell : Clight.Ident}, (name, type, slot, cell) ∈ cells →
+        ∀ {init : Clight.Ident} {initBlock : Block},
+          (Global.ofProgram program.input).findSymbol init = some initBlock →
+            RootFrame.OnceFilled (some ⟨reserved, rootMemory, returnType⟩) program.input
+              rootAllocation (value name) slot cell init)
+    (onceReads :
+      ∀ entry ∈ cells, ∀ {arguments state finalState result},
+        R entry.1 arguments state finalState result →
+          finalState = state ∧ result = value entry.1)
+    (withinExisting :
+      ∀ ⦃allocation laterAllocation : BlockAllocation⦄
+        ⦃state laterState : CertiLean.Runtime.State⦄ ⦃memory laterMemory : Memory.State⦄,
+        allocation.Extends laterAllocation → memory.PreservesExistingBlocks laterMemory →
+          within allocation state memory → within laterAllocation laterState laterMemory)
+    (withinAssign :
+      ∀ ⦃allocation : BlockAllocation⦄ ⦃state laterState : CertiLean.Runtime.State⦄
+        ⦃memory laterMemory : Memory.State⦄ ⦃composites : CompositeEnvironment⦄
+        ⦃identifier : Clight.Ident⦄ ⦃block : Block⦄ ⦃localType type : Clight.CType⦄
+        ⦃offset : Offset⦄ ⦃bitfield : Bitfield⦄ ⦃value : Value⦄,
+        targetLocals identifier = some (block, localType) →
+          Memory.assignLocation composites type memory block offset bitfield value =
+            some laterMemory →
+          within allocation state memory → within allocation laterState laterMemory)
+    (withinEntry :
+      ∀ ⦃allocation : BlockAllocation⦄ ⦃state : CertiLean.Runtime.State⦄
+        ⦃memory : Memory.State⦄,
+        RootFrame.Premises (some ⟨reserved, rootMemory, returnType⟩) targetLocals
+            rootAllocation →
+          rootAllocation.Extends allocation → rootMemory.PreservesReservedBlocks reserved memory →
+          within allocation state memory)
+    (restarts :
+      tails = true →
+        ∀ (continuation : ClightSemantics.Continuation (clightModel program runtime))
+          argumentArray resultId,
+          SelfTailRestartWith (some ⟨reserved, rootMemory, returnType⟩)
+            { primitives with call := R } projectionIds targetLocals rootAllocation
+            (callee.placement.rebaseContinuation continuation) argumentArray resultId
+            [WithCounts 0 good]
+            (RootFrame.resultRelation (some ⟨reserved, rootMemory, returnType⟩)
+              (ResultRelationAt (WithCounts 0 good) program runtime
+                { primitives with call := R } projectionIds continuation.callContinuation
+                targetLocals rootAllocation))) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some (HeapInvariant shapes))
+      program runtime { primitives with call := R } projectionIds callee.directContext
+      callee.lowered functionContinuation executionContinuation targetLocals rootAllocation
+      sourceJoins sourceResult
+      (RootFrame.resultRelation (some ⟨reserved, rootMemory, returnType⟩)
+        (ResultRelationAt (WithCounts 0 good) program runtime { primitives with call := R }
+          projectionIds executionContinuation.callContinuation targetLocals rootAllocation))
+      code [] none [WithCounts 0 good] := by
+  have directContext_eq :
+      callee.directContext = {
+        resolved.context runtimeBoundary with
+        currentFunction := callee.declaration.name
+        currentParameters := callee.declaration.params
+      } := by
+    rw [callee.context_eq, baseContext_eq]
+  have compatibility :
+      NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context :=
+    programNatLiteralTargetCompatibilityAtDeclaration certified directContext_eq rfl
+  generalize leaf_eq : (fun leaf => ContractLine.checkCounted excluded checked leaf = true) = leaf
+    at ready
+  induction ready generalizing executionContinuation with
+  | body ready line =>
+      subst leaf_eq
+      have counted :=
+        CalleeBodyReadyWith.countedFramedLocatedRecursiveOn checkedProgramInput baseContext_eq
+          closed keeps keepsIncrement keepsStore keepsPreserve (invariant := none)
+          (fun _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial)
+          (within := within)
+          (CallsRefineAt.on (pre := fun _ _ _ => True) refined) arrays ready line
+          (entries.imp fun _ _ _ _ _ _ _ run _ => run)
+          (fun _ _ => trivial) (fun _ _ _ _ _ _ _ _ _ => trivial)
+          (fun dropping => nomatch dropping) returnsReady
+          (staticValue := statics.value) placed staticReads (value := value) valueTyped filled
+          onceReads withinExisting withinAssign withinEntry restarts
+          (functionContinuation := functionContinuation)
+          (executionContinuation := executionContinuation) (sourceJoins := sourceJoins)
+          (sourceResult := sourceResult)
+      intro valid avoids below unreserved _ _ _ _ _ located counts typed _ extension preserved
+        execution
+      exact counted valid avoids below unreserved located counts typed extension preserved
+        execution
+  | @objectTag _ _ _ _ _ _ alternatives _ _ layer discriminantLookup objectType claim shape
+      armsReady armsRecursive =>
+      obtain ⟨includes, ids, slice, identifier, leanObjectType⟩ := layer
+      obtain ⟨base, runtime_eq⟩ : ∃ base, runtime = IsScalarRuntimeLayer.extend base :=
+        ⟨runtime, (IsScalarRuntimeLayer.extend_eq_of_includes includes).symm⟩
+      subst runtime_eq
+      have keepsTag : ∀ premise ∈ [WithCounts 0 good], KeepsPreserveTarget premise := by
+        intro premise member
+        rcases List.mem_singleton.mp member with rfl
+        exact KeepsPreserveTarget.withCounts keepsPreserve 0
+      cases route : caseAlternativesUseSwitch alternatives with
+      | false =>
+          exact
+            LocatedEntryRelation.framedObjectTagIfJoinsRecursive slice identifier leanObjectType
+              compatibility
+              (callee.functionNames.objectTagLocalAbsent allocated
+                (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
+              discriminantLookup objectType
+              (tagRuns slice claim shape) route
+              (by
+                intro alternative member _ _ _ _ lowering
+                rw [lowering.clightJoins_eq_nil (armsReady alternative member).emitJoinPoints_eq]
+                exact
+                  (armsRecursive alternative member (returnsReady := returnsReady.alternative member)
+                      (restarts := restarts) (leaf_eq := leaf_eq)).mono_invariant
+                    fun _ held => heapInvariant_altShapes held.1 held.2)
+              keepsTag
+      | true =>
+          exact
+            LocatedEntryRelation.framedObjectTagSwitchJoinsRecursive slice identifier
+              leanObjectType
+              (callee.functionNames.objectTagLocalAbsent allocated
+                (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
+              discriminantLookup objectType
+              (tagRuns slice claim shape) route
+              (by
+                intro alternative member _ _ _ _ lowering armContinuation armCall
+                rw [lowering.clightJoins_eq_nil (armsReady alternative member).emitJoinPoints_eq]
+                have arm :=
+                  armsRecursive alternative member (executionContinuation := armContinuation)
+                    (returnsReady := returnsReady.alternative member) (restarts := restarts)
+                    (leaf_eq := leaf_eq)
+                rw [armCall] at arm
+                exact arm.mono_invariant fun _ held => heapInvariant_altShapes held.1 held.2)
+              keepsTag
+  | fieldProjection projectionIds_eq certificate composites_eq valueShape objectType shape _
+      nextRecursive =>
+      subst projectionIds_eq
+      exact
+        LocatedRecursiveWith.letCall (primitives := { primitives with call := R })
+          (List.mem_singleton_self _)
+          (fun premise member => by
+            rcases List.mem_singleton.mp member with rfl
+            exact KeepsLetAssign.withCounts keepsLet 0)
+          (heapInvariant_letPreserves_fieldProjection valueShape shape)
+          (fun located _ sourceTyped sourceExecution nextSimulation =>
+            LocatedEntryRelation.projectionLetSimulation certificate composites_eq
+              callee.functionNames compatibility valueShape objectType located sourceTyped
+              sourceExecution
+              fun outcome _ _ valueStep preservation childLocated childTyped nextExecution =>
+                nextSimulation outcome valueStep preservation childLocated childTyped
+                  nextExecution)
+          (nextRecursive (returnsReady := returnsReady.letDecl_next) (restarts := restarts)
+            (leaf_eq := leaf_eq))
+
+/-- `countedRecursiveAtWithin` at the trivial predicate of the caller worlds: the calls of the
+module refine from every caller world under `WithCounts 0 good`. -/
 theorem countedRecursiveAt
     {statics : StaticValues} {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
     {callee : GeneratedCallee program runtime} {claims : ObjectShape → Prop} {tails : Bool}
@@ -246,107 +470,14 @@ theorem countedRecursiveAt
       (RootFrame.resultRelation (some ⟨reserved, rootMemory, returnType⟩)
         (ResultRelationAt (WithCounts 0 good) program runtime { primitives with call := R }
           projectionIds executionContinuation.callContinuation targetLocals rootAllocation))
-      code [] none [WithCounts 0 good] := by
-  have directContext_eq :
-      callee.directContext = {
-        resolved.context runtimeBoundary with
-        currentFunction := callee.declaration.name
-        currentParameters := callee.declaration.params
-      } := by
-    rw [callee.context_eq, baseContext_eq]
-  have compatibility :
-      NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context :=
-    programNatLiteralTargetCompatibilityAtDeclaration certified directContext_eq rfl
-  generalize leaf_eq : (fun leaf => ContractLine.checkCounted excluded checked leaf = true) = leaf
-    at ready
-  induction ready generalizing executionContinuation with
-  | body ready line =>
-      subst leaf_eq
-      have counted :=
-        CalleeBodyReadyWith.countedFramedLocatedRecursiveOn checkedProgramInput baseContext_eq
-          closed keeps keepsIncrement keepsStore keepsPreserve (invariant := none)
-          (fun _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial)
-          (within := fun _ _ _ => True)
-          (CallsRefineAt.on (pre := fun _ _ _ => True) refined).and_true arrays ready line
-          (entries.imp fun _ _ _ _ _ _ _ run _ =>
-            run.imp fun _ ran =>
-              ran.of_good (fun _ _ _ holds => holds.1) fun _ _ _ holds => ⟨holds, trivial⟩)
-          (fun _ _ => trivial) (fun _ _ _ _ _ _ _ _ _ => trivial)
-          (fun dropping => nomatch dropping) returnsReady
-          (staticValue := statics.value) placed staticReads (value := value) valueTyped filled
-          onceReads (by intros; trivial)
-          (by intros; trivial) (by intros; trivial) restarts
-          (functionContinuation := functionContinuation)
-          (executionContinuation := executionContinuation) (sourceJoins := sourceJoins)
-          (sourceResult := sourceResult)
-      intro valid avoids below unreserved _ _ _ _ _ located counts typed _ extension preserved
-        execution
-      exact counted valid avoids below unreserved located counts typed extension preserved
-        execution
-  | @objectTag _ _ _ _ _ _ alternatives _ _ layer discriminantLookup objectType claim shape
-      armsReady armsRecursive =>
-      obtain ⟨includes, ids, slice, identifier, leanObjectType⟩ := layer
-      obtain ⟨base, runtime_eq⟩ : ∃ base, runtime = IsScalarRuntimeLayer.extend base :=
-        ⟨runtime, (IsScalarRuntimeLayer.extend_eq_of_includes includes).symm⟩
-      subst runtime_eq
-      have keepsTag : ∀ premise ∈ [WithCounts 0 good], KeepsPreserveTarget premise := by
-        intro premise member
-        rcases List.mem_singleton.mp member with rfl
-        exact KeepsPreserveTarget.withCounts keepsPreserve 0
-      cases route : caseAlternativesUseSwitch alternatives with
-      | false =>
-          exact
-            LocatedEntryRelation.framedObjectTagIfJoinsRecursive slice identifier leanObjectType
-              compatibility
-              (callee.functionNames.objectTagLocalAbsent allocated
-                (IsScalarRuntimeLayer.tagIds ids) identifier)
-              discriminantLookup objectType
-              (tagRuns slice claim shape) route
-              (by
-                intro alternative member _ _ _ _ lowering
-                rw [lowering.clightJoins_eq_nil (armsReady alternative member).emitJoinPoints_eq]
-                exact
-                  (armsRecursive alternative member (returnsReady := returnsReady.alternative member)
-                      (restarts := restarts) (leaf_eq := leaf_eq)).mono_invariant
-                    fun _ held => heapInvariant_altShapes held.1 held.2)
-              keepsTag
-      | true =>
-          exact
-            LocatedEntryRelation.framedObjectTagSwitchJoinsRecursive slice identifier
-              leanObjectType
-              (callee.functionNames.objectTagLocalAbsent allocated
-                (IsScalarRuntimeLayer.tagIds ids) identifier)
-              discriminantLookup objectType
-              (tagRuns slice claim shape) route
-              (by
-                intro alternative member _ _ _ _ lowering armContinuation armCall
-                rw [lowering.clightJoins_eq_nil (armsReady alternative member).emitJoinPoints_eq]
-                have arm :=
-                  armsRecursive alternative member (executionContinuation := armContinuation)
-                    (returnsReady := returnsReady.alternative member) (restarts := restarts)
-                    (leaf_eq := leaf_eq)
-                rw [armCall] at arm
-                exact arm.mono_invariant fun _ held => heapInvariant_altShapes held.1 held.2)
-              keepsTag
-  | fieldProjection projectionIds_eq certificate composites_eq valueShape objectType shape _
-      nextRecursive =>
-      subst projectionIds_eq
-      exact
-        LocatedRecursiveWith.letCall (primitives := { primitives with call := R })
-          (List.mem_singleton_self _)
-          (fun premise member => by
-            rcases List.mem_singleton.mp member with rfl
-            exact KeepsLetAssign.withCounts keepsLet 0)
-          (heapInvariant_letPreserves_fieldProjection valueShape shape)
-          (fun located _ sourceTyped sourceExecution nextSimulation =>
-            LocatedEntryRelation.projectionLetSimulation certificate composites_eq
-              callee.functionNames compatibility valueShape objectType located sourceTyped
-              sourceExecution
-              fun outcome _ _ valueStep preservation childLocated childTyped nextExecution =>
-                nextSimulation outcome valueStep preservation childLocated childTyped
-                  nextExecution)
-          (nextRecursive (returnsReady := returnsReady.letDecl_next) (restarts := restarts)
-            (leaf_eq := leaf_eq))
+      code [] none [WithCounts 0 good] :=
+  countedRecursiveAtWithin checkedProgramInput baseContext_eq closed keeps keepsIncrement keepsStore
+    keepsPreserve keepsLet (within := fun _ _ _ => True) refined.and_true
+    (entries.imp fun _ _ _ _ _ _ _ run =>
+      run.imp fun _ ran =>
+        ran.of_good (fun _ _ _ holds => holds.1) fun _ _ _ holds => ⟨holds, trivial⟩)
+    arrays tagRuns ready returnsReady allocated placed staticReads valueTyped filled onceReads
+    (by intros; trivial) (by intros; trivial) (by intros; trivial) restarts
 
 end CountedShapedReadyAt
 

@@ -86,17 +86,6 @@ open CertiLean
 open CertiLean.EmitC
 open CertiLean.CompCert.V318.Concrete.Runtime
 
-namespace Target
-
-/--
-The concrete CompCert-memory representation of one generated-main `IO.Result`,
-`GeneratedMain.Representation.Result`.
--/
-abbrev Result :=
-  CertiLean.CompCert.V318.Concrete.Runtime.GeneratedMain.Representation.Result
-
-end Target
-
 /-- The view of a source `IO.Result`: success or failure with a source value as payload. -/
 abbrev SourceView :=
   GeneratedMainRuntimeContract.IOResultView SourceValue
@@ -164,7 +153,7 @@ structure RepresentationCertificate
   viewRelation :
     ViewRelation blocks sourceView targetView
   representation :
-    Target.Result ids targetResult memory targetView
+    GeneratedMain.Representation.Result ids targetResult memory targetView
 
 /-- Well-formed source results carry an object-valued payload. -/
 theorem SourceRepresentation.payload_isObject
@@ -229,7 +218,7 @@ noncomputable def ConstructorStateRelation.representsResult
     (Classical.choose_spec field).1
   have payloadRead :
       Memory.dereference
-        (ProjectionHeaderClight.objectPointerType ids)
+        ids.objectPointerType
         memory (blocks sourceRepresentation.address)
         (Layout.constructorObjectFieldOffset 0) .full targetPayload :=
     (Classical.choose_spec field).2
@@ -251,13 +240,13 @@ noncomputable def ConstructorStateRelation.representsResult
           Layout.packedHeaderOffset] using constructor.tagRead
       · change
           Memory.dereference
-            (ProjectionHeaderClight.objectPointerType ids)
+            ids.objectPointerType
             memory (blocks sourceRepresentation.address)
             (Offset.ofInt 8) .full targetPayload
         exact payloadRead
       · exact
           payloadRelation.canonicalFor_objectPointer payloadObject
-            (ProjectionHeaderClight.objectType ids) Clight.noAttr
+            ids.objectType Clight.noAttr
   | error sourceError =>
       refine ⟨.error targetPayload, .error payloadRelation, ?_⟩
       refine
@@ -275,13 +264,13 @@ noncomputable def ConstructorStateRelation.representsResult
           Layout.packedHeaderOffset] using constructor.tagRead
       · change
           Memory.dereference
-            (ProjectionHeaderClight.objectPointerType ids)
+            ids.objectPointerType
             memory (blocks sourceRepresentation.address)
             (Offset.ofInt 8) .full targetPayload
         exact payloadRead
       · exact
           payloadRelation.canonicalFor_objectPointer payloadObject
-            (ProjectionHeaderClight.objectType ids) Clight.noAttr
+            ids.objectType Clight.noAttr
 
 end CertiLean.CompCert.V318.Concrete.Runtime.IOResult
 
@@ -508,7 +497,7 @@ theorem ConstructorRelation.preserve
     refine ⟨targetValue, valueRelation, ?_⟩
     unfold Memory.dereference at read ⊢
     rw [← preservation.dereferenceLocation relation.validBlock
-      (ProjectionHeaderClight.objectPointerType ids)
+      ids.objectPointerType
       (Layout.constructorObjectFieldOffset index) .full]
     exact read
 

@@ -122,7 +122,7 @@ theorem ofEmission
           "lean_cstr_to_nat" .leanObjectPointer
           (Direct.cstrToNatParameterTypes directContext)
           [.string (toString value) directContext.target.charSignedness] :
-      Direct.EmitResult Direct.SExpr)
+      Except Direct.Error Direct.SExpr)
   cases argumentEmission :
       Direct.integerLiteral directContext value .unsigned with
   | error error =>

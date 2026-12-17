@@ -43,7 +43,7 @@ open CertiLean.EmitC.ScalarBoxing
 
 namespace ScalarBoxingArgumentExecution
 
-export CertiLean.EmitC.ScalarBoxingHeaderClight (ScalarBoxingType)
+open CertiLean.EmitC.Correspondence (ScalarBoxingType)
 
 /-- The seven scalar-boxing rows have pairwise distinct source types. -/
 theorem scalarBoxingType_expr_injective :
@@ -597,7 +597,7 @@ open CertiLean.EmitC.ScalarBoxing
 
 namespace ScalarBoxingOutcome
 
-export CertiLean.EmitC.ScalarBoxingHeaderClight (ScalarBoxingType)
+open CertiLean.EmitC.Correspondence (ScalarBoxingType)
 
 /-- Operational execution selected by one scalar-boxing table row. -/
 inductive HelperExecution
@@ -1119,6 +1119,7 @@ open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.Clight1.ScalarBoxing
+open CertiLean.EmitC.ScalarBoxing (boxClightParameters boxClightResult boxFunctionType)
 open CertiLean.EmitC.Clight1.ScalarBoxingExecution
 open CertiLean.EmitC.Simulation
 
@@ -1134,7 +1135,7 @@ private theorem boxEvaluation_result_isObject
 
 namespace ScalarBoxingCallExecution
 
-export CertiLean.EmitC.ScalarBoxingHeaderClight (ScalarBoxingType)
+open CertiLean.EmitC.Correspondence (ScalarBoxingType)
 
 /--
 One selected scalar-boxing helper has returned to its generated caller. The
@@ -1273,7 +1274,7 @@ structure ScalarBoxingAssignmentExecution
     (base : Runtime.Interface)
     (program : CheckedProgram)
     {runtimeHeader : Program.HeaderBoundary}
-    (type : ScalarBoxingCallExecution.ScalarBoxingType)
+    (type : Correspondence.ScalarBoxingType)
     (header :
       Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate
         LP64ClightContext.context runtimeHeader type)
@@ -1387,7 +1388,7 @@ theorem execute
     {base : Runtime.Interface}
     {program : CheckedProgram}
     {runtimeHeader : Program.HeaderBoundary}
-    {type : ScalarBoxingCallExecution.ScalarBoxingType}
+    {type : Correspondence.ScalarBoxingType}
     {header :
       Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate
         LP64ClightContext.context runtimeHeader type}
@@ -1633,7 +1634,7 @@ def finalFrame
     {base : Runtime.Interface}
     {program : CheckedProgram}
     {runtimeHeader : Program.HeaderBoundary}
-    {type : ScalarBoxingCallExecution.ScalarBoxingType}
+    {type : Correspondence.ScalarBoxingType}
     {header :
       Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate
         LP64ClightContext.context runtimeHeader type}
@@ -1688,7 +1689,7 @@ theorem targetStepsAt
     {base : Runtime.Interface}
     {program : CheckedProgram}
     {runtimeHeader : Program.HeaderBoundary}
-    {type : ScalarBoxingCallExecution.ScalarBoxingType}
+    {type : Correspondence.ScalarBoxingType}
     {header :
       Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate
         LP64ClightContext.context runtimeHeader type}

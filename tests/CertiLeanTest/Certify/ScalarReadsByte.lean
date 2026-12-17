@@ -18,16 +18,32 @@ on a `Bool` parameter whose arms are a `UInt32` field read and a literal.
 The shaped route takes such a body as a candidate with field reads (`Shaped.candidate?` with
 `Candidate.byteParameters`): the witness is `scalarCases` at the `cases` on the parameter
 (`Shaped.scalarWitness`), whose arms are `projection` nodes, and the body is certified at claim
-level 1 (`ScalarShapedCallRefines`, with the premises `ParametersShaped`, `ParametersClaimed`,
-`HeapBelowNext` and `ScalarHeapReady` at the entry, at the shape context that claims nothing) by
+level 1 (`ScalarShapedCallRefines`, with the premises `ParametersShaped`, `ParametersClaimed`
+and `ScalarHeapReady` at the entry, at the shape context that claims nothing) by
 `Closing.Input.scalarShapedCallRefines_of_validateScalarShaped`, one kernel evaluation of
 `BodyModule.validateScalarShaped`. The functions are examples: the validator and its closing
 theorem hold for every body of this shape.
 
 `synthPos` (the shape of the synthetic arm of `Lean.SourceInfo.getPos?`) reads the `Bool` field of
 an object after an object `cases` and returns a constructor of a projected field after its
-nonpersistent increment: the scalar validator has no increment, and the counted validators have no
-scalar field read, so it stays rejected.
+nonpersistent increment. The scalar validator has no increment, so the shaped route takes it as a
+candidate with counted field reads (`Candidate.countedReads`): the witness is `objectTag` at the
+`cases`, `value` at the read and the counted search's `body` below (`Shaped.countedReadsWitness`),
+and the body is certified at claim level 1 (`CountedScalarShapedCallRefines`, with the premises
+`ParametersShaped`, `CountsReady` and `ScalarHeapReady` at the entry) by
+`Closing.Input.countedScalarShapedCallRefines_of_validateCountedScalarShaped`, one kernel
+evaluation of `BodyModule.validateCountedScalarShaped`; the theorem holds for every body of this
+shape. `wrapPos`, the same shape at a borrowed `Info` whose arm calls another function `wrap` of
+the module, is certified on the module route, with `wrap` as a member that the counted validator
+certifies (`CountedScalarShapedModuleCallRefines`, by
+`Closing.Input.countedScalarShapedModuleCallRefines_of_members_linked`, with the same premises).
+`ownedWrapPos`, the same body at an owned `Info`, whose arms decrement it, stays rejected: the
+counted validator under the object `cases` takes no decrement that is not persistent. `bumpPos`,
+whose callee `bump` calls `Nat.add`, and `canonicalBump`, whose arm calls `canonicalOf`, a member
+that reads a field itself, stay rejected. `infoPos` has
+the whole shape of `Lean.SourceInfo.getPos?`: below the read, a `cases` on it and one on the
+`Bool` parameter `canonicalOnly`; the route takes it too, and `infoBumpPos`, whose arm under the
+`cases` on the parameter calls `bump`, stays rejected.
 -/
 
 namespace CertiLeanTest.Certify.ScalarReadsByte
@@ -96,17 +112,105 @@ inductive Info where
   | none
 
 /-- The position of a canonical synthetic `Info`. Its body is a `cases` on the object `info` whose
-arm reads the scalar field `canonical` before its own `cases`: the discriminant is an object, not a
-parameter of scalar type, so this body is outside the route above and stays rejected. -/
+arm reads the scalar field `canonical` before its own `cases`, then increments the projected
+`pos`. -/
 def synthPos (info : Info) : Option Nat :=
   match info with
   | .synthetic (pos := pos) (canonical := true) .. => some pos
   | _ => none
 
-/--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ScalarReadsByte.synthPos (witness cases [hole, value (leaf)], without node checks): let canonical.2 := sproj[2, 0] info.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean synthPos
+example := (synthPos.certified.refines : CountedScalarShapedCallRefines _ _ _ _ _ _ _ _)
+
+/-- A successor that the compiler keeps as a call. -/
+@[noinline] def bump (n : Nat) : Nat := n + 1
+
+/-- The successor of the position of a canonical synthetic `Info`: the shape of `synthPos` whose
+arm calls `bump`. -/
+def bumpPos (info : Info) : Option Nat :=
+  match info with
+  | .synthetic (pos := pos) (canonical := true) .. => some (bump pos)
+  | _ => none
+
+/--
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ScalarReadsByte.bumpPos (witness cases [hole, value (leaf)], without node checks): let canonical.5 := sproj[2, 0] info.4; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+-/
+#guard_msgs (drop warning, all) in
+certilean bumpPos
+
+/-- An optional value that the compiler keeps as a call. -/
+@[noinline] def wrap (n : Nat) : Option Nat := some n
+
+/-- The shape of `bumpPos` whose arm calls `wrap`, at a borrowed `Info`: the body releases
+nothing. -/
+def wrapPos (info : @& Info) : Option Nat :=
+  match info with
+  | .synthetic (pos := pos) (canonical := true) .. => wrap pos
+  | _ => none
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean wrapPos
+example := (wrapPos.certified.refines : CountedScalarShapedModuleCallRefines _ _ _ _ _ _ _ _ _)
+
+/-- `wrapPos` at an owned `Info`: the arms decrement it before the call and before `none`. -/
+def ownedWrapPos (info : Info) : Option Nat :=
+  match info with
+  | .synthetic (pos := pos) (canonical := true) .. => wrap pos
+  | _ => none
+
+/--
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ScalarReadsByte.ownedWrapPos (witness cases [hole, rc (value (leaf))], without node checks): let canonical.4 := sproj[2, 0] info.3; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+-/
+#guard_msgs (drop warning, all) in
+certilean ownedWrapPos
+
+/-- Whether an `Info` is canonical synthetic: a read of the scalar field `canonical`. -/
+@[noinline] def canonicalOf (info : Info) : Bool :=
+  match info with
+  | .synthetic (canonical := canonical) .. => canonical
+  | _ => false
+
+/-- The shape of `bumpPos` whose arm calls `canonicalOf`, which reads a field itself. -/
+def canonicalBump (info : Info) : Option Nat :=
+  match info with
+  | .synthetic (pos := pos) (canonical := true) .. => if canonicalOf info then some pos else none
+  | _ => none
+
+/--
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ScalarReadsByte.canonicalBump (witness cases [hole, value (leaf)], without node checks): let canonical.5 := sproj[2, 0] info.4; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+-/
+#guard_msgs (drop warning, all) in
+certilean canonicalBump
+
+/-- The position of an original `Info`, or of a synthetic one that is canonical or when
+`canonicalOnly` is false (the shape of `Lean.SourceInfo.getPos?`). Its synthetic arm reads the
+scalar field `canonical`, then has a `cases` on it and, below, one on the `Bool` parameter. -/
+def infoPos (info : Info) (canonicalOnly := false) : Option Nat :=
+  match info, canonicalOnly with
+  | .original (pos := pos) .., _
+  | .synthetic (pos := pos) (canonical := true) .., _
+  | .synthetic (pos := pos) .., false => some pos
+  | _, _ => none
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean infoPos
+example := (infoPos.certified.refines : CountedScalarShapedCallRefines _ _ _ _ _ _ _ _)
+
+/-- The shape of `infoPos` whose arm under the `cases` on the `Bool` parameter calls `bump`. -/
+def infoBumpPos (info : Info) (canonicalOnly := false) : Option Nat :=
+  match info, canonicalOnly with
+  | .synthetic (pos := pos) (canonical := true) .., _ => some pos
+  | .synthetic (pos := pos) .., false => some (bump pos)
+  | _, _ => none
+
+/--
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ScalarReadsByte.infoBumpPos (witness cases [hole, value (leaf)], without node checks): let canonical.6 := sproj[2, 0] info.4; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+-/
+#guard_msgs (drop warning, all) in
+certilean infoBumpPos
 
 end CertiLeanTest.Certify.ScalarReadsByte

@@ -41,7 +41,7 @@ components (`Utf8.Expr.bytesIsConstOf`, which is `Lean.Expr.isConstOf` by `Utf8.
 `missingMainConstant` when the environment gives no type for `main`, and with `malformedMainReturnType` when that body
 is not an application. -/
 def mainHasExitCode
-    (environment : Resolve.EmitEnvironment) : RenderResult Bool := do
+    (environment : Resolve.EmitEnvironment) : Except Error Bool := do
   let some type := environment.constantType? `main
     | throw .missingMainConstant
   match type.getForallBody with
@@ -57,7 +57,7 @@ when `mainHasExitCode` fails. -/
 def mainText
     (moduleName : Name)
     (environment : Resolve.EmitEnvironment)
-    (declaration : Decl .impure) : RenderResult String := do
+    (declaration : Decl .impure) : Except Error String := do
   match declaration.value with
   | .code _ =>
       pure ()
@@ -142,7 +142,7 @@ def optionalMainText
     (moduleName : Name)
     (environment : Resolve.EmitEnvironment)
     (declarations : Array (Decl .impure)) :
-    RenderResult String :=
+    Except Error String :=
   match declarations.find? fun declaration =>
       declaration.name == `main with
   | some declaration =>
@@ -157,7 +157,7 @@ def initializationAndMainText
     (moduleName : Name)
     (environment : Resolve.EmitEnvironment)
     (declarations : Array (Decl .impure)) :
-    RenderResult String := do
+    Except Error String := do
   let initializations ←
     moduleInitializationsText
       moduleName environment declarations
@@ -184,9 +184,6 @@ inductive Error where
   | initialization (error : Initialization.Error)
   deriving Repr
 
-/-- The result of an entry-point build step, failing with an `Error`. -/
-abbrev BuildResult (α : Type) := Except Error α
-
 /-- The parameter count of the impure `main` declaration, one or two; with two, `run_main` passes the command-line
 arguments to `_lean_main` as a Lean list. -/
 inductive MainArity where
@@ -196,7 +193,7 @@ inductive MainArity where
 
 /-- The `MainArity` of a parameter count: `one` for 1, `two` for 2, and the error `invalidMainArity` otherwise. -/
 def MainArity.ofParameterCount (arity : Nat) :
-    Initialization.RenderResult MainArity :=
+    Except Initialization.Error MainArity :=
   if arity == 1 then
     .ok .one
   else if arity == 2 then
@@ -496,7 +493,7 @@ def build
     (moduleName : Name)
     (environment : Resolve.EmitEnvironment)
     (declaration : Decl .impure) :
-    BuildResult Program := do
+    Except Error Program := do
   match declaration.value with
   | .code _ =>
       pure ()

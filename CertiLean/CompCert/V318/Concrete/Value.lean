@@ -16,7 +16,8 @@ import CertiLean.CompCert.V318.Clight
 
 The value representation of `clightModel`: the six constructors of `Values.val`,
 fixed-width integers on `BitVec` with the guarded operations of `Cop.v`, raw-bit
-IEEE binary32 and binary64 floats, and the facts linking signed array indices and
+IEEE binary32 and binary64 floats with their operations defined once over the class
+`FloatFormat`, and the facts linking signed array indices and
 modular pointer offsets to their mathematical values.
 -/
 
@@ -270,6 +271,10 @@ namespace FixedWord
 
 variable {Word : Type} {width : Nat} [FixedWord Word width]
 
+/-- CompCert `repr`: the word of the low `width` bits of an integer. -/
+def repr (value : Int) : Word :=
+  ofBits (FixedWidth.repr width value)
+
 def unsigned (value : Word) : Nat :=
   FixedWidth.unsigned (toBits value)
 
@@ -357,18 +362,15 @@ abbrev Word :=
 def ofBits (value : BitVec 32) : Word :=
   UInt32.ofBitVec value
 
-def repr (value : Int) : Word :=
-  ofBits (FixedWidth.repr 32 value)
-
 instance : FixedWord Word 32 where
   toBits := UInt32.toBitVec
   ofBits := Word32.ofBits
 
 def zero : Word :=
-  repr 0
+  ofBits (FixedWidth.repr 32 0)
 
 def one : Word :=
-  repr 1
+  ofBits (FixedWidth.repr 32 1)
 
 /-- CompCert `cast_int_int`. -/
 def cast
@@ -483,18 +485,15 @@ abbrev Word :=
 def ofBits (value : BitVec 64) : Word :=
   UInt64.ofBitVec value
 
-def repr (value : Int) : Word :=
-  ofBits (FixedWidth.repr 64 value)
-
 instance : FixedWord Word 64 where
   toBits := UInt64.toBitVec
   ofBits := Word64.ofBits
 
 def zero : Word :=
-  repr 0
+  ofBits (FixedWidth.repr 64 0)
 
 def one : Word :=
-  repr 1
+  ofBits (FixedWidth.repr 64 1)
 
 /-- CompCert `Int64.loword`. -/
 def lowWord (value : Word) : UInt32 :=
@@ -550,7 +549,8 @@ def floatToIntInRange
         Float.Model.UnpackedFloat.roundToInt sign mantissa exponent
       if lower ≤ result ∧ result ≤ upper then some result else none
 
-/- Exact IEEE binary64 operations with CompCert x86-64 NaN handling. -/
+/- The binary64 format: its masks, default NaN and bit reading; the operations are the
+`FloatFormat` ones below. -/
 namespace Binary64
 
 /-- A binary64 bit pattern: CompCert's `Float.to_bits` gives an `Int64.int`, a `Word64` word. -/
@@ -578,112 +578,16 @@ def defaultNaN : Word :=
 def positiveZero : Word :=
   0
 
-def isNaN (value : Word) : Bool :=
-  decide
-    ((value &&& exponentMask) = exponentMask ∧
-      (value &&& fractionMask) ≠ 0)
-
-def quietNaN (value : Word) : Word :=
-  value ||| quietMask
-
 def model (value : Word) : Float.Model :=
   Float.Model.ofBits value
-
-def neg (value : Word) : Word :=
-  value ^^^ signMask
 
 def abs (value : Word) : Word :=
   value &&& magnitudeMask
 
-def binary
-    (operation : Float.Model → Float.Model → Float.Model)
-    (left right : Word) :
-    Word :=
-  if isNaN left then
-    quietNaN left
-  else if isNaN right then
-    quietNaN right
-  else
-    let result := operation (model left) (model right)
-    if result.isNaN then defaultNaN else result.toBits
-
-def add (left right : Word) : Word :=
-  binary Float.Model.add left right
-
-def sub (left right : Word) : Word :=
-  binary Float.Model.sub left right
-
-def mul (left right : Word) : Word :=
-  binary Float.Model.mul left right
-
-def div (left right : Word) : Word :=
-  binary Float.Model.div left right
-
-def equal (left right : Word) : Bool :=
-  Float.Model.beq (model left) (model right)
-
-def notEqual (left right : Word) : Bool :=
-  !(equal left right)
-
-def less (left right : Word) : Bool :=
-  Float.Model.lt (model left) (model right)
-
-def lessEqual (left right : Word) : Bool :=
-  Float.Model.le (model left) (model right)
-
-def greater (left right : Word) : Bool :=
-  less right left
-
-def greaterEqual (left right : Word) : Bool :=
-  lessEqual right left
-
-/-- C truth conversion: both signed zeros are false and NaNs are true. -/
-def truth (value : Word) : Bool :=
-  notEqual value positiveZero
-
-def ofWord32
-    (signedness : Clight.Signedness)
-    (value : UInt32) :
-    Word :=
-  match signedness with
-  | .signed =>
-      (Float.Model.ofInt (FixedWord.signed value)).toBits
-  | .unsigned =>
-      (Float.Model.ofNat (FixedWord.unsigned value)).toBits
-
-def ofWord64
-    (signedness : Clight.Signedness)
-    (value : UInt64) :
-    Word :=
-  match signedness with
-  | .signed =>
-      (Float.Model.ofInt (FixedWord.signed value)).toBits
-  | .unsigned =>
-      (Float.Model.ofNat (FixedWord.unsigned value)).toBits
-
-def toWord32
-    (signedness : Clight.Signedness)
-    (value : Word) :
-    Option UInt32 :=
-  let bounds :=
-    match signedness with
-    | .signed => (-(2 ^ 31), 2 ^ 31 - 1)
-    | .unsigned => (0, 2 ^ 32 - 1)
-  (floatToIntInRange bounds.1 bounds.2 (model value).unpack).map Word32.repr
-
-def toWord64
-    (signedness : Clight.Signedness)
-    (value : Word) :
-    Option UInt64 :=
-  let bounds :=
-    match signedness with
-    | .signed => (-(2 ^ 63), 2 ^ 63 - 1)
-    | .unsigned => (0, 2 ^ 64 - 1)
-  (floatToIntInRange bounds.1 bounds.2 (model value).unpack).map Word64.repr
-
 end Binary64
 
-/- Exact IEEE binary32 operations with CompCert x86-64 NaN handling. -/
+/- The binary32 format: its masks, default NaN and bit reading; the operations are the
+`FloatFormat` ones below. -/
 namespace Binary32
 
 def signMask : Word32.Word :=
@@ -705,107 +609,187 @@ def defaultNaN : Word32.Word :=
 def positiveZero : Word32.Word :=
   0
 
-def isNaN (value : Word32.Word) : Bool :=
+def model (value : Word32.Word) : Float32.Model :=
+  Float32.Model.ofBits value
+
+end Binary32
+
+/-- The exact model of an IEEE binary format: the operations of Lean's `Float.Model` (binary64)
+and `Float32.Model` (binary32) that CompCert's float semantics reads. -/
+class FloatModel (Model : Type) where
+  isNaN : Model → Bool
+  add : Model → Model → Model
+  sub : Model → Model → Model
+  mul : Model → Model → Model
+  div : Model → Model → Model
+  beq : Model → Model → Bool
+  lt : Model → Model → Bool
+  le : Model → Model → Bool
+  ofInt : Int → Model
+  ofNat : Nat → Model
+  unpack : Model → Float.Model.UnpackedFloat
+
+/-- An IEEE binary format of CompCert's x86-64 floats: its bit patterns `Word`, the exact float
+`model` each pattern reads as, the bits `toBits` of a model, and the masks and the default NaN of
+the format. -/
+class FloatFormat (Word : Type) (Model : outParam Type) [FloatModel Model] where
+  model : Word → Model
+  toBits : Model → Word
+  signMask : Word
+  exponentMask : Word
+  fractionMask : Word
+  quietMask : Word
+  defaultNaN : Word
+  positiveZero : Word
+
+instance binary64Model : FloatModel Float.Model where
+  isNaN := Float.Model.isNaN
+  add := Float.Model.add
+  sub := Float.Model.sub
+  mul := Float.Model.mul
+  div := Float.Model.div
+  beq := Float.Model.beq
+  lt := Float.Model.lt
+  le := Float.Model.le
+  ofInt := Float.Model.ofInt
+  ofNat := Float.Model.ofNat
+  unpack := Float.Model.unpack
+
+instance binary32Model : FloatModel Float32.Model where
+  isNaN := Float32.Model.isNaN
+  add := Float32.Model.add
+  sub := Float32.Model.sub
+  mul := Float32.Model.mul
+  div := Float32.Model.div
+  beq := Float32.Model.beq
+  lt := Float32.Model.lt
+  le := Float32.Model.le
+  ofInt := Float32.Model.ofInt
+  ofNat := Float32.Model.ofNat
+  unpack := Float32.Model.unpack
+
+/-- The binary64 format: CompCert's `float`, read through `Float.Model`. -/
+instance binary64Format : FloatFormat Word64.Word Float.Model where
+  model := Binary64.model
+  toBits := Float.Model.toBits
+  signMask := Binary64.signMask
+  exponentMask := Binary64.exponentMask
+  fractionMask := Binary64.fractionMask
+  quietMask := Binary64.quietMask
+  defaultNaN := Binary64.defaultNaN
+  positiveZero := Binary64.positiveZero
+
+/-- The binary32 format: CompCert's `float32`, read through `Float32.Model`. -/
+instance binary32Format : FloatFormat Word32.Word Float32.Model where
+  model := Binary32.model
+  toBits := Float32.Model.toBits
+  signMask := Binary32.signMask
+  exponentMask := Binary32.exponentMask
+  fractionMask := Binary32.fractionMask
+  quietMask := Binary32.quietMask
+  defaultNaN := Binary32.defaultNaN
+  positiveZero := Binary32.positiveZero
+
+/- Exact IEEE operations of either format with CompCert x86-64 NaN handling. -/
+namespace FloatFormat
+
+variable {Word Model : Type} [FloatModel Model] [FloatFormat Word Model]
+
+section Bits
+
+variable [AndOp Word] [OrOp Word] [XorOp Word] [DecidableEq Word] [OfNat Word 0]
+
+/-- The NaN test on the bits: the exponent field is all ones and the fraction is not zero. -/
+def isNaN (value : Word) : Bool :=
   decide
     ((value &&& exponentMask) = exponentMask ∧
       (value &&& fractionMask) ≠ 0)
 
-def quietNaN (value : Word32.Word) : Word32.Word :=
+/-- The NaN with the quiet bit set. -/
+def quietNaN (value : Word) : Word :=
   value ||| quietMask
 
-def model (value : Word32.Word) : Float32.Model :=
-  Float32.Model.ofBits value
-
-def neg (value : Word32.Word) : Word32.Word :=
+/-- Negation flips the sign bit and keeps a NaN's payload. -/
+def neg (value : Word) : Word :=
   value ^^^ signMask
 
+/-- A binary operation of the model with CompCert's x86-64 NaN rules: the first NaN operand,
+made quiet, or else the model's result, with the default NaN for a NaN result. -/
 def binary
-    (operation : Float32.Model → Float32.Model → Float32.Model)
-    (left right : Word32.Word) :
-    Word32.Word :=
+    (operation : Model → Model → Model)
+    (left right : Word) :
+    Word :=
   if isNaN left then
     quietNaN left
   else if isNaN right then
     quietNaN right
   else
     let result := operation (model left) (model right)
-    if result.isNaN then defaultNaN else result.toBits
+    if FloatModel.isNaN result then defaultNaN else toBits result
 
-def add (left right : Word32.Word) : Word32.Word :=
-  binary Float32.Model.add left right
+def add (left right : Word) : Word :=
+  binary FloatModel.add left right
 
-def sub (left right : Word32.Word) : Word32.Word :=
-  binary Float32.Model.sub left right
+def sub (left right : Word) : Word :=
+  binary FloatModel.sub left right
 
-def mul (left right : Word32.Word) : Word32.Word :=
-  binary Float32.Model.mul left right
+def mul (left right : Word) : Word :=
+  binary FloatModel.mul left right
 
-def div (left right : Word32.Word) : Word32.Word :=
-  binary Float32.Model.div left right
+def div (left right : Word) : Word :=
+  binary FloatModel.div left right
 
-def equal (left right : Word32.Word) : Bool :=
-  Float32.Model.beq (model left) (model right)
+end Bits
 
-def notEqual (left right : Word32.Word) : Bool :=
+def equal (left right : Word) : Bool :=
+  FloatModel.beq (model left) (model right)
+
+def notEqual (left right : Word) : Bool :=
   !(equal left right)
 
-def less (left right : Word32.Word) : Bool :=
-  Float32.Model.lt (model left) (model right)
+def less (left right : Word) : Bool :=
+  FloatModel.lt (model left) (model right)
 
-def lessEqual (left right : Word32.Word) : Bool :=
-  Float32.Model.le (model left) (model right)
+def lessEqual (left right : Word) : Bool :=
+  FloatModel.le (model left) (model right)
 
-def greater (left right : Word32.Word) : Bool :=
+def greater (left right : Word) : Bool :=
   less right left
 
-def greaterEqual (left right : Word32.Word) : Bool :=
+def greaterEqual (left right : Word) : Bool :=
   lessEqual right left
 
 /-- C truth conversion: both signed zeros are false and NaNs are true. -/
-def truth (value : Word32.Word) : Bool :=
+def truth (value : Word) : Bool :=
   notEqual value positiveZero
 
-def ofWord32
+/-- CompCert's conversion of a machine integer of any width, read as signed or unsigned, to
+the nearest float of the format (`Float.of_int`, `of_intu`, `of_long`, `of_longu`, and the
+`Float32` ones). -/
+def ofWord {W : Type} {width : Nat} [FixedWord W width]
     (signedness : Clight.Signedness)
-    (value : UInt32) :
-    Word32.Word :=
+    (value : W) :
+    Word :=
   match signedness with
   | .signed =>
-      (Float32.Model.ofInt (FixedWord.signed value)).toBits
+      toBits (FloatModel.ofInt (FixedWord.signed value) : Model)
   | .unsigned =>
-      (Float32.Model.ofNat (FixedWord.unsigned value)).toBits
+      toBits (FloatModel.ofNat (FixedWord.unsigned value) : Model)
 
-def ofWord64
+/-- CompCert's conversion of a float of the format to a machine integer `W` of any width, signed
+or unsigned (`Float.to_int`, `to_intu`, `to_long`, `to_longu`, and the `Float32` ones): the
+integer part of a finite value, `none` outside the range of `W`. -/
+def toWord (W : Type) {width : Nat} [FixedWord W width]
     (signedness : Clight.Signedness)
-    (value : UInt64) :
-    Word32.Word :=
-  match signedness with
-  | .signed =>
-      (Float32.Model.ofInt (FixedWord.signed value)).toBits
-  | .unsigned =>
-      (Float32.Model.ofNat (FixedWord.unsigned value)).toBits
-
-def toWord32
-    (signedness : Clight.Signedness)
-    (value : Word32.Word) :
-    Option UInt32 :=
+    (value : Word) :
+    Option W :=
   let bounds :=
     match signedness with
-    | .signed => (-(2 ^ 31), 2 ^ 31 - 1)
-    | .unsigned => (0, 2 ^ 32 - 1)
-  (floatToIntInRange bounds.1 bounds.2 (model value).unpack).map Word32.repr
+    | .signed => (-(2 ^ (width - 1)), 2 ^ (width - 1) - 1)
+    | .unsigned => (0, 2 ^ width - 1)
+  (floatToIntInRange bounds.1 bounds.2 (FloatModel.unpack (model value))).map FixedWord.repr
 
-def toWord64
-    (signedness : Clight.Signedness)
-    (value : Word32.Word) :
-    Option UInt64 :=
-  let bounds :=
-    match signedness with
-    | .signed => (-(2 ^ 63), 2 ^ 63 - 1)
-    | .unsigned => (0, 2 ^ 64 - 1)
-  (floatToIntInRange bounds.1 bounds.2 (model value).unpack).map Word64.repr
-
-end Binary32
+end FloatFormat
 
 namespace Binary64
 
@@ -814,7 +798,7 @@ CompCert `Float.of_single` on x86-64. A single-precision NaN payload is shifted
 by 29 bits into the double payload and made quiet.
 -/
 def ofSingle (value : Word32.Word) : Word :=
-  if Binary32.isNaN value then
+  if FloatFormat.isNaN value then
     let sign :=
       UInt64.ofBitVec (value.toBitVec.extractLsb 31 31 |>.zeroExtend 64) <<< 63
     let payload :=
@@ -834,7 +818,7 @@ CompCert `Float.to_single` on x86-64. The double payload is first made quiet,
 then shifted right by 29 bits and made quiet in the single format.
 -/
 def toSingle (value : Word) : Word32.Word :=
-  if isNaN value then
+  if FloatFormat.isNaN value then
     let sign :=
       UInt32.ofBitVec (value.toBitVec.extractLsb 63 63 |>.zeroExtend 32) <<< 31
     let payload :=
@@ -967,13 +951,13 @@ theorem Word32.toLong_signed_ofNat
     BitVec.setWidth_ofNat_of_le_of_lt
       (by omega) fits32
 
-/-- `Word64.repr` and the concrete pointer-offset constructor coincide. -/
+/-- `FixedWord.repr` at 64 bits and the concrete pointer-offset constructor coincide. -/
 theorem Word64.repr_eq_offsetOfInt
     (value : Int) :
-    Word64.repr value = Offset.ofInt value := by
+    (FixedWord.repr value : Word64.Word) = Offset.ofInt value := by
   apply UInt64.toBitVec_inj.mp
   apply BitVec.eq_of_toNat_eq
-  simp [Word64.repr, Word64.ofBits, FixedWidth.repr,
+  simp [FixedWord.repr, Word64.ofBits, FixedWidth.repr,
     Offset.ofInt]
   apply (Nat.mod_eq_of_lt ?_).symm
   apply (Int.toNat_lt _).mpr
@@ -1001,7 +985,7 @@ theorem Word64.mul_repr_signedIndex
     (size : Int)
     {index : Nat}
     (fits : index < 2 ^ 31) :
-    FixedWord.mul (Word64.repr size)
+    FixedWord.mul (FixedWord.repr size : Word64.Word)
         (Word32.toLong .signed (UInt32.ofNat index)) =
       Offset.ofInt (size * Int.ofNat index) := by
   rw [Word32.toLong_signed_ofNat fits]
@@ -1022,7 +1006,7 @@ the natural-number index before conversion to the modular pointer offset.
 theorem Word64.mul_repr_nat
     (size : Int)
     (index : Nat) :
-    FixedWord.mul (Word64.repr size) (UInt64.ofNat index) =
+    FixedWord.mul (FixedWord.repr size : Word64.Word) (UInt64.ofNat index) =
       Offset.ofInt (size * Int.ofNat index) := by
   rw [Word64.repr_eq_offsetOfInt]
   change

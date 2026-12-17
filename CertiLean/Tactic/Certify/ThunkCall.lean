@@ -30,22 +30,23 @@ open CertiLean.Tactic.Certify.ArrayCall
 /-- **The external call step of `Thunk.get` under the counts.** At every runtime that includes
 the contract of `lean_thunk_get_own`, the source read of the value `result` of a forced thunk
 object at `a` with its increment by one, satisfying `resultTyped`, has an
-`ExternalCallRunAt (CountedTie True strings)` of `lean_thunk_get_own` on the thunk when `strings`
-holds (the thunk tie gives the word at offset 8 related to `result`): a tagged value keeps the
-memory and the state; for a heap value the counts give its count word and its write, which keeps
-the relation, the tie of the array route at the live count of a valid state, the counts and every
-reserved block, in the same world. -/
+`ExternalCallRunAt (GatedCountedTie True strings thunks)` of `lean_thunk_get_own` on the thunk when
+`strings` and `thunks` hold (the thunk tie gives the word at offset 8 related to `result`): a
+tagged value keeps the memory and the state; for a heap value the counts give its count word and
+its write, which keeps the relation, the tie of the array route at the live count of a valid
+state, the counts and every reserved block, in the same world. -/
 theorem thunkGetExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {strings : Prop} {ghost : MpzGhost}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {strings thunks : Prop}
+    {ghost : MpzGhost}
     (includes : ContractLayer.IncludesOf [Contract.thunkGetEntry] runtime ghost)
-    (thunks : strings) {parameterTypes : List Clight.CType}
+    (stringed : strings) (thunked : thunks) {parameterTypes : List Clight.CType}
     {resultTyped : CertiLean.Runtime.Value → Prop}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value} {a} {o}
     {closure : Option CertiLean.Runtime.Value} (found : state.heap a = some o)
     (payload : o.payload = .thunk (some result) closure)
     (increment : CertiLean.Runtime.Increment result 1 true false state finalState)
     (typed : resultTyped result) :
-    ExternalCallRunAt (CountedTie True strings) program runtime projectionIds
+    ExternalCallRunAt (GatedCountedTie True strings thunks) program runtime projectionIds
       Contract.thunkGetEntry.external parameterTypes resultTyped [.heap a] state finalState
       result := by
   intro reserved allocation memory argumentValues relation tie _reservedValid related _casted
@@ -54,7 +55,8 @@ theorem thunkGetExternal_callRunAt {program : CheckedProgram} {runtime : Runtime
     cases related with
     | cons head rest => cases rest; exact ⟨_, rfl, head⟩
   obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
-  obtain ⟨word, loaded, wordRelated⟩ := (tie.1.2 thunks).2 a o result closure found payload
+  obtain ⟨word, loaded, wordRelated⟩ :=
+    (tie.1.2 stringed).2 thunked a o result closure found payload
   have counts := tie.2 trivial
   have small : (1 : USize) ≤ CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX := by
     rw [USize.le_iff_toNat_le, CertiLean.Runtime.RcModel.toNat_LEAN_RC_INC_MAX]
@@ -68,9 +70,9 @@ theorem thunkGetExternal_callRunAt {program : CheckedProgram} {runtime : Runtime
         BlockAllocation.Extends.refl allocation, Memory.State.PreservesReservedBlocks.refl _ _,
         relation, tie, wordRelated, typed⟩
   | @heap object b _ _ _ lookup =>
-      obtain ⟨⟨rc, count, -⟩, -, writable⟩ := counts b object lookup
+      obtain ⟨⟨rc, count, encodes⟩, -, writable⟩ := counts b object lookup
       obtain ⟨finalMemory, effect⟩ :=
-        RefCountRuntimeLayer.exists_incrementMemory (n := 1) count writable
+        RefCountRuntimeLayer.exists_incrementMemory_of_encodes (n := 1) count encodes writable
       have pointed := (EmbeddedValueRelation.heap_iff.mp wordRelated).2
       have target : IncrementTarget allocation (.heap b) 1 memory finalMemory := effect
       have one : (1 : USize).toNat = 1 := by simp

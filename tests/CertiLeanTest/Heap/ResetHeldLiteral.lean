@@ -24,10 +24,11 @@ block is the constructor `CoveredJoinsReadyWith.resetReuseHeld`.
 
 `verdict` (of `CertiLeanTest.Heap.ResetNestedCheck`, one kernel evaluation of
 `checkCoveredJoinsOn` at `resetCalls = true`) takes `close` with budget 1 (the increment of the
-slow arm) and not with budget 0. certify takes `close` by the covered route with reset blocks:
-`f.certified.refines` is `CoveredJoinsEntryRefines` in the module of `close`, from
-`Closing.Input.coveredJoinsMembersRefines`, which holds for every program; `close` is one example
-of it.
+slow arm) and not with budget 0. Since `close` stores a scalar field, certify takes it by the
+scalar joins route at that budget: `f.certified.refines` is `CoveredScalarJoinsEntryRefines` in the
+module of `close`, the claim of the covered route with reset blocks plus the scalar fields of the
+heap in the world of the boundary; it holds for every program the route takes, and `close` is one
+example of it.
 -/
 
 open Lean Lean.Compiler.LCNF
@@ -63,9 +64,9 @@ example : verdict (recording_of% close) [some sessionLayouts] [none] 0 = false :
 #guard_msgs (drop warning, all) in
 certilean close
 
-/-- `refines` of `close` is the claim of the covered route with reset blocks in the module of
-`close`, at budget 1 and the layouts of `Session` at `s`. -/
-example : CoveredJoinsEntryRefines
+/-- `refines` of `close` is the claim of the scalar joins route in the module of `close`, at budget
+1 and the layouts of `Session` at `s`. -/
+example : CoveredScalarJoinsEntryRefines
     (close.certified.input.headerProgram close.certified.inline_closure)
     (close.certified.input.headerRuntime close.certified.inline_closure)
     CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection

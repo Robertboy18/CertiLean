@@ -1008,15 +1008,11 @@ theorem onceReadLet_entryPremise
         (by
           simpa [ToClight.localExpr, destination.generatedLocal.kind, Clight.Expr.typeOf,
             clightModel] using assignResult)
-    let resources :=
-      RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement child.simulation
+    exact
+      ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
         (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
-        (emitBasicBlock_let_singleton notTail emission child.simulation.emission) lowering
-        run (by simp) (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-    exact ⟨{
-      simulation := resources.toSimulation
-      derivation := .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+        (emitBasicBlock_let_singleton notTail emission child.simulation.emission) lowering run
+        (by simp)⟩
 
 /--
 A once read `let x := c` (`fap c #[]`, `c` not the current function) at an IR type whose

@@ -35,7 +35,7 @@ namespace CertiLeanTest.Body.RowCallTests
 
 /-- The table of the one row of `leaf`. -/
 noncomputable abbrev leafTable : List EndToEnd.CalleeRow :=
-  [⟨leafDeclaration, leafCode, leafLowered.function⟩]
+  [⟨leafDeclaration, EndToEnd.boxSomeCode boxLet, leafLowered.function⟩]
 
 /-- The primitives of the source model with the typed calls of the table of `leaf`. -/
 noncomputable abbrev rowPrimitives : CertiLean.Runtime.Primitives :=

@@ -74,8 +74,8 @@ without its ground statics and once cells, sound at `CountedShapedReadyOn`
 (`BodyModule.validateCountedShapedOnWith_sound`). `BodyModule.validateCountedShapedWith` is that
 validator at `checkObjectCases`, sound at the constructor claims
 (`BodyModule.validateCountedShapedWith_sound`), `CountedShapedReadyAt.imp` weakens the leaf
-predicate, and `BodyModule.validateCountedShaped` is the validator at `tails = false` with no leaf
-check.
+predicate, and `BodyModule.validateCountedShaped` is the validator at `tails = false` with the
+leaf check `setsGuarded true [] []`.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -290,9 +290,9 @@ abbrev CountedShapedReadyWith
 
 /--
 `CountedShapedReady certified program runtime projectionIds P primitives functions callee shapes
-code` is `CountedShapedReadyWith … shapes false (fun _ => True) code`: the counted bodies with
-object `cases` and
-no self tail call, whose `body` arms are certified by `CalleeBodyReadyAt … true []`.
+code` is `CountedShapedReadyWith … shapes false (fun c => setsGuarded true [] [] c = true) code`: the
+counted bodies with object `cases` and no self tail call, whose `body` arms are certified by
+`CalleeBodyReadyAt … true []` and pass the setter check.
 -/
 abbrev CountedShapedReady
     {moduleName : Name}
@@ -315,7 +315,7 @@ abbrev CountedShapedReady
     (shapes : ShapeContext) :
     Code .impure → Prop :=
   CountedShapedReadyWith certified program runtime projectionIds P primitives functions callee
-    shapes false (fun _ => True)
+    shapes false (fun c => Runtime.setsGuarded true [] [] c = true)
 
 /--
 `CountedShapedCallRefines program runtime projectionIds primitives shapes function declaration
@@ -424,7 +424,9 @@ function and execution continuation, entry locals allocated by the function entr
 (`onceReads`), the table `statics` is placed at the root frame (`placed`) and every call of the
 name of one of its entries under `R` leaves the state unchanged and returns its value
 (`staticReads`), and, if `tails = true`, every self tail call restarts at `_start` at every
-continuation under `CountsReady 0` at the call (`restarts`, `SelfTailRestartWith`). The `body`
+continuation under `CountsReady 0` at the call (`restarts`, `SelfTailRestartWith`), the
+primitives under `R` keep counted objects counted (`keeps`) and every body of which `leaf` holds
+passes the setter check (`guarded`). The `body`
 case is `CalleeBodyReadyWith.countedReturnRecursiveAbove` at these tables; the `objectTag` case is
 `LocatedEntryRelation.framedObjectTagIfJoinsRecursive` or `framedObjectTagSwitchRecursive`; the
 `fieldProjection` case is `LocatedEntryRelation.projectionLetSimulation` through
@@ -448,6 +450,8 @@ theorem countedRecursive
       CountedShapedReadyAt certified program runtime projectionIds P primitives functions callee
         statics.pointers cells (fun claimed => ∃ layouts, claimed = .constructor layouts) shapes
         tails leaf code)
+    (keeps : ({ primitives with call := R } : Runtime.Primitives).KeepsCounted)
+    (guarded : ∀ code, leaf code → Runtime.setsGuarded true [] [] code = true)
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
     {functionContinuation executionContinuation :
@@ -510,12 +514,13 @@ theorem countedRecursive
       NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context :=
     programNatLiteralTargetCompatibilityAtDeclaration certified directContext_eq rfl
   induction ready generalizing executionContinuation with
-  | body ready _ =>
+  | body ready lined =>
       have counted :=
-        CalleeBodyReadyWith.countedReturnRecursiveAbove (above := fun _ _ _ => True)
+        CalleeBodyReadyWith.countedReturnRecursiveAbove (above := fun _ _ _ => True) (calls := true)
           checkedProgramInput baseContext_eq closed refined.above (fun _ _ => entries.above)
           (by decide)
-          (Nat.le_refl 0) (fun _ => rfl) ready returnsReady valueTyped filled onceReads placed
+          (Nat.le_refl 0) (fun _ => rfl) ready (fun _ => keeps) (fun _ => guarded _ lined)
+          returnsReady valueTyped filled onceReads placed
           staticReads (fun _ _ => trivial) restarts
           (functionContinuation := functionContinuation)
           (executionContinuation := executionContinuation) (targetLocals := targetLocals)
@@ -542,14 +547,15 @@ theorem countedRecursive
             LocatedEntryRelation.framedObjectTagIfJoinsRecursive slice identifier leanObjectType
               compatibility
               (callee.functionNames.objectTagLocalAbsent allocated
-                (IsScalarRuntimeLayer.tagIds ids) identifier)
+                (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
               discriminantLookup objectType
               (.of_shape slice (HeapInvariant.discriminantShape shape)) route
               (by
                 intro alternative member _ _ _ _ lowering
                 rw [lowering.clightJoins_eq_nil (armsReady alternative member).emitJoinPoints_eq]
                 exact
-                  (armsRecursive alternative member (returnsReady := returnsReady.alternative member)
+                  (armsRecursive alternative member (guarded := guarded)
+                      (returnsReady := returnsReady.alternative member)
                       (restarts := restarts)).mono_invariant
                     fun _ held => heapInvariant_altShapes held.1 held.2)
               keeps
@@ -558,7 +564,7 @@ theorem countedRecursive
             LocatedEntryRelation.framedObjectTagSwitchJoinsRecursive slice identifier
               leanObjectType
               (callee.functionNames.objectTagLocalAbsent allocated
-                (IsScalarRuntimeLayer.tagIds ids) identifier)
+                (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
               discriminantLookup objectType
               (.of_shape slice (HeapInvariant.discriminantShape shape)) route
               (by
@@ -566,7 +572,8 @@ theorem countedRecursive
                 rw [lowering.clightJoins_eq_nil (armsReady alternative member).emitJoinPoints_eq]
                 have arm :=
                   armsRecursive alternative member (executionContinuation := armContinuation)
-                    (returnsReady := returnsReady.alternative member) (restarts := restarts)
+                    (guarded := guarded) (returnsReady := returnsReady.alternative member)
+                    (restarts := restarts)
                 rw [armCall] at arm
                 exact arm.mono_invariant fun _ held => heapInvariant_altShapes held.1 held.2)
               keeps
@@ -587,7 +594,8 @@ theorem countedRecursive
               fun outcome _ _ valueStep preservation childLocated childTyped nextExecution =>
                 nextSimulation outcome valueStep preservation childLocated childTyped
                   nextExecution)
-          (nextRecursive (returnsReady := returnsReady.letDecl_next) (restarts := restarts))
+          (nextRecursive (guarded := guarded) (returnsReady := returnsReady.letDecl_next)
+            (restarts := restarts))
 
 
 end CountedShapedReadyAt
@@ -599,8 +607,9 @@ namespace CountedShapedReadyWith
 invariant**: `CountedShapedReadyAt.countedRecursive` with no ground static and no once cell, for
 every body certified by `CountedShapedReadyWith` at the shapes `shapes`, every call relation `R`
 contained in the closed calls of `P` whose typed calls are counted runs at headroom `0`, from every
-located entry with `CountsReady 0`, when, if `tails = true`, every self tail call restarts at
-`_start` (`restarts`).
+located entry with `CountsReady 0`, when the primitives under `R` keep counted objects counted
+(`keeps`), every body of which `leaf` holds passes the setter check (`guarded`) and, if
+`tails = true`, every self tail call restarts at `_start` (`restarts`).
 -/
 theorem countedRecursive
     {callee : GeneratedCallee program runtime} {tails : Bool} {leaf : Code .impure → Prop}
@@ -617,6 +626,8 @@ theorem countedRecursive
     (ready :
       CountedShapedReadyWith certified program runtime projectionIds P primitives functions callee
         shapes tails leaf code)
+    (keeps : ({ primitives with call := R } : Runtime.Primitives).KeepsCounted)
+    (guarded : ∀ code, leaf code → Runtime.setsGuarded true [] [] code = true)
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
     {functionContinuation executionContinuation :
@@ -651,7 +662,8 @@ theorem countedRecursive
           executionContinuation.callContinuation targetLocals rootAllocation 0))
       code (entryPremises := [CountsReady 0]) :=
   CountedShapedReadyAt.countedRecursive checkedProgramInput baseContext_eq refined entries closed
-    (statics := ⟨[], fun _ => .tagged 0⟩) ready returnsReady allocated (value := fun _ => .tagged 0)
+    (statics := ⟨[], fun _ => .tagged 0⟩) ready keeps guarded returnsReady allocated
+    (value := fun _ => .tagged 0)
     (fun _ member => nomatch member) (fun member => nomatch member)
     (fun _ member => nomatch member) (fun _ member => nomatch member)
     (fun _ member => nomatch member) restarts
@@ -663,7 +675,8 @@ namespace CountedShapedReady
 /--
 **The counted simulation of a certified body with object `cases` and no self tail call, on the
 states of the heap-shape invariant**: `CountedShapedReadyWith.countedRecursive` at
-`tails = false`, where no self tail call restarts.
+`tails = false`, where no self tail call restarts, when the primitives under `R` keep counted
+objects counted (`keeps`).
 -/
 theorem countedRecursive
     {callee : GeneratedCallee program runtime}
@@ -680,6 +693,7 @@ theorem countedRecursive
     (ready :
       CountedShapedReady certified program runtime projectionIds P primitives functions callee
         shapes code)
+    (keeps : ({ primitives with call := R } : Runtime.Primitives).KeepsCounted)
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
     {functionContinuation executionContinuation :
@@ -703,13 +717,15 @@ theorem countedRecursive
           executionContinuation.callContinuation targetLocals rootAllocation 0))
       code (entryPremises := [CountsReady 0]) :=
   CountedShapedReadyWith.countedRecursive checkedProgramInput baseContext_eq refined entries closed
-    ready returnsReady allocated (fun allowed => absurd allowed Bool.false_ne_true)
+    ready keeps (fun _ guarded => guarded) returnsReady allocated
+    (fun allowed => absurd allowed Bool.false_ne_true)
 
 /--
 **The claim of a call-free body with object `cases` and increments (claim level 1).** A body of the
 generated function `callee` certified by `CountedShapedReady` for the module `[callee.declaration]`
-over `primitives` with the partial applications at its arity and the empty call table (`ready`)
-refines in the model of its closed calls from every caller memory with the counts:
+over `primitives` with the partial applications at its arity and the empty call table (`ready`),
+whose primitives keep counted objects counted (`keeps`), refines in the model of its closed calls
+from every caller memory with the counts:
 `CountedShapedCallRefines` of `callee.lowered.function`. The simulation is `countedRecursive` at the
 call relation of the closed-call model, which the closed calls of the module bound because it is
 that relation, and whose typed calls are counted runs because no name maps to a Clight function
@@ -724,7 +740,8 @@ theorem countedShapedCallRefines
     (ready :
       CountedShapedReady certified program runtime projectionIds [callee.declaration]
         (primitives.withPartialApply (GlobalInfo.ofDecls [callee.declaration])) (fun _ => none)
-        callee shapes callee.code) :
+        callee shapes callee.code)
+    (keeps : (primitives.withPartialApply (GlobalInfo.ofDecls [callee.declaration])).KeepsCounted) :
     CountedShapedCallRefines program runtime projectionIds primitives shapes
       callee.lowered.function callee.declaration callee.code := by
   intro arguments state entryState bodyState result typedArguments shaped bound execution
@@ -740,7 +757,8 @@ theorem countedShapedCallRefines
     ready.countedRecursive checkedProgramInput baseContext_eq
       (R := (primitives.closeCalls [callee.declaration]).call) CountedCallsRefine.of_none
       (fun _ _ _ _ _ _ _ mapped => nomatch mapped) (fun _ _ _ _ _ call => call)
-        callee.returnTypesReady allocated valid avoids frontier
+        (keeps.closedCall fun _ _ _ _ _ call => call) callee.returnTypesReady allocated valid avoids
+        frontier
       unreserved located counts typed holds extension preserved run
 
 end CountedShapedReady
@@ -890,13 +908,14 @@ def BodyModule.validateCountedShapedArmsWith (tails : Bool) (leaf : Code .impure
 
 /-- `module.validateCountedShaped profile layer shapes P callee witness code`: the validator of
 counted bodies with object `cases` and no self tail call,
-`BodyModule.validateCountedShapedWith false` with no leaf check. -/
+`BodyModule.validateCountedShapedWith false` with the leaf check `setsGuarded true [] []`. -/
 def BodyModule.validateCountedShaped
     (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
     (module : BodyModule program functions) (layer : Option (ObjectTagLayer program runtime))
     (shapes : ShapeContext) (P : List (Decl .impure)) (callee : GeneratedCallee program runtime) :
     ShapedWitness → Code .impure → Bool :=
-  module.validateCountedShapedWith false (fun _ => true) profile layer shapes P callee
+  module.validateCountedShapedWith false (fun c => Runtime.setsGuarded true [] [] c) profile layer
+    shapes P callee
 
 end
 
@@ -1147,8 +1166,8 @@ theorem BodyModule.validateCountedShapedArmsWith_sound {tails : Bool} {leaf : Co
 /-- **The soundness of the validator of counted bodies with object `cases`.** For every profile,
 call table, object-tag layer, shape context, module `P`, generated callee `callee` and body
 `code`, a witness that passes `BodyModule.validateCountedShaped` certifies `code`
-(`CountedShapedReady`): `BodyModule.validateCountedShapedWith_sound` at `tails = false`, with
-the leaf predicate weakened to `True` (`CountedShapedReadyAt.imp`). -/
+(`CountedShapedReady`): `BodyModule.validateCountedShapedWith_sound` at `tails = false` and the
+leaf check `setsGuarded true [] []`. -/
 theorem BodyModule.validateCountedShaped_sound
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
     {module : BodyModule program functions} {layer : Option (ObjectTagLayer program runtime)} :
@@ -1156,7 +1175,7 @@ theorem BodyModule.validateCountedShaped_sound
       module.validateCountedShaped profile layer shapes P callee witness code = true →
       CountedShapedReady certified program runtime projectionIds P primitives functions callee
         shapes code := fun witness code checked =>
-  (BodyModule.validateCountedShapedWith_sound witness code checked).imp fun _ _ => trivial
+  BodyModule.validateCountedShapedWith_sound witness code checked
 
 end
 

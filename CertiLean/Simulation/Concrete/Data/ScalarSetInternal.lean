@@ -97,7 +97,8 @@ entry, for any result relation, extends to one of the `sset` from the original e
 `environment`, `emittedProgram`, `composites_eq`, `setters`, `integer`, `littleEndian`,
 `offsetFit` and `aligned` are as in `scalarSetInternalRecursive`.
 
-Both located entries are anchored at the same lexical root `root`, which is arbitrary.
+Both located entries are anchored at the same lexical root `root` and the same Clight tail
+`clightTail`, both arbitrary.
 -/
 theorem exists_scalarSetInternalStep
     {moduleName : Name}
@@ -157,12 +158,13 @@ theorem exists_scalarSetInternalStep
     {sourceState laterState : Runtime.State}
     {sourceObject sourceValue : Runtime.Value}
     {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
     (located :
       LocatedEntryRelation program runtime projectionIds
         directContext lowered.function lowered.stringTable
         functionContinuation loweringState targetLocals targetTemps allocation
         targetMemory sourceJoins sourceState
-        (.sset objectId wordIndex offset valueId type next) [] root)
+        (.sset objectId wordIndex offset valueId type next) clightTail root)
     (writable : ScalarAreaWritable allocation sourceState targetMemory objectId)
     (sourceTyped : SourceStateTyped directContext sourceState)
     (objectRead :
@@ -177,7 +179,7 @@ theorem exists_scalarSetInternalStep
         LocatedEntryRelation program runtime projectionIds
           directContext lowered.function lowered.stringTable
           functionContinuation loweringState targetLocals targetTemps laterAllocation
-          laterMemory sourceJoins laterState next [] root ∧
+          laterMemory sourceJoins laterState next clightTail root ∧
         (EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap
             targetMemory →
           EmbeddedConstructorScalarHeapRelation laterAllocation.embedding laterState.heap
@@ -200,7 +202,7 @@ theorem exists_scalarSetInternalStep
               directContext LP64ClightContext.context loweringState
               (Clight1FunctionEntry program runtime) lowered.function
               executionContinuation targetLocals targetTemps laterMemory
-              sourceJoins laterState next sourceResult [] →
+              sourceJoins laterState next sourceResult clightTail →
             Nonempty
               (RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
                 directContext LP64ClightContext.context loweringState
@@ -208,7 +210,7 @@ theorem exists_scalarSetInternalStep
                 executionContinuation targetLocals targetTemps targetMemory
                 sourceJoins sourceState
                 (.sset objectId wordIndex offset valueId type next)
-                sourceResult []) := by
+                sourceResult clightTail) := by
   have littleStep :
       CertiLean.Runtime.ScalarSet .little sourceObject wordIndex offset
         sourceValue type sourceState laterState := by
@@ -385,8 +387,7 @@ theorem exists_scalarSetInternalStep
   have argumentEvaluation :
       ClightSemantics.EvalExprList (clightModel program runtime) targetLocals
         targetTemps targetMemory lowering.clightArguments
-        [ProjectionHeaderClight.objectPointerType
-            ConstructorSetter.identifiers.projection,
+        [ConstructorSetter.identifiers.projection.objectPointerType,
           ProjectionHeaderClight.uint32Type,
           ScalarSetHeaderClight.clightValueType supported]
         [.pointer (allocation.embedding address) Offset.zero,
@@ -482,25 +483,16 @@ theorem exists_scalarSetInternalStep
   have statementSteps :=
     callSteps
       (.sequence
-        (Clight.Statement.sourceSeq (child.simulation.clightStatements ++ []))
+        (Clight.Statement.sourceSeq (child.simulation.clightStatements ++ clightTail))
         executionContinuation)
   rw [← scalarSetFunctionType_lp64] at statementSteps
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
-      (.scalarSet objectRead valueRead setStep child.simulation.sourceExecution)
-      blockCall
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
+      (.scalarSet objectRead valueRead setStep child.simulation.sourceExecution) blockCall
       (SemanticBridge.lower_void_call LP64ClightContext.context loweringState
         loweringState loweringState _ _ _ _ lowering.lowerFunction
         lowering.lowerArguments)
-      statementSteps
-      (by intro equality; cases equality)
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation := .successor child.derivation .scalarSet resources
-    }⟩
+      statementSteps (by intro equality; cases equality)⟩
 
 /--
 `sset objectId[wordIndex, offset] : type := valueId; next` extends a writable recursive simulation
@@ -622,7 +614,8 @@ entry, for any result relation, extends to one of the `uset` from the original e
 `environment`, `emittedProgram`, `composites_eq`, `setters` and `indexFit` are as in
 `usizeSetInternalRecursive`.
 
-Both located entries are anchored at the same lexical root `root`, which is arbitrary.
+Both located entries are anchored at the same lexical root `root` and the same Clight tail
+`clightTail`, both arbitrary.
 -/
 theorem exists_usizeSetInternalStep
     {moduleName : Name}
@@ -672,12 +665,13 @@ theorem exists_usizeSetInternalStep
     {sourceState laterState : Runtime.State}
     {sourceObject sourceValue : Runtime.Value}
     {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
     (located :
       LocatedEntryRelation program runtime projectionIds
         directContext lowered.function lowered.stringTable
         functionContinuation loweringState targetLocals targetTemps allocation
         targetMemory sourceJoins sourceState
-        (.uset objectId index valueId next) [] root)
+        (.uset objectId index valueId next) clightTail root)
     (writable : ScalarAreaWritable allocation sourceState targetMemory objectId)
     (sourceTyped : SourceStateTyped directContext sourceState)
     (objectRead :
@@ -692,7 +686,7 @@ theorem exists_usizeSetInternalStep
         LocatedEntryRelation program runtime projectionIds
           directContext lowered.function lowered.stringTable
           functionContinuation loweringState targetLocals targetTemps laterAllocation
-          laterMemory sourceJoins laterState next [] root ∧
+          laterMemory sourceJoins laterState next clightTail root ∧
         (EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap
             targetMemory →
           EmbeddedConstructorScalarHeapRelation laterAllocation.embedding laterState.heap
@@ -715,14 +709,14 @@ theorem exists_usizeSetInternalStep
               directContext LP64ClightContext.context loweringState
               (Clight1FunctionEntry program runtime) lowered.function
               executionContinuation targetLocals targetTemps laterMemory
-              sourceJoins laterState next sourceResult [] →
+              sourceJoins laterState next sourceResult clightTail →
             Nonempty
               (RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
                 directContext LP64ClightContext.context loweringState
                 (Clight1FunctionEntry program runtime) lowered.function
                 executionContinuation targetLocals targetTemps targetMemory
                 sourceJoins sourceState (.uset objectId index valueId next)
-                sourceResult []) := by
+                sourceResult clightTail) := by
   have runtimeStep :
       CertiLean.Runtime.USizeSet sourceObject index sourceValue sourceState
         laterState :=
@@ -879,8 +873,7 @@ theorem exists_usizeSetInternalStep
   have argumentEvaluation :
       ClightSemantics.EvalExprList (clightModel program runtime) targetLocals
         targetTemps targetMemory lowering.clightArguments
-        [ProjectionHeaderClight.objectPointerType
-            ConstructorSetter.identifiers.projection,
+        [ConstructorSetter.identifiers.projection.objectPointerType,
           ProjectionHeaderClight.uint32Type,
           ProjectionHeaderClight.uint64Type]
         [.pointer (allocation.embedding address) Offset.zero,
@@ -976,25 +969,16 @@ theorem exists_usizeSetInternalStep
   have statementSteps :=
     callSteps
       (.sequence
-        (Clight.Statement.sourceSeq (child.simulation.clightStatements ++ []))
+        (Clight.Statement.sourceSeq (child.simulation.clightStatements ++ clightTail))
         executionContinuation)
   rw [← usizeSetFunctionType_lp64] at statementSteps
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
-      (.usizeSet objectRead valueRead setStep child.simulation.sourceExecution)
-      blockCall
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
+      (.usizeSet objectRead valueRead setStep child.simulation.sourceExecution) blockCall
       (SemanticBridge.lower_void_call LP64ClightContext.context loweringState
         loweringState loweringState _ _ _ _ lowering.lowerFunction
         lowering.lowerArguments)
-      statementSteps
-      (by intro equality; cases equality)
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation := .successor child.derivation .usizeSet resources
-    }⟩
+      statementSteps (by intro equality; cases equality)⟩
 
 /--
 `uset objectId[index] := valueId; next` extends a writable recursive simulation

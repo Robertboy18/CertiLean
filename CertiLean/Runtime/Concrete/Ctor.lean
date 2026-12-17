@@ -56,7 +56,7 @@ structure ConstructorRelation
         ∃ targetValue,
           ValueRelation blocks sourceValue targetValue ∧
             Memory.dereference
-              (ProjectionHeaderClight.objectPointerType ids)
+              ids.objectPointerType
               memory block
               (Layout.constructorObjectFieldOffset index)
               .full targetValue
@@ -171,7 +171,7 @@ theorem objectFieldAssignment_store
     (indexFit : index < 256)
     (assignment :
       Memory.assign composites
-        (ProjectionHeaderClight.objectPointerType ids)
+        ids.objectPointerType
         memory block (Layout.constructorObjectFieldOffset index)
         .full value assignedMemory) :
     memory.store .int64 block (Int.ofNat (8 + 8 * index)) value =
@@ -191,14 +191,14 @@ theorem objectFieldAssignment_readback
     {value : Value}
     (canonical :
       Scalar.CanonicalFor
-        (ProjectionHeaderClight.objectPointerType ids) value)
+        ids.objectPointerType value)
     (assignment :
       Memory.assign composites
-        (ProjectionHeaderClight.objectPointerType ids)
+        ids.objectPointerType
         memory block (Layout.constructorObjectFieldOffset index)
         .full value assignedMemory) :
     Memory.dereference
-      (ProjectionHeaderClight.objectPointerType ids)
+      ids.objectPointerType
       assignedMemory block
       (Layout.constructorObjectFieldOffset index) .full value := by
   exact
@@ -216,7 +216,7 @@ theorem objectFieldAssignment_preserves_tagRead
     (indexFit : index < 256)
     (assignment :
       Memory.assign composites
-        (ProjectionHeaderClight.objectPointerType ids)
+        ids.objectPointerType
         memory block (Layout.constructorObjectFieldOffset index)
         .full assignedValue assignedMemory)
     (read :
@@ -268,17 +268,17 @@ theorem objectFieldAssignment_preserves_earlierFieldRead
     (earlier : earlierIndex < index)
     (assignment :
       Memory.assign composites
-        (ProjectionHeaderClight.objectPointerType ids)
+        ids.objectPointerType
         memory block (Layout.constructorObjectFieldOffset index)
         .full assignedValue assignedMemory)
     (read :
       Memory.dereference
-        (ProjectionHeaderClight.objectPointerType ids)
+        ids.objectPointerType
         memory block
         (Layout.constructorObjectFieldOffset earlierIndex)
         .full readValue) :
     Memory.dereference
-      (ProjectionHeaderClight.objectPointerType ids)
+      ids.objectPointerType
       assignedMemory block
       (Layout.constructorObjectFieldOffset earlierIndex)
       .full readValue := by
@@ -290,7 +290,7 @@ theorem objectFieldAssignment_preserves_earlierFieldRead
   unfold Memory.dereference at read ⊢
   simp only [
     Memory.dereferenceLocation, Memory.State.loadPointer_eq,
-    ProjectionHeaderClight.objectPointerType,
+    ObjectHeaderIdentifiers.objectPointerType,
     accessMode
   ] at read ⊢
   rw [constructorObjectFieldOffset_intOfNat earlierIndex earlierFit] at read ⊢
@@ -355,7 +355,7 @@ theorem objectField
     ∃ targetValue,
       EmbeddedValueRelation embedding sourceValue targetValue ∧
         Memory.dereference
-          (ProjectionHeaderClight.objectPointerType ids)
+          ids.objectPointerType
           memory block
           (Layout.constructorObjectFieldOffset index)
           .full targetValue := by
@@ -482,7 +482,7 @@ theorem transport
       unfold Memory.dereference at read ⊢
       rw [← preservation.dereferenceLocation
         relation.layout.validBlock
-        (ProjectionHeaderClight.objectPointerType ids)
+        ids.objectPointerType
         (Layout.constructorObjectFieldOffset index)
         .full]
       exact read
@@ -854,7 +854,7 @@ theorem objectFieldAssignment
     (indexFit : index < 256)
     (assignment :
       Memory.assign composites
-        (ProjectionHeaderClight.objectPointerType ids)
+        ids.objectPointerType
         memory block (Layout.constructorObjectFieldOffset index)
         .full value assignedMemory) :
     ConstructorHeaderRelation header objectFields usizeFields scalarBytes
@@ -927,7 +927,7 @@ theorem objectField
     ∃ targetValue,
       EmbeddedValueRelation embedding sourceValue targetValue ∧
         Memory.dereference
-          (ProjectionHeaderClight.objectPointerType ids)
+          ids.objectPointerType
           memory block
           (Layout.constructorObjectFieldOffset index)
           .full targetValue :=
@@ -1214,7 +1214,7 @@ structure EmbeddedConstructorPrefixRelation
         ∃ targetValue,
           EmbeddedValueRelation embedding sourceValue targetValue ∧
             Memory.dereference
-              (ProjectionHeaderClight.objectPointerType ids)
+              ids.objectPointerType
               memory block
               (Layout.constructorObjectFieldOffset index)
               .full targetValue
@@ -1275,7 +1275,7 @@ theorem transport
     unfold Memory.dereference at read ⊢
     rw [← preservation.dereferenceLocation
       relation.validBlock
-      (ProjectionHeaderClight.objectPointerType ids)
+      ids.objectPointerType
       (Layout.constructorObjectFieldOffset index)
       .full]
     exact read
@@ -1356,7 +1356,7 @@ theorem advance
     (isObject : CertiLean.Runtime.Value.IsObject sourceValue)
     (assignment :
       Memory.assign composites
-        (ProjectionHeaderClight.objectPointerType ids)
+        ids.objectPointerType
         memory block (Layout.constructorObjectFieldOffset initialized)
         .full targetValue assignedMemory) :
     EmbeddedConstructorPrefixRelation ids embedding tag objectFields

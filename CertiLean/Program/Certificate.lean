@@ -162,24 +162,6 @@ structure AssembledFunctionResolution
     InternalDefinitionResolution
       model identifier loweredFunction.function
 
-def ProgramGlobalEnvironment.resolveInternalMember
-    {model : ClightSemantics.Model}
-    {program : Clight.ProgramInput}
-    {memory : model.Memory}
-    (environment : ProgramGlobalEnvironment model program memory)
-    {identifier : Clight.Ident}
-    {function : Clight.Function}
-    (member :
-      (identifier, .function (.internal function)) ∈
-        program.definitions)
-    (locals : ClightSemantics.LocalEnvironment model)
-    (localAbsent : locals identifier = none) :
-    InternalFunctionExecution.Resolution model locals memory identifier
-      (ClightSemantics.functionType function) function :=
-  environment.resolveInternal locals identifier
-    (ClightSemantics.functionType function) function
-    localAbsent rfl member
-
 end CertiLean.EmitC.LeanObjectTagClight
 
 namespace CertiLean.EmitC.Program

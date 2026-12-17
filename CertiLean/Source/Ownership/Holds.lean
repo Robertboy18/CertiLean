@@ -201,40 +201,47 @@ theorem ownedAddressCount_eq_zero {address : Address} :
       rw [ownedAddressCount_cons, hhead,
         ownedAddressCount_eq_zero (fun hmem => hnot (List.mem_cons_of_mem _ hmem))]
 
-/-- The new cell of `allocateConstructor` has one edge to `target` per copy of `.heap target`
-among its object fields. -/
-theorem State.allocateConstructor_ownedContribution_next (state : State)
-    (info : Lean.Compiler.LCNF.CtorInfo) (fields : List Value) (target : Address) :
-    (state.allocateConstructor info fields).1.heap.ownedContribution state.next target =
+/-- The new cell of `allocate`, whose synchronous children are `fields`, has one edge to `target`
+per copy of `.heap target` among `fields`. -/
+theorem State.allocate_ownedContribution_next (state : State) {object : HeapObject}
+    {fields : List Value} (children : object.payload.synchronousChildren? = some fields)
+    (target : Address) :
+    (state.allocate object).1.heap.ownedContribution state.next target =
       ownedAddressCount target fields := by
-  simp [State.allocateConstructor, State.allocate, Heap.ownedContribution, Heap.insert_self,
-    HeapObject.synchronousOwnedCount, HeapObject.initialConstructor, Payload.synchronousChildren?]
+  simp [State.allocate, Heap.ownedContribution, Heap.insert_self,
+    HeapObject.synchronousOwnedCount, children]
 
-/-- `allocateConstructor` keeps the edges of every other address. -/
-theorem State.allocateConstructor_ownedContribution_other (state : State)
-    (info : Lean.Compiler.LCNF.CtorInfo) (fields : List Value) {source : Address}
-    (hsource : source ≠ state.next) (target : Address) :
-    (state.allocateConstructor info fields).1.heap.ownedContribution source target =
+/-- `allocate` keeps the edges of every other address. -/
+theorem State.allocate_ownedContribution_other (state : State) (object : HeapObject)
+    {source : Address} (hsource : source ≠ state.next) (target : Address) :
+    (state.allocate object).1.heap.ownedContribution source target =
       state.heap.ownedContribution source target := by
-  simp [State.allocateConstructor, State.allocate, Heap.ownedContribution,
-    Heap.insert_other _ _ _ _ hsource]
+  simp [State.allocate, Heap.ownedContribution, Heap.insert_other _ _ _ _ hsource]
+
+/-- `allocate` adds the edges of the new cell, whose synchronous children are `fields` and which
+is outside `cells`, to the edges into `target`. -/
+theorem State.allocate_heapOwnedCountExcept (state : State) {object : HeapObject}
+    {fields : List Value} (children : object.payload.synchronousChildren? = some fields)
+    {cells : List Address} (hcell : state.next ∉ cells) (target : Address) :
+    (state.allocate object).1.heapOwnedCountExcept cells target =
+      state.heapOwnedCountExcept cells target + ownedAddressCount target fields := by
+  simp only [State.heapOwnedCountExcept]
+  change (state.allocate object).1.heap.ownedCountUpToExcept cells (state.next + 1) target = _
+  rw [Heap.ownedCountUpToExcept]
+  simp only [hcell, ↓reduceIte]
+  rw [State.allocate_ownedContribution_next state children,
+    Heap.ownedCountUpToExcept_congr_below cells
+      (fun source hsource => State.allocate_ownedContribution_other state object
+        (Nat.ne_of_lt hsource) target)]
 
 /-- `allocateConstructor` adds the edges of the new cell, which is outside `cells`, to the edges
-into `target`. -/
+into `target` (`State.allocate_heapOwnedCountExcept`). -/
 theorem State.allocateConstructor_heapOwnedCountExcept (state : State)
     (info : Lean.Compiler.LCNF.CtorInfo) (fields : List Value) {cells : List Address}
     (hcell : state.next ∉ cells) (target : Address) :
     (state.allocateConstructor info fields).1.heapOwnedCountExcept cells target =
-      state.heapOwnedCountExcept cells target + ownedAddressCount target fields := by
-  simp only [State.heapOwnedCountExcept]
-  change (state.allocateConstructor info fields).1.heap.ownedCountUpToExcept cells
-    (state.next + 1) target = _
-  rw [Heap.ownedCountUpToExcept]
-  simp only [hcell, ↓reduceIte]
-  rw [State.allocateConstructor_ownedContribution_next,
-    Heap.ownedCountUpToExcept_congr_below cells
-      (fun source hsource => State.allocateConstructor_ownedContribution_other state info fields
-        (Nat.ne_of_lt hsource) target)]
+      state.heapOwnedCountExcept cells target + ownedAddressCount target fields :=
+  state.allocate_heapOwnedCountExcept rfl hcell target
 
 /-- Allocating a constructor cell whose object fields `fields` are moved owned references: the
 new cell, with count 1, replaces `fields` among the roots (`front ++ fields ++ back` becomes

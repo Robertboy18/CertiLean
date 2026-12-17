@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Header.Basic
 import CertiLean.Simulation.Block.Locals
 import CertiLean.Simulation.Jump.Relation
+import CertiLean.Simulation.Locals.Reads
 
 /-!
 # Captured local reads and buffered self-tail temporaries
@@ -26,9 +27,13 @@ the exact reads of the `_tmp_i` temporaries. These reads are preserved across lo
 bookkeeping, parameter assignments, fresh declarations and `lean_box(0)`, and they yield
 the temporary declaration and copy steps.
 
-The module ends with the pinned `lean_object *` type and conversion of object-typed
-captured reads, and with the target-only `CapturedLocalTargetRead` that remains once a
-captured read's semantic relation is dropped.
+The module ends with the target-only `CapturedLocalTargetRead` that remains once a captured
+read's value relation is dropped (`CapturedLocalReadWith.toTargetRead`, at every value relation),
+with the pinned `lean_object *` type and conversion of its object-typed reads.
+
+`ArgumentListExecution` is the Clight evaluation of the lowered argument list of one runtime call
+at its parameter types, with the call's argument predicate on the values; the runtime-call
+argument executions of the setter, tag, deletion and decrement calls are this structure.
 -/
 
 namespace CertiLean.EmitC.RuntimeRefinement
@@ -38,21 +43,24 @@ open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
 /--
-The exact target-side read prepared for one captured LCNF variable argument.
+`CapturedLocalReadWith clightContext ValueRelation directContext loweringState targetLocals
+targetTemps memory argumentId sourceValue` is the exact target-side read prepared for one captured
+LCNF variable argument, whose read value is related to `sourceValue` by `ValueRelation`.
+`CapturedLocalRead` takes the relation of a jump runtime refinement, and
+`Concrete.Runtime.AllocationCapturedLocalRead` the value relation of a block allocation.
 -/
-structure CapturedLocalRead
-    {rt : RuntimeModel}
+structure CapturedLocalReadWith
+    {Source : Type}
     {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    (refinement :
-      JumpRuntimeRefinement rt model clightContext)
+    (clightContext : ToClight.Context)
+    (ValueRelation : Source → model.Value → Prop)
     (directContext : Direct.Context)
     (loweringState : ToClight.State)
     (targetLocals : ClightSemantics.LocalEnvironment model)
     (targetTemps : ClightSemantics.TempEnvironment model)
     (memory : model.Memory)
     (argumentId : Lean.FVarId)
-    (sourceValue : rt.Value) where
+    (sourceValue : Source) : Type where
   sourceName : String
   sourceSurfaceType : Surface.CType
   sourceBinding : ToClight.LocalBinding
@@ -73,7 +81,7 @@ structure CapturedLocalRead
     targetLocals sourceBinding.identifier =
       some (readBlock, sourceBinding.type)
   valueRelated :
-    refinement.ValueRelation sourceValue targetValue
+    ValueRelation sourceValue targetValue
   targetObjectCasted :
     sourceSurfaceType = .leanObjectPointer →
       ClightSemantics.CastedValue model
@@ -82,6 +90,196 @@ structure CapturedLocalRead
     ClightSemantics.EvalExpr model targetLocals targetTemps memory
       (ToClight.decayArray (ToClight.localExpr sourceBinding))
       targetValue
+
+/--
+The exact target-side read prepared for one captured LCNF variable argument: the read related by
+the value relation of `refinement`.
+-/
+abbrev CapturedLocalRead
+    {rt : RuntimeModel}
+    {model : ClightSemantics.Model}
+    {clightContext : ToClight.Context}
+    (refinement :
+      JumpRuntimeRefinement rt model clightContext)
+    (directContext : Direct.Context)
+    (loweringState : ToClight.State)
+    (targetLocals : ClightSemantics.LocalEnvironment model)
+    (targetTemps : ClightSemantics.TempEnvironment model)
+    (memory : model.Memory)
+    (argumentId : Lean.FVarId)
+    (sourceValue : rt.Value) : Type :=
+  CapturedLocalReadWith clightContext refinement.ValueRelation directContext loweringState
+    targetLocals targetTemps memory argumentId sourceValue
+
+namespace CapturedLocalReadWith
+
+/--
+Relocate one captured read to another lowering state once its exact generated-local binding is
+known to resolve there.
+
+Unlike `rebaseLoweringStatePreserving`, this asks only for the single lookup needed by the read.
+That is the boundary for a transfer to an enclosing generated label, where unrelated inner-block
+locals leave scope while every captured variable keeps its exact generated binding.
+-/
+def relocateLoweringState
+    {Source : Type}
+    {model : ClightSemantics.Model}
+    {clightContext : ToClight.Context}
+    {ValueRelation : Source → model.Value → Prop}
+    {directContext : Direct.Context}
+    {initialLoweringState finalLoweringState : ToClight.State}
+    {targetLocals : ClightSemantics.LocalEnvironment model}
+    {targetTemps : ClightSemantics.TempEnvironment model}
+    {memory : model.Memory}
+    {argumentId : Lean.FVarId}
+    {sourceValue : Source}
+    (read :
+      CapturedLocalReadWith clightContext ValueRelation directContext initialLoweringState
+        targetLocals targetTemps memory argumentId sourceValue)
+    (finalLookup :
+      ToClight.findLocal? read.sourceName finalLoweringState.locals =
+        some read.sourceBinding) :
+    CapturedLocalReadWith clightContext ValueRelation directContext finalLoweringState
+      targetLocals targetTemps memory argumentId sourceValue :=
+  { read with
+    sourceBindingLookup := finalLookup }
+
+/--
+Re-index a captured read after lowering preserves every exact generated-local binding, for
+example when lowering extends the local stack.
+-/
+def rebaseLoweringStatePreserving
+    {Source : Type}
+    {model : ClightSemantics.Model}
+    {clightContext : ToClight.Context}
+    {ValueRelation : Source → model.Value → Prop}
+    {directContext : Direct.Context}
+    {initialLoweringState finalLoweringState : ToClight.State}
+    {targetLocals : ClightSemantics.LocalEnvironment model}
+    {targetTemps : ClightSemantics.TempEnvironment model}
+    {memory : model.Memory}
+    {argumentId : Lean.FVarId}
+    {sourceValue : Source}
+    (preserves :
+      ∀ {name binding},
+        ToClight.findLocal? name initialLoweringState.locals =
+            some binding →
+          ToClight.findLocal? name finalLoweringState.locals =
+            some binding)
+    (read :
+      CapturedLocalReadWith clightContext ValueRelation directContext initialLoweringState
+        targetLocals targetTemps memory argumentId sourceValue) :
+    CapturedLocalReadWith clightContext ValueRelation directContext finalLoweringState
+      targetLocals targetTemps memory argumentId sourceValue :=
+  read.relocateLoweringState (preserves read.sourceBindingLookup)
+
+/--
+Reuse one captured read after lowering changes temporary or string-bookkeeping state while
+leaving the local-binding list unchanged.
+-/
+def rebaseLoweringState
+    {Source : Type}
+    {model : ClightSemantics.Model}
+    {clightContext : ToClight.Context}
+    {ValueRelation : Source → model.Value → Prop}
+    {directContext : Direct.Context}
+    {initialLoweringState finalLoweringState : ToClight.State}
+    {targetLocals : ClightSemantics.LocalEnvironment model}
+    {targetTemps : ClightSemantics.TempEnvironment model}
+    {memory : model.Memory}
+    {argumentId : Lean.FVarId}
+    {sourceValue : Source}
+    (localsEqual :
+      finalLoweringState.locals = initialLoweringState.locals)
+    (read :
+      CapturedLocalReadWith clightContext ValueRelation directContext initialLoweringState
+        targetLocals targetTemps memory argumentId sourceValue) :
+    CapturedLocalReadWith clightContext ValueRelation directContext finalLoweringState
+      targetLocals targetTemps memory argumentId sourceValue :=
+  read.relocateLoweringState (by simpa only [localsEqual] using read.sourceBindingLookup)
+
+end CapturedLocalReadWith
+
+/--
+Re-index every aligned prepared captured read after lowering preserves every exact
+generated-local binding.
+-/
+noncomputable def _root_.CertiLean.EmitC.Simulation.ArgReads.rebaseLoweringStatePreserving
+    {Source : Type}
+    {model : ClightSemantics.Model}
+    {clightContext : ToClight.Context}
+    {ValueRelation : Source → model.Value → Prop}
+    {directContext : Direct.Context}
+    {initialLoweringState finalLoweringState : ToClight.State}
+    {targetLocals : ClightSemantics.LocalEnvironment model}
+    {targetTemps : ClightSemantics.TempEnvironment model}
+    {memory : model.Memory}
+    {arguments : List (Lean.Compiler.LCNF.Arg .impure)}
+    {sourceValues : List Source}
+    (preserves :
+      ∀ {name binding},
+        ToClight.findLocal? name initialLoweringState.locals =
+            some binding →
+          ToClight.findLocal? name finalLoweringState.locals =
+            some binding)
+    (reads :
+      Simulation.ArgReads
+        (CapturedLocalReadWith clightContext ValueRelation directContext initialLoweringState
+          targetLocals targetTemps memory)
+        arguments sourceValues) :
+    Simulation.ArgReads
+      (CapturedLocalReadWith clightContext ValueRelation directContext finalLoweringState
+        targetLocals targetTemps memory)
+      arguments sourceValues :=
+  reads.map fun _ read => CapturedLocalReadWith.rebaseLoweringStatePreserving preserves read
+
+/-- Transport every aligned prepared captured read across an unchanged local list. -/
+noncomputable def _root_.CertiLean.EmitC.Simulation.ArgReads.rebaseLoweringState
+    {Source : Type}
+    {model : ClightSemantics.Model}
+    {clightContext : ToClight.Context}
+    {ValueRelation : Source → model.Value → Prop}
+    {directContext : Direct.Context}
+    {initialLoweringState finalLoweringState : ToClight.State}
+    {targetLocals : ClightSemantics.LocalEnvironment model}
+    {targetTemps : ClightSemantics.TempEnvironment model}
+    {memory : model.Memory}
+    {arguments : List (Lean.Compiler.LCNF.Arg .impure)}
+    {sourceValues : List Source}
+    (localsEqual :
+      finalLoweringState.locals = initialLoweringState.locals)
+    (reads :
+      Simulation.ArgReads
+        (CapturedLocalReadWith clightContext ValueRelation directContext initialLoweringState
+          targetLocals targetTemps memory)
+        arguments sourceValues) :
+    Simulation.ArgReads
+      (CapturedLocalReadWith clightContext ValueRelation directContext finalLoweringState
+        targetLocals targetTemps memory)
+      arguments sourceValues :=
+  reads.map fun _ read => CapturedLocalReadWith.rebaseLoweringState localsEqual read
+
+/--
+`ArgumentListExecution model targetLocals targetTemps memory clightArguments parameterTypes
+CallArgumentsHold` is the Clight evaluation of the lowered argument list `clightArguments` of one
+runtime call: the values it evaluates to at `parameterTypes` (`EvalExprList`), for which
+`CallArgumentsHold` states the call's exact argument values. Every runtime-call argument execution
+whose argument list is evaluated as a whole is this structure at its temps, parameter list and
+argument predicate.
+-/
+structure ArgumentListExecution
+    (model : ClightSemantics.Model)
+    (targetLocals : ClightSemantics.LocalEnvironment model)
+    (targetTemps : ClightSemantics.TempEnvironment model)
+    (memory : model.Memory)
+    (clightArguments : List Clight.Expr)
+    (parameterTypes : List Clight.CType)
+    (CallArgumentsHold : List model.Value → Prop) : Type where
+  values : List model.Value
+  evaluates :
+    ClightSemantics.EvalExprList model targetLocals targetTemps memory
+      clightArguments parameterTypes values
+  callArguments : CallArgumentsHold values
 
 /--
 The function-entry correspondence needed to turn one successful LCNF local
@@ -558,15 +756,9 @@ def BufferedTemporaryRead.rebaseLoweringState
       BufferedTemporaryRead refinement initialLoweringState targetLocals
         targetTemps memory index surfaceType sourceValue) :
     BufferedTemporaryRead refinement finalLoweringState targetLocals
-      targetTemps memory index surfaceType sourceValue where
-  binding := read.binding
-  readBlock := read.readBlock
-  targetValue := read.targetValue
-  bindingLookup := preservesLocal read.bindingLookup
-  bindingKind := read.bindingKind
-  localLookup := read.localLookup
-  valueRelated := read.valueRelated
-  evaluation := read.evaluation
+      targetTemps memory index surfaceType sourceValue :=
+  { read with
+    bindingLookup := preservesLocal read.bindingLookup }
 
 /--
 An assignment to a differently named generated local preserves one buffered
@@ -1264,71 +1456,6 @@ theorem objectPointerLocal
     InitializationHeaderClight.objectPointerType,
     GeneratedMain.objectPointerType, ToClight.pointerType]
 
-namespace CapturedLocalRead
-
-/--
-An object-typed captured local has the exact Clight type selected for
-`lean_object *` by the pinned runtime header.
--/
-theorem objectPointerType
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement rt model clightContext}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    {argumentId : FVarId}
-    {sourceValue : rt.Value}
-    (read :
-      CapturedLocalRead refinement directContext loweringState
-        targetLocals targetTemps memory argumentId sourceValue)
-    (sourceType :
-      read.sourceSurfaceType = .leanObjectPointer) :
-    (ToClight.decayArray
-        (ToClight.localExpr read.sourceBinding)).typeOf =
-      RuntimeHeaderClight.objectPointerType clightContext :=
-  (objectPointerLocal (sourceType ▸ read.sourceTypeTranslation)
-    read.sourceKind).2
-
-/--
-An object-typed captured read supplies its own exact generated-C argument
-conversion, independently of the current memory.
--/
-theorem objectPointerCast
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement rt model clightContext}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {memory memory' : model.Memory}
-    {argumentId : FVarId}
-    {sourceValue : rt.Value}
-    (read :
-      CapturedLocalRead refinement directContext loweringState
-        targetLocals targetTemps memory argumentId sourceValue)
-    (sourceType :
-      read.sourceSurfaceType = .leanObjectPointer) :
-    model.cast read.targetValue
-        (ToClight.decayArray
-          (ToClight.localExpr read.sourceBinding)).typeOf
-        (RuntimeHeaderClight.objectPointerType clightContext)
-        memory' =
-      some read.targetValue := by
-  rw [read.objectPointerType sourceType]
-  simpa only [(objectPointerLocal (sourceType ▸ read.sourceTypeTranslation)
-      read.sourceKind).1] using
-    (read.targetObjectCasted sourceType).cast memory'
-
-end CapturedLocalRead
-
 end CertiLean.EmitC.RuntimeRefinement
 
 /-!
@@ -1387,6 +1514,26 @@ structure CapturedLocalTargetRead
     ClightSemantics.EvalExpr model targetLocals targetTemps memory
       (ToClight.decayArray (ToClight.localExpr sourceBinding))
       targetValue
+
+/-- Forget the value relation of a captured read, keeping its exact target emission and read. -/
+def CapturedLocalReadWith.toTargetRead
+    {Source : Type}
+    {model : ClightSemantics.Model}
+    {clightContext : ToClight.Context}
+    {ValueRelation : Source → model.Value → Prop}
+    {directContext : Direct.Context}
+    {loweringState : ToClight.State}
+    {targetLocals : ClightSemantics.LocalEnvironment model}
+    {targetTemps : ClightSemantics.TempEnvironment model}
+    {memory : model.Memory}
+    {argumentId : FVarId}
+    {sourceValue : Source}
+    (read :
+      CapturedLocalReadWith clightContext ValueRelation directContext loweringState
+        targetLocals targetTemps memory argumentId sourceValue) :
+    CapturedLocalTargetRead model clightContext directContext loweringState targetLocals
+      targetTemps memory argumentId :=
+  { read with }
 
 namespace CapturedLocalTargetRead
 

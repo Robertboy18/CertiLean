@@ -170,7 +170,7 @@ theorem CoveredReadModule.coveredEntryRefinesWarm
     (signature_eq : signatures name = some signature) :
     CoveredEntryRefinesWarm above projectionIds primitives P name signature := by
   intro inputs initialMemory headroom room typed unshared casted
-  obtain ⟨allocation, ⟨boundary, related⟩, fresh⟩ :=
+  obtain ⟨allocation, ⟨boundary, related, -⟩, fresh⟩ :=
     HeapBoundary.of_imageArgumentsFresh projectionIds inputs initialMemory room
   refine ⟨allocation, boundary, fresh, fun reserved valid avoids holds _ _ call _ isCall => ?_⟩
   exact
@@ -218,7 +218,7 @@ theorem HeapImage.heapBoundary_sourceFrom (ids : ProjectionHeaderClight.Identifi
       Memory.LocalAllocationInvariant CompositeEnvironment.empty HeapImage.noLocals
         baseMemory := by
     constructor <;> intros <;> simp_all [HeapImage.noLocals]
-  obtain ⟨allocation, relation, related, avoids, extension⟩ :=
+  obtain ⟨allocation, relation, related, avoids, extension, -⟩ :=
     HeapImage.exists_stateRelation_targetFrom ids image objects baseAllocation base baseMemory
       ⟨boundary.relation, locals⟩ next_eq values wellFormed
   refine
@@ -243,7 +243,7 @@ theorem HeapImage.heapBoundary_sourceFrom (ids : ProjectionHeaderClight.Identifi
     obtain rfl := Option.some.inj object_eq
     exact
       ⟨(relation.runtime.constructors _ _ _ _ _ lookup rfl).headerRead.rcRead, room,
-        relation.runtime.countWritable lookup rfl nofun⟩
+        fun _ => relation.runtime.countWritable lookup rfl nofun⟩
 
 /-- **The state after an image placed after uncounted objects is at `Entry`.** For a source state
 `base` whose objects lie below its `next`, are present at every address below it, are all
@@ -501,7 +501,7 @@ theorem CoveredEntryRefinesWarmFrom.coveredEntryRefinesWarm
     (claim : CoveredEntryRefinesWarmFrom above projectionIds primitives P name signature) :
     CoveredEntryRefinesWarm above projectionIds primitives P name signature := by
   intro inputs initialMemory headroom room typed unshared casted
-  obtain ⟨baseAllocation, baseBoundary, baseValues, baseAvoids⟩ :=
+  obtain ⟨baseAllocation, baseBoundary, -, baseValues, baseAvoids⟩ :=
     HeapBoundary.of_heapImage projectionIds [] trivial initialMemory room
   obtain ⟨allocation, boundary, -, avoidsLater, calls⟩ :=
     claim CertiLean.Runtime.State.empty baseAllocation initialMemory [] inputs.image

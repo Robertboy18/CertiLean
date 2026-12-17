@@ -139,36 +139,37 @@ set_option hygiene false in
 /-- `float_computes_theorems F W V B ty` declares the `Computes` theorems of the floating-point
 operations of `lean.h` at the float type `F` (module docstring). -/
 elab "float_computes_theorems " F:ident W:ident V:ident B:ident ty:ident : command => do
-  let ⟨_, sym, binary, H, _, C, B, _, V, _, _, _, _, _, _, _⟩ := floatNames F V B
+  let ⟨_, sym, binary, H, _, C, _, _, V, _, _, _, _, _, _, _⟩ := floatNames F V B
   let scalar := `CertiLean.CompCert.V318.Concrete.Scalar
-  let evaluate := mkIdent (scalar ++ s!"evaluate{binary}".toName)
-  let compare := mkIdent (scalar ++ s!"compare{binary}".toName)
+  let FF := mkIdent `CertiLean.CompCert.V318.Concrete.FloatFormat
+  let evaluate := mkIdent (scalar ++ `evaluateFloat)
+  let compare := mkIdent (scalar ++ `compareFloat)
   let mut cmds : Array Command := #[]
   for (op, _) in floatOperations do
     cmds := cmds.push (← `(
-      $(docComment s!"`{sym}_{op}` on `a` and `b` returns `{binary}.{op} a b`."):docComment
+      $(docComment s!"`{sym}_{op}` on `a` and `b` returns `FloatFormat.{op} a b`."):docComment
       theorem $(nsIdent H s!"computes_{op}") {program : CheckedProgram}
           {runtime : Concrete.Runtime.Interface} {first second : Clight.Ident}
           (distinct : first ≠ second) (a b : $W) :
           Computes program runtime ($(nsIdent C op) first second) [$V a, $V b]
-            ($V ($(nsIdent B op) a b)) := by
+            ($V ($(nsIdent FF op) a b)) := by
         header_computes [$(nsIdent C op):ident, $(nsIdent C ty.getId.toString):ident,
           $evaluate:ident, FloatHeaderClight.arithmetic, FloatHeaderClight.binaryFunction, distinct,
           Ne.symm distinct]))
   cmds := cmds.push (← `(
-    $(docComment (s!"`{sym}_negate` on `a` returns `{binary}.neg a`, `a` with its sign bit " ++
+    $(docComment (s!"`{sym}_negate` on `a` returns `FloatFormat.neg a`, `a` with its sign bit " ++
         s!"flipped.")):docComment
     theorem $(nsIdent H "computes_negate") {program : CheckedProgram}
         {runtime : Concrete.Runtime.Interface} {first : Clight.Ident} (a : $W) :
         Computes program runtime ($(nsIdent C "negate") first) [$V a]
-          ($V ($(nsIdent B "neg") a)) := by
+          ($V ($(nsIdent FF "neg") a)) := by
       header_computes [$(nsIdent C "negate"):ident, $(nsIdent C ty.getId.toString):ident,
         UIntHeaderClight.unaryFunction]))
   for (suffix, operation, _, _) in floatComparisons do
-    let o := nsIdent B operation
+    let o := nsIdent FF operation
     cmds := cmds.push (← `(
-      $(docComment (s!"`{sym}_{suffix}` on `a` and `b` returns `{binary}.{operation} a b` as a " ++
-          s!"`uint8_t`.")):docComment
+      $(docComment (s!"`{sym}_{suffix}` on `a` and `b` returns " ++
+          s!"`FloatFormat.{operation} a b` as a `uint8_t`.")):docComment
       theorem $(nsIdent H s!"computes_{suffix}") {program : CheckedProgram}
           {runtime : Concrete.Runtime.Interface} {first second : Clight.Ident}
           (distinct : first ≠ second) (a b : $W) :

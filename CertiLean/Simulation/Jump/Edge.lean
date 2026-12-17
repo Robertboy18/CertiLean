@@ -40,24 +40,20 @@ open CertiLean.CompCert.V318
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge
 
-namespace JumpDestinationEmission
+namespace JoinParameterLocal
 
 /--
-Forget the runtime target and retain the exact generated local origin for one
-jump parameter.
+Forget everything but the exact generated local origin of one join
+parameter.
 -/
 def toLocalBindingOrigin
-    {primitives : Runtime.Primitives}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement (Runtime.model primitives) model clightContext}
     {directContext : Direct.Context}
+    {clightContext : ToClight.Context}
     {loweringState : ToClight.State}
     {parameter : Param .impure}
     (destination :
-      JumpDestinationEmission refinement directContext
-        loweringState parameter) :
+      JoinParameterLocal directContext clightContext loweringState
+        parameter) :
     LocalBindingOrigin directContext clightContext
       loweringState parameter.fvarId where
   sourceName := destination.destinationName
@@ -68,42 +64,32 @@ def toLocalBindingOrigin
   typeTranslation := destination.generatedLocal.typeTranslation
   variableKind := destination.generatedLocal.kind
 
-end JumpDestinationEmission
+end JoinParameterLocal
 
-namespace JumpDestinationEmissionBoundary
+universe u v
+
+namespace ParameterVariableData
 
 /--
-Collect exact generated local origins aligned with a complete jump parameter
-list.
+Choose one destination for every parameter of a list and keep the data
+`origin` gives for it, aligned with the list.
 -/
-noncomputable def toParameterOrigins
-    {primitives : Runtime.Primitives}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement (Runtime.model primitives) model clightContext}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {parameters : List (Param .impure)}
-    (destinations :
-      JumpDestinationEmissionBoundary refinement directContext
-        loweringState parameters) :
-    ParameterVariableData
-      (LocalBindingOrigin directContext clightContext loweringState)
-      parameters := by
-  induction parameters with
-  | nil =>
-      exact .nil
-  | cons parameter parameters inductionHypothesis =>
-      let destination :=
-        Classical.choice (destinations parameter (by simp))
-      exact
-        .cons destination.toLocalBindingOrigin
-          (inductionHypothesis
-            (fun candidate member =>
-              destinations candidate (by simp [member])))
+noncomputable def ofBoundary
+    {VariableData : FVarId → Type u}
+    {Destination : Param .impure → Type v} :
+    {parameters : List (Param .impure)} →
+      (∀ parameter ∈ parameters, Nonempty (Destination parameter)) →
+      (∀ {parameter : Param .impure},
+        Destination parameter → VariableData parameter.fvarId) →
+        ParameterVariableData VariableData parameters
+  | [], _, _ => .nil
+  | parameter :: _, destinations, origin =>
+      .cons (origin (Classical.choice (destinations parameter (by simp))))
+        (ofBoundary
+          (fun candidate member => destinations candidate (by simp [member]))
+          origin)
 
-end JumpDestinationEmissionBoundary
+end ParameterVariableData
 
 /--
 The generated-label half of a jump target.
@@ -561,9 +547,9 @@ theorem ofArgumentResources
     (boundary :
       JumpLocalMemoryBoundary model clightContext)
     (memoryLaws :
-      JumpAssignmentMemoryLaws model)
+      ClightSemantics.ByValueAssignmentLaws model)
     (storePreservation :
-      JumpStoreAvailabilityLaws model)
+      ClightSemantics.ByValueLocalStorePreservation model)
     (castCompatibility :
       JumpValueCastCompatibility
         refinement.jumpRuntime.toJumpRuntimeRefinement)
@@ -640,7 +626,8 @@ theorem ofArgumentResources
     captureHistory.addParams declaration.params.toList
   let initialOrigins :=
     captureOrigins.addParams
-      structural.destinations.toParameterOrigins
+      (ParameterVariableData.ofBoundary structural.destinations
+        fun destination => destination.toLocalBindingOrigin)
   let relocations :=
     structural.relocateLocalOrigins history initialOrigins
   exact ⟨{
@@ -670,7 +657,8 @@ theorem ofArgumentResources
         (structural.relocateLocalOrigins
             (captureHistory.addParams declaration.params.toList)
             (captureOrigins.addParams
-              structural.destinations.toParameterOrigins)).finalOrigins
+              (ParameterVariableData.ofBoundary structural.destinations
+                fun destination => destination.toLocalBindingOrigin))).finalOrigins
     bodyJoinLocals := structural.relocateJoinLocals
     bodyFinalLoweringState :=
       structural.joinPlacement.bodyFinalLoweringState
@@ -1016,9 +1004,9 @@ structure JumpEdgeProvider
   localMemoryBoundary :
     JumpLocalMemoryBoundary model clightContext
   assignmentMemoryLaws :
-    JumpAssignmentMemoryLaws model
+    ClightSemantics.ByValueAssignmentLaws model
   storeAvailabilityLaws :
-    JumpStoreAvailabilityLaws model
+    ClightSemantics.ByValueLocalStorePreservation model
   castCompatibility :
     JumpValueCastCompatibility
       refinement.jumpRuntime.toJumpRuntimeRefinement
@@ -1103,13 +1091,9 @@ theorem toJumpEdgeLaw
     rcases lexicalEntry.selectJoin sourceJoin with
       ⟨selectedJoin⟩
     let argumentReads :=
-      ScopedJumpCapturedReadBoundary.evalArgsRemainingFVarReads
-        selectedJoin.argumentsReady lexicalEntry.capturedReads
-        argumentsEvaluated
+      lexicalEntry.capturedReads.argReads argumentsEvaluated selectedJoin.argumentsReady
     let entryReads :=
-      ScopedJumpCapturedReadBoundary.restrict
-        selectedJoin.selection.captureExtends
-        lexicalEntry.capturedReads
+      lexicalEntry.capturedReads.reindex selectedJoin.selection.captureExtends.variables
     have storesAvailable :
         ClightSemantics.ByValueLocalStoreAvailable
           model initialLocals initialMemory :=

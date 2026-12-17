@@ -173,7 +173,7 @@ theorem scalarHeap_fieldAssignment
         memory)
     (inside : initialized < sourceArguments.length)
     (assignment :
-      Memory.assign composites (ProjectionHeaderClight.objectPointerType ids)
+      Memory.assign composites ids.objectPointerType
         memory baseAllocation.targetNext
         (Layout.constructorObjectFieldOffset initialized) .full value
         assigned) :

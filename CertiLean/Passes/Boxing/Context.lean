@@ -625,263 +625,6 @@ theorem ExplicitArgsPlan.Evaluation.preserves_explicitValueRelation
     (hevaluation.preserves_heap htarget)
 
 /--
-Constructor-ready arguments execute left to right and produce related source
-and target field lists over the real argument semantics.
--/
-theorem ExplicitArgsPlan.ConstructorReady.evaluation_exists
-    {primitives : Primitives}
-    {source target : State}
-    {embedding : AddressEmbedding source.next target.next}
-    {plan : ExplicitArgsPlan}
-    {context finalContext : ExplicitValueContext}
-    (hready :
-      ExplicitArgsPlan.ConstructorReady source plan
-        context finalContext)
-    (hfresh :
-      ExplicitArgsPlan.FreshOutputs plan)
-    (htarget :
-      target.WellFormed RuntimeLimits.lean64)
-    (hrelated :
-      source.RelatedValues primitives.byteOrder target embedding context)
-    (hcorrespondence :
-      ExplicitHeapCorrespondence primitives.byteOrder source target embedding) :
-    ∃ finalTarget,
-      ∃ finalEmbedding :
-          AddressEmbedding source.next finalTarget.next,
-      ∃ sourceFields targetFields,
-        ExplicitArgsPlan.Evaluation primitives.byteOrder plan
-          target finalTarget ∧
-        embedding.Extends finalEmbedding ∧
-        finalTarget.WellFormed RuntimeLimits.lean64 ∧
-        source.RelatedValues primitives.byteOrder finalTarget finalEmbedding
-          finalContext ∧
-        ExplicitHeapCorrespondence primitives.byteOrder source
-          finalTarget finalEmbedding ∧
-        EvalArgs (model primitives.withConcreteBoxing)
-          source plan.sourceArgs sourceFields ∧
-        EvalArgs (model primitives.withConcreteBoxing)
-          finalTarget plan.outputArgs targetFields ∧
-        ValuesReferenceBelow source.next sourceFields ∧
-        ExplicitObjectValuesRelation primitives.byteOrder finalTarget
-          finalEmbedding sourceFields targetFields := by
-  induction hready generalizing target embedding with
-  | nil =>
-      refine ⟨target, embedding, [], [], ?_⟩
-      constructor
-      · exact .nil
-      constructor
-      · exact .refl embedding
-      constructor
-      · exact htarget
-      constructor
-      · exact hrelated
-      constructor
-      · exact hcorrespondence
-      constructor
-      · exact .nil
-      constructor
-      · exact .nil
-      constructor
-      · intro value hmem
-        nomatch hmem
-      · exact ExplicitObjectValuesRelation.nil
-  | erased htail ih =>
-      rcases hfresh with ⟨htailFresh, _⟩
-      obtain
-          ⟨finalTarget, finalEmbedding, sourceFields,
-            targetFields, hevaluation, hextends, hfinal,
-            hfinalRelated, hfinalHeap, hsourceArgs,
-            htargetArgs, hsourceFields, hfields⟩ :=
-        ih htailFresh htarget hrelated hcorrespondence
-      exact
-        ⟨finalTarget, finalEmbedding,
-          Value.erased :: sourceFields,
-          Value.erased :: targetFields,
-          .cons (.erased _) rfl hevaluation,
-          hextends, hfinal, hfinalRelated, hfinalHeap,
-          .cons .erased hsourceArgs,
-          .cons .erased htargetArgs,
-          by
-            intro value hmem
-            rcases List.mem_cons.mp hmem with hvalue | hvalue
-            · subst value
-              trivial
-            · exact hsourceFields value hvalue,
-          .cons (.tagged 0) hfields⟩
-  | @identity sourceId sourceValue context sourceType casts
-      finalContext castId hequivalent hsourceRead hsourceBelow
-      hbinding htail ih =>
-      rcases hfresh with ⟨htailFresh, hheadFresh⟩
-      obtain
-          ⟨sourceValue, targetValue, hsourceRead',
-            htargetRead, hinputRelation⟩ :=
-        hrelated _ hbinding
-      have hsourceValue : sourceValue = _ :=
-        Option.some.inj (hsourceRead'.symm.trans hsourceRead)
-      subst sourceValue
-      have houtputRelation :=
-        hinputRelation.of_typesEquivalent hequivalent
-      have hmiddleRelated :
-          source.RelatedValues primitives.byteOrder target embedding
-            ({
-              sourceId := sourceId
-              targetId := sourceId
-              targetType := ImpureType.tobject
-              sourceType := sourceType
-            } :: context) :=
-        hrelated.cons hsourceRead htargetRead houtputRelation
-      obtain
-          ⟨finalTarget, finalEmbedding, sourceFields,
-            targetFields, htailEvaluation, hextends, hfinal,
-            hfinalRelated, hfinalHeap, hsourceArgs,
-            htargetArgs, hsourceFields, hfields⟩ :=
-        ih htailFresh htarget hmiddleRelated hcorrespondence
-      have htargetRead' :
-          finalTarget.read sourceId = some targetValue :=
-        (htailEvaluation.preserves_read
-          (hheadFresh sourceId rfl)).trans htargetRead
-      have houtputRelation' :=
-        htailEvaluation.preserves_explicitValueRelation
-          htarget hextends houtputRelation
-      exact
-        ⟨finalTarget, finalEmbedding,
-          _ :: sourceFields, targetValue :: targetFields,
-          .cons
-            (.fvar _ _ _ _ (.identity hequivalent))
-            ⟨targetValue, .identity htargetRead⟩
-            htailEvaluation,
-          hextends, hfinal, hfinalRelated, hfinalHeap,
-          .cons (.fvar hsourceRead) hsourceArgs,
-          .cons (.fvar htargetRead') htargetArgs,
-          by
-            intro value hmem
-            rcases List.mem_cons.mp hmem with hvalue | hvalue
-            · subst value
-              exact hsourceBelow
-            · exact hsourceFields value hvalue,
-          .cons houtputRelation' hfields⟩
-  | @scalar sourceId scalar context sourceType casts finalContext
-      castId castPlan hsourceRead hbinding hcompatible
-      hcontextFresh htail ih =>
-      rcases hfresh with ⟨htailFresh, hheadFresh⟩
-      obtain
-          ⟨sourceValue, input, hsourceRead',
-            htargetRead, hinputRelation⟩ :=
-        hrelated _ hbinding
-      cases Option.some.inj
-        (hsourceRead'.symm.trans hsourceRead)
-      obtain
-          ⟨middleTarget, output, middleEmbedding,
-            hheadEvaluation, hheadExtends, hmiddle,
-            hmiddleRelated⟩ :=
-        ExplicitCastPlan.relatedValues_evaluation_exists
-          htarget hrelated hsourceRead htargetRead
-            hinputRelation hcompatible hcontextFresh
-      have hmiddleHeap :=
-        hheadEvaluation.preserves_explicitHeapCorrespondence
-          htarget hheadExtends hcorrespondence
-      obtain
-          ⟨finalTarget, finalEmbedding, sourceFields,
-            targetFields, htailEvaluation, htailExtends,
-            hfinal, hfinalRelated, hfinalHeap, hsourceArgs,
-            htargetArgs, hsourceFields, hfields⟩ :=
-        ih htailFresh hmiddle hmiddleRelated hmiddleHeap
-      obtain
-          ⟨headSource, headTarget, hheadSourceRead,
-            hheadTargetRead, hheadRelation⟩ :=
-        hmiddleRelated _
-          (List.mem_cons_self)
-      have hheadSource : headSource = .scalar scalar :=
-        Option.some.inj
-          (hheadSourceRead.symm.trans hsourceRead)
-      subst headSource
-      have hheadTarget : headTarget = output :=
-        Option.some.inj
-          (hheadTargetRead.symm.trans hheadEvaluation.output_read)
-      subst headTarget
-      have htargetRead' :
-          finalTarget.read castPlan.outputId = some output :=
-        (htailEvaluation.preserves_read
-          (hheadFresh castPlan.outputId rfl)).trans
-            hheadEvaluation.output_read
-      have hheadRelation' :=
-        htailEvaluation.preserves_explicitValueRelation
-          hmiddle htailExtends hheadRelation
-      exact
-        ⟨finalTarget, finalEmbedding,
-          .scalar scalar :: sourceFields,
-          output :: targetFields,
-          .cons
-            (.fvar _ _ _ _ castPlan)
-            ⟨output, hheadEvaluation⟩
-            htailEvaluation,
-          hheadExtends.trans htailExtends,
-          hfinal, hfinalRelated, hfinalHeap,
-          .cons (.fvar hsourceRead) hsourceArgs,
-          .cons (.fvar htargetRead') htargetArgs,
-          by
-            intro value hmem
-            rcases List.mem_cons.mp hmem with hvalue | hvalue
-            · subst value
-              trivial
-            · exact hsourceFields value hvalue,
-          .cons hheadRelation' hfields⟩
-
-/--
-Constructor-ready arguments of a constructor with no runtime field (`info.isScalar = true`)
-simulate the real source and transformed declarations: after the argument evaluation, both `let`s
-keep their states and yield the boxed scalar `.tagged info.cidx`, related to itself.
--/
-theorem ExplicitArgsPlan.ConstructorReady.scalarConstructorLetSimulation_exists
-    {primitives : Primitives}
-    {source target : State}
-    {embedding : AddressEmbedding source.next target.next}
-    {plan : ExplicitArgsPlan}
-    {context finalContext : ExplicitValueContext}
-    {info : CtorInfo}
-    {sourceType targetType : Expr}
-    (hargumentsReady :
-      ExplicitArgsPlan.ConstructorReady source plan
-        context finalContext)
-    (hfresh :
-      ExplicitArgsPlan.FreshOutputs plan)
-    (htarget :
-      target.WellFormed RuntimeLimits.lean64)
-    (hrelated :
-      source.RelatedValues primitives.byteOrder target embedding context)
-    (hcorrespondence :
-      ExplicitHeapCorrespondence primitives.byteOrder
-        source target embedding)
-    (scalar : info.isScalar = true) :
-    ∃ finalTarget,
-      ∃ finalEmbedding :
-          AddressEmbedding source.next finalTarget.next,
-        ExplicitArgsPlan.Evaluation primitives.byteOrder plan
-          target finalTarget ∧
-        embedding.Extends finalEmbedding ∧
-        source.RelatedValues primitives.byteOrder
-          finalTarget finalEmbedding finalContext ∧
-        EvalLet (model primitives.withConcreteBoxing) source sourceType
-          (.ctor info plan.sourceArgs.toArray) source (.tagged info.cidx) ∧
-        EvalLet (model primitives.withConcreteBoxing) finalTarget targetType
-          (.ctor info plan.outputArgs.toArray) finalTarget (.tagged info.cidx) ∧
-        ExplicitValueRelation primitives.byteOrder finalTarget finalEmbedding
-          ImpureType.tobject (.tagged info.cidx) (.tagged info.cidx) := by
-  obtain
-      ⟨finalTarget, finalEmbedding, _, _,
-        hevaluation, hextends, _, hfinalRelated,
-        _, hsourceArgs, htargetArgs, _, _⟩ :=
-    hargumentsReady.evaluation_exists hfresh htarget
-      hrelated hcorrespondence
-  obtain ⟨sourceStep, targetStep, resultRelation⟩ :=
-    ExplicitArgsPlan.scalarConstructorLetSimulation
-      (embedding := finalEmbedding) (sourceType := sourceType) (targetType := targetType)
-      hsourceArgs htargetArgs scalar
-  exact
-    ⟨finalTarget, finalEmbedding, hevaluation, hextends, hfinalRelated,
-      sourceStep, targetStep, resultRelation⟩
-
-/--
 Pointwise source-to-target relation for an argument list.
 
 The type list is the callee-side representation selected by
@@ -1164,6 +907,167 @@ theorem ExplicitArgsPlan.CallReady.evaluation_exists
               trivial
             · exact hsourceValues value hvalue,
           .cons hheadRelation' hvalues⟩
+
+/-- Constructor-ready arguments are call-ready (every cast targets `tobject`). -/
+theorem ExplicitArgsPlan.ConstructorReady.callReady
+    {source : State}
+    {plan : ExplicitArgsPlan}
+    {context finalContext : ExplicitValueContext}
+    (hready :
+      ExplicitArgsPlan.ConstructorReady source plan
+        context finalContext) :
+    ExplicitArgsPlan.CallReady source plan context finalContext := by
+  induction hready with
+  | nil => exact .nil
+  | erased _ ih => exact .erased ih
+  | identity hsourceRead hsourceBelow hbinding _ ih =>
+      exact .identity hsourceRead hsourceBelow hbinding ih
+  | scalar hsourceRead hbinding hcompatible hfresh _ ih =>
+      exact .scalar hsourceRead hbinding hcompatible hfresh ih
+
+/-- Every cast of constructor-ready arguments targets `tobject`. -/
+theorem ExplicitArgsPlan.ConstructorReady.expectedTypes_tobject
+    {source : State}
+    {plan : ExplicitArgsPlan}
+    {context finalContext : ExplicitValueContext}
+    (hready :
+      ExplicitArgsPlan.ConstructorReady source plan
+        context finalContext) :
+    ∀ type ∈ plan.expectedTypes, type = ImpureType.tobject := by
+  induction hready with
+  | nil => simp [ExplicitArgsPlan.expectedTypes]
+  | erased _ ih | identity _ _ _ _ ih | scalar _ _ _ _ _ ih =>
+      intro type htype
+      simp only [ExplicitArgsPlan.expectedTypes, List.map_cons, List.mem_cons] at htype
+      rcases htype with htype | htype
+      · exact htype
+      · exact ih type htype
+
+/-- Call values related at `tobject` everywhere are related object values. -/
+theorem ExplicitCallValuesRelation.objectValues
+    {byteOrder : ByteOrder}
+    {target : State}
+    {embedding : AddressEmbedding sourceNext targetNext}
+    {types : List Expr}
+    {sourceValues targetValues : List Value}
+    (hrelation :
+      ExplicitCallValuesRelation byteOrder target embedding
+        types sourceValues targetValues)
+    (htypes : ∀ type ∈ types, type = ImpureType.tobject) :
+    ExplicitObjectValuesRelation byteOrder target embedding
+      sourceValues targetValues := by
+  induction hrelation with
+  | nil => exact .nil
+  | cons hhead _ ih =>
+      have htype := htypes _ List.mem_cons_self
+      subst htype
+      exact .cons hhead (ih fun type htype => htypes type (List.mem_cons_of_mem _ htype))
+
+/--
+Constructor-ready arguments execute left to right and produce related source
+and target field lists over the real argument semantics.
+-/
+theorem ExplicitArgsPlan.ConstructorReady.evaluation_exists
+    {primitives : Primitives}
+    {source target : State}
+    {embedding : AddressEmbedding source.next target.next}
+    {plan : ExplicitArgsPlan}
+    {context finalContext : ExplicitValueContext}
+    (hready :
+      ExplicitArgsPlan.ConstructorReady source plan
+        context finalContext)
+    (hfresh :
+      ExplicitArgsPlan.FreshOutputs plan)
+    (htarget :
+      target.WellFormed RuntimeLimits.lean64)
+    (hrelated :
+      source.RelatedValues primitives.byteOrder target embedding context)
+    (hcorrespondence :
+      ExplicitHeapCorrespondence primitives.byteOrder source target embedding) :
+    ∃ finalTarget,
+      ∃ finalEmbedding :
+          AddressEmbedding source.next finalTarget.next,
+      ∃ sourceFields targetFields,
+        ExplicitArgsPlan.Evaluation primitives.byteOrder plan
+          target finalTarget ∧
+        embedding.Extends finalEmbedding ∧
+        finalTarget.WellFormed RuntimeLimits.lean64 ∧
+        source.RelatedValues primitives.byteOrder finalTarget finalEmbedding
+          finalContext ∧
+        ExplicitHeapCorrespondence primitives.byteOrder source
+          finalTarget finalEmbedding ∧
+        EvalArgs (model primitives.withConcreteBoxing)
+          source plan.sourceArgs sourceFields ∧
+        EvalArgs (model primitives.withConcreteBoxing)
+          finalTarget plan.outputArgs targetFields ∧
+        ValuesReferenceBelow source.next sourceFields ∧
+        ExplicitObjectValuesRelation primitives.byteOrder finalTarget
+          finalEmbedding sourceFields targetFields := by
+  obtain
+      ⟨finalTarget, finalEmbedding, sourceFields, targetFields,
+        hevaluation, hextends, hfinal, hfinalRelated, hfinalHeap,
+        hsourceArgs, htargetArgs, hsourceFields, hfields⟩ :=
+    hready.callReady.evaluation_exists hfresh htarget
+      hrelated hcorrespondence
+  exact
+    ⟨finalTarget, finalEmbedding, sourceFields, targetFields,
+      hevaluation, hextends, hfinal, hfinalRelated, hfinalHeap,
+      hsourceArgs, htargetArgs, hsourceFields,
+      hfields.objectValues hready.expectedTypes_tobject⟩
+
+/--
+Constructor-ready arguments of a constructor with no runtime field (`info.isScalar = true`)
+simulate the real source and transformed declarations: after the argument evaluation, both `let`s
+keep their states and yield the boxed scalar `.tagged info.cidx`, related to itself.
+-/
+theorem ExplicitArgsPlan.ConstructorReady.scalarConstructorLetSimulation_exists
+    {primitives : Primitives}
+    {source target : State}
+    {embedding : AddressEmbedding source.next target.next}
+    {plan : ExplicitArgsPlan}
+    {context finalContext : ExplicitValueContext}
+    {info : CtorInfo}
+    {sourceType targetType : Expr}
+    (hargumentsReady :
+      ExplicitArgsPlan.ConstructorReady source plan
+        context finalContext)
+    (hfresh :
+      ExplicitArgsPlan.FreshOutputs plan)
+    (htarget :
+      target.WellFormed RuntimeLimits.lean64)
+    (hrelated :
+      source.RelatedValues primitives.byteOrder target embedding context)
+    (hcorrespondence :
+      ExplicitHeapCorrespondence primitives.byteOrder
+        source target embedding)
+    (scalar : info.isScalar = true) :
+    ∃ finalTarget,
+      ∃ finalEmbedding :
+          AddressEmbedding source.next finalTarget.next,
+        ExplicitArgsPlan.Evaluation primitives.byteOrder plan
+          target finalTarget ∧
+        embedding.Extends finalEmbedding ∧
+        source.RelatedValues primitives.byteOrder
+          finalTarget finalEmbedding finalContext ∧
+        EvalLet (model primitives.withConcreteBoxing) source sourceType
+          (.ctor info plan.sourceArgs.toArray) source (.tagged info.cidx) ∧
+        EvalLet (model primitives.withConcreteBoxing) finalTarget targetType
+          (.ctor info plan.outputArgs.toArray) finalTarget (.tagged info.cidx) ∧
+        ExplicitValueRelation primitives.byteOrder finalTarget finalEmbedding
+          ImpureType.tobject (.tagged info.cidx) (.tagged info.cidx) := by
+  obtain
+      ⟨finalTarget, finalEmbedding, _, _,
+        hevaluation, hextends, _, hfinalRelated,
+        _, hsourceArgs, htargetArgs, _, _⟩ :=
+    hargumentsReady.evaluation_exists hfresh htarget
+      hrelated hcorrespondence
+  obtain ⟨sourceStep, targetStep, resultRelation⟩ :=
+    ExplicitArgsPlan.scalarConstructorLetSimulation
+      (embedding := finalEmbedding) (sourceType := sourceType) (targetType := targetType)
+      hsourceArgs htargetArgs scalar
+  exact
+    ⟨finalTarget, finalEmbedding, hevaluation, hextends, hfinalRelated,
+      sourceStep, targetStep, resultRelation⟩
 
 end Runtime
 

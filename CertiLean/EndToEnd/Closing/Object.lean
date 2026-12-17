@@ -10,6 +10,7 @@ import CertiLean.EndToEnd.ObjectArgument
 import CertiLean.Simulation.Concrete.Cases.ObjTagStraightLine
 import CertiLean.Simulation.Concrete.Cases.ObjTagSlice
 import CertiLean.Simulation.Concrete.Data.ObjTagArms
+import CertiLean.Simulation.Concrete.Reads.Entry
 
 /-!
 # The closing theorem for a body that branches on the tag of an object parameter
@@ -76,16 +77,8 @@ def objectEntryState (parameter : Param .impure) (o : Option UInt32) :
 theorem objectEntryState_read {parameter : Param .impure} {o : Option UInt32}
     {fvarId : FVarId} {value : CertiLean.Runtime.Value}
     (read : (objectEntryState parameter o).read fvarId = some value) :
-    fvarId = parameter.fvarId ∧ value = (objectSource o).2 := by
-  simp only [objectEntryState, CertiLean.Runtime.State.write,
-    CertiLean.Runtime.State.read] at read
-  split at read
-  · next sameName =>
-      refine ⟨?_, (Option.some.inj read).symm⟩
-      cases fvarId
-      exact congrArg FVarId.mk sameName
-  · rw [objectSource_locals] at read
-    cases read
+    fvarId = parameter.fvarId ∧ value = (objectSource o).2 :=
+  CertiLean.Runtime.State.read_write_unbound (objectSource_locals o) read
 
 /-- The source value of `o` has every impure type that emits as `lean_object *`. -/
 theorem generatedValueType_objectSource {type : Expr}
@@ -1133,7 +1126,7 @@ theorem of_objectParametersReady {directContext : Direct.Context}
   · cases checked
 
 /-- The source object parameter is read from its generated local at entry. -/
-noncomputable def objectReads
+def objectReads
     {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
     {directContext : Direct.Context} {loweringState : ToClight.State}
     {parameter : Param .impure} {name sourceName : String} {identifier : Clight.Ident}
@@ -1155,23 +1148,12 @@ noncomputable def objectReads
         (objectArgument initialMemory o).2) :
     ScopedCapturedReadBoundary program runtime directContext
       (Scope.empty.addParams [parameter]) loweringState entryLocals entryTemps blockAllocation
-      entryMemory (objectEntryState parameter o) where
-  capture {_} {_} _ sourceRead := Classical.choice (by
-    obtain ⟨rfl, rfl⟩ := objectEntryState_read sourceRead
-    exact ⟨{
-      sourceName := name
-      sourceSurfaceType := Surface.CType.leanObjectPointer
-      sourceBinding := ⟨sourceName, identifier, objectType, .variable⟩
-      readBlock := block
-      targetValue := (objectArgument initialMemory o).2
-      argumentEmission := emitted
-      sourceBindingLookup := bindingLookup
-      sourceTypeTranslation := ofType_leanObjectPointer
-      sourceKind := rfl
-      sourceLocalLookup := lookup
-      valueRelated := represented
-      targetObjectCasted := fun _ => objectArgument_casted initialMemory o
-      evaluation := .lvalue (.local lookup) stored }⟩)
+      entryMemory (objectEntryState parameter o) :=
+  ScopedCapturedReadBoundary.ofOrigin
+    ⟨name, .leanObjectPointer, ⟨sourceName, identifier, objectType, .variable⟩, emitted,
+      bindingLookup, ofType_leanObjectPointer, rfl⟩
+    objectEntryState_read lookup represented (fun _ => objectArgument_casted initialMemory o)
+    (.lvalue (.local lookup) stored)
 
 /-- Two checked programs with the same input are equal. -/
 theorem CheckedProgram.eq_of_input : ∀ {left right : CheckedProgram},
@@ -1629,7 +1611,8 @@ theorem objectRefines {fragment : ObjectFragment} (ready : input.ObjectReady fra
   have objectTagAbsent :=
     functionNames.objectTagLocalAbsent
       ⟨allocator input.program runtime, _, _, entryTemps, entryMemory, entry⟩
-      (IsScalarRuntimeLayer.tagIds Program.GeneratedMainInlineHeader.identifiers)
+      (GeneratedMain.InlineHeaderClight.objectTagIdentifiers
+          Program.GeneratedMainInlineHeader.identifiers)
       IsScalarRuntimeLayer.objectTag_identifier
   obtain ⟨certificate⟩ :=
     objectBodyCertificate (certified := input.programCertificate) (functionDeclaration := input.declaration)

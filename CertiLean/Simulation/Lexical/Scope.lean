@@ -122,7 +122,7 @@ end VariableNamesAccounted
 A generated-local read boundary restricted to the variables admitted by one
 lexical scope.
 -/
-structure ScopedJumpCapturedReadBoundary
+abbrev ScopedJumpCapturedReadBoundary
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
@@ -134,131 +134,29 @@ structure ScopedJumpCapturedReadBoundary
     (targetLocals : ClightSemantics.LocalEnvironment model)
     (targetTemps : ClightSemantics.TempEnvironment model)
     (memory : model.Memory)
-    (sourceState : rt.State) : Type where
-  capture :
-    ∀ {fvarId : FVarId} {sourceValue : rt.Value},
-      scope.variables fvarId →
-      rt.read sourceState fvarId = some sourceValue →
-      CapturedLocalRead refinement directContext loweringState
-        targetLocals targetTemps memory fvarId sourceValue
+    (sourceState : rt.State) : Type :=
+  ScopedReads scope rt.read
+    (CapturedLocalRead refinement directContext loweringState targetLocals targetTemps memory)
+    sourceState
 
-namespace ScopedJumpCapturedReadBoundary
+namespace ScopedReads
 
 /--
-Actual evaluation of arguments admitted by the current lexical scope supplies
-the exact generated-local reads needed by progressive jump assignment.
+Transport scoped captured reads across lowering that preserves every existing local binding.
 -/
-theorem evalArgsRemainingFVarReadsNonempty
-    {rt : RuntimeModel}
+def rebaseLoweringStatePreserving
+    {Source State : Type}
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement rt model clightContext}
+    {ValueRelation : Source → model.Value → Prop}
     {directContext : Direct.Context}
     {scope : Scope}
-    {loweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    {sourceState : rt.State}
-    {arguments : List (Arg .impure)}
-    {sourceValues : List rt.Value}
-    (argumentsReady :
-      Every (ArgReady scope) arguments)
-    (reads :
-      ScopedJumpCapturedReadBoundary refinement directContext scope
-        loweringState targetLocals targetTemps memory sourceState)
-    (evaluation :
-      EvalArgs rt sourceState arguments sourceValues) :
-    Nonempty
-      (RemainingFVarReads refinement directContext loweringState
-        targetLocals targetTemps memory arguments sourceValues) := by
-  induction evaluation with
-  | nil =>
-      exact ⟨()⟩
-  | cons head tail inductionHypothesis =>
-      change
-        ArgReady scope _ ∧ Every (ArgReady scope) _ at argumentsReady
-      rcases argumentsReady with ⟨headReady, tailReady⟩
-      rcases inductionHypothesis tailReady with ⟨tailReads⟩
-      cases head with
-      | erased =>
-          exact ⟨(), tailReads⟩
-      | fvar sourceRead =>
-          exact ⟨reads.capture headReady sourceRead, tailReads⟩
-
-/--
-Choose the exact argument reads justified by lexical readiness and actual
-source evaluation.
--/
-noncomputable def evalArgsRemainingFVarReads
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement rt model clightContext}
-    {directContext : Direct.Context}
-    {scope : Scope}
-    {loweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    {sourceState : rt.State}
-    {arguments : List (Arg .impure)}
-    {sourceValues : List rt.Value}
-    (argumentsReady :
-      Every (ArgReady scope) arguments)
-    (reads :
-      ScopedJumpCapturedReadBoundary refinement directContext scope
-        loweringState targetLocals targetTemps memory sourceState)
-    (evaluation :
-      EvalArgs rt sourceState arguments sourceValues) :
-    RemainingFVarReads refinement directContext loweringState
-      targetLocals targetTemps memory arguments sourceValues :=
-  Classical.choice
-    (evalArgsRemainingFVarReadsNonempty argumentsReady reads evaluation)
-
-/-- Restrict a scoped read boundary along lexical-scope containment. -/
-def restrict
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement rt model clightContext}
-    {directContext : Direct.Context}
-    {smaller larger : Scope}
-    {loweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    {sourceState : rt.State}
-    (extension :
-      ScopeExtension smaller larger)
-    (reads :
-      ScopedJumpCapturedReadBoundary refinement directContext larger
-        loweringState targetLocals targetTemps memory sourceState) :
-    ScopedJumpCapturedReadBoundary refinement directContext smaller
-      loweringState targetLocals targetTemps memory sourceState where
-  capture inScope sourceRead :=
-    reads.capture (extension.variables _ inScope) sourceRead
-
-/--
-Transport scoped reads across lowering that preserves every existing local
-binding.
--/
-noncomputable def rebaseLoweringStatePreserving
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement rt model clightContext}
-    {directContext : Direct.Context}
-    {scope : Scope}
+    {lookup : State → FVarId → Option Source}
     {initialLoweringState finalLoweringState : ToClight.State}
     {targetLocals : ClightSemantics.LocalEnvironment model}
     {targetTemps : ClightSemantics.TempEnvironment model}
     {memory : model.Memory}
-    {sourceState : rt.State}
+    {sourceState : State}
     (preserves :
       ∀ {name binding},
         ToClight.findLocal? name initialLoweringState.locals =
@@ -266,77 +164,90 @@ noncomputable def rebaseLoweringStatePreserving
           ToClight.findLocal? name finalLoweringState.locals =
             some binding)
     (reads :
-      ScopedJumpCapturedReadBoundary refinement directContext scope
-        initialLoweringState targetLocals targetTemps memory sourceState) :
-    ScopedJumpCapturedReadBoundary refinement directContext scope
-      finalLoweringState targetLocals targetTemps memory sourceState where
+      ScopedReads scope lookup
+        (CapturedLocalReadWith clightContext ValueRelation directContext initialLoweringState
+          targetLocals targetTemps memory)
+        sourceState) :
+    ScopedReads scope lookup
+      (CapturedLocalReadWith clightContext ValueRelation directContext finalLoweringState
+        targetLocals targetTemps memory)
+      sourceState where
   capture inScope sourceRead :=
-    CapturedLocalRead.rebaseLoweringStatePreserving preserves
+    CapturedLocalReadWith.rebaseLoweringStatePreserving preserves
       (reads.capture inScope sourceRead)
 
 /--
-Relocate scoped reads when the selected generated entry proves exactly the
-lookups required by those reads.
+Relocate scoped captured reads when the selected generated entry resolves exactly the binding
+required by each captured variable.
 
-This pointwise interface is intentionally weaker than preserving the complete
-incoming local stack.  A jump may leave an inner C block, but every variable
-captured by the selected join must still have its own exact binding at the
-label entry.
+This pointwise interface is weaker than preserving the complete incoming local stack: a jump may
+leave an inner C block while every captured variable keeps its exact binding at the label entry.
 -/
-noncomputable def relocateLoweringState
-    {rt : RuntimeModel}
+def relocateLoweringState
+    {Source State : Type}
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement rt model clightContext}
+    {ValueRelation : Source → model.Value → Prop}
     {directContext : Direct.Context}
     {scope : Scope}
+    {lookup : State → FVarId → Option Source}
     {initialLoweringState finalLoweringState : ToClight.State}
     {targetLocals : ClightSemantics.LocalEnvironment model}
     {targetTemps : ClightSemantics.TempEnvironment model}
     {memory : model.Memory}
-    {sourceState : rt.State}
+    {sourceState : State}
     (reads :
-      ScopedJumpCapturedReadBoundary refinement directContext scope
-        initialLoweringState targetLocals targetTemps memory sourceState)
+      ScopedReads scope lookup
+        (CapturedLocalReadWith clightContext ValueRelation directContext initialLoweringState
+          targetLocals targetTemps memory)
+        sourceState)
     (resolves :
-      ∀ {fvarId : FVarId} {sourceValue : rt.Value}
+      ∀ {fvarId : FVarId} {sourceValue : Source}
           (inScope : scope.variables fvarId)
-          (sourceRead : rt.read sourceState fvarId = some sourceValue),
+          (sourceRead : lookup sourceState fvarId = some sourceValue),
         let read := reads.capture inScope sourceRead
         ToClight.findLocal? read.sourceName finalLoweringState.locals =
           some read.sourceBinding) :
-    ScopedJumpCapturedReadBoundary refinement directContext scope
-      finalLoweringState targetLocals targetTemps memory sourceState where
+    ScopedReads scope lookup
+      (CapturedLocalReadWith clightContext ValueRelation directContext finalLoweringState
+        targetLocals targetTemps memory)
+      sourceState where
   capture inScope sourceRead :=
     let read := reads.capture inScope sourceRead
-    CapturedLocalRead.relocateLoweringState read
-      (resolves inScope sourceRead)
+    CapturedLocalReadWith.relocateLoweringState read (resolves inScope sourceRead)
 
-/-- Transport scoped reads across an unchanged generated-local list. -/
-noncomputable def rebaseLoweringState
-    {rt : RuntimeModel}
+/-- Transport scoped captured reads across an unchanged generated-local list. -/
+def rebaseLoweringState
+    {Source State : Type}
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement rt model clightContext}
+    {ValueRelation : Source → model.Value → Prop}
     {directContext : Direct.Context}
     {scope : Scope}
+    {lookup : State → FVarId → Option Source}
     {initialLoweringState finalLoweringState : ToClight.State}
     {targetLocals : ClightSemantics.LocalEnvironment model}
     {targetTemps : ClightSemantics.TempEnvironment model}
     {memory : model.Memory}
-    {sourceState : rt.State}
+    {sourceState : State}
     (localsEqual :
       finalLoweringState.locals = initialLoweringState.locals)
     (reads :
-      ScopedJumpCapturedReadBoundary refinement directContext scope
-        initialLoweringState targetLocals targetTemps memory sourceState) :
-    ScopedJumpCapturedReadBoundary refinement directContext scope
-      finalLoweringState targetLocals targetTemps memory sourceState where
+      ScopedReads scope lookup
+        (CapturedLocalReadWith clightContext ValueRelation directContext initialLoweringState
+          targetLocals targetTemps memory)
+        sourceState) :
+    ScopedReads scope lookup
+      (CapturedLocalReadWith clightContext ValueRelation directContext finalLoweringState
+        targetLocals targetTemps memory)
+      sourceState where
   capture inScope sourceRead :=
-    CapturedLocalRead.rebaseLoweringState localsEqual
+    CapturedLocalReadWith.rebaseLoweringState localsEqual
       (reads.capture inScope sourceRead)
+
+end ScopedReads
+
+namespace ScopedJumpCapturedReadBoundary
 
 /--
 The `lean_box(0)` call preserves every read admitted by the

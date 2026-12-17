@@ -56,8 +56,9 @@ position is a C call of the generated function, and whose closed calls of every 
 counted runs at headroom 0 (`refined`: every call relation of closed calls of names other than the
 declaration's is `CountedCallsRefine` over `functions`), at the parameter shapes of the
 declaration under `signature` (`ready`), in a module whose bodies pass the shape check
-(`module`), whose primitives preserve the shapes (`primitiveShaped`, `literal`, `boxing`) and do
-not call the declaration's name (`primitiveCalls`), refines in the model of its closed calls from
+(`module`), whose primitives preserve the shapes (`primitiveShaped`, `literal`, `boxing`), do
+not call the declaration's name (`primitiveCalls`) and keep counted objects counted (`keeps`), and
+whose leaves pass the setter check (`guarded`), refines in the model of its closed calls from
 every caller memory with the counts (`CountedShapedCallRefines`). By `startRunsAt_of_members` at
 the one member `f`, whose property of each call is the counted run of the generated function from
 typed shaped arguments below `next` with the result type of the declaration (`ModuleCallRunWith`
@@ -101,7 +102,9 @@ theorem countedShapedCallRefinesWith_member (f : SelfTailCallee program runtime)
     (ready :
       CountedShapedReadyWith certified program runtime projectionIds [f.callee.declaration]
         (primitives.withPartialApply (GlobalInfo.ofDecls [f.callee.declaration])) functions
-        f.callee (signature.locals f.callee.declaration.name) true leaf f.callee.code) :
+        f.callee (signature.locals f.callee.declaration.name) true leaf f.callee.code)
+    (keeps : (primitives.withPartialApply (GlobalInfo.ofDecls [f.callee.declaration])).KeepsCounted)
+    (guarded : ∀ code, leaf code → Runtime.setsGuarded true [] [] code = true) :
     CountedShapedCallRefines program runtime projectionIds primitives
       (signature.locals f.callee.declaration.name) f.callee.lowered.function f.callee.declaration
       f.callee.code := by
@@ -204,7 +207,9 @@ theorem countedShapedCallRefinesWith_member (f : SelfTailCallee program runtime)
             both fun _ _ _ _ _ _ _ ran => ran.2
         refine ⟨fun reserved rootMemory _ _ _ _ _ allocated =>
             ready.countedRecursive checkedProgramInput baseContext_eq counted entries
-              (fun _ _ _ _ _ call => closedR _ _ _ _ _ call.1) g.callee.returnTypesReady allocated
+              (fun _ _ _ _ _ call => closedR _ _ _ _ _ call.1)
+              (keeps.closedCall fun _ _ _ _ _ call => closedR _ _ _ _ _ call.1) guarded
+              g.callee.returnTypesReady allocated
               (fun _ _ argumentArray resultId =>
                 g.restartAt_of_shapedCalls (KeepsJump.up (CountsReady.keepsJump 0))
                   (fun _ _ _ held => held _ List.mem_cons_self)
@@ -239,8 +244,9 @@ theorem countedShapedCallRefinesWith_member (f : SelfTailCallee program runtime)
                 extension preserved run
               exact
                 ready.countedRecursive checkedProgramInput baseContext_eq counted entries
-                  (fun _ _ _ _ _ call => closedR _ _ _ _ _ call.1) g.callee.returnTypesReady
-                  allocated
+                  (fun _ _ _ _ _ call => closedR _ _ _ _ _ call.1)
+                  (keeps.closedCall fun _ _ _ _ _ call => closedR _ _ _ _ _ call.1) guarded
+                  g.callee.returnTypesReady allocated
                   (fun _ _ argumentArray resultId =>
                     g.restartAt_of_shapedCalls (KeepsJump.up (CountsReady.keepsJump 0))
                       (fun _ _ _ held => held _ List.mem_cons_self)

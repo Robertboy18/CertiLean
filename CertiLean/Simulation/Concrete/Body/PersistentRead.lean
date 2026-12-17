@@ -17,9 +17,10 @@ import CertiLean.Simulation.Concrete.Heap.PersistentRead
   targets), each of whose locals is not owned and joins the owned locals of the rest, with object
   projections `let y := x.i` between them whose locals stay borrowed, unboxed scalar literals
   and `Nat` literals below `UInt32.size` whose locals join the owned locals, and the nodes of a
-  covered body that `checkCoveredBody` takes: boxed scalars, constructors with runtime fields,
-  calls that pass the call check, nonpersistent and persistent `inc`, scalar and machine-word
-  stores; the first other node starts a body of `checkCoveredReads`.
+  covered body that `checkCoveredBody` takes: boxed scalars, constructors with runtime fields
+  together with the scalar and machine-word stores into the new object after them, calls that
+  pass the call check, nonpersistent and persistent `inc`; the first other node starts a body of
+  `checkCoveredReads`.
   Each read and each boxed scalar walks the rest of the body once (`argumentUses`), and a node
   between the reads whose rest fails is checked again by `checkCoveredReads`.
 * `checkPersistentReads_sound`: for every body that passes it and whose returns have the result
@@ -68,21 +69,20 @@ projection `let y := x.i` with an object type, whose local is not owned, leaves 
 `UInt32.size` of a local with an object type, when `x` is not owned (`x` joins `owned`), and after
 the nodes that `checkCoveredBody` takes without a call, on the same owned locals as there: a
 constructor `let y := ctor xs` with a runtime field whose arguments are locals of object types
-(`objectArguments`, consumed by `consumeOwned`; `y` joins the rest), a boxed scalar
+(`objectArguments`, consumed by `consumeOwned`; `y` joins the rest), with the front chain of
+stores into `y` that follows it (`ScalarSetChain.strip`: scalar stores `sset` whose offset fits in
+32 bits and whose address is aligned for its type, machine-word stores `uset` whose index fits in
+32 bits), after which the reads go on, a boxed scalar
 `let y := v` (`boxedScalarLet`; `y` joins `owned` `1 + argumentUses` times), a nonpersistent
 `inc x n` with `n ≤ LEAN_RC_INC_MAX` and `n ≤ budget` (`x` joins `owned` `n` times, the rest
-within `budget - n`), a persistent `inc`, a scalar store `sset` whose offset fits in 32 bits and
-whose address is aligned for its type, a machine-word store `uset` whose index fits in 32 bits, and
-a call `let y := f ids` that passes the call check `call` with the borrow flags `flags` and the cost
+within `budget - n`), a persistent `inc`, and a call `let y := f ids` that passes the call check `call` with the borrow flags `flags` and the cost
 `cost ≤ budget`, on owned locals `ids`, whose local is not owned (the owned locals of the owned
 positions move into the call by `consumeOwned`; `y` joins the rest, within `budget - cost`); any
 other body passes `checkCoveredReads` with the call check `call`, as does a node between the reads
 whose rest fails. The locals are compared by the UTF-8 bytes of their names
 (`Utf8.FVarId.bytesBEq`). Each read and each boxed scalar walks the rest of the body once
-(`argumentUses`). The check does not exclude a store into the object of a read value before a
-later read of the same static or cell: a read value is persistent when its object is uncounted, not
-when its contents stay, and a store keeps the count (`PersistentReadReady.scalarSet`); what bounds
-the stores is the writable target memory that their counted simulation asks of the stored object.
+(`argumentUses`). A store is taken only into the object of the constructor just before it, which
+is counted, so no store reaches the object of a read value.
 -/
 def checkPersistentReads (module : BodyModule program functions)
     (callee : GeneratedCallee program runtime)
@@ -117,7 +117,8 @@ def checkPersistentReads (module : BodyModule program functions)
                     match CertiLean.Runtime.consumeOwned ids owned with
                     | some kept =>
                         checkPersistentReads module callee call fuel budget
-                          (declaration.fvarId :: kept) next
+                          (declaration.fvarId :: kept)
+                          (ScalarSetChain.strip declaration.fvarId next)
                     | none => false
                 | none => false
           | _ => false) ||
@@ -145,18 +146,6 @@ def checkPersistentReads (module : BodyModule program functions)
               (List.replicate count objectId ++ owned) next) ||
         checkCoveredReads module callee call (fuel + 1) budget owned
           (.inc objectId count check persistent next)
-  | fuel + 1, budget, owned, .sset objectId wordIndex offset valueId type next =>
-      (decide (8 * wordIndex + offset < UInt32.size) &&
-          decide (Int.ofNat (8 + 8 * wordIndex + offset) %
-            ScalarSetRuntimeLayer.storeAlignment type = 0) &&
-          checkPersistentReads module callee call fuel budget owned next) ||
-        checkCoveredReads module callee call (fuel + 1) budget owned
-          (.sset objectId wordIndex offset valueId type next)
-  | fuel + 1, budget, owned, .uset objectId index valueId next =>
-      (decide (index < UInt32.size) &&
-          checkPersistentReads module callee call fuel budget owned next) ||
-        checkCoveredReads module callee call (fuel + 1) budget owned
-          (.uset objectId index valueId next)
   | fuel, budget, owned, code => checkCoveredReads module callee call fuel budget owned code
 
 /-- A body of `callee` that passes `checkPersistentReads` on `owned` within the headroom `budget`,
@@ -322,14 +311,17 @@ theorem checkPersistentReads_sound {module : BodyModule program functions}
                 have reorder := CertiLean.Runtime.consumeOwned_perm consumed
                 obtain ⟨setterHeader⟩ := constructors.2.1
                 obtain ⟨functionDeclaration, directContext_eq⟩ := literals.1
+                obtain ⟨setters⟩ := constructors.2.2.2.1
                 exact .reference constructors.1 directContext_eq setterHeader valueShape
                   arguments_eq (by simp at reference ⊢; omega) objectTypes reorder
                   (fun other member =>
                     freshOf notOwned other
                       (reorder.symm.subset (List.mem_append_right _ member)))
+                  constructors.2.2.1 setters constructors.2.2.2.2
                   (checkPersistentReads_sound calls includes decrementRefinement
                     incrementHeader decrementHeader lets literals constructors input_eq
-                    ready.letDecl_next rest)
+                    ((ScalarSetChain.strip_chain declaration.fvarId next).codeReady_tail
+                      ready.letDecl_next) rest)
               · cases rest
             · cases rest
           · simp at projected
@@ -364,37 +356,6 @@ theorem checkPersistentReads_sound {module : BodyModule program functions}
       · exact .covered
           (checkCoveredReads_sound includes decrementRefinement incrementHeader decrementHeader
             lets literals constructors calls ready covered)
-  | fuel + 1, budget, owned, .sset objectId wordIndex offset valueId type next, ready, checked => by
-      unfold checkPersistentReads at checked
-      rcases Bool.or_eq_true_iff.mp checked with checked | covered
-      · cases ready with
-        | scalarSet nextReady =>
-          simp only [Bool.and_eq_true, decide_eq_true_eq] at checked
-          obtain ⟨⟨offsetFit, aligned⟩, rest⟩ := checked
-          obtain ⟨functionDeclaration, directContext_eq⟩ := literals.1
-          obtain ⟨setters⟩ := constructors.2.2.2.1
-          exact .scalarSet constructors.2.2.1 directContext_eq setters constructors.2.2.2.2
-            offsetFit aligned
-            (checkPersistentReads_sound calls includes decrementRefinement incrementHeader
-              decrementHeader lets literals constructors input_eq nextReady rest)
-      · exact .covered
-          (checkCoveredReads_sound includes decrementRefinement incrementHeader decrementHeader
-            lets literals constructors calls ready covered)
-  | fuel + 1, budget, owned, .uset objectId index valueId next, ready, checked => by
-      unfold checkPersistentReads at checked
-      rcases Bool.or_eq_true_iff.mp checked with checked | covered
-      · cases ready with
-        | usizeSet nextReady =>
-          simp only [Bool.and_eq_true, decide_eq_true_eq] at checked
-          obtain ⟨indexFit, rest⟩ := checked
-          obtain ⟨functionDeclaration, directContext_eq⟩ := literals.1
-          obtain ⟨setters⟩ := constructors.2.2.2.1
-          exact .usizeSet constructors.2.2.1 directContext_eq setters indexFit
-            (checkPersistentReads_sound calls includes decrementRefinement incrementHeader
-              decrementHeader lets literals constructors input_eq nextReady rest)
-      · exact .covered
-          (checkCoveredReads_sound includes decrementRefinement incrementHeader decrementHeader
-            lets literals constructors calls ready covered)
   | _ + 1, _, _, .return _, ready, checked
   | _ + 1, _, _, .dec .., ready, checked
   | _ + 1, _, _, .jp .., ready, checked
@@ -403,6 +364,8 @@ theorem checkPersistentReads_sound {module : BodyModule program functions}
   | _ + 1, _, _, .unreach _, ready, checked
   | _ + 1, _, _, .oset .., ready, checked
   | _ + 1, _, _, .setTag .., ready, checked
+  | _ + 1, _, _, .sset .., ready, checked
+  | _ + 1, _, _, .uset .., ready, checked
   | _ + 1, _, _, .del .., ready, checked => .covered
       (checkCoveredReads_sound includes decrementRefinement incrementHeader decrementHeader lets
         literals constructors calls ready checked)

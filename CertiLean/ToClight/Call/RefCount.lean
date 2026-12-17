@@ -49,9 +49,9 @@ theorem ofType_objectPointer
     (certificate :
       HeaderBoundaryCertificate context header ids) :
     ToClight.ofType context .leanObjectPointer =
-      .ok (objectPointerType ids) := by
+      .ok ids.objectPointerType := by
   simp [Surface.CType.leanObjectPointer, ToClight.ofType,
-    ToClight.pointerType, objectPointerType,
+    ToClight.pointerType, ObjectHeaderIdentifiers.objectPointerType,
     certificate.leanObjectType, Bind.bind, Pure.pure,
     Except.bind, Except.pure]
 
@@ -905,6 +905,8 @@ that the runtime-header prototypes use.
 
 namespace CertiLean.EmitC.RuntimeHeaderClight
 
+open CertiLean.CompCert.V318
+
 /-- `ToClight.ofType` lowers `lean_object *` to `objectPointerType context`. -/
 theorem ofType_leanObjectPointer
     (context : ToClight.Context) :
@@ -913,6 +915,23 @@ theorem ofType_leanObjectPointer
   simpa [RuntimeHeaderClight.objectPointerType,
     OwnershipHeaderClight.objectPointerType] using
     OwnershipIncrement.ofType_objectPointer context
+
+/-- The Clight type of a prototyped runtime function with result `void`, parameter types `parameters` and the default
+calling convention. -/
+def voidFunctionType (parameters : List Clight.CType) : Clight.CType :=
+  .function parameters .void Clight.defaultCallingConvention
+
+/-- `ToClight.ofType` lowers the prototype with result `void` and Surface-C parameter types `parameters` to
+`voidFunctionType clight` whenever `ToClight.ofTypes` lowers `parameters` to `clight`. -/
+theorem ofType_voidFunction
+    {context : ToClight.Context}
+    {parameters : List Surface.CType}
+    {clight : List Clight.CType}
+    (lowered : ToClight.ofTypes context parameters = .ok clight) :
+    ToClight.ofType context (.function .void parameters) =
+      .ok (voidFunctionType clight) := by
+  simp [ToClight.ofType, lowered, voidFunctionType,
+    Bind.bind, Pure.pure, Except.bind, Except.pure]
 
 end CertiLean.EmitC.RuntimeHeaderClight
 
@@ -935,33 +954,16 @@ def clightParameters
     (context : ToClight.Context) : List Clight.CType :=
   [RuntimeHeaderClight.objectPointerType context]
 
-/-- Clight function type of `lean_del_object`: `void` result, parameters `clightParameters context` and the default
-calling convention. -/
-def functionType
-    (context : ToClight.Context) : Clight.CType :=
-  .function (clightParameters context) .void
-    Clight.defaultCallingConvention
-
-/-- Clight designator of `lean_del_object`: the variable `header.identifier` of type `functionType context`. -/
+/-- Clight designator of `lean_del_object`: the variable `header.identifier` of the `void` function type over
+`clightParameters context`. -/
 def functionExpression
     {runtimeHeader : Program.HeaderBoundary}
     {context : ToClight.Context}
     (header :
       DeleteHeaderClight.HeaderBoundaryCertificate
         context runtimeHeader) : Clight.Expr :=
-  .variable header.identifier (functionType context)
-
-/-- `ToClight.ofType` lowers the prototype of `lean_del_object` (result `.void`, parameters
-`Direct.objectParameterTypes`) to `functionType context`. -/
-theorem ofType_function
-    (context : ToClight.Context) :
-    ToClight.ofType context
-        (.function .void Direct.objectParameterTypes) =
-      .ok (functionType context) := by
-  simp [Direct.objectParameterTypes,
-    functionType, clightParameters, ToClight.ofType, ToClight.ofTypes,
-    RuntimeHeaderClight.ofType_leanObjectPointer, Bind.bind, Pure.pure, Except.bind,
-    Except.pure]
+  .variable header.identifier
+    (RuntimeHeaderClight.voidFunctionType (clightParameters context))
 
 /-- Lowering the prototyped Surface-C designator of `DeleteHeaderClight.name` (`lean_del_object`) in any state yields
 `functionExpression header` with no setup statements and leaves the state unchanged. -/
@@ -980,13 +982,17 @@ theorem lowerFunction
            value := functionExpression header },
           state) := by
   simpa [Direct.runtimeFunctionWithPrototype, functionExpression,
-    functionType, DeleteHeaderClight.spec,
+    RuntimeHeaderClight.voidFunctionType, DeleteHeaderClight.spec,
     ToClight.decayArray, Clight.Expr.typeOf] using
     (ToClight.lower_global_expression context state
       DeleteHeaderClight.name (.function .void Direct.objectParameterTypes)
-      header.identifier (functionType context)
+      header.identifier
+      (RuntimeHeaderClight.voidFunctionType (clightParameters context))
       (by simpa [DeleteHeaderClight.spec] using header.identifier_eq)
-      (ofType_function context))
+      (RuntimeHeaderClight.ofType_voidFunction
+        (by simp [Direct.objectParameterTypes, clightParameters,
+          ToClight.ofTypes, RuntimeHeaderClight.ofType_leanObjectPointer,
+          Bind.bind, Pure.pure, Except.bind, Except.pure])))
 
 /-- Deterministic lowering certificate for the direct deletion of one captured object: exact lowering of the
 `lean_del_object` designator and of the one-argument list, and reconstructed-header membership of its fundef. -/

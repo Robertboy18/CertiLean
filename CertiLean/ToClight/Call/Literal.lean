@@ -55,9 +55,9 @@ def cstrFunctionExpression
     {runtimeHeader : Program.HeaderBoundary}
     {context : ToClight.Context}
     (header :
-      LiteralHeaderClight.BoundaryCertificate context runtimeHeader) :
+      LiteralHeaderClight.ExternalBoundaryCertificate context runtimeHeader) :
     Clight.Expr :=
-  .variable header.external.cstrToNat.identifier
+  .variable header.cstrToNat.identifier
     (cstrFunctionType context)
 
 /-- Generated `lean_mk_string_unchecked` designator: the literal-header identifier at type
@@ -66,9 +66,9 @@ def stringFunctionExpression
     {runtimeHeader : Program.HeaderBoundary}
     {context : ToClight.Context}
     (header :
-      LiteralHeaderClight.BoundaryCertificate context runtimeHeader) :
+      LiteralHeaderClight.ExternalBoundaryCertificate context runtimeHeader) :
     Clight.Expr :=
-  .variable header.external.mkStringUnchecked.identifier
+  .variable header.mkStringUnchecked.identifier
     (stringFunctionType context)
 
 /-- Under `NatLiteralTargetCompatibility`, the Surface-C pointer to the emitter target's `char` type translates to
@@ -149,7 +149,7 @@ theorem lowerCstrFunction
     (compatibility :
       NatLiteralTargetCompatibility directContext clightContext)
     (header :
-      LiteralHeaderClight.BoundaryCertificate
+      LiteralHeaderClight.ExternalBoundaryCertificate
         clightContext runtimeHeader)
     (state : ToClight.State) :
     (ToClight.lowerExpr clightContext
@@ -168,11 +168,11 @@ theorem lowerCstrFunction
       LiteralHeaderClight.cstrToNatName
       (.function .leanObjectPointer
         (Direct.cstrToNatParameterTypes directContext))
-      header.external.cstrToNat.identifier
+      header.cstrToNat.identifier
       (cstrFunctionType clightContext)
       (by
         simpa [LiteralHeaderClight.cstrToNatSpec] using
-          header.external.cstrToNat.identifier_eq)
+          header.cstrToNat.identifier_eq)
       (ofType_cstrFunction
         directContext clightContext compatibility))
 
@@ -185,7 +185,7 @@ theorem lowerStringFunction
     (compatibility :
       NatLiteralTargetCompatibility directContext clightContext)
     (header :
-      LiteralHeaderClight.BoundaryCertificate
+      LiteralHeaderClight.ExternalBoundaryCertificate
         clightContext runtimeHeader)
     (state : ToClight.State) :
     (ToClight.lowerExpr clightContext
@@ -205,11 +205,11 @@ theorem lowerStringFunction
       LiteralHeaderClight.mkStringUncheckedName
       (.function .leanObjectPointer
         (Direct.mkStringUncheckedParameterTypes directContext))
-      header.external.mkStringUnchecked.identifier
+      header.mkStringUnchecked.identifier
       (stringFunctionType clightContext)
       (by
         simpa [LiteralHeaderClight.mkStringUncheckedSpec] using
-          header.external.mkStringUnchecked.identifier_eq)
+          header.mkStringUnchecked.identifier_eq)
       (ofType_stringFunction
         directContext clightContext compatibility))
 
@@ -391,7 +391,7 @@ theorem lowerUnsignedFunction
       (.function .leanObjectPointer Direct.unsignedToNatParameterTypes)
       header.literalIds.unsignedToNat
       (LiteralInlineClight.unsignedToNatFunctionType context)
-      header.unsignedToNatIdentifier_eq
+      header.inline.literalIdentifiers.unsignedToNatIdentifier_eq
       (_root_.CertiLean.EmitC.LiteralCallLowering.ofType_unsignedFunction
         context))
 

@@ -158,6 +158,17 @@ theorem _root_.CertiLean.EndToEnd.lp64DecrementHeader :
      knownLayout :=
        external _ (OwnershipDecrementHeaderClight.knownLayoutSpec_mem_externalSpecs _) }⟩
 
+/-- The LP64 Clight1 header `Config.lp64Facts.header` retains the deletion declaration
+`lean_del_object` of the runtime specification as an external, from the header equation
+`Config.lp64Facts.header_eq`. -/
+theorem _root_.CertiLean.EndToEnd.lp64DeleteHeader :
+    Nonempty
+      (DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
+        EndToEnd.Config.lp64Facts.header) :=
+  Clight1.RuntimeHeader.externalBoundaryCertificate_of_build _ _ _ _
+    (by simp [DeleteHeaderClight.spec, DeleteHeaderClight.name, RuntimeHeaderClight.externalSpecs])
+    EndToEnd.Config.lp64Facts.header_eq
+
 /--
 The profile `profile` with the header facts of the LP64 Clight1 header
 (`Config.lp64Facts.header`): the header certificates of `lean_box`, the natural-literal helpers,

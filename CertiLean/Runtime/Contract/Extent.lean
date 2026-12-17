@@ -31,10 +31,11 @@ their satisfiability at every ghost at which their outcomes exist, among them th
   covers its permissions, `free_deallocates`, as `extcall_free_sem` frees a block of `malloc`,
   `mallocFree_deallocates`; `Releases.nextBlock_eq`, `Releases.agreesAt`: the
   frontier and every other block kept). `Effect.Ready`: a retained or consumed argument has a
-  writable count (`CountReady`), on which `retains_exists` and `releases_exists` give the outcomes
-  at every framed ghost; a consumed argument needs no freeable permission of its block.
+  count word that is 0 or writable (`CountReady`), on which `retains_exists` and
+  `releases_exists` give the outcomes at every framed ghost; a consumed argument needs no
+  freeable permission of its block.
 * `Contract.Satisfiable ghost memory`: from `memory` every integer has an outcome of `Allocates`,
-  every object with a writable count one of `Retains` and one of `Releases` from whose memory
+  every object with a ready count one of `Retains` and one of `Releases` from whose memory
   every integer has an outcome of `Allocates` (`Satisfiable.outcome_exists`: then every ready
   effect has an outcome for every build from fresh MPZ objects); `ofExtent_satisfiable` from every
   memory, `withWord_satisfiable` from every memory in which the blocks of the entry world are
@@ -106,13 +107,15 @@ theorem Effect.remainder_retained {x y v : Value} (retained : Effect.remainder x
   · cases retained
 
 /-- The object `v` has a reference count, the `int32` at offset 0 of its block, which a store can
-write: `lean_inc` on it has an outcome (`retains_exists`). -/
+write whenever the word is not 0: `lean_inc` and `lean_dec` leave a zero word (a persistent
+object) as it is (`RcModel.incRefN_zero`, `RcModel.decRef_zero`), so on such an object they have
+an outcome (`retains_exists`, `releases_exists`) even where the word is read-only. -/
 def CountReady (memory : Memory.State) (v : Value) : Prop :=
   ∃ block rc, v = .pointer block Offset.zero ∧ DecRef.CountAt memory block Offset.zero rc ∧
-    memory.validAccess .int32 block 0 .writable = true
+    (rc ≠ 0 → memory.validAccess .int32 block 0 .writable = true)
 
 /-- The effect is ready from `memory`: a built result always, a retained or consumed argument
-when it has a writable count (`CountReady`). -/
+when its count word is 0 or writable (`CountReady`). -/
 def Effect.Ready (memory : Memory.State) : Effect → Prop
   | .built => True
   | .retained v => CountReady memory v
@@ -132,15 +135,20 @@ def Retains (ghost : MpzGhost) (memory : Memory.State) (v result : Value)
       RefCountRuntimeLayer.IncrementMemory memory block 1 finalMemory) ∧
     ∀ block, ghost.mpzOf finalMemory block = ghost.mpzOf memory block
 
-/-- At every framed ghost, `lean_inc(v); return v;` on an object with a writable count has an
-outcome: the store of the incremented count keeps the reading of its block (`Framed.count`) and
-of every other block (`Framed.agrees`). -/
+/-- At every framed ghost, `lean_inc(v); return v;` on an object with a count word that is 0 or
+writable has an outcome: no change at the word 0 (`RcModel.incRefN_zero`), else the store of the
+incremented count, which keeps the reading of its block (`Framed.count`) and of every other block
+(`Framed.agrees`). -/
 theorem retains_exists {ghost : MpzGhost} (framed : ghost.Framed) {memory : Memory.State}
     {v : Value} (ready : CountReady memory v) :
     ∃ finalMemory, Retains ghost memory v v finalMemory := by
   obtain ⟨block, rc, rfl, count, writable⟩ := ready
-  obtain ⟨finalMemory, increment⟩ :=
-    RefCountRuntimeLayer.exists_incrementMemory (n := 1) count writable
+  obtain ⟨finalMemory, increment⟩ :
+      ∃ finalMemory, RefCountRuntimeLayer.IncrementMemory memory block 1 finalMemory := by
+    by_cases zero : rc = 0
+    · subst zero
+      exact ⟨memory, 0, count, .inr ⟨CertiLean.Runtime.RcModel.incRefN_zero 1, rfl⟩⟩
+    · exact RefCountRuntimeLayer.exists_incrementMemory (n := 1) count (writable zero)
   refine ⟨finalMemory, rfl, ⟨block, rfl, increment⟩, fun other => ?_⟩
   obtain ⟨_, _, stored | ⟨_, rfl⟩⟩ := increment
   · by_cases same : other = block
@@ -266,10 +274,11 @@ theorem Releases.agreesAt {ghost : MpzGhost} {memory middle : Memory.State} {blo
     · exact Memory.State.store_agreesAt_of_ne ne stored
   · exact outcome.1.agreesAt ne
 
-/-- At every framed ghost, the release of an object with a writable count has an outcome: the
-store of the dropped count while the object stays alive (`Framed.count`, `Framed.agrees`), and
-at the last reference the memory with every permission of the block removed, which deallocates
-the block and changes no other block (`Framed.agrees`). -/
+/-- At every framed ghost, the release of an object with a count word that is 0 or writable has an
+outcome: no change where the dropped count is the same word (the word 0 among them,
+`RcModel.decRef_zero`), the store of the dropped count while the object stays alive
+(`Framed.count`, `Framed.agrees`), and at the last reference the memory with every permission of
+the block removed, which deallocates the block and changes no other block (`Framed.agrees`). -/
 theorem releases_exists {ghost : MpzGhost} (framed : ghost.Framed) {memory : Memory.State}
     {v : Value} (ready : CountReady memory v) : ∃ middle, Releases ghost memory v middle := by
   obtain ⟨block, rc, rfl, count, writable⟩ := ready
@@ -279,7 +288,11 @@ theorem releases_exists {ghost : MpzGhost} (framed : ghost.Framed) {memory : Mem
       · refine ⟨memory, block, rc, rfl, count, ?_⟩
         rw [dropped]
         exact ⟨.inl ⟨same, rfl⟩, fun _ => rfl⟩
-      · obtain ⟨middle, stored⟩ := DecRef.store_some (.int rc'.toUInt32) writable
+      · have nonzero : rc ≠ 0 := by
+          rintro rfl
+          rw [CertiLean.Runtime.RcModel.decRef_zero] at dropped
+          exact same (Option.some.inj dropped).symm
+        obtain ⟨middle, stored⟩ := DecRef.store_some (.int rc'.toUInt32) (writable nonzero)
         refine ⟨middle, block, rc, rfl, count, ?_⟩
         rw [dropped]
         refine ⟨.inr ⟨same, stored⟩, fun other => ?_⟩
@@ -303,9 +316,9 @@ theorem releases_exists {ghost : MpzGhost} (framed : ghost.Framed) {memory : Mem
 
 /--
 A ghost at which, from `memory`, the outcomes of the contracts exist: every integer has a fresh
-MPZ object (`Allocates`), every object with a writable count can be retained (`Retains`), and
-every such object can be released (`Releases`) to a memory from which every integer has a fresh
-MPZ object.
+MPZ object (`Allocates`), every object with a ready count (`CountReady`) can be retained
+(`Retains`), and every such object can be released (`Releases`) to a memory from which every
+integer has a fresh MPZ object.
 -/
 structure Satisfiable (ghost : MpzGhost) (memory : Memory.State) : Prop where
   allocates : ∀ i : Int, ∃ result finalMemory, Allocates ghost memory i result finalMemory

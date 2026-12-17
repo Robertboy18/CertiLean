@@ -72,10 +72,12 @@ reads ground statics and calls only `Nat` comparisons is the module of its defin
 statics, one example of every such body. A body that reads closed integers through their once cells
 and calls only `Nat` and `Int` comparisons, an `Int` one at least, is the module of its definition
 alone too: `negIndex`, the shape of `Int.ctorIdx` (Init.Data.Int.Basic), compares its argument with
-the closed integer `0`, read through its once cell, by the contract call `Int.decLt`; its claim is
-`EndToEnd.ContractOnceModuleCallRefines` over the module of `negIndex` alone, one example of every
-such body. `clampInt8`, the shape of `Int8.ofIntClamp` (Init.Data.SInt.Basic), compares its
-argument with the closed integers `-128` and `127`, read through their once cells, and calls the
+the closed integer `0`, read through its once cell, by the contract call `Int.decLt`; it has no
+count step, so the route keeps its once reads at the inline-closure header and its claim is
+`EndToEnd.HeaderContractOnceModuleCallRefines` over the module of `negIndex` alone, at the values
+of its cells of their generated types, one example of every such body. `clampInt8`, the shape of
+`Int8.ofIntClamp` (Init.Data.SInt.Basic), compares its argument with the closed integers `-128`
+and `127`, read through their once cells, and calls the
 conversion `Int8.ofInt`; `wrapUInt8` compares its argument with the closed number `10 ^ 20`, read
 through its once cell, and calls the conversion `UInt8.ofNat`. A body that compares a once read,
 projects and unboxes no object, has no count step and calls only comparisons of the contract
@@ -252,11 +254,41 @@ example := (CountedRead.opsOf.certified.refines : ∀ value _typed,
     (CertiLean.EndToEnd.Closing.TablesWarm _ _ CountedRead.opsOf.certified.tables_statics
       CountedRead.opsOf.certified.tables_cells value) _ _ _ _ _ _ _ _ _)
 
+-- The module of `lexOf` has no once cell, so its claim states no `OnceStatics.Warm caller`: the
+-- table of once cells of `Closing.TablesWarm` is then warm in every memory
+-- (`OnceStatics.warm_nil`).
+example : CountedRead.lexOf.certified.tables_cells = [] := rfl
+
+open Lean in
+/--
+info: (some #["StaticValues.PlacedAt caller"],
+  "EndToEnd.dispatcher, from every memory reached from an initial world with statics by emitted closure placements, constructor objects and stores into the reserved blocks, at reserved blocks that are pointer blocks of the statics or valid blocks of no object of the world (ClosureStaticReached; the initial memory of every closing input is one at the empty table of statics, ClosureStaticReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry")
+-/
+#guard_msgs in
+#eval show CoreM _ from do
+  let env ← getEnv
+  return (CertiLeanCertify.claimPremises env ``CountedRead.lexOf.certified.refines,
+    CertiLeanCertify.claimScope env ``CountedRead.lexOf.certified.refines)
+
 -- The claim of `callsReadMul` over the module of `callsReadMul` and `readMul`, at every value of
 -- the once cell of the closed integer.
 example := (CountedRead.callsReadMul.certified.refines : ∀ value _typed,
   CertiLean.EndToEnd.IntArithOnceModuleCallRefines CountedRead.callsReadMul.certified.program
     ⟨_, value⟩ _ CountedRead.callsReadMul.certified.function _ _)
+
+-- The claims of `lexPair` and `opsOf` from every memory reached from an initial world with statics
+-- by emitted closure placements, constructor objects and stores into the reserved blocks, at
+-- reserved blocks that are pointer blocks of the statics or valid blocks of no object of the world,
+-- with no premise on the counts or the relation of the caller's memory (`refines_reached`).
+example := (CountedRead.lexPair.certified.refines_reached : ∀ value _typed,
+  CertiLean.EndToEnd.Closing.WarmModuleCountedStaticReachedAt
+    (CertiLean.EndToEnd.Closing.TablesWarm _ _ CountedRead.lexPair.certified.tables_statics
+      CountedRead.lexPair.certified.tables_cells value) _ _ _ _ _ _ _ _ _)
+
+example := (CountedRead.opsOf.certified.refines_reached : ∀ value _typed,
+  CertiLean.EndToEnd.Closing.WarmModuleCountedStaticReachedAt
+    (CertiLean.EndToEnd.Closing.TablesWarm _ _ CountedRead.opsOf.certified.tables_statics
+      CountedRead.opsOf.certified.tables_cells value) _ _ _ _ _ _ _ _ _)
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
@@ -347,9 +379,10 @@ example := (CountedRead.readWord.certified.refines :
 #guard_msgs (drop warning, all) in
 certilean CountedRead.negIndex
 
--- The claim of `negIndex` over the module of `negIndex` alone, at its once cells.
+-- The claim of `negIndex` over the module of `negIndex` alone, at its once cells, at the
+-- inline-closure header.
 example := (CountedRead.negIndex.certified.refines : ∀ value _typed,
-  CertiLean.EndToEnd.ContractOnceModuleCallRefines CountedRead.negIndex.certified.program
+  CertiLean.EndToEnd.HeaderContractOnceModuleCallRefines CountedRead.negIndex.certified.program
     ⟨_, value⟩ ([CountedRead.negIndex.certified.input].map
       CertiLean.EndToEnd.Closing.Input.declaration)
     CountedRead.negIndex.certified.function _ _)
@@ -357,7 +390,7 @@ example := (CountedRead.negIndex.certified.refines : ∀ value _typed,
 -- The premises and the runtime scope that the report states for the claim of `negIndex`.
 open Lean in
 /--
-info: (some #["OnceStatics.Warm caller"], "EndToEnd.dispatcher with the assumed big-number contracts")
+info: (some #["OnceStatics.Warm caller"], "generated-main data runtime with the assumed big-number contracts")
 -/
 #guard_msgs in
 #eval show CoreM _ from do

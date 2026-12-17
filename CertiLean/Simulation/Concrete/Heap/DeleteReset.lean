@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Data.IsSharedLet
+import CertiLean.Simulation.Concrete.Data.ScalarProjLet
 import CertiLean.Simulation.Concrete.Heap.Delete
 import CertiLean.Simulation.Concrete.SelfTail.Bind
 import CertiLean.Source.Ownership.ReuseArms
@@ -820,6 +821,244 @@ open Lean
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge
 
+open CertiLean.CompCert.V318.Concrete.Laws in
+/--
+`countedIsSharedLetRecursive` with one further entry premise `extra`: a `let c : UInt8 :=
+isShared x` extends a simulation of its continuation `next` under `CountsReady headroom`,
+`nextFact` and `extra` to one of the `let` under `CountsReady headroom`, `fact` and `extra`, at
+every root frame, lexical root, Clight tail and result relation, when `extra` is kept by a `let`
+run as a call whose result is assigned to a local block (`KeepsLetAssign`, `extraLetAssign`): the
+observation leaves the source heap unchanged and the call of `lean_is_exclusive` preserves every
+block. The other premises are those of `countedIsSharedLetRecursive`.
+-/
+theorem countedIsSharedLetRecursiveWith
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {ids : DataRuntimeHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (checkedProgramInput : program.input = certified.program)
+    (exclusive :
+      DataRuntimeHeaderClight.ExclusiveBoundaryCertificate LP64ClightContext.context
+        runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
+    (objectLayout :
+      program.composites ids.release.projection.objectComposite =
+        some ids.release.projection.objectLayout)
+    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program runtime)
+        (clightContext := LP64ClightContext.context)
+        directContext lowered.function)
+    {declaration : LetDecl .impure}
+    {next : Code .impure}
+    {valueId : FVarId}
+    {headroom : Nat}
+    {fact nextFact : Runtime.State → Prop}
+    (valueShape : declaration.value = .isShared valueId)
+    (declarationType : declaration.type = ImpureType.uint8)
+    (transport :
+      ∀ {source : Runtime.State} {object result : Runtime.Value},
+        fact source → source.read valueId = some object →
+          CertiLean.Runtime.IsShared object source source result →
+            nextFact (source.write declaration.fvarId result))
+    (extraLetAssign : KeepsLetAssign extra)
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives ids.release.projection directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        next clightTail root
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      ids.release.projection directContext lowered functionContinuation executionContinuation
+      targetLocals rootAllocation sourceJoins sourceResult resultRelation
+      (.let declaration next) clightTail root
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
+  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
+    targetMemory sourceState located counts holds extraHolds sourceTyped rootExtension rootFrame
+    sourceExecution
+  have premises :
+      RootFrame.Premises (some ⟨reserved, rootMemory, default⟩) targetLocals rootAllocation :=
+    ⟨reservedValid, rootAvoids, rootBelow, localsUnreserved⟩
+  exact isSharedLetSimulation checkedProgramInput exclusive objectLayout namesNodup
+    functionNames valueShape declarationType located counts sourceTyped sourceExecution
+    fun outcome valueStep preservation childLocated childTyped nextExecution => by
+      rw [valueShape] at valueStep
+      obtain ⟨object, sourceRead, shared⟩ :=
+        (EvalLet.isShared_iff _ _ _ _ _ _).mp valueStep
+      exact
+        nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated
+          (outcome.countsReady preservation counts rfl)
+          (transport holds sourceRead shared)
+          (extraLetAssign outcome.initialRelation.runtime outcome.finalRelation.runtime rfl
+            outcome.allocationExtension preservation outcome.destinationLookup
+            outcome.assignment extraHolds)
+          childTyped
+          (rootExtension.trans outcome.allocationExtension)
+          ((RootFrame.Preserves.existing (frame := some ⟨reserved, rootMemory, default⟩)
+              premises rootFrame preservation).assignLocation
+            (assignedMemory := outcome.finalMemory) premises outcome.destinationLookup
+            outcome.assignment)
+          nextExecution
+
+open CertiLean.CompCert.V318.Concrete.Laws in
+/--
+`countedIsSharedIfRecursive` with one further entry premise `extra`: `let c : UInt8 := isShared x`,
+then an optimized `if` on `c`, has a simulation under `CountsReady headroom`, `fact` and `extra`,
+before any Clight tail `clightTail`, when every arm has one under `CountsReady headroom`, the fact
+of `countedIsSharedIfRecursive` and `extra`, and `extra` is kept by a `let` run as a call
+(`KeepsLetAssign`, `extraLetAssign`): `countedIsSharedLetRecursiveWith`, then
+`countedScalarIfTailRecursiveWith`. The other premises are those of `countedIsSharedIfRecursive`.
+-/
+theorem countedIsSharedIfRecursiveWith
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {ids : DataRuntimeHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {declaration : LetDecl .impure}
+    {valueId : FVarId}
+    {typeName : Name}
+    {resultType : Expr}
+    {alternatives : List (Alt .impure)}
+    {headroom : Nat}
+    {fact keptFact : Runtime.State → Prop}
+    {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (checkedProgramInput : program.input = certified.program)
+    (exclusive :
+      DataRuntimeHeaderClight.ExclusiveBoundaryCertificate LP64ClightContext.context
+        runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
+    (objectLayout :
+      program.composites ids.release.projection.objectComposite =
+        some ids.release.projection.objectLayout)
+    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program runtime)
+        (clightContext := LP64ClightContext.context)
+        directContext lowered.function)
+    (compatibility :
+      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
+    (valueShape : declaration.value = .isShared valueId)
+    (declarationType : declaration.type = ImpureType.uint8)
+    (distinct : valueId.name ≠ declaration.fvarId.name)
+    (discriminantType :
+      directContext.localType declaration.fvarId = some ImpureType.uint8)
+    (route : caseAlternativesUseSwitch alternatives = false)
+    (armsJoins :
+      ∀ alt ∈ alternatives,
+        Direct.emitJoinPoints directContext alt.getCode = .ok [])
+    (constructor :
+      ∀ {source : Runtime.State}, fact source →
+        ∀ {address : CertiLean.Runtime.Address} {object : CertiLean.Runtime.HeapObject},
+          source.read valueId = some (.heap address) → source.heap address = some object →
+            ∃ objectFields usizeFields scalarBytes,
+              object.payload = .constructor objectFields usizeFields scalarBytes)
+    (kept :
+      ∀ {source : Runtime.State} {object result : Runtime.Value},
+        fact source → source.read valueId = some object →
+          CertiLean.Runtime.IsShared object source source result →
+            keptFact (source.write declaration.fvarId result))
+    (extraLetAssign : KeepsLetAssign extra)
+    (armsRecursive :
+      ∀ alt ∈ alternatives,
+        LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+          primitives ids.release.projection directContext lowered functionContinuation
+          (ClightSemantics.Continuation.afterSourceSeq clightTail executionContinuation)
+          targetLocals rootAllocation sourceJoins sourceResult resultRelation alt.getCode [] root
+          (entryPremises :=
+            [CountsReady headroom,
+              fun _ source _ =>
+                keptFact source ∧
+                  ((∀ {byte : UInt8}, selectAlt? byte.toNat alternatives = some alt.getCode →
+                      byte = 0) →
+                    CertiLean.Runtime.ExclusiveLive valueId source) ∧
+                  ∃ byte : UInt8, source.read declaration.fvarId = some (.scalar (.uint8 byte)) ∧
+                    selectAlt? byte.toNat alternatives = some alt.getCode,
+              extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      ids.release.projection directContext lowered functionContinuation executionContinuation
+      targetLocals rootAllocation sourceJoins sourceResult resultRelation
+      (.let declaration (.cases (.mk typeName resultType declaration.fvarId ⟨alternatives⟩)))
+      clightTail root
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
+  countedIsSharedLetRecursiveWith checkedProgramInput exclusive objectLayout namesNodup
+    functionNames valueShape declarationType
+    (nextFact := fun source =>
+      keptFact source ∧
+        ∀ {byte : UInt8}, source.read declaration.fvarId = some (.scalar (.uint8 byte)) →
+          byte = 0 → CertiLean.Runtime.ExclusiveLive valueId source)
+    (fun {_ _ _} holds read shared =>
+      ⟨kept holds read shared, fun {_} answer zero =>
+        CertiLean.Runtime.ExclusiveLive.of_isShared distinct
+          (fun found lookup => constructor holds found lookup) read shared answer zero⟩)
+    extraLetAssign
+    (countedScalarIfTailRecursiveWith
+      (armFact := fun alt source =>
+        keptFact source ∧
+          ((∀ {byte : UInt8}, selectAlt? byte.toNat alternatives = some alt.getCode →
+              byte = 0) →
+            CertiLean.Runtime.ExclusiveLive valueId source) ∧
+          ∃ byte : UInt8, source.read declaration.fvarId = some (.scalar (.uint8 byte)) ∧
+            selectAlt? byte.toNat alternatives = some alt.getCode)
+      compatibility discriminantType route armsJoins armsRecursive
+      fun _ _ _ _ holds read selection =>
+        ⟨holds.1, fun zero => holds.2 read (zero selection), _, read, selection⟩)
+
 /--
 `let c : UInt8 := isShared x`, then an optimized `if` on `c`, has a counted simulation at `fact`,
 under lexical entries anchored at any root `root` and before any Clight tail `clightTail`, when
@@ -876,7 +1115,7 @@ theorem countedIsSharedIfRecursive
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -925,27 +1164,11 @@ theorem countedIsSharedIfRecursive
       rootAllocation reserved rootMemory sourceJoins sourceResult resultRelation headroom fact
       (.let declaration (.cases (.mk typeName resultType declaration.fvarId ⟨alternatives⟩))) root
       clightTail :=
-  countedIsSharedLetRecursive checkedProgramInput exclusive objectLayout namesNodup functionNames
-    valueShape declarationType
-    (nextFact := fun source =>
-      keptFact source ∧
-        ∀ {byte : UInt8}, source.read declaration.fvarId = some (.scalar (.uint8 byte)) →
-          byte = 0 → CertiLean.Runtime.ExclusiveLive valueId source)
-    (fun {_ _ _} holds read shared =>
-      ⟨kept holds read shared, fun {_} answer zero =>
-        CertiLean.Runtime.ExclusiveLive.of_isShared distinct
-          (fun found lookup => constructor holds found lookup) read shared answer zero⟩)
-    (countedScalarIfTailRecursive
-      (armFact := fun alt source =>
-        keptFact source ∧
-          ((∀ {byte : UInt8}, selectAlt? byte.toNat alternatives = some alt.getCode →
-              byte = 0) →
-            CertiLean.Runtime.ExclusiveLive valueId source) ∧
-          ∃ byte : UInt8, source.read declaration.fvarId = some (.scalar (.uint8 byte)) ∧
-            selectAlt? byte.toNat alternatives = some alt.getCode)
-      compatibility discriminantType route armsJoins armsRecursive
-      fun _ _ _ _ holds read selection =>
-        ⟨holds.1, fun zero => holds.2 read (zero selection), _, read, selection⟩)
+  LocatedRecursiveWith.withTrue_iff.mp
+    (countedIsSharedIfRecursiveWith (extra := fun _ _ _ => True) checkedProgramInput exclusive
+      objectLayout namesNodup functionNames compatibility valueShape declarationType distinct
+      discriminantType route armsJoins constructor kept (fun _ _ _ _ _ _ _ held => held)
+      fun alt member => LocatedRecursiveWith.withTrue_iff.mpr (armsRecursive alt member))
 
 open CertiLean.CompCert.V318.Concrete.Laws in
 /--
@@ -1252,6 +1475,150 @@ theorem countedMaskedFieldsRecursive
         (jump shape))
     parsed
 
+open CertiLean.CompCert.V318.Concrete.Laws in
+/--
+`countedResetSwitchRecursive` with one further entry premise `extra`: every switch
+`let c := isShared x; cases c` that `resetSwitchOf?` reads off the continuation `next` of the join
+point `decl` has a simulation under `CountsReady headroom`, `fact` and `extra` when the fast arm
+and the slow arm have one under `CountsReady headroom`, their facts of
+`countedResetSwitchRecursive` and `extra` (`fastRecursive`, e.g.
+`countedReleasedFieldsRecursiveWith`; `slowRecursive`, e.g. `countedMaskedFieldsRecursiveWith`),
+and `extra` is kept by a `let` run as a call (`KeepsLetAssign`, `extraLetAssign`):
+`countedIsSharedIfRecursiveWith` on the two arms of the switch. The other premises are those of
+`countedResetSwitchRecursive`.
+-/
+theorem countedResetSwitchRecursiveWith
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {ids : DataRuntimeHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {fuel : Nat} {decl : FunDecl .impure} {next : Code .impure}
+    {sw : Source.Ownership.ResetSwitch} {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement} {headroom : Nat}
+    {fact keptFact : Runtime.State → Prop}
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (switch : Source.Ownership.resetSwitchOf? fuel decl next = some sw)
+    (checkedProgramInput : program.input = certified.program)
+    (exclusive :
+      DataRuntimeHeaderClight.ExclusiveBoundaryCertificate LP64ClightContext.context
+        runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
+    (objectLayout :
+      program.composites ids.release.projection.objectComposite =
+        some ids.release.projection.objectLayout)
+    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program runtime)
+        (clightContext := LP64ClightContext.context)
+        directContext lowered.function)
+    (compatibility :
+      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
+    (declarationType :
+      ∀ {declaration : LetDecl .impure} {rest : Code .impure},
+        next = .let declaration rest → declaration.type = ImpureType.uint8)
+    (discriminantType : directContext.localType sw.check = some ImpureType.uint8)
+    (constructor :
+      ∀ {source : Runtime.State}, fact source →
+        ∀ {address : CertiLean.Runtime.Address} {object : CertiLean.Runtime.HeapObject},
+          source.read sw.origin = some (.heap address) → source.heap address = some object →
+            ∃ objectFields usizeFields scalarBytes,
+              object.payload = .constructor objectFields usizeFields scalarBytes)
+    (kept :
+      ∀ {source : Runtime.State} {object result : Runtime.Value},
+        fact source → source.read sw.origin = some object →
+          CertiLean.Runtime.IsShared object source source result →
+            keptFact (source.write sw.check result))
+    (extraLetAssign : KeepsLetAssign extra)
+    (fastRecursive :
+      ∀ {code : Code .impure}, Source.Ownership.IsAlternative next code →
+        Source.Ownership.releasedFields decl.fvarId sw.origin sw.check fuel code =
+          some sw.released →
+        LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+          primitives ids.release.projection directContext lowered functionContinuation
+          (ClightSemantics.Continuation.afterSourceSeq clightTail executionContinuation)
+          targetLocals rootAllocation sourceJoins sourceResult resultRelation code [] root
+          (entryPremises :=
+            [CountsReady headroom,
+              fun _ source _ => keptFact source ∧
+                CertiLean.Runtime.ExclusiveLive sw.origin source ∧
+                source.read sw.check = some (.scalar (.uint8 0)),
+              extra]))
+    (slowRecursive :
+      ∀ {code : Code .impure},
+        Source.Ownership.maskedFields decl.fvarId sw.origin sw.check fuel code = some sw.masked →
+        LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+          primitives ids.release.projection directContext lowered functionContinuation
+          (ClightSemantics.Continuation.afterSourceSeq clightTail executionContinuation)
+          targetLocals rootAllocation sourceJoins sourceResult resultRelation code [] root
+          (entryPremises :=
+            [CountsReady headroom,
+              fun _ source _ => keptFact source ∧ source.read sw.check = some (.scalar (.uint8 1)),
+              extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      ids.release.projection directContext lowered functionContinuation executionContinuation
+      targetLocals rootAllocation sourceJoins sourceResult resultRelation next clightTail root
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
+  obtain ⟨declaration, typeName, resultType, alternatives, shape, check, value, distinct, route⟩ :=
+    Source.Ownership.resetSwitchOf?_shape switch
+  obtain ⟨fast, slow, arms, fastParsed, slowParsed, selection, slowSelection⟩ :=
+    Source.Ownership.resetSwitchOf?_arms switch shape
+  have type := declarationType shape
+  subst shape
+  refine countedIsSharedIfRecursiveWith (keptFact := keptFact) checkedProgramInput exclusive
+    objectLayout namesNodup functionNames compatibility value type
+    (fun same => distinct (Eq.trans (congrArg FVarId.mk same) check)) (check ▸ discriminantType)
+    route (fun alt member => ?_) constructor
+    (fun holds read shared => check ▸ kept holds read shared) extraLetAssign
+    (fun alt member => ?_)
+  · rcases arms alt member with code | code <;> rw [code]
+    · exact Source.Ownership.releasedFields_induction
+        (motive := fun code => Direct.emitJoinPoints directContext code = .ok [])
+        (fun _ joins => by simp [Direct.emitJoinPoints, joins])
+        (fun _ => by simp [Direct.emitJoinPoints, Pure.pure, Except.pure]) fastParsed
+    · exact Source.Ownership.maskedFields_induction
+        (motive := fun code _ => Direct.emitJoinPoints directContext code = .ok [])
+        (fun joins => by simp [Direct.emitJoinPoints, joins])
+        (fun _ => by simp [Direct.emitJoinPoints, Pure.pure, Except.pure]) slowParsed
+  · rcases arms alt member with code | code <;> rw [code] <;>
+      intro valid avoids below unreserved _ _ _ _ _ located counts holds
+    · exact fastRecursive
+        ⟨declaration, .mk typeName resultType declaration.fvarId ⟨alternatives⟩, rfl, alt, member,
+          code⟩ fastParsed valid
+        avoids below unreserved located counts
+        ⟨holds.1, holds.2.1 fun {_} picked => UInt8.toNat_inj.1 (selection picked), by
+          obtain ⟨byte, read, picked⟩ := holds.2.2
+          obtain rfl : byte = 0 := UInt8.toNat_inj.1 (selection picked)
+          exact check ▸ read⟩
+    · obtain ⟨byte, read, picked⟩ := holds.2.2
+      obtain rfl : byte = 1 := UInt8.toNat_inj.1 (slowSelection picked)
+      exact slowRecursive slowParsed valid avoids below unreserved located counts
+        ⟨holds.1, check ▸ read⟩
+
 /--
 **The reset switch.** Every switch `let c := isShared x; cases c` that `resetSwitchOf?` reads off
 the continuation `next` of the join point `decl` has a counted simulation at `fact`, under lexical
@@ -1311,7 +1678,7 @@ theorem countedResetSwitchRecursive
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -1360,41 +1727,14 @@ theorem countedResetSwitchRecursive
     CountedLocatedRecursiveWith program runtime primitives ids.release.projection
       directContext lowered functionContinuation executionContinuation targetLocals
       rootAllocation reserved rootMemory sourceJoins sourceResult resultRelation headroom fact
-      next root clightTail := by
-  obtain ⟨declaration, typeName, resultType, alternatives, shape, check, value, distinct, route⟩ :=
-    Source.Ownership.resetSwitchOf?_shape switch
-  obtain ⟨fast, slow, arms, fastParsed, slowParsed, selection, slowSelection⟩ :=
-    Source.Ownership.resetSwitchOf?_arms switch shape
-  have type := declarationType shape
-  subst shape
-  refine countedIsSharedIfRecursive (keptFact := keptFact) checkedProgramInput exclusive
-    objectLayout namesNodup functionNames compatibility value type
-    (fun same => distinct (Eq.trans (congrArg FVarId.mk same) check)) (check ▸ discriminantType)
-    route (fun alt member => ?_) constructor
-    (fun holds read shared => check ▸ kept holds read shared) (fun alt member => ?_)
-  · rcases arms alt member with code | code <;> rw [code]
-    · exact Source.Ownership.releasedFields_induction
-        (motive := fun code => Direct.emitJoinPoints directContext code = .ok [])
-        (fun _ joins => by simp [Direct.emitJoinPoints, joins])
-        (fun _ => by simp [Direct.emitJoinPoints, Pure.pure, Except.pure]) fastParsed
-    · exact Source.Ownership.maskedFields_induction
-        (motive := fun code _ => Direct.emitJoinPoints directContext code = .ok [])
-        (fun joins => by simp [Direct.emitJoinPoints, joins])
-        (fun _ => by simp [Direct.emitJoinPoints, Pure.pure, Except.pure]) slowParsed
-  · rcases arms alt member with code | code <;> rw [code] <;>
-      intro valid avoids below unreserved _ _ _ _ _ located counts holds
-    · exact fastRecursive
-        ⟨declaration, .mk typeName resultType declaration.fvarId ⟨alternatives⟩, rfl, alt, member,
-          code⟩ fastParsed valid
-        avoids below unreserved located counts
-        ⟨holds.1, holds.2.1 fun {_} picked => UInt8.toNat_inj.1 (selection picked), by
-          obtain ⟨byte, read, picked⟩ := holds.2.2
-          obtain rfl : byte = 0 := UInt8.toNat_inj.1 (selection picked)
-          exact check ▸ read⟩
-    · obtain ⟨byte, read, picked⟩ := holds.2.2
-      obtain rfl : byte = 1 := UInt8.toNat_inj.1 (slowSelection picked)
-      exact slowRecursive slowParsed valid avoids below unreserved located counts
-        ⟨holds.1, check ▸ read⟩
+      next root clightTail :=
+  LocatedRecursiveWith.withTrue_iff.mp
+    (countedResetSwitchRecursiveWith (extra := fun _ _ _ => True) switch checkedProgramInput
+      exclusive objectLayout namesNodup functionNames compatibility declarationType
+      discriminantType constructor kept (fun _ _ _ _ _ _ _ held => held)
+      (fun alternative parsed =>
+        LocatedRecursiveWith.withTrue_iff.mpr (fastRecursive alternative parsed))
+      fun parsed => LocatedRecursiveWith.withTrue_iff.mpr (slowRecursive parsed))
 
 end LocatedEntryRelation
 

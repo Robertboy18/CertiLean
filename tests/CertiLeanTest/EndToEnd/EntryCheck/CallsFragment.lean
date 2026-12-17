@@ -65,7 +65,7 @@ theorem breakSwitch_return_more :
 /-- The `EntryCheck` certificate of `classify`: its recording, the flags `false`, the index `0`
 and the `casesLine` fragment. -/
 noncomputable def classifyEntryCertificate : EntryCheck.Certificate :=
-  ⟨CertiLean.EndToEnd.Examples.classify.certified.record, false, false, 0, .fragment .casesLine⟩
+  ⟨⟨CertiLean.EndToEnd.Examples.classify.certified.record, false, false, 0⟩, .fragment .casesLine⟩
 
 /-- `classifyCertificate` is `classifyEntryCertificate.toCalls 4096`. -/
 theorem classifyEntryCertificate_toCalls :

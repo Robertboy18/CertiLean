@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ToneOf.Callee
-import CertiLean.EndToEnd.ToneOf.Execution
+import CertiLeanTest.EndToEnd.ToneOf.Callee
+import CertiLeanTest.EndToEnd.ToneOf.Execution
 import CertiLean.Simulation.Concrete.Heap.CountedCalls
 
 /-!
@@ -58,7 +58,7 @@ abbrev basePrimitives : CertiLean.Runtime.Primitives :=
     (CertiLean.GlobalInfo.ofDecls [internalToneDeclaration])
 
 /-- The signatures of the module: `tone` with its generated callee at cost `0`. -/
-def toneSignatures (runtime : Concrete.Runtime.Interface) :
+noncomputable def toneSignatures (runtime : Concrete.Runtime.Interface) :
     Name → Option (CallSignature checked runtime) :=
   fun name => if name = internalToneDeclaration.name then some ⟨toneCallee runtime, 0⟩ else none
 

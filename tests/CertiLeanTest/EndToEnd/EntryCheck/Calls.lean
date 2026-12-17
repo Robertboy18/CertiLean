@@ -69,7 +69,7 @@ open CertiLean.EndToEnd.EntryCheck
 /-- The certificate of `addOne`: its recording, no inlined closure, not filtered, the index `0`
 and the fuel `64`. -/
 noncomputable def addOneCertificate : Calls.Certificate :=
-  ⟨CertiLeanTest.Certify.Calls.addOne.certified.record, false, false, 0, 64⟩
+  ⟨⟨CertiLeanTest.Certify.Calls.addOne.certified.record, false, false, 0⟩, 64⟩
 
 /-- The check holds at `addOne`, the argument `3`, the result `4` and the word `4`. -/
 theorem addOne_check :
@@ -108,10 +108,10 @@ theorem addOne_runs :
 /-- The certificate of `nextTwice`: the recording, the flags and the index of
 `nextTwice.certified.input`, and the fuel `4096`. -/
 noncomputable def nextTwiceCertificate : Calls.Certificate :=
-  ⟨CertiLeanTest.Certify.Calls.nextTwice.certified.input.recording,
+  ⟨⟨CertiLeanTest.Certify.Calls.nextTwice.certified.input.recording,
     CertiLeanTest.Certify.Calls.nextTwice.certified.input.inlineClosure,
     CertiLeanTest.Certify.Calls.nextTwice.certified.input.filtered,
-    CertiLeanTest.Certify.Calls.nextTwice.certified.input.index, 4096⟩
+    CertiLeanTest.Certify.Calls.nextTwice.certified.input.index⟩, 4096⟩
 
 /-- The pipeline evaluates on the recording of `nextTwiceCertificate` and its checks pass. -/
 theorem nextTwice_input : nextTwiceCertificate.input?.isSome = true := by
@@ -159,7 +159,7 @@ theorem nextTwice_runs :
 /-- The certificate of `classify`: its recording, no inlined closure, not filtered, the index `0`
 and the fuel `4096`. -/
 noncomputable def classifyCertificate : Calls.Certificate :=
-  ⟨CertiLean.EndToEnd.Examples.classify.certified.record, false, false, 0, 4096⟩
+  ⟨⟨CertiLean.EndToEnd.Examples.classify.certified.record, false, false, 0⟩, 4096⟩
 
 /-- The check holds at `classify`, the arguments `red`, `green`, `5`, `7` (`classify .red .green 5
 7 = 7`), the result `7` and the word `7`. -/
@@ -203,11 +203,11 @@ theorem classify_runs :
 declarations `tone` and `toneOf`), no inlined closure, not filtered, the index `0` and the fuel
 `4096`. -/
 noncomputable def toneCertificate : Calls.Certificate :=
-  ⟨CertiLean.EndToEnd.ToneOf.recording, false, false, 0, 4096⟩
+  ⟨⟨CertiLean.EndToEnd.ToneOf.recording, false, false, 0⟩, 4096⟩
 
 /-- The certificate of `toneOf`: the same recording at the index `1`. -/
 noncomputable def toneOfCertificate : Calls.Certificate :=
-  ⟨CertiLean.EndToEnd.ToneOf.recording, false, false, 1, 4096⟩
+  ⟨⟨CertiLean.EndToEnd.ToneOf.recording, false, false, 1⟩, 4096⟩
 
 /-- The pipeline evaluates on the recording of `toneCertificate` and its checks pass. -/
 theorem tone_input : toneCertificate.input?.isSome = true := by

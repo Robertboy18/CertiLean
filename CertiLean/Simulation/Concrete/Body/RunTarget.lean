@@ -21,11 +21,14 @@ and every such function:
   primitives answer only on no arguments is a body run;
 * `RunCallTarget.bodyRuns_callRun`: a body run of a generated function whose body passes the run
   check is a counted run of its Clight function;
-* `RunCallTarget.bodyRuns_persistent`: a body run of a body with `LocalsRunReady` keeps every
-  persistent value persistent from a heap below its next address (in the closed model of every
-  module by `closeCallsAt_heapBelowNext`);
-* `RunCallTarget.bodyRuns_keeps`: the body runs of a body with a strict `LocalsRunReady` on the
-  parameters from `headroom` to `finalHeadroom` keep the caller's frame (`Runtime.RunCallsKeep`).
+* `RunCallTarget.bodyRuns_persistentWith`: a body run keeps every persistent value persistent
+  from a heap below its next address when every execution of the body does;
+  `RunCallTarget.bodyRuns_persistent` is its instance at a body with `LocalsRunReady` (in the
+  closed model of every module by `closeCallsAt_heapBelowNext`);
+* `RunCallTarget.bodyRuns_keepsWith`: the body runs keep the caller's frame
+  (`Runtime.RunCallsKeep`) when every execution of the body from ready owned parameters does;
+  `RunCallTarget.bodyRuns_keeps` is its instance at a body with a strict `LocalsRunReady` on the
+  parameters from `headroom` to `finalHeadroom`.
 -/
 
 open Lean Lean.Compiler.LCNF
@@ -136,6 +139,37 @@ theorem RunCallTarget.bodyRuns_callRun
   exact (BodyProfile.checkRun_countedClightCallReturn (certified := certified) checked
     checkedProgramInput baseContext_eq nodup globals entry typed bound execution).callRun
 
+/-- **A body run keeps persistent values, from a law of its body.** Every body run of
+`declaration` on `code` in the model of `primitives`, from a state whose heap lies below its next
+address, keeps every persistent value persistent, when every terminating execution of `code` from
+a state whose heap lies below its next address keeps every persistent value persistent (`run`):
+the entry state of the run has the heap of the caller state, and the caller's state after the run
+that of the body. It holds for every declaration and code. -/
+theorem RunCallTarget.bodyRuns_persistentWith
+    {primitives : CertiLean.Runtime.Primitives} {declaration : Decl .impure}
+    {code : Code .impure}
+    (run :
+      ∀ {entryState bodyState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
+        Exec (CertiLean.Runtime.model primitives) JoinEnv.empty entryState code
+            (.returned result bodyState) →
+          entryState.HeapBelowNext →
+            ∀ value, entryState.Persistent value → bodyState.Persistent value)
+    {name : Name} {values : List CertiLean.Runtime.Value}
+    {state finalState : CertiLean.Runtime.State} {result value : CertiLean.Runtime.Value}
+    (called :
+      RunCallTarget.bodyRuns primitives declaration code name values state finalState result)
+    (below : state.HeapBelowNext) (persists : state.Persistent value) :
+    finalState.Persistent value := by
+  obtain ⟨_, entryState, bodyState, bound, execution, rfl⟩ := called
+  have entryBelow : entryState.HeapBelowNext :=
+    bindParams_invariant (rt := CertiLean.Runtime.model primitives)
+      CertiLean.Runtime.State.HeapBelowNext (fun _ _ _ holds => holds) bound below
+  have entryPersists : entryState.Persistent value :=
+    bindParams_invariant (rt := CertiLean.Runtime.model primitives)
+      (fun state => CertiLean.Runtime.State.Persistent state value) (fun _ _ _ holds => holds)
+      bound persists
+  exact run execution entryBelow value entryPersists
+
 /-- **A body run keeps persistent values.** Every body run of `declaration` on `code` in the
 model of `primitives`, from a state whose heap lies below its next address, keeps every persistent
 value persistent, when `code` has `LocalsRunReady` with no table of statics and every call of
@@ -168,16 +202,52 @@ theorem RunCallTarget.bodyRuns_persistent
     (called :
       RunCallTarget.bodyRuns primitives declaration code name values state finalState result)
     (below : state.HeapBelowNext) (persists : state.Persistent value) :
-    finalState.Persistent value := by
+    finalState.Persistent value :=
+  RunCallTarget.bodyRuns_persistentWith
+    (fun execution entryBelow => (ready.persistent callBelow entryBelow execution).2) called below
+    persists
+
+/-- **A body run keeps its caller's frame, from a law of its body.** Every body run of
+`declaration` on `code` in the model of `primitives` restores the caller's locals, and from
+`CountedArgumentsReady` arguments beside a frame `frame`, in a state whose counts have room for
+increments by `headroom`, returns a result that is `CountedArgumentsReady` beside `frame`, with
+room for increments by `finalHeadroom`, when every terminating execution of `code` from a state
+whose parameters, all owned, are ready (`OwnedPersistentReady`) beside a frame does (`run`); the
+parameters have distinct names. It holds for every declaration and code. -/
+theorem RunCallTarget.bodyRuns_keepsWith
+    {primitives : CertiLean.Runtime.Primitives} {headroom finalHeadroom : Nat}
+    {declaration : Decl .impure} {code : Code .impure}
+    (run :
+      ∀ {entryState bodyState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
+        {frame : List CertiLean.Runtime.Value},
+        CertiLean.Runtime.OwnedPersistentReady (declaration.params.toList.map Param.fvarId) []
+            [] entryState →
+          CertiLean.Runtime.CountedArgumentsReady
+              ((declaration.params.toList.map Param.fvarId).filterMap entryState.read ++ frame)
+              entryState →
+            CountsFit headroom entryState →
+              Exec (CertiLean.Runtime.model primitives) JoinEnv.empty entryState code
+                  (.returned result bodyState) →
+                CertiLean.Runtime.CountedArgumentsReady (result :: frame) bodyState ∧
+                  CountsFit finalHeadroom bodyState)
+    (nodup : (declaration.params.toList.map fun param => param.fvarId.name).Nodup) :
+    CertiLean.Runtime.RunCallsKeep (RunCallTarget.bodyRuns primitives declaration code)
+      declaration.name headroom finalHeadroom := by
+  intro arguments state finalState result called
   obtain ⟨_, entryState, bodyState, bound, execution, rfl⟩ := called
-  have entryBelow : entryState.HeapBelowNext :=
-    bindParams_invariant (rt := CertiLean.Runtime.model primitives)
-      CertiLean.Runtime.State.HeapBelowNext (fun _ _ _ holds => holds) bound below
-  have entryPersists : entryState.Persistent value :=
-    bindParams_invariant (rt := CertiLean.Runtime.model primitives)
-      (fun state => CertiLean.Runtime.State.Persistent state value) (fun _ _ _ holds => holds)
-      bound persists
-  exact (ready.persistent callBelow entryBelow execution).2 value entryPersists
+  refine ⟨rfl, fun frame counted fits => ?_⟩
+  obtain ⟨read, heap, next, _⟩ :=
+    CertiLean.Runtime.State.filterMap_read_of_bindParams nodup bound
+  have entry :
+      CertiLean.Runtime.CountedArgumentsReady
+        ((declaration.params.toList.map Param.fvarId).filterMap entryState.read ++ frame)
+        entryState := by
+    rw [read]
+    exact counted.of_heap_eq heap next
+  obtain ⟨after, afterFits⟩ :=
+    run (CertiLean.Runtime.OwnedPersistentReady.of_countedArguments entry.left) entry
+      (fits.of_heap_eq heap) execution
+  exact ⟨after.of_heap_eq rfl rfl, afterFits.of_heap_eq rfl⟩
 
 /-- **A body run keeps its caller's frame.** Every body run of `declaration` on `code` in the
 model of `primitives` restores the caller's locals, and from `CountedArgumentsReady` arguments
@@ -204,21 +274,8 @@ theorem RunCallTarget.bodyRuns_keeps
         finalHeadroom [] [] true headroom (declaration.params.toList.map Param.fvarId) [] code)
     (nodup : (declaration.params.toList.map fun param => param.fvarId.name).Nodup) :
     CertiLean.Runtime.RunCallsKeep (RunCallTarget.bodyRuns primitives declaration code)
-      declaration.name headroom finalHeadroom := by
-  intro arguments state finalState result called
-  obtain ⟨_, entryState, bodyState, bound, execution, rfl⟩ := called
-  refine ⟨rfl, fun frame counted fits => ?_⟩
-  obtain ⟨read, heap, next, _⟩ :=
-    CertiLean.Runtime.State.filterMap_read_of_bindParams nodup bound
-  have entry :
-      CertiLean.Runtime.CountedArgumentsReady
-        ((declaration.params.toList.map Param.fvarId).filterMap entryState.read ++ frame)
-        entryState := by
-    rw [read]
-    exact counted.of_heap_eq heap next
-  obtain ⟨after, afterFits⟩ :=
-    ready.keeps (CertiLean.Runtime.OwnedPersistentReady.of_countedArguments entry.left) entry
-      (fits.of_heap_eq heap) execution
-  exact ⟨after.of_heap_eq rfl rfl, afterFits.of_heap_eq rfl⟩
+      declaration.name headroom finalHeadroom :=
+  RunCallTarget.bodyRuns_keepsWith
+    (fun fact frameReady fits execution => ready.keeps fact frameReady fits execution) nodup
 
 end CertiLean.CompCert.V318.Concrete.Runtime

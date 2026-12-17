@@ -124,7 +124,7 @@ theorem startRunsAt
     (keep : Param .impure → Bool) {applies : Bool} {spines : List (FVarId × List Nat)}
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions f.callee
-        paps applies [] true spines
+        paps applies [] true spines (fun _ => none)
         ((f.callee.declaration.params.toList.filter keep).map Param.fvarId) [] 0 [] []
         f.callee.code)
     {base : Source.CallRel (Runtime.model primitives)}

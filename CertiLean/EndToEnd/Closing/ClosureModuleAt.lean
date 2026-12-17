@@ -33,8 +33,7 @@ relation at the return. Its form here gives it back:
 * `Closing.Input.CalleeEntryReady.entryClosureCalleesRefinesAt`: that claim at the entry facts of
   the callee route, the runtime of the closure applications over a base runtime and the matched
   saturating applications of a call relation whose calls are counted runs of the functions that
-  `code` points to, with the callees `others` at their function map `moduleFunctions others`;
-* `Closing.Input.CalleeEntryReady.entryClosureRefinesAt`: its form with no other declaration.
+  `code` points to, with the callees `others` at their function map `moduleFunctions others`.
 
 The results hold for every program, runtime, module, code map and closure applications. Claim
 level (1).
@@ -169,7 +168,8 @@ code applyClosure`): every callee of the module is emitted in the same base cont
 points every function of each of them too (`Direct.requireFunction` reads no current function);
 the closed calls are such runs (`ClosureSignaturesAt.callsRefineAt` at the callees of
 `ClosureSignaturesAt.exists_of_callees`, the primitive calls by `callsRefineAt_closureLinks`), and the body under them is
-`ClosureBodyReady.closureCountedCallRunAt`.
+`ClosureBodyReady.closureCountedCallRunAt`. At `counted = true` the members also pass the setter
+check at `calls = false` (`guarded`, `Runtime.declsGuarded false`).
 -/
 theorem moduleEntryClosureCountedRefinesAt_closures {input : Input}
     {members others : List Input} {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
@@ -230,7 +230,11 @@ theorem moduleEntryClosureCountedRefinesAt_closures {input : Input}
                   LP64ClightContext.context f info) block,
               (clightModel program runtime).findSymbol source.identifier = some block →
                 code f = .pointer block Offset.zero)
-    (value : declaration.value = .code body) :
+    (value : declaration.value = .code body)
+    (guarded :
+      counted = true →
+        CertiLean.Runtime.declsGuarded false (members.map Input.declaration) = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true) :
     ModuleEntryClosureCountedRefinesAt program runtime projectionIds globals
       ((members ++ others).map Input.declaration) function declaration body code
       applyClosure := by
@@ -258,7 +262,7 @@ theorem moduleEntryClosureCountedRefinesAt_closures {input : Input}
     rw [List.map_map]
     exact nodup
   obtain ⟨_, signaturesReady⟩ :=
-    moduleSignaturesReady checkedProgramInput links linked callees unlinked notExtern nodup
+    moduleSignaturesReady checkedProgramInput links linked callees unlinked notExtern nodup guarded
   have undeclared :
       ∀ d ∈ (members ++ others).map Input.declaration, d.name ∉ Source.primNames := by
     intro d declarationMem
@@ -310,17 +314,16 @@ theorem moduleEntryClosureCountedRefinesAt_closures {input : Input}
 
 section Entry
 
-variable {input : Input} {program : CheckedProgram} {base : Concrete.Runtime.Interface}
-  {projectionIds : ProjectionHeaderClight.Identifiers} {members others : List Input}
-  {globals : GlobalInfo}
+variable {input : Input} (ready : input.CalleeEntryReady) (body : input.CalleeBody)
+  {program : CheckedProgram} [same : Input.SameInput program input.program]
+  {base : Concrete.Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
+  (links : List (Name × Clight.Function))
+  (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {members others : List Input}
+  {globals : GlobalInfo} {paps : List Name}
   {call :
     Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
   {code : Name → Value}
-
-variable (ready : input.CalleeEntryReady) (body : input.CalleeBody)
-  [same : Input.SameInput program input.program] (links : List (Name × Clight.Function))
-  (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {paps : List Name}
   (callees : CalleesRun program base projectionIds code call)
   (reads :
     ∀ name arguments state finalState result,
@@ -330,18 +333,7 @@ variable (ready : input.CalleeEntryReady) (body : input.CalleeBody)
     ∀ {name : Name} {arguments : List CertiLean.Runtime.Value}
       {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
       call name arguments state finalState result → result.IsObject)
-  (pointers :
-    ∀ {f : Name} {info : Direct.FunctionInfo}
-      (source :
-        CertiLean.EmitC.Simulation.PartialApplicationSourceFunction
-          (ready.callee body program
-            (ClosureApplicationRuntimeLayer.extend program base)).directContext
-          LP64ClightContext.context f info)
-      block,
-      (clightModel program (ClosureApplicationRuntimeLayer.extend program base)).findSymbol
-          source.identifier = some block →
-        code f = .pointer block Offset.zero)
-include ready body same links linked callees reads results pointers
+include ready body same links linked callees reads results
 
 /--
 **A body that applies closures and calls the members of a module and callees whose bodies apply
@@ -360,7 +352,8 @@ points to (`callees`) that keep the locals of the caller (`reads`) and return ob
 and a body certified by `ClosureBodyReady … paps` (`bodyReady`), when `code` maps every function
 to the block of its emitted C function (`pointers`, for every `f`, not only those of `paps`). It
 is `moduleEntryClosureCountedRefinesAt_closures` at `closures := moduleFunctions others`, which
-maps only names of `others` (`moduleFunctions_declared`).
+maps only names of `others` (`moduleFunctions_declared`). The members also pass the setter check at
+`calls = false` (`guarded`, `Runtime.declsGuarded false`).
 -/
 theorem Input.CalleeEntryReady.entryClosureCalleesRefinesAt
     (memberCallees :
@@ -394,6 +387,17 @@ theorem Input.CalleeEntryReady.entryClosureCalleesRefinesAt
     (unlinked : ∀ other ∈ others, links.lookup other.declaration.name = none)
     (notExtern : ∀ member ∈ members ++ others, member.declaration.name ∉ Source.primNames)
     (nodup : ((members ++ others).map fun member => member.declaration.name).Nodup)
+    (pointers :
+      ∀ {f : Name} {info : Direct.FunctionInfo}
+        (source :
+          CertiLean.EmitC.Simulation.PartialApplicationSourceFunction
+            (ready.callee body program
+              (ClosureApplicationRuntimeLayer.extend program base)).directContext
+            LP64ClightContext.context f info)
+        block,
+        (clightModel program (ClosureApplicationRuntimeLayer.extend program base)).findSymbol
+            source.identifier = some block →
+          code f = .pointer block Offset.zero)
     (bodyReady :
       ClosureBodyReady input.programCertificate program
         (ClosureApplicationRuntimeLayer.extend program base) projectionIds
@@ -402,7 +406,8 @@ theorem Input.CalleeEntryReady.entryClosureCalleesRefinesAt
           globals)
         (moduleLinkedFunctions members links)
         (ready.callee body program (ClosureApplicationRuntimeLayer.extend program base))
-        paps (moduleFunctions others) input.code) :
+        paps (moduleFunctions others) input.code)
+    (guarded : CertiLean.Runtime.declsGuarded false (members.map Input.declaration) = true) :
     ModuleEntryClosureCountedRefinesAt program
       (ClosureApplicationRuntimeLayer.extend program base) projectionIds globals
       ((members ++ others).map Input.declaration) input.function input.declaration input.code
@@ -411,50 +416,7 @@ theorem Input.CalleeEntryReady.entryClosureCalleesRefinesAt
     memberCallees (fun other otherMem _ => closureCallees other otherMem) moduleFunctions_declared
     unlinked notExtern nodup (countedApplicationsRefine callees reads)
     (MatchedApplyClosure.isObject results) ⟨_, rfl, rfl, rfl, bodyReady, pointers⟩ ready.value
-
-/--
-**A body that applies closures refines back to the closure blocks, at the entry facts of the
-callee route (claim level 1).** `Input.CalleeEntryReady.entryClosurePapRefines` with the claim
-`ModuleEntryClosureCountedRefinesAt`: `Input.CalleeEntryReady.entryClosureCalleesRefinesAt` with
-no other declaration (`others = []`), so the body's closure map is `fun _ => none`.
--/
-theorem Input.CalleeEntryReady.entryClosureRefinesAt
-    (memberCallees :
-      ∀ member ∈ members,
-        ∃ callee :
-            GeneratedCallee program (ClosureApplicationRuntimeLayer.extend program base),
-          callee.declaration = member.declaration ∧
-            callee.baseContext = input.resolved.context input.runtime ∧
-            moduleLinkedFunctions members links member.declaration.name =
-              some callee.lowered.function ∧
-            CalleeBodyReadyAt input.programCertificate program
-              (ClosureApplicationRuntimeLayer.extend program base) projectionIds
-              (members.map Input.declaration)
-              ((Source.Model.prims.withApplyClosure (MatchedApplyClosure call)).withPartialApply
-                globals)
-              (moduleLinkedFunctions members links) callee true [] callee.code)
-    (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
-    (nodup : (members.map fun member => member.declaration.name).Nodup)
-    (bodyReady :
-      ClosureBodyReady input.programCertificate program
-        (ClosureApplicationRuntimeLayer.extend program base) projectionIds
-        (members.map Input.declaration)
-        ((Source.Model.prims.withApplyClosure (MatchedApplyClosure call)).withPartialApply
-          globals)
-        (moduleLinkedFunctions members links)
-        (ready.callee body program (ClosureApplicationRuntimeLayer.extend program base))
-        paps (fun _ => none) input.code) :
-    ModuleEntryClosureCountedRefinesAt program
-      (ClosureApplicationRuntimeLayer.extend program base) projectionIds globals
-      (members.map Input.declaration) input.function input.declaration input.code code
-      (MatchedApplyClosure call) := by
-  have appended : members.map Input.declaration = (members ++ []).map Input.declaration := by
-    rw [List.append_nil]
-  rw [appended] at memberCallees bodyReady ⊢
-  exact ready.entryClosureCalleesRefinesAt body links linked callees reads results pointers
-    memberCallees (fun _ other => by cases other) (fun _ other => by cases other)
-    (by simpa only [List.append_nil] using notExtern)
-    (by simpa only [List.append_nil] using nodup) bodyReady
+    fun _ => guarded
 
 end Entry
 

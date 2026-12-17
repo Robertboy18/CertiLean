@@ -44,21 +44,24 @@ namespace CertiLean.Runtime
 
 open Lean Lean.Compiler.LCNF
 
-/-- **A call whose results are big numbers is a `BigLet`.** Under a call relation `R` whose calls
-of the names of `names` from a state below its heap frontier on `State.BigValues` arguments
-return a big number at every heap address of their result (`results`), a `let` of a full
-application of a name of `names` on locals of `drops` is a `BigLet` for `drops`: its arguments
-are `State.BigValues` (`State.DropsBig.evalArgs`). -/
-theorem BigLet.of_resultsBig {primitives : Primitives} {names : List Name}
-    {R : Source.CallRel (model primitives)}
+/-- **A call whose results are big numbers under a precondition is a `BigLet`.** Under a call
+relation `R` whose calls of the names of `names` from a state below its heap frontier under a
+precondition `pre` return a big number at every heap address of their result (`results`), a `let`
+of a full application of a name of `names` whose argument values satisfy `pre` in every state with
+`State.DropsBig drops` (`entered`) is a `BigLet` for `drops`. -/
+theorem BigLet.of_results {primitives : Primitives} {names : List Name}
+    {pre : Name → List Value → State → Prop} {R : Source.CallRel (model primitives)}
     (results :
       ∀ name arguments state finalState result, R name arguments state finalState result →
-        name ∈ names → State.HeapBelowNext state → State.BigValues state arguments →
+        name ∈ names → State.HeapBelowNext state → pre name arguments state →
           ∀ ⦃address : Address⦄, result = .heap address → State.BigAt finalState address)
     {drops : List FVarId} {declaration : LetDecl .impure} {name : Name}
     {arguments : Array (Arg .impure)} (value_eq : declaration.value = .fap name arguments)
     (named : name ∈ names)
-    (passed : ∀ ⦃fvarId : FVarId⦄, Arg.fvar fvarId ∈ arguments.toList → fvarId ∈ drops) :
+    (entered :
+      ∀ ⦃state : State⦄ ⦃values : List Value⦄, State.DropsBig state drops →
+        EvalArgs (model { primitives with call := R }) state arguments.toList values →
+          pre name values state) :
     BigLet { primitives with call := R } drops declaration := by
   have main : ∀ {state evaluatedState : (model { primitives with call := R }).State}
       {type : Expr} {value : (model { primitives with call := R }).Value},
@@ -69,11 +72,29 @@ theorem BigLet.of_resultsBig {primitives : Primitives} {names : List Name}
     intro state evaluatedState type value holds evaluation address heap
     cases evaluation with
     | fullApply evaluatedArguments called =>
-        exact results _ _ _ _ _ called named holds.1 (holds.2.evalArgs passed evaluatedArguments)
-          heap
+        exact results _ _ _ _ _ called named holds.1 (entered holds.2 evaluatedArguments) heap
   intro _ _ _ _ _ _ holds evaluation _ _ heap
   rw [value_eq] at evaluation
   exact main holds evaluation heap
+
+/-- **A call whose results are big numbers is a `BigLet`.** Under a call relation `R` whose calls
+of the names of `names` from a state below its heap frontier on `State.BigValues` arguments
+return a big number at every heap address of their result (`results`), a `let` of a full
+application of a name of `names` on locals of `drops` is a `BigLet` for `drops`: its arguments
+are `State.BigValues` (`State.DropsBig.evalArgs`; `BigLet.of_results`). -/
+theorem BigLet.of_resultsBig {primitives : Primitives} {names : List Name}
+    {R : Source.CallRel (model primitives)}
+    (results :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        name ∈ names → State.HeapBelowNext state → State.BigValues state arguments →
+          ∀ ⦃address : Address⦄, result = .heap address → State.BigAt finalState address)
+    {drops : List FVarId} {declaration : LetDecl .impure} {name : Name}
+    {arguments : Array (Arg .impure)} (value_eq : declaration.value = .fap name arguments)
+    (named : name ∈ names)
+    (passed : ∀ ⦃fvarId : FVarId⦄, Arg.fvar fvarId ∈ arguments.toList → fvarId ∈ drops) :
+    BigLet { primitives with call := R } drops declaration :=
+  BigLet.of_results (pre := fun _ arguments state => State.BigValues state arguments) results
+    value_eq named fun _ _ big evaluated => big.evalArgs passed evaluated
 
 end CertiLean.Runtime
 
@@ -307,6 +328,111 @@ def bigResultBody (P : List (Decl .impure)) (names : List Name) (code : Code .im
       code
 
 /--
+**The calls of the declarations whose bodies return big numbers return big numbers, at every
+precondition of their calls.**
+
+For primitives whose literals are those of the source model (`literal_eq`) and that keep the big
+numbers (`primitivesKeep`), a call table `prim` whose calls keep the big numbers (`primKeep`) and
+return big numbers from a state below its heap frontier at the names of `plain` (`callsBig`), a
+module `P` without `del` (`free`), names `names` of `plain` (`namesPlain`), lists of locals
+`ids code` and a precondition `pre` of the calls: when the body `code` of each declaration of `P`
+named in `names` passes `ContractLine.checkCountedWith true [] []` and `countedBigLets P names` at
+the locals `countedDecIds code ++ ids code ++ countedReturnIds code` (`bodies`), each of its
+`let`s with a destination among those locals calls only a name of `plain` (`plainLets`), its calls
+satisfy `pre` in every state with `State.DropsBig` at those locals (`calls`, `CallArgumentsPre`),
+and arguments under `pre` at its name are `State.BigParams` at those locals
+(`entries`), every closed call of `P` over `prim` (`Source.closedCall`) of a name of `names` from a
+state below its heap frontier under `pre` returns a big number at every heap address of its
+result. By `Source.closedCall_induction`: a call of `prim` is `callsBig`; a call of a declaration
+of `P` binds its parameters (`State.DropsBig.of_enter_bindParams`) and runs a body whose `let`s
+are `BigLet`s (`BigLet.of_fresh`, `BigLet.of_bigCalls`, and `BigLet.of_results` at the inner
+calls) and whose returned locals are big (`CertiLean.Exec.countedResultBig`). It holds for every
+program.
+-/
+theorem bigResult_closedCallOn {primitives : CertiLean.Runtime.Primitives}
+    (literal_eq : primitives.literal = CertiLean.Runtime.LiteralEvaluation
+      CertiLean.RuntimeLimits.lean64)
+    {prim : Source.CallRel (CertiLean.Runtime.model primitives)}
+    {plain : Name → Prop}
+    (callsBig :
+      ∀ ⦃name : Name⦄, plain name → ∀ ⦃values : List CertiLean.Runtime.Value⦄
+        ⦃state later : CertiLean.Runtime.State⦄ ⦃result : CertiLean.Runtime.Value⦄,
+        prim name values state later result →
+          CertiLean.Runtime.State.HeapBelowNext state →
+            ∀ ⦃address : CertiLean.Runtime.Address⦄, result = .heap address →
+              CertiLean.Runtime.State.BigAt later address)
+    (primKeep :
+      ∀ {name arguments} {state state' : CertiLean.Runtime.State} {result},
+        prim name arguments state state' result →
+          CertiLean.Runtime.State.KeepsBigBelow state state')
+    (primitivesKeep : primitives.KeepsBig)
+    {P : List (Decl .impure)}
+    (free : ∀ d ∈ P, ∀ body, d.value = .code body → CertiLean.DelFree body)
+    {names : List Name} (namesPlain : ∀ name ∈ names, plain name) {ids : Code .impure → List FVarId}
+    {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
+    (bodies : ∀ d ∈ P, d.name ∈ names → ∀ body, d.value = .code body →
+      ContractLine.checkCountedWith true [] [] body = true ∧
+        countedBigLets P names (countedDecIds body ++ ids body ++ countedReturnIds body) body =
+          true)
+    (plainLets : ∀ d ∈ P, d.name ∈ names → ∀ body, d.value = .code body →
+      ∀ declaration ∈ ContractLine.countedLets body,
+        (∀ objectId ∈ countedDecIds body ++ ids body ++ countedReturnIds body,
+            objectId.name ≠ declaration.fvarId.name) ∨
+          ∀ callee arguments, declaration.value = .fap callee arguments → plain callee)
+    (calls : ∀ d ∈ P, d.name ∈ names → ∀ body, d.value = .code body →
+      CallArgumentsPre pre (countedDecIds body ++ ids body ++ countedReturnIds body) body)
+    (entries : ∀ d ∈ P, d.name ∈ names → ∀ body, d.value = .code body →
+      ∀ ⦃values : List CertiLean.Runtime.Value⦄ ⦃state : CertiLean.Runtime.State⦄,
+        pre d.name values state →
+          state.BigParams (countedDecIds body ++ ids body ++ countedReturnIds body)
+            d.params.toList values)
+    {name : Name} {arguments : List CertiLean.Runtime.Value}
+    {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
+    (called :
+      Source.closedCall (rt := CertiLean.Runtime.model primitives) P prim
+        Source.Model.enter Source.Model.leave name arguments state finalState result) :
+    name ∈ names → CertiLean.Runtime.State.HeapBelowNext state → pre name arguments state →
+      ∀ ⦃address : CertiLean.Runtime.Address⦄, result = .heap address →
+        CertiLean.Runtime.State.BigAt finalState address := by
+  refine Source.closedCall_induction (rt := CertiLean.Runtime.model primitives)
+    (T := fun name arguments state finalState result =>
+      name ∈ names → CertiLean.Runtime.State.HeapBelowNext state → pre name arguments state →
+        ∀ ⦃address : CertiLean.Runtime.Address⦄, result = .heap address →
+          CertiLean.Runtime.State.BigAt finalState address) ?_ ?_ called
+  · intro name _ _ _ _ primitive named bounded _ _ heap
+    exact callsBig (namesPlain name named) primitive bounded heap
+  · intro inner closedInner innerResults d member body value_eq _ state entryState _ bodyState
+      binding execution named bounded held _ heap
+    have innerKeep :
+        ({ primitives with call := inner } : CertiLean.Runtime.Primitives).KeepsBig :=
+      primitivesKeep.closedCall primKeep free closedInner
+    have checked := bodies d member named body value_eq
+    have lets :
+        ∀ declaration ∈ ContractLine.countedLets body,
+          CertiLean.Runtime.BigLet { primitives with call := inner }
+            (countedDecIds body ++ ids body ++ countedReturnIds body) declaration := by
+      intro declaration found
+      rcases plainLets d member named body (by assumption) declaration found with fresh | plainCall
+      · exact CertiLean.Runtime.BigLet.of_fresh fresh
+      rcases countedBigLets_sound checked.2 declaration found with
+        fresh | big | ⟨callee, _, value_eq, calledName⟩
+      · exact CertiLean.Runtime.BigLet.of_fresh fresh
+      · exact CertiLean.Runtime.BigLet.of_bigCalls literal_eq closedInner big
+          fun name arguments called => callsBig (plainCall name arguments called)
+      · cases inModule : P.any fun d => d.name == callee
+        · exact CertiLean.Runtime.BigLet.of_bigCalls literal_eq closedInner
+            (by rw [value_eq]; simp only [CertiLean.Runtime.bigLetValue, inModule]; rfl)
+            fun name arguments called => callsBig (plainCall name arguments called)
+        · exact CertiLean.Runtime.BigLet.of_results innerResults value_eq calledName
+            fun _ _ big evaluated =>
+              calls d member named body (by assumption) declaration found _ _ value_eq big
+                evaluated
+    exact (CertiLean.Exec.countedResultBig (primitives := { primitives with call := inner })
+      innerKeep execution checked.1 lets (fun _ found => List.mem_append_right _ found)
+      (CertiLean.Runtime.State.DropsBig.of_enter_bindParams binding bounded
+        (entries d member named body (by assumption) held)) rfl).2 heap
+
+/--
 **The calls of the declarations whose bodies return big numbers return big numbers, over every
 call table whose calls return big numbers.**
 
@@ -316,12 +442,10 @@ return big numbers from a state below its heap frontier (`callsBig`), a module `
 (`free`) each of whose declarations named in `names` has a body that passes
 `bigResultBody P names` (`bodies`): every closed call of `P` over `prim` (`Source.closedCall`) of a
 name of `names` from a state below its heap frontier on `State.BigValues` arguments returns a big
-number at every heap address of its result. By `Source.closedCall_induction`: a call of `prim` is
-`callsBig`; a call of a declaration of `P` binds its parameters on big arguments
-(`State.DropsBig.of_enter_bindParams`) and runs a body whose `let`s are `BigLet`s
-(`BigLet.of_fresh`, `BigLet.of_bigCalls`, and `BigLet.of_resultsBig` at the inner calls)
-and whose returned locals are big (`CertiLean.Exec.countedResultBig`). It holds for every
-program.
+number at every heap address of its result. It is `bigResult_closedCallOn` at the locals that a
+body passes to a call of `P` (`countedCallIds P`) and the precondition of big arguments at the
+calls of the declarations of `P` (`State.DropsBig.evalArgs`, `mem_countedCallIds`,
+`State.BigParams.of_all`). It holds for every program.
 -/
 theorem bigResult_closedCallWith {primitives : CertiLean.Runtime.Primitives}
     (literal_eq : primitives.literal = CertiLean.Runtime.LiteralEvaluation
@@ -352,44 +476,28 @@ theorem bigResult_closedCallWith {primitives : CertiLean.Runtime.Primitives}
     name ∈ names → CertiLean.Runtime.State.HeapBelowNext state →
       CertiLean.Runtime.State.BigValues state arguments →
         ∀ ⦃address : CertiLean.Runtime.Address⦄, result = .heap address →
-          CertiLean.Runtime.State.BigAt finalState address := by
-  refine Source.closedCall_induction (rt := CertiLean.Runtime.model primitives)
-    (T := fun name arguments state finalState result =>
-      name ∈ names → CertiLean.Runtime.State.HeapBelowNext state →
-        CertiLean.Runtime.State.BigValues state arguments →
-          ∀ ⦃address : CertiLean.Runtime.Address⦄, result = .heap address →
-            CertiLean.Runtime.State.BigAt finalState address) ?_ ?_ called
-  · intro _ _ _ _ _ primitive _ bounded _ _ heap
-    exact callsBig primitive bounded heap
-  · intro inner closedInner innerResults d member body value_eq _ state entryState _ bodyState
-      binding execution named bounded big _ heap
-    have innerKeep :
-        ({ primitives with call := inner } : CertiLean.Runtime.Primitives).KeepsBig :=
-      primitivesKeep.closedCall primKeep free closedInner
-    have checked := bodies d member named body value_eq
-    simp only [bigResultBody, Bool.and_eq_true] at checked
-    have lets :
-        ∀ declaration ∈ ContractLine.countedLets body,
-          CertiLean.Runtime.BigLet { primitives with call := inner }
-            (countedDecIds body ++ countedCallIds P body ++ countedReturnIds body) declaration := by
-      intro declaration found
-      rcases countedBigLets_sound checked.2 declaration found with
-        fresh | big | ⟨callee, _, value_eq, named⟩
-      · exact CertiLean.Runtime.BigLet.of_fresh fresh
-      · exact CertiLean.Runtime.BigLet.of_bigCalls literal_eq closedInner big
-          fun name _ _ => @callsBig name
-      · cases inModule : P.any fun d => d.name == callee
-        · exact CertiLean.Runtime.BigLet.of_bigCalls literal_eq closedInner
-            (by rw [value_eq]; simp only [CertiLean.Runtime.bigLetValue, inModule]; rfl)
-            fun name _ _ => @callsBig name
-        · exact CertiLean.Runtime.BigLet.of_resultsBig innerResults value_eq named
-            fun _ argument =>
-              List.mem_append_left _
-                (List.mem_append_right _ (mem_countedCallIds found value_eq inModule argument))
-    exact (CertiLean.Exec.countedResultBig (primitives := { primitives with call := inner })
-      innerKeep execution checked.1 lets (fun _ found => List.mem_append_right _ found)
-      (CertiLean.Runtime.State.DropsBig.of_enter_bindParams binding bounded
-        (CertiLean.Runtime.State.BigParams.of_all big)) rfl).2 heap
+          CertiLean.Runtime.State.BigAt finalState address :=
+  fun named bounded big =>
+    bigResult_closedCallOn (ids := countedCallIds P)
+      (pre := fun name values state =>
+        (P.any fun d => d.name == name) = true → CertiLean.Runtime.State.BigValues state values)
+      (plain := fun _ => True) literal_eq (fun name _ => @callsBig name) primKeep primitivesKeep
+      free (fun _ _ => trivial)
+      (fun d member named body value_eq => by
+        have checked := bodies d member named body value_eq
+        simp only [bigResultBody, Bool.and_eq_true] at checked
+        exact checked)
+      (fun _ _ _ _ _ _ _ => Or.inr fun _ _ _ => trivial)
+      (fun _ _ _ _ _ _ found _ _ value_eq _ _ _ holds evaluated inModule =>
+        holds.evalArgs
+          (fun _ argument =>
+            List.mem_append_left _
+              (List.mem_append_right _ (mem_countedCallIds found value_eq inModule argument)))
+          evaluated)
+      (fun d member _ _ _ _ _ held =>
+        CertiLean.Runtime.State.BigParams.of_all
+          (held (List.any_eq_true.2 ⟨d, member, beq_self_eq_true _⟩)))
+      called named bounded fun _ => big
 
 /--
 **The calls of the declarations whose bodies return big numbers return big numbers.**

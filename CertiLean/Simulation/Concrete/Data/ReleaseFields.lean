@@ -258,7 +258,8 @@ theorem exists_fieldDrops
                   rw [Int32.lt_iff_toInt_lt]
                   simp only [Int32.reduceToInt]
                   omega
-                obtain ⟨stored, store⟩ := DecRef.store_some (.int (rc - 1).toUInt32) writable
+                obtain ⟨stored, store⟩ := DecRef.store_some (.int (rc - 1).toUInt32)
+                  (writable (by rw [single]; nofun))
                 have step :=
                   CertiLean.Runtime.DecrementNonfinal.heap (check := false)
                     (knownObjects := none) sourceLookup decrement

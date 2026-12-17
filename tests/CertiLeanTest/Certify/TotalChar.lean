@@ -40,7 +40,7 @@ open CertiLean CertiLean.Source.Claim CertiLean.EndToEnd
 /-- The first of two characters if `b` holds, the second otherwise. -/
 def pickChar (b : Bool) (c d : Char) : Char := if b then c else d
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pickChar
 
@@ -59,7 +59,7 @@ example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
 /-- The opening guillemet. -/
 def openGuillemet : Char := '«'
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean openGuillemet
 

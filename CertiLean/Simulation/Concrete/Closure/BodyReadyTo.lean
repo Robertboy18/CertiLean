@@ -15,11 +15,14 @@ import CertiLean.Runtime.Contract.CountedReturnAt
 `ClosureCountedRecursive` simulation to the result relation at the counts and the closure heap
 relation at `code` (`ResultRelationAt (WithCounts 0 …)`): a caller whose memory holds the closure
 blocks of its source heap holds them again after the return. It is
-`ClosureBodyReady.closureCountedRecursiveOn` at `after :=` the closure heap relation, whose laws
-are `EmbeddedClosureHeapRelation.tieKeeps` (`Closure/Return.lean`). Both tails, the counted tail
-and the body after a call, are `CalleeBodyReadyWith.closureReturnAt`: every counted certified body
-to the closure blocks after the return, `CalleeBodyReadyWith.countedReturnRecursiveAt`
-(`Runtime/Contract/CountedReturnAt.lean`) at the closure heap relation, whose further laws are
+`ClosureBodyReadyOn.guardedRecursive` at `after :=` the closure heap relation, whose laws are
+`EmbeddedClosureHeapRelation.tieKeeps` (`Closure/Return.lean`), from the facts of the setter check
+at the entry. Both tails, the counted tail and the body after a call, are
+`CalleeBodyReadyWith.closureReturnAtGuarded`: every counted certified body to the closure blocks
+after the return at the facts of the setter check,
+`CalleeBodyReadyWith.countedReturnRecursiveAtGuarded` (`Runtime/Contract/CountedReturnAt.lean`) at
+the closure heap relation; `CalleeBodyReadyWith.closureReturnAt` is its form at the fact `True`
+for a body that passes the setter check. The further laws of the closure heap relation are
 `EmbeddedClosureHeapRelation.keepsIncrementZero`, `.keepsReplaceStore` and `.keepsPreserveTarget`
 (`Closure/Counts.lean`), the transport of the relation across a box, which adds no closure object
 (`Runtime.BoxEvaluation.closure_lookup`), `EmbeddedClosureHeapRelation.replaceObject` for a tag
@@ -147,6 +150,132 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
 
 /--
+**A counted certified body, to the closure blocks after the return, at the facts of the setter
+check.**
+
+Let `callee` be a generated function of the module `P` in the checked program `program` assembled
+from `certified` (`checkedProgramInput`), emitted in the context of the function section `resolved`
+(`baseContext_eq`), and `R` a call relation contained in the closed calls of `P` over `primitives`
+whose typed calls are runs at headroom 0 from the callers whose memory holds the closure blocks of
+the source heap at `code` back to such callers (`refined`, and `entries` for the calls of other
+declarations of the module from the arguments that their C functions take). Let `code` map every
+function to the block of its emitted C function (`codePointers`). Then every body certified by
+`CalleeBodyReadyAt … counted []`, for either value of `counted`, whose returns have the
+representation of `returnType`, has a simulation in `callee.lowered` over the primitives with
+calls `R` at the entry premises `CountsReady 0`, the facts `Q → GuardedAt calls sourceJoins state
+body` of the setter check and the closure heap relation at `code`, to
+the result relation at headroom 0 and the closure heap relation framed by the `reserved` blocks of
+the root memory and `returnType`, for every returned source result, at every function and
+execution continuation, entry locals, root world, `reserved` blocks, root memory and join
+environment, for every proposition `Q` under which the primitives with calls `R` keep counted
+objects counted (`keepsOf`, calls and closure applications too at `calls = true`) and which holds
+when the body is counted (`qOf`). It is `CalleeBodyReadyWith.countedReturnRecursiveAtGuarded` at
+the closure heap relation,
+whose laws are `EmbeddedClosureHeapRelation.tieKeeps`, `.keepsIncrementZero`, `.keepsReplaceStore`
+and `.keepsPreserveTarget`, the transport across a box (`Runtime.BoxEvaluation.closure_lookup`),
+`EmbeddedClosureHeapRelation.replaceObject` for a tag update and an object store, and
+`PapLetRun.closureRelation` for a partial application.
+-/
+theorem CalleeBodyReadyWith.closureReturnAtGuarded
+    {callee : GeneratedCallee program runtime}
+    {code : Name → Value}
+    (checkedProgramInput : program.input = certified.program)
+    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
+    {R : Source.CallRel (Runtime.model primitives)}
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+          Source.Model.leave name arguments state finalState result)
+    (refined :
+      CallsRefineAt
+        (WithCounts 0 fun allocation sourceState memory =>
+          EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory)
+        program runtime projectionIds P functions R)
+    (entries :
+      (∃ d ∈ P, d.name = callee.declaration.name) → (∃ d ∈ P, d.name ≠ callee.declaration.name) →
+        CallsRefineWith
+          (fun name =>
+            EntriesRun
+              (ClightCallRunAt
+                (WithCounts 0 fun allocation sourceState memory =>
+                  EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory)
+                program runtime projectionIds)
+              P name)
+          P functions R)
+    (codePointers :
+      ∀ {f : Name} {info : Direct.FunctionInfo}
+        (source :
+          PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
+        block, (clightModel program runtime).findSymbol source.identifier = some block →
+          code f = .pointer block Offset.zero)
+    {calls : Bool}
+    {Q : Prop}
+    (keepsOf : Q → ({ primitives with call := R } : Runtime.Primitives).KeepsCountedAt calls)
+    {counted : Bool}
+    (qOf : counted = true → Q)
+    {body : Code .impure}
+    (ready :
+      CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
+        counted [] body)
+    {returnType : Expr}
+    (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType body)
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {result : Runtime.Value}
+    {bodyState : Runtime.State} :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+      { primitives with call := R } projectionIds callee.directContext callee.lowered
+      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      (.returned result bodyState)
+      (FramedResultRelation reserved rootMemory returnType
+        (ResultRelationAt
+          (WithCounts 0 fun allocation sourceState memory =>
+            EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory)
+          program runtime { primitives with call := R } projectionIds
+          executionContinuation.callContinuation targetLocals rootAllocation))
+      body
+      (entryPremises :=
+        [CountsReady 0, fun _ sourceState _ => Q → Runtime.GuardedAt calls sourceJoins sourceState body,
+          fun allocation sourceState memory =>
+            EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory]) := by
+  refine
+    CalleeBodyReadyWith.countedReturnRecursiveAtGuarded checkedProgramInput baseContext_eq closed
+      keepsOf (EmbeddedClosureHeapRelation.tieKeeps projectionIds code)
+      (EmbeddedClosureHeapRelation.keepsIncrementZero code)
+      (EmbeddedClosureHeapRelation.keepsReplaceStore code)
+      (EmbeddedClosureHeapRelation.keepsPreserveTarget code) ?_ ?_ ?_
+      (fun _ _ _ papCallee =>
+        ⟨code, codePointers papCallee.source, fun _ _ _ _ _ run holds => by
+          rw [CertiLean.Runtime.State.write_heap]
+          exact run.closureRelation holds⟩)
+      refined entries (by decide) (Nat.le_refl 0) (fun _ => rfl) qOf ready returnsReady
+      (statics := ⟨[], fun _ => .tagged 0⟩) (value := fun _ => .tagged 0)
+      (fun _ member => nomatch member) (fun member => nomatch member)
+      (fun _ member => nomatch member) (fun _ member => nomatch member)
+      (fun _ member => nomatch member)
+  · intro _ _ _ _ _ _ _ _ _ _ holds relation extension preservation box
+      address object function arity fixedArgs lookup payload
+    exact
+      (holds.transport (fun _ _ found => relation.heapAddressBelow found) extension
+          preservation)
+        address object function arity fixedArgs (box.closure_lookup lookup payload) payload
+  · intro _ _ _ _ _ _ _ _ holds relation step _ others
+    cases step with
+    | constructor lookup payload =>
+        exact EmbeddedClosureHeapRelation.replaceObject relation.runtime lookup
+          ⟨_, _, _, payload⟩ others holds
+  · intro _ _ _ _ _ _ _ _ _ _ holds relation step _ _ others
+    cases step with
+    | constructor lookup payload =>
+        refine EmbeddedClosureHeapRelation.replaceObject relation.runtime lookup ?_ others holds
+        simp [CertiLean.Runtime.HeapObject.withObjectField, payload]
+
+/--
 **A counted certified body, to the closure blocks after the return.**
 
 Let `callee` be a generated function of the module `P` in the checked program `program` assembled
@@ -162,11 +291,10 @@ calls `R` at the entry premises `CountsReady 0`, `True` and the closure heap rel
 the result relation at headroom 0 and the closure heap relation framed by the `reserved` blocks of
 the root memory and `returnType`, for every returned source result, at every function and
 execution continuation, entry locals, root world, `reserved` blocks, root memory and join
-environment. It is `CalleeBodyReadyWith.countedReturnRecursiveAt` at the closure heap relation,
-whose laws are `EmbeddedClosureHeapRelation.tieKeeps`, `.keepsIncrementZero`, `.keepsReplaceStore`
-and `.keepsPreserveTarget`, the transport across a box (`Runtime.BoxEvaluation.closure_lookup`),
-`EmbeddedClosureHeapRelation.replaceObject` for a tag update and an object store, and
-`PapLetRun.closureRelation` for a partial application.
+environment, when the primitives with calls `R` keep counted objects counted at a counted body
+(`keepsCounted`, calls and closure applications too at `calls = true`) and a counted body passes
+the setter check from no facts (`guarded`). It is `CalleeBodyReadyWith.closureReturnAtGuarded` at
+`Q := counted = true`, whose facts hold at the entry (`LocatedRecursiveWith.of_setsGuarded`).
 -/
 theorem CalleeBodyReadyWith.closureReturnAt
     {callee : GeneratedCallee program runtime}
@@ -205,6 +333,10 @@ theorem CalleeBodyReadyWith.closureReturnAt
     (ready :
       CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
         counted [] body)
+    {calls : Bool}
+    (keepsCounted :
+      counted = true → ({ primitives with call := R } : Runtime.Primitives).KeepsCountedAt calls)
+    (guarded : counted = true → Runtime.setsGuarded calls [] [] body = true)
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType body)
     {functionContinuation executionContinuation :
@@ -230,38 +362,10 @@ theorem CalleeBodyReadyWith.closureReturnAt
       (entryPremises :=
         [CountsReady 0, fun _ _ _ => True,
           fun allocation sourceState memory =>
-            EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory]) := by
-  refine
-    CalleeBodyReadyWith.countedReturnRecursiveAt checkedProgramInput baseContext_eq closed
-      (EmbeddedClosureHeapRelation.tieKeeps projectionIds code)
-      (EmbeddedClosureHeapRelation.keepsIncrementZero code)
-      (EmbeddedClosureHeapRelation.keepsReplaceStore code)
-      (EmbeddedClosureHeapRelation.keepsPreserveTarget code) ?_ ?_ ?_
-      (fun _ _ _ papCallee =>
-        ⟨code, codePointers papCallee.source, fun _ _ _ _ _ run holds => by
-          rw [CertiLean.Runtime.State.write_heap]
-          exact run.closureRelation holds⟩)
-      refined entries (by decide) (Nat.le_refl 0) (fun _ => rfl) ready returnsReady
-      (statics := ⟨[], fun _ => .tagged 0⟩) (value := fun _ => .tagged 0)
-      (fun _ member => nomatch member) (fun member => nomatch member)
-      (fun _ member => nomatch member) (fun _ member => nomatch member)
-      (fun _ member => nomatch member)
-  · intro _ _ _ _ _ _ _ _ _ _ holds relation extension preservation box
-      address object function arity fixedArgs lookup payload
-    exact
-      (holds.transport (fun _ _ found => relation.heapAddressBelow found) extension
-          preservation)
-        address object function arity fixedArgs (box.closure_lookup lookup payload) payload
-  · intro _ _ _ _ _ _ _ _ holds relation step _ others
-    cases step with
-    | constructor lookup payload =>
-        exact EmbeddedClosureHeapRelation.replaceObject relation.runtime lookup
-          ⟨_, _, _, payload⟩ others holds
-  · intro _ _ _ _ _ _ _ _ _ _ holds relation step _ _ others
-    cases step with
-    | constructor lookup payload =>
-        refine EmbeddedClosureHeapRelation.replaceObject relation.runtime lookup ?_ others holds
-        simp [CertiLean.Runtime.HeapObject.withObjectField, payload]
+            EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory]) :=
+  LocatedRecursiveWith.of_setsGuarded guarded
+    (CalleeBodyReadyWith.closureReturnAtGuarded checkedProgramInput baseContext_eq closed refined
+      entries codePointers keepsCounted id ready returnsReady)
 
 namespace ClosureBodyReady
 
@@ -284,7 +388,9 @@ returns have the representation of `returnType` has a `ClosureCountedRecursive` 
 the result relation at headroom 0 and the closure heap relation at `code` framed by the `reserved`
 blocks of the root memory and `returnType`, for every returned source result, at every function
 and execution continuation, entry locals, root world, `reserved` blocks, root memory and join
-environment.
+environment. It is `ClosureBodyReadyOn.guardedRecursive` with the tails
+`CalleeBodyReadyWith.closureReturnAtGuarded` at `calls := false` and `Q := True`, from the facts of
+the setter check at the entry (`ClosureLeafReady`).
 -/
 theorem closureCountedRecursiveTo
     {callee : GeneratedCallee program runtime}
@@ -355,16 +461,31 @@ theorem closureCountedRecursiveTo
           program runtime { primitives with call := R } projectionIds
           executionContinuation.callContinuation targetLocals rootAllocation))
       code 0 (fun _ => True) body :=
-  closureCountedRecursiveOn checkedProgramInput baseContext_eq
-    (EmbeddedClosureHeapRelation.tieKeeps projectionIds code) closureRefined applications
-    resultsObjects (fun _ => codePointers)
-    (fun nextReady nextReturns =>
-      CalleeBodyReadyWith.closureReturnAt checkedProgramInput baseContext_eq closed refined entries
-        codePointers nextReady nextReturns)
-    (fun nextReady nextReturns =>
-      CalleeBodyReadyWith.closureReturnAt checkedProgramInput baseContext_eq closed refined entries
-        codePointers nextReady nextReturns)
-    ready returnsReady
+  have keeps : ({ primitives with call := R } : Runtime.Primitives).KeepsCountedSteps :=
+    ready.2.2.withCalls R primitives.applyClosure
+  LocatedEntryRelation.ClosureCountedRecursive.strengthen
+    (ClosureBodyReadyOn.guardedRecursive checkedProgramInput baseContext_eq
+      (EmbeddedClosureHeapRelation.tieKeeps projectionIds code) closureRefined applications
+      resultsObjects (fun _ => codePointers) keeps
+      (fun nextReady nextReturns => by
+        unfold ClosureCountedRecursive ClosureCountedRecursiveWith
+        exact
+          LocatedRecursiveWith.of_entryPremises_imp
+            (fun _ _ _ held premise member => by
+              simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+              rcases member with rfl | rfl | rfl
+              · exact held _ (.head _)
+              · exact fun _ => held _ (.tail _ (.head _))
+              · exact held _ (.tail _ (.tail _ (.head _))))
+            (CalleeBodyReadyWith.closureReturnAtGuarded checkedProgramInput baseContext_eq closed
+              refined entries codePointers (calls := false) (Q := True) (fun _ => keeps)
+              (fun _ => trivial) nextReady nextReturns))
+      (fun nextReady nextReturns =>
+        CalleeBodyReadyWith.closureReturnAtGuarded checkedProgramInput baseContext_eq closed
+          refined entries codePointers (calls := false) (Q := True) (fun _ => keeps)
+          (fun _ => trivial) nextReady nextReturns)
+      ready.1 returnsReady)
+    fun _ _ => ⟨[], [], trivial, ready.2.1, fun _ absent => nomatch absent⟩
 
 /--
 **The counted call of a generated function whose body applies closures, to the closure blocks

@@ -187,14 +187,8 @@ def environment : Resolve.EmitEnvironment :=
     isExternC := fun name => name == ``UInt8.decEq }
 
 /-- The C names and modes the emitter resolves for `joinLit`. -/
-def information : Direct.FunctionInfo where
-  signature := internalDeclaration.toSignature
-  cName := environment.symbolStem ``joinLit
-  declarationCName := environment.symbolStem ``joinLit
-  initName := "_init_" ++ environment.symbolStem ``joinLit
-  referenceMode := .ordinary
-  declarationMode := .ordinary
-  callMode := .ordinary
+def information : Direct.FunctionInfo :=
+  ordinaryInfo internalDeclaration.toSignature (environment.symbolStem ``joinLit)
 
 /--
 The C names and modes the emitter resolves for `UInt8.decEq`: the C

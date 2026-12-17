@@ -51,7 +51,8 @@ a modeled extern (`notExtern`) and distinct names (`nodup`), at a body `input.co
 external call of `lean_apply_n` at headroom 0 and return objects. The closed calls of the module
 are counted runs of the members (`moduleSignaturesReady`), so they are `ClosureOwnedCallsRefine`
 (`ClosureOwnedCallsRefine.of_closedCall`), and the claim follows as for
-`headerEntryClosureOwnedPapRefines` (`moduleEntryClosureOwnedRefines_closed`).
+`headerEntryClosureOwnedPapRefines` (`moduleEntryClosureOwnedRefines_closed`). The members also pass
+the setter check at `calls = false` (`guarded`, `Runtime.declsGuarded false`).
 -/
 theorem Input.CalleeEntryReady.headerEntryClosureOwnedCallsRefines {input : Input}
     (ready : input.CalleeEntryReady) (body : input.CalleeBody)
@@ -150,7 +151,8 @@ theorem Input.CalleeEntryReady.headerEntryClosureOwnedCallsRefines {input : Inpu
             (input.headerRuntime inline)))
         paps ((input.declaration.params.toList.filter keep).map Param.fvarId) [] room
         ((input.declaration.params.toList.filter tagged).map Param.fvarId)
-        ((input.declaration.params.toList.filter shared).map Param.fvarId) input.code) :
+        ((input.declaration.params.toList.filter shared).map Param.fvarId) input.code)
+    (guarded : CertiLean.Runtime.declsGuarded false (members.map Input.declaration) = true) :
     ModuleEntryClosureOwnedRefines (input.headerProgram inline)
       (ClosureApplicationRuntimeLayer.extend (input.headerProgram inline)
         (input.headerRuntime inline))
@@ -161,7 +163,7 @@ theorem Input.CalleeEntryReady.headerEntryClosureOwnedCallsRefines {input : Inpu
     rw [List.map_map]
     exact nodup
   obtain ⟨_, readies⟩ :=
-    moduleSignaturesReady rfl links linked memberCallees unlinked notExtern nodup
+    moduleSignaturesReady rfl links linked memberCallees unlinked notExtern nodup fun _ => guarded
   have nonvoid :=
     DeclaredNonvoid.of_outside (calls :=
       ((Source.Model.prims.withApplyClosure (MatchedApplyClosure call)).withPartialApply

@@ -12,7 +12,7 @@ import CertiLean.EndToEnd.Examples
 
 The premises of `headline`, with the imported module initializers appended to the entry program,
 hold together at one example: the checked entry of `CertiLean.EndToEnd.Examples.answer`
-(`answer 3 = 42`) at the certificate `⟨recording, false, false, 0, .fragment .straightLine⟩`, the
+(`answer 3 = 42`) at the certificate `⟨⟨recording, false, false, 0⟩, .fragment .straightLine⟩`, the
 entry `certilean_entry`, the arguments `[.uint32 3]`, the result `.uint32 42` and the word `42`.
 `entry_witness` (`CertiLean.Entry`) generates them, each checked by the kernel:
 - `checked`: `EntryCheck.check` passes;
@@ -37,7 +37,7 @@ open CertiLean.EmitC
 
 entry_witness CertiLean.Witness
   (recording := CertiLean.EndToEnd.Examples.answer.certified.record)
-  (certificate := ⟨recording, false, false, 0, .fragment .straightLine⟩)
+  (certificate := ⟨⟨recording, false, false, 0⟩, .fragment .straightLine⟩)
   (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
   (temp := LP64ClightContext.freshIdentifier 0)
   (arguments := [.uint32 3]) (result := .uint32 42) (word := 42)

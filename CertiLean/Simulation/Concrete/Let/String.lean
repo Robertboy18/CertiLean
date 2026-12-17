@@ -168,7 +168,7 @@ theorem executeGeneratedArgument
         (RuntimeHeaderClight.objectPointerType
           LP64ClightContext.context)}
     {header :
-      LiteralHeaderClight.BoundaryCertificate
+      LiteralHeaderClight.ExternalBoundaryCertificate
         LP64ClightContext.context runtimeHeader}
     {locals :
       ClightSemantics.LocalEnvironment
@@ -244,20 +244,18 @@ open CertiLean.EmitC.Simulation
 
 /--
 Concrete execution of one generated string-construction call
-followed by assignment of its result to the exact generated let local.
+followed by assignment of its result to the exact generated let local; the
+call and the assignment run under every statement continuation (`targetSteps`).
 -/
 structure StringLiteralAssignmentExecution
     (base : Runtime.Interface)
     (program : CheckedProgram)
     {runtimeHeader : Program.HeaderBoundary}
     (header :
-      LiteralHeaderClight.BoundaryCertificate
+      LiteralHeaderClight.ExternalBoundaryCertificate
         LP64ClightContext.context runtimeHeader)
     (projectionIds : ProjectionHeaderClight.Identifiers)
     (caller : Clight.Function)
-    (continuation :
-      ClightSemantics.Continuation
-        (clightModel program (LiteralRuntimeLayer.extend base)))
     (locals :
       ClightSemantics.LocalEnvironment
         (clightModel program (LiteralRuntimeLayer.extend base)))
@@ -319,37 +317,40 @@ structure StringLiteralAssignmentExecution
         (LiteralRuntimeLayer.extend base)).fullBitfield
       resultValue finalMemory
   targetSteps :
-    ClightSemantics.Steps
-      (clightModel program (LiteralRuntimeLayer.extend base))
-      (Clight1FunctionEntry program (LiteralRuntimeLayer.extend base))
-      (.executing caller
-        (literalCallClightStatement destination
-          (LiteralCallLowering.stringFunctionExpression header)
-          [LiteralStringLowering.clightExpr LP64ClightContext.context
-              text registration.identifier,
-            emittedNatLiteralClightExpr LP64ClightContext.context
-              text.utf8ByteSize,
-            emittedNatLiteralClightExpr LP64ClightContext.context
-              text.length]
-          fresh)
-        continuation locals temps initialMemory)
-      [(clightModel program
-          (LiteralRuntimeLayer.extend base)).emptyTrace,
-        (clightModel program
-          (LiteralRuntimeLayer.extend base)).emptyTrace,
-        (clightModel program
-          (LiteralRuntimeLayer.extend base)).emptyTrace,
-        (clightModel program
-          (LiteralRuntimeLayer.extend base)).emptyTrace,
-        base.emptyTrace,
-        (clightModel program
-          (LiteralRuntimeLayer.extend base)).emptyTrace,
-        (clightModel program
-          (LiteralRuntimeLayer.extend base)).emptyTrace,
-        (clightModel program
-          (LiteralRuntimeLayer.extend base)).emptyTrace]
-      (.executing caller .skip continuation locals
-        (temps.set fresh.identifier resultValue) finalMemory)
+    ∀ statementContinuation :
+        ClightSemantics.Continuation
+          (clightModel program (LiteralRuntimeLayer.extend base)),
+      ClightSemantics.Steps
+        (clightModel program (LiteralRuntimeLayer.extend base))
+        (Clight1FunctionEntry program (LiteralRuntimeLayer.extend base))
+        (.executing caller
+          (literalCallClightStatement destination
+            (LiteralCallLowering.stringFunctionExpression header)
+            [LiteralStringLowering.clightExpr LP64ClightContext.context
+                text registration.identifier,
+              emittedNatLiteralClightExpr LP64ClightContext.context
+                text.utf8ByteSize,
+              emittedNatLiteralClightExpr LP64ClightContext.context
+                text.length]
+            fresh)
+          statementContinuation locals temps initialMemory)
+        [(clightModel program
+            (LiteralRuntimeLayer.extend base)).emptyTrace,
+          (clightModel program
+            (LiteralRuntimeLayer.extend base)).emptyTrace,
+          (clightModel program
+            (LiteralRuntimeLayer.extend base)).emptyTrace,
+          (clightModel program
+            (LiteralRuntimeLayer.extend base)).emptyTrace,
+          base.emptyTrace,
+          (clightModel program
+            (LiteralRuntimeLayer.extend base)).emptyTrace,
+          (clightModel program
+            (LiteralRuntimeLayer.extend base)).emptyTrace,
+          (clightModel program
+            (LiteralRuntimeLayer.extend base)).emptyTrace]
+        (.executing caller .skip statementContinuation locals
+          (temps.set fresh.identifier resultValue) finalMemory)
   allocationExtension :
     allocation.Extends laterAllocation
   finalRelation :
@@ -373,13 +374,10 @@ theorem execute
     {program : CheckedProgram}
     {runtimeHeader : Program.HeaderBoundary}
     {header :
-      LiteralHeaderClight.BoundaryCertificate
+      LiteralHeaderClight.ExternalBoundaryCertificate
         LP64ClightContext.context runtimeHeader}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {caller : Clight.Function}
-    {continuation :
-      ClightSemantics.Continuation
-        (clightModel program (LiteralRuntimeLayer.extend base))}
     {locals :
       ClightSemantics.LocalEnvironment
         (clightModel program (LiteralRuntimeLayer.extend base))}
@@ -449,7 +447,7 @@ theorem execute
             destination.generatedLocal.binding.type)) :
     Nonempty
       (StringLiteralAssignmentExecution base program header
-        projectionIds caller continuation locals temps allocation sourceState
+        projectionIds caller locals temps allocation sourceState
         evaluatedState initialMemory destination text registration fresh
         sourceValue) := by
   obtain ⟨runtimeOutcome⟩ :=
@@ -559,43 +557,47 @@ theorem execute
       findFunction := findFunction
       functionType := rfl }
   have targetSteps :
-      ClightSemantics.Steps
-        (clightModel program (LiteralRuntimeLayer.extend base))
-        (Clight1FunctionEntry program (LiteralRuntimeLayer.extend base))
-        (.executing caller
-          (literalCallClightStatement destination
-            (LiteralCallLowering.stringFunctionExpression header)
-            [LiteralStringLowering.clightExpr LP64ClightContext.context
-                text registration.identifier,
-              emittedNatLiteralClightExpr LP64ClightContext.context
-                text.utf8ByteSize,
-              emittedNatLiteralClightExpr LP64ClightContext.context
-                text.length]
-            fresh)
-          continuation locals temps initialMemory)
-        [(clightModel program
-            (LiteralRuntimeLayer.extend base)).emptyTrace,
-          (clightModel program
-            (LiteralRuntimeLayer.extend base)).emptyTrace,
-          (clightModel program
-            (LiteralRuntimeLayer.extend base)).emptyTrace,
-          (clightModel program
-            (LiteralRuntimeLayer.extend base)).emptyTrace,
-          base.emptyTrace,
-          (clightModel program
-            (LiteralRuntimeLayer.extend base)).emptyTrace,
-          (clightModel program
-            (LiteralRuntimeLayer.extend base)).emptyTrace,
-          (clightModel program
-            (LiteralRuntimeLayer.extend base)).emptyTrace]
-        (.executing caller .skip continuation locals
-          (temps.set fresh.identifier runtimeOutcome.resultValue)
-          finalMemory) := by
+      ∀ statementContinuation :
+          ClightSemantics.Continuation
+            (clightModel program (LiteralRuntimeLayer.extend base)),
+        ClightSemantics.Steps
+          (clightModel program (LiteralRuntimeLayer.extend base))
+          (Clight1FunctionEntry program (LiteralRuntimeLayer.extend base))
+          (.executing caller
+            (literalCallClightStatement destination
+              (LiteralCallLowering.stringFunctionExpression header)
+              [LiteralStringLowering.clightExpr LP64ClightContext.context
+                  text registration.identifier,
+                emittedNatLiteralClightExpr LP64ClightContext.context
+                  text.utf8ByteSize,
+                emittedNatLiteralClightExpr LP64ClightContext.context
+                  text.length]
+              fresh)
+            statementContinuation locals temps initialMemory)
+          [(clightModel program
+              (LiteralRuntimeLayer.extend base)).emptyTrace,
+            (clightModel program
+              (LiteralRuntimeLayer.extend base)).emptyTrace,
+            (clightModel program
+              (LiteralRuntimeLayer.extend base)).emptyTrace,
+            (clightModel program
+              (LiteralRuntimeLayer.extend base)).emptyTrace,
+            base.emptyTrace,
+            (clightModel program
+              (LiteralRuntimeLayer.extend base)).emptyTrace,
+            (clightModel program
+              (LiteralRuntimeLayer.extend base)).emptyTrace,
+            (clightModel program
+              (LiteralRuntimeLayer.extend base)).emptyTrace]
+          (.executing caller .skip statementContinuation locals
+            (temps.set fresh.identifier runtimeOutcome.resultValue)
+            finalMemory) := by
+    intro statementContinuation
     simpa [literalCallClightStatement] using
       ClightSemantics.Steps.sequence_skip_external_call_result_assign
         (function := caller) (result := fresh.identifier)
         (left := ToClight.localExpr destination.generatedLocal.binding)
-        (continuation := continuation)
+        (continuation := statementContinuation)
         (memory' := runtimeOutcome.finalMemory) (memory'' := finalMemory)
         (resultValue := runtimeOutcome.resultValue)
         (converted := runtimeOutcome.resultValue)
@@ -684,13 +686,10 @@ structure StringLetExecution
     (primitives : Runtime.Primitives)
     {runtimeHeader : Program.HeaderBoundary}
     (header :
-      LiteralHeaderClight.BoundaryCertificate
+      LiteralHeaderClight.ExternalBoundaryCertificate
         LP64ClightContext.context runtimeHeader)
     (projectionIds : ProjectionHeaderClight.Identifiers)
     (caller : Clight.Function)
-    (continuation :
-      ClightSemantics.Continuation
-        (clightModel program (LiteralRuntimeLayer.extend base)))
     (locals :
       ClightSemantics.LocalEnvironment
         (clightModel program (LiteralRuntimeLayer.extend base)))
@@ -735,7 +734,7 @@ structure StringLetExecution
       (LiteralRuntimeLayer.extend base) locals initialMemory
   targetExecution :
     StringLiteralAssignmentExecution base program header projectionIds
-      caller continuation locals temps allocation sourceState evaluatedState
+      caller locals temps allocation sourceState evaluatedState
       initialMemory destination value registration fresh sourceValue
 
 namespace StringLetExecution
@@ -751,13 +750,10 @@ def toObjectLiteral
     {primitives : Runtime.Primitives}
     {runtimeHeader : Program.HeaderBoundary}
     {header :
-      LiteralHeaderClight.BoundaryCertificate
+      LiteralHeaderClight.ExternalBoundaryCertificate
         LP64ClightContext.context runtimeHeader}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {caller : Clight.Function}
-    {continuation :
-      ClightSemantics.Continuation
-        (clightModel program (LiteralRuntimeLayer.extend base))}
     {locals :
       ClightSemantics.LocalEnvironment
         (clightModel program (LiteralRuntimeLayer.extend base))}
@@ -785,7 +781,7 @@ def toObjectLiteral
           LP64ClightContext.context)}
     (execution :
       StringLetExecution base program primitives header
-        projectionIds caller continuation locals temps allocation sourceState
+        projectionIds caller locals temps allocation sourceState
         evaluatedState sourceValue initialMemory destination value
         registration fresh) :
     ObjectLiteralLetExecution program (LiteralRuntimeLayer.extend base)
@@ -840,13 +836,10 @@ theorem stringLetExecution
     {primitives : Runtime.Primitives}
     {runtimeHeader : Program.HeaderBoundary}
     {header :
-      LiteralHeaderClight.BoundaryCertificate
+      LiteralHeaderClight.ExternalBoundaryCertificate
         LP64ClightContext.context runtimeHeader}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {caller : Clight.Function}
-    {continuation :
-      ClightSemantics.Continuation
-        (clightModel program (LiteralRuntimeLayer.extend base))}
     {locals :
       ClightSemantics.LocalEnvironment
         (clightModel program (LiteralRuntimeLayer.extend base))}
@@ -916,7 +909,7 @@ theorem stringLetExecution
             destination.generatedLocal.binding.type)) :
     Nonempty
       (StringLetExecution base program primitives header
-        projectionIds caller continuation locals temps allocation sourceState
+        projectionIds caller locals temps allocation sourceState
         evaluatedState sourceValue initialMemory destination value
         registration fresh) := by
   have literalStep :
@@ -973,13 +966,13 @@ structure StringLetEdge
     (primitives : Runtime.Primitives)
     {runtimeHeader : Program.HeaderBoundary}
     (header :
-      LiteralHeaderClight.BoundaryCertificate
+      LiteralHeaderClight.ExternalBoundaryCertificate
         LP64ClightContext.context runtimeHeader)
     (projectionIds : ProjectionHeaderClight.Identifiers)
     (directContext : Direct.Context)
     (function : Clight.Function)
     (functionStringTable : ToClight.StringTable)
-    (functionContinuation executionContinuation :
+    (functionContinuation :
       ClightSemantics.Continuation
         (clightModel program (LiteralRuntimeLayer.extend base)))
     (loweringState : ToClight.State)
@@ -1017,7 +1010,7 @@ structure StringLetEdge
   sourceValue : Runtime.Value
   execution :
     StringLetExecution base program primitives header
-      projectionIds function executionContinuation targetLocals targetTemps
+      projectionIds function targetLocals targetTemps
       allocation sourceState evaluatedState sourceValue initialMemory destination
       value registration fresh
   child :
@@ -1042,13 +1035,13 @@ theorem ofLocatedEntry
     {primitives : Runtime.Primitives}
     {runtimeHeader : Program.HeaderBoundary}
     {header :
-      LiteralHeaderClight.BoundaryCertificate
+      LiteralHeaderClight.ExternalBoundaryCertificate
         LP64ClightContext.context runtimeHeader}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {directContext : Direct.Context}
     {function : Clight.Function}
     {functionStringTable : ToClight.StringTable}
-    {functionContinuation executionContinuation :
+    {functionContinuation :
       ClightSemantics.Continuation
         (clightModel program (LiteralRuntimeLayer.extend base))}
     {loweringState : ToClight.State}
@@ -1102,7 +1095,7 @@ theorem ofLocatedEntry
     Nonempty
       (StringLetEdge base program primitives header
         projectionIds directContext function functionStringTable
-        functionContinuation executionContinuation loweringState targetLocals
+        functionContinuation loweringState targetLocals
         targetTemps allocation initialMemory sourceJoins sourceState declaration
         next value clightTail) := by
   rcases located.located.entry.leadingLetLocal notTail with ⟨destination⟩

@@ -262,10 +262,12 @@ theorem _root_.CertiLean.EmitC.SemanticBridge.EmittedFunctionStartPlacement.labe
   · rw [emitted.functionStringTable]
     exact reach (fun state => entry ∈ state.stringTable.entries)
       (fun statement before _ after kept lowering =>
-        (ToClight.lowerStatement_preservesStringRegistry clightContext statement before _ after
+        (ToClight.lowerStatement_preservesRelation (relation := ToClight.StringRegistryExtension)
+          clightContext statement before _ after
           lowering).entries entry kept)
       (fun expression before _ after kept lowering =>
-        (ToClight.lowerExpr_preservesStringRegistry clightContext expression before _ after
+        (ToClight.lowerExpr_preservesRelation (relation := ToClight.StringRegistryExtension)
+          clightContext expression before _ after
           lowering).entries entry kept)
       (fun _ _ kept => kept) member
   · obtain ⟨_, declarationNested⟩ := nested.of_scope member

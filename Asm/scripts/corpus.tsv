@@ -31,13 +31,13 @@
 # The column `absent` names the Lean versions whose library lacks the function: Lean 4.36 has no
 # `ByteArray.utf8DecodeChar?.isInvalidContinuationByte` (absent `4.36`), so its module is left out
 # there and the declared set at Lean 4.36 is every other row. The column `rejected` names the Lean
-# versions whose `certilean_imported` rejects a row that the toolchain certifies: at Lean 4.36 the 41
+# versions whose `certilean` rejects a row that the toolchain certifies: at Lean 4.36 the 41
 # `ctorIdx` rows (Lean 4.36 implements `T.ctorIdx` by `T.ctorIdx._impl`, a call of `getObjTagNat`,
-# so `record_imported` finds no compiled code of `T.ctorIdx`); they stay declared there and count as
+# so `recordImported` finds no compiled code of `T.ctorIdx`); they stay declared there and count as
 # `R`, and their modules are left out there. No row may be absent or rejected at the toolchain of
 # the package, where every row is kept: `scripts/corpus.py` refuses the list. The column
 # `heartbeats` gives the `maxHeartbeats` of a row whose certification takes more than the default
-# 200000; no row uses it. The names of the
+# 200000: `Std.Http.isKnownStatusCode` passes at 400000 and has it. The names of the
 # generated modules follow the groups and limits of this list (the group `Decode` at the limit 1
 # gives `Decode1` to `Decode7`) and change when the list changes; they are not an import interface:
 # import the modules that `scripts/corpus.py` prints for the current list.
@@ -89,7 +89,7 @@ Meta	Init.Meta.Defs	Lean.isSubScriptAlnum	Char		level3
 Hash	Std.Data.DHashMap.Internal.Index	Std.DHashMap.Internal.scrambleHash	UInt64		level3
 Hash	Init.Data.Hashable	hash64	UInt64		boundary
 Option	Init.Data.Option.Basic	Option.isSome	Option UInt32		boundary
-Http	Std.Http.Data.Status	Std.Http.isKnownStatusCode	UInt16		level3	3
+Http	Std.Http.Data.Status	Std.Http.isKnownStatusCode	UInt16		level3	3			400000
 Http	Std.Http.Internal.Char	Std.Http.Internal.Char.bws	Char		level3
 Http	Std.Http.Internal.Char	Std.Http.Internal.Char.ctext	Char		level3
 Http	Std.Http.Internal.Char	Std.Http.Internal.Char.etagc	Char		level3

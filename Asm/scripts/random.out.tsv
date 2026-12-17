@@ -1,5 +1,5 @@
 # Written by scripts/corpus.py read: per function, the message of each command
-# (certify: certilean_imported; witness: computes_witness; probe: computes_witness
+# (certify: certilean; witness: computes_witness; probe: computes_witness
 # with (row := probe)), newlines escaped as \n; a kind kind@V is its message at
 # the Lean version V, the kind alone at the toolchain of the package.
 @CertiLean.Witness.Corpus.Random	elaboration	2.15 s rss 853564 KB

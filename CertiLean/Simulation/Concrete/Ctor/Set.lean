@@ -42,7 +42,7 @@ structure ResolvedClight1BoxTarget
         clightContext runtimeHeader) : Type where
   target :
     GeneratedMainSimulation.ResolvedGlobalCallTarget model locals temps
-      memory header.boxIdentifier
+      memory header.ids.box
       (Clight1.ObjectSet.boxClightParameters clightContext)
       (RuntimeHeaderClight.objectPointerType clightContext)
       Clight.defaultCallingConvention
@@ -100,7 +100,7 @@ def resolvedClight1BoxTarget
         model certified.program memory)
     (classification :
       GeneratedMainSimulation.CompCertV318FunctionClassificationLaws model)
-    (localAbsent : locals header.boxIdentifier = none) :
+    (localAbsent : locals header.ids.box = none) :
     ResolvedClight1BoxTarget model locals temps memory clightContext
       header := by
   let target :=
@@ -140,7 +140,7 @@ def resolvedClight1SetterTarget
     ResolvedClight1SetterTarget model locals temps memory clightContext
       header := by
   let resolution :=
-    certified.headerFunctionResolution globalLaws header.setterMember
+    certified.headerFunctionResolution globalLaws header.initialization.ctorSetMember
   let target :=
     GeneratedMainSimulation.ResolvedGlobalCallTarget.ofProgramResolution
       (temps := temps) resolution localAbsent
@@ -150,84 +150,6 @@ def resolvedClight1SetterTarget
     target
     calledFunction_eq := rfl
   }
-
-/--
-Function-entry allocation supplies non-shadowing for the source-stage
-internal boxing helper.
--/
-def resolvedClight1BoxTarget_of_function_entry
-    {moduleName : Lean.Name}
-    {declarationNames : Array Lean.Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {clightContext : ToClight.Context}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {model : ClightSemantics.Model}
-    {function : Clight.Function}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {temps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    (certified :
-      Program.Certificate moduleName declarationNames output
-        resolved runtime clightContext runtimeHeader main)
-    (header :
-      Clight1.ObjectSet.HeaderBoundaryCertificate
-        clightContext runtimeHeader)
-    (globalLaws :
-      LeanObjectTagClight.ProgramGlobalEnvironmentLaws
-        model certified.program memory)
-    (classification :
-      GeneratedMainSimulation.CompCertV318FunctionClassificationLaws model)
-    (allocation :
-      ClightSemantics.FunctionEntry1LocalAllocation model function locals)
-    (identifierAbsent :
-      header.boxIdentifier ∉
-        (function.parameters ++ function.variables).map Prod.fst) :
-    ResolvedClight1BoxTarget model locals temps memory clightContext
-      header :=
-  resolvedClight1BoxTarget certified header globalLaws classification
-    (allocation.elim (·.localAbsent identifierAbsent))
-
-/--
-Function-entry allocation supplies non-shadowing for the source-stage
-external object setter.
--/
-def resolvedClight1SetterTarget_of_function_entry
-    {moduleName : Lean.Name}
-    {declarationNames : Array Lean.Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {clightContext : ToClight.Context}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {model : ClightSemantics.Model}
-    {function : Clight.Function}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {temps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    (certified :
-      Program.Certificate moduleName declarationNames output
-        resolved runtime clightContext runtimeHeader main)
-    (header :
-      Clight1.ObjectSet.HeaderBoundaryCertificate
-        clightContext runtimeHeader)
-    (globalLaws :
-      LeanObjectTagClight.ProgramGlobalEnvironmentLaws
-        model certified.program memory)
-    (classification :
-      GeneratedMainSimulation.CompCertV318FunctionClassificationLaws model)
-    (allocation :
-      ClightSemantics.FunctionEntry1LocalAllocation model function locals)
-    (identifierAbsent :
-      header.setterIdentifier ∉
-        (function.parameters ++ function.variables).map Prod.fst) :
-    ResolvedClight1SetterTarget model locals temps memory clightContext
-      header :=
-  resolvedClight1SetterTarget certified header globalLaws classification
-    (allocation.elim (·.localAbsent identifierAbsent))
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -362,7 +284,7 @@ structure Clight1ErasedObjectSetExecution
     ResolvedClight1BoxTarget model targetLocals targetTemps initialMemory
       clightContext header
   boxArguments :
-    BoxArgumentExecution model clightContext targetLocals targetTemps
+    BoxExecution.ArgumentExecution model clightContext targetLocals targetTemps
       initialMemory
   boxResultValue : model.Value
   boxBody :
@@ -483,7 +405,7 @@ open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge
 
 /-- Evaluation of the source-stage captured setter arguments. -/
-structure Clight1FVarArgumentExecution
+abbrev Clight1FVarArgumentExecution
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
     {directContext : Direct.Context}
@@ -499,15 +421,11 @@ structure Clight1FVarArgumentExecution
       CapturedLocalTargetRead model clightContext directContext loweringState
         targetLocals targetTemps memory valueId)
     (index : Nat)
-    (clightArguments : List Clight.Expr) : Type where
-  values : List model.Value
-  evaluates :
-    ClightSemantics.EvalExprList model targetLocals targetTemps memory
-      clightArguments
-      (Clight1.ObjectSet.setterClightParameters clightContext) values
-  callArguments :
-    FVarCallArguments model clightContext objectRead.targetValue
-      valueRead.targetValue index memory values
+    (clightArguments : List Clight.Expr) : Type :=
+  ArgumentListExecution model targetLocals targetTemps memory clightArguments
+    (Clight1.ObjectSet.setterClightParameters clightContext)
+    (FVarCallArguments model clightContext objectRead.targetValue valueRead.targetValue index
+      memory)
 
 /-- The source-stage captured setter arguments execute with their exact values. -/
 theorem clight1FVarArgumentsExecute
@@ -874,7 +792,7 @@ structure ConstructorSetterExecution
   finalMemory : Memory.State
   assignment :
     Memory.assign program.composites
-      (ProjectionHeaderClight.objectPointerType projectionIds)
+      projectionIds.objectPointerType
       initialMemory baseAllocation.targetNext
       (Layout.constructorObjectFieldOffset initialized)
       .full targetArgument finalMemory
@@ -1232,7 +1150,7 @@ theorem execute
   let runtime :=
     ConstructorRuntimeLayer.extend base program projectionIds
   let boxArguments :
-      BoxArgumentExecution
+      BoxExecution.ArgumentExecution
         (clightModel program runtime) LP64ClightContext.context
         targetLocals targetTemps initialMemory := {
     value := .long Word64.zero
@@ -1672,7 +1590,7 @@ theorem execute
         (clightModel program runtime) LP64ClightContext.context targetResult
         valueRead.targetValue initialized initialMemory
         setterArguments.values := by
-    simpa [runtime, AllocationCapturedLocalRead.toTargetRead, objectValue_eq] using
+    simpa [runtime, CapturedLocalReadWith.toTargetRead, objectValue_eq] using
       (ObjectSetRuntime.SetterArguments.fvar
         setterArguments.callArguments)
   obtain ⟨setterExecution⟩ :=

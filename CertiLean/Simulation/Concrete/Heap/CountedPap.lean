@@ -93,7 +93,7 @@ theorem CountsReady.papLet
     rw [block_eq]
     have one_eq : (1 : Int32).toUInt32 = Word32.one := by decide
     refine ⟨⟨1, ?_, show CertiLean.Runtime.RefCount.Encodes (.singleThreaded 1) 1 from
-      ⟨by decide, by decide⟩⟩, room, writable⟩
+      ⟨by decide, by decide⟩⟩, room, fun _ => writable⟩
     unfold DecRef.CountAt
     rw [one_eq]
     exact read

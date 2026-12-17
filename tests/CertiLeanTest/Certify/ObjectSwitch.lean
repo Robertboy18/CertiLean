@@ -12,8 +12,8 @@ an object parameter with three or more alternatives, which the C code lowers to 
 `lean_obj_tag` of the inline-closure header (`caseAlternativesUseSwitch` is true). The shaped route
 (`Tactic.Certify.Shaped`) evaluates them under `Config.lp64InlineClosure`, the kernel checks
 `BodyModule.validateShaped` on the body, from which `BodyModule.validateShaped_sound` gives
-`ShapedBodyReady.objectTagSwitch` for the `cases`, and `f.certified.refines` is `ShapedCallRefines`
-(claim level 1, with the premise `ParametersShaped` at the entry). It takes
+`ShapedBodyReadyWith.objectTagSwitch` for the `cases`, and `f.certified.refines` is
+`ShapedCallRefines` (claim level 1, with the premise `ParametersShaped` at the entry). It takes
 `Shape.ctorIdx` and `shapeTag`, with a constructor alternative for each constructor, and `isRound`
 and `isGroupOrNest`, with a default alternative: for them `f.certified.shapes_constructors` proves
 that the shape context claims the layouts of all the constructors of `Shape` and of `Std.Format`.

@@ -36,12 +36,12 @@ validator rejects it.
 
 The body `byteCode`, `getOr0`'s body whose `some` arm also unboxes the projected field at `UInt8`
 before the `UInt32` unbox, is certified in the same way (`byteGetOr0Ready`, through
-`ShapedBodyReady.unboxNarrow`).
+`ShapedBodyReadyWith.unboxNarrow`).
 
 The body `switchCode`, `getOr0`'s two arms followed by a default arm, has three alternatives,
 so the emitter lowers its `cases` to `switch (lean_obj_tag(o))` instead of an `if`
 (`caseAlternativesUseSwitch` is `true`); it is certified in the same way (`switchGetOr0Ready`,
-through `ShapedBodyReady.objectTagSwitch`).
+through `ShapedBodyReadyWith.objectTagSwitch`).
 
 Rejections: the validator computes `false` without the shape claim, without the object-tag
 layer, for a `body` witness at the object `cases` (`CalleeBodyReady` has no object `cases`), for

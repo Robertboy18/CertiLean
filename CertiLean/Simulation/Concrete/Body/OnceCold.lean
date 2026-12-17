@@ -512,12 +512,8 @@ inductive Call (base : Runtime.Interface) (input : Clight.ProgramInput)
 /-- The runtime interface `base` extended by the contract of `lean_obj_once_cold` and of the cold
 paths of the scalar once reads. -/
 def extend (base : Runtime.Interface) (input : Clight.ProgramInput)
-    (initRun : Value → Memory.State → Memory.State → Value → Prop) : Runtime.Interface where
-  Trace := base.Trace
-  emptyTrace := base.emptyTrace
-  externalCall external arguments memory trace result finalMemory :=
-    base.externalCall external arguments memory trace result finalMemory ∨
-      Call base input initRun external arguments memory trace result finalMemory
+    (initRun : Value → Memory.State → Memory.State → Value → Prop) : Runtime.Interface :=
+  externalUnion base (Call base input initRun)
 
 /-- Every rule of the contract is a call of the extended interface. -/
 theorem call_extend {base : Runtime.Interface} {input : Clight.ProgramInput}
@@ -1342,8 +1338,10 @@ is unlocked again, and the call of the Clight1 `lean_obj_once(&c, &c_once, _init
 `finalMemory`. When moreover every block of a
 global symbol of the program is in `reserved` and `value` reaches only constructors in the heap of
 `finalState` (`ConstructorReach`), then for every source state `sourceMarked` that
-`MarkPersistent value` reaches from `finalState` the walk has a run, and `finalAllocation` relates
-`finalMemory` to `sourceMarked` (`AllocationStateRelation`): the source read
+`MarkPersistent value` reaches from `finalState` the walk has a run, `finalAllocation` relates
+`finalMemory` to `sourceMarked` (`AllocationStateRelation`), and `finalMemory` keeps every
+`reserved` block of `memory` other than `slot` and `cell` (`Memory.State.PreservesReservedBlocks`:
+the walk writes only blocks of source objects, which avoid `reserved`): the source read
 `ClosedConstantRead.initial` of an empty cell, whose run of the closed term `_init_c` refines, ends
 in `sourceMarked` with the result `value`.
 -/
@@ -1401,7 +1399,9 @@ theorem clight1OnceCold_callReturn {program : CheckedProgram} {base : Runtime.In
             ConstructorReach finalState.heap value →
             ∀ sourceMarked, CertiLean.Runtime.MarkPersistent value finalState sourceMarked →
               AllocationStateRelation projectionIds reserved finalAllocation sourceMarked
-                finalMemory) ∧
+                finalMemory ∧
+              memory.PreservesReservedBlocks
+                (fun block => reserved block ∧ block ≠ slot ∧ block ≠ cell) finalMemory) ∧
           ∀ (caller : Clight.Function) (result : Clight.Ident)
             (callerLocals : ClightSemantics.LocalEnvironment
               (clightModel program (extend base program.input (InitRun program base))))
@@ -1487,9 +1487,24 @@ theorem clight1OnceCold_callReturn {program : CheckedProgram} {base : Runtime.In
       (Or.inl slotReserved) (Or.inl cellReserved) reach storeSlot mark storeState
       sourceMark).storeReserved (Or.inl cellReserved) release).freeListReserved
       (fun range member => Or.inr (localBlock_of_mem_blocksOfLocals member)) freedEquation
-  exact { freed with
+  obtain ⟨walked, walk, -, -, markFrame⟩ :=
+    stateRelation.coldWalk related
+      (fun identifier block symbol => Or.inl (globalsReserved identifier block symbol))
+      (Or.inl slotReserved) reach storeSlot sourceMark
+  obtain rfl := mark.deterministic walk
+  exact ⟨{ freed with
     avoidsReserved := fun address below member =>
-      freed.avoidsReserved address below (Or.inl member) }
+      freed.avoidsReserved address below (Or.inl member) },
+    ((((((preservation.preservesReservedBlocks fun block member =>
+      reservedValid block member.1).trans
+      (Memory.State.PreservesReservedBlocks.store (fun member => member.2.2 rfl) acquire)).trans
+      (frame.mono fun _ member => Or.inl member.1)).trans
+      (Memory.State.PreservesReservedBlocks.store (fun member => member.2.1 rfl) storeSlot)).trans
+      (markFrame.mono fun _ member => Or.inl member.1)).trans
+      ((Memory.State.PreservesReservedBlocks.store (fun member => member.2.2 rfl)
+        storeState).trans
+        (Memory.State.PreservesReservedBlocks.store (fun member => member.2.2 rfl) release))).trans
+      (freedFrame.mono fun _ member => member.1)⟩
 
 /--
 **The cold call of a scalar once read from one run of its initializer.** The statement of
@@ -2071,7 +2086,8 @@ call of `_init_c` must refine every run of the initializer `init` from `state` t
 (`initRefines`), and `result` must reach only constructors in the heap after that run (`reach`).
 Then the identifiers name the blocks `slot` and `cell`, the source cell ends filled with `result`,
 and there are a word `target`, a world `finalAllocation` extending `allocation` in which `target`
-represents `result` and relates `state'` to a memory `finalMemory`, in which the one-entry table of
+represents `result` and relates `state'` to a memory `finalMemory`, which keeps every `reserved`
+block of `memory` other than `slot` and `cell` and in which the one-entry table of
 `(name, slotIdent, cellIdent)` with the stored value `result` is warm and the cell unlocked, such
 that the call of the Clight1 `lean_obj_once(&c, &c_once, _init_c)` from `memory` returns to every
 caller frame with `target` in the result temporary in `finalMemory`. The runs of `_init_c` from a
@@ -2130,6 +2146,8 @@ theorem clight1Once_closedConstantRead {program : CheckedProgram} {base : Runtim
       cell' = some result ∧
       allocation.Extends finalAllocation ∧ finalAllocation.ValueRelation result target ∧
       AllocationStateRelation projectionIds reserved finalAllocation state' finalMemory ∧
+      memory.PreservesReservedBlocks (fun block => reserved block ∧ block ≠ slot ∧ block ≠ cell)
+        finalMemory ∧
       (OnceStatics.mk [(name, slotIdent, cellIdent)] fun _ => result).Warm program.input
         reserved finalAllocation finalMemory ∧
       OnceCellUnlocked finalMemory cell ∧
@@ -2165,9 +2183,9 @@ theorem clight1Once_closedConstantRead {program : CheckedProgram} {base : Runtim
             unlocked cellLoad slotWord cellWritable
         obtain ⟨walked, walk⟩ := walkExists globalsReserved (reach _ run) _ mark
         obtain ⟨finalMemory, warmFinal, unlockedFinal, stateFinal, steps⟩ := filled walked walk
+        obtain ⟨stateRelation, frame⟩ := stateFinal globalsReserved (reach _ run) _ mark
         exact ⟨slot, cell, target, finalAllocation, finalMemory, _, slotSymbol, cellSymbol, rfl,
-          extension, related, stateFinal globalsReserved (reach _ run) _ mark, warmFinal,
-          unlockedFinal, steps⟩
+          extension, related, stateRelation, frame, warmFinal, unlockedFinal, steps⟩
   · obtain ⟨value, target, filledCell, cellLoad, slotLoad, related⟩ := warm
     rw [filledCell] at read
     cases read with
@@ -2195,6 +2213,7 @@ theorem clight1Once_closedConstantRead {program : CheckedProgram} {base : Runtim
             slotLoad, related⟩
         exact ⟨slot, cell, target, finalAllocation, finalMemory, _, slotSymbol, cellSymbol, rfl,
           extension, related.transport extension, finalRelation,
+          (preservation.preservesReservedBlocks reservedValid).mono fun _ member => member.1,
           warmTable.transport extension (preservation.preservesReservedBlocks reservedValid),
           unlocked.ofAgreesAt (preservation.agrees cell (reservedValid _ cellReserved)), steps⟩
 

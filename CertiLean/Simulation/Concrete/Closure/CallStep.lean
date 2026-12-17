@@ -8,16 +8,16 @@ import CertiLean.Simulation.Concrete.Closure.BodyReady
 /-!
 # Checked calls of callees that apply closures
 
-The call node `ClosureBodyReady.call` ends the closure part of a body with a call `let y := g ys`
+The call node `ClosureBodyReadyOn.call` ends the closure part of a body with a call `let y := g ys`
 of a function `g` that the closure map maps, the callees whose bodies apply closures. This module
 derives that node from the decidable call check of the body validator (`BodyModule.checkCall`,
 `Body/Validate.lean`) over the closure map:
 
 * `ordinaryCall directContext value`: `value` is the full application of a declaration that the
   emitter of `directContext` calls as an ordinary C function;
-* `ClosureBodyReady.ofCheckCall`: a `let` whose value is such a call and that passes
+* `ClosureBodyReadyOn.ofCheckCall`: a `let` whose value is such a call and that passes
   `BodyModule.checkCall` over a module of targets in the closure map, followed by a body certified
-  by `CalleeBodyReadyAt … counted []`, is certified by `ClosureBodyReady … paps closures`.
+  by `CalleeBodyReadyAt … counted []`, is certified by `ClosureBodyReadyOn … paps closures`.
 
 All results hold for every program, runtime, module, closure map and body.
 Claim level (1).
@@ -48,7 +48,7 @@ def ordinaryCall (directContext : Direct.Context) : LetValue .impure → Bool
       | .error _ => false
   | _ => false
 
-namespace ClosureBodyReady
+namespace ClosureBodyReadyOn
 
 variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
@@ -69,7 +69,7 @@ whose value is a full application that the emitter of `callee` calls as an ordin
 (`ordinary`) and that passes the call check of `module` at the target `index` before `next`
 (`checked`), and `next` a body certified by `CalleeBodyReadyAt … counted []` (`nextReady`), for
 either value of `counted`. Then `.let declaration next` is certified by
-`ClosureBodyReady … paps closures`, by its call node (`ClosureBodyReady.call`): the call check
+`ClosureBodyReadyOn … paps closures`, by its call node (`ClosureBodyReadyOn.call`): the call check
 gives the call, its argument and result types and its variable arguments
 (`BodyModule.checkCall_elim`) and that the `let` is not a self tail call
 (`BodyModule.checkCall_isTailCall_eq_false`), and `ordinary` excludes the standard extern branch.
@@ -84,7 +84,7 @@ theorem ofCheckCall {header : Program.HeaderBoundary}
     (nextReady :
       CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
         counted [] next) :
-    ClosureBodyReady certified program runtime projectionIds P primitives functions callee
+    ClosureBodyReadyOn certified program runtime projectionIds P primitives functions callee
       paps closures (.let declaration next) :=
   BodyModule.checkCall_elim checked
     (fun call parameterTypes variables resultType =>
@@ -94,6 +94,6 @@ theorem ofCheckCall {header : Program.HeaderBoundary}
       rw [call.value_eq] at ordinary
       simp [ordinaryCall, call.infoRequired, call.callMode] at ordinary)
 
-end ClosureBodyReady
+end ClosureBodyReadyOn
 
 end CertiLean.CompCert.V318.Concrete.Runtime

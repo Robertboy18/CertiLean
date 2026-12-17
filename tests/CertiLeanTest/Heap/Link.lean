@@ -40,6 +40,16 @@ theorem ctorState_constructors (address : Nat) (object : CertiLean.Runtime.HeapO
     exact ⟨_, _, _, rfl⟩
   · cases lookup
 
+/-- The objects of the constructor heap are counted. -/
+theorem ctorState_counted (address : Nat) (object : CertiLean.Runtime.HeapObject)
+    (lookup : ctorState.heap address = some object) :
+    object.header.references ≠ .uncounted := by
+  rw [ctorState_heap] at lookup
+  split at lookup
+  · cases lookup
+    nofun
+  · cases lookup
+
 /-- The constructor heap has its heap fields allocated: its one field is the boxed scalar 7. -/
 theorem ctorState_fieldsAllocated : FieldsAllocated ctorState := by
   intro address object objectFields usizeFields scalarBytes child lookup payload member
@@ -53,6 +63,8 @@ theorem ctorState_fieldsAllocated : FieldsAllocated ctorState := by
 /-- The memory of the constructor image has its frontier below `2 ^ 44`. -/
 theorem image_nextBlock :
     (HeapImage.targetFrom Memory.empty [] image).1.nextBlock.toNat < 2 ^ 44 := by
+  show (ctorImage.place [] Memory.empty).nextBlock.toNat < 2 ^ 44
+  rw [ConstructorImage.nextBlock_place]
   decide
 
 /--
@@ -94,7 +106,8 @@ theorem ctor_linkReady (ids : ProjectionHeaderClight.Identifiers) :
     ⟨⟨relation.runtime.sourceWellFormed.heapBelowNext, fun _ _ read => nomatch read⟩,
       relation.runtime, counts⟩
   refine ⟨allocation, _, boundary,
-    boundary.linkReady ctorState_constructors ctorState_fieldsAllocated fun block below => ?_⟩
+    boundary.linkReady ctorState_constructors ctorState_counted ctorState_fieldsAllocated fun block
+      below => ?_⟩
   have small := image_nextBlock
   show 16 * block.toNat < 2 ^ 48
   omega

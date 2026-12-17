@@ -53,7 +53,7 @@ structure GeneratedFunctionNameSeparation
 
 /-- A successful statement map preserves declaration-name separation. -/
 theorem mapM_declaredNamesAvoid
-    {emit : α → Direct.EmitResult Surface.Statement}
+    {emit : α → Except Direct.Error Surface.Statement}
     {selectedName : String}
     (inputs : List α)
     (safe :
@@ -62,32 +62,10 @@ theorem mapM_declaredNamesAvoid
           DeclaredNamesAvoidStatement selectedName statement)
     {statements : List Surface.Statement}
     (emitted : inputs.mapM emit = .ok statements) :
-    DeclaredNamesAvoidStatements selectedName statements := by
-  induction inputs generalizing statements with
-  | nil =>
-      simp only [List.mapM_nil] at emitted
-      injection emitted with statements_eq
-      subst statements
-      exact .nil
-  | cons input inputs inductionHypothesis =>
-      cases headEmission : emit input with
-      | error error =>
-          simp only [List.mapM_cons, headEmission] at emitted
-          cases emitted
-      | ok statement =>
-          cases tailEmission : inputs.mapM emit with
-          | error error =>
-              simp only [List.mapM_cons, headEmission, tailEmission]
-                at emitted
-              cases emitted
-          | ok tail =>
-              have headSafe := safe input statement headEmission
-              have tailSafe := inductionHypothesis tailEmission
-              simp only [List.mapM_cons, headEmission, tailEmission]
-                at emitted
-              injection emitted with statements_eq
-              subst statements
-              exact .cons headSafe tailSafe
+    DeclaredNamesAvoidStatements selectedName statements :=
+  Readiness.mapM_ok_induction
+    (motive := fun _ statements => DeclaredNamesAvoidStatements selectedName statements) .nil
+    (fun input statement _ _ emission tailSafe => .cons (safe input statement emission) tailSafe) emitted
 
 /-- Every successful named-parameter map uses generated binder names. -/
 theorem namedParameterMap_parameterNamesAvoid
@@ -1100,6 +1078,7 @@ open CertiLean.CompCert.V318
 open CertiLean.EmitC.OwnershipIncrementFunctionNames
 open CertiLean.EmitC.RuntimeFunctionNames
 open CertiLean.EmitC.ScalarBoxing
+open CertiLean.EmitC.Correspondence (ScalarBoxingType)
 
 /-- Every selected boxing helper is separated from generated local names. -/
 theorem boxGeneratedNameSeparation

@@ -717,6 +717,26 @@ theorem ReuseCellsFact.reuseArmFact {frame : List CertiLean.Runtime.Value}
     reuseArmFact (ReuseCellsFact frame owned kept keptIndices t cell cells) slow code state := by
   rcases holds.shape with ⟨_, _, _, rfl⟩ | ⟨_, _, rfl⟩ <;> exact holds
 
+/-- The token of `ReuseCellsFact` is counted (`State.CountedAt`), for every frame, lists of owned
+and kept locals, kept indices, token, cell, list of open cells, code and state: it reads the reuse
+cell, whose object has the exclusive count `.singleThreaded 1` (`ResetCellsFact.exclusive`). -/
+theorem ReuseCellsFact.countedAt {frame : List CertiLean.Runtime.Value}
+    {owned kept : List FVarId} {keptIndices : List Nat} {t : FVarId}
+    {cell : CertiLean.Runtime.Address}
+    {cells : List CertiLean.Runtime.Address} {code : Code .impure}
+    {state : CertiLean.Runtime.State}
+    (holds : ReuseCellsFact frame owned kept keptIndices t cell cells code state) :
+    state.CountedAt t := by
+  obtain ⟨_, _, _, _, _, _, _, token, -, -, cellFact, -⟩ := holds
+  intro address read object lookup uncounted
+  rw [token] at read
+  cases read
+  obtain ⟨found, foundLookup, references⟩ := cellFact.exclusive _ List.mem_cons_self
+  rw [lookup] at foundLookup
+  cases foundLookup
+  rw [references] at uncounted
+  cases uncounted
+
 /-- **The tag step of the reuse arms.** The arm fact at `setTag t tag; code` gives the arm fact at
 `code` after the tag is set on the value of `t`, for every frame, lists of owned and kept locals,
 kept indices, token, cell, list of open cells, slow fact, tag, code, states and value
@@ -886,7 +906,7 @@ theorem countedCoveredResetJoinRecursive
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (incrementHeader :
       OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)

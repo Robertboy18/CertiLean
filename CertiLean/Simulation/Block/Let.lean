@@ -65,18 +65,11 @@ def BasicBlockSimulation.joinPoint
       initialLoweringState functionEntry function continuation
       targetLocals targetTemps targetMemory
       sourceJoins sourceState (.jp declaration next) sourceResult
-      clightTail where
-  surfaceStatements := simulation.surfaceStatements
-  clightStatements := simulation.clightStatements
-  finalLoweringState := simulation.finalLoweringState
-  traces := simulation.traces
-  targetState := simulation.targetState
-  emission := by
-    simpa only [Direct.emitBasicBlock] using simulation.emission
-  lowering := simulation.lowering
-  sourceExecution := .joinPoint simulation.sourceExecution
-  targetExecution := simulation.targetExecution
-  resultRelated := simulation.resultRelated
+      clightTail :=
+  { simulation with
+    emission := by
+      simpa only [Direct.emitBasicBlock] using simulation.emission
+    sourceExecution := .joinPoint simulation.sourceExecution }
 
 /--
 Compose a jump with the simulation of its selected join body. The
@@ -408,20 +401,13 @@ def BasicBlockSimulation.persistentIncrement
       initialLoweringState functionEntry function continuation
       targetLocals targetTemps targetMemory
       sourceJoins sourceState
-      (.inc fvarId count check true next) sourceResult clightTail where
-  surfaceStatements := simulation.surfaceStatements
-  clightStatements := simulation.clightStatements
-  finalLoweringState := simulation.finalLoweringState
-  traces := simulation.traces
-  targetState := simulation.targetState
-  emission := by
-    simpa only [Direct.emitBasicBlock, ite_true] using
-      simulation.emission
-  lowering := simulation.lowering
-  sourceExecution :=
-    .increment hread hincrement simulation.sourceExecution
-  targetExecution := simulation.targetExecution
-  resultRelated := simulation.resultRelated
+      (.inc fvarId count check true next) sourceResult clightTail :=
+  { simulation with
+    emission := by
+      simpa only [Direct.emitBasicBlock, ite_true] using
+        simulation.emission
+    sourceExecution :=
+      .increment hread hincrement simulation.sourceExecution }
 
 /--
 A persistent reference-count decrement `.dec fvarId count check true objects next` adds no target
@@ -469,20 +455,13 @@ def BasicBlockSimulation.persistentDecrement
       targetLocals targetTemps targetMemory
       sourceJoins sourceState
       (.dec fvarId count check true objects next) sourceResult
-      clightTail where
-  surfaceStatements := simulation.surfaceStatements
-  clightStatements := simulation.clightStatements
-  finalLoweringState := simulation.finalLoweringState
-  traces := simulation.traces
-  targetState := simulation.targetState
-  emission := by
-    simpa only [Direct.emitBasicBlock, ite_true] using
-      simulation.emission
-  lowering := simulation.lowering
-  sourceExecution :=
-    .decrement hread hdecrement simulation.sourceExecution
-  targetExecution := simulation.targetExecution
-  resultRelated := simulation.resultRelated
+      clightTail :=
+  { simulation with
+    emission := by
+      simpa only [Direct.emitBasicBlock, ite_true] using
+        simulation.emission
+    sourceExecution :=
+      .decrement hread hdecrement simulation.sourceExecution }
 
 /--
 Prepend an arbitrary emitted statement list to a recursively verified suffix.

@@ -20,9 +20,11 @@ layers over `EndToEnd.dispatcherBase` at the generated-main projection identifie
 
 * `EndToEnd.headerContractRuntime`: those layers with the contracts of the slow paths at the
   ghost `MpzGhost.withWord` of the entry world and the entry heap;
-* `BodyProfile.headerContractOver`: the profile at every runtime with the data layers, with the
-  projection facts (`projectionHeader`, `emittedProgram`, `composites`) of `BodyProfile.header`,
-  and `BodyProfile.headerContract`, its instance at that runtime;
+* `BodyProfile.headerContractAt`: the profile at every program equal to the program of the
+  header (`input.headerProgram inline`) and every runtime with the data layers, with the projection
+  facts (`projectionHeader`, `emittedProgram`, `composites`) of `BodyProfile.header`;
+  `BodyProfile.headerContractOver`, its instance at `input.program`, and
+  `BodyProfile.headerContract`, its instance at that runtime;
 * `EndToEnd.HeaderContractCallRefines`: `ContractCallRefinesTied` at those layers and identifiers;
 * `Closing.Input.CalleeEntryReady.headerContractCallRefines_linked`: the claim, from
   `contractCallRefinesTied_linked` (claim level 1 under the contract scope);
@@ -128,18 +130,20 @@ open CertiLean.EmitC
 
 /--
 The profile of the contract route at the inline-closure header, for an input evaluated with that
-header (`inline`), at every runtime `runtime` that includes the five data layers at the
-generated-main projection identifiers (`data`): the facts of `BodyProfile.header` for the program
-of the input but the closure facts, with the specialized-boxing, constructor, scalar-set and
-reference-count layers of `data`. The transparent helpers of the header in the program
-(`EmittedProgram.Certificate.ofProgram`) and its composite environment are those of
-`input.headerProgram inline`, which is `input.program` (`Closing.Input.program_eq_headerProgram`).
+header (`inline`), at every program `program` equal to the program of the header
+(`same : input.headerProgram inline = program`) and every runtime `runtime` that includes the
+five data layers at the generated-main projection identifiers (`data`): the facts of
+`BodyProfile.header` for the program of the input but the closure facts, with the
+specialized-boxing, constructor, scalar-set and reference-count layers of `data`. The transparent
+helpers of the header in the program (`EmittedProgram.Certificate.ofProgram`) and its composite
+environment are those of `input.headerProgram inline`, moved to `program` by `same`.
 -/
-noncomputable def BodyProfile.headerContractOver (input : EndToEnd.Closing.Input)
-    (inline : input.inlineClosure = true) (globals : GlobalInfo) {runtime : Runtime.Interface}
-    (data : DataRuntimeIncludes runtime input.program
+noncomputable def BodyProfile.headerContractAt (input : EndToEnd.Closing.Input)
+    (inline : input.inlineClosure = true) (globals : GlobalInfo) {program : CheckedProgram}
+    (same : input.headerProgram inline = program) {runtime : Runtime.Interface}
+    (data : DataRuntimeIncludes runtime program
       Program.GeneratedMainInlineHeader.identifiers.projection) :
-    BodyProfile input.program runtime Program.GeneratedMainInlineHeader.identifiers.projection
+    BodyProfile program runtime Program.GeneratedMainInlineHeader.identifiers.projection
       input.header (Source.Model.prims.withPartialApply globals) where
   literal := some ⟨prims_withPartialApply_literalRefinement globals⟩
   boxing := some ⟨prims_withPartialApply_boxingRefinement globals⟩
@@ -171,16 +175,27 @@ noncomputable def BodyProfile.headerContractOver (input : EndToEnd.Closing.Input
   setterLayer := some ⟨data.scalarSet⟩
   projectionHeader := some ⟨rfl⟩
   emittedProgram :=
-    some ⟨input.program_eq_headerProgram inline ▸
+    some ⟨same ▸
       GeneratedMain.Clight1Execution.EmittedProgram.Certificate.ofProgram input.programCertificate
         [] (input.inlineHeader_build_eq inline)⟩
-  composites := some ⟨input.program_eq_headerProgram inline ▸ rfl⟩
+  composites := some ⟨same ▸ rfl⟩
   externCalls := some ⟨fun _ _ _ _ _ call => call⟩
   decrement := some ⟨prims_withPartialApply_decrementRefinement globals⟩
   counts :=
     some ⟨⟨data.refCount,
       EndToEnd.inlineOwnershipHeader (input.inlineHeader_build_eq inline)⟩⟩
   setters := some (ScalarSetters.ofInlineBuild (input.inlineHeader_build_eq inline))
+
+/-- `BodyProfile.headerContractAt` at the program of the input, which is the program of the
+header (`Closing.Input.program_eq_headerProgram`). -/
+noncomputable def BodyProfile.headerContractOver (input : EndToEnd.Closing.Input)
+    (inline : input.inlineClosure = true) (globals : GlobalInfo) {runtime : Runtime.Interface}
+    (data : DataRuntimeIncludes runtime input.program
+      Program.GeneratedMainInlineHeader.identifiers.projection) :
+    BodyProfile input.program runtime Program.GeneratedMainInlineHeader.identifiers.projection
+      input.header (Source.Model.prims.withPartialApply globals) :=
+  BodyProfile.headerContractAt input inline globals (input.program_eq_headerProgram inline).symm
+    data
 
 /-- `BodyProfile.headerContractOver` at the runtime
 `EndToEnd.headerContractRuntime input.program entry entryHeap`, the data runtime layers lifted to

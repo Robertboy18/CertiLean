@@ -652,13 +652,8 @@ inductive Call (base : Runtime.Interface) :
         [.pointer block Offset.zero, .int objects] memory base.emptyTrace .undefined finalMemory
 
 /-- Extend a runtime interface with the reference-count calls. -/
-def extend (base : Runtime.Interface) : Runtime.Interface where
-  Trace := base.Trace
-  emptyTrace := base.emptyTrace
-  externalCall :=
-    fun external arguments memory trace result finalMemory =>
-      base.externalCall external arguments memory trace result finalMemory ∨
-        Call base external arguments memory trace result finalMemory
+def extend (base : Runtime.Interface) : Runtime.Interface :=
+  externalUnion base (Call base)
 
 /--
 Every reference-count rule, read at the trace type of `runtime`, is an

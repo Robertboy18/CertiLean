@@ -34,9 +34,9 @@ premises for a concrete unit.
     `lean_internal_panic_unreachable`, the specialized boxing helpers and the scalar setters;
   - the initialization slice (`Clight1.RuntimeHeader.InitializationBoundaryCertificate`), with
     `Keeps` for `lean_alloc_ctor` and `lean_ctor_set`; `lean_box` and `lean_io_result_mk_ok` are
-    internal and need no premise. Through it: the Clight1 box certificates
-    (`Clight1.RuntimeHeader.BoxBoundaryCertificate`, `Clight1.BoxHeader.HeaderBoundaryCertificate`)
-    and the object-set certificate `Clight1.ObjectSet.HeaderBoundaryCertificate`;
+    internal and need no premise. Through it: the object-set certificate
+    `Clight1.ObjectSet.HeaderBoundaryCertificate` and the Clight1 box certificate
+    `Clight1.BoxHeader.HeaderBoundaryCertificate` that wraps it;
   - the inline literal slice (`Clight1.LiteralRuntimeHeader.InlineBoundaryCertificate`), with no
     premise (all three members are internal), and the full literal certificate
     `Clight1.LiteralRuntimeHeader.BoundaryCertificate`;
@@ -192,12 +192,12 @@ theorem Clight1.RuntimeHeader.InitializationBoundaryCertificate.withoutDefined
   ctorSetMember := Program.HeaderBoundary.mem_withoutDefined_of_keeps ctorSet
     certificate.ctorSetIdentifier_eq certificate.ctorSetMember
 
-/-- The Clight1 box view of `header`, transported as its initialization slice. -/
-def Clight1.RuntimeHeader.BoxBoundaryCertificate.withoutDefined
-    (certificate : Clight1.RuntimeHeader.BoxBoundaryCertificate context header)
+/-- The Clight1 object-set certificate of `header`, transported as its initialization slice. -/
+def Clight1.ObjectSet.HeaderBoundaryCertificate.withoutDefined
+    (certificate : Clight1.ObjectSet.HeaderBoundaryCertificate context header)
     (allocCtor : header.Keeps context lowered "lean_alloc_ctor")
     (ctorSet : header.Keeps context lowered "lean_ctor_set") :
-    Clight1.RuntimeHeader.BoxBoundaryCertificate context (header.withoutDefined lowered) where
+    Clight1.ObjectSet.HeaderBoundaryCertificate context (header.withoutDefined lowered) where
   ids := certificate.ids
   initialization := certificate.initialization.withoutDefined allocCtor ctorSet
 
@@ -208,15 +208,6 @@ def Clight1.BoxHeader.HeaderBoundaryCertificate.withoutDefined
     (ctorSet : header.Keeps context lowered "lean_ctor_set") :
     Clight1.BoxHeader.HeaderBoundaryCertificate context (header.withoutDefined lowered) where
   runtime := certificate.runtime.withoutDefined allocCtor ctorSet
-
-/-- The Clight1 object-set certificate of `header`, transported as its initialization slice. -/
-def Clight1.ObjectSet.HeaderBoundaryCertificate.withoutDefined
-    (certificate : Clight1.ObjectSet.HeaderBoundaryCertificate context header)
-    (allocCtor : header.Keeps context lowered "lean_alloc_ctor")
-    (ctorSet : header.Keeps context lowered "lean_ctor_set") :
-    Clight1.ObjectSet.HeaderBoundaryCertificate context (header.withoutDefined lowered) where
-  ids := certificate.ids
-  initialization := certificate.initialization.withoutDefined allocCtor ctorSet
 
 /--
 The Clight1 inline literal slice of `header` (`lean_box`, `lean_usize_to_nat`,

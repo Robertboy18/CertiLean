@@ -32,7 +32,7 @@ open ProjectionHeaderClight
 /-- Checked Clight formal parameters from pinned `lean/lean.h`. -/
 def clightParameters
     (ids : Identifiers) : List Clight.CType :=
-  [objectPointerType ids, uint32Type]
+  [ids.objectPointerType, uint32Type]
 
 /-- Checked result type selected by one scalar projection. -/
 def scalarResultType :
@@ -65,7 +65,7 @@ def functionType
 def objectFunctionExpression
     (ids : Identifiers) : Clight.Expr :=
   .variable ids.objectGet
-    (functionType ids (objectPointerType ids))
+    (functionType ids ids.objectPointerType)
 
 /-- Clight designator of `lean_ctor_get_usize`. -/
 def usizeFunctionExpression
@@ -153,7 +153,7 @@ structure ObjectLoweringCertificate
           loweringState)
   resultTypeLowering :
     ToClight.ofType clightContext .leanObjectPointer =
-      .ok (objectPointerType ids)
+      .ok ids.objectPointerType
   headerMember :
     (ids.objectGet,
       .function (.internal (objectGetFunction ids))) ∈

@@ -67,28 +67,6 @@ def AllocationJumpDestinationBoundary
 
 namespace AllocationJumpDestination
 
-/--
-Forget runtime allocation membership and retain the exact generated local
-origin of this join parameter.
--/
-def toLocalBindingOrigin
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {loweringState : ToClight.State}
-    {parameter : Param .impure}
-    (destination :
-      AllocationJumpDestination directContext function loweringState
-        parameter) :
-    LocalBindingOrigin directContext LP64ClightContext.context
-      loweringState parameter.fvarId where
-  sourceName := destination.destinationName
-  sourceSurfaceType := destination.destinationSurfaceType
-  binding := destination.generatedLocal.binding
-  localEmission := destination.parameterLocalEmission
-  bindingLookup := destination.generatedLocal.resolves
-  typeTranslation := destination.generatedLocal.typeTranslation
-  variableKind := destination.generatedLocal.kind
-
 /-- Attach enclosing-function membership to a compiler destination. -/
 def ofCompiler
     {directContext : Direct.Context}
@@ -196,33 +174,6 @@ theorem rebaseLoweringState_binding
 end AllocationJumpDestination
 
 namespace AllocationJumpDestinationBoundary
-
-/--
-Collect exact local origins aligned with the complete selected parameter list.
--/
-noncomputable def toParameterOrigins
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {loweringState : ToClight.State}
-    {parameters : List (Param .impure)}
-    (destinations :
-      AllocationJumpDestinationBoundary directContext function
-        loweringState parameters) :
-    ParameterVariableData
-      (LocalBindingOrigin directContext LP64ClightContext.context
-        loweringState)
-      parameters := by
-  induction parameters with
-  | nil =>
-      exact .nil
-  | cons parameter parameters inductionHypothesis =>
-      let destination :=
-        Classical.choice (destinations parameter (by simp))
-      exact
-        .cons destination.toLocalBindingOrigin
-          (inductionHypothesis
-            (fun candidate member =>
-              destinations candidate (by simp [member])))
 
 /-- Select the destination for the head parameter. -/
 theorem head

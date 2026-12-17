@@ -156,7 +156,7 @@ theorem ConstructorScalarRelation.objectFieldAssignment
     (inside : index < objectFields.length)
     (indexFit : index < 256)
     (assignment :
-      Memory.assign composites (ProjectionHeaderClight.objectPointerType ids)
+      Memory.assign composites ids.objectPointerType
         memory block (Layout.constructorObjectFieldOffset index) .full value
         assigned) :
     ConstructorScalarRelation objectFields usizeFields scalarBytes assigned
@@ -265,7 +265,7 @@ theorem EmbeddedConstructorScalarHeapRelation.objectFieldAssignment
     (inside : index < objectFields.length)
     (indexFit : index < 256)
     (assignment :
-      Memory.assign composites (ProjectionHeaderClight.objectPointerType ids)
+      Memory.assign composites ids.objectPointerType
         memory (embedding address) (Layout.constructorObjectFieldOffset index)
         .full value assigned) :
     EmbeddedConstructorScalarHeapRelation embedding sourceHeap assigned := by

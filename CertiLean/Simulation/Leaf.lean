@@ -904,42 +904,4 @@ def resolvedTarget
     calledFunction_eq := rfl
   }
 
-/--
-Function-entry allocation discharges local non-shadowing from static absence
-of the unreachable runtime atom in the generated function declarations.
--/
-def resolvedTarget_of_function_entry
-    {moduleName : Lean.Name}
-    {declarationNames : Array Lean.Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {model : ClightSemantics.Model}
-    {function : Clight.Function}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {temps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    (certified :
-      Program.Certificate moduleName declarationNames output
-        resolved runtime context runtimeHeader main)
-    (header :
-      UnreachableHeaderClight.HeaderBoundaryCertificate
-        context runtimeHeader)
-    (globalLaws :
-      LeanObjectTagClight.ProgramGlobalEnvironmentLaws
-        model certified.program memory)
-    (classification :
-      GeneratedMainSimulation.CompCertV318FunctionClassificationLaws model)
-    (allocation :
-      ClightSemantics.FunctionEntry1LocalAllocation model function locals)
-    (identifierAbsent :
-      header.identifier ∉
-        (function.parameters ++ function.variables).map Prod.fst) :
-    ResolvedTarget model locals temps memory context header :=
-  resolvedTarget certified header globalLaws classification
-    (allocation.elim (·.localAbsent identifierAbsent))
-
 end CertiLean.EmitC.UnreachableExecution

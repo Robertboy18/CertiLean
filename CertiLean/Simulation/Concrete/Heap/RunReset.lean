@@ -135,7 +135,7 @@ theorem countedResetJoinRecursive
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (incrementHeader :
       OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
@@ -346,9 +346,8 @@ theorem OwnedPersistentReady.constructor_of_owned {owned borrowed persistent : L
   rcases counted with uncounted | ⟨_, _, cascades, _⟩
   · rw [same, singleCount] at uncounted
     cases uncounted
-  · rcases cascades with ⟨objectFields, usizeFields, scalarBytes, payload⟩ | ⟨closures, _⟩
-    · exact ⟨objectFields, usizeFields, scalarBytes, object_eq ▸ payload⟩
-    · cases closures
+  · rcases cascades with ⟨objectFields, usizeFields, scalarBytes, payload⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩
+    exact ⟨objectFields, usizeFields, scalarBytes, object_eq ▸ payload⟩
 
 /-- **The `isShared` result keeps the owned locals ready.** Writing the result of `isShared` to a
 local that is not an owned local keeps `OwnedLocalsReady`: the result is a scalar (`IsShared`), so

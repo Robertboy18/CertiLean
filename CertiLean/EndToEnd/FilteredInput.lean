@@ -43,21 +43,24 @@ namespace Evaluation
 The fields `own`, `disjoint` and `resolved` of `Evaluation.DefinedChecks` for the evaluation `e`
 under the context `context`, the CompCert helpers `helpers` and the header `header`, and the check
 that the lowered definitions of `e` define no declaration of `header` outside
-`Closing.definableHeaderNames` (`Program.HeaderBoundary.definesOnly`), as one test. `disjoint` is
-tested by the numbers of the names (`natDisjointCheck`) against the filtered header
-`header.withoutDefined e.lowered.definitions`, which the kernel computes from `header`.
+`Closing.definableHeaderNames` (`Program.HeaderBoundary.definesOnly`), as one test. `own` and
+`disjoint` are tested by the numbers `Clight.Positive.number` of the names in one pass each, as in
+`Evaluation.globalsCheck`: `KeyTrie.nodupCheck`, and lookups in the trie `KeyTrie.ofNumbers` of the
+numbers of the helpers and the filtered header `header.withoutDefined e.lowered.definitions`, which
+the kernel computes from `header`.
 -/
 def definedGlobalsTest (context : ToClight.Context)
     (helpers : List (Clight.Ident × Clight.GlobDef)) (header : Program.HeaderBoundary)
     (e : Evaluation) : Bool :=
-  natNodupCheck (((e.lowered.stringGlobals ++ e.lowered.definitions).map Prod.fst).map
-      Clight.Positive.toNat) &&
-    natDisjointCheck (((e.lowered.stringGlobals ++
+  KeyTrie.nodupCheck (((e.lowered.stringGlobals ++ e.lowered.definitions).map Prod.fst).map
+      Clight.Positive.number) &&
+    ((((e.lowered.stringGlobals ++
         Program.withoutRepeatedDeclarations
           (header.withoutDefined e.lowered.definitions).definitions
-          e.lowered.definitions).map Prod.fst).map Clight.Positive.toNat)
-      (((helpers ++ (header.withoutDefined e.lowered.definitions).definitions).map
-        Prod.fst).map Clight.Positive.toNat) &&
+          e.lowered.definitions).map Prod.fst).map Clight.Positive.number).all fun n =>
+      !(KeyTrie.ofNumbers (((helpers ++
+        (header.withoutDefined e.lowered.definitions).definitions).map Prod.fst).map
+          Clight.Positive.number)).hasNumber n) &&
     decide (Program.unresolvedHeaderCallees context e.lowered.definitions
       (helpers ++ e.lowered.stringGlobals ++
         (header.withoutDefined e.lowered.definitions).definitions ++ e.lowered.definitions) =
@@ -76,7 +79,9 @@ theorem definedChecks_of_definedGlobalsTest {cfg : Config} {facts : cfg.Facts} {
     e.DefinedChecks facts r ∧
       facts.header.definesOnly LP64ClightContext.context e.lowered.definitions
         Closing.definableHeaderNames = true := by
-  simp only [definedGlobalsTest, Bool.and_eq_true, decide_eq_true_eq] at checked
+  simp only [definedGlobalsTest, ↓all_not_hasNumber_ofNumbers, hasNumber_ofNumbers_eq_any,
+    nodupCheck_eq_natNodupCheck,
+    Clight.Positive.number_eq_toNat, Bool.and_eq_true, decide_eq_true_eq] at checked
   exact ⟨⟨render_eq, nodup_of_natNodupCheck_map _ checked.1.1.1,
     not_mem_of_natDisjointCheck_map _ checked.1.1.2, checked.1.2⟩, checked.2⟩
 

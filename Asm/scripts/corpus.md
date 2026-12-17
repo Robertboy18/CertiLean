@@ -33,13 +33,13 @@ is not all of `Init` or `Std`: only those with interfaces in CertiLean's level-3
 The column `absent` names the Lean versions whose library lacks the function: Lean 4.36 has no
 `ByteArray.utf8DecodeChar?.isInvalidContinuationByte` (absent `4.36`), so its module is left out
 there and the declared set at Lean 4.36 is every other row. The column `rejected` names the Lean
-versions whose `certilean_imported` rejects a row that the toolchain certifies: at Lean 4.36 the 41
+versions whose `certilean` rejects a row that the toolchain certifies: at Lean 4.36 the 41
 `ctorIdx` rows (Lean 4.36 implements `T.ctorIdx` by `T.ctorIdx._impl`, a call of `getObjTagNat`,
-so `record_imported` finds no compiled code of `T.ctorIdx`); they stay declared there and count as
+so `recordImported` finds no compiled code of `T.ctorIdx`); they stay declared there and count as
 `R`, and their modules are left out there. No row may be absent or rejected at the toolchain of
 the package, where every row is kept: `scripts/corpus.py` refuses the list. The column
 `heartbeats` gives the `maxHeartbeats` of a row whose certification takes more than the default
-200000; no row uses it. The names of the
+200000: `Std.Http.isKnownStatusCode` passes at 400000 and has it. The names of the
 generated modules follow the groups and limits of this list (the group `Decode` at the limit 1
 gives `Decode1` to `Decode7`) and change when the list changes; they are not an import interface:
 import the modules that `scripts/corpus.py` prints for the current list.
@@ -55,7 +55,7 @@ At Lean 4.36, without the 1 row absent there (the column `absent`) and the phase
 | 4.35 | 252 | 248 | 56 of 57 | R 1, W 3, accepted 240, existing 8 |
 | 4.36 | 251 | 206 | 16 of 57 | R 42, W 3, accepted 198, existing 8 |
 
-Rejected at Lean 4.36 (the column `rejected`): `certilean_imported` rejects 41 declared functions there that it certifies at Lean 4.35, so they count as `R` there and their modules are left out of the package there (`scripts/corpus.py excluded 4.36` prints them), with the message `certilean_imported: R (record): record_imported: f has no compiled code in M` (the function `f` of the module `M`).
+Rejected at Lean 4.36 (the column `rejected`): `certilean` rejects 41 declared functions there that it certifies at Lean 4.35, so they count as `R` there and their modules are left out of the package there (`scripts/corpus.py excluded 4.36` prints them), with the message `certilean: R (record): record_imported: f has no compiled code in M` (the function `f` of the module `M`).
 
 Left out at Lean 4.36 (`scripts/corpus.py excluded 4.36` prints their modules):
 - `ByteArray.utf8DecodeChar?.isInvalidContinuationByte` (`Init.Data.String.Decode`): not declared in Lean 4.36; its module `CertiLeanAsm/Witness/Corpus/Decode4.lean`.
@@ -107,7 +107,7 @@ Left out at Lean 4.36 (`scripts/corpus.py excluded 4.36` prints their modules):
 | `Lean.isNumericSubscript` | `Init.Meta.Defs` | `Lean.isNumericSubscript 'a'` | accepted | `Corpus.isNumericSubscript.computes`, row `.uint8` | accepted |  |  |
 | `Lean.isSubScriptAlnum` | `Init.Meta.Defs` | `Lean.isSubScriptAlnum 'a'` | accepted | `Corpus.isSubScriptAlnum.computes`, row `.uint8` | accepted |  |  |
 | `Std.DHashMap.Internal.scrambleHash` | `Std.Data.DHashMap.Internal.Index` | `Std.DHashMap.Internal.scrambleHash 5` | existing | instance in `CertiLeanAsm.Witness.CoreWord` | existing |  |  |
-| `hash64` | `Init.Data.Hashable` | `hash64 1099511627781` | R | certilean_imported: S (selection): no fragment accepts the body of hash64: | R |  |  |
+| `hash64` | `Init.Data.Hashable` | `hash64 1099511627781` | R | certilean: S (selection): no fragment accepts the body of hash64: | R |  |  |
 | `Option.isSome` | `Init.Data.Option.Basic` | `Option.isSome (some (70000 : UInt32))` | W | computes_witness: neither theorem states `Returns program function arguments s` at the arguments with the result scalar of the call | W |  |  |
 | `Std.Http.isKnownStatusCode` | `Std.Http.Data.Status` | `Std.Http.isKnownStatusCode 300` | accepted | `Corpus.isKnownStatusCode.computes`, row `.uint8` | accepted |  |  |
 | `Std.Http.Internal.Char.bws` | `Std.Http.Internal.Char` | `Std.Http.Internal.Char.bws 'a'` | accepted | `Corpus.bws.computes`, row `.uint8` | accepted |  |  |

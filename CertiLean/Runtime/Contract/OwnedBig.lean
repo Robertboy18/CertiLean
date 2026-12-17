@@ -255,7 +255,7 @@ theorem OwnedLocalsReady.decrementBig {closures : Bool} {owned borrowed bigs : L
     · obtain ⟨_, payload⟩ := number lookup
       rw [payload]
       unfold Payload.Cascades
-      rintro (⟨_, _, _, same⟩ | ⟨_, _, _, _, same, _⟩) <;> cases same
+      rintro (⟨_, _, _, same⟩ | ⟨_, _, _, _, same, _⟩ | ⟨⟨⟩, _⟩) <;> cases same
     · obtain ⟨_, payload⟩ := number lookup
       rw [payload]
       rfl

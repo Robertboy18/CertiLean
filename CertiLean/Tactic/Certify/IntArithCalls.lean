@@ -60,12 +60,15 @@ def intArithCall? : Code .impure → Option (IntArithClight.Kind × Name)
   | _ => none
 
 /-- Whether `code` calls a name of `intArithNames kind` (`intArithCall?`) in a `let` of its spine
-or of an arm of one of its `cases` blocks: the kinds of the contract route at the inline-closure
+or of an arm of one of its `cases` blocks, after its reference-count nodes and scalar stores (as
+`callsNatArith`): the kinds of the contract route at the inline-closure
 header, whose search steps the projections before such a call. -/
 partial def callsIntArith (kind : IntArithClight.Kind) : Code .impure → Bool
   | .let declaration next =>
       ((intArithCall? (.let declaration next)).any (·.1 == kind)) || callsIntArith kind next
   | .cases cases => cases.alts.any fun alternative => callsIntArith kind alternative.getCode
+  | .inc _ _ _ _ next | .dec _ _ _ _ _ next | .sset _ _ _ _ _ next | .uset _ _ _ next =>
+      callsIntArith kind next
   | _ => false
 
 /-- The kind `kind` as an expression. -/

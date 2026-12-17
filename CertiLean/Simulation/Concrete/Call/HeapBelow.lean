@@ -15,7 +15,10 @@ import CertiLean.Simulation.Concrete.Call.Module
 * `Exec.heapBelowNext`: its instance at `State.HeapBelowNext` in the source model
   `Source.Model.prims.withPartialApply globals` with any call relation whose calls keep the heap
   below its next address.
-* `closeCallsAt_heapBelowNext`: every call of the closed model
+* `closeCallsAt_heapBelowNextWith`: every call of the closed model of a module over the modeled
+  externs with their calls replaced by a relation whose calls keep the heap below its next address
+  keeps it.
+* `closeCallsAt_heapBelowNext`: its instance at the modeled externs: every call of the closed model
   `Source.Model.prims.closeCallsAt globals P` of a module `P` keeps the heap below its next
   address, by `Source.closedCall_induction`: an extern by `Source.Model.Prim.frame`, a body of
   `P` by `Exec.heapBelowNext`. It is the call premise `callBelow` of
@@ -165,23 +168,43 @@ theorem Exec.heapBelowNext {globals : GlobalInfo}
     | tagged | scalar => exact below
     | heap => exact Runtime.State.eraseObject_heapBelowNext _ _ below
 
-/-- Every call of the closed model of a module `P` over the modeled externs keeps the heap below its
-next address: an extern by `Source.Model.Prim.frame`, a body of `P` by `Exec.heapBelowNext`. -/
-theorem closeCallsAt_heapBelowNext {globals : GlobalInfo} {P : List (Decl .impure)}
+/-- Every call of the closed model of a module `P` over the modeled externs with their calls
+replaced by a relation `call` whose calls keep the heap below its next address (`callBelow`) keeps
+the heap below its next address: a call of `call` by `callBelow`, a body of `P` by
+`Exec.heapBelowNext`. -/
+theorem closeCallsAt_heapBelowNextWith {globals : GlobalInfo} {P : List (Decl .impure)}
+    {call : Lean.Name → List Runtime.Value → Runtime.State → Runtime.State → Runtime.Value → Prop}
+    (callBelow :
+      ∀ {name values} {state finalState : Runtime.State} {result},
+        call name values state finalState result → state.HeapBelowNext →
+          finalState.HeapBelowNext)
     {name : Lean.Name} {values : List Runtime.Value} {state finalState : Runtime.State}
     {result : Runtime.Value}
-    (called : (Source.Model.prims.closeCallsAt globals P).call name values state finalState result)
+    (called :
+      (({ Source.Model.prims with call := call } : Runtime.Primitives).closeCallsAt globals P).call
+        name values state finalState result)
     (below : state.HeapBelowNext) : finalState.HeapBelowNext := by
   unfold Runtime.Primitives.closeCallsAt at called
   refine Source.closedCall_induction
     (T := fun _ _ state finalState _ =>
       Runtime.State.HeapBelowNext state → Runtime.State.HeapBelowNext finalState) ?_ ?_ called below
-  · intro _ _ _ _ _ call below
-    exact (Source.Model.Prim.frame below call).2.1
+  · intro _ _ _ _ _ called below
+    exact callBelow called below
   intro calls _ keeps _ _ _ _ _ _ _ _ _ bound execution below
   have returned := Exec.heapBelowNext (calls := calls) (fun call => keeps _ _ _ _ _ call) execution
     (bindParams_invariant (fun state : Runtime.State => state.HeapBelowNext)
       (fun _ _ _ below => below) bound below)
   exact returned
+
+/-- Every call of the closed model of a module `P` over the modeled externs keeps the heap below its
+next address: `closeCallsAt_heapBelowNextWith` at the calls of the externs, which keep it by
+`Source.Model.Prim.frame`. -/
+theorem closeCallsAt_heapBelowNext {globals : GlobalInfo} {P : List (Decl .impure)}
+    {name : Lean.Name} {values : List Runtime.Value} {state finalState : Runtime.State}
+    {result : Runtime.Value}
+    (called : (Source.Model.prims.closeCallsAt globals P).call name values state finalState result)
+    (below : state.HeapBelowNext) : finalState.HeapBelowNext :=
+  closeCallsAt_heapBelowNextWith (call := Source.Model.prims.call)
+    (fun call below => (Source.Model.Prim.frame below call).2.1) called below
 
 end CertiLean

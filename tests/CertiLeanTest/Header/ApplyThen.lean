@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Closing.ClosureModule
 import CertiLean.Simulation.Concrete.Closure.Initialization
 import CertiLean.Simulation.Concrete.HeapImage
+import CertiLeanTest.Closure.BodyReadyTo
 import CertiLeanTest.Header.ApplyCallees
 
 /-!
@@ -37,11 +38,15 @@ module discharges every premise of that theorem in the one generated program
   calls of `natPair` and `natId` closed): the application, then the closed call of `natPair`, whose
   body makes the closed call of `natId` and allocates the pair at address 1. `applyThenPair_run`
   is its exclusive instance.
-* `applyThenPair_countedRunAt`: so, for the block that names `natIdFunction` and the code map that
-  sends every name to it, `applyThenPair.certified.refines` gives the `ClosureCountedCallRun` of the
-  generated function of `applyThenPair` from that state, the exclusive and the shared one, with
-  every premise of the claim discharged (the callee premise `CalleesRun` by the run of the
-  generated `natIdFunction`); `applyThenPair_countedRun` is its exclusive instance.
+* `thenCode`: for the block that names `natIdFunction`, the code map that sends every function
+  with a partial application source function to the block of its identifier and every other name
+  to that block (`sourceCode` of `CertiLeanTest.Closure.BodyReadyTo`); `thenCode_natId`, it
+  sends `natId` to that block.
+* `applyThenPair_countedRunAt`: so, at that code map, `applyThenPair.certified.refines` gives the
+  `ClosureCountedCallRun` of the generated function of `applyThenPair` from that state, the
+  exclusive and the shared one, with every premise of the claim discharged (the callee premise
+  `CalleesRun` by the run of the generated `natIdFunction`, the code-map premise `pointers` by
+  `sourceCode_pointers`); `applyThenPair_countedRun` is its exclusive instance.
 * `natIdClosure_closures`: the heap of that state holds closures only.
 * `applyThenPair_steps`: from every memory, `lean_alloc_closure` of the code pointer of
   `natIdFunction` at arity 1 returns a fresh block, and the generated C function of
@@ -245,12 +250,51 @@ theorem applyThenPair_runAt (shared : Bool) :
                 (.return rfl)))))
           (.return rfl))⟩
 
+-- `applyThenPair` applies its closure parameter, then calls the member `natPair`, whose body
+-- applies no closure: a body of the line route with no call of a callee that applies closures,
+-- so its claim is `ModuleEntryClosureCountedReachedRefines`, which also holds the closure heap
+-- relation at the initial memory of the program, and its second part keeps the closure blocks.
+open Lean Meta in
+run_meta do
+  let info ← getConstInfo ``applyThenPair.certified.refines
+  forallTelescope info.type fun _ body => do
+    unless body.getAppFn.constName? ==
+        some ``CertiLean.EndToEnd.ModuleEntryClosureCountedReachedRefines do
+      throwError "applyThenPair: unexpected claim {body}"
+
+/-- For the block `block`, the code map that sends every function with a partial application
+source function in the emitter context of `applyThenPair` to the block of its identifier in the
+program of `applyThenPair`, and every other name to `block`. -/
+noncomputable abbrev thenCode (block : Block) : Name → Value :=
+  CertiLeanTest.Closure.BodyReadyTo.sourceCode applyThenPair.certified.input.directContext
+    (clightModel applyThenPair.certified.input.program
+      (ClosureApplicationRuntimeLayer.extend applyThenPair.certified.input.program
+        (dispatcher applyThenPair.certified.input.program))).findSymbol
+    (.pointer block Offset.zero)
+
+set_option maxRecDepth 65536 in
+/-- At the block of `natIdFunction`, `thenCode` sends `natId` to it: the emitter context of
+`applyThenPair` resolves `natId` to function facts whose C name the LP64 context names by
+`natIdIdentifier`, so every partial application source function of `natId` has that identifier. -/
+theorem thenCode_natId {block : Block}
+    (symbol :
+      (clightModel applyThenPair.certified.input.program
+          (dispatcher applyThenPair.certified.input.program)).findSymbol natIdIdentifier =
+        some block) :
+    thenCode block ``natId = .pointer block Offset.zero :=
+  CertiLeanTest.Closure.BodyReadyTo.sourceCode_of_identifier
+    (fun source =>
+      CertiLeanTest.Closure.BodyReadyTo.identifier_of_resolved (by decide +kernel) source)
+    symbol
+
 /-- **The general route's premises are jointly satisfiable.** In the one generated program
 `applyThenPair.certified.input.program`, for a block that names `natIdFunction` (`symbol`, which
-`NatIdTable.symbol` at `applyThenPairTable` provides) and the code map that sends every name to
-it: `CalleesRun` for `natIdCall` at the dispatcher (`NatIdTable.calleesRun`), the calls of
-`natIdCall` keep the state and return objects, the inputs are typed (`applyThenPair_typed`) and the
-source run terminates (`applyThenPair_runAt`), so `applyThenPair.certified.refines`, at the
+`NatIdTable.symbol` at `applyThenPairTable` provides) and the code map `thenCode` of it:
+`CalleesRun` for `natIdCall` at the dispatcher (`NatIdTable.calleesRun` at `thenCode_natId`), the
+calls of `natIdCall` keep the state and return objects, the code map points every function to the
+block of its emitted C function (`sourceCode_pointers`), the inputs are typed
+(`applyThenPair_typed`) and the source run terminates (`applyThenPair_runAt`), so the second part
+of `applyThenPair.certified.refines`, the claim that keeps the closure blocks, at the
 inhabited call relation `natIdCall` (`pairApplication`), gives the `ClosureCountedCallRun` of the
 generated function of `applyThenPair` from `pairState shared` (the closure of `natIdClosure` with
 count 1, or with `shared` count 2), with the pair at address 1: from every world and memory
@@ -267,13 +311,15 @@ theorem applyThenPair_countedRunAt (shared : Bool) {block : Block}
           (dispatcher applyThenPair.certified.input.program))
         dispatcherIds applyThenPair.certified.input.function
         (GeneratedValueType · applyThenPair.certified.input.declaration.type)
-        (fun _ => .pointer block Offset.zero) 0
+        (thenCode block) 0
         [natIdClosure.2, .tagged 5] (pairState shared) finalState (.heap 1) := by
   obtain ⟨entryState, bodyState, bound, run⟩ := applyThenPair_runAt shared
   exact ⟨_,
-    applyThenPair.certified.refines (applyThenPairTable.calleesRun dispatcherIds symbol rfl)
+    (applyThenPair.certified.refines
+      (applyThenPairTable.calleesRun dispatcherIds symbol (thenCode_natId symbol))
       (by rintro _ _ _ _ _ ⟨-, rfl, -⟩ _; rfl)
       (by rintro _ _ _ _ _ ⟨-, -, _, -, -, rfl⟩; trivial)
+      (fun source => CertiLeanTest.Closure.BodyReadyTo.sourceCode_pointers source)).1.2.toWith
       _ _ _ _ _ applyThenPair_typed bound run⟩
 
 /-- `applyThenPair_countedRunAt` from the state of `natIdClosure`, whose closure has count 1. -/
@@ -288,7 +334,7 @@ theorem applyThenPair_countedRun {block : Block}
           (dispatcher applyThenPair.certified.input.program))
         dispatcherIds applyThenPair.certified.input.function
         (GeneratedValueType · applyThenPair.certified.input.declaration.type)
-        (fun _ => .pointer block Offset.zero) 0
+        (thenCode block) 0
         [natIdClosure.2, .tagged 5] natIdClosure.1 finalState (.heap 1) :=
   applyThenPair_countedRunAt false symbol
 
@@ -368,9 +414,10 @@ theorem applyThenPair_steps :
   obtain ⟨block, symbol, -⟩ := applyThenPairTable.symbol
   refine ⟨block, symbol, fun memory => ?_⟩
   obtain ⟨finalState, run⟩ := applyThenPair_countedRun symbol
+  have codePointer := thenCode_natId symbol
   have emptyClosures :
       EmbeddedClosureHeapRelation (BlockAllocation.entry memory.nextBlock).embedding
-        (fun _ => .pointer block Offset.zero) CertiLean.Runtime.State.empty.heap memory := by
+        (thenCode block) CertiLean.Runtime.State.empty.heap memory := by
     intro address object function arity fixedArgs lookup
     exact absurd lookup (by simp [CertiLean.Runtime.State.empty, CertiLean.Runtime.Heap.empty])
   obtain ⟨allocatedMemory, closureMemory, allocated, set, relation, closures, -, pointer⟩ :=
@@ -389,7 +436,9 @@ theorem applyThenPair_steps :
           rangeFreeable := fun lookup => by cases lookup
           scalarWritable := fun lookup => by cases lookup
           arrayElementWritable := fun lookup => by cases lookup })
-      emptyClosures (by decide) (by decide) rfl rfl (by simp) (fun _ found => by cases found)
+      emptyClosures (by decide) (by decide) codePointer rfl (by simp)
+      (fun _ found => by cases found)
+  rw [codePointer] at allocated
   refine ⟨allocatedMemory, closureMemory, allocated, set,
     fun caller callerLocals callerTemps continuation temporary => ?_⟩
   have casted :
@@ -420,10 +469,10 @@ theorem applyThenPair_steps :
       (.cons pointer (.cons ⟨.tagged 5 (by decide), trivial⟩ .nil)) casted
   exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, related⟩
 
-/-- info: #assert_axioms: checked 10, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 11, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#assert_axioms applyThenPairTable natIdApplication pairApplication applyThenPair_typed
-  applyThenPair_runAt applyThenPair_run applyThenPair_countedRunAt applyThenPair_countedRun
-  natIdClosure_closures applyThenPair_steps
+#assert_axioms applyThenPairTable thenCode_natId natIdApplication pairApplication
+  applyThenPair_typed applyThenPair_runAt applyThenPair_run applyThenPair_countedRunAt
+  applyThenPair_countedRun natIdClosure_closures applyThenPair_steps
 
 end CertiLeanTest.Header.ApplyThen

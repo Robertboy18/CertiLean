@@ -43,9 +43,10 @@ Each computation is evaluated by the kernel (`decide +kernel`, `kernel_eval` or
 transparent emitter outside any proof). `FirstExport` reuses `header`,
 `prelude_nodup` and `checkedOf`.
 
-Kept while `lake exe certify` does not certify `dropExport` (the body validator
-leaves the hole `dec p.1`): this module holds no execution proof, only the
-kernel-checked certificates of the program, which `EndToEnd.FirstExport` reuses.
+`lake exe certify` certifies `dropExport` on the counted route, under the premises
+`ArgumentsReady` and `CountsReady` (`ArgumentsCountedRefines`). This module holds no
+execution proof, only the kernel-checked certificates of the program, which
+`EndToEnd.FirstExport` reuses.
 -/
 
 namespace CertiLean.EndToEnd.DropExport

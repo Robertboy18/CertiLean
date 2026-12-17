@@ -9,12 +9,14 @@ import CertiLean.Simulation.Concrete.Heap.CountedCascade
 /-!
 # Persistent values stay persistent along a run
 
-`LocalsRunReady.persistent`: every source execution of a body with `LocalsRunReady` and no table
-of statics, from a state whose heap lies below its next address, keeps every persistent value
-persistent (`Runtime.State.Persistent`) when every call of the primitives keeps the heap below
-its next address. It holds for every program, function and code: increments, releases and
-writes keep every uncounted object uncounted, a constructor is allocated at the next address,
-and a call keeps persistent values by the `callPersistent` field of its node.
+`LocalsRunReady.persistentWith`: every source execution of a body with `LocalsRunReady` at a table
+of statics and a table of once cells whose reads leave the state unchanged, from a state whose
+heap lies below its next address, keeps every persistent value persistent
+(`Runtime.State.Persistent`) when every call of the primitives keeps the heap below its next
+address. It holds for every program, function and code: increments, releases and writes keep
+every uncounted object uncounted, a constructor is allocated at the next address, a read of a
+table only writes a local, and a call keeps persistent values by the `callPersistent` field of
+its node. `LocalsRunReady.persistent` is its instance at no tables.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -29,12 +31,13 @@ open CertiLean.EmitC.Simulation
 
 /-- **Persistent values stay persistent along a run.** Every execution of a body `code` with
 `LocalsRunReady certified program runtime projectionIds primitives directContext returnType
-finalHeadroom [] [] strict headroom owned borrowed code` (no table of statics), at every join
-environment, from a state whose heap lies below its next address (`below`), to a returned
-`finalState`, ends with the heap below the next address and keeps every persistent value of the
-state persistent, when every call of `primitives` keeps the heap below the next address
-(`callBelow`). It holds for every program, function and code. -/
-theorem LocalsRunReady.persistent
+finalHeadroom pointers cells strict headroom owned borrowed code`, at every join environment, from
+a state whose heap lies below its next address (`below`), to a returned `finalState`, ends with
+the heap below the next address and keeps every persistent value of the state persistent, when
+every call of `primitives` at a name of the tables leaves the state unchanged (`reads`) and every
+call of `primitives` keeps the heap below the next address (`callBelow`). It holds for every
+program, function, code and pair of tables. -/
+theorem LocalsRunReady.persistentWith
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -45,11 +48,16 @@ theorem LocalsRunReady.persistent
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {primitives : CertiLean.Runtime.Primitives} {directContext : Direct.Context}
     {returnType : Expr} {finalHeadroom headroom : Nat} {owned borrowed : List FVarId}
-    {code : Code .impure}
-    {strict : Bool}
+    {code : Code .impure} {strict : Bool} {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident × Clight.Ident × Clight.Ident)}
     (ready :
       LocalsRunReady certified program runtime projectionIds primitives directContext returnType
-        finalHeadroom [] [] strict headroom owned borrowed code)
+        finalHeadroom pointers cells strict headroom owned borrowed code)
+    (reads :
+      ∀ name ∈ pointers.map Prod.fst ++ cells.map Prod.fst,
+        ∀ {arguments : List CertiLean.Runtime.Value}
+          {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
+          primitives.call name arguments state finalState result → finalState = state)
     (callBelow :
       ∀ {name values state finalState result},
         primitives.call name values state finalState result →
@@ -86,11 +94,7 @@ theorem LocalsRunReady.persistent
   | constructor _ _ _ valueShape reference _ _ _ _ nextPersistent =>
       obtain ⟨_, _, evaluation, next⟩ := (Exec.let_iff _ _ _ _ _ _).mp execution
       rw [valueShape] at evaluation
-      obtain ⟨_, _, allocation⟩ := (EvalLet.constructor_iff _ _ _ _ _ _ _).mp evaluation
-      have allocated :=
-        CertiLean.Runtime.ConstructorAllocation.allocate_of_reference reference allocation
-      obtain rfl := (congrArg Prod.fst allocated).symm
-      obtain rfl := (congrArg Prod.snd allocated).symm
+      obtain ⟨_, _, rfl, rfl⟩ := EvalLet.referenceConstructor_eq reference evaluation
       obtain ⟨finalBelow, kept⟩ :=
         nextPersistent (writeBelow (CertiLean.Runtime.State.allocate_heapBelowNext _ _ below))
           next
@@ -149,8 +153,20 @@ theorem LocalsRunReady.persistent
       obtain ⟨rfl, rfl⟩ := valueShape.evalLet_result evaluation
       obtain ⟨finalBelow, kept⟩ := nextPersistent (writeBelow below) next
       exact ⟨finalBelow, fun value persists => kept value (written persists)⟩
-  | closedRead member => nomatch member
-  | onceRead member => nomatch member
+  | closedRead member valueShape _ _ _ _ _ _ _ _ _ _ _ nextPersistent =>
+      obtain ⟨_, _, evaluation, next⟩ := (Exec.let_iff _ _ _ _ _ _).mp execution
+      rw [valueShape] at evaluation
+      obtain ⟨_, _, call⟩ := Source.evalLet_fap_inv evaluation
+      obtain rfl := reads _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, member, rfl⟩)) call
+      obtain ⟨finalBelow, kept⟩ := nextPersistent (writeBelow below) next
+      exact ⟨finalBelow, fun value persists => kept value (written persists)⟩
+  | onceRead member valueShape _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ nextPersistent =>
+      obtain ⟨_, _, evaluation, next⟩ := (Exec.let_iff _ _ _ _ _ _).mp execution
+      rw [valueShape] at evaluation
+      obtain ⟨_, _, call⟩ := Source.evalLet_fap_inv evaluation
+      obtain rfl := reads _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, member, rfl⟩)) call
+      obtain ⟨finalBelow, kept⟩ := nextPersistent (writeBelow below) next
+      exact ⟨finalBelow, fun value persists => kept value (written persists)⟩
   | @call _ _ _ _ _ _ _ argumentIds _ _ _ _ _ _ _ valueShape argumentsShape _ _ _ argumentTypes
       _ _ _ _ _ _ _ _ _ _ parametersNonempty covers _ _ callPersistent _ _ _ _
       nextPersistent =>
@@ -174,5 +190,36 @@ theorem LocalsRunReady.persistent
       have known := decrementRefinement.decrement step
       obtain ⟨finalBelow, kept⟩ := nextPersistent (known.preserves_heapBelowNext below) next
       exact ⟨finalBelow, fun value persists => kept value (persists.of_keeps known.keepsUncounted)⟩
+
+/-- **Persistent values stay persistent along a run with no table of statics.**
+`LocalsRunReady.persistentWith` at no tables, where no call is a read. It holds for every program,
+function and code. -/
+theorem LocalsRunReady.persistent
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {primitives : CertiLean.Runtime.Primitives} {directContext : Direct.Context}
+    {returnType : Expr} {finalHeadroom headroom : Nat} {owned borrowed : List FVarId}
+    {code : Code .impure}
+    {strict : Bool}
+    (ready :
+      LocalsRunReady certified program runtime projectionIds primitives directContext returnType
+        finalHeadroom [] [] strict headroom owned borrowed code)
+    (callBelow :
+      ∀ {name values state finalState result},
+        primitives.call name values state finalState result →
+          CertiLean.Runtime.State.HeapBelowNext state →
+            CertiLean.Runtime.State.HeapBelowNext finalState)
+    {joins : JoinEnv} {state finalState : CertiLean.Runtime.State}
+    {result : CertiLean.Runtime.Value} (below : state.HeapBelowNext)
+    (execution :
+      Exec (CertiLean.Runtime.model primitives) joins state code (.returned result finalState)) :
+    finalState.HeapBelowNext ∧ ∀ value, state.Persistent value → finalState.Persistent value :=
+  ready.persistentWith (fun _ member => by simp at member) callBelow below execution
 
 end CertiLean.CompCert.V318.Concrete.Runtime

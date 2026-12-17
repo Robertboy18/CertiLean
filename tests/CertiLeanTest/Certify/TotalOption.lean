@@ -17,9 +17,9 @@ of `lean_is_scalar`, every execution of a call of its Clight function on the C r
 `o` (`lean_box(0)` for `none`, a fresh constructor block with the field `lean_box(n)` for
 `some n`) ends, and returns the Clight value of the scalar of `f o`.
 
-* `present` (`1` or `0`, the shape of `EndToEnd.Examples.isSome'`) and `hasWord` (a `Bool`) only
+* `present` (`1` or `0`, the shape of `EndToEnd.IsSome.isSome'`) and `hasWord` (a `Bool`) only
   examine the tag of the object (fragment `objectTag`) and get `f.certified.total`.
-* `wordOr0` (the shape of `EndToEnd.Examples.getOr0`) reads the field (fragment `objectField`),
+* `wordOr0` (the shape of `EndToEnd.GetOr0.getOr0`) reads the field (fragment `objectField`),
   through `lean_ctor_get` and `lean_unbox_uint32`, whose C functions and helpers
   (`Tactic.Certify.objectFieldHelperNames`) close it, and gets `f.certified.total`.
 * `sizeOr` has a `USize` result, `4294967295` for `none`: the kernel does not identify the

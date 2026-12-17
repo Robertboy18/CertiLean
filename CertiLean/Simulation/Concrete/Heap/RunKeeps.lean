@@ -10,19 +10,23 @@ import CertiLean.Simulation.Concrete.Heap.CoveredRun
 /-!
 # Runs on owned locals keep their caller's frame
 
-`LocalsRunReady.keeps`: every source execution of a body with a strict `LocalsRunReady` (every
-returned local is owned) and no table of statics, from a state whose owned locals are ready
-(`OwnedPersistentReady`) beside a frame of values `frame` (the values of the owned locals and
-`frame` together are `CountedArgumentsReady`) and whose counts have room for the headroom of the
-body (`CountsFit`), returns a value `result` such that `result :: frame` is
-`CountedArgumentsReady`, with room for the final headroom. It holds for every program, function,
-code and frame: it is the frame half of `Runtime.RunCallsKeep` for the runs of a body.
+`LocalsRunReady.keepsWith`: every source execution of a body with a strict `LocalsRunReady` (every
+returned local is owned) at a table of statics and a table of once cells whose reads leave the
+state unchanged, from a state whose owned locals are ready (`OwnedPersistentReady`) beside a frame
+of values `frame` (the values of the owned locals and `frame` together are
+`CountedArgumentsReady`) and whose counts have room for the headroom of the body (`CountsFit`),
+returns a value `result` such that `result :: frame` is `CountedArgumentsReady`, with room for the
+final headroom. It holds for every program, function, code and frame: it is the frame half of
+`Runtime.RunCallsKeep` for the runs of a body. `LocalsRunReady.keeps` is its instance at no
+tables.
 
 * `State.filterMap_read_write_cons`: the values of a fresh local written in front of other locals.
 * `CountedArgumentsReady.of_reads`, `writeFresh`, `writeOwned`: the frame steps of a change of the
   heap that keeps the reads, of a write of a local that is not owned, and of a write of a new owned
   local. `CountedArgumentsReady.cons_unnamed`: a value that is not a heap object in front of the
   values.
+* `OwnedPersistentReady.writeUnowned`: a write of a local that is neither owned nor borrowed keeps
+  the owned and borrowed locals ready, with no persistent local.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -128,10 +132,31 @@ theorem _root_.CertiLean.Runtime.CountedArgumentsReady.releaseLeaving
   obtain ⟨references', counted'⟩ := kind.mpr ⟨references, counted⟩
   exact ⟨object', references', lookup', counted'⟩
 
+/-- A write of any value to a local whose name is not that of an owned or borrowed local keeps
+`OwnedPersistentReady` with no persistent local: the locals it speaks of and the heap are
+unchanged. -/
+theorem _root_.CertiLean.Runtime.OwnedPersistentReady.writeUnowned
+    {owned borrowed : List FVarId} {state : CertiLean.Runtime.State} {writtenId : FVarId}
+    {value : CertiLean.Runtime.Value}
+    (ready : CertiLean.Runtime.OwnedPersistentReady owned borrowed [] state)
+    (fresh : ∀ other ∈ owned, other.name ≠ writtenId.name)
+    (freshBorrowed : ∀ other ∈ borrowed, other.name ≠ writtenId.name) :
+    CertiLean.Runtime.OwnedPersistentReady owned borrowed [] (state.write writtenId value) := by
+  refine ⟨ready.1.write fresh, ready.2.1, ready.2.2.1, ready.2.2.2.1,
+    fun borrowedId member address borrowedRead => ?_, (fun _ member => nomatch member),
+    ready.2.2.2.2.2.2.write fresh⟩
+  rw [CertiLean.Runtime.State.filterMap_read_write fresh]
+  rw [CertiLean.Runtime.State.read_write] at borrowedRead
+  split at borrowedRead
+  · next same => exact absurd same (freshBorrowed borrowedId member)
+  · exact CertiLean.Runtime.Reaches.of_heap_eq (state' := state) rfl
+      (ready.2.2.2.2.1 borrowedId member address borrowedRead)
+
 /-- **Runs on owned locals keep their caller's frame.** Every execution of a body `code` with a
 strict `LocalsRunReady certified program runtime projectionIds primitives directContext returnType
-finalHeadroom [] [] true headroom owned borrowed code` (no table of statics, every returned local
-owned), at every join environment, from a state whose owned and borrowed locals are
+finalHeadroom pointers cells true headroom owned borrowed code` (every returned local owned) whose
+calls of `primitives` at the names of the tables leave the state unchanged (`reads`), at every
+join environment, from a state whose owned and borrowed locals are
 `OwnedPersistentReady` with no persistent local (`fact`), whose values of the owned locals beside
 `frame` are `CountedArgumentsReady` (`frameReady`) and whose counts have room for increments by
 `headroom` (`fits`), to a returned `result` in `finalState`, ends with `result :: frame`
@@ -147,8 +172,9 @@ By induction on `ready`, inverting the run at each node: the return of an owned 
 `OwnedPersistentReady.reached`), the releases by
 `CountedArgumentsReady.release` (`releaseLeaving` for a known-layout decrement, which may leave
 the object fields past its count), the permutation by `CountedArgumentsReady.perm`, and the call by
-the `keeps` field of its node at the frame of the other owned locals and `frame`. -/
-theorem LocalsRunReady.keeps
+the `keeps` field of its node at the frame of the other owned locals and `frame`; a read of a
+table writes a local that is neither owned nor borrowed (`OwnedPersistentReady.writeUnowned`). -/
+theorem LocalsRunReady.keepsWith
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -159,10 +185,16 @@ theorem LocalsRunReady.keeps
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {primitives : CertiLean.Runtime.Primitives} {directContext : Direct.Context}
     {returnType : Expr} {finalHeadroom headroom : Nat} {owned borrowed : List FVarId}
-    {code : Code .impure}
+    {code : Code .impure} {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident × Clight.Ident × Clight.Ident)}
     (ready :
       LocalsRunReady certified program runtime projectionIds primitives directContext returnType
-        finalHeadroom [] [] true headroom owned borrowed code)
+        finalHeadroom pointers cells true headroom owned borrowed code)
+    (reads :
+      ∀ name ∈ pointers.map Prod.fst ++ cells.map Prod.fst,
+        ∀ {arguments : List CertiLean.Runtime.Value}
+          {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
+          primitives.call name arguments state finalState result → finalState = state)
     {joins : JoinEnv} {state finalState : CertiLean.Runtime.State}
     {result : CertiLean.Runtime.Value} {frame : List CertiLean.Runtime.Value}
     (fact : CertiLean.Runtime.OwnedPersistentReady owned borrowed [] state)
@@ -193,15 +225,10 @@ theorem LocalsRunReady.keeps
       obtain ⟨evaluatedState, allocatedValue, evaluation, next⟩ :=
         (Exec.let_iff _ _ _ _ _ _).mp execution
       rw [valueShape] at evaluation
-      obtain ⟨values, evaluatedArguments, allocation⟩ :=
-        (EvalLet.constructor_iff _ _ _ _ _ _ _).mp evaluation
+      obtain ⟨values, evaluatedArguments, rfl, rfl⟩ :=
+        EvalLet.referenceConstructor_eq reference evaluation
       rw [argumentsShape] at evaluatedArguments
       have read := EvalArgs.filterMap_read evaluatedArguments
-      have allocated :=
-        CertiLean.Runtime.ConstructorAllocation.allocate_of_reference reference allocation
-      have stateEq := (congrArg Prod.fst allocated).symm
-      have valueEq := (congrArg Prod.snd allocated).symm
-      subst stateEq valueEq
       rw [List.filterMap_append, List.append_assoc, ← read] at frameReady
       exact ih (fact.allocateConstructor read.symm fresh (fun _ member => nomatch member))
         ((CertiLean.Runtime.CountedArgumentsReady.allocateConstructor frameReady).writeOwned
@@ -284,8 +311,20 @@ theorem LocalsRunReady.keeps
       · exact fact.writeOwned fresh (fun _ member => nomatch member) nofun
       · refine (frameReady.cons_unnamed ?_).writeOwned (fun _ => rfl) fresh
         exact nofun
-  | closedRead member => nomatch member
-  | onceRead member => nomatch member
+  | closedRead member valueShape _ _ _ _ _ _ _ _ fresh freshBorrowed _ ih =>
+      obtain ⟨_, _, evaluation, next⟩ := (Exec.let_iff _ _ _ _ _ _).mp execution
+      rw [valueShape] at evaluation
+      obtain ⟨_, _, call⟩ := Source.evalLet_fap_inv evaluation
+      obtain rfl := reads _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, member, rfl⟩)) call
+      exact ih (fact.writeUnowned fresh freshBorrowed) (frameReady.writeFresh fresh)
+        (fits.write _ _) next
+  | onceRead member valueShape _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ fresh freshBorrowed _ ih =>
+      obtain ⟨_, _, evaluation, next⟩ := (Exec.let_iff _ _ _ _ _ _).mp execution
+      rw [valueShape] at evaluation
+      obtain ⟨_, _, call⟩ := Source.evalLet_fap_inv evaluation
+      obtain rfl := reads _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, member, rfl⟩)) call
+      exact ih (fact.writeUnowned fresh freshBorrowed) (frameReady.writeFresh fresh)
+        (fits.write _ _) next
   | @call _ _ _ _ _ _ _ argumentIds _ _ _ _ _ _ _ valueShape argumentsShape _ _ _ argumentTypes
       _ _ _ _ _ _ _ _ _ _ parametersNonempty covers keeps _ _ fresh _ _ _ ih =>
       obtain ⟨calledState, called, evaluation, next⟩ := (Exec.let_iff _ _ _ _ _ _).mp execution
@@ -317,5 +356,35 @@ theorem LocalsRunReady.keeps
       rw [List.filterMap_cons_some read] at frameReady
       exact ih ready ((frameReady.releaseLeaving release).of_reads release.preserves_read)
         (fits.release release) next
+
+/-- **Runs on owned locals keep their caller's frame, with no table of statics.**
+`LocalsRunReady.keepsWith` at no tables, where no call is a read. It holds for every program,
+function, code and frame. -/
+theorem LocalsRunReady.keeps
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {primitives : CertiLean.Runtime.Primitives} {directContext : Direct.Context}
+    {returnType : Expr} {finalHeadroom headroom : Nat} {owned borrowed : List FVarId}
+    {code : Code .impure}
+    (ready :
+      LocalsRunReady certified program runtime projectionIds primitives directContext returnType
+        finalHeadroom [] [] true headroom owned borrowed code)
+    {joins : JoinEnv} {state finalState : CertiLean.Runtime.State}
+    {result : CertiLean.Runtime.Value} {frame : List CertiLean.Runtime.Value}
+    (fact : CertiLean.Runtime.OwnedPersistentReady owned borrowed [] state)
+    (frameReady :
+      CertiLean.Runtime.CountedArgumentsReady (owned.filterMap state.read ++ frame) state)
+    (fits : CountsFit headroom state)
+    (execution :
+      Exec (CertiLean.Runtime.model primitives) joins state code (.returned result finalState)) :
+    CertiLean.Runtime.CountedArgumentsReady (result :: frame) finalState ∧
+      CountsFit finalHeadroom finalState :=
+  ready.keepsWith (fun _ member => by simp at member) fact frameReady fits execution
 
 end CertiLean.CompCert.V318.Concrete.Runtime

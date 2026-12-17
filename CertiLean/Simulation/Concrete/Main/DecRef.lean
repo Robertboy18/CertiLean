@@ -310,7 +310,7 @@ theorem Result.ok_of_constructorCell
         objectFields usizeFields scalarBytes memory block)
     (field : memory.load .int64 block 8 = some payload)
     (canonical :
-      Scalar.CanonicalFor (ProjectionHeaderClight.objectPointerType ids)
+      Scalar.CanonicalFor ids.objectPointerType
         payload) :
     Result ids (.pointer block Offset.zero) memory (.ok payload) := by
   refine ⟨block, Offset.zero, rfl, valid, ?_, ?_, canonical⟩
@@ -326,7 +326,7 @@ theorem Result.ok_of_constructorCell
       decide
     unfold Memory.dereference
     simp only [Memory.dereferenceLocation, Memory.State.loadPointer_eq,
-      ProjectionHeaderClight.objectPointerType, accessMode]
+      ObjectHeaderIdentifiers.objectPointerType, accessMode]
     rw [payloadOffset]
     exact field
 
@@ -719,10 +719,10 @@ noncomputable def Config.importedGroup
       (by
         rw [Memory.State.load_store_same resultStore,
           Memory.decode_encode_of_canonical
-            (type := ProjectionHeaderClight.objectPointerType configuration.ids)
+            (type := configuration.ids.objectPointerType)
             (value := .pointer memory.nextBlock Offset.zero) rfl
             (by
-              simp [ProjectionHeaderClight.objectPointerType,
+              simp [ObjectHeaderIdentifiers.objectPointerType,
                 Scalar.CanonicalFor])])
       release)
     tail

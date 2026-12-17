@@ -15,8 +15,8 @@ The LP64 byte offsets of `lean_object` and `lean_ctor_object` and the CompCert
 layouts of the runtime composites declared by the reconstructed header. The
 projection header's `lean_object` and `lean_ctor_object` composites are those of
 `ToClight.Objects` when their identifiers name the same C names, and the layout
-environment of the LP64 object composites gives them the layouts `objectLayout`
-and `ctorLayout` that the header proofs use.
+environment of the LP64 object composites gives them the layouts
+`ObjectHeaderIdentifiers.objectLayout` and `ctorLayout` that the header proofs use.
 -/
 
 /-!
@@ -45,6 +45,27 @@ def constructorObjectFieldOffset (index : Nat) : Offset :=
   Offset.ofInt (Int.ofNat (8 + 8 * index))
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Layout
+
+namespace CertiLean.EmitC.ObjectHeaderIdentifiers
+
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete
+
+/--
+The checked CompCert layout of `lean_object` for every choice of header identifiers: a struct of
+the members of `ids.composite`, 8 bytes, aligned to 4, rank 0. The exclusivity, object-tag and
+projection identifiers extend `ObjectHeaderIdentifiers`, so each of them names this one layout by
+field notation (`ids.objectLayout`).
+-/
+def objectLayout (ids : ObjectHeaderIdentifiers) : Composite where
+  kind := .struct
+  members := ids.composite.members
+  attr := Clight.noAttr
+  size := 8
+  alignment := 4
+  rank := 0
+
+end CertiLean.EmitC.ObjectHeaderIdentifiers
 
 /-!
 ## Concrete layouts of generated runtime composites
@@ -75,33 +96,9 @@ def layout (ids : Identifiers) : Composite where
 
 end OnceCell
 
-namespace ObjectTag
-
-open LeanObjectTagClight
-
-/-- Checked CompCert layout of the pinned `lean_object` header. -/
-def objectLayout (ids : Identifiers) : Composite where
-  kind := .struct
-  members := (objectComposite ids).members
-  attr := Clight.noAttr
-  size := 8
-  alignment := 4
-  rank := 0
-
-end ObjectTag
-
 namespace Projection
 
 open ProjectionHeaderClight
-
-/-- Checked base-object layout reused by the constructor composite. -/
-def objectLayout (ids : Identifiers) : Composite where
-  kind := .struct
-  members := (objectComposite ids).members
-  attr := Clight.noAttr
-  size := 8
-  alignment := 4
-  rank := 0
 
 /-- Checked CompCert layout of the pinned constructor wrapper. -/
 def ctorLayout (ids : Identifiers) : Composite where
@@ -114,12 +111,12 @@ def ctorLayout (ids : Identifiers) : Composite where
 
 def objectEnvironment (ids : Identifiers) : CompositeEnvironment :=
   CompositeEnvironment.set CompositeEnvironment.empty
-    ids.objectComposite (objectLayout ids)
+    ids.objectComposite ids.objectLayout
 
 theorem objectComposite_layout (ids : Identifiers) :
     compositeOfDefinition CompositeEnvironment.empty
-        (objectComposite ids) =
-      .ok (objectLayout ids) := by
+        ids.composite =
+      .ok ids.objectLayout := by
   rfl
 
 theorem ctorComposite_layout
@@ -129,13 +126,13 @@ theorem ctorComposite_layout
         (ctorComposite ids) =
       .ok (ctorLayout ids) := by
   simp [compositeOfDefinition, objectEnvironment,
-    CompositeEnvironment.set, hdistinct, ctorComposite, objectType,
-    objectArrayType, objectPointerType, completeMembers, completeType,
+    CompositeEnvironment.set, hdistinct, ctorComposite, ObjectHeaderIdentifiers.objectType,
+    objectArrayType, ObjectHeaderIdentifiers.objectPointerType, completeMembers, completeType,
     alignOfComposite, memberIsPadding, memberType,
     CertiLean.CompCert.V318.Concrete.alignOf, sizeOfComposite, sizeOfStruct,
     bitSizeOfStruct, nextField, bitAlignmentOf, bitSizeOf,
     CertiLean.CompCert.V318.Concrete.sizeOf, align, bytesOfBits,
-    alignAttribute, Clight.noAttr, rankOfMembers, rankOfType, objectLayout,
+    alignAttribute, Clight.noAttr, rankOfMembers, rankOfType, ObjectHeaderIdentifiers.objectLayout,
     ctorLayout]
   decide
 
@@ -150,8 +147,8 @@ theorem objectComposite_eq_objects (identifier : String → Clight.Ident) (ids :
     (scalarSize : ids.scalarSizeField = identifier "m_cs_sz")
     (other : ids.otherField = identifier "m_other")
     (tag : ids.tagField = identifier "m_tag") :
-    objectComposite ids = ToClight.Objects.objectComposite identifier := by
-  cases ids
+    ids.composite = ToClight.Objects.objectComposite identifier := by
+  obtain ⟨⟨⟩⟩ := ids
   subst object referenceCount scalarSize other tag
   rfl
 
@@ -166,13 +163,13 @@ theorem ctorComposite_eq_objects (identifier : String → Clight.Ident) (ids : I
     (header : ids.headerField = identifier "m_header")
     (objects : ids.objectsField = identifier "m_objs") :
     ctorComposite ids = ToClight.Objects.ctorComposite identifier := by
-  cases ids
+  obtain ⟨⟨⟩⟩ := ids
   subst object ctor header objects
   rfl
 
 /--
 CompCert's layout functions accept the LP64 object composites of `ToClight.Objects`, and their
-environment gives `lean_object` the layout `objectLayout ids` of any projection identifiers that
+environment gives `lean_object` the layout `ids.objectLayout` of any projection identifiers that
 name `lean_object` and its members by their LP64 identifiers.
 -/
 theorem lp64ObjectsEnvironment_object (ids : Identifiers)
@@ -183,7 +180,7 @@ theorem lp64ObjectsEnvironment_object (ids : Identifiers)
     (tag : ids.tagField = LP64ClightContext.sourceIdentifier "m_tag") :
     ∃ environment,
       ToClight.Objects.environment? LP64ClightContext.sourceIdentifier = some environment ∧
-        environment ids.objectComposite = some (objectLayout ids) := by
+        environment ids.objectComposite = some ids.objectLayout := by
   have layout :
       ((ToClight.Objects.environment? LP64ClightContext.sourceIdentifier).bind fun environment =>
           environment (LP64ClightContext.sourceIdentifier "lean_object")).map
@@ -210,7 +207,7 @@ theorem lp64ObjectsEnvironment_object (ids : Identifiers)
             LP64ClightContext.sourceIdentifier_injective member name
           subst definition_eq
           refine ⟨environment, rfl, ?_⟩
-          rw [object, lookup, objectLayout,
+          rw [object, lookup, ObjectHeaderIdentifiers.objectLayout,
             objectComposite_eq_objects _ ids object referenceCount scalarSize other tag]
           cases composite
           subst size alignment rank kind members attr

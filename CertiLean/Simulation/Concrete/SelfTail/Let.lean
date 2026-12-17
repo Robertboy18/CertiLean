@@ -687,8 +687,7 @@ theorem LocatedEntryRelation.selfTailSimulation
         (continuation := executionContinuation) sourceTyped
         assignedEvaluated site.stable site.typesReady binding
         located.entry.invariant.state
-        (lexicalEntry.capturedReads.evalArgsRemainingFVarReads assignedReady
-          assignedEvaluated)
+        (lexicalEntry.capturedReads.argReads assignedEvaluated assignedReady)
         lexicalEntry.capturedReads destinations
         located.entry.invariant.localEntry suffixNonempty with
     ⟨jump⟩

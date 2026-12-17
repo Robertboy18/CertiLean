@@ -597,7 +597,7 @@ theorem lp64_mkOkSetter_steps
     {value : Value}
     (assignment :
       Memory.assign program.composites
-        (ProjectionHeaderClight.objectPointerType projectionIds) memory block
+        projectionIds.objectPointerType memory block
         (Runtime.Layout.constructorObjectFieldOffset 0) .full value
         storedMemory)
     (function : Clight.Function)
@@ -635,7 +635,7 @@ theorem exists_mkOkSetterAssignment
         true) :
     ∃ storedMemory,
       Memory.assign composites
-        (ProjectionHeaderClight.objectPointerType projectionIds) memory block
+        projectionIds.objectPointerType memory block
         (Runtime.Layout.constructorObjectFieldOffset 0) .full value
         storedMemory := by
   obtain ⟨storedMemory, store⟩ :=
@@ -644,7 +644,7 @@ theorem exists_mkOkSetterAssignment
   refine ⟨storedMemory, ?_⟩
   unfold Memory.assign
   simp only [Memory.assignLocation, Memory.State.storePointer_eq,
-    ProjectionHeaderClight.objectPointerType, accessMode]
+    ObjectHeaderIdentifiers.objectPointerType, accessMode]
   rw [Runtime.constructorObjectFieldOffset_intOfNat 0 (by decide)]
   exact store
 
@@ -1222,19 +1222,19 @@ theorem Result.ofImportedInitializer
       (.ok (.long 1)) := by
   have assignment :
       Memory.assign CompositeEnvironment.empty
-        (ProjectionHeaderClight.objectPointerType ids)
+        ids.objectPointerType
         allocatedMemory memory.nextBlock
         (Layout.constructorObjectFieldOffset 0) .full (.long 1)
         finalMemory := by
     unfold Memory.assign
     simp only [Memory.assignLocation, Memory.State.storePointer_eq, accessMode,
-      ProjectionHeaderClight.objectPointerType]
+      ObjectHeaderIdentifiers.objectPointerType]
     rw [constructorObjectFieldOffset_intOfNat 0 (by decide)]
     exact payload
   have canonical :
-      Scalar.CanonicalFor (ProjectionHeaderClight.objectPointerType ids)
+      Scalar.CanonicalFor ids.objectPointerType
         (.long 1) := by
-    simp [ProjectionHeaderClight.objectPointerType, Scalar.CanonicalFor]
+    simp [ObjectHeaderIdentifiers.objectPointerType, Scalar.CanonicalFor]
   have valid : finalMemory.validBlock memory.nextBlock := by
     have allocated := allocation.validBlock
     unfold Memory.State.validBlock at allocated ⊢
@@ -2070,10 +2070,10 @@ noncomputable def Config.importedGuardAfterAssignment
     (by
       rw [Memory.State.load_store_same resultStore,
         Memory.decode_encode_of_canonical
-          (type := ProjectionHeaderClight.objectPointerType configuration.ids)
+          (type := configuration.ids.objectPointerType)
           (value := .pointer memory.nextBlock Offset.zero) rfl
           (by
-            simp [ProjectionHeaderClight.objectPointerType,
+            simp [ObjectHeaderIdentifiers.objectPointerType,
               Scalar.CanonicalFor])])
     (by
       have fresh :=

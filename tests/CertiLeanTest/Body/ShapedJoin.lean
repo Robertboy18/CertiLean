@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.JoinLit.Execution
+import CertiLeanTest.EndToEnd.JoinLit.Execution
 import CertiLean.Simulation.Concrete.Call.Framed
 import CertiLean.Simulation.Concrete.Jump.Framed
 import CertiLean.Simulation.Concrete.Jump.Nested

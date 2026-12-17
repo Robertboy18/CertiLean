@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ShiftLoop.Execution
+import CertiLean.EndToEnd.ShiftLoop.Certified
 import CertiLean.EndToEnd.Dispatcher
 import CertiLean.Tactic.Axioms
 
@@ -99,8 +99,8 @@ example (projectionIds : ProjectionHeaderClight.Identifiers)
     (rootAllocation : BlockAllocation)
     (sourceResult : ExecResult (CertiLean.Runtime.model closedPrimitives)) :
     LocatedRecursive checked (dispatcher checked) closedPrimitives projectionIds directContext
-      lowered continuation continuation targetLocals rootAllocation JoinEnv.empty sourceResult code
-      [] :=
+      lowered continuation continuation targetLocals rootAllocation JoinEnv.empty sourceResult
+      (LoopParameters.loopCode trueArm) [] :=
   (selfTailFunction (dispatcher checked)).closedRecursive
 
 /-- The statement of the retired `casesReady`: `codeReady` proves this

@@ -174,46 +174,52 @@ open CompCert4Lean.Lib
 open CompCert4Lean.Cfrontend.Cop (cast_float_int cast_single_int cast_float_long cast_single_long)
 open Translate (float single int32 int64 signedness)
 
-private theorem int32_repr (z : Int) : int32 (Word32.repr z) = Integers.Int.repr (zOfInt z) :=
+private theorem int32_repr (z : Int) :
+    int32 (FixedWord.repr z : Word32.Word) = Integers.Int.repr (zOfInt z) :=
   Words.word_ofInt (w := 32) z
 
-private theorem int64_repr (z : Int) : int64 (Word64.repr z) = Integers.Int64.repr (zOfInt z) :=
+private theorem int64_repr (z : Int) :
+    int64 (FixedWord.repr z : Word64.Word) = Integers.Int64.repr (zOfInt z) :=
   Words.word_ofInt (w := 64) z
 
 /-- **Conversion of doubles to `int` agrees**, at both signednesses and every bit pattern: both
 round toward zero and are undefined at NaNs, infinities and results out of range. -/
 theorem floatToInt : ∀ g b,
-    (Binary64.toWord32 g b).map int32 = cast_float_int (signedness g) (float b) := by
+    (FloatFormat.toWord UInt32 g b).map int32 = cast_float_int (signedness g) (float b) := by
   intro g b
   rw [float_eq]
-  cases g <;> simp only [Binary64.toWord32, unpack_model64] <;>
+  cases g <;> simp only [FloatFormat.toWord, FloatModel.unpack, FloatFormat.model,
+      unpack_model64] <;>
     exact to_range (sf_decode64 _) _ _ (by decide) (by decide) _ _ _ int32_repr
 
 /-- **Conversion of singles to `int` agrees**, at both signednesses and every bit pattern: both
 round toward zero and are undefined at NaNs, infinities and results out of range. -/
 theorem singleToInt : ∀ g b,
-    (Binary32.toWord32 g b).map int32 = cast_single_int (signedness g) (single b) := by
+    (FloatFormat.toWord UInt32 g b).map int32 = cast_single_int (signedness g) (single b) := by
   intro g b
   rw [single_eq]
-  cases g <;> simp only [Binary32.toWord32, unpack_model32] <;>
+  cases g <;> simp only [FloatFormat.toWord, FloatModel.unpack, FloatFormat.model,
+      unpack_model32] <;>
     exact to_range (sf_decode32 _) _ _ (by decide) (by decide) _ _ _ int32_repr
 
 /-- **Conversion of doubles to `long` agrees**, at both signednesses and every bit pattern: both
 round toward zero and are undefined at NaNs, infinities and results out of range. -/
 theorem floatToLong : ∀ g b,
-    (Binary64.toWord64 g b).map int64 = cast_float_long (signedness g) (float b) := by
+    (FloatFormat.toWord UInt64 g b).map int64 = cast_float_long (signedness g) (float b) := by
   intro g b
   rw [float_eq]
-  cases g <;> simp only [Binary64.toWord64, unpack_model64] <;>
+  cases g <;> simp only [FloatFormat.toWord, FloatModel.unpack, FloatFormat.model,
+      unpack_model64] <;>
     exact to_range (sf_decode64 _) _ _ (by decide) (by decide) _ _ _ int64_repr
 
 /-- **Conversion of singles to `long` agrees**, at both signednesses and every bit pattern: both
 round toward zero and are undefined at NaNs, infinities and results out of range. -/
 theorem singleToLong : ∀ g b,
-    (Binary32.toWord64 g b).map int64 = cast_single_long (signedness g) (single b) := by
+    (FloatFormat.toWord UInt64 g b).map int64 = cast_single_long (signedness g) (single b) := by
   intro g b
   rw [single_eq]
-  cases g <;> simp only [Binary32.toWord64, unpack_model32] <;>
+  cases g <;> simp only [FloatFormat.toWord, FloatModel.unpack, FloatFormat.model,
+      unpack_model32] <;>
     exact to_range (sf_decode32 _) _ _ (by decide) (by decide) _ _ _ int64_repr
 
 end Words

@@ -11,7 +11,7 @@ import CertiLean.EndToEnd.Dispatcher
 # Tests for the `double` functions at Lean's `Float`
 
 The link of the binary64 operations to `Float` holds for the floats the bits read as, not for the
-bits: `inf + -inf` is a NaN, `Binary64.add` returns CompCert's x86-64 default NaN (sign bit set)
+bits: `inf + -inf` is a NaN, `FloatFormat.add` returns CompCert's x86-64 default NaN (sign bit set)
 and `Float.toBits` of the NaN of `Float` is the canonical NaN (sign bit clear), so results encoded
 as the `double` `Float.toBits c` (one value per result) are not what `lean_float_add` returns
 (`not_totalCorrect_add_toBits`: no level 3 with that encoding), while both bit patterns read as
@@ -45,7 +45,7 @@ def infBits : UInt64 := 0x7ff0000000000000
 def negInfBits : UInt64 := 0xfff0000000000000
 
 /-- `lean_float_add` on `inf` and `-inf` returns the default NaN of CompCert on x86-64. -/
-theorem add_inf_negInf : Binary64.add infBits negInfBits = Binary64.defaultNaN := by decide
+theorem add_inf_negInf : FloatFormat.add infBits negInfBits = Binary64.defaultNaN := by decide
 
 /-- The bits of `Float.ofBits infBits + Float.ofBits negInfBits` are the canonical NaN. -/
 theorem toBits_add_inf_negInf :
@@ -53,12 +53,13 @@ theorem toBits_add_inf_negInf :
 
 /-- So the bits differ: `Float.toBits` does not encode the results of `lean_float_add`. -/
 theorem add_bits_ne :
-    Binary64.add infBits negInfBits ≠ (Float.ofBits infBits + Float.ofBits negInfBits).toBits := by
+    FloatFormat.add infBits negInfBits ≠ (Float.ofBits infBits + Float.ofBits negInfBits).toBits
+        := by
   rw [add_inf_negInf, toBits_add_inf_negInf]; decide
 
 /-- The floats agree (`Binary64.ofBits_add`). -/
 theorem add_floats_eq :
-    Float.ofBits (Binary64.add infBits negInfBits) =
+    Float.ofBits (FloatFormat.add infBits negInfBits) =
       Float.ofBits infBits + Float.ofBits negInfBits :=
   Binary64.ofBits_add infBits negInfBits
 
@@ -117,11 +118,12 @@ theorem totalCorrect_lt_dispatcher (program : CheckedProgram) :
       (fun a : Float × Float => a.1.lt a.2) :=
   totalCorrect_lt (by decide)
 
-/-- `-inf < inf` on the floats the bits read as, from `Binary64.less` by `Binary64.less_eq_lt`. -/
+/-- `-inf < inf` on the floats the bits read as, from `FloatFormat.less` by `Binary64.less_eq_lt`.
+-/
 theorem lt_negInf_inf : (Float.ofBits negInfBits).lt (Float.ofBits infBits) = true := by
   rw [← Binary64.less_eq_lt]; decide
 
-/-- The default NaN is not `==` to itself, from `Binary64.equal` by `Binary64.equal_eq_beq`. -/
+/-- The default NaN is not `==` to itself, from `FloatFormat.equal` by `Binary64.equal_eq_beq`. -/
 theorem beq_defaultNaN :
     (Float.ofBits Binary64.defaultNaN == Float.ofBits Binary64.defaultNaN) = false := by
   rw [← Binary64.equal_eq_beq]; decide
@@ -130,19 +132,20 @@ theorem beq_defaultNaN :
 def canonicalNaNBits : UInt64 := 0x7ff8000000000000
 
 /-- `lean_float_negate` on the canonical NaN returns the default NaN of CompCert on x86-64. -/
-theorem neg_canonicalNaN : Binary64.neg canonicalNaNBits = Binary64.defaultNaN := by decide
+theorem neg_canonicalNaN : FloatFormat.neg canonicalNaNBits = Binary64.defaultNaN := by decide
 
 /-- The bits of `-Float.ofBits canonicalNaNBits` are the canonical NaN. -/
 theorem toBits_neg_canonicalNaN :
     (-Float.ofBits canonicalNaNBits).toBits = canonicalNaNBits := by decide
 
 /-- So the bits differ: `Float.toBits` does not encode the results of `lean_float_negate`. -/
-theorem neg_bits_ne : Binary64.neg canonicalNaNBits ≠ (-Float.ofBits canonicalNaNBits).toBits := by
+theorem neg_bits_ne : FloatFormat.neg canonicalNaNBits ≠ (-Float.ofBits canonicalNaNBits).toBits
+    := by
   rw [neg_canonicalNaN, toBits_neg_canonicalNaN]; decide
 
 /-- The floats agree (`Binary64.ofBits_neg`). -/
 theorem neg_floats_eq :
-    Float.ofBits (Binary64.neg canonicalNaNBits) = -Float.ofBits canonicalNaNBits :=
+    Float.ofBits (FloatFormat.neg canonicalNaNBits) = -Float.ofBits canonicalNaNBits :=
   Binary64.ofBits_neg canonicalNaNBits
 
 /-- `lean_float_negate` at level 3 at `Float.neg` in every program with the runtime of the closed

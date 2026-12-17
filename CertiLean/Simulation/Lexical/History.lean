@@ -393,17 +393,11 @@ def addVariable
     (newVariable : FVarId) :
     Selection (globals := globals) (limits := limits)
       (scope.addVariable newVariable) joins
-      fvarId arity declaration where
-  captureScope := selection.captureScope
-  captureJoins := selection.captureJoins
-  captureHistory := selection.captureHistory
-  captureExtends :=
-    selection.captureExtends.trans
-      (ScopeExtension.addVariable scope newVariable)
-  captureAgreement := selection.captureAgreement
-  declarationId := selection.declarationId
-  declarationArity := selection.declarationArity
-  bodyReady := selection.bodyReady
+      fvarId arity declaration :=
+  { selection with
+    captureExtends :=
+      selection.captureExtends.trans
+        (ScopeExtension.addVariable scope newVariable) }
 
 /-- A selected prefix remains selected after adding one later fresh join. -/
 def addJoin
@@ -424,22 +418,17 @@ def addJoin
     Selection (globals := globals) (limits := limits)
       (scope.addJoin newDeclaration.fvarId newDeclaration.params.size)
       (joins.insert newDeclaration)
-      fvarId arity declaration where
-  captureScope := selection.captureScope
-  captureJoins := selection.captureJoins
-  captureHistory := selection.captureHistory
-  captureExtends :=
-    selection.captureExtends.trans
-      (ScopeExtension.addJoin
-        scope newDeclaration.fvarId newDeclaration.params.size)
-  captureAgreement :=
-    selection.captureAgreement.trans
-      ((JoinEnv.AgreesOnLexicalJoins.insertFreshRight
-          joinNames newDeclaration fresh).restrict
-        selection.captureExtends)
-  declarationId := selection.declarationId
-  declarationArity := selection.declarationArity
-  bodyReady := selection.bodyReady
+      fvarId arity declaration :=
+  { selection with
+    captureExtends :=
+      selection.captureExtends.trans
+        (ScopeExtension.addJoin
+          scope newDeclaration.fvarId newDeclaration.params.size)
+    captureAgreement :=
+      selection.captureAgreement.trans
+        ((JoinEnv.AgreesOnLexicalJoins.insertFreshRight
+            joinNames newDeclaration fresh).restrict
+          selection.captureExtends) }
 
 end Selection
 

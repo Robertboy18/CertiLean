@@ -488,7 +488,8 @@ theorem unreachable_at
 /-- `LocatedEntryRelation.persistentIncRecursive` at an entry premise `premise`: a persistent
 increment `inc x n c true` keeps the world, the source state and the memory (the emitter prints
 no statement for it), so `premise` at its entry is `premise` at the entry of its continuation
-`next`, for every root frame, invariant, result relation and Clight tail. -/
+`next`, for every root frame, invariant, result relation and Clight tail: it is
+`LocatedEntryRelation.persistentIncRecursiveWith` at one entry premise. -/
 theorem persistentInc_entryPremise
     {frame : Option RootFrame}
     {invariant : Option (CertiLean.Runtime.State → Prop)}
@@ -521,14 +522,7 @@ theorem persistentInc_entryPremise
       lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
       sourceResult resultRelation (.inc objectId count check true next) clightTail none
       [premise] :=
-  intro_entryPremise fun premises located entry typed holds extension preserved execution => by
-    obtain ⟨value, laterState, valueRead, step, nextExecution⟩ :=
-      (Exec.increment_iff _ _ _ _ _ _ _ _ _).mp execution
-    obtain rfl := CertiLean.Runtime.model_persistent_increment_state_eq primitives step
-    obtain ⟨child⟩ := nextRecursive.elim_entryPremise premises
-      (located.afterPersistent (.inl ⟨objectId, count, check, rfl⟩)) entry typed holds extension
-      preserved nextExecution
-    exact ⟨child.persistentIncrement valueRead step⟩
+  LocatedEntryRelation.persistentIncRecursiveWith nextRecursive
 
 /-- The kept constructor step at the fixed runtime of the constructor edge
 (`referenceConstructorLet_at`). -/

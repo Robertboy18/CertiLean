@@ -594,7 +594,8 @@ structure RefinedJumpExecution
       initialLoweringState finalLoweringState
       targetLocals bodyLocals targetTemps bodyTemps
       targetMemory bodyMemory initialRelation
-      (evalArgsRemainingFVarReads readBoundary argumentsEvaluated)
+      (Simulation.ArgReads.ofEval argumentsEvaluated fun _ sourceRead =>
+        readBoundary.capture sourceRead)
   bodySimulation :
     CertiLean.EmitC.SemanticBridge.BasicBlockSimulation
       resultRelation directContext clightContext

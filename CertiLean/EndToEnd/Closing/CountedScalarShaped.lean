@@ -26,9 +26,9 @@ calls of the declaration:
   callee with the base context, declaration, body and lowering of the input.
 
 The claim is `CountedScalarShapedCallRefines` (claim level 1) of the input's Clight function, from
-typed arguments with the parameter shapes of the shape context in a heap below its allocation
-frontier, from every caller memory with `CountsReady 0` that relates the scalar and `size_t` areas
-of the constructor objects of the source heap (`ScalarHeapReady`).
+typed arguments with the parameter shapes of the shape context, from every caller memory with
+`CountsReady 0` that relates the scalar and `size_t` areas of the constructor objects of the source
+heap (`ScalarHeapReady`).
 -/
 
 namespace CertiLean.EndToEnd
@@ -94,6 +94,7 @@ theorem countedScalarShapedCallRefines_of_validateCountedScalarShaped (input : I
   exact CountedScalarShapedReady.countedScalarShapedCallRefines callee rfl baseContext_eq
     (BodyModule.validateCountedScalarShaped_sound (certified := input.programCertificate) witness
       callee.code checked)
+    (Source.Model.prims_keepsCounted.withPartialApply _)
 
 end Input
 

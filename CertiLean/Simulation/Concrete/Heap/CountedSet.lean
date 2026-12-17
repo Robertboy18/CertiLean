@@ -42,14 +42,22 @@ allocation, boxing, `sset`/`uset` and counted `inc`/`dec`.
   at the premise `True` (`countedOfTrueStep`, `Heap/Run.lean`) of its form with one further entry
   premise that the store keeps (`KeepsReplaceStore`): `countedFramedScalarSetRecursiveWith`,
   `countedFramedUSizeSetRecursiveWith`, `countedFramedScalarSetInternalRecursiveWith` and
-  `countedFramedUSizeSetInternalRecursiveWith`.
+  `countedFramedUSizeSetInternalRecursiveWith`. The two external setters also keep the scalar heap
+  relation, so their forms `countedFramedScalarSetRecursiveStore` and
+  `countedFramedUSizeSetRecursiveStore` take any premise that survives the setter step
+  (`KeepsScalarStore`): one kept by the store (`KeepsReplaceStore.keepsScalarStore`) or the scalar
+  heap relation itself (`KeepsScalarStore.scalarHeap`). So do the Clight1 setters
+  (`countedFramedScalarSetInternalRecursiveStore`, `countedFramedUSizeSetInternalRecursiveStore`,
+  `KeepsScalarStoreExtend`).
 * `LocatedEntryRelation.countedReferenceConstructorLetRecursive`:
   `let x := ctor info arguments` for a constructor with at least one field, from the step
   `exists_referenceConstructorStep`, when the new object's count `1` has room for `headroom`, at
   every result relation (`CountedLocatedRecursiveWith`, `Heap/Run.lean`) and every lexical root of
   the located entries, so it is a step of the counted bodies of `Heap/CountedCalls.lean` as well as
   of the framed form; with one further entry premise that every constructor step carries over
-  (`countedReferenceConstructorLetRecursiveWith`).
+  (`countedReferenceConstructorLetRecursiveWith`), which may use the scalar heap relation that the
+  step keeps for a constructor with no `size_t` field and fewer than eight scalar bytes
+  (`countedReferenceConstructorLetRecursiveScalar`).
 * `LocatedEntryRelation.countedBoxLetRecursive`: `let x := box y` for the seven boxed scalar
   types, through the selected `lean_box*` helper (`scalarBoxingExecution`), when an allocated box
   object's count `1` has room for `headroom`, at every result relation; with one further entry
@@ -79,9 +87,9 @@ open CertiLean.Simulation.Concrete.Heap
 /-! ## Counts after an allocation -/
 
 /--
-`CountsReady` after a step that allocates one counted constructor object (`counted`): the later
-heap is the earlier one with `object` at `source.next` (`heap_eq`). The new object's count word and
-writable `m_rc` field come from the state relation after the step
+`CountsReady` after a step that allocates one constructor object: the later heap is the earlier
+one with `object` at `source.next` (`heap_eq`). The new object's count word and, when it is
+counted, its writable `m_rc` field come from the state relation after the step
 (`ConstructorHeaderRelation.rcRead`, `AllocationStateRelation.countWritable`) and its room from
 `fits`; every earlier object keeps its count
 facts, since its block agrees between the two memories (`agrees`) and the world extends.
@@ -106,8 +114,7 @@ theorem CountsReady.allocate_of_relation
     (laterRelation : AllocationStateRelation laterIds laterReserved laterAllocation later laterMemory)
     (heap_eq : later.heap = (source.allocate object).1.heap)
     (payload : object.payload = .constructor objectFields usizeFields scalarBytes)
-    (fits : object.header.references.IncrementFits headroom)
-    (counted : object.header.references ≠ .uncounted) :
+    (fits : object.header.references.IncrementFits headroom) :
     CountsReady headroom laterAllocation later laterMemory := by
   intro address candidate lookup
   rw [heap_eq] at lookup
@@ -119,7 +126,7 @@ theorem CountsReady.allocate_of_relation
       rw [heap_eq, CertiLean.Runtime.State.allocate_lookup]
     exact
       ⟨(laterRelation.constructors _ _ _ _ _ laterLookup payload).headerRead.rcRead, fits,
-        laterRelation.countWritable laterLookup payload counted⟩
+        laterRelation.countWritable laterLookup payload⟩
   · rw [CertiLean.Runtime.State.allocate_preserves_lookup _ _ _ fresh] at lookup
     exact counts.of_agreesAt relation extension agrees address candidate lookup
 
@@ -156,7 +163,7 @@ theorem CountsReady.box
   cases evaluation with
   | uint8 | uint16 | uint32 => exact counts.preserveTarget relation extension preservation
   | uint64 | usize | float | float32 =>
-    exact counts.allocate_of_relation relation extension agrees laterRelation rfl rfl room (by intro uncounted; cases uncounted)
+    exact counts.allocate_of_relation relation extension agrees laterRelation rfl rfl room
 
 /-! ## The count of one local -/
 
@@ -255,6 +262,18 @@ theorem usizeSet {objectId : FVarId} {references : Nat} {object value : Runtime.
   | constructor lookup _ _ _ =>
       exact count.replaceObject lookup (by rw [withUSizeField_header])
 
+/-- A local with a single-threaded count reads a counted object (`State.CountedAt`). -/
+theorem countedAt {objectId : FVarId} {references : Nat} {source : Runtime.State}
+    (count : LocalCount objectId references source) : source.CountedAt objectId := by
+  obtain ⟨candidate, found, read, lookup, single⟩ := count
+  intro address read' object lookup'
+  rw [read] at read'
+  cases read'
+  rw [lookup] at lookup'
+  cases lookup'
+  rw [single]
+  exact nofun
+
 end LocalCount
 
 /--
@@ -328,6 +347,71 @@ theorem LocalCount.countsAbove_increment {floor raised : FVarId → Nat} {object
   obtain rfl : value = .heap address := Option.some.inj (read.symm.trans objectRead)
   exact above.increment_raise objectRead lookup single atObject others step room
 
+/--
+`KeepsScalarStore premise`: the entry premise `premise` survives a step of the external scalar or
+`size_t` setter (`exists_scalarSetStep`, `exists_usizeSetStep`) from `source` and `memory` to
+`later` and `laterMemory` at the same world, given what that step keeps: the scalar heap relation
+(`EmbeddedConstructorScalarHeapRelation`) and every premise that survives the store
+(`KeepsReplaceStore`).
+-/
+def KeepsScalarStore
+    (premise : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop) : Prop :=
+  ∀ {allocation : BlockAllocation} {source later : CertiLean.Runtime.State}
+    {memory laterMemory : Memory.State},
+    (EmbeddedConstructorScalarHeapRelation allocation.embedding source.heap memory →
+      EmbeddedConstructorScalarHeapRelation allocation.embedding later.heap laterMemory) →
+    (∀ other, KeepsReplaceStore other → other allocation source memory →
+      other allocation later laterMemory) →
+    premise allocation source memory → premise allocation later laterMemory
+
+/-- A premise that survives the store (`KeepsReplaceStore`) survives the setter step. -/
+theorem KeepsReplaceStore.keepsScalarStore
+    {premise : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (keepsStore : KeepsReplaceStore premise) : KeepsScalarStore premise :=
+  fun _ keeps holds => keeps premise keepsStore holds
+
+/-- The scalar heap relation survives the setter step, which keeps it. -/
+theorem KeepsScalarStore.scalarHeap :
+    KeepsScalarStore fun allocation state memory =>
+      EmbeddedConstructorScalarHeapRelation allocation.embedding state.heap memory :=
+  fun scalarHeap _ holds => scalarHeap holds
+
+/--
+`KeepsScalarStoreExtend premise`: the entry premise `premise` survives a step of a Clight1 scalar or
+`size_t` setter (`exists_scalarSetInternalStep`, `exists_usizeSetInternalStep`) from `allocation`,
+`source` and `memory` to `laterAllocation`, `later` and `laterMemory`, given what that step keeps:
+the scalar heap relation (`EmbeddedConstructorScalarHeapRelation`) and every premise that survives
+the store (`KeepsReplaceStore`) and target-only activity (`KeepsPreserveTarget`).
+-/
+def KeepsScalarStoreExtend
+    (premise : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop) : Prop :=
+  ∀ {allocation laterAllocation : BlockAllocation} {source later : CertiLean.Runtime.State}
+    {memory laterMemory : Memory.State},
+    (EmbeddedConstructorScalarHeapRelation allocation.embedding source.heap memory →
+      EmbeddedConstructorScalarHeapRelation laterAllocation.embedding later.heap laterMemory) →
+    (∀ other, KeepsReplaceStore other → KeepsPreserveTarget other →
+      other allocation source memory → other laterAllocation later laterMemory) →
+    premise allocation source memory → premise laterAllocation later laterMemory
+
+/-- A premise that survives the Clight1 setter step survives the external one. -/
+theorem KeepsScalarStoreExtend.keepsScalarStore
+    {premise : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (keeps : KeepsScalarStoreExtend premise) : KeepsScalarStore premise :=
+  fun scalarHeap others holds => keeps scalarHeap (fun other store _ => others other store) holds
+
+/-- A premise that survives the store and target-only activity survives the Clight1 setter step. -/
+theorem KeepsReplaceStore.keepsScalarStoreExtend
+    {premise : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (keepsStore : KeepsReplaceStore premise) (keepsPreserve : KeepsPreserveTarget premise) :
+    KeepsScalarStoreExtend premise :=
+  fun _ keeps holds => keeps premise keepsStore keepsPreserve holds
+
+/-- The scalar heap relation survives the Clight1 setter step, which keeps it. -/
+theorem KeepsScalarStoreExtend.scalarHeap :
+    KeepsScalarStoreExtend fun allocation state memory =>
+      EmbeddedConstructorScalarHeapRelation allocation.embedding state.heap memory :=
+  fun scalarHeap _ holds => scalarHeap holds
+
 namespace LocatedEntryRelation
 
 /-! ## Counted setters -/
@@ -366,14 +450,97 @@ variable
       ClightSemantics.State (clightModel program runtime) → Prop}
 
 /--
+`countedFramedScalarSetRecursive` with one further entry premise `extra` that survives the setter
+step (`KeepsScalarStore`, `extraKeeps`), at every result relation `resultRelation`:
+`sset objectId[wordIndex, offset] : type := valueId; next` extends a simulation of `next` under the
+entry premises `CountsReady headroom`, `nextFact` and `extra` to one of the `sset` under
+`CountsReady headroom`, `fact` and `extra`, under the same execution continuation and frame. The
+step (`exists_scalarSetStep`) keeps the scalar heap relation and every premise that the store
+keeps, so `extra` may be the scalar heap relation (`KeepsScalarStore.scalarHeap`) or a premise kept
+by the store (`KeepsReplaceStore.keepsScalarStore`). The other premises are those of
+`countedFramedScalarSetRecursive`.
+The `sset` and `next` share the Clight tail `clightTail`, which is arbitrary.
+-/
+theorem countedFramedScalarSetRecursiveStore
+    (includes : ScalarSetRuntimeLayer.Includes runtime program)
+    (environment :
+      ErasedLetProgramEnvironment certified program
+        runtime functionDeclaration directContext lowered.function)
+    (littleEndian : primitives.byteOrder = .little)
+    {objectId valueId : FVarId}
+    {wordIndex offset : Nat}
+    {type : Expr}
+    {next : Code .impure}
+    (setterHeader :
+      ∀ {fieldType : ScalarFieldType}, fieldType.supported.expr = type →
+        ScalarSetHeaderClight.HeaderBoundaryCertificate
+          LP64ClightContext.context runtimeHeader fieldType)
+    (offsetFit : 8 * wordIndex + offset < UInt32.size)
+    (aligned :
+      Int.ofNat (8 + 8 * wordIndex + offset) %
+          ScalarSetRuntimeLayer.storeAlignment type =
+        0)
+    {headroom : Nat}
+    {fact nextFact : Runtime.State → Prop}
+    {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (transport :
+      ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value},
+        fact source →
+          CertiLean.Runtime.ScalarSet primitives.byteOrder sourceObject wordIndex offset
+              sourceValue type source later →
+            nextFact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
+    (extraKeeps : KeepsScalarStore extra)
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        next clightTail root
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation
+      (.sset objectId wordIndex offset valueId type next) clightTail root
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
+  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
+    blockAllocation targetMemory sourceState located counts holds extraHolds sourceTyped
+    rootExtension rootFrame sourceExecution
+  obtain ⟨sourceObject, sourceValue, laterState, objectRead, valueRead,
+      setStep, nextExecution⟩ :=
+    (Exec.scalarSet_iff _ _ _ _ _ _ _ _ _ _).mp sourceExecution
+  have writable :=
+    @AllocationStateRelation.scalarAreaWritable _ _ _ _ _ located.entry.invariant.state.runtime _
+      (counted holds)
+  obtain ⟨_, childLocated, scalarHeap, -, laterTyped, storeFrame, laterCounts, keeps,
+      extend⟩ :=
+    exists_scalarSetStep (executionContinuation := executionContinuation)
+      includes environment littleEndian setterHeader offsetFit aligned located
+      writable sourceTyped objectRead valueRead setStep
+  have allocationAvoids : blockAllocation.embedding.Avoids reserved :=
+    rootExtension.avoids rootAvoids fun block isReserved =>
+      Nat.lt_of_lt_of_le (reservedValid block isReserved) rootBelow
+  obtain ⟨child⟩ :=
+    nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated
+      (laterCounts counts) (transport holds setStep)
+      (extraKeeps scalarHeap keeps extraHolds) laterTyped rootExtension
+      (rootFrame.trans (storeFrame reserved allocationAvoids)) nextExecution
+  exact extend child
+
+/--
 `countedFramedScalarSetRecursive` with one further entry premise `extra`, at every result relation
 `resultRelation`: `sset objectId[wordIndex, offset] : type := valueId; next` extends a simulation of
 `next` under the entry premises `CountsReady headroom`, `nextFact` and `extra` to one of the `sset`
 under `CountsReady headroom`, `fact` and `extra`, under the same execution continuation and frame,
 when `extra` survives the replacement of a heap object by a constructor object with the same count
 paired with a store past the count word of its block (`KeepsReplaceStore`, `extraKeeps`): the step
-(`exists_scalarSetStep`) carries every such premise. The other premises are those of
-`countedFramedScalarSetRecursive`.
+(`exists_scalarSetStep`) carries every such premise; it is
+`countedFramedScalarSetRecursiveStore` at such a premise (`KeepsReplaceStore.keepsScalarStore`).
+The other premises are those of `countedFramedScalarSetRecursive`.
+The `sset` and `next` share the Clight tail `clightTail`, which is arbitrary.
 -/
 theorem countedFramedScalarSetRecursiveWith
     (includes : ScalarSetRuntimeLayer.Includes runtime program)
@@ -397,6 +564,7 @@ theorem countedFramedScalarSetRecursiveWith
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
     {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (transport :
       ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value},
@@ -404,42 +572,23 @@ theorem countedFramedScalarSetRecursiveWith
           CertiLean.Runtime.ScalarSet primitives.byteOrder sourceObject wordIndex offset
               sourceValue type source later →
             nextFact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
     (extraKeeps : KeepsReplaceStore extra)
     (nextRecursive :
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
         primitives projectionIds directContext lowered functionContinuation
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-        next [] root
+        next clightTail root
         (entryPremises :=
           [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
       projectionIds directContext lowered functionContinuation executionContinuation targetLocals
       rootAllocation sourceJoins sourceResult resultRelation
-      (.sset objectId wordIndex offset valueId type next) [] root
+      (.sset objectId wordIndex offset valueId type next) clightTail root
       (entryPremises :=
-        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
-  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
-    blockAllocation targetMemory sourceState located counts holds extraHolds sourceTyped
-    rootExtension rootFrame sourceExecution
-  obtain ⟨sourceObject, sourceValue, laterState, objectRead, valueRead,
-      setStep, nextExecution⟩ :=
-    (Exec.scalarSet_iff _ _ _ _ _ _ _ _ _ _).mp sourceExecution
-  have writable :=
-    @AllocationStateRelation.scalarAreaWritable _ _ _ _ _ _
-      located.entry.invariant.state.runtime counts objectId
-  obtain ⟨_, childLocated, -, -, laterTyped, storeFrame, laterCounts, keeps, extend⟩ :=
-    exists_scalarSetStep (executionContinuation := executionContinuation)
-      includes environment littleEndian setterHeader offsetFit aligned located
-      writable sourceTyped objectRead valueRead setStep
-  have allocationAvoids : blockAllocation.embedding.Avoids reserved :=
-    rootExtension.avoids rootAvoids fun block isReserved =>
-      Nat.lt_of_lt_of_le (reservedValid block isReserved) rootBelow
-  obtain ⟨child⟩ :=
-    nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated
-      (laterCounts counts) (transport holds setStep)
-      (keeps extra extraKeeps extraHolds) laterTyped rootExtension
-      (rootFrame.trans (storeFrame reserved allocationAvoids)) nextExecution
-  exact extend child
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
+  countedFramedScalarSetRecursiveStore includes environment littleEndian setterHeader offsetFit
+    aligned transport counted extraKeeps.keepsScalarStore nextRecursive
 
 /--
 `sset objectId[wordIndex, offset] : type := valueId; next` extends a counted simulation of `next`
@@ -481,6 +630,7 @@ theorem countedFramedScalarSetRecursive
           CertiLean.Runtime.ScalarSet primitives.byteOrder sourceObject wordIndex offset
               sourceValue type source later →
             nextFact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
     (nextRecursive :
       CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
         lowered functionContinuation executionContinuation targetLocals rootAllocation reserved
@@ -491,8 +641,79 @@ theorem countedFramedScalarSetRecursive
       (.sset objectId wordIndex offset valueId type next) root :=
   countedOfTrueStep
     (countedFramedScalarSetRecursiveWith includes environment littleEndian setterHeader offsetFit
-      aligned transport (extra := fun _ _ _ => True) (fun _ _ _ _ _ _ _ => trivial))
+      aligned transport counted (extra := fun _ _ _ => True) (fun _ _ _ _ _ _ _ => trivial))
     nextRecursive
+
+/--
+`countedFramedUSizeSetRecursive` with one further entry premise `extra` that survives the setter
+step (`KeepsScalarStore`, `extraKeeps`), at every result relation `resultRelation`:
+`uset objectId[index] := valueId; next` extends a simulation of `next` under the entry premises
+`CountsReady headroom`, `nextFact` and `extra` to one of the `uset` under `CountsReady headroom`,
+`fact` and `extra`, under the same execution continuation and frame, as in
+`countedFramedScalarSetRecursiveStore` (`exists_usizeSetStep`). The other premises are those of
+`countedFramedUSizeSetRecursive`.
+The `uset` and `next` share the Clight tail `clightTail`, which is arbitrary.
+-/
+theorem countedFramedUSizeSetRecursiveStore
+    (includes : ScalarSetRuntimeLayer.Includes runtime program)
+    (environment :
+      ErasedLetProgramEnvironment certified program
+        runtime functionDeclaration directContext lowered.function)
+    (setterHeader :
+      USizeSetHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
+        runtimeHeader)
+    {objectId valueId : FVarId}
+    {index : Nat}
+    {next : Code .impure}
+    (indexFit : index < UInt32.size)
+    {headroom : Nat}
+    {fact nextFact : Runtime.State → Prop}
+    {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (transport :
+      ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value},
+        fact source →
+          CertiLean.Runtime.USizeSet sourceObject index sourceValue source later →
+            nextFact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
+    (extraKeeps : KeepsScalarStore extra)
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        next clightTail root
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation
+      (.uset objectId index valueId next) clightTail root
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
+  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
+    blockAllocation targetMemory sourceState located counts holds extraHolds sourceTyped
+    rootExtension rootFrame sourceExecution
+  obtain ⟨sourceObject, sourceValue, laterState, objectRead, valueRead,
+      setStep, nextExecution⟩ :=
+    (Exec.usizeSet_iff _ _ _ _ _ _ _ _).mp sourceExecution
+  have writable :=
+    @AllocationStateRelation.scalarAreaWritable _ _ _ _ _ located.entry.invariant.state.runtime _
+      (counted holds)
+  obtain ⟨_, childLocated, scalarHeap, -, laterTyped, storeFrame, laterCounts, keeps,
+      extend⟩ :=
+    exists_usizeSetStep (executionContinuation := executionContinuation)
+      includes environment setterHeader indexFit located writable sourceTyped
+      objectRead valueRead setStep
+  have allocationAvoids : blockAllocation.embedding.Avoids reserved :=
+    rootExtension.avoids rootAvoids fun block isReserved =>
+      Nat.lt_of_lt_of_le (reservedValid block isReserved) rootBelow
+  obtain ⟨child⟩ :=
+    nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated
+      (laterCounts counts) (transport holds setStep)
+      (extraKeeps scalarHeap keeps extraHolds) laterTyped rootExtension
+      (rootFrame.trans (storeFrame reserved allocationAvoids)) nextExecution
+  exact extend child
 
 /--
 `countedFramedUSizeSetRecursive` with one further entry premise `extra`, at every result relation
@@ -500,8 +721,10 @@ theorem countedFramedScalarSetRecursive
 entry premises `CountsReady headroom`, `nextFact` and `extra` to one of the `uset` under
 `CountsReady headroom`, `fact` and `extra`, under the same execution continuation and frame, when
 `extra` is kept by the store (`KeepsReplaceStore`, `extraKeeps`), as in
-`countedFramedScalarSetRecursiveWith` (`exists_usizeSetStep`). The other premises are those of
+`countedFramedScalarSetRecursiveWith` (`exists_usizeSetStep`); it is
+`countedFramedUSizeSetRecursiveStore` at such a premise. The other premises are those of
 `countedFramedUSizeSetRecursive`.
+The `uset` and `next` share the Clight tail `clightTail`, which is arbitrary.
 -/
 theorem countedFramedUSizeSetRecursiveWith
     (includes : ScalarSetRuntimeLayer.Includes runtime program)
@@ -518,48 +741,30 @@ theorem countedFramedUSizeSetRecursiveWith
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
     {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (transport :
       ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value},
         fact source →
           CertiLean.Runtime.USizeSet sourceObject index sourceValue source later →
             nextFact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
     (extraKeeps : KeepsReplaceStore extra)
     (nextRecursive :
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
         primitives projectionIds directContext lowered functionContinuation
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-        next [] root
+        next clightTail root
         (entryPremises :=
           [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
       projectionIds directContext lowered functionContinuation executionContinuation targetLocals
       rootAllocation sourceJoins sourceResult resultRelation
-      (.uset objectId index valueId next) [] root
+      (.uset objectId index valueId next) clightTail root
       (entryPremises :=
-        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
-  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
-    blockAllocation targetMemory sourceState located counts holds extraHolds sourceTyped
-    rootExtension rootFrame sourceExecution
-  obtain ⟨sourceObject, sourceValue, laterState, objectRead, valueRead,
-      setStep, nextExecution⟩ :=
-    (Exec.usizeSet_iff _ _ _ _ _ _ _ _).mp sourceExecution
-  have writable :=
-    @AllocationStateRelation.scalarAreaWritable _ _ _ _ _ _
-      located.entry.invariant.state.runtime counts objectId
-  obtain ⟨_, childLocated, -, -, laterTyped, storeFrame, laterCounts, keeps, extend⟩ :=
-    exists_usizeSetStep (executionContinuation := executionContinuation)
-      includes environment setterHeader indexFit located writable sourceTyped
-      objectRead valueRead setStep
-  have allocationAvoids : blockAllocation.embedding.Avoids reserved :=
-    rootExtension.avoids rootAvoids fun block isReserved =>
-      Nat.lt_of_lt_of_le (reservedValid block isReserved) rootBelow
-  obtain ⟨child⟩ :=
-    nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated
-      (laterCounts counts) (transport holds setStep)
-      (keeps extra extraKeeps extraHolds) laterTyped rootExtension
-      (rootFrame.trans (storeFrame reserved allocationAvoids)) nextExecution
-  exact extend child
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
+  countedFramedUSizeSetRecursiveStore includes environment setterHeader indexFit transport
+    counted extraKeeps.keepsScalarStore nextRecursive
 
 /--
 `uset objectId[index] := valueId; next` extends a counted simulation of `next` at every result
@@ -591,6 +796,7 @@ theorem countedFramedUSizeSetRecursive
         fact source →
           CertiLean.Runtime.USizeSet sourceObject index sourceValue source later →
             nextFact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
     (nextRecursive :
       CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
         lowered functionContinuation executionContinuation targetLocals rootAllocation reserved
@@ -601,8 +807,106 @@ theorem countedFramedUSizeSetRecursive
       (.uset objectId index valueId next) root :=
   countedOfTrueStep
     (countedFramedUSizeSetRecursiveWith includes environment setterHeader indexFit transport
-      (extra := fun _ _ _ => True) (fun _ _ _ _ _ _ _ => trivial))
+      counted (extra := fun _ _ _ => True) (fun _ _ _ _ _ _ _ => trivial))
     nextRecursive
+
+/--
+`countedFramedScalarSetInternalRecursive` with one further entry premise `extra` that survives the
+Clight1 setter step (`KeepsScalarStoreExtend`, `extraKeeps`), at every result relation
+`resultRelation`: the `sset` extends a simulation of `next` under the entry premises
+`CountsReady headroom`, `nextFact` and `extra` to one of the `sset` under `CountsReady headroom`,
+`fact` and `extra`. The step (`exists_scalarSetInternalStep`) runs the body of
+`lean_ctor_set_<type>` and keeps the scalar heap relation and every premise kept by the store and
+target-only activity, so `extra` may be the scalar heap relation
+(`KeepsScalarStoreExtend.scalarHeap`) or such a premise
+(`KeepsReplaceStore.keepsScalarStoreExtend`). The other premises are those of
+`countedFramedScalarSetInternalRecursive`.
+The `sset` and `next` share the Clight tail `clightTail`, which is arbitrary.
+-/
+theorem countedFramedScalarSetInternalRecursiveStore
+    (environment :
+      ErasedLetProgramEnvironment certified program
+        runtime functionDeclaration directContext lowered.function)
+    (emittedProgram :
+      Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
+    (composites_eq :
+      program.composites =
+        Program.GeneratedMainInlineHeader.compositeEnvironment)
+    (setters :
+      DataSetterRuntimeHeaderClight.SetterBoundaryCertificate
+        LP64ClightContext.context runtimeHeader
+        Program.GeneratedMainInlineHeader.identifiers
+        ConstructorSetter.identifiers)
+    (littleEndian : primitives.byteOrder = .little)
+    {objectId valueId : FVarId}
+    {wordIndex offset : Nat}
+    {type : Expr}
+    {next : Code .impure}
+    (integer :
+      ∀ {fieldType : ScalarFieldType}, fieldType.supported.expr = type →
+        (DataSetterRuntimeHeaderClight.scalarSetIdentifier?
+          ConstructorSetter.identifiers fieldType).isSome)
+    (offsetFit : 8 * wordIndex + offset < UInt32.size)
+    (aligned :
+      Int.ofNat (8 + 8 * wordIndex + offset) %
+          ScalarSetRuntimeLayer.storeAlignment type =
+        0)
+    {headroom : Nat}
+    {fact nextFact : Runtime.State → Prop}
+    {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (transport :
+      ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value},
+        fact source →
+          CertiLean.Runtime.ScalarSet primitives.byteOrder sourceObject wordIndex offset
+              sourceValue type source later →
+            nextFact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
+    (extraKeeps : KeepsScalarStoreExtend extra)
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        next clightTail root
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation
+      (.sset objectId wordIndex offset valueId type next) clightTail root
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
+  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
+    blockAllocation targetMemory sourceState located counts holds extraHolds sourceTyped
+    rootExtension rootFrame sourceExecution
+  obtain ⟨sourceObject, sourceValue, laterState, objectRead, valueRead,
+      setStep, nextExecution⟩ :=
+    (Exec.scalarSet_iff _ _ _ _ _ _ _ _ _ _).mp sourceExecution
+  have writable :=
+    @AllocationStateRelation.scalarAreaWritable _ _ _ _ _ located.entry.invariant.state.runtime _
+      (counted holds)
+  obtain ⟨_, _, extension, childLocated, scalarHeap, -, laterTyped, callFrame, laterCounts, keeps,
+      extend⟩ :=
+    exists_scalarSetInternalStep (executionContinuation := executionContinuation)
+      environment emittedProgram composites_eq setters littleEndian integer offsetFit
+      aligned located writable sourceTyped objectRead valueRead setStep
+  have allocationAvoids : blockAllocation.embedding.Avoids reserved :=
+    rootExtension.avoids rootAvoids fun block isReserved =>
+      Nat.lt_of_lt_of_le (reservedValid block isReserved) rootBelow
+  have entryValid : ∀ block, reserved block → targetMemory.validBlock block :=
+    fun block isReserved => by
+      have rootValid := reservedValid block isReserved
+      have frontier := rootFrame.frontierMonotone
+      unfold Memory.State.validBlock at rootValid ⊢
+      omega
+  obtain ⟨child⟩ :=
+    nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated
+      (laterCounts counts) (transport holds setStep)
+      (extraKeeps scalarHeap keeps extraHolds) laterTyped
+      (rootExtension.trans extension)
+      (rootFrame.trans (callFrame reserved allocationAvoids entryValid)) nextExecution
+  exact extend child
 
 /--
 `countedFramedScalarSetInternalRecursive` with one further entry premise `extra`, at every result
@@ -611,8 +915,10 @@ relation `resultRelation`: the `sset` extends a simulation of `next` under the e
 `fact` and `extra`, when `extra` is kept by the store (`KeepsReplaceStore`, `extraKeepsStore`) and
 by target-only activity that preserves every existing block in an extended world
 (`KeepsPreserveTarget`, `extraKeepsPreserve`): the step (`exists_scalarSetInternalStep`) runs the
-body of `lean_ctor_set_<type>` and carries every such premise. The other premises are those of
+body of `lean_ctor_set_<type>` and carries every such premise; it is
+`countedFramedScalarSetInternalRecursiveStore` at such a premise. The other premises are those of
 `countedFramedScalarSetInternalRecursive`.
+The `sset` and `next` share the Clight tail `clightTail`, which is arbitrary.
 -/
 theorem countedFramedScalarSetInternalRecursiveWith
     (environment :
@@ -645,6 +951,7 @@ theorem countedFramedScalarSetInternalRecursiveWith
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
     {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (transport :
       ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value},
@@ -652,51 +959,25 @@ theorem countedFramedScalarSetInternalRecursiveWith
           CertiLean.Runtime.ScalarSet primitives.byteOrder sourceObject wordIndex offset
               sourceValue type source later →
             nextFact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
     (extraKeepsStore : KeepsReplaceStore extra)
     (extraKeepsPreserve : KeepsPreserveTarget extra)
     (nextRecursive :
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
         primitives projectionIds directContext lowered functionContinuation
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-        next [] root
+        next clightTail root
         (entryPremises :=
           [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
       projectionIds directContext lowered functionContinuation executionContinuation targetLocals
       rootAllocation sourceJoins sourceResult resultRelation
-      (.sset objectId wordIndex offset valueId type next) [] root
+      (.sset objectId wordIndex offset valueId type next) clightTail root
       (entryPremises :=
-        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
-  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
-    blockAllocation targetMemory sourceState located counts holds extraHolds sourceTyped
-    rootExtension rootFrame sourceExecution
-  obtain ⟨sourceObject, sourceValue, laterState, objectRead, valueRead,
-      setStep, nextExecution⟩ :=
-    (Exec.scalarSet_iff _ _ _ _ _ _ _ _ _ _).mp sourceExecution
-  have writable :=
-    @AllocationStateRelation.scalarAreaWritable _ _ _ _ _ _
-      located.entry.invariant.state.runtime counts objectId
-  obtain ⟨_, _, extension, childLocated, -, -, laterTyped, callFrame, laterCounts, keeps,
-      extend⟩ :=
-    exists_scalarSetInternalStep (executionContinuation := executionContinuation)
-      environment emittedProgram composites_eq setters littleEndian integer offsetFit
-      aligned located writable sourceTyped objectRead valueRead setStep
-  have allocationAvoids : blockAllocation.embedding.Avoids reserved :=
-    rootExtension.avoids rootAvoids fun block isReserved =>
-      Nat.lt_of_lt_of_le (reservedValid block isReserved) rootBelow
-  have entryValid : ∀ block, reserved block → targetMemory.validBlock block :=
-    fun block isReserved => by
-      have rootValid := reservedValid block isReserved
-      have frontier := rootFrame.frontierMonotone
-      unfold Memory.State.validBlock at rootValid ⊢
-      omega
-  obtain ⟨child⟩ :=
-    nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated
-      (laterCounts counts) (transport holds setStep)
-      (keeps extra extraKeepsStore extraKeepsPreserve extraHolds) laterTyped
-      (rootExtension.trans extension)
-      (rootFrame.trans (callFrame reserved allocationAvoids entryValid)) nextExecution
-  exact extend child
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
+  countedFramedScalarSetInternalRecursiveStore environment emittedProgram composites_eq setters
+    littleEndian integer offsetFit aligned transport counted
+    (extraKeepsStore.keepsScalarStoreExtend extraKeepsPreserve) nextRecursive
 
 /--
 `countedFramedScalarSetRecursive` when the runtime header of the checked program defines the
@@ -743,6 +1024,7 @@ theorem countedFramedScalarSetInternalRecursive
           CertiLean.Runtime.ScalarSet primitives.byteOrder sourceObject wordIndex offset
               sourceValue type source later →
             nextFact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
     (nextRecursive :
       CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
         lowered functionContinuation executionContinuation targetLocals rootAllocation reserved
@@ -753,17 +1035,102 @@ theorem countedFramedScalarSetInternalRecursive
       (.sset objectId wordIndex offset valueId type next) root :=
   countedOfTrueStep
     (countedFramedScalarSetInternalRecursiveWith environment emittedProgram composites_eq setters
-      littleEndian integer offsetFit aligned transport (extra := fun _ _ _ => True)
+      littleEndian integer offsetFit aligned transport counted (extra := fun _ _ _ => True)
       (fun _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ => trivial))
     nextRecursive
+
+/--
+`countedFramedUSizeSetInternalRecursive` with one further entry premise `extra` that survives the
+Clight1 setter step (`KeepsScalarStoreExtend`, `extraKeeps`), at every result relation
+`resultRelation`: the `uset` extends a simulation of `next` under the entry premises
+`CountsReady headroom`, `nextFact` and `extra` to one of the `uset` under `CountsReady headroom`,
+`fact` and `extra`, as in `countedFramedScalarSetInternalRecursiveStore`
+(`exists_usizeSetInternalStep`). The other premises are those of
+`countedFramedUSizeSetInternalRecursive`.
+The `uset` and `next` share the Clight tail `clightTail`, which is arbitrary.
+-/
+theorem countedFramedUSizeSetInternalRecursiveStore
+    (environment :
+      ErasedLetProgramEnvironment certified program
+        runtime functionDeclaration directContext lowered.function)
+    (emittedProgram :
+      Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
+    (composites_eq :
+      program.composites =
+        Program.GeneratedMainInlineHeader.compositeEnvironment)
+    (setters :
+      DataSetterRuntimeHeaderClight.SetterBoundaryCertificate
+        LP64ClightContext.context runtimeHeader
+        Program.GeneratedMainInlineHeader.identifiers
+        ConstructorSetter.identifiers)
+    {objectId valueId : FVarId}
+    {index : Nat}
+    {next : Code .impure}
+    (indexFit : index < UInt32.size)
+    {headroom : Nat}
+    {fact nextFact : Runtime.State → Prop}
+    {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (transport :
+      ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value},
+        fact source →
+          CertiLean.Runtime.USizeSet sourceObject index sourceValue source later →
+            nextFact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
+    (extraKeeps : KeepsScalarStoreExtend extra)
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        next clightTail root
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation
+      (.uset objectId index valueId next) clightTail root
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
+  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
+    blockAllocation targetMemory sourceState located counts holds extraHolds sourceTyped
+    rootExtension rootFrame sourceExecution
+  obtain ⟨sourceObject, sourceValue, laterState, objectRead, valueRead,
+      setStep, nextExecution⟩ :=
+    (Exec.usizeSet_iff _ _ _ _ _ _ _ _).mp sourceExecution
+  have writable :=
+    @AllocationStateRelation.scalarAreaWritable _ _ _ _ _ located.entry.invariant.state.runtime _
+      (counted holds)
+  obtain ⟨_, _, extension, childLocated, scalarHeap, -, laterTyped, callFrame, laterCounts, keeps,
+      extend⟩ :=
+    exists_usizeSetInternalStep (executionContinuation := executionContinuation)
+      environment emittedProgram composites_eq setters indexFit located writable
+      sourceTyped objectRead valueRead setStep
+  have allocationAvoids : blockAllocation.embedding.Avoids reserved :=
+    rootExtension.avoids rootAvoids fun block isReserved =>
+      Nat.lt_of_lt_of_le (reservedValid block isReserved) rootBelow
+  have entryValid : ∀ block, reserved block → targetMemory.validBlock block :=
+    fun block isReserved => by
+      have rootValid := reservedValid block isReserved
+      have frontier := rootFrame.frontierMonotone
+      unfold Memory.State.validBlock at rootValid ⊢
+      omega
+  obtain ⟨child⟩ :=
+    nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated
+      (laterCounts counts) (transport holds setStep)
+      (extraKeeps scalarHeap keeps extraHolds) laterTyped
+      (rootExtension.trans extension)
+      (rootFrame.trans (callFrame reserved allocationAvoids entryValid)) nextExecution
+  exact extend child
 
 /--
 `countedFramedUSizeSetInternalRecursive` with one further entry premise `extra`, at every result
 relation `resultRelation`: the `uset` extends a simulation of `next` under the entry premises
 `CountsReady headroom`, `nextFact` and `extra` to one of the `uset` under `CountsReady headroom`,
 `fact` and `extra`, when `extra` is kept as in `countedFramedScalarSetInternalRecursiveWith`
-(`exists_usizeSetInternalStep`). The other premises are those of
-`countedFramedUSizeSetInternalRecursive`.
+(`exists_usizeSetInternalStep`); it is `countedFramedUSizeSetInternalRecursiveStore` at such a
+premise. The other premises are those of `countedFramedUSizeSetInternalRecursive`.
+The `uset` and `next` share the Clight tail `clightTail`, which is arbitrary.
 -/
 theorem countedFramedUSizeSetInternalRecursiveWith
     (environment :
@@ -786,57 +1153,32 @@ theorem countedFramedUSizeSetInternalRecursiveWith
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
     {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (transport :
       ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value},
         fact source →
           CertiLean.Runtime.USizeSet sourceObject index sourceValue source later →
             nextFact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
     (extraKeepsStore : KeepsReplaceStore extra)
     (extraKeepsPreserve : KeepsPreserveTarget extra)
     (nextRecursive :
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
         primitives projectionIds directContext lowered functionContinuation
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-        next [] root
+        next clightTail root
         (entryPremises :=
           [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
       projectionIds directContext lowered functionContinuation executionContinuation targetLocals
       rootAllocation sourceJoins sourceResult resultRelation
-      (.uset objectId index valueId next) [] root
+      (.uset objectId index valueId next) clightTail root
       (entryPremises :=
-        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
-  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
-    blockAllocation targetMemory sourceState located counts holds extraHolds sourceTyped
-    rootExtension rootFrame sourceExecution
-  obtain ⟨sourceObject, sourceValue, laterState, objectRead, valueRead,
-      setStep, nextExecution⟩ :=
-    (Exec.usizeSet_iff _ _ _ _ _ _ _ _).mp sourceExecution
-  have writable :=
-    @AllocationStateRelation.scalarAreaWritable _ _ _ _ _ _
-      located.entry.invariant.state.runtime counts objectId
-  obtain ⟨_, _, extension, childLocated, -, -, laterTyped, callFrame, laterCounts, keeps,
-      extend⟩ :=
-    exists_usizeSetInternalStep (executionContinuation := executionContinuation)
-      environment emittedProgram composites_eq setters indexFit located writable
-      sourceTyped objectRead valueRead setStep
-  have allocationAvoids : blockAllocation.embedding.Avoids reserved :=
-    rootExtension.avoids rootAvoids fun block isReserved =>
-      Nat.lt_of_lt_of_le (reservedValid block isReserved) rootBelow
-  have entryValid : ∀ block, reserved block → targetMemory.validBlock block :=
-    fun block isReserved => by
-      have rootValid := reservedValid block isReserved
-      have frontier := rootFrame.frontierMonotone
-      unfold Memory.State.validBlock at rootValid ⊢
-      omega
-  obtain ⟨child⟩ :=
-    nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated
-      (laterCounts counts) (transport holds setStep)
-      (keeps extra extraKeepsStore extraKeepsPreserve extraHolds) laterTyped
-      (rootExtension.trans extension)
-      (rootFrame.trans (callFrame reserved allocationAvoids entryValid)) nextExecution
-  exact extend child
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
+  countedFramedUSizeSetInternalRecursiveStore environment emittedProgram composites_eq setters
+    indexFit transport counted (extraKeepsStore.keepsScalarStoreExtend extraKeepsPreserve)
+    nextRecursive
 
 /--
 `countedFramedUSizeSetRecursive` when the runtime header of the checked program defines the
@@ -871,6 +1213,7 @@ theorem countedFramedUSizeSetInternalRecursive
         fact source →
           CertiLean.Runtime.USizeSet sourceObject index sourceValue source later →
             nextFact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
     (nextRecursive :
       CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
         lowered functionContinuation executionContinuation targetLocals rootAllocation reserved
@@ -881,7 +1224,7 @@ theorem countedFramedUSizeSetInternalRecursive
       (.uset objectId index valueId next) root :=
   countedOfTrueStep
     (countedFramedUSizeSetInternalRecursiveWith environment emittedProgram composites_eq setters
-      indexFit transport (extra := fun _ _ _ => True) (fun _ _ _ _ _ _ _ => trivial)
+      indexFit transport counted (extra := fun _ _ _ => True) (fun _ _ _ _ _ _ _ => trivial)
       (fun _ _ _ _ => trivial))
     nextRecursive
 
@@ -964,6 +1307,12 @@ private theorem countedReferenceConstructorLetRecursive_extend
                 (fun block => block = allocation.embedding address) laterMemory) →
           (∃ reserved, AllocationStateRelation projectionIds reserved allocation sourceState
             targetMemory) →
+          (info.usize = 0 → info.ssize < 8 →
+            EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap
+                targetMemory →
+              EmbeddedConstructorScalarHeapRelation laterAllocation.embedding
+                ((Runtime.model primitives).write evaluatedState declaration.fvarId value).heap
+                laterMemory) →
           extra allocation sourceState targetMemory →
             extra laterAllocation
               ((Runtime.model primitives).write evaluatedState declaration.fvarId value)
@@ -988,7 +1337,7 @@ private theorem countedReferenceConstructorLetRecursive_extend
     sourceExecution
   obtain ⟨evaluatedState, value, valueStep, nextExecution⟩ :=
     (Exec.let_iff _ _ _ _ _ _).mp sourceExecution
-  obtain ⟨_, _, _, laterMemory, childLocated, allocationExtension, childTyped, -, -,
+  obtain ⟨_, _, _, laterMemory, childLocated, allocationExtension, childTyped, -, scalarHeap,
       preservation, extend⟩ :=
     exists_referenceConstructorStep (executionContinuation := executionContinuation)
       environment setterHeader valueShape reference located sourceTyped valueStep
@@ -1040,38 +1389,19 @@ private theorem countedReferenceConstructorLetRecursive_extend
     exact (congrArg (fun pair => pair.1.heap) allocation).symm
   have laterCounts :=
     counts.allocate_of_relation relation allocationExtension agrees
-      childLocated.entry.invariant.state.runtime heap_eq rfl room (by intro uncounted; cases uncounted)
+      childLocated.entry.invariant.state.runtime heap_eq rfl room
   obtain ⟨child⟩ :=
     nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated
       laterCounts (transport holds sourceTyped valueStep)
       (extraTransport (values := values) allocation allocationExtension frames
-        ⟨_, relation⟩ extraHolds)
+        ⟨_, relation⟩ scalarHeap extraHolds)
       childTyped (rootExtension.trans allocationExtension)
       (rootFrame.trans (preservation reserved older localsUnreserved)) nextExecution
   exact extend child
 
-/--
-`countedReferenceConstructorLetRecursive` with one further entry premise `extra`, at every result
-relation `resultRelation`: a `let x := ctor info arguments` of a constructor with at least one field
-extends a simulation of its continuation under the entry premises `CountsReady headroom`, `nextFact`
-and `extra` to one of the `let` under `CountsReady headroom`, `fact` and `extra`, under the same
-execution continuation, frame and lexical root `root` (any root, `none` included), for any runtime
-that includes the constructor layer, when `extra` carries over every constructor step
-(`extraTransport`): from the source allocation `sourceState.allocateConstructor info values`, a
-world extension, and a target memory transition that keeps the block of every earlier source object
-(whose address is below the source frontier) and does not lower the frontier, with the relation of
-the world, the source state and the memory before the step; and when the new object's count `1` has
-room for increments by `headroom` (`room`) and every evaluation of the constructor from a state
-satisfying `fact` and typed by `directContext`, followed by the write of `x`, reaches one satisfying
-`nextFact` (`transport`). The step (`exists_referenceConstructorStep`) relates the new object, which
-gives its count word and its writable `m_rc` field (`CountsReady.allocate_of_relation`), and keeps
-the block of every earlier heap object: that block is valid, below the target frontier, and not a
-block of the caller's locals. The other premises are those of
-`referenceConstructorLetWritableFramedRecursive`; after the `let` the scalar area of `x` is writable
-at every related memory, so the counted setters (`countedFramedScalarSetRecursive`,
-`countedFramedUSizeSetRecursive`) can follow.
--/
-theorem countedReferenceConstructorLetRecursiveWith
+section ConstructorLetExtra
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1136,6 +1466,20 @@ theorem countedReferenceConstructorLetRecursiveWith
           EvalLet (Runtime.model primitives) state declaration.type declaration.value
               evaluatedState value →
             nextFact ((Runtime.model primitives).write evaluatedState declaration.fvarId value))
+
+include includes checkedProgramInput directContext_eq functionNames setterHeader valueShape
+ reference room transport
+
+/--
+`countedReferenceConstructorLetRecursiveWith`, where the further entry premise `extra` may also use
+the scalar heap relation that the step keeps: `extraTransport` has one more hypothesis, that for a
+constructor with no `size_t` field and fewer than eight scalar bytes the step carries
+`EmbeddedConstructorScalarHeapRelation` of the source heap over to the heap after the write of `x`
+(the scalar area of the new object is the last word of its block, which `lean_alloc_ctor` zeroes).
+So `extra` may contain `ScalarHeapReady` for such constructors. The other premises are those of
+`countedReferenceConstructorLetRecursiveWith`, for every program, runtime and frame.
+-/
+theorem countedReferenceConstructorLetRecursiveScalar
     (extraTransport :
       ∀ {allocation laterAllocation : BlockAllocation} {targetMemory laterMemory : Memory.State}
         {sourceState evaluatedState : Runtime.State} {values : List Runtime.Value}
@@ -1148,6 +1492,12 @@ theorem countedReferenceConstructorLetRecursiveWith
                 (fun block => block = allocation.embedding address) laterMemory) →
           (∃ reserved, AllocationStateRelation projectionIds reserved allocation sourceState
             targetMemory) →
+          (info.usize = 0 → info.ssize < 8 →
+            EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap
+                targetMemory →
+              EmbeddedConstructorScalarHeapRelation laterAllocation.embedding
+                ((Runtime.model primitives).write evaluatedState declaration.fvarId value).heap
+                laterMemory) →
           extra allocation sourceState targetMemory →
             extra laterAllocation
               ((Runtime.model primitives).write evaluatedState declaration.fvarId value)
@@ -1175,6 +1525,65 @@ theorem countedReferenceConstructorLetRecursiveWith
       (certified := certified)
       ⟨checkedProgramInput, directContext_eq, functionNames⟩ setterHeader
       valueShape reference room transport extraTransport nextRecursive
+
+/--
+`countedReferenceConstructorLetRecursive` with one further entry premise `extra`, at every result
+relation `resultRelation`: a `let x := ctor info arguments` of a constructor with at least one field
+extends a simulation of its continuation under the entry premises `CountsReady headroom`, `nextFact`
+and `extra` to one of the `let` under `CountsReady headroom`, `fact` and `extra`, under the same
+execution continuation, frame and lexical root `root` (any root, `none` included), for any runtime
+that includes the constructor layer, when `extra` carries over every constructor step
+(`extraTransport`): from the source allocation `sourceState.allocateConstructor info values`, a
+world extension, and a target memory transition that keeps the block of every earlier source object
+(whose address is below the source frontier) and does not lower the frontier, with the relation of
+the world, the source state and the memory before the step; and when the new object's count `1` has
+room for increments by `headroom` (`room`) and every evaluation of the constructor from a state
+satisfying `fact` and typed by `directContext`, followed by the write of `x`, reaches one satisfying
+`nextFact` (`transport`). The step (`exists_referenceConstructorStep`) relates the new object, which
+gives its count word and its writable `m_rc` field (`CountsReady.allocate_of_relation`), and keeps
+the block of every earlier heap object: that block is valid, below the target frontier, and not a
+block of the caller's locals. The other premises are those of
+`referenceConstructorLetWritableFramedRecursive`; after the `let` the scalar area of `x` is writable
+at every related memory, so the counted setters (`countedFramedScalarSetRecursive`,
+`countedFramedUSizeSetRecursive`) can follow. It is
+`countedReferenceConstructorLetRecursiveScalar` without the scalar heap hypothesis.
+-/
+theorem countedReferenceConstructorLetRecursiveWith
+    (extraTransport :
+      ∀ {allocation laterAllocation : BlockAllocation} {targetMemory laterMemory : Memory.State}
+        {sourceState evaluatedState : Runtime.State} {values : List Runtime.Value}
+        {value : Runtime.Value},
+        sourceState.allocateConstructor info values = (evaluatedState, value) →
+          allocation.Extends laterAllocation →
+          (∀ address found, sourceState.heap address = some found →
+            address < allocation.sourceNext ∧
+              targetMemory.PreservesReservedBlocks
+                (fun block => block = allocation.embedding address) laterMemory) →
+          (∃ reserved, AllocationStateRelation projectionIds reserved allocation sourceState
+            targetMemory) →
+          extra allocation sourceState targetMemory →
+            extra laterAllocation
+              ((Runtime.model primitives).write evaluatedState declaration.fvarId value)
+              laterMemory)
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        next clightTail root
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation (.let declaration next) clightTail root
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
+  countedReferenceConstructorLetRecursiveScalar includes checkedProgramInput directContext_eq
+    functionNames setterHeader valueShape reference room transport
+    (fun allocation extension frames related _ holds =>
+      extraTransport allocation extension frames related holds)
+    nextRecursive
+
+end ConstructorLetExtra
 
 /--
 A `let x := ctor info arguments` of a constructor with at least one field extends a counted
@@ -1280,15 +1689,15 @@ theorem countedReferenceConstructorLetRecursive
 
 /--
 `countedBoxLetRecursive` with one further entry premise `extra`, at every result relation
-`resultRelation`: a `let x := box y`, for each of the seven scalar types the emitter boxes,
-extends a simulation of its continuation under the entry premises `CountsReady headroom`,
-`nextFact` and `extra` to one of the `let` under `CountsReady headroom`, `fact` and `extra`, under
-the same execution continuation and frame, for any runtime that includes the specialized-boxing
-layer, when every evaluation of the box from a state satisfying `fact`, followed by the write of
-`x`, reaches one satisfying `nextFact` (`transport`), and `extra` carries over the target step of
-every box execution `ScalarBoxingExecution` from a located entry of the `let`
-(`extraTransport`). The step calls the selected `lean_box*` helper, which preserves every block
-valid before the call, and assigns its result to the destination local, whose block is not
+`resultRelation`, Clight tail `clightTail` and lexical root `root`: a `let x := box y`, for each of
+the seven scalar types the emitter boxes, extends a simulation of its continuation under the entry
+premises `CountsReady headroom`, `nextFact` and `extra` to one of the `let` under `CountsReady
+headroom`, `fact` and `extra`, under the same execution continuation and frame, for any runtime that
+includes the specialized-boxing layer, when every evaluation of the box from a state satisfying
+`fact`, followed by the write of `x`, reaches one satisfying `nextFact` (`transport`), and `extra`
+carries over the target step of every box execution `ScalarBoxingExecution` from a located entry of
+the `let` (`extraTransport`). The step calls the selected `lean_box*` helper, which preserves every
+block valid before the call, and assigns its result to the destination local, whose block is not
 reserved. A tagged box (`UInt8`, `UInt16`, `UInt32`) keeps the heap; an allocating box (`UInt64`,
 `USize`, `Float`, `Float32`) adds one object with count `1`, which has room for increments by
 `headroom` (`room`); `CountsReady.box` keeps the counts. The other premises are those of
@@ -1342,6 +1751,7 @@ theorem countedBoxLetRecursiveWith
     {sourceType : Expr}
     {valueId : FVarId}
     (valueShape : declaration.value = .box sourceType valueId)
+    {clightTail : List Clight.Statement} {root : Option LexicalRoot}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
     (room : 1 + headroom < 2 ^ 31)
@@ -1376,7 +1786,7 @@ theorem countedBoxLetRecursiveWith
         LocatedEntryRelation program (ScalarBoxingRuntimeLayer.extend runtime) projectionIds
             directContext lowered.function lowered.stringTable entryContinuation loweringState
             locals targetTemps allocation targetMemory sourceJoins sourceState
-            (.let declaration next) [] →
+            (.let declaration next) clightTail root →
           ∀ execution :
             ScalarBoxingExecution runtime program primitives type (scalarBoxHeader type)
               projectionIds lowered.function continuation locals targetTemps allocation sourceState
@@ -1389,13 +1799,13 @@ theorem countedBoxLetRecursiveWith
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
         primitives projectionIds directContext lowered functionContinuation
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-        next
+        next clightTail root
         (entryPremises :=
           [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
       projectionIds directContext lowered functionContinuation executionContinuation targetLocals
       rootAllocation sourceJoins sourceResult resultRelation (.let declaration next)
-      (entryPremises :=
+      clightTail root (entryPremises :=
         [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
   have runtime_eq := ScalarBoxingRuntimeLayer.extend_eq_of_includes includes
   revert functionContinuation executionContinuation targetLocals resultRelation functionNames
@@ -1430,17 +1840,17 @@ theorem countedBoxLetRecursiveWith
 
 /--
 A `let x := box y`, for each of the seven scalar types the emitter boxes, extends a counted
-simulation of its continuation at every result relation `resultRelation`, at `headroom` and
-`nextFact`, to one of the `let` at `headroom` and `fact` (`CountedLocatedRecursiveWith`; at the
-framed relation `FramedResultRelation … ResultRelation` this is `CountedFramedLocatedRecursive`),
-under the same execution continuation and frame, for any runtime that includes the
-specialized-boxing layer, when every evaluation of the box from a state satisfying `fact`,
-followed by the write of `x`, reaches one satisfying `nextFact` (`transport`). The step calls the
-selected `lean_box*` helper, which preserves every block valid before the call, and assigns its
-result to the destination local, whose block is not reserved. A tagged box (`UInt8`, `UInt16`,
-`UInt32`) keeps the heap; an allocating box (`UInt64`, `USize`, `Float`, `Float32`) adds one object
-with count `1`, which has room for increments by `headroom` (`room`); `CountsReady.box` keeps
-the counts. The other premises are those of `boxLetFramedRecursive`:
+simulation of its continuation at every result relation `resultRelation`, Clight tail `clightTail`
+and lexical root `root`, at `headroom` and `nextFact`, to one of the `let` at `headroom` and `fact`
+(`CountedLocatedRecursiveWith`; at the framed relation `FramedResultRelation … ResultRelation` this
+is `CountedFramedLocatedRecursive`), under the same execution continuation and frame, for any
+runtime that includes the specialized-boxing layer, when every evaluation of the box from a state
+satisfying `fact`, followed by the write of `x`, reaches one satisfying `nextFact` (`transport`).
+The step calls the selected `lean_box*` helper, which preserves every block valid before the call,
+and assigns its result to the destination local, whose block is not reserved. A tagged box (`UInt8`,
+`UInt16`, `UInt32`) keeps the heap; an allocating box (`UInt64`, `USize`, `Float`, `Float32`) adds
+one object with count `1`, which has room for increments by `headroom` (`room`); `CountsReady.box`
+keeps the counts. The other premises are those of `boxLetFramedRecursive`:
 `countedBoxLetRecursiveWith` at the further entry premise `True`.
 -/
 theorem countedBoxLetRecursive
@@ -1490,6 +1900,7 @@ theorem countedBoxLetRecursive
     {sourceType : Expr}
     {valueId : FVarId}
     (valueShape : declaration.value = .box sourceType valueId)
+    {clightTail : List Clight.Statement} {root : Option LexicalRoot}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
     (room : 1 + headroom < 2 ^ 31)
@@ -1502,10 +1913,12 @@ theorem countedBoxLetRecursive
     (nextRecursive :
       CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
         lowered functionContinuation executionContinuation targetLocals rootAllocation reserved
-        rootMemory sourceJoins sourceResult resultRelation headroom nextFact next) :
+        rootMemory sourceJoins sourceResult resultRelation headroom nextFact next root
+        clightTail) :
     CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
       functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-      sourceJoins sourceResult resultRelation headroom fact (.let declaration next) := by
+      sourceJoins sourceResult resultRelation headroom fact (.let declaration next) root
+      clightTail := by
   intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
     targetMemory sourceState located counts holds
   exact

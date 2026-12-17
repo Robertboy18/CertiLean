@@ -15,7 +15,7 @@ entry premises `CountsReady 0` and `ScalarHeapReady`. Its call is a counted call
 whose memory relates the scalar and `size_t` areas of every constructor object of the source heap:
 
 * `CountedScalarShapedReady … shapes code`: `CountedScalarShapedReadyAt` with no ground static, no
-  once cell, the constructor claims, no self tail call and every leaf.
+  once cell, the constructor claims, no self tail call and the leaves that pass the setter check.
 * `CountedScalarShapedCallRefines … shapes function declaration code`: the claim (claim level 1):
   every terminating run of `code` in the closed calls of `[declaration]` from typed and shaped
   arguments is a `CountedClightCallReturnAt` of `function` from `CountsReady 0` to `CountsReady 0`,
@@ -26,8 +26,9 @@ whose memory relates the scalar and `size_t` areas of every constructor object o
   (`CountsReady.of_bindParams`, `ScalarHeapReady.of_bindParams`), and the fact `HeapInvariant
   shapes` (`HeapInvariant.bindParams_enter`).
 * `BodyModule.validateCountedScalarShaped`: `BodyModule.validateCountedScalarShapedAtWith` with no
-  ground static, no once cell, the object check `checkObjectCases`, no self tail call and every
-  leaf; `BodyModule.validateCountedScalarShaped_sound` gives `CountedScalarShapedReady`.
+  ground static, no once cell, the object check `checkObjectCases`, no self tail call and the leaf
+  check `setsGuarded true [] []`; `BodyModule.validateCountedScalarShaped_sound` gives
+  `CountedScalarShapedReady`.
 
 It holds for every program, generated callee, shape context and body.
 -/
@@ -48,9 +49,10 @@ open CertiLean.Simulation.Concrete.Heap
 
 /--
 `CountedScalarShapedReady certified program runtime projectionIds P primitives functions callee
-shapes code` is `CountedScalarShapedReadyAt … callee [] [] claims shapes false (fun _ => True)
-code` at the constructor claims: the counted bodies with object `cases` and scalar field reads,
-with no ground static, no once cell and no self tail call.
+shapes code` is `CountedScalarShapedReadyAt … callee [] [] claims shapes false
+(fun c => setsGuarded true [] [] c = true) code` at the constructor claims: the counted bodies with
+object `cases` and scalar field reads, with no ground static, no once cell and no self tail call,
+whose leaves pass the setter check.
 -/
 abbrev CountedScalarShapedReady
     {moduleName : Name}
@@ -73,19 +75,22 @@ abbrev CountedScalarShapedReady
     (shapes : ShapeContext) :
     Code .impure → Prop :=
   CountedScalarShapedReadyAt certified program runtime projectionIds P primitives functions callee
-    [] [] (fun claimed => ∃ layouts, claimed = .constructor layouts) shapes false (fun _ => True)
+    [] [] (fun claimed => ∃ layouts, claimed = .constructor layouts) shapes false
+    (fun c => Runtime.setsGuarded true [] [] c = true)
 
 /--
 `CountedScalarShapedCallRefines program runtime projectionIds primitives shapes function
 declaration code`: for every list of arguments `arguments` with the generated types of the
 parameters of `declaration` and the parameter shapes `shapes` claims, in the heap of a source state
-`state` below its allocation frontier, every binding `entryState` of the parameters to `arguments`
+`state`, every binding `entryState` of the parameters to `arguments`
 in the frame `Source.Model.enter state` and every run of `code` from `entryState` to `result` in
 `bodyState`, both in the model of the closed calls of `[declaration]` over `primitives`, give a
 `CountedClightCallReturnAt` of `function` at headroom `0` from `state` to
 `Source.Model.leave state bodyState` with `result`, which has the generated type of
 `declaration.type`: from every caller memory with `CountsReady 0` and `ScalarHeapReady` at `state`,
-to a memory with `CountsReady 0`.
+to a memory with `CountsReady 0`. The heap of `state` lies below its allocation frontier at every
+such caller memory (`sourceWellFormed.heapBelowNext` of its world relation), so the claim has no
+premise on it.
 -/
 def CountedScalarShapedCallRefines
     (program : CheckedProgram)
@@ -100,7 +105,6 @@ def CountedScalarShapedCallRefines
     (result : Runtime.Value),
     ParametersTyped declaration.params.toList arguments →
     ParametersShaped shapes state.heap declaration.params.toList arguments →
-    state.HeapBelowNext →
     bindParams (Runtime.model (primitives.closeCalls [declaration])) declaration.params.toList
         arguments (Source.Model.enter state) = some entryState →
     Exec (Runtime.model (primitives.closeCalls [declaration])) JoinEnv.empty entryState code
@@ -125,8 +129,9 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
 **The claim of a call-free counted body with object `cases` and scalar field reads (claim level
 1).** A body of the generated function `callee` certified by `CountedScalarShapedReady` for the
 module `[callee.declaration]` over `primitives` with the partial applications at its arity and the
-empty call table (`ready`) refines in the model of its closed calls from every caller memory with
-the counts and the scalar heap relation: `CountedScalarShapedCallRefines` of
+empty call table (`ready`), whose primitives keep counted objects counted (`keeps`), refines in
+the model of its closed calls from every caller memory with the counts and the scalar heap
+relation: `CountedScalarShapedCallRefines` of
 `callee.lowered.function`. The simulation is `CountedScalarShapedReadyAt.countedRecursive` at the
 call relation of the closed-call model, whose typed calls are counted runs because no name maps to
 a Clight function (`CountedCallsRefine.of_none`), with no static and no once cell; the entry
@@ -142,13 +147,15 @@ theorem countedScalarShapedCallRefines
     (ready :
       CountedScalarShapedReady certified program runtime projectionIds [callee.declaration]
         (primitives.withPartialApply (GlobalInfo.ofDecls [callee.declaration])) (fun _ => none)
-        callee shapes callee.code) :
+        callee shapes callee.code)
+    (keeps : (primitives.withPartialApply (GlobalInfo.ofDecls [callee.declaration])).KeepsCounted) :
     CountedScalarShapedCallRefines program runtime projectionIds primitives shapes
       callee.lowered.function callee.declaration callee.code := by
-  intro arguments state entryState bodyState result typedArguments shaped below bound execution
+  intro arguments state entryState bodyState result typedArguments shaped bound execution
   refine CountedClightCallReturnAt.allArguments (bindParams_length_eq_of_some bound)
     callee.parameters_length ?_
   intro reserved allocation memory _ relation counts reservedValid scalarHeap related casted
+  have below := relation.sourceWellFormed.heapBelowNext
   exact
     callee.returning_of_bodyRecursiveAt
       (ready := fun entryAllocation entryState entryMemory =>
@@ -164,6 +171,7 @@ theorem countedScalarShapedCallRefines
             (statics := ⟨[], fun _ => .tagged 0⟩)
             (R := (primitives.closeCalls [callee.declaration]).call) CountedCallsRefine.of_none
             (fun _ _ _ _ _ _ _ mapped => nomatch mapped) (fun _ _ _ _ _ call => call)
+            (keeps.closedCall fun _ _ _ _ _ call => call) (fun _ guarded => guarded)
             callee.returnTypesReady allocated (value := fun _ => .tagged 0)
             (fun _ member => nomatch member) (fun member => nomatch member)
             (fun _ member => nomatch member) (fun _ member => nomatch member)
@@ -233,18 +241,25 @@ theorem CountedScalarShapedReadyAt.imp
       unclaimed _ nextReady =>
       exact .usizeProjection projectionIds_eq certificate composites_eq getters valueShape typed
         bound unclaimed (nextReady implies)
+  | fieldProjection projectionIds_eq certificate composites_eq valueShape objectType shape _
+      nextReady =>
+      exact .fieldProjection projectionIds_eq certificate composites_eq valueShape objectType shape
+        (nextReady implies)
 
 /-- `module.validateCountedScalarShaped profile layer getters shapes P callee witness code`:
 `BodyModule.validateCountedScalarShapedAtWith` over `module` without its ground statics and once
-cells, at the object check `checkObjectCases`, with no self tail call and every leaf. -/
+cells, at the object check `checkObjectCases`, with no self tail call and the leaf check
+`setsGuarded true [] []`. -/
 def BodyModule.validateCountedScalarShaped
     (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
     (module : BodyModule program functions) (layer : Option (ObjectTagLayer program runtime))
     (getters : Option (PLift (GetterMembers program))) (shapes : ShapeContext)
     (P : List (Decl .impure)) (callee : GeneratedCallee program runtime) :
     ShapedWitness → Code .impure → Bool :=
-  BodyModule.validateCountedScalarShapedAtWith checkObjectCases false (fun _ => true) profile
-    { module with statics := [], onces := [] } layer getters shapes P callee
+  BodyModule.validateCountedScalarShapedAtWith checkObjectCases false
+    (fun c => Runtime.setsGuarded true [] [] c) profile { module with statics := [], onces := [] }
+    layer
+    getters shapes P callee
 
 /-- **The soundness of the validator of counted bodies with object `cases` and scalar field
 reads.** For every profile, call table, object-tag layer, scalar getters, shape context, module
@@ -252,7 +267,7 @@ reads.** For every profile, call table, object-tag layer, scalar getters, shape 
 `BodyModule.validateCountedScalarShaped` certifies `code` (`CountedScalarShapedReady`):
 `BodyModule.validateCountedScalarShapedAtWith_sound` at `checkObjectCases`
 (`checkObjectCases_sound_claims`) over the module without its ground statics and once cells,
-with the leaf predicate weakened to `True` (`CountedScalarShapedReadyAt.imp`). -/
+at the leaf check `setsGuarded true [] []`. -/
 theorem BodyModule.validateCountedScalarShaped_sound {callee : GeneratedCallee program runtime}
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
     {module : BodyModule program functions} {layer : Option (ObjectTagLayer program runtime)}
@@ -262,9 +277,9 @@ theorem BodyModule.validateCountedScalarShaped_sound {callee : GeneratedCallee p
           true →
       CountedScalarShapedReady certified program runtime projectionIds P primitives functions
         callee shapes code := fun witness code checked =>
-  (BodyModule.validateCountedScalarShapedAtWith_sound
+  BodyModule.validateCountedScalarShapedAtWith_sound
     (module := { module with statics := [], onces := [] }) checkObjectCases_sound_claims witness
-    code checked).imp fun _ _ => trivial
+    code checked
 
 end
 

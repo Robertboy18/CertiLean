@@ -634,39 +634,24 @@ theorem pointerCompare_relocate (relocates : memory.Relocates blocks relocated)
     simp only [different, same, ite_false, scalarContext, relocates.validPointer]
     rfl
 
-/-- The numeric operations return no pointer. -/
-theorem evaluateWord32_relocate (operation : Clight.BinaryOperation)
-    (signedness : Clight.Signedness) (left right : UInt32) :
-    (evaluateWord32 operation signedness left right).map (Value.relocate blocks) =
-      evaluateWord32 operation signedness left right := by
-  cases operation <;> simp only [evaluateWord32, Option.map_some, Option.map_none,
-    Option.map_map, Function.comp_def, valueOfBool_relocate, comparisonOfOperation] <;>
-    dsimp only [Value.relocate]
+/-- The integer operations return no pointer, at either width. -/
+theorem evaluateWord_relocate {W : Type} {width : Nat} [FixedWord W width] {wrap : W → Value}
+    (scalar : ∀ bits, (wrap bits).relocate blocks = wrap bits) (operation : Clight.BinaryOperation)
+    (signedness : Clight.Signedness) (left right : W) :
+    (evaluateWord wrap operation signedness left right).map (Value.relocate blocks) =
+      evaluateWord wrap operation signedness left right := by
+  cases operation <;> simp only [evaluateWord, Option.map_some, Option.map_none,
+    Option.map_map, Function.comp_def, valueOfBool_relocate, comparisonOfOperation, scalar]
 
-/-- The numeric operations return no pointer. -/
-theorem evaluateWord64_relocate (operation : Clight.BinaryOperation)
-    (signedness : Clight.Signedness) (left right : UInt64) :
-    (evaluateWord64 operation signedness left right).map (Value.relocate blocks) =
-      evaluateWord64 operation signedness left right := by
-  cases operation <;> simp only [evaluateWord64, Option.map_some, Option.map_none,
-    Option.map_map, Function.comp_def, valueOfBool_relocate, comparisonOfOperation] <;>
-    dsimp only [Value.relocate]
-
-/-- The numeric operations return no pointer. -/
-theorem evaluateBinary64_relocate (operation : Clight.BinaryOperation) (left right : UInt64) :
-    (evaluateBinary64 operation left right).map (Value.relocate blocks) =
-      evaluateBinary64 operation left right := by
-  cases operation <;> simp only [evaluateBinary64, Option.map_some, Option.map_none,
-    valueOfBool_relocate, comparisonOfOperation] <;>
-    dsimp only [Value.relocate]
-
-/-- The numeric operations return no pointer. -/
-theorem evaluateBinary32_relocate (operation : Clight.BinaryOperation) (left right : UInt32) :
-    (evaluateBinary32 operation left right).map (Value.relocate blocks) =
-      evaluateBinary32 operation left right := by
-  cases operation <;> simp only [evaluateBinary32, Option.map_some, Option.map_none,
-    valueOfBool_relocate, comparisonOfOperation] <;>
-    dsimp only [Value.relocate]
+/-- The float operations return no pointer, at either format. -/
+theorem evaluateFloat_relocate {Word Model : Type} [FloatModel Model] [FloatFormat Word Model]
+    [AndOp Word] [OrOp Word] [XorOp Word] [DecidableEq Word] [OfNat Word 0]
+    {wrap : Word → Value} (scalar : ∀ bits, (wrap bits).relocate blocks = wrap bits)
+    (operation : Clight.BinaryOperation) (left right : Word) :
+    (evaluateFloat wrap operation left right).map (Value.relocate blocks) =
+      evaluateFloat wrap operation left right := by
+  cases operation <;> simp only [evaluateFloat, Option.map_some, Option.map_none,
+    valueOfBool_relocate, comparisonOfOperation, scalar]
 
 /-- **The usual arithmetic of relocated values is the relocated arithmetic.** -/
 theorem binaryArithmetic_relocate (relocates : memory.Relocates blocks relocated)
@@ -689,8 +674,11 @@ theorem binaryArithmetic_relocate (relocates : memory.Relocates blocks relocated
           simp only [Option.map_some]
           cases classifyBinaryArithmetic leftType rightType <;> cases convertedLeft <;>
             cases convertedRight <;>
-            simp only [Value.relocate, Option.map_none, evaluateWord32_relocate,
-              evaluateWord64_relocate, evaluateBinary64_relocate, evaluateBinary32_relocate]
+            simp only [Value.relocate, Option.map_none,
+              evaluateWord_relocate (wrap := Value.int) (fun _ => rfl),
+              evaluateWord_relocate (wrap := Value.long) (fun _ => rfl),
+              evaluateFloat_relocate (wrap := Value.float) (fun _ => rfl),
+              evaluateFloat_relocate (wrap := Value.single) (fun _ => rfl)]
 
 /-- **Pointer addition on relocated values is the relocated addition.** -/
 theorem add_relocate (relocates : memory.Relocates blocks relocated) (left : Value)

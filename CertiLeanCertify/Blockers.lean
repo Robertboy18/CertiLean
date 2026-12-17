@@ -30,6 +30,10 @@ when the declaration is an extern, or when an argument at a parameter that is no
 variable: the body validator takes the other calls of a member at its void parameters in the body
 of another member (`BodyModule.checkPresentCallAt`, `CalleeBodyReadyWith.ordinaryMemberCall`).
 
+A `let` of a natural literal at least `UInt32.size` is a blocker of its own class
+(`bigNatLiteral`): the search without node checks steps it as a value, and the node check of the
+search with node checks rejects it (`BodyProfile.checkValue`).
+
 An increment that is not persistent and adds at most `0x10000` is not a blocker: the counted route
 takes it on the module route. Its search is the one of the module route without node checks at
 `counted = true` (`Counted.takesCalls`, `Module.holeFreeAt`), and its node check
@@ -129,6 +133,12 @@ inductive BlockerClass where
   blocker: the entry of a generated callee binds only its other parameters in the C function
   (`EndToEnd.Closing.Input.cParameters`). -/
   | voidParameter
+  /-- A `let` of a natural literal at least `UInt32.size`, which the emitter makes with a call of
+  `lean_cstr_to_nat` on the decimal string of the literal (`Direct.emitLiteralValue`). The node
+  check of a `let` of a natural literal (`BodyProfile.checkValue`) takes only the literals below
+  `UInt32.size`, which the emitter makes with `lean_unsigned_to_nat`; no body validator steps the
+  others. -/
+  | bigNatLiteral
 
 /-- The name of a class in the JSON report. -/
 def BlockerClass.text : BlockerClass → String
@@ -147,6 +157,7 @@ def BlockerClass.text : BlockerClass → String
   | .jp => "jp"
   | .other => "other"
   | .voidParameter => "voidParameter"
+  | .bigNatLiteral => "bigNatLiteral"
 
 /-- A node of a body that the module route has no case for: the declaration whose body has it,
 its class and its text. -/
@@ -344,6 +355,7 @@ partial def walk (scope : Scope) (body : Name) (names : List (FVarId × Name))
                 else if scope.imported name then block .otherModuleCall
                 else block .call
       | .ctor .. => next := stripSetters declaration.fvarId next
+      | .lit (.nat literal) => unless literal < UInt32.size do block .bigNatLiteral
       | .lit _ | .erased | .box .. | .unbox _ | .oproj .. => pure ()
       | .pap .. => block .pap
       | .fvar .. => block .closureApplication

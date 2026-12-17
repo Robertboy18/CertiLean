@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.Contract.HeaderWarmShapedInitial
+import CertiLean.EndToEnd.Closing.CountedInitial
 
 /-!
 # The warm claim of a shaped body at ground statics, at the initial memory
@@ -19,20 +20,21 @@ A warm read of a static returns its stored value when that value is persistent i
 (`WarmCellRead.read`). In that world the stored value of each static is the heap address of its
 object, and every such object is uncounted, so the read applies there
 (`GroundValueInitialWorld.persistent`). The world is related to its source state at every
-projection identifiers (`AllocationStateRelation.withIds`: the relation reads object fields at a
-pointer type, whose access does not depend on the identifiers), its pointer blocks are valid, and
+projection identifiers (`GroundValueInitialWorld.allocationStateRelation_ids`,
+EndToEnd/Closing/CountedInitial.lean), its pointer blocks are valid, and
 the statics are placed at the signatures of a context that gives their names object types.
 
-The counts are a premise: the objects of the statics live in `const` globals, whose count words are
-not writable, and `CountsReady` asks every object of the source heap for a writable count word. So
-the run (`HeaderWarmShapedStaticInitialRuns`) is stated under `CountsReady` at that world, which
-holds when the table is empty (`GroundValueInitialWorld.countsReady_nil`).
+The run needs the counts (`CountsReady`) at the source state of the world: the objects of the
+statics live in `const` globals, whose count words are not writable, and `CountsReady` asks a
+writable count word of every counted object of the source heap. Every object of the world is
+uncounted, so the counts hold at every table (`GroundValueInitialWorld.countsReady`,
+EndToEnd/Closing/CountedInitial.lean). So the run from the world has no premise on the counts
+(`HeaderWarmShapedStaticInitialRuns`).
 
 * `GroundValueInitialWorld.persistent`, `GroundValueInitialWorld.persistent_values`: the heap value
   of the address of every static is persistent in the source state of the world.
-* `AllocationStateRelation.withIds`: the relation at other projection identifiers.
 * `HeaderWarmShapedStaticInitialRuns`, `HeaderContractWarmShapedCallRefines.staticInitialRuns`:
-  the run from the world of the initial memory with the objects of the statics, under the counts.
+  the run from the world of the initial memory with the objects of the statics.
 
 ## Scope
 
@@ -91,35 +93,12 @@ theorem GroundValueInitialWorld.persistent_values {program : CheckedProgram}
       ((GroundStatics.mk pointers address).values.value entry.1) :=
   world.persistent member
 
-/-- `AllocationStateRelation` at the projection identifiers `ids` holds at every projection
-identifiers `other`: the identifiers enter it only through the pointer type at which the object
-fields of the constructor blocks are read, and every pointer type is read as a 64-bit word. -/
-theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation.withIds
-    {ids : ProjectionHeaderClight.Identifiers}
-    {reserved : Block → Prop} {allocation : BlockAllocation}
-    {source : CertiLean.Runtime.State} {memory : Memory.State}
-    (relation : AllocationStateRelation ids reserved allocation source memory)
-    (other : ProjectionHeaderClight.Identifiers) :
-    AllocationStateRelation other reserved allocation source memory :=
-  { relation with
-    constructors := fun address object objectFields usizeFields scalarBytes lookup payload =>
-      have block := relation.constructors address object objectFields usizeFields scalarBytes
-        lookup payload
-      { layout :=
-          { validBlock := block.layout.validBlock
-            tagFits := block.layout.tagFits
-            tagRead := block.layout.tagRead
-            objectFieldRead := block.layout.objectFieldRead }
-        objectFieldsAllocated := block.objectFieldsAllocated
-        headerRead := block.headerRead } }
-
 /--
 The run of a shaped body that reads ground statics and no once cell, from the world of the initial
-memory with the objects of the statics, under the counts: `program` has an initial memory `memory`
-and, at some source addresses `address`, world `allocation` and objects `objects`, the world
-`GroundValueInitialWorld` holds, and when the source state `GroundStatics.initialSourceOf` of the
-world is `CountsReady` at headroom `0` in it, the body runs from that world, memory and source
-state with the pointer blocks of the table as the reserved set and the heap values of the
+memory with the objects of the statics: `program` has an initial memory `memory` and, at some
+source addresses `address`, world `allocation` and objects `objects`, the world
+`GroundValueInitialWorld` holds and the body runs from that world, memory and source state
+`GroundStatics.initialSourceOf` with the pointer blocks of the table as the reserved set and the heap values of the
 addresses as the stored values (`HeaderWarmShapedRunsFrom`).
 -/
 def HeaderWarmShapedStaticInitialRuns
@@ -133,12 +112,10 @@ def HeaderWarmShapedStaticInitialRuns
     ∃ address allocation objects,
       GroundValueInitialWorld program declarations pointers strings memory address allocation
         objects ∧
-      (CountsReady 0 allocation (GroundStatics.initialSourceOf allocation.sourceNext objects)
-          memory →
-        HeaderWarmShapedRunsFrom good program shapes pointers []
-          (GroundStatics.mk pointers address).values.value
-          ((GroundStatics.mk pointers address).PointerBlock program.input) allocation memory
-          (GroundStatics.initialSourceOf allocation.sourceNext objects) function declaration code)
+      HeaderWarmShapedRunsFrom good program shapes pointers []
+        (GroundStatics.mk pointers address).values.value
+        ((GroundStatics.mk pointers address).PointerBlock program.input) allocation memory
+        (GroundStatics.initialSourceOf allocation.sourceNext objects) function declaration code
 
 /-- **The warm claim of a shaped body with ground statics and no once cell, at the initial
 memory.** For the table `pointers` of the names `names` with the LP64 identifiers of their C names,
@@ -149,9 +126,10 @@ state at its own entry world (`start`, for instance `MpzGhost.withWord_mpzTied`)
 `HeaderContractWarmShapedCallRefines` with no once cell at every map of values give
 `HeaderWarmShapedStaticInitialRuns`: at the world of `Closing.Input.groundValueInitialWorld` the
 source state is related at the generated-main projection identifiers
-(`AllocationStateRelation.withIds`), its heap is below its frontier, the pointer blocks are valid,
+(`GroundValueInitialWorld.allocationStateRelation_ids`), its heap is below its frontier, the pointer blocks are valid,
 the statics are placed at the signatures of the context (`GroundStatics.placed_iff`,
-`StaticValues.Placed.placedAt`) and the empty table of cells is warm (`OnceStatics.warm_nil`). -/
+`StaticValues.Placed.placedAt`), the empty table of cells is warm (`OnceStatics.warm_nil`) and the
+counts hold (`GroundValueInitialWorld.countsReady`). -/
 theorem HeaderContractWarmShapedCallRefines.staticInitialRuns {input : Closing.Input}
     {good : BlockAllocation → CertiLean.Runtime.Heap → BlockAllocation →
       CertiLean.Runtime.State → Memory.State → Prop}
@@ -172,13 +150,13 @@ theorem HeaderContractWarmShapedCallRefines.staticInitialRuns {input : Closing.I
       declaration code := by
   obtain ⟨memory, initialized, address, allocation, heapObjects, world⟩ :=
     Closing.Input.groundValueInitialWorld table read checked
-  refine ⟨memory, initialized, address, allocation, heapObjects, world, fun counts => ?_⟩
+  refine ⟨memory, initialized, address, allocation, heapObjects, world, ?_⟩
   intro arguments entryState bodyState result typed shaped bound execution argumentValues caller
     callerLocals callerTemps continuation temporary related casted
   exact refines _ allocation _ arguments _ entryState bodyState result typed shaped
     world.2.2.2.2.1.sourceWellFormed.heapBelowNext bound execution _ allocation memory
     argumentValues caller callerLocals callerTemps continuation temporary
-    (world.2.2.2.2.1.withIds _) ⟨counts, start _ _ _⟩ world.2.1
+    (world.allocationStateRelation_ids _) ⟨GroundValueInitialWorld.countsReady world 0, start _ _ _⟩ world.2.1
     ⟨(GroundStatics.placed_iff.mp world.1).placedAt
       (Closing.Input.objects_of_groundTableCheck objects).2,
       OnceStatics.warm_nil _ _ _ _ _⟩ related casted

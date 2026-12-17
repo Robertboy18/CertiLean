@@ -35,7 +35,7 @@ def infBits : UInt32 := 0x7f800000
 def negInfBits : UInt32 := 0xff800000
 
 /-- `lean_float32_add` on `inf` and `-inf` returns the default NaN of CompCert on x86-64. -/
-theorem add_inf_negInf : Binary32.add infBits negInfBits = Binary32.defaultNaN := by decide
+theorem add_inf_negInf : FloatFormat.add infBits negInfBits = Binary32.defaultNaN := by decide
 
 /-- The bits of `Float32.ofBits infBits + Float32.ofBits negInfBits` are the canonical NaN. -/
 theorem toBits_add_inf_negInf :
@@ -43,13 +43,13 @@ theorem toBits_add_inf_negInf :
 
 /-- So the bits differ: `Float32.toBits` does not encode the results of `lean_float32_add`. -/
 theorem add_bits_ne :
-    Binary32.add infBits negInfBits ≠
+    FloatFormat.add infBits negInfBits ≠
       (Float32.ofBits infBits + Float32.ofBits negInfBits).toBits := by
   rw [add_inf_negInf, toBits_add_inf_negInf]; decide
 
 /-- The floats agree (`Binary32.ofBits_add`). -/
 theorem add_floats_eq :
-    Float32.ofBits (Binary32.add infBits negInfBits) =
+    Float32.ofBits (FloatFormat.add infBits negInfBits) =
       Float32.ofBits infBits + Float32.ofBits negInfBits :=
   Binary32.ofBits_add infBits negInfBits
 

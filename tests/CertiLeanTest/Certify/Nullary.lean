@@ -12,7 +12,7 @@ The module imports only `Init`. The Lean 4.35 compiler emits a constructor with 
 (`Runtime.ConstructorAllocation`). `noWord` returns `none`, `unitOf` the unit, `noWords` the empty
 list, `natLE` an `LE` structure whose only field is a proposition, and `dotOf` the first constructor
 of `Shape`: each is a `let` of a constructor with no runtime field and the index `0`, which
-`CalleeBodyReady.scalarConstructor` covers, so each is certified. The result types of `unitOf`,
+`CalleeBodyReadyWith.scalarConstructor` covers, so each is certified. The result types of `unitOf`,
 `tokenOf` (a structure without fields), `unitDefault` (`Inhabited Unit`) and the constant
 `unitConst` have one value, and their `total` returns `lean_box(0)`, the tagged `0` of
 `Source.Claim.MemRep.nat` (level 3 in every runtime interface,
@@ -30,7 +30,7 @@ constructor of `Shape`, whose C code is `lean_box(2)`; `stepDone` returns the th
 `Std.PlausibleIterStep.done`, both `lean_box(2)`; `rawDefault` returns the empty `Raw`, a structure
 around the second constructor of `Tree`, the shape of `Std.DTreeMap.Raw.instInhabited`, whose C code
 is `lean_box(1)`. Each is a `let` of a constructor with no runtime field at an index above `0`,
-which `CalleeBodyReady.scalarConstructor` covers at every index below `2 ^ 31`, so each is
+which `CalleeBodyReadyWith.scalarConstructor` covers at every index below `2 ^ 31`, so each is
 certified.
 -/
 

@@ -24,8 +24,7 @@ The remaining sections give reusable internal callee executions, the neutral res
 interface for external functions, the three memory points of a Clight1
 internal call (caller, body, after cleanup) with executions of unary returns and of
 call-return helpers at every argument list (`CallReturnExecution.steps`, with the unary and
-binary helpers as instances), and the resolution of internal functions from an assembled
-program.
+binary helpers as instances).
 -/
 
 /-!
@@ -155,20 +154,6 @@ structure ProgramGlobalEnvironment
     GlobalFundefResolution model locals memory identifier function
 
 /--
-A concrete global block together with the two CompCert lookup equations
-obtained from one internal program definition.
--/
-structure InternalDefinitionResolution
-    (model : ClightSemantics.Model)
-    (identifier : Clight.Ident)
-    (function : Clight.Function) : Type where
-  block : model.Block
-  symbol :
-    model.findSymbol identifier = some block
-  functionPointer :
-    model.findFunctionPointer block = some (.internal function)
-
-/--
 The exact CompCert symbol and function-pointer equations obtained from any
 function definition in the assembled program, including an external
 declaration.
@@ -182,6 +167,17 @@ structure FunctionDefinitionResolution
     model.findSymbol identifier = some block
   functionPointer :
     model.findFunctionPointer block = some function
+
+/--
+A concrete global block together with the two CompCert lookup equations
+obtained from one internal program definition: the function-definition
+resolution of the internal fundef.
+-/
+abbrev InternalDefinitionResolution
+    (model : ClightSemantics.Model)
+    (identifier : Clight.Ident)
+    (function : Clight.Function) : Type :=
+  FunctionDefinitionResolution model identifier (.internal function)
 
 /--
 The exact CompCert symbol and variable-information equations obtained from a
@@ -357,14 +353,9 @@ def ProgramGlobalEnvironmentLaws.internalDefinitionResolution
     (member :
       (identifier, .function (.internal function)) ∈
         program.definitions) :
-    InternalDefinitionResolution model identifier function := by
-  let resolution :=
-    laws.functionDefinitionResolution definitionNamesNodup
-      identifier (.internal function) member
-  exact
-    { block := resolution.block
-      symbol := resolution.symbol
-      functionPointer := resolution.functionPointer }
+    InternalDefinitionResolution model identifier function :=
+  laws.functionDefinitionResolution definitionNamesNodup
+    identifier (.internal function) member
 
 end CertiLean.EmitC.LeanObjectTagClight
 
@@ -616,17 +607,12 @@ def ResolvedVoidCallResources.ofGlobalTarget
       locals temps initialMemory finalMemory
       (.variable identifier
         (.function argumentTypes resultType convention))
-      arguments argumentTypes resultType convention where
-  calledFunction := target.calledFunction
-  functionValue := target.functionValue
-  argumentValues := argumentValues
-  calleeTraces := calleeTraces
-  classify := target.classify
-  evaluateFunction := target.evaluateFunction
-  evaluateArguments := evaluateArguments
-  findFunction := target.findFunction
-  functionType := target.functionType
-  executeCallee := executeCallee
+      arguments argumentTypes resultType convention :=
+  { target with
+    argumentValues := argumentValues
+    calleeTraces := calleeTraces
+    evaluateArguments := evaluateArguments
+    executeCallee := executeCallee }
 
 theorem ResolvedVoidCallResources.steps
     {model : ClightSemantics.Model}
@@ -785,25 +771,20 @@ def ResolvedCallAssignmentResources.ofGlobalTarget
       result
       (.variable identifier
         (.function argumentTypes resultType convention))
-      arguments argumentTypes resultType convention left where
-  calledFunction := target.calledFunction
-  functionValue := target.functionValue
-  resultValue := resultValue
-  convertedValue := convertedValue
-  argumentValues := argumentValues
-  calleeTraces := calleeTraces
-  block := block
-  offset := offset
-  bitfield := bitfield
-  classify := target.classify
-  evaluateFunction := target.evaluateFunction
-  evaluateArguments := evaluateArguments
-  findFunction := target.findFunction
-  functionType := target.functionType
-  executeCallee := executeCallee
-  evaluateLeft := evaluateLeft
-  castResult := castResult
-  assignResult := assignResult
+      arguments argumentTypes resultType convention left :=
+  { target with
+    resultValue := resultValue
+    convertedValue := convertedValue
+    argumentValues := argumentValues
+    calleeTraces := calleeTraces
+    block := block
+    offset := offset
+    bitfield := bitfield
+    evaluateArguments := evaluateArguments
+    executeCallee := executeCallee
+    evaluateLeft := evaluateLeft
+    castResult := castResult
+    assignResult := assignResult }
 
 theorem ResolvedCallAssignmentResources.steps
     {model : ClightSemantics.Model}
@@ -886,40 +867,16 @@ structure ResolvedSequentialCallAssignmentResources
       secondFunction secondArguments secondArgumentTypes secondResultType
       secondConvention left
 
-def ResolvedSequentialCallAssignmentResources.traces
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {caller : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {temps : ClightSemantics.TempEnvironment model}
-    {initialMemory firstMemory secondCallMemory finalMemory : model.Memory}
-    {firstResult : Clight.Ident}
-    {firstFunction : Clight.Expr}
-    {firstArguments : List Clight.Expr}
-    {firstArgumentTypes : List Clight.CType}
-    {firstResultType : Clight.CType}
-    {firstConvention : Clight.CallingConvention}
-    {secondResult : Clight.Ident}
-    {secondFunction : Clight.Expr}
-    {secondArguments : List Clight.Expr}
-    {secondArgumentTypes : List Clight.CType}
-    {secondResultType : Clight.CType}
-    {secondConvention : Clight.CallingConvention}
-    {left : Clight.Expr}
-    (resources :
-      ResolvedSequentialCallAssignmentResources model functionEntry caller
-        continuation locals temps initialMemory firstMemory secondCallMemory
-        finalMemory firstResult firstFunction firstArguments
-        firstArgumentTypes firstResultType firstConvention secondResult
-        secondFunction secondArguments secondArgumentTypes secondResultType
-        secondConvention left) :
+/-- The traces of a left-associated pair of non-void calls followed by one more statement: two empty traces, three empty
+traces and `firstCalleeTraces` for the first call, two empty traces, `secondCalleeTraces` for the second call, then two
+empty traces. A generated l-value assignment of the second result and a return of it both step through it. -/
+def sequentialCallTraces
+    (model : ClightSemantics.Model)
+    (firstCalleeTraces secondCalleeTraces : List model.Trace) :
     List model.Trace :=
   [model.emptyTrace, model.emptyTrace] ++
-    ([model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
-      resources.first.calleeTraces) ++
-    [model.emptyTrace, model.emptyTrace] ++
-      resources.second.calleeTraces ++
+    ([model.emptyTrace, model.emptyTrace, model.emptyTrace] ++ firstCalleeTraces) ++
+    [model.emptyTrace, model.emptyTrace] ++ secondCalleeTraces ++
     [model.emptyTrace, model.emptyTrace]
 
 theorem ResolvedSequentialCallAssignmentResources.steps
@@ -958,7 +915,7 @@ theorem ResolvedSequentialCallAssignmentResources.steps
           .assign left (.tempVariable secondResult secondResultType)
         ])
         continuation locals temps initialMemory)
-      resources.traces
+      (sequentialCallTraces model resources.first.calleeTraces resources.second.calleeTraces)
       (.executing caller .skip continuation locals
         ((temps.set firstResult resources.first.resultValue).set
           secondResult resources.second.resultValue)
@@ -977,10 +934,35 @@ open CertiLean.CompCert.V318
 
 
 /--
-One complete execution of an internal Clight callee, reusable for every
-generated caller function and continuation.
+One complete execution of an internal Clight callee entered with the argument list `arguments`,
+reusable for every generated caller function and continuation.
 -/
-structure InternalCalleeExecution
+structure CalleeExecution
+    (model : ClightSemantics.Model)
+    (functionEntry : ClightSemantics.FunctionEntry model)
+    (function : Clight.Function)
+    (arguments : List model.Value)
+    (resultValue : model.Value)
+    (result : Clight.Ident)
+    (callerLocals : ClightSemantics.LocalEnvironment model)
+    (callerTemps : ClightSemantics.TempEnvironment model)
+    (initialMemory finalMemory : model.Memory) : Type where
+  traces : List model.Trace
+  execute :
+    ∀ (caller : Clight.Function)
+      (continuation : ClightSemantics.Continuation model),
+      ClightSemantics.Steps model functionEntry
+        (.calling (.internal function) arguments
+          (.call (some result) caller callerLocals callerTemps
+            continuation)
+          initialMemory)
+        traces
+        (.executing caller .skip continuation callerLocals
+          (callerTemps.set result resultValue) finalMemory)
+
+/-- One complete execution of an internal Clight callee of the one argument `targetValue`: the
+`CalleeExecution` at the argument list `[targetValue]`. -/
+abbrev InternalCalleeExecution
     (model : ClightSemantics.Model)
     (functionEntry : ClightSemantics.FunctionEntry model)
     (headerFunction : Clight.Function)
@@ -988,19 +970,9 @@ structure InternalCalleeExecution
     (result : Clight.Ident)
     (targetLocals : ClightSemantics.LocalEnvironment model)
     (targetTemps : ClightSemantics.TempEnvironment model)
-    (targetMemory resultMemory : model.Memory) : Type where
-  traces : List model.Trace
-  execute :
-    ∀ (caller : Clight.Function)
-      (continuation : ClightSemantics.Continuation model),
-      ClightSemantics.Steps model functionEntry
-        (.calling (.internal headerFunction) [targetValue]
-          (.call (some result) caller targetLocals targetTemps
-            continuation)
-          targetMemory)
-        traces
-        (.executing caller .skip continuation targetLocals
-          (targetTemps.set result resultValue) resultMemory)
+    (targetMemory resultMemory : model.Memory) : Type :=
+  CalleeExecution model functionEntry headerFunction [targetValue] resultValue result
+    targetLocals targetTemps targetMemory resultMemory
 
 universe u
 
@@ -1018,8 +990,10 @@ namespace CertiLean.EmitC.ExternalFunctionExecution
 
 open CertiLean.CompCert.V318
 
-/-- One global external-function resolution at a fixed memory state. -/
-structure Resolution
+/-- One global external-function resolution at a fixed memory state: the global function-definition
+resolution of the external fundef `.external external argumentTypes resultType convention`, whose type
+is `.function argumentTypes resultType convention`. -/
+abbrev Resolution
     (model : ClightSemantics.Model)
     (locals : ClightSemantics.LocalEnvironment model)
     (memory : model.Memory)
@@ -1027,20 +1001,9 @@ structure Resolution
     (argumentTypes : List Clight.CType)
     (resultType : Clight.CType)
     (convention : Clight.CallingConvention)
-    (external : Clight.ExternalFunction) : Type where
-  block : model.Block
-  value : model.Value
-  localAbsent :
-    locals identifier = none
-  symbol :
-    model.findSymbol identifier = some block
-  dereference :
-    model.dereference
-      (.function argumentTypes resultType convention)
-      memory block model.zeroOffset model.fullBitfield value
-  findFunction :
-    model.findFunction value =
-      some (.external external argumentTypes resultType convention)
+    (external : Clight.ExternalFunction) : Type :=
+  LeanObjectTagClight.GlobalFundefResolution model locals memory identifier
+    (.external external argumentTypes resultType convention)
 
 theorem Resolution.evaluation
     {model : ClightSemantics.Model}
@@ -1059,9 +1022,7 @@ theorem Resolution.evaluation
       (.variable identifier
         (.function argumentTypes resultType convention))
       resolution.value :=
-  .lvalue
-    (.global resolution.localAbsent resolution.symbol)
-    resolution.dereference
+  LeanObjectTagClight.GlobalFundefResolution.evaluation resolution temps
 
 end CertiLean.EmitC.ExternalFunctionExecution
 
@@ -1084,9 +1045,6 @@ source-stage runtime-header functions.
 namespace CertiLean.EmitC.Clight1.InternalExecution
 
 open CertiLean.CompCert.V318
-
-abbrev InternalFunctionResolution :=
-  InternalFunctionExecution.Resolution
 
 /-- A parameter or source local read from its exact Clight1 memory block. -/
 structure LocalRead
@@ -1325,33 +1283,21 @@ theorem CallReturnExecution.steps (continuation : ClightSemantics.Continuation m
     execution.executeCallee, execution.returnEvaluation,
     execution.returnCast, execution.freeLocals]
 
-/-- Package a source-stage call-return helper of one argument `outerArgument` independently of
-its caller. -/
-def CallReturnExecution.callee {outerArgument : model.Value}
-    (execution :
-      CallReturnExecution model functionEntry function calleeFunction
-        [outerArgument] callArgumentValues calleeResult resultValue
-        resultTemporary functionExpression argumentExpressions argumentTypes
-        calleeResultType returnExpression initialMemory bodyMemory
-        callMemory finalMemory)
-    (body :
-      function.body =
-        .sequence
-          (.call (some resultTemporary) functionExpression argumentExpressions)
-          (.return (some returnExpression)))
-    (result : Clight.Ident) (callerLocals : ClightSemantics.LocalEnvironment model)
-    (callerTemps : ClightSemantics.TempEnvironment model) :
-    RuntimeRefinement.InternalCalleeExecution model functionEntry function
-      outerArgument resultValue result callerLocals callerTemps initialMemory
-      finalMemory where
+include body in
+/-- Package a source-stage call-return helper entered with the argument list `arguments`
+independently of its caller. -/
+def CallReturnExecution.callee :
+    RuntimeRefinement.CalleeExecution model functionEntry function arguments resultValue result
+      callerLocals callerTemps initialMemory finalMemory where
   traces := execution.traces
   execute := fun caller continuation =>
     execution.steps body caller result callerLocals callerTemps continuation
 
 end CallReturn
 
-/-- One complete execution of a two-argument internal Clight1 function. -/
-structure BinaryInternalCalleeExecution
+/-- One complete execution of a two-argument internal Clight1 function: the
+`RuntimeRefinement.CalleeExecution` at the argument list `[firstValue, secondValue]`. -/
+abbrev BinaryInternalCalleeExecution
     (model : ClightSemantics.Model)
     (functionEntry : ClightSemantics.FunctionEntry model)
     (function : Clight.Function)
@@ -1359,19 +1305,9 @@ structure BinaryInternalCalleeExecution
     (result : Clight.Ident)
     (callerLocals : ClightSemantics.LocalEnvironment model)
     (callerTemps : ClightSemantics.TempEnvironment model)
-    (initialMemory finalMemory : model.Memory) : Type where
-  traces : List model.Trace
-  execute :
-    ∀ (caller : Clight.Function)
-      (continuation : ClightSemantics.Continuation model),
-      ClightSemantics.Steps model functionEntry
-        (.calling (.internal function) [firstValue, secondValue]
-          (.call (some result) caller callerLocals callerTemps
-            continuation)
-          initialMemory)
-        traces
-        (.executing caller .skip continuation callerLocals
-          (callerTemps.set result resultValue) finalMemory)
+    (initialMemory finalMemory : model.Memory) : Type :=
+  RuntimeRefinement.CalleeExecution model functionEntry function [firstValue, secondValue]
+    resultValue result callerLocals callerTemps initialMemory finalMemory
 
 /--
 A source-stage binary function that calls one internal function, stores its
@@ -1397,89 +1333,4 @@ abbrev BinaryCallReturnExecution
     resultTemporary functionExpression argumentExpressions argumentTypes calleeResultType
     returnExpression initialMemory bodyMemory callMemory finalMemory
 
-section BinaryCallReturn
-
-/-! The callee of one `BinaryCallReturnExecution`, from `CallReturnExecution.traces` and
-`CallReturnExecution.steps`. -/
-
-variable
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {function calleeFunction : Clight.Function}
-    {firstArgument secondArgument : model.Value}
-    {callArgumentValues : List model.Value}
-    {calleeResult resultValue : model.Value}
-    {resultTemporary : Clight.Ident}
-    {functionExpression : Clight.Expr}
-    {argumentExpressions : List Clight.Expr}
-    {argumentTypes : List Clight.CType}
-    {calleeResultType : Clight.CType}
-    {returnExpression : Clight.Expr}
-    {initialMemory bodyMemory callMemory finalMemory : model.Memory}
-    (execution :
-      BinaryCallReturnExecution model functionEntry function calleeFunction
-        firstArgument secondArgument callArgumentValues calleeResult
-        resultValue resultTemporary functionExpression argumentExpressions
-        argumentTypes calleeResultType returnExpression initialMemory
-        bodyMemory callMemory finalMemory)
-
-variable
-    (body :
-      function.body =
-        .sequence
-          (.call (some resultTemporary) functionExpression argumentExpressions)
-          (.return (some returnExpression)))
-    (caller : Clight.Function) (result : Clight.Ident)
-    (callerLocals : ClightSemantics.LocalEnvironment model)
-    (callerTemps : ClightSemantics.TempEnvironment model)
-
-include body in
-/-- Package a binary source-stage helper independently of its caller. -/
-def BinaryCallReturnExecution.callee :
-    BinaryInternalCalleeExecution model functionEntry function
-      firstArgument secondArgument resultValue result callerLocals
-      callerTemps initialMemory finalMemory where
-  traces := execution.traces
-  execute := fun caller continuation =>
-    execution.steps body caller result callerLocals callerTemps continuation
-
-end BinaryCallReturn
-
 end CertiLean.EmitC.Clight1.InternalExecution
-
-/-!
-### Assembled-program resolution of internal functions
-
-This module connects the shared assembled CompCert global-environment
-certificate to the neutral internal-function execution interface. Runtime
-domains only need to provide membership of their exact function definition in
-the assembled program.
--/
-
-namespace CertiLean.EmitC.InternalFunctionProgram
-
-open CertiLean.CompCert.V318
-
-/-- Resolve any certified assembled internal function. -/
-def resolveInternal
-    {model : ClightSemantics.Model}
-    {program : Clight.ProgramInput}
-    {memory : model.Memory}
-    (environment :
-      LeanObjectTagClight.ProgramGlobalEnvironment model program memory)
-    {identifier : Clight.Ident}
-    {type : Clight.CType}
-    {function : Clight.Function}
-    (functionType :
-      ClightSemantics.functionType function = type)
-    (member :
-      (identifier, .function (.internal function)) ∈
-        program.definitions)
-    (locals : ClightSemantics.LocalEnvironment model)
-    (localAbsent : locals identifier = none) :
-    InternalFunctionExecution.Resolution model locals memory identifier
-      type function :=
-  environment.resolveInternal locals identifier type function
-    localAbsent functionType member
-
-end CertiLean.EmitC.InternalFunctionProgram

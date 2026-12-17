@@ -55,7 +55,8 @@ open CertiLean.Tactic.Header.NatDivision
 open CertiLean.Tactic.Header.NatArithBig (CallReturnsNat)
 open CertiLean.Tactic.Header.NatRemainder (CallRetainsNat natRemainder_callRetains
   retained_relation natRemainder_retainsApply retained_callRunAt natMod_clightCallRunAt
-  countReady_of_preserved MpzCounted MpzCounted.retainedReads MpzCounted.retainedKeeps)
+  countReady_of_preserved countReady_of_agreesAt countReady_of_incrementMemory MpzCounted
+  MpzCounted.retainedReads MpzCounted.retainedKeeps)
 open CertiLeanTest.Header.ArraySize (single single_heap singleWorld)
 open CertiLean.EmitC.NatArithClight (Division)
 open CertiLeanTest.Header.NatSubSmall (headerIds ids boxIds natSubId)
@@ -230,7 +231,7 @@ theorem natMod_retains (base : Interface) (start : Memory.State) :
       ⟨Contract.NatArith.family.ofExtent_admits later, ?_, start.nextBlock, 1, rfl,
         ((preservation.agrees _ countedValid).load _ _).symm.trans
           (DecRef.CountAt.of_store (offset := Offset.zero) stored),
-        ((preservation.agrees _ countedValid).validAccess .int32 0 .writable).symm.trans
+        fun _ => ((preservation.agrees _ countedValid).validAccess .int32 0 .writable).symm.trans
           ((Memory.State.validAccess_store stored _ _ _ _).trans writable)⟩⟩
   simp only [MpzGhost.natOf, ite_true]
   rw [MpzGhost.ofExtent_preserved preservation countedValid, MpzGhost.ofExtent_store stored,
@@ -351,7 +352,7 @@ theorem retained_callRunAt_holds (base : Interface)
   refine ⟨good, _, _, counted, mpzRelation projectionIds countedValid,
     ⟨rfl, countedValid, ?_, start.nextBlock, 1, rfl,
       DecRef.CountAt.of_store (offset := Offset.zero) stored,
-      (Memory.State.validAccess_store stored _ _ _ _).trans writable⟩,
+      fun _ => (Memory.State.validAccess_store stored _ _ _ _).trans writable⟩,
     retained_callRunAt (a := 2 ^ 63) retains ?_ ?_ step trivial⟩
   · rw [MpzGhost.ofExtent_store stored, MpzGhost.ofExtent_allocate]
   · intro reserved allocation memory laterMemory _ holds preserved
@@ -373,24 +374,15 @@ theorem retained_callRunAt_holds (base : Interface)
     obtain ⟨-, ⟨_, same, increment⟩, mpzSame⟩ := retained
     cases same
     have bodyValid : bodyMemory.validBlock start.nextBlock := body.validBlock blockValid
-    obtain ⟨_, rc, same, count, countWritable⟩ := ready
-    cases same
-    have bodyWritable :=
-      ((body.agrees _ blockValid).validAccess .int32 0 .writable).symm.trans countWritable
+    have bodyReady := countReady_of_agreesAt (body.agrees _ blockValid) ready
     refine ⟨(images 0 zero).trans embed, ?_, ?_, ?_⟩
     · unfold Memory.State.validBlock at bodyValid ⊢
       rw [frontier, increment.nextBlock_eq]
       exact bodyValid
     · rw [MpzGhost.ofExtent_framed.agrees (agrees _ blockValid), mpzSame,
         MpzGhost.ofExtent_preserved body blockValid, mpz]
-    · obtain ⟨counted, bodyCount, stored | ⟨_, rfl⟩⟩ := increment
-      · exact ⟨_, _, rfl,
-          ((agrees _ blockValid).load _ _).symm.trans
-            (DecRef.CountAt.of_store (offset := Offset.zero) stored),
-          ((agrees _ blockValid).validAccess .int32 0 .writable).symm.trans
-            ((Memory.State.validAccess_store stored _ _ _ _).trans bodyWritable)⟩
-      · exact ⟨_, _, rfl, ((agrees _ blockValid).load _ _).symm.trans bodyCount,
-          ((agrees _ blockValid).validAccess .int32 0 .writable).symm.trans bodyWritable⟩
+    · exact countReady_of_agreesAt (agrees _ blockValid)
+        (countReady_of_incrementMemory increment bodyReady)
 
 /-- **The satisfiability instance of `natMod_clightCallRunAt`.** At `testRuntime base`, for every
 projection naming, at the invariant `good` of `retained_callRunAt_holds` (address 0 maps to a valid
@@ -455,7 +447,7 @@ theorem natMod_clightCallRunAt_holds (base : Interface)
   refine ⟨good, _, _, counted, mpzRelation projectionIds countedValid,
     ⟨rfl, countedValid, ?_, start.nextBlock, 1, rfl,
       DecRef.CountAt.of_store (offset := Offset.zero) stored,
-      (Memory.State.validAccess_store stored _ _ _ _).trans writable⟩,
+      fun _ => (Memory.State.validAccess_store stored _ _ _ _).trans writable⟩,
     natMod_clightCallRunAt
       (fun _ _ _ _ memory built reads =>
         natDivision_callReturn .mod (program := divisionProgram .mod)
@@ -516,24 +508,15 @@ theorem natMod_clightCallRunAt_holds (base : Interface)
     obtain ⟨-, ⟨_, same, increment⟩, mpzSame⟩ := retained
     cases same
     have bodyValid : bodyMemory.validBlock start.nextBlock := body.validBlock blockValid
-    obtain ⟨_, rc, same, count, countWritable⟩ := counts
-    cases same
-    have bodyWritable :=
-      ((body.agrees _ blockValid).validAccess .int32 0 .writable).symm.trans countWritable
+    have bodyReady := countReady_of_agreesAt (body.agrees _ blockValid) counts
     refine ⟨(images 0 zero).trans embed, ?_, ?_, ?_⟩
     · unfold Memory.State.validBlock at bodyValid ⊢
       rw [frontier, increment.nextBlock_eq]
       exact bodyValid
     · rw [MpzGhost.ofExtent_framed.agrees (agrees _ blockValid), mpzSame,
         MpzGhost.ofExtent_preserved body blockValid, mpz]
-    · obtain ⟨counted, bodyCount, stored | ⟨_, rfl⟩⟩ := increment
-      · exact ⟨_, _, rfl,
-          ((agrees _ blockValid).load _ _).symm.trans
-            (DecRef.CountAt.of_store (offset := Offset.zero) stored),
-          ((agrees _ blockValid).validAccess .int32 0 .writable).symm.trans
-            ((Memory.State.validAccess_store stored _ _ _ _).trans bodyWritable)⟩
-      · exact ⟨_, _, rfl, ((agrees _ blockValid).load _ _).symm.trans bodyCount,
-          ((agrees _ blockValid).validAccess .int32 0 .writable).symm.trans bodyWritable⟩
+    · exact countReady_of_agreesAt (agrees _ blockValid)
+        (countReady_of_incrementMemory increment bodyReady)
 
 /-- **The satisfiability instance of `MpzCounted`.** For every projection naming, at the source
 state of one MPZ object and the memory after the store of the count `1` into its block, in the
@@ -588,7 +571,7 @@ theorem mpzCounted_holds (projectionIds : ProjectionHeaderClight.Identifiers)
       · next isZero =>
           subst isZero
           exact ⟨start.nextBlock, 1, rfl, DecRef.CountAt.of_store (offset := Offset.zero) stored,
-            (Memory.State.validAccess_store stored _ _ _ _).trans writable⟩
+            fun _ => (Memory.State.validAccess_store stored _ _ _ _).trans writable⟩
       · cases found
   have large : CertiLean.Source.Model.NatRep mpzState (2 ^ 63) (.heap 0) :=
     .inr ⟨Nat.le_refl _, 0, _, rfl, by rw [single_heap]; rfl, rfl⟩

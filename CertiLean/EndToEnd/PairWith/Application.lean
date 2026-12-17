@@ -108,19 +108,14 @@ theorem pairLowered_functionType :
       ClosureApplicationRuntimeLayer.calleeFunctionType 2 := by
   kernel_rfl
 
-/-- The definitions of `checked` have pairwise distinct names. -/
-private theorem checked_definitionNamesNodup :
-    (checked.input.definitions.map Prod.fst).Nodup := by
-  rw [checked_input]
-  exact programCertificate.definitionNamesNodup
-
 /-- `pairIdentifier` has a global block in the Clight model of `checked` over every runtime. -/
 theorem pair_symbol (runtime : Runtime.Interface) :
     ∃ functionBlock,
       (clightModel checked runtime).findSymbol pairIdentifier = some functionBlock := by
   obtain ⟨functionBlock, symbol, _⟩ :=
     Global.ofDefinitions_member_resolution checked.input.publicNames checked.input.definitions
-      checked_definitionNamesNodup pairIdentifier _ pairFunction_mem
+      (by rw [checked_input]; exact programCertificate.definitionNamesNodup) pairIdentifier _
+      pairFunction_mem
   exact ⟨functionBlock, symbol⟩
 
 /--
@@ -133,7 +128,8 @@ theorem pair_findFunction {runtime : Runtime.Interface} {functionBlock : Block}
       some (.internal pairLowered.function) := by
   obtain ⟨resolvedBlock, resolvedSymbol, definition⟩ :=
     Global.ofDefinitions_member_resolution checked.input.publicNames checked.input.definitions
-      checked_definitionNamesNodup pairIdentifier _ pairFunction_mem
+      (by rw [checked_input]; exact programCertificate.definitionNamesNodup) pairIdentifier _
+      pairFunction_mem
   have block_eq : resolvedBlock = functionBlock :=
     Option.some.inj (resolvedSymbol.symm.trans symbol)
   subst block_eq

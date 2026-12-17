@@ -8,20 +8,12 @@ import CertiLean.EndToEnd.ParameterEntry
 import CertiLean.Simulation.Concrete.SelfTail.Entry
 
 /-!
-# The entry of a generated callee with scalar parameters, from the parameter check
+# The entry of a generated callee with scalar parameters
 
-A `GeneratedCallee` takes the lexical origins of its parameters as data, and its lowered C
-parameters are read off them (`ParameterVariableData.clightParameters`). The origin of
-a parameter is determined by the emitter context and the lowering state: its C name and type are
-those of the parameter's local emission, and its binding is the one the lowering finds under that
-name. So origins of parameters checked by `ParameterReady` read off the checked C parameters,
-whichever origins they are (`clightParameters_eq_of_ready`).
+The parameter fields of a `GeneratedCallee` come from one check on the recorded data,
+`Closing.calleeParametersCheck`; this module gives the facts about scalar arguments of parameters
+checked by `ParameterReady`.
 
-* `parameterOrigins` chooses origins from a passing check `parametersReady`, and
-  `clightParameters_parameterOrigins` gives their C parameters; `localType_of_parametersReady`
-  gives the emitter types of the parameters. With `byValueType_of_parametersReady` and
-  `sourceIdentifiersAgree_of_check` they give the parameter fields of a `GeneratedCallee` from
-  two checks on the recorded data.
 * For scalar arguments of the parameter types, `argumentsCasted_of_parametersReady` fixes their
   Clight values by the casts to the checked C parameter types, `parametersTyped_of_scalars` types
   them, and `argumentsRelation_scalars` relates them to their Clight values in every world.
@@ -41,74 +33,6 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
-
-/-- Origins of parameters checked by `ParameterReady` against C parameters read off those C
-parameters. -/
-theorem clightParameters_eq_of_ready {directContext : Direct.Context}
-    {loweringState : ToClight.State} :
-    ∀ {parameters : List (Param .impure)} {targets : List (Clight.Ident × Clight.CType)},
-      List.Forall₂ (ParameterReady directContext loweringState.locals) parameters targets →
-      ∀ origins :
-        ParameterVariableData
-          (LocalBindingOrigin directContext LP64ClightContext.context loweringState)
-          parameters,
-        origins.clightParameters = targets
-  | [], [], .nil, .nil => rfl
-  | _ :: _, _ :: _, .cons head tail, .cons origin rest => by
-      obtain ⟨row, name, binding, _, _, emitted, lookup, identifier_eq, bindingType, _,
-        targetType⟩ := head
-      have name_eq : origin.sourceName = name := by
-        have emission := origin.localEmission
-        rw [emitted] at emission
-        injection emission with emission
-        injection emission with same
-        exact same.symm
-      have binding_eq : origin.binding = binding := by
-        have found := origin.bindingLookup
-        rw [name_eq, lookup] at found
-        injection found with same
-        exact same.symm
-      simp only [ParameterVariableData.clightParameters,
-        clightParameters_eq_of_ready tail rest, binding_eq, identifier_eq, bindingType,
-        ← targetType]
-
-/-- Origins of the parameters checked by `parametersReady`, chosen; every choice has the checked
-C parameters (`clightParameters_parameterOrigins`). -/
-noncomputable def parameterOrigins {directContext : Direct.Context}
-    {loweringState : ToClight.State} {parameters : List (Param .impure)}
-    {targets : List (Clight.Ident × Clight.CType)}
-    (checked : parametersReady directContext loweringState.locals parameters targets = true) :
-    ParameterVariableData
-      (LocalBindingOrigin directContext LP64ClightContext.context loweringState)
-      parameters :=
-  Classical.choice (entryOrigins (of_parametersReady checked))
-
-/-- The C parameters of `parameterOrigins` are the checked C parameters. -/
-theorem clightParameters_parameterOrigins {directContext : Direct.Context}
-    {loweringState : ToClight.State} {parameters : List (Param .impure)}
-    {targets : List (Clight.Ident × Clight.CType)}
-    (checked : parametersReady directContext loweringState.locals parameters targets = true) :
-    (parameterOrigins checked).clightParameters = targets :=
-  clightParameters_eq_of_ready (of_parametersReady checked) _
-
-/-- The emitter context gives each parameter checked by `parametersReady` its type. -/
-theorem localType_of_parametersReady {directContext : Direct.Context}
-    {locals : List ToClight.LocalBinding} {parameters : List (Param .impure)}
-    {targets : List (Clight.Ident × Clight.CType)}
-    (checked : parametersReady directContext locals parameters targets = true) :
-    ∀ parameter ∈ parameters, directContext.localType parameter.fvarId = some parameter.type :=
-  go (of_parametersReady checked)
-where
-  /-- `localType_of_parametersReady` from the `ParameterReady` facts. -/
-  go : ∀ {parameters : List (Param .impure)} {targets : List (Clight.Ident × Clight.CType)},
-      List.Forall₂ (ParameterReady directContext locals) parameters targets →
-      ∀ parameter ∈ parameters, directContext.localType parameter.fvarId = some parameter.type
-    | [], [], .nil, _, member => by simp at member
-    | _ :: _, _ :: _, .cons head tail, parameter, member => by
-        rcases List.mem_cons.mp member with rfl | member
-        · obtain ⟨_, _, _, parameterType, localType, _⟩ := head
-          rw [localType, parameterType]
-        · exact go tail parameter member
 
 /-! ## Scalar arguments -/
 

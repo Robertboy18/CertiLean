@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EndToEnd.EmptyByte
 import CertiLean.EndToEnd.FlipLoop.Execution
-import CertiLean.EndToEnd.JoinLit.Execution
+import CertiLeanTest.EndToEnd.JoinLit.Execution
 import CertiLean.EndToEnd.KeepOpt
 
 /-!
@@ -107,7 +107,8 @@ info: CertiLean.EndToEnd.FlipLoop.parametersChecked :
 #check identifiersChecked
 
 /--
-info: CertiLean.EndToEnd.FlipLoop.joinPoints : EmitC.Direct.emitJoinPoints directContext code = Except.ok []
+info: CertiLean.EndToEnd.FlipLoop.joinPoints :
+  EmitC.Direct.emitJoinPoints directContext (LoopParameters.loopCode trueArm) = Except.ok []
 -/
 #guard_msgs in
 #check joinPoints
@@ -219,6 +220,8 @@ error: certilean_certificate: unknown kind emitted_eq; the kinds are [emit_eq,
  parameterLookup,
  parameterTypeTranslation,
  lowered_variables,
+ lowered_parameters,
+ params_eq,
  directContext_target,
  selfCallsReady,
  globalsCovered,
@@ -251,6 +254,7 @@ error: certilean_certificate: unknown kind emitted_eq; the kinds are [emit_eq,
  body,
  bodyLowering,
  placement,
+ functionNames,
  programEnvironment,
  closedPrimitives,
  entryState,

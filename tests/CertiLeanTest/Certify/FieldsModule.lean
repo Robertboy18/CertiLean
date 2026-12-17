@@ -73,6 +73,29 @@ example : ∃ sets, HeaderDeepSetsModuleCallRefines secondZeroLeast.certified.pr
     secondZeroLeast.certified.code :=
   ⟨_, secondZeroLeast.certified.refines⟩
 
+/-- `refines_reached` of `secondZeroLeast`: the run from every memory reached from the initial
+memory of the program by emitted closure placements, from the arguments of its parameters that are
+not void, under the premise of its claim on the arguments (`deepSetsArguments` at its module and
+lists) and with no premise on the memory (`CountedReachedRuns.of_fields`). -/
+example : ∃ runtime projectionIds deep,
+    CountedReachedRuns secondZeroLeast.certified.program runtime projectionIds
+      (Source.Model.prims.closeCalls
+        (List.map Closing.Input.declaration
+          [secondZeroLeast.certified.input,
+            secondZeroLeast.certified.callee.CertiLean.Tactic.FieldsModuleTests.pickOwned.input,
+            secondZeroLeast.certified.callee.CertiLean.Tactic.FieldsModuleTests.isZeroNat.input]))
+      (CompCert.V318.Concrete.Runtime.nonvoidEntries
+        secondZeroLeast.certified.declaration.params.toList)
+      secondZeroLeast.certified.function secondZeroLeast.certified.declaration
+      secondZeroLeast.certified.code
+      (CompCert.V318.Concrete.Runtime.deepSetsArguments
+        (List.map Closing.Input.declaration
+          [secondZeroLeast.certified.input,
+            secondZeroLeast.certified.callee.CertiLean.Tactic.FieldsModuleTests.pickOwned.input,
+            secondZeroLeast.certified.callee.CertiLean.Tactic.FieldsModuleTests.isZeroNat.input])
+        deep secondZeroLeast.certified.declaration.name) :=
+  ⟨_, _, _, secondZeroLeast.certified.refines_reached⟩
+
 /-- The smaller of the first field of a borrowed pair and `n`, by a call of `pickOwned` on the
 projected field. -/
 def pickBorrowedFirst (p : @& NatPair) (n : Nat) : Nat := pickOwned p.first n

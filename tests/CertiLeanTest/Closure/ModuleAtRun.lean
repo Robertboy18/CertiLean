@@ -25,10 +25,11 @@ and adds `b` and `c` by `UInt8.add`, which the header links to `lean_uint8_add`.
   (`NatIdTable`).
 * `natId_identifier`: in the emitter context of `pairApplied`, every partial application source
   function of `natId` has the identifier `natIdIdentifier`.
-* `appliedCode`: the code map that sends every function with a partial application source
-  function to the block of its identifier, and every other name to a given value;
-  `appliedCode_pointers`, it satisfies the code-map premise for every function, and
-  `appliedCode_natId`, at the block of `natIdFunction` it sends `natId` there.
+* `appliedCode`: the code map `BodyReadyTo.sourceCode` of that context, which sends every function
+  with a partial application source function to the block of its identifier, and every other
+  name to a given value (it satisfies the code-map premise for every function,
+  `BodyReadyTo.sourceCode_pointers`); `appliedCode_natId`, at the block of `natIdFunction` it
+  sends `natId` there.
 * `pairApplied_refinesAt`: the module claim at that code map and the matched applications of
   `natIdCall`, from `entryClosureCalleesRefinesAt` with the generated readiness facts of the
   members `natPair` and `natId`, of the closure callee `appliedTo` and of the body, the header
@@ -99,75 +100,24 @@ theorem natId_identifier {info : Direct.FunctionInfo}
     (source :
       CertiLean.EmitC.Simulation.PartialApplicationSourceFunction
         pairApplied.certified.input.directContext LP64ClightContext.context ``natId info) :
-    source.identifier = natIdIdentifier := by
-  have resolved :
-      (match Direct.requireFunction pairApplied.certified.input.directContext ``natId with
-        | .ok info => LP64ClightContext.context.identifier info.cName
-        | .error _ => none) = some natIdIdentifier := by
-    decide +kernel
-  rw [source.requireFunctionEmission] at resolved
-  exact Option.some.inj (source.identifierResolution.symm.trans resolved)
+    source.identifier = natIdIdentifier :=
+  BodyReadyTo.identifier_of_resolved (by decide +kernel) source
 
-open Classical in
-/-- The code map that sends every function with a partial application source function in the
-emitter context of `pairApplied` to the block of its identifier in the program of `pairApplied`,
-and every other name to `fallback`. -/
-noncomputable def appliedCode (fallback : Value) : Name → Value := fun f =>
-  if found :
-      ∃ info, ∃ source :
-        CertiLean.EmitC.Simulation.PartialApplicationSourceFunction
-          pairApplied.certified.input.directContext LP64ClightContext.context f info,
-        ∃ block, (clightModel appliedProgram appliedRuntime).findSymbol source.identifier =
-          some block then
-    .pointer found.choose_spec.choose_spec.choose Offset.zero
-  else fallback
+/-- The code map `BodyReadyTo.sourceCode` of the emitter context of `pairApplied` and the symbols
+of its program: every function with a partial application source function to the block of its
+identifier (`BodyReadyTo.sourceCode_pointers`), every other name to `fallback`. -/
+noncomputable abbrev appliedCode (fallback : Value) : Name → Value :=
+  BodyReadyTo.sourceCode pairApplied.certified.input.directContext
+    (clightModel appliedProgram appliedRuntime).findSymbol fallback
 
-/-- `appliedCode` sends every function with a partial application source function to the block
-of its identifier: every two such source functions have one identifier
-(`BodyReadyTo.identifier_eq`). -/
-theorem appliedCode_pointers {fallback : Value} {f : Name} {info : Direct.FunctionInfo}
-    (source :
-      CertiLean.EmitC.Simulation.PartialApplicationSourceFunction
-        pairApplied.certified.input.directContext LP64ClightContext.context f info)
-    (block : Block)
-    (found : (clightModel appliedProgram appliedRuntime).findSymbol source.identifier =
-      some block) :
-    appliedCode fallback f = .pointer block Offset.zero := by
-  have exists_source :
-      ∃ info, ∃ source :
-        CertiLean.EmitC.Simulation.PartialApplicationSourceFunction
-          pairApplied.certified.input.directContext LP64ClightContext.context f info,
-        ∃ block, (clightModel appliedProgram appliedRuntime).findSymbol source.identifier =
-          some block :=
-    ⟨info, source, block, found⟩
-  have chosen :
-      ∀ {other : Block},
-        (clightModel appliedProgram appliedRuntime).findSymbol
-            exists_source.choose_spec.choose.identifier = some other → other = block := by
-    intro other lookup
-    rw [CertiLeanTest.Closure.BodyReadyTo.identifier_eq _ source, found] at lookup
-    exact (Option.some.inj lookup).symm
-  unfold appliedCode
-  rw [dite_eq_left exists_source, chosen exists_source.choose_spec.choose_spec.choose_spec]
-
-set_option maxRecDepth 65536 in
 /-- At the block of `natIdFunction`, `appliedCode` sends `natId` to it: every partial application
 source function of `natId` names it (`natId_identifier`). -/
 theorem appliedCode_natId {block : Block}
     (symbol :
       (clightModel appliedProgram (dispatcher appliedProgram)).findSymbol natIdIdentifier =
         some block) :
-    appliedCode (.pointer block Offset.zero) ``natId = .pointer block Offset.zero := by
-  by_cases found :
-      ∃ info, ∃ source :
-        CertiLean.EmitC.Simulation.PartialApplicationSourceFunction
-          pairApplied.certified.input.directContext LP64ClightContext.context ``natId info,
-        ∃ block, (clightModel appliedProgram appliedRuntime).findSymbol source.identifier =
-          some block
-  · obtain ⟨_, source, -⟩ := found
-    exact appliedCode_pointers source block (by rw [natId_identifier source]; exact symbol)
-  · unfold appliedCode
-    rw [dite_eq_right_of_eq_false (eq_false found)]
+    appliedCode (.pointer block Offset.zero) ``natId = .pointer block Offset.zero :=
+  BodyReadyTo.sourceCode_of_identifier natId_identifier symbol
 
 /-- **The module claim back to the closure blocks, at the module of `pairApplied`.** For the block
 of `natIdFunction`, the claim `ModuleEntryClosureCountedRefinesAt` of the body of `pairApplied`
@@ -176,7 +126,7 @@ holds at the code map `appliedCode` and the matched applications of `natIdCall`:
 `natId`, the closure callee `appliedTo` at its function map, the body), the header link of
 `UInt8.add`, `CalleesRun` by `NatIdTable.calleesRun` at `appliedCode_natId`, the calls of
 `natIdCall`, which keep the state and return objects, and the code-map premise
-`appliedCode_pointers`. -/
+`BodyReadyTo.sourceCode_pointers`. -/
 theorem pairApplied_refinesAt {block : Block}
     (symbol :
       (clightModel appliedProgram (dispatcher appliedProgram)).findSymbol natIdIdentifier =
@@ -195,7 +145,6 @@ theorem pairApplied_refinesAt {block : Block}
     (appliedTable.calleesRun dispatcherIds symbol (appliedCode_natId symbol))
     (by rintro _ _ _ _ _ ⟨-, rfl, -⟩ _; rfl)
     (by rintro _ _ _ _ _ ⟨-, -, _, -, -, rfl⟩; trivial)
-    (fun source => appliedCode_pointers source)
     (List.forall_mem_cons.mpr
       ⟨⟨pairApplied.certified.callee.CertiLeanTest.Header.ApplyCallees.natPair.ready.callee
           appliedProgram appliedRuntime, rfl, rfl, rfl,
@@ -211,7 +160,9 @@ theorem pairApplied_refinesAt {block : Block}
         pairApplied.certified.callee.CertiLeanTest.Header.ApplyCallees.appliedTo.body_ready⟩,
       List.forall_mem_nil _⟩)
     (List.forall_mem_cons.mpr ⟨rfl, List.forall_mem_nil _⟩)
-    (of_decide_eq_true rfl) (of_decide_eq_true rfl) pairApplied.certified.body_ready
+    (of_decide_eq_true rfl) (of_decide_eq_true rfl)
+    (fun source => BodyReadyTo.sourceCode_pointers source)
+    pairApplied.certified.body_ready rfl
 
 /-- The source arguments of the run of `pairApplied`: the closure of `natIdClosure`, the tagged
 `5` and the bytes `b` and `c`. -/
@@ -395,9 +346,9 @@ theorem pairApplied_steps (b c : UInt8) :
       casted
   exact ⟨resultValue, finalMemory, finalAllocation, traces, _, steps, related, counts, final⟩
 
-/-- info: #assert_axioms: checked 9, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 8, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#assert_axioms appliedTable natId_identifier appliedCode_pointers appliedCode_natId
+#assert_axioms appliedTable natId_identifier appliedCode_natId
   pairApplied_refinesAt pairApplied_typed pairApplied_run pairApplied_steps appliedCode
 
 end CertiLeanTest.Closure.ModuleAtRun

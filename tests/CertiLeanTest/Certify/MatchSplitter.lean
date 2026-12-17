@@ -24,8 +24,16 @@ type parameters and the motive are erased parameters of the body.
   does not read), `ordLike` (an enumeration, a block on a `UInt8`), `zipLike` and `pathLike`
   (blocks with a `default` arm, whose leaf applies the last alternative to both discriminants
   and erased arguments) are certified.
+* The splitter of `litLike` (a `Nat` literal and the rest) compares with `Nat.decEq` and
+  subtracts nothing: the closure route certifies its literal and its comparison in front of the
+  `cases` block on the comparison (`ClosureCasesReadyOn.natural`,
+  `ClosureCasesReadyOn.contractLet_of_check`), with the claim
+  `ModuleEntryClosureContractsRefines` for every entry world and entry heap.
 * The splitter of `natLike` (`0` and `k + 1`) compares with `Nat.decEq` and subtracts before it
-  applies an alternative, which the closure route does not take, so it stays rejected.
+  applies an alternative: the closure route certifies the comparison in front of the `cases`
+  block and, in the arm, the `Nat.sub` let whose result the application of the alternative
+  consumes (`ClosureOwnedBodyReady.natArithApply`), with the claim over the contract map that
+  sends `Nat.sub` to its C function.
 -/
 
 namespace CertiLean.Tactic.MatchSplitterTests
@@ -100,10 +108,17 @@ def natLike (n : Nat) : Nat :=
   | 0 => 1
   | k + 1 => k
 
+/-- A `match` on a `Nat` literal and the rest. -/
+def litLike (n : Nat) : Nat :=
+  match n with
+  | 5 => 1
+  | _ => 0
+
 #guard_msgs in
 run_meta
   for matcher in [``mergeLike.match_1, ``stepLike.match_1, ``stepAt.match_1, ``stepDep.match_1,
-      ``ordLike.match_1, ``zipLike.match_1, ``pathLike.match_1, ``natLike.match_1] do
+      ``ordLike.match_1, ``zipLike.match_1, ``pathLike.match_1, ``natLike.match_1,
+      ``litLike.match_1] do
     discard <| Meta.Match.getEquationsFor matcher
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
@@ -134,8 +149,12 @@ certilean zipLike.match_1.splitter
 #guard_msgs (drop warning, all) in
 certilean pathLike.match_1.splitter
 
-/-- the hole calls `Nat.decEq`, a comparison of the contract registry -/
-#guard_msgs (substring := true, drop warning, all) in
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean natLike.match_1.splitter
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean litLike.match_1.splitter
 
 end CertiLean.Tactic.MatchSplitterTests

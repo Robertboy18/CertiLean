@@ -47,7 +47,11 @@ attempt leaves to the run-check route with `cases` (`runCasesSeen` is set): it i
 with that route last. A candidate of the contract module route that the decision rejects
 (`contractSeen` is set) is decided again first without that route, so that the routes after it,
 such as the call route at the dispatcher, decide it; when they reject it too, the rejection is the
-first one.
+first one. A body that reads through its once cell a closed term whose body is a small `Int`
+literal, which the routes evaluate under the inline-closure header (`intInitSeen` is set), is
+decided again from the start without that flag when that decision rejects it or runs out of
+heartbeats, in the environment and with the costs before it and without counting the heartbeats
+of the first decision; the verdict is then the one of that second decision.
 -/
 def certifyRecordedCosting (spent : IO.Ref (Nat × Array StepCost)) (f : Name)
     (recording : Recording) (counts : List (Option Nat)) (optionParameter : Bool)
@@ -56,76 +60,97 @@ def certifyRecordedCosting (spent : IO.Ref (Nat × Array StepCost)) (f : Name)
     DecisionM Certified := do
   let env ← getEnv
   let before ← spent.get
-  let taken ← IO.mkRef false
-  let casesLast ← IO.mkRef false
-  let callsFailure ← IO.mkRef none
-  let runCasesSeen ← IO.mkRef false
-  let contractSeen ← IO.mkRef false
-  -- After a failed call route, a rejection or an error of the line route (other than an
-  -- interrupt) is the call route's rejection.
-  let run (shaped runCases : Bool) (contractModule : Bool := true) : DecisionM Certified :=
-    tryCatchThe Rejection
-      (tryCatchThe Exception
-        (certifyRecordedCostingWith shaped taken casesLast callsFailure runCases runCasesSeen spent
-          f recording counts optionParameter closeResidual? noTotal? (some contractSeen)
-          contractModule)
-        fun error => do
-          let some rejection ← callsFailure.get | throw error
-          if error.isInterrupt || error.isRuntime then throw error
-          throwThe Rejection rejection)
-      fun rejection => do throwThe Rejection ((← callsFailure.get).getD rejection)
-  -- The rejection without the shaped routes keeps the contract module error of `first?`.
-  let fallback (first? : Option String) : DecisionM Certified := do
-    taken.set false
-    callsFailure.set none
-    setEnv env
-    spent.set before
-    tryCatchThe Rejection (run false false) fun rejection =>
-      throwThe Rejection { rejection with
-        reason := ContractModule.keptFailure first? rejection.reason }
-  let firstWith (contractModule : Bool) : DecisionM Certified :=
-    tryCatchThe Rejection
-      (tryCatchThe Exception (run true false contractModule)
-        fun error => do
-          if ← taken.get then
-            trace[CertiLean.kernel] "certilean {f}: decided again under Config.lp64 \
-              after {error.toMessageData}"
-            fallback none
-          else throw error)
-      fun rejection => do
-        if ← taken.get then
-          trace[CertiLean.kernel] "certilean {f}: decided again under Config.lp64 \
-            after {rejection.reason}"
-          fallback (some rejection.reason)
-        else throwThe Rejection rejection
-  -- `decided`, and when it rejects `f` and `seen` is set, `attempt` in the environment and with the
-  -- costs before the first attempt; when `attempt` does not certify `f` either, the rejection of
-  -- `decided`.
-  let again (decided : DecisionM Certified) (seen : IO.Ref Bool) (attempt : DecisionM Certified) :
-      DecisionM Certified :=
-    tryCatchThe Rejection decided fun rejection => do
-      unless ← seen.get do throwThe Rejection rejection
-      let failed ← getEnv
-      let failedSpent ← spent.get
-      let kept : DecisionM Certified := do
-        setEnv failed
-        spent.set failedSpent
-        throwThe Rejection rejection
+  -- A reader of a closed small `Int` literal that the decision under the inline-closure header
+  -- rejects or that runs out of heartbeats (`intInitSeen` is set) is decided again from the start
+  -- without that flag.
+  let intInitSeen ← IO.mkRef false
+  let decision (intInit : Bool) : DecisionM Certified := do
+    let taken ← IO.mkRef false
+    let casesLast ← IO.mkRef false
+    let callsFailure ← IO.mkRef none
+    let runCasesSeen ← IO.mkRef false
+    let contractSeen ← IO.mkRef false
+    -- After a failed call route, a rejection or an error of the line route (other than an
+    -- interrupt) is the call route's rejection.
+    let run (shaped runCases : Bool) (contractModule : Bool := true) : DecisionM Certified :=
+      tryCatchThe Rejection
+        (tryCatchThe Exception
+          (certifyRecordedCostingWith shaped taken casesLast callsFailure runCases runCasesSeen spent
+            f recording counts optionParameter closeResidual? noTotal? (some contractSeen)
+            contractModule intInit (some intInitSeen))
+          fun error => do
+            let some rejection ← callsFailure.get | throw error
+            if error.isInterrupt || error.isRuntime then throw error
+            throwThe Rejection rejection)
+        fun rejection => do throwThe Rejection ((← callsFailure.get).getD rejection)
+    -- The rejection without the shaped routes keeps the contract module error of `first?`.
+    let fallback (first? : Option String) : DecisionM Certified := do
       taken.set false
       callsFailure.set none
       setEnv env
       spent.set before
+      tryCatchThe Rejection (run false false) fun rejection =>
+        throwThe Rejection { rejection with
+          reason := ContractModule.keptFailure first? rejection.reason }
+    let firstWith (contractModule : Bool) : DecisionM Certified :=
       tryCatchThe Rejection
-        (tryCatchThe Exception attempt fun error => do
-          if error.isInterrupt || error.isRuntime then throw error
-          kept)
-        fun _ => kept
-  -- A candidate of the contract module route without that route, with the first rejection; the
-  -- covered route for object `cases` or after owned reads after the other routes, with the first
-  -- rejection; then the run-check route for a body of object `cases`, with the rejection before it.
-  let first := again (firstWith true) contractSeen (casesLast.set false *> firstWith false)
-  again (again first casesLast (run true false)) runCasesSeen
-    (casesLast.set false *> run true true)
+        (tryCatchThe Exception (run true false contractModule)
+          fun error => do
+            if ← taken.get then
+              trace[CertiLean.kernel] "certilean {f}: decided again under Config.lp64 \
+                after {error.toMessageData}"
+              fallback none
+            else throw error)
+        fun rejection => do
+          if ← taken.get then
+            trace[CertiLean.kernel] "certilean {f}: decided again under Config.lp64 \
+              after {rejection.reason}"
+            fallback (some rejection.reason)
+          else throwThe Rejection rejection
+    -- `decided`, and when it rejects `f` and `seen` is set, `attempt` in the environment and with the
+    -- costs before the first attempt; when `attempt` does not certify `f` either, the rejection of
+    -- `decided`.
+    let again (decided : DecisionM Certified) (seen : IO.Ref Bool) (attempt : DecisionM Certified) :
+        DecisionM Certified :=
+      tryCatchThe Rejection decided fun rejection => do
+        unless ← seen.get do throwThe Rejection rejection
+        let failed ← getEnv
+        let failedSpent ← spent.get
+        let kept : DecisionM Certified := do
+          setEnv failed
+          spent.set failedSpent
+          throwThe Rejection rejection
+        taken.set false
+        callsFailure.set none
+        setEnv env
+        spent.set before
+        tryCatchThe Rejection
+          (tryCatchThe Exception attempt fun error => do
+            if error.isInterrupt || error.isRuntime then throw error
+            kept)
+          fun _ => kept
+    -- A candidate of the contract module route without that route, with the first rejection; the
+    -- covered route for object `cases` or after owned reads after the other routes, with the first
+    -- rejection; then the run-check route for a body of object `cases`, with the rejection before it.
+    let first := again (firstWith true) contractSeen (casesLast.set false *> firstWith false)
+    again (again first casesLast (run true false)) runCasesSeen
+      (casesLast.set false *> run true true)
+  let start ← IO.getNumHeartbeats
+  let firstTry : TermElabM (Option (Except Rejection Certified)) :=
+    tryCatchRuntimeEx (some <$> (decision true).run) fun error => do
+      unless ← intInitSeen.get do throw error
+      pure none
+  match ← firstTry with
+  | some (.ok certified) => return certified
+  | some (.error rejection) => unless ← intInitSeen.get do throwThe Rejection rejection
+  | none => pure ()
+  trace[CertiLean.kernel] "certilean {f}: decided again without the inline-closure \
+    header of its closed small Int literal reads"
+  setEnv env
+  spent.set before
+  let skipped := (← IO.getNumHeartbeats) - start
+  ExceptT.mk <| withTheReader Core.Context (fun context => { context with
+    initHeartbeats := context.initHeartbeats + skipped }) (decision false).run
 
 /--
 The principal claims that state the run of the C function from the arguments of the parameters of
@@ -133,13 +158,17 @@ the declaration that are not void (`nonvoidEntries`): `ModuleCallRefinesAt` and 
 `ModuleCallRefines` and `CallRefines`, and the counted claims `EntryCountedRefines`,
 `ModuleEntryCountedRefinesAt`, `ModuleEntryCountedRefinesWith`, `ModuleEntryCountedRefines` and
 `CountedShapedModuleCallRefines`, and the claims of the closure counted route
-`ModuleEntryClosureCountedRefinesWith` and `ModuleEntryClosureOwnedRefines`, and the claims of the
-array route `ArrayCallRefines`,
+`ModuleEntryClosureCountedRefinesWith`, `ModuleEntryClosureOwnedRefines`,
+`ModuleEntryClosureSpinesRefines`, `ModuleEntryClosureSpinesRefinesTo`,
+`ModuleEntryClosureOwnedInitialRefines`, `ModuleEntryClosureSpinesInitialRefines` and
+`ModuleEntryClosureCountedInitialRefines`, and the claims of the array route `ArrayCallRefines`,
 `ArrayCallRefinesAt`, `ArrayModuleCallRefines`, `ArrayModuleCallRefinesAt`,
 `CountedArrayCallRefines` and `CountedArrayModuleCallRefines`, and at statics
-`ArrayGroundCallRefines` and `ArrayStaticCallRefines`, stated at every address or value of the
-statics (the claim is the head of the statement past its binders), and from the initial memory
-`ArrayGroundStringInitialRuns` and `ArrayGroundValueInitialRuns`, and the claims of the calls of
+`ArrayGroundCallRefines`, `ArrayStaticCallRefines`, `ArrayStaticModuleCallRefines` and
+`CountedArrayStaticModuleCallRefines`, stated
+at every address or value of the statics (the claim is the head of the statement past its
+binders), and from the initial memory `ArrayGroundStringInitialRuns` and
+`ArrayGroundValueInitialRuns`, and the claims of the calls of
 the exported `Nat` runtime functions `NatCallRefines`, `NatModuleCallRefines` and
 `ModelCallRefinesAt`, and the claims of the modules with checked drops, which are
 `CountedDropsModuleCallRefinesAtPrims` or `ContractModuleCallRefinesOn` at some arguments:
@@ -150,11 +179,18 @@ the exported `Nat` runtime functions `NatCallRefines`, `NatModuleCallRefines` an
 `DeepSetsModuleCallRefines`, `HeaderDeepSetsModuleCallRefines`,
 `DeepSetsNatArithModuleCallRefines` and `HeaderDeepSetsNatArithModuleCallRefines`, and with ground
 statics and once cells `CountedDropsTablesModuleCallRefines`,
-`CountedDropsNatArithTablesModuleCallRefines`, `CountedDropsNatAbsTablesModuleCallRefines` and
-`CountedDropsNatArithNatAbsTablesModuleCallRefines`, which are
-`CountedDropsWarmModuleCallRefinesAtPrims` at every map of values of the cells. Every other
-claim relates the argument values of the C function to the arguments of all of the parameters,
-and the C function of a declaration with a void parameter has no C parameter at it
+`CountedDropsNatArithTablesModuleCallRefines`, `CountedDropsIntArithTablesModuleCallRefines`,
+`HeaderCountedDropsIntArithTablesModuleCallRefines`, `CountedDropsNatAbsTablesModuleCallRefines`,
+`CountedDropsNatArithNatAbsTablesModuleCallRefines` and
+`CountedDropsNatIntArithTablesModuleCallRefines`, which are
+`CountedDropsWarmModuleCallRefinesAtPrims` at every map of values of the cells, and at a marking
+`CountedMarkedIntArithTablesModuleCallRefines` and
+`HeaderCountedMarkedIntArithTablesModuleCallRefines`, which are
+`CountedDropsWarmModuleCallRefinesOn` at every map of values of the cells, and the claim of the
+covered route with reset blocks at the arguments of the parameters that are not void
+`CoveredJoinsPresentEntryRefines` and its scalar form `CoveredScalarJoinsPresentEntryRefines`. Every
+other claim relates the argument values of the C function to the arguments of all of the
+parameters, and the C function of a declaration with a void parameter has no C parameter at it
 (`emitDefinitionParameters`), so there no argument values meet that premise and such a claim holds
 of every C function.
 -/
@@ -162,10 +198,18 @@ def nonvoidClaims : List Name :=
   [``ModuleCallRefinesAt, ``ModuleCallRefines, ``CallRefines, ``EntryCountedRefines,
     ``ModuleEntryCountedRefinesAt, ``ModuleEntryCountedRefinesWith, ``ModuleEntryCountedRefines,
     ``CompCert.V318.Concrete.Runtime.CountedShapedModuleCallRefines,
-    ``ModuleEntryClosureCountedRefinesWith, ``ModuleEntryClosureOwnedRefines, ``ArrayCallRefines,
+    ``ModuleEntryClosureCountedRefinesWith, ``ModuleEntryClosureOwnedRefines,
+    ``ModuleEntryClosureSpinesRefines, ``ModuleEntryClosureSpinesRefinesTo,
+    ``ModuleEntryClosureOwnedInitialRefines, ``ModuleEntryClosureSpinesInitialRefines,
+    ``ModuleEntryClosureCountedInitialRefines, ``ModuleEntryClosureOwnedReachedRefines,
+    ``ModuleEntryClosureSpinesReachedRefines, ``ModuleEntryClosureCountedReachedRefines,
+    ``ModuleEntryClosureOwnedUnkeptRefines, ``ModuleEntryClosureSpinesUnkeptRefines,
+    ``ModuleEntryClosureOwnedRootsRefines, ``ModuleEntryClosureSpinesRootsRefines,
+    ``ArrayCallRefines,
     ``ArrayCallRefinesAt, ``ArrayModuleCallRefines, ``ArrayModuleCallRefinesAt,
     ``CountedArrayCallRefines, ``CountedArrayModuleCallRefines, ``ArrayGroundCallRefines,
     ``ArrayStaticCallRefines, ``ArrayGroundStringInitialRuns, ``ArrayGroundValueInitialRuns,
+    ``ArrayStaticModuleCallRefines, ``CountedArrayStaticModuleCallRefines,
     ``NatCallRefines, ``NatModuleCallRefines, ``ModelCallRefinesAt, ``CountedDropsModuleCallRefines,
     ``HeaderCountedDropsModuleCallRefines, ``Closing.Input.CountedDropsNatArithModuleCallRefines,
     ``HeaderCountedDropsNatArithModuleCallRefines,
@@ -174,7 +218,14 @@ def nonvoidClaims : List Name :=
     ``HeaderDeepSetsModuleCallRefines, ``DeepSetsNatArithModuleCallRefines,
     ``HeaderDeepSetsNatArithModuleCallRefines, ``CountedDropsTablesModuleCallRefines,
     ``CountedDropsNatArithTablesModuleCallRefines, ``CountedDropsNatAbsTablesModuleCallRefines,
-    ``CountedDropsNatArithNatAbsTablesModuleCallRefines]
+    ``CountedDropsNatArithNatAbsTablesModuleCallRefines,
+    ``CountedDropsIntArithTablesModuleCallRefines,
+    ``HeaderCountedDropsIntArithTablesModuleCallRefines,
+    ``CountedMarkedIntArithTablesModuleCallRefines,
+    ``HeaderCountedMarkedIntArithTablesModuleCallRefines,
+    ``CountedDropsNatIntArithTablesModuleCallRefines,
+    ``CompCert.V318.Concrete.Runtime.CoveredJoinsPresentEntryRefines,
+    ``CompCert.V318.Concrete.Runtime.CoveredScalarJoinsPresentEntryRefines]
 
 /--
 `certified`, when the declaration `f` of `recording` has no void parameter or `certified` is a
@@ -250,15 +301,21 @@ def certifyRecorded (f : Name) (recording : Recording) (counts : List (Option Na
 The constants under `f.certified` that `certifyDeclaration f` adds, in the order
 it adds them; `sections`, `sections_render`, `params`, `declaration`,
 `parameter`, `links`, `statics` (the ground route), `holes`, `residual`, `body_ready`, `returns`,
-`computes` and `total` only in some cases. The call route (`certifyCalls`) also adds
-`callee.g.input` and `callee.g.computes` for each callee `g` of `f`, and the
+`computes` and `total` only in some cases, and the claims from the reached memories, each named
+after its source claim `n` as `n_reached` (`refines_reached`, `typed_reached`,
+`refines_initial_closed_reached`, `refines_initial_nested_reached`), only in some cases. Every name
+of the list is reserved: certify rejects a function one of whose names exists already. The call
+route (`certifyCalls`) also adds `callee.g.input` and `callee.g.computes` for each callee `g` of
+`f`, and the
 module route (`Module.certify`) `callee.g.input`, `callee.g.ready` and
 `callee.g.body_ready`.
 -/
 def certificateSuffixes : List Name :=
   [`record, `evaluation, `evaluation_eq, `valid, `sections, `sections_eq, `sections_render,
     `checks, `input, `ready, `program, `function, `params, `declaration, `code, `parameter,
-    `links, `statics, `holes, `residual, `body_ready, `refines, `returns, `computes, `total]
+    `links, `statics, `holes, `residual, `body_ready, `refines, `returns, `computes, `total,
+    `refines_reached, `typed_reached, `refines_initial_closed_reached,
+    `refines_initial_nested_reached]
 
 /--
 The function `f` when `name`, without a private prefix, is named like a constant that

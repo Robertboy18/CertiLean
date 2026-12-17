@@ -150,12 +150,14 @@ end ReturnReadiness
 end CertiLean.CompCert.V318.Concrete.Runtime
 
 /-!
-## Return readiness for world-indexed lexical joins
+## Readiness of the visible lexical join bodies
 
-Return readiness at a jump node is intentionally trivial because source
-execution continues at an earlier lexical join body. This table retains the
-enclosing-function result contract for every visible join so selection can
-recover the exact body certificate.
+`JoinBodyReadiness Ready scope joins` holds `Ready` of the body of every join visible in one lexical
+prefix, for every predicate `Ready` on code. Return readiness at a jump node is intentionally trivial
+because source execution continues at an earlier lexical join body, so `ReturnJoinReadiness` retains the
+enclosing-function result contract of every visible join and selection can recover the exact body
+certificate. The generic lexical table predates scalar-boxing readiness, so `ScalarJoinReadiness` keeps
+that fact the same way, and a jump recovers readiness of the selected lexical join body.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -166,80 +168,63 @@ open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
-/--
-Return-representation readiness for every join visible in one lexical prefix.
--/
-structure ReturnJoinReadiness
-    (context : Direct.Context)
-    (targetType : Clight.CType)
+/-- `Ready` holds of the body of every join visible in the lexical prefix `scope`, read in `joins`. -/
+structure JoinBodyReadiness
+    (Ready : Code .impure → Prop)
     (scope : Scope)
     (joins : JoinEnv) : Prop where
   body :
     ∀ {fvarId arity declaration},
       scope.joins fvarId arity →
         joins fvarId = some declaration →
-          ReturnReadiness
-            context targetType declaration.value
+          Ready declaration.value
 
-namespace ReturnJoinReadiness
+namespace JoinBodyReadiness
 
 /-- No join is visible in the empty lexical prefix. -/
 theorem empty
-    (context : Direct.Context)
-    (targetType : Clight.CType) :
-    ReturnJoinReadiness
-      context targetType Scope.empty JoinEnv.empty := by
+    (Ready : Code .impure → Prop) :
+    JoinBodyReadiness Ready Scope.empty JoinEnv.empty := by
   constructor
   intro fvarId arity declaration inScope found
   exact False.elim inScope
 
 /-- Adding a local variable leaves visible join readiness unchanged. -/
 theorem addVariable
-    {context : Direct.Context}
-    {targetType : Clight.CType}
+    {Ready : Code .impure → Prop}
     {scope : Scope}
     {joins : JoinEnv}
-    (ready :
-      ReturnJoinReadiness
-        context targetType scope joins)
+    (ready : JoinBodyReadiness Ready scope joins)
     (fvarId : FVarId) :
-    ReturnJoinReadiness
-      context targetType (scope.addVariable fvarId) joins where
+    JoinBodyReadiness Ready (scope.addVariable fvarId) joins where
   body inScope found :=
     ready.body inScope found
 
-/-- Adding join parameters leaves visible join readiness unchanged. -/
+/-- Adding parameters leaves visible join readiness unchanged. -/
 theorem addParams
-    {context : Direct.Context}
-    {targetType : Clight.CType}
+    {Ready : Code .impure → Prop}
     {scope : Scope}
     {joins : JoinEnv}
-    (ready :
-      ReturnJoinReadiness
-        context targetType scope joins) :
+    (ready : JoinBodyReadiness Ready scope joins) :
     (parameters : List (Param .impure)) →
-      ReturnJoinReadiness
-        context targetType (scope.addParams parameters) joins
+      JoinBodyReadiness Ready (scope.addParams parameters) joins
   | [] => ready
   | parameter :: parameters =>
       (ready.addVariable parameter.fvarId).addParams parameters
 
 /-- Restrict readiness to an earlier agreeing lexical prefix. -/
 theorem restrict
-    {context : Direct.Context}
-    {targetType : Clight.CType}
+    {Ready : Code .impure → Prop}
     {smallerScope largerScope : Scope}
     {smallerJoins largerJoins : JoinEnv}
     (ready :
-      ReturnJoinReadiness
-        context targetType largerScope largerJoins)
+      JoinBodyReadiness Ready largerScope largerJoins)
     (extension :
       ScopeExtension smallerScope largerScope)
     (agreement :
       JoinEnv.AgreesOnLexicalJoins
         smallerScope smallerJoins largerJoins) :
-    ReturnJoinReadiness
-      context targetType smallerScope smallerJoins where
+    JoinBodyReadiness Ready smallerScope smallerJoins where
   body inScope found :=
     ready.body
       (extension.joins _ _ inScope)
@@ -247,18 +232,13 @@ theorem restrict
 
 /-- Add one newly declared join and retain readiness for every older join. -/
 theorem insert
-    {context : Direct.Context}
-    {targetType : Clight.CType}
+    {Ready : Code .impure → Prop}
     {scope : Scope}
     {joins : JoinEnv}
-    (ready :
-      ReturnJoinReadiness
-        context targetType scope joins)
+    (ready : JoinBodyReadiness Ready scope joins)
     (declaration : FunDecl .impure)
-    (bodyReady :
-      ReturnReadiness
-        context targetType declaration.value) :
-    ReturnJoinReadiness context targetType
+    (bodyReady : Ready declaration.value) :
+    JoinBodyReadiness Ready
       (scope.addJoin declaration.fvarId declaration.params.size)
       (joins.insert declaration) := by
   constructor
@@ -287,121 +267,21 @@ theorem insert
         Bool.false_eq_true, ite_false] using found
     exact ready.body oldJoin oldFound
 
-end ReturnJoinReadiness
+end JoinBodyReadiness
 
-end CertiLean.CompCert.V318.Concrete.Runtime
-
-/-!
-## Scalar-boxing readiness for world-indexed lexical joins
-
-The generic lexical table predates scalar-boxing readiness. The
-world-indexed proof keeps the newer fact in a separate, narrow table so a jump
-can recover readiness of the selected lexical join body.
--/
-
-namespace CertiLean.CompCert.V318.Concrete.Runtime
-
-open Lean
-open Lean.Compiler.LCNF
-open CertiLean
-open CertiLean.EmitC
-open CertiLean.EmitC.Simulation
+/-- Return-representation readiness for every join visible in one lexical prefix. -/
+abbrev ReturnJoinReadiness
+    (context : Direct.Context)
+    (targetType : Clight.CType)
+    (scope : Scope)
+    (joins : JoinEnv) : Prop :=
+  JoinBodyReadiness (ReturnReadiness context targetType) scope joins
 
 /-- Scalar-boxing readiness for every join visible in one lexical prefix. -/
-structure ScalarJoinReadiness
+abbrev ScalarJoinReadiness
     (scope : Scope)
-    (joins : JoinEnv) : Prop where
-  body :
-    ∀ {fvarId arity declaration},
-      scope.joins fvarId arity →
-        joins fvarId = some declaration →
-          ScalarBoxingReadiness.CodeReady declaration.value
-
-namespace ScalarJoinReadiness
-
-/-- No join is visible in the empty lexical prefix. -/
-theorem empty :
-    ScalarJoinReadiness Scope.empty JoinEnv.empty := by
-  constructor
-  intro fvarId arity declaration inScope found
-  exact False.elim inScope
-
-/-- Adding a local variable leaves visible join readiness unchanged. -/
-theorem addVariable
-    {scope : Scope}
-    {joins : JoinEnv}
-    (ready : ScalarJoinReadiness scope joins)
-    (fvarId : FVarId) :
-    ScalarJoinReadiness (scope.addVariable fvarId) joins where
-  body inScope found :=
-    ready.body inScope found
-
-/-- Adding function parameters leaves visible join readiness unchanged. -/
-theorem addParams
-    {scope : Scope}
-    {joins : JoinEnv}
-    (ready : ScalarJoinReadiness scope joins) :
-    (parameters : List (Param .impure)) →
-      ScalarJoinReadiness (scope.addParams parameters) joins
-  | [] => ready
-  | parameter :: parameters =>
-      (ready.addVariable parameter.fvarId).addParams parameters
-
-/-- Restrict readiness to an earlier agreeing lexical prefix. -/
-theorem restrict
-    {smallerScope largerScope : Scope}
-    {smallerJoins largerJoins : JoinEnv}
-    (ready :
-      ScalarJoinReadiness largerScope largerJoins)
-    (extension :
-      ScopeExtension smallerScope largerScope)
-    (agreement :
-      JoinEnv.AgreesOnLexicalJoins
-        smallerScope smallerJoins largerJoins) :
-    ScalarJoinReadiness smallerScope smallerJoins where
-  body inScope found :=
-    ready.body
-      (extension.joins _ _ inScope)
-      ((agreement _ _ inScope).symm.trans found)
-
-/-- Add one newly declared join and retain readiness for every older join. -/
-theorem insert
-    {scope : Scope}
-    {joins : JoinEnv}
-    (ready : ScalarJoinReadiness scope joins)
-    (declaration : FunDecl .impure)
-    (bodyReady :
-      ScalarBoxingReadiness.CodeReady declaration.value) :
-    ScalarJoinReadiness
-      (scope.addJoin declaration.fvarId declaration.params.size)
-      (joins.insert declaration) := by
-  constructor
-  intro fvarId arity selectedDeclaration inScope found
-  by_cases identifier_eq : fvarId = declaration.fvarId
-  · subst fvarId
-    simp only [JoinEnv.insert,
-      beq_self_eq_true, ite_true] at found
-    have declaration_eq : declaration = selectedDeclaration :=
-      Option.some.inj found
-    subst selectedDeclaration
-    exact bodyReady
-  · have oldJoin : scope.joins fvarId arity := by
-      change
-        (fvarId = declaration.fvarId ∧
-            arity = declaration.params.size) ∨
-          scope.joins fvarId arity
-        at inScope
-      exact inScope.elim
-        (fun newJoin => False.elim (identifier_eq newJoin.1))
-        id
-    have oldFound :
-        joins fvarId = some selectedDeclaration := by
-      simpa only [JoinEnv.insert,
-        beq_false_of_ne identifier_eq,
-        Bool.false_eq_true, ite_false] using found
-    exact ready.body oldJoin oldFound
-
-end ScalarJoinReadiness
+    (joins : JoinEnv) : Prop :=
+  JoinBodyReadiness ScalarBoxingReadiness.CodeReady scope joins
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -604,30 +484,15 @@ def Resources.withStaticReadiness
       ScalarBoxingReadiness.CodeReady code) :
     AllocationLexicalEntry program runtime directContext
       functionReturnType loweringState targetLocals targetTemps allocation
-      targetMemory sourceJoins sourceState code root where
-  globals := resources.globals
-  globalsCovered := resources.globalsCovered
-  limits := resources.limits
-  limits_eq_lean64 := resources.limits_eq_lean64
-  scope := resources.scope
-  lexicalJoins := resources.lexicalJoins
-  ready := resources.ready
-  cNamesReady := cNamesReady
-  joinResolutionReady := joinResolutionReady
-  jumpTypesReady := jumpTypesReady
-  selfCallsReady := selfCallsReady
-  partialApplicationsReady := partialApplicationsReady
-  objectRepresentationsReady := objectRepresentationsReady
-  scalarBoxingReady := scalarBoxingReady
-  history := resources.history
-  spine := resources.spine
-  localOrigins := resources.localOrigins
-  joinsAgree := resources.joinsAgree
-  joinReadiness := resources.joinReadiness
-  scalarJoinReadiness := resources.scalarJoinReadiness
-  returnJoinReadiness := resources.returnJoinReadiness
-  joinLocals := resources.joinLocals
-  capturedReads := resources.capturedReads
+      targetMemory sourceJoins sourceState code root :=
+  { resources with
+    cNamesReady := cNamesReady
+    joinResolutionReady := joinResolutionReady
+    jumpTypesReady := jumpTypesReady
+    selfCallsReady := selfCallsReady
+    partialApplicationsReady := partialApplicationsReady
+    objectRepresentationsReady := objectRepresentationsReady
+    scalarBoxingReady := scalarBoxingReady }
 
 /--
 Transport root lexical resources through lowering that preserves every
@@ -661,25 +526,13 @@ noncomputable def Resources.afterLowering
             some binding) :
     Resources program runtime directContext functionReturnType
       finalLoweringState targetLocals targetTemps allocation targetMemory
-      sourceJoins sourceState code root where
-  globals := resources.globals
-  globalsCovered := resources.globalsCovered
-  limits := resources.limits
-  limits_eq_lean64 := resources.limits_eq_lean64
-  scope := resources.scope
-  lexicalJoins := resources.lexicalJoins
-  ready := resources.ready
-  history := resources.history
-  spine := resources.spine
-  localOrigins := resources.localOrigins.rebase preserves
-  joinsAgree := resources.joinsAgree
-  joinReadiness := resources.joinReadiness
-  scalarJoinReadiness := resources.scalarJoinReadiness
-  returnJoinReadiness := resources.returnJoinReadiness
-  joinLocals :=
-    resources.joinLocals.rebaseLoweringState preserves
-  capturedReads :=
-    resources.capturedReads.rebaseLoweringStatePreserving preserves
+      sourceJoins sourceState code root :=
+  { resources with
+    localOrigins := resources.localOrigins.rebase preserves
+    joinLocals :=
+      resources.joinLocals.rebaseLoweringState preserves
+    capturedReads :=
+      resources.capturedReads.rebaseLoweringStatePreserving preserves }
 
 /-- Lexical variable-name accounting follows from the construction history. -/
 theorem variableNamesAccounted
@@ -737,32 +590,13 @@ noncomputable def afterLowering
             some binding) :
     AllocationLexicalEntry program runtime directContext
       functionReturnType finalLoweringState targetLocals targetTemps allocation
-      targetMemory sourceJoins sourceState code root where
-  globals := entry.globals
-  globalsCovered := entry.globalsCovered
-  limits := entry.limits
-  limits_eq_lean64 := entry.limits_eq_lean64
-  scope := entry.scope
-  lexicalJoins := entry.lexicalJoins
-  ready := entry.ready
-  cNamesReady := entry.cNamesReady
-  joinResolutionReady := entry.joinResolutionReady
-  jumpTypesReady := entry.jumpTypesReady
-  selfCallsReady := entry.selfCallsReady
-  partialApplicationsReady := entry.partialApplicationsReady
-  objectRepresentationsReady := entry.objectRepresentationsReady
-  scalarBoxingReady := entry.scalarBoxingReady
-  history := entry.history
-  spine := entry.spine
-  localOrigins := entry.localOrigins.rebase preserves
-  joinsAgree := entry.joinsAgree
-  joinReadiness := entry.joinReadiness
-  scalarJoinReadiness := entry.scalarJoinReadiness
-  returnJoinReadiness := entry.returnJoinReadiness
-  joinLocals :=
-    entry.joinLocals.rebaseLoweringState preserves
-  capturedReads :=
-    entry.capturedReads.rebaseLoweringStatePreserving preserves
+      targetMemory sourceJoins sourceState code root :=
+  { entry with
+    localOrigins := entry.localOrigins.rebase preserves
+    joinLocals :=
+      entry.joinLocals.rebaseLoweringState preserves
+    capturedReads :=
+      entry.capturedReads.rebaseLoweringStatePreserving preserves }
 
 /--
 Advance from a join declaration to its continuation, retaining the exact
@@ -869,13 +703,9 @@ theorem joinPoint
                 joinLocals :=
                   entry.joinLocals.insert declaration declarationLocals
                 capturedReads :=
-                  ScopedCapturedReadBoundary.reindexVariables
-                    (sourceScope := entry.scope)
-                    (targetScope :=
-                      entry.scope.addJoin
-                        declaration.fvarId declaration.params.size)
-                    (fun _ inScope => inScope)
-                    entry.capturedReads
+                  entry.capturedReads.reindex (source := entry.scope)
+                    (target := entry.scope.addJoin declaration.fvarId declaration.params.size)
+                    fun _ inScope => inScope
               }⟩
 
 /--

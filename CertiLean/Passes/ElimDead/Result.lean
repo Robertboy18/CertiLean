@@ -97,28 +97,6 @@ theorem forgetProtected
       exact .unreachable hstates.forgetProtected
 
 /--
-Agreement on a larger live set implies agreement on a smaller set
-while retaining every captured ambient local.
--/
-theorem monoUsed
-    {primitives : Primitives}
-    {before after : UsedLocalDecls}
-    {ambient : FVarId → Prop}
-    {left right :
-      ExecResult (model primitives.withConcreteBoxing)}
-    (hagrees :
-      ExecResult.AgreesOnUsedOr primitives after ambient left right)
-    (hlive :
-      ∀ fvarId, UsedLocalDecls.Live before fvarId →
-        UsedLocalDecls.Live after fvarId) :
-    ExecResult.AgreesOnUsedOr primitives before ambient left right := by
-  cases hagrees with
-  | returned hstates =>
-      exact .returned (hstates.monoUsed hlive)
-  | unreachable hstates =>
-      exact .unreachable (hstates.monoUsed hlive)
-
-/--
 Result agreement on one live set covers another when every requested
 identifier is either still live or protected by the ambient predicate.
 -/
@@ -139,6 +117,24 @@ theorem monoCovered
       exact .returned (hstates.monoCovered hcovered)
   | unreachable hstates =>
       exact .unreachable (hstates.monoCovered hcovered)
+
+/--
+Agreement on a larger live set implies agreement on a smaller set
+while retaining every captured ambient local.
+-/
+theorem monoUsed
+    {primitives : Primitives}
+    {before after : UsedLocalDecls}
+    {ambient : FVarId → Prop}
+    {left right :
+      ExecResult (model primitives.withConcreteBoxing)}
+    (hagrees :
+      ExecResult.AgreesOnUsedOr primitives after ambient left right)
+    (hlive :
+      ∀ fvarId, UsedLocalDecls.Live before fvarId →
+        UsedLocalDecls.Live after fvarId) :
+    ExecResult.AgreesOnUsedOr primitives before ambient left right :=
+  monoCovered hagrees fun fvarId hliveBefore => .inl (hlive fvarId hliveBefore)
 
 end ExecResult.AgreesOnUsedOr
 

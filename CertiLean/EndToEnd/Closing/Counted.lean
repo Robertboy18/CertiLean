@@ -257,7 +257,8 @@ counts are accepted, and the nonpersistent increments of the body ask no room
 modeled externs; `input.functions` maps none of them, as the declaration is not one of them, and the
 calls of the linked names are counted runs at headroom 0 that keep the counts of the caller
 (`Header.countedCallsRefine_externLinks` at the literal header of the configuration,
-`Closing.Input.headerCertificates`).
+`Closing.Input.headerCertificates`). A counted body (`counted = true`) also has its setters guarded
+(`guarded`, `Runtime.setsGuarded`), since `CountsReady` asks writability only of counted objects.
 -/
 theorem CalleeEntryReady.entryCountedRefines_linked (ready : input.CalleeEntryReady)
     (body : input.CalleeBody) (links : List (Name × Clight.Function))
@@ -268,7 +269,9 @@ theorem CalleeEntryReady.entryCountedRefines_linked (ready : input.CalleeEntryRe
         dispatcherIds [input.declaration]
         (Source.Model.prims.withPartialApply globals)
         (input.linkedFunctions links) (ready.callee body input.program (dispatcher input.program))
-        counted [] input.code) :
+        counted [] input.code)
+    (guarded : counted = true → CertiLean.Runtime.setsGuarded true [] [] input.code = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true) :
     EntryCountedRefines input.program input.function input.declaration input.code 0 globals := by
   obtain ⟨header⟩ := input.headerCertificates.2
   have refined :
@@ -287,8 +290,9 @@ theorem CalleeEntryReady.entryCountedRefines_linked (ready : input.CalleeEntryRe
     (ready.callee body input.program (dispatcher input.program))
     (fun _ _ => refined.entries fun _ _ _ _ _ call d member named =>
       ready.undeclared d member (named ▸ Source.Model.Prim.mem_primNames call))
-    rfl bodyReady typed bound
-    execution).entryCountedCallRun
+    rfl bodyReady typed bound execution
+    (keeps := fun _ => Source.Model.prims_keepsCounted.withPartialApply globals)
+    (guarded := guarded)).readyCallRun
 
 /--
 **A certified body with increments refines from callers with the counts (claim level 1).**
@@ -312,11 +316,13 @@ theorem CalleeEntryReady.entryCountedRefines (ready : input.CalleeEntryReady)
         dispatcherIds [input.declaration]
         (Source.Model.prims.withPartialApply globals)
         input.functions (ready.callee body input.program (dispatcher input.program)) counted []
-        input.code) :
+        input.code)
+    (guarded : counted = true → CertiLean.Runtime.setsGuarded true [] [] input.code = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true) :
     EntryCountedRefines input.program input.function input.declaration input.code 0 globals :=
   ready.entryCountedRefines_linked body []
     (Header.externLinks_of_headerLinks Header.headerLinks_nil)
-    (input.linkedFunctions_nil ▸ bodyReady)
+    (input.linkedFunctions_nil ▸ bodyReady) guarded
 
 /-- `CalleeEntryReady.entryCountedRefines` for an input whose `calleeCheck` holds
 (`CalleeReady`), at the facts `CalleeReady.calleeBody` of its body: a body that is
@@ -329,9 +335,11 @@ theorem CalleeReady.entryCountedRefines (ready : input.CalleeReady) {globals : G
         dispatcherIds [input.declaration]
         (Source.Model.prims.withPartialApply globals)
         input.functions (ready.callee input.program (dispatcher input.program)) counted []
-        input.code) :
+        input.code)
+    (guarded : counted = true → CertiLean.Runtime.setsGuarded true [] [] input.code = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true) :
     EntryCountedRefines input.program input.function input.declaration input.code 0 globals :=
-  ready.toCalleeEntryReady.entryCountedRefines ready.calleeBody bodyReady
+  ready.toCalleeEntryReady.entryCountedRefines ready.calleeBody bodyReady guarded
 
 /-- `CalleeEntryReady.entryCountedRefines` for an input on the line route (`LineCalleeReady`), at
 the facts `LineCalleeReady.calleeBody` of its body: a body that is `CalleeBodyReadyAt … counted`
@@ -344,9 +352,11 @@ theorem LineCalleeReady.entryCountedRefines (ready : input.LineCalleeReady) {glo
         dispatcherIds [input.declaration]
         (Source.Model.prims.withPartialApply globals)
         input.functions (ready.callee input.program (dispatcher input.program)) counted []
-        input.code) :
+        input.code)
+    (guarded : counted = true → CertiLean.Runtime.setsGuarded true [] [] input.code = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true) :
     EntryCountedRefines input.program input.function input.declaration input.code 0 globals :=
-  ready.toCalleeEntryReady.entryCountedRefines ready.calleeBody bodyReady
+  ready.toCalleeEntryReady.entryCountedRefines ready.calleeBody bodyReady guarded
 
 /-- `CalleeEntryReady.entryCountedRefines_linked` for an input on the line route
 (`LineCalleeReady`), at the facts `LineCalleeReady.calleeBody` of its body: a body that is
@@ -362,9 +372,12 @@ theorem LineCalleeReady.entryCountedRefines_linked (ready : input.LineCalleeRead
         dispatcherIds [input.declaration]
         (Source.Model.prims.withPartialApply globals)
         (input.linkedFunctions links) (ready.callee input.program (dispatcher input.program))
-        counted [] input.code) :
+        counted [] input.code)
+    (guarded : counted = true → CertiLean.Runtime.setsGuarded true [] [] input.code = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true) :
     EntryCountedRefines input.program input.function input.declaration input.code 0 globals :=
   ready.toCalleeEntryReady.entryCountedRefines_linked ready.calleeBody links linked bodyReady
+    guarded
 
 /-- The callee of an input in a module of `moduleEntryCountedRefines_linked`: for an input whose
 `CalleeEntryReady` holds, the facts `body` of its body, a function map `functions` that maps its
@@ -410,7 +423,8 @@ linked names are header-row or conversion runs that keep the counts
 (`Header.countedCallsRefine_externLinks` at the literal header of the configuration,
 `Closing.Input.headerCertificates`); the closed calls are counted runs at headroom 0 by the knot
 (`ReadySignaturesAt.countedCallsRefine`), and the body of `member` under them is a counted run from
-headroom 0 to headroom 0 (`CalleeBodyReadyAt.countedClightCallRun_zero`).
+headroom 0 to headroom 0 (`CalleeBodyReadyAt.countedClightCallRun_zero`). Counted bodies also have
+their setters guarded (`guarded`, `Runtime.declsGuarded` of the declarations).
 -/
 theorem moduleEntryCountedRefinesWith_linked {input : Input} {members : List Input}
     {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
@@ -434,7 +448,11 @@ theorem moduleEntryCountedRefinesWith_linked {input : Input} {members : List Inp
     (nodup : (members.map fun member => member.declaration.name).Nodup)
     {member : Input} (mem : member ∈ members)
     (value : member.declaration.value = .code member.code)
-    (lookup : moduleLinkedFunctions members links member.declaration.name = some member.function) :
+    (lookup : moduleLinkedFunctions members links member.declaration.name = some member.function)
+    (guarded :
+      counted = true →
+        CertiLean.Runtime.declsGuarded true (members.map Input.declaration) = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true) :
     ModuleEntryCountedRefinesWith program runtime projectionIds globals
       (members.map Input.declaration) member.function member.declaration member.code 0 := by
   have undeclared : ∀ d ∈ members.map Input.declaration, d.name ∉ Source.primNames := by
@@ -463,6 +481,8 @@ theorem moduleEntryCountedRefinesWith_linked {input : Input} {members : List Inp
           (fun _ _ _ _ _ call => call) fun _ _ _ _ _ primitive =>
             moduleFunctions_eq_none_of_mem_primNames notExtern
               (Source.Model.Prim.mem_primNames primitive))
+      (keeps := fun _ => Source.Model.prims_keepsCounted.withPartialApply globals)
+      (guarded := fun allowed => CertiLean.Runtime.setsGuarded_of_declsGuarded (guarded allowed))
   intro arguments state entryState result bodyState typed bound execution
   obtain ⟨callee, declaration_eq, baseContext_eq, calleeLookup, bodyReady⟩ := callees member mem
   have code_eq : callee.code = member.code := by
@@ -479,7 +499,15 @@ theorem moduleEntryCountedRefinesWith_linked {input : Input} {members : List Inp
       (show 1 + 0 < 2 ^ 31 by decide) fun _ => rfl)
     callee (fun _ _ => readies.countedCallsRefineEntries (DeclaredNonvoid.of_outside outside)
       (show 1 + 0 < 2 ^ 31 by decide) fun _ => rfl)
-    baseContext_eq bodyReady typed bound execution).entryCountedCallRun
+    baseContext_eq bodyReady typed bound execution
+    (keeps := fun _ =>
+      (Source.Model.prims_keepsCounted.withPartialApply globals).closedCall
+        fun _ _ _ _ _ call => call)
+    (guarded := fun allowed => by
+      rw [code_eq]
+      exact CertiLean.Runtime.setsGuarded_of_declsGuarded (guarded allowed) _
+        (List.mem_map_of_mem mem) _ value)
+    ).readyCallRun
 
 /--
 **The members of a module with counted bodies and header-row calls refine under its closed calls
@@ -532,11 +560,15 @@ theorem moduleEntryCountedRefinesAt_linked {input : Input} {members : List Input
     (nodup : (members.map fun member => member.declaration.name).Nodup)
     {member : Input} (mem : member ∈ members)
     (value : member.declaration.value = .code member.code)
-    (lookup : moduleLinkedFunctions members links member.declaration.name = some member.function) :
+    (lookup : moduleLinkedFunctions members links member.declaration.name = some member.function)
+    (guarded :
+      counted = true →
+        CertiLean.Runtime.declsGuarded true (members.map Input.declaration) = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true) :
     ModuleEntryCountedRefinesAt program runtime projectionIds (members.map Input.declaration)
       member.function member.declaration member.code 0 :=
   moduleEntryCountedRefinesWith_linked checkedProgramInput links linked callees notExtern nodup mem
-    value lookup
+    value lookup guarded
 
 /--
 **The members of a module with counted bodies and header-row calls refine under its closed calls
@@ -572,10 +604,15 @@ theorem moduleEntryCountedRefines_linked {input : Input} {members : List Input}
     (nodup : (members.map fun member => member.declaration.name).Nodup)
     {member : Input} (mem : member ∈ members)
     (value : member.declaration.value = .code member.code)
-    (lookup : moduleLinkedFunctions members links member.declaration.name = some member.function) :
+    (lookup : moduleLinkedFunctions members links member.declaration.name = some member.function)
+    (guarded :
+      counted = true →
+        CertiLean.Runtime.declsGuarded true (members.map Input.declaration) = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true) :
     ModuleEntryCountedRefines input.program (members.map Input.declaration) member.function
       member.declaration member.code 0 :=
   moduleEntryCountedRefinesAt_linked rfl links linked callees notExtern nodup mem value lookup
+    guarded
 
 /--
 **The members of a module with counted bodies refine under its closed calls from callers with the
@@ -604,13 +641,17 @@ theorem moduleEntryCountedRefines {input : Input} {members : List Input} {counte
     (nodup : (members.map fun member => member.declaration.name).Nodup)
     {member : Input} (mem : member ∈ members)
     (value : member.declaration.value = .code member.code)
-    (lookup : moduleFunctions members member.declaration.name = some member.function) :
+    (lookup : moduleFunctions members member.declaration.name = some member.function)
+    (guarded :
+      counted = true →
+        CertiLean.Runtime.declsGuarded true (members.map Input.declaration) = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true) :
     ModuleEntryCountedRefines input.program (members.map Input.declaration) member.function
       member.declaration member.code 0 := by
   rw [← moduleLinkedFunctions_nil] at callees lookup
   exact moduleEntryCountedRefines_linked []
     (Header.externLinks_of_headerLinks Header.headerLinks_nil) callees notExtern nodup mem value
-    lookup
+    lookup guarded
 
 end Closing
 

@@ -63,7 +63,7 @@ example
     (includes : RefCountRuntimeLayer.Includes (IsScalarRuntimeLayer.extend base))
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate

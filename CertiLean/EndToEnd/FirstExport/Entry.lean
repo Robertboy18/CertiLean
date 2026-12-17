@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.FirstExport.Body
 import CertiLean.Simulation.Concrete.RootEntry
 import CertiLean.Simulation.Concrete.Data.ProjLetFact
+import CertiLean.Simulation.Concrete.Reads.Entry
 
 /-!
 # The pair argument of `firstExport`
@@ -51,7 +52,7 @@ the pair, with tag 0 and the object fields `(objectImage o).2` and `lean_box(n)`
 is a reference to the pair.
 -/
 def argumentImage (o : Option UInt32) (n : UInt32) : HeapImage × ImageValue :=
-  ((objectImage o).1 ++ [⟨0, [(objectImage o).2, .tagged n.toNat]⟩],
+  ((objectImage o).1 ++ [⟨0, [(objectImage o).2, .tagged n.toNat], [], []⟩],
     .ref (objectImage o).1.length)
 
 /-- The image of `(o, n)` and its argument are well-formed. -/
@@ -99,16 +100,8 @@ theorem argumentImage_source_locals (o : Option UInt32) (n : UInt32) (fvarId : F
 theorem entryState_read {o : Option UInt32} {n : UInt32} {fvarId : FVarId}
     {value : CertiLean.Runtime.Value}
     (read : (entryState o n).read fvarId = some value) :
-    fvarId = uniqFVarId 1 ∧ value = (argumentImage o n).2.source := by
-  simp only [entryState, CertiLean.Runtime.State.write,
-    CertiLean.Runtime.State.read] at read
-  split at read
-  · next sameName =>
-      refine ⟨?_, (Option.some.inj read).symm⟩
-      cases fvarId
-      exact congrArg FVarId.mk sameName
-  · rw [argumentImage_source_locals] at read
-    cases read
+    fvarId = uniqFVarId 1 ∧ value = (argumentImage o n).2.source :=
+  CertiLean.Runtime.State.read_write_unbound (argumentImage_source_locals o n) read
 
 /-- Every local of `entryState o n` has a generated value of its emitted type. -/
 theorem entryState_typed (o : Option UInt32) (n : UInt32) :
@@ -131,14 +124,12 @@ theorem argumentImage_source_heap {o : Option UInt32} {n : UInt32}
   cases o with
   | none =>
       simp [argumentImage, objectImage, HeapImage.source, HeapImage.sourceFrom,
-        CertiLean.Runtime.State.allocateConstructor,
         CertiLean.Runtime.State.allocate, CertiLean.Runtime.State.empty,
         CertiLean.Runtime.Heap.insert, CertiLean.Runtime.Heap.empty] at lookup
       obtain ⟨rfl, rfl⟩ := lookup
       exact ⟨by simp [argumentImage, objectImage], ⟨_, _, _, rfl⟩, rfl⟩
   | some m =>
       simp [argumentImage, objectImage, HeapImage.source, HeapImage.sourceFrom,
-        CertiLean.Runtime.State.allocateConstructor,
         CertiLean.Runtime.State.allocate, CertiLean.Runtime.State.empty,
         CertiLean.Runtime.Heap.insert, CertiLean.Runtime.Heap.empty] at lookup
       split at lookup

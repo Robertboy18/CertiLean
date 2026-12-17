@@ -65,7 +65,7 @@ theorem armReady (callee : GeneratedCallee program runtime) {owned borrowed : Li
     (apart : parameter.fvarId.name ≠ result.fvarId.name) :
     ClosureCasesReadyOn certified program runtime projectionIds P
       (base.withConcreteLiteral RuntimeLimits.lean64) functions callee paps applies [] tails
-      [(parameter.fvarId, [])] owned borrowed room [] []
+      [(parameter.fvarId, [])] (fun _ => none) owned borrowed room [] []
       (.let result (.return result.fvarId)) :=
   .literal (CertiLean.Runtime.withConcreteLiteral_refines base _) shape (.uint32 value) fresh
     (fun _ member => nomatch member) (fun _ member => nomatch member)
@@ -84,7 +84,7 @@ theorem bodyReady (callee : GeneratedCallee program runtime)
       other.name ≠ noneResult.fvarId.name ∧ other.name ≠ someResult.fvarId.name) :
     ClosureCasesReadyOn certified program runtime projectionIds P
       (base.withConcreteLiteral RuntimeLimits.lean64) functions callee paps applies [] tails
-      [(parameter.fvarId, [])] owned borrowed room [] [] code := by
+      [(parameter.fvarId, [])] (fun _ => none) owned borrowed room [] [] code := by
   have objectType :
       (isSome'.certified.input.directContext.localType parameter.fvarId).any Direct.isObjectType =
         true := by
@@ -112,7 +112,7 @@ example (callee : GeneratedCallee program runtime)
     (context_eq : callee.directContext = isSome'.certified.input.directContext) :
     ClosureCasesReadyOn certified program runtime projectionIds P
       (base.withConcreteLiteral RuntimeLimits.lean64) functions callee paps applies [] tails
-      [(parameter.fvarId, [])] [parameter.fvarId] [] room [] [] code :=
+      [(parameter.fvarId, [])] (fun _ => none) [parameter.fvarId] [] room [] [] code :=
   bodyReady certified projectionIds P base functions paps applies tails room callee context_eq
     (.inl (List.mem_singleton_self _))
     (fun _ member => by rw [List.mem_singleton.mp member]; decide)
@@ -126,7 +126,8 @@ theorem recordedReady :
         callee.code = isSome'.certified.input.code ∧
           ClosureCasesReadyOn certified program runtime projectionIds P
             (base.withConcreteLiteral RuntimeLimits.lean64) functions callee paps applies [] tails
-            [(parameter.fvarId, [])] [] [parameter.fvarId] room [] [] callee.code := by
+            [(parameter.fvarId, [])] (fun _ => none) [] [parameter.fvarId] room [] []
+            callee.code := by
   obtain ⟨callee, -, declaration_eq, body_eq, context_eq, -⟩ :=
     isSome'.certified.ready.generatedCallee parameterType program runtime
   have recorded : isSome'.certified.input.code = code := code_eq

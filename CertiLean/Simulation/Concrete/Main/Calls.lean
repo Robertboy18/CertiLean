@@ -79,7 +79,7 @@ noncomputable def unaryResult
     {function : Clight.Function}
     (functionType :
       ClightSemantics.functionType function =
-        InlineHeaderClight.unaryFunctionType ids resultType)
+        ids.projection.unaryFunctionType resultType)
     (member :
       (identifier, .function (.internal function)) ∈
         program.input.definitions)
@@ -100,7 +100,7 @@ noncomputable def unaryResult
       (Clight1FunctionEntry program runtime)
       caller continuation locals temps initialMemory finalMemory result
       (.variable identifier
-        (InlineHeaderClight.unaryFunctionType ids resultType))
+        (ids.projection.unaryFunctionType resultType))
       [argumentExpression] [InlineHeaderClight.objectPointerType ids]
       resultType Clight.defaultCallingConvention := by
   let resolution :=
@@ -120,8 +120,8 @@ noncomputable def unaryResult
     evaluateArguments
     findFunction := resolution.findFunction
     functionType := by
-      simpa [ClightSemantics.fundefType,
-        InlineHeaderClight.unaryFunctionType] using functionType
+      simpa [ClightSemantics.fundefType, InlineHeaderClight.objectPointerType,
+        ObjectHeaderIdentifiers.unaryFunctionType] using functionType
     executeCallee := callee.execute caller continuation
   }
 
@@ -169,25 +169,15 @@ def withAssignment
     GeneratedMainSimulation.ResolvedCallAssignmentResources model
       functionEntry caller continuation locals temps initialMemory
       callMemory finalMemory result functionExpression arguments
-      argumentTypes resultType convention left where
-  calledFunction := call.calledFunction
-  functionValue := call.functionValue
-  resultValue := call.resultValue
-  convertedValue := convertedValue
-  argumentValues := call.argumentValues
-  calleeTraces := call.calleeTraces
-  block := block
-  offset := offset
-  bitfield := bitfield
-  classify := call.classify
-  evaluateFunction := call.evaluateFunction
-  evaluateArguments := call.evaluateArguments
-  findFunction := call.findFunction
-  functionType := call.functionType
-  executeCallee := call.executeCallee
-  evaluateLeft := evaluateLeft
-  castResult := castResult
-  assignResult := assignResult
+      argumentTypes resultType convention left :=
+  { call with
+    convertedValue := convertedValue
+    block := block
+    offset := offset
+    bitfield := bitfield
+    evaluateLeft := evaluateLeft
+    castResult := castResult
+    assignResult := assignResult }
 
 /-- Caller resources for the exact internal `lean_io_result_is_ok`. -/
 noncomputable def resultIsOk
@@ -486,7 +476,7 @@ structure Resources
       ClightSemantics.TempEnvironment (clightModel program runtime))
     (initialMemory : Memory.State)
     (value : Value)
-    (view : IOResultView Value) where
+    (view : GeneratedMainRuntimeContract.IOResultView Value) where
   finalMemory : Memory.State
   call :
     GeneratedMainSimulation.ResolvedCallResultResources
@@ -567,7 +557,7 @@ theorem ofRepresentation
       ClightSemantics.TempEnvironment (clightModel program runtime))
     (initialMemory : Memory.State)
     (value : Value)
-    (view : IOResultView Value)
+    (view : GeneratedMainRuntimeContract.IOResultView Value)
     (readiness :
       GeneratedMainResultPreservation.Readiness data
         (clightModel program runtime)
@@ -648,10 +638,10 @@ theorem ofRepresentation
         ToClight.pointerType,
         InlineHeaderClight.boolType,
         InlineHeaderClight.functionExpression,
-        InlineHeaderClight.unaryFunctionType,
+        ObjectHeaderIdentifiers.unaryFunctionType,
         InlineHeaderClight.objectPointerType,
         InlineHeaderClight.objectType,
-        ProjectionHeaderClight.objectPointerType] using
+        ObjectHeaderIdentifiers.objectPointerType] using
         internalCall.classify
     evaluateFunction := by
       simpa [ids, functionIdentifier_eq,
@@ -662,17 +652,17 @@ theorem ofRepresentation
         ToClight.pointerType,
         InlineHeaderClight.boolType,
         InlineHeaderClight.functionExpression,
-        InlineHeaderClight.unaryFunctionType,
+        ObjectHeaderIdentifiers.unaryFunctionType,
         InlineHeaderClight.objectPointerType,
         InlineHeaderClight.objectType,
-        ProjectionHeaderClight.objectPointerType] using
+        ObjectHeaderIdentifiers.objectPointerType] using
         internalCall.evaluateFunction
     evaluateArguments := by
       simpa [GeneratedMain.objectPointerType,
         ToClight.pointerType,
         InlineHeaderClight.objectPointerType,
         InlineHeaderClight.objectType,
-        ProjectionHeaderClight.objectPointerType] using
+        ObjectHeaderIdentifiers.objectPointerType] using
         internalCall.evaluateArguments
     findFunction := internalCall.findFunction
     functionType := by
@@ -683,7 +673,7 @@ theorem ofRepresentation
         InlineHeaderClight.boolType,
         InlineHeaderClight.objectPointerType,
         InlineHeaderClight.objectType,
-        ProjectionHeaderClight.objectPointerType] using
+        ObjectHeaderIdentifiers.objectPointerType] using
         internalCall.functionType
     executeCallee := internalCall.executeCallee
   }

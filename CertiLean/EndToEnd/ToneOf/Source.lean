@@ -221,24 +221,12 @@ def internalToneOfDeclaration : Decl .impure where
 /-! ## The prepared function section and the emitted C -/
 
 /-- The C names and modes the emitter resolves for `tone`. -/
-def toneInformation : Direct.FunctionInfo where
-  signature := internalToneDeclaration.toSignature
-  cName := environment.symbolStem ``tone
-  declarationCName := environment.symbolStem ``tone
-  initName := "_init_" ++ environment.symbolStem ``tone
-  referenceMode := .ordinary
-  declarationMode := .ordinary
-  callMode := .ordinary
+def toneInformation : Direct.FunctionInfo :=
+  ordinaryInfo internalToneDeclaration.toSignature (environment.symbolStem ``tone)
 
 /-- The C names and modes the emitter resolves for `toneOf`. -/
-def toneOfInformation : Direct.FunctionInfo where
-  signature := internalToneOfDeclaration.toSignature
-  cName := environment.symbolStem ``toneOf
-  declarationCName := environment.symbolStem ``toneOf
-  initName := "_init_" ++ environment.symbolStem ``toneOf
-  referenceMode := .ordinary
-  declarationMode := .ordinary
-  callMode := .ordinary
+def toneOfInformation : Direct.FunctionInfo :=
+  ordinaryInfo internalToneOfDeclaration.toSignature (environment.symbolStem ``toneOf)
 
 /--
 The impure binders of the internalized local context of both declarations, in

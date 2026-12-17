@@ -34,7 +34,10 @@ at every result relation:
   `unreach type` reaches (`Exec.unreachable_iff`).
 * `ScalarSetters.countedScalarSetRecursiveWith` and `.countedUSizeSetRecursiveWith`: one `sset` or
   `uset`, along either setter route of the header (`ScalarSetters`), with one further entry premise
-  that the store keeps (`KeepsReplaceStore`, `KeepsPreserveTarget`);
+  that the store keeps (`KeepsReplaceStore`, `KeepsPreserveTarget`); their forms
+  `ScalarSetters.countedScalarSetRecursiveStore`, `.countedUSizeSetRecursiveStore` and
+  `ScalarSetChain.countedRecursiveStore` take any premise that the setter steps keep
+  (`KeepsScalarStoreExtend`), the scalar heap relation included;
 * `ScalarSetChain.countedRecursiveWith`, `ScalarSetChain.countedRecursive` (its case at the premise
   `True`), `countedReferenceConstructorLetStripRecursiveWith` and
   `countedReferenceConstructorLetStripRecursive` (its case at the facts and the premise `True`): a
@@ -222,22 +225,14 @@ theorem countedBoxedScalarLetRecursiveWith
         (Clight.Statement.sourceSeq
           (child.simulation.clightStatements ++ clightTail))
         executionContinuation)
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail
         edge.execution.lowering.prefixEmission
         child.simulation.emission)
       edge.execution.lowering.statementLowering steps
-      (by simp [Clight1.boxedScalarLetClightStatement])
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation :=
-        .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+      (by simp [Clight1.boxedScalarLetClightStatement])⟩
 
 /--
 `LocatedRecursiveWith.boxedScalarLet` (`StraightLine.lean`) for the counted simulations, at every
@@ -472,22 +467,13 @@ theorem countedNaturalLetRecursiveWith
         (Clight.Statement.sourceSeq
           (child.simulation.clightStatements ++ clightTail))
         executionContinuation)
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail
         edge.execution.lowering.prefixEmission
         child.simulation.emission)
-      edge.execution.lowering.statementLowering steps
-      (by simp [literalCallClightStatement])
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation :=
-        .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+      edge.execution.lowering.statementLowering steps (by simp [literalCallClightStatement])⟩
 
 /--
 `LocatedRecursiveWith.naturalLet` (`StraightLine.lean`) for the counted simulations, at every result
@@ -582,21 +568,9 @@ theorem countedUnreachableRecursive
 
 end LocatedEntryRelation
 
-/--
-One `sset objectId[wordIndex, offset] : type := valueId` in front of `next`, along the setter
-routes `setters` of the runtime header, at every result relation `resultRelation`, with one further
-entry premise `extra` that survives the store (`KeepsReplaceStore`, `keepsStore`) and target-only
-activity that preserves every existing block in an extended world (`KeepsPreserveTarget`,
-`keepsPreserve`): a simulation of `next` under `CountsReady headroom`, `nextFact` and `extra`
-extends to one of the `sset` under `CountsReady headroom`, `fact` and `extra` when every source
-scalar set from a state with `fact` reaches one with `nextFact` (`transport`). An external setter
-runs by the scalar-setter layer that `runtime` includes
-(`LocatedEntryRelation.countedFramedScalarSetRecursiveWith`); a header that defines the integer
-setters as Clight1 functions runs an integer setter by its body
-(`.countedFramedScalarSetInternalRecursiveWith`) and declares the float setters as external
-functions.
--/
-theorem ScalarSetters.countedScalarSetRecursiveWith
+section ScalarSet
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -644,6 +618,7 @@ theorem ScalarSetters.countedScalarSetRecursiveWith
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
     {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (transport :
       ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value},
@@ -651,35 +626,51 @@ theorem ScalarSetters.countedScalarSetRecursiveWith
           CertiLean.Runtime.ScalarSet primitives.byteOrder sourceObject wordIndex offset
               sourceValue type source later →
             nextFact later)
-    (keepsStore : KeepsReplaceStore extra)
-    (keepsPreserve : KeepsPreserveTarget extra)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
+
+include includes environment setters littleEndian offsetFit aligned transport counted
+
+/--
+`ScalarSetters.countedScalarSetRecursiveWith` at every further entry premise `extra` that survives
+the setter steps (`KeepsScalarStoreExtend`, `keeps`), at every result relation `resultRelation`:
+a simulation of `next` under `CountsReady headroom`, `nextFact` and `extra` extends to one of
+`sset objectId[wordIndex, offset] : type := valueId; next` under `CountsReady headroom`, `fact` and
+`extra`, along the setter routes `setters` of the runtime header: an external setter by
+`LocatedEntryRelation.countedFramedScalarSetRecursiveStore`, a Clight1 integer setter by
+`.countedFramedScalarSetInternalRecursiveStore`. Each step keeps the scalar heap relation, so
+`extra` may be the scalar heap relation (`KeepsScalarStoreExtend.scalarHeap`).
+The `sset` and `next` share the Clight tail `clightTail`, which is arbitrary.
+-/
+theorem ScalarSetters.countedScalarSetRecursiveStore
+    (keeps : KeepsScalarStoreExtend extra)
     (nextRecursive :
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
         primitives projectionIds directContext lowered functionContinuation
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-        next [] root
+        next clightTail root
         (entryPremises :=
           [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
         primitives projectionIds directContext lowered functionContinuation
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-        (.sset objectId wordIndex offset valueId type next) [] root
+        (.sset objectId wordIndex offset valueId type next) clightTail root
         (entryPremises :=
           [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
   cases setters with
   | external scalar _ =>
       exact
-        LocatedEntryRelation.countedFramedScalarSetRecursiveWith includes environment
-          littleEndian (fun _ => scalar _) offsetFit aligned transport keepsStore nextRecursive
+        LocatedEntryRelation.countedFramedScalarSetRecursiveStore includes environment
+          littleEndian (fun _ => scalar _) offsetFit aligned transport counted
+            keeps.keepsScalarStore nextRecursive
   | internal emittedProgram composites_eq certificate float =>
       by_cases integer :
           ∀ {fieldType : ScalarFieldType}, fieldType.supported.expr = type →
             (DataSetterRuntimeHeaderClight.scalarSetIdentifier?
               ConstructorSetter.identifiers fieldType).isSome
       · exact
-          LocatedEntryRelation.countedFramedScalarSetInternalRecursiveWith environment
+          LocatedEntryRelation.countedFramedScalarSetInternalRecursiveStore environment
             emittedProgram composites_eq certificate littleEndian integer offsetFit aligned
-            transport keepsStore keepsPreserve nextRecursive
+            transport counted keeps nextRecursive
       · obtain ⟨floatType, floatType_eq, notInteger⟩ :
             ∃ fieldType : ScalarFieldType,
               fieldType.supported.expr = type ∧
@@ -691,24 +682,57 @@ theorem ScalarSetters.countedScalarSetRecursiveWith
             Classical.byContradiction fun notSome =>
               noFloat ⟨fieldType, type_eq, notSome⟩
         exact
-          LocatedEntryRelation.countedFramedScalarSetRecursiveWith includes environment
+          LocatedEntryRelation.countedFramedScalarSetRecursiveStore includes environment
             littleEndian
             (fun {fieldType} type_eq => by
               obtain rfl :=
                 ScalarFieldType.supported_expr_injective
                   (type_eq.trans floatType_eq.symm)
               exact float fieldType (Option.not_isSome_iff_eq_none.mp notInteger))
-            offsetFit aligned transport keepsStore nextRecursive
+            offsetFit aligned transport counted keeps.keepsScalarStore nextRecursive
+
 
 /--
-One `uset objectId[index] := valueId` in front of `next`, along the setter routes `setters` of the
-runtime header, at every result relation `resultRelation`, with one further entry premise `extra`
-kept as in `ScalarSetters.countedScalarSetRecursiveWith`: an external `lean_ctor_set_usize` runs by
-the scalar-setter layer that `runtime` includes
-(`LocatedEntryRelation.countedFramedUSizeSetRecursiveWith`), a Clight1 one by its body
-(`.countedFramedUSizeSetInternalRecursiveWith`).
+One `sset objectId[wordIndex, offset] : type := valueId` in front of `next`, along the setter
+routes `setters` of the runtime header, at every result relation `resultRelation`, with one further
+entry premise `extra` that survives the store (`KeepsReplaceStore`, `keepsStore`) and target-only
+activity that preserves every existing block in an extended world (`KeepsPreserveTarget`,
+`keepsPreserve`): a simulation of `next` under `CountsReady headroom`, `nextFact` and `extra`
+extends to one of the `sset` under `CountsReady headroom`, `fact` and `extra` when every source
+scalar set from a state with `fact` reaches one with `nextFact` (`transport`). An external setter
+runs by the scalar-setter layer that `runtime` includes
+(`LocatedEntryRelation.countedFramedScalarSetRecursiveWith`); a header that defines the integer
+setters as Clight1 functions runs an integer setter by its body
+(`.countedFramedScalarSetInternalRecursiveWith`) and declares the float setters as external
+functions.
+The `sset` and `next` share the Clight tail `clightTail`, which is arbitrary.
+It is `ScalarSetters.countedScalarSetRecursiveStore` at such a premise
+(`KeepsReplaceStore.keepsScalarStoreExtend`).
 -/
-theorem ScalarSetters.countedUSizeSetRecursiveWith
+theorem ScalarSetters.countedScalarSetRecursiveWith
+    (keepsStore : KeepsReplaceStore extra)
+    (keepsPreserve : KeepsPreserveTarget extra)
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        next clightTail root
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        (.sset objectId wordIndex offset valueId type next) clightTail root
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
+  setters.countedScalarSetRecursiveStore includes environment littleEndian offsetFit aligned
+    transport counted (keepsStore.keepsScalarStoreExtend keepsPreserve) nextRecursive
+
+end ScalarSet
+
+section USizeSet
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -750,37 +774,176 @@ theorem ScalarSetters.countedUSizeSetRecursiveWith
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
     {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (transport :
       ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value},
         fact source →
           CertiLean.Runtime.USizeSet sourceObject index sourceValue source later →
             nextFact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
+
+include includes environment setters indexFit transport counted
+
+/--
+`ScalarSetters.countedUSizeSetRecursiveWith` at every further entry premise `extra` that survives
+the setter steps (`KeepsScalarStoreExtend`, `keeps`), as in
+`ScalarSetters.countedScalarSetRecursiveStore`: an external `lean_ctor_set_usize` by
+`LocatedEntryRelation.countedFramedUSizeSetRecursiveStore`, a Clight1 one by
+`.countedFramedUSizeSetInternalRecursiveStore`.
+The `uset` and `next` share the Clight tail `clightTail`, which is arbitrary.
+-/
+theorem ScalarSetters.countedUSizeSetRecursiveStore
+    (keeps : KeepsScalarStoreExtend extra)
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        next clightTail root
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        (.uset objectId index valueId next) clightTail root
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
+  cases setters with
+  | external _ usize =>
+      exact
+        LocatedEntryRelation.countedFramedUSizeSetRecursiveStore includes environment usize
+          indexFit transport counted keeps.keepsScalarStore nextRecursive
+  | internal emittedProgram composites_eq certificate _ =>
+      exact
+        LocatedEntryRelation.countedFramedUSizeSetInternalRecursiveStore environment
+          emittedProgram composites_eq certificate indexFit transport counted keeps
+          nextRecursive
+
+
+/--
+One `uset objectId[index] := valueId` in front of `next`, along the setter routes `setters` of the
+runtime header, at every result relation `resultRelation`, with one further entry premise `extra`
+kept as in `ScalarSetters.countedScalarSetRecursiveWith`: an external `lean_ctor_set_usize` runs by
+the scalar-setter layer that `runtime` includes
+(`LocatedEntryRelation.countedFramedUSizeSetRecursiveWith`), a Clight1 one by its body
+(`.countedFramedUSizeSetInternalRecursiveWith`).
+The `uset` and `next` share the Clight tail `clightTail`, which is arbitrary.
+It is `ScalarSetters.countedUSizeSetRecursiveStore` at such a premise
+(`KeepsReplaceStore.keepsScalarStoreExtend`).
+-/
+theorem ScalarSetters.countedUSizeSetRecursiveWith
     (keepsStore : KeepsReplaceStore extra)
     (keepsPreserve : KeepsPreserveTarget extra)
     (nextRecursive :
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
         primitives projectionIds directContext lowered functionContinuation
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-        next [] root
+        next clightTail root
         (entryPremises :=
           [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
         primitives projectionIds directContext lowered functionContinuation
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-        (.uset objectId index valueId next) [] root
+        (.uset objectId index valueId next) clightTail root
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
+  setters.countedUSizeSetRecursiveStore includes environment indexFit transport counted
+    (keepsStore.keepsScalarStoreExtend keepsPreserve) nextRecursive
+
+end USizeSet
+
+/--
+`ScalarSetChain.countedRecursiveWith` at every further entry premise `extra` that survives the
+setter steps (`KeepsScalarStoreExtend`, `keeps`): a simulation of `tail` under
+`CountsReady headroom`, `fact` and `extra` extends to every chain `code` of scalar setters on
+`target` followed by `tail` (`ScalarSetChain`), one setter at a time
+(`ScalarSetters.countedScalarSetRecursiveStore`, `.countedUSizeSetRecursiveStore`). Every setter
+step keeps the scalar heap relation, so `extra` may be the scalar heap relation
+(`KeepsScalarStoreExtend.scalarHeap`): the stores into a fresh constructor object then keep the
+scalar areas of the whole heap related.
+-/
+theorem ScalarSetChain.countedRecursiveStore
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {functionDeclaration : Decl .impure}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    (includes : ScalarSetRuntimeLayer.Includes runtime program)
+    (environment :
+      ErasedLetProgramEnvironment certified program
+        runtime functionDeclaration directContext lowered.function)
+    (setters : ScalarSetters program runtimeHeader)
+    (littleEndian : primitives.byteOrder = .little)
+    {target : FVarId}
+    {tail code : Code .impure}
+    {headroom : Nat}
+    {fact : Runtime.State → Prop}
+    {root : Option LexicalRoot}
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (keeps : KeepsScalarStoreExtend extra)
+    (scalarFact :
+      ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value}
+        {wordIndex offset : Nat} {type : Expr},
+        fact source →
+          CertiLean.Runtime.ScalarSet primitives.byteOrder sourceObject wordIndex offset
+              sourceValue type source later →
+            fact later)
+    (usizeFact :
+      ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value} {index : Nat},
+        fact source →
+          CertiLean.Runtime.USizeSet sourceObject index sourceValue source later → fact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt target)
+    (chain : ScalarSetChain target tail code)
+    (tailRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        tail [] root
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        code [] root
         (entryPremises :=
           [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
-  cases setters with
-  | external _ usize =>
+  induction chain with
+  | nil => exact tailRecursive
+  | scalarSet offsetFit aligned _ restRecursive =>
       exact
-        LocatedEntryRelation.countedFramedUSizeSetRecursiveWith includes environment usize
-          indexFit transport keepsStore nextRecursive
-  | internal emittedProgram composites_eq certificate _ =>
+        setters.countedScalarSetRecursiveStore includes environment littleEndian offsetFit
+          aligned (fact := fact) (nextFact := fact) (fun holds set => scalarFact holds set)
+          counted keeps restRecursive
+  | usizeSet indexFit _ restRecursive =>
       exact
-        LocatedEntryRelation.countedFramedUSizeSetInternalRecursiveWith environment
-          emittedProgram composites_eq certificate indexFit transport keepsStore keepsPreserve
-          nextRecursive
+        setters.countedUSizeSetRecursiveStore includes environment indexFit
+          (fact := fact) (nextFact := fact) (fun holds set => usizeFact holds set) counted
+          keeps restRecursive
+
 
 /--
 `ScalarSetChain.writableRecursive` (`Data/ScalarSetInternal.lean`) for the counted simulations, at
@@ -792,8 +955,10 @@ an extended world (`KeepsPreserveTarget`, `keepsPreserve`): a simulation of `tai
 `target` followed by `tail` (`ScalarSetChain`), under the same execution continuation and frame,
 one setter at a time along the setter routes `setters` of the runtime header
 (`ScalarSetters.countedScalarSetRecursiveWith`, `.countedUSizeSetRecursiveWith`). Each setter
-stores past the count word, so the counts carry over; no premise on `target` is needed, since the
-scalar area of every object is writable at every related memory.
+stores past the count word, so the counts carry over; `fact` makes the object of `target` counted
+(`counted`), so its scalar area is writable at every related memory.
+It is `ScalarSetChain.countedRecursiveStore` at such a premise
+(`KeepsReplaceStore.keepsScalarStoreExtend`).
 -/
 theorem ScalarSetChain.countedRecursiveWith
     {moduleName : Name}
@@ -850,6 +1015,7 @@ theorem ScalarSetChain.countedRecursiveWith
       ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value} {index : Nat},
         fact source →
           CertiLean.Runtime.USizeSet sourceObject index sourceValue source later → fact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt target)
     (chain : ScalarSetChain target tail code)
     (tailRecursive :
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
@@ -863,19 +1029,10 @@ theorem ScalarSetChain.countedRecursiveWith
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
         code [] root
         (entryPremises :=
-          [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
-  induction chain with
-  | nil => exact tailRecursive
-  | scalarSet offsetFit aligned _ restRecursive =>
-      exact
-        setters.countedScalarSetRecursiveWith includes environment littleEndian offsetFit
-          aligned (fact := fact) (nextFact := fact) (fun holds set => scalarFact holds set)
-          keepsStore keepsPreserve restRecursive
-  | usizeSet indexFit _ restRecursive =>
-      exact
-        setters.countedUSizeSetRecursiveWith includes environment indexFit
-          (fact := fact) (nextFact := fact) (fun holds set => usizeFact holds set) keepsStore
-          keepsPreserve restRecursive
+          [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
+  ScalarSetChain.countedRecursiveStore includes environment setters littleEndian
+    (keepsStore.keepsScalarStoreExtend keepsPreserve) scalarFact usizeFact counted chain
+    tailRecursive
 
 /--
 `ScalarSetChain.writableRecursive` (`Data/ScalarSetInternal.lean`) for the counted simulations, at
@@ -886,9 +1043,11 @@ every result relation `resultRelation` and the fact `True`: a counted simulation
 includes (`LocatedEntryRelation.countedFramedScalarSetRecursive`,
 `.countedFramedUSizeSetRecursive`), a Clight1 setter by its body
 (`.countedFramedScalarSetInternalRecursive`, `.countedFramedUSizeSetInternalRecursive`). Each
-setter stores past the count word, so the counts carry over; no premise on `target` is needed,
-since the scalar area of every object is writable at every related memory. It is
-`ScalarSetChain.countedRecursiveWith` at the fact `True` and the further entry premise `True`.
+setter stores past the count word, so the counts carry over, and keeps every counted object counted
+(`Runtime.ScalarSet.keepsCounted`, `Runtime.USizeSet.keepsCounted`), so the fact that the object
+of `target` is counted (`State.CountedAt`) carries over too and its scalar area is writable at every
+related memory. It is `ScalarSetChain.countedRecursiveWith` at that fact and the further entry
+premise `True`.
 -/
 theorem ScalarSetChain.countedRecursive
     {moduleName : Name}
@@ -934,26 +1093,23 @@ theorem ScalarSetChain.countedRecursive
     (tailRecursive :
       CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
         lowered functionContinuation executionContinuation targetLocals rootAllocation reserved
-        rootMemory sourceJoins sourceResult resultRelation headroom (fun _ => True) tail root) :
+        rootMemory sourceJoins sourceResult resultRelation headroom
+        (fun source => source.CountedAt target) tail root) :
     CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
       functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-      sourceJoins sourceResult resultRelation headroom (fun _ => True) code root :=
+      sourceJoins sourceResult resultRelation headroom (fun source => source.CountedAt target)
+      code root :=
   LocatedEntryRelation.countedOfTrueStep
     (ScalarSetChain.countedRecursiveWith includes environment setters littleEndian
-      (fact := fun _ => True) (extra := fun _ _ _ => True) (fun _ _ _ _ _ _ _ => trivial)
-      (fun _ _ _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) chain)
+      (fact := fun source => source.CountedAt target) (extra := fun _ _ _ => True)
+      (fun _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ => trivial)
+      (fun holds set => holds.keep (CertiLean.Runtime.ScalarSet.keepsCounted set))
+      (fun holds set => holds.keep (CertiLean.Runtime.USizeSet.keepsCounted set)) id chain)
     tailRecursive
 
-/--
-A `let x := ctor info arguments; code` of a constructor with a field extends a simulation of
-`ScalarSetChain.strip x code` under `CountsReady headroom`, `nextFact` and `extra` to one of the
-`let` under `CountsReady headroom`, `fact` and `extra`, at every result relation and root, when the
-constructor step takes `fact` to `nextFact` (`transport`) and carries `extra` over
-(`extraTransport`), and the scalar and `size_t` sets keep `nextFact` (`scalarFact`, `usizeFact`)
-and `extra` (`keepsStore`, `keepsPreserve`): `countedReferenceConstructorLetRecursiveWith` followed
-by `ScalarSetChain.countedRecursiveWith`.
--/
-theorem LocatedEntryRelation.countedReferenceConstructorLetStripRecursiveWith
+section ConstructorStrip
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1006,10 +1162,104 @@ theorem LocatedEntryRelation.countedReferenceConstructorLetStripRecursiveWith
     {fact nextFact : Runtime.State → Prop}
     (transport :
       ∀ {state evaluatedState : Runtime.State} {value : Runtime.Value},
-        fact state →
+        fact state → SourceStateTyped directContext state →
           EvalLet (Runtime.model primitives) state declaration.type declaration.value
               evaluatedState value →
             nextFact ((Runtime.model primitives).write evaluatedState declaration.fvarId value))
+
+include constructorIncludes setterIncludes environment objectSetHeader setters littleEndian
+  valueShape reference room transport
+
+/--
+A `let x := ctor info arguments; code` of a constructor with a field extends a simulation of
+`ScalarSetChain.strip x code` under `CountsReady headroom`, `nextFact` and `extra` to one of the
+`let` under `CountsReady headroom`, `fact` and `extra`, at every result relation and root, when the
+constructor step takes `fact` at a typed state to `nextFact` (`transport`) and carries `extra` over,
+given that the step keeps the scalar heap relation for a constructor with no `size_t` field and
+fewer than eight scalar bytes (`extraTransport`), and the scalar and `size_t` sets keep `nextFact`
+(`scalarFact`, `usizeFact`) and `extra` (`KeepsScalarStoreExtend`, `keeps`):
+`countedReferenceConstructorLetRecursiveScalar` followed by `ScalarSetChain.countedRecursiveStore`,
+at `nextFact` and the fact that the new object of `x` is counted, as in
+`countedReferenceConstructorLetStripRecursiveWith`. So `extra` may contain the scalar heap
+relation for such constructors.
+-/
+theorem LocatedEntryRelation.countedReferenceConstructorLetStripRecursiveStore
+    (extraTransport :
+      ∀ {allocation laterAllocation : BlockAllocation} {targetMemory laterMemory : Memory.State}
+        {sourceState evaluatedState : Runtime.State} {values : List Runtime.Value}
+        {value : Runtime.Value},
+        sourceState.allocateConstructor info values = (evaluatedState, value) →
+          allocation.Extends laterAllocation →
+          (∀ address found, sourceState.heap address = some found →
+            address < allocation.sourceNext ∧
+              targetMemory.PreservesReservedBlocks
+                (fun block => block = allocation.embedding address) laterMemory) →
+          (∃ reserved, AllocationStateRelation projectionIds reserved allocation sourceState
+            targetMemory) →
+          (info.usize = 0 → info.ssize < 8 →
+            EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap
+                targetMemory →
+              EmbeddedConstructorScalarHeapRelation laterAllocation.embedding
+                ((Runtime.model primitives).write evaluatedState declaration.fvarId value).heap
+                laterMemory) →
+          extra allocation sourceState targetMemory →
+            extra laterAllocation
+              ((Runtime.model primitives).write evaluatedState declaration.fvarId value)
+              laterMemory)
+    (keeps : KeepsScalarStoreExtend extra)
+    (scalarFact :
+      ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value}
+        {wordIndex offset : Nat} {type : Expr},
+        nextFact source →
+          CertiLean.Runtime.ScalarSet primitives.byteOrder sourceObject wordIndex offset
+              sourceValue type source later →
+            nextFact later)
+    (usizeFact :
+      ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value} {index : Nat},
+        nextFact source →
+          CertiLean.Runtime.USizeSet sourceObject index sourceValue source later →
+            nextFact later)
+    (tailRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        (ScalarSetChain.strip declaration.fvarId code) [] root
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation (.let declaration code) [] root
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
+  LocatedEntryRelation.countedReferenceConstructorLetRecursiveScalar
+    constructorIncludes environment.checkedProgramInput environment.directContext_eq
+    environment.functionNames objectSetHeader valueShape reference room
+    (nextFact := fun state => nextFact state ∧ LocalCount declaration.fvarId 1 state)
+    (fun holds typed evaluation =>
+      ⟨transport holds typed evaluation,
+        LocalCount.constructorLet valueShape reference evaluation⟩)
+    extraTransport
+    (ScalarSetChain.countedRecursiveStore setterIncludes environment setters littleEndian
+      keeps (fun holds set => ⟨scalarFact holds.1 set, holds.2.scalarSet set⟩)
+      (fun holds set => ⟨usizeFact holds.1 set, holds.2.usizeSet set⟩)
+      (fun holds => holds.2.countedAt) (ScalarSetChain.strip_chain declaration.fvarId code)
+      (fun valid avoids below unreserved _ _ _ _ _ located counts holds =>
+        tailRecursive valid avoids below unreserved located counts holds.1))
+
+/--
+A `let x := ctor info arguments; code` of a constructor with a field extends a simulation of
+`ScalarSetChain.strip x code` under `CountsReady headroom`, `nextFact` and `extra` to one of the
+`let` under `CountsReady headroom`, `fact` and `extra`, at every result relation and root, when the
+constructor step takes `fact` at a typed state to `nextFact` (`transport`) and carries `extra` over
+(`extraTransport`), and the scalar and `size_t` sets keep `nextFact` (`scalarFact`, `usizeFact`)
+and `extra` (`keepsStore`, `keepsPreserve`): `countedReferenceConstructorLetRecursiveWith` followed
+by `ScalarSetChain.countedRecursiveWith`, at `nextFact` and the fact that the new object of `x` is
+counted: it has the count `1` after the `let` (`LocalCount.constructorLet`), which the setters keep
+(`LocalCount.scalarSet`, `LocalCount.usizeSet`). It is
+`countedReferenceConstructorLetStripRecursiveStore` at `extra`s that survive the store and
+target-only activity.
+-/
+theorem LocatedEntryRelation.countedReferenceConstructorLetStripRecursiveWith
     (extraTransport :
       ∀ {allocation laterAllocation : BlockAllocation} {targetMemory laterMemory : Memory.State}
         {sourceState evaluatedState : Runtime.State} {values : List Runtime.Value}
@@ -1052,13 +1302,14 @@ theorem LocatedEntryRelation.countedReferenceConstructorLetStripRecursiveWith
       rootAllocation sourceJoins sourceResult resultRelation (.let declaration code) [] root
       (entryPremises :=
         [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
-  LocatedEntryRelation.countedReferenceConstructorLetRecursiveWith
-    constructorIncludes environment.checkedProgramInput environment.directContext_eq
-    environment.functionNames objectSetHeader valueShape reference room
-    (fun holds _ evaluation => transport holds evaluation) extraTransport
-    (ScalarSetChain.countedRecursiveWith setterIncludes environment setters littleEndian
-      keepsStore keepsPreserve scalarFact usizeFact
-      (ScalarSetChain.strip_chain declaration.fvarId code) tailRecursive)
+  LocatedEntryRelation.countedReferenceConstructorLetStripRecursiveStore constructorIncludes
+    setterIncludes environment objectSetHeader setters littleEndian valueShape reference room
+    transport
+    (fun allocated extension frames relation _ holds =>
+      extraTransport allocated extension frames relation holds)
+    (keepsStore.keepsScalarStoreExtend keepsPreserve) scalarFact usizeFact tailRecursive
+
+end ConstructorStrip
 
 /--
 `LocatedEntryRelation.referenceConstructorLetStripFramedRecursive` (`Heap/ScalarSet.lean`) for the
@@ -1134,7 +1385,7 @@ theorem LocatedEntryRelation.countedReferenceConstructorLetStripRecursive
     (LocatedEntryRelation.countedReferenceConstructorLetStripRecursiveWith constructorIncludes
       setterIncludes environment objectSetHeader setters littleEndian valueShape reference room
       (fact := fun _ => True) (nextFact := fun _ => True) (extra := fun _ _ _ => True)
-      (fun _ _ => trivial) (fun _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ _ => trivial)
+      (fun _ _ _ => trivial) (fun _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ _ => trivial)
       (fun _ _ _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial))
     tailRecursive
 

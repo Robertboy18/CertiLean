@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.FieldOf.Call
+import CertiLeanTest.EndToEnd.FieldOf.Emitted
 import CertiLean.Simulation.Concrete.Heap.CountedErase
 import CertiLean.Simulation.Concrete.Heap.ModuleBoundary
 
@@ -331,7 +332,7 @@ theorem fieldOf_eraseRC_of_closedCall (runtime : Concrete.Runtime.Interface)
 /-- The argument of `fieldOf` on the pair `(m, n)`: the image of the pair, a constructor with tag 0
 and the object fields `lean_box(m)` and `lean_box(n)`, and the reference to it. -/
 def pairArguments (m n : UInt32) : ImageArguments where
-  image := [⟨0, [.tagged m.toNat, .tagged n.toNat]⟩]
+  image := [⟨0, [.tagged m.toNat, .tagged n.toNat], [], []⟩]
   values := [.ref 0]
   wellFormed := by
     have mBound := m.toNat_lt

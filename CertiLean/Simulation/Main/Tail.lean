@@ -246,7 +246,8 @@ structure BeforeRunMainExecutionResources
         (.ifThenElse
           (.tempVariable conditionEq.resultTemporary
             ScalarClight.boolType)
-          (.sequence successEq.decrementStatement
+          (.sequence (GeneratedMainSimulation.resultCallStatement context
+              successEq.decrementFunctionIdentifier successEq.resultIdentifier)
             (.sequence successEq.taskStatement
               successEq.runMainStatement))
           data.runAfterInitialization.elseStatement)

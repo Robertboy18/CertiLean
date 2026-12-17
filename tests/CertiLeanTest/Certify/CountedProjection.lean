@@ -157,7 +157,7 @@ object `.heap 0` of the heap image of `⟨[], []⟩`, a constructor of count 1 w
 boxed scalars, are `ArgumentsReady` (`HeapImage.argumentsReady`). -/
 theorem keepOr_argumentsReady :
     CertiLean.Runtime.ArgumentsReady [.scalar (.uint8 1), .heap 0]
-      (HeapImage.source [⟨0, [.tagged 0, .tagged 0]⟩]) := by
+      (HeapImage.source [⟨0, [.tagged 0, .tagged 0], [], []⟩]) := by
   refine HeapImage.argumentsReady ?_ rfl rfl ?_ ?_
   · simp [HeapImage.WellFormed, HeapImage.WellFormedFrom, ConstructorImage.WellFormed,
       ImageValue.WellFormed, CertiLean.Runtime.smallNatBound, CertiLean.RuntimeLimits.lean64]

@@ -258,13 +258,15 @@ to a source value `va` that represents `i`, at a world related to `memory` with 
 `CountsReady 0` and the tie `MpzTied ghost entry` of a ghost with the frame law. For the source
 state `kept` after `Source.Model.NatAbsKept`, at every count (a count without room included, which
 becomes `stuck`), there is a memory `dropped` related to `kept` with the counts and the tie that
-keeps the reserved blocks of `memory`. On a nonnegative heap argument it is `memory` with the word
-`rc'` stored in the count of the block of the argument, where one increment and one drop take the
-count word `rc` there to `rc'` (`AllocationStateRelation.increment` at the store of the
-increment, then `AllocationStateRelation.decrement`, `CountsReady.increment_zero` and
-`CountsReady.decrement`, `MpzGhost.Framed.keepsIncrementZero` and
-`MpzGhost.Framed.keepsDecrement`, and `Memory.State.store_store`); otherwise it is `memory`. So it
-meets the premises `counted` and `otherwise` of `natAbs_callReturn`.
+keeps the reserved blocks of `memory`. On a nonnegative heap argument of a counted object it is
+`memory` with the word `rc'` stored in the writable count of the block of the argument, where one
+increment and one drop take the count word `rc` there to `rc'` (`AllocationStateRelation.increment`
+at the store of the increment, then `AllocationStateRelation.decrement`,
+`CountsReady.increment_zero` and `CountsReady.decrement`, `MpzGhost.Framed.keepsIncrementZero` and
+`MpzGhost.Framed.keepsDecrement`, and `Memory.State.store_store`); on an uncounted object the count
+word is 0, the source steps keep the state (`State.replaceObject_withReferences_self`) and it is
+`memory`; otherwise it is `memory`. So it meets the premises `counted` and `otherwise` of
+`natAbs_callReturn`.
 -/
 theorem natAbsKept_dropped {ghost : MpzGhost} (framed : ghost.Framed) {entry : BlockAllocation}
     {projectionIds : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
@@ -284,8 +286,9 @@ theorem natAbsKept_dropped {ghost : MpzGhost} (framed : ghost.Framed) {entry : B
           memory.validBlock block ∧ ∃ rc rc' : Int32, DecRef.CountAt memory block Offset.zero rc ∧
             CertiLean.Runtime.RcModel.decRef (CertiLean.Runtime.RcModel.incRefN rc 1) =
               some rc' ∧
-            memory.store .int32 block 0 (.int rc'.toUInt32) = some dropped ∧
-            memory.validAccess .int32 block 0 .writable = true) ∧
+            ((memory.store .int32 block 0 (.int rc'.toUInt32) = some dropped ∧
+                memory.validAccess .int32 block 0 .writable = true) ∨
+              (rc = 0 ∧ dropped = memory))) ∧
         ((i < 0 ∨ ∀ block : Block, x ≠ .pointer block Offset.zero) → dropped = memory) := by
   rcases rep with ⟨-, rfl⟩ | ⟨-, address, object, rfl, found, -⟩
   · simp only [Source.Model.NatAbsKept] at step
@@ -299,7 +302,41 @@ theorem natAbsKept_dropped {ghost : MpzGhost} (framed : ghost.Framed) {entry : B
     by_cases nonnegative : 0 ≤ i
     · simp only [Source.Model.NatAbsKept, nonnegative, ↓reduceIte] at step
       obtain ⟨middle, increment, drop⟩ := step
-      obtain ⟨⟨rc, count, encodes⟩, -, writable⟩ := counts address object found
+      obtain ⟨⟨rc, count, encodes⟩, -, writableOf⟩ := counts address object found
+      by_cases uncounted : object.header.references = .uncounted
+      · have zero : rc = 0 := by
+          have same := encodes
+          rw [uncounted] at same
+          exact same
+        have keeps : object.withReferences (object.header.references.increment 1) =
+            object.withReferences object.header.references := by
+          rw [uncounted]
+          rfl
+        have same : kept = state := by
+          cases increment with
+          | heap lookup =>
+              rw [found] at lookup
+              cases lookup
+              rw [keeps, CertiLean.Runtime.State.replaceObject_withReferences_self found]
+                at drop
+              cases drop with
+              | heap lookup decrement =>
+                  rw [found] at lookup
+                  cases lookup
+                  rw [uncounted] at decrement
+                  simp only [CertiLean.Runtime.RefCount.decrementNonfinal, Option.some.injEq]
+                    at decrement
+                  subst decrement
+                  rw [← uncounted]
+                  exact CertiLean.Runtime.State.replaceObject_withReferences_self found
+        subst same
+        refine ⟨memory, relation, counts, tied,
+          Memory.State.PreservesReservedBlocks.refl reserved memory, fun _ block pointer => ?_,
+          fun _ => rfl⟩
+        cases pointer
+        refine ⟨relation.heapBlockValid found, rc, 0, count, ?_, .inr ⟨zero, rfl⟩⟩
+        rw [zero, CertiLean.Runtime.RcModel.incRefN_zero, CertiLean.Runtime.RcModel.decRef_zero]
+      have writable := writableOf uncounted
       have small : (1 : USize) ≤ CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX := by
         rw [USize.le_iff_toNat_le, CertiLean.Runtime.RcModel.toNat_LEAN_RC_INC_MAX]
         simp
@@ -334,7 +371,7 @@ theorem natAbsKept_dropped {ghost : MpzGhost} (framed : ghost.Framed) {entry : B
           (relation.avoidsReserved address (relation.heapAddressBelow found)) stored,
         fun _ block pointer => ?_, fun other => ?_⟩
       · cases pointer
-        exact ⟨relation.heapBlockValid found, rc, rc', count, decremented, stored, writable⟩
+        exact ⟨relation.heapBlockValid found, rc, rc', count, decremented, .inl ⟨stored, writable⟩⟩
       · rcases other with negative | notPointer
         · omega
         · exact absurd rfl (notPointer _)

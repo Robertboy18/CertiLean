@@ -44,8 +44,9 @@ the docstring of its input cites: the counted wrapper closing (`Wrapper.Candidat
 of a counted shaped callee of the wrapper candidate `wrapper?` outside the object-tag route
 (`object`), and otherwise the theorem under `Closing.Input` of the object-tag route, of the shaped
 route (at the shaped candidate `shaped?`, by its counted members, the members of the body's module
-(`members`), its field or counted reads and its scalar reads), of the wrapper route, of the join
-routes (with `joinDataHeader`, the join route with projections at the header with the data rows;
+(`members`), its field reads, its counted field reads, its counted body and its scalar reads), of
+the wrapper route, of the join routes (with `joinDataHeader`, the join route with projections at
+the header with the data rows;
 `joinShapedCalls`, the join route with object `cases` and call `let`s, `JoinShaped.claimName`),
 of the line route, of the callee route, or `refines`. -/
 def inputClosing (selection : BodySelection) (object joinDataHeader joinShapedCalls members : Bool)
@@ -70,6 +71,8 @@ def inputClosing (selection : BodySelection) (object joinDataHeader joinShapedCa
         else "shapedModuleCallRefines_of_validateShaped"
       else if shaped?.any (·.field) then
         "fieldShapedCallRefines_of_validateFieldShaped"
+      else if shaped?.any (·.countedReads) then
+        "countedScalarShapedCallRefines_of_validateCountedScalarShaped"
       else if shaped?.any (·.counted) then
         "countedShapedCallRefines_of_validateCountedShaped"
       else if shaped?.any (·.scalarReads) then

@@ -51,28 +51,6 @@ theorem PreservesIdentifierAbsence.ofPreservesVariables
   rw [preserves initialState result finalState lowered]
   exact absent
 
-/-- If `computation` and every `next value` preserve the absence of `identifier`, so does `computation >>= next`. -/
-theorem PreservesIdentifierAbsence.bind
-    {identifier : Clight.Ident}
-    {computation : ToClight.LowerM α}
-    {next : α → ToClight.LowerM β}
-    (head : PreservesIdentifierAbsence identifier computation)
-    (tail :
-      ∀ value, PreservesIdentifierAbsence identifier (next value)) :
-    PreservesIdentifierAbsence identifier (computation >>= next) := by
-  intro initialState result finalState lowered absent
-  rw [StateT.run_bind] at lowered
-  cases headLowering : computation.run initialState with
-  | error error =>
-      rw [headLowering] at lowered
-      cases lowered
-  | ok pair =>
-      obtain ⟨value, middleState⟩ := pair
-      rw [headLowering] at lowered
-      exact
-        tail value middleState result finalState lowered
-          (head initialState value middleState headLowering absent)
-
 /--
 Result-indexed bind rule used when the next computation needs a fact exposed
 by the successful result of the first computation.
@@ -105,6 +83,17 @@ theorem PreservesIdentifierAbsence.bindWithResult
         tail value (property initialState value middleState headLowering)
           middleState result finalState lowered
           (head initialState value middleState headLowering absent)
+
+/-- If `computation` and every `next value` preserve the absence of `identifier`, so does `computation >>= next`. -/
+theorem PreservesIdentifierAbsence.bind
+    {identifier : Clight.Ident}
+    {computation : ToClight.LowerM α}
+    {next : α → ToClight.LowerM β}
+    (head : PreservesIdentifierAbsence identifier computation)
+    (tail :
+      ∀ value, PreservesIdentifierAbsence identifier (next value)) :
+    PreservesIdentifierAbsence identifier (computation >>= next) :=
+  head.bindWithResult (resultProperty := fun _ => True) (fun _ _ _ _ => trivial) fun value _ => tail value
 
 /--
 Adding a declaration whose atom differs from the selected global atom

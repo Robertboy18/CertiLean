@@ -156,25 +156,11 @@ def OnceTarget.statics {program : CheckedProgram} (onces : List (OnceTarget prog
 /-- A once target of the checked program `left` as a once target of the equal program `right`:
 the same closed term, identifiers and types, with the facts of `left` carried over. -/
 def OnceTarget.cast {left right : CheckedProgram} (same : left = right)
-    (target : OnceTarget left) : OnceTarget right where
-  name := target.name
-  typeName := target.typeName
-  once := target.once
-  ids := target.ids
-  surface := target.surface
-  valueType := target.valueType
-  slot := target.slot
-  cell := target.cell
-  init := target.init
-  surfaceEmission := target.surfaceEmission
-  slotLowering := target.slotLowering
-  readName := target.readName
-  onceResolution := target.onceResolution
-  cellIdentifiers := target.cellIdentifiers
-  onceMember := same ▸ target.onceMember
-  separated := target.separated
-  stateOffset := same ▸ target.stateOffset
-  initDefined := same ▸ target.initDefined
+    (target : OnceTarget left) : OnceTarget right :=
+  { target with
+    onceMember := same ▸ target.onceMember
+    stateOffset := same ▸ target.stateOffset
+    initDefined := same ▸ target.initDefined }
 
 /--
 **A generated function whose body passes the run check beside statics and once cells refines it

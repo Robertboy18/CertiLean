@@ -1,0 +1,63 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+import CertiLean.EndToEnd.Closing.ClosureRootsReached
+
+/-!
+# Two owned objects held as roots from the initial memory
+
+From the initial memory of the program of every closing input, the emitted `lean_alloc_ctor` of a
+constructor with no object field (eight scalar bytes) and then the emitted `lean_alloc_closure`
+of a function that the code map points to, with no fixed argument, reach a memory with both fresh
+objects held as roots (`ClosureRootsReached.exists_construct`, `ClosureRootsReached.exists_place`),
+and the two objects are ready arguments of a call there (`ClosureRootsReached.argumentsReady`,
+with closures in the release cascade). So a closure claim at roots (`ClosureRootsRun`) applies at
+kept arguments that name heap objects. The example is for every closing input, code map and
+function.
+-/
+
+namespace CertiLeanTest.Closure.ClosureRootsReached
+
+open Lean
+open CertiLean.EndToEnd
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete
+open CertiLean.CompCert.V318.Concrete.Runtime
+open CertiLean.EmitC
+
+/-- A constructor with no object field and eight scalar bytes. -/
+def scalarPair : Lean.Compiler.LCNF.CtorInfo :=
+  { name := `scalarPair, cidx := 0, size := 0, usize := 0, ssize := 8 }
+
+/-- The constructor object, then the closure: both are held as roots and are ready arguments. -/
+example (input : Closing.Input) (code : Name → Value) (function : Name) (block : Block)
+    (offset : Offset) (codePointer : code function = .pointer block offset) :
+    ∃ (allocation : BlockAllocation) (objects : SourceAddress → CertiLean.Runtime.HeapObject)
+      (memory : Memory.State),
+      ClosureRootsReached input.program code true allocation.extend.extend
+          (((GroundStatics.initialSourceOf allocation.sourceNext objects).allocateConstructor
+            scalarPair []).1.allocateClosure function 1 []).1 memory
+          [.heap ((GroundStatics.initialSourceOf allocation.sourceNext objects).allocateConstructor
+            scalarPair []).1.next,
+            .heap (GroundStatics.initialSourceOf allocation.sourceNext objects).next] ∧
+        CertiLean.Runtime.ArgumentsReady
+          [.heap ((GroundStatics.initialSourceOf allocation.sourceNext objects).allocateConstructor
+            scalarPair []).1.next,
+            .heap (GroundStatics.initialSourceOf allocation.sourceNext objects).next]
+          (((GroundStatics.initialSourceOf allocation.sourceNext objects).allocateConstructor
+            scalarPair []).1.allocateClosure function 1 []).1 true := by
+  obtain ⟨_, initialized, _, allocation, objects, world⟩ := input.emptyInitialWorld
+  obtain ⟨_, constructed⟩ :=
+    (ClosureRootsReached.reached (closures := true)
+      (ClosureEntryReached.initial (code := code) initialized world))
+    |>.exists_construct (info := scalarPair) (fields := []) (rest := []) (targets := [])
+      (by unfold CertiLean.CtorReady; decide) rfl rfl
+      (fun _ _ _ none => by simp at none) (by simp [CertiLean.Runtime.allObjectValues])
+  obtain ⟨memory, placed⟩ := constructed.exists_place (arity := 1) (fixedArgs := [])
+    (targets := []) rfl (by decide) (by decide) codePointer rfl
+    (fun _ _ _ none => by simp at none) (by simp [CertiLean.Runtime.allObjectValues])
+  exact ⟨allocation, objects, memory, placed, placed.argumentsReady⟩
+
+end CertiLeanTest.Closure.ClosureRootsReached

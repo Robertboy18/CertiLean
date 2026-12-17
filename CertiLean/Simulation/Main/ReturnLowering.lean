@@ -103,9 +103,10 @@ theorem InitializationPrefixLoweringData.returnResultIsOkLowering
     data.returnResult.conditionLowering
 
 /--
-Proof-relevant exact lowering of the final generated result-test call.
+Proof-relevant exact lowering of the final generated result-test call: `ResultIsOkLowering` from the
+lowering state after `lean_finalize_task_manager`.
 -/
-structure ReturnResultConditionLoweringData
+abbrev ReturnResultConditionLoweringData
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -119,57 +120,12 @@ structure ReturnResultConditionLoweringData
         output resolved runtime context header main}
     {occurrence : EntryAdapter.MainOccurrence executable}
     {certificate : GeneratedMain.Certificate occurrence}
-    (data : InitializationPrefixLoweringData certificate) where
-  resultIdentifier : Clight.Ident
-  functionIdentifier : Clight.Ident
-  resultTemporary : Clight.Ident
-  resultIdentifier_eq :
-    context.identifier "res" = some resultIdentifier
-  functionIdentifier_eq :
-    context.identifier "lean_io_result_is_ok" =
-      some functionIdentifier
-  freshLowering :
-    (ToClight.freshTemporary context ScalarClight.boolType).run
-        data.afterFinalizeTaskManager =
-      .ok
-        (resultTemporary, data.returnResult.conditionState)
-  lowered_eq :
-    data.returnResult.conditionResult = {
-      setup := [
-        Clight.Statement.call (some resultTemporary)
-          (resultIsOkFunction context functionIdentifier)
-          [GeneratedMain.resultExpression context resultIdentifier]
-      ]
-      value := .tempVariable resultTemporary ScalarClight.boolType
-    }
+    (data : InitializationPrefixLoweringData certificate) : Type :=
+  ResultIsOkLowering context data.afterFinalizeTaskManager
+    data.returnResult.conditionState data.returnResult.conditionResult
 
-/-- Exact result-test lowering data `ReturnResultConditionLoweringData` exists for `data`. -/
-theorem
-    InitializationPrefixLoweringData.returnResultCondition_nonempty
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    (data : InitializationPrefixLoweringData certificate) :
-    Nonempty (ReturnResultConditionLoweringData data) := by
-  obtain ⟨resultIdentifier, functionIdentifier, resultTemporary,
-      resultIdentifier_eq, functionIdentifier_eq,
-      freshLowering, lowered_eq⟩ :=
-    data.returnResultIsOkLowering
-  exact ⟨⟨resultIdentifier, functionIdentifier, resultTemporary,
-    resultIdentifier_eq, functionIdentifier_eq,
-    freshLowering, lowered_eq⟩⟩
-
-/-- The exact lowering data of the final result-test call, chosen from `returnResultCondition_nonempty`. -/
+/-- The exact lowering data of the final result-test call, chosen from `ResultIsOkLoweringData.nonempty` at
+`returnResultIsOkLowering`. -/
 noncomputable def
     InitializationPrefixLoweringData.returnResultCondition
     {moduleName : Name}
@@ -187,7 +143,7 @@ noncomputable def
     {certificate : GeneratedMain.Certificate occurrence}
     (data : InitializationPrefixLoweringData certificate) :
     ReturnResultConditionLoweringData data :=
-  Classical.choice data.returnResultCondition_nonempty
+  Classical.choice data.returnResultIsOkLowering.nonempty
 
 /--
 Statement-by-statement lowering chains for both generated final-result
@@ -339,18 +295,9 @@ theorem
     {certificate : GeneratedMain.Certificate occurrence}
     (data : InitializationPrefixLoweringData certificate) :
     GeneratedMain.EntryBindings context context.target.charSignedness
-      data.returnResult.conditionState := by
-  obtain ⟨exact⟩ :=
-    data.returnResultCondition_nonempty
-  have locals_eq :
-      data.returnResult.conditionState.locals =
-        data.afterFinalizeTaskManager.locals :=
-    ToClight.freshTemporary_preserves_locals context
-      ScalarClight.boolType data.afterFinalizeTaskManager
-      data.returnResult.conditionState exact.resultTemporary
-      exact.freshLowering
-  simpa only [GeneratedMain.EntryBindings, locals_eq] using
-    data.entryBindings_afterFinalizeTaskManager
+      data.returnResult.conditionState :=
+  ResultIsOkLoweringData.entryBindings data.entryBindings_afterFinalizeTaskManager
+    data.returnResultIsOkLowering
 
 /-- The entry bindings of `argc`, `argv` and `res` still hold in the lowering state after the then block of the final
 result conditional. -/
@@ -384,10 +331,6 @@ theorem
   simpa only [GeneratedMain.EntryBindings, locals_eq] using
     data.entryBindings_returnResultConditionState
 
-/-- The Clight integer constant `0` of type `signed int`. -/
-def integerZeroExpression : Clight.Expr :=
-  EntryAdapter.zeroArgument
-
 /--
 Successful lowering of the generated signed integer literal `0` fixes the
 checked-Clight expression and leaves the lowering state unchanged.
@@ -402,7 +345,7 @@ theorem lowerIntegerZeroExpression_ofLowering
       .ok (lowered, finalState)) :
     lowered = {
       setup := []
-      value := integerZeroExpression
+      value := EntryAdapter.zeroArgument
     } ∧ finalState = initialState := by
   simp only [EntryPointClight.integer, ToClight.lowerExpr,
     ToClight.integerExpr,
@@ -417,12 +360,11 @@ theorem lowerIntegerZeroExpression_ofLowering
       rw [result_eq] at lowering
       cases lowering
       have expression_eq :
-          expression = integerZeroExpression := by
+          expression = EntryAdapter.zeroArgument := by
         unfold ToClight.integerExprResult at result_eq
         split at result_eq <;>
           simp_all [EntryPointClight.signedInt,
             ToClight.ofType, ToClight.intType,
-            integerZeroExpression,
             EntryAdapter.zeroArgument,
             EntryAdapter.signedIntType, Bind.bind, Except.bind,
             MonadExcept.throw, MonadExceptOf.throw, throwThe,
@@ -517,7 +459,7 @@ theorem IntegerOneReturnLowering.ofLowering
       cases lowering
       exact ⟨rfl, rfl⟩
 
-export CertiLean.EmitC.ScalarClight (uint32Type)
+open CertiLean.EmitC.ScalarClight (uint32Type)
 
 /-- The Clight function type taking one `lean_object *` and returning `resultType`. -/
 def objectUnaryFunctionType
@@ -688,7 +630,7 @@ structure ReturnResultNoExitLoweringData
           (.assign
             (.variable returnIdentifier
               EntryAdapter.signedIntType)
-            integerZeroExpression),
+            EntryAdapter.zeroArgument),
         .sequence .skip
           (.call none
             (voidObjectArgumentFunction context
@@ -781,7 +723,7 @@ theorem
           (.assign
             (.variable returnIdentifier
               EntryAdapter.signedIntType)
-            integerZeroExpression) := by
+            EntryAdapter.zeroArgument) := by
     simpa [ToClight.assignLValue, ToClight.localExpr,
       Clight.Statement.makeSeq,
       Clight.Statement.makeSeqFrom] using
@@ -934,59 +876,10 @@ def ReturnResultNoExitLoweringData.assignmentStatement
     (.assign
       (.variable exact.returnIdentifier
         EntryAdapter.signedIntType)
-      integerZeroExpression)
+      EntryAdapter.zeroArgument)
 
-/-- The lowered statement `lean_dec_ref(res)` of the no-exit success branch. -/
-def ReturnResultNoExitLoweringData.decrementStatement
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    (exact : ReturnResultNoExitLoweringData data) :
-    Clight.Statement :=
-  .sequence .skip
-    (.call none
-      (voidObjectArgumentFunction context
-        exact.decrementFunctionIdentifier)
-      [GeneratedMain.resultExpression context
-        exact.resultIdentifier])
-
-/-- The lowered statement `return ret` of the no-exit success branch. -/
-def ReturnResultNoExitLoweringData.returnStatement
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    (exact : ReturnResultNoExitLoweringData data) :
-    Clight.Statement :=
-  .sequence .skip
-    (.return
-      (some
-        (.variable exact.returnIdentifier
-          EntryAdapter.signedIntType)))
-
-/-- The lowered then branch of the result conditional is the right-nested sequence of `assignmentStatement`,
-`decrementStatement` and `returnStatement`. -/
+/-- The lowered then branch of the result conditional is the right-nested sequence of `assignmentStatement`, the
+`resultCallStatement` of `lean_dec_ref(res)` and the `returnVariableStatement` of `ret`. -/
 theorem ReturnResultNoExitLoweringData.thenStatement_eq_named
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -1005,11 +898,12 @@ theorem ReturnResultNoExitLoweringData.thenStatement_eq_named
     (exact : ReturnResultNoExitLoweringData data) :
     data.returnResult.thenStatement =
       .sequence exact.assignmentStatement
-        (.sequence exact.decrementStatement
-          exact.returnStatement) := by
+        (.sequence (resultCallStatement context
+            exact.decrementFunctionIdentifier exact.resultIdentifier)
+          (returnVariableStatement exact.returnIdentifier)) := by
   simpa [ReturnResultNoExitLoweringData.assignmentStatement,
-    ReturnResultNoExitLoweringData.decrementStatement,
-    ReturnResultNoExitLoweringData.returnStatement,
+    resultCallStatement,
+    returnVariableStatement,
     Clight.Statement.sourceSeq,
     Clight.Statement.sourceSequence] using exact.thenStatement_eq
 
@@ -1374,56 +1268,8 @@ def ReturnResultExitCodeLoweringData.declarationStatement
       (.tempVariable exact.unboxTemporary uint32Type)
   ]
 
-/-- The lowered statement `lean_dec_ref(res)` of the exit-code success branch. -/
-def ReturnResultExitCodeLoweringData.decrementStatement
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    (exact : ReturnResultExitCodeLoweringData data) :
-    Clight.Statement :=
-  .sequence .skip
-    (.call none
-      (voidObjectArgumentFunction context
-        exact.decrementFunctionIdentifier)
-      [GeneratedMain.resultExpression context exact.resultIdentifier])
-
-/-- The lowered statement `return ret` of the exit-code success branch. -/
-def ReturnResultExitCodeLoweringData.returnStatement
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    (exact : ReturnResultExitCodeLoweringData data) :
-    Clight.Statement :=
-  .sequence .skip
-    (.return
-      (some
-        (.variable exact.returnIdentifier
-          EntryAdapter.signedIntType)))
-
-/-- The lowered then branch of the result conditional is the right-nested sequence of `declarationStatement`,
-`decrementStatement` and `returnStatement`. -/
+/-- The lowered then branch of the result conditional is the right-nested sequence of `declarationStatement`, the
+`resultCallStatement` of `lean_dec_ref(res)` and the `returnVariableStatement` of `ret`. -/
 theorem ReturnResultExitCodeLoweringData.thenStatement_eq_named
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -1442,11 +1288,12 @@ theorem ReturnResultExitCodeLoweringData.thenStatement_eq_named
     (exact : ReturnResultExitCodeLoweringData data) :
     data.returnResult.thenStatement =
       .sequence exact.declarationStatement
-        (.sequence exact.decrementStatement
-          exact.returnStatement) := by
+        (.sequence (resultCallStatement context
+            exact.decrementFunctionIdentifier exact.resultIdentifier)
+          (returnVariableStatement exact.returnIdentifier)) := by
   simpa [ReturnResultExitCodeLoweringData.declarationStatement,
-    ReturnResultExitCodeLoweringData.decrementStatement,
-    ReturnResultExitCodeLoweringData.returnStatement,
+    resultCallStatement,
+    returnVariableStatement,
     Clight.Statement.makeSeq, Clight.Statement.makeSeqFrom,
     Clight.Statement.sourceSeq,
     Clight.Statement.sourceSequence] using exact.thenStatement_eq

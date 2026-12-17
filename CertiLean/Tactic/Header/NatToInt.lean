@@ -69,7 +69,7 @@ theorem computes_natToInt_small {program : CheckedProgram} {runtime : Concrete.R
   have sameType : Program.declarationTypeBEq (InlineHeaderClight.objectPointerType headerIds)
       (InlineHeaderClight.objectPointerType headerIds) = true := by
     simp [Program.declarationTypeBEq, InlineHeaderClight.objectPointerType,
-      ProjectionHeaderClight.objectPointerType, ProjectionHeaderClight.objectType]
+      ObjectHeaderIdentifiers.objectPointerType, ObjectHeaderIdentifiers.objectType]
   have argumentRead : declaredParameterValue? (V := (clightModel program runtime).Value)
       [(ids.argument, InlineHeaderClight.objectPointerType headerIds)] [.long (taggedWord n)]
       ids.argument (InlineHeaderClight.objectPointerType headerIds) = some (.long (taggedWord n)) :=

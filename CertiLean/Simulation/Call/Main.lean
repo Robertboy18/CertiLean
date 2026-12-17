@@ -10,9 +10,130 @@ import CertiLean.Runtime.Header.Extern
 # Resolved execution of generated-main runtime operations
 
 This module turns one indexed reconstructed-header declaration into an exact
-resolved Clight target. An operation-specific external-call relation then
-supplies the two callee transitions shared by result and void calls.
+resolved Clight target. `ExternalCallExecution` is one exact execution of an
+external function; its `resultSteps` and `voidSteps` give the two callee
+transitions of a result call and a void call for every fundef equal to that
+external. The indexed operations' `ExternalExecution` is
+`ExternalCallExecution` at the operation's external. `ResolvedFundefTarget` is a resolved
+global call target with its called function; `ResolvedFundefTarget.ofProgramResolution` builds it
+from program resolution for every function, and the resolved targets of the indexed operations
+and of the reference-count calls are its instances.
 -/
+
+namespace CertiLean.EmitC
+
+open CertiLean.CompCert.V318
+
+/--
+One exact execution of the external function `external` on the argument values `arguments` from `initialMemory`:
+the trace, the result value and the final memory of `model.externalCall`.
+-/
+structure ExternalCallExecution
+    (model : ClightSemantics.Model)
+    (external : Clight.ExternalFunction)
+    (arguments : List model.Value)
+    (initialMemory : model.Memory) : Type where
+  trace : model.Trace
+  resultValue : model.Value
+  finalMemory : model.Memory
+  externalCall :
+    model.externalCall external arguments initialMemory trace resultValue
+      finalMemory
+
+section ExternalCallSteps
+
+variable {model : ClightSemantics.Model} {external : Clight.ExternalFunction}
+  {arguments : List model.Value} {initialMemory : model.Memory}
+  (execution : ExternalCallExecution model external arguments initialMemory)
+  {fundef : Clight.Fundef} {parameterTypes : List Clight.CType}
+  {resultType : Clight.CType} {convention : Clight.CallingConvention}
+  (functionEntry : ClightSemantics.FunctionEntry model) (result : Clight.Ident)
+  (caller : Clight.Function) (locals : ClightSemantics.LocalEnvironment model)
+  (temps : ClightSemantics.TempEnvironment model)
+  (continuation : ClightSemantics.Continuation model)
+
+/--
+For every fundef equal to `.external external ...`, a call that keeps its result in `result` runs the callee in two
+steps to `caller` with `result` set to the execution's result value and the execution's final memory.
+-/
+theorem ExternalCallExecution.resultSteps
+    (fundef_eq : fundef = .external external parameterTypes resultType convention) :
+    ClightSemantics.Steps model functionEntry
+      (.calling fundef arguments
+        (.call (some result) caller locals temps continuation)
+        initialMemory)
+      [execution.trace, model.emptyTrace]
+      (.executing caller .skip continuation locals
+        (temps.set result execution.resultValue)
+        execution.finalMemory) := by
+  subst fundef_eq
+  clight_steps [execution.externalCall]
+
+/--
+For every fundef equal to `.external external ...`, a call that drops its result runs the callee in two steps to
+`caller` with unchanged temporaries and the execution's final memory.
+-/
+theorem ExternalCallExecution.voidSteps
+    (fundef_eq : fundef = .external external parameterTypes resultType convention) :
+    ClightSemantics.Steps model functionEntry
+      (.calling fundef arguments
+        (.call none caller locals temps continuation)
+        initialMemory)
+      [execution.trace, model.emptyTrace]
+      (.executing caller .skip continuation locals temps
+        execution.finalMemory) := by
+  subst fundef_eq
+  clight_steps [execution.externalCall]
+
+end ExternalCallSteps
+
+/-- A global call target at `identifier` with the parameter types `argumentTypes`, the result type `resultType` and
+the default calling convention, whose called function is `function`. -/
+structure ResolvedFundefTarget
+    (model : ClightSemantics.Model)
+    (locals : ClightSemantics.LocalEnvironment model)
+    (temps : ClightSemantics.TempEnvironment model)
+    (memory : model.Memory)
+    (identifier : Clight.Ident)
+    (argumentTypes : List Clight.CType)
+    (resultType : Clight.CType)
+    (function : Clight.Fundef) : Type where
+  target :
+    GeneratedMainSimulation.ResolvedGlobalCallTarget model locals temps
+      memory identifier argumentTypes resultType
+      Clight.defaultCallingConvention
+  calledFunction_eq :
+    target.calledFunction = function
+
+/-- Program resolution of `function` at `identifier`, the absence of a local named `identifier`, the function's type
+and the structural classification laws resolve the call target, for every function. -/
+def ResolvedFundefTarget.ofProgramResolution
+    {model : ClightSemantics.Model}
+    {locals : ClightSemantics.LocalEnvironment model}
+    {temps : ClightSemantics.TempEnvironment model}
+    {memory : model.Memory}
+    {identifier : Clight.Ident}
+    {argumentTypes : List Clight.CType}
+    {resultType : Clight.CType}
+    {function : Clight.Fundef}
+    (classification :
+      GeneratedMainSimulation.CompCertV318FunctionClassificationLaws model)
+    (resolution :
+      LeanObjectTagClight.ProgramFundefResolution
+        model memory identifier function)
+    (localAbsent : locals identifier = none)
+    (functionType :
+      ClightSemantics.fundefType function =
+        .function argumentTypes resultType Clight.defaultCallingConvention) :
+    ResolvedFundefTarget model locals temps memory identifier argumentTypes
+      resultType function where
+  target :=
+    GeneratedMainSimulation.ResolvedGlobalCallTarget.ofProgramResolution
+      resolution localAbsent functionType
+      (classification.classifyFunctionType _ _ _)
+  calledFunction_eq := rfl
+
+end CertiLean.EmitC
 
 namespace CertiLean.EmitC.GeneratedMainRuntimeExecution
 
@@ -20,32 +141,21 @@ open Lean
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
-/--
-The generated-main runtime operations of the reconstructed header,
-`GeneratedMainRuntimeHeaderClight.Operation`.
--/
-abbrev Operation :=
-  GeneratedMainRuntimeHeaderClight.Operation
-
 /-- Complete-program resolution of one generated-main runtime operation. -/
-structure ResolvedTarget
+abbrev ResolvedTarget
     (model : ClightSemantics.Model)
     (locals : ClightSemantics.LocalEnvironment model)
     (temps : ClightSemantics.TempEnvironment model)
     (memory : model.Memory)
     (context : ToClight.Context)
     {header : Program.HeaderBoundary}
-    (operation : Operation)
+    (operation : GeneratedMainRuntimeHeaderClight.Operation)
     (boundary :
       GeneratedMainRuntimeHeaderClight.HeaderBoundaryCertificate
-        context header operation) : Type where
-  target :
-    GeneratedMainSimulation.ResolvedGlobalCallTarget model locals temps
-      memory boundary.identifier
-      (operation.arguments context) (operation.result context)
-      Clight.defaultCallingConvention
-  calledFunction_eq :
-    target.calledFunction = operation.fundef context
+        context header operation) : Type :=
+  ResolvedFundefTarget model locals temps memory boundary.identifier
+    (operation.arguments context) (operation.result context)
+    (operation.fundef context)
 
 /-- Resolve an indexed operation through the assembled complete program. -/
 def resolvedTarget
@@ -64,7 +174,7 @@ def resolvedTarget
     (certified :
       Program.Certificate moduleName declarationNames output
         resolved runtime context header main)
-    (operation : Operation)
+    (operation : GeneratedMainRuntimeHeaderClight.Operation)
     (boundary :
       GeneratedMainRuntimeHeaderClight.HeaderBoundaryCertificate
         context header operation)
@@ -74,18 +184,10 @@ def resolvedTarget
     (classification :
       GeneratedMainSimulation.CompCertV318FunctionClassificationLaws model)
     (localAbsent : locals boundary.identifier = none) :
-    ResolvedTarget model locals temps memory context operation boundary := by
-  let resolution :=
-    certified.headerFunctionResolution globalLaws boundary.member
-  let target :=
-    GeneratedMainSimulation.ResolvedGlobalCallTarget.ofProgramResolution
-      (temps := temps) resolution localAbsent
-      (operation.fundef_type context)
-      (classification.classifyFunctionType _ _ _)
-  exact {
-    target
-    calledFunction_eq := rfl
-  }
+    ResolvedTarget model locals temps memory context operation boundary :=
+  .ofProgramResolution classification
+    (certified.headerFunctionResolution globalLaws boundary.member) localAbsent
+    (operation.fundef_type context)
 
 /--
 Resolve an indexed operation through the actual adapted whole program used by
@@ -108,7 +210,7 @@ noncomputable def resolvedTargetInAdapter
     {temps : ClightSemantics.TempEnvironment model}
     {memory : model.Memory}
     (adapter : EntryAdapter.Certificate executable)
-    (operation : Operation)
+    (operation : GeneratedMainRuntimeHeaderClight.Operation)
     (boundary :
       GeneratedMainRuntimeHeaderClight.HeaderBoundaryCertificate
         context header operation)
@@ -118,69 +220,20 @@ noncomputable def resolvedTargetInAdapter
     (classification :
       GeneratedMainSimulation.CompCertV318FunctionClassificationLaws model)
     (localAbsent : locals boundary.identifier = none) :
-    ResolvedTarget model locals temps memory context operation boundary := by
-  let resolution :=
-    adapter.headerFunctionResolution globalLaws boundary.member
-  let target :=
-    GeneratedMainSimulation.ResolvedGlobalCallTarget.ofProgramResolution
-      (temps := temps) resolution localAbsent
-      (operation.fundef_type context)
-      (classification.classifyFunctionType _ _ _)
-  exact {
-    target
-    calledFunction_eq := rfl
-  }
+    ResolvedTarget model locals temps memory context operation boundary :=
+  .ofProgramResolution classification
+    (adapter.headerFunctionResolution globalLaws boundary.member) localAbsent
+    (operation.fundef_type context)
 
 /-- One exact external execution of an indexed runtime operation. -/
-structure ExternalExecution
+abbrev ExternalExecution
     (model : ClightSemantics.Model)
     (context : ToClight.Context)
-    (operation : Operation)
+    (operation : GeneratedMainRuntimeHeaderClight.Operation)
     (arguments : List model.Value)
-    (initialMemory : model.Memory) : Type where
-  trace : model.Trace
-  resultValue : model.Value
-  finalMemory : model.Memory
-  externalCall :
-    model.externalCall (operation.external context) arguments
-      initialMemory trace resultValue finalMemory
-
-section ExternalSteps
-
-variable {model : ClightSemantics.Model} {context : ToClight.Context} {operation : Operation}
-  {arguments : List model.Value} {initialMemory : model.Memory}
-  (execution : ExternalExecution model context operation arguments initialMemory)
-  (functionEntry : ClightSemantics.FunctionEntry model) (result : Clight.Ident)
-  (caller : Clight.Function) (locals : ClightSemantics.LocalEnvironment model)
-  (temps : ClightSemantics.TempEnvironment model)
-  (continuation : ClightSemantics.Continuation model)
-
-/-- Callee steps for a result-retaining indexed external call. -/
-theorem ExternalExecution.resultSteps :
-    ClightSemantics.Steps model functionEntry
-      (.calling (operation.fundef context) arguments
-        (.call (some result) caller locals temps continuation)
-        initialMemory)
-      [execution.trace, model.emptyTrace]
-      (.executing caller .skip continuation locals
-        (temps.set result execution.resultValue)
-        execution.finalMemory) := by
-  rw [operation.fundef_eq_external context]
-  clight_steps [execution.externalCall]
-
-/-- Callee steps for a void indexed external call. -/
-theorem ExternalExecution.voidSteps :
-    ClightSemantics.Steps model functionEntry
-      (.calling (operation.fundef context) arguments
-        (.call none caller locals temps continuation)
-        initialMemory)
-      [execution.trace, model.emptyTrace]
-      (.executing caller .skip continuation locals temps
-        execution.finalMemory) := by
-  rw [operation.fundef_eq_external context]
-  clight_steps [execution.externalCall]
-
-end ExternalSteps
+    (initialMemory : model.Memory) : Type :=
+  ExternalCallExecution model (operation.external context) arguments
+    initialMemory
 
 /--
 Package a resolved indexed operation and exact external execution as the
@@ -191,7 +244,7 @@ def resultResources
     {functionEntry : ClightSemantics.FunctionEntry model}
     {context : ToClight.Context}
     {header : Program.HeaderBoundary}
-    {operation : Operation}
+    {operation : GeneratedMainRuntimeHeaderClight.Operation}
     {boundary :
       GeneratedMainRuntimeHeaderClight.HeaderBoundaryCertificate
         context header operation}
@@ -230,7 +283,7 @@ def resultResources
   executeCallee := by
     rw [target.calledFunction_eq]
     exact execution.resultSteps functionEntry result caller locals temps
-      continuation
+      continuation (operation.fundef_eq_external context)
 
 /--
 Package a resolved indexed operation and exact external execution as the
@@ -241,7 +294,7 @@ def voidResources
     {functionEntry : ClightSemantics.FunctionEntry model}
     {context : ToClight.Context}
     {header : Program.HeaderBoundary}
-    {operation : Operation}
+    {operation : GeneratedMainRuntimeHeaderClight.Operation}
     {boundary :
       GeneratedMainRuntimeHeaderClight.HeaderBoundaryCertificate
         context header operation}
@@ -270,6 +323,6 @@ def voidResources
       evaluateArguments <| by
         rw [target.calledFunction_eq]
         exact execution.voidSteps functionEntry caller locals temps
-          continuation
+          continuation (operation.fundef_eq_external context)
 
 end CertiLean.EmitC.GeneratedMainRuntimeExecution

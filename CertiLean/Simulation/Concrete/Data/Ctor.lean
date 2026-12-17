@@ -216,26 +216,10 @@ theorem exists_referenceConstructorStep
       EvalLet (Runtime.model primitives) sourceState declaration.type
         (.ctor info arguments) evaluatedState value := by
     simpa only [valueShape] using valueStep
-  rcases
-      (EvalLet.constructor_iff
-        (Runtime.model primitives) sourceState evaluatedState declaration.type
-        info arguments value).mp constructorStep with
-    ⟨sourceArguments, argumentsEvaluated, sourceAllocation⟩
-  change
-    Runtime.ConstructorAllocation info sourceArguments sourceState
-      evaluatedState value at sourceAllocation
-  replace sourceAllocation :=
-    Runtime.ConstructorAllocation.allocate_of_reference reference sourceAllocation
-  have arguments_eq : sourceArguments = edge.sourceArguments :=
+  obtain ⟨sourceArguments, argumentsEvaluated, evaluatedState_eq, value_eq⟩ :=
+    EvalLet.referenceConstructor_eq reference constructorStep
+  obtain rfl : sourceArguments = edge.sourceArguments :=
     EvalArgs.values_eq argumentsEvaluated edge.argumentsEvaluated
-  subst arguments_eq
-  have evaluatedState_eq :
-      evaluatedState =
-        (sourceState.allocateConstructor info edge.sourceArguments).1 := by
-    exact (congrArg Prod.fst sourceAllocation).symm
-  have value_eq :
-      value = (sourceState.allocateConstructor info edge.sourceArguments).2 := by
-    exact (congrArg Prod.snd sourceAllocation).symm
   subst evaluatedState
   subst value
   rcases located.entry.lexicalEntry with ⟨lexicalEntry⟩

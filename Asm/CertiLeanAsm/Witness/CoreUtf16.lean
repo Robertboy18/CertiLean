@@ -12,7 +12,7 @@ import CertiLeanAsm.Entry
 
 `Lean.Char.utf16Size : Char → UInt32` (of `Lean.Data.Lsp.Utf16`, the number of UTF-16 code units
 of a character) is a function of `Lean` on a `Char`, the `uint32_t` scalar `c.val`.
-`certilean_imported` (`CertiLean.Certify`) certifies it from the recording that `recordImported`
+`certilean` certifies it from the recording that `recordImported`
 checks against its module, on the line route, and adds the declarations of that route (the
 kernel checks each of its theorems), for this one function at every argument, among them
 `Lean.Char.utf16Size.certified.refines`, `.returns` and `.total`; `returns` states the result as the
@@ -33,7 +33,7 @@ open CertiLean.EmitC
 
 /-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-certilean_imported Lean.Char.utf16Size
+certilean Lean.Char.utf16Size
 
 computes_witness CertiLean.Core.utf16Size
   (call := Lean.Char.utf16Size 'a')

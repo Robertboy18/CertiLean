@@ -427,10 +427,6 @@ theorem afterLocated
       functionStringTable functionContinuation loweringState targetLocals targetTemps allocation
       execution.finalMemory sourceJoins (sourceState.write declaration.fvarId sourceValue) next
       clightTail root := by
-  obtain ⟨surfacePrefix, childSurface, prefixEmission, childEmission, parentEmission⟩ :=
-    located.entry.emissionReady.ordinaryLet notTail
-  have prefixShape := Except.ok.inj (prefixEmission.symm.trans emission)
-  subst surfacePrefix
   have prefixLowering := SemanticBridge.lowerStatements_singleton lowering
   have invariant := located.entry.invariant
   rcases invariant.lexicalEntry with ⟨lexicalEntry⟩
@@ -454,28 +450,10 @@ theorem afterLocated
       invariant.returnsReady.letDecl_next
       (invariant.partialApplicationLocalsReady.mapCurrent
         (fun ⟨ready⟩ => ⟨ready.letDecl_next⟩))
-  rcases located.codeRegion with ⟨⟨regionContinuation, region⟩⟩
-  have childJoinEmission :
-      Direct.emitJoinPoints directContext next = .ok region.joinLowering.surfaceStatements := by
-    simpa only [Direct.emitJoinPoints] using region.joinLowering.emission
-  have noLabels :
-      Clight.StatementList.declaredLabels
-        [.sequence .skip
-          (.assign (ToClight.localExpr destination.generatedLocal.binding) rightExpression)] =
-        [] := by
-    simp [Clight.StatementList.declaredLabels, Clight.Statement.declaredLabels]
-  rcases region.afterPrefix parentEmission childEmission childJoinEmission prefixLowering
-      noLabels with ⟨childRegion⟩
-  exact {
-    entry := {
-      invariant := childInvariant
-      checkedLowering :=
-        located.entry.checkedLowering.afterPrefix parentEmission childEmission prefixLowering
-      declaredLocals :=
-        DeclaredLocals.letNext located.entry.declaredLocals (by simp [notTail])
-    }
-    codeRegion := ⟨⟨regionContinuation, childRegion⟩⟩
-  }
+  exact
+    located.afterLetPrefix notTail emission prefixLowering
+      (by simp [Clight.StatementList.declaredLabels, Clight.Statement.declaredLabels])
+      (located.entry.afterLetPrefix notTail emission prefixLowering id id childInvariant)
 
 /--
 The ground read `x = (lean_object *)(g);` or `x = g;` (`groundReadExpression` in the reference mode
@@ -749,18 +727,14 @@ theorem staticReadLet_entryPremise
         childTyped (preserves.holds holds valueStep) rootExtension
         (preserved.assignLocation premises execution.destinationLookup execution.assignment)
         nextExecution
-    let resources :=
-      RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement child.simulation
+    exact
+      ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
         (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
         (emitBasicBlock_let_singleton notTail emission child.simulation.emission) lowering
         (execution.steps (functionEntry := Clight1FunctionEntry program runtime) lowered.function
           (.sequence (Clight.Statement.sourceSeq (child.simulation.clightStatements ++ clightTail))
             executionContinuation))
-        (by simp) (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-    exact ⟨{
-      simulation := resources.toSimulation
-      derivation := .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+        (by simp)⟩
 
 /--
 A ground read `let x := g` (`fap g #[]`, object type, `g` not the current function) extends a

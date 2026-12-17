@@ -309,7 +309,7 @@ structure ObjectTagSlice (program : CheckedProgram) (ids : Identifiers) :
   namesNodup : (program.input.definitions.map Prod.fst).Nodup
   objectLayout :
     program.composites ids.objectComposite =
-      some (ConcreteTypeLayout.ObjectTag.objectLayout ids)
+      some ids.objectLayout
   parameter_ne_isScalarTemporary :
     ids.objectParameter ≠ ids.isScalarTemporary
   parameter_ne_pointerTagTemporary :
@@ -327,7 +327,7 @@ theorem tagFieldOffset_of_layout
     {ids : Identifiers}
     (objectLayout :
       program.composites ids.objectComposite =
-        some (ConcreteTypeLayout.ObjectTag.objectLayout ids))
+        some ids.objectLayout)
     (tagField_ne_referenceCountField :
       ids.tagField ≠ ids.referenceCountField)
     (tagField_ne_scalarSizeField : ids.tagField ≠ ids.scalarSizeField)
@@ -338,8 +338,8 @@ theorem tagFieldOffset_of_layout
       some (Offset.ofInt 4, .bits .i32 .unsigned 24 8) := by
   show FieldLayout.structFieldOffset program.composites _ _ = _
   simp [FieldLayout.structFieldOffset, objectLayout,
-    ConcreteTypeLayout.ObjectTag.objectLayout, Concrete.fieldOffset,
-    fieldOffsetFrom, objectComposite, memberName, layoutField, nextField,
+    ObjectHeaderIdentifiers.objectLayout, Concrete.fieldOffset,
+    fieldOffsetFrom, ObjectHeaderIdentifiers.composite, memberName, layoutField, nextField,
     signedIntType, bitAlignmentOf, bitSizeOf,
     CertiLean.CompCert.V318.Concrete.alignOf,
     CertiLean.CompCert.V318.Concrete.sizeOf, bitAlignmentOfIntSize,

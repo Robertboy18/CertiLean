@@ -24,7 +24,7 @@ the flag.
   the holder's object is outside the open reuse cells.
 * `ResetReuseEntryHeldCells.nestedEntry`: the entry fact of the outer reuse switch, the field
   positions of the holder and no unboxed scalar in an owned local give the entry fact of
-  `JumpStructuralEnvironment.countedCoveredResetNestedReuseRecursive`.
+  `JumpStructuralEnvironment.countedCoveredResetNestedLiteralsReuseRecursive`.
 * `HolderReads`: the field reads of the holder before the inner block, in order.
   `LocatedEntryRelation.countedHolderReadsRecursive` simulates them at the field positions, and
   `LocatedEntryRelation.countedHolderFieldsReadsRecursive` from `HolderFields`, its first read
@@ -131,8 +131,8 @@ entry fact holds at `x :: owned`, and no field local nor owned local reads an un
 every context, frame, locals, indices, size, token, flag, cells, pairs and state:
 `ResetCellsFact.perm`, and the object of `x` is no open cell (`ResetCellsFact.away` for the outer
 reuse cell, `ResetCellsFact.away_frame` for the others), so `ResetPositions.maskedBoxed` applies.
-These are the facts that `JumpStructuralEnvironment.countedCoveredResetNestedReuseRecursive` enters
-with. -/
+These are the facts that `JumpStructuralEnvironment.countedCoveredResetNestedLiteralsReuseRecursive`
+enters with. -/
 theorem ResetReuseEntryHeldCells.nestedEntry {context : Direct.Context}
     {frame : List CertiLean.Runtime.Value} {held owned masked outerMasked : List FVarId}
     {indices outerIndices : List Nat} {size : Nat} {token flag x : FVarId}
@@ -377,7 +377,7 @@ enclosing reuse switch (`entry`), with `held` equal to
 sw.origin count`: the field reads `lets` of the holder (`HolderReads`, from the pairs
 `holderPairs` of the positions of `count` fields to the pairs, locals and indices of its reset),
 followed by the reset block of
-`countedCoveredResetNestedReuseRecursive`, have a counted simulation from
+`countedCoveredResetNestedLiteralsReuseRecursive` at no `let`, have a counted simulation from
 `headroom + sw.masked.length`, for every frame, list of locals, cells, enclosing field locals,
 indices and size, fact and count, under the premises of that theorem, when the write of each read
 local keeps `fact` (`keepWrite`). The reads are
@@ -427,7 +427,7 @@ theorem countedHeldNestedResetRecursive
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (incrementHeader :
       OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
@@ -555,15 +555,23 @@ theorem countedHeldNestedResetRecursive
       (fun source => fact source ∧ HolderFields sw.origin count source)
       (lets.foldr (fun declaration code => .let declaration code) (.jp decl next)) root
       clightTail := by
-  have nested := countedCoveredResetNestedReuseRecursive (clightTail := clightTail)
+  have nested := countedCoveredResetNestedLiteralsReuseRecursive (lets := [])
+    (clightTail := clightTail) (executionContinuation := executionContinuation)
+    (reserved := reserved) (rootMemory := rootMemory) (targetLocals := targetLocals)
+    (rootAllocation := rootAllocation) (sourceJoins := sourceJoins) (sourceResult := sourceResult)
+    (resultRelation := resultRelation) (outerIndices := outerIndices) (outerSize := outerSize)
     projection_eq certificate composites_eq
     includes decrementRefinement checkedProgramInput directTarget exclusive objectLayout namesNodup
     incrementHeader decrementHeader functionNames compatibility argumentsEnvironment header
     structural switch params typed declarationType discriminantType releasedFresh checkReleased
     checkFresh tokenFresh flagFresh distinct named outerFresh constructorIncludes setterIncludes
-    objectSetHeader tagHeader setters littleEndian value reuseSwitch reuseTarget reuseParams
+    objectSetHeader tagHeader setters littleEndian value (fun empty => absurd rfl empty)
+    (fun _ member => absurd member List.not_mem_nil) reuseSwitch reuseTarget reuseParams
     flagType reference room fits consumedArgs consumedTypes slowReorder allocFresh keptPairs
-    storedPositions fastReorder zFresh reuseFresh ownedAllocFresh restKept reuseBodyRecursive
+    storedPositions fastReorder zFresh reuseFresh ownedAllocFresh restKept (fun same => by
+      intro _ _ _ _ bodyLowering valid avoids below unreserved _ _ _ _ _ located counts holds
+      exact reuseBodyRecursive same bodyLowering valid avoids below unreserved located counts
+        holds.1)
   rw [projection_eq] at nested ⊢
   exact LocatedEntryRelation.countedHolderFieldsReadsRecursive reads nonempty positions
     certificate composites_eq functionNames compatibility keepWrite (by

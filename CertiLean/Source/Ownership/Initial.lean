@@ -51,8 +51,7 @@ theorem HeapImage.read_sourceFrom :
       (HeapImage.sourceFrom state image).read x = state.read x
   | [], _, _ => rfl
   | _ :: rest, _, x =>
-      (HeapImage.read_sourceFrom rest _ x).trans
-        (CertiLean.Runtime.State.read_allocateConstructor _ _ _ x)
+      (HeapImage.read_sourceFrom rest _ x).trans rfl
 
 /-- Allocating a heap image keeps every object below `next`. -/
 theorem HeapImage.sourceFrom_heapBelowNext :
@@ -74,11 +73,11 @@ theorem HeapImage.sourceFrom_isSome :
       HeapImage.sourceFrom_isSome rest _ fun address hlt => by
         by_cases haddress : address = state.next
         · subst haddress
-          rw [CertiLean.Runtime.State.allocateConstructor_lookup]
+          rw [CertiLean.Runtime.State.allocate_lookup]
           rfl
         · have hlt' : address < state.next + 1 := hlt
           have hold : address < state.next := Nat.lt_of_le_of_ne (Nat.le_of_lt_succ hlt') haddress
-          rw [CertiLean.Runtime.State.allocateConstructor_heap_of_lt _ _ _ hold]
+          rw [CertiLean.Runtime.State.allocate_preserves_lookup _ _ _ (Nat.ne_of_lt hold)]
           exact hpresent address hold
 
 /-- Allocating a heap image adds the object fields of its objects to the heap edges into every
@@ -92,7 +91,8 @@ theorem HeapImage.sourceFrom_heapOwnedCountExcept :
   | [], _, _ => rfl
   | object :: rest, state, target => by
       rw [HeapImage.sourceFrom, HeapImage.sourceFrom_heapOwnedCountExcept rest,
-        CertiLean.Runtime.State.allocateConstructor_heapOwnedCountExcept _ _ _
+        CertiLean.Runtime.State.allocate_heapOwnedCountExcept _
+          (object := object.sourceObject (object.objectFields.map ImageValue.source)) rfl
           (List.not_mem_nil (a := state.next)) target,
         List.flatMap_cons, List.map_append, CertiLean.Runtime.ownedAddressCount_append]
       omega

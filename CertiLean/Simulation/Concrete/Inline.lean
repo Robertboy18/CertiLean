@@ -571,7 +571,7 @@ theorem unsignedArgumentExecution_nonempty
     (value : Nat)
     (range : value < UInt32.size) :
     Nonempty
-      (Clight1.LiteralCallExecution.UnsignedArgumentExecution
+      (LiteralCallExecution.UnsignedArgumentExecution
         (clightModel program runtime) LP64ClightContext.context
         locals temps memory value) := by
   exact
@@ -592,7 +592,7 @@ theorem unsignedArgumentConverted_eq
     {memory : Memory.State}
     {value : Nat}
     (execution :
-      Clight1.LiteralCallExecution.UnsignedArgumentExecution
+      LiteralCallExecution.UnsignedArgumentExecution
         (clightModel program runtime) LP64ClightContext.context
         locals temps memory value)
     (range : value < UInt32.size) :
@@ -752,7 +752,7 @@ theorem smallNat_compare_of_lt
     Scalar.binary,
     Scalar.compare,
     Scalar.binaryArithmetic,
-    Scalar.evaluateWord64,
+    Scalar.evaluateWord,
     Scalar.cast,
     Scalar.valueOfBool,
     Scalar.compareWord,
@@ -788,7 +788,7 @@ theorem boxTaggedWord_eq_taggedWord (n : UInt64) :
     boxTaggedWord n = taggedWord n.toNat := by
   apply UInt64.toBitVec_inj.mp
   simp [boxTaggedWord, boxShiftedWord, taggedWord, FixedWord.bitOr, Word64.one,
-    Word64.repr, Word64.ofBits, FixedWidth.bitOr, FixedWidth.shiftLeft, FixedWidth.repr]
+    FixedWord.repr, FixedWord.ofBits, Word64.ofBits, FixedWidth.bitOr, FixedWidth.shiftLeft, FixedWidth.repr]
   have hand : (n.toBitVec <<< 1) &&& 1#64 = 0#64 := by
     ext i hi
     simp
@@ -900,7 +900,7 @@ theorem boxIdentifier_ne_parameter
         LP64ClightContext.context header) :
     certificate.initializationIds.box ≠
       certificate.literalIds.parameter := by
-  have boxResolved := certificate.boxIdentifier_eq
+  have boxResolved := certificate.inline.initializationIdentifiers.boxIdentifier_eq
   change
     some (LP64ClightContext.sourceIdentifier "lean_box") =
       some certificate.initializationIds.box at boxResolved
@@ -921,7 +921,7 @@ theorem usizeToNatIdentifier_ne_parameter
         LP64ClightContext.context header) :
     certificate.literalIds.usizeToNat ≠
       certificate.literalIds.parameter := by
-  have usizeResolved := certificate.usizeToNatIdentifier_eq
+  have usizeResolved := certificate.inline.literalIdentifiers.usizeToNatIdentifier_eq
   change
     some
         (LP64ClightContext.sourceIdentifier

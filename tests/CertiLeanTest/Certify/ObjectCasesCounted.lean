@@ -179,9 +179,7 @@ def consOpt {α : Type} (xs : List α) (y : α) : Option (List α) :=
   | [] => some [y]
   | _ :: rest => some rest
 
-/--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ObjectCasesCounted.consOpt (witness hole): let _x.10 := CertiLeanTest.Certify.ObjectCasesCounted.consOpt._redArg xs.8 y.9; the residual CertiLeanTest.Certify.ObjectCasesCounted.consOpt.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ consOpt.certified.holes → CalleeBodyReady consOpt.certified.input.programCertificate consOpt.certified.program (CertiLean.EndToEnd.dispatcher consOpt.certified.program) CertiLean.EndToEnd.dispatcherIds [consOpt.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [consOpt.certified.declaration])) consOpt.certified.input.functions (consOpt.certified.ready.callee consOpt.certified.program (CertiLean.EndToEnd.dispatcher consOpt.certified.program)) hole
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean consOpt
 

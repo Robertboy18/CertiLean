@@ -550,49 +550,48 @@ theorem PersistentReadReady.returns {staticValue value : Name → SourceValue}
       cases step
       exact ih fact boxed persistent fits bounded nextExecution
   | @reference headroom owned consumed kept declaration next info arguments _ _ _ _ valueShape
-      arguments_eq reference objectTypes reorder fresh _ ih =>
-      obtain ⟨evaluatedState, value, evaluation, nextExecution⟩ :=
+      arguments_eq reference objectTypes reorder fresh _ _ _ _ ih =>
+      obtain ⟨evaluatedState, allocatedValue, evaluation, letExecution⟩ :=
         (Exec.let_iff _ _ _ _ _ _).mp execution
       have holds :=
         fact.constructorLet valueShape arguments_eq reference objectTypes reorder fresh boxed
           evaluation
       rw [valueShape] at evaluation
-      obtain ⟨values, -, allocation⟩ := (EvalLet.constructor_iff _ _ _ _ _ _ _).mp evaluation
-      have allocated : state.allocateConstructor info values = (evaluatedState, value) :=
-        CertiLean.Runtime.ConstructorAllocation.allocate_of_reference reference allocation
-      obtain ⟨rfl, rfl⟩ :
-          evaluatedState = (state.allocateConstructor info values).1 ∧
-            value = (state.allocateConstructor info values).2 :=
-        ⟨(congrArg Prod.fst allocated).symm, (congrArg Prod.snd allocated).symm⟩
+      obtain ⟨values, -, rfl, rfl⟩ := EvalLet.referenceConstructor_eq reference evaluation
       have keepsAllocation :=
         CertiLean.Runtime.State.allocateConstructor_keepsUncounted (info := info)
           (objectFields := values) (CertiLean.Source.Ownership.Invariant.Entry.below fact.1)
-      exact ih holds
-        (((boxed.of_read (CertiLean.Runtime.State.read_allocateConstructor state info
-              values)).subset fun _ member =>
-            reorder.symm.subset (List.mem_append_right _ member)).write
-          fun isScalar _ => by cases isScalar)
-        ⟨fun entry member => (persistent.1 entry member).of_keeps keepsAllocation,
-          fun entry member => (persistent.2 entry member).of_keeps keepsAllocation⟩
-        ((fits.allocateConstructor bounded info values).write _ _) bounded nextExecution
-  | scalarSet _ _ _ _ _ _ _ ih =>
-      obtain ⟨_, _, _, -, -, step, nextExecution⟩ :=
-        (Exec.scalarSet_iff _ _ _ _ _ _ _ _ _ _).mp execution
-      have keepsStore :=
-        (step.keepsBelow (CertiLean.Source.Ownership.Invariant.Entry.below fact.1)).2
-      exact ih (fact.scalarSet step) (boxed.of_read step.preserves_read)
-        ⟨fun entry member => (persistent.1 entry member).of_keeps keepsStore,
-          fun entry member => (persistent.2 entry member).of_keeps keepsStore⟩
-        (fits.scalarSet step) bounded nextExecution
-  | usizeSet _ _ _ _ _ ih =>
-      obtain ⟨_, _, _, -, -, step, nextExecution⟩ :=
-        (Exec.usizeSet_iff _ _ _ _ _ _ _ _).mp execution
-      have keepsStore :=
-        (step.keepsBelow (CertiLean.Source.Ownership.Invariant.Entry.below fact.1)).2
-      exact ih (fact.usizeSet step) (boxed.of_read step.preserves_read)
-        ⟨fun entry member => (persistent.1 entry member).of_keeps keepsStore,
-          fun entry member => (persistent.2 entry member).of_keeps keepsStore⟩
-        (fits.usizeSet step) bounded nextExecution
+      obtain ⟨later, ⟨laterHolds, laterBoxed, laterPersistent, laterFits⟩, nextExecution⟩ :=
+        (ScalarSetChain.strip_chain declaration.fvarId next).exec_tail
+          (fact := fun source => CoveredFact frame (declaration.fvarId :: kept) source ∧
+            ObjectLocalsBoxed directContext (declaration.fvarId :: kept) source ∧
+            ((∀ entry ∈ pointers, source.Persistent (staticValue entry.1)) ∧
+              ∀ entry ∈ cells, source.Persistent (value entry.1)) ∧
+            CountsFit headroom source)
+          (fun holds step => by
+            have keepsStore :=
+              (step.keepsBelow (CertiLean.Source.Ownership.Invariant.Entry.below holds.1.1)).2
+            exact ⟨holds.1.scalarSet step, holds.2.1.of_read step.preserves_read,
+              ⟨fun entry member => (holds.2.2.1.1 entry member).of_keeps keepsStore,
+                fun entry member => (holds.2.2.1.2 entry member).of_keeps keepsStore⟩,
+              holds.2.2.2.scalarSet step⟩)
+          (fun holds step => by
+            have keepsStore :=
+              (step.keepsBelow (CertiLean.Source.Ownership.Invariant.Entry.below holds.1.1)).2
+            exact ⟨holds.1.usizeSet step, holds.2.1.of_read step.preserves_read,
+              ⟨fun entry member => (holds.2.2.1.1 entry member).of_keeps keepsStore,
+                fun entry member => (holds.2.2.1.2 entry member).of_keeps keepsStore⟩,
+              holds.2.2.2.usizeSet step⟩)
+          ⟨holds,
+            ((boxed.of_read (CertiLean.Runtime.State.read_allocateConstructor state info
+                values)).subset fun _ member =>
+              reorder.symm.subset (List.mem_append_right _ member)).write
+              (fun isScalar _ => by cases isScalar),
+            ⟨fun entry member => (persistent.1 entry member).of_keeps keepsAllocation,
+              fun entry member => (persistent.2 entry member).of_keeps keepsAllocation⟩,
+            (fits.allocateConstructor bounded info values).write _ _⟩
+          letExecution
+      exact ih laterHolds laterBoxed laterPersistent laterFits bounded nextExecution
   | @call headroom owned consumed kept declaration next signature ids callLet notTail
       signature_eq arguments_eq parameterTypes resultTyped consumed_eq ownedIds reorder fresh
       resultBoxed _ ih =>
@@ -655,13 +654,16 @@ theorem CoveredReadReady.delFree
   | covered ready => exact ready.delFree
   | _ => constructor <;> assumption
 
-/-- **A covered body after persistent reads has no `del`** (`CoveredReadReady.delFree`). -/
+/-- **A covered body after persistent reads has no `del`** (`CoveredReadReady.delFree`; the
+stores after a constructor by `ScalarSetChain.delFree`). -/
 theorem PersistentReadReady.delFree
     (ready : PersistentReadReady certified program runtime projectionIds primitives directContext
       returnType caller signatures frame finalHeadroom pointers cells headroom owned code) :
     CertiLean.DelFree code := by
   induction ready with
   | covered ready => exact ready.delFree
+  | reference _ _ _ _ _ _ _ _ _ _ _ _ _ free =>
+      exact .let ((ScalarSetChain.strip_chain _ _).delFree free)
   | _ => constructor <;> assumption
 
 end DelFree

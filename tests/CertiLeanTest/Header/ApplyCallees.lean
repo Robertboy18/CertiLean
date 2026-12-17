@@ -61,12 +61,14 @@ A wrapper that applies a closure and then calls generated functions of its modul
 * `appliedTo` applies its closure parameter, and `pairApplied` calls it, then `natPair` on the
   result, and adds two `UInt8` parameters (`lean_uint8_add` of the header): `certilean`
   certifies it on the counted route with `natPair` and `natId` as members and `appliedTo` as the
-  callee whose body applies a closure, at the function map of `appliedTo`.
+  callee whose body applies a closure, at the function map of `appliedTo`, with the claim
+  `ModuleEntryClosureCountedReachedRefines` (from every memory reached from the initial memory by
+  emitted closure placements, whose closure blocks it returns).
 
 Natural literals before a closure application:
 * `applyAtZero` applies its closure parameter to a parameter and the literal `0`, the shape of
   `repr` (the instance applied to the value and the precedence `0`): `certilean` certifies it
-  on the counted route, with the literal as a `ClosureBodyReady.natural` step.
+  on the counted route, with the literal as a `ClosureBodyReadyOn.natural` step.
 * `precReprZero` is the same body at the declaration shape of `repr`: an `abbrev` over a one-field
   class, with an erased type parameter, whose instance is the closure: certified.
 * `applyWide` applies its closure parameter to the literal `2 ^ 32`, past the natural literals of
@@ -74,18 +76,18 @@ Natural literals before a closure application:
 
 Boxes before a closure application:
 * `applyBoxedByte` applies its closure parameter to the box of a `UInt8` parameter:
-  `certilean` certifies it on the counted route, with the box as a `ClosureBodyReady.box`
+  `certilean` certifies it on the counted route, with the box as a `ClosureBodyReadyOn.box`
   step.
 
 Constructors before a closure application:
 * `applyPaired` applies its closure parameter to a pair, a constructor before the application:
   `certilean` certifies it on the counted route, with the pair as a
-  `ClosureBodyReady.constructor` step.
+  `ClosureBodyReadyOn.constructor` step.
 * `curried` is `Function.curry`, declared as in its library module, the pair of two parameters
   before the application: certified.
 * `applyNatByte` applies its closure parameter to a structure with a scalar field, which the code
   stores after the constructor (`sset`): `certilean` certifies it on the counted route, with
-  the store as a `ClosureBodyReady.scalarSet` step.
+  the store as a `ClosureBodyReadyOn.scalarSet` step.
 * `applyNatWordByte` applies its closure parameter to a structure with a `USize` field and a
   `UInt8` field, stored by a `uset` and an `sset` after the constructor: the line route takes both
   stores, and the body validator has no case for the closure application, so it stays rejected.
@@ -93,7 +95,7 @@ Constructors before a closure application:
 Increments before a closure application:
 * `applyTwice` applies its closure parameter to a parameter twice, so the code increments it
   before the application: `certilean` certifies it on the counted route, with the increment
-  as a `ClosureBodyReady.increment` step.
+  as a `ClosureBodyReadyOn.increment` step.
 * `applyNatByteTwice` applies its closure parameter to a structure with a scalar field and to the
   object field: an increment, a constructor and a store before the application, certified.
 
@@ -101,19 +103,21 @@ Projections before an application:
 * `applyFst` applies its closure parameter to the first component of a borrowed pair parameter, a
   projection and its increment before the application: `certilean` evaluates it with the
   inline-closure header and certifies it on the counted route, with the projection as a
-  `ClosureBodyReady.projection` step at the generated-main projection identifiers.
+  `ClosureBodyReadyOn.projection` step at the generated-main projection identifiers.
 * `applyFirst` applies its closure parameter to the first component of an owned pair parameter: a
   projection, its increment and the decrement of the pair before the application. The closure
   route reads the decrement as a release of an owned constructor-typed parameter, so
-  `certilean` certifies it with the claim `ModuleEntryClosureOwnedRefines`, whose two added
-  premises on the pair hold on a real entry state (`applyFirst_entryReady`); its third, on the
-  arguments of the parameters that a head `cases` reads, selects none here.
+  `certilean` certifies it with the claim `ModuleEntryClosureOwnedRootsRefines` (from every
+  memory reached from the initial memory by emitted closure placements, whose closure blocks it
+  returns), whose two added premises on the pair hold on a
+  real entry state (`applyFirst_entryReady`); its third, on the arguments of the parameters that a
+  head `cases` reads, selects none here.
 * `applyFirstPair` reuses the pair by a reset instead: it stays rejected.
 
 Boxed scalars before a closure application:
 * `applyNone` applies its closure parameter to `none`, a constructor without fields that lowers to
   `lean_box(0)`: `certilean` certifies it, with the constructor as a
-  `ClosureBodyReady.boxedScalar` step.
+  `ClosureBodyReadyOn.boxedScalar` step.
 * `discardCopy` is `Functor.discard`, declared as in its library module: the instance's
   `mapConst` is projected and incremented, the instance released, and `PUnit.unit` boxed before
   the application: certified.
@@ -124,13 +128,14 @@ Boxed scalars before a closure application:
 Partial applications before a closure application:
 * `papThen` applies its closure parameter to the partial application `addTo a`, `papTwo` to two
   partial applications and `papNatAdd` to a partial application of `Nat.add`: `certilean`
-  certifies each, with the partial applications as `ClosureBodyReady.pap` steps.
+  certifies each, with the partial applications as `ClosureBodyReadyOn.pap` steps.
 * `papThenId` calls `natId` on the result of the application: it stays rejected.
 * `papBox` boxes a parameter before the partial application, and `refGet` (`ST.Ref.get`) applies
   an instance to erased arguments and a partial application of erased arguments: certified.
 * `exceptBind` (`ExceptT.bind`) projects and increments a field of the instance before the
   partial application: certified at the inline-closure header, with the projection as a
-  `ClosureBodyReady.projection` step and the partial application as a `ClosureBodyReady.pap` step.
+  `ClosureBodyReadyOn.projection` step and the partial application as a `ClosureBodyReadyOn.pap`
+  step.
 * `exceptMap` (`ExceptT.map`) releases the instance after the projections and before the partial
   application: certified at the inline-closure header, with the releases as
   `ClosureOwnedBodyReady.decrement` steps before the partial application. `stateBind`
@@ -359,12 +364,22 @@ def pairApplied (f : Nat → Nat) (a : Nat) (b c : UInt8) : (Nat × Nat) × UInt
 #guard_msgs (drop warning, all) in
 certilean pairApplied
 
+-- The claim of `pairApplied` is `ModuleEntryClosureCountedReachedRefines`: the body and the body of
+-- its callee `appliedTo` are certified with no last index, so the closure heap relation holds at
+-- every memory reached from the initial memory by closure placements and comes back at the end.
+open Meta in
+run_meta do
+  let info ← getConstInfo ``pairApplied.certified.refines
+  forallTelescope info.type fun _ body =>
+    unless body.getAppFn.constName? == some ``ModuleEntryClosureCountedReachedRefines do
+      throwError "pairApplied: unexpected claim {body}"
+
 /-! ## Natural literals before an application -/
 
 /-- The closure parameter `f` applied to `a` and the literal `0`, the shape of `repr`, which
 applies the instance to the value and the precedence `0`: a natural literal before the application
 (`let _x.3 := 0; let _x.4 := f a _x.3; return _x.4`). The closure route reads the literal as a
-`ClosureBodyReady.natural` step, so `certilean` certifies it. -/
+`ClosureBodyReadyOn.natural` step, so `certilean` certifies it. -/
 def applyAtZero (f : Nat → Nat → Nat) (a : Nat) : Nat := f a 0
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
@@ -403,7 +418,7 @@ certilean applyWide
 
 /-- The closure parameter `f` applied to the box of the `UInt8` parameter `x`
 (`let _x.3 := box x; let _x.4 := f _x.3; return _x.4`). The closure route reads the box as a
-`ClosureBodyReady.box` step, so `certilean` certifies it. -/
+`ClosureBodyReadyOn.box` step, so `certilean` certifies it. -/
 def applyBoxedByte (f : UInt8 → Nat) (x : UInt8) : Nat := f x
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
@@ -414,7 +429,7 @@ certilean applyBoxedByte
 
 /-- The closure parameter `f` applied to the pair of `a` and `0`: the literal `0` and the
 constructor `Prod.mk` before the application. The closure route reads the literal as a
-`ClosureBodyReady.natural` step and the pair as a `ClosureBodyReady.constructor` step, so
+`ClosureBodyReadyOn.natural` step and the pair as a `ClosureBodyReadyOn.constructor` step, so
 `certilean` certifies it. -/
 def applyPaired (f : Nat × Nat → Nat) (a : Nat) : Nat := f (a, 0)
 
@@ -424,7 +439,7 @@ certilean applyPaired
 
 /-- `Function.curry`, declared as in its library module: the constructor `Prod.mk` of the two
 parameters `a` and `b` before the application of the closure parameter `f`. `certilean`
-certifies it, with the pair as a `ClosureBodyReady.constructor` step. -/
+certifies it, with the pair as a `ClosureBodyReadyOn.constructor` step. -/
 @[inline] def curried : (α × β → φ) → α → β → φ := fun f a b => f (a, b)
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
@@ -440,7 +455,7 @@ structure NatByte where
 
 /-- The closure parameter `f` applied to the structure of `a` and `b`: the code stores the scalar
 field `b` after the constructor (`sset`). The closure route reads the store as a
-`ClosureBodyReady.scalarSet` step, so `certilean` certifies it. -/
+`ClosureBodyReadyOn.scalarSet` step, so `certilean` certifies it. -/
 def applyNatByte (f : NatByte → Nat) (a : Nat) (b : UInt8) : Nat := f ⟨a, b⟩
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
@@ -476,7 +491,7 @@ certilean applyNatWordByte
 
 /-- The closure parameter `f` applied to `a` twice: the application consumes both arguments, so
 the code increments `a` before it. The closure route reads the increment as a
-`ClosureBodyReady.increment` step, so `certilean` certifies it. -/
+`ClosureBodyReadyOn.increment` step, so `certilean` certifies it. -/
 def applyTwice (f : Nat → Nat → Nat) (a : Nat) : Nat := f a a
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
@@ -485,8 +500,8 @@ certilean applyTwice
 
 /-- The closure parameter `f` applied to the structure of `a` and `b` and to `a`: the code
 increments `a`, builds the structure and stores `b` (`sset`) before the application. The closure
-route reads the three as `ClosureBodyReady.increment`, `ClosureBodyReady.constructor` and
-`ClosureBodyReady.scalarSet` steps, so `certilean` certifies it. -/
+route reads the three as `ClosureBodyReadyOn.increment`, `ClosureBodyReadyOn.constructor` and
+`ClosureBodyReadyOn.scalarSet` steps, so `certilean` certifies it. -/
 def applyNatByteTwice (f : NatByte → Nat → Nat) (a : Nat) (b : UInt8) : Nat := f ⟨a, b⟩ a
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
@@ -510,7 +525,7 @@ certilean applyThenBranch
 /-- The closure parameter `f` applied to the first component of the borrowed pair `p`: the
 projection `p.1` and its increment come before the application. `certilean` evaluates the
 body with the inline-closure header, where the closure route reads the projection as a
-`ClosureBodyReady.projection` step, so it certifies the body. -/
+`ClosureBodyReadyOn.projection` step, so it certifies the body. -/
 def applyFst (f : Nat → Nat) (p : @& (Nat × Nat)) : Nat := f p.1
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
@@ -530,20 +545,22 @@ def applyFirst (f : Nat → Nat) (p : Nat × Nat) : Nat := f p.1
 #guard_msgs (drop warning, all) in
 certilean applyFirst
 
--- The claim of `applyFirst` is `ModuleEntryClosureOwnedRefines`: the refinement whose entry
--- keeps the released parameter `p`.
+-- The claim of `applyFirst` is `ModuleEntryClosureOwnedRootsRefines`: the refinement whose entry
+-- keeps the released parameter `p`, from every memory reached from the initial memory by closure
+-- placements back to a memory with the closure blocks.
 open Meta in
 run_meta do
   let info ← getConstInfo ``applyFirst.certified.refines
   forallTelescope info.type fun _ body =>
-    unless body.getAppFn.constName? == some ``ModuleEntryClosureOwnedRefines do
+    unless body.getAppFn.constName? == some ``ModuleEntryClosureOwnedRootsRefines do
       throwError "applyFirst: unexpected claim {body}"
 
 /-- The entry state of `applyFirst` used below: the heap image of one pair of two boxed scalars,
 object `.heap 0` of count 1. -/
-def applyFirstState : CertiLean.Runtime.State := HeapImage.source [⟨0, [.tagged 0, .tagged 0]⟩]
+def applyFirstState : CertiLean.Runtime.State :=
+  HeapImage.source [⟨0, [.tagged 0, .tagged 0], [], []⟩]
 
-/-- The two premises that `ModuleEntryClosureOwnedRefines` adds hold on a real state: the pair
+/-- The two premises that the owned closure claim adds hold on a real state: the pair
 `.heap 0` is `ArgumentsReady` and every count has room for one increment. -/
 theorem applyFirst_entryReady :
     CertiLean.Runtime.ArgumentsReady [.heap 0] applyFirstState ∧ CountsFit 1 applyFirstState := by
@@ -570,12 +587,18 @@ theorem applyFirst_entryReady :
     · cases lookup
 
 -- At the arguments `[closure, .heap 0]` and `applyFirstState`, the premises of the claim of
--- `applyFirst` (its kept arguments and its room) are the two facts of `applyFirst_entryReady`.
+-- `applyFirst` (its kept arguments and its room), inside the reached claim that its claim at
+-- roots extends, are the two facts of `applyFirst_entryReady`.
 open Meta in
 run_meta do
   let info ← getConstInfo ``applyFirst.certified.refines
   forallTelescope info.type fun _ body => do
-    let some claim ← unfoldDefinition? body | throwError "applyFirst: the claim does not unfold"
+    let some roots ← unfoldDefinition? body | throwError "applyFirst: the claim does not unfold"
+    let some reached ← unfoldDefinition? roots.appFn!.appArg!
+      | throwError "applyFirst: no reached claim"
+    let some initial ← unfoldDefinition? reached.appFn!.appArg!
+      | throwError "applyFirst: no initial claim"
+    let some claim ← unfoldDefinition? initial.appArg! | throwError "applyFirst: no refinement"
     let arguments ← mkListLit (mkConst ``CertiLean.Runtime.Value)
       [← mkAppM ``CertiLean.Runtime.Value.scalar #[← mkAppM ``CertiLean.Runtime.Scalar.uint8
         #[toExpr (1 : UInt8)]], ← mkAppM ``CertiLean.Runtime.Value.heap #[toExpr (0 : Nat)]]
@@ -604,7 +627,7 @@ unreachable
 certilean applyFirstPair
 
 /-- The closure `f` applied to `none`, a constructor without fields that lowers to `lean_box(0)`:
-`certilean` certifies the body, with the constructor as a `ClosureBodyReady.boxedScalar`
+`certilean` certifies the body, with the constructor as a `ClosureBodyReadyOn.boxedScalar`
 step. -/
 def applyNone (f : Option Nat → Nat) : Nat := f none
 
@@ -613,15 +636,15 @@ def applyNone (f : Option Nat → Nat) : Nat := f none
 certilean applyNone
 
 -- The body theorem of `applyNone` says it takes the constructor `none` by
--- `ClosureBodyReady.boxedScalar`.
+-- `ClosureBodyReadyOn.boxedScalar`.
 run_meta do
   let some doc ← findDocString? (← getEnv) ``applyNone.certified.body_ready
     | throwError "applyNone: the body theorem has no docstring"
-  unless (doc.splitOn "one `ClosureBodyReady.boxedScalar` per boxed scalar").length == 2 do
+  unless (doc.splitOn "one `ClosureBodyReadyOn.boxedScalar` per boxed scalar").length == 2 do
     throwError "applyNone: the body theorem names no boxedScalar step"
 
 /-- The closure `f` applied in both arms of an `if` on a `Bool`, which lowers to a C `if` on a
-byte: `certilean` certifies the body, with the block as a `ClosureBodyReady.scalarIf` step
+byte: `certilean` certifies the body, with the block as a `ClosureBodyReadyOn.scalarIf` step
 whose arms apply `f`. -/
 def applyEither (b : Bool) (f : Nat → Nat) (a : @& Nat) : Nat := if b then f a else f 0
 
@@ -629,11 +652,11 @@ def applyEither (b : Bool) (f : Nat → Nat) (a : @& Nat) : Nat := if b then f a
 #guard_msgs (drop warning, all) in
 certilean applyEither
 
--- The body theorem of `applyEither` says it takes the block by `ClosureBodyReady.scalarIf`.
+-- The body theorem of `applyEither` says it takes the block by `ClosureBodyReadyOn.scalarIf`.
 run_meta do
   let some doc ← findDocString? (← getEnv) ``applyEither.certified.body_ready
     | throwError "applyEither: the body theorem has no docstring"
-  unless (doc.splitOn "one `ClosureBodyReady.scalarIf`").length == 2 do
+  unless (doc.splitOn "one `ClosureBodyReadyOn.scalarIf`").length == 2 do
     throwError "applyEither: the body theorem names no scalarIf step"
 
 /-- The closure `f` applied in both arms of a `match` on an owned `Option`: the `some` arm reads
@@ -676,7 +699,7 @@ def addTo (a b : Nat) : Nat := a + b
 
 /-- The closure parameter `f` applied to the partial application `addTo a`
 (`let _f.1 := pap papThen._lam_0._boxed a; let _x.2 := f _f.1; return _x.2`). The closure route
-reads the partial application as a `ClosureBodyReady.pap` step, so `certilean` certifies
+reads the partial application as a `ClosureBodyReadyOn.pap` step, so `certilean` certifies
 it. -/
 def papThen (f : (Nat → Nat) → Nat) (a : Nat) : Nat := f (addTo a)
 

@@ -117,8 +117,8 @@ head, if any (`Once.headJoins`), whose bodies read no once cell, and before a bo
 left (`notApplicable` otherwise); `failed` keeps the error of an attempt that throws, with the
 environment restored. After the theorem, the attempt adds the claim from the initial memory of the
 program, `refines_initial` (`Once.addInitialClaim`), and then `closed` of the closed terms read
-(`Once.addInitialClosedClaim`: `refines_initial_closed`, that claim with no premise), whose costs
-the outcome adds.
+(`Once.addNoPremiseClaim`: `refines_initial_closed` or `refines_initial_nested`, that claim with
+no premise), whose costs the outcome adds.
 -/
 def joinColdClaim (joinOnces : List Once.Read) (recording : Recording) (code : Code Purity.impure)
     (codeE : Expr) (evaluation : Evaluation) (kernel : KernelCost)

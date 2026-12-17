@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Simulation.Block.VoidCall
 import CertiLean.Simulation.Main.Lowering
 
 /-!
@@ -17,9 +18,10 @@ that the header boundary retains it at the identifier chosen by checked lowering
 `RunAfterInitializationSuccessExecutionResources` bundles the semantic resources of the
 successful branch: the test of the initialization result, its decrement, task-manager
 initialization and the call that runs the program's `main` on the process arguments,
-together with their traces, final temporaries, `branchExecution` and step theorem.
+together with their branch traces, final temporaries, `branchExecution` and step theorem.
 `RunAfterInitializationSkippedExecutionResources` covers the path where the test fails
-and those calls are skipped. Finally, `FinalizeTaskManagerLoweringData` is the exact
+and those calls are skipped. Both paths step through `callBranchTraces`, the traces of a
+conditional on the result of a runtime call, with no branch traces on the skipped path. Finally, `FinalizeTaskManagerLoweringData` is the exact
 lowering of the `lean_finalize_task_manager` call,
 `FinalizeTaskManagerExecutionResources` its execution, and
 `entryBindings_afterFinalizeTaskManager` shows that the entry bindings survive both
@@ -104,7 +106,8 @@ structure RunAfterInitializationSuccessExecutionResources
         (.ifThenElse
           (.tempVariable conditionEq.resultTemporary
             ScalarClight.boolType)
-          (.sequence successEq.decrementStatement
+          (.sequence (resultCallStatement context
+              successEq.decrementFunctionIdentifier successEq.resultIdentifier)
             (.sequence successEq.taskStatement
               successEq.runMainStatement))
           data.runAfterInitialization.elseStatement)
@@ -171,73 +174,6 @@ structure RunAfterInitializationSuccessExecutionResources
       Clight.defaultCallingConvention
       (GeneratedMain.resultExpression context
         successEq.resultIdentifier)
-
-/-- The traces of the `lean_io_result_is_ok(res)` condition call on the success path: three empty traces followed by the
-callee traces. -/
-def RunAfterInitializationSuccessExecutionResources.conditionTraces
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {conditionEq : ResultIsOkLoweringWitness data}
-    {successEq : RunAfterInitializationLoweringData data}
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {caller : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {initialTemps : ClightSemantics.TempEnvironment model}
-    {initialMemory : model.Memory}
-    (resources :
-      RunAfterInitializationSuccessExecutionResources data
-        conditionEq successEq model functionEntry caller
-        continuation locals initialTemps initialMemory) :
-    List model.Trace :=
-  [model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
-    resources.condition.calleeTraces
-
-/-- The traces of the `lean_dec_ref(res)` call: three empty traces followed by the callee traces. -/
-def RunAfterInitializationSuccessExecutionResources.decrementTraces
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {conditionEq : ResultIsOkLoweringWitness data}
-    {successEq : RunAfterInitializationLoweringData data}
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {caller : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {initialTemps : ClightSemantics.TempEnvironment model}
-    {initialMemory : model.Memory}
-    (resources :
-      RunAfterInitializationSuccessExecutionResources data
-        conditionEq successEq model functionEntry caller
-        continuation locals initialTemps initialMemory) :
-    List model.Trace :=
-  [model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
-    resources.decrement.calleeTraces
 
 /-- The traces of the `lean_init_task_manager()` call: three empty traces followed by the callee traces. -/
 def RunAfterInitializationSuccessExecutionResources.taskTraces
@@ -339,44 +275,22 @@ def RunAfterInitializationSuccessExecutionResources.branchTraces
         conditionEq successEq model functionEntry caller
         continuation locals initialTemps initialMemory) :
     List model.Trace :=
-  model.emptyTrace :: resources.decrementTraces ++
+  model.emptyTrace :: ([model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
+      resources.decrement.calleeTraces) ++
     model.emptyTrace ::
       (model.emptyTrace :: resources.taskTraces ++
         model.emptyTrace :: resources.runMainTraces)
 
-/-- The traces of the post-initialization conditional on the success path: an empty trace, the condition traces, two
-empty traces, then the branch traces. -/
-def RunAfterInitializationSuccessExecutionResources.traces
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {conditionEq : ResultIsOkLoweringWitness data}
-    {successEq : RunAfterInitializationLoweringData data}
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {caller : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {initialTemps : ClightSemantics.TempEnvironment model}
-    {initialMemory : model.Memory}
-    (resources :
-      RunAfterInitializationSuccessExecutionResources data
-        conditionEq successEq model functionEntry caller
-        continuation locals initialTemps initialMemory) :
+/-- The traces of a lowered conditional `if (c) branch` whose condition `c` is the result of a runtime call: an empty
+trace, three empty traces and `calleeTraces` for the condition call, two empty traces, then `branchTraces`. The
+post-initialization conditional and the final result conditional of generated `main` step through it, with the empty
+list as the branch traces on the skipped path. -/
+def callBranchTraces
+    (model : ClightSemantics.Model)
+    (calleeTraces branchTraces : List model.Trace) :
     List model.Trace :=
-  model.emptyTrace :: resources.conditionTraces ++
-    model.emptyTrace :: model.emptyTrace :: resources.branchTraces
+  model.emptyTrace :: ([model.emptyTrace, model.emptyTrace, model.emptyTrace] ++ calleeTraces) ++
+    model.emptyTrace :: model.emptyTrace :: branchTraces
 
 /-- The temporaries after the success path: `initialTemps` with the condition temporary and then the `lean_run_main`
 result temporary set to the returned values. -/
@@ -450,7 +364,8 @@ theorem
         continuation locals initialTemps initialMemory) :
     ClightSemantics.Steps model functionEntry
       (.executing caller
-        (.sequence successEq.decrementStatement
+        (.sequence (resultCallStatement context
+            successEq.decrementFunctionIdentifier successEq.resultIdentifier)
           (.sequence successEq.taskStatement
             successEq.runMainStatement))
         continuation locals
@@ -463,8 +378,8 @@ theorem
   clight_steps [resources.decrement.steps,
     resources.initializeTaskManager.steps, resources.runMain.steps]
 
-/-- On the success path, `data.runAfterInitializationStatement` steps through `resources.traces` to `skip` with
-`finalTemps` and `finalMemory`. -/
+/-- On the success path, `data.runAfterInitializationStatement` steps through `callBranchTraces` of the condition callee
+traces and `branchTraces` to `skip` with `finalTemps` and `finalMemory`. -/
 theorem RunAfterInitializationSuccessExecutionResources.steps
     (resources :
       RunAfterInitializationSuccessExecutionResources data
@@ -473,12 +388,12 @@ theorem RunAfterInitializationSuccessExecutionResources.steps
     ClightSemantics.Steps model functionEntry
       (.executing caller data.runAfterInitializationStatement
         continuation locals initialTemps initialMemory)
-      resources.traces
+      (callBranchTraces model resources.condition.calleeTraces resources.branchTraces)
       (.executing caller .skip continuation locals
         resources.finalTemps resources.finalMemory) := by
-  rw [data.runAfterInitialization.statement_eq,
-    conditionEq.lowered_eq,
-    successEq.thenStatement_eq_named]
+  simp only [data.runAfterInitialization.statement_eq]
+  simp only [conditionEq.lowered_eq]
+  rw [successEq.thenStatement_eq_named]
   clight_steps [resources.condition.steps, resources.conditionTrue,
     resources.branchExecution]
 
@@ -532,72 +447,6 @@ structure RunAfterInitializationSkippedExecutionResources
         conditionMemory =
       some false
 
-/-- The traces of the `lean_io_result_is_ok(res)` condition call on the skipped path: three empty traces followed by the
-callee traces. -/
-def RunAfterInitializationSkippedExecutionResources.conditionTraces
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {conditionEq : ResultIsOkLoweringWitness data}
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {caller : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {initialTemps : ClightSemantics.TempEnvironment model}
-    {initialMemory : model.Memory}
-    (resources :
-      RunAfterInitializationSkippedExecutionResources data
-        conditionEq model functionEntry caller continuation locals
-        initialTemps initialMemory) :
-    List model.Trace :=
-  [model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
-    resources.condition.calleeTraces
-
-/-- The traces of the post-initialization conditional on the skipped path: an empty trace, the condition traces, then
-two empty traces. -/
-def RunAfterInitializationSkippedExecutionResources.traces
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {conditionEq : ResultIsOkLoweringWitness data}
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {caller : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {initialTemps : ClightSemantics.TempEnvironment model}
-    {initialMemory : model.Memory}
-    (resources :
-      RunAfterInitializationSkippedExecutionResources data
-        conditionEq model functionEntry caller continuation locals
-        initialTemps initialMemory) :
-    List model.Trace :=
-  model.emptyTrace :: resources.conditionTraces ++
-    [model.emptyTrace, model.emptyTrace]
-
 /-- The temporaries after the skipped path: `initialTemps` with the condition temporary set to the result of
 `lean_io_result_is_ok`. -/
 def RunAfterInitializationSkippedExecutionResources.finalTemps
@@ -631,8 +480,8 @@ def RunAfterInitializationSkippedExecutionResources.finalTemps
   initialTemps.set conditionEq.resultTemporary
     resources.condition.resultValue
 
-/-- On the skipped path, `data.runAfterInitializationStatement` steps through `resources.traces` to `skip` with
-`finalTemps` and the condition memory. -/
+/-- On the skipped path, `data.runAfterInitializationStatement` steps through `callBranchTraces` of the condition callee
+traces and no branch traces to `skip` with `finalTemps` and the condition memory. -/
 theorem RunAfterInitializationSkippedExecutionResources.steps
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -663,18 +512,19 @@ theorem RunAfterInitializationSkippedExecutionResources.steps
     ClightSemantics.Steps model functionEntry
       (.executing caller data.runAfterInitializationStatement
         continuation locals initialTemps initialMemory)
-      resources.traces
+      (callBranchTraces model resources.condition.calleeTraces [])
       (.executing caller .skip continuation locals
         resources.finalTemps resources.conditionMemory) := by
-  rw [data.runAfterInitialization.statement_eq,
-    conditionEq.lowered_eq,
-    data.runAfterInitialization.elseStatement_eq_skip]
+  simp only [data.runAfterInitialization.statement_eq]
+  simp only [conditionEq.lowered_eq]
+  rw [data.runAfterInitialization.elseStatement_eq_skip]
   clight_steps [resources.condition.steps, resources.conditionFalse]
 
 /--
-Proof-relevant exact lowering of the generated task-manager finalization call.
+Proof-relevant exact lowering of the generated task-manager finalization call
+`lean_finalize_task_manager()`.
 -/
-structure FinalizeTaskManagerLoweringData
+abbrev FinalizeTaskManagerLoweringData
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -688,19 +538,10 @@ structure FinalizeTaskManagerLoweringData
         output resolved runtime context header main}
     {occurrence : EntryAdapter.MainOccurrence executable}
     {certificate : GeneratedMain.Certificate occurrence}
-    (data : InitializationPrefixLoweringData certificate) where
-  functionIdentifier : Clight.Ident
-  functionIdentifier_eq :
-    context.identifier "lean_finalize_task_manager" =
-      some functionIdentifier
-  finalState_eq :
-    data.afterFinalizeTaskManager = data.afterRunAfterInitialization
-  statement_eq :
-    data.finalizeTaskManagerStatement =
-      .sequence .skip
-        (.call none
-          (GeneratedMain.voidNoArgumentFunction
-            functionIdentifier) [])
+    (data : InitializationPrefixLoweringData certificate) : Type :=
+  VoidCallLowering context "lean_finalize_task_manager"
+    GeneratedMain.voidNoArgumentFunction [] data.afterRunAfterInitialization
+    data.afterFinalizeTaskManager data.finalizeTaskManagerStatement
 
 /-- Exact `lean_finalize_task_manager()` lowering data `FinalizeTaskManagerLoweringData` exists for `data`. -/
 theorem

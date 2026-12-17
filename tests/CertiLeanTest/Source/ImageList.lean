@@ -45,7 +45,7 @@ example : (Encoding.list Encoding.char).image ['h', 'i'] =
     .ctor 1 [.tagged 104, .ctor 1 [.tagged 105, .tagged 0]] := rfl
 
 example : HeapImage.ofList Char.toNat ['h', 'i'] =
-    [⟨1, [.tagged 105, .tagged 0]⟩, ⟨1, [.tagged 104, .ref 0]⟩] := rfl
+    [⟨1, [.tagged 105, .tagged 0], [], []⟩, ⟨1, [.tagged 104, .ref 0], [], []⟩] := rfl
 
 example : HeapImage.listTail ['h', 'i'].length = .ref 1 := rfl
 

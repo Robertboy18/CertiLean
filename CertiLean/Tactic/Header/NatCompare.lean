@@ -76,7 +76,7 @@ theorem objectPointerType_declarationTypeBEq (headerIds : InlineHeaderClight.Ide
     Program.declarationTypeBEq (objectPointer headerIds)
       (objectPointer headerIds) = true := by
   simp [Program.declarationTypeBEq, InlineHeaderClight.objectPointerType,
-    ProjectionHeaderClight.objectPointerType, ProjectionHeaderClight.objectType]
+    ObjectHeaderIdentifiers.objectPointerType, ObjectHeaderIdentifiers.objectType]
 
 /-- `declaredParameterValue?` at the two `lean_object *` parameters `a1` and `a2` of a
 comparison (`NatCompareClight.parameters`) and the arguments `[x, y]` reads `x` at `a1` and, as

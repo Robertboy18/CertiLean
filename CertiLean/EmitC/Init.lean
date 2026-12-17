@@ -47,9 +47,6 @@ inductive Error where
   | malformedMainReturnType
   deriving Repr
 
-/-- Results of the initializer and `main` text emitters, `Except Error`. -/
-abbrev RenderResult (α : Type) := Except Error α
-
 /-- The text followed by a newline. -/
 def line (text : String) : String :=
   text ++ "\n"
@@ -125,7 +122,7 @@ theorem isObjType_eq (type : Expr) : isObjType type = type.isObj := by
 (`isObjType`), and the empty text otherwise. -/
 def markPersistentText
     (environment : Resolve.EmitEnvironment)
-    (declaration : Decl .impure) : RenderResult String := do
+    (declaration : Decl .impure) : Except Error String := do
   if isObjType declaration.type then
     let declarationName ←
       Except.mapError Error.resolution <| Resolve.cName environment declaration.name
@@ -143,7 +140,7 @@ parameterless declaration that is neither a closed term nor a simple ground decl
 def declarationInitializationText
     (environment : Resolve.EmitEnvironment)
     (declaration : Decl .impure)
-    (isBuiltin : Bool) : RenderResult String := do
+    (isBuiltin : Bool) : Except Error String := do
   let declarationName ←
     Except.mapError Error.resolution <| Resolve.cName environment declaration.name
   if
@@ -210,7 +207,7 @@ def importedInitializationFunction?
     (environment : Resolve.EmitEnvironment)
     (phases : IRPhases)
     (imported : Import) :
-    RenderResult (Option String) := do
+    Except Error (Option String) := do
   if
       phases != .all &&
         imported.isMeta != (phases == .comptime) then
@@ -234,7 +231,7 @@ def importedInitializationFunction?
 def importedInitializationFunctions
     (environment : Resolve.EmitEnvironment)
     (phases : IRPhases) :
-    RenderResult (List String) := do
+    Except Error (List String) := do
   let functions ←
     environment.imports.toList.mapM <|
       importedInitializationFunction? environment phases
@@ -271,7 +268,7 @@ those whose `isMarkedMeta` flag equals `phases == .comptime`), with `isBuiltin` 
 def localInitializationsText
     (environment : Resolve.EmitEnvironment)
     (declarations : List (Decl .impure))
-    (phases : IRPhases) : RenderResult String := do
+    (phases : IRPhases) : Except Error String := do
   let texts ← declarations.mapM fun declaration =>
     if
         phases == .all ||
@@ -331,7 +328,7 @@ def phaseInitializationText
     (moduleName : Name)
     (environment : Resolve.EmitEnvironment)
     (declarations : Array (Decl .impure))
-    (phases : IRPhases) : RenderResult String := do
+    (phases : IRPhases) : Except Error String := do
   let importedFunctions ←
     importedInitializationFunctions environment phases
   let runtime :=
@@ -368,7 +365,7 @@ function guarded by `_G_initialized`, which calls those initializers and the mod
 initializers and ends with `return f(builtin);` for its own name `f`. -/
 def legacyInitializationText
     (moduleName : Name)
-    (environment : Resolve.EmitEnvironment) : RenderResult String := do
+    (environment : Resolve.EmitEnvironment) : Except Error String := do
   let importedFunctions ←
     importedInitializationFunctions environment .all
   let allFunction :=
@@ -404,7 +401,7 @@ def moduleInitializationsText
     (moduleName : Name)
     (environment : Resolve.EmitEnvironment)
     (declarations : Array (Decl .impure)) :
-    RenderResult String := do
+    Except Error String := do
   if environment.isModule then
     let runtime ←
       phaseInitializationText
@@ -438,12 +435,9 @@ inductive Error where
   | unsupportedType (type : Lean.Expr)
   deriving Repr
 
-/-- Results of the checked initializer builder, `Except Error`. -/
-abbrev BuildResult (α : Type) := Except Error α
-
 /-- The Surface-C type of an impure type through `Direct.ofImpureType?`, failing with `unsupportedType` when it has
 none. -/
-def ofImpureType (type : Lean.Expr) : BuildResult SType :=
+def ofImpureType (type : Lean.Expr) : Except Error SType :=
   match Direct.ofImpureType? type with
   | some result =>
       .ok result
@@ -594,7 +588,7 @@ fails with `unsupportedType` when the declaration type has no Surface-C type. -/
 def declarationStatements
     (environment : Resolve.EmitEnvironment)
     (declaration : Decl .impure)
-    (isBuiltin : Bool) : BuildResult (List Statement) := do
+    (isBuiltin : Bool) : Except Error (List Statement) := do
   let declarationName ←
     Except.mapError Error.initialization <|
       Except.mapError Initialization.Error.resolution <|
@@ -662,7 +656,7 @@ in `Initialization.localInitializationsText`. -/
 def localStatements
     (environment : Resolve.EmitEnvironment)
     (declarations : List (Decl .impure))
-    (phases : IRPhases) : BuildResult (List Statement) := do
+    (phases : IRPhases) : Except Error (List Statement) := do
   let statements ← declarations.mapM fun declaration =>
     if
         phases == .all ||
@@ -764,7 +758,7 @@ def phaseSection
     (moduleName : Name)
     (environment : Resolve.EmitEnvironment)
     (declarations : Array (Decl .impure))
-    (phases : IRPhases) : BuildResult Section := do
+    (phases : IRPhases) : Except Error Section := do
   let importedFunctions ←
     Except.mapError Error.initialization <|
       Initialization.importedInitializationFunctions
@@ -801,7 +795,7 @@ def phaseSection
 name `f`; it has no runtime initializer. -/
 def legacySection
     (moduleName : Name)
-    (environment : Resolve.EmitEnvironment) : BuildResult Section := do
+    (environment : Resolve.EmitEnvironment) : Except Error Section := do
   let importedFunctions ←
     Except.mapError Error.initialization <|
       Initialization.importedInitializationFunctions
@@ -858,7 +852,7 @@ def build
     (moduleName : Name)
     (environment : Resolve.EmitEnvironment)
     (declarations : Array (Decl .impure)) :
-    BuildResult Program := do
+    Except Error Program := do
   if environment.isModule then
     let runtime ←
       phaseSection

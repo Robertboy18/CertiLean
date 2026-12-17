@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.CompCert.V318.PositiveNumber
+import CertiLean.EmitC.NumberTrie
 import CertiLean.EndToEnd.Evaluation
 
 /-!
@@ -23,11 +25,15 @@ numbers `reserved` of the prelude's names into `e.Checks facts r`, and
 such as `e` with its identifiers computed from character lists rather than
 strings.
 
-`own` and `disjoint` compare names by their numbers `Clight.Positive.toNat`
-(`natNodupCheck`, `natDisjointCheck`), which the kernel compares with `Nat.beq` in one step
-once they are literals. The numbers of the names that the CompCert helpers and
-each LP64 header define are computed once: `lp64ReservedNumbers` and
-`lp64InlineClosureReservedNumbers` are literals that the interpreter computes
+`own` and `disjoint` compare names by their numbers `Clight.Positive.number` (which is
+`Clight.Positive.toNat` evaluated by the recursor), in one pass each: `KeyTrie.nodupCheck` looks
+each number up in a trie of the numbers after it, and the numbers of the lowered names are looked
+up in the trie `KeyTrie.ofNumbers` of the reserved numbers. These tests are `natNodupCheck` and
+`natDisjointCheck` (`nodupCheck_eq_natNodupCheck`, `all_not_hasNumber_ofNumbers`), which compare
+every two numbers with `Nat.beq` and which the readiness checks of short name lists use.
+The numbers of the names that the CompCert helpers and each LP64 header define are computed
+once: `lp64ReservedNumbers` and `lp64InlineClosureReservedNumbers` are literals that the
+interpreter computes
 (`preludeNumbers`), and `lp64Facts_reservedNumbers` and
 `lp64InlineClosureFacts_reservedNumbers` check them in the kernel from the literals of the
 helpers and headers that `EndToEnd.Config` holds, rather than by running the helper and
@@ -77,6 +83,30 @@ theorem not_mem_of_natDisjointCheck_map {α : Type _} (f : α → Nat) {values o
   simp only [natDisjointCheck, List.all_eq_true, Bool.not_eq_true', List.any_eq_false] at checked
   exact checked (f value) (List.mem_map_of_mem member) (f value)
     (List.mem_map_of_mem otherMember) (Nat.beq_refl _)
+
+/-- A number is in the trie `KeyTrie.ofNumbers others` exactly when `Nat.beq` finds it in
+`others`. -/
+theorem hasNumber_ofNumbers_eq_any (others : List Nat) (n : Nat) :
+    (KeyTrie.ofNumbers others).hasNumber n = others.any (Nat.beq n) := by
+  rw [KeyTrie.hasNumber_ofNumbers, Bool.eq_iff_iff, List.contains_iff_mem, List.any_eq_true]
+  exact ⟨fun member => ⟨n, member, Nat.beq_refl n⟩,
+    fun ⟨m, member, same⟩ => by rw [Nat.eq_of_beq_eq_true same]; exact member⟩
+
+/-- The one-pass test `KeyTrie.nodupCheck` is `natNodupCheck` (every list of numbers). -/
+theorem nodupCheck_eq_natNodupCheck : ∀ numbers : List Nat,
+    KeyTrie.nodupCheck numbers = natNodupCheck numbers
+  | [] => rfl
+  | n :: rest => by
+    rw [KeyTrie.nodupCheck_cons, nodupCheck_eq_natNodupCheck rest, Bool.and_comm,
+      ← KeyTrie.hasNumber_ofNumbers, hasNumber_ofNumbers_eq_any]
+    simp only [natNodupCheck]
+
+/-- Looking every member of `values` up in the trie of `others` is `natDisjointCheck` (every two
+lists of numbers). -/
+theorem all_not_hasNumber_ofNumbers (values others : List Nat) :
+    (values.all fun n => !(KeyTrie.ofNumbers others).hasNumber n) =
+      natDisjointCheck values others := by
+  simp only [hasNumber_ofNumbers_eq_any, natDisjointCheck]
 
 /-! ## The numbers of the prelude's names -/
 
@@ -143,12 +173,12 @@ only for those.
 -/
 def globalsCheck {cfg : Config} (facts : cfg.Facts) (reserved : List Nat) (e : Evaluation) :
     Bool :=
-  natNodupCheck (((e.lowered.stringGlobals ++ e.lowered.definitions).map Prod.fst).map
-      Clight.Positive.toNat) &&
-    natDisjointCheck (((e.lowered.stringGlobals ++ e.lowered.definitions.filter fun entry =>
-        !(reserved.any (Nat.beq (Clight.Positive.toNat entry.1)) &&
+  KeyTrie.nodupCheck (((e.lowered.stringGlobals ++ e.lowered.definitions).map Prod.fst).map
+      Clight.Positive.number) &&
+    ((((e.lowered.stringGlobals ++ e.lowered.definitions.filter fun entry =>
+        !((KeyTrie.ofNumbers reserved).hasNumber (Clight.Positive.number entry.1) &&
           Program.repeatsDeclaration facts.header.definitions entry)).map Prod.fst).map
-      Clight.Positive.toNat) reserved &&
+      Clight.Positive.number).all fun n => !(KeyTrie.ofNumbers reserved).hasNumber n) &&
     decide (Program.unresolvedHeaderCallees cfg.context e.lowered.definitions
       (facts.helpers ++ e.lowered.stringGlobals ++ facts.header.definitions ++
         e.lowered.definitions) = [])
@@ -166,7 +196,9 @@ theorem checks_of_globalsCheck {cfg : Config} {facts : cfg.Facts} {reserved : Li
     (render_eq : e.sections.render = r.initializationText)
     (checked : globalsCheck facts reserved e = true) : e.Checks facts r := by
   subst reserved_eq
-  simp only [globalsCheck, Bool.and_eq_true, decide_eq_true_eq] at checked
+  simp only [globalsCheck, ↓all_not_hasNumber_ofNumbers, hasNumber_ofNumbers_eq_any,
+    nodupCheck_eq_natNodupCheck, Clight.Positive.number_eq_toNat, Bool.and_eq_true,
+    decide_eq_true_eq] at checked
   have disjoint := not_mem_of_natDisjointCheck_map _ checked.1.2
   refine ⟨render_eq, nodup_of_natNodupCheck_map _ checked.1.1, fun name member => disjoint name ?_,
     checked.2⟩

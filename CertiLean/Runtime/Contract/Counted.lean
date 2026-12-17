@@ -871,18 +871,25 @@ theorem countedFramedLocatedRecursiveOnExacts
           (certified := certified) (functionDeclaration := callee.declaration) includes
           checkedProgramInput directContext_eq callee.functionNames setterHeader valueShape
           reference (by decide) (fact := InvariantHolds invariant)
-          (nextFact := InvariantHolds invariant)
-          (fun holds _ evaluation => lets.1.holds holds evaluation) (extra := good)
+          (nextFact := fun state =>
+            InvariantHolds invariant state ∧ LocalCount declaration.fvarId 1 state)
+          (fun holds _ evaluation =>
+            ⟨lets.1.holds holds evaluation,
+              LocalCount.constructorLet valueShape reference evaluation⟩)
+          (extra := good)
           (fun allocated extension frames ⟨_, relation⟩ holds => by
             obtain ⟨rfl, rfl⟩ := Prod.ext_iff.mp allocated
             exact keeps.allocateConstructor holds relation extension
               fun address object found => (frames address object found).2)
           (ScalarSetChain.countedRecursiveWith (primitives := { primitives with call := R })
             setterIncludes ⟨checkedProgramInput, directContext_eq, callee.functionNames⟩ setters
-            littleEndian (fact := InvariantHolds invariant) keepsStore keepsPreserve
-            (fun holds set => scalarKeeps holds set) (fun holds set => usizeKeeps holds set)
-            (ScalarSetChain.strip_chain declaration.fvarId code)
-            (LocatedRecursiveWith.counted_of_withCounts next)))
+            littleEndian keepsStore keepsPreserve
+            (fun holds set => ⟨scalarKeeps holds.1 set, holds.2.scalarSet set⟩)
+            (fun holds set => ⟨usizeKeeps holds.1 set, holds.2.usizeSet set⟩)
+            (fun holds => holds.2.countedAt) (ScalarSetChain.strip_chain declaration.fvarId code)
+            (fun valid avoids below unreserved _ _ _ _ _ located counts holds =>
+              LocatedRecursiveWith.counted_of_withCounts next valid avoids below unreserved
+                located counts holds.1)))
   | projection projectionIds_eq certificate composites_eq valueShape objectType _
       nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line

@@ -554,12 +554,12 @@ variable [Binary.BinaryNormalizeCertificate (Z.of_nat 53) (Z.of_nat 1024)]
   [Binary.BinaryNormalizeCertificate (Z.of_nat 24) (Z.of_nat 128)]
 
 omit [Binary.BinaryNormalizeCertificate (Z.of_nat 24) (Z.of_nat 128)] in
-/-- For every signedness `g` and every 32-bit word `b`, our conversion `Binary64.ofWord32 g b` of
+/-- For every signedness `g` and every 32-bit word `b`, our conversion `FloatFormat.ofWord g b` of
 `b`, read as signed or unsigned, to a double is CompCert4Lean's
 `cast_int_float (signedness g) (int32 b)` (to nearest, ties to even), under any normalization
 certificate at precision `53` and maximal exponent `1024`: `encode_ofInt` at `codec64`. -/
 theorem intToFloat : ∀ g b,
-    float (Binary64.ofWord32 g b) = cast_int_float (signedness g) (int32 b) := by
+    float (FloatFormat.ofWord g b) = cast_int_float (signedness g) (int32 b) := by
   intro g b
   rw [float_eq]
   apply Floats.float.ext
@@ -567,12 +567,12 @@ theorem intToFloat : ∀ g b,
     Floats.Float.of_intu, signed32, unsigned32] <;> exact (encode_ofInt codec64 _).symm
 
 omit [Binary.BinaryNormalizeCertificate (Z.of_nat 53) (Z.of_nat 1024)] in
-/-- For every signedness `g` and every 32-bit word `b`, our conversion `Binary32.ofWord32 g b` of
+/-- For every signedness `g` and every 32-bit word `b`, our conversion `FloatFormat.ofWord g b` of
 `b`, read as signed or unsigned, to a single is CompCert4Lean's
 `cast_int_single (signedness g) (int32 b)` (to nearest, ties to even), under any normalization
 certificate at precision `24` and maximal exponent `128`: `encode_ofInt` at `codec32`. -/
 theorem intToSingle : ∀ g b,
-    single (Binary32.ofWord32 g b) = cast_int_single (signedness g) (int32 b) := by
+    single (FloatFormat.ofWord g b) = cast_int_single (signedness g) (int32 b) := by
   intro g b
   rw [single_eq]
   apply Floats.float32.ext
@@ -580,12 +580,12 @@ theorem intToSingle : ∀ g b,
     Floats.Float32.of_intu, signed32, unsigned32] <;> exact (encode_ofInt codec32 _).symm
 
 omit [Binary.BinaryNormalizeCertificate (Z.of_nat 24) (Z.of_nat 128)] in
-/-- For every signedness `g` and every 64-bit word `b`, our conversion `Binary64.ofWord64 g b` of
+/-- For every signedness `g` and every 64-bit word `b`, our conversion `FloatFormat.ofWord g b` of
 `b`, read as signed or unsigned, to a double is CompCert4Lean's
 `cast_long_float (signedness g) (int64 b)` (to nearest, ties to even), under any normalization
 certificate at precision `53` and maximal exponent `1024`: `encode_ofInt` at `codec64`. -/
 theorem longToFloat : ∀ g b,
-    float (Binary64.ofWord64 g b) = cast_long_float (signedness g) (int64 b) := by
+    float (FloatFormat.ofWord g b) = cast_long_float (signedness g) (int64 b) := by
   intro g b
   rw [float_eq]
   apply Floats.float.ext
@@ -593,12 +593,12 @@ theorem longToFloat : ∀ g b,
     Floats.Float.of_longu, signed64, unsigned64] <;> exact (encode_ofInt codec64 _).symm
 
 omit [Binary.BinaryNormalizeCertificate (Z.of_nat 53) (Z.of_nat 1024)] in
-/-- For every signedness `g` and every 64-bit word `b`, our conversion `Binary32.ofWord64 g b` of
+/-- For every signedness `g` and every 64-bit word `b`, our conversion `FloatFormat.ofWord g b` of
 `b`, read as signed or unsigned, to a single is CompCert4Lean's
 `cast_long_single (signedness g) (int64 b)` (to nearest, ties to even), under any normalization
 certificate at precision `24` and maximal exponent `128`: `encode_ofInt` at `codec32`. -/
 theorem longToSingle : ∀ g b,
-    single (Binary32.ofWord64 g b) = cast_long_single (signedness g) (int64 b) := by
+    single (FloatFormat.ofWord g b) = cast_long_single (signedness g) (int64 b) := by
   intro g b
   rw [single_eq]
   apply Floats.float32.ext

@@ -539,34 +539,27 @@ def withSingletonTail
     BasicBlockSimulation resultRelation directContext clightContext
       initialLoweringState functionEntry function continuation
       targetLocals targetTemps targetMemory
-      sourceJoins sourceState code sourceResult clightTail where
-  surfaceStatements := simulation.surfaceStatements
-  clightStatements := simulation.clightStatements
-  finalLoweringState := simulation.finalLoweringState
-  traces :=
-    ClightSemantics.sourceSeqHeadTraces model clightTail
-      simulation.traces
-  targetState := simulation.targetState
-  emission := simulation.emission
-  lowering := simulation.lowering
-  sourceExecution := simulation.sourceExecution
-  targetExecution := by
-    have statementExecution :
-        ClightSemantics.Steps model functionEntry
-          (.executing function statement
-            (ClightSemantics.Continuation.afterSourceSeq
-              clightTail continuation)
-            targetLocals targetTemps targetMemory)
-          simulation.traces simulation.targetState := by
-      simpa only [statements_eq, List.append_nil,
-        Clight.Statement.sourceSeq_singleton] using
-          simulation.targetExecution
-    simpa only [statements_eq, List.singleton_append] using
-      ClightSemantics.Steps.sourceSeq_head
-        function statement clightTail continuation
-        targetLocals targetTemps targetMemory simulation.traces
-        simulation.targetState statement_ne_skip statementExecution
-  resultRelated := simulation.resultRelated
+      sourceJoins sourceState code sourceResult clightTail :=
+  { simulation with
+    traces :=
+      ClightSemantics.sourceSeqHeadTraces model clightTail
+        simulation.traces
+    targetExecution := by
+      have statementExecution :
+          ClightSemantics.Steps model functionEntry
+            (.executing function statement
+              (ClightSemantics.Continuation.afterSourceSeq
+                clightTail continuation)
+              targetLocals targetTemps targetMemory)
+            simulation.traces simulation.targetState := by
+        simpa only [statements_eq, List.append_nil,
+          Clight.Statement.sourceSeq_singleton] using
+            simulation.targetExecution
+      simpa only [statements_eq, List.singleton_append] using
+        ClightSemantics.Steps.sourceSeq_head
+          function statement clightTail continuation
+          targetLocals targetTemps targetMemory simulation.traces
+          simulation.targetState statement_ne_skip statementExecution }
 
 end BasicBlockSimulation
 

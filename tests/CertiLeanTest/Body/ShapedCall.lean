@@ -124,7 +124,7 @@ theorem leafShapedReady {runtime : Concrete.Runtime.Interface}
     (littleEndian : primitives.byteOrder = .little)
     {functions : Name → Option Clight.Function} :
     ShapedBodyReady programCertificate checked runtime projectionIds P primitives functions
-      (leafCallee runtime) leafShapes leafCode := by
+      (leafCallee runtime) leafShapes (EndToEnd.boxSomeCode boxLet) := by
   apply BodyModule.validateShaped_sound
     (profile := leafProfile boxing constructor boxingRefinement littleEndian)
     (module := ({} : BodyModule checked functions)) (layer := none) (calls := none)
@@ -144,7 +144,8 @@ example {runtime : Concrete.Runtime.Interface}
     BodyModule.validateShaped (leafProfile boxing constructor boxingRefinement littleEndian)
       ({} : BodyModule checked functions) none
       (fun localId => if localId == boxLet.fvarId then some someShape else none) P none
-      (leafCallee runtime) (.value (.value (.body .leaf))) leafCode = false := by
+      (leafCallee runtime) (.value (.value (.body .leaf))) (EndToEnd.boxSomeCode boxLet) =
+        false := by
   validate_rfl
 
 /-- **The body of `mid` is certified on the states of its shape invariant.** For every runtime,

@@ -62,7 +62,7 @@ abbrev nextTwiceModule : EntryCheck.ModuleCertificate :=
 /-- The certificate of `nextTwice`, plain data: its recording, no inlined closure, not filtered,
 the index 1 and the module route. -/
 noncomputable abbrev nextTwiceCertificate : EntryCheck.Certificate :=
-  ⟨nextTwice.certified.record, false, false, 1, .module nextTwiceModule⟩
+  ⟨⟨nextTwice.certified.record, false, false, 1⟩, .module nextTwiceModule⟩
 
 /-- **`EntryCheck.check` accepts `nextTwice` by the module route** at every shade `s`, the result
 `nextTwice s` and the word of its index (one kernel evaluation per shade). -/
@@ -99,7 +99,8 @@ calls `next`. -/
 theorem nextTwice_check_fragment :
     EntryCheck.check nextTwice.certified.input.program.input nextTwice.certified.input.identifier
       (LP64ClightContext.sourceIdentifier "certilean_entry") nextTwice.certified.input.function
-      [.uint8 0] (.uint8 2) 2 ⟨nextTwice.certified.record, false, false, 1, .fragment .straightLine⟩ =
+      [.uint8 0] (.uint8 2) 2 ⟨⟨nextTwice.certified.record, false, false, 1⟩,
+        .fragment .straightLine⟩ =
         false := by
   decide +kernel
 
@@ -113,7 +114,7 @@ abbrev addOneModule : EntryCheck.ModuleCertificate :=
 /-- The certificate of `addOne` at the module route, plain data: its recording, no inlined
 closure, not filtered, the index 0 and the module route with `addOneModule`. -/
 noncomputable abbrev addOneModuleCertificate : EntryCheck.Certificate :=
-  ⟨addOne.certified.record, false, false, 0, .module addOneModule⟩
+  ⟨⟨addOne.certified.record, false, false, 0⟩, .module addOneModule⟩
 
 /-- **`EntryCheck.check` accepts `addOne` by the module route with the link `UInt32.add`** at the
 argument `3`, the result `4` and the word `4` (one kernel evaluation). -/
@@ -150,7 +151,8 @@ theorem addOne_moduleCheck_noLink :
     EntryCheck.check addOne.certified.input.program.input addOne.certified.input.identifier
       (LP64ClightContext.sourceIdentifier "certilean_entry") addOne.certified.input.function
       [.uint32 3] (.uint32 4) 4
-      ⟨addOne.certified.record, false, false, 0, .module ⟨[(0, .value (.call 0 .leaf))], 4096, []⟩⟩ =
+      ⟨⟨addOne.certified.record, false, false, 0⟩,
+        .module ⟨[(0, .value (.call 0 .leaf))], 4096, []⟩⟩ =
         false := by
   decide +kernel
 

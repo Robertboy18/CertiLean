@@ -36,8 +36,8 @@ import CertiLean.Simulation.Concrete.Heap.Unbox
 import CertiLean.Simulation.Concrete.Jump.Bodies
 import CertiLean.Simulation.Concrete.Jump.Framed
 import CertiLean.Simulation.Concrete.Jump.Recursive
-import CertiLean.Simulation.Concrete.Let.BigNat
-import CertiLean.Simulation.Concrete.Let.String
+import CertiLean.Simulation.Concrete.Let.BigNatStep
+import CertiLean.Simulation.Concrete.Let.LiteralRooted
 import CertiLean.Simulation.Concrete.SelfTail.Let
 import CertiLean.Simulation.Concrete.SelfTail.BufferedLet
 import CertiLean.Simulation.Let.ClosureApplication
@@ -201,22 +201,56 @@ def ownershipOpen : String :=
 /-- The rows of `LetValue`. -/
 def letValueRows : List Row := [
   { construct := ``LetValue.lit
-    ready := [``CalleeBodyReady.natural, ``CalleeBodyReady.scalarLiteral]
+    ready := [``CalleeBodyReadyWith.natural, ``CalleeBodyReadyWith.scalarLiteral]
     framed := [``LocatedRecursiveWith.naturalLet, ``LocatedRecursiveWith.scalarLet]
     located := [``LocatedRecursiveWith.naturalLet,
       ``LocatedRecursiveWith.scalarLet,
       ``CstrNaturalLetEdge.ofLocatedEntry,
+      ``LocatedRecursiveWith.cstrNaturalLet,
+      ``LocatedRecursiveWith.cstrNaturalLetOfFinal,
+      ``LocatedRecursiveWith.natLiteralLet,
       ``StringLetEdge.ofLocatedEntry,
+      ``LocatedRecursiveWith.stringLet,
+      ``LocatedRecursiveWith.allocatingLiteralLet,
+      ``LocatedRecursiveWith.allocatingLiteralLetRooted,
       ``LocatedEntryRelation.closureScalarLiteralLetRecursive]
     fragments := literalFragments
     examples := [``Source.Answer.answer_clight]
     ownership := [``Source.Ownership.Invariant.Holds.lift_finalTree,
       ``Source.Ownership.Invariant.scalarLiteral_of_evaluation]
-    obligation := "String literals and natural literals from `UInt32.size` on have located \
-      edges (allocation by `lean_mk_string`, `lean_cstr_to_nat`) but no recursive step, no \
-      `CalleeBodyReady` constructor and no fragment. The closure route takes a scalar literal \
+    obligation := "String literals have a recursive step over the literal layer \
+      (`LocatedRecursiveWith.stringLet`, allocation by `lean_mk_string_unchecked`) at the entry \
+      premise `FrameReady`; the call target comes from the header's external literal certificate \
+      (`LiteralHeaderClight.ExternalBoundaryCertificate`), and the string \
+      global and its address follow from the function's string table lying in the final one. \
+      One step theorem takes a `let` of every natural and string literal over that layer, under \
+      the premises listed below (`LocatedRecursiveWith.allocatingLiteralLet`); at a root frame \
+      whose reserved blocks \
+      cover the initial program memory (`Global.ProgramRooted`) and over any runtime that \
+      includes both layers, the same step needs no entry premise \
+      (`LocatedRecursiveWith.allocatingLiteralLetRooted`). \
+      Natural literals from `UInt32.size` on have a recursive step over the \
+      `lean_cstr_to_nat` layer (`LocatedRecursiveWith.cstrNaturalLet`) at the entry premise \
+      `FrameReady` (the initialized program globals beneath the locals); the call target comes \
+      from the header's `lean_cstr_to_nat` certificate. The string globals of the function and \
+      their addresses follow from the function's string table lying in the final one \
+      (`LocatedRecursiveWith.cstrNaturalLetOfFinal`): every identifier of the final table is a \
+      `__stringlit_N` name (`ToClight.lowerTranslationUnit_stringNames`) and the initial memory \
+      comes from `FrameReady`; the containment is a premise. Every natural literal has one step \
+      at `FrameReady` over that layer (`LocatedRecursiveWith.natLiteralLet`); below \
+      `UInt32.size` it is `naturalLetFramed`. The header premises of these steps hold at the \
+      header of every closing input (`Closing.Input.headerCertificates`): the joint steps take the \
+      Clight1 literal certificate, and the string and large-natural steps take its `external` \
+      part, the external literal certificate. All premises of the rooted step (with the literal \
+      refinement of the top-half primitives, the string-table containment and the root frame at \
+      the initial memory) hold together at one certified program and the shipped header \
+      (`CertiLeanTest.LiteralInstance.rootedLiteralLet`, a `let` followed by `unreachable`); no \
+      route discharges them at the programs it certifies. Neither has a `CalleeBodyReady` \
+      constructor or a fragment. \
+      The closure route takes a scalar literal \
       before a closure application or right after one at the inline-closure header \
-      (`ClosureBodyReady.scalarLiteral`, `LocatedEntryRelation.closureScalarLiteralLetRecursive`). \
+      (`ClosureBodyReadyOn.scalarLiteral`, \
+      `LocatedEntryRelation.closureScalarLiteralLetRecursive`). \
       The ownership checker's acceptance of \
       `let x := lit` at a type that is not a reference gives the counted whole-run lift only for \
       a literal that both primitive sets evaluate without a state change to a value that is not \
@@ -226,7 +260,7 @@ def letValueRows : List Row := [
       `FinalTree` whose leaves are `dec` chains before a `return` or `unreachable`, from a state \
       without flag kinds (`Holds.lift_finalTree`, `FinalTree.letScalar`)." },
   { construct := ``LetValue.erased
-    ready := [``CalleeBodyReady.erased]
+    ready := [``CalleeBodyReadyWith.erased]
     framed := [``LocatedEntryRelation.framedErasedLetRecursive]
     located := [``LocatedRecursiveWith.boxedScalarLet]
     fragments := literalFragments
@@ -245,8 +279,8 @@ def letValueRows : List Row := [
       exclusive closure that it saturates; under- and over-application, shared closures and \
       `lean_apply_m` are open." },
   { construct := ``LetValue.ctor
-    ready := [``CalleeBodyReady.constructor, ``CalleeBodyReady.constructorSetters,
-      ``CalleeBodyReady.scalarConstructor]
+    ready := [``CalleeBodyReadyWith.constructor, ``CalleeBodyReadyWith.constructorSetters,
+      ``CalleeBodyReadyWith.scalarConstructor]
     framed := [``LocatedEntryRelation.referenceConstructorLetFramedRecursive,
       ``LocatedEntryRelation.referenceConstructorLetWritableFramedRecursive,
       ``LocatedEntryRelation.referenceConstructorLetStripFramedRecursive,
@@ -254,19 +288,19 @@ def letValueRows : List Row := [
     located := [``LocatedEntryRelation.referenceConstructorLetRecursive]
     ownership := [``Source.Ownership.Invariant.Holds.lift_finalTree]
     obligation := "A constructor with no runtime field has a framed step at every index below \
-      `2 ^ 31`, whose C code is `lean_box(index)` (`CalleeBodyReady.scalarConstructor`, \
+      `2 ^ 31`, whose C code is `lean_box(index)` (`CalleeBodyReadyWith.scalarConstructor`, \
       `LocatedRecursiveWith.boxedScalarLet`); it has no step on the straight-line and data routes. \
       Layout, allocation and setter premises are not derived from the checked program; in \
       callee bodies a constructor let is followed by no setters or by its front setter chain \
-      (`CalleeBodyReady.constructorSetters`); no fragment. The ownership checker's acceptance of \
-      `let x := c args` gives the counted whole-run lift only inside a tree of `oproj` lets, \
+      (`CalleeBodyReadyWith.constructorSetters`); no fragment. The ownership checker's acceptance \
+      of `let x := c args` gives the counted whole-run lift only inside a tree of `oproj` lets, \
       such lets, `inc` and `cases` whose leaves are `dec` chains before a `return` or \
       `unreachable`, from a state without flag kinds, for a constructor without fields \
       (`FinalTree.scalarConstructor`) or with fields at a reference type whose variable \
       arguments hold objects with tokens (`FinalTree.constructor`), not the reuse \
       constructor." },
   { construct := ``LetValue.oproj
-    ready := [``CalleeBodyReady.projection, ``CountedRunReady.projection]
+    ready := [``CalleeBodyReadyWith.projection, ``CountedRunReady.projection]
     framed := [``LocatedRecursiveWith.projectionLet]
     located := [``LocatedRecursiveWith.projectionLet,
       ``LocatedEntryRelation.projectionLetFactRecursive]
@@ -313,8 +347,8 @@ def letValueRows : List Row := [
       both primitive sets have the same byte order \
       (`Holds.lift_finalTree`, `FinalTree.scalarProjection`)." },
   { construct := ``LetValue.fap
-    ready := [``CalleeBodyReady.call, ``CalleeBodyReady.externCall, ``ShapedBodyReady.call,
-      ``ShapedBodyReady.externCall, ``CountedCallRunReady.call]
+    ready := [``CalleeBodyReadyWith.call, ``CalleeBodyReadyWith.externCall,
+      ``ShapedBodyReadyWith.call, ``ShapedBodyReadyWith.externCall, ``CountedCallRunReady.call]
     framed := [``LocatedRecursiveWith.callLet, ``LocatedRecursiveWith.externCallLet]
     located := [``LocatedRecursiveWith.callLet,
       ``LocatedEntryRelation.countedCalleeLetRecursive,
@@ -346,12 +380,12 @@ def letValueRows : List Row := [
       (`Tactic.Certify.certifyCalls`, `CertiLean/Tactic/Certify/CallRoute.lean:516`); no \
       `certilean` fragment. " ++ ownershipOpen },
   { construct := ``LetValue.pap
-    ready := [``CalleeBodyReadyAt.pap]
+    ready := [``CalleeBodyReadyWith.pap]
     framed := [``LocatedEntryRelation.countedPapLetRecursive]
     located := [``LocatedEntryRelation.papLetRecursive]
     ownership := [``Source.Ownership.Invariant.Holds.lift_finalTree,
       ``Source.Ownership.Invariant.Tracks.check_partialApplication]
-    obligation := "Only in counted bodies: the constructor `CalleeBodyReadyAt.pap` asks \
+    obligation := "Only in counted bodies: the constructor `CalleeBodyReadyWith.pap` asks \
       `counted = true`, and the validator's `pap` node gives it (`BodyProfile.checkPap_sound`, \
       `CertiLean/Simulation/Concrete/Body/Validate.lean:1258`) for a `let` at an object type \
       whose arguments are variables or erased (EmitC stores `lean_box(0)` for an erased one, with \
@@ -395,7 +429,7 @@ def letValueRows : List Row := [
     rejectedBy := [``LetReady]
     obligation := "Rejected by readiness (`LetReady`), as `reset`." },
   { construct := ``LetValue.box
-    ready := [``CalleeBodyReady.box, ``ShapedBodyReady.box]
+    ready := [``CalleeBodyReadyWith.box, ``ShapedBodyReadyWith.box]
     framed := [``LocatedEntryRelation.boxLetFramedRecursive]
     located := [``LocatedEntryRelation.boxLetRecursive]
     ownership := [``Source.Ownership.Invariant.Holds.lift_finalTree,
@@ -413,9 +447,9 @@ def letValueRows : List Row := [
       (`Holds.lift_finalTree`, `FinalTree.box`); the box does not join the variables whose \
       `dec` the leaves take." },
   { construct := ``LetValue.unbox
-    ready := [``CalleeBodyReady.unboxUInt32, ``CalleeBodyReadyWith.unboxNarrow,
-      ``ShapedBodyReady.unboxUInt32, ``ShapedBodyReady.unboxNarrow, ``CountedCallRunReady.unbox,
-      ``CountedCallRunReady.unboxNarrow,
+    ready := [``CalleeBodyReadyWith.unboxUInt32, ``CalleeBodyReadyWith.unboxNarrow,
+      ``ShapedBodyReadyWith.unboxUInt32, ``ShapedBodyReadyWith.unboxNarrow,
+      ``CountedCallRunReady.unbox, ``CountedCallRunReady.unboxNarrow,
       ``CoveredRunReady.unbox, ``CoveredRunReady.unboxNarrow]
     framed := [``LocatedRecursiveWith.unboxLet]
     located := [``LocatedRecursiveWith.unboxLet,
@@ -427,11 +461,11 @@ def letValueRows : List Row := [
     ownership := [``Source.Ownership.Invariant.Holds.lift_finalTree,
       ``Source.Ownership.Invariant.Rel.unbox]
     obligation := "The body validator unboxes at every `ScalarUnbox` type: `UInt32` \
-      (`CalleeBodyReady.unboxUInt32`) and `UInt8` or `UInt16` (`NarrowUnbox`, \
+      (`CalleeBodyReadyWith.unboxUInt32`) and `UInt8` or `UInt16` (`NarrowUnbox`, \
       `CalleeBodyReadyWith.unboxNarrow`), counted or not (`countedUnboxLetRecursive`), and so \
-      do the shaped validator (`ShapedBodyReady.unboxUInt32`, `unboxNarrow`) and the covered \
+      do the shaped validator (`ShapedBodyReadyWith.unboxUInt32`, `unboxNarrow`) and the covered \
       check (`checkCoveredBody`, `CoveredRunReady.unbox`, `unboxNarrow`). The closure route \
-      takes such an unbox at the inline-closure header (`ClosureBodyReady.unbox`, \
+      takes such an unbox at the inline-closure header (`ClosureBodyReadyOn.unbox`, \
       `LocatedEntryRelation.closureUnboxLetRecursive`); unboxing to `UInt64`, `USize`, `Float` \
       and `Float32` is open. The counted step runs in counted call runs at `UInt8`, `UInt16` \
       and `UInt32` (`CountedCallRunReady.unbox`, `unboxNarrow`; `EndToEnd.FieldOf` as a counted \
@@ -694,8 +728,8 @@ def codeRows : List Row := [
       the parameter assignments keep the blocks of the heap objects) and gives the fact of the \
       body from every binding of the values of the arguments; no checker uses it yet." },
   { construct := ``Code.cases
-    ready := [``CalleeBodyReady.scalarIf, ``CalleeBodyReady.scalarSwitch,
-      ``ShapedBodyReady.objectTagIf, ``ShapedBodyReady.objectTagSwitch,
+    ready := [``CalleeBodyReadyWith.scalarIf, ``CalleeBodyReadyWith.scalarSwitch,
+      ``ShapedBodyReadyWith.objectTagIf, ``ShapedBodyReadyWith.objectTagSwitch,
       ``ScalarShapedReadyWith.scalarIf, ``ScalarShapedReadyWith.scalarSwitch]
     framed := [``LocatedRecursiveWith.scalarIf, ``LocatedEntryRelation.framedScalarSwitchRecursive,
       ``LocatedRecursiveWith.scalarIfRecursive, ``LocatedRecursiveWith.byteSwitchRecursive]
@@ -710,21 +744,21 @@ def codeRows : List Row := [
       ``Source.Pick.pick_clight, ``Source.IsSome.isSome_clight, ``Source.GetOr0.getOr0_clight]
     ownership := [``Source.Ownership.Invariant.Holds.lift_finalTree]
     obligation := "`UInt16`/`UInt32` enum discriminants are open; the object-tag `if` and \
-      `switch` (`ShapedBodyReady.objectTagIf`, `objectTagSwitch`; certify's shaped route takes \
+      `switch` (`ShapedBodyReadyWith.objectTagIf`, `objectTagSwitch`; certify's shaped route takes \
       both since top 76ea6de2) read the heap-shape invariant \
       `HeapInvariant`, which the erased, small-natural, scalar-literal, constructor, `oproj`, \
       `unbox` lets at `UInt8`, `UInt16` and `UInt32` and `box` lets preserve, and so do module \
-      and modeled extern call lets when the closed calls are shaped (`ShapedBodyReady.erased`, \
+      and modeled extern call lets when the closed calls are shaped (`ShapedBodyReadyWith.erased`, \
       `natural`, `scalarLiteral`, `constructor`, `projection`, `unboxUInt32`, `unboxNarrow`, \
       `box`, `call`, `externCall`), and so do the persistent \
-      `inc` and `dec` (`ShapedBodyReady.persistentInc`, `persistentDec`); join points \
+      `inc` and `dec` (`ShapedBodyReadyWith.persistentInc`, `persistentDec`); join points \
       and nonpersistent reference-counting instructions before an object `cases` are open. The \
       ownership checker's acceptance of a `cases` gives the counted whole-run lift only when \
       every alternative is a tree of `oproj` lets and `cases` whose leaves are `dec` chains \
       before a `return` or `unreachable`, from a state without flag kinds, so not at a reuse \
       switch (`Holds.lift_finalTree`, `FinalTree.cases`)." },
   { construct := ``Code.return
-    ready := [``CalleeBodyReady.return, ``CountedRunReady.return]
+    ready := [``CalleeBodyReadyWith.return, ``CountedRunReady.return]
     framed := [``LocatedRecursiveWith.returnLocal]
     located := [``LocatedRecursiveWith.returnLocal]
     fragments := [``Fragment.return, ``Fragment.straightLine, ``Fragment.casesLine,
@@ -737,7 +771,7 @@ def codeRows : List Row := [
       counted whole-run lift (`Holds.lift_final`, `Holds.lift_finalTree`); a `return` after \
       other constructs has none." },
   { construct := ``Code.unreach
-    ready := [``CalleeBodyReady.unreachable]
+    ready := [``CalleeBodyReadyWith.unreachable]
     framed := [``LocatedRecursiveWith.unreachable]
     located := [``LocatedRecursiveWith.unreachable]
     ownership := [``Source.Ownership.Invariant.Holds.lift_final,
@@ -786,28 +820,28 @@ def codeRows : List Row := [
       lifted." },
   { construct := ``Code.uset
     ownership := [``Source.Ownership.Invariant.Holds.lift_finalTree]
-    ready := [``CalleeBodyReady.constructorSetters]
+    ready := [``CalleeBodyReadyWith.constructorSetters]
     framed := [``LocatedEntryRelation.referenceConstructorLetStripFramedRecursive]
     located := [``LocatedEntryRelation.usizeSetInternalRecursive,
       ``LocatedEntryRelation.usizeSetRecursive,
       ``ScalarSetChain.writableRecursive]
     obligation := "The writable-layout premises are not derived; in callee bodies only the front \
-      setter chain after a constructor is certified (`CalleeBodyReady.constructorSetters`). The \
-      ownership checker's acceptance of `uset x[i] := y` gives the counted whole-run lift only \
+      setter chain after a constructor is certified (`CalleeBodyReadyWith.constructorSetters`). \
+      The ownership checker's acceptance of `uset x[i] := y` gives the counted whole-run lift only \
       inside a tree of `oproj`, `uproj`, `sproj`, `let x := ◾` and constructor lets, `uset`, \
       `sset`, `inc` and `cases` whose leaves are `dec` chains before a `return` or \
       `unreachable`, from a state without flag kinds \
       (`Holds.lift_finalTree`, `FinalTree.usizeSet`)." },
   { construct := ``Code.sset
     ownership := [``Source.Ownership.Invariant.Holds.lift_finalTree]
-    ready := [``CalleeBodyReady.constructorSetters]
+    ready := [``CalleeBodyReadyWith.constructorSetters]
     framed := [``LocatedEntryRelation.referenceConstructorLetStripFramedRecursive]
     located := [``LocatedEntryRelation.scalarSetInternalRecursive,
       ``LocatedEntryRelation.scalarSetRecursive,
       ``ScalarSetChain.writableRecursive]
     obligation := "The writable-layout and type premises are not derived; float setters are \
       external; in callee bodies only the front setter chain after a constructor is certified \
-      (`CalleeBodyReady.constructorSetters`). The ownership checker's acceptance of \
+      (`CalleeBodyReadyWith.constructorSetters`). The ownership checker's acceptance of \
       `sset x[i, o] := y` gives the counted whole-run lift only inside a tree of the lets, \
       stores, `inc` and `cases` of `FinalTree` whose leaves are `dec` chains before a `return` \
       or `unreachable`, from a state without flag kinds, when both primitive sets have the same \
@@ -845,7 +879,7 @@ def codeRows : List Row := [
       `jp` (`Exec.resetSwitch_shared_reuse_lift_of_body`). Switches with scalar fields are not \
       lifted." },
   { construct := ``Code.inc
-    ready := [``CalleeBodyReady.persistentInc, ``ShapedBodyReady.persistentInc,
+    ready := [``CalleeBodyReadyWith.persistentInc, ``ShapedBodyReadyWith.persistentInc,
       ``CountedBodyReady.inc, ``CountedBodyReady.persistentInc, ``CountedRunReady.inc,
       ``CountedRunReady.persistentInc]
     framed := [``LocatedEntryRelation.persistentIncRecursive,
@@ -859,7 +893,7 @@ def codeRows : List Row := [
       and the heap fact at the entry as premises. Certify takes a body whose nonpersistent \
       increments sit anywhere among the nodes of the body validator at counted \
       (`BodyModule.validateAt_sound`, `CertiLean/Simulation/Concrete/Body/Validate.lean:1574`, \
-      the constructor `CalleeBodyReadyAt.inc`) and states \
+      the constructor `CalleeBodyReadyWith.inc`) and states \
       `EntryCountedRefines` at headroom 0 (`CalleeEntryReady.entryCountedRefines`, \
       `CertiLean/EndToEnd/Closing/Counted.lean:262`, \
       through `CalleeBodyReadyAt.countedClightCallRun_zero`, \
@@ -905,7 +939,7 @@ def codeRows : List Row := [
       leaves are `dec` chains before a `return` or `unreachable`, from a state without flag kinds \
       (`Holds.lift_finalTree`, `FinalTree.increment`)." },
   { construct := ``Code.dec
-    ready := [``CalleeBodyReady.persistentDec, ``ShapedBodyReady.persistentDec,
+    ready := [``CalleeBodyReadyWith.persistentDec, ``ShapedBodyReadyWith.persistentDec,
       ``CountedBodyReady.dec, ``CountedBodyReady.checkedDec, ``CountedBodyReady.persistentDec,
       ``CountedRunReady.dec, ``CountedRunReady.checkedDec, ``CountedRunReady.decCall,
       ``CountedRunReady.persistentDec]
@@ -944,7 +978,7 @@ def codeRows : List Row := [
       A concrete body with a persistent `dec` and a `dec` of a shared object returns at that \
       model (`decBody_exec`, `tests/CertiLeanTest/Certify/CountedHeader.lean:187`), and every \
       `EntryCountedRefines` for it gives a Clight run from that source run. The counted routes \
-      of `certify` take only persistent `dec` nodes (`CalleeBodyReadyAt.persistentDec`, \
+      of `certify` take only persistent `dec` nodes (`CalleeBodyReadyWith.persistentDec`, \
       `CertiLean/Simulation/Concrete/Body/Ready.lean:381`); its run-check route takes a \
       nonpersistent `dec x 1` of an owned local, `lean_dec_ref` or `lean_dec`, whose release may \
       free its fields (`LocalsRunReady.dec`, `LocalsRunReady.decCall`, `BodyProfile.checkRun`, \

@@ -1075,7 +1075,7 @@ noncomputable def ProgressiveJumpArgumentsExecution.stepFVar
           parameterTarget targetLocalsMatch
           reads.fvarHead.valueRelated evalLeft
           reads.fvarHead.evaluation cast assign)
-        (reads.tail.preservedByAssignment boundary
+        (RemainingFVarReads.preservedByAssignment (reads := reads.tail) boundary
           stable.arguments_tail parameterEmission
           loweringIdentifiers destinationBindingLookup
           localBlocksInjective destinationLocalLookup assign))
@@ -1321,14 +1321,14 @@ noncomputable def ProgressiveJumpArgumentsExecution.stepErased
             (value := resultValue)
             (by simp [ClightSemantics.TempEnvironment.set]))
           cast assign)
-        (RemainingFVarReads.rebaseLoweringState
+        (Simulation.ArgReads.rebaseLoweringState
           (erasedArgumentLowering_preserves_locals
             directContext clightContext initialLoweringState
             functionLoweringState argumentLoweringState
             middleLoweringState surfaceZero clightFunction
             clightArguments clightResult result zeroEmission
             lowerFunction lowerArguments fresh)
-          (reads.tail.preservedByErasedAssignment boundary stable
+          (RemainingFVarReads.preservedByErasedAssignment (reads := reads.tail) boundary stable
             parameterEmission loweringIdentifiers
             destinationBindingLookup localBlocksInjective
             destinationLocalLookup externalName externalCall assign)))

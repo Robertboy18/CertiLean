@@ -15,7 +15,7 @@ import CertiLeanTest.Heap.CallRun
 * `firstExport_closureApplicationCallRun`: the counted call of the generated function of
   `firstExport` over `dispatcher checked` (`firstExport_callRun`) is one over the
   closure-application runtime `ClosureApplicationRuntimeLayer.extend checked (dispatcher checked)`
-  (`CountedClightCallRun.externalUnion`).
+  (`ClightCallRunBetween.externalUnion`).
 * An example: for every program, the counted call refinement of a module over `dispatcher program`
   is one over `ClosureApplicationRuntimeLayer.extend program (dispatcher program)`
   (`CountedCallsRefine.closureApplication`).

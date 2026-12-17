@@ -412,7 +412,7 @@ theorem lower_coveredCasesCallClightCallReturn
       CoveredCasesReady.countedReturnRecursive checkedProgramInput directTarget
         callee.functionNames compatibility runs layer
         (callee.functionNames.objectTagLocalAbsent allocated
-          (IsScalarRuntimeLayer.tagIds layer.ids) layer.identifier)
+          (InlineHeaderClight.objectTagIdentifiers layer.ids) layer.identifier)
         ready bounded)
     bound
     (SourceStateTyped.of_bindParams callee.parameterTypes typed

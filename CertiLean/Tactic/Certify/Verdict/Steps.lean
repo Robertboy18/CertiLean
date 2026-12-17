@@ -25,6 +25,7 @@ import CertiLean.Tactic.Certify.CoveredReadRoute
 import CertiLean.Tactic.Certify.WarmModule
 import CertiLean.Tactic.Certify.CoveredContract
 import CertiLean.Tactic.Certify.ContractShaped
+import CertiLean.Tactic.Certify.ContractWarmShaped
 import CertiLean.Tactic.Certify.JoinedModule
 import CertiLean.Tactic.Certify.JoinData
 import CertiLean.Tactic.Certify.ArrayHeader
@@ -46,8 +47,8 @@ its other steps.
 
 The definitions: `addResidual`, `bodyAttempt`, `ground`, `once`, `residualPath`,
 `arrayAttempt`, `contractArrayProfile`, `contractArrayDoc`, `contractAttempt`,
-`coveredRefines`, `contractArrayAttempt`, `contractArrayRefines`, `totalAttempt`, `moduleAttempt`,
-`calleeTotalAttempt`.
+`coveredRefines`, `addFirstClaim`, `warmReasonAt`, `contractArrayAttempt`, `contractArrayRefines`,
+`totalAttempt`, `moduleAttempt`, `calleeTotalAttempt`.
 -/
 
 namespace CertiLean.Tactic.Certify.Verdict
@@ -155,7 +156,8 @@ def ground (ns : Name) (statics : Array (Name × String)) (f : Name) (inputE : E
 once reads; else the names of the closed terms read, the kernel costs of `body_ready` and `refines`,
 the outcome of the cold claim, the statics with whether they are scalar, and whether the body is
 counted. After the cold claim and `refines_initial`, `closed` of the closed terms read adds the
-claim with no premise (`Once.addInitialClosedClaim`), whose cost the outcome adds.
+claim with no premise (`Once.addNoPremiseClaim`), whose cost the outcome adds; after the cold claim
+of an object once read, `closed` of its closed term adds the cold claim at its initializer.
 -/
 def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.impure)
     (statics : Array (Name × String)) (ns : Name) (f : Name) (onceHeader : Bool) (inputE : Expr)
@@ -185,7 +187,11 @@ def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.i
     let (onceRuntimeE, onceIdsE, onceProfileE, onceCalleeE) ←
       if onceHeader then
         ContractOnce.countedHeaderAt inputE entryReadyE calleeBodyE programE globalsE
-      else pure (runtimeE, mkConst ``EndToEnd.dispatcherIds, profileE, calleeE)
+      else do
+        pure (runtimeE, mkConst ``EndToEnd.dispatcherIds, ← Once.profileInline inputE profileE,
+          calleeE)
+    let inline ← Once.inputInline inputE
+    let inlineDoc := if onceHeader then "" else Once.inlineDoc inline
     let (type, value, witnessText) ← Once.bodyReady
       (mkApp (mkConst ``Closing.Input.programCertificate) inputE) programE onceRuntimeE
       declarations primitivesE onceCalleeE onceProfileE inputE (mkConst cellsName) codeE
@@ -195,7 +201,7 @@ def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.i
     let kernel ← addTheorem bodyReadyName type value
       (Once.bodyReadyDoc ns f witnessText runtimeDoc profileDoc
           (linked := headerCalls?.isSome) (statics := staticsE?.isSome)
-          (counted := counted) ++ Module.profileDoc filtered profileDoc ++ idsDoc)
+          (counted := counted) ++ Module.profileDoc filtered profileDoc ++ idsDoc ++ inlineDoc)
     -- A static at a scalar IR type, or a counted body: the claim under
     -- `StaticValues.PlacedAt` (`Statics.scalarValued`).
     let scalar := counted || Statics.scalarValued evaluation.functions statics
@@ -209,16 +215,23 @@ def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.i
           else none) ++ idsDoc)
     -- Not applicable (none) at a body with ground statics, at a recording without the
     -- chains of its closed terms (`Recording.isCut`), without a head chain of
-    -- scalar once reads with no once read after it, or when the heartbeats left do not
-    -- fit; an error of the attempt is a failure, kept with its message for the reason
-    -- (`Once.tryCold`).
+    -- scalar once reads or an object once read at its head with no once read after it, or
+    -- when the heartbeats left do not fit; an error of the attempt is a failure, kept with
+    -- its message for the reason (`Once.tryCold`).
     let cold : TermElabM Once.ColdOutcome := Once.tryCold do
       if staticsE?.isSome || counted then return none
       -- A recording without the chains of its closed terms declares their
       -- initializers without defining them, and the cold claim runs them.
       if recording.isCut then return none
       let (chain, rest, nextE) ← Once.headReads evaluation.functions code codeE
-      if chain.isEmpty || !(Once.codeReads evaluation.functions rest).isEmpty then
+      -- With no scalar read at the head, an object once read there (`Once.headObjectRead?`).
+      let object? ← if chain.isEmpty then Once.headObjectRead? evaluation.functions code codeE
+        else pure none
+      let (rest, nextE) := match object? with
+        | some (_, _, objectRest, objectNextE) => (objectRest, objectNextE)
+        | none => (rest, nextE)
+      if (chain.isEmpty && object?.isNone) ||
+          !(Once.codeReads evaluation.functions rest).isEmpty then
         return none
       -- The cold claim costs about the kernel time of the body and of the warm claim
       -- again: it is tried only when that fits in the heartbeats left.
@@ -234,9 +247,9 @@ def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.i
           ← Module.sameInputE inputE programE]
       -- At a filtered input, the cold profile at the header of its certificate too
       -- (`Module.profileAtInput`).
-      let coldProfileE ← Module.profileAtInput inputE (mkApp2
+      let coldProfileE ← Once.profileInline inputE (← Module.profileAtInput inputE (mkApp2
         (mkConst ``CompCert.V318.Concrete.Runtime.BodyProfile.onceCold)
-        programE globalsE)
+        programE globalsE))
       let (coldType, coldValue, coldWitness) ← Once.bodyReady
         (mkApp (mkConst ``Closing.Input.programCertificate) inputE) programE
         coldRuntimeE declarations primitivesE coldCalleeE coldProfileE inputE
@@ -245,7 +258,21 @@ def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.i
       let coldBodyKernel ← addTheorem coldBodyName coldType coldValue
         (Once.bodyReadyDoc ns f coldWitness "EndToEnd.onceColdDispatcher"
           "BodyProfile.onceCold" true headerCalls?.isSome ++
-          Module.profileDoc filtered "BodyProfile.onceCold")
+          Module.profileDoc filtered "BodyProfile.onceCold" ++ inlineDoc)
+      -- At an object once read, the claim `refines_cold` alone
+      -- (`Once.refinesObjectColdClaim`, `OnceCellsCallRefines`).
+      if let some (read, letE, _, _) := object? then
+        let (type, value) ← Once.refinesObjectColdClaim inputE entryReadyE calleeBodyE nextE
+          (mkConst coldBodyName) programE functionE paramsE codeE letE read headerCalls?
+        let coldKernel ← addTheorem (ns ++ `refines_cold) type value
+          (Once.refinesObjectColdDoc ns f paramsE.constName! read.name headerCalls?.isSome)
+        -- The cold claim at the initializer of the closed term, `refines_cold_closed`, when
+        -- its body is built from constructors (`closed`).
+        let closedKernel ← closed [read.name]
+        return some { heartbeats := coldBodyKernel.heartbeats + coldKernel.heartbeats +
+                        closedKernel.heartbeats
+                      milliseconds := coldBodyKernel.milliseconds + coldKernel.milliseconds +
+                        closedKernel.milliseconds }
       let claim (initial? : Option Expr) := Once.refinesColdClaim inputE entryReadyE
         calleeBodyE nextE (mkConst coldBodyName) programE functionE paramsE codeE chain
         headerCalls? (initial? := initial?)
@@ -467,8 +494,9 @@ def closedReads (evaluation : Evaluation) (recording : Recording) (code : Code P
 /--
 `let arrayAttempt` of `certifyRecordedCostingWith`: The array route (`EndToEnd.arrayRuntime`):
 `none` when the holes are not all calls of the array operations (`arrayRouteHole`) or reads of the
-ground statics of the body (`arrayStaticHole`), the body has header rows or once reads, or it has
-ground statics and calls no operation of the table (`ArrayHeader.callsArray`); else
+ground statics of the body (`arrayStaticHole`), the body has once reads, header rows together
+with ground statics, the inline-closure header or `nat`, or it has ground statics and calls no
+operation of the table (`ArrayHeader.callsArray`); else
 `body_ready` under `BodyProfile.array` at every ghost, the proof of `ArrayCallees.Externals` and
 whether the route is counted, or the error. The ground statics `statics` are those of
 `closedReads evaluation recording code`: the statics the body reads and the closed terms that the
@@ -487,7 +515,9 @@ any node (the projections the search under the profile of the dispatcher leaves 
 `nat`, the route of the exported `Nat` runtime functions: every hole is a `let` of a call of an
 operation of that table (`natRouteHole`), the body passes `ContractLine.check`, the runtime is
 `EndToEnd.natCallRuntime`, the profile `BodyProfile.natCall`, the route is never counted, and the
-proof is that of `NatExternal.Externals` (`natExternals`).
+proof is that of `NatExternal.Externals` (`natExternals`). At header rows (`headers`) the body is
+searched over the function map linked with them (`functionsE`, `Closing.Input.linkedFunctions`),
+and a body that the route does not take keeps the residual of the body validator (`none`).
 -/
 def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedHoles : Array Expr)
     (headers : List Calls.HeaderNode) (evaluation : Evaluation) (recording : Recording)
@@ -501,7 +531,8 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
     (f : Name) (filtered : Bool) (header : Bool := false) (nat : Bool := false) :
     TermElabM (Option (Except String (KernelCost × Expr × Bool))) := do
   let statics := closedReads evaluation recording code
-  unless closeResidual?.isNone && !checkedHoles.isEmpty && headers.isEmpty &&
+  unless closeResidual?.isNone && !checkedHoles.isEmpty &&
+      (headers.isEmpty || !nat && !header && statics.isEmpty) &&
       (statics.isEmpty || !nat && !header && !countedLine && ArrayHeader.callsArray code) &&
       cellReads.isEmpty && !contractHeader &&
       holes.all (fun hole => if nat then natRouteHole hole else header || arrayRouteHole hole ||
@@ -621,7 +652,7 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
     return some (.ok (kernel, externalsE, counted))
   catch error =>
     setEnv env
-    if !statics.isEmpty then return none
+    if !statics.isEmpty || !headers.isEmpty then return none
     return some (.error (← error.toMessageData.toString))
 
 /-- The runtime `EndToEnd.contractArrayRuntime program ghost` and the profile
@@ -669,7 +700,9 @@ error. With `array`, the runtime and the profile are those of the contract route
 the `Array` table (`contractArrayProfile`, at the inline-closure header when `arrayHeader`), whose
 search checks each node, the function map is `Closing.Input.contractFunctionsNat` (at the selection
 of the Nat arithmetic, empty or not), and the selection arguments end with the selection, the
-slices and `noMod` of the Nat arithmetic.
+slices and `noMod` of the Nat arithmetic. With the ground statics `statics` of the body
+(`closedReads`), a candidate of `ContractShaped.candidate?` that reads them is taken at the warm
+claim at the table `f.certified.statics` of these statics, with no once cell.
 -/
 def contractAttempt (natToIntNode? : Option Calls.NatToIntNode) (programE : Expr)
     (evaluation : Evaluation) (inputE : Expr) (inline : Bool) (namesNodupE : Expr)
@@ -680,7 +713,8 @@ def contractAttempt (natToIntNode? : Option Calls.NatToIntNode) (programE : Expr
     (addResidual : Array Expr → String → TermElabM Expr) (bodyReadyName : Name)
     (contractHeader : Bool) (globalsE : Expr) (declarations : Expr) (primitivesE : Expr)
     (codeE : Expr) (filtered : Bool) (newShapes : Bool) (natAbs : Bool := false)
-    (array : Bool := false) (arrayHeader : Bool := false) :
+    (array : Bool := false) (arrayHeader : Bool := false)
+    (statics : Array (Name × String) := #[]) :
     DecisionM (Except String (KernelCost × Expr × Array Expr × Option Expr)) := do
   let natToIntNodes := natToIntNode?.toList
   let (intSelectedE, intSlicedE) ← inPhase "I (instantiation)"
@@ -746,16 +780,36 @@ def contractAttempt (natToIntNode? : Option Calls.NatToIntNode) (programE : Expr
       (Once.cellsDoc f (cellReads.map (·.name)))
     pure (some (mkConst cellsName))
   -- For a candidate of `ContractShaped.candidate?` (`shapedTail`): `ContractShaped.functionsE`, or
-  -- with self calls outside tail position (`shapedSelf`), `ContractShaped.memberFunctionsE`.
+  -- with self calls outside tail position (`shapedSelf`), `ContractShaped.memberFunctionsE`, or
+  -- at once reads or ground statics (`warm`) `ContractShaped.warmFunctionsE` at the statics
+  -- `f.certified.statics` (`Statics.staticsExpr`) and the cells.
   let shaped? ← if coveredContract then inPhase "I (instantiation)" do
       match evaluation.definitions.find? (·.declaration.name == f) with
-      | some definition => ContractShaped.candidate? definition.declaration
+      | some definition =>
+        ContractShaped.candidate? definition.declaration (cellReads.map (·.name)).toArray
+          (statics.map (·.1))
       | none => pure none
     else pure none
   let shapedTail := shaped?.isSome
-  let shapedSelf := shaped?.any (·.selfCalls) && cellsE?.isNone
+  let pointType := mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``Name)
+    (mkConst ``CompCert.V318.Clight.Ident)
+  let staticsE? : Option Expr ← if shapedTail && !statics.isEmpty then do
+      let staticsName := ns ++ `statics
+      let staticsE ← Statics.staticsExpr statics
+      addDefinition staticsName (← inferType staticsE) staticsE (Statics.staticsDoc f)
+      pure (some (mkConst staticsName))
+    else pure none
+  let warm := cellsE?.isSome || staticsE?.isSome
+  let warmStaticsE := staticsE?.getD (mkApp (mkConst ``List.nil [.zero]) pointType)
+  let warmCellsE ← match cellsE? with
+    | some cellsE => pure cellsE
+    | none => Once.cellsE []
+  let shapedSelf := shaped?.any (·.selfCalls) && !warm
   let functionsE ← if shapedSelf then
       ContractShaped.memberFunctionsE inputE linksE selectionE intSelectedE Calls.natToIntIdsE
+    else if shapedTail && warm then
+      ContractShaped.warmFunctionsE inputE linksE selectionE Calls.natToIntIdsE warmStaticsE
+        warmCellsE
     else if shapedTail && cellsE?.isNone then
       ContractShaped.functionsE inputE linksE selectionE intSelectedE Calls.natToIntIdsE
     else pure <| match cellsE? with
@@ -801,7 +855,9 @@ def contractAttempt (natToIntNode? : Option Calls.NatToIntNode) (programE : Expr
   -- `ContractShaped.candidate?` (`shapedTail`), without `Int.ofNat`, the `Nat` or `Int` arithmetic
   -- and once reads:
   -- `f.certified.shapes` of `ContractShaped.shapesE` and the check of `ContractShaped.bodyReady`
-  -- at that table, whose signature and witness the selection arguments carry after it.
+  -- at that table, whose signature and witness the selection arguments carry after it. With once
+  -- reads and no self call outside tail position: the check of `ContractShaped.warmBodyReady` at
+  -- the table with the once targets of the reads, with the cells last.
   if coveredContract then
     let moduleE := mkApp3 (mkConst ``CompCert.V318.Concrete.Runtime.BodyModule.ofTargets)
       programE functionsE (← mkListLit
@@ -811,13 +867,41 @@ def contractAttempt (natToIntNode? : Option Calls.NatToIntNode) (programE : Expr
       #[selectionE, programE, slicesE, ofNatSlicesE, ofIntSlicesE, ofBitVecSlicesE]
     if let some candidate := shaped? then
       unless natToIntNode?.isNone && natAbsNode?.isNone && natArithNodes.isEmpty &&
-          intArithNodes.isEmpty && cellReads.isEmpty do
-        return .error "the counted shaped body of the contract route calls `Int.ofNat`, the \
-          `Nat` or `Int` arithmetic or reads once cells"
+          intArithNodes.isEmpty do
+        return .error "the counted shaped body of the contract route calls `Int.ofNat` or the \
+          `Nat` or `Int` arithmetic"
+      if warm && candidate.selfCalls then
+        return .error s!"the counted shaped body of the contract route reads \
+          {if cellsE?.isSome then "once cells" else "ground statics"} and calls itself outside \
+          tail position"
       let shapesName := ns ++ `shapes
       addDefinition shapesName ContractShaped.shapesType
         (← inPhase "I (instantiation)" (ContractShaped.shapesE candidate))
         (ContractShaped.shapesDoc f candidate)
+      if warm then
+        let onceTargetsE ← inPhase "I (instantiation)" do
+          mkListLit (mkApp (mkConst ``CompCert.V318.Concrete.Runtime.OnceTarget) programE)
+            (← (cellReads.mapM (Once.targetE inputE) : MetaM (List Expr)))
+        let moduleE := mkApp5 (mkConst ``CompCert.V318.Concrete.Runtime.BodyModule.mk) programE
+          functionsE (← mkListLit
+            (mkApp2 (mkConst ``CompCert.V318.Concrete.Runtime.CallTarget) programE
+              functionsE) targets) warmStaticsE onceTargetsE
+        let (signatureE, type, value, witnessE, text) ← inPhase "I (instantiation)" do
+          let signatureE ← ContractShaped.signatureE (mkConst shapesName)
+          let (type, value, witnessE, text) ← ContractShaped.warmBodyReady
+            (SelfTail.tailCall f code) inputE entryReadyE
+            calleeBodyE signatureE moduleE warmStaticsE warmCellsE targetNames
+            (cellReads.map (·.name)).toArray
+            (candidate.trees.map (·.1) ++ candidate.objectShapes.map (·.1)) f code
+          pure (signatureE, type, value, witnessE, text)
+        discard <| inPhase "G (residual)" (addResidual #[] (toString text))
+        let kernel ← inPhase "K (kernel evaluation)"
+          (addTheorem bodyReadyName type value
+            (ContractShaped.warmBodyReadyDoc (SelfTail.tailCall f code) ns f text
+              (statics := staticsE?.isSome) (cells := cellsE?.isSome)))
+        return .ok (kernel, linksE,
+          #[selectionE, slicedE, Calls.natToIntIdsE, moduleE, signatureE, witnessE, warmCellsE,
+            warmStaticsE], none)
       let (signatureE, type, value, witnessE, text) ← inPhase "I (instantiation)" do
         let signatureE ← ContractShaped.signatureE (mkConst shapesName)
         let (type, value, witnessE, text) ← ContractShaped.bodyReady inputE entryReadyE
@@ -897,24 +981,74 @@ def contractAttempt (natToIntNode? : Option Calls.NatToIntNode) (programE : Expr
         cellsE?)
   | .error reason => return .error reason
 
-/-- The statement, the proof and the documentation of `f.certified.refines` of the contract route
+/-- The reason for no `total` of the contract route with its own body check at the selection
+arguments `selectionArgs` of `contractAttempt` of a shaped body that reads once cells or ground
+statics (eight arguments), for the claim `refinesName` of `f` in the namespace `ns` and the once
+reads `names`: the premises of the caller world on the statics `f.certified.statics`, when the
+table of statics is not empty, and on the cells; `none` at other selection arguments. -/
+def warmReason? (ns refinesName : Name) (selectionArgs : Array Expr) (names : List Name) :
+    Option String :=
+  if let #[_, _, _, _, _, _, _, statics] := selectionArgs then
+    some (if statics.isAppOf ``List.nil then ContractOnce.premise refinesName names
+      else ContractShaped.warmPremise refinesName (ns ++ `statics) names)
+  else none
+
+/-- The statements, the proofs and the documentations of `f.certified.refines` of the contract route
 with its own body check (`coveredContract`), for `f` in the namespace `ns`, from the selection
-arguments `selectionArgs` of `contractAttempt`: with a signature and a witness after the call table
-(a counted self tail body), `ContractShaped.refines` at the shape context `f.certified.shapes`;
-otherwise `CoveredContract.refines`. -/
+arguments `selectionArgs` of `contractAttempt`, in the order `addFirstClaim` tries them: with a
+signature and a witness after the call table (a counted self tail body), `ContractShaped.refines`
+at the shape context `f.certified.shapes`, or with the once cells and the ground statics after the
+witness (a shaped body that reads once cells or ground statics), `ContractShaped.warmRefines`,
+after its claim from the initial memory (`ContractShaped.staticInitial`) at the ground statics
+`statics` and no once cell, with the strings of the string statics by the recorded declarations
+`declarations` (`Statics.strings?`); otherwise `CoveredContract.refines`. -/
 def coveredRefines (ns f : Name) (input entryReady calleeBody links linked : Expr)
     (selectionArgs : Array Expr) (bodyReady program function declaration codeE : Expr)
-    (code : Code .impure) : MetaM (Expr × Expr × String) := do
+    (code : Code .impure) (statics : Array (Name × String) := #[])
+    (declarations : Array (Decl .impure) := #[]) : MetaM (List (Expr × Expr × String)) := do
+  if let #[selection, sliced, intIds, table, signature, witness, cells, staticsE] :=
+      selectionArgs then
+    let tails := SelfTail.tailCall f code
+    let (type, value) ← ContractShaped.warmRefines tails input entryReady
+      calleeBody links linked selection sliced intIds signature table staticsE cells witness
+      bodyReady program (mkConst (ns ++ `shapes)) function declaration codeE
+    let warm := (type, value, ContractShaped.warmRefinesDoc tails ns f
+      (statics := !staticsE.isAppOf ``List.nil) (cells := !cells.isAppOf ``List.nil))
+    unless cells.isAppOf ``List.nil && !staticsE.isAppOf ``List.nil && !statics.isEmpty do
+      return [warm]
+    let strings := statics.toList.filterMap fun entry =>
+      (Statics.strings? declarations #[entry]).bind List.head?
+    let (initialType, initialValue) ←
+      ContractShaped.staticInitial input statics.toList strings type value
+    return [(initialType, initialValue, ContractShaped.staticInitialDoc tails ns f), warm]
   if let #[selection, sliced, intIds, table, signature, witness] := selectionArgs then
     let (type, value) ← ContractShaped.refines input entryReady calleeBody links linked selection
       sliced intIds signature table witness bodyReady program (mkConst (ns ++ `shapes)) function
       declaration codeE
-    return (type, value,
-      ContractShaped.refinesDoc ns f (selfCalls := ContractShaped.memberTable table))
+    return [(type, value,
+      ContractShaped.refinesDoc ns f (selfCalls := ContractShaped.memberTable table))]
   let (type, value) ← CoveredContract.refines input entryReady calleeBody links linked
     selectionArgs[0]! selectionArgs[1]! selectionArgs[2]! selectionArgs[3]! bodyReady program
     function declaration codeE code
-  return (type, value, CoveredContract.refinesDoc ns f)
+  return [(type, value, CoveredContract.refinesDoc ns f)]
+
+/-- Add the theorem `name` at the first of the claims `claims` (statement, proof and
+documentation) that the kernel accepts, the next one after each rejection, the last one without
+that fallback: the kernel's cost. -/
+def addFirstClaim (name : Name) : List (Expr × Expr × String) → CoreM KernelCost
+  | [] => throwError "no claim for {name}"
+  | [(type, value, doc)] => addTheorem name type value doc
+  | (type, value, doc) :: rest =>
+      tryCatchRuntimeEx (addTheorem name type value doc) fun _ => addFirstClaim name rest
+
+/-- The reason `reason` for no `total` of the contract route with its own body check, or, when
+the theorem `refinesName` is the claim from the initial memory
+(`EndToEnd.HeaderWarmShapedStaticInitialRuns`), the reason of that claim. -/
+def warmReasonAt (refinesName : Name) (reason : String) : CoreM String := do
+  let some info := (← getEnv).find? refinesName | return reason
+  return if info.type.getAppFn.isConstOf ``HeaderWarmShapedStaticInitialRuns then
+      ContractShaped.staticInitialPremise refinesName
+    else reason
 
 /--
 `let contractArrayAttempt` of `certifyRecordedCostingWith`: The contract route at the reads of the
@@ -1052,8 +1186,10 @@ def contractArrayRefines (header : Bool)
         {ns ++ `program} (MpzGhost.withWord entry entryHeap))` \
         whose result has the generated type of the declaration's result type, from every \
         caller world whose memory the ghost ties to the source heap (`MpzTied`) and whose \
-        array objects, and its string objects when the program defines a `String` extern \
-        (`ArrayCall.StringsDefined`), are tied to memory (`ArrayCall.RouteTie`). The \
+        array objects, and its string and forced thunk objects when the program defines a \
+        `String` extern (`ArrayCall.StringsDefined`), are tied to memory \
+        (`ArrayCall.RouteTie`; every forced thunk object of the heap then holds at byte 8 of \
+        its block a word related to its value, `ThunkCall.ThunkTie`). The \
         definitions of the program at the C names of the operations are the externals of the \
         table (`ArrayCallees.Externals`, by kernel reduction), and the program defines the C \
         function of no operation of the table other than the reads (`ArrayCall.keptOp`, by \

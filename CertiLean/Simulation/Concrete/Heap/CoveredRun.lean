@@ -4,8 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Runtime.RefCount.RunCalls
+import CertiLean.Simulation.Concrete.Heap.CallContract
 import CertiLean.Simulation.Concrete.Heap.CallRun
 import CertiLean.Simulation.Concrete.Heap.CountedSteps
+import CertiLean.Simulation.Concrete.Heap.CoveredFact
 import CertiLean.Simulation.Concrete.Heap.CoveredLocals
 import CertiLean.Simulation.Concrete.Heap.CoveredShare
 import CertiLean.Simulation.Concrete.Heap.CoveredStore
@@ -21,23 +24,9 @@ The counted body recursion on the fact `CoveredFact frame owned`: `OwnedLocalsCo
 local, so a nonpersistent `dec` of an owned local runs at every count, the final one included,
 and unlike `OwnedLocalsReady` (`LocalsRunReady`) it is kept across calls.
 
-* `Source.Ownership.Invariant.Entry.sublist`: `Entry` holds for every sublist of its tokens.
-* `CallContract signature objects call`: the ownership contract of a call relation of the counted
-  model, at the borrow flags and the increment cost that `signature` gives the callee and the
-  object positions `objects`. A call from a state at `Source.Ownership.Invariant.Entry` (at the
-  state itself) for the arguments at the owned positions of the borrow flags (`ownedArguments`)
-  and a frame of values the caller keeps, in the heap scope, whose counts have room for
-  `headroom + cost` (`CountsFit`), with every argument allocated and no unboxed scalar at an
-  object parameter (`ObjectArgumentsBoxed`), keeps the caller's reads and returns in a state at
-  `Entry` for the result and the same frame, in the heap scope, with room for `headroom`, and
-  with no unboxed scalar result when the callee's result is an object. The room is in the
-  contract because the heap scope alone is not kept by a callee's `inc`: a single-threaded count
-  without room saturates to the stuck count, which `State.CascadeHeap` excludes.
-* `OwnedLocalsCovered.call_frame`: under `CallContract`, a call whose owned arguments are the
-  values of the consumed locals keeps `OwnedLocalsCovered`, the heap scope and the room less the
-  cost for the kept locals and the result, bound to a new local.
-* `OwnedLocalsCovered.returned`: at `return x` of an owned local, `Entry` for its value and the
-  frame (the other owned references are leaked, `Entry.sublist`).
+* `CallContract signature objects call`, `OwnedLocalsCovered.call_frame` and
+  `OwnedLocalsCovered.returned` (`Heap/CallContract.lean`): the ownership contract of a call in
+  the heap scope, the frame of a call under it, and `Entry` at the `return` of an owned local.
 * `OwnedLocalsCovered.writeOwned` and `writeOwnedShared` (`Heap/CoveredShare.lean`): a new local
   whose value is not a heap reference is an owned local, any number of times, since it owns no
   address.
@@ -47,8 +36,9 @@ and unlike `OwnedLocalsReady` (`LocalsRunReady`) it is kept across calls.
   `countedIncRecursive`, `countedProjectionLetRecursive` and `countedCallLetRecursive` at
   `CoveredFact`, whose inputs are the steps of `Heap/CoveredLocals.lean`,
   `OwnedLocalsCovered.decrementKnown` and `OwnedLocalsCovered.call_frame`.
-* `coveredArguments`: the argument premise of the call rule for variable arguments that are
-  owned locals or locals whose heap values are allocated.
+* `CoveredFact`, its keep lemmas and `coveredArguments` (`Heap/CoveredFact.lean`): the covered
+  fact, the stores and the `dec` that keep it, and the argument premise of the call rule for
+  variable arguments that are owned locals or locals whose heap values are allocated.
 * `scalarLiteralLet_unheaped`, `unboxLet_unheaped`, `naturalLet_unheaped`: the `let` of an
   unboxed scalar literal, an unbox at every type and the `let` of a `Nat` literal below
   `UInt32.size` keep the state and give a value that is not a heap reference.
@@ -63,7 +53,9 @@ and unlike `OwnedLocalsReady` (`LocalsRunReady`) it is kept across calls.
 * `CoveredRunReady`: the bodies of `return` of an owned local, projection, nonpersistent and
   persistent `inc` and `dec`, call, scalar literal, `UInt8`, `UInt16` and `UInt32` unbox,
   `uint8_t` `cases` nodes (on the C `if` and the switch routes), `Nat` literals below
-  `UInt32.size` and constructors of owned object locals, whose soundness
+  `UInt32.size` and constructors of owned object locals with the stores into the new object that
+  follow them (`LocatedEntryRelation.countedConstructorLetStripRecursive`, and
+  `ScalarSetChain.exec_tail` for their runs), whose soundness
   `CoveredRunReady.countedReturnRecursive` is a counted simulation at `CoveredFact` when the calls
   are `CoveredCallRuns`.
 * `LocatedEntryRelation.coveredCallLetRecursiveAbove`, `CoveredCallRunsAbove above`,
@@ -72,16 +64,24 @@ and unlike `OwnedLocalsReady` (`LocalsRunReady`) it is kept across calls.
   (`CountedClightCallRunAbove`), which holds at every world and memory reached from the root;
   `coveredCallLetRecursive` and `CoveredRunReady.countedReturnRecursive` are their instances at the
   premise that always holds.
-* `CoveredRunReady.returns`: the source half of `CoveredCallRuns.contract`, for all programs: a
-  run of a `CoveredRunReady` body from the covered fact, `ObjectLocalsBoxed` and room for its
-  headroom returns at `Entry` for the result and the frame, in the heap scope, with room for its
-  final headroom, and with no unboxed scalar result at an object result type.
+* `CoveredRunReady.returnsAt`: the source half of a covered call, for all programs, at every
+  payload kind `kind` of every constructor payload that the release cascade frees: a run of a
+  `CoveredRunReady` body from `OwnedLocalsCovered`, `ChildrenPresent`, `State.KindHeap kind`,
+  `ObjectLocalsBoxed` and room for its headroom, under `CallContractWith` at `State.KindHeap kind`,
+  returns at `Entry` for the result and the frame, with `ChildrenPresent` and
+  `State.KindHeap kind`, with room for its final headroom, and with no unboxed scalar result at
+  an object result type (`CoveredFact.decrement_kindHeap` and `CoveredFact.constructorLet_kindHeap`
+  are its `dec` and constructor steps). `CoveredRunReady.returns` is its case of constructor
+  payloads; `CoveredModule.callContractWith` is the source half of the closed calls of a module
+  from it.
 * `lower_coveredCallClightCallReturn`, `lower_coveredCallClightCallRun`: a `CoveredRunReady`
   body of a generated callee, entered at `CoveredFact`, is a counted Clight call of the callee:
   the target half of `CoveredCallRuns.run` for the calls of a module.
 * `CoveredRunReady.withCall`: `CoveredRunReady` at another call relation.
-* `CoveredFact.bindParams`: the covered fact at the callee's entry, for its owned parameters, from
-  `Entry` for the owned arguments and a frame, in the heap scope (`filterMap_ownedArguments`).
+* `CoveredFact.bindParams_kindHeap`, `CoveredFact.bindParams`: the covered fact at the callee's
+  entry, for its owned parameters, from `Entry` for the owned arguments and a frame, with
+  `ChildrenPresent` and `State.KindHeap kind` at every payload kind, and its case in the heap
+  scope (`filterMap_ownedArguments`).
 * `CountsFit.release`, `CountsFit.decrement`: a synchronous release and a nonpersistent `dec`
   with no known object count keep `CountsFit`, the room of `State.CascadeHeap.increment`.
 * `CoveredCall projectionIds signature values state finalState result`: the outcome of one call
@@ -94,11 +94,17 @@ and unlike `OwnedLocalsReady` (`LocalsRunReady`) it is kept across calls.
 * `CoveredModule projectionIds primitives P signatures`: the module `P` whose declarations of
   the signatures are their callees, with distinct parameter names, no primitive call of their
   names, and bodies `CoveredRunReady` at their owned parameters for every frame and room.
+* `CoveredModule.callContractWith`, for all programs: the closed calls of a covered module
+  (`Source.closedCall`) keep `CallContractWith` at `State.KindHeap kind`, at every payload kind
+  `kind` of every constructor payload that the release cascade frees. By
+  `Source.closedCall_induction`: the callee's body runs from `CoveredFact.bindParams_kindHeap` at
+  its entry and returns by `CoveredRunReady.returnsAt`, and leaving the callee's frame keeps the
+  heap.
 * `CoveredModule.coveredCalls` and `CoveredModule.coveredCallRuns`, for all programs: the closed
   calls of a covered module (`Source.closedCall`) have the outcome `CoveredCall`, so they are
   `CoveredCallRuns`. By `Source.closedCall_induction`: the callee's body runs from
   `CoveredFact.bindParams` at its entry, its target half is `lower_coveredCallClightCallReturn` and
-  its source half `CoveredRunReady.returns`, and leaving the callee's frame keeps the heap.
+  its source half `CoveredModule.callContractWith` at constructor payloads.
 
 The instances in the tests are the module with no signature, the module `EndToEnd.FieldOf` at
 the signature of `field`, whose body makes no call (the argument of the call in `fieldOf` is a
@@ -114,146 +120,6 @@ not covered. `return` of a borrowed local is not covered: the caller would recei
 no count covers.
 -/
 
-namespace CertiLean.Source.Ownership.Invariant
-
-/-- `Entry` holds for every sublist of its tokens: dropping owned references lowers the owned
-count of each address (`ownedAddressCount_le_of_sublist`), and `State.Covers` is a `≤`. The
-dropped references are leaked, not released. -/
-theorem Entry.sublist {tokens tokens' : List Runtime.Value} {logical counted : Runtime.State}
-    (entry : Entry tokens logical counted) (sublist : tokens'.Sublist tokens) :
-    Entry tokens' logical counted :=
-  ⟨entry.rel, entry.below, fun address object references lookup count => by
-      have le := Runtime.ownedAddressCount_le_of_sublist sublist address
-      have cover := entry.covers address object references lookup count
-      omega,
-    fun address member => entry.live address (sublist.subset member)⟩
-
-end CertiLean.Source.Ownership.Invariant
-
-namespace CertiLean.Runtime
-
-open Lean
-
-/-- The arguments `arguments` at the owned positions of the borrow flags `flags` (`false` is
-owned), in order. -/
-def ownedArguments {α : Type} (flags : List Bool) (arguments : List α) : List α :=
-  (flags.zip arguments).filterMap fun (borrow, value) => if borrow then none else some value
-
-/-- The owned arguments are a sublist of the arguments. -/
-theorem ownedArguments_sublist {α : Type} :
-    ∀ (flags : List Bool) (arguments : List α), (ownedArguments flags arguments).Sublist arguments
-  | [], _ => List.nil_sublist _
-  | _ :: _, [] => List.Sublist.refl _
-  | borrow :: flags, argument :: arguments => by
-      have rest := ownedArguments_sublist flags arguments
-      unfold ownedArguments at rest ⊢
-      cases borrow
-      · simpa [List.zip_cons_cons] using rest.cons_cons argument
-      · simpa [List.zip_cons_cons] using rest.cons argument
-
-/-- No argument at an object position is an unboxed scalar: `objects` says, position by position,
-whether the parameter has an object type. -/
-def ObjectArgumentsBoxed (objects : List Bool) (arguments : List Value) : Prop :=
-  ∀ argument, (true, argument) ∈ objects.zip arguments → ∀ scalar, argument ≠ .scalar scalar
-
-/-- The ownership contract of a call relation `call` of the counted model, at the borrow flags
-and the increment cost that `signature` gives its callees: a call of a callee with flags `flags`
-and cost `cost`, from a state at `Source.Ownership.Invariant.Entry` (at the state itself) for the
-owned arguments and any frame `frame` of values the caller keeps, whose objects have present
-synchronous children and are uncounted or single-threaded constructors, whose counts have room
-for increments by `headroom + cost` in total (`CountsFit`) below the largest count
-(`1 + (headroom + cost) < 2 ^ 31`), with every argument allocated and no unboxed scalar at a
-parameter of object type (`ObjectArgumentsBoxed`, at the object positions `(objects callee).1`),
-keeps the caller's reads and returns in a state at `Entry` for the result
-and `frame` with the same two heap conditions and room for `headroom`, and returns no unboxed
-scalar when the result has an object type (`(objects callee).2`). The room is a premise because a
-single-threaded count without room saturates at an increment to the stuck count, which
-`State.CascadeHeap` excludes. -/
-def CallContract (signature : Name → Option (List Bool × Nat))
-    (objects : Name → List Bool × Bool)
-    (call : Name → List Value → State → State → Value → Prop) : Prop :=
-  ∀ (callee : Name) (flags : List Bool) (cost : Nat) (arguments : List Value)
-    (state state' : State) (result : Value) (frame : List Value) (headroom : Nat),
-    signature callee = some (flags, cost) → call callee arguments state state' result →
-    Source.Ownership.Invariant.Entry (ownedArguments flags arguments ++ frame) state state →
-    Source.Ownership.Invariant.ChildrenPresent state ∧ state.CascadeHeap →
-    CertiLean.CompCert.V318.Concrete.Runtime.CountsFit (headroom + cost) state →
-    (∀ address, Value.heap address ∈ arguments → (state.heap address).isSome) →
-    ObjectArgumentsBoxed (objects callee).1 arguments → 1 + (headroom + cost) < 2 ^ 31 →
-      (∀ fvarId, state'.read fvarId = state.read fvarId) ∧
-        Source.Ownership.Invariant.Entry (result :: frame) state' state' ∧
-        Source.Ownership.Invariant.ChildrenPresent state' ∧ state'.CascadeHeap ∧
-        CertiLean.CompCert.V318.Concrete.Runtime.CountsFit headroom state' ∧
-        ((objects callee).2 = true → ∀ scalar, result ≠ .scalar scalar)
-
-/-- The frame of a call on `OwnedLocalsCovered`: under `CallContract`, a call whose arguments at
-the owned positions are the values of the locals `consumed`, from room for `headroom + cost`
-below the largest count,
-keeps `OwnedLocalsCovered` for the result, bound to `resultId`, and the locals `kept`, with the
-same frame, the heap conditions `ChildrenPresent` and `State.CascadeHeap`, and room for
-`headroom`; the call keeps the reads, and its result is no unboxed scalar when `objects` gives
-the callee an object result. -/
-theorem OwnedLocalsCovered.call_frame {signature : Name → Option (List Bool × Nat)}
-    {objects : Name → List Bool × Bool}
-    {call : Name → List Value → State → State → Value → Prop} {callee : Name}
-    {flags : List Bool} {cost headroom : Nat} {consumed kept : List FVarId}
-    {frame arguments : List Value} {state later : State} {result : Value} {resultId : FVarId}
-    (ready : OwnedLocalsCovered frame (consumed ++ kept) state)
-    (contract : CallContract signature objects call)
-    (flags_eq : signature callee = some (flags, cost))
-    (scope : Source.Ownership.Invariant.ChildrenPresent state ∧ state.CascadeHeap)
-    (fits : CertiLean.CompCert.V318.Concrete.Runtime.CountsFit (headroom + cost) state)
-    (owned : ownedArguments flags arguments = consumed.filterMap state.read)
-    (allocated : ∀ address, Value.heap address ∈ arguments → (state.heap address).isSome)
-    (boxedArguments : ObjectArgumentsBoxed (objects callee).1 arguments)
-    (bounded : 1 + (headroom + cost) < 2 ^ 31)
-    (run : call callee arguments state later result)
-    (fresh : ∀ other ∈ kept, other.name ≠ resultId.name) :
-    OwnedLocalsCovered frame (resultId :: kept) (later.write resultId result) ∧
-      Source.Ownership.Invariant.ChildrenPresent (later.write resultId result) ∧
-      (later.write resultId result).CascadeHeap ∧
-      CertiLean.CompCert.V318.Concrete.Runtime.CountsFit headroom
-        (later.write resultId result) ∧
-      (∀ fvarId, later.read fvarId = state.read fvarId) ∧
-      ((objects callee).2 = true → ∀ scalar, result ≠ .scalar scalar) := by
-  have entry :
-      Source.Ownership.Invariant.Entry ((consumed ++ kept).filterMap state.read ++ frame) state
-        state := ready
-  rw [List.filterMap_append, List.append_assoc, ← owned] at entry
-  obtain ⟨reads, entry', children', cascade', fits', boxedResult⟩ :=
-    contract callee flags cost arguments state later result (kept.filterMap state.read ++ frame)
-      headroom flags_eq run entry scope fits allocated boxedArguments bounded
-  have same : later.read = state.read := funext reads
-  have head : (later.write resultId result).read resultId = some result := by
-    rw [State.read_write]
-    simp
-  have values : (resultId :: kept).filterMap (later.write resultId result).read =
-      result :: kept.filterMap state.read := by
-    rw [List.filterMap_cons, head, Source.Ownership.Invariant.filterMap_read_write fresh, same]
-  refine ⟨?_, children'.write resultId result, cascade'.write resultId result, fits', reads,
-    boxedResult⟩
-  show Source.Ownership.Invariant.Entry (_ ++ frame) _ _
-  rw [values, List.cons_append]
-  exact entry'.write resultId result
-
-/-- At `return x` of an owned local `x` that reads `value`, `OwnedLocalsCovered frame owned`
-gives `Entry` for `value` and the frame: `x` brings its token to the front and the tokens of the
-other owned locals are dropped (`Entry.sublist`). -/
-theorem OwnedLocalsCovered.returned {frame : List Value} {owned : List FVarId}
-    {fvarId : FVarId} {state : State} {value : Value}
-    (ready : OwnedLocalsCovered frame owned state)
-    (owned_mem : fvarId ∈ owned) (read : state.read fvarId = some value) :
-    Source.Ownership.Invariant.Entry (value :: frame) state state := by
-  have member : value ∈ owned.filterMap state.read :=
-    List.mem_filterMap.mpr ⟨fvarId, owned_mem, read⟩
-  have entry : Source.Ownership.Invariant.Entry
-      (value :: ((owned.filterMap state.read).erase value ++ frame)) state state :=
-    Source.Ownership.Invariant.Entry.perm ready
-      ((List.perm_cons_erase member).append (List.Perm.refl frame))
-  exact entry.sublist ((List.sublist_append_right _ frame).cons_cons value)
-
-end CertiLean.Runtime
-
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean
@@ -265,62 +131,6 @@ open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 open CertiLean.Simulation.Concrete.Heap
-
-/-- The covered fact: `OwnedLocalsCovered` for the owned locals and the frame, and the heap scope
-(`ChildrenPresent` and `State.CascadeHeap`). -/
-def CoveredFact (frame : List CertiLean.Runtime.Value) (owned : List FVarId)
-    (state : CertiLean.Runtime.State) : Prop :=
-  CertiLean.Runtime.OwnedLocalsCovered frame owned state ∧
-    CertiLean.Source.Ownership.Invariant.ChildrenPresent state ∧ state.CascadeHeap
-
-/-- A scalar store keeps the covered fact (`OwnedLocalsCovered.scalarSet`,
-`ChildrenPresent.scalarSet`, `State.CascadeHeap.scalarSet`). -/
-theorem CoveredFact.scalarSet {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
-    {byteOrder : CertiLean.Runtime.ByteOrder} {object value : CertiLean.Runtime.Value}
-    {wordIndex offset : Nat} {type : Expr} {state later : CertiLean.Runtime.State}
-    (holds : CoveredFact frame owned state)
-    (step :
-      CertiLean.Runtime.ScalarSet byteOrder object wordIndex offset value type state later) :
-    CoveredFact frame owned later :=
-  ⟨holds.1.scalarSet step, holds.2.1.scalarSet step, holds.2.2.scalarSet step⟩
-
-/-- A machine-word store keeps the covered fact (`OwnedLocalsCovered.usizeSet`,
-`ChildrenPresent.usizeSet`, `State.CascadeHeap.usizeSet`). -/
-theorem CoveredFact.usizeSet {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
-    {object value : CertiLean.Runtime.Value} {index : Nat}
-    {state later : CertiLean.Runtime.State} (holds : CoveredFact frame owned state)
-    (step : CertiLean.Runtime.USizeSet object index value state later) :
-    CoveredFact frame owned later :=
-  ⟨holds.1.usizeSet step, holds.2.1.usizeSet step, holds.2.2.usizeSet step⟩
-
-/-- A nonpersistent `dec x 1 check false knownObjects` of the value of a local `x` of `owned`
-reaches the covered fact of the other owned locals `kept`, for every frame, check, known object
-count and state: at `none`, `OwnedLocalsCovered.decrement`, `Entry.releasable_of_decrement` and
-`State.CascadeHeap.decrement`; at `some n`, `OwnedLocalsCovered.decrementKnown`. -/
-theorem CoveredFact.decrement {frame : List CertiLean.Runtime.Value}
-    {owned kept : List FVarId} {objectId : FVarId} {value : CertiLean.Runtime.Value}
-    {check : Bool} {knownObjects : Option Nat} {source later : CertiLean.Runtime.State}
-    (holds : CoveredFact frame owned source) (reorder : owned.Perm (objectId :: kept))
-    (read : source.read objectId = some value)
-    (step :
-      CertiLean.Runtime.ReferenceDecrement value 1 check false knownObjects source later) :
-    CoveredFact frame kept later := by
-  have ready := holds.1.perm reorder
-  cases knownObjects with
-  | some objects =>
-    have after := ready.decrementKnown holds.2.1 holds.2.2 read step
-    exact ⟨after.1, after.2.1, after.2.2.1⟩
-  | none =>
-    have entry :
-        CertiLean.Source.Ownership.Invariant.Entry
-          (value :: (kept.filterMap source.read ++ frame)) source source := by
-      have h : CertiLean.Source.Ownership.Invariant.Entry _ source source := ready
-      rw [List.filterMap_cons_some read, List.cons_append] at h
-      exact h
-    exact ⟨ready.decrement read step,
-      (CertiLean.Source.Ownership.Invariant.Entry.releasable_of_decrement entry holds.2.1
-        step).childrenPresent,
-      holds.2.2.decrement step⟩
 
 variable {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
@@ -498,9 +308,9 @@ theorem LocatedEntryRelation.coveredProjectionLetRecursive
 /-- **The covered call `let` of a callee that runs from the caller worlds of `above`.**
 `coveredCallLetRecursive` with the callee's run a `CountedClightCallRunAbove above`: the call
 runs in a world and memory reached from the root, with the caller's locals added to the reserved
-blocks, where `above` holds (`aboveAt`). It is `countedCallLetRecursiveWith_of_lowering` at the
-further premise that always holds, with the lowering of the call `let` of a module declaration
-(`CallLet.lowering_setup`) and the covered fact after the call (`Entry.call_frame`). -/
+blocks, where `above` holds (`aboveAt`). It is `coveredKindCallLetRecursiveWith` at constructor
+payloads (`State.KindHeap.cascadeHeap`, `State.CascadeHeap.kindHeap`) and the further premise that
+always holds. -/
 theorem LocatedEntryRelation.coveredCallLetRecursiveAbove
     {functions : Name → Option Clight.Function}
     {declaration : LetDecl .impure} {next : Code .impure} {headroom nextHeadroom : Nat}
@@ -557,28 +367,21 @@ theorem LocatedEntryRelation.coveredCallLetRecursiveAbove
       (.let declaration next) root := by
   intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts holds
     sourceTyped
-  exact countedCallLetRecursiveWith_of_lowering (extra := fun _ _ _ => True)
-    (fact := fun sourceState =>
-      CoveredFact frame owned sourceState ∧ SourceStateTyped directContext sourceState)
-    (nextExtra := fun _ _ _ => True) (fun _ _ _ _ => trivial)
-    (fun _ _ _ _ _ _ _ _ _ => trivial) aboveAt call.toCallLetTarget
-    notTail argumentsSetup
+  exact LocatedEntryRelation.coveredKindCallLetRecursiveWith
+    (kind := CertiLean.Runtime.Payload.Constructor) (extra := fun _ _ _ => True) call notTail
+    argumentsSetup aboveAt (fun _ _ _ _ => trivial) (fun _ _ _ _ _ _ _ _ _ => trivial)
+    (fun holds typed evaluation called =>
+      calls ⟨holds.1, holds.2.1, holds.2.2.cascadeHeap⟩ typed evaluation called)
+    (contract.imp (fun _ kinds => kinds.cascadeHeap) fun _ cascade => cascade.kindHeap) flags_eq
+    cost_le reorder (fun holds => arguments ⟨holds.1, holds.2.1, holds.2.2.cascadeHeap⟩)
+    (fun holds => boxedArguments ⟨holds.1, holds.2.1, holds.2.2.cascadeHeap⟩) fresh bounded
     (by
-      intro _ _ destination _ _ _ argumentsEmission argumentsLength argumentsLowering fresh
-      exact ⟨_, _, call.lowering_setup destination argumentsEmission argumentsLength
-        argumentsLowering fresh⟩)
-    (fun holds typed evaluation called => calls holds.1 typed evaluation called)
-    (fun {sourceState evaluatedState value} holds fits evaluation => by
-      rw [call.value_eq] at evaluation
-      obtain ⟨values, argumentsEvaluation, called⟩ := Source.evalLet_fap_inv evaluation
-      obtain ⟨ownedValues, allocated⟩ := arguments holds.1 argumentsEvaluation
-      rw [← Nat.sub_add_cancel cost_le] at fits
-      obtain ⟨covered, children, cascade, -⟩ :=
-        (holds.1.1.perm reorder).call_frame contract flags_eq holds.1.2 fits ownedValues
-          allocated (boxedArguments holds.1 holds.2 argumentsEvaluation) (by omega) called fresh
-      exact ⟨covered, children, cascade⟩)
-    (nextRecursive.append_entryPremises [fun _ _ _ => True]) reservedValid rootAvoids rootBelow
-    localsUnreserved located counts ⟨holds, sourceTyped⟩ trivial sourceTyped
+      intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts holds _
+        sourceTyped
+      exact nextRecursive reservedValid rootAvoids rootBelow localsUnreserved located counts
+        ⟨holds.1, holds.2.1, holds.2.2.cascadeHeap⟩ sourceTyped)
+    reservedValid rootAvoids rootBelow localsUnreserved located counts
+    ⟨holds.1, holds.2.1, holds.2.2.kindHeap⟩ trivial sourceTyped
 
 /-- A call `let y := f args` of a module function at the covered fact: under
 `CertiLean.Runtime.CallContract` at the borrow flags `flags` and the cost `cost ≤ headroom` of
@@ -643,73 +446,6 @@ theorem LocatedEntryRelation.coveredCallLetRecursive
       let ⟨reads, run⟩ := calls holds sourceTyped evaluation called
       ⟨reads, (CountedClightCallRunAt.true_iff.2 run).above⟩)
     contract flags_eq cost_le reorder arguments boxedArguments fresh bounded nextRecursive
-
-/-- The owned argument values of variable arguments are the values of their owned identifiers. -/
-theorem ownedArguments_of_evalArgs {primitives : Runtime.Primitives}
-    {state : CertiLean.Runtime.State} :
-    ∀ {ids : List FVarId} {flags : List Bool} {values : List CertiLean.Runtime.Value},
-      EvalArgs (Runtime.model primitives) state (ids.map fun id => (.fvar id : Arg .impure))
-          values →
-        CertiLean.Runtime.ownedArguments flags values =
-          (CertiLean.Runtime.ownedArguments flags ids).filterMap state.read
-  | [], flags, [], .nil => by
-      simp [CertiLean.Runtime.ownedArguments]
-  | _ :: _, [], _ :: _, .cons _ _ => by
-      simp [CertiLean.Runtime.ownedArguments]
-  | id :: ids, borrow :: flags, value :: values, .cons head tail => by
-      have read : state.read id = some value := EvalArg.fvar_read head
-      have rest := ownedArguments_of_evalArgs (flags := flags) tail
-      cases borrow with
-      | true =>
-          simpa [CertiLean.Runtime.ownedArguments, List.zip_cons_cons]
-            using rest
-      | false =>
-          have rest' : (flags.zip values).filterMap
-                (fun (borrow, value) => if borrow then none else some value) =
-              ((flags.zip ids).filterMap
-                (fun (borrow, id) => if borrow then none else some id)).filterMap state.read :=
-            rest
-          simp [CertiLean.Runtime.ownedArguments, List.zip_cons_cons, read, rest']
-
-/-- Every value of variable arguments is the value of one of their identifiers. -/
-theorem read_of_mem_evalArgs {primitives : Runtime.Primitives}
-    {state : CertiLean.Runtime.State} :
-    ∀ {ids : List FVarId} {values : List CertiLean.Runtime.Value},
-      EvalArgs (Runtime.model primitives) state (ids.map fun id => (.fvar id : Arg .impure))
-          values →
-        ∀ value ∈ values, ∃ id ∈ ids, state.read id = some value
-  | [], [], .nil => fun _ member => by cases member
-  | id :: ids, value :: values, .cons head tail => fun candidate member => by
-      rcases List.mem_cons.mp member with rfl | member
-      · exact ⟨id, List.mem_cons_self, EvalArg.fvar_read head⟩
-      · obtain ⟨other, otherMember, read⟩ := read_of_mem_evalArgs tail candidate member
-        exact ⟨other, List.mem_cons_of_mem _ otherMember, read⟩
-
-/-- The `arguments` premise of `coveredCallLetRecursive` from the syntax of the call: the
-arguments are the variables `ids`, the owned ones are `consumed`, and every argument is an owned
-local, so its value is a token of `OwnedLocalsCovered` and is allocated, or a local whose heap
-value is allocated at `state` (`live`), such as a local that is not owned and is passed at a
-borrowed position. -/
-theorem coveredArguments {primitives : Runtime.Primitives} {frame : List CertiLean.Runtime.Value}
-    {owned consumed : List FVarId} {flags : List Bool} {ids : List FVarId}
-    {state : CertiLean.Runtime.State} {values : List CertiLean.Runtime.Value}
-    (consumed_eq : CertiLean.Runtime.ownedArguments flags ids = consumed)
-    (live :
-      ∀ id ∈ ids, id ∈ owned ∨
-        ∀ address, state.read id = some (.heap address) → (state.heap address).isSome)
-    (holds : CoveredFact frame owned state)
-    (evaluation :
-      EvalArgs (Runtime.model primitives) state (ids.map fun id => (.fvar id : Arg .impure))
-        values) :
-    CertiLean.Runtime.ownedArguments flags values = consumed.filterMap state.read ∧
-      ∀ address, CertiLean.Runtime.Value.heap address ∈ values →
-        (state.heap address).isSome := by
-  refine ⟨consumed_eq ▸ ownedArguments_of_evalArgs evaluation, fun address member => ?_⟩
-  obtain ⟨id, idMember, read⟩ := read_of_mem_evalArgs evaluation _ member
-  rcases live id idMember with ownedMember | allocated
-  · exact holds.1.live address
-      (List.mem_append_left _ (List.mem_filterMap.mpr ⟨id, ownedMember, read⟩))
-  · exact allocated address read
 
 /-- The borrow flags of the parameters and the increment cost of the counted callees
 `signatures`. -/
@@ -882,18 +618,6 @@ theorem naturalLet_unheaped {primitives : Runtime.Primitives}
   | natMPZ large =>
       rw [CertiLean.Runtime.smallNatBound_lean64] at large
       exact absurd (Nat.lt_trans range (by decide : UInt32.size < 2 ^ 63)) (Nat.not_lt.mpr large)
-
-/-- The values of variable arguments are the values of their identifiers. -/
-theorem filterMap_read_of_evalArgs {primitives : Runtime.Primitives}
-    {state : CertiLean.Runtime.State} :
-    ∀ {ids : List FVarId} {values : List CertiLean.Runtime.Value},
-      EvalArgs (Runtime.model primitives) state (ids.map fun id => (.fvar id : Arg .impure))
-          values →
-        values = ids.filterMap state.read
-  | [], [], .nil => rfl
-  | id :: ids, value :: values, .cons head tail => by
-      have read : state.read id = some value := EvalArg.fvar_read head
-      rw [List.filterMap_cons, read, ← filterMap_read_of_evalArgs tail]
 
 /-- An impure type that `Direct.ofImpureType` emits as `lean_object *` has `Direct.isObjectType`
 (the converse of `Direct.ofImpureType_of_isObjectType`). -/
@@ -1078,15 +802,17 @@ theorem CountsFit.allocateConstructor {headroom : Nat} {state : CertiLean.Runtim
     exact fits address object lookup
 
 /-- A constructor `let y := ctor info xs` with a runtime field, whose arguments `xs` are the owned
-locals `consumed` of object type, keeps the covered fact from a state with no unboxed scalar in an
-owned local of object type (`ObjectLocalsBoxed`), with `y` an owned
-local in the place of `consumed` (the other owned locals are `kept`): the values of `consumed`
-move into the new object (`OwnedLocalsCovered.allocateConstructor`), and, being of object type,
-are tagged scalars or present objects, so the new object's children are present
-(`ChildrenPresent.allocateConstructor`). -/
-theorem CoveredFact.constructorLet {frame : List CertiLean.Runtime.Value}
+locals `consumed` of object type, keeps `OwnedLocalsCovered`, `ChildrenPresent` and
+`State.KindHeap kind` at every payload kind `kind` that holds of every constructor payload, from a
+state with no unboxed scalar in an owned local of object type (`ObjectLocalsBoxed`), with `y` an
+owned local in the place of `consumed` (the other owned locals are `kept`): the values of
+`consumed` move into the new object (`OwnedLocalsCovered.allocateConstructor`), and, being of
+object type, are tagged scalars or present objects, so the new object's children are present
+(`ChildrenPresent.allocateConstructor`); the new object is a constructor
+(`State.KindHeap.allocateConstructor`). -/
+theorem CoveredFact.constructorLet_kindHeap {frame : List CertiLean.Runtime.Value}
     {owned consumed kept : List FVarId} {declaration : LetDecl .impure} {info : CtorInfo}
-    {arguments : Array (Arg .impure)}
+    {arguments : Array (Arg .impure)} {kind : CertiLean.Runtime.Payload → Prop}
     (valueShape : declaration.value = .ctor info arguments)
     (arguments_eq : arguments.toList = consumed.map fun id => (.fvar id : Arg .impure))
     (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
@@ -1096,17 +822,26 @@ theorem CoveredFact.constructorLet {frame : List CertiLean.Runtime.Value}
     (reorder : owned.Perm (consumed ++ kept))
     (fresh : ∀ other ∈ kept, other.name ≠ declaration.fvarId.name)
     {state evaluatedState : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
-    (holds : CoveredFact frame owned state) (boxed : ObjectLocalsBoxed directContext owned state)
+    (holds :
+      CertiLean.Runtime.OwnedLocalsCovered frame owned state ∧
+        CertiLean.Source.Ownership.Invariant.ChildrenPresent state ∧ state.KindHeap kind)
+    (constructor : ∀ objectFields usizeFields scalarBytes,
+      kind (.constructor objectFields usizeFields scalarBytes))
+    (boxed : ObjectLocalsBoxed directContext owned state)
     (evaluation :
       EvalLet (Runtime.model primitives) state declaration.type declaration.value evaluatedState
         value) :
-    CoveredFact frame (declaration.fvarId :: kept)
-      ((Runtime.model primitives).write evaluatedState declaration.fvarId value) := by
+    CertiLean.Runtime.OwnedLocalsCovered frame (declaration.fvarId :: kept)
+        ((Runtime.model primitives).write evaluatedState declaration.fvarId value) ∧
+      CertiLean.Source.Ownership.Invariant.ChildrenPresent
+        ((Runtime.model primitives).write evaluatedState declaration.fvarId value) ∧
+      CertiLean.Runtime.State.KindHeap kind
+        ((Runtime.model primitives).write evaluatedState declaration.fvarId value) := by
   rw [valueShape] at evaluation
   obtain ⟨values, argumentsEvaluation, allocation⟩ :=
     (EvalLet.constructor_iff _ _ _ _ _ _ _).mp evaluation
   rw [arguments_eq] at argumentsEvaluation
-  have values_eq := filterMap_read_of_evalArgs argumentsEvaluation
+  have values_eq := EvalArgs.filterMap_read argumentsEvaluation
   have allocated :
       state.allocateConstructor info (consumed.filterMap state.read) = (evaluatedState, value) := by
     rw [← values_eq]
@@ -1130,18 +865,48 @@ theorem CoveredFact.constructorLet {frame : List CertiLean.Runtime.Value}
         cases objectType
   have covered := ready.allocateConstructor holds.2.1 info fresh
   have children := holds.2.1.allocateConstructor present info
-  have cascade := holds.2.2.allocateConstructor info (consumed.filterMap state.read)
+  have cascade := holds.2.2.allocateConstructor constructor info (consumed.filterMap state.read)
   have value_eq : value = .heap state.next := (congrArg Prod.snd allocated).symm
   rw [allocated] at covered children cascade
   subst value_eq
   exact ⟨covered, children.write _ _, cascade.write _ _⟩
 
-/-- A constructor `let y := ctor info xs` with a runtime field at the covered fact, whose
-arguments are the owned locals `consumed` of object type: the counted constructor step
-(`countedReferenceConstructorLetRecursiveWith` at the further premise `True`), whose transport
-from a typed state is `CoveredFact.constructorLet`. -/
-theorem LocatedEntryRelation.coveredConstructorLetRecursive {functionDeclaration : Decl .impure}
+/-- A constructor `let y := ctor info xs` with a runtime field, whose arguments `xs` are the owned
+locals `consumed` of object type, keeps the covered fact, with `y` an owned local in the place of
+`consumed`: `CoveredFact.constructorLet_kindHeap` at constructor payloads. -/
+theorem CoveredFact.constructorLet {frame : List CertiLean.Runtime.Value}
+    {owned consumed kept : List FVarId} {declaration : LetDecl .impure} {info : CtorInfo}
+    {arguments : Array (Arg .impure)}
+    (valueShape : declaration.value = .ctor info arguments)
+    (arguments_eq : arguments.toList = consumed.map fun id => (.fvar id : Arg .impure))
+    (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
+    (objectTypes :
+      ∀ id ∈ consumed, ∃ type, directContext.localType id = some type ∧
+        Direct.isObjectType type = true)
+    (reorder : owned.Perm (consumed ++ kept))
+    (fresh : ∀ other ∈ kept, other.name ≠ declaration.fvarId.name)
+    {state evaluatedState : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
+    (holds : CoveredFact frame owned state) (boxed : ObjectLocalsBoxed directContext owned state)
+    (evaluation :
+      EvalLet (Runtime.model primitives) state declaration.type declaration.value evaluatedState
+        value) :
+    CoveredFact frame (declaration.fvarId :: kept)
+      ((Runtime.model primitives).write evaluatedState declaration.fvarId value) := by
+  have later :=
+    CoveredFact.constructorLet_kindHeap (kind := CertiLean.Runtime.Payload.Constructor)
+      valueShape arguments_eq reference objectTypes reorder fresh
+      ⟨holds.1, holds.2.1, holds.2.2.kindHeap⟩ (fun _ _ _ => ⟨_, _, _, rfl⟩) boxed evaluation
+  exact ⟨later.1, later.2.1, later.2.2.cascadeHeap⟩
+
+/-- A constructor `let y := ctor info xs` with a runtime field, followed by the front chain of
+scalar and `size_t` stores into the new object (`ScalarSetChain.strip`), from `fact` to `nextFact`:
+`countedReferenceConstructorLetStripRecursiveWith` at the further premise `True`
+(`countedOfTrueStep`), whose transport from a typed state is `transport` and whose stores keep
+`nextFact` (`scalarFact`, `usizeFact`). -/
+theorem LocatedEntryRelation.countedConstructorLetStripRecursive
+    {functionDeclaration : Decl .impure}
     (includes : ConstructorRuntimeLayer.Includes runtime program projectionIds)
+    (setterIncludes : ScalarSetRuntimeLayer.Includes runtime program)
     (checkedProgramInput : program.input = certified.program)
     (directContext_eq :
       directContext = {
@@ -1156,44 +921,87 @@ theorem LocatedEntryRelation.coveredConstructorLetRecursive {functionDeclaration
         directContext lowered.function)
     (setterHeader :
       Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+    (setters : ScalarSetters program runtimeHeader)
+    (littleEndian : primitives.byteOrder = .little)
     {declaration : LetDecl .impure} {next : Code .impure} {info : CtorInfo}
-    {arguments : Array (Arg .impure)} {frame : List CertiLean.Runtime.Value}
-    {owned consumed kept : List FVarId}
+    {arguments : Array (Arg .impure)}
     (valueShape : declaration.value = .ctor info arguments)
-    (arguments_eq : arguments.toList = consumed.map fun id => (.fvar id : Arg .impure))
     (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
     {headroom : Nat} (room : 1 + headroom < 2 ^ 31)
-    (objectTypes :
-      ∀ id ∈ consumed, ∃ type, directContext.localType id = some type ∧
-        Direct.isObjectType type = true)
-    (reorder : owned.Perm (consumed ++ kept))
-    (fresh : ∀ other ∈ kept, other.name ≠ declaration.fvarId.name)
+    {fact nextFact : Runtime.State → Prop}
+    (transport :
+      ∀ {state evaluatedState : Runtime.State} {value : Runtime.Value},
+        fact state → SourceStateTyped directContext state →
+          EvalLet (Runtime.model primitives) state declaration.type declaration.value
+              evaluatedState value →
+            nextFact ((Runtime.model primitives).write evaluatedState declaration.fvarId value))
+    (scalarFact :
+      ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value}
+        {wordIndex offset : Nat} {type : Expr},
+        nextFact source →
+          CertiLean.Runtime.ScalarSet primitives.byteOrder sourceObject wordIndex offset
+              sourceValue type source later →
+            nextFact later)
+    (usizeFact :
+      ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value} {index : Nat},
+        nextFact source →
+          CertiLean.Runtime.USizeSet sourceObject index sourceValue source later →
+            nextFact later)
     {root : Option LexicalRoot}
     (nextRecursive :
       CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
         lowered functionContinuation executionContinuation targetLocals rootAllocation reserved
-        rootMemory sourceJoins sourceResult resultRelation headroom
-        (CoveredFact frame (declaration.fvarId :: kept)) next root) :
+        rootMemory sourceJoins sourceResult resultRelation headroom nextFact
+        (ScalarSetChain.strip declaration.fvarId next) root) :
     CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
       functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-      sourceJoins sourceResult resultRelation headroom (CoveredFact frame owned)
-      (.let declaration next) root := by
-  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
-    allocation targetMemory sourceState located counts holds
-  exact
-    countedReferenceConstructorLetRecursiveWith includes checkedProgramInput directContext_eq
-      functionNames setterHeader valueShape reference room
-      (fun holds typed evaluation =>
-        holds.constructorLet valueShape arguments_eq reference objectTypes reorder fresh
-          typed.objectLocalsBoxed
-          evaluation)
-      (extra := fun _ _ _ => True) (fun _ _ _ _ _ => trivial)
-      (by
-        intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
-          allocation targetMemory sourceState located
-        exact withEntryPremises_append [_]
-          (nextRecursive reservedValid rootAvoids rootBelow localsUnreserved located))
-      reservedValid rootAvoids rootBelow localsUnreserved located counts holds trivial
+      sourceJoins sourceResult resultRelation headroom fact (.let declaration next) root :=
+  countedOfTrueStep
+    (LocatedEntryRelation.countedReferenceConstructorLetStripRecursiveWith includes
+      setterIncludes ⟨checkedProgramInput, directContext_eq, functionNames⟩ setterHeader setters
+      littleEndian valueShape reference room transport (extra := fun _ _ _ => True)
+      (fun _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ => trivial)
+      scalarFact usizeFact)
+    nextRecursive
+
+/-- A run of a chain of stores into `target` (`ScalarSetChain`) followed by `tail` runs the
+stores, which keep `fact` (`scalarFact`, `usizeFact`), then `tail`. -/
+theorem ScalarSetChain.exec_tail {fact : CertiLean.Runtime.State → Prop}
+    (scalarFact :
+      ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value}
+        {wordIndex offset : Nat} {type : Expr},
+        fact source →
+          CertiLean.Runtime.ScalarSet primitives.byteOrder sourceObject wordIndex offset
+              sourceValue type source later →
+            fact later)
+    (usizeFact :
+      ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value} {index : Nat},
+        fact source →
+          CertiLean.Runtime.USizeSet sourceObject index sourceValue source later → fact later)
+    {target : FVarId} {tail code : Code .impure} {joins : JoinEnv}
+    {state : CertiLean.Runtime.State} {result : ExecResult (Runtime.model primitives)}
+    (chain : ScalarSetChain target tail code) (holds : fact state)
+    (execution : Exec (Runtime.model primitives) joins state code result) :
+    ∃ later, fact later ∧ Exec (Runtime.model primitives) joins later tail result := by
+  induction chain generalizing state with
+  | nil => exact ⟨state, holds, execution⟩
+  | scalarSet _ _ _ ih =>
+      obtain ⟨_, _, _, -, -, step, nextExecution⟩ :=
+        (Exec.scalarSet_iff _ _ _ _ _ _ _ _ _ _).mp execution
+      exact ih (scalarFact holds step) nextExecution
+  | usizeSet _ _ ih =>
+      obtain ⟨_, _, _, -, -, step, nextExecution⟩ :=
+        (Exec.usizeSet_iff _ _ _ _ _ _ _ _).mp execution
+      exact ih (usizeFact holds step) nextExecution
+
+/-- A chain of stores (`ScalarSetChain`) whose tail has no `del` has no `del`. -/
+theorem ScalarSetChain.delFree {target : FVarId} {tail code : Code .impure}
+    (chain : ScalarSetChain target tail code) (free : CertiLean.DelFree tail) :
+    CertiLean.DelFree code := by
+  induction chain with
+  | nil => exact free
+  | scalarSet _ _ _ ih => exact .sset ih
+  | usizeSet _ _ ih => exact .uset ih
 
 /--
 `CoveredRunReady … returnType caller signatures frame finalHeadroom headroom owned code`: a body
@@ -1208,8 +1016,8 @@ to `lean_box(index)`,
 whose local is owned and holds no reference, a `cases` on a `uint8_t` local whose alternatives
 are covered on the same owned locals, the `let` of a `Nat` literal below `UInt32.size` with an
 object type, whose local is owned and holds a tagged scalar, a constructor `let` with a runtime
-field on owned locals of object type, a scalar store `sset` and a machine-word store `uset` by a
-setter of the runtime header.
+field on owned locals of object type, followed by the scalar stores `sset` and machine-word
+stores `uset` into the new object by the setters of the runtime header.
 -/
 inductive CoveredRunReady
     (certified :
@@ -1484,9 +1292,11 @@ inductive CoveredRunReady
         returnType caller signatures frame finalHeadroom headroom owned (.let declaration next)
   /-- `let y := ctor info xs; next` of a constructor with a runtime field, whose arguments `xs`
   are the owned locals `consumed` of object type, where no other owned local (`kept`) has the
-  name of `y`: the values of
-  `consumed` move into the new object, and `y`, which owns it, replaces them among the owned
-  locals. -/
+  name of `y`: the values of `consumed` move into the new object, and `y`, which owns it, replaces
+  them among the owned locals. The front chain of stores `sset` and `uset` into the new object by
+  the setters of the runtime header (`setters`) follows, and `next` past it
+  (`ScalarSetChain.strip`) is covered: the stores keep the locals, the header and the children of
+  the object, and act on the new object, which is counted. -/
   | reference {headroom : Nat} {owned consumed kept : List FVarId} {declaration : LetDecl .impure}
       {next : Code .impure} {info : CtorInfo} {arguments : Array (Arg .impure)}
       {functionDeclaration : Decl .impure}
@@ -1507,37 +1317,15 @@ inductive CoveredRunReady
           Direct.isObjectType type = true)
       (reorder : owned.Perm (consumed ++ kept))
       (fresh : ∀ other ∈ kept, other.name ≠ declaration.fvarId.name)
+      (setterIncludes : ScalarSetRuntimeLayer.Includes runtime program)
+      (setters : ScalarSetters program runtimeHeader)
+      (littleEndian : primitives.byteOrder = .little)
       (nextReady :
         CoveredRunReady certified program runtime projectionIds primitives directContext
           returnType caller signatures frame finalHeadroom headroom
-          (declaration.fvarId :: kept) next) :
+          (declaration.fvarId :: kept) (ScalarSetChain.strip declaration.fvarId next)) :
       CoveredRunReady certified program runtime projectionIds primitives directContext
         returnType caller signatures frame finalHeadroom headroom owned (.let declaration next)
-  /-- `sset x[i, offset] : type := v; next`, a store of scalar data into the object of `x` by a
-  setter of the runtime header (`setters`), at an offset in the range of `uint32_t` and aligned
-  for `type`: the locals, the header and the children of the object stay, so the owned locals
-  stay. -/
-  | scalarSet {headroom : Nat} {owned : List FVarId} {objectId valueId : FVarId}
-      {wordIndex offset : Nat} {type : Expr} {next : Code .impure}
-      {functionDeclaration : Decl .impure}
-      (includes : ScalarSetRuntimeLayer.Includes runtime program)
-      (directContext_eq :
-        directContext = {
-          resolved.context runtimeBoundary with
-          currentFunction := functionDeclaration.name
-          currentParameters := functionDeclaration.params
-        })
-      (setters : ScalarSetters program runtimeHeader)
-      (littleEndian : primitives.byteOrder = .little)
-      (offsetFit : 8 * wordIndex + offset < UInt32.size)
-      (aligned :
-        Int.ofNat (8 + 8 * wordIndex + offset) % ScalarSetRuntimeLayer.storeAlignment type = 0)
-      (nextReady :
-        CoveredRunReady certified program runtime projectionIds primitives directContext
-          returnType caller signatures frame finalHeadroom headroom owned next) :
-      CoveredRunReady certified program runtime projectionIds primitives directContext
-        returnType caller signatures frame finalHeadroom headroom owned
-        (.sset objectId wordIndex offset valueId type next)
   /-- `let y : UInt8 := unbox x; next` or the same at `UInt16` (`NarrowUnbox`), when the unbox of
   the primitives is the concrete relation, where no owned local has the name of `y` and `y` has no
   object type: `y` is an owned local of `next`, and its value, a scalar, owns no reference. -/
@@ -1557,26 +1345,6 @@ inductive CoveredRunReady
           (declaration.fvarId :: owned) next) :
       CoveredRunReady certified program runtime projectionIds primitives directContext
         returnType caller signatures frame finalHeadroom headroom owned (.let declaration next)
-  /-- `uset x[i] := v; next`, a store of a machine word into the object of `x` by a setter of the
-  runtime header (`setters`), at an index in the range of `uint32_t`: the locals, the header and
-  the children of the object stay, so the owned locals stay. -/
-  | usizeSet {headroom : Nat} {owned : List FVarId} {objectId valueId : FVarId} {index : Nat}
-      {next : Code .impure} {functionDeclaration : Decl .impure}
-      (includes : ScalarSetRuntimeLayer.Includes runtime program)
-      (directContext_eq :
-        directContext = {
-          resolved.context runtimeBoundary with
-          currentFunction := functionDeclaration.name
-          currentParameters := functionDeclaration.params
-        })
-      (setters : ScalarSetters program runtimeHeader)
-      (indexFit : index < UInt32.size)
-      (nextReady :
-        CoveredRunReady certified program runtime projectionIds primitives directContext
-          returnType caller signatures frame finalHeadroom headroom owned next) :
-      CoveredRunReady certified program runtime projectionIds primitives directContext
-        returnType caller signatures frame finalHeadroom headroom owned
-        (.uset objectId index valueId next)
 
 /-- Soundness of `CoveredRunReady` from caller worlds with a premise: a counted simulation from
 `headroom` to `finalHeadroom` at the covered fact (`CountedReturnRecursive`), for every program of
@@ -1585,9 +1353,8 @@ inductive CoveredRunReady
 reserved blocks (`aboveAt`) and the count 1 has room for `headroom` (`bounded`), by the node rules
 `coveredDecCallRecursive`, `coveredDecKnownCallRecursive`, `coveredIncRecursive`,
 `coveredProjectionLetRecursive`, `coveredCallLetRecursiveAbove`,
-`coveredConstructorLetRecursive`, `ScalarSetters.countedScalarSetRecursiveWith` and
-`ScalarSetters.countedUSizeSetRecursiveWith` (a store keeps the covered fact,
-`CoveredFact.scalarSet` and `CoveredFact.usizeSet`). -/
+`countedConstructorLetStripRecursive` (whose transport is `CoveredFact.constructorLet`, and whose
+stores keep the covered fact, `CoveredFact.scalarSet` and `CoveredFact.usizeSet`). -/
 theorem CoveredRunReady.countedReturnRecursiveAbove
     {above : (Block → Prop) → BlockAllocation → Memory.State → Prop}
     {returnType : Expr} {finalHeadroom : Nat} {frame : List CertiLean.Runtime.Value}
@@ -1754,17 +1521,14 @@ theorem CoveredRunReady.countedReturnRecursiveAbove
             exact ⟨holds.1.writeOwned fresh unheaped, holds.2.1.write _ _, holds.2.2.write _ _⟩)
           (nextRecursive bounded)
   | reference includes directContext_eq setterHeader valueShape arguments_eq reference
-      objectTypes reorder fresh _ nextRecursive =>
-      exact LocatedEntryRelation.coveredConstructorLetRecursive includes checkedProgramInput
-        directContext_eq functionNames setterHeader valueShape arguments_eq reference bounded
-        objectTypes reorder fresh (nextRecursive bounded)
-  | scalarSet includes directContext_eq setters littleEndian offsetFit aligned _ nextRecursive =>
-      exact LocatedEntryRelation.countedOfTrueStep
-        (setters.countedScalarSetRecursiveWith (certified := certified) includes
-          ⟨checkedProgramInput, directContext_eq, functionNames⟩ littleEndian offsetFit aligned
-          (fun holds step => CoveredFact.scalarSet holds step) (extra := fun _ _ _ => True)
-          (fun _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ => trivial))
-        (nextRecursive bounded)
+      objectTypes reorder fresh setterIncludes setters littleEndian _ nextRecursive =>
+      exact LocatedEntryRelation.countedConstructorLetStripRecursive includes setterIncludes
+        checkedProgramInput directContext_eq functionNames setterHeader setters littleEndian
+        valueShape reference bounded
+        (fun holds typed evaluation =>
+          holds.constructorLet valueShape arguments_eq reference objectTypes reorder fresh
+            typed.objectLocalsBoxed evaluation)
+        CoveredFact.scalarSet CoveredFact.usizeSet (nextRecursive bounded)
   | unboxNarrow projectionIds_eq certificate boxing valueShape narrow fresh _ _ nextRecursive =>
       subst projectionIds_eq
       exact
@@ -1774,13 +1538,6 @@ theorem CoveredRunReady.countedReturnRecursiveAbove
             ⟨holds.1.writeOwned fresh (unboxLet_unheaped boxing valueShape evaluation).2,
               holds.2.1.write _ _, holds.2.2.write _ _⟩)
           (nextRecursive bounded)
-  | usizeSet includes directContext_eq setters indexFit _ nextRecursive =>
-      exact LocatedEntryRelation.countedOfTrueStep
-        (setters.countedUSizeSetRecursiveWith (certified := certified) includes
-          ⟨checkedProgramInput, directContext_eq, functionNames⟩ indexFit
-          (fun holds step => CoveredFact.usizeSet holds step) (extra := fun _ _ _ => True)
-          (fun _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ => trivial))
-        (nextRecursive bounded)
 
 /-- Soundness of `CoveredRunReady`: a counted simulation from `headroom` to `finalHeadroom` at the
 covered fact (`CountedReturnRecursive`), for every program of `certified`, when the calls of the
@@ -1931,11 +1688,9 @@ theorem CoveredRunReady.withCall
   | boxedScalar a b literalRefinement c d e f _ ih =>
       exact .boxedScalar a b literalRefinement c d e f ih
   | natural a b literalRefinement c d e f _ ih => exact .natural a b literalRefinement c d e f ih
-  | reference a b c d e f g h i _ ih => exact .reference a b c d e f g h i ih
-  | scalarSet a b c d e f _ ih => exact .scalarSet a b c d e f ih
+  | reference a b c d e f g h i j k l _ ih => exact .reference a b c d e f g h i j k l ih
   | unboxNarrow a b boxing c d e j _ ih =>
       exact .unboxNarrow a b ⟨boxing.box, boxing.unbox⟩ c d e j ih
-  | usizeSet a b c d _ ih => exact .usizeSet a b c d ih
 
 /-- The owned parameters, read in a state where each parameter reads its argument, are the owned
 arguments. -/
@@ -1959,13 +1714,15 @@ theorem filterMap_ownedArguments {read : FVarId → Option CertiLean.Runtime.Val
         simp only [List.map_cons, List.zip_cons_cons, List.filterMap_cons, borrow, head,
           Bool.false_eq_true, ↓reduceIte, rest]
 
-/-- The covered fact at the entry of a callee: binding parameters with distinct names to the
-arguments, in the frame `Source.Model.enter state`, from a state at `Entry` for the owned
-arguments and a frame, in the heap scope, gives `CoveredFact` for the owned parameters and the
-frame: binding keeps the heap and the next address, and each owned parameter reads its argument. -/
-theorem CoveredFact.bindParams {primitives : Runtime.Primitives}
+/-- The covered fact at the entry of a callee, at every payload kind `kind`: binding parameters
+with distinct names to the arguments, in the frame `Source.Model.enter state`, from a state at
+`Entry` for the owned arguments and a frame, with `ChildrenPresent` and `State.KindHeap kind`,
+gives `OwnedLocalsCovered` for the owned parameters and the frame, `ChildrenPresent` and
+`State.KindHeap kind`: binding keeps the heap and the next address, and each owned parameter
+reads its argument. -/
+theorem CoveredFact.bindParams_kindHeap {primitives : Runtime.Primitives}
     {params : List (Param .impure)} {arguments frame : List CertiLean.Runtime.Value}
-    {state entryState : CertiLean.Runtime.State}
+    {state entryState : CertiLean.Runtime.State} {kind : CertiLean.Runtime.Payload → Prop}
     (distinct : (params.map (·.fvarId.name)).Nodup)
     (bound :
       bindParams (Runtime.model primitives) params arguments (Source.Model.enter state) =
@@ -1974,10 +1731,11 @@ theorem CoveredFact.bindParams {primitives : Runtime.Primitives}
       Source.Ownership.Invariant.Entry
         (CertiLean.Runtime.ownedArguments (params.map (·.borrow)) arguments ++ frame) state
         state)
-    (scope : Source.Ownership.Invariant.ChildrenPresent state ∧ state.CascadeHeap) :
-    CoveredFact frame
-      (CertiLean.Runtime.ownedArguments (params.map (·.borrow)) (params.map (·.fvarId)))
-      entryState := by
+    (scope : Source.Ownership.Invariant.ChildrenPresent state ∧ state.KindHeap kind) :
+    CertiLean.Runtime.OwnedLocalsCovered frame
+        (CertiLean.Runtime.ownedArguments (params.map (·.borrow)) (params.map (·.fvarId)))
+        entryState ∧
+      Source.Ownership.Invariant.ChildrenPresent entryState ∧ entryState.KindHeap kind := by
   obtain ⟨heap_eq, next_eq⟩ := CertiLean.Runtime.State.heap_next_of_bindParams bound
   have same : entryState = { state with locals := entryState.locals } := by
     cases entryState
@@ -1997,6 +1755,28 @@ theorem CoveredFact.bindParams {primitives : Runtime.Primitives}
   · intro address object lookup
     rw [heap_eq] at lookup
     exact scope.2 address object lookup
+
+/-- The covered fact at the entry of a callee: binding parameters with distinct names to the
+arguments, in the frame `Source.Model.enter state`, from a state at `Entry` for the owned
+arguments and a frame, in the heap scope, gives `CoveredFact` for the owned parameters and the
+frame (`CoveredFact.bindParams_kindHeap` at constructor payloads). -/
+theorem CoveredFact.bindParams {primitives : Runtime.Primitives}
+    {params : List (Param .impure)} {arguments frame : List CertiLean.Runtime.Value}
+    {state entryState : CertiLean.Runtime.State}
+    (distinct : (params.map (·.fvarId.name)).Nodup)
+    (bound :
+      bindParams (Runtime.model primitives) params arguments (Source.Model.enter state) =
+        some entryState)
+    (entry :
+      Source.Ownership.Invariant.Entry
+        (CertiLean.Runtime.ownedArguments (params.map (·.borrow)) arguments ++ frame) state
+        state)
+    (scope : Source.Ownership.Invariant.ChildrenPresent state ∧ state.CascadeHeap) :
+    CoveredFact frame
+      (CertiLean.Runtime.ownedArguments (params.map (·.borrow)) (params.map (·.fvarId)))
+      entryState :=
+  have entered := CoveredFact.bindParams_kindHeap distinct bound entry ⟨scope.1, scope.2.kindHeap⟩
+  ⟨entered.1, entered.2.1, entered.2.2.cascadeHeap⟩
 
 /-- Every synchronous release keeps `CountsFit`: it lowers counts by non-final decrements and
 frees objects. -/
@@ -2034,45 +1814,54 @@ theorem CountsFit.decrement {headroom count : Nat} {value : CertiLean.Runtime.Va
   | genericHeap _ release => exact fits.release release
 
 /--
-**The source half of a covered call, for all programs.** A run of a `CoveredRunReady` body
-`code`, in every join environment, from a state at the covered fact for the owned locals `owned`
-and the frame `frame` whose counts have room for `headroom` (`CountsFit`) below the largest count
-(`bounded`), that returns `result`
-in `finalState`, ends at `Entry` for `result` and `frame` (at `finalState` itself), in the heap
-scope (`ChildrenPresent` and `State.CascadeHeap`), with room for `finalHeadroom`, when the calls
-keep `CertiLean.Runtime.CallContract` at the borrow flags and costs of `signatures`
-(`contract`).
+**The source half of a covered call, for all programs, at every heap kind.** A run of a
+`CoveredRunReady` body `code`, in every join environment, from a state at `OwnedLocalsCovered`
+for the owned locals `owned` and the frame `frame`, with `ChildrenPresent` and
+`State.KindHeap kind`, whose counts have room for `headroom` (`CountsFit`) below the largest count
+(`bounded`), that returns `result` in `finalState`, ends at `Entry` for `result` and `frame` (at
+`finalState` itself), with `ChildrenPresent` and `State.KindHeap kind`, with room for
+`finalHeadroom`, when the calls keep `CertiLean.Runtime.CallContractWith` at
+`State.KindHeap kind` and the borrow flags and costs of `signatures` (`contract`). It holds at
+every payload kind `kind` of every constructor payload (`constructor`) whose payloads the release
+cascade frees at the flags `closures` and `bigs` (`cascades`).
 
 By induction on `ready`, inverting the run at each node (`Exec.return_iff`, `Exec.let_iff`,
 `Exec.increment_iff`, `Exec.decrement_iff`): `return` by `OwnedLocalsCovered.returned`, the
 projection by `OwnedLocalsCovered.write` and `CountsFit.write`, the `inc` by
 `OwnedLocalsCovered.increment` and `CountsFit.increment` (whose room is that of
-`State.CascadeHeap.increment`), the `dec` by `OwnedLocalsCovered.decrement`,
-`Entry.releasable_of_decrement` and `CountsFit.decrement`, the `dec` with a known object count by
-`OwnedLocalsCovered.decrementKnown` and `CountsFit.release`, the persistent nodes keep the state,
-the call by `OwnedLocalsCovered.call_frame`, the scalar literal, the unbox and the boxed scalar
-by `OwnedLocalsCovered.writeOwned` and `CountsFit.write`, the scalar store by
-`CoveredFact.scalarSet` and `CountsFit.scalarSet`, and the machine-word store by
-`CoveredFact.usizeSet` and `CountsFit.usizeSet`. -/
-theorem CoveredRunReady.returns
+`State.KindHeap.increment`), the `dec` by `CoveredFact.decrement_kindHeap` and
+`CountsFit.decrement`, the `dec` with a known object count by
+`OwnedLocalsCovered.decrementKnownWith` at `ReleaseReady.of_kindHeap` and `CountsFit.release`, the
+persistent nodes keep the state, the call by `OwnedLocalsCovered.call_frameWith`, the scalar
+literal, the unbox and the boxed scalar by `OwnedLocalsCovered.writeOwned` and `CountsFit.write`,
+and the stores after a constructor (`ScalarSetChain.exec_tail`) by `State.KindHeap.scalarSet` and
+`CountsFit.scalarSet`, and `State.KindHeap.usizeSet` and `CountsFit.usizeSet`. -/
+theorem CoveredRunReady.returnsAt
     {returnType : Expr} {caller : Clight.Function}
     {signatures : Name → Option (CountedSignature certified program runtime)}
     {frame : List CertiLean.Runtime.Value} {finalHeadroom headroom : Nat}
     {owned : List FVarId} {code : Code .impure} {joins : JoinEnv}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
+    {kind : CertiLean.Runtime.Payload → Prop} {closures bigs : Bool}
+    (constructor : ∀ objectFields usizeFields scalarBytes,
+      kind (.constructor objectFields usizeFields scalarBytes))
+    (cascades : ∀ payload, kind payload → payload.Cascades closures bigs)
     (contract :
-      CertiLean.Runtime.CallContract (signatureFlagsCosts signatures)
-        (signatureObjects signatures) primitives.call)
+      CertiLean.Runtime.CallContractWith (CertiLean.Runtime.State.KindHeap kind)
+        (signatureFlagsCosts signatures) (signatureObjects signatures) primitives.call)
     (ready :
       CoveredRunReady certified program runtime projectionIds primitives directContext
         returnType caller signatures frame finalHeadroom headroom owned code)
-    (fact : CoveredFact frame owned state) (boxed : ObjectLocalsBoxed directContext owned state)
+    (fact :
+      CertiLean.Runtime.OwnedLocalsCovered frame owned state ∧
+        CertiLean.Source.Ownership.Invariant.ChildrenPresent state ∧ state.KindHeap kind)
+    (boxed : ObjectLocalsBoxed directContext owned state)
     (fits : CountsFit headroom state) (bounded : 1 + headroom < 2 ^ 31)
     (execution :
       Exec (Runtime.model primitives) joins state code (.returned result finalState)) :
     CertiLean.Source.Ownership.Invariant.Entry (result :: frame) finalState finalState ∧
       CertiLean.Source.Ownership.Invariant.ChildrenPresent finalState ∧
-      finalState.CascadeHeap ∧ CountsFit finalHeadroom finalState ∧
+      finalState.KindHeap kind ∧ CountsFit finalHeadroom finalState ∧
       (Direct.isObjectType returnType = true →
         ∀ scalar, result ≠ .scalar scalar) := by
   induction ready generalizing state with
@@ -2124,7 +1913,7 @@ theorem CoveredRunReady.returns
         (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mp execution
       have read : state.read objectId = some value := read
       have step := decrementRefinement.decrement step
-      exact ih (fact.decrement reorder read step)
+      exact ih (CoveredFact.decrement_kindHeap fact cascades reorder read step)
         ((boxed.of_read step.preserves_read).subset fun _ member =>
           reorder.symm.subset (List.mem_cons_of_mem _ member))
         (fits.decrement step) bounded nextExecution
@@ -2159,14 +1948,14 @@ theorem CoveredRunReady.returns
         exact ownedIds _ otherMember
       rw [arguments_eq] at argumentsEvaluation
       obtain ⟨ownedValues, allocated⟩ :=
-        coveredArguments consumed_eq (fun id member => .inl (ownedIds id member)) fact
+        coveredArguments_of_owned consumed_eq (fun id member => .inl (ownedIds id member)) fact.1
           argumentsEvaluation
       have flags_eq : signatureFlagsCosts signatures callLet.name =
           some (signature.callee.declaration.params.toList.map (·.borrow), signature.cost) := by
         simp [signatureFlagsCosts, signature_eq]
       obtain ⟨covered, children, cascade, fits', reads, boxedResult⟩ :=
-        (fact.1.perm reorder).call_frame contract flags_eq fact.2 fits ownedValues allocated
-          boxedArguments bounded called fresh
+        (fact.1.perm reorder).call_frameWith contract (fun _ _ _ heap => heap.write _ _) flags_eq
+          fact.2 fits ownedValues allocated boxedArguments bounded called fresh
       rw [objects_eq] at boxedResult
       exact ih ⟨covered, children, cascade⟩
         (((boxed.of_read reads).subset fun _ member =>
@@ -2204,9 +1993,11 @@ theorem CoveredRunReady.returns
         (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mp execution
       have read : state.read objectId = some value := read
       have step := decrementRefinement.decrement step
-      have after := (fact.1.perm reorder).decrementKnown fact.2.1 fact.2.2 read step
-      obtain ⟨_, release⟩ := after.2.2.2
-      exact ih ⟨after.1, after.2.1, after.2.2.1⟩
+      have ready := fact.1.perm reorder
+      obtain ⟨covered, children, _, release⟩ := ready.decrementKnownWith fact.2.1
+        (fun _ heap => CertiLean.Runtime.ReleaseReady.of_kindHeap ready List.mem_cons_self
+          (heap ▸ read) fact.2.1 fact.2.2 cascades) read step
+      exact ih ⟨covered, children, fact.2.2.release release⟩
         ((boxed.of_read step.preserves_read).subset fun _ member =>
           reorder.symm.subset (List.mem_cons_of_mem _ member))
         (fits.release release) bounded nextExecution
@@ -2236,31 +2027,36 @@ theorem CoveredRunReady.returns
         (boxed.write fun isScalar _ => absurd isScalar (unscalar _)) (fits.write _ _) bounded
         nextExecution
   | @reference headroom owned consumed kept declaration next info arguments _ _ _ _ valueShape
-      arguments_eq reference objectTypes reorder fresh _ ih =>
-      obtain ⟨evaluatedState, value, evaluation, nextExecution⟩ :=
+      arguments_eq reference objectTypes reorder fresh _ _ _ _ ih =>
+      obtain ⟨evaluatedState, value, evaluation, letExecution⟩ :=
         (Exec.let_iff _ _ _ _ _ _).mp execution
       have holds :=
-        fact.constructorLet valueShape arguments_eq reference objectTypes reorder fresh boxed
-          evaluation
+        CoveredFact.constructorLet_kindHeap valueShape arguments_eq reference objectTypes reorder
+          fresh fact constructor boxed evaluation
       rw [valueShape] at evaluation
-      obtain ⟨values, -, allocation⟩ := (EvalLet.constructor_iff _ _ _ _ _ _ _).mp evaluation
-      have allocated : state.allocateConstructor info values = (evaluatedState, value) :=
-        CertiLean.Runtime.ConstructorAllocation.allocate_of_reference reference allocation
-      obtain ⟨rfl, rfl⟩ :
-          evaluatedState = (state.allocateConstructor info values).1 ∧
-            value = (state.allocateConstructor info values).2 :=
-        ⟨(congrArg Prod.fst allocated).symm, (congrArg Prod.snd allocated).symm⟩
-      exact ih holds
-        (((boxed.of_read (CertiLean.Runtime.State.read_allocateConstructor state info
-              values)).subset fun _ member =>
-            reorder.symm.subset (List.mem_append_right _ member)).write
-          fun isScalar _ => by cases isScalar)
-        ((fits.allocateConstructor bounded info values).write _ _) bounded nextExecution
-  | scalarSet _ _ _ _ _ _ _ ih =>
-      obtain ⟨_, _, _, -, -, step, nextExecution⟩ :=
-        (Exec.scalarSet_iff _ _ _ _ _ _ _ _ _ _).mp execution
-      exact ih (fact.scalarSet step) (boxed.of_read step.preserves_read) (fits.scalarSet step)
-        bounded nextExecution
+      obtain ⟨values, -, rfl, rfl⟩ := EvalLet.referenceConstructor_eq reference evaluation
+      obtain ⟨later, ⟨laterHolds, laterBoxed, laterFits⟩, nextExecution⟩ :=
+        (ScalarSetChain.strip_chain declaration.fvarId next).exec_tail
+          (fact := fun source =>
+            (CertiLean.Runtime.OwnedLocalsCovered frame (declaration.fvarId :: kept) source ∧
+              CertiLean.Source.Ownership.Invariant.ChildrenPresent source ∧
+              source.KindHeap kind) ∧
+            ObjectLocalsBoxed directContext (declaration.fvarId :: kept) source ∧
+            CountsFit headroom source)
+          (fun holds step => ⟨⟨holds.1.1.scalarSet step, holds.1.2.1.scalarSet step,
+              holds.1.2.2.scalarSet constructor step⟩,
+            holds.2.1.of_read step.preserves_read, holds.2.2.scalarSet step⟩)
+          (fun holds step => ⟨⟨holds.1.1.usizeSet step, holds.1.2.1.usizeSet step,
+              holds.1.2.2.usizeSet constructor step⟩,
+            holds.2.1.of_read step.preserves_read, holds.2.2.usizeSet step⟩)
+          ⟨holds,
+            ((boxed.of_read (CertiLean.Runtime.State.read_allocateConstructor state info
+                values)).subset fun _ member =>
+              reorder.symm.subset (List.mem_append_right _ member)).write
+              (fun isScalar _ => by cases isScalar),
+            (fits.allocateConstructor bounded info values).write _ _⟩
+          letExecution
+      exact ih laterHolds laterBoxed laterFits bounded nextExecution
   | unboxNarrow _ _ boxing valueShape _ fresh localScalar _ ih =>
       obtain ⟨evaluatedState, value, evaluation, nextExecution⟩ :=
         (Exec.let_iff _ _ _ _ _ _).mp execution
@@ -2268,11 +2064,39 @@ theorem CoveredRunReady.returns
       exact ih ⟨fact.1.writeOwned fresh unheaped, fact.2.1.write _ _, fact.2.2.write _ _⟩
         (boxed.write fun _ lookup => localScalar _ lookup) (fits.write _ _) bounded
         nextExecution
-  | usizeSet _ _ _ _ _ ih =>
-      obtain ⟨_, _, _, -, -, step, nextExecution⟩ :=
-        (Exec.usizeSet_iff _ _ _ _ _ _ _ _).mp execution
-      exact ih (fact.usizeSet step) (boxed.of_read step.preserves_read) (fits.usizeSet step)
-        bounded nextExecution
+
+/-- **The source half of a covered call, for all programs.** A run of a `CoveredRunReady` body
+from the covered fact, `ObjectLocalsBoxed` and room for its headroom returns at `Entry` for the
+result and the frame, in the heap scope (`ChildrenPresent` and `State.CascadeHeap`), with room for
+its final headroom, when the calls keep `CertiLean.Runtime.CallContract`:
+`CoveredRunReady.returnsAt` at constructor payloads. -/
+theorem CoveredRunReady.returns
+    {returnType : Expr} {caller : Clight.Function}
+    {signatures : Name → Option (CountedSignature certified program runtime)}
+    {frame : List CertiLean.Runtime.Value} {finalHeadroom headroom : Nat}
+    {owned : List FVarId} {code : Code .impure} {joins : JoinEnv}
+    {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
+    (contract :
+      CertiLean.Runtime.CallContract (signatureFlagsCosts signatures)
+        (signatureObjects signatures) primitives.call)
+    (ready :
+      CoveredRunReady certified program runtime projectionIds primitives directContext
+        returnType caller signatures frame finalHeadroom headroom owned code)
+    (fact : CoveredFact frame owned state) (boxed : ObjectLocalsBoxed directContext owned state)
+    (fits : CountsFit headroom state) (bounded : 1 + headroom < 2 ^ 31)
+    (execution :
+      Exec (Runtime.model primitives) joins state code (.returned result finalState)) :
+    CertiLean.Source.Ownership.Invariant.Entry (result :: frame) finalState finalState ∧
+      CertiLean.Source.Ownership.Invariant.ChildrenPresent finalState ∧
+      finalState.CascadeHeap ∧ CountsFit finalHeadroom finalState ∧
+      (Direct.isObjectType returnType = true →
+        ∀ scalar, result ≠ .scalar scalar) := by
+  have done := ready.returnsAt (kind := CertiLean.Runtime.Payload.Constructor) (closures := false)
+    (bigs := false) (fun _ _ _ => ⟨_, _, _, rfl⟩) (fun _ constructor => .inl constructor)
+    (CertiLean.Runtime.CallContractWith.imp contract (fun _ heap => heap.cascadeHeap)
+      fun _ cascade => cascade.kindHeap)
+    ⟨fact.1, fact.2.1, fact.2.2.kindHeap⟩ boxed fits bounded execution
+  exact ⟨done.1, done.2.1, done.2.2.1.cascadeHeap, done.2.2.2⟩
 
 /-- The outcome of a covered call of the generated function of `signature` on `values` from
 `state`, returning `result` in `finalState`: the call keeps the caller's reads, and from a state at
@@ -2380,6 +2204,82 @@ structure CoveredModule (projectionIds : ProjectionHeaderClight.Identifiers)
         signature.callee.code
 
 /--
+**The closed calls of a covered module keep the call contract at every heap kind, for all
+programs.** For a covered module `P` over `primitives` with signatures `signatures`
+(`CoveredModule`) and every payload kind `kind` of every constructor payload that the release
+cascade frees (`constructor`, `cascades`), the closed calls of `P` over `primitives.call` keep
+`CallContractWith` at `State.KindHeap kind`, at the borrow flags and costs of the signatures.
+
+By `Source.closedCall_induction`, at the contract of each call: a primitive call has no signature
+(`primitive`); a call of a declaration of `P` runs the callee's body from its entry
+(`CoveredFact.bindParams_kindHeap`, `distinct`), with the calls of the body under the contract
+by the induction hypothesis, so `CoveredRunReady.returnsAt` gives the return, from no unboxed
+scalar in an owned parameter of object type (`ObjectLocalsBoxed.bindParams`); leaving the callee
+restores the caller's locals and keeps the callee's heap and next address.
+-/
+theorem CoveredModule.callContractWith
+    {P : List (Decl .impure)}
+    {signatures : Name → Option (CountedSignature certified program runtime)}
+    {kind : CertiLean.Runtime.Payload → Prop} {closures bigs : Bool}
+    (constructor : ∀ objectFields usizeFields scalarBytes,
+      kind (.constructor objectFields usizeFields scalarBytes))
+    (cascades : ∀ payload, kind payload → payload.Cascades closures bigs)
+    (module : CoveredModule projectionIds primitives P signatures) :
+    CertiLean.Runtime.CallContractWith (CertiLean.Runtime.State.KindHeap kind)
+      (signatureFlagsCosts signatures) (signatureObjects signatures)
+      (Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+        Source.Model.leave) := by
+  intro name flags cost values state finalState result frame headroom flags_eq call
+  refine Source.closedCall_induction (rt := Runtime.model primitives)
+    (T := fun name values state finalState result =>
+      CertiLean.Runtime.CallContractWith (CertiLean.Runtime.State.KindHeap kind)
+        (signatureFlagsCosts signatures) (signatureObjects signatures)
+        fun name' values' state' finalState' result' => name = name' ∧ values = values' ∧
+          state = state' ∧ finalState = finalState' ∧ result = result')
+    ?_ ?_ call name flags cost values state finalState result frame headroom flags_eq
+    ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · intro name values state finalState result primitive _ _ _ _ _ _ _ _ _ flags_eq same
+    obtain ⟨rfl, -, -, -, -⟩ := same
+    simp [signatureFlagsCosts, module.primitive _ _ _ _ _ primitive] at flags_eq
+  · intro R _ inner d member body value values state entryState result bodyState binding
+      execution _ flags cost _ _ _ _ frame headroom flags_eq same entry scope fits allocated
+      boxedArguments bounded
+    obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := same
+    simp only [signatureFlagsCosts, Option.map_eq_some_iff, Prod.mk.injEq] at flags_eq
+    obtain ⟨signature, signature_eq, rfl, rfl⟩ := flags_eq
+    obtain rfl := module.declaration_eq _ signature signature_eq d member rfl
+    have code_eq : DeclValue.code body = .code signature.callee.code :=
+      value.symm.trans signature.callee.value
+    injection code_eq with body_eq
+    subst body_eq
+    have contract :
+        CertiLean.Runtime.CallContractWith (CertiLean.Runtime.State.KindHeap kind)
+          (signatureFlagsCosts signatures) (signatureObjects signatures) R :=
+      fun name flags cost values state finalState result frame headroom flags_eq call =>
+        inner _ _ _ _ _ call name flags cost values state finalState result frame headroom
+          flags_eq ⟨rfl, rfl, rfl, rfl, rfl⟩
+    have bindingWithCall :
+        bindParams (Runtime.model { primitives with call := R })
+            signature.callee.declaration.params.toList values (Source.Model.enter state) =
+          some entryState :=
+      (Source.bindParams_withCall (rt := Runtime.model primitives) R _ _ _).trans binding
+    have heap_eq : entryState.heap = state.heap :=
+      (CertiLean.Runtime.State.heap_next_of_bindParams binding).1
+    rw [signatureObjects_of_eq signature_eq] at boxedArguments ⊢
+    obtain ⟨returned, children, heap, fits', boxedResult⟩ :=
+      ((module.ready _ signature signature_eq frame headroom).withCall R).returnsAt constructor
+        cascades contract
+        (CoveredFact.bindParams_kindHeap (module.distinct _ _ signature_eq) bindingWithCall entry
+          scope)
+        (ObjectLocalsBoxed.bindParams (module.distinct _ _ signature_eq)
+          signature.callee.parameterTypes
+          (fun _ member => (CertiLean.Runtime.ownedArguments_sublist _ _).subset member)
+          boxedArguments bindingWithCall)
+        (fits.of_heap_eq heap_eq) bounded execution
+    exact ⟨fun _ => rfl, ⟨CertiLean.Source.Ownership.Invariant.Rel.refl _, returned.below,
+      returned.covers, returned.live⟩, children, heap, fits', boxedResult⟩
+
+/--
 **The closed calls of a covered module have the covered outcome, for all programs.** For a
 covered module `P` over `primitives` with signatures `signatures` (`CoveredModule`), every closed
 call of `P` over `primitives.call` of a name that `signatures` maps to `signature` has the outcome
@@ -2392,9 +2292,8 @@ By `Source.closedCall_induction`: a primitive call has no signature (`primitive`
 declaration of `P` runs the callee's body from the covered fact at its entry
 (`CoveredFact.bindParams`, `distinct`), with the calls of the body `CoveredCallRuns` by the
 induction hypothesis (`CoveredCallRuns.of_calls`), so `lower_coveredCallClightCallReturn` gives the
-run and `CoveredRunReady.returns` the return, from no unboxed scalar in an owned parameter of
-object type (`ObjectLocalsBoxed.bindParams`); leaving the callee restores the caller's locals and
-keeps the callee's heap and next address.
+run; the return is `CoveredModule.callContractWith` at constructor payloads, at the closed call
+of the callee (`Source.closedCall_body`).
 -/
 theorem CoveredModule.coveredCalls
     {P : List (Decl .impure)}
@@ -2417,7 +2316,7 @@ theorem CoveredModule.coveredCalls
   · intro name values state finalState result primitive signature signature_eq
     rw [module.primitive _ _ _ _ _ primitive] at signature_eq
     cases signature_eq
-  · intro R _ inner d member body value values state entryState result bodyState binding
+  · intro R sub inner d member body value values state entryState result bodyState binding
       execution signature signature_eq
     obtain rfl := module.declaration_eq _ signature signature_eq d member rfl
     have code_eq : DeclValue.code body = .code signature.callee.code :=
@@ -2432,8 +2331,6 @@ theorem CoveredModule.coveredCalls
             signature.callee.declaration.params.toList values (Source.Model.enter state) =
           some entryState :=
       (Source.bindParams_withCall (rt := Runtime.model primitives) R _ _ _).trans binding
-    have heap_eq : entryState.heap = state.heap :=
-      (CertiLean.Runtime.State.heap_next_of_bindParams binding).1
     refine ⟨fun _ => rfl, fun frame entry scope allocated => ⟨fun typed headroom bounded => ?_,
       fun headroom fits boxedArguments bounded => ?_⟩⟩
     · exact lower_coveredCallClightCallReturn module.input_eq signature.callee
@@ -2442,16 +2339,21 @@ theorem CoveredModule.coveredCalls
         bindingWithCall
         (CoveredFact.bindParams (module.distinct _ _ signature_eq) bindingWithCall entry scope)
         execution
-    · obtain ⟨returned, children, cascade, fits', boxedResult⟩ :=
-        ((module.ready _ signature signature_eq frame headroom).withCall R).returns runs.contract
-          (CoveredFact.bindParams (module.distinct _ _ signature_eq) bindingWithCall entry scope)
-          (ObjectLocalsBoxed.bindParams (module.distinct _ _ signature_eq)
-            signature.callee.parameterTypes
-            (fun _ member => (CertiLean.Runtime.ownedArguments_sublist _ _).subset member)
-            boxedArguments bindingWithCall)
-          (fits.of_heap_eq heap_eq) bounded execution
-      exact ⟨⟨CertiLean.Source.Ownership.Invariant.Rel.refl _, returned.below, returned.covers,
-        returned.live⟩, children, cascade, fits', boxedResult⟩
+    · have whole :
+          Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+            Source.Model.leave signature.callee.declaration.name values state
+            (Source.Model.leave state bodyState) result :=
+        Source.closedCall_body member value binding
+          (Source.exec_mono (rt := Source.withCall (Runtime.model primitives) R) sub execution)
+      have done := module.callContractWith (kind := CertiLean.Runtime.Payload.Constructor)
+        (closures := false) (bigs := false) (fun _ _ _ => ⟨_, _, _, rfl⟩)
+        (fun _ constructor => .inl constructor) _
+        (signature.callee.declaration.params.toList.map (·.borrow)) signature.cost _ _ _ _ frame
+        headroom (by simp only [signatureFlagsCosts, signature_eq, Option.map_some]) whole entry
+        ⟨scope.1, scope.2.kindHeap⟩ fits allocated
+        (by rw [signatureObjects_of_eq signature_eq]; exact boxedArguments) bounded
+      rw [signatureObjects_of_eq signature_eq] at done
+      exact ⟨done.2.1, done.2.2.1, done.2.2.2.1.cascadeHeap, done.2.2.2.2⟩
 
 /--
 **The closed calls of a covered module are covered call runs, for all programs.** For a covered

@@ -132,7 +132,7 @@ theorem mixedBody_counted
         LP64ClightContext.context runtimeHeader ids)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (directTarget : directContext.target = Surface.TargetModel.lp64)
     (littleEndian : primitives.byteOrder = .little)
@@ -180,11 +180,13 @@ theorem mixedBody_counted
       (nextFact := fun source =>
         HeapInvariant shapes source ∧ LocalCount declaration.fvarId 1 source)
       (fun holds set => ⟨holds.1.step (ShapeStep.scalarSet set), holds.2.scalarSet set⟩)
+      (fun holds => holds.2.countedAt)
       (LocatedEntryRelation.countedFramedUSizeSetRecursive setterLayer
         environment usizeSetHeader indexFit
         (nextFact := fun source =>
           HeapInvariant shapes source ∧ LocalCount declaration.fvarId 1 source)
         (fun holds set => ⟨holds.1.step (ShapeStep.usizeSet set), holds.2.usizeSet set⟩)
+        (fun holds => holds.2.countedAt)
         (LocatedEntryRelation.countedIncRecursive (certified := certified)
           refCountLayer environment.checkedProgramInput ownershipHeader directTarget
           environment.functionNames (count := 1) (by decide)
@@ -238,7 +240,7 @@ theorem mixedBody_countedInternal
         LP64ClightContext.context runtimeHeader ids)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (directTarget : directContext.target = Surface.TargetModel.lp64)
     (littleEndian : primitives.byteOrder = .little)
@@ -286,11 +288,13 @@ theorem mixedBody_countedInternal
       (nextFact := fun source =>
         HeapInvariant shapes source ∧ LocalCount declaration.fvarId 1 source)
       (fun holds set => ⟨holds.1.step (ShapeStep.scalarSet set), holds.2.scalarSet set⟩)
+      (fun holds => holds.2.countedAt)
       (LocatedEntryRelation.countedFramedUSizeSetInternalRecursive environment
         emittedProgram composites_eq setters indexFit
         (nextFact := fun source =>
           HeapInvariant shapes source ∧ LocalCount declaration.fvarId 1 source)
         (fun holds set => ⟨holds.1.step (ShapeStep.usizeSet set), holds.2.usizeSet set⟩)
+        (fun holds => holds.2.countedAt)
         (LocatedEntryRelation.countedIncRecursive (certified := certified)
           refCountLayer environment.checkedProgramInput ownershipHeader directTarget
           environment.functionNames (count := 1) (by decide)

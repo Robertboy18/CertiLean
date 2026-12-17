@@ -609,26 +609,15 @@ def withReadiness
       ObjectRepresentationReadiness.CodeReady directContext finalCode) :
     LexicalEntry refinement directContext loweringState
       targetLocals targetTemps targetMemory sourceJoins sourceState
-      finalCode where
-  globals := entry.globals
-  globalsCovered := entry.globalsCovered
-  limits := entry.limits
-  limits_eq_lean64 := entry.limits_eq_lean64
-  scope := entry.scope
-  lexicalJoins := entry.lexicalJoins
-  ready := ready
-  cNamesReady := cNamesReady
-  joinResolutionReady := joinResolutionReady
-  jumpTypesReady := jumpTypesReady
-  selfCallsReady := selfCallsReady
-  partialApplicationsReady := partialApplicationsReady
-  objectRepresentationsReady := objectRepresentationsReady
-  history := entry.history
-  localOrigins := entry.localOrigins
-  joinsAgree := entry.joinsAgree
-  joinReadiness := entry.joinReadiness
-  joinLocals := entry.joinLocals
-  capturedReads := entry.capturedReads
+      finalCode :=
+  { entry with
+    ready := ready
+    cNamesReady := cNamesReady
+    joinResolutionReady := joinResolutionReady
+    jumpTypesReady := jumpTypesReady
+    selfCallsReady := selfCallsReady
+    partialApplicationsReady := partialApplicationsReady
+    objectRepresentationsReady := objectRepresentationsReady }
 
 /--
 Transport the lexical certificate through lowering that preserves every
@@ -659,28 +648,13 @@ noncomputable def afterLowering
           ToClight.findLocal? name finalLoweringState.locals =
             some binding) :
     LexicalEntry refinement directContext finalLoweringState
-      targetLocals targetTemps targetMemory sourceJoins sourceState code where
-  globals := entry.globals
-  globalsCovered := entry.globalsCovered
-  limits := entry.limits
-  limits_eq_lean64 := entry.limits_eq_lean64
-  scope := entry.scope
-  lexicalJoins := entry.lexicalJoins
-  ready := entry.ready
-  cNamesReady := entry.cNamesReady
-  joinResolutionReady := entry.joinResolutionReady
-  jumpTypesReady := entry.jumpTypesReady
-  selfCallsReady := entry.selfCallsReady
-  partialApplicationsReady := entry.partialApplicationsReady
-  objectRepresentationsReady := entry.objectRepresentationsReady
-  history := entry.history
-  localOrigins := entry.localOrigins.rebase preserves
-  joinsAgree := entry.joinsAgree
-  joinReadiness := entry.joinReadiness
-  joinLocals :=
-    entry.joinLocals.rebaseLoweringState preserves
-  capturedReads :=
-    entry.capturedReads.rebaseLoweringStatePreserving preserves
+      targetLocals targetTemps targetMemory sourceJoins sourceState code :=
+  { entry with
+    localOrigins := entry.localOrigins.rebase preserves
+    joinLocals :=
+      entry.joinLocals.rebaseLoweringState preserves
+    capturedReads :=
+      entry.capturedReads.rebaseLoweringStatePreserving preserves }
 
 /-- The selected lexical prefix and ready body of one jump. -/
 structure SelectedJoin

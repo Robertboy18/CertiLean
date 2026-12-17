@@ -28,7 +28,7 @@ the binder. The void and erased parameter types are recognized by the UTF-8 byte
 (`Utf8.Expr.bytesIsVoid`, `Utf8.Expr.bytesIsErased`). -/
 def emitFullApplication (context : Context) (decl : LetDecl .impure)
     (functionName : Name) (arguments : Array (Arg .impure)) :
-    EmitResult (List SStatement) := do
+    Except Error (List SStatement) := do
   let info ← requireFunction context functionName
   let surfaceArguments ← emitArgs context arguments
   let parameters := info.signature.params.toList
@@ -65,7 +65,7 @@ assigned to the binder, then one `lean_closure_set` per argument. -/
 def emitPartialApplication (context : Context)
     (decl : LetDecl .impure) (functionName : Name)
     (arguments : Array (Arg .impure)) :
-    EmitResult (List SStatement) := do
+    Except Error (List SStatement) := do
   let info ← requireFunction context functionName
   let surfaceArguments ← emitArgs context arguments
   let function ← functionGlobal info
@@ -91,7 +91,7 @@ def emitPartialApplication (context : Context)
 def emitClosureApplication (context : Context)
     (decl : LetDecl .impure) (functionId : FVarId)
     (arguments : Array (Arg .impure)) :
-    EmitResult (List SStatement) := do
+    Except Error (List SStatement) := do
   if arguments.isEmpty then
     throw .emptyClosureApplication
   let function ← context.local functionId
@@ -120,7 +120,7 @@ def emitClosureApplication (context : Context)
 /-- The Surface-C expression of an LCNF literal: an integer literal (cast to `size_t` for `usize`),
 `lean_unsigned_to_nat` or `lean_cstr_to_nat` for a natural number, and `lean_mk_string_unchecked` for a string. -/
 def emitLiteralValue (context : Context) :
-    LitValue → EmitResult SExpr
+    LitValue → Except Error SExpr
   | .uint8 value =>
       integerLiteral context value.toNat .none
   | .uint16 value =>
@@ -154,14 +154,14 @@ def emitLiteralValue (context : Context) :
 
 /-- The assignment of the literal `literal` (`emitLiteralValue`) to the binder of `decl`. -/
 def emitLiteral (context : Context) (decl : LetDecl .impure)
-    (literal : LitValue) : EmitResult (List SStatement) := do
+    (literal : LitValue) : Except Error (List SStatement) := do
   let resultType ← ofImpureType decl.type
   let value ← emitLiteralValue context literal
   return [.assign (.local (binderName decl.binderName) resultType) value]
 
 /-- Exhaustive direct construction for every impure let value. -/
 def emitLet (context : Context) (decl : LetDecl .impure) :
-    EmitResult (List SStatement) := do
+    Except Error (List SStatement) := do
   let targetType ← ofImpureType decl.type
   let target := Surface.Expr.local (binderName decl.binderName) targetType
   match decl.value with
@@ -305,7 +305,7 @@ def overwritesLaterParameter
 
 /-- The Surface-C local of a parameter: its binder name, typed by the translation of its impure type. -/
 def parameterExpression (parameter : Param .impure) :
-    EmitResult SExpr := do
+    Except Error SExpr := do
   return .local (binderName parameter.binderName)
     (← ofImpureType parameter.type)
 
@@ -383,7 +383,7 @@ theorem parameterExpression_name_ne_tailTemporary
 buffered through `_tmp_i` locals in a block when `overwritesLaterParameter` holds, then `goto _start`. The void
 parameter types are recognized by the UTF-8 bytes of their names (`Utf8.Expr.bytesIsVoid`). -/
 def emitTailCall (context : Context) (decl : LetDecl .impure) :
-    EmitResult (List SStatement) := do
+    Except Error (List SStatement) := do
   let .fap _ arguments := decl.value
     | throw (.missingFunction context.currentFunction)
   let parameters := context.currentParameters.toList
@@ -436,7 +436,7 @@ def emitTailCall (context : Context) (decl : LetDecl .impure) :
 /-- The increment of the reference count of an object local by `count`: `lean_inc` or `lean_inc_ref` when `count =
 1`, else `lean_inc_n` or `lean_inc_ref_n`, the unchecked `_ref` forms when `check` is false. -/
 def emitIncrement (context : Context) (fvarId : FVarId)
-    (count : Nat) (check : Bool) : EmitResult SStatement := do
+    (count : Nat) (check : Bool) : Except Error SStatement := do
   let value ← context.objectLocal fvarId
   if count = 1 then
     let operation := if check then "lean_inc" else "lean_inc_ref"
@@ -454,7 +454,7 @@ def emitIncrement (context : Context) (fvarId : FVarId)
 given, else `lean_dec` or (when `check` is false) `lean_dec_ref`; fails unless `count = 1`. -/
 def emitDecrement (context : Context) (fvarId : FVarId)
     (count : Nat) (check : Bool) (objects : Option Nat) :
-    EmitResult SStatement := do
+    Except Error SStatement := do
   if count != 1 then
     throw (.decrementCount count)
   let value ← context.local fvarId
@@ -474,7 +474,7 @@ def emitDecrement (context : Context) (fvarId : FVarId)
 `wordIndex` and `offset` of the object `objectId`. -/
 def emitScalarUpdate (context : Context) (objectId : FVarId)
     (wordIndex offset : Nat) (valueId : FVarId) (type : Lean.Expr) :
-    EmitResult SStatement := do
+    Except Error SStatement := do
   let object ← context.local objectId
   let value ← context.local valueId
   let some operation := scalarUpdateName? type
@@ -487,7 +487,7 @@ def emitScalarUpdate (context : Context) (objectId : FVarId)
 /-- The tag of the local `fvarId`: `lean_obj_tag(x)` if its impure type satisfies `isObjectType`, else the local
 itself; fails if the local is unknown. -/
 def emitTag (context : Context) (fvarId : FVarId) :
-    EmitResult SExpr := do
+    Except Error SExpr := do
   let value ← context.local fvarId
   let some type := context.localType fvarId
     | throw (.missingLocal fvarId)
@@ -511,7 +511,7 @@ def switchReplacesFinal
 mutual
 
   def declareVariables (context : Context)
-      (code : Code .impure) : EmitResult (List SStatement) := do
+      (code : Code .impure) : Except Error (List SStatement) := do
     match code with
     | .let decl next =>
         if isTailCall context code then
@@ -548,7 +548,7 @@ mutual
 
   def emitSwitchArms (context : Context) :
       Bool → List (Alt .impure) →
-        EmitResult (List (Option Nat × List SStatement))
+        Except Error (List (Option Nat × List SStatement))
     | _, [] =>
         return []
     | replaceFinal, [.ctorAlt info code] => do
@@ -583,7 +583,7 @@ mutual
       | omega
 
   def emitCaseAlternatives (context : Context) (tag : SExpr) :
-      List (Alt .impure) → EmitResult SStatement
+      List (Alt .impure) → Except Error SStatement
     | .ctorAlt info thenCode :: .ctorAlt _ elseCode :: [] => do
         let thenBranch ← emitCode context thenCode
         let elseBranch ← emitCode context elseCode
@@ -614,7 +614,7 @@ mutual
       | omega
 
   def emitCases (context : Context) :
-      Cases .impure → EmitResult SStatement
+      Cases .impure → Except Error SStatement
     | .mk _ _ discriminant ⟨alternatives⟩ => do
         let tag ← emitTag context discriminant
         emitCaseAlternatives context tag alternatives
@@ -627,7 +627,7 @@ mutual
       | omega
 
   def emitBasicBlock (context : Context)
-      (code : Code .impure) : EmitResult (List SStatement) := do
+      (code : Code .impure) : Except Error (List SStatement) := do
     match code with
     | .jp (k := next) .. =>
         emitBasicBlock context next
@@ -710,7 +710,7 @@ mutual
   decreasing_by all_goals decreasing_tactic
 
   def emitJoinPoints (context : Context)
-      (code : Code .impure) : EmitResult (List SStatement) := do
+      (code : Code .impure) : Except Error (List SStatement) := do
     match code with
     | .jp (.mk _ name _ _ bodyCode) next =>
         let body ← emitCode context bodyCode
@@ -739,7 +739,7 @@ mutual
   Direct typed surface-C construction for every impure code node.
   -/
   def emitCode (context : Context)
-      (code : Code .impure) : EmitResult SStatement := do
+      (code : Code .impure) : Except Error SStatement := do
     let declarations ← declareVariables context code
     let basicBlock ← emitBasicBlock context code
     let joinPoints ← emitJoinPoints context code
@@ -752,7 +752,7 @@ end
 
 /-- The Surface-C parameter of an impure parameter: the translation of its type, named by its binder name. -/
 def parameterToSurface (parameter : Param .impure) :
-    EmitResult Surface.Parameter := do
+    Except Error Surface.Parameter := do
   return {
     type := ← ofImpureType parameter.type
     name := some (binderName parameter.binderName)
@@ -764,7 +764,7 @@ holds. The void and erased types are recognized by the UTF-8 bytes of their name
 `Utf8.Expr.bytesIsErased`). -/
 def declarationParameters (context : Context)
     (info : FunctionInfo) :
-    EmitResult (List Surface.Parameter) := do
+    Except Error (List Surface.Parameter) := do
   let parameters :=
     info.signature.params.toList.filter fun parameter =>
       !Utf8.Expr.bytesIsVoid parameter.type &&

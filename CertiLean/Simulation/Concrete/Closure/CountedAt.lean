@@ -326,6 +326,15 @@ theorem countedCallsAt
             signature.callee.declaration.params.toList values (Source.Model.enter state) =
           some entryState :=
       (Source.bindParams_withCall (rt := Runtime.model primitives) R _ _ _).trans binding
+    obtain ⟨guardCalls, keeps, checked⟩ :
+        ∃ guardCalls, (counted = true → primitives.KeepsCountedAt guardCalls) ∧
+          (counted = true →
+            CertiLean.Runtime.setsGuarded guardCalls [] [] signature.callee.code = true) := by
+      cases counted
+      · exact ⟨true, fun allowed => absurd allowed Bool.false_ne_true,
+          fun allowed => absurd allowed Bool.false_ne_true⟩
+      · obtain ⟨guardCalls, keeps, checked⟩ := readies.guarded rfl
+        exact ⟨guardCalls, fun _ => keeps, fun _ => checked signature_eq⟩
     exact
       ⟨fun _ => rfl,
         CountedClightCallRunAboveTo.of_closureCountedRecursiveAt signature.callee
@@ -337,7 +346,8 @@ theorem countedCallsAt
               (readies.baseContext_eq signature_eq) closed
               (readies.callsRefineAt_of_callsAt primitiveRuns closed calls)
               (fun _ _ => readies.entriesAt_of_callsAt nonvoid primitiveRuns closed calls)
-              (codePointers signature_eq) (readies.ready signature_eq)
+              (codePointers signature_eq) (readies.ready signature_eq) (calls := guardCalls)
+              (fun allowed => (keeps allowed).closedCall closed) checked
               signature.callee.returnTypesReady)
           bound
           (SourceStateTyped.of_bindParams signature.callee.parameterTypes typed

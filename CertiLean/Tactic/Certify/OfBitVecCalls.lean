@@ -32,6 +32,7 @@ open CertiLean.CompCert.V318
 open CertiLean.EmitC
 open CertiLean.EndToEnd
 
+deriving instance ToExpr for ObjectHeaderIdentifiers
 deriving instance ToExpr for ProjectionHeaderClight.Identifiers
 deriving instance ToExpr for InitializationHeaderClight.Identifiers
 deriving instance ToExpr for CtorReleaseHeaderClight.Identifiers

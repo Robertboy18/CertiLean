@@ -17,9 +17,9 @@ entry label without depending on a body simulation, so it can serve a self-tail 
 fixes the function's variables, return type and string table, and `emittedLabelLayout`
 shows that the outer unpack prefix declares no selected label. From it come the resolved
 `_start` execution and the self-tail-call simulations
-`BasicBlockSimulation.selfTailCall`, `selfTailCallFromStoreResources` and
-`selfTailCallFromFilteredStoreResources`. `GeneratedFunctionStartPlacement` is the
-corresponding placement indexed by a body simulation.
+`BasicBlockSimulation.selfTailCall` and `selfTailCallFromFilteredStoreResources`.
+`GeneratedFunctionStartPlacement` is the corresponding placement indexed by a body
+simulation.
 
 For joins, `LoweredFunctionJoinPlacement` holds only emission, lowering and label-layout
 facts, so it exists before the join body is simulated.
@@ -113,27 +113,8 @@ def EmittedFunctionStartPlacement.rebaseContinuation
         lowered initialContinuation)
     (continuation : ClightSemantics.Continuation model) :
     EmittedFunctionStartPlacement directContext code clightContext
-      lowered continuation where
-  definition := placement.definition
-  stringTable := placement.stringTable
-  parameters := placement.parameters
-  parameterState := placement.parameterState
-  bodyInitialLoweringState := placement.bodyInitialLoweringState
-  bodyFinalLoweringState := placement.bodyFinalLoweringState
-  surfaceOuterBefore := placement.surfaceOuterBefore
-  body := placement.body
-  entryName := placement.entryName
-  entryLabel := placement.entryLabel
-  clightOuterBefore := placement.clightOuterBefore
-  bodyStatements := placement.bodyStatements
-  bodyEmission := placement.bodyEmission
-  definitionBody := placement.definitionBody
-  parametersLowering := placement.parametersLowering
-  entryIdentifier := placement.entryIdentifier
-  outerBeforeLowering := placement.outerBeforeLowering
-  bodyLowering := placement.bodyLowering
-  functionLowering := placement.functionLowering
-  outerLabelsAbsent := placement.outerLabelsAbsent
+      lowered continuation :=
+  { placement with }
 
 /--
 The checked Clight function publishes exactly the automatic variables
@@ -282,7 +263,7 @@ theorem EmittedFunctionStartPlacement.emittedLabelLayout
           hboxed, Bool.false_eq_true, ↓reduceIte] at emittedEmpty
         change
           (Except.ok ([] : List Surface.Statement) :
-              Direct.EmitResult (List Surface.Statement)) =
+              Except Direct.Error (List Surface.Statement)) =
             .ok placement.surfaceOuterBefore at emittedEmpty
         exact (Except.ok.inj emittedEmpty).symm
       have outerLowering := placement.outerBeforeLowering
@@ -475,81 +456,7 @@ def BasicBlockSimulation.selfTailCall
       resultRelated := bodyRefinement.resultRelated }
 
 /--
-Compose the self-tail-call branch from the individual scalar-store
-resources selected by the emitter, rather than requiring an already assembled
-execution of the complete parameter-update prefix.
--/
-noncomputable def BasicBlockSimulation.selfTailCallFromStoreResources
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {resultRelation :
-      ExecResult rt → ClightSemantics.State model → Prop}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {initialLoweringState finalLoweringState : ToClight.State}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {lowered : ToClight.LoweredFunction}
-    {continuation bodyContinuation :
-      ClightSemantics.Continuation model}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {initialMemory finalMemory : model.Memory}
-    {sourceJoins : JoinEnv}
-    {sourceState : rt.State}
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {rootCode : Code .impure}
-    {surfaceStatements : List Surface.Statement}
-    {clightTail : List Clight.Statement}
-    (emission :
-      SelfTailCallBasicBlockEmission directContext declaration next
-        surfaceStatements)
-    (sourceExecution :
-      SelfTailCallSourceExecution rt directContext declaration next
-        surfaceStatements emission sourceJoins sourceState)
-    (placement :
-      EmittedFunctionStartPlacement directContext rootCode clightContext
-        lowered continuation)
-    (hentryName :
-      placement.entryName = "_start")
-    (prefixResources :
-      TailCallPrefixExecutionResources model clightContext
-        targetLocals targetTemps
-        emission.tailCall.prefixStatements
-        emission.tailCall.prefixEmission
-        initialLoweringState finalLoweringState
-        initialMemory finalMemory)
-    (bodyContinuation_eq :
-      bodyContinuation =
-        ClightSemantics.Continuation.afterSourceSeq
-          (placement.toStartLabelPlacement).outerAfter
-          continuation.callContinuation)
-    (bodyRefinement :
-      SelfTailCallBodyRefinement resultRelation sourceExecution
-        functionEntry lowered.function bodyContinuation
-        targetLocals targetTemps finalMemory placement.bodyStatements) :
-    BasicBlockSimulation resultRelation directContext clightContext
-      initialLoweringState functionEntry lowered.function continuation
-      targetLocals targetTemps initialMemory
-      sourceJoins sourceState (.let declaration next)
-      (.returned sourceExecution.result
-        (rt.write sourceExecution.callState declaration.fvarId
-          sourceExecution.result))
-      clightTail := by
-  let prefixExecution :=
-    prefixResources.toPrefix functionEntry lowered.function continuation
-      (Clight.Statement.goto placement.entryLabel :: clightTail)
-      (Clight.Statement.sourceSeq_cons_ne_skip_of_head
-        (Clight.Statement.goto placement.entryLabel) clightTail
-        (by
-          intro hequality
-          cases hequality))
-  exact
-    BasicBlockSimulation.selfTailCall emission sourceExecution placement
-      hentryName prefixExecution bodyContinuation_eq bodyRefinement
-
-/--
-Compose the self-tail-call branch from generalized resources
+Compose the self-tail-call branch from the generated-statement resources
 indexed by the exact `filterMapM` passes performed by `Direct.emitTailCall`.
 -/
 noncomputable def
@@ -1248,44 +1155,32 @@ def EmittedFunctionDeclaredJoinCorePlacement.toLoweredFunctionJoinPlacement
       Clight.StatementList.LabelAbsent core.label
         core.clightCodeBefore) :
     LoweredFunctionJoinPlacement (model := model) directContext
-      clightContext target lowered core.label where
-  definition := emitted.definition
-  stringTable := emitted.stringTable
-  parameters := emitted.parameters
-  parameterState := emitted.parameterState
-  bodyInitialLoweringState := core.bodyInitialLoweringState
-  bodyFinalLoweringState := core.bodyFinalLoweringState
-  codeInitialState := emitted.bodyInitialLoweringState
-  codeFinalState := core.codeFinalState
-  codeStatement := emitted.body
-  body := core.joinBody
-  labelBodyStatements := core.labelBodyStatements
-  surfaceOuterBefore := emitted.surfaceOuterBefore
-  surfaceCodeBefore := core.surfaceCodeBefore
-  surfaceCodeAfter := core.surfaceCodeAfter
-  entryName := emitted.entryName
-  entryLabel := emitted.entryLabel
-  clightOuterBefore := emitted.clightOuterBefore
-  clightCodeBefore := core.clightCodeBefore
-  clightCodeAfter := core.clightCodeAfter
-  surfacePlacement := core.surfacePlacement.placement
-  definitionBody := emitted.definitionBody
-  parametersLowering := emitted.parametersLowering
-  entryIdentifier := emitted.entryIdentifier
-  targetIdentifier := core.targetIdentifier
-  outerBeforeLowering := emitted.outerBeforeLowering
-  codeBeforeLowering := core.codeBeforeLowering
-  bodyLowering := core.bodyLowering
-  codeAfterLowering := core.codeAfterLowering
-  functionLowering := emitted.functionLowering
-  entryLabel_ne :=
-    core.entryLabel_ne sourceIdentifiersInjective entryName_eq
-  outerLabelsAbsent :=
-    LabelReadiness.Clight.StatementList.LabelAbsent.findLabel
-      outerLabelsAbsent
-  codeLabelsAbsent :=
-    LabelReadiness.Clight.StatementList.LabelAbsent.findLabel
-      codeLabelsAbsent
+      clightContext target lowered core.label :=
+  { emitted with
+    bodyInitialLoweringState := core.bodyInitialLoweringState
+    bodyFinalLoweringState := core.bodyFinalLoweringState
+    codeInitialState := emitted.bodyInitialLoweringState
+    codeFinalState := core.codeFinalState
+    codeStatement := emitted.body
+    body := core.joinBody
+    labelBodyStatements := core.labelBodyStatements
+    surfaceCodeBefore := core.surfaceCodeBefore
+    surfaceCodeAfter := core.surfaceCodeAfter
+    clightCodeBefore := core.clightCodeBefore
+    clightCodeAfter := core.clightCodeAfter
+    surfacePlacement := core.surfacePlacement.placement
+    targetIdentifier := core.targetIdentifier
+    codeBeforeLowering := core.codeBeforeLowering
+    bodyLowering := core.bodyLowering
+    codeAfterLowering := core.codeAfterLowering
+    entryLabel_ne :=
+      core.entryLabel_ne sourceIdentifiersInjective entryName_eq
+    outerLabelsAbsent :=
+      LabelReadiness.Clight.StatementList.LabelAbsent.findLabel
+        outerLabelsAbsent
+    codeLabelsAbsent :=
+      LabelReadiness.Clight.StatementList.LabelAbsent.findLabel
+        codeLabelsAbsent }
 
 /--
 Build the static selected-join placement from function
@@ -1473,39 +1368,13 @@ def GeneratedFunctionJoinPlacement.toStatic
     (placement :
       GeneratedFunctionJoinPlacement generated label) :
     LoweredFunctionJoinPlacement (model := model) directContext
-      clightContext target lowered label where
-  definition := placement.definition
-  stringTable := placement.stringTable
-  parameters := placement.parameters
-  parameterState := placement.parameterState
-  bodyInitialLoweringState := generated.bodyInitialLoweringState
-  bodyFinalLoweringState := generated.bodyFinalLoweringState
-  codeInitialState := placement.codeInitialState
-  codeFinalState := placement.codeFinalState
-  codeStatement := placement.codeStatement
-  body := generated.body
-  labelBodyStatements := generated.labelBodyStatements
-  surfaceOuterBefore := placement.surfaceOuterBefore
-  surfaceCodeBefore := placement.surfaceCodeBefore
-  surfaceCodeAfter := placement.surfaceCodeAfter
-  entryName := placement.entryName
-  entryLabel := placement.entryLabel
-  clightOuterBefore := placement.clightOuterBefore
-  clightCodeBefore := placement.clightCodeBefore
-  clightCodeAfter := placement.clightCodeAfter
-  surfacePlacement := placement.surfacePlacement
-  definitionBody := placement.definitionBody
-  parametersLowering := placement.parametersLowering
-  entryIdentifier := placement.entryIdentifier
-  targetIdentifier := placement.targetIdentifier
-  outerBeforeLowering := placement.outerBeforeLowering
-  codeBeforeLowering := placement.codeBeforeLowering
-  bodyLowering := generated.bodyLowering
-  codeAfterLowering := placement.codeAfterLowering
-  functionLowering := placement.functionLowering
-  entryLabel_ne := placement.entryLabel_ne
-  outerLabelsAbsent := placement.outerLabelsAbsent
-  codeLabelsAbsent := placement.codeLabelsAbsent
+      clightContext target lowered label :=
+  { placement with
+    bodyInitialLoweringState := generated.bodyInitialLoweringState
+    bodyFinalLoweringState := generated.bodyFinalLoweringState
+    body := generated.body
+    labelBodyStatements := generated.labelBodyStatements
+    bodyLowering := generated.bodyLowering }
 
 /--
 The selected static generated-function placement additionally retains the

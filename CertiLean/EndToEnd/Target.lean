@@ -45,17 +45,4 @@ abbrev objectPointer : Clight.CType :=
   .pointer (.struct (LP64ClightContext.sourceIdentifier "lean_object")
     Clight.noAttr) Clight.noAttr
 
-/-- The checked lowering binding of a `uint32_t` parameter with the C name `v_x_1_`: the
-parameter of the generated function of `WrapOf.wrap`. -/
-def uint32ParameterBinding : ToClight.LocalBinding where
-  sourceName := "v_x_1_"
-  identifier := LP64ClightContext.sourceIdentifier "v_x_1_"
-  type := ScalarClight.uint32Type
-  kind := .variable
-
-/-- `.uint32` lowers to the type of `uint32ParameterBinding` in the LP64 context. -/
-theorem uint32ParameterBinding_typeTranslation :
-    ToClight.ofType LP64ClightContext.context .uint32 = .ok uint32ParameterBinding.type := by
-  kernel_rfl
-
 end CertiLean.EndToEnd

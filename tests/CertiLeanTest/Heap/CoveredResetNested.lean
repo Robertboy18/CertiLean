@@ -15,8 +15,10 @@ import Std.Http.Protocol.H1.Reader
 The covered route knows the constructor layouts of the parameters (`layoutsOf` of
 `CoveredJoinsEntryRefines`) and the field layouts of the parameters that a field claim gives
 (`fieldLayoutsOf`): it takes a reset block of a parameter or of a local read from a field of known
-layouts, but no reset block inside the reset block of another local. Lean 4.35 compiles the three
-copies below to reset blocks of fields:
+layouts, and a reset block of a masked local of known layouts inside the reset block of another
+local (`checkResetHolder`, and `checkResetHolderWith` at `scalar = true` when the inner block also
+reads scalar fields). Lean 4.35 compiles the
+three copies below to reset blocks of fields:
 * `withHours` (a copy of `Std.Time.PlainDateTime.withHours`, `{ dt with time := { dt.time with
   hour } }`) declares a reset block of `dt` whose body reads the fields of `dt.time`, a masked
   local of the block, and declares a reset block of it. The reuse body of that inner block is the
@@ -29,12 +31,19 @@ copies below to reset blocks of fields:
 
 Each `verdict` example below is one kernel evaluation (`decide +kernel`) of `checkCoveredJoins`
 on the recorded impure body, as in `CertiLeanTest.Heap.CoveredJoinsCheck`, with the layouts of
-the inductive of the parameter: no body passes it (shown with budget 8). certify rejects
-`withHours` and `builderHeaders` (the pins below). It certifies `getError`: its route checks the
-body with the field layouts of the parameter (`checkCoveredJoinsOn`), the layouts of the
-constructors of the state at the position of the state, so the reset block of the state is one of
-a local with known layouts. Its theorem `getError.certified.refines` states
-`CoveredJoinsEntryRefines` at the field layouts `getError.certified.fieldLayouts` (the last check).
+the inductive of the parameter and no field layouts: no body passes it (shown with budget 8).
+certify certifies all three: their routes check the body with the field layouts of the parameter.
+For `getError` these are the layouts of the constructors of the state at the position of the
+state, so the reset block of the state is one of a local with known layouts. For `withHours` they
+are the layouts of `Std.Time.PlainTime` at the position of `dt.time`, so the inner reset block is
+one of a held local with known layouts (`checkCoveredJoinsOn`). For `builderHeaders` they are the
+layouts of the constructor that the inner reset block reuses at the position of `builder.line`; its
+inner block also reads scalar fields of the held local, which the scalar join check takes
+(`checkScalarJoinsOn`, whose reset prefix checks the inner block with `checkResetHolderWith` at
+`scalar = true`). Their theorems `getError.certified.refines` and `withHours.certified.refines` state
+`CoveredJoinsEntryRefines`, and `builderHeaders.certified.refines` states
+`CoveredScalarJoinsEntryRefines`, at their field layouts `getError.certified.fieldLayouts`,
+`withHours.certified.fieldLayouts` and `builderHeaders.certified.fieldLayouts` (the last checks).
 -/
 
 open Lean Lean.Compiler.LCNF
@@ -81,23 +90,11 @@ example : verdict (recording_of% builderHeaders) [some pairLayouts, none] 8 = fa
 example : verdict (recording_of% getError) [none, some readerLayouts] 8 = false := by
   decide +kernel
 
-/--
-error: certilean: S (selection): callee: the validator route takes the bodies of the fragment
-casesLine after increments, field projections, UInt32 unboxes, partial applications and
-constructors: join point resetjp.5 is not a let, a cases block on a byte or a return
-  line: join point resetjp.5 is not a let, a cases block, an inc, a dec, a scalar set, a return or
-unreachable
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all, whitespace := lax) in
 certilean withHours
 
-/--
-error: certilean: S (selection): callee: the validator route takes the bodies of the fragment
-casesLine after increments, field projections, UInt32 unboxes, partial applications and
-constructors: join point resetjp.5 is not a let, a cases block on a byte or a return
-  line: join point resetjp.5 is not a let, a cases block, an inc, a dec, a scalar set, a return or
-unreachable
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all, whitespace := lax) in
 certilean builderHeaders
 
@@ -113,5 +110,15 @@ run_meta do
     throwError "getError.certified.refines is not stated in CoveredJoinsEntryRefines"
   unless ← states ``getError.certified.refines ``getError.certified.fieldLayouts do
     throwError "getError.certified.refines is not stated at getError.certified.fieldLayouts"
+  unless ← states ``withHours.certified.refines
+      ``CertiLean.CompCert.V318.Concrete.Runtime.CoveredJoinsEntryRefines do
+    throwError "withHours.certified.refines is not stated in CoveredJoinsEntryRefines"
+  unless ← states ``withHours.certified.refines ``withHours.certified.fieldLayouts do
+    throwError "withHours.certified.refines is not stated at withHours.certified.fieldLayouts"
+  unless ← states ``builderHeaders.certified.refines
+      ``CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefines do
+    throwError "builderHeaders.certified.refines is not stated in CoveredScalarJoinsEntryRefines"
+  unless ← states ``builderHeaders.certified.refines ``builderHeaders.certified.fieldLayouts do
+    throwError "builderHeaders.certified.refines is not stated at builderHeaders.certified.fieldLayouts"
 
 end CertiLeanTest.Heap.CoveredResetNested

@@ -65,6 +65,8 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation.
     (constructors : ∀ address object, source.heap address = some object →
       ∃ objectFields usizeFields scalarBytes,
         object.payload = .constructor objectFields usizeFields scalarBytes)
+    (counted : ∀ address object, source.heap address = some object →
+      object.header.references ≠ .uncounted)
     (allocated : FieldsAllocated source)
     (fits : ∀ block : Block, block.toNat < memory.nextBlock.toNat →
       encoding.address block < 2 ^ 48) :
@@ -81,7 +83,8 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation.
       scalarBytes.length
     exact Memory.State.rangePermission_of_freeable
       (memory.rangePermission_of_subrange .current _ (-8) _ 0 8 .freeable
-        (header.storage.freeable_of_countWritable (counts address object lookup).2.2)
+        (header.storage.freeable_of_countWritable
+          ((counts address object lookup).2.2 (counted address object lookup)))
         (by omega) (by decide) (by omega) (by decide)) .writable
   size := by
     rintro _ size ⟨address, object, lookup, rfl⟩ _ read
@@ -95,7 +98,8 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation.
     obtain ⟨_, _, _, fieldsFit, scalarsFit, _⟩ := valid
     have small := constructorBlockBytes_toNat_lt (usizeFields := usizeFields.length)
       (scalarBytes := scalarBytes.length) fieldsFit scalarsFit
-    rw [header.storage.sizeWord_of_countWritable (counts address object lookup).2.2] at read
+    rw [header.storage.sizeWord_of_countWritable
+      ((counts address object lookup).2.2 (counted address object lookup))] at read
     injection read with read
     injection read with read
     subst read
@@ -176,11 +180,13 @@ theorem linkReady (boundary : HeapBoundary ids reserved shapes headroom allocati
     (constructors : ∀ address object, source.heap address = some object →
       ∃ objectFields usizeFields scalarBytes,
         object.payload = .constructor objectFields usizeFields scalarBytes)
+    (counted : ∀ address object, source.heap address = some object →
+      object.header.references ≠ .uncounted)
     (allocated : FieldsAllocated source)
     (fits : ∀ block : Block, block.toNat < memory.nextBlock.toNat →
       encoding.address block < 2 ^ 48) :
     LinkReady encoding (HeapBlocks allocation source) memory :=
-  boundary.relation.linkReady boundary.counts constructors allocated fits
+  boundary.relation.linkReady boundary.counts constructors counted allocated fits
 
 /--
 `ColdRelease.linked` at a `HeapBoundary`: every `ColdRelease` run on the block of a source object
@@ -193,6 +199,8 @@ theorem coldRelease_linked
     (constructors : ∀ address object, source.heap address = some object →
       ∃ objectFields usizeFields scalarBytes,
         object.payload = .constructor objectFields usizeFields scalarBytes)
+    (counted : ∀ address object, source.heap address = some object →
+      object.header.references ≠ .uncounted)
     (allocated : FieldsAllocated source)
     (fits : ∀ block : Block, block.toNat < memory.nextBlock.toNat →
       encoding.address block < 2 ^ 48)
@@ -203,7 +211,7 @@ theorem coldRelease_linked
       LinkAgree linked modelFinal final ∧ (∀ freedBlock ∈ linked, HeaderFreed final freedBlock) ∧
       final.nextBlock = memory.nextBlock ∧
       ∀ other, ¬ HeapBlocks allocation source other → memory.AgreesAt final other :=
-  ColdRelease.linked (boundary.linkReady constructors allocated fits)
+  ColdRelease.linked (boundary.linkReady constructors counted allocated fits)
     ⟨address, object, lookup, rfl⟩ run
 
 end HeapBoundary

@@ -305,7 +305,7 @@ theorem nextFieldAssignment
     (field : sourceArguments[initialized]? = some sourceArgument) :
     ∃ assignedMemory,
       Memory.assign composites
-        (ProjectionHeaderClight.objectPointerType ids)
+        ids.objectPointerType
         memory baseAllocation.targetNext
         (Layout.constructorObjectFieldOffset initialized)
         .full targetArgument assignedMemory := by
@@ -324,7 +324,7 @@ theorem nextFieldAssignment
   refine ⟨assignedMemory, ?_⟩
   unfold Memory.assign
   simp only [Memory.assignLocation, Memory.State.storePointer_eq,
-    ProjectionHeaderClight.objectPointerType, accessMode]
+    ObjectHeaderIdentifiers.objectPointerType, accessMode]
   rw [constructorObjectFieldOffset_intOfNat initialized initializedFit]
   exact assignment
 
@@ -355,7 +355,7 @@ theorem advance
       allocation.ValueRelation sourceArgument targetArgument)
     (assignment :
       Memory.assign composites
-        (ProjectionHeaderClight.objectPointerType ids)
+        ids.objectPointerType
         memory baseAllocation.targetNext
         (Layout.constructorObjectFieldOffset initialized)
         .full targetArgument assignedMemory) :

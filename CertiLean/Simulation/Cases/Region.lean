@@ -626,7 +626,7 @@ theorem selectedCaseBodyWithLowering
       intro entry member
       apply region.joinFinalStringEntryMember entry
       apply
-        (ToClight.lowerStatements_preservesStringRegistry
+        (ToClight.lowerStatements_preservesRelation (relation := ToClight.StringRegistryExtension)
           clightContext region.joinLowering.surfaceStatements
           region.joinInitialState region.joinLowering.clightStatements
           region.joinLowering.finalState

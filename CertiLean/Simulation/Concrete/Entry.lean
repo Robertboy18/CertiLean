@@ -451,6 +451,75 @@ theorem leadingLetLocal
     ⟨LetLocal.ofGenerated generatedLocal resolverReady⟩
 
 /--
+Advance the complete recursive relation of `let x := v; next` to one of `next` through any
+emitted prefix of the `let`, at every program, runtime, prefix and entry: from the emission
+`prefixEmission` of the `let` as `surfacePrefix`, its lowering `prefixLowering` from the entry
+lowering state `initialState` to `finalState`, which keeps every local lookup and variable of
+`initialState`, and the recursive invariant `invariant` of `next` at `finalState`, the relation
+holds at `next` with the same target state as `invariant`.
+-/
+theorem afterLetPrefix
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {function : Clight.Function}
+    {initialState finalState : ToClight.State}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {targetTemps finalTemps :
+      ClightSemantics.TempEnvironment (clightModel program runtime)}
+    {allocation finalAllocation : BlockAllocation}
+    {targetMemory finalMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceState finalSource : Runtime.State}
+    {declaration : LetDecl .impure}
+    {next : Code .impure}
+    {root : Option LexicalRoot}
+    {surfacePrefix : List Surface.Statement}
+    {clightPrefix : List Clight.Statement}
+    (entry :
+      AllocationEntryRelation program runtime projectionIds directContext
+        function initialState targetLocals targetTemps allocation targetMemory
+        sourceJoins sourceState (.let declaration next) root)
+    (notTail :
+      Direct.isTailCall directContext (.let declaration next) = false)
+    (prefixEmission :
+      Direct.emitLet directContext declaration = .ok surfacePrefix)
+    (prefixLowering :
+      (ToClight.lowerStatements LP64ClightContext.context surfacePrefix).run
+          initialState =
+        .ok (clightPrefix, finalState))
+    (preservesLocal :
+      ∀ {name binding},
+        ToClight.findLocal? name initialState.locals = some binding →
+          ToClight.findLocal? name finalState.locals = some binding)
+    (preservesVariable :
+      ∀ {item}, item ∈ initialState.variables → item ∈ finalState.variables)
+    (invariant :
+      AllocationEntryInvariant program runtime projectionIds directContext
+        function finalState targetLocals finalTemps finalAllocation finalMemory
+        sourceJoins finalSource next root) :
+    AllocationEntryRelation program runtime projectionIds directContext
+      function finalState targetLocals finalTemps finalAllocation finalMemory
+      sourceJoins finalSource next root := by
+  obtain
+      ⟨emitted, childSurface, readyEmission, childEmission, parentEmission⟩ :=
+    entry.emissionReady.ordinaryLet notTail
+  obtain rfl : emitted = surfacePrefix :=
+    Except.ok.inj (readyEmission.symm.trans prefixEmission)
+  exact {
+    invariant
+    checkedLowering :=
+      entry.checkedLowering.afterPrefix parentEmission childEmission
+        prefixLowering
+    declaredLocals :=
+      DeclaredLocals.rebaseLoweringState preservesLocal preservesVariable
+        (DeclaredLocals.letNext entry.declaredLocals
+          (by simp only [notTail, Bool.false_eq_true, not_false_eq_true]))
+  }
+
+/--
 Advance the complete recursive relation through the exact small-natural let
 prefix.
 
@@ -508,43 +577,14 @@ theorem afterNaturalLet
       execution.targetExecution.laterAllocation
       execution.targetExecution.finalMemory sourceJoins
       (sourceState.write declaration.fvarId (.tagged value)) next root := by
-  obtain
-      ⟨surfacePrefix, childSurface, prefixEmission, childEmission,
-        parentEmission⟩ :=
-    entry.emissionReady.ordinaryLet notTail
-  have prefixShape :
-      surfacePrefix =
-        [scalarLiteralSurfaceStatement destination
-          (naturalUnsignedSurfaceValue
-            execution.lowering.surfaceArgument)] :=
-    Except.ok.inj
-      (prefixEmission.symm.trans execution.lowering.prefixEmission)
-  subst surfacePrefix
-  have notTailProp :
-      ¬Direct.isTailCall directContext (.let declaration next) := by
-    simp only [notTail, Bool.false_eq_true, not_false_eq_true]
-  let preservesLocal :
-      ∀ {name binding},
-        ToClight.findLocal? name loweringState.locals = some binding →
-          ToClight.findLocal? name fresh.finalState.locals = some binding :=
-    fun {name binding} lookup => by
-      simpa [ToClight.FreshTemporaryCertificate.finalState] using lookup
-  let preservesVariable :
-      ∀ {item},
-        item ∈ loweringState.variables →
-          item ∈ fresh.finalState.variables :=
-    fun {item} member => by
-      simpa [ToClight.FreshTemporaryCertificate.finalState] using member
-  exact {
-    invariant := entry.invariant.afterNaturalLet execution
-    checkedLowering :=
-      entry.checkedLowering.afterPrefix parentEmission childEmission
-        execution.lowering.prefixLowering
-    declaredLocals :=
-      DeclaredLocals.rebaseLoweringState preservesLocal
-        preservesVariable
-        (DeclaredLocals.letNext entry.declaredLocals notTailProp)
-  }
+  exact
+    entry.afterLetPrefix notTail execution.lowering.prefixEmission
+      execution.lowering.prefixLowering
+      (fun lookup => by
+        simpa [ToClight.FreshTemporaryCertificate.finalState] using lookup)
+      (fun member => by
+        simpa [ToClight.FreshTemporaryCertificate.finalState] using member)
+      (entry.invariant.afterNaturalLet execution)
 
 end AllocationEntryRelation
 
@@ -758,6 +798,72 @@ theorem stringMemberAfterLetPrefixInFunctionTable
       prefixLabelsEmpty member
 
 /--
+Advance a located entry of `let x := v; next` to a located entry of `next` through any emitted
+prefix of the `let` that declares no labels, at every program, runtime, prefix and entry: from
+the emission `prefixEmission` of the `let` as `surfacePrefix`, its lowering `prefixLowering`
+from the entry lowering state to `finalState` and the recursive relation `entry` of `next` at
+`finalState`, the located relation holds at `next` in the same function, continuation and Clight
+tail.
+-/
+theorem afterLetPrefix
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {function : Clight.Function}
+    {functionStringTable : ToClight.StringTable}
+    {functionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {initialState finalState : ToClight.State}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {targetTemps finalTemps :
+      ClightSemantics.TempEnvironment (clightModel program runtime)}
+    {allocation finalAllocation : BlockAllocation}
+    {targetMemory finalMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceState finalSource : Runtime.State}
+    {declaration : LetDecl .impure}
+    {next : Code .impure}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
+    {surfacePrefix : List Surface.Statement}
+    {clightPrefix : List Clight.Statement}
+    (located :
+      LocatedEntryRelation program runtime projectionIds directContext function
+        functionStringTable functionContinuation initialState targetLocals targetTemps
+        allocation targetMemory sourceJoins sourceState (.let declaration next) clightTail
+        root)
+    (notTail :
+      Direct.isTailCall directContext (.let declaration next) = false)
+    (prefixEmission :
+      Direct.emitLet directContext declaration = .ok surfacePrefix)
+    (prefixLowering :
+      (ToClight.lowerStatements LP64ClightContext.context surfacePrefix).run
+          initialState =
+        .ok (clightPrefix, finalState))
+    (labelsEmpty : Clight.StatementList.declaredLabels clightPrefix = [])
+    (entry :
+      AllocationEntryRelation program runtime projectionIds directContext
+        function finalState targetLocals finalTemps finalAllocation finalMemory
+        sourceJoins finalSource next root) :
+    LocatedEntryRelation program runtime projectionIds directContext function
+      functionStringTable functionContinuation finalState targetLocals finalTemps
+      finalAllocation finalMemory sourceJoins finalSource next clightTail root := by
+  obtain
+      ⟨emitted, childSurface, readyEmission, childEmission, parentEmission⟩ :=
+    located.entry.emissionReady.ordinaryLet notTail
+  obtain rfl : emitted = surfacePrefix :=
+    Except.ok.inj (readyEmission.symm.trans prefixEmission)
+  rcases located.codeRegion with ⟨⟨regionContinuation, region⟩⟩
+  rcases
+      region.afterPrefix parentEmission childEmission
+        (by simpa only [Direct.emitJoinPoints] using region.joinLowering.emission)
+        prefixLowering labelsEmpty with
+    ⟨childRegion⟩
+  exact { entry, codeRegion := ⟨⟨regionContinuation, childRegion⟩⟩ }
+
+/--
 Advance a located entry through the exact generated small-natural call and
 assignment statement.
 
@@ -820,41 +926,13 @@ theorem afterNaturalLet
       execution.targetExecution.finalMemory sourceJoins
       (sourceState.write declaration.fvarId (.tagged value)) next
       clightTail root := by
-  obtain
-      ⟨surfacePrefix, childSurface, prefixEmission, childEmission,
-        parentEmission⟩ :=
-    located.entry.emissionReady.ordinaryLet notTail
-  have prefixShape :
-      surfacePrefix =
-        [scalarLiteralSurfaceStatement destination
-          (naturalUnsignedSurfaceValue
-            execution.lowering.surfaceArgument)] :=
-    Except.ok.inj
-      (prefixEmission.symm.trans execution.lowering.prefixEmission)
-  subst surfacePrefix
-  rcases located.codeRegion with ⟨⟨regionContinuation, region⟩⟩
-  have childJoinEmission :
-      Direct.emitJoinPoints directContext next =
-        .ok region.joinLowering.surfaceStatements := by
-    simpa only [Direct.emitJoinPoints] using region.joinLowering.emission
-  have prefixLabelsEmpty :
-      Clight.StatementList.declaredLabels
-        [literalCallClightStatement destination
-          (Clight1.LiteralCallLowering.unsignedFunctionExpression header)
-          [_root_.CertiLean.EmitC.LiteralLowering.emittedIntegerLiteralClightExpr
-              LP64ClightContext.context value .unsigned]
-          fresh] = [] := by
-    simp [Clight.StatementList.declaredLabels,
-      Clight.Statement.declaredLabels,
-      literalCallClightStatement]
-  rcases
-      region.afterPrefix parentEmission childEmission childJoinEmission
-        execution.lowering.prefixLowering prefixLabelsEmpty with
-    ⟨childRegion⟩
-  exact {
-    entry := located.entry.afterNaturalLet notTail execution
-    codeRegion := ⟨⟨regionContinuation, childRegion⟩⟩
-  }
+  exact
+    located.afterLetPrefix notTail execution.lowering.prefixEmission
+      execution.lowering.prefixLowering
+      (by
+        simp [Clight.StatementList.declaredLabels,
+          Clight.Statement.declaredLabels, literalCallClightStatement])
+      (located.entry.afterNaturalLet notTail execution)
 
 end LocatedEntryRelation
 

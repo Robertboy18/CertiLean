@@ -23,8 +23,9 @@ decides such a body on the contract route at once reads
 every base runtime with the adapted `lean_is_scalar` and every table of once cells.
 
 `startDays` (`s.start.tdiv 86400`, the shape of `Duration.toDays`) and `stopBig`
-(`s.stop * 10 ^ 20`) are certified so; `startMod` (`s.start % 86400`, `Int.emod`) is not: `Int.emod`
-is not a kind of `IntArithClight.Kind`, so its call stays a hole.
+(`s.stop * 10 ^ 20`) are certified so. `startMod` (`s.start % 86400`, `Int.emod`) calls a
+remainder, which these routes take only with drops: the contract module route takes it with count
+steps and drops at both tables, `EndToEnd.HeaderCountedDropsIntArithTablesModuleCallRefines`.
 
 A body that compares a field with a closed term calls a comparison of the contract registry
 instead: `f.certified.body_ready` is certified under `BodyProfile.headerContract`, and
@@ -109,11 +110,19 @@ certilean OnceField.startDays
 #guard_msgs (drop warning, all) in
 certilean OnceField.stopBig
 
-/--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of OnceField.startMod (witness value (read (hole)), without node checks): let _x.6 := Int.emod _uniq.4 _uniq.5; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean OnceField.startMod
+
+open Lean in
+-- The claim of `startMod` is the one of both tables with drops and the `Int` arithmetic at the
+-- inline-closure header.
+#guard_msgs in
+run_meta do
+  let info ← getConstInfo `OnceField.startMod.certified.refines
+  unless info.type.getForallBody.getAppFn.constName? ==
+      some ``CertiLean.EndToEnd.HeaderCountedDropsIntArithTablesModuleCallRefines do
+    throwError "unexpected claim of startMod: {info.type}"
 
 open Lean in
 -- The claims of `startDays` and `stopBig` are `EndToEnd.HeaderIntArithOnceCallRefines` at every

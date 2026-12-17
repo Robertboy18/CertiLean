@@ -16,8 +16,6 @@ assignments need, for every program:
 
 * `filterMapM_ok_mem`: the outputs of a successful `filterMapM` in `Except` are exactly the
   retained outputs of its inputs;
-* `ConstructorCorrespondence.emitTailDeclaration_some`: an emitted declaration is the
-  declaration of `_tmp_<index>` at the parameter's type, initialized to the argument;
 * `ToClight.declarationType_expression_type`: an expression-initialized declaration has the
   Clight type of its declared type;
 * `ToClight.lower_declaration_expression_locals`: lowering such a declaration needs its name
@@ -89,38 +87,6 @@ theorem filterMapM_ok_mem {ε α β : Type} {emit : α → Except ε (Option β)
                       injection same with same
                       exact Or.inl same.symm
                     · exact Or.inr ⟨other, member, emittedOther⟩
-
-namespace ConstructorCorrespondence
-
-/--
-An emitted declaration of a buffered self tail call is the declaration of `_tmp_<index>` at the
-translated parameter type, initialized to the emitted argument, for a changed parameter.
--/
-theorem emitTailDeclaration_some {entry : IndexedTailCallTriple} {statement : Surface.Statement}
-    (emitted : emitTailDeclaration entry = .ok (some statement)) :
-    Direct.parameterEqualsArgument entry.1.1.1 entry.1.1.2 = false ∧
-      ∃ surfaceType, Direct.ofImpureType entry.1.1.1.type = .ok surfaceType ∧
-        statement =
-          .declare .automatic surfaceType ("_tmp_" ++ toString entry.2)
-            (some (.expression entry.1.2)) := by
-  obtain ⟨⟨⟨parameter, argument⟩, surfaceArgument⟩, index⟩ := entry
-  cases hsame : Direct.parameterEqualsArgument parameter argument with
-  | true =>
-      rw [emitTailDeclaration_same hsame] at emitted
-      cases emitted
-  | false =>
-      cases htype : Direct.ofImpureType parameter.type with
-      | error error =>
-          simp only [emitTailDeclaration, hsame, Bool.false_eq_true, ↓reduceIte, htype,
-            Bind.bind, Except.bind] at emitted
-          cases emitted
-      | ok surfaceType =>
-          rw [emitTailDeclaration_changed hsame htype] at emitted
-          injection emitted with same
-          injection same with same
-          exact ⟨rfl, surfaceType, rfl, same.symm⟩
-
-end ConstructorCorrespondence
 
 end CertiLean.EmitC
 

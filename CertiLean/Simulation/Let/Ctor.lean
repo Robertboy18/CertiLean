@@ -35,7 +35,7 @@ open CertiLean.EmitC.ObjectSetFunctionNames
 /-- Invert one successful cell of a `List.mapM`. -/
 theorem directMapMCons_eq_ok
     {α β : Type}
-    (emit : α → Direct.EmitResult β)
+    (emit : α → Except Direct.Error β)
     (head : α)
     (tail : List α)
     (results : List β)

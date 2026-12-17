@@ -465,16 +465,9 @@ theorem lower_declareVariables_member_resolves_generated
             type := clightType
             kind := .variable
           } := by
-  obtain ⟨actualDeclarations, hactual, hstatements⟩ :=
-    ConstructorCorrespondence.declareVariables_text
-      hemission
-  rw [hproduction] at hactual
-  injection hactual with declarations_eq
-  subst actualDeclarations
-  subst surfaceDeclarations
-  exact
-    ToClight.lower_codeDeclarations_member_resolves_generated
-      hlowering member
+  obtain ⟨_, hactual, rfl⟩ := ConstructorCorrespondence.declareVariables_text hemission
+  cases hproduction.symm.trans hactual
+  exact ToClight.lower_codeDeclarations_member_resolves_generated hlowering member
 
 /--
 Membership in the exact declaration list collected from impure
@@ -511,15 +504,9 @@ theorem lower_declareVariables_member_variable
     (htype :
       ToClight.ofType context surfaceType = .ok clightType) :
     (identifier, clightType) ∈ finalState.variables := by
-  obtain ⟨actualDeclarations, hactual, hstatements⟩ :=
-    ConstructorCorrespondence.declareVariables_text
-      hemission
-  rw [hproduction] at hactual
-  injection hactual with declarations_eq
-  subst actualDeclarations
-  subst surfaceDeclarations
-  exact ToClight.lower_codeDeclarations_member_variable
-    hlowering member hidentifier htype
+  obtain ⟨_, hactual, rfl⟩ := ConstructorCorrespondence.declareVariables_text hemission
+  cases hproduction.symm.trans hactual
+  exact ToClight.lower_codeDeclarations_member_variable hlowering member hidentifier htype
 
 /--
 Lower one complete `emitCode` result from its declaration,

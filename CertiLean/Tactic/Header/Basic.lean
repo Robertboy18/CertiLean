@@ -63,11 +63,10 @@ attribute [header_simp]
   CertiLean.CompCert.V318.Concrete.Scalar.unary
   CertiLean.CompCert.V318.Concrete.Scalar.compare
   CertiLean.CompCert.V318.Concrete.Scalar.binaryArithmetic
-  CertiLean.CompCert.V318.Concrete.Scalar.evaluateWord32
-  CertiLean.CompCert.V318.Concrete.Scalar.evaluateWord64
+  CertiLean.CompCert.V318.Concrete.Scalar.evaluateWord
   CertiLean.CompCert.V318.Concrete.Scalar.compareWord
-  CertiLean.CompCert.V318.Concrete.Scalar.evaluateBinary64
-  CertiLean.CompCert.V318.Concrete.Scalar.compareBinary64
+  CertiLean.CompCert.V318.Concrete.Scalar.evaluateFloat
+  CertiLean.CompCert.V318.Concrete.Scalar.compareFloat
   CertiLean.EmitC.ScalarClight.float64Type
   CertiLean.EmitC.ScalarClight.float32Type
   CertiLean.CompCert.V318.Concrete.Scalar.cast
@@ -96,11 +95,10 @@ attribute [header_simp]
   CertiLean.CompCert.V318.Concrete.FixedWord.unsigned
   CertiLean.CompCert.V318.Concrete.Word64.zero
   CertiLean.CompCert.V318.Concrete.Word64.one
-  CertiLean.CompCert.V318.Concrete.Word64.repr
+  CertiLean.CompCert.V318.Concrete.FixedWord.repr
   CertiLean.CompCert.V318.Concrete.Word64.ofBits
   CertiLean.CompCert.V318.Concrete.Word32.zero
   CertiLean.CompCert.V318.Concrete.Word32.one
-  CertiLean.CompCert.V318.Concrete.Word32.repr
   CertiLean.CompCert.V318.Concrete.Word32.ofBits
   CertiLean.CompCert.V318.Concrete.FixedWidth.equal
   CertiLean.CompCert.V318.Concrete.FixedWidth.unsignedLess

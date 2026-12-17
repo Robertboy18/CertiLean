@@ -143,10 +143,9 @@ theorem CoveredRunReady.mono {returnType : Expr} {caller : Clight.Function}
   | decKnownCall a b c d e _ ih => exact fun more => .decKnownCall a b c d e (ih more)
   | boxedScalar a b c d e f g _ ih => exact fun more => .boxedScalar a b c d e f g (ih more)
   | natural a b c d e f g _ ih => exact fun more => .natural a b c d e f g (ih more)
-  | reference a b c d e f g h i _ ih => exact fun more => .reference a b c d e f g h i (ih more)
-  | scalarSet a b c d e f _ ih => exact fun more => .scalarSet a b c d e f (ih more)
+  | reference a b c d e f g h i j k l _ ih =>
+      exact fun more => .reference a b c d e f g h i j k l (ih more)
   | unboxNarrow a b c d e f g _ ih => exact fun more => .unboxNarrow a b c d e f g (ih more)
-  | usizeSet a b c d _ ih => exact fun more => .usizeSet a b c d (ih more)
 
 /-- `CoveredCallsChecked directContext caller signatures call`: every call `let` that `call`
 accepts, with the borrow flags `flags` on the locals `ids` at the cost `cost`, has the premises of
@@ -313,10 +312,10 @@ holds a boxed scalar), any other `let y` that `call` accepts with the borrow fla
 of `flags` are consumed by `consumeOwned`, `y` is owned after the call, and the rest of the body is
 within `budget - cost`), `let y := ctor x₁ … xₙ` of a constructor with fields or scalar data whose
 arguments are locals of object types (`objectArguments`; their copies are consumed by `consumeOwned`
-and `y` is owned), where `y` is not an owned local, a scalar store `sset x[i, o] := y : t` whose
-offset `8 * i + o` fits in 32 bits and whose address `8 + 8 * i + o` is aligned for the store of `t`
-(`ScalarSetRuntimeLayer.storeAlignment`) on the same owned locals, a machine-word store
-`uset x[i] := y` whose index `i` fits in 32 bits on the same owned locals, and a `cases` on a
+and `y` is owned), where `y` is not an owned local, with the front chain of stores into `y` that
+follows it (`ScalarSetChain.strip`: scalar stores `sset y[i, o] := v : t` whose offset `8 * i + o`
+fits in 32 bits and whose address `8 + 8 * i + o` is aligned for the store of `t`, and
+machine-word stores `uset y[i] := v` whose index `i` fits in 32 bits), and a `cases` on a
 `UInt8` local (of a type that emits to `uint8_t` on the `switch` route) whose alternatives emit no
 join points and pass the check on the same owned locals within the same budget. The locals are
 compared by the UTF-8 bytes of their names (`Utf8.FVarId.bytesBEq`). The cost is linear in the
@@ -382,17 +381,13 @@ def checkCoveredBody (context : Direct.Context)
                         match CertiLean.Runtime.consumeOwned ids owned with
                         | some kept =>
                             checkCoveredBody context call fuel budget
-                              (declaration.fvarId :: kept) next
+                              (declaration.fvarId :: kept)
+                              (ScalarSetChain.strip declaration.fvarId next)
                         | none => false
                     | none => false
               | _ => false)
-  | fuel + 1, budget, owned, .sset _ wordIndex offset _ type next =>
-      decide (8 * wordIndex + offset < UInt32.size) &&
-        decide (Int.ofNat (8 + 8 * wordIndex + offset) %
-          ScalarSetRuntimeLayer.storeAlignment type = 0) &&
-        checkCoveredBody context call fuel budget owned next
-  | fuel + 1, budget, owned, .uset _ index _ next =>
-      decide (index < UInt32.size) && checkCoveredBody context call fuel budget owned next
+  | _ + 1, _, _, .sset _ _ _ _ _ _ => false
+  | _ + 1, _, _, .uset _ _ _ _ => false
   | fuel + 1, budget, owned, .cases (.mk _ _ discriminant ⟨alternatives⟩) =>
       (match context.localType discriminant with
         | some type =>
@@ -597,14 +592,18 @@ theorem checkCoveredBody_sound (includes : RefCountRuntimeLayer.Includes runtime
                 have reorder := CertiLean.Runtime.consumeOwned_perm consumed
                 obtain ⟨setterHeader⟩ := constructors.2.1
                 obtain ⟨functionDeclaration, directContext_eq⟩ := literals.1
+                obtain ⟨setters⟩ := constructors.2.2.2.1
                 exact .reference constructors.1 directContext_eq setterHeader valueShape
                   arguments_eq (by simp at reference ⊢; omega) objectTypes reorder
                   (fun other member =>
                     fresh other (reorder.symm.subset (List.mem_append_right _ member)))
+                  constructors.2.2.1 setters constructors.2.2.2.2
                   (checkCoveredBody_sound includes decrementRefinement incrementHeader
                     decrementHeader
                     ⟨projectionIds_eq, certificate, composites_eq, boxing, boxHeader⟩ literals
-                    constructors calls finalHeadroom ready.letDecl_next rest)
+                    constructors calls finalHeadroom
+                    ((ScalarSetChain.strip_chain declaration.fvarId next).codeReady_tail
+                      ready.letDecl_next) rest)
               · cases rest
             · cases rest
           · cases rest
@@ -677,27 +676,8 @@ theorem checkCoveredBody_sound (includes : RefCountRuntimeLayer.Includes runtime
       · cases discriminantChecked
   | _ + 1, _, _, .unreach _, _, checked => by simp [checkCoveredBody] at checked
   | _ + 1, _, _, .oset _ _ _ _, _, checked => by simp [checkCoveredBody] at checked
-  | fuel + 1, budget, owned, .uset objectId index valueId next, ready, checked => by
-      cases ready with
-      | usizeSet nextReady =>
-        simp only [checkCoveredBody, Bool.and_eq_true, decide_eq_true_eq] at checked
-        obtain ⟨indexFit, rest⟩ := checked
-        obtain ⟨functionDeclaration, directContext_eq⟩ := literals.1
-        obtain ⟨setters⟩ := constructors.2.2.2.1
-        exact .usizeSet constructors.2.2.1 directContext_eq setters indexFit
-          (checkCoveredBody_sound (frame := frame) includes decrementRefinement incrementHeader
-            decrementHeader lets literals constructors calls finalHeadroom nextReady rest)
-  | fuel + 1, budget, owned, .sset objectId wordIndex offset valueId type next, ready, checked => by
-      cases ready with
-      | scalarSet nextReady =>
-        simp only [checkCoveredBody, Bool.and_eq_true, decide_eq_true_eq] at checked
-        obtain ⟨⟨offsetFit, aligned⟩, rest⟩ := checked
-        obtain ⟨functionDeclaration, directContext_eq⟩ := literals.1
-        obtain ⟨setters⟩ := constructors.2.2.2.1
-        exact .scalarSet constructors.2.2.1 directContext_eq setters constructors.2.2.2.2 offsetFit
-          aligned
-          (checkCoveredBody_sound (frame := frame) includes decrementRefinement incrementHeader
-            decrementHeader lets literals constructors calls finalHeadroom nextReady rest)
+  | _ + 1, _, _, .uset _ _ _ _, _, checked => by simp [checkCoveredBody] at checked
+  | _ + 1, _, _, .sset _ _ _ _ _ _, _, checked => by simp [checkCoveredBody] at checked
   | _ + 1, _, _, .setTag _ _ _, _, checked => by simp [checkCoveredBody] at checked
   | _ + 1, _, _, .del _ _, _, checked => by simp [checkCoveredBody] at checked
 

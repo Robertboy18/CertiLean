@@ -565,11 +565,97 @@ emitted by `Direct.natLiteral`. -/
 def emitCtorSetEntry
     (context : Direct.Context) (target : Surface.Expr)
     (entry : Surface.Expr × Nat) :
-    Direct.EmitResult Surface.Statement := do
+    Except Direct.Error Surface.Statement := do
   return Surface.Statement.expression
     (Direct.runtimeCallWithPrototype "lean_ctor_set" .void
       Direct.objectSetParameterTypes
       [target, ← Direct.natLiteral context entry.2, entry.1])
+
+/-- Rendering what a `mapM` emitter returns: if `text` of a list with head `a` is `render` of the emitted values whenever
+`text` of its tail is, then `text` of every list on which the emitter succeeds is `render` of its emitted values. -/
+theorem mapM_text_some {α β γ ε : Type} {emit : α → Except ε β} {text : List α → Option γ}
+    {render : List β → γ}
+    (nil : text [] = some (render []))
+    (cons : ∀ a b rest bs, emit a = .ok b → text rest = some (render bs) →
+      text (a :: rest) = some (render (b :: bs))) :
+    ∀ {xs : List α} {ys : List β}, xs.mapM emit = .ok ys → text xs = some (render ys)
+  | [], ys, h => by
+      simp only [List.mapM_nil, pure, Except.pure] at h
+      injection h with h
+      subst h
+      exact nil
+  | a :: rest, ys, h => by
+      cases ha : emit a with
+      | error e =>
+          simp only [List.mapM_cons, ha, Bind.bind, Except.bind] at h
+          cases h
+      | ok b =>
+          cases hrest : rest.mapM emit with
+          | error e =>
+              simp only [List.mapM_cons, ha, hrest, Bind.bind, Except.bind] at h
+              cases h
+          | ok bs =>
+              simp only [List.mapM_cons, ha, hrest, Bind.bind, Pure.pure, Except.bind, Except.pure] at h
+              injection h with h
+              subst h
+              exact cons a b rest bs ha (mapM_text_some nil cons hrest)
+
+/-- Rendering the statements a `mapM` emitter returns: if `text` takes one `piece` per element and each emitted
+statement renders as its element's piece, the rendered statements are `text` of the list. -/
+theorem mapM_renderAll_some {α : Type} {emit : α → Except Direct.Error Surface.Statement}
+    {piece : α → Option String} {text : List α → Option String}
+    (nil : text [] = some "")
+    (cons : ∀ a rest r p, text rest = some r → piece a = some p → text (a :: rest) = some (p ++ r))
+    (emitted : ∀ a statement, emit a = .ok statement → piece a = some statement.render)
+    {xs : List α} {statements : List Surface.Statement} (hemitted : xs.mapM emit = .ok statements) :
+    text xs = some (Surface.Statement.renderAll statements) :=
+  mapM_text_some (render := Surface.Statement.renderAll) (by rw [nil, Surface.Statement.renderAll])
+    (fun a statement rest _ ha hrest => by
+      rw [cons a rest _ _ hrest (emitted a statement ha), Surface.Statement.renderAll])
+    hemitted
+
+/-- The statements of a successful `mapM` over entries `(argument, index)` of an emitter that calls the runtime function
+`function` on `target`, the literal `index` and `argument` render as `text` of the entries, for every `text` that is one
+`function(target, index, argument);` line per entry. -/
+theorem setEntries_render
+    {context : Direct.Context}
+    {target : Surface.Expr}
+    {function : String}
+    {emit : Surface.Expr × Nat → Except Direct.Error Surface.Statement}
+    {text : List (Surface.Expr × Nat) → String}
+    (emit_eq : ∀ entry, emit entry = (do
+      return Surface.Statement.expression
+        (Direct.runtimeCallWithPrototype function .void Direct.objectSetParameterTypes
+          [target, ← Direct.natLiteral context entry.2, entry.1])))
+    (nil : text [] = "")
+    (cons : ∀ argument index entries, text ((argument, index) :: entries) =
+      Correspondence.call function [target.render, toString index, argument.render] ++ ";\n" ++
+        text entries)
+    {entries : List (Surface.Expr × Nat)}
+    {statements : List Surface.Statement}
+    (hemitted : entries.mapM emit = .ok statements) :
+    Surface.Statement.renderAll statements = text entries :=
+  (Option.some.inj (mapM_renderAll_some (text := fun entries => some (text entries))
+    (piece := fun entry =>
+      some (Correspondence.call function [target.render, toString entry.2, entry.1.render] ++ ";\n"))
+    (by rw [nil])
+    (fun ⟨argument, index⟩ rest _ _ hrest hpiece => by
+      injection hrest with hrest
+      injection hpiece with hpiece
+      subst hrest hpiece
+      rw [cons])
+    (fun entry statement h => by
+      rw [emit_eq] at h
+      cases hliteral : Direct.natLiteral context entry.2 with
+      | error error =>
+          simp only [hliteral, Bind.bind, Except.bind] at h
+          cases h
+      | ok literal =>
+          simp only [hliteral, Bind.bind, Pure.pure, Except.bind, Except.pure] at h
+          injection h with h
+          subst h
+          simp [Surface.IntegerSuffix.render, Correspondence.integerLiteral_render hliteral])
+    hemitted)).symm
 
 /-- If `emitCtorSetEntry` succeeds on every entry, the resulting statements render as `ctorSetEntries` of the rendered
 `target` and `entries`. -/
@@ -582,44 +668,8 @@ theorem ctorSetEntries_render
       entries.mapM (emitCtorSetEntry context target) =
         .ok statements) :
     Surface.Statement.renderAll statements =
-      ctorSetEntries target.render entries := by
-  induction entries generalizing statements with
-  | nil =>
-      simp only [List.mapM_nil, pure, Except.pure] at hemitted
-      injection hemitted with hequal
-      rw [← hequal]
-      simp [Surface.Statement.renderAll,
-        ctorSetEntries]
-  | cons entry entries inductionHypothesis =>
-      cases hliteral :
-          Direct.natLiteral context entry.2 with
-      | error error =>
-          simp only [List.mapM_cons, emitCtorSetEntry, hliteral,
-            Bind.bind, Except.bind] at hemitted
-          change Except.error error = Except.ok statements at hemitted
-          cases hemitted
-      | ok literal =>
-          cases hrest :
-              entries.mapM (emitCtorSetEntry context target) with
-          | error error =>
-              simp only [List.mapM_cons, emitCtorSetEntry,
-                hliteral, hrest, Bind.bind, Pure.pure,
-                Except.bind, Except.pure] at hemitted
-              change Except.error error = Except.ok statements at hemitted
-              cases hemitted
-          | ok rest =>
-              simp only [List.mapM_cons, emitCtorSetEntry,
-                hliteral, hrest, Bind.bind, Pure.pure,
-                Except.bind, Except.pure] at hemitted
-              injection hemitted with hequal
-              rw [← hequal]
-              have hliteralRender :=
-                Correspondence.integerLiteral_render hliteral
-              have hrestRender := inductionHypothesis hrest
-              simp [Surface.Statement.renderAll,
-                ctorSetEntries,
-                Surface.IntegerSuffix.render, hliteralRender,
-                hrestRender, String.append_assoc]
+      ctorSetEntries target.render entries :=
+  setEntries_render (fun _ => rfl) rfl (fun _ _ _ => rfl) hemitted
 
 /-- The statements of a successful `Direct.ctorSetStatements` render as `ctorSetStatements` of the rendered `target` and
 `arguments`. -/
@@ -756,43 +806,27 @@ theorem resetReleaseEntries_render
       indices.mapM (emitResetRelease context object) =
         .ok statements) :
     Surface.Statement.renderAll statements =
-      resetReleaseEntries object.render indices := by
-  induction indices generalizing statements with
-  | nil =>
-      simp only [List.mapM_nil, pure, Except.pure] at hemitted
-      injection hemitted with hequal
-      rw [← hequal]
-      simp [Surface.Statement.renderAll,
-        resetReleaseEntries]
-  | cons index indices inductionHypothesis =>
+      resetReleaseEntries object.render indices :=
+  (Option.some.inj (mapM_renderAll_some (text := fun indices => some (resetReleaseEntries object.render indices))
+    (piece := fun index =>
+      some (Correspondence.call "lean_ctor_release" [object.render, toString index] ++ ";\n"))
+    (by rw [resetReleaseEntries])
+    (fun index rest _ _ hrest hpiece => by
+      injection hrest with hrest
+      injection hpiece with hpiece
+      subst hrest hpiece
+      rw [resetReleaseEntries])
+    (fun index statement h => by
       cases hliteral : Direct.natLiteral context index with
       | error error =>
-          simp only [List.mapM_cons, emitResetRelease, hliteral,
-            Bind.bind, Except.bind] at hemitted
-          change Except.error error = Except.ok statements at hemitted
-          cases hemitted
+          simp only [emitResetRelease, hliteral, Bind.bind, Except.bind] at h
+          cases h
       | ok literal =>
-          cases hrest :
-              indices.mapM (emitResetRelease context object) with
-          | error error =>
-              simp only [List.mapM_cons, emitResetRelease,
-                hliteral, hrest, Bind.bind, Pure.pure,
-                Except.bind, Except.pure] at hemitted
-              change Except.error error = Except.ok statements at hemitted
-              cases hemitted
-          | ok rest =>
-              simp only [List.mapM_cons, emitResetRelease,
-                hliteral, hrest, Bind.bind, Pure.pure,
-                Except.bind, Except.pure] at hemitted
-              injection hemitted with hequal
-              rw [← hequal]
-              have hliteralRender :=
-                Correspondence.integerLiteral_render hliteral
-              have hrestRender := inductionHypothesis hrest
-              simp [Surface.Statement.renderAll,
-                resetReleaseEntries,
-                Surface.IntegerSuffix.render, hliteralRender,
-                hrestRender, String.append_assoc]
+          simp only [emitResetRelease, hliteral, Bind.bind, Pure.pure, Except.bind, Except.pure] at h
+          injection h with h
+          subst h
+          simp [Surface.IntegerSuffix.render, Correspondence.integerLiteral_render hliteral])
+    hemitted)).symm
 
 /-- The C text of a `reset`: if `lean_is_exclusive(object)`, release fields `0` to `objectFields - 1` and assign
 `object` to `declaration`; otherwise `lean_dec_ref(object);` and assign `zeroObject` to `declaration`. -/

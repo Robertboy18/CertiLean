@@ -66,7 +66,7 @@ certilean pass
 /-- The identity on `UInt32`, certified by `certilean`. -/
 def source (x : UInt32) : UInt32 := x
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean source
 

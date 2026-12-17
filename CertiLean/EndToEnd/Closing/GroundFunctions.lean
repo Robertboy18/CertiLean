@@ -85,7 +85,8 @@ theorem Input.groundFunctionsAgree_of_valid (input : Input) {cfg : Config} {reco
   have functions_eq : input.evaluation.functions = evaluation.functions :=
     Except.ok.inj (input.valid.functions_eq.symm.trans valid.functions_eq)
   rw [← functions_eq] at check
-  exact functionsAgree_of_groundFunctionsCheck rfl check input.code
+  exact functionsAgree_of_groundFunctionsCheck (context := input.directContext)
+    (funext (Resolve.FunctionTable.indexed_eq _)) check input.code
 
 /-- `GroundClaim program cName recording P name functions`: the pointer global `cName` of `program`
 refines the impure body of `name` in the closed source semantics of `P` at every `globals`

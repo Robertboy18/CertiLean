@@ -70,7 +70,7 @@ theorem bodyRecursive
         (placement executionContinuation) site.argumentArray (uniqFVarId 5)) :
     LocatedRecursive checked runtime primitives projectionIds directContext
       lowered functionContinuation executionContinuation targetLocals rootAllocation
-      sourceJoins sourceResult code [] root :=
+      sourceJoins sourceResult (LoopParameters.loopCode trueArm) [] root :=
   LocatedRecursiveWith.scalarTwoConstructor (frame := none) (invariant := none)
     compatibility b_localType
     (by

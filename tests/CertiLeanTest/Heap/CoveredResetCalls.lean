@@ -115,7 +115,7 @@ end CertiLeanTest.Heap.CoveredResetCalls
 #print axioms CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.cellOut
 #print axioms CertiLean.CompCert.V318.Concrete.Runtime.ResetReuseEntryHeld.call
 #print axioms CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedResetCallsRecursive
-#print axioms CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedHeldReuseJoinRecursive
+#print axioms CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedHeldReuseJoinCountedRecursive
 #print axioms CertiLean.CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment.countedCoveredResetEntryRecursive
 #print axioms CertiLean.CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment.countedCoveredResetCallsJoinRecursive
 #print axioms CertiLeanTest.Heap.CoveredResetCalls.emptyModule_callImages

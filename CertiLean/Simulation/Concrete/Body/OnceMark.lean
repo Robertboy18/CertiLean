@@ -507,7 +507,7 @@ symbol of `input` and the block `slot` be in `reserved`, and let `value` reach o
 the heap of `state`. Then after the store of `target` into the slot, for every source state
 `marked` that `MarkPersistent value` reaches from `state`, the walk of `lean_mark_persistent` runs
 from the worklist `[target]` to the empty one, ending in a memory related to the heap of `marked`
-with the frontier of `initialized`.
+with the frontier of `initialized` that keeps every `reserved` block of the memory after the store.
 -/
 theorem AllocationStateRelation.coldWalk {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation : BlockAllocation} {input : Clight.ProgramInput}
@@ -525,7 +525,8 @@ theorem AllocationStateRelation.coldWalk {ids : ProjectionHeaderClight.Identifie
     ∃ memoryMarked,
       MarkPersistentMemoryRun input [target] stored [] memoryMarked ∧
         EmbeddedConstructorHeapRelation ids allocation.embedding marked.heap memoryMarked ∧
-        memoryMarked.nextBlock = initialized.nextBlock := by
+        memoryMarked.nextBlock = initialized.nextBlock ∧
+        stored.PreservesReservedBlocks reserved memoryMarked := by
   have heapBelow :
       ∀ address object, state.heap address = some object → address < allocation.sourceNext :=
     fun _ _ lookup => relation.heapAddressBelow lookup
@@ -534,7 +535,7 @@ theorem AllocationStateRelation.coldWalk {ids : ProjectionHeaderClight.Identifie
       (fun address below =>
         Memory.State.store_agreesAt_of_ne
           (fun same => relation.avoidsReserved address below (same ▸ slotReserved)) storeSlot)
-  obtain ⟨targets', walked, walk, related', heapRelation, -, next, -⟩ :=
+  obtain ⟨targets', walked, walk, related', heapRelation, -, next, agreement⟩ :=
     CertiLean.Runtime.MarkPersistentRun.memoryRun (input := input) sourceMark
       (fun address below identifier symbol =>
         relation.avoidsReserved address below (globalsReserved identifier _ symbol))
@@ -546,7 +547,10 @@ theorem AllocationStateRelation.coldWalk {ids : ProjectionHeaderClight.Identifie
         exact reach)
       (.cons related.representation .nil)
   cases related'
-  exact ⟨walked, walk, heapRelation, next.trans (Memory.State.nextBlock_store storeSlot)⟩
+  exact ⟨walked, walk, heapRelation, next.trans (Memory.State.nextBlock_store storeSlot),
+    ⟨by rw [next]; exact Nat.le_refl _, fun block member =>
+      agreement block fun address below same =>
+        relation.avoidsReserved address below (same ▸ member)⟩⟩
 
 /--
 **The memory effect of the cold path relates the source state after `lean_mark_persistent`.** Let
@@ -573,7 +577,7 @@ theorem AllocationStateRelation.coldStores {ids : ProjectionHeaderClight.Identif
     (storeState : memoryMarked.store .int32 cell 0 (.int 1) = some final)
     (sourceMark : CertiLean.Runtime.MarkPersistent value state marked) :
     AllocationStateRelation ids reserved allocation marked final := by
-  obtain ⟨walked, walk', heapRelation, next⟩ :=
+  obtain ⟨walked, walk', heapRelation, next, -⟩ :=
     relation.coldWalk related globalsReserved slotReserved reach storeSlot sourceMark
   obtain rfl := walk.deterministic walk'
   have wellFormed :=

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ToneOf.Callee
+import CertiLeanTest.EndToEnd.ToneOf.Callee
 import CertiLeanTest.Heap.CountedBodies
 import CertiLean.Simulation.Concrete.Heap.CountedSteps
 

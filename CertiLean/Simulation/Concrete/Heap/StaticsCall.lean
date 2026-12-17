@@ -19,10 +19,12 @@ the counted call under such a premise on the caller world:
   (`nonvoidEntries`) is the call from all the arguments when the parameters and the arguments have
   the same length and the function has one parameter per non-void parameter.
 * `CountedClightCallReturnAt.entries_of_countedReturnRecursive`: a generated function whose body has
-  a `CountedReturnRecursive` simulation at every root world that extends a caller world with
-  `premise` has the call from the arguments that it takes, the non-void entries
+  a counted simulation under a third entry premise at every root world that extends a caller world
+  with `premise`, where the caller world gives the third premise at the callee's entry, has the
+  call from the arguments that it takes, the non-void entries
   (`GeneratedCallee.returning_of_bodyRecursiveAt`);
-  `CountedClightCallReturnAt.of_countedReturnRecursive` is the call from all the arguments.
+  `CountedClightCallReturnAt.of_countedReturnRecursive` is the call from all the arguments of a
+  `CountedReturnRecursive` body simulation.
 * `OwnedPersistentReady.of_bindParams`: binding parameters with distinct names to
   `CountedArgumentsReady` arguments gives the entry fact of a run beside statics.
 * `LocalsRunReady.countedClightCallReturnAt`: a generated function whose body is a
@@ -110,16 +112,19 @@ theorem CountedClightCallReturnAt.allArguments
 
 /--
 **The counted call of a generated function from caller worlds with a premise (claim level
-(1)).** Let the body of `callee` have a `CountedReturnRecursive` simulation from `headroom` to
-`finalHeadroom` at `fact`, at the entry locals of every function entry, the root memory and
-`reserved` blocks of every caller world that satisfies `premise` and every root world extending
-that caller world. When `bindParams` binds the parameters to `arguments` in the frame
-`Source.Model.enter state`, giving a typed source state with `fact`, and the body runs from it to
-`result` in `bodyState`, the call has a `CountedClightCallReturnAt premise` to
-`Source.Model.leave state bodyState` from the arguments that the lowered function takes, the
-non-void entries of `arguments` (`nonvoidEntries`). It is
-`GeneratedCallee.returning_of_bodyRecursiveAt` at the entry premise `CountsReady headroom`, which
-the caller's counts give at the callee's entry (`CountsReady.of_bindParams`).
+(1)).** Let the body of `callee` have a counted simulation from `headroom` to `finalHeadroom` under
+the entry premises `CountsReady headroom`, `fact` and `extra`, at the entry locals of every function
+entry, the root memory and `reserved` blocks of every caller world that satisfies `premise` and
+every root world extending that caller world, and let such a caller world with the allocation state
+relation give `extra` at every world and memory of the callee's entry (`extraEntry`). When
+`bindParams` binds the parameters to `arguments` in the frame `Source.Model.enter state`, giving a
+typed source state with `fact`, and the body runs from it to `result` in `bodyState`, the call has a
+`CountedClightCallReturnAt premise` to `Source.Model.leave state bodyState` from the arguments that
+the lowered function takes, the non-void entries of `arguments` (`nonvoidEntries`). It is
+`GeneratedCallee.returning_of_bodyRecursiveAt` at the entry premise `CountsReady headroom ∧ extra`,
+whose first part the caller's counts give at the callee's entry (`CountsReady.of_bindParams`). With
+`extra` the premise that always holds, a `CountedReturnRecursive` simulation of the body is such a
+simulation (`append_entryPremises`).
 -/
 theorem CountedClightCallReturnAt.entries_of_countedReturnRecursive
     {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -127,6 +132,7 @@ theorem CountedClightCallReturnAt.entries_of_countedReturnRecursive
     (callee : GeneratedCallee program runtime)
     {primitives : Runtime.Primitives}
     {premise : (Block → Prop) → BlockAllocation → Memory.State → Prop}
+    {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {headroom finalHeadroom : Nat} {fact : Runtime.State → Prop}
     {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
     {result : Runtime.Value}
@@ -137,10 +143,23 @@ theorem CountedClightCallReturnAt.entries_of_countedReturnRecursive
           ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
               callee.lowered.function entryLocals →
           ∀ (rootAllocation : BlockAllocation), allocation.Extends rootAllocation →
-            CountedReturnRecursive program runtime primitives projectionIds
-              callee.directContext callee.lowered .stop .stop entryLocals rootAllocation reserved
-              memory callee.declaration.type JoinEnv.empty (.returned result bodyState)
-              headroom finalHeadroom fact callee.code)
+            LocatedRecursiveWith (some ⟨reserved, memory, default⟩) none program runtime
+              primitives projectionIds callee.directContext callee.lowered .stop .stop entryLocals
+              rootAllocation JoinEnv.empty (.returned result bodyState)
+              (FramedResultRelation reserved memory callee.declaration.type
+                (CountedResultRelation program runtime primitives projectionIds
+                  (ClightSemantics.Continuation.stop :
+                    ClightSemantics.Continuation (clightModel program runtime)).callContinuation
+                  entryLocals rootAllocation finalHeadroom))
+              callee.code [] none
+              (entryPremises := [CountsReady headroom, fun _ sourceState _ => fact sourceState,
+                extra]))
+    (extraEntry :
+      ∀ (reserved : Block → Prop) (allocation : BlockAllocation) (memory : Memory.State),
+        premise reserved allocation memory →
+        AllocationStateRelation projectionIds reserved allocation state memory →
+        ∀ entryAllocation entryMemory, allocation.Extends entryAllocation →
+          memory.PreservesExistingBlocks entryMemory → extra entryAllocation entryState entryMemory)
     (bound :
       bindParams (Runtime.model primitives) callee.declaration.params.toList arguments
         (Source.Model.enter state) = some entryState)
@@ -155,9 +174,16 @@ theorem CountedClightCallReturnAt.entries_of_countedReturnRecursive
       (Source.Model.leave state bodyState) result :=
   fun reserved allocation memory _ relation counts reservedValid holds related casted =>
     callee.returning_of_bodyRecursiveAt
+      (ready := fun entryAllocation sourceState entryMemory =>
+        CountsReady headroom entryAllocation sourceState entryMemory ∧
+          extra entryAllocation sourceState entryMemory)
       (final := fun finalAllocation finalMemory =>
         CountsReady finalHeadroom finalAllocation (Source.Model.leave state bodyState) finalMemory)
-      (recursive reserved allocation memory holds)
+      (fun entryLocals entry rootAllocation extension valid avoids below unreserved _ _ _ _ _
+          located ready entryHolds sourceTyped rootExtension preserved run =>
+        recursive reserved allocation memory holds entryLocals entry rootAllocation extension valid
+          avoids below unreserved located ready.1 entryHolds ready.2 sourceTyped rootExtension
+          preserved run)
       (fun _ _ target resultRelated => by
         cases target with
         | returning resultValue returnContinuation finalMemory =>
@@ -168,7 +194,11 @@ theorem CountedClightCallReturnAt.entries_of_countedReturnRecursive
                 fun address object lookup => finalCounts address object lookup, valueRelated⟩
         | _ => cases resultRelated)
       bound typed entryFact execution relation
-      (fun _ _ => counts.of_bindParams relation bound) reservedValid related casted
+      (fun entryAllocation entryMemory extension preservation =>
+        ⟨counts.of_bindParams relation bound extension preservation,
+          extraEntry reserved allocation memory holds relation entryAllocation entryMemory extension
+            preservation⟩)
+      reservedValid related casted
 
 /-- **The counted call of a generated function from caller worlds with a premise, from all the
 arguments (claim level (1)).** `CountedClightCallReturnAt.entries_of_countedReturnRecursive` from
@@ -206,8 +236,12 @@ theorem CountedClightCallReturnAt.of_countedReturnRecursive
     CountedClightCallReturnAt premise program runtime projectionIds callee.lowered.function
       (GeneratedValueType · callee.declaration.type) headroom finalHeadroom arguments state
       (Source.Model.leave state bodyState) result :=
-  (CountedClightCallReturnAt.entries_of_countedReturnRecursive callee recursive bound typed
-    entryFact execution).allArguments (bindParams_length_eq_of_some bound) callee.parameters_length
+  (CountedClightCallReturnAt.entries_of_countedReturnRecursive callee (extra := fun _ _ _ => True)
+    (fun reserved allocation memory holds entryLocals entry rootAllocation extension =>
+      (recursive reserved allocation memory holds entryLocals entry rootAllocation
+        extension).append_entryPremises [fun _ _ _ => True])
+    (fun _ _ _ _ _ _ _ _ _ => trivial) bound typed entryFact execution).allArguments
+      (bindParams_length_eq_of_some bound) callee.parameters_length
 
 /--
 **Owned parameters after binding, beside persistent values.** Binding parameters with distinct

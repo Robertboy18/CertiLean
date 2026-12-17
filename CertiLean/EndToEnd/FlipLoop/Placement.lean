@@ -13,7 +13,7 @@ import CertiLean.EndToEnd.Target
 # The emitted placement of `flipLoop` and its self tail call
 
 `function.declaration`, the internalized declaration of `flipLoop` that the pipeline run
-`evaluation` records, has the body `code` (`value_eq`, checked by the kernel):
+`evaluation` records, has the body `loopCode trueArm` (`value_eq`, checked by the kernel):
 
 ```
 cases b : UInt8
@@ -70,12 +70,7 @@ abbrev tailLet : LetDecl .impure where
 abbrev trueArm : Code .impure :=
   .let literalLet (.let tailLet (.return (uniqFVarId 4)))
 
-/-- The impure LCNF body of `flipLoop`: the recorded loop body `loopCode` with the arm `trueArm` on
-`true`. -/
-abbrev code : Code .impure :=
-  loopCode trueArm
-
-certilean_certificate value_eq (declaration := declaration)
+certilean_certificate value_eq (declaration := declaration) (code := loopCode trueArm)
 
 /-- The emitter context inside `flipLoop`. -/
 certilean_certificate directContext (declaration := declaration)
@@ -102,7 +97,7 @@ certilean_certificate parameterLowering (definition := function.definition)
 certilean_certificate startState
 
 /-- The Surface-C body the emitter produces for `flipLoop`. -/
-certilean_certificate body (name := emittedBody)
+certilean_certificate body (name := emittedBody) (code := loopCode trueArm)
 
 /-- The checked Clight lowering of `flipLoop`'s body at `_start`. -/
 certilean_certificate bodyLowering (body := emittedBody)
@@ -110,30 +105,9 @@ certilean_certificate bodyLowering (body := emittedBody)
 /-- The emitted placement of `flipLoop`'s body inside its lowered C function: nothing precedes
 `_start`, as both parameters are ordinary C parameters. -/
 certilean_certificate placement (definition := function.definition)
-    (stringTable := function.stringTable) (body := emittedBody)
+    (stringTable := function.stringTable) (body := emittedBody) (code := loopCode trueArm)
 
-/-- The emitted function of `flipLoop`, with the emission and placement data from which its
-separation from runtime helper names is derived. -/
-def functionNames
-    (runtime : Concrete.Runtime.Interface)
-    (continuation : ClightSemantics.Continuation (clightModel checked runtime)) :
-    OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-      (model := clightModel checked runtime)
-      (clightContext := LP64ClightContext.context)
-      directContext lowered.function where
-  code := code
-  lowered := lowered
-  continuation := continuation
-  placement := placement continuation
-  function_eq := rfl
-  baseContext := resolved.context FlipLoop.runtime
-  declaration := declaration
-  info := information
-  sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-  requireFunction := requireFunction_eq
-  active := by decide +kernel
-  value_eq := value_eq
-  emission := definition_eq
+certilean_certificate functionNames (code := loopCode trueArm) (declaration := declaration)
 
 /--
 The complete-program environment of `flipLoop`'s generated function: `checked` is the program

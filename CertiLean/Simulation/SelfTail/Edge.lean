@@ -29,26 +29,6 @@ open Lean.Compiler.LCNF
 open CertiLean.CompCert.V318
 open CertiLean.EmitC.RuntimeRefinement
 
-/--
-The current-function parameter certificate specialized to self-tail
-assignment execution.
-
-Current parameters may be represented either by Clight function parameters or
-by automatic locals introduced by boxed-entry unpacking.
--/
-abbrev SelfTailDestination
-    {primitives : Runtime.Primitives}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    (_refinement :
-      JumpRuntimeRefinement (Runtime.model primitives) model clightContext)
-    (directContext : Direct.Context)
-    (function : Clight.Function)
-    (loweringState : ToClight.State)
-    (parameter : Param .impure) : Type :=
-  FunctionParameterLocal directContext clightContext function
-    loweringState parameter
-
 /-- Concrete cast resources for one changed captured self-tail argument. -/
 structure SelfTailCapturedStepResources
     {primitives : Runtime.Primitives}
@@ -62,8 +42,8 @@ structure SelfTailCapturedStepResources
     (parameter : Param .impure)
     (loweringState : ToClight.State)
     (destination :
-      SelfTailDestination refinement.toJumpRuntimeRefinement
-        directContext function loweringState parameter)
+      FunctionParameterLocal directContext clightContext function
+        loweringState parameter)
     (targetLocals : ClightSemantics.LocalEnvironment model)
     (targetTemps : ClightSemantics.TempEnvironment model)
     (memory : model.Memory)
@@ -97,8 +77,8 @@ structure SelfTailErasedStepResources
     (parameter : Param .impure)
     (initialLoweringState : ToClight.State)
     (destination :
-      SelfTailDestination refinement.toJumpRuntimeRefinement
-        directContext function initialLoweringState parameter)
+      FunctionParameterLocal directContext clightContext function
+        initialLoweringState parameter)
     (targetLocals : ClightSemantics.LocalEnvironment model)
     (targetTemps : ClightSemantics.TempEnvironment model)
     (targetMemory : model.Memory) : Type where
@@ -184,8 +164,8 @@ structure SelfTailDirectResourceLaws
       {argumentId : Lean.FVarId}
       {sourceValue : Runtime.Value}
       (destination :
-        SelfTailDestination refinement.toJumpRuntimeRefinement
-          directContext function loweringState parameter)
+        FunctionParameterLocal directContext clightContext function
+          loweringState parameter)
       (read :
         CapturedLocalRead refinement.toJumpRuntimeRefinement directContext
           loweringState targetLocals targetTemps memory argumentId
@@ -201,8 +181,8 @@ structure SelfTailDirectResourceLaws
       {targetTemps : ClightSemantics.TempEnvironment model}
       {targetMemory : model.Memory}
       (destination :
-        SelfTailDestination refinement.toJumpRuntimeRefinement
-          directContext function initialLoweringState parameter),
+        FunctionParameterLocal directContext clightContext function
+          initialLoweringState parameter),
       Nonempty
         (SelfTailErasedStepResources refinement directContext
           function parameter initialLoweringState destination targetLocals
@@ -654,7 +634,7 @@ structure SelfTailEnvironment
     SelfTailDirectResourceLaws clightContext
       refinement.jumpRuntime directContext lowered.function
   storePreservation :
-    JumpStoreAvailabilityLaws model
+    ClightSemantics.ByValueLocalStorePreservation model
   resources :
     ∀ {sourceJoins : JoinEnv}
         {sourceState : Runtime.State}

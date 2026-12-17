@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Certify
 import CertiLeanTest.Certify.ObjectCasesModule
+import CertiLean.Runtime.Concrete.CtorRead
 
 /-!
 # The generated closing theorem of `someByteIfEmpty`, on both branches
@@ -395,8 +396,7 @@ theorem nilReturns_some (b : UInt8) (memory : Memory.State) (caller : Clight.Fun
       Memory.dereference ProjectionHeaderClight.signedIntType finalMemory
         block Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int 1) ∧
       Memory.dereference
-        (ProjectionHeaderClight.objectPointerType
-          Program.GeneratedMainInlineHeader.identifiers.projection)
+        Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType
         finalMemory block (Layout.constructorObjectFieldOffset 0) .full
         (.long (taggedWord b.toNat)) := by
   obtain ⟨bodyState, heap, run⟩ := nilCallRun b
@@ -415,21 +415,10 @@ theorem nilReturns_some (b : UInt8) (memory : Memory.State) (caller : Clight.Fun
           (.cons (Scalar.cast_canonical (Memory.scalarContext program.composites) (memory := memory)
             (ScalarRow.canonical (scalar := .uint8 b) (row := .uint8) rfl)) .nil))
   obtain ⟨_, rfl⟩ := EmbeddedValueRelation.heap_iff.mp valueRelated
-  have constructor := stateRelated.constructors 0 _ [.tagged b.toNat] [] [] heap rfl
-  obtain ⟨fieldValue, fieldRelated, fieldRead⟩ :=
-    constructor.layout.objectFieldRead 0 (.tagged b.toNat) rfl
-  cases fieldRelated
-  obtain ⟨rc, rcRead, encodes⟩ := constructor.headerRead.rcRead
-  have singleThreaded : CertiLean.Runtime.RefCount.Encodes (.singleThreaded 1) rc := encodes
-  have rc_eq : rc = 1 := Int32.toInt_inj.mp (by simpa using singleThreaded.2)
-  subst rc_eq
-  have one_eq : (1 : Int32).toUInt32 = 1 := by decide
-  rw [one_eq] at rcRead
-  exact ⟨_, finalMemory, traces, steps, constructor.layout.validBlock, rcRead,
-    (by
-      rw [← optionSome_header]
-      exact constructor.headerRead.headerWordRead),
-    constructor.layout.tagRead, fieldRead⟩
+  obtain ⟨valid, rcRead, headerRead, tagRead, fieldRead⟩ :=
+    stateRelated.constructors.singleThreadedReads heap rfl rfl
+  exact ⟨_, finalMemory, traces, steps, valid, rcRead,
+    (by rw [← optionSome_header]; exact headerRead), tagRead, fieldRead 0 _ rfl⟩
 
 /-- **The call of the generated C function of `someByteIfEmpty` on a `List.cons` object returns
 `lean_box(0)` (claim level 1).** For every pair of fields `head`, `tail`, byte `b`, reserved
@@ -476,7 +465,7 @@ theorem consReturns_none (head tail : CertiLean.Runtime.Value) (b : UInt8)
 
 /-- The heap image of one `List.cons` object, tag 1, with the object fields `lean_box(head)` and
 `lean_box(tail)`. -/
-def consImage (head tail : Nat) : HeapImage := [⟨1, [.tagged head, .tagged tail]⟩]
+def consImage (head tail : Nat) : HeapImage := [⟨1, [.tagged head, .tagged tail], [], []⟩]
 
 /-- The memory of `consImage head tail` built from `initialMemory`: the memory of
 `lean_alloc_ctor(1, 2, 0)` in the block `initialMemory.nextBlock` followed by the stores of
@@ -490,7 +479,9 @@ theorem consImage_wellFormed {head tail : Nat}
     (tailBound : tail < CertiLean.Runtime.smallNatBound CertiLean.RuntimeLimits.lean64) :
     (consImage head tail).WellFormed := by
   refine ⟨⟨(by decide : 1 ≤ CertiLean.RuntimeLimits.lean64.maxCtorTag),
-    (by decide : 2 < CertiLean.RuntimeLimits.lean64.maxCtorFields), ?_⟩, trivial⟩
+    (by decide : 2 < CertiLean.RuntimeLimits.lean64.maxCtorFields), ?_,
+    (by decide : CertiLean.RuntimeLimits.lean64.wordBytes * 0 + 0 <
+      CertiLean.RuntimeLimits.lean64.maxCtorScalarBytes)⟩, trivial⟩
   intro value member
   simp only [List.mem_cons, List.not_mem_nil, or_false] at member
   rcases member with rfl | rfl
@@ -546,36 +537,20 @@ theorem consMemory_holds {head tail : Nat}
       Memory.dereference ProjectionHeaderClight.signedIntType (consMemory head tail initialMemory)
         initialMemory.nextBlock Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int 1) ∧
       Memory.dereference
-        (ProjectionHeaderClight.objectPointerType
-          Program.GeneratedMainInlineHeader.identifiers.projection)
+        Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType
         (consMemory head tail initialMemory) initialMemory.nextBlock
         (Layout.constructorObjectFieldOffset 0) .full (.long (taggedWord head)) ∧
       Memory.dereference
-        (ProjectionHeaderClight.objectPointerType
-          Program.GeneratedMainInlineHeader.identifiers.projection)
+        Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType
         (consMemory head tail initialMemory) initialMemory.nextBlock
         (Layout.constructorObjectFieldOffset 1) .full (.long (taggedWord tail)) := by
   obtain ⟨allocation, related, block_eq⟩ := consMemory_related headBound tailBound initialMemory
-  have constructor := related.constructors 0 _ [.tagged head, .tagged tail] [] []
-    (CertiLean.Runtime.State.empty.allocateConstructor_lookup _ _) rfl
-  rw [block_eq] at constructor
-  obtain ⟨headValue, headRelated, headRead⟩ :=
-    constructor.layout.objectFieldRead 0 (.tagged head) rfl
-  cases headRelated
-  obtain ⟨tailValue, tailRelated, tailRead⟩ :=
-    constructor.layout.objectFieldRead 1 (.tagged tail) rfl
-  cases tailRelated
-  obtain ⟨rc, rcRead, encodes⟩ := constructor.headerRead.rcRead
-  have singleThreaded : CertiLean.Runtime.RefCount.Encodes (.singleThreaded 1) rc := encodes
-  have rc_eq : rc = 1 := Int32.toInt_inj.mp (by simpa using singleThreaded.2)
-  subst rc_eq
-  have one_eq : (1 : Int32).toUInt32 = 1 := by decide
-  rw [one_eq] at rcRead
-  exact ⟨constructor.layout.validBlock, rcRead,
-    (by
-      rw [← cons_header]
-      exact constructor.headerRead.headerWordRead),
-    constructor.layout.tagRead, headRead, tailRead⟩
+  obtain ⟨valid, rcRead, headerRead, tagRead, fieldRead⟩ :=
+    related.constructors.singleThreadedReads (address := 0)
+      (CertiLean.Runtime.State.empty.allocateConstructor_lookup _ _) rfl rfl
+  rw [block_eq] at valid rcRead headerRead tagRead fieldRead
+  exact ⟨valid, rcRead, (by rw [← cons_header]; exact headerRead), tagRead, fieldRead 0 _ rfl,
+    fieldRead 1 _ rfl⟩
 
 /-- **The call of the generated C function of `someByteIfEmpty` on a `List.cons` object returns
 `lean_box(0)`, from every memory (claim level 1).** For every two payloads `head`, `tail` that fit

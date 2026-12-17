@@ -192,7 +192,7 @@ theorem clight1BoxZeroCallRuns
   exact ⟨_, .cons
     (ClightSemantics.Step.call target.target.classify target.target.evaluateFunction
       arguments.evaluates findFunction
-      (Clight1.BoxHeader.boxFunction_type LP64ClightContext.context header.ids))
+      (Clight1.InitializationHeader.boxFunction_type LP64ClightContext.context header.ids))
     (body.steps caller result locals temps continuation)⟩
 
 /--
@@ -1045,8 +1045,9 @@ theorem AllocationRemainingFVarReads.papSetterArguments_of_erased
             Direct.Context.local_type_of_isObjectType read.argumentEmission typeLookup
               objectType
           obtain ⟨typeEq, expression, dereference⟩ := read.objectPointerVariable objectSurface
+          let readValue : Value := read.targetValue
           refine ⟨.local read.sourceName read.sourceSurfaceType :: surfaceTail,
-            read.targetValue :: targetTail, ?_, by simp [targetLength], ?_, ?_⟩
+            readValue :: targetTail, ?_, by simp [targetLength], ?_, ?_⟩
           · rw [List.mapM_cons]
             simp only [Direct.emitArg, read.argumentEmission, emissionTail]
             rfl

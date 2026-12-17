@@ -9,6 +9,7 @@ import CertiLeanTest.Heap.OwnedCall.Certificate
 import CertiLean.Simulation.Concrete.Body.Callee
 import CertiLean.Tactic.Body.Search
 import CertiLean.Tactic.CodeReady
+import CertiLean.EndToEnd.Closing.CalleeParameters
 
 /-!
 # `field` as a framed callee
@@ -27,9 +28,9 @@ local table where `fieldCallee` and `fieldOfOwnedCallee` need it.
 
 `fieldCallee` is the `GeneratedCallee` of `field` in the checked program `checked`: that
 placement, the readiness facts of the function-section certificate, and the compiler facts of the
-body (`fieldCodeReady`, `fieldSelfCallsReady`, the parameter origin of `p.1`), each computed by
-the kernel; the field `parameterTypes` is `fieldContext_localType`, the emitter context types
-`p.1` as `obj`.
+body (`fieldCodeReady`, `fieldSelfCallsReady`), each computed by the kernel, and the parameter
+origin and parameter facts of `p.1` from one kernel evaluation of
+`Closing.calleeParametersCheck`.
 
 -/
 
@@ -72,27 +73,20 @@ abbrev unboxLet : LetDecl .impure where
 abbrev fieldCode : Code .impure :=
   .let projectionLet (.let unboxLet (.return (uniqFVarId 3)))
 
-theorem fieldValue_eq : fieldDeclaration.value = .code fieldCode := by
-  kernel_rfl
+certilean_certificate value_eq (name := fieldValue_eq) (declaration := fieldDeclaration)
+    (code := fieldCode)
 
 /-- The emitter context inside `field`. -/
-abbrev fieldContext : Direct.Context :=
-  FunctionContext.forDeclaration (resolved.context runtime) fieldDeclaration
+certilean_certificate directContext (name := fieldContext) (declaration := fieldDeclaration)
 
 /-- The C names and modes the emitter resolves for `field`. -/
-def fieldInformation : Direct.FunctionInfo :=
-  okValue (Direct.requireFunction (resolved.context runtime) fieldDeclaration.name)
-    (by decide +kernel)
+certilean_certificate information (name := fieldInformation) (declaration := fieldDeclaration)
 
-theorem fieldRequireFunction_eq :
-    Direct.requireFunction (resolved.context runtime) fieldDeclaration.name =
-      .ok fieldInformation :=
-  eq_okValue _ _
+certilean_certificate requireFunction_eq (name := fieldRequireFunction_eq)
+    (declaration := fieldDeclaration) (information := fieldInformation)
 
-theorem fieldDefinition_eq :
-    Direct.emitFunctionDefinition (resolved.context runtime) fieldDeclaration =
-      .ok (some fieldFunction.definition) := by
-  kernel_rfl
+certilean_certificate definition_eq (name := fieldDefinition_eq) (declaration := fieldDeclaration)
+    (definition := fieldFunction.definition)
 
 certilean_certificate lowered_eq (name := fieldLowered_eq) (function := fieldFunction)
     (lowered := fieldLowered)
@@ -100,79 +94,34 @@ certilean_certificate lowered_eq (name := fieldLowered_eq) (function := fieldFun
 /-! ## The emitted placement -/
 
 /-- The lowering of `field`'s parameter list from the string table it is lowered with. -/
-def fieldParameterLowering : List (Clight.Ident × Clight.CType) × ToClight.State :=
-  okValue
-    ((fieldFunction.definition.parameters.mapM (ToClight.addParameter clightContext)).run
-      { stringTable := fieldFunction.stringTable })
-    (by decide +kernel)
+certilean_certificate parameterLowering (name := fieldParameterLowering)
+    (definition := fieldFunction.definition) (stringTable := fieldFunction.stringTable)
 
 /-- The lowering state at `_start` of `field`. -/
-abbrev fieldStartState : ToClight.State :=
-  fieldParameterLowering.2
+certilean_certificate startState (name := fieldStartState) (lowering := fieldParameterLowering)
 
 /-- The Surface-C body the emitter produces for `field`. -/
-def fieldSurfaceBody : Surface.Statement :=
-  okValue (Direct.emitCode fieldContext fieldCode) (by decide +kernel)
+certilean_certificate body (name := fieldSurfaceBody) (context := fieldContext) (code := fieldCode)
 
 /-- The checked Clight lowering of `field`'s body at `_start`. -/
-def fieldBodyLowering : List Clight.Statement × ToClight.State :=
-  okValue ((ToClight.lowerStatements clightContext [fieldSurfaceBody]).run fieldStartState)
-    (by decide +kernel)
+certilean_certificate bodyLowering (name := fieldBodyLowering) (body := fieldSurfaceBody)
+    (state := fieldStartState)
 
 /-- The emitted placement of `field`'s body inside its lowered C function: nothing precedes
 `_start`, as the parameter is an ordinary C parameter. -/
-def fieldPlacement
-    (runtime : Concrete.Runtime.Interface)
-    (continuation : ClightSemantics.Continuation (clightModel checked runtime)) :
-    EmittedFunctionStartPlacement fieldContext fieldCode clightContext fieldLowered
-      continuation where
-  definition := fieldFunction.definition
-  stringTable := fieldFunction.stringTable
-  parameters := fieldParameterLowering.1
-  parameterState := fieldStartState
-  bodyInitialLoweringState := fieldStartState
-  bodyFinalLoweringState := fieldBodyLowering.2
-  surfaceOuterBefore := []
-  body := fieldSurfaceBody
-  entryName := "_start"
-  entryLabel := LP64ClightContext.sourceIdentifier "_start"
-  clightOuterBefore := []
-  bodyStatements := fieldBodyLowering.1
-  bodyEmission := eq_okValue _ _
-  definitionBody := by kernel_rfl
-  parametersLowering := eq_okValue _ _
-  entryIdentifier := rfl
-  outerBeforeLowering := by
-    rw [ToClight.lowerStatements]
-    rfl
-  bodyLowering := eq_okValue _ _
-  functionLowering := fieldLowered_eq
-  outerLabelsAbsent := by
-    intro statement member
-    simp at member
+certilean_certificate placement (name := fieldPlacement) (model := clightModel checked)
+    (definition := fieldFunction.definition) (stringTable := fieldFunction.stringTable)
+    (body := fieldSurfaceBody) (code := fieldCode) (context := fieldContext)
+    (lowered := fieldLowered) (lowering := fieldParameterLowering) (state := fieldStartState)
+    (statements := fieldBodyLowering) (lowered_eq := fieldLowered_eq)
 
 /-- The emitted function of `field`, with the emission and placement data from which its
 separation from runtime helper names is derived. -/
-def fieldFunctionNames
-    (runtime : Concrete.Runtime.Interface)
-    (continuation : ClightSemantics.Continuation (clightModel checked runtime)) :
-    OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-      (model := clightModel checked runtime)
-      (clightContext := LP64ClightContext.context)
-      fieldContext fieldLowered.function where
-  code := fieldCode
-  lowered := fieldLowered
-  continuation := continuation
-  placement := fieldPlacement runtime continuation
-  function_eq := rfl
-  baseContext := resolved.context OwnedCall.runtime
-  declaration := fieldDeclaration
-  info := fieldInformation
-  sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-  requireFunction := fieldRequireFunction_eq
-  active := by decide +kernel
-  value_eq := fieldValue_eq
-  emission := fieldDefinition_eq
+certilean_certificate functionNames (name := fieldFunctionNames) (code := fieldCode)
+    (declaration := fieldDeclaration) (context := fieldContext) (lowered := fieldLowered)
+    (placement := fieldPlacement) (information := fieldInformation)
+    (requireFunction_eq := fieldRequireFunction_eq) (value_eq := fieldValue_eq)
+    (definition_eq := fieldDefinition_eq)
 
 /-! ## The C locals of the module -/
 
@@ -189,19 +138,6 @@ certilean_certificate declaration_mem (name := fieldDeclaration_mem)
 certilean_certificate emitJoinPoints_eq (name := fieldEmitJoinPoints_eq)
     (context := fieldContext) (code := fieldCode)
 
-/-- The parameter of `field`'s C function: `lean_object *v_p_1_`. -/
-theorem fieldLowered_parameters :
-    fieldLowered.function.parameters =
-      [(LP64ClightContext.sourceIdentifier "v_p_1_", objectType)] := by
-  kernel_rfl
-
-/-- The locals of `field`'s C function: the projected field and the unboxed word. -/
-theorem fieldLowered_variables :
-    fieldLowered.function.variables =
-      [(LP64ClightContext.sourceIdentifier "v_fst_2_", objectType),
-        (LP64ClightContext.sourceIdentifier "v___x_3_", .int .i32 .unsigned Clight.noAttr)] := by
-  kernel_rfl
-
 /-- The internalized parameter `p.1 : obj` of `field`, borrowed. -/
 abbrev fieldParameter : Param .impure where
   fvarId := uniqFVarId 1
@@ -209,18 +145,8 @@ abbrev fieldParameter : Param .impure where
   type := obj
   borrow := true
 
-theorem fieldParams_eq : fieldDeclaration.params = #[fieldParameter] := by
-  kernel_rfl
-
-/-- The checked lowering binding of `field`'s parameter. -/
-def fieldParameterBinding : ToClight.LocalBinding where
-  sourceName := "v_p_1_"
-  identifier := LP64ClightContext.sourceIdentifier "v_p_1_"
-  type := objectType
-  kind := .variable
-
-theorem fieldStartState_locals : fieldStartState.locals = [fieldParameterBinding] := by
-  kernel_rfl
+certilean_certificate params_eq (name := fieldParams_eq) (declaration := fieldDeclaration)
+    (parameters := #[fieldParameter])
 
 /-! ## The compiler readiness of `field` -/
 
@@ -233,132 +159,26 @@ theorem fieldCodeReady :
   two_lets_code_ready []
 
 /-- `field`'s body contains no self call. -/
-theorem fieldSelfCallsReady :
-    Readiness.CodeSelfCallsReady fieldContext.currentFunction
-      fieldContext.currentParameters.toList fieldCode :=
-  .letDecl trivial (.letDecl trivial .return)
-
-/-- `field`'s body creates no partial application. -/
-def fieldPartialApplicationsReady
-    (runtime : Concrete.Runtime.Interface) :
-    PartialApplicationReadiness.CodeReady
-      (clightModel checked runtime) fieldContext LP64ClightContext.context fieldCode :=
-  .letDecl () (.letDecl () .return)
-
-/-- `field`'s body creates no partial application in its generated function. -/
-def fieldPartialApplicationLocalsReady :
-    PartialApplicationLocalReadiness.CodeReady fieldContext
-      LP64ClightContext.context fieldLowered.function fieldCode :=
-  .letDecl () (.letDecl () .return)
+certilean_certificate selfCallsReady (name := fieldSelfCallsReady) (context := fieldContext)
+    (code := fieldCode)
 
 /-- The lowering identifiers of `field`'s locals at `_start` are their source identifiers. -/
-theorem fieldLoweringIdentifiers :
-    fieldStartState.SourceIdentifiersAgree LP64ClightContext.context := by
-  intro name binding found
-  rw [fieldStartState_locals] at found
-  simp only [ToClight.findLocal?] at found
-  split at found
-  · next sameName =>
-      cases found
-      rw [← sameName]
-      rfl
-  · cases found
-
-theorem fieldParameterLookup :
-    ToClight.findLocal? "v_p_1_" fieldStartState.locals =
-      some fieldParameterBinding := by
-  rw [fieldStartState_locals]
-  simp [ToClight.findLocal?, fieldParameterBinding]
-
-theorem fieldParameterTypeTranslation :
-    ToClight.ofType LP64ClightContext.context (.pointer .leanObject) =
-      .ok fieldParameterBinding.type := by
-  kernel_rfl
-
-/-- The checked binding of `field`'s parameter at `_start`. -/
-def fieldParameterOrigin :
-    LocalBindingOrigin fieldContext LP64ClightContext.context fieldStartState
-      (uniqFVarId 1) where
-  sourceName := "v_p_1_"
-  sourceSurfaceType := .pointer .leanObject
-  binding := fieldParameterBinding
-  localEmission := by kernel_rfl
-  bindingLookup := fieldParameterLookup
-  typeTranslation := fieldParameterTypeTranslation
-  variableKind := rfl
+certilean_certificate startState_identifiers (name := fieldLoweringIdentifiers)
+    (state := fieldStartState)
 
 /-! ## The callee -/
 
-/-- The emitter context of `field` types its parameter `p.1` as `obj`. -/
-certilean_certificate localType (name := fieldContext_localType)
-    (context := fieldContext) (fvar := uniqFVarId 1) (type := obj)
-
 /-- `field` as a generated callee of `checked`: its emitted placement, readiness facts and
 parameter origin, each computed by the kernel from the recorded module. -/
-def fieldCallee (runtime : Concrete.Runtime.Interface) : GeneratedCallee checked runtime where
-  baseContext := resolved.context OwnedCall.runtime
-  directContext := fieldContext
-  declaration := fieldDeclaration
-  code := fieldCode
-  info := fieldInformation
-  lowered := fieldLowered
-  placement := fieldPlacement runtime .stop
-  outerEmpty := rfl
-  joinPoints := fieldEmitJoinPoints_eq
-  context_eq := rfl
-  functionInfo := fieldRequireFunction_eq
-  active := by decide +kernel
-  value := fieldValue_eq
-  functionEmission := fieldDefinition_eq
-  parametersReady :=
-    functionSectionCertificate.functionParametersCNamesReady fieldDeclaration_mem
-  boxedParametersReady :=
-    functionSectionCertificate.boxedEntryParametersReady fieldDeclaration_mem
-  labelsUnique :=
-    functionSectionCertificate.codeGeneratedLabelsUnique fieldDeclaration_mem fieldValue_eq
-  cNamesReady := functionSectionCertificate.codeCNamesReady fieldDeclaration_mem fieldValue_eq
-  joinResolutionReady :=
-    functionSectionCertificate.codeJoinResolutionReady fieldDeclaration_mem fieldValue_eq
-  jumpTypesReady :=
-    functionSectionCertificate.codeJumpTypesReady fieldDeclaration_mem fieldValue_eq
-  selfCallsReady := fieldSelfCallsReady
-  partialApplicationsReady := ⟨fieldPartialApplicationsReady runtime⟩
-  objectRepresentationsReady :=
-    functionSectionCertificate.codeObjectRepresentationsReady fieldDeclaration_mem
-      fieldValue_eq
-  scalarBoxingReady :=
-    functionSectionCertificate.codeScalarBoxingReady fieldDeclaration_mem fieldValue_eq
-  returnTypesReady :=
-    functionSectionCertificate.codeReturnTypesReady fieldDeclaration_mem fieldValue_eq
-  partialApplicationLocalsReady :=
-    PartialApplicationLocalReadiness.Environment.empty
-      ⟨fieldPartialApplicationLocalsReady⟩
-  globals := GlobalInfo.empty
-  globalsCovered := Readiness.ContextCoversGlobals.empty fieldContext
-  ready := fieldCodeReady
-  origins := .cons fieldParameterOrigin .nil
-  parameters_eq := fieldLowered_parameters
-  namesNodup := by
-    rw [fieldLowered_parameters, fieldLowered_variables]
-    simp [sourceIdentifier_eq_iff]
-  parametersByValue := by
-    rw [fieldLowered_parameters]
-    intro parameter member
-    simp only [List.mem_singleton] at member
-    subst member
-    exact .pointer _ _
-  loweringIdentifiers := fieldLoweringIdentifiers
-  localNamesInjective :=
-    localNamesInjective_forDeclaration
-      (by decide +kernel)
-  parametersNodup := by decide +kernel
-  parameterTypes := by
-    intro parameter member
-    have members : fieldDeclaration.params.toList = [fieldParameter] := by
-      rw [fieldParams_eq]
-    rw [members, List.mem_singleton] at member
-    subst member
-    exact fieldContext_localType
+certilean_certificate callee (name := fieldCallee) (code := fieldCode)
+    (context := fieldContext) (declaration := fieldDeclaration) (information := fieldInformation)
+    (lowered := fieldLowered) (placement := fieldPlacement runtime) (state := fieldStartState)
+    (joinPoints := fieldEmitJoinPoints_eq) (requireFunction_eq := fieldRequireFunction_eq)
+    (value_eq := fieldValue_eq) (definition_eq := fieldDefinition_eq)
+    (functionSection := functionSectionCertificate) (declaration_mem := fieldDeclaration_mem)
+    (selfCallsReady := fieldSelfCallsReady) (globals := GlobalInfo.empty)
+    (globalsCovered := Readiness.ContextCoversGlobals.empty fieldContext)
+    (ready := fieldCodeReady) (loweringIdentifiers := fieldLoweringIdentifiers)
 
 end
 

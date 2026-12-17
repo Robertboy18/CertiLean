@@ -26,7 +26,7 @@ A successful monadic statement map is declaration-free when every emitted
 element is declaration-free.
 -/
 theorem mapM_declarationFree
-    {emit : α → Direct.EmitResult Surface.Statement}
+    {emit : α → Except Direct.Error Surface.Statement}
     (inputs : List α)
     (free :
       ∀ input statement,
@@ -34,32 +34,9 @@ theorem mapM_declarationFree
           ToClight.DeclarationFreeStatement statement)
     {statements : List Surface.Statement}
     (emitted : inputs.mapM emit = .ok statements) :
-    ToClight.DeclarationFreeStatements statements := by
-  induction inputs generalizing statements with
-  | nil =>
-      simp only [List.mapM_nil] at emitted
-      injection emitted with statements_eq
-      subst statements
-      exact .nil
-  | cons input inputs inductionHypothesis =>
-      cases headEmission : emit input with
-      | error error =>
-          simp only [List.mapM_cons, headEmission] at emitted
-          cases emitted
-      | ok statement =>
-          cases tailEmission : inputs.mapM emit with
-          | error error =>
-              simp only [List.mapM_cons, headEmission, tailEmission]
-                at emitted
-              cases emitted
-          | ok tail =>
-              have headFree := free input statement headEmission
-              have tailFree := inductionHypothesis tailEmission
-              simp only [List.mapM_cons, headEmission, tailEmission]
-                at emitted
-              injection emitted with statements_eq
-              subst statements
-              exact .cons headFree tailFree
+    ToClight.DeclarationFreeStatements statements :=
+  Readiness.mapM_ok_induction (motive := fun _ statements => ToClight.DeclarationFreeStatements statements) .nil
+    (fun input statement _ _ emission tailFree => .cons (free input statement emission) tailFree) emitted
 
 /-- Constructor-field stores contain no automatic declarations. -/
 theorem ctorSetStatements_declarationFree
@@ -212,7 +189,7 @@ A successful monadic filter-map preserves declaration-name separation when
 every retained statement does.
 -/
 theorem filterMapM_declaredNamesAvoid
-    {emit : α → Direct.EmitResult (Option Surface.Statement)}
+    {emit : α → Except Direct.Error (Option Surface.Statement)}
     {selectedName : String}
     (inputs : List α)
     (safe :
@@ -221,44 +198,15 @@ theorem filterMapM_declaredNamesAvoid
           DeclaredNamesAvoidStatement selectedName statement)
     {statements : List Surface.Statement}
     (emitted : inputs.filterMapM emit = .ok statements) :
-    DeclaredNamesAvoidStatements selectedName statements := by
-  induction inputs generalizing statements with
-  | nil =>
-      simp only [List.filterMapM_nil] at emitted
-      injection emitted with statements_eq
-      subst statements
-      exact .nil
-  | cons input inputs inductionHypothesis =>
-      cases headEmission : emit input with
-      | error error =>
-          simp only [List.filterMapM_cons, headEmission] at emitted
-          cases emitted
-      | ok optionalStatement =>
-          cases optionalStatement with
-          | none =>
-              have tailEmission :
-                  inputs.filterMapM emit = .ok statements := by
-                simpa only [List.filterMapM_cons, headEmission,
-                  Bind.bind, Except.bind, Pure.pure,
-                  Except.pure] using emitted
-              exact inductionHypothesis tailEmission
-          | some statement =>
-              cases tailEmission : inputs.filterMapM emit with
-              | error error =>
-                  simp only [List.filterMapM_cons, headEmission,
-                    tailEmission] at emitted
-                  cases emitted
-              | ok tail =>
-                  have headSafe := safe input statement headEmission
-                  have tailSafe := inductionHypothesis tailEmission
-                  simp only [List.filterMapM_cons, headEmission,
-                    tailEmission] at emitted
-                  injection emitted with statements_eq
-                  subst statements
-                  exact .cons headSafe tailSafe
+    DeclaredNamesAvoidStatements selectedName statements :=
+  Readiness.filterMapM_ok_induction
+    (motive := fun _ statements => DeclaredNamesAvoidStatements selectedName statements) .nil
+    (fun _ _ _ _ tailSafe => tailSafe)
+    (fun input statement _ _ emission tailSafe => .cons (safe input statement emission) tailSafe) emitted
 
 open CertiLean.EmitC.ConstructorCorrespondence
-  (TailCallTriple IndexedTailCallTriple emitTailAssignment emitTailDeclaration emitTailCopy)
+  (TailCallTriple IndexedTailCallTriple emitTailAssignment emitTailDeclaration emitTailCopy
+    emitTailAssignment_some emitTailDeclaration_some emitTailCopy_some)
 
 /-- Direct self-tail assignments contain no automatic declarations. -/
 theorem emitTailAssignment_declarationFree
@@ -267,26 +215,8 @@ theorem emitTailAssignment_declarationFree
     (emitted :
       emitTailAssignment triple = .ok (some statement)) :
     ToClight.DeclarationFreeStatement statement := by
-  rcases triple with ⟨⟨parameter, argument⟩, surfaceArgument⟩
-  cases same :
-      Direct.parameterEqualsArgument parameter argument with
-  | true =>
-      simp only [emitTailAssignment, same, ite_true] at emitted
-      cases emitted
-  | false =>
-      cases parameterEmission :
-          Direct.parameterExpression parameter with
-      | error error =>
-          simp only [emitTailAssignment, same, Bool.false_eq_true,
-            ↓reduceIte, parameterEmission] at emitted
-          cases emitted
-      | ok expression =>
-          simp only [emitTailAssignment, same, Bool.false_eq_true,
-            ↓reduceIte, parameterEmission] at emitted
-          injection emitted with optional_eq
-          injection optional_eq with statement_eq
-          subst statement
-          exact .assign _ _
+  obtain ⟨_, _, _, rfl⟩ := emitTailAssignment_some emitted
+  exact .assign _ _
 
 /-- Buffered self-tail declarations use only the indexed temporary name. -/
 theorem emitTailDeclaration_declaredNamesAvoid
@@ -298,26 +228,8 @@ theorem emitTailDeclaration_declaredNamesAvoid
     (emitted :
       emitTailDeclaration triple = .ok (some statement)) :
     DeclaredNamesAvoidStatement selectedName statement := by
-  rcases triple with
-    ⟨⟨⟨parameter, argument⟩, surfaceArgument⟩, index⟩
-  cases same :
-      Direct.parameterEqualsArgument parameter argument with
-  | true =>
-      simp only [emitTailDeclaration, same, ite_true] at emitted
-      cases emitted
-  | false =>
-      cases typeEmission : Direct.ofImpureType parameter.type with
-      | error error =>
-          simp only [emitTailDeclaration, same,
-            Bool.false_eq_true, ↓reduceIte, typeEmission] at emitted
-          cases emitted
-      | ok type =>
-          simp only [emitTailDeclaration, same,
-            Bool.false_eq_true, ↓reduceIte, typeEmission] at emitted
-          injection emitted with optional_eq
-          injection optional_eq with statement_eq
-          subst statement
-          exact .declareAutomatic _ _ _ (temporary_ne index)
+  obtain ⟨_, _, _, rfl⟩ := emitTailDeclaration_some emitted
+  exact .declareAutomatic _ _ _ (temporary_ne _)
 
 /-- Copies out of buffered self-tail temporaries declare no locals. -/
 theorem emitTailCopy_declarationFree
@@ -326,33 +238,8 @@ theorem emitTailCopy_declarationFree
     (emitted :
       emitTailCopy triple = .ok (some statement)) :
     ToClight.DeclarationFreeStatement statement := by
-  rcases triple with
-    ⟨⟨⟨parameter, argument⟩, surfaceArgument⟩, index⟩
-  cases same :
-      Direct.parameterEqualsArgument parameter argument with
-  | true =>
-      simp only [emitTailCopy, same, ite_true] at emitted
-      cases emitted
-  | false =>
-      cases typeEmission : Direct.ofImpureType parameter.type with
-      | error error =>
-          simp only [emitTailCopy, same, Bool.false_eq_true,
-            ↓reduceIte, typeEmission] at emitted
-          cases emitted
-      | ok type =>
-          cases parameterEmission :
-              Direct.parameterExpression parameter with
-          | error error =>
-              simp only [emitTailCopy, same, Bool.false_eq_true,
-                ↓reduceIte, typeEmission, parameterEmission] at emitted
-              cases emitted
-          | ok expression =>
-              simp only [emitTailCopy, same, Bool.false_eq_true,
-                ↓reduceIte, typeEmission, parameterEmission] at emitted
-              injection emitted with optional_eq
-              injection optional_eq with statement_eq
-              subst statement
-              exact .assign _ _
+  obtain ⟨_, _, _, _, _, rfl⟩ := emitTailCopy_some emitted
+  exact .assign _ _
 
 /--
 A successful self-tail-call emission only declares indexed `_tmp_` locals and
@@ -405,37 +292,19 @@ theorem parameterDeclarations_declaredNamesAvoid
           (← Direct.ofImpureType parameter.type)
           (Direct.binderName parameter.binderName) none) =
         .ok statements) :
-    DeclaredNamesAvoidStatements selectedName statements := by
-  induction parameters generalizing statements with
-  | nil =>
-      simp only [List.mapM_nil] at emitted
-      injection emitted with statements_eq
-      subst statements
-      exact .nil
-  | cons parameter parameters inductionHypothesis =>
+    DeclaredNamesAvoidStatements selectedName statements :=
+  Readiness.mapM_ok_induction
+    (motive := fun _ statements => DeclaredNamesAvoidStatements selectedName statements) .nil
+    (fun parameter statement _ _ emission tailSafe => by
       cases typeEmission : Direct.ofImpureType parameter.type with
       | error error =>
-          simp only [List.mapM_cons, typeEmission] at emitted
-          cases emitted
+          simp only [typeEmission, Bind.bind, Except.bind] at emission
+          cases emission
       | ok type =>
-          cases restEmission :
-              parameters.mapM (fun parameter => do
-                return Surface.Statement.declare .automatic
-                  (← Direct.ofImpureType parameter.type)
-                  (Direct.binderName parameter.binderName) none) with
-          | error error =>
-              simp only [List.mapM_cons, typeEmission, restEmission]
-                at emitted
-              cases emitted
-          | ok rest =>
-              have restSafe := inductionHypothesis restEmission
-              simp only [List.mapM_cons, typeEmission, restEmission]
-                at emitted
-              injection emitted with statements_eq
-              subst statements
-              exact .cons
-                (.declareAutomatic _ _ _ (binder_ne parameter.binderName))
-                restSafe
+          simp only [typeEmission, Bind.bind, Pure.pure, Except.bind, Except.pure] at emission
+          injection emission with emission
+          subst emission
+          exact .cons (.declareAutomatic _ _ _ (binder_ne parameter.binderName)) tailSafe) emitted
 
 /--
 The variable-allocation pass declares only generated binder names.
@@ -660,36 +529,17 @@ theorem jumpAssignments_declarationFree
           (← Direct.parameterExpression assignment.1)
           assignment.2) =
         .ok statements) :
-    ToClight.DeclarationFreeStatements statements := by
-  induction assignments generalizing statements with
-  | nil =>
-      simp only [List.mapM_nil] at emitted
-      injection emitted with statements_eq
-      subst statements
-      exact .nil
-  | cons assignment assignments inductionHypothesis =>
-      cases parameterEmission :
-          Direct.parameterExpression assignment.1 with
-      | error error =>
-          simp only [List.mapM_cons, parameterEmission] at emitted
-          cases emitted
-      | ok parameter =>
-          cases restEmission :
-              assignments.mapM (fun assignment => do
-                return Surface.Statement.assign
-                  (← Direct.parameterExpression assignment.1)
-                  assignment.2) with
-          | error error =>
-              simp only [List.mapM_cons, parameterEmission,
-                restEmission] at emitted
-              cases emitted
-          | ok rest =>
-              have restFree := inductionHypothesis restEmission
-              simp only [List.mapM_cons, parameterEmission,
-                restEmission] at emitted
-              injection emitted with statements_eq
-              subst statements
-              exact .cons (.assign _ _) restFree
+    ToClight.DeclarationFreeStatements statements :=
+  mapM_declarationFree assignments (fun assignment statement h => by
+    cases hparameter : Direct.parameterExpression assignment.1 with
+    | error error =>
+        simp only [hparameter, Bind.bind, Except.bind] at h
+        cases h
+    | ok parameter =>
+        simp only [hparameter, Bind.bind, Pure.pure, Except.bind, Except.pure] at h
+        injection h with h
+        subst h
+        exact .assign _ _) emitted
 
 /-- The three generated local-name families used by code emission. -/
 structure GeneratedNameSeparation (selectedName : String) : Prop where

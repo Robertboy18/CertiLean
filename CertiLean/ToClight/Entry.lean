@@ -1319,7 +1319,7 @@ theorem emitFunctionDefinition_boxed_body
             type := .pointer .leanObjectPointer
             name := some "_args"
           } : Surface.Parameter)] :
-          Direct.EmitResult (List Surface.Parameter)) =
+          Except Direct.Error (List Surface.Parameter)) =
           .ok parameters := by
       simpa [ConstructorCorrespondence.emitDefinitionParameters,
         context, hemptyFalse, hboxedEntry, hboxed,

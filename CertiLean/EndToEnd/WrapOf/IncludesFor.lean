@@ -13,31 +13,30 @@ import CertiLean.EndToEnd.Runtime.FieldEntry
 # `wrapOf` at every runtime that meets the helper contracts at the external functions it calls
 
 The C function of `wrapOf` calls the one of `wrap`, which calls three external functions of the
-generated runtime: `lean_box_uint32`, `lean_alloc_ctor` and `lean_ctor_set` (`CalledExternal`,
-the set computed from the two bodies by `calledExternals_eq`).
-`IncludesFor runtime ids` is `GeneratedRuntime.IncludesOn CalledExternal runtime checked ids`:
-`runtime` meets the helper contracts of the generated runtime at these three external functions,
-and its other external calls are free (they may be absent, or differ from every rule of the
-generated runtime).
+generated runtime: `lean_box_uint32`, `lean_alloc_ctor` and `lean_ctor_set` (`CalledExternal`, the
+set computed from the two bodies by `Source.Claim.calledExternals_eq_of_check`).
+`GeneratedRuntime.IncludesOn CalledExternal runtime checked ids` says that `runtime` meets the
+helper contracts of the generated runtime at these three external functions, and its other external
+calls are free (they may be absent, or differ from every rule of the generated runtime).
 
-* `calledExternals_eq`: the external functions that the C functions of `wrapOf` and `wrap`
-  (`functionIdentifiers`) call (`Source.Claim.CalledExternals checked functionIdentifiers`,
-  computed from the two bodies) are the three of `CalledExternal`, an instance of the general
-  `Source.Claim.calledExternals_eq_of_check` (EndToEnd/IncludesFor.lean) at their list;
 * `checked_variables_not_volatile`: no global variable of `checked` is volatile (a kernel check);
 * `wrapOfReturns_some_of_includesFor`: `wrapOfReturns_some` at every runtime with
-  `IncludesFor`. The run at the generated runtime over `runtime` is a run at `runtime`
+  `IncludesOn CalledExternal`. The run at the generated runtime over `runtime` is a run at `runtime`
   (`GeneratedRuntime.Steps.of_callsClosedCheck`, through the kernel check
   `Source.Claim.callsClosedCheck` at `functionIdentifiers`, under which they call only themselves
-  and the external functions that `checked` defines at their callees, and `calledExternals_eq`),
+  and the external functions that `checked` defines at their callees, and
+  `Source.Claim.calledExternals_eq_of_check` at the list of the external functions that the C
+  functions of `wrapOf` and `wrap` call, computed from the two bodies: the three of
+  `CalledExternal`),
   rebased onto every continuation (`ClightSemantics.Steps.rebase_returning`);
 * `wrapOfReturns_some_restrict`: it at the generated runtime cut down to the three external
   functions (`GeneratedRuntime.restrict CalledExternal`), a runtime that has no external call at
   any other external function;
-* `wrapOfEntry_runs`: the `int (void)` entry that calls `wrapOf` on `x` and returns field `0` of
-  the object, `lean_unbox(lean_ctor_get(t, 0))` inline (`EntryPointClight.callFieldEntry`),
-  appended to `checked` as its `main`, runs from every initial state to `x` at every runtime with
-  `IncludesFor` (`EndToEnd.entryProgram_runs_field`), at every checked program with that input.
+* `wrapOfEntry_runs`: the `int (void)` entry that calls `wrapOf` on `x` and returns field `0` of the
+  object, `lean_unbox(lean_ctor_get(t, 0))` inline (`EntryPointClight.callFieldEntry`), appended to
+  `checked` as its `main`, runs from every initial state to `x` at every runtime with
+  `IncludesOn CalledExternal` (`EndToEnd.entryProgram_runs_field`), at every checked program with
+  that input.
 
 These are statements about the one program `checked` of `wrapOf`, for every runtime interface,
 identifier set, word, memory and continuation (and, in `wrapOfEntry_runs`, every entry identifier
@@ -65,13 +64,6 @@ def CalledExternal (external : Clight.ExternalFunction) : Prop :=
     external = ConstructorAllocation.external LP64ClightContext.context ∨
     external = ObjectSet.setterExternal LP64ClightContext.context
 
-/-- `runtime` meets the helper contracts of `GeneratedRuntime _ checked ids` at the external
-functions that `wrapOf` calls (`CalledExternal`); nothing is said about its other external
-calls. -/
-abbrev IncludesFor (runtime : Concrete.Runtime.Interface)
-    (ids : ProjectionHeaderClight.Identifiers) : Prop :=
-  GeneratedRuntime.IncludesOn CalledExternal runtime checked ids
-
 /-- The C names of the functions of `wrapOf` and `wrap`. -/
 def functionNames : List String :=
   [wrapOfFunction.definition.name, wrapFunction.definition.name]
@@ -85,17 +77,6 @@ theorem namedFundef_wrapOf :
     namedFundef checked wrapOfFunction.definition.name =
       some (.internal wrapOfLowered.function) := by
   kernel_rfl
-
-/-- **`CalledExternal` is the set computed from the bodies**: the external functions that `checked`
-defines at the callees of the C functions of `wrapOf` and `wrap` (`Source.Claim.CalledExternals`)
-are `lean_box_uint32`, `lean_alloc_ctor` and `lean_ctor_set`: their list
-(`Source.Claim.calledExternalList`) is these three (a kernel evaluation), the instance of
-`Source.Claim.calledExternals_eq_of_check`. -/
-theorem calledExternals_eq : CalledExternals checked functionIdentifiers = CalledExternal :=
-  calledExternals_eq_of_check [ScalarBoxing.boxExternal LP64ClightContext.context .uint32,
-    ConstructorAllocation.external LP64ClightContext.context,
-    ObjectSet.setterExternal LP64ClightContext.context] (by kernel_rfl) fun _ => by
-      simp [CalledExternal]
 
 /-- **No global variable of `checked` is volatile**: every variable that `checked` (the C program of
 `wrapOf` and `wrap`) defines has `volatile = false` (a kernel check over its definitions), so each
@@ -114,21 +95,24 @@ theorem checked_variables_not_volatile :
 
 /--
 **The call of `wrapOf`'s generated C function returns `some x` at every runtime that meets the
-helper contracts at `lean_box_uint32`, `lean_alloc_ctor` and `lean_ctor_set`** (`IncludesFor`),
-whatever its other external calls are. For every runtime interface `runtime`, identifier set
-`ids` with `IncludesFor runtime ids`, word `x`, memory and continuation, the call of `wrapOf`'s
-function on `x` in the concrete Clight model of `runtime` returns to
-`continuation.callContinuation` a pointer to the start of a valid block whose `int` at byte 0
-(`m_rc`) reads `1`, whose 32-bit word at byte 4 reads `0x01010010` (`optionSome_header`), whose
-packed header tag reads `1` and whose object field `0` holds `lean_box(x)`: `wrapOfReturns_some`
-at `GeneratedRuntime runtime checked ids`, moved to `runtime`
+helper contracts at `lean_box_uint32`, `lean_alloc_ctor` and `lean_ctor_set`**
+(`IncludesOn CalledExternal`), whatever its other external calls are. For every runtime interface
+`runtime`, identifier set `ids` with `IncludesOn CalledExternal runtime checked ids`, word `x`,
+memory and continuation, the call of `wrapOf`'s function on `x` in the concrete Clight model of
+`runtime` returns to `continuation.callContinuation` a pointer to the start of a valid block whose
+`int` at byte 0 (`m_rc`) reads `1`, whose 32-bit word at byte 4 reads `0x01010010`
+(`optionSome_header`), whose packed header tag reads `1` and whose object field `0` holds
+`lean_box(x)`: `wrapOfReturns_some` at `GeneratedRuntime runtime checked ids`, moved to `runtime`
 (`GeneratedRuntime.Steps.of_callsClosedCheck`, through the kernel check
-`Source.Claim.callsClosedCheck` at `functionIdentifiers` and `calledExternals_eq`).
+`Source.Claim.callsClosedCheck` at `functionIdentifiers`, and `CalledExternal` as the set of the
+external functions that the two C functions call: their list, `Source.Claim.calledExternalList`, is
+`lean_box_uint32`, `lean_alloc_ctor` and `lean_ctor_set` by a kernel evaluation,
+`Source.Claim.calledExternals_eq_of_check`).
 -/
 theorem wrapOfReturns_some_of_includesFor
     (runtime : Concrete.Runtime.Interface)
     (ids : ProjectionHeaderClight.Identifiers)
-    (includes : IncludesFor runtime ids)
+    (includes : GeneratedRuntime.IncludesOn CalledExternal runtime checked ids)
     (x : UInt32)
     (initialMemory : Memory.State)
     (continuation :
@@ -145,7 +129,7 @@ theorem wrapOfReturns_some_of_includesFor
       Memory.dereference ProjectionHeaderClight.signedIntType finalMemory
         block Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
         (.int 1) ∧
-      Memory.dereference (ProjectionHeaderClight.objectPointerType ids)
+      Memory.dereference ids.objectPointerType
         finalMemory block (Layout.constructorObjectFieldOffset 0) .full
         (.long (taggedWord x.toNat)) := by
   have data := DataRuntimeIncludes.dataRuntime (ClosureRuntimeLayer.extend runtime) checked ids
@@ -154,9 +138,14 @@ theorem wrapOfReturns_some_of_includesFor
       data.constructor x initialMemory .stop
   have member : DefinedFunctions checked functionIdentifiers wrapOfLowered.function :=
     ⟨_, List.mem_cons_self .., Source.Claim.lookup_of_namedFundef namedFundef_wrapOf⟩
+  have called : CalledExternals checked functionIdentifiers = CalledExternal :=
+    calledExternals_eq_of_check [ScalarBoxing.boxExternal LP64ClightContext.context .uint32,
+      ConstructorAllocation.external LP64ClightContext.context,
+      ObjectSet.setterExternal LP64ClightContext.context] (by kernel_rfl) fun _ => by
+        simp [CalledExternal]
   have moved := GeneratedRuntime.Steps.of_callsClosedCheck
     (definitionNamesNodup_of programCertificate checked_input) (by kernel_rfl)
-    (calledExternals_eq ▸ includes) member steps
+    (called ▸ includes) member steps
   exact ⟨traces, finalMemory, block,
     ClightSemantics.Steps.rebase_returning continuation (by exact trivial)
       (by simp [clightModel]) moved, facts⟩
@@ -165,9 +154,9 @@ theorem wrapOfReturns_some_of_includesFor
 **`wrapOf` at a runtime with external calls at its three external functions only.**
 `GeneratedRuntime.restrict CalledExternal base checked ids` has the external calls of the generated
 runtime over `base` at `lean_box_uint32`, `lean_alloc_ctor` and `lean_ctor_set`, and no external
-call at any other external function (no closure, reference-count, `lean_is_scalar` or
-scalar-setter rule, and none of `base`): it differs from the generated runtime outside
-`CalledExternal`. It meets `IncludesFor` (`GeneratedRuntime.includesOn_restrict`), so the run of
+call at any other external function (no closure, reference-count, `lean_is_scalar` or scalar-setter
+rule, and none of `base`): it differs from the generated runtime outside `CalledExternal`. It meets
+`IncludesOn CalledExternal` (`GeneratedRuntime.includesOn_restrict`), so the run of
 `wrapOfReturns_some_of_includesFor` is a run at it: for the one program `checked`, every base,
 identifier set, word, memory and continuation.
 -/
@@ -192,7 +181,7 @@ theorem wrapOfReturns_some_restrict
       Memory.dereference ProjectionHeaderClight.signedIntType finalMemory
         block Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
         (.int 1) ∧
-      Memory.dereference (ProjectionHeaderClight.objectPointerType ids)
+      Memory.dereference ids.objectPointerType
         finalMemory block (Layout.constructorObjectFieldOffset 0) .full
         (.long (taggedWord x.toNat)) :=
   wrapOfReturns_some_of_includesFor _ ids
@@ -201,21 +190,21 @@ theorem wrapOfReturns_some_restrict
 
 /--
 **The `int (void)` entry that calls `wrapOf` and returns field `0` of the object runs to `x` at
-every runtime with `IncludesFor`.** For every runtime interface `runtime`, identifier set `ids`
-with `IncludesFor runtime ids`, word `x`, entry identifier `entry` that names no definition of
-`checked` and temporary `temp`: at every checked program whose input is `checked.input` with
-`callFieldEntry` of `wrapOf`'s function on `x` at field `0` appended at `entry` as its `main`
-(`int main(void) { t = wrapOf(x); return lean_unbox(lean_ctor_get(t, 0)); }`, the field read
-inline), every initial state at `runtime` runs to a final state with result `x`
+every runtime with `IncludesOn CalledExternal`.** For every runtime interface `runtime`, identifier
+set `ids` with `IncludesOn CalledExternal runtime checked ids`, word `x`, entry identifier `entry`
+that names no definition of `checked` and temporary `temp`: at every checked program whose input is
+`checked.input` with `callFieldEntry` of `wrapOf`'s function on `x` at field `0` appended at `entry`
+as its `main` (`int main(void) { t = wrapOf(x); return lean_unbox(lean_ctor_get(t, 0)); }`, the
+field read inline), every initial state at `runtime` runs to a final state with result `x`
 (`EndToEnd.RunsToFinal`). `EndToEnd.entryProgram_runs_field` from
 `wrapOfReturns_some_of_includesFor`; the composite environment of such a program is the one of
 `checked` (`buildCompositeEnvironment` is a function). One program, `checked`; every runtime
-interface with `IncludesFor`, every `x`, `entry` and `temp`.
+interface with `IncludesOn CalledExternal`, every `x`, `entry` and `temp`.
 -/
 theorem wrapOfEntry_runs
     (runtime : Concrete.Runtime.Interface)
     (ids : ProjectionHeaderClight.Identifiers)
-    (includes : IncludesFor runtime ids)
+    (includes : GeneratedRuntime.IncludesOn CalledExternal runtime checked ids)
     (x : UInt32) {entry temp : Clight.Ident}
     (fresh : entry ∉ checked.input.definitions.map Prod.fst) :
     ∀ program : CheckedProgram,

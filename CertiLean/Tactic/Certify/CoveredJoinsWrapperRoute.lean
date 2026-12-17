@@ -12,8 +12,14 @@ import CertiLean.EndToEnd.Closing.CoveredJoinsWrapper
 
 The terms of the claim of a wrapper `let y := m args; return y` of the member `m` of its module,
 whose body has reset blocks or join points: `Closing.Input.coveredJoinsWrapperRefines`, with one
-kernel evaluation of `checkCoveredJoins` on the member, one of `checkJoinsWrapper` on the wrapper
-and one of `checkCoveredBody` per other member (`certify?`).
+kernel evaluation of `checkJoinsMember` at `arms = true` on the member (`checkScalarJoinsOn …
+true … true` when the member reads scalar fields before its join points or reset blocks,
+`checkCoveredJoinsOn` otherwise; both at the field layouts of the reset blocks of fields of the
+member's parameters when it has some),
+one of `checkJoinsWrapper` on the wrapper and one of `checkCoveredBody` per other member
+(`certify?`). The claim is at the C arguments of the wrapper's parameters that are not void
+(`CoveredJoinsPresentEntryRefines`) when the wrapper has a void parameter, at all of them
+(`CoveredJoinsEntryRefines`) otherwise; the member may have void parameters.
 -/
 
 namespace CertiLean.Tactic.Certify.CoveredJoinsWrapperRoute
@@ -38,24 +44,42 @@ def joinsWrapper : List (Name × Code .impure) → Bool
   | _ => false
 
 /-- The statement and the proof of the covered claim of the wrapper `input` of the member
-`member` (with the readiness `memberReady`, the layouts `layouts`, the fuel `memberFuel` and the
-cost `budget`), as terms: `CoveredJoinsEntryRefines` of the wrapper at its function, `budget` and
-the layouts `layoutsTop`, in the module of the declarations of `member`, `input` and `others`, by
-`Closing.Input.coveredJoinsWrapperRefines`. `table` is the call table of `others`,
-`wrapperTable` the one of `member` and `others`; per other member its generated callee with three
-equations and one kernel evaluation of `checkCoveredBody` with the fuel and budget of `fuels` and
-`budgets`; the kernel's evaluations of `unboxedCheck`, `nonvoidCheck` and `checkCoveredJoins` on
-the member and of `checkJoinsWrapper` on the wrapper (`validate_rfl`); the names decided to be no
-modeled extern and distinct and the parameters to be distinct. -/
+`member` (with the readiness `memberReady`, the layouts `layouts`, the field layouts `fields?`, the
+fuel `memberFuel` and the cost `budget`), as terms: `CoveredJoinsEntryRefines` of the wrapper at its
+function (`CoveredJoinsPresentEntryRefines`, at the C arguments of its parameters that are not
+void, when `void` holds), `budget`, the layouts `layoutsTop` and the field layouts `fieldsTop?`
+(`fun _ => none` for `none`, as for `fields?`), in the module of the declarations of `member`,
+`input` and `others`, by `Closing.Input.coveredJoinsWrapperRefines` (with
+`CoveredJoinsEntryRefinesAt.allArguments` at `GeneratedCallee.parameters_length` unless `void`).
+`table` is the call table of `others`, `wrapperTable` the one of `member` and `others`; per other
+member its generated callee with three equations and one kernel evaluation of `checkCoveredBody`
+with the fuel and budget of `fuels` and `budgets`; the kernel's evaluations of `unboxedCheck` and
+`checkJoinsMember` at `scalar` and `arms = true` (`checkScalarJoinsOn … true … true` when `scalar`
+holds, `checkCoveredJoinsOn` otherwise, at `fields?`) on the member and of `checkJoinsWrapper` on
+the wrapper (`validate_rfl`); the names decided to be no modeled extern and distinct and the
+parameters to be distinct. -/
 def joinsWrapperTerms (inline input inputCallee member memberReady layouts layoutsTop : Ident)
-    (others callees : Array Ident) (table wrapperTable costs shaped : Term)
-    (fuels budgets : Array Nat) (memberFuel budget : Nat) : MacroM (Term × Term) := do
+    (fields? fieldsTop? : Option Ident) (others callees : Array Ident)
+    (table wrapperTable costs shaped : Term)
+    (fuels budgets : Array Nat) (memberFuel budget : Nat) (scalar : Bool) (void : Bool := false) :
+    MacroM (Term × Term) := do
   let declarations ← `(List.map Closing.Input.declaration [$member, $input, $others,*])
-  let type ← `(CoveredJoinsEntryRefines (($input).headerProgram $inline)
+  let fieldsArguments : Array Term := match fieldsTop? with
+    | some fieldsTop => #[fieldsTop]
+    | none => #[]
+  let fields ← match fields? with
+    | some fields => pure (fields : Term)
+    | none => `(fun _ => none)
+  let fieldsTop ← match fieldsTop? with
+    | some fieldsTop => pure (fieldsTop : Term)
+    | none => `(fun _ => none)
+  let head ← if void then `(CoveredJoinsPresentEntryRefines) else `(CoveredJoinsEntryRefines)
+  let type ← `($head (($input).headerProgram $inline)
       (($input).headerRuntime $inline)
       CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
       (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls $declarations))
-      $declarations ($input).declaration ($input).function $(quote budget) $layoutsTop)
+      $declarations ($input).declaration ($input).function $(quote budget) $layoutsTop
+      $fieldsArguments*)
   let list ← `(([$others,*] : List Closing.Input))
   let nodup := mkIdent `nodup
   let wrapperNodup := mkIdent `wrapperNodup
@@ -74,39 +98,50 @@ def joinsWrapperTerms (inline input inputCallee member memberReady layouts layou
     (← `(List.forall_mem_nil _))
   let profile ← `(BodyProfile.header ($input).programCertificate []
       (($input).inlineHeader_build_eq $inline) (GlobalInfo.ofDecls $declarations))
+  let claim ← `(Closing.Input.coveredJoinsWrapperRefines $input $inline (members := $list) $member
+    $profile $table $wrapperTable $costs $calleesProof $callee rfl rfl
+    ⟨($member).declaration_mem, ($callee).info, ($callee).context_eq, ($callee).functionInfo,
+      ($callee).active, ($callee).value, ($callee).functionEmission⟩
+    (fun boxed => Nat.not_lt.mpr
+      (of_decide_eq_true (by validate_rfl : ($member).unboxedCheck = true)) boxed.1)
+    (scalar := $(quote scalar)) (arms := true) (memberFuel := $(quote memberFuel))
+    (budget := $(quote budget)) (shaped := $shaped)
+    (layoutsOf := $layouts) (fieldLayoutsOf := $fields) (by validate_rfl) ($inputCallee _ _) rfl
+    ((Closing.moduleFunctions_of_mem $wrapperNodup (List.Mem.head _)).trans rfl)
+    (layoutsTop := $layoutsTop) (fieldLayoutsTop := $fieldsTop) (by validate_rfl)
+    (by decide +kernel) (by decide +kernel)
+    (by decide +kernel))
+  -- Without a void parameter the claim is at all the arguments.
+  let claim ← if void then pure claim else
+    `(CoveredJoinsEntryRefinesAt.allArguments
+      (GeneratedCallee.parameters_length
+        ($inputCallee (($input).headerProgram $inline) (($input).headerRuntime $inline)))
+      $claim)
   let value ← `(by
     have $nodup : (List.map (·.declaration.name) $list).Nodup := by decide +kernel
     have $wrapperNodup : (List.map (·.declaration.name) ($member :: $list)).Nodup := by
       decide +kernel
     haveI := ($input).sameInput_headerProgram $inline
     haveI : Closing.Input.SameInput (($input).headerProgram $inline) ($member).program := ⟨rfl⟩
-    exact Closing.Input.coveredJoinsWrapperRefines $input $inline (members := $list) $member
-      $profile $table $wrapperTable $costs $calleesProof $callee rfl rfl
-      ⟨($member).declaration_mem, ($callee).info, ($callee).context_eq, ($callee).functionInfo,
-        ($callee).active, ($callee).value, ($callee).functionEmission⟩
-      (fun boxed => Nat.not_lt.mpr
-        (of_decide_eq_true (by validate_rfl : ($member).unboxedCheck = true)) boxed.1)
-      (Closing.Input.nonvoid_of_nonvoidCheck (by validate_rfl : ($member).nonvoidCheck = true))
-      (memberFuel := $(quote memberFuel)) (budget := $(quote budget)) (shaped := $shaped)
-      (layoutsOf := $layouts) (by validate_rfl) ($inputCallee _ _) rfl
-      ((Closing.moduleFunctions_of_mem $wrapperNodup (List.Mem.head _)).trans rfl)
-      (layoutsTop := $layoutsTop) (by validate_rfl) (by decide +kernel) (by decide +kernel)
-      (by decide +kernel))
+    exact $claim)
   return (type, value)
 
-/-- Each claim `(x, n, cs)` of the member on a parameter `x`, moved to the argument `id` of the
-wrapper's call with `(x, id) ∈ params.zip ids`; claims on no such parameter are dropped. -/
-def wrapperClaims (params : List (Param .impure)) (ids : List FVarId)
-    (claims : List (FVarId × Name × List CtorInfo)) : List (FVarId × Name × List CtorInfo) :=
-  claims.filterMap fun (x, type, constructors) =>
-    ((params.zip ids).find? (·.1.fvarId == x)).map fun pair => (pair.2, type, constructors)
+/-- Each claim `(x, c)` of the member on a parameter `x` (a claim of an object `cases` or a field
+claim), moved to the argument `id` of the wrapper's call with `(x, id) ∈ params.zip ids`; claims on
+no such parameter are dropped. -/
+def wrapperClaims {β : Type} (params : List (Param .impure)) (ids : List FVarId)
+    (claims : List (FVarId × β)) : List (FVarId × β) :=
+  claims.filterMap fun (x, claim) =>
+    ((params.zip ids).find? (·.1.fvarId == x)).map fun pair => (pair.2, claim)
 
 /-- The claims and the budget of the covered route with reset blocks at the member `m` of the
 definition `f` of the evaluation `compiled?` under `Config.lp64` when the bodies of the module of
 `f` (`CoveredRoute.bodies?`) are a wrapper of `m` (`joinsWrapper`): the claims of the join route
 at `m` (`JoinShaped.candidate?`), else those of its reset blocks
-(`CoveredJoinsRoute.resetCandidate?`), and a budget of `CoveredJoinsRoute.candidate?` at them with
-no field claims and not scalar; `none` otherwise. -/
+(`CoveredJoinsRoute.resetCandidate?`, none when it has no claim and the body declares a reset block
+of a field of a parameter), and a budget of `CoveredJoinsRoute.candidate?` at them, after the
+join route's claims with no field claim, else with the field claims of the reset blocks of fields
+of parameters (`CoveredJoinsRoute.resetFields?`, the argument `nested`); `none` otherwise. -/
 def candidate? (recording : Recording) (compiled? : Option (Except Evaluation.Error Evaluation))
     (f : Name) :
     MetaM (Option (List (FVarId × Name × List CtorInfo) × CoveredJoinsRoute.Budget)) := do
@@ -115,31 +150,39 @@ def candidate? (recording : Recording) (compiled? : Option (Except Evaluation.Er
   let some bodies := CoveredRoute.bodies? evaluation index | return none
   unless joinsWrapper bodies do return none
   let some (member, _) := bodies[1]? | return none
-  let some claims ← (do
-      if let some claims ← JoinShaped.candidate? compiled? member then return some claims
-      CoveredJoinsRoute.resetCandidate? recording compiled? member : MetaM _) | return none
-  let some budget := CoveredJoinsRoute.candidate? recording compiled? member claims | return none
-  return if budget.scalar || !budget.fields.isEmpty then none else some (claims, budget)
+  let shaped? ← JoinShaped.candidate? compiled? member
+  let claims? ← if shaped?.isSome then pure shaped?
+    else CoveredJoinsRoute.resetCandidate? recording compiled? member
+  let nested ← if shaped?.isSome then pure []
+    else CoveredJoinsRoute.resetFields? compiled? member
+  if claims?.isNone && nested.isEmpty then return none
+  let claims := claims?.getD []
+  let some budget := CoveredJoinsRoute.candidate? recording compiled? member claims [] nested
+    | return none
+  return some (claims, budget)
 
 /-- The covered route for a wrapper `context.f` of its second member `m`
 (`joinsWrapper`), a candidate of the covered route with reset blocks with the claims `claims` and
-the budget `budget` (`CoveredJoinsRoute.candidate?` at `m`, with no field claims and not scalar):
-`f.certified.inline_closure`, the input of `m` and its readiness `JoinLineCalleeReady`, the inputs
-and line readinesses of the other members (from the third on), the layouts of `m`
-(`f.certified.layouts`) and of the wrapper's arguments (`f.certified.layoutsTop`, `wrapperClaims`),
-and `refinesName`, the claim of `joinsWrapperTerms`. `none`, with the environment and the messages
-restored, when a step fails. -/
+the budget `budget` (`CoveredJoinsRoute.candidate?` at `m`): `f.certified.inline_closure`, the
+input of `m` and its readiness `JoinLineCalleeReady`, the inputs and line readinesses of the other
+members (from the third on), the layouts of `m` (`f.certified.layouts`) and of the wrapper's
+arguments (`f.certified.layoutsTop`, `wrapperClaims`), with fields shapes among the field claims of
+`budget` the field layouts of `m` (`f.certified.fieldLayouts`) and of the wrapper's arguments
+(`f.certified.fieldLayoutsTop`), and `refinesName`, the claim of `joinsWrapperTerms`. `none`, with
+the environment and the messages restored, when a step fails. -/
 def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Name)
     (claims : List (FVarId × Name × List CtorInfo)) (budget : CoveredJoinsRoute.Budget) :
     TermElabM (Option CoveredRoute.Outcome) := do
   let some index := context.members.head? | return none
   let some memberIndex := context.members[1]? | return none
   let some bodies := CoveredRoute.bodies? context.evaluation index | return none
-  unless joinsWrapper bodies && !budget.scalar && budget.fields.isEmpty do return none
+  unless joinsWrapper bodies do return none
   let some (_, .let declaration _) := bodies.head? | return none
   let .fap _ arguments := declaration.value | return none
   let some ids := OwnedLocals.ofArguments arguments.toList | return none
   let some memberDefinition := context.evaluation.definitions[memberIndex]? | return none
+  let some topDefinition := context.evaluation.definitions[index]? | return none
+  let void := topDefinition.declaration.params.any (·.type.isVoid)
   let .code memberCode := memberDefinition.declaration.value | return none
   let others := bodies.drop 2
   let some otherCosts := CoveredRoute.costs? others | return none
@@ -194,22 +237,45 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
     hooks.addDefinition layoutsTopName layoutsType (← CoveredJoinsRoute.layoutsOfE topClaims)
       s!"The layouts of the arguments {topClaims.map (·.1.name)} of the call of \
         `{memberName}` in `{context.f}`: those of the parameters of `{memberName}`."
+    let ident (name : Name) : Ident := mkIdent (`_root_ ++ name)
+    -- The roots of the fields shapes of the field claims, whose field layouts the claim names.
+    let roots := budget.fields.filterMap fun
+      | (localId, .fields _) => some localId.name
+      | _ => none
+    let fieldsName := ns ++ `fieldLayouts
+    let fieldsTopName := ns ++ `fieldLayoutsTop
+    unless roots.isEmpty do
+      let fieldsE ← CoveredJoinsRoute.fieldLayoutsOfE budget.fields
+      hooks.addDefinition fieldsName (← inferType fieldsE) fieldsE
+        s!"The field layouts of the parameters {roots} of `{memberName}` out of whose fields its \
+          body reads locals before reset blocks of them: at each position read, the layouts of \
+          all the constructors of the inductive type of the constructor that the reset block \
+          reuses; none for another local."
+      let topFields := wrapperClaims memberDefinition.declaration.params.toList ids budget.fields
+      let fieldsTopE ← CoveredJoinsRoute.fieldLayoutsOfE topFields
+      hooks.addDefinition fieldsTopName (← inferType fieldsTopE) fieldsTopE
+        s!"The field layouts of the arguments {topFields.map (·.1.name)} of the call of \
+          `{memberName}` in `{context.f}`: those of the parameters of `{memberName}`."
+    let fields? := if roots.isEmpty then none else some (ident fieldsName)
+    let fieldsTop? := if roots.isEmpty then none else some (ident fieldsTopName)
+    let fieldsText := if roots.isEmpty then "" else s!" and the field layouts `{fieldsTopName}`"
+    let premise := if roots.isEmpty then CoveredJoinsRoute.premise
+      else CoveredJoinsRoute.premise ++ CoveredJoinsRoute.nestedPremise
     let shapedE ← mkListLit (mkConst ``FVarId)
       (memberDefinition.declaration.params.toList.map fun parameter =>
         mkApp (mkConst ``FVarId.mk) (toExpr parameter.fvarId.name))
-    let ident (name : Name) : Ident := mkIdent (`_root_ ++ name)
     let entries ← (bodies.drop 1).toArray.mapM fun (name, _) =>
       `(($(quote name), $(quote (costs name))))
     let costsStx ← `(fun name => (List.lookup name [$entries,*]).getD 0)
     let (typeStx, valueStx) ← liftMacroM <| joinsWrapperTerms (ident inlineName)
       (ident (ns ++ `input)) (ident (ns ++ `ready ++ `callee)) (ident memberE.constName!)
-      (ident memberReadyName) (ident layoutsName) (ident layoutsTopName)
+      (ident memberReadyName) (ident layoutsName) (ident layoutsTopName) fields? fieldsTop?
       (otherMembers.map (ident ·.input.constName!))
       (otherMembers.map (ident <| ·.ready.constName! ++ `callee))
       (← table otherMembers) (← table (#[member] ++ otherMembers)) costsStx
       (← Term.exprToSyntax shapedE) (others.toArray.map (CoveredRoute.fuel ·.2))
       (others.toArray.map (CoveredRoute.budget costs ·.2)) (CoveredJoinsRoute.fuel memberCode)
-      budget.cost
+      budget.cost budget.scalar void
     let (type, value) ← Term.withoutErrToSorry do
       let type ← Term.elabType typeStx
       let value ← Term.elabTermEnsuringType valueStx type
@@ -217,18 +283,21 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
       return (← instantiateMVars type, ← instantiateMVars value)
     if type.hasMVar || value.hasMVar || value.hasSorry then
       throwError "covered joins wrapper: the claim of {context.f} has holes"
+    let claimName := if void then "`CoveredJoinsPresentEntryRefines`, at the arguments of the \
+        parameters that are not void," else "`CoveredJoinsEntryRefines`"
+    let memberCheck := if budget.scalar then "checkScalarJoinsOn … true" else "checkCoveredJoins"
     let heartbeats ← hooks.addTheorem refinesName type value
       s!"The Clight function `{ns ++ `function}` of the program of the C file of `{context.f}` \
         checked against the inline-closure header refines the impure LCNF body of `{context.f}`, \
         a call of `{memberName}`, whose object `cases` may declare reset blocks and join points, \
-        in the module of the declarations of its members: `CoveredJoinsEntryRefines` at cost \
-        {budget.cost} and the layouts `{layoutsTopName}` (claim level 1, from \
-        `Closing.Input.coveredJoinsWrapperRefines`, one kernel evaluation of `checkCoveredJoins` \
+        in the module of the declarations of its members: {claimName} at cost \
+        {budget.cost}, the layouts `{layoutsTopName}`{fieldsText} (claim level 1, from \
+        `Closing.Input.coveredJoinsWrapperRefines`, one kernel evaluation of `{memberCheck}` \
         on the callee, one of `checkJoinsWrapper` on the wrapper and one of `checkCoveredBody` \
-        per other member), with the premise {CoveredJoinsRoute.premise}."
+        per other member), with the premise {premise}."
     return some { cost := budget.cost,
                   theorems := #[(refinesName, heartbeats)],
-                  premise := CoveredJoinsRoute.premise })
+                  premise })
     fun _ => do
       setEnv env
       modifyThe Core.State fun state => { state with messages }

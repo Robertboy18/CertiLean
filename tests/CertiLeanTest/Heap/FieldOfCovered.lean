@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.Simulation.Concrete.Body.CoveredCall
 import CertiLean.Simulation.Concrete.Body.RunValidate
 import CertiLean.Simulation.Concrete.Heap.CoveredImage
+import CertiLean.Simulation.Concrete.Heap.CoveredPrim
 import CertiLean.Tactic.Body.Profile
 import CertiLeanTest.Heap.FieldOf
 
@@ -23,6 +24,8 @@ of `field` alone (`coveredSignatures`).
   local holding a scalar, and the `return` of `_x.3`.
 * `field_coveredModule` and `field_coveredCallRuns`: the module with the signature of `field` is
   a `CoveredModule`, so its closed calls are `CoveredCallRuns` (`CoveredModule.coveredCallRuns`).
+* `field_leafContract`: its closed calls keep the call contract at the heaps whose counted
+  objects are constructors or big numbers (`CoveredModule.callContractWith` at `Payload.Leaf`).
 
 `fieldOf` has no covered signature: its call passes its borrowed parameter `p.4`, and the `call`
 constructor of `CoveredRunReady` takes owned locals only. The body of `field` makes no call and
@@ -192,6 +195,20 @@ theorem field_coveredCallRuns (runtime : Concrete.Runtime.Interface) :
     CoveredCallRuns checked runtime Program.GeneratedMainInlineHeader.identifiers.projection
       closedPrimitives (coveredSignatures runtime) :=
   (field_coveredModule runtime).coveredCallRuns
+
+/-- **The closed calls of `EndToEnd.FieldOf` at the signature of `field` keep the call contract at
+leaf payloads.** For every runtime interface, the closed calls of `fieldDeclarations` over
+`basePrimitives.call` (`closedPrimitives`) keep `CallContractWith` at
+`State.KindHeap Payload.Leaf`, heaps whose counted objects are constructors or big numbers
+(`CoveredModule.callContractWith` at `field_coveredModule`). -/
+theorem field_leafContract (runtime : Concrete.Runtime.Interface) :
+    CertiLean.Runtime.CallContractWith
+      (CertiLean.Runtime.State.KindHeap CertiLean.Runtime.Payload.Leaf)
+      (signatureFlagsCosts (coveredSignatures runtime))
+      (signatureObjects (coveredSignatures runtime)) closedPrimitives.call :=
+  (field_coveredModule runtime).callContractWith (closures := false)
+    (fun _ _ _ => .inl ⟨_, _, _, rfl⟩)
+    fun _ payload => payload.elim .inl fun big => .inr (.inr ⟨rfl, big⟩)
 
 /-- A body at the function `fieldOf` that its compiler does not emit, since `p.4` is borrowed:
 the call `let _x.5 := field p.4` of `fieldOf`, then a final `dec p.4` of the call's argument and the
@@ -755,6 +772,7 @@ theorem fieldOfDec_borrowed_rejected (runtime : Concrete.Runtime.Interface) :
 end
 
 #print axioms field_coveredCallRuns
+#print axioms field_leafContract
 #print axioms fieldOfDec_coveredRunReady
 #print axioms fieldOfDec_countedReturnRecursive
 #print axioms fieldOfDec_returns

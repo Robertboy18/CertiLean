@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.CompCert.V318.PositiveNumber
+import CertiLean.EmitC.NumberTrie
 import CertiLean.Runtime.Header.Inline.DecDefinitions
 import CertiLean.Runtime.Header.OnceClight1
 import CertiLean.ToClight.Parameters
@@ -936,6 +938,17 @@ theorem forall_mem_of_mapM_eq_ok {α β : Type} {f : α → Result β} {property
       · exact each hheadValue
       · exact forall_mem_of_mapM_eq_ok each htailValues _ tailMember
 
+/-- Every value in the flattened lists of a successful `entries.mapM f` satisfies `property` when every value of
+every successful `f entry` does. -/
+theorem forall_mem_flatten_of_mapM_eq_ok {α β : Type} {f : α → Result (List β)} {property : β → Prop}
+    (each : ∀ {entry list}, f entry = .ok list → ∀ value ∈ list, property value)
+    {entries : List α} {lists : List (List β)} (built : entries.mapM f = .ok lists) :
+    ∀ value ∈ lists.flatten, property value := by
+  intro value member
+  obtain ⟨list, listMember, valueMember⟩ := List.mem_flatten.mp member
+  exact forall_mem_of_mapM_eq_ok (property := fun list => ∀ value ∈ list, property value) each built list
+    listMember value valueMember
+
 /-- Every definition of a successful `onceDefinitions context items` is a Clight1 once function
 under the identifier `ids.once` of its identifiers `ids`: `lean_obj_once`,
 `EmitC.OnceHeaderClight.clight1Function ids` for the identifiers
@@ -981,6 +994,17 @@ theorem exists_of_mem_onceDefinitions {context : Context} {items : List Surface.
     cases built
     exact ⟨kind, ids, valueType, idsBuilt, valueBuilt, rfl⟩
 
+/-- A successful `EmitC.UIntHeaderClight.headerDefinition context definition` is a function. -/
+theorem exists_of_headerDefinition_eq_ok {context : Context}
+    {definition : EmitC.UIntHeaderClight.Definition} {entry : Clight.Ident × Clight.GlobDef}
+    (built : EmitC.UIntHeaderClight.headerDefinition context definition = .ok entry) :
+    ∃ name function, entry = (name, .function function) := by
+  unfold EmitC.UIntHeaderClight.headerDefinition at built
+  obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
+  obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
+  cases built
+  exact ⟨_, _, rfl⟩
+
 /-- Every definition of a successful `EmitC.NatCompareClight.definitionsIn context selected` is
 a function. -/
 theorem exists_of_mem_natCompareDefinitions {context : Context}
@@ -1000,9 +1024,10 @@ theorem exists_of_mem_natCompareDefinitions {context : Context}
         CertiLean.Tactic.LoweringCases.bind_ok.mp built
       obtain ⟨lists, listsBuilt, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
       cases built
-      rcases List.mem_cons.mp member with rfl | member
-      · exact ⟨_, _, rfl⟩
-      rcases List.mem_append.mp member with scalarToIntMember | listMember
+      revert entry
+      simp only [List.forall_mem_cons, List.forall_mem_append]
+      refine ⟨⟨_, _, rfl⟩, ?_,
+        forall_mem_flatten_of_mapM_eq_ok (fun {comparison list} built => ?_) listsBuilt⟩
       · unfold EmitC.NatCompareClight.scalarToIntDefinitions at scalarToIntBuilt
         split at scalarToIntBuilt
         · obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp scalarToIntBuilt
@@ -1010,22 +1035,14 @@ theorem exists_of_mem_natCompareDefinitions {context : Context}
           obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
           obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
           cases built
-          rcases List.mem_singleton.mp scalarToIntMember with rfl
-          exact ⟨_, _, rfl⟩
+          simp
         · cases scalarToIntBuilt
-          cases scalarToIntMember
-      · obtain ⟨list, listMember, entryMember⟩ := List.mem_flatten.mp listMember
-        refine forall_mem_of_mapM_eq_ok
-          (property := fun list => ∀ entry ∈ list, ∃ name function,
-            entry = (name, .function function))
-          (fun {comparison list} built => ?_) listsBuilt list listMember entry entryMember
-        unfold EmitC.NatCompareClight.comparisonDefinitions at built
+          simp
+      · unfold EmitC.NatCompareClight.comparisonDefinitions at built
         obtain ⟨ids, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
         obtain ⟨dec, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
         cases built
-        intro entry member
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at member
-        rcases member with rfl | rfl | rfl <;> exact ⟨_, _, rfl⟩
+        simp
 
 /-- Every definition of a successful `ofNatDefinitions context items` is a function. -/
 theorem exists_of_mem_ofNatDefinitions {context : Context} {items : List Surface.ExternalItem}
@@ -1036,48 +1053,25 @@ theorem exists_of_mem_ofNatDefinitions {context : Context} {items : List Surface
   unfold ofNatDefinitions at built
   lowering_cases built with isScalar bodies intBodies scalarToInt64 ofIntBodies natToInt
   subst built
-  have header : ∀ {definition : EmitC.UIntHeaderClight.Definition}
-      {entry : Clight.Ident × Clight.GlobDef},
-      EmitC.UIntHeaderClight.headerDefinition context definition = .ok entry →
-        ∃ name function, entry = (name, .function function) := by
-    intro definition entry built
-    unfold EmitC.UIntHeaderClight.headerDefinition at built
-    obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
-    obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
+  revert entry
+  simp only [List.forall_mem_append, and_assoc]
+  refine ⟨forall_mem_of_mapM_eq_ok (fun {name entry} built => ?_) hisScalar,
+    forall_mem_of_mapM_eq_ok (fun {_ _} built => exists_of_headerDefinition_eq_ok built) hbodies,
+    forall_mem_of_mapM_eq_ok (fun {_ _} built => exists_of_headerDefinition_eq_ok built) hintBodies,
+    forall_mem_of_mapM_eq_ok (fun {_ _} built => exists_of_headerDefinition_eq_ok built)
+      hscalarToInt64,
+    forall_mem_of_mapM_eq_ok (fun {_ _} built => exists_of_headerDefinition_eq_ok built)
+      hofIntBodies, ?_⟩
+  · obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
     cases built
     exact ⟨_, _, rfl⟩
-  rcases List.mem_append.mp member with member | natToIntMember
-  rotate_left
   · unfold natToIntDefinitions at hnatToInt
     split at hnatToInt
     · lowering_cases hnatToInt with ids symbol
       cases hnatToInt
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at natToIntMember
-      rcases natToIntMember with rfl | rfl <;> exact ⟨_, _, rfl⟩
+      simp
     · cases hnatToInt
-      cases natToIntMember
-  rcases List.mem_append.mp member with member | ofIntMember
-  · rcases List.mem_append.mp member with member | scalarToInt64Member
-    · rcases List.mem_append.mp member with member | intMember
-      · rcases List.mem_append.mp member with isScalarMember | bodyMember
-        · refine forall_mem_of_mapM_eq_ok
-            (property := fun entry => ∃ name function, entry = (name, .function function))
-            (fun {name entry} built => ?_) hisScalar entry isScalarMember
-          obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
-          cases built
-          exact ⟨_, _, rfl⟩
-        · exact forall_mem_of_mapM_eq_ok
-            (property := fun entry => ∃ name function, entry = (name, .function function))
-            (fun {_ _} built => header built) hbodies entry bodyMember
-      · exact forall_mem_of_mapM_eq_ok
-          (property := fun entry => ∃ name function, entry = (name, .function function))
-          (fun {_ _} built => header built) hintBodies entry intMember
-    · exact forall_mem_of_mapM_eq_ok
-        (property := fun entry => ∃ name function, entry = (name, .function function))
-        (fun {_ _} built => header built) hscalarToInt64 entry scalarToInt64Member
-  · exact forall_mem_of_mapM_eq_ok
-      (property := fun entry => ∃ name function, entry = (name, .function function))
-      (fun {_ _} built => header built) hofIntBodies entry ofIntMember
+      simp
 
 /-- Every definition of a successful `ofBitVecUnitDefinitions context items` is a function. -/
 theorem exists_of_mem_ofBitVecUnitDefinitions {context : Context}
@@ -1087,29 +1081,14 @@ theorem exists_of_mem_ofBitVecUnitDefinitions {context : Context}
     ∃ name function, entry = (name, .function function) := by
   unfold ofBitVecUnitDefinitions at built
   obtain ⟨bodies, bodiesBuilt, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
-  have header : ∀ {definition : EmitC.UIntHeaderClight.Definition}
-      {entry : Clight.Ident × Clight.GlobDef},
-      EmitC.UIntHeaderClight.headerDefinition context definition = .ok entry →
-        ∃ name function, entry = (name, .function function) := by
-    intro definition entry built
-    unfold EmitC.UIntHeaderClight.headerDefinition at built
-    obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
-    obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
-    cases built
-    exact ⟨_, _, rfl⟩
   have body : ∀ entry ∈ bodies, ∃ name function, entry = (name, .function function) :=
-    forall_mem_of_mapM_eq_ok
-      (property := fun entry => ∃ name function, entry = (name, .function function))
-      (fun {_ _} built => header built) bodiesBuilt
+    forall_mem_of_mapM_eq_ok (fun {_ _} built => exists_of_headerDefinition_eq_ok built) bodiesBuilt
   split at built
   · obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
     obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
     obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
     cases built
-    rcases List.mem_append.mp member with bodyMember | decMember
-    · exact body entry bodyMember
-    · rcases List.mem_singleton.mp decMember with rfl
-      exact ⟨_, _, rfl⟩
+    exact List.forall_mem_append.2 ⟨body, by simp⟩ _ member
   · cases built
     exact body entry member
 
@@ -1136,51 +1115,21 @@ theorem exists_of_mem_intArithDefinitions {context : Context} {items : List Surf
     CertiLean.Tactic.LoweringCases.bind_ok.mp built
   obtain ⟨bodies, hbodies, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
   cases built
-  have kinds : ∀ entry ∈ bodies.flatten, ∃ name function, entry = (name, .function function) := by
-    intro entry member
-    obtain ⟨list, listMember, entryMember⟩ := List.mem_flatten.mp member
-    refine forall_mem_of_mapM_eq_ok
-      (property := fun list => ∀ entry ∈ list, ∃ name function, entry = (name, .function function))
-      (fun {kind list} built => ?_) hbodies list listMember entry entryMember
-    unfold EmitC.IntArithClight.kindDefinitions at built
-    lowering_cases built with symbol big
-    cases built
-    intro entry member
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at member
-    rcases member with rfl | rfl <;> exact ⟨_, _, rfl⟩
-  have scalarToInt64Function : ∀ entry ∈ scalarToInt64Body,
-      ∃ name function, entry = (name, .function function) := by
-    unfold EmitC.IntArithClight.scalarToInt64Definitions at hscalarToInt64Body
+  revert entry
+  simp only [List.forall_mem_append]
+  refine ⟨?_, forall_mem_flatten_of_mapM_eq_ok (fun {kind list} built => ?_) hbodies⟩
+  · unfold EmitC.IntArithClight.scalarToInt64Definitions at hscalarToInt64Body
     split at hscalarToInt64Body
     · obtain ⟨header, headerBuilt, rfl⟩ :=
         CertiLean.Tactic.LoweringCases.map_ok.mp hscalarToInt64Body
-      intro entry member
-      rcases List.mem_singleton.mp member with rfl
-      unfold EmitC.UIntHeaderClight.headerDefinition at headerBuilt
-      obtain ⟨_, -, headerBuilt⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp headerBuilt
-      obtain ⟨_, -, headerBuilt⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp headerBuilt
-      cases headerBuilt
-      exact ⟨_, _, rfl⟩
+      obtain ⟨_, _, rfl⟩ := exists_of_headerDefinition_eq_ok headerBuilt
+      simp [or_imp, forall_and]
     · cases hscalarToInt64Body
-      intro entry member
-      cases member
-  simp only [List.mem_append] at member
-  rcases member with (((isScalarMember | scalarMember) | int64Member) | scalarToIntMember) |
-    kindMember
-  · split at isScalarMember
-    · rcases List.mem_singleton.mp isScalarMember with rfl
-      exact ⟨_, _, rfl⟩
-    · cases isScalarMember
-  · exact scalarToInt64Function entry scalarMember
-  · split at int64Member
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at int64Member
-      rcases int64Member with rfl | rfl <;> exact ⟨_, _, rfl⟩
-    · cases int64Member
-  · split at scalarToIntMember
-    · rcases List.mem_singleton.mp scalarToIntMember with rfl
-      exact ⟨_, _, rfl⟩
-    · cases scalarToIntMember
-  · exact kinds entry kindMember
+      simp [or_imp, forall_and]
+  · unfold EmitC.IntArithClight.kindDefinitions at built
+    lowering_cases built with symbol big
+    cases built
+    simp
 
 /-- Every definition of a successful `signedDefinitions context items` is a function. -/
 theorem exists_of_mem_signedDefinitions {context : Context} {items : List Surface.ExternalItem}
@@ -1191,37 +1140,31 @@ theorem exists_of_mem_signedDefinitions {context : Context} {items : List Surfac
   unfold signedDefinitions at built
   lowering_cases built with toInt intBig
   subst built
-  rcases List.mem_append.mp member with toIntMember | intBigMember
+  revert entry
+  simp only [List.forall_mem_append]
+  refine ⟨?_, ?_⟩
   · generalize toIntBodies items = selected at htoInt
     generalize toIntInt64ToInt items = int64ToInt at htoInt
     cases selected with
     | nil =>
       cases htoInt
-      cases toIntMember
+      simp
     | cons signed rest =>
     unfold EmitC.IntArithClight.toIntDefinitionsIn at htoInt
     obtain ⟨ids, -, htoInt⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp htoInt
     obtain ⟨bodies, hbodies, htoInt⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp htoInt
     cases htoInt
-    rcases List.mem_append.mp toIntMember with int64Member | bodyMember
-    · split at int64Member
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at int64Member
-        rcases int64Member with rfl | rfl <;> exact ⟨_, _, rfl⟩
-      · cases int64Member
-    · exact forall_mem_of_mapM_eq_ok
-        (property := fun entry => ∃ name function, entry = (name, .function function))
-        (fun {signed entry} built => by
-          unfold EmitC.IntArithClight.toIntDefinition at built
-          lowering_cases built with symbol arg
-          cases built
-          exact ⟨_, _, rfl⟩) hbodies entry bodyMember
+    refine List.forall_mem_append.2 ⟨by simp [or_imp, forall_and],
+      forall_mem_of_mapM_eq_ok (fun {signed entry} built => ?_) hbodies⟩
+    unfold EmitC.IntArithClight.toIntDefinition at built
+    lowering_cases built with symbol arg
+    cases built
+    exact ⟨_, _, rfl⟩
   · unfold intBigDefinitions at hintBig
-    exact forall_mem_of_mapM_eq_ok
-      (property := fun entry => ∃ name function, entry = (name, .function function))
-      (fun {kind entry} built => by
-        obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
-        cases built
-        exact ⟨_, _, rfl⟩) hintBig entry intBigMember
+    refine forall_mem_of_mapM_eq_ok (fun {kind entry} built => ?_) hintBig
+    obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
+    cases built
+    exact ⟨_, _, rfl⟩
 
 /-- Every definition of a successful `natArithDefinitions context items` is a function. -/
 theorem exists_of_mem_natArithDefinitions {context : Context} {items : List Surface.ExternalItem}
@@ -1232,40 +1175,28 @@ theorem exists_of_mem_natArithDefinitions {context : Context} {items : List Surf
   unfold natArithDefinitions at built
   lowering_cases built with isScalar bodies
   subst built
-  rcases List.mem_append.mp member with isScalarMember | bodyMember
-  · refine forall_mem_of_mapM_eq_ok
-      (property := fun entry => ∃ name function, entry = (name, .function function))
-      (fun {name entry} built => ?_) hisScalar entry isScalarMember
-    obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
+  revert entry
+  simp only [List.forall_mem_append]
+  refine ⟨forall_mem_of_mapM_eq_ok (fun {name entry} built => ?_) hisScalar, ?_⟩
+  · obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
     cases built
     exact ⟨_, _, rfl⟩
-  · unfold EmitC.NatArithClight.definitionsIn at hbodies
-    obtain ⟨lists, hlists, hbodies⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp hbodies
-    cases hbodies
-    obtain ⟨list, listMember, entryMember⟩ := List.mem_flatten.mp bodyMember
-    refine forall_mem_of_mapM_eq_ok
-      (property := fun list => ∀ entry ∈ list, ∃ name function, entry = (name, .function function))
-      (fun {kind list} built => ?_) hlists list listMember entry entryMember
-    unfold EmitC.NatArithClight.kindDefinitions at built
-    lowering_cases built with symbol big function overflow
-    cases built
-    intro entry member
-    rcases List.mem_append.mp member with front | last
-    · rcases List.mem_cons.mp front with rfl | overflowMember
-      · exact ⟨_, _, rfl⟩
-      clear member front
-      cases kind
-      case mul =>
-        unfold EmitC.NatArithClight.Kind.overflowDefinitions at hoverflow
-        lowering_cases hoverflow with overflowIdentifier
-        subst hoverflow
-        rcases List.mem_singleton.mp overflowMember with rfl
-        exact ⟨_, _, rfl⟩
-      all_goals
-        cases hoverflow
-        exact absurd overflowMember List.not_mem_nil
-    · rcases List.mem_singleton.mp last with rfl
-      exact ⟨_, _, rfl⟩
+  unfold EmitC.NatArithClight.definitionsIn at hbodies
+  obtain ⟨lists, hlists, hbodies⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp hbodies
+  cases hbodies
+  refine forall_mem_flatten_of_mapM_eq_ok (fun {kind list} built => ?_) hlists
+  unfold EmitC.NatArithClight.kindDefinitions at built
+  lowering_cases built with symbol big function overflow
+  cases built
+  cases kind
+  case mul =>
+    unfold EmitC.NatArithClight.Kind.overflowDefinitions at hoverflow
+    lowering_cases hoverflow with overflowIdentifier
+    subst hoverflow
+    simp
+  all_goals
+    cases hoverflow
+    simp
 
 /-- Every definition of a successful `natAbsDefinitions context items` is a function. -/
 theorem exists_of_mem_natAbsDefinitions {context : Context} {items : List Surface.ExternalItem}
@@ -1278,8 +1209,8 @@ theorem exists_of_mem_natAbsDefinitions {context : Context} {items : List Surfac
   · unfold EmitC.NatAbsClight.definitionsIn at built
     lowering_cases built with ids natAbs
     cases built
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at member
-    rcases member with rfl | rfl | rfl <;> exact ⟨_, _, rfl⟩
+    revert entry
+    simp
   · cases built
     cases member
 
@@ -1303,33 +1234,14 @@ theorem exists_of_mem_divExactDefinitions {context : Context} {items : List Surf
   obtain ⟨ids, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
   obtain ⟨bodies, hbodies, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
   cases built
-  have kinds : ∀ entry ∈ bodies.flatten, ∃ name function, entry = (name, .function function) := by
-    intro entry member
-    obtain ⟨list, listMember, entryMember⟩ := List.mem_flatten.mp member
-    refine forall_mem_of_mapM_eq_ok
-      (property := fun list => ∀ entry ∈ list, ∃ name function, entry = (name, .function function))
-      (fun {kind list} built => ?_) hbodies list listMember entry entryMember
-    unfold EmitC.DivExactClight.kindDefinitions at built
-    lowering_cases built with symbol big function
-    cases built
-    intro entry member
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at member
-    rcases member with rfl | rfl <;> exact ⟨_, _, rfl⟩
-  simp only [List.mem_append] at member
-  rcases member with ((isScalarMember | int64Member) | scalarToIntMember) | kindMember
-  · split at isScalarMember
-    · rcases List.mem_singleton.mp isScalarMember with rfl
-      exact ⟨_, _, rfl⟩
-    · cases isScalarMember
-  · split at int64Member
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at int64Member
-      rcases int64Member with rfl | rfl <;> exact ⟨_, _, rfl⟩
-    · cases int64Member
-  · split at scalarToIntMember
-    · rcases List.mem_singleton.mp scalarToIntMember with rfl
-      exact ⟨_, _, rfl⟩
-    · cases scalarToIntMember
-  · exact kinds entry kindMember
+  revert entry
+  simp only [List.forall_mem_append]
+  refine ⟨by simp [or_imp, forall_and],
+    forall_mem_flatten_of_mapM_eq_ok (fun {kind list} built => ?_) hbodies⟩
+  unfold EmitC.DivExactClight.kindDefinitions at built
+  lowering_cases built with symbol big function
+  cases built
+  simp
 
 /-- Every definition of a successful `headerDefinitions context items` is a function. -/
 theorem exists_of_mem_headerDefinitions {context : Context} {items : List Surface.ExternalItem}
@@ -1341,33 +1253,20 @@ theorem exists_of_mem_headerDefinitions {context : Context} {items : List Surfac
   lowering_cases built with bodies natBodies ofNatBodies onceBodies ofBitVecBodies intArithBodies
     signedBodies natArithBodies natAbsBodies divExactBodies
   subst built
-  rcases List.mem_append.mp member with member | divExactMember
-  rotate_left
-  · exact exists_of_mem_divExactDefinitions hdivExactBodies divExactMember
-  rcases List.mem_append.mp member with member | natAbsMember
-  rotate_left
-  · exact exists_of_mem_natAbsDefinitions hnatAbsBodies natAbsMember
-  rcases List.mem_append.mp member with member | natArithMember
-  rotate_left
-  · exact exists_of_mem_natArithDefinitions hnatArithBodies natArithMember
-  rcases List.mem_append.mp member with member | signedMember
-  rotate_left
-  · exact exists_of_mem_signedDefinitions hsignedBodies signedMember
-  rcases List.mem_append.mp member with member | intArithMember
-  rotate_left
-  · exact exists_of_mem_intArithDefinitions hintArithBodies intArithMember
-  rcases List.mem_append.mp member with member | ofBitVecMember
-  rotate_left
-  · exact exists_of_mem_ofBitVecUnitDefinitions hofBitVecBodies ofBitVecMember
-  rcases List.mem_append.mp member with member | onceMember
-  · rcases List.mem_append.mp member with member | ofNatMember
-    · rcases List.mem_append.mp member with bodyMember | natMember
-      · obtain ⟨_, _, _, _, rfl⟩ :=
-          EmitC.UIntHeaderClight.exists_of_mem_mapM_headerDefinition hbodies bodyMember
-        exact ⟨_, _, rfl⟩
-      · exact exists_of_mem_natCompareDefinitions hnatBodies natMember
-    · exact exists_of_mem_ofNatDefinitions hofNatBodies ofNatMember
-  · rcases exists_of_mem_onceDefinitions honceBodies onceMember with
+  revert entry
+  simp only [List.forall_mem_append, and_assoc]
+  refine ⟨fun _ member => ?_, fun _ => exists_of_mem_natCompareDefinitions hnatBodies,
+    fun _ => exists_of_mem_ofNatDefinitions hofNatBodies, fun _ member => ?_,
+    fun _ => exists_of_mem_ofBitVecUnitDefinitions hofBitVecBodies,
+    fun _ => exists_of_mem_intArithDefinitions hintArithBodies,
+    fun _ => exists_of_mem_signedDefinitions hsignedBodies,
+    fun _ => exists_of_mem_natArithDefinitions hnatArithBodies,
+    fun _ => exists_of_mem_natAbsDefinitions hnatAbsBodies,
+    fun _ => exists_of_mem_divExactDefinitions hdivExactBodies⟩
+  · obtain ⟨_, _, _, _, rfl⟩ :=
+      EmitC.UIntHeaderClight.exists_of_mem_mapM_headerDefinition hbodies member
+    exact ⟨_, _, rfl⟩
+  · rcases exists_of_mem_onceDefinitions honceBodies member with
       ⟨_, -, rfl⟩ | ⟨_, _, _, -, -, rfl⟩ <;>
       exact ⟨_, _, rfl⟩
 
@@ -1539,6 +1438,186 @@ def lowerItems (context : Context)
 end ByteComparisons
 
 /--
+One step of `lowerItems`: the lowering `lowered` of `head :: rest` from `stringTable`, given the
+lowering `tail` of `rest` from `tailTable`. A function declaration that the unit defines or that
+`rest` declares again adds nothing (`skip`); any other declaration, function definition or global
+definition adds its exact Clight definition in front of the definitions of `tail`. Only a function
+definition changes the string table its successor starts from and adds string globals.
+-/
+inductive ItemStep (context : Context) (definedFunctions : List String) (stringTable : StringTable) :
+    Surface.ExternalItem → List Surface.ExternalItem → StringTable → LoweredTranslationUnit →
+      LoweredTranslationUnit → Prop
+  | skip {declaration : Surface.FunctionDeclaration} {rest : List Surface.ExternalItem}
+      {tail : LoweredTranslationUnit}
+      (skipped :
+        .functionDeclaration declaration ∈ rest ∨ definedFunctions.contains declaration.name = true) :
+      ItemStep context definedFunctions stringTable (.functionDeclaration declaration) rest
+        stringTable tail tail
+  | declaration {declaration : Surface.FunctionDeclaration} {rest : List Surface.ExternalItem}
+      {tail : LoweredTranslationUnit} {definition : Clight.Ident × Clight.GlobDef}
+      (lowering : lowerFunctionDeclaration context declaration = .ok definition) :
+      ItemStep context definedFunctions stringTable (.functionDeclaration declaration) rest
+        stringTable tail {
+          definitions := definition :: tail.definitions
+          publicNames :=
+            if linkageIsPublic declaration.linkage then definition.1 :: tail.publicNames
+            else tail.publicNames
+          stringTable := tail.stringTable
+          stringGlobals := tail.stringGlobals }
+  | function {definition : Surface.FunctionDefinition} {rest : List Surface.ExternalItem}
+      {tail : LoweredTranslationUnit} {identifier : Clight.Ident} {loweredFunction : LoweredFunction}
+      (identifier_eq : context.identifier definition.name = some identifier)
+      (lowering : lowerFunction context definition stringTable = .ok loweredFunction) :
+      ItemStep context definedFunctions stringTable (.functionDefinition definition) rest
+        loweredFunction.stringTable tail {
+          definitions := (identifier, .function (.internal loweredFunction.function)) :: tail.definitions
+          publicNames :=
+            if linkageIsPublic definition.linkage then identifier :: tail.publicNames
+            else tail.publicNames
+          stringTable := tail.stringTable
+          stringGlobals := loweredFunction.stringGlobals ++ tail.stringGlobals }
+  | global {definition : Surface.GlobalDefinition} {rest : List Surface.ExternalItem}
+      {tail : LoweredTranslationUnit} {global : Clight.Ident × Clight.GlobDef}
+      (lowering : lowerGlobalDefinition context definition = .ok global) :
+      ItemStep context definedFunctions stringTable (.globalDefinition definition) rest
+        stringTable tail {
+          definitions := global :: tail.definitions
+          publicNames :=
+            if linkageIsPublic definition.linkage then global.1 :: tail.publicNames
+            else tail.publicNames
+          stringTable := tail.stringTable
+          stringGlobals := tail.stringGlobals }
+
+namespace ItemStep
+
+variable {context : Context} {definedFunctions : List String} {stringTable tailTable : StringTable}
+  {head : Surface.ExternalItem} {rest : List Surface.ExternalItem}
+  {tail lowered : LoweredTranslationUnit}
+
+/-- Every definition of the lowering of the rest is a definition of the lowering of the whole list. -/
+theorem mem (step : ItemStep context definedFunctions stringTable head rest tailTable tail lowered)
+    {definition : Clight.Ident × Clight.GlobDef} (member : definition ∈ tail.definitions) :
+    definition ∈ lowered.definitions := by
+  cases step with
+  | skip => exact member
+  | _ => exact List.mem_cons_of_mem _ member
+
+/-- A step ends at the string table of the lowering of the rest. -/
+theorem stringTable_eq
+    (step : ItemStep context definedFunctions stringTable head rest tailTable tail lowered) :
+    lowered.stringTable = tail.stringTable := by
+  cases step <;> rfl
+
+end ItemStep
+
+/--
+Induction over a successful `lowerItems`: a property of the items, the input string table and the
+lowering holds when it holds for the empty list and passes from the lowering of the rest to the
+lowering of the whole list across every `ItemStep`.
+-/
+theorem lowerItems_induction {context : Context} {definedFunctions : List String}
+    (motive : List Surface.ExternalItem → StringTable → LoweredTranslationUnit → Prop)
+    (nil :
+      ∀ stringTable, motive [] stringTable
+        { definitions := [], publicNames := [], stringTable := stringTable, stringGlobals := [] })
+    (cons :
+      ∀ {head : Surface.ExternalItem} {rest : List Surface.ExternalItem}
+        {stringTable tailTable : StringTable} {tail lowered : LoweredTranslationUnit},
+        lowerItems context definedFunctions rest tailTable = .ok tail →
+        motive rest tailTable tail →
+        ItemStep context definedFunctions stringTable head rest tailTable tail lowered →
+        motive (head :: rest) stringTable lowered)
+    {items : List Surface.ExternalItem} {stringTable : StringTable}
+    {lowered : LoweredTranslationUnit}
+    (lowering : lowerItems context definedFunctions items stringTable = .ok lowered) :
+    motive items stringTable lowered := by
+  induction items generalizing stringTable lowered with
+  | nil =>
+      unfold lowerItems at lowering
+      injection lowering with lowered_eq
+      subst lowered
+      exact nil stringTable
+  | cons head rest inductionHypothesis =>
+      cases head with
+      | «include» header =>
+          unfold lowerItems at lowering
+          cases lowering
+      | conditional condition thenItems elseItems =>
+          unfold lowerItems at lowering
+          cases lowering
+      | pragma body =>
+          unfold lowerItems at lowering
+          cases lowering
+      | functionDeclaration declaration =>
+          unfold lowerItems at lowering
+          cases tailLowering : lowerItems context definedFunctions rest stringTable with
+          | error error =>
+              simp only [tailLowering, Bind.bind, Except.bind] at lowering
+              cases lowering
+          | ok tail =>
+              simp only [tailLowering, Bind.bind, Except.bind] at lowering
+              split at lowering
+              · next skipped =>
+                injection lowering with lowered_eq
+                subst lowered
+                rw [CertiLean.EmitC.Utf8.beq_eq, Bool.or_eq_true] at skipped
+                exact cons tailLowering (inductionHypothesis tailLowering)
+                  (.skip (skipped.symm.imp mem_of_redeclares id))
+              · cases declarationLowering : lowerFunctionDeclaration context declaration with
+                | error error =>
+                    simp only [declarationLowering] at lowering
+                    cases lowering
+                | ok definition =>
+                    simp only [declarationLowering, Pure.pure, Except.pure] at lowering
+                    injection lowering with lowered_eq
+                    subst lowered
+                    exact cons tailLowering (inductionHypothesis tailLowering)
+                      (.declaration declarationLowering)
+      | functionDefinition definition =>
+          unfold lowerItems at lowering
+          cases functionLowering : lowerFunction context definition stringTable with
+          | error error =>
+              simp only [functionLowering, Bind.bind, Except.bind] at lowering
+              cases lowering
+          | ok loweredFunction =>
+              cases tailLowering :
+                  lowerItems context definedFunctions rest loweredFunction.stringTable with
+              | error error =>
+                  simp only [functionLowering, tailLowering, Bind.bind, Except.bind] at lowering
+                  cases lowering
+              | ok tail =>
+                  cases identifierLookup : context.identifier definition.name with
+                  | none =>
+                      simp only [functionLowering, tailLowering, identifierLookup, Bind.bind,
+                        Except.bind] at lowering
+                      cases lowering
+                  | some identifier =>
+                      simp only [functionLowering, tailLowering, identifierLookup, Bind.bind,
+                        Except.bind, Pure.pure, Except.pure] at lowering
+                      injection lowering with lowered_eq
+                      subst lowered
+                      exact cons tailLowering (inductionHypothesis tailLowering)
+                        (.function identifierLookup functionLowering)
+      | globalDefinition definition =>
+          unfold lowerItems at lowering
+          cases globalLowering : lowerGlobalDefinition context definition with
+          | error error =>
+              simp only [globalLowering, Bind.bind, Except.bind] at lowering
+              cases lowering
+          | ok global =>
+              cases tailLowering : lowerItems context definedFunctions rest stringTable with
+              | error error =>
+                  simp only [globalLowering, tailLowering, Bind.bind, Except.bind] at lowering
+                  cases lowering
+              | ok tail =>
+                  simp only [globalLowering, tailLowering, Bind.bind, Except.bind, Pure.pure,
+                    Except.pure] at lowering
+                  injection lowering with lowered_eq
+                  subst lowered
+                  exact cons tailLowering (inductionHypothesis tailLowering)
+                    (.global globalLowering)
+
+/--
 Successful translation-unit item lowering preserves every Surface-C function
 definition as an exact internal Clight function definition, lowered from some input string
 table, and relates that occurrence's output string table to the final one by every relation
@@ -1572,128 +1651,25 @@ theorem lowerItems_functionDefinition_mem
           (identifier,
             .function (.internal loweredFunction.function)) ∈ lowered.definitions ∧
           Final loweredFunction.stringTable lowered.stringTable := by
-  induction items generalizing stringTable lowered with
-  | nil =>
-      simp at itemMember
-  | cons head tail inductionHypothesis =>
-      cases head with
-      | «include» header =>
-          unfold lowerItems at lowering
-          cases lowering
-      | conditional condition thenItems elseItems =>
-          unfold lowerItems at lowering
-          cases lowering
-      | pragma body =>
-          unfold lowerItems at lowering
-          cases lowering
-      | functionDeclaration declaration =>
-          simp only [List.mem_cons] at itemMember
-          rcases itemMember with impossible | tailMember
-          · cases impossible
-          · unfold lowerItems at lowering
-            cases tailLowering :
-                lowerItems context definedFunctions tail stringTable with
-            | error error =>
-                simp only [tailLowering, Bind.bind, Except.bind] at lowering
-                cases lowering
-            | ok loweredTail =>
-                simp only [tailLowering, Bind.bind, Except.bind] at lowering
-                split at lowering
-                · injection lowering with lowered_eq
-                  subst lowered
-                  exact inductionHypothesis tailMember tailLowering
-                · cases declarationLowering :
-                      lowerFunctionDeclaration context declaration with
-                  | error error =>
-                      simp only [declarationLowering] at lowering
-                      cases lowering
-                  | ok loweredDeclaration =>
-                      simp only [declarationLowering,
-                        Pure.pure, Except.pure] at lowering
-                      injection lowering with lowered_eq
-                      subst lowered
-                      obtain ⟨identifier, occurrenceStringTable,
-                          loweredFunction, identifier_eq, functionLowering,
-                          member, final⟩ :=
-                        inductionHypothesis tailMember tailLowering
-                      exact
-                        ⟨identifier, occurrenceStringTable, loweredFunction,
-                          identifier_eq, functionLowering,
-                          List.mem_cons_of_mem _ member, final⟩
-      | functionDefinition headDefinition =>
-          simp only [List.mem_cons] at itemMember
-          unfold lowerItems at lowering
-          cases functionLowering :
-              lowerFunction context headDefinition stringTable with
-          | error error =>
-              simp only [functionLowering, Bind.bind, Except.bind] at lowering
-              cases lowering
-          | ok loweredHead =>
-              cases tailLowering :
-                  lowerItems context definedFunctions tail
-                    loweredHead.stringTable with
-              | error error =>
-                  simp only [functionLowering, tailLowering, Bind.bind,
-                    Except.bind] at lowering
-                  cases lowering
-              | ok loweredTail =>
-                  cases identifierLookup :
-                      context.identifier headDefinition.name with
-                  | none =>
-                      simp only [functionLowering, tailLowering,
-                        identifierLookup, Bind.bind, Except.bind] at lowering
-                      cases lowering
-                  | some headIdentifier =>
-                      simp only [functionLowering, tailLowering,
-                        identifierLookup, Bind.bind, Except.bind,
-                        Pure.pure, Except.pure] at lowering
-                      injection lowering with lowered_eq
-                      subst lowered
-                      rcases itemMember with head_eq | tailMember
-                      · injection head_eq with definition_eq
-                        subst headDefinition
-                        exact
-                          ⟨headIdentifier, stringTable, loweredHead,
-                            identifierLookup, functionLowering,
-                            List.mem_cons_self, tailFinal (lowered := loweredTail) tailLowering⟩
-                      · obtain ⟨identifier, occurrenceStringTable,
-                            loweredFunction, identifier_eq, targetLowering,
-                            member, final⟩ :=
-                          inductionHypothesis tailMember tailLowering
-                        exact
-                          ⟨identifier, occurrenceStringTable,
-                            loweredFunction, identifier_eq, targetLowering,
-                            List.mem_cons_of_mem _ member, final⟩
-      | globalDefinition global =>
-          simp only [List.mem_cons] at itemMember
-          rcases itemMember with impossible | tailMember
-          · cases impossible
-          · unfold lowerItems at lowering
-            cases globalLowering :
-                lowerGlobalDefinition context global with
-            | error error =>
-                simp only [globalLowering, Bind.bind, Except.bind] at lowering
-                cases lowering
-            | ok loweredGlobal =>
-                cases tailLowering :
-                    lowerItems context definedFunctions tail stringTable with
-                | error error =>
-                    simp only [globalLowering, tailLowering, Bind.bind,
-                      Except.bind] at lowering
-                    cases lowering
-                | ok loweredTail =>
-                    simp only [globalLowering, tailLowering, Bind.bind,
-                      Except.bind, Pure.pure, Except.pure] at lowering
-                    injection lowering with lowered_eq
-                    subst lowered
-                    obtain ⟨identifier, occurrenceStringTable,
-                        loweredFunction, identifier_eq, functionLowering,
-                        member, final⟩ :=
-                      inductionHypothesis tailMember tailLowering
-                    exact
-                      ⟨identifier, occurrenceStringTable, loweredFunction,
-                        identifier_eq, functionLowering,
-                        List.mem_cons_of_mem _ member, final⟩
+  refine lowerItems_induction (motive := fun items stringTable lowered =>
+      .functionDefinition definition ∈ items →
+        ∃ identifier : Clight.Ident, ∃ inputStringTable : StringTable,
+          ∃ loweredFunction : LoweredFunction,
+            context.identifier definition.name = some identifier ∧
+            lowerFunction context definition inputStringTable = .ok loweredFunction ∧
+            (identifier, .function (.internal loweredFunction.function)) ∈ lowered.definitions ∧
+            Final loweredFunction.stringTable lowered.stringTable)
+    (fun _ member => by simp at member) ?_ lowering itemMember
+  intro head rest _ _ tail _ tailLowering inductionHypothesis step member
+  rcases List.mem_cons.mp member with rfl | tailMember
+  · cases step with
+    | function identifier_eq functionLowering =>
+        exact ⟨_, _, _, identifier_eq, functionLowering, List.mem_cons_self,
+          tailFinal (lowered := tail) tailLowering⟩
+  · obtain ⟨identifier, inputStringTable, loweredFunction, identifier_eq, functionLowering,
+        member, final⟩ := inductionHypothesis tailMember
+    exact ⟨identifier, inputStringTable, loweredFunction, identifier_eq, functionLowering,
+      step.mem member, step.stringTable_eq ▸ final⟩
 
 /--
 Successful item lowering preserves every function declaration whose name is
@@ -1715,128 +1691,19 @@ theorem lowerItems_functionDeclaration_mem
         .ok lowered) :
     LoweredFunctionDeclarationMember
       context declaration lowered.definitions := by
-  induction items generalizing stringTable lowered with
-  | nil =>
-      simp at itemMember
-  | cons head tail inductionHypothesis =>
-      cases head with
-      | «include» header =>
-          unfold lowerItems at lowering
-          cases lowering
-      | conditional condition thenItems elseItems =>
-          unfold lowerItems at lowering
-          cases lowering
-      | pragma body =>
-          unfold lowerItems at lowering
-          cases lowering
-      | functionDeclaration headDeclaration =>
-          simp only [List.mem_cons] at itemMember
-          unfold lowerItems at lowering
-          cases tailLowering :
-              lowerItems context definedFunctions tail stringTable with
-          | error error =>
-              simp only [tailLowering, Bind.bind, Except.bind] at lowering
-              cases lowering
-          | ok loweredTail =>
-              simp only [tailLowering, Bind.bind, Except.bind] at lowering
-              split at lowering
-              · next skipped =>
-                injection lowering with lowered_eq
-                subst lowered
-                rcases itemMember with head_eq | tailMember
-                · injection head_eq with declaration_eq
-                  subst headDeclaration
-                  rw [CertiLean.EmitC.Utf8.beq_eq, notDefined, Bool.false_or] at skipped
-                  exact inductionHypothesis (mem_of_redeclares skipped) tailLowering
-                · exact
-                    inductionHypothesis tailMember tailLowering
-              · cases declarationLowering :
-                    lowerFunctionDeclaration context headDeclaration with
-                | error error =>
-                    simp only [declarationLowering] at lowering
-                    cases lowering
-                | ok loweredDeclaration =>
-                    simp only [declarationLowering,
-                      Pure.pure, Except.pure] at lowering
-                    injection lowering with lowered_eq
-                    subst lowered
-                    rcases itemMember with head_eq | tailMember
-                    · injection head_eq with declaration_eq
-                      subst headDeclaration
-                      exact
-                        ⟨loweredDeclaration, declarationLowering,
-                          List.mem_cons_self⟩
-                    · obtain ⟨targetDefinition, targetLowering, member⟩ :=
-                        inductionHypothesis tailMember tailLowering
-                      exact
-                        ⟨targetDefinition, targetLowering,
-                          List.mem_cons_of_mem _ member⟩
-      | functionDefinition headDefinition =>
-          simp only [List.mem_cons] at itemMember
-          rcases itemMember with impossible | tailMember
-          · cases impossible
-          · unfold lowerItems at lowering
-            cases functionLowering :
-                lowerFunction context headDefinition stringTable with
-            | error error =>
-                simp only [functionLowering, Bind.bind, Except.bind]
-                  at lowering
-                cases lowering
-            | ok loweredHead =>
-                cases tailLowering :
-                    lowerItems context definedFunctions tail
-                      loweredHead.stringTable with
-                | error error =>
-                    simp only [functionLowering, tailLowering, Bind.bind,
-                      Except.bind] at lowering
-                    cases lowering
-                | ok loweredTail =>
-                    cases identifierLookup :
-                        context.identifier headDefinition.name with
-                    | none =>
-                        simp only [functionLowering, tailLowering,
-                          identifierLookup, Bind.bind, Except.bind]
-                          at lowering
-                        cases lowering
-                    | some headIdentifier =>
-                        simp only [functionLowering, tailLowering,
-                          identifierLookup, Bind.bind, Except.bind,
-                          Pure.pure, Except.pure] at lowering
-                        injection lowering with lowered_eq
-                        subst lowered
-                        obtain ⟨targetDefinition, targetLowering, member⟩ :=
-                          inductionHypothesis tailMember tailLowering
-                        exact
-                          ⟨targetDefinition, targetLowering,
-                            List.mem_cons_of_mem _ member⟩
-      | globalDefinition global =>
-          simp only [List.mem_cons] at itemMember
-          rcases itemMember with impossible | tailMember
-          · cases impossible
-          · unfold lowerItems at lowering
-            cases globalLowering :
-                lowerGlobalDefinition context global with
-            | error error =>
-                simp only [globalLowering, Bind.bind, Except.bind]
-                  at lowering
-                cases lowering
-            | ok loweredGlobal =>
-                cases tailLowering :
-                    lowerItems context definedFunctions tail stringTable with
-                | error error =>
-                    simp only [globalLowering, tailLowering, Bind.bind,
-                      Except.bind] at lowering
-                    cases lowering
-                | ok loweredTail =>
-                    simp only [globalLowering, tailLowering, Bind.bind,
-                      Except.bind, Pure.pure, Except.pure] at lowering
-                    injection lowering with lowered_eq
-                    subst lowered
-                    obtain ⟨targetDefinition, targetLowering, member⟩ :=
-                      inductionHypothesis tailMember tailLowering
-                    exact
-                      ⟨targetDefinition, targetLowering,
-                        List.mem_cons_of_mem _ member⟩
+  refine lowerItems_induction (motive := fun items _ lowered =>
+      .functionDeclaration declaration ∈ items →
+        LoweredFunctionDeclarationMember context declaration lowered.definitions)
+    (fun _ member => by simp at member) ?_ lowering itemMember
+  intro head rest _ _ tail _ _ inductionHypothesis step member
+  rcases List.mem_cons.mp member with rfl | tailMember
+  · cases step with
+    | skip skipped =>
+        exact inductionHypothesis (skipped.resolve_right (by rw [notDefined]; decide))
+    | declaration declarationLowering =>
+        exact ⟨_, declarationLowering, List.mem_cons_self⟩
+  · obtain ⟨loweredDefinition, definition_eq, member⟩ := inductionHypothesis tailMember
+    exact ⟨loweredDefinition, definition_eq, step.mem member⟩
 
 /--
 Successful item lowering preserves every Surface-C global definition as its
@@ -1856,121 +1723,16 @@ theorem lowerItems_globalDefinition_mem
         .ok lowered) :
     LoweredGlobalDefinitionMember
       context definition lowered.definitions := by
-  induction items generalizing stringTable lowered with
-  | nil =>
-      simp at itemMember
-  | cons head tail inductionHypothesis =>
-      cases head with
-      | «include» header =>
-          unfold lowerItems at lowering
-          cases lowering
-      | conditional condition thenItems elseItems =>
-          unfold lowerItems at lowering
-          cases lowering
-      | pragma body =>
-          unfold lowerItems at lowering
-          cases lowering
-      | functionDeclaration declaration =>
-          simp only [List.mem_cons] at itemMember
-          rcases itemMember with impossible | tailMember
-          · cases impossible
-          · unfold lowerItems at lowering
-            cases tailLowering :
-                lowerItems context definedFunctions tail stringTable with
-            | error error =>
-                simp only [tailLowering, Bind.bind, Except.bind] at lowering
-                cases lowering
-            | ok loweredTail =>
-                simp only [tailLowering, Bind.bind, Except.bind] at lowering
-                split at lowering
-                · injection lowering with lowered_eq
-                  subst lowered
-                  exact inductionHypothesis tailMember tailLowering
-                · cases declarationLowering :
-                      lowerFunctionDeclaration context declaration with
-                  | error error =>
-                      simp only [declarationLowering] at lowering
-                      cases lowering
-                  | ok loweredDeclaration =>
-                      simp only [declarationLowering,
-                        Pure.pure, Except.pure] at lowering
-                      injection lowering with lowered_eq
-                      subst lowered
-                      obtain ⟨targetDefinition, targetLowering, member⟩ :=
-                        inductionHypothesis tailMember tailLowering
-                      exact
-                        ⟨targetDefinition, targetLowering,
-                          List.mem_cons_of_mem _ member⟩
-      | functionDefinition function =>
-          simp only [List.mem_cons] at itemMember
-          rcases itemMember with impossible | tailMember
-          · cases impossible
-          · unfold lowerItems at lowering
-            cases functionLowering :
-                lowerFunction context function stringTable with
-            | error error =>
-                simp only [functionLowering,
-                  Bind.bind, Except.bind] at lowering
-                cases lowering
-            | ok loweredFunction =>
-                cases tailLowering :
-                    lowerItems context definedFunctions tail
-                      loweredFunction.stringTable with
-                | error error =>
-                    simp only [functionLowering, tailLowering,
-                      Bind.bind, Except.bind] at lowering
-                    cases lowering
-                | ok loweredTail =>
-                    cases identifierLookup :
-                        context.identifier function.name with
-                    | none =>
-                        simp only [functionLowering, tailLowering,
-                          identifierLookup, Bind.bind, Except.bind]
-                          at lowering
-                        cases lowering
-                    | some identifier =>
-                        simp only [functionLowering, tailLowering,
-                          identifierLookup, Bind.bind, Except.bind,
-                          Pure.pure, Except.pure] at lowering
-                        injection lowering with lowered_eq
-                        subst lowered
-                        obtain ⟨targetDefinition, targetLowering, member⟩ :=
-                          inductionHypothesis tailMember tailLowering
-                        exact
-                          ⟨targetDefinition, targetLowering,
-                            List.mem_cons_of_mem _ member⟩
-      | globalDefinition headDefinition =>
-          simp only [List.mem_cons] at itemMember
-          unfold lowerItems at lowering
-          cases globalLowering :
-              lowerGlobalDefinition context headDefinition with
-          | error error =>
-              simp only [globalLowering, Bind.bind, Except.bind] at lowering
-              cases lowering
-          | ok loweredGlobal =>
-              cases tailLowering :
-                  lowerItems context definedFunctions tail stringTable with
-              | error error =>
-                  simp only [globalLowering, tailLowering,
-                    Bind.bind, Except.bind] at lowering
-                  cases lowering
-              | ok loweredTail =>
-                  simp only [globalLowering, tailLowering,
-                    Bind.bind, Except.bind, Pure.pure, Except.pure]
-                    at lowering
-                  injection lowering with lowered_eq
-                  subst lowered
-                  rcases itemMember with head_eq | tailMember
-                  · injection head_eq with definition_eq
-                    subst headDefinition
-                    exact
-                      ⟨loweredGlobal, globalLowering,
-                        List.mem_cons_self⟩
-                  · obtain ⟨targetDefinition, targetLowering, member⟩ :=
-                      inductionHypothesis tailMember tailLowering
-                    exact
-                      ⟨targetDefinition, targetLowering,
-                        List.mem_cons_of_mem _ member⟩
+  refine lowerItems_induction (motive := fun items _ lowered =>
+      .globalDefinition definition ∈ items →
+        LoweredGlobalDefinitionMember context definition lowered.definitions)
+    (fun _ member => by simp at member) ?_ lowering itemMember
+  intro head rest _ _ tail _ _ inductionHypothesis step member
+  rcases List.mem_cons.mp member with rfl | tailMember
+  · cases step with
+    | global globalLowering => exact ⟨_, globalLowering, List.mem_cons_self⟩
+  · obtain ⟨loweredDefinition, definition_eq, member⟩ := inductionHypothesis tailMember
+    exact ⟨loweredDefinition, definition_eq, step.mem member⟩
 
 /-- The identifiers whose addresses the initializers of the variables of `definitions` take. -/
 def initializerAddresses (definitions : List (Clight.Ident × Clight.GlobDef)) :
@@ -1984,16 +1746,60 @@ def initializerAddresses (definitions : List (Clight.Ident × Clight.GlobDef)) :
 
 /--
 The identifiers of `initializerAddresses definitions` that name no definition of `definitions`.
-Identifiers are compared by their numbers `Clight.Positive.toNat` with `Nat.beq`, which the
-kernel decides in one step once both numbers are literals, and the kernel computes the number of
-each identifier once. The decidable equality of `Clight.Positive` walks the bits of both
-identifiers on every comparison, and an address of a static is compared with every definition
-before it. The compiled code runs `unresolvedAddressesByBits` in place of it.
+Identifiers are compared by their numbers `Clight.Positive.number`, which the kernel compares in one step once both
+numbers are literals. Each address is looked up in one leaf of the trie `KeyTrie.ofNumbers` of the numbers of the
+definitions, so the check is linear in the definitions and the addresses. The decidable equality of `Clight.Positive`
+would walk the bits of both identifiers on every comparison. The compiled code runs `unresolvedAddressesByBits` in
+place of it.
 -/
 def unresolvedAddresses (definitions : List (Clight.Ident × Clight.GlobDef)) :
     List Clight.Ident :=
+  let defined := KeyTrie.ofNumbers (definitions.map fun definition => definition.1.number)
+  (initializerAddresses definitions).filter fun identifier => !defined.hasNumber identifier.number
+
+/--
+`unresolvedAddresses` with the identifiers compared by their constructors (`List.contains` with the
+decidable equality of `Clight.Positive`), which the compiled code runs in place of
+`unresolvedAddresses` (`unresolvedAddresses_eq_unresolvedAddressesByBits`, `@[csimp]`): compiled
+code does not share the numbers of the definitions between the addresses, so `unresolvedAddresses`
+would build the number of every definition again for every address, where a comparison by
+constructors stops at the first bit where the two identifiers differ. The kernel evaluates
+`unresolvedAddresses`.
+-/
+def unresolvedAddressesByBits (definitions : List (Clight.Ident × Clight.GlobDef)) :
+    List Clight.Ident :=
   (initializerAddresses definitions).filter fun identifier =>
-    !((definitions.map Prod.fst).map Clight.Positive.toNat).any (Nat.beq identifier.toNat)
+    !(definitions.map Prod.fst).contains identifier
+
+/-- The number of `identifier` is a key of the numbers of `definitions` exactly when `identifier` is the identifier of
+a definition of `definitions` (`Clight.Positive.toNat_injective`). -/
+theorem lookup_numbers_isNone (definitions : List (Clight.Ident × Clight.GlobDef))
+    (identifier : Clight.Ident) :
+    ((definitions.map fun definition => (definition.1.toNat, ())).lookup identifier.toNat).isNone =
+      !(definitions.map Prod.fst).contains identifier := by
+  induction definitions with
+  | nil => rfl
+  | cons definition definitions inductionHypothesis =>
+      have same : (identifier.toNat == definition.1.toNat) = (identifier == definition.1) := by
+        rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq]
+        exact ⟨fun numbers => Clight.Positive.toNat_injective numbers, congrArg Clight.Positive.toNat⟩
+      simp only [List.map_cons, List.lookup, List.contains_cons, same]
+      cases identifier == definition.1
+      · exact inductionHypothesis
+      · rfl
+
+/-- `unresolvedAddresses` is `unresolvedAddressesByBits`: the trie lookup is the membership in the list of numbers
+(`KeyTrie.hasNumber_ofNumbers`), `Clight.Positive.number` is `Clight.Positive.toNat`
+(`Clight.Positive.number_eq_toNat`), and `Clight.Positive.toNat` is injective (`lookup_numbers_isNone`). -/
+@[csimp] theorem unresolvedAddresses_eq_unresolvedAddressesByBits :
+    @unresolvedAddresses = @unresolvedAddressesByBits := by
+  funext definitions
+  dsimp only [unresolvedAddresses, unresolvedAddressesByBits]
+  rw [Clight.Positive.number_eq_toNat]
+  congr 1
+  funext identifier
+  rw [KeyTrie.hasNumber_ofNumbers, ← KeyTrie.isSome_lookup_unitEntries, List.map_map]
+  exact (Option.not_isSome _).trans (lookup_numbers_isNone definitions identifier)
 
 /--
 When `unresolvedAddresses definitions` is empty, every identifier whose address an initializer
@@ -2013,47 +1819,14 @@ theorem mem_map_fst_of_unresolvedAddresses_eq_nil
   by_cases defined : identifier ∈ definitions.map Prod.fst
   · exact defined
   · have unresolved : identifier ∈ unresolvedAddresses definitions := by
+      rw [unresolvedAddresses_eq_unresolvedAddressesByBits]
       refine List.mem_filter.mpr ⟨inAddresses, ?_⟩
-      rw [Bool.not_eq_true', List.any_eq_false]
-      intro number numberMember same
-      obtain ⟨other, otherMember, rfl⟩ := List.mem_map.mp numberMember
-      rw [Clight.Positive.toNat_injective (Nat.eq_of_beq_eq_true same)] at defined
-      exact defined otherMember
+      rw [Bool.not_eq_true']
+      cases contained : (definitions.map Prod.fst).contains identifier
+      · rfl
+      · exact absurd (List.contains_iff_mem.mp contained) defined
     rw [resolved] at unresolved
     exact absurd unresolved List.not_mem_nil
-
-/--
-`unresolvedAddresses` with the identifiers compared by their constructors (`List.contains` with the
-decidable equality of `Clight.Positive`), which the compiled code runs in place of
-`unresolvedAddresses` (`unresolvedAddresses_eq_unresolvedAddressesByBits`, `@[csimp]`): compiled
-code does not share the numbers of the definitions between the addresses, so `unresolvedAddresses`
-would build the number of every definition again for every address, where a comparison by
-constructors stops at the first bit where the two identifiers differ. The kernel evaluates
-`unresolvedAddresses`.
--/
-def unresolvedAddressesByBits (definitions : List (Clight.Ident × Clight.GlobDef)) :
-    List Clight.Ident :=
-  (initializerAddresses definitions).filter fun identifier =>
-    !(definitions.map Prod.fst).contains identifier
-
-/-- `unresolvedAddresses` is `unresolvedAddressesByBits`: `Clight.Positive.toNat` is injective
-(`Clight.Positive.toNat_injective`). -/
-@[csimp] theorem unresolvedAddresses_eq_unresolvedAddressesByBits :
-    @unresolvedAddresses = @unresolvedAddressesByBits := by
-  funext definitions
-  have same : ∀ identifier : Clight.Ident,
-      ((definitions.map Prod.fst).map Clight.Positive.toNat).any (Nat.beq identifier.toNat) =
-        (definitions.map Prod.fst).contains identifier := by
-    intro identifier
-    rw [Bool.eq_iff_iff, List.any_eq_true, List.contains_iff_mem]
-    constructor
-    · rintro ⟨number, numberMember, equal⟩
-      obtain ⟨other, otherMember, rfl⟩ := List.mem_map.mp numberMember
-      rw [Clight.Positive.toNat_injective (Nat.eq_of_beq_eq_true equal)]
-      exact otherMember
-    · intro member
-      exact ⟨identifier.toNat, List.mem_map_of_mem member, Nat.beq_refl _⟩
-  simp only [unresolvedAddresses, unresolvedAddressesByBits, same]
 
 /--
 Lower the declaration-and-definition portion of a preprocessed translation

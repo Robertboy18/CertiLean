@@ -1226,58 +1226,9 @@ structure ExplicitJumpPreservation
           sourceResult targetResult
 
 /--
-Execution-indexed resources for preserving one machine-word field
-update and its continuation.
--/
-structure ExplicitUSizeSetPreservation
-    (primitives : Primitives)
-    {sourceId castId objectId : FVarId}
-    {sourceType : Expr}
-    {value :
-      ExplicitCastPlan sourceId castId
-        sourceType ImpureType.usize}
-    {sourceNext targetNext : Code .impure}
-    (nextPlan : ExplicitCodePlan sourceNext targetNext)
-    (sourceJoins targetJoins : JoinEnv)
-    (sourceState targetState sourceSetState : State)
-    (context : ExplicitValueContext)
-    (sourceObject sourceValue : Value)
-    (sourceResult :
-      ExecResult (model primitives.withConcreteBoxing)) where
-  simulation :
-    ExplicitCastPlan.Simulation primitives
-      value sourceState targetState context
-  sourceValue_eq :
-    simulation.sourceValue = sourceValue
-  targetObject : Value
-  targetObjectRead :
-    simulation.targetFinal.read objectId =
-      some targetObject
-  objectRelation :
-    ExplicitValueRelation primitives.byteOrder
-      simulation.targetFinal simulation.post.embedding
-      ImpureType.tobject sourceObject targetObject
-  resources :
-    ExplicitMutationResources primitives.byteOrder
-      sourceState simulation.targetFinal
-      simulation.post.embedding simulation.finalContext
-      sourceObject targetObject
-  targetResult :
-    ExecResult (model primitives.withConcreteBoxing)
-  next :
-    ∀ {targetSetState : State},
-      ExplicitStateRelation primitives
-          sourceSetState targetSetState
-          simulation.finalContext →
-        ExplicitCodePlan.Composition primitives nextPlan
-          sourceJoins targetJoins
-          sourceSetState targetSetState
-          simulation.finalContext
-          sourceResult targetResult
-
-/--
-Execution-indexed resources for preserving one scalar-byte field
-update and its continuation.
+Execution-indexed resources for preserving one scalar field update (a
+machine-word field at `ImpureType.usize`, a scalar-byte field at its type)
+and its continuation.
 -/
 structure ExplicitScalarSetPreservation
     (primitives : Primitives)
@@ -1666,11 +1617,12 @@ theorem ExplicitCodePlan.Preserves.usizeSet
           Exec (model primitives.withConcreteBoxing)
               sourceJoins sourceSetState
               sourceNext sourceResult →
-          ExplicitUSizeSetPreservation
+          ExplicitScalarSetPreservation
             (sourceId := sourceId)
             (castId := castId)
             (objectId := objectId)
             (sourceType := sourceType)
+            (fieldType := ImpureType.usize)
             (value := value)
             primitives nextPlan
             sourceJoins targetJoins
@@ -1941,11 +1893,12 @@ def ExplicitCodePlan.PreservationResources
           Exec (model primitives.withConcreteBoxing)
               sourceJoins sourceSetState
               sourceNext sourceResult →
-          ExplicitUSizeSetPreservation
+          ExplicitScalarSetPreservation
             (sourceId := sourceId)
             (castId := castId)
             (objectId := objectId)
             (sourceType := sourceType)
+            (fieldType := ImpureType.usize)
             (value := value)
             primitives nextPlan
             sourceJoins targetJoins

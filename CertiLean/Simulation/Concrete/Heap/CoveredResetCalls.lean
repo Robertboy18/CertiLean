@@ -1037,7 +1037,7 @@ headroom `headroom + cost`, whose body is the constructor `let`s
 (`LocatedEntryRelation.countedResetBodyRecursive`, whose boxed scalar `let`s are
 `LocatedEntryRelation.countedHeldBoxedScalarRecursive`, at `ResetReuseEntryHeld` of
 `masked' ++ owned'`, which is `ResetReuseEntry` of `owned'` and `masked'`), then the reuse block at
-`held` (`LocatedEntryRelation.countedHeldReuseJoinRecursive`).
+`held` (`LocatedEntryRelation.countedHeldReuseJoinCountedRecursive`).
 -/
 theorem JumpStructuralEnvironment.countedCoveredResetCallsJoinRecursive
     {moduleName : Name}
@@ -1081,7 +1081,7 @@ theorem JumpStructuralEnvironment.countedCoveredResetCallsJoinRecursive
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (incrementHeader :
       OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
@@ -1212,8 +1212,13 @@ theorem JumpStructuralEnvironment.countedCoveredResetCallsJoinRecursive
       (fun source => CoveredFact frame (sw.origin :: owned) source ∧
         ResetPositions sw.origin sw.released sw.masked indices source ∧
         ObjectLocalsBoxed directContext (sw.masked ++ owned) source)
-      (.jp decl next) root clightTail :=
-  JumpStructuralEnvironment.countedCoveredResetEntryRecursive projection_eq certificate
+      (.jp decl next) root clightTail := by
+  have recursive :=
+    JumpStructuralEnvironment.countedCoveredResetEntryRecursive (frame := frame)
+      (targetLocals := targetLocals) (rootAllocation := rootAllocation) (reserved := reserved)
+      (rootMemory := rootMemory) (sourceResult := sourceResult)
+      (resultRelation := resultRelation) (clightTail := clightTail)
+      projection_eq certificate
     composites_eq includes decrementRefinement checkedProgramInput directTarget exclusive
     objectLayout namesNodup incrementHeader decrementHeader functionNames compatibility
     argumentsEnvironment header structural switch params typed declarationType discriminantType
@@ -1227,7 +1232,7 @@ theorem JumpStructuralEnvironment.countedCoveredResetCallsJoinRecursive
       rw [show ResetReuseEntry directContext frame owned' masked' indices' sw.size token.fvarId
           flag.fvarId = ResetReuseEntryHeld directContext frame (masked' ++ owned') masked'
             indices' sw.size token.fvarId flag.fvarId from
-        funext fun _ => propext ResetReuseEntry.held]
+        funext fun _ => rfl]
       exact LocatedEntryRelation.countedResetBodyRecursive (held := masked' ++ owned')
         (masked := masked') (indices := indices') (size := sw.size) (token := token.fvarId)
         (flag := flag.fvarId) runs images around (fun _ shape => by cases shape) calls namesFresh
@@ -1237,11 +1242,19 @@ theorem JumpStructuralEnvironment.countedCoveredResetCallsJoinRecursive
             (namesFresh declaration member).2.2 (namesFresh declaration member).1
             (namesFresh declaration member).2.1 nextRecursive)
         room
-        (LocatedEntryRelation.countedHeldReuseJoinRecursive constructorIncludes setterIncludes
-          argumentsEnvironment objectSetHeader tagHeader setters littleEndian compatibility header
+        (LocatedEntryRelation.countedHeldReuseJoinCountedRecursive constructorIncludes
+          setterIncludes argumentsEnvironment objectSetHeader tagHeader setters littleEndian
+          compatibility header
           structural reuseSwitch reuseTarget reuseParams flagType reference
           (Nat.lt_of_le_of_lt (Nat.add_le_add_left (Nat.le_add_right headroom cost) 1) room)
           fits consumedArgs consumedTypes slowReorder allocFresh keptPairs storedPositions
-          fastReorder zFresh (fun same => reuseBodyRecursive (same.trans callContinuation_eq))))
+          fastReorder zFresh (fun same => by
+            intro _ _ _ _ bodyLowering valid avoids below unreserved _ _ _ _ _ located counts
+              holds
+            exact reuseBodyRecursive (same.trans callContinuation_eq)
+              bodyLowering valid avoids below unreserved located counts holds.1)))
+  intro valid avoids below unreserved _ _ _ _ _ located counts holds
+  exact recursive valid avoids below unreserved located counts
+    ⟨holds.1, fun _ _ => holds.2.1, holds.2.2⟩
 
 end CertiLean.CompCert.V318.Concrete.Runtime

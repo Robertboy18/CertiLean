@@ -17,11 +17,12 @@ file of the transparent emitter on that data.
 
 The impure LCNF types `UInt32`, `UInt8`, `tobj` and `obj`, the free variables
 `_uniq.index`, owned parameters, the constructor information of field-free
-constructors, the literal `let`s of the internalized `cases` on `Color` in
+constructors, the C names and modes of an ordinary emitted declaration
+(`ordinaryInfo`), the literal `let`s of the internalized `cases` on `Color` in
 `EndToEnd.ToneOf`, the package name and the emitter's
-view of an example module's environment, which the recorded examples share, are
-defined here once. The constructor information of `Option` (`noneInfo`,
-`someInfo`) is in `Impure.Layout`.
+view of an example module's environment (and its variant with one export,
+`exportEnvironment`), which the recorded examples share, are defined here once. The
+constructor information of `Option` (`noneInfo`, `someInfo`) is in `Impure.Layout`.
 
 `certilean_record` (in `Tactic.Certify.Record`) builds a recording from the real
 compiler, and `check_bridge` (in `Tactic.Certify.Bridge`) checks a recording
@@ -47,6 +48,19 @@ structure Table (κ α : Type) where
 /-- The recorded answer at `key`, or the default. -/
 def Table.get {κ α : Type} [BEq κ] (table : Table κ α) (key : κ) : α :=
   (table.entries.lookup key).getD table.default
+
+/-- The answers of `table` from the leaves of a `KeyTrie` by `index`, of the depth `KeyTrie.depthFor` of the number
+of entries: the tree is built once, and the answer at `key` is the recorded answer in the leaf of `key`, or the
+default. -/
+def Table.getIn {κ α : Type} [BEq κ] (index : κ → Nat) (table : Table κ α) : κ → α :=
+  let trie := KeyTrie.ofList index (KeyTrie.depthFor table.entries.length) table.entries
+  fun key => ((trie.bucket (index key)).lookup key).getD table.default
+
+/-- For every lawful boolean equality and every index, `Table.getIn` is `Table.get`. -/
+theorem Table.getIn_eq {κ α : Type} [BEq κ] [LawfulBEq κ] (index : κ → Nat) (table : Table κ α) :
+    table.getIn index = table.get := by
+  funext key
+  simp only [Table.getIn, Table.get, KeyTrie.lookup_bucket_ofList]
 
 /-- The emitter's environment queries, each recorded at the keys it is asked. -/
 structure EnvironmentRecord where
@@ -76,29 +90,30 @@ section ByteComparisons
 attribute [local instance high] EmitC.Utf8.Name.bytesBEq
 
 /-- The environment view that answers every query from the tables, the names looked up by the UTF-8 bytes of their
-components (`EmitC.Utf8.Name.bytesBEq`). -/
+components (`EmitC.Utf8.Name.bytesBEq`) in the leaves of their `Name.index` (`Table.getIn`, which is `Table.get` by
+`Table.getIn_eq`). -/
 def EnvironmentRecord.toEmitEnvironment (r : EnvironmentRecord) :
     Resolve.EmitEnvironment where
   imports := r.imports
   isModule := r.isModule
   package? := r.package?
-  importPackage? := r.importPackage?.get
-  usesModuleFrom := r.usesModuleFrom.get
-  constantType? := r.constantType?.get
-  exportName? := r.exportName?.get
-  symbolStem := r.symbolStem.get
-  isSimpleGroundDecl := r.isSimpleGroundDecl.get
-  isClosedTermName := r.isClosedTermName.get
-  externAttrData? := r.externAttrData?.get
-  externNameFor? backend name := r.externNameFor?.get (backend, name)
-  isExternC := r.isExternC.get
-  hasInitAttr := r.hasInitAttr.get
-  isIOUnitInitFn := r.isIOUnitInitFn.get
-  isIOUnitBuiltinInitFn := r.isIOUnitBuiltinInitFn.get
-  initFnName? := r.initFnName?.get
-  builtinInitFnName? := r.builtinInitFnName?.get
-  isMarkedMeta := r.isMarkedMeta.get
-  simpleGroundExpr? := r.simpleGroundExpr?.get
+  importPackage? := r.importPackage?.getIn Name.index
+  usesModuleFrom := r.usesModuleFrom.getIn Name.index
+  constantType? := r.constantType?.getIn Name.index
+  exportName? := r.exportName?.getIn Name.index
+  symbolStem := r.symbolStem.getIn Name.index
+  isSimpleGroundDecl := r.isSimpleGroundDecl.getIn Name.index
+  isClosedTermName := r.isClosedTermName.getIn Name.index
+  externAttrData? := r.externAttrData?.getIn Name.index
+  externNameFor? backend name := r.externNameFor?.getIn (fun key => Name.index key.2) (backend, name)
+  isExternC := r.isExternC.getIn Name.index
+  hasInitAttr := r.hasInitAttr.getIn Name.index
+  isIOUnitInitFn := r.isIOUnitInitFn.getIn Name.index
+  isIOUnitBuiltinInitFn := r.isIOUnitBuiltinInitFn.getIn Name.index
+  initFnName? := r.initFnName?.getIn Name.index
+  builtinInitFnName? := r.builtinInitFnName?.getIn Name.index
+  isMarkedMeta := r.isMarkedMeta.getIn Name.index
+  simpleGroundExpr? := r.simpleGroundExpr?.getIn Name.index
 
 end ByteComparisons
 
@@ -297,6 +312,12 @@ def environment : Resolve.EmitEnvironment where
   builtinInitFnName? _ := none
   isMarkedMeta _ := false
 
+/-- `environment` with the one export `@[export exported] name`: `exportName?` answers
+`exported` at `name` and nothing at every other name. Inlined, so a recorded example's
+definition compiles to the structure it builds. -/
+@[inline] def exportEnvironment (name exported : Name) : Resolve.EmitEnvironment :=
+  { environment with exportName? := fun other => if other == name then some exported else none }
+
 /-- The impure type `tobj` of an object that may be a boxed scalar. -/
 def tobj : Expr := .const `tobj []
 
@@ -320,6 +341,21 @@ def constructor (name : Name) (index : Nat) : CtorInfo where
   size := 0
   usize := 0
   ssize := 0
+
+/-- The C names and modes the emitter resolves for an emitted declaration with signature
+`signature` and C name `cName` that has no attribute, `extern` or boxed name: it is declared and
+called as `cName`, its initializer is `_init_` followed by `cName`, and its reference,
+declaration and call modes are ordinary. Inlined, so a recorded example's definition compiles to
+the structure it builds. -/
+@[inline] def ordinaryInfo (signature : Signature .impure) (cName : String) :
+    Direct.FunctionInfo where
+  signature
+  cName
+  declarationCName := cName
+  initName := "_init_" ++ cName
+  referenceMode := .ordinary
+  declarationMode := .ordinary
+  callMode := .ordinary
 
 end CertiLean.EndToEnd
 

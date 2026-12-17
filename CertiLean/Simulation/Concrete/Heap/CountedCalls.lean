@@ -371,7 +371,7 @@ theorem CountedBodiesOn.countedCalls
 /-- A `CountedClightCallRun` of a Clight function with one C parameter per parameter of
 `parameters` that is not void, from the entries of a list `arguments` of the parameter types at the
 parameters that are not void (`nonvoidEntries`), is its `CountedClightCallRun` from `arguments`
-(`BlockAllocation.ArgumentsRelation.nonvoid`; with a void parameter the conclusion holds
+(`ClightCallRunBetween.allArguments`; with a void parameter the conclusion holds
 vacuously). -/
 theorem CountedClightCallRun.allArguments {program : CheckedProgram}
     {runtime : Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -390,10 +390,7 @@ theorem CountedClightCallRun.allArguments {program : CheckedProgram}
   have length : parameters.length = arguments.length := by
     clear run filtered
     induction typed <;> simp_all
-  exact fun reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-      temporary relation counts valid related casted =>
-    run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-      temporary relation counts valid (related.nonvoid length filtered casted) casted
+  exact ClightCallRunBetween.allArguments length filtered run
 
 namespace LocatedEntryRelation
 

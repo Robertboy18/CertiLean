@@ -282,7 +282,7 @@ structure NaturalCstrLiteralLowering
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
     (header :
-      LiteralHeaderClight.BoundaryCertificate clightContext runtimeHeader)
+      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader)
     {loweringState : ToClight.State}
     {declaration : LetDecl .impure}
     (destination :
@@ -326,7 +326,7 @@ theorem ofEmission
     (compatibility :
       NatLiteralTargetCompatibility directContext clightContext)
     (header :
-      LiteralHeaderClight.BoundaryCertificate clightContext runtimeHeader)
+      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader)
     {loweringState : ToClight.State}
     {declaration : LetDecl .impure}
     (destination :
@@ -420,7 +420,7 @@ theorem ofStatementLowering
     (compatibility :
       NatLiteralTargetCompatibility directContext clightContext)
     (header :
-      LiteralHeaderClight.BoundaryCertificate clightContext runtimeHeader)
+      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader)
     {loweringState finalState : ToClight.State}
     {declaration : LetDecl .impure}
     (destination :
@@ -530,7 +530,7 @@ theorem ofPrefixLowering
     (compatibility :
       NatLiteralTargetCompatibility directContext clightContext)
     (header :
-      LiteralHeaderClight.BoundaryCertificate clightContext runtimeHeader)
+      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader)
     {loweringState finalState : ToClight.State}
     {declaration : LetDecl .impure}
     (destination :
@@ -590,7 +590,7 @@ theorem prefixLowering
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
     {header :
-      LiteralHeaderClight.BoundaryCertificate clightContext runtimeHeader}
+      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader}
     {loweringState : ToClight.State}
     {declaration : LetDecl .impure}
     {destination :
@@ -626,7 +626,7 @@ theorem finalStringEntryMember
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
     {header :
-      LiteralHeaderClight.BoundaryCertificate clightContext runtimeHeader}
+      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader}
     {loweringState : ToClight.State}
     {declaration : LetDecl .impure}
     {destination :
@@ -644,7 +644,7 @@ theorem finalStringEntryMember
     (toString value, registration.identifier) ∈
       fresh.finalState.stringTable.entries := by
   have extension :=
-    ToClight.freshTemporary_preservesStringRegistry clightContext
+    ToClight.freshTemporary_preservesRelation (relation := ToClight.StringRegistryExtension) clightContext
       (RuntimeHeaderClight.objectPointerType clightContext)
       registration.finalState fresh.identifier fresh.finalState fresh.lower
   exact
@@ -662,7 +662,7 @@ structure StringLiteralLowering
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
     (header :
-      LiteralHeaderClight.BoundaryCertificate clightContext runtimeHeader)
+      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader)
     {loweringState : ToClight.State}
     {declaration : LetDecl .impure}
     (destination :
@@ -715,7 +715,7 @@ theorem ofEmission
     (compatibility :
       NatLiteralTargetCompatibility directContext clightContext)
     (header :
-      LiteralHeaderClight.BoundaryCertificate clightContext runtimeHeader)
+      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader)
     {loweringState : ToClight.State}
     {declaration : LetDecl .impure}
     (destination :
@@ -847,7 +847,7 @@ theorem ofStatementLowering
     (compatibility :
       NatLiteralTargetCompatibility directContext clightContext)
     (header :
-      LiteralHeaderClight.BoundaryCertificate clightContext runtimeHeader)
+      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader)
     {loweringState finalState : ToClight.State}
     {declaration : LetDecl .impure}
     (destination :
@@ -968,7 +968,7 @@ theorem ofPrefixLowering
     (compatibility :
       NatLiteralTargetCompatibility directContext clightContext)
     (header :
-      LiteralHeaderClight.BoundaryCertificate clightContext runtimeHeader)
+      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader)
     {loweringState finalState : ToClight.State}
     {declaration : LetDecl .impure}
     (destination :
@@ -1047,7 +1047,7 @@ theorem prefixLowering
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
     {header :
-      LiteralHeaderClight.BoundaryCertificate clightContext runtimeHeader}
+      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader}
     {loweringState : ToClight.State}
     {declaration : LetDecl .impure}
     {destination :
@@ -1086,7 +1086,7 @@ theorem finalStringEntryMember
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
     {header :
-      LiteralHeaderClight.BoundaryCertificate clightContext runtimeHeader}
+      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader}
     {loweringState : ToClight.State}
     {declaration : LetDecl .impure}
     {destination :
@@ -1103,7 +1103,7 @@ theorem finalStringEntryMember
     (value, registration.identifier) ∈
       fresh.finalState.stringTable.entries := by
   have extension :=
-    ToClight.freshTemporary_preservesStringRegistry clightContext
+    ToClight.freshTemporary_preservesRelation (relation := ToClight.StringRegistryExtension) clightContext
       (RuntimeHeaderClight.objectPointerType clightContext)
       registration.finalState fresh.identifier fresh.finalState fresh.lower
   exact

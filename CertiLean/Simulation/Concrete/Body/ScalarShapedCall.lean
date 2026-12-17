@@ -15,7 +15,7 @@ and `size_t` areas of constructor objects through the entry premise `ScalarHeapR
 a `ReadyCallRun` at `ScalarCallReady counted`: a `ClightCallRun` from the callers whose world,
 source state and memory satisfy the premise. `ScalarShapedReady` is the instance at `false`.
 
-* `ReadyCallRun … ready function …`: the call run of `function` from the callers that satisfy
+* `ReadyCallRun … ready function …` (`Heap/Call.lean`): the call run of `function` from the callers that satisfy
   `ready`, with no fact after the return.
 * `ScalarHeapReady.of_bindParams`, `ScalarCallReady.of_bindParams`: the premise of the caller
   reaches the callee's entry, as binding the parameters keeps the heap and the function entry
@@ -47,70 +47,6 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 open CertiLean.Simulation.Concrete.Heap (ShapeContext ParametersShaped ClaimContext FieldInvariant
   ParametersClaimed)
-
-/--
-`ReadyCallRun program runtime projectionIds ready function resultTyped arguments state finalState
-result`: `ClightCallRun` from the callers whose world, source state `state` and memory also satisfy
-`ready`, with no fact after the return. For every set `reserved` of caller blocks, world
-`allocation` and memory `memory` with `AllocationStateRelation` between `state` and `memory` in
-`allocation` avoiding `reserved` and `ready allocation state memory`, every `reserved` block valid
-in `memory`, argument values related to `arguments` in `allocation` and fixed by the cast to the
-parameter type of `function` at their position, and every caller frame, the call of `function`
-steps from the calling state to the caller's frame with the result in the temporary, in a memory
-`finalMemory` with the contents and permissions of every `reserved` block of `memory`, related to
-`finalState` in a world extending `allocation`, with the result value related to `result` in that
-world, and `result` satisfies `resultTyped`.
--/
-def ReadyCallRun
-    (program : CheckedProgram)
-    (runtime : Runtime.Interface)
-    (projectionIds : ProjectionHeaderClight.Identifiers)
-    (ready : BlockAllocation → Runtime.State → Memory.State → Prop)
-    (function : Clight.Function)
-    (resultTyped : Runtime.Value → Prop)
-    (arguments : List Runtime.Value)
-    (state finalState : Runtime.State)
-    (result : Runtime.Value) : Prop :=
-  ∀ (reserved : Block → Prop) (allocation : BlockAllocation) (memory : Memory.State)
-    (argumentValues : List Value) (caller : Clight.Function)
-    (callerLocals : ClightSemantics.LocalEnvironment (clightModel program runtime))
-    (callerTemps : ClightSemantics.TempEnvironment (clightModel program runtime))
-    (continuation : ClightSemantics.Continuation (clightModel program runtime))
-    (temporary : Clight.Ident),
-    AllocationStateRelation projectionIds reserved allocation state memory →
-    ready allocation state memory →
-    (∀ block, reserved block → memory.validBlock block) →
-    allocation.ArgumentsRelation arguments argumentValues →
-    ArgumentsCasted program runtime memory (function.parameters.map Prod.snd) argumentValues →
-    ∃ resultValue finalMemory finalAllocation traces,
-      ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
-        (.calling (.internal function) argumentValues
-          (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-        traces
-        (.executing caller .skip continuation callerLocals
-          (callerTemps.set temporary resultValue) finalMemory) ∧
-      allocation.Extends finalAllocation ∧
-      memory.PreservesReservedBlocks reserved finalMemory ∧
-      AllocationStateRelation projectionIds reserved finalAllocation finalState finalMemory ∧
-      finalAllocation.ValueRelation result resultValue ∧
-      resultTyped result
-
-/-- A `ClightCallRun` is a `ReadyCallRun` at every premise: it ignores the premise. -/
-theorem ClightCallRun.readyCallRun
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
-    {resultTyped : Runtime.Value → Prop}
-    {arguments : List Runtime.Value} {state finalState : Runtime.State} {result : Runtime.Value}
-    (ready : BlockAllocation → Runtime.State → Memory.State → Prop)
-    (run :
-      ClightCallRun program runtime projectionIds function resultTyped arguments state finalState
-        result) :
-    ReadyCallRun program runtime projectionIds ready function resultTyped arguments state
-      finalState result :=
-  fun reserved allocation memory argumentValues caller callerLocals callerTemps continuation temporary
-      relation _ =>
-    run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-      temporary relation
 
 /-- `ScalarHeapReady` reaches the entry of a call: binding the parameters in the frame
 `Source.Model.enter state` keeps the heap (`Runtime.State.heap_next_of_bindParams`), and the

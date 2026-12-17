@@ -59,9 +59,9 @@ def setterFunctionExpression
     {runtimeHeader : Program.HeaderBoundary}
     {context : ToClight.Context}
     (header :
-      ObjectSetHeaderClight.HeaderBoundaryCertificate
+      BoxHeaderClight.HeaderBoundaryCertificate
         context runtimeHeader) : Clight.Expr :=
-  .variable header.setterIdentifier (setterFunctionType context)
+  .variable header.ids.ctorSet (setterFunctionType context)
 
 /-- Surface-C parameter types used by `lean_box`. -/
 def boxSurfaceParameters : List Surface.CType :=
@@ -77,9 +77,9 @@ def boxFunctionExpression
     {runtimeHeader : Program.HeaderBoundary}
     {context : ToClight.Context}
     (header :
-      ObjectSetHeaderClight.HeaderBoundaryCertificate
+      BoxHeaderClight.HeaderBoundaryCertificate
         context runtimeHeader) : Clight.Expr :=
-  Box.functionExpression header.toBoxHeader
+  Box.functionExpression header
 
 /-- External payload retained for `lean_ctor_set`. -/
 def setterExternal
@@ -118,7 +118,7 @@ theorem lowerSetterFunction
     {runtimeHeader : Program.HeaderBoundary}
     {context : ToClight.Context}
     (header :
-      ObjectSetHeaderClight.HeaderBoundaryCertificate
+      BoxHeaderClight.HeaderBoundaryCertificate
         context runtimeHeader)
     (state : ToClight.State) :
     (ToClight.lowerExpr context
@@ -136,8 +136,8 @@ theorem lowerSetterFunction
     (ToClight.lower_global_expression context state
       ObjectSetHeaderClight.setterName
       (.function .void setterSurfaceParameters)
-      header.setterIdentifier (setterFunctionType context)
-      header.setterIdentifier_eq
+      header.ids.ctorSet (setterFunctionType context)
+      header.initialization.ctorSetIdentifier_eq
       (ofType_setterFunction context))
 
 /-- The generated boxing designator lowers to its exact runtime-header atom. -/
@@ -145,7 +145,7 @@ theorem lowerBoxFunction
     {runtimeHeader : Program.HeaderBoundary}
     {context : ToClight.Context}
     (header :
-      ObjectSetHeaderClight.HeaderBoundaryCertificate
+      BoxHeaderClight.HeaderBoundaryCertificate
         context runtimeHeader)
     (state : ToClight.State) :
     (ToClight.lowerExpr context
@@ -158,7 +158,7 @@ theorem lowerBoxFunction
           state) := by
   simpa [boxSurfaceParameters, boxFunctionExpression,
     ObjectSetHeaderClight.boxName] using
-    Box.lowerFunction header.toBoxHeader state
+    Box.lowerFunction header state
 
 /--
 Lower three expressions when only the last contributes setup statements.
@@ -213,7 +213,7 @@ structure FVarLoweringCertificate
     (compatibility :
       NatLiteralTargetCompatibility directContext clightContext)
     (header :
-      ObjectSetHeaderClight.HeaderBoundaryCertificate
+      BoxHeaderClight.HeaderBoundaryCertificate
         clightContext runtimeHeader)
     {loweringState : ToClight.State}
     {targetLocals : ClightSemantics.LocalEnvironment model}
@@ -266,7 +266,7 @@ structure FVarLoweringCertificate
             clightArguments),
           loweringState)
   setterMember :
-    (header.setterIdentifier,
+    (header.ids.ctorSet,
       .function
         (InitializationHeaderClight.ctorSetFundef clightContext)) ∈
       runtimeHeader.definitions
@@ -283,7 +283,7 @@ structure ErasedLoweringCertificate
     (compatibility :
       NatLiteralTargetCompatibility directContext clightContext)
     (header :
-      ObjectSetHeaderClight.HeaderBoundaryCertificate
+      BoxHeaderClight.HeaderBoundaryCertificate
         clightContext runtimeHeader)
     {loweringState : ToClight.State}
     {targetLocals : ClightSemantics.LocalEnvironment model}
@@ -361,7 +361,7 @@ structure ErasedLoweringCertificate
             clightContext header.ids))) ∈
       runtimeHeader.definitions
   setterMember :
-    (header.setterIdentifier,
+    (header.ids.ctorSet,
       .function
         (InitializationHeaderClight.ctorSetFundef clightContext)) ∈
       runtimeHeader.definitions
@@ -375,7 +375,7 @@ def erasedLoweringCertificate_of_emission
     (compatibility :
       NatLiteralTargetCompatibility directContext clightContext)
     (header :
-      ObjectSetHeaderClight.HeaderBoundaryCertificate
+      BoxHeaderClight.HeaderBoundaryCertificate
         clightContext runtimeHeader)
     {loweringState : ToClight.State}
     {targetLocals : ClightSemantics.LocalEnvironment model}
@@ -506,7 +506,7 @@ def erasedLoweringCertificate_of_emission
     lowerStatement := by
       simpa [Direct.runtimeCallWithPrototype] using statementLowering
     boxMember := header.boxMember
-    setterMember := header.setterMember
+    setterMember := header.initialization.ctorSetMember
   }
 
 end CertiLean.EmitC.ObjectSet
@@ -529,34 +529,15 @@ open CertiLean.CompCert.V318
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge
 
-/-- Object-set view of a source-stage runtime header. -/
-structure HeaderBoundaryCertificate
-    (context : ToClight.Context)
-    (header : Program.HeaderBoundary) : Type where
-  ids : InitializationHeaderClight.Identifiers
-  initialization :
-    RuntimeHeader.InitializationBoundaryCertificate context header ids
-
 namespace HeaderBoundaryCertificate
 
-/-- Forget the setter boundary and retain the exact source-stage box helper. -/
+/-- The box view of the certificate: `Clight1.BoxHeader.HeaderBoundaryCertificate` wraps it unchanged. -/
 def toBoxHeader
     {context : ToClight.Context}
     {header : Program.HeaderBoundary}
     (certificate : HeaderBoundaryCertificate context header) :
     Clight1.BoxHeader.HeaderBoundaryCertificate context header where
-  runtime := {
-    ids := certificate.ids
-    initialization := certificate.initialization
-  }
-
-/-- Identifier of the source-stage `lean_box` recorded by the certificate, `ids.box`. -/
-def boxIdentifier
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : HeaderBoundaryCertificate context header) :
-    Clight.Ident :=
-  certificate.ids.box
+  runtime := certificate
 
 /-- Identifier of `lean_ctor_set` recorded by the certificate, `ids.ctorSet`. -/
 def setterIdentifier
@@ -565,50 +546,6 @@ def setterIdentifier
     (certificate : HeaderBoundaryCertificate context header) :
     Clight.Ident :=
   certificate.ids.ctorSet
-
-/-- The lowering context resolves `ObjectSetHeaderClight.boxName` (`lean_box`) to `certificate.boxIdentifier`. -/
-theorem boxIdentifier_eq
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : HeaderBoundaryCertificate context header) :
-    context.identifier ObjectSetHeaderClight.boxName =
-      some certificate.boxIdentifier := by
-  exact certificate.initialization.boxIdentifier_eq
-
-/-- The lowering context resolves `ObjectSetHeaderClight.setterName` (`lean_ctor_set`) to
-`certificate.setterIdentifier`. -/
-theorem setterIdentifier_eq
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : HeaderBoundaryCertificate context header) :
-    context.identifier ObjectSetHeaderClight.setterName =
-      some certificate.setterIdentifier := by
-  exact certificate.initialization.ctorSetIdentifier_eq
-
-/-- The header defines `certificate.boxIdentifier` as the internal source-stage `lean_box` function
-`InitializationHeader.boxFunction context certificate.ids`. -/
-theorem boxMember
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : HeaderBoundaryCertificate context header) :
-    (certificate.boxIdentifier,
-      .function
-        (.internal
-          (InitializationHeader.boxFunction context certificate.ids))) ∈
-      header.definitions := by
-  exact certificate.initialization.boxMember
-
-/-- The header defines `certificate.setterIdentifier` as the external `lean_ctor_set` fundef
-`InitializationHeaderClight.ctorSetFundef context`. -/
-theorem setterMember
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : Clight1.ObjectSet.HeaderBoundaryCertificate context header) :
-    (certificate.setterIdentifier,
-      .function
-        (InitializationHeaderClight.ctorSetFundef context)) ∈
-      header.definitions := by
-  exact certificate.initialization.ctorSetMember
 
 end HeaderBoundaryCertificate
 
@@ -649,7 +586,7 @@ def boxFunctionExpression
     {context : ToClight.Context}
     (header : HeaderBoundaryCertificate context runtimeHeader) :
     Clight.Expr :=
-  .variable header.boxIdentifier
+  .variable header.ids.box
     (ObjectSetHeaderClight.boxFunctionType context)
 
 /-- External payload retained for `lean_ctor_set`. -/
@@ -680,7 +617,7 @@ theorem lowerSetterFunction
       ObjectSetHeaderClight.setterName
       (.function .void setterSurfaceParameters)
       header.setterIdentifier (setterFunctionType context)
-      header.setterIdentifier_eq
+      header.initialization.ctorSetIdentifier_eq
       (CertiLean.EmitC.ObjectSet.ofType_setterFunction
         context))
 
@@ -708,9 +645,9 @@ theorem lowerBoxFunction
     (ToClight.lower_global_expression context state
       ObjectSetHeaderClight.boxName
       (.function .leanObjectPointer boxSurfaceParameters)
-      header.boxIdentifier
+      header.ids.box
       (ObjectSetHeaderClight.boxFunctionType context)
-      header.boxIdentifier_eq
+      header.initialization.boxIdentifier_eq
       (CertiLean.EmitC.ObjectSet.ofType_boxFunction context))
 
 /--
@@ -864,7 +801,7 @@ def fvarLoweringCertificate_of_emission
     clightArguments_eq := rfl
     lowerStatement := by
       simpa [Direct.runtimeCallWithPrototype] using statementLowering
-    setterMember := header.setterMember
+    setterMember := header.initialization.ctorSetMember
   }
 
 /--
@@ -948,7 +885,7 @@ structure ErasedLoweringCertificate
               setterArguments],
           fresh.finalState)
   boxMember :
-    (header.boxIdentifier,
+    (header.ids.box,
       .function
         (.internal
           (InitializationHeader.boxFunction clightContext header.ids))) ∈
@@ -1098,8 +1035,8 @@ def erasedLoweringCertificate_of_emission
     setterArguments_eq := rfl
     lowerStatement := by
       simpa [Direct.runtimeCallWithPrototype] using statementLowering
-    boxMember := header.boxMember
-    setterMember := header.setterMember
+    boxMember := header.initialization.boxMember
+    setterMember := header.initialization.ctorSetMember
   }
 
 end CertiLean.EmitC.Clight1.ObjectSet

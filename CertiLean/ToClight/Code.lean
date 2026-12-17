@@ -211,7 +211,7 @@ theorem ofLowerStatements
     ToClight.lowerStatements_preservesVariable context statements
       initialState clightStatements finalState _ lowering member
   preservesStringEntry member :=
-    (ToClight.lowerStatements_preservesStringRegistry
+    (ToClight.lowerStatements_preservesRelation (relation := ToClight.StringRegistryExtension)
       context statements initialState clightStatements finalState
       lowering).entries _ member
 
@@ -229,7 +229,7 @@ theorem ofLowerStatement
     ToClight.lowerStatement_preservesVariable context statement
       initialState clightStatement finalState _ lowering member
   preservesStringEntry member :=
-    (ToClight.lowerStatement_preservesStringRegistry
+    (ToClight.lowerStatement_preservesRelation (relation := ToClight.StringRegistryExtension)
       context statement initialState clightStatement finalState
       lowering).entries _ member
 
@@ -612,17 +612,17 @@ theorem stringEntryMember_finalState
     entry ∈ finalState.stringTable.entries := by
   rw [lowering.finalStateShape]
   apply
-    (ToClight.lowerStatements_preservesStringRegistry
+    (ToClight.lowerStatements_preservesRelation (relation := ToClight.StringRegistryExtension)
       clightContext lowering.surfaceJoins
       lowering.basicFinalState lowering.clightJoins
       lowering.joinsFinalState lowering.joinsLowering).entries entry
   apply
-    (ToClight.lowerStatements_preservesStringRegistry
+    (ToClight.lowerStatements_preservesRelation (relation := ToClight.StringRegistryExtension)
       clightContext lowering.surfaceBasic
       lowering.basicInitialState lowering.clightBasic
       lowering.basicFinalState lowering.basicLowering).entries entry
   exact
-    (ToClight.lowerStatements_preservesStringRegistry
+    (ToClight.lowerStatements_preservesRelation (relation := ToClight.StringRegistryExtension)
       clightContext lowering.surfaceDeclarations
       initialState lowering.clightDeclarations
       lowering.basicInitialState lowering.declarationsLowering).entries

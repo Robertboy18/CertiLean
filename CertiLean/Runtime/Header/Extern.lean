@@ -48,6 +48,20 @@ theorem externalFundef_type
 
 end CertiLean.EmitC.RuntimeHeaderClight
 
+set_option hygiene false in
+/-- `HeaderBoundaryCertificate`, the reconstructed-header boundary certificate of the declaration
+`spec context` of a row of fixed signature (no index argument) whose namespace defines `spec`,
+stated in the current namespace. Used by the rows `lean_del_object` and `lean_ctor_set_tag`,
+and through `extern_row_facts` by `lean_run_main`, `lean_ctor_set_usize` and
+`lean_internal_panic_unreachable`. -/
+local macro "extern_row_certificate" : command => `(
+/-- The reconstructed-header boundary certificate of the declaration `spec context`. -/
+abbrev HeaderBoundaryCertificate
+    (context : ToClight.Context)
+    (header : Program.HeaderBoundary) :=
+  RuntimeHeaderClight.ExternalBoundaryCertificate
+    context header (spec context))
+
 namespace CertiLean.EmitC.ClosureApplicationHeaderClight
 
 open CertiLean.CompCert.V318
@@ -146,11 +160,7 @@ def spec (context : ToClight.Context) :
     RuntimeHeaderClight.ExternalSpec :=
   ⟨name, [RuntimeHeaderClight.objectPointerType context], .void⟩
 
-abbrev HeaderBoundaryCertificate
-    (context : ToClight.Context)
-    (header : Program.HeaderBoundary) :=
-  RuntimeHeaderClight.ExternalBoundaryCertificate
-    context header (spec context)
+extern_row_certificate
 
 end CertiLean.EmitC.DeleteHeaderClight
 
@@ -448,73 +458,6 @@ def boxFunction
     (context : ToClight.Context)
     (ids : Identifiers) : Clight.Function :=
   BoxHeaderClight.boxFunction context ids
-
-/--
-The exact shared runtime-header boundary needed by both generated object-set
-argument forms.
--/
-structure HeaderBoundaryCertificate
-    (context : ToClight.Context)
-    (header : Program.HeaderBoundary) : Type where
-  ids : Identifiers
-  initialization :
-    InitializationHeaderClight.HeaderBoundaryCertificate
-      context header ids
-
-namespace HeaderBoundaryCertificate
-
-/-- Forget the setter-specific fields and retain the exact box boundary. -/
-def toBoxHeader
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : HeaderBoundaryCertificate context header) :
-    BoxHeaderClight.HeaderBoundaryCertificate context header where
-  ids := certificate.ids
-  initialization := certificate.initialization
-
-def boxIdentifier
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : HeaderBoundaryCertificate context header) :
-    Clight.Ident :=
-  certificate.toBoxHeader.boxIdentifier
-
-def setterIdentifier
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : HeaderBoundaryCertificate context header) :
-    Clight.Ident :=
-  certificate.ids.ctorSet
-
-theorem setterIdentifier_eq
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : HeaderBoundaryCertificate context header) :
-    context.identifier setterName = some certificate.setterIdentifier := by
-  simpa [setterName, setterIdentifier] using
-    certificate.initialization.ctorSetIdentifier_eq
-
-theorem boxMember
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : HeaderBoundaryCertificate context header) :
-    (certificate.boxIdentifier,
-      .function (.internal (boxFunction context certificate.ids))) ∈
-        header.definitions := by
-  simpa [boxIdentifier, boxFunction, toBoxHeader] using
-    certificate.toBoxHeader.boxMember
-
-theorem setterMember
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : HeaderBoundaryCertificate context header) :
-    (certificate.setterIdentifier,
-      .function (InitializationHeaderClight.ctorSetFundef context)) ∈
-        header.definitions := by
-  simpa [setterIdentifier] using
-    certificate.initialization.ctorSetMember
-
-end HeaderBoundaryCertificate
 
 end CertiLean.EmitC.ObjectSetHeaderClight
 
@@ -914,11 +857,11 @@ end HeaderBoundaryCertificate
 end CertiLean.EmitC.PartialApplicationHeaderClight
 
 set_option hygiene false in
-/-- The two facts of a row of fixed signature (no index argument) whose namespace defines `name`
-and `spec`, stated in the current namespace: `spec_mem_externalSpecs`, the declaration
-`spec context` occurs in `RuntimeHeaderClight.externalSpecs context`, and
-`HeaderBoundaryCertificate`, its reconstructed-header boundary certificate. Used by the rows
-`lean_run_main`, `lean_ctor_set_usize` and `lean_internal_panic_unreachable`. -/
+/-- The membership fact of a row of fixed signature (no index argument) whose namespace defines
+`spec`, stated in the current namespace, followed by its boundary certificate
+(`extern_row_certificate`): `spec_mem_externalSpecs`, the declaration `spec context` occurs in
+`RuntimeHeaderClight.externalSpecs context`. Used by the rows `lean_run_main`,
+`lean_ctor_set_usize` and `lean_internal_panic_unreachable`. -/
 local macro "extern_row_facts" : command => `(
 /-- The declaration `spec context` of this row occurs in the fixed runtime-header table,
 found by its position (`mem_by_index`): the proof compares none of the entries' names. -/
@@ -927,12 +870,7 @@ theorem spec_mem_externalSpecs
     spec context ∈ RuntimeHeaderClight.externalSpecs context := by
   mem_by_index
 
-/-- The reconstructed-header boundary certificate of the declaration `spec context`. -/
-abbrev HeaderBoundaryCertificate
-    (context : ToClight.Context)
-    (header : Program.HeaderBoundary) :=
-  RuntimeHeaderClight.ExternalBoundaryCertificate
-    context header (spec context))
+extern_row_certificate)
 
 /-!
 ## Process-entry callback in the reconstructed Lean runtime header
@@ -996,8 +934,7 @@ namespace CertiLean.EmitC.ScalarBoxingHeaderClight
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
-abbrev ScalarBoxingType :=
-  Correspondence.ScalarBoxingType
+open CertiLean.EmitC.Correspondence (ScalarBoxingType)
 
 /-- Clight formal parameters of the selected boxing helper. -/
 def boxParameters
@@ -1237,11 +1174,7 @@ def spec (context : ToClight.Context) :
       RuntimeHeaderClight.uint8Type],
     .void⟩
 
-abbrev HeaderBoundaryCertificate
-    (context : ToClight.Context)
-    (header : Program.HeaderBoundary) :=
-  RuntimeHeaderClight.ExternalBoundaryCertificate
-    context header (spec context)
+extern_row_certificate
 
 end CertiLean.EmitC.SetTagHeaderClight
 

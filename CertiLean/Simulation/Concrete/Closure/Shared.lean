@@ -141,7 +141,7 @@ theorem OwnedLocalsReady.replaceShared {owned borrowed : List Lean.FVarId} {stat
     obtain ⟨found, foundLookup, kind⟩ := ready.1 address reaches
     rw [lookup] at foundLookup
     cases foundLookup
-    rcases kind with uncounted | ⟨_, _, ⟨_, _, _, constructor⟩ | ⟨⟨⟩, _⟩, _⟩
+    rcases kind with uncounted | ⟨_, _, ⟨_, _, _, constructor⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩, _⟩
     · rw [counted] at uncounted
       cases uncounted
     · exact closure _ _ _ constructor

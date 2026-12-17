@@ -42,7 +42,7 @@ One complete call of the Clight1 `lean_is_st` on the concrete model, entered fro
 theorem exists_isStExecution
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (getRcMember :
       (ids.release.getRc,
@@ -66,7 +66,7 @@ theorem exists_isStExecution
     Laws.GeneratedMain.Clight1Execution.Entry.unary_nonempty program runtime
       (DataRuntimeHeaderClight.isStFunction (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
       ids.release.projection.objectParameter
-      (IsSharedHeaderClight.objectPointerType (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
+      ((DataRuntimeHeaderClight.exclusiveIdentifiers ids).objectPointerType)
       (.pointer block Offset.zero) memory rfl rfl (.pointer _ _)
   have entryPreservation : memory.PreservesExistingBlocks bodyMemory :=
     Memory.functionEntry_preservesExistingBlocks program runtime entry
@@ -97,14 +97,13 @@ theorem exists_isStExecution
   let resolution :
       InternalFunctionExecution.Resolution (clightModel program runtime) locals bodyMemory
         ids.release.getRc
-        (IsSharedHeaderClight.getRcFunctionType
-          (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
+        ((DataRuntimeHeaderClight.exclusiveIdentifiers ids).unaryFunctionType
+          ScalarClight.signedIntType)
         (DataRuntimeHeaderClight.exclusiveGetRcFunction
           (DataRuntimeHeaderClight.exclusiveIdentifiers ids)) :=
-    InternalFunctionProgram.resolveInternal
-      ((Laws.globalEnvironment program runtime bodyMemory).toProgramGlobalEnvironment
-        namesNodup)
-      rfl getRcMember locals (absent _ getRcDistinct)
+    ((Laws.globalEnvironment program runtime bodyMemory).toProgramGlobalEnvironment
+        namesNodup).resolveInternal
+      locals _ _ _ (absent _ getRcDistinct) rfl getRcMember
   let callee := getRc.callee ids.release.projection.callTemporary locals temps
   refine ⟨finalMemory, ⟨⟨bodyMemory, countMemory, ?_⟩⟩, preservation⟩
   exact
@@ -138,7 +137,7 @@ One complete call of the Clight1 `lean_is_exclusive` on the concrete model, ente
 theorem exists_isExclusiveExecution
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (getRcMember :
       (ids.release.getRc,
@@ -176,7 +175,7 @@ theorem exists_isExclusiveExecution
       (DataRuntimeHeaderClight.isExclusiveFunction
         (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
       ids.release.projection.objectParameter
-      (IsSharedHeaderClight.objectPointerType (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
+      ((DataRuntimeHeaderClight.exclusiveIdentifiers ids).objectPointerType)
       (.pointer block Offset.zero) memory rfl rfl (.pointer _ _)
   have entryPreservation : memory.PreservesExistingBlocks entryMemory :=
     Memory.functionEntry_preservesExistingBlocks program runtime entry
@@ -206,10 +205,9 @@ theorem exists_isExclusiveExecution
           (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
         (DataRuntimeHeaderClight.isStFunction
           (DataRuntimeHeaderClight.exclusiveIdentifiers ids)) :=
-    InternalFunctionProgram.resolveInternal
-      ((Laws.globalEnvironment program runtime entryMemory).toProgramGlobalEnvironment
-        namesNodup)
-      rfl isStMember locals (absent _ isStDistinct)
+    ((Laws.globalEnvironment program runtime entryMemory).toProgramGlobalEnvironment
+        namesNodup).resolveInternal
+      locals _ _ _ (absent _ isStDistinct) rfl isStMember
   cases decision : CertiLean.Runtime.RcModel.isSt rc
   · have resultEquation : CertiLean.Runtime.RcModel.isExclusive rc = false := by
       simp only [CertiLean.Runtime.RcModel.isExclusive, decision, Bool.false_eq_true,
@@ -299,10 +297,9 @@ theorem exists_isExclusiveExecution
             argumentCast := rfl
             classifyGetRc := rfl
             getRcResolution :=
-              InternalFunctionProgram.resolveInternal
-                ((Laws.globalEnvironment program runtime isStMemory).toProgramGlobalEnvironment
-                  namesNodup)
-                rfl getRcMember locals (absent _ getRcDistinct)
+              ((Laws.globalEnvironment program runtime isStMemory).toProgramGlobalEnvironment
+                  namesNodup).resolveInternal
+                locals _ _ _ (absent _ getRcDistinct) rfl getRcMember
             getRcCallee := getRcCallee
             returnEvaluation :=
               .binary (.temp (value := Value.int rc.toUInt32)
@@ -319,7 +316,7 @@ Clight1 `lean_is_exclusive` returns `RefCount.isExclusive references`.
 theorem exists_isExclusiveExecution_refCount
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (getRcMember :
       (ids.release.getRc,

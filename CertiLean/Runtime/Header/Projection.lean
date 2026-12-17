@@ -42,7 +42,7 @@ export CertiLean.EmitC.ScalarClight (signedIntType uint8Type uint16Type uint32Ty
   float32Type float64Type)
 
 def objectPointerPointerType (ids : Identifiers) : Clight.CType :=
-  .pointer (objectPointerType ids) Clight.noAttr
+  .pointer ids.objectPointerType Clight.noAttr
 
 def ctorType (ids : Identifiers) : Clight.CType :=
   .struct ids.ctorComposite Clight.noAttr
@@ -51,7 +51,7 @@ def ctorPointerType (ids : Identifiers) : Clight.CType :=
   .pointer (ctorType ids) Clight.noAttr
 
 def objectArrayType (ids : Identifiers) : Clight.CType :=
-  .array (objectPointerType ids) 0 Clight.noAttr
+  .array ids.objectPointerType 0 Clight.noAttr
 
 def bytePointerType : Clight.CType :=
   .pointer uint8Type Clight.noAttr
@@ -65,7 +65,7 @@ def unaryFunctionType
 def getterFunctionType
     (ids : Identifiers)
     (result : Clight.CType) : Clight.CType :=
-  .function [objectPointerType ids, uint32Type] result
+  .function [ids.objectPointerType, uint32Type] result
     Clight.defaultCallingConvention
 
 def indexArgument (ids : Identifiers) : Clight.Expr :=
@@ -76,13 +76,13 @@ def offsetArgument (ids : Identifiers) : Clight.Expr :=
 
 def toCtorFunctionExpression (ids : Identifiers) : Clight.Expr :=
   .variable ids.toCtor
-    (unaryFunctionType (objectPointerType ids) (ctorPointerType ids))
+    (unaryFunctionType ids.objectPointerType (ctorPointerType ids))
 
 def objectPointerDataFunctionExpression
     (ids : Identifiers) : Clight.Expr :=
   .variable ids.objectPointerData
     (unaryFunctionType
-      (objectPointerType ids) (objectPointerPointerType ids))
+      ids.objectPointerType (objectPointerPointerType ids))
 
 def objectPointerDataTemporary (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.callTemporary (objectPointerPointerType ids)
@@ -92,22 +92,22 @@ def toCtorTemporary (ids : Identifiers) : Clight.Expr :=
 
 def toCtorCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.callTemporary)
-    (toCtorFunctionExpression ids) [objectArgument ids]
+    (toCtorFunctionExpression ids) [ids.objectArgument]
 
 def toCtorFunction (ids : Identifiers) : Clight.Function where
   returnType := ctorPointerType ids
   callingConvention := Clight.defaultCallingConvention
-  parameters := [(ids.objectParameter, objectPointerType ids)]
+  parameters := [(ids.objectParameter, ids.objectPointerType)]
   variables := []
   temporaries := []
   body :=
     .return
-      (some (.cast (objectArgument ids) (ctorPointerType ids)))
+      (some (.cast ids.objectArgument (ctorPointerType ids)))
 
 def objectPointerDataFunction (ids : Identifiers) : Clight.Function where
   returnType := objectPointerPointerType ids
   callingConvention := Clight.defaultCallingConvention
-  parameters := [(ids.objectParameter, objectPointerType ids)]
+  parameters := [(ids.objectParameter, ids.objectPointerType)]
   variables := []
   temporaries := [(ids.callTemporary, ctorPointerType ids)]
   body :=
@@ -121,7 +121,7 @@ def objectPointerDataFunction (ids : Identifiers) : Clight.Function where
 
 def objectPointerDataCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.callTemporary)
-    (objectPointerDataFunctionExpression ids) [objectArgument ids]
+    (objectPointerDataFunctionExpression ids) [ids.objectArgument]
 
 def indexedObjectPointer (ids : Identifiers) : Clight.Expr :=
   .binary .add (objectPointerDataTemporary ids) (indexArgument ids)
@@ -140,10 +140,10 @@ def typedScalarRead
     type
 
 def objectGetFunction (ids : Identifiers) : Clight.Function where
-  returnType := objectPointerType ids
+  returnType := ids.objectPointerType
   callingConvention := Clight.defaultCallingConvention
   parameters := [
-    (ids.objectParameter, objectPointerType ids),
+    (ids.objectParameter, ids.objectPointerType),
     (ids.indexParameter, uint32Type)
   ]
   variables := []
@@ -156,13 +156,13 @@ def objectGetFunction (ids : Identifiers) : Clight.Function where
       (.return
         (some
           (.dereference (indexedObjectPointer ids)
-            (objectPointerType ids))))
+            ids.objectPointerType)))
 
 def usizeGetFunction (ids : Identifiers) : Clight.Function where
   returnType := uint64Type
   callingConvention := Clight.defaultCallingConvention
   parameters := [
-    (ids.objectParameter, objectPointerType ids),
+    (ids.objectParameter, ids.objectPointerType),
     (ids.indexParameter, uint32Type)
   ]
   variables := []
@@ -184,7 +184,7 @@ def scalarGetFunction
   returnType := result
   callingConvention := Clight.defaultCallingConvention
   parameters := [
-    (ids.objectParameter, objectPointerType ids),
+    (ids.objectParameter, ids.objectPointerType),
     (ids.offsetParameter, uint32Type)
   ]
   variables := []
@@ -214,27 +214,12 @@ def floatGetFunction (ids : Identifiers) : Clight.Function :=
 def float32GetFunction (ids : Identifiers) : Clight.Function :=
   scalarGetFunction ids float32Type
 
-def objectComposite (ids : Identifiers) :
-    Clight.CompositeDefinition where
-  name := ids.objectComposite
-  kind := .struct
-  members := [
-    .plain ids.referenceCountField signedIntType,
-    .bitfield ids.scalarSizeField .i32 .unsigned
-      Clight.noAttr 16 false,
-    .bitfield ids.otherField .i32 .unsigned
-      Clight.noAttr 8 false,
-    .bitfield ids.tagField .i32 .unsigned
-      Clight.noAttr 8 false
-  ]
-  attr := Clight.noAttr
-
 def ctorComposite (ids : Identifiers) :
     Clight.CompositeDefinition where
   name := ids.ctorComposite
   kind := .struct
   members := [
-    .plain ids.headerField (objectType ids),
+    .plain ids.headerField ids.objectType,
     .plain ids.objectsField (objectArrayType ids)
   ]
   attr := Clight.noAttr
@@ -265,7 +250,7 @@ structure HeaderBoundaryCertificate
   pointerBits :
     context.target.pointerBits = 64
   leanObjectType :
-    context.leanObjectType = objectType ids
+    context.leanObjectType = ids.objectType
   objectParameterIdentifier_eq :
     context.identifier "o" = some ids.objectParameter
   indexParameterIdentifier_eq :
@@ -294,7 +279,7 @@ structure HeaderBoundaryCertificate
   float32GetIdentifier_eq :
     context.identifier "lean_ctor_get_float32" = some ids.float32Get
   objectCompositeMember :
-    objectComposite ids ∈ header.compositeTypes
+    ids.composite ∈ header.compositeTypes
   ctorCompositeMember :
     ctorComposite ids ∈ header.compositeTypes
   toCtorMember :
@@ -333,7 +318,7 @@ structure ProgramInputCertificate
     (program : Clight.ProgramInput)
     (ids : Identifiers) : Prop where
   objectCompositeMember :
-    objectComposite ids ∈ program.compositeTypes
+    ids.composite ∈ program.compositeTypes
   ctorCompositeMember :
     ctorComposite ids ∈ program.compositeTypes
   toCtorMember :
@@ -391,8 +376,6 @@ open CertiLean.CompCert.V318
 open CertiLean.EmitC
 open ProjectionHeaderClight
 
-export CertiLean.EmitC.Clight1.InternalExecution (InternalFunctionResolution)
-
 /-- The concrete operations performed by the exact `lean_to_ctor` body. -/
 structure ToCtorBodyExecution
     (model : ClightSemantics.Model)
@@ -408,7 +391,7 @@ structure ToCtorBodyExecution
   objectParameter :
     temps ids.objectParameter = some objectValue
   pointerCast :
-    model.cast objectValue (objectPointerType ids)
+    model.cast objectValue ids.objectPointerType
         (ctorPointerType ids) memory =
       some ctorValue
   returnCast :
@@ -503,17 +486,17 @@ structure ObjectPointerDataBodyExecution
   objectParameter :
     temps ids.objectParameter = some objectValue
   argumentCast :
-    model.cast objectValue (objectPointerType ids)
-        (objectPointerType ids) memory =
+    model.cast objectValue ids.objectPointerType
+        ids.objectPointerType memory =
       some objectValue
   classifyToCtor :
     model.classifyFunction (toCtorFunctionExpression ids).typeOf =
       some
-        ([objectPointerType ids], ctorPointerType ids,
+        ([ids.objectPointerType], ctorPointerType ids,
           Clight.defaultCallingConvention)
   toCtorResolution :
-    InternalFunctionResolution model locals memory ids.toCtor
-      (unaryFunctionType (objectPointerType ids) (ctorPointerType ids))
+    InternalFunctionExecution.Resolution model locals memory ids.toCtor
+      (unaryFunctionType ids.objectPointerType (ctorPointerType ids))
       (toCtorFunction ids)
   toCtorCallee :
     RuntimeRefinement.InternalCalleeExecution model functionEntry
@@ -549,20 +532,20 @@ structure GetterCallExecution
   objectParameter :
     temps ids.objectParameter = some objectValue
   argumentCast :
-    model.cast objectValue (objectPointerType ids)
-        (objectPointerType ids) memory =
+    model.cast objectValue ids.objectPointerType
+        ids.objectPointerType memory =
       some objectValue
   classifyObjectPointerData :
     model.classifyFunction
         (objectPointerDataFunctionExpression ids).typeOf =
       some
-        ([objectPointerType ids], objectPointerPointerType ids,
+        ([ids.objectPointerType], objectPointerPointerType ids,
           Clight.defaultCallingConvention)
   objectPointerDataResolution :
-    InternalFunctionResolution model locals memory
+    InternalFunctionExecution.Resolution model locals memory
       ids.objectPointerData
       (unaryFunctionType
-        (objectPointerType ids) (objectPointerPointerType ids))
+        ids.objectPointerType (objectPointerPointerType ids))
       (objectPointerDataFunction ids)
   objectPointerDataCallee :
     RuntimeRefinement.InternalCalleeExecution model functionEntry
@@ -612,7 +595,7 @@ structure ObjectReadExecution
         indexValue uint32Type memory =
       some (model.pointerValue resultBlock resultOffset)
   load :
-    model.dereference (objectPointerType ids) memory resultBlock
+    model.dereference ids.objectPointerType memory resultBlock
       resultOffset model.fullBitfield loadedValue
 
 /-- The exact typed `size_t` read performed by `lean_ctor_get_usize`. -/

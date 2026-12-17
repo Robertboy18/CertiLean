@@ -62,7 +62,7 @@ structure Clight1ErasedAssignmentExecution
   assignment :
     Clight1.BoxCallExecution.CallAssignmentExecution
       header (Clight1FunctionEntry program runtime)
-      caller continuation locals temps initialMemory callMemory
+      caller locals temps initialMemory callMemory
       finalMemory result (ToClight.localExpr destination)
   destinationLookup :
     locals destination.identifier =
@@ -138,7 +138,7 @@ theorem clight1ErasedAssignmentOutcome
       GeneratedFunctionStateRelation projectionIds program.composites
         locals allocation source initialMemory)
     (arguments :
-      Clight1.BoxCallExecution.ArgumentExecution
+      BoxExecution.ArgumentExecution
         (clightModel program runtime) LP64ClightContext.context
         locals temps initialMemory)
     (target :
@@ -186,7 +186,7 @@ theorem clight1ErasedAssignmentOutcome
   let assignment :
       Clight1.BoxCallExecution.CallAssignmentExecution
         header (Clight1FunctionEntry program runtime)
-        caller continuation locals temps initialMemory callMemory
+        caller locals temps initialMemory callMemory
         finalMemory result (ToClight.localExpr destination) := {
     target := target
     arguments := arguments

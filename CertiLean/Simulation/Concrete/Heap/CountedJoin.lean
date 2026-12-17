@@ -5,8 +5,10 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Call.Callee
+import CertiLean.Simulation.Concrete.EntryPremises
 import CertiLean.Simulation.Concrete.Heap.Counted
 import CertiLean.Simulation.Concrete.Jump.Framed
+import CertiLean.Simulation.Concrete.Jump.Premised
 import CertiLean.Simulation.Concrete.Jump.Recursive
 
 /-!
@@ -115,6 +117,131 @@ theorem CountedLocatedRecursiveWith.anchor {program : CheckedProgram}
 namespace JumpStructuralEnvironment
 
 /--
+`countedJumpRecursive` with one further entry premise `extra`: the `jmp` step moves a located entry
+at `.jmp fvarId arguments` to one at the body of the selected join point, where `CountsReady
+headroom`, `bodyFact` and `extra` hold, when `extra` survives a step that keeps the source heap and
+the blocks of its objects (`KeepsJump`, `extraJump`; `ScalarHeapReady.keepsJump`): the binding of
+the parameters keeps the source heap, the world extends the entry world, and the assignments keep
+every block of a heap object. The other premises are those of `countedJumpRecursive`.
+-/
+theorem countedJumpRecursiveWith
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {functionDeclaration : Decl .impure}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {headroom : Nat}
+    {fact bodyFact : Runtime.State → Prop}
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (argumentsEnvironment :
+      ErasedLetProgramEnvironment certified program
+        runtime functionDeclaration directContext lowered.function)
+    (header :
+      Clight1.BoxHeader.HeaderBoundaryCertificate
+        LP64ClightContext.context runtimeHeader)
+    {root : Option LexicalRoot}
+    (structural :
+      JumpStructuralEnvironment program runtime projectionIds
+        directContext lowered functionContinuation root)
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {fvarId : FVarId}
+    {arguments : Array (Arg .impure)}
+    {clightTail : List Clight.Statement}
+    (entry :
+      ∀ {declaration : FunDecl .impure},
+        sourceJoins fvarId = some declaration →
+          ∀ {state boundState : Runtime.State} {values : List Runtime.Value},
+            fact state →
+            EvalArgs (Runtime.model primitives) state arguments.toList values →
+            bindParams (Runtime.model primitives) declaration.params.toList values state =
+              some boundState →
+            bodyFact boundState)
+    (extraJump : KeepsJump extra)
+    (bodyRecursive :
+      ∀ {declaration : FunDecl .impure},
+        sourceJoins fvarId = some declaration →
+          ∀ {bodyContinuation :
+              ClightSemantics.Continuation (clightModel program runtime)},
+            bodyContinuation.callContinuation =
+                executionContinuation.callContinuation →
+              ∀ {surfaceBody : Surface.Statement}
+                {bodyInitialState bodyFinalState : ToClight.State}
+                {clightBodies : List Clight.Statement}
+                (bodyLowering :
+                  SingletonEmittedCodeLowering directContext
+                    LP64ClightContext.context declaration.value surfaceBody
+                    bodyInitialState bodyFinalState clightBodies),
+                LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+                  primitives projectionIds directContext lowered functionContinuation
+                  bodyContinuation targetLocals rootAllocation sourceJoins sourceResult
+                  resultRelation declaration.value bodyLowering.lowering.clightJoins root
+                  (entryPremises :=
+                    [CountsReady headroom, fun _ sourceState _ => bodyFact sourceState,
+                      extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation (.jmp fvarId arguments) clightTail
+      root
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
+  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
+    targetMemory sourceState located counts holds extraHolds sourceTyped rootExtension rootFrame
+    sourceExecution
+  refine structural.jumpStep argumentsEnvironment header located sourceTyped sourceExecution
+    fun {_} {_} {_} sourceJoin argumentsEvaluated binding {_} callContinuation_eq {_} {_} {_} {_}
+      bodyLowering {_} {_} {_} bodyLocated bodyTyped allocationExtension reservedPreservation
+      bodyExecution => ?_
+  have relation := located.entry.invariant.state.runtime
+  have preserved :=
+    reservedPreservation
+      (reserved := fun block =>
+        ∃ address object, sourceState.heap address = some object ∧
+          allocation.embedding address = block)
+      (earlier := targetMemory)
+      (fun _ ⟨_, _, lookup, equal⟩ => equal ▸ relation.heapBlockValid lookup)
+      (fun {identifier _ type} lookupLocal ⟨_, _, lookup, equal⟩ => by
+        subst equal
+        exact relation.heapBlock_not_reserved lookup ⟨identifier, type, lookupLocal⟩)
+      (Memory.State.PreservesReservedBlocks.refl _ targetMemory)
+  have moved :=
+    counts.of_agreesAt relation allocationExtension fun address object lookup =>
+      preserved.agrees _ ⟨address, object, lookup, rfl⟩
+  have heapEq := (Runtime.State.heap_next_of_bindParams binding).1
+  have extraMoved :=
+    extraJump relation heapEq allocationExtension
+      (fun address object lookup => preserved.agrees _ ⟨address, object, lookup, rfl⟩) extraHolds
+  exact
+    bodyRecursive sourceJoin callContinuation_eq bodyLowering reservedValid rootAvoids rootBelow
+      localsUnreserved bodyLocated
+      (fun address object lookup => moved address object (heapEq ▸ lookup))
+      (entry sourceJoin holds argumentsEvaluated binding) extraMoved bodyTyped
+      (BlockAllocation.Extends.trans rootExtension allocationExtension)
+      (reservedPreservation reservedValid localsUnreserved rootFrame) bodyExecution
+
+/--
 **The counted `jmp` step**, the counted form of `framedJumpRecursiveOnAt`, under lexical entries
 anchored at `root`. The exact complete-program jump arguments and the structural setup of the
 selected join `declaration` move a located entry at `.jmp fvarId arguments` to a located entry at
@@ -205,37 +332,13 @@ theorem countedJumpRecursive
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
       projectionIds directContext lowered functionContinuation executionContinuation targetLocals
       rootAllocation sourceJoins sourceResult resultRelation (.jmp fvarId arguments) clightTail
-      root (entryPremises := [CountsReady headroom, fun _ sourceState _ => fact sourceState]) := by
-  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
-    targetMemory sourceState located counts holds sourceTyped rootExtension rootFrame
-    sourceExecution
-  refine structural.jumpStep argumentsEnvironment header located sourceTyped sourceExecution
-    fun {_} {_} {_} sourceJoin argumentsEvaluated binding {_} callContinuation_eq {_} {_} {_} {_}
-      bodyLowering {_} {_} {_} bodyLocated bodyTyped allocationExtension reservedPreservation
-      bodyExecution => ?_
-  have relation := located.entry.invariant.state.runtime
-  have preserved :=
-    reservedPreservation
-      (reserved := fun block =>
-        ∃ address object, sourceState.heap address = some object ∧
-          allocation.embedding address = block)
-      (earlier := targetMemory)
-      (fun _ ⟨_, _, lookup, equal⟩ => equal ▸ relation.heapBlockValid lookup)
-      (fun {identifier _ type} lookupLocal ⟨_, _, lookup, equal⟩ => by
-        subst equal
-        exact relation.heapBlock_not_reserved lookup ⟨identifier, type, lookupLocal⟩)
-      (Memory.State.PreservesReservedBlocks.refl _ targetMemory)
-  have moved :=
-    counts.of_agreesAt relation allocationExtension fun address object lookup =>
-      preserved.agrees _ ⟨address, object, lookup, rfl⟩
-  have heapEq := (Runtime.State.heap_next_of_bindParams binding).1
-  exact
-    bodyRecursive sourceJoin callContinuation_eq bodyLowering reservedValid rootAvoids rootBelow
-      localsUnreserved bodyLocated
-      (fun address object lookup => moved address object (heapEq ▸ lookup))
-      (entry sourceJoin holds argumentsEvaluated binding) bodyTyped
-      (BlockAllocation.Extends.trans rootExtension allocationExtension)
-      (reservedPreservation reservedValid localsUnreserved rootFrame) bodyExecution
+      root (entryPremises := [CountsReady headroom, fun _ sourceState _ => fact sourceState]) :=
+  LocatedRecursiveWith.withTrue_iff.mp
+    (countedJumpRecursiveWith (extra := fun _ _ _ => True) argumentsEnvironment header structural
+      entry (fun _ _ _ _ held => held)
+      fun {_} sourceJoin {_} callContinuation_eq {_ _ _ _} bodyLowering =>
+        LocatedRecursiveWith.withTrue_iff.mpr
+          (bodyRecursive sourceJoin callContinuation_eq bodyLowering))
 
 end JumpStructuralEnvironment
 

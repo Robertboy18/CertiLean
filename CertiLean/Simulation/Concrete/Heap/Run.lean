@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Heap.Call
 import CertiLean.Simulation.Concrete.Data.ProjLetFact
+import CertiLean.Simulation.Concrete.EntryPremises
 
 /-!
 # Counted simulations that keep the counts to the return
@@ -30,11 +31,13 @@ every result relation:
   and `countedCheckedDecSharedRecursive` (the non-final `dec` steps with no floor, when the object
   that `x` reads has a single-threaded count above `1` at every state of the fact), and
   `countedProjectionLetRecursive` (`let y := x.i`, whose source step keeps the heap and whose
-  target call keeps every existing block), `countedScalarLiteralLetRecursive` (`let x := literal`
-  of an unboxed scalar literal, whose target step assigns the destination local, whose block holds
-  no heap object: `CountsReady.assignLocation`), and `countedScalarSwitchRecursive` (a `cases` on a
+  target call keeps every existing block), `countedScalarLiteralLetRecursiveWith` and its instance
+  `countedScalarLiteralLetRecursive` (`let x := literal` of an unboxed scalar literal, whose target
+  step assigns the destination local, whose block holds no heap object:
+  `CountsReady.assignLocation`), and `countedScalarSwitchRecursive` (a `cases` on a
   `uint8_t` local by the general switch route, whose dispatch enters the selected alternative at the
-  same world, memory and source state), and `countedScalarIfRecursive` (an optimized two-arm
+  same world, memory and source state; with one further entry premise, which carries over,
+  `countedScalarSwitchSelectedRecursiveWith`), and `countedScalarIfRecursive` (an optimized two-arm
   scalar `cases` lowered to a Clight `if`, `scalarIfJoinsSimulationSelected`, likewise, where each
   arm may have its own fact, given by the fact of the block and the byte that selects the arm), the
   empty-tail case of `countedScalarIfTailRecursive` (the `if` followed by any Clight tail, whose
@@ -601,7 +604,7 @@ theorem countedDecSharedRecursive
         LP64ClightContext.context runtimeHeader ids)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -690,7 +693,7 @@ theorem countedCheckedDecSharedRecursive
         LP64ClightContext.context runtimeHeader ids)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -740,7 +743,8 @@ theorem countedCheckedDecSharedRecursive
 `persistentIncRecursive` for counted simulations, at every result relation `resultRelation`: a
 persistent increment `inc x n c true` extends a counted simulation of `next` at `headroom` and
 `fact` to one of `inc x n c true; next` at the same headroom and fact, both followed by any Clight
-tail `clightTail`, since the source state and the target memory do not change.
+tail `clightTail`, since the source state and the target memory do not change: it is
+`persistentIncRecursiveWith` at the counted entry premises.
 -/
 theorem countedPersistentIncRecursive
     {program : CheckedProgram}
@@ -776,25 +780,16 @@ theorem countedPersistentIncRecursive
     CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
       functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
       sourceJoins sourceResult resultRelation headroom fact
-      (.inc objectId count check true next) root clightTail := by
-  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
-    targetMemory sourceState located counts holds sourceTyped rootExtension rootFrame
-    sourceExecution
-  obtain ⟨value, laterState, valueRead, step, nextExecution⟩ :=
-    (Exec.increment_iff _ _ _ _ _ _ _ _ _).mp sourceExecution
-  obtain rfl := CertiLean.Runtime.model_persistent_increment_state_eq primitives step
-  obtain ⟨child⟩ :=
-    nextRecursive reservedValid rootAvoids rootBelow localsUnreserved
-      (located.afterPersistent (.inl ⟨objectId, count, check, rfl⟩)) counts holds sourceTyped
-      rootExtension rootFrame nextExecution
-  exact ⟨child.persistentIncrement valueRead step⟩
+      (.inc objectId count check true next) root clightTail :=
+  persistentIncRecursiveWith nextRecursive
 
 /--
 `persistentDecRecursive` for counted simulations, at every result relation `resultRelation`: a
 persistent decrement `dec x n c true k` extends a counted simulation of `next` at `headroom` and
 `fact` to one of `dec x n c true k; next` at the same headroom and fact, both followed by any
 Clight tail `clightTail`, when the source decrement is the concrete reference decrement
-(`decrementRefinement`), since the source state and the target memory do not change.
+(`decrementRefinement`), since the source state and the target memory do not change: it is
+`persistentDecRecursiveWith` at the counted entry premises.
 -/
 theorem countedPersistentDecRecursive
     {program : CheckedProgram}
@@ -832,18 +827,8 @@ theorem countedPersistentDecRecursive
     CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
       functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
       sourceJoins sourceResult resultRelation headroom fact
-      (.dec objectId count check true objects next) root clightTail := by
-  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
-    targetMemory sourceState located counts holds sourceTyped rootExtension rootFrame
-    sourceExecution
-  obtain ⟨value, laterState, valueRead, step, nextExecution⟩ :=
-    (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mp sourceExecution
-  obtain rfl := decrementRefinement.persistent_state_eq step
-  obtain ⟨child⟩ :=
-    nextRecursive reservedValid rootAvoids rootBelow localsUnreserved
-      (located.afterPersistent (.inr ⟨objectId, count, check, objects, rfl⟩)) counts holds
-      sourceTyped rootExtension rootFrame nextExecution
-  exact ⟨child.persistentDecrement valueRead step⟩
+      (.dec objectId count check true objects next) root clightTail :=
+  persistentDecRecursiveWith decrementRefinement nextRecursive
 
 /--
 `projectionLetFactRecursive` with the frame, at every result relation `resultRelation`: a
@@ -928,6 +913,168 @@ theorem countedProjectionLetRecursive
         nextExecution
 
 /--
+`LocatedRecursiveWith.scalarLet` (`StraightLine.lean`) for the counted simulations with one further
+entry premise `extra`, at every result relation `resultRelation`, Clight tail `clightTail` and
+lexical root `root`: a `let` of an unboxed scalar literal extends a simulation of its continuation
+`next` under the entry premises `CountsReady headroom`, `nextFact` and `extra` to one of the `let`
+under `CountsReady headroom`, `fact` and `extra`, when every evaluation of the `let` from a state
+with `fact`, followed by the write of `x`, reaches a state with `nextFact` (`transport`), and
+`extra` carries over the target step of every edge `ScalarLiteralEdge` from a located entry of the
+`let` (`extraTransport`). The source step keeps the state and the target step assigns the literal
+to the destination local, whose block holds no heap object, in the same world, so the counts carry
+over (`CountsReady.assignLocation`). `literalRefinement` states that every literal step of the
+primitive set is a step of the concrete literal relation.
+-/
+theorem countedScalarLiteralLetRecursiveWith
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {functionDeclaration : Decl .impure}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    (environment :
+      ScalarLiteralProgramEnvironment certified functionDeclaration directContext)
+    (literalRefinement : Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
+    {declaration : LetDecl .impure}
+    {next : Code .impure}
+    {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
+    {literal : LitValue}
+    (valueShape : declaration.value = .lit literal)
+    (scalarLiteral : LiteralLowering.IsScalarLiteral literal)
+    {headroom : Nat}
+    {fact nextFact : Runtime.State → Prop}
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (transport :
+      ∀ {state evaluatedState : Runtime.State} {value : Runtime.Value},
+        fact state →
+          EvalLet (Runtime.model primitives) state declaration.type declaration.value
+              evaluatedState value →
+            nextFact ((Runtime.model primitives).write evaluatedState declaration.fvarId value))
+    (extraTransport :
+      ∀ {loweringState : ToClight.State}
+        {targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
+        {allocation : BlockAllocation} {targetMemory : Memory.State} {sourceState : Runtime.State},
+        LocatedEntryRelation program runtime projectionIds directContext lowered.function
+            lowered.stringTable functionContinuation loweringState targetLocals targetTemps
+            allocation targetMemory sourceJoins sourceState (.let declaration next) clightTail
+            root →
+          ∀ edge : ScalarLiteralEdge program runtime primitives projectionIds directContext
+              lowered.function lowered.stringTable functionContinuation loweringState
+              targetLocals targetTemps allocation targetMemory sourceJoins sourceState
+              declaration next literal clightTail root,
+            extra allocation sourceState targetMemory →
+              extra allocation (sourceState.write declaration.fvarId
+                  (scalarLiteralSourceValue literal))
+                edge.execution.targetExecution.finalMemory)
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        next clightTail (root := root)
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation (.let declaration next) clightTail
+      (root := root)
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
+  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
+    targetMemory sourceState located counts holds extraHolds sourceTyped rootExtension rootFrame
+    sourceExecution
+  have notTail :
+      Direct.isTailCall directContext (.let declaration next) = false :=
+    isTailCall_let_literal valueShape
+  obtain ⟨evaluatedState, value, valueStep, nextExecution⟩ :=
+    (Exec.let_iff _ _ _ _ _ _).mp sourceExecution
+  have childHolds := transport holds valueStep
+  have literalStep := valueStep
+  rw [valueShape] at literalStep
+  have concrete :=
+    literalRefinement _ _ _ _ (EvalLet.literal_inv literalStep)
+  have sourceResult_eq :
+      evaluatedState = sourceState ∧
+        value = scalarLiteralSourceValue literal := by
+    cases scalarLiteral <;> cases concrete <;> exact ⟨rfl, rfl⟩
+  obtain ⟨evaluatedState_eq, value_eq⟩ := sourceResult_eq
+  subst evaluatedState
+  subst value
+  obtain ⟨edge⟩ :=
+    environment.scalarLiteralEdge program runtime primitives
+      projectionIds located scalarLiteral valueShape valueStep notTail
+      literalRefinement
+  rcases located.entry.lexicalEntry with ⟨lexicalEntry⟩
+  have literalReady : LiteralTypeReady declaration.type literal :=
+    CodeReady.letDecl_literalType lexicalEntry.ready valueShape
+  have childTyped :
+      SourceStateTyped directContext
+        (sourceState.write declaration.fvarId
+          (scalarLiteralSourceValue literal)) :=
+    sourceTyped.afterLet
+      ⟨edge.destination.destinationSurfaceType,
+        edge.destination.typeEmission,
+        edge.destination.localEmission⟩
+      (by rw [valueShape]; cases scalarLiteral <;> exact literalReady)
+      literalRefinement valueStep
+  have childFrame :
+      rootMemory.PreservesReservedBlocks reserved
+        edge.execution.targetExecution.finalMemory :=
+    rootFrame.assignLocation
+      (localsUnreserved edge.execution.targetExecution.destinationLookup)
+      edge.execution.targetExecution.assignment
+  have childCounts :
+      CountsReady headroom allocation
+        (sourceState.write declaration.fvarId (scalarLiteralSourceValue literal))
+        edge.execution.targetExecution.finalMemory :=
+    counts.assignLocation (by rw [CertiLean.Runtime.State.write_heap])
+      edge.execution.targetExecution.finalRelation.runtime
+      edge.execution.targetExecution.destinationLookup
+      edge.execution.targetExecution.assignment
+  obtain ⟨child⟩ :=
+    nextRecursive reservedValid rootAvoids rootBelow localsUnreserved edge.child childCounts
+      childHolds (extraTransport located edge extraHolds) childTyped rootExtension childFrame
+      nextExecution
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
+      (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
+      (emitBasicBlock_let_singleton notTail
+        edge.execution.lowering.prefixEmission
+        child.simulation.emission)
+      edge.execution.lowering.statementLowering
+      (edge.execution.targetSteps
+        (functionEntry := Clight1FunctionEntry program runtime)
+        lowered.function
+        (.sequence
+          (Clight.Statement.sourceSeq
+            (child.simulation.clightStatements ++ clightTail))
+          executionContinuation))
+      (by simp [scalarLiteralClightStatement])⟩
+
+/--
 `LocatedRecursiveWith.scalarLet` (`StraightLine.lean`) for the counted simulations, at every result
 relation `resultRelation` and Clight tail `clightTail`: a `let` of an unboxed scalar literal extends
 a counted simulation of its continuation `next` at `headroom` and the fact `nextFact` to one of the
@@ -935,7 +1082,8 @@ a counted simulation of its continuation `next` at `headroom` and the fact `next
 `fact`, followed by the write of `x`, reaches a state with `nextFact` (`transport`). The source step
 keeps the state and the target step assigns the literal to the destination local, whose block holds
 no heap object, so the counts carry over (`CountsReady.assignLocation`). `literalRefinement` states
-that every literal step of the primitive set is a step of the concrete literal relation.
+that every literal step of the primitive set is a step of the concrete literal relation:
+`countedScalarLiteralLetRecursiveWith` at the further entry premise `True`.
 -/
 theorem countedScalarLiteralLetRecursive
     {moduleName : Name}
@@ -995,82 +1143,112 @@ theorem countedScalarLiteralLetRecursive
       sourceJoins sourceResult resultRelation headroom fact (.let declaration next) root
       clightTail := by
   intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
-    targetMemory sourceState located counts holds sourceTyped rootExtension rootFrame
-    sourceExecution
-  have notTail :
-      Direct.isTailCall directContext (.let declaration next) = false :=
-    isTailCall_let_literal valueShape
-  obtain ⟨evaluatedState, value, valueStep, nextExecution⟩ :=
-    (Exec.let_iff _ _ _ _ _ _).mp sourceExecution
-  have childHolds := transport holds valueStep
-  have literalStep := valueStep
-  rw [valueShape] at literalStep
-  have concrete :=
-    literalRefinement _ _ _ _ (EvalLet.literal_inv literalStep)
-  have sourceResult_eq :
-      evaluatedState = sourceState ∧
-        value = scalarLiteralSourceValue literal := by
-    cases scalarLiteral <;> cases concrete <;> exact ⟨rfl, rfl⟩
-  obtain ⟨evaluatedState_eq, value_eq⟩ := sourceResult_eq
-  subst evaluatedState
-  subst value
-  obtain ⟨edge⟩ :=
-    environment.scalarLiteralEdge program runtime primitives
-      projectionIds located scalarLiteral valueShape valueStep notTail
-      literalRefinement
-  rcases located.entry.lexicalEntry with ⟨lexicalEntry⟩
-  have literalReady : LiteralTypeReady declaration.type literal :=
-    CodeReady.letDecl_literalType lexicalEntry.ready valueShape
-  have childTyped :
-      SourceStateTyped directContext
-        (sourceState.write declaration.fvarId
-          (scalarLiteralSourceValue literal)) :=
-    sourceTyped.afterLet
-      ⟨edge.destination.destinationSurfaceType,
-        edge.destination.typeEmission,
-        edge.destination.localEmission⟩
-      (by rw [valueShape]; cases scalarLiteral <;> exact literalReady)
-      literalRefinement valueStep
-  have childFrame :
-      rootMemory.PreservesReservedBlocks reserved
-        edge.execution.targetExecution.finalMemory :=
-    rootFrame.assignLocation
-      (localsUnreserved edge.execution.targetExecution.destinationLookup)
-      edge.execution.targetExecution.assignment
-  have childCounts :
-      CountsReady headroom allocation
-        (sourceState.write declaration.fvarId (scalarLiteralSourceValue literal))
-        edge.execution.targetExecution.finalMemory :=
-    counts.assignLocation (by rw [CertiLean.Runtime.State.write_heap])
-      edge.execution.targetExecution.finalRelation.runtime
-      edge.execution.targetExecution.destinationLookup
-      edge.execution.targetExecution.assignment
-  obtain ⟨child⟩ :=
-    nextRecursive reservedValid rootAvoids rootBelow localsUnreserved edge.child childCounts
-      childHolds childTyped rootExtension childFrame nextExecution
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
-      (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
-      (emitBasicBlock_let_singleton notTail
-        edge.execution.lowering.prefixEmission
-        child.simulation.emission)
-      edge.execution.lowering.statementLowering
-      (edge.execution.targetSteps
-        (functionEntry := Clight1FunctionEntry program runtime)
-        lowered.function
-        (.sequence
-          (Clight.Statement.sourceSeq
-            (child.simulation.clightStatements ++ clightTail))
-          executionContinuation))
-      (by simp [scalarLiteralClightStatement])
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
+    targetMemory sourceState located counts holds
   exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation :=
-        .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+    countedScalarLiteralLetRecursiveWith environment literalRefinement valueShape scalarLiteral
+      (extra := fun _ _ _ => True) transport (fun _ _ _ => trivial)
+      (by
+        intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
+          allocation targetMemory sourceState located
+        exact withEntryPremises_append [_]
+          (nextRecursive reservedValid rootAvoids rootBelow localsUnreserved located))
+      reservedValid rootAvoids rootBelow localsUnreserved located counts holds trivial
+
+/--
+`countedScalarSwitchSelectedRecursive` with one further entry premise `extra`: a `cases` on a
+`uint8_t` local that takes the general switch route has a simulation under `CountsReady headroom`,
+`fact` and `extra` when every alternative emits no join points and has one under
+`CountsReady headroom`, the fact `armFact alt` of the arm and `extra`, under every execution
+continuation with the same call continuation. The dispatch enters the selected alternative at the
+same world, memory and source state, so both `CountsReady headroom` and `extra` carry over. The
+other premises are those of `countedScalarSwitchSelectedRecursive`.
+-/
+theorem countedScalarSwitchSelectedRecursiveWith
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {typeName : Name}
+    {resultType : Expr}
+    {discriminant : FVarId}
+    {alternatives : List (Alt .impure)}
+    {root : Option LexicalRoot}
+    {discriminantType : Expr}
+    {headroom : Nat}
+    {fact : Runtime.State → Prop}
+    {armFact : Alt .impure → Runtime.State → Prop}
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (route : caseAlternativesUseSwitch alternatives = true)
+    (discriminantLookup :
+      directContext.localType discriminant = some discriminantType)
+    (uint8 : Direct.ofImpureType? discriminantType = some .uint8)
+    (joinPoints :
+      ∀ alternative ∈ alternatives,
+        Direct.emitJoinPoints directContext alternative.getCode = .ok [])
+    (arms :
+      ∀ alternative ∈ alternatives,
+        ∀ armContinuation : ClightSemantics.Continuation (clightModel program runtime),
+          armContinuation.callContinuation = executionContinuation.callContinuation →
+          LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+            primitives projectionIds directContext lowered functionContinuation armContinuation
+            targetLocals rootAllocation sourceJoins sourceResult resultRelation alternative.getCode
+            [] root
+            (entryPremises :=
+              [CountsReady headroom, fun _ sourceState _ => armFact alternative sourceState,
+                extra]))
+    (armsFact :
+      ∀ alt ∈ alternatives, ∀ {source : Runtime.State} {byte : UInt8}, fact source →
+        source.read discriminant = some (.scalar (.uint8 byte)) →
+          selectAlt? byte.toNat alternatives = some alt.getCode → armFact alt source) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation
+      (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) [] root
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
+  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
+    targetMemory sourceState located counts holds extraHolds sourceTyped rootExtension rootFrame
+    sourceExecution
+  exact
+    scalarSwitchSimulationSelected
+      (functionEntry := Clight1FunctionEntry program runtime)
+      (executionContinuation := executionContinuation)
+      located route discriminantLookup uint8 sourceTyped sourceExecution
+      (by
+        intro armLoweringState armContinuation armTail byte armCode read selection
+          armJoins armLocated armExecution armReturn
+        obtain ⟨alternative, membership, code_eq⟩ := selectAlt?_mem selection
+        subst code_eq
+        have armTail_eq : armTail = [] := by
+          obtain ⟨surfaceJoins, initialState, finalState, emission, lowering⟩ := armJoins
+          have surfaceJoins_eq : surfaceJoins = [] :=
+            Except.ok.inj (emission.symm.trans (joinPoints alternative membership))
+          subst surfaceJoins_eq
+          rw [ToClight.lowerStatements] at lowering
+          exact
+            (congrArg Prod.fst
+              (Except.ok.inj
+                (show Except.ok ([], initialState) = _ from lowering))).symm
+        subst armTail_eq
+        exact
+          arms alternative membership armContinuation armReturn reservedValid rootAvoids
+            rootBelow localsUnreserved armLocated counts
+            (armsFact alternative membership holds read selection) extraHolds sourceTyped
+            rootExtension rootFrame armExecution)
 
 /--
 **The counted switch on a byte, with the selected arm (claim level 1).**
@@ -1083,7 +1261,8 @@ continuation with the same call continuation, at the fact `armFact alt` of the a
 `armsFact` gives from `fact` and the selection of the arm: the discriminant reads a byte that
 `selectAlt?` maps to the arm's code. The dispatch `scalarSwitchSimulationSelected` enters the
 selected alternative at the same world, memory and source state, so `CountsReady headroom`
-carries over unchanged.
+carries over unchanged. It is `countedScalarSwitchSelectedRecursiveWith` at the further entry
+premise `True`.
 -/
 theorem countedScalarSwitchSelectedRecursive
     {program : CheckedProgram}
@@ -1135,36 +1314,13 @@ theorem countedScalarSwitchSelectedRecursive
     CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
       functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
       sourceJoins sourceResult resultRelation headroom fact
-      (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) root := by
-  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
-    targetMemory sourceState located counts holds sourceTyped rootExtension rootFrame
-    sourceExecution
-  exact
-    scalarSwitchSimulationSelected
-      (functionEntry := Clight1FunctionEntry program runtime)
-      (executionContinuation := executionContinuation)
-      located route discriminantLookup uint8 sourceTyped sourceExecution
-      (by
-        intro armLoweringState armContinuation armTail byte armCode read selection
-          armJoins armLocated armExecution armReturn
-        obtain ⟨alternative, membership, code_eq⟩ := selectAlt?_mem selection
-        subst code_eq
-        have armTail_eq : armTail = [] := by
-          obtain ⟨surfaceJoins, initialState, finalState, emission, lowering⟩ := armJoins
-          have surfaceJoins_eq : surfaceJoins = [] :=
-            Except.ok.inj (emission.symm.trans (joinPoints alternative membership))
-          subst surfaceJoins_eq
-          rw [ToClight.lowerStatements] at lowering
-          exact
-            (congrArg Prod.fst
-              (Except.ok.inj
-                (show Except.ok ([], initialState) = _ from lowering))).symm
-        subst armTail_eq
-        exact
-          arms alternative membership armContinuation armReturn reservedValid rootAvoids
-            rootBelow localsUnreserved armLocated counts
-            (armsFact alternative membership holds read selection) sourceTyped rootExtension
-            rootFrame armExecution)
+      (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) root :=
+  LocatedRecursiveWith.withTrue_iff.mp
+    (countedScalarSwitchSelectedRecursiveWith (extra := fun _ _ _ => True) route
+      discriminantLookup uint8 joinPoints
+      (fun alternative member armContinuation armReturn =>
+        LocatedRecursiveWith.withTrue_iff.mpr (arms alternative member armContinuation armReturn))
+      armsFact)
 
 /--
 **The counted switch on a byte (claim level 1).**
@@ -1226,6 +1382,82 @@ theorem countedScalarSwitchRecursive
       (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) root :=
   countedScalarSwitchSelectedRecursive route discriminantLookup uint8 joinPoints arms
     fun _ _ _ _ holds _ _ => holds
+
+/--
+`countedScalarIfTailRecursive` with one further entry premise `extra`: a `cases` block on a
+discriminant of LCNF type `UInt8` that the emitter lowers to a C `if`, followed by `clightTail`,
+has a simulation under `CountsReady headroom`, `fact` and `extra` when every arm emits no nested
+join point and has one under `CountsReady headroom`, the fact `armFact alt` of the arm and `extra`,
+under the continuation of the `if` followed by the tail. The dispatch enters the selected arm at
+the same world, memory and source state, so both `CountsReady headroom` and `extra` carry over.
+The other premises are those of `countedScalarIfTailRecursive`.
+-/
+theorem countedScalarIfTailRecursiveWith
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {typeName : Name}
+    {resultType : Expr}
+    {discriminant : FVarId}
+    {alternatives : List (Alt .impure)}
+    {headroom : Nat}
+    {fact : Runtime.State → Prop}
+    {armFact : Alt .impure → Runtime.State → Prop}
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
+    (compatibility :
+      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
+    (discriminantType :
+      directContext.localType discriminant = some ImpureType.uint8)
+    (route : caseAlternativesUseSwitch alternatives = false)
+    (armsJoins :
+      ∀ alt ∈ alternatives,
+        Direct.emitJoinPoints directContext alt.getCode = .ok [])
+    (armsRecursive :
+      ∀ alt ∈ alternatives,
+        LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+          primitives projectionIds directContext lowered functionContinuation
+          (ClightSemantics.Continuation.afterSourceSeq clightTail executionContinuation)
+          targetLocals rootAllocation sourceJoins sourceResult resultRelation alt.getCode [] root
+          (entryPremises :=
+            [CountsReady headroom, fun _ sourceState _ => armFact alt sourceState, extra]))
+    (armsFact :
+      ∀ alt ∈ alternatives, ∀ {source : Runtime.State} {byte : UInt8}, fact source →
+        source.read discriminant = some (.scalar (.uint8 byte)) →
+          selectAlt? byte.toNat alternatives = some alt.getCode → armFact alt source) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation
+      (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) clightTail root
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
+  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
+    targetMemory sourceState located counts holds extraHolds sourceTyped rootExtension rootFrame
+    execution
+  obtain ⟨_, _, _, shape⟩ := OptimizedIfAlternatives.of_route route
+  refine scalarIfJoinsSimulationSelected shape compatibility discriminantType located sourceTyped
+    execution fun alt mem ⟨_, read, selection⟩ _ _ _ _ _ lowering armLocated armExecution => ?_
+  have joins_eq : lowering.clightJoins = [] := lowering.clightJoins_eq_nil (armsJoins alt mem)
+  rw [joins_eq] at armLocated ⊢
+  exact armsRecursive alt mem reservedValid rootAvoids rootBelow localsUnreserved armLocated
+    counts (armsFact alt mem holds read selection) extraHolds sourceTyped rootExtension rootFrame
+    armExecution
 
 /--
 **The counted optimized `if` on a byte, followed by a Clight tail.**
@@ -1292,16 +1524,11 @@ theorem countedScalarIfTailRecursive
       projectionIds directContext lowered functionContinuation executionContinuation targetLocals
       rootAllocation sourceJoins sourceResult resultRelation
       (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) clightTail root
-      (entryPremises := [CountsReady headroom, fun _ sourceState _ => fact sourceState]) := by
-  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
-    targetMemory sourceState located counts holds sourceTyped rootExtension rootFrame execution
-  obtain ⟨_, _, _, shape⟩ := OptimizedIfAlternatives.of_route route
-  refine scalarIfJoinsSimulationSelected shape compatibility discriminantType located sourceTyped
-    execution fun alt mem ⟨_, read, selection⟩ _ _ _ _ _ lowering armLocated armExecution => ?_
-  have joins_eq : lowering.clightJoins = [] := lowering.clightJoins_eq_nil (armsJoins alt mem)
-  rw [joins_eq] at armLocated ⊢
-  exact armsRecursive alt mem reservedValid rootAvoids rootBelow localsUnreserved armLocated
-    counts (armsFact alt mem holds read selection) sourceTyped rootExtension rootFrame armExecution
+      (entryPremises := [CountsReady headroom, fun _ sourceState _ => fact sourceState]) :=
+  LocatedRecursiveWith.withTrue_iff.mp
+    (countedScalarIfTailRecursiveWith (extra := fun _ _ _ => True) compatibility discriminantType
+      route armsJoins
+      (fun alt member => LocatedRecursiveWith.withTrue_iff.mpr (armsRecursive alt member)) armsFact)
 
 /--
 `LocatedRecursiveWith.scalarIf` (`Cases/If.lean`) for the counted simulations, at every result

@@ -62,79 +62,15 @@ certilean_certificate requireFunction_eq
 /-- The lowering of the parameter list of `definition`. -/
 certilean_certificate parameterLowering
 
-/-- The surface body that the emitter produces for `internalCode`. -/
-def body : Surface.Statement :=
-  okValue (Direct.emitCode directContext internalCode) (by decide +kernel)
+certilean_certificate body (code := internalCode)
 
-/-- The lowering of `body` from the state after the parameters. -/
-def bodyLowering : List Clight.Statement × ToClight.State :=
-  okValue ((ToClight.lowerStatements clightContext [body]).run parameterLowering.2)
-    (by decide +kernel)
+certilean_certificate startState
 
-/-- The start placement of `firstExport`'s emitted function. -/
-def placement
-    (runtime : Concrete.Runtime.Interface)
-    (continuation :
-      ClightSemantics.Continuation (clightModel checked runtime)) :
-    EmittedFunctionStartPlacement directContext internalCode clightContext lowered
-      continuation where
-  definition := definition
-  stringTable := {}
-  parameters := parameterLowering.1
-  parameterState := parameterLowering.2
-  bodyInitialLoweringState := parameterLowering.2
-  bodyFinalLoweringState := bodyLowering.2
-  surfaceOuterBefore := []
-  body := body
-  entryName := "_start"
-  entryLabel := LP64ClightContext.sourceIdentifier "_start"
-  clightOuterBefore := []
-  bodyStatements := bodyLowering.1
-  bodyEmission := eq_okValue _ _
-  definitionBody := by kernel_rfl
-  parametersLowering := eq_okValue _ _
-  entryIdentifier := rfl
-  outerBeforeLowering := by
-    rw [ToClight.lowerStatements]
-    rfl
-  bodyLowering := eq_okValue _ _
-  functionLowering := lowered_eq
-  outerLabelsAbsent := by
-    intro statement member
-    simp at member
+certilean_certificate bodyLowering
 
-/--
-The emitted function of `firstExport`, with the emission and placement data from which its
-separation from runtime helper names is derived.
--/
-def functionNames
-    (runtime : Concrete.Runtime.Interface)
-    (continuation :
-      ClightSemantics.Continuation (clightModel checked runtime)) :
-    OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-      (model := clightModel checked runtime)
-      (clightContext := LP64ClightContext.context)
-      directContext lowered.function where
-  code := internalCode
-  lowered := lowered
-  continuation := continuation
-  placement := placement runtime continuation
-  function_eq := rfl
-  baseContext := resolved.context FirstExport.runtime
-  declaration := internalDeclaration
-  info := information
-  sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-  requireFunction := requireFunction_eq
-  active := by decide
-  value_eq := value_eq
-  emission := definition_eq
+certilean_certificate placement (model := clightModel checked) (code := internalCode)
 
-/--
-The global names of `checked` are distinct, from the successful assembly of `certified`
-(`Program.assemble_definitionNamesNodup`).
--/
-theorem namesNodup : (checked.input.definitions.map Prod.fst).Nodup :=
-  programCertificate.definitionNamesNodup
+certilean_certificate functionNames (code := internalCode)
 
 /--
 The `lean_object` composite of `checked` at the identifiers `ids` of a release certificate of
@@ -145,7 +81,7 @@ theorem objectLayout_eq {ids : CtorReleaseHeaderClight.Identifiers}
     (release :
       DataRuntimeHeaderClight.ReleaseBoundaryCertificate clightContext DropExport.header ids) :
     checked.composites ids.projection.objectComposite =
-      some (ConcreteTypeLayout.Projection.objectLayout ids.projection) := by
+      some ids.projection.objectLayout := by
   have composite :
       ids.projection.objectComposite =
         Program.GeneratedMainInlineHeader.identifiers.projection.objectComposite :=
@@ -169,9 +105,8 @@ theorem objectLayout_eq {ids : CtorReleaseHeaderClight.Identifiers}
   show Program.GeneratedMainInlineHeader.compositeEnvironment _ = _
   rw [composite,
     IsScalarRuntimeLayer.compositeEnvironment_objectComposite]
-  simp only [ConcreteTypeLayout.ObjectTag.objectLayout,
-    ConcreteTypeLayout.Projection.objectLayout, ProjectionHeaderClight.objectComposite,
-    LeanObjectTagClight.objectComposite, referenceCount, scalarSize, other, tag]
+  simp only [ObjectHeaderIdentifiers.objectLayout, ObjectHeaderIdentifiers.composite,
+    ObjectHeaderIdentifiers.composite, referenceCount, scalarSize, other, tag]
   rfl
 
 /--
@@ -225,7 +160,8 @@ theorem tailRecursive
           (LocatedEntryRelation.decReleasePairRecursive (certified := programCertificate)
             (CertiLean.Runtime.withConcreteReferenceEffects_refines primitives)
             checked_input release (RefCountRuntimeLayer.includes_extend base)
-            (objectLayout_eq release) namesNodup (functionNames _ functionContinuation)
+            (objectLayout_eq release) programCertificate.definitionNamesNodup
+            (functionNames _ functionContinuation)
             (by decide)
             (CountedLocatedRecursive.of_locatedRecursive 0 _
               (LocatedRecursiveWith.returnLocal (frame := none) (invariant := none)

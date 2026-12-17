@@ -25,9 +25,10 @@ argument values related to those arguments and cast to the parameter types of th
 Clight run of the call. No theorem here identifies that world with a run of the program's
 initializers, nor gives a source run or arguments for a call.
 
-* `ContractTablesCallRefinesFrom`: the conclusion of `ContractTablesModuleCallRefines` with no
-  once cells from one caller world, memory and source state, at the entry world and entry heap of
-  that world and state.
+* `ContractTablesCallRefinesFromOver`, `ContractTablesCallRefinesFrom`: the conclusion of
+  `ContractWarmModuleCallRefinesOver false base` at the tables, and of
+  `ContractTablesModuleCallRefines`, from one caller world, memory and source state, at the entry
+  world and entry heap of that world and state, for the tables of statics and of once cells.
 * `ContractTablesValueInitialRuns`: the run from the world of the initial memory with string and
   constructor statics and its initial source state.
 * `ContractTablesModuleCallRefines.tablesValueInitialRuns`: the claim with no once cells at the
@@ -56,23 +57,27 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
 /--
-`ContractTablesModuleCallRefines` with no once cells from one caller world: at the entry world
+The conclusion of `ContractWarmModuleCallRefinesOver false base` at the tables of statics and of
+once cells (`Closing.tablesStored`) from one caller world: at the entry world
 `allocation` and the entry heap of `state`, with the ghost `g = MpzGhost.withWord allocation
-state.heap`, in the model of the top-half primitives whose calls of the names of the table
-`pointers` return their values `value` (`Closing.tablesStored pointers [] value`) and whose calls
+state.heap`, in the model of the top-half primitives whose calls of the names of the table of
+statics `pointers` and of the once cells `cells` return their values `value`
+(`Closing.tablesStored pointers cells value`) and whose calls
 of the declarations of the module `P` run their bodies, every terminating run of the body `code` of
 `declaration` entered with arguments of the parameter types of `declaration`, bound in the frame
 `Source.Model.enter state`, to `result` in `bodyState`, gives for every argument values that
 `allocation` relates to the arguments and that are cast to the parameter types of `function` the
-run of the call of `function` in `clightModel program (ContractLayer.extend (dispatcher program)
-g)` from `memory`, with the reserved blocks `reserved`: the final world extends `allocation`, the
+run of the call of `function` in `clightModel program (ContractLayer.extend (base g) g)` from
+`memory`, with the reserved blocks `reserved`: the final world extends `allocation`, the
 reserved blocks are preserved, the final world is related to `Source.Model.leave state bodyState`
 and the final memory at the projection identifiers `dispatcherIds`, the ghost ties it there
 (`MpzTied g allocation`), and the returned value is related to `result`, which has the generated
 type of the result type of `declaration`.
 -/
-def ContractTablesCallRefinesFrom (program : CheckedProgram)
-    (pointers : List (Name × Clight.Ident)) (value : Name → SourceValue)
+def ContractTablesCallRefinesFromOver (base : MpzGhost → Runtime.Interface)
+    (program : CheckedProgram)
+    (pointers : List (Name × Clight.Ident))
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (value : Name → SourceValue)
     (reserved : Block → Prop) (allocation : BlockAllocation) (memory : Memory.State)
     (state : CertiLean.Runtime.State) (P : List (Decl .impure)) (function : Clight.Function)
     (declaration : Decl .impure) (code : Code .impure) : Prop :=
@@ -80,31 +85,37 @@ def ContractTablesCallRefinesFrom (program : CheckedProgram)
     ParametersTyped declaration.params.toList arguments →
     bindParams
         (CertiLean.Runtime.model
-          ((Source.Model.prims.withWarmCells (Closing.tablesStored pointers [] value)).closeCalls
+          ((Source.Model.prims.withWarmCells (Closing.tablesStored pointers cells value)).closeCalls
             P))
         declaration.params.toList arguments (Source.Model.enter state) = some entryState →
     Exec
         (CertiLean.Runtime.model
-          ((Source.Model.prims.withWarmCells (Closing.tablesStored pointers [] value)).closeCalls
+          ((Source.Model.prims.withWarmCells (Closing.tablesStored pointers cells value)).closeCalls
             P))
         .empty entryState code (.returned result bodyState) →
     ∀ (argumentValues : List Value) (caller : Clight.Function)
       (callerLocals : ClightSemantics.LocalEnvironment (clightModel program
-        (ContractLayer.extend (dispatcher program) (MpzGhost.withWord allocation state.heap))))
+        (ContractLayer.extend (base (MpzGhost.withWord allocation state.heap))
+          (MpzGhost.withWord allocation state.heap))))
       (callerTemps : ClightSemantics.TempEnvironment (clightModel program
-        (ContractLayer.extend (dispatcher program) (MpzGhost.withWord allocation state.heap))))
+        (ContractLayer.extend (base (MpzGhost.withWord allocation state.heap))
+          (MpzGhost.withWord allocation state.heap))))
       (continuation : ClightSemantics.Continuation (clightModel program
-        (ContractLayer.extend (dispatcher program) (MpzGhost.withWord allocation state.heap))))
+        (ContractLayer.extend (base (MpzGhost.withWord allocation state.heap))
+          (MpzGhost.withWord allocation state.heap))))
       (temporary : Clight.Ident),
       allocation.ArgumentsRelation arguments argumentValues →
       ArgumentsCasted program
-          (ContractLayer.extend (dispatcher program) (MpzGhost.withWord allocation state.heap))
+          (ContractLayer.extend (base (MpzGhost.withWord allocation state.heap))
+            (MpzGhost.withWord allocation state.heap))
           memory (function.parameters.map Prod.snd) argumentValues →
       ∃ resultValue finalMemory finalAllocation traces,
         ClightSemantics.Steps (clightModel program
-            (ContractLayer.extend (dispatcher program) (MpzGhost.withWord allocation state.heap)))
+            (ContractLayer.extend (base (MpzGhost.withWord allocation state.heap))
+              (MpzGhost.withWord allocation state.heap)))
           (Clight1FunctionEntry program
-            (ContractLayer.extend (dispatcher program) (MpzGhost.withWord allocation state.heap)))
+            (ContractLayer.extend (base (MpzGhost.withWord allocation state.heap))
+              (MpzGhost.withWord allocation state.heap)))
           (.calling (.internal function) argumentValues
             (.call (some temporary) caller callerLocals callerTemps continuation) memory)
           traces
@@ -118,6 +129,17 @@ def ContractTablesCallRefinesFrom (program : CheckedProgram)
           (Source.Model.leave state bodyState) finalMemory ∧
         finalAllocation.ValueRelation result resultValue ∧
         GeneratedValueType result declaration.type
+
+/-- `ContractTablesCallRefinesFromOver` at the base runtime `dispatcher program` of every ghost:
+the conclusion of `ContractTablesModuleCallRefines` from one caller world. -/
+def ContractTablesCallRefinesFrom (program : CheckedProgram)
+    (pointers : List (Name × Clight.Ident))
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (value : Name → SourceValue)
+    (reserved : Block → Prop) (allocation : BlockAllocation) (memory : Memory.State)
+    (state : CertiLean.Runtime.State) (P : List (Decl .impure)) (function : Clight.Function)
+    (declaration : Decl .impure) (code : Code .impure) : Prop :=
+  ContractTablesCallRefinesFromOver (fun _ => dispatcher program) program pointers cells value
+    reserved allocation memory state P function declaration code
 
 /--
 The run of a member of a module of the contract route that reads string and constructor statics
@@ -139,7 +161,7 @@ def ContractTablesValueInitialRuns (program : CheckedProgram)
       (objects : SourceAddress → CertiLean.Runtime.HeapObject),
       GroundValueInitialWorld program declarations pointers strings memory address allocation
           objects ∧
-        ContractTablesCallRefinesFrom program pointers (fun name => .heap (address name))
+        ContractTablesCallRefinesFrom program pointers [] (fun name => .heap (address name))
           ((GroundStatics.mk pointers address).PointerBlock program.input) allocation memory
           (GroundStatics.initialSourceOf allocation.sourceNext objects) P function declaration code
 

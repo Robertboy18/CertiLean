@@ -26,6 +26,8 @@ values:
   `State.CascadeHeap.compactCell`, `CountsFit.compactCell`: the state without the cell keeps
   `ChildrenPresent`, `Entry` (for the renamed tokens), the cascade heap and the room of the counts
   in its compact state.
+* `State.KindHeap.compactCell`: the compact state keeps `State.KindHeap kind` at every `kind` that
+  renaming keeps (`Payload.Constructor.rename`); `State.CascadeHeap.compactCell` is its instance.
 * `GeneratedValueType.rename`, `ParametersTyped.rename`: renamed arguments keep their generated
   types.
 * `ResetCellFact.toFrame`: the fast-arm fact with owned locals is the fast-arm fact with their
@@ -252,22 +254,30 @@ end CertiLean.Source.Ownership.Invariant
 
 namespace CertiLean.Runtime
 
-/-- The compact state of a cascade heap is a cascade heap, for every state and cell: renaming
-keeps the header and the constructor shape of every object. -/
-theorem State.CascadeHeap.compactCell {state : State} {cell : Address}
-    (cascade : state.CascadeHeap) : (state.compactCell cell).CascadeHeap := by
+/-- The compact state of a `State.KindHeap kind` is one, for every state and cell, at every `kind`
+that renaming keeps: renaming keeps the header of every object. -/
+theorem State.KindHeap.compactCell {kind : Payload → Prop} {state : State} {cell : Address}
+    (heap : state.KindHeap kind)
+    (rename : ∀ payload, kind payload → kind (payload.rename (compactAddress cell))) :
+    (state.compactCell cell).KindHeap kind := by
   intro address object lookup
   obtain ⟨original, lookupO, rfl⟩ := Option.map_eq_some_iff.1
     (show (state.heap (skipAddress cell address)).map (HeapObject.rename (compactAddress cell)) =
       some object from lookup)
-  rcases cascade _ original lookupO with uncounted | ⟨references, objectFields, usizeFields,
-      scalarBytes, counted, payload⟩
-  · exact .inl uncounted
-  · refine .inr ⟨references, objectFields.map (Value.rename (compactAddress cell)), usizeFields,
-      scalarBytes, counted, ?_⟩
-    show original.payload.rename (compactAddress cell) = _
-    rw [payload]
-    rfl
+  exact (heap _ original lookupO).imp id
+    fun ⟨references, counted, payload⟩ => ⟨references, counted, rename _ payload⟩
+
+/-- Renaming keeps a constructor payload a constructor payload. -/
+theorem Payload.Constructor.rename {payload : Payload} (constructor : payload.Constructor)
+    (rename : Address → Address) : (payload.rename rename).Constructor := by
+  obtain ⟨objectFields, usizeFields, scalarBytes, rfl⟩ := constructor
+  exact ⟨_, _, _, rfl⟩
+
+/-- The compact state of a cascade heap is a cascade heap, for every state and cell: renaming
+keeps the header and the constructor shape of every object. -/
+theorem State.CascadeHeap.compactCell {state : State} {cell : Address}
+    (cascade : state.CascadeHeap) : (state.compactCell cell).CascadeHeap :=
+  (cascade.kindHeap.compactCell fun _ constructor => constructor.rename _).cascadeHeap
 
 end CertiLean.Runtime
 

@@ -46,9 +46,10 @@ counts at all; the route takes it since it has a `cases` on a field it reads
 (`CoveredRoute.projectedCases`) and certifies it at cost 0. `headOfHead`, whose arm allocates
 `some x` of the projected head, is certified at cost 1 (`CoveredRunReady.reference`: the new
 object takes the copy of `x`); `tagHeadOfHead`, whose arm allocates a structure with a `UInt8`
-field and stores it with `sset`, is certified at cost 1 (`CoveredRunReady.scalarSet`: the store
-keeps the covered facts); `sizeHeadOfHead`, of the same shape with a `USize` field, which the
-compiler stores with `uset`, is certified at cost 1 (`CoveredRunReady.usizeSet`).
+field and stores it with `sset`, is certified at cost 1 (`CoveredRunReady.reference` with the
+store into the new object after it, which keeps the covered facts); `sizeHeadOfHead`, of the same
+shape with a `USize` field, which the compiler stores with `uset`, is certified at cost 1 (the
+same node with a `uset`).
 
 `pairVia` calls `listPair` of its module in one arm and builds `(b, b)` in the other: the shaped
 route is a candidate for it and finds no witness, and returns with the environment it started

@@ -133,7 +133,7 @@ theorem countedMemory_stored :
 theorem countedMemory_ready :
     CountReady countedMemory (.pointer Memory.empty.nextBlock Offset.zero) :=
   ⟨_, 1, rfl, DecRef.CountAt.of_store countedMemory_stored,
-    by rw [Memory.State.validAccess_store countedMemory_stored]; exact bigMemory_writable⟩
+    fun _ => by rw [Memory.State.validAccess_store countedMemory_stored]; exact bigMemory_writable⟩
 
 theorem countedMemory_reads :
     MpzGhost.ofExtent.natOf countedMemory (.pointer Memory.empty.nextBlock Offset.zero) =

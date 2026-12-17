@@ -1029,7 +1029,8 @@ theorem globalsCheckWithoutNumbers_eq {cfg : Config} {facts : cfg.Facts} {reserv
         reserved)
     (e : Evaluation) : globalsCheckWithoutNumbers facts e = globalsCheck facts reserved e := by
   subst reserved_eq
-  simp only [globalsCheckWithoutNumbers, globalsCheck,
+  simp only [globalsCheckWithoutNumbers, globalsCheck, ↓all_not_hasNumber_ofNumbers,
+    hasNumber_ofNumbers_eq_any, nodupCheck_eq_natNodupCheck, Clight.Positive.number_eq_toNat,
     NameIndex.natNodupCheck_map_eq_decide Clight.Positive.toNat_injective,
     natDisjointCheck_map_eq_decide Clight.Positive.toNat_injective,
     any_beq_map_eq_decide Clight.Positive.toNat_injective]
@@ -1059,7 +1060,8 @@ theorem definedGlobalsTestWithoutNumbers_eq (context : ToClight.Context)
     (e : Evaluation) :
     definedGlobalsTestWithoutNumbers context helpers header e =
       definedGlobalsTest context helpers header e := by
-  simp only [definedGlobalsTestWithoutNumbers, definedGlobalsTest,
+  simp only [definedGlobalsTestWithoutNumbers, definedGlobalsTest, ↓all_not_hasNumber_ofNumbers,
+    nodupCheck_eq_natNodupCheck, Clight.Positive.number_eq_toNat,
     NameIndex.natNodupCheck_map_eq_decide Clight.Positive.toNat_injective,
     natDisjointCheck_map_eq_decide Clight.Positive.toNat_injective]
 
@@ -1156,12 +1158,11 @@ noncomputable def inputOf (recording : Recording) (index : Nat) :
           else none
   | true, true => none
 
-/-- The certificate of the check, plain data with no proof: the recording of the module, whether
-the closure is inlined (`Config.lp64With inlineClosure`), whether the input is `filtered`, the
-position `index` of the function in the evaluation's definitions, and the route of its body (a
-closed fragment, or the module route with its module certificate).
--/
-structure Certificate where
+/-- The selection of a function in a recorded module: the recording, the closure flag of
+`Config.lp64With`, whether the input is `filtered`, and the position `index` of the function in
+the evaluation's definitions. The certificates of `EntryCheck.check` and `Calls.check` extend
+it. -/
+structure Selection where
   /-- The recording of the module. -/
   recording : Recording
   /-- The configuration flag of `Config.lp64With`. -/
@@ -1170,21 +1171,28 @@ structure Certificate where
   filtered : Bool
   /-- The position of the function in the evaluation's definitions. -/
   index : Nat
+
+/-- The pipeline input of a selection (`inputOf`), when its checks pass. -/
+noncomputable def Selection.input? (selection : Selection) : Option Closing.Input :=
+  inputOf selection.recording selection.index selection.inlineClosure selection.filtered
+
+/-- The certificate of the check, plain data with no proof: the recording of the module, whether
+the closure is inlined (`Config.lp64With inlineClosure`), whether the input is `filtered`, the
+position `index` of the function in the evaluation's definitions, and the route of its body (a
+closed fragment, or the module route with its module certificate).
+-/
+structure Certificate extends Selection where
   /-- The route of its body: a closed fragment, or the module route (`Route.module`). -/
   route : Route
 
-/-- The pipeline input of a certificate (`inputOf`), when its checks pass. -/
-noncomputable def Certificate.input? (certificate : Certificate) : Option Closing.Input :=
-  inputOf certificate.recording certificate.index certificate.inlineClosure certificate.filtered
-
 /-- The program input, the identifier and the Clight function of the pipeline input of a
-certificate (`Certificate.input?`): the program at which `checkAt_sound` states the entry run. -/
+certificate (`Selection.input?`): the program at which `checkAt_sound` states the entry run. -/
 noncomputable def Certificate.target? (certificate : Certificate) :
     Option (Clight.ProgramInput × Clight.Ident × Clight.Function) :=
   certificate.input?.map fun input => (input.program.input, input.identifier, input.function)
 
 /-- **The check of the entry run at the certificate's program.** The pipeline evaluates on the
-recording of the certificate and its checks pass (`Certificate.input?`), and `routeCheckAt` holds
+recording of the certificate and its checks pass (`Selection.input?`), and `routeCheckAt` holds
 at that input and the route of the certificate. It decides no equality of a program input, an
 identifier or a function given from outside; `checkAt_sound` takes the target of the certificate
 as a premise (`Certificate.target?`), which a consumer proves by conversion. -/
@@ -1195,7 +1203,7 @@ noncomputable def checkAt (entry : Clight.Ident) (arguments : List CertiLean.Run
   | none => false
 
 /-- **The check of the entry run.** The pipeline evaluates on the recording of the certificate
-and its checks pass (`Certificate.input?`, with `Evaluation.Valid` rechecked by `evaluate_valid`),
+and its checks pass (`Selection.input?`, with `Evaluation.Valid` rechecked by `evaluate_valid`),
 `routeCheckAt` holds at that input and the route of the certificate, and `input`, `callee` and
 `function` are the program input, the identifier and the function of that input. At a fragment
 route this is `inputCheck` at that input and the fragment. -/

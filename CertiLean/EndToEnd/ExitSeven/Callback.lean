@@ -868,8 +868,7 @@ theorem initializedRun_exists
       omega
   have fieldRead :
       Memory.dereference
-        (ProjectionHeaderClight.objectPointerType
-          Laws.GeneratedMain.Clight1Execution.ids.projection)
+        Laws.GeneratedMain.Clight1Execution.ids.projection.objectPointerType
         callback.callbackMemory block (Runtime.Layout.constructorObjectFieldOffset 0) .full
         (.long (taggedWord 7)) := field
   have heapRelation :

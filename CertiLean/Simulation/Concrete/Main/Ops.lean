@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Runtime.Concrete.Alloc
 import CertiLean.Runtime.Concrete.Value
+import CertiLean.Simulation.Concrete.Layers.Union
 import CertiLean.Simulation.Contract.Main
 
 /-!
@@ -287,14 +288,8 @@ def extend
     (base : Runtime.Interface)
     (context : ToClight.Context)
     (layer : Layer base) :
-    Runtime.Interface where
-  Trace := base.Trace
-  emptyTrace := base.emptyTrace
-  externalCall :=
-    fun external arguments memory trace result finalMemory =>
-      base.externalCall external arguments memory trace result finalMemory ∨
-        Call base context layer external arguments memory trace result
-          finalMemory
+    Runtime.Interface :=
+  externalUnion base (Call base context layer)
 
 /-- Every layer rule is an execution of the extended runtime interface. -/
 theorem call_external
@@ -425,37 +420,31 @@ is the pointer-sized slot at byte eight. A boxed `UInt32` is the exact odd
 64-bit word produced by `lean_box_uint32` on the pinned target.
 -/
 
-namespace CertiLean.CompCert.V318.Concrete.Runtime.GeneratedMain.Representation
+namespace CertiLean.EmitC.GeneratedMainRuntimeContract.IOResultView
 
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
-open CertiLean.EmitC
-open CertiLean.CompCert.V318.Concrete.Runtime (taggedWord)
-
-/-- The semantic view of an `IO.Result` value, `GeneratedMainRuntimeContract.IOResultView`. -/
-abbrev IOResultView :=
-  GeneratedMainRuntimeContract.IOResultView
 
 /-- Semantic constructor tag used by the pinned `IO.Result` representation. -/
-def IOResultView.tag :
+def tag :
     IOResultView Value → UInt32
   | .ok _ => Word32.zero
   | .error _ => Word32.one
 
 /-- The sole object field carried by either `IO.Result` constructor. -/
-def IOResultView.payload :
+def payload :
     IOResultView Value → Value
   | .ok value
   | .error value => value
 
 /-- Boolean observed by the generated `lean_io_result_is_ok` wrapper. -/
-def IOResultView.isOk :
+def isOk :
     IOResultView Value → Bool
   | .ok _ => true
   | .error _ => false
 
 /-- Two `IO.Result` views with the same tag and the same payload are equal. -/
-theorem IOResultView.ext
+theorem ext
     {left right : IOResultView Value}
     (tag_eq : left.tag = right.tag)
     (payload_eq : left.payload = right.payload) :
@@ -472,6 +461,15 @@ theorem IOResultView.ext
     cases payload_eq
     rfl
 
+end CertiLean.EmitC.GeneratedMainRuntimeContract.IOResultView
+
+namespace CertiLean.CompCert.V318.Concrete.Runtime.GeneratedMain.Representation
+
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete
+open CertiLean.EmitC
+open CertiLean.CompCert.V318.Concrete.Runtime (taggedWord)
+
 /--
 Concrete CompCert-memory representation of one generated-main `IO.Result`.
 
@@ -484,7 +482,7 @@ def Result
     (ids : ProjectionHeaderClight.Identifiers)
     (result : Value)
     (memory : Memory.State)
-    (view : IOResultView Value) : Prop :=
+    (view : GeneratedMainRuntimeContract.IOResultView Value) : Prop :=
   ∃ block offset,
     result = .pointer block offset ∧
       memory.validBlock block ∧
@@ -493,12 +491,12 @@ def Result
         (.bits .i32 .unsigned 24 8)
         (.int view.tag) ∧
       Memory.dereference
-        (ProjectionHeaderClight.objectPointerType ids)
+        ids.objectPointerType
         memory block
         (Offset.add offset Runtime.Layout.constructorObjectsOffset)
         .full view.payload ∧
       Scalar.CanonicalFor
-        (ProjectionHeaderClight.objectPointerType ids)
+        ids.objectPointerType
         view.payload
 
 private theorem dereference_value_unique
@@ -522,7 +520,7 @@ theorem Result.view_unique
     {ids : ProjectionHeaderClight.Identifiers}
     {result : Value}
     {memory : Memory.State}
-    {left right : IOResultView Value}
+    {left right : GeneratedMainRuntimeContract.IOResultView Value}
     (leftRepresentation : Result ids result memory left)
     (rightRepresentation : Result ids result memory right) :
     left = right := by
@@ -543,7 +541,7 @@ theorem Result.view_unique
       Value.int left.tag = Value.int right.tag :=
     dereference_value_unique leftTag rightTag
   injection tagValue_eq with tag_eq
-  apply IOResultView.ext tag_eq
+  apply GeneratedMainRuntimeContract.IOResultView.ext tag_eq
   exact dereference_value_unique leftPayload rightPayload
 
 /--
@@ -555,7 +553,7 @@ theorem Result.ofAgreesAt
     {block : Block}
     {offset : Offset}
     {memory later : Memory.State}
-    {view : IOResultView Value}
+    {view : GeneratedMainRuntimeContract.IOResultView Value}
     (representation : Result ids (.pointer block offset) memory view)
     (agreement : memory.AgreesAt later block)
     (valid : later.validBlock block) :

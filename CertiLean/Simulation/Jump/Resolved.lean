@@ -125,7 +125,7 @@ def _root_.CertiLean.EmitC.SemanticBridge.LoweredFunctionJoinPlacement.toResolve
     simpa using codeAfterMember
   finalStringEntryMember := fun entry member => by
     have codeAfterMember :=
-      (ToClight.lowerStatements_preservesStringRegistry clightContext
+      (ToClight.lowerStatements_preservesRelation (relation := ToClight.StringRegistryExtension) clightContext
         joinPlacement.surfaceCodeAfter joinPlacement.bodyFinalLoweringState
         joinPlacement.clightCodeAfter joinPlacement.codeFinalState
         joinPlacement.codeAfterLowering).entries entry member

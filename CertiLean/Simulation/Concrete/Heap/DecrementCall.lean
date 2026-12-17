@@ -245,25 +245,23 @@ theorem DecrementReady.of_ownedLocalsReady {closures : Bool} {owned borrowed : L
 object of `objectId` has a single-threaded count above `floor objectId`, which is not final. -/
 theorem DecrementReady.of_countsAbove {floor : FVarId → Nat} {objectId : FVarId}
     {source : Runtime.State} (above : CountsAbove floor source)
-    (positive : 0 < floor objectId) : DecrementReady objectId source := by
-  intro address object read lookup final
-  obtain ⟨found, references, foundLookup, single, gt⟩ := above objectId address positive read
-  obtain rfl := Option.some.inj (foundLookup.symm.trans lookup)
-  rw [single] at final
-  cases final
-  omega
+    (positive : 0 < floor objectId) : DecrementReady objectId source :=
+  DecrementKept.decrementReady (DecrementKept.of_countsAbove above positive)
 
 /--
 `DecrementReady objectId` at the world `allocation` and the target memory `memory`, with a third
 case: an object of `objectId` at a final count may also be a big number (`Payload.mpz`) whose
 block, when its address is below `allocation.sourceNext`, has the header of a big number
-(`MpzHeader`), which the deletion loop of `lean_dec_ref_cold` frees with `lean_del_core`. These are
-the states at which the final `dec` of `objectId` has a counted step through `lean_dec` or
-`lean_dec_ref` (`LocatedEntryRelation.countedDecCallAtRecursiveWith`).
+(`MpzHeader`), which the deletion loop of `lean_dec_ref_cold` frees with `lean_del_core`. With the
+flag `bigs` (default `false`) the release of an object of count 1 may also reach big numbers
+(`ReleaseReadyExcept cells source [.heap address] closures bigs`), and then every big number of the
+heap has its header (`MpzHeaders`). These are the states at which the final `dec` of `objectId` has
+a counted step through `lean_dec` or `lean_dec_ref`
+(`LocatedEntryRelation.countedDecCallAtRecursiveWith`).
 -/
 def DecrementReadyAt (objectId : FVarId) (allocation : BlockAllocation) (source : Runtime.State)
     (memory : Memory.State) (closures : Bool := false)
-    (cells : List CertiLean.Runtime.Address := []) : Prop :=
+    (cells : List CertiLean.Runtime.Address := []) (bigs : Bool := false) : Prop :=
   ∀ {address : CertiLean.Runtime.Address} {object : CertiLean.Runtime.HeapObject},
     source.read objectId = some (.heap address) → source.heap address = some object →
       object.header.references.Final →
@@ -271,7 +269,8 @@ def DecrementReadyAt (objectId : FVarId) (allocation : BlockAllocation) (source 
           object.payload = .constructor objectFields usizeFields scalarBytes ∧
             CertiLean.Runtime.KeptFields source objectFields) ∨
           (object.header.references = .singleThreaded 1 ∧
-            CertiLean.Runtime.ReleaseReadyExcept cells source [.heap address] closures) ∨
+            CertiLean.Runtime.ReleaseReadyExcept cells source [.heap address] closures bigs ∧
+              (bigs = true → MpzHeaders allocation source memory)) ∨
           ((∃ value, object.payload = .mpz value) ∧
             (address < allocation.sourceNext → MpzHeader memory (allocation.embedding address)))
 
@@ -282,7 +281,8 @@ theorem DecrementReady.readyAt {objectId : FVarId} {source : Runtime.State} {clo
     (ready : DecrementReady objectId source closures cells) (allocation : BlockAllocation)
     (memory : Memory.State) :
     DecrementReadyAt objectId allocation source memory closures cells :=
-  fun read lookup final => (ready read lookup final).imp_right Or.inl
+  fun read lookup final =>
+    (ready read lookup final).imp_right fun released => .inl ⟨released.1, released.2, nofun⟩
 
 namespace LocatedEntryRelation
 
@@ -298,7 +298,8 @@ with `fact` and `extra` is `DecrementReadyAt x` at its world and target memory (
 every list `cells` of held-out reuse cells: besides the cases of `DecrementReady x cells`, an
 object of `x` at a final count may be a big number whose block has the header of a big number; its
 target call is `Call.heapDec` with the cold release, whose
-deletion loop frees the block with `lean_del_core` (`exists_finalReleaseStep_of_mpz`).
+deletion loop frees the block with `lean_del_core` (`exists_finalReleaseStep_of_mpz`); with
+`bigs = true` the release of an object of count 1 may free big numbers too (`exists_coldRelease`).
 `closureHeap` is the premise of `countedDecCallRecursiveWith`, and so are the others. It holds for
 every program, function, continuation, result relation and following Clight code
 (`clightTail`).
@@ -339,12 +340,12 @@ theorem countedDecCallAtRecursiveWith
     {root : Option LexicalRoot} {clightTail : List Clight.Statement}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
-    {closures : Bool}
+    {closures bigs : Bool}
     {cells : List CertiLean.Runtime.Address}
     (live :
       ∀ {allocation : BlockAllocation} {source : Runtime.State} {memory : Memory.State},
         fact source → extra allocation source memory →
-          DecrementReadyAt objectId allocation source memory closures cells)
+          DecrementReadyAt objectId allocation source memory closures cells bigs)
     (includes : RefCountRuntimeLayer.Includes runtime)
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
     (checkedProgramInput : program.input = certified.program)
@@ -515,14 +516,14 @@ theorem countedDecCallAtRecursiveWith
           [read.targetValue] targetMemory runtime.emptyTrace .undefined finalMemory
       by_cases final : object.header.references.Final
       · rcases live holds extraHolds valueRead lookup final with
-            ⟨objectFields, usizeFields, scalarBytes, payload, kept⟩ | ⟨single, releaseReady⟩ |
-              ⟨⟨big, payload⟩, mpzHeader⟩
+            ⟨objectFields, usizeFields, scalarBytes, payload, kept⟩ |
+              ⟨single, releaseReady, headers⟩ | ⟨⟨big, payload⟩, mpzHeader⟩
         rotate_left
         · have relation := located.entry.invariant.state
           obtain ⟨cascadeMemory, coldRelease, cascadeRelation, cascadeCounts, keeps, agree, frame,
               _, _⟩ :=
             relation.exists_coldRelease counts lookup single releaseReady release
-              (fun freed => closureHeap freed extraHolds)
+              (fun freed => closureHeap freed extraHolds) headers
           have preservation := Memory.State.PreservesExistingBlocks.refl cascadeMemory
           obtain ⟨laterAllocation, extension, _, laterRelation⟩ :=
             cascadeRelation.preserveTarget preservation
@@ -583,7 +584,7 @@ theorem countedDecCallAtRecursiveWith
           ⟨finalMemory, laterAllocation, call, extension, childLocated, laterCounts, frame, keeps⟩
       have step := release.decrementNonfinal_of_not_final lookup final check none
       have nonfinalStep :
-          ∀ {rc' : Int32}, CertiLean.Runtime.RcModel.decRef rc = some rc' →
+          ∀ {rc' : Int32}, rc ≠ 0 → CertiLean.Runtime.RcModel.decRef rc = some rc' →
             (∀ stored,
               targetMemory.store .int32 (allocation.embedding address) 0 (.int rc'.toUInt32) =
                   some stored →
@@ -604,10 +605,11 @@ theorem countedDecCallAtRecursiveWith
                   KeepsPreserveTarget premise →
                   premise allocation sourceState targetMemory →
                   premise laterAllocation laterState finalMemory :=
-        fun dropped storedCall => by
+        fun nonzero dropped storedCall => by
           obtain ⟨finalMemory, laterAllocation, call, extension, childLocated, laterCounts, frame,
               keeps⟩ :=
-            exists_nonfinalDecrementStep (Call := Call) located counts step reads countAt dropped
+            exists_nonfinalDecrementStep (Call := Call) located counts step reads countAt nonzero
+              dropped
               (fun _ stored storedEquation =>
                 ⟨stored, storedCall stored storedEquation,
                   Memory.State.PreservesExistingBlocks.refl stored⟩)
@@ -637,7 +639,8 @@ theorem countedDecCallAtRecursiveWith
             rw [Int32.lt_iff_toInt_lt]
             have one : (1 : Int32).toInt = 1 := by decide
             omega
-          exact nonfinalStep (CertiLean.Runtime.RcModel.decRef_of_one_lt above)
+          exact nonfinalStep (by rintro rfl; exact absurd above (by decide))
+            (CertiLean.Runtime.RcModel.decRef_of_one_lt above)
             fun stored storedEquation => by
               show runtime.externalCall _ [read.targetValue] targetMemory runtime.emptyTrace
                 .undefined stored
@@ -661,7 +664,8 @@ theorem countedDecCallAtRecursiveWith
             have values := congrArg Int32.toInt equal
             rw [CertiLean.Runtime.RcModel.toInt_add_one belowOne] at values
             omega
-          exact nonfinalStep dropped fun stored storedEquation => by
+          exact nonfinalStep (by rintro rfl; exact absurd belowOne (by decide)) dropped
+            fun stored storedEquation => by
             show runtime.externalCall _ [read.targetValue] targetMemory runtime.emptyTrace
               .undefined stored
             rw [pointer]
@@ -718,14 +722,15 @@ theorem countedDecCallAtRecursiveWith
           (.external selected.external
             (OwnershipDecrement.clightParameters LP64ClightContext.context none) .void
             Clight.defaultCallingConvention) := by
-    rw [target.target.findFunction, target.calledFunction_eq, selected.fundef_eq]
+    rw [target.target.findFunction, target.calledFunction_eq]
+    exact congrArg some selected.fundef_eq
   have arguments :
       ClightSemantics.EvalExprList (clightModel program runtime) targetLocals targetTemps
         targetMemory [ToClight.decayArray (ToClight.localExpr read.sourceBinding)]
         (OwnershipDecrement.clightParameters LP64ClightContext.context none)
         [read.targetValue] :=
     ClightSemantics.EvalExprList.cons read.evaluation
-      ((read.toCapturedLocalRead (primitives := primitives)).objectPointerCast objectType)
+      (read.toTargetRead.objectPointerCast objectType)
       (ClightSemantics.EvalExprList.nil
         (model := clightModel program runtime) (locals := targetLocals)
         (temps := targetTemps) (memory := targetMemory))

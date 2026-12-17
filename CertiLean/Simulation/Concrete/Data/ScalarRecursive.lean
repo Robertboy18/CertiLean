@@ -424,22 +424,14 @@ theorem boxedScalarLetScalarRecursive
         (Clight.Statement.sourceSeq
           (child.simulation.clightStatements ++ []))
         executionContinuation)
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail
         edge.execution.lowering.prefixEmission
         child.simulation.emission)
       edge.execution.lowering.statementLowering steps
-      (by simp [Clight1.boxedScalarLetClightStatement])
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation :=
-        .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+      (by simp [Clight1.boxedScalarLetClightStatement])⟩
 
 /--
 A `let` of a natural literal below `UInt32.size` with an object-represented destination extends
@@ -601,9 +593,8 @@ theorem scalarLetScalarRecursive
         ⟨_, _, edge.execution.targetExecution.destinationLookup⟩
         edge.execution.targetExecution.assignment)
       childTyped rootExtension nextExecution
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail
         edge.execution.lowering.prefixEmission
@@ -616,14 +607,7 @@ theorem scalarLetScalarRecursive
           (Clight.Statement.sourceSeq
             (child.simulation.clightStatements ++ []))
           executionContinuation))
-      (by simp [scalarLiteralClightStatement])
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation :=
-        .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+      (by simp [scalarLiteralClightStatement])⟩
 
 /--
 **Optimized `if` on a byte.** A `cases` block on a discriminant of LCNF type

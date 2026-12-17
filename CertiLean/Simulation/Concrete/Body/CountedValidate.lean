@@ -24,8 +24,6 @@ The runs of a body with nonpersistent increments from callers whose memory has t
 * `CountedBodyReady.calleeBodyReadyAt`: a `CountedBodyReady` body without shapes at the zero floor
   is `CalleeBodyReadyAt … true`, the bodies that `BodyModule.validateAt` at `counted = true`
   certifies (`BodyModule.validateAt_sound`).
-* `CountedClightCallRun.entryCountedCallRun`: a `CountedClightCallRun` is an `EntryCountedCallRun`
-  at its entry headroom.
 * `CalleeBodyReadyAt.countedClightCallRun_zero`: a body of a generated callee certified by
   `CalleeBodyReadyAt … counted`, for either value of `counted`, run under a call relation `R` of
   closed calls of the module over `primitives` (the primitive calls, or the closed calls of the
@@ -202,7 +200,7 @@ theorem entryCountedCallRun_zero
 
 /-- A `CountedBodyReady` body without shapes at the zero floor is certified by
 `CalleeBodyReadyAt … true`: a `CalleeBodyReady` body by `CalleeBodyReady.counted`, an increment
-`inc x n c false` with `n ≤ 0x10000` by `CalleeBodyReadyAt.inc`, the persistent increments and
+`inc x n c false` with `n ≤ 0x10000` by `CalleeBodyReadyWith.inc`, the persistent increments and
 decrements by the constructors of the same name, and no single decrement is at the zero floor
 (`0 < floor x` fails). -/
 theorem calleeBodyReadyAt
@@ -236,27 +234,6 @@ theorem calleeBodyReadyAt
       exact .persistentDec decrementRefinement (nextReady unshaped zero)
 
 end CountedBodyReady
-
-/-- A `CountedClightCallRun` from `headroom` to `finalHeadroom` is an `EntryCountedCallRun` at
-`headroom`: it drops the counts after the return (`CountsReady finalHeadroom`). -/
-theorem CountedClightCallRun.entryCountedCallRun
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
-    {resultTyped : Runtime.Value → Prop} {headroom finalHeadroom : Nat}
-    {arguments : List Runtime.Value} {state finalState : Runtime.State} {result : Runtime.Value}
-    (run :
-      CountedClightCallRun program runtime projectionIds function resultTyped headroom
-        finalHeadroom arguments state finalState result) :
-    EntryCountedCallRun program runtime projectionIds function resultTyped headroom arguments
-      state finalState result := by
-  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-    temporary relation counts valid related casted
-  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extended, preserved,
-      finalRelation, _, value, typed⟩ :=
-    run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-      temporary relation counts valid related casted
-  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extended, preserved,
-    finalRelation, value, typed⟩
 
 /--
 An `EntryCountedCallRun` of a Clight function with one C parameter per parameter of `parameters`
@@ -297,7 +274,9 @@ primitives `primitives`, and let `R` be a call relation contained in the closed 
 the closed calls themselves) whose typed calls are counted runs over `functions` at headroom 0
 (`CountedCallsRefine … 0 R`), also from the arguments that the C functions take when the callee's
 name is the name of a declaration of `P` and another declaration of `P` has a different name
-(`entries`, which a module of one declaration satisfies at once). Then
+(`entries`, which a module of one declaration satisfies at once), and at `counted = true` let the
+calls under `R` keep counted objects counted (`keeps`) and the body pass the setter check
+(`guarded`), both by default at `counted = false`. Then
 every terminating run of `callee.code` in the model of `primitives` with the calls `R`, entered
 with arguments of the parameter types bound in the frame
 `Source.Model.enter state`, to `result` in `bodyState`, is a `CountedClightCallRun` of
@@ -344,7 +323,11 @@ theorem CalleeBodyReadyAt.countedClightCallRun_zero
         arguments (Source.Model.enter state) = some entryState)
     (execution :
       Exec (Runtime.model { primitives with call := R }) .empty entryState callee.code
-        (.returned result bodyState)) :
+        (.returned result bodyState))
+    (keeps : counted = true → ({ primitives with call := R } : Runtime.Primitives).KeepsCounted :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true)
+    (guarded : counted = true → Runtime.setsGuarded true [] [] callee.code = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true) :
     CountedClightCallRun program runtime projectionIds callee.lowered.function
       (GeneratedValueType · callee.declaration.type) 0 0
       (nonvoidEntries callee.declaration.params.toList arguments) state
@@ -357,7 +340,8 @@ theorem CalleeBodyReadyAt.countedClightCallRun_zero
     (primitives := { primitives with call := R }) (fact := fun _ => True)
     (fun _ _ _ _ _ =>
       CalleeBodyReadyWith.countedReturnRecursive checkedProgramInput baseContext_eq closed refined
-        entries (by decide) (Nat.le_refl 0) (fun _ => rfl) ready callee.returnTypesReady
+        entries (by decide) (Nat.le_refl 0) (fun _ => rfl) ready (calls := true) keeps guarded
+        callee.returnTypesReady
         (statics := ⟨[], fun _ => .tagged 0⟩) (value := fun _ => .tagged 0)
         (fun _ member => nomatch member) (fun member => nomatch member)
         (fun _ member => nomatch member) (fun _ member => nomatch member)

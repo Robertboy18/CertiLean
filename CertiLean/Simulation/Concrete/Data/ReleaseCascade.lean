@@ -34,7 +34,8 @@ such a cell stays related:
   reaches a state related to its final memory with `CountsReady` restored. The loop frees
   constructors (`ConstructorRelease`) and, on a heap of `ReleaseReadyExcept cells state worklist
   true` whose closures are related to their blocks (`EmbeddedClosureHeapRelation`), closures
-  (`ClosureRelease`).
+  (`ClosureRelease`), and, on a heap of `ReleaseReadyExcept cells state worklist closures true`
+  whose big numbers have the headers of big numbers (`MpzHeaders`), big numbers (`MpzRelease`).
 * `GeneratedFunctionStateRelation.exists_coldRelease`: for an object of single-threaded count 1
   the cold release of `lean_dec_ref_cold` exists and its final memory is related to the final
   state of every source release `SynchronousRelease [.heap address]` of the object: the
@@ -123,29 +124,85 @@ def _root_.CertiLean.Runtime.Payload.childBase : CertiLean.Runtime.Payload → N
   | _ => 0
 
 /--
-The child `index` of an object that the cascade frees (`Payload.Cascades`: a constructor, or a
-closure) is the 8-byte word at byte `8 + 8 * (childBase + index)` of its block, related to the
-source child. When closures are freed too (`closures = true`) the closure blocks are related to
-the source closures (`EmbeddedClosureHeapRelation`, for some code map). This holds for every such
-object of every source state related to a memory.
+`MpzHeaders allocation source memory`: the block of every big number of the heap of `source` whose
+address is below `allocation.sourceNext` has the header of a big number (`MpzHeader`), which
+`lean_del_core` reads when it frees the block (`RefCountRuntimeLayer.MpzRelease`). The state
+relation puts every heap address below it (`AllocationStateRelation.heapAddressBelow`).
+-/
+def MpzHeaders (allocation : BlockAllocation) (source : CertiLean.Runtime.State)
+    (memory : Memory.State) : Prop :=
+  ∀ address object value, source.heap address = some object → object.payload = .mpz value →
+    address < allocation.sourceNext → MpzHeader memory (allocation.embedding address)
+
+namespace MpzHeaders
+
+/-- The headers are an entry premise kept by the pair of a non-final source decrement of a heap
+object and its target count write `DecrementMemory`: the write stores the count word of the
+decremented block (`MpzHeader.iff_of_storeCount`), and every other object's block differs from
+the written one. -/
+theorem keepsDecrement : KeepsDecrement MpzHeaders := by
+  intro _ _ allocation _ _ _ _ address _ _ relation step effect headers
+  cases step with
+  | heap lookup _ =>
+      obtain ⟨_, _, _, _, stored⟩ := effect
+      intro candidate candidateObject value candidateLookup payload below
+      by_cases same : candidate = address
+      · subst candidate
+        simp only [CertiLean.Runtime.State.replaceObject, CertiLean.Runtime.Heap.insert,
+          ↓reduceIte, Option.some.injEq] at candidateLookup
+        subst candidateLookup
+        exact (MpzHeader.iff_of_storeCount stored).mpr (headers _ _ value lookup payload below)
+      · simp only [CertiLean.Runtime.State.replaceObject, CertiLean.Runtime.Heap.insert,
+          same, ↓reduceIte] at candidateLookup
+        exact (MpzHeader.iff_of_agreesAt (Memory.State.store_agreesAt_of_ne
+          (fun equal => same (allocation.embedding.injective_below
+            (relation.heapAddressBelow candidateLookup) (relation.heapAddressBelow lookup) equal))
+          stored)).mpr (headers _ _ value candidateLookup payload below)
+
+/-- The headers are an entry premise kept by the pair of the source erasure of a heap object and
+the free of a range of its block: every remaining object's block differs from the freed one. -/
+theorem keepsRelease : KeepsRelease MpzHeaders := by
+  intro _ _ allocation source _ _ address _ _ _ relation lookup freedEquation headers
+  intro candidate candidateObject value candidateLookup payload below
+  have same : candidate ≠ address := by
+    intro equal
+    subst equal
+    simp [CertiLean.Runtime.State.eraseObject, CertiLean.Runtime.Heap.erase]
+      at candidateLookup
+  have sourceLookup : source.heap candidate = some candidateObject := by
+    simpa [CertiLean.Runtime.State.eraseObject, CertiLean.Runtime.Heap.erase, same]
+      using candidateLookup
+  exact (MpzHeader.iff_of_agreesAt (Memory.State.free_agreesAt_of_ne
+    (fun equal => same (allocation.embedding.injective_below
+      (relation.heapAddressBelow sourceLookup) (relation.heapAddressBelow lookup) equal))
+    freedEquation)).mpr (headers _ _ value sourceLookup payload below)
+
+end MpzHeaders
+
+/--
+The child `index` of an object that the cascade frees (`Payload.Cascades`: a constructor or a
+closure; a big number has no child) is the 8-byte word at byte `8 + 8 * (childBase + index)` of its
+block, related to the source child. When closures are freed too (`closures = true`) the closure
+blocks are related to the source closures (`EmbeddedClosureHeapRelation`, for some code map). This
+holds for every such object of every source state related to a memory.
 -/
 theorem AllocationStateRelation.childLoad
     {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
     {allocation : BlockAllocation} {source : CertiLean.Runtime.State} {memory : Memory.State}
-    {closures : Bool} {address : SourceAddress}
+    {closures bigs : Bool} {address : SourceAddress}
     {object : CertiLean.Runtime.HeapObject} {children : List SourceValue} {index : Nat}
     {value : SourceValue}
     (relation : AllocationStateRelation ids reserved allocation source memory)
     (closureHeap : closures = true →
       ∃ code, EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
     (lookup : source.heap address = some object)
-    (cascades : object.payload.Cascades closures)
+    (cascades : object.payload.Cascades closures bigs)
     (released : object.payload.synchronousChildren? = some children)
     (child : children[index]? = some value) :
     ∃ targetValue, ValueRelation allocation.embedding.toBlock value targetValue ∧
       memory.load .int64 (allocation.embedding address)
         (Int.ofNat (8 + 8 * (object.payload.childBase + index))) = some targetValue := by
-  rcases cascades with ⟨_, _, _, payload⟩ | ⟨freed, _, _, _, payload, _⟩
+  rcases cascades with ⟨_, _, _, payload⟩ | ⟨freed, _, _, _, payload, _⟩ | ⟨_, _, payload⟩
   · have base : object.payload.childBase = 0 := by
       rw [payload]
       try rfl
@@ -161,27 +218,31 @@ theorem AllocationStateRelation.childLoad
     obtain ⟨targetValue, related, load⟩ :=
       (closureHeap address object _ _ _ lookup payload).fixedArgumentLoad child
     exact ⟨targetValue, related.representation, load⟩
+  · rw [payload] at released
+    simp only [CertiLean.Runtime.Payload.synchronousChildren?, Option.some.injEq] at released
+    subst released
+    simp at child
 
 namespace GeneratedFunctionStateRelation
 
 /--
 The `dec` pass of `lean_del_core` over the children of the object at `address` that the cascade
-frees (`Payload.Cascades closures`: the object fields of a constructor or, when `closures` holds,
-the fixed arguments of a closure), from child `index` on (`rest`), with the worklist of the blocks
-of `pending`. The object stays in `source`; the source release runs on `source` with the object
-erased, where every pending object has single-threaded count 1 and the worklist `rest ++ pending` is
-`ReleaseReadyExcept cells`. When `closures` holds, the closure blocks of `memory` are related to the
-source closures (`EmbeddedClosureHeapRelation`). Then the C runs `FieldDrops` from word `childBase +
-index` from `memory` with the worklist of `pending` to some `dropped` with the worklist of some
-`laterPending`, related to a state `later` that still holds the object, with `CountsReady`, the same
-locals and the same number of objects; the invariant holds of `laterPending` at `later` with the
-object erased, and every source release in any order of `laterPending` from there is one of `rest ++
-pending` from the start. The same pass runs from every memory `inner` that preserves the blocks of
-`memory`, to a memory that preserves the blocks of `dropped`, has the frontier of `inner` and agrees
-with `inner` on every block that is not valid in `memory`. The pass keeps every `KeepsDecrement`
-premise of the allocation, agrees with `memory` on every local block and preserves every reserved
-family that holds the block of no live object of `source`; such a family holds the block of no live
-object of `later` either.
+frees (`Payload.Cascades closures bigs`: the object fields of a constructor or, when `closures`
+holds, the fixed arguments of a closure; a big number has none), from child `index` on (`rest`),
+with the worklist of the blocks of `pending`. The object stays in `source`; the source release runs
+on `source` with the object erased, where every pending object has single-threaded count 1 and the
+worklist `rest ++ pending` is `ReleaseReadyExcept cells`. When `closures` holds, the closure blocks
+of `memory` are related to the source closures (`EmbeddedClosureHeapRelation`). Then the C runs
+`FieldDrops` from word `childBase + index` from `memory` with the worklist of `pending` to some
+`dropped` with the worklist of some `laterPending`, related to a state `later` that still holds the
+object, with `CountsReady`, the same locals and the same number of objects; the invariant holds of
+`laterPending` at `later` with the object erased, and every source release in any order of
+`laterPending` from there is one of `rest ++ pending` from the start. The same pass runs from every
+memory `inner` that preserves the blocks of `memory`, to a memory that preserves the blocks of
+`dropped`, has the frontier of `inner` and agrees with `inner` on every block that is not valid in
+`memory`. The pass keeps every `KeepsDecrement` premise of the allocation, agrees with `memory` on
+every local block and preserves every reserved family that holds the block of no live object of
+`source`; such a family holds the block of no live object of `later` either.
 -/
 theorem exists_cascadeDrops
     {ids : ProjectionHeaderClight.Identifiers}
@@ -189,12 +250,12 @@ theorem exists_cascadeDrops
     {locals : ClightSemantics.LocalEnvironmentData Block}
     {allocation : BlockAllocation}
     {headroom : Nat}
-    {closures : Bool}
+    {closures bigs : Bool}
     {address : SourceAddress}
     {object : CertiLean.Runtime.HeapObject}
     {children : List SourceValue}
     {cells : List SourceAddress}
-    (cascades : object.payload.Cascades closures)
+    (cascades : object.payload.Cascades closures bigs)
     (released : object.payload.synchronousChildren? = some children) :
     ∀ (rest : List SourceValue) {index : Nat} {source : CertiLean.Runtime.State}
       {memory : Memory.State} {pending : List SourceAddress},
@@ -204,7 +265,8 @@ theorem exists_cascadeDrops
         EmbeddedClosureHeapRelation allocation.embedding code source.heap memory) →
       CountsReady headroom allocation source memory →
       source.heap address = some object →
-      ReleaseReadyExcept cells (source.eraseObject address) (rest ++ pending.map .heap) closures →
+      ReleaseReadyExcept cells (source.eraseObject address) (rest ++ pending.map .heap) closures
+        bigs →
       (∀ pendingAddress ∈ pending, ∃ pendingObject,
         (source.eraseObject address).heap pendingAddress = some pendingObject ∧
           pendingObject.header.references = .singleThreaded 1) →
@@ -224,7 +286,8 @@ theorem exists_cascadeDrops
             allocation.AvoidsLive later reserved) ∧
           (∀ fvarId, later.read fvarId = source.read fvarId) ∧
           (later.eraseObject address).liveCount = (source.eraseObject address).liveCount ∧
-          ReleaseReadyExcept cells (later.eraseObject address) (laterPending.map .heap) closures ∧
+          ReleaseReadyExcept cells (later.eraseObject address) (laterPending.map .heap) closures
+            bigs ∧
           (∀ pendingAddress ∈ laterPending, ∃ pendingObject,
             (later.eraseObject address).heap pendingAddress = some pendingObject ∧
               pendingObject.header.references = .singleThreaded 1) ∧
@@ -264,13 +327,16 @@ theorem exists_cascadeDrops
       have isObject : value.IsObject := by
         have valid := relation.runtime.sourceWellFormed.validObjects address object lookup
         have member := List.mem_of_getElem? field
-        rcases cascades with ⟨_, _, _, payload⟩ | ⟨_, _, _, _, payload, _⟩ <;>
+        rcases cascades with ⟨_, _, _, payload⟩ | ⟨_, _, _, _, payload, _⟩ | ⟨_, _, payload⟩ <;>
           rw [payload] at released <;>
           simp only [CertiLean.Runtime.Payload.synchronousChildren?, Option.some.injEq]
             at released <;>
-          rw [CertiLean.Runtime.HeapObject.Valid, payload] at valid <;>
-          rw [← released] at member <;>
+          rw [← released] at member
+        · rw [CertiLean.Runtime.HeapObject.Valid, payload] at valid
           exact valid.2.2.2.2.2 value member
+        · rw [CertiLean.Runtime.HeapObject.Valid, payload] at valid
+          exact valid.2.2.2.2.2 value member
+        · exact absurd member List.not_mem_nil
       match value, isObject with
       | .tagged fieldPayload, _ =>
           cases related
@@ -395,7 +461,8 @@ theorem exists_cascadeDrops
                     some (.singleThreaded (smaller + 1)) := by
                 rw [fieldSingle]
                 rfl
-              obtain ⟨stored, store⟩ := DecRef.store_some (.int (rc - 1).toUInt32) writable
+              obtain ⟨stored, store⟩ := DecRef.store_some (.int (rc - 1).toUInt32)
+                (writable (by rw [fieldSingle]; nofun))
               have step :=
                 CertiLean.Runtime.DecrementNonfinal.heap (check := false)
                   (knownObjects := none) fieldLookup decrement
@@ -481,12 +548,14 @@ theorem exists_cascadeDrops
 /--
 The deletion loop of `lean_dec_ref_cold` on the worklist of the blocks of `pending`, each a source
 object of single-threaded count 1, from a memory related to `source` with `CountsReady headroom`, on
-a heap where the worklist is `ReleaseReadyExcept cells state worklist closures` (every object that
-it reaches is no cell, and is uncounted or a single-threaded constructor, or a closure when
-`closures = true`, whose count covers the names outside the cells) and, when `closures = true`,
-every closure of the heap is related to its block (`EmbeddedClosureHeapRelation`, for some code
-map). Then a run of `Cascade` from `memory` exists (`Cascade.next` on a constructor,
-`Cascade.closure` on a closure), and a source release of `pending` in any order
+a heap where the worklist is `ReleaseReadyExcept cells state worklist closures bigs` (every object
+that it reaches is no cell, and is uncounted or a single-threaded constructor, or a closure when
+`closures = true`, or a big number when `bigs = true`, whose count covers the names outside the
+cells), when `closures = true`, every closure of the heap is related to its block
+(`EmbeddedClosureHeapRelation`, for some code map), and, when `bigs = true`, the block of every big
+number of the heap below `allocation.sourceNext` has the header of a big number (`MpzHeaders`).
+Then a run of `Cascade` from `memory` exists (`Cascade.next` on a constructor, `Cascade.closure` on
+a closure, `Cascade.mpz` on a big number), and a source release of `pending` in any order
 (`SynchronousReleaseAny`) reaches a state `later` with the same locals, related to the final memory
 with `CountsReady headroom`. A field that reaches count 1 is pushed on the worklist by the C and
 stays on the source worklist until the C frees it (`exists_cascadeDrops`). The induction is on
@@ -503,7 +572,7 @@ theorem exists_cascade
     {locals : ClightSemantics.LocalEnvironmentData Block}
     {allocation : BlockAllocation}
     {headroom : Nat}
-    {closures : Bool}
+    {closures bigs : Bool}
     {cells : List SourceAddress} :
     ∀ (bound : Nat) {source : CertiLean.Runtime.State} {memory : Memory.State}
       {pending : List SourceAddress},
@@ -511,8 +580,9 @@ theorem exists_cascade
       GeneratedFunctionStateRelation ids composites locals allocation source memory →
       (closures = true → ∃ code,
         EmbeddedClosureHeapRelation allocation.embedding code source.heap memory) →
+      (bigs = true → MpzHeaders allocation source memory) →
       CountsReady headroom allocation source memory →
-      ReleaseReadyExcept cells source (pending.map .heap) closures →
+      ReleaseReadyExcept cells source (pending.map .heap) closures bigs →
       (∀ pendingAddress ∈ pending, ∃ pendingObject,
         source.heap pendingAddress = some pendingObject ∧
           pendingObject.header.references = .singleThreaded 1) →
@@ -533,27 +603,29 @@ theorem exists_cascade
                 finalMemory.PreservesExistingBlocks innerFinal ∧
                 innerFinal.nextBlock = inner.nextBlock ∧
                 ∀ block, ¬ memory.validBlock block → inner.AgreesAt innerFinal block
-  | _, source, memory, [], _, relation, _, counts, _, _ =>
+  | _, source, memory, [], _, relation, _, _, counts, _, _ =>
       ⟨source, memory, .done, .refl _ _, relation, counts, fun _ _ _ holds => holds,
         fun _ _ => Memory.State.AgreesAt.refl _ _,
         fun reserved _ => Memory.State.PreservesReservedBlocks.refl reserved memory,
         fun _ => rfl, fun inner preservation =>
         ⟨inner, .done, preservation, rfl, fun _ _ => Memory.State.AgreesAt.refl _ _⟩⟩
-  | bound, source, memory, address :: pending, live, relation, closureHeap, counts, ready,
-      single => by
+  | bound, source, memory, address :: pending, live, relation, closureHeap, headers, counts,
+      ready, single => by
       obtain ⟨object, lookup, objectSingle⟩ := single address (List.mem_cons_self ..)
       obtain ⟨_, found, foundLookup, counted⟩ := ready address (.root (List.mem_cons_self ..))
       obtain rfl : object = found := Option.some.inj (lookup.symm.trans foundLookup)
-      have cascades : object.payload.Cascades closures := by
+      have cascades : object.payload.Cascades closures bigs := by
         rcases counted with uncounted | ⟨_, _, cascades, _⟩
         · rw [objectSingle] at uncounted
           cases uncounted
         · exact cascades
       obtain ⟨children, released⟩ :
           ∃ children, object.payload.synchronousChildren? = some children := by
-        rcases cascades with ⟨objectFields, _, _, payload⟩ | ⟨_, _, _, fixedArgs, payload, _⟩
+        rcases cascades with ⟨objectFields, _, _, payload⟩ | ⟨_, _, _, fixedArgs, payload, _⟩ |
+          ⟨_, _, payload⟩
         · exact ⟨objectFields, by rw [payload]; try rfl⟩
         · exact ⟨fixedArgs, by rw [payload]; try rfl⟩
+        · exact ⟨[], by rw [payload]; try rfl⟩
       have bounded := relation.runtime.sourceWellFormed.heapBelowNext
       have final : object.header.references.Final := by
         rw [objectSingle]
@@ -594,7 +666,8 @@ theorem exists_cascade
         rw [← toStart.dereferenceLocation valid]
         exact dereference
       -- The free of the block and the release rule of its kind: `ConstructorRelease` for a
-      -- constructor, `ClosureRelease` for a closure, from every memory that preserves `memory`.
+      -- constructor, `ClosureRelease` for a closure, `MpzRelease` for a big number, from every
+      -- memory that preserves `memory`.
       obtain ⟨freed, mallocFreed, headRelease⟩ :
           ∃ freed, dropped.mallocFree (allocation.embedding address) = some freed ∧
             ∀ {start droppedStart freedStart finalStart : Memory.State},
@@ -611,7 +684,7 @@ theorem exists_cascade
                   finalStart := by
         have validObject := relation.runtime.sourceWellFormed.validObjects address object lookup
         rcases cascades with ⟨objectFields, usizeFields, scalarBytes, payload⟩ |
-          ⟨freedClosures, function, arity, fixedArgs, payload, fit⟩
+          ⟨freedClosures, function, arity, fixedArgs, payload, fit⟩ | ⟨freedBigs, value, payload⟩
         · rw [payload] at released
           simp only [CertiLean.Runtime.Payload.synchronousChildren?, Option.some.injEq]
             at released
@@ -680,6 +753,22 @@ theorem exists_cascade
                   ((toStart.load valid _ _).symm.trans (block.fixedRead fit))
                   (Nat.lt_of_lt_of_le fit (by decide)) startDrops startFree)
                 rest⟩
+        · rw [payload] at released
+          simp only [CertiLean.Runtime.Payload.synchronousChildren?, Option.some.injEq]
+            at released
+          subst released
+          have below := relation.runtime.heapAddressBelow lookup
+          have header := headers freedBigs address object value lookup payload below
+          obtain ⟨freed, _, mpzRelease, _⟩ :=
+            (dropKeeps _ MpzHeaders.keepsDecrement (headers freedBigs) address object value
+              keptLookup payload below).mpzRelease
+          refine ⟨freed, ?_, fun toStart startDrops startFree rest => ?_⟩
+          · cases mpzRelease with
+            | intro _ freeing => exact freeing
+          · generalize pending.map allocation.embedding = todo at startDrops ⊢
+            generalize laterPending.map allocation.embedding = laterTodo at startDrops rest
+            cases startDrops
+            exact .mpz (.intro (read toStart header.tagRead) startFree) rest
       obtain ⟨_, _, freedEquation⟩ := Memory.State.mallocFree_eq_some mallocFreed
       have erasedLive :=
         CertiLean.Runtime.State.liveCount_eraseObject lookup (bounded _ _ lookup)
@@ -693,6 +782,8 @@ theorem exists_cascade
                 EmbeddedClosureHeapRelation.keepsRelease code droppedRelation.runtime keptLookup
                   freedEquation
                   (dropKeeps _ (EmbeddedClosureHeapRelation.keepsDecrement code) holds))
+              (fun freedBigs => MpzHeaders.keepsRelease droppedRelation.runtime keptLookup
+                freedEquation (dropKeeps _ MpzHeaders.keepsDecrement (headers freedBigs)))
               (droppedCounts.release droppedRelation.runtime keptLookup freedEquation)
               laterReady laterSingle
           refine ⟨finalState, finalMemory,
@@ -752,8 +843,9 @@ theorem exists_cascade
 /--
 The cold release of `lean_dec_ref_cold` on the block of a source object of single-threaded count 1,
 on a heap where the worklist of the object is `ReleaseReadyExcept cells source [.heap address]
-closures` and, when `closures = true`, every closure is related to its block (`closureHeap`), from a
-memory related to `source` with `CountsReady headroom`: it exists (`ColdRelease.released`, the
+closures bigs`, when `closures = true`, every closure is related to its block (`closureHeap`), and,
+when `bigs = true`, every big number has the header of a big number at its block (`headers`), from
+a memory related to `source` with `CountsReady headroom`: it exists (`ColdRelease.released`, the
 deletion loop of `exists_cascade`), and its final memory is related, with `CountsReady headroom`, to
 the final state of every depth-first source release of the object (`release`): a depth-first release
 is one in any order (`SynchronousRelease.synchronousReleaseAny`), and two releases in any order to
@@ -774,16 +866,17 @@ theorem exists_coldRelease
     {memory : Memory.State}
     {address : SourceAddress}
     {object : CertiLean.Runtime.HeapObject}
-    {closures : Bool}
+    {closures bigs : Bool}
     {cells : List SourceAddress}
     (relation : GeneratedFunctionStateRelation ids composites locals allocation source memory)
     (counts : CountsReady headroom allocation source memory)
     (lookup : source.heap address = some object)
     (single : object.header.references = .singleThreaded 1)
-    (ready : ReleaseReadyExcept cells source [.heap address] closures)
+    (ready : ReleaseReadyExcept cells source [.heap address] closures bigs)
     (release : CertiLean.Runtime.SynchronousRelease [.heap address] source [] later)
     (closureHeap : closures = true →
-      ∃ code, EmbeddedClosureHeapRelation allocation.embedding code source.heap memory) :
+      ∃ code, EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
+    (headers : bigs = true → MpzHeaders allocation source memory) :
     ∃ finalMemory,
       RefCountRuntimeLayer.ColdRelease memory (allocation.embedding address) finalMemory ∧
         GeneratedFunctionStateRelation ids composites locals allocation later finalMemory ∧
@@ -803,7 +896,7 @@ theorem exists_coldRelease
   obtain ⟨anyLater, finalMemory, cascade, run, finalRelation, finalCounts, keeps, agree, frame,
       reads, innerCascade⟩ :=
     exists_cascade (pending := [address]) source.liveCount (Nat.le_refl _) relation closureHeap
-      counts ready
+      headers counts ready
       (fun pendingAddress member => by
         rw [List.mem_singleton.mp member]
         exact ⟨object, lookup, single⟩)
@@ -851,10 +944,10 @@ theorem exists_decRefCascadeExecution (program : CheckedProgram)
     (includes : RefCountRuntimeLayer.Includes runtime)
     (pointerType :
       RuntimeHeaderClight.objectPointerType LP64ClightContext.context =
-        objectPointerType ids)
+        ids.projection.objectPointerType)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (getRcMember :
       (ids.getRc,
@@ -901,7 +994,7 @@ theorem exists_decRefCascadeExecution (program : CheckedProgram)
             GeneratedMain.Clight1Execution.RefCount.DecRefColdExecution
               (clightModel program runtime) (Laws.Clight1FunctionEntry program runtime) ids
               (ToClight.externalFunction LP64ClightContext.context "lean_dec_ref_cold"
-                (ToClight.externalSignature [objectPointerType ids] .void
+                (ToClight.externalSignature [ids.projection.objectPointerType] .void
                   Clight.defaultCallingConvention))
               (.pointer (allocation.embedding address) Offset.zero) (.int (1 : Int32).toUInt32)
               (Scalar.valueOfBool false) (.int (1 : Int32).toUInt32)
@@ -910,7 +1003,7 @@ theorem exists_decRefCascadeExecution (program : CheckedProgram)
         cascadeMemory.PreservesExistingBlocks finalMemory := by
   obtain ⟨cascadeMemory, _, cascadeRelation, cascadeCounts, keeps, agree, frame, reads, cold⟩ :=
     GeneratedFunctionStateRelation.exists_coldRelease relation counts lookup single
-      (ReleaseReadyExcept.nil_iff.mpr ready) release closureHeap
+      (ReleaseReadyExcept.nil_iff.mpr ready) release closureHeap nofun
   obtain ⟨⟨rc, count, encodes⟩, _, _⟩ := counts _ _ lookup
   rw [single] at encodes
   have one : rc = 1 := by

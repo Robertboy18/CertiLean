@@ -36,11 +36,23 @@ values of the owned locals and a frame.
   the objects outside a list `cells` (`State.heapRefsExcept`) are among the synchronous heap edges
   of those objects (`State.heapOwnedCountExcept`); `State.heapRefs_le_heapOwnedCount` is its
   instance at `cells := []`.
+* `State.forall_replaceObject`, `State.forall_eraseObject`, `State.forall_allocate`: replacing an
+  object, freeing one and allocating one keep every object of the heap satisfying a predicate
+  `kind`, when the new object satisfies `kind`, for every predicate `kind` of heap objects.
+* `SynchronousRelease.keeps`: every synchronous release keeps a property of the state that a
+  non-final count decrement of one object and the freeing of one object keep.
 * `State.CascadeHeap`: every object of the heap is uncounted or a single-threaded constructor, the
   objects whose release the release cascade of the target simulates. A nonpersistent `dec` with no
   known object count keeps it (`State.CascadeHeap.decrement`, through every synchronous release,
   `State.CascadeHeap.release`), and so does an `inc` below the saturation bound
   (`State.CascadeHeap.increment`).
+* `State.KindHeap kind`: every object of the heap is uncounted or single-threaded with a payload of
+  kind `kind`, for every predicate `kind` on payloads; `State.CascadeHeap` is it at constructor
+  payloads (`Payload.Constructor`, `State.CascadeHeap.kindHeap`, `State.KindHeap.cascadeHeap`).
+  Its keep lemmas are proved once, at every `kind`: a replacement by an object of that kind, a
+  freed object, every synchronous release, a nonpersistent `dec` with no known object count, an
+  `inc` below the saturation bound and a local write; a constructor allocation when `kind` holds
+  of every constructor payload. The `State.CascadeHeap` lemmas are their instances.
 * `Source.Ownership.Invariant.Entry.releasable_of_decrement`: a nonpersistent `dec` with no known
   object count of the first token of an `Entry` leaves a state that is `ReleasableExcept` with no
   reuse cells (every synchronous release keeps it, `ReleasableExcept.release`), whose objects have
@@ -175,6 +187,50 @@ theorem State.heapRefs_le_heapOwnedCount (state : State) (address : Address) :
     Heap.ownedCountUpToExcept_nil, State.heapOwnedCount] using
     state.heapRefsExcept_le_heapOwnedCountExcept [] address
 
+/-- Replacing an object by one that satisfies `kind` keeps every object of the heap satisfying
+`kind`, for every predicate `kind` of heap objects. -/
+theorem State.forall_replaceObject {kind : HeapObject → Prop} {state : State}
+    {address : Address} {replacement : HeapObject}
+    (all : ∀ address object, state.heap address = some object → kind object)
+    (replaced : kind replacement) :
+    ∀ candidate object, (state.replaceObject address replacement).heap candidate = some object →
+      kind object := by
+  intro candidate found lookup
+  by_cases same : candidate = address
+  · subst same
+    simp only [State.replaceObject, Heap.insert_self, Option.some.injEq] at lookup
+    subst lookup
+    exact replaced
+  · simp only [State.replaceObject, Heap.insert_other _ _ _ _ same] at lookup
+    exact all candidate found lookup
+
+/-- Freeing an object keeps every object of the heap satisfying `kind`, for every predicate
+`kind` of heap objects. -/
+theorem State.forall_eraseObject {kind : HeapObject → Prop} {state : State}
+    (all : ∀ address object, state.heap address = some object → kind object) (address : Address) :
+    ∀ candidate object, (state.eraseObject address).heap candidate = some object →
+      kind object := by
+  intro candidate found lookup
+  by_cases same : candidate = address
+  · subst same
+    simp [State.eraseObject, Heap.erase_self] at lookup
+  · simp only [State.eraseObject, Heap.erase_other _ _ _ same] at lookup
+    exact all candidate found lookup
+
+/-- Allocating an object that satisfies `kind` keeps every object of the heap satisfying `kind`,
+for every predicate `kind` of heap objects. -/
+theorem State.forall_allocate {kind : HeapObject → Prop} {state : State} {object : HeapObject}
+    (all : ∀ address object, state.heap address = some object → kind object)
+    (allocated : kind object) :
+    ∀ address found, (state.allocate object).1.heap address = some found → kind found := by
+  intro address found lookup
+  by_cases same : address = state.next
+  · subst same
+    simp only [State.allocate, Heap.insert_self, Option.some.injEq] at lookup
+    subst lookup
+    exact allocated
+  · exact all address found (by simpa [State.allocate, Heap.insert_other _ _ _ _ same] using lookup)
+
 /-- Every object of the heap is uncounted (persistent), or a single-threaded constructor: the
 objects whose release the release cascade of the target simulates (`ConstructorRelease`). -/
 def State.CascadeHeap (state : State) : Prop :=
@@ -184,6 +240,50 @@ def State.CascadeHeap (state : State) : Prop :=
         object.header.references = .singleThreaded references ∧
           object.payload = .constructor objectFields usizeFields scalarBytes
 
+/-- Every object of the heap is uncounted (persistent), or single-threaded with a payload of kind
+`kind`. `State.CascadeHeap` is the instance at constructor payloads (`Payload.Constructor`,
+`State.CascadeHeap.kindHeap` and `State.KindHeap.cascadeHeap`). -/
+def State.KindHeap (kind : Payload → Prop) (state : State) : Prop :=
+  ∀ address object, state.heap address = some object →
+    object.header.references = .uncounted ∨
+      ∃ references, object.header.references = .singleThreaded references ∧ kind object.payload
+
+/-- A constructor payload. -/
+def Payload.Constructor (payload : Payload) : Prop :=
+  ∃ objectFields usizeFields scalarBytes, payload = .constructor objectFields usizeFields scalarBytes
+
+/-- `State.CascadeHeap` gives `State.KindHeap` at constructor payloads. -/
+theorem State.CascadeHeap.kindHeap {state : State} (cascade : state.CascadeHeap) :
+    state.KindHeap Payload.Constructor := fun address object lookup =>
+  (cascade address object lookup).imp id
+    fun ⟨references, objectFields, usizeFields, scalarBytes, single, payload⟩ =>
+      ⟨references, single, objectFields, usizeFields, scalarBytes, payload⟩
+
+/-- `State.KindHeap` at constructor payloads gives `State.CascadeHeap`. -/
+theorem State.KindHeap.cascadeHeap {state : State} (heap : state.KindHeap Payload.Constructor) :
+    state.CascadeHeap := fun address object lookup =>
+  (heap address object lookup).imp id
+    fun ⟨references, single, objectFields, usizeFields, scalarBytes, payload⟩ =>
+      ⟨references, objectFields, usizeFields, scalarBytes, single, payload⟩
+
+/-- `State.KindHeap kind` gives `State.KindHeap kind'` at every `kind'` that every payload of
+kind `kind` has. -/
+theorem State.KindHeap.mono {kind kind' : Payload → Prop} {state : State}
+    (heap : state.KindHeap kind) (implies : ∀ payload, kind payload → kind' payload) :
+    state.KindHeap kind' := fun address object lookup =>
+  (heap address object lookup).imp id
+    fun ⟨references, single, payload⟩ => ⟨references, single, implies _ payload⟩
+
+/-- Replacing an object by one that is uncounted or single-threaded of kind `kind` keeps
+`State.KindHeap kind`. -/
+theorem State.KindHeap.replaceObject {kind : Payload → Prop} {state : State} {address : Address}
+    {replacement : HeapObject} (heap : state.KindHeap kind)
+    (fits : replacement.header.references = .uncounted ∨
+      ∃ references, replacement.header.references = .singleThreaded references ∧
+        kind replacement.payload) :
+    (state.replaceObject address replacement).KindHeap kind :=
+  State.forall_replaceObject heap fits
+
 /-- Replacing an object by one that is uncounted or a single-threaded constructor keeps
 `State.CascadeHeap`. -/
 theorem State.CascadeHeap.replaceObject {state : State} {address : Address}
@@ -192,59 +292,96 @@ theorem State.CascadeHeap.replaceObject {state : State} {address : Address}
       ∃ references objectFields usizeFields scalarBytes,
         replacement.header.references = .singleThreaded references ∧
           replacement.payload = .constructor objectFields usizeFields scalarBytes) :
-    (state.replaceObject address replacement).CascadeHeap := by
-  intro candidate found lookup
-  by_cases same : candidate = address
-  · subst same
-    simp only [State.replaceObject, Heap.insert_self, Option.some.injEq] at lookup
-    subst lookup
-    exact kind
-  · simp only [State.replaceObject, Heap.insert_other _ _ _ _ same] at lookup
-    exact cascade candidate found lookup
+    (state.replaceObject address replacement).CascadeHeap :=
+  State.forall_replaceObject cascade kind
+
+/-- Freeing an object keeps `State.KindHeap kind`. -/
+theorem State.KindHeap.eraseObject {kind : Payload → Prop} {state : State}
+    (heap : state.KindHeap kind) (address : Address) : (state.eraseObject address).KindHeap kind :=
+  State.forall_eraseObject heap address
 
 /-- Freeing an object keeps `State.CascadeHeap`. -/
 theorem State.CascadeHeap.eraseObject {state : State} (cascade : state.CascadeHeap)
-    (address : Address) : (state.eraseObject address).CascadeHeap := by
-  intro candidate found lookup
-  by_cases same : candidate = address
-  · subst same
-    simp [State.eraseObject, Heap.erase_self] at lookup
-  · simp only [State.eraseObject, Heap.erase_other _ _ _ same] at lookup
-    exact cascade candidate found lookup
+    (address : Address) : (state.eraseObject address).CascadeHeap :=
+  State.forall_eraseObject cascade address
+
+/-- Every synchronous release keeps a property of the state that a non-final count decrement of one
+object and the freeing of one object keep. -/
+theorem SynchronousRelease.keeps {keep : State → Prop} {worklist worklist' : List Value}
+    {state state' : State} (hrelease : SynchronousRelease worklist state worklist' state')
+    (lower : ∀ {state : State} {address : Address} {object : HeapObject} {references : RefCount},
+      keep state → state.heap address = some object →
+        object.header.references.decrementNonfinal = some references →
+          keep (state.replaceObject address (object.withReferences references)))
+    (free : ∀ {state : State} (address : Address), keep state → keep (state.eraseObject address))
+    (holds : keep state) : keep state' := by
+  induction hrelease with
+  | refl => exact holds
+  | tail hstep _ ih =>
+      apply ih
+      cases hstep with
+      | tagged => exact holds
+      | uncounted => exact holds
+      | nonfinal hlookup hdecrement => exact lower holds hlookup hdecrement
+      | final => exact free _ holds
+
+/-- Every synchronous release keeps `State.KindHeap kind`, at every `kind`: it lowers
+single-threaded counts above `1`, keeping the payload, and frees objects. -/
+theorem State.KindHeap.release {kind : Payload → Prop} {worklist worklist' : List Value}
+    {state state' : State} (hrelease : SynchronousRelease worklist state worklist' state')
+    (heap : state.KindHeap kind) : state'.KindHeap kind := by
+  refine hrelease.keeps (keep := State.KindHeap kind)
+    (fun heap hlookup hdecrement => heap.replaceObject ?_) (fun _ heap => heap.eraseObject _) heap
+  rcases heap _ _ hlookup with uncounted | ⟨references, single, payload⟩
+  · rw [uncounted] at hdecrement
+    cases hdecrement
+    exact .inl rfl
+  · rw [single] at hdecrement
+    match references, hdecrement with
+    | current + 2, hdecrement => cases hdecrement; exact .inr ⟨current + 1, rfl, payload⟩
 
 /-- Every synchronous release keeps `State.CascadeHeap`: it lowers single-threaded counts above
 `1` and frees objects. -/
 theorem State.CascadeHeap.release {worklist worklist' : List Value} {state state' : State}
     (hrelease : SynchronousRelease worklist state worklist' state')
-    (cascade : state.CascadeHeap) : state'.CascadeHeap := by
-  induction hrelease with
-  | refl => exact cascade
-  | tail hstep _ ih =>
-      apply ih
-      cases hstep with
-      | tagged => exact cascade
-      | uncounted => exact cascade
-      | nonfinal hlookup hdecrement =>
-          refine cascade.replaceObject ?_
-          rcases cascade _ _ hlookup with uncounted | ⟨references, objectFields, usizeFields,
-            scalarBytes, single, payload⟩
-          · rw [uncounted] at hdecrement
-            cases hdecrement
-            exact .inl rfl
-          · rw [single] at hdecrement
-            match references, hdecrement with
-            | current + 2, hdecrement =>
-                cases hdecrement
-                exact .inr ⟨current + 1, objectFields, usizeFields, scalarBytes, rfl, payload⟩
-      | final => exact cascade.eraseObject _
+    (cascade : state.CascadeHeap) : state'.CascadeHeap :=
+  (cascade.kindHeap.release hrelease).cascadeHeap
+
+/-- A nonpersistent `dec` with no known object count keeps `State.KindHeap kind`, at every
+`kind`. -/
+theorem State.KindHeap.decrement {kind : Payload → Prop} {value : Value} {count : Nat}
+    {check : Bool} {state later : State} (heap : state.KindHeap kind)
+    (step : ReferenceDecrement value count check false none state later) : later.KindHeap kind := by
+  cases step with
+  | taggedChecked => exact heap
+  | genericHeap _ hrelease => exact heap.release hrelease
 
 /-- A nonpersistent `dec` with no known object count keeps `State.CascadeHeap`. -/
 theorem State.CascadeHeap.decrement {value : Value} {count : Nat} {check : Bool}
     {state later : State} (cascade : state.CascadeHeap)
-    (step : ReferenceDecrement value count check false none state later) : later.CascadeHeap := by
+    (step : ReferenceDecrement value count check false none state later) : later.CascadeHeap :=
+  (cascade.kindHeap.decrement step).cascadeHeap
+
+/-- A nonpersistent `inc` by `count` keeps `State.KindHeap kind`, at every `kind`, when the
+single-threaded count of the object stays below the saturation bound `2 ^ 31` (`room`): it keeps
+the payload. -/
+theorem State.KindHeap.increment {kind : Payload → Prop} {value : Value} {count : Nat}
+    {check : Bool} {state later : State} (heap : state.KindHeap kind)
+    (step : Increment value count check false state later)
+    (room : ∀ address object references, value = .heap address →
+      state.heap address = some object →
+        object.header.references = .singleThreaded references → references + count < 2 ^ 31) :
+    later.KindHeap kind := by
   cases step with
-  | taggedChecked => exact cascade
-  | genericHeap _ hrelease => exact cascade.release hrelease
+  | taggedChecked => exact heap
+  | heap hlookup =>
+      refine heap.replaceObject ?_
+      rcases heap _ _ hlookup with uncounted | ⟨references, single, payload⟩
+      · exact .inl (by simp [HeapObject.withReferences, uncounted, RefCount.increment])
+      · refine .inr ⟨references + count, ?_, payload⟩
+        show RefCount.increment _ count = _
+        rw [single]
+        simp only [RefCount.increment, room _ _ _ rfl hlookup single, ↓reduceIte]
 
 /-- A nonpersistent `inc` by `count` keeps `State.CascadeHeap` when the single-threaded count of
 the object stays below the saturation bound `2 ^ 31` (`room`). -/
@@ -254,18 +391,13 @@ theorem State.CascadeHeap.increment {value : Value} {count : Nat} {check : Bool}
     (room : ∀ address object references, value = .heap address →
       state.heap address = some object →
         object.header.references = .singleThreaded references → references + count < 2 ^ 31) :
-    later.CascadeHeap := by
-  cases step with
-  | taggedChecked => exact cascade
-  | heap hlookup =>
-      refine cascade.replaceObject ?_
-      rcases cascade _ _ hlookup with uncounted | ⟨references, objectFields, usizeFields,
-        scalarBytes, single, payload⟩
-      · exact .inl (by simp [HeapObject.withReferences, uncounted, RefCount.increment])
-      · refine .inr ⟨references + count, objectFields, usizeFields, scalarBytes, ?_, payload⟩
-        show RefCount.increment _ count = _
-        rw [single]
-        simp only [RefCount.increment, room _ _ _ rfl hlookup single, ↓reduceIte]
+    later.CascadeHeap :=
+  (cascade.kindHeap.increment step room).cascadeHeap
+
+/-- Writing a local keeps `State.KindHeap kind`. -/
+theorem State.KindHeap.write {kind : Payload → Prop} {state : State} (heap : state.KindHeap kind)
+    (fvarId : FVarId) (value : Value) : (state.write fvarId value).KindHeap kind :=
+  heap
 
 /-- Writing a local keeps `State.CascadeHeap`. -/
 theorem State.CascadeHeap.write {state : State} (cascade : state.CascadeHeap) (fvarId : FVarId)
@@ -282,20 +414,30 @@ theorem State.allocateConstructor_isSome (state : State) (info : Lean.Compiler.L
     rfl
   · simpa [State.allocateConstructor, State.allocate, Heap.insert_other _ _ _ _ same] using present
 
-/-- Allocating a constructor keeps `State.CascadeHeap`: the new object is a single-threaded
-constructor of count 1. -/
-theorem State.CascadeHeap.allocateConstructor {state : State} (cascade : state.CascadeHeap)
+/-- Allocating a constructor keeps `State.KindHeap kind` at every `kind` that holds of every
+constructor payload: the new object is a single-threaded constructor of count 1. -/
+theorem State.KindHeap.allocateConstructor {kind : Payload → Prop} {state : State}
+    (heap : state.KindHeap kind)
+    (constructor : ∀ objectFields usizeFields scalarBytes,
+      kind (.constructor objectFields usizeFields scalarBytes))
     (info : Lean.Compiler.LCNF.CtorInfo) (objectFields : List Value) :
-    (state.allocateConstructor info objectFields).1.CascadeHeap := by
+    (state.allocateConstructor info objectFields).1.KindHeap kind := by
   intro address object lookup
   by_cases same : address = state.next
   · subst same
     rw [State.allocateConstructor_lookup] at lookup
     cases lookup
-    exact .inr ⟨1, objectFields, _, _, rfl, rfl⟩
-  · exact cascade address object (by
+    exact .inr ⟨1, rfl, constructor _ _ _⟩
+  · exact heap address object (by
       simpa [State.allocateConstructor, State.allocate, Heap.insert_other _ _ _ _ same]
         using lookup)
+
+/-- Allocating a constructor keeps `State.CascadeHeap`: the new object is a single-threaded
+constructor of count 1. -/
+theorem State.CascadeHeap.allocateConstructor {state : State} (cascade : state.CascadeHeap)
+    (info : Lean.Compiler.LCNF.CtorInfo) (objectFields : List Value) :
+    (state.allocateConstructor info objectFields).1.CascadeHeap :=
+  (cascade.kindHeap.allocateConstructor (fun _ _ _ => ⟨_, _, _, rfl⟩) info objectFields).cascadeHeap
 
 end CertiLean.Runtime
 

@@ -22,7 +22,7 @@ At an entry whose parameters all have scalar types (`scalarParameters`) every ar
 (`ParametersTyped.scalar_of_scalarParameters`), so no argument is a heap address and
 `countedBigArguments` holds at every state. The initial world with no statics
 (`Closing.Input.emptyInitialWorld`) has an empty source heap: it is `CountsReady`
-(`GroundValueInitialWorld.countsReady_nil`), and the ghost of the world and its heap is tied to it,
+(`GroundValueInitialWorld.countsReady`), and the ghost of the world and its heap is tied to it,
 since the heap has no object (`GroundValueInitialWorld.heap_eq_none`). So such a claim holds from
 the initial memory and the empty source heap with no premise about the caller
 (`CountedDropsModuleCallRefinesAtPrims.initialRuns`, `CountedDropsModuleInitialRunsAtPrims`), at
@@ -150,7 +150,7 @@ and the empty heap of the world, whose arguments are scalars
 `countedBigArguments` at every name (`countedBigArguments_of_bigValues`); the world gives
 `AllocationStateRelation` at the projection identifiers
 (`GroundValueInitialWorld.allocationStateRelation_ids`) and the validity of the (no) pointer
-blocks; its empty source heap is `CountsReady` (`GroundValueInitialWorld.countsReady_nil`) and every
+blocks; its empty source heap is `CountsReady` (`GroundValueInitialWorld.countsReady`) and every
 ghost is tied to it (`GroundValueInitialWorld.heap_eq_none`), and the entry world extends itself.
 With `Closing.Input.emptyInitialWorld` the world exists for the program of every closing input. -/
 theorem CountedDropsModuleCallRefinesAtPrims.initialRuns
@@ -189,7 +189,7 @@ theorem CountedDropsModuleCallRefinesAtPrims.initialRuns
       arguments (GroundStatics.initialSourceOf allocation.sourceNext objects) entryState result
       bodyState typed big bound execution _ allocation memory argumentValues caller callerLocals
       callerTemps continuation temporary (world.allocationStateRelation_ids projectionIds)
-      ⟨world.countsReady_nil 0, BlockAllocation.Extends.refl allocation, tied⟩ world.2.1 related
+      ⟨world.countsReady 0, BlockAllocation.Extends.refl allocation, tied⟩ world.2.1 related
       casted
   exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final,
     valueRelated, resultTyped⟩

@@ -1,0 +1,86 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import CertiLean.Tactic.Certify.Certify
+
+/-!
+# Members with object `cases` on several parameters, at no once read
+
+A derived `DecidableEq` or `BEq` of an inductive type cases on both of its parameters. The contract
+module route certifies such a module by the counted shaped validator at the shape context of the
+signature of the module, which claims the constructor shape of the type for every parameter that a
+member cases on (`Module.ShapedMember.others`), at the empty table of once cells.
+
+- `eqDy` calls `instDecidableEqDy.decEq`, which cases on both values of `Dy`.
+- `eqPair` calls `instBEqPair.beq`, which cases on both values of `Pair` and calls the derived
+  `BEq` of the structure `Mono`.
+- `isUnitPair` is rejected. It passes a once read of a closed `Pair` to `instBEqPair.beq`, and the
+  shape context of `isUnitPair` claims no shape for that local, so the shape checker would reject
+  the call. The rejection names the call and the local.
+
+The claim is `EndToEnd.HeaderContractOnceShapedModuleCallRefines`, from
+`Closing.Input.CalleeEntryReady.contractOnceShapedModuleCallRefinesTied_linked`, for every value of
+the (empty) table of cells, on shaped arguments. The theorem and the certifier hold for every
+module of this shape; the functions here are examples.
+-/
+
+namespace CertiLeanTest.Certify.HeaderTwoShapedModule
+
+/-- Zero or a pair of integers, a type with a derived `DecidableEq`. -/
+inductive Dy where
+  | zero
+  | ofOdd (n : Int) (k : Int)
+  deriving DecidableEq
+
+/-- Equality of two values of `Dy`, decided. -/
+def eqDy (x y : Dy) : Bool := decide (x = y)
+
+/-- A monomial: a coefficient times a variable. -/
+structure Mono where
+  k : Int
+  v : Nat
+  deriving BEq
+
+/-- No monomial or one monomial, a type with a derived `BEq`. -/
+inductive Pair where
+  | none
+  | some (m : Mono)
+  deriving BEq
+
+/-- The derived `BEq` of `Pair`, called. -/
+def eqPair (x y : Pair) : Bool := x == y
+
+/-- Whether `x` is the monomial `-1 * x_0`: a read of a closed `Pair` passed to the derived `BEq`. -/
+def isUnitPair (x : Pair) : Bool := x == .some ⟨-1, 0⟩
+
+end CertiLeanTest.Certify.HeaderTwoShapedModule
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean CertiLeanTest.Certify.HeaderTwoShapedModule.eqDy
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean CertiLeanTest.Certify.HeaderTwoShapedModule.eqPair
+
+/-- error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.HeaderTwoShapedModule.isUnitPair (witness read (hole), without node checks): let _x.28 := CertiLeanTest.Certify.HeaderTwoShapedModule.instBEqPair.beq x.26 _uniq.27; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: the witness hole of the member CertiLeanTest.Certify.HeaderTwoShapedModule.instBEqPair.beq has holes under the contract profile with node checks: cases on x.9 : tobj; the body validator takes a `cases` only on a discriminant of the type `UInt8` (`checkCases`), and a `cases` on an object is a node of the validator of bodies with object `cases` (`BodyModule.validateShaped`), which the route does not run; with the shaped validator: the call of CertiLeanTest.Certify.HeaderTwoShapedModule.instBEqPair.beq in the body of CertiLeanTest.Certify.HeaderTwoShapedModule.isUnitPair passes the local _uniq.27 at a parameter whose shape the signature of the module claims, and the shape context of CertiLeanTest.Certify.HeaderTwoShapedModule.isUnitPair claims no shape for that local, so the shape checker (`checkModule`) rejects the call (`argumentsFit`) -/
+#guard_msgs in
+certilean CertiLeanTest.Certify.HeaderTwoShapedModule.isUnitPair
+
+-- The claim of `eqDy` over the module of `eqDy` and `instDecidableEqDy.decEq`, at the
+-- inline-closure header, on the shapes of the signature of the module, at no cells.
+example := (CertiLeanTest.Certify.HeaderTwoShapedModule.eqDy.certified.refines : ∀ value _typed,
+  CertiLean.EndToEnd.HeaderContractOnceShapedModuleCallRefines
+    CertiLeanTest.Certify.HeaderTwoShapedModule.eqDy.certified.program ⟨_, value⟩
+    (CertiLeanTest.Certify.HeaderTwoShapedModule.eqDy.certified.signature.locals _) _
+    CertiLeanTest.Certify.HeaderTwoShapedModule.eqDy.certified.function _ _)
+
+-- The claim of `eqPair` over the module of `eqPair`, `instBEqPair.beq` and `instBEqMono.beq`.
+example := (CertiLeanTest.Certify.HeaderTwoShapedModule.eqPair.certified.refines : ∀ value _typed,
+  CertiLean.EndToEnd.HeaderContractOnceShapedModuleCallRefines
+    CertiLeanTest.Certify.HeaderTwoShapedModule.eqPair.certified.program ⟨_, value⟩
+    (CertiLeanTest.Certify.HeaderTwoShapedModule.eqPair.certified.signature.locals _) _
+    CertiLeanTest.Certify.HeaderTwoShapedModule.eqPair.certified.function _ _)

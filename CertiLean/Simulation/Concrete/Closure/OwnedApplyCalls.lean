@@ -17,7 +17,12 @@ premises on the calls of `call`, for every call relation:
   application moves the fixed arguments of the erased closure into the worklist
   (`MatchedApplyClosure.keepsReady_exclusive`); a shared one increments them, which the closure
   reaches (`ArgumentsReady.increments`), runs the call with the closure in the frame, and releases
-  the closure (`MatchedApplyClosure.keepsReady_shared`).
+  the closure (`MatchedApplyClosure.keepsReady_shared`). Both hold beside further values that
+  meet a predicate `kept` that the increments keep (`CallsKeepReadyOn`,
+  `MatchedApplyClosure.keepsReadyOn`); at big numbers (`State.BigAt`, kept by the increments,
+  `Increments.keepsBigBelow`) this is `ApplicationsKeepReadyBig`
+  (`MatchedApplyClosure.keepsReadyBig`), which tagged-word calls meet
+  (`TaggedWordCalls.keepsReadyOn`).
 * `MatchedApplyClosure.keepsCounts`: calls that consume their arguments (`CallsKeepCounts`) meet
   `ApplicationsKeepCounts`: the increments of a shared application take at most the room that the
   call gives back (`Increments.keepsRoom`), and its release takes none
@@ -487,6 +492,13 @@ theorem Increments.heap_of_not_mem {values : List Value} {state final : State}
       exact Heap.insert_other _ _ _ _ fun same =>
         absent (by subst same; exact List.mem_cons_self ..)
 
+/-- The increments keep the heap below its frontier, the big numbers below it and the locals. -/
+theorem Increments.keepsBigBelow {values : List Value} {state final : State}
+    (steps : Increments values state final) : state.KeepsBigBelow final := by
+  induction steps with
+  | nil state => exact State.keepsBigBelow_refl state
+  | cons first _ ih => exact first.keepsBigBelow.trans ih
+
 end CertiLean.Runtime
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -501,10 +513,47 @@ def CallsTakeCounted (call : Lean.Name → List CertiLean.Runtime.Value →
     ∀ address object, CertiLean.Runtime.Value.heap address ∈ arguments →
       state.heap address = some object → object.header.references ≠ .stuck
 
+/-- A shared application of calls that keep worklists ready beside values `big` that meet `kept`
+and take no stopped count, where the increments keep `kept`, keeps its values ready beside them:
+the increments put the fixed arguments of the closure, which the worklist reaches through it, in
+front of the worklist, the call runs with the closure in its frame, and the release of the
+closure drops it from the frame. -/
+theorem MatchedApplyClosure.keepsReadyOn_shared
+    {kept : CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    (calls : CallsKeepReadyOn kept call) (counted : CallsTakeCounted call)
+    (increments : ∀ ⦃values state later⦄, CertiLean.Runtime.Increments values state later →
+      state.HeapBelowNext → ∀ value, kept state value → kept later value)
+    {closure : CertiLean.Runtime.Value} {values : List CertiLean.Runtime.Value}
+    {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
+    (applied : CertiLean.Runtime.sharedApplyClosure call closure values state finalState result)
+    (ready big frame : List CertiLean.Runtime.Value) (perm : values.Perm (ready ++ big))
+    (bigs : ∀ value ∈ big, kept state value)
+    (argumentsReady : CertiLean.Runtime.ArgumentsReady (closure :: ready ++ frame) state true) :
+    CertiLean.Runtime.ArgumentsReady (result :: frame) finalState true := by
+  obtain ⟨address, object, function, fixedArgs, incremented, returnState, rfl, lookup, _, payload,
+    _, _, steps, called, decrement⟩ := applied
+  obtain ⟨references, single⟩ := argumentsReady.2.2.1 address object lookup
+  have incrementedReady := CertiLean.Runtime.ArgumentsReady.increments steps argumentsReady
+    (fun _ member => .closureField (.root (by simp)) lookup single payload member)
+    fun target found member lookup' =>
+      counted called target found (List.mem_append_left _ member) lookup'
+  have arranged : CertiLean.Runtime.ArgumentsReady
+      (fixedArgs ++ ready ++ (.heap address :: frame)) incremented true := by
+    refine incrementedReady.perm ?_
+    rw [List.append_assoc]
+    exact List.Perm.append_left fixedArgs List.perm_middle.symm
+  have returned := calls called (fixedArgs ++ ready) big none (.heap address :: frame)
+    (by rw [List.append_assoc]; exact perm.append_left fixedArgs)
+    (fun value member => increments steps argumentsReady.2.1 value (bigs value member))
+    (fun _ none => nomatch none) arranged
+  cases decrement with
+  | genericHeap _ release =>
+    exact (returned.perm (List.Perm.swap _ _ _)).release (release.append (result :: frame))
+
 /-- A shared application of calls that keep worklists ready and take no stopped count keeps its
-values ready: the increments put the fixed arguments of the closure, which the worklist reaches
-through it, in front of the worklist, the call runs with the closure in its frame, and the
-release of the closure drops it from the frame. -/
+values ready (`keepsReadyOn_shared` with no further values). -/
 theorem MatchedApplyClosure.keepsReady_shared
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
@@ -514,36 +563,60 @@ theorem MatchedApplyClosure.keepsReady_shared
     (applied : CertiLean.Runtime.sharedApplyClosure call closure values state finalState result)
     (frame : List CertiLean.Runtime.Value)
     (ready : CertiLean.Runtime.ArgumentsReady (closure :: values ++ frame) state true) :
+    CertiLean.Runtime.ArgumentsReady (result :: frame) finalState true :=
+  keepsReadyOn_shared calls.on counted (fun _ _ _ _ _ _ none => none) applied values [] frame
+    (by rw [List.append_nil]) (fun _ member => nomatch member) ready
+
+/-- **The matched applications of calls that keep worklists ready beside values that meet `kept`
+keep owned locals ready beside them.** Every call relation whose calls keep worklists ready beside
+values that meet `kept` (`CallsKeepReadyOn`) and take no stopped count (`CallsTakeCounted`), where
+the increments keep `kept`, keeps the result ready at its matched applications, whose values are
+the worklist values `ready` and the values `big` that meet `kept`. -/
+theorem MatchedApplyClosure.keepsReadyOn
+    {kept : CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    (calls : CallsKeepReadyOn kept call) (counted : CallsTakeCounted call)
+    (increments : ∀ ⦃values state later⦄, CertiLean.Runtime.Increments values state later →
+      state.HeapBelowNext → ∀ value, kept state value → kept later value)
+    {closure : CertiLean.Runtime.Value} {values : List CertiLean.Runtime.Value}
+    {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
+    (applied : MatchedApplyClosure call closure values state finalState result)
+    (ready big frame : List CertiLean.Runtime.Value) (perm : values.Perm (ready ++ big))
+    (bigs : ∀ value ∈ big, kept state value)
+    (argumentsReady : CertiLean.Runtime.ArgumentsReady (closure :: ready ++ frame) state true) :
     CertiLean.Runtime.ArgumentsReady (result :: frame) finalState true := by
-  obtain ⟨address, object, function, fixedArgs, incremented, returnState, rfl, lookup, _, payload,
-    _, _, increments, called, decrement⟩ := applied
-  obtain ⟨references, single⟩ := ready.2.2.1 address object lookup
-  have incrementedReady := CertiLean.Runtime.ArgumentsReady.increments increments ready
-    (fun _ member => .closureField (.root (by simp)) lookup single payload member)
-    fun target found member lookup' =>
-      counted called target found (List.mem_append_left _ member) lookup'
-  have arranged : CertiLean.Runtime.ArgumentsReady
-      (fixedArgs ++ values ++ (.heap address :: frame)) incremented true := by
-    refine incrementedReady.perm ?_
-    rw [List.append_assoc]
-    exact List.Perm.append_left fixedArgs List.perm_middle.symm
-  have returned := calls called none (.heap address :: frame) (fun _ none => nomatch none) arranged
-  cases decrement with
-  | genericHeap _ release =>
-    exact (returned.perm (List.Perm.swap _ _ _)).release (release.append (result :: frame))
+  rcases applied with ⟨exclusive, inPlace⟩ | ⟨shared, _⟩
+  · exact keepsReadyOn_exclusive calls exclusive inPlace ready big frame perm bigs argumentsReady
+  · exact keepsReadyOn_shared calls counted increments shared ready big frame perm bigs
+      argumentsReady
 
 /-- **The matched applications of calls that keep worklists ready keep owned locals ready.**
 Every call relation whose calls keep worklists ready (`CallsKeepReady`) and take no stopped count
-(`CallsTakeCounted`) meets `ApplicationsKeepReady` at its matched applications. -/
+(`CallsTakeCounted`) meets `ApplicationsKeepReady` at its matched applications
+(`keepsReadyOn` with no further values). -/
 theorem MatchedApplyClosure.keepsReady
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (calls : CallsKeepReady call) (counted : CallsTakeCounted call) :
-    CertiLean.Runtime.ApplicationsKeepReady (MatchedApplyClosure call) := by
-  intro _ _ _ _ _ applied frame ready
-  rcases applied with ⟨exclusive, inPlace⟩ | ⟨shared, _⟩
-  · exact keepsReady_exclusive calls exclusive inPlace frame ready
-  · exact keepsReady_shared calls counted shared frame ready
+    CertiLean.Runtime.ApplicationsKeepReady (MatchedApplyClosure call) :=
+  fun _ values _ _ _ applied frame ready =>
+    keepsReadyOn calls.on counted (fun _ _ _ _ _ _ none => none) applied values [] frame
+      (by rw [List.append_nil]) (fun _ member => nomatch member) ready
+
+/-- **The matched applications of calls that keep worklists ready beside big numbers keep owned
+values ready beside big numbers** (`ApplicationsKeepReadyBig`): `keepsReadyOn` where `kept` says
+that a heap value is a big number (`State.BigAt`), which the increments keep
+(`Increments.keepsBigBelow`, `State.BigAt.kept`). -/
+theorem MatchedApplyClosure.keepsReadyBig
+    {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    (calls : CallsKeepReadyOn (fun state value => ∀ address, value = .heap address →
+      state.BigAt address) call) (counted : CallsTakeCounted call) :
+    CertiLean.Runtime.ApplicationsKeepReadyBig (MatchedApplyClosure call) :=
+  fun _ _ _ _ _ applied =>
+    keepsReadyOn calls counted (fun _ _ _ steps below _ big address named =>
+      (big address named).kept (steps.keepsBigBelow below).2.1) applied
 
 /-- `CallsKeepCounts call`: every call of `call` consumes its arguments. Every object of the
 heap after the call is an object of the heap before it whose room grows by at least the number of
@@ -666,6 +739,17 @@ theorem TaggedWordCalls.keepsReady
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (tagged : TaggedWordCalls call) : CallsKeepReady call :=
   tagged.releasing.keepsReady
+
+/-- Tagged-word calls keep worklists ready beside any further values: they keep the state and
+return a tagged word. -/
+theorem TaggedWordCalls.keepsReadyOn
+    {kept : CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    (tagged : TaggedWordCalls call) : CallsKeepReadyOn kept call := by
+  intro _ _ _ _ _ called ready _ _ _ _ _ _ argumentsReady
+  obtain ⟨rfl, -, word, rfl⟩ := tagged called
+  exact argumentsReady.tagged word
 
 /-- Tagged-word calls take no object, so no stopped count. -/
 theorem TaggedWordCalls.takesCounted

@@ -23,6 +23,9 @@ counts, Heap/CoveredRun.lean):
   `OwnedLocalsCovered`, `ChildrenPresent`, `State.CascadeHeap` and `CountsFit`.
 * `OwnedLocalsCovered.usizeSet`, `Source.Ownership.Invariant.ChildrenPresent.usizeSet`,
   `State.CascadeHeap.usizeSet` and `CountsFit.usizeSet`: the same for a machine-word store.
+* `State.KindHeap.scalarSet`, `State.KindHeap.usizeSet`: both stores keep `State.KindHeap kind` at
+  every `kind` that holds of every constructor payload; the `State.CascadeHeap` lemmas are their
+  instances.
 -/
 
 namespace CertiLean.Source.Ownership.Invariant
@@ -104,22 +107,33 @@ theorem OwnedLocalsCovered.scalarSet {frame : List Value} {owned : List FVarId}
         (HeapObject.withScalarBytes_header _ _ _)
         (HeapObject.withScalarBytes_synchronousChildren? _ _ _)
 
+/-- A scalar store keeps `State.KindHeap kind` at every `kind` that holds of every constructor
+payload: the cell keeps its header and stays a constructor. -/
+theorem State.KindHeap.scalarSet {kind : Payload → Prop} {state later : State}
+    {byteOrder : ByteOrder} {object value : Value} {wordIndex offset : Nat} {type : Expr}
+    (heap : state.KindHeap kind)
+    (constructor : ∀ objectFields usizeFields scalarBytes,
+      kind (.constructor objectFields usizeFields scalarBytes))
+    (step : ScalarSet byteOrder object wordIndex offset value type state later) :
+    later.KindHeap kind := by
+  cases step with
+  | constructor lookup payload _ _ _ _ =>
+      apply heap.replaceObject
+      rw [HeapObject.withScalarBytes_header]
+      rcases heap _ _ lookup with uncounted | ⟨references, single, _⟩
+      · exact .inl uncounted
+      · refine .inr ⟨references, single, ?_⟩
+        unfold HeapObject.withScalarBytes
+        rw [payload]
+        exact constructor _ _ _
+
 /-- A scalar store keeps `State.CascadeHeap`: the cell keeps its header and stays a
 constructor. -/
 theorem State.CascadeHeap.scalarSet {state later : State} {byteOrder : ByteOrder}
     {object value : Value} {wordIndex offset : Nat} {type : Expr} (cascade : state.CascadeHeap)
     (step : ScalarSet byteOrder object wordIndex offset value type state later) :
-    later.CascadeHeap := by
-  cases step with
-  | constructor lookup _ _ _ _ _ =>
-      apply cascade.replaceObject
-      rw [HeapObject.withScalarBytes_header]
-      rcases cascade _ _ lookup with uncounted | ⟨references, fields, usize, bytes, single, payload⟩
-      · exact .inl uncounted
-      · refine .inr ⟨references, fields, usize, ?_⟩
-        unfold HeapObject.withScalarBytes
-        rw [payload]
-        exact ⟨_, single, rfl⟩
+    later.CascadeHeap :=
+  (cascade.kindHeap.scalarSet (fun _ _ _ => ⟨_, _, _, rfl⟩) step).cascadeHeap
 
 /-- A machine-word store keeps `OwnedLocalsCovered`: it keeps the locals, and the cell it replaces
 keeps its header and its synchronous children (`Source.Ownership.Invariant.Entry.replaceObject`). -/
@@ -133,21 +147,30 @@ theorem OwnedLocalsCovered.usizeSet {frame : List Value} {owned : List FVarId}
         (HeapObject.withUSizeField_header _ _ _)
         (HeapObject.withUSizeField_synchronousChildren? _ _ _)
 
+/-- A machine-word store keeps `State.KindHeap kind` at every `kind` that holds of every
+constructor payload: the cell keeps its header and stays a constructor. -/
+theorem State.KindHeap.usizeSet {kind : Payload → Prop} {state later : State} {object value : Value}
+    {index : Nat} (heap : state.KindHeap kind)
+    (constructor : ∀ objectFields usizeFields scalarBytes,
+      kind (.constructor objectFields usizeFields scalarBytes))
+    (step : USizeSet object index value state later) : later.KindHeap kind := by
+  cases step with
+  | constructor lookup payload _ _ =>
+      apply heap.replaceObject
+      rw [HeapObject.withUSizeField_header]
+      rcases heap _ _ lookup with uncounted | ⟨references, single, _⟩
+      · exact .inl uncounted
+      · refine .inr ⟨references, single, ?_⟩
+        unfold HeapObject.withUSizeField
+        rw [payload]
+        exact constructor _ _ _
+
 /-- A machine-word store keeps `State.CascadeHeap`: the cell keeps its header and stays a
 constructor. -/
 theorem State.CascadeHeap.usizeSet {state later : State} {object value : Value} {index : Nat}
     (cascade : state.CascadeHeap) (step : USizeSet object index value state later) :
-    later.CascadeHeap := by
-  cases step with
-  | constructor lookup _ _ _ =>
-      apply cascade.replaceObject
-      rw [HeapObject.withUSizeField_header]
-      rcases cascade _ _ lookup with uncounted | ⟨references, fields, usize, bytes, single, payload⟩
-      · exact .inl uncounted
-      · refine .inr ⟨references, fields, ?_⟩
-        unfold HeapObject.withUSizeField
-        rw [payload]
-        exact ⟨_, bytes, single, rfl⟩
+    later.CascadeHeap :=
+  (cascade.kindHeap.usizeSet (fun _ _ _ => ⟨_, _, _, rfl⟩) step).cascadeHeap
 
 end CertiLean.Runtime
 

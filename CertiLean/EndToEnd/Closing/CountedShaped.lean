@@ -78,14 +78,15 @@ theorem countedShapedCallRefines_of_validateCountedShaped (input : Input)
   exact CountedShapedReady.countedShapedCallRefines callee rfl baseContext_eq
     (BodyModule.validateCountedShaped_sound (certified := input.programCertificate) witness
       callee.code checked)
+    (Source.Model.prims_keepsCounted.withPartialApply _)
 
 /--
 **The closing theorem of a counted body with object `cases`, increments and self tail calls
 (claim level 1).** As `countedShapedCallRefines_of_validateCountedShaped`, for a self tail
-recursive callee `f` whose witness passes `BodyModule.validateCountedShapedWith true` with no leaf
-check at the parameter shapes of the declaration under `signature`, in a module that passes
-`checkModule` and claims no result shape for the modeled externs (`primResults`):
-`SelfTailCallee.countedShapedCallRefines`.
+recursive callee `f` whose witness passes `BodyModule.validateCountedShapedWith true` with the leaf
+check `setsGuarded true [] []` at the parameter shapes of the declaration under `signature`, in a
+module that passes `checkModule` and claims no result shape for the modeled externs
+(`primResults`): `SelfTailCallee.countedShapedCallRefines`.
 -/
 theorem countedShapedCallRefines_of_validateCountedShapedTails (input : Input)
     (inline : input.inlineClosure = true) {signature : ShapeSignature}
@@ -98,7 +99,8 @@ theorem countedShapedCallRefines_of_validateCountedShapedTails (input : Input)
     (primResults : ∀ name ∈ Source.primNames, signature.result name = none)
     {witness : ShapedWitness}
     (checked :
-      BodyModule.validateCountedShapedWith true (fun _ => true)
+      BodyModule.validateCountedShapedWith true
+          (fun c => CertiLean.Runtime.setsGuarded true [] [] c)
           (BodyProfile.header input.programCertificate [] (input.inlineHeader_build_eq inline)
             (GlobalInfo.ofDecls [input.declaration]))
           ({} : BodyModule (input.headerProgram inline) (fun _ => none))
@@ -118,8 +120,9 @@ theorem countedShapedCallRefines_of_validateCountedShapedTails (input : Input)
     (CertiLean.Simulation.Concrete.Heap.CallsShaped.prim primResults)
     (fun _ _ _ _ primitive => f.notPrimitive (Source.Model.Prim.mem_primNames primitive))
     (checkModule_sound moduleChecked)
-    ((BodyModule.validateCountedShapedWith_sound (certified := input.programCertificate) witness
-      f.callee.code checked).imp fun _ _ => trivial)
+    (BodyModule.validateCountedShapedWith_sound (certified := input.programCertificate) witness
+      f.callee.code checked)
+    (Source.Model.prims_keepsCounted.withPartialApply _) fun _ guarded => guarded
 
 end Input
 

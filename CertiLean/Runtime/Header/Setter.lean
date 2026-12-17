@@ -79,7 +79,7 @@ def usizeStore (ids : Identifiers) : Clight.Statement :=
 /-- The C type `void (lean_object *, unsigned, T)` of a setter. -/
 def setterFunctionType (ids : Identifiers) (type : Clight.CType) :
     Clight.CType :=
-  .function [objectPointerType ids.projection, uint32Type, type] .void
+  .function [ids.projection.objectPointerType, uint32Type, type] .void
     Clight.defaultCallingConvention
 
 /-- `lean_ctor_set_<T>` for the value type `type`. -/
@@ -88,7 +88,7 @@ def scalarSetFunction (ids : Identifiers) (type : Clight.CType) :
   returnType := .void
   callingConvention := Clight.defaultCallingConvention
   parameters := [
-    (ids.projection.objectParameter, objectPointerType ids.projection),
+    (ids.projection.objectParameter, ids.projection.objectPointerType),
     (ids.projection.offsetParameter, uint32Type),
     (ids.valueParameter, type)
   ]
@@ -104,7 +104,7 @@ def usizeSetFunction (ids : Identifiers) : Clight.Function where
   returnType := .void
   callingConvention := Clight.defaultCallingConvention
   parameters := [
-    (ids.projection.objectParameter, objectPointerType ids.projection),
+    (ids.projection.objectParameter, ids.projection.objectPointerType),
     (ids.projection.indexParameter, uint32Type),
     (ids.valueParameter, uint64Type)
   ]
@@ -141,7 +141,7 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Clight1.InternalExecution
 open CertiLean.EmitC.GeneratedMain
 
-abbrev Identifiers := ConstructorSetterClight.Identifiers
+open CertiLean.EmitC.ConstructorSetterClight (Identifiers)
 
 /-- The byte-offset parameter `offset` of `lean_ctor_set_<T>`, read from its block. -/
 def offsetArgument (ids : Identifiers) : Clight.Expr :=
@@ -186,7 +186,7 @@ def usizeLocation (ids : Identifiers) : Clight.Expr :=
 theorem objectPointerDataFunction_type (ids : Identifiers) :
     ClightSemantics.functionType (objectPointerDataFunction ids) =
       ProjectionHeaderClight.unaryFunctionType
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
         (ProjectionHeaderClight.objectPointerPointerType ids.projection) := by
   rfl
 
@@ -239,7 +239,7 @@ theorem scalarSetFunction_body
     ProjectionHeaderClight.offsetArgument,
     ProjectionHeaderClight.objectPointerDataCall,
     ProjectionHeaderClight.objectPointerDataFunctionExpression,
-    ProjectionHeaderClight.objectArgument,
+    ObjectHeaderIdentifiers.objectArgument,
     ProjectionHeaderClight.objectPointerDataTemporary,
     Projection.objectPointerDataCall, Projection.objectArgument, scalarLocation,
     byteOffsetPointer, offsetArgument, valueArgument,
@@ -284,7 +284,7 @@ theorem usizeSetFunction_body
     ProjectionHeaderClight.indexArgument,
     ProjectionHeaderClight.objectPointerDataCall,
     ProjectionHeaderClight.objectPointerDataFunctionExpression,
-    ProjectionHeaderClight.objectArgument,
+    ObjectHeaderIdentifiers.objectArgument,
     ProjectionHeaderClight.objectPointerDataTemporary,
     Projection.objectPointerDataCall, Projection.objectArgument, usizeLocation,
     indexedObjectPointer, Projection.indexArgument, valueArgument,
@@ -340,11 +340,11 @@ structure SetterExecution
       initialMemory locals temps bodyMemory
   objectParameter :
     LocalRead model locals bodyMemory ids.projection.objectParameter
-      (ProjectionHeaderClight.objectPointerType ids.projection) objectValue
+      ids.projection.objectPointerType objectValue
   argumentCast :
     model.cast objectValue
-        (ProjectionHeaderClight.objectPointerType ids.projection)
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
+        ids.projection.objectPointerType
         bodyMemory =
       some objectValue
   classify :
@@ -352,14 +352,14 @@ structure SetterExecution
         (ProjectionHeaderClight.objectPointerDataFunctionExpression
           ids.projection).typeOf =
       some
-        ([ProjectionHeaderClight.objectPointerType ids.projection],
+        ([ids.projection.objectPointerType],
           ProjectionHeaderClight.objectPointerPointerType ids.projection,
           Clight.defaultCallingConvention)
   resolution :
-    InternalFunctionResolution model locals bodyMemory
+    InternalFunctionExecution.Resolution model locals bodyMemory
       ids.projection.objectPointerData
       (ProjectionHeaderClight.unaryFunctionType
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
         (ProjectionHeaderClight.objectPointerPointerType ids.projection))
       (objectPointerDataFunction ids)
   objectPointerData :

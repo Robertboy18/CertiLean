@@ -656,7 +656,7 @@ theorem beforeRunMain_exists
     readiness invariant
     (Runtime.GeneratedMain.Representation.Result.ok_of_constructorCell valid
       cell field
-      (by simp [ProjectionHeaderClight.objectPointerType, Scalar.CanonicalFor]))
+      (by simp [ObjectHeaderIdentifiers.objectPointerType, Scalar.CanonicalFor]))
     (resultDecrement cell field (by decide) valid notLocal) runtimeContract
 
 end

@@ -12,7 +12,7 @@ test whose pinned rejection would turn into a certified verdict. If you're new, 
 `CertiLean.computes` takes a function that certify proves at level (3), with an integer result of at most 32 bits,
 down to x86-64 assembly through CompCert4Lean's correctness theorem. The agreement of our Clight semantics with
 CompCert4Lean's that it rests on (H1, `ClightAgrees`) is proved for every checked program
-(`CertiLean.Lockstep.clightAgrees`), and [Asm/README.md](../CertiLean/README.md) has the details. What's left:
+(`CertiLean.Lockstep.clightAgrees`), and [Asm/README.md](../Asm/README.md) has the details. What's left:
 
 1. **External calls.** H1 is stated for programs without external calls. Extend it to a runtime interface that has
    them, starting with `malloc` and `free`: if `State.malloc` (or `State.mallocFree`) succeeds at agreeing memories,
@@ -36,8 +36,8 @@ CompCert4Lean's that it rests on (H1, `ClightAgrees`) is proved for every checke
    modules and `corpus.md`) covers the 249 functions and constants that certify proves at level (3) without a `lean.h` row, and `computes` holds at 248.
    It grows with Track 2.
 
-Building the package needs CompCert4Lean from its authors; [Asm/README.md](../CertiLean/README.md) and
-[Asm/PORTING.md](../CertiLean/PORTING.md) say how.
+Building the package needs CompCert4Lean from its authors; [Asm/README.md](../Asm/README.md) and
+[Asm/PORTING.md](../Asm/PORTING.md) say how.
 
 ## Track 2: more of what Lean's compiler emits
 

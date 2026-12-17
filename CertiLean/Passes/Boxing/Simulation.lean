@@ -617,11 +617,11 @@ theorem ExplicitCodePlan.Simulation.toTargetExec
   | unreachable _ =>
       exact .unreachable
   | usizeSet hvalue _ htargetObject _ htargetSet _ _ ih =>
-      exact hvalue.targetEvaluation.toUSizeSetExec
-        htargetObject htargetSet ih
+      exact hvalue.targetEvaluation.toExec
+        (.usizeSet htargetObject hvalue.targetEvaluation.output_read htargetSet ih)
   | scalarSet hvalue _ htargetObject _ htargetSet _ _ ih =>
-      exact hvalue.targetEvaluation.toScalarSetExec
-        htargetObject htargetSet ih
+      exact hvalue.targetEvaluation.toExec
+        (.scalarSet htargetObject hvalue.targetEvaluation.output_read htargetSet ih)
 
 /-- A source and a target execution result are related by some `ExplicitExecResultRelation` derivation. -/
 def ExplicitExecResultsRelated

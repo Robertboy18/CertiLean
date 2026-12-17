@@ -235,7 +235,7 @@ structure OfBitVecSlice (program : CheckedProgram) (kind : Source.ScalarKind) (i
   decIsScalarMember :
     (decIds.isScalar, .function (CtorReleaseHeaderClight.isScalarFundef decIds)) ∈
       program.input.definitions
-  decPointer : CtorReleaseHeaderClight.objectPointerType decIds = NatComparison.objectPointer
+  decPointer : decIds.projection.objectPointerType = NatComparison.objectPointer
   decCallTemporary_ne_objectParameter :
     decIds.projection.callTemporary ≠ decIds.projection.objectParameter
   decIsScalar_ne_objectParameter : decIds.isScalar ≠ decIds.projection.objectParameter
@@ -248,7 +248,7 @@ type. -/
 theorem decFunction_type (decIds : CtorReleaseHeaderClight.Identifiers) :
     ClightSemantics.fundefType
         (.internal (GeneratedMain.DataRuntimeHeaderClight.decFunction decIds)) =
-      OfNatClight.decType (CtorReleaseHeaderClight.objectPointerType decIds) :=
+      OfNatClight.decType decIds.projection.objectPointerType :=
   rfl
 
 /-- The identifier of the function `lean_uintN_of_nat_mk` of `kind` in `ofBitVecSlicesProgram`:

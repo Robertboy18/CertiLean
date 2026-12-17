@@ -158,17 +158,17 @@ private theorem cmp_map (x : Option Ordering) :
   | some o => cases o <;> exact ⟨rfl, rfl, rfl⟩
 
 private theorem base64 (a b : UInt64) :
-    Floats.Float.cmp .Ceq (float a) (float b) = Binary64.equal a b ∧
-    Floats.Float.cmp .Clt (float a) (float b) = Binary64.less a b ∧
-    Floats.Float.cmp .Cle (float a) (float b) = Binary64.lessEqual a b := by
+    Floats.Float.cmp .Ceq (float a) (float b) = FloatFormat.equal a b ∧
+    Floats.Float.cmp .Clt (float a) (float b) = FloatFormat.less a b ∧
+    Floats.Float.cmp .Cle (float a) (float b) = FloatFormat.lessEqual a b := by
   unfold Floats.Float.cmp
   rw [compare64]
   exact cmp_map _
 
 private theorem base32 (a b : UInt32) :
-    Floats.Float32.cmp .Ceq (single a) (single b) = Binary32.equal a b ∧
-    Floats.Float32.cmp .Clt (single a) (single b) = Binary32.less a b ∧
-    Floats.Float32.cmp .Cle (single a) (single b) = Binary32.lessEqual a b := by
+    Floats.Float32.cmp .Ceq (single a) (single b) = FloatFormat.equal a b ∧
+    Floats.Float32.cmp .Clt (single a) (single b) = FloatFormat.less a b ∧
+    Floats.Float32.cmp .Cle (single a) (single b) = FloatFormat.lessEqual a b := by
   unfold Floats.Float32.cmp
   rw [compare32]
   exact cmp_map _
@@ -176,7 +176,7 @@ private theorem base32 (a b : UInt32) :
 /-- **The comparisons of doubles agree**, for each of the six comparisons and every pair of bit
 patterns, NaNs and signed zeros included. -/
 theorem floatCompare : ∀ c a b, Floats.Float.cmp (comparison c) (float a) (float b) =
-    Scalar.compareBinary64 c a b := by
+    Scalar.compareFloat c a b := by
   intro c a b
   cases c with
   | equal => exact (base64 a b).1
@@ -189,7 +189,7 @@ theorem floatCompare : ∀ c a b, Floats.Float.cmp (comparison c) (float a) (flo
 /-- **The comparisons of singles agree**, for each of the six comparisons and every pair of bit
 patterns, NaNs and signed zeros included. -/
 theorem singleCompare : ∀ c a b, Floats.Float32.cmp (comparison c) (single a) (single b) =
-    Scalar.compareBinary32 c a b := by
+    Scalar.compareFloat c a b := by
   intro c a b
   cases c with
   | equal => exact (base32 a b).1
@@ -201,7 +201,8 @@ theorem singleCompare : ∀ c a b, Floats.Float32.cmp (comparison c) (single a) 
 
 /-- **The truth values of doubles agree**, at every bit pattern: ours is CompCert4Lean's test that
 the double does not compare equal to positive zero (so both zeros are false and NaNs true). -/
-theorem floatTruth : ∀ b, Binary64.truth b = !Floats.Float.cmp .Ceq (float b) Floats.Float.zero :=
+theorem floatTruth : ∀ b, FloatFormat.truth b = !Floats.Float.cmp .Ceq (float b) Floats.Float.zero
+    :=
   fun b => by
     rw [show Floats.Float.zero = float 0 from (float_eq 0).symm]
     exact (congrArg (!·) (base64 b 0).1).symm
@@ -209,7 +210,7 @@ theorem floatTruth : ∀ b, Binary64.truth b = !Floats.Float.cmp .Ceq (float b) 
 /-- **The truth values of singles agree**, at every bit pattern: ours is CompCert4Lean's test that
 the single does not compare equal to positive zero (so both zeros are false and NaNs true). -/
 theorem singleTruth :
-    ∀ b, Binary32.truth b = !Floats.Float32.cmp .Ceq (single b) Floats.Float32.zero :=
+    ∀ b, FloatFormat.truth b = !Floats.Float32.cmp .Ceq (single b) Floats.Float32.zero :=
   fun b => by
     rw [show Floats.Float32.zero = single 0 from (single_eq 0).symm]
     exact (congrArg (!·) (base32 b 0).1).symm

@@ -16,8 +16,11 @@ import CertiLean.Simulation.Concrete.Body.ScalarShapedCall
 `CoveredScalarJoinsReady.countedClightCallReturnAt`: the top-level counted call
 (`CountedClightCallReturnAt`) of every callee whose body is `CoveredScalarJoinsReady`, scalar field
 reads before a body that is ready for the covered route, from every caller world in whose memory
-the scalar areas of the source heap's objects are in place (`ScalarHeapReady`). It is
-`CountedClightCallReturnAt.of_joinedRecursiveWith` at the further entry premise `ScalarHeapReady`
+the scalar areas of the source heap's objects are in place (`ScalarHeapReady`), from the entries
+of the arguments at the parameters that are not void (`nonvoidEntries`), the arguments of the C
+function, at a jump environment anchored at those parameters. It is
+`CountedClightCallReturnAt.entries_of_joinedRecursiveWith` at the further entry premise
+`ScalarHeapReady`
 and the body simulation `CoveredScalarJoinsReady.countedReturnRecursiveWith`; the caller's
 `ScalarHeapReady` reaches the callee's entry (`ScalarHeapReady.of_bindParams`). It holds for every
 program, runtime, callee and such body.
@@ -27,8 +30,9 @@ primitives, since a scalar field read evaluates without a call.
 `CoveredModule.scalarJoinsCallReturn`: every closed call of a covered module of such a callee is
 that counted call, as `CoveredModule.joinsCallReturn` is for a covered joins body.
 `CoveredModule.scalarJoinsReturning_of_imageArguments`: on arguments placed by a heap image, such
-a call returns at the top level from the world of the image when its memory has
-`ScalarHeapReady`.
+a call returns at the top level from the world of the image, whose memory has `ScalarHeapReady`
+(`HeapBoundary.of_imageArguments`), as the call of the generated function on the entries of the C
+arguments at the parameters that are not void.
 
 `CoveredScalarJoinsReadyWith.withCall`, `CoveredScalarJoinsReadyWith.countedClightCallReturnAt`,
 `CoveredModule.scalarJoinsCallReturnWith`,
@@ -59,9 +63,10 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
     {program : CheckedProgram} {runtime : Runtime.Interface} {primitives : Runtime.Primitives}
 
 /-- `CoveredScalarJoinsReadyWith` at another call relation `call` of the primitives, at every
-`resetCalls`: a scalar field read evaluates without a call, so its evaluation under `call` is one
-under the primitives' calls; an object field read does not depend on the primitives; and the
-covered body after the reads is `CoveredJoinsReady.withCall`. -/
+`resetCalls`: a scalar field read and a scalar unbox evaluate without a call, so their evaluation
+under `call` is one under the primitives' calls, and the boxing refinement does not depend on the
+calls; an object field read does not depend on the primitives; and the covered body after the reads
+is `CoveredJoinsReady.withCall`. -/
 theorem CoveredScalarJoinsReadyWith.withCall
     {projectionIds : ProjectionHeaderClight.Identifiers} {directContext : Direct.Context}
     {returnType : Expr} {caller : Clight.Function}
@@ -86,6 +91,38 @@ theorem CoveredScalarJoinsReadyWith.withCall
       | .scalarProjection object projected => exact .scalarProjection object projected
   | projection valueShape objectType factWrite _ ih =>
       exact .projection valueShape objectType factWrite ih
+  | scalarCases allowed discriminantType route _ ih =>
+      exact .scalarCases allowed discriminantType route ih
+  | unbox valueShape scalar boxing factWrite _ ih =>
+      refine .unbox valueShape scalar ⟨boxing.box, boxing.unbox⟩ (fun held evaluated => ?_) ih
+      refine factWrite held ?_
+      rw [valueShape] at evaluated ⊢
+      match evaluated with
+      | .unbox read unboxed => exact .unbox read unboxed
+  | resetHolderLiterals allowed switch params typed declarationType discriminantType releasedFresh
+      checkReleased checkFresh tokenFresh flagFresh distinct reuseSwitch reuseTarget reuseParams
+      flagType reference fits consumedArgs consumedTypes slowReorder allocFresh keptPairs
+      storedPositions fastReorder zFresh value reads nonempty positions readsFresh holderReorder
+      innerSwitch innerParams innerTyped innerDeclarationType innerDiscriminantType
+      innerReleasedFresh innerCheckReleased innerCheckFresh innerTokenFresh innerFlagFresh
+      innerDistinct outerFresh innerValue innerLiterals innerReadyLets innerReuseSwitch
+      innerReuseTarget innerReuseParams innerFlagType innerReference innerFits innerConsumedArgs
+      innerConsumedTypes
+      innerSlowReorder innerAllocFresh innerKeptPairs innerStoredPositions innerFastReorder
+      innerZFresh reuseFresh ownedAllocFresh restKept innerSteps literalRefinement entry
+      stores storesJoins bodyReady =>
+      exact .resetHolderLiterals allowed switch params typed declarationType discriminantType
+        releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct reuseSwitch reuseTarget
+        reuseParams flagType reference fits consumedArgs consumedTypes slowReorder allocFresh
+        keptPairs storedPositions fastReorder zFresh value reads nonempty positions readsFresh
+        holderReorder innerSwitch innerParams innerTyped innerDeclarationType innerDiscriminantType
+        innerReleasedFresh innerCheckReleased innerCheckFresh innerTokenFresh innerFlagFresh
+        innerDistinct outerFresh innerValue innerLiterals innerReadyLets innerReuseSwitch
+        innerReuseTarget innerReuseParams innerFlagType innerReference innerFits innerConsumedArgs
+        innerConsumedTypes
+        innerSlowReorder innerAllocFresh innerKeptPairs innerStoredPositions innerFastReorder
+        innerZFresh reuseFresh ownedAllocFresh restKept (innerSteps.withCall call)
+        literalRefinement entry stores storesJoins (CoveredJoinsReady.withCall call bodyReady)
 
 /-- `CoveredScalarJoinsReady` at another call relation `call` of the primitives: a scalar field
 read evaluates without a call, so its evaluation under `call` is one under the primitives' calls;
@@ -135,7 +172,7 @@ structure CoveredScalarRuntimeFacts (program : CheckedProgram) (runtime : Runtim
   /-- The object composite of the projection identifiers has the object layout. -/
   objectLayout :
     program.composites ids.release.projection.objectComposite =
-      some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection)
+      some ids.release.projection.objectLayout
   /-- The definition names of the program are distinct. -/
   namesNodup : (program.input.definitions.map Prod.fst).Nodup
   /-- The header certificate of `lean_ctor_set_tag`. -/
@@ -217,8 +254,9 @@ reset blocks may hold calls (claim level (1)), for all programs.** As
 a callee whose body `callee.code` is `CoveredScalarJoinsReadyWith … resetCalls` (`ready`), where,
 when its reset blocks may hold call `let`s, boxed scalar `let`s and releases (`resetCalls = true`),
 the calls of the names of `signatures` have the laws `ResetCallLaws` (`laws`): the counted call
-`CountedClightCallReturnAt` from `headroom` to `finalHeadroom` from every caller world whose memory
-has `ScalarHeapReady` at `state`, by `CountedClightCallReturnAt.of_joinedRecursiveWith` and
+`CountedClightCallReturnAt` from `headroom` to `finalHeadroom` from the entries of `arguments` at
+the parameters that are not void (`nonvoidEntries`), from every caller world whose memory has
+`ScalarHeapReady` at `state`, by `CountedClightCallReturnAt.entries_of_joinedRecursiveWith` and
 `CoveredScalarJoinsReadyWith.countedReturnRecursiveWith`.
 -/
 theorem CoveredScalarJoinsReadyWith.countedClightCallReturnAt
@@ -245,7 +283,9 @@ theorem CoveredScalarJoinsReadyWith.countedClightCallReturnAt
     (layer : ObjectTagLayer program runtime)
     (structural :
       JumpStructuralEnvironment program runtime ids.release.projection callee.directContext
-        callee.lowered .stop (some ⟨callee.declaration.params.toList, callee.code⟩))
+        callee.lowered .stop
+        (some ⟨(callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid),
+          callee.code⟩))
     (ready :
       CoveredScalarJoinsReadyWith certified program runtime ids.release.projection primitives
         callee.directContext callee.declaration.type callee.lowered.function signatures frame
@@ -261,9 +301,10 @@ theorem CoveredScalarJoinsReadyWith.countedClightCallReturnAt
       (.returned result bodyState)) :
     CountedClightCallReturnAt (fun _ allocation memory => ScalarHeapReady allocation state memory)
       program runtime ids.release.projection callee.lowered.function
-      (GeneratedValueType · callee.declaration.type) headroom finalHeadroom arguments state
+      (GeneratedValueType · callee.declaration.type) headroom finalHeadroom
+      (nonvoidEntries callee.declaration.params.toList arguments) state
       (Source.Model.leave state bodyState) result :=
-  CountedClightCallReturnAt.of_joinedRecursiveWith callee (extras := [ScalarHeapReady])
+  CountedClightCallReturnAt.entries_of_joinedRecursiveWith callee (extras := [ScalarHeapReady])
     (fun _ _ _ _ _ allocated _ _ _ tailed =>
       CoveredScalarJoinsReadyWith.countedReturnRecursiveWith headerFacts.projection_eq
         headerFacts.certificate headerFacts.composites_eq headerFacts.getters headerFacts.includes
@@ -274,7 +315,7 @@ theorem CoveredScalarJoinsReadyWith.countedClightCallReturnAt
         headerFacts.objectSetHeader headerFacts.tagHeader headerFacts.setters littleEndian runs laws
         layer
         (callee.functionNames.objectTagLocalAbsent allocated
-          (IsScalarRuntimeLayer.tagIds layer.ids) layer.identifier)
+          (GeneratedMain.InlineHeaderClight.objectTagIdentifiers layer.ids) layer.identifier)
         structural ready bounded tailed)
     (fun _ _ _ _ _ scalarHeap relation extension preservation _ member => by
       rcases List.mem_singleton.mp member with rfl
@@ -291,15 +332,17 @@ open CertiLean.Simulation.Concrete.Heap in
 scalar getters `getters` and the header premises of `CoveredJoinsReady.countedClightCallReturn`,
 let `callee` be a callee whose body `callee.code` is `CoveredScalarJoinsReady` from `headroom` to
 `finalHeadroom` at the fact `fact` (`ready`), whose jumps have the structural environment
-`structural` at the root anchored at its parameters and body, and whose calls of the names of
-`signatures` are `CoveredCallRuns` (`runs`), where the count 1 has room for `headroom`
-(`bounded`). When `bindParams` binds the parameters of `callee.declaration` to `arguments` in the
-frame `Source.Model.enter state`, giving a source state typed by the body's context that satisfies
-`fact`, and the body runs from it to `result` in `bodyState`, the Clight function
-`callee.lowered.function` has a `CountedClightCallReturnAt` from `headroom` to `finalHeadroom` from
-`arguments`, from `state` to `Source.Model.leave state bodyState` with `result`, of the generated
-type `callee.declaration.type`, from every caller world whose memory has `ScalarHeapReady` at
-`state`: `CountedClightCallReturnAt.of_joinedRecursiveWith` at `extras := [ScalarHeapReady]` and
+`structural` at the root anchored at its parameters that are not void and its body, and whose calls
+of the names of `signatures` are `CoveredCallRuns` (`runs`), where the count 1 has room for
+`headroom` (`bounded`). When `bindParams` binds the parameters of `callee.declaration` to
+`arguments` in the frame `Source.Model.enter state`, giving a source state typed by the body's
+context that satisfies `fact`, and the body runs from it to `result` in `bodyState`, the Clight
+function `callee.lowered.function` has a `CountedClightCallReturnAt` from `headroom` to
+`finalHeadroom` from the entries of `arguments` at the parameters that are not void
+(`nonvoidEntries`), from `state` to `Source.Model.leave state bodyState` with `result`, of the
+generated type `callee.declaration.type`, from every caller world whose memory has
+`ScalarHeapReady` at `state`: `CountedClightCallReturnAt.entries_of_joinedRecursiveWith` at
+`extras := [ScalarHeapReady]` and
 `CoveredScalarJoinsReady.countedReturnRecursiveWith`, where the entry locals that the function
 entry allocates have no `lean_obj_tag` local (`objectTagLocalAbsent` of `callee.functionNames`).
 -/
@@ -322,7 +365,7 @@ theorem CoveredScalarJoinsReady.countedClightCallReturnAt
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (incrementHeader :
       OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
@@ -351,7 +394,9 @@ theorem CoveredScalarJoinsReady.countedClightCallReturnAt
     (layer : ObjectTagLayer program runtime)
     (structural :
       JumpStructuralEnvironment program runtime ids.release.projection callee.directContext
-        callee.lowered .stop (some ⟨callee.declaration.params.toList, callee.code⟩))
+        callee.lowered .stop
+        (some ⟨(callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid),
+          callee.code⟩))
     (ready :
       CoveredScalarJoinsReady certified program runtime ids.release.projection primitives
         callee.directContext callee.declaration.type callee.lowered.function signatures frame
@@ -367,7 +412,8 @@ theorem CoveredScalarJoinsReady.countedClightCallReturnAt
       (.returned result bodyState)) :
     CountedClightCallReturnAt (fun _ allocation memory => ScalarHeapReady allocation state memory)
       program runtime ids.release.projection callee.lowered.function
-      (GeneratedValueType · callee.declaration.type) headroom finalHeadroom arguments state
+      (GeneratedValueType · callee.declaration.type) headroom finalHeadroom
+      (nonvoidEntries callee.declaration.params.toList arguments) state
       (Source.Model.leave state bodyState) result :=
   CoveredScalarJoinsReadyWith.countedClightCallReturnAt (resetCalls := false) callee
     ⟨⟨includes, incrementHeader, decrementHeader, exclusive, objectLayout, namesNodup, tagHeader,
@@ -390,8 +436,9 @@ may hold calls (`resetCalls = true`), the closed calls of `P` have the image law
 themselves and the frame law, as in `CoveredModule.joinsCallReturn` (`callLaws`), and with the
 header premises of `CoveredModule.scalarJoinsCallReturn` in `headerFacts`: every closed call of `P`
 of the name of `top` at those premises is a `CountedClightCallReturnAt` of the generated function of
-`top` from `headroom + cost` to `headroom` from every caller world whose memory has
-`ScalarHeapReady` at the caller state, with `CoveredScalarJoinsReadyWith.withCall` and
+`top` from `headroom + cost` to `headroom` from the entries of the arguments at the parameters that
+are not void (`nonvoidEntries`), from every caller world whose memory has `ScalarHeapReady` at the
+caller state, with `CoveredScalarJoinsReadyWith.withCall` and
 `CoveredScalarJoinsReadyWith.countedClightCallReturnAt`.
 -/
 theorem CoveredModule.scalarJoinsCallReturnWith
@@ -413,7 +460,9 @@ theorem CoveredModule.scalarJoinsCallReturnWith
     (littleEndian : primitives.byteOrder = .little)
     (structural :
       JumpStructuralEnvironment program runtime ids.release.projection top.directContext
-        top.lowered .stop (some ⟨top.declaration.params.toList, top.code⟩))
+        top.lowered .stop
+        (some ⟨(top.declaration.params.toList.filter fun parameter => !parameter.type.isVoid),
+          top.code⟩))
     {cost : Nat} {extra : CertiLean.Runtime.State → Prop} {resetCalls : Bool}
     (ready :
       ∀ (frame : List CertiLean.Runtime.Value) (headroom : Nat),
@@ -448,8 +497,8 @@ theorem CoveredModule.scalarJoinsCallReturnWith
     (headroom : Nat) (bounded : 1 + (headroom + cost) < 2 ^ 31) :
     CountedClightCallReturnAt (fun _ allocation memory => ScalarHeapReady allocation state memory)
       program runtime ids.release.projection top.lowered.function
-      (GeneratedValueType · top.declaration.type) (headroom + cost) headroom arguments state
-      finalState result := by
+      (GeneratedValueType · top.declaration.type) (headroom + cost) headroom
+      (nonvoidEntries top.declaration.params.toList arguments) state finalState result := by
   rcases Source.closedCall_cases call with primitive | ⟨d, inP, name_eq, body, value, entryState,
     bodyState, binding, execution, rfl⟩
   · exact absurd primitive (notPrimitive _ _ _ _)
@@ -506,14 +555,16 @@ open CertiLean.Simulation.Concrete.Heap in
 covered module, for all programs.** Let `P` be a covered module over `primitives` with signatures
 `signatures` (`CoveredModule`) and `top` a callee whose body may declare join points
 (`JoinedCallee`), whose declaration is every declaration of `P` with its name (`unique`), which no
-primitive call answers (`notPrimitive`), whose jumps have the structural environment `structural`,
-and whose body is `CoveredScalarJoinsReady` with the calls of `signatures` at the covered fact of
-its owned parameters and `extra`, at every frame and headroom (`ready`). Then every closed call of
+primitive call answers (`notPrimitive`), whose jumps have the structural environment `structural`
+at its parameters that are not void, and whose body is `CoveredScalarJoinsReady` with the calls of
+`signatures` at the covered fact of its owned parameters and `extra`, at every frame and headroom
+(`ready`). Then every closed call of
 `P` of the name of `top` on arguments of the parameter types (`typed`), from a state at `Entry`
 for the owned arguments and a frame, in the heap scope, where binding the arguments gives a state
 of `extra` (`entryExtra`), is a `CountedClightCallReturnAt` of the generated function of `top`
-from `headroom + cost` to `headroom` from every caller world whose memory has `ScalarHeapReady`
-at the caller state, at every headroom with `1 + (headroom + cost) < 2 ^ 31`: as
+from `headroom + cost` to `headroom` from the entries of the arguments at the parameters that are
+not void (`nonvoidEntries`), from every caller world whose memory has `ScalarHeapReady` at the
+caller state, at every headroom with `1 + (headroom + cost) < 2 ^ 31`: as
 `CoveredModule.joinsCallReturn`, with `CoveredScalarJoinsReady.withCall` and
 `CoveredScalarJoinsReady.countedClightCallReturnAt`.
 -/
@@ -540,7 +591,7 @@ theorem CoveredModule.scalarJoinsCallReturn
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (incrementHeader :
       OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
@@ -564,7 +615,9 @@ theorem CoveredModule.scalarJoinsCallReturn
     (littleEndian : primitives.byteOrder = .little)
     (structural :
       JumpStructuralEnvironment program runtime ids.release.projection top.directContext
-        top.lowered .stop (some ⟨top.declaration.params.toList, top.code⟩))
+        top.lowered .stop
+        (some ⟨(top.declaration.params.toList.filter fun parameter => !parameter.type.isVoid),
+          top.code⟩))
     {cost : Nat} {extra : CertiLean.Runtime.State → Prop}
     (ready :
       ∀ (frame : List CertiLean.Runtime.Value) (headroom : Nat),
@@ -598,8 +651,8 @@ theorem CoveredModule.scalarJoinsCallReturn
     (headroom : Nat) (bounded : 1 + (headroom + cost) < 2 ^ 31) :
     CountedClightCallReturnAt (fun _ allocation memory => ScalarHeapReady allocation state memory)
       program runtime ids.release.projection top.lowered.function
-      (GeneratedValueType · top.declaration.type) (headroom + cost) headroom arguments state
-      finalState result :=
+      (GeneratedValueType · top.declaration.type) (headroom + cost) headroom
+      (nonvoidEntries top.declaration.params.toList arguments) state finalState result :=
   module.scalarJoinsCallReturnWith (resetCalls := false) top baseContext_eq layer unique
     notPrimitive
     ⟨⟨includes, incrementHeader, decrementHeader, exclusive, objectLayout, namesNodup, tagHeader,
@@ -617,16 +670,17 @@ open CertiLean.Simulation.Concrete.Heap in
 open CertiLean.Source.Ownership.Invariant (ImageUnshared) in
 /--
 **A body with scalar field reads before a covered body whose reset blocks may hold calls returns
-at the top level on placed arguments (claim level 1 under `ScalarHeapReady`, all programs).** As
+at the top level on placed arguments (claim level 1, all programs).** As
 `CoveredModule.scalarJoinsReturning_of_imageArguments`, for a callee `top` whose body is
 `CoveredScalarJoinsReadyWith … resetCalls` at the covered fact of its owned parameters and `extra`
 (`ready`), with the header facts `headerFacts` and the call laws `callLaws` of
 `CoveredModule.scalarJoinsCallReturnWith`: some world carries the
-`HeapBoundary` of the source state of the image in the placed memory, and when that memory has
-`ScalarHeapReady` at that world and state, every closed call of `P` of the name of `top` on the
-source arguments is matched, at every call continuation, by the call of the generated function.
-As `CoveredModule.joinsReturning_of_imageArguments`, with `CoveredModule.scalarJoinsCallReturnWith`
-and `CountedClightCallReturnAt.returning`.
+`HeapBoundary` of the source state of the image in the placed memory and `ScalarHeapReady` at
+that state and memory, and every closed call of `P` of the name of `top` on the source arguments
+is matched, at every call continuation, by the call of the generated function on the entries of the
+C arguments at the parameters that are not void. As
+`CoveredModule.joinsReturning_of_imageArguments`, with `CoveredModule.scalarJoinsCallReturnWith`,
+`ArgumentsRelation.presentEntries` and `CountedClightCallReturnAt.returning`.
 -/
 theorem CoveredModule.scalarJoinsReturning_of_imageArgumentsWith
     {P : List (Decl .impure)} {ids : DataRuntimeHeaderClight.Identifiers}
@@ -647,7 +701,9 @@ theorem CoveredModule.scalarJoinsReturning_of_imageArgumentsWith
     (littleEndian : primitives.byteOrder = .little)
     (structural :
       JumpStructuralEnvironment program runtime ids.release.projection top.directContext
-        top.lowered .stop (some ⟨top.declaration.params.toList, top.code⟩))
+        top.lowered .stop
+        (some ⟨(top.declaration.params.toList.filter fun parameter => !parameter.type.isVoid),
+          top.code⟩))
     {cost : Nat} {extra : CertiLean.Runtime.State → Prop} {resetCalls : Bool}
     (ready :
       ∀ (frame : List CertiLean.Runtime.Value) (headroom : Nat),
@@ -676,12 +732,13 @@ theorem CoveredModule.scalarJoinsReturning_of_imageArgumentsWith
           (top.declaration.params.toList.map (·.borrow)) inputs.values))
     (casted :
       ArgumentsCasted program runtime (inputs.image.target initialMemory).1
-        (top.lowered.function.parameters.map Prod.snd) (inputs.targets initialMemory)) :
+        (top.lowered.function.parameters.map Prod.snd)
+        (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))) :
     ∃ allocation,
       HeapBoundary ids.release.projection (LocalBlock HeapImage.noLocals) (fun _ => none)
           (headroom + cost) allocation inputs.image.source
           (inputs.image.target initialMemory).1 ∧
-        (ScalarHeapReady allocation inputs.image.source (inputs.image.target initialMemory).1 →
+        ScalarHeapReady allocation inputs.image.source (inputs.image.target initialMemory).1 ∧
         ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
           Source.closedCall (rt := Runtime.model primitives) P primitives.call
               Source.Model.enter Source.Model.leave top.declaration.name inputs.sources
@@ -692,15 +749,15 @@ theorem CoveredModule.scalarJoinsReturning_of_imageArgumentsWith
               ClightSemantics.Steps (clightModel program runtime)
                   (Clight1FunctionEntry program runtime)
                   (.calling (.internal top.lowered.function)
-                    (inputs.targets initialMemory) continuation
-                    (inputs.image.target initialMemory).1)
+                    (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))
+                    continuation (inputs.image.target initialMemory).1)
                   traces
                   (.returning resultValue continuation.callContinuation finalMemory) ∧
                 allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue) := by
-  obtain ⟨allocation, boundary, related⟩ :=
+                finalAllocation.ValueRelation result resultValue := by
+  obtain ⟨allocation, boundary, related, scalarHeap⟩ :=
     HeapBoundary.of_imageArguments ids.release.projection inputs initialMemory room
-  refine ⟨allocation, boundary, fun scalarHeap _ _ call _ isCall => ?_⟩
+  refine ⟨allocation, boundary, scalarHeap, @fun _ _ call _ isCall => ?_⟩
   exact CountedClightCallReturnAt.returning
     (module.scalarJoinsCallReturnWith (frame := []) top baseContext_eq layer unique notPrimitive
       headerFacts decrementRefinement argumentsEnvironment littleEndian structural ready callLaws
@@ -711,7 +768,7 @@ theorem CoveredModule.scalarJoinsReturning_of_imageArgumentsWith
     (fun _ held => by
       obtain ⟨_, _, lookup⟩ := held
       first | cases lookup | simp [HeapImage.noLocals] at lookup)
-    scalarHeap related casted
+    scalarHeap (related.presentEntries (·.type.isVoid) top.declaration.params.toList) casted
 
 open CertiLean.EmitC.GeneratedMain in
 open CertiLean.EmitC.RuntimeRefinement in
@@ -720,17 +777,18 @@ open CertiLean.Simulation.Concrete.Heap in
 open CertiLean.Source.Ownership.Invariant (ImageUnshared) in
 /--
 **A body with scalar field reads before a covered body with join points returns at the top level
-on placed arguments (claim level 1 under `ScalarHeapReady`, all programs).** For a covered module
+on placed arguments (claim level 1, all programs).** For a covered module
 `P` and a callee `top` at the premises of `CoveredModule.scalarJoinsCallReturn`, whose body is
 `CoveredScalarJoinsReady` at the covered fact of its owned parameters and `extra` (`ready`): for
 arguments placed by a heap image (`ImageArguments`) of the parameter types (`typed`), where binding
 the source arguments in the source state of the image gives a state of `extra` (`entryExtra`),
 whose owned arguments share no object with each other or with the object fields of the image
-(`unshared`), cast to the parameter types of the generated function (`casted`), and every headroom
-with `1 + (headroom + cost) < 2 ^ 31`, some world carries the `HeapBoundary` of the source state of
-the image in the placed memory, and when that memory has `ScalarHeapReady` at that world and
-state, every closed call of `P` of the name of `top` on the source arguments is matched, at every
-call continuation, by the call of the generated function: it steps to a state that returns a value
+(`unshared`), whose entries at the parameters that are not void (`nonvoidEntries`) are cast to the
+parameter types of the generated function (`casted`), and every headroom with
+`1 + (headroom + cost) < 2 ^ 31`, some world carries the `HeapBoundary` of the source state of the
+image in the placed memory and `ScalarHeapReady` at that state and memory, and every closed call of
+`P` of the name of `top` on the source arguments is matched, at every call continuation, by the call
+of the generated function on those entries: it steps to a state that returns a value
 related to the source result in a world extending the first. As
 `CoveredModule.joinsReturning_of_imageArguments`, with `CoveredModule.scalarJoinsCallReturn` and
 `CountedClightCallReturnAt.returning`.
@@ -758,7 +816,7 @@ theorem CoveredModule.scalarJoinsReturning_of_imageArguments
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (incrementHeader :
       OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
@@ -782,7 +840,9 @@ theorem CoveredModule.scalarJoinsReturning_of_imageArguments
     (littleEndian : primitives.byteOrder = .little)
     (structural :
       JumpStructuralEnvironment program runtime ids.release.projection top.directContext
-        top.lowered .stop (some ⟨top.declaration.params.toList, top.code⟩))
+        top.lowered .stop
+        (some ⟨(top.declaration.params.toList.filter fun parameter => !parameter.type.isVoid),
+          top.code⟩))
     {cost : Nat} {extra : CertiLean.Runtime.State → Prop}
     (ready :
       ∀ (frame : List CertiLean.Runtime.Value) (headroom : Nat),
@@ -810,12 +870,13 @@ theorem CoveredModule.scalarJoinsReturning_of_imageArguments
           (top.declaration.params.toList.map (·.borrow)) inputs.values))
     (casted :
       ArgumentsCasted program runtime (inputs.image.target initialMemory).1
-        (top.lowered.function.parameters.map Prod.snd) (inputs.targets initialMemory)) :
+        (top.lowered.function.parameters.map Prod.snd)
+        (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))) :
     ∃ allocation,
       HeapBoundary ids.release.projection (LocalBlock HeapImage.noLocals) (fun _ => none)
           (headroom + cost) allocation inputs.image.source
           (inputs.image.target initialMemory).1 ∧
-        (ScalarHeapReady allocation inputs.image.source (inputs.image.target initialMemory).1 →
+        ScalarHeapReady allocation inputs.image.source (inputs.image.target initialMemory).1 ∧
         ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
           Source.closedCall (rt := Runtime.model primitives) P primitives.call
               Source.Model.enter Source.Model.leave top.declaration.name inputs.sources
@@ -826,12 +887,12 @@ theorem CoveredModule.scalarJoinsReturning_of_imageArguments
               ClightSemantics.Steps (clightModel program runtime)
                   (Clight1FunctionEntry program runtime)
                   (.calling (.internal top.lowered.function)
-                    (inputs.targets initialMemory) continuation
-                    (inputs.image.target initialMemory).1)
+                    (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))
+                    continuation (inputs.image.target initialMemory).1)
                   traces
                   (.returning resultValue continuation.callContinuation finalMemory) ∧
                 allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue) :=
+                finalAllocation.ValueRelation result resultValue :=
   module.scalarJoinsReturning_of_imageArgumentsWith (resetCalls := false) top baseContext_eq layer
     unique notPrimitive
     ⟨⟨includes, incrementHeader, decrementHeader, exclusive, objectLayout, namesNodup, tagHeader,

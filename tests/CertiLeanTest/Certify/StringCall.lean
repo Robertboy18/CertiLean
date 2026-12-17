@@ -62,7 +62,12 @@ and the read tie, whose premises the report states (`CertiLeanCertify.claimForm?
 is one theorem for every module of this shape and every base runtime with the adapted
 `lean_is_scalar`
 (`Closing.Input.CalleeEntryReady.countedContractArrayModuleCallRefinesOver_linked`); `charNext` is
-one example of it. `Cursor.next` reads the character after the offset of a cursor, a body of the
+one example of it. Beside it `certilean` adds `charNext.certified.refines_reached`, the run
+from every memory reached from the initial memory by emitted closure placements
+(`EndToEnd.CountedReachedRuns.of_array`): there the counts and the read tie hold, since such a
+source heap holds no array, string or thunk object, so the report states only the big arguments,
+and the read tie and the counts only from any other memory; so for every function of this route.
+`Cursor.next` reads the character after the offset of a cursor, a body of the
 inline-closure header with the same drop: the same theorem at the data runtime layers of that
 header certifies it (`EndToEnd.HeaderCountedContractArrayModuleCallRefines`). `sizeMod` has no
 drop: its count step is the call of `Nat.mod`, and the same theorem with `Nat.mod` selected
@@ -446,7 +451,7 @@ info: "#[ArrayCall.ArrayTie caller, StringCall.StringTie caller if ArrayCall.Str
     {CertiLeanCertify.claimScope env ``emptyText.certified.refines}"
 
 /--
-info: "#[CountsReady entry, countedBigArguments caller arguments, ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program)] | EndToEnd.dispatcher with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, under the array tie, and the string and thunk ties where a String or Thunk extern is defined, at in-place pushes only"
+info: "#[countedBigArguments caller arguments] | EndToEnd.dispatcher with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program)"
 -/
 #guard_msgs in
 #eval show Lean.CoreM String from do
@@ -455,7 +460,7 @@ info: "#[CountsReady entry, countedBigArguments caller arguments, ArrayCall.Read
     {CertiLeanCertify.claimScope env ``charNext.certified.refines}"
 
 /--
-info: "#[CountsReady entry, countedBigArguments caller arguments, ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program)] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, under the array tie, and the string and thunk ties where a String or Thunk extern is defined, at in-place pushes only"
+info: "#[countedBigArguments caller arguments] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program)"
 -/
 #guard_msgs in
 #eval show Lean.CoreM String from do
@@ -464,7 +469,7 @@ info: "#[CountsReady entry, countedBigArguments caller arguments, ArrayCall.Read
     {CertiLeanCertify.claimScope env ``Cursor.next.certified.refines}"
 
 /--
-info: "#[CountsReady entry, countedBigArguments caller arguments, ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program)] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, under the array tie, and the string and thunk ties where a String or Thunk extern is defined, at in-place pushes only"
+info: "#[countedBigArguments caller arguments] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program)"
 -/
 #guard_msgs in
 #eval show Lean.CoreM String from do

@@ -716,7 +716,8 @@ theorem Setting.beforeRunMain_exists
       (.ifThenElse
         (.tempVariable setting.condition.resultTemporary
           EmitC.ScalarClight.boolType)
-        (.sequence setting.success.decrementStatement
+        (.sequence (GeneratedMainSimulation.resultCallStatement LP64ClightContext.context
+            setting.success.decrementFunctionIdentifier setting.success.resultIdentifier)
           (.sequence setting.success.taskStatement
             setting.success.runMainStatement))
         data.runAfterInitialization.elseStatement)

@@ -39,7 +39,7 @@ open CertiLean CertiLean.Source.Claim CertiLean.EndToEnd
 /-- The first of two bytes if `b` holds, the second otherwise. -/
 def pickByte (b : Bool) (x y : UInt8) : UInt8 := if b then x else y
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pickByte
 
@@ -67,7 +67,7 @@ def isWarm : Shade → Bool
   | .green => false
   | .blue => false
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean isWarm
 
@@ -100,7 +100,7 @@ def nextShade : Shade → Shade
   | .green => .blue
   | .blue => .red
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean nextShade
 
@@ -119,7 +119,7 @@ example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
       nextShade :=
   nextShade.certified.total runtime
 
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean Shade.ctorIdx
 
@@ -153,7 +153,7 @@ set_option linter.unusedVariables false in
 def sample08 (x0 : Bool) (x1 : UInt64) : USize :=
   1
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean sample08
 
@@ -174,7 +174,7 @@ set_option linter.unusedVariables false in
 def sample48 (x0 : UInt8) (x1 : UInt32) : UInt16 :=
   (if x0 == 1 then (200 + 0) else 200)
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean sample48
 

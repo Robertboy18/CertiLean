@@ -14,8 +14,6 @@ import CertiLean.Simulation.Concrete.Closure.Shared
 The facts of the source locals and heap that the closure cases of `Closure/ObjTag.lean` carry, and
 the steps that keep them. None of them reads a certificate:
 
-* `LocatedEntryRelation.ClosureCountedRecursive.strengthen`: a closure simulation at a fact is one
-  at every stronger fact;
 * `ObjectTagDiscriminant.of_shapesOf`: a constructor value stays one in a state whose objects keep
   their payloads when its object is still allocated there;
 * `ObjectTagDiscriminant.release` and `ObjectTagDiscriminant.decrementOwned`: the release and the
@@ -51,46 +49,6 @@ open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.GeneratedMain
-
-namespace LocatedEntryRelation
-
-/-- A closure simulation at a fact is one at every stronger fact: the fact is an entry premise. -/
-theorem ClosureCountedRecursive.strengthen
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {code : Name → Value}
-    {headroom : Nat}
-    {fact stronger : Runtime.State → Prop}
-    {body : Code .impure}
-    (simulation :
-      ClosureCountedRecursive program runtime primitives projectionIds directContext lowered
-        functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-        sourceJoins sourceResult resultRelation code headroom fact body)
-    (implies : ∀ state, stronger state → fact state) :
-    ClosureCountedRecursive program runtime primitives projectionIds directContext lowered
-      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-      sourceJoins sourceResult resultRelation code headroom stronger body := by
-  intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts holds
-    closures sourceTyped rootExtension rootFrame execution
-  exact simulation reservedValid rootAvoids rootBelow localsUnreserved located counts
-    (implies _ holds) closures sourceTyped rootExtension rootFrame execution
-
-end LocatedEntryRelation
 
 /-- A constructor value stays one in a state whose objects keep their payloads
 (`State.ShapesOf`) when its object is still allocated there. -/

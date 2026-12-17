@@ -282,6 +282,7 @@ theorem callReturnAbove_of_outside
     (ready :
       CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
         counted pointers cells false false callee.code)
+    (guarded : counted = true → Runtime.setsGuarded true [] [] callee.code = true)
     (tables :
       ∀ reserved allocation memory, above reserved allocation memory →
         (StaticValues.mk pointers value).PlacedAt callee.directContext program.input reserved
@@ -313,7 +314,7 @@ theorem callReturnAbove_of_outside
       (GeneratedValueType · callee.declaration.type) headroom headroom arguments state
       (Source.Model.leave state bodyState) result :=
   module.callReturnAbove (DeclaredNonvoid.of_outside outside)
-    baseContext_eq ready tables fits atZero typed bound execution
+    baseContext_eq ready guarded tables fits atZero typed bound execution
 
 end CountedReadModule
 

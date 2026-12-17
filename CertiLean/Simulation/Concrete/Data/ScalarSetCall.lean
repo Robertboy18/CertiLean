@@ -390,7 +390,7 @@ theorem scalarSetArguments_evaluate
       canonical
   rw [lowering.clightArguments_eq]
   exact
-    .cons objectRead.evaluation (objectRead.objectPointerCast objectType) <|
+    .cons objectRead.evaluation (objectRead.toTargetRead.objectPointerCast objectType) <|
       .cons offsetEvaluation offsetCast <|
       .cons valueRead.evaluation valueCast <|
       .nil
@@ -470,7 +470,7 @@ theorem usizeSetArguments_evaluate
           LP64ClightContext.context, Surface.TargetModel.lp64])
   rw [lowering.clightArguments_eq]
   exact
-    .cons objectRead.evaluation (objectRead.objectPointerCast objectType) <|
+    .cons objectRead.evaluation (objectRead.toTargetRead.objectPointerCast objectType) <|
       .cons
         (evalEmittedNatLiteral (clightModel program runtime)
           LP64ClightContext.context targetLocals targetTemps memory index)

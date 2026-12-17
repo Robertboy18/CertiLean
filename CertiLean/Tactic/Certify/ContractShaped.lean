@@ -136,8 +136,11 @@ for `root`, the constructor shape of those layouts for each such read, and no re
 search of the arms (`leafArms`) without call targets leaves a hole, and with the call targets
 `comparisonNames` none; and the arms pass the leaf check at those reads (`leaves`). The candidate
 is counted, with `root` as `Shaped.Candidate.discriminant` and those shapes as
-`Shaped.Candidate.objectShapes`; `none` otherwise. -/
-def fieldsCandidate? (declaration : Decl .impure) : MetaM (Option Shaped.Candidate) := do
+`Shaped.Candidate.objectShapes`; `none` otherwise. The searches read the closed terms `onceNames`
+through their once cells (`Body.SearchContext.onceNames`) and the ground statics `staticNames` as
+`read` nodes. -/
+def fieldsCandidate? (declaration : Decl .impure) (onceNames : Array Name := #[])
+    (staticNames : Array Name := #[]) : MetaM (Option Shaped.Candidate) := do
   let .code code := declaration.value | return none
   if SelfTail.tailCall declaration.name code then return none
   let some (reads, _) := Shaped.leadingReads? code | return none
@@ -171,7 +174,7 @@ def fieldsCandidate? (declaration : Decl .impure) : MetaM (Option Shaped.Candida
   let holes (targetNames : Array (Option Name)) : MetaM (Option Nat) := do
     let context : Body.SearchContext :=
       { profile := unused, module := unused, P := unused, callee := unused, targetNames,
-        checkNodes := false }
+        checkNodes := false, onceNames, staticNames }
     let mut count := 0
     for arm in leafArms objects code do
       let .ok armE := Quote.quoteCode arm | return none
@@ -193,19 +196,24 @@ position and at `selfCalls` for a body whose increments and decrements are all p
 (`Module.persistentCounts`) or that has no self call in tail position, with the tree shape also at
 each other parameter and the locals of its recursive fields (`Module.treeLocals`) when the body has
 a `cases` on one of them and all such `cases` have constructor alternatives of the constructors of
-the candidate only (`allCases`), when the arms pass the leaf check at the locals of the tree shape
+the candidate only (`allCases`), or with the shape `ObjectShape.treeAt` that shape at each such
+parameter and the locals of `Module.treeAtLocals` when the shape checker accepts the declaration
+(`checkModule`) with it there too, when the arms pass the leaf check at the locals of the tree shape
 (`leaves`); without a candidate of `Shaped.tailCandidate?`, the candidate of `fieldsCandidate?`;
-`none` otherwise. -/
-def candidate? (declaration : Decl .impure) : MetaM (Option Shaped.Candidate) := do
+`none` otherwise. The searches read the closed terms `onceNames` through their once cells and the
+ground statics `staticNames` as `read` nodes. -/
+def candidate? (declaration : Decl .impure) (onceNames : Array Name := #[])
+    (staticNames : Array Name := #[]) : MetaM (Option Shaped.Candidate) := do
   let .code code := declaration.value | return none
   let some candidate ← Shaped.tailCandidate? declaration (counts := false) comparisonNames
       (selfTails := SelfTail.tailCall declaration.name code)
       (selfCalls := Module.persistentCounts code || !SelfTail.tailCall declaration.name code)
-    | fieldsCandidate? declaration
+      (onceNames := onceNames) (staticNames := staticNames)
+    | fieldsCandidate? declaration onceNames staticNames
   -- With the shape `ObjectShape.treeAt` (`Shaped.Candidate.treeEntries`): the candidate of
   -- `fieldsCandidate?` when there is one, and the tree shape at no other parameter.
   unless candidate.treeEntries.isEmpty do
-    if let some fields ← fieldsCandidate? declaration then return some fields
+    if let some fields ← fieldsCandidate? declaration onceNames staticNames then return some fields
   let recursive := (candidate.trees.head?.map (·.2)).getD []
   let names := candidate.constructors.map (·.name)
   -- A `cases` with constructor alternatives of the candidate's constructors only.
@@ -213,26 +221,41 @@ def candidate? (declaration : Decl .impure) : MetaM (Option Shaped.Candidate) :=
     cases.alts.any (· matches .ctorAlt ..) && cases.alts.all fun
       | .ctorAlt info _ _ => names.contains info.name
       | _ => true
+  -- With the shape `ObjectShape.treeAt`, the locals of `Module.treeAtLocals` of the parameter.
+  let entries := candidate.treeEntries.map fun (info, positions) => (info.cidx, positions)
   let others := declaration.params.toList.filterMap fun parameter =>
-    let locals := parameter.fvarId :: Module.treeLocals recursive [parameter.fvarId] code
+    let locals := parameter.fvarId :: if candidate.treeEntries.isEmpty then
+        Module.treeLocals recursive [parameter.fvarId] code
+      else Module.treeAtLocals entries [(parameter.fvarId, none)] code
     let on := (allCases code).filter (locals.contains ·.discr)
-    if candidate.treeEntries.isEmpty && parameter.fvarId != candidate.discriminant &&
-        !on.isEmpty && on.all ofCandidate then
+    if parameter.fvarId != candidate.discriminant && !on.isEmpty && on.all ofCandidate then
       some (locals.map (·, recursive))
     else none
+  -- With the shape `ObjectShape.treeAt`, the other parameters have it only when the shape checker
+  -- accepts the declaration with it at their locals too.
+  let others := if candidate.treeEntries.isEmpty then others else
+    let locals := candidate.trees.map (·.1) ++ others.flatten.map (·.1)
+    let tree : ObjectShape := .treeAt (candidate.treeEntries.map fun (info, positions) =>
+      (.ofInfo info, positions)) none
+    if CertiLean.Simulation.Concrete.Heap.checkModule [declaration]
+        ⟨fun _ localId => if locals.contains localId then some tree else none, fun _ => none⟩ then
+      others
+    else []
   let candidate := { candidate with trees := candidate.trees ++ others.flatten }
   return if candidate.headerCalls && leaves (candidate.trees.map (·.1)) code then some candidate
     else none
 
 /-- Whether the body of `f` in the evaluation under `Config.lp64` (`lp64Compiled?`) has a candidate
 of the route (`candidate?`): `some true` for a body with a self call in tail position, `some false`
-for a body without one, `none` for no candidate. -/
-def candidate (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name) :
-    MetaM (Option Bool) := do
+for a body without one, `none` for no candidate; the searches read the closed terms `onceNames`
+through their once cells and the ground statics `staticNames` as `read` nodes. -/
+def candidate (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name)
+    (onceNames : Array Name := #[]) (staticNames : Array Name := #[]) : MetaM (Option Bool) := do
   let some (.ok evaluation) := lp64Compiled? | return none
   let some definition := evaluation.definitions.find? (·.declaration.name == f) | return none
   let .code code := definition.declaration.value | return none
-  return (← candidate? definition.declaration).map fun _ => SelfTail.tailCall f code
+  return (← candidate? definition.declaration onceNames staticNames).map fun _ =>
+    SelfTail.tailCall f code
 
 /-- The list of the layouts `layouts`, as `Module.layoutsE` gives it for constructors. -/
 def layoutListE (layouts : List ConstructorLayout) : MetaM Expr :=
@@ -270,6 +293,23 @@ def objectShapeE : ObjectShape → MetaM Expr
       return mkApp2 (mkConst ``ObjectShape.treeAt) (← mkListLit
         (mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``ConstructorLayout) positionsType)
           pairs) tagE
+  | .typed table type => do
+      let pairType := mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``Nat) (mkConst ``Nat)
+      let childrenType := mkApp (mkConst ``List [.zero]) pairType
+      let entryType := mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``ConstructorLayout)
+        childrenType
+      let types ← table.mapM fun entries => do
+        mkListLit entryType (← entries.mapM fun (layout, children) => do
+          return mkApp4 (mkConst ``Prod.mk [.zero, .zero]) (mkConst ``ConstructorLayout)
+            childrenType
+            (mkApp4 (mkConst ``ConstructorLayout.mk) (mkNatLit layout.tag)
+              (mkNatLit layout.objectFields) (mkNatLit layout.usizeFields)
+              (mkNatLit layout.scalarBytes))
+            (← mkListLit pairType (children.map fun (index, child) =>
+              mkApp4 (mkConst ``Prod.mk [.zero, .zero]) (mkConst ``Nat) (mkConst ``Nat)
+                (mkNatLit index) (mkNatLit child))))
+      return mkApp2 (mkConst ``ObjectShape.typed)
+        (← mkListLit (mkApp (mkConst ``List [.zero]) entryType) types) (mkNatLit type)
 
 /-- The shape context of the route for the candidate `candidate`: each local of
 `Shaped.Candidate.objectShapes` has its shape there, when that list is not empty; otherwise each
@@ -522,27 +562,26 @@ def tableE (typeNames : List Name) : MetaM (Option (Expr × List Expr)) := do
   return some (← mkListLit (mkApp (mkConst ``List [.zero]) entryType) types.toList,
     layouts.toList)
 
-/-- The typed claim for `f` under the namespace `ns`, from its claim `refinesName`,
-`EndToEnd.HeaderContractShapedCallRefines`, at the parameters `typed`, each with its inductive
-type (`treeParameters?`, or the parameters of the object `cases` of the join route). It adds
-`ns.table`, the type table of their types, each once (`tableE`); `ns.types`, which gives each of
-them the index of its type; for the type `i`, `ns.table_constructors_<i+1>`: its layouts are those
-of all the constructors of the type, and they cover its tags (`Shaped.constructorsCover`);
-`ns.types_covers`: `TypeTable.Covers` of them, the shape context and the parameters of the
-declaration of the claim is `true`, by one kernel evaluation; and `ns.typed`,
-`HeaderContractShapedCallRefines.typed` of the claim. Its result: the name of `ns.typed` and the
-theorems with the kernel's heartbeats of each; `none`, with the environment restored, when `typed`
-is empty or one of them fails. -/
-def typedClaim? (hooks : Module.Hooks) (f ns refinesName : Name) (typed : List (FVarId × Name)) :
-    Elab.TermElabM (Option (Name × Array (Name × Nat))) := do
+/-- The table-typed claim for `f` under the namespace `ns`, from its claim `refinesName` at the
+shape context `shapesE` and the declaration `declarationE`, at the parameters `typed`, each with
+its inductive type. It adds `ns.table`, the type table of their types, each once (`tableE`);
+`ns.types`, which gives each of them the index of its type; for the type `i`,
+`ns.table_constructors_<i+1>`: its layouts are those of all the constructors of the type, and they
+cover its tags (`Shaped.constructorsCover`); `ns.types_covers`: `TypeTable.Covers` of them, the
+shape context and the parameters of the declaration is `true`, by one kernel evaluation; and
+`ns.typed`, the proof `typedOf table types covers` of the typed claim at the constants of the
+table, the types and the cover, with the documentation `typedDoc typesName coversName`. Its result:
+the names of `ns.typed` and `ns.types` and the theorems with the kernel's heartbeats of each;
+`none`, with the environment restored, when `typed` is empty or one of them fails. -/
+def tableClaim? (hooks : Module.Hooks) (f ns refinesName : Name) (shapesE declarationE : Expr)
+    (typed : List (FVarId × Name)) (typedOf : Expr → Expr → Expr → Expr)
+    (typedDoc : Name → Name → String) :
+    Elab.TermElabM (Option (Name × Name × Array (Name × Nat))) := do
   let env ← getEnv
   try
     if typed.isEmpty then return none
     let typeNames := (typed.map (·.2)).eraseDups
     let some (tableValue, layouts) ← tableE typeNames | return none
-    let refinesType := (← getConstInfo refinesName).type.consumeMData
-    unless refinesType.isAppOfArity ``HeaderContractShapedCallRefines 5 do return none
-    let arguments := refinesType.getAppArgs
     let tableName := ns ++ `table
     hooks.addDefinition tableName (mkConst ``TypeTable) tableValue
       s!"The type table of the typed claim for `{f}`: the type `i` has the layouts of all the \
@@ -570,10 +609,10 @@ def typedClaim? (hooks : Module.Hooks) (f ns refinesName : Name) (typed : List (
             `{typeName}`, and the tag `{tagName}.ctorIdx` of every value of `{tagName}`, with its \
             universe parameters at 0, is the tag of one of them.")
     let parametersE ← mkAppM ``Array.toList
-      #[← mkAppM ``Signature.params #[← mkAppM ``Decl.toSignature #[arguments[3]!]]]
+      #[← mkAppM ``Signature.params #[← mkAppM ``Decl.toSignature #[declarationE]]]
     let coversName := ns ++ `types_covers
     let coversType ← mkEq
-      (mkApp4 (mkConst ``TypeTable.Covers) (mkConst tableName) (mkConst typesName) arguments[1]!
+      (mkApp4 (mkConst ``TypeTable.Covers) (mkConst tableName) (mkConst typesName) shapesE
         parametersE)
       (mkConst ``Bool.true)
     let covers ← hooks.addTheorem coversName coversType
@@ -582,22 +621,40 @@ def typedClaim? (hooks : Module.Hooks) (f ns refinesName : Name) (typed : List (
         `{refinesName}` at the parameters of its declaration: every value of the type of a \
         parameter with a shape has that shape (`TypeTable.Covers`), by one kernel evaluation."
     let typedName := ns ++ `typed
-    let typedValue := mkAppN (mkConst ``HeaderContractShapedCallRefines.typed)
-      (arguments ++ #[mkConst tableName, mkConst typesName, mkConst coversName,
-        mkConst refinesName])
+    let typedValue := typedOf (mkConst tableName) (mkConst typesName) (mkConst coversName)
     let typedType ← instantiateMVars (← inferType typedValue)
     let typedTheorem ← hooks.addTheorem typedName typedType typedValue
+      (typedDoc typesName coversName)
+    return some (typedName, typesName,
+      theorems ++ #[(coversName, covers), (typedName, typedTheorem)])
+  catch error =>
+    trace[Meta.debug] "table typed: {f}: the typed claim: {error.toMessageData}"
+    setEnv env
+    return none
+
+/-- The typed claim for `f` under the namespace `ns`, from its claim `refinesName`,
+`EndToEnd.HeaderContractShapedCallRefines`, at the parameters `typed`, each with its inductive
+type (`treeParameters?`, or the parameters of the object `cases` of the join route): `tableClaim?`
+at its shape context and declaration, whose `ns.typed` is `HeaderContractShapedCallRefines.typed`
+of the claim. Its result: the name of `ns.typed` and the theorems with the kernel's heartbeats of
+each; `none`, with the environment restored, when the claim has another form, `typed` is empty or
+one of them fails. -/
+def typedClaim? (hooks : Module.Hooks) (f ns refinesName : Name) (typed : List (FVarId × Name)) :
+    Elab.TermElabM (Option (Name × Array (Name × Nat))) := do
+  let some info := (← getEnv).find? refinesName | return none
+  let refinesType := info.type.consumeMData
+  unless refinesType.isAppOfArity ``HeaderContractShapedCallRefines 5 do return none
+  let arguments := refinesType.getAppArgs
+  let typed? ← tableClaim? hooks f ns refinesName arguments[1]! arguments[3]! typed
+    (fun table types covers => mkAppN (mkConst ``HeaderContractShapedCallRefines.typed)
+      (arguments ++ #[table, types, covers, mkConst refinesName]))
+    fun typesName coversName =>
       s!"The typed claim of `{f}` (`EndToEnd.HeaderContractTypedCallRefines`, claim level 1 \
         under the contract scope): every terminating run of its body from arguments of the \
         parameter types, those of the parameters of `{typesName}` values of their types \
         {typed.map (·.2)} (`ParametersOfTypes`), is a `ClightCallRunAt` of its function at the \
         contract runtime of every entry world and entry heap \
         (`HeaderContractShapedCallRefines.typed` of `{refinesName}` on `{coversName}`)."
-    return some (typedName,
-      theorems ++ #[(coversName, covers), (typedName, typedTheorem)])
-  catch error =>
-    trace[Meta.debug] "contract shaped: {f}: the typed claim: {error.toMessageData}"
-    setEnv env
-    return none
+  return typed?.map fun (typedName, _, theorems) => (typedName, theorems)
 
 end CertiLean.Tactic.Certify.ContractShaped

@@ -46,7 +46,7 @@ open CertiLean.EmitC.Clight1.InternalExecution
 the external function `external`. -/
 def decRefExternalFundef (ids : CtorReleaseHeaderClight.Identifiers)
     (external : Clight.ExternalFunction) : Clight.Fundef :=
-  .external external [CtorReleaseHeaderClight.objectPointerType ids] .void
+  .external external [ids.projection.objectPointerType] .void
     Clight.defaultCallingConvention
 
 /--
@@ -71,18 +71,18 @@ structure DecHeapExternalExecution
       initialMemory locals temps entryMemory
   parameter :
     LocalRead model locals entryMemory ids.projection.objectParameter
-      (CtorReleaseHeaderClight.objectPointerType ids) objectValue
+      ids.projection.objectPointerType objectValue
   callTemporary_ne_objectParameter :
     ids.projection.callTemporary ≠ ids.projection.objectParameter
   argumentCast :
-    model.cast objectValue (CtorReleaseHeaderClight.objectPointerType ids)
-        (CtorReleaseHeaderClight.objectPointerType ids) entryMemory =
+    model.cast objectValue ids.projection.objectPointerType
+        ids.projection.objectPointerType entryMemory =
       some objectValue
   classifyIsScalar :
     model.classifyFunction
         (CtorReleaseHeaderClight.isScalarFunctionExpression ids).typeOf =
       some
-        ([CtorReleaseHeaderClight.objectPointerType ids],
+        ([ids.projection.objectPointerType],
           CtorReleaseHeaderClight.uint8Type, Clight.defaultCallingConvention)
   isScalarResolution :
     LeanObjectTagClight.GlobalFundefResolution model locals entryMemory ids.isScalar
@@ -102,7 +102,7 @@ structure DecHeapExternalExecution
     model.classifyFunction
         (CtorReleaseHeaderClight.decRefFunctionExpression ids).typeOf =
       some
-        ([CtorReleaseHeaderClight.objectPointerType ids], .void,
+        ([ids.projection.objectPointerType], .void,
           Clight.defaultCallingConvention)
   decRefResolution :
     LeanObjectTagClight.GlobalFundefResolution model locals entryMemory ids.decRef
@@ -247,7 +247,7 @@ theorem exists_decHeapExternalExecution (program : CheckedProgram)
   obtain ⟨entryLocals, temps, entryMemory, entry⟩ :=
     Laws.GeneratedMain.Clight1Execution.Entry.unary_nonempty program runtime
       (GeneratedMain.DataRuntimeHeaderClight.decFunction ids)
-      ids.projection.objectParameter (objectPointerType ids) (.pointer block Offset.zero)
+      ids.projection.objectParameter ids.projection.objectPointerType (.pointer block Offset.zero)
       memory rfl rfl (.pointer _ _)
   have entryPreservation : memory.PreservesExistingBlocks entryMemory :=
     Memory.functionEntry_preservesExistingBlocks program runtime entry

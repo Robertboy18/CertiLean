@@ -27,13 +27,14 @@ A `NestedJoinPlacement` gives all of them:
 * `EmittedFunctionNestedJoinOrigins emitted root`: every join that the lexical history at a point
   of the spine at `root` declares has a nested placement at which the locals of its captured
   history, its parameters and the parameters of the joins visible at it have origins;
-* `EmittedFunctionNestedJoinOrigins.ofCertified`: these origins hold for every certified function
-  whose entry is not boxed and whose parameters have non-void types, wherever its body declares
-  its joins;
+* `EmittedFunctionNestedJoinOrigins.ofCertifiedPresent`: these origins hold for every certified
+  function whose entry is not boxed, at a root whose parameters are its parameters that are not
+  void, wherever its body declares its joins; `ofCertified` is the case where none is void;
 * `JumpStructuralEnvironment.ofNestedJoinOrigins`: the structural jump environment of the
   generated function at `root` from these origins;
-* `JumpStructuralEnvironment.ofCertified`: the structural jump environment of every certified
-  function with a non-boxed entry and non-void parameters, wherever its body declares its joins;
+* `JumpStructuralEnvironment.ofCertifiedPresent`: the structural jump environment of every
+  certified function with a non-boxed entry, at a root whose parameters are its parameters that
+  are not void, wherever its body declares its joins; `ofCertified` is the case where none is void;
 * `JoinedCallee.jumpStructural`: that environment at the root of a callee's parameters and body;
 * `JoinedCallee.returning_of_headCheckAt`, `returning_of_checkAt` and `returning_of_check`: the
   call of a callee whose checked body declares join points returns with continuation `stop`.
@@ -209,21 +210,21 @@ structure EmittedFunctionNestedJoinOrigins {model : ClightSemantics.Model}
               Nonempty (ScopedJoinParameterOrigins emitted placement.scope capture.1 capture.2.1)
 
 /--
-**The nested join origins of a certified function.** For the emitted function `emitted` of the
-declaration `declaration` of a certified function section (`certificate`, `member`) whose entry is
-not boxed (`notBoxed`) and whose parameters are the parameters of the root (`parameters_eq`) with
-non-void types (`nonvoid`), every join declared along the lexical spine at `root`, wherever the
-body declares it, has a nested placement with origins for the locals of its captured history, its
-parameters and the parameters of the joins visible at it. Along the spine, the current point is a
-point of the spine of an emitted block (`BlockPosition`) whose statement is nested in the emitted
-body; the function parameters are C parameters (`EmittedFunctionSectionMember.parameterOrigin`);
-the variables of the let declarations and the join parameters before the point are declared in
-that block or in the blocks that enclose it; and all these declarations are in the scope of the
-label of a join declared at the point (`BlockPosition.joinLabel`,
-`EmittedFunctionStartPlacement.labelPlacement`) and of every block nested in it
-(`BlockPosition.emission`).
+**The nested join origins of a certified function, at its parameters that are not void.** For the
+emitted function `emitted` of the declaration `declaration` of a certified function section
+(`certificate`, `member`) whose entry is not boxed (`notBoxed`) and whose parameters that are not of
+the void type are the parameters of the root (`parameters_eq`), every join declared along the
+lexical spine at `root`, wherever the body declares it, has a nested placement with origins for the
+locals of its captured history, its parameters and the parameters of the joins visible at it. Along
+the spine, the current point is a point of the spine of an emitted block (`BlockPosition`) whose
+statement is nested in the emitted body; the function parameters are C parameters
+(`EmittedFunctionSectionMember.parameterOrigin`); the variables of the let declarations and the join
+parameters before the point are declared in that block or in the blocks that enclose it; and all
+these declarations are in the scope of the label of a join declared at the point
+(`BlockPosition.joinLabel`, `EmittedFunctionStartPlacement.labelPlacement`) and of every block
+nested in it (`BlockPosition.emission`).
 -/
-theorem EmittedFunctionNestedJoinOrigins.ofCertified
+theorem EmittedFunctionNestedJoinOrigins.ofCertifiedPresent
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {output : String}
     (certificate :
@@ -240,8 +241,8 @@ theorem EmittedFunctionNestedJoinOrigins.ofCertified
     (notBoxed :
       ¬((resolved.context runtimeBoundary).closureMaxArgs < declaration.params.size ∧
         member.info.boxedName = true))
-    (parameters_eq : root.parameters = declaration.params.toList)
-    (nonvoid : ∀ parameter ∈ declaration.params.toList, parameter.type.isVoid = false) :
+    (parameters_eq :
+      root.parameters = declaration.params.toList.filter fun parameter => !parameter.type.isVoid) :
     EmittedFunctionNestedJoinOrigins emitted root where
   declares := by
     intro globals limits _ _ _ _ _ _ spine declares
@@ -335,9 +336,9 @@ theorem EmittedFunctionNestedJoinOrigins.ofCertified
                 (ParameterVariableData (ScopedLocalOrigin emitted (declarations ++ blockScope))
                   root.parameters) := by
             refine ParameterVariableData.nonempty fun parameter parameterMember => ?_
-            rw [parameters_eq] at parameterMember
-            obtain ⟨origin⟩ := member.parameterOrigin notBoxed parameterMember
-              (nonvoid parameter parameterMember) (functionReady.parameter parameterMember)
+            rw [parameters_eq, List.mem_filter] at parameterMember
+            obtain ⟨origin⟩ := member.parameterOrigin notBoxed parameterMember.1
+              (by simpa using parameterMember.2) (functionReady.parameter parameterMember.1)
             exact ⟨.emitted origin⟩
           exact ⟨fun declares => False.elim (JoinHistory.not_declares_empty_addParams _ declares),
             Or.inl ⟨root.body, declarations, statements, blockScope, blockEmission,
@@ -520,6 +521,36 @@ theorem EmittedFunctionNestedJoinOrigins.ofCertified
             exact Or.inr joinFree
     exact (invariant spine rfl).1 declares
 
+/--
+**The nested join origins of a certified function whose parameters are not void.** For the emitted
+function `emitted` of the declaration `declaration` of a certified function section (`certificate`,
+`member`) whose entry is not boxed (`notBoxed`) and whose parameters are the parameters of the root
+(`parameters_eq`) with non-void types (`nonvoid`): `ofCertifiedPresent`, as the parameters that are
+not void are then all of them.
+-/
+theorem EmittedFunctionNestedJoinOrigins.ofCertified
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {output : String}
+    (certificate :
+      Pipeline.FunctionSectionCertificate resolved runtimeBoundary LP64ClightContext.context
+        output)
+    {model : ClightSemantics.Model} {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction} {continuation : ClightSemantics.Continuation model}
+    {root : LexicalRoot}
+    {emitted :
+      EmittedFunctionStartPlacement directContext root.body LP64ClightContext.context lowered
+        continuation}
+    {declaration : Decl .impure}
+    (member : EmittedFunctionSectionMember resolved runtimeBoundary declaration emitted)
+    (notBoxed :
+      ¬((resolved.context runtimeBoundary).closureMaxArgs < declaration.params.size ∧
+        member.info.boxedName = true))
+    (parameters_eq : root.parameters = declaration.params.toList)
+    (nonvoid : ∀ parameter ∈ declaration.params.toList, parameter.type.isVoid = false) :
+    EmittedFunctionNestedJoinOrigins emitted root :=
+  ofCertifiedPresent certificate member notBoxed
+    (parameters_eq.trans (filter_nonvoid_of_nonvoid nonvoid).symm)
+
 namespace JumpStructuralEnvironment
 
 /--
@@ -559,11 +590,52 @@ theorem ofNestedJoinOrigins {program : CheckedProgram} {runtime : Runtime.Interf
 /--
 **The structural jump environment of every certified function, wherever its body declares its
 joins.** For the emitted function `emitted` of the declaration `declaration` of a certified
-function section (`certificate`, `member`) whose entry is not boxed, whose parameters are the
-parameters of `root` and none of which is void, every jump selected at a lexical entry anchored
+function section (`certificate`, `member`) whose entry is not boxed and whose parameters that are
+not void are the parameters of `root`, every jump selected at a lexical entry anchored
 at `root` has its structural setup: the labels of the body are distinct
 (`SingletonEmittedCodeLowering.rootRegion`) and the joins have nested origins
-(`EmittedFunctionNestedJoinOrigins.ofCertified`).
+(`EmittedFunctionNestedJoinOrigins.ofCertifiedPresent`).
+-/
+theorem ofCertifiedPresent {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary} {output : String}
+    (certificate :
+      Pipeline.FunctionSectionCertificate resolved runtimeBoundary LP64ClightContext.context
+        output)
+    {directContext : Direct.Context} {lowered : ToClight.LoweredFunction}
+    {functionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
+    {root : LexicalRoot}
+    {emitted :
+      EmittedFunctionStartPlacement directContext root.body LP64ClightContext.context lowered
+        functionContinuation}
+    {declaration : Decl .impure}
+    (member : EmittedFunctionSectionMember resolved runtimeBoundary declaration emitted)
+    (notBoxed :
+      ¬((resolved.context runtimeBoundary).closureMaxArgs < declaration.params.size ∧
+        member.info.boxedName = true))
+    (parameters_eq :
+      root.parameters = declaration.params.toList.filter fun parameter => !parameter.type.isVoid) :
+    JumpStructuralEnvironment program runtime projectionIds directContext lowered
+      functionContinuation (some root) := by
+  have labelsUnique :
+      GeneratedLabelReadiness.Code.GeneratedLabelsUnique directContext root.body := by
+    rw [member.context_eq]
+    exact certificate.codeGeneratedLabelsUnique member.declarationMember member.value_eq
+  obtain ⟨singleton⟩ :=
+    SingletonEmittedCodeLowering.ofLowering emitted.bodyEmission emitted.bodyLowering
+  exact ofNestedJoinOrigins certificate member
+    (singleton.rootRegion emitted member.context_eq member.requireFunction_eq member.active
+      member.value_eq member.emission labelsUnique
+      LP64ClightContext.sourceIdentifiersInjective).functionLabelsNodup
+    (EmittedFunctionNestedJoinOrigins.ofCertifiedPresent certificate member notBoxed
+      parameters_eq)
+
+/--
+**The structural jump environment of every certified function whose parameters are not void,
+wherever its body declares its joins.** For the emitted function `emitted` of the declaration
+`declaration` of a certified function section (`certificate`, `member`) whose entry is not boxed,
+whose parameters are the parameters of `root` and none of which is void: `ofCertifiedPresent`, as
+the parameters that are not void are then all of them.
 -/
 theorem ofCertified {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {resolved : Resolve.FunctionSection}
@@ -585,19 +657,9 @@ theorem ofCertified {program : CheckedProgram} {runtime : Runtime.Interface}
     (parameters_eq : root.parameters = declaration.params.toList)
     (nonvoid : ∀ parameter ∈ declaration.params.toList, parameter.type.isVoid = false) :
     JumpStructuralEnvironment program runtime projectionIds directContext lowered
-      functionContinuation (some root) := by
-  have labelsUnique :
-      GeneratedLabelReadiness.Code.GeneratedLabelsUnique directContext root.body := by
-    rw [member.context_eq]
-    exact certificate.codeGeneratedLabelsUnique member.declarationMember member.value_eq
-  obtain ⟨singleton⟩ :=
-    SingletonEmittedCodeLowering.ofLowering emitted.bodyEmission emitted.bodyLowering
-  exact ofNestedJoinOrigins certificate member
-    (singleton.rootRegion emitted member.context_eq member.requireFunction_eq member.active
-      member.value_eq member.emission labelsUnique
-      LP64ClightContext.sourceIdentifiersInjective).functionLabelsNodup
-    (EmittedFunctionNestedJoinOrigins.ofCertified certificate member notBoxed parameters_eq
-      nonvoid)
+      functionContinuation (some root) :=
+  ofCertifiedPresent certificate member notBoxed
+    (parameters_eq.trans (filter_nonvoid_of_nonvoid nonvoid).symm)
 
 end JumpStructuralEnvironment
 
@@ -643,22 +705,24 @@ open CertiLean.EmitC.RuntimeRefinement
 `stop`, from one caller world.**
 
 Let `callee` be a callee whose declaration is a member of a certified function section at the
-placement of the callee (whose jumps have their structural setup by `jumpStructural`),
-`joins` a list of join declarations and `next` a body such that `JoinBodyReady.check` accepts
-`joins.foldr .jp next` (the joins declared in order before `next`) with no leaf and the extra
-`let` steps of `letCheck`, under the program environments of erased `let`s and scalar literals
-and the box and `lean_unsigned_to_nat` headers of the program, where `stepRecursive` simulates
-each such step at the framed roots of the callee that extend the caller world `allocation`, at
-the blocks `kept` and the caller's memory `memory`. If `head` extends every framed simulation of
-`next` under the join environment of `joins` at the root frame `⟨kept, memory, _⟩` to a
-simulation of the body `callee.code` at the root frame `⟨reserved, memory, _⟩` whose result
-relation is at the frame of `kept`, then the call of `callee.lowered.function` from that world
-returns to `stop` as in `JoinedCallee.returning_keptAt`, in a memory that keeps the `kept` blocks
-of `memory`. The framed simulation of `next` is `JoinBodyReady.framedUnder_joinPoints` at the
-structural jump environment `jumpStructural`. At `joins := []`, `next := callee.code`,
-`kept := reserved` and the identity `head` it is `JoinedCallee.returning_of_checkAt`; a head of
-once reads that write the slots and cells of cold cells keeps the blocks of `reserved` outside
-them, and `LocatedRecursiveWith.joinPoints` declares the joins before such a head.
+placement of the callee (whose jumps have their structural setup at the root of its parameters
+that are not void, the parameters of its C definition, by
+`JumpStructuralEnvironment.ofCertifiedPresent`), `joins` a list of join declarations and `next` a
+body such that `JoinBodyReady.check` accepts `joins.foldr .jp next` (the joins declared in order
+before `next`) with no leaf and the extra `let` steps of `letCheck`, under the program environments
+of erased `let`s and scalar literals and the box and `lean_unsigned_to_nat` headers of the program,
+where `stepRecursive` simulates each such step at the framed roots of the callee that extend the
+caller world `allocation`, at the blocks `kept` and the caller's memory `memory`. If `head` extends
+every framed simulation of `next` under the join environment of `joins` at the root frame `⟨kept,
+memory, _⟩` to a simulation of the body `callee.code` at the root frame `⟨reserved, memory, _⟩`
+whose result relation is at the frame of `kept`, then the call of `callee.lowered.function` from
+that world returns to `stop` as in `JoinedCallee.returning_keptAt`, in a memory that keeps the
+`kept` blocks of `memory`, when the arguments that are not void are related to the C arguments. The
+framed simulation of `next` is `JoinBodyReady.framedUnder_joinPoints` at the structural jump
+environment at that root. At `joins := []`, `next := callee.code`, `kept := reserved` and the
+identity `head` it is `JoinedCallee.returning_of_checkAt`; a head of once reads that write the slots
+and cells of cold cells keeps the blocks of `reserved` outside them, and
+`LocatedRecursiveWith.joinPoints` declares the joins before such a head.
 -/
 theorem JoinedCallee.returning_of_headCheckAt
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -682,7 +746,6 @@ theorem JoinedCallee.returning_of_headCheckAt
     (notBoxed :
       ¬((resolved.context runtimeBoundary).closureMaxArgs < callee.declaration.params.size ∧
         member.info.boxedName = true))
-    (nonvoid : ∀ parameter ∈ callee.declaration.params.toList, parameter.type.isVoid = false)
     (argumentsEnvironment :
       ErasedLetProgramEnvironment certified program
         runtime functionDeclaration callee.directContext callee.lowered.function)
@@ -711,12 +774,14 @@ theorem JoinedCallee.returning_of_headCheckAt
           FramedLocatedRecursiveUnder (fun _ => True) program runtime primitives projectionIds
             callee.directContext callee.lowered .stop executionContinuation entryLocals
             rootAllocation kept memory callee.declaration.type env next clightTail
-            (some ⟨callee.declaration.params.toList, callee.code⟩) →
+            (some ⟨(callee.declaration.params.toList.filter fun parameter =>
+              !parameter.type.isVoid), callee.code⟩) →
           FramedLocatedRecursiveUnder (fun _ => True) program runtime primitives projectionIds
             callee.directContext callee.lowered .stop executionContinuation entryLocals
             rootAllocation kept memory callee.declaration.type env
             (.let declaration next) clightTail
-            (some ⟨callee.declaration.params.toList, callee.code⟩))
+            (some ⟨(callee.declaration.params.toList.filter fun parameter =>
+              !parameter.type.isVoid), callee.code⟩))
     (checked :
       JoinBodyReady.check callee.directContext callee.declaration.type (fun _ => false)
         letCheck [] (joins.foldr .jp next) = true)
@@ -730,7 +795,8 @@ theorem JoinedCallee.returning_of_headCheckAt
             callee.directContext callee.lowered .stop .stop entryLocals rootAllocation kept
             memory callee.declaration.type (joins.foldl JoinEnv.insert JoinEnv.empty)
             (.returned result bodyState) next
-            clightTail (some ⟨callee.declaration.params.toList, callee.code⟩) →
+            clightTail (some ⟨(callee.declaration.params.toList.filter fun parameter =>
+              !parameter.type.isVoid), callee.code⟩) →
           LocatedRecursiveWith (some ⟨reserved, memory, callee.declaration.type⟩)
             (some fun _ => True) program runtime primitives projectionIds callee.directContext
             callee.lowered .stop .stop entryLocals rootAllocation JoinEnv.empty
@@ -738,7 +804,8 @@ theorem JoinedCallee.returning_of_headCheckAt
             (RootFrame.resultRelation (some ⟨kept, memory, callee.declaration.type⟩)
               (ResultRelation program runtime primitives projectionIds
                 (ClightSemantics.Continuation.stop).callContinuation entryLocals rootAllocation))
-            callee.code clightTail (some ⟨callee.declaration.params.toList, callee.code⟩))
+            callee.code clightTail (some ⟨(callee.declaration.params.toList.filter fun parameter =>
+              !parameter.type.isVoid), callee.code⟩))
     (bound :
       bindParams (Runtime.model primitives) callee.declaration.params.toList arguments
         (Source.Model.enter state) = some entryState)
@@ -748,7 +815,9 @@ theorem JoinedCallee.returning_of_headCheckAt
         (.returned result bodyState))
     (relation : AllocationStateRelation projectionIds reserved allocation state memory)
     (reservedValid : ∀ block, reserved block → memory.validBlock block)
-    (related : allocation.ArgumentsRelation arguments argumentValues)
+    (related :
+      allocation.ArgumentsRelation (nonvoidEntries callee.declaration.params.toList arguments)
+        argumentValues)
     (casted :
       ArgumentsCasted program runtime memory (callee.lowered.function.parameters.map Prod.snd)
         argumentValues) :
@@ -762,21 +831,20 @@ theorem JoinedCallee.returning_of_headCheckAt
           (Source.Model.leave state bodyState) finalMemory ∧
         finalAllocation.ValueRelation result resultValue ∧
         GeneratedValueType result callee.declaration.type := by
-  have keep : (callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid) =
-      callee.declaration.params.toList :=
-    filter_nonvoid_of_nonvoid nonvoid
   exact callee.returning_keptAt (invariant := some fun _ => True)
-    (fun entryLocals _ rootAllocation extension clightTail => keep.symm ▸
+    (fun entryLocals _ rootAllocation extension clightTail =>
       head entryLocals rootAllocation extension clightTail
         ((JoinBodyReady.check_sound (primitives := primitives) (leaf := fun _ => False)
             (fun _ rejected => absurd rejected Bool.false_ne_true) letSound [] _
             checked).framedUnder_joinPoints argumentsEnvironment header literalHeader
-          (callee.jumpStructural sectionCertificate member notBoxed nonvoid)
+          (JumpStructuralEnvironment.ofCertifiedPresent
+            (root := ⟨(callee.declaration.params.toList.filter fun parameter =>
+              !parameter.type.isVoid), callee.code⟩)
+            sectionCertificate member notBoxed rfl)
           compatibility literalEnvironment literalRefinement
           (stepRecursive entryLocals rootAllocation extension) (executionContinuation := .stop)
           (clightTail := clightTail) FramedJoinBodies.empty (fun _ _ found => found) _))
-    bound typed trivial execution relation reservedValid
-    ((nonvoidEntries_of_nonvoid nonvoid).symm ▸ related) casted
+    bound typed trivial execution relation reservedValid related casted
 
 /--
 **The call of a callee whose checked body declares join points, with continuation `stop`, from one
@@ -877,10 +945,12 @@ theorem JoinedCallee.returning_of_checkAt
           (Source.Model.leave state bodyState) finalMemory ∧
         finalAllocation.ValueRelation result resultValue ∧
         GeneratedValueType result callee.declaration.type :=
-  callee.returning_of_headCheckAt sectionCertificate member notBoxed nonvoid
+  have keep := filter_nonvoid_of_nonvoid nonvoid
+  callee.returning_of_headCheckAt sectionCertificate member notBoxed
     argumentsEnvironment header literalHeader compatibility literalEnvironment literalRefinement
-    letSound stepRecursive (joins := []) checked (fun _ _ _ _ framed => framed) bound typed
-    execution relation reservedValid related casted
+    letSound (by rw [keep]; exact stepRecursive) (joins := []) checked
+    (fun _ _ _ _ framed => framed) bound typed execution relation reservedValid
+    ((nonvoidEntries_of_nonvoid nonvoid).symm ▸ related) casted
 
 /--
 **The call of a callee whose checked body declares join points, with continuation `stop`.**

@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.ParameterEntry
+import CertiLean.EndToEnd.Closing.CalleeParameters
 import CertiLean.EndToEnd.CallChain.Certificate
 import CertiLean.Tactic.Body.Profile
 import CertiLean.Tactic.CodeReady
@@ -14,11 +15,10 @@ import CertiLean.EndToEnd.Target
 # `leaf` as a framed callee
 
 `leafFunction.declaration`, the internalized declaration of `leaf` that the pipeline run
-`evaluation` records, has the body `leafCode`:
+`evaluation` records, has the body `boxSomeCode boxLet`:
 `let _x.2 := box x.1; let _x.3 := Option.some _x.2; return _x.3` (`leafValue_eq`, checked by the
-kernel). `leafPlacement` places that body in its lowered C function `leafLowered`, and
-`leafFunctionNames` is the emitted-name certificate of that function, both computed by the
-kernel from the recorded module.
+kernel). `leafPlacement`, computed by the kernel from the recorded module, places that body in its
+lowered C function `leafLowered`.
 
 In the emitter context of each declaration of the module, the C locals of the module (the
 parameters and `let`-bound locals of `leaf`, `mid` and `top`) have pairwise different names:
@@ -27,9 +27,9 @@ local table where `leafCallee` and `midCallee` need it.
 
 `leafCallee` is the `GeneratedCallee` of `leaf` in the checked program `checked`: that
 placement, the readiness facts of the function-section certificate, and the compiler facts of the
-body (`leafCodeReady`, `leafSelfCallsReady`, the parameter origin of `x.1`), each computed by the
-kernel; the field `parameterTypes` is `leafContext_localType`, the emitter context types `x.1`
-as `UInt8`.
+body (`leafCodeReady`, `leafSelfCallsReady`), each computed by the kernel, and the parameter
+origin and parameter facts of `x.1` from one kernel evaluation of
+`Closing.calleeParametersCheck`.
 
 `leafReady` certifies the body (`CalleeBodyReady`), for every runtime that includes the
 specialized-boxing and constructor layers: a `box`, then a constructor with a field, then a
@@ -70,36 +70,24 @@ abbrev boxLet : LetDecl .impure where
   type := tobj
   value := .box uint8 (uniqFVarId 1)
 
-/-- The impure LCNF body of `leaf`. -/
-abbrev leafCode : Code .impure :=
-  .let boxLet (.let someLet (.return (uniqFVarId 3)))
-
-/-- The value of `leafDeclaration` is the impure code `leafCode`. -/
-theorem leafValue_eq : leafDeclaration.value = .code leafCode := by
-  kernel_rfl
+certilean_certificate value_eq (name := leafValue_eq) (declaration := leafDeclaration)
+    (code := boxSomeCode boxLet)
 
 /-- The emitter context inside `leaf`. -/
-abbrev leafContext : Direct.Context :=
-  FunctionContext.forDeclaration (resolved.context runtime) leafDeclaration
+certilean_certificate directContext (name := leafContext) (declaration := leafDeclaration)
 
 /-- The C names and modes the emitter resolves for `leaf`. -/
-def leafInformation : Direct.FunctionInfo :=
-  okValue (Direct.requireFunction (resolved.context runtime) leafDeclaration.name)
-    (by decide +kernel)
+certilean_certificate information (name := leafInformation) (declaration := leafDeclaration)
 
 /-- `Direct.requireFunction` resolves the name of `leafDeclaration` in the emitter context `resolved.context runtime` to
 `leafInformation`. -/
-theorem leafRequireFunction_eq :
-    Direct.requireFunction (resolved.context runtime) leafDeclaration.name =
-      .ok leafInformation :=
-  eq_okValue _ _
+certilean_certificate requireFunction_eq (name := leafRequireFunction_eq)
+    (declaration := leafDeclaration) (information := leafInformation)
 
 /-- `Direct.emitFunctionDefinition` emits `leafFunction.definition` for `leafDeclaration` in the emitter context
 `resolved.context runtime`. -/
-theorem leafDefinition_eq :
-    Direct.emitFunctionDefinition (resolved.context runtime) leafDeclaration =
-      .ok (some leafFunction.definition) := by
-  kernel_rfl
+certilean_certificate definition_eq (name := leafDefinition_eq) (declaration := leafDeclaration)
+    (definition := leafFunction.definition)
 
 /-- `ToClight.lowerFunction` lowers `leafFunction.definition` with its string table to `leafLowered`. -/
 certilean_certificate lowered_eq (name := leafLowered_eq) (function := leafFunction)
@@ -108,79 +96,27 @@ certilean_certificate lowered_eq (name := leafLowered_eq) (function := leafFunct
 /-! ## The emitted placement -/
 
 /-- The lowering of `leaf`'s parameter list from the string table it is lowered with. -/
-def leafParameterLowering : List (Clight.Ident × Clight.CType) × ToClight.State :=
-  okValue
-    ((leafFunction.definition.parameters.mapM (ToClight.addParameter clightContext)).run
-      { stringTable := leafFunction.stringTable })
-    (by decide +kernel)
+certilean_certificate parameterLowering (name := leafParameterLowering)
+    (definition := leafFunction.definition) (stringTable := leafFunction.stringTable)
 
 /-- The lowering state at `_start` of `leaf`. -/
-abbrev leafStartState : ToClight.State :=
-  leafParameterLowering.2
+certilean_certificate startState (name := leafStartState) (lowering := leafParameterLowering)
 
 /-- The Surface-C body the emitter produces for `leaf`. -/
-def leafSurfaceBody : Surface.Statement :=
-  okValue (Direct.emitCode leafContext leafCode) (by decide +kernel)
+certilean_certificate body (name := leafSurfaceBody) (context := leafContext)
+    (code := boxSomeCode boxLet)
 
 /-- The checked Clight lowering of `leaf`'s body at `_start`. -/
-def leafBodyLowering : List Clight.Statement × ToClight.State :=
-  okValue ((ToClight.lowerStatements clightContext [leafSurfaceBody]).run leafStartState)
-    (by decide +kernel)
+certilean_certificate bodyLowering (name := leafBodyLowering) (body := leafSurfaceBody)
+    (state := leafStartState)
 
 /-- The emitted placement of `leaf`'s body inside its lowered C function: nothing precedes
 `_start`, as the parameter is an ordinary C parameter. -/
-def leafPlacement
-    (runtime : Concrete.Runtime.Interface)
-    (continuation : ClightSemantics.Continuation (clightModel checked runtime)) :
-    EmittedFunctionStartPlacement leafContext leafCode clightContext leafLowered
-      continuation where
-  definition := leafFunction.definition
-  stringTable := leafFunction.stringTable
-  parameters := leafParameterLowering.1
-  parameterState := leafStartState
-  bodyInitialLoweringState := leafStartState
-  bodyFinalLoweringState := leafBodyLowering.2
-  surfaceOuterBefore := []
-  body := leafSurfaceBody
-  entryName := "_start"
-  entryLabel := LP64ClightContext.sourceIdentifier "_start"
-  clightOuterBefore := []
-  bodyStatements := leafBodyLowering.1
-  bodyEmission := eq_okValue _ _
-  definitionBody := by kernel_rfl
-  parametersLowering := eq_okValue _ _
-  entryIdentifier := rfl
-  outerBeforeLowering := by
-    rw [ToClight.lowerStatements]
-    rfl
-  bodyLowering := eq_okValue _ _
-  functionLowering := leafLowered_eq
-  outerLabelsAbsent := by
-    intro statement member
-    simp at member
-
-/-- The emitted function of `leaf`, with the emission and placement data from which its
-separation from runtime helper names is derived. -/
-def leafFunctionNames
-    (runtime : Concrete.Runtime.Interface)
-    (continuation : ClightSemantics.Continuation (clightModel checked runtime)) :
-    OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-      (model := clightModel checked runtime)
-      (clightContext := LP64ClightContext.context)
-      leafContext leafLowered.function where
-  code := leafCode
-  lowered := leafLowered
-  continuation := continuation
-  placement := leafPlacement runtime continuation
-  function_eq := rfl
-  baseContext := resolved.context CallChain.runtime
-  declaration := leafDeclaration
-  info := leafInformation
-  sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-  requireFunction := leafRequireFunction_eq
-  active := by decide +kernel
-  value_eq := leafValue_eq
-  emission := leafDefinition_eq
+certilean_certificate placement (name := leafPlacement) (model := clightModel checked)
+    (definition := leafFunction.definition) (stringTable := leafFunction.stringTable)
+    (body := leafSurfaceBody) (code := boxSomeCode boxLet) (context := leafContext)
+    (lowered := leafLowered) (lowering := leafParameterLowering) (state := leafStartState)
+    (statements := leafBodyLowering) (lowered_eq := leafLowered_eq)
 
 /-! ## The C locals of the module -/
 
@@ -192,22 +128,9 @@ certilean_certificate declaration_mem (name := leafDeclaration_mem)
 
 /-! ## The generated function of `leaf` -/
 
-/-- `Direct.emitJoinPoints` emits no join points for `leafCode` in `leafContext`. -/
+/-- `Direct.emitJoinPoints` emits no join points for `boxSomeCode boxLet` in `leafContext`. -/
 certilean_certificate emitJoinPoints_eq (name := leafEmitJoinPoints_eq)
-    (context := leafContext) (code := leafCode)
-
-/-- The parameter of `leaf`'s C function: `uint8_t v_x_1_`. -/
-theorem leafLowered_parameters :
-    leafLowered.function.parameters =
-      [(LP64ClightContext.sourceIdentifier "v_x_1_", ScalarClight.uint8Type)] := by
-  kernel_rfl
-
-/-- The locals of `leaf`'s C function: the boxed parameter and the `Option.some` object. -/
-theorem leafLowered_variables :
-    leafLowered.function.variables =
-      [(LP64ClightContext.sourceIdentifier "v___x_2_", objectType),
-        (LP64ClightContext.sourceIdentifier "v___x_3_", objectType)] := by
-  kernel_rfl
+    (context := leafContext) (code := boxSomeCode boxLet)
 
 /-- The internalized parameter `x.1 : UInt8` of `leaf`. -/
 abbrev leafParameter : Param .impure where
@@ -217,19 +140,8 @@ abbrev leafParameter : Param .impure where
   borrow := false
 
 /-- The parameters of `leafDeclaration` are exactly `leafParameter`. -/
-theorem leafParams_eq : leafDeclaration.params = #[leafParameter] := by
-  kernel_rfl
-
-/-- The checked lowering binding of `leaf`'s parameter. -/
-def leafParameterBinding : ToClight.LocalBinding where
-  sourceName := "v_x_1_"
-  identifier := LP64ClightContext.sourceIdentifier "v_x_1_"
-  type := ScalarClight.uint8Type
-  kind := .variable
-
-/-- The locals of `leafStartState` are exactly `leafParameterBinding`. -/
-theorem leafStartState_locals : leafStartState.locals = [leafParameterBinding] := by
-  kernel_rfl
+certilean_certificate params_eq (name := leafParams_eq) (declaration := leafDeclaration)
+    (parameters := #[leafParameter])
 
 /-! ## The compiler readiness of `leaf` -/
 
@@ -237,138 +149,31 @@ theorem leafStartState_locals : leafStartState.locals = [leafParameterBinding] :
 `Option.some` fits the runtime limits. -/
 theorem leafCodeReady :
     CodeReady GlobalInfo.empty RuntimeLimits.lean64
-      (Scope.empty.addParams leafDeclaration.params.toList) leafCode := by
+      (Scope.empty.addParams leafDeclaration.params.toList) (boxSomeCode boxLet) := by
   rw [leafParams_eq]
   two_lets_code_ready [someInfo]
 
 /-- `leaf`'s body contains no self call. -/
-theorem leafSelfCallsReady :
-    Readiness.CodeSelfCallsReady leafContext.currentFunction
-      leafContext.currentParameters.toList leafCode :=
-  .letDecl trivial (.letDecl trivial .return)
-
-/-- `leaf`'s body creates no partial application. -/
-def leafPartialApplicationsReady
-    (runtime : Concrete.Runtime.Interface) :
-    PartialApplicationReadiness.CodeReady
-      (clightModel checked runtime) leafContext LP64ClightContext.context leafCode :=
-  .letDecl () (.letDecl () .return)
-
-/-- `leaf`'s body creates no partial application in its generated function. -/
-def leafPartialApplicationLocalsReady :
-    PartialApplicationLocalReadiness.CodeReady leafContext
-      LP64ClightContext.context leafLowered.function leafCode :=
-  .letDecl () (.letDecl () .return)
+certilean_certificate selfCallsReady (name := leafSelfCallsReady) (context := leafContext)
+    (code := boxSomeCode boxLet)
 
 /-- The lowering identifiers of `leaf`'s locals at `_start` are their source identifiers. -/
-theorem leafLoweringIdentifiers :
-    leafStartState.SourceIdentifiersAgree LP64ClightContext.context := by
-  intro name binding found
-  rw [leafStartState_locals] at found
-  simp only [ToClight.findLocal?] at found
-  split at found
-  · next sameName =>
-      cases found
-      rw [← sameName]
-      rfl
-  · cases found
-
-/-- `ToClight.findLocal?` finds `leafParameterBinding` under the name `v_x_1_` among the locals of `leafStartState`. -/
-theorem leafParameterLookup :
-    ToClight.findLocal? "v_x_1_" leafStartState.locals =
-      some leafParameterBinding := by
-  rw [leafStartState_locals]
-  simp [ToClight.findLocal?, leafParameterBinding]
-
-/-- `ToClight.ofType` translates the Surface-C type `uint8` in `LP64ClightContext.context` to the type of
-`leafParameterBinding`. -/
-theorem leafParameterTypeTranslation :
-    ToClight.ofType LP64ClightContext.context .uint8 = .ok leafParameterBinding.type := by
-  kernel_rfl
-
-/-- The checked binding of `leaf`'s parameter at `_start`. -/
-def leafParameterOrigin :
-    LocalBindingOrigin leafContext LP64ClightContext.context leafStartState
-      (uniqFVarId 1) where
-  sourceName := "v_x_1_"
-  sourceSurfaceType := .uint8
-  binding := leafParameterBinding
-  localEmission := by kernel_rfl
-  bindingLookup := leafParameterLookup
-  typeTranslation := leafParameterTypeTranslation
-  variableKind := rfl
+certilean_certificate startState_identifiers (name := leafLoweringIdentifiers)
+    (state := leafStartState)
 
 /-! ## The callee -/
 
-/-- The emitter context of `leaf` types its parameter `x.1` as `UInt8`. -/
-certilean_certificate localType (name := leafContext_localType)
-    (context := leafContext) (fvar := uniqFVarId 1) (type := uint8)
-
 /-- `leaf` as a generated callee of `checked`: its emitted placement, readiness facts and
 parameter origin, each computed by the kernel from the recorded module. -/
-def leafCallee (runtime : Concrete.Runtime.Interface) : GeneratedCallee checked runtime where
-  baseContext := resolved.context CallChain.runtime
-  directContext := leafContext
-  declaration := leafDeclaration
-  code := leafCode
-  info := leafInformation
-  lowered := leafLowered
-  placement := leafPlacement runtime .stop
-  outerEmpty := rfl
-  joinPoints := leafEmitJoinPoints_eq
-  context_eq := rfl
-  functionInfo := leafRequireFunction_eq
-  active := by decide +kernel
-  value := leafValue_eq
-  functionEmission := leafDefinition_eq
-  parametersReady :=
-    functionSectionCertificate.functionParametersCNamesReady leafDeclaration_mem
-  boxedParametersReady :=
-    functionSectionCertificate.boxedEntryParametersReady leafDeclaration_mem
-  labelsUnique :=
-    functionSectionCertificate.codeGeneratedLabelsUnique leafDeclaration_mem leafValue_eq
-  cNamesReady := functionSectionCertificate.codeCNamesReady leafDeclaration_mem leafValue_eq
-  joinResolutionReady :=
-    functionSectionCertificate.codeJoinResolutionReady leafDeclaration_mem leafValue_eq
-  jumpTypesReady :=
-    functionSectionCertificate.codeJumpTypesReady leafDeclaration_mem leafValue_eq
-  selfCallsReady := leafSelfCallsReady
-  partialApplicationsReady := ⟨leafPartialApplicationsReady runtime⟩
-  objectRepresentationsReady :=
-    functionSectionCertificate.codeObjectRepresentationsReady leafDeclaration_mem leafValue_eq
-  scalarBoxingReady :=
-    functionSectionCertificate.codeScalarBoxingReady leafDeclaration_mem leafValue_eq
-  returnTypesReady :=
-    functionSectionCertificate.codeReturnTypesReady leafDeclaration_mem leafValue_eq
-  partialApplicationLocalsReady :=
-    PartialApplicationLocalReadiness.Environment.empty
-      ⟨leafPartialApplicationLocalsReady⟩
-  globals := GlobalInfo.empty
-  globalsCovered := Readiness.ContextCoversGlobals.empty leafContext
-  ready := leafCodeReady
-  origins := .cons leafParameterOrigin .nil
-  parameters_eq := leafLowered_parameters
-  namesNodup := by
-    rw [leafLowered_parameters, leafLowered_variables]
-    simp [sourceIdentifier_eq_iff]
-  parametersByValue := by
-    rw [leafLowered_parameters]
-    intro parameter member
-    simp only [List.mem_singleton] at member
-    subst member
-    exact .int _ _ _
-  loweringIdentifiers := leafLoweringIdentifiers
-  localNamesInjective :=
-    localNamesInjective_forDeclaration
-      (by decide +kernel)
-  parametersNodup := by decide +kernel
-  parameterTypes := by
-    intro parameter member
-    have members : leafDeclaration.params.toList = [leafParameter] := by
-      rw [leafParams_eq]
-    rw [members, List.mem_singleton] at member
-    subst member
-    exact leafContext_localType
+certilean_certificate callee (name := leafCallee) (code := boxSomeCode boxLet)
+    (context := leafContext) (declaration := leafDeclaration) (information := leafInformation)
+    (lowered := leafLowered) (placement := leafPlacement runtime) (state := leafStartState)
+    (joinPoints := leafEmitJoinPoints_eq) (requireFunction_eq := leafRequireFunction_eq)
+    (value_eq := leafValue_eq) (definition_eq := leafDefinition_eq)
+    (functionSection := functionSectionCertificate) (declaration_mem := leafDeclaration_mem)
+    (selfCallsReady := leafSelfCallsReady) (globals := GlobalInfo.empty)
+    (globalsCovered := Readiness.ContextCoversGlobals.empty leafContext)
+    (ready := leafCodeReady) (loweringIdentifiers := leafLoweringIdentifiers)
 
 /-! ## The certificate of the body -/
 
@@ -384,7 +189,8 @@ with one field, with the header certificate of `lean_ctor_set`, then the `return
 checks this by one kernel evaluation of `BodyModule.validate` and concludes by
 `BodyModule.validate_sound` (`box_constructor_ready`).
 -/
-theorem leafReady : BoxConstructorReady programCertificate checked leafCallee leafCode := by
+theorem leafReady :
+    BoxConstructorReady programCertificate checked leafCallee (boxSomeCode boxLet) := by
   box_constructor_ready
 
 end

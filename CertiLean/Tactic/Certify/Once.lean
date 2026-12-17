@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Closing.OnceCold
 import CertiLean.EndToEnd.Closing.OnceInitial
 import CertiLean.EndToEnd.Closing.OnceCounted
+import CertiLean.EndToEnd.Closing.OnceObjectCold
 import CertiLean.EndToEnd.Closing.StaticOnce
 import CertiLean.Tactic.Certify.Decision
 import CertiLean.Tactic.Certify.Statics
@@ -110,7 +111,7 @@ structure Read where
   valueType : Clight.CType
 
 /-- The scalar once kind whose once read is `once` (`OnceHeaderClight.ScalarOnceKind.all`), and none
-for `lean_obj_once`, whose read from a cold cell has no claim. -/
+for `lean_obj_once`, whose read from a cold cell `refinesObjectColdClaim` takes instead. -/
 def scalarKind? (once : String) : Option OnceHeaderClight.ScalarOnceKind :=
   OnceHeaderClight.ScalarOnceKind.all.find? (·.onceName == once)
 
@@ -411,10 +412,18 @@ def refinesClaim (inputE entryReadyE bodyE bodyReadyE cellsE programE functionE 
   let (linksE, linkedE) := match headers? with
     | some headers => (headers.links, headers.linked)
     | none => (mkApp (mkConst ``List.nil [0]) Calls.linkType, Calls.externLinksNil)
+  -- `fun _ => rfl` at `true = true → setsGuarded true [] [] code = true`: the setter check of the
+  -- body, evaluated once by the kernel (`CertiLean.Runtime.setsGuarded`).
+  let setsGuardedE := mkApp4 (mkConst ``CertiLean.Runtime.setsGuarded) (mkConst ``Bool.true)
+    (mkApp (mkConst ``List.nil [Level.zero]) (mkConst ``CertiLean.Runtime.JoinContract))
+    (mkApp (mkConst ``List.nil [Level.zero]) (mkConst ``CertiLean.Runtime.SetGuard)) codeE
+  let guardedE := mkLambda `allowed .default (← mkEq (toExpr true) (toExpr true))
+    (← mkExpectedTypeHint refl (← mkEq setsGuardedE (mkConst ``Bool.true)))
   let partialE := if counted then
       mkAppN (mkConst ``Closing.Input.CalleeEntryReady.onceCellsCountedRefines)
         #[inputE, entryReadyE, bodyE, linksE, linkedE, pointersE, cellsE, pointersChecked, notOwn,
-          externs, refl, refl, toExpr true, countedRuntimeE, countedIdsE, bodyReadyE]
+          externs, refl, refl, toExpr true, countedRuntimeE, countedIdsE, bodyReadyE,
+          guardedE]
     else match staticsE?, groundChecked?, headers? with
     | some staticsE, some groundChecked, none =>
         mkAppN (mkConst (if scalar
@@ -570,6 +579,91 @@ def refinesColdClaim (inputE entryReadyE bodyE nextE bodyReadyE programE functio
       #[programE, mkApp2 (mkConst ``OnceStatics.mk) cellsE value, functionE, declarationE, codeE]
     return (← mkForallFVars xs type, ← mkLambdaFVars xs proof)
 
+/-- The object once read at the head of the body `code`, whose expression is `codeE`: a once read
+(`onceRead?`) through `lean_obj_once`, with its `let` by kernel reduction (`letParts?`), and the
+rest of the body and its expression; none when the body starts with no such read. -/
+def headObjectRead? (functions : Resolve.FunctionTable) (code : Code .impure) (codeE : Expr) :
+    MetaM (Option (Read × Expr × Code .impure × Expr)) := do
+  let some read := onceRead? functions code | return none
+  unless read.once == OnceHeaderClight.onceName do return none
+  let .let _ next := code | return none
+  let some (letE, nextE) ← letParts? codeE | return none
+  return some (read, letE, next, nextE)
+
+/--
+The claim of the once route from cold or warm caller worlds and its proof, at the object once read
+`read` of the `let` `letE` at the head of the body `codeE`, before the body `nextE`: for every map
+`value` from names to source values whose value at the closed term `c` of the read has the IR
+type `τ` of its `let` (`GeneratedValueType`) and is an object, every internal function
+`initFunction` that the lowered program defines at the initializer of `c`, and every source run
+`initRun` of that initializer under the premise `EndToEnd.ObjectInitRefines programE initFunction
+initRun τ` (not proved), `OnceCellsCallRefines programE (OnceStatics.mk [(c, slot, cell)] value)
+(onceInitsAt c initRun) functionE declarationE codeE`, by
+`Closing.Input.CalleeEntryReady.onceObjectInitCallRefines` with the read
+`Closing.Input.ObjectColdRead.mk` (the `ReadProofs` of the read, with the slot type and the
+definition of `lean_obj_once` as its Clight1 body by `Eq.refl`), the proof by `Eq.refl` that the
+header links of `headers?` (none by default) do not link `c`, and the theorem `bodyReadyE` of
+`nextE` at the runtime `EndToEnd.onceColdDispatcher programE`.
+-/
+def refinesObjectColdClaim (inputE entryReadyE bodyE nextE bodyReadyE programE functionE
+    declarationE codeE letE : Expr) (read : Read) (headers? : Option Statics.HeaderCalls := none) :
+    MetaM (Expr × Expr) := do
+  let p ← readProofs inputE letE read
+  let idsE := mkApp2 (mkConst ``EndToEnd.lp64OnceIds) (toExpr read.once) (toExpr read.onceCold)
+  let definitionType := mkConst ``Clight.GlobDef
+  let defined := mkApp2 (mkConst ``Eq.refl [Level.one])
+    (mkApp (mkConst ``Option [.zero]) definitionType)
+    (mkApp2 (mkConst ``Option.some [.zero]) definitionType
+      (mkApp (mkConst ``Clight.GlobDef.function) (mkApp (mkConst ``Clight.Fundef.internal)
+        (mkApp (mkConst ``OnceHeaderClight.clight1Function) idsE))))
+  let slotLowering ← okRefl
+    (mkApp2 (mkConst ``ToClight.ofType) (mkConst ``LP64ClightContext.context)
+      (toExpr read.surface))
+    (mkApp (mkConst ``OnceHeaderClight.objectPointerType) idsE)
+  let functionType := mkConst ``Clight.Function
+  let linkType := mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``Name) functionType
+  let (linksE, linkedE) := match headers? with
+    | some headers => (headers.links, headers.linked)
+    | none => (mkApp (mkConst ``List.nil [.zero]) linkType, Calls.externLinksNil)
+  let unlinked := mkApp2 (mkConst ``Eq.refl [Level.one])
+    (mkApp (mkConst ``Option [.zero]) functionType)
+    (mkApp (mkConst ``Option.none [.zero]) functionType)
+  let stateType := mkConst ``CertiLean.Runtime.State
+  let sourceValue := mkConst ``CertiLean.Runtime.Value
+  let runType ← mkArrow stateType (← mkArrow stateType (← mkArrow sourceValue (mkSort .zero)))
+  -- `Closing.Input.ObjectColdRead.mk` of the read up to the definition of its initializer.
+  let partialRead (initFunction : Expr) : Expr :=
+    mkAppN (mkConst ``Closing.Input.ObjectColdRead.mk)
+      #[inputE, letE, toExpr read.name, toExpr read.surface, p.slot, p.cell, p.init, initFunction,
+        p.checked, p.surfaceEmission, slotLowering, defined]
+  let declarations : Array (Name × (Array Expr → MetaM Expr)) :=
+    #[(`value, fun _ => mkArrow (mkConst ``Name) sourceValue),
+      (`typed, fun xs =>
+        pure (mkApp2 (mkConst ``GeneratedValueType) (mkApp xs[0]! (toExpr read.name)) p.type)),
+      (`stored, fun xs =>
+        pure (mkApp (mkConst ``CertiLean.Runtime.Value.IsObject)
+          (mkApp xs[0]! (toExpr read.name)))),
+      (`initFunction, fun _ => pure functionType),
+      (`initDefined, fun xs => do
+        return (← whnfR (← inferType (partialRead xs[3]!))).bindingDomain!),
+      (`initRun, fun _ => pure runType),
+      (`initRefines, fun xs =>
+        pure (mkApp4 (mkConst ``ObjectInitRefines) programE xs[3]! xs[5]! p.type))]
+  withLocalDeclsD declarations fun xs => do
+    let proof := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.onceObjectInitCallRefines)
+      #[inputE, entryReadyE, bodyE, linksE, linkedE, mkApp (partialRead xs[3]!) xs[4]!, nextE,
+        p.shape, unlinked, bodyReadyE, xs[0]!, xs[1]!, xs[2]!, xs[5]!, xs[6]!]
+    let identifierType := mkConst ``Clight.Ident
+    let pairType := mkApp2 (mkConst ``Prod [.zero, .zero]) identifierType identifierType
+    let entryType := mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``Name) pairType
+    let cellsE ← mkListLit entryType
+      [mkApp4 (mkConst ``Prod.mk [.zero, .zero]) (mkConst ``Name) pairType (toExpr read.name)
+        (mkApp4 (mkConst ``Prod.mk [.zero, .zero]) identifierType identifierType p.slot p.cell)]
+    let type := mkAppN (mkConst ``OnceCellsCallRefines)
+      #[programE, mkApp2 (mkConst ``OnceStatics.mk) cellsE xs[0]!,
+        mkApp2 (mkConst ``onceInitsAt) (toExpr read.name) xs[5]!, functionE, declarationE, codeE]
+    return (← mkForallFVars xs type, ← mkLambdaFVars xs proof)
+
 /-- The names `names` in a sentence: `a`, `a` and `b`, or `a`, `b` and `c`. -/
 def namesText (names : List Name) : String :=
   match names.reverse with
@@ -589,7 +683,7 @@ def cellsDoc (f : Name) (names : List Name) : String :=
 short form `witnessText`, at the runtime `runtime` of the program under the profile `profile`:
 `EndToEnd.dispatcher` and `BodyProfile.dispatcher` for the warm claim, at the table
 `f.certified.cells`, `EndToEnd.onceColdDispatcher` and `BodyProfile.onceCold` for
-`f.certified.body_ready_cold` of the cold claim, the body after the scalar once reads at its head
+`f.certified.body_ready_cold` of the cold claim, the body after the once reads at its head
 with no once cell; with `linked`, the call table holds the header targets of the links
 `f.certified.links` at their function map; with `statics`, the body is certified at the ground
 statics `f.certified.statics` too; with `counted`, at `counted = true`
@@ -598,7 +692,7 @@ def bodyReadyDoc (ns f : Name) (witnessText : String) (runtime : String := "EndT
     (profile : String := "BodyProfile.dispatcher") (cold : Bool := false) (linked : Bool := false)
     (statics : Bool := false) (counted : Bool := false) : String :=
   let subject := if cold then
-      s!"The body after the scalar once reads at the head of the body `{ns ++ `code}`"
+      s!"The body after the once reads at the head of the body `{ns ++ `code}`"
     else s!"The body `{ns ++ `code}`"
   let table := if cold then "with no ground static and no once cell"
     else if statics then
@@ -730,6 +824,33 @@ def refinesInitialDoc (ns f declaration : Name) (names : List Name) : String :=
     `OnceStatics.cellsDefinedCheck` on the lowered definitions at the chunks of the kinds of the \
     reads (`EndToEnd.OnceColdCallRefines.initial_of_reads`)."
 
+/-- The docstring of the claim `f.certified.refines_cold` of the once route, of the declaration
+`declaration`, whose body starts with the object once read of the closed term `name`; with
+`linked`, its calls of the header links `f.certified.links` run the linked functions. -/
+def refinesObjectColdDoc (ns f declaration name : Name) (linked : Bool := false) : String :=
+  s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines the impure \
+    LCNF body `{ns ++ `code}` of the declaration `{declaration}` of `{f}` with its calls closed, \
+    over the once cells of the source model of the caller world with the initializer of the \
+    closed term `{name}`, from every caller world whose once cell of `{name}` is cold or warm \
+    (`EndToEnd.OnceCellsCallRefines`, level 1 under the premises `OnceStatics.ColdOrWarm` of \
+    the caller world and `EndToEnd.ObjectInitRefines` of the initializer): at every map of \
+    names to source values whose value at `{name}` is an object of its IR type \
+    (`GeneratedValueType`), every internal function that the lowered program defines at the \
+    initializer of `{name}` and every source run of the initializer, if that function takes no \
+    parameter and every source run is a run of it in `clightModel {ns ++ `program} \
+    (EndToEnd.dispatcher {ns ++ `program})` that keeps the local variables and returns an \
+    object of the IR type whose reach is made of constructors, every terminating run of the \
+    body in the model whose call of `{name}` reads its source cell, or runs the initializer \
+    when the cell is empty (`Primitives.withOnceCells` at `EndToEnd.onceInitsAt`), entered \
+    with arguments of the parameter types gives a run of the function at the runtime \
+    `EndToEnd.onceColdDispatcher {ns ++ `program}`" ++
+    (if linked then s!", whose calls of the Lean functions of the header links `{ns ++ `links}` \
+      run the linked Clight functions (`Header.ExternLink`)," else "") ++
+    s!" whose final memory keeps the reserved blocks outside the slot and the cell of `{name}`, \
+    to a result of the generated type of the declaration's result type \
+    (`Closing.Input.CalleeEntryReady.onceObjectInitCallRefines`). It states nothing on the \
+    cells after the call."
+
 /-- The outcome of an attempt at the cold claim `f.certified.refines_cold` of the once route:
 `notApplicable` (the body has no chain of scalar once reads at its head, a once read follows the
 chain, or the heartbeats left do not fit the attempt), `proved` with the kernel cost of its
@@ -782,6 +903,11 @@ def addInitialClaim (ns : Name) (doc : String) (coldKernel : KernelCost)
     | .proved cost => cost
     | _ => {}
 
+/-- Whether the theorem `cold` of `env` is the cold claim of an object once read, a statement whose
+head is `OnceCellsCallRefines` (`refinesObjectColdClaim`). -/
+def objectCold (env : Environment) (cold : Name) : Bool :=
+  (env.find? cold).any (·.type.getForallBody.getAppFn.isConstOf ``OnceCellsCallRefines)
+
 /-- The reason for no `total` of the once route, for the claim `refinesName` of a body that reads
 the closed terms `names`, and the cold claim `refinesCold?` when the route states one, from the
 cells of all of `names`, or the error `coldFailure?` of the attempt at the cold claim when it
@@ -789,10 +915,11 @@ failed (`ColdOutcome.failed`); at a body that also reads the ground statics `sta
 has the premise that the caller world places them too (`StaticValues.Placed`, or
 `StaticValues.PlacedAt`, at the signatures of their names, with `scalar`, when one of them has a
 scalar IR type); with `counted`, the claim also has the premise that the caller's memory holds
-the count of each object of the source heap at its `m_rc` field (`CountsReady 0`). -/
+the count of each object of the source heap at its `m_rc` field (`CountsReady 0`); with `object`,
+the cold claim is the one of an object once read, under the premise `ObjectInitRefines`. -/
 def premise (refinesName : Name) (names : List Name) (refinesCold? : Option Name := none)
     (coldFailure? : Option String := none) (statics? : Option Name := none)
-    (scalar : Bool := false) (counted : Bool := false) : String :=
+    (scalar : Bool := false) (counted : Bool := false) (object : Bool := false) : String :=
   let cells := if names.length == 1 then s!"the once cell of {names.head!} is filled and its slot \
       holds the value"
     else s!"the once cells of {", ".intercalate (names.map toString)} are filled and their slots \
@@ -809,7 +936,11 @@ def premise (refinesName : Name) (names : List Name) (refinesCold? : Option Name
     | none => "") ++ (if counted then ", and the premise that the caller's memory holds the \
       count of each object of the source heap at its m_rc field (CountsReady 0)" else "") ++
     match refinesCold? with
-    | some cold => s!"; {cold} holds from a caller world {coldCells} (OnceInitRefines)"
+    | some cold => if object then
+        s!"; {cold} holds from a caller world whose once cell of {names.head!} is cold or warm \
+          (OnceStatics.ColdOrWarm caller) under the premise that the initializer of \
+          {names.head!} refines its source run (ObjectInitRefines)"
+      else s!"; {cold} holds from a caller world {coldCells} (OnceInitRefines)"
     | none => ""
   ++ match coldFailure? with
     | some error => s!"; the attempt at the cold claim refines_cold failed: {error}"

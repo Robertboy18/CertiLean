@@ -31,15 +31,15 @@ the recorded impure body, as in `CertiLeanTest.Heap.CoveredJoinsCheck`, with the
 inductive of the matched parameter:
 * `setInfo` passes it with budget 3 and not with budget 2, and `authority?`, `stepToMonadic` and
   `stepToPure` with budget 2 and not with budget 1 (the increments of the slow arms of their reset
-  blocks);
-* `setTri`, whose arm `a` declares its reset block with no field read before it, does not pass it
-  (shown with budget 4): the check takes a reset block only after a field read of its reset local.
+  blocks).
 
 certify takes `setInfo`, `authority?`, `stepToMonadic` and `stepToPure` by the covered route
 with reset blocks (`CoveredJoinsRoute`): `f.certified.refines` is `CoveredJoinsEntryRefines` at the
 budget above and the layouts of the inductive at the matched parameter, from
 `Closing.Input.coveredJoinsEntryRefines`, which holds for every program; these four declarations
-are examples of it. `setTri` stays rejected.
+are examples of it. certify also takes `setTri`, whose arm `a` declares its reset block with no
+field read before it: the covered joins check takes such a block when its reset local is owned and
+has known layouts whose released fields are those of every selected constructor.
 -/
 
 open Lean Lean.Compiler.LCNF
@@ -108,9 +108,6 @@ def targetLayouts : List ConstructorLayout :=
 none. -/
 def stepLayouts : List ConstructorLayout := [⟨0, 2, 0, 0⟩, ⟨1, 1, 0, 0⟩, ⟨2, 0, 0, 0⟩]
 
-/-- The layouts of `Tri`: `a` with one object field, `b` with two and `c` with none. -/
-def triLayouts : List ConstructorLayout := [⟨0, 1, 0, 0⟩, ⟨1, 2, 0, 0⟩, ⟨2, 0, 0, 0⟩]
-
 example : verdict (recording_of% setInfo) [none, some syntaxLayouts] 3 = true := by decide +kernel
 
 example : verdict (recording_of% setInfo) [none, some syntaxLayouts] 2 = false := by decide +kernel
@@ -134,8 +131,6 @@ example :
 example :
     verdict (recording_of% stepToPure) [none, none, none, none, some stepLayouts] 1 = false := by
   decide +kernel
-
-example : verdict (recording_of% setTri) [none, some triLayouts] 4 = false := by decide +kernel
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
@@ -201,17 +196,8 @@ example : CoveredJoinsEntryRefines
     stepToPure.certified.input.function 2 stepToPure.certified.layouts :=
   stepToPure.certified.refines
 
--- `setTri`: the arm `a` declares its reset block of the matched `Tri` with no field read before
--- it, so the covered joins check rejects the body; the other routes do not read reset blocks.
-/--
-error: certilean: S (selection): callee: the validator route takes the bodies of the fragment
-casesLine after increments, field projections, UInt32 unboxes, partial applications and
-constructors: cases on x.2 : tobj: the discriminant has the type tobj in the emitter context, not
-UInt8
-  line: join point resetjp.3 is not a let, a cases block, an inc, a dec, a scalar set, a return or
-unreachable
--/
-#guard_msgs (drop warning, all, whitespace := lax) in
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean setTri
 
 end CertiLeanTest.Heap.CoveredResetSwitch

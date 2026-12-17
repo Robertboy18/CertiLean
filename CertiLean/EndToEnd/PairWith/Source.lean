@@ -183,14 +183,8 @@ def internalPairWithDeclaration : Decl .impure :=
 /-! ## The prepared function section and the emitted C -/
 
 /-- The C names and modes the emitter resolves for the local declaration `declaration`. -/
-def information (declaration : Decl .impure) : Direct.FunctionInfo where
-  signature := declaration.toSignature
-  cName := environment.symbolStem declaration.name
-  declarationCName := environment.symbolStem declaration.name
-  initName := "_init_" ++ environment.symbolStem declaration.name
-  referenceMode := .ordinary
-  declarationMode := .ordinary
-  callMode := .ordinary
+def information (declaration : Decl .impure) : Direct.FunctionInfo :=
+  ordinaryInfo declaration.toSignature (environment.symbolStem declaration.name)
 
 /--
 The impure binders of the internalized local context of the three

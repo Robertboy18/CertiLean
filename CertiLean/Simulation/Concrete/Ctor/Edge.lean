@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Simulation.Concrete.Ctor.Setters
 import CertiLean.Simulation.Concrete.Entry
+import CertiLean.Simulation.Concrete.Let.Edge
 import CertiLean.Simulation.Program
 
 /-!
@@ -816,43 +817,11 @@ theorem afterReferenceConstructor
         declaration.fvarId
         (baseState.allocateConstructor info sourceArguments).2)
       next root := by
-  obtain
-      ⟨surfacePrefix, childSurface, prefixEmission, childEmission,
-        parentEmission⟩ :=
-    entry.emissionReady.ordinaryLet notTail
-  have prefixShape :
-      surfacePrefix = outcome.surfaceStatements :=
-    Except.ok.inj (prefixEmission.symm.trans outcome.emission)
-  subst surfacePrefix
-  have notTailProp :
-      ¬Direct.isTailCall directContext (.let declaration next) := by
-    simp only [notTail, Bool.false_eq_true, not_false_eq_true]
-  let preservesLocal :
-      ∀ {name binding},
-        ToClight.findLocal? name initialLoweringState.locals =
-            some binding →
-          ToClight.findLocal? name
-              outcome.finalCursor.loweringState.locals =
-            some binding :=
-    fun {name binding} lookup => by
-      simpa only [outcome.loweringLocals_eq] using lookup
-  let preservesVariable :
-      ∀ {item},
-        item ∈ initialLoweringState.variables →
-          item ∈ outcome.finalCursor.loweringState.variables :=
-    fun {item} member => by
-      simpa only [outcome.loweringVariables_eq] using member
-  exact {
-    invariant :=
-      entry.invariant.afterReferenceConstructor lexicalEntry outcome
-    checkedLowering :=
-      entry.checkedLowering.afterPrefix parentEmission childEmission
-        outcome.lowering
-    declaredLocals :=
-      DeclaredLocals.rebaseLoweringState preservesLocal
-        preservesVariable
-        (DeclaredLocals.letNext entry.declaredLocals notTailProp)
-  }
+  exact
+    entry.afterLetPrefix notTail outcome.emission outcome.lowering
+      (fun lookup => by simpa only [outcome.loweringLocals_eq] using lookup)
+      (fun member => by simpa only [outcome.loweringVariables_eq] using member)
+      (entry.invariant.afterReferenceConstructor lexicalEntry outcome)
 
 end AllocationEntryRelation
 
@@ -931,32 +900,11 @@ theorem afterReferenceConstructor
         declaration.fvarId
         (baseState.allocateConstructor info sourceArguments).2)
       next clightTail root := by
-  obtain
-      ⟨surfacePrefix, childSurface, prefixEmission, childEmission,
-        parentEmission⟩ :=
-    located.entry.emissionReady.ordinaryLet notTail
-  have prefixShape :
-      surfacePrefix = outcome.surfaceStatements :=
-    Except.ok.inj (prefixEmission.symm.trans outcome.emission)
-  subst surfacePrefix
-  rcases located.codeRegion with ⟨⟨regionContinuation, region⟩⟩
-  have childJoinEmission :
-      Direct.emitJoinPoints directContext next =
-        .ok region.joinLowering.surfaceStatements := by
-    simpa only [Direct.emitJoinPoints] using region.joinLowering.emission
-  have prefixLabelsEmpty :
-      Clight.StatementList.declaredLabels outcome.clightStatements = [] :=
-    RuntimeRefinement.LocatedEntryRelation.emittedLetPrefixLabelsEmpty
-      outcome.emission outcome.lowering
-  rcases
-      region.afterPrefix parentEmission childEmission childJoinEmission
-        outcome.lowering prefixLabelsEmpty with
-    ⟨childRegion⟩
-  exact {
-    entry :=
-      located.entry.afterReferenceConstructor notTail lexicalEntry outcome
-    codeRegion := ⟨⟨regionContinuation, childRegion⟩⟩
-  }
+  exact
+    located.afterLetPrefix notTail outcome.emission outcome.lowering
+      (RuntimeRefinement.LocatedEntryRelation.emittedLetPrefixLabelsEmpty
+        outcome.emission outcome.lowering)
+      (located.entry.afterReferenceConstructor notTail lexicalEntry outcome)
 
 end LocatedEntryRelation
 
@@ -1105,6 +1053,27 @@ structure ReferenceConstructorEdge
         (sourceState.allocateConstructor info sourceArguments).2)
       next clightTail root
 
+/-- A constructor `let` with a runtime field evaluates its arguments to some `values` and
+allocates their constructor object: the state and the value after it are those of
+`state.allocateConstructor info values`. -/
+theorem EvalLet.referenceConstructor_eq {primitives : Runtime.Primitives}
+    {type : Expr} {info : CtorInfo} {arguments : Array (Arg .impure)}
+    {state evaluatedState : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
+    (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
+    (evaluation :
+      EvalLet (Runtime.model primitives) state type (.ctor info arguments) evaluatedState
+        value) :
+    ∃ values,
+      EvalArgs (Runtime.model primitives) state arguments.toList values ∧
+        evaluatedState = (state.allocateConstructor info values).1 ∧
+        value = (state.allocateConstructor info values).2 := by
+  obtain ⟨values, argumentsEvaluated, allocation⟩ :=
+    (EvalLet.constructor_iff _ _ _ _ _ _ _).mp evaluation
+  have allocated :=
+    CertiLean.Runtime.ConstructorAllocation.allocate_of_reference reference allocation
+  exact ⟨values, argumentsEvaluated, (congrArg Prod.fst allocated).symm,
+    (congrArg Prod.snd allocated).symm⟩
+
 namespace ReferenceConstructorEdge
 
 /--
@@ -1189,26 +1158,8 @@ theorem ofLocatedEntry
       EvalLet (Runtime.model primitives) sourceState declaration.type
         (.ctor info arguments) evaluatedState sourceValue := by
     simpa only [valueShape] using valueStep
-  rcases
-      (EvalLet.constructor_iff
-        (Runtime.model primitives) sourceState evaluatedState declaration.type
-        info arguments sourceValue).mp constructorStep with
-    ⟨sourceArguments, argumentsEvaluated, sourceAllocation⟩
-  change
-    Runtime.ConstructorAllocation info sourceArguments sourceState
-      evaluatedState sourceValue at sourceAllocation
-  replace sourceAllocation :=
-    Runtime.ConstructorAllocation.allocate_of_reference reference sourceAllocation
-  have evaluatedState_eq :
-      evaluatedState =
-        (sourceState.allocateConstructor info sourceArguments).1 := by
-    simpa using (congrArg Prod.fst sourceAllocation).symm
-  have sourceValue_eq :
-      sourceValue =
-        (sourceState.allocateConstructor info sourceArguments).2 := by
-    simpa using (congrArg Prod.snd sourceAllocation).symm
-  subst evaluatedState
-  subst sourceValue
+  obtain ⟨sourceArguments, argumentsEvaluated, rfl, rfl⟩ :=
+    EvalLet.referenceConstructor_eq reference constructorStep
   rcases located.entry.lexicalEntry with ⟨lexicalEntry⟩
   have objectResult :
       Direct.isObjectType declaration.type = true :=
@@ -1233,8 +1184,7 @@ theorem ofLocatedEntry
     sourceTyped.allObjectValues_of_evalArgs argumentsReady
       argumentsEvaluated
   let argumentReads :=
-    ScopedCapturedReadBoundary.evalArgsRemainingFVarReads
-      letReady.2.2 lexicalEntry.capturedReads argumentsEvaluated
+    lexicalEntry.capturedReads.argReads argumentsEvaluated letReady.2.2
   obtain
       ⟨surfacePrefix, _, prefixEmission, _, _⟩ :=
     located.entry.emissionReady.ordinaryLet notTail
@@ -1297,7 +1247,7 @@ theorem ofLocatedEntry
       ConstructorAllocationExecution.execute
         located.entry.invariant.state letReady.1 sourceArgumentsLength
         sourceObjectArguments
-        (argumentReads.valuesAllocatedBelow argumentsEvaluated)
+        (AllocationRemainingFVarReads.valuesAllocatedBelow argumentReads argumentsEvaluated)
         target targetArguments with
     ⟨allocation⟩
   rcases
@@ -1377,9 +1327,10 @@ open CertiLean.EmitC.Simulation
 
 /--
 Translation-unit evidence shared by every recursive reference-constructor
-occurrence in one exact generated function.
+occurrence in one exact generated function: `ErasedLetProgramEnvironment` at the
+constructor runtime layer.
 -/
-structure ReferenceConstructorProgramEnvironment
+abbrev ReferenceConstructorProgramEnvironment
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1395,22 +1346,10 @@ structure ReferenceConstructorProgramEnvironment
     (projectionIds : ProjectionHeaderClight.Identifiers)
     (functionDeclaration : Decl .impure)
     (directContext : Direct.Context)
-    (function : Clight.Function) : Type where
-  checkedProgramInput :
-    program.input = certified.program
-  directContext_eq :
-    directContext = {
-      resolved.context runtimeBoundary with
-      currentFunction := functionDeclaration.name
-      currentParameters := functionDeclaration.params
-    }
-  functionNames :
-    OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-      (model :=
-        clightModel program
-          (ConstructorRuntimeLayer.extend base program projectionIds))
-      (clightContext := LP64ClightContext.context)
-      directContext function
+    (function : Clight.Function) : Type :=
+  ErasedLetProgramEnvironment certified program
+    (ConstructorRuntimeLayer.extend base program projectionIds)
+    functionDeclaration directContext function
 
 namespace ReferenceConstructorProgramEnvironment
 
@@ -1525,27 +1464,27 @@ def setterEnvironment
   boxTarget := by
     intro temps memory
     exact
-      resolvedClight1BoxTarget_of_function_entry certified setterHeader
+      resolvedClight1BoxTarget certified setterHeader
         (environment.globalLaws memory)
         (functionClassification program
           (ConstructorRuntimeLayer.extend base program projectionIds))
-        located.entry.invariant.localEntry.functionAllocation
-        (environment.functionNames.runtimeIdentifierAbsent
-          ObjectSetHeaderClight.boxName setterHeader.boxIdentifier
-          ObjectSetFunctionNames.boxGeneratedNameSeparation
-          setterHeader.boxIdentifier_eq)
+        (located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+          (environment.functionNames.runtimeIdentifierAbsent
+            ObjectSetHeaderClight.boxName setterHeader.ids.box
+            ObjectSetFunctionNames.boxGeneratedNameSeparation
+            setterHeader.initialization.boxIdentifier_eq)))
   setterTarget := by
     intro temps memory
     exact
-      resolvedClight1SetterTarget_of_function_entry certified setterHeader
+      resolvedClight1SetterTarget certified setterHeader
         (environment.globalLaws memory)
         (functionClassification program
           (ConstructorRuntimeLayer.extend base program projectionIds))
-        located.entry.invariant.localEntry.functionAllocation
-        (environment.functionNames.runtimeIdentifierAbsent
-          ObjectSetHeaderClight.setterName setterHeader.setterIdentifier
-          ObjectSetFunctionNames.setterGeneratedNameSeparation
-          setterHeader.setterIdentifier_eq)
+        (located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+          (environment.functionNames.runtimeIdentifierAbsent
+            ObjectSetHeaderClight.setterName setterHeader.setterIdentifier
+            ObjectSetFunctionNames.setterGeneratedNameSeparation
+            setterHeader.initialization.ctorSetIdentifier_eq)))
 
 /-- Resolve the exact external allocator at one recursive function entry. -/
 def resolvedAllocationTarget
@@ -1604,12 +1543,12 @@ def resolvedAllocationTarget
         (ConstructorRuntimeLayer.extend base program projectionIds))
       targetLocals targetTemps initialMemory LP64ClightContext.context
       header :=
-  ConstructorAllocationExecution.resolvedTarget_of_function_entry certified
+  ConstructorAllocationExecution.resolvedTarget certified
     header (environment.globalLaws initialMemory)
     (functionClassification program
       (ConstructorRuntimeLayer.extend base program projectionIds))
-    located.entry.invariant.localEntry.functionAllocation
-    (environment.functionNames.allocCtorIdentifierAbsent header)
+    (located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+      (environment.functionNames.allocCtorIdentifierAbsent header)))
 
 /--
 Construct a complete reference-constructor edge with every translation-unit

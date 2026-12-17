@@ -51,39 +51,20 @@ Identifiers of the exclusivity slice. `callTemporary` (`_t'1`) receives the
 count returned by `lean_internal_get_rc`; `secondCallTemporary` (`_t'2`)
 receives the `lean_is_st` result inside `lean_is_exclusive`.
 -/
-structure Identifiers where
-  objectComposite : Clight.Ident
-  referenceCountField : Clight.Ident
-  scalarSizeField : Clight.Ident
-  otherField : Clight.Ident
-  tagField : Clight.Ident
-  objectParameter : Clight.Ident
+structure Identifiers extends ObjectHeaderIdentifiers where
   getRc : Clight.Ident
   isSt : Clight.Ident
   isExclusive : Clight.Ident
   callTemporary : Clight.Ident
   secondCallTemporary : Clight.Ident
 
-def objectType (ids : Identifiers) : Clight.CType :=
-  .struct ids.objectComposite Clight.noAttr
-
-def objectPointerType (ids : Identifiers) : Clight.CType :=
-  .pointer (objectType ids) Clight.noAttr
-
 def helperFunctionType (ids : Identifiers) : Clight.CType :=
-  .function [objectPointerType ids] boolType
+  .function [ids.objectPointerType] boolType
     Clight.defaultCallingConvention
-
-def getRcFunctionType (ids : Identifiers) : Clight.CType :=
-  .function [objectPointerType ids] signedIntType
-    Clight.defaultCallingConvention
-
-def objectArgument (ids : Identifiers) : Clight.Expr :=
-  .tempVariable ids.objectParameter (objectPointerType ids)
 
 def referenceCount (ids : Identifiers) : Clight.Expr :=
   .field
-    (.dereference (objectArgument ids) (objectType ids))
+    (.dereference ids.objectArgument ids.objectType)
     ids.referenceCountField signedIntType
 
 export CertiLean.EmitC.ScalarClight (zero one)
@@ -92,18 +73,15 @@ export CertiLean.EmitC.ScalarClight (zero one)
 def getRcFunction (ids : Identifiers) : Clight.Function where
   returnType := signedIntType
   callingConvention := Clight.defaultCallingConvention
-  parameters := [(ids.objectParameter, objectPointerType ids)]
+  parameters := [(ids.objectParameter, ids.objectPointerType)]
   variables := []
   temporaries := []
   body := .return (some (referenceCount ids))
 
-def getRcFunctionExpression (ids : Identifiers) : Clight.Expr :=
-  .variable ids.getRc (getRcFunctionType ids)
-
 /-- The count read shared by `lean_is_st` and `lean_is_exclusive`. -/
 def getRcCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.callTemporary)
-    (getRcFunctionExpression ids) [objectArgument ids]
+    (ids.getRcFunctionExpression ids.getRc) [ids.objectArgument]
 
 def countTemporary (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.callTemporary signedIntType
@@ -114,7 +92,7 @@ def isStExpression (ids : Identifiers) : Clight.Expr :=
 def isStFunction (ids : Identifiers) : Clight.Function where
   returnType := boolType
   callingConvention := Clight.defaultCallingConvention
-  parameters := [(ids.objectParameter, objectPointerType ids)]
+  parameters := [(ids.objectParameter, ids.objectPointerType)]
   variables := []
   temporaries := [(ids.callTemporary, signedIntType)]
   body :=
@@ -127,7 +105,7 @@ def isStFunctionExpression (ids : Identifiers) : Clight.Expr :=
 
 def isStCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.secondCallTemporary)
-    (isStFunctionExpression ids) [objectArgument ids]
+    (isStFunctionExpression ids) [ids.objectArgument]
 
 def isExclusiveCondition (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.secondCallTemporary boolType
@@ -144,7 +122,7 @@ def isExclusiveThen (ids : Identifiers) : Clight.Statement :=
 def isExclusiveFunction (ids : Identifiers) : Clight.Function where
   returnType := boolType
   callingConvention := Clight.defaultCallingConvention
-  parameters := [(ids.objectParameter, objectPointerType ids)]
+  parameters := [(ids.objectParameter, ids.objectPointerType)]
   variables := []
   temporaries := [
     (ids.secondCallTemporary, boolType),
@@ -160,21 +138,6 @@ def isExclusiveFunction (ids : Identifiers) : Clight.Function where
 
 def isExclusiveFunctionExpression (ids : Identifiers) : Clight.Expr :=
   .variable ids.isExclusive (helperFunctionType ids)
-
-def objectComposite (ids : Identifiers) :
-    Clight.CompositeDefinition where
-  name := ids.objectComposite
-  kind := .struct
-  members := [
-    .plain ids.referenceCountField signedIntType,
-    .bitfield ids.scalarSizeField .i32 .unsigned
-      Clight.noAttr 16 false,
-    .bitfield ids.otherField .i32 .unsigned
-      Clight.noAttr 8 false,
-    .bitfield ids.tagField .i32 .unsigned
-      Clight.noAttr 8 false
-  ]
-  attr := Clight.noAttr
 
 def definitions (ids : Identifiers) :
     List (Clight.Ident × Clight.GlobDef) := [
@@ -196,7 +159,7 @@ structure HeaderBoundaryCertificate
   pointerBits :
     context.target.pointerBits = 64
   leanObjectType :
-    context.leanObjectType = objectType ids
+    context.leanObjectType = ids.objectType
   objectCompositeIdentifier_eq :
     context.identifier "__is_shared_lean_object" =
       some ids.objectComposite
@@ -221,7 +184,7 @@ structure HeaderBoundaryCertificate
   secondCallTemporaryIdentifier_eq :
     context.freshIdentifier 1 = some ids.secondCallTemporary
   objectCompositeMember :
-    objectComposite ids ∈ header.compositeTypes
+    ids.composite ∈ header.compositeTypes
   getRcMember :
     (ids.getRc, .function (.internal (getRcFunction ids))) ∈
       header.definitions
@@ -241,7 +204,7 @@ structure ProgramInputCertificate
     (program : Clight.ProgramInput)
     (ids : Identifiers) : Prop where
   objectCompositeMember :
-    objectComposite ids ∈ program.compositeTypes
+    ids.composite ∈ program.compositeTypes
   getRcMember :
     (ids.getRc, .function (.internal (getRcFunction ids))) ∈
       program.definitions
@@ -287,7 +250,7 @@ structure ReferenceCountReadExecution
   objectValue_eq :
     objectValue = model.pointerValue objectBlock objectOffset
   objectByReference :
-    model.dereference (objectType ids) memory objectBlock objectOffset
+    model.dereference ids.objectType memory objectBlock objectOffset
       model.fullBitfield
       (model.pointerValue objectBlock objectOffset)
   fieldOffset :
@@ -353,17 +316,17 @@ structure GetRcCallFrame
   objectParameter :
     temps ids.objectParameter = some objectValue
   argumentCast :
-    model.cast objectValue (objectPointerType ids)
-        (objectPointerType ids) memory =
+    model.cast objectValue ids.objectPointerType
+        ids.objectPointerType memory =
       some objectValue
   classifyGetRc :
-    model.classifyFunction (getRcFunctionExpression ids).typeOf =
+    model.classifyFunction (ids.getRcFunctionExpression ids.getRc).typeOf =
       some
-        ([objectPointerType ids], signedIntType,
+        ([ids.objectPointerType], signedIntType,
           Clight.defaultCallingConvention)
   getRcResolution :
     InternalFunctionExecution.Resolution model locals memory ids.getRc
-      (getRcFunctionType ids) (getRcFunction ids)
+      (ids.unaryFunctionType signedIntType) (getRcFunction ids)
 
 /-- Non-call resources for the exact `lean_is_st` body. -/
 structure IsStFrame
@@ -424,13 +387,13 @@ structure PrefixFrame
   secondCallTemporary_ne_objectParameter :
     ids.secondCallTemporary ≠ ids.objectParameter
   argumentCast :
-    model.cast objectValue (objectPointerType ids)
-        (objectPointerType ids) memory =
+    model.cast objectValue ids.objectPointerType
+        ids.objectPointerType memory =
       some objectValue
   classifyIsSt :
     model.classifyFunction (isStFunctionExpression ids).typeOf =
       some
-        ([objectPointerType ids], boolType,
+        ([ids.objectPointerType], boolType,
           Clight.defaultCallingConvention)
   isStResolution :
     InternalFunctionExecution.Resolution model locals memory ids.isSt

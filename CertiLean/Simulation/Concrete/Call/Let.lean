@@ -670,10 +670,11 @@ theorem callArguments
           have decay :
               ToClight.decayArray (ToClight.localExpr read.sourceBinding) =
                 ToClight.localExpr read.sourceBinding := by
-            simpa only [AllocationCapturedLocalRead.generatedLocalBindingCertificate,
+            simpa only [RuntimeRefinement.CapturedLocalReadWith.toTargetRead,
+              RuntimeRefinement.CapturedLocalTargetRead.generatedLocalBindingCertificate,
               SemanticBridge.GeneratedLocalBindingCertificate.ofResolution] using
               RuntimeRefinement.generatedLocal_decay_of_impureType
-                read.generatedLocalBindingCertificate
+                read.toTargetRead.generatedLocalBindingCertificate
                 actualEmission
           have expressionType :
               (ToClight.decayArray (ToClight.localExpr read.sourceBinding)).typeOf = type := by
@@ -696,7 +697,8 @@ theorem callArguments
           · rw [List.mapM_cons]
             simp only [Direct.emitArg, read.argumentEmission, emissionTail]
             rfl
-          · rw [ToClight.lowerExprList, StateT.run_bind, read.lowerExpression]
+          · rw [ToClight.lowerExprList, StateT.run_bind]
+            erw [read.toTargetRead.lowerExpression]
             change
               (do
                 let tail ← ToClight.lowerExprList LP64ClightContext.context surfaceTail
@@ -1171,9 +1173,9 @@ theorem exists_presentLetCall
   obtain ⟨setup⟩ :=
     argumentsSetup sourceTyped (EvalArgs.present sourceArguments drop parameters)
       located.entry.invariant.state
-      (lexicalEntry.capturedReads.evalArgsRemainingFVarReads
-        (every_presentEntries argumentsReady)
-        (EvalArgs.present sourceArguments drop parameters))
+      (lexicalEntry.capturedReads.argReads
+        (EvalArgs.present sourceArguments drop parameters)
+        (every_presentEntries argumentsReady))
   obtain ⟨destinationBlock, destinationLookup⟩ := located.letTargetLookup destination
   have destinationType : destination.generatedLocal.binding.type = resultType := by
     have translation :
@@ -1795,17 +1797,11 @@ theorem presentCallLetAt_of_lowering
     rw [surface_eq] at childLowering
     simp only [childClight, childLowering]
   rw [← childClight_eq] at steps
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement child.simulation
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail prefixEmission child.simulation.emission)
-      statementLowering steps (by simp)
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation := .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+      statementLowering steps (by simp)⟩
 
 /-- **A call `let` of a function definition, internal or external, that drops no parameter:**
 `presentCallLetAt_of_lowering` at `FundefLetTarget.toPresent`; `fundefCallLet_of_lowering` is the

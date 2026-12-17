@@ -47,8 +47,19 @@ through the inner block; on the slow arm the outer flag reads `1`.
   `ResetReuseEntryHeldCells` of the body of an enclosing `resetjp` has a counted simulation when
   its body has one on each arm of the enclosing block, keeping `ResetOuterFast` with the enclosing
   reuse cell open, or `ResetOuterSlow`.
-* `JumpStructuralEnvironment.countedCoveredResetNestedReuseRecursive`: such a block whose body is a
-  reuse switch, whose `reusejp` body runs at the entry fact of the enclosing reuse switch.
+* `letHeld` and `letsHeld`: the owned locals after a `let` and after `let`s: a literal keeps
+  them, a constructor with a runtime field puts its local in place of its arguments, any other
+  value puts its local in front. `letsReady`: the check along `let`s that each binds a fresh name
+  and passes a check at the owned locals before it, and `reuseLetReady` the check of a
+  constructor `let` before a reuse switch, which splits the owned locals
+  (`reuseLetReady_split`). `ResetReuseEntryHeldCells.constructorLetHeld`,
+  `ResetOuterFast.constructorLet` and `ResetOuterSlow.constructorLet`: a constructor `let` keeps
+  these facts.
+* `LocatedEntryRelation.countedHeldLetsRecursive`: `let`s of unboxed scalar literals, boxed
+  scalars and constructors before a code, at a fact indexed by the owned locals.
+* `JumpStructuralEnvironment.countedCoveredResetNestedLiteralsReuseRecursive`: such a block whose
+  body runs such `let`s, none or more, before a reuse switch on the owned locals `letsHeld` that
+  they leave, whose `reusejp` body runs at the entry fact of the enclosing reuse switch.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -578,7 +589,740 @@ theorem ResetReuseEntryHeldCells.write_first_kept {context : Direct.Context}
       (fun other inside => fresh other (reorder.symm.subset inside)) maskedFresh tokenFresh
       flagFresh read projection
 
+/-- The owned locals after the `let` `declaration` from the owned locals `owned`: a literal keeps
+them, a constructor with a runtime field puts its local in front of those that are not its
+arguments, and any other value puts its local in front. -/
+def letHeld (declaration : LetDecl .impure) (owned : List FVarId) : List FVarId :=
+  match declaration.value with
+  | .lit _ => owned
+  | .ctor info arguments =>
+    if info.size = 0 && info.usize = 0 && info.ssize = 0 then declaration.fvarId :: owned
+    else declaration.fvarId :: owned.filter fun id => !arguments.contains (.fvar id)
+  | _ => declaration.fvarId :: owned
+
+/-- A literal `let` keeps the owned locals (`letHeld`). -/
+theorem letHeld_of_lit {declaration : LetDecl .impure} {owned : List FVarId} {literal : LitValue}
+    (valueShape : declaration.value = .lit literal) : letHeld declaration owned = owned := by
+  rcases declaration with ⟨fvarId, binderName, type, value⟩
+  dsimp only at valueShape
+  subst valueShape
+  rfl
+
+/-- A `let` of a value that lowers to `lean_box(index)` puts its local in front of the owned
+locals (`letHeld`). -/
+theorem letHeld_of_boxed {declaration : LetDecl .impure} {owned : List FVarId} {index : Nat}
+    (valueShape : Clight1.BoxedScalarValue index declaration.value) :
+    letHeld declaration owned = declaration.fvarId :: owned := by
+  rcases declaration with ⟨fvarId, binderName, type, value⟩
+  dsimp only at valueShape
+  cases valueShape with
+  | erased => rfl
+  | constructor scalar =>
+    obtain ⟨size, usize, ssize⟩ := scalar
+    simp [letHeld, size, usize, ssize]
+
+/-- A `let` of a constructor with a runtime field puts its local in front of the owned locals
+that are not its arguments (`letHeld`). -/
+theorem letHeld_of_reference {declaration : LetDecl .impure} {owned : List FVarId}
+    {info : CtorInfo} {arguments : Array (Arg .impure)}
+    (valueShape : declaration.value = .ctor info arguments)
+    (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0)) :
+    letHeld declaration owned =
+      declaration.fvarId :: owned.filter fun id => !arguments.contains (.fvar id) := by
+  rcases declaration with ⟨fvarId, binderName, type, value⟩
+  dsimp only at valueShape ⊢
+  subst valueShape
+  simp only [letHeld]
+  rw [ite_eq_right_of_eq_false _ _ (eq_false reference)]
+
+/-- `letsHeld lets held`: the owned locals that the `let`s `lets` leave from the owned locals
+`held`, `letHeld` along them. -/
+def letsHeld (lets : List (LetDecl .impure)) (held : List FVarId) : List FVarId :=
+  lets.foldl (fun owned declaration => letHeld declaration owned) held
+
+/-- `letsReady ready lets held`: along the `let`s `lets` from the owned locals `held`, at the owned
+locals `owned` that the `let`s before it leave (`letHeld`), each `let` binds a local whose name no
+local of `owned` has and passes `ready declaration owned`. -/
+def letsReady (ready : LetDecl .impure → List FVarId → Bool) :
+    List (LetDecl .impure) → List FVarId → Bool
+  | [], _ => true
+  | declaration :: rest, owned =>
+    owned.all (fun other => decide (other.name ≠ declaration.fvarId.name)) &&
+      ready declaration owned && letsReady ready rest (letHeld declaration owned)
+
+/-- The head of `letsReady`: the name of the local of the first `let` is fresh, it passes
+`ready`, and the rest passes `letsReady` at the owned locals that it leaves. -/
+theorem letsReady_cons {ready : LetDecl .impure → List FVarId → Bool}
+    {declaration : LetDecl .impure} {rest : List (LetDecl .impure)} {owned : List FVarId} :
+    letsReady ready (declaration :: rest) owned = true ↔
+      (∀ other ∈ owned, other.name ≠ declaration.fvarId.name) ∧
+        ready declaration owned = true ∧ letsReady ready rest (letHeld declaration owned) = true :=
+  by simp only [letsReady, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, and_assoc]
+
+/-- A constructor `let` with a runtime field allocates: the state after it allocates an object at
+the next address, which the value names. -/
+theorem EvalLet.referenceConstructor_allocates {primitives : Runtime.Primitives}
+    {declaration : LetDecl .impure} {info : CtorInfo} {arguments : Array (Arg .impure)}
+    {state evaluatedState : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
+    (valueShape : declaration.value = .ctor info arguments)
+    (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
+    (evaluation :
+      EvalLet (Runtime.model primitives) state declaration.type declaration.value
+        evaluatedState value) :
+    ∃ object, evaluatedState = (state.allocate object).1 ∧ value = .heap state.next := by
+  rw [valueShape] at evaluation
+  obtain ⟨values, -, rfl, rfl⟩ := EvalLet.referenceConstructor_eq reference evaluation
+  exact ⟨_, rfl, rfl⟩
+
+/-- A constructor `let` with a runtime field keeps the read of every local whose name is not that
+of its local. -/
+theorem EvalLet.referenceConstructor_read {primitives : Runtime.Primitives}
+    {declaration : LetDecl .impure} {info : CtorInfo} {arguments : Array (Arg .impure)}
+    {state evaluatedState : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
+    (valueShape : declaration.value = .ctor info arguments)
+    (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
+    (evaluation :
+      EvalLet (Runtime.model primitives) state declaration.type declaration.value
+        evaluatedState value)
+    {id : FVarId} (ne : id.name ≠ declaration.fvarId.name) :
+    ((Runtime.model primitives).write evaluatedState declaration.fvarId value).read id =
+      state.read id := by
+  obtain ⟨object, rfl, rfl⟩ :=
+    EvalLet.referenceConstructor_allocates valueShape reference evaluation
+  exact CertiLean.Runtime.State.read_write_of_name_ne _ _ _ _ ne
+
+/-- A constructor `let` with a runtime field keeps `ResetOuterFast` when its local has the name of
+no local of `token :: flag :: masked` and the heap lies below the next address: the reads stay, and
+the reuse cell, a present object, is not the new address. -/
+theorem ResetOuterFast.constructorLet {primitives : Runtime.Primitives}
+    {masked : List FVarId} {indices : List Nat} {size : Nat}
+    {token flag : FVarId} {cell : CertiLean.Runtime.Address}
+    {declaration : LetDecl .impure} {info : CtorInfo} {arguments : Array (Arg .impure)}
+    {state evaluatedState : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
+    (valueShape : declaration.value = .ctor info arguments)
+    (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
+    (holds : ResetOuterFast masked indices size token flag cell state)
+    (below : state.HeapBelowNext)
+    (fresh : ∀ other ∈ token :: flag :: masked, other.name ≠ declaration.fvarId.name)
+    (evaluation :
+      EvalLet (Runtime.model primitives) state declaration.type declaration.value
+        evaluatedState value) :
+    ResetOuterFast masked indices size token flag cell
+      ((Runtime.model primitives).write evaluatedState declaration.fvarId value) := by
+  refine holds.of_reads (fun id member =>
+    EvalLet.referenceConstructor_read valueShape reference evaluation (fresh id member)) ?_
+  obtain ⟨object, rfl, rfl⟩ :=
+    EvalLet.referenceConstructor_allocates valueShape reference evaluation
+  obtain ⟨-, -, -, ⟨present, -, -, lookup, -⟩, -⟩ := holds
+  exact CertiLean.Runtime.State.allocate_preserves_lookup state _ cell
+    (Nat.ne_of_lt (below _ _ lookup))
+
+/-- A constructor `let` with a runtime field keeps `ResetOuterSlow` when its local has the name of
+no local of `flag :: owned`: the allocation keeps every read. -/
+theorem ResetOuterSlow.constructorLet {primitives : Runtime.Primitives}
+    {context : Direct.Context} {owned : List FVarId} {flag : FVarId}
+    {declaration : LetDecl .impure} {info : CtorInfo} {arguments : Array (Arg .impure)}
+    {state evaluatedState : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
+    (valueShape : declaration.value = .ctor info arguments)
+    (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
+    (holds : ResetOuterSlow context owned flag state)
+    (fresh : ∀ other ∈ flag :: owned, other.name ≠ declaration.fvarId.name)
+    (evaluation :
+      EvalLet (Runtime.model primitives) state declaration.type declaration.value
+        evaluatedState value) :
+    ResetOuterSlow context owned flag
+      ((Runtime.model primitives).write evaluatedState declaration.fvarId value) := by
+  obtain ⟨object, rfl, rfl⟩ :=
+    EvalLet.referenceConstructor_allocates valueShape reference evaluation
+  exact (holds.of_reads fun _ => rfl).write fresh
+
+/-- `localArguments arguments`: the locals among the arguments `arguments`, in order. -/
+def localArguments (arguments : Array (Arg .impure)) : List FVarId :=
+  arguments.toList.filterMap fun
+    | .fvar id => some id
+    | _ => none
+
+/-- The locals among arguments that are the locals `consumed` are `consumed`. -/
+theorem localArguments_eq {arguments : Array (Arg .impure)} {consumed : List FVarId}
+    (arguments_eq : arguments.toList = consumed.map fun id => (.fvar id : Arg .impure)) :
+    localArguments arguments = consumed := by
+  rw [localArguments, arguments_eq, List.filterMap_map]
+  exact List.filterMap_some
+
+section ReuseLetReady
+
+attribute [local instance 5] instDecidableEqOfLawfulBEq
+
+/-- `reuseLetReady masked declaration owned`: a constructor `let` with a runtime field passes when
+its local arguments and the locals `masked` are pairwise distinct locals of the owned locals
+`owned`, which are pairwise distinct; every other `let` passes. -/
+def reuseLetReady (masked : List FVarId) (declaration : LetDecl .impure) (owned : List FVarId) :
+    Bool :=
+  match declaration.value with
+  | .ctor info arguments =>
+    if info.size = 0 && info.usize = 0 && info.ssize = 0 then true
+    else
+      decide ((localArguments arguments ++ masked).Nodup ∧ owned.Nodup ∧
+        ∀ id ∈ localArguments arguments ++ masked, id ∈ owned)
+  | _ => true
+
+/-- A constructor `let` with a runtime field whose arguments are the locals `consumed` that passes
+`reuseLetReady masked` at the owned locals `owned` splits them into `consumed`, `masked` and the
+others `rest`, none of `masked ++ rest` among `consumed`. -/
+theorem reuseLetReady_split {masked owned consumed : List FVarId} {declaration : LetDecl .impure}
+    {info : CtorInfo} {arguments : Array (Arg .impure)}
+    (valueShape : declaration.value = .ctor info arguments)
+    (arguments_eq : arguments.toList = consumed.map fun id => (.fvar id : Arg .impure))
+    (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
+    (ready : reuseLetReady masked declaration owned = true) :
+    ∃ rest, owned.Perm (consumed ++ (masked ++ rest)) ∧ ∀ id ∈ masked ++ rest, id ∉ consumed := by
+  rcases declaration with ⟨fvarId, binderName, type, value⟩
+  dsimp only at valueShape
+  subst valueShape
+  simp only [reuseLetReady] at ready
+  rw [ite_eq_right_of_eq_false _ _ (eq_false reference), localArguments_eq arguments_eq,
+    decide_eq_true_eq] at ready
+  obtain ⟨nodup, ownedNodup, sub⟩ := ready
+  refine ⟨owned.filter fun id => !((consumed ++ masked).contains id), ?_, ?_⟩
+  · rw [← List.append_assoc]
+    refine (List.perm_ext_iff_of_nodup ownedNodup ?_).mpr fun id => ?_
+    · refine List.nodup_append.mpr ⟨nodup, ownedNodup.filter _, fun a inside b member same => ?_⟩
+      subst same
+      have := (List.mem_filter.mp member).2
+      simp [inside] at this
+    · constructor
+      · intro member
+        by_cases inside : id ∈ consumed ++ masked
+        · exact List.mem_append_left _ inside
+        · exact List.mem_append_right _ (List.mem_filter.mpr ⟨member, by simp [inside]⟩)
+      · intro member
+        rcases List.mem_append.mp member with inside | inside
+        · exact sub id inside
+        · exact (List.mem_filter.mp inside).1
+  · intro id member inConsumed
+    rcases List.mem_append.mp member with inMasked | inRest
+    · exact (List.nodup_append.mp nodup).2.2 id inConsumed id inMasked rfl
+    · have := (List.mem_filter.mp inRest).2
+      simp [inConsumed] at this
+
+end ReuseLetReady
+
+/-- The heap lies below the next address at the entry fact of a reuse switch, on both arms
+(`ResetCellsFact.below`). -/
+theorem ResetReuseEntryHeldCells.below {context : Direct.Context}
+    {frame : List CertiLean.Runtime.Value} {held masked : List FVarId}
+    {indices : List Nat} {size : Nat} {token flag : FVarId}
+    {cells : List CertiLean.Runtime.Address} {state : CertiLean.Runtime.State}
+    (holds :
+      ResetReuseEntryHeldCells context frame held masked indices size token flag cells state) :
+    state.HeapBelowNext := by
+  rcases holds with ⟨_, _, _, cellFact, _⟩ | ⟨_, covered, _⟩
+  · exact cellFact.below
+  · exact covered.below
+
+/-- **A constructor `let` at the entry of a reset block's body, at `letHeld`.** A constructor `let
+y := ctor info xs` with a runtime field, whose arguments `xs` are the locals `consumed` of object
+type, keeps `ResetReuseEntryHeldCells` at the owned locals `letHeld`, when the owned locals `held`
+split into `consumed`, the masked locals `masked` and others `rest`, none of `masked ++ rest` among
+`consumed`, and `y` has a name that none of `masked ++ rest`, `token` and `flag` has, for every
+frame, list of open cells, each named by a frame value, typed state and evaluation:
+`ResetReuseEntryHeldCells.constructorLet` at the kept locals `masked ++ rest`, keeping every masked
+local and its index. -/
+theorem ResetReuseEntryHeldCells.constructorLetHeld {primitives : Runtime.Primitives}
+    {directContext : Direct.Context} {frame : List CertiLean.Runtime.Value}
+    {held masked rest consumed : List FVarId} {indices : List Nat}
+    {size : Nat} {token flag : FVarId} {cells : List CertiLean.Runtime.Address}
+    {declaration : LetDecl .impure} {info : CtorInfo} {arguments : Array (Arg .impure)}
+    (valueShape : declaration.value = .ctor info arguments)
+    (arguments_eq : arguments.toList = consumed.map fun id => (.fvar id : Arg .impure))
+    (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
+    (objectTypes :
+      ∀ id ∈ consumed, ∃ type, directContext.localType id = some type ∧
+        Direct.isObjectType type = true)
+    (split : held.Perm (consumed ++ (masked ++ rest)))
+    (kept : ∀ id ∈ masked ++ rest, id ∉ consumed)
+    (fresh : ∀ other ∈ masked ++ rest, other.name ≠ declaration.fvarId.name)
+    (tokenFresh : token.name ≠ declaration.fvarId.name)
+    (flagFresh : flag.name ≠ declaration.fvarId.name)
+    (named : ∀ other ∈ cells, CertiLean.Runtime.Value.heap other ∈ frame)
+    {state evaluatedState : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
+    (entry :
+      ResetReuseEntryHeldCells directContext frame held masked indices size token flag cells state)
+    (typed : SourceStateTyped directContext state)
+    (evaluation :
+      EvalLet (Runtime.model primitives) state declaration.type declaration.value evaluatedState
+        value) :
+    ResetReuseEntryHeldCells directContext frame (letHeld declaration held) masked indices size
+      token flag cells
+      ((Runtime.model primitives).write evaluatedState declaration.fvarId value) := by
+  have contains_iff : ∀ id, arguments.contains (.fvar id) = true ↔ id ∈ consumed := by
+    intro id
+    rw [Array.contains_iff_mem, ← Array.mem_toList_iff, arguments_eq, List.mem_map]
+    exact ⟨fun ⟨other, member, same⟩ => by cases same; exact member,
+      fun member => ⟨id, member, rfl⟩⟩
+  have general : ResetReuseEntryHeldCells directContext frame
+      (declaration.fvarId :: (masked ++ rest)) masked indices size token flag cells
+      ((Runtime.model primitives).write evaluatedState declaration.fvarId value) :=
+    ResetReuseEntryHeldCells.constructorLet (kept := masked ++ rest) (masked' := masked)
+      (indices' := indices) valueShape arguments_eq reference objectTypes split
+      (fun _ member => member) id fresh
+      (fun other member => fresh other (List.mem_append_left _ member)) tokenFresh flagFresh
+      named entry typed evaluation
+  have heldEq := letHeld_of_reference (owned := held) valueShape reference
+  rw [heldEq]
+  refine general.perm (List.Perm.cons _ ?_)
+  have filtered := split.filter (fun id => !arguments.contains (.fvar id))
+  rw [List.filter_append] at filtered
+  have none : consumed.filter (fun id => !arguments.contains (.fvar id)) = [] :=
+    List.filter_eq_nil_iff.mpr fun id member => by rw [(contains_iff id).mpr member]; decide
+  have all : (masked ++ rest).filter (fun id => !arguments.contains (.fvar id)) = masked ++ rest :=
+    List.filter_eq_self.mpr fun id member => by
+      cases found : arguments.contains (.fvar id) with
+      | false => rfl
+      | true => exact absurd ((contains_iff id).mp found) (kept id member)
+  rw [none, all, List.nil_append] at filtered
+  exact filtered.symm
+
+/--
+**`let`s of unboxed scalar literals, boxed scalars and constructors before a code.** The `let`s
+`lets`, each of an unboxed scalar literal, of a value that lowers to `lean_box(index)` with
+`index < 2 ^ 31` at an object type, or of a constructor with a runtime field (`values`), before
+`next` extend a counted simulation of `next` at `headroom` and the fact `fact` at the owned locals
+`letsHeld lets held` that they leave from `held` to one of `lets.foldr .let next` at the same
+headroom and `fact held`, at every result relation, Clight tail and lexical root, for every family
+of facts `fact` indexed by lists of owned locals, every list `held` and every check `ready`, when
+along the `let`s each binds a local whose name no owned local has and passes `ready` (`readyLets`,
+`letsReady`), the write of the local of a literal `let` keeps `fact` at every list of owned locals
+none of which has its name (`keep`), the write of the tagged value of an index to the local of a
+boxed `let` keeps `fact` with that local owned in front (`keepBoxed`), and the evaluation of a
+constructor `let` that passes `ready` keeps `fact` at `letHeld` from every typed state
+(`keepCtor`). A constructor `let` needs the constructor layer (`includes`), the object setter
+header (`setterHeader`) and room for one more count (`room`). A literal `let` keeps the state
+(`scalarLiteralLet_unheaped`, `LocatedEntryRelation.countedScalarLiteralLetRecursive`), a boxed
+one keeps it and binds the tagged value of its index (`Clight1.BoxedScalarValue.evalLet_result`,
+`LocatedEntryRelation.countedBoxedScalarLetRecursive`), and a constructor one allocates
+(`LocatedEntryRelation.countedReferenceConstructorLetRecursiveWith`). `literalRefinement` states,
+when `lets` is not empty, that every literal step of the primitive set is a step of the concrete
+literal relation.
+-/
+theorem LocatedEntryRelation.countedHeldLetsRecursive
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {functionDeclaration : Decl .impure}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    (environment :
+      ErasedLetProgramEnvironment certified program
+        runtime functionDeclaration directContext lowered.function)
+    (boxHeader :
+      Clight1.BoxHeader.HeaderBoundaryCertificate
+        LP64ClightContext.context runtimeHeader)
+    {lets : List (LetDecl .impure)}
+    (literalRefinement :
+      lets ≠ [] → CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
+    {next : Code .impure}
+    {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
+    {headroom : Nat}
+    {fact : List FVarId → CertiLean.Runtime.State → Prop}
+    {held : List FVarId}
+    {ready : LetDecl .impure → List FVarId → Bool}
+    (values : ∀ declaration ∈ lets, (∃ literal, declaration.value = .lit literal ∧
+        LiteralLowering.IsScalarLiteral literal) ∨
+      (∃ index, Clight1.BoxedScalarValue index declaration.value ∧ index < 2 ^ 31 ∧
+        Direct.isObjectType declaration.type = true) ∨
+      ∃ info arguments, declaration.value = .ctor info arguments ∧
+        ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
+    (includes : (∃ declaration ∈ lets, ∃ info arguments, declaration.value = .ctor info arguments ∧
+        ¬(info.size = 0 && info.usize = 0 && info.ssize = 0)) →
+      ConstructorRuntimeLayer.Includes runtime program projectionIds)
+    (setterHeader : (∃ declaration ∈ lets, ∃ info arguments,
+        declaration.value = .ctor info arguments ∧
+          ¬(info.size = 0 && info.usize = 0 && info.ssize = 0)) →
+      Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+    (room : (∃ declaration ∈ lets, ∃ info arguments, declaration.value = .ctor info arguments ∧
+        ¬(info.size = 0 && info.usize = 0 && info.ssize = 0)) →
+      1 + headroom < 2 ^ 31)
+    (readyLets : letsReady ready lets held = true)
+    (keep : ∀ declaration ∈ lets, ∀ {owned : List FVarId} {state : CertiLean.Runtime.State}
+      {value : CertiLean.Runtime.Value}, (∀ other ∈ owned, other.name ≠ declaration.fvarId.name) →
+        fact owned state → fact owned (state.write declaration.fvarId value))
+    (keepBoxed : ∀ declaration ∈ lets, ∀ {owned : List FVarId}
+      {state : CertiLean.Runtime.State} {index : Nat},
+        (∀ other ∈ owned, other.name ≠ declaration.fvarId.name) → fact owned state →
+          fact (declaration.fvarId :: owned)
+            (state.write declaration.fvarId (.tagged index)))
+    (keepCtor : ∀ declaration ∈ lets, ∀ info arguments, declaration.value = .ctor info arguments →
+      ¬(info.size = 0 && info.usize = 0 && info.ssize = 0) →
+      ∀ {owned : List FVarId} {state evaluatedState : CertiLean.Runtime.State}
+        {value : CertiLean.Runtime.Value},
+        (∀ other ∈ owned, other.name ≠ declaration.fvarId.name) → ready declaration owned = true →
+        fact owned state →
+        SourceStateTyped directContext state →
+        EvalLet (Runtime.model primitives) state declaration.type declaration.value
+          evaluatedState value →
+        fact (letHeld declaration owned)
+          ((Runtime.model primitives).write evaluatedState declaration.fvarId value))
+    (nextRecursive :
+      CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
+        lowered functionContinuation executionContinuation targetLocals rootAllocation reserved
+        rootMemory sourceJoins sourceResult resultRelation headroom
+        (fact (letsHeld lets held)) next root clightTail) :
+    CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
+      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+      sourceJoins sourceResult resultRelation headroom (fact held)
+      (lets.foldr (fun declaration code => .let declaration code) next) root clightTail := by
+  induction lets generalizing held with
+  | nil => exact nextRecursive
+  | cons declaration rest restRecursive =>
+    have refinement := literalRefinement (List.cons_ne_nil _ _)
+    obtain ⟨fresh, isReady, restReady⟩ := letsReady_cons.mp readyLets
+    rw [letsHeld, List.foldl_cons] at nextRecursive
+    have restValues := fun other member => values other (List.mem_cons_of_mem _ member)
+    have restIncludes := fun (found : ∃ other ∈ rest, ∃ info arguments,
+        other.value = .ctor info arguments ∧
+          ¬(info.size = 0 && info.usize = 0 && info.ssize = 0)) => includes (by
+      obtain ⟨other, member, shape⟩ := found
+      exact ⟨other, List.mem_cons_of_mem _ member, shape⟩)
+    have restSetter := fun (found : ∃ other ∈ rest, ∃ info arguments,
+        other.value = .ctor info arguments ∧
+          ¬(info.size = 0 && info.usize = 0 && info.ssize = 0)) => setterHeader (by
+      obtain ⟨other, member, shape⟩ := found
+      exact ⟨other, List.mem_cons_of_mem _ member, shape⟩)
+    have restRoom := fun (found : ∃ other ∈ rest, ∃ info arguments,
+        other.value = .ctor info arguments ∧
+          ¬(info.size = 0 && info.usize = 0 && info.ssize = 0)) => room (by
+      obtain ⟨other, member, shape⟩ := found
+      exact ⟨other, List.mem_cons_of_mem _ member, shape⟩)
+    have restRec := restRecursive (held := letHeld declaration held) (fun _ => refinement)
+      restValues restIncludes restSetter restRoom restReady
+      (fun other member => keep other (List.mem_cons_of_mem _ member))
+      (fun other member => keepBoxed other (List.mem_cons_of_mem _ member))
+      (fun other member => keepCtor other (List.mem_cons_of_mem _ member)) nextRecursive
+    rcases values declaration List.mem_cons_self with
+      ⟨literal, valueShape, isScalar⟩ | ⟨index, valueShape, fit, objectType⟩ |
+        ⟨info, arguments, valueShape, reference⟩
+    · rw [letHeld_of_lit valueShape] at restRec
+      exact LocatedEntryRelation.countedScalarLiteralLetRecursive (certified := certified)
+        ⟨environment.directContext_eq⟩ refinement valueShape isScalar
+        (fun holds evaluation => by
+          obtain ⟨rfl, -⟩ := scalarLiteralLet_unheaped refinement valueShape isScalar evaluation
+          exact keep declaration List.mem_cons_self fresh holds)
+        restRec
+    · rw [letHeld_of_boxed valueShape] at restRec
+      exact LocatedEntryRelation.countedBoxedScalarLetRecursive (certified := certified)
+        environment boxHeader refinement valueShape fit objectType
+        (nextFact := fact (declaration.fvarId :: held))
+        (fun holds evaluation => by
+          obtain ⟨rfl, rfl⟩ := valueShape.evalLet_result evaluation
+          exact keepBoxed declaration List.mem_cons_self fresh holds)
+        restRec
+    · have found : ∃ other ∈ declaration :: rest, ∃ info arguments,
+          other.value = .ctor info arguments ∧
+            ¬(info.size = 0 && info.usize = 0 && info.ssize = 0) :=
+        ⟨declaration, List.mem_cons_self, info, arguments, valueShape, reference⟩
+      intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
+        allocation targetMemory sourceState located counts holds
+      exact
+        LocatedEntryRelation.countedReferenceConstructorLetRecursiveWith (includes found)
+          environment.checkedProgramInput environment.directContext_eq environment.functionNames
+          (setterHeader found) valueShape reference (room found)
+          (fun holds typed evaluation => keepCtor declaration List.mem_cons_self info arguments
+            valueShape reference fresh isReady holds typed evaluation)
+          (extra := fun _ _ _ => True) (fun _ _ _ _ _ => trivial)
+          (by
+            intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
+              allocation targetMemory sourceState located
+            exact withEntryPremises_append [_]
+              (restRec reservedValid rootAvoids rootBelow localsUnreserved located))
+          reservedValid rootAvoids rootBelow localsUnreserved located counts holds trivial
+
+
+/-- A local written with an address whose object, if any, is counted is counted after the write,
+for every state, local and address. -/
+theorem _root_.CertiLean.Runtime.State.CountedAt.write_heap {state : CertiLean.Runtime.State}
+    {written : FVarId} {address : CertiLean.Runtime.Address}
+    (counted : ∀ object, state.heap address = some object → object.header.references ≠ .uncounted) :
+    (state.write written (.heap address)).CountedAt written := by
+  intro found read object lookup
+  rw [CertiLean.Runtime.State.read_write, if_pos rfl] at read
+  cases read
+  exact counted object lookup
+
 namespace JumpStructuralEnvironment
+
+open CertiLean.EmitC.GeneratedMain in
+open CertiLean.EmitC.RuntimeRefinement in
+open CertiLean.EmitC.SemanticBridge in
+open CertiLean.CompCert.V318.Concrete.Laws in
+/--
+**A reset block in the body of an enclosing reset block, with a kept fact.** The theorem
+`countedCoveredResetNestedRecursive` together with a fact `keep` of the enclosing blocks: for every
+fact `keep` that each write of a local named by no local of `guarded` keeps (`keepWrite`) and each
+count erasure that keeps the objects at the open cells `cells` keeps (`keepErasure`), when no local
+of `guarded` has the name of `c`, `t`, `f` or a projected local (`guardedFresh`) and the body of
+the block has a simulation on each arm at the facts of that theorem and `keep`, the block has a
+simulation at its entry fact and `keep`. On each arm `countedCoveredResetEntryCellsRecursive` keeps
+the arm's fact and `keep` together (the guarded locals of both, and the open cells of the fast arm
+contain `cells`). With `keep` the facts of further enclosing blocks, it gives a reset block at every
+nesting depth.
+-/
+theorem countedCoveredResetNestedKeptRecursive
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {ids : DataRuntimeHeaderClight.Identifiers}
+    {functionDeclaration : Decl .impure}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {headroom : Nat}
+    (projection_eq :
+      ids.release.projection = Program.GeneratedMainInlineHeader.identifiers.projection)
+    (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
+    (composites_eq : program.composites = GeneratedMain.Clight1Execution.Layout.composites)
+    (includes : RefCountRuntimeLayer.Includes runtime)
+    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
+    (checkedProgramInput : program.input = certified.program)
+    (directTarget : directContext.target = Surface.TargetModel.lp64)
+    (exclusive :
+      DataRuntimeHeaderClight.ExclusiveBoundaryCertificate LP64ClightContext.context
+        runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
+    (objectLayout :
+      program.composites ids.release.projection.objectComposite =
+        some ids.release.projection.objectLayout)
+    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
+    (incrementHeader :
+      OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+    (decrementHeader :
+      OwnershipDecrementHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
+        runtimeHeader)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program runtime)
+        (clightContext := LP64ClightContext.context)
+        directContext lowered.function)
+    (compatibility :
+      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
+    (argumentsEnvironment :
+      ErasedLetProgramEnvironment certified program
+        runtime functionDeclaration directContext lowered.function)
+    (header :
+      Clight1.BoxHeader.HeaderBoundaryCertificate
+        LP64ClightContext.context runtimeHeader)
+    {root : Option LexicalRoot}
+    (structural :
+      JumpStructuralEnvironment program runtime ids.release.projection
+        directContext lowered functionContinuation root)
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {fuel : Nat} {decl : FunDecl .impure} {next : Code .impure}
+    {sw : Source.Ownership.ResetSwitch} {clightTail : List Clight.Statement}
+    {token flag : Param .impure}
+    {frame : List CertiLean.Runtime.Value} {owned : List FVarId} {indices : List Nat}
+    {cells : List CertiLean.Runtime.Address}
+    (switch : Source.Ownership.resetSwitchOf? fuel decl next = some sw)
+    (params : decl.params.toList = [token, flag])
+    (typed : Source.Ownership.resetArmsTyped next = true)
+    (declarationType :
+      ∀ {declaration : LetDecl .impure} {rest : Code .impure},
+        next = .let declaration rest → declaration.type = ImpureType.uint8)
+    (discriminantType : directContext.localType sw.check = some ImpureType.uint8)
+    (releasedFresh : ∀ pair ∈ sw.released, sw.origin.name ≠ pair.1.name ∧
+      ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ pair.1.name)
+    (checkReleased : ∀ pair ∈ sw.released, pair.1.name ≠ sw.check.name)
+    (checkFresh : ∀ other ∈ sw.masked ++ owned, other.name ≠ sw.check.name)
+    (tokenFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ token.fvarId.name)
+    (flagFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ flag.fvarId.name)
+    (distinct : token.fvarId.name ≠ flag.fvarId.name)
+    (named : ∀ cell ∈ cells, CertiLean.Runtime.Value.heap cell ∈ frame)
+    {outerMasked : List FVarId} {outerIndices : List Nat} {outerSize : Nat}
+    {outerToken outerFlag : FVarId}
+    (outerFresh : ∀ other ∈ outerToken :: outerFlag :: outerMasked, other.name ≠ sw.check.name ∧
+      other.name ≠ token.fvarId.name ∧ other.name ≠ flag.fvarId.name ∧
+      ∀ pair ∈ sw.released, other.name ≠ pair.1.name)
+    {keep : CertiLean.Runtime.State → Prop} {guarded : List FVarId}
+    (guardedFresh : ∀ other ∈ guarded, other.name ≠ sw.check.name ∧
+      other.name ≠ token.fvarId.name ∧ other.name ≠ flag.fvarId.name ∧
+      ∀ pair ∈ sw.released, other.name ≠ pair.1.name)
+    (keepWrite : ∀ {state : CertiLean.Runtime.State} {localId : FVarId}
+        {value : CertiLean.Runtime.Value}, keep state →
+      (∀ other ∈ guarded, other.name ≠ localId.name) → keep (state.write localId value))
+    (keepErasure : ∀ {state later : CertiLean.Runtime.State}, keep state →
+      later.CountErasure state →
+      (∀ cell ∈ cells, later.heap cell = state.heap cell) → keep later)
+    (fastRecursive : ∀ cell : CertiLean.Runtime.Address,
+      ∀ {bodyContinuation :
+          ClightSemantics.Continuation (clightModel program runtime)},
+        bodyContinuation.callContinuation = executionContinuation.callContinuation →
+          ∀ {surfaceBody : Surface.Statement}
+            {bodyInitialState bodyFinalState : ToClight.State}
+            {clightBodies : List Clight.Statement}
+            (bodyLowering :
+              SingletonEmittedCodeLowering directContext
+                LP64ClightContext.context decl.value surfaceBody
+                bodyInitialState bodyFinalState clightBodies),
+            LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+              primitives ids.release.projection directContext lowered functionContinuation
+              bodyContinuation targetLocals rootAllocation (sourceJoins.insert decl)
+              sourceResult resultRelation decl.value bodyLowering.lowering.clightJoins root
+              (entryPremises :=
+                [CountsReady headroom,
+                  fun _ sourceState _ => ResetReuseEntryHeldCells directContext
+                    (.heap cell :: frame) (sw.masked ++ owned) sw.masked indices sw.size
+                    token.fvarId flag.fvarId (cell :: cells) sourceState ∧
+                      ResetOuterFast outerMasked outerIndices outerSize outerToken
+                        outerFlag cell sourceState ∧ keep sourceState]))
+    (slowRecursive :
+      ∀ {bodyContinuation :
+          ClightSemantics.Continuation (clightModel program runtime)},
+        bodyContinuation.callContinuation = executionContinuation.callContinuation →
+          ∀ {surfaceBody : Surface.Statement}
+            {bodyInitialState bodyFinalState : ToClight.State}
+            {clightBodies : List Clight.Statement}
+            (bodyLowering :
+              SingletonEmittedCodeLowering directContext
+                LP64ClightContext.context decl.value surfaceBody
+                bodyInitialState bodyFinalState clightBodies),
+            LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+              primitives ids.release.projection directContext lowered functionContinuation
+              bodyContinuation targetLocals rootAllocation (sourceJoins.insert decl)
+              sourceResult resultRelation decl.value bodyLowering.lowering.clightJoins root
+              (entryPremises :=
+                [CountsReady headroom,
+                  fun _ sourceState _ => ResetReuseEntryHeldCells directContext frame
+                    (sw.masked ++ owned) sw.masked indices sw.size token.fvarId flag.fvarId
+                    cells sourceState ∧
+                      ResetOuterSlow directContext owned outerFlag sourceState ∧
+                        keep sourceState])) :
+    CountedLocatedRecursiveWith program runtime primitives ids.release.projection
+      directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation reserved rootMemory sourceJoins sourceResult resultRelation
+      (headroom + sw.masked.length)
+      (fun source => (ResetReuseEntryHeldCells directContext frame (sw.origin :: owned)
+          outerMasked outerIndices outerSize outerToken outerFlag cells source ∧
+        ResetPositions sw.origin sw.released sw.masked indices source ∧
+        ObjectLocalsBoxed directContext (sw.masked ++ owned) source) ∧ keep source)
+      (.jp decl next) root clightTail := by
+  refine CountedLocatedRecursiveWith.of_exists
+    (facts := fun (arm : Option CertiLean.Runtime.Address) source => match arm with
+      | some cell => (ResetCellsFact (.heap cell :: frame) (sw.origin :: owned) (cell :: cells) []
+            source ∧ ResetPositions sw.origin sw.released sw.masked indices source ∧
+          ObjectLocalsBoxed directContext (sw.masked ++ owned) source) ∧
+        ResetOuterFast outerMasked outerIndices outerSize outerToken outerFlag cell source ∧
+          keep source
+      | none => (ResetCellsFact frame (sw.origin :: owned) cells [] source ∧
+          ResetPositions sw.origin sw.released sw.masked indices source ∧
+          ObjectLocalsBoxed directContext (sw.masked ++ owned) source) ∧
+        ResetOuterSlow directContext owned outerFlag source ∧ keep source)
+    (fun source holds => ?_) (fun arm => ?_)
+  · obtain ⟨⟨entry, positions, boxed⟩, kept⟩ := holds
+    rcases entry with ⟨cell, fields, flagRead, cellFact, tokenRead, object, maskedReads, nonScalar,
+      length⟩ | ⟨flagRead, cellFact, heldBoxed⟩
+    · exact ⟨some cell, ⟨(ResetCellsFact.cons_owned_iff tokenRead).mp cellFact, positions, boxed⟩,
+        ⟨flagRead, tokenRead, fields, object, maskedReads, nonScalar, length⟩, kept⟩
+    · exact ⟨none, ⟨cellFact, positions, boxed⟩, ⟨flagRead,
+        heldBoxed.subset fun _ member => List.mem_cons_of_mem _ member⟩, kept⟩
+  · cases arm with
+    | some cell =>
+      have recursive := countedCoveredResetEntryCellsRecursive (frame := .heap cell :: frame)
+        (cells := cell :: cells) (clightTail := clightTail)
+        (keep := fun state =>
+          ResetOuterFast outerMasked outerIndices outerSize outerToken outerFlag cell state ∧
+            keep state)
+        (guarded := guarded ++ outerToken :: outerFlag :: outerMasked)
+        projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
+        directTarget exclusive objectLayout namesNodup incrementHeader decrementHeader
+        functionNames compatibility argumentsEnvironment header structural switch params typed
+        declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh
+        flagFresh distinct
+        (fun other member => by
+          rcases List.mem_cons.mp member with rfl | member
+          · exact List.mem_cons_self
+          · exact List.mem_cons_of_mem _ (named other member))
+        (fun other member =>
+          (List.mem_append.mp member).elim (guardedFresh other) (outerFresh other))
+        (fun kept fresh =>
+          ⟨kept.1.write fun other member => fresh other (List.mem_append_right _ member),
+            keepWrite kept.2 fun other member => fresh other (List.mem_append_left _ member)⟩)
+        (fun kept erasure heaps =>
+          ⟨kept.1.of_reads (fun id _ => erasure.read id) (heaps _ List.mem_cons_self),
+            keepErasure kept.2 erasure fun other member =>
+              heaps other (List.mem_cons_of_mem _ member)⟩)
+        (fastRecursive cell)
+      intro valid avoids below unreserved _ _ _ _ _ located counts holds
+      exact recursive valid avoids below unreserved located counts
+        ⟨⟨holds.1.1, fun _ _ => holds.1.2.1, holds.1.2.2⟩, holds.2⟩
+    | none =>
+      have recursive := countedCoveredResetEntryCellsRecursive (clightTail := clightTail)
+        (keep := fun state => ResetOuterSlow directContext owned outerFlag state ∧ keep state)
+        (guarded := guarded ++ outerFlag :: owned)
+        projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
+        directTarget exclusive objectLayout namesNodup incrementHeader decrementHeader
+        functionNames compatibility argumentsEnvironment header structural switch params typed
+        declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh
+        flagFresh distinct named
+        (fun other member => by
+          rcases List.mem_append.mp member with member | member
+          · exact guardedFresh other member
+          rcases List.mem_cons.mp member with rfl | member
+          · exact outerFresh _ (List.mem_cons_of_mem _ List.mem_cons_self)
+          · have inner : other ∈ sw.masked ++ sw.origin :: owned :=
+              List.mem_append_right _ (List.mem_cons_of_mem _ member)
+            exact ⟨checkFresh other (List.mem_append_right _ member), tokenFresh other inner,
+              flagFresh other inner, fun pair pairMember => (releasedFresh pair pairMember).2 other
+                inner⟩)
+        (fun kept fresh =>
+          ⟨kept.1.write fun other member => fresh other (List.mem_append_right _ member),
+            keepWrite kept.2 fun other member => fresh other (List.mem_append_left _ member)⟩)
+        (fun kept erasure heaps => ⟨kept.1.of_reads erasure.read, keepErasure kept.2 erasure heaps⟩)
+        slowRecursive
+      intro valid avoids below unreserved _ _ _ _ _ located counts holds
+      exact recursive valid avoids below unreserved located counts
+        ⟨⟨holds.1.1, fun _ _ => holds.1.2.1, holds.1.2.2⟩, holds.2⟩
 
 open CertiLean.EmitC.GeneratedMain in
 open CertiLean.EmitC.RuntimeRefinement in
@@ -601,7 +1345,7 @@ of `owned` (`slowRecursive`). On the fast arm the enclosing token's value moves 
 (`ResetCellsFact.cons_owned_iff`); on each arm the block is `countedCoveredResetEntryCellsRecursive`
 at that fact, whose writes and steps keep it (`ResetOuterFast.write`, `ResetOuterFast.of_reads`,
 `ResetOuterSlow.write`, `ResetOuterSlow.of_reads`); and `CountedLocatedRecursiveWith.of_exists`
-joins the two arms.
+joins the two arms. It is `countedCoveredResetNestedKeptRecursive` at the fact `True`.
 -/
 theorem countedCoveredResetNestedRecursive
     {moduleName : Name}
@@ -645,7 +1389,7 @@ theorem countedCoveredResetNestedRecursive
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (incrementHeader :
       OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
@@ -748,91 +1492,88 @@ theorem countedCoveredResetNestedRecursive
         ResetPositions sw.origin sw.released sw.masked indices source ∧
         ObjectLocalsBoxed directContext (sw.masked ++ owned) source)
       (.jp decl next) root clightTail := by
-  refine CountedLocatedRecursiveWith.of_exists
-    (facts := fun (arm : Option CertiLean.Runtime.Address) source => match arm with
-      | some cell => (ResetCellsFact (.heap cell :: frame) (sw.origin :: owned) (cell :: cells) []
-            source ∧ ResetPositions sw.origin sw.released sw.masked indices source ∧
-          ObjectLocalsBoxed directContext (sw.masked ++ owned) source) ∧
-        ResetOuterFast outerMasked outerIndices outerSize outerToken outerFlag cell source
-      | none => (ResetCellsFact frame (sw.origin :: owned) cells [] source ∧
-          ResetPositions sw.origin sw.released sw.masked indices source ∧
-          ObjectLocalsBoxed directContext (sw.masked ++ owned) source) ∧
-        ResetOuterSlow directContext owned outerFlag source)
-    (fun source holds => ?_) (fun arm => ?_)
-  · obtain ⟨entry, positions, boxed⟩ := holds
-    rcases entry with ⟨cell, fields, flagRead, cellFact, tokenRead, object, maskedReads, nonScalar,
-      length⟩ | ⟨flagRead, cellFact, heldBoxed⟩
-    · exact ⟨some cell, ⟨(ResetCellsFact.cons_owned_iff tokenRead).mp cellFact, positions, boxed⟩,
-        flagRead, tokenRead, fields, object, maskedReads, nonScalar, length⟩
-    · exact ⟨none, ⟨cellFact, positions, boxed⟩, flagRead,
-        heldBoxed.subset fun _ member => List.mem_cons_of_mem _ member⟩
-  · cases arm with
-    | some cell =>
-      exact countedCoveredResetEntryCellsRecursive (frame := .heap cell :: frame)
-        (cells := cell :: cells) (clightTail := clightTail)
-        (keep := ResetOuterFast outerMasked outerIndices outerSize outerToken outerFlag cell)
-        (guarded := outerToken :: outerFlag :: outerMasked)
-        projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
-        directTarget exclusive objectLayout namesNodup incrementHeader decrementHeader
-        functionNames compatibility argumentsEnvironment header structural switch params typed
-        declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh
-        flagFresh distinct
-        (fun other member => by
-          rcases List.mem_cons.mp member with rfl | member
-          · exact List.mem_cons_self
-          · exact List.mem_cons_of_mem _ (named other member))
-        outerFresh (fun kept fresh => kept.write fresh)
-        (fun kept erasure heaps =>
-          kept.of_reads (fun id _ => erasure.read id) (heaps _ List.mem_cons_self))
-        (fastRecursive cell)
-    | none =>
-      exact countedCoveredResetEntryCellsRecursive (clightTail := clightTail)
-        (keep := ResetOuterSlow directContext owned outerFlag) (guarded := outerFlag :: owned)
-        projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
-        directTarget exclusive objectLayout namesNodup incrementHeader decrementHeader
-        functionNames compatibility argumentsEnvironment header structural switch params typed
-        declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh
-        flagFresh distinct named
-        (fun other member => by
-          rcases List.mem_cons.mp member with rfl | member
-          · exact outerFresh _ (List.mem_cons_of_mem _ List.mem_cons_self)
-          · have inner : other ∈ sw.masked ++ sw.origin :: owned :=
-              List.mem_append_right _ (List.mem_cons_of_mem _ member)
-            exact ⟨checkFresh other (List.mem_append_right _ member), tokenFresh other inner,
-              flagFresh other inner, fun pair pairMember => (releasedFresh pair pairMember).2 other
-                inner⟩)
-        (fun kept fresh => kept.write fresh) (fun kept erasure _ => kept.of_reads erasure.read)
-        slowRecursive
+  refine CountedLocatedRecursiveWith.of_exists (index := Unit)
+    (facts := fun _ source => (ResetReuseEntryHeldCells directContext frame (sw.origin :: owned)
+        outerMasked outerIndices outerSize outerToken outerFlag cells source ∧
+      ResetPositions sw.origin sw.released sw.masked indices source ∧
+      ObjectLocalsBoxed directContext (sw.masked ++ owned) source) ∧ True)
+    (fun _ holds => ⟨(), holds, trivial⟩) fun _ => ?_
+  exact countedCoveredResetNestedKeptRecursive (clightTail := clightTail) (keep := fun _ => True)
+    (guarded := []) projection_eq certificate composites_eq includes decrementRefinement
+    checkedProgramInput directTarget exclusive objectLayout namesNodup incrementHeader
+    decrementHeader functionNames compatibility argumentsEnvironment header structural switch
+    params typed declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh
+    flagFresh distinct named outerFresh (fun _ member => absurd member List.not_mem_nil)
+    (fun _ _ => trivial) (fun _ _ _ => trivial)
+    (by
+      intro cell
+      intro bodyContinuation callContinuation_eq surfaceBody bodyInitialState bodyFinalState
+        clightBodies bodyLowering valid avoids below unreserved _ _ _ _ _ located
+      exact withEntryPremises_iff.mpr fun held =>
+        withEntryPremises_iff.mp
+          (fastRecursive cell callContinuation_eq bodyLowering valid avoids below unreserved
+            located)
+          fun premise member => by
+            rcases List.mem_cons.mp member with rfl | member
+            · exact held _ List.mem_cons_self
+            · rcases List.mem_singleton.mp member with rfl
+              obtain ⟨entry, kept, -⟩ := held _ (List.mem_cons_of_mem _ List.mem_cons_self)
+              exact ⟨entry, kept⟩)
+    (by
+      intro bodyContinuation callContinuation_eq surfaceBody bodyInitialState bodyFinalState
+        clightBodies bodyLowering valid avoids below unreserved _ _ _ _ _ located
+      exact withEntryPremises_iff.mpr fun held =>
+        withEntryPremises_iff.mp
+          (slowRecursive callContinuation_eq bodyLowering valid avoids below unreserved located)
+          fun premise member => by
+            rcases List.mem_cons.mp member with rfl | member
+            · exact held _ List.mem_cons_self
+            · rcases List.mem_singleton.mp member with rfl
+              obtain ⟨entry, kept, -⟩ := held _ (List.mem_cons_of_mem _ List.mem_cons_self)
+              exact ⟨entry, kept⟩)
 
 open CertiLean.EmitC.GeneratedMain in
 open CertiLean.EmitC.RuntimeRefinement in
 open CertiLean.EmitC.SemanticBridge in
 open CertiLean.CompCert.V318.Concrete.Laws in
 /--
-**A reset block whose reuse switch runs in the body of an enclosing reset block, followed by the
-enclosing reuse switch.** Under lexical entries anchored at `root` and before the Clight tail
-`clightTail`, the reset block `jp resetjp t f := (jp reusejp z := body; cases f ...); next` of
-`countedCoveredResetNestedRecursive`, whose body is the reuse switch of
-`LocatedEntryRelation.countedHeldReuseJoinKeptRecursive` on its flag `f` and token `t`, has a
+**A reset block whose reuse switch runs in the body of an enclosing reset block, after
+`let`s.** Under lexical entries anchored at `root` and before the Clight tail `clightTail`, the
+reset block `jp resetjp t f := (lets; jp reusejp z := body; cases f ...); next` of
+`countedCoveredResetNestedRecursive`, whose body runs the `let`s `lets` (`literals`), none or more,
+each of an unboxed scalar literal, of a value that lowers to `lean_box(index)` with `index < 2 ^ 31`
+at an object type, or of a constructor with a runtime field whose arguments are locals of object
+type, each binding a local whose name no owned local before it has and each constructor consuming
+owned locals other than `masked` (`readyLets`, `reuseLetReady`, by `rfl` at no `let`), before
+the reuse switch of
+`LocatedEntryRelation.countedHeldReuseJoinKeptRecursive` on its flag `f` and token `t` at the owned
+locals `letsHeld lets (masked ++ owned)` that they leave (`slowReorder`, `fastReorder`), has a
 counted simulation from `headroom + masked.length` at the entry fact `ResetReuseEntryHeldCells
 directContext frame (x :: owned) outerMasked outerIndices outerSize outerToken outerFlag cells` of
 the body of an enclosing `resetjp`, with `ResetPositions` and `ObjectLocalsBoxed` of the block, for
 every frame, list of owned locals, list `cells` of open reuse cells, each named by a frame value,
-and enclosing field locals, indices and size, under the premises of both theorems, when no local of
-`outerToken :: outerFlag :: outerMasked` has the name of the new local of the slow reuse arm or of
-`z` (`reuseFresh`), no local of `owned` has the name of that new local (`ownedAllocFresh`), the
-locals that the reuse switch keeps are owned locals of the enclosing block (`restKept`), and the
-body of `reusejp` has a simulation at the entry fact `ResetReuseEntryHeldCells directContext frame
-(z :: restOwned) outerMasked outerIndices outerSize outerToken outerFlag cells` of the enclosing
-reuse switch, at the owned locals `z :: restOwned` (`reuseBodyRecursive`). On the fast arm of the
-enclosing block the reuse switch keeps `ResetOuterFast` with the enclosing reuse cell open
-(`ResetOuterFast.write`, `ResetOuterFast.of_reads`, `ResetOuterFast.scalarSet`,
-`ResetOuterFast.usizeSet`), which gives the fast case of that entry fact (`ResetOuterFast.entry`);
-on the slow arm it keeps `ResetOuterSlow` (`ResetOuterSlow.write`, `ResetOuterSlow.of_reads`), with
-`z` owned after the jump (`ResetOuterSlow.bind`), which gives the slow case
-(`ResetOuterSlow.entry`).
+and enclosing field locals, indices and size, under the premises of both theorems, when the locals
+of `lets` have the name of no local of `outerToken :: outerFlag :: outerMasked`, of `t`, of `f` or
+of a local of `masked ++ owned`, no local of `outerToken :: outerFlag :: outerMasked` has the name
+of the new local of the slow reuse arm or of `z` (`reuseFresh`), no local of `owned` has the name of
+that new local (`ownedAllocFresh`), the locals that the reuse switch keeps are owned locals of the
+enclosing block (`restKept`), and the body of `reusejp` has a simulation at the entry fact
+`ResetReuseEntryHeldCells directContext frame (z :: restOwned) outerMasked outerIndices outerSize
+outerToken outerFlag cells` of the enclosing reuse switch, at the owned locals `z :: restOwned`,
+with `z` counted (`reuseBodyRecursive`). On each arm of the enclosing block
+`LocatedEntryRelation.countedHeldLetsRecursive` runs the `let`s, whose steps keep the entry fact
+(`ResetReuseEntryHeldCells.writeFresh` for a literal, `ResetReuseEntryHeldCells.writeOwned` with the
+local owned for a boxed scalar, `ResetReuseEntryHeldCells.constructorLetHeld` for a constructor) and
+`ResetOuterFast` (`ResetOuterFast.write`, `ResetOuterFast.constructorLet`) or `ResetOuterSlow`
+(`ResetOuterSlow.write`, `ResetOuterSlow.constructorLet`). On the fast arm the reuse switch keeps
+`ResetOuterFast` with the enclosing reuse cell open (`ResetOuterFast.write`,
+`ResetOuterFast.of_reads`, `ResetOuterFast.scalarSet`, `ResetOuterFast.usizeSet`), which gives the
+fast case of that entry fact (`ResetOuterFast.entry`); on the slow arm it keeps `ResetOuterSlow`
+(`ResetOuterSlow.write`, `ResetOuterSlow.of_reads`), with `z` owned after the jump
+(`ResetOuterSlow.bind`), which gives the slow case (`ResetOuterSlow.entry`). On both arms the jump
+writes to `z` a counted object (`State.CountedAt.write_heap`).
 -/
-theorem countedCoveredResetNestedReuseRecursive
+theorem countedCoveredResetNestedLiteralsReuseRecursive
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -874,7 +1615,7 @@ theorem countedCoveredResetNestedReuseRecursive
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (incrementHeader :
       OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
@@ -936,8 +1677,24 @@ theorem countedCoveredResetNestedReuseRecursive
     {reuseJoin : FunDecl .impure} {typeName : Name} {resultType : Expr}
     {alternatives : List (Alt .impure)} {rsw : Source.Ownership.ReuseSwitch} {reuseFuel : Nat}
     {z : Param .impure} {consumed restOwned : List FVarId} {pairs : List (FVarId × Nat)}
+    {lets : List (LetDecl .impure)}
     (value :
-      decl.value = .jp reuseJoin (.cases (.mk typeName resultType flag.fvarId ⟨alternatives⟩)))
+      decl.value = lets.foldr (fun declaration code => .let declaration code)
+        (.jp reuseJoin (.cases (.mk typeName resultType flag.fvarId ⟨alternatives⟩))))
+    (literalRefinement :
+      lets ≠ [] → CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
+    (literals : ∀ declaration ∈ lets, ((∃ literal, declaration.value = .lit literal ∧
+        LiteralLowering.IsScalarLiteral literal) ∨
+        (∃ index, Clight1.BoxedScalarValue index declaration.value ∧ index < 2 ^ 31 ∧
+          Direct.isObjectType declaration.type = true) ∨
+        ∃ info arguments, ∃ consumed : List FVarId, declaration.value = .ctor info arguments ∧
+          arguments.toList = consumed.map (fun id => (.fvar id : Arg .impure)) ∧
+          ¬(info.size = 0 && info.usize = 0 && info.ssize = 0) ∧
+          ∀ id ∈ consumed, ∃ type, directContext.localType id = some type ∧
+            Direct.isObjectType type = true) ∧
+      (∀ other ∈ outerToken :: outerFlag :: outerMasked, other.name ≠ declaration.fvarId.name) ∧
+      token.fvarId.name ≠ declaration.fvarId.name ∧ flag.fvarId.name ≠ declaration.fvarId.name ∧
+      ∀ other ∈ sw.masked ++ owned, other.name ≠ declaration.fvarId.name)
     (reuseSwitch : Source.Ownership.reuseSwitchOf? reuseFuel token.fvarId alternatives = some rsw)
     (reuseTarget : rsw.target = reuseJoin.fvarId)
     (reuseParams : reuseJoin.params.toList = [z])
@@ -949,14 +1706,14 @@ theorem countedCoveredResetNestedReuseRecursive
     (consumedTypes :
       ∀ id ∈ consumed, ∃ type, directContext.localType id = some type ∧
         Direct.isObjectType type = true)
-    (slowReorder : (sw.masked ++ owned).Perm (consumed ++ restOwned))
+    (slowReorder : (letsHeld lets (sw.masked ++ owned)).Perm (consumed ++ restOwned))
     (allocFresh : ∀ other ∈ restOwned, other.name ≠ rsw.alloc.fvarId.name)
     (keptPairs : ∀ pair ∈ pairs, pair ∈ sw.masked.zip indices)
     (storedPositions :
       (rsw.stores.map Prod.fst ++ pairs.map Prod.snd).Perm (List.range sw.size))
     (fastReorder :
       (reuseStoredLocals rsw.stores ++ (pairs.map Prod.fst ++ restOwned)).Perm
-        (sw.masked ++ owned))
+        (letsHeld lets (sw.masked ++ owned)))
     (zFresh : ∀ other ∈ restOwned, other.name ≠ z.fvarId.name)
     (reuseFresh : ∀ other ∈ outerToken :: outerFlag :: outerMasked,
       other.name ≠ rsw.alloc.fvarId.name ∧ other.name ≠ z.fvarId.name)
@@ -976,13 +1733,16 @@ theorem countedCoveredResetNestedReuseRecursive
             LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
               primitives ids.release.projection directContext lowered functionContinuation
               bodyContinuation targetLocals rootAllocation
-              ((sourceJoins.insert decl).insert reuseJoin) sourceResult resultRelation reuseJoin.value
+              ((sourceJoins.insert decl).insert reuseJoin) sourceResult resultRelation
+              reuseJoin.value
               bodyLowering.lowering.clightJoins root
               (entryPremises :=
                 [CountsReady headroom,
                   fun _ sourceState _ => ResetReuseEntryHeldCells directContext
                     frame (z.fvarId :: restOwned) outerMasked outerIndices outerSize outerToken
-                    outerFlag cells sourceState])) :
+                    outerFlag cells sourceState ∧ sourceState.CountedAt z.fvarId]))
+    (readyLets : letsReady (reuseLetReady sw.masked) lets (sw.masked ++ owned) = true :=
+      by rfl) :
     CountedLocatedRecursiveWith program runtime primitives ids.release.projection
       directContext lowered functionContinuation executionContinuation targetLocals
       rootAllocation reserved rootMemory sourceJoins sourceResult resultRelation
@@ -991,8 +1751,39 @@ theorem countedCoveredResetNestedReuseRecursive
           outerIndices outerSize outerToken outerFlag cells source ∧
         ResetPositions sw.origin sw.released sw.masked indices source ∧
         ObjectLocalsBoxed directContext (sw.masked ++ owned) source)
-      (.jp decl next) root clightTail :=
-  countedCoveredResetNestedRecursive projection_eq certificate composites_eq includes
+      (.jp decl next) root clightTail := by
+  have values : ∀ declaration ∈ lets, (∃ literal, declaration.value = .lit literal ∧
+        LiteralLowering.IsScalarLiteral literal) ∨
+      (∃ index, Clight1.BoxedScalarValue index declaration.value ∧ index < 2 ^ 31 ∧
+        Direct.isObjectType declaration.type = true) ∨
+      ∃ info arguments, declaration.value = .ctor info arguments ∧
+        ¬(info.size = 0 && info.usize = 0 && info.ssize = 0) := fun declaration member => by
+    rcases (literals declaration member).1 with literal | boxed |
+        ⟨info, arguments, -, valueShape, -, reference, -⟩
+    · exact Or.inl literal
+    · exact Or.inr (Or.inl boxed)
+    · exact Or.inr (Or.inr ⟨info, arguments, valueShape, reference⟩)
+  have ctorData : ∀ declaration ∈ lets, ∀ info arguments,
+      declaration.value = .ctor info arguments →
+        ¬(info.size = 0 && info.usize = 0 && info.ssize = 0) → ∃ consumed : List FVarId,
+          arguments.toList = consumed.map (fun id => (.fvar id : Arg .impure)) ∧
+          ∀ id ∈ consumed, ∃ type, directContext.localType id = some type ∧
+            Direct.isObjectType type = true := by
+    intro declaration member info arguments valueShape reference
+    rcases (literals declaration member).1 with ⟨literal, literalShape, -⟩ |
+        ⟨index, boxedShape, -, -⟩ | ⟨info', arguments', consumed, ctorShape, arguments_eq, -,
+          objectTypes⟩
+    · rw [valueShape] at literalShape
+      cases literalShape
+    · rw [valueShape] at boxedShape
+      cases boxedShape with
+      | constructor scalar =>
+        obtain ⟨size, usize, ssize⟩ := scalar
+        simp [size, usize, ssize] at reference
+    · rw [valueShape] at ctorShape
+      cases ctorShape
+      exact ⟨consumed, arguments_eq, objectTypes⟩
+  exact countedCoveredResetNestedRecursive projection_eq certificate composites_eq includes
     decrementRefinement checkedProgramInput directTarget exclusive objectLayout namesNodup
     incrementHeader decrementHeader functionNames compatibility argumentsEnvironment header
     structural switch params typed declarationType discriminantType releasedFresh checkReleased
@@ -1001,38 +1792,118 @@ theorem countedCoveredResetNestedReuseRecursive
       rw [value]
       intro bodyContinuation callContinuation_eq surfaceBody bodyInitialState bodyFinalState
         clightBodies bodyLowering
+      have cellsNamed : ∀ other ∈ cell :: cells,
+          CertiLean.Runtime.Value.heap other ∈ .heap cell :: frame := fun other member => by
+        rcases List.mem_cons.mp member with rfl | member
+        · exact List.mem_cons_self
+        · exact List.mem_cons_of_mem _ (named other member)
+      refine LocatedEntryRelation.countedHeldLetsRecursive (certified := certified)
+        argumentsEnvironment header literalRefinement
+        (fact := fun held source => ResetReuseEntryHeldCells directContext (.heap cell :: frame)
+          held sw.masked indices sw.size token.fvarId flag.fvarId (cell :: cells) source ∧
+            ResetOuterFast outerMasked outerIndices outerSize outerToken outerFlag cell source)
+        (held := sw.masked ++ owned) (ready := reuseLetReady sw.masked) values
+        (fun _ => constructorIncludes) (fun _ => objectSetHeader) (fun _ => room) readyLets
+        (fun declaration member {_} {_} {_} heldFresh holds => by
+          obtain ⟨-, outer, tokenFresh, flagFresh, ownedFresh⟩ := literals declaration member
+          exact ⟨holds.1.writeFresh heldFresh
+              (fun other inside => ownedFresh other (List.mem_append_left _ inside)) tokenFresh
+              flagFresh,
+            holds.2.write outer⟩)
+        (fun declaration member {_} {_} {_} heldFresh holds => by
+          obtain ⟨-, outer, tokenFresh, flagFresh, ownedFresh⟩ := literals declaration member
+          exact ⟨holds.1.writeOwned heldFresh
+              (fun other inside => ownedFresh other (List.mem_append_left _ inside)) tokenFresh
+              flagFresh (by nofun) (fun same _ => by cases same),
+            holds.2.write outer⟩)
+        (fun declaration member info arguments valueShape reference {_} {_} {_} {_} heldFresh
+            isReady holds typed evaluation => by
+          obtain ⟨-, outer, tokenFresh, flagFresh, -⟩ := literals declaration member
+          obtain ⟨consumed, arguments_eq, objectTypes⟩ :=
+            ctorData declaration member info arguments valueShape reference
+          obtain ⟨rest, split, kept⟩ :=
+            reuseLetReady_split valueShape arguments_eq reference isReady
+          exact ⟨holds.1.constructorLetHeld valueShape arguments_eq reference objectTypes split
+              kept (fun other inside =>
+                heldFresh other (split.symm.subset (List.mem_append_right _ inside)))
+              tokenFresh flagFresh cellsNamed typed evaluation,
+            holds.2.constructorLet valueShape reference holds.1.below outer evaluation⟩) ?_
       exact LocatedEntryRelation.countedHeldReuseJoinKeptRecursive (frame := .heap cell :: frame)
-        (cells := cell :: cells) (held := sw.masked ++ owned) (masked := sw.masked)
+        (cells := cell :: cells) (held := letsHeld lets (sw.masked ++ owned))
+        (masked := sw.masked)
         (indices := indices) (size := sw.size) (token := token.fvarId) (flag := flag.fvarId)
         (keep := ResetOuterFast outerMasked outerIndices outerSize outerToken outerFlag cell)
         (guarded := outerToken :: outerFlag :: outerMasked)
-        (bodyKeep := ResetOuterFast outerMasked outerIndices outerSize outerToken outerFlag cell)
+        (bodyKeep := fun state =>
+          ResetOuterFast outerMasked outerIndices outerSize outerToken outerFlag cell state ∧
+            state.CountedAt z.fvarId)
         constructorIncludes setterIncludes argumentsEnvironment objectSetHeader tagHeader setters
         littleEndian compatibility header structural reuseSwitch reuseTarget reuseParams flagType
         reference room fits consumedArgs consumedTypes slowReorder allocFresh keptPairs
-        storedPositions fastReorder zFresh
-        (fun other member => by
-          rcases List.mem_cons.mp member with rfl | member
-          · exact List.mem_cons_self
-          · exact List.mem_cons_of_mem _ (named other member))
+        storedPositions fastReorder zFresh cellsNamed
         (fun other member => (reuseFresh other member).1) (fun kept fresh => kept.write fresh)
         (fun kept reads heaps => kept.of_reads (fun id _ => reads id) (heaps _ List.mem_cons_self))
         (fun kept step => kept.scalarSet step) (fun kept step => kept.usizeSet step)
-        (fun kept => kept.write fun other member => (reuseFresh other member).2)
+        (fun kept counted => ⟨kept.write fun other member => (reuseFresh other member).2,
+          CertiLean.Runtime.State.CountedAt.write_heap counted⟩)
         (fun {reuseContinuation} same {reuseSurface reuseInitial reuseFinal reuseBodies}
             reuseLowering => by
           intro valid avoids below unreserved _ _ _ _ _ located counts holds
           exact reuseBodyRecursive (same.trans callContinuation_eq) reuseLowering valid avoids
-            below unreserved located counts (holds.2.entry holds.1)))
+            below unreserved located counts ⟨holds.2.1.entry holds.1, holds.2.2⟩))
     (by
       rw [value]
       intro bodyContinuation callContinuation_eq surfaceBody bodyInitialState bodyFinalState
         clightBodies bodyLowering
+      have slowWrite : ∀ declaration ∈ lets, ∀ {state : CertiLean.Runtime.State}
+          {value : CertiLean.Runtime.Value},
+          ResetOuterSlow directContext owned outerFlag state →
+            ResetOuterSlow directContext owned outerFlag (state.write declaration.fvarId value) :=
+        fun declaration member {_} {_} holds => by
+          obtain ⟨-, outer, -, -, ownedFresh⟩ := literals declaration member
+          refine holds.write fun other inside => ?_
+          rcases List.mem_cons.mp inside with rfl | inside
+          · exact outer _ (List.mem_cons_of_mem _ List.mem_cons_self)
+          · exact ownedFresh other (List.mem_append_right _ inside)
+      refine LocatedEntryRelation.countedHeldLetsRecursive (certified := certified)
+        argumentsEnvironment header literalRefinement
+        (fact := fun held source => ResetReuseEntryHeldCells directContext frame held sw.masked
+          indices sw.size token.fvarId flag.fvarId cells source ∧
+          ResetOuterSlow directContext owned outerFlag source)
+        (held := sw.masked ++ owned) (ready := reuseLetReady sw.masked) values
+        (fun _ => constructorIncludes) (fun _ => objectSetHeader) (fun _ => room) readyLets
+        (fun declaration member {_} {_} {_} heldFresh holds => by
+          obtain ⟨-, -, tokenFresh, flagFresh, ownedFresh⟩ := literals declaration member
+          exact ⟨holds.1.writeFresh heldFresh
+              (fun other inside => ownedFresh other (List.mem_append_left _ inside)) tokenFresh
+              flagFresh, slowWrite declaration member holds.2⟩)
+        (fun declaration member {_} {_} {_} heldFresh holds => by
+          obtain ⟨-, -, tokenFresh, flagFresh, ownedFresh⟩ := literals declaration member
+          exact ⟨holds.1.writeOwned heldFresh
+              (fun other inside => ownedFresh other (List.mem_append_left _ inside)) tokenFresh
+              flagFresh (by nofun) (fun same _ => by cases same),
+            slowWrite declaration member holds.2⟩)
+        (fun declaration member info arguments valueShape reference {_} {_} {_} {_} heldFresh
+            isReady holds typed evaluation => by
+          obtain ⟨-, outer, tokenFresh, flagFresh, ownedFresh⟩ := literals declaration member
+          obtain ⟨consumed, arguments_eq, objectTypes⟩ :=
+            ctorData declaration member info arguments valueShape reference
+          obtain ⟨rest, split, kept⟩ :=
+            reuseLetReady_split valueShape arguments_eq reference isReady
+          refine ⟨holds.1.constructorLetHeld valueShape arguments_eq reference objectTypes split
+              kept (fun other inside =>
+                heldFresh other (split.symm.subset (List.mem_append_right _ inside)))
+              tokenFresh flagFresh named typed evaluation,
+            holds.2.constructorLet valueShape reference (fun other inside => ?_) evaluation⟩
+          rcases List.mem_cons.mp inside with rfl | inside
+          · exact outer _ (List.mem_cons_of_mem _ List.mem_cons_self)
+          · exact ownedFresh other (List.mem_append_right _ inside)) ?_
       exact LocatedEntryRelation.countedHeldReuseJoinKeptRecursive (frame := frame)
-        (cells := cells) (held := sw.masked ++ owned) (masked := sw.masked)
+        (cells := cells) (held := letsHeld lets (sw.masked ++ owned)) (masked := sw.masked)
         (indices := indices) (size := sw.size) (token := token.fvarId) (flag := flag.fvarId)
         (keep := ResetOuterSlow directContext owned outerFlag) (guarded := outerFlag :: owned)
-        (bodyKeep := ResetOuterSlow directContext (z.fvarId :: owned) outerFlag)
+        (bodyKeep := fun state => ResetOuterSlow directContext (z.fvarId :: owned) outerFlag state ∧
+          state.CountedAt z.fvarId)
         constructorIncludes setterIncludes argumentsEnvironment objectSetHeader tagHeader setters
         littleEndian compatibility header structural reuseSwitch reuseTarget reuseParams flagType
         reference room fits consumedArgs consumedTypes slowReorder allocFresh keptPairs
@@ -1044,15 +1915,17 @@ theorem countedCoveredResetNestedReuseRecursive
         (fun kept fresh => kept.write fresh) (fun kept reads _ => kept.of_reads reads)
         (fun kept step => kept.of_reads (CertiLean.Runtime.ScalarSet.preserves_read step))
         (fun kept step => kept.of_reads (CertiLean.Runtime.USizeSet.preserves_read step))
-        (fun kept => kept.bind (reuseFresh _ (List.mem_cons_of_mem _ List.mem_cons_self)).2)
+        (fun kept counted =>
+          ⟨kept.bind (reuseFresh _ (List.mem_cons_of_mem _ List.mem_cons_self)).2,
+            CertiLean.Runtime.State.CountedAt.write_heap counted⟩)
         (fun {reuseContinuation} same {reuseSurface reuseInitial reuseFinal reuseBodies}
             reuseLowering => by
           intro valid avoids below unreserved _ _ _ _ _ located counts holds
           exact reuseBodyRecursive (same.trans callContinuation_eq) reuseLowering valid avoids
-            below unreserved located counts (holds.2.entry holds.1 fun id member => by
+            below unreserved located counts ⟨holds.2.1.entry holds.1 fun id member => by
               rcases List.mem_cons.mp member with rfl | member
               · exact List.mem_cons_self
-              · exact List.mem_cons_of_mem _ (restKept id member))))
+              · exact List.mem_cons_of_mem _ (restKept id member), holds.2.2⟩))
 
 end JumpStructuralEnvironment
 

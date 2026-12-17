@@ -740,10 +740,9 @@ noncomputable def Certificate.resolveInternal
     InternalFunctionExecution.Resolution
       (clightModel program runtime) locals memory identifier type
       function :=
-  InternalFunctionProgram.resolveInternal
-    ((Laws.globalEnvironment program runtime memory).toProgramGlobalEnvironment
-      certificate.definitionNamesNodup)
-    functionType member locals localAbsent
+  ((Laws.globalEnvironment program runtime memory).toProgramGlobalEnvironment
+      certificate.definitionNamesNodup).resolveInternal
+    locals _ _ _ localAbsent functionType member
 
 /-- Resolve `lean_to_ctor` from inside the exact `lean_ctor_obj_cptr` entry. -/
 noncomputable def Certificate.toCtorResolution
@@ -765,7 +764,7 @@ noncomputable def Certificate.toCtorResolution
       (clightModel program runtime) locals bodyMemory
       ids.projection.toCtor
       (ProjectionHeaderClight.unaryFunctionType
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
         (ProjectionHeaderClight.ctorPointerType ids.projection))
       (Clight1Header.toCtorFunction ids) := by
   apply certificate.resolveInternal runtime
@@ -804,7 +803,7 @@ noncomputable def Certificate.objectPointerDataResolution
       (clightModel program runtime) locals bodyMemory
       ids.projection.objectPointerData
       (ProjectionHeaderClight.unaryFunctionType
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
         (ProjectionHeaderClight.objectPointerPointerType ids.projection))
       (Clight1Header.objectPointerDataFunction ids) := by
   apply certificate.resolveInternal runtime
@@ -848,8 +847,8 @@ noncomputable def Certificate.unboxResolution
     InternalFunctionExecution.Resolution
       (clightModel program runtime) locals bodyMemory
       ids.unbox
-      (InlineHeaderClight.unaryFunctionType
-        ids LeanObjectTagClight.uint64Type)
+      (ids.projection.unaryFunctionType
+        LeanObjectTagClight.uint64Type)
       (Clight1Header.unboxFunction ids) := by
   apply certificate.resolveInternal runtime
   · rfl
@@ -885,8 +884,8 @@ noncomputable def Certificate.pointerTagResolution
     InternalFunctionExecution.Resolution
       (clightModel program runtime) locals bodyMemory
       ids.pointerTag
-      (InlineHeaderClight.unaryFunctionType
-        ids LeanObjectTagClight.uint8Type)
+      (ids.projection.unaryFunctionType
+        LeanObjectTagClight.uint8Type)
       (Clight1Header.pointerTagFunction ids) := by
   apply certificate.resolveInternal runtime
   · rfl

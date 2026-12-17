@@ -29,7 +29,7 @@ import CertiLean.Simulation.Concrete.Jump.ShapedCallsRun
 * `JoinedCallee.shapedRefinesAt`: the same callee refines in the model of the closed calls of
   its declaration under every entry premise with `JoinLaws` (`exec_restrict`,
   `Source.closedCall_cases`); `JoinedCallee.scalarHeapShapedRefines` is it at
-  `ScalarHeapReady.joinLaws`, as a `ScalarShapedCallRefines` (`ClightCallRunAt.readyCallRun`).
+  `ScalarHeapReady.joinLaws`, as a `ScalarShapedCallRefines` (`ClightCallRunBetween.readyCallRun`).
 
 The `example` gives the premises `closed`, `calls`, `callsShaped` and `letSound` of
 `scalarHeapShapedCallRunAt` values at the primitives of the source model, the linked header
@@ -317,7 +317,8 @@ theorem JoinedCallee.shapedCallRunAt {program : CheckedProgram}
       JoinBodyReady.premisedRecursive (primitives := { primitives with call := R })
         (casesPremised :=
           ObjectCasesPremised.of_objectTag slice identifier leanObjectType compatibility
-            (functionNames.objectTagLocalAbsent allocated (IsScalarRuntimeLayer.tagIds ids)
+            (functionNames.objectTagLocalAbsent allocated
+                (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids)
               identifier)
             (single laws.target))
         argumentsEnvironment header literalHeader structural compatibility literalEnvironment
@@ -542,28 +543,6 @@ example {program : CheckedProgram} {runtime : Runtime.Interface}
     (CallsShaped.prim results) (letCheck := ScalarPrefix.readCheck)
     (fun _ read => .inr (.inr read)) checked bound typed entryFact execution
 
-/-- A `ClightCallRunAt good` is a `ReadyCallRun` at the premise `good`: the same run without the
-final `good`. For every premise, program, runtime, function and run. -/
-theorem ClightCallRunAt.readyCallRun
-    {good : BlockAllocation → Runtime.State → Memory.State → Prop}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
-    {resultTyped : Runtime.Value → Prop}
-    {arguments : List Runtime.Value} {state finalState : Runtime.State} {result : Runtime.Value}
-    (run :
-      ClightCallRunAt good program runtime projectionIds function resultTyped arguments state
-        finalState result) :
-    ReadyCallRun program runtime projectionIds good function resultTyped arguments state
-      finalState result := by
-  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-    temporary relation holds valid related casted
-  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame,
-      finalRelation, -, valueRelated, typed⟩ :=
-    run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-      temporary relation holds valid related casted
-  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, finalRelation,
-    valueRelated, typed⟩
-
 /--
 **A callee with join points, object `cases`, calls and `let`s of a class `other` refines in the
 model of its closed calls under every entry premise with the laws of the join route (claim level
@@ -773,8 +752,8 @@ accepts its body with the heap-shape tests of `shapes` and the `let` check `letC
 (`checked`), the callee has `ScalarShapedCallRefines` of `callee.lowered.function` over
 `primitives` at every claim context `claims`: `JoinedCallee.shapedRefinesAt` at
 `ScalarHeapReady.joinLaws` with the field reads `ScalarPrefix.premisedReadStep` as the third kind
-of `let` gives its `ClightCallRunAt ScalarHeapReady` (`ClightCallRunAt.readyCallRun`). For every
-program, runtime with the object-tag layer, primitive set, `let` check, shape context, claim
+of `let` gives its `ClightCallRunAt ScalarHeapReady` (`ClightCallRunBetween.readyCallRun`). For
+every program, runtime with the object-tag layer, primitive set, `let` check, shape context, claim
 context and body.
 -/
 theorem JoinedCallee.scalarHeapShapedRefines {program : CheckedProgram}
@@ -851,7 +830,7 @@ theorem JoinedCallee.scalarHeapShapedRefines {program : CheckedProgram}
       [callee.declaration] callee.lowered.function callee.declaration callee.code := by
   intro arguments state entryState bodyState result typedArguments shaped _ bound execution
   refine ReadyCallRun.of_heapBelowNext fun below => ?_
-  exact ClightCallRunAt.readyCallRun (callee.shapedRefinesAt argumentsEnvironment header
+  exact ClightCallRunBetween.readyCallRun (callee.shapedRefinesAt argumentsEnvironment header
     literalHeader structural compatibility literalEnvironment literalRefinement boxing layer
     functionNames ScalarHeapReady.joinLaws
     (fun {R _ _ _ _ _ _ _} _ read => ScalarPrefix.premisedReadStep

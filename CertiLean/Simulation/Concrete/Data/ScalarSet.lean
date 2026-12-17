@@ -583,7 +583,8 @@ of the `sset` from the original entry.
 `environment`, `setterHeader`, `littleEndian`, `offsetFit` and `aligned` are
 as in `scalarSetRecursive`.
 
-Both located entries are anchored at the same lexical root `root`, which is arbitrary.
+Both located entries are anchored at the same lexical root `root` and the same Clight tail
+`clightTail`, both arbitrary.
 -/
 theorem exists_scalarSetStep
     {moduleName : Name}
@@ -634,12 +635,13 @@ theorem exists_scalarSetStep
     {sourceState laterState : Runtime.State}
     {sourceObject sourceValue : Runtime.Value}
     {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
     (located :
       LocatedEntryRelation program runtime projectionIds
         directContext lowered.function lowered.stringTable
         functionContinuation loweringState targetLocals targetTemps allocation
         targetMemory sourceJoins sourceState
-        (.sset objectId wordIndex offset valueId type next) [] root)
+        (.sset objectId wordIndex offset valueId type next) clightTail root)
     (writable : ScalarAreaWritable allocation sourceState targetMemory objectId)
     (sourceTyped : SourceStateTyped directContext sourceState)
     (objectRead :
@@ -653,7 +655,7 @@ theorem exists_scalarSetStep
       LocatedEntryRelation program runtime projectionIds
           directContext lowered.function lowered.stringTable
           functionContinuation loweringState targetLocals targetTemps allocation
-          laterMemory sourceJoins laterState next [] root ∧
+          laterMemory sourceJoins laterState next clightTail root ∧
         (EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap
             targetMemory →
           EmbeddedConstructorScalarHeapRelation allocation.embedding laterState.heap
@@ -675,7 +677,7 @@ theorem exists_scalarSetStep
               directContext LP64ClightContext.context loweringState
               (Clight1FunctionEntry program runtime) lowered.function
               executionContinuation targetLocals targetTemps laterMemory
-              sourceJoins laterState next sourceResult [] →
+              sourceJoins laterState next sourceResult clightTail →
             Nonempty
               (RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
                 directContext LP64ClightContext.context loweringState
@@ -683,7 +685,7 @@ theorem exists_scalarSetStep
                 executionContinuation targetLocals targetTemps targetMemory
                 sourceJoins sourceState
                 (.sset objectId wordIndex offset valueId type next)
-                sourceResult []) := by
+                sourceResult clightTail) := by
   have littleStep :
       CertiLean.Runtime.ScalarSet .little sourceObject wordIndex offset
         sourceValue type sourceState laterState := by
@@ -897,11 +899,11 @@ theorem exists_scalarSetStep
     rw [← environment.checkedProgramInput]
     exact globalEnvironment program runtime targetMemory
   let target :=
-    CertiLean.EmitC.ScalarSetExecution.resolvedTarget_of_function_entry
+    CertiLean.EmitC.ScalarSetExecution.resolvedTarget
       (temps := targetTemps) certified header globalLaws
       (functionClassification program runtime)
-      located.entry.invariant.localEntry.functionAllocation
-      (environment.functionNames.scalarSetIdentifierAbsent header)
+      (located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+        (environment.functionNames.scalarSetIdentifierAbsent header)))
   have classify :
       (clightModel program runtime).classifyFunction
           (CertiLean.EmitC.ScalarSet.functionExpression header).typeOf =
@@ -910,7 +912,7 @@ theorem exists_scalarSetStep
               LP64ClightContext.context supported,
             .void, Clight.defaultCallingConvention) := by
     simpa [CertiLean.EmitC.ScalarSet.functionExpression,
-      CertiLean.EmitC.ScalarSet.functionType, Clight.Expr.typeOf] using
+      CertiLean.EmitC.RuntimeHeaderClight.voidFunctionType, Clight.Expr.typeOf] using
       target.target.classify
   have evaluateFunction :
       ClightSemantics.EvalExpr (clightModel program runtime) targetLocals
@@ -918,7 +920,7 @@ theorem exists_scalarSetStep
         (CertiLean.EmitC.ScalarSet.functionExpression header)
         target.target.functionValue := by
     simpa [CertiLean.EmitC.ScalarSet.functionExpression,
-      CertiLean.EmitC.ScalarSet.functionType] using
+      CertiLean.EmitC.RuntimeHeaderClight.voidFunctionType] using
       target.target.evaluateFunction
   have findFunction :
       (clightModel program runtime).findFunction
@@ -1062,7 +1064,8 @@ of the `uset` from the original entry.
 
 `environment`, `setterHeader` and `indexFit` are as in `usizeSetRecursive`.
 
-Both located entries are anchored at the same lexical root `root`, which is arbitrary.
+Both located entries are anchored at the same lexical root `root` and the same Clight tail
+`clightTail`, both arbitrary.
 -/
 theorem exists_usizeSetStep
     {moduleName : Name}
@@ -1106,12 +1109,13 @@ theorem exists_usizeSetStep
     {sourceState laterState : Runtime.State}
     {sourceObject sourceValue : Runtime.Value}
     {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
     (located :
       LocatedEntryRelation program runtime projectionIds
         directContext lowered.function lowered.stringTable
         functionContinuation loweringState targetLocals targetTemps allocation
         targetMemory sourceJoins sourceState
-        (.uset objectId index valueId next) [] root)
+        (.uset objectId index valueId next) clightTail root)
     (writable : ScalarAreaWritable allocation sourceState targetMemory objectId)
     (sourceTyped : SourceStateTyped directContext sourceState)
     (objectRead :
@@ -1125,7 +1129,7 @@ theorem exists_usizeSetStep
       LocatedEntryRelation program runtime projectionIds
           directContext lowered.function lowered.stringTable
           functionContinuation loweringState targetLocals targetTemps allocation
-          laterMemory sourceJoins laterState next [] root ∧
+          laterMemory sourceJoins laterState next clightTail root ∧
         (EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap
             targetMemory →
           EmbeddedConstructorScalarHeapRelation allocation.embedding laterState.heap
@@ -1147,14 +1151,14 @@ theorem exists_usizeSetStep
               directContext LP64ClightContext.context loweringState
               (Clight1FunctionEntry program runtime) lowered.function
               executionContinuation targetLocals targetTemps laterMemory
-              sourceJoins laterState next sourceResult [] →
+              sourceJoins laterState next sourceResult clightTail →
             Nonempty
               (RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
                 directContext LP64ClightContext.context loweringState
                 (Clight1FunctionEntry program runtime) lowered.function
                 executionContinuation targetLocals targetTemps targetMemory
                 sourceJoins sourceState (.uset objectId index valueId next)
-                sourceResult []) := by
+                sourceResult clightTail) := by
   have runtimeStep :
       CertiLean.Runtime.USizeSet sourceObject index sourceValue sourceState
         laterState :=
@@ -1336,11 +1340,11 @@ theorem exists_usizeSetStep
     rw [← environment.checkedProgramInput]
     exact globalEnvironment program runtime targetMemory
   let target :=
-    CertiLean.EmitC.USizeSetExecution.resolvedTarget_of_function_entry
+    CertiLean.EmitC.USizeSetExecution.resolvedTarget
       (temps := targetTemps) certified header globalLaws
       (functionClassification program runtime)
-      located.entry.invariant.localEntry.functionAllocation
-      (environment.functionNames.usizeSetIdentifierAbsent header)
+      (located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+        (environment.functionNames.usizeSetIdentifierAbsent header)))
   have classify :
       (clightModel program runtime).classifyFunction
           (CertiLean.EmitC.USizeSet.functionExpression header).typeOf =
@@ -1349,7 +1353,7 @@ theorem exists_usizeSetStep
               LP64ClightContext.context,
             .void, Clight.defaultCallingConvention) := by
     simpa [CertiLean.EmitC.USizeSet.functionExpression,
-      CertiLean.EmitC.USizeSet.functionType, Clight.Expr.typeOf] using
+      CertiLean.EmitC.RuntimeHeaderClight.voidFunctionType, Clight.Expr.typeOf] using
       target.target.classify
   have evaluateFunction :
       ClightSemantics.EvalExpr (clightModel program runtime) targetLocals
@@ -1357,7 +1361,7 @@ theorem exists_usizeSetStep
         (CertiLean.EmitC.USizeSet.functionExpression header)
         target.target.functionValue := by
     simpa [CertiLean.EmitC.USizeSet.functionExpression,
-      CertiLean.EmitC.USizeSet.functionType] using
+      CertiLean.EmitC.RuntimeHeaderClight.voidFunctionType] using
       target.target.evaluateFunction
   have findFunction :
       (clightModel program runtime).findFunction

@@ -166,7 +166,7 @@ is `lean_box(n)`, and a reference to that object.
 -/
 def objectImage : Option UInt32 → HeapImage × ImageValue
   | none => ([], .tagged 0)
-  | some n => ([⟨1, [.tagged n.toNat]⟩], .ref 0)
+  | some n => ([⟨1, [.tagged n.toNat], [], []⟩], .ref 0)
 
 /-- The image of `o` and its argument are well-formed. -/
 theorem objectImage_wellFormed (o : Option UInt32) :
@@ -201,7 +201,7 @@ theorem objectArgument_eq (initialMemory : Memory.State) (o : Option UInt32) :
       obtain ⟨allocatedMemory, transition, store⟩ :=
         exists_objectArgument_allocation initialMemory n
       have allocate_eq :
-          ConstructorImage.allocate ⟨1, [.tagged n.toNat]⟩ initialMemory =
+          ConstructorImage.allocate ⟨1, [.tagged n.toNat], [], []⟩ initialMemory =
             allocatedMemory :=
         (ConstructorImage.allocate_transition _ initialMemory).unique
           transition
@@ -209,10 +209,10 @@ theorem objectArgument_eq (initialMemory : Memory.State) (o : Option UInt32) :
           ((objectImage (some n)).1.target initialMemory).1 =
             (objectArgument initialMemory (some n)).1 := by
         show
-          ((ConstructorImage.allocate ⟨1, [.tagged n.toNat]⟩
+          ((ConstructorImage.allocate ⟨1, [.tagged n.toNat], [], []⟩
                 initialMemory).store .int64 initialMemory.nextBlock 8
               (.long (taggedWord n.toNat))).getD
-            (ConstructorImage.allocate ⟨1, [.tagged n.toNat]⟩
+            (ConstructorImage.allocate ⟨1, [.tagged n.toNat], [], []⟩
               initialMemory) = _
         rw [allocate_eq, store]
         rfl
@@ -320,9 +320,9 @@ theorem AllocationRootRuntimeInvariant.ofFunctionEntryAt
       joinReadiness :=
         (LexicalJoinReadiness.empty _ _ _).addParams root.parameters
       scalarJoinReadiness :=
-        ScalarJoinReadiness.empty.addParams root.parameters
+        (JoinBodyReadiness.empty _).addParams root.parameters
       returnJoinReadiness :=
-        (ReturnJoinReadiness.empty _ _).addParams root.parameters
+        (JoinBodyReadiness.empty _).addParams root.parameters
       joinLocals :=
         (LexicalJoinParameterLocals.empty _ _).addParams root.parameters
       capturedReads := reads }⟩

@@ -44,7 +44,7 @@ not define), and the prototype or variable of any other declaration.
 -/
 def emitDeclarationItems (context : Context)
     (name : Name) :
-    EmitResult (List Surface.ExternalItem) := do
+    Except Error (List Surface.ExternalItem) := do
   let info ← requireFunction context name
   match info.declarationMode with
   | .simpleGround =>
@@ -109,7 +109,7 @@ def emitDeclarationItems (context : Context)
 array `_args`; fails with `boxedVoidParameter` if a parameter has void type, recognized by the UTF-8 bytes of its
 name (`Utf8.Expr.bytesIsVoid`). -/
 def boxedArgumentDeclarations (context : Context)
-    (decl : Decl .impure) : EmitResult (List SStatement) := do
+    (decl : Decl .impure) : Except Error (List SStatement) := do
   if decl.params.any (fun parameter => Utf8.Expr.bytesIsVoid parameter.type) then
     throw (.boxedVoidParameter decl.name)
   let arguments :=
@@ -131,7 +131,7 @@ The void parameter types are recognized by the UTF-8 bytes of their names
 -/
 def emitFunctionDefinition (baseContext : Context)
     (decl : Decl .impure) :
-    EmitResult (Option Surface.FunctionDefinition) := do
+    Except Error (Option Surface.FunctionDefinition) := do
   let info ← requireFunction baseContext decl.name
   if info.hasInitAttribute ||
       info.declarationMode = .simpleGround then
@@ -180,7 +180,7 @@ def emitFunctionDefinition (baseContext : Context)
 
 /-- The declaration items (`emitDeclarationItems`) of the listed declarations, concatenated in order. -/
 def emitDeclarationList (context : Context) :
-    List Name → EmitResult (List Surface.ExternalItem)
+    List Name → Except Error (List Surface.ExternalItem)
   | [] =>
       pure []
   | name :: names => do
@@ -190,7 +190,7 @@ def emitDeclarationList (context : Context) :
 /-- The function definitions (`emitFunctionDefinition`) of the listed declarations, in order, skipping those that
 emit none. -/
 def emitDefinitionList (context : Context) :
-    List (Decl .impure) → EmitResult (List Surface.ExternalItem)
+    List (Decl .impure) → Except Error (List Surface.ExternalItem)
   | [] =>
       pure []
   | declaration :: declarations => do
@@ -289,7 +289,7 @@ def emitFunctionSection
     (context : Context)
     (otherModuleNames : List Name)
     (localDeclarations : List (Decl .impure)) :
-    EmitResult Surface.TranslationUnit := do
+    Except Error Surface.TranslationUnit := do
   let localNames := localDeclarations.map (·.name)
   let declarations ←
     emitDeclarationList context (otherModuleNames ++ localNames)
@@ -372,14 +372,14 @@ open Lean.Compiler.LCNF
 
 /-- The value of an emitter result, or `none` for an error. -/
 def resultValue? {α : Type} :
-    Direct.EmitResult α → Option α
+    Except Direct.Error α → Option α
   | .error _ => none
   | .ok value => some value
 
 /-- The statement `lean_ctor_release(object, index);`, with the `lean.h` prototype of `lean_ctor_release`. -/
 def emitResetRelease
     (context : Direct.Context) (object : Surface.Expr)
-    (index : Nat) : Direct.EmitResult Surface.Statement := do
+    (index : Nat) : Except Direct.Error Surface.Statement := do
   return Surface.Statement.expression
     (Direct.runtimeCallWithPrototype
       "lean_ctor_release" .void Direct.ctorReleaseParameterTypes
@@ -396,7 +396,7 @@ abbrev IndexedTailCallTriple :=
 /-- The assignment emitted by `Direct.emitTailCall` for one parameter of an unbuffered self tail call: none if the
 argument is the parameter itself, else the assignment of the Surface-C argument to the parameter. -/
 def emitTailAssignment :
-    TailCallTriple → Direct.EmitResult (Option Surface.Statement)
+    TailCallTriple → Except Direct.Error (Option Surface.Statement)
   | ((parameter, argument), surfaceArgument) => do
       if Direct.parameterEqualsArgument parameter argument then
         return none
@@ -436,11 +436,37 @@ theorem emitTailAssignment_changed
     ↓reduceIte, hparameter, Bind.bind, Pure.pure, Except.bind,
     Except.pure]
 
+/--
+An emitted statement of `emitTailAssignment` is the assignment of the Surface-C argument to the emitted parameter,
+for a changed parameter.
+-/
+theorem emitTailAssignment_some {triple : TailCallTriple} {statement : Surface.Statement}
+    (emitted : emitTailAssignment triple = .ok (some statement)) :
+    Direct.parameterEqualsArgument triple.1.1 triple.1.2 = false ∧
+      ∃ surfaceParameter, Direct.parameterExpression triple.1.1 = .ok surfaceParameter ∧
+        statement = .assign surfaceParameter triple.2 := by
+  obtain ⟨⟨parameter, argument⟩, surfaceArgument⟩ := triple
+  cases hsame : Direct.parameterEqualsArgument parameter argument with
+  | true =>
+      rw [emitTailAssignment_same hsame] at emitted
+      cases emitted
+  | false =>
+      cases hparameter : Direct.parameterExpression parameter with
+      | error error =>
+          simp only [emitTailAssignment, hsame, Bool.false_eq_true, ↓reduceIte, hparameter,
+            Bind.bind, Except.bind] at emitted
+          cases emitted
+      | ok surfaceParameter =>
+          rw [emitTailAssignment_changed hsame hparameter] at emitted
+          injection emitted with same
+          injection same with same
+          exact ⟨rfl, surfaceParameter, rfl, same.symm⟩
+
 /-- The declaration of the temporary `_tmp_<index>` initialized to the Surface-C argument, emitted by a buffered self
 tail call for one parameter; none if the argument is the parameter itself. -/
 def emitTailDeclaration :
     IndexedTailCallTriple →
-      Direct.EmitResult (Option Surface.Statement)
+      Except Direct.Error (Option Surface.Statement)
   | (((parameter, argument), surfaceArgument), index) => do
       if Direct.parameterEqualsArgument parameter argument then
         return none
@@ -489,11 +515,39 @@ theorem emitTailDeclaration_changed
     ↓reduceIte, htype, Bind.bind, Pure.pure, Except.bind,
     Except.pure]
 
+/--
+An emitted declaration of a buffered self tail call is the declaration of `_tmp_<index>` at the
+translated parameter type, initialized to the emitted argument, for a changed parameter.
+-/
+theorem emitTailDeclaration_some {entry : IndexedTailCallTriple} {statement : Surface.Statement}
+    (emitted : emitTailDeclaration entry = .ok (some statement)) :
+    Direct.parameterEqualsArgument entry.1.1.1 entry.1.1.2 = false ∧
+      ∃ surfaceType, Direct.ofImpureType entry.1.1.1.type = .ok surfaceType ∧
+        statement =
+          .declare .automatic surfaceType ("_tmp_" ++ toString entry.2)
+            (some (.expression entry.1.2)) := by
+  obtain ⟨⟨⟨parameter, argument⟩, surfaceArgument⟩, index⟩ := entry
+  cases hsame : Direct.parameterEqualsArgument parameter argument with
+  | true =>
+      rw [emitTailDeclaration_same hsame] at emitted
+      cases emitted
+  | false =>
+      cases htype : Direct.ofImpureType parameter.type with
+      | error error =>
+          simp only [emitTailDeclaration, hsame, Bool.false_eq_true, ↓reduceIte, htype,
+            Bind.bind, Except.bind] at emitted
+          cases emitted
+      | ok surfaceType =>
+          rw [emitTailDeclaration_changed hsame htype] at emitted
+          injection emitted with same
+          injection same with same
+          exact ⟨rfl, surfaceType, rfl, same.symm⟩
+
 /-- The assignment of the temporary `_tmp_<index>` to the parameter, emitted by a buffered self tail call for one
 parameter; none if the argument is the parameter itself. -/
 def emitTailCopy :
     IndexedTailCallTriple →
-      Direct.EmitResult (Option Surface.Statement)
+      Except Direct.Error (Option Surface.Statement)
   | (((parameter, argument), _), index) => do
       if Direct.parameterEqualsArgument parameter argument then
         return none
@@ -543,11 +597,44 @@ theorem emitTailCopy_changed
     ↓reduceIte, htype, hparameter, Bind.bind, Pure.pure,
     Except.bind, Except.pure]
 
+/--
+An emitted statement of `emitTailCopy` is the assignment of the local `_tmp_<index>` at the translated parameter
+type to the emitted parameter, for a changed parameter.
+-/
+theorem emitTailCopy_some {entry : IndexedTailCallTriple} {statement : Surface.Statement}
+    (emitted : emitTailCopy entry = .ok (some statement)) :
+    Direct.parameterEqualsArgument entry.1.1.1 entry.1.1.2 = false ∧
+      ∃ surfaceType surfaceParameter, Direct.ofImpureType entry.1.1.1.type = .ok surfaceType ∧
+        Direct.parameterExpression entry.1.1.1 = .ok surfaceParameter ∧
+        statement = .assign surfaceParameter (.local ("_tmp_" ++ toString entry.2) surfaceType) := by
+  obtain ⟨⟨⟨parameter, argument⟩, surfaceArgument⟩, index⟩ := entry
+  cases hsame : Direct.parameterEqualsArgument parameter argument with
+  | true =>
+      rw [emitTailCopy_same hsame] at emitted
+      cases emitted
+  | false =>
+      cases htype : Direct.ofImpureType parameter.type with
+      | error error =>
+          simp only [emitTailCopy, hsame, Bool.false_eq_true, ↓reduceIte, htype,
+            Bind.bind, Except.bind] at emitted
+          cases emitted
+      | ok surfaceType =>
+          cases hparameter : Direct.parameterExpression parameter with
+          | error error =>
+              simp only [emitTailCopy, hsame, Bool.false_eq_true, ↓reduceIte, htype, hparameter,
+                Bind.bind, Except.bind] at emitted
+              cases emitted
+          | ok surfaceParameter =>
+              rw [emitTailCopy_changed hsame htype hparameter] at emitted
+              injection emitted with same
+              injection same with same
+              exact ⟨rfl, surfaceType, surfaceParameter, rfl, rfl, same.symm⟩
+
 /-- The declaration `lean_object * x = _args[index];` that unpacks one parameter of a boxed entry. -/
 def emitBoxedArgumentEntry
     (context : Direct.Context)
     (entry : Param .impure × Nat) :
-    Direct.EmitResult Surface.Statement := do
+    Except Direct.Error Surface.Statement := do
   let (parameter, index) := entry
   return Surface.Statement.declare
     .automatic .leanObjectPointer
@@ -565,7 +652,7 @@ def emitDefinitionParameters
     (context : Direct.Context)
     (info : Direct.FunctionInfo)
     (declaration : Decl .impure) :
-    Direct.EmitResult (List Surface.Parameter) := do
+    Except Direct.Error (List Surface.Parameter) := do
   let nonvoidParameters :=
     declaration.params.toList.filter fun parameter =>
       !parameter.type.isVoid
@@ -588,7 +675,7 @@ def emitDefinitionUnpack
     (context : Direct.Context)
     (boxedEntry : Bool)
     (declaration : Decl .impure) :
-    Direct.EmitResult (List Surface.Statement) :=
+    Except Direct.Error (List Surface.Statement) :=
   if boxedEntry then
     Direct.boxedArgumentDeclarations context declaration
   else

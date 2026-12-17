@@ -294,7 +294,7 @@ def headerNodes (rows : Array Header.Row) (evaluation : Evaluation) (scope : Lis
 
 /-- The program of every input defines `lean_usize_to_nat` (at its LP64 identifier) as the
 function `Clight1Literal.usizeToNatFunctions` gives for `name`: the header's `lean_usize_to_nat`
-(`Clight1.LiteralRuntimeHeader.BoundaryCertificate.usizeToNatMember`, from the header of either
+(`Clight1.LiteralRuntimeHeader.InlineBoundaryCertificate.usizeToNatMember`, from the header of either
 stage, `Closing.Input.headerCertificates`), which the assembled program keeps
 (`Program.Certificate.headerDefinition_mem`). The lowered file does not define it
 (`ToClight.headerFunctionNames`). -/
@@ -308,7 +308,7 @@ theorem _root_.CertiLean.EndToEnd.Closing.Input.usizeToNat_mem (input : Closing.
     (Concrete.Runtime.Clight1Literal.canonical_of_usizeToNatFunctions found)] at found
   cases found
   rw [Concrete.Runtime.Clight1Literal.sourceIdentifier_usizeToNat header]
-  exact input.programCertificate.headerDefinition_mem header.usizeToNatMember
+  exact input.programCertificate.headerDefinition_mem header.inline.usizeToNatMember
 
 /-- The header nodes of the conversions to `Nat` that the bodies of `evaluation` at the positions
 `scope` call (`externCallers`), with the membership proofs over `input`. The narrow conversions

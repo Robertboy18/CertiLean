@@ -70,7 +70,9 @@ abbrev headerArrayRuntime (program : CheckedProgram) (ghost : MpzGhost) : Runtim
 
 /-- `ArrayCallRefinesAt` at `headerArrayRuntime program ghost` for every ghost, at the
 generated-main projection identifiers: every terminating run of `code` at the source model with the
-`Array` calls is a `ClightCallRunAt (RouteTie (StringsDefined program))` of `function`. -/
+`Array` calls is a
+`ClightCallRunAt (GatedRouteTie (StringsDefined program) (ThunksDefined program))` of
+`function`. -/
 def HeaderArrayCallRefines (program : CheckedProgram) (function : Clight.Function)
     (declaration : Decl .impure) (code : Code .impure) : Prop :=
   ∀ ghost : MpzGhost,
@@ -79,7 +81,7 @@ def HeaderArrayCallRefines (program : CheckedProgram) (function : Clight.Functio
 
 /-- `CountedArrayCallRefinesAt` at `headerArrayRuntime program ghost` for every ghost, at the
 generated-main projection identifiers: the same runs under the tie of the array route and the
-counts (`CountedTie True (StringsDefined program)`). -/
+counts (`GatedCountedTie True (StringsDefined program) (ThunksDefined program)`). -/
 def HeaderCountedArrayCallRefines (program : CheckedProgram) (function : Clight.Function)
     (declaration : Decl .impure) (code : Code .impure) : Prop :=
   ∀ ghost : MpzGhost,

@@ -23,9 +23,15 @@ take (`entries`). Both hold at the map that names no C function (`refined_of_non
 `ClosureCasesReadyOn.mono_after` moves a certificate to a weaker last index: at the index `True`,
 `ready_of_return` gives the certificate at the default index (`ready_of_return_default`).
 
+`ClosureCasesReadyOn.natural` certifies a natural literal `let` in front of a certified code
+with the literal owned: `let y := 5; return y` is certified at the empty lists
+(`ready_of_natural`).
+
 `ClosureOwnedBodyReady.closureCountedRecursivePointed` takes a body certified at the last index
 `PointedClosureRelation` of its own context; a body that returns a local is certified there
-(`pointed_of_return`), at every callee, list of locals and room.
+(`pointed_of_return`), at every callee, list of locals and room, over primitives whose steps keep
+counted objects counted (`Primitives.KeepsCountedSteps`, as
+`Source.Model.closurePrims_keepsCountedSteps` gives for the closure modules' primitives).
 -/
 
 namespace CertiLeanTest.Closure.ObjTagAt
@@ -54,7 +60,8 @@ theorem ready_of_return
     {spines : List (FVarId × List Nat)} {owned tagged shared : List FVarId} {room : Nat}
     {x : FVarId} (returns : callee.code = .return x) :
     ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-      paps applies [] false spines owned [] room tagged shared callee.code
+      paps applies [] false spines (fun _ => none) owned [] room tagged shared
+      callee.code
       (fun code allocation sourceState memory =>
         EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory) :=
   returns ▸ .ret x
@@ -75,7 +82,8 @@ theorem ready_of_return_default
     {spines : List (FVarId × List Nat)} {owned tagged shared : List FVarId} {room : Nat}
     {x : FVarId} (returns : callee.code = .return x) :
     ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-      paps applies [] false spines owned [] room tagged shared callee.code :=
+      paps applies [] false spines (fun _ => none) owned [] room tagged shared
+      callee.code :=
   ClosureCasesReadyOn.mono_after (fun _ _ _ _ _ => trivial) (ready_of_return returns)
 
 /-- The premise `refined` of `ClosureOwnedCallsRefineAt.of_closedCall` holds at the map that names
@@ -114,7 +122,8 @@ theorem entries_of_none
   fun _ _ _ _ _ _ _ lookup => nomatch lookup
 
 /-- The premise `ready` of `ClosureOwnedBodyReady.closureCountedRecursivePointed` holds for every
-callee whose body returns a local, at every list of locals and every room. -/
+callee whose body returns a local, at every list of locals and every room, when the steps of the
+primitives keep counted objects counted (`keeps`). -/
 theorem pointed_of_return
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
@@ -127,16 +136,45 @@ theorem pointed_of_return
     {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
     {callee : GeneratedCallee program runtime} {paps : List Name}
     {owned borrowed : List FVarId} {room : Nat}
-    {x : FVarId} (returns : callee.code = .return x) :
+    {x : FVarId} (returns : callee.code = .return x) (keeps : primitives.KeepsCountedSteps) :
     ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
       paps owned borrowed room callee.code
       (PointedClosureRelation program runtime callee.directContext) := by
   rw [returns]
-  exact .closure (.counted (counted := false) (.return x))
+  exact .closure ⟨.counted (counted := false) (.return x), rfl, keeps⟩
 
-/-- info: #assert_axioms: checked 5, all within [propext, Classical.choice, Quot.sound] -/
+/-- `let y := 5; return y` is certified by `ClosureCasesReadyOn.natural` and
+`ClosureCasesReadyOn.ret`, at every callee and room, from no owned, tagged, kinded or shared
+local and no spine: every premise of `natural` but the literal header and the literal steps of
+the primitives holds by `rfl`, `decide` or the empty lists. -/
+theorem ready_of_natural
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+    {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
+    {callee : GeneratedCallee program runtime} {paps : List Name} {applies : Bool}
+    {room : Nat}
+    (literalHeader :
+      Clight1.LiteralRuntimeHeader.BoundaryCertificate LP64ClightContext.context runtimeHeader)
+    (literalRefinement : CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64) :
+    ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
+      paps applies [] false [] (fun _ => none) [] [] room [] []
+      (.let
+        { fvarId := ⟨`y⟩, binderName := `y, type := ImpureType.tobject,
+          value := .lit (.nat 5) }
+        (.return ⟨`y⟩)) :=
+  .natural literalHeader literalRefinement rfl (by decide) rfl (fun _ member => nomatch member)
+    (fun _ member => nomatch member) (fun _ member => nomatch member)
+    (fun _ member => nomatch member) (fun _ member => nomatch member) (.ret _)
+
+/-- info: #assert_axioms: checked 6, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #assert_axioms ready_of_return ready_of_return_default refined_of_none entries_of_none
-  pointed_of_return
+  pointed_of_return ready_of_natural
 
 end CertiLeanTest.Closure.ObjTagAt

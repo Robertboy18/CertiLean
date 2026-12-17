@@ -24,6 +24,10 @@ block, so this module adds the closure blocks to the entry premises:
   premises `extra`; `LocatedRecursiveWith.append_entryPremises` adds entry premises at the end;
 * `ClosureCountedRecursive … code headroom fact body`: its case at `extra := []`;
 * `CountedLocatedRecursiveWith.closureCountedRecursive`: every counted simulation is one;
+* `LocatedRecursiveWith.of_entryPremises_imp`: a located simulation under some entry premises is
+  one under every list of entry premises that gives them;
+* `LocatedEntryRelation.ClosureCountedRecursive.strengthen`: a closure simulation at a fact is one
+  at every stronger fact;
 * `closureApplicationLowering`: the emission of `let x := f y₁ … yₙ` and its lowering to the setup
   of the arguments, the call of `lean_apply_n` into a fresh temporary and the store of the
   temporary, for every `n ≤ closureMaxArgs` and every function and arguments of object-pointer
@@ -145,6 +149,84 @@ def ClosureCountedRecursive
   ClosureCountedRecursiveWith program runtime primitives projectionIds directContext lowered
     functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
     sourceJoins sourceResult resultRelation code headroom fact [] body
+
+/-- **Stronger entry premises.** A located simulation under the entry premises `entryPremises`
+is one under the entry premises `stronger` when, on every world, source state and target memory,
+the members of `stronger` together give every member of `entryPremises` (`implies`). -/
+theorem LocatedRecursiveWith.of_entryPremises_imp
+    {frame : Option RootFrame} {invariant : Option (Runtime.State → Prop)}
+    {program : CheckedProgram} {runtime : Runtime.Interface} {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation} {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {code : Code .impure} {clightTail : List Clight.Statement} {root : Option LexicalRoot}
+    {entryPremises stronger : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
+    (implies :
+      ∀ allocation sourceState targetMemory,
+        (∀ premise ∈ stronger, premise allocation sourceState targetMemory) →
+          ∀ premise ∈ entryPremises, premise allocation sourceState targetMemory)
+    (recursive :
+      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+        lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+        sourceResult resultRelation code clightTail root entryPremises) :
+    LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+      lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation code clightTail root stronger := by
+  rcases frame with _ | ⟨reserved, rootMemory, returnType⟩
+  · exact fun located =>
+      withEntryPremises_iff.mpr fun held =>
+        withEntryPremises_iff.mp (recursive located) (implies _ _ _ held)
+  · intro valid avoids below unreserved _ _ _ _ _ located
+    exact withEntryPremises_iff.mpr fun held =>
+      withEntryPremises_iff.mp (recursive valid avoids below unreserved located)
+        (implies _ _ _ held)
+
+namespace LocatedEntryRelation
+
+/-- A closure simulation at a fact is one at every stronger fact: the fact is an entry premise. -/
+theorem ClosureCountedRecursive.strengthen
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {code : Name → Value}
+    {headroom : Nat}
+    {fact stronger : Runtime.State → Prop}
+    {body : Code .impure}
+    (simulation :
+      ClosureCountedRecursive program runtime primitives projectionIds directContext lowered
+        functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+        sourceJoins sourceResult resultRelation code headroom fact body)
+    (implies : ∀ state, stronger state → fact state) :
+    ClosureCountedRecursive program runtime primitives projectionIds directContext lowered
+      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+      sourceJoins sourceResult resultRelation code headroom stronger body := by
+  intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts holds
+    closures sourceTyped rootExtension rootFrame execution
+  exact simulation reservedValid rootAvoids rootBelow localsUnreserved located counts
+    (implies _ holds) closures sourceTyped rootExtension rootFrame execution
+
+end LocatedEntryRelation
 
 /-- Every counted simulation is a `ClosureCountedRecursive` simulation at every `code`: the
 further entry premise weakens it (`withEntryPremises_append`). -/
@@ -506,7 +588,7 @@ theorem ClosureCountedRecursiveWith.closureApplicationLet
     exact ⟨letReady.1, letReady.2.2.2⟩
   obtain ⟨setup⟩ :=
     argumentsSetup sourceTyped allArguments located.entry.invariant.state
-      (lexicalEntry.capturedReads.evalArgsRemainingFVarReads argumentsReady allArguments)
+      (lexicalEntry.capturedReads.argReads allArguments argumentsReady)
   obtain ⟨destinationBlock, destinationLookup⟩ := located.letTargetLookup destination
   have destinationType :
       destination.generatedLocal.binding.type =
@@ -800,17 +882,11 @@ theorem ClosureCountedRecursiveWith.closureApplicationLet
     rw [surface_eq] at childLowering
     simp only [childClight, childLowering]
   rw [← childClight_eq] at steps
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement child.simulation
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail prefixEmission child.simulation.emission)
-      statementLowering steps (by simp)
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation := .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+      statementLowering steps (by simp)⟩
 
 namespace LocatedEntryRelation
 

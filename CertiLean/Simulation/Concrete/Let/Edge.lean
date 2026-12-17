@@ -35,7 +35,7 @@ used by source-stage `lean_box`.
 theorem clight1BoxZeroLiteralSizeCastAvailable
     (program : CheckedProgram)
     (runtime : Runtime.Interface) :
-    Clight1.BoxCallExecution.ZeroLiteralSizeCastAvailable
+    BoxExecution.ZeroLiteralSizeCastAvailable
       (clightModel program runtime) LP64ClightContext.context := by
   intro memory
   exact ⟨.long Word64.zero, rfl⟩
@@ -63,8 +63,12 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
 /--
-Translation-unit evidence shared by every recursive boxed-scalar or small-natural
-let occurrence in one exact generated function.
+Translation-unit evidence shared by every recursive occurrence in one exact
+generated function at the runtime layer `runtime`: the checked program's input
+is the certified program, `directContext` is the function's direct context, and
+the emitted function-name certificate holds for `function`. The boxed-scalar and
+small-natural lets use it directly; `ReferenceConstructorProgramEnvironment` is
+it at the constructor runtime layer.
 -/
 structure ErasedLetProgramEnvironment
     {moduleName : Name}
@@ -146,15 +150,14 @@ def resolvedTarget
       (clightModel program runtime) targetLocals targetTemps initialMemory
       LP64ClightContext.context header := by
   apply
-    Clight1.BoxCallExecution.resolvedTarget_of_function_entry certified header
+    Clight1.BoxCallExecution.resolvedTarget certified header
   · rw [← environment.checkedProgramInput]
     exact globalEnvironment program runtime initialMemory
   · exact functionClassification program runtime
-  · exact located.entry.invariant.localEntry.functionAllocation
-  · exact
-      environment.functionNames.runtimeIdentifierAbsent
+  · exact located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+      (environment.functionNames.runtimeIdentifierAbsent
         Clight1.BoxHeader.boxName header.boxIdentifier
-        BoxFunctionNames.boxGeneratedNameSeparation header.boxIdentifier_eq
+        BoxFunctionNames.boxGeneratedNameSeparation header.runtime.initialization.boxIdentifier_eq))
 
 end ErasedLetProgramEnvironment
 
@@ -541,18 +544,17 @@ def naturalResolvedTarget
       (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)
       Clight.defaultCallingConvention := by
   apply
-    Clight1.LiteralResolution.resolvedUnsignedTarget_of_function_entry
+    Clight1.LiteralResolution.resolvedUnsignedTarget
       certified header
   · rw [← environment.checkedProgramInput]
     exact globalEnvironment program runtime initialMemory
   · exact functionClassification program runtime
-  · exact located.entry.invariant.localEntry.functionAllocation
-  · exact
-      environment.functionNames.runtimeIdentifierAbsent
+  · exact located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+      (environment.functionNames.runtimeIdentifierAbsent
         LiteralInlineClight.unsignedToNatName
         header.literalIds.unsignedToNat
         LiteralFunctionNames.unsignedToNatGeneratedNameSeparation
-        header.unsignedToNatIdentifier_eq
+        header.inline.literalIdentifiers.unsignedToNatIdentifier_eq))
 
 /--
 Construct a complete small-natural let edge with target compatibility and

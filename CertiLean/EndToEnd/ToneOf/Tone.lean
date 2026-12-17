@@ -41,18 +41,14 @@ def toneWord (v : UInt8) : UInt32 :=
   if v = 0 then 10 else if v = 1 then 20 else 30
 
 /-- The parameter of `tone`'s C function: `uint8_t v_c_1_`. -/
-theorem toneLowered_parameters :
-    toneLowered.function.parameters =
-      [(LP64ClightContext.sourceIdentifier "v_c_1_", uint8Type)] := by
-  kernel_rfl
+certilean_certificate lowered_parameters (name := toneLowered_parameters) (lowered := toneLowered)
+    (parameters := [(LP64ClightContext.sourceIdentifier "v_c_1_", uint8Type)])
 
 /-- The locals of `tone`'s C function: the `uint32_t` results of the three alternatives. -/
-theorem toneLowered_variables :
-    toneLowered.function.variables =
-      [(LP64ClightContext.sourceIdentifier "v___x_2_", uint32Type),
+certilean_certificate lowered_variables (name := toneLowered_variables) (lowered := toneLowered)
+    (variables := [(LP64ClightContext.sourceIdentifier "v___x_2_", uint32Type),
         (LP64ClightContext.sourceIdentifier "v___x_3_", uint32Type),
-        (LP64ClightContext.sourceIdentifier "v___x_4_", uint32Type)] := by
-  kernel_rfl
+        (LP64ClightContext.sourceIdentifier "v___x_4_", uint32Type)])
 
 /-! ## The source run -/
 

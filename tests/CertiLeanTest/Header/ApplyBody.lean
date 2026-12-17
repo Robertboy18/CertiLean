@@ -12,7 +12,7 @@ import CertiLeanTest.Header.ApplyLet
 /-!
 # The premises of a certified body that applies closures
 
-The premises of `ClosureBodyReady.apply`, of `ClosureBodyReady.closureCountedCallRunTo`, of
+The premises of `ClosureBodyReadyOn.apply`, of `ClosureBodyReady.closureCountedCallRunTo`, of
 `Closing.moduleEntryClosureCountedRefinesWith_linked` and of `Closing.entryClosureCountedRefines`
 have instances:
 
@@ -30,7 +30,7 @@ have instances:
   of `natAddCall` keep the locals and return objects: every body certified by `ClosureBodyReady`
   over these primitives has `ModuleEntryClosureCountedRefinesWith` at headroom 0;
 * every body certified by `CalleeBodyReadyAt` is certified by `ClosureBodyReady`
-  (`ClosureBodyReady.counted`);
+  (`ClosureBodyReadyOn.counted`);
 * the premises of `ClosureSignaturesAt.callsRefine` at the module of one declaration whose
   callee's body is certified by `ClosureBodyReady` over a closure map that sends the
   declaration's name to the callee's lowered function, so the body may call itself: no counted
@@ -190,7 +190,7 @@ example {input : CertiLean.EndToEnd.Closing.Input}
       obtain ⟨callee, declaration_eq, baseContext_eq, function_eq, ready⟩ := entry
       exact ⟨callee, declaration_eq, baseContext_eq, function_eq, ready, fun member => by
         cases member⟩)
-    value
+    value rfl
 
 /-- **The premises of the closed calls of a module whose callee applies closures have
 instances.** At `natAddPrimitives` in `ClosureApplicationRuntimeLayer.extend testProgram
@@ -333,8 +333,9 @@ example above, at a callee `target` of its declaration whose body is certified b
 `ClosureCasesReady` with no owned, tagged or shared parameter (`keep = fun _ => false`) at room 0:
 `refines` is `ClosureOwnedCallsRefine.of_closedCall` at every code map, `fewer` holds since the
 callee keeps no argument (`keptArguments_false`) and `roomFit` since the room is 0; so the ordinary
-call of `target` in front of a body certified by `CalleeBodyReadyAt` is certified by
-`ClosureOwnedBodyReady` (`ownedCall`) from every owned and borrowed locals and room. -/
+call of `target` in front of a body certified by `CalleeBodyReadyAt` and the setter check at
+`calls = false` (`ClosureLeafReady`) is certified by `ClosureOwnedBodyReady` (`ownedCall`) from
+every owned and borrowed locals and room. -/
 example {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -374,7 +375,8 @@ example {moduleName : Name} {declarationNames : Array Name} {output : String}
     (nextReady :
       CalleeBodyReadyAt certified testProgram
         (ClosureApplicationRuntimeLayer.extend testProgram natAddRuntime) projectionIds
-        [declaration] natAddPrimitives (fun _ => none) callee counted [] next) :
+        [declaration] natAddPrimitives (fun _ => none) callee counted [] next)
+    (leaf : ClosureLeafReady natAddPrimitives next) :
     ClosureOwnedBodyReady certified testProgram
       (ClosureApplicationRuntimeLayer.extend testProgram natAddRuntime) projectionIds
       [declaration] natAddPrimitives (fun _ => none) callee [] owned borrowed room
@@ -394,7 +396,7 @@ example {moduleName : Name} {declarationNames : Array Name} {output : String}
         rw [keptArguments_false typed, List.count_nil]
         exact Nat.zero_le _)
       (Nat.zero_le room) resultType)
-    nextReady
+    nextReady leaf
 
 
 /-- **The premises of `keptArguments_count_le` have an instance.** The local `x`, owned by the
@@ -410,8 +412,9 @@ example (x : FVarId) {primitives : CertiLean.Runtime.Primitives}
       ([x].filterMap state.read).count value :=
   keptArguments_count_le (passed := [x]) rfl (by simp) (fun _ member => member) evaluation value
 
-/-- Every body certified by `CalleeBodyReadyAt` is certified by `ClosureBodyReady`, so the entry
-premise of the module claim holds at every callee whose body the counted validator certifies. -/
+/-- Every body certified by `CalleeBodyReadyAt` is certified by `ClosureBodyReadyOn`, the inductive
+part of the entry premise `ClosureBodyReady` of the module claim, at every callee whose body the
+counted validator certifies. -/
 example {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -426,7 +429,7 @@ example {moduleName : Name} {declarationNames : Array Name} {output : String}
     (ready :
       CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
         counted [] callee.code) :
-    ClosureBodyReady certified program runtime projectionIds P primitives functions callee
+    ClosureBodyReadyOn certified program runtime projectionIds P primitives functions callee
       [] closures callee.code :=
   .counted ready
 
@@ -510,7 +513,9 @@ example {input : Input} (ready : input.CalleeEntryReady) (body : input.CalleeBod
             (input.headerRuntime inline)))
         paps ((input.declaration.params.toList.filter keep).map Param.fvarId) [] room
         ((input.declaration.params.toList.filter tagged).map Param.fvarId)
-        ((input.declaration.params.toList.filter shared).map Param.fvarId) input.code) :
+        ((input.declaration.params.toList.filter shared).map Param.fvarId) input.code)
+    (guarded :
+      CertiLean.Runtime.declsGuarded false (members.map Input.declaration) = true) :
     ModuleEntryClosureOwnedRefines (input.headerProgram inline)
       (ClosureApplicationRuntimeLayer.extend (input.headerProgram inline)
         (input.headerRuntime inline))
@@ -519,7 +524,8 @@ example {input : Input} (ready : input.CalleeEntryReady) (body : input.CalleeBod
       code keep tagged shared room closures (MatchedApplyClosure call) :=
   ready.headerEntryClosureOwnedCallsRefines body inline links linked keep tagged shared room
     closures sharedClosures callees reads results memberCallees
-    (fun _ member => nomatch member) notExtern nodup paramsNodup pointers fun _ => bodyReady
+    (fun _ member => nomatch member) notExtern nodup paramsNodup pointers (fun _ => bodyReady)
+    guarded
 
 end OwnedCalls
 

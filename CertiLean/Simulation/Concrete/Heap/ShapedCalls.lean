@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.Shape
+import CertiLean.Simulation.Concrete.Heap.ShapeJoins
 
 /-!
 # Calls of a checked body on shaped arguments
@@ -13,16 +13,19 @@ the callee. This module states it as a run under a smaller call relation:
 
 * `shapedCalls P signature calls`: the calls of `calls` on arguments with the parameter shapes of
   the called declarations (`ArgumentsShaped`), from a state whose objects lie below `next`;
-* `HeapInvariant.exec_shapedCalls`: every run of a checked body from a state with the heap-shape
+* `HeapInvariant.execJoins_shapedCalls`: every run of a body accepted by `joinShapeOk`, under a
+  join environment whose join points are checked (`FramesShaped`), from a state with the heap-shape
   invariant, with the concrete literal and boxing relations and shaped calls, is a run under
   `shapedCalls P signature` of its call relation, with the same result;
+  `HeapInvariant.exec_shapedCalls` is its case at bodies without join points (`codeShapeOk`);
 * `CallsRefineShapedWith run P signature functions calls`, `BodiesRefineShapedWith`: the call
   refinement of a module and the body refinement of its declarations on shaped arguments only;
   `CallsRefineWith.shaped` is the unconditional case;
-* `BodiesRefineShapedWith.of_module`: in a module whose bodies pass `codeShapeOk`
-  (`ModuleShaped`), the body refinement on shaped arguments follows from body refinements on
-  shaped entries that assume only the calls on shaped arguments; `BodiesRefineShapedWith.of_bodies`
-  is its case at body refinements that assume nothing of their entries (`BodiesRefineWith`);
+* `BodiesRefineShapedWith.of_moduleJoins`: in a module whose bodies pass `joinShapeOk`
+  (`ModuleJoinsShaped`), the body refinement on shaped arguments follows from body refinements on
+  shaped entries that assume only the calls on shaped arguments; `BodiesRefineShapedWith.of_module`
+  is its case at bodies without join points (`ModuleShaped`), `BodiesRefineShapedWith.of_bodies`
+  its case at body refinements that assume nothing of their entries (`BodiesRefineWith`);
 * `moduleCallRunWith_of_shapedClosedCall`, `callsRefineShapedWith_closeCalls`: the call knot on
   shaped arguments: if the primitive calls on shaped arguments refine and the bodies refine on
   shaped arguments, every closed call on shaped arguments refines.
@@ -84,11 +87,102 @@ theorem evalLet_shapedCalls {P : List (Decl .impure)} {signature : ShapeSignatur
   | unbox first second => exact .unbox first second
   | isShared first second => exact .isShared first second
 
+/-- **A checked body with join points calls on shaped arguments.** Every run of a body accepted
+by `joinShapeOk` under the join points `frames`, under a join environment `env` where the join
+points of `frames` are checked (`FramesShaped`) with witnesses implied by `shapes` (`ShapesBelow`),
+from a state with the invariant under `shapes`, with the concrete literal and boxing relations and
+shaped calls (`calls`), is a run under `shapedCalls P signature primitives.call` with the same
+result: each of its calls, in the body and in every join point it jumps to, is made on arguments
+with the parameter shapes of the callee, from a state whose objects lie below `next`. -/
+theorem HeapInvariant.execJoins_shapedCalls {P : List (Decl .impure)}
+    {signature : ShapeSignature} {primitives : CertiLean.Runtime.Primitives}
+    {result : Option ObjectShape}
+    (literal : CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
+    (boxing : CertiLean.Runtime.BoxingRefinement primitives)
+    (calls : CallsShaped P signature primitives.call)
+    {env : JoinEnv} {state : (CertiLean.Runtime.model primitives).State}
+    {code : Code .impure}
+    {outcome : ExecResult (CertiLean.Runtime.model primitives)}
+    (execution : Exec (CertiLean.Runtime.model primitives) env state code outcome) :
+    ∀ {frames : List (FunDecl .impure × ShapeContext)} {shapes : ShapeContext},
+      joinShapeOk P signature frames shapes result code = true →
+      FramesShaped P signature result env frames →
+      (∀ frame ∈ frames, ShapesBelow shapes frame.2) →
+      HeapInvariant shapes state →
+      Exec
+        (Source.withCall (CertiLean.Runtime.model primitives)
+          (shapedCalls P signature primitives.call))
+        env state code
+        (Source.ExecResult.withCall (CertiLean.Runtime.model primitives)
+          (shapedCalls P signature primitives.call) outcome) := by
+  induction execution with
+  | letStep evaluation _ next =>
+      intro _ _ ready joined below invariant
+      simp only [joinShapeOk, Bool.and_eq_true] at ready
+      obtain ⟨step, shaped⟩ := letStep_shaped literal boxing calls ready.1 invariant evaluation
+      exact .letStep (evalLet_shapedCalls ready.1 invariant evaluation)
+        (next ready.2 joined below ((invariant.step step).write shaped))
+  | joinPoint _ next =>
+      intro _ shapes ready joined below invariant
+      obtain ⟨fresh, body, rest⟩ := joinShapeOk_jp ready
+      refine .joinPoint (next rest ?_ ?_ invariant)
+      · exact ⟨by simp [JoinEnv.insert], body, below, FramesShaped.insert fresh joined⟩
+      · intro frame member
+        rcases List.mem_cons.mp member with rfl | member
+        · exact ShapesBelow.refl _
+        · exact below frame member
+  | jump found evaluation bound _ body =>
+      intro _ _ ready joined below invariant
+      obtain ⟨frame, rest, frameFound, fit, checked, restJoined, restBelow, frameBelow⟩ :=
+        jumpShapeOk_sound ready joined below
+      obtain rfl := Option.some.inj (found.symm.trans frameFound)
+      obtain ⟨heapEq, nextEq, locals⟩ :=
+        bindParams_shaped bound (argumentsFit_sound invariant fit evaluation)
+          (fun localId _ read => frameBelow localId _ _ (invariant.localsShaped read))
+      refine .jump found (Source.evalArgs_withCall evaluation)
+        ((Source.bindParams_withCall _ _ _ _).trans bound)
+        (body checked restJoined restBelow ⟨fun address object lookup => ?_, locals⟩)
+      rw [heapEq] at lookup
+      rw [nextEq]
+      exact invariant.heapBelowNext address object lookup
+  | cases discriminant tag selection _ body =>
+      intro _ _ ready joined below invariant
+      obtain ⟨alternative, member, rfl, selected⟩ :=
+        invariant.selected discriminant tag selection
+      obtain ⟨checked, narrowed⟩ := joinShapeOk_cases ready alternative member
+      refine .cases discriminant tag selection ?_
+      rcases narrowed with rfl | narrowed
+      · exact body checked joined (fun _ member => nomatch member) selected
+      · exact body checked joined (fun frame member => narrowed.trans (below frame member))
+          selected
+  | «return» read => intro _ _ _ _ _ _; exact .return read
+  | unreachable => intro _ _ _ _ _ _; exact .unreachable
+  | objectSet => intro _ _ ready; simp [joinShapeOk] at ready
+  | usizeSet first second set _ next =>
+      intro _ _ ready joined below invariant
+      simp only [joinShapeOk] at ready
+      exact .usizeSet first second set
+        (next ready joined below (invariant.step (ShapeStep.usizeSet set)))
+  | scalarSet first second set _ next =>
+      intro _ _ ready joined below invariant
+      simp only [joinShapeOk] at ready
+      exact .scalarSet first second set
+        (next ready joined below (invariant.step (ShapeStep.scalarSet set)))
+  | setTag => intro _ _ ready; simp [joinShapeOk] at ready
+  | increment first increment _ next =>
+      intro _ _ ready joined below invariant
+      simp only [joinShapeOk] at ready
+      exact .increment first increment
+        (next ready joined below (invariant.step (ShapeStep.increment increment)))
+  | decrement => intro _ _ ready; simp [joinShapeOk] at ready
+  | delete => intro _ _ ready; simp [joinShapeOk] at ready
+
 /-- **A checked body calls on shaped arguments.** Every run of a body accepted by `codeShapeOk`
 from a state with the invariant, with the concrete literal and boxing relations and shaped calls
 (`calls`), is a run under `shapedCalls P signature primitives.call` with the same result: each of
 its calls is made on arguments with the parameter shapes of the callee, from a state whose
-objects lie below `next`. -/
+objects lie below `next`. It is `HeapInvariant.execJoins_shapedCalls` with no join point in
+scope. -/
 theorem HeapInvariant.exec_shapedCalls {P : List (Decl .impure)} {signature : ShapeSignature}
     {primitives : CertiLean.Runtime.Primitives} {shapes : ShapeContext}
     {result : Option ObjectShape}
@@ -105,41 +199,11 @@ theorem HeapInvariant.exec_shapedCalls {P : List (Decl .impure)} {signature : Sh
           (shapedCalls P signature primitives.call))
         joins state code
         (Source.ExecResult.withCall (CertiLean.Runtime.model primitives)
-          (shapedCalls P signature primitives.call) outcome) := by
-  induction execution generalizing shapes with
-  | letStep evaluation _ next =>
-      intro ready invariant
-      simp only [codeShapeOk, Bool.and_eq_true] at ready
-      obtain ⟨step, shaped⟩ := letStep_shaped literal boxing calls ready.1 invariant evaluation
-      exact .letStep (evalLet_shapedCalls ready.1 invariant evaluation)
-        (next ready.2 ((invariant.step step).write shaped))
-  | joinPoint => intro ready; simp [codeShapeOk] at ready
-  | jump => intro ready; simp [codeShapeOk] at ready
-  | cases discriminant tag selection _ body =>
-      intro ready invariant
-      obtain ⟨alternative, member, rfl, selected⟩ :=
-        invariant.selected discriminant tag selection
-      exact .cases discriminant tag selection
-        (body (codeShapeOk_cases ready alternative member) selected)
-  | «return» read => intro _ _; exact .return read
-  | unreachable => intro _ _; exact .unreachable
-  | objectSet => intro ready; simp [codeShapeOk] at ready
-  | usizeSet first second set _ next =>
-      intro ready invariant
-      simp only [codeShapeOk] at ready
-      exact .usizeSet first second set (next ready (invariant.step (ShapeStep.usizeSet set)))
-  | scalarSet first second set _ next =>
-      intro ready invariant
-      simp only [codeShapeOk] at ready
-      exact .scalarSet first second set (next ready (invariant.step (ShapeStep.scalarSet set)))
-  | setTag => intro ready; simp [codeShapeOk] at ready
-  | increment first increment _ next =>
-      intro ready invariant
-      simp only [codeShapeOk] at ready
-      exact .increment first increment
-        (next ready (invariant.step (ShapeStep.increment increment)))
-  | decrement => intro ready; simp [codeShapeOk] at ready
-  | delete => intro ready; simp [codeShapeOk] at ready
+          (shapedCalls P signature primitives.call) outcome) :=
+  fun ready invariant =>
+    HeapInvariant.execJoins_shapedCalls literal boxing calls execution
+      (frames := []) (joinShapeOk_of_codeShapeOk code ready) trivial
+      (fun _ member => nomatch member) invariant
 
 end CertiLean.Simulation.Concrete.Heap
 
@@ -229,6 +293,58 @@ theorem BodiesRefineShapedWith.of_eq_none
   cases mapped
 
 /--
+**Bodies of a module with join points refine on shaped arguments.** Let the bodies of the module
+`P` pass `joinShapeOk` under `signature` with no join point in scope (`module`), with the concrete
+literal and boxing relations of `primitives` and shaped primitive calls (`primitiveCalls`). If, for
+every call relation `R` contained in the closed calls of `P` whose typed calls refine at `run`,
+every run of the body of a declaration of `P` from a binding of typed arguments with its parameter
+shapes, in a heap below its allocation frontier, satisfies `run` (`bodies`), then the bodies refine
+on shaped arguments (`BodiesRefineShapedWith`): a run under a relation whose calls refine only on
+shaped arguments is a run under `shapedCalls P signature` of it
+(`HeapInvariant.execJoins_shapedCalls`), whose calls refine.
+-/
+theorem BodiesRefineShapedWith.of_moduleJoins
+    {run :
+      Name → Clight.Function → (Runtime.Value → Prop) → List Runtime.Value → Runtime.State →
+        Runtime.State → Runtime.Value → Prop}
+    {P : List (Decl .impure)} {signature : ShapeSignature} {primitives : Runtime.Primitives}
+    {functions : Name → Option Clight.Function}
+    (literal : Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
+    (boxing : Runtime.BoxingRefinement primitives)
+    (primitiveCalls : CallsShaped P signature primitives.call)
+    (module : ModuleJoinsShaped P signature)
+    (bodies :
+      ∀ R : Source.CallRel (Runtime.model primitives),
+        (∀ name arguments state finalState result, R name arguments state finalState result →
+          Source.closedCall (rt := Runtime.model primitives) P primitives.call
+            Source.Model.enter Source.Model.leave name arguments state finalState result) →
+        CallsRefineWith run P functions R →
+        ∀ d ∈ P, ∀ body, d.value = .code body → ∀ function, functions d.name = some function →
+          ∀ arguments state entryState result bodyState,
+            ParametersTyped d.params.toList arguments →
+            ParametersShaped (signature.locals d.name) state.heap d.params.toList arguments →
+            state.HeapBelowNext →
+            bindParams (Runtime.model primitives) d.params.toList arguments
+                (Source.Model.enter state) = some entryState →
+            Exec (Source.withCall (Runtime.model primitives) R) .empty entryState body
+                (.returned result bodyState) →
+            run d.name function (GeneratedValueType · d.type) arguments state
+              (Source.Model.leave state bodyState) result) :
+    BodiesRefineShapedWith run P signature primitives functions := by
+  intro R closed refined d member body value function mapped arguments state entryState result
+    bodyState typed shaped below bound execution
+  have callsShaped : CallsShaped P signature R :=
+    CallsShaped.mono closed (closedCall_callsShapedJoins literal boxing primitiveCalls module)
+  have restricted :=
+    HeapInvariant.execJoins_shapedCalls (primitives := { primitives with call := R })
+      (result := signature.result d.name) literal ⟨boxing.box, boxing.unbox⟩ callsShaped execution
+      (frames := []) (module d member body value) trivial (fun _ member => nomatch member)
+      (HeapInvariant.bindParams_enter shaped below bound)
+  exact bodies (shapedCalls P signature R)
+    (fun _ _ _ _ _ call => closed _ _ _ _ _ call.1) refined d member body value function mapped
+    arguments state entryState result bodyState typed shaped below bound restricted
+
+/--
 **Bodies of a shaped module refine on shaped arguments.** Let the bodies of the module `P` pass
 `codeShapeOk` under `signature` (`module`), with the concrete literal and boxing relations of
 `primitives` and shaped primitive calls (`primitiveCalls`). If, for every call relation `R`
@@ -237,7 +353,7 @@ declaration of `P` from a binding of typed arguments with its parameter shapes, 
 its allocation frontier, satisfies `run` (`bodies`), then the bodies refine on shaped arguments
 (`BodiesRefineShapedWith`): a run under a relation whose calls refine only on shaped arguments is
 a run under `shapedCalls P signature` of it (`HeapInvariant.exec_shapedCalls`), whose calls
-refine.
+refine. It is `BodiesRefineShapedWith.of_moduleJoins` at `ModuleShaped.joins`.
 -/
 theorem BodiesRefineShapedWith.of_module
     {run :
@@ -266,18 +382,8 @@ theorem BodiesRefineShapedWith.of_module
                 (.returned result bodyState) →
             run d.name function (GeneratedValueType · d.type) arguments state
               (Source.Model.leave state bodyState) result) :
-    BodiesRefineShapedWith run P signature primitives functions := by
-  intro R closed refined d member body value function mapped arguments state entryState result
-    bodyState typed shaped below bound execution
-  have callsShaped : CallsShaped P signature R :=
-    CallsShaped.mono closed (closedCall_callsShaped literal boxing primitiveCalls module)
-  have restricted :=
-    HeapInvariant.exec_shapedCalls (primitives := { primitives with call := R })
-      (result := signature.result d.name) literal ⟨boxing.box, boxing.unbox⟩ callsShaped execution
-      (module d member body value) (HeapInvariant.bindParams_enter shaped below bound)
-  exact bodies (shapedCalls P signature R)
-    (fun _ _ _ _ _ call => closed _ _ _ _ _ call.1) refined d member body value function mapped
-    arguments state entryState result bodyState typed shaped below bound restricted
+    BodiesRefineShapedWith run P signature primitives functions :=
+  BodiesRefineShapedWith.of_moduleJoins literal boxing primitiveCalls module.joins bodies
 
 /-- **Bodies that refine refine on shaped arguments.** In a module whose bodies pass
 `codeShapeOk` (`module`), with the concrete literal and boxing relations and shaped primitive

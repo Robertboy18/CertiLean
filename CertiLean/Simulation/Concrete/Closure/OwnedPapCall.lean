@@ -313,7 +313,8 @@ certified by `ClosureCasesReady … target paps` (`ready`), the closed calls of 
 (`calleeBase`). Then a call `call` of `target` that is not a tail call, of erased-free arguments,
 with the types of the parameters of `target`, the counts of the kept arguments bounded by those of
 the owned locals and the type of the result of `target`, followed by a body certified by
-`CalleeBodyReadyAt … counted []` (`nextReady`), certifies `.let declaration next` by
+`CalleeBodyReadyAt … counted []` (`nextReady`) that passes the setter check of closure bodies
+(`ClosureLeafReady`, `leaf`), certifies `.let declaration next` by
 `ClosureOwnedBodyReady … paps owned borrowed room`: the owned call node with pointers
 (`ClosureOwnedBodyReady.ownedPapCall`) with the runs of `ClosureOwnedCallsRefine.ownedPapCallRun`.
 For every program, runtime, module, callee and body.
@@ -344,6 +345,7 @@ theorem papCallNode {targets : Name → Option Clight.Function} {declaration : L
     (nextReady :
       CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
         counted [] next)
+    (leaf : ClosureLeafReady primitives next)
     (call : CallLet program callee.directContext callee.lowered.function targets declaration)
     (notTail : Direct.isTailCall callee.directContext (.let declaration next) = false)
     (variables : ∀ argument ∈ call.arguments.toList, argument ≠ .erased)
@@ -366,7 +368,7 @@ theorem papCallNode {targets : Name → Option Clight.Function} {declaration : L
   .ownedPapCall call notTail variables
     (ClosureOwnedCallsRefine.ownedPapCallRun refines callee calleeBase target keep member
       paramsNodup baseContext_eq ready name_eq function_eq parameterTypes fewer roomFit resultType)
-    nextReady
+    nextReady leaf
 
 end ClosureOwnedBodyReady
 

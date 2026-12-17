@@ -53,11 +53,14 @@ premise `warm` of the reserved blocks, the world and the memory with the laws of
   cells of a table.
 * `Closing.Input.CalleeEntryReady.onceCallee`: the premise `callees` of the claim at the
   declaration of an input whose body is certified with the once reads of `cells`.
-* `Closing.Input.CalleeEntryReady.contractOnceModuleCallRefines_linked`: the claim
-  `EndToEnd.ContractOnceModuleCallRefines` at the runtime of the closed theorems
-  `dispatcher input.program`, with the primitive calls of the contract module route
-  (`CalleeEntryReady.contractModulePrimitivesRefineAt`) at the function map without the cells
-  (`Closing.Input.contractModuleCellFunctions`).
+* `Closing.Input.CalleeEntryReady.contractOnceModuleCallRefinesTied_linked`: the claim at every
+  runtime that includes the `lean_is_scalar` layer, with the primitive calls of the contract module
+  route (`CalleeEntryReady.contractModulePrimitivesRefineAt`) at the function map without the cells
+  (`Closing.Input.contractModuleCellFunctions`); `EndToEnd.HeaderContractOnceModuleCallRefines` is
+  the claim at the data runtime layers over `dispatcherBase` at the generated-main projection
+  identifiers, the runtime of the inline-closure header, and `EndToEnd.ContractOnceModuleCallRefines`
+  is it at the runtime of the closed theorems `dispatcher program`, whose `lean_is_scalar` layer is
+  `dataRuntimeIncludes_dispatcher`.
 
 The reads of every member read the ground statics of one table `pointers` and the cells of one
 table `cells`. The claim with once reads has no ground static (`pointers = []`), as the contract
@@ -946,6 +949,21 @@ def ContractOnceModuleCallRefines (program : CheckedProgram) (statics : OnceStat
   ContractOnceModuleCallRefinesOver false (fun _ => dispatcher program) program dispatcherIds
     statics P function declaration code
 
+/-- `ContractOnceModuleCallRefines` at the inline-closure header:
+`ContractOnceModuleCallRefinesOver false` at the base runtime of `HeaderContractModuleCallRefines`,
+the data runtime layers over `dispatcherBase` at the generated-main projection identifiers, whose
+runs are in `clightModel program (headerContractRuntime program entry entryHeap)` from the caller
+worlds where the once cells of `statics` are warm. At `P = [declaration]` it is
+`HeaderContractOnceCallRefines program statics` by definition. -/
+def HeaderContractOnceModuleCallRefines (program : CheckedProgram) (statics : OnceStatics)
+    (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
+    (code : Code .impure) : Prop :=
+  ContractOnceModuleCallRefinesOver false
+    (fun _ => DataRuntime dispatcherBase program
+      Program.GeneratedMainInlineHeader.identifiers.projection)
+    program Program.GeneratedMainInlineHeader.identifiers.projection statics P function declaration
+    code
+
 namespace Closing.Input
 
 open CertiLean.EmitC.SemanticBridge
@@ -991,7 +1009,7 @@ theorem CalleeEntryReady.onceCallee (ready : input.CalleeEntryReady) (body : inp
 variable (input) in
 /-- `input.contractModuleFunctions members links selection intSelected intIds` at the names other
 than those of the entries of the table `cells` of once cells, and none at those: the function map
-of `CalleeEntryReady.contractOnceModuleCallRefines_linked`, whose members read the cells through
+of `CalleeEntryReady.contractOnceModuleCallRefinesTied_linked`, whose members read the cells through
 `Primitives.withWarmCells`. -/
 def contractModuleCellFunctions (members : List Input) (links : List (Name × Clight.Function))
     (selection : ContractSelection) (intSelected : Bool) (intIds : NatToIntClight.Identifiers)
@@ -1002,29 +1020,34 @@ def contractModuleCellFunctions (members : List Input) (links : List (Name × Cl
 
 /--
 **The members of a module with once reads refine under its closed calls and the contracts over
-the warm cells (claim level 1 under the contract scope).**
+the warm cells, over a runtime that includes the `lean_is_scalar` layer (claim level 1 under the
+contract scope).**
 
 For an input whose `CalleeEntryReady` holds, links `links` of extern names with Clight functions,
-the slices of the selected contracts, a module `members` none of whose names is a modeled extern
-(`notExtern`) and a table `cells` of once cells, none of whose names is a declaration of the module
-(`undeclared`): if at every entry world and entry heap every declaration `d` of the module has a
-generated callee at `contractRuntime input.program entry entryHeap`, emitted in the context of the
-function section of `input`, whose lowered function `input.contractModuleCellFunctions … cells`
-maps the name of `d` to, whose context calls no cell's name as a standard extern, with a body
-certified with the once reads of `cells` over the top-half primitives with the partial
-applications at the arities of the module (`callees`), and every body passes
-`ContractLine.check excluded []` (`lines`), then for every value `value` of the generated type of
-each cell (`valueTyped`) every member refines under the closed calls of the module and the
-contracts over the warm cells with the stored values `value` (`ContractOnceModuleCallRefines`).
+a runtime `runtime` that includes the `lean_is_scalar` layer (`isScalar`), projection identifiers
+`projectionIds`, the slices of the selected contracts, a module `members` none of whose names is a
+modeled extern (`notExtern`) and a table `cells` of once cells, none of whose names is a declaration
+of the module (`undeclared`): if at every entry world and entry heap every declaration `d` of the
+module has a generated callee at `ContractLayer.extend runtime (MpzGhost.withWord entry entryHeap)`,
+emitted in the context of the function section of `input`, whose lowered function
+`input.contractModuleCellFunctions … cells` maps the name of `d` to, whose context calls no cell's
+name as a standard extern, with a body certified with the once reads of `cells` over the top-half
+primitives with the partial applications at the arities of the module (`callees`), and every body
+passes `ContractLine.check excluded []` (`lines`), then for every value `value` of the generated
+type of each cell (`valueTyped`) every member refines under the closed calls of the module and the
+contracts over the warm cells with the stored values `value`
+(`ContractOnceModuleCallRefinesOver false (fun _ => runtime)`).
 
-`contractOnceModuleCallRefinesOver_of_ready` at the base runtime `dispatcher input.program`, whose
-`lean_is_scalar` layer is `dataRuntimeIncludes_dispatcher`, and at the primitive calls of
-`CalleeEntryReady.contractModulePrimitivesRefineAt`, which refine at the map without the cells
-since it maps a name only where `input.contractModuleFunctions` maps it to the same function.
+`contractOnceModuleCallRefinesOver_of_ready` at the base runtime `runtime` of every ghost and at
+the primitive calls of `CalleeEntryReady.contractModulePrimitivesRefineAt`, which refine at the map
+without the cells since it maps a name only where `input.contractModuleFunctions` maps it to the
+same function.
 -/
-theorem CalleeEntryReady.contractOnceModuleCallRefines_linked (ready : input.CalleeEntryReady)
+theorem CalleeEntryReady.contractOnceModuleCallRefinesTied_linked (ready : input.CalleeEntryReady)
     {members : List Input} (links : List (Name × Clight.Function))
-    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (isScalar : IsScalarRuntimeLayer.Includes runtime)
     {selection : ContractSelection} (sliced : selection.Slices input.program)
     {intSelected : Bool} {intIds : NatToIntClight.Identifiers}
     (intSliced : intSelected = true → Contract.IntOfNat.Slice input.program intIds)
@@ -1033,7 +1056,8 @@ theorem CalleeEntryReady.contractOnceModuleCallRefines_linked (ready : input.Cal
     (callees :
       ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
         ∀ d ∈ members.map Input.declaration,
-          ∃ callee : GeneratedCallee input.program (contractRuntime input.program entry entryHeap),
+          ∃ callee : GeneratedCallee input.program
+              (ContractLayer.extend runtime (MpzGhost.withWord entry entryHeap)),
             callee.declaration = d ∧ callee.baseContext = input.resolved.context input.runtime ∧
               input.contractModuleCellFunctions members links selection intSelected intIds cells
                   d.name = some callee.lowered.function ∧
@@ -1041,7 +1065,7 @@ theorem CalleeEntryReady.contractOnceModuleCallRefines_linked (ready : input.Cal
                 Direct.requireFunction callee.directContext cellEntry.1 = .ok info →
                   info.callMode ≠ .standardExtern cName) ∧
               CalleeBodyReadyWith input.programCertificate input.program
-                (contractRuntime input.program entry entryHeap) dispatcherIds
+                (ContractLayer.extend runtime (MpzGhost.withWord entry entryHeap)) projectionIds
                 (members.map Input.declaration)
                 (Source.Model.prims.withPartialApply
                   (GlobalInfo.ofDecls (members.map Input.declaration)))
@@ -1060,7 +1084,7 @@ theorem CalleeEntryReady.contractOnceModuleCallRefines_linked (ready : input.Cal
     (mapped :
       input.contractModuleCellFunctions members links selection intSelected intIds cells
         declaration.name = some function) :
-    ContractOnceModuleCallRefines input.program
+    ContractOnceModuleCallRefinesOver false (fun _ => runtime) input.program projectionIds
       ⟨cells.map fun entry => (entry.1, entry.2.2), value⟩ (members.map Input.declaration)
       function declaration code := by
   have restricts : ∀ name function,
@@ -1073,7 +1097,7 @@ theorem CalleeEntryReady.contractOnceModuleCallRefines_linked (ready : input.Cal
     split at mapped
     · cases mapped
     · exact mapped
-  exact contractOnceModuleCallRefinesOver_of_ready (base := fun _ => dispatcher input.program) rfl
+  exact contractOnceModuleCallRefinesOver_of_ready (base := fun _ => runtime) rfl
     undeclared
     (fun entry cellMember => by
       unfold contractModuleCellFunctions
@@ -1085,8 +1109,7 @@ theorem CalleeEntryReady.contractOnceModuleCallRefines_linked (ready : input.Cal
       obtain ⟨member, memberIn, rfl⟩ := List.mem_map.mp found
       exact notExtern member memberIn)
     (fun entry entryHeap name arguments state finalState result typed function found =>
-      ready.contractModulePrimitivesRefineAt notExtern links linked
-        (dataRuntimeIncludes_dispatcher input.program).isScalar sliced intSliced
+      ready.contractModulePrimitivesRefineAt notExtern links linked isScalar sliced intSliced
         (MpzGhost.withWord_framed entry entryHeap) (fun _ => ⟨entryHeap, rfl⟩) name arguments
         state finalState result typed function (restricts name function found))
     value valueTyped member isCode mapped

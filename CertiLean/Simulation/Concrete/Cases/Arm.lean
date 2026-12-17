@@ -60,51 +60,38 @@ def casesSelected
       selectAlt? tag caseInfo.alts.toList = some body) :
     AllocationLexicalEntry program runtime directContext
       functionReturnType loweringState targetLocals targetTemps allocation
-      targetMemory sourceJoins sourceState body root where
-  globals := entry.globals
-  globalsCovered := entry.globalsCovered
-  limits := entry.limits
-  limits_eq_lean64 := entry.limits_eq_lean64
-  scope := entry.scope
-  lexicalJoins := entry.lexicalJoins
-  ready :=
-    (CodeReadinessTransition.casesSelected
-      (directContext := directContext) selection).source entry.ready
-  cNamesReady :=
-    (CodeReadinessTransition.casesSelected
-      (directContext := directContext) selection).cNames entry.cNamesReady
-  joinResolutionReady :=
-    (CodeReadinessTransition.casesSelected
-      (directContext := directContext) selection).joinResolution
-      entry.joinResolutionReady
-  jumpTypesReady :=
-    (CodeReadinessTransition.casesSelected
-      (directContext := directContext) selection).jumpTypes
-      entry.jumpTypesReady
-  selfCallsReady :=
-    (CodeReadinessTransition.casesSelected
-      (directContext := directContext) selection).selfCalls
-      entry.selfCallsReady
-  partialApplicationsReady :=
-    (CodeReadinessTransition.casesSelected
-      (directContext := directContext) selection).partialApplications
-      entry.partialApplicationsReady
-  objectRepresentationsReady :=
-    (CodeReadinessTransition.casesSelected
-      (directContext := directContext) selection).objectRepresentations
-      entry.objectRepresentationsReady
-  scalarBoxingReady :=
-    ScalarBoxingReadiness.CodeReady.cases_selected
-      entry.scalarBoxingReady selection
-  history := entry.history
-  spine := entry.spine.casesSelected selection
-  localOrigins := entry.localOrigins
-  joinsAgree := entry.joinsAgree
-  joinReadiness := entry.joinReadiness
-  scalarJoinReadiness := entry.scalarJoinReadiness
-  returnJoinReadiness := entry.returnJoinReadiness
-  joinLocals := entry.joinLocals
-  capturedReads := entry.capturedReads
+      targetMemory sourceJoins sourceState body root :=
+  { entry with
+    ready :=
+      (CodeReadinessTransition.casesSelected
+        (directContext := directContext) selection).source entry.ready
+    cNamesReady :=
+      (CodeReadinessTransition.casesSelected
+        (directContext := directContext) selection).cNames entry.cNamesReady
+    joinResolutionReady :=
+      (CodeReadinessTransition.casesSelected
+        (directContext := directContext) selection).joinResolution
+        entry.joinResolutionReady
+    jumpTypesReady :=
+      (CodeReadinessTransition.casesSelected
+        (directContext := directContext) selection).jumpTypes
+        entry.jumpTypesReady
+    selfCallsReady :=
+      (CodeReadinessTransition.casesSelected
+        (directContext := directContext) selection).selfCalls
+        entry.selfCallsReady
+    partialApplicationsReady :=
+      (CodeReadinessTransition.casesSelected
+        (directContext := directContext) selection).partialApplications
+        entry.partialApplicationsReady
+    objectRepresentationsReady :=
+      (CodeReadinessTransition.casesSelected
+        (directContext := directContext) selection).objectRepresentations
+        entry.objectRepresentationsReady
+    scalarBoxingReady :=
+      ScalarBoxingReadiness.CodeReady.cases_selected
+        entry.scalarBoxingReady selection
+    spine := entry.spine.casesSelected selection }
 
 end AllocationLexicalEntry
 

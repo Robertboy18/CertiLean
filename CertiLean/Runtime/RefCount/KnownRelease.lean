@@ -31,9 +31,9 @@ of each field takes place on a heap where nothing names the constructor:
   (some n)` of a constructor of count 1 whose worklist is `ReleaseReady` is the synchronous
   release of its first `n` object fields from the state where the constructor is erased.
 
-Every readiness premise is `ReleaseReady ... closures` for both values of `closures`: the release
-of a field may reach closures when `closures` holds. All results hold for every state (claim
-level (1)).
+Every readiness premise is `ReleaseReady ... closures bigs` for all values of `closures` and
+`bigs`: the release of a field may reach closures when `closures` holds and big numbers when
+`bigs` holds. All results hold for every state (claim level (1)).
 -/
 
 namespace CertiLean.Runtime
@@ -57,9 +57,9 @@ theorem State.unnamed_of_heapRefs {state : State} {address : Address}
 
 /-- An object that the release cascade frees (`Payload.Cascades`) does not hold an `Unnamed`
 address among the children that its release drops. -/
-theorem State.Unnamed.not_mem {closures : Bool} {state : State} {address holder : Address}
+theorem State.Unnamed.not_mem {closures bigs : Bool} {state : State} {address holder : Address}
     {object : HeapObject} {children : List Value} (unnamed : state.Unnamed address)
-    (lookup : state.heap holder = some object) (cascades : object.payload.Cascades closures)
+    (lookup : state.heap holder = some object) (cascades : object.payload.Cascades closures bigs)
     (released : object.payload.synchronousChildren? = some children) :
     Value.heap address ∉ children := fun member =>
   absurd ((cascades.refsTo_eq released address).symm.trans (unnamed lookup))
@@ -185,10 +185,10 @@ theorem SynchronousReleaseStep.eraseObject_away {worklist worklist' : List Value
 /-- A release step from a `ReleaseReady` worklist that does not name `address`, on a heap that
 names `address` nowhere, leaves a worklist that does not name it: the children of a final
 release are the object fields of a constructor or the fixed arguments of a closure. -/
-theorem SynchronousReleaseStep.absent {closures : Bool} {worklist worklist' : List Value}
+theorem SynchronousReleaseStep.absent {closures bigs : Bool} {worklist worklist' : List Value}
     {state state' : State} {address : Address}
     (step : SynchronousReleaseStep worklist state worklist' state')
-    (ready : ReleaseReady state worklist closures) (unnamed : state.Unnamed address)
+    (ready : ReleaseReady state worklist closures bigs) (unnamed : state.Unnamed address)
     (absent : Value.heap address ∉ worklist) : Value.heap address ∉ worklist' := by
   cases step with
   | tagged => exact fun member => absent (List.mem_cons_of_mem _ member)
@@ -209,10 +209,10 @@ theorem SynchronousReleaseStep.absent {closures : Bool} {worklist worklist' : Li
 /-- A release run whose worklist does not name `address`, from a state whose erasure at
 `address` is below its frontier, names `address` nowhere and is `ReleaseReady` for the worklist,
 is the same run from the erased state; the object at `address` is kept. -/
-theorem SynchronousRelease.eraseObject_away {closures : Bool} {address : Address} :
+theorem SynchronousRelease.eraseObject_away {closures bigs : Bool} {address : Address} :
     ∀ {worklist worklist' : List Value} {state state' : State},
       SynchronousRelease worklist state worklist' state' →
-      ReleaseReady (state.eraseObject address) worklist closures →
+      ReleaseReady (state.eraseObject address) worklist closures bigs →
       (state.eraseObject address).HeapBelowNext →
       (state.eraseObject address).Unnamed address →
       Value.heap address ∉ worklist →
@@ -235,7 +235,7 @@ theorem SynchronousRelease.eraseObject_away {closures : Bool} {address : Address
 `address` is below its frontier, names `address` nowhere and is `ReleaseReady` for the released
 fields, are the synchronous release of `(objectFields.drop start).take count` from the erased
 state to the erasure of the final state. -/
-theorem ConstructorReleaseFields.eraseObject {closures : Bool} {address : Address} :
+theorem ConstructorReleaseFields.eraseObject {closures bigs : Bool} {address : Address} :
     ∀ {start count : Nat} {state final : State},
       ConstructorReleaseFields address start count state final →
       ∀ {object : HeapObject} {objectFields : List Value} {usizeFields : List UInt64}
@@ -243,7 +243,7 @@ theorem ConstructorReleaseFields.eraseObject {closures : Bool} {address : Addres
         state.heap address = some object →
         object.payload = .constructor objectFields usizeFields scalarBytes →
         ReleaseReady (state.eraseObject address) ((objectFields.drop start).take count)
-          closures →
+          closures bigs →
         (state.eraseObject address).HeapBelowNext →
         (state.eraseObject address).Unnamed address →
         Value.heap address ∉ objectFields →
@@ -317,8 +317,8 @@ object fields.
 -/
 theorem ReferenceDecrement.knownExclusive_release {state later : State} {address : Address}
     {object : HeapObject} {objectFields : List Value} {usizeFields : List UInt64}
-    {scalarBytes : List UInt8} {objectCount : Nat} {check : Bool} {closures : Bool}
-    (ready : ReleaseReady state [.heap address] closures) (bounded : state.HeapBelowNext)
+    {scalarBytes : List UInt8} {objectCount : Nat} {check : Bool} {closures bigs : Bool}
+    (ready : ReleaseReady state [.heap address] closures bigs) (bounded : state.HeapBelowNext)
     (lookup : state.heap address = some object)
     (payload : object.payload = .constructor objectFields usizeFields scalarBytes)
     (single : object.header.references = .singleThreaded 1)
@@ -344,7 +344,7 @@ theorem ReferenceDecrement.knownExclusive_release {state later : State} {address
       obtain ⟨sameFields, -, -⟩ := Payload.constructor.inj foundPayload
       subst sameFields
       refine ⟨objects, ?_⟩
-      have fieldsReady : ReleaseReady (state.eraseObject address) objectFields closures := by
+      have fieldsReady : ReleaseReady (state.eraseObject address) objectFields closures bigs := by
         have := ready.final lookup bounded (by rw [single]; exact .singleThreaded)
           (by rw [payload]; rfl)
         simpa using this
@@ -356,6 +356,6 @@ theorem ReferenceDecrement.knownExclusive_release {state later : State} {address
               (List.take_sublist _ _).count_le value)
           (State.eraseObject_heapBelowNext _ _ bounded) (unnamed.eraseObject address)
           (unnamed.not_mem lookup (.inl ⟨_, _, _, payload⟩) (by rw [payload]; rfl)
-            (closures := false))
+            (closures := false) (bigs := false))
 
 end CertiLean.Runtime

@@ -16,14 +16,21 @@ import CertiLean.Runtime.SetGuard
   establish, and the call `f` between the start of the body and its `cases` keeps it.
 * `setsGuarded_resetShared`: the same with `goto j x c` in the arm of the byte `1` passes too (the
   byte `1` selects the arm of the body without the setter).
-* `setsGuarded_constructor`: `let x := ctor; sset x[0, 0] : UInt8 := y; return x` passes: the
-  setter acts on the fresh object.
+* `setsGuarded_constructor`: `let x := ctor; sset x[0, 0] : UInt8 := y; return x` passes with or
+  without calls: the setter acts on the fresh object.
+* `setsGuarded_stepsResetReuse`: the expansion of reset and reuse does not pass at
+  `calls = false`: the call `f` in the body of `j` drops the `flag` fact.
 * `setsGuarded_bare`, `setsGuarded_sharedArm` and `setsGuarded_unchecked`: a setter on a
   parameter, the setter in the arm of the byte `1`, and a jump to the join point with no `isShared`
   check do not pass.
 * `reuseState_all` and `reuseState_select`: at a state where `x` reads a counted object of count
   `1` and `c` the byte `0`, the fact `flag c x` holds and the byte `0` selects the setter arm, at
   whose facts `x` is counted (`SetGuard.All.select`, `SetGuard.All.counted`).
+* `reuseState_afterLet` and `reuseState_afterStep`: a `let` under primitives whose steps keep the
+  state keeps that fact, by `Primitives.KeepsCounted` for every value and by
+  `Primitives.KeepsCountedSteps` for a value that is neither a call nor a closure application.
+* `reuseState_arm` and `reuseState_jumped`: the setter arm and the body of `j` after the jump are
+  `GuardedAt` points.
 -/
 
 namespace CertiLeanTest.Heap.SetGuard
@@ -64,25 +71,28 @@ def resetReuse (shared : Arg .impure) : Code .impure :=
   .jp resetJoin
     (flagSwitch (jump (.fvar (uniqFVarId 1))) (.dec (uniqFVarId 1) 1 true false none (jump shared)))
 
-theorem setsGuarded_resetReuse : setsGuarded [] [] (resetReuse .erased) = true := by decide
+theorem setsGuarded_resetReuse : setsGuarded true [] [] (resetReuse .erased) = true := by decide
 
 theorem setsGuarded_resetShared :
-    setsGuarded [] [] (resetReuse (.fvar (uniqFVarId 1))) = true := by decide
+    setsGuarded true [] [] (resetReuse (.fvar (uniqFVarId 1))) = true := by decide
+
+theorem setsGuarded_stepsResetReuse : setsGuarded false [] [] (resetReuse .erased) = false := by
+  decide
 
 theorem setsGuarded_unchecked :
-    setsGuarded [] [] (.jp resetJoin (jump (.fvar (uniqFVarId 1)))) = false := by decide
+    setsGuarded true [] [] (.jp resetJoin (jump (.fvar (uniqFVarId 1)))) = false := by decide
 
-theorem setsGuarded_constructor :
-    setsGuarded [] []
+theorem setsGuarded_constructor (calls : Bool) :
+    setsGuarded calls [] []
       (.let (.mk (uniqFVarId 3) `x (.const `obj [])
           (.ctor { name := `B, cidx := 0, size := 0, usize := 0, ssize := 1 } #[]))
         (.sset (uniqFVarId 3) 0 0 (uniqFVarId 4) (.const `UInt8 []) (.return (uniqFVarId 3)))) =
-      true := by decide
+      true := by cases calls <;> decide
 
-theorem setsGuarded_bare : setsGuarded [] [] tagged = false := by decide
+theorem setsGuarded_bare : setsGuarded true [] [] tagged = false := by decide
 
 theorem setsGuarded_sharedArm :
-    setsGuarded [] [] (flagSwitch (.return (uniqFVarId 1)) tagged) = false := by decide
+    setsGuarded true [] [] (flagSwitch (.return (uniqFVarId 1)) tagged) = false := by decide
 
 /-- A counted constructor object of count `1` with no field. -/
 def exclusive : HeapObject :=
@@ -116,7 +126,7 @@ theorem reuseState_select : reuseState.CountedAt (uniqFVarId 1) := by
       (alternatives := flagAlternatives tagged (.return (uniqFVarId 1)))
       reuseState_all rfl rfl rfl
   have checked :
-      setsGuardedAltList [] [.flag (uniqFVarId 2) (uniqFVarId 1)] (uniqFVarId 2)
+      setsGuardedAltList true [] [.flag (uniqFVarId 2) (uniqFVarId 1)] (uniqFVarId 2)
         (flagAlternatives tagged (.return (uniqFVarId 1))) = true := by decide
   have passes := setsGuardedAltList_mem checked member
   simp only [flagAlternatives, List.mem_cons, List.not_mem_nil, or_false] at member
@@ -157,6 +167,17 @@ theorem reuseState_afterLet {type : Expr} {value : LetValue .impure} {evaluated 
       (evaluated.write (uniqFVarId 7) result) :=
   reuseState_all.afterLet (EvalLet.keepsCounted frozen_keepsCounted evaluation)
 
+/-- Every `let` of a fresh variable under `frozen` whose value is neither a call nor a closure
+application keeps the flag of `reuseState` by the steps alone (`calls = false`). -/
+theorem reuseState_afterStep {type : Expr} {value : LetValue .impure} {evaluated : State}
+    {result : Value} (plain : SetGuard.isCall value = false)
+    (evaluation : EvalLet (model frozen) reuseState type value evaluated result) :
+    SetGuard.All (SetGuard.afterLet [.flag (uniqFVarId 2) (uniqFVarId 1)] (uniqFVarId 7))
+      (evaluated.write (uniqFVarId 7) result) :=
+  reuseState_all.afterLet
+    (EvalLet.keepsCountedAt (calls := false) frozen_keepsCounted.toKeepsCountedSteps (.inr plain)
+      evaluation)
+
 /-- The jump `jmp j x c` from `reuseState` binds `y` and `d` of `resetJoin` where `flag d y`, the
 fact of its contract, holds. -/
 theorem reuseState_jump :
@@ -166,10 +187,11 @@ theorem reuseState_jump :
     (arguments := [.fvar (uniqFVarId 1), .fvar (uniqFVarId 2)])
     reuseState_all (by decide) (by decide) (.cons (.fvar rfl) (.cons (.fvar rfl) .nil)) rfl
 
-/-- The arm `0` of `cases c` at `reuseState` is a `GuardedAt` point. -/
-theorem reuseState_arm : GuardedAt JoinEnv.empty reuseState tagged :=
+/-- The arm `0` of `cases c` at `reuseState` is a `GuardedAt` point, with or without calls. -/
+theorem reuseState_arm (calls : Bool) : GuardedAt calls JoinEnv.empty reuseState tagged :=
   GuardedAt.cases (body := tagged)
-    (guarded := ⟨[], [.flag (uniqFVarId 2) (uniqFVarId 1)], trivial, by decide, reuseState_all⟩)
+    (guarded := ⟨[], [.flag (uniqFVarId 2) (uniqFVarId 1)], trivial, by cases calls <;> decide,
+      reuseState_all⟩)
     (cases := .mk ``Bool (.const `obj []) (uniqFVarId 2)
       (flagAlternatives tagged (.return (uniqFVarId 1))).toArray)
     rfl rfl rfl
@@ -177,7 +199,7 @@ theorem reuseState_arm : GuardedAt JoinEnv.empty reuseState tagged :=
 /-- The jump `goto j x c` from `reuseState` starts the body of `resetJoin` at a `GuardedAt`
 point. -/
 theorem reuseState_jumped :
-    GuardedAt (JoinEnv.empty.insert resetJoin)
+    GuardedAt true (JoinEnv.empty.insert resetJoin)
       ((reuseState.write (uniqFVarId 4) (.heap 0)).write (uniqFVarId 5) (.scalar (.uint8 0)))
       resetJoin.value :=
   GuardedAt.jump (primitives := frozen) (target := uniqFVarId 3) (declaration := resetJoin)

@@ -522,10 +522,16 @@ structure Entry where
   /-- The runtime scope of the claim of a certified function (`claimScope`), empty for a function
   that is not certified; the JSON report has it in the field `level1Scope`. -/
   level1Scope : String := ""
+  /-- The claim from the memories reached from the initial memory of a certified function, named
+  after its source claim `n` as `n_reached` (`claimTheorem`), when its certification generated one
+  (`generatedNames`); none otherwise.
+  The plain report names it after the source claim and the JSON report lists it in the field
+  `theorems`. -/
+  reached? : Option Name := none
   /-- The cold claim of a certified function of the once route, `f.certified.refines_cold`, with the
-  premises of its statement (`claimCold?`), none otherwise; the JSON report has it in the field
-  `coldClaim`. -/
-  coldClaim? : Option (Name × Array String) := none
+  last component of the name of its head and the premises of its statement (`claimCold?`), none
+  otherwise; the JSON report has the theorem and the premises in the field `coldClaim`. -/
+  coldClaim? : Option (Name × String × Array String) := none
   /-- The claim from the initial memory of the program of a certified function of the once route,
   `f.certified.refines_initial`, with the premises of its statement (`claimOnceInitial?`), none
   otherwise; the JSON report has it in the field `initialClaim`. -/
@@ -539,19 +545,15 @@ structure Entry where
   headerRow? : Option (String × Name × Bool × Bool) := none
   /-- The layouts of the claimed locals of the claim of a certified function of the covered route
   with reset blocks (`claimLayouts`), empty otherwise; the plain report prints them under the
-  function (`layoutLines`) and the JSON report has them in the fields `layouts` and
-  `noCellLocals` (`layoutFields`). -/
+  function (`layoutLines`) and the JSON report has them in the field `layouts`
+  (`layoutFields`). -/
   layouts : Array (Name × List CertiLean.Simulation.Concrete.Heap.ConstructorLayout) := #[]
   /-- The layouts of the parameters of a certified function whose claim places its arguments by a
   heap image (`imageClaim`, `parameterLayouts`), empty otherwise; the plain report prints them
-  under the function (`parameterLines`) and the JSON report has them in the fields
-  `parameterLayouts` and `noCellParameters` (`parameterFields`). -/
+  under the function (`parameterLines`) and the JSON report has them in the field
+  `parameterLayouts` (`parameterFields`). -/
   parameterLayouts :
     Array (Name × List CertiLean.Simulation.Concrete.Heap.ConstructorLayout) := #[]
-  /-- Whether the claim of a certified function places the new objects of its heap image after the
-  objects of a caller state (`fromCallerClaim`): its report then names the parameters without a
-  new cell (`parameterLines`, and the field `noNewCellParameters` of `parameterFields`). -/
-  fromCaller : Bool := false
 
 /-- The blockers `blockers` of the function `name` with the verdict `verdict`, and after them, when
 the claim of the ground route falls back to `EndToEnd.GroundCallRefines`,
@@ -634,6 +636,7 @@ def Entry.line (entry : Entry) : String :=
           s!" (return theorem failed: {printable first})"
         | none => ""
       s!"certified {name}: {nameText certified.refines}\
+        {match entry.reached? with | some reached => s!", {nameText reached}" | none => ""}\
         {match certified.returns? with | some returns => s!", {nameText returns}" | none => ""}\
         {match certified.total? with
           | some total => if total == certified.refines then "" else s!", {nameText total}"
@@ -669,8 +672,8 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
     [("otherModuleCalls", toJson (entry.others.map toString)),
     ("csimp", toJson (entry.csimp.map toString))] ++
     claimFields entry.premises entry.domains entry.bridge? entry.classified ++
-    layoutFields entry.layouts ++ parameterFields entry.fromCaller entry.parameterLayouts ++
-    (entry.coldClaim?.map fun (cold, premises) => ("coldClaim",
+    layoutFields entry.layouts ++ parameterFields entry.parameterLayouts ++
+    (entry.coldClaim?.map fun (cold, _, premises) => ("coldClaim",
       Json.mkObj [("theorem", toJson cold.toString), ("premises", toJson premises)])).toList ++
     (entry.initialClaim?.map fun (initial, premises) => ("initialClaim",
       Json.mkObj [("theorem", toJson initial.toString), ("premises", toJson premises)])).toList ++
@@ -689,14 +692,15 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
         ("nameComponents", nameComponents entry.name), ("status", "certified"),
         ("fragment", certified.fragment),
         ("level1Scope", entry.level1Scope),
-        ("theorems", toJson ((#[certified.refines] ++ certified.returns?.toArray ++
-          certified.returnsAtCalls?.toArray).map toString)),
+        ("theorems", toJson ((#[certified.refines] ++ entry.reached?.toArray ++
+          certified.returns?.toArray ++ certified.returnsAtCalls?.toArray).map toString)),
         ("total", toJson (certified.total?.map toString)),
         ("level3Scope", (certified.totalScope?.map TotalScope.toJson).getD Json.null),
         ("totalReason", toJson certified.totalReason?),
         ("returnsValue", toJson (certified.returnsValue?.map toString))]
       Json.mkObj <| fields ++
         (certified.returnsReason?.map fun reason => ("returnsReason", toJson reason)).toList ++
+        reachedFields entry.level1Scope ++
         [("axioms", toJson (certified.axioms.map toString))] ++
         (if certified.kind == .refines then []
           else [("certificate", toJson certified.kind.text)]) ++
@@ -1781,11 +1785,9 @@ def run (arguments : Arguments) : IO UInt32 := do
           let platform := (← context.run env (do hasPlatformPremise (← getConstInfo row).type)).1
           headerRow? := some (symbol, row, platform, total)
     let mut imageParameters := #[]
-    let mut fromCaller := false
     if let (.certified certified, some env) := (verdict, certifying) then
       if imageClaim env certified.refines then
         imageParameters := (← context.run env (parameterLayouts name)).1
-        fromCaller := fromCallerClaim env certified.refines
     let mut domains : Array String := #[]
     if let (.certified certified, some env) := (verdict, certifying) then
       domains := (← context.run env
@@ -1802,15 +1804,23 @@ def run (arguments : Arguments) : IO UInt32 := do
         coldPathExterns := coldTexts, unlisted?,
         bridge? := BridgeComparison.ofVerdict? verdict ((← adapted.get).contains name),
         others, csimp, domains, premises := match verdict, certifying with
-          | .certified certified, some env => (claimPremises env certified.refines).getD #[]
+          | .certified certified, some env => (claimPremises env certified.refines
+              (some (generatedNames name certified.kernelHeartbeats))).getD #[]
           | _, _ => #[]
         classified := match verdict, certifying with
-          | .certified certified, some env => (claimPremises env certified.refines).isSome
+          | .certified certified, some env => (claimPremises env certified.refines
+              (some (generatedNames name certified.kernelHeartbeats))).isSome
           | _, _ => true
         level1Scope := match verdict, certifying with
-          | .certified certified, some env =>
-            parameterScope (claimScope env certified.refines) imageParameters
+          | .certified certified, some env => claimScope env certified.refines
+              (some (generatedNames name certified.kernelHeartbeats))
           | _, _ => ""
+        reached? := match verdict, certifying with
+          | .certified certified, some env =>
+            let reached := claimTheorem env certified.refines
+              (some (generatedNames name certified.kernelHeartbeats))
+            if reached == certified.refines then none else some reached
+          | _, _ => none
         coldClaim? := match verdict, certifying with
           | .certified certified, some env => claimCold? env certified.refines
           | _, _ => none
@@ -1821,7 +1831,7 @@ def run (arguments : Arguments) : IO UInt32 := do
         layouts := match verdict, certifying with
           | .certified certified, some env => claimLayouts env certified.refines
           | _, _ => #[]
-        parameterLayouts := imageParameters, fromCaller }
+        parameterLayouts := imageParameters }
     if arguments.timings then
       IO.eprintln s!"certify: {name} in {(← IO.monoMsNow) - functionStarted} ms"
       (← IO.getStderr).flush
@@ -1934,10 +1944,11 @@ def run (arguments : Arguments) : IO UInt32 := do
     for entry in entries do
       IO.println entry.line
       for line in claimLines entry.premises entry.domains entry.bridge? entry.classified ++
-          layoutLines entry.layouts ++ parameterLines entry.fromCaller entry.parameterLayouts do
+          initialLines entry.level1Scope ++ reachedLines entry.level1Scope ++
+          layoutLines entry.layouts ++ parameterLines entry.parameterLayouts do
         IO.println line
-      if let some (cold, premises) := entry.coldClaim? then
-        IO.println s!"  cold claim: {nameText cold} (OnceColdCallRefines)"
+      if let some (cold, head, premises) := entry.coldClaim? then
+        IO.println s!"  cold claim: {nameText cold} ({head})"
         for premise in premises do
           IO.println s!"    cold premise: {premise}"
       if let some (initial, premises) := entry.initialClaim? then
@@ -2062,7 +2073,7 @@ def run (arguments : Arguments) : IO UInt32 := do
         (natArithCallScope, "the contract layer over `NatExternal.extend`, which adds the \
           contracts of the exported Nat runtime functions in `Contract.NatCall.family`, trusted \
           (docs/TRUST.md)")] do
-      let natArithContracted := contracted.filter (·.level1Scope == scope)
+      let natArithContracted := contracted.filter (withoutReached ·.level1Scope == scope)
       unless natArithContracted.isEmpty do
         IO.println s!"of these, certified also assuming the lean.h externals \
           {listText natArithExterns} meet their contracts in `Contract.NatArith.family` (the \
@@ -2270,7 +2281,8 @@ def run (arguments : Arguments) : IO UInt32 := do
         {listText (onceStaticAt.toList.map (nameText ·.name))}"
     -- The cold claim of the once route: `OnceColdCallRefines` under the premises of its
     -- statement (`coldClaimPremises`, printed under each function), at the scalar once reads.
-    let onceCold := entries.filter (·.coldClaim?.isSome)
+    let onceCold := entries.filter fun entry =>
+      entry.coldClaim?.any (·.2.1 == "OnceColdCallRefines")
     unless onceCold.isEmpty do
       IO.println s!"also certified at level 1 from a cold or warm once cell under the premises \
         of its statement printed under each function: at each read, the value has the IR type of \
@@ -2279,6 +2291,18 @@ def run (arguments : Arguments) : IO UInt32 := do
         f.certified.refines_cold, at the scalar once reads lean_uint8_once to lean_float_once at \
         the head of the body, not lean_obj_once): \
         {listText (onceCold.toList.map (nameText ·.name))}"
+    -- The cold claim of the once route at an object once read: `OnceCellsCallRefines` under the
+    -- premises of its statement (printed under each function).
+    let objectCold := entries.filter fun entry =>
+      entry.coldClaim?.any (·.2.1 == "OnceCellsCallRefines")
+    unless objectCold.isEmpty do
+      IO.println s!"also certified at level 1 from a cold or warm once cell under the premises \
+        of its statement printed under each function: at the object once read lean_obj_once at \
+        the head of the body, the value is an object of the IR type of the read, the lowered \
+        program defines its initializer and the initializer refines its source run in the \
+        source model of the once cells (ObjectInitRefines; OnceStatics.ColdOrWarm caller; \
+        fragment once; f.certified.refines_cold, OnceCellsCallRefines): \
+        {listText (objectCold.toList.map (nameText ·.name))}"
     -- The claim of the once route from the initial memory of the program: `OnceInitialRefines`
     -- under the premises of its statement (printed under each function), with no caller premise.
     let onceInitial := entries.filter (·.initialClaim?.isSome)
@@ -2301,7 +2325,20 @@ def run (arguments : Arguments) : IO UInt32 := do
       IO.println s!"certified at level 1 from the initial memory of the program with no premise \
         (fragment once; f.certified.refines_initial_closed: f.certified.refines_initial at the Lean \
         meaning of each closed term read, with its premises discharged by the call route on the \
-        initializer of each closed term): {listText (onceClosed.toList.map (nameText ·.name))}"
+        initializer of each closed term; at an object once read, f.certified.refines_cold_closed at \
+        every stored object, OnceObjectInitialRefines): \
+        {listText (onceClosed.toList.map (nameText ·.name))}"
+    -- Every certified function with premises that no line above lists, so that no certified
+    -- function drops out of the summary: the lines under each function list its premises.
+    let listed := contracted ++ grounded ++ groundConstants ++ onceWarm ++ onceCounted ++
+      onceStatic ++ onceStaticAt ++ onceClosed
+    let unlistedPremises := entries.filter fun entry => match entry.verdict with
+      | .certified _ => !entry.premises.isEmpty && !listed.any (·.name == entry.name)
+      | .rejected _ => false
+    unless unlistedPremises.isEmpty do
+      IO.println s!"certified at level 1 under the premises of their claims, which the lines under \
+        each function list and no line above classifies: \
+        {listText (unlistedPremises.toList.map (nameText ·.name))}"
     let adaptedEntries := entries.filter (·.bridge? == some .adapted)
     unless adaptedEntries.isEmpty do
       IO.println s!"certified with the C text of an adapted file, which the bridge phase compares \

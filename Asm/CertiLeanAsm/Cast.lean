@@ -129,10 +129,10 @@ local macro "checked" k:term:max s:term:max u:term:max ws:term:max wu:term:max :
     tactic => `(tactic| (
   intro g a b
   cases g
-  · simp only [Scalar.evaluateWord32, Scalar.evaluateWord64, FixedWord.div?, FixedWord.rem?,
+  · simp only [Scalar.evaluateWord, FixedWord.div?, FixedWord.rem?,
       FixedWidth.div?, FixedWidth.rem?, Option.map_map]
     exact Words.signed_checked $s $ws $k a.toBitVec b.toBitVec
-  · simp only [Scalar.evaluateWord32, Scalar.evaluateWord64, FixedWord.div?, FixedWord.rem?,
+  · simp only [Scalar.evaluateWord, FixedWord.div?, FixedWord.rem?,
       FixedWidth.div?, FixedWidth.rem?, Option.map_map]
     exact Words.unsigned_checked $u $wu $k a.toBitVec b.toBitVec))
 
@@ -427,13 +427,13 @@ theorem sem_binarith_val {M : Type} {ctx : Scalar.Context M} {memory : M}
     {onFloat : Floats.float → Floats.float → Option CompCert4Lean.Common.Values.val}
     {onSingle : Floats.float32 → Floats.float32 → Option CompCert4Lean.Common.Values.val}
     (int : ∀ g a b, onInt (signedness g) (int32 a) (int32 b) =
-      (Scalar.evaluateWord32 op g a b).map val)
+      (Scalar.evaluateWord Value.int op g a b).map val)
     (long : ∀ g a b, onLong (signedness g) (int64 a) (int64 b) =
-      (Scalar.evaluateWord64 op g a b).map val)
+      (Scalar.evaluateWord Value.long op g a b).map val)
     (float : ∀ a b, onFloat (Translate.float a) (Translate.float b) =
-      (Scalar.evaluateBinary64 op a b).map val)
+      (Scalar.evaluateFloat Value.float op a b).map val)
     (single : ∀ a b, onSingle (Translate.single a) (Translate.single b) =
-      (Scalar.evaluateBinary32 op a b).map val)
+      (Scalar.evaluateFloat Value.single op a b).map val)
     {v w r : Value} {s t : Clight.CType}
     (h : Scalar.binaryArithmetic ctx op v s w t memory = some r) :
     sem_binarith onInt onLong onFloat onSingle (val v) (type s) (val w) (type t) m =

@@ -696,7 +696,7 @@ structure FinalReturnBoxCall
   argumentValue : model.Value
   argumentCast :
     model.cast (model.intValue (UInt32.ofNat 0))
-        GeneratedMainSimulation.integerZeroExpression.typeOf
+        EntryAdapter.zeroArgument.typeOf
         (InitializationHeaderClight.sizeType context) initialMemory =
       some argumentValue
   resultValue : model.Value
@@ -840,7 +840,7 @@ noncomputable def FinalReturnExecutionResources.toSequential
       temps initialMemory boxMemory secondMemory finalMemory
       exact.expression.boxTemporary
       (boxFunction context exact.expression.boxFunctionIdentifier)
-      [GeneratedMainSimulation.integerZeroExpression]
+      [EntryAdapter.zeroArgument]
       [InitializationHeaderClight.sizeType context]
       (GeneratedMain.objectPointerType context)
       Clight.defaultCallingConvention
@@ -879,7 +879,7 @@ noncomputable def FinalReturnExecutionResources.toSequential
         allocation.locals temps initialMemory boxMemory
         exact.expression.boxTemporary
         (boxFunction context exact.expression.boxFunctionIdentifier)
-        [GeneratedMainSimulation.integerZeroExpression]
+        [EntryAdapter.zeroArgument]
         [InitializationHeaderClight.sizeType context]
         (GeneratedMain.objectPointerType context)
         Clight.defaultCallingConvention := by

@@ -19,7 +19,7 @@ or the body of `lean_uint64_to_nat` for `UInt64.toNat` and its alias `UInt64.toB
 file defines: the closed calls of the declaration refine over the lookup of `links` because a call
 of a linked name is a header-row or conversion step (`Header.callsRefine_externLinks`) and the
 declaration's own name, which is no modeled extern, maps no function. So the arms of an object
-`cases` may call header-table externs (`ShapedBodyReady.externCall`).
+`cases` may call header-table externs (`ShapedBodyReadyWith.externCall`).
 
 `Closing.Input.shapedCallRefines_of_validateShaped_linked` states it for every generated callee
 with the base context, declaration, body and lowering of an input, from one kernel evaluation of

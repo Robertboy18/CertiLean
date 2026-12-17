@@ -45,13 +45,13 @@ theorem referenceCountFieldOffset {program : CheckedProgram}
     {runtime : Runtime.Interface} {ids : Identifiers}
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection)) :
+        some ids.projection.objectLayout) :
     (clightModel program runtime).structFieldOffset ids.projection.objectComposite
       ids.projection.referenceCountField = some ((Offset.zero : Offset), .full) := by
   show FieldLayout.structFieldOffset program.composites _ _ = _
   simp [FieldLayout.structFieldOffset, objectLayout,
-    ConcreteTypeLayout.Projection.objectLayout, Concrete.fieldOffset, fieldOffsetFrom,
-    ProjectionHeaderClight.objectComposite, memberName, layoutField,
+    ObjectHeaderIdentifiers.objectLayout, Concrete.fieldOffset, fieldOffsetFrom,
+    ObjectHeaderIdentifiers.composite, memberName, layoutField,
     ProjectionHeaderClight.signedIntType, bitAlignmentOf, Concrete.alignOf, alignAttribute,
     Clight.noAttr, align]
   rfl
@@ -65,7 +65,7 @@ theorem exists_getRcExecution (program : CheckedProgram) (runtime : Runtime.Inte
     {ids : Identifiers}
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     {memory : Memory.State} {block : Block} {rc : Int32}
     (valid : memory.validBlock block)
     (count : CountAt memory block Offset.zero rc) :
@@ -80,7 +80,7 @@ theorem exists_getRcExecution (program : CheckedProgram) (runtime : Runtime.Inte
   obtain ⟨locals, temps, bodyMemory, entry⟩ :=
     Laws.GeneratedMain.Clight1Execution.Entry.unary_nonempty program runtime
       (GeneratedMain.DataRuntimeHeaderClight.getRcFunction ids)
-      ids.projection.objectParameter (objectPointerType ids) (.pointer block Offset.zero)
+      ids.projection.objectParameter ids.projection.objectPointerType (.pointer block Offset.zero)
       memory rfl rfl (.pointer _ _)
   have entryPreservation : memory.PreservesExistingBlocks bodyMemory :=
     Memory.functionEntry_preservesExistingBlocks program runtime entry
@@ -187,7 +187,7 @@ theorem exists_subRcExecution (program : CheckedProgram) (runtime : Runtime.Inte
     {ids : Identifiers}
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (distinct : ids.projection.objectParameter ≠ ids.subParameter)
     {memory stored : Memory.State} {block : Block} {rc : Int32}
     (valid : memory.validBlock block)
@@ -206,7 +206,7 @@ theorem exists_subRcExecution (program : CheckedProgram) (runtime : Runtime.Inte
   obtain ⟨locals, temps, bodyMemory, entry⟩ :=
     Laws.GeneratedMain.Clight1Execution.Entry.binary_nonempty program runtime
       (GeneratedMain.DataRuntimeHeaderClight.subRcFunction ids)
-      ids.projection.objectParameter ids.subParameter (objectPointerType ids)
+      ids.projection.objectParameter ids.subParameter ids.projection.objectPointerType
       signedIntType (.pointer block Offset.zero) (.int (UInt32.ofNat 1))
       memory rfl rfl distinct (.pointer _ _) (.int _ _ _)
   have entryPreservation : memory.PreservesExistingBlocks bodyMemory :=
@@ -281,7 +281,7 @@ theorem exists_decRefDecrementExecution (program : CheckedProgram)
     (runtime : Runtime.Interface) {ids : Identifiers}
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (getRcMember :
       (ids.getRc,
@@ -314,7 +314,7 @@ theorem exists_decRefDecrementExecution (program : CheckedProgram)
   obtain ⟨locals, temps, entryMemory, entry⟩ :=
     Laws.GeneratedMain.Clight1Execution.Entry.unary_nonempty program runtime
       (GeneratedMain.DataRuntimeHeaderClight.decRefFunction ids)
-      ids.projection.objectParameter (objectPointerType ids) (.pointer block Offset.zero)
+      ids.projection.objectParameter ids.projection.objectPointerType (.pointer block Offset.zero)
       memory rfl rfl (.pointer _ _)
   have entryPreservation : memory.PreservesExistingBlocks entryMemory :=
     Memory.functionEntry_preservesExistingBlocks program runtime entry
@@ -369,10 +369,9 @@ theorem exists_decRefDecrementExecution (program : CheckedProgram)
           argumentCast := rfl
           classifyGetRc := rfl
           getRcResolution :=
-            InternalFunctionProgram.resolveInternal
-              ((Laws.globalEnvironment program runtime entryMemory).toProgramGlobalEnvironment
-                namesNodup)
-              rfl getRcMember locals (absent _ getRcDistinct)
+            ((Laws.globalEnvironment program runtime entryMemory).toProgramGlobalEnvironment
+                namesNodup).resolveInternal
+              locals _ _ _ (absent _ getRcDistinct) rfl getRcMember
           getRcCallee := getRc.callee ids.secondCallTemporary locals temps
           comparison := rfl
           condition := by
@@ -384,10 +383,9 @@ theorem exists_decRefDecrementExecution (program : CheckedProgram)
       oneCast := rfl
       classifySubRc := rfl
       subRcResolution :=
-        InternalFunctionProgram.resolveInternal
-          ((Laws.globalEnvironment program runtime countMemory).toProgramGlobalEnvironment
-            namesNodup)
-          rfl subRcMember locals (absent _ subRcDistinct)
+        ((Laws.globalEnvironment program runtime countMemory).toProgramGlobalEnvironment
+            namesNodup).resolveInternal
+          locals _ _ _ (absent _ subRcDistinct) rfl subRcMember
       subRcCallee :=
         subRc.callee subDistinct locals (temps.set ids.secondCallTemporary (.int rc.toUInt32))
       freeLocals := freed }
@@ -404,7 +402,7 @@ theorem exists_decRefZeroExecution (program : CheckedProgram)
     (runtime : Runtime.Interface) {ids : Identifiers}
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (getRcMember :
       (ids.getRc,
@@ -429,7 +427,7 @@ theorem exists_decRefZeroExecution (program : CheckedProgram)
   obtain ⟨locals, temps, entryMemory, entry⟩ :=
     Laws.GeneratedMain.Clight1Execution.Entry.unary_nonempty program runtime
       (GeneratedMain.DataRuntimeHeaderClight.decRefFunction ids)
-      ids.projection.objectParameter (objectPointerType ids) (.pointer block Offset.zero)
+      ids.projection.objectParameter ids.projection.objectPointerType (.pointer block Offset.zero)
       memory rfl rfl (.pointer _ _)
   have entryPreservation : memory.PreservesExistingBlocks entryMemory :=
     Memory.functionEntry_preservesExistingBlocks program runtime entry
@@ -477,10 +475,9 @@ theorem exists_decRefZeroExecution (program : CheckedProgram)
               argumentCast := rfl
               classifyGetRc := rfl
               getRcResolution :=
-                InternalFunctionProgram.resolveInternal
-                  ((Laws.globalEnvironment program runtime
-                      entryMemory).toProgramGlobalEnvironment namesNodup)
-                  rfl getRcMember locals (absent _ getRcDistinct)
+                ((Laws.globalEnvironment program runtime
+                      entryMemory).toProgramGlobalEnvironment namesNodup).resolveInternal
+                  locals _ _ _ (absent _ getRcDistinct) rfl getRcMember
               getRcCallee := getRc.callee ids.secondCallTemporary locals temps
               comparison := rfl
               condition := rfl }
@@ -488,10 +485,9 @@ theorem exists_decRefZeroExecution (program : CheckedProgram)
             Laws.LocalRead.afterEntryPreservation entry parameter countPreservation
           argumentCast := rfl
           getRcResolution :=
-            InternalFunctionProgram.resolveInternal
-              ((Laws.globalEnvironment program runtime
-                  countMemory).toProgramGlobalEnvironment namesNodup)
-              rfl getRcMember locals (absent _ getRcDistinct)
+            ((Laws.globalEnvironment program runtime
+                  countMemory).toProgramGlobalEnvironment namesNodup).resolveInternal
+              locals _ _ _ (absent _ getRcDistinct) rfl getRcMember
           getRcCallee :=
             innerGetRc.callee ids.projection.callTemporary locals
               (temps.set ids.secondCallTemporary (.int (0 : Int32).toUInt32))

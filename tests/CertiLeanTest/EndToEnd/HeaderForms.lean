@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.KeepOpt.Certificate
-import CertiLean.EndToEnd.ToneOf.Callee
+import CertiLeanTest.EndToEnd.ToneOf.Callee
 import CertiLean.EndToEnd.ExitSeven.Certificate
 
 /-!

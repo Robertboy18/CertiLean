@@ -183,7 +183,9 @@ def addRecording (requested : Array Name) : CoreM Name := do
 /--
 `certilean_record f g ...` adds `f.certified.record : Recording`, what Lean's
 compiler and the emitter's preparation compute for `emitCForDecls` on `f g ...`
-in the current module.
+in the current module; when `f` is a declaration of an imported module, with
+`CertiLean.Tactic.Certify.Imported` imported, what they compute at the end of
+that module (`Imported.recordImported`).
 -/
 syntax (name := recordCertiLean) "certilean_record " ident+ : command
 

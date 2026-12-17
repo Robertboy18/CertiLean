@@ -5,10 +5,11 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.FirstExport.Execution
-import CertiLean.EndToEnd.ToneOf.Callee
+import CertiLeanTest.EndToEnd.ToneOf.Callee
 import CertiLean.EndToEnd.Dispatcher
 import CertiLean.Simulation.Concrete.Body.RunValidate
 import CertiLeanTest.Heap.CountedRelease
+import CertiLeanTest.Heap.Run
 import CertiLean.EndToEnd.KeepOpt.Certificate
 import CertiLean.Simulation.Concrete.Body.Counted
 
@@ -53,7 +54,7 @@ import CertiLean.Simulation.Concrete.Body.Counted
   certified program (`LocalsRunReady.scalarSwitch`, `.scalarLiteral`); so its call on `v < 3`
   from the empty heap is a `CountedClightCallReturn` (`LocalsRunReady.countedClightCallReturn`),
   with all premises at once.
-* `firstExportCallee`, `firstExport_localsRunReady`, `firstExport_countedClightCallReturn`: the
+* `firstExport_localsRunReady`, `firstExport_countedClightCallReturn`: the
   body `let fst := p.0; inc fst; dec p; return fst` of `firstExport` of `EndToEnd.FirstExport` is
   a counted run on its owned parameter `[p]` through the projection, increment and release
   steps, every premise discharged on its certified program; so its call on the pair of the heap
@@ -106,6 +107,8 @@ open CertiLeanTest.Heap.CountedRelease (releaseReturnBody)
 
 namespace CertiLeanTest.Heap.CountedCascade
 
+open CertiLeanTest.Heap.Run (firstExportCallee)
+
 /-- `x` reads, if a heap object, one of single-threaded count 1, and the locals `[x]` are
 `LocalsReady`. -/
 def ReadyCell (objectId : FVarId) (source : CertiLean.Runtime.State) : Prop :=
@@ -143,7 +146,7 @@ theorem releaseReturnBody_cascade
     (includes : RefCountRuntimeLayer.Includes runtime)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -178,12 +181,12 @@ open CertiLean.EndToEnd in
 /-- The pair `(some m, n)` of the heap image `FirstExport.argumentImage (some m) n`. -/
 def pairObject (n : UInt32) : CertiLean.Runtime.HeapObject :=
   CertiLean.Runtime.HeapObject.initialConstructor
-    (ConstructorImage.info ⟨0, [.ref 0, .tagged n.toNat]⟩) [.heap 0, .tagged n.toNat]
+    (ConstructorImage.info ⟨0, [.ref 0, .tagged n.toNat], [], []⟩) [.heap 0, .tagged n.toNat]
 
 /-- The `Option.some` cell of `m` of the heap image `FirstExport.argumentImage (some m) n`. -/
 def cellObject (m : UInt32) : CertiLean.Runtime.HeapObject :=
   CertiLean.Runtime.HeapObject.initialConstructor
-    (ConstructorImage.info ⟨1, [.tagged m.toNat]⟩) [.tagged m.toNat]
+    (ConstructorImage.info ⟨1, [.tagged m.toNat], [], []⟩) [.tagged m.toNat]
 
 open CertiLean.EndToEnd in
 /-- The heap at the entry on `(some m, n)`: the pair at address 1 and the cell at address 0. -/
@@ -337,7 +340,7 @@ theorem dropExport_cascade (base : Concrete.Runtime.Interface) (m n : UInt32)
               (Laws.Clight1FunctionEntry DropExport.checked (RefCountRuntimeLayer.extend base))
               ids
               (ToClight.externalFunction LP64ClightContext.context "lean_dec_ref_cold"
-                (ToClight.externalSignature [CtorReleaseHeaderClight.objectPointerType ids]
+                (ToClight.externalSignature [ids.projection.objectPointerType]
                   .void Clight.defaultCallingConvention))
               (.pointer (allocation.embedding 1) Offset.zero) (.int (1 : Int32).toUInt32)
               (Scalar.valueOfBool false) (.int (1 : Int32).toUInt32)
@@ -402,7 +405,7 @@ theorem releaseReturnBody_route
     (includes : RefCountRuntimeLayer.Includes runtime)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (directTarget : directContext.target = Surface.TargetModel.lp64)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -469,7 +472,7 @@ theorem projectReleaseBody_route
     (composites_eq : program.composites = Laws.GeneratedMain.Clight1Execution.Layout.composites)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (directTarget : directContext.target = Surface.TargetModel.lp64)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -603,7 +606,7 @@ theorem literalReleaseReturn_route
     (includes : RefCountRuntimeLayer.Includes runtime)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (directTarget : directContext.target = Surface.TargetModel.lp64)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -665,7 +668,7 @@ theorem byteIfRelease_route
     (includes : RefCountRuntimeLayer.Includes runtime)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (directTarget : directContext.target = Surface.TargetModel.lp64)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -845,9 +848,9 @@ object at the frontier `2`. -/
 theorem pair_allocateConstructor (m n : UInt32) :
     CertiLean.Runtime.OwnedLocalsReady [uniqFVarId 3] []
       (((FirstExport.entryState (some m) n).allocateConstructor
-          (ConstructorImage.info ⟨0, [.ref 0]⟩) [.heap 1]).1.write (uniqFVarId 3)
+          (ConstructorImage.info ⟨0, [.ref 0], [], []⟩) [.heap 1]).1.write (uniqFVarId 3)
         ((FirstExport.entryState (some m) n).allocateConstructor
-          (ConstructorImage.info ⟨0, [.ref 0]⟩) [.heap 1]).2) :=
+          (ConstructorImage.info ⟨0, [.ref 0], [], []⟩) [.heap 1]).2) :=
   CertiLean.Runtime.OwnedLocalsReady.allocateConstructor (arguments := [uniqFVarId 1])
     (owned := []) (pair_ownedLocalsReady m n)
     (by rw [List.filterMap_cons_some (pairState_read m n), List.filterMap_nil])
@@ -965,74 +968,6 @@ theorem pair_ownedRun (m n : UInt32) :
     .tail (.final (object := pairObject n) rfl .singleThreaded rfl)
       (.tail (.nonfinal rfl rfl) (.tail (.tagged _ _ _) (.refl _ _)))
   exact ⟨_, _, projected, step, swapped, release, swapped.release rfl release, rfl, rfl⟩
-
-open CertiLean.EndToEnd CertiLean.EndToEnd.FirstExport CertiLean.EmitC.Simulation in
-/-- `firstExport` of `EndToEnd.FirstExport` as a generated callee of its certified program: its
-emitted placement, readiness facts and parameter origin, each computed by the kernel. -/
-def firstExportCallee (runtime : Concrete.Runtime.Interface) : GeneratedCallee checked runtime where
-  baseContext := resolved.context EndToEnd.FirstExport.runtime
-  directContext := directContext
-  declaration := internalDeclaration
-  code := internalCode
-  info := information
-  lowered := lowered
-  placement := placement runtime .stop
-  outerEmpty := rfl
-  joinPoints := emitJoinPoints_eq
-  context_eq := rfl
-  functionInfo := requireFunction_eq
-  active := by decide +kernel
-  value := value_eq
-  functionEmission := definition_eq
-  parametersReady := functionSectionCertificate.functionParametersCNamesReady declaration_mem
-  boxedParametersReady := functionSectionCertificate.boxedEntryParametersReady declaration_mem
-  labelsUnique := functionSectionCertificate.codeGeneratedLabelsUnique declaration_mem value_eq
-  cNamesReady := functionSectionCertificate.codeCNamesReady declaration_mem value_eq
-  joinResolutionReady := functionSectionCertificate.codeJoinResolutionReady declaration_mem value_eq
-  jumpTypesReady := functionSectionCertificate.codeJumpTypesReady declaration_mem value_eq
-  selfCallsReady := selfCallsReady
-  partialApplicationsReady := ⟨programPartialApplicationsReady _⟩
-  objectRepresentationsReady :=
-    functionSectionCertificate.codeObjectRepresentationsReady declaration_mem value_eq
-  scalarBoxingReady := functionSectionCertificate.codeScalarBoxingReady declaration_mem value_eq
-  returnTypesReady := functionSectionCertificate.codeReturnTypesReady declaration_mem value_eq
-  partialApplicationLocalsReady :=
-    PartialApplicationLocalReadiness.Environment.empty ⟨partialApplicationsReady⟩
-  globals := { functionArity := fun _ => none, constructorTags := fun _ => [] }
-  globalsCovered := { function := fun _ _ found => by simp at found }
-  ready := codeReady _
-  origins := .cons parameterOrigin .nil
-  parameters_eq := lowered_parameters
-  namesNodup := by
-    rw [lowered_parameters, lowered_variables]
-    simp [sourceIdentifier_eq_iff]
-  parametersByValue := by
-    rw [lowered_parameters]
-    intro parameter member
-    simp only [List.mem_singleton] at member
-    subst member
-    exact .pointer _ _
-  loweringIdentifiers := by
-    show parameterLowering.2.SourceIdentifiersAgree LP64ClightContext.context
-    intro name binding found
-    rw [parameterLowering_locals] at found
-    simp only [ToClight.findLocal?] at found
-    split at found
-    · next sameName =>
-        cases found
-        rw [← sameName]
-        rfl
-    · cases found
-  localNamesInjective :=
-    localNamesInjective_forDeclaration
-      (by decide +kernel)
-  parametersNodup := by decide +kernel
-  parameterTypes := by
-    intro param member
-    have members : internalDeclaration.params.toList = [parameter 1 (.num `p 1) obj] := rfl
-    rw [members, List.mem_singleton] at member
-    subst member
-    exact directContext_localType
 
 open CertiLean.EndToEnd CertiLean.EndToEnd.FirstExport CertiLean.EmitC.Simulation in
 /--

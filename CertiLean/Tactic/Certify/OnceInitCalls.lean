@@ -26,13 +26,20 @@ of the cold claims (`OnceColdCallRefines`, `OnceInitialRefines`) is about that i
   under the names `scope.certified.*` of a name `scope` of the reader (`f.certified.init._closed_0`
   for the closed term `f._closed_0` of a reader `f`): the theorem `scope.certified.computes`, that
   the initializer computes the Clight value of the scalar of the meaning from no argument, and
-  `scope.certified.total`.
-* `OnceInitRefines.of_computes_scalar` and `Once.initRefinesProof`: the premise
-  `OnceInitRefines` of the initializer at the stored value `.scalar s`, for the scalar `s` of the
-  meaning, from `scope.certified.computes` at the dispatcher of the program of the reader.
+  `scope.certified.total`. A meaning that is a small non-negative `Int` (`Once.taggedIntLiteral?`)
+  goes to the call route at its tagged word.
+* `OnceInitRefines.of_computes_scalar`, `OnceInitRefines.of_computes_tagged` and
+  `Once.initRefinesProof`: the premise `OnceInitRefines` of the initializer at the stored value
+  `.scalar s`, for the scalar `s` of the meaning, or `.tagged p`, for an initializer that returns
+  `lean_box(p)`, from `scope.certified.computes` at the dispatcher of the program of the reader.
 * `Once.addInitialClosedClaim`: certify's claim `f.certified.refines_initial_closed`, the claim
   `f.certified.refines_initial` from the initial memory of the program with every premise
   discharged by the three steps above at each closed term that the body of `f` reads.
+* `BodyProfile.headerFree`, `BodyProfile.inlineHeader` and `Once.profileInline`: at an input
+  evaluated with the inline-closure header, the once route validates the body under the facts of
+  its profile that state nothing of a header and the header certificates of that header, at the
+  header of the input's certificate; the initializers of its cells then go to the call route at
+  that header.
 
 These hold for every closed term whose meaning checks and whose initializer the call route
 takes, at every program; the pinned tests are examples.
@@ -58,7 +65,100 @@ theorem OnceInitRefines.of_computes_scalar {program : CheckedProgram}
     OnceInitRefines program initFunction (.scalar scalar) :=
   .of_computes parameters computes fun _ => ⟨valueRelation_scalarValue _ scalar, trivial⟩
 
+/-- **The premise `OnceInitRefines` of an initializer that computes a tagged scalar.** An
+initializer `initFunction` without parameters that computes, at the dispatcher of `program`, the
+tagged word `taggedWord payload` of `lean_box(payload)` from no argument, with `payload` below the
+small-number bound of the 64-bit runtime, meets `OnceInitRefines program initFunction (.tagged
+payload)`: `OnceInitRefines.of_computes`, where every world relates the tagged scalar to its word
+(`ValueRelation.tagged`). -/
+theorem OnceInitRefines.of_computes_tagged {program : CheckedProgram}
+    {initFunction : Clight.Function} {payload : Nat}
+    (fits : payload < CertiLean.Runtime.smallNatBound CertiLean.RuntimeLimits.lean64)
+    (parameters : initFunction.parameters = [])
+    (computes :
+      CertiLean.Runtime.Header.Inline.Computes program (dispatcher program) initFunction []
+        (.long (taggedWord payload))) :
+    OnceInitRefines program initFunction (.tagged payload) :=
+  .of_computes parameters computes fun _ => ⟨.tagged payload fits, trivial⟩
+
 end CertiLean.EndToEnd
+
+namespace CertiLean.CompCert.V318.Concrete.Runtime
+
+open Lean.Compiler.LCNF
+open CertiLean
+open CertiLean.EmitC
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete
+open CertiLean.CompCert.V318.Concrete.Laws
+
+/-- The facts of `profile` that state nothing of its runtime header, at the header `header`: the
+literal, boxing, byte-order, runtime-layer, projection-identifier, program, composite,
+extern-call, decrement, partial-application, `Array`-table, `Nat`-call, row-result and
+exact-call facts of `profile`, and no header certificate (`boxHeader`, `literalHeader`,
+`scalarBoxHeader`, `setterHeader`, `unreachableHeader`, `setTagHeader`, `decrementHeader`), no
+scalar setters, no reference counts, no closures, no release facts and no exclusivity chain.
+This holds for every program, runtime, projection identifiers, pair of headers and primitives. -/
+def BodyProfile.headerFree {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {runtimeHeader : Program.HeaderBoundary}
+    {primitives : Runtime.Primitives}
+    (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
+    (header : Program.HeaderBoundary) :
+    BodyProfile program runtime projectionIds header primitives where
+  literal := profile.literal
+  boxing := profile.boxing
+  littleEndian := profile.littleEndian
+  scalarBoxingLayer := profile.scalarBoxingLayer
+  constructorLayer := profile.constructorLayer
+  projectionHeader := profile.projectionHeader
+  emittedProgram := profile.emittedProgram
+  composites := profile.composites
+  externCalls := profile.externCalls
+  decrement := profile.decrement
+  setterLayer := profile.setterLayer
+  partialApplications := profile.partialApplications
+  arrayCallees := profile.arrayCallees
+  natCalls := profile.natCalls
+  rowResults := profile.rowResults
+  exactCalls := profile.exactCalls
+
+/-- The facts of `profile` that state nothing of a header (`BodyProfile.headerFree`), at the header
+of the input `input` evaluated with the inline-closure header (`inline`), with the header
+certificates of that header that `BodyProfile.headerContractAt` gives as well: those of
+`lean_box`, `lean_unsigned_to_nat`, the object setters and constructor allocation, the scalar
+boxes and `lean_internal_panic_unreachable`. This holds for every program, runtime, projection
+identifiers, header and primitives of `profile`. -/
+noncomputable def BodyProfile.inlineHeader {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {runtimeHeader : Program.HeaderBoundary}
+    {primitives : Runtime.Primitives}
+    (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
+    (input : EndToEnd.Closing.Input) (inline : input.inlineClosure = true) :
+    BodyProfile program runtime projectionIds input.header primitives :=
+  { profile.headerFree input.header with
+    boxHeader :=
+      some ⟨GeneratedMain.InlineRuntimeHeaderClight.boxCertificate_of_build _ _ _
+        (input.inlineHeader_build_eq inline)⟩
+    literalHeader :=
+      some ⟨GeneratedMain.InlineRuntimeHeaderClight.literalCertificate_of_build _ _ _
+        (input.inlineHeader_build_eq inline)⟩
+    setterHeader :=
+      some ⟨by
+        obtain ⟨ids, initialization⟩ :=
+          GeneratedMain.InlineRuntimeHeaderClight.initializationBoundaryCertificate_of_build _ _ _
+            (input.inlineHeader_build_eq inline)
+        exact ⟨{ ids, initialization }⟩⟩
+    scalarBoxHeader :=
+      some ⟨fun type =>
+        GeneratedMain.InlineRuntimeHeaderClight.scalarBoxCertificate_of_build _ _ _ type
+          (input.inlineHeader_build_eq inline)⟩
+    unreachableHeader :=
+      some ⟨GeneratedMain.InlineRuntimeHeaderClight.externalBoundaryCertificate_of_build _ _ _
+        (UnreachableHeaderClight.spec _)
+        (GeneratedMain.InlineRuntimeHeaderClight.mem_externalSpecs
+          (UnreachableHeaderClight.spec_mem_externalSpecs _) (by decide))
+        (input.inlineHeader_build_eq inline)⟩ }
+
+end CertiLean.CompCert.V318.Concrete.Runtime
 
 namespace CertiLean.Tactic.Certify
 
@@ -101,17 +201,22 @@ def Once.reducedApplications? (evaluation : Evaluation) (e : Expr) :
   | none => return .ok result
 
 /-- The Lean meaning of the closed term `c`: the term of its mono code (`getMonoDecl?`,
-`Code.toExpr`) with its `let`s substituted (`Once.substituteLets`) and its calls of auxiliaries
-of reduced arity replaced (`Once.reducedApplications?` over `evaluation`), when `c` has no
-parameter and no universe parameter and the term has no free variable and checks
-(`Meta.check`); or why there is none, such as for a code that branches or binds a local
-function. -/
-def Once.closedMeaning? (evaluation : Evaluation) (c : Name) : MetaM (Except String Expr) := do
+`Code.toExpr`) with its `let`s substituted (`Once.substituteLets`), each constant of `known`
+replaced by its meaning there (the closed terms that `c` reads, whose constants exist in the
+compiler's environment only), and its calls of auxiliaries of reduced arity replaced
+(`Once.reducedApplications?` over `evaluation`), when `c` has no parameter and no universe
+parameter and the term has no free variable and checks (`Meta.check`); or why there is none, such
+as for a code that branches or binds a local function. -/
+def Once.closedMeaning? (evaluation : Evaluation) (c : Name) (known : List (Name × Expr) := []) :
+    MetaM (Except String Expr) := do
   let some decl ← getMonoDecl? c | return .error s!"{c} has no mono declaration"
   unless decl.params.isEmpty && decl.levelParams.isEmpty do
     return .error s!"{c} has parameters"
   let .code code := decl.value | return .error s!"{c} has no code"
-  let meaning ← match ← Once.reducedApplications? evaluation (Once.substituteLets code.toExpr) with
+  let substituted := (Once.substituteLets code.toExpr).replace fun e => match e with
+    | .const name _ => known.lookup name
+    | _ => none
+  let meaning ← match ← Once.reducedApplications? evaluation substituted with
     | .ok meaning => pure meaning
     | .error reason => return .error reason
   if meaning.hasLooseBVars || meaning.hasFVar || meaning.hasMVar then
@@ -121,6 +226,19 @@ def Once.closedMeaning? (evaluation : Evaluation) (c : Name) : MetaM (Except Str
     return .ok meaning
   catch e => return .error s!"the term of {c} does not check: {← e.toMessageData.toString}"
 
+/-- The payload `n` of the meaning `lean` of a closed term when it is the `Int` literal `n` or
+`Int.ofNat m` where `m` reduces (`whnf`) to the literal `n`, with `n < 2 ^ 31`: the `Int` whose
+object is the tagged scalar `lean_box(n)` on a 64-bit target; `none` otherwise. -/
+def Once.taggedIntLiteral? (lean : Expr) : MetaM (Option Nat) := do
+  let n? ← if lean.isAppOfArity ``OfNat.ofNat 3 && lean.appFn!.appFn!.appArg!.isConstOf ``Int then
+      pure lean.appFn!.appArg!.rawNatLit?
+    else if lean.isAppOfArity ``Int.ofNat 1 then
+      match ← whnf lean.appArg! with
+      | .lit (.natVal n) => pure (some n)
+      | _ => pure none
+    else pure none
+  return n?.filter (· < 2 ^ 31)
+
 /-- For the closed term `c` with the Lean meaning `lean` (`Once.closedMeaning?`), whose C
 definition, the initializer of its once cell, is the definition `index` of `evaluation` (the
 evaluation `evaluationE` of the recording `recordE` under the configuration `configName`, with the
@@ -129,11 +247,16 @@ facts `validE` and the checks `checksE`), under the names `scope.certified.*`: t
 `scope.certified.function` of the initializer, then the theorems of the call route at the root
 signature of `lean` (`callsTotalOf`), the names of which it returns: `scope.certified.computes`,
 that the initializer computes the Clight value of the scalar of `lean` from no argument, the
-theorems of its callees and `scope.certified.total`. Rejects (`fail`) when `lean` has no scalar
-signature or the call route does not take the initializer. -/
+theorems of its callees and `scope.certified.total`. When `lean` is a small non-negative `Int`
+`n` (`Once.taggedIntLiteral?`), the meaning is its tagged word `taggedWord n` instead, a `UInt64`:
+`computes` then says that the initializer returns the tagged scalar object `lean_box(n)`. Rejects
+(`fail`) when `lean` has no scalar signature or the call route does not take the initializer. -/
 def Once.initializerComputes (spent : IO.Ref (Nat × Array StepCost)) (c scope configName : Name)
     (evaluation : Evaluation) (index : Nat) (recordE evaluationE validE checksE lean : Expr)
     (fail : {α : Type} → String → DecisionM α) : DecisionM (Array Name) := do
+  let lean ← match ← Once.taggedIntLiteral? lean with
+    | some n => pure (mkApp (mkConst ``CompCert.V318.Concrete.Runtime.taggedWord) (mkNatLit n))
+    | none => pure lean
   let signature ← match ← parameterSignatureOf? lean (← inferType lean) [] with
     | .ok signature => pure signature
     | .error reason => fail s!"the closed term {c}: {reason}"
@@ -162,8 +285,10 @@ def Once.initializerComputes (spent : IO.Ref (Nat × Array StepCost)) (c scope c
 `computes` of `Once.initializerComputes`, that the initializer `function` of a closed term
 computes the Clight value `scalarValue s` of the scalar `s` of its meaning from no argument:
 `OnceInitRefines.of_computes_scalar` at the dispatcher of `program`, the program of the reader of
-the once cell (that of the initializer up to unfolding), with the stored value `.scalar s`. The
-proof is checked (`Meta.check`). -/
+the once cell (that of the initializer up to unfolding), with the stored value `.scalar s`; or
+the tagged word of `lean_box(p)` (`Calls.taggedNat?`) with `p` below the small-number bound of the
+64-bit runtime (by `decide`): `OnceInitRefines.of_computes_tagged`, with the stored value
+`.tagged p`. The proof is checked (`Meta.check`). -/
 def Once.initRefinesProof (program function : Expr) (computes : Name) : MetaM (Expr × Expr) := do
   let dispatcherE := mkApp (mkConst ``EndToEnd.dispatcher) program
   let unitE := mkConst ``Unit.unit
@@ -178,12 +303,22 @@ def Once.initRefinesProof (program function : Expr) (computes : Name) : MetaM (E
       applied := mkApp applied unitE
       statement := body.instantiate1 unitE
   let returned := statement.getAppArgs.back?.getD unitE
+  let parameters ← mkEqRefl
+    (mkApp (mkConst ``CertiLean.CompCert.V318.Clight.Function.parameters) function)
+  -- The tagged scalar object `lean_box(p)` of a payload below the bound of a small `Nat`.
+  if statement.isAppOf ``CertiLean.Runtime.Header.Inline.Computes then
+    if let some payload := Calls.taggedNat? returned then
+      let fits ← mkDecideProof (← mkAppM ``LT.lt #[payload,
+        mkApp (mkConst ``CertiLean.Runtime.smallNatBound)
+          (mkConst ``CertiLean.RuntimeLimits.lean64)])
+      let proof := mkAppN (mkConst ``OnceInitRefines.of_computes_tagged)
+        #[program, function, payload, fits, parameters, applied]
+      check proof
+      return (mkApp (mkConst ``CertiLean.Runtime.Value.tagged) payload, proof)
   unless statement.isAppOf ``CertiLean.Runtime.Header.Inline.Computes &&
       returned.isAppOfArity ``scalarValue 1 do
     throwError "{computes} does not compute the Clight value of a scalar:{indentExpr statement}"
   let scalar := returned.appArg!
-  let parameters ← mkEqRefl
-    (mkApp (mkConst ``CertiLean.CompCert.V318.Clight.Function.parameters) function)
   let proof := mkAppN (mkConst ``OnceInitRefines.of_computes_scalar)
     #[program, function, scalar, parameters, applied]
   check proof
@@ -297,5 +432,32 @@ def Once.addInitialClosedClaim (spent : IO.Ref (Nat × Array StepCost)) (configN
     setEnv env
     trace[CertiLean.kernel] "no {ns ++ `refines_initial_closed}: {e.toMessageData}"
     return {}
+
+/-- Whether the input `inputE` is evaluated with the inline-closure header
+(`Closing.Input.inlineClosure`, which Lean's reduction decides). -/
+def Once.inputInline (inputE : Expr) : MetaM Bool := do
+  return (← whnfD (mkApp (mkConst ``Closing.Input.inlineClosure) inputE)).isConstOf ``Bool.true
+
+/-- The profile `profileE` of a body of the once route, stated at the header of
+`Config.lp64Facts` (or at that of a filtered input, `Module.profileAtInput`), at the header of the
+program certificate of the input `inputE`: at an input evaluated with the inline-closure header
+(`Once.inputInline`), the facts of `profileE` that state nothing of a header with the header
+certificates of the inline-closure header (`BodyProfile.inlineHeader`) at
+`Closing.Input.header inputE`; `profileE` itself otherwise. -/
+def Once.profileInline (inputE profileE : Expr) : MetaM Expr := do
+  unless ← Once.inputInline inputE do return profileE
+  let inline ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true))
+    (← mkEq (mkApp (mkConst ``Closing.Input.inlineClosure) inputE) (mkConst ``Bool.true))
+  mkAppM ``CompCert.V318.Concrete.Runtime.BodyProfile.inlineHeader #[profileE, inputE, inline]
+
+/-- The sentence that the docstring of a theorem of a body of the once route ends with at an
+input evaluated with the inline-closure header (`inline`, `Once.profileInline`); the empty string
+otherwise. -/
+def Once.inlineDoc (inline : Bool) : String :=
+  if inline then
+    " The input is evaluated with the inline-closure header, so the profile actually selected is \
+      `BodyProfile.inlineHeader` around it at `Closing.Input.header`, its facts that state \
+      nothing of a header with the header certificates of that header (`Once.profileInline`)."
+  else ""
 
 end CertiLean.Tactic.Certify

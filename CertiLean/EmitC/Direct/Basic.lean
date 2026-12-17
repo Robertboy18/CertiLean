@@ -16,7 +16,7 @@ import Lean.Compiler.LCNF.SimpleGroundExpr
 The first part of `Direct`, the function-body part of Lean 4.35's `LCNF.EmitC` written as
 exhaustive pure functions over the real `Code .impure` syntax (`CertiLean.EmitC.Direct`): the
 Surface-C types, the resolution context `Direct.Context` with its `FunctionInfo` records, the
-emitter errors and `EmitResult`, binder names and their separation from reserved names, impure
+emitter errors `Error`, binder names and their separation from reserved names, impure
 types (`ofImpureType`), box, unbox and scalar-field helper names, runtime calls with their
 prototypes, literals and locals (`Context.local`, `Context.objectLocal`), arguments, scalar
 offsets, constructor allocation, function references (`requireFunction`), argument filtering and
@@ -130,9 +130,6 @@ inductive Error where
       (suffix : Surface.IntegerSuffix)
   deriving Repr
 
-/-- The result of an emitter step: a value of type `α`, or an `Error`. -/
-abbrev EmitResult (α : Type) := Except Error α
-
 /--
 The C name of an LCNF binder, `name.mangle (pre := "v_")`, computed by the
 kernel-evaluable transcription `Mangle.name` (equal to `Name.mangle` by `Mangle.name_eq`).
@@ -194,7 +191,7 @@ def ofImpureType? : Lean.Expr → Option SType := fun type =>
   | _ => none
 
 /-- The Surface-C type of an impure LCNF type, `ofImpureType?` with an `unsupportedType` error for the other types. -/
-def ofImpureType (type : Lean.Expr) : EmitResult SType :=
+def ofImpureType (type : Lean.Expr) : Except Error SType :=
   match ofImpureType? type with
   | some result => .ok result
   | none => .error (.unsupportedType type)
@@ -612,14 +609,14 @@ def closureApplicationManyParameterTypes : List SType :=
 /-- The integer literal `value` with suffix `suffix`, typed by the integer model of the target; fails with
 `integerLiteralOutOfRange` if no type of the target fits. -/
 def integerLiteral (context : Context) (value : Nat)
-    (suffix : Surface.IntegerSuffix) : EmitResult SExpr := do
+    (suffix : Surface.IntegerSuffix) : Except Error SExpr := do
   let some type :=
       Surface.integerLiteralType context.target.integers value suffix
     | throw (.integerLiteralOutOfRange value suffix)
   return .integer value suffix type
 
 /-- The unsuffixed integer literal `value` (`integerLiteral` with suffix `none`). -/
-def natLiteral (context : Context) (value : Nat) : EmitResult SExpr :=
+def natLiteral (context : Context) (value : Nat) : Except Error SExpr :=
   integerLiteral context value .none
 
 /-- A successfully emitted natural literal has the exact integer-expression shape. -/
@@ -642,12 +639,12 @@ theorem natLiteral_shape
       exact ⟨type, rfl⟩
 
 /-- The boxed zero `lean_box(0)`. -/
-def zeroObject (context : Context) : EmitResult SExpr := do
+def zeroObject (context : Context) : Except Error SExpr := do
   return boxCall (← natLiteral context 0)
 
 /-- The Surface-C local of an LCNF variable: its C name and the translation of its impure type from the context;
 fails with `missingLocal` if either is unknown. -/
-def Context.local (context : Context) (fvarId : FVarId) : EmitResult SExpr := do
+def Context.local (context : Context) (fvarId : FVarId) : Except Error SExpr := do
   let some name := context.localName fvarId
     | throw (.missingLocal fvarId)
   let some leanType := context.localType fvarId
@@ -681,7 +678,7 @@ The checked reconstruction makes it explicit without changing the rendered C
 for inputs that satisfy it.
 -/
 def Context.objectLocal
-    (context : Context) (fvarId : FVarId) : EmitResult SExpr := do
+    (context : Context) (fvarId : FVarId) : Except Error SExpr := do
   let some leanType := context.localType fvarId
     | throw (.missingLocal fvarId)
   let value ← context.local fvarId
@@ -810,19 +807,19 @@ theorem Context.local_type_of_isObjectType
 
 /-- The Surface-C expression of an impure argument: `lean_box(0)` for an erased argument, else the local of the
 variable. -/
-def emitArg (context : Context) : Arg .impure → EmitResult SExpr
+def emitArg (context : Context) : Arg .impure → Except Error SExpr
   | .erased => zeroObject context
   | .fvar fvarId => context.local fvarId
 
 /-- The Surface-C expressions of an array of impure arguments, in order (`emitArg`). -/
 def emitArgs (context : Context)
-    (arguments : Array (Arg .impure)) : EmitResult (List SExpr) :=
+    (arguments : Array (Arg .impure)) : Except Error (List SExpr) :=
   arguments.toList.mapM (emitArg context)
 
 /-- The byte size of the scalar area of a constructor with `usize` word fields and `scalarBytes` further bytes:
 `scalarBytes` if `usize = 0`, else `sizeof(size_t)*usize`, plus `scalarBytes` when it is nonzero. -/
 def scalarSizeExpression (context : Context)
-    (usize scalarBytes : Nat) : EmitResult SExpr := do
+    (usize scalarBytes : Nat) : Except Error SExpr := do
   if usize = 0 then
     natLiteral context scalarBytes
   else
@@ -840,7 +837,7 @@ def scalarSizeExpression (context : Context)
 /-- The byte offset of a scalar constructor field after `wordIndex` words: `offset` if `wordIndex = 0`, else
 `sizeof(void*)*wordIndex`, plus `offset` when it is positive. -/
 def offsetExpression (context : Context)
-    (wordIndex offset : Nat) : EmitResult SExpr := do
+    (wordIndex offset : Nat) : Except Error SExpr := do
   if wordIndex > 0 then
     let words :=
       Surface.Expr.binaryCompact .multiply
@@ -857,7 +854,7 @@ def offsetExpression (context : Context)
 
 /-- The call `lean_alloc_ctor(cidx, size, scalar size)` that allocates the constructor described by `info`. -/
 def ctorAllocation (context : Context)
-    (info : CtorInfo) : EmitResult SExpr := do
+    (info : CtorInfo) : Except Error SExpr := do
   return runtimeCallWithPrototype
     "lean_alloc_ctor" .leanObjectPointer allocCtorParameterTypes
     [← natLiteral context info.cidx,
@@ -867,20 +864,20 @@ def ctorAllocation (context : Context)
 /-- The `lean_ctor_set(target, i, argument)` statements that store each argument at its index `i` in the constructor
 object `target`. -/
 def ctorSetStatements (context : Context) (target : SExpr)
-    (arguments : List SExpr) : EmitResult (List SStatement) :=
+    (arguments : List SExpr) : Except Error (List SStatement) :=
   arguments.zipIdx.mapM fun (argument, index) => do
     return .expression
       (runtimeCallWithPrototype "lean_ctor_set" .void objectSetParameterTypes
         [target, ← natLiteral context index, argument])
 
 /-- The Surface-C result type of the declaration `info`. -/
-def FunctionInfo.resultType (info : FunctionInfo) : EmitResult SType :=
+def FunctionInfo.resultType (info : FunctionInfo) : Except Error SType :=
   ofImpureType info.signature.type
 
 /-- The Surface-C parameter types of the declaration `info`, dropping the parameters of void type, recognized by the
 UTF-8 bytes of its name (`Utf8.Expr.bytesIsVoid`). -/
 def FunctionInfo.argumentTypes (info : FunctionInfo) :
-    EmitResult (List SType) :=
+    Except Error (List SType) :=
   info.signature.params.toList.filterMapM fun parameter => do
     if Utf8.Expr.bytesIsVoid parameter.type then
       return none
@@ -888,7 +885,7 @@ def FunctionInfo.argumentTypes (info : FunctionInfo) :
       return some (← ofImpureType parameter.type)
 
 /-- The C global function of the declaration `info`, with its result and parameter types. -/
-def functionGlobal (info : FunctionInfo) : EmitResult SExpr := do
+def functionGlobal (info : FunctionInfo) : Except Error SExpr := do
   return .global info.cName
     (.function (← info.resultType) (← info.argumentTypes))
 
@@ -901,7 +898,7 @@ variable, read by value; that of any other ordinary declaration is the
 function (`functionGlobal`).
 -/
 def leanFunctionReference (info : FunctionInfo)
-    (resultType : Lean.Expr) : EmitResult SExpr := do
+    (resultType : Lean.Expr) : Except Error SExpr := do
   let surfaceResult ← ofImpureType resultType
   match info.referenceMode with
   | .ordinary =>
@@ -938,7 +935,7 @@ attribute [local instance high] Utf8.Name.bytesDecEq
 /-- The `FunctionInfo` of the declaration `name` in the context; fails if it is missing or records a signature of
 another name. The two names are compared by the UTF-8 bytes of their components (`Utf8.Name.bytesDecEq`). -/
 def requireFunction (context : Context) (name : Name) :
-    EmitResult FunctionInfo := do
+    Except Error FunctionInfo := do
   let some info := context.functionInfo name
     | throw (.missingFunction name)
   if info.signature.name = name then
@@ -954,7 +951,7 @@ def filterArguments
     (drop : Param .impure → Bool)
     (parameters : List (Param .impure))
     (arguments : List SExpr) :
-    EmitResult (List SExpr) := do
+    Except Error (List SExpr) := do
   if parameters.length != arguments.length then
     throw (.jumpArity parameters.length arguments.length)
   return (parameters.zip arguments).filterMap fun (parameter, argument) =>
@@ -962,7 +959,7 @@ def filterArguments
 
 /-- The assignment of `value` to the local of the let binder of `decl`, typed by the translation of its impure type. -/
 def assignment (decl : LetDecl .impure) (value : SExpr) :
-    EmitResult SStatement := do
+    Except Error SStatement := do
   let resultType ← ofImpureType decl.type
   return .assign (.local (binderName decl.binderName) resultType) value
 

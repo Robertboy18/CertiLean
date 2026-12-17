@@ -23,8 +23,13 @@ memory of a program every once cell is cold: both words of each cell load 0
   check `OnceStatics.cellsDefinedCheck` on the lowered definitions, at a chunk of each cell at
   least as wide as the slot chunk of its stored value, is cold or warm with every source cell
   empty, in every world;
-* `OnceInitialRefines program statics function declaration code`: the claim from the initial memory
-  of `program`, the analog of `GroundInitialRefines` (EndToEnd/Closing/Ground.lean) for once cells;
+* `OnceInitialWith program table claim`: the claim `claim` at the initial memory of `program`,
+  where the table `table` is cold or warm with every source cell empty, at valid reserved blocks
+  that hold every global symbol; `OnceInitialWith.of_cellsDefinedCheck` gives it for every certify
+  input and every claim that holds, when the table passes the check;
+* `OnceInitialRefines program statics function declaration code`: `OnceInitialWith` at the claim
+  `OnceColdCallRefines`, the analog of `GroundInitialRefines` (EndToEnd/Closing/Ground.lean) for
+  once cells;
 * `OnceColdCallRefines.initial`: `OnceColdCallRefines` and the check give `OnceInitialRefines`, for
   every certify input.
 * `OnceColdCallRefines.initial_of_reads`: the same at the scalar once reads at the head of a body
@@ -115,22 +120,55 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 
 /--
-The cold claim of a body that reads the once cells `statics`, at the initial memory of the
-program: `program` has an initial memory `memory` with a world `allocation` at its frontier and a
-reserved set of valid blocks such that some source state is in `AllocationStateRelation` with the
-world and `memory` and the table is cold or warm there with every source cell empty, and the
-Clight function `function` refines the body `code` of `declaration` over the table from every
-caller world in which the table is cold or warm (`OnceColdCallRefines`).
+A claim `claim` at the initial memory of the program with the once cells `table`: `program` has an
+initial memory `memory` with a world `allocation` at its frontier and a reserved set of valid
+blocks that holds the block of every global symbol, such that some source state is in
+`AllocationStateRelation` with the world and `memory`, the table is cold or warm there with every
+source cell empty, and `claim` holds.
 -/
-def OnceInitialRefines (program : CheckedProgram) (statics : OnceStatics)
-    (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure) : Prop :=
+def OnceInitialWith (program : CheckedProgram) (table : OnceStatics) (claim : Prop) : Prop :=
   ∃ memory, Global.initialMemory program.input = some memory ∧
     ∃ (reserved : Block → Prop) (allocation : BlockAllocation),
       (∀ block, reserved block → memory.validBlock block) ∧
+        (∀ identifier block,
+          (Global.ofProgram program.input).findSymbol identifier = some block → reserved block) ∧
         allocation.targetNext = memory.nextBlock ∧
         (∃ state, AllocationStateRelation dispatcherIds reserved allocation state memory) ∧
-        statics.ColdOrWarm program.input (fun _ => none) reserved allocation memory ∧
-        OnceColdCallRefines program statics function declaration code
+        table.ColdOrWarm program.input (fun _ => none) reserved allocation memory ∧
+        claim
+
+/--
+The cold claim of a body that reads the once cells `statics`, at the initial memory of the
+program (`OnceInitialWith`): the Clight function `function` refines the body `code` of
+`declaration` over the table from every caller world in which the table is cold or warm
+(`OnceColdCallRefines`).
+-/
+def OnceInitialRefines (program : CheckedProgram) (statics : OnceStatics)
+    (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure) : Prop :=
+  OnceInitialWith program statics (OnceColdCallRefines program statics function declaration code)
+
+/-- **A claim at the initial memory.** For a certify input, every claim `claim` that holds, over
+a table of once cells that passes `OnceStatics.cellsDefinedCheck` on the lowered definitions at
+the chunks `chunk`, each at least as wide as the slot chunk of the stored value of its cell
+(`fits`), holds at the initial memory of the program (`OnceInitialWith`), with the blocks of all
+global symbols as the reserved set and the world `BlockAllocation.entry`
+(`Closing.Input.onceInitialWorld`). -/
+theorem OnceInitialWith.of_cellsDefinedCheck {input : Closing.Input} {table : OnceStatics}
+    {chunk : Lean.Name → Clight.MemoryChunk} {claim : Prop}
+    (fits : ∀ entry ∈ table.cells,
+      Memory.chunkSize (OnceStatics.slotChunk (table.value entry.1)) ≤
+        Memory.chunkSize (chunk entry.1))
+    (checked :
+      OnceStatics.cellsDefinedCheck input.evaluation.lowered.definitions table.cells chunk = true)
+    (holds : claim) :
+    OnceInitialWith input.program table claim := by
+  obtain ⟨memory, initialized⟩ := input.initialMemory_exists
+  obtain ⟨relation, cold⟩ := input.onceInitialWorld initialized
+  exact ⟨memory, initialized, _, BlockAllocation.entry memory.nextBlock,
+    fun _ ⟨_, symbol⟩ => Global.initialMemory_findSymbol_validBlock
+      input.programCertificate.definitionNamesNodup initialized symbol,
+    fun identifier _ found => ⟨identifier, found⟩, rfl, ⟨_, relation⟩, cold _ fits checked,
+    holds⟩
 
 /-- **The cold claim at the initial memory.** For a certify input, the cold claim of a body over a
 table of once cells that passes `OnceStatics.cellsDefinedCheck` on the lowered definitions at the
@@ -147,13 +185,8 @@ theorem OnceColdCallRefines.initial {input : Closing.Input} {statics : OnceStati
       OnceStatics.cellsDefinedCheck input.evaluation.lowered.definitions statics.cells chunk =
         true)
     (refines : OnceColdCallRefines input.program statics function declaration code) :
-    OnceInitialRefines input.program statics function declaration code := by
-  obtain ⟨memory, initialized⟩ := input.initialMemory_exists
-  obtain ⟨relation, cold⟩ := input.onceInitialWorld initialized
-  exact ⟨memory, initialized, _, BlockAllocation.entry memory.nextBlock,
-    fun _ ⟨_, symbol⟩ => Global.initialMemory_findSymbol_validBlock
-      input.programCertificate.definitionNamesNodup initialized symbol,
-    rfl, ⟨_, relation⟩, cold _ fits checked, refines⟩
+    OnceInitialRefines input.program statics function declaration code :=
+  OnceInitialWith.of_cellsDefinedCheck fits checked refines
 
 /-- **The cold claim of scalar once reads at the initial memory.** The cold claim of a body over
 the once cells of the scalar once reads `reads`, at a value map whose value at each read has the

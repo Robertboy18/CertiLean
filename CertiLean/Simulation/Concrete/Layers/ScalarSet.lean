@@ -139,13 +139,8 @@ inductive Call
 
 /-- Extend a runtime interface with the scalar setters. -/
 def extend (base : Runtime.Interface) (program : CheckedProgram) :
-    Runtime.Interface where
-  Trace := base.Trace
-  emptyTrace := base.emptyTrace
-  externalCall :=
-    fun external arguments memory trace result finalMemory =>
-      base.externalCall external arguments memory trace result finalMemory ∨
-        Call base program external arguments memory trace result finalMemory
+    Runtime.Interface :=
+  externalUnion base (Call base program)
 
 /--
 Every scalar-setter rule, read at the trace type of `runtime`, is an external

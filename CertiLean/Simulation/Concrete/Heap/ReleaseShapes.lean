@@ -125,7 +125,7 @@ theorem _root_.CertiLean.Runtime.Heap.restrict_erase (heap : Heap) (address : Ad
 /-- `shape.ownCell`: the shape reads at most the value's own cell (`.live` and `.constructor`). -/
 def ObjectShape.ownCell : ObjectShape → Bool
   | .live | .constructor _ => true
-  | .tree _ _ | .fields _ | .treeAt _ _ => false
+  | .tree _ _ | .fields _ | .treeAt _ _ | .typed _ _ => false
 
 /-- A value of every shape at an address has an object there: every shape of a cell reads it. -/
 theorem ObjectShape.Holds.heap_isSome {heap : Heap} {shape : ObjectShape} {address : Address}
@@ -137,6 +137,9 @@ theorem ObjectShape.Holds.heap_isSome {heap : Heap} {shape : ObjectShape} {addre
       | heap _ _ lookup => simp [lookup]
   | treeAt _ _ _ tree =>
       cases tree with
+      | heap _ _ _ lookup => simp [lookup]
+  | typed _ _ _ typed =>
+      cases typed with
       | heap _ _ _ lookup => simp [lookup]
 
 /-- A value of an own-cell shape keeps it in the heap restricted to every heap that has an object
@@ -153,7 +156,7 @@ theorem ObjectShape.Holds.restrictOwnCell {heap later : Heap} {shape : ObjectSha
   | constructorHeap layouts address object lookup layout member matched =>
       exact .constructorHeap layouts address object
         (by simp [Heap.restrict, live address rfl, lookup]) layout member matched
-  | tree | fieldsTagged | fieldsHeap | treeAt => simp [ObjectShape.ownCell] at own
+  | tree | fieldsTagged | fieldsHeap | treeAt | typed => simp [ObjectShape.ownCell] at own
 
 /-- A tree value keeps its shape in the heap restricted to every heap `later` with an object at the
 value's cell that keeps the cells of the object fields of the objects it keeps. -/
@@ -201,10 +204,34 @@ theorem TreeAtHolds.restrict {heap later : Heap} {entries : List (ConstructorLay
               (ObjectShape.Holds.treeAt entries none _
                 (fields payload position fieldAt)).heap_isSome
 
+/-- A value of `TypedHolds` keeps it in the heap restricted to every heap `later` with an object
+at the value's cell that keeps the cells of the object fields of the objects it keeps. -/
+theorem TypedHolds.restrict {heap later : Heap}
+    {table : List (List (ConstructorLayout × List (Nat × Nat)))} {type : Nat} {value : Value}
+    (holds : TypedHolds heap table type value)
+    (live : ∀ address, value = .heap address → (later address).isSome)
+    (fieldsKept : ∀ ⦃parent object⦄, heap parent = some object → (later parent).isSome →
+      ∀ ⦃objectFields usizeFields scalarBytes⦄,
+        object.payload = .constructor objectFields usizeFields scalarBytes →
+        ∀ ⦃child⦄, Value.heap child ∈ objectFields → (heap child).isSome →
+          (later child).isSome) :
+    TypedHolds (heap.restrict later) table type value := by
+  induction holds with
+  | tagged type payload fits => exact .tagged type payload fits
+  | heap type address object found layout children member matched fields next =>
+      have cell := live address rfl
+      exact .heap type address object (by simp [Heap.restrict, cell, found]) layout children
+        member matched fun _ _ _ payload _ child field position fieldAt =>
+          next payload position fieldAt fun address same => by
+            subst same
+            exact fieldsKept found cell payload (List.mem_of_getElem? fieldAt)
+              (ObjectShape.Holds.typed table child _
+                (fields payload position fieldAt)).heap_isSome
+
 /-- **Every shape in a restricted heap.** A value of every shape keeps it in the heap restricted to
 every heap `later` with an object at the value's cell that keeps, beside each object of `heap` at a
 cell it has, the cells of that object's fields that `heap` has: a shape reads the value's cell
-and, for `.fields`, `.tree` and `.treeAt`, cells reached from it through object fields. -/
+and, for `.fields`, `.tree`, `.treeAt` and `.typed`, cells reached from it through object fields. -/
 theorem ObjectShape.Holds.restrict {heap later : Heap} {shape : ObjectShape} {value : Value}
     (holds : shape.Holds heap value)
     (live : ∀ address, value = .heap address → (later address).isSome)
@@ -220,6 +247,7 @@ theorem ObjectShape.Holds.restrict {heap later : Heap} {shape : ObjectShape} {va
     | tree layouts recursive _ tree =>
         exact .tree layouts recursive _ (tree.restrict live fieldsKept)
     | treeAt entries tag _ tree => exact .treeAt entries tag _ (tree.restrict live fieldsKept)
+    | typed table type _ typed => exact .typed table type _ (typed.restrict live fieldsKept)
     | fieldsTagged positions payload fits => exact .fieldsTagged positions payload fits
     | fieldsHeap positions address object found fieldShapes =>
         have cell := live address rfl

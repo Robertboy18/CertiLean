@@ -58,7 +58,10 @@ it also states `f.certified.refines_cold`, the claim from a caller world whose o
 warm (`OnceColdCallRefines`, under the premise `OnceInitRefines` of the initializer), and
 `f.certified.refines_initial`, that claim from the initial memory of the program
 (`OnceInitialRefines`), where the kernel checks that the lowered file defines the slot as a
-1-byte global (`OnceStatics.cellsDefinedCheck`); at the object once read of `onceBinder` none.
+1-byte global (`OnceStatics.cellsDefinedCheck`). At the object once read of `onceBinder` it
+states `f.certified.refines_cold` alone, the claim `OnceCellsCallRefines` over the source model of
+the once cells with the initializer of the closed term, under the premise `ObjectInitRefines` of
+that initializer.
 It takes `onceTactic`, a `syntax` command of the category `tactic` with the arguments of
 `Lean.Parser.Tactic.simpArith` (Init.Meta), also under `maxRecDepth 256`: the kernel's check of
 `evaluation_eq` alone stops with deep recursion under that limit, and `certilean` runs the
@@ -332,8 +335,8 @@ example := (OnceRead.callsPairBig.certified.refines : ∀ value _typed,
 #check @OnceRead.paren.certified.refines
 
 -- The cold claim (`Once.refinesColdClaim`): `certilean` states `refines_cold` at the scalar
--- once read of `onceScalar` (`lean_uint8_once`), and keeps the warm claim alone at the object once
--- read of `onceBinder` (`lean_obj_once`), whose read from a cold cell has no claim.
+-- once read of `onceScalar` (`lean_uint8_once`), and at the object once read of `onceBinder`
+-- (`lean_obj_once`, `Once.refinesObjectColdClaim`) with the head `OnceCellsCallRefines`.
 #check @OnceRead.onceScalar.certified.refines_cold
 
 -- The claim from the initial memory (`Once.addInitialClaim`): at the 1-byte slot of `onceScalar`,
@@ -348,8 +351,13 @@ run_meta do
 
 open Lean in
 run_meta do
-  if (← getEnv).contains `OnceRead.onceBinder.certified.refines_cold then
-    throwError "certify stated a cold claim at the object once read of OnceRead.onceBinder"
+  let some info := (← getEnv).find? `OnceRead.onceBinder.certified.refines_cold
+    | throwError "certify stated no cold claim at the object once read of OnceRead.onceBinder"
+  unless info.type.getForallBody.getAppFn.constName? ==
+      some ``CertiLean.EndToEnd.OnceCellsCallRefines do
+    throwError "the cold claim of OnceRead.onceBinder is not an OnceCellsCallRefines claim"
+  if (← getEnv).contains `OnceRead.onceBinder.certified.refines_initial then
+    throwError "certify stated an initial claim at the object once read of OnceRead.onceBinder"
 
 open Lean
 open CertiLean CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

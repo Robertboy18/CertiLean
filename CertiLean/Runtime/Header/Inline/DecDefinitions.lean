@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Scalar
+import CertiLean.Runtime.Header.ObjectIdentifiers
 
 /-!
 # The internal `lean_dec` below `ToClight.Function`
@@ -295,16 +295,10 @@ namespace CertiLean.EmitC.ProjectionHeaderClight
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
-structure Identifiers where
-  objectComposite : Clight.Ident
+structure Identifiers extends ObjectHeaderIdentifiers where
   ctorComposite : Clight.Ident
-  referenceCountField : Clight.Ident
-  scalarSizeField : Clight.Ident
-  otherField : Clight.Ident
-  tagField : Clight.Ident
   headerField : Clight.Ident
   objectsField : Clight.Ident
-  objectParameter : Clight.Ident
   indexParameter : Clight.Ident
   offsetParameter : Clight.Ident
   callTemporary : Clight.Ident
@@ -318,15 +312,6 @@ structure Identifiers where
   uint64Get : Clight.Ident
   floatGet : Clight.Ident
   float32Get : Clight.Ident
-
-def objectType (ids : Identifiers) : Clight.CType :=
-  .struct ids.objectComposite Clight.noAttr
-
-def objectPointerType (ids : Identifiers) : Clight.CType :=
-  .pointer (objectType ids) Clight.noAttr
-
-def objectArgument (ids : Identifiers) : Clight.Expr :=
-  .tempVariable ids.objectParameter (objectPointerType ids)
 
 end CertiLean.EmitC.ProjectionHeaderClight
 
@@ -496,41 +481,29 @@ structure Identifiers where
   objectsLocal : Clight.Ident
   secondCallTemporary : Clight.Ident
 
-def objectPointerType (ids : Identifiers) : Clight.CType :=
-  ProjectionHeaderClight.objectPointerType ids.projection
-
-def objectArgument (ids : Identifiers) : Clight.Expr :=
-  ProjectionHeaderClight.objectArgument ids.projection
-
-def unaryFunctionType
-    (ids : Identifiers)
-    (result : Clight.CType) : Clight.CType :=
-  .function [objectPointerType ids] result
-    Clight.defaultCallingConvention
-
 def isScalarFunctionExpression
     (ids : Identifiers) : Clight.Expr :=
-  .variable ids.isScalar (unaryFunctionType ids uint8Type)
+  .variable ids.isScalar (ids.projection.unaryFunctionType uint8Type)
 
 def isScalarCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.projection.callTemporary)
-    (isScalarFunctionExpression ids) [objectArgument ids]
+    (isScalarFunctionExpression ids) [ids.projection.objectArgument]
 
 def scalarCondition (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.projection.callTemporary uint8Type
 
 def decRefFunctionExpression
     (ids : Identifiers) : Clight.Expr :=
-  .variable ids.decRef (unaryFunctionType ids .void)
+  .variable ids.decRef (ids.projection.unaryFunctionType .void)
 
 def decRefCall (ids : Identifiers) : Clight.Statement :=
-  .call none (decRefFunctionExpression ids) [objectArgument ids]
+  .call none (decRefFunctionExpression ids) [ids.projection.objectArgument]
 
 def decFunction (ids : Identifiers) : Clight.Function where
   returnType := .void
   callingConvention := Clight.defaultCallingConvention
   parameters := [
-    (ids.projection.objectParameter, objectPointerType ids)
+    (ids.projection.objectParameter, ids.projection.objectPointerType)
   ]
   variables := []
   temporaries := [

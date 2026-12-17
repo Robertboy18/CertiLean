@@ -78,7 +78,7 @@ structure Clight1NaturalAssignmentExecution
   assignment :
     Clight1.LiteralCallExecution.UnsignedCallAssignmentExecution
       header (Clight1FunctionEntry program runtime)
-      caller continuation locals temps initialMemory calleeMemory callMemory
+      caller locals temps initialMemory calleeMemory callMemory
       finalMemory result (ToClight.localExpr destination) value
   destinationLookup :
     locals destination.identifier =
@@ -168,7 +168,7 @@ theorem clight1NaturalAssignmentOutcome
     {value : Nat}
     (range : value < UInt32.size)
     (arguments :
-      Clight1.LiteralCallExecution.UnsignedArgumentExecution
+      LiteralCallExecution.UnsignedArgumentExecution
         (clightModel program runtime) LP64ClightContext.context
         locals temps initialMemory value)
     (target :
@@ -271,7 +271,7 @@ theorem clight1NaturalAssignmentOutcome
   let assignment :
       Clight1.LiteralCallExecution.UnsignedCallAssignmentExecution
         header (Clight1FunctionEntry program runtime)
-        caller continuation locals temps initialMemory calleeMemory callMemory
+        caller locals temps initialMemory calleeMemory callMemory
         finalMemory result (ToClight.localExpr destination) value := {
     target := target
     targetFunction_eq := targetFunction_eq
@@ -359,7 +359,7 @@ theorem clight1NaturalLetAssignmentOutcome
     {value : Nat}
     (range : value < UInt32.size)
     (arguments :
-      Clight1.LiteralCallExecution.UnsignedArgumentExecution
+      LiteralCallExecution.UnsignedArgumentExecution
         (clightModel program runtime) LP64ClightContext.context
         locals temps initialMemory value)
     (target :
@@ -480,6 +480,376 @@ structure Clight1NaturalLetExecution
       initialMemory fresh.identifier destination.generatedLocal.binding
       declaration.fvarId value
 
+/--
+**The assignment of a tagged word to the object local of a `let`.** From `initialMemory`, a
+call leaves the memory `callMemory`, which preserves every existing block (`callPreservation`),
+and the result temporary `fresh.identifier` holds `resultValue`. The generated local of
+`destination` is the variable at `block` (`destinationLookup`, `evaluateLeft`); `resultValue`, cast
+to the type of the local (`castResult`), is the tagged word of `value` (`convertedValue_eq`), and
+its store at `block` gives `finalMemory` (`assignResult`). The world `laterAllocation` extends
+`allocation` (`allocationExtension`) and relates the tagged `value` to its word (`valueRelated`).
+The small-natural and boxed-scalar `let` executions give one each
+(`Clight1NaturalLetExecution.toTagged`, `Clight1BoxedScalarLetExecution.toTagged`).
+-/
+structure TaggedLocalAssignment
+    (program : CheckedProgram)
+    (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers)
+    (locals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime))
+    (temps :
+      ClightSemantics.TempEnvironment (clightModel program runtime))
+    (allocation : BlockAllocation)
+    (source : Runtime.State)
+    (initialMemory : Memory.State)
+    {directContext : Direct.Context}
+    {loweringState : ToClight.State}
+    {declaration : LetDecl .impure}
+    (destination :
+      LetLocal directContext LP64ClightContext.context
+        loweringState declaration)
+    (fresh :
+      ToClight.FreshTemporaryCertificate LP64ClightContext.context
+        loweringState
+        (RuntimeHeaderClight.objectPointerType
+          LP64ClightContext.context))
+    (value : Nat) : Type where
+  /-- The destination has an object type. -/
+  objectType :
+    Direct.isObjectType declaration.type = true
+  /-- The initial relation. -/
+  initialRelation :
+    GeneratedFunctionStateRelation projectionIds program.composites
+      locals allocation source initialMemory
+  /-- The memory after the call. -/
+  callMemory : Memory.State
+  /-- The memory after the store. -/
+  finalMemory : Memory.State
+  /-- The world after the call. -/
+  laterAllocation : BlockAllocation
+  /-- The value of the result temporary. -/
+  resultValue : (clightModel program runtime).Value
+  /-- The result value cast to the type of the local. -/
+  convertedValue : (clightModel program runtime).Value
+  /-- The block of the local. -/
+  block : (clightModel program runtime).Block
+  /-- The offset of the local. -/
+  offset : (clightModel program runtime).Offset
+  /-- The bitfield of the local. -/
+  bitfield : (clightModel program runtime).Bitfield
+  /-- The evaluation of the local as an lvalue after the call. -/
+  evaluateLeft :
+    ClightSemantics.EvalLValue (clightModel program runtime) locals
+      (temps.set fresh.identifier resultValue) callMemory
+      (ToClight.localExpr destination.generatedLocal.binding) block offset bitfield
+  /-- The cast of the result value to the type of the local. -/
+  castResult :
+    (clightModel program runtime).cast resultValue
+        (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)
+        (ToClight.localExpr destination.generatedLocal.binding).typeOf callMemory =
+      some convertedValue
+  /-- The store of the cast value. -/
+  assignResult :
+    (clightModel program runtime).assign
+      (ToClight.localExpr destination.generatedLocal.binding).typeOf callMemory block offset
+      bitfield convertedValue finalMemory
+  /-- The cast value is the tagged word of `value`. -/
+  convertedValue_eq :
+    convertedValue = .long (taggedWord value)
+  /-- The local is the variable at `block`. -/
+  destinationLookup :
+    locals destination.generatedLocal.binding.identifier =
+      some (block, destination.generatedLocal.binding.type)
+  /-- The call preserves every existing block. -/
+  callPreservation :
+    initialMemory.PreservesExistingBlocks callMemory
+  /-- The later world extends the initial one. -/
+  allocationExtension :
+    allocation.Extends laterAllocation
+  /-- The tagged `value` is related to its word. -/
+  valueRelated :
+    laterAllocation.ValueRelation (.tagged value) (.long (taggedWord value))
+
+namespace TaggedLocalAssignment
+
+/--
+After the assignment, the newly bound tagged `value` is readable through the generated Clight
+local of `destination`.
+-/
+noncomputable def capturedRead
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {locals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {temps :
+      ClightSemantics.TempEnvironment (clightModel program runtime)}
+    {allocation : BlockAllocation}
+    {source : Runtime.State}
+    {initialMemory : Memory.State}
+    {directContext : Direct.Context}
+    {loweringState : ToClight.State}
+    {declaration : LetDecl .impure}
+    {destination :
+      LetLocal directContext LP64ClightContext.context
+        loweringState declaration}
+    {fresh :
+      ToClight.FreshTemporaryCertificate LP64ClightContext.context
+        loweringState
+        (RuntimeHeaderClight.objectPointerType
+          LP64ClightContext.context)}
+    {value : Nat}
+    (execution :
+      TaggedLocalAssignment program runtime projectionIds locals temps allocation source
+        initialMemory destination fresh value) :
+    AllocationCapturedLocalRead program runtime directContext fresh.finalState
+      locals
+      (temps.set fresh.identifier (.long (taggedWord value)))
+      execution.laterAllocation
+      execution.finalMemory declaration.fvarId
+      (.tagged value) := by
+  let rebased :=
+    LetLocal.rebaseAfterFreshTemporary fresh destination
+  have destinationType :=
+    letObjectDestinationType destination execution.objectType
+  have convertedValue_eq := execution.convertedValue_eq
+  have byValue :
+      ClightSemantics.ByValueType
+        destination.generatedLocal.binding.type := by
+    rw [destinationType]
+    exact
+      .pointer LP64ClightContext.context.leanObjectType
+        Clight.noAttr
+  have convertedCasted :
+      ClightSemantics.CastedValue (clightModel program runtime)
+        destination.generatedLocal.binding.type
+        execution.convertedValue :=
+    (byValueAssignment program runtime).castedAfterCast
+      (by
+        simpa [ToClight.localExpr, destination.generatedLocal.kind,
+          Clight.Expr.typeOf] using
+            execution.castResult)
+  have assignResult :
+      (clightModel program runtime).assign
+          destination.generatedLocal.binding.type
+          execution.callMemory
+          execution.block
+          (clightModel program runtime).zeroOffset
+          (clightModel program runtime).fullBitfield
+          execution.convertedValue
+          execution.finalMemory := by
+    have evaluateLeft :
+        ClightSemantics.EvalLValue (clightModel program runtime)
+          locals
+          (temps.set fresh.identifier
+            execution.resultValue)
+          execution.callMemory
+          (.variable destination.generatedLocal.binding.identifier
+            destination.generatedLocal.binding.type)
+          execution.block
+          execution.offset
+          execution.bitfield := by
+      simpa [ToClight.localExpr, destination.generatedLocal.kind] using
+        execution.evaluateLeft
+    have location :=
+      ClightSemantics.EvalLValue.variable_location_of_local
+        evaluateLeft execution.destinationLookup
+    rcases location with ⟨_, offset_eq, bitfield_eq⟩
+    simpa [ToClight.localExpr, destination.generatedLocal.kind,
+      Clight.Expr.typeOf, offset_eq, bitfield_eq] using
+      execution.assignResult
+  have assignedDereference :=
+    (byValueAssignment program runtime).byValueReadback
+      byValue convertedCasted assignResult
+  rw [convertedValue_eq] at assignedDereference
+  exact {
+    sourceName := Direct.binderName declaration.binderName
+    sourceSurfaceType := rebased.destinationSurfaceType
+    sourceBinding := rebased.generatedLocal.binding
+    readBlock := execution.block
+    targetValue := .long (taggedWord value)
+    argumentEmission := rebased.localEmission
+    sourceBindingLookup := rebased.generatedLocal.resolves
+    sourceTypeTranslation := rebased.generatedLocal.typeTranslation
+    sourceKind := rebased.generatedLocal.kind
+    sourceLocalLookup := by
+      change
+        locals destination.generatedLocal.binding.identifier =
+          some
+            (execution.block,
+              destination.generatedLocal.binding.type)
+      exact execution.destinationLookup
+    valueRelated := execution.valueRelated
+    targetObjectCasted := by
+      intro surfaceType_eq
+      rw [convertedValue_eq] at convertedCasted
+      simpa [rebased] using convertedCasted
+    evaluation := by
+      have variableRead :
+          ClightSemantics.EvalExpr (clightModel program runtime)
+            locals
+            (temps.set fresh.identifier (.long (taggedWord value)))
+            execution.finalMemory
+            (.variable destination.generatedLocal.binding.identifier
+              destination.generatedLocal.binding.type)
+            (.long (taggedWord value)) :=
+        .lvalue
+          (.local execution.destinationLookup)
+          (by
+            simpa only [Clight.Expr.typeOf] using assignedDereference)
+      rw [
+        LetLocal.rebaseAfterFreshTemporary_binding
+          fresh destination]
+      simpa [ToClight.localExpr,
+        destination.generatedLocal.kind, ToClight.decayArray,
+        Clight.Expr.typeOf, destinationType,
+        RuntimeHeaderClight.objectPointerType,
+        InitializationHeaderClight.objectPointerType,
+        GeneratedMain.objectPointerType, ToClight.pointerType] using
+          variableRead
+  }
+
+/--
+The assignment preserves every older lexical read of `scope` and adds the newly bound local to
+the child scope.
+-/
+noncomputable def afterCapturedReads
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {locals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {temps :
+      ClightSemantics.TempEnvironment (clightModel program runtime)}
+    {allocation : BlockAllocation}
+    {source : Runtime.State}
+    {initialMemory : Memory.State}
+    {directContext : Direct.Context}
+    {loweringState : ToClight.State}
+    {declaration : LetDecl .impure}
+    {destination :
+      LetLocal directContext LP64ClightContext.context
+        loweringState declaration}
+    {fresh :
+      ToClight.FreshTemporaryCertificate LP64ClightContext.context
+        loweringState
+        (RuntimeHeaderClight.objectPointerType
+          LP64ClightContext.context)}
+    {value : Nat}
+    (execution :
+      TaggedLocalAssignment program runtime projectionIds locals temps allocation source
+        initialMemory destination fresh value)
+    (scope : Scope)
+    (binderFresh : scope.Fresh declaration.fvarId)
+    (variableNamesAccounted :
+      VariableNamesAccounted scope)
+    (loweringIdentifiers :
+      loweringState.SourceIdentifiersAgree LP64ClightContext.context)
+    (localNamesInjective :
+      LocalNamesInjective directContext)
+    (localBlocksInjective : locals.BlocksInjective)
+    (reads :
+      ScopedCapturedReadBoundary program runtime directContext scope
+        loweringState locals temps allocation initialMemory source) :
+    ScopedCapturedReadBoundary program runtime directContext
+      (scope.addVariable declaration.fvarId) fresh.finalState locals
+      (temps.set fresh.identifier (.long (taggedWord value)))
+      execution.laterAllocation
+      execution.finalMemory
+      (source.write declaration.fvarId (.tagged value)) := by
+  let readsAfterCall :
+      ScopedCapturedReadBoundary program runtime directContext scope
+        loweringState locals
+        (temps.set fresh.identifier (.long (taggedWord value)))
+        execution.laterAllocation
+        execution.callMemory source :=
+    reads.transport execution.initialRelation.callerLocals
+      execution.allocationExtension
+      execution.callPreservation
+  let readsAfterAssignment :
+      ScopedCapturedReadBoundary program runtime directContext scope
+        loweringState locals
+        (temps.set fresh.identifier (.long (taggedWord value)))
+        execution.laterAllocation
+        execution.finalMemory source :=
+    readsAfterCall.ofDistinctBlockAssignment
+      (assignment :=
+        execution.assignResult)
+      (by
+        intro argumentId argumentValue inScope sourceRead
+        let read := readsAfterCall.capture inScope sourceRead
+        have argumentUsed :
+            scope.used argumentId :=
+          variableNamesAccounted argumentId inScope
+        have argument_ne :
+            argumentId ≠ declaration.fvarId := by
+          intro identifier_eq
+          subst argumentId
+          exact (binderFresh.name_ne argumentUsed) rfl
+        have emittedNamesDistinct :
+            Direct.binderName declaration.binderName ≠ read.sourceName :=
+          localNamesInjective destination.localEmission
+            read.argumentEmission (Ne.symm argument_ne)
+        have targetIdentifiersDistinct :
+            destination.generatedLocal.binding.identifier ≠
+              read.sourceBinding.identifier :=
+          ToClight.Context.SourceIdentifiersInjective.identifiers_ne
+            LP64ClightContext.sourceIdentifiersInjective
+            emittedNamesDistinct
+            (loweringIdentifiers destination.generatedLocal.resolves)
+            (loweringIdentifiers read.sourceBindingLookup)
+        intro blocks_eq
+        exact targetIdentifiersDistinct
+          (localBlocksInjective
+            execution.destinationLookup
+            read.sourceLocalLookup blocks_eq))
+  let rebasedReads :
+      ScopedCapturedReadBoundary program runtime directContext scope
+        fresh.finalState locals
+        (temps.set fresh.identifier (.long (taggedWord value)))
+        execution.laterAllocation
+        execution.finalMemory source :=
+    readsAfterAssignment.rebaseLoweringStatePreserving
+      (by
+        intro name binding resolution
+        simpa [ToClight.FreshTemporaryCertificate.finalState] using
+          resolution)
+  exact {
+    capture := by
+      intro argumentId argumentValue inScope sourceRead
+      change
+        argumentId = declaration.fvarId ∨
+          scope.variables argumentId
+        at inScope
+      by_cases identifier_eq : argumentId = declaration.fvarId
+      · subst argumentId
+        have argumentValue_eq :
+            argumentValue = .tagged value := by
+          exact Option.some.inj (by
+            simpa [Runtime.State.write, Runtime.State.read] using
+              sourceRead.symm)
+        subst argumentValue
+        exact execution.capturedRead
+      · have previouslyInScope :
+            scope.variables argumentId :=
+          inScope.resolve_left identifier_eq
+        have argumentUsed :
+            scope.used argumentId :=
+          variableNamesAccounted argumentId previouslyInScope
+        have name_ne :
+            argumentId.name ≠ declaration.fvarId.name :=
+          binderFresh.name_ne argumentUsed
+        have priorRead :
+            source.read argumentId = some argumentValue := by
+          rw [Runtime.State.read_write_of_name_ne
+            source declaration.fvarId argumentId (.tagged value)
+            name_ne] at sourceRead
+          exact sourceRead
+        exact rebasedReads.capture previouslyInScope priorRead
+  }
+
+end TaggedLocalAssignment
+
 namespace Clight1NaturalLetExecution
 
 /--
@@ -525,9 +895,67 @@ theorem convertedValue_eq
       .long (taggedWord value) :=
   execution.targetExecution.convertedValue_eq
 
+/-- The tagged-local assignment of a small-natural `let` execution. -/
+noncomputable def toTagged
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {runtimeHeader : Program.HeaderBoundary}
+    {header :
+      Clight1.LiteralRuntimeHeader.BoundaryCertificate
+        LP64ClightContext.context runtimeHeader}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {caller : Clight.Function}
+    {continuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {locals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {temps :
+      ClightSemantics.TempEnvironment (clightModel program runtime)}
+    {allocation : BlockAllocation}
+    {source : Runtime.State}
+    {initialMemory : Memory.State}
+    {directContext : Direct.Context}
+    {loweringState : ToClight.State}
+    {declaration : LetDecl .impure}
+    {destination :
+      LetLocal directContext LP64ClightContext.context
+        loweringState declaration}
+    {fresh :
+      ToClight.FreshTemporaryCertificate LP64ClightContext.context
+        loweringState
+        (RuntimeHeaderClight.objectPointerType
+          LP64ClightContext.context)}
+    {value : Nat}
+    (execution :
+      Clight1NaturalLetExecution program runtime primitives
+        header projectionIds caller continuation locals temps allocation source
+        initialMemory destination fresh value) :
+    TaggedLocalAssignment program runtime projectionIds locals temps allocation source
+      initialMemory destination fresh value where
+  objectType := execution.objectType
+  initialRelation := execution.initialRelation
+  callMemory := execution.targetExecution.callMemory
+  finalMemory := execution.targetExecution.finalMemory
+  laterAllocation := execution.targetExecution.laterAllocation
+  resultValue := execution.targetExecution.assignment.resultValue
+  convertedValue := execution.targetExecution.assignment.convertedValue
+  block := execution.targetExecution.assignment.block
+  offset := execution.targetExecution.assignment.offset
+  bitfield := execution.targetExecution.assignment.bitfield
+  evaluateLeft := execution.targetExecution.assignment.evaluateLeft
+  castResult := execution.targetExecution.assignment.castResult
+  assignResult := execution.targetExecution.assignment.assignResult
+  convertedValue_eq := execution.convertedValue_eq
+  destinationLookup := execution.targetExecution.destinationLookup
+  callPreservation := execution.targetExecution.callPreservation
+  allocationExtension := execution.targetExecution.allocationExtension
+  valueRelated := execution.targetExecution.valueRelated
+
 /--
 After the generated assignment, the newly bound natural is readable through
 its exact generated Clight local.
+It is `TaggedLocalAssignment.capturedRead` at `toTagged`.
 -/
 noncomputable def capturedRead
     {program : CheckedProgram}
@@ -569,111 +997,13 @@ noncomputable def capturedRead
       (temps.set fresh.identifier (.long (taggedWord value)))
       execution.targetExecution.laterAllocation
       execution.targetExecution.finalMemory declaration.fvarId
-      (.tagged value) := by
-  let rebased :=
-    LetLocal.rebaseAfterFreshTemporary fresh destination
-  have destinationType :=
-    letObjectDestinationType destination execution.objectType
-  have convertedValue_eq := execution.convertedValue_eq
-  have byValue :
-      ClightSemantics.ByValueType
-        destination.generatedLocal.binding.type := by
-    rw [destinationType]
-    exact
-      .pointer LP64ClightContext.context.leanObjectType
-        Clight.noAttr
-  have convertedCasted :
-      ClightSemantics.CastedValue (clightModel program runtime)
-        destination.generatedLocal.binding.type
-        execution.targetExecution.assignment.convertedValue :=
-    (byValueAssignment program runtime).castedAfterCast
-      (by
-        simpa [ToClight.localExpr, destination.generatedLocal.kind,
-          Clight.Expr.typeOf] using
-            execution.targetExecution.assignment.castResult)
-  have assignResult :
-      (clightModel program runtime).assign
-          destination.generatedLocal.binding.type
-          execution.targetExecution.callMemory
-          execution.targetExecution.assignment.block
-          (clightModel program runtime).zeroOffset
-          (clightModel program runtime).fullBitfield
-          execution.targetExecution.assignment.convertedValue
-          execution.targetExecution.finalMemory := by
-    have evaluateLeft :
-        ClightSemantics.EvalLValue (clightModel program runtime)
-          locals
-          (temps.set fresh.identifier
-            execution.targetExecution.assignment.resultValue)
-          execution.targetExecution.callMemory
-          (.variable destination.generatedLocal.binding.identifier
-            destination.generatedLocal.binding.type)
-          execution.targetExecution.assignment.block
-          execution.targetExecution.assignment.offset
-          execution.targetExecution.assignment.bitfield := by
-      simpa [ToClight.localExpr, destination.generatedLocal.kind] using
-        execution.targetExecution.assignment.evaluateLeft
-    have location :=
-      ClightSemantics.EvalLValue.variable_location_of_local
-        evaluateLeft execution.targetExecution.destinationLookup
-    rcases location with ⟨_, offset_eq, bitfield_eq⟩
-    simpa [ToClight.localExpr, destination.generatedLocal.kind,
-      Clight.Expr.typeOf, offset_eq, bitfield_eq] using
-      execution.targetExecution.assignment.assignResult
-  have assignedDereference :=
-    (byValueAssignment program runtime).byValueReadback
-      byValue convertedCasted assignResult
-  rw [convertedValue_eq] at assignedDereference
-  exact {
-    sourceName := Direct.binderName declaration.binderName
-    sourceSurfaceType := rebased.destinationSurfaceType
-    sourceBinding := rebased.generatedLocal.binding
-    readBlock := execution.targetExecution.assignment.block
-    targetValue := .long (taggedWord value)
-    argumentEmission := rebased.localEmission
-    sourceBindingLookup := rebased.generatedLocal.resolves
-    sourceTypeTranslation := rebased.generatedLocal.typeTranslation
-    sourceKind := rebased.generatedLocal.kind
-    sourceLocalLookup := by
-      change
-        locals destination.generatedLocal.binding.identifier =
-          some
-            (execution.targetExecution.assignment.block,
-              destination.generatedLocal.binding.type)
-      exact execution.targetExecution.destinationLookup
-    valueRelated := execution.targetExecution.valueRelated
-    targetObjectCasted := by
-      intro surfaceType_eq
-      rw [convertedValue_eq] at convertedCasted
-      simpa [rebased] using convertedCasted
-    evaluation := by
-      have variableRead :
-          ClightSemantics.EvalExpr (clightModel program runtime)
-            locals
-            (temps.set fresh.identifier (.long (taggedWord value)))
-            execution.targetExecution.finalMemory
-            (.variable destination.generatedLocal.binding.identifier
-              destination.generatedLocal.binding.type)
-            (.long (taggedWord value)) :=
-        .lvalue
-          (.local execution.targetExecution.destinationLookup)
-          (by
-            simpa only [Clight.Expr.typeOf] using assignedDereference)
-      rw [
-        LetLocal.rebaseAfterFreshTemporary_binding
-          fresh destination]
-      simpa [ToClight.localExpr,
-        destination.generatedLocal.kind, ToClight.decayArray,
-        Clight.Expr.typeOf, destinationType,
-        RuntimeHeaderClight.objectPointerType,
-        InitializationHeaderClight.objectPointerType,
-        GeneratedMain.objectPointerType, ToClight.pointerType] using
-          variableRead
-  }
+      (.tagged value) :=
+  execution.toTagged.capturedRead
 
 /--
 The small-natural assignment preserves every older lexical read and adds the
 newly bound natural local to the child scope.
+It is `TaggedLocalAssignment.afterCapturedReads` at `toTagged`.
 -/
 noncomputable def afterCapturedReads
     {program : CheckedProgram}
@@ -727,97 +1057,9 @@ noncomputable def afterCapturedReads
       (temps.set fresh.identifier (.long (taggedWord value)))
       execution.targetExecution.laterAllocation
       execution.targetExecution.finalMemory
-      (source.write declaration.fvarId (.tagged value)) := by
-  let readsAfterCall :
-      ScopedCapturedReadBoundary program runtime directContext scope
-        loweringState locals
-        (temps.set fresh.identifier (.long (taggedWord value)))
-        execution.targetExecution.laterAllocation
-        execution.targetExecution.callMemory source :=
-    reads.transport execution.initialRelation.callerLocals
-      execution.targetExecution.allocationExtension
-      execution.targetExecution.callPreservation
-  let readsAfterAssignment :
-      ScopedCapturedReadBoundary program runtime directContext scope
-        loweringState locals
-        (temps.set fresh.identifier (.long (taggedWord value)))
-        execution.targetExecution.laterAllocation
-        execution.targetExecution.finalMemory source :=
-    readsAfterCall.ofDistinctBlockAssignment
-      (assignment :=
-        execution.targetExecution.assignment.assignResult)
-      (by
-        intro argumentId argumentValue inScope sourceRead
-        let read := readsAfterCall.capture inScope sourceRead
-        have argumentUsed :
-            scope.used argumentId :=
-          variableNamesAccounted argumentId inScope
-        have argument_ne :
-            argumentId ≠ declaration.fvarId := by
-          intro identifier_eq
-          subst argumentId
-          exact (binderFresh.name_ne argumentUsed) rfl
-        have emittedNamesDistinct :
-            Direct.binderName declaration.binderName ≠ read.sourceName :=
-          localNamesInjective destination.localEmission
-            read.argumentEmission (Ne.symm argument_ne)
-        have targetIdentifiersDistinct :
-            destination.generatedLocal.binding.identifier ≠
-              read.sourceBinding.identifier :=
-          ToClight.Context.SourceIdentifiersInjective.identifiers_ne
-            LP64ClightContext.sourceIdentifiersInjective
-            emittedNamesDistinct
-            (loweringIdentifiers destination.generatedLocal.resolves)
-            (loweringIdentifiers read.sourceBindingLookup)
-        intro blocks_eq
-        exact targetIdentifiersDistinct
-          (localBlocksInjective
-            execution.targetExecution.destinationLookup
-            read.sourceLocalLookup blocks_eq))
-  let rebasedReads :
-      ScopedCapturedReadBoundary program runtime directContext scope
-        fresh.finalState locals
-        (temps.set fresh.identifier (.long (taggedWord value)))
-        execution.targetExecution.laterAllocation
-        execution.targetExecution.finalMemory source :=
-    readsAfterAssignment.rebaseLoweringStatePreserving
-      (by
-        intro name binding resolution
-        simpa [ToClight.FreshTemporaryCertificate.finalState] using
-          resolution)
-  exact {
-    capture := by
-      intro argumentId argumentValue inScope sourceRead
-      change
-        argumentId = declaration.fvarId ∨
-          scope.variables argumentId
-        at inScope
-      by_cases identifier_eq : argumentId = declaration.fvarId
-      · subst argumentId
-        have argumentValue_eq :
-            argumentValue = .tagged value := by
-          exact Option.some.inj (by
-            simpa [Runtime.State.write, Runtime.State.read] using
-              sourceRead.symm)
-        subst argumentValue
-        exact execution.capturedRead
-      · have previouslyInScope :
-            scope.variables argumentId :=
-          inScope.resolve_left identifier_eq
-        have argumentUsed :
-            scope.used argumentId :=
-          variableNamesAccounted argumentId previouslyInScope
-        have name_ne :
-            argumentId.name ≠ declaration.fvarId.name :=
-          binderFresh.name_ne argumentUsed
-        have priorRead :
-            source.read argumentId = some argumentValue := by
-          rw [Runtime.State.read_write_of_name_ne
-            source declaration.fvarId argumentId (.tagged value)
-            name_ne] at sourceRead
-          exact sourceRead
-        exact rebasedReads.capture previouslyInScope priorRead
-  }
+      (source.write declaration.fvarId (.tagged value)) :=
+  execution.toTagged.afterCapturedReads scope binderFresh variableNamesAccounted
+    loweringIdentifiers localNamesInjective localBlocksInjective reads
 
 end Clight1NaturalLetExecution
 
@@ -961,8 +1203,83 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
 /--
+A tagged `let` assignment produces a complete world-indexed lexical entry for its continuation:
+the entry of the `let` becomes the entry of `next` with the binder bound to the tagged `value`,
+the result temporary set to its tagged word, the world `laterAllocation` and the memory
+`finalMemory`.
+-/
+theorem TaggedLocalAssignment.afterLexicalEntry
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {returnType : Clight.CType}
+    {locals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {temps :
+      ClightSemantics.TempEnvironment (clightModel program runtime)}
+    {allocation : BlockAllocation}
+    {source : Runtime.State}
+    {initialMemory : Memory.State}
+    {directContext : Direct.Context}
+    {loweringState : ToClight.State}
+    {declaration : LetDecl .impure}
+    {next : Code .impure}
+    {sourceJoins : JoinEnv}
+    {destination :
+      LetLocal directContext LP64ClightContext.context
+        loweringState declaration}
+    {fresh :
+      ToClight.FreshTemporaryCertificate LP64ClightContext.context
+        loweringState
+        (RuntimeHeaderClight.objectPointerType
+          LP64ClightContext.context)}
+    {value : Nat}
+    {root : Option LexicalRoot}
+    (assignment :
+      TaggedLocalAssignment program runtime projectionIds locals temps allocation source
+        initialMemory destination fresh value)
+    (entry :
+      AllocationLexicalEntry program runtime directContext
+        returnType loweringState locals temps allocation initialMemory
+        sourceJoins source (.let declaration next) root)
+    (loweringIdentifiers :
+      loweringState.SourceIdentifiersAgree LP64ClightContext.context)
+    (localNamesInjective :
+      LocalNamesInjective directContext)
+    (localBlocksInjective :
+      locals.BlocksInjective) :
+    Nonempty
+      (AllocationLexicalEntry program runtime directContext
+        returnType fresh.finalState locals
+        (temps.set fresh.identifier (.long (taggedWord value)))
+        assignment.laterAllocation assignment.finalMemory sourceJoins
+        (source.write declaration.fvarId (.tagged value)) next root) := by
+  have binderFresh :
+      entry.scope.Fresh declaration.fvarId := by
+    cases entry.ready with
+    | letDecl valueReady fresh nextReady =>
+        exact fresh
+  let rebasedDestination :=
+    LetLocal.rebaseAfterFreshTemporary fresh destination
+  let childReads :=
+    assignment.afterCapturedReads entry.scope binderFresh
+      entry.variableNamesAccounted loweringIdentifiers localNamesInjective
+      localBlocksInjective entry.capturedReads
+  exact
+    entry.letNext
+      (by
+        exact
+          ToClight.freshTemporary_preserves_locals
+            LP64ClightContext.context
+            (RuntimeHeaderClight.objectPointerType
+              LP64ClightContext.context)
+            loweringState fresh.finalState fresh.identifier fresh.lower)
+      rebasedDestination childReads
+
+/--
 The exact small-natural edge produces a complete world-indexed lexical entry
 for its continuation.
+It is `TaggedLocalAssignment.afterLexicalEntry` at `toTagged`.
 -/
 theorem
     Clight1NaturalLetExecution.afterLexicalEntry
@@ -1019,27 +1336,8 @@ theorem
         (temps.set fresh.identifier (.long (taggedWord value)))
         execution.targetExecution.laterAllocation
         execution.targetExecution.finalMemory sourceJoins
-        (source.write declaration.fvarId (.tagged value)) next root) := by
-  have binderFresh :
-      entry.scope.Fresh declaration.fvarId := by
-    cases entry.ready with
-    | letDecl valueReady fresh nextReady =>
-        exact fresh
-  let rebasedDestination :=
-    LetLocal.rebaseAfterFreshTemporary fresh destination
-  let childReads :=
-    execution.afterCapturedReads entry.scope binderFresh
-      entry.variableNamesAccounted loweringIdentifiers localNamesInjective
-      localBlocksInjective entry.capturedReads
-  exact
-    entry.letNext
-      (by
-        exact
-          ToClight.freshTemporary_preserves_locals
-            LP64ClightContext.context
-            (RuntimeHeaderClight.objectPointerType
-              LP64ClightContext.context)
-            loweringState fresh.finalState fresh.identifier fresh.lower)
-      rebasedDestination childReads
+        (source.write declaration.fvarId (.tagged value)) next root) :=
+  execution.toTagged.afterLexicalEntry entry loweringIdentifiers localNamesInjective
+    localBlocksInjective
 
 end CertiLean.CompCert.V318.Concrete.Runtime

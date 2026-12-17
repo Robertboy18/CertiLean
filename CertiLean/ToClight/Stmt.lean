@@ -18,11 +18,16 @@ stack.
 `PreservesVariable`, `PreservesLocal` and `PreservesSourceIdentifiers` say that a
 lowering computation keeps every earlier automatic variable, every earlier local lookup,
 and agreement between local bindings and the identifier table; each is closed under the
-monad operations and holds for local insertion and scoped computations. The main
-theorems, `lowerStatement_preservesSourceIdentifiers`, `lowerStatement_preservesLocal`
-and `lowerStatement_preservesVariable`, prove them for every statement, switch arm and
-statement list, alongside exact preservation for assignments and declaration-free
-syntax. Two final lemmas show that a declaration without an initializer emits no
+monad operations and holds for local insertion and scoped computations. For lowering
+relations closed under restoring the local stack (`RestoreClosed`) and under string registration,
+`DeclarationFreeStatement.lowering_preservesRelation` proves once that declaration-free syntax
+preserves them (instances: `SameLocals`, `SameVariables`); for those also closed under local
+declarations (`DeclareClosed`), `lowerStatement_preservesRelation` and
+`lowerStatements_preservesRelation` prove it for every statement, switch arm and statement list
+(instances: `RetainsLocals` for `lowerStatement_preservesLocal`, `RetainsVariables` for
+`lowerStatement_preservesVariable`);
+`lowerStatement_preservesSourceIdentifiers` is proved for every statement, switch arm and statement
+list, alongside exact preservation for assignments and declaration-free syntax. Two final lemmas show that a declaration without an initializer emits no
 executable statement and binds its source name.
 -/
 
@@ -205,6 +210,26 @@ theorem lower_codeBlock_success
           (congrArg Prod.fst output_eq).symm,
           (congrArg Prod.snd output_eq).symm⟩
 
+/-- Every automatic-variable pair of the first state is one of the second. -/
+def RetainsVariables (initialState finalState : State) : Prop :=
+  ∀ item, item ∈ initialState.variables → item ∈ finalState.variables
+
+instance RetainsVariables.loweringRelation : LoweringRelation RetainsVariables where
+  refl _ _ member := member
+  trans first second item member := second item (first item member)
+  fresh _ _ _ _ member := member
+
+/-- Every local lookup that succeeds in the first state gives the same binding in the second. -/
+def RetainsLocals (initialState finalState : State) : Prop :=
+  ∀ name binding,
+    findLocal? name initialState.locals = some binding →
+      findLocal? name finalState.locals = some binding
+
+instance RetainsLocals.loweringRelation : LoweringRelation RetainsLocals where
+  refl _ _ _ resolved := resolved
+  trans first second name binding resolved := second name binding (first name binding resolved)
+  fresh _ _ _ _ _ resolved := resolved
+
 /--
 A checked-lowering computation preserves every automatic-variable pair that
 was already accumulated before it ran.
@@ -242,18 +267,12 @@ theorem PreservesVariable.bind
     {next : α → LowerM β}
     (head : PreservesVariable computation)
     (tail : ∀ value, PreservesVariable (next value)) :
-    PreservesVariable (computation >>= next) := by
-  intro initialState result finalState item lowered member
-  rw [StateT.run_bind] at lowered
-  cases hhead : computation.run initialState with
-  | error error =>
-      rw [hhead] at lowered
-      cases lowered
-  | ok pair =>
-      obtain ⟨value, middleState⟩ := pair
-      rw [hhead] at lowered
-      exact tail value middleState result finalState item lowered
-        (head initialState value middleState item hhead member)
+    PreservesVariable (computation >>= next) :=
+  fun initialState result finalState item lowered =>
+    PreservesRelation.bind (relation := RetainsVariables)
+      (fun state value middleState run item => head state value middleState item run)
+      (fun value state result finalState run item => tail value state result finalState item run)
+      initialState result finalState lowered item
 
 /--
 Adding a declaration never removes an automatic-variable pair accumulated
@@ -357,18 +376,14 @@ theorem PreservesLocal.bind
     {next : α → LowerM β}
     (head : PreservesLocal computation)
     (tail : ∀ value, PreservesLocal (next value)) :
-    PreservesLocal (computation >>= next) := by
-  intro initialState result finalState name binding lowered resolved
-  rw [StateT.run_bind] at lowered
-  cases hhead : computation.run initialState with
-  | error error =>
-      rw [hhead] at lowered
-      cases lowered
-  | ok pair =>
-      obtain ⟨value, middleState⟩ := pair
-      rw [hhead] at lowered
-      exact tail value middleState result finalState name binding lowered
-        (head initialState value middleState name binding hhead resolved)
+    PreservesLocal (computation >>= next) :=
+  fun initialState result finalState name binding lowered =>
+    PreservesRelation.bind (relation := RetainsLocals)
+      (fun state value middleState run name binding =>
+        head state value middleState name binding run)
+      (fun value state result finalState run name binding =>
+        tail value state result finalState name binding run)
+      initialState result finalState lowered name binding
 
 /-- `addDeclaredLocal binding` keeps every earlier local lookup. -/
 theorem addDeclaredLocal_preservesLocal (binding : LocalBinding) :
@@ -726,6 +741,350 @@ theorem lowerStatements_preservesSourceIdentifiers
           ih.bind fun _ =>
             PreservesSourceIdentifiers.pure context _
 
+/-- A relation between lowering states that survives restoring the initial local-binding stack. -/
+class RestoreClosed (relation : State → State → Prop) : Prop where
+  restore :
+    ∀ {initialState finalState : State},
+      relation initialState finalState →
+        relation initialState { finalState with locals := initialState.locals }
+
+/-- A relation between lowering states that every local declaration `addDeclaredLocal binding`
+preserves. -/
+class DeclareClosed (relation : State → State → Prop) : Prop where
+  declare : ∀ binding : LocalBinding, PreservesRelation relation (addDeclaredLocal binding)
+
+instance SameLocals.restoreClosed : RestoreClosed SameLocals where
+  restore _ := rfl
+
+instance SameVariables.restoreClosed : RestoreClosed SameVariables where
+  restore preserves := preserves
+
+section RestoreClosed
+
+variable {relation : State → State → Prop} [LoweringRelation relation] [RestoreClosed relation]
+
+omit [LoweringRelation relation] in
+/-- Restoring a block's local stack after a computation that preserves a relation closed under the
+restoration preserves it. -/
+theorem scoped_preservesRelation
+    (computation : LowerM α)
+    (finish : α → β)
+    (preserves : PreservesRelation relation computation) :
+    PreservesRelation relation (do
+      let savedLocals := (← get).locals
+      let result ← computation
+      modify fun state => { state with locals := savedLocals }
+      pure (finish result)) := by
+  intro initialState result finalState lowered
+  obtain ⟨value, middleState, hcomputation, rfl, rfl⟩ := scoped_run_eq lowered
+  exact RestoreClosed.restore (preserves initialState value middleState hcomputation)
+
+section DeclareClosed
+
+variable [DeclareClosed relation]
+
+/--
+Every successful statement, switch-arm, and statement-list lowering
+preserves every lowering relation closed under local declarations, restoring the local stack and
+string registration.
+-/
+theorem lowerStatement_preservesRelation
+    (context : Context)
+    [RegisterClosed context relation] (statement : Surface.Statement) :
+    PreservesRelation relation (lowerStatement context statement) := by
+  apply lowerStatement.induct
+    (context := context)
+    (motive1 := fun statement =>
+      PreservesRelation relation (lowerStatement context statement))
+    (motive2 := fun arms =>
+      PreservesRelation relation (lowerArms context arms))
+    (motive3 := fun statements =>
+      PreservesRelation relation (lowerStatements context statements))
+  case case1 =>
+    rw [lowerStatement]
+    exact PreservesRelation.pure _
+  case case2 =>
+    intro value
+    rw [lowerStatement]
+    exact
+      (lowerEffect_preservesRelation context value).bind fun _ =>
+        PreservesRelation.pure _
+  case case3 =>
+    intro left right
+    rw [lowerStatement]
+    exact
+      (lowerLValue_preservesRelation context left).bind fun _ =>
+        (lowerExpr_preservesRelation context right).bind fun _ =>
+          PreservesRelation.pure _
+  case case4 =>
+    intro storage type name initializer unsupported
+    rw [lowerStatement]
+    simp only [unsupported, ite_eq_left]
+    exact PreservesRelation.throw _
+  case case5 =>
+    intro storage type name initializer supported
+    rw [lowerStatement]
+    simp only [supported]
+    exact
+      (PreservesRelation.lift
+          (declarationType context type initializer)).bind
+        fun declaration =>
+          match declaration with
+          | (surfaceType, type', kind) =>
+              (resolveIdentifier_preservesRelation
+                context name).bind fun identifier =>
+                let binding : LocalBinding := {
+                  sourceName := name
+                  identifier := identifier
+                  type := type'
+                  kind := kind
+                }
+                (DeclareClosed.declare binding).bind
+                  fun _ =>
+                    match initializer with
+                    | none => PreservesRelation.pure _
+                    | some value =>
+                        lowerInitializer_preservesRelation
+                          context binding surfaceType value
+  case case6 =>
+    intro body bodyIH
+    rw [lowerStatement]
+    exact
+      scoped_preservesRelation (lowerStatements context body)
+        CompCert.V318.Clight.Statement.sourceSeq bodyIH
+  case case7 =>
+    intro body bodyIH
+    rw [lowerStatement]
+    exact
+      scoped_preservesRelation (lowerStatements context body)
+        CompCert.V318.Clight.Statement.sourceSeq bodyIH
+  case case8 =>
+    intro body bodyIH
+    rw [lowerStatement]
+    exact bodyIH.bind fun _ =>
+      PreservesRelation.pure _
+  case case9 =>
+    intro style condition thenBranch elseBranch thenIH elseIH
+    rw [lowerStatement]
+    exact
+      (lowerExpr_preservesRelation context condition).bind
+        fun condition' =>
+          thenIH.bind fun thenBranch' =>
+            elseIH.bind fun elseBranch' =>
+              by
+                cases thenBranch <;> cases elseBranch <;>
+                  exact PreservesRelation.pure _
+  case case10 =>
+    intro discriminant arms armsIH
+    rw [lowerStatement]
+    exact
+      (lowerExpr_preservesRelation context discriminant).bind
+        fun _ =>
+          armsIH.bind fun _ =>
+            PreservesRelation.pure _
+  case case11 =>
+    intro condition body bodyIH
+    rw [lowerStatement]
+    exact
+      (lowerExpr_preservesRelation context condition).bind fun _ =>
+        bodyIH.bind fun _ =>
+          PreservesRelation.pure _
+  case case12 =>
+    rw [lowerStatement]
+    exact PreservesRelation.pure _
+  case case13 =>
+    intro value
+    rw [lowerStatement]
+    exact
+      (lowerExpr_preservesRelation context value).bind fun _ =>
+        PreservesRelation.pure _
+  case case14 =>
+    intro label
+    rw [lowerStatement]
+    exact
+      (resolveIdentifier_preservesRelation context label).bind
+        fun _ =>
+          PreservesRelation.pure _
+  case case15 =>
+    intro name body bodyIH
+    rw [lowerStatement]
+    exact
+      (resolveIdentifier_preservesRelation context name).bind
+        fun _ =>
+          bodyIH.bind fun _ =>
+            PreservesRelation.pure _
+  case case16 =>
+    rw [lowerArms]
+    exact PreservesRelation.pure _
+  case case17 =>
+    intro value body arms bodyIH armsIH
+    rw [lowerArms]
+    exact bodyIH.bind fun _ =>
+      armsIH.bind fun _ =>
+        PreservesRelation.pure _
+  case case18 =>
+    rw [lowerStatements]
+    exact PreservesRelation.pure _
+  case case19 =>
+    intro statement statements headIH tailIH
+    rw [lowerStatements]
+    exact headIH.bind fun _ =>
+      tailIH.bind fun _ =>
+        PreservesRelation.pure _
+
+/-- `lowerStatements context statements` preserves every lowering relation closed under local
+declarations, restoring the local stack and string registration. -/
+theorem lowerStatements_preservesRelation
+    (context : Context)
+    [RegisterClosed context relation] (statements : List Surface.Statement) :
+    PreservesRelation relation (lowerStatements context statements) := by
+  induction statements with
+  | nil =>
+      rw [lowerStatements]
+      exact PreservesRelation.pure _
+  | cons statement statements ih =>
+      rw [lowerStatements]
+      exact
+        (lowerStatement_preservesRelation
+          context statement).bind fun _ =>
+            ih.bind fun _ =>
+              PreservesRelation.pure _
+
+end DeclareClosed
+
+end RestoreClosed
+
+mutual
+
+/-- Lowering a declaration-free statement preserves every lowering relation closed under
+restoring the local stack and string registration. -/
+theorem DeclarationFreeStatement.lowering_preservesRelation
+    {statement : Surface.Statement}
+    (free : DeclarationFreeStatement statement)
+    (context : Context) {relation : State → State → Prop} [LoweringRelation relation]
+    [RestoreClosed relation] [RegisterClosed context relation] :
+    PreservesRelation relation (lowerStatement context statement) := by
+  cases free with
+  | skip =>
+      rw [lowerStatement]
+      exact PreservesRelation.pure _
+  | expression value =>
+      rw [lowerStatement]
+      exact (lowerEffect_preservesRelation context value).bind fun _ =>
+        PreservesRelation.pure _
+  | assign left right =>
+      rw [lowerStatement]
+      exact (lowerLValue_preservesRelation context left).bind fun _ =>
+        (lowerExpr_preservesRelation context right).bind fun _ =>
+          PreservesRelation.pure _
+  | block bodyFree =>
+      rw [lowerStatement]
+      exact scoped_preservesRelation
+        (lowerStatements context _)
+        Clight.Statement.sourceSeq
+        (bodyFree.lowering_preservesRelation context)
+  | codeBlock bodyFree =>
+      rw [lowerStatement]
+      exact scoped_preservesRelation
+        (lowerStatements context _)
+        Clight.Statement.sourceSeq
+        (bodyFree.lowering_preservesRelation context)
+  | sequence bodyFree =>
+      rw [lowerStatement]
+      exact (bodyFree.lowering_preservesRelation context).bind fun _ =>
+        PreservesRelation.pure _
+  | ifThenElse style condition thenFree elseFree =>
+      rw [lowerStatement]
+      exact (lowerExpr_preservesRelation context condition).bind fun _ =>
+        (thenFree.lowering_preservesRelation context).bind fun _ =>
+          (elseFree.lowering_preservesRelation context).bind fun _ => by
+            cases thenFree <;> cases elseFree <;>
+              exact PreservesRelation.pure _
+  | switch discriminant armsFree =>
+      rw [lowerStatement]
+      exact (lowerExpr_preservesRelation context discriminant).bind fun _ =>
+        (armsFree.lowering_preservesRelation context).bind fun _ =>
+          PreservesRelation.pure _
+  | whileLoop condition bodyFree =>
+      rw [lowerStatement]
+      exact (lowerExpr_preservesRelation context condition).bind fun _ =>
+        (bodyFree.lowering_preservesRelation context).bind fun _ =>
+          PreservesRelation.pure _
+  | returnNone =>
+      rw [lowerStatement]
+      exact PreservesRelation.pure _
+  | returnSome value =>
+      rw [lowerStatement]
+      exact (lowerExpr_preservesRelation context value).bind fun _ =>
+        PreservesRelation.pure _
+  | gotoStatement label =>
+      rw [lowerStatement]
+      exact (resolveIdentifier_preservesRelation context label).bind fun _ =>
+        PreservesRelation.pure _
+  | label name bodyFree =>
+      rw [lowerStatement]
+      exact (resolveIdentifier_preservesRelation context name).bind fun _ =>
+        (bodyFree.lowering_preservesRelation context).bind fun _ =>
+          PreservesRelation.pure _
+
+/-- Lowering a declaration-free statement list preserves every lowering relation closed under
+restoring the local stack and string registration. -/
+theorem DeclarationFreeStatements.lowering_preservesRelation
+    {statements : List Surface.Statement}
+    (free : DeclarationFreeStatements statements)
+    (context : Context) {relation : State → State → Prop} [LoweringRelation relation]
+    [RestoreClosed relation] [RegisterClosed context relation] :
+    PreservesRelation relation (lowerStatements context statements) := by
+  cases free with
+  | nil =>
+      rw [lowerStatements]
+      exact PreservesRelation.pure _
+  | cons headFree tailFree =>
+      rw [lowerStatements]
+      exact (headFree.lowering_preservesRelation context).bind fun _ =>
+        (tailFree.lowering_preservesRelation context).bind fun _ =>
+          PreservesRelation.pure _
+
+/-- Lowering a declaration-free switch-arm list with `lowerArms` preserves every lowering relation closed under
+restoring the local stack and string registration. -/
+theorem DeclarationFreeArms.lowering_preservesRelation
+    {arms : List (Option Nat × List Surface.Statement)}
+    (free : DeclarationFreeArms arms)
+    (context : Context) {relation : State → State → Prop} [LoweringRelation relation]
+    [RestoreClosed relation] [RegisterClosed context relation] :
+    PreservesRelation relation (lowerArms context arms) := by
+  cases free with
+  | nil =>
+      rw [lowerArms]
+      exact PreservesRelation.pure _
+  | cons value bodyFree tailFree =>
+      rw [lowerArms]
+      exact (bodyFree.lowering_preservesRelation context).bind fun _ =>
+        (tailFree.lowering_preservesRelation context).bind fun _ =>
+          PreservesRelation.pure _
+
+end
+
+instance RetainsVariables.registerClosed (context : Context) : RegisterClosed context RetainsVariables where
+  register _ _ _ _ _ member := member
+
+instance RetainsVariables.restoreClosed : RestoreClosed RetainsVariables where
+  restore preserves := preserves
+
+instance RetainsVariables.declareClosed : DeclareClosed RetainsVariables where
+  declare binding initialState result finalState lowered item member :=
+    addDeclaredLocal_preservesVariable binding initialState result finalState item lowered member
+
+instance RetainsLocals.registerClosed (context : Context) : RegisterClosed context RetainsLocals where
+  register _ _ _ _ _ _ resolved := resolved
+
+instance RetainsLocals.restoreClosed : RestoreClosed RetainsLocals where
+  restore _ _ _ resolved := resolved
+
+instance RetainsLocals.declareClosed : DeclareClosed RetainsLocals where
+  declare binding initialState result finalState lowered name existing resolved :=
+    addDeclaredLocal_preservesLocal binding initialState result finalState name existing lowered resolved
+
 /--
 Every successful statement, switch-arm, and statement-list lowering preserves
 each local binding that was resolvable before it began. Automatic
@@ -733,146 +1092,10 @@ declarations may extend the stack; scoped blocks restore the saved stack.
 -/
 theorem lowerStatement_preservesLocal (context : Context)
     (statement : Surface.Statement) :
-    PreservesLocal (lowerStatement context statement) := by
-  apply lowerStatement.induct
-    (context := context)
-    (motive1 := fun statement =>
-      PreservesLocal (lowerStatement context statement))
-    (motive2 := fun arms =>
-      PreservesLocal (lowerArms context arms))
-    (motive3 := fun statements =>
-      PreservesLocal (lowerStatements context statements))
-  case case1 =>
-    rw [lowerStatement]
-    exact PreservesLocal.pure _
-  case case2 =>
-    intro value
-    rw [lowerStatement]
-    exact
-      (lowerEffect_preservesLocals context value).preservesLocal.bind
-        fun _ => PreservesLocal.pure _
-  case case3 =>
-    intro left right
-    rw [lowerStatement]
-    exact
-      (lowerLValue_preservesLocals context left).preservesLocal.bind fun _ =>
-        (lowerExpr_preservesLocals context right).preservesLocal.bind fun _ =>
-          PreservesLocal.pure _
-  case case4 =>
-    intro storage type name initializer unsupported
-    rw [lowerStatement]
-    simp only [unsupported, ite_eq_left]
-    exact PreservesLocal.throw _
-  case case5 =>
-    intro storage type name initializer supported
-    rw [lowerStatement]
-    simp only [supported]
-    exact
-      (PreservesLocals.lift
-          (declarationType context type initializer)).preservesLocal.bind
-        fun declaration =>
-          match declaration with
-          | (surfaceType, type', kind) =>
-              (resolveIdentifier_preservesLocals
-                context name).preservesLocal.bind fun identifier =>
-                let binding : LocalBinding := {
-                  sourceName := name
-                  identifier := identifier
-                  type := type'
-                  kind := kind
-                }
-                (addDeclaredLocal_preservesLocal binding).bind fun _ =>
-                  match initializer with
-                  | none => PreservesLocal.pure _
-                  | some value =>
-                      (lowerInitializer_preservesLocals context binding
-                        surfaceType value).preservesLocal
-  case case6 =>
-    intro body bodyIH
-    rw [lowerStatement]
-    exact
-      (scoped_preservesLocals (lowerStatements context body)
-        CompCert.V318.Clight.Statement.sourceSeq).preservesLocal
-  case case7 =>
-    intro body bodyIH
-    rw [lowerStatement]
-    exact
-      (scoped_preservesLocals (lowerStatements context body)
-        CompCert.V318.Clight.Statement.sourceSeq).preservesLocal
-  case case8 =>
-    intro body bodyIH
-    rw [lowerStatement]
-    exact bodyIH.bind fun _ =>
-      PreservesLocal.pure _
-  case case9 =>
-    intro style condition thenBranch elseBranch thenIH elseIH
-    rw [lowerStatement]
-    exact
-      (lowerExpr_preservesLocals context condition).preservesLocal.bind
-        fun condition' =>
-          thenIH.bind fun thenBranch' =>
-            elseIH.bind fun elseBranch' =>
-              by
-                cases thenBranch <;> cases elseBranch <;>
-                  exact PreservesLocal.pure _
-  case case10 =>
-    intro discriminant arms armsIH
-    rw [lowerStatement]
-    exact
-      (lowerExpr_preservesLocals context discriminant).preservesLocal.bind
-        fun _ =>
-          armsIH.bind fun _ =>
-            PreservesLocal.pure _
-  case case11 =>
-    intro condition body bodyIH
-    rw [lowerStatement]
-    exact
-      (lowerExpr_preservesLocals context condition).preservesLocal.bind
-        fun _ =>
-          bodyIH.bind fun _ =>
-            PreservesLocal.pure _
-  case case12 =>
-    rw [lowerStatement]
-    exact PreservesLocal.pure _
-  case case13 =>
-    intro value
-    rw [lowerStatement]
-    exact
-      (lowerExpr_preservesLocals context value).preservesLocal.bind fun _ =>
-        PreservesLocal.pure _
-  case case14 =>
-    intro label
-    rw [lowerStatement]
-    exact
-      (resolveIdentifier_preservesLocals
-        context label).preservesLocal.bind fun _ =>
-          PreservesLocal.pure _
-  case case15 =>
-    intro name body bodyIH
-    rw [lowerStatement]
-    exact
-      (resolveIdentifier_preservesLocals
-        context name).preservesLocal.bind fun _ =>
-          bodyIH.bind fun _ =>
-            PreservesLocal.pure _
-  case case16 =>
-    rw [lowerArms]
-    exact PreservesLocal.pure _
-  case case17 =>
-    intro value body arms bodyIH armsIH
-    rw [lowerArms]
-    exact bodyIH.bind fun _ =>
-      armsIH.bind fun _ =>
-        PreservesLocal.pure _
-  case case18 =>
-    rw [lowerStatements]
-    exact PreservesLocal.pure _
-  case case19 =>
-    intro statement statements headIH tailIH
-    rw [lowerStatements]
-    exact headIH.bind fun _ =>
-      tailIH.bind fun _ =>
-        PreservesLocal.pure _
+    PreservesLocal (lowerStatement context statement) :=
+  fun initialState result finalState name binding lowered resolved =>
+    lowerStatement_preservesRelation (relation := RetainsLocals) context statement
+      initialState result finalState lowered name binding resolved
 
 /--
 Every successful statement-list lowering preserves each local binding that
@@ -880,132 +1103,34 @@ was resolvable before the list began.
 -/
 theorem lowerStatements_preservesLocal (context : Context)
     (statements : List Surface.Statement) :
-    PreservesLocal (lowerStatements context statements) := by
-  induction statements with
-  | nil =>
-      rw [lowerStatements]
-      exact PreservesLocal.pure _
-  | cons statement statements ih =>
-      rw [lowerStatements]
-      exact (lowerStatement_preservesLocal context statement).bind fun _ =>
-        ih.bind fun _ =>
-          PreservesLocal.pure _
-
-/--
-Lowering an assignment preserves the exact local-binding stack. Expression
-lowering may allocate temporaries, but assignments never introduce or remove
-source-visible local bindings.
--/
-theorem lower_assignment_preservesLocals
-    (context : Context)
-    (left right : Surface.Expr) :
-    PreservesLocals
-      (lowerStatement context (.assign left right)) := by
-  rw [lowerStatement]
-  exact
-    (lowerLValue_preservesLocals context left).bind fun _ =>
-      (lowerExpr_preservesLocals context right).bind fun _ =>
-        PreservesLocals.pure _
-
-mutual
+    PreservesLocal (lowerStatements context statements) :=
+  fun initialState result finalState name binding lowered resolved =>
+    lowerStatements_preservesRelation (relation := RetainsLocals) context statements
+      initialState result finalState lowered name binding resolved
 
 /-- Lowering a declaration-free statement leaves the local stack unchanged. -/
 theorem DeclarationFreeStatement.lowering_preservesLocals
     {statement : Surface.Statement}
     (free : DeclarationFreeStatement statement)
     (context : Context) :
-    PreservesLocals (lowerStatement context statement) := by
-  cases free with
-  | skip =>
-      rw [lowerStatement]
-      exact PreservesLocals.pure _
-  | expression value =>
-      rw [lowerStatement]
-      exact (lowerEffect_preservesLocals context value).bind fun _ =>
-        PreservesLocals.pure _
-  | assign left right =>
-      exact lower_assignment_preservesLocals context left right
-  | block bodyFree =>
-      rw [lowerStatement]
-      exact scoped_preservesLocals
-        (lowerStatements context _)
-        Clight.Statement.sourceSeq
-  | codeBlock bodyFree =>
-      rw [lowerStatement]
-      exact scoped_preservesLocals
-        (lowerStatements context _)
-        Clight.Statement.sourceSeq
-  | sequence bodyFree =>
-      rw [lowerStatement]
-      exact (bodyFree.lowering_preservesLocals context).bind fun _ =>
-        PreservesLocals.pure _
-  | ifThenElse style condition thenFree elseFree =>
-      rw [lowerStatement]
-      exact (lowerExpr_preservesLocals context condition).bind fun _ =>
-        (thenFree.lowering_preservesLocals context).bind fun _ =>
-          (elseFree.lowering_preservesLocals context).bind fun _ => by
-            cases thenFree <;> cases elseFree <;>
-              exact PreservesLocals.pure _
-  | switch discriminant armsFree =>
-      rw [lowerStatement]
-      exact (lowerExpr_preservesLocals context discriminant).bind fun _ =>
-        (armsFree.lowering_preservesLocals context).bind fun _ =>
-          PreservesLocals.pure _
-  | whileLoop condition bodyFree =>
-      rw [lowerStatement]
-      exact (lowerExpr_preservesLocals context condition).bind fun _ =>
-        (bodyFree.lowering_preservesLocals context).bind fun _ =>
-          PreservesLocals.pure _
-  | returnNone =>
-      rw [lowerStatement]
-      exact PreservesLocals.pure _
-  | returnSome value =>
-      rw [lowerStatement]
-      exact (lowerExpr_preservesLocals context value).bind fun _ =>
-        PreservesLocals.pure _
-  | gotoStatement label =>
-      rw [lowerStatement]
-      exact (resolveIdentifier_preservesLocals context label).bind fun _ =>
-        PreservesLocals.pure _
-  | label name bodyFree =>
-      rw [lowerStatement]
-      exact (resolveIdentifier_preservesLocals context name).bind fun _ =>
-        (bodyFree.lowering_preservesLocals context).bind fun _ =>
-          PreservesLocals.pure _
+    PreservesLocals (lowerStatement context statement) :=
+  free.lowering_preservesRelation (relation := SameLocals) context
 
 /-- Lowering a declaration-free statement list leaves the local stack unchanged. -/
 theorem DeclarationFreeStatements.lowering_preservesLocals
     {statements : List Surface.Statement}
     (free : DeclarationFreeStatements statements)
     (context : Context) :
-    PreservesLocals (lowerStatements context statements) := by
-  cases free with
-  | nil =>
-      rw [lowerStatements]
-      exact PreservesLocals.pure _
-  | cons headFree tailFree =>
-      rw [lowerStatements]
-      exact (headFree.lowering_preservesLocals context).bind fun _ =>
-        (tailFree.lowering_preservesLocals context).bind fun _ =>
-          PreservesLocals.pure _
+    PreservesLocals (lowerStatements context statements) :=
+  free.lowering_preservesRelation (relation := SameLocals) context
 
 /-- Lowering a declaration-free switch-arm list with `lowerArms` leaves the local stack unchanged. -/
 theorem DeclarationFreeArms.lowering_preservesLocals
     {arms : List (Option Nat × List Surface.Statement)}
     (free : DeclarationFreeArms arms)
     (context : Context) :
-    PreservesLocals (lowerArms context arms) := by
-  cases free with
-  | nil =>
-      rw [lowerArms]
-      exact PreservesLocals.pure _
-  | cons value bodyFree tailFree =>
-      rw [lowerArms]
-      exact (bodyFree.lowering_preservesLocals context).bind fun _ =>
-        (tailFree.lowering_preservesLocals context).bind fun _ =>
-          PreservesLocals.pure _
-
-end
+    PreservesLocals (lowerArms context arms) :=
+  free.lowering_preservesRelation (relation := SameLocals) context
 
 /--
 Every successful statement, switch-arm, and statement-list lowering preserves
@@ -1013,150 +1138,10 @@ each automatic-variable pair accumulated before it began.
 -/
 theorem lowerStatement_preservesVariable (context : Context)
     (statement : Surface.Statement) :
-    PreservesVariable (lowerStatement context statement) := by
-  apply lowerStatement.induct
-    (context := context)
-    (motive1 := fun statement =>
-      PreservesVariable (lowerStatement context statement))
-    (motive2 := fun arms =>
-      PreservesVariable (lowerArms context arms))
-    (motive3 := fun statements =>
-      PreservesVariable (lowerStatements context statements))
-  case case1 =>
-    rw [lowerStatement]
-    exact PreservesVariable.pure _
-  case case2 =>
-    intro value
-    rw [lowerStatement]
-    exact
-      (lowerEffect_preservesVariables context value).preservesVariable.bind
-        fun _ => PreservesVariable.pure _
-  case case3 =>
-    intro left right
-    rw [lowerStatement]
-    exact
-      (lowerLValue_preservesVariables context left).preservesVariable.bind
-        fun _ =>
-          (lowerExpr_preservesVariables
-            context right).preservesVariable.bind fun _ =>
-              PreservesVariable.pure _
-  case case4 =>
-    intro storage type name initializer unsupported
-    rw [lowerStatement]
-    simp only [unsupported, ite_eq_left]
-    exact PreservesVariable.throw _
-  case case5 =>
-    intro storage type name initializer supported
-    rw [lowerStatement]
-    simp only [supported]
-    exact
-      (PreservesVariables.lift
-          (declarationType context type
-            initializer)).preservesVariable.bind
-        fun declaration =>
-          match declaration with
-          | (surfaceType, type', kind) =>
-              (resolveIdentifier_preservesVariables
-                context name).preservesVariable.bind fun identifier =>
-                let binding : LocalBinding := {
-                  sourceName := name
-                  identifier := identifier
-                  type := type'
-                  kind := kind
-                }
-                (addDeclaredLocal_preservesVariable binding).bind fun _ =>
-                  match initializer with
-                  | none => PreservesVariable.pure _
-                  | some value =>
-                      (lowerInitializer_preservesVariables context binding
-                        surfaceType value).preservesVariable
-  case case6 =>
-    intro body bodyIH
-    rw [lowerStatement]
-    exact
-      scoped_preservesVariable (lowerStatements context body)
-        CompCert.V318.Clight.Statement.sourceSeq bodyIH
-  case case7 =>
-    intro body bodyIH
-    rw [lowerStatement]
-    exact
-      scoped_preservesVariable (lowerStatements context body)
-        CompCert.V318.Clight.Statement.sourceSeq bodyIH
-  case case8 =>
-    intro body bodyIH
-    rw [lowerStatement]
-    exact bodyIH.bind fun _ =>
-      PreservesVariable.pure _
-  case case9 =>
-    intro style condition thenBranch elseBranch thenIH elseIH
-    rw [lowerStatement]
-    exact
-      (lowerExpr_preservesVariables
-        context condition).preservesVariable.bind fun condition' =>
-          thenIH.bind fun thenBranch' =>
-            elseIH.bind fun elseBranch' =>
-              by
-                cases thenBranch <;> cases elseBranch <;>
-                  exact PreservesVariable.pure _
-  case case10 =>
-    intro discriminant arms armsIH
-    rw [lowerStatement]
-    exact
-      (lowerExpr_preservesVariables
-        context discriminant).preservesVariable.bind fun _ =>
-          armsIH.bind fun _ =>
-            PreservesVariable.pure _
-  case case11 =>
-    intro condition body bodyIH
-    rw [lowerStatement]
-    exact
-      (lowerExpr_preservesVariables
-        context condition).preservesVariable.bind fun _ =>
-          bodyIH.bind fun _ =>
-            PreservesVariable.pure _
-  case case12 =>
-    rw [lowerStatement]
-    exact PreservesVariable.pure _
-  case case13 =>
-    intro value
-    rw [lowerStatement]
-    exact
-      (lowerExpr_preservesVariables
-        context value).preservesVariable.bind fun _ =>
-          PreservesVariable.pure _
-  case case14 =>
-    intro label
-    rw [lowerStatement]
-    exact
-      (resolveIdentifier_preservesVariables
-        context label).preservesVariable.bind fun _ =>
-          PreservesVariable.pure _
-  case case15 =>
-    intro name body bodyIH
-    rw [lowerStatement]
-    exact
-      (resolveIdentifier_preservesVariables
-        context name).preservesVariable.bind fun _ =>
-          bodyIH.bind fun _ =>
-            PreservesVariable.pure _
-  case case16 =>
-    rw [lowerArms]
-    exact PreservesVariable.pure _
-  case case17 =>
-    intro value body arms bodyIH armsIH
-    rw [lowerArms]
-    exact bodyIH.bind fun _ =>
-      armsIH.bind fun _ =>
-        PreservesVariable.pure _
-  case case18 =>
-    rw [lowerStatements]
-    exact PreservesVariable.pure _
-  case case19 =>
-    intro statement statements headIH tailIH
-    rw [lowerStatements]
-    exact headIH.bind fun _ =>
-      tailIH.bind fun _ =>
-        PreservesVariable.pure _
+    PreservesVariable (lowerStatement context statement) :=
+  fun initialState result finalState item lowered resolved =>
+    lowerStatement_preservesRelation (relation := RetainsVariables) context statement
+      initialState result finalState lowered item resolved
 
 /--
 Every successful statement-list lowering preserves each automatic-variable
@@ -1164,126 +1149,34 @@ pair accumulated before the list began.
 -/
 theorem lowerStatements_preservesVariable (context : Context)
     (statements : List Surface.Statement) :
-    PreservesVariable (lowerStatements context statements) := by
-  induction statements with
-  | nil =>
-      rw [lowerStatements]
-      exact PreservesVariable.pure _
-  | cons statement statements ih =>
-      rw [lowerStatements]
-      exact (lowerStatement_preservesVariable context statement).bind fun _ =>
-        ih.bind fun _ =>
-          PreservesVariable.pure _
-
-/-
-Lowering declaration-free Surface-C syntax preserves the exact accumulated
-Clight automatic-variable list.
--/
-
-mutual
+    PreservesVariable (lowerStatements context statements) :=
+  fun initialState result finalState item lowered resolved =>
+    lowerStatements_preservesRelation (relation := RetainsVariables) context statements
+      initialState result finalState lowered item resolved
 
 /-- Lowering a declaration-free statement leaves the automatic-variable list unchanged. -/
 theorem DeclarationFreeStatement.lowering_preservesVariables
     {statement : Surface.Statement}
     (free : DeclarationFreeStatement statement)
     (context : Context) :
-    PreservesVariables (lowerStatement context statement) := by
-  cases free with
-  | skip =>
-      rw [lowerStatement]
-      exact PreservesVariables.pure _
-  | expression value =>
-      rw [lowerStatement]
-      exact (lowerEffect_preservesVariables context value).bind fun _ =>
-        PreservesVariables.pure _
-  | assign left right =>
-      rw [lowerStatement]
-      exact (lowerLValue_preservesVariables context left).bind fun _ =>
-        (lowerExpr_preservesVariables context right).bind fun _ =>
-          PreservesVariables.pure _
-  | block bodyFree =>
-      rw [lowerStatement]
-      exact scoped_preservesVariables
-        (lowerStatements context _)
-        Clight.Statement.sourceSeq
-        (bodyFree.lowering_preservesVariables context)
-  | codeBlock bodyFree =>
-      rw [lowerStatement]
-      exact scoped_preservesVariables
-        (lowerStatements context _)
-        Clight.Statement.sourceSeq
-        (bodyFree.lowering_preservesVariables context)
-  | sequence bodyFree =>
-      rw [lowerStatement]
-      exact (bodyFree.lowering_preservesVariables context).bind fun _ =>
-        PreservesVariables.pure _
-  | ifThenElse style condition thenFree elseFree =>
-      rw [lowerStatement]
-      exact (lowerExpr_preservesVariables context condition).bind fun _ =>
-        (thenFree.lowering_preservesVariables context).bind fun _ =>
-          (elseFree.lowering_preservesVariables context).bind fun _ => by
-            cases thenFree <;> cases elseFree <;>
-              exact PreservesVariables.pure _
-  | switch discriminant armsFree =>
-      rw [lowerStatement]
-      exact (lowerExpr_preservesVariables context discriminant).bind fun _ =>
-        (armsFree.lowering_preservesVariables context).bind fun _ =>
-          PreservesVariables.pure _
-  | whileLoop condition bodyFree =>
-      rw [lowerStatement]
-      exact (lowerExpr_preservesVariables context condition).bind fun _ =>
-        (bodyFree.lowering_preservesVariables context).bind fun _ =>
-          PreservesVariables.pure _
-  | returnNone =>
-      rw [lowerStatement]
-      exact PreservesVariables.pure _
-  | returnSome value =>
-      rw [lowerStatement]
-      exact (lowerExpr_preservesVariables context value).bind fun _ =>
-        PreservesVariables.pure _
-  | gotoStatement label =>
-      rw [lowerStatement]
-      exact (resolveIdentifier_preservesVariables context label).bind fun _ =>
-        PreservesVariables.pure _
-  | label name bodyFree =>
-      rw [lowerStatement]
-      exact (resolveIdentifier_preservesVariables context name).bind fun _ =>
-        (bodyFree.lowering_preservesVariables context).bind fun _ =>
-          PreservesVariables.pure _
+    PreservesVariables (lowerStatement context statement) :=
+  free.lowering_preservesRelation (relation := SameVariables) context
 
 /-- Lowering a declaration-free statement list leaves the automatic-variable list unchanged. -/
 theorem DeclarationFreeStatements.lowering_preservesVariables
     {statements : List Surface.Statement}
     (free : DeclarationFreeStatements statements)
     (context : Context) :
-    PreservesVariables (lowerStatements context statements) := by
-  cases free with
-  | nil =>
-      rw [lowerStatements]
-      exact PreservesVariables.pure _
-  | cons headFree tailFree =>
-      rw [lowerStatements]
-      exact (headFree.lowering_preservesVariables context).bind fun _ =>
-        (tailFree.lowering_preservesVariables context).bind fun _ =>
-          PreservesVariables.pure _
+    PreservesVariables (lowerStatements context statements) :=
+  free.lowering_preservesRelation (relation := SameVariables) context
 
 /-- Lowering a declaration-free switch-arm list with `lowerArms` leaves the automatic-variable list unchanged. -/
 theorem DeclarationFreeArms.lowering_preservesVariables
     {arms : List (Option Nat × List Surface.Statement)}
     (free : DeclarationFreeArms arms)
     (context : Context) :
-    PreservesVariables (lowerArms context arms) := by
-  cases free with
-  | nil =>
-      rw [lowerArms]
-      exact PreservesVariables.pure _
-  | cons value bodyFree tailFree =>
-      rw [lowerArms]
-      exact (bodyFree.lowering_preservesVariables context).bind fun _ =>
-        (tailFree.lowering_preservesVariables context).bind fun _ =>
-          PreservesVariables.pure _
-
-end
+    PreservesVariables (lowerArms context arms) :=
+  free.lowering_preservesRelation (relation := SameVariables) context
 
 /--
 A successful lowering of an automatic local declaration without an

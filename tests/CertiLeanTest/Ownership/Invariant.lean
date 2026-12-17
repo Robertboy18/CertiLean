@@ -607,13 +607,13 @@ theorem oneCell_holds_box (ctx : Ownership.Ctx) :
 
 /-- An image of one cell without fields, passed once to an owned parameter, shares no cell. -/
 theorem singleCell_unshared :
-    ImageUnshared [⟨0, []⟩] [.ref 0] := by
+    ImageUnshared [⟨0, [], [], []⟩] [.ref 0] := by
   unfold ImageUnshared
   decide
 
 /-- The same cell passed to two owned parameters is shared. -/
 theorem singleCell_twice_shared :
-    ¬ ImageUnshared [⟨0, []⟩] [.ref 0, .ref 0] := by
+    ¬ ImageUnshared [⟨0, [], [], []⟩] [.ref 0, .ref 0] := by
   unfold ImageUnshared
   decide
 
@@ -905,7 +905,7 @@ theorem oneCell_tracks_constructor (primitives : Primitives) (ctx : Ownership.Ct
 open CertiLean.CompCert.V318.Concrete.Runtime (HeapImage ImageValue ImageArguments) in
 /-- One cell with tag 0 and no fields, passed by reference. -/
 def singleCellArguments : ImageArguments where
-  image := [⟨0, []⟩]
+  image := [⟨0, [], [], []⟩]
   values := [.ref 0]
   wellFormed := by
     simp [HeapImage.WellFormed, HeapImage.WellFormedFrom,
@@ -925,7 +925,7 @@ theorem singleCell_tracks_initial (primitives : Primitives) :
       ((HeapImage.source singleCellArguments.image).write (uniqFVarId 1) (.heap 0))
       ((HeapImage.source singleCellArguments.image).write (uniqFVarId 1) (.heap 0)) := by
   refine Tracks.initial (primitives := primitives) singleCellArguments (by simp) rfl ?_ ?_
-  · show ImageUnshared [⟨0, []⟩] [.ref 0]
+  · show ImageUnshared [⟨0, [], [], []⟩] [.ref 0]
     exact singleCell_unshared
   · intro param value hmem hnone
     simp only [singleCellArguments, List.zip_cons_cons, List.zip_nil_right, List.mem_singleton,

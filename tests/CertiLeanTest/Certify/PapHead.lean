@@ -17,40 +17,48 @@ of `ExceptT.instMonadLiftExcept`, the body
 let x_6 := pap liftA._redArg._lam_0 x_5; return x_6`, where `x_3` is the instance. The counted
 route reads the head up to the partial applications (`Counted.papHead?`): the projections,
 increments and releases go to `ClosureOwnedBodyReady`, on the released instance of a constructor
-type, the partial applications to `ClosureBodyReady.pap`, and the claim is
-`EndToEnd.ModuleEntryClosureOwnedRefines`. `finallyA` and `finallyS`, copies of `ExceptT.finally`
-and `StateT.tryFinally`, keep a second field of the instance and an owned parameter for the last
-of two partial applications, the first of which it captures.
+type, the partial applications to `ClosureBodyReadyOn.pap`, all at the pointed closure relation of
+its generated callee, and the claim is `EndToEnd.ModuleEntryClosureOwnedRootsRefines`: from the
+initial memory of the program, whose closure blocks the body returns. `finallyA` and `finallyS`,
+copies of `ExceptT.finally` and `StateT.tryFinally`, keep a second field of the instance and an
+owned parameter for the last of two partial applications, the first of which it captures; their
+claim is the same.
 
 Without `@[always_inline]` the compiler splits such an instance into a reduceArity wrapper
 `let x_4 := g._redArg x_3; return x_4` and the callee `g._redArg` with that body. The counted
-route certifies the wrapper with the call node with pointers
-(`ClosureOwnedBodyReady.ofCheckCallWith` at `ClosureOwnedBodyReady.papCallNode`): `optionForM`, a
+route certifies the wrapper with the call node with pointers at the pointed closure relation
+(`ClosureOwnedBodyReady.ofCheckCallWith` at `ClosureOwnedBodyReady.papCallNodeTaggedAt` with no
+tagged parameter): `optionForM`, a
 copy of `Option.instForMOfMonad` that partially applies `Option.forM` of another module, `liftB`,
 `liftA` without `@[always_inline]`, and `optionForIn'`, a copy of
 `Option.instForIn'InferInstanceMembershipOfMonad` whose callee's second partial application
-captures the first, are certified at `EndToEnd.ModuleEntryClosureOwnedRefines`; `altS`, whose
+captures the first, are certified at `EndToEnd.ModuleEntryClosureOwnedRootsRefines`; `altS`, whose
 callee calls a function before a case block, stays rejected.
 
 A body may also be one `cases` block whose arms each release before partial applications or
 before a return (`Counted.papCases?`): `spAnd` and `spNot`, copies of `Std.Do.SPred.and` and
-`Std.Do.SPred.not`, are certified at `EndToEnd.ModuleEntryClosureOwnedRefines`. A reduceArity
+`Std.Do.SPred.not`, are certified at `EndToEnd.ModuleEntryClosureOwnedRootsRefines`. A reduceArity
 wrapper whose callee is one such `cases` block on an object parameter is certified with the call
 node `ClosureOwnedBodyReady.papCallNodeCases`, which reads the constructor tag of the
 discriminant off the callee's own run: `spPure`, `spExists` and `spForall`, copies of
 `Std.Do.SPred.pure`, `Std.Do.SPred.exists` and `Std.Do.SPred.forall`, are certified at
-`EndToEnd.ModuleEntryClosureOwnedRefines`; `spTwo`, whose callee has a second `cases` block in an
+`EndToEnd.ModuleEntryClosureOwnedRootsRefines`, with the node
+`ClosureOwnedBodyReady.papCallNodeCasesAt`; `spTwo`, whose callee has a second `cases` block in an
 arm, stays rejected. The same node certifies a wrapper whose callee is one `cases` block on an
 object parameter whose arms release and apply closures, with no partial application:
 `liftE` and `sumElim`, copies of `liftExcept` and `Sum.elim`, and `orElseL` and `orElseS`, whose
 callees' arms project no field, the first a copy of `Except.orElseLazy`, are certified at
-`EndToEnd.ModuleEntryClosureOwnedRefines`. A wrapper whose callee inspects several object
-parameters on every path, in nested `cases` blocks after releases (`PathsCases.pathsTree?`), is
-certified with the call node `ClosureOwnedBodyReady.papCallNodePaths`: `optBeq4`, of the shape
-of the derived `BEq (Option α)` with all four pairs of constructors, and
-`instDecidableEqSumD.decEq`, the derived `DecidableEq` of a copy of `Sum`, are certified at
-`EndToEnd.ModuleEntryClosureOwnedRefines`; `optBeq`, whose callee's inner `cases` blocks have a
-`default` alternative, so that the other option is not inspected on every path, stays rejected.
+`EndToEnd.ModuleEntryClosureOwnedRootsRefines`, with the node
+`ClosureOwnedBodyReady.papCallNodeCasesAt` at the pointed closure relation. A wrapper whose
+callee inspects several object parameters on every path, in nested `cases` blocks after releases
+(`PathsCases.pathsTree?`), is certified with the call node
+`ClosureOwnedBodyReady.papCallNodeTaggedAt` at the pointed closure relation, the tags of the
+arguments from `CasesOnPathsWith.keptFacts_of_closedCall`: `optBeq4`, of the shape of the derived
+`BEq (Option α)` with all four pairs of constructors, and `instDecidableEqSumD.decEq`, the derived
+`DecidableEq` of a copy of `Sum`, are certified at
+`EndToEnd.ModuleEntryClosureOwnedRootsRefines`; `optBeq`, whose callee's inner `cases` blocks
+have a `default` alternative, so that the other option is not inspected on every path, stays
+rejected.
 These are examples of one general step for every body of these shapes, not proofs about these
 functions.
 
@@ -301,17 +309,20 @@ error: certilean: G (residual): callee: the body validator leaves 1 hole in the 
 #guard_msgs (drop warning, all) in
 certilean altS
 
--- The claims are `ModuleEntryClosureOwnedRefines`, of a body with an owned head at the header.
+-- The claims of the bodies with an owned head at the header, with or without partial
+-- applications in a call: `ModuleEntryClosureOwnedRootsRefines`.
 open Lean Meta in
 run_meta do
-  for name in [``liftA, ``finallyA, ``finallyS, ``optionForM, ``liftB, ``optionForIn',
-      ``spAnd, ``spNot, ``spPure, ``spExists, ``spForall, ``liftE, ``sumElim, ``orElseL,
-      ``orElseS, ``optBeq4, ``instDecidableEqSumD.decEq] do
+  let claims := [``liftA, ``finallyA, ``finallyS, ``spAnd, ``spNot, ``liftE, ``sumElim, ``orElseL,
+      ``orElseS, ``optBeq4, ``instDecidableEqSumD.decEq, ``optionForM, ``liftB, ``optionForIn',
+      ``spPure, ``spExists, ``spForall].map
+      (·, ``CertiLean.EndToEnd.ModuleEntryClosureOwnedRootsRefines)
+  let mut unexpected := #[]
+  for (name, claim) in claims do
     let info ← getConstInfo (name ++ `certified ++ `refines)
-    forallTelescope info.type fun _ body => do
-      unless body.getAppFn.constName? ==
-          some ``CertiLean.EndToEnd.ModuleEntryClosureOwnedRefines do
-        throwError "{name}: unexpected claim {body}"
+    let head ← forallTelescope info.type fun _ body => pure body.getAppFn.constName?
+    unless head == some claim do unexpected := unexpected.push (name, head)
+  unless unexpected.isEmpty do throwError "unexpected claims {unexpected}"
 
 -- The premise `pointers` of each claim with partial applications is over the functions
 -- `f ∈ paps`.

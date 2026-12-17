@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Heap.CountedLetSteps
 import CertiLean.Runtime.SetGuard
+import CertiLean.Simulation.Concrete.Heap.CountedKeeping
 
 /-!
 # Counted steps of the certified body constructors
@@ -31,10 +32,12 @@ With these steps:
   parameter (`DeclaredNonvoid.of_nonvoid`), and a run from all the arguments of such a call is an
   `EntriesRun` (`EntriesRun.of_declaredNonvoid`);
 * `CalleeBodyReadyWith.countedReturnRecursiveGuarded`: the counted simulation of every body with
-  `CalleeBodyReadyWith` at the fact `Q → GuardedAt sourceJoins state code` of the setter check
-  (`Runtime.setsGuarded`), for every proposition `Q` under which the calls keep counted objects
-  counted; `CalleeBodyReadyWith.countedReturnRecursiveAbove` is its case at `Q := False`, the fact
-  `True`;
+  `CalleeBodyReadyWith` at the fact `Q → GuardedAt calls sourceJoins state code` of the setter
+  check (`Runtime.setsGuarded calls`), for every proposition `Q` under which the steps keep counted
+  objects counted, calls and closure applications too at `calls = true`;
+  `CalleeBodyReadyWith.countedReturnRecursiveAbove` is its case at `Q := counted = true` and
+  `calls = true` when the calls keep counted objects counted and the body passes the setter check,
+  both only at `counted = true`;
 * `CalleeBodyReady.countedReturnRecursive`: the counted form of
   `CalleeBodyReady.framedLocatedRecursive`. Every body with `CalleeBodyReady` has a counted
   simulation from `headroom` to every `finalHeadroom ≤ headroom` with `1 + headroom < 2 ^ 31` at
@@ -303,9 +306,10 @@ theorem EntriesRun.of_declaredNonvoid
   · exact .inr ⟨fun d member named => declared ⟨d, member, named⟩, ran⟩
 
 /-- The facts at a code hold at the code after its leading `sset` and `uset` steps on `target`. -/
-theorem guardedAt_strip {joins : JoinEnv} {state : CertiLean.Runtime.State} (target : FVarId) :
-    ∀ {code : Code .impure}, CertiLean.Runtime.GuardedAt joins state code →
-      CertiLean.Runtime.GuardedAt joins state (ScalarSetChain.strip target code)
+theorem guardedAt_strip {calls : Bool} {joins : JoinEnv} {state : CertiLean.Runtime.State}
+    (target : FVarId) :
+    ∀ {code : Code .impure}, CertiLean.Runtime.GuardedAt calls joins state code →
+      CertiLean.Runtime.GuardedAt calls joins state (ScalarSetChain.strip target code)
   | .sset _ _ _ _ _ _ _, guarded => by
       unfold ScalarSetChain.strip
       split
@@ -369,10 +373,11 @@ room for `headroom` (`room`), every body `code` certified by
 `CalleeBodyReadyWith … counted statics.pointers cells tails false` whose returns have the
 representation of `returnType`, at headroom `0` when `counted = true` (`atZero`), has a counted
 simulation in `callee.lowered` from `headroom` to every final headroom `finalHeadroom ≤ headroom` at
-the fact `Q → GuardedAt sourceJoins state code`, for every proposition `Q` under which the
-primitives with calls `R` keep counted objects counted (`keepsOf`): the facts of the setter check
-(`Runtime.setsGuarded`) at the entry hold at every step of the run, and the steps keep them
-(`GuardedAt.letStep`, `GuardedAt.cases`, `GuardedAt.write`, `GuardedAt.setTag`,
+the fact `Q → GuardedAt calls sourceJoins state code`, for every proposition `Q` under which the
+steps of the primitives with calls `R` keep counted objects counted, calls and closure
+applications too at `calls = true` (`keepsOf`, `Runtime.Primitives.KeepsCountedAt`): the facts of
+the setter check (`Runtime.setsGuarded calls`) at the entry hold at every step of the run, and the
+steps keep them (`GuardedAt.letStep`, `GuardedAt.cases`, `GuardedAt.write`, `GuardedAt.setTag`,
 `GuardedAt.objectSet`, `GuardedAt.increment`), whose result relation keeps the counts
 (`CountedReturnRecursive`), over the primitives with calls `R`, for every returned source result, at
 every function and execution continuation, entry locals, root world, `reserved` blocks, root memory
@@ -430,7 +435,8 @@ theorem countedReturnRecursiveGuarded
       ∀ name arguments state finalState result, R name arguments state finalState result →
         Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
           Source.Model.leave name arguments state finalState result)
-    (keepsOf : Q → ({ primitives with call := R } : Runtime.Primitives).KeepsCounted)
+    {calls : Bool}
+    (keepsOf : Q → ({ primitives with call := R } : Runtime.Primitives).KeepsCountedAt calls)
     {headroom finalHeadroom : Nat}
     {above : (Block → Prop) → BlockAllocation → Memory.State → Prop}
     (refined : CountedCallsRefineAbove above program runtime projectionIds P functions headroom R)
@@ -441,6 +447,7 @@ theorem countedReturnRecursiveGuarded
     (le : finalHeadroom ≤ headroom)
     {counted : Bool}
     (atZero : counted = true → headroom = 0)
+    (qOf : counted = true → Q)
     {code : Code .impure}
     {statics : StaticValues}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
@@ -496,7 +503,8 @@ theorem countedReturnRecursiveGuarded
     CountedReturnRecursive program runtime { primitives with call := R } projectionIds
       callee.directContext callee.lowered functionContinuation executionContinuation targetLocals
       rootAllocation reserved rootMemory returnType sourceJoins (.returned result bodyState)
-      headroom finalHeadroom (fun state => Q → Runtime.GuardedAt sourceJoins state code) code := by
+      headroom finalHeadroom (fun state => Q → Runtime.GuardedAt calls sourceJoins state code)
+      code := by
   have namesNodup : (program.input.definitions.map Prod.fst).Nodup := by
     rw [checkedProgramInput]
     exact certified.definitionNamesNodup
@@ -576,9 +584,11 @@ theorem countedReturnRecursiveGuarded
           ⟨checkedProgramInput, directContext_eq, callee.functionNames⟩ setterHeader setters
           littleEndian valueShape reference room
           (nextFact := fun state => Q →
-            Runtime.GuardedAt sourceJoins state (ScalarSetChain.strip declaration.fvarId next))
+            Runtime.GuardedAt calls sourceJoins state
+              (ScalarSetChain.strip declaration.fvarId next))
           (extra := fun _ _ _ => True)
-          (fun holds evaluation q => guardedAt_strip _ ((holds q).letStep (keepsOf q) evaluation))
+          (fun holds _ evaluation q =>
+            guardedAt_strip _ ((holds q).letStep (keepsOf q) evaluation))
           (fun _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ => trivial)
           (fun holds set q => (holds q).keep (Runtime.ScalarSet.keepsCounted set))
           (fun holds set q => (holds q).keep (Runtime.USizeSet.keepsCounted set)))
@@ -713,7 +723,7 @@ theorem countedReturnRecursiveGuarded
             ⟨boxHeader,
               callee.functionNames.runtimeIdentifierAbsent Clight1.BoxHeader.boxName
                 boxHeader.boxIdentifier BoxFunctionNames.boxGeneratedNameSeparation
-                boxHeader.boxIdentifier_eq⟩)
+                boxHeader.runtime.initialization.boxIdentifier_eq⟩)
           room
           (fun holds evaluation q => (holds q).letStep (keepsOf q) evaluation)
           (nextRecursive returnsReady.letDecl_next)
@@ -812,16 +822,18 @@ theorem countedReturnRecursiveGuarded
             rw [valueShape]
             exact (EvalLet.isShared_iff _ _ _ _ _ _).mpr ⟨_, read, shared⟩))
           (nextRecursive returnsReady.letDecl_next)
-  | setTag _ includes header _ nextRecursive =>
+  | setTag countedEq includes header _ nextRecursive =>
       exact
         LocatedEntryRelation.countedOfTrueStep
           (LocatedEntryRelation.countedSetTagRecursive (certified := certified)
             (primitives := { primitives with call := R })
             (functionDeclaration := callee.declaration) includes
             ⟨checkedProgramInput, directContext_eq, callee.functionNames⟩ header
-            (fun holds _ set q => ((holds q).setTag set).2) (by intros; trivial))
+            (fun holds _ set q => ((holds q).setTag set).2)
+            (fun holds => (holds (qOf countedEq)).counted fun _ _ checked => by
+              simpa [Runtime.setsGuarded] using checked) (by intros; trivial))
           (nextRecursive (by cases returnsReady; assumption))
-  | @objectSet _ _ value _ _ includes header _ nextRecursive =>
+  | @objectSet _ _ value _ countedEq includes header _ nextRecursive =>
       cases value with
       | erased =>
           exact
@@ -831,6 +843,8 @@ theorem countedReturnRecursiveGuarded
                 (functionDeclaration := callee.declaration) includes
                 ⟨checkedProgramInput, directContext_eq, callee.functionNames⟩ header
                 (fun holds _ set q => ((holds q).objectSet set).2)
+                (fun holds => (holds (qOf countedEq)).counted fun _ _ checked => by
+                  simpa [Runtime.setsGuarded] using checked)
                 (by unfold KeepsPreserveTarget; intros; trivial)
                 (by intros; trivial))
               (nextRecursive (by cases returnsReady; assumption))
@@ -841,7 +855,9 @@ theorem countedReturnRecursiveGuarded
                 (primitives := { primitives with call := R })
                 (functionDeclaration := callee.declaration) includes
                 ⟨checkedProgramInput, directContext_eq, callee.functionNames⟩ header
-                (fun holds _ _ set q => ((holds q).objectSet set).2) (by intros; trivial))
+                (fun holds _ _ set q => ((holds q).objectSet set).2)
+                (fun holds => (holds (qOf countedEq)).counted fun _ _ checked => by
+                  simpa [Runtime.setsGuarded] using checked) (by intros; trivial))
               (nextRecursive (by cases returnsReady; assumption))
       | type _ impure => cases impure
   | natCall _ call _ _ _ outside stuck =>
@@ -853,7 +869,11 @@ theorem countedReturnRecursiveGuarded
 
 /--
 **The counted simulation of a certified body to its return, from the caller worlds of a
-premise.** `countedReturnRecursiveGuarded` at `Q := False`, where the fact holds at every state.
+premise.** `countedReturnRecursiveGuarded` at `Q := counted = true`, whose fact holds at the
+entry with no open setter guard when the body passes the setter check at `counted = true`
+(`guarded`, the check `setsGuarded calls`), when the steps under `R` keep counted objects
+counted at `counted = true`, calls and closure applications too at `calls = true` (`keeps`,
+`Runtime.Primitives.KeepsCountedAt calls`).
 
 `framedLocatedRecursive` (`Body/Callee.lean`) with counts: let `callee` be a generated function of
 the module `P` in the checked program `program` assembled from `certified` (`checkedProgramInput`),
@@ -941,6 +961,10 @@ theorem countedReturnRecursiveAbove
     (ready :
       CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
         counted statics.pointers cells tails false code)
+    {calls : Bool}
+    (keeps :
+      counted = true → ({ primitives with call := R } : Runtime.Primitives).KeepsCountedAt calls)
+    (guarded : counted = true → Runtime.setsGuarded calls [] [] code = true)
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
     {functionContinuation executionContinuation :
@@ -991,9 +1015,10 @@ theorem countedReturnRecursiveAbove
       rootAllocation reserved rootMemory returnType sourceJoins (.returned result bodyState)
       headroom finalHeadroom (fun _ => True) code := by
   intro valid avoids below unreserved _ _ _ _ _ located counts _
-  exact countedReturnRecursiveGuarded (Q := False) checkedProgramInput baseContext_eq closed
-    False.elim refined entries room le atZero ready returnsReady valueTyped filled onceReads placed
-    staticReads aboveAt restarts valid avoids below unreserved located counts False.elim
+  exact countedReturnRecursiveGuarded (Q := counted = true) checkedProgramInput
+    baseContext_eq closed keeps refined entries room le atZero id ready returnsReady valueTyped
+    filled onceReads placed staticReads aboveAt restarts valid avoids below unreserved located
+    counts fun allowed => ⟨[], [], trivial, guarded allowed, fun _ absent => nomatch absent⟩
 
 /--
 **The counted simulation of a certified body that reads statics and once cells, to its return.**
@@ -1072,6 +1097,10 @@ theorem countedReturnRecursive
     (ready :
       CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
         counted statics.pointers cells false false code)
+    {calls : Bool}
+    (keeps :
+      counted = true → ({ primitives with call := R } : Runtime.Primitives).KeepsCountedAt calls)
+    (guarded : counted = true → Runtime.setsGuarded calls [] [] code = true)
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
     {functionContinuation executionContinuation :
@@ -1107,7 +1136,7 @@ theorem countedReturnRecursive
       headroom finalHeadroom (fun _ => True) code :=
   countedReturnRecursiveAbove (above := fun _ _ _ => True) checkedProgramInput baseContext_eq
     closed refined.above (fun caller others => (entries caller others).above) room le atZero ready
-    returnsReady valueTyped filled
+    keeps guarded returnsReady valueTyped filled
     onceReads placed staticReads (fun _ _ => trivial)
 
 end CalleeBodyReadyWith
@@ -1183,7 +1212,8 @@ theorem countedReturnRecursive
       headroom finalHeadroom (fun _ => True) code :=
   CalleeBodyReadyWith.countedReturnRecursive checkedProgramInput baseContext_eq closed refined
     (fun _ _ => entries) room le (fun counted_eq => absurd counted_eq Bool.false_ne_true) ready
-    returnsReady
+    (calls := true) (fun counted_eq => absurd counted_eq Bool.false_ne_true)
+    (fun counted_eq => absurd counted_eq Bool.false_ne_true) returnsReady
     (statics := ⟨[], fun _ => .tagged 0⟩) (value := fun _ => .tagged 0)
     (fun _ member => nomatch member) (fun member => nomatch member)
     (fun _ member => nomatch member) (fun _ member => nomatch member)
@@ -1266,6 +1296,14 @@ structure ReadySignaturesAt
   primitiveRuns :
     ∀ headroom, HeadroomFits headroom →
       CountedCallsRefine program runtime projectionIds P functions headroom primitives.call
+  /-- At `counted = true`, for some flag `calls`, the primitives keep counted objects counted,
+  calls and closure applications too at `calls = true` (`Primitives.KeepsCountedAt`), and the body
+  of the callee of every signature passes the setter check `setsGuarded calls`. -/
+  guarded :
+    counted = true → ∃ calls, primitives.KeepsCountedAt calls ∧
+      ∀ {name signature}, signatures name = some signature →
+        Runtime.setsGuarded calls [] [] signature.callee.code = true :=
+    by exact fun allowed => absurd allowed Bool.false_ne_true
 
 /--
 **Signatures of the generated callees of a module, for all programs and every predicate.** Let
@@ -1373,7 +1411,12 @@ theorem exists_of_mapped
         primitives.call name arguments state finalState result → ∀ d ∈ P, d.name ≠ name)
     (primitiveRuns :
       ∀ headroom, HeadroomFits headroom →
-        CountedCallsRefine program runtime projectionIds P functions headroom primitives.call) :
+        CountedCallsRefine program runtime projectionIds P functions headroom primitives.call)
+    (guarded :
+      counted = true → ∃ calls, primitives.KeepsCountedAt calls ∧
+        ∀ d ∈ P, functions d.name ≠ none → ∀ body, d.value = .code body →
+          Runtime.setsGuarded calls [] [] body = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true) :
     ∃ signatures,
       ReadySignaturesAt certified program runtime projectionIds P primitives functions counted
         signatures := by
@@ -1403,7 +1446,12 @@ theorem exists_of_mapped
           primitive name arguments state finalState result call d (mapped.1 mem).1
       unmapped := fun d mem _ _ none_eq =>
         Classical.byContradiction fun some => named d (mapped.2 ⟨mem, some⟩) none_eq
-      primitiveRuns := primitiveRuns }⟩
+      primitiveRuns := primitiveRuns
+      guarded := fun allowed =>
+        let ⟨calls, keeps, checked⟩ := guarded allowed
+        ⟨calls, keeps, fun {_ signature} some_eq =>
+          checked _ (mapped.1 (facts some_eq).2.1).1 (mapped.1 (facts some_eq).2.1).2 _
+            signature.callee.value⟩ }⟩
 
 /--
 **A module whose declarations have certified callees has ready signatures.**
@@ -1432,11 +1480,18 @@ theorem exists_of_callees
         primitives.call name arguments state finalState result → ∀ d ∈ P, d.name ≠ name)
     (primitiveRuns :
       ∀ headroom, HeadroomFits headroom →
-        CountedCallsRefine program runtime projectionIds P functions headroom primitives.call) :
+        CountedCallsRefine program runtime projectionIds P functions headroom primitives.call)
+    (keeps : counted = true → primitives.KeepsCounted :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true)
+    (guarded :
+      counted = true → ∀ d ∈ P, ∀ body, d.value = .code body →
+        Runtime.setsGuarded true [] [] body = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true) :
     ∃ signatures,
       ReadySignaturesAt certified program runtime projectionIds P primitives functions counted
         signatures :=
   exists_of_mapped checkedProgramInput (fun d mem _ => callees d mem) nodup primitive primitiveRuns
+    fun allowed => ⟨true, keeps allowed, fun d mem _ => guarded allowed d mem⟩
 
 /--
 **Counted calls at the signatures give `CountedCallsRefine` (claim level 1).**
@@ -1571,6 +1626,15 @@ theorem countedBodiesOn
   body R closed calls _ signature signature_eq :=
     CountedBodyOn.of_countedReturnRecursive fun _ _ headroom admitted fits _ _ _ _ _ => by
       rw [readies.cost_eq signature_eq, Nat.add_zero] at fits ⊢
+      obtain ⟨guardCalls, keeps, checked⟩ :
+          ∃ guardCalls, (counted = true → primitives.KeepsCountedAt guardCalls) ∧
+            (counted = true →
+              Runtime.setsGuarded guardCalls [] [] signature.callee.code = true) := by
+        cases counted
+        · exact ⟨true, fun allowed => absurd allowed Bool.false_ne_true,
+            fun allowed => absurd allowed Bool.false_ne_true⟩
+        · obtain ⟨guardCalls, keeps, checked⟩ := readies.guarded rfl
+          exact ⟨guardCalls, fun _ => keeps, fun _ => checked signature_eq⟩
       exact
         CalleeBodyReadyWith.countedReturnRecursive readies.checkedProgramInput
           (readies.baseContext_eq signature_eq) closed
@@ -1579,8 +1643,10 @@ theorem countedBodiesOn
             readies.countedCallsRefineEntries_of_countedCallsOn nonvoid admitted fits closed calls)
           fits
           (Nat.le_refl _) (fun counted_eq => atZero counted_eq headroom admitted)
-          (readies.ready signature_eq) signature.callee.returnTypesReady
-          (statics := ⟨[], fun _ => .tagged 0⟩) (value := fun _ => .tagged 0)
+          (readies.ready signature_eq) (calls := guardCalls)
+          (fun allowed => (keeps allowed).closedCall closed) checked
+          signature.callee.returnTypesReady (statics := ⟨[], fun _ => .tagged 0⟩)
+          (value := fun _ => .tagged 0)
           (fun _ member => nomatch member) (fun member => nomatch member)
           (fun _ member => nomatch member) (fun _ member => nomatch member)
           (fun _ member => nomatch member)

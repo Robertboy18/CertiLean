@@ -72,6 +72,38 @@ open CertiLean.EmitC
 open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
 
+/-- `CountedDropsWarmModuleCallRefinesAtPrims` from the calls of a precondition `pre`: every
+terminating run of the body `code` of `declaration` over the closed calls of `P` at
+`primitives`, from arguments under `pre declaration.name`, is a
+`ClightCallRunAtWarm (WithCounts 0 (MpzTied ghost entry)) warm` of `function` from the entries of
+the arguments at the parameters that are not void (`nonvoidEntries`) at the headed ghost
+`ghost = (ghostOf entry entryHeap).headed`: the run from every caller world that extends `entry`,
+whose memory the ghost ties to the source heap of the caller, in which every heap object has its
+count, and that satisfies `warm` at the reserved blocks. -/
+def CountedDropsWarmModuleCallRefinesOn
+    (pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop)
+    (primitives : CertiLean.Runtime.Primitives)
+    (base : MpzGhost → Runtime.Interface)
+    (ghostOf : BlockAllocation → CertiLean.Runtime.Heap → MpzGhost)
+    (program : CheckedProgram) (projectionIds : ProjectionHeaderClight.Identifiers)
+    (warm : (Block → Prop) → BlockAllocation → Memory.State → Prop)
+    (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
+    (code : Code .impure) : Prop :=
+  ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap) arguments state entryState
+    result bodyState,
+    ParametersTyped declaration.params.toList arguments →
+    pre declaration.name arguments state →
+    bindParams (CertiLean.Runtime.model (primitives.closeCalls P))
+        declaration.params.toList arguments (Source.Model.enter state) = some entryState →
+    Exec (CertiLean.Runtime.model (primitives.closeCalls P)) .empty entryState code
+        (.returned result bodyState) →
+    ClightCallRunAtWarm (WithCounts 0 (MpzTied (ghostOf entry entryHeap).headed entry)) warm
+      program
+      (ContractLayer.extend (base (ghostOf entry entryHeap).headed)
+        (ghostOf entry entryHeap).headed) projectionIds function
+      (GeneratedValueType · declaration.type) (nonvoidEntries declaration.params.toList arguments)
+      state (Source.Model.leave state bodyState) result
+
 /-- `CountedDropsModuleCallRefinesAtPrims` from the caller worlds of a premise `warm`: every
 terminating run of the body `code` of `declaration` over the closed calls of `P` at
 `primitives`, from a state whose arguments are big numbers at the parameters that the body of the
@@ -600,6 +632,148 @@ open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
 
 /--
+**The knot of the members of a module with checked drops, ground statics and once cells, from
+the calls of a precondition of the drops.**
+
+For a checked program assembled from `certified` (`checkedProgramInput`), source primitives
+`primitives` that keep the big numbers (`primitivesKeep`), a runtime `base ghost`, a ghost
+`ghostOf entry entryHeap` with the frame law at every entry world and entry heap (`framed`), a
+module `P` and a function map `functions`: if at the headed ghost of every entry world and entry
+heap every declaration of `P` has a generated callee whose function `functions` gives its name,
+whose statics `pointers` are placed in every world of `warm` and whose body is certified at
+`counted = true`, with the ground reads of `pointers`, the once reads of `cells` and at `drops`
+over `primitives` with the partial applications of `P` (`callees`), every body passes
+`ContractLine.checkCountedWith drops excluded checked` (`lines`), `warm` passes to later worlds and
+larger sets of reserved blocks and fills the cells with values of their types (`transport`,
+`mono`, `cellsWarm`, `valueTyped`), the closed calls of the names of the tables leave the state
+unchanged and return their values (`staticReads`, `onceReads`), the `let`s of every body are
+`BigLet`s at its dropped locals and the locals `ids code` under every call relation within the
+closed calls (`bigLets`), `pre` is a precondition of the drops at `ids` (`dropsPre`, `DropsPre`),
+and the primitive calls refine at `ClightCallRunAtWarm` from the calls of `pre`
+(`primitiveEntries`), then the function that `functions` gives the name of a declaration of `P`
+refines its body from the caller worlds of `warm` (`CountedDropsWarmModuleCallRefinesOn pre`).
+The bodies are `MpzGhost.Framed.countedDropsBodiesRefineOnWarm` and the knot is
+`callsRefineWith_closeCalls` at the run from that precondition. It holds for every program and every
+source primitives.
+-/
+theorem countedDropsWarmModuleCallRefinesOn_of
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram} {primitives : CertiLean.Runtime.Primitives}
+    (primitivesKeep : primitives.KeepsBig) {base : MpzGhost → Runtime.Interface}
+    {ghostOf : BlockAllocation → CertiLean.Runtime.Heap → MpzGhost}
+    (framed : ∀ entry entryHeap, (ghostOf entry entryHeap).Framed)
+    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+    {functions : Name → Option Clight.Function}
+    (checkedProgramInput : program.input = certified.program)
+    {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {drops : Bool}
+    {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop} (value : Name → SourceValue)
+    (callees :
+      ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap), ∀ d ∈ P,
+        ∃ callee : GeneratedCallee program
+            (ContractLayer.extend (base (ghostOf entry entryHeap).headed)
+              (ghostOf entry entryHeap).headed),
+          callee.declaration = d ∧ callee.baseContext = resolved.context runtimeBoundary ∧
+          functions d.name = some callee.lowered.function ∧
+          (∀ ⦃reserved allocation memory⦄, warm reserved allocation memory →
+            (StaticValues.mk pointers value).PlacedAt callee.directContext program.input reserved
+              allocation memory) ∧
+          CalleeBodyReadyWith certified program
+            (ContractLayer.extend (base (ghostOf entry entryHeap).headed)
+              (ghostOf entry entryHeap).headed) projectionIds P
+            (primitives.withPartialApply (GlobalInfo.ofDecls P)) functions callee true pointers
+            cells false drops callee.code)
+    {checked : List (Decl .impure)} {excluded : List Name}
+    (lines :
+      ∀ d ∈ P, ∀ code, d.value = .code code →
+        ContractLine.checkCountedWith drops excluded checked code = true)
+    (transport : WarmTransport warm) (mono : WarmMono warm)
+    (valueTyped : ∀ entry ∈ cells, GeneratedValueType (value entry.1) entry.2.1)
+    (cellsWarm :
+      ∀ ⦃reserved allocation memory⦄, warm reserved allocation memory →
+        (OnceStatics.mk (cells.map fun entry => (entry.1, entry.2.2)) value).Warm program.input
+          reserved allocation memory)
+    (staticReads :
+      ∀ entry ∈ pointers, ∀ {arguments state finalState result},
+        Source.closedCall
+            (rt := CertiLean.Runtime.model (primitives.withPartialApply (GlobalInfo.ofDecls P)))
+            P (primitives.withPartialApply (GlobalInfo.ofDecls P)).call Source.Model.enter
+            Source.Model.leave entry.1 arguments state finalState result →
+          finalState = state ∧ result = value entry.1)
+    (onceReads :
+      ∀ entry ∈ cells, ∀ {arguments state finalState result},
+        Source.closedCall
+            (rt := CertiLean.Runtime.model (primitives.withPartialApply (GlobalInfo.ofDecls P)))
+            P (primitives.withPartialApply (GlobalInfo.ofDecls P)).call Source.Model.enter
+            Source.Model.leave entry.1 arguments state finalState result →
+          finalState = state ∧ result = value entry.1)
+    {ids : Code .impure → List FVarId}
+    {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
+    (bigLets :
+      ∀ R : Source.CallRel
+          (CertiLean.Runtime.model (primitives.withPartialApply (GlobalInfo.ofDecls P))),
+        (∀ name arguments state finalState result, R name arguments state finalState result →
+          Source.closedCall
+            (rt := CertiLean.Runtime.model (primitives.withPartialApply (GlobalInfo.ofDecls P)))
+            P (primitives.withPartialApply (GlobalInfo.ofDecls P)).call Source.Model.enter
+            Source.Model.leave name arguments state finalState result) →
+        ∀ d ∈ P, ∀ code, d.value = .code code →
+          ∀ declaration ∈ ContractLine.countedLets code,
+            CertiLean.Runtime.BigLet
+              { primitives.withPartialApply (GlobalInfo.ofDecls P) with call := R }
+              (countedDecIds code ++ ids code) declaration)
+    (dropsPre : DropsPre P ids pre)
+    (primitiveEntries :
+      ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
+        CallsRefineWith
+          (fun name function resultTyped arguments state finalState result =>
+            pre name arguments state →
+              EntriesRun
+                (ClightCallRunAtWarm (WithCounts 0 (MpzTied (ghostOf entry entryHeap).headed entry))
+                  warm program
+                  (ContractLayer.extend (base (ghostOf entry entryHeap).headed)
+                    (ghostOf entry entryHeap).headed) projectionIds)
+                P name function resultTyped arguments state finalState result)
+          P functions primitives.call)
+    {declaration : Decl .impure} (member : declaration ∈ P)
+    {code : Code .impure} (isCode : declaration.value = .code code) {function : Clight.Function}
+    (mapped : functions declaration.name = some function) :
+    CountedDropsWarmModuleCallRefinesOn pre primitives base ghostOf program projectionIds warm P
+      function declaration code := by
+  intro entry entryHeap arguments state entryState result bodyState typed big bound execution
+  have bodies := (framed entry entryHeap).countedDropsBodiesRefineOnWarm (entry := entry)
+    checkedProgramInput value (callees entry entryHeap) lines transport mono valueTyped cellsWarm
+    staticReads onceReads bigLets dropsPre
+    (primitivesKeep.withPartialApply _)
+  have entries := callsRefineWith_closeCalls
+    (run := fun name function resultTyped arguments state finalState result =>
+      pre name arguments state →
+        EntriesRun
+          (ClightCallRunAtWarm (WithCounts 0 (MpzTied (ghostOf entry entryHeap).headed entry))
+            warm program
+            (ContractLayer.extend (base (ghostOf entry entryHeap).headed)
+              (ghostOf entry entryHeap).headed) projectionIds)
+          P name function resultTyped arguments state finalState result)
+    (fun _ _ _ _ _ _ _ _ weaken ran held =>
+      EntriesRun.imp (ran held) fun _ run => run.mono weaken)
+    (primitiveEntries entry entryHeap)
+    (fun _ closed refined d dMember body isBody function mapped arguments state entryState result
+        bodyState typed bound execution held =>
+      .inl ⟨d, dMember, rfl, bodies _ closed refined d dMember body isBody function mapped
+        arguments state entryState result bodyState typed held bound execution⟩)
+  exact bodies (primitives.closeCalls P).call (fun _ _ _ _ _ call => call) entries declaration
+    member code isCode function mapped arguments state entryState result bodyState typed big
+    ((Source.bindParams_withCall
+      (rt := CertiLean.Runtime.model (primitives.withPartialApply (GlobalInfo.ofDecls P)))
+      (primitives.closeCalls P).call _ _ _).symm.trans bound)
+    execution
+
+/--
 **The knot of the members of a module with checked drops, ground statics and once cells.**
 
 For a checked program assembled from `certified` (`checkedProgramInput`), source primitives
@@ -618,10 +792,10 @@ unchanged and return their values (`staticReads`, `onceReads`), the `let`s of ev
 every call relation within the closed calls (`bigLets`), and the primitive calls refine at
 `ClightCallRunAtWarm` from the calls of `countedBigArguments P` (`primitiveEntries`), then the
 function that `functions` gives the name of a declaration of `P` refines its body from the caller
-worlds of `warm` (`CountedDropsWarmModuleCallRefinesAtPrims`). The bodies are
-`MpzGhost.Framed.countedDropsBodiesRefineOnWarm` at the precondition `countedBigArguments P`
-(`countedBigArguments_dropsPre`) and the knot is `callsRefineWith_closeCalls` at the run from that
-precondition. It holds for every program and every source primitives.
+worlds of `warm` (`CountedDropsWarmModuleCallRefinesAtPrims`). It is
+`countedDropsWarmModuleCallRefinesOn_of` at the locals `countedCallIds P` and the precondition
+`countedBigArguments P` (`countedBigArguments_dropsPre`). It holds for every program and every
+source primitives.
 -/
 theorem countedDropsWarmModuleCallRefinesAt_of
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -708,34 +882,10 @@ theorem countedDropsWarmModuleCallRefinesAt_of
     {code : Code .impure} (isCode : declaration.value = .code code) {function : Clight.Function}
     (mapped : functions declaration.name = some function) :
     CountedDropsWarmModuleCallRefinesAtPrims primitives base ghostOf program projectionIds warm P
-      function declaration code := by
-  intro entry entryHeap arguments state entryState result bodyState typed big bound execution
-  have bodies := (framed entry entryHeap).countedDropsBodiesRefineOnWarm (entry := entry)
-    checkedProgramInput value (callees entry entryHeap) lines transport mono valueTyped cellsWarm
-    staticReads onceReads bigLets (countedBigArguments_dropsPre P)
-    (primitivesKeep.withPartialApply _)
-  have entries := callsRefineWith_closeCalls
-    (run := fun name function resultTyped arguments state finalState result =>
-      countedBigArguments P name arguments state →
-        EntriesRun
-          (ClightCallRunAtWarm (WithCounts 0 (MpzTied (ghostOf entry entryHeap).headed entry))
-            warm program
-            (ContractLayer.extend (base (ghostOf entry entryHeap).headed)
-              (ghostOf entry entryHeap).headed) projectionIds)
-          P name function resultTyped arguments state finalState result)
-    (fun _ _ _ _ _ _ _ _ weaken ran held =>
-      EntriesRun.imp (ran held) fun _ run => run.mono weaken)
-    (primitiveEntries entry entryHeap)
-    (fun _ closed refined d dMember body isBody function mapped arguments state entryState result
-        bodyState typed bound execution held =>
-      .inl ⟨d, dMember, rfl, bodies _ closed refined d dMember body isBody function mapped
-        arguments state entryState result bodyState typed held bound execution⟩)
-  exact bodies (primitives.closeCalls P).call (fun _ _ _ _ _ call => call) entries declaration
-    member code isCode function mapped arguments state entryState result bodyState typed big
-    ((Source.bindParams_withCall
-      (rt := CertiLean.Runtime.model (primitives.withPartialApply (GlobalInfo.ofDecls P)))
-      (primitives.closeCalls P).call _ _ _).symm.trans bound)
-    execution
+      function declaration code :=
+  countedDropsWarmModuleCallRefinesOn_of primitivesKeep framed checkedProgramInput value callees
+    lines transport mono valueTyped cellsWarm staticReads onceReads bigLets
+    (countedBigArguments_dropsPre P) primitiveEntries member isCode mapped
 
 end CertiLean.EndToEnd
 
@@ -765,6 +915,24 @@ def CountedDropsTablesModuleCallRefines (program : CheckedProgram) (members : Li
     (fun _ => dispatcher program) MpzGhost.withWord program dispatcherIds
     (Closing.TablesWarm members program.input pointers cells value) P function declaration code
 
+/-- `CountedDropsTablesModuleCallRefines` from the calls of a precondition `pre`:
+`CountedDropsWarmModuleCallRefinesOn pre` at the base runtime `dispatcher program` of every ghost,
+the ghost `MpzGhost.withWord` and `dispatcherIds`, over the source primitives whose calls of the
+names of the table of statics `pointers` and the table of once cells `cells` return their values
+`value` (`Closing.tablesStored`), from the caller worlds where the statics are placed at the
+direct context of every input of `members` and the cells are warm (`Closing.TablesWarm`). -/
+def CountedDropsTablesModuleCallRefinesOn
+    (pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop)
+    (program : CheckedProgram) (members : List Closing.Input)
+    (pointers : List (Name × Clight.Ident))
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (value : Name → SourceValue)
+    (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
+    (code : Code .impure) : Prop :=
+  CountedDropsWarmModuleCallRefinesOn pre
+    (Source.Model.prims.withWarmCells (Closing.tablesStored pointers cells value))
+    (fun _ => dispatcher program) MpzGhost.withWord program dispatcherIds
+    (Closing.TablesWarm members program.input pointers cells value) P function declaration code
+
 namespace Closing.Input
 
 open CertiLean.EmitC.SemanticBridge
@@ -772,9 +940,9 @@ open CertiLean.EmitC.SemanticBridge
 variable {input : Input}
 
 /--
-**The members of a module with checked drops, ground statics and once reads refine from big
-arguments at the dropped parameters, over the placed statics and the warm cells, at every runtime
-and ghost whose primitive calls refine.**
+**The members of a module with checked drops, ground statics and once reads refine from the calls
+of a precondition of the drops, over the placed statics and the warm cells, at every runtime and
+ghost whose primitive calls refine.**
 
 For an input, a runtime `base ghost`, a ghost `ghostOf entry entryHeap` with the frame law at every
 entry world and entry heap (`framed`), a module `members` none of whose names is a modeled extern
@@ -788,27 +956,29 @@ direct context is that of an input of `members`, whose context calls no name of 
 standard extern, with a body certified at `counted = true`, with the ground reads of `pointers`,
 the once reads of `cells` and at `drops` over the top-half primitives with the partial
 applications at the arities of the module (`callees`), every body passes
-`ContractLine.checkCountedWith drops excluded checked` (`lines`), the `let`s of the module pass
-`warmBigLetsModule` at the names of the tables (`bigLets`), and the calls of the source primitives
+`ContractLine.checkCountedWith drops excluded checked` (`lines`), the `let`s of the module are
+`BigLet`s at the dropped locals and the locals `ids code` over the stored values of the tables
+under every call relation within the closed calls (`bigLets`), `pre` is a precondition of the
+drops at `ids` (`dropsPre`, `DropsPre`), and the calls of the source primitives
 refine at `baseMap` at the headed ghost of every entry world and entry heap (`primitives`), then
 for every value `value` of the generated type of each cell (`valueTyped`) every member refines
 under the closed calls of the module over the stored values of the tables, from the caller worlds
 where the statics are placed with the values `value` and the cells are warm with them
-(`Closing.TablesWarm`), from big arguments at the parameters that it drops or passes to a call of
-the module.
+(`Closing.TablesWarm`), from the calls of `pre` (`CountedDropsWarmModuleCallRefinesOn pre`).
 
-It is `countedDropsWarmModuleCallRefinesAt_of` at `Closing.TablesWarm`
-(`Closing.tablesWarm_transport`, `Closing.tablesWarm_mono`) over `Closing.tablesStored`, whose
-names are those of the entries (`Closing.exists_mem_of_tablesStored`): the bodies are certified
-over the warm reads (`CalleeBodyReadyWith.withWarmCells`), a closed call of the name of an entry
-returns its stored value (`closedCall_read`), the `let`s are `warmBigLetsModule_bigLet`, and the
-primitive calls are `primitives` at the map without the tables (`CallsRefineWith.withWarmCells`),
-from all the arguments at the names that the module does not declare (`CallsRefineOn.entries`,
-`primsCall_outside`). It holds for every program, runtime and ghost.
+It is `countedDropsWarmModuleCallRefinesOn_of` at `Closing.TablesWarm`
+(`Closing.tablesWarm_transport`, `Closing.tablesWarm_mono`) over `Closing.tablesStored`, whose names
+are those of the entries (`Closing.exists_mem_of_tablesStored`): the bodies are certified over the
+warm reads (`CalleeBodyReadyWith.withWarmCells`), a closed call of the name of an entry returns its
+stored value (`closedCall_read`), and the primitive calls are `primitives` at the map without the
+tables (`CallsRefineWith.withWarmCells`), from all the arguments at the names that the module does
+not declare (`CallsRefineOn.entries`, `primsCall_outside`). It holds for every program, runtime and
+ghost.
 -/
-theorem countedDropsTablesWarm_of {base : MpzGhost → Runtime.Interface}
+theorem countedDropsTablesWarmOn_of {base : MpzGhost → Runtime.Interface}
     {ghostOf : BlockAllocation → CertiLean.Runtime.Heap → MpzGhost}
     (framed : ∀ entry entryHeap, (ghostOf entry entryHeap).Framed) {members : List Input}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
     {drops : Bool} {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
     {functions baseMap : Name → Option Clight.Function}
@@ -836,7 +1006,7 @@ theorem countedDropsTablesWarm_of {base : MpzGhost → Runtime.Interface}
                   info.callMode ≠ .standardExtern cName) ∧
               CalleeBodyReadyWith input.programCertificate input.program
                 (ContractLayer.extend (base (ghostOf entry entryHeap).headed)
-                  (ghostOf entry entryHeap).headed) dispatcherIds
+                  (ghostOf entry entryHeap).headed) projectionIds
                 (members.map Input.declaration)
                 (Source.Model.prims.withPartialApply
                   (GlobalInfo.ofDecls (members.map Input.declaration)))
@@ -846,24 +1016,44 @@ theorem countedDropsTablesWarm_of {base : MpzGhost → Runtime.Interface}
     (lines :
       ∀ d ∈ members.map Input.declaration, ∀ code, d.value = .code code →
         ContractLine.checkCountedWith drops excluded checked code = true)
+    (value : Name → SourceValue) {ids : Code .impure → List FVarId}
+    {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
     (bigLets :
-      warmBigLetsModule (members.map Input.declaration)
-        (pointers.map (·.1) ++ cells.map (·.1)) = true)
+      ∀ R : Source.CallRel (CertiLean.Runtime.model
+          ((Source.Model.prims.withWarmCells (tablesStored pointers cells value)).withPartialApply
+            (GlobalInfo.ofDecls (members.map Input.declaration)))),
+        (∀ name arguments state finalState result, R name arguments state finalState result →
+          Source.closedCall
+            (rt := CertiLean.Runtime.model
+              ((Source.Model.prims.withWarmCells
+                  (tablesStored pointers cells value)).withPartialApply
+                (GlobalInfo.ofDecls (members.map Input.declaration))))
+            (members.map Input.declaration)
+            ((Source.Model.prims.withWarmCells (tablesStored pointers cells value)).withPartialApply
+              (GlobalInfo.ofDecls (members.map Input.declaration))).call
+            Source.Model.enter Source.Model.leave name arguments state finalState result) →
+        ∀ d ∈ members.map Input.declaration, ∀ code, d.value = .code code →
+          ∀ declaration ∈ ContractLine.countedLets code,
+            CertiLean.Runtime.BigLet
+              { (Source.Model.prims.withWarmCells
+                    (tablesStored pointers cells value)).withPartialApply
+                  (GlobalInfo.ofDecls (members.map Input.declaration)) with call := R }
+              (countedDecIds code ++ ids code) declaration)
+    (dropsPre : DropsPre (members.map Input.declaration) ids pre)
     (primitives :
       ∀ entry entryHeap,
         CallsRefineAt (WithCounts 0 (MpzTied (ghostOf entry entryHeap).headed entry))
           input.program
           (ContractLayer.extend (base (ghostOf entry entryHeap).headed)
             (ghostOf entry entryHeap).headed)
-          dispatcherIds (members.map Input.declaration) baseMap Source.Model.prims.call)
-    (value : Name → SourceValue)
+          projectionIds (members.map Input.declaration) baseMap Source.Model.prims.call)
     (valueTyped : ∀ entry ∈ cells, GeneratedValueType (value entry.1) entry.2.1)
     {declaration : Decl .impure} (member : declaration ∈ members.map Input.declaration)
     {code : Code .impure} (isCode : declaration.value = .code code) {function : Clight.Function}
     (mapped : functions declaration.name = some function) :
-    CountedDropsWarmModuleCallRefinesAtPrims
+    CountedDropsWarmModuleCallRefinesOn pre
       (Source.Model.prims.withWarmCells (tablesStored pointers cells value)) base ghostOf
-      input.program dispatcherIds (TablesWarm members input.program.input pointers cells value)
+      input.program projectionIds (TablesWarm members input.program.input pointers cells value)
       (members.map Input.declaration) function declaration code := by
   have restricts :
       ∀ name function, functions name = some function → baseMap name = some function := by
@@ -889,9 +1079,9 @@ theorem countedDropsTablesWarm_of {base : MpzGhost → Runtime.Interface}
   have outside : ∀ d ∈ members.map Input.declaration, d.name ∉ Source.primNames := fun _ found => by
     obtain ⟨entry, entryMember, rfl⟩ := List.mem_map.mp found
     exact notExtern entry entryMember
-  exact countedDropsWarmModuleCallRefinesAt_of (certified := input.programCertificate)
+  exact countedDropsWarmModuleCallRefinesOn_of (certified := input.programCertificate)
     (Source.Model.prims_keepsBig.withWarmCells _) framed
-    (projectionIds := dispatcherIds) rfl value
+    (projectionIds := projectionIds) rfl value
     (fun entry entryHeap d dMember => by
       obtain ⟨callee, named, baseContext_eq, functionLookup, ⟨holder, holderMember, context_eq⟩,
         staticExterns, cellExterns, bodyReady⟩ := callees entry entryHeap d dMember
@@ -926,14 +1116,10 @@ theorem countedDropsTablesWarm_of {base : MpzGhost → Runtime.Interface}
           CertiLean.Runtime.Primitives.withWarmCells_call_eq
             (tablesStored_of_cell cellMember) primitive)
         (fun d dMember => (undeclared d dMember).2 cellEntry cellMember) call)
-    (warmBigLetsModule_bigLet bigLets fun name found => by
-      rcases exists_mem_of_tablesStored found with
-        ⟨pointer, pointerMember, rfl⟩ | ⟨cellEntry, cellMember, rfl⟩
-      · exact List.mem_append.mpr (.inl (List.mem_map.mpr ⟨pointer, pointerMember, rfl⟩))
-      · exact List.mem_append.mpr (.inr (List.mem_map.mpr ⟨cellEntry, cellMember, rfl⟩)))
+    bigLets dropsPre
     (fun entry entryHeap =>
       CallsRefineWith.withWarmCells
-        ((CallsRefineOn.entries (pre := countedBigArguments (members.map Input.declaration))
+        ((CallsRefineOn.entries (pre := pre)
             (primsCall_outside outside)
             (CallsRefineAt.on fun name arguments state finalState result typed function found =>
               primitives entry entryHeap name arguments state finalState result typed function
@@ -945,6 +1131,215 @@ theorem countedDropsTablesWarm_of {base : MpzGhost → Runtime.Interface}
                 continuation temporary relation holds reservedValid related casted)
         fun name _ found => unmapped name (Option.isSome_iff_exists.mpr ⟨_, found⟩))
     member isCode mapped
+
+/--
+**The members of a module with checked drops, ground statics and once reads refine from big
+arguments at the dropped parameters, over the placed statics and the warm cells, at every runtime
+and ghost whose primitive calls refine.**
+
+For an input, a runtime `base ghost`, a ghost `ghostOf entry entryHeap` with the frame law at every
+entry world and entry heap (`framed`), a module `members` none of whose names is a modeled extern
+(`notExtern`), a table of ground statics `pointers` and a table of once cells `cells`, none of
+whose names is a declaration of the module (`undeclared`), and a function map `functions` that is
+none at the names of the tables and `baseMap` elsewhere (`functions_eq`): if at the headed ghost of
+`ghostOf entry entryHeap` of every entry world and entry heap every declaration `d` of the module
+has a generated callee at `ContractLayer.extend (base ghost) ghost`, emitted in the context of the
+function section of `input`, whose lowered function `functions` maps the name of `d` to, whose
+direct context is that of an input of `members`, whose context calls no name of the tables as a
+standard extern, with a body certified at `counted = true`, with the ground reads of `pointers`,
+the once reads of `cells` and at `drops` over the top-half primitives with the partial
+applications at the arities of the module (`callees`), every body passes
+`ContractLine.checkCountedWith drops excluded checked` (`lines`), the `let`s of the module pass
+`warmBigLetsModule` at the names of the tables (`bigLets`), and the calls of the source primitives
+refine at `baseMap` at the headed ghost of every entry world and entry heap (`primitives`), then
+for every value `value` of the generated type of each cell (`valueTyped`) every member refines
+under the closed calls of the module over the stored values of the tables, from the caller worlds
+where the statics are placed with the values `value` and the cells are warm with them
+(`Closing.TablesWarm`), from big arguments at the parameters that it drops or passes to a call of
+the module.
+
+It is `countedDropsTablesWarmOn_of` at the locals `countedCallIds` and the precondition
+`countedBigArguments` (`countedBigArguments_dropsPre`), whose `let`s are
+`warmBigLetsModule_bigLet` at the names of the entries (`Closing.exists_mem_of_tablesStored`). It
+holds for every program, runtime and ghost.
+-/
+theorem countedDropsTablesWarm_of {base : MpzGhost → Runtime.Interface}
+    {ghostOf : BlockAllocation → CertiLean.Runtime.Heap → MpzGhost}
+    (framed : ∀ entry entryHeap, (ghostOf entry entryHeap).Framed) {members : List Input}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {drops : Bool} {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    {functions baseMap : Name → Option Clight.Function}
+    (functions_eq :
+      ∀ name, functions name =
+        if pointers.any (·.1 == name) then none
+        else if cells.any (·.1 == name) then none else baseMap name)
+    (undeclared :
+      ∀ d ∈ members.map Input.declaration,
+        (∀ pointer ∈ pointers, d.name ≠ pointer.1) ∧ ∀ cellEntry ∈ cells, d.name ≠ cellEntry.1)
+    (callees :
+      ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
+        ∀ d ∈ members.map Input.declaration,
+          ∃ callee : GeneratedCallee input.program
+              (ContractLayer.extend (base (ghostOf entry entryHeap).headed)
+                (ghostOf entry entryHeap).headed),
+            callee.declaration = d ∧ callee.baseContext = input.resolved.context input.runtime ∧
+              functions d.name = some callee.lowered.function ∧
+              (∃ holder ∈ members, callee.directContext = holder.directContext) ∧
+              (∀ pointer ∈ pointers, ∀ info cName,
+                Direct.requireFunction callee.directContext pointer.1 = .ok info →
+                  info.callMode ≠ .standardExtern cName) ∧
+              (∀ cellEntry ∈ cells, ∀ info cName,
+                Direct.requireFunction callee.directContext cellEntry.1 = .ok info →
+                  info.callMode ≠ .standardExtern cName) ∧
+              CalleeBodyReadyWith input.programCertificate input.program
+                (ContractLayer.extend (base (ghostOf entry entryHeap).headed)
+                  (ghostOf entry entryHeap).headed) projectionIds
+                (members.map Input.declaration)
+                (Source.Model.prims.withPartialApply
+                  (GlobalInfo.ofDecls (members.map Input.declaration)))
+                functions callee true pointers cells false drops callee.code)
+    (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
+    {checked : List (Decl .impure)} {excluded : List Name}
+    (lines :
+      ∀ d ∈ members.map Input.declaration, ∀ code, d.value = .code code →
+        ContractLine.checkCountedWith drops excluded checked code = true)
+    (bigLets :
+      warmBigLetsModule (members.map Input.declaration)
+        (pointers.map (·.1) ++ cells.map (·.1)) = true)
+    (primitives :
+      ∀ entry entryHeap,
+        CallsRefineAt (WithCounts 0 (MpzTied (ghostOf entry entryHeap).headed entry))
+          input.program
+          (ContractLayer.extend (base (ghostOf entry entryHeap).headed)
+            (ghostOf entry entryHeap).headed)
+          projectionIds (members.map Input.declaration) baseMap Source.Model.prims.call)
+    (value : Name → SourceValue)
+    (valueTyped : ∀ entry ∈ cells, GeneratedValueType (value entry.1) entry.2.1)
+    {declaration : Decl .impure} (member : declaration ∈ members.map Input.declaration)
+    {code : Code .impure} (isCode : declaration.value = .code code) {function : Clight.Function}
+    (mapped : functions declaration.name = some function) :
+    CountedDropsWarmModuleCallRefinesAtPrims
+      (Source.Model.prims.withWarmCells (tablesStored pointers cells value)) base ghostOf
+      input.program projectionIds (TablesWarm members input.program.input pointers cells value)
+      (members.map Input.declaration) function declaration code :=
+  countedDropsTablesWarmOn_of framed functions_eq undeclared callees notExtern lines value
+    (warmBigLetsModule_bigLet bigLets fun name found => by
+      rcases exists_mem_of_tablesStored found with
+        ⟨pointer, pointerMember, rfl⟩ | ⟨cellEntry, cellMember, rfl⟩
+      · exact List.mem_append.mpr (.inl (List.mem_map.mpr ⟨pointer, pointerMember, rfl⟩))
+      · exact List.mem_append.mpr (.inr (List.mem_map.mpr ⟨cellEntry, cellMember, rfl⟩)))
+    (countedBigArguments_dropsPre _) primitives valueTyped member isCode mapped
+
+/--
+**The members of a module with checked drops, ground statics and once reads refine from the calls
+of a precondition of the drops, over the placed statics and the warm cells (claim level 1 under
+the contract scope).**
+
+For an input whose `CalleeEntryReady` holds, links `links` of extern names with Clight functions,
+the slices of the selected contracts, a module `members` none of whose names is a modeled extern
+(`notExtern`), a table of ground statics `pointers` and a table of once cells `cells`, none of
+whose names is a declaration of the module (`undeclared`): if at the headed ghost of
+`MpzGhost.withWord entry entryHeap` of every entry world and entry heap every declaration `d` of
+the module has a generated callee at `ContractLayer.extend (dispatcher input.program) ghost`,
+emitted in the context of the function section of `input`, whose lowered function
+`input.contractModuleTableFunctions … pointers cells` maps the name of `d` to, whose direct context
+is that of an input of `members`, whose context calls no name of the tables as a standard extern,
+with a body certified at `counted = true`, with the ground reads of `pointers`, the once reads of
+`cells` and at `drops` over the top-half primitives with the partial applications at the arities
+of the module (`callees`), every body passes `ContractLine.checkCountedWith drops excluded checked`
+(`lines`), the `let`s of the module are `BigLet`s at the dropped locals and the locals `ids code`
+over the stored values of the tables (`bigLets`) and `pre` is a precondition of the drops at `ids`
+(`dropsPre`), then for every value `value` of the generated type of each cell (`valueTyped`) every
+member refines under the closed calls of the module and the contracts over the stored values of
+the tables, from the caller worlds where the statics are placed with the values `value` and the
+cells are warm with them, from the calls of `pre` (`CountedDropsTablesModuleCallRefinesOn pre`).
+
+It is `countedDropsTablesWarmOn_of` at the base runtime `dispatcher input.program`, the frame law
+`MpzGhost.withWord_framed` and the primitive calls of
+`CalleeEntryReady.countedModulePrimitivesRefineAt`. It holds for every program.
+-/
+theorem CalleeEntryReady.countedDropsTablesModuleCallRefinesOn_linked
+    (ready : input.CalleeEntryReady) {members : List Input} (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
+    {selection : ContractSelection} (sliced : selection.Slices input.program)
+    {intIds : NatToIntClight.Identifiers} {drops : Bool}
+    {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    (undeclared :
+      ∀ d ∈ members.map Input.declaration,
+        (∀ pointer ∈ pointers, d.name ≠ pointer.1) ∧ ∀ cellEntry ∈ cells, d.name ≠ cellEntry.1)
+    (callees :
+      ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
+        ∀ d ∈ members.map Input.declaration,
+          ∃ callee : GeneratedCallee input.program
+              (ContractLayer.extend (dispatcher input.program)
+                (MpzGhost.withWord entry entryHeap).headed),
+            callee.declaration = d ∧ callee.baseContext = input.resolved.context input.runtime ∧
+              input.contractModuleTableFunctions members links selection false intIds pointers
+                  cells d.name = some callee.lowered.function ∧
+              (∃ holder ∈ members, callee.directContext = holder.directContext) ∧
+              (∀ pointer ∈ pointers, ∀ info cName,
+                Direct.requireFunction callee.directContext pointer.1 = .ok info →
+                  info.callMode ≠ .standardExtern cName) ∧
+              (∀ cellEntry ∈ cells, ∀ info cName,
+                Direct.requireFunction callee.directContext cellEntry.1 = .ok info →
+                  info.callMode ≠ .standardExtern cName) ∧
+              CalleeBodyReadyWith input.programCertificate input.program
+                (ContractLayer.extend (dispatcher input.program)
+                  (MpzGhost.withWord entry entryHeap).headed) dispatcherIds
+                (members.map Input.declaration)
+                (Source.Model.prims.withPartialApply
+                  (GlobalInfo.ofDecls (members.map Input.declaration)))
+                (input.contractModuleTableFunctions members links selection false intIds pointers
+                  cells)
+                callee true pointers cells false drops callee.code)
+    (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
+    {checked : List (Decl .impure)} {excluded : List Name}
+    (lines :
+      ∀ d ∈ members.map Input.declaration, ∀ code, d.value = .code code →
+        ContractLine.checkCountedWith drops excluded checked code = true)
+    (value : Name → SourceValue) {ids : Code .impure → List FVarId}
+    {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
+    (bigLets :
+      ∀ R : Source.CallRel (CertiLean.Runtime.model
+          ((Source.Model.prims.withWarmCells (tablesStored pointers cells value)).withPartialApply
+            (GlobalInfo.ofDecls (members.map Input.declaration)))),
+        (∀ name arguments state finalState result, R name arguments state finalState result →
+          Source.closedCall
+            (rt := CertiLean.Runtime.model
+              ((Source.Model.prims.withWarmCells
+                  (tablesStored pointers cells value)).withPartialApply
+                (GlobalInfo.ofDecls (members.map Input.declaration))))
+            (members.map Input.declaration)
+            ((Source.Model.prims.withWarmCells (tablesStored pointers cells value)).withPartialApply
+              (GlobalInfo.ofDecls (members.map Input.declaration))).call
+            Source.Model.enter Source.Model.leave name arguments state finalState result) →
+        ∀ d ∈ members.map Input.declaration, ∀ code, d.value = .code code →
+          ∀ declaration ∈ ContractLine.countedLets code,
+            CertiLean.Runtime.BigLet
+              { (Source.Model.prims.withWarmCells
+                    (tablesStored pointers cells value)).withPartialApply
+                  (GlobalInfo.ofDecls (members.map Input.declaration)) with call := R }
+              (countedDecIds code ++ ids code) declaration)
+    (dropsPre : DropsPre (members.map Input.declaration) ids pre)
+    (valueTyped : ∀ entry ∈ cells, GeneratedValueType (value entry.1) entry.2.1)
+    {declaration : Decl .impure} (member : declaration ∈ members.map Input.declaration)
+    {code : Code .impure} (isCode : declaration.value = .code code) {function : Clight.Function}
+    (mapped :
+      input.contractModuleTableFunctions members links selection false intIds pointers cells
+        declaration.name = some function) :
+    CountedDropsTablesModuleCallRefinesOn pre input.program members pointers cells value
+      (members.map Input.declaration) function declaration code :=
+  countedDropsTablesWarmOn_of (base := fun _ => dispatcher input.program) MpzGhost.withWord_framed
+    (functions := input.contractModuleTableFunctions members links selection false intIds pointers
+      cells)
+    (fun _ => rfl) undeclared callees notExtern lines value bigLets dropsPre
+    (fun entry entryHeap =>
+      ready.countedModulePrimitivesRefineAt notExtern links linked
+        (dataRuntimeIncludes_dispatcher input.program).isScalar sliced
+        (MpzGhost.withWord_framed entry entryHeap).headed)
+    valueTyped member isCode mapped
 
 /--
 **The members of a module with checked drops, ground statics and once reads refine from big
@@ -970,9 +1365,10 @@ the tables, from the caller worlds where the statics are placed with the values 
 cells are warm with them, from big arguments at the parameters that it drops or passes to a call
 of the module (`CountedDropsTablesModuleCallRefines`).
 
-It is `countedDropsTablesWarm_of` at the base runtime `dispatcher input.program`, the frame law
-`MpzGhost.withWord_framed` and the primitive calls of
-`CalleeEntryReady.countedModulePrimitivesRefineAt`. It holds for every program.
+It is `CalleeEntryReady.countedDropsTablesModuleCallRefinesOn_linked` at the locals
+`countedCallIds` and the precondition `countedBigArguments` (`countedBigArguments_dropsPre`),
+whose `let`s are `warmBigLetsModule_bigLet` at the names of the entries
+(`Closing.exists_mem_of_tablesStored`). It holds for every program.
 -/
 theorem CalleeEntryReady.countedDropsTablesModuleCallRefines_linked
     (ready : input.CalleeEntryReady) {members : List Input} (links : List (Name × Clight.Function))
@@ -1026,15 +1422,14 @@ theorem CalleeEntryReady.countedDropsTablesModuleCallRefines_linked
         declaration.name = some function) :
     CountedDropsTablesModuleCallRefines input.program members pointers cells value
       (members.map Input.declaration) function declaration code :=
-  countedDropsTablesWarm_of (base := fun _ => dispatcher input.program) MpzGhost.withWord_framed
-    (functions := input.contractModuleTableFunctions members links selection false intIds pointers
-      cells)
-    (fun _ => rfl) undeclared callees notExtern lines bigLets
-    (fun entry entryHeap =>
-      ready.countedModulePrimitivesRefineAt notExtern links linked
-        (dataRuntimeIncludes_dispatcher input.program).isScalar sliced
-        (MpzGhost.withWord_framed entry entryHeap).headed)
-    value valueTyped member isCode mapped
+  ready.countedDropsTablesModuleCallRefinesOn_linked links linked sliced undeclared callees
+    notExtern lines value
+    (warmBigLetsModule_bigLet bigLets fun name found => by
+      rcases exists_mem_of_tablesStored found with
+        ⟨pointer, pointerMember, rfl⟩ | ⟨cellEntry, cellMember, rfl⟩
+      · exact List.mem_append.mpr (.inl (List.mem_map.mpr ⟨pointer, pointerMember, rfl⟩))
+      · exact List.mem_append.mpr (.inr (List.mem_map.mpr ⟨cellEntry, cellMember, rfl⟩)))
+    (countedBigArguments_dropsPre _) valueTyped member isCode mapped
 
 end Closing.Input
 

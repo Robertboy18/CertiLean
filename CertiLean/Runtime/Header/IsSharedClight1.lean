@@ -35,12 +35,12 @@ open CertiLean.EmitC.Clight1.InternalExecution
 
 /-- The Clight1 read of the parameter `o`. -/
 def objectArgument (ids : IsSharedHeaderClight.Identifiers) : Clight.Expr :=
-  .variable ids.objectParameter (IsSharedHeaderClight.objectPointerType ids)
+  .variable ids.objectParameter ids.objectPointerType
 
 /-- The Clight1 count read `result = lean_internal_get_rc(o)`. -/
 def getRcCall (ids : IsSharedHeaderClight.Identifiers) (result : Clight.Ident) :
     Clight.Statement :=
-  .call (some result) (IsSharedHeaderClight.getRcFunctionExpression ids) [objectArgument ids]
+  .call (some result) (ids.getRcFunctionExpression ids.getRc) [objectArgument ids]
 
 /-- The Clight1 call `_t'2 = lean_is_st(o)`. -/
 def isStCall (ids : IsSharedHeaderClight.Identifiers) : Clight.Statement :=
@@ -66,10 +66,10 @@ theorem isStFunction_body (ids : IsSharedHeaderClight.Identifiers)
     Clight1.RestoreLiftedBindings.bindingType?,
     IsSharedHeaderClight.isStFunction,
     IsSharedHeaderClight.getRcCall,
-    IsSharedHeaderClight.objectArgument,
+    ObjectHeaderIdentifiers.objectArgument,
     IsSharedHeaderClight.isStExpression,
     IsSharedHeaderClight.countTemporary,
-    IsSharedHeaderClight.getRcFunctionExpression,
+    ObjectHeaderIdentifiers.getRcFunctionExpression,
     getRcCall, objectArgument, Ne.symm callDistinct, ScalarClight.zero]
 
 /-- The Clight1 body of `lean_is_exclusive`, when neither call temporary is the parameter `o`. -/
@@ -92,16 +92,16 @@ theorem isExclusiveFunction_body (ids : IsSharedHeaderClight.Identifiers)
     IsSharedHeaderClight.isExclusiveExpression,
     IsSharedHeaderClight.isStCall,
     IsSharedHeaderClight.getRcCall,
-    IsSharedHeaderClight.objectArgument,
+    ObjectHeaderIdentifiers.objectArgument,
     IsSharedHeaderClight.countTemporary,
-    IsSharedHeaderClight.getRcFunctionExpression,
+    ObjectHeaderIdentifiers.getRcFunctionExpression,
     IsSharedHeaderClight.isStFunctionExpression,
     isStCall, isExclusiveThen, getRcCall, objectArgument,
     Ne.symm secondDistinct, Ne.symm callDistinct, ScalarClight.zero, ScalarClight.one]
 
 theorem exclusiveGetRcFunction_type (ids : IsSharedHeaderClight.Identifiers) :
     ClightSemantics.functionType (DataRuntimeHeaderClight.exclusiveGetRcFunction ids) =
-      IsSharedHeaderClight.getRcFunctionType ids :=
+      ids.unaryFunctionType ScalarClight.signedIntType :=
   rfl
 
 theorem isStFunction_type (ids : IsSharedHeaderClight.Identifiers) :
@@ -122,8 +122,8 @@ abbrev IsStExecution
   CallReturnExecution model functionEntry (DataRuntimeHeaderClight.isStFunction ids)
     (DataRuntimeHeaderClight.exclusiveGetRcFunction ids) [objectValue] [objectValue]
     countValue resultValue ids.callTemporary
-    (IsSharedHeaderClight.getRcFunctionExpression ids) [objectArgument ids]
-    [IsSharedHeaderClight.objectPointerType ids] ScalarClight.signedIntType
+    (ids.getRcFunctionExpression ids.getRc) [objectArgument ids]
+    [ids.objectPointerType] ScalarClight.signedIntType
     (IsSharedHeaderClight.isStExpression ids) initialMemory bodyMemory countMemory finalMemory
 
 /-- One complete call `result = lean_is_st(o)` of the Clight1 body. -/
@@ -164,19 +164,19 @@ structure IsExclusivePrefixExecution
       [objectValue] initialMemory locals temps entryMemory
   parameter :
     LocalRead model locals entryMemory ids.objectParameter
-      (IsSharedHeaderClight.objectPointerType ids) objectValue
+      ids.objectPointerType objectValue
   secondCallTemporary_ne_objectParameter :
     ids.secondCallTemporary ≠ ids.objectParameter
   callTemporary_ne_objectParameter :
     ids.callTemporary ≠ ids.objectParameter
   argumentCast :
-    model.cast objectValue (IsSharedHeaderClight.objectPointerType ids)
-        (IsSharedHeaderClight.objectPointerType ids) entryMemory =
+    model.cast objectValue ids.objectPointerType
+        ids.objectPointerType entryMemory =
       some objectValue
   classifyIsSt :
     model.classifyFunction (IsSharedHeaderClight.isStFunctionExpression ids).typeOf =
       some
-        ([IsSharedHeaderClight.objectPointerType ids], ScalarClight.boolType,
+        ([ids.objectPointerType], ScalarClight.boolType,
           Clight.defaultCallingConvention)
   isStResolution :
     InternalFunctionExecution.Resolution model locals entryMemory
@@ -243,19 +243,19 @@ structure IsExclusivePositiveExecution
       initialMemory entryMemory isStMemory
   parameter :
     LocalRead model common.locals isStMemory ids.objectParameter
-      (IsSharedHeaderClight.objectPointerType ids) objectValue
+      ids.objectPointerType objectValue
   argumentCast :
-    model.cast objectValue (IsSharedHeaderClight.objectPointerType ids)
-        (IsSharedHeaderClight.objectPointerType ids) isStMemory =
+    model.cast objectValue ids.objectPointerType
+        ids.objectPointerType isStMemory =
       some objectValue
   classifyGetRc :
-    model.classifyFunction (IsSharedHeaderClight.getRcFunctionExpression ids).typeOf =
+    model.classifyFunction (ids.getRcFunctionExpression ids.getRc).typeOf =
       some
-        ([IsSharedHeaderClight.objectPointerType ids], ScalarClight.signedIntType,
+        ([ids.objectPointerType], ScalarClight.signedIntType,
           Clight.defaultCallingConvention)
   getRcResolution :
     InternalFunctionExecution.Resolution model common.locals isStMemory
-      ids.getRc (IsSharedHeaderClight.getRcFunctionType ids)
+      ids.getRc (ids.unaryFunctionType ScalarClight.signedIntType)
       (DataRuntimeHeaderClight.exclusiveGetRcFunction ids)
   getRcCallee :
     RuntimeRefinement.InternalCalleeExecution model functionEntry

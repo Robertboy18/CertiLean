@@ -180,7 +180,7 @@ theorem ObjectCasesPremised.of_objectTag
         some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     (compatibility :
       NatLiteralTargetCompatibility directContext LP64ClightContext.context)
     (objectTagAbsent : targetLocals ids.objectTag = none)

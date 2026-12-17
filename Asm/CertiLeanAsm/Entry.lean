@@ -46,7 +46,7 @@ for example those of the calls form: the headline names its other premises `fres
 the check, `xi` and `b`, in this order.
 
 `computes_witness n (call := f x₁ … xₖ) (entry := e) (temp := t)` is the same at a function `f`
-certified by `certilean` (or `certilean_imported`) with a scalar result, at `k ≥ 0` arguments.
+certified by `certilean` with a scalar result, at `k ≥ 0` arguments.
 It states `computes : program_behaves (Asm.semantics cfg xi tp) b ↔ b = Terminates E0
 (Translate.int32 w)` with the word `w` computed from the call `f x₁ … xₖ` and its type alone, by
 one table (CertiLean's `LeanScalar.ofType?` and `LeanScalar.encode`, and the word of the row of
@@ -504,8 +504,8 @@ elab "uncurry% " h:term : term => do
       mkLambdaFVars #[a] (mkAppN h (parts.push rest))
 
 /-- `computes_witness n (call := f x₁ … xₖ) (entry := e) (temp := t)`, for a function `f` certified
-by `certilean` (or `certilean_imported`; `f` is a global constant or, by its name as written,
-the `private` declaration of one imported module: `CertiLean.resolveConst`) with a scalar result
+by `certilean` (`f` is a global constant or, by its name as written, the `private`
+declaration of one imported module: `CertiLean.Tactic.resolveConst`) with a scalar result
 and its `k ≥ 0` arguments
 `x₁ … xₖ`, adds in the namespace `n` every premise of the theorem of the row of the result at a
 return theorem of `f` and the argument `x := x₁` (`k = 1`), `(x₁, …, xₖ)` (`k ≥ 2`) or `()`
@@ -791,7 +791,7 @@ commands (`addDocStringCore`). -/
       | `($f:ident $xs*) => pure (f, xs)
       | _ => throwError "computes_witness: (call := f x₁ … xₖ) needs a function name and its \
           arguments"
-    let name ← liftCoreM <| CertiLean.resolveConst f
+    let name ← liftCoreM <| CertiLean.Tactic.resolveConst f
     let call := Syntax.mkApp (mkCIdent name) xs
     let tupleOf (ts : Array Term) : CommandElabM Term := match ts.back? with
       | none => `(())

@@ -123,7 +123,7 @@ theorem indexCallLowering
       LP64ClightContext.context loweringState
       (.local objectRead.sourceName objectRead.sourceSurfaceType) indexExpression
       (ToClight.decayArray (ToClight.localExpr objectRead.sourceBinding)) clightIndex
-      objectRead.lowerExpression indexLowering
+      objectRead.toTargetRead.lowerExpression indexLowering
   have assignmentLowering :=
     ToClight.lower_assignment_call_no_setup
       LP64ClightContext.context loweringState loweringState loweringState
@@ -516,21 +516,12 @@ theorem scalarProjectionLetSimulation
         (Clight.Statement.sourceSeq
           (child.simulation.clightStatements ++ clightTail))
         executionContinuation)
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail lowering.prefixEmission
         child.simulation.emission)
-      lowering.statementLowering steps
-      (by simp [projectionClightStatement])
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation :=
-        .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+      lowering.statementLowering steps (by simp [projectionClightStatement])⟩
 
 /--
 The `uproj` step for every result relation: a `let y := uproj[i] x` whose result type is `usize`
@@ -740,21 +731,12 @@ theorem usizeProjectionLetSimulation
         (Clight.Statement.sourceSeq
           (child.simulation.clightStatements ++ clightTail))
         executionContinuation)
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail lowering.prefixEmission
         child.simulation.emission)
-      lowering.statementLowering steps
-      (by simp [projectionClightStatement])
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation :=
-        .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+      lowering.statementLowering steps (by simp [projectionClightStatement])⟩
 
 end LocatedEntryRelation
 

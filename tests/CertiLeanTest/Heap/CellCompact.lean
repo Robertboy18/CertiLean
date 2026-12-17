@@ -75,9 +75,10 @@ theorem cell_count_kept {allocation : BlockAllocation} {state : CertiLean.Runtim
     {object : CertiLean.Runtime.HeapObject} {headroom : Nat} (out : state.CellOut cell object)
     (counts : CountsReady headroom allocation state memory)
     (preservation :
-      memory.PreservesReservedBlocks (· = allocation.embedding.toBlock cell) memory') :
+      memory.PreservesReservedBlocks (· = allocation.embedding.toBlock cell) memory')
+    (counted : object.header.references ≠ .uncounted) :
     memory'.validAccess .int32 (allocation.embedding cell) 0 .writable = true :=
-  (counts.entry_of_agreesAt out.lookup (preservation.agrees _ rfl)).2.2
+  (counts.entry_of_agreesAt out.lookup (preservation.agrees _ rfl)).2.2 counted
 
 end CertiLeanTest.Heap.CellCompact
 

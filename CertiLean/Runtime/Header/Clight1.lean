@@ -588,54 +588,6 @@ theorem initializationBoundaryCertificate_of_build
     ctorSetMember := witness.ctorSetMember
   }⟩
 
-/-- Box-only view of the source-stage runtime header. -/
-structure BoxBoundaryCertificate
-    (context : ToClight.Context)
-    (header : Program.HeaderBoundary) : Type where
-  ids : InitializationHeaderClight.Identifiers
-  initialization : InitializationBoundaryCertificate context header ids
-
-namespace BoxBoundaryCertificate
-
-def boxIdentifier
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : BoxBoundaryCertificate context header) :
-    Clight.Ident :=
-  certificate.ids.box
-
-theorem boxIdentifier_eq
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : BoxBoundaryCertificate context header) :
-    context.identifier "lean_box" = some certificate.boxIdentifier := by
-  exact certificate.initialization.boxIdentifier_eq
-
-theorem boxMember
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : BoxBoundaryCertificate context header) :
-    (certificate.boxIdentifier,
-      .function (.internal
-        (InitializationHeader.boxFunction context certificate.ids))) ∈
-      header.definitions := by
-  exact certificate.initialization.boxMember
-
-end BoxBoundaryCertificate
-
-/-- Successful construction exposes the source-stage internal boxing helper. -/
-theorem boxBoundaryCertificate_of_build
-    (context : ToClight.Context)
-    (importedInitializationFunctions : List String)
-    (header : Program.HeaderBoundary)
-    (built :
-      build context importedInitializationFunctions = .ok header) :
-    Nonempty (BoxBoundaryCertificate context header) := by
-  obtain ⟨ids, initialization⟩ :=
-    initializationBoundaryCertificate_of_build
-      context importedInitializationFunctions header built
-  exact ⟨{ ids, initialization }⟩
-
 /--
 Every external declaration in the ordinary runtime specification remains
 present unchanged in the source-stage header.
@@ -671,6 +623,26 @@ theorem externalBoundaryCertificate_of_build
 
 end CertiLean.EmitC.Clight1.RuntimeHeader
 
+namespace CertiLean.EmitC.Clight1.ObjectSet
+
+open CertiLean.CompCert.V318
+open CertiLean.EmitC
+
+/--
+Source-stage runtime-header certificate: the initialization identifiers `ids`, resolved by `context`, and the
+definitions of `lean_box`, `lean_io_result_mk_ok`, `lean_alloc_ctor` and `lean_ctor_set` in `header`. The
+lowering of generated object-field updates takes it, and the box view `BoxHeader.HeaderBoundaryCertificate` wraps
+it.
+-/
+structure HeaderBoundaryCertificate
+    (context : ToClight.Context)
+    (header : Program.HeaderBoundary) : Type where
+  ids : InitializationHeaderClight.Identifiers
+  initialization :
+    RuntimeHeader.InitializationBoundaryCertificate context header ids
+
+end CertiLean.EmitC.Clight1.ObjectSet
+
 /-!
 ## Source-stage internal boxing header
 
@@ -696,7 +668,7 @@ def boxFunction
 structure HeaderBoundaryCertificate
     (context : ToClight.Context)
     (header : Program.HeaderBoundary) : Type where
-  runtime : RuntimeHeader.BoxBoundaryCertificate context header
+  runtime : ObjectSet.HeaderBoundaryCertificate context header
 
 namespace HeaderBoundaryCertificate
 
@@ -712,34 +684,9 @@ def boxIdentifier
     {header : Program.HeaderBoundary}
     (certificate : HeaderBoundaryCertificate context header) :
     Clight.Ident :=
-  certificate.runtime.boxIdentifier
-
-theorem boxIdentifier_eq
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : HeaderBoundaryCertificate context header) :
-    context.identifier boxName = some certificate.boxIdentifier := by
-  simpa [boxName, boxIdentifier] using
-    certificate.runtime.boxIdentifier_eq
-
-theorem boxMember
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : HeaderBoundaryCertificate context header) :
-    (certificate.boxIdentifier,
-      .function (.internal (boxFunction context certificate.ids))) ∈
-        header.definitions := by
-  simpa [boxIdentifier, ids, boxFunction] using
-    certificate.runtime.boxMember
+  certificate.runtime.ids.box
 
 end HeaderBoundaryCertificate
-
-theorem boxFunction_type
-    (context : ToClight.Context)
-    (ids : Identifiers) :
-    ClightSemantics.functionType (boxFunction context ids) =
-      boxFunctionType context := by
-  rfl
 
 /-- A successful source-stage runtime-header build exposes `lean_box`. -/
 theorem certificate_of_build
@@ -750,10 +697,10 @@ theorem certificate_of_build
       RuntimeHeader.build context importedInitializationFunctions =
         .ok header) :
     Nonempty (HeaderBoundaryCertificate context header) := by
-  obtain ⟨runtime⟩ :=
-    RuntimeHeader.boxBoundaryCertificate_of_build
+  obtain ⟨ids, initialization⟩ :=
+    RuntimeHeader.initializationBoundaryCertificate_of_build
       context importedInitializationFunctions header built
-  exact ⟨{ runtime }⟩
+  exact ⟨{ runtime := { ids, initialization } }⟩
 
 end CertiLean.EmitC.Clight1.BoxHeader
 
@@ -825,64 +772,6 @@ def literalIds
     (certificate : BoundaryCertificate context header) :
     LiteralInlineClight.Identifiers :=
   certificate.inline.literalIds
-
-theorem boxMember
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : BoundaryCertificate context header) :
-    (certificate.initializationIds.box,
-      .function (.internal
-        (InitializationHeader.boxFunction
-          context certificate.initializationIds))) ∈
-      header.definitions := by
-  exact certificate.inline.boxMember
-
-theorem usizeToNatMember
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : BoundaryCertificate context header) :
-    (certificate.literalIds.usizeToNat,
-      .function (.internal
-        (LiteralHeader.usizeToNatFunction
-          context certificate.initializationIds
-          certificate.literalIds))) ∈
-      header.definitions := by
-  exact certificate.inline.usizeToNatMember
-
-theorem unsignedToNatMember
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : BoundaryCertificate context header) :
-    (certificate.literalIds.unsignedToNat,
-      .function (.internal
-        (LiteralHeader.unsignedToNatFunction
-          context certificate.literalIds))) ∈
-      header.definitions := by
-  exact certificate.inline.unsignedToNatMember
-
-theorem boxIdentifier_eq
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : BoundaryCertificate context header) :
-    context.identifier "lean_box" =
-      some certificate.initializationIds.box := by
-  exact certificate.inline.initializationIdentifiers.boxIdentifier_eq
-
-theorem usizeToNatIdentifier_eq
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : BoundaryCertificate context header) :
-    context.identifier LiteralInlineClight.usizeToNatName =
-      some certificate.literalIds.usizeToNat := by
-  exact certificate.inline.literalIdentifiers.usizeToNatIdentifier_eq
-
-theorem unsignedToNatIdentifier_eq
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    (certificate : BoundaryCertificate context header) :
-    context.identifier LiteralInlineClight.unsignedToNatName =
-      some certificate.literalIds.unsignedToNat := by
-  exact certificate.inline.literalIdentifiers.unsignedToNatIdentifier_eq
 
 end BoundaryCertificate
 
@@ -956,10 +845,7 @@ namespace CertiLean.EmitC.Clight1.ScalarBoxingHeader
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
-export CertiLean.EmitC.ScalarBoxingHeaderClight (ScalarBoxingType)
-
-abbrev boxSpec :=
-  ScalarBoxingHeaderClight.boxSpec
+open CertiLean.EmitC.Correspondence (ScalarBoxingType)
 
 /-- Source-stage header certificate selected by one boxing row. -/
 def BoxHeaderBoundaryCertificate
@@ -1007,35 +893,35 @@ theorem boxCertificate_of_build
   | uint32 =>
       exact RuntimeHeader.externalBoundaryCertificate_of_build
         context importedInitializationFunctions header
-          (boxSpec context .uint32)
+          (ScalarBoxingHeaderClight.boxSpec context .uint32)
           (ScalarBoxingHeaderClight.boxSpec_mem_externalSpecs context .uint32
             (by decide) (by decide))
           built
   | uint64 =>
       exact RuntimeHeader.externalBoundaryCertificate_of_build
         context importedInitializationFunctions header
-          (boxSpec context .uint64)
+          (ScalarBoxingHeaderClight.boxSpec context .uint64)
           (ScalarBoxingHeaderClight.boxSpec_mem_externalSpecs context .uint64
             (by decide) (by decide))
           built
   | usize =>
       exact RuntimeHeader.externalBoundaryCertificate_of_build
         context importedInitializationFunctions header
-          (boxSpec context .usize)
+          (ScalarBoxingHeaderClight.boxSpec context .usize)
           (ScalarBoxingHeaderClight.boxSpec_mem_externalSpecs context .usize
             (by decide) (by decide))
           built
   | float =>
       exact RuntimeHeader.externalBoundaryCertificate_of_build
         context importedInitializationFunctions header
-          (boxSpec context .float)
+          (ScalarBoxingHeaderClight.boxSpec context .float)
           (ScalarBoxingHeaderClight.boxSpec_mem_externalSpecs context .float
             (by decide) (by decide))
           built
   | float32 =>
       exact RuntimeHeader.externalBoundaryCertificate_of_build
         context importedInitializationFunctions header
-          (boxSpec context .float32)
+          (ScalarBoxingHeaderClight.boxSpec context .float32)
           (ScalarBoxingHeaderClight.boxSpec_mem_externalSpecs context .float32
             (by decide) (by decide))
           built

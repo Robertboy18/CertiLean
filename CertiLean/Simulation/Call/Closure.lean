@@ -94,45 +94,6 @@ def fixedResolvedTarget
   }
 
 /--
-Resolve a selected fixed helper using the caller's successful local
-allocation and generated-name separation.
--/
-def fixedResolvedTarget_of_function_entry
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {model : ClightSemantics.Model}
-    {function : Clight.Function}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {temps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    (certified :
-      Program.Certificate moduleName declarationNames output
-        resolved runtime context runtimeHeader main)
-    (arity : ClosureApplicationHeaderClight.FixedArity)
-    (header :
-      ClosureApplicationHeaderClight.FixedHeaderBoundaryCertificate
-        context runtimeHeader arity)
-    (globalLaws :
-      LeanObjectTagClight.ProgramGlobalEnvironmentLaws
-        model certified.program memory)
-    (classification :
-      GeneratedMainSimulation.CompCertV318FunctionClassificationLaws model)
-    (allocation :
-      ClightSemantics.FunctionEntry1LocalAllocation model function locals)
-    (identifierAbsent :
-      header.identifier ∉
-        (function.parameters ++ function.variables).map Prod.fst) :
-    FixedResolvedTarget model locals temps memory context arity header :=
-  fixedResolvedTarget certified arity header globalLaws classification
-    (allocation.elim (·.localAbsent identifierAbsent))
-
-/--
 Complete-program resolution of the array-taking closure application.
 -/
 structure ManyResolvedTarget
@@ -236,41 +197,6 @@ def resolvedTarget
     calledFunction_eq := rfl
   }
 
-/-- Function-entry allocation supplies non-shadowing for the allocator. -/
-def resolvedTarget_of_function_entry
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {clightContext : ToClight.Context}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {model : ClightSemantics.Model}
-    {function : Clight.Function}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {temps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    (certified :
-      Program.Certificate moduleName declarationNames output
-        resolved runtime clightContext runtimeHeader main)
-    (header :
-      PartialApplicationHeaderClight.HeaderBoundaryCertificate
-        clightContext runtimeHeader)
-    (globalLaws :
-      LeanObjectTagClight.ProgramGlobalEnvironmentLaws
-        model certified.program memory)
-    (classification :
-      GeneratedMainSimulation.CompCertV318FunctionClassificationLaws model)
-    (allocation :
-      ClightSemantics.FunctionEntry1LocalAllocation model function locals)
-    (identifierAbsent :
-      header.allocationIdentifier ∉
-        (function.parameters ++ function.variables).map Prod.fst) :
-    ResolvedTarget model locals temps memory clightContext header :=
-  resolvedTarget certified header globalLaws classification
-    (allocation.elim (·.localAbsent identifierAbsent))
-
 end CertiLean.EmitC.PartialApplicationAllocationExecution
 
 /-!
@@ -345,40 +271,5 @@ def resolvedTarget
     target
     calledFunction_eq := rfl
   }
-
-/-- Function-entry allocation supplies non-shadowing for the setter. -/
-def resolvedTarget_of_function_entry
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {clightContext : ToClight.Context}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {model : ClightSemantics.Model}
-    {function : Clight.Function}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {temps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    (certified :
-      Program.Certificate moduleName declarationNames output
-        resolved runtime clightContext runtimeHeader main)
-    (header :
-      PartialApplicationHeaderClight.HeaderBoundaryCertificate
-        clightContext runtimeHeader)
-    (globalLaws :
-      LeanObjectTagClight.ProgramGlobalEnvironmentLaws
-        model certified.program memory)
-    (classification :
-      GeneratedMainSimulation.CompCertV318FunctionClassificationLaws model)
-    (allocation :
-      ClightSemantics.FunctionEntry1LocalAllocation model function locals)
-    (identifierAbsent :
-      header.setterIdentifier ∉
-        (function.parameters ++ function.variables).map Prod.fst) :
-    ResolvedTarget model locals temps memory clightContext header :=
-  resolvedTarget certified header globalLaws classification
-    (allocation.elim (·.localAbsent identifierAbsent))
 
 end CertiLean.EmitC.PartialApplicationSetterExecution

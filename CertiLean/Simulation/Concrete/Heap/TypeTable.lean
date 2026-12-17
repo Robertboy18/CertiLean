@@ -25,7 +25,8 @@ it gives those shapes, for every heap:
   shape `shape`, and `TypeTable.Holds.shape`, its proof: the layouts of `type` are among those of
   the shape, with tags below `UInt32.size`; the recursive positions of a `tree` or `treeAt` shape
   hold values of `type` again wherever the layout has the field; the positions of a `fields` shape
-  hold values of a type whose layouts the shape claims;
+  hold values of a type whose layouts the shape claims; the typed shape of the table at `type`
+  holds when every tag of the table is below `UInt32.size` (`TypeTable.Holds.typed`);
 * `TableContext`, `ParametersOfTypes table types heap parameters arguments`: the argument of each
   parameter to which `types` gives a type index is a value of that type; `TypeTable.Covers` checks
   `TypeTable.CoversShape` at the parameters, and `ParametersOfTypes.shaped` gives
@@ -73,20 +74,6 @@ inductive TypeTable.Holds (table : TypeTable) (heap : CertiLean.Runtime.Heap) :
           TypeTable.Holds table heap child field) :
       TypeTable.Holds table heap type (.heap address)
 
-/-- An object field that an object of a layout holds lies below the object fields of the
-layout. -/
-theorem ConstructorLayout.Matches.index_lt {layout : ConstructorLayout}
-    {object : CertiLean.Runtime.HeapObject} (matched : layout.Matches object)
-    {objectFields : List CertiLean.Runtime.Value} {usizeFields : List UInt64}
-    {scalarBytes : List UInt8}
-    (payload : object.payload = .constructor objectFields usizeFields scalarBytes) {index : Nat}
-    {field : CertiLean.Runtime.Value} (found : objectFields[index]? = some field) :
-    index < layout.objectFields := by
-  obtain ⟨_, objectFields', _, _, payload', length, _, _⟩ := matched
-  rw [payload] at payload'
-  cases payload'
-  exact length ▸ (List.getElem?_eq_some_iff.mp found).1
-
 /-- `table.Within type layouts`: every layout of the type `type` is a member of `layouts`, with a
 tag below `UInt32.size`. -/
 def TypeTable.Within (table : TypeTable) (type : Nat) (layouts : List ConstructorLayout) : Bool :=
@@ -100,6 +87,10 @@ def TypeTable.Recurs (type : Nat) (entry : ConstructorLayout × List (Nat × Nat
   positions.all fun index =>
     !decide (index < entry.1.objectFields) || decide ((index, type) ∈ entry.2)
 
+/-- `table.Tagged`: the tag of every layout of every type of `table` is below `UInt32.size`. -/
+def TypeTable.Tagged (table : TypeTable) : Bool :=
+  table.all fun entries => entries.all fun entry => decide (entry.1.tag < UInt32.size)
+
 /-- `table.CoversShape type shape`: every value of the type `type` of `table` has the shape `shape`
 (`TypeTable.Holds.shape`). For every shape but `live`, the layouts of `type` are among the layouts
 the shape claims; for every shape their tags are below `UInt32.size`. At a `tree` shape, every
@@ -107,7 +98,9 @@ recursive position at which a layout has an object field holds a value of `type`
 (`TypeTable.Recurs`); at a `treeAt` shape without a known tag, the same at the positions of the
 entry of each layout; at a `fields` shape, each of its positions at which a layout has an object
 field holds a value of a type whose layouts are among those the shape claims there
-(`TypeTable.Within`). A `treeAt` shape with a known tag is not covered. -/
+(`TypeTable.Within`). A `treeAt` shape with a known tag is not covered. The typed shape
+`typed table type` is covered at the type `type` of the table itself when every tag of the table
+is below `UInt32.size` (`TypeTable.Tagged`). -/
 def TypeTable.CoversShape (table : TypeTable) (type : Nat) : ObjectShape → Bool
   | .live => (table.entries type).all fun entry => decide (entry.1.tag < UInt32.size)
   | .constructor layouts => table.Within type layouts
@@ -121,6 +114,7 @@ def TypeTable.CoversShape (table : TypeTable) (type : Nat) : ObjectShape → Boo
       decide (entry.1.tag < UInt32.size) && entries.any fun treeEntry =>
         treeEntry.1 == entry.1 && TypeTable.Recurs type entry treeEntry.2
   | .treeAt _ (some _) => false
+  | .typed table' type' => decide (table' = table) && decide (type' = type) && table.Tagged
 
 /-- A value of a type whose layouts are among `layouts`, with tags below `UInt32.size`, has the
 shape `constructor layouts`. -/
@@ -213,6 +207,24 @@ theorem TypeTable.Holds.fields {table : TypeTable} {heap : CertiLean.Runtime.Hea
       subst same
       exact (fields payload childMember read).constructor within
 
+/-- A value of a type of a table whose tags are below `UInt32.size` (`TypeTable.Tagged`) is a
+value of `TypedHolds` at that type. -/
+theorem TypeTable.Holds.typed {table : TypeTable} {heap : CertiLean.Runtime.Heap}
+    {type : Nat} {value : CertiLean.Runtime.Value} (holds : table.Holds heap type value)
+    (tagged : table.Tagged = true) : TypedHolds heap table type value := by
+  induction holds with
+  | tagged type layout children member =>
+      refine .tagged type layout.tag ?_
+      simp only [TypeTable.Tagged, List.all_eq_true, decide_eq_true_eq] at tagged
+      simp only [TypeTable.entries] at member
+      cases found : table[type]? with
+      | none => rw [found] at member; cases member
+      | some entries =>
+          rw [found] at member
+          exact tagged entries (List.mem_of_getElem? found) _ member
+  | heap type address object lookup layout children member matched _ next =>
+      exact .heap type address object lookup layout children member matched next
+
 /-- **A value of a type has every shape that the type covers** (`TypeTable.CoversShape`), in
 every heap. -/
 theorem TypeTable.Holds.shape {table : TypeTable} {heap : CertiLean.Runtime.Heap}
@@ -230,6 +242,10 @@ theorem TypeTable.Holds.shape {table : TypeTable} {heap : CertiLean.Runtime.Heap
   | .tree _ _, covers => exact .tree _ _ _ (holds.tree covers)
   | .fields _, covers => exact holds.fields covers
   | .treeAt _ none, covers => exact .treeAt _ _ _ (holds.treeAt covers)
+  | .typed _ _, covers =>
+      simp only [TypeTable.CoversShape, Bool.and_eq_true, decide_eq_true_eq] at covers
+      obtain ⟨⟨rfl, rfl⟩, tagged⟩ := covers
+      exact .typed _ _ _ (holds.typed tagged)
 
 /-- A table context: for a local, the index of its type in a type table, when the claim gives it
 one. -/

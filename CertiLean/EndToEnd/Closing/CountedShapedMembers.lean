@@ -133,7 +133,8 @@ under the closed calls of its module (claim level 1).** Let the bodies of the mo
 (`shapedCalls P signature`) be counted runs at headroom `0` over `functions`, from all the
 arguments (`refined`) and from the arguments that the C functions take (`entries`). When the body
 of the generated function `callee` is certified by `CountedShapedReady` over the same module
-(`ready`) and passes `codeShapeOk` at its shape context (`checked`), `callee.lowered.function`
+(`ready`) and passes `codeShapeOk` at its shape context (`checked`), and the primitives with the
+partial applications keep counted objects counted (`keeps`), `callee.lowered.function`
 refines the body in the model of the closed calls of `P` from every caller memory with
 `CountsReady 0` (`CountedShapedModuleCallRefines`): its run under the closed calls is a run under
 their calls on shaped arguments (`HeapInvariant.exec_shapedCalls`), and the counted simulation of
@@ -161,7 +162,8 @@ theorem countedShapedModuleCallRefines_of_calls
     (ready :
       CountedShapedReady certified program runtime projectionIds P
         (primitives.withPartialApply (GlobalInfo.ofDecls P)) functions callee shapes
-        callee.code) :
+        callee.code)
+    (keeps : (primitives.withPartialApply (GlobalInfo.ofDecls P)).KeepsCounted) :
     CountedShapedModuleCallRefines program runtime projectionIds primitives shapes P
       callee.lowered.function callee.declaration callee.code := by
   intro arguments state entryState bodyState result typedArguments shaped bound execution
@@ -189,7 +191,8 @@ theorem countedShapedModuleCallRefines_of_calls
   exact
     ready.countedRecursive checkedProgramInput baseContext_eq
       (R := shapedCalls P signature (primitives.closeCalls P).call) refined entries
-      (fun _ _ _ _ _ call => call.1) callee.returnTypesReady allocated valid avoids frontier
+      (fun _ _ _ _ _ call => call.1) (keeps.closedCall fun _ _ _ _ _ call => call.1)
+      callee.returnTypesReady allocated valid avoids frontier
       unreserved located counts typed holds extension preserved run
 
 /--
@@ -230,7 +233,8 @@ theorem countedShapedModuleCallRefines_of_bodies
     (ready :
       CountedShapedReady certified program runtime projectionIds P
         (primitives.withPartialApply (GlobalInfo.ofDecls P)) functions callee shapes
-        callee.code) :
+        callee.code)
+    (keeps : (primitives.withPartialApply (GlobalInfo.ofDecls P)).KeepsCounted) :
     CountedShapedModuleCallRefines program runtime projectionIds primitives shapes P
       callee.lowered.function callee.declaration callee.code :=
   have refined :=
@@ -254,7 +258,7 @@ theorem countedShapedModuleCallRefines_of_bodies
             CountedClightCallRun program runtime projectionIds function resultTyped 0 0
               arguments state finalState result) P name)
       refined fun _ _ _ _ _ _ _ ran => ran.2)
-    checked ready
+    checked ready keeps
 
 /--
 **A counted body with object `cases` that calls one declaration with a counted claim refines under
@@ -292,7 +296,8 @@ theorem countedShapedModuleCallRefines_of_member
     (ready :
       CountedShapedReady certified program runtime projectionIds [inner]
         (primitives.withPartialApply (GlobalInfo.ofDecls [inner])) functions callee shapes
-        callee.code) :
+        callee.code)
+    (keeps : (primitives.withPartialApply (GlobalInfo.ofDecls [inner])).KeepsCounted) :
     CountedShapedModuleCallRefines program runtime projectionIds primitives shapes [inner]
       callee.lowered.function callee.declaration callee.code :=
   have refined := claim.countedCallsRefine_shapedCalls value nonvoid lookup primitiveFunctions
@@ -314,7 +319,7 @@ theorem countedShapedModuleCallRefines_of_member
             subst member
             exact nonvoid)
           ran)
-    checked ready
+    checked ready keeps
 
 end CountedShapedReady
 
@@ -342,9 +347,10 @@ base context, declaration, body and lowering of the input, a declaration `inner`
 the claim by `functions`, which maps no modeled extern, a signature that passes `checkModule` at
 `[inner]` and claims no result shape for the modeled externs, a body that passes `codeShapeOk` at
 `[inner]` under the shape context `shapes`, and a witness that passes
-`BodyModule.validateCountedShapedWith false` for the profile `BodyProfile.header` at the arities of
-`[inner]`, a call table `module` over `functions`, the object-tag layer `ObjectTagLayer.header`
-and the module `[inner]` (`checked`): the Clight function of the input refines its body in the
+`BodyModule.validateCountedShapedWith false` with the leaf check `setsGuarded true [] []` for the
+profile `BodyProfile.header` at the arities of `[inner]`, a call table `module` over
+`functions`, the object-tag layer `ObjectTagLayer.header` and the module `[inner]` (`checked`):
+the Clight function of the input refines its body in the
 model of the closed calls of `[inner]` over the top-half primitives from every caller memory with
 `CountsReady 0` (`CountedShapedModuleCallRefines`, by
 `CountedShapedReady.countedShapedModuleCallRefines_of_member`).
@@ -372,7 +378,7 @@ theorem countedShapedModuleCallRefines_of_validateCountedShapedMember (input : I
     (shapeChecked : codeShapeOk [inner] signature shapes resultShape input.code = true)
     {module : BodyModule (input.headerProgram inline) functions} {witness : ShapedWitness}
     (checked :
-      module.validateCountedShapedWith false (fun _ => true)
+      module.validateCountedShapedWith false (fun c => CertiLean.Runtime.setsGuarded true [] [] c)
           (BodyProfile.header input.programCertificate [] (input.inlineHeader_build_eq inline)
             (GlobalInfo.ofDecls [inner]))
           (some (ObjectTagLayer.header input.programCertificate []
@@ -391,7 +397,8 @@ theorem countedShapedModuleCallRefines_of_validateCountedShapedMember (input : I
     (checkModule_sound moduleChecked) claim value nonvoid lookup
     (fun _ _ _ _ _ primitive => primitiveFunctions _ (Source.Model.Prim.mem_primNames primitive))
     shapeChecked
-    ((BodyModule.validateCountedShapedWith_sound (certified := input.programCertificate) witness
-      callee.code checked).imp fun _ _ => trivial)
+    (BodyModule.validateCountedShapedWith_sound (certified := input.programCertificate) witness
+      callee.code checked)
+    (Source.Model.prims_keepsCounted.withPartialApply _)
 
 end CertiLean.EndToEnd.Closing.Input

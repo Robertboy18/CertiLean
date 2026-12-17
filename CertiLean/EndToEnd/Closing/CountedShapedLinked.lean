@@ -113,10 +113,10 @@ of header-table functions (claim level 1).**
 lookup of a list `links` of names and functions linked to the table bodies of their names or of
 their narrow conversions (`linked`, `Header.ExternLink`), for a declaration that is not an extern
 of the source model (`notExtern`): for a self tail recursive callee `f` whose witness passes
-`BodyModule.validateCountedShapedWith true` with no leaf check for the profile
-`BodyProfile.header`, the call table `table`, the object-tag layer `ObjectTagLayer.header` and the
-parameter shapes of the declaration under `signature`, in a module that passes `checkModule` and
-claims no result shape for the modeled externs (`primResults`), the Clight function of the input
+`BodyModule.validateCountedShapedWith true` with the leaf check `setsGuarded true [] []` for the
+profile `BodyProfile.header`, the call table `table`, the object-tag layer `ObjectTagLayer.header`
+and the parameter shapes of the declaration under `signature`, in a module that passes `checkModule`
+and claims no result shape for the modeled externs (`primResults`), the Clight function of the input
 refines its body in the model of the closed calls of the declaration from every caller memory with
 `CountsReady 0` (`CountedShapedCallRefines`), since those calls are counted runs over the links
 (`Header.countedCallsRefine_closedExternLinks`, `SelfTailCallee.countedShapedCallRefinesWith`).
@@ -136,7 +136,8 @@ theorem countedShapedCallRefines_of_validateCountedShapedTails_linked (input : I
     (primResults : ∀ name ∈ Source.primNames, signature.result name = none)
     {witness : ShapedWitness}
     (checked :
-      BodyModule.validateCountedShapedWith true (fun _ => true)
+      BodyModule.validateCountedShapedWith true
+          (fun c => CertiLean.Runtime.setsGuarded true [] [] c)
           (BodyProfile.header input.programCertificate [] (input.inlineHeader_build_eq inline)
             (GlobalInfo.ofDecls [input.declaration]))
           table
@@ -164,8 +165,9 @@ theorem countedShapedCallRefines_of_validateCountedShapedTails_linked (input : I
         (fun _ member => List.mem_singleton.1 member ▸ notExtern) closed)
     (Header.lookup_eq_none_of_externLinks linked
       (fun _ member => List.mem_singleton.1 member ▸ notExtern) _ (List.mem_singleton.2 rfl))
-    ((BodyModule.validateCountedShapedWith_sound (certified := input.programCertificate) witness
-      f.callee.code checked).imp fun _ _ => trivial)
+    (BodyModule.validateCountedShapedWith_sound (certified := input.programCertificate) witness
+      f.callee.code checked)
+    (Source.Model.prims_keepsCounted.withPartialApply _) fun _ guarded => guarded
 
 end Input
 

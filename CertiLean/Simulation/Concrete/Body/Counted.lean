@@ -146,7 +146,7 @@ inductive CountedBodyReady
       (projectionIds_eq : projectionIds = ids.projection)
       (objectLayout :
         program.composites ids.projection.objectComposite =
-          some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+          some ids.projection.objectLayout)
       (positive : 0 < floor objectId)
       (nextReady :
         CountedBodyReady certified program runtime projectionIds P primitives functions callee
@@ -168,7 +168,7 @@ inductive CountedBodyReady
       (projectionIds_eq : projectionIds = ids.projection)
       (objectLayout :
         program.composites ids.projection.objectComposite =
-          some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+          some ids.projection.objectLayout)
       (positive : 0 < floor objectId)
       (nextReady :
         CountedBodyReady certified program runtime projectionIds P primitives functions callee
@@ -740,7 +740,7 @@ inductive CountedRunReady
       (projectionIds_eq : projectionIds = ids.projection)
       (objectLayout :
         program.composites ids.projection.objectComposite =
-          some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+          some ids.projection.objectLayout)
       (shared : 1 < floor objectId)
       (nextReady :
         CountedRunReady certified program runtime projectionIds primitives directContext
@@ -761,7 +761,7 @@ inductive CountedRunReady
       (projectionIds_eq : projectionIds = ids.projection)
       (objectLayout :
         program.composites ids.projection.objectComposite =
-          some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+          some ids.projection.objectLayout)
       (shared : 1 < floor objectId)
       (nextReady :
         CountedRunReady certified program runtime projectionIds primitives directContext
@@ -911,6 +911,131 @@ theorem CountedRunReady.countedReturnRecursive
           nextRecursive
 
 /--
+`RunKeepsShapes primitives headroom floor code`: every run of `code` over `primitives`, in every
+join environment, from a source state with `CountsAtLeast floor` whose objects lie below `next` and
+have room for `headroom` more references (`CountsFit`), keeps every shape of the heap and, when it
+returns, ends with the objects below `next` (`ReturnShaped none`).
+-/
+def RunKeepsShapes (primitives : Runtime.Primitives) (headroom : Nat) (floor : FVarId → Nat)
+    (code : Code .impure) : Prop :=
+  ∀ {joins : JoinEnv} {state : Runtime.State} {outcome : ExecResult (Runtime.model primitives)},
+    CountsAtLeast floor state → CountsFit headroom state → state.HeapBelowNext →
+      Exec (Runtime.model primitives) joins state code outcome →
+        ReturnShaped (primitives := primitives) none state outcome
+
+namespace RunKeepsShapes
+
+/-- `return x` keeps the shapes at every headroom and floor. -/
+theorem «return» {primitives : Runtime.Primitives} {headroom : Nat} {floor : FVarId → Nat}
+    (fvarId : FVarId) :
+    RunKeepsShapes primitives headroom floor (.return fvarId) := by
+  intro joins state outcome _ _ below execution
+  obtain ⟨value, -, rfl⟩ := (Exec.return_iff _ _ _ _ _).1 execution
+  exact ⟨ShapesKept.refl _, below, Shaped.none _ _⟩
+
+/-- `let y := v; next` keeps the shapes when every evaluation of `v` keeps the source state
+(`keeps`), `floor y = 0` and `next` keeps them, at every headroom and floor. -/
+theorem letKeep {primitives : Runtime.Primitives} {headroom : Nat} {floor : FVarId → Nat}
+    {declaration : LetDecl .impure} {next : Code .impure}
+    (keeps :
+      ∀ {state evaluated : Runtime.State} {value : Runtime.Value},
+        EvalLet (Runtime.model primitives) state declaration.type declaration.value evaluated
+          value →
+        evaluated = state)
+    (unclaimed : floor declaration.fvarId = 0)
+    (nextShaped : RunKeepsShapes primitives headroom floor next) :
+    RunKeepsShapes primitives headroom floor (.let declaration next) := by
+  intro joins state outcome above fits below execution
+  obtain ⟨evaluated, value, evaluation, next⟩ := (Exec.let_iff _ _ _ _ _ _).1 execution
+  cases keeps evaluation
+  have shaped := nextShaped (above.write_of_eq_zero unclaimed) (fits.write _ _) below next
+  exact ReturnShaped.prepend (ShapesKept.refl _) shaped
+
+/-- `let y := x.i; next` (`oproj`) keeps the shapes when `floor y = 0` and `next` keeps them, at
+every headroom and floor. -/
+theorem projection {primitives : Runtime.Primitives} {headroom : Nat} {floor : FVarId → Nat}
+    {declaration : LetDecl .impure} {next : Code .impure} {index : Nat} {objectId : FVarId}
+    (valueShape : declaration.value = .oproj index objectId)
+    (unclaimed : floor declaration.fvarId = 0)
+    (nextShaped : RunKeepsShapes primitives headroom floor next) :
+    RunKeepsShapes primitives headroom floor (.let declaration next) :=
+  letKeep
+    (fun evaluation => by
+      rw [valueShape] at evaluation
+      obtain ⟨object, -, projection⟩ :=
+        (EvalLet.objectProjection_iff _ _ _ _ _ _ _).1 evaluation
+      cases projection
+      rfl)
+    unclaimed nextShaped
+
+/-- `inc x n c false; next` keeps the shapes at the headroom `headroom + n` and every floor when
+`next` keeps them at `headroom` and the floor `CountsAtLeast.raiseFloor floor x n`. -/
+theorem inc {primitives : Runtime.Primitives} {headroom : Nat} {floor : FVarId → Nat}
+    {objectId : FVarId} {count : Nat} {check : Bool} {next : Code .impure}
+    (nextShaped :
+      RunKeepsShapes primitives headroom (CountsAtLeast.raiseFloor floor objectId count) next) :
+    RunKeepsShapes primitives (headroom + count) floor (.inc objectId count check false next) := by
+  intro joins state outcome above fits below execution
+  obtain ⟨value, incremented, read, increment, next⟩ :=
+    (Exec.increment_iff _ _ _ _ _ _ _ _ _).1 execution
+  have step := ShapeStep.increment increment
+  have room := fits.mono (Nat.le_add_left _ _)
+  exact ReturnShaped.prepend step.kept
+    (nextShaped (above.increment read increment room) (fits.increment increment)
+      (step.belowNext below) next)
+
+/-- `dec x 1 c false none; next` with `1 < floor x` keeps the shapes when the decrement step of
+the primitives is the concrete relation and `next` keeps them at the floor
+`CountsAtLeast.lowerFloor floor`, at every headroom and check flag. -/
+theorem dec {primitives : Runtime.Primitives} {headroom : Nat} {floor : FVarId → Nat}
+    {objectId : FVarId} {check : Bool} {next : Code .impure}
+    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
+    (shared : 1 < floor objectId)
+    (nextShaped : RunKeepsShapes primitives headroom (CountsAtLeast.lowerFloor floor) next) :
+    RunKeepsShapes primitives headroom floor (.dec objectId 1 check false none next) := by
+  intro joins state outcome above fits below execution
+  obtain ⟨value, decremented, read, decrement, next⟩ :=
+    (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).1 execution
+  have nonfinal :=
+    CountsAbove.decrementNonfinal_of_referenceDecrement above.countsAbove
+      (floor := fun fvarId => floor fvarId - 1) (Nat.sub_pos_of_lt shared) read
+      (decrementRefinement.decrement decrement)
+  have step := ShapeStep.decrementNonfinal nonfinal
+  exact ReturnShaped.prepend step.kept
+    (nextShaped (above.decrementNonfinal nonfinal) (fits.decrementNonfinal nonfinal)
+      (step.belowNext below) next)
+
+/-- `inc x n c true; next`, persistent, keeps the shapes when `next` keeps them, at every
+headroom, floor, count and check flag. -/
+theorem persistentInc {primitives : Runtime.Primitives} {headroom : Nat} {floor : FVarId → Nat}
+    {objectId : FVarId} {count : Nat} {check : Bool} {next : Code .impure}
+    (nextShaped : RunKeepsShapes primitives headroom floor next) :
+    RunKeepsShapes primitives headroom floor (.inc objectId count check true next) := by
+  intro joins state outcome above fits below execution
+  obtain ⟨value, incremented, -, increment, next⟩ :=
+    (Exec.increment_iff _ _ _ _ _ _ _ _ _).1 execution
+  have step := ShapeStep.increment increment
+  exact ReturnShaped.prepend step.kept
+    (nextShaped (above.increment_keep increment nofun) (by cases increment; exact fits)
+      (step.belowNext below) next)
+
+/-- `dec x n c true k; next`, persistent, keeps the shapes when the decrement step of the
+primitives is the concrete relation and `next` keeps them, at every headroom, floor, count, check
+flag and object count. -/
+theorem persistentDec {primitives : Runtime.Primitives} {headroom : Nat} {floor : FVarId → Nat}
+    {objectId : FVarId} {count : Nat} {check : Bool} {objects : Option Nat} {next : Code .impure}
+    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
+    (nextShaped : RunKeepsShapes primitives headroom floor next) :
+    RunKeepsShapes primitives headroom floor (.dec objectId count check true objects next) := by
+  intro joins state outcome above fits below execution
+  obtain ⟨value, decremented, -, decrement, next⟩ :=
+    (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).1 execution
+  obtain rfl := decrementRefinement.persistent_state_eq decrement
+  exact nextShaped above fits below next
+
+end RunKeepsShapes
+
+/--
 A counted run keeps the shapes of the heap: from a source state with `CountsAtLeast floor` whose
 objects lie below `next` and have room for `headroom` more references (`CountsFit`), every run of
 `code` with `CountedRunReady … headroom floor code`, in
@@ -939,78 +1064,17 @@ theorem CountedRunReady.returnShaped
         Exec (Runtime.model primitives) joins state code outcome →
           ReturnShaped (primitives := primitives) none state outcome := by
   induction ready with
-  | «return» fvarId =>
-      intro joins state outcome _ _ below execution
-      obtain ⟨value, -, rfl⟩ := (Exec.return_iff _ _ _ _ _).1 execution
-      exact ⟨ShapesKept.refl _, below, Shaped.none _ _⟩
+  | «return» fvarId => exact RunKeepsShapes.return fvarId
   | projection _ _ _ valueShape _ unclaimed _ nextShaped =>
-      intro joins state outcome above fits below execution
-      obtain ⟨evaluated, value, evaluation, next⟩ := (Exec.let_iff _ _ _ _ _ _).1 execution
-      rw [valueShape] at evaluation
-      obtain ⟨object, -, projection⟩ :=
-        (EvalLet.objectProjection_iff _ _ _ _ _ _ _).1 evaluation
-      cases projection
-      have shaped := nextShaped (above.write_of_eq_zero unclaimed) (fits.write _ _) below next
-      exact ReturnShaped.prepend (ShapesKept.refl _) shaped
-  | inc _ _ _ _ nextShaped =>
-      intro joins state outcome above fits below execution
-      obtain ⟨value, incremented, read, increment, next⟩ :=
-        (Exec.increment_iff _ _ _ _ _ _ _ _ _).1 execution
-      have step := ShapeStep.increment increment
-      have room := fits.mono (Nat.le_add_left _ _)
-      exact ReturnShaped.prepend step.kept
-        (nextShaped (above.increment read increment room) (fits.increment increment)
-          (step.belowNext below) next)
-  | @dec _ floor _ _ _ decrementRefinement _ _ _ shared _ nextShaped =>
-      intro joins state outcome above fits below execution
-      obtain ⟨value, decremented, read, decrement, next⟩ :=
-        (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).1 execution
-      have nonfinal :=
-        CountsAbove.decrementNonfinal_of_referenceDecrement above.countsAbove
-          (floor := fun fvarId => floor fvarId - 1) (Nat.sub_pos_of_lt shared) read
-          (decrementRefinement.decrement decrement)
-      have step := ShapeStep.decrementNonfinal nonfinal
-      exact ReturnShaped.prepend step.kept
-        (nextShaped (above.decrementNonfinal nonfinal) (fits.decrementNonfinal nonfinal)
-          (step.belowNext below) next)
-  | @checkedDec _ floor _ _ _ _ _ decrementRefinement _ _ _ shared _ nextShaped =>
-      intro joins state outcome above fits below execution
-      obtain ⟨value, decremented, read, decrement, next⟩ :=
-        (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).1 execution
-      have nonfinal :=
-        CountsAbove.decrementNonfinal_of_referenceDecrement above.countsAbove
-          (floor := fun fvarId => floor fvarId - 1) (Nat.sub_pos_of_lt shared) read
-          (decrementRefinement.decrement decrement)
-      have step := ShapeStep.decrementNonfinal nonfinal
-      exact ReturnShaped.prepend step.kept
-        (nextShaped (above.decrementNonfinal nonfinal) (fits.decrementNonfinal nonfinal)
-          (step.belowNext below) next)
-  | @decCall _ floor _ _ _ decrementRefinement _ _ shared _ nextShaped =>
-      intro joins state outcome above fits below execution
-      obtain ⟨value, decremented, read, decrement, next⟩ :=
-        (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).1 execution
-      have nonfinal :=
-        CountsAbove.decrementNonfinal_of_referenceDecrement above.countsAbove
-          (floor := fun fvarId => floor fvarId - 1) (Nat.sub_pos_of_lt shared) read
-          (decrementRefinement.decrement decrement)
-      have step := ShapeStep.decrementNonfinal nonfinal
-      exact ReturnShaped.prepend step.kept
-        (nextShaped (above.decrementNonfinal nonfinal) (fits.decrementNonfinal nonfinal)
-          (step.belowNext below) next)
-  | persistentInc _ nextShaped =>
-      intro joins state outcome above fits below execution
-      obtain ⟨value, incremented, -, increment, next⟩ :=
-        (Exec.increment_iff _ _ _ _ _ _ _ _ _).1 execution
-      have step := ShapeStep.increment increment
-      exact ReturnShaped.prepend step.kept
-        (nextShaped (above.increment_keep increment nofun) (by cases increment; exact fits)
-          (step.belowNext below) next)
+      exact RunKeepsShapes.projection valueShape unclaimed nextShaped
+  | inc _ _ _ _ nextShaped => exact RunKeepsShapes.inc nextShaped
+  | dec decrementRefinement _ _ _ shared _ nextShaped
+  | checkedDec _ decrementRefinement _ _ _ shared _ nextShaped
+  | decCall decrementRefinement _ _ shared _ nextShaped =>
+      exact RunKeepsShapes.dec decrementRefinement shared nextShaped
+  | persistentInc _ nextShaped => exact RunKeepsShapes.persistentInc nextShaped
   | persistentDec decrementRefinement _ nextShaped =>
-      intro joins state outcome above fits below execution
-      obtain ⟨value, decremented, -, decrement, next⟩ :=
-        (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).1 execution
-      obtain rfl := decrementRefinement.persistent_state_eq decrement
-      exact nextShaped above fits below next
+      exact RunKeepsShapes.persistentDec decrementRefinement nextShaped
 
 /--
 **The counted call of a generated function whose body is a counted run, for heaps of every object

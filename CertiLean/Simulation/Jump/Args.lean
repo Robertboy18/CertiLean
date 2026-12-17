@@ -214,7 +214,7 @@ noncomputable def stepFVar
           targetLocalsMatch argumentReads.fvarHead.valueRelated
           assignment.evalLeft
           argumentReads.fvarHead.evaluation cast assignment.assignLocal)
-        (argumentReads.tail.preservedByAssignment boundary
+        (RemainingFVarReads.preservedByAssignment (reads := argumentReads.tail) boundary
           stable.arguments_tail assignment.parameterEmission
           assignment.loweringIdentifiers assignment.generatedLocal.resolves
           assignment.localBlocksInjective assignment.localLookup
@@ -390,19 +390,20 @@ noncomputable def stepErased
             (value := resultValue)
             (by simp [ClightSemantics.TempEnvironment.set]))
           cast assignment.assignLocal)
-        (RemainingFVarReads.rebaseLoweringState
+        (Simulation.ArgReads.rebaseLoweringState
           (erasedArgumentLowering_preserves_locals
             directContext clightContext initialLoweringState
             functionLoweringState argumentLoweringState
             middleLoweringState surfaceZero clightFunction
             clightArguments clightResult result zeroEmission
             lowerFunction lowerArguments fresh)
-          (argumentReads.tail.preservedByErasedAssignment boundary stable
+          (RemainingFVarReads.preservedByErasedAssignment (reads := argumentReads.tail)
+            boundary stable
             assignment.parameterEmission assignment.loweringIdentifiers
             assignment.generatedLocal.resolves
             assignment.localBlocksInjective assignment.localLookup
             externalName externalCall assignment.assignLocal))
-        (ScopedJumpCapturedReadBoundary.rebaseLoweringState
+        (ScopedReads.rebaseLoweringState
           (erasedArgumentLowering_preserves_locals
             directContext clightContext initialLoweringState
             functionLoweringState argumentLoweringState
@@ -799,9 +800,9 @@ theorem execute
     (boundary :
       JumpLocalMemoryBoundary model clightContext)
     (memoryLaws :
-      JumpAssignmentMemoryLaws model)
+      ClightSemantics.ByValueAssignmentLaws model)
     (storePreservation :
-      JumpStoreAvailabilityLaws model)
+      ClightSemantics.ByValueLocalStorePreservation model)
     (castCompatibility :
       JumpValueCastCompatibility
         refinement.toJumpRuntimeRefinement)
@@ -1061,9 +1062,10 @@ theorem execute
                   directContext resources.middleLoweringState initialLocals
                   (initialTemps.set resources.result resources.resultValue)
                   nextMemory arguments sourceValues :=
-              RemainingFVarReads.rebaseLoweringState
+              Simulation.ArgReads.rebaseLoweringState
                 loweringLocalsEqual
-                (argumentReads.tail.preservedByErasedAssignment boundary
+                (RemainingFVarReads.preservedByErasedAssignment (reads := argumentReads.tail)
+                  boundary
                   stable store.parameterEmission
                   store.loweringIdentifiers
                   store.generatedLocal.resolves
@@ -1080,7 +1082,7 @@ theorem execute
                   ((Runtime.model primitives).write sourceState
                     parameter.fvarId
                     (Runtime.model primitives).erased) :=
-              ScopedJumpCapturedReadBoundary.rebaseLoweringState
+              ScopedReads.rebaseLoweringState
                 loweringLocalsEqual
                 (ScopedJumpCapturedReadBoundary.afterParameterAssignment
                   boundary
@@ -1185,7 +1187,7 @@ theorem execute
               argumentReads.fvarHead.evaluation
               store.castLocal assignment.assignLocal
           let nextReads :=
-            argumentReads.tail.preservedByAssignment boundary
+            RemainingFVarReads.preservedByAssignment (reads := argumentReads.tail) boundary
               stable.arguments_tail store.parameterEmission
               store.loweringIdentifiers
               store.generatedLocal.resolves

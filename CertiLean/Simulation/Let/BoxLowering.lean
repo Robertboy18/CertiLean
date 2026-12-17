@@ -169,7 +169,7 @@ structure BoxLetLowering
     {loweringState : ToClight.State}
     {declaration : LetDecl .impure}
     {fvarId : Lean.FVarId}
-    (type : ScalarBoxing.ScalarBoxingType)
+    (type : Correspondence.ScalarBoxingType)
     (header :
       ScalarBoxingHeader.BoxHeaderBoundaryCertificate
         clightContext runtimeHeader type)
@@ -223,7 +223,7 @@ theorem ofEmission
     {loweringState : ToClight.State}
     {declaration : LetDecl .impure}
     {fvarId : Lean.FVarId}
-    (type : ScalarBoxing.ScalarBoxingType)
+    (type : Correspondence.ScalarBoxingType)
     (header :
       ScalarBoxingHeader.BoxHeaderBoundaryCertificate
         clightContext runtimeHeader type)
@@ -336,7 +336,7 @@ theorem prefixLowering
     {loweringState : ToClight.State}
     {declaration : LetDecl .impure}
     {fvarId : Lean.FVarId}
-    {type : ScalarBoxing.ScalarBoxingType}
+    {type : Correspondence.ScalarBoxingType}
     {header :
       ScalarBoxingHeader.BoxHeaderBoundaryCertificate
         clightContext runtimeHeader type}

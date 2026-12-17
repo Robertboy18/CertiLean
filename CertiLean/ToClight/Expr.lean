@@ -11,18 +11,20 @@ import CertiLean.ToClight.Basic
 
 Properties of expression lowering, and the statement lowerer itself.
 `ExpressionLowersWithoutSetup` singles out expressions that lower to a pure Clight
-expression, such as locals, integers and subscripts. `PreservesLocals` and
-`PreservesVariables` state that a lowering computation keeps the local-binding stack and
-the automatic-variable list unchanged; both are closed under the monad operations and
-proved for `lowerExpr`, `lowerExprList` and `lowerLValue`. Lemmas follow for
+expression, such as locals, integers and subscripts. A `LoweringRelation` is a reflexive,
+transitive relation on lowering states that holds across the allocation of a fresh temporary;
+`PreservesRelation` states that every successful run of a computation relates its input and
+output states by such a relation, closed under the monad operations and proved once for
+`lowerExpr`, `lowerExprList`, `lowerLValue`, `lowerEffect`, `lowerArrayInitializers` and
+`lowerInitializer`. `PreservesLocals` and `PreservesVariables` (the local-binding stack and the
+automatic-variable list unchanged) are its instances `SameLocals` and `SameVariables`. Lemmas follow for
 globals, local l-values, singleton argument lists and integers, which also leave the
 lowering state unchanged.
 
 The rest of the module defines the statement-level pieces: `assignLValue`, `lowerEffect`
 for expressions evaluated for their effects, `declarationType` for automatic
-declarations, `lowerArrayInitializers` and `lowerInitializer` with their preservation
-lemmas, and finally the mutually recursive `lowerStatement`, `lowerStatements` and
-`lowerArms`.
+declarations, `lowerArrayInitializers` and `lowerInitializer`, and finally the mutually
+recursive `lowerStatement`, `lowerStatements` and `lowerArms`.
 -/
 
 namespace CertiLean.EmitC.ToClight
@@ -154,30 +156,6 @@ theorem scoped_run_eq
       cases lowered
       exact ⟨value, middleState, rfl, rfl, rfl⟩
 
-/--
-A checked-lowering computation preserves the exact stack of Surface-C local
-bindings whenever it succeeds.
--/
-def PreservesLocals (computation : LowerM α) : Prop :=
-  ∀ initialState result finalState,
-    computation.run initialState = .ok (result, finalState) →
-      finalState.locals = initialState.locals
-
-/-- `pure value` leaves the local-binding stack unchanged. -/
-theorem PreservesLocals.pure (value : α) :
-    PreservesLocals (pure value) := by
-  intro initialState result finalState lowered
-  simp at lowered
-  cases lowered
-  rfl
-
-/-- `throw error` leaves the local-binding stack unchanged, vacuously since it never succeeds. -/
-theorem PreservesLocals.throw {α : Type} (error : Error) :
-    PreservesLocals (throw error : LowerM α) := by
-  intro initialState result finalState lowered
-  change Except.error error = Except.ok (result, finalState) at lowered
-  cases lowered
-
 /-- A lifted `Except` computation that succeeds leaves the lowering state unchanged. -/
 theorem lift_run_state {result : Except Error α} {initialState finalState : State} {value : α}
     (lowered : (StateT.lift result : LowerM α).run initialState = .ok (value, finalState)) :
@@ -196,20 +174,79 @@ theorem lift_run_state {result : Except Error α} {initialState finalState : Sta
       cases lowered
       rfl
 
-/-- Lifting an `Except` result with `StateT.lift` leaves the local-binding stack unchanged. -/
-theorem PreservesLocals.lift (result : Except Error α) :
-    PreservesLocals (StateT.lift result) := by
-  intro _ _ _ lowered
-  rw [lift_run_state lowered]
+/-- A relation between lowering states that is reflexive and transitive and relates every state to the
+state after one fresh temporary `(identifier, type)`. -/
+class LoweringRelation (relation : State → State → Prop) : Prop where
+  refl : ∀ state : State, relation state state
+  trans :
+    ∀ {initialState middleState finalState : State},
+      relation initialState middleState → relation middleState finalState →
+        relation initialState finalState
+  fresh :
+    ∀ (state : State) (identifier : Clight.Ident) (type : Clight.CType),
+      relation state {
+        state with
+        nextFresh := state.nextFresh + 1
+        temporaries := (identifier, type) :: state.temporaries }
 
-/-- If `computation` and every continuation `next value` leave the local-binding stack unchanged, so does
+/-- A relation closed under string registration at `context`: it relates every state to the
+state with one new entry and generated string `(value, identifier)`, where `identifier` is the
+resolved name `__stringlit_N` at the next string index `N`. -/
+class RegisterClosed (context : Context) (relation : State → State → Prop) : Prop where
+  register :
+    ∀ (state : State) (value : String) (identifier : Clight.Ident),
+      context.identifier ("__stringlit_" ++ state.stringTable.nextIndex.repr) =
+          some identifier →
+        relation state {
+          state with
+          stringTable := {
+            nextIndex := state.stringTable.nextIndex + 1
+            entries := (value, identifier) :: state.stringTable.entries
+          }
+          newStrings := (value, identifier) :: state.newStrings
+        }
+
+variable {relation : State → State → Prop} [LoweringRelation relation]
+
+/-- Every successful run of a computation satisfies the state relation `relation`. -/
+def PreservesRelation (relation : State → State → Prop) (computation : LowerM α) : Prop :=
+  ∀ initialState result finalState,
+    computation.run initialState = .ok (result, finalState) →
+      relation initialState finalState
+
+namespace PreservesRelation
+
+/-- `pure value` preserves every lowering relation. -/
+theorem pure (value : α) :
+    PreservesRelation relation (pure value) := by
+  intro initialState result finalState lowered
+  simp at lowered
+  cases lowered
+  exact LoweringRelation.refl initialState
+
+omit [LoweringRelation relation] in
+/-- `throw error` preserves every lowering relation, vacuously since it never succeeds. -/
+theorem throw {α : Type} (error : Error) :
+    PreservesRelation relation (throw error : LowerM α) := by
+  intro initialState result finalState lowered
+  change Except.error error = Except.ok (result, finalState) at lowered
+  cases lowered
+
+/-- Lifting an `Except` result with `StateT.lift` preserves every lowering relation. -/
+theorem lift (result : Except Error α) :
+    PreservesRelation relation (StateT.lift result) := by
+  intro initialState _ _ lowered
+  rw [lift_run_state lowered]
+  exact LoweringRelation.refl initialState
+
+/-- If `computation` and every continuation `next value` preserve every lowering relation, so does
 `computation >>= next`. -/
-theorem PreservesLocals.bind
+theorem bind
     {computation : LowerM α}
     {next : α → LowerM β}
-    (head : PreservesLocals computation)
-    (tail : ∀ value, PreservesLocals (next value)) :
-    PreservesLocals (computation >>= next) := by
+    (head : PreservesRelation relation computation)
+    (tail : ∀ value, PreservesRelation relation (next value)) :
+    PreservesRelation relation (computation >>= next) := by
   intro initialState result finalState lowered
   rw [StateT.run_bind] at lowered
   cases hhead : computation.run initialState with
@@ -219,42 +256,161 @@ theorem PreservesLocals.bind
   | ok pair =>
       obtain ⟨value, middleState⟩ := pair
       rw [hhead] at lowered
-      have middleLocals := head initialState value middleState hhead
-      have finalLocals := tail value middleState result finalState lowered
-      exact finalLocals.trans middleLocals
+      exact
+        LoweringRelation.trans (head initialState value middleState hhead)
+          (tail value middleState result finalState lowered)
 
-/-- `getLocal name` leaves the local-binding stack unchanged. -/
-theorem getLocal_preservesLocals (name : String) :
-    PreservesLocals (getLocal name) := by
+end PreservesRelation
+
+/-- `getLocal name` preserves every lowering relation. -/
+theorem getLocal_preservesRelation (name : String) :
+    PreservesRelation relation (getLocal name) := by
   intro initialState result finalState lowered
   simp [getLocal] at lowered
   split at lowered
   · cases lowered
-    rfl
+    exact LoweringRelation.refl initialState
   · cases lowered
+
+/-- `resolveIdentifier context name` preserves every lowering relation. -/
+theorem resolveIdentifier_preservesRelation
+    (context : Context) (name : String) :
+    PreservesRelation relation (resolveIdentifier context name) := by
+  intro initialState result finalState lowered
+  rw [(resolveIdentifier_success lowered).2]
+  exact LoweringRelation.refl initialState
+
+/-- `integerExpr context value suffix type` preserves every lowering relation. -/
+theorem integerExpr_preservesRelation
+    (context : Context) (value : Nat)
+    (suffix : Surface.IntegerSuffix) (type : Surface.CType) :
+    PreservesRelation relation (integerExpr context value suffix type) := by
+  simpa only [integerExpr] using
+    PreservesRelation.lift
+      (integerExprResult context value suffix type)
+
+/-- `freshTemporary context type` preserves every lowering relation. -/
+theorem freshTemporary_preservesRelation
+    (context : Context) (type : Clight.CType) :
+    PreservesRelation relation (freshTemporary context type) := by
+  intro initialState result finalState lowered
+  simp [freshTemporary] at lowered
+  split at lowered
+  · cases lowered
+    exact LoweringRelation.fresh initialState _ type
+  · cases lowered
+
+/--
+Registering a string either reuses an inherited entry (the state is unchanged) or adds the pair of
+the value and the resolved name `__stringlit_N` to the registry and to the generated strings, which
+`RegisterClosed` relates to the input state.
+-/
+theorem registerString_preservesRelation
+    (context : Context) [RegisterClosed context relation] (value : String) :
+    PreservesRelation relation (registerString context value) := by
+  intro initialState result finalState lowered
+  rw [registerString, Utf8.beq_eq] at lowered
+  -- The predicate names the instance of `registerString`'s comparison after `Utf8.beq_eq`, `instBEqOfDecidableEq`
+  -- over `instDecidableEqString`: `==` on strings would name `String.instLinearOrderPackage` at Lean 4.36.
+  cases hfind :
+      initialState.stringTable.entries.find?
+        (fun entry => @BEq.beq String instBEqOfDecidableEq entry.1 value) with
+  | some entry =>
+      obtain ⟨existingValue, identifier⟩ := entry
+      simp [hfind] at lowered
+      cases lowered
+      exact LoweringRelation.refl initialState
+  | none =>
+      cases hidentifier :
+          context.identifier
+            ("__stringlit_" ++
+              initialState.stringTable.nextIndex.repr) with
+      | none =>
+          simp [hfind, resolveIdentifier,
+            hidentifier] at lowered
+          change
+            Except.error
+                (Error.missingIdentifier
+                  ("__stringlit_" ++
+                    initialState.stringTable.nextIndex.repr)) =
+              Except.ok (result, finalState) at lowered
+          cases lowered
+      | some identifier =>
+          simp [hfind, resolveIdentifier,
+            hidentifier] at lowered
+          cases lowered
+          exact RegisterClosed.register initialState value _ hidentifier
+
+/--
+A checked-lowering computation preserves the exact stack of Surface-C local
+bindings whenever it succeeds.
+-/
+def PreservesLocals (computation : LowerM α) : Prop :=
+  ∀ initialState result finalState,
+    computation.run initialState = .ok (result, finalState) →
+      finalState.locals = initialState.locals
+
+/-- `finalState` has the local-binding stack of `initialState`. -/
+def SameLocals (initialState finalState : State) : Prop :=
+  finalState.locals = initialState.locals
+
+/-- Equal local-binding stacks form a lowering relation. -/
+instance SameLocals.loweringRelation : LoweringRelation SameLocals where
+  refl _ := rfl
+  trans first second := second.trans first
+  fresh _ _ _ := rfl
+
+/-- String registration leaves the local-binding stack unchanged. -/
+instance SameLocals.registerClosed (context : Context) : RegisterClosed context SameLocals where
+  register _ _ _ _ := rfl
+
+/-- `pure value` leaves the local-binding stack unchanged. -/
+theorem PreservesLocals.pure (value : α) :
+    PreservesLocals (pure value) :=
+  PreservesRelation.pure (relation := SameLocals) value
+
+/-- `throw error` leaves the local-binding stack unchanged, vacuously since it never succeeds. -/
+theorem PreservesLocals.throw {α : Type} (error : Error) :
+    PreservesLocals (throw error : LowerM α) :=
+  PreservesRelation.throw (relation := SameLocals) error
+
+/-- Lifting an `Except` result with `StateT.lift` leaves the local-binding stack unchanged. -/
+theorem PreservesLocals.lift (result : Except Error α) :
+    PreservesLocals (StateT.lift result) :=
+  PreservesRelation.lift (relation := SameLocals) result
+
+/-- If `computation` and every continuation `next value` leave the local-binding stack unchanged, so does
+`computation >>= next`. -/
+theorem PreservesLocals.bind
+    {computation : LowerM α}
+    {next : α → LowerM β}
+    (head : PreservesLocals computation)
+    (tail : ∀ value, PreservesLocals (next value)) :
+    PreservesLocals (computation >>= next) :=
+  PreservesRelation.bind (relation := SameLocals) head tail
+
+/-- `getLocal name` leaves the local-binding stack unchanged. -/
+theorem getLocal_preservesLocals (name : String) :
+    PreservesLocals (getLocal name) :=
+  getLocal_preservesRelation (relation := SameLocals) name
 
 /-- `resolveIdentifier context name` leaves the local-binding stack unchanged. -/
 theorem resolveIdentifier_preservesLocals (context : Context)
     (name : String) :
-    PreservesLocals (resolveIdentifier context name) := by
-  intro initialState result finalState lowered
-  exact congrArg State.locals (resolveIdentifier_success lowered).2
+    PreservesLocals (resolveIdentifier context name) :=
+  resolveIdentifier_preservesRelation (relation := SameLocals) context name
 
 /-- `integerExpr context value suffix type` leaves the local-binding stack unchanged. -/
 theorem integerExpr_preservesLocals (context : Context) (value : Nat)
     (suffix : Surface.IntegerSuffix) (type : Surface.CType) :
-    PreservesLocals (integerExpr context value suffix type) := by
-  simpa only [integerExpr] using
-    PreservesLocals.lift
-      (integerExprResult context value suffix type)
+    PreservesLocals (integerExpr context value suffix type) :=
+  integerExpr_preservesRelation (relation := SameLocals) context value suffix type
 
 /-- `freshTemporary context type` leaves the local-binding stack unchanged. -/
 theorem freshTemporary_preservesLocals (context : Context)
     (type : Clight.CType) :
-    PreservesLocals (freshTemporary context type) := by
-  intro initialState result finalState lowered
-  exact freshTemporary_preserves_locals context type initialState
-    finalState result lowered
+    PreservesLocals (freshTemporary context type) :=
+  freshTemporary_preservesRelation (relation := SameLocals) context type
 
 /-- A successful `registerString` changes only the string table and the list of new strings of
 the lowering state. -/
@@ -300,10 +456,8 @@ theorem registerString_run_eq (context : Context) (value : String)
 /-- `registerString context value` leaves the local-binding stack unchanged. -/
 theorem registerString_preservesLocals (context : Context)
     (value : String) :
-    PreservesLocals (registerString context value) := by
-  intro initialState result finalState lowered
-  obtain ⟨_, _, rfl⟩ := registerString_run_eq context value lowered
-  rfl
+    PreservesLocals (registerString context value) :=
+  registerString_preservesRelation (relation := SameLocals) context value
 
 /--
 A checked-lowering computation preserves the exact accumulated Clight
@@ -314,38 +468,34 @@ def PreservesVariables (computation : LowerM α) : Prop :=
     computation.run initialState = .ok (result, finalState) →
       finalState.variables = initialState.variables
 
+/-- `finalState` has the automatic-variable list of `initialState`. -/
+def SameVariables (initialState finalState : State) : Prop :=
+  finalState.variables = initialState.variables
+
+/-- Equal automatic-variable lists form a lowering relation. -/
+instance SameVariables.loweringRelation : LoweringRelation SameVariables where
+  refl _ := rfl
+  trans first second := second.trans first
+  fresh _ _ _ := rfl
+
+/-- String registration leaves the automatic-variable list unchanged. -/
+instance SameVariables.registerClosed (context : Context) : RegisterClosed context SameVariables where
+  register _ _ _ _ := rfl
+
 /-- `pure value` leaves the automatic-variable list unchanged. -/
 theorem PreservesVariables.pure (value : α) :
-    PreservesVariables (pure value) := by
-  intro initialState result finalState lowered
-  simp at lowered
-  cases lowered
-  rfl
+    PreservesVariables (pure value) :=
+  PreservesRelation.pure (relation := SameVariables) value
 
 /-- `throw error` leaves the automatic-variable list unchanged, vacuously since it never succeeds. -/
 theorem PreservesVariables.throw {α : Type} (error : Error) :
-    PreservesVariables (throw error : LowerM α) := by
-  intro initialState result finalState lowered
-  change Except.error error = Except.ok (result, finalState) at lowered
-  cases lowered
+    PreservesVariables (throw error : LowerM α) :=
+  PreservesRelation.throw (relation := SameVariables) error
 
 /-- Lifting an `Except` result with `StateT.lift` leaves the automatic-variable list unchanged. -/
 theorem PreservesVariables.lift (result : Except Error α) :
-    PreservesVariables (StateT.lift result) := by
-  intro initialState value finalState lowered
-  change
-    (result.map fun value => (value, initialState)) =
-      Except.ok (value, finalState) at lowered
-  cases result with
-  | error error =>
-      change Except.error error = Except.ok (value, finalState) at lowered
-      cases lowered
-  | ok result =>
-      change
-        Except.ok (result, initialState) =
-          Except.ok (value, finalState) at lowered
-      cases lowered
-      rfl
+    PreservesVariables (StateT.lift result) :=
+  PreservesRelation.lift (relation := SameVariables) result
 
 /-- If `computation` and every continuation `next value` leave the automatic-variable list unchanged, so does
 `computation >>= next`. -/
@@ -354,63 +504,348 @@ theorem PreservesVariables.bind
     {next : α → LowerM β}
     (head : PreservesVariables computation)
     (tail : ∀ value, PreservesVariables (next value)) :
-    PreservesVariables (computation >>= next) := by
-  intro initialState result finalState lowered
-  rw [StateT.run_bind] at lowered
-  cases hhead : computation.run initialState with
-  | error error =>
-      rw [hhead] at lowered
-      cases lowered
-  | ok pair =>
-      obtain ⟨value, middleState⟩ := pair
-      rw [hhead] at lowered
-      have middleVariables := head initialState value middleState hhead
-      have finalVariables := tail value middleState result finalState lowered
-      exact finalVariables.trans middleVariables
+    PreservesVariables (computation >>= next) :=
+  PreservesRelation.bind (relation := SameVariables) head tail
 
 /-- `getLocal name` leaves the automatic-variable list unchanged. -/
 theorem getLocal_preservesVariables (name : String) :
-    PreservesVariables (getLocal name) := by
-  intro initialState result finalState lowered
-  simp [getLocal] at lowered
-  split at lowered
-  · cases lowered
-    rfl
-  · cases lowered
+    PreservesVariables (getLocal name) :=
+  getLocal_preservesRelation (relation := SameVariables) name
 
 /-- `resolveIdentifier context name` leaves the automatic-variable list unchanged. -/
 theorem resolveIdentifier_preservesVariables (context : Context)
     (name : String) :
-    PreservesVariables (resolveIdentifier context name) := by
-  intro initialState result finalState lowered
-  exact congrArg State.variables (resolveIdentifier_success lowered).2
+    PreservesVariables (resolveIdentifier context name) :=
+  resolveIdentifier_preservesRelation (relation := SameVariables) context name
 
 /-- `integerExpr context value suffix type` leaves the automatic-variable list unchanged. -/
 theorem integerExpr_preservesVariables (context : Context) (value : Nat)
     (suffix : Surface.IntegerSuffix) (type : Surface.CType) :
-    PreservesVariables (integerExpr context value suffix type) := by
-  simpa only [integerExpr] using
-    PreservesVariables.lift
-      (integerExprResult context value suffix type)
+    PreservesVariables (integerExpr context value suffix type) :=
+  integerExpr_preservesRelation (relation := SameVariables) context value suffix type
 
 /-- `freshTemporary context type` leaves the automatic-variable list unchanged. -/
 theorem freshTemporary_preservesVariables (context : Context)
     (type : Clight.CType) :
-    PreservesVariables (freshTemporary context type) := by
-  intro initialState result finalState lowered
-  simp [freshTemporary] at lowered
-  split at lowered
-  · cases lowered
-    rfl
-  · cases lowered
+    PreservesVariables (freshTemporary context type) :=
+  freshTemporary_preservesRelation (relation := SameVariables) context type
 
 /-- `registerString context value` leaves the automatic-variable list unchanged. -/
 theorem registerString_preservesVariables (context : Context)
     (value : String) :
-    PreservesVariables (registerString context value) := by
-  intro initialState result finalState lowered
-  obtain ⟨_, _, rfl⟩ := registerString_run_eq context value lowered
-  rfl
+    PreservesVariables (registerString context value) :=
+  registerString_preservesRelation (relation := SameVariables) context value
+
+/--
+All mutually recursive expression translators preserve every lowering relation closed under string
+registration.
+-/
+theorem lowerExpr_preservesRelation
+    (context : Context)
+    [RegisterClosed context relation] (expression : Surface.Expr) :
+    PreservesRelation relation (lowerExpr context expression) := by
+  apply lowerExpr.induct
+    (context := context)
+    (motive1 := fun expression =>
+      PreservesRelation relation (lowerExpr context expression))
+    (motive2 := fun expression =>
+      PreservesRelation relation (lowerLValue context expression))
+    (motive3 := fun expressions =>
+      PreservesRelation relation (lowerExprList context expressions))
+  case case1 =>
+    intro name type
+    rw [lowerExpr]
+    exact (getLocal_preservesRelation name).bind fun _ =>
+      PreservesRelation.pure _
+  case case2 =>
+    intro name type
+    rw [lowerExpr]
+    exact
+      (resolveIdentifier_preservesRelation context name).bind fun _ =>
+        (PreservesRelation.lift (ofType context type)).bind fun _ =>
+          PreservesRelation.pure _
+  case case3 =>
+    intro value suffix type
+    rw [lowerExpr]
+    exact
+      (integerExpr_preservesRelation
+        context value suffix type).bind fun _ =>
+          PreservesRelation.pure _
+  case case4 =>
+    intro value charSignedness mismatch
+    rw [lowerExpr]
+    simp only [mismatch, ite_eq_left]
+    exact PreservesRelation.throw _
+  case case5 =>
+    intro value charSignedness notMismatch
+    rw [lowerExpr]
+    simp only [notMismatch]
+    exact
+      (registerString_preservesRelation context value).bind fun _ =>
+        PreservesRelation.pure _
+  case case6 =>
+    intro function arguments
+    rw [lowerExpr]
+    exact PreservesRelation.throw _
+  case case7 =>
+    intro function arguments type nonvoid functionIH argumentsIH
+    simp only [lowerExpr]
+    exact functionIH.bind fun _ =>
+      argumentsIH.bind fun _ =>
+        (PreservesRelation.lift (ofType context type)).bind
+          fun resultType =>
+            (freshTemporary_preservesRelation
+              context resultType).bind fun _ =>
+                PreservesRelation.pure _
+  case case8 =>
+    intro type value valueIH
+    rw [lowerExpr]
+    exact valueIH.bind fun _ =>
+      (PreservesRelation.lift (ofType context type)).bind fun _ =>
+        PreservesRelation.pure _
+  case case9 =>
+    intro value type valueIH
+    cases value <;> simp only [lowerExpr]
+    all_goals
+      exact valueIH.bind fun lowered =>
+        match lowered.2 with
+        | LValue.variable expression =>
+            (PreservesRelation.lift
+              (ofType context type)).bind fun _ =>
+                PreservesRelation.pure _
+        | LValue.temporary identifier =>
+            PreservesRelation.throw _
+  case case10 =>
+    intro operation value type valueIH
+    rw [lowerExpr]
+    exact valueIH.bind fun _ =>
+      (PreservesRelation.lift (ofType context type)).bind fun _ =>
+        PreservesRelation.pure _
+  case case11 =>
+    intro operation left right type operation' operation_eq leftIH rightIH
+    rw [lowerExpr]
+    simp only [operation_eq]
+    exact leftIH.bind fun _ =>
+      rightIH.bind fun _ =>
+        (PreservesRelation.lift (ofType context type)).bind fun _ =>
+          PreservesRelation.pure _
+  case case12 =>
+    intro operation left right type unsupported
+    rw [lowerExpr]
+    split
+    · rename_i operation' operation_eq
+      exact False.elim (unsupported operation' operation_eq)
+    · exact PreservesRelation.throw _
+  case case13 =>
+    intro operation left right type operation' operation_eq leftIH rightIH
+    rw [lowerExpr]
+    simp only [operation_eq]
+    exact leftIH.bind fun _ =>
+      rightIH.bind fun _ =>
+        (PreservesRelation.lift (ofType context type)).bind fun _ =>
+          PreservesRelation.pure _
+  case case14 =>
+    intro operation left right type unsupported
+    rw [lowerExpr]
+    split
+    · rename_i operation' operation_eq
+      exact False.elim (unsupported operation' operation_eq)
+    · exact PreservesRelation.throw _
+  case case15 =>
+    intro measured type
+    rw [lowerExpr]
+    exact
+      (PreservesRelation.lift (ofType context measured)).bind fun _ =>
+        (PreservesRelation.lift (ofType context type)).bind fun _ =>
+          PreservesRelation.pure _
+  case case16 =>
+    intro array index type arrayIH indexIH
+    rw [lowerExpr]
+    exact arrayIH.bind fun _ =>
+      indexIH.bind fun _ =>
+        (PreservesRelation.lift (ofType context type)).bind fun _ =>
+          PreservesRelation.pure _
+  case case17 =>
+    intro value valueIH
+    simpa only [lowerExpr] using valueIH
+  case case18 =>
+    intro name type
+    rw [lowerLValue]
+    exact (getLocal_preservesRelation name).bind fun binding =>
+      match binding.kind with
+      | .variable => PreservesRelation.pure _
+      | .temporary => PreservesRelation.pure _
+  case case19 =>
+    intro name type
+    rw [lowerLValue]
+    exact
+      (resolveIdentifier_preservesRelation context name).bind fun _ =>
+        (PreservesRelation.lift (ofType context type)).bind fun _ =>
+          PreservesRelation.pure _
+  case case20 =>
+    intro array index type arrayIH indexIH
+    rw [lowerLValue]
+    exact arrayIH.bind fun _ =>
+      indexIH.bind fun _ =>
+        (PreservesRelation.lift (ofType context type)).bind fun _ =>
+          PreservesRelation.pure _
+  case case21 =>
+    intro value valueIH
+    simpa only [lowerLValue] using valueIH
+  case case22 =>
+    intro value notLocal notGlobal notSubscript notParenthesized
+    simp only [lowerLValue]
+    exact PreservesRelation.throw _
+  case case23 =>
+    rw [lowerExprList]
+    exact PreservesRelation.pure _
+  case case24 =>
+    intro expression expressions headIH tailIH
+    rw [lowerExprList]
+    exact headIH.bind fun _ =>
+      tailIH.bind fun _ =>
+        PreservesRelation.pure _
+
+/-- `lowerExprList context expressions` preserves every lowering relation. -/
+theorem lowerExprList_preservesRelation
+    (context : Context)
+    [RegisterClosed context relation] (expressions : List Surface.Expr) :
+    PreservesRelation relation (lowerExprList context expressions) := by
+  induction expressions with
+  | nil =>
+      rw [lowerExprList]
+      exact PreservesRelation.pure _
+  | cons expression expressions ih =>
+      rw [lowerExprList]
+      exact
+        (lowerExpr_preservesRelation context expression).bind fun _ =>
+          ih.bind fun _ =>
+            PreservesRelation.pure _
+
+/-- `lowerLValue context expression` preserves every lowering relation. -/
+theorem lowerLValue_preservesRelation
+    (context : Context)
+    [RegisterClosed context relation] (expression : Surface.Expr) :
+    PreservesRelation relation (lowerLValue context expression) := by
+  apply lowerLValue.induct
+    (context := context)
+    (motive1 := fun expression =>
+      PreservesRelation relation (lowerExpr context expression))
+    (motive2 := fun expression =>
+      PreservesRelation relation (lowerLValue context expression))
+    (motive3 := fun expressions =>
+      PreservesRelation relation (lowerExprList context expressions))
+  case case1 =>
+    intro name type
+    exact lowerExpr_preservesRelation context (.local name type)
+  case case2 =>
+    intro name type
+    exact lowerExpr_preservesRelation context (.global name type)
+  case case3 =>
+    intro value suffix type
+    exact
+      lowerExpr_preservesRelation context
+        (.integer value suffix type)
+  case case4 =>
+    intro value charSignedness mismatch
+    exact
+      lowerExpr_preservesRelation context
+        (.string value charSignedness)
+  case case5 =>
+    intro value charSignedness notMismatch
+    exact
+      lowerExpr_preservesRelation context
+        (.string value charSignedness)
+  case case6 =>
+    intro function arguments
+    exact
+      lowerExpr_preservesRelation context
+        (.call function arguments .void)
+  case case7 =>
+    intro function arguments type nonvoid functionIH argumentsIH
+    exact
+      lowerExpr_preservesRelation context
+        (.call function arguments type)
+  case case8 =>
+    intro type value valueIH
+    exact lowerExpr_preservesRelation context (.cast type value)
+  case case9 =>
+    intro value type valueIH
+    exact
+      lowerExpr_preservesRelation context (.addressOf value type)
+  case case10 =>
+    intro operation value type valueIH
+    exact
+      lowerExpr_preservesRelation context
+        (.unary operation value type)
+  case case11 =>
+    intro operation left right type operation' operation_eq leftIH rightIH
+    exact
+      lowerExpr_preservesRelation context
+        (.binary operation left right type)
+  case case12 =>
+    intro operation left right type unsupported
+    exact
+      lowerExpr_preservesRelation context
+        (.binary operation left right type)
+  case case13 =>
+    intro operation left right type operation' operation_eq leftIH rightIH
+    exact
+      lowerExpr_preservesRelation context
+        (.binaryCompact operation left right type)
+  case case14 =>
+    intro operation left right type unsupported
+    exact
+      lowerExpr_preservesRelation context
+        (.binaryCompact operation left right type)
+  case case15 =>
+    intro measured type
+    exact
+      lowerExpr_preservesRelation context (.sizeOf measured type)
+  case case16 =>
+    intro array index type arrayIH indexIH
+    exact
+      lowerExpr_preservesRelation context
+        (.subscript array index type)
+  case case17 =>
+    intro value valueIH
+    exact
+      lowerExpr_preservesRelation context (.parenthesized value)
+  case case18 =>
+    intro name type
+    rw [lowerLValue]
+    exact (getLocal_preservesRelation name).bind fun binding =>
+      match binding.kind with
+      | .variable => PreservesRelation.pure _
+      | .temporary => PreservesRelation.pure _
+  case case19 =>
+    intro name type
+    rw [lowerLValue]
+    exact
+      (resolveIdentifier_preservesRelation context name).bind fun _ =>
+        (PreservesRelation.lift (ofType context type)).bind fun _ =>
+          PreservesRelation.pure _
+  case case20 =>
+    intro array index type arrayIH indexIH
+    rw [lowerLValue]
+    exact arrayIH.bind fun _ =>
+      indexIH.bind fun _ =>
+        (PreservesRelation.lift (ofType context type)).bind fun _ =>
+          PreservesRelation.pure _
+  case case21 =>
+    intro value valueIH
+    simpa only [lowerLValue] using valueIH
+  case case22 =>
+    intro value notLocal notGlobal notSubscript notParenthesized
+    simp only [lowerLValue]
+    exact PreservesRelation.throw _
+  case case23 =>
+    exact lowerExprList_preservesRelation context []
+  case case24 =>
+    intro expression expressions headIH tailIH
+    exact
+      lowerExprList_preservesRelation context
+        (expression :: expressions)
 
 /--
 All mutually recursive expression translators preserve the exact local-binding
@@ -419,159 +854,8 @@ but neither operation can add, remove, or replace a Surface-C local.
 -/
 theorem lowerExpr_preservesLocals (context : Context)
     (expression : Surface.Expr) :
-    PreservesLocals (lowerExpr context expression) := by
-  apply lowerExpr.induct
-    (context := context)
-    (motive1 := fun expression =>
-      PreservesLocals (lowerExpr context expression))
-    (motive2 := fun expression =>
-      PreservesLocals (lowerLValue context expression))
-    (motive3 := fun expressions =>
-      PreservesLocals (lowerExprList context expressions))
-  case case1 =>
-    intro name type
-    rw [lowerExpr]
-    exact (getLocal_preservesLocals name).bind fun _ =>
-      PreservesLocals.pure _
-  case case2 =>
-    intro name type
-    rw [lowerExpr]
-    exact (resolveIdentifier_preservesLocals context name).bind fun _ =>
-      (PreservesLocals.lift (ofType context type)).bind fun _ =>
-        PreservesLocals.pure _
-  case case3 =>
-    intro value suffix type
-    rw [lowerExpr]
-    exact (integerExpr_preservesLocals context value suffix type).bind fun _ =>
-      PreservesLocals.pure _
-  case case4 =>
-    intro value charSignedness mismatch
-    rw [lowerExpr]
-    simp only [mismatch, ite_eq_left]
-    exact PreservesLocals.throw _
-  case case5 =>
-    intro value charSignedness notMismatch
-    rw [lowerExpr]
-    simp only [notMismatch]
-    exact (registerString_preservesLocals context value).bind fun _ =>
-      PreservesLocals.pure _
-  case case6 =>
-    intro function arguments
-    rw [lowerExpr]
-    exact PreservesLocals.throw _
-  case case7 =>
-    intro function arguments type nonvoid functionIH argumentsIH
-    simp only [lowerExpr]
-    exact functionIH.bind fun _ =>
-      argumentsIH.bind fun _ =>
-        (PreservesLocals.lift (ofType context type)).bind fun resultType =>
-          (freshTemporary_preservesLocals context resultType).bind fun _ =>
-            PreservesLocals.pure _
-  case case8 =>
-    intro type value valueIH
-    rw [lowerExpr]
-    exact valueIH.bind fun _ =>
-      (PreservesLocals.lift (ofType context type)).bind fun _ =>
-        PreservesLocals.pure _
-  case case9 =>
-    intro value type valueIH
-    cases value <;> simp only [lowerExpr]
-    all_goals
-      exact valueIH.bind fun lowered =>
-        match lowered.2 with
-        | LValue.variable expression =>
-            (PreservesLocals.lift (ofType context type)).bind fun _ =>
-              PreservesLocals.pure _
-        | LValue.temporary identifier =>
-            PreservesLocals.throw _
-  case case10 =>
-    intro operation value type valueIH
-    rw [lowerExpr]
-    exact valueIH.bind fun _ =>
-      (PreservesLocals.lift (ofType context type)).bind fun _ =>
-        PreservesLocals.pure _
-  case case11 =>
-    intro operation left right type operation' operation_eq leftIH rightIH
-    rw [lowerExpr]
-    simp only [operation_eq]
-    exact leftIH.bind fun _ =>
-      rightIH.bind fun _ =>
-        (PreservesLocals.lift (ofType context type)).bind fun _ =>
-          PreservesLocals.pure _
-  case case12 =>
-    intro operation left right type unsupported
-    rw [lowerExpr]
-    split
-    · rename_i operation' operation_eq
-      exact False.elim (unsupported operation' operation_eq)
-    · exact PreservesLocals.throw _
-  case case13 =>
-    intro operation left right type operation' operation_eq leftIH rightIH
-    rw [lowerExpr]
-    simp only [operation_eq]
-    exact leftIH.bind fun _ =>
-      rightIH.bind fun _ =>
-        (PreservesLocals.lift (ofType context type)).bind fun _ =>
-          PreservesLocals.pure _
-  case case14 =>
-    intro operation left right type unsupported
-    rw [lowerExpr]
-    split
-    · rename_i operation' operation_eq
-      exact False.elim (unsupported operation' operation_eq)
-    · exact PreservesLocals.throw _
-  case case15 =>
-    intro measured type
-    rw [lowerExpr]
-    exact (PreservesLocals.lift (ofType context measured)).bind fun _ =>
-      (PreservesLocals.lift (ofType context type)).bind fun _ =>
-        PreservesLocals.pure _
-  case case16 =>
-    intro array index type arrayIH indexIH
-    rw [lowerExpr]
-    exact arrayIH.bind fun _ =>
-      indexIH.bind fun _ =>
-        (PreservesLocals.lift (ofType context type)).bind fun _ =>
-          PreservesLocals.pure _
-  case case17 =>
-    intro value valueIH
-    simpa only [lowerExpr] using valueIH
-  case case18 =>
-    intro name type
-    rw [lowerLValue]
-    exact (getLocal_preservesLocals name).bind fun binding =>
-      match binding.kind with
-      | LocalKind.variable => PreservesLocals.pure _
-      | LocalKind.temporary => PreservesLocals.pure _
-  case case19 =>
-    intro name type
-    rw [lowerLValue]
-    exact (resolveIdentifier_preservesLocals context name).bind fun _ =>
-      (PreservesLocals.lift (ofType context type)).bind fun _ =>
-        PreservesLocals.pure _
-  case case20 =>
-    intro array index type arrayIH indexIH
-    rw [lowerLValue]
-    exact arrayIH.bind fun _ =>
-      indexIH.bind fun _ =>
-        (PreservesLocals.lift (ofType context type)).bind fun _ =>
-          PreservesLocals.pure _
-  case case21 =>
-    intro value valueIH
-    simpa only [lowerLValue] using valueIH
-  case case22 =>
-    intro value notLocal notGlobal notSubscript notParenthesized
-    simp only [lowerLValue]
-    exact PreservesLocals.throw _
-  case case23 =>
-    rw [lowerExprList]
-    exact PreservesLocals.pure _
-  case case24 =>
-    intro expression expressions headIH tailIH
-    rw [lowerExprList]
-    exact headIH.bind fun _ =>
-      tailIH.bind fun _ =>
-        PreservesLocals.pure _
+    PreservesLocals (lowerExpr context expression) :=
+  lowerExpr_preservesRelation (relation := SameLocals) context expression
 
 /--
 Lowering a list of Surface-C expressions preserves the exact local-binding
@@ -579,16 +863,8 @@ stack whenever it succeeds.
 -/
 theorem lowerExprList_preservesLocals
     (context : Context) (expressions : List Surface.Expr) :
-    PreservesLocals (lowerExprList context expressions) := by
-  induction expressions with
-  | nil =>
-      rw [lowerExprList]
-      exact PreservesLocals.pure _
-  | cons expression expressions ih =>
-      rw [lowerExprList]
-      exact (lowerExpr_preservesLocals context expression).bind fun _ =>
-        ih.bind fun _ =>
-          PreservesLocals.pure _
+    PreservesLocals (lowerExprList context expressions) :=
+  lowerExprList_preservesRelation (relation := SameLocals) context expressions
 
 /--
 Lowering a Surface-C l-value preserves the exact local-binding stack whenever
@@ -596,105 +872,8 @@ it succeeds.
 -/
 theorem lowerLValue_preservesLocals (context : Context)
     (expression : Surface.Expr) :
-    PreservesLocals (lowerLValue context expression) := by
-  apply lowerLValue.induct
-    (context := context)
-    (motive1 := fun expression =>
-      PreservesLocals (lowerExpr context expression))
-    (motive2 := fun expression =>
-      PreservesLocals (lowerLValue context expression))
-    (motive3 := fun expressions =>
-      PreservesLocals (lowerExprList context expressions))
-  case case1 =>
-    intro name type
-    exact lowerExpr_preservesLocals context (.local name type)
-  case case2 =>
-    intro name type
-    exact lowerExpr_preservesLocals context (.global name type)
-  case case3 =>
-    intro value suffix type
-    exact lowerExpr_preservesLocals context (.integer value suffix type)
-  case case4 =>
-    intro value charSignedness mismatch
-    exact lowerExpr_preservesLocals context (.string value charSignedness)
-  case case5 =>
-    intro value charSignedness notMismatch
-    exact lowerExpr_preservesLocals context (.string value charSignedness)
-  case case6 =>
-    intro function arguments
-    exact lowerExpr_preservesLocals context
-      (.call function arguments .void)
-  case case7 =>
-    intro function arguments type nonvoid functionIH argumentsIH
-    exact lowerExpr_preservesLocals context
-      (.call function arguments type)
-  case case8 =>
-    intro type value valueIH
-    exact lowerExpr_preservesLocals context (.cast type value)
-  case case9 =>
-    intro value type valueIH
-    exact lowerExpr_preservesLocals context (.addressOf value type)
-  case case10 =>
-    intro operation value type valueIH
-    exact lowerExpr_preservesLocals context (.unary operation value type)
-  case case11 =>
-    intro operation left right type operation' operation_eq leftIH rightIH
-    exact lowerExpr_preservesLocals context
-      (.binary operation left right type)
-  case case12 =>
-    intro operation left right type unsupported
-    exact lowerExpr_preservesLocals context
-      (.binary operation left right type)
-  case case13 =>
-    intro operation left right type operation' operation_eq leftIH rightIH
-    exact lowerExpr_preservesLocals context
-      (.binaryCompact operation left right type)
-  case case14 =>
-    intro operation left right type unsupported
-    exact lowerExpr_preservesLocals context
-      (.binaryCompact operation left right type)
-  case case15 =>
-    intro measured type
-    exact lowerExpr_preservesLocals context (.sizeOf measured type)
-  case case16 =>
-    intro array index type arrayIH indexIH
-    exact lowerExpr_preservesLocals context (.subscript array index type)
-  case case17 =>
-    intro value valueIH
-    exact lowerExpr_preservesLocals context (.parenthesized value)
-  case case18 =>
-    intro name type
-    rw [lowerLValue]
-    exact (getLocal_preservesLocals name).bind fun binding =>
-      match binding.kind with
-      | .variable => PreservesLocals.pure _
-      | .temporary => PreservesLocals.pure _
-  case case19 =>
-    intro name type
-    rw [lowerLValue]
-    exact (resolveIdentifier_preservesLocals context name).bind fun _ =>
-      (PreservesLocals.lift (ofType context type)).bind fun _ =>
-        PreservesLocals.pure _
-  case case20 =>
-    intro array index type arrayIH indexIH
-    rw [lowerLValue]
-    exact arrayIH.bind fun _ =>
-      indexIH.bind fun _ =>
-        (PreservesLocals.lift (ofType context type)).bind fun _ =>
-          PreservesLocals.pure _
-  case case21 =>
-    intro value valueIH
-    simpa only [lowerLValue] using valueIH
-  case case22 =>
-    intro value notLocal notGlobal notSubscript notParenthesized
-    simp only [lowerLValue]
-    exact PreservesLocals.throw _
-  case case23 =>
-    exact lowerExprList_preservesLocals context []
-  case case24 =>
-    intro expression expressions headIH tailIH
-    exact lowerExprList_preservesLocals context
-      (expression :: expressions)
+    PreservesLocals (lowerLValue context expression) :=
+  lowerLValue_preservesRelation (relation := SameLocals) context expression
 
 /--
 All mutually recursive expression translators preserve the exact accumulated
@@ -702,160 +881,8 @@ Clight automatic-variable list.
 -/
 theorem lowerExpr_preservesVariables (context : Context)
     (expression : Surface.Expr) :
-    PreservesVariables (lowerExpr context expression) := by
-  apply lowerExpr.induct
-    (context := context)
-    (motive1 := fun expression =>
-      PreservesVariables (lowerExpr context expression))
-    (motive2 := fun expression =>
-      PreservesVariables (lowerLValue context expression))
-    (motive3 := fun expressions =>
-      PreservesVariables (lowerExprList context expressions))
-  case case1 =>
-    intro name type
-    rw [lowerExpr]
-    exact (getLocal_preservesVariables name).bind fun _ =>
-      PreservesVariables.pure _
-  case case2 =>
-    intro name type
-    rw [lowerExpr]
-    exact (resolveIdentifier_preservesVariables context name).bind fun _ =>
-      (PreservesVariables.lift (ofType context type)).bind fun _ =>
-        PreservesVariables.pure _
-  case case3 =>
-    intro value suffix type
-    rw [lowerExpr]
-    exact
-      (integerExpr_preservesVariables context value suffix type).bind fun _ =>
-        PreservesVariables.pure _
-  case case4 =>
-    intro value charSignedness mismatch
-    rw [lowerExpr]
-    simp only [mismatch, ite_eq_left]
-    exact PreservesVariables.throw _
-  case case5 =>
-    intro value charSignedness notMismatch
-    rw [lowerExpr]
-    simp only [notMismatch]
-    exact (registerString_preservesVariables context value).bind fun _ =>
-      PreservesVariables.pure _
-  case case6 =>
-    intro function arguments
-    rw [lowerExpr]
-    exact PreservesVariables.throw _
-  case case7 =>
-    intro function arguments type nonvoid functionIH argumentsIH
-    simp only [lowerExpr]
-    exact functionIH.bind fun _ =>
-      argumentsIH.bind fun _ =>
-        (PreservesVariables.lift (ofType context type)).bind fun resultType =>
-          (freshTemporary_preservesVariables context resultType).bind fun _ =>
-            PreservesVariables.pure _
-  case case8 =>
-    intro type value valueIH
-    rw [lowerExpr]
-    exact valueIH.bind fun _ =>
-      (PreservesVariables.lift (ofType context type)).bind fun _ =>
-        PreservesVariables.pure _
-  case case9 =>
-    intro value type valueIH
-    cases value <;> simp only [lowerExpr]
-    all_goals
-      exact valueIH.bind fun lowered =>
-        match lowered.2 with
-        | LValue.variable expression =>
-            (PreservesVariables.lift (ofType context type)).bind fun _ =>
-              PreservesVariables.pure _
-        | LValue.temporary identifier =>
-            PreservesVariables.throw _
-  case case10 =>
-    intro operation value type valueIH
-    rw [lowerExpr]
-    exact valueIH.bind fun _ =>
-      (PreservesVariables.lift (ofType context type)).bind fun _ =>
-        PreservesVariables.pure _
-  case case11 =>
-    intro operation left right type operation' operation_eq leftIH rightIH
-    rw [lowerExpr]
-    simp only [operation_eq]
-    exact leftIH.bind fun _ =>
-      rightIH.bind fun _ =>
-        (PreservesVariables.lift (ofType context type)).bind fun _ =>
-          PreservesVariables.pure _
-  case case12 =>
-    intro operation left right type unsupported
-    rw [lowerExpr]
-    split
-    · rename_i operation' operation_eq
-      exact False.elim (unsupported operation' operation_eq)
-    · exact PreservesVariables.throw _
-  case case13 =>
-    intro operation left right type operation' operation_eq leftIH rightIH
-    rw [lowerExpr]
-    simp only [operation_eq]
-    exact leftIH.bind fun _ =>
-      rightIH.bind fun _ =>
-        (PreservesVariables.lift (ofType context type)).bind fun _ =>
-          PreservesVariables.pure _
-  case case14 =>
-    intro operation left right type unsupported
-    rw [lowerExpr]
-    split
-    · rename_i operation' operation_eq
-      exact False.elim (unsupported operation' operation_eq)
-    · exact PreservesVariables.throw _
-  case case15 =>
-    intro measured type
-    rw [lowerExpr]
-    exact (PreservesVariables.lift (ofType context measured)).bind fun _ =>
-      (PreservesVariables.lift (ofType context type)).bind fun _ =>
-        PreservesVariables.pure _
-  case case16 =>
-    intro array index type arrayIH indexIH
-    rw [lowerExpr]
-    exact arrayIH.bind fun _ =>
-      indexIH.bind fun _ =>
-        (PreservesVariables.lift (ofType context type)).bind fun _ =>
-          PreservesVariables.pure _
-  case case17 =>
-    intro value valueIH
-    simpa only [lowerExpr] using valueIH
-  case case18 =>
-    intro name type
-    rw [lowerLValue]
-    exact (getLocal_preservesVariables name).bind fun binding =>
-      match binding.kind with
-      | LocalKind.variable => PreservesVariables.pure _
-      | LocalKind.temporary => PreservesVariables.pure _
-  case case19 =>
-    intro name type
-    rw [lowerLValue]
-    exact (resolveIdentifier_preservesVariables context name).bind fun _ =>
-      (PreservesVariables.lift (ofType context type)).bind fun _ =>
-        PreservesVariables.pure _
-  case case20 =>
-    intro array index type arrayIH indexIH
-    rw [lowerLValue]
-    exact arrayIH.bind fun _ =>
-      indexIH.bind fun _ =>
-        (PreservesVariables.lift (ofType context type)).bind fun _ =>
-          PreservesVariables.pure _
-  case case21 =>
-    intro value valueIH
-    simpa only [lowerLValue] using valueIH
-  case case22 =>
-    intro value notLocal notGlobal notSubscript notParenthesized
-    simp only [lowerLValue]
-    exact PreservesVariables.throw _
-  case case23 =>
-    rw [lowerExprList]
-    exact PreservesVariables.pure _
-  case case24 =>
-    intro expression expressions headIH tailIH
-    rw [lowerExprList]
-    exact headIH.bind fun _ =>
-      tailIH.bind fun _ =>
-        PreservesVariables.pure _
+    PreservesVariables (lowerExpr context expression) :=
+  lowerExpr_preservesRelation (relation := SameVariables) context expression
 
 /--
 Lowering a list of Surface-C expressions preserves the exact accumulated
@@ -863,16 +890,8 @@ Clight automatic-variable list.
 -/
 theorem lowerExprList_preservesVariables
     (context : Context) (expressions : List Surface.Expr) :
-    PreservesVariables (lowerExprList context expressions) := by
-  induction expressions with
-  | nil =>
-      rw [lowerExprList]
-      exact PreservesVariables.pure _
-  | cons expression expressions ih =>
-      rw [lowerExprList]
-      exact (lowerExpr_preservesVariables context expression).bind fun _ =>
-        ih.bind fun _ =>
-          PreservesVariables.pure _
+    PreservesVariables (lowerExprList context expressions) :=
+  lowerExprList_preservesRelation (relation := SameVariables) context expressions
 
 /--
 Lowering a Surface-C l-value preserves the exact accumulated Clight
@@ -880,105 +899,8 @@ automatic-variable list.
 -/
 theorem lowerLValue_preservesVariables (context : Context)
     (expression : Surface.Expr) :
-    PreservesVariables (lowerLValue context expression) := by
-  apply lowerLValue.induct
-    (context := context)
-    (motive1 := fun expression =>
-      PreservesVariables (lowerExpr context expression))
-    (motive2 := fun expression =>
-      PreservesVariables (lowerLValue context expression))
-    (motive3 := fun expressions =>
-      PreservesVariables (lowerExprList context expressions))
-  case case1 =>
-    intro name type
-    exact lowerExpr_preservesVariables context (.local name type)
-  case case2 =>
-    intro name type
-    exact lowerExpr_preservesVariables context (.global name type)
-  case case3 =>
-    intro value suffix type
-    exact lowerExpr_preservesVariables context (.integer value suffix type)
-  case case4 =>
-    intro value charSignedness mismatch
-    exact lowerExpr_preservesVariables context (.string value charSignedness)
-  case case5 =>
-    intro value charSignedness notMismatch
-    exact lowerExpr_preservesVariables context (.string value charSignedness)
-  case case6 =>
-    intro function arguments
-    exact lowerExpr_preservesVariables context
-      (.call function arguments .void)
-  case case7 =>
-    intro function arguments type nonvoid functionIH argumentsIH
-    exact lowerExpr_preservesVariables context
-      (.call function arguments type)
-  case case8 =>
-    intro type value valueIH
-    exact lowerExpr_preservesVariables context (.cast type value)
-  case case9 =>
-    intro value type valueIH
-    exact lowerExpr_preservesVariables context (.addressOf value type)
-  case case10 =>
-    intro operation value type valueIH
-    exact lowerExpr_preservesVariables context (.unary operation value type)
-  case case11 =>
-    intro operation left right type operation' operation_eq leftIH rightIH
-    exact lowerExpr_preservesVariables context
-      (.binary operation left right type)
-  case case12 =>
-    intro operation left right type unsupported
-    exact lowerExpr_preservesVariables context
-      (.binary operation left right type)
-  case case13 =>
-    intro operation left right type operation' operation_eq leftIH rightIH
-    exact lowerExpr_preservesVariables context
-      (.binaryCompact operation left right type)
-  case case14 =>
-    intro operation left right type unsupported
-    exact lowerExpr_preservesVariables context
-      (.binaryCompact operation left right type)
-  case case15 =>
-    intro measured type
-    exact lowerExpr_preservesVariables context (.sizeOf measured type)
-  case case16 =>
-    intro array index type arrayIH indexIH
-    exact lowerExpr_preservesVariables context (.subscript array index type)
-  case case17 =>
-    intro value valueIH
-    exact lowerExpr_preservesVariables context (.parenthesized value)
-  case case18 =>
-    intro name type
-    rw [lowerLValue]
-    exact (getLocal_preservesVariables name).bind fun binding =>
-      match binding.kind with
-      | .variable => PreservesVariables.pure _
-      | .temporary => PreservesVariables.pure _
-  case case19 =>
-    intro name type
-    rw [lowerLValue]
-    exact (resolveIdentifier_preservesVariables context name).bind fun _ =>
-      (PreservesVariables.lift (ofType context type)).bind fun _ =>
-        PreservesVariables.pure _
-  case case20 =>
-    intro array index type arrayIH indexIH
-    rw [lowerLValue]
-    exact arrayIH.bind fun _ =>
-      indexIH.bind fun _ =>
-        (PreservesVariables.lift (ofType context type)).bind fun _ =>
-          PreservesVariables.pure _
-  case case21 =>
-    intro value valueIH
-    simpa only [lowerLValue] using valueIH
-  case case22 =>
-    intro value notLocal notGlobal notSubscript notParenthesized
-    simp only [lowerLValue]
-    exact PreservesVariables.throw _
-  case case23 =>
-    exact lowerExprList_preservesVariables context []
-  case case24 =>
-    intro expression expressions headIH tailIH
-    exact lowerExprList_preservesVariables context
-      (expression :: expressions)
+    PreservesVariables (lowerLValue context expression) :=
+  lowerLValue_preservesRelation (relation := SameVariables) context expression
 
 /--
 Resolving and translating a Surface C global produces its exact Clight
@@ -1192,30 +1114,39 @@ def lowerEffect (context : Context) :
   | value => do
       pure (← lowerExpr context value).setup
 
-/--
-Lowering an expression for its effects preserves the exact local-binding
-stack whenever it succeeds.
--/
-theorem lowerEffect_preservesLocals (context : Context)
-    (expression : Surface.Expr) :
-    PreservesLocals (lowerEffect context expression) := by
+/-- Effect-only expression lowering satisfies the state relation `relation`. -/
+theorem lowerEffect_preservesRelation
+    (context : Context)
+    [RegisterClosed context relation] (expression : Surface.Expr) :
+    PreservesRelation relation (lowerEffect context expression) := by
   apply lowerEffect.induct
     (motive := fun expression =>
-      PreservesLocals (lowerEffect context expression))
+      PreservesRelation relation (lowerEffect context expression))
   case case1 =>
     intro function arguments type
     rw [lowerEffect]
-    exact (lowerExpr_preservesLocals context function).bind fun _ =>
-      (lowerExprList_preservesLocals context arguments).bind fun _ =>
-        PreservesLocals.pure _
+    exact
+      (lowerExpr_preservesRelation context function).bind fun _ =>
+        (lowerExprList_preservesRelation
+          context arguments).bind fun _ =>
+            PreservesRelation.pure _
   case case2 =>
     intro value valueIH
     simpa only [lowerEffect] using valueIH
   case case3 =>
     intro value notCall notParenthesized
     simp only [lowerEffect]
-    exact (lowerExpr_preservesLocals context value).bind fun _ =>
-      PreservesLocals.pure _
+    exact (lowerExpr_preservesRelation context value).bind fun _ =>
+      PreservesRelation.pure _
+
+/--
+Lowering an expression for its effects preserves the exact local-binding
+stack whenever it succeeds.
+-/
+theorem lowerEffect_preservesLocals (context : Context)
+    (expression : Surface.Expr) :
+    PreservesLocals (lowerEffect context expression) :=
+  lowerEffect_preservesRelation (relation := SameLocals) context expression
 
 /--
 Lowering an expression for its effects preserves the exact accumulated Clight
@@ -1223,24 +1154,8 @@ automatic-variable list.
 -/
 theorem lowerEffect_preservesVariables (context : Context)
     (expression : Surface.Expr) :
-    PreservesVariables (lowerEffect context expression) := by
-  apply lowerEffect.induct
-    (motive := fun expression =>
-      PreservesVariables (lowerEffect context expression))
-  case case1 =>
-    intro function arguments type
-    rw [lowerEffect]
-    exact (lowerExpr_preservesVariables context function).bind fun _ =>
-      (lowerExprList_preservesVariables context arguments).bind fun _ =>
-        PreservesVariables.pure _
-  case case2 =>
-    intro value valueIH
-    simpa only [lowerEffect] using valueIH
-  case case3 =>
-    intro value notCall notParenthesized
-    simp only [lowerEffect]
-    exact (lowerExpr_preservesVariables context value).bind fun _ =>
-      PreservesVariables.pure _
+    PreservesVariables (lowerEffect context expression) :=
+  lowerEffect_preservesRelation (relation := SameVariables) context expression
 
 /-- The completed Surface-C type, Clight type and local kind of an automatic declaration; an incomplete array type takes
 its length from a list initializer and fails with `incompleteArrayType` without one. -/
@@ -1381,6 +1296,88 @@ def lowerInitializer (context : Context)
   | .listWith .. =>
       throw .unsupportedInitializer
 
+/-- Array-initializer lowering satisfies the state relation `relation`. -/
+theorem lowerArrayInitializers_preservesRelation
+    (context : Context)
+    [RegisterClosed context relation] (binding : LocalBinding)
+    (elementType : Surface.CType)
+    (values : List Surface.Initializer) :
+    PreservesRelation relation
+      (lowerArrayInitializers context binding elementType values) := by
+  simp only [lowerArrayInitializers]
+  apply PreservesRelation.bind (relation := relation)
+    (PreservesRelation.lift (ofType context elementType))
+  intro elementType'
+  let pointer := pointerType elementType'
+  let array := localExpr binding
+  have go :
+      ∀ index values,
+        PreservesRelation relation
+          (lowerArrayInitializers.go context elementType'
+            pointer array index values) := by
+    intro index values
+    induction values generalizing index with
+    | nil =>
+        rw [lowerArrayInitializers.go]
+        exact PreservesRelation.pure _
+    | cons initializer values ih =>
+        cases initializer with
+        | expression value =>
+            rw [lowerArrayInitializers.go]
+            exact
+              (lowerExpr_preservesRelation
+                context value).bind fun _ =>
+                  (ih (index + 1)).bind fun _ =>
+                    PreservesRelation.pure _
+        | list nested =>
+            simp only [lowerArrayInitializers.go]
+            exact PreservesRelation.throw _
+        | designated field value =>
+            simp only [lowerArrayInitializers.go]
+            exact PreservesRelation.throw _
+        | listWith layout values =>
+            simp only [lowerArrayInitializers.go]
+            exact PreservesRelation.throw _
+  exact go 0 values
+
+/-- Automatic-initializer lowering satisfies the state relation `relation`. -/
+theorem lowerInitializer_preservesRelation
+    (context : Context)
+    [RegisterClosed context relation] (binding : LocalBinding)
+    (surfaceType : Surface.CType)
+    (initializer : Surface.Initializer) :
+    PreservesRelation relation
+      (lowerInitializer context binding surfaceType initializer) := by
+  cases initializer with
+  | expression value =>
+      rw [lowerInitializer]
+      exact (lowerExpr_preservesRelation context value).bind fun _ =>
+        PreservesRelation.pure _
+  | list values =>
+      cases surfaceType with
+      | array element length =>
+          cases length with
+          | none =>
+              simp only [lowerInitializer]
+              exact PreservesRelation.throw _
+          | some declaredLength =>
+              rw [lowerInitializer]
+              split
+              · exact PreservesRelation.throw _
+              · exact
+                  (lowerArrayInitializers_preservesRelation
+                    context binding element values).bind fun _ =>
+                      PreservesRelation.pure _
+      | _ =>
+          simp only [lowerInitializer]
+          exact PreservesRelation.throw _
+  | designated field value =>
+      rw [lowerInitializer]
+      exact PreservesRelation.throw _
+  | listWith layout values =>
+      rw [lowerInitializer]
+      exact PreservesRelation.throw _
+
 /--
 Lowering the elements of a Surface-C array initializer preserves the exact
 local-binding stack whenever it succeeds.
@@ -1390,40 +1387,8 @@ theorem lowerArrayInitializers_preservesLocals
     (elementType : Surface.CType)
     (values : List Surface.Initializer) :
     PreservesLocals
-      (lowerArrayInitializers context binding elementType values) := by
-  simp only [lowerArrayInitializers]
-  apply PreservesLocals.bind
-    (PreservesLocals.lift (ofType context elementType))
-  intro elementType'
-  let pointer := pointerType elementType'
-  let array := localExpr binding
-  have go :
-      ∀ index values,
-        PreservesLocals
-          (lowerArrayInitializers.go context elementType'
-            pointer array index values) := by
-    intro index values
-    induction values generalizing index with
-    | nil =>
-        rw [lowerArrayInitializers.go]
-        exact PreservesLocals.pure _
-    | cons initializer values ih =>
-        cases initializer with
-        | expression value =>
-            rw [lowerArrayInitializers.go]
-            exact (lowerExpr_preservesLocals context value).bind fun _ =>
-              (ih (index + 1)).bind fun _ =>
-                PreservesLocals.pure _
-        | list nested =>
-            simp only [lowerArrayInitializers.go]
-            exact PreservesLocals.throw _
-        | designated field value =>
-            simp only [lowerArrayInitializers.go]
-            exact PreservesLocals.throw _
-        | listWith layout values =>
-            simp only [lowerArrayInitializers.go]
-            exact PreservesLocals.throw _
-  exact go 0 values
+      (lowerArrayInitializers context binding elementType values) :=
+  lowerArrayInitializers_preservesRelation (relation := SameLocals) context binding elementType values
 
 /--
 Lowering the elements of a Surface-C array initializer preserves the exact
@@ -1434,40 +1399,8 @@ theorem lowerArrayInitializers_preservesVariables
     (elementType : Surface.CType)
     (values : List Surface.Initializer) :
     PreservesVariables
-      (lowerArrayInitializers context binding elementType values) := by
-  simp only [lowerArrayInitializers]
-  apply PreservesVariables.bind
-    (PreservesVariables.lift (ofType context elementType))
-  intro elementType'
-  let pointer := pointerType elementType'
-  let array := localExpr binding
-  have go :
-      ∀ index values,
-        PreservesVariables
-          (lowerArrayInitializers.go context elementType'
-            pointer array index values) := by
-    intro index values
-    induction values generalizing index with
-    | nil =>
-        rw [lowerArrayInitializers.go]
-        exact PreservesVariables.pure _
-    | cons initializer values ih =>
-        cases initializer with
-        | expression value =>
-            rw [lowerArrayInitializers.go]
-            exact (lowerExpr_preservesVariables context value).bind fun _ =>
-              (ih (index + 1)).bind fun _ =>
-                PreservesVariables.pure _
-        | list nested =>
-            simp only [lowerArrayInitializers.go]
-            exact PreservesVariables.throw _
-        | designated field value =>
-            simp only [lowerArrayInitializers.go]
-            exact PreservesVariables.throw _
-        | listWith layout values =>
-            simp only [lowerArrayInitializers.go]
-            exact PreservesVariables.throw _
-  exact go 0 values
+      (lowerArrayInitializers context binding elementType values) :=
+  lowerArrayInitializers_preservesRelation (relation := SameVariables) context binding elementType values
 
 /--
 Lowering a Surface-C initializer preserves the exact local-binding stack
@@ -1478,36 +1411,8 @@ theorem lowerInitializer_preservesLocals
     (surfaceType : Surface.CType)
     (initializer : Surface.Initializer) :
     PreservesLocals
-      (lowerInitializer context binding surfaceType initializer) := by
-  cases initializer with
-  | expression value =>
-      rw [lowerInitializer]
-      exact (lowerExpr_preservesLocals context value).bind fun _ =>
-        PreservesLocals.pure _
-  | list values =>
-      cases surfaceType with
-      | array element length =>
-          cases length with
-          | none =>
-              simp only [lowerInitializer]
-              exact PreservesLocals.throw _
-          | some declaredLength =>
-              rw [lowerInitializer]
-              split
-              · exact PreservesLocals.throw _
-              · exact
-                  (lowerArrayInitializers_preservesLocals
-                    context binding element values).bind fun _ =>
-                      PreservesLocals.pure _
-      | _ =>
-          simp only [lowerInitializer]
-          exact PreservesLocals.throw _
-  | designated field value =>
-      rw [lowerInitializer]
-      exact PreservesLocals.throw _
-  | listWith layout values =>
-      rw [lowerInitializer]
-      exact PreservesLocals.throw _
+      (lowerInitializer context binding surfaceType initializer) :=
+  lowerInitializer_preservesRelation (relation := SameLocals) context binding surfaceType initializer
 
 /--
 Lowering a Surface-C initializer preserves the exact accumulated Clight
@@ -1518,36 +1423,8 @@ theorem lowerInitializer_preservesVariables
     (surfaceType : Surface.CType)
     (initializer : Surface.Initializer) :
     PreservesVariables
-      (lowerInitializer context binding surfaceType initializer) := by
-  cases initializer with
-  | expression value =>
-      rw [lowerInitializer]
-      exact (lowerExpr_preservesVariables context value).bind fun _ =>
-        PreservesVariables.pure _
-  | list values =>
-      cases surfaceType with
-      | array element length =>
-          cases length with
-          | none =>
-              simp only [lowerInitializer]
-              exact PreservesVariables.throw _
-          | some declaredLength =>
-              rw [lowerInitializer]
-              split
-              · exact PreservesVariables.throw _
-              · exact
-                  (lowerArrayInitializers_preservesVariables
-                    context binding element values).bind fun _ =>
-                      PreservesVariables.pure _
-      | _ =>
-          simp only [lowerInitializer]
-          exact PreservesVariables.throw _
-  | designated field value =>
-      rw [lowerInitializer]
-      exact PreservesVariables.throw _
-  | listWith layout values =>
-      rw [lowerInitializer]
-      exact PreservesVariables.throw _
+      (lowerInitializer context binding surfaceType initializer) :=
+  lowerInitializer_preservesRelation (relation := SameVariables) context binding surfaceType initializer
 
 mutual
 

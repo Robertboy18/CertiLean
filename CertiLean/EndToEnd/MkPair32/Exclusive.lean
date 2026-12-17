@@ -42,7 +42,7 @@ theorem exclusive_exists :
           LP64ClightContext.context header
           (GeneratedMain.DataRuntimeHeaderClight.exclusiveIdentifiers ids) ∧
         checked.composites ids.release.projection.objectComposite =
-          some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection) ∧
+          some ids.release.projection.objectLayout ∧
         (checked.input.definitions.map Prod.fst).Nodup :=
   ExclusiveChain.of_dataSetterBuild header_eq rfl programCertificate.definitionNamesNodup
 

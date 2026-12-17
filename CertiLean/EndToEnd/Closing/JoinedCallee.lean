@@ -741,20 +741,27 @@ theorem CalleeEntryReady.joinStepsCallReturn (ready : input.CalleeEntryReady)
         callee.placement :=
     ⟨input.declaration_mem, callee.info, callee.context_eq, callee.functionInfo, callee.active,
       callee.value, callee.functionEmission⟩
+  have keep :
+      (callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid) =
+        callee.declaration.params.toList :=
+    filter_nonvoid_of_nonvoid body.nonvoid
+  have entries : nonvoidEntries callee.declaration.params.toList arguments = arguments :=
+    nonvoidEntries_of_nonvoid body.nonvoid
   callee.callReturn_of_stepHeadCheck (certified := input.programCertificate)
     (functionDeclaration := input.declaration)
     input.valid.translationUnit.envelope.functionSection member
-    (fun boxed => Nat.not_lt.mpr body.unboxed boxed.1) body.nonvoid
+    (fun boxed => Nat.not_lt.mpr body.unboxed boxed.1)
     ⟨rfl, rfl, functionNames⟩
     (Classical.choice input.headerCertificates.1) (Classical.choice input.headerCertificates.2)
     (programNatLiteralTargetCompatibilityAtDeclaration (declaration := input.declaration)
       input.programCertificate rfl rfl)
     ⟨rfl⟩ literalRefinement boxIncludes constructorIncludes scalarBoxHeader setterHeader rfl rfl
-    functionNames boxingRefinement littleEndian nextSound extraRecursive checked head bound
+    functionNames boxingRefinement littleEndian nextSound (by rw [keep]; exact extraRecursive)
+    checked (by rw [keep]; exact head) bound
     (SourceStateTyped.of_bindParams callee.parameterTypes typed
       (SourceStateTyped.enter callee.directContext state) bound)
-    execution relation reservedValid related casted caller callerLocals callerTemps continuation
-    temporary
+    execution relation reservedValid (by rw [entries]; exact related) casted caller callerLocals
+    callerTemps continuation temporary
 
 /--
 **The call of a declaration with join points from every caller frame of a world that satisfies

@@ -34,12 +34,9 @@ open CertiLean.EndToEnd.GetOr0
 
 namespace CertiLean.Source.GetOr0
 
-/-- The recorded program of `getOr0`. -/
-def program : List (Decl .impure) := [internalDeclaration]
-
 /-- The body of `getOr0` meets its spec. -/
 theorem step_getOr0 :
-    Step (Model.uint32Specs optionArgs getOr0 OptionHeld) program Model.prim (fun _ _ => False)
+    Step (Model.uint32Specs optionArgs getOr0 OptionHeld) [internalDeclaration] Model.prim (fun _ _ => False)
       internalDeclaration :=
   Model.uint32_step value_eq fun o _ hheld _ _ => ⟨_, rfl, by
     cases o with
@@ -64,7 +61,7 @@ theorem step_getOr0 :
 /-- From the bottom half's entry state, the recorded body runs in the closed model and returns
 the representation of `getOr0 o`. -/
 theorem getOr0_source (o : Option UInt32) :
-    ∃ r s₁, Exec (Runtime.model (closedPrims program)) JoinEnv.empty (entryState o) code
+    ∃ r s₁, Exec (Runtime.model (closedPrims [internalDeclaration])) JoinEnv.empty (entryState o) code
         (.returned r s₁) ∧ r = .scalar (.uint32 (getOr0 o)) :=
   Model.uint32_source optionArgs _ value_eq step_getOr0 o (inv_objectSource o)
     (Model.Grow.refl _) (s₀ := entryState o) (by cases o <;> rfl)
@@ -85,7 +82,7 @@ theorem getOr0_clight (base : Concrete.Runtime.Interface) (o : Option UInt32)
           (objectArgument initialMemory o).1)
         traces (.returning (.int (getOr0 o)) continuation.callContinuation finalMemory) :=
   returns_of_execution (getOr0_source o) fun h =>
-    execution base (closedPrims program) _
+    execution base (closedPrims [internalDeclaration]) _
       ⟨fun _ _ _ _ h => h, ⟨fun _ _ _ _ _ h => h, fun _ _ _ _ _ h => h⟩, rfl⟩
       o initialMemory continuation _ h
 

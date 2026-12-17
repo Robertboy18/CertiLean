@@ -258,8 +258,11 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
         #[warmE, programE, mkApp (mkConst ``EndToEnd.dispatcher) programE, idsE, globalsE,
           storedE, declarationsE, mkConst (ns ++ `function), mkConst (ns ++ `declaration), codeE]
       let proof := mkAppN (mkConst ``Closing.tablesCountedRefines_linked)
-        (arguments ++ #[calleesProof, notExtern, nodup, unmapped, typed, first.input, mem,
-          valueEq, Module.lookupOf first])
+        (arguments ++ #[calleesProof, notExtern, nodup, unmapped, typed,
+          ← Counted.trueImpliesProof
+            (mkApp2 (mkConst ``CertiLean.Runtime.declsGuarded) (mkConst ``Bool.true)
+              declarationsE),
+          first.input, mem, valueEq, Module.lookupOf first])
       return (← mkForallFVars #[value, typed] type, ← mkLambdaFVars #[value, typed] proof)
   let refinesName := ns ++ `refines
   let heartbeats ← hooks.addTheorem refinesName claimType claimValue

@@ -32,23 +32,29 @@ single-threaded 1, whose slots hold values related to its elements. It is the in
   assignment of a local block; `ArrayTieAt.freeList`: the release of the local blocks at a return;
   `ArrayTieAt.allocateConstructor`: the allocation of a constructor object; `ArrayTieAt.heap`: it
   reads the source state only through its heap.
-* `RouteTieAt count`: the array tie at `count` and the string and thunk ties
-  (`StringCall.StringTie`, `ThunkCall.ThunkTie`) together; `RouteTie`: **the tie of the array
-  route**, it at the count of each header;
-  `RouteTie.write_of_assign`: it survives the store of a call's result into the destination local
-  of its `let` (the premise `storeKeeps` of `LocatedRecursiveWith.fundefCallLetAt_of_lowering`).
-* `RouteTieAt.replaceObject`: the tie at every count survives the replacement of a heap object in
-  a memory that agrees at every other block, the replacement an array, string or forced thunk
-  object of that memory there;
-  `RouteTie.increment`: an increment of a heap object with its count write (`IncrementMemory`),
+* `GatedRouteTieAt count strings thunks`: the array tie at `count`, the string tie
+  (`StringCall.StringTie`) under `strings` and the thunk tie (`ThunkCall.ThunkTie`) under
+  `strings` and `thunks`, together; `GatedRouteTie`: **the tie of the array route**, it at the
+  count of each header; `GatedRouteTieAt.of_not_thunk`: at a false `thunks` it is the tie without
+  the thunk tie; `ThunksDefined`: the program defines `lean_thunk_get_own`, the premise `thunks`
+  of the claims; `RouteTieAt`, `RouteTie`: the ties with the thunk tie under `strings` alone, the
+  instances at `thunks := True` (`RouteTieAt.eq_gated`, `RouteTie.eq_gated`);
+  `GatedRouteTie.write_of_assign`: it survives the store of a call's result into the destination
+  local of its `let` (the premise `storeKeeps` of
+  `LocatedRecursiveWith.fundefCallLetAt_of_lowering`).
+* `GatedRouteTieAt.replaceObject`: the tie at every count survives the replacement of a heap
+  object in a memory that agrees at every other block, the replacement an array, string or forced
+  thunk object of that memory there;
+  `GatedRouteTie.increment`: an increment of a heap object with its count write (`IncrementMemory`),
   its count live if it is an array. An increment that leaves a single-threaded 1 is an increment
   by 0 of the single-threaded 1 (`RefCount.increment_eq_singleThreaded_one`), whose count write
   stores the word it reads (`RcModel.incRefN_zero_right`); `ArrayBlock.count`: an array object
   of a block survives every memory that reads the same words from byte 4 of the block on and
   grants the same writes, with every count whose single-threaded 1 that memory reads at byte 0.
-* `CountedTie`: the tie of the array route and, under a premise `counts`, the counts of every heap
-  object at headroom 0 (`CountsReady 0`); at `counts := False` it is the tie of the array route
-  (`CountedTie.of_false`). `CountsReady.replaceObject_kept`: the counts survive the replacement of
+* `GatedCountedTie`: the tie of the array route and, under a premise `counts`, the counts of every
+  heap object at headroom 0 (`CountsReady 0`); at `counts := False` it is the tie of the array
+  route (`GatedCountedTie.of_false`); `CountedTie` is it with the thunk tie under `strings`
+  (`CountedTie.eq_gated`). `CountsReady.replaceObject_kept`: the counts survive the replacement of
   an object by one with the same count at a memory that keeps the `m_rc` word of its block and
   agrees at every other block; `arrayAllocationMemory_countWritable`: the `m_rc` field of a fresh
   array is writable (`Source.Claim.stringAllocationMemory_countWritable` for a fresh string).
@@ -306,7 +312,7 @@ theorem ArrayTieAt.allocateConstructor
 `String.extract`, `String.Pos.Raw.extract`, `String.Pos.Raw.next`, `String.Pos.Raw.prev`,
 `String.getUTF8Byte`, `String.decodeChar`, `String.Pos.next`, `String.Pos.Raw.atEnd`,
 `String.length`, `String.Pos.Raw.next'` and `String.Pos.Raw.get'`, and `Thunk.get`, whose call
-reads the thunk tie (`ThunkTie`) under the same premise. -/
+reads the thunk tie (`ThunkTie`) under this premise and `ThunksDefined`. -/
 def stringOp : ArrayOp → Bool
   | .utf8ByteSize | .decEq | .utf8Get | .extract | .rawExtract | .utf8Next | .utf8Prev
   | .utf8Byte | .decodeChar | .posNext | .atEnd | .length | .rawNextFast | .rawGetFast
@@ -320,6 +326,22 @@ def StringsDefined (program : CheckedProgram) : Prop :=
   ∃ op, stringOp op = true ∧ ∃ identifier fundef,
     LP64ClightContext.context.identifier op.symbol = some identifier ∧
       (identifier, .function fundef) ∈ program.input.definitions
+
+/-- The program defines a C function at the identifier of `lean_thunk_get_own`, the C function of
+`Thunk.get`, which reads the value word of a forced thunk: the premise `thunks` under which the
+tie of the array route includes the thunk tie (`ThunkCall.ThunkTie`). A program that defines no
+such function has the tie without it (`GatedRouteTieAt.of_not_thunk`), whatever string operations
+it defines. -/
+def ThunksDefined (program : CheckedProgram) : Prop :=
+  ∃ identifier fundef,
+    LP64ClightContext.context.identifier "lean_thunk_get_own" = some identifier ∧
+      (identifier, .function fundef) ∈ program.input.definitions
+
+/-- A program that defines `lean_thunk_get_own` defines the C function of an operation on strings
+of the table (`Thunk.get`, `stringOp`). -/
+theorem ThunksDefined.strings {program : CheckedProgram} :
+    ThunksDefined program → StringsDefined program
+  | ⟨identifier, fundef, named, member⟩ => ⟨.thunkGet, rfl, identifier, fundef, named, member⟩
 
 /-- The operations of the table whose calls write the count word of an element and so read the
 counts: `Array.getInternal` and `Array.uget`, which return their element with one more reference,
@@ -378,10 +400,53 @@ def keptOp : ArrayOp → Bool
   | _ => false
 
 /-- **The tie of the array route at the counts `count`.** The array tie at `count`
-(`ArrayTieAt count`), and the string and thunk ties (`StringCall.StringTie`,
-`ThunkCall.ThunkTie`) when `strings` holds: every array object of the source heap of `state` and,
-when `strings` holds, every string object and every forced thunk object is tied to `memory` in the
-world `allocation`. -/
+(`ArrayTieAt count`), the string tie (`StringCall.StringTie`) when `strings` holds and the thunk
+tie (`ThunkCall.ThunkTie`) when `strings` and `thunks` hold: every array object of the source heap
+of `state` and, when `strings` holds, every string object is tied to `memory` in the world
+`allocation`, and, when `thunks` holds too, every forced thunk object. At `thunks := False` it is
+the tie without the thunk tie (`GatedRouteTieAt.of_not_thunk`). -/
+def GatedRouteTieAt (count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount)
+    (strings thunks : Prop) (allocation : BlockAllocation) (state : CertiLean.Runtime.State)
+    (memory : Memory.State) : Prop :=
+  ArrayTieAt count allocation state memory ∧
+    (strings → StringCall.StringTie allocation state memory ∧
+      (thunks → ThunkCall.ThunkTie allocation state memory))
+
+/-- **Without the call of `Thunk.get` the thunk tie is no part of the tie.** At a false `thunks`
+the tie of the array route at `count` is the array tie at `count` and, when `strings` holds, the
+string tie: no forced thunk object of the source heap is constrained. -/
+theorem GatedRouteTieAt.of_not_thunk
+    {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount}
+    {strings thunks : Prop} (absent : ¬ thunks) :
+    GatedRouteTieAt count strings thunks = fun allocation state memory =>
+      ArrayTieAt count allocation state memory ∧
+        (strings → StringCall.StringTie allocation state memory) := by
+  funext allocation state memory
+  simp [GatedRouteTieAt, absent]
+
+/-- **The tie of the array route.** The array tie, the string tie (`StringCall.StringTie`) when
+`strings` holds and the thunk tie (`ThunkCall.ThunkTie`) when `thunks` holds too:
+`GatedRouteTieAt` at the count of each header. It is the invariant `good` of the calls of the
+table at `strings := StringsDefined program` and `thunks := ThunksDefined program`, so the string
+tie is a premise only in a program that defines the C function of a string or thunk operation,
+without one it is the array tie alone (`GatedRouteTie.of_not`), and the thunk tie only in a
+program that defines `lean_thunk_get_own` (`GatedRouteTieAt.of_not_thunk`). -/
+def GatedRouteTie (strings thunks : Prop) (allocation : BlockAllocation)
+    (state : CertiLean.Runtime.State) (memory : Memory.State) : Prop :=
+  GatedRouteTieAt (·.header.references) strings thunks allocation state memory
+
+/-- **Without strings the tie of the array route is the array tie.** -/
+theorem GatedRouteTie.of_not {strings thunks : Prop} (absent : ¬ strings) :
+    GatedRouteTie strings thunks = ArrayTie := by
+  funext allocation state memory
+  simp [GatedRouteTie, GatedRouteTieAt, ArrayTie, absent]
+
+/-- **The tie of the array route at the counts `count`, with the thunk tie under `strings`.**
+The array tie at `count` (`ArrayTieAt count`), and the string and thunk ties
+(`StringCall.StringTie`, `ThunkCall.ThunkTie`) when `strings` holds: every array object of the
+source heap of `state` and, when `strings` holds, every string object and every forced thunk
+object is tied to `memory` in the world `allocation`. It is `GatedRouteTieAt count strings True`
+(`RouteTieAt.eq_gated`). -/
 def RouteTieAt (count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount)
     (strings : Prop) (allocation : BlockAllocation) (state : CertiLean.Runtime.State)
     (memory : Memory.State) : Prop :=
@@ -389,20 +454,38 @@ def RouteTieAt (count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCo
     (strings → StringCall.StringTie allocation state memory ∧
       ThunkCall.ThunkTie allocation state memory)
 
-/-- **The tie of the array route.** The array tie, and the string and thunk ties
-(`StringCall.StringTie`, `ThunkCall.ThunkTie`) when `strings` holds: `RouteTieAt` at the count of
-each header. It is the invariant `good` of the calls of the table at
-`strings := StringsDefined program`, so the string and thunk ties are a premise only in a program
-that defines the C function of a string or thunk operation; without one it is the array tie alone
-(`RouteTie.of_not`). -/
+/-- `RouteTieAt count strings` is the tie `GatedRouteTieAt` at `thunks := True`. -/
+theorem RouteTieAt.eq_gated
+    {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount} {strings : Prop} :
+    RouteTieAt count strings = GatedRouteTieAt count strings True := by
+  funext allocation state memory
+  simp [RouteTieAt, GatedRouteTieAt]
+
+/-- **The tie of the array route with the thunk tie under `strings`.** The array tie, and the
+string and thunk ties (`StringCall.StringTie`, `ThunkCall.ThunkTie`) when `strings` holds:
+`RouteTieAt` at the count of each header, the tie `GatedRouteTie strings True`
+(`RouteTie.eq_gated`). -/
 def RouteTie (strings : Prop) (allocation : BlockAllocation) (state : CertiLean.Runtime.State)
     (memory : Memory.State) : Prop :=
   RouteTieAt (·.header.references) strings allocation state memory
 
-/-- **Without strings the tie of the array route is the array tie.** -/
-theorem RouteTie.of_not {strings : Prop} (absent : ¬ strings) : RouteTie strings = ArrayTie := by
+/-- `RouteTie strings` is the tie `GatedRouteTie` at `thunks := True`. -/
+theorem RouteTie.eq_gated {strings : Prop} : RouteTie strings = GatedRouteTie strings True := by
   funext allocation state memory
-  simp [RouteTie, RouteTieAt, ArrayTie, absent]
+  simp [RouteTie, GatedRouteTie, RouteTieAt, GatedRouteTieAt]
+
+/-- `GatedRouteTie strings strings` is `RouteTie strings`: with the thunk tie under the premise of
+the string tie the two ties agree. -/
+theorem GatedRouteTie.self_eq {strings : Prop} :
+    GatedRouteTie strings strings = RouteTie strings := by
+  funext allocation state memory
+  simp only [GatedRouteTie, GatedRouteTieAt, RouteTie, RouteTieAt]
+  exact propext ⟨fun ⟨a, s⟩ => ⟨a, fun h => ⟨(s h).1, (s h).2 h⟩⟩,
+    fun ⟨a, s⟩ => ⟨a, fun h => ⟨(s h).1, fun _ => (s h).2⟩⟩⟩
+
+/-- **Without strings the tie of the array route is the array tie** (`GatedRouteTie.of_not`). -/
+theorem RouteTie.of_not {strings : Prop} (absent : ¬ strings) : RouteTie strings = ArrayTie :=
+  RouteTie.eq_gated.trans (GatedRouteTie.of_not absent)
 
 /-- An array object of a block is one of every memory `later` that reads the words of `memory`
 from byte 4 of the block on (`kept`) and grants the writes `memory` grants at the block
@@ -442,13 +525,13 @@ and, if it is a string, is a string object of `later` there under `strings` (`st
 it is a forced thunk, holds a word related to its value at offset 8 of that block of `later` under
 `strings` (`thunk`): every other object keeps its block, apart from that of `a` by the injectivity
 of the world below `next`. -/
-theorem RouteTieAt.replaceObject
-    {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount} {strings : Prop}
-    {ids : ProjectionHeaderClight.Identifiers}
+theorem GatedRouteTieAt.replaceObject
+    {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount}
+    {strings thunks : Prop} {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory later : Memory.State} {a : CertiLean.Runtime.Address}
     {o replacement : CertiLean.Runtime.HeapObject}
-    (tied : RouteTieAt count strings allocation state memory)
+    (tied : GatedRouteTieAt count strings thunks allocation state memory)
     (relation : AllocationStateRelation ids reserved allocation state memory)
     (found : state.heap a = some o)
     (agree : ∀ block, block ≠ allocation.embedding a → memory.AgreesAt later block)
@@ -465,10 +548,10 @@ theorem RouteTieAt.replaceObject
             CertiLean.Source.Claim.stringRep.holds later text
               (.pointer (allocation.embedding a) Offset.zero))
     (thunk :
-      strings → ∀ value closure, replacement.payload = .thunk (some value) closure →
+      strings → thunks → ∀ value closure, replacement.payload = .thunk (some value) closure →
         ∃ word, later.load .int64 (allocation.embedding a) 8 = some word ∧
           allocation.ValueRelation value word) :
-    RouteTieAt count strings allocation (state.replaceObject a replacement) later := by
+    GatedRouteTieAt count strings thunks allocation (state.replaceObject a replacement) later := by
   have old : ∀ ⦃address : CertiLean.Runtime.Address⦄ ⦃object : CertiLean.Runtime.HeapObject⦄,
       (state.replaceObject a replacement).heap address = some object → address ≠ a →
         state.heap address = some object ∧
@@ -488,7 +571,7 @@ theorem RouteTieAt.replaceObject
   obtain ⟨arrays, strs⟩ := tied
   refine ⟨fun address object size capacity elements found' payload => ?_,
     fun holds => ⟨(strs holds).1.replace relation found agree (string holds),
-      (strs holds).2.replace relation found agree (thunk holds)⟩⟩
+      fun thunked => ((strs holds).2 thunked).replace relation found agree (thunk holds thunked)⟩⟩
   · by_cases here : address = a
     · subst here
       cases self found'
@@ -504,18 +587,18 @@ increment leaves the single-threaded 1 the count was that 1, the amount 0
 (`RefCount.increment_eq_singleThreaded_one`) and the word written the word read
 (`RcModel.incRefN_zero_right`); a string object is one of the memory after the write
 (`stringRep_holds_store_count`), and so is the word at offset 8 of a forced thunk. -/
-theorem RouteTie.increment {strings : Prop} {ids : ProjectionHeaderClight.Identifiers}
+theorem GatedRouteTie.increment {strings thunks : Prop} {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory later : Memory.State} {a : CertiLean.Runtime.Address}
     {o : CertiLean.Runtime.HeapObject} {n : USize}
-    (tied : RouteTie strings allocation state memory)
+    (tied : GatedRouteTie strings thunks allocation state memory)
     (relation : AllocationStateRelation ids reserved allocation state memory)
     (found : state.heap a = some o)
     (live :
       ∀ size capacity elements, o.payload = .array size capacity elements →
         o.header.references.Live)
     (effect : RefCountRuntimeLayer.IncrementMemory memory (allocation.embedding a) n later) :
-    RouteTie strings allocation
+    GatedRouteTie strings thunks allocation
       (state.replaceObject a (o.withReferences (o.header.references.increment n.toNat))) later := by
   obtain ⟨rc, counted, effect⟩ := effect
   have kept : ∀ (chunk : Clight.MemoryChunk) (offset : Int), 4 ≤ offset →
@@ -549,7 +632,7 @@ theorem RouteTie.increment {strings : Prop} {ids : ProjectionHeaderClight.Identi
     · exact read
   refine tied.replaceObject relation found (fun block different => ?_)
     (fun size capacity elements payload => ?_) (fun holds size capacity length bytes payload => ?_)
-    (fun holds value closure payload => ?_)
+    (fun holds thunked value closure payload => ?_)
   · rcases effect with stored | ⟨-, rfl⟩
     · exact Memory.State.store_agreesAt_of_ne different stored
     · exact Memory.State.AgreesAt.refl _ _
@@ -561,14 +644,50 @@ theorem RouteTie.increment {strings : Prop} {ids : ProjectionHeaderClight.Identi
     rcases effect with stored | ⟨-, rfl⟩
     · exact CertiLean.Source.Claim.stringRep_holds_store_count stored held
     · exact held
-  · obtain ⟨word, loaded, related⟩ := (tied.2 holds).2 a o value closure found payload
+  · obtain ⟨word, loaded, related⟩ := (tied.2 holds).2 thunked a o value closure found payload
     exact ⟨word, (kept .int64 8 (by omega)).trans loaded, related⟩
+
+/-- **The tie of the array route survives an increment** (`lean_inc_ref_n`) of a heap object `o`
+at `a` whose count is live if it is an array (`live`), with the thunk tie under `strings`:
+`GatedRouteTie.increment` at `thunks := True` (`RouteTie.eq_gated`). -/
+theorem RouteTie.increment {strings : Prop} {ids : ProjectionHeaderClight.Identifiers}
+    {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+    {memory later : Memory.State} {a : CertiLean.Runtime.Address}
+    {o : CertiLean.Runtime.HeapObject} {n : USize}
+    (tied : RouteTie strings allocation state memory)
+    (relation : AllocationStateRelation ids reserved allocation state memory)
+    (found : state.heap a = some o)
+    (live :
+      ∀ size capacity elements, o.payload = .array size capacity elements →
+        o.header.references.Live)
+    (effect : RefCountRuntimeLayer.IncrementMemory memory (allocation.embedding a) n later) :
+    RouteTie strings allocation
+      (state.replaceObject a (o.withReferences (o.header.references.increment n.toNat))) later := by
+  rw [RouteTie.eq_gated] at tied ⊢
+  exact tied.increment relation found live effect
+
+/-- **The tie of the array route under the counts.** The tie of the array route at `strings` and
+`thunks` and, when `counts` holds, the counts of every heap object at headroom 0 (`CountsReady 0`:
+the `m_rc` word of its block encodes its count and is writable). It is the invariant `good` of the
+calls of the table: at `counts := False` the tie of the array route (`GatedCountedTie.of_false`),
+at `counts := True` the tie beside the counts of the counted simulation. -/
+def GatedCountedTie (counts strings thunks : Prop) (allocation : BlockAllocation)
+    (state : CertiLean.Runtime.State) (memory : Memory.State) : Prop :=
+  GatedRouteTie strings thunks allocation state memory ∧
+    (counts → CountsReady 0 allocation state memory)
+
+/-- **Without the counts the tie is the tie of the array route** (`GatedCountedTie`). -/
+theorem GatedCountedTie.of_false (strings : Prop) {thunks : Prop} :
+    GatedCountedTie False strings thunks = GatedRouteTie strings thunks := by
+  funext allocation state memory
+  simp [GatedCountedTie]
 
 /-- **The tie of the array route under the counts.** The tie of the array route at `strings`
 and, when `counts` holds, the counts of every heap object at headroom 0 (`CountsReady 0`: the
 `m_rc` word of its block encodes its count and is writable). It is the invariant `good` of the
 calls of the table: at `counts := False` the tie of the array route (`CountedTie.of_false`), at
-`counts := True` the tie beside the counts of the counted simulation. -/
+`counts := True` the tie beside the counts of the counted simulation. It is
+`GatedCountedTie counts strings True` (`CountedTie.eq_gated`). -/
 def CountedTie (counts strings : Prop) (allocation : BlockAllocation)
     (state : CertiLean.Runtime.State) (memory : Memory.State) : Prop :=
   RouteTie strings allocation state memory ∧ (counts → CountsReady 0 allocation state memory)
@@ -577,6 +696,12 @@ def CountedTie (counts strings : Prop) (allocation : BlockAllocation)
 theorem CountedTie.of_false (strings : Prop) : CountedTie False strings = RouteTie strings := by
   funext allocation state memory
   simp [CountedTie]
+
+/-- `CountedTie counts strings` is the tie `GatedCountedTie` at `thunks := True`. -/
+theorem CountedTie.eq_gated {counts strings : Prop} :
+    CountedTie counts strings = GatedCountedTie counts strings True := by
+  funext allocation state memory
+  simp only [CountedTie, GatedCountedTie, RouteTie.eq_gated]
 
 /-- `CountsReady` after replacing the heap object at `a` by one with the same count, at a memory
 `later` that keeps the `int32` at offset 0 of the block of `a` and its writable 32-bit access
@@ -607,7 +732,7 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.replaceObjec
     cases lookup
     obtain ⟨⟨rc, read, encodes⟩, fits, writable⟩ := counts address o found
     refine ⟨⟨rc, ?_, by rw [references]; exact encodes⟩, by rw [references]; exact fits,
-      by rw [access]; exact writable⟩
+      fun counted => by rw [access]; exact writable (by rw [← references]; exact counted)⟩
     unfold DecRef.CountAt at read ⊢
     exact kept.trans read
   · have old : state.heap address = some object := by
@@ -639,6 +764,27 @@ theorem arrayAllocationMemory_countWritable {memory finalMemory : Memory.State} 
 /-- The tie survives the store of a call's result into the destination local of its `let`
 (`LetCallOutcome`): `ArrayTieAt.write`, `StringCall.StringTie.write` and
 `ThunkCall.ThunkTie.write` at the outcome's assignment. -/
+theorem GatedRouteTie.write_of_assign {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {allocation : BlockAllocation} {sourceState evaluatedState : CertiLean.Runtime.State}
+    {initialMemory : Memory.State} {directContext : Direct.Context}
+    {loweringState : ToClight.State} {declaration : Lean.Compiler.LCNF.LetDecl .impure}
+    {destination :
+      Simulation.LetLocal directContext LP64ClightContext.context loweringState declaration}
+    {sourceResult : CertiLean.Runtime.Value}
+    (outcome : LetCallOutcome program runtime projectionIds targetLocals allocation sourceState
+      evaluatedState initialMemory destination sourceResult)
+    {strings thunks : Prop}
+    (tie : GatedRouteTie strings thunks outcome.laterAllocation evaluatedState outcome.callMemory) :
+    GatedRouteTie strings thunks outcome.laterAllocation
+      (evaluatedState.write declaration.fvarId sourceResult) outcome.finalMemory :=
+  ⟨tie.1.write outcome.finalRelation outcome.destinationLookup outcome.assignment,
+    fun used => ⟨(tie.2 used).1.write outcome.finalRelation outcome.destinationLookup
+      outcome.assignment, fun thunked => ((tie.2 used).2 thunked).write outcome.finalRelation
+      outcome.destinationLookup outcome.assignment⟩⟩
+
+/-- `GatedRouteTie.write_of_assign` at `thunks := True` (`RouteTie.eq_gated`). -/
 theorem RouteTie.write_of_assign {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
@@ -653,10 +799,8 @@ theorem RouteTie.write_of_assign {program : CheckedProgram} {runtime : Runtime.I
     {strings : Prop}
     (tie : RouteTie strings outcome.laterAllocation evaluatedState outcome.callMemory) :
     RouteTie strings outcome.laterAllocation (evaluatedState.write declaration.fvarId sourceResult)
-      outcome.finalMemory :=
-  ⟨tie.1.write outcome.finalRelation outcome.destinationLookup outcome.assignment,
-    fun used => ⟨(tie.2 used).1.write outcome.finalRelation outcome.destinationLookup
-      outcome.assignment, (tie.2 used).2.write outcome.finalRelation outcome.destinationLookup
-      outcome.assignment⟩⟩
+      outcome.finalMemory := by
+  rw [RouteTie.eq_gated] at tie ⊢
+  exact GatedRouteTie.write_of_assign outcome tie
 
 end CertiLean.Tactic.Certify.ArrayCall

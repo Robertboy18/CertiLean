@@ -6,8 +6,9 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Body.Search
 import CertiLean.Tactic.Body.Profile
-import CertiLean.EndToEnd.ToneOf.Callee
+import CertiLeanTest.EndToEnd.ToneOf.Callee
 import CertiLean.EndToEnd.FieldOf.Call
+import CertiLeanTest.EndToEnd.FieldOf.Emitted
 import CertiLean.EndToEnd.CallChain.Mid
 import CertiLean.EndToEnd.EmptyByte.Certificate
 
@@ -248,7 +249,7 @@ example {runtime : Concrete.Runtime.Interface}
     (littleEndian : primitives.byteOrder = .little)
     {functions : Name → Option Clight.Function} :
     CalleeBodyReady programCertificate checked runtime projectionIds P primitives functions
-      (leafCallee runtime) leafCode := by
+      (leafCallee runtime) (EndToEnd.boxSomeCode boxLet) := by
   body_ready? BodyProfile.withLP64Header
     { scalarBoxingLayer := some ⟨boxing⟩, constructorLayer := some ⟨constructor⟩,
       boxing := some ⟨boxingRefinement⟩, littleEndian := some ⟨littleEndian⟩ }
@@ -259,7 +260,7 @@ example {globals : GlobalInfo} {P : List (Decl .impure)}
     {functions : Name → Option Clight.Function} :
     CalleeBodyReady programCertificate checked (EndToEnd.dispatcher checked) EndToEnd.dispatcherIds P
       (Source.Model.prims.withPartialApply globals) functions
-      (leafCallee (EndToEnd.dispatcher checked)) leafCode := by
+      (leafCallee (EndToEnd.dispatcher checked)) (EndToEnd.boxSomeCode boxLet) := by
   body_ready BodyProfile.dispatcher checked globals
 
 /--

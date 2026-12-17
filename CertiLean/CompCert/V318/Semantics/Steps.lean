@@ -383,6 +383,52 @@ structure CallResolution
     fundefType calledFunction = .function argumentTypes resultType convention
 
 /--
+Execute a resolved call after a `skip`, into the temporary `destination` or with no result: the
+three caller-side administrative transitions followed by every callee execution from the calling
+state, internal or external, to every state `target`.
+-/
+theorem Steps.sequence_skip_resolved_call
+    {model : Model}
+    {functionEntry : FunctionEntry model}
+    {function : Clight.Function}
+    {destination : Option Clight.Ident}
+    {functionExpression : Clight.Expr}
+    {arguments : List Clight.Expr}
+    {argumentTypes : List Clight.CType}
+    {resultType : Clight.CType}
+    {convention : Clight.CallingConvention}
+    {calledFunction : Clight.Fundef}
+    {continuation : Continuation model}
+    {locals : LocalEnvironment model}
+    {temps : TempEnvironment model}
+    {memory : model.Memory}
+    {argumentValues : List model.Value}
+    {calleeTraces : List model.Trace}
+    {target : State model}
+    (call :
+      CallResolution model locals temps memory functionExpression arguments
+        argumentTypes resultType convention argumentValues calledFunction)
+    (hcallee :
+      Steps model functionEntry
+        (.calling calledFunction argumentValues
+          (.call destination function locals temps continuation)
+          memory)
+        calleeTraces target) :
+    Steps model functionEntry
+      (.executing function
+        (.sequence .skip (.call destination functionExpression arguments))
+        continuation locals temps memory)
+      ([model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
+        calleeTraces)
+      target :=
+  .cons .sequence <|
+    .cons .skipSequence <|
+      .cons
+        (.call call.classify call.evaluateFunction call.evaluateArguments
+          call.findFunction call.functionType)
+        hcallee
+
+/--
 Execute a resolved non-void call into a temporary.
 
 The supplied callee execution may be either an internal Clight function or an
@@ -426,13 +472,8 @@ theorem Steps.sequence_skip_resolved_call_result
       ([model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
         calleeTraces)
       (.executing function .skip continuation locals
-        (temps.set result resultValue) memory') := by
-  exact .cons .sequence <|
-    .cons .skipSequence <|
-      .cons
-        (.call call.classify call.evaluateFunction call.evaluateArguments
-          call.findFunction call.functionType)
-        hcallee
+        (temps.set result resultValue) memory') :=
+  Steps.sequence_skip_resolved_call call hcallee
 
 /--
 Execute a resolved void call with no expression setup statements.
@@ -477,13 +518,8 @@ theorem Steps.sequence_skip_resolved_void_call
       ([model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
         calleeTraces)
       (.executing function .skip continuation
-        locals temps memory') := by
-  exact .cons .sequence <|
-    .cons .skipSequence <|
-      .cons
-        (.call call.classify call.evaluateFunction call.evaluateArguments
-          call.findFunction call.functionType)
-        hcallee
+        locals temps memory') :=
+  Steps.sequence_skip_resolved_call call hcallee
 
 /--
 Execute a resolved non-void call into a temporary and continue with the next

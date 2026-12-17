@@ -18,7 +18,7 @@ columns
              rows of a group that give it give the same.
   absent     (optional) the Lean versions whose library lacks the function, separated by commas
              (a version is its major and minor number, `4.36`); empty when every version has it.
-  rejected   (optional) the Lean versions at which `certilean_imported` rejects the function while the
+  rejected   (optional) the Lean versions at which `certilean` rejects the function while the
              toolchain certifies it, separated by commas: there the row stays declared and counts
              as `R` with the message recorded there (`certify@V`, which must be a rejection), and
              its module is left out of the package, as the module of an absent row is.
@@ -37,8 +37,8 @@ The package is built at its toolchain and at each Lean version of `BUILT`, and t
 recorded per version: `read --lean V` keeps those of an elaboration at V apart (the kinds
 `certify@V`, `probe@V`, ... of `<list>.out.tsv`), and `probe`, `deprecated` and `theorems` with
 `--lean V` write their modules for the rows kept at V. The generator compares, at every version,
-the outcomes of `certilean_imported` and of the probe with those at the toolchain: where only the
-count of the `#assert_axioms` report of `certilean_imported` differs, the module drops the infos of
+the outcomes of `certilean` and of the probe with those at the toolchain: where only the
+count of the `#assert_axioms` report of `certilean` differs, the module drops the infos of
 that command (`#guard_msgs (drop info, check all)`, which still fails on any error or warning) and
 a comment names each count; any other difference (a rejection at one version only, another row of
 the call) is refused, as is a row without these outcomes at a version where it is kept. A
@@ -62,18 +62,18 @@ namespace of the instances, default CertiLeanAsm.Corpus), and `--lean V` (the Le
 `probe`, `deprecated`, `theorems` and `targets`, default the toolchain of the package):
   python3 scripts/corpus.py [options] probe       write the probe modules Probe/<P><group>.lean
         (like every scratch module, outside the lib glob `CertiLean.+`: a build of the package never
-        builds them): `certilean_imported f`, then `computes_witness` with the field
+        builds them): `certilean f`, then `computes_witness` with the field
         `(row := probe)`, which stops at the row of the type of the call (or its rejection), before
         any return theorem is tried and any kernel check; print their module names
   python3 scripts/corpus.py [options] deprecated  write the scratch module Probe/<P>Deprecated.lean,
         which logs, per declared function, the constants of its call (the function, resolved as
-        `certilean_imported` resolves it, and the terms of its arguments) that are `@[deprecated]`
+        `certilean` resolves it, and the terms of its arguments) that are `@[deprecated]`
         (`read` its log); a corpus module sets `linter.deprecated` to false exactly when one of its
         calls names one
   python3 scripts/corpus.py [options] read LOG...  read the messages of the elaboration of probe,
         deprecation or corpus modules (the output of the one-module check: its `== <module>` line,
         the messages of `lean` and the line of `/usr/bin/time`, one module per log) into the
-        outcomes. A message is a command's when it lies in the text of a `certilean_imported` or
+        outcomes. A message is a command's when it lies in the text of a `certilean` or
         `computes_witness` command (or names its `#guard_msgs`); any other message (an import
         error, a message of another file) is kept as a diagnostic of the module. A command of a
         corpus module without a message elaborated only when `lean` exited with status 0 and the
@@ -86,7 +86,7 @@ namespace of the instances, default CertiLeanAsm.Corpus), and `--lean V` (the Le
         `CertiLeanAsm.FrontEnd.Corpus` and has one `front_end_computes` per instance, in the order of the
         corpus module (`computesC`, its `computes` with CompCert's C compiler as the compile premise);
         print the names of the corpus modules, then on a second line those of the front-end modules,
-        and name each module of CertiLeanAsm/Witness that adds by `record_imported` the recording of a
+        and name each module of CertiLeanAsm/Witness that adds by `certilean_record` the recording of a
         function that a corpus module certifies without being imported there (the two recordings
         clash: that module imports the corpus module instead)
   python3 scripts/corpus.py [options] excluded V  print the corpus modules to leave out at the Lean
@@ -99,10 +99,10 @@ namespace of the instances, default CertiLeanAsm.Corpus), and `--lean V` (the Le
         which imports the corpus modules and logs the public theorems each adds (`read` its log)
   python3 scripts/corpus.py [options] targets     print the audit lines of the corpus modules: one
         `import` per module, then one `#print axioms` per public theorem that they add (the
-        theorems of `certilean_imported`, `f.certified.*`, and of `computes_witness`, `<N>.<short>.*`),
+        theorems of `certilean`, `f.certified.*`, and of `computes_witness`, `<N>.<short>.*`),
         from the log of the theorems module (with `--lean V`, of its elaboration at V)
 
-Phases: `R` (`certilean_imported` rejects), `W` (`computes_witness` rejects before the kernel: in the
+Phases: `R` (`certilean` rejects), `W` (`computes_witness` rejects before the kernel: in the
 probe, the type of the call; in the corpus module, an error of `computes_witness`, `uncurry%` or
 `returns_arguments%`, for example no return theorem taken), `K` (a kernel check of a premise
 fails, or any other error of the command; or its module is stopped at the time or memory limit
@@ -152,7 +152,7 @@ TIMEOUT = 900
 LEAN = None
 # the Lean versions other than the toolchain at which the package is built
 BUILT = ('4.36',)
-# the guard of a `certilean_imported` whose `#assert_axioms` count differs between versions
+# the guard of a `certilean` whose `#assert_axioms` count differs between versions
 DROP = '#guard_msgs (drop info, check all) in'
 
 # The argument of each type: one table, used for every function.
@@ -275,7 +275,7 @@ TIMING = re.compile(r' wall [\d.]+ s rss \d+ KB$')
 EXITED = re.compile(r'^Command exited with non-zero status (\d+)$')
 SIGNAL = re.compile(r'^Command terminated by signal (\d+)$')
 DEPRECATED = re.compile(r'^deprecated of (\S+): ?(.*)$')
-COMMAND = re.compile(r'(certilean_imported|computes_witness) ')
+COMMAND = re.compile(r'(certilean|computes_witness) ')
 
 
 def rel(path):
@@ -390,7 +390,7 @@ def write_outcomes(out):
            if not k.startswith('@') or os.path.exists(os.path.join(ROOT, *k[1:].split('.')) + '.lean')}
     with open(OUT, 'w') as f:
         f.write('# Written by scripts/corpus.py read: per function, the message of each command\n')
-        f.write('# (certify: certilean_imported; witness: computes_witness; probe: computes_witness\n')
+        f.write('# (certify: certilean; witness: computes_witness; probe: computes_witness\n')
         f.write('# with (row := probe)), newlines escaped as \\n; a kind kind@V is its message at\n')
         f.write('# the Lean version V, the kind alone at the toolchain of the package.\n')
         for fn in sorted(out):
@@ -451,7 +451,7 @@ def existing():
     for mod, text in sources + witness_modules():
         lines = text.split('\n')
         for i, l in enumerate(lines):
-            m = re.match(r'certilean_imported (\S+)$', l)
+            m = re.match(r'certilean (\S+)$', l)
             if m and i >= 2 and (lines[i - 1] == '#guard_msgs in' and lines[i - 2].startswith('/-- info:')
                                  or lines[i - 1] == DROP):
                 certified.setdefault(m.group(1), mod)
@@ -469,12 +469,12 @@ def existing():
 
 
 def recorded():
-    """Per function, the modules of CertiLeanAsm/Witness that add its recording by `record_imported`,
+    """Per function, the modules of CertiLeanAsm/Witness that add its recording by `certilean_record`,
     each with the corpus modules that it imports."""
     rec = {}
     for mod, text in witness_modules():
         imp = set(re.findall(r'^import CertiLean\.Witness\.Corpus\.(\S+)$', text, re.M))
-        for fn in re.findall(r'^record_imported (\S+)$', text, re.M):
+        for fn in re.findall(r'^certilean_record (\S+)$', text, re.M):
             rec.setdefault(fn, []).append((mod, imp))
     return rec
 
@@ -647,7 +647,7 @@ def probe():
                 '', '/-! A probe of the corpus: certification, and the row of `computes_witness`. -/', '',
                 'open CertiLean.EmitC', '']
             for r in chunk:
-                row = [f"certilean_imported {ident(r['function'])}", ''] if r['function'] not in certified else []
+                row = [f"certilean {ident(r['function'])}", ''] if r['function'] not in certified else []
                 text += scoped(r, row + [witness(r, ' (row := probe)'), ''])
             names.append(write_scratch(name, '\n'.join(text)))
     print(' '.join(names))
@@ -744,7 +744,7 @@ def read(logs):
             if sev == 'warning':
                 continue
             errors.add(k)
-            if src[k].startswith('certilean_imported '):
+            if src[k].startswith('certilean '):
                 fn, kind = src[k].split()[1], 'certify'
                 failed.add(k)
             else:
@@ -792,10 +792,10 @@ def read(logs):
         rec.pop(at('diagnostics'), None)
         if diagnostics:
             rec[at('diagnostics')] = '\n'.join(t for _, t in diagnostics)
-        # `#assert_axioms` reports carry no position: the k-th one is of the k-th `certilean_imported`
+        # `#assert_axioms` reports carry no position: the k-th one is of the k-th `certilean`
         # without an error of the module
         if axioms:
-            ok = [k for k, l in enumerate(src) if l.startswith('certilean_imported ') and k not in failed]
+            ok = [k for k, l in enumerate(src) if l.startswith('certilean ') and k not in failed]
             if len(ok) != len(axioms):
                 sys.exit(f'corpus.py: {log}: {len(axioms)} axiom reports for {len(ok)} commands')
             for k, a in zip(ok, axioms):
@@ -877,7 +877,7 @@ def at_version(modules, v):
 
 def check_rejected(rows, out, certified, v):
     """Fails when a row declared rejected at the Lean version `v` is not rejected by
-    `certilean_imported` there or not certified at the toolchain, or when `certilean_imported` rejects a
+    `certilean` there or not certified at the toolchain, or when `certilean` rejects a
     row there (in a corpus module or not) that it certifies at the toolchain and the column `rejected`
     does not name `v`."""
     base = versions(rows)[0]
@@ -887,24 +887,24 @@ def check_rejected(rows, out, certified, v):
         if v in r['rejected']:
             if fn in certified or a is None or a.startswith('error: ') or b is None or \
                     not b.startswith('error: '):
-                sys.exit(f'corpus.py: {fn}: declared rejected at Lean {v}, but `certilean_imported` there '
+                sys.exit(f'corpus.py: {fn}: declared rejected at Lean {v}, but `certilean` there '
                          f'is {(b or "not recorded")[:200]!r} and at Lean {base} '
                          f'{(a or "not recorded")[:200]!r}: the column `rejected` names a version '
                          f'whose certification fails while the one at Lean {base} succeeds')
         elif fn not in certified and v not in r['absent'] and a is not None and \
                 not a.startswith('error: ') and b is not None and b.startswith('error: '):
-            sys.exit(f'corpus.py: {fn}: `certilean_imported` rejects it at Lean {v} ({b[:200]!r}) and '
+            sys.exit(f'corpus.py: {fn}: `certilean` rejects it at Lean {v} ({b[:200]!r}) and '
                      f'certifies it at Lean {base}, but the column `rejected` does not name {v}')
 
 
 def compare(rows, out, certified, modules):
     """Per function of a corpus module whose `#assert_axioms` count differs between the Lean
     versions, the count at each version where it is kept; fails when the outcomes of
-    `certilean_imported` or of the probe at a version are missing or differ otherwise, when
+    `certilean` or of the probe at a version are missing or differ otherwise, when
     `computes_witness` is rejected at a version with another outcome at the toolchain, or with none
     there, or when it is accepted at a version and rejected at the toolchain (a witness without an
     outcome at a version is pending there), the same for its second witness (`last`), or when the
-    column `rejected` disagrees with the outcomes of `certilean_imported` (`check_rejected`)."""
+    column `rejected` disagrees with the outcomes of `certilean` (`check_rejected`)."""
     base, *later = versions(rows)
     missing, counts = [], {}
     for v in later:
@@ -961,7 +961,7 @@ def generate():
         for r in chunk:
             for mod, imp in rec.get(r['function'], []) if r['function'] not in certified else []:
                 if name not in imp:
-                    print(f"corpus.py: {mod} adds the recording of {r['function']} by `record_imported`, "
+                    print(f"corpus.py: {mod} adds the recording of {r['function']} by `certilean_record`, "
                           f'which clashes with the one of CertiLeanAsm.Witness.Corpus.{name}: import that '
                           'module there instead', file=sys.stderr)
     write_table(rows, out, modules, counts)
@@ -997,11 +997,12 @@ def deprecated():
         'set_option linter.deprecated false', '',
         'open Lean Elab Command in',
         '/-- Logs the constants of the call `g a₁ … aₖ` of the function `f` that are `@[deprecated]`, or',
-        'that the call does not elaborate; `g` is resolved as `certilean_imported` resolves it',
-        '(`CertiLean.resolveConst`: a global constant, or a `private` one of one imported module). -/',
+        'that the call does not elaborate; `g` is resolved as `certilean` resolves it',
+        '(`CertiLean.Tactic.resolveConst`: a global constant, or a `private` one of one imported',
+        'module). -/',
         'elab "#corpus_deprecated " f:str g:ident as:term:max* : command => do',
         '  let used ← try liftTermElabM <| Term.withoutErrToSorry do',
-        '      let c : Term := mkCIdent (← CertiLean.resolveConst g)',
+        '      let c : Term := mkCIdent (← CertiLean.Tactic.resolveConst g)',
         '      let e ← Term.elabTerm (← if as.isEmpty then pure c else `($c $as*)) none',
         '      Term.synthesizeSyntheticMVarsNoPostponing',
         '      pure (some (← instantiateMVars e).getUsedConstants.toList)',
@@ -1122,7 +1123,7 @@ def doc_module(title, chunk, others, certified):
          f"Functions of {', '.join('`' + m + '`' for m in mods)}, generated by `scripts/corpus.py` "
          f'from the declared list `{rel(DECLARED)}`. Each function' +
          (', but the rejected ones listed at the end,' if rej else '') + ' is '
-         'certified by `certilean_imported` (`CertiLean.Certify`) from the recording that ' + adds]
+         'certified by `certilean` from the recording that ' + adds]
     gone = chunk[0]['absent'] if chunk else ()
     if gone:
         one = len(chunk) == 1
@@ -1131,7 +1132,7 @@ def doc_module(title, chunk, others, certified):
               f"package at {'that version' if len(gone) == 1 else 'those versions'}."]
     no = chunk[0]['rejected'] if chunk else ()
     if no:
-        d += ['', f'Rejected at {lean(no)}: `certilean_imported` rejects ' +
+        d += ['', f'Rejected at {lean(no)}: `certilean` rejects ' +
               (f"`{chunk[0]['function']}`" if len(chunk) == 1 else 'each function of this module') +
               f" there (the table of the declared list gives the message), so this module is left out "
               f"of the package at {'that version' if len(no) == 1 else 'those versions'}."]
@@ -1159,7 +1160,7 @@ def doc_module(title, chunk, others, certified):
     if rej:
         d += ['', 'Each rejection is kept as a test of its exact message:']
         for r in rej:
-            who = '`certilean_imported`' if r['phase'] == 'R' else '`computes_witness`'
+            who = '`certilean`' if r['phase'] == 'R' else '`computes_witness`'
             d.append(f"- `{ident(r['function'])}`: {who} rejects it ({r['phase']});")
         d[-1] = d[-1][:-1] + '.'
     old = [r for r in others if r['phase'] == 'existing' and certified[r['function']] == 'CertiLean.Certify']
@@ -1213,10 +1214,10 @@ def write_module(name, chunk, others, certified, out, counts):
                     ' and '.join(f'`checked {n}` at Lean {v}' for v, n in counts[fn]) +
                     ': the guard drops the infos and fails on any error or warning')
             row += ['-- ' + l for l in textwrap.wrap(note, WIDTH - 3)] + [
-                DROP, f'certilean_imported {ident(fn)}', '']
+                DROP, f'certilean {ident(fn)}', '']
         elif fn not in certified:
             kind, msg = out[fn]['certify'].split(': ', 1)
-            row += [guard(kind, msg), '#guard_msgs in', f'certilean_imported {ident(fn)}', '']
+            row += [guard(kind, msg), '#guard_msgs in', f'certilean {ident(fn)}', '']
         if 'witness' in emits(r):
             row += ([guard('error', r['message']), '#guard_msgs in'] if r['phase'] == 'W' else []) + \
                 [witness(r), '']
@@ -1354,7 +1355,7 @@ def write_table(rows, out, modules, counts):
             # the messages, with the function and its module written `f` and `M`
             msgs = sorted({r['phases'][v][1].split(chr(10))[0].replace(r['function'], 'f')
                            .replace(r['module'], 'M')[:160] for r in no})
-            t += ['', f"Rejected at Lean {v} (the column `rejected`): `certilean_imported` rejects {len(no)} "
+            t += ['', f"Rejected at Lean {v} (the column `rejected`): `certilean` rejects {len(no)} "
                   f"declared {'function' if len(no) == 1 else 'functions'} there that it certifies at Lean "
                   f"{base}, so they count as `R` there and " +
                   ('their modules are' if all(r['function'] in where for r in no) else
@@ -1397,7 +1398,7 @@ def write_table(rows, out, modules, counts):
         if diff:
             diff[-1] = diff[-1][:-1] + '.'
             t += ['', f'Certificates that differ at Lean {v} (the theorems `<f>.certified.*` of '
-                  f'`certilean_imported`; the audit lines of each version, '
+                  f'`certilean`; the audit lines of each version, '
                   f'`scripts/corpus.py targets --lean {v}`, print the theorems of that version):'] + diff
     t += ['', '| function | module | call | phase | reason |' +
           ''.join(f' phase at {v} |' for v in later) + ' last |' + ''.join(f' last at {v} |' for v in later),

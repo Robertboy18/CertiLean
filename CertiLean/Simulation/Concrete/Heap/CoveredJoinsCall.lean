@@ -11,30 +11,28 @@ import CertiLean.Simulation.Concrete.Heap.JoinedRun
 /-!
 # Calls of callees whose bodies declare join points
 
-`JoinedCallee.functionNames` is the emitted-function certificate of a callee whose body may
-declare join points. It is the certificate `GeneratedCallee.functionNames` gives, read from the
-fields that a `JoinedCallee` keeps, so the separation of the callee's identifiers from the
-runtime helper names holds for every such callee.
-
 `CoveredJoinsReady.countedClightCallReturn`: the top-level counted call
 (`CountedClightCallReturn`) of every callee whose body is `CoveredJoinsReady`, under the structural
-environment of the jumps at the root anchored at the callee. It is
-`CountedClightCallReturn.of_joinedRecursive` at the body simulation
+environment of the jumps at the root anchored at the parameters of the callee that are not void,
+from the entries of the arguments at those parameters (`nonvoidEntries`). It is
+`CountedClightCallReturn.entries_of_joinedRecursive` at the body simulation
 `CoveredJoinsReady.countedReturnRecursive`, whose local `lean_obj_tag` is absent from the entry
 locals that the function entry allocates (`objectTagLocalAbsent`). It holds for every program,
 runtime, callee and covered body.
 
 `CoveredModule.joinsCallReturn`: every closed call of a covered module (`CoveredModule`) of a
 callee whose body is `CoveredJoinsReadyWith` at the covered fact of its owned parameters is a
-`CountedClightCallReturn` of the generated function, from a state at the ownership `Entry` of
-the arguments in the heap scope. It is `countedClightCallReturn` at the call relation of the
+`CountedClightCallReturn` of the generated function from the entries of the arguments at the
+parameters that are not void, from a state at the ownership `Entry` of the arguments in the heap
+scope. It is `countedClightCallReturn` at the call relation of the
 module, which the body keeps (`CoveredJoinsReady.withCall`), and holds for every program, runtime
 and covered module.
 
 `CoveredModule.joinsReturning_of_imageArguments`: the same call on arguments placed by a heap
 image (`ImageArguments`) from any initial memory, whose owned arguments share no object, is
-matched by the call of the generated C function at every call continuation, in a world that
-carries the `HeapBoundary` of the source state of the image (claim level 1). It is
+matched by the call of the generated C function on the entries of the C arguments at the
+parameters that are not void, at every call continuation, in a world that carries the
+`HeapBoundary` of the source state of the image (claim level 1). It is
 `joinsCallReturn` at the entry facts of the image (`ImageArguments.entry`), for every program,
 runtime, covered module and image.
 -/
@@ -49,34 +47,6 @@ open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
-
-/-- The emitted-function certificate of a callee whose body may declare join points, from which
-the separation of its identifiers from the runtime helper names is derived. -/
-def JoinedCallee.functionNames {program : CheckedProgram} {runtime : Runtime.Interface}
-    (callee : JoinedCallee program runtime) :
-    OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-      (model := clightModel program runtime) (clightContext := LP64ClightContext.context)
-      callee.directContext callee.lowered.function where
-  code := callee.code
-  lowered := callee.lowered
-  continuation := .stop
-  placement := callee.placement
-  function_eq := rfl
-  baseContext := callee.baseContext
-  declaration := callee.declaration
-  info := callee.info
-  sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-  requireFunction := callee.functionInfo
-  active := callee.active
-  value_eq := callee.value
-  emission := callee.functionEmission
-
-/-- A generated callee and the callee that forgets its join-point field have the same
-certificate. -/
-example {program : CheckedProgram} {runtime : Runtime.Interface}
-    (callee : GeneratedCallee program runtime) :
-    callee.functionNames = callee.toJoinedCallee.functionNames :=
-  rfl
 
 variable {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
@@ -96,16 +66,17 @@ all programs.** At every runtime with the object-tag layer `layer` and the heade
 `CoveredJoinsReady.countedReturnRecursive`, let `callee` be a callee whose body `callee.code` is
 `CoveredJoinsReadyWith … resetCalls` from `headroom` to `finalHeadroom` at the fact `fact`
 (`ready`), whose jumps have the structural environment `structural` at the root anchored at its
-parameters and body, and whose calls of the names of `signatures` are `CoveredCallRuns` (`runs`)
-and, when its reset blocks may have call `let`s (`resetCalls = true`), have the laws `ResetCallLaws`
-(`laws`), where the count 1 has room for `headroom` (`bounded`). When `bindParams` binds the
-parameters of `callee.declaration` to `arguments` in the frame `Source.Model.enter state`, giving a
-source state typed by the body's context that satisfies `fact`, and the body runs from it to
-`result` in `bodyState`, the Clight function `callee.lowered.function` has a
-`CountedClightCallReturn` from `headroom` to `finalHeadroom` from `arguments`, from `state` to
-`Source.Model.leave state bodyState` with `result`, of the generated type `callee.declaration.type`:
-`of_joinedRecursive` at `countedReturnRecursive`, where the entry locals that the function entry
-allocates have no `lean_obj_tag` local (`objectTagLocalAbsent` of `callee.functionNames`).
+parameters that are not void and its body, and whose calls of the names of `signatures` are
+`CoveredCallRuns` (`runs`) and, when its reset blocks may have call `let`s (`resetCalls = true`),
+have the laws `ResetCallLaws` (`laws`), where the count 1 has room for `headroom` (`bounded`). When
+`bindParams` binds the parameters of `callee.declaration` to `arguments` in the frame
+`Source.Model.enter state`, giving a source state typed by the body's context that satisfies `fact`,
+and the body runs from it to `result` in `bodyState`, the Clight function `callee.lowered.function`
+has a `CountedClightCallReturn` from `headroom` to `finalHeadroom` from the entries of `arguments`
+at the parameters that are not void (`nonvoidEntries`), from `state` to `Source.Model.leave state
+bodyState` with `result`, of the generated type `callee.declaration.type`:
+`entries_of_joinedRecursive` at `countedReturnRecursive`, where the entry locals that the function
+entry allocates have no `lean_obj_tag` local (`objectTagLocalAbsent` of `callee.functionNames`).
 -/
 theorem CoveredJoinsReady.countedClightCallReturn
     (callee : JoinedCallee program runtime)
@@ -125,7 +96,7 @@ theorem CoveredJoinsReady.countedClightCallReturn
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (incrementHeader :
       OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
@@ -158,7 +129,9 @@ theorem CoveredJoinsReady.countedClightCallReturn
     (layer : ObjectTagLayer program runtime)
     (structural :
       JumpStructuralEnvironment program runtime ids.release.projection callee.directContext
-        callee.lowered .stop (some ⟨callee.declaration.params.toList, callee.code⟩))
+        callee.lowered .stop
+        (some ⟨(callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid),
+          callee.code⟩))
     (ready :
       CoveredJoinsReadyWith certified program runtime ids.release.projection primitives
         callee.directContext callee.declaration.type callee.lowered.function signatures frame
@@ -173,9 +146,10 @@ theorem CoveredJoinsReady.countedClightCallReturn
     (execution : Exec (Runtime.model primitives) JoinEnv.empty entryState callee.code
       (.returned result bodyState)) :
     CountedClightCallReturn program runtime ids.release.projection callee.lowered.function
-      (GeneratedValueType · callee.declaration.type) headroom finalHeadroom arguments state
+      (GeneratedValueType · callee.declaration.type) headroom finalHeadroom
+      (nonvoidEntries callee.declaration.params.toList arguments) state
       (Source.Model.leave state bodyState) result :=
-  CountedClightCallReturn.of_joinedRecursive callee
+  CountedClightCallReturn.entries_of_joinedRecursive callee
     (fun _ allocated _ _ _ _ tailed =>
       CoveredJoinsReady.countedReturnRecursive projection_eq certificate composites_eq includes
         decrementRefinement checkedProgramInput directTarget exclusive objectLayout namesNodup
@@ -183,9 +157,105 @@ theorem CoveredJoinsReady.countedClightCallReturn
         header constructorIncludes setterIncludes objectSetHeader tagHeader setters littleEndian
         runs laws layer
         (callee.functionNames.objectTagLocalAbsent allocated
-          (IsScalarRuntimeLayer.tagIds layer.ids) layer.identifier)
+          (GeneratedMain.InlineHeaderClight.objectTagIdentifiers layer.ids) layer.identifier)
         structural ready bounded tailed)
     bound typed entryFact execution
+
+/-- The facts of a tagged box hold at the primitives `{primitives with call := call}` for every call
+relation `call`: none of them reads the call relation (the boxing refinement reads the boxes, the
+unboxes and the byte order), for every runtime, runtime header and primitives. -/
+def TaggedBoxFacts.withCall {runtimeHeader : Program.HeaderBoundary}
+    (call : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
+    (facts : TaggedBoxFacts runtime runtimeHeader primitives) :
+    TaggedBoxFacts runtime runtimeHeader { primitives with call := call } :=
+  { includes := facts.includes, header := facts.header
+    boxing := ⟨facts.boxing.box, facts.boxing.unbox⟩ }
+
+/-- The held steps before the reuse switch of a reset block (`ResetHeldReady`) stay ready for every
+call relation `call` of the primitives: only the tagged box step reads the primitives, through
+`TaggedBoxFacts.withCall`, for every program, runtime, context, caller, signatures, token, flag,
+masked locals, reuse switch, counted and owned locals, code and cost. -/
+theorem ResetHeldReady.withCall {directContext : Direct.Context} {caller : Clight.Function}
+    {signatures : Name → Option (CountedSignature certified program runtime)}
+    {token flag : FVarId} {masked : List FVarId} {inner : Code .impure}
+    {known held held' : List FVarId} {code : Code .impure} {cost : Nat}
+    (call : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
+    (steps :
+      ResetHeldReady certified program runtime primitives directContext caller signatures token
+        flag masked inner known held code held' cost) :
+    ResetHeldReady certified program runtime { primitives with call := call } directContext caller
+      signatures token flag masked inner known held code held' cost := by
+  induction steps with
+  | done => exact .done
+  | call callLet signature_eq arguments_eq parameterTypes resultTyped consumed_eq ownedIds reorder
+      fresh resultBoxed notTail tokenFresh flagFresh maskedFresh _ ih =>
+      exact .call callLet signature_eq arguments_eq parameterTypes resultTyped consumed_eq ownedIds
+        reorder fresh resultBoxed notTail tokenFresh flagFresh maskedFresh ih
+  | boxedScalar valueShape fit objectType fresh tokenFresh flagFresh maskedFresh _ ih =>
+      exact .boxedScalar valueShape fit objectType fresh tokenFresh flagFresh maskedFresh ih
+  | dec reorder _ ih => exact .dec reorder ih
+  | inc member small _ ih => exact .inc member small ih
+  | projectionInc valueShape objectType member fresh tokenFresh flagFresh maskedFresh small _ ih =>
+      exact .projectionInc valueShape objectType member fresh tokenFresh flagFresh maskedFresh small
+        ih
+  | scalarLiteral valueShape isScalar fresh tokenFresh flagFresh maskedFresh _ ih =>
+      exact .scalarLiteral valueShape isScalar fresh tokenFresh flagFresh maskedFresh ih
+  | scalarSet member counted offsetFit aligned _ ih =>
+      exact .scalarSet member counted offsetFit aligned ih
+  | usizeSet member counted indexFit _ ih => exact .usizeSet member counted indexFit ih
+  | constructor valueShape arguments_eq reference objectTypes reorder fresh tokenFresh flagFresh
+      maskedFresh _ ih =>
+      exact .constructor valueShape arguments_eq reference objectTypes reorder fresh tokenFresh
+        flagFresh maskedFresh ih
+  | natural valueShape range objectType literalHeader fresh tokenFresh flagFresh maskedFresh _ ih =>
+      exact .natural valueShape range objectType literalHeader fresh tokenFresh flagFresh
+        maskedFresh ih
+  | taggedBox facts valueShape tagged fresh tokenFresh flagFresh maskedFresh _ ih =>
+      exact .taggedBox (facts.withCall call) valueShape tagged fresh tokenFresh flagFresh
+        maskedFresh ih
+
+/-- A chain of nested reset blocks (`NestedResetReady`) stays ready for every call relation `call`
+of the primitives: the held steps of its innermost block stay ready (`ResetHeldReady.withCall`),
+for every program, runtime, context, caller, headroom, locals, fact, code and join environments. -/
+theorem NestedResetReady.withCall {directContext : Direct.Context} {caller : Clight.Function}
+    {headroom : Nat} {outerToken outerFlag origin : FVarId}
+    {outerMasked guarded masked owned bodyHeld : List FVarId} {released : List (FVarId × Nat)}
+    {indices : List Nat} {pre : CertiLean.Runtime.State → Prop} {block body : Code .impure}
+    {bodyJoins : JoinEnv → JoinEnv} {bodyHeadroom : Nat}
+    (call : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
+    (ready :
+      NestedResetReady certified program runtime primitives directContext caller headroom
+        outerToken outerFlag outerMasked guarded origin released masked indices owned pre block
+        bodyJoins bodyHeadroom bodyHeld body) :
+    NestedResetReady certified program runtime { primitives with call := call } directContext
+      caller headroom outerToken outerFlag outerMasked guarded origin released masked indices
+      owned pre block bodyJoins bodyHeadroom bodyHeld body := by
+  induction ready with
+  | held switch params typed declarationType discriminantType releasedFresh checkReleased
+      checkFresh tokenFresh flagFresh distinct outerFresh guardedFresh steps reuseSwitch
+      reuseTarget reuseParams flagType reference fits consumedArgs consumedTypes
+      slowReorder allocFresh keptPairs storedPositions fastReorder zFresh reuseFresh
+      guardedReuseFresh ownedAllocFresh restKept =>
+      exact .held switch params typed declarationType discriminantType releasedFresh
+        checkReleased checkFresh tokenFresh flagFresh distinct outerFresh guardedFresh
+        (steps.withCall call) reuseSwitch reuseTarget reuseParams flagType reference
+        fits consumedArgs consumedTypes slowReorder allocFresh keptPairs storedPositions
+        fastReorder zFresh reuseFresh guardedReuseFresh ownedAllocFresh restKept
+  | holder switch params typed declarationType discriminantType releasedFresh checkReleased
+      checkFresh tokenFresh flagFresh distinct outerFresh guardedFresh bodyValue reads nonempty
+      positions readsFresh innerPreWrite innerPreErasure holderReorder reuseSwitch reuseTarget
+      reuseParams flagType reference fits consumedArgs consumedTypes slowReorder
+      allocFresh keptPairs storedPositions fastReorder zFresh reuseFresh guardedReuseFresh
+      ownedAllocFresh restKept _ ih =>
+      exact .holder switch params typed declarationType discriminantType releasedFresh
+        checkReleased checkFresh tokenFresh flagFresh distinct outerFresh guardedFresh bodyValue
+        reads nonempty positions readsFresh innerPreWrite innerPreErasure holderReorder
+        reuseSwitch reuseTarget reuseParams flagType reference fits consumedArgs
+        consumedTypes slowReorder allocFresh keptPairs storedPositions fastReorder zFresh
+        reuseFresh guardedReuseFresh ownedAllocFresh restKept ih
 
 /-- A `CoveredJoinsReadyWith` body stays ready for every call relation `call` of the primitives: the
 selection of an arm reads the tag of a value and a literal `let` reads the literal step, neither of
@@ -231,13 +301,14 @@ theorem CoveredJoinsReady.withCall
   | resetReuseHeld allowed switch value chain literals steps literalRefinement params typed
       declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh
       distinct reuseSwitch reuseTarget reuseParams flagType reference fits consumedArgs
-      consumedTypes slowReorder allocFresh keptPairs storedPositions fastReorder zFresh entry _
-      ih =>
-      exact .resetReuseHeld allowed switch value chain literals steps literalRefinement
+      consumedTypes slowReorder allocFresh keptPairs storedPositions fastReorder zFresh entry
+      stores storesJoins _ ih =>
+      exact .resetReuseHeld allowed switch value chain literals (steps.withCall call)
+        literalRefinement
         params typed declarationType discriminantType releasedFresh checkReleased checkFresh
         tokenFresh flagFresh distinct reuseSwitch reuseTarget reuseParams flagType reference fits
         consumedArgs consumedTypes slowReorder allocFresh keptPairs storedPositions fastReorder
-        zFresh entry ih
+        zFresh entry stores storesJoins ih
   | increment allowed small transport _ ih => exact .increment allowed small transport ih
   | decrement allowed live transport _ ih => exact .decrement allowed live transport ih
   | decrementKnown allowed fit live transport _ ih =>
@@ -264,29 +335,53 @@ theorem CoveredJoinsReady.withCall
         innerReuseFresh innerOwnedAllocFresh innerRestKept innerReuseValue reuseSwitch reuseTarget
         reuseParams flagType reference fits consumedArgs consumedTypes slowReorder allocFresh
         keptPairs storedPositions fastReorder zFresh entry ih
-  | resetReuseNested allowed switch params typed declarationType discriminantType releasedFresh
+  | scalarCases allowed discriminantType route _ ih =>
+      exact .scalarCases allowed discriminantType route ih
+  | resetArms allowed switch value keepValue keepParams deleteParams joinsDistinct armsReady
+      deleteHeader chain literals steps literalRefinement params typed declarationType
+      discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct
+      reuseSwitch reuseTarget reuseParams flagType reference fits consumedArgs consumedTypes
+      slowReorder allocFresh keptPairs storedPositions fastReorder zFresh entry stores storesJoins
+      _ _ ih deleteIh =>
+      exact .resetArms allowed switch value keepValue keepParams deleteParams joinsDistinct
+        armsReady deleteHeader chain literals (steps.withCall call) literalRefinement params typed
+        declarationType
+        discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct
+        reuseSwitch reuseTarget reuseParams flagType reference fits consumedArgs consumedTypes
+        slowReorder allocFresh keptPairs storedPositions fastReorder zFresh entry stores
+        storesJoins ih deleteIh
+  | resetReuseNestedHeld allowed switch params typed declarationType discriminantType releasedFresh
       checkReleased checkFresh tokenFresh flagFresh distinct reuseSwitch reuseTarget reuseParams
       flagType reference fits consumedArgs consumedTypes slowReorder allocFresh keptPairs
       storedPositions fastReorder zFresh value reads nonempty positions readsFresh holderReorder
       innerSwitch innerParams innerTyped innerDeclarationType innerDiscriminantType
       innerReleasedFresh innerCheckReleased innerCheckFresh innerTokenFresh innerFlagFresh
-      innerDistinct outerFresh innerValue innerReuseSwitch innerReuseTarget innerReuseParams
+      innerDistinct outerFresh innerPre innerReuseSwitch innerReuseTarget innerReuseParams
       innerFlagType innerReference innerFits innerConsumedArgs innerConsumedTypes
       innerSlowReorder innerAllocFresh innerKeptPairs innerStoredPositions innerFastReorder
-      innerZFresh reuseFresh ownedAllocFresh restKept innerReuseValue entry _ ih =>
-      exact .resetReuseNested allowed switch params typed declarationType discriminantType releasedFresh
-        checkReleased checkFresh tokenFresh flagFresh distinct reuseSwitch reuseTarget
+      innerZFresh reuseFresh ownedAllocFresh restKept innerSteps literalRefinement entry _ ih =>
+      exact .resetReuseNestedHeld allowed switch params typed declarationType discriminantType
+        releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct reuseSwitch reuseTarget
         reuseParams flagType reference fits consumedArgs consumedTypes slowReorder allocFresh
         keptPairs storedPositions fastReorder zFresh value reads nonempty positions readsFresh
         holderReorder innerSwitch innerParams innerTyped innerDeclarationType
         innerDiscriminantType innerReleasedFresh innerCheckReleased innerCheckFresh
-        innerTokenFresh innerFlagFresh innerDistinct outerFresh innerValue innerReuseSwitch
-        innerReuseTarget innerReuseParams innerFlagType innerReference innerFits
+        innerTokenFresh innerFlagFresh innerDistinct outerFresh (innerPre.withCall call)
+        innerReuseSwitch innerReuseTarget innerReuseParams innerFlagType innerReference innerFits
         innerConsumedArgs innerConsumedTypes innerSlowReorder innerAllocFresh innerKeptPairs
         innerStoredPositions innerFastReorder innerZFresh reuseFresh ownedAllocFresh restKept
-        innerReuseValue entry ih
-  | scalarCases allowed discriminantType route _ ih =>
-      exact .scalarCases allowed discriminantType route ih
+        (innerSteps.withCall call) literalRefinement entry ih
+  | resetReuseNestedChain allowed switch params typed declarationType discriminantType
+      releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct value reads nonempty
+      positions readsFresh innerPreWrite innerPreErasure holderReorder inner literalRefinement
+      reuseSwitch reuseTarget reuseParams flagType reference fits consumedArgs consumedTypes
+      slowReorder allocFresh keptPairs storedPositions fastReorder zFresh entry _ ih =>
+      exact .resetReuseNestedChain allowed switch params typed declarationType discriminantType
+        releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct value reads nonempty
+        positions readsFresh innerPreWrite innerPreErasure holderReorder (inner.withCall call)
+        literalRefinement reuseSwitch reuseTarget reuseParams flagType reference fits
+        consumedArgs consumedTypes slowReorder allocFresh keptPairs storedPositions fastReorder
+        zFresh entry ih
 
 open CertiLean.EmitC.GeneratedMain in
 open CertiLean.EmitC.RuntimeRefinement in
@@ -298,17 +393,20 @@ for all programs.** Let `P` be a covered module over `primitives` with signature
 (`CoveredModule`) and `top` a callee whose body may declare join points (`JoinedCallee`), whose
 declaration is every declaration of `P` with its name (`unique`), which no primitive call answers
 (`notPrimitive`), whose jumps have the structural environment `structural` at the root anchored at
-its parameters and body, and whose body is `CoveredJoinsReadyWith … resetCalls` with the calls of
-`signatures` at the covered fact of its owned parameters and `extra`, at every frame and headroom
-(`ready`), at every runtime with the object-tag layer `layer` and the header premises of
-`CoveredJoinsReady.countedReturnRecursive`, where, when its reset blocks may have call `let`s
-(`resetCalls = true`), the closed calls of `P` have the image laws at level 3 over themselves
-(`images`) and the frame law (`around`). Then every closed call of `P` of the name of `top` on
-arguments of the parameter types (`typed`), from a state at `Entry` for the owned arguments and a
-frame, in the heap scope, where binding the arguments gives a state of `extra` (`entryExtra`), is a
-`CountedClightCallReturn` of the generated function of `top` from `headroom + cost` to `headroom`,
-at every headroom with `1 + (headroom + cost) < 2 ^ 31`: as `CoveredModule.casesCallReturn`, with
-`CoveredJoinsReady.withCall` and `CoveredJoinsReady.countedClightCallReturn`.
+its parameters that are not void and its body, and whose body is `CoveredJoinsReadyWith …
+resetCalls` with the calls of `signatures` at the covered fact of its owned parameters and `extra`,
+at every frame and headroom (`ready`), at every runtime with the object-tag layer `layer` and the
+header premises of `CoveredJoinsReady.countedReturnRecursive`, where, when its reset blocks may have
+call `let`s (`resetCalls = true`), the closed calls of `P` have the image laws at level 3 over
+themselves (`images`) and the frame law (`around`). Then every closed call of `P` of the name of
+`top` on arguments of the parameter types (`typed`), from a state at `Entry` for the owned arguments
+and a frame, in the heap scope, where binding the arguments gives a state of `extra` (`entryExtra`),
+is a `CountedClightCallReturn` of the generated function of `top` from `headroom + cost` to
+`headroom` from the entries of the arguments at the parameters that are not void
+(`nonvoidEntries`), the arguments of the C function, at every headroom with
+`1 + (headroom + cost) < 2 ^ 31`: as `CoveredModule.casesCallReturn`, with
+`CoveredJoinsReady.withCall` and `CoveredJoinsReady.countedClightCallReturn`. From all the
+arguments it is `CountedClightCallReturn.of_entries`.
 -/
 theorem CoveredModule.joinsCallReturn
     {P : List (Decl .impure)} {ids : DataRuntimeHeaderClight.Identifiers}
@@ -332,7 +430,7 @@ theorem CoveredModule.joinsCallReturn
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (incrementHeader :
       OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
@@ -356,7 +454,9 @@ theorem CoveredModule.joinsCallReturn
     (littleEndian : primitives.byteOrder = .little)
     (structural :
       JumpStructuralEnvironment program runtime ids.release.projection top.directContext
-        top.lowered .stop (some ⟨top.declaration.params.toList, top.code⟩))
+        top.lowered .stop
+        (some ⟨(top.declaration.params.toList.filter fun parameter => !parameter.type.isVoid),
+          top.code⟩))
     {cost : Nat} {extra : CertiLean.Runtime.State → Prop} {resetCalls : Bool}
     (ready :
       ∀ (frame : List CertiLean.Runtime.Value) (headroom : Nat),
@@ -404,8 +504,8 @@ theorem CoveredModule.joinsCallReturn
           extra entryState)
     (headroom : Nat) (bounded : 1 + (headroom + cost) < 2 ^ 31) :
     CountedClightCallReturn program runtime ids.release.projection top.lowered.function
-      (GeneratedValueType · top.declaration.type) (headroom + cost) headroom arguments state
-      finalState result := by
+      (GeneratedValueType · top.declaration.type) (headroom + cost) headroom
+      (nonvoidEntries top.declaration.params.toList arguments) state finalState result := by
   rcases Source.closedCall_cases call with primitive | ⟨d, inP, name_eq, body, value, entryState,
     bodyState, binding, execution, rfl⟩
   · exact absurd primitive (notPrimitive _ _ _ _)
@@ -466,13 +566,15 @@ premises of `CoveredModule.joinsCallReturn` (with its `images` and `around`), wh
 (`ready`): for arguments placed by a heap image (`ImageArguments`) of the parameter types (`typed`),
 where binding the source arguments in the source state of the image gives a state of `extra`
 (`entryExtra`), whose owned arguments share no object with each other or with the object fields of
-the image (`unshared`), cast to the parameter types of the generated function (`casted`), and every
-headroom with `1 + (headroom + cost) < 2 ^ 31`, some world carries the `HeapBoundary` of the source
-state of the image in the placed memory, and every closed call of `P` of the name of `top` on the
-source arguments is matched, at every call continuation, by the call of the generated function: it
-steps to a state that returns a value related to the source result in a world extending the first.
-As `CoveredModule.casesReturning_of_imageArguments`, with `CoveredModule.joinsCallReturn` at
-`ImageArguments.entry`.
+the image (`unshared`), whose entries at the parameters that are not void (`nonvoidEntries`) are
+cast to the parameter types of the generated function (`casted`), and every headroom with
+`1 + (headroom + cost) < 2 ^ 31`, some world carries the `HeapBoundary` of the source state of the
+image in the placed memory, and every closed call of `P` of the name of `top` on the source
+arguments is matched, at every call continuation, by the call of the generated function on those
+entries: it steps to a state that returns a value related to the source result in a world
+extending the first. As `CoveredModule.casesReturning_of_imageArguments`, with
+`CoveredModule.joinsCallReturn` at `ImageArguments.entry` and
+`CountedClightCallReturn.returning_of_presentImageArguments`.
 -/
 theorem CoveredModule.joinsReturning_of_imageArguments
     {P : List (Decl .impure)} {ids : DataRuntimeHeaderClight.Identifiers}
@@ -496,7 +598,7 @@ theorem CoveredModule.joinsReturning_of_imageArguments
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (incrementHeader :
       OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
@@ -520,7 +622,9 @@ theorem CoveredModule.joinsReturning_of_imageArguments
     (littleEndian : primitives.byteOrder = .little)
     (structural :
       JumpStructuralEnvironment program runtime ids.release.projection top.directContext
-        top.lowered .stop (some ⟨top.declaration.params.toList, top.code⟩))
+        top.lowered .stop
+        (some ⟨(top.declaration.params.toList.filter fun parameter => !parameter.type.isVoid),
+          top.code⟩))
     {cost : Nat} {extra : CertiLean.Runtime.State → Prop} {resetCalls : Bool}
     (ready :
       ∀ (frame : List CertiLean.Runtime.Value) (headroom : Nat),
@@ -563,7 +667,8 @@ theorem CoveredModule.joinsReturning_of_imageArguments
           (top.declaration.params.toList.map (·.borrow)) inputs.values))
     (casted :
       ArgumentsCasted program runtime (inputs.image.target initialMemory).1
-        (top.lowered.function.parameters.map Prod.snd) (inputs.targets initialMemory)) :
+        (top.lowered.function.parameters.map Prod.snd)
+        (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))) :
     ∃ allocation,
       HeapBoundary ids.release.projection (LocalBlock HeapImage.noLocals) (fun _ => none)
           (headroom + cost) allocation inputs.image.source
@@ -578,13 +683,14 @@ theorem CoveredModule.joinsReturning_of_imageArguments
               ClightSemantics.Steps (clightModel program runtime)
                   (Clight1FunctionEntry program runtime)
                   (.calling (.internal top.lowered.function)
-                    (inputs.targets initialMemory) continuation
-                    (inputs.image.target initialMemory).1)
+                    (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))
+                    continuation (inputs.image.target initialMemory).1)
                   traces
                   (.returning resultValue continuation.callContinuation finalMemory) ∧
                 allocation.Extends finalAllocation ∧
                 finalAllocation.ValueRelation result resultValue :=
-  CountedClightCallReturn.returning_of_imageArguments inputs initialMemory room
+  CountedClightCallReturn.returning_of_presentImageArguments (·.type.isVoid)
+    top.declaration.params.toList inputs initialMemory room
     (fun call => module.joinsCallReturn (frame := []) top baseContext_eq layer unique notPrimitive
         projection_eq certificate composites_eq includes decrementRefinement exclusive
         objectLayout namesNodup incrementHeader decrementHeader argumentsEnvironment header

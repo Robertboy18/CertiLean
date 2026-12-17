@@ -272,7 +272,7 @@ theorem returnLeafResourcesOf
       ToClight.decayArray (ToClight.localExpr read.sourceBinding) =
         ToClight.localExpr read.sourceBinding :=
     generatedLocal_decay_of_impureType
-      read.generatedLocalBindingCertificate readTypeEmission
+      read.toTargetRead.generatedLocalBindingCertificate readTypeEmission
   have localExprType :
       (ToClight.localExpr read.sourceBinding).typeOf =
         read.sourceBinding.type := by
@@ -472,11 +472,11 @@ theorem unreachableLeafResources
     rw [← environment.checkedProgramInput]
     exact Laws.globalEnvironment program runtime targetMemory
   let target :=
-    UnreachableExecution.resolvedTarget_of_function_entry
+    UnreachableExecution.resolvedTarget
       (temps := targetTemps) certified header globalLaws
       (Laws.functionClassification program runtime)
-      entry.invariant.localEntry.functionAllocation
-      (environment.functionNames.unreachableIdentifierAbsent header)
+      (entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+        (environment.functionNames.unreachableIdentifierAbsent header)))
   have classify :
       (clightModel program runtime).classifyFunction
           (UnreachableExecution.functionExpression header).typeOf =

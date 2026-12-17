@@ -131,8 +131,8 @@ theorem PapLetSetting.setterSetting
 The `lean_box` setting of a partial-application let with an erased fixed argument in the generated
 Clight function `function`: the header certificate `header` of `lean_box` in the header
 `runtimeHeader`, and the absence of its identifier from the parameters and automatic variables of
-`function` (`absent`). `CalleeBodyReadyAt.pap` gives it from the box header of the body profile and
-the emitted-function certificate of the callee.
+`function` (`absent`). `CalleeBodyReadyWith.pap` gives it from the box header of the body profile
+and the emitted-function certificate of the callee.
 -/
 structure PapLetBoxSetting (runtimeHeader : Program.HeaderBoundary) (function : Clight.Function) :
     Type where
@@ -478,8 +478,7 @@ theorem exists_papLetRun
   have objects : CertiLean.Runtime.allObjectValues values :=
     sourceTyped.allObjectValues_of_evalArgs objectsReady evaluated
   let reads :=
-    ScopedCapturedReadBoundary.evalArgsRemainingFVarReads letReady.2
-      lexicalEntry.capturedReads evaluated
+    lexicalEntry.capturedReads.argReads evaluated letReady.2
   have valuesLength : values.length = arguments.size :=
     (EvalArgs.length_eq evaluated).trans Array.length_toList
   have allocationFresh :
@@ -563,10 +562,10 @@ theorem exists_papLetRun
           Clight1.BoxCallExecution.ResolvedTarget (clightModel program runtime) targetLocals temps
             memory LP64ClightContext.context box.header :=
       fun temps memory =>
-        Clight1.BoxCallExecution.resolvedTarget_of_function_entry (temps := temps) certified
+        Clight1.BoxCallExecution.resolvedTarget (temps := temps) certified
           box.header (setting.input ▸ Laws.globalEnvironment program runtime memory)
           (Laws.functionClassification program runtime)
-          located.entry.invariant.localEntry.functionAllocation box.absent
+          (located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent box.absent))
     have variableFacts :
         ∀ (index : Nat) argumentId name (binding : ToClight.LocalBinding) block targetValue,
           arguments.toList[index]? = some (.fvar argumentId) →
@@ -1161,21 +1160,10 @@ theorem afterPapLet
       next root := by
   have notTail : Direct.isTailCall directContext (.let declaration next) = false := by
     cases next <;> simp [Direct.isTailCall, valueShape]
-  obtain ⟨surfacePrefix, childSurface, prefixEmission, childEmission, parentEmission⟩ :=
-    entry.emissionReady.ordinaryLet notTail
-  have prefixShape := Except.ok.inj (prefixEmission.symm.trans run.lowering.prefixEmission)
-  subst prefixShape
-  have notTailProp : ¬Direct.isTailCall directContext (.let declaration next) := by
-    simp only [notTail, Bool.false_eq_true, not_false_eq_true]
-  exact {
-    invariant := entry.invariant.afterPapLet run
-    checkedLowering :=
-      entry.checkedLowering.afterPrefix parentEmission childEmission run.prefixLowering
-    declaredLocals :=
-      DeclaredLocals.rebaseLoweringState
-        (fun {name binding} lookup => by rw [run.setterStateLocals]; exact lookup)
-        (fun {item} member => by rw [run.setterStateVariables]; exact member)
-        (DeclaredLocals.letNext entry.declaredLocals notTailProp) }
+  exact entry.afterLetPrefix notTail run.lowering.prefixEmission run.prefixLowering
+    (fun lookup => by rw [run.setterStateLocals]; exact lookup)
+    (fun member => by rw [run.setterStateVariables]; exact member)
+    (entry.invariant.afterPapLet run)
 
 end AllocationEntryRelation
 
@@ -1226,14 +1214,6 @@ theorem afterPapLet
       next clightTail root := by
   have notTail : Direct.isTailCall directContext (.let declaration next) = false := by
     cases next <;> simp [Direct.isTailCall, valueShape]
-  obtain ⟨surfacePrefix, childSurface, prefixEmission, childEmission, parentEmission⟩ :=
-    located.entry.emissionReady.ordinaryLet notTail
-  have prefixShape := Except.ok.inj (prefixEmission.symm.trans run.lowering.prefixEmission)
-  subst prefixShape
-  rcases located.codeRegion with ⟨⟨regionContinuation, region⟩⟩
-  have childJoinEmission :
-      Direct.emitJoinPoints directContext next = .ok region.joinLowering.surfaceStatements := by
-    simpa only [Direct.emitJoinPoints] using region.joinLowering.emission
   have mapLabelsEmpty :
       ∀ {α : Type} (f : α → Clight.Statement), (∀ x, (f x).declaredLabels = []) →
         ∀ l : List α, Clight.StatementList.declaredLabels (l.map f) = [] := by
@@ -1275,13 +1255,9 @@ theorem afterPapLet
     simp only [Clight.StatementList.declaredLabels]
     rw [setterLabelsEmpty]
     simp [papAllocationClightStatement, Clight.Statement.declaredLabels]
-  rcases
-      region.afterPrefix parentEmission childEmission childJoinEmission run.prefixLowering
-        prefixLabelsEmpty with
-    ⟨childRegion⟩
-  exact {
-    entry := located.entry.afterPapLet run valueShape
-    codeRegion := ⟨⟨regionContinuation, childRegion⟩⟩ }
+  exact
+    located.afterLetPrefix notTail run.lowering.prefixEmission run.prefixLowering
+      prefixLabelsEmpty (located.entry.afterPapLet run valueShape)
 
 end LocatedEntryRelation
 

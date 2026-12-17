@@ -84,32 +84,6 @@ structure JumpLocalEntry
 namespace JumpLocalEntry
 
 /--
-Re-index the generated-local allocation invariant after a lowering step that
-preserves the local-binding list.
--/
-theorem rebaseLoweringState
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {initialLoweringState finalLoweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    (localsEqual :
-      finalLoweringState.locals = initialLoweringState.locals)
-    (entry :
-      JumpLocalEntry model clightContext directContext
-        function initialLoweringState targetLocals) :
-    JumpLocalEntry model clightContext directContext
-      function finalLoweringState targetLocals where
-  loweringIdentifiers := by
-    intro name binding resolves
-    exact entry.loweringIdentifiers (by
-      simpa only [localsEqual] using resolves)
-  localNamesInjective := entry.localNamesInjective
-  localBlocksInjective := entry.localBlocksInjective
-  functionAllocation := entry.functionAllocation
-
-/--
 Re-index the generated-local allocation invariant after lowering extends the
 local stack and independently proves identifier agreement for the final state.
 -/
@@ -131,6 +105,27 @@ theorem rebaseLoweringStateWithAgreement
   localNamesInjective := entry.localNamesInjective
   localBlocksInjective := entry.localBlocksInjective
   functionAllocation := entry.functionAllocation
+
+/--
+Re-index the generated-local allocation invariant after a lowering step that
+preserves the local-binding list: the final state's identifier agreement is the initial one.
+-/
+theorem rebaseLoweringState
+    {model : ClightSemantics.Model}
+    {clightContext : ToClight.Context}
+    {directContext : Direct.Context}
+    {function : Clight.Function}
+    {initialLoweringState finalLoweringState : ToClight.State}
+    {targetLocals : ClightSemantics.LocalEnvironment model}
+    (localsEqual :
+      finalLoweringState.locals = initialLoweringState.locals)
+    (entry :
+      JumpLocalEntry model clightContext directContext
+        function initialLoweringState targetLocals) :
+    JumpLocalEntry model clightContext directContext
+      function finalLoweringState targetLocals :=
+  entry.rebaseLoweringStateWithAgreement fun resolves =>
+    entry.loweringIdentifiers (by simpa only [localsEqual] using resolves)
 
 end JumpLocalEntry
 
@@ -159,25 +154,6 @@ open Lean
 open Lean.Compiler.LCNF
 open CertiLean.CompCert.V318
 open CertiLean.EmitC.RuntimeRefinement
-
-/--
-CompCert-facing scalar facts shared by every generated jump-parameter store.
-
-This emitter-side name is an alias for the reusable Clight semantic
-package. The concrete CompCert 3.18 proof is shared with every other scalar
-assignment boundary.
--/
-abbrev JumpAssignmentMemoryLaws
-    (model : ClightSemantics.Model) :=
-  ClightSemantics.ByValueAssignmentLaws model
-
-/--
-CompCert-facing preservation of writable storage for all generated scalar
-locals after one jump-parameter assignment.
--/
-abbrev JumpStoreAvailabilityLaws
-    (model : ClightSemantics.Model) :=
-  ClightSemantics.ByValueLocalStorePreservation model
 
 /--
 Successful C casts used by generated parameter assignments preserve the
@@ -671,7 +647,7 @@ noncomputable def ofScalarStore
     {destinationName : String}
     {destinationSurfaceType : Surface.CType}
     (memoryLaws :
-      JumpAssignmentMemoryLaws model)
+      ClightSemantics.ByValueAssignmentLaws model)
     (castCompatibility :
       JumpValueCastCompatibility refinement)
     (generatedLocal :
@@ -940,7 +916,7 @@ noncomputable def toParameterAssignment
         targetLocals memory memory' parameter sourceValue targetValue
         sourceType)
     (memoryLaws :
-      JumpAssignmentMemoryLaws model)
+      ClightSemantics.ByValueAssignmentLaws model)
     (castCompatibility :
       JumpValueCastCompatibility refinement)
     (sourceRelated :

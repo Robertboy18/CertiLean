@@ -139,7 +139,7 @@ theorem sourceIdentifier_unsignedToNat {runtimeHeader : Program.HeaderBoundary}
     (header :
       Clight1.LiteralRuntimeHeader.BoundaryCertificate LP64ClightContext.context runtimeHeader) :
     LP64ClightContext.sourceIdentifier "lean_unsigned_to_nat" = header.literalIds.unsignedToNat := by
-  have resolved := header.unsignedToNatIdentifier_eq
+  have resolved := header.inline.literalIdentifiers.unsignedToNatIdentifier_eq
   change
     some (LP64ClightContext.sourceIdentifier LiteralInlineClight.unsignedToNatName) =
       some header.literalIds.unsignedToNat at resolved
@@ -147,7 +147,7 @@ theorem sourceIdentifier_unsignedToNat {runtimeHeader : Program.HeaderBoundary}
 
 /-- The program of every input defines `lean_unsigned_to_nat` (at its LP64 identifier) as the
 function `lp64UnsignedToNatFunction`: the header's `lean_unsigned_to_nat`
-(`Clight1.LiteralRuntimeHeader.BoundaryCertificate.unsignedToNatMember`, from the header of either
+(`Clight1.LiteralRuntimeHeader.InlineBoundaryCertificate.unsignedToNatMember`, from the header of either
 stage, `Closing.Input.headerCertificates`), which the assembled program keeps
 (`Program.Certificate.headerDefinition_mem`). The lowered file does not define it. -/
 theorem _root_.CertiLean.EndToEnd.Closing.Input.unsignedToNat_mem (input : Closing.Input) :
@@ -156,7 +156,7 @@ theorem _root_.CertiLean.EndToEnd.Closing.Input.unsignedToNat_mem (input : Closi
       input.program.input.definitions := by
   obtain ⟨header⟩ := input.headerCertificates.2
   rw [lp64UnsignedToNatFunction_eq header, sourceIdentifier_unsignedToNat header]
-  exact input.programCertificate.headerDefinition_mem header.unsignedToNatMember
+  exact input.programCertificate.headerDefinition_mem header.inline.unsignedToNatMember
 
 /-- **`lean_unsigned_to_nat` computes `lean_box(value)` in every program of the call route.** For
 every input, at every runtime interface and for every `UInt32` value `value`, the call of the

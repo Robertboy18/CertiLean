@@ -97,15 +97,16 @@ example : CertiLean.CompCert.V318.Concrete.floatToIntInRange (-(2 ^ 31)) (2 ^ 31
 open CertiLean.CompCert.V318.Concrete in
 /-- The premises of the NaN branch of `computes_cast` hold at the NaN of bits `0x7FF8…`: `a != a`
 holds and `0. <= a` fails. -/
-example : Binary64.notEqual 0x7FF8000000000000 0x7FF8000000000000 = true ∧
-    Binary64.lessEqual 0 0x7FF8000000000000 = false := by
+example : FloatFormat.notEqual (0x7FF8000000000000 : Binary64.Word) 0x7FF8000000000000 = true ∧
+    FloatFormat.lessEqual (0 : Binary64.Word) 0x7FF8000000000000 = false := by
   decide
 
 open CertiLean.CompCert.V318.Concrete in
 /-- The premises of the lower branch of the signed rows hold at `-300.`: `a != a` fails and
 `-129. < a` fails. -/
-example : Binary64.notEqual 0xC072C00000000000 0xC072C00000000000 = false ∧
-    Binary64.less (Binary64.neg 0x4060200000000000) 0xC072C00000000000 = false := by
+example : FloatFormat.notEqual (0xC072C00000000000 : Binary64.Word) 0xC072C00000000000 = false ∧
+    FloatFormat.less (FloatFormat.neg (0x4060200000000000 : Binary64.Word)) 0xC072C00000000000 =
+      false := by
   decide
 
 /--
@@ -222,8 +223,8 @@ info: 'CertiLean.Tactic.Header.Float32.computes_toInt8' depends on axioms: [prop
 open CertiLean.CompCert.V318.Concrete in
 /-- The premises of the NaN branch of `computes_cast_single` hold at the `float` NaN of bits
 `0x7FC00000`: `a != a` holds in `binary32`, and `0. <= a` fails on its `double`. -/
-example : Binary32.notEqual 0x7FC00000 0x7FC00000 = true ∧
-    Binary64.lessEqual 0 (Binary64.ofSingle 0x7FC00000) = false := by
+example : FloatFormat.notEqual (0x7FC00000 : Word32.Word) 0x7FC00000 = true ∧
+    FloatFormat.lessEqual 0 (Binary64.ofSingle 0x7FC00000) = false := by
   decide
 
 open CertiLean CertiLean.CompCert.V318 in

@@ -23,7 +23,10 @@ read, from a caller world whose cell is cold or warm (`OnceStatics.ColdOrWarm ca
 initializer of the closed term refines the value (`OnceInitRefines`), and the claim
 `f.certified.refines_initial` from the initial memory of the program (`OnceInitialRefines`), where
 the kernel checks that the lowered file defines the slot as a global of the width of the chunk of
-the read, 1, 2, 4 or 8 bytes (`OnceStatics.cellsDefinedCheck`).
+the read, 1, 2, 4 or 8 bytes (`OnceStatics.cellsDefinedCheck`). The call route takes the
+initializers of the closed terms of `int8Max`, `int16Max` and `int32Max`, so certify also states
+`f.certified.refines_initial_closed` of these three, the claim from the initial memory with no
+premise (`Once.addInitialClosedClaim`).
 -/
 
 namespace CertiLean.Tactic.OnceScalarTests

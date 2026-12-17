@@ -130,9 +130,9 @@ def allocationTarget_of_function_entry
         (function.parameters ++ function.variables).map Prod.fst) :
     PartialApplicationAllocationExecution.ResolvedTarget
       (clightModel program runtime) locals temps memory clightContext header :=
-  PartialApplicationAllocationExecution.resolvedTarget_of_function_entry certified
+  PartialApplicationAllocationExecution.resolvedTarget certified
     header (input ▸ Laws.globalEnvironment program runtime memory)
-    (Laws.functionClassification program runtime) allocation identifierAbsent
+    (Laws.functionClassification program runtime) (allocation.elim (·.localAbsent identifierAbsent))
 
 /--
 In the concrete Clight model of `program`, whose input is the assembled program
@@ -162,9 +162,9 @@ def setterTarget_of_function_entry
         (function.parameters ++ function.variables).map Prod.fst) :
     PartialApplicationSetterExecution.ResolvedTarget
       (clightModel program runtime) locals temps memory clightContext header :=
-  PartialApplicationSetterExecution.resolvedTarget_of_function_entry certified
+  PartialApplicationSetterExecution.resolvedTarget certified
     header (input ▸ Laws.globalEnvironment program runtime memory)
-    (Laws.functionClassification program runtime) allocation identifierAbsent
+    (Laws.functionClassification program runtime) (allocation.elim (·.localAbsent identifierAbsent))
 
 /--
 In the concrete Clight model of `program`, whose input is the assembled program
@@ -196,8 +196,8 @@ def applicationTarget_of_function_entry
         (function.parameters ++ function.variables).map Prod.fst) :
     ClosureApplicationExecution.FixedResolvedTarget
       (clightModel program runtime) locals temps memory clightContext arity header :=
-  ClosureApplicationExecution.fixedResolvedTarget_of_function_entry certified arity
+  ClosureApplicationExecution.fixedResolvedTarget certified arity
     header (input ▸ Laws.globalEnvironment program runtime memory)
-    (Laws.functionClassification program runtime) allocation identifierAbsent
+    (Laws.functionClassification program runtime) (allocation.elim (·.localAbsent identifierAbsent))
 
 end CertiLean.CompCert.V318.Concrete.Closure

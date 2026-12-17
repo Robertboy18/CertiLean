@@ -146,7 +146,7 @@ theorem exists_scalarGetExecution
     Laws.GeneratedMain.Clight1Execution.Entry.binary_nonempty program runtime
       (Clight1Header.scalarGetFunction identifiers (ScalarSetHeaderClight.clightValueType type))
       identifiers.projection.objectParameter identifiers.projection.offsetParameter
-      (ProjectionHeaderClight.objectPointerType identifiers.projection)
+      identifiers.projection.objectPointerType
       ProjectionHeaderClight.uint32Type
       (.pointer block Offset.zero) (constructorNaturalValue offset) memory
       rfl rfl
@@ -161,7 +161,7 @@ theorem exists_scalarGetExecution
   let offsetRead :=
     Laws.GeneratedMain.Clight1Execution.Parameters.selected entry
       (.tail _ _ _ (.head _ _))
-      (Laws.GeneratedMain.Clight1Execution.Parameters.uint32Readback program runtime
+      (Runtime.Clight1Literal.uint32Readback program runtime
         (UInt32.ofNat offset))
   have dataAbsent : locals identifiers.projection.objectPointerData = none := by
     apply entry.localAbsent
@@ -247,7 +247,7 @@ theorem exists_usizeGetExecution
     Laws.GeneratedMain.Clight1Execution.Entry.binary_nonempty program runtime
       (Clight1Header.usizeGetFunction identifiers)
       identifiers.projection.objectParameter identifiers.projection.indexParameter
-      (ProjectionHeaderClight.objectPointerType identifiers.projection)
+      identifiers.projection.objectPointerType
       ProjectionHeaderClight.uint32Type
       (.pointer block Offset.zero) (constructorNaturalValue index) memory
       rfl rfl
@@ -262,7 +262,7 @@ theorem exists_usizeGetExecution
   let indexRead :=
     Laws.GeneratedMain.Clight1Execution.Parameters.selected entry
       (.tail _ _ _ (.head _ _))
-      (Laws.GeneratedMain.Clight1Execution.Parameters.uint32Readback program runtime
+      (Runtime.Clight1Literal.uint32Readback program runtime
         (UInt32.ofNat index))
   have dataAbsent : locals identifiers.projection.objectPointerData = none := by
     apply entry.localAbsent

@@ -57,7 +57,7 @@ example :
       subst member
       exact .inl (CertiLean.CompCert.V318.Concrete.Runtime.Header.HeaderLink.of_headerFunctions
         CertiLean.EmitC.LP64ClightContext.sourceIdentifier_injective rfl))
-    addByte.certified.body_ready
+    addByte.certified.body_ready fun _ => rfl
 
 /-- `a` when `x < y`, else `b`, for borrowed `a` and `b`: a call of `lean_uint16_dec_lt` and an
 increment in each arm. -/

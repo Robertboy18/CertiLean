@@ -22,9 +22,10 @@ world at the heap values of the addresses of the statics (`pickS_nil_initial`). 
 gives the run of the generated Clight function from that world under its counts
 (`pickS_static_initial`, `HeaderContractWarmShapedCallRefines.staticInitialRuns`), and with the
 source run the call with the word of `[]` returns a value related to the address of the object of
-`pickS._closed_0` (`pickS_nil_returns`). `CountsReady` asks for writable count words, which the
-constant objects do not have, so at this table that premise does not hold and the Clight run is
-conditional; the source run and the world are not. The table
+`pickS._closed_0` (`pickS_nil_returns`). `CountsReady` asks for writable count words only of
+counted objects, and the constant objects of every such world are uncounted, so the premise holds
+at that world (`GroundValueInitialWorld.countsReady`) and the call returns with no premise
+(`pickS_nil_returns_initial`). The table
 comes from the type of the generated claim (`#statics_of`), and the body and parameters are
 kernel-checked against the generated declaration.
 -/
@@ -235,8 +236,8 @@ theorem pickS_shaped (heap : CertiLean.Runtime.Heap) :
   exact .constructorTagged [] 0 (by decide)
 
 /-- The warm claim of `pickS` from the world of the initial memory with the objects of its
-statics, under the counts (`HeaderContractWarmShapedCallRefines.staticInitialRuns`, with the
-kernel's checks of the table). -/
+statics (`HeaderContractWarmShapedCallRefines.staticInitialRuns`, with the kernel's checks of the
+table). -/
 theorem pickS_static_initial :
     HeaderWarmShapedStaticInitialRuns
       (fun entry entryHeap => MpzTied (MpzGhost.withWord entry entryHeap) entry)
@@ -247,21 +248,18 @@ theorem pickS_static_initial :
     (fun allocation state memory => MpzGhost.withWord_mpzTied allocation state memory)
     (names := namesS) (by kernel_rfl) (by kernel_rfl) (by kernel_rfl) (by kernel_rfl) pickS_warm
 
-/-- **`pickS []` from the initial memory, under the counts.** The program of `pickS` has an
-initial memory `memory` with a world of the objects of its statics, and when the source state of
-that world is `CountsReady` there, the call of the Clight function of `pickS` with the word of
-`[]` returns, to every caller, a value related to the address of the object of `pickS._closed_0`:
-`pickS_static_initial` applied to the source run `pickS_nil_run`, whose stored value is
-persistent there (`GroundValueInitialWorld.persistent_values`). -/
+/-- **`pickS []` from the initial memory.** The program of `pickS` has an initial memory `memory`
+with a world of the objects of its statics, and the call of the Clight function of `pickS` with the
+word of `[]` returns, to every caller, a value related to the address of the object of
+`pickS._closed_0`: `pickS_static_initial` applied to the source run `pickS_nil_run`, whose stored
+value is persistent there (`GroundValueInitialWorld.persistent_values`). -/
 theorem pickS_nil_returns :
     ∃ memory, Global.initialMemory pickS.certified.input.program.input = some memory ∧
       ∃ address allocation objects,
         GroundValueInitialWorld pickS.certified.input.program
           pickS.certified.input.recording.internalized.declarations.toList staticsS [] memory
           address allocation objects ∧
-        (CountsReady 0 allocation (GroundStatics.initialSourceOf allocation.sourceNext objects)
-            memory →
-          ∀ (caller : Clight.Function)
+        (∀ (caller : Clight.Function)
             (callerLocals : ClightSemantics.LocalEnvironment
               (clightModel pickS.certified.input.program
                 (headerContractRuntime pickS.certified.input.program allocation
@@ -294,7 +292,7 @@ theorem pickS_nil_returns :
                 (.heap (address `CertiLeanTest.Runtime.WarmShapedStatic.pickS._closed_0))
                 resultValue) := by
   obtain ⟨memory, initialized, address, allocation, objects, world, runs⟩ := pickS_static_initial
-  refine ⟨memory, initialized, address, allocation, objects, world, fun counts => ?_⟩
+  refine ⟨memory, initialized, address, allocation, objects, world, ?_⟩
   intro caller callerLocals callerTemps continuation temporary
   have member : staticsS[0]'(by decide) ∈ staticsS := List.getElem_mem _
   obtain ⟨entryState, bodyState, bound, execution⟩ :=
@@ -304,7 +302,7 @@ theorem pickS_nil_returns :
   have related := Source.Claim.argumentsRelation_immediates allocation [.tagged 0]
     (by simp [Source.Claim.Immediate.Fits]; decide)
   obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, -, -, -, -, valueRelated, -⟩ :=
-    runs counts [.tagged 0] entryState bodyState _ pickS_typed (pickS_shaped _) bound execution
+    runs [.tagged 0] entryState bodyState _ pickS_typed (pickS_shaped _) bound execution
       [.long (taggedWord 0)] caller callerLocals callerTemps continuation temporary related
       (argumentsCasted_of_calleeParametersReady ready pickS_typed related)
   exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, valueRelated⟩

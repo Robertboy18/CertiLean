@@ -343,7 +343,7 @@ theorem literalUnsignedToNat_internalSteps
     (.inl rfl) (IdentifierFacts.usizeToNatIdentifier_ne_parameter header) rfl initialMemory
 
 /-- The LP64 identifier of the C name `lean_usize_to_nat` is the identifier of the header's
-`lean_usize_to_nat` (`Clight1.LiteralRuntimeHeader.BoundaryCertificate.usizeToNatIdentifier_eq`):
+`lean_usize_to_nat` (`header.inline.literalIdentifiers.usizeToNatIdentifier_eq`):
 the premise `callee` of `uintToNat_internalSteps` at the naming
 `LP64ClightContext.sourceIdentifier` that certify supplies. -/
 theorem sourceIdentifier_usizeToNat {runtimeHeader : Program.HeaderBoundary}
@@ -351,7 +351,7 @@ theorem sourceIdentifier_usizeToNat {runtimeHeader : Program.HeaderBoundary}
       Clight1.LiteralRuntimeHeader.BoundaryCertificate
         LP64ClightContext.context runtimeHeader) :
     LP64ClightContext.sourceIdentifier "lean_usize_to_nat" = header.literalIds.usizeToNat := by
-  have resolved := header.usizeToNatIdentifier_eq
+  have resolved := header.inline.literalIdentifiers.usizeToNatIdentifier_eq
   change
     some (LP64ClightContext.sourceIdentifier LiteralInlineClight.usizeToNatName) =
       some header.literalIds.usizeToNat at resolved
@@ -439,26 +439,17 @@ def _root_.CertiLean.EmitC.Clight1.LiteralExecution.USizeSmallExecution.withBig
     Clight1.LiteralExecution.USizeSmallExecution LP64ClightContext.context
       (clightModel program runtime) (Clight1FunctionEntry program runtime) initialization
       { ids with bigUSizeToNat := big }
-      argumentValue boxResultValue returnedValue initialMemory boxMemory finalMemory where
-  locals := execution.locals
-  temps := execution.temps
-  entryMemory := execution.entryMemory
-  conditionValue := execution.conditionValue
-  entry := by
-    obtain ⟨allocatedMemory, namesNodup, allocation, parameters, temporaries⟩ := execution.entry
-    exact ⟨allocatedMemory, namesNodup, allocation, parameters, temporaries⟩
-  condition := {
-    limitValue := execution.condition.limitValue
-    parameter := execution.condition.parameter
-    shift := execution.condition.shift
-    compare := execution.condition.compare
-    boolValue := execution.condition.boolValue }
-  boxTarget := execution.boxTarget
-  boxFunction_eq := execution.boxFunction_eq
-  argumentCast := execution.argumentCast
-  boxBody := execution.boxBody
-  returnCast := execution.returnCast
-  freeLocals := execution.freeLocals
+      argumentValue boxResultValue returnedValue initialMemory boxMemory finalMemory :=
+  { execution with
+    entry := by
+      obtain ⟨allocatedMemory, namesNodup, allocation, parameters, temporaries⟩ := execution.entry
+      exact ⟨allocatedMemory, namesNodup, allocation, parameters, temporaries⟩
+    condition := {
+      limitValue := execution.condition.limitValue
+      parameter := execution.condition.parameter
+      shift := execution.condition.shift
+      compare := execution.condition.compare
+      boolValue := execution.condition.boolValue } }
 
 /-- **An internal return from every memory computes.** When the call of `function` on `arguments`
 returns `value` internally (`ReturnsInternally`) from every memory and `value` is not the undefined

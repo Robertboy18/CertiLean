@@ -10,6 +10,8 @@ import CertiLean.EndToEnd.MkPair32.Setters
 import CertiLean.EndToEnd.ObjectArgument
 import CertiLean.EndToEnd.Dispatcher
 import CertiLean.EndToEnd.ParameterEntry
+import CertiLean.Runtime.Concrete.CtorRead
+import CertiLean.Simulation.Concrete.Reads.Entry
 
 /-!
 # End to end: a constructor with a scalar field
@@ -114,25 +116,14 @@ def resultName : String := "v___x_4_"
 export CertiLean.EmitC.ScalarClight (uint32Type)
 
 /-- The checked lowering binding of the parameter `x`. -/
-def xBinding : ToClight.LocalBinding where
-  sourceName := "v_x_1_"
-  identifier := LP64ClightContext.sourceIdentifier "v_x_1_"
-  type := objectType
-  kind := .variable
+certilean_certificate parameterBinding (name := xBinding) (sourceName := "v_x_1_")
+    (type := objectType)
 
 /-- The checked lowering binding of the parameter `y`. -/
-def yBinding : ToClight.LocalBinding where
-  sourceName := yName
-  identifier := LP64ClightContext.sourceIdentifier yName
-  type := objectType
-  kind := .variable
+certilean_certificate parameterBinding (name := yBinding) (sourceName := yName) (type := objectType)
 
 /-- The checked lowering binding of the parameter `z`. -/
-def zBinding : ToClight.LocalBinding where
-  sourceName := zName
-  identifier := LP64ClightContext.sourceIdentifier zName
-  type := uint32Type
-  kind := .variable
+certilean_certificate parameterBinding (name := zBinding) (sourceName := zName) (type := uint32Type)
 
 /-! ## The emitted placement -/
 
@@ -159,17 +150,13 @@ certilean_certificate placement (model := clightModel checked)
 
 /-! ## Facts about the lowered function -/
 
-theorem lowered_parameters :
-    lowered.function.parameters =
-      [(LP64ClightContext.sourceIdentifier "v_x_1_", objectType),
-        (LP64ClightContext.sourceIdentifier yName, objectType),
-        (LP64ClightContext.sourceIdentifier zName, uint32Type)] := by
-  kernel_rfl
+certilean_certificate lowered_parameters
+    (parameters := [(LP64ClightContext.sourceIdentifier "v_x_1_", objectType),
+      (LP64ClightContext.sourceIdentifier yName, objectType),
+      (LP64ClightContext.sourceIdentifier zName, uint32Type)])
 
-theorem lowered_variables :
-    lowered.function.variables =
-      [(LP64ClightContext.sourceIdentifier resultName, objectType)] := by
-  kernel_rfl
+certilean_certificate lowered_variables
+    (variables := [(LP64ClightContext.sourceIdentifier resultName, objectType)])
 
 theorem directContext_localX :
     directContext.local (uniqFVarId 1) = .ok (.local "v_x_1_" (.pointer .leanObject)) := by
@@ -406,7 +393,7 @@ theorem objectType_casted {runtime : Concrete.Runtime.Interface}
   rfl
 
 /-- The source parameters are read from their generated locals at entry. -/
-def parameterReads
+noncomputable def parameterReads
     {runtime : Concrete.Runtime.Interface}
     {a b : Nat} (z : UInt32)
     (aFits : a < CertiLean.Runtime.smallNatBound RuntimeLimits.lean64)
@@ -438,62 +425,23 @@ def parameterReads
       cases fvarId_eq_of_name_eq sameX
       rw [entryState_read_x] at sourceRead
       cases sourceRead
-      exact {
-        sourceName := "v_x_1_"
-        sourceSurfaceType := .pointer .leanObject
-        sourceBinding := xBinding
-        readBlock := xBlock
-        targetValue := .long (taggedWord a)
-        argumentEmission := directContext_localX
-        sourceBindingLookup := xLookup
-        sourceTypeTranslation := objectTranslation
-        sourceKind := rfl
-        sourceLocalLookup := xLocal
-        valueRelated := {
-          representation := .tagged a aFits
-          allocated := trivial }
-        targetObjectCasted := fun _ => objectType_casted _
-        evaluation := .lvalue (.local xLocal) xStored }
+      exact AllocationCapturedLocalRead.ofOrigin xOrigin xLocal
+        { representation := .tagged a aFits, allocated := trivial }
+        (fun _ => objectType_casted _) (.lvalue (.local xLocal) xStored)
     else if sameY : fvarId.name = (uniqFVarId 2).name then by
       cases fvarId_eq_of_name_eq sameY
       rw [entryState_read_y] at sourceRead
       cases sourceRead
-      exact {
-        sourceName := yName
-        sourceSurfaceType := .pointer .leanObject
-        sourceBinding := yBinding
-        readBlock := yBlock
-        targetValue := .long (taggedWord b)
-        argumentEmission := directContext_localY
-        sourceBindingLookup := yLookup
-        sourceTypeTranslation := objectTranslation
-        sourceKind := rfl
-        sourceLocalLookup := yLocal
-        valueRelated := {
-          representation := .tagged b bFits
-          allocated := trivial }
-        targetObjectCasted := fun _ => objectType_casted _
-        evaluation := .lvalue (.local yLocal) yStored }
+      exact AllocationCapturedLocalRead.ofOrigin yOrigin yLocal
+        { representation := .tagged b bFits, allocated := trivial }
+        (fun _ => objectType_casted _) (.lvalue (.local yLocal) yStored)
     else if sameZ : fvarId.name = (uniqFVarId 3).name then by
       cases fvarId_eq_of_name_eq sameZ
       rw [entryState_read_z] at sourceRead
       cases sourceRead
-      exact {
-        sourceName := zName
-        sourceSurfaceType := .uint32
-        sourceBinding := zBinding
-        readBlock := zBlock
-        targetValue := .int z
-        argumentEmission := directContext_localZ
-        sourceBindingLookup := zLookup
-        sourceTypeTranslation := uint32Translation
-        sourceKind := rfl
-        sourceLocalLookup := zLocal
-        valueRelated := {
-          representation := .uint32 z
-          allocated := trivial }
-        targetObjectCasted := fun surface => by cases surface
-        evaluation := .lvalue (.local zLocal) zStored }
+      exact AllocationCapturedLocalRead.ofOrigin zOrigin zLocal
+        { representation := .uint32 z, allocated := trivial }
+        (fun surface => by cases surface) (.lvalue (.local zLocal) zStored)
     else
       absurd sourceRead (by
         rw [entryState_read_none sameX sameY sameZ]
@@ -665,31 +613,7 @@ theorem locatedRoot
     (PartialApplicationLocalReadiness.Environment.empty
       ⟨partialApplicationLocalsReady⟩)
 
-/--
-The emitted function of `mkPair32`, with the emission and placement data from
-which its separation from runtime helper names is derived.
--/
-def functionNames
-    (runtime : Concrete.Runtime.Interface)
-    (continuation :
-      ClightSemantics.Continuation (clightModel checked runtime)) :
-    OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-      (model := clightModel checked runtime)
-      (clightContext := LP64ClightContext.context)
-      directContext lowered.function where
-  code := code
-  lowered := lowered
-  continuation := continuation
-  placement := placement runtime continuation
-  function_eq := rfl
-  baseContext := resolved.context MkPair32.runtime
-  declaration := internalDeclaration
-  info := information
-  sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-  requireFunction := requireFunction_eq
-  active := by decide
-  value_eq := value_eq
-  emission := definition_eq
+certilean_certificate functionNames
 
 /-! ## The closed theorem -/
 
@@ -919,10 +843,10 @@ theorem returns
       Memory.dereference ProjectionHeaderClight.signedIntType finalMemory
         block Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
         (.int 0) ∧
-      Memory.dereference (ProjectionHeaderClight.objectPointerType projectionIds)
+      Memory.dereference projectionIds.objectPointerType
         finalMemory block (Layout.constructorObjectFieldOffset 0) .full
         (.long (taggedWord a)) ∧
-      Memory.dereference (ProjectionHeaderClight.objectPointerType projectionIds)
+      Memory.dereference projectionIds.objectPointerType
         finalMemory block (Layout.constructorObjectFieldOffset 1) .full
         (.long (taggedWord b)) ∧
       ∀ (index : Nat) (byte : UInt8),
@@ -971,34 +895,15 @@ theorem returns
   | returning value finalContinuation finalMemory =>
       obtain ⟨rfl, finalAllocation, _, stateRelated, valueRelated, scalars⟩ := related
       obtain ⟨_, rfl⟩ := EmbeddedValueRelation.heap_iff.mp valueRelated
-      have constructor :=
-        stateRelated.constructors 0 _ [.tagged a, .tagged b] [] _
-          (finalState_heap a b z) rfl
-      obtain ⟨xValue, xRelated, xRead⟩ :=
-        constructor.layout.objectFieldRead 0 (.tagged a) rfl
-      obtain ⟨yValue, yRelated, yRead⟩ :=
-        constructor.layout.objectFieldRead 1 (.tagged b) rfl
-      cases xRelated
-      cases yRelated
+      obtain ⟨valid, rcRead, headerRead, tagRead, fieldRead⟩ :=
+        stateRelated.constructors.singleThreadedReads (finalState_heap a b z) rfl rfl
       have scalarArea :=
         scalars 0 _ [.tagged a, .tagged b] [] (zBytes z) (finalState_heap a b z)
           rfl
-      obtain ⟨rc, rcRead, encodes⟩ := constructor.headerRead.rcRead
-      have singleThreaded :
-          CertiLean.Runtime.RefCount.Encodes (.singleThreaded 1) rc :=
-        encodes
-      have rc_eq : rc = 1 :=
-        Int32.toInt_inj.mp (by simpa using singleThreaded.2)
-      subst rc_eq
-      have one_eq : (1 : Int32).toUInt32 = 1 := by decide
-      rw [one_eq] at rcRead
       exact
-        ⟨traces, finalMemory, _, steps,
-          constructor.layout.validBlock, rcRead,
-          (by
-            rw [← pair_header]
-            exact constructor.headerRead.headerWordRead),
-          constructor.layout.tagRead, xRead, yRead, scalarArea.scalarRead⟩
+        ⟨traces, finalMemory, _, steps, valid, rcRead,
+          (by rw [← pair_header]; exact headerRead), tagRead, fieldRead 0 _ rfl,
+          fieldRead 1 _ rfl, scalarArea.scalarRead⟩
   | _ => cases related
 
 /--
@@ -1030,10 +935,10 @@ theorem returns_dispatcher
       Memory.dereference ProjectionHeaderClight.signedIntType finalMemory
         block Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
         (.int 0) ∧
-      Memory.dereference (ProjectionHeaderClight.objectPointerType dispatcherIds)
+      Memory.dereference dispatcherIds.objectPointerType
         finalMemory block (Layout.constructorObjectFieldOffset 0) .full
         (.long (taggedWord a)) ∧
-      Memory.dereference (ProjectionHeaderClight.objectPointerType dispatcherIds)
+      Memory.dereference dispatcherIds.objectPointerType
         finalMemory block (Layout.constructorObjectFieldOffset 1) .full
         (.long (taggedWord b)) ∧
       ∀ (index : Nat) (byte : UInt8),

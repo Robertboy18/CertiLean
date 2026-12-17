@@ -7,12 +7,12 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.CallChain.Leaf
 import CertiLean.EndToEnd.FieldOf.Field
 import CertiLean.EndToEnd.WrapOf.Callee
-import CertiLean.EndToEnd.ToneOf.Callee
+import CertiLeanTest.EndToEnd.ToneOf.Callee
 import CertiLean.EndToEnd.EmptyByte
 import CertiLean.EndToEnd.KeepOpt
 import CertiLean.EndToEnd.MkPair32
 import CertiLean.EndToEnd.FirstExport.Execution
-import CertiLean.EndToEnd.JoinLit.Execution
+import CertiLeanTest.EndToEnd.JoinLit.Execution
 import CertiLean.EndToEnd.FlipLoop.Execution
 import CertiLean.EndToEnd.ShiftLoop.Execution
 import CertiLean.EndToEnd.ParameterEntry

@@ -628,9 +628,9 @@ def certify (hooks : Hooks) (context : Context) : TermElabM (Array (Name × Nat)
 which the shaped validator certifies at the shape context that claims for that parameter the
 constructor shape with the layouts of the constructors `constructors` of the inductive type
 `typeName`, or, with `recursive`, the tree shape with those layouts for it and for the locals of
-its object fields at the positions `recursive` (`treeLocals`), and no shape for another local;
-with `tail`, the shaped validator with self tail calls (`BodyModule.validateShapedWith true`) at
-that shape context. -/
+its object fields at the positions `recursive` (`treeLocals`), the constructor shape for each
+parameter of `others`, and no shape for another local; with `tail`, the shaped validator with self
+tail calls (`BodyModule.validateShapedWith true`) at that shape context. -/
 structure ShapedMember where
   /-- The declaration of the member. -/
   declaration : Decl .impure
@@ -649,6 +649,11 @@ structure ShapedMember where
   `tails = true`, and the member is a `SelfTailCallee` of
   `Closing.Input.shapedModuleCallRefines_of_tails_linked`. -/
   tail : Bool := false
+  /-- The other parameters of object type that the shape context claims, each with the inductive
+  type of its constructors and all the constructors of that type, whose layouts it claims for
+  that parameter (the constructor shape): the parameters of the object `cases` in the arms of the
+  object `cases` on `parameter`, or those that the member's calls pass to other shaped members. -/
+  others : List (FVarId × Name × List CtorInfo) := []
 
 /-- The shaped members of the module route (`ShapedMember`) and the search of the witnesses of
 their bodies (a `ShapedWitness` and its short form) under a search context. -/
@@ -756,6 +761,20 @@ partial def treeAtLocals (entries : List (Nat × List Nat)) (roots : List (FVarI
       treeAtLocals entries known alternative.getCode
   | _ => []
 
+/-- The locals of the object fields of the parameter of the member `member` with the tree shape
+(`ShapedMember.recursive`) at its recursive positions, and of those locals again (`treeLocals`),
+which have the tree shape too; `[]` for the constructor shape. -/
+def ShapedMember.treeFields (member : ShapedMember) : List FVarId :=
+  match member.recursive, member.declaration.value with
+  | some recursive, .code code => treeLocals recursive [member.parameter] code
+  | _, _ => []
+
+/-- The locals that the shape context of the member `member` claims (`addSignature`): its
+parameter, its tree fields (`ShapedMember.treeFields`) and its other claimed parameters
+(`ShapedMember.others`). -/
+def ShapedMember.claimedLocals (member : ShapedMember) : List FVarId :=
+  member.parameter :: member.treeFields ++ member.others.map (·.1)
+
 /-- The signature `f.certified.signature` of the module of `f` with the shaped members `members`:
 the shape context `f.certified.callee.g.shapes` of each shaped member `g` (`ShapedMember`), added
 here, for the name of `g`, no shape for another name, and no result shape. -/
@@ -769,9 +788,7 @@ def addSignature (hooks : Hooks) (f : Name) (members : List ShapedMember) : Term
     let shapeE ← member.shapeE
     -- With the tree shape, the locals of the object fields of the parameter at its recursive
     -- positions, and of those locals again, have it too (`treeLocals`).
-    let fields : List FVarId := match member.recursive, member.declaration.value with
-      | some recursive, .code code => treeLocals recursive [member.parameter] code
-      | _, _ => []
+    let fields := member.treeFields
     let claim : String := match member.recursive with
       | some recursive => s!"the parameter `{member.parameter.name}` of the object `cases` of \
           its body and the locals {fields.map (·.name)} of its object projections at the \
@@ -782,10 +799,15 @@ def addSignature (hooks : Hooks) (f : Name) (members : List ShapedMember) : Term
           has the constructor shape with the layouts of the constructors \
           {member.constructors.map (·.name)} of `{member.typeName}` \
           (`ObjectShape.constructor`)"
+    let others ← member.others.mapM fun (localId, _, constructors) => do
+      return (localId, mkApp (mkConst ``ObjectShape.constructor) (← layoutsE constructors))
+    let otherClaim : String := String.join (member.others.map fun (localId, typeName, all) =>
+      s!"; the parameter `{localId.name}` has the constructor shape with the layouts of the \
+        constructors {all.map (·.name)} of `{typeName}`")
     hooks.addDefinition shapesName (mkConst ``ShapeContext)
-      (← shapeContextE ((member.parameter :: fields).map (·, shapeE)))
+      (← shapeContextE ((member.parameter :: fields).map (·, shapeE) ++ others))
       s!"The shape context of `{name}`, a member of the module of `{f}` on the shaped route: \
-        {claim}; no other local has a shape."
+        {claim}{otherClaim}; no other local has a shape."
     entries := entries.push (name, mkConst shapesName)
   let localsE ← withLocalDeclD `name (mkConst ``Name) fun nameE => do
     let mut value ← withLocalDeclD `localId (mkConst ``FVarId) fun localId =>

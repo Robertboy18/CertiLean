@@ -40,7 +40,7 @@ def groundReferenceFuel : Nat := 1024
 `findValueDecl`: the name `<cName>_value` of the static value of the declaration that
 the chain of `SimpleGroundExpr.reference`s from `name` ends at.
 -/
-def groundValueName (context : Context) : Nat → Name → EmitResult String
+def groundValueName (context : Context) : Nat → Name → Except Error String
   | 0, name => throw (.groundReferenceChain name)
   | fuel + 1, name => do
       let info ← requireFunction context name
@@ -56,7 +56,7 @@ def groundAddress (name : String) : SExpr :=
         (.pointer (.named "lean_object"))))
 
 /-- `groundArgToCLit`: the object argument of a static object literal. -/
-def groundArgument (context : Context) : SimpleGroundArg → EmitResult SExpr
+def groundArgument (context : Context) : SimpleGroundArg → Except Error SExpr
   | .tagged value => do
       let shifted : SExpr :=
         .binary .shiftLeft
@@ -78,7 +78,7 @@ ground strings, closures, arrays and scalar arrays below are the fields of
 `LeanHeader.constants`, generated from `lean.h`.
 -/
 def groundHeader (context : Context) (size : SExpr) (other tag : Nat) :
-    EmitResult Surface.Initializer := do
+    Except Error Surface.Initializer := do
   return .list [
     .designated "m_rc" (.expression (← natLiteral context 0)),
     .designated "m_cs_sz" (.expression size),
@@ -91,7 +91,7 @@ def groundSizeOf (type : SType) : SExpr :=
 
 /-- `base + sizeof(void*)*count`: the size of an object with `count` object fields. -/
 def groundFieldsSize (context : Context) (base : SType) (count : Nat) :
-    EmitResult SExpr := do
+    Except Error SExpr := do
   return .binary .add (groundSizeOf base)
     (.binaryCompact .multiply (groundSizeOf .voidPointer) (← natLiteral context count) .size)
     .size
@@ -101,7 +101,7 @@ def groundFieldsSize (context : Context) (base : SType) (count : Nat) :
 the scalar part of `ctorScalarSizeExpression`.
 -/
 def groundConstructorSize (context : Context) (objects usize ssize : Nat) :
-    EmitResult SExpr := do
+    Except Error SExpr := do
   let base ← groundFieldsSize context (.named "lean_ctor_object") objects
   let words : SExpr :=
     .binaryCompact .multiply (groundSizeOf .size) (← natLiteral context usize) .size
@@ -122,13 +122,13 @@ def groundScalarWords : List UInt8 → List (List UInt8)
   | _ => []
 
 /-- `LEAN_SCALAR_PTR_LITERAL(b1, ..., b8)`. -/
-def groundScalarWord (context : Context) (bytes : List UInt8) : EmitResult SExpr := do
+def groundScalarWord (context : Context) (bytes : List UInt8) : Except Error SExpr := do
   return .call (.global "LEAN_SCALAR_PTR_LITERAL"
       (.unprototypedFunction .leanObjectPointer))
     (← bytes.mapM fun byte => natLiteral context byte.toNat) .leanObjectPointer
 
 /-- `(lean_object*)(size_t)(valueULL)`: a `size_t` field of a constructor literal. -/
-def groundWord (context : Context) (value : UInt64) : EmitResult SExpr := do
+def groundWord (context : Context) (value : UInt64) : Except Error SExpr := do
   return .cast .leanObjectPointer
     (.cast .size (.parenthesized (← integerLiteral context value.toNat .unsignedLongLong)))
 
@@ -137,7 +137,7 @@ def groundWord (context : Context) (value : UInt64) : EmitResult SExpr := do
 constructor with index `index`.
 -/
 def groundConstructor (context : Context) (index : Nat) (objects : List SimpleGroundArg)
-    (words : List UInt64) (scalars : List UInt8) : EmitResult Surface.Initializer := do
+    (words : List UInt64) (scalars : List UInt8) : Except Error Surface.Initializer := do
   let header ← groundHeader context
     (← groundConstructorSize context objects.length words.length scalars.length)
     objects.length index
@@ -167,7 +167,7 @@ The result is the auxiliary values and the last literal.
 -/
 def groundNameLiteral (context : Context) (valueName : String) :
     Nat → Surface.Initializer → List (Name × UInt64) →
-      EmitResult (List Surface.ExternalItem × Surface.Initializer)
+      Except Error (List Surface.ExternalItem × Surface.Initializer)
   | _, literal, [] => return ([], literal)
   | index, literal, (component, hash) :: rest => do
       let auxName := valueName ++ "_aux_" ++ toString index
@@ -181,7 +181,7 @@ def groundNameLiteral (context : Context) (valueName : String) :
 its object, `valueName` unless the value is a `reference`.
 -/
 def groundValueItems (context : Context) (name : Name) (valueName : String) :
-    SimpleGroundExpr → EmitResult (List Surface.ExternalItem × String)
+    SimpleGroundExpr → Except Error (List Surface.ExternalItem × String)
   | .ctor index objects words scalars => do
       let literal ← groundConstructor context index objects.toList words.toList scalars.toList
       return ([groundValueItem valueName "lean_ctor_object" literal], valueName)
@@ -245,7 +245,7 @@ pointer `const lean_object* <cName> = (const lean_object*)&<value>;`, `static` f
 closed term and `LEAN_EXPORT` otherwise.
 -/
 def emitGroundItems (context : Context) (name : Name) (info : FunctionInfo) :
-    EmitResult (List Surface.ExternalItem) := do
+    Except Error (List Surface.ExternalItem) := do
   let some ground := info.groundValue
     | throw (.missingGroundValue name)
   let (items, valueName) ← groundValueItems context name (info.cName ++ "_value") ground

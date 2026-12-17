@@ -36,7 +36,8 @@ inline, with no external call).
   floats.
 
 `EndToEnd.WrapOf.wrapOfEntry_runs` (EndToEnd/WrapOf/IncludesFor.lean) is the instance at
-`wrapOf`, field `0`, at every runtime interface with `WrapOf.IncludesFor`.
+`wrapOf`, field `0`, at every runtime interface with
+`GeneratedRuntime.IncludesOn WrapOf.CalledExternal`.
 -/
 
 namespace CertiLean.EmitC.EntryPointClight

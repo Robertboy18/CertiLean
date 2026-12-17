@@ -49,9 +49,11 @@ open Lean
 open Lean.Compiler.LCNF
 
 /-- `layout.Represents heap value`: `value` is a value of a constructor of the layout `layout` in
-`heap`, as Lean's code generator builds it: the tagged payload `layout.tag` (`lean_box(tag)`) when
-the layout has no object field, no machine-word scalar field and no scalar byte, otherwise the
-address of an object of `heap` that matches `layout`. -/
+`heap`: the tagged payload `layout.tag` (`lean_box(tag)`) when the layout has no object field, no
+machine-word scalar field and no scalar byte, or the address of an object of `heap` that matches
+`layout`. Lean's code generator builds the first for a layout without fields and the second for
+every other layout; the relation is wider than that: its second disjunct has no condition on the
+fields, so it also admits an allocated object of a layout without fields. -/
 def ConstructorLayout.Represents (layout : ConstructorLayout) (heap : CertiLean.Runtime.Heap)
     (value : CertiLean.Runtime.Value) : Prop :=
   (layout.objectFields = 0 ∧ layout.usizeFields = 0 ∧ layout.scalarBytes = 0 ∧

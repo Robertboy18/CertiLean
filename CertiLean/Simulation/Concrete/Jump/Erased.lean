@@ -285,11 +285,9 @@ theorem targetSteps
         (targetTemps.set fresh.identifier (.long Word64.one))
         execution.targetExecution.finalMemory) := by
   have steps :=
-    (execution.targetExecution.assignment.rebaseContinuation
-      (finalContinuation := executionContinuation)).steps
+    execution.targetExecution.assignment.steps (continuation := executionContinuation)
   simpa [clightStatement,
     Clight1.jumpErasedClightStatement,
-    Clight1.BoxCallExecution.CallAssignmentExecution.rebaseContinuation,
     execution.targetExecution.resultValue_eq] using steps
 
 /-- Prepend this exact erased assignment to a certified statement tail. -/
@@ -844,7 +842,7 @@ noncomputable def afterRemainingReads
             | type _ impossible =>
                 cases impossible
   exact
-    AllocationRemainingFVarReads.rebaseLoweringStatePreserving
+    _root_.CertiLean.EmitC.Simulation.ArgReads.rebaseLoweringStatePreserving
       (by
         intro name binding resolution
         simpa [ToClight.FreshTemporaryCertificate.finalState] using
@@ -881,7 +879,7 @@ theorem jumpErasedAssignmentExecution
       GeneratedFunctionStateRelation projectionIds program.composites
         targetLocals allocation sourceState initialMemory)
     (arguments :
-      Clight1.BoxCallExecution.ArgumentExecution
+      BoxExecution.ArgumentExecution
         (clightModel program runtime) LP64ClightContext.context
         targetLocals targetTemps initialMemory)
     (target :

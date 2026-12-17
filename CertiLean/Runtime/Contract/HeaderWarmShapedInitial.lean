@@ -20,9 +20,9 @@ reads once cells and no ground static needs no premise about the caller world.
 The world has an empty source heap and the entry world at the frontier of the memory. A once read
 under `Primitives.withWarmCells` returns the stored value when it is persistent in the source
 state (`WarmCellRead`), which every tagged value is: a body that reads cells holding tagged values
-runs in that world. A ground static is a const global whose count word is not writable, so
-`CountsReady` fails at every source heap that holds its object, and a read of a heap value needs
-the object in the source heap: tables of ground statics have no world here.
+runs in that world. A read of a heap value needs the object in the source heap, which this world
+does not have: tables of ground statics have their world in
+Runtime/Contract/HeaderWarmShapedGround.lean.
 
 * `emptySourceAt`: the source state with no local and no heap object at a frontier.
 * `allocationStateRelation_emptySourceAt`: that state is related at every projection identifiers

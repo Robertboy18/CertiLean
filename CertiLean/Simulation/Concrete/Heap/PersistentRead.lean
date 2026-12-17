@@ -26,8 +26,8 @@ any position, store it in constructor fields or return it.
   entries of `cells`, each of which adds its local to the owned locals, of object projections
   `let y := x.i`, whose local stays borrowed, of unboxed scalar literals and `Nat` literals
   below `UInt32.size`, whose locals are owned, and of the nodes of a covered body that move no
-  read: boxed scalars, increments, constructors with runtime fields, stores of scalar data and
-  calls of counted declarations (the premises of the constructors of `CoveredRunReady` of the
+  read: boxed scalars, increments, constructors with runtime fields together with the stores of
+  scalar data into the new object after them, and calls of counted declarations (the premises of the constructors of `CoveredRunReady` of the
   same names).
 * `PersistentReadReady.countedReturnRecursiveOf`: its counted simulation at the covered fact
   together with a fact that every step of a covered body keeps (`CoveredKeeps`) and under which
@@ -93,9 +93,9 @@ of projections `let y := x.i` with an object type between them (the premises of
 `CoveredRunReady.projection`), whose local stays borrowed, of unboxed scalar literals
 `let x := l` (the premises of `CoveredRunReady.scalarLiteral`) and of `Nat` literals below
 `UInt32.size` with an object type (the premises of `CoveredRunReady.natural`), whose locals are
-owned, and of the nodes `boxedScalar`, `inc`, `persistentInc`, `reference`, `scalarSet`,
-`usizeSet` and `call` of a covered body (the premises of the constructors of `CoveredRunReady` of
-the same names), after which the reads go on.
+owned, and of the nodes `boxedScalar`, `inc`, `persistentInc`, `reference` (with the stores into
+the new object after it) and `call` of a covered body (the premises of the constructors of
+`CoveredRunReady` of the same names), after which the reads go on.
 -/
 inductive PersistentReadReady
     (certified :
@@ -310,7 +310,9 @@ inductive PersistentReadReady
         (.inc objectId count check true next)
   /-- The constructor `let y := ctor info xs` with a runtime field between the reads, with the
   premises of `CoveredRunReady.reference`: the values of the owned locals `consumed` of the
-  arguments move into the new object, and `y` replaces them among the owned locals. -/
+  arguments move into the new object, and `y` replaces them among the owned locals. The front
+  chain of stores `sset` and `uset` into the new object follows, and `next` past it
+  (`ScalarSetChain.strip`) is a body of `PersistentReadReady`. -/
   | reference {headroom : Nat} {owned consumed kept : List FVarId} {declaration : LetDecl .impure}
       {next : Code .impure} {info : CtorInfo} {arguments : Array (Arg .impure)}
       {functionDeclaration : Decl .impure}
@@ -331,64 +333,16 @@ inductive PersistentReadReady
           Direct.isObjectType type = true)
       (reorder : owned.Perm (consumed ++ kept))
       (fresh : ∀ other ∈ kept, other.name ≠ declaration.fvarId.name)
+      (setterIncludes : ScalarSetRuntimeLayer.Includes runtime program)
+      (setters : ScalarSetters program runtimeHeader)
+      (littleEndian : primitives.byteOrder = .little)
       (nextReady :
         PersistentReadReady certified program runtime projectionIds primitives directContext
           returnType caller signatures frame finalHeadroom pointers cells headroom
-          (declaration.fvarId :: kept) next) :
+          (declaration.fvarId :: kept) (ScalarSetChain.strip declaration.fvarId next)) :
       PersistentReadReady certified program runtime projectionIds primitives directContext
         returnType caller signatures frame finalHeadroom pointers cells headroom owned
         (.let declaration next)
-  /-- The store `sset x[i, offset] : type := v` between the reads, with the premises of
-  `CoveredRunReady.scalarSet`: the owned locals stay. Nothing here excludes a store into the
-  object of a value of the tables, nor a later read of that static or cell, which then reads the
-  stored field: `State.Persistent` asks that the object at the address of the value be uncounted
-  (its count), not that its contents stay, and a store keeps the count. The bound on such stores
-  is the writable memory of the target: the counted simulation of a store asks that the count
-  word and the scalar area of the stored object be writable (`CountsReady`,
-  `AllocationStateRelation.scalarAreaWritable`), which an object in read-only memory is not. -/
-  | scalarSet {headroom : Nat} {owned : List FVarId} {objectId valueId : FVarId}
-      {wordIndex offset : Nat} {type : Expr} {next : Code .impure}
-      {functionDeclaration : Decl .impure}
-      (includes : ScalarSetRuntimeLayer.Includes runtime program)
-      (directContext_eq :
-        directContext = {
-          resolved.context runtimeBoundary with
-          currentFunction := functionDeclaration.name
-          currentParameters := functionDeclaration.params
-        })
-      (setters : ScalarSetters program runtimeHeader)
-      (littleEndian : primitives.byteOrder = .little)
-      (offsetFit : 8 * wordIndex + offset < UInt32.size)
-      (aligned :
-        Int.ofNat (8 + 8 * wordIndex + offset) % ScalarSetRuntimeLayer.storeAlignment type = 0)
-      (nextReady :
-        PersistentReadReady certified program runtime projectionIds primitives directContext
-          returnType caller signatures frame finalHeadroom pointers cells headroom owned next) :
-      PersistentReadReady certified program runtime projectionIds primitives directContext
-        returnType caller signatures frame finalHeadroom pointers cells headroom owned
-        (.sset objectId wordIndex offset valueId type next)
-  /-- The store `uset x[i] := v` between the reads, with the premises of
-  `CoveredRunReady.usizeSet`: the owned locals stay. As for `scalarSet`, nothing here excludes a
-  store into the object of a value of the tables or a later read of it: the persistence of the
-  value is the uncounted count of its object, which the store keeps, and the stored object must
-  be writable target memory. -/
-  | usizeSet {headroom : Nat} {owned : List FVarId} {objectId valueId : FVarId} {index : Nat}
-      {next : Code .impure} {functionDeclaration : Decl .impure}
-      (includes : ScalarSetRuntimeLayer.Includes runtime program)
-      (directContext_eq :
-        directContext = {
-          resolved.context runtimeBoundary with
-          currentFunction := functionDeclaration.name
-          currentParameters := functionDeclaration.params
-        })
-      (setters : ScalarSetters program runtimeHeader)
-      (indexFit : index < UInt32.size)
-      (nextReady :
-        PersistentReadReady certified program runtime projectionIds primitives directContext
-          returnType caller signatures frame finalHeadroom pointers cells headroom owned next) :
-      PersistentReadReady certified program runtime projectionIds primitives directContext
-        returnType caller signatures frame finalHeadroom pointers cells headroom owned
-        (.uset objectId index valueId next)
   /-- The call `let y := f ids` of a counted declaration `f` of `signatures` between the reads,
   with the premises of `CoveredRunReady.call`: the owned locals `consumed` of the owned positions
   move into the call, and `y` and the others, `kept`, are the owned locals of the rest. -/
@@ -583,54 +537,31 @@ theorem PersistentReadReady.countedReturnRecursiveOf {keeps : CertiLean.Runtime.
   | persistentInc _ nextRecursive =>
       exact LocatedEntryRelation.countedPersistentIncRecursive (nextRecursive bounded)
   | @reference _ owned _ kept declaration _ info _ _ includes directContext_eq setterHeader
-      valueShape arguments_eq reference objectTypes reorder fresh _ nextRecursive =>
-      intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
-        allocation targetMemory sourceState located counts holds
+      valueShape arguments_eq reference objectTypes reorder fresh setterIncludes setters
+      littleEndian _ nextRecursive =>
       exact
-        LocatedEntryRelation.countedReferenceConstructorLetRecursiveWith includes
-          checkedProgramInput directContext_eq functionNames setterHeader valueShape reference
-          bounded (fact := fun state => CoveredFact frame owned state ∧ keeps state)
+        LocatedEntryRelation.countedConstructorLetStripRecursive includes setterIncludes
+          checkedProgramInput directContext_eq functionNames setterHeader setters littleEndian
+          valueShape reference bounded
+          (fact := fun state => CoveredFact frame owned state ∧ keeps state)
           (nextFact := fun state =>
             CoveredFact frame (declaration.fvarId :: kept) state ∧ keeps state)
           (fun holds typed evaluation => by
             refine ⟨holds.1.constructorLet valueShape arguments_eq reference objectTypes reorder
               fresh typed.objectLocalsBoxed evaluation, keeping.write _ _ ?_⟩
             rw [valueShape] at evaluation
-            obtain ⟨values, _, allocation⟩ :=
-              (EvalLet.constructor_iff _ _ _ _ _ _ _).mp evaluation
-            have kept := keeping.allocate info values
-              (CertiLean.Source.Ownership.Invariant.Entry.below holds.1.1) holds.2
-            rw [CertiLean.Runtime.ConstructorAllocation.allocate_of_reference reference
-              allocation] at kept
-            exact kept)
-          (extra := fun _ _ _ => True) (fun _ _ _ _ _ => trivial)
-          (by
-            intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
-              allocation targetMemory sourceState located
-            exact withEntryPremises_append [_]
-              (nextRecursive bounded reservedValid rootAvoids rootBelow localsUnreserved
-                located))
-          reservedValid rootAvoids rootBelow localsUnreserved located counts holds trivial
-  | scalarSet includes directContext_eq setters littleEndian offsetFit aligned _ nextRecursive =>
-      exact LocatedEntryRelation.countedOfTrueStep
-        (setters.countedScalarSetRecursiveWith (certified := certified) includes
-          ⟨checkedProgramInput, directContext_eq, functionNames⟩ littleEndian offsetFit aligned
+            obtain ⟨values, -, rfl, rfl⟩ := EvalLet.referenceConstructor_eq reference evaluation
+            exact keeping.allocate info values
+              (CertiLean.Source.Ownership.Invariant.Entry.below holds.1.1) holds.2)
           (fun holds step =>
             ⟨CoveredFact.scalarSet holds.1 step,
               keeping.scalarSet (CertiLean.Source.Ownership.Invariant.Entry.below holds.1.1)
                 step holds.2⟩)
-          (extra := fun _ _ _ => True) (fun _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ => trivial))
-        (nextRecursive bounded)
-  | usizeSet includes directContext_eq setters indexFit _ nextRecursive =>
-      exact LocatedEntryRelation.countedOfTrueStep
-        (setters.countedUSizeSetRecursiveWith (certified := certified) includes
-          ⟨checkedProgramInput, directContext_eq, functionNames⟩ indexFit
           (fun holds step =>
             ⟨CoveredFact.usizeSet holds.1 step,
               keeping.usizeSet (CertiLean.Source.Ownership.Invariant.Entry.below holds.1.1)
                 step holds.2⟩)
-          (extra := fun _ _ _ => True) (fun _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ => trivial))
-        (nextRecursive bounded)
+          (nextRecursive bounded)
   | call callLet notTail signature_eq arguments_eq parameterTypes resultTyped consumed_eq
       ownedIds reorder fresh _ _ nextRecursive =>
       exact LocatedEntryRelation.coveredCallLetRecursiveAboveWith keeping runs aboveAt callLet

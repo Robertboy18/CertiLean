@@ -864,6 +864,34 @@ structure DeadCodePlan.Resources
     (plan : DeadCodePlan source target) : Type where
   semantic : DeadEliminationRefinement primitives source target
 
+/--
+A statement `step next` that runs `next` from a state reached without reading `next` (a let, a field, tag or count
+write, or a deletion) preserves any continuation refinement: the run of `step sourceNext` resumes with the target
+continuation from the same state.
+-/
+theorem DeadEliminationRefinement.keepStep
+    {primitives : Primitives}
+    {step : Code .impure → Code .impure}
+    {sourceNext targetNext : Code .impure}
+    (hstep :
+      ∀ {joins : JoinEnv} {state : State} {next : Code .impure}
+        {result : ExecResult (model primitives.withConcreteBoxing)},
+        Exec (model primitives.withConcreteBoxing) joins state (step next) result →
+          ∃ state',
+            (∀ {next' : Code .impure} {result' : ExecResult (model primitives.withConcreteBoxing)},
+              Exec (model primitives.withConcreteBoxing) joins state' next' result' →
+                Exec (model primitives.withConcreteBoxing) joins state (step next') result') ∧
+            Exec (model primitives.withConcreteBoxing) joins state' next result)
+    (hnext :
+      DeadEliminationRefinement primitives sourceNext targetNext) :
+    DeadEliminationRefinement primitives (step sourceNext) (step targetNext) := by
+  constructor
+  intro joins state referenceResult sourceResult hrelated hsource
+  obtain ⟨state', hresume, hsourceNext⟩ := hstep hsource
+  obtain ⟨targetResult, htarget, htargetRelated⟩ :=
+    hnext.simulate hrelated hsourceNext
+  exact ⟨targetResult, hresume htarget, htargetRelated⟩
+
 /-- Retaining one let evaluation preserves any continuation refinement. -/
 theorem DeadEliminationRefinement.keepLet
     {primitives : Primitives}
@@ -873,17 +901,9 @@ theorem DeadEliminationRefinement.keepLet
       DeadEliminationRefinement primitives sourceNext targetNext) :
     DeadEliminationRefinement primitives
       (.let decl sourceNext) (.let decl targetNext) := by
-  constructor
-  intro joins state referenceResult sourceResult hrelated hsource
-  obtain ⟨state', value, hvalue, hsourceNext⟩ :=
-    (Exec.let_iff _ _ _ _ _ _).mp hsource
-  obtain ⟨targetResult, htarget, htargetRelated⟩ :=
-    hnext.simulate hrelated hsourceNext
-  exact
-    ⟨targetResult,
-      (Exec.let_iff _ _ _ _ _ _).mpr
-        ⟨state', value, hvalue, htarget⟩,
-      htargetRelated⟩
+  refine keepStep (step := (.let decl ·)) (fun hexec => ?_) hnext
+  obtain ⟨state', value, hvalue, hnext⟩ := (Exec.let_iff _ _ _ _ _ _).mp hexec
+  exact ⟨_, fun h => .letStep hvalue h, hnext⟩
 
 /-- Retaining an object-field write preserves any continuation refinement. -/
 theorem DeadEliminationRefinement.keepObjectSet
@@ -895,18 +915,9 @@ theorem DeadEliminationRefinement.keepObjectSet
     DeadEliminationRefinement primitives
       (.oset objectId index value sourceNext)
       (.oset objectId index value targetNext) := by
-  constructor
-  intro joins state referenceResult sourceResult hrelated hsource
-  obtain ⟨object, value, state',
-      hobject, hvalue, hset, hsourceNext⟩ :=
-    (Exec.objectSet_iff _ _ _ _ _ _ _ _).mp hsource
-  obtain ⟨targetResult, htarget, htargetRelated⟩ :=
-    hnext.simulate hrelated hsourceNext
-  exact
-    ⟨targetResult,
-      (Exec.objectSet_iff _ _ _ _ _ _ _ _).mpr
-        ⟨object, value, state', hobject, hvalue, hset, htarget⟩,
-      htargetRelated⟩
+  refine keepStep (step := (.oset objectId index value ·)) (fun hexec => ?_) hnext
+  obtain ⟨object, value, state', hobject, hvalue, hset, hnext⟩ := (Exec.objectSet_iff _ _ _ _ _ _ _ _).mp hexec
+  exact ⟨_, fun h => .objectSet hobject hvalue hset h, hnext⟩
 
 /-- Retaining a machine-word write preserves any continuation refinement. -/
 theorem DeadEliminationRefinement.keepUSizeSet
@@ -918,18 +929,9 @@ theorem DeadEliminationRefinement.keepUSizeSet
     DeadEliminationRefinement primitives
       (.uset objectId index valueId sourceNext)
       (.uset objectId index valueId targetNext) := by
-  constructor
-  intro joins state referenceResult sourceResult hrelated hsource
-  obtain ⟨object, value, state',
-      hobject, hvalue, hset, hsourceNext⟩ :=
-    (Exec.usizeSet_iff _ _ _ _ _ _ _ _).mp hsource
-  obtain ⟨targetResult, htarget, htargetRelated⟩ :=
-    hnext.simulate hrelated hsourceNext
-  exact
-    ⟨targetResult,
-      (Exec.usizeSet_iff _ _ _ _ _ _ _ _).mpr
-        ⟨object, value, state', hobject, hvalue, hset, htarget⟩,
-      htargetRelated⟩
+  refine keepStep (step := (.uset objectId index valueId ·)) (fun hexec => ?_) hnext
+  obtain ⟨object, value, state', hobject, hvalue, hset, hnext⟩ := (Exec.usizeSet_iff _ _ _ _ _ _ _ _).mp hexec
+  exact ⟨_, fun h => .usizeSet hobject hvalue hset h, hnext⟩
 
 /-- Retaining a scalar-byte write preserves any continuation refinement. -/
 theorem DeadEliminationRefinement.keepScalarSet
@@ -941,18 +943,9 @@ theorem DeadEliminationRefinement.keepScalarSet
     DeadEliminationRefinement primitives
       (.sset objectId index offset valueId type sourceNext)
       (.sset objectId index offset valueId type targetNext) := by
-  constructor
-  intro joins state referenceResult sourceResult hrelated hsource
-  obtain ⟨object, value, state',
-      hobject, hvalue, hset, hsourceNext⟩ :=
-    (Exec.scalarSet_iff _ _ _ _ _ _ _ _ _ _).mp hsource
-  obtain ⟨targetResult, htarget, htargetRelated⟩ :=
-    hnext.simulate hrelated hsourceNext
-  exact
-    ⟨targetResult,
-      (Exec.scalarSet_iff _ _ _ _ _ _ _ _ _ _).mpr
-        ⟨object, value, state', hobject, hvalue, hset, htarget⟩,
-      htargetRelated⟩
+  refine keepStep (step := (.sset objectId index offset valueId type ·)) (fun hexec => ?_) hnext
+  obtain ⟨object, value, state', hobject, hvalue, hset, hnext⟩ := (Exec.scalarSet_iff _ _ _ _ _ _ _ _ _ _).mp hexec
+  exact ⟨_, fun h => .scalarSet hobject hvalue hset h, hnext⟩
 
 /-- Retaining a constructor-tag write preserves any continuation refinement. -/
 theorem DeadEliminationRefinement.keepSetTag
@@ -964,17 +957,9 @@ theorem DeadEliminationRefinement.keepSetTag
     DeadEliminationRefinement primitives
       (.setTag objectId tag sourceNext)
       (.setTag objectId tag targetNext) := by
-  constructor
-  intro joins state referenceResult sourceResult hrelated hsource
-  obtain ⟨object, state', hobject, hset, hsourceNext⟩ :=
-    (Exec.setTag_iff _ _ _ _ _ _ _).mp hsource
-  obtain ⟨targetResult, htarget, htargetRelated⟩ :=
-    hnext.simulate hrelated hsourceNext
-  exact
-    ⟨targetResult,
-      (Exec.setTag_iff _ _ _ _ _ _ _).mpr
-        ⟨object, state', hobject, hset, htarget⟩,
-      htargetRelated⟩
+  refine keepStep (step := (.setTag objectId tag ·)) (fun hexec => ?_) hnext
+  obtain ⟨object, state', hobject, hset, hnext⟩ := (Exec.setTag_iff _ _ _ _ _ _ _).mp hexec
+  exact ⟨_, fun h => .setTag hobject hset h, hnext⟩
 
 /-- Retaining an increment preserves any continuation refinement. -/
 theorem DeadEliminationRefinement.keepIncrement
@@ -986,17 +971,9 @@ theorem DeadEliminationRefinement.keepIncrement
     DeadEliminationRefinement primitives
       (.inc objectId count check persistent sourceNext)
       (.inc objectId count check persistent targetNext) := by
-  constructor
-  intro joins state referenceResult sourceResult hrelated hsource
-  obtain ⟨value, state', hvalue, hincrement, hsourceNext⟩ :=
-    (Exec.increment_iff _ _ _ _ _ _ _ _ _).mp hsource
-  obtain ⟨targetResult, htarget, htargetRelated⟩ :=
-    hnext.simulate hrelated hsourceNext
-  exact
-    ⟨targetResult,
-      (Exec.increment_iff _ _ _ _ _ _ _ _ _).mpr
-        ⟨value, state', hvalue, hincrement, htarget⟩,
-      htargetRelated⟩
+  refine keepStep (step := (.inc objectId count check persistent ·)) (fun hexec => ?_) hnext
+  obtain ⟨value, state', hvalue, hstep, hnext⟩ := (Exec.increment_iff _ _ _ _ _ _ _ _ _).mp hexec
+  exact ⟨_, fun h => .increment hvalue hstep h, hnext⟩
 
 /-- Retaining a decrement preserves any continuation refinement. -/
 theorem DeadEliminationRefinement.keepDecrement
@@ -1009,17 +986,9 @@ theorem DeadEliminationRefinement.keepDecrement
     DeadEliminationRefinement primitives
       (.dec objectId count check persistent objects sourceNext)
       (.dec objectId count check persistent objects targetNext) := by
-  constructor
-  intro joins state referenceResult sourceResult hrelated hsource
-  obtain ⟨value, state', hvalue, hdecrement, hsourceNext⟩ :=
-    (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mp hsource
-  obtain ⟨targetResult, htarget, htargetRelated⟩ :=
-    hnext.simulate hrelated hsourceNext
-  exact
-    ⟨targetResult,
-      (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mpr
-        ⟨value, state', hvalue, hdecrement, htarget⟩,
-      htargetRelated⟩
+  refine keepStep (step := (.dec objectId count check persistent objects ·)) (fun hexec => ?_) hnext
+  obtain ⟨value, state', hvalue, hstep, hnext⟩ := (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mp hexec
+  exact ⟨_, fun h => .decrement hvalue hstep h, hnext⟩
 
 /-- Retaining direct deletion preserves any continuation refinement. -/
 theorem DeadEliminationRefinement.keepDelete
@@ -1031,17 +1000,9 @@ theorem DeadEliminationRefinement.keepDelete
     DeadEliminationRefinement primitives
       (.del objectId sourceNext)
       (.del objectId targetNext) := by
-  constructor
-  intro joins state referenceResult sourceResult hrelated hsource
-  obtain ⟨value, state', hvalue, hdelete, hsourceNext⟩ :=
-    (Exec.delete_iff _ _ _ _ _ _).mp hsource
-  obtain ⟨targetResult, htarget, htargetRelated⟩ :=
-    hnext.simulate hrelated hsourceNext
-  exact
-    ⟨targetResult,
-      (Exec.delete_iff _ _ _ _ _ _).mpr
-        ⟨value, state', hvalue, hdelete, htarget⟩,
-      htargetRelated⟩
+  refine keepStep (step := (.del objectId ·)) (fun hexec => ?_) hnext
+  obtain ⟨value, state', hvalue, hstep, hnext⟩ := (Exec.delete_iff _ _ _ _ _ _).mp hexec
+  exact ⟨_, fun h => .delete hvalue hstep h, hnext⟩
 
 /-- Identical terminal code validates itself. -/
 theorem DeadEliminationRefinement.refl

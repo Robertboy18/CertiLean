@@ -34,12 +34,15 @@ premise is that the arguments of the `Status` parameters are values of construct
 shapes; `ShapedModuleCallRefines.typed` proves it from the shaped claim, since the shapes claim
 all the constructors (`TypeContext.Covers`, which the kernel evaluates).
 
-Three calls stay rejected. `Status.nextMissing` passes the result of a call of `Status.next` to
+Two calls stay rejected. `Status.nextMissing` passes the result of a call of `Status.next` to
 `Status.toByte`: the signature claims no result shape for a member, so that argument has no shape.
 `tailEmpty` passes the result of `dropHead`, whose body calls a function of another module, to
 `listEmpty`: the module route then has no call targets (`Shaped.moduleTargets`).
 `Tagged.byteIsEither` passes its parameter to `Tagged.byteIs`, which reads the scalar field of a
-constructor: a member reads no fields (`Shaped.memberShape?`).
+constructor. A member of the module route reads no fields (`Shaped.memberShape?`), so it is
+certified on the wrapper route in the place of its callee (`Wrapper.topCallsCandidate?`): the
+leaf `Tagged.byteIs` with field reads, and the body with all the constructors of `Tagged` claimed
+for the parameter it passes (`ScalarShapedCallRefines`).
 -/
 
 namespace CertiLeanTest.Certify.MemberArguments
@@ -163,10 +166,10 @@ def Tagged.byteIs (t : Tagged) (b : UInt8) : Bool :=
 /-- Whether the byte of a tag is `b` or `c`: passes the parameter to `Tagged.byteIs`. -/
 def Tagged.byteIsEither (t : Tagged) (b c : UInt8) : Bool := t.byteIs b || t.byteIs c
 
-/--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.MemberArguments.Tagged.byteIsEither (witness hole, without node checks): let _x.9 := CertiLeanTest.Certify.MemberArguments.Tagged.byteIs t.6 b.7; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
--/
-#guard_msgs (drop warning, error) in
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean Tagged.byteIsEither
+
+example := (Tagged.byteIsEither.certified.refines : ScalarShapedCallRefines _ _ _ _ _ _ _ _ _ _)
 
 end CertiLeanTest.Certify.MemberArguments

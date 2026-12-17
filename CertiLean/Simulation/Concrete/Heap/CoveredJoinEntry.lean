@@ -25,7 +25,8 @@ owned parameters of the join point and the owned locals it keeps, and the room o
 
 * `CountedLocatedRecursiveWith.iff_fits`: a counted simulation at a headroom `h` and a fact is one
   at headroom 0 and the fact together with `CountsFit h`, so bodies that need different room can
-  share the headroom 0 of the join bodies.
+  share the headroom 0 of the join bodies; `LocatedRecursiveWith.counted_iff_fits` is the same at a
+  further entry premise.
 * `CountedJoinBodies.coveredJump`: the counted jump at the covered fact and a headroom `room`,
   under join bodies simulated at headroom 0 and the body fact
   `fun declaration => CoveredFact frame (ownedAt declaration.fvarId) ∧
@@ -130,10 +131,44 @@ variable {program : CheckedProgram} {runtime : Runtime.Interface}
   {returnType : Expr} {headroom finalHeadroom : Nat}
   {sourceResult : ExecResult (Runtime.model primitives)} {env : JoinEnv}
 
+/-- **A headroom as room in the fact, at a further entry premise, for all programs.** A counted
+simulation at `headroom`, `fact` and a further entry premise `extra` is one at headroom 0, the fact
+`fact ∧ CountsFit headroom` and `extra`, at every result relation, lexical root and Clight tail:
+`CountsReady headroom` is `CountsReady 0` with room for increments by `headroom` for every object
+(`CountsReady.of_zero`, `CountsFit.of_countsReady`), and `extra` is passed on as it is. -/
+theorem LocatedRecursiveWith.counted_iff_fits
+    {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
+    {sourceJoins : JoinEnv}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {fact : CertiLean.Runtime.State → Prop}
+    {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {code : Code .impure} {root : Option LexicalRoot} {clightTail : List Clight.Statement} :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+        projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+        rootAllocation sourceJoins sourceResult resultRelation code clightTail root
+        (entryPremises := [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) ↔
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+        projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+        rootAllocation sourceJoins sourceResult resultRelation code clightTail root
+        (entryPremises :=
+          [CountsReady 0, fun _ sourceState _ => fact sourceState ∧ CountsFit headroom sourceState,
+            extra]) := by
+  constructor
+  · intro recursive valid avoids below unreserved loweringState targetTemps allocation
+      targetMemory sourceState located counts holds holdsExtra
+    exact recursive valid avoids below unreserved located (CountsReady.of_zero counts holds.2)
+      holds.1 holdsExtra
+  · intro recursive valid avoids below unreserved loweringState targetTemps allocation
+      targetMemory sourceState located counts holds holdsExtra
+    exact recursive valid avoids below unreserved located (counts.mono (Nat.zero_le _))
+      ⟨holds, CountsFit.of_countsReady counts⟩ holdsExtra
+
 /-- **A headroom as room in the fact, for all programs.** A counted simulation at `headroom` and
 `fact` is one at headroom 0 and the fact `fact ∧ CountsFit headroom`, at every result relation,
-lexical root and Clight tail: `CountsReady headroom` is `CountsReady 0` with room for increments by
-`headroom` for every object (`CountsReady.of_zero`, `CountsFit.of_countsReady`). -/
+lexical root and Clight tail: `LocatedRecursiveWith.counted_iff_fits` at the further entry premise
+`True` (`LocatedRecursiveWith.withTrue_iff`). -/
 theorem CountedLocatedRecursiveWith.iff_fits
     {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
     {sourceJoins : JoinEnv}
@@ -149,28 +184,13 @@ theorem CountedLocatedRecursiveWith.iff_fits
         functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
         sourceJoins sourceResult resultRelation 0
         (fun state => fact state ∧ CountsFit headroom state) code root clightTail := by
-  constructor
-  · intro recursive valid avoids below unreserved loweringState targetTemps allocation
-      targetMemory sourceState located counts holds
-    exact recursive valid avoids below unreserved located (CountsReady.of_zero counts holds.2)
-      holds.1
-  · intro recursive valid avoids below unreserved loweringState targetTemps allocation
-      targetMemory sourceState located counts holds
-    exact recursive valid avoids below unreserved located (counts.mono (Nat.zero_le _))
-      ⟨holds, CountsFit.of_countsReady counts⟩
+  unfold CountedLocatedRecursiveWith
+  exact LocatedRecursiveWith.withTrue_iff.symm.trans
+    (LocatedRecursiveWith.counted_iff_fits.trans LocatedRecursiveWith.withTrue_iff)
 
-/-- **The counted jump at the covered fact, for all programs.** Under join bodies simulated at
-headroom 0 and the covered fact of the owned locals `ownedAt j` of each join point `j` with room
-for increments by `roomAt j`, a jump `jmp j ids` with variable arguments has the counted
-simulation at the covered fact for the owned locals `owned` and every headroom `room` with
-`roomAt j ≤ room` (`roomFits`), when the owned locals of `j` are its owned parameters followed by
-the kept owned locals `outer`, `owned` is a permutation of the owned arguments of the jump,
-`outer` and the dropped locals `dropped`, the parameters of `j` have distinct names and no
-parameter has the name of a local of `outer`: `CountedJoinBodies.jump` at headroom 0
-(`CountedLocatedRecursiveWith.iff_fits`) with `CoveredFact.bindParams_jump` as its entry; binding
-keeps the heap, so it keeps the room. -/
-theorem CountedJoinBodies.coveredJump
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
+section CoveredJump
+
+variable {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
     {certified :
@@ -192,6 +212,76 @@ theorem CountedJoinBodies.coveredJump
     (declared : env fvarId = some declaration)
     {frame : List CertiLean.Runtime.Value} {ownedAt : FVarId → List FVarId}
     {roomAt : FVarId → Nat}
+
+include argumentsEnvironment header structural declared
+
+/-- **The counted jump at the covered fact with a further entry premise, for all programs.**
+Under join bodies simulated at headroom 0, the covered fact of the owned locals `ownedAt j` of each
+join point `j` with room for increments by `roomAt j` and the further entry premise `extra`, a jump
+`jmp j ids` with variable arguments has the counted simulation at the entry premises
+`CountsReady room`, the covered fact for the owned locals `owned` and `extra`, for every headroom
+`room` with `roomAt j ≤ room` (`roomFits`), when `extra` survives the binding (`KeepsJump extra`,
+`extraJump`), the owned locals of `j` are its owned parameters followed by the kept owned locals
+`outer`, `owned` is a permutation of the owned arguments of the jump, `outer` and the dropped
+locals `dropped`, the parameters of `j` have distinct names and no parameter has the name of a
+local of `outer`: `CountedJoinBodiesWith.jump` at headroom 0
+(`LocatedRecursiveWith.counted_iff_fits`) with `CoveredFact.bindParams_jump` as its entry; binding
+keeps the heap, so it keeps the room. -/
+theorem CountedJoinBodiesWith.coveredJump
+    {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (bodies :
+      CountedJoinBodiesWith program runtime primitives projectionIds directContext lowered
+        functionContinuation executionContinuation targetLocals rootAllocation reserved
+        rootMemory returnType 0 finalHeadroom
+        (fun joinDeclaration state =>
+          CoveredFact frame (ownedAt joinDeclaration.fvarId) state ∧
+            CountsFit (roomAt joinDeclaration.fvarId) state)
+        extra sourceResult env root)
+    {sourceJoins : JoinEnv} (sourceExtends : JoinEnv.Extends sourceJoins env)
+    {owned outer dropped ids : List FVarId}
+    (shape : arguments.toList = ids.map fun id => (.fvar id : Arg .impure))
+    (joinOwned :
+      ownedAt declaration.fvarId =
+        CertiLean.Runtime.ownedArguments (declaration.params.toList.map (·.borrow))
+            (declaration.params.toList.map (·.fvarId)) ++ outer)
+    (reorder :
+      owned.Perm
+        (CertiLean.Runtime.ownedArguments (declaration.params.toList.map (·.borrow)) ids ++
+          outer ++ dropped))
+    (distinct : (declaration.params.toList.map (·.fvarId.name)).Nodup)
+    (fresh :
+      ∀ other ∈ outer, ∀ param ∈ declaration.params.toList, param.fvarId.name ≠ other.name)
+    {room : Nat} (roomFits : roomAt declaration.fvarId ≤ room)
+    (extraJump : KeepsJump extra) {clightTail : List Clight.Statement} :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+      primitives projectionIds directContext lowered functionContinuation
+      executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+      (FramedResultRelation reserved rootMemory returnType
+        (CountedResultRelation program runtime primitives projectionIds
+          executionContinuation.callContinuation targetLocals rootAllocation finalHeadroom))
+      (.jmp fvarId arguments) clightTail root
+      (entryPremises :=
+        [CountsReady room, fun _ sourceState _ => CoveredFact frame owned sourceState, extra]) :=
+  LocatedRecursiveWith.counted_iff_fits.mpr <|
+    bodies.jump argumentsEnvironment header structural declared sourceExtends
+      (fun holds evaluated bound => by
+        obtain ⟨heap_eq, _⟩ := CertiLean.Runtime.State.heap_next_of_bindParams bound
+        refine ⟨?_, (holds.2.of_heap_eq heap_eq).mono roomFits⟩
+        rw [joinOwned]
+        rw [shape] at evaluated
+        exact CoveredFact.bindParams_jump holds.1 reorder distinct fresh evaluated bound)
+      extraJump
+
+/-- **The counted jump at the covered fact, for all programs.** Under join bodies simulated at
+headroom 0 and the covered fact of the owned locals `ownedAt j` of each join point `j` with room
+for increments by `roomAt j`, a jump `jmp j ids` with variable arguments has the counted
+simulation at the covered fact for the owned locals `owned` and every headroom `room` with
+`roomAt j ≤ room` (`roomFits`), when the owned locals of `j` are its owned parameters followed by
+the kept owned locals `outer`, `owned` is a permutation of the owned arguments of the jump,
+`outer` and the dropped locals `dropped`, the parameters of `j` have distinct names and no
+parameter has the name of a local of `outer`: `CountedJoinBodiesWith.coveredJump` at the further
+entry premise `True` (`CountedJoinBodies.withTrue_iff`, `LocatedRecursiveWith.withTrue_iff`). -/
+theorem CountedJoinBodies.coveredJump
     (bodies :
       CountedJoinBodies program runtime primitives projectionIds directContext lowered
         functionContinuation executionContinuation targetLocals rootAllocation reserved
@@ -219,15 +309,14 @@ theorem CountedJoinBodies.coveredJump
     CountedReturnRecursive program runtime primitives projectionIds directContext lowered
       functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
       returnType sourceJoins sourceResult room finalHeadroom (CoveredFact frame owned)
-      (.jmp fvarId arguments) root clightTail :=
-  CountedLocatedRecursiveWith.iff_fits.mpr <|
-    CountedJoinBodies.jump argumentsEnvironment header structural declared bodies sourceExtends
-      fun holds evaluated bound => by
-        obtain ⟨heap_eq, _⟩ := CertiLean.Runtime.State.heap_next_of_bindParams bound
-        refine ⟨?_, (holds.2.of_heap_eq heap_eq).mono roomFits⟩
-        rw [joinOwned]
-        rw [shape] at evaluated
-        exact CoveredFact.bindParams_jump holds.1 reorder distinct fresh evaluated bound
+      (.jmp fvarId arguments) root clightTail := by
+  unfold CountedReturnRecursive CountedLocatedRecursiveWith
+  exact LocatedRecursiveWith.withTrue_iff.mp
+    ((CountedJoinBodies.withTrue_iff.mp bodies).coveredJump argumentsEnvironment header structural
+      declared sourceExtends shape joinOwned reorder distinct fresh roomFits
+      fun _ _ _ _ held => held)
+
+end CoveredJump
 
 end
 

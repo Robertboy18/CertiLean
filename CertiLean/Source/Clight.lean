@@ -126,7 +126,7 @@ theorem returns_of_source {program : CheckedProgram} {runtime : Concrete.Runtime
     ∃ traces m,
       ClightSemantics.Steps (clightModel program runtime) entry call traces
         (.returning (EndToEnd.scalarValue scalar) returnContinuation m) :=
-  returns_of_execution (projectionIds := ⟨.one, .one, .one, .one, .one, .one, .one, .one, .one,
+  returns_of_execution (projectionIds := ⟨⟨.one, .one, .one, .one, .one, .one⟩, .one, .one, .one,
     .one, .one, .one, .one, .one, .one, .one, .one, .one, .one, .one, .one, .one⟩) source
     (execution _)
 

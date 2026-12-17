@@ -32,8 +32,6 @@ inductive Error where
   | entryPoint (error : EntryPointClight.Error)
   deriving Repr
 
-abbrev BuildResult (α : Type) := Except Error α
-
 structure GeneratedSections where
   initialization : InitializationClight.Program
   entryPoint : Option EntryPointClight.Program
@@ -79,7 +77,7 @@ def build
     (moduleName : Name)
     (environment : Resolve.EmitEnvironment)
     (declarations : Array (Decl .impure)) :
-    BuildResult GeneratedSections := do
+    Except Error GeneratedSections := do
   let initialization ←
     Except.mapError Error.initialization <|
       InitializationClight.build
@@ -261,10 +259,10 @@ theorem Certificate.initializationBuild_eq
                 resolved.environment
                 declaration with
           | error error =>
-              simp [Except.mapError, entry_eq,
+              simp [entry_eq,
                 Functor.map, Except.map] at built
           | ok entryPoint =>
-              simp [Except.mapError, entry_eq,
+              simp [entry_eq,
                 Functor.map, Except.map] at built
               have sections_eq :
                   { initialization := initialization
@@ -334,10 +332,10 @@ theorem Certificate.entryPointBuild_eq
                 resolved.environment
                 declaration with
           | error error =>
-              simp [Except.mapError, buildEntry_eq,
+              simp [buildEntry_eq,
                 Functor.map, Except.map] at built
           | ok builtEntryPoint =>
-              simp [Except.mapError, buildEntry_eq,
+              simp [buildEntry_eq,
                 Functor.map, Except.map] at built
               have sections_eq :
                   { initialization := initialization

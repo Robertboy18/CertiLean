@@ -123,7 +123,7 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EndToEnd
 
 /-- `Closing.Input.CalleeEntryReady.entryCountedRefines` over a `CountedBodyReady` body without
-shapes at the zero floor. -/
+shapes at the zero floor, for a body whose setters are guarded (`Runtime.setsGuarded`). -/
 example {input : Closing.Input} (ready : input.CalleeEntryReady) (body : input.CalleeBody)
     {shapes : Simulation.Concrete.Heap.ShapeContext} {headroom : Nat}
     (bodyReady :
@@ -131,12 +131,13 @@ example {input : Closing.Input} (ready : input.CalleeEntryReady) (body : input.C
         dispatcherIds [input.declaration]
         (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
         input.functions (ready.callee body input.program (dispatcher input.program)) shapes false
-        headroom (fun _ => 0) input.code) :
+        headroom (fun _ => 0) input.code)
+    (guarded : CertiLean.Runtime.setsGuarded true [] [] input.code = true) :
     EntryCountedRefines input.program input.function input.declaration input.code 0 :=
-  ready.entryCountedRefines body (bodyReady.calleeBodyReadyAt rfl fun _ => rfl)
+  ready.entryCountedRefines body (bodyReady.calleeBodyReadyAt rfl fun _ => rfl) fun _ => guarded
 
 /-- `Closing.Input.CalleeReady.entryCountedRefines` over a `CountedBodyReady` body without shapes
-at the zero floor. -/
+at the zero floor, for a body whose setters are guarded (`Runtime.setsGuarded`). -/
 example {input : Closing.Input} (ready : input.CalleeReady)
     {shapes : Simulation.Concrete.Heap.ShapeContext} {headroom : Nat}
     (bodyReady :
@@ -144,12 +145,13 @@ example {input : Closing.Input} (ready : input.CalleeReady)
         dispatcherIds [input.declaration]
         (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
         input.functions (ready.callee input.program (dispatcher input.program)) shapes false
-        headroom (fun _ => 0) input.code) :
+        headroom (fun _ => 0) input.code)
+    (guarded : CertiLean.Runtime.setsGuarded true [] [] input.code = true) :
     EntryCountedRefines input.program input.function input.declaration input.code 0 :=
-  ready.entryCountedRefines (bodyReady.calleeBodyReadyAt rfl fun _ => rfl)
+  ready.entryCountedRefines (bodyReady.calleeBodyReadyAt rfl fun _ => rfl) fun _ => guarded
 
 /-- `Closing.Input.LineCalleeReady.entryCountedRefines` over a `CountedBodyReady` body without
-shapes at the zero floor. -/
+shapes at the zero floor, for a body whose setters are guarded (`Runtime.setsGuarded`). -/
 example {input : Closing.Input} (ready : input.LineCalleeReady)
     {shapes : Simulation.Concrete.Heap.ShapeContext} {headroom : Nat}
     (bodyReady :
@@ -157,9 +159,10 @@ example {input : Closing.Input} (ready : input.LineCalleeReady)
         dispatcherIds [input.declaration]
         (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
         input.functions (ready.callee input.program (dispatcher input.program)) shapes false
-        headroom (fun _ => 0) input.code) :
+        headroom (fun _ => 0) input.code)
+    (guarded : CertiLean.Runtime.setsGuarded true [] [] input.code = true) :
     EntryCountedRefines input.program input.function input.declaration input.code 0 :=
-  ready.entryCountedRefines (bodyReady.calleeBodyReadyAt rfl fun _ => rfl)
+  ready.entryCountedRefines (bodyReady.calleeBodyReadyAt rfl fun _ => rfl) fun _ => guarded
 
 end CountedBodyReadyStatements
 
@@ -172,7 +175,8 @@ open CertiLean.EmitC CertiLean.EmitC.Simulation CertiLean.Simulation.Concrete.He
 
 /-- `CalleeBodyReadyAt.countedClightCallRun_zero` under the primitive calls `primitives.call`,
 its statement before it took a call relation `R` of closed calls of the module, from the arguments
-of the parameters that are not void (`nonvoidEntries`). -/
+of the parameters that are not void (`nonvoidEntries`), for primitives that keep counted objects
+writable and a body whose setters are guarded when the run is counted. -/
 example {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -201,14 +205,16 @@ example {moduleName : Name} {declarationNames : Array Name} {output : String}
         (Source.Model.enter state) = some entryState)
     (execution :
       Exec (Runtime.model primitives) .empty entryState callee.code
-        (.returned result bodyState)) :
+        (.returned result bodyState))
+    (keeps : counted = true → primitives.KeepsCounted)
+    (guarded : counted = true → Runtime.setsGuarded true [] [] callee.code = true) :
     CountedClightCallRun program runtime projectionIds callee.lowered.function
       (GeneratedValueType · callee.declaration.type) 0 0
       (nonvoidEntries callee.declaration.params.toList arguments) state
       (Source.Model.leave state bodyState) result :=
   ready.countedClightCallRun_zero checkedProgramInput
     (fun _ _ _ _ _ call => Source.closedCall_prim call) refined callee entries baseContext_eq
-    typed bound execution
+    typed bound execution keeps guarded
 
 end CountedClightCallRunStatement
 

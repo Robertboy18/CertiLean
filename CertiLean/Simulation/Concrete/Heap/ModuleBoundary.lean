@@ -32,6 +32,10 @@ The closed calls of a `CountedModule` keep the shapes of the caller's heap, and 
   `CountedClightCallReturn` of a function, the call of that function that returns a related
   value at every call continuation (`CountedClightCallReturn.returning`); the four theorems
   below on placed arguments are this theorem at their call returns.
+  `CountedClightCallReturn.returning_of_presentImageArguments` is the same from the entries of
+  the arguments at the parameters that a predicate does not mark (`presentEntries`), as a C
+  function without C parameters at the void ones is called; the theorem above is its case at no
+  parameters.
 * `CountedModule.returning_of_imageArguments`: from the same placed arguments, at every call
   continuation, the call of the generated function steps to a returning state, the state of
   `Source.Claim.clightRun`, with a result value related to the closed call's result
@@ -111,78 +115,17 @@ theorem CountedCallRunReady.returnShaped
         Exec (Runtime.model primitives) joins state code outcome →
           ReturnShaped (primitives := primitives) none state outcome := by
   induction ready with
-  | «return» fvarId =>
-      intro joins state outcome _ _ below execution
-      obtain ⟨value, -, rfl⟩ := (Exec.return_iff _ _ _ _ _).1 execution
-      exact ⟨ShapesKept.refl _, below, Shaped.none _ _⟩
+  | «return» fvarId => exact RunKeepsShapes.return fvarId
   | projection _ _ _ valueShape _ unclaimed _ nextShaped =>
-      intro joins state outcome above fits below execution
-      obtain ⟨evaluated, value, evaluation, next⟩ := (Exec.let_iff _ _ _ _ _ _).1 execution
-      rw [valueShape] at evaluation
-      obtain ⟨object, -, projection⟩ :=
-        (EvalLet.objectProjection_iff _ _ _ _ _ _ _).1 evaluation
-      cases projection
-      have shaped := nextShaped (above.write_of_eq_zero unclaimed) (fits.write _ _) below next
-      exact ReturnShaped.prepend (ShapesKept.refl _) shaped
-  | inc _ _ _ _ nextShaped =>
-      intro joins state outcome above fits below execution
-      obtain ⟨value, incremented, read, increment, next⟩ :=
-        (Exec.increment_iff _ _ _ _ _ _ _ _ _).1 execution
-      have step := ShapeStep.increment increment
-      have room := fits.mono (Nat.le_add_left _ _)
-      exact ReturnShaped.prepend step.kept
-        (nextShaped (above.increment read increment room) (fits.increment increment)
-          (step.belowNext below) next)
-  | @dec _ floor _ _ _ decrementRefinement _ _ _ shared _ nextShaped =>
-      intro joins state outcome above fits below execution
-      obtain ⟨value, decremented, read, decrement, next⟩ :=
-        (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).1 execution
-      have nonfinal :=
-        CountsAbove.decrementNonfinal_of_referenceDecrement above.countsAbove
-          (floor := fun fvarId => floor fvarId - 1) (Nat.sub_pos_of_lt shared) read
-          (decrementRefinement.decrement decrement)
-      have step := ShapeStep.decrementNonfinal nonfinal
-      exact ReturnShaped.prepend step.kept
-        (nextShaped (above.decrementNonfinal nonfinal) (fits.decrementNonfinal nonfinal)
-          (step.belowNext below) next)
-  | @checkedDec _ floor _ _ _ _ _ decrementRefinement _ _ _ shared _ nextShaped =>
-      intro joins state outcome above fits below execution
-      obtain ⟨value, decremented, read, decrement, next⟩ :=
-        (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).1 execution
-      have nonfinal :=
-        CountsAbove.decrementNonfinal_of_referenceDecrement above.countsAbove
-          (floor := fun fvarId => floor fvarId - 1) (Nat.sub_pos_of_lt shared) read
-          (decrementRefinement.decrement decrement)
-      have step := ShapeStep.decrementNonfinal nonfinal
-      exact ReturnShaped.prepend step.kept
-        (nextShaped (above.decrementNonfinal nonfinal) (fits.decrementNonfinal nonfinal)
-          (step.belowNext below) next)
-  | @decCall _ floor _ _ _ decrementRefinement _ _ shared _ nextShaped =>
-      intro joins state outcome above fits below execution
-      obtain ⟨value, decremented, read, decrement, next⟩ :=
-        (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).1 execution
-      have nonfinal :=
-        CountsAbove.decrementNonfinal_of_referenceDecrement above.countsAbove
-          (floor := fun fvarId => floor fvarId - 1) (Nat.sub_pos_of_lt shared) read
-          (decrementRefinement.decrement decrement)
-      have step := ShapeStep.decrementNonfinal nonfinal
-      exact ReturnShaped.prepend step.kept
-        (nextShaped (above.decrementNonfinal nonfinal) (fits.decrementNonfinal nonfinal)
-          (step.belowNext below) next)
-  | persistentInc _ nextShaped =>
-      intro joins state outcome above fits below execution
-      obtain ⟨value, incremented, -, increment, next⟩ :=
-        (Exec.increment_iff _ _ _ _ _ _ _ _ _).1 execution
-      have step := ShapeStep.increment increment
-      exact ReturnShaped.prepend step.kept
-        (nextShaped (above.increment_keep increment nofun) (by cases increment; exact fits)
-          (step.belowNext below) next)
+      exact RunKeepsShapes.projection valueShape unclaimed nextShaped
+  | inc _ _ _ _ nextShaped => exact RunKeepsShapes.inc nextShaped
+  | dec decrementRefinement _ _ _ shared _ nextShaped
+  | checkedDec _ decrementRefinement _ _ _ shared _ nextShaped
+  | decCall decrementRefinement _ _ shared _ nextShaped =>
+      exact RunKeepsShapes.dec decrementRefinement shared nextShaped
+  | persistentInc _ nextShaped => exact RunKeepsShapes.persistentInc nextShaped
   | persistentDec decrementRefinement _ nextShaped =>
-      intro joins state outcome above fits below execution
-      obtain ⟨value, decremented, -, decrement, next⟩ :=
-        (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).1 execution
-      obtain rfl := decrementRefinement.persistent_state_eq decrement
-      exact nextShaped above fits below next
+      exact RunKeepsShapes.persistentDec decrementRefinement nextShaped
   | @call headroom floor declaration _ signature callLet _ signature_eq _ meets unclaimed _ _ _
       nextShaped =>
       intro joins state outcome above fits below execution
@@ -202,13 +145,13 @@ theorem CountedCallRunReady.returnShaped
       exact ReturnShaped.prepend kept shaped
   | unbox _ _ boxing valueShape _ unclaimed _ nextShaped
   | unboxNarrow _ _ boxing valueShape _ unclaimed _ nextShaped =>
-      intro joins state outcome above fits below execution
-      obtain ⟨evaluated, value, evaluation, next⟩ := (Exec.let_iff _ _ _ _ _ _).1 execution
-      rw [valueShape] at evaluation
-      obtain ⟨input, -, unbox⟩ := (EvalLet.unbox_iff _ _ _ _ _ _).1 evaluation
-      cases (boxing.unbox _ _ _ _ _ unbox).preservesState
-      have shaped := nextShaped (above.write_of_eq_zero unclaimed) (fits.write _ _) below next
-      exact ReturnShaped.prepend (ShapesKept.refl _) shaped
+      exact RunKeepsShapes.letKeep
+        (fun evaluation => by
+          rw [valueShape] at evaluation
+          obtain ⟨input, -, unbox⟩ := (EvalLet.unbox_iff _ _ _ _ _ _).1 evaluation
+          cases (boxing.unbox _ _ _ _ _ unbox).preservesState
+          rfl)
+        unclaimed nextShaped
 
 /--
 **The closed calls of a counted module keep shapes (claim level 1).**
@@ -447,7 +390,7 @@ theorem CountedModule.heapBoundary_of_imageArguments
                 finalAllocation finalState finalMemory ∧
               finalAllocation.ValueRelation result resultValue ∧
               GeneratedValueType result signature.callee.declaration.type := by
-  obtain ⟨allocation, boundary, related⟩ :=
+  obtain ⟨allocation, boundary, related, -⟩ :=
     HeapBoundary.of_imageArguments projectionIds inputs initialMemory room
   refine ⟨allocation, boundary, fun call caller callerLocals callerTemps continuation temporary => ?_⟩
   obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, -, after,
@@ -464,6 +407,62 @@ theorem CountedModule.heapBoundary_of_imageArguments
       resultTyped⟩
 
 /--
+**Counted call returns on placed arguments return at the top level, from the arguments at the
+parameters that `drop` does not mark (claim level 1).** For arguments placed by a heap image
+(`ImageArguments`), parameters `parameters`, every initial memory `initialMemory` and every
+headroom with `1 + (headroom + cost) < 2 ^ 31`, when every source call `called` from the source
+state of the image is a `CountedClightCallReturn` of `function` from `headroom + cost` on the
+entries of the source arguments at the parameters that `drop` does not mark (`presentEntries`,
+`run`), some world carries the `HeapBoundary` of the source state of the image in the placed
+memory, and every such call is matched, at every call continuation, by the call of `function` on
+the entries of the C arguments at those parameters, which returns a related value in a world
+extending the first: `HeapBoundary.of_imageArguments`, `ArgumentsRelation.presentEntries` and
+`CountedClightCallReturn.returning`.
+-/
+theorem CountedClightCallReturn.returning_of_presentImageArguments
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {function : Clight.Function} {resultTyped : CertiLean.Runtime.Value → Prop}
+    {called : CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    (drop : Param .impure → Bool) (parameters : List (Param .impure))
+    (inputs : ImageArguments) (initialMemory : Memory.State) {cost headroom finalHeadroom : Nat}
+    (room : 1 + (headroom + cost) < 2 ^ 31)
+    (run : ∀ {finalState result}, called finalState result →
+      CountedClightCallReturn program runtime projectionIds function resultTyped (headroom + cost)
+        finalHeadroom (presentEntries drop parameters inputs.sources) inputs.image.source
+        finalState result)
+    (casted :
+      ArgumentsCasted program runtime (inputs.image.target initialMemory).1
+        (function.parameters.map Prod.snd)
+        (presentEntries drop parameters (inputs.targets initialMemory))) :
+    ∃ allocation,
+      HeapBoundary projectionIds (LocalBlock HeapImage.noLocals) (fun _ => none)
+          (headroom + cost) allocation inputs.image.source
+          (inputs.image.target initialMemory).1 ∧
+        ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
+          called finalState result →
+          ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
+            continuation.IsCall →
+            ∃ resultValue finalMemory finalAllocation traces,
+              ClightSemantics.Steps (clightModel program runtime)
+                  (Clight1FunctionEntry program runtime)
+                  (.calling (.internal function)
+                    (presentEntries drop parameters (inputs.targets initialMemory)) continuation
+                    (inputs.image.target initialMemory).1)
+                  traces
+                  (.returning resultValue continuation.callContinuation finalMemory) ∧
+                allocation.Extends finalAllocation ∧
+                finalAllocation.ValueRelation result resultValue := by
+  obtain ⟨allocation, boundary, related, -⟩ :=
+    HeapBoundary.of_imageArguments projectionIds inputs initialMemory room
+  refine ⟨allocation, boundary, fun call _ isCall => ?_⟩
+  exact (run call).returning isCall boundary.relation boundary.counts
+    (fun _ held => by
+      obtain ⟨_, _, lookup⟩ := held
+      first | cases lookup | simp [HeapImage.noLocals] at lookup)
+    (related.presentEntries drop parameters) casted
+
+/--
 **Counted call returns on placed arguments return at the top level (claim level 1).** For
 arguments placed by a heap image (`ImageArguments`), every initial memory `initialMemory` and every
 headroom with `1 + (headroom + cost) < 2 ^ 31`, when every source call `called` from the source
@@ -471,7 +470,7 @@ state of the image on the source arguments is a `CountedClightCallReturn` of `fu
 `headroom + cost` (`run`), some world carries the `HeapBoundary` of the source state of the image in
 the placed memory, and every such call is matched, at every call continuation, by the call of
 `function` on the C arguments, which returns a related value in a world extending the first:
-`HeapBoundary.of_imageArguments` and `CountedClightCallReturn.returning`.
+`CountedClightCallReturn.returning_of_presentImageArguments` at no parameters.
 -/
 theorem CountedClightCallReturn.returning_of_imageArguments
     {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -502,15 +501,9 @@ theorem CountedClightCallReturn.returning_of_imageArguments
                   traces
                   (.returning resultValue continuation.callContinuation finalMemory) ∧
                 allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue := by
-  obtain ⟨allocation, boundary, related⟩ :=
-    HeapBoundary.of_imageArguments projectionIds inputs initialMemory room
-  refine ⟨allocation, boundary, fun call _ isCall => ?_⟩
-  exact (run call).returning isCall boundary.relation boundary.counts
-    (fun _ held => by
-      obtain ⟨_, _, lookup⟩ := held
-      first | cases lookup | simp [HeapImage.noLocals] at lookup)
-    related casted
+                finalAllocation.ValueRelation result resultValue :=
+  CountedClightCallReturn.returning_of_presentImageArguments (fun _ => false) [] inputs
+    initialMemory room run casted
 
 /--
 **A counted module called on placed arguments returns at the top level (claim level 1).** For a

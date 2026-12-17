@@ -112,41 +112,12 @@ def internalDeclaration : Decl .impure where
   inlineAttr? := none
 
 /--
-The emitter's view of this module's environment. It answers every query the
-emitter makes for this module as the real environment does; the bridge check
-compares each answer.
+The emitter's view of this module's environment: the example view with the export of
+`firstExport` as `t3_first_export`. It answers every query the emitter makes for this module as the real
+environment does; the bridge check compares each answer.
 -/
-def environment : Resolve.EmitEnvironment where
-  imports := #[
-    { module := `Init },
-    { module := `Init, isMeta := true },
-    { module := `CertiLean.Program.Unit },
-    { module := `CertiLean.Tactic.Kernel }]
-  isModule := false
-  package? := some package
-  importPackage? moduleName :=
-    if moduleName == `Init then
-      some none
-    else if moduleName == `CertiLean.Program.Unit ||
-        moduleName == `CertiLean.Tactic.Kernel then
-      some (some package)
-    else
-      none
-  usesModuleFrom modulePrefix := modulePrefix == `Lean
-  constantType? _ := none
-  exportName? name := if name == ``firstExport then some exportedName else none
-  symbolStem name := Mangle.name name ("lp_" ++ Mangle.string package ++ "_")
-  isSimpleGroundDecl _ := false
-  isClosedTermName _ := false
-  externAttrData? _ := none
-  externNameFor? _ _ := none
-  isExternC _ := false
-  hasInitAttr _ := false
-  isIOUnitInitFn _ := false
-  isIOUnitBuiltinInitFn _ := false
-  initFnName? _ := none
-  builtinInitFnName? _ := none
-  isMarkedMeta _ := false
+def environment : Resolve.EmitEnvironment :=
+  exportEnvironment ``firstExport exportedName
 
 /-- The C names and modes the emitter resolves for `firstExport`. -/
 def information : Direct.FunctionInfo where

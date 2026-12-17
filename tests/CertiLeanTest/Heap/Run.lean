@@ -186,12 +186,12 @@ def stringState : CertiLean.Runtime.State :=
 /-- The source object of the cell `some 7`, with count 1. -/
 def cellObject : CertiLean.Runtime.HeapObject :=
   CertiLean.Runtime.HeapObject.initialConstructor
-    (ConstructorImage.info ⟨1, [.tagged (7 : UInt32).toNat]⟩) [.tagged (7 : UInt32).toNat]
+    (ConstructorImage.info ⟨1, [.tagged (7 : UInt32).toNat], [], []⟩) [.tagged (7 : UInt32).toNat]
 
 /-- The source object of the pair `(some 7, 3)`, with count 1. -/
 def pairObject : CertiLean.Runtime.HeapObject :=
   CertiLean.Runtime.HeapObject.initialConstructor
-    (ConstructorImage.info ⟨0, [.ref 0, .tagged (3 : UInt32).toNat]⟩)
+    (ConstructorImage.info ⟨0, [.ref 0, .tagged (3 : UInt32).toNat], [], []⟩)
     [.heap 0, .tagged (3 : UInt32).toNat]
 
 /-- The pair with count 2. -/
@@ -263,7 +263,8 @@ theorem firstExport_placement (ids : ProjectionHeaderClight.Identifiers) (o : Op
           (argumentImage o n).1.source ((argumentImage o n).1.target initialMemory).1 ∧
         allocation.ArgumentsRelation [(argumentImage o n).2.source]
           [(argumentImage o n).2.target ((argumentImage o n).1.target initialMemory).2] :=
-  HeapBoundary.of_imageArguments ids (firstExportArguments o n) initialMemory room
+  (HeapBoundary.of_imageArguments ids (firstExportArguments o n) initialMemory room).imp
+    fun _ placed => ⟨placed.1, placed.2.1⟩
 
 /-! ## The source run of the callee -/
 

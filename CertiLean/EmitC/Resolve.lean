@@ -8,7 +8,7 @@ import Lean.Compiler.ClosedTermCache
 import Lean.Compiler.LCNF.EmitUtil
 import Lean.Compiler.LCNF.Internalize
 import CertiLean.EmitC.Direct
-import CertiLean.EmitC.FVarTrie
+import CertiLean.EmitC.KeyTrie
 
 /-!
 # Resolution of LCNF data for C emission
@@ -199,18 +199,19 @@ def joinDeclaration?
     Option (FunDecl .impure) :=
   locals.funDecls.lookup fvarId
 
-/-- The three association lists of a `LocalTable`, each split into the 64 leaves of an `FVarTrie` by the index of the
+/-- The three association lists of a `LocalTable`, each split into the leaves of a `KeyTrie` by the index of the
 free variable. -/
 structure LocalIndex where
-  letDecls : FVarTrie (LetDecl .impure)
-  params : FVarTrie (Param .impure)
-  funDecls : FVarTrie (FunDecl .impure)
+  letDecls : KeyTrie FVarId (LetDecl .impure)
+  params : KeyTrie FVarId (Param .impure)
+  funDecls : KeyTrie FVarId (FunDecl .impure)
 
-/-- The `LocalIndex` of a local table: each of its lists in the leaves of an `FVarTrie` of depth 6. -/
+/-- The `LocalIndex` of a local table: each of its lists in the leaves of a `KeyTrie` by `FVarId.index`, of the
+depth `KeyTrie.depthFor` of the length of the list, so that a leaf holds a few entries when the indices spread. -/
 def LocalTable.index (locals : LocalTable) : LocalIndex where
-  letDecls := .ofList 6 locals.letDecls
-  params := .ofList 6 locals.params
-  funDecls := .ofList 6 locals.funDecls
+  letDecls := .ofList FVarId.index (KeyTrie.depthFor locals.letDecls.length) locals.letDecls
+  params := .ofList FVarId.index (KeyTrie.depthFor locals.params.length) locals.params
+  funDecls := .ofList FVarId.index (KeyTrie.depthFor locals.funDecls.length) locals.funDecls
 
 /-- The local table of the entries of `index` in the leaves of `fvarId`: the locals of the same index as `fvarId`. A
 lookup of `fvarId` in it scans one leaf of each list instead of the whole list. -/
@@ -223,17 +224,17 @@ def LocalIndex.table (index : LocalIndex) (fvarId : FVarId) : LocalTable where
 theorem surfaceLocalName?_index_table (locals : LocalTable) (fvarId : FVarId) :
     surfaceLocalName? (locals.index.table fvarId) fvarId = surfaceLocalName? locals fvarId := by
   simp only [surfaceLocalName?, localBinderName?, LocalIndex.table, LocalTable.index,
-    FVarTrie.lookup_bucket_ofList]
+    KeyTrie.lookup_bucket_ofList]
 
 /-- `localType?` of a free variable in the leaves of its index is `localType?` in the whole table. -/
 theorem localType?_index_table (locals : LocalTable) (fvarId : FVarId) :
     localType? (locals.index.table fvarId) fvarId = localType? locals fvarId := by
-  simp only [localType?, LocalIndex.table, LocalTable.index, FVarTrie.lookup_bucket_ofList]
+  simp only [localType?, LocalIndex.table, LocalTable.index, KeyTrie.lookup_bucket_ofList]
 
 /-- `joinDeclaration?` of a free variable in the leaves of its index is `joinDeclaration?` in the whole table. -/
 theorem joinDeclaration?_index_table (locals : LocalTable) (fvarId : FVarId) :
     joinDeclaration? (locals.index.table fvarId) fvarId = joinDeclaration? locals fvarId := by
-  simp only [joinDeclaration?, LocalIndex.table, LocalTable.index, FVarTrie.lookup_bucket_ofList]
+  simp only [joinDeclaration?, LocalIndex.table, LocalTable.index, KeyTrie.lookup_bucket_ofList]
 
 end ByteComparisons
 
@@ -245,9 +246,6 @@ inductive Error where
   | duplicateFunction (name : Name)
   deriving Repr
 
-/-- The result of a resolution step, failing with a resolution `Error`. -/
-abbrev ResolveResult (α : Type) := Except Error α
-
 section ByteComparisons
 
 attribute [local instance high] Utf8.Name.bytesBEq
@@ -257,7 +255,7 @@ Transparent specification of `toCName`, excluding only its private
 memoization cache. The name is compared with `main` by the UTF-8 bytes of its components (`Utf8.Name.bytesBEq`).
 -/
 def cName (environment : EmitEnvironment) (name : Name) :
-    ResolveResult String :=
+    Except Error String :=
   match environment.exportName? name with
   | some (.str .anonymous exported) =>
       .ok exported
@@ -277,7 +275,7 @@ Transparent specification of `toCInitName`, excluding only its
 private memoization cache.
 -/
 def cInitName (environment : EmitEnvironment) (name : Name) :
-    ResolveResult String :=
+    Except Error String :=
   match environment.exportName? name with
   | some (.str .anonymous exported) =>
       .ok ("_init_" ++ exported)
@@ -321,7 +319,7 @@ entry, `ordinary` for an opaque entry or none, and the error `unsupportedExternM
 looked up by `externEntryFor?`, which compares the backend names by their UTF-8 bytes. -/
 def callMode
     (environment : EmitEnvironment) (name : Name) :
-    ResolveResult Direct.CallMode :=
+    Except Error Direct.CallMode :=
   match (environment.externAttrData? name).bind
       (externEntryFor? · `c) with
   | some (.standard _ externName) =>
@@ -396,7 +394,7 @@ def functionInfo
     (environment : EmitEnvironment)
     (isLocal : Bool)
     (signature : Signature .impure) :
-    ResolveResult Direct.FunctionInfo := do
+    Except Error Direct.FunctionInfo := do
   let resolvedCName ← cName environment signature.name
   let resolvedInitName ← cInitName environment signature.name
   return {
@@ -441,43 +439,72 @@ def FunctionTable.lookup
   table.entries.find? fun information =>
     information.signature.name == name
 
+/-- The entries of a function table keyed by the names of their signatures, in the leaves of a `KeyTrie` by
+`Name.index`, of the depth `KeyTrie.depthFor` of the number of entries. -/
+def FunctionTable.index (table : FunctionTable) : KeyTrie Name Direct.FunctionInfo :=
+  .ofList Name.index (KeyTrie.depthFor table.entries.length)
+    (table.entries.map fun information => (information.signature.name, information))
+
+/-- The entry of a name in its leaf of `table.index`, the names compared by the UTF-8 bytes of their components. -/
+def FunctionTable.indexed (table : FunctionTable) : Name → Option Direct.FunctionInfo :=
+  let index := table.index
+  fun name => (index.bucket (Name.index name)).lookup name
+
+/-- The lookup of a name in its leaf of `table.index` is `FunctionTable.lookup`, the first entry of that name. -/
+theorem FunctionTable.indexed_eq (table : FunctionTable) (name : Name) :
+    table.indexed name = table.lookup name := by
+  show (table.index.bucket (Name.index name)).lookup name = _
+  rw [FunctionTable.index, KeyTrie.lookup_bucket_ofList, FunctionTable.lookup]
+  induction table.entries with
+  | nil => rfl
+  | cons information entries ih =>
+    simp only [List.map_cons, List.lookup, List.find?_cons]
+    by_cases same : information.signature.name = name
+    · rw [same, beq_self_eq_true]
+    · rw [beq_false_of_ne same, beq_false_of_ne (Ne.symm same), ih]
+
 end ByteComparisons
 
-private def FunctionTable.insert
-    (table : FunctionTable)
-    (information : Direct.FunctionInfo) :
-    ResolveResult FunctionTable := do
-  let name := information.signature.name
-  if table.lookup name |>.isSome then
-    throw (.duplicateFunction name)
-  return {
-    entries := table.entries ++ [information]
-  }
+section ByteComparisons
 
-private def addSignatures
+attribute [local instance high] Utf8.Name.bytesBEq
+
+/-- Resolve the signatures in order by `functionInfo` onto `resolved`: the entries so far, newest first, and the names
+of their signatures in the leaves of a `KeyTrie` by `Name.index`. Fails on a resolution error or on a name that is
+already there (compared by the UTF-8 bytes of its components). -/
+def addSignatures
     (environment : EmitEnvironment)
     (isLocal : Bool) :
-    List (Signature .impure) → FunctionTable →
-      ResolveResult FunctionTable
-  | [], initial =>
-      .ok initial
-  | signature :: signatures, initial => do
-      let table ←
-        initial.insert
-          (← functionInfo environment isLocal signature)
-      addSignatures environment isLocal signatures table
+    List (Signature .impure) → List Direct.FunctionInfo × KeyTrie Name Unit →
+      Except Error (List Direct.FunctionInfo × KeyTrie Name Unit)
+  | [], resolved =>
+      .ok resolved
+  | signature :: signatures, (entries, seen) => do
+      let information ← functionInfo environment isLocal signature
+      let name := information.signature.name
+      let key := Name.index name
+      if ((seen.bucket key).lookup name).isSome then
+        throw (.duplicateFunction name)
+      addSignatures environment isLocal signatures
+        (information :: entries, seen.insert key (name, ()))
+
+end ByteComparisons
 
 /-- The function table of the local declarations followed by the other-module signatures, each resolved by
-`functionInfo`; fails on a resolution error or on a name that occurs twice. -/
+`functionInfo`, in that order; fails on a resolution error or on a name that occurs twice, at the first such
+signature. -/
 def resolveFunctionTable
     (environment : EmitEnvironment)
     (localDeclarations : Array (Decl .impure))
     (otherModuleDeclarations : Array (Signature .impure)) :
-    ResolveResult FunctionTable := do
-  let table ←
+    Except Error FunctionTable := do
+  let resolved ←
     addSignatures environment true
-      (localDeclarations.toList.map Decl.toSignature) { entries := [] }
-  addSignatures environment false otherModuleDeclarations.toList table
+      (localDeclarations.toList.map Decl.toSignature)
+      ([], .empty (KeyTrie.depthFor (localDeclarations.size + otherModuleDeclarations.size)))
+  let (entries, _) ←
+    addSignatures environment false otherModuleDeclarations.toList resolved
+  return { entries := entries.reverse }
 
 /-- The data a function section is emitted against that does not come from the environment: the closure argument limit,
 a valid target model, and a partial map from inline extern calls to `Surface.InlineExpansion`s of their expanded
@@ -520,7 +547,7 @@ def resolveFunctionSection
     (localDeclarations : Array (Decl .impure))
     (internalized : InternalizedDeclarations)
     (otherModuleDeclarations : Array (Signature .impure)) :
-    ResolveResult FunctionSection :=
+    Except Error FunctionSection :=
   match functions_eq :
       resolveFunctionTable environment internalized.declarations
         otherModuleDeclarations with
@@ -544,7 +571,7 @@ signatures `used.2`.
 def prepareUsedDeclarations
     (declarationNames : Array Name)
     (used : Array (Decl .impure) × Array (Signature .impure)) :
-    CoreM (ResolveResult FunctionSection) := do
+    CoreM (Except Error FunctionSection) := do
   let (localDeclarations, otherModuleDeclarations) := used
   let environment ← getEnv
   let indexMap :=
@@ -568,7 +595,7 @@ Collect, sort, and internalize exactly the declarations selected by the public
 -/
 def prepareFunctionSection
     (declarationNames : Array Name) :
-    CoreM (ResolveResult FunctionSection) := do
+    CoreM (Except Error FunctionSection) := do
   prepareUsedDeclarations declarationNames (← collectUsedDecls declarationNames)
 
 /-- The state of `collectUsedDeclsCut`: the names visited, the local declarations and the
@@ -619,8 +646,10 @@ where
     | _ => return ()
 
 /-- The `Direct.Context` of a resolved function section: local names, types and join points from the internalized
-locals (looked up in the leaves of their index, `LocalTable.index`), function information from the function table, the
-fields of `runtime`, and the default current function with no parameters. -/
+locals (looked up in the leaves of their index, `LocalTable.index`), function information from the leaves of the index
+of the function table (`FunctionTable.indexed`, the same answers as `FunctionTable.lookup` by
+`FunctionSection.context_functionInfo`), the fields of `runtime`, and the default current function with no parameters.
+-/
 def FunctionSection.context
     (resolved : FunctionSection)
     (runtime : RuntimeBoundary) : Direct.Context := {
@@ -628,8 +657,7 @@ def FunctionSection.context
     surfaceLocalName? (resolved.internalized.locals.index.table fvarId) fvarId
   localType := fun fvarId =>
     localType? (resolved.internalized.locals.index.table fvarId) fvarId
-  functionInfo :=
-    resolved.functions.lookup
+  functionInfo := resolved.functions.indexed
   joinInfo := fun fvarId =>
     joinDeclaration? (resolved.internalized.locals.index.table fvarId) fvarId
   currentFunction := default
@@ -650,7 +678,7 @@ internalized declarations, in its context under `runtime`. -/
 def FunctionSection.emit
     (resolved : FunctionSection)
     (runtime : RuntimeBoundary) :
-    Direct.EmitResult Surface.TranslationUnit :=
+    Except Direct.Error Surface.TranslationUnit :=
   Direct.emitFunctionSection
     (resolved.context runtime)
     resolved.otherModuleNames
@@ -691,5 +719,16 @@ The context of a resolved function section finds the declaration of a join point
     (resolved.context runtime).joinInfo fvarId =
       joinDeclaration? resolved.internalized.locals fvarId :=
   joinDeclaration?_index_table _ fvarId
+
+/--
+The context of a resolved function section finds the information of a function by
+`FunctionTable.lookup` over the function table.
+-/
+@[simp] theorem FunctionSection.context_functionInfo
+    (resolved : FunctionSection)
+    (runtime : RuntimeBoundary)
+    (name : Name) :
+    (resolved.context runtime).functionInfo name = resolved.functions.lookup name :=
+  FunctionTable.indexed_eq _ name
 
 end CertiLean.EmitC.Resolve

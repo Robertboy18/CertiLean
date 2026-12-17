@@ -34,10 +34,11 @@ execution of `code` has a recursive generated-body simulation under `resultRelat
   `withEntryPremises_iff` reads the entry premises as one conjunction.
 
 `LocatedRecursiveWith.introWith` (at every list of entry premises, `LocatedRecursiveWith.intro` at
-none) and `LocatedRecursiveWith.elim` relate it to the form whose premises are the propositions
-`RootFrame.Premises`, `RootFrame.Preserves` and `InvariantHolds`, which are `True` at `none`. The
-frame facts `RootFrame.Preserves.existing` and `RootFrame.Preserves.assignLocation` hold at every
-frame, so a step of the recursion is proved once, for every frame, invariant and result relation.
+none) and `LocatedRecursiveWith.elimWith` (likewise, `LocatedRecursiveWith.elim` at none) relate it
+to the form whose premises are the propositions `RootFrame.Premises`, `RootFrame.Preserves` and
+`InvariantHolds`, which are `True` at `none`. The frame facts `RootFrame.Preserves.existing` and
+`RootFrame.Preserves.assignLocation` hold at every frame, so a step of the recursion is proved once,
+for every frame, invariant and result relation.
 `RootFrame.resultRelation` is the result relation of a leaf at a frame, and
 `RootFrame.ReturnReady` and `LetPreservesWith` are the premises
 of a `return` and of a `let` at a frame and an invariant.
@@ -524,6 +525,52 @@ theorem elim
       preserved execution
   · exact recursive premises.1 premises.2.1 premises.2.2.1 premises.2.2.2 located typed holds
       extension preserved execution
+
+/-- `LocatedRecursiveWith` at the entry premises `entryPremises` gives, under the root premises of
+the frame (`RootFrame.Premises`), the recursive simulation of every source execution from a
+located entry at which every member of `entryPremises` holds on the entry world, source state and
+target memory, with a typed source state satisfying the invariant (`InvariantHolds`), a world that
+the root allocation extends and a memory preserving the frame (`RootFrame.Preserves`). It is
+`elim` at entry premises. -/
+theorem elimWith
+    {entryPremises : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
+    (recursive :
+      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+        lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+        sourceResult resultRelation code clightTail root entryPremises)
+    (premises : RootFrame.Premises frame targetLocals rootAllocation)
+    {loweringState : ToClight.State}
+    {targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
+    {allocation : BlockAllocation} {targetMemory : Memory.State} {sourceState : Runtime.State}
+    (located :
+      LocatedEntryRelation program runtime projectionIds directContext lowered.function
+        lowered.stringTable functionContinuation loweringState targetLocals targetTemps
+        allocation targetMemory sourceJoins sourceState code clightTail root)
+    (held : ∀ premise ∈ entryPremises, premise allocation sourceState targetMemory)
+    (typed : SourceStateTyped directContext sourceState)
+    (holds : InvariantHolds invariant sourceState)
+    (extension : rootAllocation.Extends allocation)
+    (preserved : RootFrame.Preserves frame targetMemory)
+    (execution : Exec (Runtime.model primitives) sourceJoins sourceState code sourceResult) :
+    Nonempty
+      (RecursiveSimulation.RecursiveBasicBlockSimulation
+        (PinnedResultRelation resultRelation sourceResult)
+        directContext LP64ClightContext.context loweringState
+        (Clight1FunctionEntry program runtime) lowered.function
+        executionContinuation targetLocals targetTemps targetMemory
+        sourceJoins sourceState code sourceResult clightTail) := by
+  rcases frame with _ | ⟨reserved, rootMemory, returnType⟩ <;>
+    rcases invariant with _ | invariant
+  · exact withEntryPremises_iff.mp (recursive located) held typed extension execution
+  · exact withEntryPremises_iff.mp (recursive located) held typed holds extension execution
+  · exact
+      withEntryPremises_iff.mp
+        (recursive premises.1 premises.2.1 premises.2.2.1 premises.2.2.2 located) held typed
+        extension preserved execution
+  · exact
+      withEntryPremises_iff.mp
+        (recursive premises.1 premises.2.1 premises.2.2.1 premises.2.2.2 located) held typed
+        holds extension preserved execution
 
 /-- Further entry premises after `entryPremises` weaken `LocatedRecursiveWith`: a simulation
 under the entry premises `entryPremises` is one under `entryPremises ++ more`. -/

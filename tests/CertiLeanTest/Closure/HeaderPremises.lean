@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.ObjTag
+import CertiLean.Simulation.Concrete.Closure.ObjTagRun
 import CertiLean.Simulation.Concrete.Closure.ObjTagOthers
 import CertiLean.Simulation.Concrete.Closure.Projection
 import CertiLean.Simulation.Concrete.Closure.RefCountWith
@@ -177,7 +177,7 @@ example {program : CheckedProgram} {base : Runtime.Interface} {primitives : Runt
       LP64ClightContext.context.identifier "lean_obj_tag" = some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     (compatibility :
       NatLiteralTargetCompatibility directContext LP64ClightContext.context)
     (objectTagAbsent : targetLocals ids.objectTag = none)
@@ -218,7 +218,7 @@ example {program : CheckedProgram} {base : Runtime.Interface} {primitives : Runt
       LP64ClightContext.context.identifier "lean_obj_tag" = some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     (compatibility :
       NatLiteralTargetCompatibility directContext LP64ClightContext.context)
     (objectTagAbsent : targetLocals ids.objectTag = none)
@@ -789,7 +789,7 @@ example {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : 
     {applies closures : Bool} {body : Code .impure}
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded false [] owned borrowed room tagged shared body)
+        paps applies kinded false [] (fun _ => none) owned borrowed room tagged shared body)
     {returnType : Lean.Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType body)
     (sharedClosures : closures = true → shared = [])
@@ -875,6 +875,7 @@ example {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : 
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
         paps applies ((callee.declaration.params.toList.filter kinded).map Param.fvarId) false []
+        (fun _ => none)
         ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
         ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
         ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code)
@@ -942,7 +943,7 @@ example {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : 
     (discriminantObject :
       (callee.directContext.localType discriminant).any Direct.isObjectType = true) :
     ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee paps
-      applies [discriminant] false [] owned borrowed room [] shared
+      applies [discriminant] false [] (fun _ => none) owned borrowed room [] shared
       (.cases (.mk typeName resultType discriminant ⟨[]⟩)) :=
   .objectCasesKinded (List.mem_singleton_self _) (.inl live) layer discriminantObject
     (fun _ member => nomatch member) (fun _ member => nomatch member)

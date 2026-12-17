@@ -306,11 +306,9 @@ theorem jumpStep
   rcases located.entry.invariant.lexicalEntry with ⟨lexicalEntry⟩
   rcases lexicalEntry.selectJoin sourceJoin with ⟨selected⟩
   let argumentReads :=
-    ScopedCapturedReadBoundary.evalArgsRemainingFVarReads
-      selected.argumentsReady lexicalEntry.capturedReads argumentsEvaluated
+    lexicalEntry.capturedReads.argReads argumentsEvaluated selected.argumentsReady
   let entryReads :=
-    ScopedCapturedReadBoundary.restrict
-      selected.selection.captureExtends lexicalEntry.capturedReads
+    lexicalEntry.capturedReads.reindex selected.selection.captureExtends.variables
   rcases
       structural.setup (executionContinuation := executionContinuation)
         located sourceJoin lexicalEntry selected with

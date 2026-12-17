@@ -38,19 +38,19 @@ structure NatArgumentExecution
     (targetLocals : ClightSemantics.LocalEnvironment model)
     (targetTemps : ClightSemantics.TempEnvironment model)
     (memory : model.Memory)
-    (value : Nat) : Type where
-  converted : model.Value
+    (number : Nat) : Type where
+  value : model.Value
   cast :
     model.cast
-        (emittedNatLiteralValue model clightContext value)
-        (emittedNatLiteralClightExpr clightContext value).typeOf
+        (emittedNatLiteralValue model clightContext number)
+        (emittedNatLiteralClightExpr clightContext number).typeOf
         (InitializationHeaderClight.sizeType clightContext)
         memory =
-      some converted
+      some value
   evaluates :
     ClightSemantics.EvalExprList model targetLocals targetTemps memory
-      [emittedNatLiteralClightExpr clightContext value]
-      (Box.clightParameters clightContext) [converted]
+      [emittedNatLiteralClightExpr clightContext number]
+      (Box.clightParameters clightContext) [value]
 
 /--
 The generated zero literal used by `lean_box(0)` admits conversion to the
@@ -68,25 +68,15 @@ def ZeroLiteralSizeCastAvailable
           memory =
         some converted
 
-/-- Converted argument of the generated internal boxing call. -/
-structure ArgumentExecution
+/-- Converted argument of the generated internal boxing call `lean_box(0)`: the converted
+argument of `lean_box(value)` at `value = 0`. -/
+abbrev ArgumentExecution
     (model : ClightSemantics.Model)
     (clightContext : ToClight.Context)
     (targetLocals : ClightSemantics.LocalEnvironment model)
     (targetTemps : ClightSemantics.TempEnvironment model)
-    (memory : model.Memory) : Type where
-  value : model.Value
-  cast :
-    model.cast
-        (emittedNatLiteralValue model clightContext 0)
-        (emittedNatLiteralClightExpr clightContext 0).typeOf
-        (InitializationHeaderClight.sizeType clightContext)
-        memory =
-      some value
-  evaluates :
-    ClightSemantics.EvalExprList model targetLocals targetTemps memory
-      [emittedNatLiteralClightExpr clightContext 0]
-      (Box.clightParameters clightContext) [value]
+    (memory : model.Memory) : Type :=
+  NatArgumentExecution model clightContext targetLocals targetTemps memory 0
 
 /-- The exact generated `lean_box(0)` argument evaluates successfully. -/
 theorem argumentExecutes
@@ -352,33 +342,6 @@ open CertiLean.CompCert.V318
 open CertiLean.EmitC
 open CertiLean.EmitC.RuntimeRefinement
 
-/-- `BoxExecution.NatArgumentExecution` under the namespace of the generated `lean_box` call execution. -/
-abbrev NatArgumentExecution :=
-  CertiLean.EmitC.BoxExecution.NatArgumentExecution
-
-/-- `BoxExecution.ZeroLiteralSizeCastAvailable` under the namespace of the generated `lean_box` call execution. -/
-abbrev ZeroLiteralSizeCastAvailable :=
-  CertiLean.EmitC.BoxExecution.ZeroLiteralSizeCastAvailable
-
-/-- `BoxExecution.ArgumentExecution` under the namespace of the generated `lean_box` call execution. -/
-abbrev ArgumentExecution :=
-  CertiLean.EmitC.BoxExecution.ArgumentExecution
-
-private def ArgumentExecution.toNat
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    (execution :
-      ArgumentExecution model clightContext targetLocals targetTemps
-        memory) :
-    NatArgumentExecution model clightContext targetLocals targetTemps
-      memory 0 where
-  converted := execution.value
-  cast := execution.cast
-  evaluates := execution.evaluates
-
 /-- Complete-program resolution of the source-stage internal helper. -/
 structure ResolvedTarget
     (model : ClightSemantics.Model)
@@ -428,54 +391,21 @@ def resolvedTarget
     (localAbsent : locals header.boxIdentifier = none) :
     ResolvedTarget model locals temps memory clightContext header := by
   let resolution :=
-    certified.headerFunctionResolution globalLaws header.boxMember
+    certified.headerFunctionResolution globalLaws header.runtime.initialization.boxMember
   let target :=
     GeneratedMainSimulation.ResolvedGlobalCallTarget.ofProgramResolution
       (temps := temps) resolution localAbsent
-      (BoxHeader.boxFunction_type clightContext header.ids)
+      (InitializationHeader.boxFunction_type clightContext header.ids)
       (classification.classifyFunctionType _ _ _)
   exact {
     target
     calledFunction_eq := rfl
   }
 
-/-- Function-entry allocation supplies non-shadowing for `lean_box`. -/
-def resolvedTarget_of_function_entry
-    {moduleName : Lean.Name}
-    {declarationNames : Array Lean.Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {clightContext : ToClight.Context}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {model : ClightSemantics.Model}
-    {function : Clight.Function}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {temps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    (certified :
-      Program.Certificate moduleName declarationNames output
-        resolved runtime clightContext runtimeHeader main)
-    (header :
-      BoxHeader.HeaderBoundaryCertificate
-        clightContext runtimeHeader)
-    (globalLaws :
-      LeanObjectTagClight.ProgramGlobalEnvironmentLaws
-        model certified.program memory)
-    (classification :
-      GeneratedMainSimulation.CompCertV318FunctionClassificationLaws model)
-    (allocation :
-      ClightSemantics.FunctionEntry1LocalAllocation model function locals)
-    (identifierAbsent :
-      header.boxIdentifier ∉
-        (function.parameters ++ function.variables).map Prod.fst) :
-    ResolvedTarget model locals temps memory clightContext header :=
-  resolvedTarget certified header globalLaws classification
-    (allocation.elim (·.localAbsent identifierAbsent))
-
-/-- Call followed by a generated l-value assignment. -/
-structure CallAssignmentExecution
+/-- The call `lean_box(value)` of the literal `value` followed by the assignment of its result to
+the l-value `left`: the resolved target, the converted argument, the helper body, and the
+evaluation, conversion and store of the assignment. -/
+structure LiteralCallAssignmentExecution
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
     {runtimeHeader : Program.HeaderBoundary}
@@ -484,76 +414,53 @@ structure CallAssignmentExecution
         clightContext runtimeHeader)
     (functionEntry : ClightSemantics.FunctionEntry model)
     (caller : Clight.Function)
-    (continuation : ClightSemantics.Continuation model)
     (targetLocals : ClightSemantics.LocalEnvironment model)
     (targetTemps : ClightSemantics.TempEnvironment model)
     (initialMemory callMemory finalMemory : model.Memory)
     (result : Clight.Ident)
-    (left : Clight.Expr) : Type where
+    (left : Clight.Expr)
+    (value : Nat) : Type where
+  /-- The resolved `lean_box` target. -/
   target :
     ResolvedTarget model targetLocals targetTemps initialMemory
       clightContext header
+  /-- The converted literal argument. -/
   arguments :
-    ArgumentExecution model clightContext targetLocals targetTemps
-      initialMemory
+    BoxExecution.NatArgumentExecution model clightContext targetLocals targetTemps
+      initialMemory value
+  /-- The value returned by the helper. -/
   resultValue : model.Value
+  /-- The value stored in `left`. -/
   convertedValue : model.Value
+  /-- The execution of the helper body. -/
   body :
     BoxExecution.BodyExecution clightContext model functionEntry
       header.ids arguments.value resultValue initialMemory callMemory
+  /-- The block of `left`. -/
   block : model.Block
+  /-- The offset of `left`. -/
   offset : model.Offset
+  /-- The bitfield of `left`. -/
   bitfield : model.Bitfield
+  /-- The evaluation of `left`. -/
   evaluateLeft :
     ClightSemantics.EvalLValue model targetLocals
       (targetTemps.set result resultValue) callMemory
       left block offset bitfield
+  /-- The conversion of the result to the type of `left`. -/
   castResult :
     model.cast resultValue
         (RuntimeHeaderClight.objectPointerType clightContext)
         left.typeOf callMemory =
       some convertedValue
+  /-- The store of the converted result. -/
   assignResult :
     model.assign left.typeOf callMemory block offset bitfield
       convertedValue finalMemory
 
-/-- Re-index a call-and-assignment witness at an arbitrary continuation. -/
-def CallAssignmentExecution.rebaseContinuation
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {runtimeHeader : Program.HeaderBoundary}
-    {header :
-      BoxHeader.HeaderBoundaryCertificate
-        clightContext runtimeHeader}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {caller : Clight.Function}
-    {initialContinuation finalContinuation :
-      ClightSemantics.Continuation model}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {initialMemory callMemory finalMemory : model.Memory}
-    {result : Clight.Ident}
-    {left : Clight.Expr}
-    (execution :
-      CallAssignmentExecution header functionEntry caller
-        initialContinuation targetLocals targetTemps initialMemory
-        callMemory finalMemory result left) :
-    CallAssignmentExecution header functionEntry caller finalContinuation
-      targetLocals targetTemps initialMemory callMemory finalMemory result
-      left where
-  target := execution.target
-  arguments := execution.arguments
-  resultValue := execution.resultValue
-  convertedValue := execution.convertedValue
-  body := execution.body
-  block := execution.block
-  offset := execution.offset
-  bitfield := execution.bitfield
-  evaluateLeft := execution.evaluateLeft
-  castResult := execution.castResult
-  assignResult := execution.assignResult
-
-private theorem assignmentSteps
+/-- The statement `left = lean_box(value)` runs from the initial to the final memory and binds the
+result temporary. -/
+theorem LiteralCallAssignmentExecution.steps
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
     {runtimeHeader : Program.HeaderBoundary}
@@ -569,31 +476,9 @@ private theorem assignmentSteps
     {result : Clight.Ident}
     {left : Clight.Expr}
     {value : Nat}
-    (target :
-      ResolvedTarget model targetLocals targetTemps initialMemory
-        clightContext header)
-    (arguments :
-      NatArgumentExecution model clightContext targetLocals targetTemps
-        initialMemory value)
-    (resultValue convertedValue : model.Value)
-    (body :
-      BoxExecution.BodyExecution clightContext model functionEntry
-        header.ids arguments.converted resultValue initialMemory callMemory)
-    (block : model.Block)
-    (offset : model.Offset)
-    (bitfield : model.Bitfield)
-    (evaluateLeft :
-      ClightSemantics.EvalLValue model targetLocals
-        (targetTemps.set result resultValue) callMemory
-        left block offset bitfield)
-    (castResult :
-      model.cast resultValue
-          (RuntimeHeaderClight.objectPointerType clightContext)
-          left.typeOf callMemory =
-        some convertedValue)
-    (assignResult :
-      model.assign left.typeOf callMemory block offset bitfield
-        convertedValue finalMemory) :
+    (execution :
+      LiteralCallAssignmentExecution header functionEntry caller targetLocals
+        targetTemps initialMemory callMemory finalMemory result left value) :
     ClightSemantics.Steps model functionEntry
       (.executing caller
         (.sequence
@@ -609,23 +494,42 @@ private theorem assignmentSteps
           [model.emptyTrace, model.emptyTrace, model.emptyTrace]) ++
         [model.emptyTrace, model.emptyTrace])
       (.executing caller .skip continuation targetLocals
-        (targetTemps.set result resultValue) finalMemory) := by
+        (targetTemps.set result execution.resultValue) finalMemory) := by
   have findFunction :
-      model.findFunction target.target.functionValue =
+      model.findFunction execution.target.target.functionValue =
         some
           (.internal
             (BoxHeader.boxFunction clightContext header.ids)) := by
-    rw [target.target.findFunction, target.calledFunction_eq]
-  clight_steps [target.target.classify, target.target.evaluateFunction,
-    arguments.evaluates, findFunction,
-    BoxHeader.boxFunction_type clightContext header.ids,
-    body.steps caller result targetLocals targetTemps
+    rw [execution.target.target.findFunction, execution.target.calledFunction_eq]
+  clight_steps [execution.target.target.classify, execution.target.target.evaluateFunction,
+    execution.arguments.evaluates, findFunction,
+    InitializationHeader.boxFunction_type clightContext header.ids,
+    execution.body.steps caller result targetLocals targetTemps
       (.sequence
         (.assign left
           (.tempVariable result
             (RuntimeHeaderClight.objectPointerType clightContext)))
         continuation),
-    evaluateLeft, castResult, assignResult]
+    execution.evaluateLeft, execution.castResult, execution.assignResult]
+
+/-- The generated call `result = lean_box(0)` followed by the assignment of its result to the
+l-value `left`: the literal call-and-assignment witness at the literal `0`. -/
+abbrev CallAssignmentExecution
+    {model : ClightSemantics.Model}
+    {clightContext : ToClight.Context}
+    {runtimeHeader : Program.HeaderBoundary}
+    (header :
+      BoxHeader.HeaderBoundaryCertificate
+        clightContext runtimeHeader)
+    (functionEntry : ClightSemantics.FunctionEntry model)
+    (caller : Clight.Function)
+    (targetLocals : ClightSemantics.LocalEnvironment model)
+    (targetTemps : ClightSemantics.TempEnvironment model)
+    (initialMemory callMemory finalMemory : model.Memory)
+    (result : Clight.Ident)
+    (left : Clight.Expr) : Type :=
+  LiteralCallAssignmentExecution header functionEntry caller targetLocals targetTemps
+    initialMemory callMemory finalMemory result left 0
 
 /-- The generated call `result = lean_box(0)` followed by the assignment of `result` to `left` steps, with empty traces,
 to `skip` with `result` set to `execution.resultValue` and memory `finalMemory`. -/
@@ -645,9 +549,8 @@ theorem CallAssignmentExecution.steps
     {result : Clight.Ident}
     {left : Clight.Expr}
     (execution :
-      CallAssignmentExecution header functionEntry caller continuation
-        targetLocals targetTemps initialMemory callMemory finalMemory
-        result left) :
+      CallAssignmentExecution header functionEntry caller targetLocals
+        targetTemps initialMemory callMemory finalMemory result left) :
     ClightSemantics.Steps model functionEntry
       (.executing caller
         (.sequence
@@ -664,10 +567,7 @@ theorem CallAssignmentExecution.steps
         [model.emptyTrace, model.emptyTrace])
       (.executing caller .skip continuation targetLocals
         (targetTemps.set result execution.resultValue) finalMemory) :=
-  assignmentSteps execution.target execution.arguments.toNat
-    execution.resultValue execution.convertedValue execution.body
-    execution.block execution.offset execution.bitfield
-    execution.evaluateLeft execution.castResult execution.assignResult
+  LiteralCallAssignmentExecution.steps execution
 
 end CertiLean.EmitC.Clight1.BoxCallExecution
 
@@ -684,6 +584,8 @@ namespace CertiLean.EmitC.Clight1.ScalarBoxingExecution
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 open CertiLean.EmitC.Clight1.ScalarBoxing
+open CertiLean.EmitC.Correspondence (ScalarBoxingType)
+open CertiLean.EmitC.ScalarBoxing (boxClightParameters boxClightResult)
 
 /-- Complete-program resolution of one source-stage boxing helper. -/
 structure ResolvedBoxTarget
@@ -747,43 +649,6 @@ def resolvedBoxTarget
     calledFunction_eq := rfl
   }
 
-/-- Resolve the source-stage boxing helper of `type` in the certified complete program for the locals of a function
-entry whose parameters and variables do not include the helper's identifier. -/
-def resolvedBoxTarget_of_function_entry
-    {moduleName : Lean.Name}
-    {declarationNames : Array Lean.Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {clightContext : ToClight.Context}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {model : ClightSemantics.Model}
-    {function : Clight.Function}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {temps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    (certified :
-      Program.Certificate moduleName declarationNames output
-        resolved runtime clightContext runtimeHeader main)
-    (type : ScalarBoxingType)
-    (header :
-      ScalarBoxingHeader.BoxHeaderBoundaryCertificate
-        clightContext runtimeHeader type)
-    (globalLaws :
-      LeanObjectTagClight.ProgramGlobalEnvironmentLaws
-        model certified.program memory)
-    (classification :
-      GeneratedMainSimulation.CompCertV318FunctionClassificationLaws model)
-    (allocation :
-      ClightSemantics.FunctionEntry1LocalAllocation model function locals)
-    (identifierAbsent :
-      boxIdentifier type header ∉
-        (function.parameters ++ function.variables).map Prod.fst) :
-    ResolvedBoxTarget model locals temps memory clightContext type header :=
-  resolvedBoxTarget certified type header globalLaws classification
-    (allocation.elim (·.localAbsent identifierAbsent))
-
 end CertiLean.EmitC.Clight1.ScalarBoxingExecution
 
 /-!
@@ -800,6 +665,7 @@ open Lean
 open CertiLean.CompCert.V318
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.ScalarBoxing
+open CertiLean.EmitC.Correspondence (ScalarBoxingType)
 
 /-- Complete-program resolution of one selected boxing helper. -/
 structure ResolvedBoxTarget

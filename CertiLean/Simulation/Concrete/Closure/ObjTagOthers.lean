@@ -82,7 +82,7 @@ variable
       LP64ClightContext.context.identifier "lean_obj_tag" = some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     (compatibility :
       NatLiteralTargetCompatibility directContext LP64ClightContext.context)
     (objectTagAbsent : targetLocals ids.objectTag = none)
@@ -189,7 +189,7 @@ theorem ClosureCountedRecursiveWith.objectTagOthers
       LP64ClightContext.context.identifier "lean_obj_tag" = some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     (compatibility :
       NatLiteralTargetCompatibility directContext LP64ClightContext.context)
     (objectTagAbsent : targetLocals ids.objectTag = none)

@@ -70,7 +70,8 @@ arguments and from the arguments that the C functions take (`BodiesRefineShapedW
 of `CountedClightCallRun`): for every call relation `R` contained in the closed calls of `P` whose
 calls on shaped arguments are such runs, the run of a body under `R` is a run under the shaped
 calls of `R` (`HeapInvariant.exec_shapedCalls`), whose counted simulation
-(`CountedShapedReady.countedRecursive`) gives the call from the arguments that the C function
+(`CountedShapedReady.countedRecursive`, where the primitives keep counted objects counted:
+`keeps`) gives the call from the arguments that the C function
 takes (`CountedClightCallReturn.of_countedReturnRecursive`) and from all the arguments
 (`CountedClightCallReturn.allArguments`).
 -/
@@ -85,7 +86,8 @@ theorem countedBodiesRefineShaped_of_members
         callee.baseContext = resolved.context runtimeBoundary ∧
         functions d.name = some callee.lowered.function ∧
         CountedShapedReady certified program runtime projectionIds P primitives functions callee
-          (signature.locals d.name) callee.code) :
+          (signature.locals d.name) callee.code)
+    (keeps : primitives.KeepsCounted) :
     BodiesRefineShapedWith
       (BothRun
         (fun function resultTyped arguments state finalState result =>
@@ -131,8 +133,10 @@ theorem countedBodiesRefineShaped_of_members
         exact
           ready.countedRecursive checkedProgramInput baseContext_eq
             (R := shapedCalls P signature R) refined entries
-            (fun _ _ _ _ _ call => closedR _ _ _ _ _ call.1) callee.returnTypesReady allocated
-            valid avoids frontier unreserved located counts typed holds extension preserved run)
+            (fun _ _ _ _ _ call => closedR _ _ _ _ _ call.1)
+            (keeps.closedCall fun _ _ _ _ _ call => closedR _ _ _ _ _ call.1)
+            callee.returnTypesReady allocated valid avoids frontier unreserved located counts
+            typed holds extension preserved run)
       ((Source.bindParams_withCall (rt := Runtime.model primitives)
         (shapedCalls P signature R) _ _ _).trans bound)
       (SourceStateTyped.of_bindParams callee.parameterTypes typed
@@ -230,9 +234,10 @@ its arities and that function map, at the parameter shapes `signature.locals` of
 Let `signature` claim no result shape for the modeled externs (`primResults`) and the bodies of
 the members pass `checkModule` under it (`moduleChecked`). For every generated callee with the
 base context, declaration, body and lowering of the input, whose body passes `codeShapeOk` at the
-shape context `shapes` (`shapeChecked`) and `BodyModule.validateCountedShapedWith false` with no
-leaf check for the profile `BodyProfile.header` at the arities of the module and the object-tag
-layer `ObjectTagLayer.header` (`checked`), the Clight function of the input refines its body in the
+shape context `shapes` (`shapeChecked`) and `BodyModule.validateCountedShapedWith false` with the
+leaf check `setsGuarded true [] []` for the profile `BodyProfile.header` at the arities of the
+module and the object-tag layer `ObjectTagLayer.header` (`checked`), the Clight function of the
+input refines its body in the
 model of the closed calls of the members from every caller memory with `CountsReady 0`
 (`CountedShapedModuleCallRefines`), by `CountedShapedReady.countedShapedModuleCallRefines_of_bodies`
 over the counted bodies of the members (`countedBodiesRefineShaped_of_members`) and the counted
@@ -272,7 +277,7 @@ theorem countedShapedModuleCallRefines_of_members_linked (input : Input)
       codeShapeOk (members.map Input.declaration) signature shapes resultShape input.code = true)
     {witness : ShapedWitness}
     (checked :
-      module.validateCountedShapedWith false (fun _ => true)
+      module.validateCountedShapedWith false (fun c => CertiLean.Runtime.setsGuarded true [] [] c)
           (BodyProfile.header input.programCertificate [] (input.inlineHeader_build_eq inline)
             (GlobalInfo.ofDecls (members.map Input.declaration)))
           (some (ObjectTagLayer.header input.programCertificate []
@@ -291,14 +296,16 @@ theorem countedShapedModuleCallRefines_of_members_linked (input : Input)
     (countedBodiesRefineShaped_of_members rfl (fun _ _ _ _ evaluation => evaluation)
       ⟨fun _ _ _ _ _ evaluation => evaluation, fun _ _ _ _ _ evaluation => evaluation⟩
       (CertiLean.Simulation.Concrete.Heap.CallsShaped.prim primResults)
-      (checkModule_sound moduleChecked) fun _ declarationMem => by
+      (checkModule_sound moduleChecked) (fun _ declarationMem => by
         obtain ⟨member, memberMem, rfl⟩ := List.mem_map.mp declarationMem
         exact callees member memberMem)
+      (Source.Model.prims_keepsCounted.withPartialApply _))
     (CallsRefineWith.shaped
       (countedPrimsBoth_moduleLinked input inline links linked notExtern _ _))
     shapeChecked
-    ((BodyModule.validateCountedShapedWith_sound (certified := input.programCertificate) witness
-      callee.code checked).imp fun _ _ => trivial)
+    (BodyModule.validateCountedShapedWith_sound (certified := input.programCertificate) witness
+      callee.code checked)
+    (Source.Model.prims_keepsCounted.withPartialApply _)
   rw [declaration_eq, code_eq, lowered_eq] at claim
   exact claim
 

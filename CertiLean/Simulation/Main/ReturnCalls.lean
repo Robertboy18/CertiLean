@@ -84,8 +84,10 @@ noncomputable def ofReadiness
             (.tempVariable conditionEq.resultTemporary
               ScalarClight.boolType)
             data.returnResult.thenStatement
-            (.sequence errorEq.showErrorStatement
-              (.sequence errorEq.decrementStatement
+            (.sequence (GeneratedMainSimulation.resultCallStatement context
+                errorEq.showErrorFunctionIdentifier errorEq.resultIdentifier)
+              (.sequence (GeneratedMainSimulation.resultCallStatement context
+                  errorEq.decrementFunctionIdentifier errorEq.resultIdentifier)
                 errorEq.returnStatement)))
           continuation)
         functionEntryResources.allocationResources.locals initialTemps
@@ -149,7 +151,8 @@ noncomputable def ofReadiness
     initialTemps.set conditionEq.resultTemporary condition.resultValue
   let showErrorContinuation :=
     ClightSemantics.Continuation.sequence
-      (.sequence errorEq.decrementStatement errorEq.returnStatement)
+      (.sequence (GeneratedMainSimulation.resultCallStatement context
+          errorEq.decrementFunctionIdentifier errorEq.resultIdentifier) errorEq.returnStatement)
       continuation
   let showError :=
     GeneratedMainRuntimeResources.resultShowError
@@ -260,8 +263,9 @@ noncomputable def ofReadiness
             (.tempVariable conditionEq.resultTemporary
               ScalarClight.boolType)
             (.sequence noExitEq.assignmentStatement
-              (.sequence noExitEq.decrementStatement
-                noExitEq.returnStatement))
+              (.sequence (GeneratedMainSimulation.resultCallStatement context
+                  noExitEq.decrementFunctionIdentifier noExitEq.resultIdentifier)
+                (GeneratedMainSimulation.returnVariableStatement noExitEq.returnIdentifier)))
             data.returnResult.elseStatement)
           continuation)
         functionEntryResources.allocationResources.locals initialTemps
@@ -289,7 +293,7 @@ noncomputable def ofReadiness
     (zeroCast :
       model.cast
           (model.intValue (UInt32.ofNat 0))
-          GeneratedMainSimulation.integerZeroExpression.typeOf
+          EntryAdapter.zeroArgument.typeOf
           EntryAdapter.signedIntType conditionMemory =
         some zeroConverted)
     (assignZero :
@@ -371,7 +375,8 @@ noncomputable def ofReadiness
     casted := conditionReadiness.casted
   }
   let decrementContinuation :=
-    ClightSemantics.Continuation.sequence noExitEq.returnStatement
+    ClightSemantics.Continuation.sequence
+      (GeneratedMainSimulation.returnVariableStatement noExitEq.returnIdentifier)
       continuation
   let decrement :=
     GeneratedMainOwnershipDecrementResources.decRef
@@ -491,7 +496,7 @@ noncomputable def assignment
     (finalMemory : model.Memory)
     (castResult :
       model.cast execution.resultValue
-          GeneratedMainSimulation.uint32Type
+          ScalarClight.uint32Type
           EntryAdapter.signedIntType execution.finalMemory =
         some convertedValue)
     (assignResult :
@@ -508,7 +513,7 @@ noncomputable def assignment
       [.tempVariable exact.getValueTemporary
         (GeneratedMain.objectPointerType context)]
       [GeneratedMain.objectPointerType context]
-      GeneratedMainSimulation.uint32Type Clight.defaultCallingConvention
+      ScalarClight.uint32Type Clight.defaultCallingConvention
       (.variable exact.returnIdentifier EntryAdapter.signedIntType) := by
   let temps := baseTemps.set exact.getValueTemporary argumentValue
   let target :=
@@ -563,7 +568,7 @@ noncomputable def assignment
         InitializationHeaderClight.objectPointerType,
         GeneratedMainSimulation.unboxUInt32Function,
         GeneratedMainSimulation.objectUnaryFunctionType,
-        GeneratedMainSimulation.uint32Type,
+        ScalarClight.uint32Type,
         Clight.Expr.typeOf,
         functionIdentifier_eq] using target.target.classify
     evaluateFunction := by
@@ -576,7 +581,7 @@ noncomputable def assignment
         InitializationHeaderClight.objectPointerType,
         GeneratedMainSimulation.unboxUInt32Function,
         GeneratedMainSimulation.objectUnaryFunctionType,
-        GeneratedMainSimulation.uint32Type,
+        ScalarClight.uint32Type,
         functionIdentifier_eq, temps] using target.target.evaluateFunction
     evaluateArguments
     findFunction := target.target.findFunction
@@ -588,12 +593,12 @@ noncomputable def assignment
         RuntimeHeaderClight.uint32Type,
         InitializationHeaderClight.uint32Type,
         InitializationHeaderClight.objectPointerType,
-        GeneratedMainSimulation.uint32Type] using target.target.functionType
+        ScalarClight.uint32Type] using target.target.functionType
     executeCallee := by
       rw [target.calledFunction_eq]
       simpa [GeneratedMainRuntimeHeaderClight.Operation.result,
         RuntimeHeaderClight.uint32Type,
-        GeneratedMainSimulation.uint32Type] using
+        ScalarClight.uint32Type] using
         (execution.resultSteps functionEntry exact.unboxTemporary
           adapter.occurrence.loweredFunction.function
           functionEntryResources.allocationResources.locals temps
@@ -602,8 +607,10 @@ noncomputable def assignment
               (.variable exact.returnIdentifier
                 EntryAdapter.signedIntType)
               (.tempVariable exact.unboxTemporary
-                GeneratedMainSimulation.uint32Type))
-            continuation))
+                ScalarClight.uint32Type))
+            continuation)
+          (GeneratedMainRuntimeHeaderClight.Operation.fundef_eq_external context
+            .unboxUInt32))
     evaluateLeft := .local returnLookup
     castResult
     assignResult
@@ -689,8 +696,9 @@ noncomputable def ofReadiness
             (.tempVariable conditionEq.resultTemporary
               ScalarClight.boolType)
             (.sequence exitEq.declarationStatement
-              (.sequence exitEq.decrementStatement
-                exitEq.returnStatement))
+              (.sequence (GeneratedMainSimulation.resultCallStatement context
+                  exitEq.decrementFunctionIdentifier exitEq.resultIdentifier)
+                (GeneratedMainSimulation.returnVariableStatement exitEq.returnIdentifier)))
             data.returnResult.elseStatement)
           continuation)
         functionEntryResources.allocationResources.locals initialTemps
@@ -722,10 +730,11 @@ noncomputable def ofReadiness
               (.variable exitEq.returnIdentifier
                 EntryAdapter.signedIntType)
               (.tempVariable exitEq.unboxTemporary
-                GeneratedMainSimulation.uint32Type))
+                ScalarClight.uint32Type))
             (ClightSemantics.Continuation.sequence
-              (.sequence exitEq.decrementStatement
-                exitEq.returnStatement)
+              (.sequence (GeneratedMainSimulation.resultCallStatement context
+                  exitEq.decrementFunctionIdentifier exitEq.resultIdentifier)
+                (GeneratedMainSimulation.returnVariableStatement exitEq.returnIdentifier))
               continuation)))
         functionEntryResources.allocationResources.locals
         (initialTemps.set conditionEq.resultTemporary
@@ -742,8 +751,9 @@ noncomputable def ofReadiness
       GeneratedMainSimulation.ResolvedCallAssignmentResources model
         functionEntry adapter.occurrence.loweredFunction.function
         (ClightSemantics.Continuation.sequence
-          (.sequence exitEq.decrementStatement
-            exitEq.returnStatement)
+          (.sequence (GeneratedMainSimulation.resultCallStatement context
+              exitEq.decrementFunctionIdentifier exitEq.resultIdentifier)
+            (GeneratedMainSimulation.returnVariableStatement exitEq.returnIdentifier))
           continuation)
         functionEntryResources.allocationResources.locals
         ((initialTemps.set conditionEq.resultTemporary
@@ -756,7 +766,7 @@ noncomputable def ofReadiness
         [.tempVariable exitEq.getValueTemporary
           (GeneratedMain.objectPointerType context)]
         [GeneratedMain.objectPointerType context]
-        GeneratedMainSimulation.uint32Type
+        ScalarClight.uint32Type
         Clight.defaultCallingConvention
         (.variable exitEq.returnIdentifier
           EntryAdapter.signedIntType))
@@ -807,7 +817,9 @@ noncomputable def ofReadiness
     initialTemps.set conditionEq.resultTemporary condition.resultValue
   let declarationContinuation :=
     ClightSemantics.Continuation.sequence
-      (.sequence exitEq.decrementStatement exitEq.returnStatement)
+      (.sequence (GeneratedMainSimulation.resultCallStatement context
+          exitEq.decrementFunctionIdentifier exitEq.resultIdentifier)
+        (GeneratedMainSimulation.returnVariableStatement exitEq.returnIdentifier))
       continuation
   let declaration :
       GeneratedMainSimulation.ResolvedSequentialCallAssignmentResources
@@ -827,7 +839,7 @@ noncomputable def ofReadiness
         [.tempVariable exitEq.getValueTemporary
           (GeneratedMain.objectPointerType context)]
         [GeneratedMain.objectPointerType context]
-        GeneratedMainSimulation.uint32Type Clight.defaultCallingConvention
+        ScalarClight.uint32Type Clight.defaultCallingConvention
         (.variable exitEq.returnIdentifier
           EntryAdapter.signedIntType) := {
     first := getValue
@@ -886,7 +898,8 @@ noncomputable def ofReadiness
     casted := unboxReadiness.casted
   }
   let decrementContinuation :=
-    ClightSemantics.Continuation.sequence exitEq.returnStatement
+    ClightSemantics.Continuation.sequence
+      (GeneratedMainSimulation.returnVariableStatement exitEq.returnIdentifier)
       continuation
   let decrement :=
     GeneratedMainOwnershipDecrementResources.decRef

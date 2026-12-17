@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLean.EndToEnd.Closing.ClosureReached
 import CertiLean.Passes.Boxing.Calls
 import CertiLean.Simulation.Concrete.Closure.OwnedApplyCalls
 
@@ -14,7 +15,7 @@ import CertiLean.Simulation.Concrete.Closure.OwnedApplyCalls
 A body that applies a closure value it did not allocate, `let x := f a₁ … aₙ` with `f` a
 parameter (`LetValue.fvar`), passes the line check (`Closing.lineValueCheck` takes it at 1 to
 `closureMaxArgs` arguments), so the line route is selected, and the counted route certifies it
-(`Counted.certifyClosure`): one `ClosureBodyReady.apply` per application at the header
+(`Counted.certifyClosure`): one `ClosureBodyReadyOn.apply` per application at the header
 `EndToEnd.lp64ApplicationHeader` of its arity, then the body validator on the rest of the body.
 
 * `applyParam` (`f a`, `lean_apply_1`) and `applyTwo` (`f a b`, `lean_apply_2`) are certified
@@ -31,14 +32,14 @@ parameter (`LetValue.fvar`), passes the line check (`Closing.lineValueCheck` tak
 * `applyByte` unboxes the byte result of the application, `applyHalf` the `UInt16` result,
   `applyThenPick` branches on the unboxed `Bool` result and `applyBoolThen` passes it boxed to a
   second closure: `certilean` evaluates these bodies with the inline-closure header, where
-  the closure route reads each unbox right after an application as a `ClosureBodyReady.unbox`
+  the closure route reads each unbox right after an application as a `ClosureBodyReadyOn.unbox`
   step, so it certifies them. `applyWord` unboxes a `UInt64` result, which `lean_unbox_uint64`
-  reads from a boxed object and no `ClosureBodyReady.unbox` step takes, so the residual route
+  reads from a boxed object and no `ClosureBodyReadyOn.unbox` step takes, so the residual route
   still rejects it in the phase G.
 * `instDecidableEqLower`, the derived `DecidableEq` of a structure of one field, projects the
   fields, applies the instance parameter and unboxes its `Bool` result: certified.
 * `applyLitArg` boxes a `UInt8` literal before the application: the closure route reads the
-  literal as a `ClosureBodyReady.scalarLiteral` step, so it is certified. `applyThenCompare` takes
+  literal as a `ClosureBodyReadyOn.scalarLiteral` step, so it is certified. `applyThenCompare` takes
   the literal and the unbox after the application the same way and stops at the following call
   of `instDecidableEqOrdering`, which no closure step takes. `applyWordArg` passes a boxed
   `UInt64` literal, a closed constant read under an `inc`, which the residual route rejects.
@@ -53,7 +54,8 @@ parameter (`LetValue.fvar`), passes the line check (`Closing.lineValueCheck` tak
   `listApply` (the same on `x : @& List Nat`) begin with a `cases` on a parameter of object type
   whose arms apply the closure parameter, the second arm to the field it projects: the closure
   route reads the block as `ClosureCasesReadyWith.objectCases` on the `lean_obj_tag` route, with the
-  claim `EndToEnd.ModuleEntryClosureOwnedRefines` from callers whose argument of `x` is a
+  claim `EndToEnd.ModuleEntryClosureOwnedUnkeptRefines` (they keep no parameter, so the run from
+  reached memories asks no `ArgumentsReady`) from callers whose argument of `x` is a
   constructor value (`ObjectTagDiscriminant`, which `.tagged 0` is in every state:
   `optApply_tagged`), so they are certified. `optApplyOwned`, the same on an owned `x`, releases
   `x` after the projection by `lean_dec_ref_known` (`dec[ref][1 objs]`): the owned arm reads it as
@@ -62,9 +64,15 @@ parameter (`LetValue.fvar`), passes the line check (`Closing.lineValueCheck` tak
   constructor): the arm reads it as `ClosureCasesReadyWith.decrementShared`, with the claim from
   callers whose argument of `f` is shared (`SharedValues`: an object of no constructor whose
   count exceeds the number of arguments that name it, which the closure of count 2 of
-  `State.sharedClosure` is), so it is certified; `optEither` releases in each arm the closure
-  parameter that the arm does not apply, then applies the other one, and is certified the same
-  way. `optAll` (`Option.all` by equations) has an owned parameter that its type does not name
+  `State.sharedClosure` is), so it is certified. It keeps no parameter, so its claim
+  `EndToEnd.ModuleEntryClosureOwnedUnkeptRefines` also runs, with no `ArgumentsReady`, from every
+  memory reached from the initial memory by closure placements
+  (`EndToEnd.ModuleEntryClosureOwnedRefinesAt.reached`,
+  `EndToEnd.ModuleEntryClosureOwnedInitialRefines.reachedRefines` and
+  `EndToEnd.ModuleEntryClosureOwnedReachedRefines.unkept`, one example of those general
+  theorems); `optEither` releases in each arm the closure parameter that the arm does not apply,
+  then applies the other one, and is certified the same way. `optAll` (`Option.all` by equations)
+  has an owned parameter that its type does not name
   (the binder of the arrow is `a`, the compiler names the parameter `x`): the closure route finds
   the parameter's type by its position (`Counted.paramDomain?`), so its `some` arm releases it by
   `lean_dec_ref_known`, applies `p` and unboxes the `Bool` result, and it is certified.
@@ -79,7 +87,8 @@ parameter (`LetValue.fvar`), passes the line check (`Closing.lineValueCheck` tak
   application and the release of the result at the head as `ClosureCasesReadyWith.applyCases`: its
   premises `ApplicationsKeepUnreached` and `ApplicationsReturnConstructors` (every application
   keeps the objects that its closure and arguments do not reach, and returns a constructor value)
-  go into the claim `ModuleEntryClosureOwnedRefines` at `closures := true`, so it is certified,
+  go into the claim `ModuleEntryClosureOwnedRootsRefines` at `closures := true` (at the pointed
+  closure relation), so it is certified,
   and so is `applyCasesExcept`, the same on `Except`. `applyCasesConst`, whose arms project
   nothing, is taken at the inline-closure header by that head (`Counted.appliesCases`) and is
   certified too. `applyThenApply`, whose `some` arm applies a second closure parameter to the
@@ -137,8 +146,8 @@ parameter (`LetValue.fvar`), passes the line check (`Closing.lineValueCheck` tak
   `ordSplitArrayApply`, the same on arrays, is certified the same way as `pickArrayApply`.
 * `composeAt` (`g (f x)` at type parameters) applies `f` and `g` in the callee `_redArg` that the
   compiler makes of the body (`reduceArity` drops the erased type parameters), and the body is a
-  call of it: the call is one `ClosureBodyReady.ofCheckCall`, the body of the callee is certified by
-  the closure steps, and `refines` is stated by
+  call of it: the call is one `ClosureBodyReadyOn.ofCheckCall`, the body of the callee is certified
+  by the closure steps, and `refines` is stated by
   `Closing.Input.CalleeEntryReady.entryClosureCalleesRefines` at the closure map of the callee, so
   it is certified. `compBoolAt` (`p (f x)` at a `Bool` result, the shape of
   `instDecidablePredComp`) and `compByteAt` (`g (f x)` at a `UInt8` result) unbox the result in
@@ -146,9 +155,11 @@ parameter (`LetValue.fvar`), passes the line check (`Closing.lineValueCheck` tak
   header: a body that starts with the call of a callee whose body the closure route takes there
   is evaluated with that header (`Counted.takesClosureCall`), so they are certified. `mapRevAt`
   (`g <$> a`) releases the `Functor` instance in the callee before the application: the body is
-  one `ClosureOwnedBodyReady.ownedCall` of that callee (`ClosureOwnedBodyReady.ofCheckCall`), the
-  callee's body is `ClosureCasesReadyWith.owned` with the instance as its owned parameter, and the
-  claim is `headerEntryClosureOwnedCallsRefines`, so it is certified. `forallBoolAt` (the shape of
+  one `ClosureOwnedBodyReady.ownedCall` of that callee (`ClosureOwnedBodyReady.ofCheckCallAt`),
+  the callee's body is `ClosureCasesReadyOn.owned` with the instance as its owned parameter, at
+  the pointed closure relation of the callee (`PointedClosureRelation`), and the claim is
+  `headerEntryClosureOwnedCallsRefinesAt`, at the initial memory of the program
+  (`ModuleEntryClosureOwnedRootsRefines`), so it is certified. `forallBoolAt` (the shape of
   `Bool.instDecidableForallOfDecidablePred`) and `decEqProdAt` (the shape of
   `instDecidableEqProd`) apply the instances inside the callee's owned head, before the releases
   in an arm of a `cases` block: the head reads the scalar steps and the applications
@@ -191,9 +202,9 @@ parameter (`LetValue.fvar`), passes the line check (`Closing.lineValueCheck` tak
   of the arguments (`nonvoidEntries`), so it is certified, and an example states that claim at the
   empty call relation. One example; the claim has this form for every program.
 * `optRun`, the shape of `optApply` at a closure `f : Nat → BaseIO Nat`, has the claim
-  `EndToEnd.ModuleEntryClosureOwnedRefines`, which also relates the C arguments to the non-void
-  entries of the arguments, so it is certified. One example; the claim has this form for every
-  program.
+  `EndToEnd.ModuleEntryClosureOwnedUnkeptRefines`, which also relates the C arguments to the
+  non-void entries of the arguments, so it is certified. One example; the claim has this form for
+  every program.
 * `entryCountedRefines_of_closureApplication`: for every checked program, Clight function,
   declaration, headroom and arity table, a body that starts with a closure application meets
   `EndToEnd.EntryCountedRefines`, because its source model (`Source.Model.prims`, whose
@@ -222,16 +233,32 @@ certilean applyTwo
 open Lean CertiLean.CompCert.V318.Concrete CertiLean.CompCert.V318.Concrete.Runtime
   CertiLean.EndToEnd in
 /-- The premises of `applyParam.certified.refines` hold at the empty call relation, where the
-conclusion has no source run through the application. -/
-example {code : Name → Value} :
+conclusion has no source run through the application. At a code map that points every function
+to the block of its emitted C function (`pointers`), the claim keeps the closure blocks;
+`ModuleEntryClosureCountedRefinesAt.toWith` drops them at the return. -/
+example {code : Name → Value}
+    (pointers :
+      ∀ {f : Name} {info : CertiLean.EmitC.Direct.FunctionInfo}
+        (source :
+          CertiLean.EmitC.Simulation.PartialApplicationSourceFunction
+            (applyParam.certified.ready.callee applyParam.certified.program
+              (ClosureApplicationRuntimeLayer.extend applyParam.certified.program
+                (dispatcher applyParam.certified.program))).directContext
+            CertiLean.EmitC.LP64ClightContext.context f info)
+        block,
+        (clightModel applyParam.certified.program
+              (ClosureApplicationRuntimeLayer.extend applyParam.certified.program
+                (dispatcher applyParam.certified.program))).findSymbol
+            source.identifier = some block →
+          code f = .pointer block Offset.zero) :
     ModuleEntryClosureCountedRefinesWith applyParam.certified.program
       (ClosureApplicationRuntimeLayer.extend applyParam.certified.program
         (dispatcher applyParam.certified.program))
       dispatcherIds (GlobalInfo.ofDecls [applyParam.certified.declaration]) []
       applyParam.certified.function applyParam.certified.declaration applyParam.certified.code code 0
       (MatchedApplyClosure fun _ _ _ _ _ => False) :=
-  applyParam.certified.refines (fun _ _ _ _ _ empty => empty.elim)
-    (fun _ _ _ _ _ empty => empty.elim) (fun empty => empty.elim)
+  (applyParam.certified.refines (fun _ _ _ _ _ empty => empty.elim)
+    (fun _ _ _ _ _ empty => empty.elim) (fun empty => empty.elim) pointers).1.2.toWith
 
 /-- A `BaseIO` action run on the world token: the closure `x` applied at a void parameter. -/
 def runWorld (x : BaseIO Nat) : BaseIO Nat := x
@@ -242,16 +269,32 @@ certilean runWorld
 
 open Lean CertiLean.CompCert.V318.Concrete CertiLean.CompCert.V318.Concrete.Runtime
   CertiLean.EndToEnd in
-/-- The claim of `runWorld`, whose world parameter is void, at the empty call relation. -/
-example {code : Name → Value} :
+/-- The claim of `runWorld`, whose world parameter is void, at the empty call relation. At a code
+map that points every function to the block of its emitted C function (`pointers`), the claim
+keeps the closure blocks; `ModuleEntryClosureCountedRefinesAt.toWith` drops them at the return. -/
+example {code : Name → Value}
+    (pointers :
+      ∀ {f : Name} {info : CertiLean.EmitC.Direct.FunctionInfo}
+        (source :
+          CertiLean.EmitC.Simulation.PartialApplicationSourceFunction
+            (runWorld.certified.ready.callee runWorld.certified.program
+              (ClosureApplicationRuntimeLayer.extend runWorld.certified.program
+                (dispatcher runWorld.certified.program))).directContext
+            CertiLean.EmitC.LP64ClightContext.context f info)
+        block,
+        (clightModel runWorld.certified.program
+              (ClosureApplicationRuntimeLayer.extend runWorld.certified.program
+                (dispatcher runWorld.certified.program))).findSymbol
+            source.identifier = some block →
+          code f = .pointer block Offset.zero) :
     ModuleEntryClosureCountedRefinesWith runWorld.certified.program
       (ClosureApplicationRuntimeLayer.extend runWorld.certified.program
         (dispatcher runWorld.certified.program))
       dispatcherIds (GlobalInfo.ofDecls [runWorld.certified.declaration]) []
       runWorld.certified.function runWorld.certified.declaration runWorld.certified.code code 0
       (MatchedApplyClosure fun _ _ _ _ _ => False) :=
-  runWorld.certified.refines (fun _ _ _ _ _ empty => empty.elim)
-    (fun _ _ _ _ _ empty => empty.elim) (fun empty => empty.elim)
+  (runWorld.certified.refines (fun _ _ _ _ _ empty => empty.elim)
+    (fun _ _ _ _ _ empty => empty.elim) (fun empty => empty.elim) pointers).1.2.toWith
 
 /-- A `cases` on a borrowed `Option` whose arms apply a `BaseIO` closure, at a void parameter. -/
 def optRun (x : @& Option Nat) (f : Nat → BaseIO Nat) : BaseIO Nat :=
@@ -457,17 +500,37 @@ def optBind (x : @& Option Nat) (f : Nat → Option Nat) : Option Nat :=
 #guard_msgs (drop warning, all) in
 certilean optBind
 
--- At the arguments `[.tagged 0, .heap 0]` (`x = none` and the closure `f`) and the state
--- `State.sharedClosure`, a closure object of count 2, the premise of the claim of `optBind` on
--- the closure parameter that its `none` arm releases is the instance
+-- The claims of `optRun`, `optApply` and `listApply`, whose heads are one `cases` block and which
+-- keep no parameter: `ModuleEntryClosureOwnedUnkeptRefines`.
+open Lean Meta in
+run_meta do
+  let mut unexpected := #[]
+  for name in [``optRun, ``optApply, ``listApply] do
+    let info ← getConstInfo (name ++ `certified ++ `refines)
+    let head ← forallTelescope info.type fun _ body => pure body.getAppFn.constName?
+    unless head == some ``CertiLean.EndToEnd.ModuleEntryClosureOwnedUnkeptRefines do
+      unexpected := unexpected.push (name, head)
+  unless unexpected.isEmpty do throwError "unexpected claims {unexpected}"
+
+-- The claim of `optBind`, whose head is one `cases` block and which keeps no parameter, is
+-- `ModuleEntryClosureOwnedUnkeptRefines`: its certificate is at the pointed closure relation, so
+-- the closure heap relation holds at the initial memory of the program. At the arguments
+-- `[.tagged 0, .heap 0]` (`x = none` and the closure `f`) and the state `State.sharedClosure`, a
+-- closure object of count 2, the premise of its `ModuleEntryClosureOwnedRefinesAt` part on the
+-- closure parameter that its `none` arm releases is the instance
 -- `State.sharedClosure_sharedValues`.
 open Lean Meta in
 run_meta do
   let info ← getConstInfo ``optBind.certified.refines
   forallTelescope info.type fun _ body => do
-    unless body.getAppFn.constName? == some ``CertiLean.EndToEnd.ModuleEntryClosureOwnedRefines do
+    unless body.getAppFn.constName? ==
+        some ``CertiLean.EndToEnd.ModuleEntryClosureOwnedUnkeptRefines do
       throwError "optBind: unexpected claim {body}"
-    let some claim ← unfoldDefinition? body | throwError "optBind: the claim does not unfold"
+    let some reached ← unfoldDefinition? body | throwError "optBind: the claim does not unfold"
+    let some initial ← unfoldDefinition? reached.appFn!.appArg!
+      | throwError "optBind: the claim does not unfold"
+    let some claim ← unfoldDefinition? initial.appArg!
+      | throwError "optBind: the claim does not unfold"
     let value := mkConst ``CertiLean.Runtime.Value
     let arguments ← mkListLit value
       [← mkAppM ``CertiLean.Runtime.Value.tagged #[toExpr (0 : Nat)],
@@ -481,6 +544,44 @@ run_meta do
     forallTelescope claim fun premises _ => do
       unless ← isDefEq (← inferType premises[6]!) shared do
         throwError "optBind: the shared arguments differ"
+
+-- The `ModuleEntryClosureOwnedRefinesAt` part of the claim of `optBind`, at every premise of the
+-- certificate, gives `EndToEnd.ClosureReachedRun` through
+-- `EndToEnd.ModuleEntryClosureOwnedRefinesAt.reached`: the Clight call runs from every memory
+-- reached from the initial memory of its program by closure placements
+-- (`EndToEnd.ClosureEntryReached`), with no premise on the counts or the closure heap relation at
+-- that memory. The claim `EndToEnd.ModuleEntryClosureOwnedUnkeptRefines` (certify proves it by
+-- `EndToEnd.ModuleEntryClosureOwnedInitialRefines.reachedRefines`, then
+-- `EndToEnd.ModuleEntryClosureOwnedReachedRefines.unkept`, since `optBind` keeps no parameter)
+-- states that run as its second part, with no `ArgumentsReady`. This is one example; these
+-- theorems hold for every closure-owned claim.
+open Lean Meta in
+run_meta do
+  let info ← getConstInfo ``optBind.certified.refines
+  forallTelescope info.type fun premises _ => do
+    let claim ← mkAppM ``And.right
+      #[← mkAppM ``And.left #[mkAppN (mkConst ``optBind.certified.refines) premises]]
+    let reached ← mkAppM ``CertiLean.EndToEnd.ModuleEntryClosureOwnedRefinesAt.reached #[claim]
+    forallTelescope (← inferType reached) fun _ body => do
+      unless body.getAppFn.constName? == some ``CertiLean.EndToEnd.ClosureReachedRun do
+        throwError "optBind: unexpected reached run {body}"
+    let some whole ← unfoldDefinition?
+        (← inferType (mkAppN (mkConst ``optBind.certified.refines) premises))
+      | throwError "optBind: the claim does not unfold"
+    forallTelescope whole.appArg! fun _ body => do
+      unless body.getAppFn.constName? == some ``CertiLean.EndToEnd.ClosureReachedRun do
+        throwError "optBind: unexpected reached part {body}"
+
+-- The initial memory of the program of every closing input is reached
+-- (`EndToEnd.ClosureEntryReached.of_found` at `EndToEnd.Closing.Input.emptyInitialWorld`), so the
+-- run of the claim at reached memories holds from the initial memory of the program of `optBind`,
+-- where the memory invariant is derived under the restriction of the construction histories to
+-- emitted closure placements and constructor objects. This holds for every closing input.
+open CertiLean.EndToEnd CertiLean.CompCert.V318.Concrete in
+example (input : Closing.Input) (code : Lean.Name → Value) :
+    ∃ memory, Global.initialMemory input.program.input = some memory ∧
+      ∃ allocation state, ClosureEntryReached input.program code allocation state memory :=
+  ClosureEntryReached.of_found input.emptyInitialWorld code
 
 /-- A `cases` on a borrowed `Option` parameter at the head whose arms each release the closure
 parameter that they do not apply, then apply the other one. -/
@@ -511,13 +612,16 @@ def pickApply (f g : Nat → Nat) (b : Bool) (a : Nat) : Nat := if b then f a el
 certilean pickApply
 
 -- The arms of `pickApply` release the closure that they do not apply, an owned parameter that no
--- argument shares, so its claim is `ModuleEntryClosureOwnedRefines` at `closures := true`: the
--- kept arguments are `ArgumentsReady` at `closures := true`.
+-- argument shares, so its claim is `ModuleEntryClosureOwnedRootsRefines` at `closures := true`:
+-- the kept arguments are `ArgumentsReady` at `closures := true`, and the body, with no call, no
+-- partial application and no head `cases` block, is certified at the pointed closure relation, so
+-- the closure heap relation holds at the initial memory of the program.
 open Lean Meta in
 run_meta do
   let info ← getConstInfo ``pickApply.certified.refines
   forallTelescope info.type fun _ body => do
-    unless body.getAppFn.constName? == some ``CertiLean.EndToEnd.ModuleEntryClosureOwnedRefines do
+    unless body.getAppFn.constName? ==
+        some ``CertiLean.EndToEnd.ModuleEntryClosureOwnedRootsRefines do
       throwError "pickApply: unexpected claim {body}"
     unless body.getAppArgs[13]!.isConstOf ``Bool.true do
       throwError "pickApply: the claim is not at closures := true: {body}"
@@ -626,14 +730,15 @@ def applyCasesResult (x : Nat → Option Nat) (a : Nat) : Nat :=
 #guard_msgs (drop warning, all) in
 certilean applyCasesResult
 
--- The claim of `applyCasesResult` is `ModuleEntryClosureOwnedRefines` at `closures := true`, under
--- the premises `ApplicationsKeepUnreached` and `ApplicationsReturnConstructors` on the
--- applications of the closures.
+-- The claim of `applyCasesResult` is `ModuleEntryClosureOwnedRootsRefines` at
+-- `closures := true`, under the premises `ApplicationsKeepUnreached` and
+-- `ApplicationsReturnConstructors` on the applications of the closures.
 open Lean Meta in
 run_meta do
   let info ← getConstInfo ``applyCasesResult.certified.refines
   forallTelescope info.type fun premises body => do
-    unless body.getAppFn.constName? == some ``CertiLean.EndToEnd.ModuleEntryClosureOwnedRefines do
+    unless body.getAppFn.constName? ==
+        some ``CertiLean.EndToEnd.ModuleEntryClosureOwnedRootsRefines do
       throwError "applyCasesResult: unexpected claim {body}"
     unless body.getAppArgs[13]!.isConstOf ``Bool.true do
       throwError "applyCasesResult: the claim is not at closures := true: {body}"
@@ -891,6 +996,18 @@ def mergeSplit (xs ys : List Nat) (h1 h2 : List Nat → Nat)
 #guard_msgs (drop warning, all) in
 certilean mergeSplit
 
+-- The claims of `beqOptNat2`, `beqOptionNat`, `beqOpt3` and `mergeSplit`, whose heads are trees
+-- of `cases` blocks: their certificates are at the pointed closure relation.
+open Lean Meta in
+run_meta do
+  let mut unexpected := #[]
+  for name in [``beqOptNat2, ``beqOptionNat, ``beqOpt3, ``mergeSplit] do
+    let info ← getConstInfo (name ++ `certified ++ `refines)
+    let head ← forallTelescope info.type fun _ body => pure body.getAppFn.constName?
+    unless head == some ``CertiLean.EndToEnd.ModuleEntryClosureOwnedRootsRefines do
+      unexpected := unexpected.push (name, head)
+  unless unexpected.isEmpty do throwError "unexpected claims {unexpected}"
+
 /-- A block on the field of an `Option (Option Nat)`, a local that no parameter is: off the tree
 of blocks on parameters, so the validator leaves a hole at the application. -/
 def beqOptOpt (beq : Nat → Nat → Bool) (o : Option (Option Nat)) (y : Nat) : Bool :=
@@ -919,7 +1036,7 @@ certilean applyMany
 
 /-- Two closure parameters applied in the callee `composeAt._redArg` that the compiler makes of
 the body by dropping the erased type parameters (`reduceArity`): the body of `composeAt` is a call
-of it, one `ClosureBodyReady.ofCheckCall`. -/
+of it, one `ClosureBodyReadyOn.ofCheckCall`. -/
 def composeAt {α β γ : Type} (g : β → γ) (f : α → β) (x : α) : γ := g (f x)
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
@@ -928,7 +1045,7 @@ certilean composeAt
 
 /-- `p (f x)` at type parameters, the shape of `instDecidablePredComp`: the callee
 `compBoolAt._redArg` applies both closures and unboxes the `Bool` result, a
-`ClosureBodyReady.unbox` step of the inline-closure header; the body, a call of the callee, is
+`ClosureBodyReadyOn.unbox` step of the inline-closure header; the body, a call of the callee, is
 evaluated with that header (`Counted.takesClosureCall`), so it is certified. -/
 def compBoolAt {α β : Type} (p : β → Bool) (f : α → β) (x : α) : Bool := p (f x)
 
@@ -1054,6 +1171,19 @@ def ordForallAt (p : Ordering → Prop) [DecidablePred p] : Decidable (∀ o : O
 #guard_msgs (drop warning, all) in
 certilean ordForallAt
 
+-- The callees of `mapRevAt`, `forallBoolAt` and `ordForallAt` are certified at the pointed closure
+-- relation of each callee, so their claims are `ModuleEntryClosureOwnedRootsRefines`: the
+-- closure heap relation holds at the initial memory of the program, and every certified call
+-- keeps it.
+open Lean Meta in
+run_meta do
+  for name in [``mapRevAt, ``forallBoolAt, ``ordForallAt] do
+    let info ← getConstInfo (name ++ `certified ++ `refines)
+    forallTelescope info.type fun _ body => do
+      unless body.getAppFn.constName? ==
+          some ``CertiLean.EndToEnd.ModuleEntryClosureOwnedRootsRefines do
+        throwError "{name}: unexpected claim {body}"
+
 open CertiLean.CompCert.V318.Concrete.Runtime in
 /-- The calls of a closure on one boxed scalar (a `Bool`, an `Ordering`) that returns the boxed
 scalar `test word`: from every state back to the same state. -/
@@ -1137,6 +1267,14 @@ example (test : Nat → Nat) (code : Name → Value) :=
     ⟨MatchedApplyClosure.keepsReady (wordCall_tagged test).keepsReady
       (wordCall_tagged test).takesCounted,
       MatchedApplyClosure.keepsCounts (wordCall_tagged test).keepsCounts⟩
+
+open CertiLean.CompCert.V318.Concrete.Runtime in
+/-- At the calls `wordCall test`, `MatchedApplyClosure.keepsReadyBig` gives the premise
+`ApplicationsKeepReadyBig` of a closure application whose values also hold big numbers. -/
+example (test : Nat → Nat) :
+    CertiLean.Runtime.ApplicationsKeepReadyBig (MatchedApplyClosure (wordCall test)) :=
+  MatchedApplyClosure.keepsReadyBig (wordCall_tagged test).keepsReadyOn
+    (wordCall_tagged test).takesCounted
 
 open CertiLean.CompCert.V318.Concrete.Runtime in
 /-- The calls of a closure that consume their arguments: they take no object whose count has

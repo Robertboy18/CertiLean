@@ -216,7 +216,7 @@ def MemRep.ctor {B : Type} (projectionIds : ProjectionHeaderClight.Identifiers) 
     Memory.dereference ProjectionHeaderClight.signedIntType memory block
       Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int (UInt32.ofNat (tag b))) ∧
     (∀ (index : Nat) (field : FieldRep projectionIds B), fields[index]? = some field →
-      ∃ fieldValue, Memory.dereference (ProjectionHeaderClight.objectPointerType projectionIds)
+      ∃ fieldValue, Memory.dereference projectionIds.objectPointerType
           memory block (Layout.constructorObjectFieldOffset index) .full fieldValue ∧
         field.memory.holds memory (field.get b) fieldValue) ∧
     ∀ (index : Nat) (byte : UInt8), (scalars b)[index]? = some byte →

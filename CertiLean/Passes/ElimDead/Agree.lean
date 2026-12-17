@@ -496,6 +496,16 @@ structure CodeReadyWithJoinNames
   joinNamesUsed :
     Scope.JoinNamesUsed scope
 
+/--
+The continuation that a statement runs in its own scope: the code after an object, machine-word,
+scalar-byte or tag write, a reference-count increment or decrement, or a deletion; `none` for
+every other statement.
+-/
+def straightNext? : Code .impure → Option (Code .impure)
+  | .oset _ _ _ next _ | .uset _ _ _ next _ | .sset _ _ _ _ _ next _ | .setTag _ _ next _
+  | .inc _ _ _ _ next _ | .dec _ _ _ _ _ next _ | .del _ next _ => some next
+  | _ => none
+
 namespace CodeReadyWithJoinNames
 
 /-- A ready let continuation inherits readiness and join-name accounting. -/
@@ -613,135 +623,22 @@ theorem caseAlts
           (Array.mem_toList_iff.mpr
             (List.mem_toArray.mpr hmem))
 
-/-- A ready object-field write exposes readiness of its continuation. -/
-theorem objectSetNext
+/--
+A ready statement that runs its continuation in its own scope (`straightNext?`: a field, tag or
+count write, or a deletion) exposes readiness of that continuation.
+-/
+theorem straightNext
     {globals : GlobalInfo}
     {limits : RuntimeLimits}
     {scope : Scope}
-    {objectId : FVarId}
-    {index : Nat}
-    {value : Arg .impure}
-    {next : Code .impure}
+    {code next : Code .impure}
     (hready :
-      CodeReadyWithJoinNames globals limits scope
-        (.oset objectId index value next)) :
+      CodeReadyWithJoinNames globals limits scope code)
+    (hnext : straightNext? code = some next) :
     CodeReadyWithJoinNames globals limits scope next := by
-  cases hready with
-  | mk hcode hjoins =>
-      cases hcode with
-      | objectSet _ _ hnext =>
-          exact ⟨hnext, hjoins⟩
-
-/-- A ready machine-word write exposes readiness of its continuation. -/
-theorem usizeSetNext
-    {globals : GlobalInfo}
-    {limits : RuntimeLimits}
-    {scope : Scope}
-    {objectId valueId : FVarId}
-    {index : Nat}
-    {next : Code .impure}
-    (hready :
-      CodeReadyWithJoinNames globals limits scope
-        (.uset objectId index valueId next)) :
-    CodeReadyWithJoinNames globals limits scope next := by
-  cases hready with
-  | mk hcode hjoins =>
-      cases hcode with
-      | usizeSet _ _ hnext =>
-          exact ⟨hnext, hjoins⟩
-
-/-- A ready scalar-byte write exposes readiness of its continuation. -/
-theorem scalarSetNext
-    {globals : GlobalInfo}
-    {limits : RuntimeLimits}
-    {scope : Scope}
-    {objectId valueId : FVarId}
-    {index offset : Nat}
-    {type : Expr}
-    {next : Code .impure}
-    (hready :
-      CodeReadyWithJoinNames globals limits scope
-        (.sset objectId index offset valueId type next)) :
-    CodeReadyWithJoinNames globals limits scope next := by
-  cases hready with
-  | mk hcode hjoins =>
-      cases hcode with
-      | scalarSet _ _ _ hnext =>
-          exact ⟨hnext, hjoins⟩
-
-/-- A ready tag write exposes readiness of its continuation. -/
-theorem setTagNext
-    {globals : GlobalInfo}
-    {limits : RuntimeLimits}
-    {scope : Scope}
-    {objectId : FVarId}
-    {tag : Nat}
-    {next : Code .impure}
-    (hready :
-      CodeReadyWithJoinNames globals limits scope
-        (.setTag objectId tag next)) :
-    CodeReadyWithJoinNames globals limits scope next := by
-  cases hready with
-  | mk hcode hjoins =>
-      cases hcode with
-      | setTag _ _ hnext =>
-          exact ⟨hnext, hjoins⟩
-
-/-- A ready reference-count increment exposes readiness of its continuation. -/
-theorem incrementNext
-    {globals : GlobalInfo}
-    {limits : RuntimeLimits}
-    {scope : Scope}
-    {objectId : FVarId}
-    {count : Nat}
-    {check persistent : Bool}
-    {next : Code .impure}
-    (hready :
-      CodeReadyWithJoinNames globals limits scope
-        (.inc objectId count check persistent next)) :
-    CodeReadyWithJoinNames globals limits scope next := by
-  cases hready with
-  | mk hcode hjoins =>
-      cases hcode with
-      | increment _ hnext =>
-          exact ⟨hnext, hjoins⟩
-
-/-- A ready reference-count decrement exposes readiness of its continuation. -/
-theorem decrementNext
-    {globals : GlobalInfo}
-    {limits : RuntimeLimits}
-    {scope : Scope}
-    {objectId : FVarId}
-    {count : Nat}
-    {check persistent : Bool}
-    {objects : Option Nat}
-    {next : Code .impure}
-    (hready :
-      CodeReadyWithJoinNames globals limits scope
-        (.dec objectId count check persistent objects next)) :
-    CodeReadyWithJoinNames globals limits scope next := by
-  cases hready with
-  | mk hcode hjoins =>
-      cases hcode with
-      | decrement _ _ hnext =>
-          exact ⟨hnext, hjoins⟩
-
-/-- A ready direct deletion exposes readiness of its continuation. -/
-theorem deleteNext
-    {globals : GlobalInfo}
-    {limits : RuntimeLimits}
-    {scope : Scope}
-    {objectId : FVarId}
-    {next : Code .impure}
-    (hready :
-      CodeReadyWithJoinNames globals limits scope
-        (.del objectId next)) :
-    CodeReadyWithJoinNames globals limits scope next := by
-  cases hready with
-  | mk hcode hjoins =>
-      cases hcode with
-      | delete _ hnext =>
-          exact ⟨hnext, hjoins⟩
+  obtain ⟨hcode, hjoins⟩ := hready
+  cases hcode <;> simp [straightNext?] at hnext <;> subst hnext <;>
+    exact ⟨‹_›, hjoins⟩
 
 end CodeReadyWithJoinNames
 

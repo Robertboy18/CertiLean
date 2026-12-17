@@ -95,14 +95,8 @@ def internalDeclaration : Decl .impure where
   inlineAttr? := none
 
 /-- The C names and modes the emitter resolves for `keepOpt`. -/
-def information : Direct.FunctionInfo where
-  signature := internalDeclaration.toSignature
-  cName := environment.symbolStem ``keepOpt
-  declarationCName := environment.symbolStem ``keepOpt
-  initName := "_init_" ++ environment.symbolStem ``keepOpt
-  referenceMode := .ordinary
-  declarationMode := .ordinary
-  callMode := .ordinary
+def information : Direct.FunctionInfo :=
+  ordinaryInfo internalDeclaration.toSignature (environment.symbolStem ``keepOpt)
 
 /-- The impure binders of the internalized local context. -/
 def locals : Resolve.LocalTable where

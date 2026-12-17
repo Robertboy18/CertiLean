@@ -70,7 +70,7 @@ theorem objectProjection
         targetObject = .pointer block Offset.zero ∧
           memory.validBlock block ∧
           allocation.ValueRelation result targetValue ∧
-          Memory.dereference (ProjectionHeaderClight.objectPointerType ids)
+          Memory.dereference ids.objectPointerType
             memory block (Layout.constructorObjectFieldOffset index) .full
             targetValue := by
   cases projection with
@@ -132,8 +132,8 @@ theorem objectPointerIndex
     Scalar.scaledOffset, Scalar.offsetOfWord32,
     Memory.scalarContext, Scalar.Context.sizeOf,
     ProjectionHeaderClight.objectPointerPointerType,
-    ProjectionHeaderClight.objectPointerType,
-    ProjectionHeaderClight.objectType,
+    ObjectHeaderIdentifiers.objectPointerType,
+    ObjectHeaderIdentifiers.objectType,
     ProjectionHeaderClight.uint32Type]
   rw [sizeOf_pointer]
   apply congrArg (fun offset => some (Value.pointer block offset))
@@ -214,7 +214,7 @@ theorem objectGetField
     (valid : initialMemory.validBlock block)
     (fieldRead :
       Memory.dereference
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
         initialMemory block
         (Runtime.Layout.constructorObjectFieldOffset index)
         .full fieldValue)
@@ -248,7 +248,7 @@ theorem objectGetField
         program runtime block Offset.zero)
   let indexParameter :=
     Parameters.objectGetIndex entry
-      (Parameters.uint32Readback
+      (Runtime.Clight1Literal.uint32Readback
         program runtime (UInt32.ofNat index))
   let resolution :=
     certificate.objectPointerDataResolution runtime entry
@@ -272,7 +272,7 @@ theorem objectGetField
       ids.projection.callTemporary locals temps
   have fieldReadLater :
       Memory.dereference
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
         callMemory block
         (Runtime.Layout.constructorObjectFieldOffset index)
         .full fieldValue := by
@@ -280,7 +280,7 @@ theorem objectGetField
     rw [← (entryPreservation.trans
       objectPointerDataPreservation).dereferenceLocation
       valid
-      (ProjectionHeaderClight.objectPointerType ids.projection)
+      ids.projection.objectPointerType
       (Runtime.Layout.constructorObjectFieldOffset index)
       .full]
     exact fieldRead
@@ -467,12 +467,10 @@ theorem objectProjectionAssignment
     (fresh :
       ToClight.FreshTemporaryCertificate LP64ClightContext.context
         loweringState
-        (ProjectionHeaderClight.objectPointerType
-          Program.GeneratedMainInlineHeader.identifiers.projection))
+        Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType)
     (destinationType :
       destination.generatedLocal.binding.type =
-        ProjectionHeaderClight.objectPointerType
-          Program.GeneratedMainInlineHeader.identifiers.projection)
+        Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType)
     {destinationBlock : Block}
     (destinationLookup :
       locals destination.generatedLocal.binding.identifier =
@@ -494,8 +492,7 @@ theorem objectProjectionAssignment
                 (Projection.objectFunctionExpression
                   Program.GeneratedMainInlineHeader.identifiers.projection)
                 arguments
-                (ProjectionHeaderClight.objectPointerType
-                  Program.GeneratedMainInlineHeader.identifiers.projection)
+                Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType
                 fresh)
               continuation locals temps memory)
             traces
@@ -546,8 +543,7 @@ theorem objectProjectionAssignment
         Program.GeneratedMainInlineHeader.identifiers.projection.objectGet
         (ProjectionHeaderClight.getterFunctionType
           Program.GeneratedMainInlineHeader.identifiers.projection
-          (ProjectionHeaderClight.objectPointerType
-            Program.GeneratedMainInlineHeader.identifiers.projection))
+          Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType)
         (Clight1Header.objectGetFunction
           Program.GeneratedMainInlineHeader.identifiers) :=
     certificate.resolveInternal runtime rfl certificate.objectGetMember
@@ -571,14 +567,12 @@ theorem objectProjectionAssignment
     simpa [clightModel] using assignResult
   have canonical :
       Scalar.CanonicalFor
-        (ProjectionHeaderClight.objectPointerType
-          Program.GeneratedMainInlineHeader.identifiers.projection)
+        Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType
         resultValue :=
     related.canonicalFor_objectPointer isObject _ _
   have castResult :
       (clightModel program runtime).cast resultValue
-          (ProjectionHeaderClight.objectPointerType
-            Program.GeneratedMainInlineHeader.identifiers.projection)
+          Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType
           destination.generatedLocal.binding.type calleeMemory =
         some resultValue := by
     rw [destinationType]
@@ -604,8 +598,7 @@ theorem objectProjectionAssignment
         Projection.clightParameters
           Program.GeneratedMainInlineHeader.identifiers.projection)
       (resultType :=
-        ProjectionHeaderClight.objectPointerType
-          Program.GeneratedMainInlineHeader.identifiers.projection)
+        Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType)
       (convention := Clight.defaultCallingConvention)
       (calledFunction :=
         .internal

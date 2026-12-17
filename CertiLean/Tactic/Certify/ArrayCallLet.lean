@@ -30,9 +30,19 @@ refine at every invariant at which the callee of each operation that the program
 `CountedTie.arrayCallsRefineAt` is its instance at `callee_callRunAt`, and
 `TableCallsRefineAt.of_kept` its instance at `keptCallee_callRunAt`: in a program that defines only
 the reads of the table (`keptOp`), the calls refine at every invariant that gives the array tie
-and, under `StringsDefined`, the string tie. `RouteTie.bodiesRefineAt`: in
+and, under `StringsDefined`, the string tie. `GatedRouteTie.bodiesRefineAt`: in
 such a program the bodies of a module of ready callees refine under that tie at the primitives with
 the `Array` calls (`ReadyCallee.bodiesRefineAt_withArrayCalls`).
+
+The thunk tie has a premise of its own: `GatedRouteTieAt.keeps`, `GatedRouteTie.keeps`,
+`GatedCountedTie.arrayCallsRefineAt`, `GatedRouteTie.arrayCallsRefineAt` and
+`GatedRouteTie.bodiesRefineAt` hold at every premise `thunks` that holds in a program that defines
+`lean_thunk_get_own` (`ThunksDefined`). At `thunks := ThunksDefined program` a program that defines
+operations on strings but not `lean_thunk_get_own` needs no thunk tie of its callers. The ties
+with the thunk tie under `strings` (`RouteTie`, `CountedTie`) are the instances at `thunks := True`
+(`RouteTie.eq_gated`, `CountedTie.eq_gated`), and the bodies refine under `RouteTie (StringsDefined
+program)` by `GatedRouteTie.bodiesRefineAt` at `thunks := StringsDefined program`
+(`GatedRouteTie.self_eq`, `ThunksDefined.strings`).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -79,16 +89,34 @@ theorem TieKeeps.imp {projectionIds : ProjectionHeaderClight.Identifiers}
   allocateConstructor := fun _ _ _ _ _ _ _ _ _ _ tie relation extension agrees holds =>
     keeps.allocateConstructor (tie holds) relation extension agrees
 
+/-- The tie of the array route at every count (`GatedRouteTieAt count`) has the laws of `TieKeeps`
+at every premises `strings` and `thunks`: those of the array tie at `count`, of the string tie
+under `strings` and of the thunk tie under `strings` and `thunks` together (`TieKeeps.and`,
+`TieKeeps.imp`). -/
+theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedRouteTieAt.keeps
+    {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount} (strings thunks : Prop)
+    (projectionIds : ProjectionHeaderClight.Identifiers) :
+    TieKeeps projectionIds
+      (CertiLean.Tactic.Certify.ArrayCall.GatedRouteTieAt count strings thunks) :=
+  (CertiLean.Tactic.Certify.ArrayCall.ArrayTieAt.keeps projectionIds).and
+    (((CertiLean.Tactic.Certify.StringCall.StringTie.keeps projectionIds).and
+      ((CertiLean.Tactic.Certify.ThunkCall.ThunkTie.keeps projectionIds).imp thunks)).imp strings)
+
+/-- The tie of the array route has the laws of `TieKeeps` at every premises `strings` and `thunks`
+(`GatedRouteTieAt.keeps` at the count of each header). -/
+theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedRouteTie.keeps (strings thunks : Prop)
+    (projectionIds : ProjectionHeaderClight.Identifiers) :
+    TieKeeps projectionIds (CertiLean.Tactic.Certify.ArrayCall.GatedRouteTie strings thunks) :=
+  CertiLean.Tactic.Certify.ArrayCall.GatedRouteTieAt.keeps strings thunks projectionIds
+
 /-- The tie of the array route at every count (`RouteTieAt count`) has the laws of `TieKeeps` at
-every premise `strings`: those of the array tie at `count` and of the string and thunk ties under
-`strings` together (`TieKeeps.and`, `TieKeeps.imp`). -/
+every premise `strings`: `GatedRouteTieAt.keeps` at `thunks := True` (`RouteTieAt.eq_gated`). -/
 theorem _root_.CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keeps
     {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount} (strings : Prop)
     (projectionIds : ProjectionHeaderClight.Identifiers) :
-    TieKeeps projectionIds (CertiLean.Tactic.Certify.ArrayCall.RouteTieAt count strings) :=
-  (CertiLean.Tactic.Certify.ArrayCall.ArrayTieAt.keeps projectionIds).and
-    (((CertiLean.Tactic.Certify.StringCall.StringTie.keeps projectionIds).and
-      (CertiLean.Tactic.Certify.ThunkCall.ThunkTie.keeps projectionIds)).imp strings)
+    TieKeeps projectionIds (CertiLean.Tactic.Certify.ArrayCall.RouteTieAt count strings) := by
+  rw [CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.eq_gated]
+  exact CertiLean.Tactic.Certify.ArrayCall.GatedRouteTieAt.keeps strings True projectionIds
 
 /-- The tie of the array route has the laws of `TieKeeps` at every premise `strings`
 (`RouteTieAt.keeps` at the count of each header). -/
@@ -161,14 +189,14 @@ theorem LocatedRecursiveWith.arrayCallLet
     preserves nextRecursive
   intro values state finalState result _ typed
   obtain ⟨-, step⟩ := typed
-  have run := callee_calls (counts := False) includes op used
+  have run := callee_calls (counts := False) (thunks := True) includes op used (fun _ => trivial)
     (fun owned => absurd (notOwned.symm.trans owned) Bool.false_ne_true)
     (program := program) (projectionIds := projectionIds)
     (resultTyped := ModuleResultTyped P call.name)
     (named ▸ step)
     (fun ⟨d, member, same⟩ => absurd (same.trans named) (outside d member))
   rw [present step]
-  rw [← fundef_eq, ← types_eq, CountedTie.of_false] at run
+  rw [← fundef_eq, ← types_eq, GatedCountedTie.of_false, ← RouteTie.eq_gated] at run
   exact run
 
 open CertiLean.Tactic.Certify.ArrayCall in
@@ -184,14 +212,50 @@ open CertiLean.Tactic.Certify.ArrayCall in
 /-- **The calls of the `Array` table refine under the tie of the array route and the counts.** In
 every program whose definitions at the identifier of the C name of an operation `op` of the table
 are `callee op` (`defines`), at every runtime that includes the contracts of `arrayEntries`, the
-calls of the table refine under `CountedTie counts` at every premise `counts`
-(`TableCallsRefineAt`) at every primitives `primitives` and every call relation within the closed
-calls of `P` over `primitives` with the `Array` calls (`TableCallsRefineAt.of_runs` at
-`callee_callRunAt`): the premise of the string tie holds at the call of an operation on strings,
-whose definition is in the program (`StringsDefined`), and the premise `counts` at the call of an
-owned read, whose definition is in the program (`OwnedDefined`, `owned`). -/
+calls of the table refine under `GatedCountedTie counts (StringsDefined program) thunks` at every
+premises `counts` and `thunks` (`TableCallsRefineAt`) at every primitives `primitives` and every
+call relation within the closed calls of `P` over `primitives` with the `Array` calls
+(`TableCallsRefineAt.of_runs` at `callee_callRunAt`): the premise of the string tie holds at the
+call of an operation on strings, whose definition is in the program (`StringsDefined`), the premise
+`thunks` at the call of `Thunk.get`, whose definition is in the program (`ThunksDefined`,
+`thunked`), and the premise `counts` at the call of an owned read, whose definition is in the
+program (`OwnedDefined`, `owned`). At `thunks := ThunksDefined program` the thunk tie is a premise
+only in a program that defines `lean_thunk_get_own`. -/
+theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedCountedTie.arrayCallsRefineAt
+    {counts thunks : Prop}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
+    {directContext : Direct.Context} {caller : Clight.Function} {P : List (Decl .impure)}
+    {primitives : CertiLean.Runtime.Primitives} {R : Source.CallRel (Runtime.model primitives)}
+    (includes : ContractLayer.IncludesOf arrayEntries runtime ghost)
+    (defines :
+      ∀ (op : CertiLean.Source.Model.ArrayOp) (identifier : Clight.Ident)
+        (fundef : Clight.Fundef),
+        LP64ClightContext.context.identifier op.symbol = some identifier →
+          (identifier, .function fundef) ∈ program.input.definitions → fundef = callee op)
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall (rt := Runtime.model primitives) P primitives.withArrayCalls.call
+          Source.Model.enter Source.Model.leave name arguments state finalState result)
+    (owned : OwnedDefined program → counts) (thunked : ThunksDefined program → thunks) :
+    TableCallsRefineAt Source.Model.ArrayOp.table
+      (GatedCountedTie counts (StringsDefined program) thunks)
+      program runtime projectionIds P primitives directContext caller R :=
+  TableCallsRefineAt.of_runs (q := primitives) callee calleeParameters callee_typed
+    (fun _ _ _ _ _ step => Source.Model.ArrayOp.Step.reads step) (fun _ _ _ _ _ => id) defines
+    closed fun op identifier fundef named member =>
+      callee_callRunAt (counts := counts) (strings := StringsDefined program) includes op
+        (fun string => ⟨op, string, identifier, fundef, named, member⟩)
+        (fun same => thunked (by subst same; exact ⟨identifier, fundef, named, member⟩))
+        (fun isOwned => owned ⟨op, isOwned, identifier, fundef, named, member⟩)
+
+open CertiLean.Tactic.Certify.ArrayCall in
+/-- **The calls of the `Array` table refine under the tie of the array route and the counts**,
+with the thunk tie under `StringsDefined program`: `GatedCountedTie.arrayCallsRefineAt` at
+`thunks := True` (`CountedTie.eq_gated`). -/
 theorem _root_.CertiLean.Tactic.Certify.ArrayCall.CountedTie.arrayCallsRefineAt
-    {counts : Prop} {program : CheckedProgram} {runtime : Runtime.Interface}
+    {counts : Prop}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     {directContext : Direct.Context} {caller : Clight.Function} {P : List (Decl .impure)}
     {primitives : CertiLean.Runtime.Primitives} {R : Source.CallRel (Runtime.model primitives)}
@@ -207,18 +271,41 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.CountedTie.arrayCallsRefineAt
           Source.Model.enter Source.Model.leave name arguments state finalState result)
     (owned : OwnedDefined program → counts) :
     TableCallsRefineAt Source.Model.ArrayOp.table (CountedTie counts (StringsDefined program))
-      program runtime projectionIds P primitives directContext caller R :=
-  TableCallsRefineAt.of_runs (q := primitives) callee calleeParameters callee_typed
-    (fun _ _ _ _ _ step => Source.Model.ArrayOp.Step.reads step) (fun _ _ _ _ _ => id) defines
-    closed fun op identifier fundef named member =>
-      callee_callRunAt (counts := counts) (strings := StringsDefined program) includes op
-        (fun string => ⟨op, string, identifier, fundef, named, member⟩)
-        (fun isOwned => owned ⟨op, isOwned, identifier, fundef, named, member⟩)
+      program runtime projectionIds P primitives directContext caller R := by
+  rw [CountedTie.eq_gated]
+  exact GatedCountedTie.arrayCallsRefineAt includes defines closed owned fun _ => trivial
 
 open CertiLean.Tactic.Certify.ArrayCall in
 /-- **The calls of the `Array` table refine under the tie of the array route**
-(`CountedTie.arrayCallsRefineAt` at `counts := False`, `CountedTie.of_false`) in a program that
-defines no owned read (`notOwned`). -/
+(`GatedCountedTie.arrayCallsRefineAt` at `counts := False`, `GatedCountedTie.of_false`) in a
+program that defines no owned read (`notOwned`), at every premise `thunks` that holds in a program
+that defines `lean_thunk_get_own` (`thunked`). -/
+theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedRouteTie.arrayCallsRefineAt
+    {thunks : Prop}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
+    {directContext : Direct.Context} {caller : Clight.Function} {P : List (Decl .impure)}
+    {primitives : CertiLean.Runtime.Primitives} {R : Source.CallRel (Runtime.model primitives)}
+    (includes : ContractLayer.IncludesOf arrayEntries runtime ghost)
+    (defines :
+      ∀ (op : CertiLean.Source.Model.ArrayOp) (identifier : Clight.Ident)
+        (fundef : Clight.Fundef),
+        LP64ClightContext.context.identifier op.symbol = some identifier →
+          (identifier, .function fundef) ∈ program.input.definitions → fundef = callee op)
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall (rt := Runtime.model primitives) P primitives.withArrayCalls.call
+          Source.Model.enter Source.Model.leave name arguments state finalState result)
+    (notOwned : ¬ OwnedDefined program) (thunked : ThunksDefined program → thunks) :
+    TableCallsRefineAt Source.Model.ArrayOp.table (GatedRouteTie (StringsDefined program) thunks)
+      program runtime projectionIds P primitives directContext caller R := by
+  rw [← GatedCountedTie.of_false]
+  exact GatedCountedTie.arrayCallsRefineAt includes defines closed notOwned.elim thunked
+
+open CertiLean.Tactic.Certify.ArrayCall in
+/-- **The calls of the `Array` table refine under the tie of the array route**, with the thunk tie
+under `StringsDefined program` (`GatedRouteTie.arrayCallsRefineAt` at `thunks := True`,
+`RouteTie.eq_gated`), in a program that defines no owned read (`notOwned`). -/
 theorem _root_.CertiLean.Tactic.Certify.ArrayCall.RouteTie.arrayCallsRefineAt
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
@@ -237,8 +324,8 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.RouteTie.arrayCallsRefineAt
     (notOwned : ¬ OwnedDefined program) :
     TableCallsRefineAt Source.Model.ArrayOp.table (RouteTie (StringsDefined program)) program
       runtime projectionIds P primitives directContext caller R := by
-  rw [← CountedTie.of_false]
-  exact CountedTie.arrayCallsRefineAt includes defines closed notOwned
+  rw [RouteTie.eq_gated]
+  exact GatedRouteTie.arrayCallsRefineAt includes defines closed notOwned fun _ => trivial
 
 open CertiLean.Tactic.Certify.ArrayCall in
 /-- **The reads of the `Array` table refine at every invariant that gives the array tie.** In every
@@ -287,16 +374,20 @@ theorem TableCallsRefineAt.of_kept
 
 open CertiLean.Tactic.Certify.ArrayCall in
 /-- **The bodies of a module refine under the tie of the array route with the `Array` calls.** For a
-checked program assembled from `certified` that meets the premises of `RouteTie.arrayCallsRefineAt`
-(the definitions at the identifiers of the C names of the operations of the table are their callees,
-a runtime that includes the contracts of `arrayEntries`) and a module `P` of ready callees whose
-bodies pass `ContractLine.check excluded checked`, the bodies of `P` refine under
-`RouteTie (StringsDefined program)` at the primitives `primitives` with the `Array` calls, in both
-argument forms
-(`BodiesRefineAtEntries`):
-`ReadyCallee.bodiesRefineAt_withArrayCalls` at `RouteTie.keeps` and `RouteTie.arrayCallsRefineAt`.
+checked program assembled from `certified` that meets the premises of
+`GatedRouteTie.arrayCallsRefineAt` (the definitions at the identifiers of the C names of the
+operations of the table are their callees, a runtime that includes the contracts of
+`arrayEntries`) and a module `P` of ready callees whose bodies pass
+`ContractLine.check excluded checked`, the bodies of `P` refine under
+`GatedRouteTie (StringsDefined program) thunks` at the primitives `primitives` with the `Array`
+calls, in both argument forms (`BodiesRefineAtEntries`), at every premise `thunks` that holds in a
+program that defines `lean_thunk_get_own` (`thunked`):
+`ReadyCallee.bodiesRefineAt_withArrayCalls` at `GatedRouteTie.keeps` and
+`GatedRouteTie.arrayCallsRefineAt`. At `thunks := ThunksDefined program` a program that defines
+operations on strings but not `lean_thunk_get_own` has the array and string ties alone as its
+invariant (`GatedRouteTieAt.of_not_thunk`): no forced thunk of the caller's heap is constrained.
 -/
-theorem _root_.CertiLean.Tactic.Certify.ArrayCall.RouteTie.bodiesRefineAt
+theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedRouteTie.bodiesRefineAt
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -320,11 +411,12 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.RouteTie.bodiesRefineAt
         (fundef : Clight.Fundef),
         LP64ClightContext.context.identifier op.symbol = some identifier →
           (identifier, .function fundef) ∈ program.input.definitions → fundef = callee op)
-    (notOwned : ¬ OwnedDefined program) :
-    BodiesRefineAtEntries (RouteTie (StringsDefined program)) program runtime projectionIds P
-      primitives.withArrayCalls functions :=
+    (notOwned : ¬ OwnedDefined program) {thunks : Prop}
+    (thunked : ThunksDefined program → thunks) :
+    BodiesRefineAtEntries (GatedRouteTie (StringsDefined program) thunks) program runtime
+      projectionIds P primitives.withArrayCalls functions :=
   ReadyCallee.bodiesRefineAt_withArrayCalls checkedProgramInput callees lines
-    (RouteTie.keeps _ projectionIds) fun _ closed _ _ =>
-      RouteTie.arrayCallsRefineAt includes defines closed notOwned
+    (GatedRouteTie.keeps _ _ projectionIds) fun _ closed _ _ =>
+      GatedRouteTie.arrayCallsRefineAt includes defines closed notOwned thunked
 
 end CertiLean.CompCert.V318.Concrete.Runtime

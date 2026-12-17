@@ -61,14 +61,14 @@ def resolvedBoxTarget
       (objectPointerType context)
       Clight.defaultCallingConvention :=
   GeneratedMainSimulation.ResolvedGlobalCallTarget.ofProgramResolution
-    (certified.headerFunctionResolution globalLaws header.boxMember)
+    (certified.headerFunctionResolution globalLaws header.inline.boxMember)
     localAbsent
     (by
       simpa [ClightSemantics.fundefType,
         InitializationHeaderClight.boxFunctionType,
         sizeType, objectPointerType] using
         InitializationHeader.boxFunction_type
-          context header.initializationIds)
+          context header.inline.initializationIds)
     (classification.classifyFunctionType _ _ _)
 
 /-- Resolve the exact source-stage `lean_usize_to_nat` header member. -/
@@ -101,7 +101,7 @@ def resolvedUSizeTarget
       (objectPointerType context)
       Clight.defaultCallingConvention :=
   GeneratedMainSimulation.ResolvedGlobalCallTarget.ofProgramResolution
-    (certified.headerFunctionResolution globalLaws header.usizeToNatMember)
+    (certified.headerFunctionResolution globalLaws header.inline.usizeToNatMember)
     localAbsent
     (LiteralHeader.usizeToNatFunction_type
       context header.initializationIds header.literalIds)
@@ -138,51 +138,11 @@ def resolvedUnsignedTarget
       Clight.defaultCallingConvention :=
   GeneratedMainSimulation.ResolvedGlobalCallTarget.ofProgramResolution
     (certified.headerFunctionResolution globalLaws
-      header.unsignedToNatMember)
+      header.inline.unsignedToNatMember)
     localAbsent
     (LiteralHeader.unsignedToNatFunction_type
       context header.literalIds)
     (classification.classifyFunctionType _ _ _)
-
-/--
-Function-entry allocation supplies non-shadowing for
-`lean_unsigned_to_nat`.
--/
-def resolvedUnsignedTarget_of_function_entry
-    {moduleName : Lean.Name}
-    {declarationNames : Array Lean.Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {model : ClightSemantics.Model}
-    {function : Clight.Function}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {temps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    (certified :
-      Program.Certificate moduleName declarationNames output
-        resolved runtime context runtimeHeader main)
-    (header :
-      LiteralRuntimeHeader.BoundaryCertificate context runtimeHeader)
-    (globalLaws :
-      LeanObjectTagClight.ProgramGlobalEnvironmentLaws
-        model certified.program memory)
-    (classification :
-      GeneratedMainSimulation.CompCertV318FunctionClassificationLaws model)
-    (allocation :
-      ClightSemantics.FunctionEntry1LocalAllocation model function locals)
-    (identifierAbsent :
-      header.literalIds.unsignedToNat ∉
-        (function.parameters ++ function.variables).map Prod.fst) :
-    GeneratedMainSimulation.ResolvedGlobalCallTarget model locals temps
-      memory header.literalIds.unsignedToNat [uint32Type]
-      (objectPointerType context)
-      Clight.defaultCallingConvention :=
-  resolvedUnsignedTarget certified header globalLaws classification
-    (allocation.elim (·.localAbsent identifierAbsent))
 
 end CertiLean.EmitC.Clight1.LiteralResolution
 
@@ -264,10 +224,10 @@ structure ResolvedCstrTarget
     (context : ToClight.Context)
     {runtimeHeader : Program.HeaderBoundary}
     (header :
-      LiteralHeaderClight.BoundaryCertificate context runtimeHeader) : Type where
+      LiteralHeaderClight.ExternalBoundaryCertificate context runtimeHeader) : Type where
   target :
     GeneratedMainSimulation.ResolvedGlobalCallTarget model locals temps
-      memory header.external.cstrToNat.identifier
+      memory header.cstrToNat.identifier
       [RuntimeHeaderClight.charPointerType context]
       (RuntimeHeaderClight.objectPointerType context)
       Clight.defaultCallingConvention
@@ -285,10 +245,10 @@ structure ResolvedStringTarget
     (context : ToClight.Context)
     {runtimeHeader : Program.HeaderBoundary}
     (header :
-      LiteralHeaderClight.BoundaryCertificate context runtimeHeader) : Type where
+      LiteralHeaderClight.ExternalBoundaryCertificate context runtimeHeader) : Type where
   target :
     GeneratedMainSimulation.ResolvedGlobalCallTarget model locals temps
-      memory header.external.mkStringUnchecked.identifier
+      memory header.mkStringUnchecked.identifier
       [RuntimeHeaderClight.charPointerType context,
         InitializationHeaderClight.sizeType context,
         InitializationHeaderClight.sizeType context]
@@ -549,10 +509,6 @@ namespace CertiLean.EmitC.Clight1.LiteralCallExecution
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
-/-- `LiteralCallExecution.UnsignedArgumentExecution` under the Clight1 literal call namespace. -/
-abbrev UnsignedArgumentExecution :=
-  _root_.CertiLean.EmitC.LiteralCallExecution.UnsignedArgumentExecution
-
 /--
 Generated unsigned-natural call followed by its destination
 assignment.
@@ -566,7 +522,6 @@ structure UnsignedCallAssignmentExecution
         clightContext runtimeHeader)
     (functionEntry : ClightSemantics.FunctionEntry model)
     (caller : Clight.Function)
-    (continuation : ClightSemantics.Continuation model)
     (targetLocals : ClightSemantics.LocalEnvironment model)
     (targetTemps : ClightSemantics.TempEnvironment model)
     (initialMemory calleeMemory callMemory finalMemory : model.Memory)
@@ -585,7 +540,7 @@ structure UnsignedCallAssignmentExecution
         (LiteralHeader.unsignedToNatFunction
           clightContext header.literalIds)
   arguments :
-    UnsignedArgumentExecution model clightContext targetLocals targetTemps
+    LiteralCallExecution.UnsignedArgumentExecution model clightContext targetLocals targetTemps
       initialMemory value
   usizeArgumentValue : model.Value
   calleeResultValue : model.Value
@@ -615,47 +570,6 @@ structure UnsignedCallAssignmentExecution
     model.assign left.typeOf callMemory block offset bitfield
       convertedValue finalMemory
 
-/-- Re-index an unsigned call-and-assignment witness at another continuation. -/
-def UnsignedCallAssignmentExecution.rebaseContinuation
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {runtimeHeader : Program.HeaderBoundary}
-    {header :
-      LiteralRuntimeHeader.BoundaryCertificate
-        clightContext runtimeHeader}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {caller : Clight.Function}
-    {initialContinuation finalContinuation :
-      ClightSemantics.Continuation model}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {initialMemory calleeMemory callMemory finalMemory : model.Memory}
-    {result : Clight.Ident}
-    {left : Clight.Expr}
-    {value : Nat}
-    (execution :
-      UnsignedCallAssignmentExecution header functionEntry caller
-        initialContinuation targetLocals targetTemps initialMemory
-        calleeMemory callMemory finalMemory result left value) :
-    UnsignedCallAssignmentExecution header functionEntry caller
-      finalContinuation targetLocals targetTemps initialMemory calleeMemory
-      callMemory finalMemory result left value where
-  target := execution.target
-  targetFunction_eq := execution.targetFunction_eq
-  arguments := execution.arguments
-  usizeArgumentValue := execution.usizeArgumentValue
-  calleeResultValue := execution.calleeResultValue
-  resultValue := execution.resultValue
-  convertedValue := execution.convertedValue
-  body := execution.body
-  parameter_ne_first := execution.parameter_ne_first
-  block := execution.block
-  offset := execution.offset
-  bitfield := execution.bitfield
-  evaluateLeft := execution.evaluateLeft
-  castResult := execution.castResult
-  assignResult := execution.assignResult
-
 /--
 Execute the exact generated call and assignment through the restored helper
 stack.
@@ -678,8 +592,8 @@ theorem UnsignedCallAssignmentExecution.steps
     {value : Nat}
     (execution :
       UnsignedCallAssignmentExecution header functionEntry caller
-        continuation targetLocals targetTemps initialMemory calleeMemory
-        callMemory finalMemory result left value) :
+        targetLocals targetTemps initialMemory calleeMemory callMemory
+        finalMemory result left value) :
     ClightSemantics.Steps model functionEntry
       (.executing caller
         (.sequence

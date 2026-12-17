@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Runtime.Contract.OwnedBigRun
 import CertiLean.Simulation.Concrete.Heap.CountedJoin
 import CertiLean.Simulation.Concrete.Heap.CoveredRun
 import CertiLean.Simulation.Concrete.Heap.DeleteReset
@@ -962,6 +963,40 @@ theorem CountedLocatedRecursiveWith.of_exists
   obtain ⟨a, holdsAt⟩ := cases sourceState holds
   exact recursive a reservedValid rootAvoids rootBelow localsUnreserved located counts holdsAt
 
+/-- A counted simulation at `fact` is one at `fact` and any further fact `extra`. -/
+theorem CountedLocatedRecursiveWith.of_and
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {headroom : Nat}
+    {fact extra : CertiLean.Runtime.State → Prop} {code : Code .impure}
+    {root : Option LexicalRoot} {clightTail : List Clight.Statement}
+    (recursive :
+      CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
+        functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+        sourceJoins sourceResult resultRelation headroom fact code root clightTail) :
+    CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
+      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+      sourceJoins sourceResult resultRelation headroom (fun state => fact state ∧ extra state) code
+      root clightTail :=
+  CountedLocatedRecursiveWith.of_exists (index := Unit) (facts := fun _ => fact)
+    (fun _ holds => ⟨(), holds.1⟩) fun _ => recursive
+
 namespace LocatedEntryRelation
 
 open CertiLean.EmitC.GeneratedMain
@@ -1283,6 +1318,164 @@ end JumpStructuralEnvironment
 namespace LocatedEntryRelation
 
 /--
+`countedResetSlowArmCellsWith` under one further entry premise `extra` that every increment by
+`1` and every reference decrement with its release keeps (`KeepsIncrementZero`, `KeepsDecrement`,
+`KeepsRelease`, `KeepsPreserveTarget`; `ScalarHeapReady` meets them all): the slow arm
+`(inc z)*; dec x; jmp j ◾ c` has a simulation under `CountsReady`, the cell fact and `extra` when
+the jump has one under the same three premises. The other premises are those of
+`countedResetSlowArmCellsWith`.
+-/
+theorem countedResetSlowArmCellsExtra
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {headroom : Nat}
+    {frame : List CertiLean.Runtime.Value} {owned masked : List FVarId}
+    {cells : List CertiLean.Runtime.Address}
+    {keep : CertiLean.Runtime.State → Prop}
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (includes : RefCountRuntimeLayer.Includes runtime)
+    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
+    (checkedProgramInput : program.input = certified.program)
+    (incrementHeader :
+      OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+    (decrementHeader :
+      OwnershipDecrementHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
+        runtimeHeader)
+    (directTarget : directContext.target = Surface.TargetModel.lp64)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program runtime)
+        (clightContext := LP64ClightContext.context)
+        directContext lowered.function)
+    {root : Option LexicalRoot}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {j x c : FVarId}
+    (named : ∀ cell ∈ cells, CertiLean.Runtime.Value.heap cell ∈ frame)
+    (maskedAway :
+      ∀ {state : CertiLean.Runtime.State} {z : FVarId} {value : CertiLean.Runtime.Value},
+        keep state → z ∈ masked → state.read z = some value → ∀ cell ∈ cells, value ≠ .heap cell)
+    (incrementKeep :
+      ∀ {source later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value},
+        keep source → (∀ cell ∈ cells, value ≠ .heap cell) →
+          CertiLean.Runtime.Increment value 1 true false source later → keep later)
+    (decrementKeep :
+      ∀ {source later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value},
+        keep source → (∀ cell ∈ cells, later.heap cell = source.heap cell) →
+          CertiLean.Runtime.ReferenceDecrement value 1 true false none source later →
+            keep later)
+    (extraIncrement : KeepsIncrementZero extra)
+    (extraDecrement : KeepsDecrement extra)
+    (extraRelease : KeepsRelease extra)
+    (extraPreserve : KeepsPreserveTarget extra)
+    (jump :
+      ∀ {args : Array (Arg .impure)} {kept : List FVarId},
+        args.toList = [.erased, .fvar c] → kept.Perm (masked ++ owned) →
+          LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+            primitives projectionIds directContext lowered functionContinuation
+            executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+            resultRelation (.jmp j args) [] root
+            (entryPremises :=
+              [CountsReady headroom,
+                fun _ state _ => ResetCellsFact frame kept cells [] state ∧ keep state, extra]))
+    {fuel : Nat} {code : Code .impure}
+    (parsed : Source.Ownership.maskedFields j x c fuel code = some masked) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation code [] root
+      (entryPremises :=
+        [CountsReady (headroom + masked.length),
+          fun _ state _ => ResetCellsFact frame (x :: owned) cells [] state ∧ keep state,
+          extra]) := by
+  have arms : ∀ pre : List FVarId, (pre ++ masked).Perm masked →
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+        resultRelation code [] root
+        (entryPremises :=
+          [CountsReady (headroom + masked.length),
+            fun _ state _ => ResetCellsFact frame (pre ++ x :: owned) cells [] state ∧ keep state,
+            extra]) :=
+    Source.Ownership.maskedFields_induction
+      (motive := fun code pending => ∀ pre : List FVarId, (pre ++ pending).Perm masked →
+        LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+          primitives projectionIds directContext lowered functionContinuation
+          executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+          resultRelation code [] root
+          (entryPremises :=
+            [CountsReady (headroom + pending.length),
+              fun _ state _ => ResetCellsFact frame (pre ++ x :: owned) cells [] state ∧
+                keep state,
+              extra]))
+      (fun {z _ _} nextRecursive => by
+        intro pre reorder
+        have step := nextRecursive (z :: pre) (List.perm_middle.symm.trans reorder)
+        have member : z ∈ masked := reorder.subset (List.mem_append_right pre List.mem_cons_self)
+        simp only [List.length_cons, ← Nat.add_assoc]
+        exact LocatedEntryRelation.countedIncRecursiveWith (certified := certified) includes
+          checkedProgramInput incrementHeader directTarget functionNames (count := 1)
+          (by decide)
+          (fun holds read step fits =>
+            ⟨holds.1.increment read step (maskedAway holds.2 member read)
+              fun address object references _ lookup single => by
+                have room := fits address object lookup
+                rw [single] at room
+                exact room, incrementKeep holds.2 (maskedAway holds.2 member read) step⟩)
+          extraIncrement step)
+      (fun shape => by
+        intro pre reorder
+        simp only [List.append_nil] at reorder
+        simp only [List.length_nil, Nat.add_zero]
+        -- The value of `x` names no open cell, so it is released as a pending value.
+        have unowned :
+            ∀ {source : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value},
+              ResetCellsFact frame (pre ++ x :: owned) cells [] source →
+                source.read x = some value →
+                  ResetCellsFact frame (pre ++ owned) cells [value] source := by
+          intro source value holds read
+          have moved := holds.perm (List.perm_middle.filterMap _)
+          exact moved.unown read fun cell member =>
+            moved.away_frame member (named cell member) value
+              (List.mem_append_right _ (List.mem_filterMap.mpr ⟨x, List.mem_cons_self, read⟩))
+        exact countedDecCallRecursiveWith (certified := certified) includes
+          decrementRefinement checkedProgramInput decrementHeader functionNames (closures := false)
+          (cells := cells)
+          (fun {_} holds {_ _} read lookup final =>
+            (unowned holds.1 read).decrementReady read read lookup final)
+          (fun holds read step =>
+            ⟨(unowned holds.1 read).referenceDecrement step, decrementKeep holds.2
+              (fun _ member => (unowned holds.1 read).heap_cell_of_referenceDecrement step member)
+              step⟩)
+          extraDecrement extraRelease extraPreserve (fun freed => nomatch freed)
+          (jump shape (reorder.append_right owned)))
+      parsed
+  exact arms [] (List.Perm.refl masked)
+
+/--
 **The slow arm of the reset switch inside open reuse cells, up to its jump.** Under lexical entries
 anchored at `root`, every slow arm `(inc z)*; dec x; jmp j ◾ c` that `maskedFields j x c` parses,
 with the list `masked` of the variables that it increments, has a counted simulation from the
@@ -1374,62 +1567,15 @@ theorem countedResetSlowArmCellsWith
       functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
       sourceJoins sourceResult resultRelation (headroom + masked.length)
       (fun state => ResetCellsFact frame (x :: owned) cells [] state ∧ keep state) code
-      root := by
-  have arms : ∀ pre : List FVarId, (pre ++ masked).Perm masked →
-      CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
-        lowered functionContinuation executionContinuation targetLocals rootAllocation
-        reserved rootMemory sourceJoins sourceResult resultRelation (headroom + masked.length)
-        (fun state => ResetCellsFact frame (pre ++ x :: owned) cells [] state ∧ keep state) code
-        root :=
-    Source.Ownership.maskedFields_induction
-      (motive := fun code pending => ∀ pre : List FVarId, (pre ++ pending).Perm masked →
-        CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
-          lowered functionContinuation executionContinuation targetLocals rootAllocation
-          reserved rootMemory sourceJoins sourceResult resultRelation
-          (headroom + pending.length)
-          (fun state => ResetCellsFact frame (pre ++ x :: owned) cells [] state ∧ keep state)
-          code root)
-      (fun {z _ _} nextRecursive => by
-        intro pre reorder
-        have step := nextRecursive (z :: pre) (List.perm_middle.symm.trans reorder)
-        have member : z ∈ masked := reorder.subset (List.mem_append_right pre List.mem_cons_self)
-        simp only [List.length_cons, ← Nat.add_assoc]
-        exact countedIncRecursive (certified := certified) includes
-          checkedProgramInput incrementHeader directTarget functionNames (count := 1)
-          (by decide)
-          (fun holds read step fits =>
-            ⟨holds.1.increment read step (maskedAway holds.2 member read)
-              fun address object references _ lookup single => by
-                have room := fits address object lookup
-                rw [single] at room
-                exact room, incrementKeep holds.2 (maskedAway holds.2 member read) step⟩)
-          step)
-      (fun shape => by
-        intro pre reorder
-        simp only [List.append_nil] at reorder
-        simp only [List.length_nil, Nat.add_zero]
-        -- The value of `x` names no open cell, so it is released as a pending value.
-        have unowned :
-            ∀ {source : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value},
-              ResetCellsFact frame (pre ++ x :: owned) cells [] source →
-                source.read x = some value →
-                  ResetCellsFact frame (pre ++ owned) cells [value] source := by
-          intro source value holds read
-          have moved := holds.perm (List.perm_middle.filterMap _)
-          exact moved.unown read fun cell member =>
-            moved.away_frame member (named cell member) value
-              (List.mem_append_right _ (List.mem_filterMap.mpr ⟨x, List.mem_cons_self, read⟩))
-        exact countedDecCallRecursive (certified := certified) includes
-          decrementRefinement checkedProgramInput decrementHeader functionNames (cells := cells)
-          (fun {_} holds {_ _} read lookup final =>
-            (unowned holds.1 read).decrementReady read read lookup final)
-          (fun holds read step =>
-            ⟨(unowned holds.1 read).referenceDecrement step, decrementKeep holds.2
-              (fun _ member => (unowned holds.1 read).heap_cell_of_referenceDecrement step member)
-              step⟩)
-          (jump shape (reorder.append_right owned)))
-      parsed
-  exact arms [] (List.Perm.refl masked)
+      root :=
+  LocatedRecursiveWith.withTrue_iff.mp
+    (countedResetSlowArmCellsExtra (extra := fun _ _ _ => True) includes decrementRefinement
+      checkedProgramInput incrementHeader decrementHeader directTarget functionNames named
+      maskedAway incrementKeep decrementKeep (by unfold KeepsIncrementZero; intros; trivial)
+      (by unfold KeepsDecrement; intros; trivial) (by unfold KeepsRelease; intros; trivial)
+      (by unfold KeepsPreserveTarget; intros; trivial)
+      (fun arguments reorder => LocatedRecursiveWith.withTrue_iff.mpr (jump arguments reorder))
+      parsed)
 
 /--
 **The slow arm of the reset switch, up to its jump.** Under lexical entries anchored at `root`,
@@ -1633,10 +1779,9 @@ theorem countedResetSlowArmRecursive
     (fun _ => LocatedEntryRelation.countedResetSlowArmWith (keep := fun _ => True) includes
       decrementRefinement checkedProgramInput incrementHeader decrementHeader directTarget
       functionNames (fun _ _ => trivial) (fun _ _ => trivial)
-      (fun {_ kept} shape reorder => CountedLocatedRecursiveWith.of_exists
-        (facts := fun (_ : Unit) => CoveredFact frame kept)
-        (fun _ holds => ⟨(), holds.1⟩)
-        (fun _ => structural.countedResetSlowJumpRecursive includes decrementRefinement
+      (fun {_ kept} shape reorder => CountedLocatedRecursiveWith.of_and
+        (fact := CoveredFact frame kept)
+        (structural.countedResetSlowJumpRecursive includes decrementRefinement
           checkedProgramInput deleteHeader functionNames argumentsEnvironment header body params
           shape (fun other member => tokenFresh other (reorder.mem_iff.mp member))
           (fun other member => flagFresh other (reorder.mem_iff.mp member)) distinct restJoins

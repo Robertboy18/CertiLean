@@ -7,6 +7,7 @@ import CertiLean.Runtime.ClosureApplication.Shared
 import CertiLean.Simulation.Concrete.Data.Release
 import CertiLean.Simulation.Concrete.Heap.Tracked
 import CertiLean.Simulation.Concrete.Layers.ClosureApplication
+import CertiLean.Simulation.Concrete.Layers.CountedIncrement
 
 /-!
 # Closure blocks under count writes, frees, and the increments and release of a shared application
@@ -270,7 +271,7 @@ theorem countsReady {allocation : BlockAllocation} {source : CertiLean.Runtime.S
   obtain ⟨function, arity, fixedArgs, payload⟩ := closuresOnly address object lookup
   have block := relation address object function arity fixedArgs lookup payload
   obtain ⟨rc, read, encodes⟩ := block.rcRead
-  exact ⟨⟨rc, read, encodes⟩, encodes.incrementFits_zero, block.countWritable⟩
+  exact ⟨⟨rc, read, encodes⟩, encodes.incrementFits_zero, fun _ => block.countWritable⟩
 
 /-- The closure heap relation is an entry premise kept by the pair of a source increment by
 `n ≤ LEAN_RC_INC_MAX` and its target effect `IncrementTarget`, for every code map. -/
@@ -479,7 +480,11 @@ theorem exists_nonfinalRelease {ids : ProjectionHeaderClight.Identifiers}
       subst kept
       exact ⟨memory, .of_decRef countAt dropped (.inl ⟨rfl, rfl⟩), relation, counts,
         .refl reserved memory, fun _ _ holds => holds⟩
-    · obtain ⟨laterMemory, stored⟩ := DecRef.store_some (.int rc'.toUInt32) writable
+    · obtain ⟨laterMemory, stored⟩ := DecRef.store_some (.int rc'.toUInt32)
+        (writable fun uncounted => same (by
+          rw [uncounted] at encodes decremented
+          obtain rfl := Option.some.inj decremented
+          exact (nextEncodes : rc' = 0).trans (encodes : rc = 0).symm))
       have effect : DecrementMemory memory (allocation.embedding address) laterMemory :=
         ⟨rc, rc', countAt, dropped, stored⟩
       have step := synchronous.decrementNonfinal_of_not_final lookup notFinal check none
@@ -541,9 +546,10 @@ theorem exists_fixedIncrements {ids : ProjectionHeaderClight.Identifiers}
               exact ⟨memory, rfl, fun _ rest => .scalar (taggedWord_mod_two payload) rest⟩
           | @heap object address _ _ _ lookup =>
               obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp head
-              obtain ⟨⟨_, count, _⟩, _, writable⟩ := counts address object lookup
+              obtain ⟨⟨_, count, countEncodes⟩, _, writable⟩ := counts address object lookup
               obtain ⟨middleMemory, increment⟩ :=
-                RefCountRuntimeLayer.exists_incrementMemory (n := 1) count writable
+                RefCountRuntimeLayer.exists_incrementMemory_of_encodes (n := 1) count countEncodes
+                  writable
               exact ⟨middleMemory, increment, fun _ rest => .object increment rest⟩
         obtain ⟨middleMemory, effect, extend⟩ := exists_step
         have below : ∀ address, value = .heap address → address < allocation.sourceNext := by

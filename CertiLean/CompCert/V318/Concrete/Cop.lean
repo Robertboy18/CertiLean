@@ -501,29 +501,19 @@ def compareWord {Word : Type} {width : Nat} [FixedWord Word width]
   | .greaterEqual, .signed => FixedWord.signedLessEqual right left
   | .greaterEqual, .unsigned => FixedWord.unsignedLessEqual right left
 
-def compareBinary64
+/-- CompCert `Float.cmp` and `Float32.cmp`: the six comparisons of two floats of one format, by the
+equality and order tests of the format's model. -/
+def compareFloat {Word Model : Type} [FloatModel Model] [FloatFormat Word Model]
     (comparison : Comparison)
-    (left right : Binary64.Word) :
+    (left right : Word) :
     Bool :=
   match comparison with
-  | .equal => Binary64.equal left right
-  | .notEqual => Binary64.notEqual left right
-  | .less => Binary64.less left right
-  | .lessEqual => Binary64.lessEqual left right
-  | .greater => Binary64.greater left right
-  | .greaterEqual => Binary64.greaterEqual left right
-
-def compareBinary32
-    (comparison : Comparison)
-    (left right : Word32.Word) :
-    Bool :=
-  match comparison with
-  | .equal => Binary32.equal left right
-  | .notEqual => Binary32.notEqual left right
-  | .less => Binary32.less left right
-  | .lessEqual => Binary32.lessEqual left right
-  | .greater => Binary32.greater left right
-  | .greaterEqual => Binary32.greaterEqual left right
+  | .equal => FloatFormat.equal left right
+  | .notEqual => FloatFormat.notEqual left right
+  | .less => FloatFormat.less left right
+  | .lessEqual => FloatFormat.lessEqual left right
+  | .greater => FloatFormat.greater left right
+  | .greaterEqual => FloatFormat.greaterEqual left right
 
 /--
 CompCert `Val.cmplu_bool` on the pinned pointer-width-64 target.
@@ -634,23 +624,23 @@ def cast
       | _ => none
   | .intToFloat signedness =>
       match value with
-      | .int bits => some (.float (Binary64.ofWord32 signedness bits))
+      | .int bits => some (.float (FloatFormat.ofWord signedness bits))
       | _ => none
   | .intToSingle signedness =>
       match value with
-      | .int bits => some (.single (Binary32.ofWord32 signedness bits))
+      | .int bits => some (.single (FloatFormat.ofWord signedness bits))
       | _ => none
   | .floatToInt size signedness =>
       match value with
       | .float bits =>
-          (Binary64.toWord32 signedness bits).map
+          (FloatFormat.toWord UInt32 signedness bits).map
             (fun converted =>
               .int (Word32.cast size signedness converted))
       | _ => none
   | .singleToInt size signedness =>
       match value with
       | .single bits =>
-          (Binary32.toWord32 signedness bits).map
+          (FloatFormat.toWord UInt32 signedness bits).map
             (fun converted =>
               .int (Word32.cast size signedness converted))
       | _ => none
@@ -668,21 +658,21 @@ def cast
       | _ => none
   | .longToFloat signedness =>
       match value with
-      | .long bits => some (.float (Binary64.ofWord64 signedness bits))
+      | .long bits => some (.float (FloatFormat.ofWord signedness bits))
       | _ => none
   | .longToSingle signedness =>
       match value with
-      | .long bits => some (.single (Binary32.ofWord64 signedness bits))
+      | .long bits => some (.single (FloatFormat.ofWord signedness bits))
       | _ => none
   | .floatToLong signedness =>
       match value with
       | .float bits =>
-          (Binary64.toWord64 signedness bits).map Value.long
+          (FloatFormat.toWord UInt64 signedness bits).map Value.long
       | _ => none
   | .singleToLong signedness =>
       match value with
       | .single bits =>
-          (Binary32.toWord64 signedness bits).map Value.long
+          (FloatFormat.toWord UInt64 signedness bits).map Value.long
       | _ => none
   | .intToBool =>
       match value with
@@ -703,11 +693,11 @@ def cast
           none
   | .floatToBool =>
       match value with
-      | .float bits => some (valueOfBool (Binary64.truth bits))
+      | .float bits => some (valueOfBool (FloatFormat.truth bits))
       | _ => none
   | .singleToBool =>
       match value with
-      | .single bits => some (valueOfBool (Binary32.truth bits))
+      | .single bits => some (valueOfBool (FloatFormat.truth bits))
       | _ => none
   | .struct sourceName targetName =>
       match value with
@@ -749,11 +739,11 @@ def boolValue
       | _ => none
   | .float =>
       match value with
-      | .float bits => some (Binary64.truth bits)
+      | .float bits => some (FloatFormat.truth bits)
       | _ => none
   | .single =>
       match value with
-      | .single bits => some (Binary32.truth bits)
+      | .single bits => some (FloatFormat.truth bits)
       | _ => none
   | .default =>
       none
@@ -801,20 +791,24 @@ namespace CertiLean.CompCert.V318.Concrete.Scalar
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 
-def evaluateWord32
+/-- The usual arithmetic and comparisons of two machine integers of one width, as CompCert's
+`Val.add`, `Val.divs`/`divu`, `Val.cmp_bool`/`cmpu_bool` and the rest at `int` and at `long`; `wrap` is
+the value constructor of the width (`Value.int` or `Value.long`). Shifts are not here (`shift`). -/
+def evaluateWord {W : Type} {width : Nat} [FixedWord W width]
+    (wrap : W → Value)
     (operation : Clight.BinaryOperation)
     (signedness : Clight.Signedness)
-    (left right : UInt32) :
+    (left right : W) :
     Option Value :=
   match operation with
-  | .add => some (.int (FixedWord.add left right))
-  | .sub => some (.int (FixedWord.sub left right))
-  | .mul => some (.int (FixedWord.mul left right))
-  | .div => (FixedWord.div? signedness left right).map Value.int
-  | .mod => (FixedWord.rem? signedness left right).map Value.int
-  | .and => some (.int (FixedWord.bitAnd left right))
-  | .or => some (.int (FixedWord.bitOr left right))
-  | .xor => some (.int (FixedWord.bitXor left right))
+  | .add => some (wrap (FixedWord.add left right))
+  | .sub => some (wrap (FixedWord.sub left right))
+  | .mul => some (wrap (FixedWord.mul left right))
+  | .div => (FixedWord.div? signedness left right).map wrap
+  | .mod => (FixedWord.rem? signedness left right).map wrap
+  | .and => some (wrap (FixedWord.bitAnd left right))
+  | .or => some (wrap (FixedWord.bitOr left right))
+  | .xor => some (wrap (FixedWord.bitXor left right))
   | .equal
   | .notEqual
   | .less
@@ -829,20 +823,20 @@ def evaluateWord32
   | .shiftRight =>
       none
 
-def evaluateWord64
+/-- The arithmetic and comparisons of two floats of one format, as CompCert's `Val.addf`, `subf`,
+`mulf`, `divf`, `cmpf_bool` and their `single` forms; `wrap` is the value constructor of the format
+(`Value.float` or `Value.single`). -/
+def evaluateFloat {Word Model : Type} [FloatModel Model] [FloatFormat Word Model]
+    [AndOp Word] [OrOp Word] [XorOp Word] [DecidableEq Word] [OfNat Word 0]
+    (wrap : Word → Value)
     (operation : Clight.BinaryOperation)
-    (signedness : Clight.Signedness)
-    (left right : UInt64) :
+    (left right : Word) :
     Option Value :=
   match operation with
-  | .add => some (.long (FixedWord.add left right))
-  | .sub => some (.long (FixedWord.sub left right))
-  | .mul => some (.long (FixedWord.mul left right))
-  | .div => (FixedWord.div? signedness left right).map Value.long
-  | .mod => (FixedWord.rem? signedness left right).map Value.long
-  | .and => some (.long (FixedWord.bitAnd left right))
-  | .or => some (.long (FixedWord.bitOr left right))
-  | .xor => some (.long (FixedWord.bitXor left right))
+  | .add => some (wrap (FloatFormat.add left right))
+  | .sub => some (wrap (FloatFormat.sub left right))
+  | .mul => some (wrap (FloatFormat.mul left right))
+  | .div => some (wrap (FloatFormat.div left right))
   | .equal
   | .notEqual
   | .less
@@ -851,56 +845,7 @@ def evaluateWord64
   | .greaterEqual =>
       (comparisonOfOperation operation).map
         (fun comparison =>
-          valueOfBool
-            (compareWord signedness comparison left right))
-  | .shiftLeft
-  | .shiftRight =>
-      none
-
-def evaluateBinary64
-    (operation : Clight.BinaryOperation)
-    (left right : Binary64.Word) :
-    Option Value :=
-  match operation with
-  | .add => some (.float (Binary64.add left right))
-  | .sub => some (.float (Binary64.sub left right))
-  | .mul => some (.float (Binary64.mul left right))
-  | .div => some (.float (Binary64.div left right))
-  | .equal
-  | .notEqual
-  | .less
-  | .lessEqual
-  | .greater
-  | .greaterEqual =>
-      (comparisonOfOperation operation).map
-        (fun comparison =>
-          valueOfBool (compareBinary64 comparison left right))
-  | .mod
-  | .and
-  | .or
-  | .xor
-  | .shiftLeft
-  | .shiftRight =>
-      none
-
-def evaluateBinary32
-    (operation : Clight.BinaryOperation)
-    (left right : Word32.Word) :
-    Option Value :=
-  match operation with
-  | .add => some (.single (Binary32.add left right))
-  | .sub => some (.single (Binary32.sub left right))
-  | .mul => some (.single (Binary32.mul left right))
-  | .div => some (.single (Binary32.div left right))
-  | .equal
-  | .notEqual
-  | .less
-  | .lessEqual
-  | .greater
-  | .greaterEqual =>
-      (comparisonOfOperation operation).map
-        (fun comparison =>
-          valueOfBool (compareBinary32 comparison left right))
+          valueOfBool (compareFloat comparison left right))
   | .mod
   | .and
   | .or
@@ -926,13 +871,13 @@ def binaryArithmetic
   | some convertedLeft, some convertedRight =>
       match classification, convertedLeft, convertedRight with
       | .int signedness, .int leftBits, .int rightBits =>
-          evaluateWord32 operation signedness leftBits rightBits
+          evaluateWord Value.int operation signedness leftBits rightBits
       | .long signedness, .long leftBits, .long rightBits =>
-          evaluateWord64 operation signedness leftBits rightBits
+          evaluateWord Value.long operation signedness leftBits rightBits
       | .float, .float leftBits, .float rightBits =>
-          evaluateBinary64 operation leftBits rightBits
+          evaluateFloat Value.float operation leftBits rightBits
       | .single, .single leftBits, .single rightBits =>
-          evaluateBinary32 operation leftBits rightBits
+          evaluateFloat Value.single operation leftBits rightBits
       | _, _, _ =>
           none
   | _, _ =>
@@ -959,7 +904,7 @@ def scaledOffset
     (size : Int)
     (index : UInt64) :
     Offset :=
-  FixedWord.mul (Word64.repr size) index
+  FixedWord.mul (FixedWord.repr size : Word64.Word) index
 
 def addPointerInt
     {Memory : Type}
@@ -1081,7 +1026,7 @@ def subtractPointers
         if 0 < size ∧ size ≤ (2 ^ 63 - 1 : Int) then
           (FixedWord.div? .signed
             (FixedWord.sub leftOffset rightOffset)
-            (Word64.repr size)).map Value.long
+            (FixedWord.repr size : Word64.Word)).map Value.long
         else
           none
       else
@@ -1246,8 +1191,8 @@ def negative
     Option Value :=
   match classifyNegative type, value with
   | .int _, .int bits => some (.int (FixedWord.neg bits))
-  | .float, .float bits => some (.float (Binary64.neg bits))
-  | .single, .single bits => some (.single (Binary32.neg bits))
+  | .float, .float bits => some (.float (FloatFormat.neg bits))
+  | .single, .single bits => some (.single (FloatFormat.neg bits))
   | .long _, .long bits => some (.long (FixedWord.neg bits))
   | _, _ => none
 
@@ -1257,13 +1202,13 @@ def absFloat
     Option Value :=
   match classifyNegative type, value with
   | .int signedness, .int bits =>
-      some (.float (Binary64.abs (Binary64.ofWord32 signedness bits)))
+      some (.float (Binary64.abs (FloatFormat.ofWord signedness bits)))
   | .float, .float bits =>
       some (.float (Binary64.abs bits))
   | .single, .single bits =>
       some (.float (Binary64.abs (Binary64.ofSingle bits)))
   | .long signedness, .long bits =>
-      some (.float (Binary64.abs (Binary64.ofWord64 signedness bits)))
+      some (.float (Binary64.abs (FloatFormat.ofWord signedness bits)))
   | _, _ =>
       none
 
@@ -1551,8 +1496,8 @@ attribute [local simp] CertiLean.CompCert.V318.Concrete.Scalar.Context.sizeOf
   CertiLean.CompCert.V318.Concrete.Scalar.binaryArithmetic._sparseCasesOn_4.else_eq
   CertiLean.CompCert.V318.Concrete.Scalar.compare CertiLean.CompCert.V318.Concrete.Scalar.compareWord
   CertiLean.CompCert.V318.Concrete.Scalar.comparisonOfOperation
-  CertiLean.CompCert.V318.Concrete.Scalar.evaluateBinary64 CertiLean.CompCert.V318.Concrete.Scalar.evaluateWord32
-  CertiLean.CompCert.V318.Concrete.Scalar.evaluateWord64 CertiLean.CompCert.V318.Concrete.Scalar.negative
+  CertiLean.CompCert.V318.Concrete.Scalar.evaluateFloat CertiLean.CompCert.V318.Concrete.Scalar.evaluateWord
+  CertiLean.CompCert.V318.Concrete.Scalar.negative
   CertiLean.CompCert.V318.Concrete.Scalar.notInt CertiLean.CompCert.V318.Concrete.Scalar.offsetOfWord32
   CertiLean.CompCert.V318.Concrete.Scalar.scaledOffset CertiLean.CompCert.V318.Concrete.Scalar.shift
   CertiLean.CompCert.V318.Concrete.Scalar.shift._sparseCasesOn_1.else_eq

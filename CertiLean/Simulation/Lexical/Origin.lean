@@ -90,14 +90,9 @@ def relocate
       ToClight.findLocal? origin.sourceName finalState.locals =
         some origin.binding) :
     LocalBindingOrigin directContext clightContext
-      finalState fvarId where
-  sourceName := origin.sourceName
-  sourceSurfaceType := origin.sourceSurfaceType
-  binding := origin.binding
-  localEmission := origin.localEmission
-  bindingLookup := bindingLookup
-  typeTranslation := origin.typeTranslation
-  variableKind := origin.variableKind
+      finalState fvarId :=
+  { origin with
+    bindingLookup := bindingLookup }
 
 /--
 Transport one local origin through lowering that preserves its exact checked
@@ -116,37 +111,32 @@ def rebase
       LocalBindingOrigin directContext clightContext
         initialState fvarId) :
     LocalBindingOrigin directContext clightContext
-      finalState fvarId where
-  sourceName := origin.sourceName
-  sourceSurfaceType := origin.sourceSurfaceType
-  binding := origin.binding
-  localEmission := origin.localEmission
-  bindingLookup := preserves origin.bindingLookup
-  typeTranslation := origin.typeTranslation
-  variableKind := origin.variableKind
+      finalState fvarId :=
+  { origin with
+    bindingLookup := preserves origin.bindingLookup }
 
 /--
-A runtime captured read of the same variable uses the exact binding
-recorded by its lowering-state origin.
+A captured read of the same variable, at every value relation (`CapturedLocalRead` of a jump
+runtime refinement and `Concrete.Runtime.AllocationCapturedLocalRead` of a block allocation
+included), uses the exact binding recorded by its lowering-state origin.
 -/
 theorem capturedBinding_eq
-    {rt : RuntimeModel}
+    {Source : Type}
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement rt model clightContext}
+    {ValueRelation : Source → model.Value → Prop}
     {directContext : Direct.Context}
     {loweringState : ToClight.State}
     {targetLocals : ClightSemantics.LocalEnvironment model}
     {targetTemps : ClightSemantics.TempEnvironment model}
     {targetMemory : model.Memory}
     {fvarId : FVarId}
-    {sourceValue : rt.Value}
+    {sourceValue : Source}
     (origin :
       LocalBindingOrigin directContext clightContext
         loweringState fvarId)
     (read :
-      CapturedLocalRead refinement directContext loweringState
+      CapturedLocalReadWith clightContext ValueRelation directContext loweringState
         targetLocals targetTemps targetMemory fvarId sourceValue) :
     origin.binding = read.sourceBinding := by
   have expression_eq :

@@ -24,11 +24,14 @@ primitives:
   of `EndToEnd.dispatcher program` lifted across the added external rule
   (`DataRuntimeIncludes.lift`, `ClosureRuntimeLayer.Includes.lift`); the literal, box, unbox,
   decrement and delete steps of the primitives do not read their closure applications.
-* `BodyProfile.closureHeader certified imports headerBuilt globals applyClosure`: the facts of
-  `BodyProfile.header` in the runtime `ClosureApplicationRuntimeLayer.extend` of the data runtime
-  layers over the header program, over the same primitives, for every complete program, imports,
-  successful build of the inline-closure header, table of global arities and closure applications;
-  it has no fact of the closure layer (`closure`, `partialApplications`);
+* `BodyProfile.closureHeaderAt certified imports headerBuilt globals applyClosure data`: the facts
+  of `BodyProfile.header` in every runtime that includes the data runtime layers over the header
+  program (`data`), over the same primitives, for every complete program, imports, successful
+  build of the inline-closure header, table of global arities and closure applications; it has no
+  fact of the closure layer (`closure`, `partialApplications`);
+* `BodyProfile.closureHeader certified imports headerBuilt globals applyClosure`: that profile in
+  the runtime `ClosureApplicationRuntimeLayer.extend` of the data runtime layers over the header
+  program;
 * `BodyProfile.closurePapHeader certified imports headerBuilt globals applyClosure`: that profile
   with the facts of the closure layer, whose declarations `lean_alloc_closure` and
   `lean_closure_set` the inline-closure header leaves external
@@ -87,17 +90,66 @@ noncomputable def BodyProfile.closureApplication (program : CheckedProgram) (glo
           CertiLean.Runtime.PartialApplication.of_closurePartialApply arity application⟩⟩ }
 
 /--
-The profile of `BodyProfile.header certified imports headerBuilt globals` in the runtime
-`ClosureApplicationRuntimeLayer.extend` of the data runtime layers over the header program at the
-generated-main projection identifiers, and over the top-half primitives with the closure
-applications `applyClosure` and the partial applications at the arities `globals`: the concrete
-literal, box, unbox, decrement and delete steps, the little-endian byte order, the header
-certificates of `BodyProfile.header`, the specialized-boxing, constructor, scalar-set and
-reference-count layers of the data runtime lifted across the rule of `lean_apply_n`
-(`ClosureApplicationRuntimeLayer.Call`), the external routes of the scalar setters, the
-generated-main projection identifiers, the transparent helpers of the header in the program and its
-composite environment, the extern steps and the increment declarations of the header. Every field
-of `BodyProfile` but the closure facts (`closure` and `partialApplications`) is present.
+The profile of `BodyProfile.header certified imports headerBuilt globals` in a runtime `runtime`
+that includes the data runtime layers over the header program at the generated-main projection
+identifiers (`data`), and over the top-half primitives with the closure applications
+`applyClosure` and the partial applications at the arities `globals`: the concrete literal, box,
+unbox, decrement and delete steps, the little-endian byte order, the header certificates of
+`BodyProfile.header`, the specialized-boxing, constructor, scalar-set and reference-count layers
+of `data`, the external routes of the scalar setters, the generated-main projection identifiers,
+the transparent helpers of the header in the program and its composite environment, the extern
+steps and the increment declarations of the header. Every field of `BodyProfile` but the closure
+facts (`closure` and `partialApplications`) is present.
+-/
+noncomputable def BodyProfile.closureHeaderAt
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {header : Program.HeaderBoundary} {main : Clight.Ident}
+    (certified :
+      Program.Certificate moduleName declarationNames output resolved runtimeBoundary
+        LP64ClightContext.context header main)
+    (imports : List String)
+    (headerBuilt :
+      GeneratedMain.InlineRuntimeHeaderClight.build LP64ClightContext.context imports = .ok header)
+    (globals : GlobalInfo)
+    (applyClosure :
+      CertiLean.Runtime.Value → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+        CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
+    {runtime : Concrete.Runtime.Interface}
+    (data :
+      DataRuntimeIncludes runtime (certified.lp64_headerCheckedProgram imports headerBuilt)
+        Program.GeneratedMainInlineHeader.identifiers.projection) :
+    BodyProfile (certified.lp64_headerCheckedProgram imports headerBuilt) runtime
+      Program.GeneratedMainInlineHeader.identifiers.projection header
+      ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals) :=
+  let base := BodyProfile.header certified imports headerBuilt globals
+  { literal := some ⟨prims_withPartialApply_literalRefinement globals⟩
+    boxing := some ⟨{ box _ _ _ _ _ evaluation := evaluation
+                      unbox _ _ _ _ _ evaluation := evaluation }⟩
+    littleEndian := some ⟨rfl⟩
+    boxHeader := base.boxHeader
+    literalHeader := base.literalHeader
+    setterHeader := base.setterHeader
+    scalarBoxHeader := base.scalarBoxHeader
+    unreachableHeader := base.unreachableHeader
+    scalarBoxingLayer := some ⟨data.scalarBoxing⟩
+    constructorLayer := some ⟨data.constructor⟩
+    setterLayer := some ⟨data.scalarSet⟩
+    projectionHeader := some ⟨rfl⟩
+    emittedProgram := base.emittedProgram
+    composites := some ⟨rfl⟩
+    externCalls := some ⟨fun _ _ _ _ _ call => call⟩
+    decrement :=
+      some ⟨⟨Source.Model.prims_decrementRefinement.decrement,
+        Source.Model.prims_decrementRefinement.delete⟩⟩
+    counts := some ⟨⟨data.refCount, EndToEnd.inlineOwnershipHeader headerBuilt⟩⟩
+    setters := base.setters }
+
+/--
+The profile `BodyProfile.closureHeaderAt` in the runtime `ClosureApplicationRuntimeLayer.extend` of
+the data runtime layers over the header program at the generated-main projection identifiers,
+whose layers are those of the data runtime lifted across the rule of `lean_apply_n`
+(`ClosureApplicationRuntimeLayer.Call`, `DataRuntimeIncludes.lift`).
 -/
 noncomputable def BodyProfile.closureHeader
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -121,34 +173,13 @@ noncomputable def BodyProfile.closureHeader
           Program.GeneratedMainInlineHeader.identifiers.projection))
       Program.GeneratedMainInlineHeader.identifiers.projection header
       ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals) :=
-  let base := BodyProfile.header certified imports headerBuilt globals
   let program := certified.lp64_headerCheckedProgram imports headerBuilt
-  let includes := (DataRuntimeIncludes.dataRuntime EndToEnd.dispatcherBase program
-      Program.GeneratedMainInlineHeader.identifiers.projection).lift
-    (ClosureApplicationRuntimeLayer.Call program
-      (DataRuntime EndToEnd.dispatcherBase program
-        Program.GeneratedMainInlineHeader.identifiers.projection))
-  { literal := some ⟨prims_withPartialApply_literalRefinement globals⟩
-    boxing := some ⟨{ box _ _ _ _ _ evaluation := evaluation
-                      unbox _ _ _ _ _ evaluation := evaluation }⟩
-    littleEndian := some ⟨rfl⟩
-    boxHeader := base.boxHeader
-    literalHeader := base.literalHeader
-    setterHeader := base.setterHeader
-    scalarBoxHeader := base.scalarBoxHeader
-    unreachableHeader := base.unreachableHeader
-    scalarBoxingLayer := some ⟨includes.scalarBoxing⟩
-    constructorLayer := some ⟨includes.constructor⟩
-    setterLayer := some ⟨includes.scalarSet⟩
-    projectionHeader := some ⟨rfl⟩
-    emittedProgram := base.emittedProgram
-    composites := some ⟨rfl⟩
-    externCalls := some ⟨fun _ _ _ _ _ call => call⟩
-    decrement :=
-      some ⟨⟨Source.Model.prims_decrementRefinement.decrement,
-        Source.Model.prims_decrementRefinement.delete⟩⟩
-    counts := some ⟨⟨includes.refCount, EndToEnd.inlineOwnershipHeader headerBuilt⟩⟩
-    setters := base.setters }
+  BodyProfile.closureHeaderAt certified imports headerBuilt globals applyClosure
+    ((DataRuntimeIncludes.dataRuntime EndToEnd.dispatcherBase program
+        Program.GeneratedMainInlineHeader.identifiers.projection).lift
+      (ClosureApplicationRuntimeLayer.Call program
+        (DataRuntime EndToEnd.dispatcherBase program
+          Program.GeneratedMainInlineHeader.identifiers.projection)))
 
 /-- The replacement runtime header built by `InlineRuntimeHeaderClight.build` (`headerBuilt`)
 declares the closure allocator `lean_alloc_closure` and the fixed-argument setter

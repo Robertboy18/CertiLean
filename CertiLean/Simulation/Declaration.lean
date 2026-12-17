@@ -51,8 +51,7 @@ def selectedGlobalFunctionResolution
       selection.identifier
       (ClightSemantics.functionType selection.loweredFunction.function)
       selection.loweredFunction.function :=
-  environment.resolveInternalMember
-    selection.definitionMember locals localAbsent
+  environment.resolveInternal locals _ _ _ localAbsent rfl selection.definitionMember
 
 end CertiLean.EmitC.AssembledSimulation
 
@@ -316,19 +315,8 @@ theorem GeneratedFunctionStartPrefixExecution.bodyExecution
         (.executing lowered.function lowered.function.body
           continuation entryLocals entryTemps entryMemory)
         traces simulation.targetState := by
-  obtain ⟨prefixTraces, prefixExecution⟩ :=
-    execution.targetExecution
-  have bodyExecution :
-      ClightSemantics.Steps model functionEntry
-        (.executing lowered.function
-          (Clight.Statement.sourceSeq generated.labelBodyStatements)
-          bodyContinuation targetLocals targetTemps targetMemory)
-        simulation.traces simulation.targetState := by
-    rw [generated.bodyShape]
-    exact simulation.targetExecution
-  exact
-    ⟨prefixTraces ++ simulation.traces,
-      prefixExecution.trans bodyExecution⟩
+  obtain ⟨_, prefixExecution⟩ := execution.targetExecution
+  exact generated.execution_of_prefix prefixExecution
 
 /--
 Start from the actual Clight internal-call state and execute the complete

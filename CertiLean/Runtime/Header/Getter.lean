@@ -65,6 +65,7 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Clight1.InternalExecution
 open CertiLean.EmitC.GeneratedMain
 open CertiLean.EmitC.GeneratedMain.Clight1Execution.Setter
+open CertiLean.EmitC.ConstructorSetterClight (Identifiers)
 
 /--
 The body of the Clight1 `lean_ctor_get_<T>` at every result type: when `o`,
@@ -95,7 +96,7 @@ theorem scalarGetFunction_body
     ProjectionHeaderClight.offsetArgument,
     ProjectionHeaderClight.objectPointerDataCall,
     ProjectionHeaderClight.objectPointerDataFunctionExpression,
-    ProjectionHeaderClight.objectArgument,
+    ObjectHeaderIdentifiers.objectArgument,
     ProjectionHeaderClight.objectPointerDataTemporary,
     Projection.objectPointerDataCall, Projection.objectArgument, scalarLocation,
     byteOffsetPointer, offsetArgument,
@@ -126,7 +127,7 @@ theorem usizeGetFunction_body
     ProjectionHeaderClight.usizeGetFunction,
     ProjectionHeaderClight.objectPointerDataCall,
     ProjectionHeaderClight.objectPointerDataFunctionExpression,
-    ProjectionHeaderClight.objectArgument,
+    ObjectHeaderIdentifiers.objectArgument,
     ProjectionHeaderClight.objectPointerDataTemporary,
     ProjectionHeaderClight.indexedObjectPointer,
     ProjectionHeaderClight.indexArgument,
@@ -218,7 +219,7 @@ abbrev ScalarGetExecution
     ids.projection.callTemporary
     (ProjectionHeaderClight.objectPointerDataFunctionExpression ids.projection)
     [Projection.objectArgument ids.projection]
-    [ProjectionHeaderClight.objectPointerType ids.projection]
+    [ids.projection.objectPointerType]
     (ProjectionHeaderClight.objectPointerPointerType ids.projection)
     (scalarLocation ids type)
     initialMemory bodyMemory callMemory finalMemory
@@ -240,12 +241,12 @@ def ScalarGetExecution.of
     (objectParameter :
       LocalRead model locals bodyMemory
         ids.projection.objectParameter
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
         objectValue)
     (argumentCast :
       model.cast objectValue
-          (ProjectionHeaderClight.objectPointerType ids.projection)
-          (ProjectionHeaderClight.objectPointerType ids.projection)
+          ids.projection.objectPointerType
+          ids.projection.objectPointerType
           bodyMemory =
         some objectValue)
     (classify :
@@ -253,15 +254,15 @@ def ScalarGetExecution.of
           (ProjectionHeaderClight.objectPointerDataFunctionExpression
             ids.projection).typeOf =
         some
-          ([ProjectionHeaderClight.objectPointerType ids.projection],
+          ([ids.projection.objectPointerType],
             ProjectionHeaderClight.objectPointerPointerType
               ids.projection,
             Clight.defaultCallingConvention))
     (resolution :
-      InternalFunctionResolution model locals bodyMemory
+      InternalFunctionExecution.Resolution model locals bodyMemory
         ids.projection.objectPointerData
         (ProjectionHeaderClight.unaryFunctionType
-          (ProjectionHeaderClight.objectPointerType ids.projection)
+          ids.projection.objectPointerType
           (ProjectionHeaderClight.objectPointerPointerType
             ids.projection))
         (objectPointerDataFunction ids))
@@ -326,7 +327,7 @@ def ScalarGetExecution.callee
       (Clight1Header.scalarGetFunction ids type)
       objectValue offsetValue resultValue result
       callerLocals callerTemps initialMemory finalMemory :=
-  BinaryCallReturnExecution.callee execution
+  CallReturnExecution.callee execution
     (scalarGetFunction_body ids type
       objectParameter_ne_offsetParameter
       objectParameter_ne_temporary
@@ -409,7 +410,7 @@ abbrev USizeGetExecution
     ids.projection.callTemporary
     (ProjectionHeaderClight.objectPointerDataFunctionExpression ids.projection)
     [Projection.objectArgument ids.projection]
-    [ProjectionHeaderClight.objectPointerType ids.projection]
+    [ids.projection.objectPointerType]
     (ProjectionHeaderClight.objectPointerPointerType ids.projection)
     (usizeLocation ids)
     initialMemory bodyMemory callMemory finalMemory
@@ -430,12 +431,12 @@ def USizeGetExecution.of
     (objectParameter :
       LocalRead model locals bodyMemory
         ids.projection.objectParameter
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
         objectValue)
     (argumentCast :
       model.cast objectValue
-          (ProjectionHeaderClight.objectPointerType ids.projection)
-          (ProjectionHeaderClight.objectPointerType ids.projection)
+          ids.projection.objectPointerType
+          ids.projection.objectPointerType
           bodyMemory =
         some objectValue)
     (classify :
@@ -443,15 +444,15 @@ def USizeGetExecution.of
           (ProjectionHeaderClight.objectPointerDataFunctionExpression
             ids.projection).typeOf =
         some
-          ([ProjectionHeaderClight.objectPointerType ids.projection],
+          ([ids.projection.objectPointerType],
             ProjectionHeaderClight.objectPointerPointerType
               ids.projection,
             Clight.defaultCallingConvention))
     (resolution :
-      InternalFunctionResolution model locals bodyMemory
+      InternalFunctionExecution.Resolution model locals bodyMemory
         ids.projection.objectPointerData
         (ProjectionHeaderClight.unaryFunctionType
-          (ProjectionHeaderClight.objectPointerType ids.projection)
+          ids.projection.objectPointerType
           (ProjectionHeaderClight.objectPointerPointerType
             ids.projection))
         (objectPointerDataFunction ids))
@@ -517,7 +518,7 @@ def USizeGetExecution.callee
       (Clight1Header.usizeGetFunction ids)
       objectValue indexValue resultValue result
       callerLocals callerTemps initialMemory finalMemory :=
-  BinaryCallReturnExecution.callee execution
+  CallReturnExecution.callee execution
     (usizeGetFunction_body ids
       objectParameter_ne_indexParameter
       objectParameter_ne_temporary

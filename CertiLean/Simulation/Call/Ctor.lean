@@ -86,16 +86,6 @@ inductive FVarCallArguments
       FVarCallArguments model clightContext objectValue valueValue index
         memory [objectValue, convertedIndex, valueValue]
 
-/-- Converted argument of the generated internal boxing call. -/
-abbrev BoxArgumentExecution
-    (model : ClightSemantics.Model)
-    (clightContext : ToClight.Context)
-    (targetLocals : ClightSemantics.LocalEnvironment model)
-    (targetTemps : ClightSemantics.TempEnvironment model)
-    (memory : model.Memory) : Type :=
-  BoxExecution.ArgumentExecution model clightContext targetLocals
-    targetTemps memory
-
 /-- Converted values passed after the erased value has been boxed. -/
 inductive ErasedCallArguments
     (model : ClightSemantics.Model)
@@ -132,7 +122,7 @@ inductive ErasedCallArguments
 Evaluation of the setter arguments after the internal box call has
 installed its result in the generated temporary.
 -/
-structure ErasedSetterArgumentExecution
+abbrev ErasedSetterArgumentExecution
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
     {loweringState : ToClight.State}
@@ -145,15 +135,11 @@ structure ErasedSetterArgumentExecution
     (index : Nat)
     (temporary : Clight.Ident)
     (boxResultValue : model.Value)
-    (clightArguments : List Clight.Expr) : Type where
-  values : List model.Value
-  evaluates :
-    ClightSemantics.EvalExprList model targetLocals
-      (targetTemps.set temporary boxResultValue) memory
-      clightArguments (setterClightParameters clightContext) values
-  callArguments :
-    ErasedCallArguments model clightContext objectRead.targetValue
-      boxResultValue index memory values
+    (clightArguments : List Clight.Expr) : Type :=
+  RuntimeRefinement.ArgumentListExecution model targetLocals
+    (targetTemps.set temporary boxResultValue) memory clightArguments
+    (setterClightParameters clightContext)
+    (ErasedCallArguments model clightContext objectRead.targetValue boxResultValue index memory)
 
 /-- Trace list produced by the generated two-call statement. -/
 def erasedStatementTraces
@@ -356,42 +342,6 @@ def resolvedTarget
     calledFunction_eq := rfl
   }
 
-/-- Function-entry allocation supplies non-shadowing for `lean_alloc_ctor`. -/
-def resolvedTarget_of_function_entry
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {clightContext : ToClight.Context}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {ids : InitializationHeaderClight.Identifiers}
-    {model : ClightSemantics.Model}
-    {function : Clight.Function}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {temps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    (certified :
-      Program.Certificate moduleName declarationNames output
-        resolved runtime clightContext runtimeHeader main)
-    (header :
-      ConstructorAllocation.HeaderBoundaryCertificate
-        clightContext runtimeHeader ids)
-    (globalLaws :
-      LeanObjectTagClight.ProgramGlobalEnvironmentLaws
-        model certified.program memory)
-    (classification :
-      GeneratedMainSimulation.CompCertV318FunctionClassificationLaws model)
-    (allocation :
-      ClightSemantics.FunctionEntry1LocalAllocation model function locals)
-    (identifierAbsent :
-      ids.allocCtor ∉
-        (function.parameters ++ function.variables).map Prod.fst) :
-    ResolvedTarget model locals temps memory clightContext header :=
-  resolvedTarget certified header globalLaws classification
-    (allocation.elim (·.localAbsent identifierAbsent))
-
 /--
 All target-side resources for the exact constructor-allocation call, before
 the returned pointer is copied into the generated constructor local.
@@ -516,18 +466,13 @@ def withAssignment
       model.assign generatedLocal.binding.type call.callMemory block
         model.zeroOffset model.fullBitfield convertedValue finalMemory) :
     CallAssignmentExecution header generatedLocal info fresh targetLocals
-      targetTemps initialMemory finalMemory where
-  target := call.target
-  arguments := call.arguments
-  trace := call.trace
-  resultValue := call.resultValue
-  callMemory := call.callMemory
-  externalCall := call.externalCall
-  block := block
-  convertedValue := convertedValue
-  localLookup := localLookup
-  castResult := castResult
-  assignResult := assignResult
+      targetTemps initialMemory finalMemory :=
+  { call with
+    block := block
+    convertedValue := convertedValue
+    localLookup := localLookup
+    castResult := castResult
+    assignResult := assignResult }
 
 end CallExecution
 

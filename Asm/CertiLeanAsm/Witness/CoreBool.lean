@@ -11,7 +11,7 @@ import CertiLeanAsm.Entry
 # The assembly of a call of `Bool.xor` or `Ordering.isEq` computes the Lean definition
 
 `Bool.xor` and `Ordering.isEq` are functions of `Init` with one `cases` block on a byte and a
-`Bool` result. `CertiLean.Certify` certifies them with `certilean_imported`, from the recordings that
+`Bool` result. `CertiLean.Certify` certifies them with `certilean`, from the recordings that
 `recordImported` checks against their modules, on the casesLine route, which adds
 `f.certified.returnsValue`. `computes_witness` (`CertiLean.Entry`) adds at it every premise of
 `computes` at the row `.uint8` (a `Bool` result is the byte `b.toUInt8`), each checked by the

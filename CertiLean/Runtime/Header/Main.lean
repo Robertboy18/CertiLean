@@ -54,12 +54,7 @@ export CertiLean.EmitC.ScalarClight (boolType)
 /-- Object-tag identifiers projected from the shared layout package. -/
 def objectTagIdentifiers
     (ids : Identifiers) : LeanObjectTagClight.Identifiers where
-  objectComposite := ids.projection.objectComposite
-  referenceCountField := ids.projection.referenceCountField
-  scalarSizeField := ids.projection.scalarSizeField
-  otherField := ids.projection.otherField
-  tagField := ids.projection.tagField
-  objectParameter := ids.projection.objectParameter
+  toObjectHeaderIdentifiers := ids.projection.toObjectHeaderIdentifiers
   isScalar := ids.isScalar
   unbox := ids.unbox
   pointerTag := ids.pointerTag
@@ -69,19 +64,10 @@ def objectTagIdentifiers
   isScalarTemporary := ids.isScalarTemporary
 
 def objectType (ids : Identifiers) : Clight.CType :=
-  ProjectionHeaderClight.objectType ids.projection
+  ids.projection.objectType
 
 def objectPointerType (ids : Identifiers) : Clight.CType :=
-  ProjectionHeaderClight.objectPointerType ids.projection
-
-def unaryFunctionType
-    (ids : Identifiers)
-    (result : Clight.CType) : Clight.CType :=
-  .function [objectPointerType ids] result
-    Clight.defaultCallingConvention
-
-def objectArgument (ids : Identifiers) : Clight.Expr :=
-  .tempVariable ids.projection.objectParameter (objectPointerType ids)
+  ids.projection.objectPointerType
 
 def resultArgument (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.resultParameter (objectPointerType ids)
@@ -92,7 +78,7 @@ def functionExpression
     (ids : Identifiers)
     (identifier : Clight.Ident)
     (result : Clight.CType) : Clight.Expr :=
-  .variable identifier (unaryFunctionType ids result)
+  .variable identifier (ids.projection.unaryFunctionType result)
 
 /-- The LP64 `lean_unbox` result inside `lean_unbox_uint32`. -/
 def unboxTemporaryExpression (ids : Identifiers) : Clight.Expr :=
@@ -119,7 +105,7 @@ def unboxUInt32NarrowCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.inlineCallTemporary)
     (.variable ids.projection.uint32Get
       (ProjectionHeaderClight.getterFunctionType ids.projection LeanObjectTagClight.uint32Type))
-    [objectArgument ids, zero]
+    [ids.projection.objectArgument, zero]
 
 /-- The 32-bit branch of `lean_unbox_uint32`, not taken on LP64. -/
 def unboxUInt32NarrowBranch (ids : Identifiers) : Clight.Statement :=
@@ -131,7 +117,7 @@ def unboxUInt32NarrowBranch (ids : Identifiers) : Clight.Statement :=
 def unboxUInt32Call (ids : Identifiers) : Clight.Statement :=
   .call (some ids.secondCallTemporary)
     (functionExpression ids ids.unbox LeanObjectTagClight.uint64Type)
-    [objectArgument ids]
+    [ids.projection.objectArgument]
 
 /-- The LP64 branch of `lean_unbox_uint32`. -/
 def unboxUInt32WideBranch (ids : Identifiers) : Clight.Statement :=
@@ -232,7 +218,7 @@ def definitions
 
 def compositeTypes
     (ids : Identifiers) : List Clight.CompositeDefinition := [
-  ProjectionHeaderClight.objectComposite ids.projection,
+  ids.projection.composite,
   ProjectionHeaderClight.ctorComposite ids.projection
 ]
 
@@ -251,7 +237,7 @@ structure HeaderBoundaryCertificate
   leanObjectType :
     context.leanObjectType = objectType ids
   objectCompositeMember :
-    ProjectionHeaderClight.objectComposite ids.projection ∈
+    ids.projection.composite ∈
       header.compositeTypes
   ctorCompositeMember :
     ProjectionHeaderClight.ctorComposite ids.projection ∈
@@ -397,7 +383,7 @@ structure HeaderBoundaryCertificate
   leanObjectType :
     context.leanObjectType = InlineHeaderClight.objectType ids
   objectCompositeMember :
-    ProjectionHeaderClight.objectComposite ids.projection ∈
+    ids.projection.composite ∈
       header.compositeTypes
   ctorCompositeMember :
     ProjectionHeaderClight.ctorComposite ids.projection ∈
@@ -435,8 +421,7 @@ open InlineHeaderClight
 
 def objectArgument (ids : Identifiers) : Clight.Expr :=
   .variable ids.projection.objectParameter
-    (LeanObjectTagClight.objectPointerType
-      (objectTagIdentifiers ids))
+    ((objectTagIdentifiers ids).objectPointerType)
 
 def unboxExpression (ids : Identifiers) : Clight.Expr :=
   .binary .shiftRight
@@ -447,7 +432,7 @@ def unboxExpression (ids : Identifiers) : Clight.Expr :=
 def pointerTagExpression (ids : Identifiers) : Clight.Expr :=
   .field
     (.dereference (objectArgument ids)
-      (LeanObjectTagClight.objectType (objectTagIdentifiers ids)))
+      ((objectTagIdentifiers ids).objectType))
     ids.projection.tagField
     LeanObjectTagClight.signedIntType
 
@@ -463,7 +448,7 @@ theorem unboxFunction_body (ids : Identifiers) :
     Clight1.RestoreLiftedBindings.bindingType?,
     LeanObjectTagClight.unboxFunction,
     LeanObjectTagClight.unboxExpression,
-    LeanObjectTagClight.objectArgument,
+    ObjectHeaderIdentifiers.objectArgument,
     LeanObjectTagClight.one,
     InlineHeaderClight.objectTagIdentifiers,
     unboxExpression, objectArgument]
@@ -480,7 +465,7 @@ theorem pointerTagFunction_body (ids : Identifiers) :
     Clight1.RestoreLiftedBindings.bindingType?,
     LeanObjectTagClight.pointerTagFunction,
     LeanObjectTagClight.pointerTagExpression,
-    LeanObjectTagClight.objectArgument,
+    ObjectHeaderIdentifiers.objectArgument,
     InlineHeaderClight.objectTagIdentifiers,
     pointerTagExpression, objectArgument]
 
@@ -500,12 +485,11 @@ structure UnboxExecution
       initialMemory locals temps bodyMemory
   parameter :
     LocalRead model locals bodyMemory ids.projection.objectParameter
-      (LeanObjectTagClight.objectPointerType
-        (objectTagIdentifiers ids)) objectValue
+      ((objectTagIdentifiers ids).objectPointerType)
+        objectValue
   pointerCast :
     model.cast objectValue
-        (LeanObjectTagClight.objectPointerType
-          (objectTagIdentifiers ids))
+        ((objectTagIdentifiers ids).objectPointerType)
         LeanObjectTagClight.uint64Type bodyMemory =
       some wordValue
   shift :
@@ -595,13 +579,13 @@ structure PointerTagExecution
       initialMemory locals temps bodyMemory
   parameter :
     LocalRead model locals bodyMemory ids.projection.objectParameter
-      (LeanObjectTagClight.objectPointerType
-        (objectTagIdentifiers ids)) objectValue
+      ((objectTagIdentifiers ids).objectPointerType)
+        objectValue
   pointerRepresentation :
     objectValue = model.pointerValue block offset
   structByReference :
     model.dereference
-      (LeanObjectTagClight.objectType (objectTagIdentifiers ids))
+      ((objectTagIdentifiers ids).objectType)
       bodyMemory block offset model.fullBitfield
       (model.pointerValue block offset)
   fieldOffset :
@@ -640,8 +624,7 @@ theorem PointerTagExecution.evaluation
       ClightSemantics.EvalExpr model execution.locals execution.temps
         bodyMemory
         (.dereference (objectArgument ids)
-          (LeanObjectTagClight.objectType
-            (objectTagIdentifiers ids)))
+          ((objectTagIdentifiers ids).objectType))
         (model.pointerValue execution.block execution.offset) :=
     .lvalue (.dereference argumentEvaluation)
       execution.structByReference
@@ -716,7 +699,7 @@ export CertiLean.EmitC.GeneratedMain.InlineHeaderClight (Identifiers)
 /-- The object parameter `o` of every projection, getter and setter helper, read from its
 block. -/
 def objectArgument (ids : ProjectionHeaderClight.Identifiers) : Clight.Expr :=
-  .variable ids.objectParameter (ProjectionHeaderClight.objectPointerType ids)
+  .variable ids.objectParameter ids.objectPointerType
 
 /-- The index parameter `i` of a projection helper, read from its block. -/
 def indexArgument (ids : ProjectionHeaderClight.Identifiers) : Clight.Expr :=
@@ -757,7 +740,7 @@ def indexedObjectPointer (ids : Identifiers) : Clight.Expr :=
 
 def objectGetReturnExpression (ids : Identifiers) : Clight.Expr :=
   .dereference (indexedObjectPointer ids)
-    (ProjectionHeaderClight.objectPointerType ids.projection)
+    ids.projection.objectPointerType
 
 @[simp]
 theorem toCtorFunction_body (ids : Identifiers) :
@@ -770,7 +753,7 @@ theorem toCtorFunction_body (ids : Identifiers) :
     Clight1.RestoreLiftedBindings.expression,
     Clight1.RestoreLiftedBindings.bindingType?,
     ProjectionHeaderClight.toCtorFunction,
-    ProjectionHeaderClight.objectArgument,
+    ObjectHeaderIdentifiers.objectArgument,
     toCtorExpression, objectArgument]
 
 @[simp]
@@ -791,7 +774,7 @@ theorem objectPointerDataFunction_body
     ProjectionHeaderClight.objectPointerDataFunction,
     ProjectionHeaderClight.toCtorCall,
     ProjectionHeaderClight.toCtorFunctionExpression,
-    ProjectionHeaderClight.objectArgument,
+    ObjectHeaderIdentifiers.objectArgument,
     ProjectionHeaderClight.toCtorTemporary,
     toCtorCall, toCtorFunctionExpression, objectArgument,
     objectPointerDataReturnExpression, toCtorTemporary,
@@ -821,7 +804,7 @@ theorem objectGetFunction_body
     ProjectionHeaderClight.objectGetFunction,
     ProjectionHeaderClight.objectPointerDataCall,
     ProjectionHeaderClight.objectPointerDataFunctionExpression,
-    ProjectionHeaderClight.objectArgument,
+    ObjectHeaderIdentifiers.objectArgument,
     ProjectionHeaderClight.objectPointerDataTemporary,
     ProjectionHeaderClight.indexedObjectPointer,
     ProjectionHeaderClight.indexArgument,
@@ -846,11 +829,11 @@ structure ToCtorExecution
   parameter :
     LocalRead model locals bodyMemory
       ids.projection.objectParameter
-      (ProjectionHeaderClight.objectPointerType ids.projection)
+      ids.projection.objectPointerType
       objectValue
   pointerCast :
     model.cast objectValue
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
         (ProjectionHeaderClight.ctorPointerType ids.projection)
         bodyMemory =
       some ctorValue
@@ -929,7 +912,7 @@ abbrev ObjectPointerDataExecution
     ids.projection.callTemporary
     (toCtorFunctionExpression ids)
     [objectArgument ids.projection]
-    [ProjectionHeaderClight.objectPointerType ids.projection]
+    [ids.projection.objectPointerType]
     (ProjectionHeaderClight.ctorPointerType ids.projection)
     (objectPointerDataReturnExpression ids)
     initialMemory bodyMemory callMemory finalMemory
@@ -948,25 +931,25 @@ def ObjectPointerDataExecution.of
     (parameter :
       LocalRead model locals bodyMemory
         ids.projection.objectParameter
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
         objectValue)
     (argumentCast :
       model.cast objectValue
-          (ProjectionHeaderClight.objectPointerType ids.projection)
-          (ProjectionHeaderClight.objectPointerType ids.projection)
+          ids.projection.objectPointerType
+          ids.projection.objectPointerType
           bodyMemory =
         some objectValue)
     (classify :
       model.classifyFunction (toCtorFunctionExpression ids).typeOf =
         some
-          ([ProjectionHeaderClight.objectPointerType ids.projection],
+          ([ids.projection.objectPointerType],
             ProjectionHeaderClight.ctorPointerType ids.projection,
             Clight.defaultCallingConvention))
     (resolution :
-      InternalFunctionResolution model locals bodyMemory
+      InternalFunctionExecution.Resolution model locals bodyMemory
         ids.projection.toCtor
         (ProjectionHeaderClight.unaryFunctionType
-          (ProjectionHeaderClight.objectPointerType ids.projection)
+          ids.projection.objectPointerType
           (ProjectionHeaderClight.ctorPointerType ids.projection))
         (Clight1Header.toCtorFunction ids))
     (toCtor :
@@ -1052,7 +1035,7 @@ structure ObjectReadExecution
       some (model.pointerValue resultBlock resultOffset)
   load :
     model.dereference
-      (ProjectionHeaderClight.objectPointerType ids.projection)
+      ids.projection.objectPointerType
       memory resultBlock resultOffset model.fullBitfield loadedValue
 
 theorem ObjectReadExecution.evaluation
@@ -1100,7 +1083,7 @@ abbrev ObjectGetExecution
     ids.projection.callTemporary
     (ProjectionHeaderClight.objectPointerDataFunctionExpression ids.projection)
     [objectArgument ids.projection]
-    [ProjectionHeaderClight.objectPointerType ids.projection]
+    [ids.projection.objectPointerType]
     (ProjectionHeaderClight.objectPointerPointerType ids.projection)
     (objectGetReturnExpression ids)
     initialMemory bodyMemory callMemory finalMemory
@@ -1121,27 +1104,27 @@ def ObjectGetExecution.of
     (objectParameter :
       LocalRead model locals bodyMemory
         ids.projection.objectParameter
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
         objectValue)
     (argumentCast :
       model.cast objectValue
-          (ProjectionHeaderClight.objectPointerType ids.projection)
-          (ProjectionHeaderClight.objectPointerType ids.projection)
+          ids.projection.objectPointerType
+          ids.projection.objectPointerType
           bodyMemory =
         some objectValue)
     (classify :
       model.classifyFunction
           (ProjectionHeaderClight.objectPointerDataFunctionExpression ids.projection).typeOf =
         some
-          ([ProjectionHeaderClight.objectPointerType ids.projection],
+          ([ids.projection.objectPointerType],
             ProjectionHeaderClight.objectPointerPointerType
               ids.projection,
             Clight.defaultCallingConvention))
     (resolution :
-      InternalFunctionResolution model locals bodyMemory
+      InternalFunctionExecution.Resolution model locals bodyMemory
         ids.projection.objectPointerData
         (ProjectionHeaderClight.unaryFunctionType
-          (ProjectionHeaderClight.objectPointerType ids.projection)
+          ids.projection.objectPointerType
           (ProjectionHeaderClight.objectPointerPointerType
             ids.projection))
         (Clight1Header.objectPointerDataFunction ids))
@@ -1155,8 +1138,8 @@ def ObjectGetExecution.of
         dataPointerValue indexValue loadedValue)
     (returnCast :
       model.cast loadedValue
-          (ProjectionHeaderClight.objectPointerType ids.projection)
-          (ProjectionHeaderClight.objectPointerType ids.projection)
+          ids.projection.objectPointerType
+          ids.projection.objectPointerType
           callMemory =
         some resultValue)
     (freeLocals :
@@ -1211,7 +1194,7 @@ def ObjectGetExecution.callee
       (Clight1Header.objectGetFunction ids)
       objectValue indexValue resultValue result
       callerLocals callerTemps initialMemory finalMemory :=
-  BinaryCallReturnExecution.callee execution
+  CallReturnExecution.callee execution
     (objectGetFunction_body ids
       objectParameter_ne_indexParameter
       objectParameter_ne_temporary
@@ -1304,7 +1287,8 @@ theorem unboxUInt32Function_body
     InlineHeaderClight.unboxUInt32WideBranch,
     InlineHeaderClight.unboxUInt32Call,
     InlineHeaderClight.functionExpression,
-    InlineHeaderClight.objectArgument,
+    ObjectHeaderIdentifiers.objectArgument,
+    InlineHeaderClight.objectPointerType,
     InlineHeaderClight.zero,
     InlineHeaderClight.unboxTemporaryExpression,
     unboxUInt32Body, unboxUInt32NarrowCall, unboxUInt32Call,
@@ -1431,9 +1415,9 @@ def UnboxUInt32Execution.of
             LeanObjectTagClight.uint64Type,
             Clight.defaultCallingConvention))
     (resolution :
-      InternalFunctionResolution model locals bodyMemory ids.unbox
-        (InlineHeaderClight.unaryFunctionType
-          ids LeanObjectTagClight.uint64Type)
+      InternalFunctionExecution.Resolution model locals bodyMemory ids.unbox
+        (ids.projection.unaryFunctionType
+          LeanObjectTagClight.uint64Type)
         (Clight1Header.unboxFunction ids))
     (unbox :
       RuntimeRefinement.InternalCalleeExecution model functionEntry
@@ -1595,9 +1579,9 @@ def ResultIsOkExecution.of
             LeanObjectTagClight.uint8Type,
             Clight.defaultCallingConvention))
     (resolution :
-      InternalFunctionResolution model locals bodyMemory ids.pointerTag
-        (InlineHeaderClight.unaryFunctionType
-          ids LeanObjectTagClight.uint8Type)
+      InternalFunctionExecution.Resolution model locals bodyMemory ids.pointerTag
+        (ids.projection.unaryFunctionType
+          LeanObjectTagClight.uint8Type)
         (Clight1Header.pointerTagFunction ids))
     (pointerTag :
       RuntimeRefinement.InternalCalleeExecution model functionEntry
@@ -1716,7 +1700,7 @@ def ResultGetValueExecution.of
             InlineHeaderClight.objectPointerType ids,
             Clight.defaultCallingConvention))
     (resolution :
-      InternalFunctionResolution model locals bodyMemory
+      InternalFunctionExecution.Resolution model locals bodyMemory
         ids.projection.objectGet
         (ProjectionHeaderClight.getterFunctionType ids.projection
           (InlineHeaderClight.objectPointerType ids))
@@ -1933,9 +1917,14 @@ set_option hygiene false in
 `header_compositeTypes_eq` declares, in the current namespace, `build_compositeTypes_eq`: a
 successful `build` exposes the three-composite layout list
 `Clight1Header.compositeTypes inlineIds ++ [OnceCellClight.composite onceCellIds]`. This header,
-`DataRuntimeHeaderClight` and `DataSetterRuntimeHeaderClight` run it.
+`DataRuntimeHeaderClight` and `DataSetterRuntimeHeaderClight` run it; the listed names are
+unfolded after `build` (the general build that `build` instantiates).
 -/
-macro "header_compositeTypes_eq" : command => `(
+macro "header_compositeTypes_eq" unfolds:(ppSpace ident)* : command => do
+  let names : Array Lean.Term :=
+    #[⟨(Lean.mkIdent `build).raw⟩] ++ unfolds.map (fun name => ⟨name.raw⟩) ++
+      #[⟨(Lean.mkIdent `onceCellIdentifiers_eq).raw⟩, ⟨(Lean.mkIdent `inlineIdentifiers_eq).raw⟩]
+  `(
   /-- Successful construction exposes the exact three-composite layout list. -/
   theorem build_compositeTypes_eq
       (context : ToClight.Context)
@@ -1953,7 +1942,7 @@ macro "header_compositeTypes_eq" : command => `(
         Clight1Header.compositeTypes inlineIds ++
           [OnceCellClight.composite onceCellIds] := by
     lowering_cases built
-      [build, onceCellIdentifiers_eq, inlineIdentifiers_eq]
+      [$names,*]
     subst built
     rfl)
 

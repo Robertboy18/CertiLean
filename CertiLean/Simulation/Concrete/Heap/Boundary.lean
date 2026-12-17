@@ -6,6 +6,8 @@ Authors: Robert Joseph George
 
 import CertiLean.Simulation.Concrete.Heap.Shape
 import CertiLean.Simulation.Concrete.Heap.Counted
+import CertiLean.Simulation.Concrete.Layers.CountedIncrement
+import CertiLean.Runtime.SetGuard
 
 /-!
 # The heap boundary of the simulation points
@@ -30,7 +32,7 @@ inside them is permitted at every level (`constructorBlock_validAccess`,
 * Derived premises: `HeapBoundary.exists_incrementTarget` (the target count write of a counted
   increment, the premise of `IncrementTarget`) and `HeapBoundary.exists_decrementMemory` (that of
   a non-final `lean_dec_ref`); the premise of the scalar and `size_t` setters is
-  `AllocationStateRelation.scalarAreaWritable` of the fields `relation` and `counts`, and that
+  `AllocationStateRelation.scalarAreaWritable` of the field `relation` at a counted object, and that
   of the object `cases` is `HeapInvariant.discriminantShape` of the field `invariant`.
 * Preservation: `HeapBoundary.increment`, `HeapBoundary.decrement`, `HeapBoundary.allocate` (an
   object that is not a constructor, such as a string or an MPZ number), and
@@ -187,21 +189,21 @@ theorem countWritable {header : CertiLean.Runtime.Header}
 end ConstructorHeaderRelation
 
 /--
-`ScalarAreaWritable`, the premise of the scalar and `size_t` setters, holds for every local in
-every memory related to the source state whose count words are writable (`CountsReady`): the
-`size_t` and scalar area of every constructor block is writable
+`ScalarAreaWritable`, the premise of the scalar and `size_t` setters, holds for every local `target`
+whose object is counted (`State.CountedAt`), in every memory related to the source state: the
+block of a counted constructor object is a heap block, so its `m_rc` word is writable
+(`ConstructorHeaderRelation.countWritable`), and with it the `size_t` and scalar area
 (`ConstructorHeaderRelation.scalarSuffixWritable`).
 -/
 theorem AllocationStateRelation.scalarAreaWritable {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {blockAllocation : BlockAllocation} {source : CertiLean.Runtime.State}
-    {memory : Memory.State} {headroom : Nat}
+    {memory : Memory.State}
     (relation : AllocationStateRelation ids reserved blockAllocation source memory)
-    (counts : CountsReady headroom blockAllocation source memory)
-    (target : FVarId) :
+    {target : FVarId} (counted : source.CountedAt target) :
     ScalarAreaWritable blockAllocation source memory target :=
-  fun _ lookup payload =>
-    (relation.constructors _ _ _ _ _ lookup payload).headerRead.scalarSuffixWritable
-      (counts _ _ lookup).2.2
+  fun read lookup payload =>
+    let header := (relation.constructors _ _ _ _ _ lookup payload).headerRead
+    header.scalarSuffixWritable (header.countWritable (counted _ read _ lookup))
 
 /-- The `m_rc` word of every counted constructor object of a related source state is writable. -/
 theorem AllocationStateRelation.countWritable {ids : ProjectionHeaderClight.Identifiers}
@@ -247,19 +249,18 @@ theorem ObjectAllocationMemory.exists_counted (memory : Memory.State) (rc : Int3
     exact writable
 
 /-- Every object of the source state after allocating `image` from `state` satisfies `P` when
-every object of `state` does and every initial constructor (`HeapObject.initialConstructor`)
-does. -/
+every object of `state` does and the source object of every constructor image
+(`ConstructorImage.sourceObject`) does. -/
 theorem HeapImage.sourceFrom_heap {P : CertiLean.Runtime.HeapObject → Prop}
     (constructors :
-      ∀ info objectFields, P (CertiLean.Runtime.HeapObject.initialConstructor info objectFields)) :
+      ∀ (object : ConstructorImage) objectFields, P (object.sourceObject objectFields)) :
     ∀ (image : HeapImage) (state : CertiLean.Runtime.State),
       (∀ address object, state.heap address = some object → P object) →
       ∀ address object, (HeapImage.sourceFrom state image).heap address = some object → P object
   | [], _, objects => objects
   | _ :: rest, state, objects =>
       HeapImage.sourceFrom_heap constructors rest _ fun address candidate lookup => by
-        simp only [CertiLean.Runtime.State.allocateConstructor,
-          CertiLean.Runtime.State.allocate, CertiLean.Runtime.Heap.insert] at lookup
+        simp only [CertiLean.Runtime.State.allocate, CertiLean.Runtime.Heap.insert] at lookup
         split at lookup
         · cases lookup
           exact constructors _ _
@@ -341,7 +342,8 @@ variable {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
 
 /--
 `lean_inc_ref_n(o, n)` on a heap object has a memory effect, for every `n`: the count word holds
-a count and is writable.
+a count, writable when the object is counted (an uncounted object's word is `0`, which the increment
+keeps).
 -/
 theorem exists_incrementMemory
     (boundary : HeapBoundary ids reserved shapes headroom blockAllocation source memory)
@@ -349,8 +351,8 @@ theorem exists_incrementMemory
     (lookup : source.heap address = some object) (n : USize) :
     ∃ laterMemory,
       RefCountRuntimeLayer.IncrementMemory memory (blockAllocation.embedding address) n laterMemory := by
-  obtain ⟨⟨_, count, _⟩, _, writable⟩ := boundary.counts address object lookup
-  exact RefCountRuntimeLayer.exists_incrementMemory count writable
+  obtain ⟨⟨_, count, encodes⟩, _, writable⟩ := boundary.counts address object lookup
+  exact RefCountRuntimeLayer.exists_incrementMemory_of_encodes count encodes writable
 
 /--
 The target count write of every nonpersistent source increment by `n` exists
@@ -385,7 +387,8 @@ theorem exists_decrementMemory
     rw [Int32.lt_iff_toInt_lt]
     have one : (1 : Int32).toInt = 1 := by decide
     omega
-  obtain ⟨laterMemory, stored⟩ := DecRef.store_some (.int (rc - 1).toUInt32) writable
+  obtain ⟨laterMemory, stored⟩ :=
+    DecRef.store_some (.int (rc - 1).toUInt32) (writable (by rw [single]; nofun))
   exact ⟨laterMemory, rc, rc - 1, count, CertiLean.Runtime.RcModel.decRef_of_one_lt rcAbove,
     stored⟩
 
@@ -525,7 +528,8 @@ and the blocks of no local reserved, and relates every image value well-formed a
 objects to its C value at the object pointers `(image.target initialMemory).2`; it maps no object
 to a block valid in `initialMemory` (the image objects get fresh blocks). Every object of
 `image.source` is a constructor with count 1, so the count words have room for `headroom`
-increments.
+increments, and the world relates the `size_t` fields and scalar bytes of every object to the
+words and bytes placed after its object fields.
 -/
 theorem of_heapImage (ids : ProjectionHeaderClight.Identifiers) (image : HeapImage)
     (wellFormed : image.WellFormed) (initialMemory : Memory.State) {headroom : Nat}
@@ -533,6 +537,8 @@ theorem of_heapImage (ids : ProjectionHeaderClight.Identifiers) (image : HeapIma
     ∃ allocation,
       HeapBoundary ids (LocalBlock HeapImage.noLocals) (fun _ => none) headroom allocation
           image.source (image.target initialMemory).1 ∧
+        EmbeddedConstructorScalarHeapRelation allocation.embedding image.source.heap
+          (image.target initialMemory).1 ∧
         (∀ value : ImageValue, value.WellFormed image.length →
           allocation.ValueRelation value.source
             (value.target (image.target initialMemory).2)) ∧
@@ -543,7 +549,7 @@ theorem of_heapImage (ids : ProjectionHeaderClight.Identifiers) (image : HeapIma
       (show Memory.LocalAllocationInvariant CompositeEnvironment.empty HeapImage.noLocals
           initialMemory by
         constructor <;> intros <;> simp_all [HeapImage.noLocals])
-  obtain ⟨allocation, relation, values, avoids, -⟩ :=
+  obtain ⟨allocation, relation, values, avoids, -, scalarHeap⟩ :=
     HeapImage.exists_stateRelation_targetFrom ids image [] _ _ initialMemory base rfl
       (fun value valueWellFormed => by
         cases value with
@@ -566,6 +572,7 @@ theorem of_heapImage (ids : ProjectionHeaderClight.Identifiers) (image : HeapIma
     ⟨allocation,
       ⟨⟨relation.runtime.sourceWellFormed.heapBelowNext, fun _ value _ => Shaped.none _ value⟩,
         relation.runtime, ?_⟩,
+      scalarHeap (EmbeddedConstructorScalarHeapRelation.empty _ initialMemory),
       fun value valueWellFormed => values value (by simpa using valueWellFormed),
       avoids _ (fun _ valid => valid) fun _ below => absurd below (Nat.not_lt_zero _)⟩
   exact CountsReady.of_constructors relation.runtime fun address object lookup => by
@@ -580,9 +587,10 @@ theorem of_heapImage (ids : ProjectionHeaderClight.Identifiers) (image : HeapIma
 (`ImageArguments`), every initial memory `initialMemory` and every headroom with
 `1 + headroom < 2 ^ 31`, some world carries the `HeapBoundary` of `inputs.image.source` in the
 memory `(inputs.image.target initialMemory).1` (`of_heapImage`), relates the source arguments
-`inputs.sources` to the C arguments `inputs.targets initialMemory`, and maps no object to a block
-valid in `initialMemory`: every set of blocks of the caller's memory (such as the globals of the
-statics) is avoided.
+`inputs.sources` to the C arguments `inputs.targets initialMemory`, relates the `size_t` fields
+and scalar bytes of the source heap to the placed memory, and maps no object to a block valid in
+`initialMemory`: every set of blocks of the caller's memory (such as the globals of the statics)
+is avoided.
 -/
 theorem of_imageArgumentsFresh (ids : ProjectionHeaderClight.Identifiers)
     (inputs : ImageArguments) (initialMemory : Memory.State) {headroom : Nat}
@@ -590,11 +598,13 @@ theorem of_imageArgumentsFresh (ids : ProjectionHeaderClight.Identifiers)
     ∃ allocation,
       (HeapBoundary ids (LocalBlock HeapImage.noLocals) (fun _ => none) headroom allocation
           inputs.image.source (inputs.image.target initialMemory).1 ∧
-        allocation.ArgumentsRelation inputs.sources (inputs.targets initialMemory)) ∧
+        allocation.ArgumentsRelation inputs.sources (inputs.targets initialMemory) ∧
+        EmbeddedConstructorScalarHeapRelation allocation.embedding inputs.image.source.heap
+          (inputs.image.target initialMemory).1) ∧
         allocation.embedding.Avoids fun block => initialMemory.validBlock block := by
-  obtain ⟨allocation, boundary, values, avoids⟩ :=
+  obtain ⟨allocation, boundary, scalarHeap, values, avoids⟩ :=
     of_heapImage ids inputs.image inputs.wellFormed initialMemory room
-  refine ⟨allocation, ⟨boundary, ?_⟩, avoids⟩
+  refine ⟨allocation, ⟨boundary, ?_, scalarHeap⟩, avoids⟩
   have related :
       ∀ arguments : List ImageValue,
         (∀ value ∈ arguments, value.WellFormed inputs.image.length) →
@@ -614,15 +624,18 @@ theorem of_imageArgumentsFresh (ids : ProjectionHeaderClight.Identifiers)
 **Input placement of arguments.** For arguments placed by a heap image (`ImageArguments`), every
 initial memory `initialMemory` and every headroom with `1 + headroom < 2 ^ 31`, some world carries
 the `HeapBoundary` of `inputs.image.source` in the memory `(inputs.image.target initialMemory).1`
-(`of_heapImage`) and relates the source arguments `inputs.sources` to the C arguments
-`inputs.targets initialMemory` (`of_imageArgumentsFresh` without the fresh blocks).
+(`of_heapImage`), relates the source arguments `inputs.sources` to the C arguments
+`inputs.targets initialMemory` and relates the `size_t` fields and scalar bytes of the source heap
+to the placed memory (`of_imageArgumentsFresh` without the fresh blocks).
 -/
 theorem of_imageArguments (ids : ProjectionHeaderClight.Identifiers) (inputs : ImageArguments)
     (initialMemory : Memory.State) {headroom : Nat} (room : 1 + headroom < 2 ^ 31) :
     ∃ allocation,
       HeapBoundary ids (LocalBlock HeapImage.noLocals) (fun _ => none) headroom allocation
           inputs.image.source (inputs.image.target initialMemory).1 ∧
-        allocation.ArgumentsRelation inputs.sources (inputs.targets initialMemory) :=
+        allocation.ArgumentsRelation inputs.sources (inputs.targets initialMemory) ∧
+        EmbeddedConstructorScalarHeapRelation allocation.embedding inputs.image.source.heap
+          (inputs.image.target initialMemory).1 :=
   (of_imageArgumentsFresh ids inputs initialMemory room).imp fun _ => And.left
 
 end HeapBoundary
@@ -759,7 +772,7 @@ theorem framedDecHeapRecursive
         LP64ClightContext.context runtimeHeader ids)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -831,7 +844,7 @@ theorem framedCheckedDecHeapRecursive
         LP64ClightContext.context runtimeHeader ids)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate

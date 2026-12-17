@@ -50,7 +50,7 @@ universe u
 polymorphic function with scalar parameters and result. -/
 def pickLifted (b : Bool) (x y : UInt8) : UInt8 := (ULift.up.{u} (if b then x else y)).down
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pickLifted
 
@@ -87,7 +87,7 @@ example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
 /-- The first of two bytes if the implicit `b` holds, the second otherwise. -/
 def pickImplicit {b : Bool} (x y : UInt8) : UInt8 := if b then x else y
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pickImplicit
 

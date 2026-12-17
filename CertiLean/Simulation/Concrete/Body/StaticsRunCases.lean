@@ -255,7 +255,7 @@ theorem BodyProfile.checkRunCases_taggedStaticsCountedRefines
             exact cellsNotLocal target found)
           (globalsAbsent_sound globals) layer
           (callee.functionNames.objectTagLocalAbsent allocated
-            (IsScalarRuntimeLayer.tagIds layer.ids) layer.identifier))
+            (GeneratedMain.InlineHeaderClight.objectTagIdentifiers layer.ids) layer.identifier))
       bound
       (SourceStateTyped.of_bindParams callee.parameterTypes typed
         (SourceStateTyped.enter callee.directContext state) bound)

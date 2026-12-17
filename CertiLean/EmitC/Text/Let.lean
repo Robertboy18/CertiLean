@@ -574,7 +574,7 @@ end LetRender
 def emitClosureSetEntry
     (context : Direct.Context) (target : Surface.Expr)
     (entry : Surface.Expr × Nat) :
-    Direct.EmitResult Surface.Statement := do
+    Except Direct.Error Surface.Statement := do
   return Surface.Statement.expression
     (Direct.runtimeCallWithPrototype "lean_closure_set" .void
       Direct.objectSetParameterTypes
@@ -607,44 +607,8 @@ theorem closureSetEntries_render
       entries.mapM (emitClosureSetEntry context target) =
         .ok statements) :
     Surface.Statement.renderAll statements =
-      closureSetEntries target.render entries := by
-  induction entries generalizing statements with
-  | nil =>
-      simp only [List.mapM_nil, pure, Except.pure] at hemitted
-      injection hemitted with hequal
-      rw [← hequal]
-      simp [Surface.Statement.renderAll,
-        closureSetEntries]
-  | cons entry entries inductionHypothesis =>
-      cases hliteral :
-          Direct.natLiteral context entry.2 with
-      | error error =>
-          simp only [List.mapM_cons, emitClosureSetEntry, hliteral,
-            Bind.bind, Except.bind] at hemitted
-          change Except.error error = Except.ok statements at hemitted
-          cases hemitted
-      | ok literal =>
-          cases hrest :
-              entries.mapM (emitClosureSetEntry context target) with
-          | error error =>
-              simp only [List.mapM_cons, emitClosureSetEntry,
-                hliteral, hrest, Bind.bind, Pure.pure,
-                Except.bind, Except.pure] at hemitted
-              change Except.error error = Except.ok statements at hemitted
-              cases hemitted
-          | ok rest =>
-              simp only [List.mapM_cons, emitClosureSetEntry,
-                hliteral, hrest, Bind.bind, Pure.pure,
-                Except.bind, Except.pure] at hemitted
-              injection hemitted with hequal
-              rw [← hequal]
-              have hliteralRender :=
-                Correspondence.integerLiteral_render hliteral
-              have hrestRender := inductionHypothesis hrest
-              simp [Surface.Statement.renderAll,
-                closureSetEntries,
-                Surface.IntegerSuffix.render, hliteralRender,
-                hrestRender, String.append_assoc]
+      closureSetEntries target.render entries :=
+  setEntries_render (fun _ => rfl) rfl (fun _ _ _ => rfl) hemitted
 
 /-- The C text of a partial application: the assignment to the binder of `declaration` of a `lean_alloc_closure` call on
 `info.cName` (cast to `void*`), its parameter count and the number of `arguments`, then the `closureSetStatements`
@@ -1218,7 +1182,7 @@ private theorem renderAll_eq_assignment
       Direct.assignment declaration value = .ok statement)
     (hemitted :
       (do return [← Direct.assignment declaration value] :
-          Direct.EmitResult (List Surface.Statement)) =
+          Except Direct.Error (List Surface.Statement)) =
         .ok statements) :
     Surface.Statement.renderAll statements =
       assignment declaration value.render := by

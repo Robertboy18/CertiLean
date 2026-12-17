@@ -200,7 +200,10 @@ headers and the object setter header of the program (each `let` that `JoinLetSte
 is simulated by `JoinLetStep.stepRecursive`, each that `extraCheck` accepts satisfies
 `extraStep`, which `extraRecursive` simulates at the roots that extend the caller world, at the
 blocks `kept` and the caller's memory), rebased onto the caller's frame
-(`ClightSemantics.Steps.callReturn`), in a memory that keeps the `kept` blocks.
+(`ClightSemantics.Steps.callReturn`), in a memory that keeps the `kept` blocks. The framed
+simulations are at the root anchored at the parameters that are not void (the parameters of the C
+definition), and the argument values are related to the entries of `arguments` at those parameters
+(`nonvoidEntries`).
 Claim level (1), for every program and body.
 -/
 theorem JoinedCallee.callReturn_of_stepHeadCheck
@@ -225,7 +228,6 @@ theorem JoinedCallee.callReturn_of_stepHeadCheck
     (notBoxed :
       ¬((resolved.context runtimeBoundary).closureMaxArgs < callee.declaration.params.size ∧
         member.info.boxedName = true))
-    (nonvoid : ∀ parameter ∈ callee.declaration.params.toList, parameter.type.isVoid = false)
     (argumentsEnvironment :
       ErasedLetProgramEnvironment certified program
         runtime functionDeclaration callee.directContext callee.lowered.function)
@@ -277,12 +279,14 @@ theorem JoinedCallee.callReturn_of_stepHeadCheck
           FramedLocatedRecursiveUnder (fun _ => True) program runtime primitives projectionIds
             callee.directContext callee.lowered .stop executionContinuation entryLocals
             rootAllocation kept memory callee.declaration.type env next clightTail
-            (some ⟨callee.declaration.params.toList, callee.code⟩) →
+            (some ⟨(callee.declaration.params.toList.filter fun parameter =>
+              !parameter.type.isVoid), callee.code⟩) →
           FramedLocatedRecursiveUnder (fun _ => True) program runtime primitives projectionIds
             callee.directContext callee.lowered .stop executionContinuation entryLocals
             rootAllocation kept memory callee.declaration.type env
             (.let declaration next) clightTail
-            (some ⟨callee.declaration.params.toList, callee.code⟩))
+            (some ⟨(callee.declaration.params.toList.filter fun parameter =>
+              !parameter.type.isVoid), callee.code⟩))
     (checked :
       JoinBodyReady.check callee.directContext callee.declaration.type (fun _ => false)
         (fun declaration => JoinLetStep.check declaration || extraCheck declaration) []
@@ -297,7 +301,8 @@ theorem JoinedCallee.callReturn_of_stepHeadCheck
             callee.directContext callee.lowered .stop .stop entryLocals rootAllocation kept
             memory callee.declaration.type (joins.foldl JoinEnv.insert JoinEnv.empty)
             (.returned result bodyState) next
-            clightTail (some ⟨callee.declaration.params.toList, callee.code⟩) →
+            clightTail (some ⟨(callee.declaration.params.toList.filter fun parameter =>
+              !parameter.type.isVoid), callee.code⟩) →
           LocatedRecursiveWith (some ⟨reserved, memory, callee.declaration.type⟩)
             (some fun _ => True) program runtime primitives projectionIds callee.directContext
             callee.lowered .stop .stop entryLocals rootAllocation JoinEnv.empty
@@ -305,7 +310,8 @@ theorem JoinedCallee.callReturn_of_stepHeadCheck
             (RootFrame.resultRelation (some ⟨kept, memory, callee.declaration.type⟩)
               (ResultRelation program runtime primitives projectionIds
                 (ClightSemantics.Continuation.stop).callContinuation entryLocals rootAllocation))
-            callee.code clightTail (some ⟨callee.declaration.params.toList, callee.code⟩))
+            callee.code clightTail (some ⟨(callee.declaration.params.toList.filter fun parameter =>
+              !parameter.type.isVoid), callee.code⟩))
     (bound :
       bindParams (Runtime.model primitives) callee.declaration.params.toList arguments
         (Source.Model.enter state) = some entryState)
@@ -315,7 +321,9 @@ theorem JoinedCallee.callReturn_of_stepHeadCheck
         (.returned result bodyState))
     (relation : AllocationStateRelation projectionIds reserved allocation state memory)
     (reservedValid : ∀ block, reserved block → memory.validBlock block)
-    (related : allocation.ArgumentsRelation arguments argumentValues)
+    (related :
+      allocation.ArgumentsRelation (nonvoidEntries callee.declaration.params.toList arguments)
+        argumentValues)
     (casted :
       ArgumentsCasted program runtime memory (callee.lowered.function.parameters.map Prod.snd)
         argumentValues)
@@ -339,7 +347,7 @@ theorem JoinedCallee.callReturn_of_stepHeadCheck
       GeneratedValueType result callee.declaration.type := by
   obtain ⟨resultValue, finalMemory, finalAllocation, _, steps, extension, frame, finalRelation,
       valueRelated, resultTyped⟩ :=
-    callee.returning_of_headCheckAt sectionCertificate member notBoxed nonvoid
+    callee.returning_of_headCheckAt sectionCertificate member notBoxed
       argumentsEnvironment header literalHeader compatibility literalEnvironment literalRefinement
       (letStep := fun declaration => JoinLetStep declaration ∨ extraStep declaration)
       (fun declaration accepted =>
@@ -367,10 +375,11 @@ theorem JoinedCallee.callReturn_of_stepHeadCheck
 `let`s and the `let`s of an extra check, from every caller frame.**
 `JoinedCallee.callReturn_of_stepHeadCheck` at every caller world, with no join declaration before
 the head, the body after the head `callee.code`, `kept := reserved` and the identity head, where
-`extraRecursive` simulates the `let`s of the extra check at every root: the `ClightCallRun` of
-`callee.lowered.function` that
-`BodiesRefine` asks of each declaration of a module. Claim level (1), for every program and
-body.
+`extraRecursive` simulates the `let`s of the extra check at every root anchored at the parameters
+that are not void: the `ClightCallRun` of `callee.lowered.function` from the entries of `arguments`
+at those parameters (`nonvoidEntries`), which `ClightCallRun.allArguments` turns into the one from
+`arguments` that `BodiesRefine` asks of each declaration of a module. Claim level (1), for every
+program and body.
 -/
 theorem JoinedCallee.callRun_of_stepCheck
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -392,7 +401,6 @@ theorem JoinedCallee.callRun_of_stepCheck
     (notBoxed :
       ¬((resolved.context runtimeBoundary).closureMaxArgs < callee.declaration.params.size ∧
         member.info.boxedName = true))
-    (nonvoid : ∀ parameter ∈ callee.declaration.params.toList, parameter.type.isVoid = false)
     (argumentsEnvironment :
       ErasedLetProgramEnvironment certified program
         runtime functionDeclaration callee.directContext callee.lowered.function)
@@ -444,12 +452,14 @@ theorem JoinedCallee.callRun_of_stepCheck
           FramedLocatedRecursiveUnder (fun _ => True) program runtime primitives projectionIds
             callee.directContext callee.lowered .stop executionContinuation entryLocals
             rootAllocation reserved rootMemory callee.declaration.type env next clightTail
-            (some ⟨callee.declaration.params.toList, callee.code⟩) →
+            (some ⟨(callee.declaration.params.toList.filter fun parameter =>
+              !parameter.type.isVoid), callee.code⟩) →
           FramedLocatedRecursiveUnder (fun _ => True) program runtime primitives projectionIds
             callee.directContext callee.lowered .stop executionContinuation entryLocals
             rootAllocation reserved rootMemory callee.declaration.type env
             (.let declaration next) clightTail
-            (some ⟨callee.declaration.params.toList, callee.code⟩))
+            (some ⟨(callee.declaration.params.toList.filter fun parameter =>
+              !parameter.type.isVoid), callee.code⟩))
     (checked :
       JoinBodyReady.check callee.directContext callee.declaration.type (fun _ => false)
         (fun declaration => JoinLetStep.check declaration || extraCheck declaration) []
@@ -464,11 +474,12 @@ theorem JoinedCallee.callRun_of_stepCheck
       Exec (Runtime.model primitives) JoinEnv.empty entryState callee.code
         (.returned result bodyState)) :
     ClightCallRun program runtime projectionIds callee.lowered.function
-      (GeneratedValueType · callee.declaration.type) arguments state
+      (GeneratedValueType · callee.declaration.type)
+      (nonvoidEntries callee.declaration.params.toList arguments) state
       (Source.Model.leave state bodyState) result :=
   fun reserved _ memory argumentValues caller callerLocals callerTemps continuation
       temporary relation reservedValid related casted =>
-    callee.callReturn_of_stepHeadCheck sectionCertificate member notBoxed nonvoid
+    callee.callReturn_of_stepHeadCheck sectionCertificate member notBoxed
       argumentsEnvironment header literalHeader compatibility literalEnvironment literalRefinement
       boxIncludes constructorIncludes scalarBoxHeader setterHeader checkedProgramInput
       directContext_eq functionNames boxingRefinement littleEndian extraSound

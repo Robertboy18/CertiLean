@@ -524,42 +524,12 @@ theorem afterObjectLiteralLet
       (temps.set fresh.identifier execution.resultValue)
       execution.laterAllocation execution.finalMemory sourceJoins
       (evaluatedState.write declaration.fvarId sourceValue) next := by
-  obtain
-      ⟨surfacePrefix, childSurface, prefixEmission, childEmission,
-        parentEmission⟩ :=
-    entry.emissionReady.ordinaryLet notTail
-  have prefixShape :
-      surfacePrefix =
-        [scalarLiteralSurfaceStatement destination execution.surfaceValue] :=
-    Except.ok.inj (prefixEmission.symm.trans execution.prefixEmission)
-  subst surfacePrefix
-  have notTailProp :
-      ¬Direct.isTailCall directContext (.let declaration next) := by
-    simp only [notTail, Bool.false_eq_true, not_false_eq_true]
-  have loweringLocalsEqual := execution.finalState_locals
-  have loweringVariablesEqual := execution.finalState_variables
-  let preservesLocal :
-      ∀ {name binding},
-        ToClight.findLocal? name loweringState.locals = some binding →
-          ToClight.findLocal? name fresh.finalState.locals = some binding :=
-    fun {name binding} lookup => by
-      simpa only [loweringLocalsEqual] using lookup
-  let preservesVariable :
-      ∀ {item},
-        item ∈ loweringState.variables →
-          item ∈ fresh.finalState.variables :=
-    fun {item} member => by
-      simpa only [loweringVariablesEqual] using member
-  exact {
-    invariant := entry.invariant.afterObjectLiteralLet execution
-    checkedLowering :=
-      entry.checkedLowering.afterPrefix parentEmission childEmission
-        execution.prefixLowering
-    declaredLocals :=
-      DeclaredLocals.rebaseLoweringState preservesLocal
-        preservesVariable
-        (DeclaredLocals.letNext entry.declaredLocals notTailProp)
-  }
+  exact
+    entry.afterLetPrefix notTail execution.prefixEmission execution.prefixLowering
+      (fun lookup => by simpa only [execution.finalState_locals] using lookup)
+      (fun member => by
+        simpa only [execution.finalState_variables] using member)
+      (entry.invariant.afterObjectLiteralLet execution)
 
 end AllocationEntryRelation
 
@@ -589,35 +559,12 @@ theorem afterObjectLiteralLet
       execution.laterAllocation execution.finalMemory sourceJoins
       (evaluatedState.write declaration.fvarId sourceValue) next
       clightTail := by
-  obtain
-      ⟨surfacePrefix, childSurface, prefixEmission, childEmission,
-        parentEmission⟩ :=
-    located.entry.emissionReady.ordinaryLet notTail
-  have prefixShape :
-      surfacePrefix =
-        [scalarLiteralSurfaceStatement destination execution.surfaceValue] :=
-    Except.ok.inj (prefixEmission.symm.trans execution.prefixEmission)
-  subst surfacePrefix
-  rcases located.codeRegion with ⟨⟨regionContinuation, region⟩⟩
-  have childJoinEmission :
-      Direct.emitJoinPoints directContext next =
-        .ok region.joinLowering.surfaceStatements := by
-    simpa only [Direct.emitJoinPoints] using region.joinLowering.emission
-  have prefixLabelsEmpty :
-      Clight.StatementList.declaredLabels
-        [literalCallClightStatement destination execution.callFunction
-          execution.callArguments fresh] = [] := by
-    simp [Clight.StatementList.declaredLabels,
-      Clight.Statement.declaredLabels,
-      literalCallClightStatement]
-  rcases
-      region.afterPrefix parentEmission childEmission childJoinEmission
-        execution.prefixLowering prefixLabelsEmpty with
-    ⟨childRegion⟩
-  exact {
-    entry := located.entry.afterObjectLiteralLet notTail execution
-    codeRegion := ⟨⟨regionContinuation, childRegion⟩⟩
-  }
+  exact
+    located.afterLetPrefix notTail execution.prefixEmission execution.prefixLowering
+      (by
+        simp [Clight.StatementList.declaredLabels,
+          Clight.Statement.declaredLabels, literalCallClightStatement])
+      (located.entry.afterObjectLiteralLet notTail execution)
 
 end LocatedEntryRelation
 

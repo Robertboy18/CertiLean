@@ -25,6 +25,11 @@ module's `@[implemented_by]` entries (as it was when Lean compiled `ctorIdx`):
 * under the call's entries, it compiles `Tag.ctorIdx` to the module's impure LCNF declaration
   (`moduleDifference?` finds none), and `afterCall` gives the final entries back;
 * the call's environment still implements `one` by `zero`.
+
+The second check tells the entries of a computed field from entries with the same names: the type
+`Spoof` has no computed field, but the module declares `Spoof._impl` and implements `Spoof.mk` and
+`Spoof.f` by `Spoof.mk._override` and `Spoof.f._override` itself. `computedFieldOverride` holds for
+the entries of `Tag` only, so the call's environment keeps both entries of `Spoof`.
 -/
 
 namespace CertiLeanTest.Certify.ReplayImplementedBy
@@ -91,5 +96,45 @@ info: in the call: Tag.casesOn none, one some (CertiLeanTest.Certify.ReplayImple
   let env := callEnv base
   logInfo m!"in the call: Tag.casesOn {Compiler.implementedByAttr.getParam? env ``Tag.casesOn}, \
     one {Compiler.implementedByAttr.getParam? env ``one}"
+
+/-- A type without a computed field. -/
+inductive Spoof where
+  | mk (n : Nat)
+
+/-- A type named as the layout of a computed field of `Spoof` would be. -/
+inductive Spoof._impl where
+  | mk (n : Nat)
+
+/-- `Spoof.mk (n + 1)`, named as the override of the constructor `Spoof.mk` would be. -/
+def Spoof.mk._override (n : Nat) : Spoof := .mk (n + 1)
+
+/-- The number of `Spoof.mk n`. -/
+@[noinline] def Spoof.f : Spoof → Nat
+  | .mk n => n
+
+/-- One more than the number of `Spoof.mk n`, named as the override of a computed field would be. -/
+def Spoof.f._override : Spoof → Nat
+  | .mk n => n + 1
+
+attribute [implemented_by Spoof.mk._override] Spoof.mk
+attribute [implemented_by Spoof.f._override] Spoof.f
+
+/--
+info: Spoof._impl declared: true; overrides: Tag.casesOn true, Tag.str true, Tag.hash true, Spoof.mk false, Spoof.f false
+---
+info: in the call: Tag.str none, Spoof.mk some (CertiLeanTest.Certify.ReplayImplementedBy.Spoof.mk._override), Spoof.f some (CertiLeanTest.Certify.ReplayImplementedBy.Spoof.f._override)
+-/
+#guard_msgs in
+#eval show CoreM Unit from do
+  let final ← getEnv
+  let call := Compiler.implementedByAttr.ext.modifyState final fun _ => ([], {})
+  let override (name : Name) := computedFieldOverride final name (name ++ `_override)
+  logInfo m!"Spoof._impl declared: {final.contains ``Spoof._impl}; overrides: \
+    Tag.casesOn {override ``Tag.casesOn}, Tag.str {override ``Tag.str}, \
+    Tag.hash {override ``Tag.hash}, Spoof.mk {override ``Spoof.mk}, Spoof.f {override ``Spoof.f}"
+  let env := callEnvironment call final (csimpAtCall final call).1 (reducibilityStatuses final)
+  logInfo m!"in the call: Tag.str {Compiler.implementedByAttr.getParam? env ``Tag.str}, \
+    Spoof.mk {Compiler.implementedByAttr.getParam? env ``Spoof.mk}, \
+    Spoof.f {Compiler.implementedByAttr.getParam? env ``Spoof.f}"
 
 end CertiLeanTest.Certify.ReplayImplementedBy

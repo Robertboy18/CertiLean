@@ -678,6 +678,27 @@ theorem noCodeDeclarationPrefix_append_of_left
         cases storage <;> cases initializer <;>
           simp_all [Surface.Statement.noCodeDeclarationPrefix]
 
+/-- The first statement of a successful `filterMapM` emission is the statement emitted for some element. -/
+theorem filterMapM_head {α : Type} {emit : α → Except Direct.Error (Option Surface.Statement)} :
+    ∀ {xs : List α} {statement : Surface.Statement} {rest : List Surface.Statement},
+      xs.filterMapM emit = .ok (statement :: rest) → ∃ a, emit a = .ok (some statement)
+  | [], _, _, h => by simp [pure, Except.pure] at h
+  | a :: xs, statement, rest, h => by
+      cases ha : emit a with
+      | error e => simp [List.filterMapM_cons, ha, Bind.bind, Except.bind] at h
+      | ok o =>
+          cases hrest : xs.filterMapM emit with
+          | error e =>
+              cases o <;> simp [List.filterMapM_cons, ha, hrest, Bind.bind, Except.bind] at h
+          | ok tail =>
+              cases o with
+              | none =>
+                  simp only [List.filterMapM_cons, ha, hrest, Bind.bind, Except.bind] at h
+                  exact filterMapM_head (hrest.trans h)
+              | some s =>
+                  simp [List.filterMapM_cons, ha, hrest, Bind.bind, Pure.pure, Except.bind, Except.pure] at h
+                  exact ⟨a, h.1 ▸ ha⟩
+
 /-- If `triples.filterMapM emitTailAssignment` succeeds with `statements`, then `statements ++ [.goto "_start"]`
 satisfies `Surface.Statement.noCodeDeclarationPrefix`. -/
 theorem tailAssignments_noCodeDeclarationPrefix
@@ -687,47 +708,12 @@ theorem tailAssignments_noCodeDeclarationPrefix
       triples.filterMapM emitTailAssignment = .ok statements) :
     Surface.Statement.noCodeDeclarationPrefix
       (statements ++ [.goto "_start"]) := by
-  induction triples generalizing statements with
-  | nil =>
-      simp only [List.filterMapM_nil, pure, Except.pure]
-        at hemitted
-      injection hemitted with hequal
-      subst statements
+  cases statements with
+  | nil => trivial
+  | cons statement rest =>
+      obtain ⟨_, emitted⟩ := filterMapM_head hemitted
+      obtain ⟨_, _, _, rfl⟩ := emitTailAssignment_some emitted
       trivial
-  | cons triple triples inductionHypothesis =>
-      rcases triple with ⟨⟨parameter, argument⟩, surfaceArgument⟩
-      cases hsame :
-          Direct.parameterEqualsArgument parameter argument with
-      | true =>
-          simp only [List.filterMapM_cons, emitTailAssignment,
-            hsame, ite_true, pure, Bind.bind, Pure.pure,
-            Except.bind, Except.pure] at hemitted
-          exact inductionHypothesis hemitted
-      | false =>
-          cases hparameter :
-              Direct.parameterExpression parameter with
-          | error error =>
-              simp only [List.filterMapM_cons,
-                emitTailAssignment, hsame, hparameter,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok expression =>
-              cases hrest :
-                  triples.filterMapM emitTailAssignment with
-              | error error =>
-                  simp only [List.filterMapM_cons,
-                    emitTailAssignment, hsame, hparameter,
-                    hrest, Bind.bind, Pure.pure, Except.bind,
-                    Except.pure] at hemitted
-                  cases hemitted
-              | ok rest =>
-                  simp only [List.filterMapM_cons,
-                    emitTailAssignment, hsame, hparameter,
-                    hrest, Bind.bind, Pure.pure, Except.bind,
-                    Except.pure] at hemitted
-                  injection hemitted with hequal
-                  subst statements
-                  trivial
 
 /-- The statements emitted by `Direct.emitTailCall` satisfy `Surface.Statement.noCodeDeclarationPrefix`. -/
 theorem emitTailCall_noCodeDeclarationPrefix
@@ -796,25 +782,20 @@ theorem jumpAssignments_noCodeDeclarationPrefix
         .ok statements) :
     Surface.Statement.noCodeDeclarationPrefix
       (statements ++ [.goto label]) := by
-  induction assignments generalizing statements with
+  cases assignments with
   | nil =>
       simp only [List.mapM_nil] at hemitted
       injection hemitted with hequal
       subst statements
       trivial
-  | cons assignment assignments inductionHypothesis =>
-      rcases assignment with ⟨parameter, value⟩
-      cases hparameter :
-          Direct.parameterExpression parameter with
+  | cons assignment assignments =>
+      cases hparameter : Direct.parameterExpression assignment.1 with
       | error error =>
           simp only [List.mapM_cons, hparameter] at hemitted
           cases hemitted
       | ok expression =>
-          cases hrest :
-              assignments.mapM (fun assignment => do
-                return Surface.Statement.assign
-                  (← Direct.parameterExpression assignment.1)
-                  assignment.2) with
+          cases hrest : assignments.mapM (fun assignment => do
+              return Surface.Statement.assign (← Direct.parameterExpression assignment.1) assignment.2) with
           | error error =>
               simp only [List.mapM_cons, hparameter, hrest] at hemitted
               cases hemitted
@@ -915,7 +896,7 @@ theorem emitScalarUpdate_noCodeDeclarationPrefix
 theorem switchEmission_noCodeDeclarationPrefix
     {tag : Surface.Expr}
     {armsResult :
-      Direct.EmitResult
+      Except Direct.Error
         (List (Option Nat × List Surface.Statement))}
     {statement : Surface.Statement}
     (hemitted :
@@ -941,8 +922,8 @@ theorem switchEmission_noCodeDeclarationPrefix
 theorem ifEmission_noCodeDeclarationPrefix
     {tag : Surface.Expr}
     {thenResult elseResult :
-      Direct.EmitResult Surface.Statement}
-    {literalResult : Direct.EmitResult Surface.Expr}
+      Except Direct.Error Surface.Statement}
+    {literalResult : Except Direct.Error Surface.Expr}
     {statement : Surface.Statement}
     (hemitted :
       (do

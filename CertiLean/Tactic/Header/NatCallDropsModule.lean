@@ -80,7 +80,7 @@ theorem includesOf_extend (base : Concrete.Runtime.Interface) (ghost : MpzGhost)
 
 /-- The calls that refine over the contract layer of `NatArithRun.extend base ghost` refine over
 that of `extend base ghost`, which has the same traces and more external calls
-(`ClightCallRunAt.withExternalCall`). -/
+(`ClightCallRunBetween.withExternalCall`). -/
 theorem callsRefineAt_extend
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {program : CheckedProgram} {base : Concrete.Runtime.Interface} {ghost : MpzGhost}
@@ -96,7 +96,7 @@ theorem callsRefineAt_extend
       functions calls := by
   intro name arguments state finalState result call function mapped
   obtain ⟨keeps, run⟩ := refines name arguments state finalState result call function mapped
-  refine ⟨keeps, ClightCallRunAt.withExternalCall
+  refine ⟨keeps, ClightCallRunBetween.withExternalCall
     (runtime := ContractLayer.extend (NatArithRun.extend base ghost) ghost) run
     (ContractLayer.extend (extend base ghost) ghost).externalCall
     fun {external arguments memory} {trace : (NatArithRun.extend base ghost).Trace}

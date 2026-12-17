@@ -198,7 +198,7 @@ theorem incDecReady
         LP64ClightContext.context runtimeHeader ids)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (positive : 0 < floor objectId)
     (ready :
       CalleeBodyReady certified program runtime ids.projection P primitives functions callee

@@ -7,9 +7,9 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.ShiftLoop.Body
 import CertiLean.EndToEnd.CalleeEntry
 import CertiLean.EndToEnd.RefinesFrom
-import CertiLean.Source.Clight
 import CertiLean.Tactic.CodeReady
 import CertiLean.EndToEnd.Closing.Object
+import CertiLean.EndToEnd.Closing.CalleeParameters
 
 /-!
 # The generated C function of `shiftLoop` runs its self tail call
@@ -21,7 +21,7 @@ tail recursion of `SelfTail.Closed` and composes the closed execution theorem:
 
 * `callee` is `shiftLoop` as a `GeneratedCallee`: its declaration, lowered function, placement at
   `_start` and the facts of its function section; its parameter origins and parameter facts come
-  from the check `parametersChecked` (`parameterOrigins`).
+  from the check `Closing.calleeParametersCheck` (`Closing.checkedOrigins`).
 * `selfTailFunction` is `shiftLoop` as a `SelfTailFunction`: `callee`, its distinct and
   non-`void` parameters, and its located body `bodyRecursive` under every restart premise
   `SelfTailRestart`. The restart itself is the generic `SelfTailFunction.recursiveUnder`.
@@ -29,12 +29,11 @@ tail recursion of `SelfTail.Closed` and composes the closed execution theorem:
   on the bytes of `b`, `x` and `y` takes Clight1 steps to a state related to the source result,
   by the generic entry `SelfTailFunction.execution_closed` from the empty heap.
 * `sourceExecution` runs the body from the entry state to `shiftLoop b x y`, the `true` arm
-  through the closed call of the body on `false`, `y` and `y` (`Source.closedCall_body`), and
-  `returns` reads off the result: the call returns `shiftLoop b x y`.
+  through the closed call of the body on `false`, `y` and `y` (`Source.closedCall_body`).
 
-Kept while `lake exe certify` selects no fragment for `shiftLoop` (a self tail
-call with three parameters): this module and `EndToEnd.FlipLoop` are the sole
-evidence for a self tail call.
+The return of the call at every runtime interface, `ShiftLoop.returns`, is in
+`EndToEnd.ShiftLoop.Certified`: certify's return at `EndToEnd.dispatcher`, carried to every runtime
+interface because the body calls no function (`ReturnsAtCalls.returns_of_callFree`).
 -/
 
 namespace CertiLean.EndToEnd.ShiftLoop
@@ -58,16 +57,6 @@ noncomputable section
 theorem params_eq : declaration.params.toList = [bParameter, xParameter, yParameter] := by
   kernel_rfl
 
-/-- No parameter is void, so the parameters of the C definition are all of them. -/
-theorem nonvoidParams_eq :
-    (declaration.params.toList.filter fun parameter => !parameter.type.isVoid) =
-      [bParameter, xParameter, yParameter] := by
-  kernel_rfl
-
-theorem currentParameters_eq :
-    directContext.currentParameters.toList = [bParameter, xParameter, yParameter] := by
-  kernel_rfl
-
 /-- The parameters `b`, `x` and `y` are `uint8` in their types and in the emitter context, and
 the lowering at `_start` binds their C names, as variables, to the C parameters of the same
 position. -/
@@ -75,8 +64,6 @@ certilean_certificate parametersChecked
 
 /-- Each binding of the lowering at `_start` has the LP64 identifier of its name. -/
 certilean_certificate identifiersChecked
-
-certilean_certificate namesNodup
 
 /-! ## The readiness of the body -/
 
@@ -94,21 +81,22 @@ certilean_certificate globalsCovered
 /-- The compiler readiness of the body: the `cases` on `b`, the literal and the self call. -/
 theorem codeReady :
     CodeReady globals RuntimeLimits.lean64
-      (Scope.empty.addParams [bParameter, xParameter, yParameter]) code := by
+      (Scope.empty.addParams [bParameter, xParameter, yParameter]) (loopCode trueArm) := by
   cases_code_ready [constructor, parameter, tailArguments, globals]
 
 /-- The only call of the body is the self call `shiftLoop _x.4 y y`, whose arguments are
 variables. -/
-certilean_certificate selfCallsReady
+certilean_certificate selfCallsReady (code := loopCode trueArm)
 
 /-- The body of `shiftLoop` declares no join point. -/
-certilean_certificate emitJoinPoints_eq (name := joinPoints)
+certilean_certificate emitJoinPoints_eq (name := joinPoints) (code := loopCode trueArm)
 
 /-! ## The self tail recursive function -/
 
 /-- `shiftLoop` as a generated function of `checked`: its emitted placement at `_start`, readiness
 facts and parameter origins, each computed by the kernel from the recorded module. -/
-certilean_certificate callee
+certilean_certificate callee (code := loopCode trueArm)
+    (ready := by rw [params_eq]; exact codeReady)
 
 /-- The name of the internalized declaration, checked by the kernel. -/
 theorem name_eq : declaration.name = ``shiftLoop := by
@@ -166,8 +154,8 @@ function on the 32-bit integers of `b.toUInt8`, `x` and `y` in the concrete Clig
 by `ResultRelation`.
 -/
 theorem execution_closed (b : Bool) (x y : UInt8) :
-    RefinesFrom checked lowered.function closedPrimitives (entryState b x y) code
-      [.uint8 b.toUInt8, .uint8 x, .uint8 y] := by
+    RefinesFrom checked lowered.function closedPrimitives (entryState b x y)
+      (loopCode trueArm) [.uint8 b.toUInt8, .uint8 x, .uint8 y] := by
   intro runtime _ initialMemory continuation _ sourceExecution
   have declaration_eq : (selfTailFunction runtime).callee.declaration = declaration := rfl
   exact (selfTailFunction runtime).execution_closed_scalars parametersChecked continuation
@@ -181,8 +169,8 @@ theorem execution_closed (b : Bool) (x y : UInt8) :
 call `shiftLoop 0 y y` runs the body on `false`. -/
 theorem sourceExecution (b : Bool) (x y : UInt8) :
     ∃ finalState,
-      Exec (CertiLean.Runtime.model closedPrimitives) JoinEnv.empty (entryState b x y) code
-        (.returned (.scalar (.uint8 (shiftLoop b x y))) finalState) := by
+      Exec (CertiLean.Runtime.model closedPrimitives) JoinEnv.empty (entryState b x y)
+        (loopCode trueArm) (.returned (.scalar (.uint8 (shiftLoop b x y))) finalState) := by
   cases b with
   | false =>
       have result_eq : shiftLoop false x y = x := by simp [shiftLoop]
@@ -245,25 +233,6 @@ theorem sourceExecution (b : Bool) (x y : UInt8) :
               (.return (by
                 simp [CertiLean.Runtime.model, CertiLean.Runtime.State.write,
                   CertiLean.Runtime.State.read]))))⟩
-
-/--
-**The call of `shiftLoop`'s generated C function returns `shiftLoop b x y`.**
-
-For every `b : Bool` and `x y : UInt8`, `Returns` at the bytes `b.toUInt8`, `x` and `y` and
-the result byte `shiftLoop b x y`: for every runtime interface, memory and continuation, the call
-of `lowered.function` on the 32-bit integers of `b.toUInt8`, `x` and `y` in the concrete Clight
-model `clightModel checked runtime`, which on `true` assigns `b` and `x` and jumps back to
-`_start`, returns the 32-bit integer of the byte `shiftLoop b x y`. The returning state carries
-`continuation.callContinuation`, the given continuation without its sequence, loop and switch
-frames.
--/
-theorem returns (b : Bool) (x y : UInt8) :
-    Returns checked lowered.function [.uint8 b.toUInt8, .uint8 x, .uint8 y]
-      (.uint8 (shiftLoop b x y)) := by
-  intro runtime initialMemory continuation
-  obtain ⟨_, sourceRun⟩ := sourceExecution b x y
-  exact Source.returns_of_source ⟨_, _, sourceRun, rfl⟩ fun projectionIds _ run =>
-    execution_closed b x y runtime projectionIds initialMemory continuation run
 
 end
 

@@ -26,23 +26,29 @@ parameters from their blocks, call `lean_ctor_obj_cptr(o)` into `$t`, and store
   `ScalarSetRuntimeLayer.scalarOffset offset` and
   `Layout.constructorObjectFieldOffset index`, the ones at which
   `ScalarSetRuntimeLayer.Call.scalar` and `.usize` assign;
-* `ConstructorSetter.exists_scalarSetExecution` and
-  `ConstructorSetter.exists_usizeSetExecution` build a complete
+* `ConstructorSetter.exists_setExecution` builds, for any setter with the
+  parameters `o`, an `unsigned` and `v` and an l-value given by a location
+  premise, a complete
   `Clight1Execution.Setter.SetterExecution` of one call over
   `Laws.Clight1FunctionEntry`: function entry, the three parameter reads, the
   resolution of `lean_ctor_obj_cptr` and its complete execution
   (`Represented.Projection.objectPointerData`), the assignment and the release
-  of the parameter blocks. Their premises are an exact helper program
+  of the parameter blocks. Its premises are an exact helper program
   (`EmittedProgram.Certificate`) with the pinned composites, a valid object block,
-  an offset below `2 ^ 32`, a value canonical for the value type, and the
-  assignment that `ScalarSetRuntimeLayer.Call` performs on the caller's memory;
-  the final memory preserves every block of that assignment's result;
+  a value canonical for the value type, and the full assignment at the
+  location on the caller's memory; the final memory preserves every block of
+  that assignment's result. `ConstructorSetter.exists_scalarSetExecution` and
+  `ConstructorSetter.exists_usizeSetExecution` are its instances at the two
+  setters, with an offset or index below `2 ^ 32` and the assignment that
+  `ScalarSetRuntimeLayer.Call` performs;
 * `scalarSetter_steps` and `usizeSetter_steps` run such a call from the
   calling state to the caller's continuation;
-* `scalarSetCall_steps` and `usizeSetCall_steps` run the caller's statement
-  `; f(arguments);` to the caller's next statement, when the program defines
-  the body at the identifier `f`, the caller has no local `f` and the
-  arguments evaluate to the object pointer, the offset and the value.
+* `setCall_steps` runs the caller's statement `; f(arguments);` to the
+  caller's next statement for any setter body that runs from its calling
+  state, when the program defines the body at the identifier `f`, the caller
+  has no local `f` and the arguments evaluate to the three argument values;
+  `scalarSetCall_steps` and `usizeSetCall_steps` are its instances at the two
+  setters.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
@@ -151,7 +157,7 @@ theorem dataOffset_add_scaledOffset (scale offset : Nat)
   have eightInt : (8 : Int) < 2 ^ 64 :=
     Eq.mp (congrArg (fun t : Int => (8 : Int) < t) pow64.symm) (Int.ofNat_lt.mpr eight64)
   apply UInt64.toNat.inj
-  simp only [FixedWord.add, FixedWord.mul, Word64.repr, Scalar.scaledOffset,
+  simp only [FixedWord.add, FixedWord.mul, FixedWord.repr, Scalar.scaledOffset,
     Scalar.offsetOfWord32, Word32.toLong, Offset.ofInt, FixedWord.toBits, FixedWord.ofBits,
     Word64.ofBits,
     FixedWidth.add, FixedWidth.mul, FixedWidth.repr, UInt64.toNat_ofBitVec,
@@ -413,82 +419,100 @@ theorem canonicalReadback
     (fun _ => Scalar.cast_canonical (Memory.scalarContext program.composites) canonical)
 
 /--
-For an exact helper program with the pinned composites, a valid object block
-`block`, an `offset` below `2 ^ 32` and a `value` canonical for the value type,
-the Clight1 `lean_ctor_set_<type>(o, offset, v)` on `o = (block, 0)` has a
-complete execution over `Laws.Clight1FunctionEntry` whenever the assignment of
-`ScalarSetRuntimeLayer.Call.scalar` on the caller's memory gives `assigned`;
-its final memory preserves every block of `assigned`.
+For an exact helper program with the pinned composites, a Clight1 setter
+`function` with the parameters `o`, `second` (an `unsigned`) and `v` (of a
+by-value type `valueType`), no variables, and an l-value `left` of type
+`valueType` that is byte `fieldOffset` of `block` whenever `$t` holds
+`(block, 8)` and `second` reads `n`: a valid object block `block` and a `value`
+canonical for `valueType` give a complete execution of `function(o, n, v)` on
+`o = (block, 0)` over `Laws.Clight1FunctionEntry` whenever the full assignment
+at `fieldOffset` on the caller's memory gives `assigned`; its final memory
+preserves every block of `assigned`.
 -/
-theorem exists_scalarSetExecution
+theorem exists_setExecution
     (program : CheckedProgram)
     (runtime : Runtime.Interface)
     (certificate : Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
     (composites_eq :
       program.composites = Program.GeneratedMainInlineHeader.compositeEnvironment)
-    {type : ScalarFieldType}
+    {function : Clight.Function}
+    {second : Clight.Ident}
+    {valueType : Clight.CType}
+    {chunk : Clight.MemoryChunk}
+    {left : Clight.Expr}
+    {fieldOffset : Offset}
     {memory assigned : Memory.State}
     {block : Block}
-    {offset : Nat}
+    {n : Nat}
     {value : Value}
+    (parameters_eq :
+      function.parameters = [
+        (identifiers.projection.objectParameter,
+          identifiers.projection.objectPointerType),
+        (second, ProjectionHeaderClight.uint32Type),
+        (identifiers.valueParameter, valueType)
+      ])
+    (variables_eq : function.variables = [])
+    (object_ne_second : identifiers.projection.objectParameter ≠ second)
+    (object_ne_value :
+      identifiers.projection.objectParameter ≠ identifiers.valueParameter)
+    (second_ne_value : second ≠ identifiers.valueParameter)
+    (dataAbsent :
+      identifiers.projection.objectPointerData ∉
+        [identifiers.projection.objectParameter, second, identifiers.valueParameter])
+    (byValue : ClightSemantics.ByValueType valueType)
+    (access : accessMode valueType = .byValue chunk)
+    (leftType : left.typeOf = valueType)
+    (location :
+      ∀ {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+        {temps : ClightSemantics.TempEnvironment (clightModel program runtime)}
+        {memory : Memory.State},
+        temps identifiers.projection.callTemporary =
+            some (.pointer block (Offset.ofInt 8)) →
+          LocalRead (clightModel program runtime) locals memory second
+              ProjectionHeaderClight.uint32Type (.int (UInt32.ofNat n)) →
+            ClightSemantics.EvalLValue (clightModel program runtime) locals temps
+              memory left block fieldOffset .full)
     (valid : memory.validBlock block)
-    (fit : offset < UInt32.size)
-    (canonical : Scalar.CanonicalFor (ScalarSetHeaderClight.clightValueType type) value)
+    (canonical : Scalar.CanonicalFor valueType value)
     (assignment :
-      Memory.assign program.composites (ScalarSetHeaderClight.clightValueType type)
-        memory block (ScalarSetRuntimeLayer.scalarOffset offset) .full value
-        assigned) :
+      Memory.assign program.composites valueType memory block fieldOffset .full
+        value assigned) :
     ∃ bodyMemory callMemory storedMemory finalMemory,
       Nonempty
           (Setter.SetterExecution (clightModel program runtime)
-            (Laws.Clight1FunctionEntry program runtime) identifiers
-            (Clight1Header.scalarSetFunction identifiers
-              (ScalarSetHeaderClight.clightValueType type))
-            (Setter.scalarLocation identifiers (ScalarSetHeaderClight.clightValueType type))
-            (Setter.valueArgument identifiers (ScalarSetHeaderClight.clightValueType type))
-            (.pointer block Offset.zero) (constructorNaturalValue offset) value
+            (Laws.Clight1FunctionEntry program runtime) identifiers function left
+            (Setter.valueArgument identifiers valueType)
+            (.pointer block Offset.zero) (constructorNaturalValue n) value
             (.pointer block (Offset.ofInt 8)) value value
             memory bodyMemory callMemory storedMemory finalMemory) ∧
         assigned.PreservesExistingBlocks finalMemory := by
-  obtain ⟨chunk, access⟩ := valueType_accessMode type
   have storedEquation := (Memory.assign_full_iff_store access).1 assignment
   obtain ⟨locals, temps, bodyMemory, entry⟩ :=
-    Laws.GeneratedMain.Clight1Execution.Entry.ternary_nonempty program runtime
-      (Clight1Header.scalarSetFunction identifiers (ScalarSetHeaderClight.clightValueType type))
-      identifiers.projection.objectParameter identifiers.projection.offsetParameter
-      identifiers.valueParameter
-      (ProjectionHeaderClight.objectPointerType identifiers.projection)
-      ProjectionHeaderClight.uint32Type (ScalarSetHeaderClight.clightValueType type)
-      (.pointer block Offset.zero) (constructorNaturalValue offset) value memory
-      rfl rfl
-      (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
-      (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
-      (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
-      (.pointer _ _) (.int _ _ _) (valueType_byValue type)
+    Laws.GeneratedMain.Clight1Execution.Entry.ternary_nonempty program runtime function
+      identifiers.projection.objectParameter second identifiers.valueParameter
+      identifiers.projection.objectPointerType
+      ProjectionHeaderClight.uint32Type valueType
+      (.pointer block Offset.zero) (constructorNaturalValue n) value memory
+      parameters_eq variables_eq object_ne_second object_ne_value second_ne_value
+      (.pointer _ _) (.int _ _ _) byValue
   have entryPreservation : memory.PreservesExistingBlocks bodyMemory :=
     Memory.functionEntry_preservesExistingBlocks program runtime entry
   let objectRead :=
-    Laws.GeneratedMain.Clight1Execution.Parameters.selected entry (.head _ _)
+    Laws.GeneratedMain.Clight1Execution.Parameters.selected entry
+      (by rw [parameters_eq]; exact .head _ _)
       ((Laws.pointerMemory program runtime).pointerAssignmentReadback _ _ block
         Offset.zero)
-  let offsetRead :=
+  let secondRead :=
     Laws.GeneratedMain.Clight1Execution.Parameters.selected entry
-      (.tail _ _ _ (.head _ _))
-      (Laws.GeneratedMain.Clight1Execution.Parameters.uint32Readback program runtime
-        (UInt32.ofNat offset))
+      (by rw [parameters_eq]; exact .tail _ _ _ (.head _ _))
+      (Runtime.Clight1Literal.uint32Readback program runtime (UInt32.ofNat n))
   let valueRead :=
     Laws.GeneratedMain.Clight1Execution.Parameters.selected entry
-      (.tail _ _ _ (.tail _ _ _ (.head _ _)))
-      (canonicalReadback program runtime (valueType_byValue type) canonical)
-  have dataAbsent : locals identifiers.projection.objectPointerData = none := by
-    apply entry.localAbsent
-    show LP64ClightContext.sourceIdentifier "lean_ctor_obj_cptr" ∉
-      [LP64ClightContext.sourceIdentifier "o",
-        LP64ClightContext.sourceIdentifier "offset",
-        LP64ClightContext.sourceIdentifier "v"]
-    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]
-    refine ⟨?_, ?_, ?_⟩ <;>
-      exact Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide)
+      (by rw [parameters_eq]; exact .tail _ _ _ (.tail _ _ _ (.head _ _)))
+      (canonicalReadback program runtime byValue canonical)
+  have localAbsent : locals identifiers.projection.objectPointerData = none :=
+    entry.localAbsent (by rw [parameters_eq, variables_eq]; exact dataAbsent)
   obtain ⟨_, _, callMemory, ⟨dataExecution⟩, dataPreservation⟩ :=
     Laws.GeneratedMain.Clight1Execution.Represented.Projection.objectPointerData
       program runtime certificate composites_eq block Offset.zero bodyMemory
@@ -527,20 +551,74 @@ theorem exists_scalarSetExecution
       classify := rfl
       resolution :=
         certificate.resolveInternal runtime rfl certificate.objectPointerDataMember
-          dataAbsent
+          localAbsent
       objectPointerData := callee
       block := block
-      offset := ScalarSetRuntimeLayer.scalarOffset offset
+      offset := fieldOffset
       bitfield := .full
       location :=
-        scalarLocation_evalLValue_scalarOffset _ fit
-          (by simp [ClightSemantics.TempEnvironment.set])
-          (Laws.LocalRead.afterEntryPreservation entry offsetRead dataPreservation)
+        location (by simp [ClightSemantics.TempEnvironment.set])
+          (Laws.LocalRead.afterEntryPreservation entry secondRead dataPreservation)
       value :=
         (Laws.LocalRead.afterEntryPreservation entry valueRead dataPreservation).evaluation
-      cast := Scalar.cast_canonical (Memory.scalarContext program.composites) canonical
-      assign := (Memory.assign_full_iff_store access).2 callStore
+      cast := by
+        rw [leftType]
+        exact Scalar.cast_canonical (memory := callMemory)
+          (Memory.scalarContext program.composites) canonical
+      assign := by
+        rw [leftType]
+        exact (Memory.assign_full_iff_store access).2 callStore
       freeLocals := freed }
+
+/--
+For an exact helper program with the pinned composites, a valid object block
+`block`, an `offset` below `2 ^ 32` and a `value` canonical for the value type,
+the Clight1 `lean_ctor_set_<type>(o, offset, v)` on `o = (block, 0)` has a
+complete execution over `Laws.Clight1FunctionEntry` whenever the assignment of
+`ScalarSetRuntimeLayer.Call.scalar` on the caller's memory gives `assigned`;
+its final memory preserves every block of `assigned`.
+-/
+theorem exists_scalarSetExecution
+    (program : CheckedProgram)
+    (runtime : Runtime.Interface)
+    (certificate : Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
+    (composites_eq :
+      program.composites = Program.GeneratedMainInlineHeader.compositeEnvironment)
+    {type : ScalarFieldType}
+    {memory assigned : Memory.State}
+    {block : Block}
+    {offset : Nat}
+    {value : Value}
+    (valid : memory.validBlock block)
+    (fit : offset < UInt32.size)
+    (canonical : Scalar.CanonicalFor (ScalarSetHeaderClight.clightValueType type) value)
+    (assignment :
+      Memory.assign program.composites (ScalarSetHeaderClight.clightValueType type)
+        memory block (ScalarSetRuntimeLayer.scalarOffset offset) .full value
+        assigned) :
+    ∃ bodyMemory callMemory storedMemory finalMemory,
+      Nonempty
+          (Setter.SetterExecution (clightModel program runtime)
+            (Laws.Clight1FunctionEntry program runtime) identifiers
+            (Clight1Header.scalarSetFunction identifiers
+              (ScalarSetHeaderClight.clightValueType type))
+            (Setter.scalarLocation identifiers (ScalarSetHeaderClight.clightValueType type))
+            (Setter.valueArgument identifiers (ScalarSetHeaderClight.clightValueType type))
+            (.pointer block Offset.zero) (constructorNaturalValue offset) value
+            (.pointer block (Offset.ofInt 8)) value value
+            memory bodyMemory callMemory storedMemory finalMemory) ∧
+        assigned.PreservesExistingBlocks finalMemory := by
+  obtain ⟨_, access⟩ := valueType_accessMode type
+  exact exists_setExecution program runtime certificate composites_eq rfl rfl
+    (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
+    (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
+    (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
+    (by
+      simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]
+      refine ⟨?_, ?_, ?_⟩ <;>
+        exact Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
+    (valueType_byValue type) access rfl
+    (scalarLocation_evalLValue_scalarOffset _ fit) valid canonical assignment
 
 /--
 For an exact helper program with the pinned composites, a valid object block
@@ -579,102 +657,17 @@ theorem exists_usizeSetExecution
             (.pointer block (Offset.ofInt 8)) value value
             memory bodyMemory callMemory storedMemory finalMemory) ∧
         assigned.PreservesExistingBlocks finalMemory := by
-  have access :
-      accessMode (InitializationHeaderClight.sizeType LP64ClightContext.context) =
-        .byValue .int64 :=
-    rfl
-  have storedEquation := (Memory.assign_full_iff_store access).1 assignment
-  obtain ⟨locals, temps, bodyMemory, entry⟩ :=
-    Laws.GeneratedMain.Clight1Execution.Entry.ternary_nonempty program runtime
-      (Clight1Header.usizeSetFunction identifiers)
-      identifiers.projection.objectParameter identifiers.projection.indexParameter
-      identifiers.valueParameter
-      (ProjectionHeaderClight.objectPointerType identifiers.projection)
-      ProjectionHeaderClight.uint32Type ProjectionHeaderClight.uint64Type
-      (.pointer block Offset.zero) (constructorNaturalValue index) value memory
-      rfl rfl
-      (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
-      (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
-      (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
-      (.pointer _ _) (.int _ _ _) (.long _ _)
-  have entryPreservation : memory.PreservesExistingBlocks bodyMemory :=
-    Memory.functionEntry_preservesExistingBlocks program runtime entry
-  let objectRead :=
-    Laws.GeneratedMain.Clight1Execution.Parameters.selected entry (.head _ _)
-      ((Laws.pointerMemory program runtime).pointerAssignmentReadback _ _ block
-        Offset.zero)
-  let indexRead :=
-    Laws.GeneratedMain.Clight1Execution.Parameters.selected entry
-      (.tail _ _ _ (.head _ _))
-      (Laws.GeneratedMain.Clight1Execution.Parameters.uint32Readback program runtime
-        (UInt32.ofNat index))
-  let valueRead :=
-    Laws.GeneratedMain.Clight1Execution.Parameters.selected entry
-      (.tail _ _ _ (.tail _ _ _ (.head _ _)))
-      (canonicalReadback program runtime (.long _ _) canonical)
-  have dataAbsent : locals identifiers.projection.objectPointerData = none := by
-    apply entry.localAbsent
-    show LP64ClightContext.sourceIdentifier "lean_ctor_obj_cptr" ∉
-      [LP64ClightContext.sourceIdentifier "o",
-        LP64ClightContext.sourceIdentifier "i",
-        LP64ClightContext.sourceIdentifier "v"]
-    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]
-    refine ⟨?_, ?_, ?_⟩ <;>
-      exact Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide)
-  obtain ⟨_, _, callMemory, ⟨dataExecution⟩, dataPreservation⟩ :=
-    Laws.GeneratedMain.Clight1Execution.Represented.Projection.objectPointerData
-      program runtime certificate composites_eq block Offset.zero bodyMemory
-  have dataOffset_eq :
-      Offset.add Offset.zero Runtime.Layout.constructorObjectsOffset =
-        Offset.ofInt 8 :=
-    Offset.zero_add _
-  have callee := dataExecution.callee objectParameter_ne_temporary
-    identifiers.projection.callTemporary locals temps
-  rw [dataOffset_eq] at callee
-  obtain ⟨stored, callStore, storedPreservation⟩ :=
-    (entryPreservation.trans dataPreservation).storeExisting valid storedEquation
-  have storedInvariant :=
-    localAllocationInvariant_of_store
-      ((Memory.functionEntry_localAllocationInvariant program runtime entry).ofPreservesExistingBlocks
-        dataPreservation)
-      callStore
-  obtain ⟨finalMemory, freed⟩ :=
-    storedInvariant.freeLocalsExists
-      (Memory.functionEntry_localBlocksInjective program runtime entry)
-  have fresh := Memory.functionEntry_blocksOfLocalsFresh program runtime entry
-  have preservation : assigned.PreservesExistingBlocks finalMemory := by
-    apply storedPreservation.freeList _ freed
-    intro range member assignedValid
-    apply fresh range member
-    unfold Memory.State.validBlock at assignedValid ⊢
-    rw [Memory.State.nextBlock_store storedEquation] at assignedValid
-    exact assignedValid
-  refine ⟨bodyMemory, callMemory, stored, finalMemory, ⟨?_⟩, preservation⟩
-  exact
-    { locals := locals
-      temps := temps
-      entry := entry
-      objectParameter := objectRead
-      argumentCast := rfl
-      classify := rfl
-      resolution :=
-        certificate.resolveInternal runtime rfl certificate.objectPointerDataMember
-          dataAbsent
-      objectPointerData := callee
-      block := block
-      offset := Layout.constructorObjectFieldOffset index
-      bitfield := .full
-      location :=
-        usizeLocation_evalLValue_fieldOffset fit
-          (by simp [ClightSemantics.TempEnvironment.set])
-          (Laws.LocalRead.afterEntryPreservation entry indexRead dataPreservation)
-      value :=
-        (Laws.LocalRead.afterEntryPreservation entry valueRead dataPreservation).evaluation
-      cast :=
-        Scalar.cast_canonical (memory := callMemory)
-          (Memory.scalarContext program.composites) canonical
-      assign := (Memory.assign_full_iff_store access).2 callStore
-      freeLocals := freed }
+  exact exists_setExecution (valueType := ProjectionHeaderClight.uint64Type)
+    program runtime certificate composites_eq rfl rfl
+    (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
+    (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
+    (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
+    (by
+      simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]
+      refine ⟨?_, ?_, ?_⟩ <;>
+        exact Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
+    (.long _ _) (chunk := .int64) rfl rfl
+    (usizeLocation_evalLValue_fieldOffset fit) valid canonical assignment
 
 end ConstructorSetter
 
@@ -796,7 +789,8 @@ type `void (lean_object *, unsigned, T)` of its Clight1 body on
 `ConstructorSetter.identifiers`.
 -/
 theorem scalarSetFunctionType_lp64 (type : ScalarFieldType) :
-    CertiLean.EmitC.ScalarSet.functionType LP64ClightContext.context type =
+    CertiLean.EmitC.RuntimeHeaderClight.voidFunctionType
+        (CertiLean.EmitC.ScalarSet.clightParameters LP64ClightContext.context type) =
       ConstructorSetterClight.setterFunctionType ConstructorSetter.identifiers
         (ScalarSetHeaderClight.clightValueType type) := by
   cases type <;> rfl
@@ -807,10 +801,113 @@ On the LP64 frontend context the checked function type of
 of its Clight1 body on `ConstructorSetter.identifiers`.
 -/
 theorem usizeSetFunctionType_lp64 :
-    CertiLean.EmitC.USizeSet.functionType LP64ClightContext.context =
+    CertiLean.EmitC.RuntimeHeaderClight.voidFunctionType
+        (CertiLean.EmitC.USizeSet.clightParameters LP64ClightContext.context) =
       ConstructorSetterClight.setterFunctionType ConstructorSetter.identifiers
         ProjectionHeaderClight.uint64Type := by
   rfl
+
+/--
+The call `f(o, s, v)` of a setter `function` of C type
+`void (lean_object *, unsigned, T)` at the identifier `identifier`, after the
+empty statement that precedes it, runs from the caller's statement to the
+caller's next statement with the caller's locals and temporaries, in an exact
+helper program whose definitions contain `function` at `identifier`, when the
+caller has no local at `identifier`, the arguments evaluate to the values of
+`o`, `s` and `v`, and the call of `function` on these values runs from the
+calling state to the caller's next statement with a final memory that
+satisfies `holds`; the final memory satisfies `holds`.
+-/
+theorem setCall_steps
+    (program : CheckedProgram)
+    (runtime : Runtime.Interface)
+    (certificate : Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
+    {function : Clight.Function}
+    {valueType : Clight.CType}
+    (functionType_eq :
+      ClightSemantics.functionType function =
+        ConstructorSetterClight.setterFunctionType ConstructorSetter.identifiers
+          valueType)
+    {identifier : Clight.Ident}
+    (member :
+      (identifier, .function (.internal function)) ∈ program.input.definitions)
+    {caller : Clight.Function}
+    {callerLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {callerTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
+    (localAbsent : callerLocals identifier = none)
+    {memory : Memory.State}
+    {objectValue secondValue value : Value}
+    {arguments : List Clight.Expr}
+    (argumentEvaluation :
+      ClightSemantics.EvalExprList (clightModel program runtime) callerLocals
+        callerTemps memory arguments
+        [ConstructorSetter.identifiers.projection.objectPointerType,
+          ProjectionHeaderClight.uint32Type, valueType]
+        [objectValue, secondValue, value])
+    {holds : Memory.State → Prop}
+    (steps :
+      ∃ traces finalMemory,
+        (∀ (caller : Clight.Function)
+            (callerLocals :
+              ClightSemantics.LocalEnvironment (clightModel program runtime))
+            (callerTemps :
+              ClightSemantics.TempEnvironment (clightModel program runtime))
+            (continuation :
+              ClightSemantics.Continuation (clightModel program runtime)),
+          ClightSemantics.Steps (clightModel program runtime)
+            (Laws.Clight1FunctionEntry program runtime)
+            (.calling (.internal function) [objectValue, secondValue, value]
+              (.call none caller callerLocals callerTemps continuation) memory)
+            traces
+            (.executing caller .skip continuation callerLocals callerTemps
+              finalMemory)) ∧
+          holds finalMemory) :
+    ∃ traces finalMemory,
+      (∀ continuation : ClightSemantics.Continuation (clightModel program runtime),
+        ClightSemantics.Steps (clightModel program runtime)
+          (Laws.Clight1FunctionEntry program runtime)
+          (.executing caller
+            (.sequence .skip
+              (.call none
+                (.variable identifier
+                  (ConstructorSetterClight.setterFunctionType
+                    ConstructorSetter.identifiers valueType))
+                arguments))
+            continuation callerLocals callerTemps memory)
+          traces
+          (.executing caller .skip continuation callerLocals callerTemps
+            finalMemory)) ∧
+        holds finalMemory := by
+  obtain ⟨traces, finalMemory, steps, holds⟩ := steps
+  let resolution :=
+    certificate.resolveInternal runtime (memory := memory) functionType_eq member
+      localAbsent
+  exact
+    ⟨_, finalMemory,
+      fun continuation =>
+        ClightSemantics.Steps.sequence_skip_resolved_void_call
+          (function := caller)
+          (functionExpression :=
+            .variable identifier
+              (ConstructorSetterClight.setterFunctionType
+                ConstructorSetter.identifiers valueType))
+          (arguments := arguments)
+          (argumentTypes :=
+            [ConstructorSetter.identifiers.projection.objectPointerType,
+              ProjectionHeaderClight.uint32Type, valueType])
+          (resultType := .void)
+          (convention := Clight.defaultCallingConvention)
+          (calledFunction := .internal function)
+          (continuation := continuation)
+          (locals := callerLocals)
+          (temps := callerTemps)
+          (memory := memory)
+          (memory' := finalMemory)
+          (calleeTraces := traces)
+          ⟨resolution.value, rfl, resolution.evaluation callerTemps, argumentEvaluation,
+           resolution.findFunction, functionType_eq⟩
+          (steps caller callerLocals callerTemps continuation),
+      holds⟩
 
 /--
 The call `lean_ctor_set_<type>(o, offset, v)` at the identifier `identifier`,
@@ -850,8 +947,7 @@ theorem scalarSetCall_steps
     (argumentEvaluation :
       ClightSemantics.EvalExprList (clightModel program runtime) callerLocals
         callerTemps memory arguments
-        [ProjectionHeaderClight.objectPointerType
-            ConstructorSetter.identifiers.projection,
+        [ConstructorSetter.identifiers.projection.objectPointerType,
           ProjectionHeaderClight.uint32Type,
           ScalarSetHeaderClight.clightValueType type]
         [.pointer block Offset.zero, constructorNaturalValue offset, value])
@@ -879,44 +975,11 @@ theorem scalarSetCall_steps
           (.executing caller .skip continuation callerLocals callerTemps
             finalMemory)) ∧
         assigned.PreservesExistingBlocks finalMemory := by
-  obtain ⟨traces, finalMemory, steps, preservation⟩ :=
-    scalarSetter_steps program runtime certificate composites_eq valid fit
-      canonical assignment
-  let resolution :=
-    certificate.resolveInternal runtime (memory := memory)
-      (Clight1Execution.Setter.scalarSetFunction_type _ _) member localAbsent
-  exact
-    ⟨_, finalMemory,
-      fun continuation =>
-        ClightSemantics.Steps.sequence_skip_resolved_void_call
-          (function := caller)
-          (functionExpression :=
-            .variable identifier
-              (ConstructorSetterClight.setterFunctionType
-                ConstructorSetter.identifiers
-                (ScalarSetHeaderClight.clightValueType type)))
-          (arguments := arguments)
-          (argumentTypes :=
-            [ProjectionHeaderClight.objectPointerType
-                ConstructorSetter.identifiers.projection,
-              ProjectionHeaderClight.uint32Type,
-              ScalarSetHeaderClight.clightValueType type])
-          (resultType := .void)
-          (convention := Clight.defaultCallingConvention)
-          (calledFunction :=
-            .internal (Clight1Header.scalarSetFunction
-              ConstructorSetter.identifiers
-              (ScalarSetHeaderClight.clightValueType type)))
-          (continuation := continuation)
-          (locals := callerLocals)
-          (temps := callerTemps)
-          (memory := memory)
-          (memory' := finalMemory)
-          (calleeTraces := traces)
-          ⟨resolution.value, rfl, resolution.evaluation callerTemps, argumentEvaluation,
-           resolution.findFunction, rfl⟩
-          (steps caller callerLocals callerTemps continuation),
-      preservation⟩
+  exact setCall_steps program runtime certificate
+    (Clight1Execution.Setter.scalarSetFunction_type _ _) member localAbsent
+    argumentEvaluation
+    (scalarSetter_steps program runtime certificate composites_eq valid fit
+      canonical assignment)
 
 /--
 The call `lean_ctor_set_usize(o, i, v)` at the identifier `identifier`, after
@@ -954,8 +1017,7 @@ theorem usizeSetCall_steps
     (argumentEvaluation :
       ClightSemantics.EvalExprList (clightModel program runtime) callerLocals
         callerTemps memory arguments
-        [ProjectionHeaderClight.objectPointerType
-            ConstructorSetter.identifiers.projection,
+        [ConstructorSetter.identifiers.projection.objectPointerType,
           ProjectionHeaderClight.uint32Type,
           ProjectionHeaderClight.uint64Type]
         [.pointer block Offset.zero, constructorNaturalValue index, value])
@@ -984,41 +1046,10 @@ theorem usizeSetCall_steps
           (.executing caller .skip continuation callerLocals callerTemps
             finalMemory)) ∧
         assigned.PreservesExistingBlocks finalMemory := by
-  obtain ⟨traces, finalMemory, steps, preservation⟩ :=
-    usizeSetter_steps program runtime certificate composites_eq valid fit
-      canonical assignment
-  let resolution :=
-    certificate.resolveInternal runtime (memory := memory)
-      (Clight1Execution.Setter.usizeSetFunction_type _) member localAbsent
-  exact
-    ⟨_, finalMemory,
-      fun continuation =>
-        ClightSemantics.Steps.sequence_skip_resolved_void_call
-          (function := caller)
-          (functionExpression :=
-            .variable identifier
-              (ConstructorSetterClight.setterFunctionType
-                ConstructorSetter.identifiers
-                ProjectionHeaderClight.uint64Type))
-          (arguments := arguments)
-          (argumentTypes :=
-            [ProjectionHeaderClight.objectPointerType
-                ConstructorSetter.identifiers.projection,
-              ProjectionHeaderClight.uint32Type,
-              ProjectionHeaderClight.uint64Type])
-          (resultType := .void)
-          (convention := Clight.defaultCallingConvention)
-          (calledFunction :=
-            .internal (Clight1Header.usizeSetFunction ConstructorSetter.identifiers))
-          (continuation := continuation)
-          (locals := callerLocals)
-          (temps := callerTemps)
-          (memory := memory)
-          (memory' := finalMemory)
-          (calleeTraces := traces)
-          ⟨resolution.value, rfl, resolution.evaluation callerTemps, argumentEvaluation,
-           resolution.findFunction, rfl⟩
-          (steps caller callerLocals callerTemps continuation),
-      preservation⟩
+  exact setCall_steps program runtime certificate
+    (Clight1Execution.Setter.usizeSetFunction_type _) member localAbsent
+    argumentEvaluation
+    (usizeSetter_steps program runtime certificate composites_eq valid fit
+      canonical assignment)
 
 end CertiLean.CompCert.V318.Concrete.Runtime

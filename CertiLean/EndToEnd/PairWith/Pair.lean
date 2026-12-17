@@ -257,11 +257,11 @@ theorem pair_steps (memory : Memory.State) {first second : Value}
     ConstructorAllocationMemory.exists_transition entryMemory 0 2 0 0
   have allocationPreservation := transition.preservesExistingBlocks
   have allocTarget :=
-    ConstructorAllocationExecution.resolvedTarget_of_function_entry (temps := temps)
+    ConstructorAllocationExecution.resolvedTarget (temps := temps)
       (memory := entryMemory) programCertificate allocationHeader
       (checked_input ▸ Laws.globalEnvironment checked (dispatcher checked) entryMemory)
-      (Laws.functionClassification checked (dispatcher checked)) allocation
-      (by rw [allocIdentifier]; exact allocCtorIdentifier_not_mem)
+      (Laws.functionClassification checked (dispatcher checked)) (allocation.elim (·.localAbsent
+        (by rw [allocIdentifier]; exact allocCtorIdentifier_not_mem)))
   have allocEvaluateFunction :
       ClightSemantics.EvalExpr (clightModel checked (dispatcher checked)) locals temps
         entryMemory
@@ -364,10 +364,10 @@ theorem pair_steps (memory : Memory.State) {first second : Value}
     boundMemory.store_exists_of_validAccess .int64 block (Int.ofNat (8 + 8 * 0)) first
       (by rw [← blockAgrees.validAccess]; exact transition.objectFieldWritable 0 (by decide))
   have firstAssignment :
-      Memory.assign checked.composites (ProjectionHeaderClight.objectPointerType dispatcherIds)
+      Memory.assign checked.composites dispatcherIds.objectPointerType
         boundMemory block (Layout.constructorObjectFieldOffset 0) .full first firstMemory := by
     unfold Memory.assign
-    simp only [Memory.assignLocation, ProjectionHeaderClight.objectPointerType, accessMode]
+    simp only [Memory.assignLocation, ObjectHeaderIdentifiers.objectPointerType, accessMode]
     rw [Memory.State.storePointer_eq boundMemory .int64 block _ first,
       constructorObjectFieldOffset_intOfNat 0 (by decide)]
     exact firstStore
@@ -377,10 +377,10 @@ theorem pair_steps (memory : Memory.State) {first second : Value}
         rw [Memory.State.validAccess_store firstStore, ← blockAgrees.validAccess]
         exact transition.objectFieldWritable 1 (by decide))
   have secondAssignment :
-      Memory.assign checked.composites (ProjectionHeaderClight.objectPointerType dispatcherIds)
+      Memory.assign checked.composites dispatcherIds.objectPointerType
         firstMemory block (Layout.constructorObjectFieldOffset 1) .full second secondMemory := by
     unfold Memory.assign
-    simp only [Memory.assignLocation, ProjectionHeaderClight.objectPointerType, accessMode]
+    simp only [Memory.assignLocation, ObjectHeaderIdentifiers.objectPointerType, accessMode]
     rw [Memory.State.storePointer_eq firstMemory .int64 block _ second,
       constructorObjectFieldOffset_intOfNat 1 (by decide)]
     exact secondStore
@@ -391,10 +391,11 @@ theorem pair_steps (memory : Memory.State) {first second : Value}
           (temps.set pairTemporary (.pointer block Offset.zero)) setterMemory clightContext
           setterHeader :=
     fun setterMemory =>
-      resolvedClight1SetterTarget_of_function_entry programCertificate setterHeader
+      resolvedClight1SetterTarget programCertificate setterHeader
         (checked_input ▸ Laws.globalEnvironment checked (dispatcher checked) setterMemory)
-        (Laws.functionClassification checked (dispatcher checked)) allocation
-        (by rw [setIdentifier]; exact ctorSetIdentifier_not_mem)
+        (Laws.functionClassification checked (dispatcher checked))
+        (allocation.elim (·.localAbsent
+          (by rw [setIdentifier]; exact ctorSetIdentifier_not_mem)))
   have setterEvaluateFunction :
       ∀ setterMemory : Memory.State,
         ClightSemantics.EvalExpr (clightModel checked (dispatcher checked)) locals

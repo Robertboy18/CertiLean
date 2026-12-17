@@ -608,54 +608,6 @@ theorem ExplicitCastPlan.Evaluation.toReturnExec
   apply hevaluation.toExec
   exact .return hevaluation.output_read
 
-/-- If the cast plan evaluates to `valueState` with output `value`, the `usizeSet` of `value` into the object read at
-`objectId` there yields `setState`, and `next` executes from `setState` to `result`, then the plan wrapped around
-`.uset objectId index plan.outputId next` executes from `state` to `result`. -/
-theorem ExplicitCastPlan.Evaluation.toUSizeSetExec
-    {primitives : Primitives}
-    {result : ExecResult (model primitives.withConcreteBoxing)}
-    (hevaluation :
-      ExplicitCastPlan.Evaluation primitives.byteOrder
-        plan state valueState value)
-    (hobject :
-      valueState.read objectId = some object)
-    (hset :
-      (model primitives.withConcreteBoxing).usizeSet
-        object index value valueState setState)
-    (hnext :
-      Exec (model primitives.withConcreteBoxing) joins
-        setState next result) :
-    Exec (model primitives.withConcreteBoxing) joins state
-      (plan.wrap <|
-        .uset objectId index plan.outputId next)
-      result := by
-  apply hevaluation.toExec
-  exact .usizeSet hobject hevaluation.output_read hset hnext
-
-/-- If the cast plan evaluates to `valueState` with output `value`, the `scalarSet` of `value` into the object read at
-`objectId` there yields `setState`, and `next` executes from `setState` to `result`, then the plan wrapped around
-`.sset objectId index offset plan.outputId type next` executes from `state` to `result`. -/
-theorem ExplicitCastPlan.Evaluation.toScalarSetExec
-    {primitives : Primitives}
-    {result : ExecResult (model primitives.withConcreteBoxing)}
-    (hevaluation :
-      ExplicitCastPlan.Evaluation primitives.byteOrder
-        plan state valueState value)
-    (hobject :
-      valueState.read objectId = some object)
-    (hset :
-      (model primitives.withConcreteBoxing).scalarSet
-        object index offset value type valueState setState)
-    (hnext :
-      Exec (model primitives.withConcreteBoxing) joins
-        setState next result) :
-    Exec (model primitives.withConcreteBoxing) joins state
-      (plan.wrap <|
-        .sset objectId index offset plan.outputId type next)
-      result := by
-  apply hevaluation.toExec
-  exact .scalarSet hobject hevaluation.output_read hset hnext
-
 /--
 The scalar typing information required to simulate one fixed cast plan.
 

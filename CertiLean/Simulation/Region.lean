@@ -1088,14 +1088,14 @@ theorem entryStringMemberInFunctionTable
     entry ∈ functionStringTable.entries := by
   apply region.joinFinalStringEntryMember entry
   apply
-    (ToClight.lowerStatements_preservesStringRegistry
+    (ToClight.lowerStatements_preservesRelation (relation := ToClight.StringRegistryExtension)
       clightContext region.joinLowering.surfaceStatements
       region.joinInitialState region.joinLowering.clightStatements
       region.joinLowering.finalState region.joinLowering.lowering).entries
         entry
   apply region.basicFinalStringEntryMember entry
   exact
-    (ToClight.lowerStatements_preservesStringRegistry
+    (ToClight.lowerStatements_preservesRelation (relation := ToClight.StringRegistryExtension)
       clightContext region.lowering.surfaceStatements entryLoweringState
       region.lowering.clightStatements region.lowering.finalState
       region.lowering.lowering).entries entry member
@@ -1561,7 +1561,7 @@ theorem joinPointDecomposition
       apply region.joinFinalStringEntryMember entry
       rw [← decomposition.finalState_eq]
       apply
-        (ToClight.lowerStatements_preservesStringRegistry
+        (ToClight.lowerStatements_preservesRelation (relation := ToClight.StringRegistryExtension)
           clightContext decomposition.tail.surfaceStatements
           decomposition.bodyFinalState
           decomposition.tail.clightStatements

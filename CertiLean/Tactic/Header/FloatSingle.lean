@@ -28,7 +28,7 @@ comparisons of a converted single with a `double` bound by the truncation of the
 * `scaled_shift`, `roundToInt_shift`: shifting the mantissa left by `k` and lowering the exponent
   by `k` keeps the value scaled by a format and the truncation, so those of the `double` of a
   single are those of the single;
-* `model_nan32`, `model_ofSingle_nan`: a single in the NaN mask of `Binary32.isNaN` unpacks to a
+* `model_nan32`, `model_ofSingle_nan`: a single in the NaN mask of `FloatFormat.isNaN` unpacks to a
   NaN, and so does its `double`;
 * `lessEqual_zero_ofSingle`: `0. <= w` on the `double` of every single `w` is `0 ≤ w` on the
   unpacked value of `w`;
@@ -182,7 +182,7 @@ theorem round_binary64 {s : Sign} {m : Nat} {e : Int} (h : 0 < m) (hc : Canonica
 
 /-- The `double` of a finite non-NaN `float` of unpacked value `m * 2 ^ e` has the unpacked value
 `(m <<< (52 - m.log2)) * 2 ^ (e - (52 - m.log2))`: `Binary64.ofSingle` is exact. -/
-theorem model_ofSingle {w : Word32.Word} (hn : Binary32.isNaN w = false) {s : Sign} {m : Nat}
+theorem model_ofSingle {w : Word32.Word} (hn : FloatFormat.isNaN w = false) {s : Sign} {m : Nat}
     {e : Int} {h : 0 < m} (hu : (Binary32.model w).unpack = .finite s m e h) :
     (Binary64.model (Binary64.ofSingle w)).unpack =
       .finite s (m <<< (52 - m.log2)) (e - (52 - m.log2 : Nat)) (Nat.shiftLeft_pos_iff.mpr h) := by
@@ -244,12 +244,13 @@ theorem minExponent_le_ofSingle {m : Nat} {e : Int} (hc : Canonical .binary32 m 
 
 /-- A positive finite non-NaN `float` `w`, converted to `double`, is below a positive `double`
 bound `c` of integral value `N` exactly when the truncation of `w` is below `N`. -/
-theorem less_ofSingle_iff {w : Word32.Word} (hn : Binary32.isNaN w = false) {m : Nat} {e : Int}
+theorem less_ofSingle_iff {w : Word32.Word} (hn : FloatFormat.isNaN w = false) {m : Nat} {e : Int}
     {h : 0 < m} (hu : (Binary32.model w).unpack = .finite .positive m e h) {c : Binary64.Word}
     {mc : Nat} {ec : Int} {hc : 0 < mc}
     (hb : (Binary64.model c).unpack = .finite .positive mc ec hc) {N : Nat}
     (hN : scaled .binary64 mc ec = N * 2 ^ (-Format.binary64.minExponent).toNat) :
-    Binary64.less (Binary64.ofSingle w) c = true ↔ UnpackedFloat.roundToInt .positive m e < N := by
+    FloatFormat.less (Binary64.ofSingle w) c = true ↔ UnpackedFloat.roundToInt .positive m e < N
+        := by
   rw [← roundToInt_shift .positive (minExponent_le_ofSingle (canonical_of_unpack hu))]
   show (Binary64.model (Binary64.ofSingle w)).unpack.lt (Binary64.model c).unpack = true ↔ _
   rw [hb]
@@ -258,26 +259,27 @@ theorem less_ofSingle_iff {w : Word32.Word} (hn : Binary32.isNaN w = false) {m :
 /-- The negative `double` bound `c` of integral value `-N` is below a negative finite non-NaN
 `float` `w` converted to `double` exactly when the truncation of the magnitude of `w` is below
 `N`. -/
-theorem neg_less_ofSingle_iff {w : Word32.Word} (hn : Binary32.isNaN w = false) {m : Nat}
+theorem neg_less_ofSingle_iff {w : Word32.Word} (hn : FloatFormat.isNaN w = false) {m : Nat}
     {e : Int} {h : 0 < m} (hu : (Binary32.model w).unpack = .finite .negative m e h)
     {c : Binary64.Word} {mc : Nat} {ec : Int} {hc : 0 < mc}
     (hb : (Binary64.model c).unpack = .finite .negative mc ec hc) {N : Nat}
     (hN : scaled .binary64 mc ec = N * 2 ^ (-Format.binary64.minExponent).toNat) :
-    Binary64.less c (Binary64.ofSingle w) = true ↔ UnpackedFloat.roundToInt .positive m e < N := by
+    FloatFormat.less c (Binary64.ofSingle w) = true ↔ UnpackedFloat.roundToInt .positive m e < N
+        := by
   rw [← roundToInt_shift .positive (minExponent_le_ofSingle (canonical_of_unpack hu))]
   show (Binary64.model c).unpack.lt (Binary64.model (Binary64.ofSingle w)).unpack = true ↔ _
   rw [hb]
   exact lt_neg_iff (canonical_of_unpack hb) hN (model_ofSingle hn hu)
 
 /-- The `double` of a non-NaN `float` zero is the zero of the same sign. -/
-theorem model_ofSingle_zero {w : Word32.Word} (hn : Binary32.isNaN w = false) {s : Sign}
+theorem model_ofSingle_zero {w : Word32.Word} (hn : FloatFormat.isNaN w = false) {s : Sign}
     (hu : (Binary32.model w).unpack = .zero s) :
     (Binary64.model (Binary64.ofSingle w)).unpack = .zero s := by
   simp only [Binary64.ofSingle, hn, Bool.false_eq_true, ite_false, hu]
   cases s <;> rfl
 
 /-- The `double` of a non-NaN `float` infinity is the infinity of the same sign. -/
-theorem model_ofSingle_infinity {w : Word32.Word} (hn : Binary32.isNaN w = false) {s : Sign}
+theorem model_ofSingle_infinity {w : Word32.Word} (hn : FloatFormat.isNaN w = false) {s : Sign}
     (hu : (Binary32.model w).unpack = .infinity s) :
     (Binary64.model (Binary64.ofSingle w)).unpack = .infinity s := by
   simp only [Binary64.ofSingle, hn, Bool.false_eq_true, ite_false, hu]
@@ -308,19 +310,20 @@ theorem model_nan64 (a b : Binary64.Word) :
   rfl
 
 /-- The `double` of a `float` in the NaN mask is a NaN. -/
-theorem model_ofSingle_nan {w : Word32.Word} (hn : Binary32.isNaN w = true) :
+theorem model_ofSingle_nan {w : Word32.Word} (hn : FloatFormat.isNaN w = true) :
     (Binary64.model (Binary64.ofSingle w)).unpack = .notANumber := by
   simp only [Binary64.ofSingle, hn, ite_true]
   exact model_nan64 _ _
 
 /-- A `float` in the NaN mask unpacks to a NaN. -/
-theorem model_nan32 {w : Word32.Word} (hn : Binary32.isNaN w = true) :
+theorem model_nan32 {w : Word32.Word} (hn : FloatFormat.isNaN w = true) :
     (Binary32.model w).unpack = .notANumber := by
   obtain ⟨hE, hF⟩ := of_decide_eq_true hn
   have hE' : unpackExponent (spec := .binary32) w.toBitVec = -1#_ := by
     have := congrArg (fun x : UInt32 => BitVec.extractLsb' 23 8 x.toBitVec) hE
     simp only [UInt32.toBitVec_and, BitVec.extractLsb'_and] at this
-    rw [show BitVec.extractLsb' 23 8 Binary32.exponentMask.toBitVec = BitVec.allOnes 8 by decide,
+    rw [show BitVec.extractLsb' 23 8 (FloatFormat.exponentMask : Word32.Word).toBitVec =
+        BitVec.allOnes 8 by decide,
       BitVec.and_allOnes] at this
     rw [BitVec.neg_one_eq_allOnes]
     exact this
@@ -333,7 +336,7 @@ theorem model_nan32 {w : Word32.Word} (hn : Binary32.isNaN w = true) :
     apply UInt32.toBitVec_inj.mp
     apply BitVec.eq_of_toNat_eq
     rw [UInt32.toBitVec_and, BitVec.toNat_and,
-      show Binary32.fractionMask.toBitVec.toNat = 2 ^ 23 - 1 by decide,
+      show (FloatFormat.fractionMask : Word32.Word).toBitVec.toNat = 2 ^ 23 - 1 by decide,
       Nat.and_two_pow_sub_one_eq_mod]
     exact h1
   have hU : UnpackedFloat.unpack .binary32 w.toBitVec = .notANumber := by
@@ -352,7 +355,7 @@ theorem map_ofSingle {α : Sort _} (g : UnpackedFloat → α)
       g (.finite s (m <<< k) (e - k) (Nat.shiftLeft_pos_iff.mpr h)) = g (.finite s m e h))
     (w : Word32.Word) :
     g (Binary64.model (Binary64.ofSingle w)).unpack = g (Binary32.model w).unpack := by
-  cases hn : Binary32.isNaN w
+  cases hn : FloatFormat.isNaN w
   · cases hu : (Binary32.model w).unpack with
     | finite s m e h =>
       rw [model_ofSingle hn hu]
@@ -368,7 +371,7 @@ theorem map_ofSingle {α : Sort _} (g : UnpackedFloat → α)
 
 /-- `0. <= w` on a `float` `w` converted to `double` is `0 ≤ w` on the unpacked value of `w`. -/
 theorem lessEqual_zero_ofSingle (w : Word32.Word) :
-    Binary64.lessEqual 0 (Binary64.ofSingle w) =
+    FloatFormat.lessEqual 0 (Binary64.ofSingle w) =
       (UnpackedFloat.zero .positive).le (Binary32.model w).unpack :=
   map_ofSingle (UnpackedFloat.zero .positive).le (fun s _ _ _ _ _ => by cases s <;> rfl) w
 
@@ -388,7 +391,7 @@ theorem floatToIntInRange_ofSingle (L U : Int) (w : Word32.Word) :
 
 /-- `a != a` on the `double` of every `float` `w` is `w != w`: both hold exactly on a NaN. -/
 theorem notEqual_ofSingle (w : Word32.Word) :
-    Binary64.notEqual (Binary64.ofSingle w) (Binary64.ofSingle w) = Binary32.notEqual w w :=
+    FloatFormat.notEqual (Binary64.ofSingle w) (Binary64.ofSingle w) = FloatFormat.notEqual w w :=
   map_ofSingle (fun u => !u.beq u) (fun _ _ _ _ _ _ => by
     rw [(beq_self_iff _).mpr (by simp), (beq_self_iff _).mpr (by simp)]) w
 
@@ -424,7 +427,7 @@ theorem compare_ofSingle (w : Word32.Word) {c : Binary64.Word} {sc : Sign} {mc :
       (Binary64.model c).unpack.compare (Binary64.model (Binary64.ofSingle w)).unpack =
         (UnpackedFloat.finite sc m' e' h').compare (Binary32.model w).unpack := by
   rw [hb]
-  cases hn : Binary32.isNaN w
+  cases hn : FloatFormat.isNaN w
   · cases hu : (Binary32.model w).unpack with
     | finite s m e h =>
       have hx := canonical_of_unpack hu
@@ -462,10 +465,12 @@ theorem less_ofSingle (w : Word32.Word) {c : Binary64.Word} {sc : Sign} {mc : Na
     {hc : 0 < mc} (hb : (Binary64.model c).unpack = .finite sc mc ec hc) {m' : Nat} {e' : Int}
     {h' : 0 < m'} (hcan : Canonical .binary32 m' e')
     (hv : scaled .binary64 mc ec = scaled .binary64 m' e') :
-    Binary64.less (Binary64.ofSingle w) c =
+    FloatFormat.less (Binary64.ofSingle w) c =
       (Binary32.model w).unpack.lt (.finite sc m' e' h') := by
-  show (_ == _) = (_ == _)
-  rw [(compare_ofSingle w hb hcan hv).1]
+  show ((Binary64.model (Binary64.ofSingle w)).unpack.compare (Binary64.model c).unpack ==
+    some Ordering.lt) = _
+  rw [(compare_ofSingle (h' := h') w hb hcan hv).1]
+  rfl
 
 /-- `c < w` on a finite `double` bound `c` and a `float` `w` converted to `double` is `c' < w` in
 `binary32`, for a canonical `binary32` float `c'` of the value of `c`. -/
@@ -473,9 +478,11 @@ theorem less_bound_ofSingle (w : Word32.Word) {c : Binary64.Word} {sc : Sign} {m
     {ec : Int} {hc : 0 < mc} (hb : (Binary64.model c).unpack = .finite sc mc ec hc) {m' : Nat}
     {e' : Int} {h' : 0 < m'} (hcan : Canonical .binary32 m' e')
     (hv : scaled .binary64 mc ec = scaled .binary64 m' e') :
-    Binary64.less c (Binary64.ofSingle w) =
+    FloatFormat.less c (Binary64.ofSingle w) =
       (UnpackedFloat.finite sc m' e' h').lt (Binary32.model w).unpack := by
-  show (_ == _) = (_ == _)
-  rw [(compare_ofSingle w hb hcan hv).2]
+  show ((Binary64.model c).unpack.compare (Binary64.model (Binary64.ofSingle w)).unpack ==
+    some Ordering.lt) = _
+  rw [(compare_ofSingle (h' := h') w hb hcan hv).2]
+  rfl
 
 end CertiLean.Tactic.Header.FloatSingle

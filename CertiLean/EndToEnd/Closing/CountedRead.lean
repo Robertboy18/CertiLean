@@ -147,6 +147,8 @@ theorem warmModuleCountedRefines_linked {input : Input} {members : List Input}
     (storedPointers : ∀ entry ∈ pointers, stored entry.1 = some (value entry.1))
     (storedCells : ∀ entry ∈ cells, stored entry.1 = some (value entry.1))
     (valueTyped : ∀ entry ∈ cells, GeneratedValueType (value entry.1) entry.2.1)
+    (guarded :
+      counted = true → CertiLean.Runtime.declsGuarded true (members.map Input.declaration) = true)
     {member : Input} (mem : member ∈ members)
     (value_eq : member.declaration.value = .code member.code)
     (lookup : moduleLinkedFunctions members links member.declaration.name = some member.function) :
@@ -226,6 +228,8 @@ theorem warmModuleCountedRefines_linked {input : Input} {members : List Input}
             storedFree _ _ (storedPointers entry entryMem) other otherMem named.symm,
           fun entry entryMem named =>
             storedFree _ _ (storedCells entry entryMem) other otherMem named.symm⟩)
+      (fun _ => (Source.Model.prims_keepsCounted.withWarmCells stored).withPartialApply globals)
+      (fun allowed => CertiLean.Runtime.setsGuarded_of_declsGuarded (guarded allowed))
   intro arguments state entryState result bodyState typed bound execution
   obtain ⟨callee, declaration_eq, baseContext_eq, calleeLookup, bodyReady, tables⟩ :=
     callees member mem
@@ -238,6 +242,10 @@ theorem warmModuleCountedRefines_linked {input : Input} {members : List Input}
   rw [← declaration_eq] at typed bound
   rw [← code_eq] at execution
   exact (module.callReturnAbove (DeclaredNonvoid.of_outside outside) baseContext_eq bodyReady
+    (fun allowed => by
+      rw [code_eq]
+      exact CertiLean.Runtime.setsGuarded_of_declsGuarded (guarded allowed) _
+        (List.mem_map_of_mem mem) _ value_eq)
     tables (show 1 + 0 < 2 ^ 31 by decide) (fun _ => rfl) typed bound execution).callRunAbove
     fun _ _ _ holds valid => ⟨holds, valid⟩
 
@@ -348,6 +356,8 @@ theorem tablesCountedRefines_linked {input : Input} {members : List Input}
     (nodup : (members.map fun member => member.declaration.name).Nodup)
     (unmapped : tablesUnmapped (moduleLinkedFunctions members links) pointers cells = true)
     (valueTyped : ∀ entry ∈ cells, GeneratedValueType (value entry.1) entry.2.1)
+    (guarded :
+      counted = true → CertiLean.Runtime.declsGuarded true (members.map Input.declaration) = true)
     {member : Input} (mem : member ∈ members)
     (value_eq : member.declaration.value = .code member.code)
     (lookup : moduleLinkedFunctions members links member.declaration.name = some member.function) :
@@ -359,6 +369,6 @@ theorem tablesCountedRefines_linked {input : Input} {members : List Input}
     (tablesWarm_mono members _ pointers cells value) callees notExtern nodup
     (fun _ _ found => of_tablesUnmapped unmapped found)
     (fun _ entryMem => tablesStored_of_static entryMem)
-    (fun _ entryMem => tablesStored_of_cell entryMem) valueTyped mem value_eq lookup
+    (fun _ entryMem => tablesStored_of_cell entryMem) valueTyped guarded mem value_eq lookup
 
 end CertiLean.EndToEnd.Closing

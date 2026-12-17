@@ -552,17 +552,6 @@ theorem afterSetupLetCall
       (targetTemps.set fresh.identifier temporaryValue)
       outcome.laterAllocation outcome.finalMemory sourceJoins
       (evaluatedState.write declaration.fvarId sourceResult) next root := by
-  obtain
-      ⟨surfacePrefix, childSurface, readyEmission, childEmission,
-        parentEmission⟩ :=
-    entry.emissionReady.ordinaryLet notTail
-  have prefixShape :
-      surfacePrefix = [surfaceStatement] :=
-    Except.ok.inj (readyEmission.symm.trans prefixEmission)
-  subst surfacePrefix
-  have notTailProp :
-      ¬Direct.isTailCall directContext (.let declaration next) := by
-    simp only [notTail, Bool.false_eq_true, not_false_eq_true]
   have prefixLowering :=
     SemanticBridge.lowerStatements_singleton statementLowering
   have loweringLocalsEqual :
@@ -573,30 +562,12 @@ theorem afterSetupLetCall
       fresh.finalState.variables = entryState.variables := by
     rw [← setupVariables]
     simp [ToClight.FreshTemporaryCertificate.finalState]
-  let preservesLocal :
-      ∀ {name binding},
-        ToClight.findLocal? name entryState.locals = some binding →
-          ToClight.findLocal? name fresh.finalState.locals = some binding :=
-    fun {name binding} lookup => by
-      simpa only [loweringLocalsEqual] using lookup
-  let preservesVariable :
-      ∀ {item},
-        item ∈ entryState.variables →
-          item ∈ fresh.finalState.variables :=
-    fun {item} member => by
-      simpa only [loweringVariablesEqual] using member
-  exact {
-    invariant :=
-      entry.invariant.afterSetupLetCall prefixEmission statementLowering
-        setupExtension setupPreservation outcome temporaryValue
-    checkedLowering :=
-      entry.checkedLowering.afterPrefix parentEmission childEmission
-        prefixLowering
-    declaredLocals :=
-      DeclaredLocals.rebaseLoweringState preservesLocal
-        preservesVariable
-        (DeclaredLocals.letNext entry.declaredLocals notTailProp)
-  }
+  exact
+    entry.afterLetPrefix notTail prefixEmission prefixLowering
+      (fun lookup => by simpa only [loweringLocalsEqual] using lookup)
+      (fun member => by simpa only [loweringVariablesEqual] using member)
+      (entry.invariant.afterSetupLetCall prefixEmission statementLowering
+        setupExtension setupPreservation outcome temporaryValue)
 
 end AllocationEntryRelation
 
@@ -670,30 +641,11 @@ theorem afterSetupLetCall
       outcome.laterAllocation outcome.finalMemory sourceJoins
       (evaluatedState.write declaration.fvarId sourceResult) next
       clightTail root := by
-  obtain
-      ⟨surfacePrefix, childSurface, readyEmission, childEmission,
-        parentEmission⟩ :=
-    located.entry.emissionReady.ordinaryLet notTail
-  have prefixShape :
-      surfacePrefix = [surfaceStatement] :=
-    Except.ok.inj (readyEmission.symm.trans prefixEmission)
-  subst surfacePrefix
-  rcases located.codeRegion with ⟨⟨regionContinuation, region⟩⟩
-  have childJoinEmission :
-      Direct.emitJoinPoints directContext next =
-        .ok region.joinLowering.surfaceStatements := by
-    simpa only [Direct.emitJoinPoints] using region.joinLowering.emission
-  rcases
-      region.afterPrefix parentEmission childEmission childJoinEmission
-        (SemanticBridge.lowerStatements_singleton statementLowering)
-        labelsEmpty with
-    ⟨childRegion⟩
-  exact {
-    entry :=
-      located.entry.afterSetupLetCall notTail prefixEmission statementLowering
-        setupVariables setupExtension setupPreservation outcome temporaryValue
-    codeRegion := ⟨⟨regionContinuation, childRegion⟩⟩
-  }
+  exact
+    located.afterLetPrefix notTail prefixEmission
+      (SemanticBridge.lowerStatements_singleton statementLowering) labelsEmpty
+      (located.entry.afterSetupLetCall notTail prefixEmission statementLowering
+        setupVariables setupExtension setupPreservation outcome temporaryValue)
 
 /--
 Advance a located entry of `let x := v; next` to a located entry of `next`

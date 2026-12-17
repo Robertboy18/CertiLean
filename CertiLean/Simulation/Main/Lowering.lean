@@ -5,24 +5,28 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Program.Main.Certificate
+import CertiLean.Simulation.Block.IfLowering
+import CertiLean.Simulation.Block.VoidCall
 
 /-!
 # Lowering of the generated-main body
 
 Proof-relevant inversions of the checked Clight lowering of Lean's generated `main`,
 which turn the existential witnesses of lowering theorems into reusable semantic data.
-The module starts with general shapes: `BlockSkipIfLowering`, `BlockBlockIfLowering`,
-`BlockLowering` and the three-statement chain `GeneratedMain.StatementChain.three`.
+The module starts with general shapes: `BlockSkipIfLowering` and `BlockBlockIfLowering`
+(the `IfLowering` of a block with a `skip` or a block else branch), `BlockLowering` and the
+three-statement chain `GeneratedMain.StatementChain.three`.
 `InitializationPrefixLoweringData` holds the exact lowering of the four-statement
 initialization prefix and the retained three-statement suffix.
 
 The post-initialization path is then lowered piece by piece. This covers the
 `lean_io_result_is_ok(res)` condition with its fresh call temporary
-(`ResultIsOkLoweringData`, `ResultIsOkLoweringWitness`), void runtime calls on `res`
+(`ResultIsOkLoweringData`, its witnesses `ResultIsOkLowering`, `ResultIsOkLoweringWitness`), void runtime calls on `res`
 (`ObjectVoidCallLowering`), the three-statement success block, and the assignment `res =
 lean_run_main(&run_main, argc, argv)` (`RunMainAssignmentLowering`).
 `RunAfterInitializationLoweringData` collects the complete success branch and names
-its decrement, task and `lean_run_main` statements.
+its task and `lean_run_main` statements; `resultCallStatement` is the lowered void runtime call on `res`
+of every branch, and `returnVariableStatement` the lowered `return ret` of the success branches.
 -/
 
 namespace CertiLean.EmitC.GeneratedMainSimulation
@@ -50,74 +54,20 @@ theorem lowerBlockSkipIfThenElse_ne_skip
           (.block thenBody) .skip)).run
           initialState =
         .ok (statement, finalState)) :
-    statement ≠ .skip := by
-  rw [ToClight.lowerStatement, StateT.run_bind] at hlowering
-  cases hcondition :
-      (ToClight.lowerExpr context condition).run initialState with
-  | error error =>
-      rw [hcondition] at hlowering
-      cases hlowering
-  | ok conditionResult =>
-      rcases conditionResult with ⟨conditionResult, conditionState⟩
-      rw [hcondition] at hlowering
-      simp only [Bind.bind, Except.bind] at hlowering
-      unfold StateT.bind at hlowering
-      simp only [StateT.run, Bind.bind, Pure.pure,
-        Except.bind] at hlowering
-      unfold StateT.pure at hlowering
-      simp only [Pure.pure, Except.pure] at hlowering
-      cases hthen :
-          ToClight.lowerStatement context
-            (.block thenBody) conditionState with
-      | error error =>
-          simp only [hthen] at hlowering
-          cases hlowering
-      | ok thenResult =>
-          rcases thenResult with ⟨thenStatement, thenState⟩
-          simp only [hthen] at hlowering
-          cases helse :
-              ToClight.lowerStatement context
-                .skip thenState with
-          | error error =>
-              simp only [helse] at hlowering
-              cases hlowering
-          | ok elseResult =>
-              rcases elseResult with ⟨elseStatement, elseState⟩
-              simp only [helse] at hlowering
-              cases hlowering
-              intro hstatement
-              cases hstatement
+    statement ≠ .skip :=
+  (IfLowering.ofLowering hlowering nofun).statement_ne_skip
 
 /--
 Proof-relevant checked lowering for the block/skip conditional shape used by
 generated `main`.
 -/
-structure BlockSkipIfLowering
+abbrev BlockSkipIfLowering
     (context : ToClight.Context)
     (initialState finalState : ToClight.State)
     (condition : Surface.Expr)
     (thenBody : List Surface.Statement)
-    (statement : Clight.Statement) where
-  conditionResult : ToClight.LoweredExpr
-  conditionState : ToClight.State
-  thenStatement : Clight.Statement
-  thenState : ToClight.State
-  elseStatement : Clight.Statement
-  conditionLowering :
-    (ToClight.lowerExpr context condition).run initialState =
-      .ok (conditionResult, conditionState)
-  thenLowering :
-    (ToClight.lowerStatement context
-      (.block thenBody)).run conditionState =
-      .ok (thenStatement, thenState)
-  elseLowering :
-    (ToClight.lowerStatement context .skip).run thenState =
-      .ok (elseStatement, finalState)
-  statement_eq :
-    statement =
-      .sequence
-        (Clight.Statement.makeSeq conditionResult.setup)
-        (.ifThenElse conditionResult.value thenStatement elseStatement)
+    (statement : Clight.Statement) : Type :=
+  IfLowering context initialState finalState condition (.block thenBody) .skip statement
 
 /-- Invert a successful lowering of the compact Surface conditional `if (condition) { thenBody }` with a `skip` else
 branch into its `BlockSkipIfLowering` data. -/
@@ -133,43 +83,8 @@ def BlockSkipIfLowering.ofLowering
           (.block thenBody) .skip)).run initialState =
         .ok (statement, finalState)) :
     BlockSkipIfLowering context initialState finalState
-      condition thenBody statement := by
-  rw [ToClight.lowerStatement, StateT.run_bind] at hlowering
-  cases hcondition :
-      (ToClight.lowerExpr context condition).run initialState with
-  | error error =>
-      rw [hcondition] at hlowering
-      cases hlowering
-  | ok conditionResult =>
-      rcases conditionResult with ⟨conditionResult, conditionState⟩
-      rw [hcondition] at hlowering
-      simp only [Bind.bind, Except.bind] at hlowering
-      unfold StateT.bind at hlowering
-      simp only [StateT.run, Bind.bind, Pure.pure,
-        Except.bind] at hlowering
-      unfold StateT.pure at hlowering
-      simp only [Pure.pure, Except.pure] at hlowering
-      cases hthen :
-          ToClight.lowerStatement context
-            (.block thenBody) conditionState with
-      | error error =>
-          simp only [hthen] at hlowering
-          cases hlowering
-      | ok thenResult =>
-          rcases thenResult with ⟨thenStatement, thenState⟩
-          simp only [hthen] at hlowering
-          cases helse :
-              ToClight.lowerStatement context .skip thenState with
-          | error error =>
-              simp only [helse] at hlowering
-              cases hlowering
-          | ok elseResult =>
-              rcases elseResult with ⟨elseStatement, elseState⟩
-              simp only [helse] at hlowering
-              cases hlowering
-              exact ⟨conditionResult, conditionState,
-                thenStatement, thenState, elseStatement,
-                hcondition, hthen, helse, rfl⟩
+      condition thenBody statement :=
+  IfLowering.ofLowering hlowering nofun
 
 /-- The lowered else branch of a block/skip conditional is `skip`. -/
 theorem BlockSkipIfLowering.elseStatement_eq_skip
@@ -181,11 +96,8 @@ theorem BlockSkipIfLowering.elseStatement_eq_skip
     (lowering :
       BlockSkipIfLowering context initialState finalState
         condition thenBody statement) :
-    lowering.elseStatement = .skip := by
-  have helse := lowering.elseLowering
-  rw [ToClight.lowerStatement] at helse
-  simp only [StateT.run_pure] at helse
-  exact congrArg Prod.fst (Except.ok.inj helse) |>.symm
+    lowering.elseStatement = .skip :=
+  (lowerStatement_skip_eq lowering.elseLowering).1
 
 /-- The final lowering state of a block/skip conditional is the state after its then branch. -/
 theorem BlockSkipIfLowering.finalState_eq_thenState
@@ -197,44 +109,21 @@ theorem BlockSkipIfLowering.finalState_eq_thenState
     (lowering :
       BlockSkipIfLowering context initialState finalState
         condition thenBody statement) :
-    finalState = lowering.thenState := by
-  have helse := lowering.elseLowering
-  rw [ToClight.lowerStatement] at helse
-  simp only [StateT.run_pure] at helse
-  exact congrArg Prod.snd (Except.ok.inj helse) |>.symm
+    finalState = lowering.thenState :=
+  (lowerStatement_skip_eq lowering.elseLowering).2
 
 /--
 Proof-relevant checked lowering for a compact conditional with a block in
 both branches.
 -/
-structure BlockBlockIfLowering
+abbrev BlockBlockIfLowering
     (context : ToClight.Context)
     (initialState finalState : ToClight.State)
     (condition : Surface.Expr)
     (thenBody elseBody : List Surface.Statement)
-    (statement : Clight.Statement) where
-  conditionResult : ToClight.LoweredExpr
-  conditionState : ToClight.State
-  thenStatement : Clight.Statement
-  thenState : ToClight.State
-  elseStatement : Clight.Statement
-  conditionLowering :
-    (ToClight.lowerExpr context condition).run initialState =
-      .ok (conditionResult, conditionState)
-  thenLowering :
-    (ToClight.lowerStatement context
-      (.block thenBody)).run conditionState =
-      .ok (thenStatement, thenState)
-  elseLowering :
-    (ToClight.lowerStatement context
-      (.block elseBody)).run thenState =
-      .ok (elseStatement, finalState)
-  statement_eq :
-    statement =
-      .sequence
-        (Clight.Statement.makeSeq conditionResult.setup)
-        (.ifThenElse conditionResult.value
-          thenStatement elseStatement)
+    (statement : Clight.Statement) : Type :=
+  IfLowering context initialState finalState condition (.block thenBody) (.block elseBody)
+    statement
 
 /-- Invert a successful lowering of a compact Surface conditional with a block in both branches into its
 `BlockBlockIfLowering` data. -/
@@ -250,45 +139,8 @@ def BlockBlockIfLowering.ofLowering
           (.block thenBody) (.block elseBody))).run initialState =
         .ok (statement, finalState)) :
     BlockBlockIfLowering context initialState finalState
-      condition thenBody elseBody statement := by
-  rw [ToClight.lowerStatement, StateT.run_bind] at lowering
-  cases conditionLowering :
-      (ToClight.lowerExpr context condition).run initialState with
-  | error error =>
-      rw [conditionLowering] at lowering
-      cases lowering
-  | ok conditionResult =>
-      obtain ⟨conditionResult, conditionState⟩ := conditionResult
-      rw [conditionLowering] at lowering
-      simp only [Bind.bind, Except.bind] at lowering
-      unfold StateT.bind at lowering
-      simp only [StateT.run, Bind.bind, Pure.pure,
-        Except.bind] at lowering
-      unfold StateT.pure at lowering
-      simp only [Pure.pure, Except.pure] at lowering
-      cases thenLowering :
-          ToClight.lowerStatement context
-            (.block thenBody) conditionState with
-      | error error =>
-          simp only [thenLowering] at lowering
-          cases lowering
-      | ok thenResult =>
-          rcases thenResult with ⟨thenStatement, thenState⟩
-          simp only [thenLowering] at lowering
-          cases elseLowering :
-              ToClight.lowerStatement context
-                (.block elseBody) thenState with
-          | error error =>
-              simp only [elseLowering] at lowering
-              cases lowering
-          | ok elseResult =>
-              rcases elseResult with ⟨elseStatement, elseState⟩
-              simp only [elseLowering] at lowering
-              cases lowering
-              exact ⟨conditionResult, conditionState,
-                thenStatement, thenState, elseStatement,
-                conditionLowering, thenLowering,
-                elseLowering, rfl⟩
+      condition thenBody elseBody statement :=
+  IfLowering.ofLowering lowering nofun
 
 /-- Proof-relevant inversion of a successful Surface block lowering. -/
 structure BlockLowering
@@ -858,6 +710,72 @@ theorem ResultIsOkLoweringData.ofLowering
   exact ⟨resultIdentifier, functionIdentifier, resultTemporary,
     resultIdentifier_eq, hfunctionIdentifier, hresultTemporary, rfl⟩
 
+/--
+Proof-relevant witnesses of `ResultIsOkLoweringData context initialState finalState lowered`: the identifiers of
+`res` and `lean_io_result_is_ok`, the fresh boolean call temporary allocated from `initialState` to `finalState`,
+and the exact lowered call.
+-/
+structure ResultIsOkLowering
+    (context : ToClight.Context)
+    (initialState finalState : ToClight.State)
+    (lowered : ToClight.LoweredExpr) : Type where
+  resultIdentifier : Clight.Ident
+  functionIdentifier : Clight.Ident
+  resultTemporary : Clight.Ident
+  resultIdentifier_eq :
+    context.identifier "res" = some resultIdentifier
+  functionIdentifier_eq :
+    context.identifier "lean_io_result_is_ok" =
+      some functionIdentifier
+  freshLowering :
+    (ToClight.freshTemporary context ScalarClight.boolType).run
+        initialState =
+      .ok (resultTemporary, finalState)
+  lowered_eq :
+    lowered = {
+      setup := [
+        Clight.Statement.call (some resultTemporary)
+          (resultIsOkFunction context functionIdentifier)
+          [GeneratedMain.resultExpression context resultIdentifier]
+      ]
+      value := .tempVariable resultTemporary ScalarClight.boolType
+    }
+
+/-- Every `ResultIsOkLoweringData` has proof-relevant witnesses `ResultIsOkLowering`. -/
+theorem ResultIsOkLoweringData.nonempty
+    {context : ToClight.Context}
+    {initialState finalState : ToClight.State}
+    {lowered : ToClight.LoweredExpr}
+    (lowering :
+      ResultIsOkLoweringData context initialState finalState lowered) :
+    Nonempty (ResultIsOkLowering context initialState finalState lowered) := by
+  obtain ⟨resultIdentifier, functionIdentifier, resultTemporary,
+      resultIdentifier_eq, functionIdentifier_eq,
+      freshLowering, lowered_eq⟩ :=
+    lowering
+  exact ⟨⟨resultIdentifier, functionIdentifier, resultTemporary,
+    resultIdentifier_eq, functionIdentifier_eq,
+    freshLowering, lowered_eq⟩⟩
+
+/-- The entry bindings of `argc`, `argv` and `res` in `initialState` still hold in `finalState` after the
+`lean_io_result_is_ok(res)` lowering, for every signedness: its fresh temporary keeps the locals. -/
+theorem ResultIsOkLoweringData.entryBindings
+    {context : ToClight.Context}
+    {signedness : Clight.Signedness}
+    {initialState finalState : ToClight.State}
+    {lowered : ToClight.LoweredExpr}
+    (bindings :
+      GeneratedMain.EntryBindings context signedness initialState)
+    (lowering :
+      ResultIsOkLoweringData context initialState finalState lowered) :
+    GeneratedMain.EntryBindings context signedness finalState := by
+  obtain ⟨_, _, resultTemporary, _, _, freshLowering, _⟩ := lowering
+  have locals_eq : finalState.locals = initialState.locals :=
+    ToClight.freshTemporary_preserves_locals context
+      ScalarClight.boolType initialState finalState resultTemporary
+      freshLowering
+  simpa only [GeneratedMain.EntryBindings, locals_eq] using bindings
+
 /-- The condition of the post-initialization conditional has the exact `lean_io_result_is_ok(res)` lowering
 `ResultIsOkLoweringData`. -/
 theorem InitializationPrefixLoweringData.resultIsOkLowering
@@ -900,26 +818,16 @@ theorem InitializationPrefixLoweringData.entryBindings_conditionState
     {certificate : GeneratedMain.Certificate occurrence}
     (data : InitializationPrefixLoweringData certificate) :
     GeneratedMain.EntryBindings context context.target.charSignedness
-      data.runAfterInitialization.conditionState := by
-  obtain ⟨resultIdentifier, functionIdentifier, resultTemporary,
-      resultIdentifier_eq, functionIdentifier_eq,
-      freshLowering, lowered_eq⟩ :=
+      data.runAfterInitialization.conditionState :=
+  ResultIsOkLoweringData.entryBindings data.entryBindings_afterInitializeModule
     data.resultIsOkLowering
-  have locals_eq :
-      data.runAfterInitialization.conditionState.locals =
-        data.afterInitializeModule.locals :=
-    ToClight.freshTemporary_preserves_locals context
-      ScalarClight.boolType data.afterInitializeModule
-      data.runAfterInitialization.conditionState resultTemporary
-      freshLowering
-  simpa only [GeneratedMain.EntryBindings, locals_eq] using
-    data.entryBindings_afterInitializeModule
 
 /--
-Proof-relevant selection of the exact generated result-test call. This turns
-the lowering theorem's existential witnesses into reusable semantic data.
+Proof-relevant selection of the exact generated result-test call after module
+initialization: `ResultIsOkLowering` from the lowering state after the module
+initializer.
 -/
-structure ResultIsOkLoweringWitness
+abbrev ResultIsOkLoweringWitness
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -933,58 +841,13 @@ structure ResultIsOkLoweringWitness
         output resolved runtime context header main}
     {occurrence : EntryAdapter.MainOccurrence executable}
     {certificate : GeneratedMain.Certificate occurrence}
-    (data : InitializationPrefixLoweringData certificate) where
-  resultIdentifier : Clight.Ident
-  functionIdentifier : Clight.Ident
-  resultTemporary : Clight.Ident
-  resultIdentifier_eq :
-    context.identifier "res" = some resultIdentifier
-  functionIdentifier_eq :
-    context.identifier "lean_io_result_is_ok" =
-      some functionIdentifier
-  freshLowering :
-    (ToClight.freshTemporary context ScalarClight.boolType).run
-        data.afterInitializeModule =
-      .ok
-        (resultTemporary,
-          data.runAfterInitialization.conditionState)
-  lowered_eq :
-    data.runAfterInitialization.conditionResult = {
-      setup := [
-        Clight.Statement.call (some resultTemporary)
-          (resultIsOkFunction context functionIdentifier)
-          [GeneratedMain.resultExpression context resultIdentifier]
-      ]
-      value := .tempVariable resultTemporary ScalarClight.boolType
-    }
+    (data : InitializationPrefixLoweringData certificate) : Type :=
+  ResultIsOkLowering context data.afterInitializeModule
+    data.runAfterInitialization.conditionState
+    data.runAfterInitialization.conditionResult
 
-/-- A `ResultIsOkLoweringWitness` exists for the post-initialization condition of `data`. -/
-theorem
-    InitializationPrefixLoweringData.resultIsOk_nonempty
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    (data : InitializationPrefixLoweringData certificate) :
-    Nonempty (ResultIsOkLoweringWitness data) := by
-  obtain ⟨resultIdentifier, functionIdentifier, resultTemporary,
-      resultIdentifier_eq, functionIdentifier_eq,
-      freshLowering, lowered_eq⟩ :=
-    data.resultIsOkLowering
-  exact ⟨⟨resultIdentifier, functionIdentifier, resultTemporary,
-    resultIdentifier_eq, functionIdentifier_eq,
-    freshLowering, lowered_eq⟩⟩
-
-/-- The witness of the exact `lean_io_result_is_ok(res)` call lowering, chosen from `resultIsOk_nonempty`. -/
+/-- The witness of the exact `lean_io_result_is_ok(res)` call lowering, chosen from
+`ResultIsOkLoweringData.nonempty` at `resultIsOkLowering`. -/
 noncomputable def
     InitializationPrefixLoweringData.resultIsOk
     {moduleName : Name}
@@ -1002,7 +865,7 @@ noncomputable def
     {certificate : GeneratedMain.Certificate occurrence}
     (data : InitializationPrefixLoweringData certificate) :
     ResultIsOkLoweringWitness data :=
-  Classical.choice data.resultIsOk_nonempty
+  Classical.choice data.resultIsOkLowering.nonempty
 
 /-- The Clight function type `void (lean_object *)` of a void runtime function taking one object pointer. -/
 def voidObjectArgumentFunctionType
@@ -1016,6 +879,24 @@ def voidObjectArgumentFunction
     (context : ToClight.Context)
     (identifier : Clight.Ident) : Clight.Expr :=
   .variable identifier (voidObjectArgumentFunctionType context)
+
+/-- The lowered statement `f(res)` of a generated void runtime call on the result object: `skip`, then the call of
+`functionIdentifier` at `voidObjectArgumentFunctionType` on `res`. It is the decrement `lean_dec_ref(res)` of every
+branch of generated `main` and the `lean_io_result_show_error(res)` call of its error branch. -/
+def resultCallStatement
+    (context : ToClight.Context)
+    (functionIdentifier resultIdentifier : Clight.Ident) : Clight.Statement :=
+  .sequence .skip
+    (.call none
+      (voidObjectArgumentFunction context functionIdentifier)
+      [GeneratedMain.resultExpression context resultIdentifier])
+
+/-- The lowered statement `return ret` of the success branches of generated `main`: `skip`, then the return of the
+`int` variable `identifier`. -/
+def returnVariableStatement
+    (identifier : Clight.Ident) : Clight.Statement :=
+  .sequence .skip
+    (.return (some (.variable identifier EntryAdapter.signedIntType)))
 
 /--
 Lowering of a generated void runtime call with `res` as its sole
@@ -1037,6 +918,57 @@ def ObjectVoidCallLowering
           (voidObjectArgumentFunction context functionIdentifier)
           [GeneratedMain.resultExpression context resultIdentifier])
 
+/-- The checked type translation of the Surface function type `void (lean_object *)` is
+`voidObjectArgumentFunctionType`. -/
+theorem ofType_voidObjectArgumentFunction
+    (context : ToClight.Context) :
+    ToClight.ofType context
+        (.function .void [EntryPointClight.objectPointer]) =
+      .ok (voidObjectArgumentFunctionType context) := by
+  simp [ToClight.ofType, ToClight.ofTypes,
+    EntryPointClight.objectPointer,
+    Surface.CType.leanObjectPointer,
+    GeneratedMain.objectPointerType,
+    ToClight.pointerType,
+    voidObjectArgumentFunctionType,
+    Pure.pure, Except.pure,
+    Bind.bind, Except.bind]
+
+/-- Given the binding of `res` to `resultIdentifier` at the object-pointer type in `initialState`, a successful
+lowering of the void runtime call `name(res)` is a `VoidCallLowering` of `name` on `res`. -/
+theorem _root_.CertiLean.EmitC.VoidCallLowering.nonempty_of_resultCall
+    {context : ToClight.Context}
+    {name : String}
+    {initialState finalState : ToClight.State}
+    {statement : Clight.Statement}
+    {resultIdentifier : Clight.Ident}
+    (resultLookup :
+      ToClight.findLocal? "res" initialState.locals =
+        some {
+          sourceName := "res"
+          identifier := resultIdentifier
+          type := GeneratedMain.objectPointerType context
+          kind := .variable
+        })
+    (lowering :
+      (ToClight.lowerStatement context
+        (.expression <|
+          Direct.runtimeCall name .void
+            [EntryPointClight.resultValue])).run initialState =
+        .ok (statement, finalState)) :
+    Nonempty (VoidCallLowering context name (voidObjectArgumentFunction context)
+      [GeneratedMain.resultExpression context resultIdentifier] initialState finalState statement) := by
+  lowering_cases lowering [Direct.runtimeCall, Direct.runtimeFunction,
+      EntryPointClight.resultValue, EntryPointClight.localExpr,
+      ToClight.lowerStatement, ToClight.lowerEffect, ToClight.lowerExpr,
+      ToClight.lowerExprList, ToClight.getLocal,
+      ToClight.resolveIdentifier, resultLookup]
+    with functionIdentifier functionType
+  obtain rfl :=
+    Except.ok.inj (hfunctionType.symm.trans (ofType_voidObjectArgumentFunction context))
+  obtain ⟨rfl, rfl⟩ := lowering
+  exact ⟨⟨functionIdentifier, hfunctionIdentifier, rfl, rfl⟩⟩
+
 /-- Given the entry bindings in `initialState`, a successful lowering of the void runtime call `name(res)` has the exact
 shape `ObjectVoidCallLowering`. -/
 theorem ObjectVoidCallLowering.ofLowering
@@ -1055,33 +987,10 @@ theorem ObjectVoidCallLowering.ofLowering
         .ok (statement, finalState)) :
     ObjectVoidCallLowering context name
       initialState statement finalState := by
-  obtain ⟨argcIdentifier, argvIdentifier, resultIdentifier,
-      argcIdentifier_eq, argvIdentifier_eq, resultIdentifier_eq,
-      argcLookup, argvLookup, resultLookup⟩ :=
-    bindings
-  have functionTypeLowering :
-      ToClight.ofType context
-          (.function .void [EntryPointClight.objectPointer]) =
-        .ok (voidObjectArgumentFunctionType context) := by
-    simp [ToClight.ofType, ToClight.ofTypes,
-      EntryPointClight.objectPointer,
-      Surface.CType.leanObjectPointer,
-      GeneratedMain.objectPointerType,
-      ToClight.pointerType,
-      voidObjectArgumentFunctionType,
-      Pure.pure, Except.pure,
-      Bind.bind, Except.bind]
-  lowering_cases lowering [Direct.runtimeCall, Direct.runtimeFunction,
-      EntryPointClight.resultValue, EntryPointClight.localExpr,
-      ToClight.lowerStatement, ToClight.lowerEffect, ToClight.lowerExpr,
-      ToClight.lowerExprList, ToClight.getLocal,
-      ToClight.resolveIdentifier, resultLookup]
-    with functionIdentifier functionType
-  obtain rfl :=
-    Except.ok.inj (hfunctionType.symm.trans functionTypeLowering)
-  obtain ⟨rfl, rfl⟩ := lowering
-  exact ⟨resultIdentifier, functionIdentifier,
-    resultIdentifier_eq, hfunctionIdentifier, rfl, rfl⟩
+  obtain ⟨_, _, resultIdentifier, _, _, resultIdentifier_eq, _, _, resultLookup⟩ := bindings
+  obtain ⟨call⟩ := VoidCallLowering.nonempty_of_resultCall resultLookup lowering
+  exact ⟨resultIdentifier, call.functionIdentifier, resultIdentifier_eq, call.functionIdentifier_eq,
+    call.finalState_eq, call.statement_eq⟩
 
 /--
 Statement-by-statement lowering chain for the three-statement success
@@ -1670,31 +1579,6 @@ noncomputable def
     RunAfterInitializationLoweringData data :=
   Classical.choice data.runAfterInitializationLoweringData_nonempty
 
-/-- The lowered statement `lean_dec_ref(res)` of the success branch. -/
-def RunAfterInitializationLoweringData.decrementStatement
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    (exact : RunAfterInitializationLoweringData data) :
-    Clight.Statement :=
-  .sequence .skip
-    (.call none
-      (voidObjectArgumentFunction context
-        exact.decrementFunctionIdentifier)
-      [GeneratedMain.resultExpression context
-        exact.resultIdentifier])
-
 /-- The lowered statement `lean_init_task_manager()` of the success branch. -/
 def RunAfterInitializationLoweringData.taskStatement
     {moduleName : Name}
@@ -1755,8 +1639,8 @@ def RunAfterInitializationLoweringData.runMainStatement
       (.tempVariable exact.resultTemporary
         (GeneratedMain.objectPointerType context)))
 
-/-- The lowered then branch of the post-initialization conditional is `sourceSeq` of `decrementStatement`,
-`taskStatement` and `runMainStatement`. -/
+/-- The lowered then branch of the post-initialization conditional is `sourceSeq` of the `resultCallStatement` of
+`lean_dec_ref(res)`, `taskStatement` and `runMainStatement`. -/
 theorem RunAfterInitializationLoweringData.thenStatement_eq_named
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -1775,11 +1659,11 @@ theorem RunAfterInitializationLoweringData.thenStatement_eq_named
     (exact : RunAfterInitializationLoweringData data) :
     data.runAfterInitialization.thenStatement =
       Clight.Statement.sourceSeq [
-        exact.decrementStatement,
+        (resultCallStatement context exact.decrementFunctionIdentifier exact.resultIdentifier),
         exact.taskStatement,
         exact.runMainStatement
       ] := by
-  simpa [RunAfterInitializationLoweringData.decrementStatement,
+  simpa [resultCallStatement,
     RunAfterInitializationLoweringData.taskStatement,
     RunAfterInitializationLoweringData.runMainStatement] using
     exact.thenStatement_eq

@@ -484,300 +484,15 @@ theorem toGeneratedNatLiteralCastLaws
 
 end CompCertLp64GeneratedNatCastLaws
 
-/-- Clight evaluation of a natural constant. -/
-theorem evalEmittedNatLiteral
-    (model : ClightSemantics.Model)
-    (context : ToClight.Context)
-    (locals : ClightSemantics.LocalEnvironment model)
-    (temps : ClightSemantics.TempEnvironment model)
-    (memory : model.Memory)
-    (value : Nat) :
-    ClightSemantics.EvalExpr model locals temps memory
-      (emittedNatLiteralClightExpr context value)
-      (emittedNatLiteralValue model context value) := by
-  cases inferred :
-      Surface.integerLiteralType
-        context.target.integers value .none with
-  | none =>
-      simpa [emittedNatLiteralValue,
-        emittedNatLiteralClightExpr, inferred] using
-        (ClightSemantics.EvalExpr.constInt
-          (model := model) (locals := locals) (temps := temps)
-          (memory := memory) (bits := 0)
-          (type := ToClight.intType .signed))
-  | some type =>
-      cases type with
-      | int signedness =>
-          simpa [emittedNatLiteralValue,
-            emittedNatLiteralClightExpr, inferred] using
-            (ClightSemantics.EvalExpr.constInt
-              (model := model) (locals := locals) (temps := temps)
-              (memory := memory) (bits := UInt32.ofNat value)
-              (type := ToClight.intType signedness))
-      | long signedness =>
-          by_cases hlong :
-              context.target.integers.longBits = 64
-          · simpa [emittedNatLiteralValue,
-              emittedNatLiteralClightExpr, inferred, hlong] using
-              (ClightSemantics.EvalExpr.constLong
-                (model := model) (locals := locals) (temps := temps)
-                (memory := memory) (bits := UInt64.ofNat value)
-                (type :=
-                  .long signedness
-                    Clight.noAttr))
-          · simpa [emittedNatLiteralValue,
-              emittedNatLiteralClightExpr, inferred, hlong] using
-              (ClightSemantics.EvalExpr.constInt
-                (model := model) (locals := locals) (temps := temps)
-                (memory := memory) (bits := UInt32.ofNat value)
-                (type := ToClight.intType signedness))
-      | longLong signedness =>
-          simpa [emittedNatLiteralValue,
-            emittedNatLiteralClightExpr, inferred] using
-            (ClightSemantics.EvalExpr.constLong
-              (model := model) (locals := locals) (temps := temps)
-              (memory := memory) (bits := UInt64.ofNat value)
-              (type :=
-                .long signedness
-                  Clight.noAttr))
-      | void | bool | char | uint8 | uint16 | uint32 | uint64 | size |
-          float32 | float64 | leanObject | named | pointer | array |
-          function | unprototypedFunction =>
-          simpa [emittedNatLiteralValue,
-            emittedNatLiteralClightExpr, inferred] using
-            (ClightSemantics.EvalExpr.constInt
-              (model := model) (locals := locals) (temps := temps)
-              (memory := memory) (bits := 0)
-              (type := ToClight.intType .signed))
-
-/--
-Successful emission fixes both the Surface-C literal and its exact
-checked Clight lowering. No lowering result is supplied independently.
--/
-theorem lowerEmittedNatLiteral
-    (directContext : Direct.Context)
-    (clightContext : ToClight.Context)
-    (compatibility :
-      NatLiteralTargetCompatibility directContext clightContext)
-    (value : Nat)
-    (surfaceLiteral : Surface.Expr)
-    (state : ToClight.State)
-    (emission :
-      Direct.natLiteral directContext value =
-        .ok surfaceLiteral) :
-    (ToClight.lowerExpr clightContext surfaceLiteral).run state =
-      .ok
-        ({ setup := []
-           value :=
-             emittedNatLiteralClightExpr clightContext value },
-          state) := by
-  unfold Direct.natLiteral Direct.integerLiteral at emission
-  cases inferred :
-      Surface.integerLiteralType
-        directContext.target.integers value .none with
-  | none =>
-      simp [inferred] at emission
-  | some type =>
-      simp [inferred] at emission
-      change
-        Except.ok (.integer value .none type) =
-          Except.ok surfaceLiteral at emission
-      cases emission
-      have typeShape :
-          type = .int .signed ∨
-            type = .long .signed ∨
-              type = .longLong .signed := by
-        simp only [Surface.integerLiteralType] at inferred
-        split at inferred
-        · simp_all
-        · split at inferred
-          · simp_all
-          · split at inferred
-            · simp_all
-            · simp_all
-      rw [compatibility.target_eq] at inferred
-      rcases typeShape with rfl | rfl | rfl
-      · simp [ToClight.lowerExpr, ToClight.integerExpr,
-          ToClight.integerExprResult, inferred,
-          ToClight.ofType, emittedNatLiteralClightExpr,
-          Bind.bind, Pure.pure, StateT.bind, StateT.lift,
-          StateT.pure, StateT.run,
-          Except.bind, Except.pure]
-      · rcases compatibility.long_supported with hlong | hlong
-        · simp [ToClight.lowerExpr, ToClight.integerExpr,
-            ToClight.integerExprResult, inferred,
-            ToClight.ofType, emittedNatLiteralClightExpr, hlong,
-            Bind.bind, Pure.pure, StateT.bind, StateT.lift,
-            StateT.pure, StateT.run,
-            Except.bind, Except.pure]
-        · simp [ToClight.lowerExpr, ToClight.integerExpr,
-            ToClight.integerExprResult, inferred,
-            ToClight.ofType, emittedNatLiteralClightExpr, hlong,
-            Bind.bind, Pure.pure, StateT.bind, StateT.lift,
-            StateT.pure, StateT.run,
-            Except.bind, Except.pure]
-      · simp [ToClight.lowerExpr, ToClight.integerExpr,
-          ToClight.integerExprResult, inferred,
-          ToClight.ofType, emittedNatLiteralClightExpr,
-          compatibility.longLong_supported, Bind.bind, Pure.pure,
-          StateT.bind, StateT.lift, StateT.pure, StateT.run,
-          Except.bind, Except.pure]
-
-/--
-The checked integer expression recovered from a successful natural
-literal is the same Clight constant used by its semantic evaluation theorem.
--/
-theorem loweredEmittedNatLiteral_eq
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    (compatibility :
-      NatLiteralTargetCompatibility directContext clightContext)
-    {value : Nat}
-    {literalType : Surface.CType}
-    {indexExpression : Clight.Expr}
-    (state : ToClight.State)
-    (emission :
-      Direct.natLiteral directContext value =
-        .ok (.integer value .none literalType))
-    (lowering :
-      ToClight.integerExprResult clightContext value .none literalType =
-        .ok indexExpression) :
-    indexExpression =
-      emittedNatLiteralClightExpr clightContext value := by
-  have actualLowering :
-      (ToClight.lowerExpr clightContext
-        (.integer value .none literalType)).run state =
-        .ok
-          ({ setup := []
-             value := indexExpression },
-            state) := by
-    simp only [ToClight.lowerExpr, ToClight.integerExpr]
-    rw [lowering]
-    simp only [StateT.run_bind, StateT.run_lift, StateT.run_pure]
-    rfl
-  have emittedLowering :=
-    lowerEmittedNatLiteral directContext clightContext compatibility
-      value (.integer value .none literalType) state emission
-  have resultEquality :=
-    Except.ok.inj (actualLowering.symm.trans emittedLowering)
-  exact congrArg (fun result => result.1.value) resultEquality
-
-/--
-A successfully emitted and lowered boxed declaration supplies the integer
-domain premise required by CompCert pointer addition.
--/
-theorem boxedArgumentEntry_natLiteralSupported
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    (compatibility :
-      NatLiteralTargetCompatibility directContext clightContext)
-    {entry : Lean.Compiler.LCNF.Param .impure × Nat}
-    {surfaceStatement : Surface.Statement}
-    {initialState finalState : ToClight.State}
-    {clightStatement : Clight.Statement}
-    (lowering :
-      SemanticBridge.BoxedArgumentEntryLowering directContext clightContext
-        entry surfaceStatement initialState finalState clightStatement) :
-    EmittedNatLiteralSupported clightContext entry.2 := by
-  obtain
-    ⟨_parameter, _index, _literalType, _clightLeft, _clightRight,
-      _entryEq, _surfaceEq, emission, _statementLowering, _statementEq⟩ :=
-    lowering
-  obtain
-    ⟨_emittedParameter, emittedIndex, emittedLiteralType,
-      emittedEntryEq, literalEmission, _emittedSurfaceEq, _noSetup⟩ :=
-    SemanticBridge.emitBoxedArgumentEntry_noSetup clightContext emission
-  have supported :=
-    emittedNatLiteralSupported_of_emission compatibility emittedIndex
-      (.integer emittedIndex .none emittedLiteralType) literalEmission
-  have indexEq :
-      entry.2 = emittedIndex :=
-    congrArg Prod.snd emittedEntryEq
-  simpa [indexEq] using supported
-
-/--
-The exact offset reached by CompCert pointer addition for `_args[index]`.
-`offsetOfInt` and `addOffset` correspond to `Ptrofs.repr` and `Ptrofs.add`.
--/
-def boxedArgumentElementOffset
-    (model : ClightSemantics.Model)
-    (elementType : Clight.CType)
-    (arrayOffset : model.Offset)
-    (index : Nat) : model.Offset :=
-  model.addOffset arrayOffset
-    (model.offsetOfInt (model.sizeOf elementType * Int.ofNat index))
-
-/--
-The incoming boxed-argument array is initialized with one canonical Lean object
-pointer at each of its first `count` subscripts, `_args[0]` to
-`_args[count - 1]` (the generated unpack prefix reads `_args[i]` only for the
-parameter indices `i < declaration.params.size`).
-
-The value map exposes the pointed-to CompCert block and offset separately. This
-keeps the invariant strong enough to obtain the exact same-type cast used by a
-generated Clight assignment from `PointerMemoryLaws`.
--/
-def InitializedBoxedArgumentArray
-    (model : ClightSemantics.Model)
-    (clightContext : ToClight.Context)
-    (count : Nat)
-    (arrayBlock : model.Block)
-    (arrayOffset : model.Offset)
-    (values : Nat → model.Block × model.Offset)
-    (memory : model.Memory) : Prop :=
-  ∀ index, index < count →
-    model.dereference
-      (ToClight.pointerType clightContext.leanObjectType)
-      memory arrayBlock
-      (boxedArgumentElementOffset model
-        (ToClight.pointerType clightContext.leanObjectType)
-        arrayOffset index)
-      model.fullBitfield
-      (model.pointerValue (values index).1 (values index).2)
-
-/--
-A generated pointer store to a block distinct from the argument array preserves
-the complete initialized-array invariant.
--/
-theorem InitializedBoxedArgumentArray.preservedByPointerAssignment
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {count : Nat}
-    (pointerMemoryLaws :
-      ClightSemantics.PointerMemoryLaws model)
-    {arrayBlock destinationBlock : model.Block}
-    {arrayOffset destinationOffset : model.Offset}
-    {values : Nat → model.Block × model.Offset}
-    {memory memory' : model.Memory}
-    {assignedValue : model.Value}
-    (initialized :
-      InitializedBoxedArgumentArray model clightContext count
-        arrayBlock arrayOffset values memory)
-    (blocksDistinct :
-      destinationBlock ≠ arrayBlock)
-    (assignment :
-      model.assign
-        (ToClight.pointerType clightContext.leanObjectType)
-        memory destinationBlock destinationOffset model.fullBitfield
-        assignedValue memory') :
-    InitializedBoxedArgumentArray model clightContext count
-      arrayBlock arrayOffset values memory' := by
-  intro index bounded
-  simpa [ToClight.pointerType] using
-    pointerMemoryLaws.pointerAssignmentPreservesOtherPointer
-      blocksDistinct assignment (initialized index bounded)
-
-universe u
-
 end CertiLean.EmitC.RuntimeRefinement
 
 /-!
 ### Lowering of literal values
 
 This module isolates the deterministic compiler boundary for LCNF literals.
-It first generalizes the existing natural-literal certificate to every integer
-suffix used by the emitter, then derives the exact checked Clight
-expression for all five scalar literal constructors.
+It gives the certificate of every integer suffix used by the emitter (the
+natural literal is the case without a suffix), then derives the exact checked
+Clight expression for all five scalar literal constructors.
 
 The operational assignment proof is deliberately separate: this file only
 states what the emitter and checked lowerer produce.
@@ -1054,6 +769,206 @@ theorem lowerEmittedIntegerLiteral
           compatibility.longLong_supported, Bind.bind, Pure.pure,
           StateT.bind, StateT.lift, StateT.pure, StateT.run,
           Except.bind, Except.pure]
+
+end CertiLean.EmitC.LiteralLowering
+
+namespace CertiLean.EmitC.RuntimeRefinement
+
+open CertiLean.CompCert.V318
+
+open CertiLean.EmitC
+
+/-- Clight evaluation of a natural constant: `evalEmittedIntegerLiteral` without a suffix. -/
+theorem evalEmittedNatLiteral
+    (model : ClightSemantics.Model)
+    (context : ToClight.Context)
+    (locals : ClightSemantics.LocalEnvironment model)
+    (temps : ClightSemantics.TempEnvironment model)
+    (memory : model.Memory)
+    (value : Nat) :
+    ClightSemantics.EvalExpr model locals temps memory
+      (emittedNatLiteralClightExpr context value)
+      (emittedNatLiteralValue model context value) :=
+  LiteralLowering.evalEmittedIntegerLiteral model context locals temps memory value .none
+
+/--
+Successful emission fixes both the Surface-C literal and its exact
+checked Clight lowering. No lowering result is supplied independently.
+-/
+theorem lowerEmittedNatLiteral
+    (directContext : Direct.Context)
+    (clightContext : ToClight.Context)
+    (compatibility :
+      NatLiteralTargetCompatibility directContext clightContext)
+    (value : Nat)
+    (surfaceLiteral : Surface.Expr)
+    (state : ToClight.State)
+    (emission :
+      Direct.natLiteral directContext value =
+        .ok surfaceLiteral) :
+    (ToClight.lowerExpr clightContext surfaceLiteral).run state =
+      .ok
+        ({ setup := []
+           value :=
+             emittedNatLiteralClightExpr clightContext value },
+          state) :=
+  LiteralLowering.lowerEmittedIntegerLiteral directContext clightContext compatibility value .none
+    surfaceLiteral state emission
+
+/--
+The checked integer expression recovered from a successful natural
+literal is the same Clight constant used by its semantic evaluation theorem.
+-/
+theorem loweredEmittedNatLiteral_eq
+    {directContext : Direct.Context}
+    {clightContext : ToClight.Context}
+    (compatibility :
+      NatLiteralTargetCompatibility directContext clightContext)
+    {value : Nat}
+    {literalType : Surface.CType}
+    {indexExpression : Clight.Expr}
+    (state : ToClight.State)
+    (emission :
+      Direct.natLiteral directContext value =
+        .ok (.integer value .none literalType))
+    (lowering :
+      ToClight.integerExprResult clightContext value .none literalType =
+        .ok indexExpression) :
+    indexExpression =
+      emittedNatLiteralClightExpr clightContext value := by
+  have actualLowering :
+      (ToClight.lowerExpr clightContext
+        (.integer value .none literalType)).run state =
+        .ok
+          ({ setup := []
+             value := indexExpression },
+            state) := by
+    simp only [ToClight.lowerExpr, ToClight.integerExpr]
+    rw [lowering]
+    simp only [StateT.run_bind, StateT.run_lift, StateT.run_pure]
+    rfl
+  have emittedLowering :=
+    lowerEmittedNatLiteral directContext clightContext compatibility
+      value (.integer value .none literalType) state emission
+  have resultEquality :=
+    Except.ok.inj (actualLowering.symm.trans emittedLowering)
+  exact congrArg (fun result => result.1.value) resultEquality
+
+/--
+A successfully emitted and lowered boxed declaration supplies the integer
+domain premise required by CompCert pointer addition.
+-/
+theorem boxedArgumentEntry_natLiteralSupported
+    {directContext : Direct.Context}
+    {clightContext : ToClight.Context}
+    (compatibility :
+      NatLiteralTargetCompatibility directContext clightContext)
+    {entry : Lean.Compiler.LCNF.Param .impure × Nat}
+    {surfaceStatement : Surface.Statement}
+    {initialState finalState : ToClight.State}
+    {clightStatement : Clight.Statement}
+    (lowering :
+      SemanticBridge.BoxedArgumentEntryLowering directContext clightContext
+        entry surfaceStatement initialState finalState clightStatement) :
+    EmittedNatLiteralSupported clightContext entry.2 := by
+  obtain
+    ⟨_parameter, _index, _literalType, _clightLeft, _clightRight,
+      _entryEq, _surfaceEq, emission, _statementLowering, _statementEq⟩ :=
+    lowering
+  obtain
+    ⟨_emittedParameter, emittedIndex, emittedLiteralType,
+      emittedEntryEq, literalEmission, _emittedSurfaceEq, _noSetup⟩ :=
+    SemanticBridge.emitBoxedArgumentEntry_noSetup clightContext emission
+  have supported :=
+    emittedNatLiteralSupported_of_emission compatibility emittedIndex
+      (.integer emittedIndex .none emittedLiteralType) literalEmission
+  have indexEq :
+      entry.2 = emittedIndex :=
+    congrArg Prod.snd emittedEntryEq
+  simpa [indexEq] using supported
+
+/--
+The exact offset reached by CompCert pointer addition for `_args[index]`.
+`offsetOfInt` and `addOffset` correspond to `Ptrofs.repr` and `Ptrofs.add`.
+-/
+def boxedArgumentElementOffset
+    (model : ClightSemantics.Model)
+    (elementType : Clight.CType)
+    (arrayOffset : model.Offset)
+    (index : Nat) : model.Offset :=
+  model.addOffset arrayOffset
+    (model.offsetOfInt (model.sizeOf elementType * Int.ofNat index))
+
+/--
+The incoming boxed-argument array is initialized with one canonical Lean object
+pointer at each of its first `count` subscripts, `_args[0]` to
+`_args[count - 1]` (the generated unpack prefix reads `_args[i]` only for the
+parameter indices `i < declaration.params.size`).
+
+The value map exposes the pointed-to CompCert block and offset separately. This
+keeps the invariant strong enough to obtain the exact same-type cast used by a
+generated Clight assignment from `PointerMemoryLaws`.
+-/
+def InitializedBoxedArgumentArray
+    (model : ClightSemantics.Model)
+    (clightContext : ToClight.Context)
+    (count : Nat)
+    (arrayBlock : model.Block)
+    (arrayOffset : model.Offset)
+    (values : Nat → model.Block × model.Offset)
+    (memory : model.Memory) : Prop :=
+  ∀ index, index < count →
+    model.dereference
+      (ToClight.pointerType clightContext.leanObjectType)
+      memory arrayBlock
+      (boxedArgumentElementOffset model
+        (ToClight.pointerType clightContext.leanObjectType)
+        arrayOffset index)
+      model.fullBitfield
+      (model.pointerValue (values index).1 (values index).2)
+
+/--
+A generated pointer store to a block distinct from the argument array preserves
+the complete initialized-array invariant.
+-/
+theorem InitializedBoxedArgumentArray.preservedByPointerAssignment
+    {model : ClightSemantics.Model}
+    {clightContext : ToClight.Context}
+    {count : Nat}
+    (pointerMemoryLaws :
+      ClightSemantics.PointerMemoryLaws model)
+    {arrayBlock destinationBlock : model.Block}
+    {arrayOffset destinationOffset : model.Offset}
+    {values : Nat → model.Block × model.Offset}
+    {memory memory' : model.Memory}
+    {assignedValue : model.Value}
+    (initialized :
+      InitializedBoxedArgumentArray model clightContext count
+        arrayBlock arrayOffset values memory)
+    (blocksDistinct :
+      destinationBlock ≠ arrayBlock)
+    (assignment :
+      model.assign
+        (ToClight.pointerType clightContext.leanObjectType)
+        memory destinationBlock destinationOffset model.fullBitfield
+        assignedValue memory') :
+    InitializedBoxedArgumentArray model clightContext count
+      arrayBlock arrayOffset values memory' := by
+  intro index bounded
+  simpa [ToClight.pointerType] using
+    pointerMemoryLaws.pointerAssignmentPreservesOtherPointer
+      blocksDistinct assignment (initialized index bounded)
+
+universe u
+
+end CertiLean.EmitC.RuntimeRefinement
+
+namespace CertiLean.EmitC.LiteralLowering
+
+open Lean.Compiler.LCNF
+open CertiLean.CompCert.V318
+open CertiLean.EmitC
+open RuntimeRefinement
 
 /-- The scalar literal constructors handled without a runtime call. -/
 inductive IsScalarLiteral : LitValue → Prop where

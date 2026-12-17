@@ -53,7 +53,7 @@ open CertiLean.EmitC.StringSizeClight (Identifiers sizeFunction toStringFunction
 open CertiLean.EmitC.ArraySizeClight
 open CertiLean.Source.Claim (arrayRep valueRep arrayDataOffset)
 open CertiLean.Tactic.Header.ArraySize
-open CertiLean.Tactic.Certify.ArrayCall (ArrayBlock ArrayTie CountedTie RouteTie size_callRunAt
+open CertiLean.Tactic.Certify.ArrayCall (ArrayBlock ArrayTie GatedCountedTie RouteTie size_callRunAt
   push_callRunAt empty_callRunAt arrayEntries callee calleeParameters SizeReady callee_callRunAt
   callee_calls)
 open CertiLeanTest.Header.Int64SintSmall (boxIds)
@@ -330,7 +330,7 @@ theorem roomPush_callRunAt (base : Runtime.Interface) (ghost : MpzGhost)
     ⟨.tagged 0, 0, roomObject, .tagged 7, 0, 1, [], rfl, by rw [single_heap]; rfl, rfl, rfl,
       by decide, trivial, rfl, rfl⟩
   refine ⟨step, ?_⟩
-  rw [← CountedTie.of_false]
+  rw [RouteTie.eq_gated, ← GatedCountedTie.of_false]
   exact push_callRunAt (Contract.includesOf_arrayPush base ghost) step trivial
 
 /-- **The call step of `Array.mkEmpty` from the heap of `single roomObject`.** The source step of
@@ -350,7 +350,7 @@ theorem roomEmpty_callRunAt (base : Runtime.Interface) (ghost : MpzGhost)
       (single roomObject) ((single roomObject).allocate roomObject).1 (.heap 1) :=
     ⟨.tagged 0, 1, rfl, by unfold CertiLean.Source.Model.CapacityFits; omega, rfl⟩
   refine ⟨step, ?_⟩
-  rw [← CountedTie.of_false]
+  rw [RouteTie.eq_gated, ← GatedCountedTie.of_false]
   exact empty_callRunAt (Contract.includesOf_arrayEmpty base ghost) (Or.inl rfl) step trivial
 
 /-- **The table at `Array.mkEmpty`.** At the runtime extended by the contracts of
@@ -363,9 +363,9 @@ theorem roomTable_callRunAt (base : Runtime.Interface) (ghost : MpzGhost)
       (externalUnion base (ContractLayer.Call arrayEntries ghost base)) projectionIds
       (callee .mkEmpty) (calleeParameters .mkEmpty) (fun _ => True) [.tagged 1]
       (single roomObject) ((single roomObject).allocate roomObject).1 (.heap 1) := by
-  rw [← CountedTie.of_false]
+  rw [RouteTie.eq_gated, ← GatedCountedTie.of_false]
   exact callee_callRunAt (ContractLayer.includesOf_union arrayEntries base ghost) .mkEmpty
-    (by decide) (by decide) (roomEmpty_callRunAt base ghost projectionIds []).1 trivial
+    (by decide) (fun _ => trivial) (by decide) (roomEmpty_callRunAt base ghost projectionIds []).1 trivial
 
 /-- **The calls of the table at `Array.mkEmpty`.** The call of `Array.mkEmpty` on the erased type
 argument and the tagged 1 at the source model with the `Array` calls keeps the local reads and
@@ -380,9 +380,9 @@ theorem roomCalls (base : Runtime.Interface) (ghost : MpzGhost)
         (callee .mkEmpty) (calleeParameters .mkEmpty) (fun _ => True)
         [CertiLean.Runtime.Value.tagged 0, .tagged 1].tail (single roomObject)
         ((single roomObject).allocate roomObject).1 (.heap 1) := by
-  rw [← CountedTie.of_false]
+  rw [RouteTie.eq_gated, ← GatedCountedTie.of_false]
   exact callee_calls (ContractLayer.includesOf_union arrayEntries base ghost) .mkEmpty
-    (by decide) (by decide) ((CertiLean.Source.Model.call_withArrayCalls_prims .mkEmpty).mpr
+    (by decide) (fun _ => trivial) (by decide) ((CertiLean.Source.Model.call_withArrayCalls_prims .mkEmpty).mpr
       (roomEmpty_callRunAt base ghost projectionIds []).1) trivial
 
 /-- `testProgram` meets the premises of `size_callRunAt` at `ids` and `boxIds` (`SizeReady`). -/

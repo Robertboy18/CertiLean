@@ -10,11 +10,14 @@ import CertiLean.Simulation.Main.Body
 # Function entry of generated `main`
 
 How generated `main` is entered and how its three initialization calls are constructed.
-`GeneratedMainAllocationResources` is the CompCert allocation traversal for the
-parameters `argc` and `argv` and the automatics `res` and `ret`. It is constructed from
-the concrete memory laws and its names are duplicate-free. Identifiers outside that
-list, including every generated module-initialization name, are absent from the local
-environment, and it exposes the block and lookup of each local. From it come the call
+`FunctionAllocation` is the CompCert allocation traversal of the parameters and
+automatic variables of any lowered function: it is constructed from the concrete memory
+laws, identifiers outside the list are absent from its local environment, and every
+member of a duplicate-free list has a block (`FunctionAllocation.block`) and a lookup at
+its type (`FunctionAllocation.lookup`). `GeneratedMainAllocationResources` is it at
+generated `main`, whose parameters are `argc` and `argv` and automatics `res` and `ret`:
+its names are duplicate-free, every generated module-initialization name is absent from
+its local environment, and it names the block and lookup of each local. From it come the call
 target of `lean_setup_args`, in the program and after the process-entry wrapper is
 prepended, and that of `lean_io_mark_end_initialization` after the wrapper is prepended.
 
@@ -36,12 +39,101 @@ open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
 /--
-The exact CompCert allocation traversal for every generated-main parameter
-and automatic variable. The selected parameter blocks and duplicate-free
-identifier list are consequences of that traversal and the checked source
-identifier table.
+The exact CompCert allocation traversal of the parameters followed by the automatic variables of a
+lowered function `function`, from the empty local environment at `initialMemory`, together with
+injective source identifiers of `context`. It is stated once for every function; the generated
+`main` and the module initializer are its two instances (`GeneratedMainAllocationResources`,
+`InitializationAllocationResources`).
 -/
-structure GeneratedMainAllocationResources
+structure FunctionAllocation
+    (context : ToClight.Context)
+    (function : Clight.Function)
+    (model : ClightSemantics.Model)
+    (allocator : ClightSemantics.LocalAllocator model)
+    (initialMemory : model.Memory) where
+  locals : ClightSemantics.LocalEnvironment model
+  allocatedMemory : model.Memory
+  sourceIdentifiersInjective :
+    context.SourceIdentifiersInjective
+  allocation :
+    ClightSemantics.AllocateVariables model allocator
+      (ClightSemantics.emptyLocalEnvironment model) initialMemory
+      (function.parameters ++ function.variables)
+      locals allocatedMemory
+
+namespace FunctionAllocation
+
+variable {context : ToClight.Context} {function : Clight.Function}
+  {model : ClightSemantics.Model} {allocator : ClightSemantics.LocalAllocator model}
+  {initialMemory : model.Memory}
+
+/-- The concrete CompCert memory laws allocate every parameter and automatic variable of `function`
+from any incoming memory. -/
+theorem nonempty
+    (model : ClightSemantics.Model)
+    (allocator : ClightSemantics.LocalAllocator model)
+    (initialMemory : model.Memory)
+    (sourceIdentifiersInjective :
+      context.SourceIdentifiersInjective)
+    (memoryLaws :
+      ClightSemantics.FunctionEntry1MemoryLaws model allocator) :
+    Nonempty (FunctionAllocation context function model allocator initialMemory) := by
+  obtain ⟨locals, allocatedMemory, allocation⟩ :=
+    ClightSemantics.AllocateVariables.nonempty memoryLaws.allocatorTotal
+      (ClightSemantics.emptyLocalEnvironment model) initialMemory
+      (function.parameters ++ function.variables)
+  exact ⟨{ locals, allocatedMemory, sourceIdentifiersInjective, allocation }⟩
+
+/-- An allocation of `function` at `initialMemory`, chosen from its existence under injective source
+identifiers and the `function_entry1` memory laws. -/
+noncomputable def ofMemoryLaws
+    (model : ClightSemantics.Model)
+    (allocator : ClightSemantics.LocalAllocator model)
+    (initialMemory : model.Memory)
+    (sourceIdentifiersInjective :
+      context.SourceIdentifiersInjective)
+    (memoryLaws :
+      ClightSemantics.FunctionEntry1MemoryLaws model allocator) :
+    FunctionAllocation context function model allocator initialMemory :=
+  Classical.choice (nonempty model allocator initialMemory sourceIdentifiersInjective memoryLaws)
+
+/-- Any identifier outside the parameter-and-variable list of `function` is absent from the
+allocated locals. -/
+theorem localAbsent
+    (resources : FunctionAllocation context function model allocator initialMemory)
+    {identifier : Clight.Ident}
+    (absent : identifier ∉ (function.parameters ++ function.variables).map Prod.fst) :
+    resources.locals identifier = none :=
+  resources.allocation.preservesLookup rfl absent
+
+/-- The block that the allocated locals bind to a member `(identifier, type)` of a duplicate-free
+parameter-and-variable list of `function`. -/
+noncomputable def block
+    (resources : FunctionAllocation context function model allocator initialMemory)
+    (namesNodup : ((function.parameters ++ function.variables).map Prod.fst).Nodup)
+    {identifier : Clight.Ident} {type : Clight.CType}
+    (member : (identifier, type) ∈ function.parameters ++ function.variables) :
+    model.Block :=
+  Classical.choose (resources.allocation.lookupOfMember namesNodup member)
+
+/-- The allocated locals bind every member `(identifier, type)` of a duplicate-free
+parameter-and-variable list of `function` to its `block` at exactly `type`. -/
+theorem lookup
+    (resources : FunctionAllocation context function model allocator initialMemory)
+    (namesNodup : ((function.parameters ++ function.variables).map Prod.fst).Nodup)
+    {identifier : Clight.Ident} {type : Clight.CType}
+    (member : (identifier, type) ∈ function.parameters ++ function.variables) :
+    resources.locals identifier = some (resources.block namesNodup member, type) :=
+  Classical.choose_spec (resources.allocation.lookupOfMember namesNodup member)
+
+end FunctionAllocation
+
+/--
+The exact CompCert allocation traversal (`FunctionAllocation`) of every parameter and automatic
+variable of the lowered generated `main`. The selected parameter blocks and duplicate-free
+identifier list are consequences of that traversal and the checked source identifier table.
+-/
+abbrev GeneratedMainAllocationResources
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -55,20 +147,11 @@ structure GeneratedMainAllocationResources
         output resolved runtime context header main}
     {occurrence : EntryAdapter.MainOccurrence executable}
     {certificate : GeneratedMain.Certificate occurrence}
-    (data : InitializationPrefixLoweringData certificate)
+    (_data : InitializationPrefixLoweringData certificate)
     (model : ClightSemantics.Model)
     (allocator : ClightSemantics.LocalAllocator model)
-    (initialMemory : model.Memory) where
-  locals : ClightSemantics.LocalEnvironment model
-  allocatedMemory : model.Memory
-  sourceIdentifiersInjective :
-    context.SourceIdentifiersInjective
-  allocation :
-    ClightSemantics.AllocateVariables model allocator
-      (ClightSemantics.emptyLocalEnvironment model) initialMemory
-      (occurrence.loweredFunction.function.parameters ++
-        occurrence.loweredFunction.function.variables)
-      locals allocatedMemory
+    (initialMemory : model.Memory) :=
+  FunctionAllocation context occurrence.loweredFunction.function model allocator initialMemory
 
 /-- The names of the parameters followed by the automatic variables of the lowered generated `main` are pairwise
 distinct. -/
@@ -98,40 +181,6 @@ theorem GeneratedMainAllocationResources.namesNodup
       Prod.fst).Nodup :=
   data.variableLowering.allocationNamesNodup
     resources.sourceIdentifiersInjective
-
-/--
-Any identifier outside generated `main`'s exact parameter-and-variable list
-is absent from its allocated local environment.
--/
-theorem GeneratedMainAllocationResources.localAbsent
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {model : ClightSemantics.Model}
-    {allocator : ClightSemantics.LocalAllocator model}
-    {initialMemory : model.Memory}
-    (resources :
-      GeneratedMainAllocationResources data model allocator
-        initialMemory)
-    {identifier : Clight.Ident}
-    (absent :
-      identifier ∉
-        (occurrence.loweredFunction.function.parameters ++
-          occurrence.loweredFunction.function.variables).map
-            Prod.fst) :
-    resources.locals identifier = none :=
-  resources.allocation.preservesLookup rfl absent
 
 /--
 An allocated source identifier distinct from `argc`, `argv`, `res`, and
@@ -502,106 +551,6 @@ def GeneratedMainAllocationResources.markEndInitializationTargetInAdapter
       rfl
       (classification.classifyFunctionType _ _ _)
 
-/--
-The concrete CompCert memory laws construct the complete four-entry
-generated-main allocation from any incoming memory.
--/
-theorem GeneratedMainAllocationResources.nonempty
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    (data : InitializationPrefixLoweringData certificate)
-    (model : ClightSemantics.Model)
-    (allocator : ClightSemantics.LocalAllocator model)
-    (initialMemory : model.Memory)
-    (sourceIdentifiersInjective :
-      context.SourceIdentifiersInjective)
-    (memoryLaws :
-      ClightSemantics.FunctionEntry1MemoryLaws model allocator) :
-    Nonempty
-      (GeneratedMainAllocationResources data model allocator
-        initialMemory) := by
-  obtain ⟨locals, allocatedMemory, allocation⟩ :=
-    ClightSemantics.AllocateVariables.nonempty
-      memoryLaws.allocatorTotal
-      (ClightSemantics.emptyLocalEnvironment model)
-      initialMemory
-      (occurrence.loweredFunction.function.parameters ++
-        occurrence.loweredFunction.function.variables)
-  exact ⟨{
-    locals := locals
-    allocatedMemory := allocatedMemory
-    sourceIdentifiersInjective := sourceIdentifiersInjective
-    allocation := allocation
-  }⟩
-
-/-- A chosen allocation resource for generated `main` at `initialMemory`, which exists given source-identifier
-injectivity and the `function_entry1` memory laws. -/
-noncomputable def GeneratedMainAllocationResources.ofMemoryLaws
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    (data : InitializationPrefixLoweringData certificate)
-    (model : ClightSemantics.Model)
-    (allocator : ClightSemantics.LocalAllocator model)
-    (initialMemory : model.Memory)
-    (sourceIdentifiersInjective :
-      context.SourceIdentifiersInjective)
-    (memoryLaws :
-      ClightSemantics.FunctionEntry1MemoryLaws model allocator) :
-    GeneratedMainAllocationResources data model allocator initialMemory :=
-  Classical.choice <|
-    GeneratedMainAllocationResources.nonempty data model allocator
-      initialMemory sourceIdentifiersInjective memoryLaws
-
-/-- The local environment binds `argc` to some block at type `signed int`. -/
-theorem GeneratedMainAllocationResources.argcBlock_nonempty
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {model : ClightSemantics.Model}
-    {allocator : ClightSemantics.LocalAllocator model}
-    {initialMemory : model.Memory}
-    (resources :
-      GeneratedMainAllocationResources data model allocator
-        initialMemory) :
-    ∃ block,
-      resources.locals data.argcIdentifier =
-        some (block, EntryAdapter.signedIntType) :=
-  resources.allocation.lookupOfMember resources.namesNodup <| by
-    simp [data.functionParameters_eq]
-
 /-- The block that the local environment binds to `argc`. -/
 noncomputable def GeneratedMainAllocationResources.argcBlock
     {moduleName : Name}
@@ -625,7 +574,11 @@ noncomputable def GeneratedMainAllocationResources.argcBlock
       GeneratedMainAllocationResources data model allocator
         initialMemory) :
     model.Block :=
-  Classical.choose resources.argcBlock_nonempty
+  resources.block
+    (identifier := data.argcIdentifier)
+    (type := EntryAdapter.signedIntType)
+    resources.namesNodup <| by
+      simp [data.functionParameters_eq]
 
 /-- The local environment binds `argc` to `argcBlock` at type `signed int`. -/
 theorem GeneratedMainAllocationResources.argcLookup
@@ -651,38 +604,7 @@ theorem GeneratedMainAllocationResources.argcLookup
         initialMemory) :
     resources.locals data.argcIdentifier =
       some (resources.argcBlock, EntryAdapter.signedIntType) :=
-  Classical.choose_spec resources.argcBlock_nonempty
-
-/-- The local environment binds `argv` to some block at the argument-vector type `char **`. -/
-theorem GeneratedMainAllocationResources.argvBlock_nonempty
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {model : ClightSemantics.Model}
-    {allocator : ClightSemantics.LocalAllocator model}
-    {initialMemory : model.Memory}
-    (resources :
-      GeneratedMainAllocationResources data model allocator
-        initialMemory) :
-    ∃ block,
-      resources.locals data.argvIdentifier =
-        some
-          (block,
-            GeneratedMain.argumentVectorType
-              context.target.charSignedness) :=
-  resources.allocation.lookupOfMember resources.namesNodup <| by
-    simp [data.functionParameters_eq]
+  resources.lookup _ _
 
 /-- The block that the local environment binds to `argv`. -/
 noncomputable def GeneratedMainAllocationResources.argvBlock
@@ -707,7 +629,11 @@ noncomputable def GeneratedMainAllocationResources.argvBlock
       GeneratedMainAllocationResources data model allocator
         initialMemory) :
     model.Block :=
-  Classical.choose resources.argvBlock_nonempty
+  resources.block
+    (identifier := data.argvIdentifier)
+    (type := GeneratedMain.argumentVectorType context.target.charSignedness)
+    resources.namesNodup <| by
+      simp [data.functionParameters_eq]
 
 /-- The local environment binds `argv` to `argvBlock` at the argument-vector type `char **`. -/
 theorem GeneratedMainAllocationResources.argvLookup
@@ -736,42 +662,7 @@ theorem GeneratedMainAllocationResources.argvLookup
         (resources.argvBlock,
           GeneratedMain.argumentVectorType
             context.target.charSignedness) :=
-  Classical.choose_spec resources.argvBlock_nonempty
-
-/--
-The `res` automatic has an allocated block with the exact
-`lean_object*` type recovered from generated-main lowering.
--/
-theorem GeneratedMainAllocationResources.resultBlock_nonempty
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {model : ClightSemantics.Model}
-    {allocator : ClightSemantics.LocalAllocator model}
-    {initialMemory : model.Memory}
-    (resources :
-      GeneratedMainAllocationResources data model allocator
-        initialMemory) :
-    ∃ block,
-      resources.locals data.resultIdentifier =
-        some
-          (block,
-            GeneratedMain.objectPointerType context) :=
-  resources.allocation.lookupOfMember resources.namesNodup <| by
-    rw [data.functionParameters_eq,
-      data.variableLowering.functionVariables_eq]
-    simp
+  resources.lookup _ _
 
 /-- The block that the local environment binds to the automatic variable `res`. -/
 noncomputable def GeneratedMainAllocationResources.resultBlock
@@ -796,7 +687,13 @@ noncomputable def GeneratedMainAllocationResources.resultBlock
       GeneratedMainAllocationResources data model allocator
         initialMemory) :
     model.Block :=
-  Classical.choose resources.resultBlock_nonempty
+  resources.block
+    (identifier := data.resultIdentifier)
+    (type := GeneratedMain.objectPointerType context)
+    resources.namesNodup <| by
+      rw [data.functionParameters_eq,
+        data.variableLowering.functionVariables_eq]
+      simp
 
 /-- The local environment binds `res` to `resultBlock` at type `lean_object *`. -/
 theorem GeneratedMainAllocationResources.resultLookup
@@ -824,40 +721,7 @@ theorem GeneratedMainAllocationResources.resultLookup
       some
         (resources.resultBlock,
           GeneratedMain.objectPointerType context) :=
-  Classical.choose_spec resources.resultBlock_nonempty
-
-/--
-The `ret` automatic has an allocated block with the exact signed
-integer type recovered from generated-main lowering.
--/
-theorem GeneratedMainAllocationResources.returnBlock_nonempty
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {model : ClightSemantics.Model}
-    {allocator : ClightSemantics.LocalAllocator model}
-    {initialMemory : model.Memory}
-    (resources :
-      GeneratedMainAllocationResources data model allocator
-        initialMemory) :
-    ∃ block,
-      resources.locals data.variableLowering.returnIdentifier =
-        some (block, EntryAdapter.signedIntType) :=
-  resources.allocation.lookupOfMember resources.namesNodup <| by
-    rw [data.functionParameters_eq,
-      data.variableLowering.functionVariables_eq]
-    simp
+  resources.lookup _ _
 
 /-- The allocated block of generated `main`'s signed return local. -/
 noncomputable def GeneratedMainAllocationResources.returnBlock
@@ -882,7 +746,13 @@ noncomputable def GeneratedMainAllocationResources.returnBlock
       GeneratedMainAllocationResources data model allocator
         initialMemory) :
     model.Block :=
-  Classical.choose resources.returnBlock_nonempty
+  resources.block
+    (identifier := data.variableLowering.returnIdentifier)
+    (type := EntryAdapter.signedIntType)
+    resources.namesNodup <| by
+      rw [data.functionParameters_eq,
+        data.variableLowering.functionVariables_eq]
+      simp
 
 /-- Local-environment lookup for generated `main`'s return local. -/
 theorem GeneratedMainAllocationResources.returnLookup
@@ -908,7 +778,7 @@ theorem GeneratedMainAllocationResources.returnLookup
         initialMemory) :
     resources.locals data.variableLowering.returnIdentifier =
       some (resources.returnBlock, EntryAdapter.signedIntType) :=
-  Classical.choose_spec resources.returnBlock_nonempty
+  resources.lookup _ _
 
 /--
 The two exact parameter stores performed after allocation by CompCert
@@ -979,9 +849,9 @@ theorem GeneratedMainFunctionEntryResources.nonempty
     Nonempty
       (GeneratedMainFunctionEntryResources data model allocator
         argvValue initialMemory) := by
-  let allocation :=
-    GeneratedMainAllocationResources.ofMemoryLaws data model allocator
-      initialMemory sourceIdentifiersInjective memoryLaws
+  let allocation : GeneratedMainAllocationResources data model allocator initialMemory :=
+    FunctionAllocation.ofMemoryLaws model allocator initialMemory sourceIdentifiersInjective
+      memoryLaws
   have storesAvailable :
       ClightSemantics.ByValueLocalStoreAvailable model
         allocation.locals allocation.allocatedMemory :=

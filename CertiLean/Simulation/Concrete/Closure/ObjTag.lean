@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Body.CoveredCases
+import CertiLean.Simulation.Concrete.Closure.BigCases
 import CertiLean.Simulation.Concrete.Closure.ObjTagFacts
 import CertiLean.Simulation.Concrete.Closure.ObjTagOthers
 import CertiLean.Simulation.Concrete.Closure.OwnedApplyCalls
@@ -54,8 +55,9 @@ relation, which survives the `lean_obj_tag` call
   heap object;
 * `ClosureCasesReadyOn.closureCountedRecursiveAt`: the simulation of such a code at further entry
   premises `extra` and every result relation, from a simulation of the bodies of
-  `ClosureOwnedBodyReady` (`leaf`) and of every `return` (`returns`) and, at a self tail call, of
-  the restart (`restarts`);
+  `ClosureOwnedBodyReady` (`leaf`) and of every `return` (`returns`), at a self tail call of the
+  restart (`restarts`) and, at a contract call `let`, of the contract calls (`contractCalls`,
+  which holds at the empty map `contracts := fun _ => none`);
 * `ClosureCasesReadyWith.closureCountedRecursive`: its closure simulation at headroom 0 and the
   fact `OwnedLocalsReady owned borrowed · closures ∧ CountsFit room` with a constructor value in
   each local of `tagged`, values of `shared` that are `SharedValues` and, when `applies` is `true`,
@@ -72,26 +74,12 @@ relation, which survives the `lean_obj_tag` call
   premise of `extra` that gives `OtherHeaders` (`ClosureCountedRecursiveWith.objectTagOthers`);
   `ClosureCasesReadyWith.closureCountedRecursiveWith` is it at `kinded := []`, and
   `ClosureCasesReadyWith.closureCountedRecursive` is that at `extra := []`;
-* `ClosureCasesReadyWith.closureCountedCallRunTo`: the counted call of a generated function whose
-  body is such a code, from the caller states of `ClosureCasesReady.closureCountedCallRunTo` whose
-  arguments that `tagged` selects are, when `applies` is `true`, apart from those that `keep`
-  selects, at the entries of the arguments at the parameters that are not void
-  (`nonvoidEntries`); `ClosureCasesReadyWith.closureCountedCallRunToWith` is the same at further
-  entry premises `extra` of the caller, under the laws of
-  `ClosureCasesReadyWith.closureCountedRecursiveWith` and with `extra` read through the heap only,
-  and `ClosureCasesReadyWith.closureCountedCallRunTo` is it at `extra := []`;
-  `ClosureCasesReady.closureCountedCallRunTo` is the same at `applies := false`, from all the
-  arguments: the
-  call of a generated function whose body is such a code on the parameters that `tagged` and
-  `shared` select, from every caller state whose arguments of the parameters that `keep` selects
-  are `Runtime.ArgumentsReady` at `closures`, whose counts have room for `room`, whose arguments
-  of the parameters that `tagged` selects are constructor values and whose arguments of the
-  parameters that `shared` selects are `SharedValues` (claim level (1)), at `closures := true`
-  when `shared` selects no parameter; its `ClosureCountedCallRun.of_aboveTo` is the call without
-  the counts after the return;
-* `ClosureOwnedBodyReady.closureCountedCallRun`: the same for a body certified by
-  `ClosureOwnedBodyReady`, with no tagged and no shared parameter
-  (`ClosureCasesReadyWith.owned`), at every `closures`, without the counts after the return.
+  `ClosureCasesReadyOn.closureCountedRecursiveOn` holds at every map `contracts`, whose contract
+  calls are primitive calls, since a closed call of a name that no declaration of `P` has is one
+  (`Source.closedCall_prim_of_undeclared`), that refine over `contracts` (`contractsRefine`);
+* the counted calls of generated functions whose bodies are such codes
+  (`ClosureCasesReadyOn.closureCountedCallRunToOn` and its instances) are in
+  `Closure/ObjTagRun.lean`.
 
 The results hold for every program, runtime, primitives, continuation and code map.
 -/
@@ -112,8 +100,9 @@ open CertiLean.EmitC.GeneratedMain
 
 /--
 `ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee paps
-applies kinded tails spines owned borrowed room tagged shared code`: when `tails` is `false`
-(`untailed`), `code` is certified by `ClosureOwnedBodyReady … paps owned borrowed room` (`owned`),
+applies kinded tails spines contracts owned borrowed room tagged shared code`: when `tails` is
+`false` (`untailed`), `code` is certified by `ClosureOwnedBodyReady … paps owned borrowed room`
+(`owned`),
 or `code` is a `cases` on a local
 `discriminant` among `tagged` (`member`), of object type in the context of `callee`
 (`discriminantObject`), at a runtime with the object-tag layer (`layer`), whose arms emit no join
@@ -162,7 +151,18 @@ literal steps are the concrete literal relation (`literalRefinement`), whose nam
 `kindedOutside`, `sharedFresh`, `spinesOutside`), in front of a code certified at the same lists
 (`literal`), or `code` is a `cases` on a local `discriminant` with positions in `spines` (`member`)
 that is owned or borrowed (`live`), with the other fields of `objectCases` (`objectCasesSpine`), so
-that its value is a constructor value (`LiveSpines.objectTag`). The bodies of
+that its value is a constructor value (`LiveSpines.objectTag`), or `code` is `let y := f xs` of a
+contract primitive `f` that the map `contracts` takes to its C function, whose calls keep the
+state and return no heap reference (`ContractLet`) and that no declaration of `P` defines
+(`moduleFree`),
+whose name `y` is none of `owned`, `tagged`, `kinded`, `shared` and the locals of `spines`, in
+front of a code certified at the same lists (`contractLet`), or `code` is `let y := n` of a natural
+literal `n < UInt32.size` with an object-represented destination, a boxed scalar, whose name `y`
+is none of those lists, in front of a code certified with `y` owned too (`natural`), or, when
+`tails` is `false` (`untailed`), `code` is `let m := f xs` of a function `f` of `contracts` that no
+declaration of `P` defines (`undeclared`), whose source call keeps the state or allocates one big
+number (`grows`), whose name `m` is none of `owned`, `borrowed` and `tagged`, in front of a code
+certified by `ClosureBigCasesReadyOn` at `m` (`natArith`). The bodies of
 `ClosureOwnedBodyReady` have their simulation at the counted result relation only, so `owned` stays
 out of the certificates with self tail calls; `ret` and `literal` end those. The closure
 applications and the projections write no local of `kinded` (`kindedOutside`). The locals of
@@ -189,7 +189,8 @@ inductive ClosureCasesReadyOn
     (primitives : Runtime.Primitives)
     (functions : Name → Option Clight.Function)
     (callee : GeneratedCallee program runtime) (paps : List Name) (applies : Bool)
-    (kinded : List FVarId) (tails : Bool) (spines : List (FVarId × List Nat)) :
+    (kinded : List FVarId) (tails : Bool) (spines : List (FVarId × List Nat))
+    (contracts : Name → Option Clight.Function) :
     List FVarId → List FVarId → Nat → List FVarId → List FVarId → Code .impure →
       optParam ((Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop)
         (fun _ _ _ _ => True) → Prop where
@@ -199,10 +200,10 @@ inductive ClosureCasesReadyOn
       {code : Code .impure}
       (ready :
         ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-          callee paps owned borrowed room code after)
+          callee paps owned borrowed room code after contracts)
       (untailed : tails = false) :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared code after
+        paps applies kinded tails spines contracts owned borrowed room tagged shared code after
   | objectCases
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
       {owned borrowed : List FVarId} {room : Nat} {tagged shared : List FVarId}
@@ -219,10 +220,10 @@ inductive ClosureCasesReadyOn
       (armsReady :
         ∀ alternative ∈ alternatives,
           ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
-            callee paps applies kinded tails spines owned borrowed room tagged shared
+            callee paps applies kinded tails spines contracts owned borrowed room tagged shared
             alternative.getCode after) :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
         (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) after
   | decrementShared
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -236,10 +237,10 @@ inductive ClosureCasesReadyOn
       (member : objectId ∈ shared)
       (nextReady :
         ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
-          callee paps applies kinded tails spines owned borrowed room tagged
+          callee paps applies kinded tails spines contracts owned borrowed room tagged
           (shared.erase objectId) next after) :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
         (.dec objectId 1 check false none next) after
   | apply
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -272,10 +273,12 @@ inductive ClosureCasesReadyOn
       (rooms : ApplicationsKeepRoom room primitives.applyClosure)
       (nextReady :
         ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
-          callee paps applies kinded tails spines (declaration.fvarId :: rest) [] room tagged []
+          callee paps applies kinded tails spines contracts (declaration.fvarId :: rest) [] room
+          tagged []
           next after) :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared (.let declaration next)
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
+        (.let declaration next)
         after
   | applyCases
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -321,10 +324,11 @@ inductive ClosureCasesReadyOn
       (armsReady :
         ∀ alternative ∈ alternatives,
           ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
-            callee paps applies kinded tails spines (declaration.fvarId :: rest) [] room tagged []
+            callee paps applies kinded tails spines contracts (declaration.fvarId :: rest) [] room
+            tagged []
             alternative.getCode after) :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
         (.let declaration (.cases (.mk typeName resultType declaration.fvarId ⟨alternatives⟩)))
         after
   | increment
@@ -338,11 +342,12 @@ inductive ClosureCasesReadyOn
       (source : objectId ∈ owned ∨ objectId ∈ borrowed)
       (nextReady :
         ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
-          callee paps applies kinded tails spines (List.replicate count objectId ++ owned) borrowed
+          callee paps applies kinded tails spines contracts (List.replicate count objectId ++ owned)
+          borrowed
           room tagged
           shared next after) :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed (room + count) tagged shared
+        paps applies kinded tails spines contracts owned borrowed (room + count) tagged shared
         (.inc objectId count check false next) after
   | decrementOwned
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -358,10 +363,11 @@ inductive ClosureCasesReadyOn
       (unshared : shared = [])
       (nextReady :
         ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
-          callee paps applies kinded tails spines (owned.erase objectId) [] room tagged [] next
+          callee paps applies kinded tails spines contracts (owned.erase objectId) [] room tagged []
+          next
           after) :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
         (.dec objectId 1 check false none next) after
   | projection
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -382,11 +388,13 @@ inductive ClosureCasesReadyOn
       (spinesPass : spinesProjected spines declaration.fvarId objectId index = true)
       (nextReady :
         ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
-          callee paps applies kinded tails spines owned (declaration.fvarId :: borrowed) room
+          callee paps applies kinded tails spines contracts owned (declaration.fvarId :: borrowed)
+          room
           tagged shared
           next after) :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared (.let declaration next)
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
+        (.let declaration next)
         after
   | decrementOwnedKnown
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -403,10 +411,11 @@ inductive ClosureCasesReadyOn
       (unshared : shared = [])
       (nextReady :
         ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
-          callee paps applies kinded tails spines (owned.erase objectId) [] room tagged [] next
+          callee paps applies kinded tails spines contracts (owned.erase objectId) [] room tagged []
+          next
           after) :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
         (.dec objectId 1 check false (some objects) next) after
   | objectCasesKinded
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -425,10 +434,10 @@ inductive ClosureCasesReadyOn
       (armsReady :
         ∀ alternative ∈ alternatives,
           ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
-            callee paps applies kinded tails spines owned borrowed room tagged shared
+            callee paps applies kinded tails spines contracts owned borrowed room tagged shared
             alternative.getCode after) :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
         (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) after
   | unbox
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -449,9 +458,11 @@ inductive ClosureCasesReadyOn
       (spinesOutside : ∀ entry ∈ spines, entry.1.name ≠ declaration.fvarId.name)
       (nextReady :
         ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
-          callee paps applies kinded tails spines owned borrowed room tagged shared next after) :
+          callee paps applies kinded tails spines contracts owned borrowed room tagged shared next
+          after) :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared (.let declaration next)
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
+        (.let declaration next)
         after
   | scalarIf
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -467,10 +478,10 @@ inductive ClosureCasesReadyOn
       (armsReady :
         ∀ alternative ∈ alternatives,
           ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
-            callee paps applies kinded tails spines owned borrowed room tagged shared
+            callee paps applies kinded tails spines contracts owned borrowed room tagged shared
             alternative.getCode after) :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
         (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) after
   | selfTail
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -485,14 +496,16 @@ inductive ClosureCasesReadyOn
           site.argumentArray.toList = true)
       (moved : movedArguments owned site.argumentArray.toList = true) :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared (.let declaration next)
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
+        (.let declaration next)
         after
   | ret
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
       {owned borrowed : List FVarId} {room : Nat} {tagged shared : List FVarId}
       (fvarId : FVarId) :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared (.return fvarId) after
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
+        (.return fvarId) after
   | literal
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
       {owned borrowed : List FVarId} {room : Nat} {tagged shared : List FVarId}
@@ -507,9 +520,11 @@ inductive ClosureCasesReadyOn
       (spinesOutside : ∀ entry ∈ spines, entry.1.name ≠ declaration.fvarId.name)
       (nextReady :
         ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
-          callee paps applies kinded tails spines owned borrowed room tagged shared next after) :
+          callee paps applies kinded tails spines contracts owned borrowed room tagged shared next
+          after) :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared (.let declaration next)
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
+        (.let declaration next)
         after
   | objectCasesSpine
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -528,11 +543,148 @@ inductive ClosureCasesReadyOn
       (armsReady :
         ∀ alternative ∈ alternatives,
           ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
-            callee paps applies kinded tails spines owned borrowed room tagged shared
+            callee paps applies kinded tails spines contracts owned borrowed room tagged shared
             alternative.getCode after) :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
         (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) after
+  /-- `let y := f xs; next` of a contract primitive `f` that `contracts` takes to its C function,
+  whose results hold no heap reference (`ContractLet`) and that no declaration of `P` defines
+  (`moduleFree`), whose name `y` is none of `owned`, `tagged`, `kinded`, `shared` and the
+  locals of `spines` (`fresh`, `outside`, `kindedOutside`, `sharedFresh`, `spinesOutside`), in
+  front of a code certified at the same lists. -/
+  | contractLet
+      {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {owned borrowed : List FVarId} {room : Nat} {tagged shared : List FVarId}
+      {declaration : LetDecl .impure} {next : Code .impure}
+      (call :
+        ContractLet program callee.directContext callee.lowered.function contracts P primitives
+          declaration next)
+      (moduleFree : ∀ d ∈ P, d.name ≠ call.target.name)
+      (fresh : ∀ other ∈ owned, other.name ≠ declaration.fvarId.name)
+      (outside : ∀ other ∈ tagged, other.name ≠ declaration.fvarId.name)
+      (kindedOutside : ∀ other ∈ kinded, other.name ≠ declaration.fvarId.name)
+      (sharedFresh : ∀ other ∈ shared, other.name ≠ declaration.fvarId.name)
+      (spinesOutside : ∀ entry ∈ spines, entry.1.name ≠ declaration.fvarId.name)
+      (nextReady :
+        ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
+          callee paps applies kinded tails spines contracts owned borrowed room tagged shared
+          next after) :
+      ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
+        (.let declaration next) after
+  /-- `let y := n; next` of a natural literal `n < UInt32.size` with an object-represented
+  destination, the boxed scalar `lean_box(n)` that names no heap object, whose name `y` is none
+  of `owned`, `tagged`, `kinded`, `shared` and the locals of `spines` (`fresh`, `outside`,
+  `kindedOutside`, `sharedFresh`, `spinesOutside`), in front of a code certified with `y` owned
+  too. -/
+  | natural
+      {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {owned borrowed : List FVarId} {room : Nat} {tagged shared : List FVarId}
+      {declaration : LetDecl .impure} {next : Code .impure} {literal : Nat}
+      (literalHeader :
+        Clight1.LiteralRuntimeHeader.BoundaryCertificate LP64ClightContext.context
+          runtimeHeader)
+      (literalRefinement : Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
+      (valueShape : declaration.value = .lit (.nat literal))
+      (range : literal < UInt32.size)
+      (objectType : Direct.isObjectType declaration.type = true)
+      (fresh : ∀ other ∈ owned, other.name ≠ declaration.fvarId.name)
+      (outside : ∀ other ∈ tagged, other.name ≠ declaration.fvarId.name)
+      (kindedOutside : ∀ other ∈ kinded, other.name ≠ declaration.fvarId.name)
+      (sharedFresh : ∀ other ∈ shared, other.name ≠ declaration.fvarId.name)
+      (spinesOutside : ∀ entry ∈ spines, entry.1.name ≠ declaration.fvarId.name)
+      (nextReady :
+        ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
+          callee paps applies kinded tails spines contracts (declaration.fvarId :: owned)
+          borrowed room tagged shared next after) :
+      ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
+        (.let declaration next) after
+
+  /-- `let m := f args; next` of a call of a function of `contracts` outside `P` (`call`,
+  `undeclared`), whose source call keeps the state or allocates one big number (`grows`) and runs
+  at `contracts` (`runs`), whose name `m` is none of `owned`, `borrowed` and `tagged`, in front of a
+  code certified by `ClosureBigCasesReadyOn` at `m`, which holds `m` apart from the owned locals
+  across decrements, increments, projections and object `cases` up to the closure applications
+  that consume it; the bodies after them are owned bodies, so `tails` is `false`. -/
+  | natArith
+      {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {owned borrowed : List FVarId} {room : Nat} {tagged shared : List FVarId}
+      {declaration : LetDecl .impure} {next : Code .impure}
+      (untailed : tails = false)
+      (call :
+        CallLetTarget program callee.directContext callee.lowered.function contracts declaration)
+      (undeclared : ∀ d ∈ P, d.name ≠ call.name)
+      (lowering :
+        ∀ {loweringState argumentState : ToClight.State}
+          (destination :
+            LetLocal callee.directContext LP64ClightContext.context loweringState declaration)
+          {surfaceArguments : List Surface.Expr} {setup : List Clight.Statement}
+          {clightArguments : List Clight.Expr},
+          call.arguments.toList.mapM (Direct.emitArg callee.directContext) = .ok surfaceArguments →
+          surfaceArguments.length = call.function.parameters.length →
+          (ToClight.lowerExprList LP64ClightContext.context surfaceArguments).run loweringState =
+            .ok ((setup, clightArguments), argumentState) →
+          ∀ fresh :
+            ToClight.FreshTemporaryCertificate LP64ClightContext.context argumentState
+              call.function.returnType,
+            ∃ surfaceFunction surfaceResult,
+              Direct.emitLet callee.directContext declaration =
+                  .ok [projectionSurfaceStatement destination surfaceFunction
+                    surfaceArguments surfaceResult] ∧
+                (ToClight.lowerStatement LP64ClightContext.context
+                    (projectionSurfaceStatement destination surfaceFunction
+                      surfaceArguments surfaceResult)).run loweringState =
+                  .ok
+                    (.sequence
+                      (.sequence (Clight.Statement.makeSeq setup)
+                        (.call (some fresh.identifier)
+                          (.variable call.identifier
+                            (ClightSemantics.functionType call.function))
+                          clightArguments))
+                      (.assign (ToClight.localExpr destination.generatedLocal.binding)
+                        (.tempVariable fresh.identifier call.function.returnType)),
+                      fresh.finalState))
+      (notTail : Direct.isTailCall callee.directContext (.let declaration next) = false)
+      (variables : ∀ argument ∈ call.arguments.toList, argument ≠ .erased)
+      (grows :
+        ∀ {values : List Runtime.Value} {sourceState evaluatedState : Runtime.State}
+          {result : Runtime.Value},
+          Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+              Source.Model.leave call.name values sourceState evaluatedState result →
+            (evaluatedState = sourceState ∧ ∀ address, result ≠ .heap address) ∨
+              ∃ n, (evaluatedState, result) =
+                sourceState.allocate (CertiLean.Runtime.HeapObject.initialMPZ n))
+      (runs :
+        ∀ {code : Name → Value}
+          {extra : List (BlockAllocation → Runtime.State → Memory.State → Prop)},
+          CallsRefineAt (WithCounts 0 (ClosureHeapAnd code extra)) program runtime projectionIds
+            P contracts primitives.call →
+          ∀ {sourceState evaluatedState : Runtime.State} {values : List Runtime.Value}
+            {result : Runtime.Value},
+            CertiLean.Runtime.OwnedLocalsReady owned borrowed sourceState true →
+            CountsFit room sourceState →
+            SourceStateTyped callee.directContext sourceState →
+            EvalArgs (Runtime.model primitives) sourceState call.arguments.toList values →
+            Source.closedCall (rt := Runtime.model primitives) P primitives.call
+              Source.Model.enter Source.Model.leave call.name values sourceState evaluatedState
+              result →
+            (∀ fvarId, evaluatedState.read fvarId = sourceState.read fvarId) ∧
+              CountedClightCallRunAboveTo (fun _ _ _ => True) (ClosureHeapAnd code extra)
+                (ClosureHeapAnd code extra) program runtime projectionIds call.function
+                (fun value => GeneratedValueType value declaration.type) 0 0 values sourceState
+                evaluatedState result)
+      (freshOwned : ∀ other ∈ owned, other.name ≠ declaration.fvarId.name)
+      (freshBorrowed : ∀ other ∈ borrowed, other.name ≠ declaration.fvarId.name)
+      (freshTagged : ∀ other ∈ tagged, other.name ≠ declaration.fvarId.name)
+      (roomFits : 1 + room < 2 ^ 31)
+      (nextReady :
+        ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions
+          callee paps contracts declaration.fvarId owned borrowed room tagged next after) :
+      ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
+        (.let declaration next) after
 
 /-- `ClosureCasesReadyWith … applies` is `ClosureCasesReadyOn … applies [] false []`: the
 certificates with no `cases` on a discriminant of any kind, no self tail call and no spine. -/
@@ -559,7 +711,7 @@ abbrev ClosureCasesReadyWith
     (after : optParam ((Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop)
       (fun _ _ _ _ => True)) : Prop :=
   ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee paps
-    applies [] false [] owned borrowed room tagged shared code after
+    applies [] false [] (fun _ => none) owned borrowed room tagged shared code after
 
 section
 
@@ -870,6 +1022,61 @@ theorem ClosureCasesReadyOn.write_fact {owned borrowed tagged shared kinded : Li
   · exact (holds.2.2.2.1 allowed).write outside fun address member => by
       rwa [CertiLean.Runtime.State.filterMap_read_write fresh] at member
 
+/-- The source fact of `ClosureCasesReadyOn.closureCountedRecursiveAt` at `fvarId :: owned` after
+the write of a local `fvarId` as in `ClosureCasesReadyOn.write_fact`: a value that names no heap
+object joins the owned locals (`OwnedLocalsReady.cons_unnamed`, `TaggedApart.writeOwned`), and
+`fvarId` is none of the locals of `spines`. -/
+theorem ClosureCasesReadyOn.writeOwned_fact {owned borrowed tagged shared kinded : List FVarId}
+    {room : Nat} {applies closures : Bool} {spines : List (FVarId × List Nat)}
+    {source : CertiLean.Runtime.State} {fvarId : FVarId} {written : CertiLean.Runtime.Value}
+    (fresh : ∀ other ∈ owned, other.name ≠ fvarId.name)
+    (outside : ∀ other ∈ tagged, other.name ≠ fvarId.name)
+    (kindedOutside : ∀ other ∈ kinded, other.name ≠ fvarId.name)
+    (sharedFresh : ∀ other ∈ shared, other.name ≠ fvarId.name)
+    (spinesOutside : ∀ entry ∈ spines, entry.1.name ≠ fvarId.name)
+    (scalar : ∀ address, written ≠ .heap address)
+    (holds :
+      (CertiLean.Runtime.OwnedLocalsReady owned borrowed source closures ∧
+          CountsFit room source) ∧
+        (∀ x ∈ tagged, ∀ value, source.read x = some value →
+          ObjectTagDiscriminant source value) ∧
+        CertiLean.Runtime.SharedValues (shared.filterMap source.read) source ∧
+        (applies = true → TaggedApart owned tagged source) ∧ KindedBounded kinded source ∧
+        LiveSpines spines owned borrowed source) :
+    (CertiLean.Runtime.OwnedLocalsReady (fvarId :: owned) borrowed
+          (source.write fvarId written) closures ∧
+        CountsFit room (source.write fvarId written)) ∧
+      (∀ x ∈ tagged, ∀ value, (source.write fvarId written).read x = some value →
+        ObjectTagDiscriminant (source.write fvarId written) value) ∧
+      CertiLean.Runtime.SharedValues (shared.filterMap (source.write fvarId written).read)
+        (source.write fvarId written) ∧
+      (applies = true → TaggedApart (fvarId :: owned) tagged (source.write fvarId written)) ∧
+      KindedBounded kinded (source.write fvarId written) ∧
+      LiveSpines spines (fvarId :: owned) borrowed (source.write fvarId written) := by
+  have kept := ClosureCasesReadyOn.write_fact fresh outside kindedOutside sharedFresh
+    spinesOutside scalar holds
+  refine ⟨⟨kept.1.1.cons_unnamed (CertiLean.Runtime.State.read_write_self _ _ _) scalar,
+      kept.1.2⟩, kept.2.1, kept.2.2.1,
+    fun allowed => (holds.2.2.2.1 allowed).writeOwned scalar fresh outside, kept.2.2.2.2.1,
+    fun x indices member live => kept.2.2.2.2.2 x indices member ?_⟩
+  rcases live with live | live
+  · rcases List.mem_cons.mp live with same | live
+    · exact absurd (congrArg FVarId.name same) (spinesOutside _ member)
+    · exact .inl live
+  · exact .inr live
+
+/-- A closed call of `P` of a name that no declaration of `P` has (`undeclared`) is a primitive
+step: the body branch of `Source.closedCall_cases` names a declaration of `P`. -/
+theorem _root_.CertiLean.Source.closedCall_prim_of_undeclared {rt : RuntimeModel}
+    {P : List (Decl .impure)} {prim : Source.CallRel rt} {enter : rt.State → rt.State}
+    {leave : rt.State → rt.State → rt.State} {name : Name} {arguments : List rt.Value}
+    {state finalState : rt.State} {result : rt.Value}
+    (call : Source.closedCall P prim enter leave name arguments state finalState result)
+    (undeclared : ∀ d ∈ P, d.name ≠ name) : prim name arguments state finalState result := by
+  rcases Source.closedCall_cases call with primitive | ⟨d, member, named, -⟩
+  · exact primitive
+  · exact absurd named (undeclared d member)
+
 namespace ClosureCasesReady
 
 section
@@ -920,11 +1127,12 @@ every member of `extra` survives target-only activity that preserves every exist
 object (`erases`), the free of a block that no live source object embeds into (`frees`), a source
 increment and its target effect (`increments`) and a `let` run as a call with the assignment of a
 local block (`letAssigns`), and some member of `extra` gives `OtherHeaders` when `kinded` is not
-empty (`others`), when, if `tails` is `false`, the bodies of `ClosureOwnedBodyReady` have such a
-simulation at the fact of `ClosureOwnedBodyReady.closureCountedRecursive` (`leaf`) and every
-`return` of a local with the representation of `returnType` has one at every fact (`returns`). No
-premise reads the calls of `R`: only `leaf` does. The simulation of `leaf` holds under any further
-premises (`withEntryPremises_iff`). By induction on the certificate: `leaf` at the weaker fact (with
+empty (`others`), when, if `tails` is `false`, the bodies of `ClosureOwnedBodyReady` at the Nat
+call map `contracts` have such a simulation at the fact of
+`ClosureOwnedBodyReady.closureCountedRecursiveWith` and the further entry premises `extra` (`leaf`)
+and every `return` of a local with the representation of `returnType` has one at every fact
+(`returns`). No premise reads the calls of `R`: only `leaf` does. By induction on the certificate:
+`leaf` at the weaker fact (with
 `OwnedLocalsReady.closures_true`); `returns` at a `return`; for a `cases`
 `ClosureCountedRecursiveWith.objectTag` over the arms, whose callee `lean_obj_tag` returns the tag
 of a constructor value (`ObjectTagCalleeRuns.of_shape`); for a decrement of a shared local
@@ -967,10 +1175,22 @@ the counts (`CountsReady.assignLocation`), the closure blocks
 write keeps the fact (`ClosureCasesReadyOn.write_fact`); for a `cases` on a `uint8` local
 `LocatedEntryRelation.scalarIfSimulation` over the arms, on the same state; for a self tail call
 `GeneratedCallee.selfTailLetWith` at the restart of the call at `_start` at the entry premises of
-the conclusion (`restarts`, `SelfTailRestartWith`), which only `tails = true` asks for. Every step
+the conclusion (`restarts`, `SelfTailRestartWith`), which only `tails = true` asks for; for a
+contract call `let`, which only a function of `contracts` asks for,
+`LocatedEntryRelation.countedCallLetRecursiveWith_of_lowering`, whose calls of `R` outside `P` are
+calls of the contract primitives (`contractCalls`, first part) that keep the state and return no
+heap reference (`ContractLet.pure`), so the write keeps the fact
+(`ClosureCasesReadyOn.write_fact`), and whose typed calls of the contract primitives run their C
+functions from the worlds of `CountsReady 0` and the closure blocks with `extra`
+(`contractCalls`, second part), which the final relation of the caller's frame and the store of
+the result keep (`EmbeddedClosureHeapRelation.transportAssign`, `letAssigns`). Every step
 keeps `LiveSpines spines` (`LiveSpines.of_reads`, `LiveSpines.of_constructors`, `LiveSpines.write`,
 `LiveSpines.projection`, `LiveSpines.increment`, `LiveSpines.release`,
-`LiveSpines.applyClosure_erased`).
+`LiveSpines.applyClosure_erased`). For a call `let` of a function of `contracts` whose result is
+held across the code after it, `ClosureBigCasesReadyOn.natLetRecursiveWith` at the weaker fact of
+the owned locals at `closures := true`, the room and `tagged`, whose calls of `R` are calls of the
+primitives (`contractCalls`, first part) and so closed calls, and whose bodies after the closure
+applications are `leaf`.
 -/
 theorem
     _root_.CertiLean.CompCert.V318.Concrete.Runtime.ClosureCasesReadyOn.closureCountedRecursiveAt
@@ -986,13 +1206,13 @@ theorem
     {owned borrowed : List FVarId}
     {room : Nat}
     {tagged shared kinded : List FVarId}
-    {applies closures tails : Bool}
+    {applies closures tails : Bool} {contracts : Name → Option Clight.Function}
     {spines : List (FVarId × List Nat)}
     {body : Code .impure}
     {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared body after)
+        paps applies kinded tails spines contracts owned borrowed room tagged shared body after)
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType body)
     (sharedClosures : closures = true → shared = [])
@@ -1030,11 +1250,11 @@ theorem
         ∀ {owned borrowed : List FVarId} {room : Nat} {body : Code .impure}
           {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)},
           ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-              callee paps owned borrowed room body after →
+              callee paps owned borrowed room body after contracts →
             ReturnTypeReadiness.CodeReady callee.directContext returnType body →
-            ClosureCountedRecursive program runtime { primitives with call := R } projectionIds
-              callee.directContext callee.lowered functionContinuation executionContinuation
-              targetLocals rootAllocation reserved rootMemory sourceJoins
+            ClosureCountedRecursiveWith program runtime { primitives with call := R }
+              projectionIds callee.directContext callee.lowered functionContinuation
+              executionContinuation targetLocals rootAllocation reserved rootMemory sourceJoins
               (.returned result bodyState)
               (FramedResultRelation reserved rootMemory returnType
                 (relation executionContinuation.callContinuation))
@@ -1042,7 +1262,7 @@ theorem
               (fun source =>
                 CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
                   CountsFit room source)
-              body)
+              extra body)
     (returns :
       ∀ (fvarId : FVarId) {fact : Runtime.State → Prop}
         {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)},
@@ -1079,7 +1299,15 @@ theorem
                   EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap
                     targetMemory) :: extra)
               (FramedResultRelation reserved rootMemory returnType
-                (relation executionContinuation.callContinuation))) :
+                (relation executionContinuation.callContinuation)))
+    (contractCalls :
+      (∀ name arguments state finalState result, R name arguments state finalState result →
+          (∀ d ∈ P, d.name ≠ name) → ∀ function, contracts name = some function →
+            primitives.call name arguments state finalState result) ∧
+        CallsRefineAt (WithCounts 0 (ClosureHeapAnd code extra)) program runtime projectionIds
+          P contracts primitives.call := by
+      exact ⟨(fun _ _ _ _ _ _ _ _ mapped => nomatch mapped),
+        fun _ _ _ _ _ _ _ mapped => nomatch mapped⟩) :
     ClosureCountedRecursiveWith program runtime { primitives with call := R } projectionIds
       callee.directContext callee.lowered functionContinuation executionContinuation targetLocals
       rootAllocation reserved rootMemory sourceJoins (.returned result bodyState)
@@ -1112,16 +1340,16 @@ theorem
   | owned ready untailed =>
       intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts holds
         closureBlocks
-      exact withEntryPremises_iff.mpr fun _ =>
-        leaf untailed ready returnsReady reservedValid rootAvoids rootBelow localsUnreserved
-          located counts ⟨holds.1.1.closures_true, holds.1.2⟩ closureBlocks
+      exact leaf untailed ready returnsReady reservedValid rootAvoids rootBelow localsUnreserved
+        located counts ⟨holds.1.1.closures_true, holds.1.2⟩ closureBlocks
   | objectCases member layer discriminantObject armsJoins _ armsRecursive =>
       obtain ⟨includes, ids, slice, identifier, leanObjectType⟩ := layer
       obtain ⟨base, runtime_eq⟩ : ∃ base, runtime = IsScalarRuntimeLayer.extend base :=
         ⟨runtime, (IsScalarRuntimeLayer.extend_eq_of_includes includes).symm⟩
       subst runtime_eq
       have objectTagAbsent :=
-        callee.functionNames.objectTagLocalAbsent allocated (IsScalarRuntimeLayer.tagIds ids)
+        callee.functionNames.objectTagLocalAbsent allocated
+            (InlineHeaderClight.objectTagIdentifiers ids)
           identifier
       obtain ⟨_, discriminantLookup, objectType⟩ := (Option.any_eq_true ..).mp discriminantObject
       refine ClosureCountedRecursiveWith.objectTag slice identifier leanObjectType
@@ -1262,7 +1490,8 @@ theorem
         ⟨runtime, (IsScalarRuntimeLayer.extend_eq_of_includes includes).symm⟩
       subst runtime_eq
       have objectTagAbsent :=
-        callee.functionNames.objectTagLocalAbsent allocated (IsScalarRuntimeLayer.tagIds ids)
+        callee.functionNames.objectTagLocalAbsent allocated
+            (InlineHeaderClight.objectTagIdentifiers ids)
           identifier
       obtain ⟨_, resultLookup, resultObjectType⟩ := (Option.any_eq_true ..).mp resultObject
       intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
@@ -1278,15 +1507,15 @@ theorem
         · obtain ⟨boxHeader⟩ := erasedBox erased
           exact AllocationRemainingFVarReads.callArgumentsSetups boxHeader compatibility
             (fun temps memory =>
-              Clight1.BoxCallExecution.resolvedTarget_of_function_entry (temps := temps)
+              Clight1.BoxCallExecution.resolvedTarget (temps := temps)
                 certified boxHeader
                 (checkedProgramInput ▸
                   Laws.globalEnvironment program (IsScalarRuntimeLayer.extend base) memory)
                 (Laws.functionClassification program (IsScalarRuntimeLayer.extend base))
-                functionAllocation
-                (callee.functionNames.runtimeIdentifierAbsent Clight1.BoxHeader.boxName
-                  boxHeader.boxIdentifier BoxFunctionNames.boxGeneratedNameSeparation
-                  boxHeader.boxIdentifier_eq))
+                (functionAllocation.elim (·.localAbsent
+                  (callee.functionNames.runtimeIdentifierAbsent Clight1.BoxHeader.boxName
+                    boxHeader.boxIdentifier BoxFunctionNames.boxGeneratedNameSeparation
+                    boxHeader.runtime.initialization.boxIdentifier_eq))))
             argumentTypes
         · refine AllocationRemainingFVarReads.callArgumentsSetups_of_variables argumentTypes ?_
           intro argument member same
@@ -1527,7 +1756,8 @@ theorem
         ⟨runtime, (IsScalarRuntimeLayer.extend_eq_of_includes includes).symm⟩
       subst runtime_eq
       have objectTagAbsent :=
-        callee.functionNames.objectTagLocalAbsent allocated (IsScalarRuntimeLayer.tagIds ids)
+        callee.functionNames.objectTagLocalAbsent allocated
+            (InlineHeaderClight.objectTagIdentifiers ids)
           identifier
       obtain ⟨_, discriminantLookup, objectType⟩ := (Option.any_eq_true ..).mp discriminantObject
       refine ClosureCountedRecursiveWith.objectTagOthers slice identifier leanObjectType
@@ -1631,7 +1861,8 @@ theorem
         ⟨runtime, (IsScalarRuntimeLayer.extend_eq_of_includes includes).symm⟩
       subst runtime_eq
       have objectTagAbsent :=
-        callee.functionNames.objectTagLocalAbsent allocated (IsScalarRuntimeLayer.tagIds ids)
+        callee.functionNames.objectTagLocalAbsent allocated
+            (InlineHeaderClight.objectTagIdentifiers ids)
           identifier
       obtain ⟨_, discriminantLookup, objectType⟩ := (Option.any_eq_true ..).mp discriminantObject
       refine ClosureCountedRecursiveWith.objectTag slice identifier leanObjectType
@@ -1643,15 +1874,170 @@ theorem
           (executionContinuation := armContinuation)
       rw [armCall] at arm
       exact arm
+  | @contractLet _ owned borrowed room tagged shared declaration next call moduleFree
+      fresh outside kindedOutside sharedFresh spinesOutside _ nextRecursive =>
+      obtain ⟨primitive, contractRefined⟩ := contractCalls
+      refine ClosureCountedRecursiveWith.iff_bundled.mpr
+        (LocatedEntryRelation.countedCallLetRecursiveWith_of_lowering
+          (headroom := 0) (nextHeadroom := 0)
+          (fact := fun source =>
+            (CertiLean.Runtime.OwnedLocalsReady owned borrowed source closures ∧
+                CountsFit room source) ∧
+              (∀ x ∈ tagged, ∀ value, source.read x = some value →
+                ObjectTagDiscriminant source value) ∧
+              CertiLean.Runtime.SharedValues (shared.filterMap source.read) source ∧
+              (applies = true → TaggedApart owned tagged source) ∧ KindedBounded kinded source ∧
+              LiveSpines spines owned borrowed source)
+          (nextFact := fun source =>
+            (CertiLean.Runtime.OwnedLocalsReady owned borrowed source closures ∧
+                CountsFit room source) ∧
+              (∀ x ∈ tagged, ∀ value, source.read x = some value →
+                ObjectTagDiscriminant source value) ∧
+              CertiLean.Runtime.SharedValues (shared.filterMap source.read) source ∧
+              (applies = true → TaggedApart owned tagged source) ∧ KindedBounded kinded source ∧
+              LiveSpines spines owned borrowed source)
+          (extra := ClosureHeapAnd code extra)
+          (nextExtra := fun allocation sourceState targetMemory =>
+            AllocationStateRelation projectionIds (LocalBlock targetLocals) allocation sourceState
+                targetMemory ∧
+              ClosureHeapAnd code extra allocation sourceState targetMemory)
+          (above := fun blocks _ _ => ∀ block, LocalBlock targetLocals block → blocks block)
+          (ClosureHeapAnd.keepsPreserveTarget code preserves) ?_ (fun _ _ _ inFrame => .inl inFrame)
+          call.target call.notTail
+          (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.target.argumentTypes
+            (by
+              intro argument member erased
+              rw [call.arguments_eq] at member
+              obtain ⟨id, _, rfl⟩ := List.mem_map.mp member
+              cases erased))
+          call.callLowering ?_ ?_
+          (LocatedRecursiveWith.of_entryPremises_imp ?_
+            (ClosureCountedRecursiveWith.iff_bundled.mp
+              (nextRecursive returnsReady.letDecl_next sharedClosures leaf))))
+      · intro _ _ _ _ _ _ _ outcome kept
+        refine ⟨outcome.finalRelation.runtime, ?_, fun premise member =>
+          letAssigns premise member kept.1 outcome.finalRelation.runtime
+            (CertiLean.Runtime.State.write_heap _ _ _) (BlockAllocation.Extends.refl _)
+            (Memory.State.PreservesExistingBlocks.refl _) outcome.destinationLookup
+            outcome.assignment (kept.2.2 premise member)⟩
+        show EmbeddedClosureHeapRelation _ code _ _
+        rw [CertiLean.Runtime.State.write_heap]
+        exact kept.2.1.transportAssign (fun _ _ lookup => kept.1.heapAddressBelow lookup)
+          (BlockAllocation.Extends.refl _) (Memory.State.PreservesExistingBlocks.refl _)
+          outcome.assignment outcome.destinationLookup outcome.finalRelation
+      · intro sourceState evaluatedState values result _ sourceTyped evaluation called
+        have primitiveCall :=
+          primitive _ _ _ _ _ called moduleFree _ call.target.functionLookup
+        obtain ⟨reads, run⟩ :=
+          contractRefined call.target.name values sourceState evaluatedState result
+            (CallParameterTypes.typedCall (calls := primitives.call) call.parameterTypes
+              sourceTyped evaluation primitiveCall)
+            call.target.function call.target.functionLookup
+        refine ⟨reads, ?_⟩
+        intro blocks allocation memory argumentValues caller callerLocals callerTemps
+          continuation temporary aboveHolds related counts extraHolds valid argumentsRelated casted
+        obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, preserved,
+            finalRelated, ⟨finalCounts, finalExtra⟩, valueRelated, typed⟩ :=
+          run blocks allocation memory argumentValues caller callerLocals callerTemps
+            continuation temporary related ⟨counts, extraHolds⟩ valid argumentsRelated casted
+        exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, preserved,
+          finalRelated, finalCounts,
+          ⟨{ finalRelated with
+              avoidsReserved := fun address below inFrame =>
+                finalRelated.avoidsReserved address below (aboveHolds _ inFrame) },
+            finalExtra⟩,
+          valueRelated, call.resultTyped _ _ _ _ primitiveCall typed⟩
+      · intro sourceState evaluatedState value holds _ evaluation
+        rw [call.target.value_eq] at evaluation
+        obtain ⟨_, _, called⟩ := CertiLean.Source.evalLet_fap_inv evaluation
+        obtain ⟨rfl, unheaped⟩ := call.pure _ _ _ _ (primitive _ _ _ _ _ called moduleFree _
+          call.target.functionLookup)
+        exact ClosureCasesReadyOn.write_fact fresh outside kindedOutside sharedFresh spinesOutside
+          unheaped holds
+      · intro _ _ _ held premise member
+        rcases List.mem_cons.mp member with rfl | member
+        · exact held _ (List.mem_cons.mpr (.inl rfl))
+        rcases List.mem_cons.mp member with rfl | member
+        · exact held _ (List.mem_cons.mpr (.inr (List.mem_cons.mpr (.inl rfl))))
+        rcases List.mem_singleton.mp member with rfl
+        exact (held _ (List.mem_cons.mpr (.inr (List.mem_cons.mpr (.inr
+          (List.mem_singleton.mpr rfl)))))).2
+  | @natural _ owned borrowed room tagged shared declaration next literal literalHeader
+      literalRefinement valueShape range objectType fresh outside kindedOutside sharedFresh
+      spinesOutside _ nextRecursive =>
+      intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
+        allocation targetMemory sourceState located counts holds closureBlocks
+      refine withEntryPremises_iff.mpr fun held sourceTyped rootExtension rootFrame execution => ?_
+      refine LocatedEntryRelation.naturalLetSimulation (certified := certified)
+        (primitives := { primitives with call := R }) (functionDeclaration := callee.declaration)
+        ⟨checkedProgramInput, directContext_eq, callee.functionNames⟩ literalHeader
+        literalRefinement valueShape range objectType located sourceTyped execution
+        fun edge _ childTyped nextExecution => ?_
+      exact withEntryPremises_iff.mp
+        (nextRecursive returnsReady.letDecl_next sharedClosures leaf reservedValid rootAvoids
+          rootBelow localsUnreserved edge.child
+          ((counts.preserveTarget located.entry.invariant.state.runtime
+              edge.execution.targetExecution.allocationExtension
+              edge.execution.targetExecution.callPreservation).assign
+            (by rw [CertiLean.Runtime.State.write_heap])
+            edge.execution.targetExecution.finalRelation.runtime
+            edge.execution.targetExecution.destinationLookup
+            edge.execution.targetExecution.assignment.assignResult)
+          (ClosureCasesReadyOn.writeOwned_fact fresh outside kindedOutside sharedFresh
+            spinesOutside (fun _ => nofun) holds)
+          (by
+            show EmbeddedClosureHeapRelation _ code _ _
+            rw [CertiLean.Runtime.State.write_heap]
+            exact closureBlocks.transportAssign
+              (fun _ _ lookup => located.entry.invariant.state.runtime.heapAddressBelow lookup)
+              edge.execution.targetExecution.allocationExtension
+              edge.execution.targetExecution.callPreservation
+              edge.execution.targetExecution.assignment.assignResult
+              edge.execution.targetExecution.destinationLookup
+              edge.execution.targetExecution.finalRelation))
+        (fun premise member =>
+          letAssigns premise member located.entry.invariant.state.runtime
+            edge.execution.targetExecution.finalRelation.runtime
+            (CertiLean.Runtime.State.write_heap _ _ _)
+            edge.execution.targetExecution.allocationExtension
+            edge.execution.targetExecution.callPreservation
+            edge.execution.targetExecution.destinationLookup
+            edge.execution.targetExecution.assignment.assignResult (held premise member))
+        childTyped (rootExtension.trans edge.execution.targetExecution.allocationExtension)
+        ((rootFrame.trans
+            (edge.execution.targetExecution.callPreservation.preservesReservedBlocks
+              fun block member => rootFrame.validBlock (reservedValid block member))).assignLocation
+          (localsUnreserved edge.execution.targetExecution.destinationLookup)
+          edge.execution.targetExecution.assignment.assignResult)
+        nextExecution
+  | @natArith _ owned borrowed room tagged shared declaration next untailed call undeclared
+      lowering notTail variables grows runs freshOwned freshBorrowed freshTagged roomFits
+      nextReady =>
+      intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts holds
+        closureBlocks
+      exact ClosureBigCasesReadyOn.natLetRecursiveWith checkedProgramInput resultsObjects
+        baseContext_eq call lowering notTail variables grows runs
+        (fun called => Source.closedCall_prim
+          (contractCalls.1 _ _ _ _ _ called undeclared _ call.functionLookup))
+        freshOwned freshBorrowed freshTagged roomFits nextReady returnsReady allocated
+        applicationsWith preserves decrements releases increments letAssigns erases frees
+        contractCalls.2 (leaf untailed) reservedValid rootAvoids rootBelow localsUnreserved located counts
+        ⟨⟨holds.1.1.closures_true, holds.1.2⟩, holds.2.1⟩ closureBlocks
 
 /--
 **The simulation of object `cases` and closure applications in front of closure applications, at
 further entry premises**, at the counted result relation at headroom 0:
 `ClosureCasesReadyOn.closureCountedRecursiveAt` at `CountedResultRelation`, whose `leaf` is
-`ClosureOwnedBodyReady.closureCountedRecursive` (from the calls `closed`, `refined`, `entries` and
-the applications at no further premise, `applications`) and whose `returns` is
+`ClosureOwnedBodyReady.closureCountedRecursiveWith` (from the calls `closed`, `refined`, `entries`,
+the applications `applications` and `applicationsWith`, the kept premises and the Nat calls of the
+body at `contracts`, `contractsRefine`) and whose `returns` is
 `LocatedEntryRelation.countedReturnRecursive` under the further entry premises
-(`LocatedRecursiveWith.append_entryPremises`).
+(`LocatedRecursiveWith.append_entryPremises`). The body may also have contract call
+`let`s of the map `contracts` of the contract primitives to their C functions: the calls of `R`
+outside `P` are calls of the primitives, since they are closed calls of `P` (`closed`,
+`Source.closedCall_prim_of_undeclared`), and the typed calls of the primitives refine over
+`contracts` from the worlds of `CountsReady 0`, the closure blocks and `extra` (`contractsRefine`,
+which holds by default at the empty map `contracts := fun _ => none`).
 -/
 theorem
     _root_.CertiLean.CompCert.V318.Concrete.Runtime.ClosureCasesReadyOn.closureCountedRecursiveOn
@@ -1667,12 +2053,12 @@ theorem
     {owned borrowed : List FVarId}
     {room : Nat}
     {tagged shared kinded : List FVarId}
-    {applies closures tails : Bool}
+    {applies closures tails : Bool} {contracts : Name → Option Clight.Function}
     {spines : List (FVarId × List Nat)}
     {body : Code .impure}
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared body)
+        paps applies kinded tails spines contracts owned borrowed room tagged shared body)
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType body)
     (sharedClosures : closures = true → shared = [])
@@ -1727,7 +2113,11 @@ theorem
                     targetMemory) :: extra)
               (FramedResultRelation reserved rootMemory returnType
                 (CountedResultRelation program runtime { primitives with call := R } projectionIds
-                  executionContinuation.callContinuation targetLocals rootAllocation 0))) :
+                  executionContinuation.callContinuation targetLocals rootAllocation 0)))
+    (contractsRefine :
+      CallsRefineAt (WithCounts 0 (ClosureHeapAnd code extra)) program runtime projectionIds P
+        contracts primitives.call := by
+      exact fun _ _ _ _ _ _ _ mapped => nomatch mapped) :
     ClosureCountedRecursiveWith program runtime { primitives with call := R } projectionIds
       callee.directContext callee.lowered functionContinuation executionContinuation targetLocals
       rootAllocation reserved rootMemory sourceJoins (.returned result bodyState)
@@ -1752,12 +2142,16 @@ theorem
       CountedResultRelation program runtime { primitives with call := R } projectionIds
         continuation targetLocals rootAllocation 0)
     (fun _ => fun ready returnsReady =>
-      ready.closureCountedRecursive checkedProgramInput closed refined entries applications
-        resultsObjects baseContext_eq codePointers returnsReady)
+      ready.closureCountedRecursiveWith checkedProgramInput closed refined entries applications
+        resultsObjects baseContext_eq codePointers applicationsWith preserves decrements releases
+        erases frees increments letAssigns contractsRefine returnsReady)
     (fun fvarId _ _ ready =>
       (LocatedEntryRelation.countedReturnRecursive fvarId ready
         (Nat.le_refl 0)).append_entryPremises _)
     restarts
+    ⟨fun _ _ _ _ _ call undeclared _ _ =>
+      Source.closedCall_prim_of_undeclared (closed _ _ _ _ _ call) undeclared,
+      contractsRefine⟩
 
 /-- **The simulation of object `cases` and closure applications in front of closure applications, at
 further entry premises**, for the certificates with no `cases` on a discriminant of any kind:
@@ -1827,6 +2221,7 @@ theorem
     applications resultsObjects baseContext_eq codePointers ready returnsReady sharedClosures
     allocated applicationsWith preserves decrements releases erases frees increments letAssigns
     (fun nonempty => absurd rfl nonempty) (fun allowed => absurd allowed Bool.false_ne_true)
+    (contractsRefine := fun _ _ _ _ _ _ _ mapped => nomatch mapped)
     reservedValid rootAvoids rootBelow localsUnreserved located counts
     ⟨holds.1, holds.2.1, holds.2.2.1, holds.2.2.2, KindedBounded.nil,
       fun _ _ member => nomatch member⟩
@@ -1965,459 +2360,6 @@ theorem closureCountedRecursive
       applications resultsObjects baseContext_eq codePointers ready returnsReady sharedClosures
       allocated)
     fun _ holds => ⟨holds.1, holds.2.1, holds.2.2, nofun⟩
-
-/--
-**The counted call of a generated function whose body has `cases` on parameters of any kind, at
-further entry premises.**
-
-Under the premises of `ClosureCasesReadyWith.closureCountedCallRunToWith`, when the body
-`callee.code` is certified by `ClosureCasesReadyOn … paps applies` with the locals of the
-parameters that `kinded` selects as the discriminants of any kind, on the owned locals of the
-parameters that `keep` selects, no borrowed local, the room `room` and the locals of the parameters
-that `tagged` and `shared` select, every terminating run of it is the same
-`CountedClightCallRunAboveTo` of `callee.lowered.function`, when moreover the arguments that
-`kinded` selects are tagged scalars whose payload is below `2^32` or heap values (`kinds`) and,
-when `kinded` selects a parameter, a member of `extra` gives `OtherHeaders` (`others`). The entry
-fact is that of `ClosureCasesReadyWith.closureCountedCallRunToWith` with `KindedBounded` of the
-bound state, which reads the arguments that `kinded` selects at those parameters
-(`keptArguments_of_bindParams`); the call is
-`CountedClightCallRunAboveTo.of_closureCountedRecursiveWith` of
-`ClosureCasesReadyOn.closureCountedRecursiveOn` at no self tail call (`tails := false`). The
-locals of `spines` hold spine values at the entry when the arguments do at their parameters
-(`spined`, `ParametersSpines`; `LiveSpines.of_enter`).
--/
-theorem
-    _root_.CertiLean.CompCert.V318.Concrete.Runtime.ClosureCasesReadyOn.closureCountedCallRunToOn
-    (above : (Block → Prop) → BlockAllocation → Memory.State → Prop)
-    (callee : GeneratedCallee program runtime)
-    {extra : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
-    (applicationsWith :
-      CountedApplicationsRefineWith runtime projectionIds code primitives.applyClosure 0 extra)
-    (preserves : ∀ premise ∈ extra, KeepsPreserveTarget premise)
-    (decrements : ∀ premise ∈ extra, KeepsDecrement premise)
-    (releases : ∀ premise ∈ extra, KeepsRelease premise)
-    (erases : ∀ premise ∈ extra, KeepsErase premise)
-    (frees : ∀ premise ∈ extra, KeepsFree premise)
-    (increments : ∀ premise ∈ extra, KeepsIncrementZero premise)
-    (letAssigns : ∀ premise ∈ extra, KeepsLetAssign premise)
-    (heaps :
-      ∀ premise ∈ extra, ∀ ⦃allocation : BlockAllocation⦄ ⦃source later : Runtime.State⦄
-        ⦃memory : Memory.State⦄,
-        premise allocation source memory → later.heap = source.heap →
-          premise allocation later memory)
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    {paps : List Name}
-    (codePointers :
-      ∀ {f : Name}, f ∈ paps → ∀ {info : Direct.FunctionInfo}
-        (source :
-          PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
-        block, (clightModel program runtime).findSymbol source.identifier = some block →
-          code f = .pointer block Offset.zero)
-    (keep tagged shared kinded : Param .impure → Bool) {applies : Bool} {room : Nat}
-    {closures : Bool} {spines : List (FVarId × List Nat)}
-    (ready :
-      ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies ((callee.declaration.params.toList.filter kinded).map Param.fvarId) false
-        spines
-        ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
-        ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
-        ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code)
-    (others :
-      (callee.declaration.params.toList.filter kinded).map Param.fvarId ≠ [] →
-        ∃ premise ∈ extra, ∀ allocation state memory, premise allocation state memory →
-          OtherHeaders allocation.embedding state.heap memory)
-    {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
-    {result : Runtime.Value}
-    (entry :
-      CertiLean.Runtime.ArgumentsReady
-        (keptArguments keep callee.declaration.params.toList arguments) state closures)
-    (fits : CountsFit room state)
-    (tags :
-      ∀ value ∈ keptArguments tagged callee.declaration.params.toList arguments,
-        ObjectTagDiscriminant state value)
-    (kinds :
-      ∀ value ∈ keptArguments kinded callee.declaration.params.toList arguments,
-        value.ObjectCaseTagBounded)
-    (spined : ParametersSpines spines state callee.declaration.params.toList arguments)
-    (apart :
-      applies = true → ∀ value ∈ keptArguments tagged callee.declaration.params.toList arguments,
-        ∀ address, value = .heap address →
-          ¬ CertiLean.Runtime.Reaches state
-            (keptArguments keep callee.declaration.params.toList arguments) address)
-    (sharedArguments :
-      CertiLean.Runtime.SharedValues
-        (keptArguments shared callee.declaration.params.toList arguments) state)
-    (sharedClosures : closures = true → ∀ param, shared param = false)
-    (nodup : (callee.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
-    (typed : ParametersTyped callee.declaration.params.toList arguments)
-    (bound :
-      bindParams (Runtime.model { primitives with call := R }) callee.declaration.params.toList
-        arguments (Source.Model.enter state) = some entryState)
-    (execution :
-      Exec (Runtime.model { primitives with call := R }) .empty entryState callee.code
-        (.returned result bodyState)) :
-    CountedClightCallRunAboveTo above
-      (fun allocation sourceState memory =>
-        EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory ∧
-          ∀ premise ∈ extra, premise allocation sourceState memory)
-      (fun _ _ _ => True) program runtime projectionIds callee.lowered.function
-      (GeneratedValueType · callee.declaration.type) 0 0
-      (nonvoidEntries callee.declaration.params.toList arguments) state
-      (Source.Model.leave state bodyState) result := by
-  obtain ⟨reads, heap_eq, -, -⟩ := keptArguments_of_bindParams tagged nodup bound
-  obtain ⟨sharedReads, -, -, -⟩ := keptArguments_of_bindParams shared nodup bound
-  obtain ⟨kindedReads, -, -, -⟩ := keptArguments_of_bindParams kinded nodup bound
-  exact CountedClightCallRunAboveTo.of_closureCountedRecursiveWith callee above
-    (primitives := { primitives with call := R })
-    (fun _ allocated _ _ _ =>
-      ClosureCasesReadyOn.closureCountedRecursiveOn checkedProgramInput closed refined entries
-        applications resultsObjects baseContext_eq codePointers ready callee.returnTypesReady
-        (fun isTrue => by simp [List.filter_eq_nil_iff, sharedClosures isTrue]) allocated
-        applicationsWith preserves decrements releases erases frees increments letAssigns others
-        (fun allowed => absurd allowed Bool.false_ne_true))
-    preserves heaps bound
-    (SourceStateTyped.of_bindParams callee.parameterTypes typed
-      (SourceStateTyped.enter callee.directContext state) bound)
-    ⟨⟨CertiLean.Runtime.OwnedLocalsReady.of_bindParamsKept keep nodup bound
-          (entry.of_heap_eq (state' := Source.Model.enter state) rfl rfl),
-        fits.of_heap_eq (CertiLean.Runtime.State.heap_next_of_bindParams bound).1⟩,
-      fun _ member value read =>
-        ObjectTagDiscriminant.of_heap_eq (state := state) heap_eq
-          (tags value (reads ▸ List.mem_filterMap.mpr ⟨_, member, read⟩)),
-      by rw [sharedReads]; exact sharedArguments.of_heap_eq (state := state) heap_eq,
-      fun allowed => TaggedApart.of_bindParams keep tagged nodup bound fun value member =>
-        ⟨ObjectTagDiscriminant.of_heap_eq (state := state) rfl (tags value member),
-          fun address eq reaches => apart allowed value member address eq
-            (CertiLean.Runtime.Reaches.of_heap_eq (state' := Source.Model.enter state) rfl
-              reaches)⟩,
-      fun _ member value read =>
-        kinds value (kindedReads ▸ List.mem_filterMap.mpr ⟨_, member, read⟩),
-      LiveSpines.of_enter nodup spined bound⟩
-    execution
-
-/--
-**The counted call of a generated function that releases owned parameters, applies closures or
-begins with object `cases` before it applies closures, at further entry premises.**
-
-Under the premises of `ClosureCasesReady.closureCountedRecursive`, when the body `callee.code` is
-certified by `ClosureCasesReadyWith … paps applies` on the owned locals of the parameters that
-`keep` selects, no borrowed local, the room `room` and the locals of the parameters that `tagged`
-and `shared` select, every terminating run of it, in the model of `primitives` with the calls `R`,
-entered with arguments of the parameter types bound in the frame `Source.Model.enter state` under
-distinct parameter names, to `result` in `bodyState`, is a `CountedClightCallRunAboveTo` of
-`callee.lowered.function` from headroom 0 to headroom 0, from the caller worlds of every `above`,
-from `state` to `Source.Model.leave state bodyState` with `result`: from every caller whose memory
-has the counts of `state` (`CountsReady 0`), relates its closure objects to their blocks by `code`
-and meets every member of `extra`, the call returns with `CountsReady 0` of the final state, under
-the premises on the arguments of `ClosureCasesReadyWith.closureCountedCallRunTo` (`entry`, `fits`,
-`tags`, `apart`, `sharedArguments`, `sharedClosures`), when the closure applications of the
-certificate keep the members of `extra` (`applicationsWith`), every member of `extra` has the laws
-of `ClosureCasesReadyWith.closureCountedRecursiveWith` (`preserves`, `decrements`, `releases`,
-`erases`, `frees`, `increments`, `letAssigns`) and reads the source state only through its heap
-(`heaps`). The entry fact is that of `ClosureCasesReadyWith.closureCountedCallRunTo`; the call is
-`CountedClightCallRunAboveTo.of_closureCountedRecursiveWith` of
-`ClosureCasesReadyWith.closureCountedRecursiveWith`, from the entries of the arguments at the
-parameters that are not void (`nonvoidEntries`), the arguments that the C function takes. It is
-`ClosureCasesReadyOn.closureCountedCallRunToOn` at no parameter of any kind
-(`kinded := fun _ => false`).
--/
-theorem
-    _root_.CertiLean.CompCert.V318.Concrete.Runtime.ClosureCasesReadyWith.closureCountedCallRunToWith
-    (above : (Block → Prop) → BlockAllocation → Memory.State → Prop)
-    (callee : GeneratedCallee program runtime)
-    {extra : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
-    (applicationsWith :
-      CountedApplicationsRefineWith runtime projectionIds code primitives.applyClosure 0 extra)
-    (preserves : ∀ premise ∈ extra, KeepsPreserveTarget premise)
-    (decrements : ∀ premise ∈ extra, KeepsDecrement premise)
-    (releases : ∀ premise ∈ extra, KeepsRelease premise)
-    (erases : ∀ premise ∈ extra, KeepsErase premise)
-    (frees : ∀ premise ∈ extra, KeepsFree premise)
-    (increments : ∀ premise ∈ extra, KeepsIncrementZero premise)
-    (letAssigns : ∀ premise ∈ extra, KeepsLetAssign premise)
-    (heaps :
-      ∀ premise ∈ extra, ∀ ⦃allocation : BlockAllocation⦄ ⦃source later : Runtime.State⦄
-        ⦃memory : Memory.State⦄,
-        premise allocation source memory → later.heap = source.heap →
-          premise allocation later memory)
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    {paps : List Name}
-    (codePointers :
-      ∀ {f : Name}, f ∈ paps → ∀ {info : Direct.FunctionInfo}
-        (source :
-          PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
-        block, (clightModel program runtime).findSymbol source.identifier = some block →
-          code f = .pointer block Offset.zero)
-    (keep tagged shared : Param .impure → Bool) {applies : Bool} {room : Nat} {closures : Bool}
-    (ready :
-      ClosureCasesReadyWith certified program runtime projectionIds P primitives functions callee
-        paps applies ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
-        ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
-        ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code)
-    {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
-    {result : Runtime.Value}
-    (entry :
-      CertiLean.Runtime.ArgumentsReady
-        (keptArguments keep callee.declaration.params.toList arguments) state closures)
-    (fits : CountsFit room state)
-    (tags :
-      ∀ value ∈ keptArguments tagged callee.declaration.params.toList arguments,
-        ObjectTagDiscriminant state value)
-    (apart :
-      applies = true → ∀ value ∈ keptArguments tagged callee.declaration.params.toList arguments,
-        ∀ address, value = .heap address →
-          ¬ CertiLean.Runtime.Reaches state
-            (keptArguments keep callee.declaration.params.toList arguments) address)
-    (sharedArguments :
-      CertiLean.Runtime.SharedValues
-        (keptArguments shared callee.declaration.params.toList arguments) state)
-    (sharedClosures : closures = true → ∀ param, shared param = false)
-    (nodup : (callee.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
-    (typed : ParametersTyped callee.declaration.params.toList arguments)
-    (bound :
-      bindParams (Runtime.model { primitives with call := R }) callee.declaration.params.toList
-        arguments (Source.Model.enter state) = some entryState)
-    (execution :
-      Exec (Runtime.model { primitives with call := R }) .empty entryState callee.code
-        (.returned result bodyState)) :
-    CountedClightCallRunAboveTo above
-      (fun allocation sourceState memory =>
-        EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory ∧
-          ∀ premise ∈ extra, premise allocation sourceState memory)
-      (fun _ _ _ => True) program runtime projectionIds callee.lowered.function
-      (GeneratedValueType · callee.declaration.type) 0 0
-      (nonvoidEntries callee.declaration.params.toList arguments) state
-      (Source.Model.leave state bodyState) result := by
-  have none_eq :
-      (callee.declaration.params.toList.filter fun _ => false).map Param.fvarId = [] := by
-    simp
-  exact ClosureCasesReadyOn.closureCountedCallRunToOn checkedProgramInput closed refined entries
-    applications resultsObjects above callee applicationsWith preserves decrements releases erases
-    frees increments letAssigns heaps baseContext_eq codePointers keep tagged shared
-    (fun _ => false) (by rw [none_eq]; exact ready) (fun nonempty => absurd none_eq nonempty)
-    (spines := []) entry fits tags
-    (by rw [keptArguments_false typed]; exact fun _ member => nomatch member)
-    (fun _ _ _ _ member => nomatch member) apart
-    sharedArguments sharedClosures nodup typed bound execution
-
-/--
-**The counted call of a generated function that releases owned parameters, applies closures or
-begins with object `cases` before it applies closures (claim level (1)).** It is
-`ClosureCasesReadyWith.closureCountedCallRunToWith` at `extra := []`, with `applications` as both
-application contracts.
-
-Under the premises of `ClosureCasesReady.closureCountedRecursive`, when the body `callee.code` is
-certified by `ClosureCasesReadyWith … paps applies` on the owned locals of the parameters that
-`keep` selects, no borrowed local, the room `room` and the locals of the parameters that `tagged`
-and `shared` select, every terminating run of it, in the model of `primitives` with the calls `R`,
-entered with arguments of the parameter types bound in the frame `Source.Model.enter state` under
-distinct parameter names, to `result` in `bodyState`, is a `CountedClightCallRunAboveTo` of
-`callee.lowered.function` from headroom 0 to headroom 0, from the caller worlds of every `above`,
-from `state` to `Source.Model.leave state bodyState` with `result`: from every caller whose memory
-has the counts of `state` (`CountsReady 0`) and relates its closure objects to their blocks by
-`code`, the call returns with `CountsReady 0` of the final state, when the arguments that `keep`
-selects are `Runtime.ArgumentsReady` at `closures` in `state` (`entry`), its counts have room for
-`room` (`fits`), the arguments that `tagged` selects are constructor values in `state` (`tags`)
-whose objects, when `applies` is `true`, the arguments that `keep` selects do not reach (`apart`),
-and the arguments that `shared` selects are `SharedValues` in `state` (`sharedArguments`), where
-`closures` is `false` when `shared` selects a parameter (`sharedClosures`). The entry fact is
-`OwnedLocalsReady.of_bindParamsKept` with `CountsFit` of the bound state, whose heap is that of
-`state` (`State.heap_next_of_bindParams`), the constructor values and the `SharedValues` that
-binding reads from the tagged and the shared locals (`keptArguments_of_bindParams`), and their
-`TaggedApart` (`TaggedApart.of_bindParams`), from the entries of the arguments at the parameters
-that are not void (`nonvoidEntries`), the arguments that the C function takes. It is the run of a
-callee with owned parameters that a caller holding those arguments can use, as the counts after
-the return are part of it.
--/
-theorem
-    _root_.CertiLean.CompCert.V318.Concrete.Runtime.ClosureCasesReadyWith.closureCountedCallRunTo
-    (above : (Block → Prop) → BlockAllocation → Memory.State → Prop)
-    (callee : GeneratedCallee program runtime)
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    {paps : List Name}
-    (codePointers :
-      ∀ {f : Name}, f ∈ paps → ∀ {info : Direct.FunctionInfo}
-        (source :
-          PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
-        block, (clightModel program runtime).findSymbol source.identifier = some block →
-          code f = .pointer block Offset.zero)
-    (keep tagged shared : Param .impure → Bool) {applies : Bool} {room : Nat} {closures : Bool}
-    (ready :
-      ClosureCasesReadyWith certified program runtime projectionIds P primitives functions callee
-        paps applies ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
-        ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
-        ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code)
-    {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
-    {result : Runtime.Value}
-    (entry :
-      CertiLean.Runtime.ArgumentsReady
-        (keptArguments keep callee.declaration.params.toList arguments) state closures)
-    (fits : CountsFit room state)
-    (tags :
-      ∀ value ∈ keptArguments tagged callee.declaration.params.toList arguments,
-        ObjectTagDiscriminant state value)
-    (apart :
-      applies = true → ∀ value ∈ keptArguments tagged callee.declaration.params.toList arguments,
-        ∀ address, value = .heap address →
-          ¬ CertiLean.Runtime.Reaches state
-            (keptArguments keep callee.declaration.params.toList arguments) address)
-    (sharedArguments :
-      CertiLean.Runtime.SharedValues
-        (keptArguments shared callee.declaration.params.toList arguments) state)
-    (sharedClosures : closures = true → ∀ param, shared param = false)
-    (nodup : (callee.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
-    (typed : ParametersTyped callee.declaration.params.toList arguments)
-    (bound :
-      bindParams (Runtime.model { primitives with call := R }) callee.declaration.params.toList
-        arguments (Source.Model.enter state) = some entryState)
-    (execution :
-      Exec (Runtime.model { primitives with call := R }) .empty entryState callee.code
-        (.returned result bodyState)) :
-    CountedClightCallRunAboveTo above
-      (fun allocation sourceState memory =>
-        EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory)
-      (fun _ _ _ => True) program runtime projectionIds callee.lowered.function
-      (GeneratedValueType · callee.declaration.type) 0 0
-      (nonvoidEntries callee.declaration.params.toList arguments) state
-      (Source.Model.leave state bodyState) result := by
-  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-    temporary aboveHolds relation counts closureBlocks valid related casted
-  exact ClosureCasesReadyWith.closureCountedCallRunToWith checkedProgramInput closed refined
-    entries applications resultsObjects above callee baseContext_eq codePointers keep tagged shared
-    ready entry fits tags apart sharedArguments sharedClosures nodup typed bound execution
-    (extra := []) (applicationsWith := applications) (preserves := fun _ member => nomatch member)
-    (decrements := fun _ member => nomatch member) (releases := fun _ member => nomatch member)
-    (erases := fun _ member => nomatch member) (frees := fun _ member => nomatch member)
-    (increments := fun _ member => nomatch member) (letAssigns := fun _ member => nomatch member)
-    (heaps := fun _ member => nomatch member) reserved allocation memory argumentValues caller
-    callerLocals callerTemps continuation temporary aboveHolds relation counts
-    ⟨closureBlocks, fun _ member => nomatch member⟩ valid related casted
-
-/--
-**The counted call of a generated function that releases owned parameters or begins with object
-`cases` before it applies closures (claim level (1)).** It is
-`ClosureCasesReadyWith.closureCountedCallRunTo` at `applies := false`, whose premise `apart` is
-vacuous: under the premises of `closureCountedRecursive`, when the body `callee.code` is certified
-by `ClosureCasesReady … paps` on the owned locals of the parameters that `keep` selects, no
-borrowed local, the room `room` and the locals of the parameters that `tagged` and `shared` select,
-every terminating run of it, entered with arguments of the parameter types bound in the frame
-`Source.Model.enter state` under distinct parameter names, to `result` in `bodyState`, is a
-`CountedClightCallRunAboveTo` of `callee.lowered.function` from headroom 0 to headroom 0, from the
-caller worlds of every `above`, from `state` to `Source.Model.leave state bodyState` with `result`,
-when the arguments that `keep` selects are `Runtime.ArgumentsReady` at `closures` in `state`
-(`entry`), its counts have room for `room` (`fits`), the arguments that `tagged` selects are
-constructor values in `state` (`tags`) and the arguments that `shared` selects are `SharedValues`
-in `state` (`sharedArguments`), where `closures` is `false` when `shared` selects a parameter
-(`sharedClosures`). The run is stated from all the arguments, by
-`CountedClightCallRunAboveTo.allArguments` from the run at the non-void entries.
--/
-theorem closureCountedCallRunTo
-    (above : (Block → Prop) → BlockAllocation → Memory.State → Prop)
-    (callee : GeneratedCallee program runtime)
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    {paps : List Name}
-    (codePointers :
-      ∀ {f : Name}, f ∈ paps → ∀ {info : Direct.FunctionInfo}
-        (source :
-          PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
-        block, (clightModel program runtime).findSymbol source.identifier = some block →
-          code f = .pointer block Offset.zero)
-    (keep tagged shared : Param .impure → Bool) {room : Nat} {closures : Bool}
-    (ready :
-      ClosureCasesReady certified program runtime projectionIds P primitives functions callee
-        paps ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
-        ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
-        ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code)
-    {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
-    {result : Runtime.Value}
-    (entry :
-      CertiLean.Runtime.ArgumentsReady
-        (keptArguments keep callee.declaration.params.toList arguments) state closures)
-    (fits : CountsFit room state)
-    (tags :
-      ∀ value ∈ keptArguments tagged callee.declaration.params.toList arguments,
-        ObjectTagDiscriminant state value)
-    (sharedArguments :
-      CertiLean.Runtime.SharedValues
-        (keptArguments shared callee.declaration.params.toList arguments) state)
-    (sharedClosures : closures = true → ∀ param, shared param = false)
-    (nodup : (callee.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
-    (typed : ParametersTyped callee.declaration.params.toList arguments)
-    (bound :
-      bindParams (Runtime.model { primitives with call := R }) callee.declaration.params.toList
-        arguments (Source.Model.enter state) = some entryState)
-    (execution :
-      Exec (Runtime.model { primitives with call := R }) .empty entryState callee.code
-        (.returned result bodyState)) :
-    CountedClightCallRunAboveTo above
-      (fun allocation sourceState memory =>
-        EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory)
-      (fun _ _ _ => True) program runtime projectionIds callee.lowered.function
-      (GeneratedValueType · callee.declaration.type) 0 0 arguments state
-      (Source.Model.leave state bodyState) result :=
-  CountedClightCallRunAboveTo.allArguments (bindParams_length_eq_of_some bound)
-    callee.parameters_length
-    (ClosureCasesReadyWith.closureCountedCallRunTo checkedProgramInput closed refined entries
-      applications resultsObjects above callee baseContext_eq codePointers keep tagged shared ready
-      entry fits tags nofun sharedArguments sharedClosures nodup typed bound execution)
-
-/--
-**The call of a generated function that releases owned parameters before it applies closures
-(claim level (1)).**
-
-Under the premises of `ClosureOwnedBodyReady.closureCountedRecursive` (`codePointers` among
-them), when the body `callee.code` is certified by `ClosureOwnedBodyReady … paps` on the owned
-locals of the parameters
-that `keep` selects, with no borrowed local, and the room `room`, every terminating run of it, in
-the model of `primitives` with the calls `R`, entered with arguments of the parameter types bound in
-the frame `Source.Model.enter state` under distinct parameter names, to `result` in `bodyState`, is
-a `ClosureCountedCallRun` of `callee.lowered.function` at `code` and headroom 0, from `state` to
-`Source.Model.leave state bodyState` with `result`, when the selected arguments are
-`Runtime.ArgumentsReady` at `closures` in `state` (`entry`, at any `closures`) and its counts have
-room for `room` (`fits`). The other arguments, closures among them, are unconstrained. It is
-`ClosureCasesReady.closureCountedCallRunTo` at `ClosureCasesReadyWith.owned` and no tagged and
-no shared parameter, whose premises on the tagged and the shared arguments are vacuous
-(`keptArguments_false`), without the counts after the return (`ClosureCountedCallRun.of_aboveTo`).
--/
-theorem
-    _root_.CertiLean.CompCert.V318.Concrete.Runtime.ClosureOwnedBodyReady.closureCountedCallRun
-    (callee : GeneratedCallee program runtime)
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    {paps : List Name}
-    (codePointers :
-      ∀ {f : Name}, f ∈ paps → ∀ {info : Direct.FunctionInfo}
-        (source :
-          PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
-        block, (clightModel program runtime).findSymbol source.identifier = some block →
-          code f = .pointer block Offset.zero)
-    (keep : Param .impure → Bool) {room : Nat} {closures : Bool}
-    (ready :
-      ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room callee.code)
-    {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
-    {result : Runtime.Value}
-    (entry :
-      CertiLean.Runtime.ArgumentsReady
-        (keptArguments keep callee.declaration.params.toList arguments) state closures)
-    (fits : CountsFit room state)
-    (nodup : (callee.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
-    (typed : ParametersTyped callee.declaration.params.toList arguments)
-    (bound :
-      bindParams (Runtime.model { primitives with call := R }) callee.declaration.params.toList
-        arguments (Source.Model.enter state) = some entryState)
-    (execution :
-      Exec (Runtime.model { primitives with call := R }) .empty entryState callee.code
-        (.returned result bodyState)) :
-    ClosureCountedCallRun program runtime projectionIds callee.lowered.function
-      (GeneratedValueType · callee.declaration.type) code 0 arguments state
-      (Source.Model.leave state bodyState) result :=
-  .of_aboveTo
-    (ClosureCasesReady.closureCountedCallRunTo checkedProgramInput closed refined entries
-      applications resultsObjects (fun _ _ _ => True) callee baseContext_eq codePointers keep
-      (fun _ => false) (fun _ => false) (ClosureCasesReadyWith.owned ready) entry fits
-      (by rw [keptArguments_false typed]; intro _ member; cases member)
-      (by rw [keptArguments_false typed]; intro _ member; cases member) (fun _ _ => rfl) nodup
-      typed bound execution)
 
 end
 

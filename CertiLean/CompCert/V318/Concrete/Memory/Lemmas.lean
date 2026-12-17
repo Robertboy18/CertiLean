@@ -487,6 +487,45 @@ theorem State.AgreesAt.loadBytes
     offset (offset + count) .readable]
   rw [agreement.contents]
 
+/-- A successful typed store writes the encoded value into its block and changes nothing else. -/
+theorem State.eq_of_store
+    {memory stored : State}
+    {chunk : Clight.MemoryChunk}
+    {block : Block}
+    {offset : Int}
+    {value : Value}
+    (storedEquation :
+      memory.store chunk block offset value = some stored) :
+    stored =
+      { memory with
+        contents :=
+          updateBlock memory.contents block
+            (setCells (encode chunk value) offset (memory.contents block)) } := by
+  simp only [State.store] at storedEquation
+  split at storedEquation
+  · simp only [Option.some.injEq] at storedEquation
+    exact storedEquation.symm
+  · contradiction
+
+/-- A successful byte store writes its cells into its block and changes nothing else. -/
+theorem State.eq_of_storeBytes
+    {memory stored : State}
+    {block : Block}
+    {offset : Int}
+    {cells : List MemValue}
+    (storedEquation :
+      memory.storeBytes block offset cells = some stored) :
+    stored =
+      { memory with
+        contents :=
+          updateBlock memory.contents block
+            (setCells cells offset (memory.contents block)) } := by
+  simp only [State.storeBytes] at storedEquation
+  split at storedEquation
+  · simp only [Option.some.injEq] at storedEquation
+    exact storedEquation.symm
+  · contradiction
+
 theorem State.store_agreesAt_of_ne
     {memory stored : State}
     {chunk : Clight.MemoryChunk}
@@ -497,18 +536,14 @@ theorem State.store_agreesAt_of_ne
     (storedEquation :
       memory.store chunk storedBlock offset value = some stored) :
     memory.AgreesAt stored observedBlock := by
-  simp only [State.store] at storedEquation
-  split at storedEquation
-  · simp only [Option.some.injEq] at storedEquation
-    subst stored
-    exact
-      {
-        contents := by
-          simp [different]
-        currentPermission := rfl
-        maximumPermission := rfl
-      }
-  · contradiction
+  obtain rfl := State.eq_of_store storedEquation
+  exact
+    {
+      contents := by
+        simp [different]
+      currentPermission := rfl
+      maximumPermission := rfl
+    }
 
 theorem State.storeBytes_agreesAt_of_ne
     {memory stored : State}
@@ -519,18 +554,14 @@ theorem State.storeBytes_agreesAt_of_ne
     (storedEquation :
       memory.storeBytes storedBlock offset cells = some stored) :
     memory.AgreesAt stored observedBlock := by
-  simp only [State.storeBytes] at storedEquation
-  split at storedEquation
-  · simp only [Option.some.injEq] at storedEquation
-    subst stored
-    exact
-      {
-        contents := by
-          simp [different]
-        currentPermission := rfl
-        maximumPermission := rfl
-      }
-  · contradiction
+  obtain rfl := State.eq_of_storeBytes storedEquation
+  exact
+    {
+      contents := by
+        simp [different]
+      currentPermission := rfl
+      maximumPermission := rfl
+    }
 
 /--
 Loading the exact location of a successful typed store returns the decoded
@@ -1302,12 +1333,8 @@ theorem State.nextBlock_store
     (storedEquation :
       memory.store chunk block offset value = some stored) :
     stored.nextBlock = memory.nextBlock := by
-  simp only [State.store] at storedEquation
-  split at storedEquation
-  · simp only [Option.some.injEq] at storedEquation
-    subst stored
-    rfl
-  · contradiction
+  obtain rfl := State.eq_of_store storedEquation
+  rfl
 
 /-- A successful byte store leaves the allocation frontier unchanged. -/
 theorem State.nextBlock_storeBytes
@@ -1318,12 +1345,8 @@ theorem State.nextBlock_storeBytes
     (storedEquation :
       memory.storeBytes block offset cells = some stored) :
     stored.nextBlock = memory.nextBlock := by
-  simp only [State.storeBytes] at storedEquation
-  split at storedEquation
-  · simp only [Option.some.injEq] at storedEquation
-    subst stored
-    rfl
-  · contradiction
+  obtain rfl := State.eq_of_storeBytes storedEquation
+  rfl
 
 /--
 A successful typed store to a block that was not valid in the earlier memory
@@ -1708,12 +1731,8 @@ theorem State.validAccess_store
         trackedPermission =
       memory.validAccess trackedChunk trackedBlock trackedOffset
         trackedPermission := by
-  simp only [State.store] at storedEquation
-  split at storedEquation
-  · simp only [Option.some.injEq] at storedEquation
-    subst stored
-    rfl
-  · contradiction
+  obtain rfl := State.eq_of_store storedEquation
+  rfl
 
 /-- Every successful typed store preserves every range-permission query. -/
 theorem State.rangePermission_store
@@ -1730,12 +1749,8 @@ theorem State.rangePermission_store
     (requested : Permission) :
     stored.rangePermission kind trackedBlock low high requested =
       memory.rangePermission kind trackedBlock low high requested := by
-  simp only [State.store] at storedEquation
-  split at storedEquation
-  · simp only [Option.some.injEq] at storedEquation
-    subst stored
-    rfl
-  · contradiction
+  obtain rfl := State.eq_of_store storedEquation
+  rfl
 
 /-- Every successful byte store preserves every range-permission query. -/
 theorem State.rangePermission_storeBytes
@@ -1751,12 +1766,8 @@ theorem State.rangePermission_storeBytes
     (requested : Permission) :
     stored.rangePermission kind trackedBlock low high requested =
       memory.rangePermission kind trackedBlock low high requested := by
-  simp only [State.storeBytes] at storedEquation
-  split at storedEquation
-  · simp only [Option.some.injEq] at storedEquation
-    subst stored
-    rfl
-  · contradiction
+  obtain rfl := State.eq_of_storeBytes storedEquation
+  rfl
 
 /-- Every successful Clight assignment preserves all permission queries. -/
 theorem rangePermission_assignLocation
@@ -1931,12 +1942,8 @@ theorem State.currentPermission_store
     {value : Value}
     (storedEquation : memory.store chunk block offset value = some stored) :
     stored.currentPermission = memory.currentPermission := by
-  simp only [State.store] at storedEquation
-  split at storedEquation
-  · simp only [Option.some.injEq] at storedEquation
-    subst stored
-    rfl
-  · contradiction
+  obtain rfl := State.eq_of_store storedEquation
+  rfl
 
 /-- `State.malloc` succeeds for every nonnegative size. -/
 theorem State.malloc_exists

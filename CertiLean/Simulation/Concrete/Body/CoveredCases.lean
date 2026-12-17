@@ -351,11 +351,11 @@ theorem HeapImage.sourceFrom_tagsFit :
         fun address candidate lookup => by
           by_cases fresh : address = state.next
           · subst fresh
-            rw [CertiLean.Runtime.State.allocateConstructor_lookup] at lookup
+            rw [CertiLean.Runtime.State.allocate_lookup] at lookup
             cases lookup
             exact ⟨object.objectFields, rfl, fieldsFit object List.mem_cons_self⟩
-          · have old : (state.allocateConstructor object.info
-                (object.objectFields.map ImageValue.source)).1.heap address =
+          · have old : (state.allocate (object.sourceObject
+                (object.objectFields.map ImageValue.source))).1.heap address =
                   state.heap address :=
               CertiLean.Runtime.Heap.insert_other _ _ _ _ fresh
             rw [old] at lookup

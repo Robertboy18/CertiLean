@@ -204,29 +204,6 @@ theorem ofAmbient
       (hstates.read_eq fvarId)
 
 /--
-Agreement on a larger live set implies agreement on a smaller set
-while retaining the same protected locals.
--/
-theorem monoUsed
-    {before after : UsedLocalDecls}
-    {ambient : FVarId → Prop}
-    {left right : State}
-    (hstates :
-      State.AgreesOnUsedOr after ambient left right)
-    (hlive :
-      ∀ fvarId, UsedLocalDecls.Live before fvarId →
-        UsedLocalDecls.Live after fvarId) :
-    State.AgreesOnUsedOr before ambient left right where
-  heap_eq := hstates.heap_eq
-  next_eq := hstates.next_eq
-  read_eq := by
-    intro fvarId hprotected
-    exact hstates.read_eq fvarId <|
-      hprotected.elim
-        (fun hliveBefore => Or.inl (hlive fvarId hliveBefore))
-        Or.inr
-
-/--
 Agreement on one live set covers another when every requested identifier is
 either live in the original set or protected by the ambient predicate.
 -/
@@ -248,6 +225,22 @@ theorem monoCovered
       hprotected.elim
         (hcovered fvarId)
         Or.inr
+
+/--
+Agreement on a larger live set implies agreement on a smaller set
+while retaining the same protected locals.
+-/
+theorem monoUsed
+    {before after : UsedLocalDecls}
+    {ambient : FVarId → Prop}
+    {left right : State}
+    (hstates :
+      State.AgreesOnUsedOr after ambient left right)
+    (hlive :
+      ∀ fvarId, UsedLocalDecls.Live before fvarId →
+        UsedLocalDecls.Live after fvarId) :
+    State.AgreesOnUsedOr before ambient left right :=
+  monoCovered hstates fun fvarId hliveBefore => .inl (hlive fvarId hliveBefore)
 
 /--
 Case-tag observation is identical in states with equal heaps.

@@ -52,7 +52,8 @@ example {runtime : Concrete.Runtime.Interface} {primitives : CertiLean.Runtime.P
     {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
     {functions : Name → Option Clight.Function} :
     CalleeBodyReadyWith programCertificate checked runtime projectionIds P primitives functions
-      (callee runtime) false [] [] true false code :=
+      (callee runtime) false [] [] true false
+        (LoopParameters.loopCode trueArm) :=
   BodyModule.checkAt_sound_selfTails
     (profile := { literal := some ⟨literalRefinement⟩, boxHeader := some ⟨lp64BoxHeader⟩ })
     (module := {}) (witness := .cases [.leaf, .value .hole]) (by validate_rfl) (by validate_rfl)
@@ -95,7 +96,7 @@ example {runtime : Concrete.Runtime.Interface} {primitives : CertiLean.Runtime.P
     BodyProfile.checkSelfTails
       ({ literal := some ⟨literalRefinement⟩, boxHeader := some ⟨lp64BoxHeader⟩ } :
         BodyProfile checked runtime projectionIds Config.lp64Facts.header primitives)
-      (callee runtime) (.cases [.leaf, .hole]) code = false := by
+      (callee runtime) (.cases [.leaf, .hole]) (LoopParameters.loopCode trueArm) = false := by
   validate_rfl
 
 /-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/

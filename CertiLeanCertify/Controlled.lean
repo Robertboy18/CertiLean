@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import Lean.Elab.ComputedFields
 import CertiLeanCertify.Builtin
 import CertiLeanCertify.CompilerData
 
@@ -112,6 +113,28 @@ def reducibilityStatuses (final : Environment) : Array (Name × ReducibilityStat
     | some _, status => statuses.push (name, status)
 
 /--
+Whether `@[implemented_by implementation]` on `name` is an entry that the setup of a computed field
+(`Lean.Elab.ComputedFields`) gives in the environment `env`: `implementation` is
+`name ++ _override`, the prefix `T` of `name` is an inductive type of which a declaration `T.f`
+carries `@[computed_field]` (an attribute that only the elaboration of the `with` block of an
+inductive type sets), `T._impl` is an inductive type, and `name` is `T.casesOn`, a constructor of
+`T` or a declaration with `@[computed_field]`. The names alone do not decide it: a module may
+declare `N._impl` and `N.f._override` itself.
+-/
+def computedFieldOverride (env : Environment) (name implementation : Name) : Bool :=
+  let type := name.getPrefix
+  let computed := Elab.ComputedFields.computedFieldAttr
+  let field (candidate : Name) : Bool := candidate.getPrefix == type
+  let fields : Bool := match env.getModuleIdxFor? type with
+    | some module => (computed.ext.getModuleEntries env module).any field
+    | none => Std.TreeSet.any (computed.ext.getState env) field
+  implementation == name ++ `_override && fields &&
+    match env.find? type, env.find? (type ++ `_impl) with
+    | some (.inductInfo info), some (.inductInfo _) =>
+      name == mkCasesOnName type || info.ctors.contains name || computed.hasTag env name
+    | _, _ => false
+
+/--
 The environment from which certify's compilation of a module compiles a recorded call of Lean's
 compiler that began in the environment `call`, when the compilation so far left the environment
 `env` (whose attributes are those of the environment after the module's last command): `env` with,
@@ -120,7 +143,8 @@ of the following data, those that `call` has too, and none that it lacks. The `@
 constant whose status in `call` is another getting the default one; the constants tagged
 `@[weak_specialize]` or `@[nospecialize]`; the `@[implemented_by T._override]` entries that the
 setup of a computed field (`Lean.Elab.ComputedFields`) gives the `casesOn`, the constructors and the
-computed fields of a type `T` with `T._impl`; the entries of the caches of closed terms and of
+computed fields of a type `T` with `T._impl` (`computedFieldOverride`); the entries of the caches
+of closed terms and of
 auxiliary declarations (`Lean.closedTermCacheExt`, `Lean.Compiler.LCNF.auxDeclCacheExt`) of `env`
 whose name the cache of `call` has. Lean's compiler of the module compiled the call under the data
 of `call`: an instance is `@[instance_reducible]` only after the `instance` command or `deriving`
@@ -150,8 +174,7 @@ def callEnvironment (call env : Environment) (entries : Compiler.CSimp.State)
   let implemented := (Compiler.implementedByAttr.ext.getState call).2
   let kept (map : NameMap Name) (name : Name) : Bool := implemented.contains name ||
     match map.find? name with
-    | some implementation => !(implementation == name ++ `_override &&
-        env.contains (name.getPrefix ++ `_impl))
+    | some implementation => !computedFieldOverride env name implementation
     | none => true
   let env := Compiler.implementedByAttr.ext.modifyState env fun (names, map) =>
     (names.filter (kept map), map.filter fun name _ => kept map name)

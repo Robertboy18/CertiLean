@@ -153,7 +153,7 @@ theorem addTo_bodyReady :
 theorem addTo_refines :
     EntryCountedRefines addTo.certified.program addTo.certified.function addTo.certified.declaration
       addTo.certified.code 0 addToGlobals :=
-  addTo.certified.ready.entryCountedRefines addTo_bodyReady
+  addTo.certified.ready.entryCountedRefines addTo_bodyReady fun _ => rfl
 
 /-- `addTo.certified.refines` has the statement of `addTo_refines`. -/
 example :

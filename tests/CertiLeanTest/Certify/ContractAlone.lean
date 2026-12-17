@@ -6,7 +6,9 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Certify
 import Std.Time.Date.Unit.Day
+import Std.Time.Duration
 import Std.Time.Format.Modifier
+import Std.Time.Time.PlainTime
 import Std.Time.Time.Unit.Hour
 
 /-!
@@ -68,12 +70,28 @@ closed terms read, from `Closing.Input.CalleeEntryReady.countedDropsTablesModule
 through its once cell, and it calls `Nat.decLe` and `Int.ofNat`: the route takes it alone with
 both tables at the claim with the Nat arithmetic,
 `EndToEnd.CountedDropsNatArithTablesModuleCallRefines`, from `Closing.Input.CalleeEntryReady.countedDropsNatArithTablesModuleCallRefines_linked`, over the
-function map `Closing.Input.contractModuleTableFunctionsNat`. These are examples: the route takes
-every single declaration with checked drops and without the `Int` arithmetic of `lean.h` that reads
-ground statics or closed terms, when no `let` whose local the body drops calls a name of the tables
-(`warmBigLetsModule`). `pairAbs` stays rejected: it releases its argument and reads a closed term
-through its once cell, but it also calls `Int.sub`, of the `Int` arithmetic of `lean.h`, with which
-the route reads no closed term with drops, and `Int.natAbs`, a function of `Int` outside that table.
+function map `Closing.Input.contractModuleTableFunctionsNat`. `hourOfNat`, the `OfNat` instance
+of `Std.Time.Hour.Ordinal`, reads its bounds as closed terms through their once cells and calls
+`Int.ofNat`, `Int.sub`, `Int.emod` and `Int.add`, releasing the temporaries: the route takes it
+alone with both tables at the claim with the `Int` arithmetic,
+`EndToEnd.CountedDropsIntArithTablesModuleCallRefines`, from
+`Closing.Input.CalleeEntryReady.countedDropsIntArithTablesModuleCallRefines_linked`, over the
+function map `Closing.Input.contractModuleTableFunctionsInt`; so does `dayOfNat`, that of
+`Std.Time.Day.Ordinal`. These are examples: the route takes every single declaration with checked
+drops that reads ground statics or closed terms, when no `let` whose local the body drops calls a
+name of the tables (`warmBigLetsModule`). `pairAbs` stays rejected: it releases its argument and
+reads a closed term through its once cell, but it calls both `Int.sub`, of the `Int` arithmetic of
+`lean.h`, and `Int.natAbs`, a function of `Int` outside that table, which the route does not take
+together at the tables.
+
+`durNanos`, the body of `Std.Time.Duration.toNanoseconds`, and `ptSecs`, that of
+`Std.Time.PlainTime.toSeconds`, project the `Int` fields of their structure argument, read closed
+terms through their once cells, call `Int.mul` and `Int.add` and release the temporaries. A module
+that projects a field compiles at the inline-closure header, where the route takes each alone with
+both tables at the claim `EndToEnd.HeaderCountedDropsIntArithTablesModuleCallRefines`, from the same
+theorem `Closing.Input.CalleeEntryReady.countedDropsIntArithTablesModuleCallRefines_linked` at the
+data runtime layers over `dispatcherBase` and the projection identifiers of the generated main.
+These are examples: the route takes every such single declaration at that header.
 
 `addParen`, the body of `Repr.addAppParen`, has no drops: it increments the closed terms that it
 reads through their once cells, sets a scalar field and calls `Nat.decLe`. The route takes it alone
@@ -378,6 +396,77 @@ example (value : Lean.Name → CertiLean.Runtime.Value)
       (List.map EndToEnd.Closing.Input.declaration [i8pow.certified.input])
       i8pow.certified.function i8pow.certified.declaration i8pow.certified.code :=
   i8pow.certified.refines value typed
+
+/-- The hour ordinal of a `Nat`, as the `OfNat` instance of `Std.Time.Hour.Ordinal`: it reads the
+bounds as closed terms through their once cells, calls `Int.ofNat`, `Int.sub`, `Int.emod` and
+`Int.add`, and releases its temporaries. -/
+def hourOfNat (n : Nat) : Std.Time.Hour.Ordinal :=
+  @OfNat.ofNat Std.Time.Hour.Ordinal n inferInstance
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean hourOfNat
+
+/-- The claim of `hourOfNat`: at every value of the closed terms read that have the IR types of
+their cells, its Clight function refines its body under the counts, the contracts and the `Int`
+arithmetic, from big arguments at the parameters that it drops, from a caller world whose once
+cells are warm. -/
+example (value : Lean.Name → CertiLean.Runtime.Value)
+    (typed : ∀ entry ∈ hourOfNat.certified.cells,
+      CompCert.V318.Concrete.Runtime.GeneratedValueType (value entry.1) entry.2.1) :
+    EndToEnd.CountedDropsIntArithTablesModuleCallRefines hourOfNat.certified.program
+      [hourOfNat.certified.input] hourOfNat.certified.module_statics hourOfNat.certified.cells value
+      (List.map EndToEnd.Closing.Input.declaration [hourOfNat.certified.input])
+      hourOfNat.certified.function hourOfNat.certified.declaration hourOfNat.certified.code :=
+  hourOfNat.certified.refines value typed
+
+/-- The day ordinal of a `Nat`, as the `OfNat` instance of `Std.Time.Day.Ordinal`, whose lower
+bound is `1`. -/
+def dayOfNat (n : Nat) : Std.Time.Day.Ordinal :=
+  @OfNat.ofNat Std.Time.Day.Ordinal n inferInstance
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean dayOfNat
+
+/-- The claim of `dayOfNat`, at the route of `hourOfNat`. -/
+example (value : Lean.Name → CertiLean.Runtime.Value)
+    (typed : ∀ entry ∈ dayOfNat.certified.cells,
+      CompCert.V318.Concrete.Runtime.GeneratedValueType (value entry.1) entry.2.1) :
+    EndToEnd.CountedDropsIntArithTablesModuleCallRefines dayOfNat.certified.program
+      [dayOfNat.certified.input] dayOfNat.certified.module_statics dayOfNat.certified.cells value
+      (List.map EndToEnd.Closing.Input.declaration [dayOfNat.certified.input])
+      dayOfNat.certified.function dayOfNat.certified.declaration dayOfNat.certified.code :=
+  dayOfNat.certified.refines value typed
+
+/-- The body of `Std.Time.Duration.toNanoseconds`: the seconds times `10 ^ 9` plus the
+nanoseconds. -/
+def durNanos (d : Std.Time.Duration) : Int :=
+  d.second.val * 1000000000 + d.nano.val
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean durNanos
+
+/-- The claim of `durNanos` at the inline-closure header: the route of `hourOfNat` over the data
+runtime layers and the projection identifiers of the generated main. -/
+example (value : Lean.Name → CertiLean.Runtime.Value)
+    (typed : ∀ entry ∈ durNanos.certified.cells,
+      CompCert.V318.Concrete.Runtime.GeneratedValueType (value entry.1) entry.2.1) :
+    EndToEnd.HeaderCountedDropsIntArithTablesModuleCallRefines durNanos.certified.program
+      [durNanos.certified.input] durNanos.certified.module_statics durNanos.certified.cells value
+      (List.map EndToEnd.Closing.Input.declaration [durNanos.certified.input])
+      durNanos.certified.function durNanos.certified.declaration durNanos.certified.code :=
+  durNanos.certified.refines value typed
+
+/-- The body of `Std.Time.PlainTime.toSeconds`: the seconds of the hours, the minutes and the
+seconds of a time. -/
+def ptSecs (t : Std.Time.PlainTime) : Std.Time.Second.Offset :=
+  t.hour.toOffset.toSeconds + t.minute.toOffset.toSeconds + t.second.toOffset
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean ptSecs
 
 /-- A pair of a closed `Int` and a `Nat`: at `n = 9` it releases `n` and returns a closed term
 through its once cell, else it pairs another one with `(Int.ofNat n - b).natAbs`. -/

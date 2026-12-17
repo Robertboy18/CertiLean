@@ -22,7 +22,7 @@ uses:
 * `GeneratedFunctionStateRelation.ofSameHeap`: the state relation moves to a source state with
   the same heap and allocation frontier, such as the callee frame of the bound parameters;
 * `AllocationCapturedLocalRead.sourceBinding_eq`: the binding of a captured read of a local is fixed by
-  the identifier agreement of the state, so `AllocationCapturedLocalRead.relocateLoweringState`
+  the identifier agreement of the state, so `CapturedLocalReadWith.relocateLoweringState`
   re-indexes it to another lowering state that binds the same C name, such as the lowering state
   at `_start`;
 * `AllocationCapturedLocalRead.relocateToOrigin`: a captured read moves to the lowering state of an

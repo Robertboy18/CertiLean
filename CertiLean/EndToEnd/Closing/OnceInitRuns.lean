@@ -28,7 +28,20 @@ premise with that final fact a parameter `after`.
   declaration whose body starts with scalar once reads whose initializers meet `OnceInitRunsWith`
   at depth `depth`;
 * `Closing.Input.CalleeEntryReady.onceInitialRefinesAt`: the claim of such a function one depth up
-  at the initial memory of the program.
+  at the initial memory of the program;
+* `dataRuntimeIncludes_onceColdDispatcherAt`, `closureRuntimeIncludes_onceColdDispatcherAt` and
+  `BodyProfile.onceColdAt`: the data and closure layers at every depth, and the profile
+  `BodyProfile.onceCold` at depth `depth`, under which the body after the reads of a function one
+  depth up is validated.
+
+Both theorems one depth up keep the tables apart: the cells of the reads are pairwise distinct and
+distinct from the cells their initializers read, and the cells of two initializers are distinct
+(`apart`, `ownApart`). Two initializers that read the same cell, or an initializer that reads the
+cell of another read of the same body, are outside them: shared initialization dependencies are
+not covered. Certify applies them to every function whose head read's initializer itself starts
+with a scalar once read (`f.certified.refines_initial_nested`, depth 2 for one nested cell), with
+every obligation, the source run of each initializer and the distinctness of the cells included,
+discharged by the kernel's check.
 -/
 
 namespace CertiLean.EndToEnd
@@ -77,18 +90,13 @@ theorem OnceInitRunsWith.of_callRefinesAt {program : CheckedProgram} {depth : Na
 
 
 /-- The cold claim at depth `depth` of a body that reads the once cells `statics`, from caller
-worlds in which the table `table` is cold or warm, at the initial memory of the program: the
-statement of `OnceInitialRefines` with `table` cold or warm at the initial memory and
-`OnceColdCallRefinesAt program depth statics table` in place of `OnceColdCallRefines`. -/
+worlds in which the table `table` is cold or warm, at the initial memory of the program:
+`OnceInitialWith` at the table `table` and the claim
+`OnceColdCallRefinesAt program depth statics table`. -/
 def OnceInitialRefinesAt (program : CheckedProgram) (depth : Nat) (statics table : OnceStatics)
     (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure) : Prop :=
-  ∃ memory, Global.initialMemory program.input = some memory ∧
-    ∃ (reserved : Block → Prop) (allocation : BlockAllocation),
-      (∀ block, reserved block → memory.validBlock block) ∧
-        allocation.targetNext = memory.nextBlock ∧
-        (∃ state, AllocationStateRelation dispatcherIds reserved allocation state memory) ∧
-        table.ColdOrWarm program.input (fun _ => none) reserved allocation memory ∧
-        OnceColdCallRefinesAt program depth statics table function declaration code
+  OnceInitialWith program table
+    (OnceColdCallRefinesAt program depth statics table function declaration code)
 
 /-- At depth 1 over the table of the reads, `OnceInitialRefinesAt` is `OnceInitialRefines`. -/
 theorem onceInitialRefinesAt_one {program : CheckedProgram} {statics : OnceStatics}
@@ -111,13 +119,8 @@ theorem OnceColdCallRefinesAt.initial {input : Closing.Input} {depth : Nat}
     (checked :
       OnceStatics.cellsDefinedCheck input.evaluation.lowered.definitions table.cells chunk = true)
     (refines : OnceColdCallRefinesAt input.program depth statics table function declaration code) :
-    OnceInitialRefinesAt input.program depth statics table function declaration code := by
-  obtain ⟨memory, initialized⟩ := input.initialMemory_exists
-  obtain ⟨relation, cold⟩ := input.onceInitialWorld initialized
-  exact ⟨memory, initialized, _, BlockAllocation.entry memory.nextBlock,
-    fun _ ⟨_, symbol⟩ => Global.initialMemory_findSymbol_validBlock
-      input.programCertificate.definitionNamesNodup initialized symbol,
-    rfl, ⟨_, relation⟩, cold _ fits checked, refines⟩
+    OnceInitialRefinesAt input.program depth statics table function declaration code :=
+  OnceInitialWith.of_cellsDefinedCheck fits checked refines
 
 /-- **Depth 0, no final fact.** The premise `OnceInitRefines` of an initializer meets
 `OnceInitRunsWith` at depth 0 with no final fact for a table with no cell
@@ -127,6 +130,20 @@ theorem OnceInitRunsWith.of_initRefines {program : CheckedProgram} {inner : Once
     (empty : inner.cells = []) (initRefines : OnceInitRefines program initFunction value) :
     OnceInitRunsWith program 0 inner (fun _ _ _ => True) initFunction value :=
   (OnceInitReadsRefines.of_initRefines empty initRefines).runsWith.mono fun _ _ _ _ => trivial
+
+/-- Every rule of the five data layers is a call of the runtime of every depth: depth 0 is the
+dispatcher (`dataRuntimeIncludes_dispatcher`), and each depth adds rules (`DataRuntimeIncludes.lift`). -/
+theorem dataRuntimeIncludes_onceColdDispatcherAt (program : CheckedProgram) :
+    ∀ depth, DataRuntimeIncludes (onceColdDispatcherAt program depth) program dispatcherIds
+  | 0 => dataRuntimeIncludes_dispatcher program
+  | depth + 1 => (dataRuntimeIncludes_onceColdDispatcherAt program depth).lift _
+
+/-- Every closure rule is a call of the runtime of every depth
+(`closureRuntimeIncludes_dispatcher`, `ClosureRuntimeLayer.Includes.lift`). -/
+theorem closureRuntimeIncludes_onceColdDispatcherAt (program : CheckedProgram) :
+    ∀ depth, ClosureRuntimeLayer.Includes (onceColdDispatcherAt program depth)
+  | 0 => closureRuntimeIncludes_dispatcher program
+  | depth + 1 => (closureRuntimeIncludes_onceColdDispatcherAt program depth).lift _
 
 namespace Closing.Input
 
@@ -138,7 +155,8 @@ meeting `OnceInitRunsWith` at depth `depth` on the cells `inner read` with no fi
 whose body returns `result` from every source state without changing it, meets
 `OnceInitRunsWith` at depth `depth + 1` on the table of the reads followed by the cells of their
 initializers, with no final fact: `CalleeEntryReady.onceInitRunsCallRefines` and
-`OnceInitRunsWith.of_callRefinesAt`. -/
+`OnceInitRunsWith.of_callRefinesAt`. The tables stay apart (`apart`, `ownApart`): no two reads and
+no two initializers share a cell, so shared initialization dependencies are outside the theorem. -/
 theorem CalleeEntryReady.onceInitRuns (ready : input.CalleeEntryReady)
     (body : input.CalleeBody) (links : List (Name × Clight.Function))
     (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {depth : Nat}
@@ -221,3 +239,49 @@ theorem CalleeEntryReady.onceInitialRefinesAt (ready : input.CalleeEntryReady)
 end Closing.Input
 
 end CertiLean.EndToEnd
+
+namespace CertiLean.CompCert.V318.Concrete.Runtime
+
+open Lean.Compiler.LCNF
+open CertiLean
+open CertiLean.EmitC
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete
+open CertiLean.CompCert.V318.Concrete.Laws
+
+/--
+The profile `BodyProfile.onceCold program globals` at the runtime of the once reads of depth
+`depth`, `EndToEnd.onceColdDispatcherAt program depth`: the same facts, with the data layers by
+`EndToEnd.dataRuntimeIncludes_onceColdDispatcherAt` and the closure layer by
+`EndToEnd.closureRuntimeIncludes_onceColdDispatcherAt`. At depth `depth + 1` it validates the body
+after the reads of a function whose initializers read once cells to the depth `depth`
+(`Closing.Input.CalleeEntryReady.onceInitRuns`, `onceInitialRefinesAt`).
+-/
+noncomputable def BodyProfile.onceColdAt (program : CheckedProgram) (depth : Nat)
+    (globals : GlobalInfo) :
+    BodyProfile program (EndToEnd.onceColdDispatcherAt program depth) EndToEnd.dispatcherIds
+      EndToEnd.Config.lp64Facts.header (Source.Model.prims.withPartialApply globals) :=
+  BodyProfile.withLP64Header
+    { literal := some ⟨prims_withPartialApply_literalRefinement globals⟩
+      boxing := some ⟨prims_withPartialApply_boxingRefinement globals⟩
+      littleEndian := some ⟨rfl⟩
+      scalarBoxingLayer :=
+        some ⟨(EndToEnd.dataRuntimeIncludes_onceColdDispatcherAt program depth).scalarBoxing⟩
+      constructorLayer :=
+        some ⟨(EndToEnd.dataRuntimeIncludes_onceColdDispatcherAt program depth).constructor⟩
+      setterLayer :=
+        some ⟨(EndToEnd.dataRuntimeIncludes_onceColdDispatcherAt program depth).scalarSet⟩
+      externCalls := some ⟨fun _ _ _ _ _ call => call⟩
+      decrement := some ⟨prims_withPartialApply_decrementRefinement globals⟩
+      counts :=
+        some ⟨⟨(EndToEnd.dataRuntimeIncludes_onceColdDispatcherAt program depth).refCount,
+          EndToEnd.lp64OwnershipHeader⟩⟩
+      closure :=
+        some ⟨⟨EndToEnd.closureRuntimeIncludes_onceColdDispatcherAt program depth,
+          Clight1.RuntimeHeader.partialApplicationCertificate_of_build _ _ _
+            EndToEnd.Config.lp64Facts.header_eq⟩⟩
+      partialApplications :=
+        some ⟨globals.functionArity, ⟨fun _ _ arity => fun application =>
+          CertiLean.Runtime.PartialApplication.of_closurePartialApply arity application⟩⟩ }
+
+end CertiLean.CompCert.V318.Concrete.Runtime

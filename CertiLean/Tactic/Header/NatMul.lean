@@ -398,7 +398,7 @@ theorem reach_natMul {ids : Identifiers} {headerIds : InlineHeaderClight.Identif
               some (.int Word32.zero) := by
           rw [← productWord] at above
           simp [clightModel, Scalar.binary, Scalar.compare, Scalar.binaryArithmetic,
-            Scalar.evaluateWord64, Scalar.cast, Scalar.valueOfBool, Scalar.compareWord,
+            Scalar.evaluateWord, Scalar.cast, Scalar.valueOfBool, Scalar.compareWord,
             LiteralInlineClight.sizeType, InitializationHeaderClight.sizeType,
             LP64ClightContext.context, Surface.TargetModel.lp64, Surface.IntegerModel.lp64,
             typeConversion, removeAttributes, changeAttributes, classifyCompare,

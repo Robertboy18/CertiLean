@@ -93,15 +93,14 @@ def jumpResolvedTarget
       (clightModel program runtime) targetLocals targetTemps memory
       LP64ClightContext.context header := by
   apply
-    Clight1.BoxCallExecution.resolvedTarget_of_function_entry certified header
+    Clight1.BoxCallExecution.resolvedTarget certified header
   · rw [← environment.checkedProgramInput]
     exact globalEnvironment program runtime memory
   · exact functionClassification program runtime
-  · exact localEntry.functionAllocation
-  · exact
-      environment.functionNames.runtimeIdentifierAbsent
+  · exact localEntry.functionAllocation.elim (·.localAbsent
+      (environment.functionNames.runtimeIdentifierAbsent
         Clight1.BoxHeader.boxName header.boxIdentifier
-        BoxFunctionNames.boxGeneratedNameSeparation header.boxIdentifier_eq
+        BoxFunctionNames.boxGeneratedNameSeparation header.runtime.initialization.boxIdentifier_eq))
 
 /--
 Instantiate every erased jump-head resource from the exact complete program and
@@ -421,7 +420,8 @@ theorem bodyEntry
     selected.selection.captureHistory.addParams declaration.params.toList
   let initialOrigins :=
     selected.captureLocalOrigins.addParams
-      destinations.toParameterOrigins
+      (ParameterVariableData.ofBoundary destinations
+        fun destination => destination.toLocalBindingOrigin)
   let relocations :=
     structural.relocateLocalOrigins entry.localEntry.loweringIdentifiers
       initialOrigins
@@ -448,7 +448,7 @@ theorem bodyEntry
           relocation.initialOrigin.binding = read.sourceBinding := by
         simpa only [finalStateOrigin,
           LocalBindingOrigin.rebase] using
-          read.origin_binding_eq finalStateOrigin
+          finalStateOrigin.capturedBinding_eq read
       have sourceName_eq :
           relocation.finalOrigin.sourceName = read.sourceName := by
         have expression_eq :
@@ -1253,12 +1253,9 @@ theorem toJumpEdgeLaw
     rcases lexicalEntry.selectJoin sourceJoin with
       ⟨selected⟩
     let argumentReads :=
-      ScopedCapturedReadBoundary.evalArgsRemainingFVarReads
-        selected.argumentsReady lexicalEntry.capturedReads
-        argumentsEvaluated
+      lexicalEntry.capturedReads.argReads argumentsEvaluated selected.argumentsReady
     let entryReads :=
-      ScopedCapturedReadBoundary.restrict
-        selected.selection.captureExtends lexicalEntry.capturedReads
+      lexicalEntry.capturedReads.reindex selected.selection.captureExtends.variables
     rcases
         structural.setup
           (executionContinuation := executionContinuation)

@@ -852,28 +852,10 @@ theorem afterScalarLiteral
       (sourceState.write declaration.fvarId
         (scalarLiteralSourceValue literal))
       next root := by
-  obtain
-      ⟨surfacePrefix, childSurface, prefixEmission, childEmission,
-        parentEmission⟩ :=
-    entry.emissionReady.ordinaryLet notTail
-  have prefixShape :
-      surfacePrefix =
-        [scalarLiteralSurfaceStatement destination
-          execution.lowering.surfaceValue] :=
-    Except.ok.inj
-      (prefixEmission.symm.trans execution.lowering.prefixEmission)
-  subst surfacePrefix
-  have notTailProp :
-      ¬Direct.isTailCall directContext (.let declaration next) := by
-    simp only [notTail, Bool.false_eq_true, not_false_eq_true]
-  exact {
-    invariant := entry.invariant.afterScalarLiteral execution
-    checkedLowering :=
-      entry.checkedLowering.afterPrefix parentEmission childEmission
-        execution.lowering.prefixLowering
-    declaredLocals :=
-      DeclaredLocals.letNext entry.declaredLocals notTailProp
-  }
+  exact
+    entry.afterLetPrefix notTail execution.lowering.prefixEmission
+      execution.lowering.prefixLowering id id
+      (entry.invariant.afterScalarLiteral execution)
 
 end AllocationEntryRelation
 
@@ -927,36 +909,13 @@ theorem afterScalarLiteral
       (sourceState.write declaration.fvarId
         (scalarLiteralSourceValue literal))
       next clightTail root := by
-  obtain
-      ⟨surfacePrefix, childSurface, prefixEmission, childEmission,
-        parentEmission⟩ :=
-    located.entry.emissionReady.ordinaryLet notTail
-  have prefixShape :
-      surfacePrefix =
-        [scalarLiteralSurfaceStatement destination
-          execution.lowering.surfaceValue] :=
-    Except.ok.inj
-      (prefixEmission.symm.trans execution.lowering.prefixEmission)
-  subst surfacePrefix
-  rcases located.codeRegion with ⟨⟨regionContinuation, region⟩⟩
-  have childJoinEmission :
-      Direct.emitJoinPoints directContext next =
-        .ok region.joinLowering.surfaceStatements := by
-    simpa only [Direct.emitJoinPoints] using region.joinLowering.emission
-  have prefixLabelsEmpty :
-      Clight.StatementList.declaredLabels
-        [scalarLiteralClightStatement destination literal] = [] := by
-    simp [Clight.StatementList.declaredLabels,
-      Clight.Statement.declaredLabels,
-      scalarLiteralClightStatement]
-  rcases
-      region.afterPrefix parentEmission childEmission childJoinEmission
-        execution.lowering.prefixLowering prefixLabelsEmpty with
-    ⟨childRegion⟩
-  exact {
-    entry := located.entry.afterScalarLiteral notTail execution
-    codeRegion := ⟨⟨regionContinuation, childRegion⟩⟩
-  }
+  exact
+    located.afterLetPrefix notTail execution.lowering.prefixEmission
+      execution.lowering.prefixLowering
+      (by
+        simp [Clight.StatementList.declaredLabels,
+          Clight.Statement.declaredLabels, scalarLiteralClightStatement])
+      (located.entry.afterScalarLiteral notTail execution)
 
 end LocatedEntryRelation
 

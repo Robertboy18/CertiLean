@@ -154,20 +154,20 @@ variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface} {firs
 
 example (a : UInt8) :
     Computes program runtime (FloatHeaderClight.ofUInt8 first) [.int a.toUInt32]
-      (.float (Binary64.ofWord32 .unsigned a.toUInt32)) :=
+      (.float (FloatFormat.ofWord .unsigned a.toUInt32)) :=
   Tactic.Header.Float.computes_ofUInt8 a
 
 example (a : UInt16) :
     Computes program runtime (FloatHeaderClight.ofUInt16 first) [.int a.toUInt32]
-      (.float (Binary64.ofWord32 .unsigned a.toUInt32)) :=
+      (.float (FloatFormat.ofWord .unsigned a.toUInt32)) :=
   Tactic.Header.Float.computes_ofUInt16 a
 
 example (a : UInt8) :
-    Binary64.ofWord32 .unsigned a.toUInt32 = a.toFloat.toBits :=
+    FloatFormat.ofWord .unsigned a.toUInt32 = a.toFloat.toBits :=
   Binary64.ofWord32_unsigned_uint8 a
 
 example (a : UInt16) :
-    Binary64.ofWord32 .unsigned a.toUInt32 = a.toFloat.toBits :=
+    FloatFormat.ofWord .unsigned a.toUInt32 = a.toFloat.toBits :=
   Binary64.ofWord32_unsigned_uint16 a
 
 end Float

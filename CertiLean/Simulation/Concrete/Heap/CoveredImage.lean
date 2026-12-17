@@ -124,12 +124,12 @@ theorem HeapImage.sourceFrom_children :
           | ref _ => exact Nat.lt_succ_of_lt formed'
         by_cases fresh : address = state.next
         · subst fresh
-          rw [CertiLean.Runtime.State.allocateConstructor_lookup] at lookup
+          rw [CertiLean.Runtime.State.allocate_lookup] at lookup
           cases lookup
           exact ⟨object.objectFields, rfl,
-            fun value member => succ value (formed.1.2.2 value member)⟩
-        · have old : (state.allocateConstructor object.info
-              (object.objectFields.map ImageValue.source)).1.heap address = state.heap address :=
+            fun value member => succ value (formed.1.2.2.1 value member)⟩
+        · have old : (state.allocate (object.sourceObject
+              (object.objectFields.map ImageValue.source))).1.heap address = state.heap address :=
             CertiLean.Runtime.Heap.insert_other _ _ _ _ fresh
           rw [old] at lookup
           obtain ⟨fields, children, formed'⟩ := objects address candidate lookup
@@ -264,8 +264,8 @@ theorem HeapImage.ownedAddressCount_listCells {B : Type} (index : B → Nat) (a 
         CertiLean.Runtime.ownedAddressCount_append] at le zero ⊢
       have head :
           CertiLean.Runtime.ownedAddressCount a
-              ((⟨1, [.tagged (index b), HeapImage.listTail i]⟩ : ConstructorImage).objectFields.map
-                  ImageValue.source) =
+              ((⟨1, [.tagged (index b), HeapImage.listTail i], [], []⟩ :
+                  ConstructorImage).objectFields.map ImageValue.source) =
             if a + 1 = i then 1 else 0 := by
         cases i with
         | zero => simp [HeapImage.listTail, ImageValue.source,

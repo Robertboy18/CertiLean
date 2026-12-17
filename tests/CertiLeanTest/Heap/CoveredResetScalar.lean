@@ -45,28 +45,29 @@ update reads it after an object field read of the reset local: `setTarget` reads
 with budget 2 (the increments of the slow arm) and not 1.
 
 certify takes `markDone` and `clearSent` by the covered route with reset blocks
-(`CoveredJoinsRoute`): `f.certified.refines` is `CoveredJoinsEntryRefines` at the budget above and the
-layouts of the structure, from `Closing.Input.coveredJoinsEntryRefines`, which holds for every
-program; these two declarations are examples of it. The same route takes `setText`, `setTarget` and
-`setRest`, which `checkCoveredJoins` rejects at every budget and `checkScalarJoins` accepts:
-`f.certified.refines` is `CoveredScalarJoinsEntryRefines` at the least budget above and the layouts of
-the structure, from `Closing.Input.coveredScalarJoinsEntryRefinesWith` at `resetCalls = true`, which
-holds for every program. That claim states its call once the world of the boundary relates the
-scalar fields of the source heap to the placed memory (`ScalarHeapReady`), a claim at level (1)
-under that premise at the entry. Its heap image has no object with a scalar area
-(`ConstructorImage`), and every layout of these structures has one, so at the structure parameter
-the claim covers no call with a heap-allocated constructor argument; the report states it
-(`noCellLocals`). certify still rejects `restart`, whose reset block binds a string constant, with
-the message pinned below.
+(`CoveredJoinsRoute`). Their bodies pass `checkCoveredJoins` at the budget above and store a scalar
+field (`touchesScalars`), and `checkScalarJoins` takes them at no larger budget, so the route states
+the scalar claim: `f.certified.refines` is `CoveredScalarJoinsEntryRefines` at the budget above and
+the layouts of the structure, from `Closing.Input.coveredScalarJoinsEntryRefinesWith` at
+`resetCalls = true`, which holds for every program; these two declarations are examples of it. The
+same route takes `setText`, `setTarget` and `setRest`, which `checkCoveredJoins` rejects at every
+budget and `checkScalarJoins` accepts: `f.certified.refines` is `CoveredScalarJoinsEntryRefines` at
+the least budget above and the layouts of the structure. That claim gives a world of the boundary
+that relates the scalar fields of the source heap to the placed memory (`ScalarHeapReady`) and
+states its call in that world. The heap image places every object with its object fields, `size_t`
+fields and scalar bytes (`ConstructorImage`), so at the structure parameter the claim covers calls
+with a heap-allocated constructor argument. certify still rejects `restart`, whose reset block binds
+a string constant, with the message pinned below.
 
 `scalarVerdictWith` is the evaluation of `checkScalarJoinsWith` at a given `resetCalls`, and
 `scalarVerdict` is it at `false`. At `true` the reset block may also hold the steps of
 `resetHeldSteps` (call `let`s, boxed scalar `let`s, releases). `MessageWriter.close` sets the state
 of a writer to `closed`, a constructor without fields of an inductive that also has a constructor
 with a field, so its reset block binds that constructor, a boxed scalar, before the reuse join
-point. `checkScalarJoinsWith` takes the body at `true` with budget 5 and not 4, and rejects it at
-`false` (shown with budget 11). The route runs the check at `true`, so certify takes
-`MessageWriter.close`: its `refines` is `CoveredScalarJoinsEntryRefines` at budget 5.
+point. `checkScalarJoinsWith` takes the body with budget 5 and not 4, both at `true` and at
+`false` (`resetLets` takes a boxed scalar `let`, the constructor `boxed` of `ResetLets`). The route
+runs the check at `true`, so certify takes `MessageWriter.close`: its `refines` is
+`CoveredScalarJoinsEntryRefines` at budget 5.
 
 `Marked.setValue` reads the scalar flag of `m` and then declares a reset block of `m` that calls
 the other member `wrapSome` of its module. The route runs `checkScalarJoinsWith` with the call
@@ -131,10 +132,10 @@ example : verdict (recording_of% setText) [some readerLayouts, none] 4 = false :
 example : verdict (recording_of% restart) [some readerLayouts] 4 = false := by decide +kernel
 
 attribute [local instance high] CertiLean.EmitC.Utf8.FVarId.bytesBEq in
-/-- The verdict of `checkScalarJoinsWith` at `resetCalls` on the first body of the recording `r`,
-as `verdict` of `checkCoveredJoins`: in its emitter context, with the layouts `layouts` of its
-parameters in order, no calls, fuel 64 and the budget `budget`, at the parameters and the owned
-parameters. -/
+/-- The verdict of `checkScalarJoinsWith` at `resetCalls` (and `arms = resetCalls`) on the first
+body of the recording `r`, as `verdict` of `checkCoveredJoins`: in its emitter context, with the
+layouts `layouts` of its parameters in order, no calls, fuel 64 and the budget `budget`, at the
+parameters and the owned parameters. -/
 def scalarVerdictWith (resetCalls : Bool) (r : Recording)
     (layouts : List (Option (List ConstructorLayout))) (budget : Nat) : Bool :=
   match r.internalized.declarations[0]? with
@@ -146,7 +147,7 @@ def scalarVerdictWith (resetCalls : Bool) (r : Recording)
           checkScalarJoinsWith context (fun _ _ => none) resetCalls budget (params.map (·.fvarId))
             (fun x => ((params.zip layouts).find? (·.1.fvarId == x)).bind (·.2))
             (CertiLean.Runtime.ownedArguments (params.map (·.borrow)) (params.map (·.fvarId)))
-            [] 64 code
+            [] 64 code resetCalls
       | _, _ => false
 
 /-- The verdict of `checkScalarJoins` on the first body of the recording `r`: `scalarVerdictWith`
@@ -216,10 +217,10 @@ example : verdict (recording_of% setRest) [some parserLayouts, none] 4 = false :
 #guard_msgs (drop warning, all) in
 certilean markDone
 
-/-- `refines` of `markDone` is the claim of the covered route with reset blocks in the module of
-`markDone` alone, at budget 2, the increments of the slow arm, and the layouts of `Reader` at
-`r`. -/
-example : CoveredJoinsEntryRefines
+/-- `refines` of `markDone` is the claim of the covered route with reset blocks for a body with
+scalar fields, in the module of `markDone` alone, at budget 2, the increments of the slow arm, and
+the layouts of `Reader` at `r`. -/
+example : CoveredScalarJoinsEntryRefines
     (markDone.certified.input.headerProgram markDone.certified.inline_closure)
     (markDone.certified.input.headerRuntime markDone.certified.inline_closure)
     CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
@@ -233,14 +234,26 @@ example : CoveredJoinsEntryRefines
 #guard_msgs (drop warning, all) in
 certilean clearSent
 
+/-- `refines` of `clearSent` is the claim of the covered route with reset blocks for a body with
+scalar fields, in the module of `clearSent` alone, at budget 1, the increment of the slow arm, and
+the layouts of `Writer` at `w`. -/
+example : CoveredScalarJoinsEntryRefines
+    (clearSent.certified.input.headerProgram clearSent.certified.inline_closure)
+    (clearSent.certified.input.headerRuntime clearSent.certified.inline_closure)
+    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+    (CertiLean.Source.Model.prims.withPartialApply
+      (CertiLean.GlobalInfo.ofDecls [clearSent.certified.input.declaration]))
+    [clearSent.certified.input.declaration] clearSent.certified.input.declaration
+    clearSent.certified.input.function 1 clearSent.certified.layouts :=
+  clearSent.certified.refines
+
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean setText
 
 /-- `refines` of `setText` is the claim of the covered route with reset blocks for a body with
 scalar field reads before its reset block, in the module of `setText` alone, at budget 1, the
-increment of the slow arm, and the layouts of `Reader` at `r`, under the premise `ScalarHeapReady`
-at the entry. -/
+increment of the slow arm, and the layouts of `Reader` at `r`. -/
 example : CoveredScalarJoinsEntryRefines
     (setText.certified.input.headerProgram setText.certified.inline_closure)
     (setText.certified.input.headerRuntime setText.certified.inline_closure)
@@ -264,8 +277,7 @@ certilean setTarget
 
 /-- `refines` of `setTarget` is the claim of the covered route with reset blocks for a body with
 scalar field reads before its reset block, in the module of `setTarget` alone, at budget 1, the
-increment of the slow arm, and the layouts of `Request` at `r`, under the premise `ScalarHeapReady`
-at the entry. -/
+increment of the slow arm, and the layouts of `Request` at `r`. -/
 example : CoveredScalarJoinsEntryRefines
     (setTarget.certified.input.headerProgram setTarget.certified.inline_closure)
     (setTarget.certified.input.headerRuntime setTarget.certified.inline_closure)
@@ -282,8 +294,7 @@ certilean setRest
 
 /-- `refines` of `setRest` is the claim of the covered route with reset blocks for a body with
 scalar field reads before its reset block, in the module of `setRest` alone, at budget 2, the
-increments of the slow arm, and the layouts of `Parser` at `p`, under the premise `ScalarHeapReady`
-at the entry. -/
+increments of the slow arm, and the layouts of `Parser` at `p`. -/
 example : CoveredScalarJoinsEntryRefines
     (setRest.certified.input.headerProgram setRest.certified.inline_closure)
     (setRest.certified.input.headerRuntime setRest.certified.inline_closure)
@@ -348,7 +359,11 @@ example : scalarVerdictWith true (recording_of% MessageWriter.close) [some messa
     false := by
   decide +kernel
 
-example : scalarVerdict (recording_of% MessageWriter.close) [some messageWriterLayouts] 11 =
+example : scalarVerdict (recording_of% MessageWriter.close) [some messageWriterLayouts] 5 =
+    true := by
+  decide +kernel
+
+example : scalarVerdict (recording_of% MessageWriter.close) [some messageWriterLayouts] 4 =
     false := by
   decide +kernel
 
@@ -358,8 +373,7 @@ certilean MessageWriter.close
 
 /-- `refines` of `MessageWriter.close` is the claim of the covered route with reset blocks for a
 body whose reset block binds a constructor without fields, in the module of `MessageWriter.close`
-alone, at budget 5 and the layouts of `MessageWriter` at `w`, under the premise `ScalarHeapReady`
-at the entry. -/
+alone, at budget 5 and the layouts of `MessageWriter` at `w`. -/
 example : CoveredScalarJoinsEntryRefines
     (MessageWriter.close.certified.input.headerProgram MessageWriter.close.certified.inline_closure)
     (MessageWriter.close.certified.input.headerRuntime MessageWriter.close.certified.inline_closure)
@@ -388,8 +402,7 @@ def Marked.setValue (m : Marked) (a : Nat) : Marked := { m with value := wrapSom
 certilean Marked.setValue
 
 /-- `refines` of `Marked.setValue` is the claim of the covered route with the scalar join check
-in the module of `Marked.setValue` and `wrapSome`, at budget 0 and the layouts of `Marked` at `m`,
-under the premise `ScalarHeapReady` at the entry. -/
+in the module of `Marked.setValue` and `wrapSome`, at budget 0 and the layouts of `Marked` at `m`. -/
 example : CoveredScalarJoinsEntryRefines
     (Marked.setValue.certified.input.headerProgram Marked.setValue.certified.inline_closure)
     (Marked.setValue.certified.input.headerRuntime Marked.setValue.certified.inline_closure)

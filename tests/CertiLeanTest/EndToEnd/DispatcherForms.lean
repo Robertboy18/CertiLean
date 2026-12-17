@@ -7,10 +7,10 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.IsSome
 import CertiLean.EndToEnd.GetOr0
 import CertiLean.EndToEnd.EmptyByte
-import CertiLean.EndToEnd.ToneOf.Execution
-import CertiLean.EndToEnd.JoinLit.Execution
-import CertiLean.EndToEnd.FlipLoop.Execution
-import CertiLean.EndToEnd.ShiftLoop.Execution
+import CertiLeanTest.EndToEnd.ToneOf.Execution
+import CertiLean.EndToEnd.JoinLit.Certified
+import CertiLean.EndToEnd.FlipLoop.Certified
+import CertiLean.EndToEnd.ShiftLoop.Certified
 import CertiLean.EndToEnd.FirstExport.Execution
 import CertiLean.EndToEnd.KeepOpt
 import CertiLean.EndToEnd.MkPair32
@@ -44,7 +44,7 @@ general theorem, after `IsScalarRuntimeLayer.extend_eq_of_includes` (or
 `execution_dispatcher`, `execution_closed_dispatcher`, `returns_dispatcher` and
 `Source.X.x_clight_dispatcher` of the modules: the seven at `x.certified.program`, and those of
 `EmptyByte.reachesPanic`, `FirstExport`, `KeepOpt` (with `returns_count`), `MkPair32.execution`,
-`ToneOf.execution_closed` and `WrapOf.wrapOfExecution_closed`.
+and `WrapOf.wrapOfExecution_closed`.
 -/
 
 
@@ -199,70 +199,6 @@ example
   reachesPanic (dispatcher checked) v initialMemory continuation
 end CertiLean.EndToEnd.EmptyByte
 
-namespace CertiLean.EndToEnd.ToneOf
-
-open Lean
-open Lean.Compiler.LCNF
-open CertiLean.CompCert.V318
-open CertiLean.CompCert.V318.Concrete
-open CertiLean.CompCert.V318.Concrete.Laws
-open CertiLean.CompCert.V318.Concrete.Runtime
-open CertiLean.EmitC
-open CertiLean.EmitC.SemanticBridge
-open CertiLean.EmitC.Simulation
-
-/-- `execution` of `toneOf` at `dispatcher checked`. -/
-example
-    (primitives : CertiLean.Runtime.Primitives)
-    (projectionIds : ProjectionHeaderClight.Identifiers)
-    (calls :
-      CallsRefine checked (dispatcher checked) projectionIds [internalToneDeclaration] functions
-        primitives.call)
-    (v : UInt8)
-    (initialMemory : Memory.State)
-    (continuation :
-      ClightSemantics.Continuation (clightModel checked (dispatcher checked)))
-    {sourceResult : ExecResult (CertiLean.Runtime.model primitives)}
-    (sourceExecution :
-      Exec (CertiLean.Runtime.model primitives) JoinEnv.empty
-        (entryState v) code sourceResult) :
-    ∃ entryLocals rootAllocation traces targetState,
-      ClightSemantics.Steps (clightModel checked (dispatcher checked))
-          (Clight1FunctionEntry checked (dispatcher checked))
-          (.calling (.internal toneOfLowered.function) [.int v.toUInt32]
-            continuation initialMemory)
-          traces targetState ∧
-        ResultRelation checked (dispatcher checked) primitives
-          projectionIds continuation.callContinuation
-          entryLocals rootAllocation sourceResult targetState :=
-  execution (dispatcher checked) primitives projectionIds calls v
-    initialMemory continuation sourceExecution
-
-
-/-- `execution_closed` of `toneOf` at `dispatcher checked`. -/
-example
-    (projectionIds : ProjectionHeaderClight.Identifiers)
-    (v : UInt8)
-    (initialMemory : Memory.State)
-    (continuation :
-      ClightSemantics.Continuation (clightModel checked (dispatcher checked)))
-    {sourceResult : ExecResult (CertiLean.Runtime.model closedPrimitives)}
-    (sourceExecution :
-      Exec (CertiLean.Runtime.model closedPrimitives) JoinEnv.empty
-        (entryState v) code sourceResult) :
-    ∃ entryLocals rootAllocation traces targetState,
-      ClightSemantics.Steps (clightModel checked (dispatcher checked))
-          (Clight1FunctionEntry checked (dispatcher checked))
-          (.calling (.internal toneOfLowered.function) [.int v.toUInt32]
-            continuation initialMemory)
-          traces targetState ∧
-        ResultRelation checked (dispatcher checked) closedPrimitives
-          projectionIds continuation.callContinuation
-          entryLocals rootAllocation sourceResult targetState :=
-  execution_closed (dispatcher checked) projectionIds v initialMemory continuation
-    sourceExecution
-end CertiLean.EndToEnd.ToneOf
-
 namespace CertiLean.EndToEnd.JoinLit
 
 open Lean
@@ -275,34 +211,6 @@ open CertiLean.EmitC
 open CertiLean.EmitC.SemanticBridge (fvarId_eq_of_name_eq)
 open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
-
-/-- `execution` of `joinLit` at `dispatcher checked`. -/
-example
-    (primitives : CertiLean.Runtime.Primitives)
-    (primitives_call : primitives.call = Source.Model.prim)
-    (literalRefinement :
-      CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
-    (projectionIds : ProjectionHeaderClight.Identifiers)
-    (b : Bool) (x : UInt8)
-    (initialMemory : Memory.State)
-    (continuation :
-      ClightSemantics.Continuation (clightModel checked (dispatcher checked)))
-    {sourceResult : ExecResult (CertiLean.Runtime.model primitives)}
-    (sourceExecution :
-      Exec (CertiLean.Runtime.model primitives) JoinEnv.empty
-        (boolByteEntryState b x) code sourceResult) :
-    ∃ entryLocals rootAllocation traces targetState,
-      ClightSemantics.Steps (clightModel checked (dispatcher checked))
-          (Clight1FunctionEntry checked (dispatcher checked))
-          (.calling (.internal lowered.function)
-            [.int b.toUInt8.toUInt32, .int x.toUInt32] continuation
-            initialMemory)
-          traces targetState ∧
-        ResultRelation checked (dispatcher checked) primitives
-          projectionIds continuation.callContinuation
-          entryLocals rootAllocation sourceResult targetState :=
-  execution (dispatcher checked) primitives primitives_call literalRefinement
-    projectionIds b x initialMemory continuation sourceExecution
 
 /-- `returns` of `joinLit` at `dispatcher checked`. -/
 example
@@ -346,7 +254,7 @@ example
     {sourceResult : ExecResult (CertiLean.Runtime.model closedPrimitives)}
     (sourceExecution :
       Exec (CertiLean.Runtime.model closedPrimitives) JoinEnv.empty
-        (boolByteEntryState b x) code sourceResult) :
+        (boolByteEntryState b x) (LoopParameters.loopCode trueArm) sourceResult) :
     ∃ entryLocals rootAllocation traces targetState,
       ClightSemantics.Steps (clightModel checked (dispatcher checked))
           (Clight1FunctionEntry checked (dispatcher checked))
@@ -402,7 +310,7 @@ example
     {sourceResult : ExecResult (CertiLean.Runtime.model closedPrimitives)}
     (sourceExecution :
       Exec (CertiLean.Runtime.model closedPrimitives) JoinEnv.empty
-        (entryState b x y) code sourceResult) :
+        (entryState b x y) (LoopParameters.loopCode trueArm) sourceResult) :
     ∃ entryLocals rootAllocation traces targetState,
       ClightSemantics.Steps (clightModel checked (dispatcher checked))
           (Clight1FunctionEntry checked (dispatcher checked))
@@ -776,6 +684,7 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC.Simulation
 open CertiLean.EndToEnd (dispatcher)
 open CertiLean.EndToEnd.Examples
+open CertiLean.EndToEnd.ToneOf (Color)
 
 /-- `colorCode_clight` at `dispatcher colorCode.certified.program`. -/
 example (c : Color)
@@ -803,6 +712,7 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC.Simulation
 open CertiLean.EndToEnd (dispatcher)
 open CertiLean.EndToEnd.Examples
+open CertiLean.EndToEnd.ToneOf (Color)
 
 /-- `pick_clight` at `dispatcher pick.certified.program`. -/
 example (c : Color) (x y z : UInt32)
@@ -830,6 +740,7 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC.Simulation
 open CertiLean.EndToEnd (dispatcher)
 open CertiLean.EndToEnd.Examples
+open CertiLean.EndToEnd.ToneOf (Color)
 
 /-- `classify_clight` at `dispatcher classify.certified.program`. -/
 example (c d : Color) (x y : UInt32)
@@ -857,6 +768,7 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC.Simulation
 open CertiLean.EndToEnd (dispatcher)
 open CertiLean.EndToEnd.Examples
+open CertiLean.EndToEnd.ToneOf (Color)
 
 /-- `mixed_clight` at `dispatcher mixed.certified.program`. -/
 example (c : Color) (b : Bool)

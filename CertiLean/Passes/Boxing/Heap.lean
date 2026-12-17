@@ -62,6 +62,37 @@ theorem ExplicitHeapObjectRelation.decrementNonfinal_eq
   rw [hobject.references_eq]
 
 /--
+Unboxing reads only the tag and the payload of the object at the input's address: in a state whose heap holds an
+object of the same tag and payload there, the input unboxes to the same result.
+-/
+theorem UnboxEvaluation.ofLookup
+    {state' : State}
+    (hunbox :
+      UnboxEvaluation byteOrder type input state state result)
+    (hlookup :
+      ∀ {address : Address} {object : HeapObject},
+        input = .heap address → state.heap address = some object →
+          ∃ object', state'.heap address = some object' ∧
+            object'.header.tag = object.header.tag ∧ object'.payload = object.payload) :
+    UnboxEvaluation byteOrder type input state' state' result := by
+  cases hunbox with
+  | uint8 => exact .uint8
+  | uint16 => exact .uint16
+  | uint32 => exact .uint32
+  | uint64 hobject htag hpayload hbytes =>
+      obtain ⟨_, hobject', htag', hpayload'⟩ := hlookup rfl hobject
+      exact .uint64 hobject' (htag'.trans htag) (hpayload'.trans hpayload) hbytes
+  | usize hobject htag hpayload =>
+      obtain ⟨_, hobject', htag', hpayload'⟩ := hlookup rfl hobject
+      exact .usize hobject' (htag'.trans htag) (hpayload'.trans hpayload)
+  | float hobject htag hpayload hbytes =>
+      obtain ⟨_, hobject', htag', hpayload'⟩ := hlookup rfl hobject
+      exact .float hobject' (htag'.trans htag) (hpayload'.trans hpayload) hbytes
+  | float32 hobject htag hpayload hbytes =>
+      obtain ⟨_, hobject', htag', hpayload'⟩ := hlookup rfl hobject
+      exact .float32 hobject' (htag'.trans htag) (hpayload'.trans hpayload) hbytes
+
+/--
 Changing only one object's reference count preserves every concrete unboxing
 witness.
 -/
@@ -76,94 +107,15 @@ theorem UnboxEvaluation.replaceReferences
         changedObject.withReferences references)
       (state.replaceObject changedAddress <|
         changedObject.withReferences references)
-      result := by
-  cases hunbox with
-  | uint8 =>
-      exact .uint8
-  | uint16 =>
-      exact .uint16
-  | uint32 =>
-      exact .uint32
-  | @uint64 object value bytes address _ hobject htag hpayload hbytes =>
-      by_cases haddress : address = changedAddress
-      · subst address
-        have hsame : object = changedObject :=
-          Option.some.inj <| hobject.symm.trans hlookup
-        subst object
-        exact @UnboxEvaluation.uint64 byteOrder
-          (changedObject.withReferences references)
-          value bytes changedAddress
-          (state.replaceObject changedAddress <|
-            changedObject.withReferences references)
-          (by simp [State.replaceObject])
-          (by simpa [HeapObject.withReferences] using htag)
-          (by simpa [HeapObject.withReferences] using hpayload)
-          hbytes
-      · exact .uint64
-          (by
-            simpa [State.replaceObject, Heap.insert, haddress] using
-              hobject)
-          htag hpayload hbytes
-  | @usize object address _ value hobject htag hpayload =>
-      by_cases haddress : address = changedAddress
-      · subst address
-        have hsame : object = changedObject :=
-          Option.some.inj <| hobject.symm.trans hlookup
-        subst object
-        exact @UnboxEvaluation.usize byteOrder
-          (changedObject.withReferences references)
-          changedAddress
-          (state.replaceObject changedAddress <|
-            changedObject.withReferences references)
-          value
-          (by simp [State.replaceObject])
-          (by simpa [HeapObject.withReferences] using htag)
-          (by simpa [HeapObject.withReferences] using hpayload)
-      · exact .usize
-          (by
-            simpa [State.replaceObject, Heap.insert, haddress] using
-              hobject)
-          htag hpayload
-  | @float object bits bytes address _ hobject htag hpayload hbytes =>
-      by_cases haddress : address = changedAddress
-      · subst address
-        have hsame : object = changedObject :=
-          Option.some.inj <| hobject.symm.trans hlookup
-        subst object
-        exact @UnboxEvaluation.float byteOrder
-          (changedObject.withReferences references)
-          bits bytes changedAddress
-          (state.replaceObject changedAddress <|
-            changedObject.withReferences references)
-          (by simp [State.replaceObject])
-          (by simpa [HeapObject.withReferences] using htag)
-          (by simpa [HeapObject.withReferences] using hpayload)
-          hbytes
-      · exact .float
-          (by
-            simpa [State.replaceObject, Heap.insert, haddress] using
-              hobject)
-          htag hpayload hbytes
-  | @float32 object bits bytes address _ hobject htag hpayload hbytes =>
-      by_cases haddress : address = changedAddress
-      · subst address
-        have hsame : object = changedObject :=
-          Option.some.inj <| hobject.symm.trans hlookup
-        subst object
-        exact @UnboxEvaluation.float32 byteOrder
-          (changedObject.withReferences references)
-          bits bytes changedAddress
-          (state.replaceObject changedAddress <|
-            changedObject.withReferences references)
-          (by simp [State.replaceObject])
-          (by simpa [HeapObject.withReferences] using htag)
-          (by simpa [HeapObject.withReferences] using hpayload)
-          hbytes
-      · exact .float32
-          (by
-            simpa [State.replaceObject, Heap.insert, haddress] using
-              hobject)
-          htag hpayload hbytes
+      result :=
+  hunbox.ofLookup fun {address object} _ hobject => by
+    by_cases haddress : address = changedAddress
+    · subst address
+      have hsame : object = changedObject :=
+        Option.some.inj <| hobject.symm.trans hlookup
+      exact ⟨changedObject.withReferences references, by simp [State.replaceObject],
+        by simp [HeapObject.withReferences, hsame], by simp [HeapObject.withReferences, hsame]⟩
+    · exact ⟨object, by simpa [State.replaceObject, Heap.insert, haddress] using hobject, rfl, rfl⟩
 
 /-- Unboxing survives erasure of an object not used by its input value. -/
 theorem UnboxEvaluation.eraseObject
@@ -174,50 +126,13 @@ theorem UnboxEvaluation.eraseObject
       input.ownedAddressCount erasedAddress = 0) :
     UnboxEvaluation byteOrder type input
       (state.eraseObject erasedAddress)
-      (state.eraseObject erasedAddress) result := by
-  cases hunbox with
-  | uint8 =>
-      exact .uint8
-  | uint16 =>
-      exact .uint16
-  | uint32 =>
-      exact .uint32
-  | @uint64 object value bytes address _ hlookup htag hpayload hbytes =>
-      have hne : address ≠ erasedAddress := by
-        intro heq
-        subst address
-        simp [Value.ownedAddressCount] at hcount
-      exact .uint64
-        (by
-          simpa [State.eraseObject, Heap.erase, hne] using hlookup)
-        htag hpayload hbytes
-  | @usize object address _ value hlookup htag hpayload =>
-      have hne : address ≠ erasedAddress := by
-        intro heq
-        subst address
-        simp [Value.ownedAddressCount] at hcount
-      exact .usize
-        (by
-          simpa [State.eraseObject, Heap.erase, hne] using hlookup)
-        htag hpayload
-  | @float object bits bytes address _ hlookup htag hpayload hbytes =>
-      have hne : address ≠ erasedAddress := by
-        intro heq
-        subst address
-        simp [Value.ownedAddressCount] at hcount
-      exact .float
-        (by
-          simpa [State.eraseObject, Heap.erase, hne] using hlookup)
-        htag hpayload hbytes
-  | @float32 object bits bytes address _ hlookup htag hpayload hbytes =>
-      have hne : address ≠ erasedAddress := by
-        intro heq
-        subst address
-        simp [Value.ownedAddressCount] at hcount
-      exact .float32
-        (by
-          simpa [State.eraseObject, Heap.erase, hne] using hlookup)
-        htag hpayload hbytes
+      (state.eraseObject erasedAddress) result :=
+  hunbox.ofLookup fun {address object} hinput hobject => by
+    have hne : address ≠ erasedAddress := by
+      rintro rfl
+      subst hinput
+      simp [Value.ownedAddressCount] at hcount
+    exact ⟨object, by simpa [State.eraseObject, Heap.erase, hne] using hobject, rfl, rfl⟩
 
 /-- Unboxing survives replacement of an object not owned by its input value. -/
 theorem UnboxEvaluation.replaceObject
@@ -228,50 +143,13 @@ theorem UnboxEvaluation.replaceObject
       input.ownedAddressCount changedAddress = 0) :
     UnboxEvaluation byteOrder type input
       (state.replaceObject changedAddress replacement)
-      (state.replaceObject changedAddress replacement) result := by
-  cases hunbox with
-  | uint8 =>
-      exact .uint8
-  | uint16 =>
-      exact .uint16
-  | uint32 =>
-      exact .uint32
-  | @uint64 object value bytes address _ hlookup htag hpayload hbytes =>
-      have hne : address ≠ changedAddress := by
-        intro heq
-        subst address
-        simp [Value.ownedAddressCount] at hcount
-      exact .uint64
-        (by
-          simpa [State.replaceObject, Heap.insert, hne] using hlookup)
-        htag hpayload hbytes
-  | @usize object address _ value hlookup htag hpayload =>
-      have hne : address ≠ changedAddress := by
-        intro heq
-        subst address
-        simp [Value.ownedAddressCount] at hcount
-      exact .usize
-        (by
-          simpa [State.replaceObject, Heap.insert, hne] using hlookup)
-        htag hpayload
-  | @float object bits bytes address _ hlookup htag hpayload hbytes =>
-      have hne : address ≠ changedAddress := by
-        intro heq
-        subst address
-        simp [Value.ownedAddressCount] at hcount
-      exact .float
-        (by
-          simpa [State.replaceObject, Heap.insert, hne] using hlookup)
-        htag hpayload hbytes
-  | @float32 object bits bytes address _ hlookup htag hpayload hbytes =>
-      have hne : address ≠ changedAddress := by
-        intro heq
-        subst address
-        simp [Value.ownedAddressCount] at hcount
-      exact .float32
-        (by
-          simpa [State.replaceObject, Heap.insert, hne] using hlookup)
-        htag hpayload hbytes
+      (state.replaceObject changedAddress replacement) result :=
+  hunbox.ofLookup fun {address object} hinput hobject => by
+    have hne : address ≠ changedAddress := by
+      rintro rfl
+      subst hinput
+      simp [Value.ownedAddressCount] at hcount
+    exact ⟨object, by simpa [State.replaceObject, Heap.insert, hne] using hobject, rfl, rfl⟩
 
 /-- Reference-count-only updates preserve scalar representations. -/
 theorem ScalarRepresentation.replaceReferences

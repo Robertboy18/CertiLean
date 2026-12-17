@@ -135,38 +135,19 @@ theorem unnamedParameterMap_text
         } : Surface.Parameter)) =
         .ok surfaceParameters) :
     unnamedParameterRenderings? parameters =
-      some (surfaceParameters.map Surface.Parameter.render) := by
-  induction parameters generalizing surfaceParameters with
-  | nil =>
-      simp only [List.mapM_nil] at hemitted
-      injection hemitted with hequal
-      subst surfaceParameters
-      simp [unnamedParameterRenderings?]
-  | cons parameter parameters inductionHypothesis =>
-      cases htype :
-          Direct.ofImpureType parameter.type with
+      some (surfaceParameters.map Surface.Parameter.render) :=
+  mapM_text_some (render := List.map Surface.Parameter.render) (by simp [unnamedParameterRenderings?])
+    (fun parameter _ _ _ emitted hrest => by
+      cases htype : Direct.ofImpureType parameter.type with
       | error error =>
-          simp only [List.mapM_cons, htype] at hemitted
-          cases hemitted
+          simp only [htype, Bind.bind, Except.bind] at emitted
+          cases emitted
       | ok type =>
-          cases hrest :
-              parameters.mapM (fun parameter => do
-                return ({
-                  type := ← Direct.ofImpureType parameter.type
-                  name := none
-                } : Surface.Parameter)) with
-          | error error =>
-              simp only [List.mapM_cons, htype, hrest] at hemitted
-              cases hemitted
-          | ok rest =>
-              simp only [List.mapM_cons, htype, hrest] at hemitted
-              injection hemitted with hequal
-              subst surfaceParameters
-              have hrestEmitted :=
-                inductionHypothesis hrest
-              simp [unnamedParameterRenderings?,
-                resultValue?, htype, hrestEmitted,
-                Surface.Parameter.render]
+          simp only [htype, Bind.bind, Pure.pure, Except.bind, Except.pure] at emitted
+          injection emitted with emitted
+          subst emitted
+          simp [unnamedParameterRenderings?, resultValue?, htype, hrest, Surface.Parameter.render])
+    hemitted
 
 /-- If `parameters.mapM Direct.parameterToSurface` succeeds with `surfaceParameters`, then
 `namedParameterRenderings? parameters` is the list of renderings of `surfaceParameters`. -/
@@ -177,37 +158,20 @@ theorem namedParameterMap_text
       parameters.mapM Direct.parameterToSurface =
         .ok surfaceParameters) :
     namedParameterRenderings? parameters =
-      some (surfaceParameters.map Surface.Parameter.render) := by
-  induction parameters generalizing surfaceParameters with
-  | nil =>
-      simp only [List.mapM_nil] at hemitted
-      injection hemitted with hequal
-      subst surfaceParameters
-      simp [namedParameterRenderings?]
-  | cons parameter parameters inductionHypothesis =>
-      cases htype :
-          Direct.ofImpureType parameter.type with
+      some (surfaceParameters.map Surface.Parameter.render) :=
+  mapM_text_some (render := List.map Surface.Parameter.render) (by simp [namedParameterRenderings?])
+    (fun parameter _ _ _ emitted hrest => by
+      cases htype : Direct.ofImpureType parameter.type with
       | error error =>
-          simp only [List.mapM_cons, Direct.parameterToSurface,
-            htype] at hemitted
-          cases hemitted
+          simp only [Direct.parameterToSurface, htype, Bind.bind, Except.bind] at emitted
+          cases emitted
       | ok type =>
-          cases hrest :
-              parameters.mapM Direct.parameterToSurface with
-          | error error =>
-              simp only [List.mapM_cons, Direct.parameterToSurface,
-                htype, hrest] at hemitted
-              cases hemitted
-          | ok rest =>
-              simp only [List.mapM_cons, Direct.parameterToSurface,
-                htype, hrest] at hemitted
-              injection hemitted with hequal
-              subst surfaceParameters
-              have hrestEmitted :=
-                inductionHypothesis hrest
-              simp [namedParameterRenderings?,
-                resultValue?, htype, hrestEmitted,
-                Surface.Parameter.render]
+          simp only [Direct.parameterToSurface, htype, Bind.bind, Pure.pure, Except.bind, Except.pure]
+            at emitted
+          injection emitted with emitted
+          subst emitted
+          simp [namedParameterRenderings?, resultValue?, htype, hrest, Surface.Parameter.render])
+    hemitted
 
 /-- If `Direct.declarationParameters context info` succeeds with `parameters`, then `declarationParameterText?` is
 `Surface.renderParameters parameters .unspecified` (empty text for no parameters). -/
@@ -417,56 +381,42 @@ theorem boxedArgumentEntries_text
       entries.mapM (emitBoxedArgumentEntry context) =
         .ok statements) :
     boxedArgumentEntries? context entries =
-      some (Surface.Statement.renderAll statements) := by
-  induction entries generalizing statements with
-  | nil =>
-      simp only [List.mapM_nil] at hemitted
-      injection hemitted with hequal
-      subst statements
-      simp [boxedArgumentEntries?,
-        Surface.Statement.renderAll]
-  | cons entry entries inductionHypothesis =>
-      rcases entry with ⟨parameter, index⟩
-      cases hliteral :
-          Direct.natLiteral context index with
+      some (Surface.Statement.renderAll statements) :=
+  mapM_renderAll_some (text := boxedArgumentEntries? context)
+    (piece := fun entry => (resultValue? (Direct.natLiteral context entry.2)).map fun _ =>
+      "lean_object* " ++ Direct.binderName entry.1.binderName ++ " = _args[" ++ toString entry.2 ++ "];\n")
+    rfl
+    (fun ⟨parameter, index⟩ rest _ _ hrest hpiece => by
+      cases hliteral : Direct.natLiteral context index with
       | error error =>
-          simp only [List.mapM_cons, emitBoxedArgumentEntry,
-            hliteral, Bind.bind, Except.bind] at hemitted
-          cases hemitted
+          simp only [hliteral, resultValue?, Option.map] at hpiece
+          cases hpiece
       | ok literal =>
-          cases hrest :
-              entries.mapM (emitBoxedArgumentEntry context) with
-          | error error =>
-              simp only [List.mapM_cons, emitBoxedArgumentEntry,
-                hliteral, hrest,
-                Bind.bind, Pure.pure, Except.bind,
-                Except.pure] at hemitted
-              cases hemitted
-          | ok rest =>
-              simp only [List.mapM_cons, emitBoxedArgumentEntry,
-                hliteral, hrest,
-                Bind.bind, Pure.pure, Except.bind,
-                Except.pure] at hemitted
-              injection hemitted with hequal
-              subst statements
-              have hliteralRender :=
-                Correspondence.integerLiteral_render hliteral
-              have hrestEmitted :=
-                inductionHypothesis hrest
-              simp [boxedArgumentEntries?,
-                resultValue?, hliteral, hrestEmitted,
-                Surface.Statement.renderAll,
-                Surface.StorageClass.render,
-                Surface.CType.renderDeclaration,
-                Surface.CType.leanObjectPointer,
-                Surface.CType.render,
-                Surface.Initializer.render,
-                Surface.Expr.render,
-                Surface.IntegerSuffix.render, hliteralRender,
-                String.append_assoc]
-              rw [show " = _args[" =
-                " = " ++ "_args[" by rfl]
-              simp only [String.append_assoc]
+          simp only [hliteral, resultValue?, Option.map] at hpiece
+          injection hpiece with hpiece
+          subst hpiece
+          simp [boxedArgumentEntries?, resultValue?, hliteral, hrest, String.append_assoc])
+    (fun ⟨parameter, index⟩ statement h => by
+      cases hliteral : Direct.natLiteral context index with
+      | error error =>
+          simp only [emitBoxedArgumentEntry, hliteral, Bind.bind, Except.bind] at h
+          cases h
+      | ok literal =>
+          simp only [emitBoxedArgumentEntry, hliteral, Bind.bind, Pure.pure, Except.bind, Except.pure] at h
+          injection h with h
+          subst h
+          simp [resultValue?, Option.map,
+            Surface.StorageClass.render,
+            Surface.CType.renderDeclaration,
+            Surface.CType.leanObjectPointer,
+            Surface.CType.render,
+            Surface.Initializer.render,
+            Surface.Expr.render,
+            Surface.IntegerSuffix.render, Correspondence.integerLiteral_render hliteral,
+            String.append_assoc]
+          rw [show " = _args[" = " = " ++ "_args[" by rfl]
+          simp only [String.append_assoc])
+    hemitted
 
 /-- If `Direct.boxedArgumentDeclarations context declaration` succeeds with `statements`, then
 `boxedArgumentDeclarations? context declaration` is the rendering of `statements`. -/

@@ -113,7 +113,7 @@ example (initialMemory : Memory.State)
       Memory.dereference ProjectionHeaderClight.signedIntType finalMemory
         block Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
         (.int 1) ∧
-      Memory.dereference (ProjectionHeaderClight.objectPointerType dispatcherIds)
+      Memory.dereference dispatcherIds.objectPointerType
         finalMemory block (Layout.constructorObjectFieldOffset 0) .full
         (.long (taggedWord (7 : UInt32).toNat)) :=
   wrapOfReturns_some_dispatcher 7 initialMemory continuation
@@ -129,7 +129,7 @@ example (initialMemory : Memory.State)
           initialMemory)
         traces
         (.returning (.pointer block Offset.zero) continuation.callContinuation finalMemory) ∧
-      Memory.dereference (ProjectionHeaderClight.objectPointerType dispatcherIds)
+      Memory.dereference dispatcherIds.objectPointerType
         finalMemory block (Layout.constructorObjectFieldOffset 0) .full
         (.long (taggedWord (0xFFFFFFFF : UInt32).toNat)) := by
   obtain ⟨traces, finalMemory, block, steps, -, -, -, -, field⟩ :=
@@ -151,7 +151,7 @@ example :
 
 /-- The closure of `wrapOf`'s and `wrap`'s C functions under calls into themselves and into the
 three hand-listed external functions, through the named check (`Source.Claim.namesClosedCheck`):
-the statement that `calledExternals_eq` and the kernel check of `callsClosedCheck` replaced in
+the statement that the base `calledExternals_eq` and the kernel check of `callsClosedCheck` replaced in
 `WrapOf/IncludesFor.lean`, one application of `Source.Claim.externalCallsClosed_of_names`. -/
 example (runtime : Concrete.Runtime.Interface) :
     ClightSemantics.ExternalCallsClosed (clightModel checked runtime)

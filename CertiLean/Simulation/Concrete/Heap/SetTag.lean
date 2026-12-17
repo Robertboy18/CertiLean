@@ -34,6 +34,8 @@ byte 4 of the object's block:
 * `EmbeddedConstructorBlockRelation.setTag`, `AllocationStateRelation.setTag` and
   `GeneratedFunctionStateRelation.setTag`: the relations hold after a source `SetTag` and the
   assignment;
+* `EmbeddedConstructorScalarHeapRelation.setTag`: the scalar heap relation holds after a source
+  `SetTag` and the assignment of the tag bits;
 * `GeneratedFunctionStateRelation.exists_setTagCall`: the call against every source `SetTag` of a
   tag at most `RuntimeLimits.lean64.maxCtorTag`, from a memory with `CountsReady`;
 * `BasicBlockEmissionReady.setTag`: the emitted block is the call of the prototyped designator of
@@ -394,6 +396,62 @@ theorem AllocationStateRelation.setTag
     exact
       (relation.constructors _ _ _ _ _ lookup payload).setTag fieldsBound tagBound assignment
 
+/-- A source `SetTag` on the object at `address`, together with the assignment of the tag to the
+`m_tag` bitfield of the object's block, keeps the scalar heap relation
+(`EmbeddedConstructorScalarHeapRelation`) of the world state relation's world: the store of the
+header word at byte 4 ends before the `size_t` and scalar areas, from byte 8, and the blocks of the
+other objects differ from the object's. -/
+theorem EmbeddedConstructorScalarHeapRelation.setTag
+    {ids : ProjectionHeaderClight.Identifiers}
+    {reserved : Block → Prop}
+    {allocation : BlockAllocation}
+    {source source' : CertiLean.Runtime.State}
+    {memory assigned : Memory.State}
+    {address : SourceAddress}
+    {tag : Nat}
+    {composites : CompositeEnvironment}
+    (relation : AllocationStateRelation ids reserved allocation source memory)
+    (scalarHeap :
+      EmbeddedConstructorScalarHeapRelation allocation.embedding source.heap memory)
+    (sourceSet : CertiLean.Runtime.SetTag (.heap address) tag source source')
+    (assignment :
+      Memory.assign composites ProjectionHeaderClight.signedIntType memory
+        (allocation.embedding address) Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
+        (.int (UInt32.ofNat tag)) assigned) :
+    EmbeddedConstructorScalarHeapRelation allocation.embedding source'.heap assigned := by
+  obtain ⟨_, _, stored⟩ := tagAssignment_iff.mp assignment
+  have size : Memory.chunkSize .int32 = 4 := rfl
+  cases sourceSet with
+  | constructor lookup payload =>
+    rename_i object objectFields usizeFields scalarBytes
+    intro other otherObject otherFields otherUsize otherBytes otherLookup otherPayload
+    change (source.heap.insert address (object.withTag tag)) other = some otherObject at otherLookup
+    by_cases same : other = address
+    · subst same
+      rw [CertiLean.Runtime.Heap.insert_self] at otherLookup
+      cases otherLookup
+      change (CertiLean.Runtime.HeapObject.withTag _ _).payload = _ at otherPayload
+      simp only [CertiLean.Runtime.HeapObject.withTag, payload] at otherPayload
+      cases otherPayload
+      have scalar := scalarHeap other object objectFields usizeFields scalarBytes lookup payload
+      exact
+        { usizeRead := fun position word field => by
+            rw [Memory.State.load_store_other_same_block stored
+              (Or.inl (by rw [size]; simp only [Int.ofNat_eq_natCast]; omega))]
+            exact scalar.usizeRead position word field
+          scalarRead := fun position byte field => by
+            rw [Memory.State.load_store_other_same_block stored
+              (Or.inl (by rw [size]; simp only [Int.ofNat_eq_natCast]; omega))]
+            exact scalar.scalarRead position byte field }
+    · rw [CertiLean.Runtime.Heap.insert_other _ _ _ _ same] at otherLookup
+      exact
+        (scalarHeap other otherObject otherFields otherUsize otherBytes otherLookup
+            otherPayload).ofAgreesAt
+          (Memory.State.store_agreesAt_of_ne
+            (BlockEmbedding.ne_of_heapBelow (fun _ _ found => relation.heapAddressBelow found)
+              lookup otherLookup same)
+            stored)
+
 namespace GeneratedFunctionStateRelation
 
 /-- A source `SetTag` of a tag at most `RuntimeLimits.lean64.maxCtorTag` on the object at
@@ -426,11 +484,12 @@ theorem setTag
 Under a runtime that includes the scalar-setter layer, every source `SetTag` of a tag at most
 `RuntimeLimits.lean64.maxCtorTag` on the heap object at `address`, from a memory related to
 `source` with `CountsReady headroom`, has a call of `lean_ctor_set_tag` on the object's pointer and
-`.int (UInt32.ofNat tag)`. The call is one store of the header word of the object's block, which
-`CountsReady` makes writable; the final memory is related to the final source state with
-`CountsReady headroom`, agrees with `memory` on every local block, keeps every block but the
-object's own and preserves every reserved family that holds the block of no live object of
-`source`.
+`.int (UInt32.ofNat tag)`, when the object is counted (`counted`). The call is one store of the
+header word of the object's block, which `CountsReady` makes writable at a counted object; the final
+memory is related to the final source state with `CountsReady headroom`, agrees with `memory` on
+every local block, keeps every block but the object's own, preserves every reserved family that
+holds the block of no live object of `source`, and is the assignment of the tag to the tag bits of
+the header word (`Memory.assign`).
 -/
 theorem exists_setTagCall
     {ids : ProjectionHeaderClight.Identifiers}
@@ -447,6 +506,8 @@ theorem exists_setTagCall
     (relation :
       GeneratedFunctionStateRelation ids program.composites locals allocation source memory)
     (counts : CountsReady headroom allocation source memory)
+    (counted :
+      ∀ object, source.heap address = some object → object.header.references ≠ .uncounted)
     (sourceSet : CertiLean.Runtime.SetTag (.heap address) tag source source')
     (tagFits : tag ≤ CertiLean.RuntimeLimits.lean64.maxCtorTag) :
     ∃ finalMemory,
@@ -459,8 +520,11 @@ theorem exists_setTagCall
         (∀ block, LocalBlock locals block → memory.AgreesAt finalMemory block) ∧
         memory.PreservesReservedBlocks (fun block => block ≠ allocation.embedding address)
           finalMemory ∧
-        ∀ reserved : Block → Prop, allocation.AvoidsLive source reserved →
-          memory.PreservesReservedBlocks reserved finalMemory := by
+        (∀ reserved : Block → Prop, allocation.AvoidsLive source reserved →
+          memory.PreservesReservedBlocks reserved finalMemory) ∧
+        Memory.assign program.composites ProjectionHeaderClight.signedIntType memory
+          (allocation.embedding address) Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
+          (.int (UInt32.ofNat tag)) finalMemory := by
   have setStep := sourceSet
   cases setStep with
   | constructor lookup payload =>
@@ -470,7 +534,8 @@ theorem exists_setTagCall
       usizeFields.length scalarBytes.length
     have writable :
         memory.validAccess .int32 (allocation.embedding address) 4 .writable = true := by
-      refine header.validAccess (counts _ _ lookup).2.2 .int32 (by decide) ?_ rfl .writable
+      refine header.validAccess ((counts _ _ lookup).2.2 (counted _ lookup)) .int32 (by decide) ?_
+        rfl .writable
       simp [constructorAllocationBytes, Memory.chunkSize] at lower ⊢
       omega
     obtain ⟨carrier, loaded⟩ :
@@ -497,7 +562,8 @@ theorem exists_setTagCall
           Memory.State.store_agreesAt_of_ne
             (fun same => notLocal (by rw [← same]; exact isLocal)) stored,
         Memory.State.PreservesReservedBlocks.store (fun different => different rfl) stored,
-        fun reserved avoids => Memory.State.PreservesReservedBlocks.store (avoids lookup) stored⟩
+        fun reserved avoids => Memory.State.PreservesReservedBlocks.store (avoids lookup) stored,
+        assignment⟩
     rw [UInt32.toNat_ofNat_of_lt' (Nat.lt_trans tagBound (by decide))]
     exact tagBound
 
@@ -577,14 +643,15 @@ declaration of the runtime header `header`, extends a counted simulation of its 
 at `headroom` and the fact `nextFact` to one of `setTag x i; next` at `headroom` and the fact
 `fact`, at every result relation `resultRelation`, frame and lexical root `root`, under any runtime
 that includes the scalar-setter layer (`includes`). Every source `SetTag` of the value of `x` from a
-state with `fact` reaches a state with `nextFact` (`transport`). The readiness of the node bounds
+state with `fact` reaches a state with `nextFact` (`transport`), and `fact` makes the object of `x`
+counted (`counted`). The readiness of the node bounds
 `i` by `RuntimeLimits.lean64.maxCtorTag`, and the target call is
 `GeneratedFunctionStateRelation.exists_setTagCall`; the final memory keeps every reserved block of
 the frame, since the caller reserves no block of a live object. `extra` carries over every source
 `SetTag` of a heap object with the call of the external `lean_ctor_set_tag` on its block from a
-state relation of the locals, with a final memory that keeps every other block
-(`extraTransport`). `environment` identifies the checked program, the function's compiler context
-and its emitted names.
+state relation of the locals, with a final memory that keeps every other block and assigns the tag
+to the header's tag bits (`extraTransport`). `environment` identifies the checked program, the
+function's compiler context and its emitted names.
 At `extra := True`, `countedOfTrueStep` makes it a step of `CountedLocatedRecursiveWith`.
 -/
 theorem countedSetTagRecursive
@@ -633,6 +700,7 @@ theorem countedSetTagRecursive
       ∀ {source later : Runtime.State} {value : Runtime.Value},
         fact source → source.read objectId = some value →
           CertiLean.Runtime.SetTag value tag source later → nextFact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (extraTransport :
       ∀ ⦃allocation : BlockAllocation⦄ ⦃source later : Runtime.State⦄
@@ -646,6 +714,9 @@ theorem countedSetTagRecursive
               memory runtime.emptyTrace .undefined laterMemory →
           memory.PreservesReservedBlocks (fun block => block ≠ allocation.embedding address)
               laterMemory →
+          Memory.assign program.composites ProjectionHeaderClight.signedIntType memory
+              (allocation.embedding address) Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
+              (.int (UInt32.ofNat tag)) laterMemory →
           extra allocation later laterMemory)
     (nextRecursive :
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
@@ -713,8 +784,9 @@ theorem countedSetTagRecursive
           (Nat.lt_of_le_of_lt tagBound (by decide)) targetMemory))
   subst convertedTag_eq
   have relation := located.entry.invariant.state
-  obtain ⟨finalMemory, call, finalRelation, finalCounts, agree, others, frame⟩ :=
-    relation.exists_setTagCall includes counts runtimeStep tagBound
+  obtain ⟨finalMemory, call, finalRelation, finalCounts, agree, others, frame, assigned⟩ :=
+    relation.exists_setTagCall includes counts (counted holds address objectRead) runtimeStep
+      tagBound
   have transition : CodeReadinessTransition directContext (.setTag objectId tag next) next :=
     single_continuation_transition
   have parentCall :
@@ -752,7 +824,7 @@ theorem countedSetTagRecursive
   obtain ⟨child⟩ :=
     nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated finalCounts
       (transport holds objectRead runtimeStep)
-      (extraTransport extraHolds relation runtimeStep call others)
+      (extraTransport extraHolds relation runtimeStep call others assigned)
       (sourceTyped.ofReads reads)
       rootExtension
       (rootFrame.trans (frame reserved (relation.runtime.avoidsLive allocationAvoids)))
@@ -766,25 +838,25 @@ theorem countedSetTagRecursive
     rw [← environment.checkedProgramInput]
     exact globalEnvironment program runtime targetMemory
   let target :=
-    SetTagExecution.resolvedTarget_of_function_entry (temps := targetTemps) certified header
+    SetTagExecution.resolvedTarget (temps := targetTemps) certified header
       globalLaws (functionClassification program runtime)
-      located.entry.invariant.localEntry.functionAllocation
-      (environment.functionNames.runtimeIdentifierAbsent SetTagHeaderClight.name
-        header.identifier
-        (RuntimeFunctionNames.generatedNameSeparation SetTagHeaderClight.name (by decide))
-        header.identifier_eq)
+      (located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+        (environment.functionNames.runtimeIdentifierAbsent SetTagHeaderClight.name
+          header.identifier
+          (RuntimeFunctionNames.generatedNameSeparation SetTagHeaderClight.name (by decide))
+          header.identifier_eq)))
   have classify :
       (clightModel program runtime).classifyFunction
           (SetTag.functionExpression header).typeOf =
         some
           (SetTag.clightParameters LP64ClightContext.context, .void,
             Clight.defaultCallingConvention) := by
-    simpa [SetTag.functionExpression, SetTag.functionType, Clight.Expr.typeOf] using
+    simpa [SetTag.functionExpression, CertiLean.EmitC.RuntimeHeaderClight.voidFunctionType, Clight.Expr.typeOf] using
       target.target.classify
   have evaluateFunction :
       ClightSemantics.EvalExpr (clightModel program runtime) targetLocals targetTemps
         targetMemory (SetTag.functionExpression header) target.target.functionValue := by
-    simpa [SetTag.functionExpression, SetTag.functionType] using
+    simpa [SetTag.functionExpression, CertiLean.EmitC.RuntimeHeaderClight.voidFunctionType] using
       target.target.evaluateFunction
   have findFunction :
       (clightModel program runtime).findFunction target.target.functionValue =

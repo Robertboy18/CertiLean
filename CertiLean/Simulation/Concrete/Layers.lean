@@ -125,7 +125,7 @@ inductive Call
       (result_eq : result = .undefined)
       (assignment :
         Memory.assign program.composites
-          (ProjectionHeaderClight.objectPointerType ids)
+          ids.objectPointerType
           memory block (Layout.constructorObjectFieldOffset index)
           .full argument finalMemory) :
       Call base program ids external arguments memory trace result finalMemory
@@ -135,14 +135,8 @@ def extend
     (base : Runtime.Interface)
     (program : CheckedProgram)
     (ids : ProjectionHeaderClight.Identifiers) :
-    Runtime.Interface where
-  Trace := base.Trace
-  emptyTrace := base.emptyTrace
-  externalCall :=
-    fun external arguments memory trace result finalMemory =>
-      base.externalCall external arguments memory trace result finalMemory ∨
-        Call base program ids external arguments memory trace result
-          finalMemory
+    Runtime.Interface :=
+  externalUnion base (Call base program ids)
 
 /-- Every constructor-layer rule is an execution of the extended interface. -/
 theorem call_external
@@ -173,7 +167,7 @@ theorem setter_of_assignment
     (indexFit : index < UInt32.size)
     (assignment :
       Memory.assign program.composites
-        (ProjectionHeaderClight.objectPointerType ids)
+        ids.objectPointerType
         memory block (Layout.constructorObjectFieldOffset index)
         .full argument finalMemory) :
     (extend base program ids).externalCall
@@ -341,7 +335,7 @@ open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.RuntimeRefinement
 
-export CertiLean.EmitC.ScalarBoxingHeaderClight (ScalarBoxingType)
+open CertiLean.EmitC.Correspondence (ScalarBoxingType)
 
 /--
 Compatibility boundary for adding ownership of specialized scalar boxing.
@@ -616,7 +610,7 @@ theorem byteFit
         (RuntimeHeaderClight.objectPointerType
           LP64ClightContext.context)}
     {header :
-      LiteralHeaderClight.BoundaryCertificate
+      LiteralHeaderClight.ExternalBoundaryCertificate
         LP64ClightContext.context runtimeHeader}
     (compatibility :
       NatLiteralTargetCompatibility directContext
@@ -649,7 +643,7 @@ theorem lengthFit
         (RuntimeHeaderClight.objectPointerType
           LP64ClightContext.context)}
     {header :
-      LiteralHeaderClight.BoundaryCertificate
+      LiteralHeaderClight.ExternalBoundaryCertificate
         LP64ClightContext.context runtimeHeader}
     (compatibility :
       NatLiteralTargetCompatibility directContext
@@ -691,7 +685,7 @@ theorem valuesOfLowering
         (RuntimeHeaderClight.objectPointerType
           LP64ClightContext.context)}
     {header :
-      LiteralHeaderClight.BoundaryCertificate
+      LiteralHeaderClight.ExternalBoundaryCertificate
         LP64ClightContext.context runtimeHeader}
     {locals :
       ClightSemantics.LocalEnvironment

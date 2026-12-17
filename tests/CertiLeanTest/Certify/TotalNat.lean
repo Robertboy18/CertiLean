@@ -35,7 +35,7 @@ open CertiLean CertiLean.Source.Claim CertiLean.EndToEnd
 /-- The natural number `5`, ignoring a word. -/
 def five (_ : UInt32) : Nat := 5
 
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean five
 
@@ -62,7 +62,7 @@ example (x : UInt32) :
 /-- `1` when `b` is true and `2` otherwise. -/
 def natOf (b : Bool) : Nat := if b then 1 else 2
 
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean natOf
 
@@ -72,7 +72,7 @@ inductive Tone where
   | mid
   | high
 
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean Tone.ctorIdx
 
@@ -82,7 +82,7 @@ def Tone.rank : Tone → Nat
   | .mid => 20
   | .high => 30
 
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean Tone.rank
 

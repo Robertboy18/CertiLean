@@ -106,6 +106,62 @@ def CountedJoinBodies
               (bodyFact declaration) declaration.value root
               bodyLowering.lowering.clightJoins
 
+/--
+`CountedJoinBodiesWith … continuation … returnType headroom finalHeadroom bodyFact extra
+sourceResult env root` is `CountedJoinBodies` under the further entry premise `extra` of every join
+body: every join `declaration` of `env` has a body `declaration.value` with the counted simulation
+to a return from `headroom` to `finalHeadroom` at the entry premises `CountsReady headroom`,
+`bodyFact declaration` and `extra` and the source result `sourceResult`, under every continuation
+with the call continuation of `continuation`, followed by the lowered join points of every emitted
+lowering of the body, under every source join environment that extends `env`, with lexical entries
+anchored at `root`. It is the hypothesis `bodyRecursive` of
+`JumpStructuralEnvironment.countedJumpRecursiveWith` at every source join environment that extends
+`env`, and at `extra := fun _ _ _ => True` it is `CountedJoinBodies`
+(`CountedJoinBodies.withTrue_iff`). Claim level (1).
+-/
+def CountedJoinBodiesWith
+    (program : CheckedProgram)
+    (runtime : Runtime.Interface)
+    (primitives : Runtime.Primitives)
+    (projectionIds : ProjectionHeaderClight.Identifiers)
+    (directContext : Direct.Context)
+    (lowered : ToClight.LoweredFunction)
+    (functionContinuation continuation :
+      ClightSemantics.Continuation (clightModel program runtime))
+    (targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime))
+    (rootAllocation : BlockAllocation)
+    (reserved : Block → Prop)
+    (rootMemory : Memory.State)
+    (returnType : Expr)
+    (headroom finalHeadroom : Nat)
+    (bodyFact : FunDecl .impure → Runtime.State → Prop)
+    (extra : BlockAllocation → Runtime.State → Memory.State → Prop)
+    (sourceResult : ExecResult (Runtime.model primitives))
+    (env : JoinEnv)
+    (root : Option LexicalRoot) : Prop :=
+  ∀ ⦃fvarId : FVarId⦄ ⦃declaration : FunDecl .impure⦄, env fvarId = some declaration →
+    ∀ ⦃bodyContinuation : ClightSemantics.Continuation (clightModel program runtime)⦄,
+      bodyContinuation.callContinuation = continuation.callContinuation →
+        ∀ {surfaceBody : Surface.Statement}
+          {bodyInitialState bodyFinalState : ToClight.State}
+          {clightBodies : List Clight.Statement}
+          (bodyLowering :
+            SingletonEmittedCodeLowering directContext
+              LP64ClightContext.context declaration.value surfaceBody
+              bodyInitialState bodyFinalState clightBodies)
+          ⦃sourceJoins : JoinEnv⦄, JoinEnv.Extends sourceJoins env →
+            LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+              primitives projectionIds directContext lowered functionContinuation
+              bodyContinuation targetLocals rootAllocation sourceJoins sourceResult
+              (FramedResultRelation reserved rootMemory returnType
+                (CountedResultRelation program runtime primitives projectionIds
+                  bodyContinuation.callContinuation targetLocals rootAllocation finalHeadroom))
+              declaration.value bodyLowering.lowering.clightJoins root
+              (entryPremises :=
+                [CountsReady headroom, fun _ sourceState _ => bodyFact declaration sourceState,
+                  extra])
+
 variable {program : CheckedProgram} {runtime : Runtime.Interface}
   {primitives : Runtime.Primitives} {projectionIds : ProjectionHeaderClight.Identifiers}
   {directContext : Direct.Context} {lowered : ToClight.LoweredFunction}
@@ -114,18 +170,267 @@ variable {program : CheckedProgram} {runtime : Runtime.Interface}
   {rootAllocation : BlockAllocation} {reserved : Block → Prop} {rootMemory : Memory.State}
   {returnType : Expr} {headroom finalHeadroom : Nat}
   {bodyFact : FunDecl .impure → Runtime.State → Prop}
+  {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
   {sourceResult : ExecResult (Runtime.model primitives)} {env : JoinEnv}
 
+namespace CountedJoinBodiesWith
+
+/-- The empty join environment has no join, so its join bodies hold vacuously. -/
+theorem empty {continuation : ClightSemantics.Continuation (clightModel program runtime)}
+    {root : Option LexicalRoot} :
+    CountedJoinBodiesWith program runtime primitives projectionIds directContext lowered
+      functionContinuation continuation targetLocals rootAllocation reserved rootMemory
+      returnType headroom finalHeadroom bodyFact extra sourceResult JoinEnv.empty root := by
+  intro fvarId declaration found
+  simp [JoinEnv.empty] at found
+
+/-- The join bodies at `continuation` are the join bodies at every continuation with the same
+call continuation. -/
+theorem of_callContinuation_eq
+    {continuation other : ClightSemantics.Continuation (clightModel program runtime)}
+    {root : Option LexicalRoot}
+    (sameCall : other.callContinuation = continuation.callContinuation)
+    (bodies :
+      CountedJoinBodiesWith program runtime primitives projectionIds directContext lowered
+        functionContinuation continuation targetLocals rootAllocation reserved rootMemory
+        returnType headroom finalHeadroom bodyFact extra sourceResult env root) :
+    CountedJoinBodiesWith program runtime primitives projectionIds directContext lowered
+      functionContinuation other targetLocals rootAllocation reserved rootMemory returnType
+      headroom finalHeadroom bodyFact extra sourceResult env root := by
+  intro fvarId declaration found bodyContinuation bodySame surfaceBody bodyInitialState
+    bodyFinalState clightBodies bodyLowering
+  exact bodies found (bodySame.trans sameCall) bodyLowering
+
+/--
+**Join bodies grow by one declaration.** If the join bodies of `env` hold under the further entry
+premise `extra`, `env` does not bind the variable of `declaration` (`fresh`), and its body has the
+counted simulation to a return at the entry premises `CountsReady headroom`, its body fact and
+`extra`, under every continuation with the call continuation of `continuation`, under every source
+join environment that extends `env` (`bodyRecursive`), then the join bodies of
+`env.insert declaration` hold. The body of `declaration` is simulated at `env`, which does not
+contain `declaration`, so no statement assumes the simulation it proves. Claim level (1).
+-/
+theorem insert {continuation : ClightSemantics.Continuation (clightModel program runtime)}
+    {root : Option LexicalRoot} {declaration : FunDecl .impure}
+    (fresh : env declaration.fvarId = none)
+    (bodies :
+      CountedJoinBodiesWith program runtime primitives projectionIds directContext lowered
+        functionContinuation continuation targetLocals rootAllocation reserved rootMemory
+        returnType headroom finalHeadroom bodyFact extra sourceResult env root)
+    (bodyRecursive :
+      ∀ ⦃bodyContinuation : ClightSemantics.Continuation (clightModel program runtime)⦄,
+        bodyContinuation.callContinuation = continuation.callContinuation →
+          ∀ {surfaceBody : Surface.Statement}
+            {bodyInitialState bodyFinalState : ToClight.State}
+            {clightBodies : List Clight.Statement}
+            (bodyLowering :
+              SingletonEmittedCodeLowering directContext
+                LP64ClightContext.context declaration.value surfaceBody
+                bodyInitialState bodyFinalState clightBodies)
+            ⦃sourceJoins : JoinEnv⦄, JoinEnv.Extends sourceJoins env →
+              LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+                primitives projectionIds directContext lowered functionContinuation
+                bodyContinuation targetLocals rootAllocation sourceJoins sourceResult
+                (FramedResultRelation reserved rootMemory returnType
+                  (CountedResultRelation program runtime primitives projectionIds
+                    bodyContinuation.callContinuation targetLocals rootAllocation finalHeadroom))
+                declaration.value bodyLowering.lowering.clightJoins root
+                (entryPremises :=
+                  [CountsReady headroom, fun _ sourceState _ => bodyFact declaration sourceState,
+                    extra])) :
+    CountedJoinBodiesWith program runtime primitives projectionIds directContext lowered
+      functionContinuation continuation targetLocals rootAllocation reserved rootMemory
+      returnType headroom finalHeadroom bodyFact extra sourceResult (env.insert declaration)
+      root := by
+  have grows : JoinEnv.Extends (env.insert declaration) env :=
+    JoinEnv.Extends.insert_of_fresh fresh
+  intro fvarId selected found bodyContinuation bodySame surfaceBody bodyInitialState
+    bodyFinalState clightBodies bodyLowering sourceJoins sourceExtends
+  by_cases same : (fvarId == declaration.fvarId) = true
+  · have selected_eq : selected = declaration := by
+      unfold JoinEnv.insert at found
+      rw [ite_eq_left same] at found
+      exact (Option.some.inj found).symm
+    subst selected_eq
+    exact bodyRecursive bodySame bodyLowering (sourceExtends.trans grows)
+  · have earlier : env fvarId = some selected := by
+      unfold JoinEnv.insert at found
+      rw [ite_eq_right same] at found
+      exact found
+    exact bodies earlier bodySame bodyLowering (sourceExtends.trans grows)
+
+/--
+**The counted jump to a return under join bodies with a further entry premise.** Under the join
+bodies of `env` at the execution continuation and the further entry premise `extra` (`bodies`), a
+jump `jmp fvarId arguments` to a join of `env` (`declared`) has the counted simulation to a return
+from `headroom` to `finalHeadroom` at the entry premises `CountsReady headroom`, `fact` and `extra`,
+at every fact `fact` from which binding the values of the arguments to the parameters of the join
+gives its body fact `bodyFact declaration` (`entry`), when `extra` survives the binding
+(`KeepsJump extra`, `extraJump`; `ScalarHeapReady.keepsJump`), and the source result of the join
+bodies, followed by every Clight tail, under every source join environment that extends `env`:
+`JumpStructuralEnvironment.countedJumpRecursiveWith` at the body fact `bodyFact declaration`, whose
+selected join is the declaration of `env` (`JoinEnv.Extends.lookup`) with the simulation of its
+body from `bodies` at the body continuation, whose call continuation is that of the jump. Claim
+level (1), for every program, jump, fact, further entry premise and continuation.
+-/
+theorem jump
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {functionDeclaration : Decl .impure}
+    (argumentsEnvironment :
+      ErasedLetProgramEnvironment certified program
+        runtime functionDeclaration directContext lowered.function)
+    (header :
+      Clight1.BoxHeader.HeaderBoundaryCertificate
+        LP64ClightContext.context runtimeHeader)
+    {root : Option LexicalRoot}
+    (structural :
+      JumpStructuralEnvironment program runtime projectionIds
+        directContext lowered functionContinuation root)
+    {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
+    {fvarId : FVarId} {declaration : FunDecl .impure} {arguments : Array (Arg .impure)}
+    (declared : env fvarId = some declaration)
+    (bodies :
+      CountedJoinBodiesWith program runtime primitives projectionIds directContext lowered
+        functionContinuation executionContinuation targetLocals rootAllocation reserved
+        rootMemory returnType headroom finalHeadroom bodyFact extra sourceResult env root)
+    {sourceJoins : JoinEnv} (sourceExtends : JoinEnv.Extends sourceJoins env)
+    {fact : Runtime.State → Prop}
+    (entry :
+      ∀ {state boundState : Runtime.State} {values : List Runtime.Value},
+        fact state →
+        EvalArgs (Runtime.model primitives) state arguments.toList values →
+        bindParams (Runtime.model primitives) declaration.params.toList values state =
+          some boundState →
+        bodyFact declaration boundState)
+    (extraJump : KeepsJump extra)
+    {clightTail : List Clight.Statement} :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+      primitives projectionIds directContext lowered functionContinuation
+      executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+      (FramedResultRelation reserved rootMemory returnType
+        (CountedResultRelation program runtime primitives projectionIds
+          executionContinuation.callContinuation targetLocals rootAllocation finalHeadroom))
+      (.jmp fvarId arguments) clightTail root
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
+  refine JumpStructuralEnvironment.countedJumpRecursiveWith argumentsEnvironment header structural
+    (bodyFact := bodyFact declaration)
+    (fun found => fun holds evaluated binding => by
+      obtain rfl := sourceExtends.lookup declared found
+      exact entry holds evaluated binding) extraJump ?_
+  intro selected found bodyContinuation bodySame surfaceBody bodyInitialState bodyFinalState
+    clightBodies bodyLowering
+  obtain rfl := sourceExtends.lookup declared found
+  have body := bodies declared bodySame bodyLowering sourceExtends
+  rw [bodySame] at body
+  exact body
+
+/--
+**The counted join declaration to a return with a further entry premise.** A join declaration
+`jp declaration next` whose variable `env` does not bind (`fresh`), under the join bodies of `env`
+at the execution continuation and the further entry premise `extra` (`bodies`), has the counted
+simulation to a return at the entry premises `CountsReady headroom`, `fact` and `extra`, followed
+by the Clight tail `clightTail`, under every source join environment that extends `env`, when its
+body has that simulation at its body fact `bodyFact declaration` and `extra` under the source join
+environments that extend `env` at every continuation with the call continuation of the declaration
+(`bodyRecursive`), and its continuation `next` has it under the join bodies of
+`env.insert declaration` and the source join environments that extend `env.insert declaration`
+(`nextRecursive`): `CountedJoinBodiesWith.insert`, then `LocatedRecursiveWith.joinPoint` at the
+inserted source join environment (`JoinEnv.Extends.insert`). Claim level (1), for every program,
+declaration, fact, further entry premise and continuation.
+-/
+theorem joinPoint
+    {root : Option LexicalRoot} {fact : Runtime.State → Prop}
+    {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
+    {declaration : FunDecl .impure} {next : Code .impure} {clightTail : List Clight.Statement}
+    (fresh : env declaration.fvarId = none)
+    (bodies :
+      CountedJoinBodiesWith program runtime primitives projectionIds directContext lowered
+        functionContinuation executionContinuation targetLocals rootAllocation reserved
+        rootMemory returnType headroom finalHeadroom bodyFact extra sourceResult env root)
+    (bodyRecursive :
+      ∀ ⦃bodyContinuation : ClightSemantics.Continuation (clightModel program runtime)⦄,
+        bodyContinuation.callContinuation = executionContinuation.callContinuation →
+          ∀ {surfaceBody : Surface.Statement}
+            {bodyInitialState bodyFinalState : ToClight.State}
+            {clightBodies : List Clight.Statement}
+            (bodyLowering :
+              SingletonEmittedCodeLowering directContext
+                LP64ClightContext.context declaration.value surfaceBody
+                bodyInitialState bodyFinalState clightBodies)
+            ⦃sourceJoins : JoinEnv⦄, JoinEnv.Extends sourceJoins env →
+              LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+                primitives projectionIds directContext lowered functionContinuation
+                bodyContinuation targetLocals rootAllocation sourceJoins sourceResult
+                (FramedResultRelation reserved rootMemory returnType
+                  (CountedResultRelation program runtime primitives projectionIds
+                    bodyContinuation.callContinuation targetLocals rootAllocation finalHeadroom))
+                declaration.value bodyLowering.lowering.clightJoins root
+                (entryPremises :=
+                  [CountsReady headroom, fun _ sourceState _ => bodyFact declaration sourceState,
+                    extra]))
+    (nextRecursive :
+      CountedJoinBodiesWith program runtime primitives projectionIds directContext lowered
+          functionContinuation executionContinuation targetLocals rootAllocation reserved
+          rootMemory returnType headroom finalHeadroom bodyFact extra sourceResult
+          (env.insert declaration) root →
+        ∀ ⦃sourceJoins : JoinEnv⦄, JoinEnv.Extends sourceJoins (env.insert declaration) →
+          LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+            primitives projectionIds directContext lowered functionContinuation
+            executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+            (FramedResultRelation reserved rootMemory returnType
+              (CountedResultRelation program runtime primitives projectionIds
+                executionContinuation.callContinuation targetLocals rootAllocation finalHeadroom))
+            next clightTail root
+            (entryPremises :=
+              [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]))
+    {sourceJoins : JoinEnv} (sourceExtends : JoinEnv.Extends sourceJoins env) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+      primitives projectionIds directContext lowered functionContinuation
+      executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+      (FramedResultRelation reserved rootMemory returnType
+        (CountedResultRelation program runtime primitives projectionIds
+          executionContinuation.callContinuation targetLocals rootAllocation finalHeadroom))
+      (.jp declaration next) clightTail root
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
+  LocatedRecursiveWith.joinPoint
+    (nextRecursive (bodies.insert fresh bodyRecursive) (sourceExtends.insert declaration))
+
+end CountedJoinBodiesWith
+
 namespace CountedJoinBodies
+
+/-- `CountedJoinBodies` is `CountedJoinBodiesWith` at the trivial further entry premise:
+`LocatedRecursiveWith.withTrue_iff` on every join body. -/
+theorem withTrue_iff {continuation : ClightSemantics.Continuation (clightModel program runtime)}
+    {root : Option LexicalRoot} :
+    CountedJoinBodies program runtime primitives projectionIds directContext lowered
+        functionContinuation continuation targetLocals rootAllocation reserved rootMemory
+        returnType headroom finalHeadroom bodyFact sourceResult env root ↔
+      CountedJoinBodiesWith program runtime primitives projectionIds directContext lowered
+        functionContinuation continuation targetLocals rootAllocation reserved rootMemory
+        returnType headroom finalHeadroom bodyFact (fun _ _ _ => True) sourceResult env root := by
+  constructor
+  · intro bodies fvarId declaration found bodyContinuation bodySame surfaceBody bodyInitialState
+      bodyFinalState clightBodies bodyLowering sourceJoins sourceExtends
+    exact LocatedRecursiveWith.withTrue_iff.mpr (bodies found bodySame bodyLowering sourceExtends)
+  · intro bodies fvarId declaration found bodyContinuation bodySame surfaceBody bodyInitialState
+      bodyFinalState clightBodies bodyLowering sourceJoins sourceExtends
+    exact LocatedRecursiveWith.withTrue_iff.mp (bodies found bodySame bodyLowering sourceExtends)
 
 /-- The empty join environment has no join, so its join bodies hold vacuously. -/
 theorem empty {continuation : ClightSemantics.Continuation (clightModel program runtime)}
     {root : Option LexicalRoot} :
     CountedJoinBodies program runtime primitives projectionIds directContext lowered
       functionContinuation continuation targetLocals rootAllocation reserved rootMemory
-      returnType headroom finalHeadroom bodyFact sourceResult JoinEnv.empty root := by
-  intro fvarId declaration found
-  simp [JoinEnv.empty] at found
+      returnType headroom finalHeadroom bodyFact sourceResult JoinEnv.empty root :=
+  withTrue_iff.mpr CountedJoinBodiesWith.empty
 
 /-- The join bodies at `continuation` are the join bodies at every continuation with the same
 call continuation. -/
@@ -139,10 +444,8 @@ theorem of_callContinuation_eq
         returnType headroom finalHeadroom bodyFact sourceResult env root) :
     CountedJoinBodies program runtime primitives projectionIds directContext lowered
       functionContinuation other targetLocals rootAllocation reserved rootMemory returnType
-      headroom finalHeadroom bodyFact sourceResult env root := by
-  intro fvarId declaration found bodyContinuation bodySame surfaceBody bodyInitialState
-    bodyFinalState clightBodies bodyLowering
-  exact bodies found (bodySame.trans sameCall) bodyLowering
+      headroom finalHeadroom bodyFact sourceResult env root :=
+  withTrue_iff.mpr ((withTrue_iff.mp bodies).of_callContinuation_eq sameCall)
 
 /--
 **Join bodies grow by one declaration.** If the join bodies of `env` hold, `env` does not bind the
@@ -178,22 +481,10 @@ theorem insert {continuation : ClightSemantics.Continuation (clightModel program
     CountedJoinBodies program runtime primitives projectionIds directContext lowered
       functionContinuation continuation targetLocals rootAllocation reserved rootMemory
       returnType headroom finalHeadroom bodyFact sourceResult (env.insert declaration) root := by
-  have grows : JoinEnv.Extends (env.insert declaration) env :=
-    JoinEnv.Extends.insert_of_fresh fresh
-  intro fvarId selected found bodyContinuation bodySame surfaceBody bodyInitialState
-    bodyFinalState clightBodies bodyLowering sourceJoins sourceExtends
-  by_cases same : (fvarId == declaration.fvarId) = true
-  · have selected_eq : selected = declaration := by
-      unfold JoinEnv.insert at found
-      rw [ite_eq_left same] at found
-      exact (Option.some.inj found).symm
-    subst selected_eq
-    exact bodyRecursive bodySame bodyLowering (sourceExtends.trans grows)
-  · have earlier : env fvarId = some selected := by
-      unfold JoinEnv.insert at found
-      rw [ite_eq_right same] at found
-      exact found
-    exact bodies earlier bodySame bodyLowering (sourceExtends.trans grows)
+  refine withTrue_iff.mpr ((withTrue_iff.mp bodies).insert fresh ?_)
+  intro bodyContinuation bodySame surfaceBody bodyInitialState bodyFinalState clightBodies
+    bodyLowering sourceJoins sourceExtends
+  exact LocatedRecursiveWith.withTrue_iff.mpr (bodyRecursive bodySame bodyLowering sourceExtends)
 
 /--
 **The counted jump to a return under join bodies.** Under the join bodies of `env` at the
@@ -247,18 +538,9 @@ theorem jump
       returnType sourceJoins sourceResult headroom finalHeadroom fact
       (.jmp fvarId arguments) root clightTail := by
   unfold CountedReturnRecursive CountedLocatedRecursiveWith
-  refine JumpStructuralEnvironment.countedJumpRecursive argumentsEnvironment header structural
-    (bodyFact := bodyFact declaration)
-    (fun found => fun holds evaluated binding => by
-      obtain rfl := sourceExtends.lookup declared found
-      exact entry holds evaluated binding) ?_
-  intro selected found bodyContinuation bodySame surfaceBody bodyInitialState bodyFinalState
-    clightBodies bodyLowering
-  obtain rfl := sourceExtends.lookup declared found
-  have body := bodies declared bodySame bodyLowering sourceExtends
-  unfold CountedReturnRecursive CountedLocatedRecursiveWith at body
-  rw [bodySame] at body
-  exact body
+  exact LocatedRecursiveWith.withTrue_iff.mp
+    ((withTrue_iff.mp bodies).jump argumentsEnvironment header structural declared sourceExtends
+      entry fun _ _ _ _ held => held)
 
 /--
 **The counted join declaration to a return.** A join declaration `jp declaration next` whose

@@ -16,10 +16,9 @@ allocates the closure with `lean_alloc_closure`, which takes no reference, and e
 `HeapObject.initialClosure f n fields` with count one, whose children are the argument values
 `fields` (`Runtime.State.allocateClosure`, the transition `Runtime.PartialApplication`).
 
-* `State.allocate_heapOwnedCountExcept`, `State.CoversExcept.allocate`, `Holds.allocate`,
-  `Values.allocate`: the allocation of any object with count one whose
-  synchronous children are `fields` replaces `fields` among the roots by the new pointer, in
-  both states;
+* `State.CoversExcept.allocate`, `Holds.allocate`, `Values.allocate`: the allocation of any object
+  with count one whose synchronous children are `fields` replaces `fields` among the roots by the
+  new pointer, in both states (by `State.allocate_heapOwnedCountExcept`);
 * `letValue_of_partialApplication`: the checker's rule, inverted;
 * `Tracks.check_partialApplication`: one accepted `pap` step keeps `Tracks`, for every program,
   every function `f`, every arity `n` and every argument list;
@@ -31,39 +30,6 @@ allocates the closure with `lean_alloc_closure`, which takes no reference, and e
 namespace CertiLean.Runtime
 
 open Lean
-
-/-- The new cell of `allocate object`, whose synchronous children are `fields`, has one edge to
-`target` per copy of `.heap target` among `fields`. -/
-theorem State.allocate_ownedContribution_next (state : State) {object : HeapObject}
-    {fields : List Value} (hchildren : object.payload.synchronousChildren? = some fields)
-    (target : Address) :
-    (state.allocate object).1.heap.ownedContribution state.next target =
-      ownedAddressCount target fields := by
-  simp [State.allocate, Heap.ownedContribution, Heap.insert_self,
-    HeapObject.synchronousOwnedCount, hchildren]
-
-/-- `allocate` keeps the edges of every other address. -/
-theorem State.allocate_ownedContribution_other (state : State) (object : HeapObject)
-    {source : Address} (hsource : source ≠ state.next) (target : Address) :
-    (state.allocate object).1.heap.ownedContribution source target =
-      state.heap.ownedContribution source target := by
-  simp [State.allocate, Heap.ownedContribution, Heap.insert_other _ _ _ _ hsource]
-
-/-- `allocate object`, whose synchronous children are `fields`, adds the edges of the new cell,
-which is outside `cells`, to the edges into `target`. -/
-theorem State.allocate_heapOwnedCountExcept (state : State) {object : HeapObject}
-    {fields : List Value} (hchildren : object.payload.synchronousChildren? = some fields)
-    {cells : List Address} (hcell : state.next ∉ cells) (target : Address) :
-    (state.allocate object).1.heapOwnedCountExcept cells target =
-      state.heapOwnedCountExcept cells target + ownedAddressCount target fields := by
-  simp only [State.heapOwnedCountExcept]
-  change (state.allocate object).1.heap.ownedCountUpToExcept cells (state.next + 1) target = _
-  rw [Heap.ownedCountUpToExcept]
-  simp only [hcell, ↓reduceIte]
-  rw [State.allocate_ownedContribution_next state hchildren,
-    Heap.ownedCountUpToExcept_congr_below cells
-      (fun source hsource => State.allocate_ownedContribution_other state object
-        (Nat.ne_of_lt hsource) target)]
 
 /-- Allocating an object with count one whose synchronous children `fields` are moved owned
 references: the new cell replaces `fields` among the roots (`front ++ fields ++ back` becomes

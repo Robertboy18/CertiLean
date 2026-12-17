@@ -49,6 +49,7 @@ open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.Clight1.ScalarBoxing
+open CertiLean.EmitC.ScalarBoxing (boxClightResult)
 open CertiLean.EmitC.Clight1.ScalarBoxingExecution
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge
@@ -283,14 +284,14 @@ theorem boxLetSimulation
     located.boxLetExecution (executionContinuation := executionContinuation) scalarBoxHeader
       sourceTyped valueShape valueStep boxingRefinement littleEndian notTail
       fun type header =>
-        Clight1.ScalarBoxingExecution.resolvedBoxTarget_of_function_entry
+        Clight1.ScalarBoxingExecution.resolvedBoxTarget
           (temps := targetTemps) certified type header globalLaws
           (functionClassification program (ScalarBoxingRuntimeLayer.extend base))
-          located.entry.invariant.localEntry.functionAllocation
-          (functionNames.runtimeIdentifierAbsent type.boxOperation
-            (Clight1.ScalarBoxing.boxIdentifier type header)
-            (ScalarBoxingFunctionNames.boxGeneratedNameSeparation type)
-            (Clight1.ScalarBoxing.boxIdentifier_eq type header))
+          (located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+            (functionNames.runtimeIdentifierAbsent type.boxOperation
+              (Clight1.ScalarBoxing.boxIdentifier type header)
+              (ScalarBoxingFunctionNames.boxGeneratedNameSeparation type)
+              (Clight1.ScalarBoxing.boxIdentifier_eq type header))))
   have objectEmission :
       Direct.ofImpureType declaration.type =
         .ok Surface.CType.leanObjectPointer :=
@@ -311,21 +312,12 @@ theorem boxLetSimulation
         (Clight.Statement.sourceSeq
           (child.simulation.clightStatements ++ clightTail))
         executionContinuation)
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail execution.lowering.prefixEmission
         child.simulation.emission)
-      execution.lowering.statementLowering steps
-      (by simp [scalarBoxingClightStatement])
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation :=
-        .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+      execution.lowering.statementLowering steps (by simp [scalarBoxingClightStatement])⟩
 
 /--
 A `let` of `box y`, for each of the seven scalar types the emitter boxes,

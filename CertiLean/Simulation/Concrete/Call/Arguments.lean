@@ -353,7 +353,7 @@ theorem clight1BoxErasedCallRuns
   exact ⟨_, .cons
     (ClightSemantics.Step.call target.target.classify target.target.evaluateFunction
       arguments.evaluates findFunction
-      (Clight1.BoxHeader.boxFunction_type LP64ClightContext.context header.ids))
+      (Clight1.InitializationHeader.boxFunction_type LP64ClightContext.context header.ids))
     (body.steps caller result locals temps continuation)⟩
 
 /-! ## The arguments of a call -/
@@ -625,10 +625,11 @@ theorem callArgumentsSetup
           have decay :
               ToClight.decayArray (ToClight.localExpr read.sourceBinding) =
                 ToClight.localExpr read.sourceBinding := by
-            simpa only [AllocationCapturedLocalRead.generatedLocalBindingCertificate,
+            simpa only [RuntimeRefinement.CapturedLocalReadWith.toTargetRead,
+              RuntimeRefinement.CapturedLocalTargetRead.generatedLocalBindingCertificate,
               SemanticBridge.GeneratedLocalBindingCertificate.ofResolution] using
               RuntimeRefinement.generatedLocal_decay_of_impureType
-                read.generatedLocalBindingCertificate
+                read.toTargetRead.generatedLocalBindingCertificate
                 actualEmission
           have expressionType :
               (ToClight.decayArray (ToClight.localExpr read.sourceBinding)).typeOf = type := by
@@ -662,7 +663,7 @@ theorem callArgumentsSetup
             argumentValues := read.targetValue :: tail.argumentValues
             emission := emission
             length := by simp [tail.length]
-            lowering := lowerExprList_cons_run read.lowerExpression tail.lowering
+            lowering := lowerExprList_cons_run read.toTargetRead.lowerExpression tail.lowering
             locals_eq := tail.locals_eq
             variables_eq := tail.variables_eq
             labelsEmpty := tail.labelsEmpty
@@ -708,7 +709,7 @@ theorem callArgumentsSetup
               AllocationRemainingFVarReads program runtime directContext fresh.finalState targetLocals
                 (targetTemps.set fresh.identifier (.long Word64.one)) callAllocation callMemory
                 arguments values :=
-            AllocationRemainingFVarReads.rebaseLoweringStatePreserving
+            _root_.CertiLean.EmitC.Simulation.ArgReads.rebaseLoweringStatePreserving
               (initialLoweringState := loweringState) (finalLoweringState := fresh.finalState)
               (fun lookup => lookup)
               (AllocationRemainingFVarReads.transport reads.2 relation.callerLocals callExtension

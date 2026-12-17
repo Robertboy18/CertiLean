@@ -4,13 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Cases.IfJoins
-import CertiLean.Simulation.Concrete.Heap.CoveredObjTag
-import CertiLean.Simulation.Concrete.Heap.CoveredResetCalls
-import CertiLean.Simulation.Concrete.Heap.CoveredReuse
-import CertiLean.Simulation.Concrete.Heap.ResetHeldJoin
-import CertiLean.Simulation.Concrete.Heap.ResetNestedJoin
-import CertiLean.Simulation.Concrete.Heap.ResetHolderJoin
+import CertiLean.Simulation.Concrete.Heap.CoveredResetArms
 
 /-!
 # Covered bodies whose object `cases` arms declare reset blocks
@@ -44,7 +38,8 @@ reset blocks whose constructor and literal `let`s are followed by call `let`s
   constructor and literal `let`s are followed by call `let`s, given, when `resetCalls = true`, the
   image and frame laws of the calls over `CoveredCallRuns` calls (`ResetCallLaws`), and
   `JumpStructuralEnvironment.countedCoveredResetNestedJoinRecursive` at each reset block on a field
-  local of an enclosing reset block.
+  local of an enclosing reset block, and `LocatedEntryRelation.countedResetArmsRecursive` at the
+  byte arms of a reset block body that declares two join points (`resetArms`).
 * `ResetPositions.of_shape`: the field positions of a reset object of constructor shape before
   its field reads, from the layout of the constructor of its tag (`ResetPositions.of_layout`, in
   `CertiLean.Simulation.Concrete.Heap.ResetNested`).
@@ -93,9 +88,14 @@ ready body, or a reset block with a reuse body whose reuse body is ready below t
 `let`s (`resetReuseCalls`), a nonpersistent `inc` or single `dec` before a ready body
 (`increment`, `decrement`, `decrementKnown`), a reset block whose body reads a field of one of
 its masked locals before the reset block of that local, whose reuse body is the enclosing reuse
-switch (`resetNested`), and a reset block whose body is, after field reads, the reset block of one
-of its masked locals (`resetReuseNested`), and a `cases` on a byte emitted as an `if` whose arms
-are ready (`scalarCases`). -/
+switch (`resetNested`), a `cases` on a byte emitted as an `if` whose arms are ready
+(`scalarCases`), a reset block whose body declares a join point with the body of a
+`resetReuseHeld` block and one with a body ready at the owned locals of the block, then branches on
+bytes to jumps to them, deleting the reset token before the second (`resetArms`), and a reset
+block whose body is, after field reads, the reset block of one of its masked locals, whose inner
+reuse body runs held steps before the enclosing reuse switch (`resetReuseNestedHeld`), and such a
+block whose inner reset block is a chain of reset blocks nested at any depth
+(`resetReuseNestedChain`). -/
 inductive CoveredJoinsReadyWith
     (certified :
       Program.Certificate moduleName declarationNames output resolved
@@ -310,12 +310,16 @@ inductive CoveredJoinsReadyWith
         returnType caller signatures frame finalHeadroom resetCalls
         (headroom + cost + sw.masked.length) fact (.jp decl next)
   /-- When `resetCalls = true` (`allowed`): a reset block
-  `jp resetjp t f := (lets; steps; jp reusejp z := body; cases f ...); next` as in `resetReuse`,
-  whose call `let`s, boxed scalar `let`s and releases `steps` after the constructor and literal
-  `let`s go from the owned locals `masked' ++ owned'` to `held` at the summed callee cost `cost`
-  (`steps`, `ResetHeldReady`, with the literal premise `literalRefinement`), with the reuse switch
-  on the owned locals `held` (`slowReorder`, `fastReorder`): the block is ready from
-  `headroom + cost + sw.masked.length`. -/
+  `jp resetjp t f := (lets; steps; jp reusejp z := body; cases f ...); next` as in `resetReuse`
+  (with the field positions of `entry` asked only at the states where `sw.origin` reads a heap
+  cell), whose call `let`s, boxed scalar `let`s and releases `steps` after the constructor and literal
+  `let`s go from the owned locals `masked' ++ owned'` to `held` at the summed callee cost `cost`,
+  with the locals of `lets` counted at their start (`steps`, `ResetHeldReady`, with the literal
+  premise `literalRefinement`), with the reuse switch
+  on the owned locals `held` (`slowReorder`, `fastReorder`), and whose reuse body is a chain of
+  stores into `z` (`stores`, `ScalarSetChain`) before a body `reuseTail` ready at the covered fact
+  of `z` and `restOwned` (`bodyReady`), the chain empty or the reuse body emitting no join point
+  (`storesJoins`): the block is ready from `headroom + cost + sw.masked.length`. -/
   | resetReuseHeld {headroom cost : Nat} {fact : CertiLean.Runtime.State → Prop} {fuel : Nat}
       {decl : FunDecl .impure} {next : Code .impure} {sw : Source.Ownership.ResetSwitch}
       {token flag : Param .impure} {owned : List FVarId} {indices : List Nat}
@@ -323,7 +327,7 @@ inductive CoveredJoinsReadyWith
       {alternatives : List (Alt .impure)} {rsw : Source.Ownership.ReuseSwitch} {reuseFuel : Nat}
       {z : Param .impure} {consumed restOwned : List FVarId} {pairs : List (FVarId × Nat)}
       {lets : List (LetDecl .impure)} {code : Code .impure} {masked' owned' held : List FVarId}
-      {indices' : List Nat}
+      {indices' : List Nat} {reuseTail : Code .impure}
       (allowed : resetCalls = true)
       (switch : Source.Ownership.resetSwitchOf? fuel decl next = some sw)
       (value : decl.value = lets.foldr (fun declaration code => .let declaration code) code)
@@ -332,10 +336,10 @@ inductive CoveredJoinsReadyWith
           indices' owned')
       (literals : ResetLiterals primitives runtimeHeader lets)
       (steps :
-        ResetHeldReady certified program runtime directContext caller signatures token.fvarId
-          flag.fvarId masked'
+        ResetHeldReady certified program runtime primitives directContext caller signatures
+          token.fvarId flag.fvarId masked'
           (.jp reuseJoin (.cases (.mk typeName resultType flag.fvarId ⟨alternatives⟩)))
-          (masked' ++ owned') code held cost)
+          (lets.map (·.fvarId)) (masked' ++ owned') code held cost)
       (literalRefinement : CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
       (params : decl.params.toList = [token, flag])
       (typed : Source.Ownership.resetArmsTyped next = true)
@@ -371,12 +375,16 @@ inductive CoveredJoinsReadyWith
       (zFresh : ∀ other ∈ restOwned, other.name ≠ z.fvarId.name)
       (entry :
         ∀ state, fact state → CoveredFact frame (sw.origin :: owned) state ∧
-          ResetPositions sw.origin sw.released sw.masked indices state ∧
+          (∀ cell, state.read sw.origin = some (.heap cell) →
+            ResetPositions sw.origin sw.released sw.masked indices state) ∧
           ObjectLocalsBoxed directContext (sw.masked ++ owned) state)
+      (stores : ScalarSetChain z.fvarId reuseTail reuseJoin.value)
+      (storesJoins :
+        reuseTail = reuseJoin.value ∨ Direct.emitJoinPoints directContext reuseJoin.value = .ok [])
       (bodyReady :
         CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
           returnType caller signatures frame finalHeadroom resetCalls headroom
-          (CoveredFact frame (z.fvarId :: restOwned)) reuseJoin.value) :
+          (CoveredFact frame (z.fvarId :: restOwned)) reuseTail) :
       CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
         returnType caller signatures frame finalHeadroom resetCalls
         (headroom + cost + sw.masked.length) fact (.jp decl next)
@@ -586,15 +594,129 @@ inductive CoveredJoinsReadyWith
       CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
         returnType caller signatures frame finalHeadroom resetCalls
         (headroom + inner.masked.length + sw.masked.length) fact (.jp decl next)
-  /-- A reset block of `x` whose body, after the field reads `lets` of a masked local `h` of the
-  block (`reads`), is the reset block of `h`, whose reuse body is the reuse switch of the block of
-  `x`: `jp resetjp t f := (lets; jp resetjp' t' f' := (jp reusejp' z' := (jp reusejp z := body;
-  cases f ...); cases f' ...); next'); next`, entered at the covered fact of `x :: owned`, the
-  field positions of `x` and `HolderFields h count` (`entry`), with the premises of the two blocks
-  as in `JumpStructuralEnvironment.countedCoveredResetHolderJoinRecursive`: ready from
-  `headroom + masked'.length + masked.length` when `body` is ready from `headroom` at the covered
-  fact of `z :: restOwned`. -/
-  | resetReuseNested {headroom : Nat} {fact : CertiLean.Runtime.State → Prop}
+  /-- When `resetCalls = true`: `cases x` on a local `x` of type `UInt8`, emitted as an `if`
+  (`route`), whose alternatives are ready at the same headroom and fact. -/
+  | scalarCases {headroom : Nat} {fact : CertiLean.Runtime.State → Prop} {typeName : Name}
+      {resultType : Expr} {discriminant : FVarId} {alternatives : List (Alt .impure)}
+      (allowed : resetCalls = true)
+      (discriminantType : directContext.localType discriminant = some ImpureType.uint8)
+      (route : caseAlternativesUseSwitch alternatives = false)
+      (armsReady :
+        ∀ alternative ∈ alternatives,
+          CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
+            returnType caller signatures frame finalHeadroom resetCalls headroom fact
+            alternative.getCode) :
+      CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
+        returnType caller signatures frame finalHeadroom resetCalls headroom fact
+        (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
+  /-- When `resetCalls = true` (`allowed`): a reset block `jp resetjp t f := (jp keep :=
+  (lets; steps; jp reusejp z := body; cases f ...); jp delete := fresh; arms); next` whose body
+  declares two join points without parameters, `keep` with the body of a `resetReuseHeld` block
+  (`keepValue`) and `delete`, then branches on bytes to jumps to `keep` and to `del t` before
+  jumps to `delete` (`armsReady`, `ResetArmsReady`), when the reconstructed header retains
+  `lean_del_object` (`deleteHeader`) and the body `fresh` of `delete` is ready from
+  `headroom + cost` at the owned locals `masked ++ owned` (`deleteReady`), with `entry` and the
+  reuse body as in `resetReuseHeld` (`stores`, `storesJoins`, `bodyReady`): the block is ready from
+  `headroom + cost + sw.masked.length`. -/
+  | resetArms {headroom cost : Nat} {fact : CertiLean.Runtime.State → Prop} {fuel : Nat}
+      {decl : FunDecl .impure} {next : Code .impure} {sw : Source.Ownership.ResetSwitch}
+      {token flag : Param .impure} {owned : List FVarId} {indices : List Nat}
+      {reuseJoin keepJoin deleteJoin : FunDecl .impure} {typeName : Name} {resultType : Expr}
+      {alternatives : List (Alt .impure)} {rsw : Source.Ownership.ReuseSwitch} {reuseFuel : Nat}
+      {z : Param .impure} {consumed restOwned : List FVarId} {pairs : List (FVarId × Nat)}
+      {lets : List (LetDecl .impure)} {code arms : Code .impure}
+      {masked' owned' held : List FVarId} {indices' : List Nat} {reuseTail : Code .impure}
+      (allowed : resetCalls = true)
+      (switch : Source.Ownership.resetSwitchOf? fuel decl next = some sw)
+      (value : decl.value = .jp keepJoin (.jp deleteJoin arms))
+      (keepValue :
+        keepJoin.value = lets.foldr (fun declaration code => .let declaration code) code)
+      (keepParams : keepJoin.params.toList = [])
+      (deleteParams : deleteJoin.params.toList = [])
+      (joinsDistinct : keepJoin.fvarId ≠ deleteJoin.fvarId)
+      (armsReady :
+        ResetArmsReady directContext token.fvarId keepJoin.fvarId deleteJoin.fvarId arms)
+      (deleteHeader :
+        Nonempty
+          (DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader))
+      (chain :
+        ResetLets directContext token.fvarId flag.fvarId lets sw.masked indices owned masked'
+          indices' owned')
+      (literals : ResetLiterals primitives runtimeHeader lets)
+      (steps :
+        ResetHeldReady certified program runtime primitives directContext caller signatures
+          token.fvarId flag.fvarId masked'
+          (.jp reuseJoin (.cases (.mk typeName resultType flag.fvarId ⟨alternatives⟩)))
+          (lets.map (·.fvarId)) (masked' ++ owned') code held cost)
+      (literalRefinement : CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
+      (params : decl.params.toList = [token, flag])
+      (typed : Source.Ownership.resetArmsTyped next = true)
+      (declarationType :
+        ∀ {declaration : LetDecl .impure} {rest : Code .impure},
+          next = .let declaration rest → declaration.type = ImpureType.uint8)
+      (discriminantType : directContext.localType sw.check = some ImpureType.uint8)
+      (releasedFresh : ∀ pair ∈ sw.released, sw.origin.name ≠ pair.1.name ∧
+        ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ pair.1.name)
+      (checkReleased : ∀ pair ∈ sw.released, pair.1.name ≠ sw.check.name)
+      (checkFresh : ∀ other ∈ sw.masked ++ owned, other.name ≠ sw.check.name)
+      (tokenFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ token.fvarId.name)
+      (flagFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ flag.fvarId.name)
+      (distinct : token.fvarId.name ≠ flag.fvarId.name)
+      (reuseSwitch :
+        Source.Ownership.reuseSwitchOf? reuseFuel token.fvarId alternatives = some rsw)
+      (reuseTarget : rsw.target = reuseJoin.fvarId)
+      (reuseParams : reuseJoin.params.toList = [z])
+      (flagType : directContext.localType flag.fvarId = some ImpureType.uint8)
+      (reference : ¬(rsw.info.size = 0 && rsw.info.usize = 0 && rsw.info.ssize = 0))
+      (fits : ∀ y ∈ rsw.scalars, ScalarSlotFits y.1)
+      (consumedArgs : rsw.args = consumed.map fun id => (.fvar id : Arg .impure))
+      (consumedTypes :
+        ∀ id ∈ consumed, ∃ type, directContext.localType id = some type ∧
+          Direct.isObjectType type = true)
+      (slowReorder : held.Perm (consumed ++ restOwned))
+      (allocFresh : ∀ other ∈ restOwned, other.name ≠ rsw.alloc.fvarId.name)
+      (keptPairs : ∀ pair ∈ pairs, pair ∈ masked'.zip indices')
+      (storedPositions :
+        (rsw.stores.map Prod.fst ++ pairs.map Prod.snd).Perm (List.range sw.size))
+      (fastReorder :
+        (reuseStoredLocals rsw.stores ++ (pairs.map Prod.fst ++ restOwned)).Perm held)
+      (zFresh : ∀ other ∈ restOwned, other.name ≠ z.fvarId.name)
+      (entry :
+        ∀ state, fact state → CoveredFact frame (sw.origin :: owned) state ∧
+          (∀ cell, state.read sw.origin = some (.heap cell) →
+            ResetPositions sw.origin sw.released sw.masked indices state) ∧
+          ObjectLocalsBoxed directContext (sw.masked ++ owned) state)
+      (stores : ScalarSetChain z.fvarId reuseTail reuseJoin.value)
+      (storesJoins :
+        reuseTail = reuseJoin.value ∨ Direct.emitJoinPoints directContext reuseJoin.value = .ok [])
+      (bodyReady :
+        CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
+          returnType caller signatures frame finalHeadroom resetCalls headroom
+          (CoveredFact frame (z.fvarId :: restOwned)) reuseTail)
+      (deleteReady :
+        CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
+          returnType caller signatures frame finalHeadroom resetCalls (headroom + cost)
+          (CoveredFact frame (sw.masked ++ owned)) deleteJoin.value) :
+      CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
+        returnType caller signatures frame finalHeadroom resetCalls
+        (headroom + cost + sw.masked.length) fact (.jp decl next)
+  /-- When `resetCalls = true`: a reset block of `x` whose body, after the field reads `lets` of a
+  masked local `h` of the block (`reads`), is the reset block of `h`, entered at the covered fact of
+  `x :: owned`, the field positions of `x` and `HolderFields h count` (`entry`), with the premises
+  of the two blocks as in `JumpStructuralEnvironment.countedCoveredResetHolderHeldJoinWith`, whose
+  inner reuse body runs the steps of `ResetHeldReady` (call `let`s, boxed scalars, releases, `inc`s,
+  field projections with their `inc`, scalar literals, scalar and machine-word sets, `Nat` literals
+  of an object type) on the owned locals `z' :: restOwned'` of the inner reuse switch before the
+  reuse switch of the outer block (`innerSteps`, with the literal premise `literalRefinement`,
+  asked only when one of the two blocks runs a step before its reuse join point),
+  which then runs on the owned locals `held` that the steps leave, and whose inner block runs,
+  before its reuse join point, the steps of `ResetHeldReady` with no call (at no signature) on the
+  owned locals `masked' ++ owned'` of the inner block (`innerPre`), whose inner reuse switch then
+  runs on the owned locals `innerHeld` that they leave, as in
+  `{ o with inner := { o.inner with n := o.inner.m }, k := 3 }`: ready from
+  `headroom + cost + innerCost + masked'.length + masked.length`, `cost` and `innerCost` the costs
+  of the steps, when `body` is ready from `headroom` at the covered fact of `z :: restOwned`. -/
+  | resetReuseNestedHeld {headroom cost : Nat} {fact : CertiLean.Runtime.State → Prop}
       (allowed : resetCalls = true) {fuel : Nat}
       {decl : FunDecl .impure} {next : Code .impure} {sw : Source.Ownership.ResetSwitch}
       {token flag : Param .impure} {owned : List FVarId} {indices : List Nat}
@@ -609,6 +731,7 @@ inductive CoveredJoinsReadyWith
       {innerReuseFuel : Nat} {innerZ : Param .impure}
       {innerConsumed innerRestOwned : List FVarId} {innerPairs : List (FVarId × Nat)}
       {lets : List (LetDecl .impure)} {holderPairs : List (FVarId × Nat)} {count : Nat}
+      {held innerHeld : List FVarId} {innerCost : Nat}
       (switch : Source.Ownership.resetSwitchOf? fuel decl next = some sw)
       (params : decl.params.toList = [token, flag])
       (typed : Source.Ownership.resetArmsTyped next = true)
@@ -634,14 +757,13 @@ inductive CoveredJoinsReadyWith
       (consumedTypes :
         ∀ id ∈ consumed, ∃ type, directContext.localType id = some type ∧
           Direct.isObjectType type = true)
-      (slowReorder : (innerZ.fvarId :: innerRestOwned).Perm (consumed ++ restOwned))
+      (slowReorder : held.Perm (consumed ++ restOwned))
       (allocFresh : ∀ other ∈ restOwned, other.name ≠ rsw.alloc.fvarId.name)
       (keptPairs : ∀ pair ∈ pairs, pair ∈ sw.masked.zip indices)
       (storedPositions :
         (rsw.stores.map Prod.fst ++ pairs.map Prod.snd).Perm (List.range sw.size))
       (fastReorder :
-        (reuseStoredLocals rsw.stores ++ (pairs.map Prod.fst ++ restOwned)).Perm
-          (innerZ.fvarId :: innerRestOwned))
+        (reuseStoredLocals rsw.stores ++ (pairs.map Prod.fst ++ restOwned)).Perm held)
       (zFresh : ∀ other ∈ restOwned, other.name ≠ z.fvarId.name)
       (value : decl.value = lets.foldr (fun declaration code => .let declaration code)
         (.jp innerDecl innerNext))
@@ -675,9 +797,13 @@ inductive CoveredJoinsReadyWith
         other.name ≠ innerSw.check.name ∧ other.name ≠ innerToken.fvarId.name ∧
           other.name ≠ innerFlag.fvarId.name ∧
           ∀ pair ∈ innerSw.released, other.name ≠ pair.1.name)
-      (innerValue :
-        innerDecl.value = .jp innerReuseJoin
-          (.cases (.mk innerTypeName innerResultType innerFlag.fvarId ⟨innerAlternatives⟩)))
+      (innerPre :
+        ResetHeldReady certified program runtime primitives directContext caller (fun _ => none)
+          innerToken.fvarId innerFlag.fvarId
+          (innerSw.masked ++ ((token.fvarId :: flag.fvarId :: sw.masked) ++ innerOwned))
+          (.jp innerReuseJoin
+            (.cases (.mk innerTypeName innerResultType innerFlag.fvarId ⟨innerAlternatives⟩)))
+          [] (innerSw.masked ++ innerOwned) innerDecl.value innerHeld innerCost)
       (innerReuseSwitch :
         Source.Ownership.reuseSwitchOf? innerReuseFuel innerToken.fvarId innerAlternatives =
           some innerRsw)
@@ -692,8 +818,7 @@ inductive CoveredJoinsReadyWith
       (innerConsumedTypes :
         ∀ id ∈ innerConsumed, ∃ type, directContext.localType id = some type ∧
           Direct.isObjectType type = true)
-      (innerSlowReorder :
-        (innerSw.masked ++ innerOwned).Perm (innerConsumed ++ innerRestOwned))
+      (innerSlowReorder : innerHeld.Perm (innerConsumed ++ innerRestOwned))
       (innerAllocFresh : ∀ other ∈ innerRestOwned, other.name ≠ innerRsw.alloc.fvarId.name)
       (innerKeptPairs : ∀ pair ∈ innerPairs, pair ∈ innerSw.masked.zip innerIndices)
       (innerStoredPositions :
@@ -701,15 +826,23 @@ inductive CoveredJoinsReadyWith
           (List.range innerSw.size))
       (innerFastReorder :
         (reuseStoredLocals innerRsw.stores ++ (innerPairs.map Prod.fst ++ innerRestOwned)).Perm
-          (innerSw.masked ++ innerOwned))
+          innerHeld)
       (innerZFresh : ∀ other ∈ innerRestOwned, other.name ≠ innerZ.fvarId.name)
       (reuseFresh : ∀ other ∈ token.fvarId :: flag.fvarId :: sw.masked,
         other.name ≠ innerRsw.alloc.fvarId.name ∧ other.name ≠ innerZ.fvarId.name)
       (ownedAllocFresh : ∀ other ∈ innerOwned, other.name ≠ innerRsw.alloc.fvarId.name)
       (restKept : ∀ id ∈ innerRestOwned, id ∈ innerOwned)
-      (innerReuseValue :
-        innerReuseJoin.value = .jp reuseJoin (.cases (.mk typeName resultType flag.fvarId
-          ⟨alternatives⟩)))
+      (innerSteps :
+        ResetHeldReady certified program runtime primitives directContext caller signatures
+          token.fvarId flag.fvarId sw.masked
+          (.jp reuseJoin (.cases (.mk typeName resultType flag.fvarId ⟨alternatives⟩)))
+          [] (innerZ.fvarId :: innerRestOwned) innerReuseJoin.value held cost)
+      (literalRefinement :
+        ¬(innerDecl.value = .jp innerReuseJoin (.cases (.mk innerTypeName innerResultType
+            innerFlag.fvarId ⟨innerAlternatives⟩)) ∧
+          innerReuseJoin.value =
+            .jp reuseJoin (.cases (.mk typeName resultType flag.fvarId ⟨alternatives⟩))) →
+          CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
       (entry :
         ∀ state, fact state → (CoveredFact frame (sw.origin :: owned) state ∧
           ResetPositions sw.origin sw.released sw.masked indices state ∧
@@ -721,22 +854,255 @@ inductive CoveredJoinsReadyWith
           (CoveredFact frame (z.fvarId :: restOwned)) reuseJoin.value) :
       CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
         returnType caller signatures frame finalHeadroom resetCalls
-        (headroom + innerSw.masked.length + sw.masked.length) fact (.jp decl next)
-  /-- When `resetCalls = true`: `cases x` on a local `x` of type `UInt8`, emitted as an `if`
-  (`route`), whose alternatives are ready at the same headroom and fact. -/
-  | scalarCases {headroom : Nat} {fact : CertiLean.Runtime.State → Prop} {typeName : Name}
-      {resultType : Expr} {discriminant : FVarId} {alternatives : List (Alt .impure)}
-      (allowed : resetCalls = true)
-      (discriminantType : directContext.localType discriminant = some ImpureType.uint8)
-      (route : caseAlternativesUseSwitch alternatives = false)
-      (armsReady :
-        ∀ alternative ∈ alternatives,
-          CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
-            returnType caller signatures frame finalHeadroom resetCalls headroom fact
-            alternative.getCode) :
+        (headroom + cost + innerCost + innerSw.masked.length + sw.masked.length) fact
+        (.jp decl next)
+
+  /-- A reset block of `x` whose body, after the field reads `lets` of a masked local `h` of the
+  block (`reads`), is a chain of reset blocks nested at any depth, the first of `h` and each next
+  one of a field local of the block around it, whose innermost block runs held steps and whose
+  reuse body is the reuse switch of the block of `x` (`inner`, `NestedResetReady` at the token,
+  flag and field locals of the block of `x`), entered at the covered fact of `x :: owned`, the
+  field positions of `x`, `HolderFields h count` and the fact `innerPre` of the chain (`entry`),
+  which each write of a local named by no local of `masked ++ owned` and each count erasure keep:
+  ready from `innerHeadroom + masked.length` when `body` is ready from `headroom` at the covered
+  fact of `z :: restOwned`. -/
+  | resetReuseNestedChain {headroom innerHeadroom : Nat}
+      {fact : CertiLean.Runtime.State → Prop} (allowed : resetCalls = true) {fuel : Nat}
+      {decl : FunDecl .impure} {next : Code .impure} {sw : Source.Ownership.ResetSwitch}
+      {token flag : Param .impure} {owned : List FVarId} {indices : List Nat}
+      {reuseJoin : FunDecl .impure} {typeName : Name} {resultType : Expr}
+      {alternatives : List (Alt .impure)} {rsw : Source.Ownership.ReuseSwitch} {reuseFuel : Nat}
+      {z : Param .impure} {consumed restOwned : List FVarId} {pairs : List (FVarId × Nat)}
+      {lets : List (LetDecl .impure)} {innerBlock : Code .impure} {innerOrigin : FVarId}
+      {innerReleased holderPairs : List (FVarId × Nat)}
+      {innerMasked innerOwned guarded held : List FVarId} {innerIndices : List Nat}
+      {count : Nat} {innerPre : CertiLean.Runtime.State → Prop}
+      {innerBodyJoins : JoinEnv → JoinEnv}
+      (switch : Source.Ownership.resetSwitchOf? fuel decl next = some sw)
+      (params : decl.params.toList = [token, flag])
+      (typed : Source.Ownership.resetArmsTyped next = true)
+      (declarationType :
+        ∀ {declaration : LetDecl .impure} {rest : Code .impure},
+          next = .let declaration rest → declaration.type = ImpureType.uint8)
+      (discriminantType : directContext.localType sw.check = some ImpureType.uint8)
+      (releasedFresh : ∀ pair ∈ sw.released, sw.origin.name ≠ pair.1.name ∧
+        ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ pair.1.name)
+      (checkReleased : ∀ pair ∈ sw.released, pair.1.name ≠ sw.check.name)
+      (checkFresh : ∀ other ∈ sw.masked ++ owned, other.name ≠ sw.check.name)
+      (tokenFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ token.fvarId.name)
+      (flagFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ flag.fvarId.name)
+      (distinct : token.fvarId.name ≠ flag.fvarId.name)
+      (value : decl.value = lets.foldr (fun declaration code => .let declaration code) innerBlock)
+      (reads :
+        HolderReads innerOrigin lets holderPairs [] [] innerReleased innerMasked innerIndices)
+      (nonempty : lets ≠ [])
+      (positions : (holderPairs.map Prod.snd).Perm (List.range count))
+      (readsFresh : ∀ declaration ∈ lets,
+        ∀ other ∈ token.fvarId :: flag.fvarId :: (sw.masked ++ owned),
+          other.name ≠ declaration.fvarId.name)
+      (innerPreWrite : ∀ {state : CertiLean.Runtime.State} {localId : FVarId}
+          {value : CertiLean.Runtime.Value}, innerPre state →
+        (∀ other ∈ sw.masked ++ owned, other.name ≠ localId.name) →
+          innerPre (state.write localId value))
+      (innerPreErasure : ∀ {state later : CertiLean.Runtime.State}, innerPre state →
+        later.CountErasure state → innerPre later)
+      (holderReorder : (sw.masked ++ owned).Perm (innerOrigin :: innerOwned))
+      (inner :
+        NestedResetReady certified program runtime primitives directContext caller innerHeadroom
+          token.fvarId flag.fvarId sw.masked guarded innerOrigin innerReleased innerMasked
+          innerIndices innerOwned innerPre innerBlock innerBodyJoins headroom held
+          (.jp reuseJoin (.cases (.mk typeName resultType flag.fvarId ⟨alternatives⟩))))
+      (literalRefinement : CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
+      (reuseSwitch :
+        Source.Ownership.reuseSwitchOf? reuseFuel token.fvarId alternatives = some rsw)
+      (reuseTarget : rsw.target = reuseJoin.fvarId)
+      (reuseParams : reuseJoin.params.toList = [z])
+      (flagType : directContext.localType flag.fvarId = some ImpureType.uint8)
+      (reference : ¬(rsw.info.size = 0 && rsw.info.usize = 0 && rsw.info.ssize = 0))
+      (fits : ∀ y ∈ rsw.scalars, ScalarSlotFits y.1)
+      (consumedArgs : rsw.args = consumed.map fun id => (.fvar id : Arg .impure))
+      (consumedTypes :
+        ∀ id ∈ consumed, ∃ type, directContext.localType id = some type ∧
+          Direct.isObjectType type = true)
+      (slowReorder : held.Perm (consumed ++ restOwned))
+      (allocFresh : ∀ other ∈ restOwned, other.name ≠ rsw.alloc.fvarId.name)
+      (keptPairs : ∀ pair ∈ pairs, pair ∈ sw.masked.zip indices)
+      (storedPositions :
+        (rsw.stores.map Prod.fst ++ pairs.map Prod.snd).Perm (List.range sw.size))
+      (fastReorder :
+        (reuseStoredLocals rsw.stores ++ (pairs.map Prod.fst ++ restOwned)).Perm held)
+      (zFresh : ∀ other ∈ restOwned, other.name ≠ z.fvarId.name)
+      (entry :
+        ∀ state, fact state → (CoveredFact frame (sw.origin :: owned) state ∧
+          ResetPositions sw.origin sw.released sw.masked indices state ∧
+          ObjectLocalsBoxed directContext (sw.masked ++ owned) state) ∧
+          HolderFields innerOrigin count state ∧ innerPre state)
+      (bodyReady :
+        CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
+          returnType caller signatures frame finalHeadroom resetCalls headroom
+          (CoveredFact frame (z.fvarId :: restOwned)) reuseJoin.value) :
       CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
-        returnType caller signatures frame finalHeadroom resetCalls headroom fact
-        (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
+        returnType caller signatures frame finalHeadroom resetCalls
+        (innerHeadroom + sw.masked.length) fact (.jp decl next)
+
+/-- A reset block of `x` whose body, after the field reads `lets` of a masked local `h` of the
+block (`reads`), is the reset block of `h`, whose reuse body is the reuse switch of the block of
+`x`: `jp resetjp t f := (lets; jp resetjp' t' f' := (jp reusejp' z' := (jp reusejp z := body;
+cases f ...); cases f' ...); next'); next`, entered at the covered fact of `x :: owned`, the
+field positions of `x` and `HolderFields h count` (`entry`), with the premises of the two blocks
+as in `JumpStructuralEnvironment.countedCoveredResetHolderJoinRecursive`: ready from
+`headroom + masked'.length + masked.length` when `body` is ready from `headroom` at the covered
+fact of `z :: restOwned`, for all primitives (`resetReuseNestedHeld` with no step in either
+block, which asks no literal premise). -/
+theorem CoveredJoinsReadyWith.resetReuseNested
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {primitives : Runtime.Primitives}
+    {directContext : Direct.Context} {returnType : Expr} {caller : Clight.Function}
+    {signatures : Name → Option (CountedSignature certified program runtime)}
+    {frame : List CertiLean.Runtime.Value} {finalHeadroom : Nat} {resetCalls : Bool}
+    {headroom : Nat} {fact : CertiLean.Runtime.State → Prop}
+    (allowed : resetCalls = true) {fuel : Nat}
+    {decl : FunDecl .impure} {next : Code .impure} {sw : Source.Ownership.ResetSwitch}
+    {token flag : Param .impure} {owned : List FVarId} {indices : List Nat}
+    {reuseJoin : FunDecl .impure} {typeName : Name} {resultType : Expr}
+    {alternatives : List (Alt .impure)} {rsw : Source.Ownership.ReuseSwitch} {reuseFuel : Nat}
+    {z : Param .impure} {consumed restOwned : List FVarId} {pairs : List (FVarId × Nat)}
+    {innerFuel : Nat} {innerDecl : FunDecl .impure} {innerNext : Code .impure}
+    {innerSw : Source.Ownership.ResetSwitch} {innerToken innerFlag : Param .impure}
+    {innerOwned : List FVarId} {innerIndices : List Nat}
+    {innerReuseJoin : FunDecl .impure} {innerTypeName : Name} {innerResultType : Expr}
+    {innerAlternatives : List (Alt .impure)} {innerRsw : Source.Ownership.ReuseSwitch}
+    {innerReuseFuel : Nat} {innerZ : Param .impure}
+    {innerConsumed innerRestOwned : List FVarId} {innerPairs : List (FVarId × Nat)}
+    {lets : List (LetDecl .impure)} {holderPairs : List (FVarId × Nat)} {count : Nat}
+    (switch : Source.Ownership.resetSwitchOf? fuel decl next = some sw)
+    (params : decl.params.toList = [token, flag])
+    (typed : Source.Ownership.resetArmsTyped next = true)
+    (declarationType :
+      ∀ {declaration : LetDecl .impure} {rest : Code .impure},
+        next = .let declaration rest → declaration.type = ImpureType.uint8)
+    (discriminantType : directContext.localType sw.check = some ImpureType.uint8)
+    (releasedFresh : ∀ pair ∈ sw.released, sw.origin.name ≠ pair.1.name ∧
+      ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ pair.1.name)
+    (checkReleased : ∀ pair ∈ sw.released, pair.1.name ≠ sw.check.name)
+    (checkFresh : ∀ other ∈ sw.masked ++ owned, other.name ≠ sw.check.name)
+    (tokenFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ token.fvarId.name)
+    (flagFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ flag.fvarId.name)
+    (distinct : token.fvarId.name ≠ flag.fvarId.name)
+    (reuseSwitch :
+      Source.Ownership.reuseSwitchOf? reuseFuel token.fvarId alternatives = some rsw)
+    (reuseTarget : rsw.target = reuseJoin.fvarId)
+    (reuseParams : reuseJoin.params.toList = [z])
+    (flagType : directContext.localType flag.fvarId = some ImpureType.uint8)
+    (reference : ¬(rsw.info.size = 0 && rsw.info.usize = 0 && rsw.info.ssize = 0))
+    (fits : ∀ y ∈ rsw.scalars, ScalarSlotFits y.1)
+    (consumedArgs : rsw.args = consumed.map fun id => (.fvar id : Arg .impure))
+    (consumedTypes :
+      ∀ id ∈ consumed, ∃ type, directContext.localType id = some type ∧
+        Direct.isObjectType type = true)
+    (slowReorder : (innerZ.fvarId :: innerRestOwned).Perm (consumed ++ restOwned))
+    (allocFresh : ∀ other ∈ restOwned, other.name ≠ rsw.alloc.fvarId.name)
+    (keptPairs : ∀ pair ∈ pairs, pair ∈ sw.masked.zip indices)
+    (storedPositions :
+      (rsw.stores.map Prod.fst ++ pairs.map Prod.snd).Perm (List.range sw.size))
+    (fastReorder :
+      (reuseStoredLocals rsw.stores ++ (pairs.map Prod.fst ++ restOwned)).Perm
+        (innerZ.fvarId :: innerRestOwned))
+    (zFresh : ∀ other ∈ restOwned, other.name ≠ z.fvarId.name)
+    (value : decl.value = lets.foldr (fun declaration code => .let declaration code)
+      (.jp innerDecl innerNext))
+    (reads : HolderReads innerSw.origin lets holderPairs [] [] innerSw.released innerSw.masked
+      innerIndices)
+    (nonempty : lets ≠ [])
+    (positions : (holderPairs.map Prod.snd).Perm (List.range count))
+    (readsFresh : ∀ declaration ∈ lets,
+      ∀ other ∈ token.fvarId :: flag.fvarId :: (sw.masked ++ owned),
+        other.name ≠ declaration.fvarId.name)
+    (holderReorder : (sw.masked ++ owned).Perm (innerSw.origin :: innerOwned))
+    (innerSwitch :
+      Source.Ownership.resetSwitchOf? innerFuel innerDecl innerNext = some innerSw)
+    (innerParams : innerDecl.params.toList = [innerToken, innerFlag])
+    (innerTyped : Source.Ownership.resetArmsTyped innerNext = true)
+    (innerDeclarationType :
+      ∀ {declaration : LetDecl .impure} {rest : Code .impure},
+        innerNext = .let declaration rest → declaration.type = ImpureType.uint8)
+    (innerDiscriminantType : directContext.localType innerSw.check = some ImpureType.uint8)
+    (innerReleasedFresh : ∀ pair ∈ innerSw.released, innerSw.origin.name ≠ pair.1.name ∧
+      ∀ other ∈ innerSw.masked ++ innerSw.origin :: innerOwned, other.name ≠ pair.1.name)
+    (innerCheckReleased : ∀ pair ∈ innerSw.released, pair.1.name ≠ innerSw.check.name)
+    (innerCheckFresh :
+      ∀ other ∈ innerSw.masked ++ innerOwned, other.name ≠ innerSw.check.name)
+    (innerTokenFresh : ∀ other ∈ innerSw.masked ++ innerSw.origin :: innerOwned,
+      other.name ≠ innerToken.fvarId.name)
+    (innerFlagFresh : ∀ other ∈ innerSw.masked ++ innerSw.origin :: innerOwned,
+      other.name ≠ innerFlag.fvarId.name)
+    (innerDistinct : innerToken.fvarId.name ≠ innerFlag.fvarId.name)
+    (outerFresh : ∀ other ∈ token.fvarId :: flag.fvarId :: sw.masked,
+      other.name ≠ innerSw.check.name ∧ other.name ≠ innerToken.fvarId.name ∧
+        other.name ≠ innerFlag.fvarId.name ∧
+        ∀ pair ∈ innerSw.released, other.name ≠ pair.1.name)
+    (innerValue :
+      innerDecl.value = .jp innerReuseJoin
+        (.cases (.mk innerTypeName innerResultType innerFlag.fvarId ⟨innerAlternatives⟩)))
+    (innerReuseSwitch :
+      Source.Ownership.reuseSwitchOf? innerReuseFuel innerToken.fvarId innerAlternatives =
+        some innerRsw)
+    (innerReuseTarget : innerRsw.target = innerReuseJoin.fvarId)
+    (innerReuseParams : innerReuseJoin.params.toList = [innerZ])
+    (innerFlagType : directContext.localType innerFlag.fvarId = some ImpureType.uint8)
+    (innerReference :
+      ¬(innerRsw.info.size = 0 && innerRsw.info.usize = 0 && innerRsw.info.ssize = 0))
+    (innerFits : ∀ y ∈ innerRsw.scalars, ScalarSlotFits y.1)
+    (innerConsumedArgs :
+      innerRsw.args = innerConsumed.map fun id => (.fvar id : Arg .impure))
+    (innerConsumedTypes :
+      ∀ id ∈ innerConsumed, ∃ type, directContext.localType id = some type ∧
+        Direct.isObjectType type = true)
+    (innerSlowReorder :
+      (innerSw.masked ++ innerOwned).Perm (innerConsumed ++ innerRestOwned))
+    (innerAllocFresh : ∀ other ∈ innerRestOwned, other.name ≠ innerRsw.alloc.fvarId.name)
+    (innerKeptPairs : ∀ pair ∈ innerPairs, pair ∈ innerSw.masked.zip innerIndices)
+    (innerStoredPositions :
+      (innerRsw.stores.map Prod.fst ++ innerPairs.map Prod.snd).Perm
+        (List.range innerSw.size))
+    (innerFastReorder :
+      (reuseStoredLocals innerRsw.stores ++ (innerPairs.map Prod.fst ++ innerRestOwned)).Perm
+        (innerSw.masked ++ innerOwned))
+    (innerZFresh : ∀ other ∈ innerRestOwned, other.name ≠ innerZ.fvarId.name)
+    (reuseFresh : ∀ other ∈ token.fvarId :: flag.fvarId :: sw.masked,
+      other.name ≠ innerRsw.alloc.fvarId.name ∧ other.name ≠ innerZ.fvarId.name)
+    (ownedAllocFresh : ∀ other ∈ innerOwned, other.name ≠ innerRsw.alloc.fvarId.name)
+    (restKept : ∀ id ∈ innerRestOwned, id ∈ innerOwned)
+    (innerReuseValue :
+      innerReuseJoin.value = .jp reuseJoin (.cases (.mk typeName resultType flag.fvarId
+        ⟨alternatives⟩)))
+    (entry :
+      ∀ state, fact state → (CoveredFact frame (sw.origin :: owned) state ∧
+        ResetPositions sw.origin sw.released sw.masked indices state ∧
+        ObjectLocalsBoxed directContext (sw.masked ++ owned) state) ∧
+        HolderFields innerSw.origin count state)
+    (bodyReady :
+      CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
+        returnType caller signatures frame finalHeadroom resetCalls headroom
+        (CoveredFact frame (z.fvarId :: restOwned)) reuseJoin.value) :
+    CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
+      returnType caller signatures frame finalHeadroom resetCalls
+      (headroom + innerSw.masked.length + sw.masked.length) fact (.jp decl next) :=
+  .resetReuseNestedHeld (cost := 0) (innerCost := 0) allowed switch params typed declarationType
+    discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct
+    reuseSwitch reuseTarget reuseParams flagType reference fits consumedArgs consumedTypes
+    slowReorder allocFresh keptPairs storedPositions fastReorder zFresh value reads nonempty
+    positions readsFresh holderReorder innerSwitch innerParams innerTyped innerDeclarationType
+    innerDiscriminantType innerReleasedFresh innerCheckReleased innerCheckFresh innerTokenFresh
+    innerFlagFresh innerDistinct outerFresh (by rw [innerValue]; exact .done) innerReuseSwitch
+    innerReuseTarget innerReuseParams innerFlagType innerReference innerFits innerConsumedArgs
+    innerConsumedTypes innerSlowReorder innerAllocFresh innerKeptPairs innerStoredPositions
+    innerFastReorder innerZFresh reuseFresh ownedAllocFresh restKept
+    (by rw [innerReuseValue]; exact .done) (fun no => absurd ⟨innerValue, innerReuseValue⟩ no)
+    entry bodyReady
 
 /-- `CoveredJoinsReady … returnType caller signatures frame finalHeadroom headroom fact code`:
 `CoveredJoinsReadyWith` with the reset blocks whose reuse switch follows call `let`s
@@ -758,24 +1124,6 @@ abbrev CoveredJoinsReady
     Nat → (CertiLean.Runtime.State → Prop) → Code .impure → Prop :=
   CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
     returnType caller signatures frame finalHeadroom true
-
-/-- `ResetCallLaws program runtime projectionIds primitives signatures`: the laws of the calls of
-`primitives` that the call `let`s of a reset block need: calls `basePrimitives` whose calls of the
-names of `signatures` are `CoveredCallRuns`, the image laws at level 3 of the calls of `primitives`
-over those of `basePrimitives` (`CallImages`), and the frame law of the calls of `primitives`
-(`CallContractAround`). -/
-def ResetCallLaws (program : CheckedProgram) (runtime : Runtime.Interface)
-    (projectionIds : ProjectionHeaderClight.Identifiers) (primitives : Runtime.Primitives)
-    (signatures : Name → Option (CountedSignature certified program runtime)) : Prop :=
-  ∃ basePrimitives : Runtime.Primitives,
-    CoveredCallRuns program runtime projectionIds basePrimitives signatures ∧
-      (∀ ⦃name : Name⦄ ⦃values : List CertiLean.Runtime.Value⦄
-        ⦃state finalState : CertiLean.Runtime.State⦄ ⦃result : CertiLean.Runtime.Value⦄,
-        primitives.call name values state finalState result →
-          CertiLean.Runtime.CallImages basePrimitives.call 3 name values state finalState
-            result) ∧
-      CertiLean.Runtime.CallContractAround (signatureFlagsCosts signatures)
-        (signatureObjects signatures) primitives.call
 
 open CertiLean.EmitC.GeneratedMain in
 open CertiLean.EmitC.RuntimeRefinement in
@@ -801,9 +1149,14 @@ when `resetCalls = true` and whose calls need, then, the laws `ResetCallLaws` (`
 `countedIncRecursive` at each `inc` and `countedDecCallRecursive` at each `dec` (both emit the join
 points of their rest), `countedCoveredResetNestedJoinRecursive` at each reset block nested in
 the body of an enclosing one (its reuse body before the four join points it is declared under),
-`countedCoveredResetHolderJoinRecursive` at each reset block whose body is a reset block of
-one of its masked locals after field reads of it, and `LocatedRecursiveWith.scalarIfJoins` at each
-`cases` on a byte (each arm before its own join points, under the continuation of the `if`). -/
+`countedCoveredResetHolderHeldJoinWith` at each reset block whose body is a reset block of
+one of its masked locals after field reads of it, `LocatedRecursiveWith.scalarIfJoins` at each
+`cases` on a byte (each arm before its own join points, under the continuation of the `if`), and
+`countedCoveredResetArmsRecursive` at each `resetArms` block, at the induction hypotheses of its
+reuse tail and of the body of its second join point; the stores into `z` at the front of the reuse
+body of `resetReuseHeld` and `resetArms` are `ScalarSetChain.coveredCountedRecursive`, so the
+reuse block is `countedCoveredResetHeldJoinCountedRecursive` and
+`countedHeldReuseJoinCountedRecursive`. -/
 theorem CoveredJoinsReady.countedReturnRecursive
     {ids : DataRuntimeHeaderClight.Identifiers} {functionDeclaration : Decl .impure}
     {lowered : ToClight.LoweredFunction}
@@ -826,7 +1179,7 @@ theorem CoveredJoinsReady.countedReturnRecursive
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (incrementHeader :
       OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
@@ -957,7 +1310,8 @@ theorem CoveredJoinsReady.countedReturnRecursive
       intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts held
         sourceTyped rootExtension rootFrame execution
       exact block reservedValid rootAvoids rootBelow localsUnreserved located counts
-        (entry _ held) sourceTyped rootExtension rootFrame execution
+        ⟨(entry _ held).1, fun _ _ => (entry _ held).2.1, (entry _ held).2.2⟩ sourceTyped
+        rootExtension rootFrame execution
   | @resetReuseCalls headroom cost fact fuel decl next sw token flag owned indices reuseJoin
       typeName resultType alternatives rsw reuseFuel z consumed restOwned pairs lets callLets
       masked' owned' heldLocals indices' allowed switch value chain literals calls bodyLiterals
@@ -1001,18 +1355,19 @@ theorem CoveredJoinsReady.countedReturnRecursive
         (entry _ held) sourceTyped rootExtension rootFrame execution
   | @resetReuseHeld headroom cost fact fuel decl next sw token flag owned indices reuseJoin
       typeName resultType alternatives rsw reuseFuel z consumed restOwned pairs lets afterLets
-      masked' owned' heldLocals indices' allowed switch value chain literals steps
+      masked' owned' heldLocals indices' reuseTail allowed switch value chain literals steps
       literalRefinement params typed declarationType discriminantType releasedFresh checkReleased
       checkFresh tokenFresh flagFresh distinct reuseSwitch reuseTarget reuseParams flagType
       reference fits consumedArgs consumedTypes slowReorder allocFresh keptPairs storedPositions
-      fastReorder zFresh entry _ ih =>
+      fastReorder zFresh entry stores storesJoins _ ih =>
       obtain ⟨basePrimitives, baseRuns, images, around⟩ := laws allowed
       have block :=
-        JumpStructuralEnvironment.countedCoveredResetHeldJoinRecursive (certified := certified)
+        JumpStructuralEnvironment.countedCoveredResetHeldJoinCountedRecursive
+          (certified := certified)
           (executionContinuation := executionContinuation) (targetLocals := targetLocals)
           (rootAllocation := rootAllocation) (reserved := reserved) (rootMemory := rootMemory)
           (sourceJoins := sourceJoins) (sourceResult := sourceResult) (clightTail := clightTail)
-          (headroom := headroom) (resultRelation :=
+          (headroom := headroom) (frame := frame) (resultRelation :=
             FramedResultRelation reserved rootMemory returnType
               (CountedResultRelation program (IsScalarRuntimeLayer.extend base) primitives
                 ids.release.projection executionContinuation.callContinuation targetLocals
@@ -1028,12 +1383,14 @@ theorem CoveredJoinsReady.countedReturnRecursive
           storedPositions fastReorder zFresh
           (by
             intro bodyContinuation bodyCall _ _ _ _ bodyLowering
+            refine ScalarSetChain.coveredCountedRecursive setterIncludes argumentsEnvironment
+              setters littleEndian stores storesJoins (fun tailTailed => ?_)
+              bodyLowering.lowering.clightJoins_eq_nil
             have body :=
               ih (bounded := by omega) (executionContinuation := bodyContinuation)
                 (sourceJoins := (sourceJoins.insert decl).insert reuseJoin)
-                (clightTail := bodyLowering.lowering.clightJoins)
-                (tailed := bodyLowering.lowering.clightJoins_eq_nil)
-            unfold CountedReturnRecursive CountedLocatedRecursiveWith at body
+                (clightTail := _) (tailed := tailTailed)
+            unfold CountedReturnRecursive at body
             rw [bodyCall] at body
             exact body)
       intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts held
@@ -1125,62 +1482,6 @@ theorem CoveredJoinsReady.countedReturnRecursive
         sourceTyped rootExtension rootFrame execution
       exact block reservedValid rootAvoids rootBelow localsUnreserved located counts
         (entry _ held) sourceTyped rootExtension rootFrame execution
-  | @resetReuseNested headroom fact _ fuel decl next sw token flag owned indices reuseJoin typeName
-      resultType alternatives rsw reuseFuel z consumed restOwned pairs innerFuel innerDecl
-      innerNext innerSw innerToken innerFlag innerOwned innerIndices innerReuseJoin
-      innerTypeName innerResultType innerAlternatives innerRsw innerReuseFuel innerZ
-      innerConsumed innerRestOwned innerPairs lets holderPairs count switch params typed
-      declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh
-      flagFresh distinct reuseSwitch reuseTarget reuseParams flagType reference fits
-      consumedArgs consumedTypes slowReorder allocFresh keptPairs storedPositions fastReorder
-      zFresh value reads nonempty positions readsFresh holderReorder innerSwitch innerParams
-      innerTyped innerDeclarationType innerDiscriminantType innerReleasedFresh
-      innerCheckReleased innerCheckFresh innerTokenFresh innerFlagFresh innerDistinct
-      outerFresh innerValue innerReuseSwitch innerReuseTarget innerReuseParams innerFlagType
-      innerReference innerFits innerConsumedArgs innerConsumedTypes innerSlowReorder
-      innerAllocFresh innerKeptPairs innerStoredPositions innerFastReorder innerZFresh
-      reuseFresh ownedAllocFresh restKept innerReuseValue entry _ ih =>
-      have block :=
-        JumpStructuralEnvironment.countedCoveredResetHolderJoinRecursive (certified := certified)
-          (executionContinuation := executionContinuation) (targetLocals := targetLocals)
-          (rootAllocation := rootAllocation) (reserved := reserved) (rootMemory := rootMemory)
-          (sourceJoins := sourceJoins) (sourceResult := sourceResult) (clightTail := clightTail)
-          (headroom := headroom) (resultRelation :=
-            FramedResultRelation reserved rootMemory returnType
-              (CountedResultRelation program (IsScalarRuntimeLayer.extend base) primitives
-                ids.release.projection executionContinuation.callContinuation targetLocals
-                rootAllocation finalHeadroom))
-          projection_eq certificate composites_eq includes decrementRefinement
-          checkedProgramInput directTarget exclusive objectLayout namesNodup incrementHeader
-          decrementHeader functionNames compatibility argumentsEnvironment header
-          constructorIncludes setterIncludes objectSetHeader tagHeader setters littleEndian
-          structural switch params typed declarationType discriminantType releasedFresh
-          checkReleased checkFresh tokenFresh flagFresh distinct reuseSwitch reuseTarget
-          reuseParams flagType reference (by omega) fits consumedArgs consumedTypes slowReorder
-          allocFresh keptPairs storedPositions fastReorder zFresh value reads nonempty
-          positions readsFresh holderReorder innerSwitch innerParams innerTyped
-          innerDeclarationType innerDiscriminantType innerReleasedFresh innerCheckReleased
-          innerCheckFresh innerTokenFresh innerFlagFresh innerDistinct outerFresh innerValue
-          innerReuseSwitch innerReuseTarget innerReuseParams innerFlagType innerReference
-          innerFits innerConsumedArgs innerConsumedTypes innerSlowReorder innerAllocFresh
-          innerKeptPairs innerStoredPositions innerFastReorder innerZFresh reuseFresh
-          ownedAllocFresh restKept innerReuseValue
-          (by
-            intro bodyContinuation bodyCall _ _ _ _ bodyLowering
-            have body :=
-              ih (bounded := by omega) (executionContinuation := bodyContinuation)
-                (sourceJoins :=
-                  (((sourceJoins.insert decl).insert innerDecl).insert innerReuseJoin).insert
-                    reuseJoin)
-                (clightTail := bodyLowering.lowering.clightJoins)
-                (tailed := bodyLowering.lowering.clightJoins_eq_nil)
-            unfold CountedReturnRecursive CountedLocatedRecursiveWith at body
-            rw [bodyCall] at body
-            exact body)
-      intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts held
-        sourceTyped rootExtension rootFrame execution
-      exact block reservedValid rootAvoids rootBelow localsUnreserved located counts
-        (entry _ held) sourceTyped rootExtension rootFrame execution
   | scalarCases _ discriminantType route _ ih =>
       unfold CountedReturnRecursive CountedLocatedRecursiveWith
       exact LocatedRecursiveWith.scalarIfJoins compatibility discriminantType route
@@ -1195,6 +1496,251 @@ theorem CoveredJoinsReady.countedReturnRecursive
           unfold CountedReturnRecursive CountedLocatedRecursiveWith at arm
           rw [ClightSemantics.Continuation.callContinuation_afterSourceSeq] at arm
           exact arm)
+  | @resetArms headroom cost fact fuel decl next sw token flag owned indices reuseJoin keepJoin
+      deleteJoin typeName resultType alternatives rsw reuseFuel z consumed restOwned pairs lets
+      afterLets arms masked' owned' heldLocals indices' reuseTail allowed switch value keepValue
+      keepParams deleteParams joinsDistinct armsReady deleteHeader chain literals steps
+      literalRefinement params typed declarationType discriminantType releasedFresh checkReleased
+      checkFresh tokenFresh flagFresh distinct reuseSwitch reuseTarget reuseParams flagType
+      reference fits consumedArgs consumedTypes slowReorder allocFresh keptPairs storedPositions
+      fastReorder zFresh entry stores storesJoins _ _ ih deleteIh =>
+      exact JumpStructuralEnvironment.countedCoveredResetArmsRecursive projection_eq certificate
+        composites_eq includes decrementRefinement checkedProgramInput directTarget exclusive
+        objectLayout namesNodup incrementHeader decrementHeader functionNames compatibility
+        argumentsEnvironment header constructorIncludes setterIncludes objectSetHeader tagHeader
+        setters littleEndian (laws allowed) structural switch value keepValue keepParams
+        deleteParams joinsDistinct armsReady deleteHeader chain literals steps literalRefinement
+        params typed declarationType discriminantType releasedFresh checkReleased checkFresh
+        tokenFresh flagFresh distinct reuseSwitch reuseTarget reuseParams flagType reference fits
+        consumedArgs consumedTypes slowReorder allocFresh keptPairs storedPositions fastReorder
+        zFresh entry stores storesJoins bounded
+        (fun {_} _ {_} tailed => ih (bounded := by omega) (tailed := tailed))
+        (fun {_} _ {_} tailed => deleteIh (bounded := by omega) (tailed := tailed))
+  | @resetReuseNestedHeld headroom cost fact allowed fuel decl next sw token flag owned indices
+      reuseJoin typeName resultType alternatives rsw reuseFuel z consumed restOwned pairs innerFuel
+      innerDecl innerNext innerSw innerToken innerFlag innerOwned innerIndices innerReuseJoin
+      innerTypeName innerResultType innerAlternatives innerRsw innerReuseFuel innerZ
+      innerConsumed innerRestOwned innerPairs lets holderPairs count heldLocals innerHeld
+      innerCost switch params typed
+      declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh
+      flagFresh distinct reuseSwitch reuseTarget reuseParams flagType reference fits
+      consumedArgs consumedTypes slowReorder allocFresh keptPairs storedPositions fastReorder
+      zFresh value reads nonempty positions readsFresh holderReorder innerSwitch innerParams
+      innerTyped innerDeclarationType innerDiscriminantType innerReleasedFresh
+      innerCheckReleased innerCheckFresh innerTokenFresh innerFlagFresh innerDistinct
+      outerFresh innerPre innerReuseSwitch innerReuseTarget innerReuseParams innerFlagType
+      innerReference innerFits innerConsumedArgs innerConsumedTypes innerSlowReorder
+      innerAllocFresh innerKeptPairs innerStoredPositions innerFastReorder innerZFresh
+      reuseFresh ownedAllocFresh restKept innerSteps literalRefinement entry _ ih =>
+      by_cases done :
+          innerDecl.value = .jp innerReuseJoin
+              (.cases (.mk innerTypeName innerResultType innerFlag.fvarId ⟨innerAlternatives⟩)) ∧
+            innerReuseJoin.value =
+              .jp reuseJoin (.cases (.mk typeName resultType flag.fvarId ⟨alternatives⟩))
+      · obtain ⟨innerValue, innerReuseValue⟩ := done
+        rw [innerValue] at innerPre
+        rw [innerReuseValue] at innerSteps
+        cases innerPre
+        cases innerSteps
+        have block :=
+          JumpStructuralEnvironment.countedCoveredResetHolderJoinRecursive (certified := certified)
+            (executionContinuation := executionContinuation) (targetLocals := targetLocals)
+            (rootAllocation := rootAllocation) (reserved := reserved) (rootMemory := rootMemory)
+            (sourceJoins := sourceJoins) (sourceResult := sourceResult) (clightTail := clightTail)
+            (headroom := headroom) (resultRelation :=
+              FramedResultRelation reserved rootMemory returnType
+                (CountedResultRelation program (IsScalarRuntimeLayer.extend base) primitives
+                  ids.release.projection executionContinuation.callContinuation targetLocals
+                  rootAllocation finalHeadroom))
+            projection_eq certificate composites_eq includes decrementRefinement
+            checkedProgramInput directTarget exclusive objectLayout namesNodup incrementHeader
+            decrementHeader functionNames compatibility argumentsEnvironment header
+            constructorIncludes setterIncludes objectSetHeader tagHeader setters littleEndian
+            structural switch params typed declarationType discriminantType releasedFresh
+            checkReleased checkFresh tokenFresh flagFresh distinct reuseSwitch reuseTarget
+            reuseParams flagType reference (by omega) fits consumedArgs consumedTypes slowReorder
+            allocFresh keptPairs storedPositions fastReorder zFresh value reads nonempty
+            positions readsFresh holderReorder innerSwitch innerParams innerTyped
+            innerDeclarationType innerDiscriminantType innerReleasedFresh innerCheckReleased
+            innerCheckFresh innerTokenFresh innerFlagFresh innerDistinct outerFresh innerValue
+            innerReuseSwitch innerReuseTarget innerReuseParams innerFlagType innerReference
+            innerFits innerConsumedArgs innerConsumedTypes innerSlowReorder innerAllocFresh
+            innerKeptPairs innerStoredPositions innerFastReorder innerZFresh reuseFresh
+            ownedAllocFresh restKept innerReuseValue
+            (by
+              intro bodyContinuation bodyCall _ _ _ _ bodyLowering
+              have body :=
+                ih (bounded := by omega) (executionContinuation := bodyContinuation)
+                  (sourceJoins :=
+                    (((sourceJoins.insert decl).insert innerDecl).insert innerReuseJoin).insert
+                      reuseJoin)
+                  (clightTail := bodyLowering.lowering.clightJoins)
+                  (tailed := bodyLowering.lowering.clightJoins_eq_nil)
+              unfold CountedReturnRecursive CountedLocatedRecursiveWith at body
+              rw [bodyCall] at body
+              exact body)
+        intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts held
+          sourceTyped rootExtension rootFrame execution
+        exact block reservedValid rootAvoids rootBelow localsUnreserved located counts
+          (entry _ held) sourceTyped rootExtension rootFrame execution
+      have literalRefinement := literalRefinement done
+      obtain ⟨basePrimitives, baseRuns, images, around⟩ := laws allowed
+      have block :=
+        LocatedRecursiveWith.withTrue_iff.mp
+          (JumpStructuralEnvironment.countedCoveredResetHolderHeldJoinWith
+            (extra := fun _ _ _ => True)
+            (certified := certified) (frame := frame) (indices := indices)
+            (executionContinuation := executionContinuation) (targetLocals := targetLocals)
+            (rootAllocation := rootAllocation) (reserved := reserved) (rootMemory := rootMemory)
+            (sourceJoins := sourceJoins) (sourceResult := sourceResult) (clightTail := clightTail)
+            (headroom := headroom + cost) (resultRelation :=
+              FramedResultRelation reserved rootMemory returnType
+                (CountedResultRelation program (IsScalarRuntimeLayer.extend base) primitives
+                  ids.release.projection executionContinuation.callContinuation targetLocals
+                  rootAllocation finalHeadroom))
+            projection_eq certificate composites_eq includes decrementRefinement
+            checkedProgramInput directTarget exclusive objectLayout namesNodup incrementHeader
+            decrementHeader functionNames compatibility argumentsEnvironment header
+            constructorIncludes setterIncludes objectSetHeader tagHeader setters littleEndian
+            structural switch params typed declarationType discriminantType releasedFresh
+            checkReleased checkFresh tokenFresh flagFresh distinct value holderReorder
+            innerSwitch innerParams innerTyped innerDeclarationType innerDiscriminantType
+            innerReleasedFresh innerCheckReleased innerCheckFresh innerTokenFresh innerFlagFresh
+            innerDistinct outerFresh innerPre literalRefinement (by omega) innerReuseSwitch
+            innerReuseTarget innerReuseParams innerFlagType innerReference innerFits
+            innerConsumedArgs innerConsumedTypes innerSlowReorder innerAllocFresh innerKeptPairs
+            innerStoredPositions innerFastReorder innerZFresh reuseFresh ownedAllocFresh restKept
+            (by unfold KeepsLetAssign; intros; trivial) (by unfold KeepsJump; intros; trivial)
+            (by unfold KeepsIncrementZero; intros; trivial)
+            (by unfold KeepsDecrement; intros; trivial) (by unfold KeepsRelease; intros; trivial)
+            (by unfold KeepsPreserveTarget; intros; trivial)
+            (fun {_} {_} next => by
+              rw [projection_eq] at next ⊢
+              exact LocatedRecursiveWith.withTrue_iff.mpr
+                (LocatedEntryRelation.countedHolderFieldsReadsRecursive reads nonempty positions
+                  certificate composites_eq functionNames compatibility
+                  (fun declaration member {_} {_} holds => holds.writeFresh
+                    (fun other inside => readsFresh declaration member other
+                      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ inside)))
+                    (fun other inside => readsFresh declaration member other
+                      (List.mem_cons_of_mem _
+                        (List.mem_cons_of_mem _ (List.mem_append_left _ inside))))
+                    (readsFresh declaration member _ List.mem_cons_self)
+                    (readsFresh declaration member _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+                  (LocatedRecursiveWith.withTrue_iff.mp next)))
+            (by
+              intro bodyContinuation bodyCall _ _ _ _ bodyLowering
+              exact CountedLocatedRecursiveWith.of_countedNil <|
+                LocatedEntryRelation.countedResetHeldCountedRecursive (indices := indices)
+                (size := sw.size) baseRuns images around argumentsEnvironment header
+                literalRefinement includes decrementRefinement checkedProgramInput decrementHeader
+                functionNames projection_eq incrementHeader directTarget certificate composites_eq
+                compatibility setterIncludes setters littleEndian constructorIncludes
+                objectSetHeader innerSteps (by omega)
+                (LocatedEntryRelation.countedHeldReuseJoinCountedRecursive constructorIncludes
+                  setterIncludes argumentsEnvironment objectSetHeader tagHeader setters
+                  littleEndian compatibility header structural reuseSwitch reuseTarget reuseParams
+                  flagType reference (by omega) fits consumedArgs consumedTypes slowReorder
+                  allocFresh keptPairs storedPositions fastReorder zFresh
+                  (fun {reuseContinuation} same => by
+                    intro _ _ _ _ reuseLowering
+                    have body :=
+                      ih (bounded := by omega) (executionContinuation := reuseContinuation)
+                        (sourceJoins :=
+                          (((sourceJoins.insert decl).insert innerDecl).insert
+                            innerReuseJoin).insert reuseJoin)
+                        (clightTail := reuseLowering.lowering.clightJoins)
+                        (tailed := reuseLowering.lowering.clightJoins_eq_nil)
+                    unfold CountedReturnRecursive CountedLocatedRecursiveWith at body
+                    rw [same.trans bodyCall] at body
+                    intro valid avoids below unreserved _ _ _ _ _ located counts holds
+                    exact body valid avoids below unreserved located counts holds.1))))
+      intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts held
+        sourceTyped rootExtension rootFrame execution
+      exact block reservedValid rootAvoids rootBelow localsUnreserved located counts
+        (entry _ held) sourceTyped rootExtension rootFrame execution
+  | @resetReuseNestedChain headroom innerHeadroom fact allowed fuel decl next sw token flag owned
+      indices reuseJoin typeName resultType alternatives rsw reuseFuel z consumed restOwned pairs
+      lets innerBlock innerOrigin innerReleased holderPairs innerMasked innerOwned guarded
+      heldLocals innerIndices count innerPre innerBodyJoins switch params typed declarationType
+      discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct value
+      reads nonempty positions readsFresh innerPreWrite innerPreErasure holderReorder inner
+      literalRefinement reuseSwitch reuseTarget reuseParams flagType reference fits consumedArgs
+      consumedTypes slowReorder allocFresh keptPairs storedPositions fastReorder zFresh entry _
+      ih =>
+      have headroomBelow := inner.bodyHeadroom_le
+      have block :=
+        LocatedRecursiveWith.withTrue_iff.mp
+          (JumpStructuralEnvironment.countedCoveredResetHolderNestedJoinWith
+            (extra := fun _ _ _ => True)
+            (certified := certified) (frame := frame) (indices := indices)
+            (executionContinuation := executionContinuation) (targetLocals := targetLocals)
+            (rootAllocation := rootAllocation) (reserved := reserved) (rootMemory := rootMemory)
+            (sourceJoins := sourceJoins) (sourceResult := sourceResult) (clightTail := clightTail)
+            (innerHeadroom := innerHeadroom) (resultRelation :=
+              FramedResultRelation reserved rootMemory returnType
+                (CountedResultRelation program (IsScalarRuntimeLayer.extend base) primitives
+                  ids.release.projection executionContinuation.callContinuation targetLocals
+                  rootAllocation finalHeadroom))
+            (pre := fun state => HolderFields innerOrigin count state ∧ innerPre state)
+            (preGuarded := sw.masked ++ owned)
+            projection_eq certificate composites_eq includes decrementRefinement
+            checkedProgramInput directTarget exclusive objectLayout namesNodup incrementHeader
+            decrementHeader functionNames compatibility argumentsEnvironment header structural
+            switch params typed declarationType discriminantType releasedFresh checkReleased
+            checkFresh tokenFresh flagFresh distinct value holderReorder (fun _ member => member)
+            (fun holds fresh =>
+              ⟨holds.1.write (fresh _ (holderReorder.mem_iff.mpr List.mem_cons_self)),
+                innerPreWrite holds.2 fresh⟩)
+            (fun holds erasure => ⟨holds.1.of_countErasure erasure, innerPreErasure holds.2 erasure⟩)
+            (by unfold KeepsLetAssign; intros; trivial) (by unfold KeepsJump; intros; trivial)
+            (by unfold KeepsIncrementZero; intros; trivial)
+            (by unfold KeepsDecrement; intros; trivial) (by unfold KeepsRelease; intros; trivial)
+            (by unfold KeepsPreserveTarget; intros; trivial)
+            (fun {_} {_} next => LocatedRecursiveWith.withTrue_iff.mpr
+              (LocatedEntryRelation.countedHolderFieldsReadsGuarded reads nonempty positions
+                projection_eq certificate composites_eq functionNames compatibility readsFresh
+                (fun declaration member {_} {_} holds => innerPreWrite holds fun other inside =>
+                  readsFresh declaration member other
+                    (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ inside)))
+                (fun holds fresh => holds.writeFresh
+                  (fun other inside => fresh other
+                    (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ inside)))
+                  (fun other inside => fresh other
+                    (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ inside))))
+                  (fresh _ List.mem_cons_self) (fresh _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+                (LocatedRecursiveWith.withTrue_iff.mp next)))
+            (fun {_ _} => NestedResetReady.simulation projection_eq certificate composites_eq
+              includes decrementRefinement checkedProgramInput directTarget exclusive objectLayout
+              namesNodup incrementHeader decrementHeader functionNames compatibility
+              argumentsEnvironment header structural constructorIncludes setterIncludes
+              objectSetHeader tagHeader setters littleEndian literalRefinement inner (by omega)
+              (sourceJoins := sourceJoins.insert decl) (frame := frame) (cells := [])
+              (fun _ member => absurd member List.not_mem_nil) (keep := fun _ => True)
+              (fun _ _ => trivial) (fun _ _ _ => trivial) (fun _ _ => trivial)
+              (fun _ _ => trivial))
+            (by
+              intro bodyContinuation bodyCall _ _ _ _ bodyLowering
+              exact LocatedEntryRelation.countedHeldReuseJoinCountedRecursive constructorIncludes
+                setterIncludes argumentsEnvironment objectSetHeader tagHeader setters
+                littleEndian compatibility header structural reuseSwitch reuseTarget reuseParams
+                flagType reference (by omega) fits consumedArgs consumedTypes slowReorder
+                allocFresh keptPairs storedPositions fastReorder zFresh
+                (fun {reuseContinuation} same => by
+                  intro _ _ _ _ reuseLowering
+                  have body :=
+                    ih (bounded := by omega) (executionContinuation := reuseContinuation)
+                      (sourceJoins := (innerBodyJoins (sourceJoins.insert decl)).insert reuseJoin)
+                      (clightTail := reuseLowering.lowering.clightJoins)
+                      (tailed := reuseLowering.lowering.clightJoins_eq_nil)
+                  unfold CountedReturnRecursive CountedLocatedRecursiveWith at body
+                  rw [same.trans bodyCall] at body
+                  intro valid avoids below unreserved _ _ _ _ _ located counts holds
+                  exact body valid avoids below unreserved located counts holds.1)))
+      intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts held
+        sourceTyped rootExtension rootFrame execution
+      exact block reservedValid rootAvoids rootBelow localsUnreserved located counts
+        (entry _ held) sourceTyped rootExtension rootFrame execution
 
 /-- The field positions of a reset object of constructor shape: when `x` holds the address of an
 object of the shape `constructor layouts` whose header tag is the tag of the constructor `info`,

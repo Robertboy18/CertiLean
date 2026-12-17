@@ -43,11 +43,11 @@ open CertiLean.EmitC.Clight1.InternalExecution
 
 /-- The Clight1 read of the parameter `o`. -/
 def objectArgument (ids : CtorReleaseHeaderClight.Identifiers) : Clight.Expr :=
-  .variable ids.projection.objectParameter (CtorReleaseHeaderClight.objectPointerType ids)
+  .variable ids.projection.objectParameter ids.projection.objectPointerType
 
 /-- The Clight1 field `o->m_rc`. -/
 def referenceCount (ids : CtorReleaseHeaderClight.Identifiers) : Clight.Expr :=
-  .field (.dereference (objectArgument ids) (ProjectionHeaderClight.objectType ids.projection))
+  .field (.dereference (objectArgument ids) ids.projection.objectType)
     ids.projection.referenceCountField CtorReleaseHeaderClight.signedIntType
 
 /-- The Clight1 read of the parameter `sub`. -/
@@ -72,9 +72,7 @@ theorem getRcFunction_body (ids : CtorReleaseHeaderClight.Identifiers) :
     Clight1.RestoreLiftedBindings.bindingType?,
     CtorReleaseHeaderClight.getRcFunction,
     CtorReleaseHeaderClight.referenceCount,
-    CtorReleaseHeaderClight.objectArgument,
-    ProjectionHeaderClight.objectArgument,
-    CtorReleaseHeaderClight.objectPointerType,
+    ObjectHeaderIdentifiers.objectArgument,
     referenceCount, objectArgument]
 
 theorem subRcFunction_body (ids : CtorReleaseHeaderClight.Identifiers)
@@ -91,9 +89,7 @@ theorem subRcFunction_body (ids : CtorReleaseHeaderClight.Identifiers)
     CtorReleaseHeaderClight.subtractReferenceCount,
     CtorReleaseHeaderClight.subtrahendArgument,
     CtorReleaseHeaderClight.referenceCount,
-    CtorReleaseHeaderClight.objectArgument,
-    ProjectionHeaderClight.objectArgument,
-    CtorReleaseHeaderClight.objectPointerType,
+    ObjectHeaderIdentifiers.objectArgument,
     subtractReferenceCount, subtrahendArgument,
     referenceCount, objectArgument, distinct]
 
@@ -106,7 +102,7 @@ structure ReferenceCountRead
     (objectValue referenceCountValue : model.Value) : Type where
   parameter :
     LocalRead model locals memory ids.projection.objectParameter
-      (CtorReleaseHeaderClight.objectPointerType ids) objectValue
+      ids.projection.objectPointerType objectValue
   objectBlock : model.Block
   objectOffset : model.Offset
   fieldDelta : model.Offset
@@ -114,7 +110,7 @@ structure ReferenceCountRead
   objectValue_eq :
     objectValue = model.pointerValue objectBlock objectOffset
   objectByReference :
-    model.dereference (ProjectionHeaderClight.objectType ids.projection) memory objectBlock
+    model.dereference ids.projection.objectType memory objectBlock
       objectOffset model.fullBitfield
       (model.pointerValue objectBlock objectOffset)
   fieldOffset :
@@ -137,7 +133,7 @@ theorem ReferenceCountRead.objectDereference
       ReferenceCountRead model ids locals memory objectValue
         referenceCountValue) :
     ClightSemantics.EvalExpr model locals temps memory
-      (.dereference (objectArgument ids) (ProjectionHeaderClight.objectType ids.projection))
+      (.dereference (objectArgument ids) ids.projection.objectType)
       (model.pointerValue read.objectBlock read.objectOffset) := by
   have argument :
       ClightSemantics.EvalExpr model locals temps memory
@@ -365,7 +361,7 @@ def SubRcExecution.callee
 /-- The Clight1 count read `result = lean_internal_get_rc(o)`. -/
 def getRcCall (ids : CtorReleaseHeaderClight.Identifiers)
     (result : Clight.Ident) : Clight.Statement :=
-  .call (some result) (CtorReleaseHeaderClight.getRcFunctionExpression ids)
+  .call (some result) (ids.projection.getRcFunctionExpression ids.getRc)
     [objectArgument ids]
 
 /-- The Clight1 decrement `lean_internal_sub_rc(o, 1)`. -/
@@ -422,20 +418,18 @@ theorem decRefFunction_body (ids : CtorReleaseHeaderClight.Identifiers)
     CtorReleaseHeaderClight.innerCondition,
     CtorReleaseHeaderClight.outerCount,
     CtorReleaseHeaderClight.innerCount,
-    CtorReleaseHeaderClight.getRcFunctionExpression,
+    ObjectHeaderIdentifiers.getRcFunctionExpression,
     CtorReleaseHeaderClight.subRcFunctionExpression,
     CtorReleaseHeaderClight.decRefColdFunctionExpression,
     CtorReleaseHeaderClight.one, CtorReleaseHeaderClight.zero,
-    CtorReleaseHeaderClight.objectArgument,
-    ProjectionHeaderClight.objectArgument,
-    CtorReleaseHeaderClight.objectPointerType,
+    ObjectHeaderIdentifiers.objectArgument,
     getRcCall, subRcCall, decRefColdCall, decRefElse, outerBranch,
     objectArgument, Ne.symm secondDistinct, Ne.symm callDistinct]
 
 theorem getRcFunction_type (ids : CtorReleaseHeaderClight.Identifiers) :
     ClightSemantics.functionType
         (DataRuntimeHeaderClight.getRcFunction ids) =
-      CtorReleaseHeaderClight.getRcFunctionType ids :=
+      ids.projection.unaryFunctionType CtorReleaseHeaderClight.signedIntType :=
   rfl
 
 theorem subRcFunction_type (ids : CtorReleaseHeaderClight.Identifiers) :
@@ -454,13 +448,13 @@ theorem objectArgumentList
     {objectValue : model.Value}
     (parameter :
       LocalRead model locals memory ids.projection.objectParameter
-        (CtorReleaseHeaderClight.objectPointerType ids) objectValue)
+        ids.projection.objectPointerType objectValue)
     (argumentCast :
-      model.cast objectValue (CtorReleaseHeaderClight.objectPointerType ids)
-          (CtorReleaseHeaderClight.objectPointerType ids) memory =
+      model.cast objectValue ids.projection.objectPointerType
+          ids.projection.objectPointerType memory =
         some objectValue) :
     ClightSemantics.EvalExprList model locals temps memory
-      [objectArgument ids] [CtorReleaseHeaderClight.objectPointerType ids]
+      [objectArgument ids] [ids.projection.objectPointerType]
       [objectValue] :=
   parameter.singletonArgument argumentCast
 
@@ -482,25 +476,25 @@ structure DecRefPrefixExecution
       [objectValue] initialMemory locals temps entryMemory
   parameter :
     LocalRead model locals entryMemory ids.projection.objectParameter
-      (CtorReleaseHeaderClight.objectPointerType ids) objectValue
+      ids.projection.objectPointerType objectValue
   secondCallTemporary_ne_objectParameter :
     ids.secondCallTemporary ≠ ids.projection.objectParameter
   callTemporary_ne_objectParameter :
     ids.projection.callTemporary ≠ ids.projection.objectParameter
   argumentCast :
-    model.cast objectValue (CtorReleaseHeaderClight.objectPointerType ids)
-        (CtorReleaseHeaderClight.objectPointerType ids) entryMemory =
+    model.cast objectValue ids.projection.objectPointerType
+        ids.projection.objectPointerType entryMemory =
       some objectValue
   classifyGetRc :
     model.classifyFunction
-        (CtorReleaseHeaderClight.getRcFunctionExpression ids).typeOf =
+        (ids.projection.getRcFunctionExpression ids.getRc).typeOf =
       some
-        ([CtorReleaseHeaderClight.objectPointerType ids],
+        ([ids.projection.objectPointerType],
           CtorReleaseHeaderClight.signedIntType,
           Clight.defaultCallingConvention)
   getRcResolution :
     InternalFunctionExecution.Resolution model locals entryMemory
-      ids.getRc (CtorReleaseHeaderClight.getRcFunctionType ids)
+      ids.getRc (ids.projection.unaryFunctionType CtorReleaseHeaderClight.signedIntType)
       (DataRuntimeHeaderClight.getRcFunction ids)
   getRcCallee :
     RuntimeRefinement.InternalCalleeExecution model functionEntry
@@ -578,10 +572,10 @@ structure DecRefDecrementExecution
   parameter :
     LocalRead model common.locals countMemory
       ids.projection.objectParameter
-      (CtorReleaseHeaderClight.objectPointerType ids) objectValue
+      ids.projection.objectPointerType objectValue
   argumentCast :
-    model.cast objectValue (CtorReleaseHeaderClight.objectPointerType ids)
-        (CtorReleaseHeaderClight.objectPointerType ids) countMemory =
+    model.cast objectValue ids.projection.objectPointerType
+        ids.projection.objectPointerType countMemory =
       some objectValue
   oneCast :
     model.cast (model.intValue (UInt32.ofNat 1))
@@ -592,7 +586,7 @@ structure DecRefDecrementExecution
     model.classifyFunction
         (CtorReleaseHeaderClight.subRcFunctionExpression ids).typeOf =
       some
-        ([CtorReleaseHeaderClight.objectPointerType ids,
+        ([ids.projection.objectPointerType,
             CtorReleaseHeaderClight.signedIntType], .void,
           Clight.defaultCallingConvention)
   subRcResolution :
@@ -708,14 +702,14 @@ structure InnerTestExecution
   parameter :
     LocalRead model common.locals countMemory
       ids.projection.objectParameter
-      (CtorReleaseHeaderClight.objectPointerType ids) objectValue
+      ids.projection.objectPointerType objectValue
   argumentCast :
-    model.cast objectValue (CtorReleaseHeaderClight.objectPointerType ids)
-        (CtorReleaseHeaderClight.objectPointerType ids) countMemory =
+    model.cast objectValue ids.projection.objectPointerType
+        ids.projection.objectPointerType countMemory =
       some objectValue
   getRcResolution :
     InternalFunctionExecution.Resolution model common.locals countMemory
-      ids.getRc (CtorReleaseHeaderClight.getRcFunctionType ids)
+      ids.getRc (ids.projection.unaryFunctionType CtorReleaseHeaderClight.signedIntType)
       (DataRuntimeHeaderClight.getRcFunction ids)
   getRcCallee :
     RuntimeRefinement.InternalCalleeExecution model functionEntry
@@ -893,9 +887,9 @@ theorem externalUnaryVoid_type
     (ids : CtorReleaseHeaderClight.Identifiers)
     (external : Clight.ExternalFunction) :
     ClightSemantics.fundefType
-        (.external external [CtorReleaseHeaderClight.objectPointerType ids]
+        (.external external [ids.projection.objectPointerType]
           .void Clight.defaultCallingConvention) =
-      CtorReleaseHeaderClight.unaryFunctionType ids .void :=
+      ids.projection.unaryFunctionType .void :=
   rfl
 
 /--
@@ -921,21 +915,21 @@ structure DecRefColdExecution
   parameter :
     LocalRead model inner.common.locals innerCountMemory
       ids.projection.objectParameter
-      (CtorReleaseHeaderClight.objectPointerType ids) objectValue
+      ids.projection.objectPointerType objectValue
   argumentCast :
-    model.cast objectValue (CtorReleaseHeaderClight.objectPointerType ids)
-        (CtorReleaseHeaderClight.objectPointerType ids) innerCountMemory =
+    model.cast objectValue ids.projection.objectPointerType
+        ids.projection.objectPointerType innerCountMemory =
       some objectValue
   classify :
     model.classifyFunction
         (CtorReleaseHeaderClight.decRefColdFunctionExpression ids).typeOf =
       some
-        ([CtorReleaseHeaderClight.objectPointerType ids], .void,
+        ([ids.projection.objectPointerType], .void,
           Clight.defaultCallingConvention)
   resolution :
     ExternalFunctionExecution.Resolution model inner.common.locals
       innerCountMemory ids.decRefCold
-      [CtorReleaseHeaderClight.objectPointerType ids] .void
+      [ids.projection.objectPointerType] .void
       Clight.defaultCallingConvention external
   trace : model.Trace
   externalCall :

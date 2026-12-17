@@ -61,7 +61,7 @@ theorem ready : ReleaseReady start [.heap 0] true := by
     · next zero =>
         subst zero
         cases lookup
-        exact .inr ⟨1, rfl, .inr ⟨rfl, _, _, _, rfl, by decide⟩, by decide⟩
+        exact .inr ⟨1, rfl, .inr (.inl ⟨rfl, _, _, _, rfl, by decide⟩), by decide⟩
     · split at lookup
       · next one =>
           subst one
@@ -75,7 +75,7 @@ theorem not_ready : ¬ ReleaseReady start [.heap 0] := by
   obtain ⟨object, lookup, counted⟩ := ready 0 (.root (List.mem_singleton_self _))
   simp only [start, ↓reduceIte, Option.some.injEq] at lookup
   subst lookup
-  rcases counted with uncounted | ⟨_, _, ⟨_, _, _, payload⟩ | ⟨⟨⟩, _⟩, _⟩
+  rcases counted with uncounted | ⟨_, _, ⟨_, _, _, payload⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩, _⟩
   · cases uncounted
   · cases payload
 

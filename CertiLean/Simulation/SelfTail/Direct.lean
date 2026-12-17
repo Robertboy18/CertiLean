@@ -169,7 +169,7 @@ inductive DirectTailCallStatementExecution
           loweringState finalLoweringState
           initialTemps finalTemps middleMemory finalMemory
           surfaceStatements
-          (reads.tail.preservedByDistinctAssignment boundary
+          (RemainingFVarReads.preservedByDistinctAssignment (reads := reads.tail) boundary
             namesSeparated
             loweringIdentifiers destinationBindingLookup
             localBlocksInjective destinationLocalLookup assign)) :
@@ -302,14 +302,14 @@ inductive DirectTailCallStatementExecution
           middleLoweringState finalLoweringState
           (initialTemps.set result resultValue) finalTemps
           middleMemory finalMemory surfaceStatements
-          (RemainingFVarReads.rebaseLoweringState
+          (Simulation.ArgReads.rebaseLoweringState
             (erasedArgumentLowering_preserves_locals
               directContext clightContext initialLoweringState
               functionLoweringState argumentLoweringState
               middleLoweringState surfaceZero clightFunction
               clightArguments clightResult result zeroEmission
               lowerFunction lowerArguments fresh)
-            (reads.tail.preservedByErasedDistinctAssignment boundary
+            (RemainingFVarReads.preservedByErasedDistinctAssignment (reads := reads.tail) boundary
               namesSeparated loweringIdentifiers
               destinationBindingLookup localBlocksInjective
               destinationLocalLookup externalName externalCall assign))) :

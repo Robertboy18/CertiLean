@@ -426,6 +426,7 @@ theorem papCallNodePaths {targets : Name → Option Clight.Function}
     (nextReady :
       CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
         counted [] next)
+    (leaf : ClosureLeafReady primitives next)
     (nodup : (P.map (·.name)).Nodup)
     (notPrimitive : ∀ {values : List Runtime.Value} {state finalState : Runtime.State}
       {result : Runtime.Value},
@@ -449,7 +450,7 @@ theorem papCallNodePaths {targets : Name → Option Clight.Function}
         GeneratedValueType value declaration.type) :
     ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
       paps owned borrowed room (.let declaration next) := by
-  refine .ownedPapCall call notTail variables ?_ nextReady
+  refine .ownedPapCall call notTail variables ?_ nextReady leaf
   intro code applications resultsObjects codePointers sourceState evaluatedState values result
     holds fits sourceTyped evaluation closed
   have typed := parameterTypes.parametersTyped sourceTyped evaluation

@@ -180,7 +180,8 @@ when no name of `cells` (`apart`) or of `pointers` (`staticsApart`) is a name of
 body `input.code` is certified over the generated callee `ready.callee body` of the declaration for
 the top-half primitives with the partial applications at the arities of the declaration, the
 function map of the lookup of `links`, the statics `pointers` and the once cells `cells`
-(`CalleeBodyReadyWith … counted`, for either value of `counted`), at a runtime `runtime` and
+(`CalleeBodyReadyWith … counted`, for either value of `counted`; at `counted = true` the body
+passes the setter check, `guarded`), at a runtime `runtime` and
 projection identifiers `projectionIds`, then for all source values `value` whose value at the name
 of each entry of `cells` has the IR type of the entry (`GeneratedValueType`), the Clight function
 `input.function` refines the body over the stored values of both tables with the values `value`
@@ -220,6 +221,8 @@ theorem CalleeEntryReady.onceCellsCountedRefines (ready : input.CalleeEntryReady
         (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
         (fun name => links.lookup name) (ready.callee body input.program runtime) counted
         pointers cells false false input.code)
+    (guarded : counted = true → CertiLean.Runtime.setsGuarded true [] [] input.code = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true)
     (value : Name → SourceValue)
     (valueTyped : ∀ entry ∈ cells, GeneratedValueType (value entry.1) entry.2.1) :
     WarmCountedRefinesAt input.program runtime projectionIds
@@ -278,8 +281,13 @@ theorem CalleeEntryReady.onceCellsCountedRefines (ready : input.CalleeEntryReady
       (final := fun finalAllocation finalMemory =>
         CountsReady 0 finalAllocation (Source.Model.leave state bodyState) finalMemory)
       (fun _ _ rootAllocation rootExtension =>
-        CalleeBodyReadyWith.countedReturnRecursive rfl rfl (fun _ _ _ _ _ call => call)
-          refined (fun _ _ => entries) (by decide) (Nat.le_refl 0) (fun _ => rfl) warmReady returns
+        CalleeBodyReadyWith.countedReturnRecursive (calls := true) rfl rfl
+          (fun _ _ _ _ _ call => call)
+          refined (fun _ _ => entries) (by decide) (Nat.le_refl 0) (fun _ => rfl) warmReady
+          (fun _ =>
+            ((Source.Model.prims_keepsCounted.withPartialApply _).withWarmCells _).closedCall
+              fun _ _ _ _ _ call => call)
+          guarded returns
           (statics := StaticValues.mk pointers value) (value := value) valueTyped
           (fun member => fun initSymbol =>
             RootFrame.OnceFilled.of_warm

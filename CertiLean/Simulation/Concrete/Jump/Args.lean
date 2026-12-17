@@ -121,13 +121,14 @@ theorem jumpCapturedExpressionType_eq
         Direct.Context.local_type read.argumentEmission sourceTypeLookup
       have generatedDecay :=
         generatedLocal_decay_of_impureType
-          read.generatedLocalBindingCertificate actualSourceTypeEmission
+          read.toTargetRead.generatedLocalBindingCertificate actualSourceTypeEmission
       have decay :
           ToClight.decayArray
               (ToClight.localExpr read.sourceBinding) =
             ToClight.localExpr read.sourceBinding := by
         simpa only [
-          AllocationCapturedLocalRead.generatedLocalBindingCertificate,
+          CapturedLocalReadWith.toTargetRead,
+          RuntimeRefinement.CapturedLocalTargetRead.generatedLocalBindingCertificate,
           SemanticBridge.GeneratedLocalBindingCertificate.ofResolution]
           using generatedDecay
       rw [decay]
@@ -398,7 +399,7 @@ noncomputable def prepend
         loweringState destination.generatedLocal.binding
         destination.destinationName destination.destinationSurfaceType
         destination.generatedLocal.resolves destination.generatedLocal.kind)
-      read.lowerExpression execution.evaluateLeft read.evaluation
+      read.toTargetRead.lowerExpression execution.evaluateLeft read.evaluation
       assignmentCast assignmentAtExpressionType tailNonempty
 
 /-- The stored captured value is canonical for the generated destination. -/

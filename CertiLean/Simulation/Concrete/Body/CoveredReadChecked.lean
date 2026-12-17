@@ -103,9 +103,8 @@ theorem PersistentReadReady.mono
         ⟨headroom' - count - headroom, by omega⟩
       exact .inc includes header small (ih (Nat.le_add_right _ _))
   | persistentInc _ ih => exact fun more => .persistentInc (ih more)
-  | reference a b c d e f g h i _ ih => exact fun more => .reference a b c d e f g h i (ih more)
-  | scalarSet a b c d e f _ ih => exact fun more => .scalarSet a b c d e f (ih more)
-  | usizeSet a b c d _ ih => exact fun more => .usizeSet a b c d (ih more)
+  | reference a b c d e f g h i j k l _ ih =>
+      exact fun more => .reference a b c d e f g h i j k l (ih more)
   | @call headroom _ _ _ _ _ signature _ a notTail b c d e f g h i j _ ih =>
       intro headroom' more
       obtain ⟨extra, rfl⟩ : ∃ extra, headroom' = headroom + extra + signature.cost :=

@@ -104,12 +104,16 @@ file (`Shaped.selfCandidate?`), and it is certified by
 It is an example: the theorem holds for every self recursive member alone whose body the shaped
 validator accepts with self tail calls, and for every list of links.
 
-Three calls stay rejected. `lastOrSucc` computes `d + 1` before its call of `lastOr`, and the
+Two calls stay rejected. `lastOrSucc` computes `d + 1` before its call of `lastOr`, and the
 wrapper route takes only literals and constructors without fields before the call. `Poly.depth`
 calls itself outside tail position and adds `1` by `Nat.add`, a call that the shaped route does
 not take, and the body validator leaves a hole at that call. `Poly.coeff`, the shape of
 `Int.Linear.Poly.coeff`, compares two `Nat`s with `Nat.decEq`, whose C function reads memory, and
-returns the `Int` literal `0` in its other arm.
+returns the `Int` literal `0` in its other arm: the contract route takes its shaped body with the
+self call in tail position, and certifies it by `EndToEnd.HeaderContractWarmShapedCallRefines`
+(claim level 1 under `ParametersShaped entry`, `CountsReady caller`, `MpzTied caller` and
+`OnceStatics.Warm caller`, at the generated-main data runtime with the assumed big-number
+contracts). It is one example of that route.
 -/
 
 namespace CertiLeanTest.Certify.TreeMembers
@@ -420,8 +424,11 @@ def Poly.coeff (p : Poly) (x : Nat) : Int :=
   | .add a y p => bif x == y then a else p.coeff x
   | .num _ => 0
 
-/-- error: certilean: G (residual): callee: the self tail module route does not take the module of CertiLeanTest.Certify.TreeMembers.Poly.coeff, which has a self call in tail position: a body under a hole of the witness cases [hole, value (value (value (hole)))] is not a self call in tail position that the emitter writes in place with the parameters assigned in order (`selfTailCheck`) or through temporaries (`selfTailBufferedCheck`) -/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean Poly.coeff
+
+example := (Poly.coeff.certified.refines : ∀ value, _ →
+  CertiLean.EndToEnd.HeaderContractWarmShapedCallRefines _ _ _ _ _ _ value _ _ _)
 
 end CertiLeanTest.Certify.TreeMembers

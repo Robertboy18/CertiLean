@@ -21,7 +21,7 @@ count has room for increments by `headroom` in total (`RefCount.IncrementFits`),
 writable.  `CountsReady.of_constructors` builds it from the constructor heap relation when every
 object is a constructor, and `CountsReady.mono` lowers the headroom.  It survives the pair of a
 source increment by `n` and its target effect `IncrementTarget` at `headroom - n`
-(`CountsReady.increment`), the pair of a non-final source decrement and its count write
+(`CountsReady.increment`, in `Heap/Tracked.lean`), the pair of a non-final source decrement and its count write
 `DecrementMemory` (`CountsReady.decrement`), target-only activity that preserves every existing
 block (`CountsReady.preserveTarget`), and the allocation of one object in a fresh block
 (`CountsReady.allocate`).  `KeepsDecrement`, `KeepsReplaceStore` and `KeepsPreserveTarget` say
@@ -520,7 +520,8 @@ heap, of any kind (constructor, closure, array, scalar array, string, MPZ,
 thunk, task, reference, external object), the `m_rc` field at byte 0 of its
 block `allocation.embedding address` holds a 32-bit word that encodes the object's
 count (`RefCount.Encodes`), the count has room for increments by `headroom` in
-total (`RefCount.IncrementFits`), and the field is a writable 32-bit location.
+total (`RefCount.IncrementFits`), and, when the object is counted, the field is a writable 32-bit
+location.
 
 For a constructor the constructor heap relation fixes the same word
 (`ConstructorHeaderRelation.rcRead`), and `CountsReady.of_constructors` builds
@@ -538,8 +539,8 @@ def CountsReady
           DecRef.CountAt memory (allocation.embedding address) Offset.zero rc ∧
             object.header.references.Encodes rc) ∧
         object.header.references.IncrementFits headroom ∧
-        memory.validAccess .int32 (allocation.embedding address) 0
-            .writable = true
+        (object.header.references ≠ .uncounted →
+          memory.validAccess .int32 (allocation.embedding address) 0 .writable = true)
 
 /-- Room for increments by `headroom` in total is room for every smaller total. -/
 theorem CountsReady.mono
@@ -582,7 +583,7 @@ theorem CountsReady.of_constructors
     ready address object lookup
   exact
     ⟨(relation.constructors address object objectFields usizeFields scalarBytes
-        lookup payload).headerRead.rcRead, fits, writable⟩
+        lookup payload).headerRead.rcRead, fits, fun _ => writable⟩
 
 /--
 A count word survives a store to another block.
@@ -781,7 +782,10 @@ theorem CountsReady.decrement
         subst nextDecrement
         exact
           ⟨⟨rc', DecRef.CountAt.of_store (offset := Offset.zero) stored, nextEncodes⟩,
-            fits.decrementNonfinal decremented, writable⟩
+            fits.decrementNonfinal decremented, fun counted =>
+              writable fun uncounted => counted (by
+                rw [uncounted] at decremented
+                exact (Option.some.inj decremented).symm)⟩
       · simp only [CertiLean.Runtime.State.replaceObject,
           CertiLean.Runtime.Heap.insert, same, ↓reduceIte]
           at candidateLookup
@@ -852,7 +856,7 @@ theorem CountsReady.replaceObject_store
         Int.ofNat Offset.zero.toNat + Int.ofNat (Memory.chunkSize .int32) ≤ offset :=
       Int.le_trans (by decide) above
     refine ⟨⟨rc, ?_, by rw [references]; exact encodes⟩, by rw [references]; exact fits,
-      writable⟩
+      by rw [references]; exact writable⟩
     unfold DecRef.CountAt at read ⊢
     rw [Memory.State.load_store_other_same_block storedEquation (Or.inr disjoint)]
     exact read
@@ -893,87 +897,6 @@ def KeepsReplaceStore
     memory.store chunk (allocation.embedding address) offset value = some stored →
     premise allocation source memory →
       premise allocation (source.replaceObject address replacement) stored
-
-/--
-`CountsReady` after the pair of a source increment by `n ≤ LEAN_RC_INC_MAX`
-with `n ≤ headroom` and its target effect: the incremented object's word
-encodes the incremented count (`RefCount.Encodes.incRefN_of_incrementFits`),
-which has room for `headroom - n` more; every other object keeps its word,
-since its block differs from the written one (the embedding is injective below
-the source frontier), and its room; and the count write keeps every writable
-location.  Consecutive increments can therefore run one after another.
--/
-theorem CountsReady.increment
-    {ids : ProjectionHeaderClight.Identifiers}
-    {reserved : Block → Prop}
-    {headroom : Nat}
-    {allocation : BlockAllocation}
-    {source later : CertiLean.Runtime.State}
-    {memory laterMemory : Memory.State}
-    {sourceValue : CertiLean.Runtime.Value}
-    {n : USize}
-    {check : Bool}
-    (counts : CountsReady headroom allocation source memory)
-    (relation : AllocationStateRelation ids reserved allocation source memory)
-    (small : n ≤ CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX)
-    (room : n.toNat ≤ headroom)
-    (step :
-      CertiLean.Runtime.Increment sourceValue n.toNat check false source
-        later)
-    (effect : IncrementTarget allocation sourceValue n memory laterMemory) :
-    CountsReady (headroom - n.toNat) allocation later laterMemory := by
-  cases step with
-  | taggedChecked payload =>
-      have memory_eq : laterMemory = memory := effect
-      subst memory_eq
-      intro address object lookup
-      obtain ⟨constructor, fits, writable⟩ := counts address object lookup
-      exact ⟨constructor, fits.mono (Nat.sub_le _ _), writable⟩
-  | @heap object address _ _ _ lookup =>
-      simp only [IncrementTarget] at effect
-      intro candidate candidateObject candidateLookup
-      rw [effect.validAccess_eq]
-      obtain ⟨rc, countAt, write⟩ := effect
-      by_cases same : candidate = address
-      · subst candidate
-        simp only [CertiLean.Runtime.State.replaceObject,
-          CertiLean.Runtime.Heap.insert, ↓reduceIte,
-          Option.some.injEq] at candidateLookup
-        subst candidateLookup
-        obtain ⟨⟨oldRc, read, encodes⟩, fits, writable⟩ := counts address object lookup
-        have rc_eq : rc = oldRc := DecRef.CountAt.unique countAt read
-        subst rc_eq
-        have incremented := encodes.incRefN_of_incrementFits small (fits.mono room)
-        refine ⟨?_, ?_, writable⟩
-        · rcases write with stored | ⟨unchanged, memory_eq⟩
-          · exact
-              ⟨_, DecRef.CountAt.of_store (offset := Offset.zero) stored, incremented⟩
-          · subst memory_eq
-            rw [unchanged] at incremented
-            exact ⟨rc, read, incremented⟩
-        · show
-            (object.header.references.increment n.toNat).IncrementFits
-              (headroom - n.toNat)
-          apply CertiLean.Runtime.RefCount.IncrementFits.increment
-          rw [Nat.add_sub_cancel' room]
-          exact fits
-      · simp only [CertiLean.Runtime.State.replaceObject,
-          CertiLean.Runtime.Heap.insert, same, ↓reduceIte]
-          at candidateLookup
-        obtain ⟨⟨oldRc, read, encodes⟩, fits, writable⟩ :=
-          counts candidate candidateObject candidateLookup
-        refine ⟨⟨oldRc, ?_, encodes⟩, fits.mono (Nat.sub_le _ _), writable⟩
-        rcases write with stored | ⟨_, memory_eq⟩
-        · exact
-            read.of_store_ne
-              (fun equal =>
-                same
-                  (allocation.embedding.injective_below
-                    (relation.heapAddressBelow candidateLookup)
-                    (relation.heapAddressBelow lookup) equal))
-              stored
-        · subst memory_eq
-          exact read
 
 namespace GeneratedFunctionStateRelation
 
@@ -1178,7 +1101,7 @@ theorem CountsReady.allocateAt {ids : ProjectionHeaderClight.Identifiers}
     rw [CertiLean.Runtime.State.allocate_lookup] at lookup
     obtain rfl := Option.some.inj lookup
     rw [relation.sourceNext_eq]
-    exact ⟨freshCount, freshFits, freshWritable⟩
+    exact ⟨freshCount, freshFits, fun _ => freshWritable⟩
   · rw [CertiLean.Runtime.State.allocate_preserves_lookup _ _ _ fresh] at lookup
     exact counts.preserveTarget relation extension preservation address candidate lookup
 

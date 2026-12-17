@@ -25,8 +25,11 @@ of the checked drops of big numbers:
 * `DecrementReadyAt.of_ties`: its case where every heap object of `x` is a big number.
 * `DecrementReadyAt.of_dropsBig`: its case at `State.DropsBig drops`, for every local of `drops`
   (a heap object of a dropped local is a big number, `State.BigAt`).
+* `MpzGhost.Ties.mpzHeaders`: such a tie gives the headers of all big numbers of the heap
+  (`MpzHeaders`), the premise under which the deletion loop of `lean_dec_ref_cold` frees big
+  numbers (`GeneratedFunctionStateRelation.exists_cascade`).
 
-Both hold for every ghost, world, state, target memory, list of locals and closure flag.
+All hold for every ghost, world, state, target memory, list of locals and closure flag.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -83,5 +86,13 @@ theorem DecrementReadyAt.of_dropsBig {ghost : MpzGhost} {allocation : BlockAlloc
     (member : objectId ∈ drops) :
     DecrementReadyAt objectId allocation source memory closures cells :=
   DecrementReadyAt.of_ties ties fun read lookup => (big member read).2 lookup
+
+/-- A headed ghost that ties the heap of `source` gives the headers of all its big numbers
+(`MpzHeaders`, by `MpzGhost.Ties.mpzHeader`). -/
+theorem MpzGhost.Ties.mpzHeaders {ghost : MpzGhost} {allocation : BlockAllocation}
+    {source : CertiLean.Runtime.State} {memory : Memory.State}
+    (ties : ghost.headed.Ties allocation source.heap memory) :
+    MpzHeaders allocation source memory :=
+  fun _ _ _ lookup payload below => ties.mpzHeader below lookup payload
 
 end CertiLean.CompCert.V318.Concrete.Runtime

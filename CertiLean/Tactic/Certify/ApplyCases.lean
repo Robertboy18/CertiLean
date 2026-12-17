@@ -312,9 +312,7 @@ partial def applyCasesReady (parameters casesParameters : Array Expr)
       let rest := armReady (armSteps.extract head.size armSteps.size) armTail
       if head.isEmpty then
         armProofs := armProofs.push (alternative, armCode,
-          mkAppN (mkConst ``ClosureOwnedBodyReady.closure)
-            (parameters ++ #[← ownedAfterDefault, armOwned, nilE, mkNatLit 0, armCode, ← rest]), 0,
-            false)
+          ← ownedClosureReady parameters armOwned nilE armCode (← rest), 0, false)
       else
         let (armProof, armRoom) ← ownedReady parameters program certificate built armOwned nilE
           globals (some keeps) head rest armReady fun _ _ _ _ _ _ =>
@@ -330,7 +328,7 @@ partial def applyCasesReady (parameters casesParameters : Array Expr)
       return (alternative, armProof)
     let widened ← if armRoom == room then pure armProof else
       pure (mkAppN (mkConst ``ClosureOwnedBodyReady.widen) (parameters ++ #[← ownedAfterDefault,
-        armOwned, nilE,
+        ← ownedNatsDefault, armOwned, nilE,
         mkNatLit armRoom, roomE, armCode, ← mkDecideProof (← mkLe (mkNatLit armRoom) roomE),
         armProof]))
     return (alternative, mkAppN (mkConst ``ClosureCasesReadyWith.owned)

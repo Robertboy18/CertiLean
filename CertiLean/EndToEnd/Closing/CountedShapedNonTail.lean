@@ -48,10 +48,10 @@ non-tail self calls and calls of header-table functions (claim level 1).**
 function of the input and every other name to the function of its link in `links` (`linked`,
 `Header.ExternLink`), for a declaration that is not an extern of the source model (`notExtern`):
 for a self tail recursive callee `f` whose witness passes
-`BodyModule.validateCountedShapedWith true` with no leaf check for the profile
-`BodyProfile.header`, the call table `table`, the object-tag layer `ObjectTagLayer.header` and the
-parameter shapes of the declaration under `signature`, in a module that passes `checkModule` and
-claims no result shape for the modeled externs (`primResults`), the Clight function of the input
+`BodyModule.validateCountedShapedWith true` with the leaf check `setsGuarded true [] []` for the
+profile `BodyProfile.header`, the call table `table`, the object-tag layer `ObjectTagLayer.header`
+and the parameter shapes of the declaration under `signature`, in a module that passes `checkModule`
+and claims no result shape for the modeled externs (`primResults`), the Clight function of the input
 refines its body in the model of the closed calls of the declaration from every caller memory with
 `CountsReady 0` (`CountedShapedCallRefines`). A self call outside a tail position is a call of the
 input's own function (`SelfTailCallee.countedShapedCallRefinesWith_member`), and a closed call of
@@ -72,7 +72,8 @@ theorem countedShapedCallRefines_of_validateCountedShapedTails_member (input : I
     (primResults : ∀ name ∈ Source.primNames, signature.result name = none)
     {witness : ShapedWitness}
     (checked :
-      BodyModule.validateCountedShapedWith true (fun _ => true)
+      BodyModule.validateCountedShapedWith true
+          (fun c => CertiLean.Runtime.setsGuarded true [] [] c)
           (BodyProfile.header input.programCertificate [] (input.inlineHeader_build_eq inline)
             (GlobalInfo.ofDecls [input.declaration]))
           table
@@ -115,8 +116,9 @@ theorem countedShapedCallRefines_of_validateCountedShapedTails_member (input : I
         (fun _ _ _ _ _ call => (called _ _ _ _ _ call).2) name arguments state finalState result
         typed function ((other name (called _ _ _ _ _ typed.2).1).symm.trans lookup))
     mapped
-    ((BodyModule.validateCountedShapedWith_sound (certified := input.programCertificate) witness
-      f.callee.code checked).imp fun _ _ => trivial)
+    (BodyModule.validateCountedShapedWith_sound (certified := input.programCertificate) witness
+      f.callee.code checked)
+    (Source.Model.prims_keepsCounted.withPartialApply _) fun _ guarded => guarded
 
 end Input
 

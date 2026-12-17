@@ -170,6 +170,24 @@ theorem surfaceDeclaredLabels_append
         inductionHypothesis, List.append_assoc]
 
 /--
+A successful monadic statement map is label-free when every emitted element
+is label-free.
+-/
+theorem mapM_declaredLabels
+    {emit : α → Except Direct.Error Surface.Statement}
+    (inputs : List α)
+    (hempty :
+      ∀ input statement,
+        emit input = .ok statement →
+          statement.declaredLabels = [])
+    {statements : List Surface.Statement}
+    (hemitted : inputs.mapM emit = .ok statements) :
+    Surface.Statements.declaredLabels statements = [] :=
+  Readiness.mapM_ok_induction (motive := fun _ statements => Surface.Statements.declaredLabels statements = [])
+    rfl (fun input statement _ _ emission (tailLabels : Surface.Statements.declaredLabels _ = []) => by
+      simp [Surface.Statements.declaredLabels, hempty input statement emission, tailLabels]) hemitted
+
+/--
 The declarations allocated for join parameters contain no C labels.
 -/
 theorem parameterDeclarations_declaredLabels
@@ -181,35 +199,17 @@ theorem parameterDeclarations_declaredLabels
           (← Direct.ofImpureType parameter.type)
           (Direct.binderName parameter.binderName) none) =
         .ok statements) :
-    Surface.Statements.declaredLabels statements = [] := by
-  induction parameters generalizing statements with
-  | nil =>
-      simp only [List.mapM_nil] at hemitted
-      injection hemitted with hequal
-      subst statements
-      rfl
-  | cons parameter parameters inductionHypothesis =>
-      cases htype : Direct.ofImpureType parameter.type with
-      | error error =>
-          simp only [List.mapM_cons, htype] at hemitted
-          cases hemitted
-      | ok type =>
-          cases hrest :
-              parameters.mapM (fun parameter => do
-                return Surface.Statement.declare .automatic
-                  (← Direct.ofImpureType parameter.type)
-                  (Direct.binderName parameter.binderName) none) with
-          | error error =>
-              simp only [List.mapM_cons, htype, hrest] at hemitted
-              cases hemitted
-          | ok rest =>
-              have hrestLabels :=
-                inductionHypothesis hrest
-              simp only [List.mapM_cons, htype, hrest] at hemitted
-              injection hemitted with hequal
-              subst statements
-              simp [Surface.Statements.declaredLabels,
-                Surface.Statement.declaredLabels, hrestLabels]
+    Surface.Statements.declaredLabels statements = [] :=
+  mapM_declaredLabels parameters (fun parameter statement h => by
+    cases htype : Direct.ofImpureType parameter.type with
+    | error error =>
+        simp only [htype, Bind.bind, Except.bind] at h
+        cases h
+    | ok type =>
+        simp only [htype, Bind.bind, Pure.pure, Except.bind, Except.pure] at h
+        injection h with h
+        subst h
+        rfl) hemitted
 
 /-- Variable-allocation declarations contain no C labels. -/
 theorem declareVariables_declaredLabels
@@ -348,7 +348,7 @@ A successful `filterMapM` has an empty label inventory when every retained
 statement has an empty label inventory.
 -/
 theorem filterMapM_declaredLabels
-    {emit : α → Direct.EmitResult (Option Surface.Statement)}
+    {emit : α → Except Direct.Error (Option Surface.Statement)}
     (inputs : List α)
     (hempty :
       ∀ input statement,
@@ -356,46 +356,16 @@ theorem filterMapM_declaredLabels
           statement.declaredLabels = [])
     {statements : List Surface.Statement}
     (hemitted : inputs.filterMapM emit = .ok statements) :
-    Surface.Statements.declaredLabels statements = [] := by
-  induction inputs generalizing statements with
-  | nil =>
-      simp only [List.filterMapM_nil] at hemitted
-      injection hemitted with hequal
-      subst statements
-      rfl
-  | cons input inputs inductionHypothesis =>
-      cases hhead : emit input with
-      | error error =>
-          simp only [List.filterMapM_cons, hhead] at hemitted
-          cases hemitted
-      | ok optionalStatement =>
-          cases optionalStatement with
-          | none =>
-              have htail :
-                  inputs.filterMapM emit = .ok statements := by
-                simpa only [List.filterMapM_cons, hhead,
-                  Bind.bind, Except.bind, Pure.pure,
-                  Except.pure] using hemitted
-              exact inductionHypothesis htail
-          | some statement =>
-              cases htail : inputs.filterMapM emit with
-              | error error =>
-                  simp only [List.filterMapM_cons, hhead, htail]
-                    at hemitted
-                  cases hemitted
-              | ok tail =>
-                  have hstatement := hempty input statement hhead
-                  have htailLabels :=
-                    inductionHypothesis htail
-                  simp only [List.filterMapM_cons, hhead, htail]
-                    at hemitted
-                  injection hemitted with hequal
-                  subst statements
-                  simp [Surface.Statements.declaredLabels,
-                    hstatement, htailLabels]
+    Surface.Statements.declaredLabels statements = [] :=
+  Readiness.filterMapM_ok_induction
+    (motive := fun _ statements => Surface.Statements.declaredLabels statements = []) rfl
+    (fun _ _ _ _ tailLabels => tailLabels)
+    (fun input statement _ _ emission (tailLabels : Surface.Statements.declaredLabels _ = []) => by
+      simp [Surface.Statements.declaredLabels, hempty input statement emission, tailLabels]) hemitted
 
 open CertiLean.EmitC.ConstructorCorrespondence
-  (TailCallTriple IndexedTailCallTriple emitTailAssignment emitTailDeclaration emitTailCopy)
+  (TailCallTriple IndexedTailCallTriple emitTailAssignment emitTailDeclaration emitTailCopy
+    emitTailAssignment_some emitTailDeclaration_some emitTailCopy_some)
 
 /-- If `emitTailAssignment triple` succeeds with `some statement`, then `statement` declares no labels. -/
 theorem emitTailAssignment_declaredLabels
@@ -404,26 +374,8 @@ theorem emitTailAssignment_declaredLabels
     (hemitted :
       emitTailAssignment triple = .ok (some statement)) :
     statement.declaredLabels = [] := by
-  rcases triple with ⟨⟨parameter, argument⟩, surfaceArgument⟩
-  cases hsame :
-      Direct.parameterEqualsArgument parameter argument with
-  | true =>
-      simp only [emitTailAssignment, hsame, ite_true] at hemitted
-      cases hemitted
-  | false =>
-      cases hparameter :
-          Direct.parameterExpression parameter with
-      | error error =>
-          simp only [emitTailAssignment, hsame, Bool.false_eq_true,
-            ↓reduceIte, hparameter] at hemitted
-          cases hemitted
-      | ok expression =>
-          simp only [emitTailAssignment, hsame, Bool.false_eq_true,
-            ↓reduceIte, hparameter] at hemitted
-          injection hemitted with hequal
-          injection hequal with hstatement
-          subst statement
-          rfl
+  obtain ⟨_, _, _, rfl⟩ := emitTailAssignment_some hemitted
+  rfl
 
 /-- If `emitTailDeclaration triple` succeeds with `some statement`, then `statement` declares no labels. -/
 theorem emitTailDeclaration_declaredLabels
@@ -432,26 +384,8 @@ theorem emitTailDeclaration_declaredLabels
     (hemitted :
       emitTailDeclaration triple = .ok (some statement)) :
     statement.declaredLabels = [] := by
-  rcases triple with
-    ⟨⟨⟨parameter, argument⟩, surfaceArgument⟩, index⟩
-  cases hsame :
-      Direct.parameterEqualsArgument parameter argument with
-  | true =>
-      simp only [emitTailDeclaration, hsame, ite_true] at hemitted
-      cases hemitted
-  | false =>
-      cases htype : Direct.ofImpureType parameter.type with
-      | error error =>
-          simp only [emitTailDeclaration, hsame,
-            Bool.false_eq_true, ↓reduceIte, htype] at hemitted
-          cases hemitted
-      | ok type =>
-          simp only [emitTailDeclaration, hsame,
-            Bool.false_eq_true, ↓reduceIte, htype] at hemitted
-          injection hemitted with hequal
-          injection hequal with hstatement
-          subst statement
-          rfl
+  obtain ⟨_, _, _, rfl⟩ := emitTailDeclaration_some hemitted
+  rfl
 
 /-- If `emitTailCopy triple` succeeds with `some statement`, then `statement` declares no labels. -/
 theorem emitTailCopy_declaredLabels
@@ -460,35 +394,8 @@ theorem emitTailCopy_declaredLabels
     (hemitted :
       emitTailCopy triple = .ok (some statement)) :
     statement.declaredLabels = [] := by
-  rcases triple with
-    ⟨⟨⟨parameter, argument⟩, surfaceArgument⟩, index⟩
-  cases hsame :
-      Direct.parameterEqualsArgument parameter argument with
-  | true =>
-      simp only [emitTailCopy, hsame, ite_true] at hemitted
-      cases hemitted
-  | false =>
-      cases htype : Direct.ofImpureType parameter.type with
-      | error error =>
-          simp only [emitTailCopy, hsame, Bool.false_eq_true,
-            ↓reduceIte, htype] at hemitted
-          cases hemitted
-      | ok type =>
-          cases hparameter :
-              Direct.parameterExpression parameter with
-          | error error =>
-              simp only [emitTailCopy, hsame,
-                Bool.false_eq_true, ↓reduceIte, htype, hparameter]
-                at hemitted
-              cases hemitted
-          | ok expression =>
-              simp only [emitTailCopy, hsame,
-                Bool.false_eq_true, ↓reduceIte, htype, hparameter]
-                at hemitted
-              injection hemitted with hequal
-              injection hequal with hstatement
-              subst statement
-              rfl
+  obtain ⟨_, _, _, _, _, rfl⟩ := emitTailCopy_some hemitted
+  rfl
 
 /-- A successful buffered self-tail-call emission declares no labels. -/
 theorem emitTailCall_declaredLabels
@@ -512,45 +419,6 @@ theorem emitTailCall_declaredLabels
         filterMapM_declaredLabels triples.zipIdx emitTailDeclaration_declaredLabels
           declarationsEmission,
         filterMapM_declaredLabels triples.zipIdx emitTailCopy_declaredLabels copiesEmission]
-
-/--
-A successful monadic statement map is label-free when every emitted element
-is label-free.
--/
-theorem mapM_declaredLabels
-    {emit : α → Direct.EmitResult Surface.Statement}
-    (inputs : List α)
-    (hempty :
-      ∀ input statement,
-        emit input = .ok statement →
-          statement.declaredLabels = [])
-    {statements : List Surface.Statement}
-    (hemitted : inputs.mapM emit = .ok statements) :
-    Surface.Statements.declaredLabels statements = [] := by
-  induction inputs generalizing statements with
-  | nil =>
-      simp only [List.mapM_nil] at hemitted
-      injection hemitted with hequal
-      subst statements
-      rfl
-  | cons input inputs inductionHypothesis =>
-      cases hhead : emit input with
-      | error error =>
-          simp only [List.mapM_cons, hhead] at hemitted
-          cases hemitted
-      | ok statement =>
-          cases htail : inputs.mapM emit with
-          | error error =>
-              simp only [List.mapM_cons, hhead, htail] at hemitted
-              cases hemitted
-          | ok tail =>
-              have hstatement := hempty input statement hhead
-              have htailLabels := inductionHypothesis htail
-              simp only [List.mapM_cons, hhead, htail] at hemitted
-              injection hemitted with hequal
-              subst statements
-              simp [Surface.Statements.declaredLabels,
-                hstatement, htailLabels]
 
 /-- Constructor-field stores introduce no labels. -/
 theorem ctorSetStatements_declaredLabels
@@ -755,38 +623,17 @@ theorem jumpAssignments_declaredLabels
           (← Direct.parameterExpression assignment.1)
           assignment.2) =
         .ok statements) :
-    Surface.Statements.declaredLabels statements = [] := by
-  induction assignments generalizing statements with
-  | nil =>
-      simp only [List.mapM_nil] at hemitted
-      injection hemitted with hequal
-      subst statements
-      rfl
-  | cons assignment assignments inductionHypothesis =>
-      cases hparameter :
-          Direct.parameterExpression assignment.1 with
-      | error error =>
-          simp only [List.mapM_cons, hparameter] at hemitted
-          cases hemitted
-      | ok parameter =>
-          cases hrest :
-              assignments.mapM (fun assignment => do
-                return Surface.Statement.assign
-                  (← Direct.parameterExpression assignment.1)
-                  assignment.2) with
-          | error error =>
-              simp only [List.mapM_cons, hparameter, hrest]
-                at hemitted
-              cases hemitted
-          | ok rest =>
-              have hrestLabels :=
-                inductionHypothesis hrest
-              simp only [List.mapM_cons, hparameter, hrest]
-                at hemitted
-              injection hemitted with hequal
-              subst statements
-              simp [Surface.Statements.declaredLabels,
-                Surface.Statement.declaredLabels, hrestLabels]
+    Surface.Statements.declaredLabels statements = [] :=
+  mapM_declaredLabels assignments (fun assignment statement h => by
+    cases hparameter : Direct.parameterExpression assignment.1 with
+    | error error =>
+        simp only [hparameter, Bind.bind, Except.bind] at h
+        cases h
+    | ok parameter =>
+        simp only [hparameter, Bind.bind, Pure.pure, Except.bind, Except.pure] at h
+        injection h with h
+        subst h
+        rfl) hemitted
 
 mutual
 

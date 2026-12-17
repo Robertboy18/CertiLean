@@ -5,7 +5,6 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.FlipLoop.Body
-import CertiLean.EndToEnd.ToneOf.Execution
 import CertiLean.Simulation.Concrete.Call.Let
 import CertiLean.Simulation.Concrete.SelfTail.Let
 
@@ -24,7 +23,7 @@ its predicate: `(frame := none) (invariant := none)` with `trivial` frame facts 
 a self tail call and the closed runs of a self tail recursive function from `_start`
 (`SelfTailCallee.restart`, `SelfTailCallee.startRuns`, `SelfTail/Closed.lean`) are proved
 once at every root frame as well; their unframed and framed forms are the `SelfTailFunction`
-examples below, followed by the retired framed bodies of `toneOf` and `flipLoop`. The retired
+examples below, followed by the retired framed bodies of `flipLoop`. The retired
 straight-line steps are in `CertiLeanTest.Body.FrameSteps`.
 -/
 
@@ -1138,75 +1137,14 @@ end SelfTailFunction
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 
-/-! ## The retired framed bodies of `toneOf` and `flipLoop`
+/-! ## The retired framed bodies of `flipLoop`
 
-`ToneOf.recursive` and `FlipLoop.bodyRecursive` are at every root frame, with the readiness
-of the returned local at that frame. The retired unframed statements and the retired framed
-`ToneOf.framedRecursive` and `FlipLoop.framedBodyRecursive` are the `example`s below, the framed
+`FlipLoop.bodyRecursive` is at every root frame, with the readiness of the returned local at
+that frame. The retired unframed statements and the retired framed
+`FlipLoop.framedBodyRecursive` are the `example`s below, the framed
 restart `FramedSelfTailRestart` written as `SelfTailRestart` at the root frame
 `⟨reserved, rootMemory, declaration.type⟩`.
 -/
-
-namespace CertiLean.EndToEnd.ToneOf
-
-open Lean
-open Lean.Compiler.LCNF
-open CertiLean.CompCert.V318
-open CertiLean.CompCert.V318.Concrete
-open CertiLean.CompCert.V318.Concrete.Laws
-open CertiLean.CompCert.V318.Concrete.Runtime
-open CertiLean.EmitC
-open CertiLean.EmitC.SemanticBridge
-open CertiLean.EmitC.Simulation
-
-/-- The retired statement of `ToneOf.recursive`, proved by `recursive` at the root frame
-`none`. -/
-example
-    {runtime : Concrete.Runtime.Interface}
-    {primitives : CertiLean.Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    (calls : CallsRefine checked runtime projectionIds [internalToneDeclaration] functions
-      primitives.call)
-    (continuation :
-      ClightSemantics.Continuation (clightModel checked runtime))
-    (entryLocals :
-      ClightSemantics.LocalEnvironment (clightModel checked runtime))
-    (rootAllocation : BlockAllocation)
-    (sourceResult : ExecResult (CertiLean.Runtime.model primitives)) :
-    LocatedRecursive checked runtime primitives projectionIds toneOfContext
-      toneOfLowered continuation continuation entryLocals rootAllocation JoinEnv.empty
-      sourceResult code :=
-  recursive (frame := none) calls continuation entryLocals rootAllocation sourceResult trivial
-
-/--
-The statement of the retired `ToneOf.framedRecursive`, proved by `recursive` at the root
-frame `⟨reserved, rootMemory, internalToneOfDeclaration.type⟩`. The framed recursive body
-simulation of `toneOf`'s body (`FramedLocatedRecursive`): the framed call step of `toneCall`
-followed by the framed `return`, for every set `reserved` of blocks and root memory.
--/
-example
-    {runtime : Concrete.Runtime.Interface}
-    {primitives : CertiLean.Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    (calls : CallsRefine checked runtime projectionIds [internalToneDeclaration] functions
-      primitives.call)
-    (continuation :
-      ClightSemantics.Continuation (clightModel checked runtime))
-    (entryLocals :
-      ClightSemantics.LocalEnvironment (clightModel checked runtime))
-    (rootAllocation : BlockAllocation)
-    (reserved : Block → Prop)
-    (rootMemory : Memory.State)
-    (sourceResult : ExecResult (CertiLean.Runtime.model primitives)) :
-    FramedLocatedRecursive checked runtime primitives projectionIds toneOfContext
-      toneOfLowered continuation continuation entryLocals rootAllocation reserved rootMemory
-      internalToneOfDeclaration.type JoinEnv.empty sourceResult code :=
-  recursive (frame := some ⟨reserved, rootMemory, internalToneOfDeclaration.type⟩) calls
-    continuation entryLocals rootAllocation sourceResult
-    (functionSectionCertificate.codeReturnTypesReady declaration_mem
-      value_eq).letDecl_next.returned
-
-end CertiLean.EndToEnd.ToneOf
 
 namespace CertiLean.EndToEnd.FlipLoop
 
@@ -1241,7 +1179,7 @@ example
         (placement executionContinuation) site.argumentArray (uniqFVarId 4)) :
     LocatedRecursive checked runtime primitives projectionIds directContext
       lowered functionContinuation executionContinuation targetLocals rootAllocation
-      sourceJoins sourceResult code [] root :=
+      sourceJoins sourceResult (LoopParameters.loopCode trueArm) [] root :=
   bodyRecursive (frame := none) literalRefinement trivial restart
 
 /--
@@ -1272,7 +1210,8 @@ example
         (uniqFVarId 4)) :
     FramedLocatedRecursive checked runtime primitives projectionIds directContext
       lowered functionContinuation executionContinuation targetLocals rootAllocation reserved
-      rootMemory declaration.type sourceJoins sourceResult code :=
+      rootMemory declaration.type sourceJoins sourceResult
+      (LoopParameters.loopCode trueArm) :=
   bodyRecursive literalRefinement x_returnReady restart
 
 end CertiLean.EndToEnd.FlipLoop

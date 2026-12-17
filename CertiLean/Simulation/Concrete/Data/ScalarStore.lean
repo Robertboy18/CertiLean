@@ -270,7 +270,7 @@ theorem storeBeyondObjectFields
     unfold Memory.dereference at read ⊢
     simp only [
       Memory.dereferenceLocation, Memory.State.loadPointer_eq,
-      ProjectionHeaderClight.objectPointerType,
+      ObjectHeaderIdentifiers.objectPointerType,
       accessMode
     ] at read ⊢
     rw [fieldOffset] at read ⊢

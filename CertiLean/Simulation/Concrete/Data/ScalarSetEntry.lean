@@ -73,50 +73,38 @@ def scalarSetNext
         laterState) :
     AllocationLexicalEntry program runtime directContext
       functionReturnType loweringState targetLocals targetTemps laterAllocation
-      laterMemory sourceJoins laterState next root where
-  globals := entry.globals
-  globalsCovered := entry.globalsCovered
-  limits := entry.limits
-  limits_eq_lean64 := entry.limits_eq_lean64
-  scope := entry.scope
-  lexicalJoins := entry.lexicalJoins
-  ready :=
-    (CodeReadinessTransition.scalarSetNext
-      (directContext := directContext)).source entry.ready
-  cNamesReady :=
-    (CodeReadinessTransition.scalarSetNext
-      (directContext := directContext)).cNames entry.cNamesReady
-  joinResolutionReady :=
-    (CodeReadinessTransition.scalarSetNext
-      (directContext := directContext)).joinResolution
-      entry.joinResolutionReady
-  jumpTypesReady :=
-    (CodeReadinessTransition.scalarSetNext
-      (directContext := directContext)).jumpTypes
-      entry.jumpTypesReady
-  selfCallsReady :=
-    (CodeReadinessTransition.scalarSetNext
-      (directContext := directContext)).selfCalls
-      entry.selfCallsReady
-  partialApplicationsReady :=
-    (CodeReadinessTransition.scalarSetNext
-      (directContext := directContext)).partialApplications
-      entry.partialApplicationsReady
-  objectRepresentationsReady :=
-    (CodeReadinessTransition.scalarSetNext
-      (directContext := directContext)).objectRepresentations
-      entry.objectRepresentationsReady
-  scalarBoxingReady :=
-    ScalarBoxingReadiness.CodeReady.scalarSet_next entry.scalarBoxingReady
-  history := entry.history
-  spine := entry.spine.scalarSetNext
-  localOrigins := entry.localOrigins
-  joinsAgree := entry.joinsAgree
-  joinReadiness := entry.joinReadiness
-  scalarJoinReadiness := entry.scalarJoinReadiness
-  returnJoinReadiness := entry.returnJoinReadiness
-  joinLocals := entry.joinLocals
-  capturedReads := capturedReads
+      laterMemory sourceJoins laterState next root :=
+  { entry with
+    ready :=
+      (CodeReadinessTransition.scalarSetNext
+        (directContext := directContext)).source entry.ready
+    cNamesReady :=
+      (CodeReadinessTransition.scalarSetNext
+        (directContext := directContext)).cNames entry.cNamesReady
+    joinResolutionReady :=
+      (CodeReadinessTransition.scalarSetNext
+        (directContext := directContext)).joinResolution
+        entry.joinResolutionReady
+    jumpTypesReady :=
+      (CodeReadinessTransition.scalarSetNext
+        (directContext := directContext)).jumpTypes
+        entry.jumpTypesReady
+    selfCallsReady :=
+      (CodeReadinessTransition.scalarSetNext
+        (directContext := directContext)).selfCalls
+        entry.selfCallsReady
+    partialApplicationsReady :=
+      (CodeReadinessTransition.scalarSetNext
+        (directContext := directContext)).partialApplications
+        entry.partialApplicationsReady
+    objectRepresentationsReady :=
+      (CodeReadinessTransition.scalarSetNext
+        (directContext := directContext)).objectRepresentations
+        entry.objectRepresentationsReady
+    scalarBoxingReady :=
+      ScalarBoxingReadiness.CodeReady.scalarSet_next entry.scalarBoxingReady
+    spine := entry.spine.scalarSetNext
+    capturedReads := capturedReads }
 
 /--
 Advance the lexical certificate of `uset x[i] := y; next` to `next` at the same
@@ -153,50 +141,38 @@ def usizeSetNext
         laterState) :
     AllocationLexicalEntry program runtime directContext
       functionReturnType loweringState targetLocals targetTemps laterAllocation
-      laterMemory sourceJoins laterState next root where
-  globals := entry.globals
-  globalsCovered := entry.globalsCovered
-  limits := entry.limits
-  limits_eq_lean64 := entry.limits_eq_lean64
-  scope := entry.scope
-  lexicalJoins := entry.lexicalJoins
-  ready :=
-    (CodeReadinessTransition.usizeSetNext
-      (directContext := directContext)).source entry.ready
-  cNamesReady :=
-    (CodeReadinessTransition.usizeSetNext
-      (directContext := directContext)).cNames entry.cNamesReady
-  joinResolutionReady :=
-    (CodeReadinessTransition.usizeSetNext
-      (directContext := directContext)).joinResolution
-      entry.joinResolutionReady
-  jumpTypesReady :=
-    (CodeReadinessTransition.usizeSetNext
-      (directContext := directContext)).jumpTypes
-      entry.jumpTypesReady
-  selfCallsReady :=
-    (CodeReadinessTransition.usizeSetNext
-      (directContext := directContext)).selfCalls
-      entry.selfCallsReady
-  partialApplicationsReady :=
-    (CodeReadinessTransition.usizeSetNext
-      (directContext := directContext)).partialApplications
-      entry.partialApplicationsReady
-  objectRepresentationsReady :=
-    (CodeReadinessTransition.usizeSetNext
-      (directContext := directContext)).objectRepresentations
-      entry.objectRepresentationsReady
-  scalarBoxingReady :=
-    ScalarBoxingReadiness.CodeReady.usizeSet_next entry.scalarBoxingReady
-  history := entry.history
-  spine := entry.spine.usizeSetNext
-  localOrigins := entry.localOrigins
-  joinsAgree := entry.joinsAgree
-  joinReadiness := entry.joinReadiness
-  scalarJoinReadiness := entry.scalarJoinReadiness
-  returnJoinReadiness := entry.returnJoinReadiness
-  joinLocals := entry.joinLocals
-  capturedReads := capturedReads
+      laterMemory sourceJoins laterState next root :=
+  { entry with
+    ready :=
+      (CodeReadinessTransition.usizeSetNext
+        (directContext := directContext)).source entry.ready
+    cNamesReady :=
+      (CodeReadinessTransition.usizeSetNext
+        (directContext := directContext)).cNames entry.cNamesReady
+    joinResolutionReady :=
+      (CodeReadinessTransition.usizeSetNext
+        (directContext := directContext)).joinResolution
+        entry.joinResolutionReady
+    jumpTypesReady :=
+      (CodeReadinessTransition.usizeSetNext
+        (directContext := directContext)).jumpTypes
+        entry.jumpTypesReady
+    selfCallsReady :=
+      (CodeReadinessTransition.usizeSetNext
+        (directContext := directContext)).selfCalls
+        entry.selfCallsReady
+    partialApplicationsReady :=
+      (CodeReadinessTransition.usizeSetNext
+        (directContext := directContext)).partialApplications
+        entry.partialApplicationsReady
+    objectRepresentationsReady :=
+      (CodeReadinessTransition.usizeSetNext
+        (directContext := directContext)).objectRepresentations
+        entry.objectRepresentationsReady
+    scalarBoxingReady :=
+      ScalarBoxingReadiness.CodeReady.usizeSet_next entry.scalarBoxingReady
+    spine := entry.spine.usizeSetNext
+    capturedReads := capturedReads }
 
 end AllocationLexicalEntry
 

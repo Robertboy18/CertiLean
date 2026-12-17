@@ -166,7 +166,8 @@ theorem JoinedCallee.callRun_of_shapedCheckWith
         (JoinBodyReady.shapedFramed (leaf := fun _ => False)
           (casesSimulated := ObjectCasesSimulated.of_premised (casesPremised := fun _ =>
             ObjectCasesPremised.of_objectTag slice identifier leanObjectType compatibility
-              (functionNames.objectTagLocalAbsent allocated (IsScalarRuntimeLayer.tagIds ids)
+              (functionNames.objectTagLocalAbsent allocated
+                  (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids)
                 identifier)))
           argumentsEnvironment header literalHeader
           (callee.jumpStructural sectionCertificate member notBoxed nonvoid) compatibility

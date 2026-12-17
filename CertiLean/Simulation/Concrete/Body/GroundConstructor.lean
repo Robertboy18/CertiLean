@@ -354,7 +354,7 @@ theorem Certificate.persistentConstructor?_blockRelation
                 refine ⟨.long (taggedWord (value / 2)), .tagged _ shape.2, ?_⟩
                 unfold Memory.dereference
                 simp only [Memory.dereferenceLocation, Memory.State.loadPointer_eq,
-                  ProjectionHeaderClight.objectPointerType, accessMode]
+                  ObjectHeaderIdentifiers.objectPointerType, accessMode]
                 rw [constructorObjectFieldOffset_intOfNat index indexFit]
                 have value_eq : 2 * (value / 2) + 1 = value := by omega
                 simp only [GroundWordReadback] at back
@@ -373,7 +373,7 @@ theorem Certificate.persistentConstructor?_blockRelation
               refine ⟨.pointer (embedding.toBlock address) Offset.zero, .heap address, ?_⟩
               unfold Memory.dereference
               simp only [Memory.dereferenceLocation, Memory.State.loadPointer_eq,
-                ProjectionHeaderClight.objectPointerType, accessMode]
+                ObjectHeaderIdentifiers.objectPointerType, accessMode]
               rw [constructorObjectFieldOffset_intOfNat index indexFit]
               rw [Offset.ofInt_zero] at load
               exact load

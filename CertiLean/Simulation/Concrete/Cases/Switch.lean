@@ -213,7 +213,7 @@ theorem scalarSwitchSimulationSelected
       ToClight.decayArray (ToClight.localExpr read.sourceBinding) =
         ToClight.localExpr read.sourceBinding :=
     RuntimeRefinement.generatedLocal_decay_of_impureType
-      read.generatedLocalBindingCertificate readTypeEmission
+      read.toTargetRead.generatedLocalBindingCertificate readTypeEmission
   have expressionType_eq :
       (ToClight.decayArray
           (ToClight.localExpr read.sourceBinding)).typeOf =

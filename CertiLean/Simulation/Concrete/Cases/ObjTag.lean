@@ -81,29 +81,26 @@ section Clight1ObjectTag
 
 open LeanObjectTagClight
 
-/-- The `lean_obj_tag` identifiers of an inline-header identifier set. -/
-abbrev tagIds (ids : InlineHeaderClight.Identifiers) : Identifiers :=
-  InlineHeaderClight.objectTagIdentifiers ids
-
 /-- The Clight1 body of `lean_obj_tag`: the parameter is read from memory. -/
 def clight1ObjectTagBody (ids : InlineHeaderClight.Identifiers) :
     Clight.Statement :=
   .sequence
     (Clight.Statement.makeSeq [
       .call (some ids.isScalarTemporary)
-        (functionExpression ids.isScalar (tagIds ids) uint8Type)
+        (functionExpression ids.isScalar (InlineHeaderClight.objectTagIdentifiers ids) uint8Type)
         [Clight1Execution.ObjectTag.objectArgument ids]])
     (.ifThenElse (.tempVariable ids.isScalarTemporary uint8Type)
       (.sequence
         (Clight.Statement.makeSeq [
           .call (some ids.unboxTemporary)
-            (functionExpression ids.unbox (tagIds ids) uint64Type)
+            (functionExpression ids.unbox (InlineHeaderClight.objectTagIdentifiers ids) uint64Type)
             [Clight1Execution.ObjectTag.objectArgument ids]])
         (.return (some (.tempVariable ids.unboxTemporary uint64Type))))
       (.sequence
         (Clight.Statement.makeSeq [
           .call (some ids.pointerTagTemporary)
-            (functionExpression ids.pointerTag (tagIds ids) uint8Type)
+            (functionExpression ids.pointerTag
+                (InlineHeaderClight.objectTagIdentifiers ids) uint8Type)
             [Clight1Execution.ObjectTag.objectArgument ids]])
         (.return
           (some (.tempVariable ids.pointerTagTemporary uint8Type)))))
@@ -125,7 +122,7 @@ theorem clight1ObjectTagFunction_body
     Clight1.RestoreLiftedBindings.bindingType?,
     LeanObjectTagClight.objectTagFunction, objectTagBody, isScalarCall,
     unboxCall, pointerTagCall, scalarBranch, heapBranch,
-    objectTagCondition, LeanObjectTagClight.objectArgument,
+    objectTagCondition, ObjectHeaderIdentifiers.objectArgument,
     functionExpression, Clight.Statement.makeSeq,
     Clight.Statement.makeSeqFrom, InlineHeaderClight.objectTagIdentifiers,
     clight1ObjectTagBody, Clight1Execution.ObjectTag.objectArgument,
@@ -156,19 +153,20 @@ theorem clight1_objectTag_heap_steps
       ∀ currentTemps : ClightSemantics.TempEnvironment model,
         ClightSemantics.EvalExprList model locals currentTemps bodyMemory
           [Clight1Execution.ObjectTag.objectArgument ids]
-          [objectPointerType (tagIds ids)] [objectValue])
+          [(InlineHeaderClight.objectTagIdentifiers ids).objectPointerType] [objectValue])
     (classifyIsScalar :
-      model.classifyFunction (unaryFunctionType (tagIds ids) uint8Type) =
-        some ([objectPointerType (tagIds ids)], uint8Type,
+      model.classifyFunction ((InlineHeaderClight.objectTagIdentifiers ids).unaryFunctionType
+          uint8Type) =
+        some ([(InlineHeaderClight.objectTagIdentifiers ids).objectPointerType], uint8Type,
           Clight.defaultCallingConvention))
     (evalIsScalar :
       ∀ currentTemps : ClightSemantics.TempEnvironment model,
         ClightSemantics.EvalExpr model locals currentTemps bodyMemory
-          (functionExpression ids.isScalar (tagIds ids) uint8Type)
+          (functionExpression ids.isScalar (InlineHeaderClight.objectTagIdentifiers ids) uint8Type)
           isScalarFunctionValue)
     (findIsScalar :
       model.findFunction isScalarFunctionValue =
-        some (isScalarFundef (tagIds ids)))
+        some (isScalarFundef (InlineHeaderClight.objectTagIdentifiers ids)))
     (scalarTest :
       model.externalCall AdaptedHeader.isScalar [objectValue] bodyMemory
         model.emptyTrace isScalarValue bodyMemory)
@@ -177,7 +175,8 @@ theorem clight1_objectTag_heap_steps
     (evalPointerTag :
       ∀ currentTemps : ClightSemantics.TempEnvironment model,
         ClightSemantics.EvalExpr model locals currentTemps bodyMemory
-          (functionExpression ids.pointerTag (tagIds ids) uint8Type)
+          (functionExpression ids.pointerTag
+              (InlineHeaderClight.objectTagIdentifiers ids) uint8Type)
           pointerTagFunctionValue)
     (findPointerTag :
       model.findFunction pointerTagFunctionValue =
@@ -218,7 +217,7 @@ theorem clight1_objectTag_heap_steps
   have executeIsScalar :
       ∀ continuation : ClightSemantics.Continuation model,
         ClightSemantics.Steps model functionEntry
-          (.calling (isScalarFundef (tagIds ids)) [objectValue]
+          (.calling (isScalarFundef (InlineHeaderClight.objectTagIdentifiers ids)) [objectValue]
             (.call (some ids.isScalarTemporary)
               (Clight1Header.objectTagFunction ids) locals temps
               continuation)
@@ -258,23 +257,25 @@ theorem clight1_objectTag_scalar_steps
       ∀ currentTemps : ClightSemantics.TempEnvironment model,
         ClightSemantics.EvalExprList model locals currentTemps bodyMemory
           [Clight1Execution.ObjectTag.objectArgument ids]
-          [objectPointerType (tagIds ids)] [objectValue])
+          [(InlineHeaderClight.objectTagIdentifiers ids).objectPointerType] [objectValue])
     (classifyIsScalar :
-      model.classifyFunction (unaryFunctionType (tagIds ids) uint8Type) =
-        some ([objectPointerType (tagIds ids)], uint8Type,
+      model.classifyFunction ((InlineHeaderClight.objectTagIdentifiers ids).unaryFunctionType
+          uint8Type) =
+        some ([(InlineHeaderClight.objectTagIdentifiers ids).objectPointerType], uint8Type,
           Clight.defaultCallingConvention))
     (classifyUnbox :
-      model.classifyFunction (unaryFunctionType (tagIds ids) uint64Type) =
-        some ([objectPointerType (tagIds ids)], uint64Type,
+      model.classifyFunction ((InlineHeaderClight.objectTagIdentifiers ids).unaryFunctionType
+          uint64Type) =
+        some ([(InlineHeaderClight.objectTagIdentifiers ids).objectPointerType], uint64Type,
           Clight.defaultCallingConvention))
     (evalIsScalar :
       ∀ currentTemps : ClightSemantics.TempEnvironment model,
         ClightSemantics.EvalExpr model locals currentTemps bodyMemory
-          (functionExpression ids.isScalar (tagIds ids) uint8Type)
+          (functionExpression ids.isScalar (InlineHeaderClight.objectTagIdentifiers ids) uint8Type)
           isScalarFunctionValue)
     (findIsScalar :
       model.findFunction isScalarFunctionValue =
-        some (isScalarFundef (tagIds ids)))
+        some (isScalarFundef (InlineHeaderClight.objectTagIdentifiers ids)))
     (scalarTest :
       model.externalCall AdaptedHeader.isScalar [objectValue] bodyMemory
         model.emptyTrace isScalarValue bodyMemory)
@@ -283,7 +284,7 @@ theorem clight1_objectTag_scalar_steps
     (evalUnbox :
       ∀ currentTemps : ClightSemantics.TempEnvironment model,
         ClightSemantics.EvalExpr model locals currentTemps bodyMemory
-          (functionExpression ids.unbox (tagIds ids) uint64Type)
+          (functionExpression ids.unbox (InlineHeaderClight.objectTagIdentifiers ids) uint64Type)
           unboxFunctionValue)
     (findUnbox :
       model.findFunction unboxFunctionValue =
@@ -325,7 +326,7 @@ theorem clight1_objectTag_scalar_steps
   have executeIsScalar :
       ∀ continuation : ClightSemantics.Continuation model,
         ClightSemantics.Steps model functionEntry
-          (.calling (isScalarFundef (tagIds ids)) [objectValue]
+          (.calling (isScalarFundef (InlineHeaderClight.objectTagIdentifiers ids)) [objectValue]
             (.call (some ids.isScalarTemporary)
               (Clight1Header.objectTagFunction ids) locals temps
               continuation)
@@ -353,7 +354,7 @@ structure Clight1ObjectTagSlice
     Prop where
   namesNodup : (program.input.definitions.map Prod.fst).Nodup
   isScalarMember :
-    (ids.isScalar, .function (isScalarFundef (tagIds ids))) ∈
+    (ids.isScalar, .function (isScalarFundef (InlineHeaderClight.objectTagIdentifiers ids))) ∈
       program.input.definitions
   unboxMember :
     (ids.unbox, .function (.internal (Clight1Header.unboxFunction ids))) ∈
@@ -368,7 +369,7 @@ structure Clight1ObjectTagSlice
       program.input.definitions
   objectLayout :
     program.composites ids.projection.objectComposite =
-      some (ConcreteTypeLayout.ObjectTag.objectLayout (tagIds ids))
+      some (InlineHeaderClight.objectTagIdentifiers ids).objectLayout
   parameter_ne_isScalarTemporary :
     ids.projection.objectParameter ≠ ids.isScalarTemporary
   parameter_ne_pointerTagTemporary :
@@ -430,7 +431,8 @@ theorem exists_clight1PointerTagExecution
   obtain ⟨locals, temps, bodyMemory, entry⟩ :=
     Laws.GeneratedMain.Clight1Execution.Entry.unary_nonempty program runtime
       (Clight1Header.pointerTagFunction ids) ids.projection.objectParameter
-      (objectPointerType (tagIds ids)) (.pointer block Offset.zero) memory
+      ((InlineHeaderClight.objectTagIdentifiers ids).objectPointerType) (.pointer block Offset.zero)
+          memory
       rfl rfl (.pointer _ _)
   have entryPreservation : memory.PreservesExistingBlocks bodyMemory :=
     Memory.functionEntry_preservesExistingBlocks program runtime entry
@@ -452,7 +454,8 @@ theorem exists_clight1PointerTagExecution
   obtain ⟨finalMemory, ⟨execution⟩, preservation⟩ :=
     Laws.GeneratedMain.Clight1Execution.ObjectTag.pointerTagWithCleanup
       program runtime locals temps entry parameter rfl rfl
-      (tagFieldOffset_of_layout (ids := tagIds ids) slice.objectLayout
+      (tagFieldOffset_of_layout (ids :=
+          InlineHeaderClight.objectTagIdentifiers ids) slice.objectLayout
         slice.tagField_ne_referenceCountField
         slice.tagField_ne_scalarSizeField slice.tagField_ne_otherField
         runtime)
@@ -498,7 +501,8 @@ theorem exists_clight1ObjectTagHeapCallee
   obtain ⟨locals, temps, bodyMemory, entry⟩ :=
     Laws.GeneratedMain.Clight1Execution.Entry.unary_nonempty program
       (extend base) (Clight1Header.objectTagFunction ids)
-      ids.projection.objectParameter (objectPointerType (tagIds ids))
+      ids.projection.objectParameter ((InlineHeaderClight.objectTagIdentifiers
+          ids).objectPointerType)
       (.pointer block Offset.zero) memory rfl rfl (.pointer _ _)
   have entryPreservation : memory.PreservesExistingBlocks bodyMemory :=
     Memory.functionEntry_preservesExistingBlocks program (extend base) entry
@@ -524,11 +528,12 @@ theorem exists_clight1ObjectTagHeapCallee
       InlineHeaderClight.objectTagIdentifiers] using distinct
   let isScalarResolution :=
     globalEnvironment.resolveFunction locals ids.isScalar
-      (isScalarFundef (tagIds ids)) (localAbsent _ slice.isScalar_ne_parameter)
+      (isScalarFundef
+          (InlineHeaderClight.objectTagIdentifiers ids)) (localAbsent _ slice.isScalar_ne_parameter)
       slice.isScalarMember
   let pointerTagResolution :=
     globalEnvironment.resolveInternal locals ids.pointerTag
-      (unaryFunctionType (tagIds ids) uint8Type)
+      ((InlineHeaderClight.objectTagIdentifiers ids).unaryFunctionType uint8Type)
       (Clight1Header.pointerTagFunction ids)
       (localAbsent _ slice.pointerTag_ne_parameter) rfl
       slice.pointerTagMember
@@ -574,7 +579,7 @@ theorem taggedWord_readback
     (ids : InlineHeaderClight.Identifiers)
     (word : UInt64) :
     ClightSemantics.AssignmentReadback (clightModel program runtime)
-      (objectPointerType (tagIds ids)) (.long word) := by
+      ((InlineHeaderClight.objectTagIdentifiers ids).objectPointerType) (.long word) := by
   apply (Laws.byValueAssignment program runtime).byValueReadback
     (.pointer _ _)
   intro memory
@@ -606,14 +611,16 @@ theorem exists_clight1UnboxExecution
   obtain ⟨locals, temps, bodyMemory, entry⟩ :=
     Laws.GeneratedMain.Clight1Execution.Entry.unary_nonempty program
       (extend base) (Clight1Header.unboxFunction ids)
-      ids.projection.objectParameter (objectPointerType (tagIds ids))
+      ids.projection.objectParameter ((InlineHeaderClight.objectTagIdentifiers
+          ids).objectPointerType)
       (taggedScalarObjectValue (clightModel program (extend base)) payload)
       memory rfl rfl (.pointer _ _)
   let parameter :=
     Laws.GeneratedMain.Clight1Execution.Parameters.singleton entry rfl
       (taggedWord_readback program (extend base) ids _)
   have operators :=
-    taggedOperators program base (tagIds ids) bodyMemory payload_lt_uint32
+    taggedOperators program base
+        (InlineHeaderClight.objectTagIdentifiers ids) bodyMemory payload_lt_uint32
   obtain ⟨finalMemory, ⟨execution⟩, preservation⟩ :=
     Laws.GeneratedMain.Clight1Execution.ObjectTag.unboxWithCleanup
       program (extend base) locals temps entry parameter
@@ -658,7 +665,8 @@ theorem exists_clight1ObjectTagTaggedCallee
   obtain ⟨locals, temps, bodyMemory, entry⟩ :=
     Laws.GeneratedMain.Clight1Execution.Entry.unary_nonempty program
       (extend base) (Clight1Header.objectTagFunction ids)
-      ids.projection.objectParameter (objectPointerType (tagIds ids))
+      ids.projection.objectParameter ((InlineHeaderClight.objectTagIdentifiers
+          ids).objectPointerType)
       (taggedScalarObjectValue (clightModel program (extend base)) payload)
       memory rfl rfl (.pointer _ _)
   let parameter :=
@@ -667,9 +675,11 @@ theorem exists_clight1ObjectTagTaggedCallee
   obtain ⟨callMemory, ⟨⟨_, unbox⟩⟩, callPreservation⟩ :=
     exists_clight1UnboxExecution program base ids bodyMemory payload_lt_uint32
   have bodyOperators :=
-    taggedOperators program base (tagIds ids) bodyMemory payload_lt_uint32
+    taggedOperators program base
+        (InlineHeaderClight.objectTagIdentifiers ids) bodyMemory payload_lt_uint32
   have callOperators :=
-    taggedOperators program base (tagIds ids) callMemory payload_lt_uint32
+    taggedOperators program base
+        (InlineHeaderClight.objectTagIdentifiers ids) callMemory payload_lt_uint32
   let globalEnvironment :=
     (Laws.globalEnvironment program (extend base) bodyMemory)
       |>.toProgramGlobalEnvironment slice.namesNodup
@@ -684,11 +694,12 @@ theorem exists_clight1ObjectTagTaggedCallee
       InlineHeaderClight.objectTagIdentifiers] using distinct
   let isScalarResolution :=
     globalEnvironment.resolveFunction locals ids.isScalar
-      (isScalarFundef (tagIds ids)) (localAbsent _ slice.isScalar_ne_parameter)
+      (isScalarFundef
+          (InlineHeaderClight.objectTagIdentifiers ids)) (localAbsent _ slice.isScalar_ne_parameter)
       slice.isScalarMember
   let unboxResolution :=
     globalEnvironment.resolveInternal locals ids.unbox
-      (unaryFunctionType (tagIds ids) uint64Type)
+      ((InlineHeaderClight.objectTagIdentifiers ids).unaryFunctionType uint64Type)
       (Clight1Header.unboxFunction ids)
       (localAbsent _ slice.unbox_ne_parameter) rfl slice.unboxMember
   apply
@@ -845,7 +856,7 @@ theorem exists_equal_uint32_literal
       Scalar.binary,
       Scalar.compare,
       Scalar.binaryArithmetic,
-      Scalar.evaluateWord32,
+      Scalar.evaluateWord,
       Scalar.cast,
       Scalar.valueOfBool,
       Scalar.compareWord,
@@ -863,7 +874,7 @@ theorem exists_equal_uint32_literal
       Scalar.binary,
       Scalar.compare,
       Scalar.binaryArithmetic,
-      Scalar.evaluateWord64,
+      Scalar.evaluateWord,
       Scalar.cast,
       Scalar.valueOfBool,
       Scalar.compareWord,
@@ -992,7 +1003,7 @@ theorem exists_framedObjectTagSetup_of_callee
         some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {directContext : Direct.Context}
     {function : Clight.Function}
@@ -1116,11 +1127,11 @@ theorem exists_framedObjectTagSetup_of_callee
           read.argumentEmission discriminantLookup objectType))
   have pointerType :=
     LeanObjectTagClight.lowerLeanObjectPointer LP64ClightContext.context
-      (IsScalarRuntimeLayer.tagIds ids) leanObjectType
+      (InlineHeaderClight.objectTagIdentifiers ids) leanObjectType
   have bindingType_eq :
       read.sourceBinding.type =
-        LeanObjectTagClight.objectPointerType
-          (IsScalarRuntimeLayer.tagIds ids) := by
+        (InlineHeaderClight.objectTagIdentifiers ids).objectPointerType
+          := by
     have translation := read.sourceTypeTranslation
     rw [surfaceType_eq] at translation
     exact Except.ok.inj (translation.symm.trans pointerType)
@@ -1128,8 +1139,8 @@ theorem exists_framedObjectTagSetup_of_callee
       ToClight.ofType LP64ClightContext.context
           (Surface.Expr.local read.sourceName
             read.sourceSurfaceType).typeOf.decayArgument =
-        .ok (LeanObjectTagClight.objectPointerType
-          (IsScalarRuntimeLayer.tagIds ids)) := by
+        .ok ((InlineHeaderClight.objectTagIdentifiers ids).objectPointerType)
+          := by
     rw [surfaceType_eq]
     simpa [Surface.CType.leanObjectPointer, Surface.Expr.typeOf,
       Surface.CType.decayArgument] using pointerType
@@ -1138,7 +1149,7 @@ theorem exists_framedObjectTagSetup_of_callee
         ToClight.localExpr read.sourceBinding := by
     simp [ToClight.localExpr, read.sourceKind, bindingType_eq,
       ToClight.decayArray, Clight.Expr.typeOf,
-      LeanObjectTagClight.objectPointerType]
+      ObjectHeaderIdentifiers.objectPointerType]
   let temporary :
       ToClight.FreshTemporaryCertificate LP64ClightContext.context
         loweringState LeanObjectTagClight.uint32Type :=
@@ -1149,12 +1160,12 @@ theorem exists_framedObjectTagSetup_of_callee
       loweringState temporary.finalState
       (.local read.sourceName read.sourceSurfaceType)
       (LeanObjectTagClight.functionExpression ids.objectTag
-        (IsScalarRuntimeLayer.tagIds ids) LeanObjectTagClight.uint32Type)
+        (InlineHeaderClight.objectTagIdentifiers ids) LeanObjectTagClight.uint32Type)
       [ToClight.decayArray (ToClight.localExpr read.sourceBinding)]
       LeanObjectTagClight.uint32Type temporary.identifier
       (LeanObjectTagClight.lowerObjectTagFunction LP64ClightContext.context loweringState
         (.local read.sourceName read.sourceSurfaceType)
-        (IsScalarRuntimeLayer.tagIds ids) identifier objectArgumentType)
+        (InlineHeaderClight.objectTagIdentifiers ids) identifier objectArgumentType)
       (ToClight.lower_single_local_expression_list LP64ClightContext.context
         loweringState read.sourceBinding read.sourceName
         read.sourceSurfaceType read.sourceBindingLookup)
@@ -1167,8 +1178,8 @@ theorem exists_framedObjectTagSetup_of_callee
       targetMemory).toProgramGlobalEnvironment slice.namesNodup
   let resolution :=
     globalEnvironment.resolveInternal targetLocals ids.objectTag
-      (LeanObjectTagClight.unaryFunctionType
-        (IsScalarRuntimeLayer.tagIds ids) LeanObjectTagClight.uint32Type)
+      ((InlineHeaderClight.objectTagIdentifiers ids).unaryFunctionType
+        LeanObjectTagClight.uint32Type)
       (Clight1Header.objectTagFunction ids) objectTagAbsent rfl
       slice.objectTagMember
   have casted := read.targetObjectCasted surfaceType_eq
@@ -1177,8 +1188,7 @@ theorem exists_framedObjectTagSetup_of_callee
         (clightModel program (IsScalarRuntimeLayer.extend base))
         targetLocals targetTemps targetMemory
         [ToClight.decayArray (ToClight.localExpr read.sourceBinding)]
-        [LeanObjectTagClight.objectPointerType
-          (IsScalarRuntimeLayer.tagIds ids)]
+        [(InlineHeaderClight.objectTagIdentifiers ids).objectPointerType]
         [read.targetValue] := by
     refine .cons read.evaluation ?_ .nil
     rw [decay]
@@ -1189,19 +1199,17 @@ theorem exists_framedObjectTagSetup_of_callee
   have classify :
       (clightModel program (IsScalarRuntimeLayer.extend base)).classifyFunction
           (LeanObjectTagClight.functionExpression ids.objectTag
-            (IsScalarRuntimeLayer.tagIds ids)
+            (InlineHeaderClight.objectTagIdentifiers ids)
             LeanObjectTagClight.uint32Type).typeOf =
         some
-          ([LeanObjectTagClight.objectPointerType
-              (IsScalarRuntimeLayer.tagIds ids)],
+          ([(InlineHeaderClight.objectTagIdentifiers ids).objectPointerType],
             LeanObjectTagClight.uint32Type,
             Clight.defaultCallingConvention) :=
     rfl
   have functionType :
       ClightSemantics.functionType (Clight1Header.objectTagFunction ids) =
         Clight.CType.function
-          [LeanObjectTagClight.objectPointerType
-            (IsScalarRuntimeLayer.tagIds ids)]
+          [(InlineHeaderClight.objectTagIdentifiers ids).objectPointerType]
           LeanObjectTagClight.uint32Type Clight.defaultCallingConvention :=
     rfl
   have evalFunction := resolution.evaluation targetTemps
@@ -1216,7 +1224,7 @@ theorem exists_framedObjectTagSetup_of_callee
             (Clight.Statement.makeSeq
               [.call (some temporary.identifier)
                 (LeanObjectTagClight.functionExpression ids.objectTag
-                  (IsScalarRuntimeLayer.tagIds ids)
+                  (InlineHeaderClight.objectTagIdentifiers ids)
                   LeanObjectTagClight.uint32Type)
                 [ToClight.decayArray
                   (ToClight.localExpr read.sourceBinding)]])
@@ -1242,7 +1250,7 @@ theorem exists_framedObjectTagSetup_of_callee
       { setup :=
           [.call (some temporary.identifier)
             (LeanObjectTagClight.functionExpression ids.objectTag
-              (IsScalarRuntimeLayer.tagIds ids) LeanObjectTagClight.uint32Type)
+              (InlineHeaderClight.objectTagIdentifiers ids) LeanObjectTagClight.uint32Type)
             [ToClight.decayArray (ToClight.localExpr read.sourceBinding)]]
         value := .tempVariable temporary.identifier LeanObjectTagClight.uint32Type },
       temporary.finalState,
@@ -1282,7 +1290,7 @@ theorem exists_framedObjectTagSetup
         some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {directContext : Direct.Context}
     {function : Clight.Function}
@@ -1474,7 +1482,7 @@ theorem exists_framedObjectTagCondition_of_callee
         some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {directContext : Direct.Context}
     {function : Clight.Function}
@@ -1630,7 +1638,7 @@ theorem exists_framedObjectTagCondition
         some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {directContext : Direct.Context}
     {function : Clight.Function}
@@ -1786,7 +1794,7 @@ theorem exists_objectTagCondition
         some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {directContext : Direct.Context}
     {function : Clight.Function}
@@ -1943,7 +1951,7 @@ theorem objectTagIfSimulation_of_callee
         some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     (compatibility :
       NatLiteralTargetCompatibility directContext LP64ClightContext.context)
     (located :
@@ -2176,7 +2184,7 @@ theorem objectTagIfSimulation
         some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     (compatibility :
       NatLiteralTargetCompatibility directContext LP64ClightContext.context)
     (located :

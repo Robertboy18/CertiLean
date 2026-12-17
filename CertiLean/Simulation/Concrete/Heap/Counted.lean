@@ -44,13 +44,15 @@ the increment and decrement steps in that form.
   `exists_nonfinalDecStep` of `Data/Decrement.lean`, and the source step is non-final by
   `CountsAbove.decrementNonfinal_of_referenceDecrement` (through
   `SynchronousRelease.decrementNonfinal_of_not_final`).
-* `LocatedEntryRelation.persistentIncRecursive` and `persistentDecRecursive`: a persistent
-  `inc x n c true` and, when the source decrement is the concrete reference decrement, a
-  persistent `dec x n c true k`, for every count, extend a simulation of `next`
-  (`LocatedRecursiveWith`, at every root frame, invariant, result relation and Clight tail) to
-  one of the instruction, since the emitter prints nothing for them and their source step keeps
-  the state; `countedPersistentIncRecursive` and `countedPersistentDecRecursive`
-  (`Heap/Run.lean`) do the same for counted simulations at the same headroom and fact.
+* `LocatedEntryRelation.persistentIncRecursiveWith` and `persistentDecRecursiveWith`: a
+  persistent `inc x n c true` and, when the source decrement is the concrete reference decrement,
+  a persistent `dec x n c true k`, for every count, extend a simulation of `next`
+  (`LocatedRecursiveWith`, at every root frame, invariant, result relation, Clight tail, lexical
+  root and list of entry premises) to one of the instruction, since the emitter prints nothing for
+  them and their source step keeps the state; `persistentIncRecursive` and
+  `persistentDecRecursive` are their cases at no root and no entry premise, and
+  `countedPersistentIncRecursive` and `countedPersistentDecRecursive` (`Heap/Run.lean`) their
+  cases at the counted entry premises.
 
 Amounts above `LEAN_RC_INC_MAX` take the saturating path of `lean_inc_ref_n`, which the
 reference-count layer does not model.
@@ -520,7 +522,7 @@ theorem countedDecRecursive
         LP64ClightContext.context runtimeHeader ids)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -630,7 +632,7 @@ theorem countedCheckedDecRecursive
         LP64ClightContext.context runtimeHeader ids)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -688,16 +690,9 @@ theorem countedCheckedDecRecursive
       nextExecution
   exact extend child
 
-/--
-A persistent increment `inc x n c true` extends a recursive simulation of its continuation `next`
-to one of `inc x n c true; next`, at every root frame, invariant, result relation and Clight tail,
-for every count and check flag, under every runtime: the emitter prints no statement for it and
-the source step keeps the state, so the located entry (`afterPersistent`), the frame and
-the source typing carry over (`RecursiveBasicBlockSimulation.persistentIncrement`). The framed
-simulations `FramedLocatedRecursive` and `FramedLocatedRecursiveOn` are instances; the counted
-form is `countedPersistentIncRecursive` (`Heap/Run.lean`).
--/
-theorem persistentIncRecursive
+section Persistent
+
+variable
     {frame : Option RootFrame}
     {invariant : Option (Runtime.State → Prop)}
     {program : CheckedProgram}
@@ -717,6 +712,51 @@ theorem persistentIncRecursive
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
     {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
+    {entryPremises : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
+
+/--
+A persistent increment `inc x n c true` extends a recursive simulation of its continuation `next`
+to one of `inc x n c true; next`, at every root frame, invariant, result relation, Clight tail,
+lexical root and list of entry premises, for every count and check flag, under every runtime: the
+emitter prints no statement for it and the source step keeps the world, the source state and the
+memory, so the located entry (`afterPersistent`), every entry premise, the frame and the source
+typing carry over (`RecursiveBasicBlockSimulation.persistentIncrement`).
+-/
+theorem persistentIncRecursiveWith
+    {objectId : FVarId}
+    {count : Nat}
+    {check : Bool}
+    {next : Code .impure}
+    (nextRecursive :
+      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+        lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+        sourceResult resultRelation next clightTail root entryPremises) :
+    LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+      lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation (.inc objectId count check true next) clightTail root
+      entryPremises :=
+  LocatedRecursiveWith.introWith fun premises located held typed holds extension preserved
+      execution => by
+    obtain ⟨value, laterState, valueRead, step, nextExecution⟩ :=
+      (Exec.increment_iff _ _ _ _ _ _ _ _ _).mp execution
+    obtain rfl := CertiLean.Runtime.model_persistent_increment_state_eq primitives step
+    obtain ⟨child⟩ := nextRecursive.elimWith premises
+      (located.afterPersistent (.inl ⟨objectId, count, check, rfl⟩)) held typed holds extension
+      preserved nextExecution
+    exact ⟨child.persistentIncrement valueRead step⟩
+
+/--
+A persistent increment `inc x n c true` extends a recursive simulation of its continuation `next`
+to one of `inc x n c true; next`, at every root frame, invariant, result relation and Clight tail,
+for every count and check flag, under every runtime: the emitter prints no statement for it and
+the source step keeps the state, so the located entry (`afterPersistent`), the frame and
+the source typing carry over (`RecursiveBasicBlockSimulation.persistentIncrement`). The framed
+simulations `FramedLocatedRecursive` and `FramedLocatedRecursiveOn` are instances; the counted
+form is `countedPersistentIncRecursive` (`Heap/Run.lean`). It is
+`persistentIncRecursiveWith` at no root and no entry premise.
+-/
+theorem persistentIncRecursive
     {objectId : FVarId}
     {count : Nat}
     {check : Bool}
@@ -728,14 +768,41 @@ theorem persistentIncRecursive
     LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
       lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
       sourceResult resultRelation (.inc objectId count check true next) clightTail :=
-  LocatedRecursiveWith.intro fun premises located typed holds extension preserved execution => by
+  persistentIncRecursiveWith nextRecursive
+
+/--
+A persistent decrement `dec x n c true k` extends a recursive simulation of its continuation
+`next` to one of `dec x n c true k; next`, at every root frame, invariant, result relation, Clight
+tail, lexical root and list of entry premises, for every count, check flag and object count `k`,
+under every runtime, when the source decrement is the concrete reference decrement
+(`decrementRefinement`), whose persistent step keeps the state: the emitter prints no statement
+for it, so the located entry (`afterPersistent`), every entry premise, the frame and the source
+typing carry over (`RecursiveBasicBlockSimulation.persistentDecrement`).
+-/
+theorem persistentDecRecursiveWith
+    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
+    {objectId : FVarId}
+    {count : Nat}
+    {check : Bool}
+    {objects : Option Nat}
+    {next : Code .impure}
+    (nextRecursive :
+      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+        lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+        sourceResult resultRelation next clightTail root entryPremises) :
+    LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+      lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation (.dec objectId count check true objects next) clightTail root
+      entryPremises :=
+  LocatedRecursiveWith.introWith fun premises located held typed holds extension preserved
+      execution => by
     obtain ⟨value, laterState, valueRead, step, nextExecution⟩ :=
-      (Exec.increment_iff _ _ _ _ _ _ _ _ _).mp execution
-    obtain rfl := CertiLean.Runtime.model_persistent_increment_state_eq primitives step
-    obtain ⟨child⟩ := nextRecursive.elim premises
-      (located.afterPersistent (.inl ⟨objectId, count, check, rfl⟩)) typed holds extension
-      preserved nextExecution
-    exact ⟨child.persistentIncrement valueRead step⟩
+      (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mp execution
+    obtain rfl := decrementRefinement.persistent_state_eq step
+    obtain ⟨child⟩ := nextRecursive.elimWith premises
+      (located.afterPersistent (.inr ⟨objectId, count, check, objects, rfl⟩)) held typed holds
+      extension preserved nextExecution
+    exact ⟨child.persistentDecrement valueRead step⟩
 
 /--
 A persistent decrement `dec x n c true k` extends a recursive simulation of its continuation
@@ -746,28 +813,10 @@ step keeps the state: the emitter prints no statement for it, so the located ent
 (`afterPersistent`), the frame and the source typing carry over
 (`RecursiveBasicBlockSimulation.persistentDecrement`). The framed simulations
 `FramedLocatedRecursive` and `FramedLocatedRecursiveOn` are instances; the counted form is
-`countedPersistentDecRecursive` (`Heap/Run.lean`).
+`countedPersistentDecRecursive` (`Heap/Run.lean`). It is
+`persistentDecRecursiveWith` at no root and no entry premise.
 -/
 theorem persistentDecRecursive
-    {frame : Option RootFrame}
-    {invariant : Option (Runtime.State → Prop)}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {clightTail : List Clight.Statement}
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
     {objectId : FVarId}
     {count : Nat}
@@ -781,14 +830,9 @@ theorem persistentDecRecursive
     LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
       lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
       sourceResult resultRelation (.dec objectId count check true objects next) clightTail :=
-  LocatedRecursiveWith.intro fun premises located typed holds extension preserved execution => by
-    obtain ⟨value, laterState, valueRead, step, nextExecution⟩ :=
-      (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mp execution
-    obtain rfl := decrementRefinement.persistent_state_eq step
-    obtain ⟨child⟩ := nextRecursive.elim premises
-      (located.afterPersistent (.inr ⟨objectId, count, check, objects, rfl⟩)) typed holds
-      extension preserved nextExecution
-    exact ⟨child.persistentDecrement valueRead step⟩
+  persistentDecRecursiveWith decrementRefinement nextRecursive
+
+end Persistent
 
 end LocatedEntryRelation
 

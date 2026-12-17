@@ -172,7 +172,7 @@ theorem exists_binary_equal_uint8_emittedNatLiteral
     emittedNatLiteralClightExpr_lp64 _ pivot rfl fit]
   by_cases intFit : pivot < 2 ^ 31
   · simp [intFit, Clight.Expr.typeOf, clightModel, Scalar.binary,
-      Scalar.compare, Scalar.binaryArithmetic, Scalar.evaluateWord32,
+      Scalar.compare, Scalar.binaryArithmetic, Scalar.evaluateWord,
       Scalar.cast, Scalar.valueOfBool, Scalar.compareWord,
       ToClight.intType, typeConversion,
       removeAttributes, changeAttributes, classifyCompare,
@@ -183,7 +183,7 @@ theorem exists_binary_equal_uint8_emittedNatLiteral
       Scalar.valueOfBool, typeConversion, removeAttributes,
       changeAttributes, classifyCompare, classifyBinaryArithmetic,
       binaryArithmeticType, classifyCast, Scalar.comparisonOfOperation,
-      Scalar.evaluateWord64, Scalar.compareWord]
+      Scalar.evaluateWord, Scalar.compareWord]
 
 /--
 **The optimized-`if` condition on a byte.** In the concrete Clight model, let
@@ -506,7 +506,7 @@ theorem uint8Tag
     ⟨ToClight.decayArray (ToClight.localExpr read.sourceBinding), ?_, ?_,
       ?_⟩
   · rw [tagExpression_eq]
-    exact read.lowerExpression
+    exact read.toTargetRead.lowerExpression
   · simp [ToClight.decayArray, ToClight.localExpr, read.sourceKind,
       bindingType, Clight.Expr.typeOf]
   · rw [← targetValue_eq]

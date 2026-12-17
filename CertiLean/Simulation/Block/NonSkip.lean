@@ -861,4 +861,75 @@ theorem recursiveBasicBlockSimulation_sourceSeq_append_ne_skip
         (recursive.simulation.clightStatements ++ clightTail) ≠ .skip :=
   basicBlockDerivation_sourceSeq_append_ne_skip recursive.derivation
 
+/-- The recursive simulation of a basic block whose first source step `sourceStep` emits the one
+Surface-C statement `surfaceStatement`, lowered to the Clight statement `clightStatement` that runs
+into the entry of the recursive simulation `child` of the successor code: the single-statement
+resources (`BasicBlockSuccessor.Resources.singleStatement`) and their successor derivation. -/
+def _root_.CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement
+    {rt : RuntimeModel}
+    {model : ClightSemantics.Model}
+    {resultRelation :
+      ExecResult rt → ClightSemantics.State model → Prop}
+    {directContext : Direct.Context}
+    {clightContext : ToClight.Context}
+    {initialLoweringState middleLoweringState : ToClight.State}
+    {functionEntry : ClightSemantics.FunctionEntry model}
+    {function : Clight.Function}
+    {continuation : ClightSemantics.Continuation model}
+    {initialLocals childLocals :
+      ClightSemantics.LocalEnvironment model}
+    {initialTemps childTemps :
+      ClightSemantics.TempEnvironment model}
+    {initialMemory childMemory : model.Memory}
+    {sourceJoins : JoinEnv}
+    {parentState childState : rt.State}
+    {code next : Code .impure}
+    {sourceResult : ExecResult rt}
+    {clightTail : List Clight.Statement}
+    {shape : RecursiveSimulation.BasicBlockSuccessor directContext code next}
+    {sourceExecution :
+      Exec rt sourceJoins parentState code sourceResult}
+    {surfaceStatement : Surface.Statement}
+    {clightStatement : Clight.Statement}
+    {statementTraces : List model.Trace}
+    (child :
+      RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation directContext clightContext
+        middleLoweringState functionEntry function continuation childLocals childTemps childMemory
+        sourceJoins childState next sourceResult clightTail)
+    (sourceStep :
+      RecursiveSimulation.BasicBlockSuccessor.SourceStep rt shape child.simulation.sourceExecution
+        sourceExecution)
+    (emission :
+      Direct.emitBasicBlock directContext code =
+        .ok (surfaceStatement :: child.simulation.surfaceStatements))
+    (lowering :
+      (ToClight.lowerStatement clightContext surfaceStatement).run
+          initialLoweringState =
+        .ok (clightStatement, middleLoweringState))
+    (statementExecution :
+      ClightSemantics.Steps model functionEntry
+        (.executing function clightStatement
+          (.sequence
+            (Clight.Statement.sourceSeq
+              (child.simulation.clightStatements ++ clightTail))
+            continuation)
+          initialLocals initialTemps initialMemory)
+        statementTraces
+        (.executing function .skip
+          (.sequence
+            (Clight.Statement.sourceSeq
+              (child.simulation.clightStatements ++ clightTail))
+            continuation)
+          childLocals childTemps childMemory))
+    (statementNonempty : clightStatement ≠ .skip) :
+    RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation directContext clightContext
+      initialLoweringState functionEntry function continuation initialLocals initialTemps
+      initialMemory sourceJoins parentState code sourceResult clightTail :=
+  let resources :=
+    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement child.simulation sourceStep
+      emission lowering statementExecution statementNonempty
+      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
+  { simulation := resources.toSimulation
+    derivation := .successor child.derivation shape resources }
+
 end CertiLean.EmitC.Simulation

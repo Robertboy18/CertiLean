@@ -19,6 +19,8 @@ any runtime that includes the constructor layer (`ConstructorRuntimeLayer.Includ
 * `EmbeddedConstructorBlockRelation.objectSet`, `AllocationStateRelation.objectSet` and
   `GeneratedFunctionStateRelation.objectSet`: the relations hold after a source `ObjectSet` and
   the assignment of the field;
+* `EmbeddedConstructorScalarHeapRelation.objectSet`: the scalar heap relation holds after a
+  source `ObjectSet` and the assignment of the field;
 * `GeneratedFunctionStateRelation.exists_objectSetCall`: the call against every source
   `ObjectSet`, from a memory with `CountsReady`;
 * `BasicBlockEmissionReady.objectSet`: the emitted block is the call of the prototyped designator
@@ -73,7 +75,7 @@ theorem objectSet
     (represented : EmbeddedValueRelation embedding value targetValue)
     (isObject : value.IsObject)
     (assignment :
-      Memory.assign composites (ProjectionHeaderClight.objectPointerType ids) memory block
+      Memory.assign composites ids.objectPointerType memory block
         (Layout.constructorObjectFieldOffset index) .full targetValue assigned) :
     EmbeddedConstructorBlockRelation ids embedding header (objectFields.set index value)
       usizeFields scalarBytes assigned block := by
@@ -114,7 +116,7 @@ theorem objectSet
           refine ⟨otherValue, otherRepresented, ?_⟩
           unfold Memory.dereference at read ⊢
           simp only [Memory.dereferenceLocation, Memory.State.loadPointer_eq,
-            ProjectionHeaderClight.objectPointerType, accessMode] at read ⊢
+            ObjectHeaderIdentifiers.objectPointerType, accessMode] at read ⊢
           rw [constructorObjectFieldOffset_intOfNat otherIndex otherFit] at read ⊢
           rw [Memory.State.load_store_other_same_block stored] at *
           · exact read
@@ -156,7 +158,7 @@ theorem AllocationStateRelation.objectSet
     (sourceSet : CertiLean.Runtime.ObjectSet (.heap address) index value source source')
     (represented : EmbeddedValueRelation allocation.embedding value targetValue)
     (assignment :
-      Memory.assign composites (ProjectionHeaderClight.objectPointerType ids) memory
+      Memory.assign composites ids.objectPointerType memory
         (allocation.embedding address) (Layout.constructorObjectFieldOffset index) .full
         targetValue assigned) :
     AllocationStateRelation ids reserved allocation source' assigned := by
@@ -175,6 +177,60 @@ theorem AllocationStateRelation.objectSet
     exact
       (relation.constructors _ _ _ _ _ lookup payload).objectSet fieldsBound indexFits
         represented isObject assignment
+
+/-- A source `ObjectSet` of field `index` on the object at `address`, together with the
+assignment of the target value of the stored object to that field of the object's block, keeps the
+scalar heap relation (`EmbeddedConstructorScalarHeapRelation`) of the world state relation's
+world: the stored block keeps its `size_t` and scalar areas
+(`EmbeddedConstructorScalarHeapRelation.objectFieldAssignment`), and the new object field leaves
+the number of object fields unchanged. -/
+theorem EmbeddedConstructorScalarHeapRelation.objectSet
+    {ids : ProjectionHeaderClight.Identifiers}
+    {reserved : Block → Prop}
+    {allocation : BlockAllocation}
+    {source source' : CertiLean.Runtime.State}
+    {memory assigned : Memory.State}
+    {address : SourceAddress}
+    {index : Nat}
+    {value : SourceValue}
+    {targetValue : Value}
+    {composites : CompositeEnvironment}
+    (relation : AllocationStateRelation ids reserved allocation source memory)
+    (scalarHeap :
+      EmbeddedConstructorScalarHeapRelation allocation.embedding source.heap memory)
+    (sourceSet : CertiLean.Runtime.ObjectSet (.heap address) index value source source')
+    (assignment :
+      Memory.assign composites ids.objectPointerType memory
+        (allocation.embedding address) (Layout.constructorObjectFieldOffset index) .full
+        targetValue assigned) :
+    EmbeddedConstructorScalarHeapRelation allocation.embedding source'.heap assigned := by
+  cases sourceSet with
+  | constructor lookup payload indexFits _ =>
+    have validObject := relation.sourceWellFormed.validObjects _ _ lookup
+    rw [CertiLean.Runtime.HeapObject.Valid, payload] at validObject
+    obtain ⟨_, _, _, fieldsBound, _, _⟩ := validObject
+    have fieldsLimit : CertiLean.RuntimeLimits.lean64.maxCtorFields = 256 := rfl
+    have stored :=
+      scalarHeap.objectFieldAssignment (fun _ _ found => relation.heapAddressBelow found) lookup
+        payload indexFits (by omega) assignment
+    intro other otherObject otherFields otherUsize otherBytes otherLookup otherPayload
+    change (source.heap.insert address _) other = some otherObject at otherLookup
+    by_cases same : other = address
+    · subst same
+      rw [CertiLean.Runtime.Heap.insert_self] at otherLookup
+      cases otherLookup
+      rw [CertiLean.Simulation.Concrete.Heap.withObjectField_of_payload payload] at otherPayload
+      cases otherPayload
+      have scalar := stored other _ _ _ _ lookup payload
+      exact
+        { usizeRead := fun position word field => by
+            rw [List.length_set]
+            exact scalar.usizeRead position word field
+          scalarRead := fun position byte field => by
+            rw [List.length_set]
+            exact scalar.scalarRead position byte field }
+    · rw [CertiLean.Runtime.Heap.insert_other _ _ _ _ same] at otherLookup
+      exact stored other otherObject otherFields otherUsize otherBytes otherLookup otherPayload
 
 namespace GeneratedFunctionStateRelation
 
@@ -198,7 +254,7 @@ theorem objectSet
     (sourceSet : CertiLean.Runtime.ObjectSet (.heap address) index value source source')
     (represented : EmbeddedValueRelation allocation.embedding value targetValue)
     (assignment :
-      Memory.assign program.composites (ProjectionHeaderClight.objectPointerType ids) memory
+      Memory.assign program.composites ids.objectPointerType memory
         (allocation.embedding address) (Layout.constructorObjectFieldOffset index) .full
         targetValue assigned) :
     GeneratedFunctionStateRelation ids program.composites locals allocation source'
@@ -210,11 +266,12 @@ theorem objectSet
 Under a runtime that includes the constructor layer, every source `ObjectSet` of field `index` on
 the heap object at `address`, from a memory related to `source` with `CountsReady headroom`, has a
 call of `lean_ctor_set` on the object's pointer, the natural literal value of `index` and the
-target value of the stored object. The call is one 64-bit store into the field's slot, which
-`CountsReady` makes writable; the final memory is related to the final source state with
-`CountsReady headroom`, agrees with `memory` on every local block, keeps every block but the
-object's own and preserves every reserved family that holds the block of no live object of
-`source`.
+target value of the stored object, when the object is counted (`counted`). The call is one 64-bit
+store into the field's slot, which `CountsReady` makes writable at a counted object; the final
+memory is related to the final source state with `CountsReady headroom`, agrees with `memory` on
+every local block, keeps every block but the object's own, preserves every reserved family that
+holds the block of no live object of `source`, and is the assignment of the target value to the
+field's slot (`Memory.assign`).
 -/
 theorem exists_objectSetCall
     {ids : ProjectionHeaderClight.Identifiers}
@@ -233,6 +290,8 @@ theorem exists_objectSetCall
     (relation :
       GeneratedFunctionStateRelation ids program.composites locals allocation source memory)
     (counts : CountsReady headroom allocation source memory)
+    (counted :
+      ∀ object, source.heap address = some object → object.header.references ≠ .uncounted)
     (sourceSet : CertiLean.Runtime.ObjectSet (.heap address) index value source source')
     (represented : EmbeddedValueRelation allocation.embedding value targetValue) :
     ∃ finalMemory,
@@ -246,8 +305,11 @@ theorem exists_objectSetCall
         (∀ block, LocalBlock locals block → memory.AgreesAt finalMemory block) ∧
         memory.PreservesReservedBlocks (fun block => block ≠ allocation.embedding address)
           finalMemory ∧
-        ∀ reserved : Block → Prop, allocation.AvoidsLive source reserved →
-          memory.PreservesReservedBlocks reserved finalMemory := by
+        (∀ reserved : Block → Prop, allocation.AvoidsLive source reserved →
+          memory.PreservesReservedBlocks reserved finalMemory) ∧
+        Memory.assign program.composites ids.objectPointerType memory
+          (allocation.embedding address) (Layout.constructorObjectFieldOffset index) .full
+          targetValue finalMemory := by
   have setStep := sourceSet
   cases setStep with
   | constructor lookup payload indexFits isObject =>
@@ -264,7 +326,7 @@ theorem exists_objectSetCall
     have writable :
         memory.validAccess .int64 (allocation.embedding address) (Int.ofNat (8 + 8 * index))
           .writable = true := by
-      refine header.validAccess (counts _ _ lookup).2.2 .int64
+      refine header.validAccess ((counts _ _ lookup).2.2 (counted _ lookup)) .int64
         (by simp only [Int.ofNat_eq_natCast]; omega) ?_ ?_ .writable
       · simp [constructorAllocationBytes, Memory.chunkSize] at lower ⊢
         omega
@@ -273,7 +335,7 @@ theorem exists_objectSetCall
     obtain ⟨finalMemory, stored⟩ :=
       Memory.State.store_exists_of_validAccess memory .int64 _ _ targetValue writable
     have assignment :
-        Memory.assign program.composites (ProjectionHeaderClight.objectPointerType ids) memory
+        Memory.assign program.composites ids.objectPointerType memory
           (allocation.embedding address) (Layout.constructorObjectFieldOffset index) .full
           targetValue finalMemory := by
       unfold Memory.assign
@@ -295,7 +357,8 @@ theorem exists_objectSetCall
           Memory.State.store_agreesAt_of_ne
             (fun same => notLocal (by rw [← same]; exact isLocal)) stored,
         Memory.State.PreservesReservedBlocks.store (fun different => different rfl) stored,
-        fun reserved avoids => Memory.State.PreservesReservedBlocks.store (avoids lookup) stored⟩
+        fun reserved avoids => Memory.State.PreservesReservedBlocks.store (avoids lookup) stored,
+        assignment⟩
 
 end GeneratedFunctionStateRelation
 
@@ -382,13 +445,14 @@ and lowered to the external declaration of the runtime header `header`, extends 
 of its continuation `next` at `headroom` and the fact `nextFact` to one of the update at `headroom`
 and the fact `fact`, at every result relation `resultRelation`, frame and lexical root `root`, under
 any runtime that includes the constructor layer (`includes`). Every source `ObjectSet` of the values
-of `x` and `y` from a state with `fact` reaches a state with `nextFact` (`transport`). The target
-call is `GeneratedFunctionStateRelation.exists_objectSetCall`; the final memory keeps every reserved
-block of the frame, since the caller reserves no block of a live object. `extra` carries over every
-source `ObjectSet` of a heap object with the call of the external `lean_ctor_set` on its block from
-a state relation of the locals, with a final memory that keeps every other block
-(`extraTransport`). `environment` identifies the checked program, the
-function's compiler context and its emitted names.
+of `x` and `y` from a state with `fact` reaches a state with `nextFact` (`transport`), and `fact`
+makes the object of `x` counted (`counted`). The target call is
+`GeneratedFunctionStateRelation.exists_objectSetCall`; the final memory keeps every reserved block
+of the frame, since the caller reserves no block of a live object. `extra` carries over every source
+`ObjectSet` of a heap object with the call of the external `lean_ctor_set` on its block from
+a state relation of the locals, with a final memory that keeps every other block and assigns the
+stored value to the field's slot (`extraTransport`). `environment` identifies the checked program,
+the function's compiler context and its emitted names.
 At `extra := True`, `countedOfTrueStep` makes it a step of `CountedLocatedRecursiveWith`.
 -/
 theorem countedObjectSetRecursive
@@ -437,6 +501,7 @@ theorem countedObjectSetRecursive
       ∀ {source later : Runtime.State} {object value : Runtime.Value},
         fact source → source.read objectId = some object → source.read valueId = some value →
           CertiLean.Runtime.ObjectSet object index value source later → nextFact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (extraTransport :
       ∀ ⦃allocation : BlockAllocation⦄ ⦃source later : Runtime.State⦄
@@ -453,6 +518,9 @@ theorem countedObjectSetRecursive
               memory runtime.emptyTrace .undefined laterMemory →
           memory.PreservesReservedBlocks (fun block => block ≠ allocation.embedding address)
               laterMemory →
+          Memory.assign program.composites projectionIds.objectPointerType memory
+              (allocation.embedding address) (Layout.constructorObjectFieldOffset index) .full
+              targetValue laterMemory →
           extra allocation later laterMemory)
     (nextRecursive :
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
@@ -532,16 +600,17 @@ theorem countedObjectSetRecursive
       environment.directContext_eq rfl
   let lowering :=
     Clight1.ObjectSet.fvarLoweringCertificate_of_emission compatibility header
-      objectCapture.toGeneratedLocalRead valueCapture.toTargetRead index indexExpression
-      indexEmission
+      objectCapture.toTargetRead.toGeneratedLocalRead valueCapture.toTargetRead index
+      indexExpression indexEmission
   have indexCasts :
       ObjectSetExecution.NatLiteralUnsignedCastAvailable (clightModel program runtime)
         LP64ClightContext.context := by
     intro literal memory
     exact ⟨_, emittedConstructorNaturalCast program runtime literal memory⟩
   obtain ⟨⟨values, evaluates, callArguments⟩⟩ :=
-    clight1FVarArgumentsExecute objectCapture.toGeneratedLocalRead valueCapture.toTargetRead
-      index lowering (objectCapture.toTargetRead.objectPointerCast objectType) valueType
+    clight1FVarArgumentsExecute objectCapture.toTargetRead.toGeneratedLocalRead
+      valueCapture.toTargetRead index lowering
+      (objectCapture.toTargetRead.objectPointerCast objectType) valueType
       indexCasts
   cases callArguments with
   | converted convertedIndex _ _ indexCast _ _ =>
@@ -551,8 +620,9 @@ theorem countedObjectSetRecursive
       (indexCast.symm.trans (emittedConstructorNaturalCast program runtime index targetMemory))
   subst convertedIndex_eq
   have relation := located.entry.invariant.state
-  obtain ⟨finalMemory, call, finalRelation, finalCounts, agree, others, frame⟩ :=
-    relation.exists_objectSetCall includes counts runtimeStep valueCapture.valueRelated
+  obtain ⟨finalMemory, call, finalRelation, finalCounts, agree, others, frame, assigned⟩ :=
+    relation.exists_objectSetCall includes counts (counted holds address objectRead) runtimeStep
+      valueCapture.valueRelated
   have transition :
       CodeReadinessTransition directContext (.oset objectId index (.fvar valueId) next) next :=
     single_continuation_transition
@@ -594,7 +664,8 @@ theorem countedObjectSetRecursive
   obtain ⟨child⟩ :=
     nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated finalCounts
       (transport holds objectRead valueRead runtimeStep)
-      (extraTransport extraHolds relation runtimeStep valueCapture.valueRelated call others)
+      (extraTransport extraHolds relation runtimeStep valueCapture.valueRelated call others
+        assigned)
       (sourceTyped.ofReads reads)
       rootExtension
       (rootFrame.trans (frame reserved (relation.runtime.avoidsLive allocationAvoids)))
@@ -608,12 +679,12 @@ theorem countedObjectSetRecursive
     rw [← environment.checkedProgramInput]
     exact globalEnvironment program runtime targetMemory
   let target :=
-    resolvedClight1SetterTarget_of_function_entry (temps := targetTemps) certified header
+    resolvedClight1SetterTarget (temps := targetTemps) certified header
       globalLaws (functionClassification program runtime)
-      located.entry.invariant.localEntry.functionAllocation
-      (environment.functionNames.runtimeIdentifierAbsent ObjectSetHeaderClight.setterName
-        header.setterIdentifier ObjectSetFunctionNames.setterGeneratedNameSeparation
-        header.setterIdentifier_eq)
+      (located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+        (environment.functionNames.runtimeIdentifierAbsent ObjectSetHeaderClight.setterName
+          header.setterIdentifier ObjectSetFunctionNames.setterGeneratedNameSeparation
+          header.initialization.ctorSetIdentifier_eq)))
   have classify :
       (clightModel program runtime).classifyFunction
           (Clight1.ObjectSet.setterFunctionExpression header).typeOf =
@@ -769,14 +840,15 @@ fresh temporary `t`, the internal box helper and the external declaration of the
 `nextFact` to one of the update at `headroom` and the fact `fact`, at every result relation
 `resultRelation`, frame and lexical root `root`, under any runtime that includes the constructor
 layer (`includes`). Every source `ObjectSet` of the value of `x` and the erased value from a state
-with `fact` reaches a state with `nextFact` (`transport`). The box call returns the boxed scalar
+with `fact` reaches a state with `nextFact` (`transport`), and `fact` makes the object of `x`
+counted (`counted`). The box call returns the boxed scalar
 `.long 1`, the image of the erased value, and keeps every existing block; the store is
 `GeneratedFunctionStateRelation.exists_objectSetCall` at the world after the box call. `extra`
 carries over the box call, which keeps every existing block (`extraPreserve`), and every source
 `ObjectSet` of a heap object with the call of the external `lean_ctor_set` on its block from a
-state relation of the locals, with a final memory that keeps every other block
-(`extraTransport`). `environment` identifies the checked program, the function's compiler context
-and its emitted names.
+state relation of the locals, with a final memory that keeps every other block and assigns the
+stored value to the field's slot (`extraTransport`). `environment` identifies the checked program,
+the function's compiler context and its emitted names.
 At `extra := True`, `countedOfTrueStep` makes it a step of `CountedLocatedRecursiveWith`.
 -/
 theorem countedErasedObjectSetRecursive
@@ -825,6 +897,7 @@ theorem countedErasedObjectSetRecursive
       ∀ {source later : Runtime.State} {object : Runtime.Value},
         fact source → source.read objectId = some object →
           CertiLean.Runtime.ObjectSet object index .erased source later → nextFact later)
+    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (extraPreserve : KeepsPreserveTarget extra)
     (extraTransport :
@@ -842,6 +915,9 @@ theorem countedErasedObjectSetRecursive
               memory runtime.emptyTrace .undefined laterMemory →
           memory.PreservesReservedBlocks (fun block => block ≠ allocation.embedding address)
               laterMemory →
+          Memory.assign program.composites projectionIds.objectPointerType memory
+              (allocation.embedding address) (Layout.constructorObjectFieldOffset index) .full
+              targetValue laterMemory →
           extra allocation later laterMemory)
     (nextRecursive :
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
@@ -910,8 +986,8 @@ theorem countedErasedObjectSetRecursive
       (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)
   let lowering :=
     Clight1.ObjectSet.erasedLoweringCertificate_of_emission compatibility header
-      objectCapture.toGeneratedLocalRead index zeroExpression indexExpression zeroEmission
-      indexEmission fresh
+      objectCapture.toTargetRead.toGeneratedLocalRead index zeroExpression indexExpression
+      zeroEmission indexEmission fresh
   have relation := located.entry.invariant.state
   have globalLaws :
       ∀ memory,
@@ -921,7 +997,7 @@ theorem countedErasedObjectSetRecursive
     rw [← environment.checkedProgramInput]
     exact globalEnvironment program runtime memory
   let boxArguments :
-      ObjectSetExecution.BoxArgumentExecution (clightModel program runtime) LP64ClightContext.context
+      BoxExecution.ArgumentExecution (clightModel program runtime) LP64ClightContext.context
         targetLocals targetTemps targetMemory := {
     value := .long Word64.zero
     cast := by rfl
@@ -939,15 +1015,16 @@ theorem countedErasedObjectSetRecursive
     cases runtimeStep with
     | constructor lookup _ _ _ =>
       exact boxExtension.toBlock_eq (relation.runtime.heapAddressBelow lookup)
-  obtain ⟨finalMemory, call, finalRelation, finalCounts, agree, others, frame⟩ :=
-    boxRelation.exists_objectSetCall includes boxCounts runtimeStep
+  obtain ⟨finalMemory, call, finalRelation, finalCounts, agree, others, frame, assigned⟩ :=
+    boxRelation.exists_objectSetCall includes boxCounts (counted holds address objectRead)
+      runtimeStep
       (targetValue := .long Word64.one) (by
         change EmbeddedValueRelation boxAllocation.embedding (.tagged 0) (.long Word64.one)
         exact ⟨.tagged 0 (Nat.two_pow_pos _), trivial⟩)
   let objectReadAfterBox :
       GeneratedLocalRead (clightContext := LP64ClightContext.context)
         (clightModel program runtime) loweringState targetLocals targetTemps boxMemory :=
-    GeneratedLocalRead.ofPreservesExistingBlocks objectCapture.toGeneratedLocalRead
+    GeneratedLocalRead.ofPreservesExistingBlocks objectCapture.toTargetRead.toGeneratedLocalRead
       relation.callerLocals boxPreservation
   have indexCasts :
       ObjectSetExecution.NatLiteralUnsignedCastAvailable (clightModel program runtime)
@@ -955,8 +1032,8 @@ theorem countedErasedObjectSetRecursive
     intro literal memory
     exact ⟨_, emittedConstructorNaturalCast program runtime literal memory⟩
   obtain ⟨setterArguments⟩ :=
-    clight1ErasedSetterArgumentsExecute objectReadAfterBox objectCapture.toGeneratedLocalRead
-      index fresh lowering rfl (.long Word64.one)
+    clight1ErasedSetterArgumentsExecute objectReadAfterBox
+      objectCapture.toTargetRead.toGeneratedLocalRead index fresh lowering rfl (.long Word64.one)
       (objectCapture.toTargetRead.objectPointerCast objectType) indexCasts (by rfl)
   have values_eq :
       setterArguments.values =
@@ -978,26 +1055,26 @@ theorem countedErasedObjectSetRecursive
     exact call
   let targetExecution :
       Clight1ErasedObjectSetExecution (boxMemory := boxMemory) (finalMemory := finalMemory)
-        objectCapture.toGeneratedLocalRead objectReadAfterBox index fresh lowering
+        objectCapture.toTargetRead.toGeneratedLocalRead objectReadAfterBox index fresh lowering
         (Clight1FunctionEntry program runtime) := {
     boxTarget :=
-      resolvedClight1BoxTarget_of_function_entry (temps := targetTemps) certified header
+      resolvedClight1BoxTarget (temps := targetTemps) certified header
         (globalLaws targetMemory) (functionClassification program runtime)
-        located.entry.invariant.localEntry.functionAllocation
-        (environment.functionNames.runtimeIdentifierAbsent ObjectSetHeaderClight.boxName
-          header.boxIdentifier ObjectSetFunctionNames.boxGeneratedNameSeparation
-          header.boxIdentifier_eq)
+        (located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+          (environment.functionNames.runtimeIdentifierAbsent ObjectSetHeaderClight.boxName
+            header.ids.box ObjectSetFunctionNames.boxGeneratedNameSeparation
+            header.initialization.boxIdentifier_eq)))
     boxArguments
     boxResultValue := .long Word64.one
     boxBody := by simpa [boxArguments] using boxBody
     setterTarget :=
-      resolvedClight1SetterTarget_of_function_entry
+      resolvedClight1SetterTarget
         (temps := targetTemps.set fresh.identifier (.long Word64.one)) certified header
         (globalLaws boxMemory) (functionClassification program runtime)
-        located.entry.invariant.localEntry.functionAllocation
-        (environment.functionNames.runtimeIdentifierAbsent ObjectSetHeaderClight.setterName
-          header.setterIdentifier ObjectSetFunctionNames.setterGeneratedNameSeparation
-          header.setterIdentifier_eq)
+        (located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+          (environment.functionNames.runtimeIdentifierAbsent ObjectSetHeaderClight.setterName
+            header.setterIdentifier ObjectSetFunctionNames.setterGeneratedNameSeparation
+            header.initialization.ctorSetIdentifier_eq)))
     setterArguments
     setterTrace := runtime.emptyTrace
     setterResultValue := .undefined
@@ -1046,7 +1123,7 @@ theorem countedErasedObjectSetRecursive
       (fun lexicalEntry =>
         lexicalEntry.advance transition
           (fun ready => by cases ready; assumption) (fun spine => .objectSetNext spine)
-          (ScopedCapturedReadBoundary.rebaseLoweringStatePreserving
+          (ScopedReads.rebaseLoweringStatePreserving
             (initialLoweringState := loweringState) (finalLoweringState := fresh.finalState)
             (fun lookup => lookup)
             ((lexicalEntry.capturedReads.transport relation.callerLocals boxExtension
@@ -1071,7 +1148,7 @@ theorem countedErasedObjectSetRecursive
         (by
           change EmbeddedValueRelation boxAllocation.embedding (.tagged 0) (.long Word64.one)
           exact ⟨.tagged 0 (Nat.two_pow_pos _), trivial⟩)
-        call others)
+        call others assigned)
       (sourceTyped.ofReads reads)
       (rootExtension.trans boxExtension)
       ((rootFrame.trans
@@ -1082,17 +1159,10 @@ theorem countedErasedObjectSetRecursive
   have childStatements_eq : childStatements = child.simulation.surfaceStatements :=
     Except.ok.inj (childEmission.symm.trans child.simulation.emission)
   subst childStatements_eq
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement child.simulation
-      (.objectSet objectRead .erased setStep child.simulation.sourceExecution)
-      parentStatement statementLowering targetExecution.steps
-      (by intro equation; cases equation)
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
   exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation := .successor child.derivation .objectSet resources
-    }⟩
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
+      (.objectSet objectRead .erased setStep child.simulation.sourceExecution) parentStatement
+      statementLowering targetExecution.steps (by intro equation; cases equation)⟩
 
 end LocatedEntryRelation
 

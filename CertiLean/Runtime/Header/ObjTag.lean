@@ -16,11 +16,11 @@ its temporaries, and the object-header composite. `ProgramInputCertificate`
 certifies that the assembled program contains exactly these definitions.
 
 For executions, `ScalarHelperExecutions` and `HeapHelperExecutions` describe the helper
-calls reachable from the scalar and heap branches, `UnaryReturnExecution` covers
-functions whose body returns a single value, and `TaggedScalarOperatorExecution` fixes
-the model operations of the scalar branch on the 64-bit tagged representation.
+calls reachable from the scalar and heap branches, and `TaggedScalarOperatorExecution`
+fixes the model operations of the scalar branch on the 64-bit tagged representation.
 `UnboxBodyExecution` and `PointerTagBodyExecution` give the semantic facts of the two
-helper bodies.
+helper bodies, and their `toUnaryReturn` is the one value return
+`Clight1.InternalExecution.UnaryReturnExecution` at a single memory.
 -/
 
 namespace CertiLean.EmitC.LeanObjectTagClight
@@ -51,13 +51,7 @@ def taggedScalarResultValue
     (payload : Nat) : model.Value :=
   model.intValue (UInt32.ofNat payload)
 
-structure Identifiers where
-  objectComposite : Clight.Ident
-  referenceCountField : Clight.Ident
-  scalarSizeField : Clight.Ident
-  otherField : Clight.Ident
-  tagField : Clight.Ident
-  objectParameter : Clight.Ident
+structure Identifiers extends ObjectHeaderIdentifiers where
   isScalar : Clight.Ident
   unbox : Clight.Ident
   pointerTag : Clight.Ident
@@ -66,51 +60,35 @@ structure Identifiers where
   pointerTagTemporary : Clight.Ident
   isScalarTemporary : Clight.Ident
 
-def objectType (ids : Identifiers) : Clight.CType :=
-  .struct ids.objectComposite Clight.noAttr
-
-def objectPointerType (ids : Identifiers) : Clight.CType :=
-  .pointer (objectType ids) Clight.noAttr
-
-def unaryFunctionType
-    (ids : Identifiers)
-    (result : Clight.CType) :
-    Clight.CType :=
-  .function [objectPointerType ids] result
-    Clight.defaultCallingConvention
-
-def objectArgument (ids : Identifiers) : Clight.Expr :=
-  .tempVariable ids.objectParameter (objectPointerType ids)
-
 def functionExpression
     (identifier : Clight.Ident)
     (ids : Identifiers)
     (result : Clight.CType) :
     Clight.Expr :=
-  .variable identifier (unaryFunctionType ids result)
+  .variable identifier (ids.unaryFunctionType result)
 
 export CertiLean.EmitC.ScalarClight (one)
 
 def unboxExpression (ids : Identifiers) : Clight.Expr :=
   .binary .shiftRight
-    (.cast (objectArgument ids) uint64Type)
+    (.cast ids.objectArgument uint64Type)
     one
     uint64Type
 
 def pointerTagExpression (ids : Identifiers) : Clight.Expr :=
   .field
-    (.dereference (objectArgument ids) (objectType ids))
+    (.dereference ids.objectArgument ids.objectType)
     ids.tagField
     signedIntType
 
 /-- The adapted header's out-of-line `lean_is_scalar` declaration. -/
 def isScalarFundef (ids : Identifiers) : Clight.Fundef :=
-  AdaptedHeader.isScalarFundef (objectPointerType ids)
+  AdaptedHeader.isScalarFundef ids.objectPointerType
 
 def unboxFunction (ids : Identifiers) : Clight.Function where
   returnType := uint64Type
   callingConvention := Clight.defaultCallingConvention
-  parameters := [(ids.objectParameter, objectPointerType ids)]
+  parameters := [(ids.objectParameter, ids.objectPointerType)]
   variables := []
   temporaries := []
   body := .return (some (unboxExpression ids))
@@ -118,7 +96,7 @@ def unboxFunction (ids : Identifiers) : Clight.Function where
 def pointerTagFunction (ids : Identifiers) : Clight.Function where
   returnType := uint8Type
   callingConvention := Clight.defaultCallingConvention
-  parameters := [(ids.objectParameter, objectPointerType ids)]
+  parameters := [(ids.objectParameter, ids.objectPointerType)]
   variables := []
   temporaries := []
   body := .return (some (pointerTagExpression ids))
@@ -126,17 +104,17 @@ def pointerTagFunction (ids : Identifiers) : Clight.Function where
 def isScalarCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.isScalarTemporary)
     (functionExpression ids.isScalar ids uint8Type)
-    [objectArgument ids]
+    [ids.objectArgument]
 
 def unboxCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.unboxTemporary)
     (functionExpression ids.unbox ids uint64Type)
-    [objectArgument ids]
+    [ids.objectArgument]
 
 def pointerTagCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.pointerTagTemporary)
     (functionExpression ids.pointerTag ids uint8Type)
-    [objectArgument ids]
+    [ids.objectArgument]
 
 def scalarBranch (ids : Identifiers) : Clight.Statement :=
   .sequence
@@ -173,7 +151,7 @@ newest first, as in `fn_temps`.
 def objectTagFunction (ids : Identifiers) : Clight.Function where
   returnType := uint32Type
   callingConvention := Clight.defaultCallingConvention
-  parameters := [(ids.objectParameter, objectPointerType ids)]
+  parameters := [(ids.objectParameter, ids.objectPointerType)]
   variables := []
   temporaries := [
     (ids.isScalarTemporary, uint8Type),
@@ -181,21 +159,6 @@ def objectTagFunction (ids : Identifiers) : Clight.Function where
     (ids.unboxTemporary, uint64Type)
   ]
   body := objectTagBody ids
-
-def objectComposite (ids : Identifiers) :
-    Clight.CompositeDefinition where
-  name := ids.objectComposite
-  kind := .struct
-  members := [
-    .plain ids.referenceCountField signedIntType,
-    .bitfield ids.scalarSizeField .i32 .unsigned
-      Clight.noAttr 16 false,
-    .bitfield ids.otherField .i32 .unsigned
-      Clight.noAttr 8 false,
-    .bitfield ids.tagField .i32 .unsigned
-      Clight.noAttr 8 false
-  ]
-  attr := Clight.noAttr
 
 def definitions (ids : Identifiers) :
     List (Clight.Ident × Clight.GlobDef) := [
@@ -213,7 +176,7 @@ structure ProgramInputCertificate
     (program : Clight.ProgramInput)
     (ids : Identifiers) : Prop where
   compositeMember :
-    objectComposite ids ∈ program.compositeTypes
+    ids.composite ∈ program.compositeTypes
   isScalarMember :
     (ids.isScalar, .function (isScalarFundef ids)) ∈
       program.definitions
@@ -232,12 +195,12 @@ structure ProgramInputCertificate
 
 theorem unboxFunction_type (ids : Identifiers) :
     ClightSemantics.functionType (unboxFunction ids) =
-      unaryFunctionType ids uint64Type := by
+      ids.unaryFunctionType uint64Type := by
   rfl
 
 theorem pointerTagFunction_type (ids : Identifiers) :
     ClightSemantics.functionType (pointerTagFunction ids) =
-      unaryFunctionType ids uint8Type := by
+      ids.unaryFunctionType uint8Type := by
   rfl
 
 /--
@@ -260,20 +223,20 @@ structure ScalarHelperExecutions
         ids.objectParameter =
       some objectValue
   argumentCast :
-    model.cast objectValue (objectPointerType ids)
-        (objectPointerType ids) memory =
+    model.cast objectValue ids.objectPointerType
+        ids.objectPointerType memory =
       some objectValue
   isScalarFunctionValue : model.Value
   unboxFunctionValue : model.Value
   classifyIsScalar :
     model.classifyFunction
-        (unaryFunctionType ids uint8Type) =
-      some ([objectPointerType ids], uint8Type,
+        (ids.unaryFunctionType uint8Type) =
+      some ([ids.objectPointerType], uint8Type,
         Clight.defaultCallingConvention)
   classifyUnbox :
     model.classifyFunction
-        (unaryFunctionType ids uint64Type) =
-      some ([objectPointerType ids], uint64Type,
+        (ids.unaryFunctionType uint64Type) =
+      some ([ids.objectPointerType], uint64Type,
         Clight.defaultCallingConvention)
   evalIsScalar :
     ∀ (currentTemps : ClightSemantics.TempEnvironment model),
@@ -342,15 +305,15 @@ structure HeapHelperExecutions
         ids.objectParameter =
       some objectValue
   argumentCast :
-    model.cast objectValue (objectPointerType ids)
-        (objectPointerType ids) memory =
+    model.cast objectValue ids.objectPointerType
+        ids.objectPointerType memory =
       some objectValue
   isScalarFunctionValue : model.Value
   pointerTagFunctionValue : model.Value
   classifyIsScalar :
     model.classifyFunction
-        (unaryFunctionType ids uint8Type) =
-      some ([objectPointerType ids], uint8Type,
+        (ids.unaryFunctionType uint8Type) =
+      some ([ids.objectPointerType], uint8Type,
         Clight.defaultCallingConvention)
   evalIsScalar :
     ∀ (currentTemps : ClightSemantics.TempEnvironment model),
@@ -400,58 +363,6 @@ structure HeapHelperExecutions
           memory)
 
 /--
-Execution data for one internal function whose body is a single value return.
--/
-structure UnaryReturnExecution
-    (model : ClightSemantics.Model)
-    (functionEntry : ClightSemantics.FunctionEntry model)
-    (function : Clight.Function)
-    (expression : Clight.Expr)
-    (argument expressionValue returnValue : model.Value)
-    (memory : model.Memory) : Type where
-  locals : ClightSemantics.LocalEnvironment model
-  temps : ClightSemantics.TempEnvironment model
-  entry :
-    functionEntry function [argument] memory locals temps memory
-  evaluation :
-    ClightSemantics.EvalExpr model locals temps memory
-      expression expressionValue
-  returnCast :
-    model.cast expressionValue expression.typeOf function.returnType
-        memory =
-      some returnValue
-  freeLocals :
-    model.freeLocals (model.blocksOfLocals locals) memory memory
-
-theorem UnaryReturnExecution.steps
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {function : Clight.Function}
-    {expression : Clight.Expr}
-    {argument expressionValue returnValue : model.Value}
-    {memory : model.Memory}
-    (execution :
-      UnaryReturnExecution model functionEntry function expression
-        argument expressionValue returnValue memory)
-    (body :
-      function.body = .return (some expression))
-    (caller : Clight.Function)
-    (result : Clight.Ident)
-    (callerLocals : ClightSemantics.LocalEnvironment model)
-    (callerTemps : ClightSemantics.TempEnvironment model)
-    (continuation : ClightSemantics.Continuation model) :
-    ClightSemantics.Steps model functionEntry
-      (.calling (.internal function) [argument]
-        (.call (some result) caller callerLocals callerTemps
-          continuation)
-        memory)
-      [model.emptyTrace, model.emptyTrace, model.emptyTrace]
-      (.executing caller .skip continuation callerLocals
-        (callerTemps.set result returnValue) memory) := by
-  clight_steps [execution.entry, body, execution.evaluation,
-    execution.returnCast, execution.freeLocals]
-
-/--
 The model operations used by the scalar branch on the pinned 64-bit tagged
 representation: the adapted external `lean_is_scalar` call, the truth test
 of its result, the exact CompCert operations of the `lean_unbox` body, and
@@ -469,7 +380,7 @@ structure TaggedScalarOperatorExecution
     payload < UInt32.size
   pointerCast :
     model.cast (taggedScalarObjectValue model payload)
-        (objectPointerType ids) uint64Type memory =
+        ids.objectPointerType uint64Type memory =
       some (taggedScalarObjectValue model payload)
   scalarTest :
     model.externalCall AdaptedHeader.isScalar
@@ -509,7 +420,7 @@ structure UnboxBodyExecution
   parameter :
     temps ids.objectParameter = some objectValue
   pointerCast :
-    model.cast objectValue (objectPointerType ids) uint64Type
+    model.cast objectValue ids.objectPointerType uint64Type
         memory =
       some wordValue
   shift :
@@ -550,9 +461,9 @@ def UnboxBodyExecution.toUnaryReturn
     (execution :
       UnboxBodyExecution model functionEntry ids objectValue
         resultValue memory) :
-    UnaryReturnExecution model functionEntry
+    Clight1.InternalExecution.UnaryReturnExecution model functionEntry
       (unboxFunction ids) (unboxExpression ids)
-      objectValue execution.shiftedValue resultValue memory where
+      objectValue execution.shiftedValue resultValue memory memory memory where
   locals := execution.locals
   temps := execution.temps
   entry := execution.entry
@@ -615,7 +526,7 @@ structure PointerTagBodyExecution
   pointerRepresentation :
     objectValue = model.pointerValue block offset
   structByReference :
-    model.dereference (objectType ids) memory block offset
+    model.dereference ids.objectType memory block offset
       model.fullBitfield (model.pointerValue block offset)
   fieldOffset :
     model.structFieldOffset ids.objectComposite ids.tagField =
@@ -642,20 +553,20 @@ theorem PointerTagBodyExecution.evaluation
       memory (pointerTagExpression ids) execution.loadedValue := by
   have argumentEvaluation :
       ClightSemantics.EvalExpr model execution.locals execution.temps
-        memory (objectArgument ids)
+        memory ids.objectArgument
         (model.pointerValue execution.block execution.offset) := by
     rw [← execution.pointerRepresentation]
     exact .temp execution.parameter
   have dereferenceLValue :
       ClightSemantics.EvalLValue model execution.locals execution.temps
         memory
-        (.dereference (objectArgument ids) (objectType ids))
+        (.dereference ids.objectArgument ids.objectType)
         execution.block execution.offset model.fullBitfield :=
     .dereference argumentEvaluation
   have dereferenceEvaluation :
       ClightSemantics.EvalExpr model execution.locals execution.temps
         memory
-        (.dereference (objectArgument ids) (objectType ids))
+        (.dereference ids.objectArgument ids.objectType)
         (model.pointerValue execution.block execution.offset) :=
     .lvalue dereferenceLValue execution.structByReference
   have fieldLValue :
@@ -678,9 +589,9 @@ def PointerTagBodyExecution.toUnaryReturn
     (execution :
       PointerTagBodyExecution model functionEntry ids objectValue
         resultValue memory) :
-    UnaryReturnExecution model functionEntry
+    Clight1.InternalExecution.UnaryReturnExecution model functionEntry
       (pointerTagFunction ids) (pointerTagExpression ids)
-      objectValue execution.loadedValue resultValue memory where
+      objectValue execution.loadedValue resultValue memory memory memory where
   locals := execution.locals
   temps := execution.temps
   entry := execution.entry

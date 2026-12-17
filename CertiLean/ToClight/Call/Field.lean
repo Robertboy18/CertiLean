@@ -44,12 +44,6 @@ def clightParameters
   [RuntimeHeaderClight.objectPointerType context,
     RuntimeHeaderClight.uint8Type]
 
-/-- Checked function type of `lean_ctor_set_tag`. -/
-def functionType
-    (context : ToClight.Context) : Clight.CType :=
-  .function (clightParameters context) .void
-    Clight.defaultCallingConvention
-
 /-- Generated function designator after checked lowering. -/
 def functionExpression
     {runtimeHeader : Program.HeaderBoundary}
@@ -57,7 +51,8 @@ def functionExpression
     (header :
       SetTagHeaderClight.HeaderBoundaryCertificate
         context runtimeHeader) : Clight.Expr :=
-  .variable header.identifier (functionType context)
+  .variable header.identifier
+    (RuntimeHeaderClight.voidFunctionType (clightParameters context))
 
 /-- Checked translation of the pinned `uint8_t` formal type. -/
 theorem ofType_uint8
@@ -66,17 +61,6 @@ theorem ofType_uint8
       .ok RuntimeHeaderClight.uint8Type := by
   simp [ToClight.ofType,
     RuntimeHeaderClight.uint8Type, Pure.pure, Except.pure]
-
-/-- Checked translation of the complete pinned runtime prototype. -/
-theorem ofType_function
-    (context : ToClight.Context) :
-    ToClight.ofType context
-        (.function .void surfaceParameters) =
-      .ok (functionType context) := by
-  simp [surfaceParameters, Direct.setTagParameterTypes,
-    functionType, clightParameters, ToClight.ofType, ToClight.ofTypes,
-    RuntimeHeaderClight.ofType_leanObjectPointer, ofType_uint8,
-    Bind.bind, Pure.pure, Except.bind, Except.pure]
 
 /--
 The generated runtime function expression lowers to the exact header atom and
@@ -97,13 +81,18 @@ theorem lowerFunction
            value := functionExpression header },
           state) := by
   simpa [Direct.runtimeFunctionWithPrototype, functionExpression,
-    functionType, SetTagHeaderClight.spec, surfaceParameters,
+    RuntimeHeaderClight.voidFunctionType, SetTagHeaderClight.spec, surfaceParameters,
     ToClight.decayArray, Clight.Expr.typeOf] using
     (ToClight.lower_global_expression context state
       SetTagHeaderClight.name (.function .void surfaceParameters)
-      header.identifier (functionType context)
+      header.identifier
+      (RuntimeHeaderClight.voidFunctionType (clightParameters context))
       (by simpa [SetTagHeaderClight.spec] using header.identifier_eq)
-      (ofType_function context))
+      (RuntimeHeaderClight.ofType_voidFunction
+        (by simp [surfaceParameters, Direct.setTagParameterTypes,
+          clightParameters, ToClight.ofTypes,
+          RuntimeHeaderClight.ofType_leanObjectPointer, ofType_uint8,
+          Bind.bind, Pure.pure, Except.bind, Except.pure])))
 
 /--
 The complete checked lowering of one exact generated constructor-tag call.
@@ -259,12 +248,6 @@ def clightParameters
     RuntimeHeaderClight.uint32Type,
     InitializationHeaderClight.sizeType context]
 
-/-- Checked function type of `lean_ctor_set_usize`. -/
-def functionType
-    (context : ToClight.Context) : Clight.CType :=
-  .function (clightParameters context) .void
-    Clight.defaultCallingConvention
-
 /-- Generated function designator after checked lowering. -/
 def functionExpression
     {runtimeHeader : Program.HeaderBoundary}
@@ -272,7 +255,8 @@ def functionExpression
     (header :
       USizeSetHeaderClight.HeaderBoundaryCertificate
         context runtimeHeader) : Clight.Expr :=
-  .variable header.identifier (functionType context)
+  .variable header.identifier
+    (RuntimeHeaderClight.voidFunctionType (clightParameters context))
 
 /-- CompCert external payload retained by the reconstructed header. -/
 def external
@@ -280,21 +264,6 @@ def external
   ToClight.externalFunction context USizeSetHeaderClight.name
     (ToClight.externalSignature (clightParameters context) .void
       Clight.defaultCallingConvention)
-
-/-- Checked translation of the complete pinned runtime prototype. -/
-theorem ofType_function
-    (context : ToClight.Context) :
-    ToClight.ofType context
-        (.function .void surfaceParameters) =
-      .ok (functionType context) := by
-  simp [surfaceParameters, Direct.usizeSetParameterTypes,
-    functionType, clightParameters, ToClight.ofType, ToClight.ofTypes,
-    RuntimeHeaderClight.ofType_leanObjectPointer, InitializationHeaderClight.ofType_size,
-    RuntimeRefinement.leanObjTagResultType,
-    RuntimeHeaderClight.uint32Type,
-    InitializationHeaderClight.uint32Type,
-    ToClight.intType,
-    Bind.bind, Pure.pure, Except.bind, Except.pure]
 
 /--
 The generated runtime function expression lowers to the variable `identifier`
@@ -314,15 +283,26 @@ theorem lowerFunction
         USizeSetHeaderClight.name .void surfaceParameters)).run state =
       .ok
         ({ setup := []
-           value := .variable identifier (functionType context) },
+           value := .variable identifier
+             (RuntimeHeaderClight.voidFunctionType (clightParameters context)) },
           state) := by
   simpa [Direct.runtimeFunctionWithPrototype,
-    functionType, surfaceParameters,
+    RuntimeHeaderClight.voidFunctionType, surfaceParameters,
     ToClight.decayArray, Clight.Expr.typeOf] using
     (ToClight.lower_global_expression context state
       USizeSetHeaderClight.name (.function .void surfaceParameters)
-      identifier (functionType context) identifier_eq
-      (ofType_function context))
+      identifier (RuntimeHeaderClight.voidFunctionType (clightParameters context))
+      identifier_eq
+      (RuntimeHeaderClight.ofType_voidFunction
+        (by simp [surfaceParameters, Direct.usizeSetParameterTypes,
+          clightParameters, ToClight.ofTypes,
+          RuntimeHeaderClight.ofType_leanObjectPointer,
+          InitializationHeaderClight.ofType_size,
+          RuntimeRefinement.leanObjTagResultType,
+          RuntimeHeaderClight.uint32Type,
+          InitializationHeaderClight.uint32Type,
+          ToClight.intType,
+          Bind.bind, Pure.pure, Except.bind, Except.pure])))
 
 /-- The reconstructed header fundef is the exact named external payload. -/
 theorem fundef_eq_external
@@ -399,7 +379,8 @@ structure LoweringCertificate
         USizeSetHeaderClight.name .void surfaceParameters)).run loweringState =
       .ok
         ({ setup := []
-           value := .variable identifier (functionType clightContext) },
+           value := .variable identifier
+             (RuntimeHeaderClight.voidFunctionType (clightParameters clightContext)) },
           loweringState)
   lowerArguments :
     (ToClight.lowerExprList clightContext
@@ -526,13 +507,6 @@ def clightParameters
     (type : Correspondence.ScalarFieldType) : List Clight.CType :=
   ScalarSetHeaderClight.clightParameters context type
 
-/-- Checked function type of the selected scalar setter. -/
-def functionType
-    (context : ToClight.Context)
-    (type : Correspondence.ScalarFieldType) : Clight.CType :=
-  .function (clightParameters context type) .void
-    Clight.defaultCallingConvention
-
 /-- Generated function designator after checked lowering. -/
 def functionExpression
     {runtimeHeader : Program.HeaderBoundary}
@@ -541,7 +515,8 @@ def functionExpression
     (header :
       ScalarSetHeaderClight.HeaderBoundaryCertificate
         context runtimeHeader type) : Clight.Expr :=
-  .variable header.identifier (functionType context type)
+  .variable header.identifier
+    (RuntimeHeaderClight.voidFunctionType (clightParameters context type))
 
 /-- CompCert external payload retained by the reconstructed header. -/
 def external
@@ -608,24 +583,6 @@ theorem ofType_value
       ToClight.ofType, ToClight.intType,
       Pure.pure, Except.pure]
 
-/-- Checked translation of one complete pinned scalar setter prototype. -/
-theorem ofType_function
-    (context : ToClight.Context)
-    (type : Correspondence.ScalarFieldType) :
-    ToClight.ofType context
-        (.function .void (surfaceParameters type)) =
-      .ok (functionType context type) := by
-  simp [surfaceParameters, ScalarSetHeaderClight.surfaceParameters,
-    functionType, clightParameters,
-    ScalarSetHeaderClight.clightParameters,
-    ToClight.ofType, ToClight.ofTypes,
-    RuntimeHeaderClight.ofType_leanObjectPointer, ofType_value,
-    RuntimeRefinement.leanObjTagResultType,
-    RuntimeHeaderClight.uint32Type,
-    InitializationHeaderClight.uint32Type,
-    ToClight.intType,
-    Bind.bind, Pure.pure, Except.bind, Except.pure]
-
 /--
 The selected runtime function expression lowers to the variable `identifier`
 that the context assigns to the setter's name, at the checked function type,
@@ -645,18 +602,28 @@ theorem lowerFunction
         type.update .void (surfaceParameters type))).run state =
       .ok
         ({ setup := []
-           value := .variable identifier (functionType context type) },
+           value := .variable identifier
+             (RuntimeHeaderClight.voidFunctionType (clightParameters context type)) },
           state) := by
   simpa [Direct.runtimeFunctionWithPrototype,
-    functionType, surfaceParameters,
+    RuntimeHeaderClight.voidFunctionType, surfaceParameters,
     ScalarSetHeaderClight.surfaceParameters,
     ToClight.decayArray, Clight.Expr.typeOf] using
     (ToClight.lower_global_expression context state
       type.update
       (.function .void (surfaceParameters type))
-      identifier (functionType context type)
+      identifier (RuntimeHeaderClight.voidFunctionType (clightParameters context type))
       (by simpa using identifier_eq)
-      (ofType_function context type))
+      (RuntimeHeaderClight.ofType_voidFunction
+        (by simp [surfaceParameters, ScalarSetHeaderClight.surfaceParameters,
+          clightParameters, ScalarSetHeaderClight.clightParameters,
+          ToClight.ofTypes,
+          RuntimeHeaderClight.ofType_leanObjectPointer, ofType_value,
+          RuntimeRefinement.leanObjTagResultType,
+          RuntimeHeaderClight.uint32Type,
+          InitializationHeaderClight.uint32Type,
+          ToClight.intType,
+          Bind.bind, Pure.pure, Except.bind, Except.pure])))
 
 /-- The reconstructed header fundef is the exact named external payload. -/
 theorem fundef_eq_external
@@ -885,7 +852,8 @@ structure LoweringCertificate
         loweringState =
       .ok
         ({ setup := []
-           value := .variable identifier (functionType clightContext type) },
+           value := .variable identifier
+             (RuntimeHeaderClight.voidFunctionType (clightParameters clightContext type)) },
           loweringState)
   lowerArguments :
     (ToClight.lowerExprList clightContext

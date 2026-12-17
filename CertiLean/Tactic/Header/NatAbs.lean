@@ -294,8 +294,8 @@ the count `rc` of the object at `block` in `memory` to `rc'`
 (`RcModel.decRef (RcModel.incRefN rc 1) = some rc'`). After the increment
 (`IncrementMemory memory block 1 incremented`), the release of the object (`Contract.Releases`)
 from a memory `later` that agrees with `incremented` at `block` leaves a memory that agrees at
-`block` with the store of `rc'` into `memory`: the drop stores the count that follows the one the
-increment wrote. -/
+`block` with `dropped`, which is the store of `rc'` into `memory`, or `memory` itself when
+`rc' = rc`: the drop stores the count that follows the one the increment wrote. -/
 theorem Contract.Releases.agreesAt_of_increment {ghost : MpzGhost}
     {memory incremented later middle dropped : Memory.State} {block : Block} {rc rc' : Int32}
     (count : DecRef.CountAt memory block Offset.zero rc)
@@ -304,7 +304,8 @@ theorem Contract.Releases.agreesAt_of_increment {ghost : MpzGhost}
     (increment : RefCountRuntimeLayer.IncrementMemory memory block 1 incremented)
     (agreement : incremented.AgreesAt later block)
     (releases : Contract.Releases ghost later (.pointer block Offset.zero) middle)
-    (stored : memory.store .int32 block 0 (.int rc'.toUInt32) = some dropped) :
+    (drop : memory.store .int32 block 0 (.int rc'.toUInt32) = some dropped ∨
+      (rc' = rc ∧ dropped = memory)) :
     dropped.AgreesAt middle block := by
   have countLater :
       DecRef.CountAt later block Offset.zero (CertiLean.Runtime.RcModel.incRefN rc 1) :=
@@ -317,21 +318,34 @@ theorem Contract.Releases.agreesAt_of_increment {ghost : MpzGhost}
   simp only [drops] at outcome
   obtain ⟨⟨fixed, rfl⟩ | ⟨-, stored₂⟩, -⟩ := outcome
   · subst fixed
-    rcases effect with stored₀ | ⟨stays, rfl⟩
-    · rw [stored₀, Option.some.injEq] at stored
-      subst stored
-      exact agreement
-    · rw [stays] at stored
-      cases Memory.State.store_int32_of_load count stored
-      exact agreement
+    rcases drop with stored | ⟨same, rfl⟩
+    · rcases effect with stored₀ | ⟨stays, rfl⟩
+      · rw [stored₀, Option.some.injEq] at stored
+        subst stored
+        exact agreement
+      · rw [stays] at stored
+        cases Memory.State.store_int32_of_load count stored
+        exact agreement
+    · rcases effect with stored₀ | ⟨-, rfl⟩
+      · rw [same] at stored₀
+        cases Memory.State.store_int32_of_load count stored₀
+        exact agreement
+      · exact agreement
   · obtain ⟨back, restored, agrees⟩ := agreement.exists_store stored₂
-    rcases effect with stored₀ | ⟨-, rfl⟩
-    · rw [Memory.State.store_store stored₀ restored, Option.some.injEq] at stored
-      subst stored
-      exact agrees
-    · rw [restored, Option.some.injEq] at stored
-      subst stored
-      exact agrees
+    rcases drop with stored | ⟨same, rfl⟩
+    · rcases effect with stored₀ | ⟨-, rfl⟩
+      · rw [Memory.State.store_store stored₀ restored, Option.some.injEq] at stored
+        subst stored
+        exact agrees
+      · rw [restored, Option.some.injEq] at stored
+        subst stored
+        exact agrees
+    · subst same
+      rcases effect with stored₀ | ⟨-, rfl⟩
+      · cases Memory.State.store_int32_of_load count (Memory.State.store_store stored₀ restored)
+        exact agrees
+      · cases Memory.State.store_int32_of_load count restored
+        exact agrees
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -353,9 +367,10 @@ variable {program : CheckedProgram} {runtime : Runtime.Interface} {ids : Identif
 slice of `lean_int_to_nat` (`Contract.NatAbs.Slice`) whose `ids.big` names the external of the
 contract of `lean_big_int_to_nat` (`ExternalTarget`), at every runtime that includes the adapted
 `lean_is_scalar` and the contracts of `Contract.NatAbs.family` at a ghost with the frame law: let
-the object at `block`, valid in `memory`, have a count `rc` at a writable location that one
-increment and one drop take to `rc'` (`drops`, at every live count), let `dropped` be `memory`
-with `rc'` stored in that count (`stored`), let the ghost read the object as `i ≥ 0`, and let
+the object at `block`, valid in `memory`, have a count `rc` that one increment and one drop take
+to `rc'` (`drops`, at every live count), let `dropped` be `memory` with `rc'` stored in that count
+at a writable location, or `memory` itself at the count 0 of a persistent object, whose count
+`lean_inc` and `lean_dec` do not write (`drop`), let the ghost read the object as `i ≥ 0`, and let
 `incremented` be the memory of the increment of the count. When every memory that preserves the
 blocks of `incremented` admits the contracts, the call of `lean_int_to_nat` on the object from
 `incremented` runs back to every caller with a value that the ghost reads as `i.toNat` in a final
@@ -377,9 +392,9 @@ theorem intToNat_heap_incremented_callReturn (slice : Contract.NatAbs.Slice prog
     (count : DecRef.CountAt memory block Offset.zero rc)
     (drops : CertiLean.Runtime.RcModel.decRef (CertiLean.Runtime.RcModel.incRefN rc 1) =
       some rc')
-    (stored : memory.store .int32 block 0 (.int rc'.toUInt32) = some dropped)
+    (drop : (memory.store .int32 block 0 (.int rc'.toUInt32) = some dropped ∧
+        memory.validAccess .int32 block 0 .writable = true) ∨ (rc = 0 ∧ dropped = memory))
     (increment : RefCountRuntimeLayer.IncrementMemory memory block 1 incremented)
-    (writable : memory.validAccess .int32 block 0 .writable = true)
     (reading : ghost.intOf memory (.pointer block Offset.zero) = some i)
     (admits : ∀ later : Memory.State, incremented.PreservesExistingBlocks later →
       Contract.NatAbs.family.Admits ghost later) :
@@ -402,6 +417,19 @@ theorem intToNat_heap_incremented_callReturn (slice : Contract.NatAbs.Slice prog
           (.executing caller .skip continuation callerLocals
             (callerTemps.set target result) finalMemory) := by
   have frontierIncremented := increment.nextBlock_eq
+  have dropStore : memory.store .int32 block 0 (.int rc'.toUInt32) = some dropped ∨
+      (rc' = rc ∧ dropped = memory) := by
+    rcases drop with ⟨stored, -⟩ | ⟨rfl, rfl⟩
+    · exact .inl stored
+    · rw [CertiLean.Runtime.RcModel.incRefN_zero, CertiLean.Runtime.RcModel.decRef_zero,
+        Option.some.injEq] at drops
+      exact .inr ⟨drops.symm, rfl⟩
+  have writable : CertiLean.Runtime.RcModel.incRefN rc 1 ≠ 0 →
+      memory.validAccess .int32 block 0 .writable = true := by
+    intro nonzero
+    rcases drop with ⟨-, writable⟩ | ⟨rfl, -⟩
+    · exact writable
+    · exact absurd (CertiLean.Runtime.RcModel.incRefN_zero 1) nonzero
   have validAfter : ∀ {other : Block}, memory.validBlock other → incremented.validBlock other := by
     intro other current
     unfold Memory.State.validBlock at current ⊢
@@ -415,8 +443,8 @@ theorem intToNat_heap_incremented_callReturn (slice : Contract.NatAbs.Slice prog
     have agrees := preserved.agrees block (validAfter valid)
     refine ⟨admits later preserved, ?_, _, _, rfl,
       (agrees.load _ _).symm.trans (increment.countAt count),
-      (agrees.validAccess .int32 0 .writable).symm.trans
-        ((increment.validAccess_eq block).trans writable)⟩
+      fun nonzero => (agrees.validAccess .int32 0 .writable).symm.trans
+        ((increment.validAccess_eq block).trans (writable nonzero))⟩
     simp only [MpzGhost.intOf, ite_true, framed.agrees agrees, framed.incrementMemory increment]
       at reading ⊢
     exact reading
@@ -429,14 +457,21 @@ theorem intToNat_heap_incremented_callReturn (slice : Contract.NatAbs.Slice prog
   have bodyFrontier : memory.nextBlock.toNat ≤ middle.nextBlock.toNat := by
     rw [middleFrontier, ← frontierIncremented]
     exact bodyPreservation.frontierMonotone
-  have droppedFrontier := Memory.State.nextBlock_store stored
+  have droppedFrontier : dropped.nextBlock = memory.nextBlock := by
+    rcases dropStore with stored | ⟨-, rfl⟩
+    · exact Memory.State.nextBlock_store stored
+    · rfl
   have toMiddle : ∀ other, memory.validBlock other → dropped.AgreesAt middle other := by
     intro other current
     by_cases here : other = block
     · subst here
       exact releases.agreesAt_of_increment count drops increment
-        (bodyPreservation.agrees _ (validAfter current)) stored
-    · exact (((Memory.State.store_agreesAt_of_ne here stored).symm.trans
+        (bodyPreservation.agrees _ (validAfter current)) dropStore
+    · have kept : memory.AgreesAt dropped other := by
+        rcases dropStore with stored | ⟨-, rfl⟩
+        · exact Memory.State.store_agreesAt_of_ne here stored
+        · exact Memory.State.AgreesAt.refl _ _
+      exact (((kept).symm.trans
         (increment.agreesAt_of_ne here)).trans
         (bodyPreservation.agrees other (validAfter current))).trans (releases.agreesAt here)
   have preservation : dropped.PreservesExistingBlocks finalMemory := by
@@ -487,8 +522,9 @@ theorem intToNat_heap_incremented_callReturn (slice : Contract.NatAbs.Slice prog
 `lean_int_lt` (with its slice), `lean_inc` and `lean_int_to_nat` (`CallTarget`,
 `ExternalTarget`), at every runtime that includes the adapted `lean_is_scalar`, the reference-count
 rules and the contracts at a ghost with the frame law: let the object at `block`, valid in
-`memory`, have a count `rc` at a writable location that one increment and one drop take to `rc'`
-(`drops`), let `dropped` be `memory` with `rc'` stored in that count (`stored`), and let the ghost
+`memory`, have a count `rc` that one increment and one drop take to `rc'` (`drops`), let `dropped`
+be `memory` with `rc'` stored in that count at a writable location, or `memory` itself at the count
+0 of a persistent object (`drop`), and let the ghost
 read the object as `i ≥ 0`. When every memory whose frontier is not below that of `memory` admits
 the contracts of `Contract.NatAbs.family`, the call of `lean_nat_abs` on the object returns a
 value that the ghost reads as `i.toNat` in a final memory that preserves every block of `dropped`
@@ -524,8 +560,8 @@ theorem natAbs_heap_nonnegative_callReturn (slice : Contract.NatAbs.Slice progra
     (count : DecRef.CountAt memory block Offset.zero rc)
     (drops : CertiLean.Runtime.RcModel.decRef (CertiLean.Runtime.RcModel.incRefN rc 1) =
       some rc')
-    (stored : memory.store .int32 block 0 (.int rc'.toUInt32) = some dropped)
-    (writable : memory.validAccess .int32 block 0 .writable = true)
+    (drop : (memory.store .int32 block 0 (.int rc'.toUInt32) = some dropped ∧
+        memory.validAccess .int32 block 0 .writable = true) ∨ (rc = 0 ∧ dropped = memory))
     (reading : ghost.intOf memory (.pointer block Offset.zero) = some i)
     (admits : ∀ later : Memory.State, memory.nextBlock.toNat ≤ later.nextBlock.toNat →
       Contract.NatAbs.family.Admits ghost later) :
@@ -566,21 +602,45 @@ theorem natAbs_heap_nonnegative_callReturn (slice : Contract.NatAbs.Slice progra
     omega
   have countLess : DecRef.CountAt lessMemory block Offset.zero rc :=
     (agreesLess.load _ _).symm.trans count
-  have writableLess : lessMemory.validAccess .int32 block 0 .writable = true :=
-    (agreesLess.validAccess .int32 0 .writable).symm.trans writable
   have readingLess : ghost.intOf lessMemory (.pointer block Offset.zero) = some i := by
     simp only [MpzGhost.intOf, ite_true, framed.agrees agreesLess] at reading ⊢
     exact reading
-  obtain ⟨bodyStored, bodyStore, -⟩ :=
-    (bodyPreservation.agrees block valid).symm.exists_store stored
-  obtain ⟨droppedLess, storedLess, lessStored⟩ :=
-    bodyToLess.storeExisting (bodyPreservation.validBlock valid) bodyStore
-  obtain ⟨incMemory, increment⟩ :=
-    RefCountRuntimeLayer.exists_incrementMemory (n := 1) countLess writableLess
+  have droppedFrontier : dropped.nextBlock = memory.nextBlock := by
+    rcases drop with ⟨stored, -⟩ | ⟨-, rfl⟩
+    · exact Memory.State.nextBlock_store stored
+    · rfl
+  obtain ⟨bodyStored, droppedLess, incMemory, dropLess, increment, lessStored, cleanup⟩ :
+      ∃ bodyStored droppedLess incMemory : Memory.State,
+        ((lessMemory.store .int32 block 0 (.int rc'.toUInt32) = some droppedLess ∧
+            lessMemory.validAccess .int32 block 0 .writable = true) ∨
+          (rc = 0 ∧ droppedLess = lessMemory)) ∧
+        RefCountRuntimeLayer.IncrementMemory lessMemory block 1 incMemory ∧
+        bodyStored.PreservesExistingBlocks droppedLess ∧
+        ∀ later : Memory.State, bodyStored.PreservesExistingBlocks later → ∃ finalMemory,
+          (clightModel program runtime).freeLocals
+              ((clightModel program runtime).blocksOfLocals locals) later finalMemory ∧
+            dropped.PreservesExistingBlocks finalMemory := by
+    rcases drop with ⟨stored, writable⟩ | ⟨rfl, rfl⟩
+    · have writableLess : lessMemory.validAccess .int32 block 0 .writable = true :=
+        (agreesLess.validAccess .int32 0 .writable).symm.trans writable
+      obtain ⟨bodyStored, bodyStore, -⟩ :=
+        (bodyPreservation.agrees block valid).symm.exists_store stored
+      obtain ⟨droppedLess, storedLess, lessStored⟩ :=
+        bodyToLess.storeExisting (bodyPreservation.validBlock valid) bodyStore
+      obtain ⟨incMemory, increment⟩ :=
+        RefCountRuntimeLayer.exists_incrementMemory (n := 1) countLess writableLess
+      exact ⟨bodyStored, droppedLess, incMemory, .inl ⟨storedLess, writableLess⟩, increment,
+        lessStored, fun _ preserved =>
+          Memory.functionEntry_freeLocalsAfterStore program runtime entry valid stored bodyStore
+            preserved⟩
+    · exact ⟨bodyMemory, lessMemory, lessMemory, .inr ⟨rfl, rfl⟩,
+        ⟨0, countLess, .inr ⟨CertiLean.Runtime.RcModel.incRefN_zero 1, rfl⟩⟩, bodyToLess,
+        fun _ preserved =>
+          Memory.functionEntry_freeLocalsAfterPreservation program runtime entry preserved⟩
   obtain ⟨result, returnMemory, returnPreservation, natReading, tagged, large, toNatTraces,
       toNatRun⟩ :=
     intToNat_heap_incremented_callReturn slice isScalar bigTarget contracts framed
-      nonnegative validLess countLess drops storedLess increment writableLess readingLess
+      nonnegative validLess countLess drops dropLess increment readingLess
       (fun later preserved => admits later (by
         have frontier := preserved.frontierMonotone
         rw [increment.nextBlock_eq] at frontier
@@ -604,8 +664,7 @@ theorem natAbs_heap_nonnegative_callReturn (slice : Contract.NatAbs.Slice progra
         rw [← (increment.agreesAt_of_ne apart).dereferenceLocation]
         exact lessRead.dereference }
   obtain ⟨finalMemory, freeLocals, finalPreservation⟩ :=
-    Memory.functionEntry_freeLocalsAfterStore program runtime entry valid stored bodyStore
-      (lessStored.trans returnPreservation)
+    cleanup _ (lessStored.trans returnPreservation)
   let boxFunction :=
     (Laws.globalEnvironment program runtime bodyMemory).resolveFunctionMember
       boxTarget.namesNodup boxTarget.member locals (entry.localAbsent boxTarget.absent)
@@ -642,7 +701,7 @@ theorem natAbs_heap_nonnegative_callReturn (slice : Contract.NatAbs.Slice progra
   · obtain ⟨fresh, rfl, beyond, inside, freshCount, freshWritable⟩ := large bigResult
     have agrees := keptFresh beyond
     refine ⟨fresh, rfl, ?_, ?_, ?_, ?_⟩
-    · rw [Memory.State.nextBlock_store stored]
+    · rw [droppedFrontier]
       exact Nat.le_trans toLess.frontierMonotone beyond
     · rw [frontierFinal]
       exact inside
@@ -856,7 +915,7 @@ theorem intToNat_consumed_callReturn (slice : Contract.NatAbs.Slice program ids)
     intro later preserved
     have agrees := preserved.agrees block valid
     refine ⟨admits later preserved, ?_, _, _, rfl, (agrees.load _ _).symm.trans count,
-      (agrees.validAccess .int32 0 .writable).symm.trans writable⟩
+      fun _ => (agrees.validAccess .int32 0 .writable).symm.trans writable⟩
     simp only [MpzGhost.intOf, ite_true, framed.agrees agrees] at reading ⊢
     exact reading
   obtain ⟨bodyMemory, result, callMemory, finalMemory, bodyPreservation,
@@ -1123,8 +1182,9 @@ theorem natAbs_negative_callReturn (slice : Contract.NatAbs.Slice program ids)
 `ExternalTarget`), at every runtime that includes the adapted `lean_is_scalar`, the
 reference-count rules and the contracts at a ghost with the frame law: let the ghost read `x` as
 `i` in every memory that preserves the blocks of `memory`; when `i ≥ 0` and `x` points to an
-object, let the object be valid with a count `rc` at a writable location that one increment and
-one drop take to `rc'`, and let `dropped` be `memory` with `rc'` stored in that count (`counted`);
+object, let the object be valid with a count `rc` that one increment and one drop take to `rc'`,
+and let `dropped` be `memory` with `rc'` stored in that count at a writable location, or `memory`
+itself at the count 0 (`counted`);
 otherwise let `dropped` be `memory` (`otherwise`); and let `negFunction` return `-i`
 (`IntArithBig.CallReturnsInt`) from every memory whose frontier is not below that of `memory` and
 at which `x` reads `i` at every later memory. When every memory whose frontier is not below that of
@@ -1171,8 +1231,9 @@ theorem natAbs_callReturn (slice : Contract.NatAbs.Slice program ids)
       memory.validBlock block ∧ ∃ rc rc' : Int32, DecRef.CountAt memory block Offset.zero rc ∧
         CertiLean.Runtime.RcModel.decRef (CertiLean.Runtime.RcModel.incRefN rc 1) =
           some rc' ∧
-        memory.store .int32 block 0 (.int rc'.toUInt32) = some dropped ∧
-        memory.validAccess .int32 block 0 .writable = true)
+        ((memory.store .int32 block 0 (.int rc'.toUInt32) = some dropped ∧
+            memory.validAccess .int32 block 0 .writable = true) ∨
+          (rc = 0 ∧ dropped = memory)))
     (otherwise : (i < 0 ∨ ∀ block : Block, x ≠ .pointer block Offset.zero) → dropped = memory)
     (negReturns : i < 0 → ∀ start : Memory.State, memory.nextBlock.toNat ≤ start.nextBlock.toNat →
       (∀ later : Memory.State, start.PreservesExistingBlocks later → ghost.intOf later x = some i) →
@@ -1197,10 +1258,10 @@ theorem natAbs_callReturn (slice : Contract.NatAbs.Slice program ids)
   · obtain rfl := otherwise (.inr fun _ same => by cases same)
     exact natAbs_tagged_nonnegative_callReturn slice isScalar refCounts boxTarget compareSlice
       lessTarget incTarget toNatTarget compareContracts nonnegative reading
-  · obtain ⟨valid, rc, rc', count, drops, stored, writable⟩ := counted nonnegative block rfl
+  · obtain ⟨valid, rc, rc', count, drops, drop⟩ := counted nonnegative block rfl
     exact natAbs_heap_nonnegative_callReturn slice isScalar refCounts bigTarget boxTarget
       compareSlice lessTarget incTarget toNatTarget compareContracts contracts framed nonnegative
-      valid count drops stored writable reading admits
+      valid count drops drop reading admits
 
 /-- The premises of the theorems above on the ghost and the count hold together: the ghost
 `MpzGhost.ofExtent` has the frame law and admits the contracts at every memory, and the count `1`

@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Block.Basic
+import CertiLean.Simulation.Block.IfLowering
 import CertiLean.Simulation.Block.Switch
 
 /-!
@@ -13,8 +14,9 @@ import CertiLean.Simulation.Block.Switch
 Lowering and execution facts for the two routes by which the emitter compiles an impure
 LCNF `cases` node, and the `BasicBlockSimulation` constructors built from them.
 `OptimizedIfLowering` certifies the checked lowering of the Surface-C `if` used for
-optimized two-arm cases, with forward lowering equations for that shape and for a
-general `switch` (`lower_optimizedIf_codeBlocks`, `lower_switch`).
+optimized two-arm cases (its inversion is `IfLowering.ofLowering`), with forward
+lowering equations for that shape and for a general `switch`
+(`lower_optimizedIf_codeBlocks`, `lower_switch`).
 `SelectedOptimizedCaseLowering` records that the two-constructor and constructor/default
 optimizations keep the arm chosen by the source semantics.
 
@@ -39,36 +41,16 @@ open CertiLean.CompCert.V318
 
 /--
 State-indexed certificate for checked lowering of the exact Surface-C `if`
-shape emitted for optimized two-arm cases.
+shape emitted for optimized two-arm cases: the `IfLowering` of two code-block branches.
 -/
-structure OptimizedIfLowering
+abbrev OptimizedIfLowering
     (context : ToClight.Context)
     (initialState finalState : ToClight.State)
     (condition : Surface.Expr)
     (thenBody elseBody : List Surface.Statement)
-    (clightStatement : Clight.Statement) : Type where
-  conditionResult : ToClight.LoweredExpr
-  conditionState : ToClight.State
-  thenStatement : Clight.Statement
-  thenState : ToClight.State
-  elseStatement : Clight.Statement
-  conditionLowering :
-    (ToClight.lowerExpr context condition).run initialState =
-      .ok (conditionResult, conditionState)
-  thenLowering :
-    (ToClight.lowerStatement context
-        (.codeBlock thenBody)).run conditionState =
-      .ok (thenStatement, thenState)
-  elseLowering :
-    (ToClight.lowerStatement context
-        (.codeBlock elseBody)).run thenState =
-      .ok (elseStatement, finalState)
-  clightShape :
-    clightStatement =
-      .sequence
-        (Clight.Statement.makeSeq conditionResult.setup)
-        (.ifThenElse conditionResult.value
-          thenStatement elseStatement)
+    (clightStatement : Clight.Statement) : Type :=
+  IfLowering context initialState finalState condition (.codeBlock thenBody) (.codeBlock elseBody)
+    clightStatement
 
 /--
 Every successful checked lowering of an emitted optimized `if`
@@ -88,45 +70,8 @@ theorem OptimizedIfLowering.of_lowerStatement
         .ok (clightStatement, finalState)) :
     Nonempty
       (OptimizedIfLowering context initialState finalState
-        condition thenBody elseBody clightStatement) := by
-  rw [ToClight.lowerStatement, StateT.run_bind] at hlowering
-  cases hcondition :
-      (ToClight.lowerExpr context condition).run initialState with
-  | error error =>
-      rw [hcondition] at hlowering
-      cases hlowering
-  | ok conditionResult =>
-      rcases conditionResult with ⟨conditionResult, conditionState⟩
-      rw [hcondition] at hlowering
-      simp only [Bind.bind, Except.bind] at hlowering
-      unfold StateT.bind at hlowering
-      simp only [StateT.run, Bind.bind, Pure.pure,
-        Except.bind] at hlowering
-      unfold StateT.pure at hlowering
-      simp only [Pure.pure, Except.pure] at hlowering
-      cases hthen :
-          ToClight.lowerStatement context
-            (.codeBlock thenBody) conditionState with
-      | error error =>
-          simp only [hthen] at hlowering
-          cases hlowering
-      | ok thenResult =>
-          rcases thenResult with ⟨thenStatement, thenState⟩
-          simp only [hthen] at hlowering
-          cases helse :
-              ToClight.lowerStatement context
-                (.codeBlock elseBody) thenState with
-          | error error =>
-              simp only [helse] at hlowering
-              cases hlowering
-          | ok elseResult =>
-              rcases elseResult with ⟨elseStatement, elseState⟩
-              simp only [helse] at hlowering
-              cases hlowering
-              exact
-                ⟨⟨conditionResult, conditionState,
-                    thenStatement, thenState, elseStatement,
-                    hcondition, hthen, helse, rfl⟩⟩
+        condition thenBody elseBody clightStatement) :=
+  ⟨IfLowering.ofLowering hlowering nofun⟩
 
 /--
 Forward checked-lowering equation for the optimized-case
@@ -1233,5 +1178,5 @@ end CertiLean.EmitC.SemanticBridge
 
 /- Realized here, once, for the modules that use them (each would otherwise realize its own copy): the `congr_simp`
 lemmas below. -/
-attribute [local simp] CertiLean.EmitC.SemanticBridge.OptimizedIfLowering.mk.congr_simp
+attribute [local simp] CertiLean.EmitC.IfLowering.mk.congr_simp
   CertiLean.EmitC.SemanticBridge.SelectedOptimizedCaseLowering.mk.congr_simp

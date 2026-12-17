@@ -36,8 +36,8 @@ The concrete layout environment of the replacement runtime header maps the
 theorem compositeEnvironment_objectComposite :
     Program.GeneratedMainInlineHeader.compositeEnvironment
         Program.GeneratedMainInlineHeader.identifiers.projection.objectComposite =
-      some (ConcreteTypeLayout.ObjectTag.objectLayout
-        (tagIds Program.GeneratedMainInlineHeader.identifiers)) := by
+      some (InlineHeaderClight.objectTagIdentifiers
+        Program.GeneratedMainInlineHeader.identifiers).objectLayout := by
   simp [Program.GeneratedMainInlineHeader.compositeEnvironment,
     CompositeEnvironment.set,
     Ne.symm Program.GeneratedMainInlineHeader.onceCell_ne_objectComposite,
@@ -132,8 +132,9 @@ The LP64 context's `lean_object` type is the object type of the
 -/
 theorem leanObjectType_eq_objectType :
     LP64ClightContext.context.leanObjectType =
-      LeanObjectTagClight.objectType
-        (tagIds Program.GeneratedMainInlineHeader.identifiers) :=
+      (InlineHeaderClight.objectTagIdentifiers
+          Program.GeneratedMainInlineHeader.identifiers).objectType
+        :=
   rfl
 
 end CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer

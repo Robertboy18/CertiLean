@@ -19,10 +19,12 @@ the result, the decrement of `res`, and the return.
 is set to zero.
 
 For the error branch, `ReturnResultErrorLoweringData` records the exact
-checked-Clight shape and names its error-printing, decrement and return statements.
+checked-Clight shape: the error-printing and decrement calls on `res` as
+`resultCallStatement`s, then its return statement.
 `ReturnResultErrorExecutionResources` executes that branch. Each resource family
-provides per-statement and combined traces, a `branchExecution` theorem and a `steps`
-theorem for the whole branch.
+provides per-statement and branch traces, a `branchExecution` theorem and a `steps`
+theorem for the whole conditional, which steps through `callBranchTraces` of the
+condition callee traces and the branch traces.
 -/
 
 namespace CertiLean.EmitC.GeneratedMainSimulation
@@ -77,8 +79,9 @@ structure ReturnResultExitCodeExecutionResources
           (.tempVariable conditionEq.resultTemporary
             ScalarClight.boolType)
           (.sequence exitEq.declarationStatement
-            (.sequence exitEq.decrementStatement
-              exitEq.returnStatement))
+            (.sequence (resultCallStatement context
+                exitEq.decrementFunctionIdentifier exitEq.resultIdentifier)
+              (returnVariableStatement exitEq.returnIdentifier)))
           data.returnResult.elseStatement)
         continuation)
       locals initialTemps initialMemory conditionMemory
@@ -95,8 +98,9 @@ structure ReturnResultExitCodeExecutionResources
   declaration :
     ResolvedSequentialCallAssignmentResources model functionEntry caller
       (.sequence
-        (.sequence exitEq.decrementStatement
-          exitEq.returnStatement)
+        (.sequence (resultCallStatement context
+            exitEq.decrementFunctionIdentifier exitEq.resultIdentifier)
+          (returnVariableStatement exitEq.returnIdentifier))
         continuation)
       locals
       (initialTemps.set conditionEq.resultTemporary
@@ -116,12 +120,12 @@ structure ReturnResultExitCodeExecutionResources
       [.tempVariable exitEq.getValueTemporary
         (GeneratedMain.objectPointerType context)]
       [GeneratedMain.objectPointerType context]
-      uint32Type Clight.defaultCallingConvention
+      ScalarClight.uint32Type Clight.defaultCallingConvention
       (.variable exitEq.returnIdentifier
         EntryAdapter.signedIntType)
   decrement :
     ResolvedVoidCallResources model functionEntry caller
-      (.sequence exitEq.returnStatement continuation)
+      (.sequence (returnVariableStatement exitEq.returnIdentifier) continuation)
       locals
       (((initialTemps.set conditionEq.resultTemporary
           condition.resultValue).set
@@ -156,41 +160,8 @@ structure ReturnResultExitCodeExecutionResources
     model.freeLocals (model.blocksOfLocals locals)
       decrementMemory finalMemory
 
-/-- The traces of the `lean_io_result_is_ok(res)` condition call on the exit-code path: three empty traces followed by
-the callee traces. -/
-def ReturnResultExitCodeExecutionResources.conditionTraces
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {conditionEq : ReturnResultConditionLoweringData data}
-    {exitEq : ReturnResultExitCodeLoweringData data}
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {caller : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {initialTemps : ClightSemantics.TempEnvironment model}
-    {initialMemory : model.Memory}
-    (resources :
-      ReturnResultExitCodeExecutionResources data conditionEq exitEq
-        model functionEntry caller continuation locals initialTemps
-        initialMemory) :
-    List model.Trace :=
-  [model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
-    resources.condition.calleeTraces
-
-/-- The traces of the declaration of `ret` from `lean_unbox_uint32(lean_io_result_get_value(res))`. -/
+/-- The traces of the declaration of `ret` from `lean_unbox_uint32(lean_io_result_get_value(res))`:
+`sequentialCallTraces` of the callee traces of the two calls. -/
 def ReturnResultExitCodeExecutionResources.declarationTraces
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -220,41 +191,8 @@ def ReturnResultExitCodeExecutionResources.declarationTraces
         model functionEntry caller continuation locals initialTemps
         initialMemory) :
     List model.Trace :=
-  resources.declaration.traces
-
-/-- The traces of the `lean_dec_ref(res)` call on the exit-code path: three empty traces followed by the callee
-traces. -/
-def ReturnResultExitCodeExecutionResources.decrementTraces
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {conditionEq : ReturnResultConditionLoweringData data}
-    {exitEq : ReturnResultExitCodeLoweringData data}
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {caller : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {initialTemps : ClightSemantics.TempEnvironment model}
-    {initialMemory : model.Memory}
-    (resources :
-      ReturnResultExitCodeExecutionResources data conditionEq exitEq
-        model functionEntry caller continuation locals initialTemps
-        initialMemory) :
-    List model.Trace :=
-  [model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
-    resources.decrement.calleeTraces
+  sequentialCallTraces model resources.declaration.first.calleeTraces
+    resources.declaration.second.calleeTraces
 
 /-- The traces of the exit-code branch: the declaration and decrement traces with the empty traces of the sequencing
 steps, then three empty traces for the return. -/
@@ -289,42 +227,9 @@ def ReturnResultExitCodeExecutionResources.branchTraces
     List model.Trace :=
   model.emptyTrace :: resources.declarationTraces ++
     model.emptyTrace ::
-      (model.emptyTrace :: resources.decrementTraces ++
+      (model.emptyTrace :: ([model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
+          resources.decrement.calleeTraces) ++
         model.emptyTrace :: [model.emptyTrace, model.emptyTrace, model.emptyTrace])
-
-/-- The traces of the final result conditional on the exit-code path: an empty trace, the condition traces, two empty
-traces, then the branch traces. -/
-def ReturnResultExitCodeExecutionResources.traces
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {conditionEq : ReturnResultConditionLoweringData data}
-    {exitEq : ReturnResultExitCodeLoweringData data}
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {caller : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {initialTemps : ClightSemantics.TempEnvironment model}
-    {initialMemory : model.Memory}
-    (resources :
-      ReturnResultExitCodeExecutionResources data conditionEq exitEq
-        model functionEntry caller continuation locals initialTemps
-        initialMemory) :
-    List model.Trace :=
-  model.emptyTrace :: resources.conditionTraces ++
-    model.emptyTrace :: model.emptyTrace :: resources.branchTraces
 
 section ExitCode
 
@@ -354,8 +259,9 @@ theorem ReturnResultExitCodeExecutionResources.branchExecution
     ClightSemantics.Steps model functionEntry
       (.executing caller
         (.sequence exitEq.declarationStatement
-          (.sequence exitEq.decrementStatement
-            exitEq.returnStatement))
+          (.sequence (resultCallStatement context
+              exitEq.decrementFunctionIdentifier exitEq.resultIdentifier)
+            (returnVariableStatement exitEq.returnIdentifier)))
         continuation locals
         (initialTemps.set conditionEq.resultTemporary
           resources.condition.resultValue)
@@ -366,8 +272,8 @@ theorem ReturnResultExitCodeExecutionResources.branchExecution
   clight_steps [resources.declaration.steps, resources.decrement.steps,
     resources.returnEvaluation, resources.returnCast, resources.freeLocals]
 
-/-- On the exit-code path, `data.returnResultStatement` steps through `resources.traces` to the state returning
-`returnedValue` to the caller continuation with `finalMemory`. -/
+/-- On the exit-code path, `data.returnResultStatement` steps through `callBranchTraces` of the condition callee traces
+and `branchTraces` to the state returning `returnedValue` to the caller continuation with `finalMemory`. -/
 theorem ReturnResultExitCodeExecutionResources.steps
     (resources :
       ReturnResultExitCodeExecutionResources data conditionEq exitEq
@@ -376,12 +282,12 @@ theorem ReturnResultExitCodeExecutionResources.steps
     ClightSemantics.Steps model functionEntry
       (.executing caller data.returnResultStatement
         continuation locals initialTemps initialMemory)
-      resources.traces
+      (callBranchTraces model resources.condition.calleeTraces resources.branchTraces)
       (.returning resources.returnedValue
         continuation.callContinuation resources.finalMemory) := by
-  rw [data.returnResult.statement_eq,
-    conditionEq.lowered_eq,
-    exitEq.thenStatement_eq_named]
+  simp only [data.returnResult.statement_eq]
+  simp only [conditionEq.lowered_eq]
+  rw [exitEq.thenStatement_eq_named]
   clight_steps [resources.condition.steps, resources.conditionTrue,
     resources.branchExecution]
 
@@ -430,8 +336,9 @@ structure ReturnResultNoExitExecutionResources
           (.tempVariable conditionEq.resultTemporary
             ScalarClight.boolType)
           (.sequence noExitEq.assignmentStatement
-            (.sequence noExitEq.decrementStatement
-              noExitEq.returnStatement))
+            (.sequence (resultCallStatement context
+                noExitEq.decrementFunctionIdentifier noExitEq.resultIdentifier)
+              (returnVariableStatement noExitEq.returnIdentifier)))
           data.returnResult.elseStatement)
         continuation)
       locals initialTemps initialMemory conditionMemory
@@ -451,7 +358,7 @@ structure ReturnResultNoExitExecutionResources
   zeroCast :
     model.cast
         (model.intValue (UInt32.ofNat 0))
-        integerZeroExpression.typeOf
+        EntryAdapter.zeroArgument.typeOf
         EntryAdapter.signedIntType conditionMemory =
       some zeroConverted
   assignZero :
@@ -460,7 +367,7 @@ structure ReturnResultNoExitExecutionResources
       zeroConverted assignmentMemory
   decrement :
     ResolvedVoidCallResources model functionEntry caller
-      (.sequence noExitEq.returnStatement continuation)
+      (.sequence (returnVariableStatement noExitEq.returnIdentifier) continuation)
       locals
       (initialTemps.set conditionEq.resultTemporary
         condition.resultValue)
@@ -486,73 +393,6 @@ structure ReturnResultNoExitExecutionResources
   freeLocals :
     model.freeLocals (model.blocksOfLocals locals)
       decrementMemory finalMemory
-
-/-- The traces of the `lean_io_result_is_ok(res)` condition call on the no-exit path: three empty traces followed by the
-callee traces. -/
-def ReturnResultNoExitExecutionResources.conditionTraces
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {conditionEq : ReturnResultConditionLoweringData data}
-    {noExitEq : ReturnResultNoExitLoweringData data}
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {caller : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {initialTemps : ClightSemantics.TempEnvironment model}
-    {initialMemory : model.Memory}
-    (resources :
-      ReturnResultNoExitExecutionResources data conditionEq noExitEq
-        model functionEntry caller continuation locals initialTemps
-        initialMemory) :
-    List model.Trace :=
-  [model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
-    resources.condition.calleeTraces
-
-/-- The traces of the `lean_dec_ref(res)` call on the no-exit path: three empty traces followed by the callee traces. -/
-def ReturnResultNoExitExecutionResources.decrementTraces
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {conditionEq : ReturnResultConditionLoweringData data}
-    {noExitEq : ReturnResultNoExitLoweringData data}
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {caller : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {initialTemps : ClightSemantics.TempEnvironment model}
-    {initialMemory : model.Memory}
-    (resources :
-      ReturnResultNoExitExecutionResources data conditionEq noExitEq
-        model functionEntry caller continuation locals initialTemps
-        initialMemory) :
-    List model.Trace :=
-  [model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
-    resources.decrement.calleeTraces
 
 /-- The traces of the no-exit branch: the empty traces of `ret = 0` and of the sequencing steps, the decrement traces,
 then three empty traces for the return. -/
@@ -587,42 +427,9 @@ def ReturnResultNoExitExecutionResources.branchTraces
     List model.Trace :=
   model.emptyTrace :: [model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
     model.emptyTrace ::
-      (model.emptyTrace :: resources.decrementTraces ++
+      (model.emptyTrace :: ([model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
+          resources.decrement.calleeTraces) ++
         model.emptyTrace :: [model.emptyTrace, model.emptyTrace, model.emptyTrace])
-
-/-- The traces of the final result conditional on the no-exit path: an empty trace, the condition traces, two empty
-traces, then the branch traces. -/
-def ReturnResultNoExitExecutionResources.traces
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {conditionEq : ReturnResultConditionLoweringData data}
-    {noExitEq : ReturnResultNoExitLoweringData data}
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {caller : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {initialTemps : ClightSemantics.TempEnvironment model}
-    {initialMemory : model.Memory}
-    (resources :
-      ReturnResultNoExitExecutionResources data conditionEq noExitEq
-        model functionEntry caller continuation locals initialTemps
-        initialMemory) :
-    List model.Trace :=
-  model.emptyTrace :: resources.conditionTraces ++
-    model.emptyTrace :: model.emptyTrace :: resources.branchTraces
 
 section NoExit
 
@@ -652,8 +459,9 @@ theorem ReturnResultNoExitExecutionResources.branchExecution
     ClightSemantics.Steps model functionEntry
       (.executing caller
         (.sequence noExitEq.assignmentStatement
-          (.sequence noExitEq.decrementStatement
-            noExitEq.returnStatement))
+          (.sequence (resultCallStatement context
+              noExitEq.decrementFunctionIdentifier noExitEq.resultIdentifier)
+            (returnVariableStatement noExitEq.returnIdentifier)))
         continuation locals
         (initialTemps.set conditionEq.resultTemporary
           resources.condition.resultValue)
@@ -665,8 +473,8 @@ theorem ReturnResultNoExitExecutionResources.branchExecution
     resources.zeroCast, resources.assignZero, resources.decrement.steps,
     resources.returnEvaluation, resources.returnCast, resources.freeLocals]
 
-/-- On the no-exit path, `data.returnResultStatement` steps through `resources.traces` to the state returning
-`returnedValue` to the caller continuation with `finalMemory`. -/
+/-- On the no-exit path, `data.returnResultStatement` steps through `callBranchTraces` of the condition callee traces
+and `branchTraces` to the state returning `returnedValue` to the caller continuation with `finalMemory`. -/
 theorem ReturnResultNoExitExecutionResources.steps
     (resources :
       ReturnResultNoExitExecutionResources data conditionEq noExitEq
@@ -675,12 +483,12 @@ theorem ReturnResultNoExitExecutionResources.steps
     ClightSemantics.Steps model functionEntry
       (.executing caller data.returnResultStatement
         continuation locals initialTemps initialMemory)
-      resources.traces
+      (callBranchTraces model resources.condition.calleeTraces resources.branchTraces)
       (.returning resources.returnedValue
         continuation.callContinuation resources.finalMemory) := by
-  rw [data.returnResult.statement_eq,
-    conditionEq.lowered_eq,
-    noExitEq.thenStatement_eq_named]
+  simp only [data.returnResult.statement_eq]
+  simp only [conditionEq.lowered_eq]
+  rw [noExitEq.thenStatement_eq_named]
   clight_steps [resources.condition.steps, resources.conditionTrue,
     resources.branchExecution]
 
@@ -827,56 +635,6 @@ noncomputable def
     ReturnResultErrorLoweringData data :=
   Classical.choice data.returnResultError_nonempty
 
-/-- The lowered statement `lean_io_result_show_error(res)` of the error branch. -/
-def ReturnResultErrorLoweringData.showErrorStatement
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    (exact : ReturnResultErrorLoweringData data) :
-    Clight.Statement :=
-  .sequence .skip
-    (.call none
-      (voidObjectArgumentFunction context
-        exact.showErrorFunctionIdentifier)
-      [GeneratedMain.resultExpression context
-        exact.resultIdentifier])
-
-/-- The lowered statement `lean_dec_ref(res)` of the error branch. -/
-def ReturnResultErrorLoweringData.decrementStatement
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    (exact : ReturnResultErrorLoweringData data) :
-    Clight.Statement :=
-  .sequence .skip
-    (.call none
-      (voidObjectArgumentFunction context
-        exact.decrementFunctionIdentifier)
-      [GeneratedMain.resultExpression context
-        exact.resultIdentifier])
-
 /-- The lowered statement `return 1` of the error branch. -/
 def ReturnResultErrorLoweringData.returnStatement
     {moduleName : Name}
@@ -898,8 +656,8 @@ def ReturnResultErrorLoweringData.returnStatement
   .sequence .skip
     (.return (some ScalarClight.one))
 
-/-- The lowered else branch of the result conditional is the right-nested sequence of `showErrorStatement`,
-`decrementStatement` and `returnStatement`. -/
+/-- The lowered else branch of the result conditional is the right-nested sequence of the `resultCallStatement`s of
+`lean_io_result_show_error(res)` and `lean_dec_ref(res)`, then `returnStatement`. -/
 theorem ReturnResultErrorLoweringData.elseStatement_eq_named
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -917,11 +675,12 @@ theorem ReturnResultErrorLoweringData.elseStatement_eq_named
     {data : InitializationPrefixLoweringData certificate}
     (exact : ReturnResultErrorLoweringData data) :
     data.returnResult.elseStatement =
-      .sequence exact.showErrorStatement
-        (.sequence exact.decrementStatement
+      .sequence (resultCallStatement context
+          exact.showErrorFunctionIdentifier exact.resultIdentifier)
+        (.sequence (resultCallStatement context
+            exact.decrementFunctionIdentifier exact.resultIdentifier)
           exact.returnStatement) := by
-  simpa [ReturnResultErrorLoweringData.showErrorStatement,
-    ReturnResultErrorLoweringData.decrementStatement,
+  simpa [resultCallStatement,
     ReturnResultErrorLoweringData.returnStatement,
     Clight.Statement.sourceSeq,
     Clight.Statement.sourceSequence] using exact.elseStatement_eq
@@ -967,8 +726,10 @@ structure ReturnResultErrorExecutionResources
           (.tempVariable conditionEq.resultTemporary
             ScalarClight.boolType)
           data.returnResult.thenStatement
-          (.sequence errorEq.showErrorStatement
-            (.sequence errorEq.decrementStatement
+          (.sequence (resultCallStatement context
+              errorEq.showErrorFunctionIdentifier errorEq.resultIdentifier)
+            (.sequence (resultCallStatement context
+                errorEq.decrementFunctionIdentifier errorEq.resultIdentifier)
               errorEq.returnStatement)))
         continuation)
       locals initialTemps initialMemory conditionMemory
@@ -985,7 +746,8 @@ structure ReturnResultErrorExecutionResources
   showError :
     ResolvedVoidCallResources model functionEntry caller
       (.sequence
-        (.sequence errorEq.decrementStatement
+        (.sequence (resultCallStatement context
+            errorEq.decrementFunctionIdentifier errorEq.resultIdentifier)
           errorEq.returnStatement)
         continuation)
       locals
@@ -1021,40 +783,6 @@ structure ReturnResultErrorExecutionResources
     model.freeLocals (model.blocksOfLocals locals)
       decrementMemory finalMemory
 
-/-- The traces of the `lean_io_result_is_ok(res)` condition call on the error path: three empty traces followed by the
-callee traces. -/
-def ReturnResultErrorExecutionResources.conditionTraces
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {conditionEq : ReturnResultConditionLoweringData data}
-    {errorEq : ReturnResultErrorLoweringData data}
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {caller : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {initialTemps : ClightSemantics.TempEnvironment model}
-    {initialMemory : model.Memory}
-    (resources :
-      ReturnResultErrorExecutionResources data conditionEq errorEq
-        model functionEntry caller continuation locals initialTemps
-        initialMemory) :
-    List model.Trace :=
-  [model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
-    resources.condition.calleeTraces
-
 /-- The traces of the `lean_io_result_show_error(res)` call: three empty traces followed by the callee traces. -/
 def ReturnResultErrorExecutionResources.showErrorTraces
     {moduleName : Name}
@@ -1087,39 +815,6 @@ def ReturnResultErrorExecutionResources.showErrorTraces
     List model.Trace :=
   [model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
     resources.showError.calleeTraces
-
-/-- The traces of the `lean_dec_ref(res)` call on the error path: three empty traces followed by the callee traces. -/
-def ReturnResultErrorExecutionResources.decrementTraces
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {conditionEq : ReturnResultConditionLoweringData data}
-    {errorEq : ReturnResultErrorLoweringData data}
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {caller : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {initialTemps : ClightSemantics.TempEnvironment model}
-    {initialMemory : model.Memory}
-    (resources :
-      ReturnResultErrorExecutionResources data conditionEq errorEq
-        model functionEntry caller continuation locals initialTemps
-        initialMemory) :
-    List model.Trace :=
-  [model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
-    resources.decrement.calleeTraces
 
 /-- The traces of the error branch: the error-printing and decrement traces with the empty traces of the sequencing
 steps, then three empty traces for the return. -/
@@ -1154,42 +849,9 @@ def ReturnResultErrorExecutionResources.branchTraces
     List model.Trace :=
   model.emptyTrace :: resources.showErrorTraces ++
     model.emptyTrace ::
-      (model.emptyTrace :: resources.decrementTraces ++
+      (model.emptyTrace :: ([model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
+          resources.decrement.calleeTraces) ++
         model.emptyTrace :: [model.emptyTrace, model.emptyTrace, model.emptyTrace])
-
-/-- The traces of the final result conditional on the error path: an empty trace, the condition traces, two empty
-traces, then the branch traces. -/
-def ReturnResultErrorExecutionResources.traces
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {conditionEq : ReturnResultConditionLoweringData data}
-    {errorEq : ReturnResultErrorLoweringData data}
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {caller : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {initialTemps : ClightSemantics.TempEnvironment model}
-    {initialMemory : model.Memory}
-    (resources :
-      ReturnResultErrorExecutionResources data conditionEq errorEq
-        model functionEntry caller continuation locals initialTemps
-        initialMemory) :
-    List model.Trace :=
-  model.emptyTrace :: resources.conditionTraces ++
-    model.emptyTrace :: model.emptyTrace :: resources.branchTraces
 
 section Error
 
@@ -1218,8 +880,10 @@ theorem ReturnResultErrorExecutionResources.branchExecution
         initialMemory) :
     ClightSemantics.Steps model functionEntry
       (.executing caller
-        (.sequence errorEq.showErrorStatement
-          (.sequence errorEq.decrementStatement
+        (.sequence (resultCallStatement context
+            errorEq.showErrorFunctionIdentifier errorEq.resultIdentifier)
+          (.sequence (resultCallStatement context
+              errorEq.decrementFunctionIdentifier errorEq.resultIdentifier)
             errorEq.returnStatement))
         continuation locals
         (initialTemps.set conditionEq.resultTemporary
@@ -1231,8 +895,8 @@ theorem ReturnResultErrorExecutionResources.branchExecution
   clight_steps [resources.showError.steps, resources.decrement.steps,
     resources.returnCast, resources.freeLocals]
 
-/-- On the error path, `data.returnResultStatement` steps through `resources.traces` to the state returning
-`returnedValue` to the caller continuation with `finalMemory`. -/
+/-- On the error path, `data.returnResultStatement` steps through `callBranchTraces` of the condition callee traces and
+`branchTraces` to the state returning `returnedValue` to the caller continuation with `finalMemory`. -/
 theorem ReturnResultErrorExecutionResources.steps
     (resources :
       ReturnResultErrorExecutionResources data conditionEq errorEq
@@ -1241,12 +905,12 @@ theorem ReturnResultErrorExecutionResources.steps
     ClightSemantics.Steps model functionEntry
       (.executing caller data.returnResultStatement
         continuation locals initialTemps initialMemory)
-      resources.traces
+      (callBranchTraces model resources.condition.calleeTraces resources.branchTraces)
       (.returning resources.returnedValue
         continuation.callContinuation resources.finalMemory) := by
-  rw [data.returnResult.statement_eq,
-    conditionEq.lowered_eq,
-    errorEq.elseStatement_eq_named]
+  simp only [data.returnResult.statement_eq]
+  simp only [conditionEq.lowered_eq]
+  rw [errorEq.elseStatement_eq_named]
   clight_steps [resources.condition.steps, resources.conditionFalse,
     resources.branchExecution]
 

@@ -14,7 +14,7 @@ import CertiLean.EndToEnd.Runtime.CalledExternalsKey
 `calledExternalList program functions` lists the external functions that `program` defines at the
 callees of `functions`; `calledExternals_eq_of_check` turns a kernel evaluation of that list into
 the set `Source.Claim.CalledExternals`. The two programs of the call-chain and `wrapOf` examples
-use it in their `calledExternals_eq`.
+use it in `CallChain.topReturnsField` and `WrapOf.wrapOfReturns_some_of_includesFor`.
 
 `callChain_callsClosed` and `wrapOf_callsClosed` are the statements of the retired
 `CallChain.callsClosed` and `WrapOf.callsClosed`, the kernel check `Source.Claim.callsClosedCheck`
@@ -72,10 +72,15 @@ empty set. -/
 example (program : CheckedProgram) : CalledExternals program [] = fun _ => False :=
   calledExternals_eq_of_check [] (by simp [calledExternalList, calleesOf]) fun _ => by simp
 
-/-- The set of `wrapOf` from the general theorem, through `WrapOf.calledExternals_eq`. -/
+/-- The set of `wrapOf` from the general theorem: it is `WrapOf.CalledExternal`, whose second
+member is `lean_alloc_ctor`. -/
 example : CalledExternals EndToEnd.WrapOf.checked EndToEnd.WrapOf.functionIdentifiers
     (ConstructorAllocation.external LP64ClightContext.context) := by
-  rw [EndToEnd.WrapOf.calledExternals_eq]
+  rw [calledExternals_eq_of_check (E := EndToEnd.WrapOf.CalledExternal)
+    [ScalarBoxing.boxExternal LP64ClightContext.context .uint32,
+      ConstructorAllocation.external LP64ClightContext.context,
+      ObjectSet.setterExternal LP64ClightContext.context] (by kernel_rfl) fun _ => by
+        simp [EndToEnd.WrapOf.CalledExternal]]
   exact .inr (.inl rfl)
 
 /-- The statements of `callChain_callsClosed` and `wrapOf_callsClosed` from the checks with the

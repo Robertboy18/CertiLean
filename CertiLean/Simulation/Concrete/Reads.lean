@@ -54,8 +54,9 @@ open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
 
-/-- One live LCNF variable read through its exact generated Clight local. -/
-structure AllocationCapturedLocalRead
+/-- One live LCNF variable read through its exact generated Clight local: the captured read related
+by the value relation of `allocation`. -/
+abbrev AllocationCapturedLocalRead
     (program : CheckedProgram)
     (runtime : Runtime.Interface)
     (directContext : Direct.Context)
@@ -67,152 +68,12 @@ structure AllocationCapturedLocalRead
     (allocation : BlockAllocation)
     (memory : Memory.State)
     (argumentId : Lean.FVarId)
-    (sourceValue : Runtime.Value) : Type where
-  sourceName : String
-  sourceSurfaceType : Surface.CType
-  sourceBinding : ToClight.LocalBinding
-  readBlock : Block
-  targetValue : Value
-  argumentEmission :
-    directContext.local argumentId =
-      .ok (.local sourceName sourceSurfaceType)
-  sourceBindingLookup :
-    ToClight.findLocal? sourceName loweringState.locals =
-      some sourceBinding
-  sourceTypeTranslation :
-    ToClight.ofType LP64ClightContext.context sourceSurfaceType =
-      .ok sourceBinding.type
-  sourceKind :
-    sourceBinding.kind = .variable
-  sourceLocalLookup :
-    targetLocals sourceBinding.identifier =
-      some (readBlock, sourceBinding.type)
-  valueRelated :
-    allocation.ValueRelation sourceValue targetValue
-  targetObjectCasted :
-    sourceSurfaceType = .leanObjectPointer →
-      ClightSemantics.CastedValue (clightModel program runtime)
-        sourceBinding.type targetValue
-  evaluation :
-    ClightSemantics.EvalExpr (clightModel program runtime)
-      targetLocals targetTemps memory
-      (ToClight.decayArray (ToClight.localExpr sourceBinding))
-      targetValue
+    (sourceValue : Runtime.Value) : Type :=
+  CapturedLocalReadWith (model := clightModel program runtime) LP64ClightContext.context
+    allocation.ValueRelation directContext loweringState targetLocals targetTemps memory argumentId
+    sourceValue
 
 namespace AllocationCapturedLocalRead
-
-/-- Forget the world relation while retaining exact target emission and read. -/
-def toTargetRead
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {argumentId : Lean.FVarId}
-    {sourceValue : Runtime.Value}
-    (read :
-      AllocationCapturedLocalRead program runtime directContext loweringState
-        targetLocals targetTemps allocation memory argumentId sourceValue) :
-    CapturedLocalTargetRead (clightModel program runtime)
-      LP64ClightContext.context directContext loweringState targetLocals
-      targetTemps memory argumentId where
-  sourceName := read.sourceName
-  sourceSurfaceType := read.sourceSurfaceType
-  sourceBinding := read.sourceBinding
-  readBlock := read.readBlock
-  targetValue := read.targetValue
-  argumentEmission := read.argumentEmission
-  sourceBindingLookup := read.sourceBindingLookup
-  sourceTypeTranslation := read.sourceTypeTranslation
-  sourceKind := read.sourceKind
-  sourceLocalLookup := read.sourceLocalLookup
-  targetObjectCasted := read.targetObjectCasted
-  evaluation := read.evaluation
-
-/-- Recover the ordinary target-only generated-local binding certificate. -/
-def generatedLocalBindingCertificate
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {argumentId : Lean.FVarId}
-    {sourceValue : Runtime.Value}
-    (read :
-      AllocationCapturedLocalRead program runtime directContext loweringState
-        targetLocals targetTemps allocation memory argumentId sourceValue) :
-    GeneratedLocalBindingCertificate LP64ClightContext.context
-      loweringState read.sourceSurfaceType read.sourceName :=
-  GeneratedLocalBindingCertificate.ofResolution
-    read.sourceBinding read.sourceTypeTranslation read.sourceKind
-    read.sourceBindingLookup
-
-/-- Forget the source value and world while retaining the exact target read. -/
-def toGeneratedLocalRead
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {argumentId : Lean.FVarId}
-    {sourceValue : Runtime.Value}
-    (read :
-      AllocationCapturedLocalRead program runtime directContext loweringState
-        targetLocals targetTemps allocation memory argumentId sourceValue) :
-    GeneratedLocalRead
-      (clightContext := LP64ClightContext.context)
-      (clightModel program runtime) loweringState targetLocals targetTemps
-      memory where
-  surfaceType := read.sourceSurfaceType
-  name := read.sourceName
-  generatedLocal := read.generatedLocalBindingCertificate
-  readBlock := read.readBlock
-  targetValue := read.targetValue
-  localLookup := read.sourceLocalLookup
-  evaluation := read.evaluation
-
-/-- The prepared read lowers to its exact generated local expression. -/
-theorem lowerExpression
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {argumentId : Lean.FVarId}
-    {sourceValue : Runtime.Value}
-    (read :
-      AllocationCapturedLocalRead program runtime directContext loweringState
-        targetLocals targetTemps allocation memory argumentId sourceValue) :
-    (ToClight.lowerExpr LP64ClightContext.context
-        (.local read.sourceName read.sourceSurfaceType)).run
-          loweringState =
-      .ok
-        ({ setup := []
-           value :=
-             ToClight.decayArray
-               (ToClight.localExpr read.sourceBinding) },
-          loweringState) :=
-  read.toGeneratedLocalRead.lowerExpression
 
 /-- Changing only temporary values preserves a generated-local read. -/
 def rebaseTargetTemps
@@ -233,7 +94,7 @@ def rebaseTargetTemps
         targetLocals initialTemps allocation memory argumentId sourceValue) :
     AllocationCapturedLocalRead program runtime directContext loweringState
       targetLocals finalTemps allocation memory argumentId sourceValue := by
-  let targetRead := read.toGeneratedLocalRead.rebaseTargetTemps
+  let targetRead := read.toTargetRead.toGeneratedLocalRead.rebaseTargetTemps
     (finalTemps := finalTemps)
   exact {
     sourceName := read.sourceName
@@ -250,92 +111,6 @@ def rebaseTargetTemps
     targetObjectCasted := read.targetObjectCasted
     evaluation := targetRead.evaluation
   }
-
-/--
-Re-index a read after lowering preserves its exact generated-local binding.
--/
-def rebaseLoweringStatePreserving
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {initialLoweringState finalLoweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {argumentId : Lean.FVarId}
-    {sourceValue : Runtime.Value}
-    (preserves :
-      ∀ {name binding},
-        ToClight.findLocal? name initialLoweringState.locals =
-            some binding →
-          ToClight.findLocal? name finalLoweringState.locals =
-            some binding)
-    (read :
-      AllocationCapturedLocalRead program runtime directContext
-        initialLoweringState targetLocals targetTemps allocation memory
-        argumentId sourceValue) :
-    AllocationCapturedLocalRead program runtime directContext finalLoweringState
-      targetLocals targetTemps allocation memory argumentId sourceValue where
-  sourceName := read.sourceName
-  sourceSurfaceType := read.sourceSurfaceType
-  sourceBinding := read.sourceBinding
-  readBlock := read.readBlock
-  targetValue := read.targetValue
-  argumentEmission := read.argumentEmission
-  sourceBindingLookup := preserves read.sourceBindingLookup
-  sourceTypeTranslation := read.sourceTypeTranslation
-  sourceKind := read.sourceKind
-  sourceLocalLookup := read.sourceLocalLookup
-  valueRelated := read.valueRelated
-  targetObjectCasted := read.targetObjectCasted
-  evaluation := read.evaluation
-
-/--
-Relocate one captured read to another lowering state once its exact generated
-local binding is known to resolve there.
-
-This pointwise boundary is needed at a selected join label: inner-block locals
-may leave scope, while every variable captured by the join retains its exact
-generated binding.
--/
-def relocateLoweringState
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {initialLoweringState finalLoweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {argumentId : Lean.FVarId}
-    {sourceValue : Runtime.Value}
-    (read :
-      AllocationCapturedLocalRead program runtime directContext
-        initialLoweringState targetLocals targetTemps allocation memory
-        argumentId sourceValue)
-    (finalLookup :
-      ToClight.findLocal? read.sourceName finalLoweringState.locals =
-        some read.sourceBinding) :
-    AllocationCapturedLocalRead program runtime directContext finalLoweringState
-      targetLocals targetTemps allocation memory argumentId sourceValue where
-  sourceName := read.sourceName
-  sourceSurfaceType := read.sourceSurfaceType
-  sourceBinding := read.sourceBinding
-  readBlock := read.readBlock
-  targetValue := read.targetValue
-  argumentEmission := read.argumentEmission
-  sourceBindingLookup := finalLookup
-  sourceTypeTranslation := read.sourceTypeTranslation
-  sourceKind := read.sourceKind
-  sourceLocalLookup := read.sourceLocalLookup
-  valueRelated := read.valueRelated
-  targetObjectCasted := read.targetObjectCasted
-  evaluation := read.evaluation
 
 /--
 Transport a captured read to a later allocation world and a later memory that agrees with the
@@ -514,48 +289,8 @@ noncomputable def ofDistinctBlockAssignment
 
 end AllocationCapturedLocalRead
 
-namespace AllocationCapturedLocalRead
-
-/--
-A world-indexed read of the same variable uses the exact binding
-recorded by its lowering-state origin.
--/
-theorem origin_binding_eq
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {fvarId : Lean.FVarId}
-    {sourceValue : Runtime.Value}
-    (read :
-      AllocationCapturedLocalRead program runtime directContext loweringState
-        targetLocals targetTemps allocation memory fvarId sourceValue)
-    (origin :
-      LocalBindingOrigin directContext LP64ClightContext.context
-        loweringState fvarId) :
-    origin.binding = read.sourceBinding := by
-  have expression_eq :
-      (.local origin.sourceName origin.sourceSurfaceType : Surface.Expr) =
-        .local read.sourceName read.sourceSurfaceType :=
-    Except.ok.inj
-      (origin.localEmission.symm.trans read.argumentEmission)
-  injection expression_eq with sourceName_eq sourceSurfaceType_eq
-  have originLookup :
-      ToClight.findLocal? read.sourceName loweringState.locals =
-        some origin.binding := by
-    simpa only [sourceName_eq] using origin.bindingLookup
-  exact Option.some.inj (originLookup.symm.trans read.sourceBindingLookup)
-
-end AllocationCapturedLocalRead
-
 /-- Captured generated-local reads restricted to one lexical LCNF scope. -/
-structure ScopedCapturedReadBoundary
+abbrev ScopedCapturedReadBoundary
     (program : CheckedProgram)
     (runtime : Runtime.Interface)
     (directContext : Direct.Context)
@@ -567,73 +302,13 @@ structure ScopedCapturedReadBoundary
       ClightSemantics.TempEnvironment (clightModel program runtime))
     (allocation : BlockAllocation)
     (memory : Memory.State)
-    (sourceState : Runtime.State) : Type where
-  capture :
-    ∀ {fvarId : Lean.FVarId} {sourceValue : Runtime.Value},
-      scope.variables fvarId →
-      sourceState.read fvarId = some sourceValue →
-      AllocationCapturedLocalRead program runtime directContext loweringState
-        targetLocals targetTemps allocation memory fvarId sourceValue
+    (sourceState : Runtime.State) : Type :=
+  ScopedReads scope Runtime.State.read
+    (AllocationCapturedLocalRead program runtime directContext loweringState targetLocals
+      targetTemps allocation memory)
+    sourceState
 
 namespace ScopedCapturedReadBoundary
-
-/-- Restrict scoped reads along lexical-scope containment. -/
-def restrict
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {smaller larger : Scope}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {sourceState : Runtime.State}
-    (extension :
-      ScopeExtension smaller larger)
-    (reads :
-      ScopedCapturedReadBoundary program runtime directContext larger
-        loweringState targetLocals targetTemps allocation memory sourceState) :
-    ScopedCapturedReadBoundary program runtime directContext smaller
-      loweringState targetLocals targetTemps allocation memory sourceState where
-  capture inScope sourceRead :=
-    reads.capture (extension.variables _ inScope) sourceRead
-
-/--
-Re-index captured reads along a pointwise inclusion of live variables.
-
-This is useful when a lexical transition changes only the visible join set:
-the variable component of the scope remains unchanged, so every existing
-captured read can be retained verbatim.
--/
-def reindexVariables
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {sourceScope targetScope : Scope}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {sourceState : Runtime.State}
-    (variables :
-      ∀ fvarId,
-        targetScope.variables fvarId →
-          sourceScope.variables fvarId)
-    (reads :
-      ScopedCapturedReadBoundary program runtime directContext
-        sourceScope loweringState targetLocals targetTemps allocation memory
-        sourceState) :
-    ScopedCapturedReadBoundary program runtime directContext
-      targetScope loweringState targetLocals targetTemps allocation memory
-      sourceState where
-  capture inScope sourceRead :=
-    reads.capture (variables _ inScope) sourceRead
 
 /-- Transport every live lexical read to a later target allocation world. -/
 noncomputable def transport
@@ -665,70 +340,6 @@ noncomputable def transport
   capture inScope sourceRead :=
     (reads.capture inScope sourceRead).transport
       locals extension preservation
-
-/-- Transport every live read across lowering that preserves local bindings. -/
-def rebaseLoweringStatePreserving
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {scope : Scope}
-    {initialLoweringState finalLoweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {sourceState : Runtime.State}
-    (preserves :
-      ∀ {name binding},
-        ToClight.findLocal? name initialLoweringState.locals =
-            some binding →
-          ToClight.findLocal? name finalLoweringState.locals =
-            some binding)
-    (reads :
-      ScopedCapturedReadBoundary program runtime directContext scope
-        initialLoweringState targetLocals targetTemps allocation memory
-        sourceState) :
-    ScopedCapturedReadBoundary program runtime directContext scope
-      finalLoweringState targetLocals targetTemps allocation memory sourceState where
-  capture inScope sourceRead :=
-    (reads.capture inScope sourceRead).rebaseLoweringStatePreserving
-      preserves
-
-/--
-Relocate scoped reads when the selected generated entry resolves exactly the
-binding required by each captured variable.
--/
-def relocateLoweringState
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {scope : Scope}
-    {initialLoweringState finalLoweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {sourceState : Runtime.State}
-    (reads :
-      ScopedCapturedReadBoundary program runtime directContext scope
-        initialLoweringState targetLocals targetTemps allocation memory
-        sourceState)
-    (resolves :
-      ∀ {fvarId : Lean.FVarId} {sourceValue : Runtime.Value}
-          (inScope : scope.variables fvarId)
-          (sourceRead : sourceState.read fvarId = some sourceValue),
-        let read := reads.capture inScope sourceRead
-        ToClight.findLocal? read.sourceName finalLoweringState.locals =
-          some read.sourceBinding) :
-    ScopedCapturedReadBoundary program runtime directContext scope
-      finalLoweringState targetLocals targetTemps allocation memory sourceState where
-  capture inScope sourceRead :=
-    let read := reads.capture inScope sourceRead
-    read.relocateLoweringState (resolves inScope sourceRead)
 
 /--
 Transport every live lexical read across an assignment whose destination
@@ -799,7 +410,7 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
 /-- The target read required by one evaluated LCNF argument. -/
-def CapturedArgumentRead
+abbrev CapturedArgumentRead
     (program : CheckedProgram)
     (runtime : Runtime.Interface)
     (directContext : Direct.Context)
@@ -811,17 +422,16 @@ def CapturedArgumentRead
     (allocation : BlockAllocation)
     (memory : Memory.State)
     (sourceValue : Runtime.Value) :
-    Arg .impure → Type
-  | .erased =>
-      Unit
-  | .fvar argumentId =>
-      AllocationCapturedLocalRead program runtime directContext loweringState
-        targetLocals targetTemps allocation memory argumentId sourceValue
+    Arg .impure → Type :=
+  ArgRead
+    (AllocationCapturedLocalRead program runtime directContext loweringState targetLocals
+      targetTemps allocation memory)
+    sourceValue
 
 /--
 Target reads for two structurally aligned LCNF argument/value lists.
 -/
-def AllocationRemainingFVarReads
+abbrev AllocationRemainingFVarReads
     (program : CheckedProgram)
     (runtime : Runtime.Interface)
     (directContext : Direct.Context)
@@ -832,66 +442,12 @@ def AllocationRemainingFVarReads
       ClightSemantics.TempEnvironment (clightModel program runtime))
     (allocation : BlockAllocation)
     (memory : Memory.State) :
-    List (Arg .impure) → List Runtime.Value → Type
-  | [], [] =>
-      Unit
-  | argument :: arguments, sourceValue :: sourceValues =>
-      CapturedArgumentRead program runtime directContext loweringState
-          targetLocals targetTemps allocation memory sourceValue argument ×
-        AllocationRemainingFVarReads program runtime directContext loweringState
-          targetLocals targetTemps allocation memory arguments sourceValues
-  | _, _ =>
-      Empty
+    List (Arg .impure) → List Runtime.Value → Type :=
+  ArgReads
+    (AllocationCapturedLocalRead program runtime directContext loweringState targetLocals
+      targetTemps allocation memory)
 
 namespace AllocationRemainingFVarReads
-
-/-- Expose the exact read for a captured-variable head argument. -/
-def fvarHead
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {argumentId : FVarId}
-    {arguments : List (Arg .impure)}
-    {sourceValue : Runtime.Value}
-    {sourceValues : List Runtime.Value}
-    (reads :
-      AllocationRemainingFVarReads program runtime directContext loweringState
-        targetLocals targetTemps allocation memory
-        (.fvar argumentId :: arguments) (sourceValue :: sourceValues)) :
-    AllocationCapturedLocalRead program runtime directContext loweringState
-      targetLocals targetTemps allocation memory argumentId sourceValue :=
-  reads.1
-
-/-- Drop the aligned argument/value head. -/
-def tail
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {argument : Arg .impure}
-    {arguments : List (Arg .impure)}
-    {sourceValue : Runtime.Value}
-    {sourceValues : List Runtime.Value}
-    (reads :
-      AllocationRemainingFVarReads program runtime directContext loweringState
-        targetLocals targetTemps allocation memory
-        (argument :: arguments) (sourceValue :: sourceValues)) :
-    AllocationRemainingFVarReads program runtime directContext loweringState
-      targetLocals targetTemps allocation memory arguments sourceValues :=
-  reads.2
 
 /--
 Every evaluated value represented by the prepared argument reads is already
@@ -997,77 +553,8 @@ noncomputable def rebaseTargetTemps
       AllocationRemainingFVarReads program runtime directContext loweringState
         targetLocals initialTemps allocation memory arguments sourceValues) :
     AllocationRemainingFVarReads program runtime directContext loweringState
-      targetLocals finalTemps allocation memory arguments sourceValues := by
-  induction arguments generalizing sourceValues with
-  | nil =>
-      cases sourceValues with
-      | nil => exact ()
-      | cons _ _ => exact nomatch reads
-  | cons argument arguments inductionHypothesis =>
-      cases sourceValues with
-      | nil => exact nomatch reads
-      | cons sourceValue sourceValues =>
-          cases argument with
-          | erased =>
-              exact
-                ((),
-                  inductionHypothesis reads.2)
-          | fvar argumentId =>
-              exact
-                (reads.1.rebaseTargetTemps,
-                  inductionHypothesis reads.2)
-          | type _ impossible =>
-              cases impossible
-
-/--
-Lowering-state changes that preserve existing local bindings preserve every
-prepared argument read.
--/
-noncomputable def rebaseLoweringStatePreserving
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {initialLoweringState finalLoweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {arguments : List (Arg .impure)}
-    {sourceValues : List Runtime.Value}
-    (preserves :
-      ∀ {name binding},
-        ToClight.findLocal? name initialLoweringState.locals =
-            some binding →
-          ToClight.findLocal? name finalLoweringState.locals =
-            some binding)
-    (reads :
-      AllocationRemainingFVarReads program runtime directContext
-        initialLoweringState targetLocals targetTemps allocation memory
-        arguments sourceValues) :
-    AllocationRemainingFVarReads program runtime directContext finalLoweringState
-      targetLocals targetTemps allocation memory arguments sourceValues := by
-  induction arguments generalizing sourceValues with
-  | nil =>
-      cases sourceValues with
-      | nil => exact ()
-      | cons _ _ => exact nomatch reads
-  | cons argument arguments inductionHypothesis =>
-      cases sourceValues with
-      | nil => exact nomatch reads
-      | cons sourceValue sourceValues =>
-          cases argument with
-          | erased =>
-              exact
-                ((),
-                  inductionHypothesis reads.2)
-          | fvar argumentId =>
-              exact
-                (reads.1.rebaseLoweringStatePreserving preserves,
-                  inductionHypothesis reads.2)
-          | type _ impossible =>
-              cases impossible
+      targetLocals finalTemps allocation memory arguments sourceValues :=
+  reads.map fun _ read => read.rebaseTargetTemps
 
 /--
 Transport every remaining read through target-only allocation and a memory
@@ -1097,27 +584,8 @@ noncomputable def transport
     (preservation :
       earlierMemory.PreservesExistingBlocks laterMemory) :
     AllocationRemainingFVarReads program runtime directContext loweringState
-      targetLocals finalTemps laterAllocation laterMemory arguments sourceValues := by
-  induction arguments generalizing sourceValues with
-  | nil =>
-      cases sourceValues with
-      | nil => exact ()
-      | cons _ _ => exact nomatch reads
-  | cons argument arguments inductionHypothesis =>
-      cases sourceValues with
-      | nil => exact nomatch reads
-      | cons sourceValue sourceValues =>
-          cases argument with
-          | erased =>
-              exact
-                ((),
-                  inductionHypothesis reads.2)
-          | fvar argumentId =>
-              exact
-                (reads.1.transport locals extension preservation,
-                  inductionHypothesis reads.2)
-          | type _ impossible =>
-              cases impossible
+      targetLocals finalTemps laterAllocation laterMemory arguments sourceValues :=
+  reads.map fun _ read => read.transport locals extension preservation
 
 /--
 Every remaining local read survives assignment to the fresh constructor
@@ -1154,42 +622,21 @@ noncomputable def ofConstructorFieldAssignment
         sourceResult info constructorArguments targetResult initialized memory)
     (assignment :
       Memory.assign program.composites
-        (ProjectionHeaderClight.objectPointerType projectionIds)
+        projectionIds.objectPointerType
         memory baseAllocation.targetNext
         (Layout.constructorObjectFieldOffset initialized)
         .full assignedValue assignedMemory) :
     AllocationRemainingFVarReads program runtime directContext loweringState
-      targetLocals finalTemps allocation assignedMemory arguments sourceValues := by
-  induction arguments generalizing sourceValues with
-  | nil =>
-      cases sourceValues with
-      | nil => exact ()
-      | cons _ _ => exact nomatch reads
-  | cons argument arguments inductionHypothesis =>
-      cases sourceValues with
-      | nil => exact nomatch reads
-      | cons sourceValue sourceValues =>
-          cases argument with
-          | erased =>
-              exact
-                ((),
-                  inductionHypothesis reads.2)
-          | fvar argumentId =>
-              have localBlock :
-                  LocalBlock targetLocals reads.1.readBlock :=
-                ⟨reads.1.sourceBinding.identifier,
-                  reads.1.sourceBinding.type,
-                  reads.1.sourceLocalLookup⟩
-              have different :
-                  baseAllocation.targetNext ≠ reads.1.readBlock := by
-                intro equal
-                apply pending.freshBlock_not_local
-                simpa [equal] using localBlock
-              exact
-                (reads.1.ofDistinctBlockAssignment different assignment,
-                  inductionHypothesis reads.2)
-          | type _ impossible =>
-              cases impossible
+      targetLocals finalTemps allocation assignedMemory arguments sourceValues :=
+  reads.map fun _ read =>
+    read.ofDistinctBlockAssignment
+      (by
+        have localBlock : LocalBlock targetLocals read.readBlock :=
+          ⟨read.sourceBinding.identifier, read.sourceBinding.type, read.sourceLocalLookup⟩
+        intro equal
+        apply pending.freshBlock_not_local
+        simpa [equal] using localBlock)
+      assignment
 
 end AllocationRemainingFVarReads
 
@@ -1230,7 +677,7 @@ noncomputable def ofConstructorFieldAssignment
         targetResult initialized memory)
     (assignment :
       Memory.assign program.composites
-        (ProjectionHeaderClight.objectPointerType projectionIds)
+        projectionIds.objectPointerType
         memory baseAllocation.targetNext
         (Layout.constructorObjectFieldOffset initialized)
         .full assignedValue assignedMemory) :
@@ -1250,121 +697,6 @@ noncomputable def ofConstructorFieldAssignment
       intro equal
       apply pending.freshBlock_not_local
       simpa [equal] using localBlock)
-
-/--
-Real LCNF argument evaluation plus lexical readiness supplies the exact
-world-indexed target reads for all remaining captured arguments.
--/
-theorem evalArgsRemainingFVarReadsNonempty
-    {primitives : Runtime.Primitives}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {scope : Scope}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {sourceState : Runtime.State}
-    {arguments : List (Arg .impure)}
-    {sourceValues : List Runtime.Value}
-    (argumentsReady :
-      Every (ArgReady scope) arguments)
-    (reads :
-      ScopedCapturedReadBoundary program runtime directContext scope
-        loweringState targetLocals targetTemps allocation memory sourceState)
-    (evaluation :
-      EvalArgs (Runtime.model primitives) sourceState arguments sourceValues) :
-    Nonempty
-      (AllocationRemainingFVarReads program runtime directContext loweringState
-        targetLocals targetTemps allocation memory arguments sourceValues) := by
-  let motive :=
-    fun (arguments : List (Arg .impure))
-        (sourceValues : List Runtime.Value)
-        (_ :
-          EvalArgs (Runtime.model primitives) sourceState
-            arguments sourceValues) =>
-      Every (ArgReady scope) arguments →
-        Nonempty
-          (AllocationRemainingFVarReads program runtime directContext
-            loweringState targetLocals targetTemps allocation memory
-            arguments sourceValues)
-  let nilCase :
-      motive [] []
-        (EvalArgs.nil
-          (rt := Runtime.model primitives)
-          (state := sourceState)) := by
-    intro _
-    exact ⟨()⟩
-  let consCase :
-      ∀ {argument : Arg .impure}
-        {sourceValue : Runtime.Value}
-        {arguments : List (Arg .impure)}
-        {sourceValues : List Runtime.Value}
-        (head :
-          EvalArg (Runtime.model primitives) sourceState argument
-            sourceValue)
-        (tail :
-          EvalArgs (Runtime.model primitives) sourceState arguments
-            sourceValues),
-        motive arguments sourceValues tail →
-          motive (argument :: arguments) (sourceValue :: sourceValues)
-            (.cons head tail) := by
-    intro argument sourceValue arguments sourceValues head tail induction
-      ready
-    change
-      ArgReady scope argument ∧ Every (ArgReady scope) arguments at ready
-    rcases ready with ⟨headReady, tailReady⟩
-    rcases induction tailReady with ⟨tailReads⟩
-    refine
-      @EvalArg.rec (Runtime.model primitives) sourceState
-        (fun argument sourceValue _ =>
-          ArgReady scope argument →
-            Nonempty
-              (AllocationRemainingFVarReads program runtime directContext
-                loweringState targetLocals targetTemps allocation memory
-                (argument :: arguments) (sourceValue :: sourceValues)))
-        ?_ ?_ argument sourceValue head headReady
-    · intro _
-      exact ⟨(), tailReads⟩
-    · intro argumentId value sourceRead inScope
-      exact ⟨reads.capture inScope sourceRead, tailReads⟩
-  exact
-    (@EvalArgs.rec (Runtime.model primitives) sourceState motive nilCase
-      consCase arguments sourceValues evaluation)
-      argumentsReady
-
-/-- Choose the reads justified by source evaluation and lexical readiness. -/
-noncomputable def evalArgsRemainingFVarReads
-    {primitives : Runtime.Primitives}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {scope : Scope}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {sourceState : Runtime.State}
-    {arguments : List (Arg .impure)}
-    {sourceValues : List Runtime.Value}
-    (argumentsReady :
-      Every (ArgReady scope) arguments)
-    (reads :
-      ScopedCapturedReadBoundary program runtime directContext scope
-        loweringState targetLocals targetTemps allocation memory sourceState)
-    (evaluation :
-      EvalArgs (Runtime.model primitives) sourceState arguments sourceValues) :
-    AllocationRemainingFVarReads program runtime directContext loweringState
-      targetLocals targetTemps allocation memory arguments sourceValues :=
-  Classical.choice
-    (evalArgsRemainingFVarReadsNonempty argumentsReady reads evaluation)
 
 end ScopedCapturedReadBoundary
 
@@ -1546,4 +878,5 @@ end CertiLean.CompCert.V318.Concrete.Runtime
 /- Realized here, once, for the modules that use them (each would otherwise realize its own copy): the equation
 lemmas of the definitions below (`eq_<n>`, with the `else_eq` lemmas of their `_sparseCasesOn_<n>` definitions). -/
 attribute [local simp]
-  CertiLean.CompCert.V318.Concrete.Runtime.AllocationCapturedLocalRead.generatedLocalBindingCertificate
+  CertiLean.EmitC.RuntimeRefinement.CapturedLocalReadWith.toTargetRead
+  CertiLean.EmitC.RuntimeRefinement.CapturedLocalTargetRead.generatedLocalBindingCertificate

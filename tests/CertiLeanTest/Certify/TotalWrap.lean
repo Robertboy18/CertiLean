@@ -45,7 +45,7 @@ open CertiLean CertiLean.Source.Claim CertiLean.EndToEnd
 /-- The `Int8` of the bits of `x`. -/
 def toI8 (x : UInt8) : Int8 := x.toInt8
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean toI8
 
@@ -66,7 +66,7 @@ example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
 /-- The `Int64` of the bits of `x`. -/
 def toI64 (x : UInt64) : Int64 := x.toInt64
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean toI64
 
@@ -76,7 +76,7 @@ set_option warn.classDefReducibility false in
 /-- The default `Ordering` `.lt`, as an instance of `Inhabited`. -/
 def ordDefault : Inhabited Ordering := ⟨.lt⟩
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean ordDefault
 
@@ -90,7 +90,7 @@ structure W where
 /-- The `W` of `x`. -/
 def mkW (x : UInt32) : W := ⟨x⟩
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean mkW
 
@@ -99,7 +99,7 @@ certilean mkW
 /-- The field of `w`. -/
 def wordOf (w : W) : UInt32 := w.v
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean wordOf
 

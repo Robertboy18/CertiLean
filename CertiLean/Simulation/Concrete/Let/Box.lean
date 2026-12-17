@@ -39,6 +39,7 @@ open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.Clight1.ScalarBoxing
+open CertiLean.EmitC.ScalarBoxing (boxSurfaceParameters boxSurfaceResult boxClightResult)
 open CertiLean.EmitC.Clight1.ScalarBoxingExecution
 open CertiLean.EmitC.Simulation
 
@@ -67,7 +68,7 @@ noncomputable def scalarBoxingArgument
       loweringState valueId where
   sourceName := read.sourceName
   sourceSurfaceType := read.sourceSurfaceType
-  generatedLocal := read.generatedLocalBindingCertificate
+  generatedLocal := read.toTargetRead.generatedLocalBindingCertificate
   localEmission := read.argumentEmission
 
 /--
@@ -645,6 +646,7 @@ open CertiLean.CompCert.V318
 open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.Clight1.ScalarBoxing
+open CertiLean.EmitC.ScalarBoxing (boxSurfaceParameters boxSurfaceResult boxClightResult)
 open CertiLean.EmitC.Simulation
 
 /--
@@ -768,6 +770,7 @@ open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.Clight1.ScalarBoxing
+open CertiLean.EmitC.ScalarBoxing (boxSurfaceParameters boxSurfaceResult boxClightResult)
 open CertiLean.EmitC.Simulation
 
 namespace AllocationEntryInvariant
@@ -918,55 +921,18 @@ theorem afterScalarBoxing
       execution.targetExecution.runtimeOutcome.laterAllocation
       execution.targetExecution.finalMemory sourceJoins
       (evaluatedState.write declaration.fvarId sourceResult) next root := by
-  obtain
-      ⟨surfacePrefix, childSurface, prefixEmission, childEmission,
-        parentEmission⟩ :=
-    entry.emissionReady.ordinaryLet notTail
-  have prefixShape :
-      surfacePrefix =
-        [scalarBoxingSurfaceStatement destination
-          (Direct.runtimeFunctionWithPrototype
-            type.boxOperation
-            (boxSurfaceResult type)
-            (boxSurfaceParameters type))
-          (.local read.sourceName read.sourceSurfaceType)
-          (boxSurfaceResult type)] :=
-    Except.ok.inj
-      (prefixEmission.symm.trans execution.lowering.prefixEmission)
-  subst surfacePrefix
-  have notTailProp :
-      ¬Direct.isTailCall directContext (.let declaration next) := by
-    simp only [notTail, Bool.false_eq_true, not_false_eq_true]
   have loweringLocalsEqual :
       fresh.finalState.locals = loweringState.locals :=
     LetPrefix.emitLet_lowering_locals_eq
       LP64ClightContext.context execution.lowering.prefixEmission
         execution.lowering.prefixLowering
-  have loweringVariablesEqual :
-      fresh.finalState.variables = loweringState.variables := by
-    simp [ToClight.FreshTemporaryCertificate.finalState]
-  let preservesLocal :
-      ∀ {name binding},
-        ToClight.findLocal? name loweringState.locals = some binding →
-          ToClight.findLocal? name fresh.finalState.locals = some binding :=
-    fun {name binding} lookup => by
-      simpa only [loweringLocalsEqual] using lookup
-  let preservesVariable :
-      ∀ {item},
-        item ∈ loweringState.variables →
-          item ∈ fresh.finalState.variables :=
-    fun {item} member => by
-      simpa only [loweringVariablesEqual] using member
-  exact {
-    invariant := entry.invariant.afterScalarBoxing execution
-    checkedLowering :=
-      entry.checkedLowering.afterPrefix parentEmission childEmission
-        execution.lowering.prefixLowering
-    declaredLocals :=
-      DeclaredLocals.rebaseLoweringState preservesLocal
-        preservesVariable
-        (DeclaredLocals.letNext entry.declaredLocals notTailProp)
-  }
+  exact
+    entry.afterLetPrefix notTail execution.lowering.prefixEmission
+      execution.lowering.prefixLowering
+      (fun lookup => by simpa only [loweringLocalsEqual] using lookup)
+      (fun member => by
+        simpa [ToClight.FreshTemporaryCertificate.finalState] using member)
+      (entry.invariant.afterScalarBoxing execution)
 
 end AllocationEntryRelation
 
@@ -1040,44 +1006,13 @@ theorem afterScalarBoxing
       execution.targetExecution.finalMemory sourceJoins
       (evaluatedState.write declaration.fvarId sourceResult) next
       clightTail root := by
-  obtain
-      ⟨surfacePrefix, childSurface, prefixEmission, childEmission,
-        parentEmission⟩ :=
-    located.entry.emissionReady.ordinaryLet notTail
-  have prefixShape :
-      surfacePrefix =
-        [scalarBoxingSurfaceStatement destination
-          (Direct.runtimeFunctionWithPrototype
-            type.boxOperation
-            (boxSurfaceResult type)
-            (boxSurfaceParameters type))
-          (.local read.sourceName read.sourceSurfaceType)
-          (boxSurfaceResult type)] :=
-    Except.ok.inj
-      (prefixEmission.symm.trans execution.lowering.prefixEmission)
-  subst surfacePrefix
-  rcases located.codeRegion with ⟨⟨regionContinuation, region⟩⟩
-  have childJoinEmission :
-      Direct.emitJoinPoints directContext next =
-        .ok region.joinLowering.surfaceStatements := by
-    simpa only [Direct.emitJoinPoints] using region.joinLowering.emission
-  have prefixLabelsEmpty :
-      Clight.StatementList.declaredLabels
-        [scalarBoxingClightStatement destination
-          (boxFunctionExpression type header)
-          (ToClight.decayArray (ToClight.localExpr read.sourceBinding))
-          (boxClightResult LP64ClightContext.context type) fresh] = [] := by
-    simp [Clight.StatementList.declaredLabels,
-      Clight.Statement.declaredLabels,
-      scalarBoxingClightStatement]
-  rcases
-      region.afterPrefix parentEmission childEmission childJoinEmission
-        execution.lowering.prefixLowering prefixLabelsEmpty with
-    ⟨childRegion⟩
-  exact {
-    entry := located.entry.afterScalarBoxing notTail execution
-    codeRegion := ⟨⟨regionContinuation, childRegion⟩⟩
-  }
+  exact
+    located.afterLetPrefix notTail execution.lowering.prefixEmission
+      execution.lowering.prefixLowering
+      (by
+        simp [Clight.StatementList.declaredLabels,
+          Clight.Statement.declaredLabels, scalarBoxingClightStatement])
+      (located.entry.afterScalarBoxing notTail execution)
 
 open CertiLean.EmitC.Clight1.ScalarBoxingExecution in
 /--
@@ -1320,6 +1255,7 @@ open CertiLean.CompCert.V318
 open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.Clight1.ScalarBoxing
+open CertiLean.EmitC.ScalarBoxing (boxSurfaceParameters boxSurfaceResult boxClightResult)
 open CertiLean.EmitC.Clight1.ScalarBoxingExecution
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.Simulation
@@ -1515,6 +1451,7 @@ open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.Clight1.ScalarBoxing
+open CertiLean.EmitC.ScalarBoxing (boxSurfaceParameters boxSurfaceResult boxClightResult)
 open CertiLean.EmitC.Clight1.ScalarBoxingExecution
 open CertiLean.EmitC.Simulation
 
@@ -1699,16 +1636,15 @@ noncomputable def resolvedTarget
       targetLocals targetTemps initialMemory LP64ClightContext.context type
       header := by
   apply
-    Clight1.ScalarBoxingExecution.resolvedBoxTarget_of_function_entry certified
+    Clight1.ScalarBoxingExecution.resolvedBoxTarget certified
       type header (environment.globalLaws initialMemory)
       (functionClassification program (ScalarBoxingRuntimeLayer.extend base))
-      located.entry.invariant.localEntry.functionAllocation
-  exact
-    environment.functionNames.runtimeIdentifierAbsent
+  exact located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+    (environment.functionNames.runtimeIdentifierAbsent
       type.boxOperation
       (Clight1.ScalarBoxing.boxIdentifier type header)
       (ScalarBoxingFunctionNames.boxGeneratedNameSeparation type)
-      (Clight1.ScalarBoxing.boxIdentifier_eq type header)
+      (Clight1.ScalarBoxing.boxIdentifier_eq type header)))
 
 /--
 Construct the exact complete-program scalar-boxing edge for one selected

@@ -21,8 +21,12 @@ runtime that includes `ClosureRuntimeLayer` (in particular in `EndToEnd.Dispatch
 * `SetterCalls`: the `lean_closure_set` calls for consecutive indices, as external calls of a
   runtime;
 * `Includes.setterCalls`: the stores `closureSetMemory` are such a run of external calls;
-* `Includes.initialization`: the allocation call followed by the setter calls produce a block
-  related by `ClosureBlockRelation` to `HeapObject.initialClosure function arity fixedArgs`;
+* `closureInitialization_memory`: the memories of the allocation and the stores of the fixed
+  arguments hold a fresh block related by `ClosureBlockRelation` to
+  `HeapObject.initialClosure function arity fixedArgs`;
+* `Includes.initialization`: these memories are the allocation call followed by the setter calls;
+* `stateRelation_of_closureBlock`: such a fresh block carries the generated-function state relation
+  and the closure heap relation to the source state with the new closure;
 * `Includes.stateRelation_of_initialization`: the same run carries the generated-function state
   relation `GeneratedFunctionStateRelation` and the closure heap relation to the extended
   world, preserves every block of the initial memory, and relates the source result
@@ -146,6 +150,41 @@ theorem Includes.setterCalls
         (ih storedHeader storedFixedCount (by simp at fits; omega) rest)
 
 /--
+The memories of the emitted closure initialization: after `closureAllocationMemory memory
+(code function) arity n` and the stores `closureSetMemory` of the targets of the `n` fixed
+arguments, where each target represents its fixed argument, the fresh block `memory.nextBlock`
+represents `HeapObject.initialClosure function arity fixedArgs`, the final memory preserves every
+block of `memory` and has the frontier `positiveSucc memory.nextBlock`.
+-/
+theorem closureInitialization_memory
+    {sourceNext : SourceAddress} {targetNext : Block}
+    {embedding : BlockEmbedding sourceNext targetNext} {code : Name → Value}
+    {function : Name} {arity : Nat} {fixedArgs : List SourceValue} {targets : List Value}
+    {memory allocatedMemory finalMemory : Memory.State} {functionBlock : Block}
+    {functionOffset : Offset}
+    (codePointer : code function = .pointer functionBlock functionOffset)
+    (lengths : targets.length = fixedArgs.length)
+    (related :
+      ∀ (index : Nat) sourceValue targetValue, fixedArgs[index]? = some sourceValue →
+        targets[index]? = some targetValue →
+          EmbeddedValueRelation embedding sourceValue targetValue)
+    (objects : CertiLean.Runtime.allObjectValues fixedArgs)
+    (allocated :
+      closureAllocationMemory memory (code function) arity fixedArgs.length = some allocatedMemory)
+    (set : closureSetMemory memory.nextBlock 0 targets allocatedMemory = some finalMemory) :
+    ClosureBlockRelation embedding code
+        (CertiLean.Runtime.HeapObject.initialClosure function arity fixedArgs).header
+        function arity fixedArgs finalMemory memory.nextBlock ∧
+      memory.PreservesExistingBlocks finalMemory ∧
+      finalMemory.nextBlock = FrontendHelpers.positiveSucc memory.nextBlock := by
+  refine ⟨closureBlockRelation_of_initialization codePointer allocated set lengths related objects,
+    closureSetMemory_preservesExistingBlocks set
+      (closureAllocationMemory_preservesExistingBlocks allocated)
+      (by simp [Memory.State.validBlock]), ?_⟩
+  rw [closureSetMemory_nextBlock set]
+  exact closureAllocationMemory_nextBlock allocated
+
+/--
 In a runtime that includes the closure layer, `lean_alloc_closure(code function, arity, n)`
 followed by `lean_closure_set(x, i, targets[i])` for `i < n`, where `n = fixedArgs.length` and
 each target represents its fixed argument, runs as external calls, and the fresh block
@@ -186,17 +225,62 @@ theorem Includes.initialization
       intro position fits
       rw [Nat.zero_add]
       exact closureAllocationMemory_argumentWritable allocated (lengths ▸ fits))
-  refine ⟨allocatedMemory, finalMemory,
+  exact ⟨allocatedMemory, finalMemory,
     includes.allocation (by omega) numFixedFit (by simp [UInt32.size]; omega) allocated,
     includes.setterCalls (numFixed := fixedArgs.length) (by omega)
       (closureAllocationMemory_headerRead allocated)
       (closureAllocationMemory_fixedCountRead allocated) (by omega) set,
-    closureBlockRelation_of_initialization codePointer allocated set lengths related objects,
-    closureSetMemory_preservesExistingBlocks set
-      (closureAllocationMemory_preservesExistingBlocks allocated)
-      (by simp [Memory.State.validBlock]), ?_⟩
-  rw [closureSetMemory_nextBlock set]
-  exact closureAllocationMemory_nextBlock allocated
+    closureInitialization_memory codePointer lengths related objects allocated set⟩
+
+/--
+A fresh block `memory.nextBlock` of a final memory that preserves every block of `memory`, at the
+frontier `positiveSucc memory.nextBlock`, that represents `HeapObject.initialClosure function arity
+fixedArgs` (`ClosureBlockRelation`) carries the generated-function state relation and the closure
+heap relation from `allocation`, `sourceState` and `memory` to `allocation.extend`, the source
+state of `sourceState.allocateClosure function arity fixedArgs` and the final memory, and the
+pointer to the block represents the source result
+`(sourceState.allocateClosure function arity fixedArgs).2` in `allocation.extend`.
+-/
+theorem stateRelation_of_closureBlock
+    {ids : ProjectionHeaderClight.Identifiers} {composites : CompositeEnvironment}
+    {locals : ClightSemantics.LocalEnvironmentData Block}
+    {blockAllocation : BlockAllocation} {code : Name → Value} {sourceState : CertiLean.Runtime.State}
+    {function : Name} {arity : Nat} {fixedArgs : List SourceValue}
+    {memory finalMemory : Memory.State}
+    (relation :
+      GeneratedFunctionStateRelation ids composites locals blockAllocation sourceState memory)
+    (closures : EmbeddedClosureHeapRelation blockAllocation.embedding code sourceState.heap memory)
+    (numFixedFit : fixedArgs.length < arity)
+    (objects : CertiLean.Runtime.allObjectValues fixedArgs)
+    (fresh :
+      ClosureBlockRelation blockAllocation.embedding code
+        (CertiLean.Runtime.HeapObject.initialClosure function arity fixedArgs).header
+        function arity fixedArgs finalMemory memory.nextBlock)
+    (preservation : memory.PreservesExistingBlocks finalMemory)
+    (frontier : finalMemory.nextBlock = FrontendHelpers.positiveSucc memory.nextBlock) :
+    GeneratedFunctionStateRelation ids composites locals blockAllocation.extend
+        (sourceState.allocateClosure function arity fixedArgs).1 finalMemory ∧
+      EmbeddedClosureHeapRelation blockAllocation.extend.embedding code
+        (sourceState.allocateClosure function arity fixedArgs).1.heap finalMemory ∧
+      blockAllocation.extend.ValueRelation (sourceState.allocateClosure function arity fixedArgs).2
+        (.pointer memory.nextBlock Offset.zero) := by
+  have transition : ObjectAllocationMemory memory finalMemory :=
+    { preservesExistingBlocks := preservation
+      freshBlockValid := fresh.validBlock
+      nextBlock := frontier }
+  obtain ⟨stateRelation, resultRelation⟩ :=
+    relation.allocateNonConstructorObject
+      (CertiLean.Runtime.HeapObject.initialClosure function arity fixedArgs)
+      (CertiLean.Runtime.HeapObject.initialClosure_valid function arity fixedArgs numFixedFit
+        objects)
+      (by
+        intro objectFields usizeFields scalarBytes payload
+        cases payload)
+      transition
+  exact ⟨stateRelation,
+    closures.allocate (fun address object lookup => relation.runtime.heapAddressBelow lookup)
+      relation.runtime.sourceNext_eq.symm relation.runtime.targetNext_eq.symm preservation fresh,
+    resultRelation⟩
 
 /--
 In a runtime that includes the closure layer, the run of `Includes.initialization` carries the
@@ -242,22 +326,9 @@ theorem Includes.stateRelation_of_initialization
           (.pointer memory.nextBlock Offset.zero) := by
   obtain ⟨allocatedMemory, finalMemory, allocation, setters, fresh, preservation, frontier⟩ :=
     includes.initialization arityFit numFixedFit codePointer lengths related objects
-  have transition : ObjectAllocationMemory memory finalMemory :=
-    { preservesExistingBlocks := preservation
-      freshBlockValid := fresh.validBlock
-      nextBlock := frontier }
-  obtain ⟨stateRelation, resultRelation⟩ :=
-    relation.allocateNonConstructorObject
-      (CertiLean.Runtime.HeapObject.initialClosure function arity fixedArgs)
-      (CertiLean.Runtime.HeapObject.initialClosure_valid function arity fixedArgs numFixedFit
-        objects)
-      (by
-        intro objectFields usizeFields scalarBytes payload
-        cases payload)
-      transition
-  exact ⟨allocatedMemory, finalMemory, allocation, setters, stateRelation,
-    closures.allocate (fun address object lookup => relation.runtime.heapAddressBelow lookup)
-      relation.runtime.sourceNext_eq.symm relation.runtime.targetNext_eq.symm preservation fresh,
+  obtain ⟨stateRelation, closuresAfter, resultRelation⟩ :=
+    stateRelation_of_closureBlock relation closures numFixedFit objects fresh preservation frontier
+  exact ⟨allocatedMemory, finalMemory, allocation, setters, stateRelation, closuresAfter,
     preservation, resultRelation⟩
 
 end CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer

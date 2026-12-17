@@ -8,6 +8,7 @@ import CertiLean.Simulation.Concrete.Data.Root
 import CertiLean.EndToEnd.EmptyByte.Certificate
 import CertiLean.EndToEnd.SingleParameterRoot
 import CertiLean.EndToEnd.RefinesFrom
+import CertiLean.Simulation.Concrete.Reads.Entry
 
 /-!
 # End to end: a function out of `Empty`
@@ -104,10 +105,8 @@ certilean_certificate placement (model := clightModel checked)
 
 /-! ## Facts about the lowered function -/
 
-theorem lowered_parameters :
-    lowered.function.parameters =
-      [(LP64ClightContext.sourceIdentifier parameterName, uint8Type)] := by
-  kernel_rfl
+certilean_certificate lowered_parameters
+    (parameters := [(LP64ClightContext.sourceIdentifier parameterName, uint8Type)])
 
 certilean_certificate lowered_variables
 
@@ -116,9 +115,8 @@ theorem directContext_local :
       .ok (.local parameterName .uint8) := by
   kernel_rfl
 
-theorem directContext_localType :
-    directContext.localType internalParameter.fvarId = some uint8 := by
-  kernel_rfl
+certilean_certificate localType (name := directContext_localType) (fvar := internalParameter.fvarId)
+    (type := uint8)
 
 certilean_certificate emitJoinPoints_eq
 
@@ -127,15 +125,8 @@ certilean_certificate emitJoinPoints_eq
 theorem entryState_read {v : UInt8} {fvarId : FVarId}
     {value : CertiLean.Runtime.Value}
     (read : (entryState v).read fvarId = some value) :
-    fvarId = internalParameter.fvarId ∧ value = .scalar (.uint8 v) := by
-  simp only [entryState, CertiLean.Runtime.State.write,
-    CertiLean.Runtime.State.read, CertiLean.Runtime.State.empty] at read
-  split at read
-  · next sameName =>
-      refine ⟨?_, (Option.some.inj read).symm⟩
-      cases fvarId
-      exact congrArg FVarId.mk sameName
-  · cases read
+    fvarId = internalParameter.fvarId ∧ value = .scalar (.uint8 v) :=
+  CertiLean.Runtime.State.read_write_unbound (fun _ => rfl) read
 
 /-- The entry state is typed by the compiler context. -/
 theorem entryState_typed (v : UInt8) :
@@ -181,25 +172,10 @@ def parameterReads
     ScopedCapturedReadBoundary checked runtime directContext
       (Scope.empty.addParams [internalParameter]) startState entryLocals
       entryTemps (BlockAllocation.entry entryMemory.nextBlock) entryMemory
-      (entryState v) where
-  capture {fvarId} {sourceValue} _ sourceRead := by
-    obtain ⟨rfl, rfl⟩ := entryState_read sourceRead
-    exact {
-      sourceName := parameterName
-      sourceSurfaceType := .uint8
-      sourceBinding := parameterBinding
-      readBlock := block
-      targetValue := .int v.toUInt32
-      argumentEmission := directContext_local
-      sourceBindingLookup := parameterLookup
-      sourceTypeTranslation := parameterTypeTranslation
-      sourceKind := rfl
-      sourceLocalLookup := lookup
-      valueRelated := {
-        representation := .uint8 v
-        allocated := trivial }
-      targetObjectCasted := fun surface => by cases surface
-      evaluation := .lvalue (.local lookup) stored }
+      (entryState v) :=
+  ScopedCapturedReadBoundary.ofOrigin parameterOrigin entryState_read lookup
+    { representation := .uint8 v, allocated := trivial } (fun surface => by cases surface)
+    (.lvalue (.local lookup) stored)
 
 /-- The compiler readiness of the body: `unreach` needs nothing. -/
 theorem codeReady :
@@ -295,31 +271,7 @@ theorem locatedRoot
     (PartialApplicationLocalReadiness.Environment.empty
       ⟨.unreachable⟩)
 
-/--
-The emitted function of `emptyByte`, with the emission and placement data from
-which its separation from runtime helper names is derived.
--/
-def functionNames
-    (runtime : Concrete.Runtime.Interface)
-    (continuation :
-      ClightSemantics.Continuation (clightModel checked runtime)) :
-    OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-      (model := clightModel checked runtime)
-      (clightContext := LP64ClightContext.context)
-      directContext lowered.function where
-  code := code
-  lowered := lowered
-  continuation := continuation
-  placement := placement runtime continuation
-  function_eq := rfl
-  baseContext := resolved.context EmptyByte.runtime
-  declaration := internalDeclaration
-  info := information
-  sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-  requireFunction := requireFunction_eq
-  active := by decide
-  value_eq := value_eq
-  emission := definition_eq
+certilean_certificate functionNames
 
 /--
 The translation-unit data of `emptyByte`'s generated function that the
@@ -437,8 +389,8 @@ theorem reachesPanic
     decrement _ _ _ _ _ _ _ := False
     delete _ _ _ := False }
   let projectionIds : ProjectionHeaderClight.Identifiers :=
-    ⟨.one, .one, .one, .one, .one, .one, .one, .one, .one, .one, .one, .one,
-      .one, .one, .one, .one, .one, .one, .one, .one, .one, .one⟩
+    ⟨⟨.one, .one, .one, .one, .one, .one⟩, .one, .one, .one, .one, .one, .one, .one, .one,
+      .one, .one, .one, .one, .one, .one, .one, .one⟩
   have sourceExecution :
       Exec (CertiLean.Runtime.model primitives) JoinEnv.empty
         (entryState v) code (.unreachable (entryState v)) :=

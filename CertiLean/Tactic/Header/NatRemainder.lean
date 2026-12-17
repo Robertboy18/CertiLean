@@ -39,9 +39,10 @@ state this call. Here:
 * `prim_natMod_inv`: a source step of `Nat.mod` is the remainder of two numbers (`NatModResult`).
 * `natMod_clightCallRunAt`: a source step of `Nat.mod` has a `ClightCallRunAt` of every function
   that returns the remainder on the built pairs and retains its first argument on the others.
-* `MpzCounted`: the memory-reading invariant `MpzTied` with a writable count at the block of every
-  source object; `countReady_of_agreesAt`, `countReady_of_preserved` and
-  `countReady_of_incrementMemory` carry a count, `increment_heap` the objects of an increment.
+* `MpzCounted`: the memory-reading invariant `MpzTied` with a ready count (a count word that is 0 or
+  writable, `Contract.CountReady`) at the block of every source object; `countReady_of_agreesAt`,
+  `countReady_of_preserved` and `countReady_of_incrementMemory` carry a count, `increment_heap` the
+  objects of an increment.
 * `MpzCounted.of_preservesExistingBlocks`, `MpzCounted.retainedReads`, `MpzCounted.retainedKeeps`
   and `MpzCounted.grows`: the premises `keeps`, `retainedReads`, `retainedKeeps` and `grows` of
   `natMod_clightCallRunAt` at this invariant, for every program.
@@ -234,7 +235,7 @@ theorem retained_relation {ids : ProjectionHeaderClight.Identifiers} {reserved :
   exact allocation.embedding.maps_below lower
 
 /-- The call of `function` on the object at every block valid in `memory` that the ghost reads as
-`a` with a writable count in every memory that preserves the blocks of `memory`, where the ghost
+`a` with a ready count in every memory that preserves the blocks of `memory`, where the ghost
 also admits the contracts of the family, and on the tagged zero, returns the object itself
 (`CallRetainsNat`). -/
 def RetainsApply (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
@@ -652,7 +653,7 @@ theorem _root_.CertiLean.Tactic.Header.NatArithRun.Slice.retainsApply
     ⟨slice.namesNodup, slice.isScalarMember, by decide +kernel⟩
     ⟨slice.namesNodup, slice.bigMember, by decide +kernel⟩ isScalar contracts
 
-/-- A writable count survives every memory that agrees at its block: the count word and its write
+/-- A ready count survives every memory that agrees at its block: the count word and its write
 permission are read there. -/
 theorem countReady_of_agreesAt {memory laterMemory : Memory.State} {block : Block}
     (agrees : memory.AgreesAt laterMemory block)
@@ -661,9 +662,9 @@ theorem countReady_of_agreesAt {memory laterMemory : Memory.State} {block : Bloc
   obtain ⟨_, rc, same, count, writable⟩ := ready
   cases same
   exact ⟨_, rc, rfl, (agrees.load _ _).symm.trans count,
-    (agrees.validAccess .int32 0 .writable).symm.trans writable⟩
+    fun nonzero => (agrees.validAccess .int32 0 .writable).symm.trans (writable nonzero)⟩
 
-/-- A writable count survives every memory that preserves the existing blocks: the count word
+/-- A ready count survives every memory that preserves the existing blocks: the count word
 and its write permission are read at a valid block, where the later memory agrees
 (`Memory.State.PreservesExistingBlocks.agrees`). It carries `Contract.CountReady` across the calls
 before a retained remainder. -/
@@ -674,7 +675,7 @@ theorem countReady_of_preserved {memory laterMemory : Memory.State} {block : Blo
   countReady_of_agreesAt (preserved.agrees _ valid) ready
 
 /-- The memory-reading invariant with counts: `MpzTied ghost entry` (the world extends `entry`
-and the ghost ties the source heap) and every source object has a writable count at offset 0 of
+and the ghost ties the source heap) and every source object has a ready count at offset 0 of
 its block (`Contract.CountReady`). It is the invariant of a caller of `Nat.mod` whose first
 argument may be returned itself: the retained result needs the count of the argument object. -/
 def MpzCounted (ghost : MpzGhost) (entry allocation : BlockAllocation)
@@ -685,15 +686,18 @@ def MpzCounted (ghost : MpzGhost) (entry allocation : BlockAllocation)
         Contract.CountReady memory (.pointer (allocation.embedding address) Offset.zero)
 
 /-- The counts of the counted steps give those of `MpzCounted`: `CountsReady headroom` holds a
-count word and a writable field at the block of every source object, whatever the headroom. -/
+count word at the block of every source object, whatever the headroom, writable when the object
+is counted, and the word of an uncounted object is 0 (`RefCount.Encodes`). -/
 theorem MpzCounted.of_countsReady {ghost : MpzGhost} {entry allocation : BlockAllocation}
     {state : CertiLean.Runtime.State} {memory : Memory.State} {headroom : Nat}
     (tied : MpzTied ghost entry allocation state memory)
     (counts : CountsReady headroom allocation state memory) :
     MpzCounted ghost entry allocation state memory :=
   ⟨tied, fun address object found =>
-    let ⟨⟨rc, count, _⟩, _, writable⟩ := counts address object found
-    ⟨_, rc, rfl, count, writable⟩⟩
+    let ⟨⟨rc, count, encodes⟩, _, writable⟩ := counts address object found
+    ⟨_, rc, rfl, count, fun nonzero => writable fun uncounted => nonzero (by
+      rw [uncounted] at encodes
+      exact encodes)⟩⟩
 
 /-- `MpzCounted ghost entry` of a ghost with the frame law is kept by every step that keeps the
 source state and every existing block, in every later world: the tie by
@@ -715,7 +719,7 @@ theorem MpzCounted.of_preservesExistingBlocks {ghost : MpzGhost} (framed : ghost
       exact countReady_of_preserved (relation.heapBlockValid found) preserved (counted.2 found)⟩
 
 /-- At `MpzCounted ghost entry`, for a ghost with the frame law, a heap argument that represents
-`a` reads `a` and has a writable count at every memory that preserves the existing blocks; with
+`a` reads `a` and has a ready count at every memory that preserves the existing blocks; with
 the admission of the Nat arithmetic contracts at that memory (`NatArithRun.mpzTied_reads` at the
 ghost of the route, `Contract.NatArith.family.ofExtent_admits` at `MpzGhost.ofExtent`) it is the
 `retainedReads` premise of `natMod_clightCallRunAt` at this invariant. -/
@@ -740,7 +744,7 @@ theorem MpzCounted.retainedReads {ghost : MpzGhost} (framed : ghost.Framed)
       framed.agrees (preserved.agrees _ (relation.heapBlockValid found)),
       counted.1.2 (relation.heapAddressBelow found) found payload, large]
 
-/-- A writable count survives the increment of a count (`RefCountRuntimeLayer.IncrementMemory`,
+/-- A ready count survives the increment of a count (`RefCountRuntimeLayer.IncrementMemory`,
 the memory effect of `lean_inc`) at every block: at the incremented block the stored word is the
 new count, at every other block the store keeps the count word, and a store keeps every
 permission. -/
@@ -750,11 +754,15 @@ theorem countReady_of_incrementMemory {memory laterMemory : Memory.State} {block
     Contract.CountReady laterMemory (.pointer target Offset.zero) := by
   obtain ⟨_, rc, same, count, writable⟩ := ready
   cases same
-  obtain ⟨_, -, stored | ⟨-, rfl⟩⟩ := increment
+  obtain ⟨word, wordCount, stored | ⟨-, rfl⟩⟩ := increment
   · by_cases same : target = block
     · subst same
+      have equal := count.unique wordCount
+      subst equal
       exact ⟨_, _, rfl, DecRef.CountAt.of_store (offset := Offset.zero) stored,
-        (Memory.State.validAccess_store stored _ _ _ _).trans writable⟩
+        fun nonzero => (Memory.State.validAccess_store stored _ _ _ _).trans
+          (writable fun zero => nonzero (by
+            rw [zero, CertiLean.Runtime.RcModel.incRefN_zero]))⟩
     · exact countReady_of_agreesAt (Memory.State.store_agreesAt_of_ne same stored)
         ⟨_, rc, rfl, count, writable⟩
   · exact ⟨_, rc, rfl, count, writable⟩
@@ -782,7 +790,7 @@ theorem increment_heap {state finalState : CertiLean.Runtime.State} {address : S
 `Nat.mod`: after the source increment of the first argument object and the target `lean_inc` of
 its block (`Contract.Retains`, which keeps the reading of every block), in every later world
 and every memory that agrees with the call memory at the existing blocks, every object keeps its
-reading (the payload is unchanged) and its writable count (`countReady_of_incrementMemory`). It
+reading (the payload is unchanged) and its ready count (`countReady_of_incrementMemory`). It
 is the `retainedKeeps` premise of `natMod_clightCallRunAt` at this invariant. -/
 theorem MpzCounted.retainedKeeps {ghost : MpzGhost} (framed : ghost.Framed)
     {entry : BlockAllocation} {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -819,7 +827,7 @@ theorem MpzCounted.retainedKeeps {ghost : MpzGhost} (framed : ghost.Framed)
 
 /-- `MpzCounted (MpzGhost.withWord entry entryHeap) entry` holds after the allocation of an MPZ
 object holding `n`, in every world that extends the world by one source address mapped to a block
-that the ghost reads as `n` and that has a writable count (`fresh`), in every memory that
+that the ghost reads as `n` and that has a ready count (`fresh`), in every memory that
 preserves the blocks: the tie by `NatArithRun.mpzTied_grows`, the count of every earlier object by
 `countReady_of_preserved`. -/
 theorem MpzCounted.grows {entry : BlockAllocation} {entryHeap : CertiLean.Runtime.Heap}
@@ -882,7 +890,7 @@ theorem natMod_countedCallRunAt {function : Clight.Function} {entry : BlockAlloc
         writable => by
       subst allocates
       exact MpzCounted.grows relation counted extension laterNext preserved reading
-        ⟨_, _, rfl, count, writable⟩)
+        ⟨_, _, rfl, count, fun _ => writable⟩)
     (fun _ _ isHeap rep _ _ _ _ relation counted preserved => by
       cases isHeap
       exact MpzCounted.retainedReads framed rep relation counted preserved

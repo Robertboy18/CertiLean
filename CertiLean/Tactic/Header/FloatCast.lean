@@ -79,15 +79,16 @@ theorem zero_unpack : (Binary64.model 0).unpack = .zero .positive := rfl
 /-- `a != a` on the bits `w` of a `double` is the negation of the IEEE equality of its unpacked
 value with itself, which holds exactly when that value is not a NaN (`beq_self_iff`). -/
 theorem notEqual_self (w : UInt64) :
-    Binary64.notEqual w w = !(Binary64.model w).unpack.beq (Binary64.model w).unpack := rfl
+    FloatFormat.notEqual w w = !(Binary64.model w).unpack.beq (Binary64.model w).unpack := rfl
 
 /-- A `double` `w` with `w != w` is a NaN, so `0. <= w` fails. -/
-theorem lessEqual_zero_of_notEqual {w : UInt64} (h : Binary64.notEqual w w = true) :
-    Binary64.lessEqual 0 w = false := by
+theorem lessEqual_zero_of_notEqual {w : UInt64} (h : FloatFormat.notEqual w w = true) :
+    FloatFormat.lessEqual 0 w = false := by
   have hnan : (Binary64.model w).unpack = .notANumber := Classical.byContradiction fun hn => by
     rw [notEqual_self, (beq_self_iff _).mpr hn] at h
     cases h
-  rw [Binary64.lessEqual, Float.Model.le, zero_unpack, hnan] <;> rfl
+  simp only [FloatFormat.lessEqual, FloatModel.le, FloatFormat.model]; rw [Float.Model.le,
+      zero_unpack, hnan] <;> rfl
 
 /-- The body `f` returns `res (toInt L U u)` on the argument `value w`, for every word `w` of
 `double` `double w` of unpacked value `u`, from its four branches at a lower test `lower` (on the
@@ -115,22 +116,23 @@ theorem computes_cast_of {W : Type} (value : W → Value) (double : W → UInt64
       floatToIntInRange Lr Hr m.unpack = some (m.unpack.toInt L U) ∧
         lo ≤ m.unpack.toInt L U ∧ m.unpack.toInt L U < Nh)
     (hmin : ∀ i, i ≤ L → res i = res L) (hmax : ∀ i, U ≤ i → res i = res U)
-    (nan : ∀ w, Binary64.notEqual (double w) (double w) = true →
+    (nan : ∀ w, FloatFormat.notEqual (double w) (double w) = true →
       Computes program runtime f [value w] (res 0))
-    (below : ∀ w, Binary64.notEqual (double w) (double w) = false → lower (double w) = false →
+    (below : ∀ w, FloatFormat.notEqual (double w) (double w) = false → lower (double w) = false →
       Computes program runtime f [value w] (res L))
-    (above : ∀ w, Binary64.notEqual (double w) (double w) = false → lower (double w) = true →
-      Binary64.less (double w) high = false → Computes program runtime f [value w] (res U))
-    (cast : ∀ w i, Binary64.notEqual (double w) (double w) = false → lower (double w) = true →
-      Binary64.less (double w) high = true →
+    (above : ∀ w, FloatFormat.notEqual (double w) (double w) = false → lower (double w) = true →
+      FloatFormat.less (double w) high = false → Computes program runtime f [value w] (res U))
+    (cast : ∀ w i, FloatFormat.notEqual (double w) (double w) = false → lower (double w) = true →
+      FloatFormat.less (double w) high = true →
       floatToIntInRange Lr Hr (Binary64.model (double w)).unpack = some i →
       lo ≤ i → i < Nh → Computes program runtime f [value w] (res i))
     (w : W) :
     Computes program runtime f [value w]
       (res ((Binary64.model (double w)).unpack.toInt L U)) := by
-  have hhi : Binary64.less (double w) high =
+  have hhi : FloatFormat.less (double w) high =
       (Binary64.model (double w)).unpack.lt (.finite .positive mh eh hh) := by
-    rw [Binary64.less, Float.Model.lt, hhigh] <;> rfl
+    simp only [FloatFormat.less, FloatModel.lt, FloatFormat.model]; rw [Float.Model.lt,
+        hhigh] <;> rfl
   cases h₀ : (Binary64.model (double w)).unpack.beq (Binary64.model (double w)).unpack
   · have hnan : (Binary64.model (double w)).unpack = .notANumber :=
       Classical.byContradiction fun hn => by
@@ -138,7 +140,7 @@ theorem computes_cast_of {W : Type} (value : W → Value) (double : W → UInt64
         cases h₀
     rw [hnan]
     exact nan _ (by rw [notEqual_self, h₀]; rfl)
-  · have hn : Binary64.notEqual (double w) (double w) = false := by
+  · have hn : FloatFormat.notEqual (double w) (double w) = false := by
       rw [notEqual_self, h₀]; rfl
     cases h₁ : lowerU (Binary64.model (double w)).unpack
     · rw [hmin _ (hbelow _ h₀ h₁)]
@@ -165,13 +167,13 @@ theorem computes_cast {f : Clight.Function} {res : Int → Value} {high : UInt64
       floatToIntInRange Lr Hr m.unpack = some (m.unpack.toInt L U) ∧
         lo ≤ m.unpack.toInt L U ∧ m.unpack.toInt L U < Nh)
     (hmin : ∀ i, i ≤ L → res i = res L) (hmax : ∀ i, U ≤ i → res i = res U)
-    (nan : ∀ w, Binary64.notEqual w w = true → Computes program runtime f [.float w] (res 0))
-    (below : ∀ w, Binary64.notEqual w w = false → lower w = false →
+    (nan : ∀ w, FloatFormat.notEqual w w = true → Computes program runtime f [.float w] (res 0))
+    (below : ∀ w, FloatFormat.notEqual w w = false → lower w = false →
       Computes program runtime f [.float w] (res L))
-    (above : ∀ w, Binary64.notEqual w w = false → lower w = true →
-      Binary64.less w high = false → Computes program runtime f [.float w] (res U))
-    (cast : ∀ w i, Binary64.notEqual w w = false → lower w = true →
-      Binary64.less w high = true → floatToIntInRange Lr Hr (Binary64.model w).unpack = some i →
+    (above : ∀ w, FloatFormat.notEqual w w = false → lower w = true →
+      FloatFormat.less w high = false → Computes program runtime f [.float w] (res U))
+    (cast : ∀ w i, FloatFormat.notEqual w w = false → lower w = true →
+      FloatFormat.less w high = true → floatToIntInRange Lr Hr (Binary64.model w).unpack = some i →
       lo ≤ i → i < Nh → Computes program runtime f [.float w] (res i))
     (a : Float) :
     Computes program runtime f [.float a.toBits] (res (a.toModel.unpack.toInt L U)) := by
@@ -202,14 +204,14 @@ theorem computes_cast_single {f : Clight.Function} {res : Int → Value} {high :
       floatToIntInRange Lr Hr m.unpack = some (m.unpack.toInt L U) ∧
         lo ≤ m.unpack.toInt L U ∧ m.unpack.toInt L U < Nh)
     (hmin : ∀ i, i ≤ L → res i = res L) (hmax : ∀ i, U ≤ i → res i = res U)
-    (nan : ∀ w, Binary32.notEqual w w = true → Computes program runtime f [.single w] (res 0))
-    (below : ∀ w, Binary32.notEqual w w = false → lower (Binary64.ofSingle w) = false →
+    (nan : ∀ w, FloatFormat.notEqual w w = true → Computes program runtime f [.single w] (res 0))
+    (below : ∀ w, FloatFormat.notEqual w w = false → lower (Binary64.ofSingle w) = false →
       Computes program runtime f [.single w] (res L))
-    (above : ∀ w, Binary32.notEqual w w = false → lower (Binary64.ofSingle w) = true →
-      Binary64.less (Binary64.ofSingle w) high = false →
+    (above : ∀ w, FloatFormat.notEqual w w = false → lower (Binary64.ofSingle w) = true →
+      FloatFormat.less (Binary64.ofSingle w) high = false →
       Computes program runtime f [.single w] (res U))
-    (cast : ∀ w i, Binary32.notEqual w w = false → lower (Binary64.ofSingle w) = true →
-      Binary64.less (Binary64.ofSingle w) high = true →
+    (cast : ∀ w i, FloatFormat.notEqual w w = false → lower (Binary64.ofSingle w) = true →
+      FloatFormat.less (Binary64.ofSingle w) high = true →
       floatToIntInRange Lr Hr (Binary32.model w).unpack = some i →
       lo ≤ i → i < Nh → Computes program runtime f [.single w] (res i))
     (a : Float32) :
@@ -223,7 +225,7 @@ theorem computes_cast_single {f : Clight.Function} {res : Int → Value} {high :
       ((FloatSingle.floatToIntInRange_ofSingle Lr Hr w).symm.trans hr)) a.toBits
 
 set_option hygiene false in
-/-- `float_cast_row W "symbol" "symbol32" target bound e j U word repr H cast?` declares in the
+/-- `float_cast_row W "symbol" "symbol32" target bound e j U word H cast?` declares in the
 namespace `Tactic.Header.FloatCast.W`, for the word `W` (`UInt8` …) of `Generate.widths`:
 `bound_unpack` (the `double` of bits `bound` is `2 ^ 52 * 2 ^ e`), `bound_canonical`,
 `bound_scaled` (its integral value is `2 ^ j`), `ofNatClamp_max` (`W.ofNatClamp` is constant from
@@ -231,15 +233,18 @@ namespace `Tactic.Header.FloatCast.W`, for the word `W` (`UInt8` …) of `Genera
 `symbol` and `Tactic.Header.Float32.computes_toW` of `Float32.toW` and `symbol32`, from
 `computes_cast` (`computes_cast_single`) at the test `0. <= a` and the `Computes` statements of the
 branches of `FloatCastClight.unsignedCast` at `double` (`float`) and `target`, proved inside the
-row (its cast branch returns `cast n`, or `n`, of the word `n` of `Binary64.word .unsigned a`
-(`Binary32.word`), and `repr i` is the word of the range check `[0, H]`). -/
+row (its cast branch returns `cast n`, or `n`, of the word `n` of `FloatFormat.toWord word
+.unsigned a` (`FloatFormat.toWord`), and `FixedWord.repr i` is the word of the range check `[0,
+H]`). -/
 local macro "float_cast_row " W:ident symbol:str symbol32:str target:ident bound:num e:term:max
-    j:num U:num word:ident repr:ident H:term:max cast:(term:max)? : command => do
+    j:num U:num word:ident H:term:max cast:(term:max)? : command => do
   let some w := Generate.width? W.getId | Lean.Macro.throwError "float_cast_row: not a word"
   let targetFn := Lean.mkIdent (`FloatCastClight.Target ++ target.getId)
   let field := "to" ++ w.type
-  let wide := word.getId != `toWord32
-  let (wordType, constructor) := if wide then (`UInt64, `Value.long) else (`UInt32, `Value.int)
+  let wide := word.getId != `UInt32
+  let wordType := word.getId
+  let constructor := if wide then `Value.long else `Value.int
+  let repr ← `((FixedWord.repr : Int → $word))
   let ofNatClamp := w.const "ofNatClamp"
   let value (n : Lean.Term) : Lean.MacroM Lean.Term := do w.value (← `($ofNatClamp $n))
   let castWord (n : Lean.Term) : Lean.MacroM Lean.Term := match cast with
@@ -247,7 +252,7 @@ local macro "float_cast_row " W:ident symbol:str symbol32:str target:ident bound
     | none => `($(Lean.mkIdent constructor) $n)
   let reprSimp : Array Lean.Ident := (if cast.isSome then
       #[Lean.mkIdent `Word32.cast, Lean.mkIdent `FixedWidth.zeroExtend] else #[]) ++
-    #[repr, Lean.mkIdent `FixedWidth.repr,
+    #[Lean.mkIdent `FixedWord.repr, Lean.mkIdent `FixedWidth.repr,
       Lean.mkIdent (if wide then `Word64.ofBits else `Word32.ofBits)]
   let lemmas ← (#[ofNatClamp, Lean.mkIdent `BitVec.toNat_ofNatClamp] ++ reprSimp).mapM
     fun l => `(Lean.Parser.Tactic.simpLemma| $l:ident)
@@ -263,7 +268,7 @@ local macro "float_cast_row " W:ident symbol:str symbol32:str target:ident bound
     let row := Lean.mkIdent
       (`_root_.CertiLean.Tactic.Header ++ source ++ .mkSimple ("computes_" ++ field))
     let fn := Lean.mkIdent (source ++ .mkSimple field)
-    let wordFn := Lean.mkIdent (binary ++ word.getId)
+    let wordFn ← `(($(Lean.mkIdent `FloatFormat.toWord) $word))
     let model := Lean.mkIdent (binary ++ `model)
     let bits := Lean.mkIdent (if single then `UInt32 else `UInt64)
     let arg := Lean.mkIdent (if single then `Value.single else `Value.float)
@@ -276,20 +281,21 @@ local macro "float_cast_row " W:ident symbol:str symbol32:str target:ident bound
     `($doc:docComment @[header_row $fn $symbol]
       theorem $row (a : $(Lean.mkIdent source)) :
           Computes program runtime $body [$arg a.toBits] $(← w.value (← `($fn a))) := by
-        have zero (w : $bits) (h : Binary64.lessEqual 0 $double = false) :
+        have zero (w : $bits) (h : FloatFormat.lessEqual 0 $double = false) :
             Computes program runtime $body [$arg w] $(← value (Lean.Syntax.mkNumLit "0")) := by
           header_computes [h]
-        have atMax (w : $bits) (h : Binary64.lessEqual 0 $double = true)
-            (h₂ : Binary64.less $double $bound = false) :
+        have atMax (w : $bits) (h : FloatFormat.lessEqual 0 $double = true)
+            (h₂ : FloatFormat.less $double $bound = false) :
             Computes program runtime $body [$arg w] $(← value U) := by
           header_computes [h, h₂]
         have word (w : $bits) (n : $(Lean.mkIdent wordType))
-            (h : Binary64.lessEqual 0 $double = true) (h₂ : Binary64.less $double $bound = true)
+            (h : FloatFormat.lessEqual 0 $double = true)
+                (h₂ : FloatFormat.less $double $bound = true)
             (h₃ : $wordFn .unsigned w = some n) :
             Computes program runtime $body [$arg w] $(← castWord (Lean.mkIdent `n)) := by
           header_computes [h, h₂, h₃]
-        have inRange (w : $bits) (i : Int) (h : Binary64.lessEqual 0 $double = true)
-            (h₂ : Binary64.less $double $bound = true)
+        have inRange (w : $bits) (i : Int) (h : FloatFormat.lessEqual 0 $double = true)
+            (h₂ : FloatFormat.less $double $bound = true)
             (hr : floatToIntInRange 0 $H ($model w).unpack = some i) (h₀ : 0 ≤ i)
             (hN : i < 2 ^ $j) :
             Computes program runtime $body [$arg w] $(← value (← `(i.toNat))) := by
@@ -303,8 +309,9 @@ local macro "float_cast_row " W:ident symbol:str symbol32:str target:ident bound
             omega]
           exact word w _ h h₂ h₃
         exact $general (res := fun i => $(← value (← `(i.toNat)))) (L := 0) (U := $U)
-          (lo := 0) (Lr := 0) (Hr := $H) (Binary64.lessEqual 0) (UnpackedFloat.zero .positive).le
-          (fun _ => by rw [Binary64.lessEqual, Float.Model.le, zero_unpack] <;> rfl) bound_unpack
+          (lo := 0) (Lr := 0) (Hr := $H) (FloatFormat.lessEqual 0) (UnpackedFloat.zero .positive).le
+          (fun _ => by simp only [FloatFormat.lessEqual, FloatModel.le,
+              FloatFormat.model]; rw [Float.Model.le, zero_unpack] <;> rfl) bound_unpack
           (fun _ _ h₁ => Int.toNat_eq_zero.mp (toInt_of_le_false h₁))
           (fun _ h₁ h₂ => le_toInt bound_canonical bound_scaled (by decide) h₁ h₂)
           (fun _ h₁ h₂ => floatToIntInRange_eq bound_canonical bound_scaled h₁ h₂ (Int.le_refl 0)
@@ -337,13 +344,13 @@ local macro "float_cast_row " W:ident symbol:str symbol32:str target:ident bound
     end $W)
 
 float_cast_row UInt8 "lean_float_to_uint8" "lean_float32_to_uint8" uint8 0x4070000000000000 (-44) 8
-  255 toWord32 Word32.repr (2 ^ 32 - 1) (Word32.cast .i8 .unsigned)
+  255 UInt32 (2 ^ 32 - 1) (Word32.cast .i8 .unsigned)
 float_cast_row UInt16 "lean_float_to_uint16" "lean_float32_to_uint16" uint16 0x40F0000000000000
-  (-36) 16 65535 toWord32 Word32.repr (2 ^ 32 - 1) (Word32.cast .i16 .unsigned)
+  (-36) 16 65535 UInt32 (2 ^ 32 - 1) (Word32.cast .i16 .unsigned)
 float_cast_row UInt32 "lean_float_to_uint32" "lean_float32_to_uint32" uint32 0x41F0000000000000
-  (-20) 32 4294967295 toWord32 Word32.repr (2 ^ 32 - 1)
+  (-20) 32 4294967295 UInt32 (2 ^ 32 - 1)
 float_cast_row UInt64 "lean_float_to_uint64" "lean_float32_to_uint64" uint64 0x43F0000000000000 12
-  64 18446744073709551615 toWord64 Word64.repr (2 ^ 64 - 1)
+  64 18446744073709551615 UInt64 (2 ^ 64 - 1)
 /-- The sign extension `(int8_t)` of an `int` keeps its low byte. -/
 theorem cast_i8_signed_mod (a : UInt32) : Word32.cast .i8 .signed a % 256 = a % 256 := by
   apply UInt32.toNat_inj.mp
@@ -391,7 +398,7 @@ local macro "signed_computes " ds:num* " [" extra:Lean.Parser.Tactic.simpLemma,*
       exact CallsReturn.tail fun _ => by header_exec [setVariable, $extra,*]))
 
 set_option hygiene false in
-/-- `float_signed_row W "symbol" "symbol32" target c ml el Nl d e Nh L U word repr Lr H cast?`
+/-- `float_signed_row W "symbol" "symbol32" target c ml el Nl d e Nh L U word Lr H cast?`
 declares in the namespace `Tactic.Header.FloatCast.W`, for the signed word `W` (`Int8` …) of
 `Generate.Signed.all`: `low_unpack` (the negation of the `double` of bits `c` is
 `-(ml * 2 ^ el)`), `low_canonical`, `low_scaled` (its integral value is `-Nl`), `high_unpack`,
@@ -401,17 +408,19 @@ value `Nh`, `ofIntClamp_min` and `ofIntClamp_max` (`W.ofIntClamp` is constant up
 `Tactic.Header.Float32.computes_toW` of `Float32.toW` and `symbol32`, from `computes_cast`
 (`computes_cast_single`) at the test `low < a` and the `Computes` statements of the branches of
 `FloatCastClight.signedCast` at `double` (`float`) and `target`, proved inside the row (its cast
-branch returns `cast n`, or `n`, of the word `n` of `Binary64.word .signed a` (`Binary32.word`),
-and `repr i` is the word of the range check `[Lr, H]`). -/
+branch returns `cast n`, or `n`, of the word `n` of `FloatFormat.toWord word .signed a`
+(`FloatFormat.toWord`), and `FixedWord.repr i` is the word of the range check `[Lr, H]`). -/
 local macro "float_signed_row " W:ident symbol:str symbol32:str target:ident c:num ml:term:max
     el:term:max
-    Nl:num d:num e:term:max Nh:num L:term:max U:num word:ident repr:ident Lr:term:max H:term:max
+    Nl:num d:num e:term:max Nh:num L:term:max U:num word:ident Lr:term:max H:term:max
     cast:(term:max)? : command => do
   let some s := Generate.Signed.find? W.getId | Lean.Macro.throwError "float_signed_row: not a word"
   let targetFn := Lean.mkIdent (`FloatCastClight.SignedTarget ++ target.getId)
   let field := "to" ++ s.type
-  let wide := word.getId != `toWord32
-  let (wordType, constructor) := if wide then (`UInt64, `Value.long) else (`UInt32, `Value.int)
+  let wide := word.getId != `UInt32
+  let wordType := word.getId
+  let constructor := if wide then `Value.long else `Value.int
+  let repr ← `((FixedWord.repr : Int → $word))
   let ofIntClamp := s.const "ofIntClamp"
   let minValue := s.const "minValue"
   let maxValue := s.const "maxValue"
@@ -424,13 +433,13 @@ local macro "float_signed_row " W:ident symbol:str symbol32:str target:ident c:n
       #[Lean.mkIdent `Word32.cast, Lean.mkIdent `FixedWidth.zeroExtend,
         Lean.mkIdent `FixedWidth.signExtend, Lean.mkIdent `BitVec.truncate_eq_setWidth,
         Lean.mkIdent `BitVec.toNat_signExtend] else #[]) ++
-    #[repr, Lean.mkIdent `FixedWidth.repr,
+    #[Lean.mkIdent `FixedWord.repr, Lean.mkIdent `FixedWidth.repr,
       Lean.mkIdent (if wide then `Word64.ofBits else `Word32.ofBits)]
   let lemmas ← (#[s.const "ofIntLE", s.const "ofInt", Lean.mkIdent `BitVec.toNat_ofInt] ++
     reprSimp).mapM fun l => `(Lean.Parser.Tactic.simpLemma| $l:ident)
   let extra : Array (Lean.TSyntax `Lean.Parser.Tactic.simpLemma) ← #[`cast_i8_signed_mod,
-      `cast_i16_signed_mod, `ScalarClight.signedLongType, `Scalar.evaluateBinary32,
-      `Scalar.compareBinary32].mapM fun l =>
+      `cast_i16_signed_mod, `ScalarClight.signedLongType, `Scalar.evaluateFloat,
+      `Scalar.compareFloat].mapM fun l =>
     `(Lean.Parser.Tactic.simpLemma| $(Lean.mkIdent l):ident)
   -- The row at the source `Float` (`double`, bits `UInt64`) or `Float32` (`float`, bits `UInt32`,
   -- compared after `Binary64.ofSingle`, with the NaN test `w != w` in `binary32`).
@@ -443,9 +452,9 @@ local macro "float_signed_row " W:ident symbol:str symbol32:str target:ident c:n
     let row := Lean.mkIdent
       (`_root_.CertiLean.Tactic.Header ++ source ++ .mkSimple ("computes_" ++ field))
     let fn := Lean.mkIdent (source ++ .mkSimple field)
-    let wordFn := Lean.mkIdent (binary ++ word.getId)
+    let wordFn ← `(($(Lean.mkIdent `FloatFormat.toWord) $word))
     let model := Lean.mkIdent (binary ++ `model)
-    let notEqual := Lean.mkIdent (binary ++ `notEqual)
+    let notEqual := Lean.mkIdent `FloatFormat.notEqual
     let bits := Lean.mkIdent (if single then `UInt32 else `UInt64)
     let arg := Lean.mkIdent (if single then `Value.single else `Value.float)
     let x := Lean.mkIdent `w
@@ -460,22 +469,22 @@ local macro "float_signed_row " W:ident symbol:str symbol32:str target:ident c:n
             Computes program runtime $body [$arg w] $(← value (Lean.Syntax.mkNumLit "0")) := by
           signed_computes 1 [distinct, h, $extra,*]
         have atMin (w : $bits) (h : $notEqual w w = false)
-            (h₂ : Binary64.less (Binary64.neg $c) $double = false) :
+            (h₂ : FloatFormat.less (FloatFormat.neg $c) $double = false) :
             Computes program runtime $body [$arg w] $(← value L) := by
           signed_computes 0 0 [distinct, h, h₂, $extra,*]
         have atMax (w : $bits) (h : $notEqual w w = false)
-            (h₂ : Binary64.less (Binary64.neg $c) $double = true)
-            (h₃ : Binary64.less $double $d = false) :
+            (h₂ : FloatFormat.less (FloatFormat.neg $c) $double = true)
+            (h₃ : FloatFormat.less $double $d = false) :
             Computes program runtime $body [$arg w] $(← value U) := by
           signed_computes 0 1 0 [distinct, h, h₂, h₃, $extra,*]
         have word (w : $bits) (n : $(Lean.mkIdent wordType))
-            (h : $notEqual w w = false) (h₂ : Binary64.less (Binary64.neg $c) $double = true)
-            (h₃ : Binary64.less $double $d = true) (h₄ : $wordFn .signed w = some n) :
+            (h : $notEqual w w = false) (h₂ : FloatFormat.less (FloatFormat.neg $c) $double = true)
+            (h₃ : FloatFormat.less $double $d = true) (h₄ : $wordFn .signed w = some n) :
             Computes program runtime $body [$arg w] $(← castWord (Lean.mkIdent `n)) := by
           signed_computes 0 1 1 [distinct, h, h₂, h₃, h₄, $extra,*]
         have inRange (w : $bits) (i : Int) (h : $notEqual w w = false)
-            (h₂ : Binary64.less (Binary64.neg $c) $double = true)
-            (h₃ : Binary64.less $double $d = true)
+            (h₂ : FloatFormat.less (FloatFormat.neg $c) $double = true)
+            (h₃ : FloatFormat.less $double $d = true)
             (hr : floatToIntInRange $Lr $H ($model w).unpack = some i)
             (h₀ : 1 - ($Nl : Int) ≤ i) (hN : i < $Nh) :
             Computes program runtime $body [$arg w] $(← value (Lean.mkIdent `i)) := by
@@ -492,9 +501,10 @@ local macro "float_signed_row " W:ident symbol:str symbol32:str target:ident c:n
             all_goals (split <;> omega)]
           exact word w _ h h₂ h₃ h₄
         exact $general (res := fun n => $(← value (Lean.mkIdent `n))) (L := $L) (U := $U)
-          (lo := 1 - $Nl) (Lr := $Lr) (Hr := $H) (Binary64.less (Binary64.neg $c))
+          (lo := 1 - $Nl) (Lr := $Lr) (Hr := $H) (FloatFormat.less (FloatFormat.neg $c))
           (UnpackedFloat.finite .negative $ml $el (by decide)).lt
-          (fun _ => by rw [Binary64.less, Float.Model.lt, low_unpack] <;> rfl) high_unpack
+          (fun _ => by simp only [FloatFormat.less, FloatModel.lt,
+              FloatFormat.model]; rw [Float.Model.lt, low_unpack] <;> rfl) high_unpack
           (fun _ h₀ h₁ => toInt_le low_canonical low_scaled (by decide) h₀ h₁)
           (fun _ h₁ h₂ => le_toInt_signed (L := $L) high_canonical high_scaled (by decide) h₁ h₂)
           (fun _ h₁ h₂ => floatToIntInRange_signed (L := $L) (U := $U) low_canonical low_scaled
@@ -507,7 +517,7 @@ local macro "float_signed_row " W:ident symbol:str symbol32:str target:ident c:n
   `(namespace $W
     attribute [local header_simp] FloatCastClight.signedCast $targetFn:ident
     variable {first result temporary : Clight.Ident}
-    theorem low_unpack : (Binary64.model (Binary64.neg $c)).unpack =
+    theorem low_unpack : (Binary64.model (FloatFormat.neg $c)).unpack =
         .finite .negative $ml $el (by decide) := rfl
     theorem low_canonical : Canonical .binary64 $ml $el :=
       ⟨by decide, by decide, fun _ => by decide⟩
@@ -541,16 +551,16 @@ local macro "float_signed_row " W:ident symbol:str symbol32:str target:ident c:n
     end $W)
 
 float_signed_row Int8 "lean_float_to_int8" "lean_float32_to_int8" int8 0x4060200000000000
-  (129 * 2 ^ 45) (-45) 129 0x4060000000000000 (-45) 128 (-128) 127 toWord32 Word32.repr
+  (129 * 2 ^ 45) (-45) 129 0x4060000000000000 (-45) 128 (-128) 127 UInt32
   (-(2 ^ 31)) (2 ^ 31 - 1) (fun n => Word32.cast .i8 .unsigned (Word32.cast .i8 .signed n))
 float_signed_row Int16 "lean_float_to_int16" "lean_float32_to_int16" int16 0x40E0002000000000
-  (32769 * 2 ^ 37) (-37) 32769 0x40E0000000000000 (-37) 32768 (-32768) 32767 toWord32 Word32.repr
+  (32769 * 2 ^ 37) (-37) 32769 0x40E0000000000000 (-37) 32768 (-32768) 32767 UInt32
   (-(2 ^ 31)) (2 ^ 31 - 1) (fun n => Word32.cast .i16 .unsigned (Word32.cast .i16 .signed n))
 float_signed_row Int32 "lean_float_to_int32" "lean_float32_to_int32" int32 0x41E0000000200000
   (2147483649 * 2 ^ 21) (-21) 2147483649 0x41E0000000000000 (-21) 2147483648 (-2147483648)
-  2147483647 toWord32 Word32.repr (-(2 ^ 31)) (2 ^ 31 - 1)
+  2147483647 UInt32 (-(2 ^ 31)) (2 ^ 31 - 1)
 float_signed_row Int64 "lean_float_to_int64" "lean_float32_to_int64" int64 0x43E0000000000000
   (2 ^ 52) 11 9223372036854775808 0x43E0000000000000 11 9223372036854775808 (-9223372036854775808)
-  9223372036854775807 toWord64 Word64.repr (-(2 ^ 63)) (2 ^ 63 - 1)
+  9223372036854775807 UInt64 (-(2 ^ 63)) (2 ^ 63 - 1)
 
 end CertiLean.Tactic.Header.FloatCast

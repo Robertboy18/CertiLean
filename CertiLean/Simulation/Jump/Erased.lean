@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Locals.Captured
+import CertiLean.Simulation.Locals.Reads
 
 /-!
 # Erased jump arguments and preserved reads
@@ -454,7 +455,7 @@ The target-side read prepared for one LCNF argument with source value `sourceVal
 (`Unit`) for an erased argument, and the `CapturedLocalRead` of the variable for a variable argument
 `.fvar argumentId`.
 -/
-def CapturedArgumentRead
+abbrev CapturedArgumentRead
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
@@ -466,18 +467,16 @@ def CapturedArgumentRead
     (targetTemps : ClightSemantics.TempEnvironment model)
     (memory : model.Memory)
     (sourceValue : rt.Value) :
-    Lean.Compiler.LCNF.Arg .impure → Type
-  | .erased =>
-      Unit
-  | .fvar argumentId =>
-      CapturedLocalRead refinement directContext loweringState
-        targetLocals targetTemps memory argumentId sourceValue
+    Lean.Compiler.LCNF.Arg .impure → Type :=
+  Simulation.ArgRead
+    (CapturedLocalRead refinement directContext loweringState targetLocals targetTemps memory)
+    sourceValue
 
 /--
 Prepared target reads for every variable argument in two structurally aligned
 LCNF argument/value lists.
 -/
-def RemainingFVarReads
+abbrev RemainingFVarReads
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
@@ -489,312 +488,9 @@ def RemainingFVarReads
     (targetTemps : ClightSemantics.TempEnvironment model)
     (memory : model.Memory) :
     List (Lean.Compiler.LCNF.Arg .impure) →
-      List rt.Value → Type
-  | [], [] =>
-      Unit
-  | argument :: arguments, sourceValue :: sourceValues =>
-      CapturedArgumentRead refinement directContext loweringState
-          targetLocals targetTemps memory sourceValue argument ×
-        RemainingFVarReads refinement directContext loweringState
-          targetLocals targetTemps memory arguments sourceValues
-  | _, _ =>
-      Empty
-
-/--
-Actual LCNF argument evaluation and the function-entry correspondence ensure
-that the target local reads required by progressive argument execution exist.
--/
-theorem evalArgsRemainingFVarReadsNonempty
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement rt model clightContext}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    {sourceState : rt.State}
-    (boundary :
-      JumpCapturedReadBoundary refinement directContext loweringState
-        targetLocals targetTemps memory sourceState)
-    {arguments : List (Lean.Compiler.LCNF.Arg .impure)}
-    {sourceValues : List rt.Value}
-    (evaluation :
-      EvalArgs rt sourceState arguments sourceValues) :
-    Nonempty
-      (RemainingFVarReads refinement directContext loweringState
-        targetLocals targetTemps memory arguments sourceValues) := by
-  induction evaluation with
-  | nil =>
-      exact ⟨()⟩
-  | cons head tail induction =>
-      rcases induction with ⟨tailReads⟩
-      cases head with
-      | erased =>
-          exact ⟨(), tailReads⟩
-      | fvar read =>
-          exact ⟨boundary.capture read, tailReads⟩
-
-/--
-Choose the exact prepared reads whose existence follows from real argument
-evaluation and the function-entry correspondence.
--/
-noncomputable def evalArgsRemainingFVarReads
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement rt model clightContext}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    {sourceState : rt.State}
-    (boundary :
-      JumpCapturedReadBoundary refinement directContext loweringState
-        targetLocals targetTemps memory sourceState)
-    {arguments : List (Lean.Compiler.LCNF.Arg .impure)}
-    {sourceValues : List rt.Value}
-    (evaluation :
-      EvalArgs rt sourceState arguments sourceValues) :
-    RemainingFVarReads refinement directContext loweringState
-      targetLocals targetTemps memory arguments sourceValues :=
-  Classical.choice
-    (evalArgsRemainingFVarReadsNonempty boundary evaluation)
-
-/-- Expose the prepared current read for a captured-variable head argument. -/
-def RemainingFVarReads.fvarHead
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement rt model clightContext}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    {argumentId : Lean.FVarId}
-    {arguments : List (Lean.Compiler.LCNF.Arg .impure)}
-    {sourceValue : rt.Value}
-    {sourceValues : List rt.Value}
-    (reads :
-      RemainingFVarReads refinement directContext loweringState
-        targetLocals targetTemps memory
-        (.fvar argumentId :: arguments)
-        (sourceValue :: sourceValues)) :
-    CapturedLocalRead refinement directContext loweringState
-      targetLocals targetTemps memory argumentId sourceValue :=
-  reads.1
-
-/-- Drop the aligned argument/value head from a prepared-read certificate. -/
-def RemainingFVarReads.tail
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement rt model clightContext}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    {argument : Lean.Compiler.LCNF.Arg .impure}
-    {arguments : List (Lean.Compiler.LCNF.Arg .impure)}
-    {sourceValue : rt.Value}
-    {sourceValues : List rt.Value}
-    (reads :
-      RemainingFVarReads refinement directContext loweringState
-        targetLocals targetTemps memory
-        (argument :: arguments) (sourceValue :: sourceValues)) :
-    RemainingFVarReads refinement directContext loweringState
-      targetLocals targetTemps memory arguments sourceValues :=
-  reads.2
-
-/--
-Prepared source-local reads can be reused after lowering changes temporary or
-string-bookkeeping state while leaving the local-binding list unchanged.
--/
-def CapturedLocalRead.rebaseLoweringState
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement rt model clightContext}
-    {directContext : Direct.Context}
-    {initialLoweringState finalLoweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    {argumentId : Lean.FVarId}
-    {sourceValue : rt.Value}
-    (localsEqual :
-      finalLoweringState.locals = initialLoweringState.locals)
-    (read :
-      CapturedLocalRead refinement directContext initialLoweringState
-        targetLocals targetTemps memory argumentId sourceValue) :
-    CapturedLocalRead refinement directContext finalLoweringState
-      targetLocals targetTemps memory argumentId sourceValue where
-  sourceName := read.sourceName
-  sourceSurfaceType := read.sourceSurfaceType
-  sourceBinding := read.sourceBinding
-  readBlock := read.readBlock
-  targetValue := read.targetValue
-  argumentEmission := read.argumentEmission
-  sourceBindingLookup := by
-    simpa only [localsEqual] using read.sourceBindingLookup
-  sourceTypeTranslation := read.sourceTypeTranslation
-  sourceKind := read.sourceKind
-  sourceLocalLookup := read.sourceLocalLookup
-  valueRelated := read.valueRelated
-  targetObjectCasted := read.targetObjectCasted
-  evaluation := read.evaluation
-
-/--
-Prepared source-local reads can also be reused when lowering extends the local
-stack, provided the exact old lookup remains resolvable in the final state.
--/
-def CapturedLocalRead.rebaseLoweringStatePreserving
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement rt model clightContext}
-    {directContext : Direct.Context}
-    {initialLoweringState finalLoweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    {argumentId : Lean.FVarId}
-    {sourceValue : rt.Value}
-    (preserves :
-      ∀ {name binding},
-        ToClight.findLocal? name initialLoweringState.locals =
-            some binding →
-          ToClight.findLocal? name finalLoweringState.locals =
-            some binding)
-    (read :
-      CapturedLocalRead refinement directContext initialLoweringState
-        targetLocals targetTemps memory argumentId sourceValue) :
-    CapturedLocalRead refinement directContext finalLoweringState
-      targetLocals targetTemps memory argumentId sourceValue where
-  sourceName := read.sourceName
-  sourceSurfaceType := read.sourceSurfaceType
-  sourceBinding := read.sourceBinding
-  readBlock := read.readBlock
-  targetValue := read.targetValue
-  argumentEmission := read.argumentEmission
-  sourceBindingLookup := preserves read.sourceBindingLookup
-  sourceTypeTranslation := read.sourceTypeTranslation
-  sourceKind := read.sourceKind
-  sourceLocalLookup := read.sourceLocalLookup
-  valueRelated := read.valueRelated
-  targetObjectCasted := read.targetObjectCasted
-  evaluation := read.evaluation
-
-/--
-Relocate one prepared captured read to another lowering state once the exact
-generated-local binding used by that read is known to resolve there.
-
-Unlike `rebaseLoweringStatePreserving`, this theorem asks only for the single
-lookup needed by the read.  That is the appropriate boundary for transfers to
-an enclosing generated label, where unrelated inner-block locals disappear.
--/
-def CapturedLocalRead.relocateLoweringState
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement rt model clightContext}
-    {directContext : Direct.Context}
-    {initialLoweringState finalLoweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    {argumentId : Lean.FVarId}
-    {sourceValue : rt.Value}
-    (read :
-      CapturedLocalRead refinement directContext initialLoweringState
-        targetLocals targetTemps memory argumentId sourceValue)
-    (finalLookup :
-      ToClight.findLocal? read.sourceName finalLoweringState.locals =
-        some read.sourceBinding) :
-    CapturedLocalRead refinement directContext finalLoweringState
-      targetLocals targetTemps memory argumentId sourceValue where
-  sourceName := read.sourceName
-  sourceSurfaceType := read.sourceSurfaceType
-  sourceBinding := read.sourceBinding
-  readBlock := read.readBlock
-  targetValue := read.targetValue
-  argumentEmission := read.argumentEmission
-  sourceBindingLookup := finalLookup
-  sourceTypeTranslation := read.sourceTypeTranslation
-  sourceKind := read.sourceKind
-  sourceLocalLookup := read.sourceLocalLookup
-  valueRelated := read.valueRelated
-  targetObjectCasted := read.targetObjectCasted
-  evaluation := read.evaluation
-
-/-- Transport every aligned prepared read across an unchanged local list. -/
-noncomputable def RemainingFVarReads.rebaseLoweringState
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement rt model clightContext}
-    {directContext : Direct.Context}
-    {initialLoweringState finalLoweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {memory : model.Memory}
-    {arguments : List (Lean.Compiler.LCNF.Arg .impure)}
-    {sourceValues : List rt.Value}
-    (localsEqual :
-      finalLoweringState.locals = initialLoweringState.locals)
-    (reads :
-      RemainingFVarReads refinement directContext initialLoweringState
-        targetLocals targetTemps memory arguments sourceValues) :
-    RemainingFVarReads refinement directContext finalLoweringState
-      targetLocals targetTemps memory arguments sourceValues := by
-  induction arguments generalizing sourceValues with
-  | nil =>
-      cases sourceValues with
-      | nil =>
-          exact ()
-      | cons =>
-          nomatch reads
-  | cons argument arguments inductionHypothesis =>
-      cases sourceValues with
-      | nil =>
-          nomatch reads
-      | cons sourceValue sourceValues =>
-          change
-            CapturedArgumentRead refinement directContext
-                initialLoweringState targetLocals targetTemps memory
-                sourceValue argument ×
-              RemainingFVarReads refinement directContext
-                initialLoweringState targetLocals targetTemps memory
-                arguments sourceValues at reads
-          change
-            CapturedArgumentRead refinement directContext
-                finalLoweringState targetLocals targetTemps memory
-                sourceValue argument ×
-              RemainingFVarReads refinement directContext
-                finalLoweringState targetLocals targetTemps memory
-                arguments sourceValues
-          refine ⟨?_, inductionHypothesis reads.2⟩
-          cases argument with
-          | erased =>
-              exact ()
-          | fvar argumentId =>
-              exact
-                CapturedLocalRead.rebaseLoweringState
-                  localsEqual reads.1
-          | type type impossible =>
-              cases impossible
+      List rt.Value → Type :=
+  Simulation.ArgReads
+    (CapturedLocalRead refinement directContext loweringState targetLocals targetTemps memory)
 
 /--
 Generated-name separation between one assignment destination and every
@@ -857,73 +553,14 @@ noncomputable def RemainingFVarReads.preservedByDistinctAssignment
       RemainingFVarReads refinement directContext loweringState
         targetLocals targetTemps memory arguments sourceValues) :
     RemainingFVarReads refinement directContext loweringState
-      targetLocals targetTemps memory' arguments sourceValues := by
-  induction arguments generalizing sourceValues with
-  | nil =>
-      cases sourceValues with
-      | nil =>
-          exact ()
-      | cons =>
-          nomatch reads
-  | cons argument arguments inductionHypothesis =>
-      cases sourceValues with
-      | nil =>
-          nomatch reads
-      | cons sourceValue sourceValues =>
-          change
-            CapturedArgumentRead refinement directContext loweringState
-                targetLocals targetTemps memory sourceValue argument ×
-              RemainingFVarReads refinement directContext loweringState
-                targetLocals targetTemps memory arguments sourceValues
-              at reads
-          change
-            CapturedArgumentRead refinement directContext loweringState
-                targetLocals targetTemps memory' sourceValue argument ×
-              RemainingFVarReads refinement directContext loweringState
-                targetLocals targetTemps memory' arguments sourceValues
-          refine ⟨?_, inductionHypothesis
-            (fun membership argumentEmission =>
-              namesSeparated (by simp [membership])
-                argumentEmission)
-            reads.2⟩
-          cases argument with
-          | erased =>
-              exact ()
-          | fvar argumentId =>
-              change
-                CapturedLocalRead refinement directContext loweringState
-                    targetLocals targetTemps memory argumentId sourceValue ×
-                  RemainingFVarReads refinement directContext loweringState
-                    targetLocals targetTemps memory arguments sourceValues
-                at reads
-              change
-                CapturedLocalRead refinement directContext loweringState
-                    targetLocals targetTemps memory' argumentId sourceValue
-              exact {
-                sourceName := reads.1.sourceName
-                sourceSurfaceType := reads.1.sourceSurfaceType
-                sourceBinding := reads.1.sourceBinding
-                readBlock := reads.1.readBlock
-                targetValue := reads.1.targetValue
-                argumentEmission := reads.1.argumentEmission
-                sourceBindingLookup := reads.1.sourceBindingLookup
-                sourceTypeTranslation := reads.1.sourceTypeTranslation
-                sourceKind := reads.1.sourceKind
-                sourceLocalLookup := reads.1.sourceLocalLookup
-                valueRelated := reads.1.valueRelated
-                targetObjectCasted := reads.1.targetObjectCasted
-                evaluation :=
-                  preserveFVarReadByDistinctAssignment boundary
-                    (namesSeparated (by simp)
-                      reads.1.argumentEmission)
-                    loweringIdentifiers destinationBindingLookup
-                    reads.1.sourceBindingLookup reads.1.sourceKind
-                    localBlocksInjective destinationLocalLookup
-                    reads.1.sourceLocalLookup assignment
-                    reads.1.evaluation
-              }
-          | type type impossible =>
-              cases impossible
+      targetLocals targetTemps memory' arguments sourceValues :=
+  reads.map fun member read =>
+    { read with
+      evaluation :=
+        preserveFVarReadByDistinctAssignment boundary
+          (namesSeparated member read.argumentEmission) loweringIdentifiers
+          destinationBindingLookup read.sourceBindingLookup read.sourceKind localBlocksInjective
+          destinationLocalLookup read.sourceLocalLookup assignment read.evaluation }
 
 /--
 The ordinary join-jump store obtains the local separation premise from the
@@ -1018,40 +655,9 @@ noncomputable def RemainingFVarReads.preservedByBoxErased
       RemainingFVarReads refinement directContext loweringState
         targetLocals targetTemps memory arguments sourceValues) :
     RemainingFVarReads refinement directContext loweringState
-      targetLocals targetTemps' memory' arguments sourceValues := by
-  induction arguments generalizing sourceValues with
-  | nil =>
-      cases sourceValues with
-      | nil =>
-          exact ()
-      | cons =>
-          nomatch reads
-  | cons argument arguments inductionHypothesis =>
-      cases sourceValues with
-      | nil =>
-          nomatch reads
-      | cons sourceValue sourceValues =>
-          change
-            CapturedArgumentRead refinement directContext loweringState
-                targetLocals targetTemps memory sourceValue argument ×
-              RemainingFVarReads refinement directContext loweringState
-                targetLocals targetTemps memory arguments sourceValues
-              at reads
-          change
-            CapturedArgumentRead refinement directContext loweringState
-                targetLocals targetTemps' memory' sourceValue argument ×
-              RemainingFVarReads refinement directContext loweringState
-                targetLocals targetTemps' memory' arguments sourceValues
-          refine ⟨?_, inductionHypothesis reads.2⟩
-          cases argument with
-          | erased =>
-              exact ()
-          | fvar argumentId =>
-              exact
-                CapturedLocalRead.preservedByBoxErased boundary
-                  externalName externalCall reads.1
-          | type type impossible =>
-              cases impossible
+      targetLocals targetTemps' memory' arguments sourceValues :=
+  reads.map fun _ read =>
+    CapturedLocalRead.preservedByBoxErased boundary externalName externalCall read
 
 /--
 The complete generated erased-argument step preserves all later captured

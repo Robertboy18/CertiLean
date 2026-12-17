@@ -426,9 +426,9 @@ theorem countedPresentCallLetRecursiveWith_of_lowering
   obtain ⟨setup⟩ :=
     argumentsSetup sourceTyped (EvalArgs.present sourceArguments drop target.parameters)
       located.entry.invariant.state
-      (lexicalEntry.capturedReads.evalArgsRemainingFVarReads
-        (every_presentEntries argumentsReady)
-        (EvalArgs.present sourceArguments drop target.parameters))
+      (lexicalEntry.capturedReads.argReads
+        (EvalArgs.present sourceArguments drop target.parameters)
+        (every_presentEntries argumentsReady))
   obtain ⟨destinationBlock, destinationLookup⟩ := located.letTargetLookup destination
   have destinationType :
       destination.generatedLocal.binding.type = function.returnType := by
@@ -443,13 +443,12 @@ theorem countedPresentCallLetRecursiveWith_of_lowering
   have byValue :=
     generatedLocal_byValue_of_impureType destination.generatedLocal destination.typeEmission
   let resolution :=
-    InternalFunctionProgram.resolveInternal
-      ((Laws.globalEnvironment program runtime setup.finalMemory).toProgramGlobalEnvironment
-        target.definitionNamesNodup)
-      (function := function) rfl (internal ▸ target.member) targetLocals
+    ((Laws.globalEnvironment program runtime setup.finalMemory).toProgramGlobalEnvironment
+        target.definitionNamesNodup).resolveInternal targetLocals _ _ function
       (ClightSemantics.FunctionEntry1LocalAllocation.elim
         located.entry.invariant.localEntry.functionAllocation
           (·.localAbsent target.identifierAbsent))
+      rfl (internal ▸ target.member)
   let fresh :=
     LP64ClightContext.freshIdentifierSupply.certificate setup.finalState
       function.returnType
@@ -641,17 +640,11 @@ theorem countedPresentCallLetRecursiveWith_of_lowering
     rw [surface_eq] at childLowering
     simp only [childClight, childLowering]
   rw [← childClight_eq] at steps
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement child.simulation
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail prefixEmission child.simulation.emission)
-      statementLowering steps (by simp)
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation := .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+      statementLowering steps (by simp)⟩
 
 /--
 **The counted recursive simulation step of a call `let`, for every lowering of the call, at a

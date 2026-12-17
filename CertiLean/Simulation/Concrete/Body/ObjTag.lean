@@ -233,7 +233,7 @@ theorem framedObjectTagTwoConstructorRecursive
         some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     (compatibility :
       NatLiteralTargetCompatibility directContext LP64ClightContext.context)
     (objectTagAbsent : targetLocals ids.objectTag = none)
@@ -429,7 +429,7 @@ theorem framedObjectTagConstructorDefaultRecursive
         some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     (compatibility :
       NatLiteralTargetCompatibility directContext LP64ClightContext.context)
     (objectTagAbsent : targetLocals ids.objectTag = none)
@@ -618,7 +618,7 @@ theorem framedObjectTagIfJoinsRecursive
         some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     (compatibility :
       NatLiteralTargetCompatibility directContext LP64ClightContext.context)
     (objectTagAbsent : targetLocals ids.objectTag = none)
@@ -746,7 +746,7 @@ theorem framedObjectTagIfRecursive
         some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     (compatibility :
       NatLiteralTargetCompatibility directContext LP64ClightContext.context)
     (objectTagAbsent : targetLocals ids.objectTag = none)
@@ -849,7 +849,7 @@ theorem framedObjectTagSwitchJoinsRecursive
         some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     (objectTagAbsent : targetLocals ids.objectTag = none)
     (discriminantLookup :
       directContext.localType discriminant = some discriminantType)

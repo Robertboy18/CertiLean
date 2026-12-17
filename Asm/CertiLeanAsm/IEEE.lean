@@ -200,17 +200,17 @@ theorem single_eq (b : UInt32) : Translate.single b = ⟨b.toBitVec⟩ :=
 
 /-- Our NaN test of a binary64 word is the NaN test of its unpacked bit pattern. -/
 theorem isNaN_word64 (v : UInt64) :
-    Binary64.isNaN v = (unpack .binary64 v.toBitVec).isNaN := by
+    FloatFormat.isNaN v = (unpack .binary64 v.toBitVec).isNaN := by
   rw [← isNaN_masks]
-  unfold Binary64.isNaN
+  unfold FloatFormat.isNaN
   simp only [← UInt64.toBitVec_inj, UInt64.toBitVec_and]
   rfl
 
 /-- Our NaN test of a binary32 word is the NaN test of its unpacked bit pattern. -/
 theorem isNaN_word32 (v : UInt32) :
-    Binary32.isNaN v = (unpack .binary32 v.toBitVec).isNaN := by
+    FloatFormat.isNaN v = (unpack .binary32 v.toBitVec).isNaN := by
   rw [← isNaN_masks]
-  unfold Binary32.isNaN
+  unfold FloatFormat.isNaN
   simp only [← UInt32.toBitVec_inj, UInt32.toBitVec_and]
   rfl
 
@@ -233,11 +233,11 @@ open CompCert4Lean.Lib
 open Translate (float single)
 
 /-- Negation of doubles agrees, at every bit pattern (NaNs included: both flip the sign bit). -/
-theorem floatNeg : ∀ b, float (Binary64.neg b) = Floats.Float.neg (float b) := fun b => by
+theorem floatNeg : ∀ b, float (FloatFormat.neg b) = Floats.Float.neg (float b) := fun b => by
   rw [float_eq, float_eq]; rfl
 
 /-- Negation of singles agrees, at every bit pattern (NaNs included: both flip the sign bit). -/
-theorem singleNeg : ∀ b, single (Binary32.neg b) = Floats.Float32.neg (single b) := fun b => by
+theorem singleNeg : ∀ b, single (FloatFormat.neg b) = Floats.Float32.neg (single b) := fun b => by
   rw [single_eq, single_eq]; rfl
 
 /-- The absolute value of doubles agrees, at every bit pattern (NaNs included: both clear the sign
@@ -289,7 +289,7 @@ theorem binop_nan32_right (x : Floats.float32) {y : Floats.float32}
 
 /-- Our quieting of a NaN double is CompCert4Lean's `unop_nan`, at every NaN bit pattern. -/
 theorem quiet64 {v : UInt64} (h : (unpack .binary64 v.toBitVec).isNaN = true) :
-    float (Binary64.quietNaN v) = Floats.Float.unop_nan (float v) := by
+    float (FloatFormat.quietNaN v) = Floats.Float.unop_nan (float v) := by
   have hn := h
   rw [isNaN_toNat] at hn
   simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq] at hn
@@ -302,7 +302,7 @@ theorem quiet64 {v : UInt64} (h : (unpack .binary64 v.toBitVec).isNaN = true) :
 
 /-- Our quieting of a NaN single is CompCert4Lean's `unop_nan`, at every NaN bit pattern. -/
 theorem quiet32 {v : UInt32} (h : (unpack .binary32 v.toBitVec).isNaN = true) :
-    single (Binary32.quietNaN v) = Floats.Float32.unop_nan (single v) := by
+    single (FloatFormat.quietNaN v) = Floats.Float32.unop_nan (single v) := by
   rw [single_eq, single_eq]
   apply Floats.float32.ext
   exact (private% CompCert4Lean.Lib.Floats.Sqrt.test_quiet) v.toBitVec
@@ -319,17 +319,17 @@ theorem model32 {v : UInt32} (h : (unpack .binary32 v.toBitVec).isNaN = false) :
   congrArg (unpack .binary32) (pack_unpack h)
 
 /-- **Binary operations of doubles agree**, for every operation `op` of Lean's float model on
-unpacked values and every pair of bit patterns: our `Binary64.binary` of `op` is CompCert4Lean's
+unpacked values and every pair of bit patterns: our `FloatFormat.binary` of `op` is CompCert4Lean's
 `finishBinary` of its `modelBinary64` of `op` (the first NaN operand quieted, else the result of
 `op`, a NaN result replaced by the default NaN). -/
 theorem binary64 (op : UnpackedFloat → UnpackedFloat → UnpackedFloat) (l r : UInt64) :
-    float (Binary64.binary (fun x y => Float.Model.pack (op x.unpack y.unpack)) l r) =
+    float (FloatFormat.binary (fun x y => Float.Model.pack (op x.unpack y.unpack)) l r) =
       (private% CompCert4Lean.Lib.Floats.Float.finishBinary) (float l) (float r)
         ((private% CompCert4Lean.Lib.Floats.modelBinary64) op (float l) (float r)) := by
   rw [finish64]
-  unfold Binary64.binary
+  unfold FloatFormat.binary
   rw [float_eq l, float_eq r]
-  simp only [isNaN_word64, isNaN_float64]
+  simp only [isNaN_word64, isNaN_float64, FloatFormat.model]
   by_cases hl : (unpack .binary64 l.toBitVec).isNaN = true
   · simp only [hl, ↓reduceIte, Bool.true_or, binop_nan64_left _ ((isNaN_float64 _).trans hl)]
     rw [quiet64 hl, float_eq]
@@ -350,17 +350,17 @@ theorem binary64 (op : UnpackedFloat → UnpackedFloat → UnpackedFloat) (l r :
       · rw [float_eq]; rfl
 
 /-- **Binary operations of singles agree**, for every operation `op` of Lean's float model on
-unpacked values and every pair of bit patterns: our `Binary32.binary` of `op` is CompCert4Lean's
+unpacked values and every pair of bit patterns: our `FloatFormat.binary` of `op` is CompCert4Lean's
 `finishBinary` of its `modelBinary32` of `op` (the first NaN operand quieted, else the result of
 `op`, a NaN result replaced by the default NaN). -/
 theorem binary32 (op : UnpackedFloat → UnpackedFloat → UnpackedFloat) (l r : UInt32) :
-    single (Binary32.binary (fun x y => Float32.Model.pack (op x.unpack y.unpack)) l r) =
+    single (FloatFormat.binary (fun x y => Float32.Model.pack (op x.unpack y.unpack)) l r) =
       (private% CompCert4Lean.Lib.Floats.Float32.finishBinary) (single l) (single r)
         ((private% CompCert4Lean.Lib.Floats.modelBinary32) op (single l) (single r)) := by
   rw [finish32]
-  unfold Binary32.binary
+  unfold FloatFormat.binary
   rw [single_eq l, single_eq r]
-  simp only [isNaN_word32, isNaN_float32]
+  simp only [isNaN_word32, isNaN_float32, FloatFormat.model]
   by_cases hl : (unpack .binary32 l.toBitVec).isNaN = true
   · simp only [hl, ↓reduceIte, Bool.true_or, binop_nan32_left _ ((isNaN_float32 _).trans hl)]
     rw [quiet32 hl, single_eq]
@@ -381,35 +381,39 @@ theorem binary32 (op : UnpackedFloat → UnpackedFloat → UnpackedFloat) (l r :
       · rw [single_eq]; rfl
 
 /-- Addition of doubles agrees, at every pair of bit patterns. -/
-theorem floatAdd : ∀ a b, float (Binary64.add a b) = Floats.Float.add (float a) (float b) :=
+theorem floatAdd : ∀ a b, float (FloatFormat.add a b) = Floats.Float.add (float a) (float b) :=
   binary64 (UnpackedFloat.add .binary64)
 
 /-- Subtraction of doubles agrees, at every pair of bit patterns. -/
-theorem floatSub : ∀ a b, float (Binary64.sub a b) = Floats.Float.sub (float a) (float b) :=
+theorem floatSub : ∀ a b, float (FloatFormat.sub a b) = Floats.Float.sub (float a) (float b) :=
   binary64 (UnpackedFloat.sub .binary64)
 
 /-- Multiplication of doubles agrees, at every pair of bit patterns. -/
-theorem floatMul : ∀ a b, float (Binary64.mul a b) = Floats.Float.mul (float a) (float b) :=
+theorem floatMul : ∀ a b, float (FloatFormat.mul a b) = Floats.Float.mul (float a) (float b) :=
   binary64 (UnpackedFloat.mul .binary64)
 
 /-- Division of doubles agrees, at every pair of bit patterns. -/
-theorem floatDiv : ∀ a b, float (Binary64.div a b) = Floats.Float.div (float a) (float b) :=
+theorem floatDiv : ∀ a b, float (FloatFormat.div a b) = Floats.Float.div (float a) (float b) :=
   binary64 (UnpackedFloat.div .binary64)
 
 /-- Addition of singles agrees, at every pair of bit patterns. -/
-theorem singleAdd : ∀ a b, single (Binary32.add a b) = Floats.Float32.add (single a) (single b) :=
+theorem singleAdd : ∀ a b, single (FloatFormat.add a b) = Floats.Float32.add (single a) (single b)
+    :=
   binary32 (UnpackedFloat.add .binary32)
 
 /-- Subtraction of singles agrees, at every pair of bit patterns. -/
-theorem singleSub : ∀ a b, single (Binary32.sub a b) = Floats.Float32.sub (single a) (single b) :=
+theorem singleSub : ∀ a b, single (FloatFormat.sub a b) = Floats.Float32.sub (single a) (single b)
+    :=
   binary32 (UnpackedFloat.sub .binary32)
 
 /-- Multiplication of singles agrees, at every pair of bit patterns. -/
-theorem singleMul : ∀ a b, single (Binary32.mul a b) = Floats.Float32.mul (single a) (single b) :=
+theorem singleMul : ∀ a b, single (FloatFormat.mul a b) = Floats.Float32.mul (single a) (single b)
+    :=
   binary32 (UnpackedFloat.mul .binary32)
 
 /-- Division of singles agrees, at every pair of bit patterns. -/
-theorem singleDiv : ∀ a b, single (Binary32.div a b) = Floats.Float32.div (single a) (single b) :=
+theorem singleDiv : ∀ a b, single (FloatFormat.div a b) = Floats.Float32.div (single a) (single b)
+    :=
   binary32 (UnpackedFloat.div .binary32)
 
 end Ops

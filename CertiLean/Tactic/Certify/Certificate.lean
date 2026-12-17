@@ -54,7 +54,7 @@ The kinds, with the declarations each one adds:
   `checked.input.definitions.lookup x = some (.function (.internal l.function))`;
 * `function_mem (identifier := x) (lowered := l) (lookup := h)`:
   `(x, .function (.internal l.function)) ∈ checked.input.definitions`, from the lookup `h`;
-* `value_eq (declaration := d) (code := b)`: `d.value = .code b`, by `rfl`;
+* `value_eq (declaration := d) (code := b)`: `d.value = .code b`, by `kernel_rfl`;
 * `namesNodup (lowered := l)`: `((l.function.parameters ++ l.function.variables).map
   Prod.fst).Nodup`;
 * `definitions_length (length := n)`: `evaluation.definitions.length = n`;
@@ -79,6 +79,8 @@ The kinds, with the declarations each one adds:
 * `parameterTypeTranslation (type := t) (binding := p)`:
   `ToClight.ofType LP64ClightContext.context t = .ok p.type`;
 * `lowered_variables (lowered := l) (variables := v)`: `l.function.variables = v`;
+* `lowered_parameters (lowered := l) (parameters := ps)`: `l.function.parameters = ps`;
+* `params_eq (declaration := d) (parameters := ps)`: `d.params = ps`;
 * `directContext_target (context := c)`: `c.target = Surface.TargetModel.lp64`;
 * `selfCallsReady (context := c) (code := b)`: `Readiness.CodeSelfCallsReady c.currentFunction
   c.currentParameters.toList b`, from `ToImpureReadiness.checkCode_sound` and the kernel's run of
@@ -146,40 +148,65 @@ the value the kernel checks step by step:
 * `identifier (definition := c)`: `LP64ClightContext.sourceIdentifier c.name`;
 * `directContext (declaration := d)`: the emitter context
   `FunctionContext.forDeclaration (resolved.context runtime) d`;
-* `information`: the checked value of `Direct.requireFunction (resolved.context runtime)
-  declaration.name`;
+* `information (declaration := d)`: the checked value of
+  `Direct.requireFunction (resolved.context runtime) d.name` (`d` defaults to `declaration`);
 * `declaration`: `function.declaration`;
-* `parameterBinding`: the `uint8` variable binding of `parameterName`;
+* `parameterBinding (sourceName := x) (type := t)`: the variable binding of the C name `x` with
+  the Clight type `t`; `x` and `t` default to `parameterName` and `uint8Type`;
 * `parameterLowering (definition := c) (stringTable := s)`: the checked lowering of the
   parameters of `c` by `ToClight.addParameter clightContext` from the string table `s`;
-* `startState`: `parameterLowering.2`;
-* `body`: the checked value of `Direct.emitCode directContext code`;
-* `bodyLowering (body := b)`: the checked `ToClight.lowerStatements clightContext [b]` from
-  `startState`;
-* `placement (model := M) (definition := c) (stringTable := s) (body := b)`: the
-  `EmittedFunctionStartPlacement directContext code clightContext lowered continuation` of a body
-  that starts the function at `_start`, for every continuation of `M runtime` (of every model when
-  `M` is omitted);
+* `startState (lowering := p)`: `p.2`;
+* `body (context := x) (code := b)`: the checked value of `Direct.emitCode x b`;
+* `bodyLowering (body := b) (state := t)`: the checked `ToClight.lowerStatements clightContext
+  [b]` from `t`;
+* `placement (model := M) (definition := c) (stringTable := s) (body := b) (code := q)
+  (context := x) (lowered := l) (lowering := p) (state := t) (statements := u)
+  (lowered_eq := e)`: the `EmittedFunctionStartPlacement x q clightContext l continuation` of a
+  body that starts the function at `_start`, for every continuation of `M runtime` (of every
+  model when `M` is omitted): `c` with the parameters of `p` lowered from `s` to the state `t`,
+  the body `b` lowered from `t` by `u`, and `e : ToClight.lowerFunction clightContext c s = .ok
+  l`. In `startState`, `body`, `bodyLowering` and `placement`, `x`, `l`, `p`, `t`, `u` and `e`
+  default to `directContext`, `lowered`, `parameterLowering`, `startState`, `bodyLowering` and
+  `lowered_eq`, so an example with several functions generates each one's placement under its
+  own names;
+* `functionNames (code := q) (declaration := d) (context := x) (lowered := l) (placement := p)
+  (information := i) (requireFunction_eq := r) (value_eq := v) (definition_eq := e)`: the
+  `EmittedFunctionNameCertificate` of `x` and `l.function` for every runtime and continuation of
+  `clightModel checked runtime`: the body `q` at `p`, the base context `resolved.context runtime`
+  at the example's own `runtime`, the declaration `d` with the information `i`, and the
+  emitter's facts `r`, `v` and `e` about them; `x`, `l`, `p`, `i`, `r`, `v` and `e` default to
+  `directContext`, `lowered`, `placement`, `information`, `requireFunction_eq`, `value_eq` and
+  `definition_eq`;
 * `programEnvironment (declaration := d)`: the `ErasedLetProgramEnvironment programCertificate
   checked runtime d directContext lowered.function`, from `checked_input` and `functionNames`;
 * `closedPrimitives (declaration := d)`: `Source.Model.prims.closeCalls [d]`;
 * `entryState (parameter := x)`: the source state `(objectSource o).1.write x.fvarId
   (objectSource o).2` for `o : Option UInt32`;
-* `callee`: the `GeneratedCallee checked runtime` of a self tail recursive function placed at
-  `_start` (`placement .stop`) with no join point (`joinPoints`), no partial application and no
-  partial application local, for every runtime, its base context `resolved.context runtime` at
-  the example's own `runtime`; its readiness facts come from the function section of
-  `translationUnit` at `declaration_mem` and `value_eq`, its parameter facts from
-  `parametersChecked`, `params_eq` and `nonvoidParams_eq`.
+* `callee (code := q) (context := x) (declaration := d) (information := i) (lowered := l)
+  (placement := p) (state := s) ...`: the `GeneratedCallee checked runtime`, for every runtime,
+  of a function with the body `q` placed at `_start` (`p .stop`), no partial application and no
+  partial application local, its base context `resolved.context runtime` at the example's own
+  `runtime`. Its readiness facts come from the function section `f` at `declaration_mem` and
+  `value_eq`; its parameter origins and facts from one kernel evaluation of
+  `Closing.calleeParametersCheck x s d l.function.parameters` (no parameter is void, each one is
+  a scalar or an object parameter), which needs the module `EndToEnd.Closing.CalleeParameters`;
+  `ready` is the compiler readiness of `q` over all the parameters of `d`. The other keys are
+  `joinPoints`, `requireFunction_eq`, `value_eq`, `definition_eq`, `functionSection`,
+  `declaration_mem`, `selfCallsReady`, `globals`, `globalsCovered`, `ready` and
+  `loweringIdentifiers`, each defaulting to the example's declaration of that name, with `x`,
+  `d`, `i`, `l`, `p`, `s`, `f` and `ready` defaulting to `directContext`, `declaration`,
+  `information`, `lowered`, `placement`, `startState`, `translationUnit.envelope.functionSection`
+  and `codeReady`, and `loweringIdentifiers` to `sourceIdentifiersAgree_of_check
+  identifiersChecked`.
 
 `m`, `n` and `c` default to `moduleName`, `declarationNames` and `clightContext`, `h`, `e` and
 `t` to `Config.lp64Facts.header`, `Config.lp64.main` (`main` without `valid`) and
 `Config.lp64Facts`, `k` to `0` and `c` of `identifier` to `definition`; `d` defaults to
 `internalDeclaration` (to `declaration` for `closedPrimitives`), `c` of `parameterLowering` and
 `placement` to `definition`, `s` to the empty string table, `b` to `body` and `x` to
-`parameter`; `g` and `i` of `globalsCovered` default to `globals` and `information`; `h`, `r`
-and `e` of `prelude_nodup` and `lowered_disjoint` default to `header`, `reservedNumbers` and
-`reservedNumbers_eq`.
+`parameter`; `b` of `body` and `q` default to `code`; `g` and `i` of `globalsCovered` default
+to `globals` and `information`; `h`, `r` and `e` of `prelude_nodup` and `lowered_disjoint`
+default to `header`, `reservedNumbers` and `reservedNumbers_eq`.
 -/
 
 namespace CertiLean.EndToEnd
@@ -269,6 +296,8 @@ def kinds : List (Name × List Name) :=
     (`compatibility, [`context, `declaration]), (`startState_locals, [`state, `binding]),
     (`parameterLookup, [`parameter, `state, `binding, `locals]),
     (`parameterTypeTranslation, [`type, `binding]), (`lowered_variables, [`lowered, `variables]),
+    (`lowered_parameters, [`lowered, `parameters]),
+    (`params_eq, [`declaration, `parameters]),
     (`directContext_target, [`context]), (`selfCallsReady, [`context, `code]),
     (`globalsCovered, [`context, `globals, `information]),
     (`prelude_nodup, [`header, `numbers, `numbers_eq]),
@@ -280,12 +309,20 @@ def kinds : List (Name × List Name) :=
     (`programCertificate, [`moduleName, `declarationNames, `context, `header, `facts, `main]),
     (`assembled, []), (`checked, [`facts]), (`function, [`index]), (`definition, []),
     (`lowered, [`function]), (`identifier, [`definition]),
-    (`directContext, [`declaration]), (`information, []), (`declaration, []),
-    (`parameterBinding, []), (`parameterLowering, [`definition, `stringTable]),
-    (`startState, []), (`body, []), (`bodyLowering, [`body]),
-    (`placement, [`model, `definition, `stringTable, `body]),
-    (`programEnvironment, [`declaration]), (`closedPrimitives, [`declaration]),
-    (`entryState, [`parameter]), (`callee, [])]
+    (`directContext, [`declaration]), (`information, [`declaration]), (`declaration, []),
+    (`parameterBinding, [`sourceName, `type]), (`parameterLowering, [`definition, `stringTable]),
+    (`startState, [`lowering]), (`body, [`context, `code]), (`bodyLowering, [`body, `state]),
+    (`placement, [`model, `definition, `stringTable, `body, `code, `context, `lowered, `lowering,
+      `state, `statements, `lowered_eq]),
+    (`functionNames, [`code, `declaration, `context, `lowered, `placement, `information,
+      `requireFunction_eq, `value_eq, `definition_eq]),
+    (`programEnvironment, [`declaration]),
+    (`closedPrimitives, [`declaration]),
+    (`entryState, [`parameter]),
+    (`callee, [`code, `context, `declaration, `information, `lowered, `placement, `state,
+      `joinPoints, `requireFunction_eq, `value_eq, `definition_eq, `functionSection,
+      `declaration_mem, `selfCallsReady, `globals, `globalsCovered, `ready,
+      `loweringIdentifiers])]
 
 /-- Whether the current namespace defines `name`: the definition kinds read it to choose the
 form of an example (one evaluated by `evaluate`, with `valid`, or one checked step by step). -/
@@ -483,19 +520,22 @@ def generateDefinition (kind name : Name) (doc? : Option String)
         abbrev $id : Direct.Context :=
           FunctionContext.forDeclaration (resolved.context runtime) $declaration))
   | `information =>
-      add "The C names and modes the emitter resolves for `declaration`." (← `(command|
+      let declaration := argumentOr `declaration (named `declaration)
+      add s!"The C names and modes the emitter resolves for `{text declaration}`." (← `(command|
         def $id : Direct.FunctionInfo :=
-          okValue (Direct.requireFunction (resolved.context runtime) declaration.name)
+          okValue (Direct.requireFunction (resolved.context runtime) ($declaration).name)
             (by decide +kernel)))
   | `declaration =>
       add "The internalized declaration of `function`." (← `(command|
         abbrev $id : Decl .impure := function.declaration))
   | `parameterBinding =>
+      let sourceName := argumentOr `sourceName (named `parameterName)
+      let type := argumentOr `type (named `uint8Type)
       add "The checked lowering binding of the parameter." (← `(command|
         def $id : ToClight.LocalBinding where
-          sourceName := parameterName
-          identifier := LP64ClightContext.sourceIdentifier parameterName
-          type := uint8Type
+          sourceName := $sourceName
+          identifier := LP64ClightContext.sourceIdentifier $sourceName
+          type := $type
           kind := .variable))
   | `parameterLowering =>
       let definition := argumentOr `definition (named `definition)
@@ -508,35 +548,46 @@ def generateDefinition (kind name : Name) (doc? : Option String)
               { stringTable := $stringTable })
             (by decide +kernel)))
   | `startState =>
+      let lowering := argumentOr `lowering (named `parameterLowering)
       add "The lowering state at `_start`: the parameters are the only locals." (← `(command|
-        abbrev $id : ToClight.State := parameterLowering.2))
+        abbrev $id : ToClight.State := ($lowering).2))
   | `body =>
-      add "The Surface-C body the emitter produces for `code`." (← `(command|
+      let directContext := argumentOr `context (named `directContext)
+      let code := argumentOr `code (named `code)
+      add s!"The Surface-C body the emitter produces for `{text code}`." (← `(command|
         def $id : Surface.Statement :=
-          okValue (Direct.emitCode directContext code) (by decide +kernel)))
+          okValue (Direct.emitCode $directContext $code) (by decide +kernel)))
   | `bodyLowering =>
       let body := argumentOr `body (named `body)
+      let state := argumentOr `state (named `startState)
       add "The checked Clight lowering of the body at `_start`." (← `(command|
         def $id : List Clight.Statement × ToClight.State :=
-          okValue ((ToClight.lowerStatements clightContext [$body]).run startState)
+          okValue ((ToClight.lowerStatements clightContext [$body]).run $state)
             (by decide +kernel)))
   | `placement =>
       let definition := argumentOr `definition (named `definition)
       let stringTable := argumentOr `stringTable (← `({}))
       let body := argumentOr `body (named `body)
+      let code := argumentOr `code (named `code)
+      let directContext := argumentOr `context (named `directContext)
+      let lowered := argumentOr `lowered (named `lowered)
+      let lowering := argumentOr `lowering (named `parameterLowering)
+      let state := argumentOr `state (named `startState)
+      let statements := argumentOr `statements (named `bodyLowering)
+      let loweredEq := argumentOr `lowered_eq (named `lowered_eq)
       let value ← `({
         definition := $definition
         stringTable := $stringTable
-        parameters := parameterLowering.1
-        parameterState := startState
-        bodyInitialLoweringState := startState
-        bodyFinalLoweringState := bodyLowering.2
+        parameters := ($lowering).1
+        parameterState := $state
+        bodyInitialLoweringState := $state
+        bodyFinalLoweringState := ($statements).2
         surfaceOuterBefore := []
         body := $body
         entryName := "_start"
         entryLabel := LP64ClightContext.sourceIdentifier "_start"
         clightOuterBefore := []
-        bodyStatements := bodyLowering.1
+        bodyStatements := ($statements).1
         bodyEmission := eq_okValue _ _
         definitionBody := by kernel_rfl
         parametersLowering := eq_okValue _ _
@@ -545,7 +596,7 @@ def generateDefinition (kind name : Name) (doc? : Option String)
           rw [ToClight.lowerStatements]
           rfl
         bodyLowering := eq_okValue _ _
-        functionLowering := lowered_eq
+        functionLowering := $loweredEq
         outerLabelsAbsent := by
           intro statement member
           simp at member })
@@ -556,16 +607,47 @@ def generateDefinition (kind name : Name) (doc? : Option String)
           add doc (← `(command|
             def $id (runtime : Concrete.Runtime.Interface)
                 (continuation : ClightSemantics.Continuation ($model runtime)) :
-                EmittedFunctionStartPlacement directContext code clightContext lowered
+                EmittedFunctionStartPlacement $directContext $code clightContext $lowered
                   continuation :=
               $value))
       | none =>
           add doc (← `(command|
             def $id {model : ClightSemantics.Model}
                 (continuation : ClightSemantics.Continuation model) :
-                EmittedFunctionStartPlacement directContext code clightContext lowered
+                EmittedFunctionStartPlacement $directContext $code clightContext $lowered
                   continuation :=
               $value))
+  | `functionNames =>
+      let baseRuntime := mkIdent ((← getCurrNamespace) ++ `runtime)
+      let code := argumentOr `code (named `code)
+      let declaration := argumentOr `declaration (named `internalDeclaration)
+      let directContext := argumentOr `context (named `directContext)
+      let lowered := argumentOr `lowered (named `lowered)
+      let placement := argumentOr `placement (named `placement)
+      let information := argumentOr `information (named `information)
+      let requireFunction := argumentOr `requireFunction_eq (named `requireFunction_eq)
+      let value := argumentOr `value_eq (named `value_eq)
+      let emission := argumentOr `definition_eq (named `definition_eq)
+      add "The emitted function, with the emission and placement data from which its separation \
+          from runtime helper names is derived." (← `(command|
+        def $id (runtime : Concrete.Runtime.Interface)
+            (continuation : ClightSemantics.Continuation (clightModel checked runtime)) :
+            OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+              (model := clightModel checked runtime) (clightContext := LP64ClightContext.context)
+              $directContext ($lowered).function where
+          code := $code
+          lowered := $lowered
+          continuation := continuation
+          placement := $placement (continuation := continuation)
+          function_eq := rfl
+          baseContext := resolved.context $baseRuntime
+          declaration := $declaration
+          info := $information
+          sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
+          requireFunction := $requireFunction
+          active := by decide +kernel
+          value_eq := $value
+          emission := $emission))
   | `programEnvironment =>
       let declaration := argumentOr `declaration (named `internalDeclaration)
       add "The program environment of the erased lets of the body: the checked program is the \
@@ -589,70 +671,77 @@ def generateDefinition (kind name : Name) (doc? : Option String)
           (objectSource o).1.write ($parameter).fvarId (objectSource o).2))
   | `callee =>
       let baseRuntime := mkIdent ((← getCurrNamespace) ++ `runtime)
+      let code := argumentOr `code (named `code)
+      let directContext := argumentOr `context (named `directContext)
+      let declaration := argumentOr `declaration (named `declaration)
+      let information := argumentOr `information (named `information)
+      let lowered := argumentOr `lowered (named `lowered)
+      let placement := argumentOr `placement (named `placement)
+      let state := argumentOr `state (named `startState)
+      let joinPoints := argumentOr `joinPoints (named `joinPoints)
+      let requireFunction := argumentOr `requireFunction_eq (named `requireFunction_eq)
+      let value := argumentOr `value_eq (named `value_eq)
+      let emission := argumentOr `definition_eq (named `definition_eq)
+      let functionSection :=
+        argumentOr `functionSection (named `translationUnit.envelope.functionSection)
+      let member := argumentOr `declaration_mem (named `declaration_mem)
+      let selfCalls := argumentOr `selfCallsReady (named `selfCallsReady)
+      let globals := argumentOr `globals (named `globals)
+      let globalsCovered := argumentOr `globalsCovered (named `globalsCovered)
+      let ready := argumentOr `ready (named `codeReady)
+      let identifiers := argumentOr `loweringIdentifiers
+        (← `(sourceIdentifiersAgree_of_check identifiersChecked))
       add "The function as a generated function of `checked`: its emitted placement at \
           `_start`, readiness facts and parameter origins, each computed by the kernel from the \
           recorded module." (← `(command|
-        def $id (runtime : Concrete.Runtime.Interface) : GeneratedCallee checked runtime where
-          baseContext := resolved.context $baseRuntime
-          directContext := directContext
-          declaration := declaration
-          code := code
-          info := information
-          lowered := lowered
-          placement := placement .stop
-          outerEmpty := rfl
-          joinPoints := joinPoints
-          context_eq := rfl
-          functionInfo := requireFunction_eq
-          active := by decide +kernel
-          value := value_eq
-          functionEmission := definition_eq
-          parametersReady :=
-            translationUnit.envelope.functionSection.functionParametersCNamesReady declaration_mem
-          boxedParametersReady :=
-            translationUnit.envelope.functionSection.boxedEntryParametersReady declaration_mem
-          labelsUnique :=
-            translationUnit.envelope.functionSection.codeGeneratedLabelsUnique declaration_mem
-              value_eq
-          cNamesReady :=
-            translationUnit.envelope.functionSection.codeCNamesReady declaration_mem value_eq
-          joinResolutionReady :=
-            translationUnit.envelope.functionSection.codeJoinResolutionReady declaration_mem
-              value_eq
-          jumpTypesReady :=
-            translationUnit.envelope.functionSection.codeJumpTypesReady declaration_mem value_eq
-          selfCallsReady := selfCallsReady
-          partialApplicationsReady := ⟨by repeat' constructor⟩
-          objectRepresentationsReady :=
-            translationUnit.envelope.functionSection.codeObjectRepresentationsReady
-              declaration_mem value_eq
-          scalarBoxingReady :=
-            translationUnit.envelope.functionSection.codeScalarBoxingReady declaration_mem
-              value_eq
-          returnTypesReady :=
-            translationUnit.envelope.functionSection.codeReturnTypesReady declaration_mem
-              value_eq
-          partialApplicationLocalsReady :=
-            PartialApplicationLocalReadiness.Environment.empty ⟨by repeat' constructor⟩
-          globals := globals
-          globalsCovered := globalsCovered
-          ready := by
-            rw [nonvoidParams_eq]
-            exact codeReady
-          origins := by
-            have origins := parameterOrigins parametersChecked
-            rw [params_eq, ← nonvoidParams_eq] at origins
-            exact origins
-          parameters_eq := by
-            have ready := of_parametersReady parametersChecked
-            rw [params_eq, ← nonvoidParams_eq] at ready
-            exact (clightParameters_eq_of_ready ready _).symm
-          namesNodup := namesNodup
-          parametersByValue := byValueType_of_parametersReady (of_parametersReady parametersChecked)
-          loweringIdentifiers := sourceIdentifiersAgree_of_check identifiersChecked
-          localNamesInjective := localNamesInjective_forDeclaration (by decide +kernel)
-          parameterTypes := localType_of_parametersReady parametersChecked
-          parametersNodup := by decide +kernel))
+        noncomputable def $id (runtime : Concrete.Runtime.Interface) :
+            GeneratedCallee checked runtime :=
+          have calleeParametersChecked :
+              CertiLean.EndToEnd.Closing.calleeParametersCheck $directContext $state $declaration
+                ($lowered).function.parameters = true := by
+            decide +kernel
+          { baseContext := resolved.context $baseRuntime
+            directContext := $directContext
+            declaration := $declaration
+            code := $code
+            info := $information
+            lowered := $lowered
+            placement := $placement .stop
+            outerEmpty := rfl
+            joinPoints := $joinPoints
+            context_eq := rfl
+            functionInfo := $requireFunction
+            active := by decide +kernel
+            value := $value
+            functionEmission := $emission
+            parametersReady := ($functionSection).functionParametersCNamesReady $member
+            boxedParametersReady := ($functionSection).boxedEntryParametersReady $member
+            labelsUnique := ($functionSection).codeGeneratedLabelsUnique $member $value
+            cNamesReady := ($functionSection).codeCNamesReady $member $value
+            joinResolutionReady := ($functionSection).codeJoinResolutionReady $member $value
+            jumpTypesReady := ($functionSection).codeJumpTypesReady $member $value
+            selfCallsReady := $selfCalls
+            partialApplicationsReady := ⟨by repeat' constructor⟩
+            objectRepresentationsReady :=
+              ($functionSection).codeObjectRepresentationsReady $member $value
+            scalarBoxingReady := ($functionSection).codeScalarBoxingReady $member $value
+            returnTypesReady := ($functionSection).codeReturnTypesReady $member $value
+            partialApplicationLocalsReady :=
+              PartialApplicationLocalReadiness.Environment.empty ⟨by repeat' constructor⟩
+            globals := $globals
+            globalsCovered := $globalsCovered
+            ready := by
+              rw [CertiLean.EndToEnd.Closing.nonvoid_of_calleeParametersCheck calleeParametersChecked]
+              exact $ready
+            origins := CertiLean.EndToEnd.Closing.checkedOrigins calleeParametersChecked
+            parameters_eq := (CertiLean.EndToEnd.Closing.clightParameters_checkedOrigins calleeParametersChecked).symm
+            namesNodup := by decide +kernel
+            parametersByValue := CertiLean.EndToEnd.Closing.byValueType_of_calleeParametersReady
+              (CertiLean.EndToEnd.Closing.ready_of_calleeParametersCheck calleeParametersChecked)
+            loweringIdentifiers := $identifiers
+            localNamesInjective := localNamesInjective_forDeclaration (by decide +kernel)
+            parameterTypes := CertiLean.EndToEnd.Closing.localTypes_of_calleeParametersCheck calleeParametersChecked
+            parametersNodup := by decide +kernel }))
   | _ => throwError "certilean_certificate: unknown kind {kind}; the kinds are {kinds.map (·.1)}"
 
 /--
@@ -853,7 +942,8 @@ def generate (kind name : Name) (doc? : Option String) (argument? : Name → Opt
       let code := argumentOr `code
       return #[← declare name (docOr s!"The internalized declaration `{text declaration}` has \
           the body `{text code}`.") (← `(command|
-        theorem $theoremName : ($declaration).value = .code $code := rfl))]
+        theorem $theoremName : ($declaration).value = .code $code := by
+          kernel_rfl))]
   | `namesNodup =>
       let lowered := argumentOr `lowered
       return #[← declare name (docOr s!"The C names of the parameters and locals of \
@@ -1039,6 +1129,22 @@ def generate (kind name : Name) (doc? : Option String) (argument? : Name → Opt
       return #[← declare name (docOr s!"The C locals of `{text lowered}` are \
           `{text variables}`.") (← `(command|
         theorem $theoremName : ($lowered).function.variables = $variables := by
+          kernel_rfl))]
+  | `params_eq =>
+      let declaration := argumentOr `declaration `internalDeclaration
+      let some parameters := argument? `parameters
+        | throwError "certilean_certificate: params_eq needs (parameters := ps)"
+      return #[← declare name (docOr s!"The parameters of `{text declaration}` are \
+          `{text parameters}`.") (← `(command|
+        theorem $theoremName : ($declaration).params = $parameters := by
+          kernel_rfl))]
+  | `lowered_parameters =>
+      let lowered := argumentOr `lowered
+      let some parameters := argument? `parameters
+        | throwError "certilean_certificate: lowered_parameters needs (parameters := ps)"
+      return #[← declare name (docOr s!"The C parameters of `{text lowered}` are \
+          `{text parameters}`.") (← `(command|
+        theorem $theoremName : ($lowered).function.parameters = $parameters := by
           kernel_rfl))]
   | _ => generateDefinition kind name doc? argument?
 

@@ -68,10 +68,11 @@ guarded locals `shapes.map Prod.fst ++ boxedLocals` (`guardedFresh`); `i` has th
 `j` and the released positions of the inner block (`positions`); the owned locals of the outer
 body are a reordering of `i :: innerOwned` (`reorder`), each of `innerOwned` in `boxedLocals`
 (`sub`); `b` has none of the names of the outer owned locals, token and flag (`readFresh`,
-`readTokenFresh`, `readFlagFresh`); the premises of `countedCoveredResetNestedReuseRecursive`
-hold for the inner block at the owned locals `innerOwned`, the indices `[j]` and the enclosing
-masked locals, indices, size, token and flag of the outer block; the premises of
-`LocatedEntryRelation.countedHeldReuseJoinRecursive` hold for the outer reuse switch at the owned
+`readTokenFresh`, `readFlagFresh`); the premises of
+`countedCoveredResetNestedLiteralsReuseRecursive` at no `let` hold for the inner block at the
+owned locals `innerOwned`, the indices `[j]` and the enclosing masked locals, indices, size, token
+and flag of the outer block; the premises of
+`LocatedEntryRelation.countedHeldReuseJoinCountedRecursive` hold for the outer reuse switch at the owned
 locals `z' :: innerRest` that the inner reuse switch leaves; and `body` has a simulation at
 `CoveredFact frame (z :: restOwned)` from `headroom` under the join environment that contains the
 four join points (`reuseBodyRecursive`). It is `countedCoveredResetEntryCellsRecursive` at the
@@ -79,8 +80,8 @@ kept fact `ResetFieldsShaped shapes ∧ ObjectLocalsBoxed directContext boxedLoc
 (`ResetFieldsShaped.keep_boxed`), whose body is the field read
 (`LocatedEntryRelation.countedProjectionLetRecursive`, with the transport
 `ResetReuseEntryHeldCells.write_first_kept`), then the inner block
-(`countedCoveredResetNestedReuseRecursive`), whose reuse body is the outer reuse switch
-(`LocatedEntryRelation.countedHeldReuseJoinRecursive`).
+(`countedCoveredResetNestedLiteralsReuseRecursive` at no `let`), whose reuse body is the outer
+reuse switch (`LocatedEntryRelation.countedHeldReuseJoinCountedRecursive`).
 -/
 theorem JumpStructuralEnvironment.countedCoveredResetNestedJoinRecursive
     {moduleName : Name}
@@ -124,7 +125,7 @@ theorem JumpStructuralEnvironment.countedCoveredResetNestedJoinRecursive
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (incrementHeader :
       OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
@@ -316,30 +317,37 @@ theorem JumpStructuralEnvironment.countedCoveredResetNestedJoinRecursive
       rw [value]
       intro bodyContinuation callEq surfaceBody bodyInitialState bodyFinalState clightBodies
         bodyLowering
-      have innerBlock := JumpStructuralEnvironment.countedCoveredResetNestedReuseRecursive
-        (executionContinuation := bodyContinuation) (sourceJoins := sourceJoins.insert decl)
-        (clightTail := bodyLowering.lowering.clightJoins) (frame := frame) (cells := [])
-        (owned := innerOwned) (indices := [index]) (headroom := headroom)
-        projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
-        directTarget exclusive objectLayout namesNodup incrementHeader decrementHeader
-        functionNames compatibility argumentsEnvironment header structural innerSwitch
-        innerParams innerTyped innerDeclarationType innerDiscriminantType innerReleasedFresh
-        innerCheckReleased innerCheckFresh innerTokenFresh innerFlagFresh innerDistinct
-        (fun _ member => absurd member List.not_mem_nil) outerFresh constructorIncludes
-        setterIncludes objectSetHeader tagHeader setters littleEndian innerValue innerReuseSwitch
-        innerReuseTarget innerReuseParams innerFlagType innerReference room innerFits
-        innerConsumedArgs innerConsumedTypes innerSlowReorder innerAllocFresh innerKeptPairs
-        innerStoredPositions innerFastReorder innerZFresh innerReuseFresh innerOwnedAllocFresh
-        innerRestKept (by
+      have innerBlock := JumpStructuralEnvironment.countedCoveredResetNestedLiteralsReuseRecursive
+        (lets := []) (executionContinuation := bodyContinuation)
+        (sourceJoins := sourceJoins.insert decl) (clightTail := bodyLowering.lowering.clightJoins)
+        (frame := frame) (cells := []) (owned := innerOwned) (indices := [index])
+        (headroom := headroom) projection_eq certificate composites_eq includes decrementRefinement
+        checkedProgramInput directTarget exclusive objectLayout namesNodup incrementHeader
+        decrementHeader functionNames compatibility argumentsEnvironment header structural
+        innerSwitch innerParams innerTyped innerDeclarationType innerDiscriminantType
+        innerReleasedFresh innerCheckReleased innerCheckFresh innerTokenFresh innerFlagFresh
+        innerDistinct (fun _ member => absurd member List.not_mem_nil) outerFresh
+        constructorIncludes setterIncludes objectSetHeader tagHeader setters littleEndian innerValue
+        (fun empty => absurd rfl empty) (fun _ member => absurd member List.not_mem_nil)
+        innerReuseSwitch innerReuseTarget innerReuseParams innerFlagType innerReference room
+        innerFits innerConsumedArgs innerConsumedTypes innerSlowReorder innerAllocFresh
+        innerKeptPairs innerStoredPositions innerFastReorder innerZFresh innerReuseFresh
+        innerOwnedAllocFresh innerRestKept (by
           rw [innerReuseValue]
-          intro reuseContinuation reuseCall _ _ _ _ reuseLowering
-          exact LocatedEntryRelation.countedHeldReuseJoinRecursive
+          intro reuseContinuation reuseCall _ _ _ _ reuseLowering valid avoids below unreserved
+            _ _ _ _ _ located counts holds
+          exact LocatedEntryRelation.countedHeldReuseJoinCountedRecursive
             (clightTail := reuseLowering.lowering.clightJoins) constructorIncludes setterIncludes
             argumentsEnvironment objectSetHeader tagHeader setters littleEndian compatibility
             header structural reuseSwitch reuseTarget reuseParams flagType reference room fits
             consumedArgs consumedTypes slowReorder allocFresh keptPairs storedPositions
             fastReorder zFresh
-            (fun same => reuseBodyRecursive (same.trans (reuseCall.trans callEq))))
+            (fun same => by
+              intro _ _ _ _ bodyLowering valid avoids below unreserved _ _ _ _ _ located counts
+                holds
+              exact reuseBodyRecursive (same.trans (reuseCall.trans callEq))
+                bodyLowering valid avoids below unreserved located counts holds.1)
+            valid avoids below unreserved located counts holds.1)
       rw [projection_eq] at innerBlock ⊢
       exact LocatedEntryRelation.countedProjectionLetRecursive certificate composites_eq
         functionNames compatibility readValue readType
@@ -354,6 +362,6 @@ theorem JumpStructuralEnvironment.countedCoveredResetNestedJoinRecursive
         innerBlock)
   intro valid avoids below unreserved _ _ _ _ _ located counts holds
   exact block valid avoids below unreserved located counts
-    ⟨⟨ResetCellsFact.nil_iff.mpr holds.1, holds.2.1, holds.2.2.1⟩, holds.2.2.2⟩
+    ⟨⟨ResetCellsFact.nil_iff.mpr holds.1, fun _ _ => holds.2.1, holds.2.2.1⟩, holds.2.2.2⟩
 
 end CertiLean.CompCert.V318.Concrete.Runtime

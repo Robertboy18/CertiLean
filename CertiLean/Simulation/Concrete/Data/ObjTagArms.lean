@@ -90,7 +90,7 @@ theorem objectTagIfLocatedRecursive
         some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     (compatibility :
       NatLiteralTargetCompatibility directContext LP64ClightContext.context)
     (firstJoins : Direct.emitJoinPoints directContext firstBody = .ok [])
@@ -236,7 +236,7 @@ theorem body_of_objectTagRecursive
         some ids.objectTag)
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
-        LeanObjectTagClight.objectType (IsScalarRuntimeLayer.tagIds ids))
+        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     (compatibility :
       NatLiteralTargetCompatibility directContext LP64ClightContext.context)
     (firstJoins : Direct.emitJoinPoints directContext firstBody = .ok [])

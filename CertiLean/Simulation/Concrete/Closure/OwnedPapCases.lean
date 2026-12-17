@@ -376,6 +376,7 @@ theorem papCallNodeCases {cases : Cases .impure} {targets : Name → Option Clig
     (nextReady :
       CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
         counted [] next)
+    (leaf : ClosureLeafReady primitives next)
     (nodup : (P.map (·.name)).Nodup) (body_eq : target.code = .cases cases)
     (checked : ctorAltsCheck cases.alts.toList = true)
     (notPrimitive : ∀ {values : List Runtime.Value} {state finalState : Runtime.State}
@@ -402,7 +403,7 @@ theorem papCallNodeCases {cases : Cases .impure} {targets : Name → Option Clig
       paps owned borrowed room (.let declaration next) := by
   have value_eq : target.declaration.value = .code (.cases cases) :=
     target.value.trans (congrArg DeclValue.code body_eq)
-  refine .ownedPapCall call notTail variables ?_ nextReady
+  refine .ownedPapCall call notTail variables ?_ nextReady leaf
   intro code applications resultsObjects codePointers sourceState evaluatedState values result
     holds fits sourceTyped evaluation closed
   have typed := parameterTypes.parametersTyped sourceTyped evaluation

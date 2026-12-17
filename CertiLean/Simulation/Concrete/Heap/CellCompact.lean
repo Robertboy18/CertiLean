@@ -437,7 +437,8 @@ theorem CountsReady.entry_of_agreesAt {headroom : Nat} {allocation : BlockAlloca
     (∃ rc : Int32, DecRef.CountAt memory' (allocation.embedding address) Offset.zero rc ∧
         object.header.references.Encodes rc) ∧
       object.header.references.IncrementFits headroom ∧
-      memory'.validAccess .int32 (allocation.embedding address) 0 .writable = true := by
+      (object.header.references ≠ .uncounted →
+        memory'.validAccess .int32 (allocation.embedding address) 0 .writable = true) := by
   obtain ⟨⟨rc, count, encodes⟩, fits, writable⟩ := counts address object lookup
   refine ⟨⟨rc, ?_, encodes⟩, fits, ?_⟩
   · unfold DecRef.CountAt at count ⊢

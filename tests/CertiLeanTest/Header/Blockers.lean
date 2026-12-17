@@ -34,7 +34,11 @@ followed by the five calls of the callee's body.
 A call of `Int.ofNat`, whose C function `lean_nat_to_int` the contract route takes
 (`Calls.natToIntCallee?`), has the class `contractCall` too: the call in the body of `intOfNat`,
 and so has a call of `Nat.add`, whose C function `lean_nat_add` the contract route takes at the
-lowered slice of the Nat arithmetic (`Calls.natArithCall?`): the call in the body of `sumOf`. The
+lowered slice of the Nat arithmetic (`Calls.natArithCall?`): the call in the body of `sumOf`.
+
+A `let` of a natural literal at least `UInt32.size` has the class `bigNatLiteral`: the literal
+`2 ^ 40` in the body of `plusBig`, beside the `contractCall` of its `Nat.add`; the literal `7`
+in the body of `plusSmall` has no class. The
 checks are `#guard_msgs` of `#eval`s, evaluated when this module is elaborated.
 -/
 
@@ -81,6 +85,14 @@ set_option compiler.postponeCompile false in
 /-- The integer of a natural number: a call of `Int.ofNat`, whose C function `lean_nat_to_int` the
 contract route takes. -/
 def intOfNat (n : Nat) : Int := Int.ofNat n
+
+set_option compiler.postponeCompile false in
+/-- A natural number plus `2 ^ 40`, a literal at least `UInt32.size`. -/
+def plusBig (x : Nat) : Nat := x + 1099511627776
+
+set_option compiler.postponeCompile false in
+/-- A natural number plus `7`, a literal below `UInt32.size`. -/
+def plusSmall (x : Nat) : Nat := x + 7
 
 set_option compiler.postponeCompile false in
 /-- A record of five integers with a derived `DecidableEq`, as `Std.Async.System.CPUTimes`. -/
@@ -153,6 +165,14 @@ def blockersOf (name : Name) : CoreM (Option (List (String × String))) := do
 /-- info: some [("contractCall", "let _x.1 := Int.ofNat n")] -/
 #guard_msgs in
 #eval blockersOf ``intOfNat
+
+/-- info: some [("bigNatLiteral", "let _x.1 := 1099511627776"), ("contractCall", "let _x.2 := Nat.add x _x.1")] -/
+#guard_msgs in
+#eval blockersOf ``plusBig
+
+/-- info: some [("contractCall", "let _x.2 := Nat.add x _x.1")] -/
+#guard_msgs in
+#eval blockersOf ``plusSmall
 
 /--
 info: some

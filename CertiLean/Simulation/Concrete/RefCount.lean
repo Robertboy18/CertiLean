@@ -101,15 +101,6 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 open CertiLean.EmitC.IsSharedHeaderClight
 
-/-- The checked layout of the pinned `lean_object` header of the exclusivity slice. -/
-def objectLayout (ids : Identifiers) : Composite where
-  kind := .struct
-  members := (objectComposite ids).members
-  attr := Clight.noAttr
-  size := 8
-  alignment := 4
-  rank := 0
-
 /--
 What a concrete program must provide for the exact body of `lean_is_exclusive` to run: the
 bodies of `lean_internal_get_rc` and `lean_is_st` under uniquely named definitions, the checked
@@ -121,7 +112,7 @@ structure Slice (program : CheckedProgram) (ids : Identifiers) : Prop where
   isStMember :
     (ids.isSt, .function (.internal (isStFunction ids))) ∈ program.input.definitions
   namesNodup : (program.input.definitions.map Prod.fst).Nodup
-  objectLayout : program.composites ids.objectComposite = some (objectLayout ids)
+  objectLayout : program.composites ids.objectComposite = some ids.objectLayout
   objectParameter_ne_callTemporary : ids.objectParameter ≠ ids.callTemporary
   objectParameter_ne_secondCallTemporary : ids.objectParameter ≠ ids.secondCallTemporary
 
@@ -134,10 +125,10 @@ theorem Slice.fieldOffset (slice : Slice program ids) :
     (clightModel program runtime).structFieldOffset ids.objectComposite
       ids.referenceCountField = some ((Offset.zero : Offset), .full) := by
   show FieldLayout.structFieldOffset program.composites _ _ = _
-  simp [FieldLayout.structFieldOffset, slice.objectLayout, IsExclusive.objectLayout,
+  simp [FieldLayout.structFieldOffset, slice.objectLayout, ObjectHeaderIdentifiers.objectLayout,
     Concrete.fieldOffset,
-    fieldOffsetFrom, objectComposite, memberName, layoutField, signedIntType, bitAlignmentOf,
-    Concrete.alignOf, alignAttribute, Clight.noAttr, align]
+    fieldOffsetFrom, ObjectHeaderIdentifiers.composite, memberName, layoutField, signedIntType,
+    bitAlignmentOf, Concrete.alignOf, alignAttribute, Clight.noAttr, align]
   rfl
 
 /--
@@ -215,8 +206,8 @@ def getRcCallFrame (slice : Slice program ids) (memory : Memory.State) (objectVa
     {temps : ClightSemantics.TempEnvironment (clightModel program runtime)}
     (parameter : temps ids.objectParameter = some objectValue)
     (cast :
-      (clightModel program runtime).cast objectValue (objectPointerType ids)
-        (objectPointerType ids) memory = some objectValue) :
+      (clightModel program runtime).cast objectValue ids.objectPointerType
+        ids.objectPointerType memory = some objectValue) :
     IsExclusiveConcreteExecution.GetRcCallFrame (clightModel program runtime) ids
       (ClightSemantics.emptyLocalEnvironment _) temps memory objectValue where
   objectParameter := parameter
@@ -362,17 +353,17 @@ and `lean_is_exclusive`, under the LP64 identifiers.
 -/
 def lp64Program : CheckedProgram where
   input :=
-    { compositeTypes := [objectComposite lp64Identifiers]
+    { compositeTypes := [lp64Identifiers.composite]
       definitions := definitions lp64Identifiers
       publicNames := [lp64Identifiers.isExclusive]
       main := lp64Identifiers.isExclusive }
   composites :=
     CompositeEnvironment.set CompositeEnvironment.empty lp64Identifiers.objectComposite
-      (objectLayout lp64Identifiers)
+      lp64Identifiers.objectLayout
   compositeCheck := by
     rw [buildCompositeEnvironment, addCompositeDefinitions]
-    rw [show compositeOfDefinition CompositeEnvironment.empty (objectComposite lp64Identifiers) =
-      .ok (objectLayout lp64Identifiers) from rfl]
+    rw [show compositeOfDefinition CompositeEnvironment.empty lp64Identifiers.composite =
+      .ok lp64Identifiers.objectLayout from rfl]
     rfl
 
 /-- `lp64Program` has the slice. -/

@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.ObjTag
+import CertiLean.Simulation.Concrete.Closure.ObjTagRun
 import CertiLean.Simulation.Concrete.Heap.Boundary
 import CertiLean.Simulation.Concrete.Heap.HeaderSteps
 
@@ -89,6 +89,10 @@ theorem ObjectShape.Holds.caseTagBounded {heap : CertiLean.Runtime.Heap} {shape 
   | fieldsTagged _ payload fits => exact .tagged payload fits
   | fieldsHeap _ address => exact .heap address
   | treeAt _ _ _ holds =>
+      cases holds with
+      | tagged _ payload fits => exact .tagged payload fits
+      | heap _ address => exact .heap address
+  | typed _ _ _ holds =>
       cases holds with
       | tagged _ payload fits => exact .tagged payload fits
       | heap _ address => exact .heap address
@@ -226,6 +230,10 @@ shaped arguments and a caller with `OtherHeaders`.**
 `OtherHeaders` as its first further premise (so `others` holds by membership). The laws of
 `otherHeadersAt` are those of `OtherHeaders` (`OtherHeaders.keepsPreserveTarget` and the others);
 the closure applications must keep it (`applicationsWith`).
+The body may also have contract call `let`s of the map `contracts` of the contract primitives to
+their C functions, when the typed calls of the primitives refine over `contracts` from the worlds
+of `CountsReady 0`, the closure blocks, `otherHeadersAt` and `extra` (`contractsRefine`, which
+holds by default at the empty map `contracts := fun _ => none`).
 -/
 theorem ClosureCasesReadyOn.closureCountedCallRunToShaped
     (above : (Block → Prop) → BlockAllocation → Memory.State → Prop)
@@ -256,10 +264,11 @@ theorem ClosureCasesReadyOn.closureCountedCallRunToShaped
           code f = .pointer block Offset.zero)
     (keep tagged shared kinded : Param .impure → Bool) {applies : Bool} {room : Nat}
     {closures : Bool} {spines : List (FVarId × List Nat)}
+    {contracts : Name → Option Clight.Function}
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
         paps applies ((callee.declaration.params.toList.filter kinded).map Param.fvarId) false
-        spines
+        spines contracts
         ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
         ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
         ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code)
@@ -292,7 +301,11 @@ theorem ClosureCasesReadyOn.closureCountedCallRunToShaped
         arguments (Source.Model.enter state) = some entryState)
     (execution :
       Exec (Runtime.model { primitives with call := R }) .empty entryState callee.code
-        (.returned result bodyState)) :
+        (.returned result bodyState))
+    (contractsRefine :
+      CallsRefineAt (WithCounts 0 (ClosureHeapAnd code (otherHeadersAt :: extra))) program runtime
+        projectionIds P contracts primitives.call := by
+      exact fun _ _ _ _ _ _ _ mapped => nomatch mapped) :
     CountedClightCallRunAboveTo above
       (fun allocation sourceState memory =>
         EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory ∧
@@ -315,7 +328,7 @@ theorem ClosureCasesReadyOn.closureCountedCallRunToShaped
     baseContext_eq codePointers keep tagged shared kinded ready
     (fun _ => ⟨otherHeadersAt, List.mem_cons_self .., fun _ _ _ others => others⟩)
     entry fits tags (shaped.caseTagBounded typed checked) spined apart sharedArguments
-    sharedClosures nodup typed bound execution
+    sharedClosures nodup typed bound execution contractsRefine
 
 end
 

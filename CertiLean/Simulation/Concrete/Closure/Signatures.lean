@@ -9,7 +9,7 @@ import CertiLean.Simulation.Concrete.Closure.BodyReady
 # The closed calls of a module whose callees apply closures
 
 A body certified by `ClosureBodyReady … paps closures` may call the functions that `closures`
-maps, the callees whose bodies apply closures (`ClosureBodyReady.call`). Its simulation
+maps, the callees whose bodies apply closures (`ClosureBodyReadyOn.call`). Its simulation
 (`ClosureBodyReady.closureCountedRecursive`) asks that the typed calls of those functions be the
 call runs of `ClosureCallsRefine … closures code`, from the callers whose memory holds the closure
 blocks of the source heap at `code`. This module closes that premise for the closed calls of a

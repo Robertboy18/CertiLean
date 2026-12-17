@@ -61,60 +61,55 @@ def indexArgument (ids : Identifiers) : Clight.Expr :=
 
 def referenceCount (ids : Identifiers) : Clight.Expr :=
   .field
-    (.dereference (objectArgument ids) (ProjectionHeaderClight.objectType ids.projection))
+    (.dereference ids.projection.objectArgument ids.projection.objectType)
     ids.projection.referenceCountField signedIntType
 
 export CertiLean.EmitC.ScalarClight (zero one)
 
 def boxFunctionType (ids : Identifiers) : Clight.CType :=
-  .function [uint64Type] (objectPointerType ids)
+  .function [uint64Type] ids.projection.objectPointerType
     Clight.defaultCallingConvention
 
 /-- The adapted header's out-of-line `lean_is_scalar` declaration. -/
 def isScalarFundef (ids : Identifiers) : Clight.Fundef :=
-  AdaptedHeader.isScalarFundef (objectPointerType ids)
+  AdaptedHeader.isScalarFundef ids.projection.objectPointerType
 
 def decRefColdFundef
     (context : ToClight.Context)
     (ids : Identifiers) : Clight.Fundef :=
   .external
     (ToClight.externalFunction context "lean_dec_ref_cold"
-      (ToClight.externalSignature [objectPointerType ids] .void
+      (ToClight.externalSignature [ids.projection.objectPointerType] .void
         Clight.defaultCallingConvention))
-    [objectPointerType ids] .void Clight.defaultCallingConvention
+    [ids.projection.objectPointerType] .void Clight.defaultCallingConvention
 
 def decRefColdFunctionExpression
     (ids : Identifiers) : Clight.Expr :=
-  .variable ids.decRefCold (unaryFunctionType ids .void)
+  .variable ids.decRefCold (ids.projection.unaryFunctionType .void)
 
 def decRefColdCall (ids : Identifiers) : Clight.Statement :=
-  .call none (decRefColdFunctionExpression ids) [objectArgument ids]
-
-def getRcFunctionType (ids : Identifiers) : Clight.CType :=
-  unaryFunctionType ids signedIntType
+  .call none (decRefColdFunctionExpression ids) [ids.projection.objectArgument]
 
 /-- `lean_internal_get_rc` outside ThreadSanitizer builds: `return o->m_rc;`. -/
 def getRcFunction (ids : Identifiers) : Clight.Function where
   returnType := signedIntType
   callingConvention := Clight.defaultCallingConvention
   parameters := [
-    (ids.projection.objectParameter, objectPointerType ids)
+    (ids.projection.objectParameter, ids.projection.objectPointerType)
   ]
   variables := []
   temporaries := []
   body := .return (some (referenceCount ids))
 
-def getRcFunctionExpression (ids : Identifiers) : Clight.Expr :=
-  .variable ids.getRc (getRcFunctionType ids)
-
 /-- One count read of `lean_dec_ref`, stored in `result`. -/
 def getRcCall
     (ids : Identifiers)
     (result : Clight.Ident) : Clight.Statement :=
-  .call (some result) (getRcFunctionExpression ids) [objectArgument ids]
+  .call (some result) (ids.projection.getRcFunctionExpression ids.getRc)
+    [ids.projection.objectArgument]
 
 def subRcFunctionType (ids : Identifiers) : Clight.CType :=
-  .function [objectPointerType ids, signedIntType] .void
+  .function [ids.projection.objectPointerType, signedIntType] .void
     Clight.defaultCallingConvention
 
 def subtrahendArgument (ids : Identifiers) : Clight.Expr :=
@@ -131,7 +126,7 @@ def subRcFunction (ids : Identifiers) : Clight.Function where
   returnType := .void
   callingConvention := Clight.defaultCallingConvention
   parameters := [
-    (ids.projection.objectParameter, objectPointerType ids),
+    (ids.projection.objectParameter, ids.projection.objectPointerType),
     (ids.subParameter, signedIntType)
   ]
   variables := []
@@ -143,7 +138,7 @@ def subRcFunctionExpression (ids : Identifiers) : Clight.Expr :=
 
 /-- The decrement `lean_internal_sub_rc(o, 1)`. -/
 def subRcCall (ids : Identifiers) : Clight.Statement :=
-  .call none (subRcFunctionExpression ids) [objectArgument ids, one]
+  .call none (subRcFunctionExpression ids) [ids.projection.objectArgument, one]
 
 /-- The count tested against one, read first. -/
 def outerCount (ids : Identifiers) : Clight.Expr :=
@@ -176,7 +171,7 @@ def decRefFunction (ids : Identifiers) : Clight.Function where
   returnType := .void
   callingConvention := Clight.defaultCallingConvention
   parameters := [
-    (ids.projection.objectParameter, objectPointerType ids)
+    (ids.projection.objectParameter, ids.projection.objectPointerType)
   ]
   variables := []
   temporaries := [
@@ -199,15 +194,13 @@ def indexedObjectPointer (ids : Identifiers) : Clight.Expr :=
   .binary .add (objectsLocal ids) (indexArgument ids)
     (objectPointerPointerType ids)
 
-def indexedObject (ids : Identifiers) : Clight.Expr :=
-  .dereference (indexedObjectPointer ids) (objectPointerType ids)
-
 def decFunctionExpression
     (ids : Identifiers) : Clight.Expr :=
-  .variable ids.dec (unaryFunctionType ids .void)
+  .variable ids.dec (ids.projection.unaryFunctionType .void)
 
 def releaseChildCall (ids : Identifiers) : Clight.Statement :=
-  .call none (decFunctionExpression ids) [indexedObject ids]
+  .call none (decFunctionExpression ids)
+    [.dereference (indexedObjectPointer ids) ids.projection.objectPointerType]
 
 def boxFunctionExpression
     (ids : Identifiers) : Clight.Expr :=
@@ -218,22 +211,23 @@ def boxZeroCall (ids : Identifiers) : Clight.Statement :=
     (boxFunctionExpression ids) [zero]
 
 def boxedZeroTemporary (ids : Identifiers) : Clight.Expr :=
-  .tempVariable ids.secondCallTemporary (objectPointerType ids)
+  .tempVariable ids.secondCallTemporary ids.projection.objectPointerType
 
 def clearReleasedField (ids : Identifiers) : Clight.Statement :=
-  .assign (indexedObject ids) (boxedZeroTemporary ids)
+  .assign (.dereference (indexedObjectPointer ids) ids.projection.objectPointerType)
+    (boxedZeroTemporary ids)
 
 def releaseFunction (ids : Identifiers) : Clight.Function where
   returnType := .void
   callingConvention := Clight.defaultCallingConvention
   parameters := [
-    (ids.projection.objectParameter, objectPointerType ids),
+    (ids.projection.objectParameter, ids.projection.objectPointerType),
     (ids.projection.indexParameter, uint32Type)
   ]
   variables := []
   temporaries := [
     (ids.objectsLocal, objectPointerPointerType ids),
-    (ids.secondCallTemporary, objectPointerType ids),
+    (ids.secondCallTemporary, ids.projection.objectPointerType),
     (ids.projection.callTemporary, objectPointerPointerType ids)
   ]
   body :=
@@ -459,7 +453,7 @@ structure IndexedFieldExecution
         indexValue uint32Type memory =
       some (model.pointerValue fieldBlock fieldOffset)
   load :
-    model.dereference (objectPointerType ids) memory fieldBlock
+    model.dereference ids.projection.objectPointerType memory fieldBlock
       fieldOffset model.fullBitfield loadedValue
 
 /-- The final tagged-zero store in `lean_ctor_release`. -/
@@ -477,11 +471,11 @@ structure ClearFieldExecution
   boxedZeroTemporary :
     temps ids.secondCallTemporary = some boxedZero
   valueCast :
-    model.cast boxedZero (objectPointerType ids)
-        (objectPointerType ids) initialMemory =
+    model.cast boxedZero ids.projection.objectPointerType
+        ids.projection.objectPointerType initialMemory =
       some converted
   assign :
-    model.assign (objectPointerType ids) initialMemory
+    model.assign ids.projection.objectPointerType initialMemory
         field.fieldBlock field.fieldOffset model.fullBitfield converted
         finalMemory
 
@@ -555,20 +549,20 @@ structure ReleaseBodyExecution
   objectParameter :
     temps ids.projection.objectParameter = some objectValue
   objectArgumentCast :
-    model.cast objectValue (objectPointerType ids)
-        (objectPointerType ids) entryMemory =
+    model.cast objectValue ids.projection.objectPointerType
+        ids.projection.objectPointerType entryMemory =
       some objectValue
   classifyObjectPointerData :
     model.classifyFunction
         (ProjectionHeaderClight.objectPointerDataFunctionExpression ids.projection).typeOf =
       some
-        ([objectPointerType ids], objectPointerPointerType ids,
+        ([ids.projection.objectPointerType], objectPointerPointerType ids,
           Clight.defaultCallingConvention)
   objectPointerDataResolution :
     InternalFunctionExecution.Resolution model locals entryMemory
       ids.projection.objectPointerData
       (ProjectionHeaderClight.unaryFunctionType
-        (objectPointerType ids) (objectPointerPointerType ids))
+        ids.projection.objectPointerType (objectPointerPointerType ids))
       (ProjectionHeaderClight.objectPointerDataFunction
         ids.projection)
   objectPointerDataCallee :
@@ -581,17 +575,17 @@ structure ReleaseBodyExecution
       (afterSaveObjects ids temps dataPointerValue) entryMemory
       dataPointerValue indexValue childValue
   childCast :
-    model.cast childValue (objectPointerType ids)
-        (objectPointerType ids) entryMemory =
+    model.cast childValue ids.projection.objectPointerType
+        ids.projection.objectPointerType entryMemory =
       some childValue
   classifyDec :
     model.classifyFunction (decFunctionExpression ids).typeOf =
       some
-        ([objectPointerType ids], .void,
+        ([ids.projection.objectPointerType], .void,
           Clight.defaultCallingConvention)
   decResolution :
     InternalFunctionExecution.Resolution model locals entryMemory
-      ids.dec (unaryFunctionType ids .void) (decFunction ids)
+      ids.dec (ids.projection.unaryFunctionType .void) (decFunction ids)
   decCallee :
     UnaryVoidInternalCalleeExecution model functionEntry
       (decFunction ids) childValue locals
@@ -600,7 +594,7 @@ structure ReleaseBodyExecution
   classifyBox :
     model.classifyFunction (boxFunctionExpression ids).typeOf =
       some
-        ([uint64Type], objectPointerType ids,
+        ([uint64Type], ids.projection.objectPointerType,
           Clight.defaultCallingConvention)
   boxResolution :
     InternalFunctionExecution.Resolution model locals decrementedMemory

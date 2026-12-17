@@ -72,13 +72,13 @@ open CertiLean.EmitC.Clight1.InternalExecution
 /-- The Clight1 `lean_dec_ref` has the type `void (lean_object *)`. -/
 theorem decRefFunction_type (ids : CtorReleaseHeaderClight.Identifiers) :
     ClightSemantics.functionType (DataRuntimeHeaderClight.decRefFunction ids) =
-      CtorReleaseHeaderClight.unaryFunctionType ids .void :=
+      ids.projection.unaryFunctionType .void :=
   rfl
 
 /-- The Clight1 `lean_dec` has the type `void (lean_object *)`. -/
 theorem decFunction_type (ids : CtorReleaseHeaderClight.Identifiers) :
     ClightSemantics.functionType (DataRuntimeHeaderClight.decFunction ids) =
-      CtorReleaseHeaderClight.unaryFunctionType ids .void :=
+      ids.projection.unaryFunctionType .void :=
   rfl
 
 /--
@@ -101,27 +101,27 @@ theorem unaryVoidCall_steps
     {objectValue : model.Value}
     (functionType :
       ClightSemantics.functionType function =
-        CtorReleaseHeaderClight.unaryFunctionType ids .void)
+        ids.projection.unaryFunctionType .void)
     (classify :
       model.classifyFunction
           (Clight.Expr.variable identifier
-            (CtorReleaseHeaderClight.unaryFunctionType ids .void)).typeOf =
+            (ids.projection.unaryFunctionType .void)).typeOf =
         some
-          ([CtorReleaseHeaderClight.objectPointerType ids], .void,
+          ([ids.projection.objectPointerType], .void,
             Clight.defaultCallingConvention))
     (resolution :
       InternalFunctionExecution.Resolution model locals memory identifier
-        (CtorReleaseHeaderClight.unaryFunctionType ids .void) function)
+        (ids.projection.unaryFunctionType .void) function)
     (arguments :
       ClightSemantics.EvalExprList model locals temps memory [argument]
-        [CtorReleaseHeaderClight.objectPointerType ids] [objectValue])
+        [ids.projection.objectPointerType] [objectValue])
     (callee :
       CtorReleaseExecution.UnaryVoidInternalCalleeExecution model functionEntry
         function objectValue locals temps memory finalMemory) :
     ClightSemantics.Steps model functionEntry
       (.executing caller
         (.call none
-          (.variable identifier (CtorReleaseHeaderClight.unaryFunctionType ids .void))
+          (.variable identifier (ids.projection.unaryFunctionType .void))
           [argument])
         continuation locals temps memory)
       (model.emptyTrace :: callee.traces)
@@ -162,9 +162,7 @@ theorem decFunction_body (ids : CtorReleaseHeaderClight.Identifiers)
     CtorReleaseHeaderClight.scalarCondition,
     CtorReleaseHeaderClight.isScalarFunctionExpression,
     CtorReleaseHeaderClight.decRefFunctionExpression,
-    CtorReleaseHeaderClight.objectArgument,
-    ProjectionHeaderClight.objectArgument,
-    CtorReleaseHeaderClight.objectPointerType,
+    ObjectHeaderIdentifiers.objectArgument,
     isScalarCall, decRefCall, objectArgument, Ne.symm callDistinct]
 
 /--
@@ -186,18 +184,18 @@ structure DecHeapExecution
       initialMemory locals temps entryMemory
   parameter :
     LocalRead model locals entryMemory ids.projection.objectParameter
-      (CtorReleaseHeaderClight.objectPointerType ids) objectValue
+      ids.projection.objectPointerType objectValue
   callTemporary_ne_objectParameter :
     ids.projection.callTemporary ≠ ids.projection.objectParameter
   argumentCast :
-    model.cast objectValue (CtorReleaseHeaderClight.objectPointerType ids)
-        (CtorReleaseHeaderClight.objectPointerType ids) entryMemory =
+    model.cast objectValue ids.projection.objectPointerType
+        ids.projection.objectPointerType entryMemory =
       some objectValue
   classifyIsScalar :
     model.classifyFunction
         (CtorReleaseHeaderClight.isScalarFunctionExpression ids).typeOf =
       some
-        ([CtorReleaseHeaderClight.objectPointerType ids],
+        ([ids.projection.objectPointerType],
           CtorReleaseHeaderClight.uint8Type, Clight.defaultCallingConvention)
   isScalarResolution :
     LeanObjectTagClight.GlobalFundefResolution model locals entryMemory ids.isScalar
@@ -217,11 +215,11 @@ structure DecHeapExecution
     model.classifyFunction
         (CtorReleaseHeaderClight.decRefFunctionExpression ids).typeOf =
       some
-        ([CtorReleaseHeaderClight.objectPointerType ids], .void,
+        ([ids.projection.objectPointerType], .void,
           Clight.defaultCallingConvention)
   decRefResolution :
     InternalFunctionExecution.Resolution model locals entryMemory ids.decRef
-      (CtorReleaseHeaderClight.unaryFunctionType ids .void)
+      (ids.projection.unaryFunctionType .void)
       (DataRuntimeHeaderClight.decRefFunction ids)
   decRefCallee :
     CtorReleaseExecution.UnaryVoidInternalCalleeExecution model functionEntry
@@ -351,18 +349,18 @@ structure DecScalarExecution
       initialMemory locals temps entryMemory
   parameter :
     LocalRead model locals entryMemory ids.projection.objectParameter
-      (CtorReleaseHeaderClight.objectPointerType ids) objectValue
+      ids.projection.objectPointerType objectValue
   callTemporary_ne_objectParameter :
     ids.projection.callTemporary ≠ ids.projection.objectParameter
   argumentCast :
-    model.cast objectValue (CtorReleaseHeaderClight.objectPointerType ids)
-        (CtorReleaseHeaderClight.objectPointerType ids) entryMemory =
+    model.cast objectValue ids.projection.objectPointerType
+        ids.projection.objectPointerType entryMemory =
       some objectValue
   classifyIsScalar :
     model.classifyFunction
         (CtorReleaseHeaderClight.isScalarFunctionExpression ids).typeOf =
       some
-        ([CtorReleaseHeaderClight.objectPointerType ids],
+        ([ids.projection.objectPointerType],
           CtorReleaseHeaderClight.uint8Type, Clight.defaultCallingConvention)
   isScalarResolution :
     LeanObjectTagClight.GlobalFundefResolution model locals entryMemory ids.isScalar
@@ -763,7 +761,8 @@ def _root_.CertiLean.EmitC.RecursiveSimulation.RecursiveBasicBlockSimulation.per
 
 /--
 The target side of a non-final `dec x n c false k; next` emitted as one void call, on a
-heap object of count `rc` that a drop leaves at `rc'` (`RcModel.decRef rc = some rc'`): from a
+heap object of nonzero count word `rc` that a drop leaves at `rc'` (`RcModel.decRef rc = some rc'`;
+the word is nonzero, so the object is counted and its count field writable): from a
 located entry of the `dec` at `targetMemory`, where `CountsReady headroom` holds, and the source
 non-final decrement `step` of the object at `address`, suppose that whenever the object's block
 is valid and the store of `rc'` into its count field gives `stored`, the target call reaches a
@@ -825,6 +824,7 @@ theorem exists_nonfinalDecrementStep
         sourceState laterState)
     (reads : ∀ fvarId, laterState.read fvarId = sourceState.read fvarId)
     (countAt : DecRef.CountAt targetMemory (allocation.embedding address) Offset.zero rc)
+    (nonzero : rc ≠ 0)
     (dropped : CertiLean.Runtime.RcModel.decRef rc = some rc')
     (call :
       targetMemory.validBlock (allocation.embedding address) →
@@ -869,9 +869,15 @@ theorem exists_nonfinalDecrementStep
     cases step with
     | heap lookup _ => exact ⟨_, lookup⟩
   obtain ⟨object, lookup⟩ := lookupExists
+  have counted : object.header.references ≠ .uncounted := by
+    intro uncounted
+    obtain ⟨word, read, encodes⟩ := (counts address object lookup).1
+    rw [uncounted] at encodes
+    have zero : word = 0 := encodes
+    exact nonzero ((countAt.unique read).trans zero)
   obtain ⟨stored, storedEquation⟩ :=
     targetMemory.store_exists_of_validAccess .int32 (allocation.embedding address) 0
-      (.int rc'.toUInt32) (counts address object lookup).2.2
+      (.int rc'.toUInt32) ((counts address object lookup).2.2 counted)
   have effect : DecrementMemory targetMemory (allocation.embedding address) stored :=
     ⟨rc, rc', countAt, dropped, storedEquation⟩
   obtain ⟨storedRelation, write⟩ := relation.decrement step effect
@@ -916,7 +922,7 @@ theorem unaryVoidCall_steps_of_member (program : CheckedProgram)
     (member : (identifier, .function (.internal function)) ∈ program.input.definitions)
     (functionType :
       ClightSemantics.functionType function =
-        CtorReleaseHeaderClight.unaryFunctionType ids .void)
+        ids.projection.unaryFunctionType .void)
     {caller : Clight.Function}
     {continuation : ClightSemantics.Continuation (clightModel program runtime)}
     {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
@@ -927,7 +933,7 @@ theorem unaryVoidCall_steps_of_member (program : CheckedProgram)
     (localAbsent : locals identifier = none)
     (arguments :
       ClightSemantics.EvalExprList (clightModel program runtime) locals temps memory
-        [argument] [CtorReleaseHeaderClight.objectPointerType ids] [objectValue])
+        [argument] [ids.projection.objectPointerType] [objectValue])
     (callee :
       CtorReleaseExecution.UnaryVoidInternalCalleeExecution (clightModel program runtime)
         (Laws.Clight1FunctionEntry program runtime) function objectValue locals temps
@@ -936,16 +942,15 @@ theorem unaryVoidCall_steps_of_member (program : CheckedProgram)
       (Laws.Clight1FunctionEntry program runtime)
       (.executing caller
         (.call none
-          (.variable identifier (CtorReleaseHeaderClight.unaryFunctionType ids .void))
+          (.variable identifier (ids.projection.unaryFunctionType .void))
           [argument])
         continuation locals temps memory)
       ((clightModel program runtime).emptyTrace :: callee.traces)
       (.executing caller .skip continuation locals temps finalMemory) :=
   GeneratedMain.Clight1Execution.RefCount.unaryVoidCall_steps functionType rfl
-    (InternalFunctionProgram.resolveInternal
-      ((Laws.globalEnvironment program runtime memory).toProgramGlobalEnvironment
-        namesNodup)
-      functionType member locals localAbsent)
+    (((Laws.globalEnvironment program runtime memory).toProgramGlobalEnvironment
+        namesNodup).resolveInternal
+      locals _ _ _ localAbsent functionType member)
     arguments callee
 
 open CertiLean.EmitC.CtorReleaseHeaderClight in
@@ -960,7 +965,7 @@ theorem exists_decHeapExecution (program : CheckedProgram)
     (runtime : Runtime.Interface) {ids : Identifiers}
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (getRcMember :
       (ids.getRc,
@@ -1003,7 +1008,7 @@ theorem exists_decHeapExecution (program : CheckedProgram)
   obtain ⟨locals, temps, entryMemory, entry⟩ :=
     Laws.GeneratedMain.Clight1Execution.Entry.unary_nonempty program runtime
       (GeneratedMain.DataRuntimeHeaderClight.decFunction ids)
-      ids.projection.objectParameter (objectPointerType ids) (.pointer block Offset.zero)
+      ids.projection.objectParameter ids.projection.objectPointerType (.pointer block Offset.zero)
       memory rfl rfl (.pointer _ _)
   have entryPreservation : memory.PreservesExistingBlocks entryMemory :=
     Memory.functionEntry_preservesExistingBlocks program runtime entry
@@ -1059,10 +1064,9 @@ theorem exists_decHeapExecution (program : CheckedProgram)
       condition := rfl
       classifyDecRef := rfl
       decRefResolution :=
-        InternalFunctionProgram.resolveInternal
-          ((Laws.globalEnvironment program runtime entryMemory).toProgramGlobalEnvironment
-            namesNodup)
-          rfl decRefMember locals (absent _ decRefDistinct)
+        ((Laws.globalEnvironment program runtime entryMemory).toProgramGlobalEnvironment
+            namesNodup).resolveInternal
+          locals _ _ _ (absent _ decRefDistinct) rfl decRefMember
       decRefCallee := decRef.callee locals (temps.set ids.projection.callTemporary _)
       freeLocals := freed }
 
@@ -1080,7 +1084,7 @@ theorem exists_decHeapZeroExecution (program : CheckedProgram)
     (runtime : Runtime.Interface) {ids : Identifiers}
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (getRcMember :
       (ids.getRc,
@@ -1114,7 +1118,7 @@ theorem exists_decHeapZeroExecution (program : CheckedProgram)
   obtain ⟨locals, temps, entryMemory, entry⟩ :=
     Laws.GeneratedMain.Clight1Execution.Entry.unary_nonempty program runtime
       (GeneratedMain.DataRuntimeHeaderClight.decFunction ids)
-      ids.projection.objectParameter (objectPointerType ids) (.pointer block Offset.zero)
+      ids.projection.objectParameter ids.projection.objectPointerType (.pointer block Offset.zero)
       memory rfl rfl (.pointer _ _)
   have entryPreservation : memory.PreservesExistingBlocks entryMemory :=
     Memory.functionEntry_preservesExistingBlocks program runtime entry
@@ -1160,10 +1164,9 @@ theorem exists_decHeapZeroExecution (program : CheckedProgram)
       condition := rfl
       classifyDecRef := rfl
       decRefResolution :=
-        InternalFunctionProgram.resolveInternal
-          ((Laws.globalEnvironment program runtime entryMemory).toProgramGlobalEnvironment
-            namesNodup)
-          rfl decRefMember locals (absent _ decRefDistinct)
+        ((Laws.globalEnvironment program runtime entryMemory).toProgramGlobalEnvironment
+            namesNodup).resolveInternal
+          locals _ _ _ (absent _ decRefDistinct) rfl decRefMember
       decRefCallee := decRef.callee locals (temps.set ids.projection.callTemporary _)
       freeLocals := freed }
 
@@ -1194,7 +1197,7 @@ theorem exists_decScalarExecution (program : CheckedProgram)
     Laws.GeneratedMain.Clight1Execution.Entry.unary_nonempty program
       (IsScalarRuntimeLayer.extend base)
       (GeneratedMain.DataRuntimeHeaderClight.decFunction ids)
-      ids.projection.objectParameter (objectPointerType ids) (.long (taggedWord payload))
+      ids.projection.objectParameter ids.projection.objectPointerType (.long (taggedWord payload))
       memory rfl rfl (.pointer _ _)
   let parameter :=
     Laws.GeneratedMain.Clight1Execution.Parameters.singleton entry rfl
@@ -1204,8 +1207,8 @@ theorem exists_decScalarExecution (program : CheckedProgram)
           intro castMemory
           change
             Scalar.cast (Memory.scalarContext program.composites)
-                (.long (taggedWord payload)) (objectPointerType ids)
-                (objectPointerType ids) castMemory =
+                (.long (taggedWord payload)) ids.projection.objectPointerType
+                ids.projection.objectPointerType castMemory =
               some (.long (taggedWord payload))
           exact
             Scalar.cast_canonical (Memory.scalarContext program.composites)
@@ -1266,14 +1269,14 @@ theorem freshIdentifier_ne_identifier {index : Nat} {name : String}
 
 /--
 Under a release boundary, the runtime-header object-pointer type of the context is the
-object-pointer type `CtorReleaseHeaderClight.objectPointerType ids` of the release chain.
+object-pointer type `ids.projection.objectPointerType` of the release chain.
 -/
 theorem objectPointerType_eq {context : ToClight.Context}
     {header : Program.HeaderBoundary} {ids : CtorReleaseHeaderClight.Identifiers}
     (release :
       GeneratedMain.DataRuntimeHeaderClight.ReleaseBoundaryCertificate context header ids) :
     RuntimeHeaderClight.objectPointerType context =
-      CtorReleaseHeaderClight.objectPointerType ids := by
+      ids.projection.objectPointerType := by
   show ToClight.pointerType context.leanObjectType = _
   rw [release.leanObjectType]
   rfl
@@ -1317,22 +1320,22 @@ theorem decrementCall_lowering {header : Program.HeaderBoundary}
           ({ setup := [],
              value :=
               .variable (decrementIdentifier ids check)
-                (CtorReleaseHeaderClight.unaryFunctionType ids .void) },
+                (ids.projection.unaryFunctionType .void) },
             loweringState) := by
   simp only [Direct.emitDecrement, localEmission, bne_self_eq_false, Bool.false_eq_true,
     ↓reduceIte, Bind.bind, Except.bind, Pure.pure, Except.pure] at emission
   cases emission
   refine ⟨by cases check <;> rfl, ?_⟩
   have functionType :
-      CtorReleaseHeaderClight.unaryFunctionType ids .void =
+      ids.projection.unaryFunctionType .void =
         .function (Delete.clightParameters LP64ClightContext.context)
           .void Clight.defaultCallingConvention := by
-    simp only [CtorReleaseHeaderClight.unaryFunctionType,
+    simp only [ObjectHeaderIdentifiers.unaryFunctionType,
       Delete.clightParameters, objectPointerType_eq release]
   have typeLowering :
       ToClight.ofType LP64ClightContext.context
           (.function .void Direct.objectParameterTypes) =
-        .ok (CtorReleaseHeaderClight.unaryFunctionType ids .void) := by
+        .ok (ids.projection.unaryFunctionType .void) := by
     rw [functionType]
     simp [Direct.objectParameterTypes, Delete.clightParameters,
       ToClight.ofType, ToClight.ofTypes,
@@ -1350,7 +1353,7 @@ theorem decrementCall_lowering {header : Program.HeaderBoundary}
       (OwnershipDecrement.singleOperation check)
       (.function .void Direct.objectParameterTypes)
       (decrementIdentifier ids check)
-      (CtorReleaseHeaderClight.unaryFunctionType ids .void) identifierResolved
+      (ids.projection.unaryFunctionType .void) identifierResolved
       typeLowering
 
 end DecRef
@@ -1435,7 +1438,7 @@ theorem exists_nonfinalDecRefStep
         LP64ClightContext.context runtimeHeader ids)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -1585,6 +1588,7 @@ theorem exists_nonfinalDecRefStep
       ⟨finalMemory, laterAllocation, ⟨⟨entryMemory, countMemory, decrementedMemory, execution⟩⟩,
         extension, childLocated, laterCounts, frame, keeps⟩ :=
     exists_nonfinalDecrementStep located counts step reads countAt
+      (by rintro rfl; exact absurd rcAbove (by decide))
       (CertiLean.Runtime.RcModel.decRef_of_one_lt rcAbove)
       (fun valid stored storedEquation =>
         DecRef.exists_decRefDecrementExecution program runtime objectLayout namesNodup
@@ -1603,12 +1607,12 @@ theorem exists_nonfinalDecRefStep
   have arguments :
       ClightSemantics.EvalExprList (clightModel program runtime) targetLocals targetTemps
         targetMemory [ToClight.decayArray (ToClight.localExpr read.sourceBinding)]
-        [CtorReleaseHeaderClight.objectPointerType ids]
+        [ids.projection.objectPointerType]
         [.pointer (allocation.embedding address) Offset.zero] := by
     rw [← DecRef.objectPointerType_eq release, ← pointer]
     exact
       ClightSemantics.EvalExprList.cons read.evaluation
-        ((read.toCapturedLocalRead (primitives := primitives)).objectPointerCast
+        (read.toTargetRead.objectPointerCast
           objectType)
         (ClightSemantics.EvalExprList.nil
           (model := clightModel program runtime) (locals := targetLocals)
@@ -1630,21 +1634,12 @@ theorem exists_nonfinalDecRefStep
   have statementSteps :=
     ClightSemantics.Steps.cons ClightSemantics.Step.sequence
       (ClightSemantics.Steps.cons ClightSemantics.Step.skipSequence callSteps)
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
-      (.decrement valueRead decrementStep child.simulation.sourceExecution)
-      parentEmission
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
+      (.decrement valueRead decrementStep child.simulation.sourceExecution) parentEmission
       (SemanticBridge.lower_void_call LP64ClightContext.context loweringState
         loweringState loweringState _ _ _ _ functionLowering argumentsLowering)
-      statementSteps
-      (by intro equality; cases equality)
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation := .successor child.derivation .decrement resources
-    }⟩
+      statementSteps (by intro equality; cases equality)⟩
 
 
 /--
@@ -1693,7 +1688,7 @@ theorem exists_nonfinalDecStep
         LP64ClightContext.context runtimeHeader ids)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -1913,6 +1908,7 @@ theorem exists_nonfinalDecStep
           ⟨finalMemory, laterAllocation, ⟨⟨_, _, execution⟩⟩, extension, childLocated,
             laterCounts, frame, keeps⟩ :=
         exists_nonfinalDecrementStep located counts step reads countAt
+          (by rintro rfl; exact absurd rcAbove (by decide))
           (CertiLean.Runtime.RcModel.decRef_of_one_lt rcAbove)
           (fun valid stored storedEquation =>
             DecRef.exists_decHeapExecution program _ objectLayout namesNodup getRcMember
@@ -1936,11 +1932,11 @@ theorem exists_nonfinalDecStep
       ClightSemantics.EvalExprList (clightModel program (IsScalarRuntimeLayer.extend base))
         targetLocals targetTemps targetMemory
         [ToClight.decayArray (ToClight.localExpr read.sourceBinding)]
-        [CtorReleaseHeaderClight.objectPointerType ids] [read.targetValue] := by
+        [ids.projection.objectPointerType] [read.targetValue] := by
     rw [← DecRef.objectPointerType_eq release]
     exact
       ClightSemantics.EvalExprList.cons read.evaluation
-        ((read.toCapturedLocalRead (primitives := primitives)).objectPointerCast
+        (read.toTargetRead.objectPointerCast
           objectType)
         (ClightSemantics.EvalExprList.nil
           (model := clightModel program (IsScalarRuntimeLayer.extend base)) (locals := targetLocals)
@@ -1963,21 +1959,12 @@ theorem exists_nonfinalDecStep
   have statementSteps :=
     ClightSemantics.Steps.cons ClightSemantics.Step.sequence
       (ClightSemantics.Steps.cons ClightSemantics.Step.skipSequence callSteps)
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
-      (.decrement valueRead decrementStep child.simulation.sourceExecution)
-      parentEmission
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
+      (.decrement valueRead decrementStep child.simulation.sourceExecution) parentEmission
       (SemanticBridge.lower_void_call LP64ClightContext.context loweringState
         loweringState loweringState _ _ _ _ functionLowering argumentsLowering)
-      statementSteps
-      (by intro equality; cases equality)
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation := .successor child.derivation .decrement resources
-    }⟩
+      statementSteps (by intro equality; cases equality)⟩
 
 end LocatedEntryRelation
 

@@ -9,6 +9,7 @@ import CertiLean.Runtime.Contract.StringGet
 import CertiLean.Runtime.Contract.NatArith
 import CertiLean.Runtime.Contract.IntArith
 import CertiLean.Runtime.Contract.NatCall
+import CertiLean.Runtime.Contract.ByteArrayPush
 
 /-!
 # Contract rows
@@ -26,7 +27,9 @@ import CertiLean.Runtime.Contract.NatCall
   give its entry alone; with the rows of
   `lean_array_fget` and `lean_array_uget` (the owned reads, which `arrayEntries` does not read),
   the row of `lean_string_eq_cold` (a row
-  of no Lean function), and those of
+  of no Lean function), the rows of `lean_byte_array_size`, `lean_byte_array_fget` and
+  `lean_byte_array_push` (those of `ByteArray.size`, `ByteArray.get` and `ByteArray.push`, which
+  no call step reads), and those of
   Runtime/Contract.lean (the comparison family, `lean_unbox` and `lean_big_size_t_to_int`) and
   of the three `Contract.Family` constants of the arithmetic (`IntArith.family`, `NatArith.family`,
   `NatCall.family`), `contract_rows%` lists the entries in the order of their names, the comparison family as
@@ -122,6 +125,12 @@ example : contract_rows% [Array.pop] = [Contract.arrayPopEntry] := rfl
 
 example : contract_rows% [Array.swap] = [Contract.arraySwapEntry] := rfl
 
+example : contract_rows% [ByteArray.size] = [Contract.byteArraySizeEntry] := rfl
+
+example : contract_rows% [ByteArray.get] = [Contract.byteArrayFgetEntry] := rfl
+
+example : contract_rows% [ByteArray.push] = [Contract.byteArrayPushEntry] := rfl
+
 example : contract_rows% = Contract.IntArith.family.entries ++
     (Contract.NatArith.family.entries ++ (Contract.NatCall.family.entries ++
       (Contract.NatComparison.all.map Contract.NatComparison.entry ++
@@ -130,7 +139,8 @@ example : contract_rows% = Contract.IntArith.family.entries ++
           Contract.arrayReplicateEntry, Contract.arraySetEntry, Contract.arraySizeEntry,
           Contract.arraySwapEntry, Contract.arraySwapIfInBoundsEntry,
           Contract.arrayUgetBorrowedEntry, Contract.arrayUgetEntry, Contract.arrayUsetEntry,
-          Contract.arrayUsizeEntry, Contract.bigSizeToIntEntry, Contract.stringAtEndEntry,
+          Contract.arrayUsizeEntry, Contract.bigSizeToIntEntry, Contract.byteArrayFgetEntry,
+          Contract.byteArrayPushEntry, Contract.byteArraySizeEntry, Contract.stringAtEndEntry,
           Contract.stringDecEqEntry, Contract.stringDecodeCharEntry, Contract.stringEqColdEntry,
           Contract.stringExtractFastEntry,
           Contract.stringExtractRawEntry, Contract.stringGetByteEntry, Contract.stringLengthEntry,
@@ -291,6 +301,15 @@ lean_nat_gcd
 lean_nat_log2
 lean_nat_powmod
 domain_exists [Nat.shiftLeft, Nat.pow, Nat.gcd, Nat.log2, Nat.powMod] []
+---
+info: lean_byte_array_size
+byteArrayRead_model [ByteArray.size] []
+---
+info: lean_byte_array_fget
+byteArrayRead_model [ByteArray.get] []
+---
+info: lean_byte_array_push
+byteArrayPush_model [ByteArray.push] []
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do

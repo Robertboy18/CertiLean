@@ -16,8 +16,12 @@ two reset blocks, one inside the other. The outer one resets `o`. Its body proje
 `Inner` and holds the reuse switch of the outer block, which builds the new `Outer` from it. The
 `Std.Time.PlainDateTime.with*` functions have the same shape.
 
-The steps that the covered joins route takes before a reuse join point are lets, calls, releases and
-increments. They do not include a second reset block, so `setA` is pinned here as a rejection.
+The covered joins route takes this body. The body of the outer reset block reads the field `b` of
+`i` and is then the reset block of `i`, one of its masked locals (`resetReuseNestedHeld` of
+`CoveredJoinsReadyWith`, with no held step). The field claim on `i` gives the layout of `Inner`.
+`setA` is pinned here as certified, by the claim `CoveredJoinsEntryRefines` at its field layouts.
+The verdict is an example; the soundness theorem of the covered joins route holds for every
+program.
 -/
 
 open Lean Lean.Compiler.LCNF
@@ -39,11 +43,16 @@ structure Outer where
 /-- `o` with the field `a` of its field `i` set to `x`. -/
 def setA (o : Outer) (x : List Nat) : Outer := { o with i := { o.i with a := x } }
 
-/--
-error: certilean: S (selection): callee: the validator route takes the bodies of the fragment casesLine after increments, field projections, UInt32 unboxes, partial applications and constructors: join point resetjp.5 is not a let, a cases block on a byte or a return
-  line: join point resetjp.5 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean setA
+
+run_meta do
+  let states (claim : Lean.Name) : Lean.MetaM Bool := do
+    return ((← Lean.getConstInfo ``setA.certified.refines).type.find? (·.isConstOf claim)).isSome
+  unless ← states ``CertiLean.CompCert.V318.Concrete.Runtime.CoveredJoinsEntryRefines do
+    throwError "setA.certified.refines is not stated in CoveredJoinsEntryRefines"
+  unless ← states ``setA.certified.fieldLayouts do
+    throwError "setA.certified.refines is not stated at setA.certified.fieldLayouts"
 
 end CertiLeanTest.Heap.ResetNested

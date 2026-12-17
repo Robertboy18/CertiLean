@@ -65,10 +65,10 @@ type of the generated-main projection identifiers.
 theorem ofType_objectPointer_generatedMain :
     ToClight.ofType LP64ClightContext.context .leanObjectPointer =
       .ok
-        (ProjectionHeaderClight.objectPointerType
-          Program.GeneratedMainInlineHeader.identifiers.projection) := by
+        Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType
+          := by
   simp [Surface.CType.leanObjectPointer, ToClight.ofType,
-    ToClight.pointerType, ProjectionHeaderClight.objectPointerType,
+    ToClight.pointerType, ObjectHeaderIdentifiers.objectPointerType,
     Bind.bind, Pure.pure, Except.bind, Except.pure]
   rfl
 
@@ -94,8 +94,8 @@ theorem lowerObjectFunction_generatedMain
         .ok
           (Projection.functionType
             Program.GeneratedMainInlineHeader.identifiers.projection
-            (ProjectionHeaderClight.objectPointerType
-              Program.GeneratedMainInlineHeader.identifiers.projection)) := by
+            Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType)
+              := by
     simp [Projection.functionType, ProjectionHeaderClight.getterFunctionType,
       ToClight.ofType,
       Direct.objectIndexParameterTypes, ToClight.ofTypes,
@@ -112,8 +112,7 @@ theorem lowerObjectFunction_generatedMain
       Program.GeneratedMainInlineHeader.identifiers.projection.objectGet
       (Projection.functionType
         Program.GeneratedMainInlineHeader.identifiers.projection
-        (ProjectionHeaderClight.objectPointerType
-          Program.GeneratedMainInlineHeader.identifiers.projection))
+        Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType)
       rfl typeLowering)
 
 /--
@@ -152,8 +151,8 @@ theorem objectProjectionLowering
     (fresh :
       ToClight.FreshTemporaryCertificate LP64ClightContext.context
         loweringState
-        (ProjectionHeaderClight.objectPointerType
-          Program.GeneratedMainInlineHeader.identifiers.projection)) :
+        Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType)
+          :
     ∃ indexExpression,
       Nonempty
         (ProjectionLetLowering destination
@@ -168,8 +167,7 @@ theorem objectProjectionLowering
           [ToClight.decayArray
               (ToClight.localExpr objectRead.sourceBinding),
             emittedNatLiteralClightExpr LP64ClightContext.context index]
-          (ProjectionHeaderClight.objectPointerType
-            Program.GeneratedMainInlineHeader.identifiers.projection)
+          Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType
           fresh) := by
   cases indexEmission :
       Direct.natLiteral directContext index with
@@ -208,7 +206,7 @@ theorem objectProjectionLowering
           (ToClight.decayArray
             (ToClight.localExpr objectRead.sourceBinding))
           (emittedNatLiteralClightExpr LP64ClightContext.context index)
-          objectRead.lowerExpression
+          objectRead.toTargetRead.lowerExpression
           (lowerEmittedNatLiteral directContext LP64ClightContext.context
             compatibility index indexExpression loweringState indexEmission)
       have assignmentLowering :=
@@ -229,8 +227,7 @@ theorem objectProjectionLowering
           [ToClight.decayArray
               (ToClight.localExpr objectRead.sourceBinding),
             emittedNatLiteralClightExpr LP64ClightContext.context index]
-          (ProjectionHeaderClight.objectPointerType
-            Program.GeneratedMainInlineHeader.identifiers.projection)
+          Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType
           fresh.identifier
           (by intro equality; cases equality)
           leftLowering (lowerObjectFunction_generatedMain loweringState)
@@ -279,8 +276,7 @@ theorem objectProjectionArguments
       (clightModel program runtime).cast objectRead.targetValue
           (ToClight.decayArray
             (ToClight.localExpr objectRead.sourceBinding)).typeOf
-          (ProjectionHeaderClight.objectPointerType
-            Program.GeneratedMainInlineHeader.identifiers.projection)
+          Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType
           memory =
         some objectRead.targetValue :=
     objectRead.toTargetRead.objectPointerCast sourceType
@@ -455,8 +451,7 @@ theorem projectionLetSimulation
     located.letTargetLookup destination
   let fresh :=
     LP64ClightContext.freshIdentifierSupply.certificate loweringState
-      (ProjectionHeaderClight.objectPointerType
-        Program.GeneratedMainInlineHeader.identifiers.projection)
+      Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType
   obtain ⟨surfacePrefix, _, prefixEmission, _, _⟩ :=
     located.entry.emissionReady.ordinaryLet notTail
   obtain ⟨indexExpression, ⟨lowering⟩⟩ :=
@@ -475,8 +470,8 @@ theorem projectionLetSimulation
         rfl))
   have destinationType :
       destination.generatedLocal.binding.type =
-        ProjectionHeaderClight.objectPointerType
-          Program.GeneratedMainInlineHeader.identifiers.projection :=
+        Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType
+          :=
     letObjectDestinationType destination objectType
   obtain ⟨evaluated_eq, outcome, preservation, outcomeSteps⟩ :=
     GeneratedFunctionStateRelation.objectProjectionAssignment program
@@ -512,21 +507,12 @@ theorem projectionLetSimulation
         (Clight.Statement.sourceSeq
           (child.simulation.clightStatements ++ clightTail))
         executionContinuation)
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail lowering.prefixEmission
         child.simulation.emission)
-      lowering.statementLowering steps
-      (by simp [projectionClightStatement])
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation :=
-        .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+      lowering.statementLowering steps (by simp [projectionClightStatement])⟩
 
 end LocatedEntryRelation
 

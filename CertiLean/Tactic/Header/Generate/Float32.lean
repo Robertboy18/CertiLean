@@ -17,8 +17,8 @@ functions, in the order of `widths` and `Signed.all`:
 
 * the `Binary32` lemma `CompCert.V318.Concrete.Binary32.ofWord32_unsigned_uint8` (…), with the
   name of the `Binary64` lemma of the width (`Word.toFloatLemma`, `Signed.toFloatLemma`):
-  `Binary32.ofWord32 .unsigned` (or `ofWord64`) of the word of `a`, or `Binary32.ofWord32 .signed`
-  (`ofWord64`) of the sign extension of the bits of `a`, is `Float32.toBits (UInt8.toFloat32 a)`
+  `FloatFormat.ofWord .unsigned` of the 32- or 64-bit word of `a`, or `FloatFormat.ofWord .signed`
+  of the sign extension of the bits of `a`, is `Float32.toBits (UInt8.toFloat32 a)`
   (…), for every `a`;
 * the header row `Tactic.Header.UInt8.computes_toFloat32` … `Tactic.Header.Int64.computes_toFloat32`
   with its attribute `@[header_row UInt8.toFloat32 "lean_uint8_to_float32"]` (…): the Clight body
@@ -54,12 +54,11 @@ def Word.word (w : Word) (x : Term) : MacroM Term :=
   | _ => `($(w.const "toUInt32") $x)
 
 /-- The statement of the `Binary32` lemma of the conversion of `x` of type `type` to `float`:
-`Binary32.ofWord32 signedness` (or `ofWord64` at 64 bits) of `word` is the bits of
+`FloatFormat.ofWord signedness` of `word` (a `UInt32`, or a `UInt64` at 64 bits) is the bits of
 `T.toFloat32 x`. -/
-def float32LinkStatement (type : String) (bits : Nat) (signedness : String) (word x : Term) :
+def float32LinkStatement (type : String) (signedness : String) (word x : Term) :
     MacroM Term := do
-  let convert := mkCIdent (.str `CertiLean.CompCert.V318.Concrete.Binary32
-    (if bits == 64 then "ofWord64" else "ofWord32"))
+  let convert := mkCIdent `CertiLean.CompCert.V318.Concrete.FloatFormat.ofWord
   let sign := mkCIdent (.str `CertiLean.CompCert.V318.Clight.Signedness signedness)
   `($convert $sign $word = $(mkCIdent `Float32.toBits) ($(mkCIdent (.str (.mkSimple type)
     "toFloat32")) $x))
@@ -88,15 +87,15 @@ def Word.float32Link (w : Word) : MacroM Command := do
           ($ofNat ($(w.const "toNat") $a)).toBits
         rw [$lemma:ident])
   let text := if w == .usize then
-      "`Binary32.ofWord64 .unsigned` of the LP64 `size_t` of `a` is the bits of \
+      "`FloatFormat.ofWord .unsigned` of the LP64 `size_t` of `a` is the bits of \
         `USize.toFloat32 a`."
     else if w.bits < 32 then
-      s!"`Binary32.ofWord32 .unsigned` of the zero extension of `a` is the bits of \
+      s!"`FloatFormat.ofWord .unsigned` of the zero extension of `a` is the bits of \
         `{w.type}.toFloat32 a`."
     else
-      s!"`Binary32.ofWord{w.bits} .unsigned a` is the bits of `{w.type}.toFloat32 a`."
+      s!"`FloatFormat.ofWord .unsigned a` is the bits of `{w.type}.toFloat32 a`."
   float32LinkCommand (binary32Lemma w.toFloatLemma) w.type text
-    (← float32LinkStatement w.type w.bits "unsigned" (← w.word a) a) proof
+    (← float32LinkStatement w.type "unsigned" (← w.word a) a) proof
 
 /-- The `Binary32` lemma of the signed type `s`: `rfl` at `Int32` and `Int64`; at `Int8` and
 `Int16` the sign extension of the bits reads as `Int8.toInt a` (`Binary64.signed_cast_i8`,
@@ -117,13 +116,13 @@ def Signed.float32Link (s : Signed) : MacroM Command := do
           rw [$lemma:ident]))
     | _ => pure (bits, ← `(rfl))
   let text := if s.bits.bits < 32 then
-      s!"`Binary32.ofWord32 .signed` of the sign extension of the bits of `a` is the bits of \
+      s!"`FloatFormat.ofWord .signed` of the sign extension of the bits of `a` is the bits of \
         `{s.type}.toFloat32 a`."
     else
-      s!"`Binary32.ofWord{s.bits.bits} .signed` of the bits of `a` is the bits of \
+      s!"`FloatFormat.ofWord .signed` of the bits of `a` is the bits of \
         `{s.type}.toFloat32 a`."
   float32LinkCommand (binary32Lemma s.toFloatLemma) s.type text
-    (← float32LinkStatement s.type s.bits.bits "signed" word a) proof
+    (← float32LinkStatement s.type "signed" word a) proof
 
 /-- The header row `T.computes_toFloat32` of the conversion of the Lean type `type` (`UInt8` or
 `Int8`, …) to `float`: the Clight body `Float32HeaderClight.ofUInt8` (…, the body of the type

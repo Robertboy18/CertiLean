@@ -113,13 +113,11 @@ theorem sourceFrom_heap_below (state : CertiLean.Runtime.State) (image : HeapIma
     exact CertiLean.Runtime.State.allocate_preserves_lookup _ _ _ (Nat.ne_of_lt below)
 
 /-- Allocating a heap image from `state` puts its object `j` at the address `state.next + j`, as
-the initial constructor object of its constructor information and the source values of its
-fields. -/
+its source object (`ConstructorImage.sourceObject`) with the source values of its object fields. -/
 theorem sourceFrom_heap_add (state : CertiLean.Runtime.State) (image : HeapImage) (j : Nat)
     (lt : j < image.length) :
     (sourceFrom state image).heap (state.next + j) =
-      some (CertiLean.Runtime.HeapObject.initialConstructor image[j].info
-        (image[j].objectFields.map ImageValue.source)) := by
+      some (image[j].sourceObject (image[j].objectFields.map ImageValue.source)) := by
   induction image generalizing state j with
   | nil => cases lt
   | cons object rest ih =>
@@ -127,13 +125,13 @@ theorem sourceFrom_heap_add (state : CertiLean.Runtime.State) (image : HeapImage
     cases j with
     | zero =>
       rw [Nat.add_zero, sourceFrom_heap_below _ _ _ (Nat.lt_succ_self state.next)]
-      exact CertiLean.Runtime.State.allocateConstructor_lookup state object.info
-        (object.objectFields.map ImageValue.source)
+      exact CertiLean.Runtime.State.allocate_lookup state
+        (object.sourceObject (object.objectFields.map ImageValue.source))
     | succ j =>
-      have next : (state.allocateConstructor object.info
-          (object.objectFields.map ImageValue.source)).1.next = state.next + 1 := rfl
-      have := ih (state.allocateConstructor object.info
-        (object.objectFields.map ImageValue.source)).1 j
+      have next : (state.allocate (object.sourceObject
+          (object.objectFields.map ImageValue.source))).1.next = state.next + 1 := rfl
+      have := ih (state.allocate (object.sourceObject
+        (object.objectFields.map ImageValue.source))).1 j
         (by simpa only [List.length_cons, Nat.add_lt_add_iff_right] using lt)
       rw [next, Nat.add_assoc, Nat.add_comm 1 j] at this
       exact this
@@ -149,7 +147,7 @@ def listTail : Nat → ImageValue
 the image indices from `i` on, the tail of each cell being `listTail` of its index. -/
 def listCells {B : Type} (index : B → Nat) : Nat → List B → HeapImage
   | _, [] => []
-  | i, a :: r => ⟨1, [.tagged (index a), listTail i]⟩ :: listCells index (i + 1) r
+  | i, a :: r => ⟨1, [.tagged (index a), listTail i], [], []⟩ :: listCells index (i + 1) r
 
 /-- The heap image of the list `l` with the boxed elements `lean_box (index a)`: its cons cells
 from the last element to the first (`listCells index 0 l.reverse`), so the tail of each cell is
@@ -169,7 +167,8 @@ theorem length_listCells {B : Type} (index : B → Nat) (i : Nat) (r : List B) :
 theorem getElem_listCells {B : Type} (index : B → Nat) (i : Nat) (r : List B) (j : Nat)
     (lt : j < (listCells index i r).length) :
     (listCells index i r)[j] =
-      ⟨1, [.tagged (index (r[j]'(by rwa [length_listCells] at lt))), listTail (i + j)]⟩ := by
+      ⟨1, [.tagged (index (r[j]'(by rwa [length_listCells] at lt))), listTail (i + j)], [],
+        []⟩ := by
   induction r generalizing i j with
   | nil => cases lt
   | cons a r ih =>
@@ -191,7 +190,8 @@ theorem wellFormedFrom_listCells {B : Type} (index : B → Nat) (r : List B)
   | nil => trivial
   | cons a r ih =>
     refine ⟨⟨(by decide : 1 ≤ CertiLean.RuntimeLimits.lean64.maxCtorTag),
-      (by decide : 2 < CertiLean.RuntimeLimits.lean64.maxCtorFields), ?_⟩,
+      (by decide : 2 < CertiLean.RuntimeLimits.lean64.maxCtorFields), ?_,
+      (by decide : 0 < CertiLean.RuntimeLimits.lean64.maxCtorScalarBytes)⟩,
       ih (fun a member => bound a (.tail _ member)) (i + 1)⟩
     intro value member
     simp only [List.mem_cons, List.not_mem_nil, or_false] at member
@@ -232,17 +232,25 @@ theorem load_count_storeObjectFields {block : Block} :
           exact Memory.State.load_store_other_same_block stored
             (by right; simp [Memory.chunkSize]; omega)
 
+/-- The stores of `place` (at offsets from 8 on) keep the 32-bit reference count at offset 0 of
+the block of the object that `allocate` writes. -/
+theorem load_count_place (object : ConstructorImage) (objects : List Value)
+    (memory : Memory.State) :
+    (object.place objects memory).load .int32 memory.nextBlock 0 =
+      (object.allocate memory).load .int32 memory.nextBlock 0 := by
+  show (object.place objects memory).load .int32 memory.nextBlock (Int.ofNat 0) = _
+  rw [ConstructorImage.place,
+    load_storeSlots_below _ _ _ (fun index inside => by simp [Memory.chunkSize]; omega)]
+  show (storeObjectFields _ _ _ _).load .int32 memory.nextBlock 0 = _
+  rw [load_count_storeObjectFields, load_count_storeObjectFields]
+
 /-- Building `image` from `memory` preserves every block of `memory`. -/
 theorem preservesExistingBlocks_targetFrom :
     ∀ (image : HeapImage) (memory : Memory.State) (objects : List Value),
       memory.PreservesExistingBlocks (targetFrom memory objects image).1
   | [], memory, _ => Memory.State.PreservesExistingBlocks.refl memory
-  | object :: rest, memory, objects => by
-      have fresh : ¬ memory.validBlock memory.nextBlock := by
-        simp [Memory.State.validBlock]
-      exact (preservesExistingBlocks_storeObjectFields fresh 0
-        (object.objectFields.map (ImageValue.target objects)) _
-        (ConstructorImage.allocate_transition object memory).preservesExistingBlocks).trans
+  | object :: rest, memory, objects =>
+      (object.preservesExistingBlocks_place objects memory).trans
         (preservesExistingBlocks_targetFrom rest _ _)
 
 /-- **The memory of every heap image preserves every block of the initial memory.** -/
@@ -267,12 +275,7 @@ theorem fresh_targetFrom (earlier : Memory.State) :
   | [], _, _, _, objectsFresh => objectsFresh
   | object :: rest, memory, objects, frontier, objectsFresh => by
       have transition := ConstructorImage.allocate_transition object memory
-      have fresh : ¬ memory.validBlock memory.nextBlock := by
-        simp [Memory.State.validBlock]
-      have preservation :=
-        preservesExistingBlocks_storeObjectFields fresh 0
-          (object.objectFields.map (ImageValue.target objects)) _
-          transition.preservesExistingBlocks
+      have preservation := object.preservesExistingBlocks_place objects memory
       refine fresh_targetFrom earlier rest _ _
         (Nat.le_trans frontier preservation.frontierMonotone) ?_
       intro value member
@@ -285,9 +288,9 @@ theorem fresh_targetFrom (earlier : Memory.State) :
         · unfold Memory.State.validBlock
           exact Nat.not_lt.mpr frontier
         · unfold Memory.State.validBlock
-          rw [nextBlock_storeObjectFields]
+          rw [ConstructorImage.nextBlock_place]
           exact transition.validBlock
-        · rw [load_count_storeObjectFields]
+        · rw [load_count_place]
           exact transition.referenceCountRead
 
 /-- **Every object of a heap image is fresh**: every pointer of the image target names a block
@@ -347,8 +350,8 @@ theorem Image.read_ofList {B : Type} (index : B → Nat) (l : List B) :
     have lt : j < (HeapImage.listCells index 0 l.reverse).length := by
       rw [HeapImage.length_listCells]; omega
     have heap : (HeapImage.ofList index l).source.heap j =
-        some (CertiLean.Runtime.HeapObject.initialConstructor
-          (ConstructorImage.info ⟨1, [.tagged (index l.reverse[j]), HeapImage.listTail j]⟩)
+        some (ConstructorImage.sourceObject
+          ⟨1, [.tagged (index l.reverse[j]), HeapImage.listTail j], [], []⟩
           [.tagged (index l.reverse[j]), (HeapImage.listTail j).source]) := by
       have := HeapImage.sourceFrom_heap_add CertiLean.Runtime.State.empty
         (HeapImage.listCells index 0 l.reverse) j lt

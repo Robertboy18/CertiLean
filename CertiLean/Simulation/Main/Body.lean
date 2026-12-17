@@ -168,8 +168,9 @@ def RunAfterInitializationPathResources.traces
         continuation locals initialTemps initialMemory) :
     List model.Trace :=
   match resources with
-  | .success resources => resources.traces
-  | .skipped resources => resources.traces
+  | .success resources =>
+    callBranchTraces model resources.condition.calleeTraces resources.branchTraces
+  | .skipped resources => callBranchTraces model resources.condition.calleeTraces []
 
 /-- `data.runAfterInitializationStatement` steps through `resources.traces` to `skip` with `resources.finalTemps` and
 `resources.finalMemory`, on either path. -/
@@ -351,9 +352,12 @@ def ReturnResultPathResources.traces
         continuation locals initialTemps initialMemory) :
     List model.Trace :=
   match resources with
-  | .exitCode resources => resources.traces
-  | .noExit resources => resources.traces
-  | .error resources => resources.traces
+  | .exitCode resources =>
+    callBranchTraces model resources.condition.calleeTraces resources.branchTraces
+  | .noExit resources =>
+    callBranchTraces model resources.condition.calleeTraces resources.branchTraces
+  | .error resources =>
+    callBranchTraces model resources.condition.calleeTraces resources.branchTraces
 
 /-- `data.returnResultStatement` steps through `resources.traces` to the state returning `resources.returnedValue` to
 the caller continuation with `resources.finalMemory`, on each of the three paths. -/

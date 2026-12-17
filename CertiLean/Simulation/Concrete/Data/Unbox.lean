@@ -781,7 +781,7 @@ theorem unboxUInt32Lowering
         (.local argumentRead.sourceName argumentRead.sourceSurfaceType)
         (ToClight.decayArray
           (ToClight.localExpr argumentRead.sourceBinding))
-        argumentRead.lowerExpression
+        argumentRead.toTargetRead.lowerExpression
     have assignmentLowering :=
       ToClight.lower_assignment_call_no_setup
         LP64ClightContext.context loweringState loweringState loweringState
@@ -1020,8 +1020,7 @@ theorem unboxNarrowAssignment
                 destination
                 (.variable
                   Program.GeneratedMainInlineHeader.identifiers.unbox
-                  (InlineHeaderClight.unaryFunctionType
-                    Program.GeneratedMainInlineHeader.identifiers
+                  (Program.GeneratedMainInlineHeader.identifiers.projection.unaryFunctionType
                     LeanObjectTagClight.uint64Type))
                 argument LeanObjectTagClight.uint64Type fresh)
               continuation locals temps memory)
@@ -1043,8 +1042,8 @@ theorem unboxNarrowAssignment
       CertiLean.EmitC.InternalFunctionExecution.Resolution
         (clightModel program runtime) locals memory
         Program.GeneratedMainInlineHeader.identifiers.unbox
-        (InlineHeaderClight.unaryFunctionType
-          Program.GeneratedMainInlineHeader.identifiers LeanObjectTagClight.uint64Type)
+        (Program.GeneratedMainInlineHeader.identifiers.projection.unaryFunctionType
+          LeanObjectTagClight.uint64Type)
         (Clight1Header.unboxFunction Program.GeneratedMainInlineHeader.identifiers) :=
     certificate.resolveInternal runtime rfl certificate.unboxMember unboxAbsent
   have destinationByValue :
@@ -1085,8 +1084,8 @@ theorem unboxNarrowAssignment
       (functionExpression :=
         .variable
           Program.GeneratedMainInlineHeader.identifiers.unbox
-          (InlineHeaderClight.unaryFunctionType
-            Program.GeneratedMainInlineHeader.identifiers LeanObjectTagClight.uint64Type))
+          (Program.GeneratedMainInlineHeader.identifiers.projection.unaryFunctionType
+            LeanObjectTagClight.uint64Type))
       (arguments := [argument])
       (argumentTypes :=
         [InlineHeaderClight.objectPointerType
@@ -1204,8 +1203,7 @@ theorem unboxNarrowLowering
           (scalarBoxingClightStatement destination
             (.variable
               Program.GeneratedMainInlineHeader.identifiers.unbox
-              (InlineHeaderClight.unaryFunctionType
-                Program.GeneratedMainInlineHeader.identifiers
+              (Program.GeneratedMainInlineHeader.identifiers.projection.unaryFunctionType
                 LeanObjectTagClight.uint64Type))
             (ToClight.decayArray
               (ToClight.localExpr argumentRead.sourceBinding))
@@ -1227,10 +1225,9 @@ theorem unboxNarrowLowering
         ToClight.ofType LP64ClightContext.context
             (.function .size [.leanObjectPointer]) =
           .ok
-            (InlineHeaderClight.unaryFunctionType
-              Program.GeneratedMainInlineHeader.identifiers
+            (Program.GeneratedMainInlineHeader.identifiers.projection.unaryFunctionType
               LeanObjectTagClight.uint64Type) := by
-      simp [InlineHeaderClight.unaryFunctionType, ToClight.ofType, ToClight.ofTypes,
+      simp [ToClight.ofType, ToClight.ofTypes,
         ofType_objectPointer_generatedMain, sizeLowering,
         Bind.bind, Pure.pure, Except.bind, Except.pure]
       rfl
@@ -1243,18 +1240,16 @@ theorem unboxNarrowLowering
                value :=
                  .variable
                    Program.GeneratedMainInlineHeader.identifiers.unbox
-                   (InlineHeaderClight.unaryFunctionType
-                     Program.GeneratedMainInlineHeader.identifiers
+                   (Program.GeneratedMainInlineHeader.identifiers.projection.unaryFunctionType
                      LeanObjectTagClight.uint64Type) },
               loweringState) := by
-      simpa [Direct.runtimeFunctionWithPrototype, InlineHeaderClight.unaryFunctionType,
+      simpa [Direct.runtimeFunctionWithPrototype, ObjectHeaderIdentifiers.unaryFunctionType,
         ProjectionHeaderClight.unaryFunctionType,
         ToClight.decayArray, Clight.Expr.typeOf] using
         (ToClight.lower_global_expression LP64ClightContext.context loweringState
           "lean_unbox" (.function .size [.leanObjectPointer])
           Program.GeneratedMainInlineHeader.identifiers.unbox
-          (InlineHeaderClight.unaryFunctionType
-            Program.GeneratedMainInlineHeader.identifiers
+          (Program.GeneratedMainInlineHeader.identifiers.projection.unaryFunctionType
             LeanObjectTagClight.uint64Type)
           rfl typeLowering)
     have leftLowering :=
@@ -1269,7 +1264,7 @@ theorem unboxNarrowLowering
         (.local argumentRead.sourceName argumentRead.sourceSurfaceType)
         (ToClight.decayArray
           (ToClight.localExpr argumentRead.sourceBinding))
-        argumentRead.lowerExpression
+        argumentRead.toTargetRead.lowerExpression
     have assignmentLowering :=
       ToClight.lower_assignment_call_no_setup
         LP64ClightContext.context loweringState loweringState loweringState
@@ -1284,8 +1279,7 @@ theorem unboxNarrowLowering
           (ToClight.localExpr destination.generatedLocal.binding))
         (.variable
           Program.GeneratedMainInlineHeader.identifiers.unbox
-          (InlineHeaderClight.unaryFunctionType
-            Program.GeneratedMainInlineHeader.identifiers
+          (Program.GeneratedMainInlineHeader.identifiers.projection.unaryFunctionType
             LeanObjectTagClight.uint64Type))
         [ToClight.decayArray
           (ToClight.localExpr argumentRead.sourceBinding)]
@@ -1464,8 +1458,7 @@ theorem scalarUnboxAssignment
                 destination
                 (.variable
                   scalar.identifier
-                  (InlineHeaderClight.unaryFunctionType
-                    Program.GeneratedMainInlineHeader.identifiers
+                  (Program.GeneratedMainInlineHeader.identifiers.projection.unaryFunctionType
                     scalar.temporaryType))
                 argument scalar.temporaryType fresh)
               continuation locals temps memory)
@@ -1534,8 +1527,7 @@ theorem scalarUnboxLowering
           (scalarBoxingClightStatement destination
             (.variable
               scalar.identifier
-              (InlineHeaderClight.unaryFunctionType
-                Program.GeneratedMainInlineHeader.identifiers
+              (Program.GeneratedMainInlineHeader.identifiers.projection.unaryFunctionType
                 scalar.temporaryType))
             (ToClight.decayArray
               (ToClight.localExpr argumentRead.sourceBinding))
@@ -1726,21 +1718,12 @@ theorem unboxLetSimulation
         (Clight.Statement.sourceSeq
           (child.simulation.clightStatements ++ clightTail))
         executionContinuation)
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail prefixEmission
         child.simulation.emission)
-      statementLowering steps
-      (by simp [scalarBoxingClightStatement])
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation :=
-        .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+      statementLowering steps (by simp [scalarBoxingClightStatement])⟩
 
 end LocatedEntryRelation
 

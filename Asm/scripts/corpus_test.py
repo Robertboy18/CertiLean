@@ -4,7 +4,7 @@ one version and confirmed or missing at the toolchain, or confirmed at one versi
 the toolchain, is refused; a witness that no corpus module kept at a version writes (of a row in none,
 or a second witness that its module leaves out) is not counted from its outcome there (it is
 `untested` there); a row declared rejected at a version (the column `rejected`) counts as `R` there, its
-module is left out there, and the list is refused when `certilean_imported` is not rejected there or a
+module is left out there, and the list is refused when `certilean` is not rejected there or a
 rejection there is not declared, in a module or not; the scratch modules (probe, theorems,
 deprecation) lie outside every lib glob of the package, so its build never builds them, and the
 script refuses to run while the scratch directory of its older versions exists; a guarded
@@ -130,7 +130,7 @@ class LaterVersion(unittest.TestCase):
 
     def certify_later(self, msg, rejected):
         """`phase` at the later version and `compare` of `f` declared rejected there (`rejected`),
-        whose `certilean_imported` there gives `msg`."""
+        whose `certilean` there gives `msg`."""
         r = dict(row(), rejected=rejected)
         out = outcomes('ok', None)
         out['f'][corpus.at('certify', LATER)] = msg
@@ -140,7 +140,7 @@ class LaterVersion(unittest.TestCase):
         return corpus.phase(r, out, set(), {}, LATER)[0], names, corpus.compare([r], out, set(), modules)
 
     def test_rejected_column(self):
-        no = 'error: certilean_imported: R (record): record_imported: f has no compiled code in M'
+        no = 'error: certilean: R (record): record_imported: f has no compiled code in M'
         # declared rejected: `R` there, its module left out there, the other outcomes not compared
         self.assertEqual(self.certify_later(no, (LATER,)), ('R', [], {}))
         # a rejection that the list does not declare is refused
@@ -462,9 +462,9 @@ class Heartbeats(unittest.TestCase):
     """The column `heartbeats`: the commands of a row that gives it run in a section that sets
     `maxHeartbeats`, and a value that is not a number is refused."""
     def test_scoped(self):
-        lines = ['certilean_imported f', '']
+        lines = ['certilean f', '']
         self.assertEqual(corpus.scoped(dict(row(), heartbeats='400000'), lines),
-                         ['section', 'set_option maxHeartbeats 400000', '', 'certilean_imported f', '', 'end', ''])
+                         ['section', 'set_option maxHeartbeats 400000', '', 'certilean f', '', 'end', ''])
         self.assertEqual(corpus.scoped(row(), lines), lines)
         self.assertEqual(corpus.scoped(dict(row(), heartbeats=''), lines), lines)
 

@@ -17,7 +17,7 @@ declaration of `someByte` (claim level 1, with the premise `ParametersShaped`
 at the entry). `boxIfNil` has a constructor alternative and a default alternative, for the other
 seven constructors of `Std.Format`. `firstIfEmpty` calls `firstByte`, whose body reads the boxed
 `UInt8` field of a pair and unboxes it: the shaped route takes that body as a member, the unbox by
-`ShapedBodyReady.unboxNarrow`, and certifies `firstIfEmpty` on the module route with the same
+`ShapedBodyReadyWith.unboxNarrow`, and certifies `firstIfEmpty` on the module route with the same
 premises. `firstByte` itself stays not certified: the callee route, which takes a body alone,
 leaves the projection as a hole.
 -/

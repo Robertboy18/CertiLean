@@ -156,6 +156,14 @@ structure CountedReadModule
   /-- No declaration of `P` has the name of a read. -/
   undeclared :
     ∀ d ∈ P, (∀ entry ∈ pointers, entry.1 ≠ d.name) ∧ ∀ entry ∈ cells, entry.1 ≠ d.name
+  /-- At `counted = true` the primitive calls keep counted objects counted. -/
+  keeps : counted = true → primitives.KeepsCounted :=
+    by exact fun allowed => absurd allowed Bool.false_ne_true
+  /-- At `counted = true` every body of `P` passes the setter check. -/
+  guarded :
+    counted = true → ∀ d ∈ P, ∀ body, d.value = .code body →
+      Runtime.setsGuarded true [] [] body = true :=
+    by exact fun allowed => absurd allowed Bool.false_ne_true
 
 variable {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
@@ -206,6 +214,8 @@ theorem CalleeBodyReadyWith.countedClightCallReturnAbove
     (ready :
       CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
         counted pointers cells false false callee.code)
+    (keeps : counted = true → ({ primitives with call := R } : Runtime.Primitives).KeepsCounted)
+    (guarded : counted = true → Runtime.setsGuarded true [] [] callee.code = true)
     (tables :
       ∀ reserved allocation memory, above reserved allocation memory →
         (StaticValues.mk pointers value).PlacedAt callee.directContext program.input reserved
@@ -237,22 +247,23 @@ theorem CalleeBodyReadyWith.countedClightCallReturnAbove
       (GeneratedValueType · callee.declaration.type) headroom headroom
       (nonvoidEntries callee.declaration.params.toList arguments) state
       (Source.Model.leave state bodyState) result :=
-  CountedClightCallReturnAt.entries_of_countedReturnRecursive callee
+  CountedClightCallReturnAt.entries_of_countedReturnRecursive callee (extra := fun _ _ _ => True)
     (fun _ _ _ holds _ _ _ extension =>
       let moved :=
         transport _ _ _ _ _ holds.1 extension (Memory.State.PreservesReservedBlocks.refl _ _)
       let placed := tables _ _ _ moved
-      CalleeBodyReadyWith.countedReturnRecursiveAbove checkedProgramInput baseContext_eq closed
+      (CalleeBodyReadyWith.countedReturnRecursiveAbove checkedProgramInput baseContext_eq closed
         refined (fun _ _ => entries) room (Nat.le_refl _) atZero (statics := ⟨pointers, value⟩)
-        ready
+        ready (calls := true) keeps guarded
         callee.returnTypesReady valueTyped
         (fun member _ _ initSymbol =>
           RootFrame.OnceFilled.of_warm placed.2
             (List.mem_map_of_mem (f := fun entry => (entry.1, entry.2.2)) member) holds.2
             initSymbol)
         onceReads placed.1 reads
-        (fun extends_ preserves => WarmRoot.aboveAt ⟨transport, mono, moved⟩ extends_ preserves))
-    bound
+        (fun extends_ preserves => WarmRoot.aboveAt ⟨transport, mono, moved⟩ extends_
+          preserves)).append_entryPremises [fun _ _ _ => True])
+    (fun _ _ _ _ _ _ _ _ _ => trivial) bound
     (SourceStateTyped.of_bindParams callee.parameterTypes typed
       (SourceStateTyped.enter callee.directContext state) bound)
     trivial execution
@@ -482,8 +493,10 @@ theorem countedEntryCalls
             let ⟨keeps, returns⟩ := (inner _ _ _ _ _ call).1 _ signature_eq typed
             ⟨keeps, returns headroom fits atZero⟩)
           fits)
-        fits atZero (module.ready signature_eq) (module.tables _ signature signature_eq)
-        module.valueTyped
+        fits atZero (module.ready signature_eq)
+        (fun allowed => (module.keeps allowed).closedCall closed)
+        (fun allowed => module.guarded allowed _ member _ valueEq)
+        (module.tables _ signature signature_eq) module.valueTyped
         (fun entry member {_ _ _ _} call => (inner _ _ _ _ _ call).2 (Or.inl ⟨entry, member, rfl⟩))
         (fun entry member {_ _ _ _} call => (inner _ _ _ _ _ call).2 (Or.inr ⟨entry, member, rfl⟩))
         typed bindingWithCall execution
@@ -585,6 +598,7 @@ theorem callReturnAbove
     (ready :
       CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
         counted pointers cells false false callee.code)
+    (guarded : counted = true → Runtime.setsGuarded true [] [] callee.code = true)
     (tables :
       ∀ reserved allocation memory, above reserved allocation memory →
         (StaticValues.mk pointers value).PlacedAt callee.directContext program.input reserved
@@ -623,7 +637,9 @@ theorem callReturnAbove
         let ⟨keeps, returns⟩ := (module.countedEntryCalls nonvoid call).1 _ signature_eq typed
         ⟨keeps, returns _ fits atZero⟩)
       fits)
-    fits atZero ready tables module.valueTyped
+    fits atZero ready
+    (fun allowed => (module.keeps allowed).closedCall fun _ _ _ _ _ call => call) guarded tables
+    module.valueTyped
     (fun entry member {_ _ _ _} call =>
       (module.countedCalls nonvoid call).2 (Or.inl ⟨entry, member, rfl⟩))
     (fun entry member {_ _ _ _} call =>
@@ -637,12 +653,19 @@ end CountedReadModule
 tables.** The fields of `ReadySignaturesAt` give those of `CountedReadModule`: the bodies are
 `CalleeBodyReadyAt … counted []`, which is `CalleeBodyReadyWith … counted [] [] false`, the
 primitive runs are `CountedCallsRefineAbove` at every premise (`CountedCallsRefine.above`), and the
-table fields hold at the empty tables. -/
+table fields hold at the empty tables; at `counted = true` the primitive calls keep counted objects
+counted (`keeps`) and every body of `P` passes the setter check at `calls = true` (`guarded`). -/
 theorem ReadySignaturesAt.countedReadModule {counted : Bool}
     {signatures : Name → Option (CallSignature program runtime)}
     (readies :
       ReadySignaturesAt certified program runtime projectionIds P primitives functions counted
-        signatures) :
+        signatures)
+    (keeps : counted = true → primitives.KeepsCounted :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true)
+    (guarded :
+      counted = true → ∀ d ∈ P, ∀ body, d.value = .code body →
+        Runtime.setsGuarded true [] [] body = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true) :
     CountedReadModule (fun _ _ _ => True) certified program runtime projectionIds P primitives
       functions counted signatures [] [] fun _ => .tagged 0 where
   checkedProgramInput := readies.checkedProgramInput
@@ -662,6 +685,8 @@ theorem ReadySignaturesAt.countedReadModule {counted : Bool}
   reads _ member := nomatch member
   onceReads _ member := nomatch member
   undeclared _ _ := ⟨fun _ member => (nomatch member), fun _ member => (nomatch member)⟩
+  keeps := keeps
+  guarded := guarded
 
 /--
 **A module whose declarations have callees certified after reads is a `CountedReadModule`, for all
@@ -707,7 +732,13 @@ theorem CountedReadModule.exists_of_callees {counted : Bool}
         primitives.call entry.1 arguments state finalState result →
           finalState = state ∧ result = value entry.1)
     (undeclared :
-      ∀ d ∈ P, (∀ entry ∈ pointers, entry.1 ≠ d.name) ∧ ∀ entry ∈ cells, entry.1 ≠ d.name) :
+      ∀ d ∈ P, (∀ entry ∈ pointers, entry.1 ≠ d.name) ∧ ∀ entry ∈ cells, entry.1 ≠ d.name)
+    (keeps : counted = true → primitives.KeepsCounted :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true)
+    (guarded :
+      counted = true → ∀ d ∈ P, ∀ body, d.value = .code body →
+        Runtime.setsGuarded true [] [] body = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true) :
     ∃ signatures : Name → Option (CallSignature program runtime),
       CountedReadModule above certified program runtime projectionIds P primitives functions
         counted signatures pointers cells value := by
@@ -740,6 +771,8 @@ theorem CountedReadModule.exists_of_callees {counted : Bool}
       valueTyped := valueTyped
       reads := reads
       onceReads := onceReads
-      undeclared := undeclared }⟩
+      undeclared := undeclared
+      keeps := keeps
+      guarded := guarded }⟩
 
 end CertiLean.CompCert.V318.Concrete.Runtime

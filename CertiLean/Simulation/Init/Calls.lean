@@ -5,6 +5,8 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Runtime.Header.Box
+import CertiLean.Simulation.Block.IfLowering
+import CertiLean.Simulation.Block.VoidCall
 import CertiLean.Simulation.Init.Lowering
 
 /-!
@@ -480,35 +482,16 @@ theorem ioResultIsErrorFunctionLowering_ofLowering
   exact ⟨identifier, hidentifier, rfl, rfl⟩
 
 /--
-Proof-relevant checked lowering for a direct return/skip conditional. The
-generated initialization guard uses this exact Surface C statement shape.
+Proof-relevant checked lowering for a direct return/skip conditional: the `IfLowering` of a
+`return` then branch and a `skip` else branch. The generated initialization guard uses this exact
+Surface C statement shape.
 -/
-structure ReturnSkipIfLowering
+abbrev ReturnSkipIfLowering
     (context : ToClight.Context)
     (initialState finalState : ToClight.State)
     (condition value : Surface.Expr)
-    (statement : Clight.Statement) where
-  conditionResult : ToClight.LoweredExpr
-  conditionState : ToClight.State
-  returnStatement : Clight.Statement
-  returnState : ToClight.State
-  elseStatement : Clight.Statement
-  conditionLowering :
-    (ToClight.lowerExpr context condition).run initialState =
-      .ok (conditionResult, conditionState)
-  returnLowering :
-    (ToClight.lowerStatement context
-      (.return (some value))).run conditionState =
-      .ok (returnStatement, returnState)
-  elseLowering :
-    (ToClight.lowerStatement context .skip).run returnState =
-      .ok (elseStatement, finalState)
-  statement_eq :
-    statement =
-      .sequence
-        (Clight.Statement.makeSeq conditionResult.setup)
-        (.ifThenElse conditionResult.value
-          returnStatement elseStatement)
+    (statement : Clight.Statement) : Type :=
+  IfLowering context initialState finalState condition (.return (some value)) .skip statement
 
 /-- Decompose one successful direct return/skip conditional lowering. -/
 def ReturnSkipIfLowering.ofLowering
@@ -522,51 +505,8 @@ def ReturnSkipIfLowering.ofLowering
           (.return (some value)) .skip)).run initialState =
         .ok (statement, finalState)) :
     ReturnSkipIfLowering context initialState finalState
-      condition value statement := by
-  rw [ToClight.lowerStatement, StateT.run_bind] at lowering
-  cases conditionLowering :
-      (ToClight.lowerExpr context condition).run initialState with
-  | error error =>
-      rw [conditionLowering] at lowering
-      cases lowering
-  | ok conditionResult =>
-      obtain ⟨conditionResult, conditionState⟩ := conditionResult
-      rw [conditionLowering] at lowering
-      simp only [Bind.bind, Except.bind] at lowering
-      unfold StateT.bind at lowering
-      simp only [StateT.run, Bind.bind, Pure.pure,
-        Except.bind] at lowering
-      unfold StateT.pure at lowering
-      simp only [Pure.pure, Except.pure] at lowering
-      cases returnLowering :
-          ToClight.lowerStatement context
-            (.return (some value)) conditionState with
-      | error error =>
-          simp only [returnLowering] at lowering
-          cases lowering
-      | ok returnResult =>
-          obtain ⟨returnStatement, returnState⟩ := returnResult
-          simp only [returnLowering] at lowering
-          cases elseLowering :
-              ToClight.lowerStatement context .skip returnState with
-          | error error =>
-              simp only [elseLowering] at lowering
-              cases lowering
-          | ok elseResult =>
-              obtain ⟨elseStatement, elseState⟩ := elseResult
-              simp only [elseLowering] at lowering
-              cases lowering
-              exact {
-                conditionResult
-                conditionState
-                returnStatement
-                returnState
-                elseStatement
-                conditionLowering
-                returnLowering
-                elseLowering
-                statement_eq := rfl
-              }
+      condition value statement :=
+  IfLowering.ofLowering lowering nofun
 
 /-- The else branch of a checked return/skip conditional lowering is the Clight `skip`. -/
 theorem ReturnSkipIfLowering.elseStatement_eq_skip
@@ -577,15 +517,12 @@ theorem ReturnSkipIfLowering.elseStatement_eq_skip
     (lowering :
       ReturnSkipIfLowering context initialState finalState
         condition value statement) :
-    lowering.elseStatement = .skip := by
-  have elseLowering := lowering.elseLowering
-  rw [ToClight.lowerStatement] at elseLowering
-  simp only [StateT.run_pure] at elseLowering
-  exact congrArg Prod.fst (Except.ok.inj elseLowering) |>.symm
+    lowering.elseStatement = .skip :=
+  (lowerStatement_skip_eq lowering.elseLowering).1
 
 /--
 The final lowering state of a checked return/skip conditional lowering is its state after the return
-statement, `lowering.returnState`.
+statement, `lowering.thenState`.
 -/
 theorem ReturnSkipIfLowering.finalState_eq_returnState
     {context : ToClight.Context}
@@ -595,11 +532,8 @@ theorem ReturnSkipIfLowering.finalState_eq_returnState
     (lowering :
       ReturnSkipIfLowering context initialState finalState
         condition value statement) :
-    finalState = lowering.returnState := by
-  have elseLowering := lowering.elseLowering
-  rw [ToClight.lowerStatement] at elseLowering
-  simp only [StateT.run_pure] at elseLowering
-  exact congrArg Prod.snd (Except.ok.inj elseLowering) |>.symm
+    finalState = lowering.thenState :=
+  (lowerStatement_skip_eq lowering.elseLowering).2
 
 /--
 Checked-Clight shape of the generated imported-initializer error guard
@@ -820,7 +754,7 @@ theorem ImportedGuardLoweringData.nonempty
     SemanticBridge.lower_local_return context
       split.conditionState resultBinding "res"
       InitializationClight.objectPointer resultAtCondition
-  have returnOutput_eq : (split.returnStatement, split.returnState) =
+  have returnOutput_eq : (split.thenStatement, split.thenState) =
       (.sequence .skip
         (.return
           (some
@@ -833,10 +767,10 @@ theorem ImportedGuardLoweringData.nonempty
             (.local "res"
               InitializationClight.objectPointer)))).run
             split.conditionState =
-          .ok (split.returnStatement, split.returnState) := by
+          .ok (split.thenStatement, split.thenState) := by
       simpa [InitializationClight.resultValue,
         InitializationClight.localExpr] using
-        split.returnLowering
+        split.thenLowering
     rw [returnEq] at actual
     simpa [resultBinding, GeneratedMain.resultExpression,
       GeneratedMain.objectPointerType, ToClight.pointerType,
@@ -844,7 +778,7 @@ theorem ImportedGuardLoweringData.nonempty
       Clight.Expr.typeOf] using
       (Except.ok.inj actual).symm
   have returnStatement_eq :
-      split.returnStatement =
+      split.thenStatement =
         .sequence .skip
           (.return
             (some
@@ -852,12 +786,12 @@ theorem ImportedGuardLoweringData.nonempty
                 data.body.resultIdentifier))) :=
     congrArg Prod.fst returnOutput_eq
   have returnState_eq :
-      split.returnState = split.conditionState :=
+      split.thenState = split.conditionState :=
     congrArg Prod.snd returnOutput_eq
   have afterGuard_eq :
       lowering.afterGuard = split.conditionState := by
     calc
-      lowering.afterGuard = split.returnState :=
+      lowering.afterGuard = split.thenState :=
         split.finalState_eq_returnState
       _ = split.conditionState := returnState_eq
   have elseStatement_eq :
@@ -876,7 +810,7 @@ theorem ImportedGuardLoweringData.nonempty
               (Clight.Statement.makeSeq
                 split.conditionResult.setup)
               (.ifThenElse split.conditionResult.value
-                split.returnStatement split.elseStatement) :=
+                split.thenStatement split.elseStatement) :=
           split.statement_eq
         _ = .sequence
               (.sequence .skip
@@ -900,25 +834,11 @@ theorem ImportedGuardLoweringData.nonempty
             Clight.Statement.makeSeqFrom]
   }⟩
 
-/-- Checked type translation for `lean_dec_ref`. -/
-theorem ofType_decrementFunction
-    (context : ToClight.Context) :
-    ToClight.ofType context
-        (.function .void [InitializationClight.objectPointer]) =
-      .ok (voidObjectArgumentFunctionType context) := by
-  simp [InitializationClight.objectPointer,
-    Surface.CType.leanObjectPointer,
-    ToClight.ofType, ToClight.ofTypes,
-    ToClight.pointerType,
-    voidObjectArgumentFunctionType,
-    GeneratedMain.objectPointerType,
-    Bind.bind, Except.bind, Pure.pure, Except.pure]
-
 /--
 Checked-Clight shape of the generated decrement at the end of one
-imported-initializer group.
+imported-initializer group: the void call `lean_dec_ref(res)` on the result object.
 -/
-structure ImportedDecrementLoweringData
+abbrev ImportedDecrementLoweringData
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -935,19 +855,10 @@ structure ImportedDecrementLoweringData
     {name : String}
     {initialState finalState : ToClight.State}
     (lowering :
-      ImportedCallLoweringData context name initialState finalState) where
-  functionIdentifier : Clight.Ident
-  functionIdentifier_eq :
-    context.identifier "lean_dec_ref" = some functionIdentifier
-  finalState_eq :
-    finalState = lowering.afterGuard
-  statement_eq :
-    lowering.decrementStatement =
-      .sequence .skip
-        (.call none
-          (voidObjectArgumentFunction context functionIdentifier)
-          [GeneratedMain.resultExpression context
-            data.body.resultIdentifier])
+      ImportedCallLoweringData context name initialState finalState) : Type :=
+  VoidCallLowering context "lean_dec_ref" (voidObjectArgumentFunction context)
+    [GeneratedMain.resultExpression context data.body.resultIdentifier]
+    lowering.afterGuard finalState lowering.decrementStatement
 
 /--
 The decrement lowering determines the exact helper, result
@@ -973,118 +884,9 @@ theorem ImportedDecrementLoweringData.nonempty
       ImportedCallLoweringData context name initialState finalState)
     (bindings : InitializerLocalBindings data initialState) :
     Nonempty (ImportedDecrementLoweringData data lowering) := by
-  let afterGuardBindings :=
-    lowering.bindingsAfterGuard bindings
-  let resultBinding : ToClight.LocalBinding := {
-    sourceName := "res"
-    identifier := data.body.resultIdentifier
-    type := GeneratedMain.objectPointerType context
-    kind := .variable
-  }
-  have lowerArguments :
-      (ToClight.lowerExprList context
-        [InitializationClight.resultValue]).run
-          lowering.afterGuard =
-        .ok
-          (([],
-            [GeneratedMain.resultExpression context
-              data.body.resultIdentifier]),
-            lowering.afterGuard) := by
-    simpa [InitializationClight.resultValue,
-      InitializationClight.localExpr, resultBinding,
-      GeneratedMain.resultExpression, ToClight.localExpr,
-      ToClight.decayArray, Clight.Expr.typeOf,
-      GeneratedMain.objectPointerType,
-      ToClight.pointerType] using
-      (ToClight.lower_single_local_expression_list context
-        lowering.afterGuard resultBinding "res"
-        InitializationClight.objectPointer
-        (by
-          simpa [resultBinding] using
-            afterGuardBindings.result))
-  cases identifier_eq :
-      context.identifier "lean_dec_ref" with
-  | none =>
-      have actual := lowering.decrementLowering
-      simp [InitializationClight.decrementResult,
-        InitializationClight.Statement.toSurface,
-        Direct.runtimeCall,
-        Direct.runtimeFunction,
-        InitializationClight.resultValue,
-        InitializationClight.localExpr,
-        InitializationClight.objectPointer,
-        Surface.CType.leanObjectPointer,
-        ToClight.lowerStatement, ToClight.lowerEffect,
-        ToClight.lowerExpr, ToClight.resolveIdentifier,
-        identifier_eq, StateT.bind, StateT.lift,
-        StateT.run,
-        Bind.bind, Except.bind,
-        MonadExcept.throw, MonadExceptOf.throw,
-        throwThe] at actual
-  | some functionIdentifier =>
-      have lowerFunction :
-          (ToClight.lowerExpr context
-            (Direct.runtimeFunction "lean_dec_ref" .void
-              [InitializationClight.resultValue])).run
-                lowering.afterGuard =
-            .ok
-              ({
-                setup := []
-                value :=
-                  voidObjectArgumentFunction context functionIdentifier
-              }, lowering.afterGuard) := by
-        have loweringEq :
-            (ToClight.lowerExpr context
-              (.global "lean_dec_ref"
-                (.function .void
-                  [InitializationClight.objectPointer]))).run
-                  lowering.afterGuard =
-              .ok
-                ({
-                  setup := []
-                  value :=
-                    voidObjectArgumentFunction context functionIdentifier
-                }, lowering.afterGuard) := by
-          simpa [voidObjectArgumentFunction, voidObjectArgumentFunctionType,
-            ToClight.decayArray, Clight.Expr.typeOf] using
-            (ToClight.lower_global_expression context
-              lowering.afterGuard "lean_dec_ref"
-              (.function .void
-                [InitializationClight.objectPointer])
-              functionIdentifier (voidObjectArgumentFunctionType context)
-              identifier_eq
-              (ofType_decrementFunction context))
-        simpa [Direct.runtimeFunction,
-          InitializationClight.resultValue,
-          InitializationClight.localExpr,
-          InitializationClight.objectPointer,
-          Surface.CType.leanObjectPointer,
-          Surface.Expr.typeOf,
-          Surface.CType.decayArgument] using loweringEq
-      have loweringEq :=
-        SemanticBridge.lower_void_call context
-          lowering.afterGuard lowering.afterGuard
-          lowering.afterGuard
-          (Direct.runtimeFunction "lean_dec_ref" .void
-            [InitializationClight.resultValue])
-          [InitializationClight.resultValue]
-          (voidObjectArgumentFunction context functionIdentifier)
-          [GeneratedMain.resultExpression context
-            data.body.resultIdentifier]
-          lowerFunction lowerArguments
-      have actual := lowering.decrementLowering
-      rw [InitializationClight.decrementResult,
-        InitializationClight.Statement.toSurface,
-        Direct.runtimeCall, loweringEq] at actual
-      have output_eq := Except.ok.inj actual
-      exact ⟨{
-        functionIdentifier
-        functionIdentifier_eq := identifier_eq
-        finalState_eq :=
-          (congrArg Prod.snd output_eq).symm
-        statement_eq :=
-          (congrArg Prod.fst output_eq).symm
-      }⟩
+  have actual := lowering.decrementLowering
+  rw [InitializationClight.decrementResult, InitializationClight.Statement.toSurface] at actual
+  exact VoidCallLowering.nonempty_of_resultCall (lowering.bindingsAfterGuard bindings).result actual
 
 /-- The exact checked function type of generated `lean_box` calls. -/
 def boxFunctionType (context : ToClight.Context) : Clight.CType :=
@@ -1130,7 +932,7 @@ theorem lowerIntegerZeroArgument_ofLowering
       .ok ((statements, expressions), finalState)) :
     statements = [] ∧
       expressions =
-        [GeneratedMainSimulation.integerZeroExpression] ∧
+        [EntryAdapter.zeroArgument] ∧
       finalState = initialState := by
   obtain ⟨lowered, expressionLowering, statements_eq,
       expressions_eq⟩ :=
@@ -1283,7 +1085,7 @@ structure OkZeroExpressionLoweringData
       setup := [
         .call (some boxTemporary)
           (boxFunction context boxFunctionIdentifier)
-          [GeneratedMainSimulation.integerZeroExpression],
+          [EntryAdapter.zeroArgument],
         .call (some mkOkTemporary)
           (mkOkFunction context mkOkFunctionIdentifier)
           [.tempVariable boxTemporary
@@ -1402,7 +1204,7 @@ theorem OkZeroExpressionLoweringData.nonempty
         setup := [
           .call (some inner.resultTemporary)
             (boxFunction context boxFunctionIdentifier)
-            [GeneratedMainSimulation.integerZeroExpression]
+            [EntryAdapter.zeroArgument]
         ]
         value :=
           .tempVariable inner.resultTemporary
@@ -1422,7 +1224,7 @@ theorem OkZeroExpressionLoweringData.nonempty
       outer.argumentSetup = [
         .call (some inner.resultTemporary)
           (boxFunction context boxFunctionIdentifier)
-          [GeneratedMainSimulation.integerZeroExpression]
+          [EntryAdapter.zeroArgument]
       ] := by
     calc
       outer.argumentSetup = boxLowered.setup :=
@@ -1430,7 +1232,7 @@ theorem OkZeroExpressionLoweringData.nonempty
       _ = [
           .call (some inner.resultTemporary)
             (boxFunction context boxFunctionIdentifier)
-            [GeneratedMainSimulation.integerZeroExpression]
+            [EntryAdapter.zeroArgument]
         ] :=
         congrArg (fun result : ToClight.LoweredExpr =>
           result.setup) boxLowered_eq
@@ -1453,7 +1255,7 @@ theorem OkZeroExpressionLoweringData.nonempty
         setup := [
           .call (some inner.resultTemporary)
             (boxFunction context boxFunctionIdentifier)
-            [GeneratedMainSimulation.integerZeroExpression],
+            [EntryAdapter.zeroArgument],
           .call (some outer.resultTemporary)
             (mkOkFunction context mkOkFunctionIdentifier)
             [.tempVariable inner.resultTemporary
@@ -1511,7 +1313,7 @@ structure OkZeroFinalReturnLoweringData
           .call (some expression.boxTemporary)
             (boxFunction context
               expression.boxFunctionIdentifier)
-            [GeneratedMainSimulation.integerZeroExpression],
+            [EntryAdapter.zeroArgument],
           .call (some expression.mkOkTemporary)
             (mkOkFunction context
               expression.mkOkFunctionIdentifier)
@@ -1551,7 +1353,7 @@ theorem OkZeroFinalReturnLoweringData.nonempty
       terminal.expression.setup = [
         .call (some expression.boxTemporary)
           (boxFunction context expression.boxFunctionIdentifier)
-          [GeneratedMainSimulation.integerZeroExpression],
+          [EntryAdapter.zeroArgument],
         .call (some expression.mkOkTemporary)
           (mkOkFunction context expression.mkOkFunctionIdentifier)
           [.tempVariable expression.boxTemporary
@@ -1580,7 +1382,7 @@ theorem OkZeroFinalReturnLoweringData.nonempty
                 .call (some expression.boxTemporary)
                   (boxFunction context
                     expression.boxFunctionIdentifier)
-                  [GeneratedMainSimulation.integerZeroExpression],
+                  [EntryAdapter.zeroArgument],
                 .call (some expression.mkOkTemporary)
                   (mkOkFunction context
                     expression.mkOkFunctionIdentifier)

@@ -470,7 +470,7 @@ theorem CalleeEntryReady.joinsCountedRefines_facts (ready : input.CalleeEntryRea
     (fun _ => ⟨(dataRuntimeIncludes_dispatcher input.program).refCount, input.ownershipHeader⟩)
     (callee.jumpStructural input.valid.translationUnit.envelope.functionSection member
       (fun boxed => Nat.not_lt.mpr unboxed boxed.1) nonvoid)
-    joins typed bound execution).callRun.entryCountedCallRun
+    joins typed bound execution).callRun.readyCallRun
 
 
 /--

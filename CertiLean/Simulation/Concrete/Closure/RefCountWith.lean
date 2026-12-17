@@ -15,11 +15,6 @@ at every entry, the counts, the fact, the closure blocks and every member of `ex
 steps of `Heap/` take one further premise; this module bundles the closure blocks with every
 member of `extra` into that one premise and gives the reference-count steps at `extra`:
 
-* `LocatedRecursiveWith.of_entryPremises_imp`: a located simulation under the entry premises
-  `entryPremises` is one under every list `stronger` of entry premises whose members together
-  give every member of `entryPremises` on each world, source state and target memory, at every
-  frame, invariant, code and result relation; appending, reordering and bundling entry premises
-  into one conjunction are its instances.
 * `ClosureHeapAnd code extra`: the closure blocks related by `code` and every member of `extra`.
   It survives each step class of the heap (`KeepsIncrementZero`, `KeepsDecrement`,
   `KeepsRelease`, `KeepsErase`, `KeepsFree`, `KeepsPreserveTarget`) whose law every member of
@@ -55,44 +50,6 @@ open CertiLean.EmitC
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
-
-/-- **Stronger entry premises.** A located simulation under the entry premises `entryPremises`
-is one under the entry premises `stronger` when, on every world, source state and target memory,
-the members of `stronger` together give every member of `entryPremises` (`implies`). -/
-theorem LocatedRecursiveWith.of_entryPremises_imp
-    {frame : Option RootFrame} {invariant : Option (Runtime.State → Prop)}
-    {program : CheckedProgram} {runtime : Runtime.Interface} {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation} {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {code : Code .impure} {clightTail : List Clight.Statement} {root : Option LexicalRoot}
-    {entryPremises stronger : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
-    (implies :
-      ∀ allocation sourceState targetMemory,
-        (∀ premise ∈ stronger, premise allocation sourceState targetMemory) →
-          ∀ premise ∈ entryPremises, premise allocation sourceState targetMemory)
-    (recursive :
-      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
-        lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-        sourceResult resultRelation code clightTail root entryPremises) :
-    LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
-      lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-      sourceResult resultRelation code clightTail root stronger := by
-  rcases frame with _ | ⟨reserved, rootMemory, returnType⟩
-  · exact fun located =>
-      withEntryPremises_iff.mpr fun held =>
-        withEntryPremises_iff.mp (recursive located) (implies _ _ _ held)
-  · intro valid avoids below unreserved _ _ _ _ _ located
-    exact withEntryPremises_iff.mpr fun held =>
-      withEntryPremises_iff.mp (recursive valid avoids below unreserved located)
-        (implies _ _ _ held)
 
 /-- `ClosureHeapAnd code extra`, the single further entry premise that bundles the closure blocks
 with further premises: the closure objects of the source heap are related to their blocks by `code`

@@ -239,7 +239,11 @@ The branch of the array route of `certifyRecordedCostingWith`: adds `refines` (`
 the declaration `paramsE` of `f` at the externals `externalsE` of the `Array` table in the program
 `programE` (`ArrayCallees.Externals` from the mask `namesNodupE`), with the counts when
 `arrayCounted` holds and at the inline-closure header when `arrayHeader` holds, and returns its
-kernel cost and the reason why the array route states no total. When `body_ready`
+kernel cost and the reason why the array route states no total. At header rows (`links?`: the
+links and the proof that each is a `Header.ExternLink`) `body_ready` is over the linked function
+map and the claim is that of `Closing.Input.CalleeEntryReady.arrayCallRefines_linked` (or
+`countedArrayCallRefines_linked`), with the kernel's check that the links name no operation of the
+table. When `body_ready`
 (`bodyReadyName`) is certified at the ground statics `f.certified.statics` (`arrayAttempt`), the
 claim is at every source address of a table that passes the kernel's check
 `Closing.Input.groundTableCheck` (`ArrayGroundCallRefines`,
@@ -266,7 +270,7 @@ the kernel rejects them, the claim at every source address.
 def arrayRefines (paramsE : Expr) (arrayCounted arrayHeader : Bool)
     (inputE entryReadyE calleeBodyE programE namesNodupE externalsE : Expr) (bodyReadyName : Name)
     (refinesName : Name) (functionE codeE : Expr) (ns f : Name) (statics : Array (Name × String))
-    (recordE : Expr) (recording : Recording) :
+    (recordE : Expr) (recording : Recording) (links? : Option (Expr × Expr) := none) :
     DecisionM (KernelCost × String) := do
   let lineE := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
   -- At ground statics: the table that `body_ready` is certified at (`arrayAttempt`).
@@ -429,6 +433,14 @@ def arrayRefines (paramsE : Expr) (arrayCounted arrayHeader : Bool)
     let valueE ← if arrayHeader then
         ArrayHeader.claimProof inputE entryReadyE calleeBodyE programE namesNodupE externalsE
           notArray (mkConst bodyReadyName) excludedE lineE notOwnedE arrayCounted
+      else if let some (linksE, linkedE) := links? then
+        -- At header rows: over the function map linked with them, which names no operation.
+        pure (mkAppN (mkConst (if arrayCounted then
+            ``Closing.Input.CalleeEntryReady.countedArrayCallRefines_linked
+          else ``Closing.Input.CalleeEntryReady.arrayCallRefines_linked))
+          (#[inputE, entryReadyE, calleeBodyE, linksE, linkedE, lineE, namesNodupE, externalsE,
+            notArray, mkConst bodyReadyName, excludedE, lineE] ++
+            if arrayCounted then #[] else #[notOwnedE]))
       else
         pure (mkAppN (mkConst (if arrayCounted then
             ``Closing.Input.CalleeEntryReady.countedArrayCallRefines
@@ -445,19 +457,23 @@ def arrayRefines (paramsE : Expr) (arrayCounted arrayHeader : Bool)
           else s!"({claimText})"}: at every ghost, in the model of the top-half \
         primitives with the calls of the `Array` table whose calls of the declaration run \
         its body, every terminating run of the body entered with arguments of the \
-        parameter types is a `ClightCallRunAt ({if arrayCounted then "CountedTie True"
-          else "RouteTie"} (StringsDefined _))` of the \
+        parameter types is a `ClightCallRunAt ({if arrayCounted then "GatedCountedTie True"
+          else "GatedRouteTie"} (StringsDefined _) (ThunksDefined _))` of the \
         function in \
         `clightModel {ns ++ `program} (EndToEnd.{if arrayHeader then "headerArrayRuntime"
           else "arrayRuntime"} {ns ++ `program} ghost)` \
         whose result has the generated type of the declaration's result type. The \
         definitions of the program at the C names of the operations are the externals of \
         the table (`ArrayCallees.Externals`, by kernel reduction). The array tie \
-        (`ArrayCall.ArrayTie`) is a premise on the caller world, and the string and thunk ties \
-        (`StringCall.StringTie`, `ThunkCall.ThunkTie`) only when the program defines a `String` \
-        or `Thunk` extern of the table \
-        (`ArrayCall.StringsDefined`){if arrayCounted then ", and the heap encodes its \
-          counts (`CountsReady 0`)" else ""}. Distinct from them, the \
+        (`ArrayCall.ArrayTie`) is a premise on the caller world, the string tie \
+        (`StringCall.StringTie`) only when the program defines a `String` or `Thunk` extern of \
+        the table (`ArrayCall.StringsDefined`) and the thunk tie (`ThunkCall.ThunkTie`) only \
+        when it defines `lean_thunk_get_own` \
+        (`ArrayCall.ThunksDefined`){if arrayCounted then ", and the heap encodes its \
+          counts (`CountsReady 0`)" else ""}.{if links?.isSome then s!" The body is certified \
+          over the function map linked with the header rows `{ns ++ `links}` \
+          (`Header.ExternLink`), which name no operation of the table." else ""} Distinct from \
+        them, the \
         source steps of the operations restrict the runs the claim covers \
         (`Source.Model.ArrayOp.Step`): `Array.push` steps only in place, on an array object \
         with the single-threaded count one and `size < capacity`; a push on a shared or full \

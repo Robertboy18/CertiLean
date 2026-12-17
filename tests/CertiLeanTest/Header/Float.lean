@@ -31,22 +31,24 @@ variable (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
 
 example : Computes program runtime (FloatHeaderClight.add .one (.bit0 .one))
     [.float 0x3FF0000000000000, .float 0x4000000000000000] (.float 0x4008000000000000) := by
-  have h : Binary64.add 0x3FF0000000000000 0x4000000000000000 = 0x4008000000000000 := by decide
+  have h : FloatFormat.add (0x3FF0000000000000 : Binary64.Word) 0x4000000000000000 =
+      0x4008000000000000 := by decide
   exact h ▸ computes_add (by decide) _ _
 
 example : Computes program runtime (FloatHeaderClight.div .one (.bit0 .one))
     [.float 0x3FF0000000000000, .float 0] (.float 0x7FF0000000000000) := by
-  have h : Binary64.div 0x3FF0000000000000 0 = 0x7FF0000000000000 := by decide
+  have h : FloatFormat.div (0x3FF0000000000000 : Binary64.Word) 0 = 0x7FF0000000000000 := by decide
   exact h ▸ computes_div (by decide) _ _
 
 example : Computes program runtime (FloatHeaderClight.div .one (.bit0 .one))
     [.float 0, .float 0] (.float Binary64.defaultNaN) := by
-  have h : Binary64.div 0 0 = Binary64.defaultNaN := by decide
+  have h : FloatFormat.div (0 : Binary64.Word) 0 = Binary64.defaultNaN := by decide
   exact h ▸ computes_div (by decide) _ _
 
 example : Computes program runtime (FloatHeaderClight.decLt .one (.bit0 .one))
     [.float 0x3FF0000000000000, .float 0x4000000000000000] (.int 1) := by
-  have h : Binary64.less 0x3FF0000000000000 0x4000000000000000 = true := by decide
+  have h : FloatFormat.less (0x3FF0000000000000 : Binary64.Word) 0x4000000000000000 =
+      true := by decide
   have := computes_decLt (program := program) (runtime := runtime) (first := .one)
     (second := .bit0 .one) (by decide) 0x3FF0000000000000 0x4000000000000000
   rw [h] at this
@@ -54,5 +56,6 @@ example : Computes program runtime (FloatHeaderClight.decLt .one (.bit0 .one))
 
 example : Computes program runtime (FloatHeaderClight.ofUInt32 .one) [.int 3]
     (.float 0x4008000000000000) := by
-  have h : Binary64.ofWord32 .unsigned 3 = 0x4008000000000000 := by decide
+  have h : FloatFormat.ofWord .unsigned (3 : UInt32) =
+      (0x4008000000000000 : Binary64.Word) := by decide
   exact h ▸ computes_ofUInt32 _

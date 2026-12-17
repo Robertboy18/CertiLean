@@ -61,19 +61,19 @@ example : (Binary64.model (Binary64.ofSingle 0x40700000)).unpack =
 example : Binary64.ofSingle 0x40700000 = 0x400E000000000000 := by decide
 
 /-- `3.75f < 128.` -/
-example : Binary64.less (Binary64.ofSingle 0x40700000) 0x4060000000000000 = true :=
+example : FloatFormat.less (Binary64.ofSingle 0x40700000) 0x4060000000000000 = true :=
   (less_ofSingle_iff (by decide) threeQuarters_unpack bound128_unpack (N := 128)
     (by decide +kernel)).mpr (by decide)
 
-example : Binary64.less (Binary64.ofSingle 0x40700000) 0x4060000000000000 = true := by decide
+example : FloatFormat.less (Binary64.ofSingle 0x40700000) 0x4060000000000000 = true := by decide
 
 /-- `-129. < -300f` fails. -/
-example : Binary64.less 0xC060200000000000 (Binary64.ofSingle 0xC3960000) = false :=
+example : FloatFormat.less 0xC060200000000000 (Binary64.ofSingle 0xC3960000) = false :=
   Bool.eq_false_iff.mpr fun h =>
     absurd ((neg_less_ofSingle_iff (by decide) minusThreeHundred_unpack boundMinus129_unpack
       (N := 129) (by decide +kernel)).mp h) (by decide)
 
-example : Binary64.less 0xC060200000000000 (Binary64.ofSingle 0xC3960000) = false := by decide
+example : FloatFormat.less 0xC060200000000000 (Binary64.ofSingle 0xC3960000) = false := by decide
 
 /-- `128.` is the canonical `binary32` float `2 ^ 23 * 2 ^ -16`, and `-129.` is
 `-(8454144 * 2 ^ -16)`. -/
@@ -92,20 +92,20 @@ theorem valueMinus129 :
 
 /-- For every `float` `w`, `w < 128.` in `double` is `w < 128f` in `binary32`, and
 `-129. < w` in `double` is `-129f < w` in `binary32`. -/
-example (w : Word32.Word) : Binary64.less (Binary64.ofSingle w) 0x4060000000000000 =
+example (w : Word32.Word) : FloatFormat.less (Binary64.ofSingle w) 0x4060000000000000 =
     (Binary32.model w).unpack.lt (.finite .positive (2 ^ 23) (-16) (by decide)) :=
   less_ofSingle w bound128_unpack canonical128 value128
 
-example (w : Word32.Word) : Binary64.less 0xC060200000000000 (Binary64.ofSingle w) =
+example (w : Word32.Word) : FloatFormat.less 0xC060200000000000 (Binary64.ofSingle w) =
     (UnpackedFloat.finite .negative 8454144 (-16) (by decide)).lt (Binary32.model w).unpack :=
   less_bound_ofSingle w boundMinus129_unpack canonicalMinus129 valueMinus129
 
 /-- On `3.75f` and `-300f` these give `3.75f < 128.` and the failure of `-129. < -300f`. -/
-example : Binary64.less (Binary64.ofSingle 0x40700000) 0x4060000000000000 = true :=
+example : FloatFormat.less (Binary64.ofSingle 0x40700000) 0x4060000000000000 = true :=
   (less_ofSingle (h' := by decide) _ bound128_unpack canonical128 value128).trans
     (by rw [threeQuarters_unpack]; decide)
 
-example : Binary64.less 0xC060200000000000 (Binary64.ofSingle 0xC3960000) = false :=
+example : FloatFormat.less 0xC060200000000000 (Binary64.ofSingle 0xC3960000) = false :=
   (less_bound_ofSingle (h' := by decide) _ boundMinus129_unpack canonicalMinus129
     valueMinus129).trans (by rw [minusThreeHundred_unpack]; decide)
 
@@ -128,22 +128,22 @@ theorem valueMinus2147483649 :
       2147483649 * 2 ^ (-Format.binary64.minExponent).toNat := by
   decide +kernel
 
-example : Binary64.less 0xC1E0000000200000 (Binary64.ofSingle 0xCF000000) = true :=
+example : FloatFormat.less 0xC1E0000000200000 (Binary64.ofSingle 0xCF000000) = true :=
   (neg_less_ofSingle_iff (by decide) (rfl : (Binary32.model 0xCF000000).unpack =
     .finite .negative 8388608 8 (by decide)) boundMinus2147483649_unpack
     valueMinus2147483649).mpr (by decide)
 
-example : Binary64.less 0xC1E0000000200000 (Binary64.ofSingle 0xCF000001) = false :=
+example : FloatFormat.less 0xC1E0000000200000 (Binary64.ofSingle 0xCF000001) = false :=
   Bool.eq_false_iff.mpr fun h =>
     absurd ((neg_less_ofSingle_iff (by decide) (rfl : (Binary32.model 0xCF000001).unpack =
       .finite .negative 8388609 8 (by decide)) boundMinus2147483649_unpack
       valueMinus2147483649).mp h) (by decide)
 
 /-- `0. <= -300f` fails and `0. <= 0f` holds. -/
-example : Binary64.lessEqual 0 (Binary64.ofSingle 0xC3960000) = false :=
+example : FloatFormat.lessEqual 0 (Binary64.ofSingle 0xC3960000) = false :=
   (lessEqual_zero_ofSingle _).trans (by rw [minusThreeHundred_unpack]; rfl)
 
-example : Binary64.lessEqual 0 (Binary64.ofSingle 0) = true :=
+example : FloatFormat.lessEqual 0 (Binary64.ofSingle 0) = true :=
   (lessEqual_zero_ofSingle _).trans rfl
 
 /-- The signaling NaN `0x7F800001` is in the NaN mask: it unpacks to a NaN, its `double` is a
@@ -153,7 +153,7 @@ example : (Binary32.model 0x7F800001).unpack = .notANumber := model_nan32 (by de
 example : (Binary64.model (Binary64.ofSingle 0x7F800001)).unpack = .notANumber :=
   model_ofSingle_nan (by decide)
 
-example : Binary64.lessEqual 0 (Binary64.ofSingle 0x7F800001) = false :=
+example : FloatFormat.lessEqual 0 (Binary64.ofSingle 0x7F800001) = false :=
   (lessEqual_zero_ofSingle _).trans (by rw [model_nan32 (by decide)]; rfl)
 
 example : (Binary64.model (0 ||| Binary64.exponentMask ||| 0 ||| Binary64.quietMask)).unpack =
@@ -186,6 +186,7 @@ example : floatToIntInRange 0 (2 ^ 32 - 1) (Binary64.model (Binary64.ofSingle 0x
 
 /-- `a != a` holds on the `double` of the signaling NaN `0x7F800001`, and fails on that of
 `3.75f`. -/
-example : Binary64.notEqual (Binary64.ofSingle 0x7F800001) (Binary64.ofSingle 0x7F800001) = true ∧
-    Binary64.notEqual (Binary64.ofSingle 0x40700000) (Binary64.ofSingle 0x40700000) = false :=
+example : FloatFormat.notEqual (Binary64.ofSingle 0x7F800001) (Binary64.ofSingle 0x7F800001) =
+    true ∧
+    FloatFormat.notEqual (Binary64.ofSingle 0x40700000) (Binary64.ofSingle 0x40700000) = false :=
   ⟨(notEqual_ofSingle _).trans (by decide), (notEqual_ofSingle _).trans (by decide)⟩

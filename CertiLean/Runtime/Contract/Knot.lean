@@ -48,7 +48,7 @@ open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge
 
 /-- A call run under `good` is one with every result predicate that its result predicate gives
-for the result. -/
+for the result (`ClightCallRunBetween.mono`). -/
 theorem ClightCallRunAt.mono
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -61,15 +61,8 @@ theorem ClightCallRunAt.mono
       ClightCallRunAt good program runtime projectionIds function resultTyped arguments state
         finalState result) :
     ClightCallRunAt good program runtime projectionIds function weaker arguments state
-      finalState result := by
-  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-    temporary relation holds valid related casted
-  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final,
-      finalHolds, valueRelated, typed⟩ :=
-    run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-      temporary relation holds valid related casted
-  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final,
-    finalHolds, valueRelated, weaken typed⟩
+      finalState result :=
+  ClightCallRunBetween.mono weaken (fun holds => holds) (fun holds => holds) run
 
 /-- A call run under `good` is a call run under `other` when `other` gives `good` at the call and
 `good` gives `other` at its end. -/
@@ -174,7 +167,7 @@ theorem BodiesRefineAt.entries
 /--
 A run of a Clight function with one C parameter per non-void parameter of `parameters` under the
 invariant `good`, from the non-void entries (`nonvoidEntries`) of a list `arguments` with one entry
-per parameter, is its run from `arguments` (`BlockAllocation.ArgumentsRelation.nonvoid`). -/
+per parameter, is its run from `arguments` (`ClightCallRunBetween.allArguments`). -/
 theorem ClightCallRunAt.allArguments
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -186,8 +179,8 @@ theorem ClightCallRunAt.allArguments
     (run : ClightCallRunAt good program runtime projectionIds function resultTyped
       (nonvoidEntries parameters arguments) state finalState result) :
     ClightCallRunAt good program runtime projectionIds function resultTyped arguments state
-      finalState result := fun _ _ _ _ _ _ _ _ _ relation holds valid related casted =>
-  run _ _ _ _ _ _ _ _ _ relation holds valid (related.nonvoid length filtered casted) casted
+      finalState result :=
+  ClightCallRunBetween.allArguments length filtered run
 
 /-- `ModuleCallRunAt` from the calls of the precondition `pre`: a source call of `name` that
 `functions` maps to a Clight function keeps every local read of the caller, and, when `pre` holds

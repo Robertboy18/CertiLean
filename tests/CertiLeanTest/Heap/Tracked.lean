@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Heap.Tracked
+import CertiLean.Simulation.Concrete.Layers.CountedIncrement
 import CertiLeanTest.Heap.Boundary
 
 /-!
@@ -128,9 +129,9 @@ theorem full_increment_countsReady_zero (ids : ProjectionHeaderClight.Identifier
     empty.allocate base.runtime transition.preservesExistingBlocks
       ⟨Int32.maxValue, count, fullObject_encodes⟩ fullObject_encodes.incrementFits_zero writable
   have lookup : fullState.heap 0 = some fullObject := rfl
-  obtain ⟨⟨_, read, _⟩, _, countWritable⟩ := counts 0 fullObject lookup
+  obtain ⟨⟨_, read, encodes⟩, _, countWritable⟩ := counts 0 fullObject lookup
   obtain ⟨laterMemory, effect⟩ :=
-    RefCountRuntimeLayer.exists_incrementMemory (n := 1) read countWritable
+    RefCountRuntimeLayer.exists_incrementMemory_of_encodes (n := 1) read encodes countWritable
   have small : (1 : USize) ≤ CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX := by
     rw [USize.le_iff_toNat_le, USize.toNat_one,
       CertiLean.Runtime.RcModel.toNat_LEAN_RC_INC_MAX]

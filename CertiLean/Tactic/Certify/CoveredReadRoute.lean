@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Closing.CoveredWarm
+import CertiLean.EndToEnd.Closing.ReadReached
 import CertiLean.Simulation.Concrete.Body.StaticsRun
 import CertiLean.Tactic.Certify.CoveredRoute
 import CertiLean.Tactic.Certify.Once
@@ -37,6 +38,9 @@ per member. Two kinds:
 Both claims have the premise `Closing.TablesWarm`: the caller's memory holds the value of each
 ground static at its global and of each once cell in its warm cell. The borrowed one also has that
 every object of the caller's state is uncounted.
+With owned reads it also adds the claim from the memories reached from an initial world with
+statics (`addReached`): `ReadCallReached true`, where the caller's memory is related to the source
+state with its counts and valid reserved blocks (`ReadCallRefines.staticReached`).
 
 It covers every module whose bodies pass `readsTaken` of one kind, have costs and read a ground
 static or, with owned reads, a once cell; the certify verdict takes it at the inline-closure header
@@ -282,6 +286,48 @@ def refinesTerms (persistent : Bool) (inline : Ident) (members callees : Array I
         ⟨signature, named.2.1, named.2.2.1, named.2.2.2.trans (by validate_rfl), $refines⟩)
   return (type, proof)
 
+/-- The claim of owned reads `refines` from the memories reached from an initial world with
+statics, named after it as `refines_reached`: its statement `type` with `ReadCallReached` in place
+of `ReadCallRefines`, proved under the value map and its typing by `ReadCallRefines.staticReached`
+at the counted signature of `refines`; the name and the kernel's heartbeats. `none`, with the
+environment and the messages restored, when the claim does not elaborate or the kernel rejects
+it, also at a resource limit: `refines` stays the claim. -/
+def addReached? (hooks : Module.Hooks) (refines : Name) (type : Expr) :
+    TermElabM (Option (Name × Nat)) := do
+  let name := refines.appendAfter "_reached"
+  let env ← getEnv
+  let messages := (← getThe Core.State).messages
+  tryCatchRuntimeEx (do
+    if env.contains name then
+      throwError "covered: {name} exists already"
+    let reachedType := type.replace fun
+      | .const ``ReadCallRefines levels => some (.const ``ReadCallReached levels)
+      | _ => none
+    let refinesId := mkIdent (`_root_ ++ refines)
+    let value ← Term.withoutErrToSorry do
+      let value ← Term.elabTermEnsuringType (← `(fun value typed =>
+          ($refinesId value typed).elim fun signature claim =>
+            ⟨signature, claim.1, claim.2.1, claim.2.2.1,
+              ReadCallRefines.staticReached claim.2.2.2⟩)) reachedType
+      Term.synthesizeSyntheticMVarsNoPostponing
+      instantiateMVars value
+    if value.hasMVar || value.hasSorry then
+      throwError "covered: the reached claim of {refines} has holes"
+    let heartbeats ← hooks.addTheorem name reachedType value
+      s!"The claim of owned reads `{refines}` holds from every memory reached from an initial \
+        world with statics by emitted closure placements, constructor objects and stores into the \
+        reserved blocks (`ReadCallReached true`, by `ReadCallRefines.staticReached`): every such \
+        memory is related to its source state, has the counts and holds the reserved blocks as \
+        valid blocks (`EndToEnd.ClosureStaticReached.ready`, \
+        `EndToEnd.ClosureStaticReached.countsReady`), so the counted call keeps only the caller \
+        premise of `{refines}` on the memory. From any other memory the claim is `{refines}`, \
+        under `CountsReady` at the entry headroom."
+    return some (name, heartbeats))
+    fun _ => do
+      setEnv env
+      modifyThe Core.State fun state => { state with messages }
+      return none
+
 /-- The covered route after reads for `context.f` (`takes`), with borrowed reads when
 `takesAt false` takes the bodies and else with owned reads: `f.certified.inline_closure`, the
 inputs and line readinesses of the other members (`Module.addMembers` with the inline-closure
@@ -292,7 +338,8 @@ target per member over `Closing.moduleFunctions`, the ground statics of the bodi
 `Closing.Input.program_eq_headerProgram`), the costs `CoveredRoute.costs?` and per member the
 `CoveredRoute.fuel` and `CoveredRoute.budget` of its body. `none`, with the environment and the
 messages restored, when the route does not take the bodies, a member is not of the line route or
-the kernel rejects a check, also at a resource limit. -/
+the kernel rejects a check, also at a resource limit. With owned reads, also the claim from the
+memories reached from an initial world with statics (`addReached?`), when it is proved. -/
 def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Name) :
     TermElabM (Option CoveredRoute.Outcome) := do
   let some index := context.members.head? | return none
@@ -357,9 +404,10 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
         (claim level 1, from `Closing.Input.exists_readModule {persistent}`, one kernel \
         evaluation of `checkReads {persistent}` per member), with the premise \
         {premise persistent}."
+    let reached ← if persistent then addReached? hooks refinesName type else pure none
     return some { cost := costs bodies.head!.1,
                   theorems := #[(inlineName, inlineHeartbeats)] ++ memberCosts ++
-                    #[(refinesName, heartbeats)],
+                    #[(refinesName, heartbeats)] ++ reached.toArray,
                   premise := premise persistent })
     fun _ => do
       setEnv env

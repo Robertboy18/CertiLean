@@ -23,9 +23,10 @@ otherwise and `String.Pos.Raw.get` gives the `UInt32` code point of the characte
 position of a string or past its end; the run continues with that result
 bound to the destination of the `let`. The model has no step of `Array.push` on a shared or full
 array, so the claim says nothing of a run that needs the copy or the growth of `lean_array_push`. The C side is the run of the function under
-the tie of the array route `RouteTie (StringsDefined program)` (its arrays, and its strings when
-the program defines the C function of an operation on strings), at a runtime that includes the
-contracts of `arrayEntries`.
+the tie of the array route `GatedRouteTie (StringsDefined program) (ThunksDefined program)` (its
+arrays, its strings when the program defines the C function of an operation on strings or of
+`Thunk.get`, and its forced thunks only when the program defines `lean_thunk_get_own`), at a
+runtime that includes the contracts of `arrayEntries`.
 
 * `ArrayModuleCallRefinesAt`, `ArrayModuleCallRefines`: the claim of a declaration of a module `P`
   at the source model with the `Array` calls whose calls of the declarations of `P` run their
@@ -55,7 +56,7 @@ contracts of `arrayEntries`.
   calls.** For every input whose callee entry is ready, at every runtime that includes the
   contracts of `arrayEntries`, in every program whose definitions at the identifiers of the C
   names of the operations are their callees (`defines`, the premise of
-  `RouteTie.arrayCallsRefineAt`), for a declaration whose name is no operation of the table, a
+  `GatedRouteTie.arrayCallsRefineAt`), for a declaration whose name is no operation of the table, a
   body certified over the generated callee at the primitives with the partial applications at the
   arity of the declaration (`CalleeBodyReady`) that passes `ContractLine.check` refines
   (`ArrayCallRefinesAt`). `Closing.Input.CalleeEntryReady.arrayCallRefines` is it at the runtime of
@@ -80,7 +81,8 @@ open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
-open CertiLean.Tactic.Certify.ArrayCall (ArrayTie RouteTie StringsDefined arrayEntries)
+open CertiLean.Tactic.Certify.ArrayCall (ArrayTie GatedRouteTie StringsDefined ThunksDefined
+  arrayEntries)
 
 /--
 The Clight function `function` of the checked program `program` refines the impure LCNF body `code`
@@ -90,12 +92,16 @@ projection identifiers `projectionIds`: in the model of the top-half primitives 
 the `Array` table (`Primitives.withArrayCalls`) whose calls of the declarations of `P` run their
 bodies (`Primitives.closeCalls P`), every terminating run of `code` entered with arguments of the
 parameter types of `declaration`, bound in the frame `Source.Model.enter state`, to `result` in
-`bodyState` is a `ClightCallRunAt (RouteTie (StringsDefined program))` of `function`, from the
+`bodyState` is a `ClightCallRunAt (GatedRouteTie (StringsDefined program) (ThunksDefined program))`
+of `function`, from the
 arguments of the parameters that are not void (`nonvoidEntries`), the arguments the C function
 takes, from `state` to `Source.Model.leave state bodyState` with `result`, which has the generated
 type of the result type of `declaration`: from every caller world whose array objects are tied to
-memory, and its string objects too when `program` defines the C function of an operation on
-strings (`StringsDefined`), to such a world.
+memory, and its string objects too when `program` defines the C function of an operation on strings
+or of `Thunk.get` (`StringsDefined`), and its forced thunk objects too when `program` defines
+`lean_thunk_get_own` (`ThunksDefined`), to such a world. A program that defines string operations
+but not `lean_thunk_get_own` constrains no forced thunk of the caller heap
+(`GatedRouteTieAt.of_not_thunk`).
 -/
 def ArrayModuleCallRefinesAt (program : CheckedProgram) (runtime : Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) (P : List (Decl .impure))
@@ -106,9 +112,10 @@ def ArrayModuleCallRefinesAt (program : CheckedProgram) (runtime : Runtime.Inter
         declaration.params.toList arguments (Source.Model.enter state) = some entryState →
     Exec (CertiLean.Runtime.model (Source.Model.prims.withArrayCalls.closeCalls P))
         .empty entryState code (.returned result bodyState) →
-    ClightCallRunAt (RouteTie (StringsDefined program)) program runtime projectionIds function
-      (GeneratedValueType · declaration.type) (nonvoidEntries declaration.params.toList arguments)
-      state (Source.Model.leave state bodyState) result
+    ClightCallRunAt (GatedRouteTie (StringsDefined program) (ThunksDefined program)) program runtime
+      projectionIds function (GeneratedValueType · declaration.type)
+      (nonvoidEntries declaration.params.toList arguments) state
+      (Source.Model.leave state bodyState) result
 
 /--
 `ArrayModuleCallRefinesAt` at the module `[declaration]`: the claim of one declaration, whose calls
@@ -124,7 +131,7 @@ def ArrayCallRefinesAt (program : CheckedProgram) (runtime : Runtime.Interface)
 /-- **An array-only program needs the array tie alone.** In a program that defines the C function
 of no operation on strings (`¬ StringsDefined program`), `ArrayCallRefinesAt` gives a
 `ClightCallRunAt ArrayTie`: from every caller world whose array objects are tied to memory,
-whatever its strings, to such a world (`RouteTie.of_not`). -/
+whatever its strings, to such a world (`GatedRouteTie.of_not`). -/
 theorem ArrayCallRefinesAt.arrays {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
     {declaration : Decl .impure} {code : Code .impure}
@@ -140,7 +147,8 @@ theorem ArrayCallRefinesAt.arrays {program : CheckedProgram} {runtime : Runtime.
       ClightCallRunAt ArrayTie program runtime projectionIds function
         (GeneratedValueType · declaration.type) (nonvoidEntries declaration.params.toList arguments)
         state (Source.Model.leave state bodyState) result := by
-  rw [← CertiLean.Tactic.Certify.ArrayCall.RouteTie.of_not none]
+  rw [← CertiLean.Tactic.Certify.ArrayCall.GatedRouteTie.of_not (thunks := ThunksDefined program)
+    none]
   exact refines
 
 /-- The runtime of the closed theorems `dispatcher program` extended by the calls of the contracts
@@ -244,7 +252,7 @@ structure _root_.CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.Externals
 
 /-- At the callees `ArrayCallees.ofNodup program _` that are the externals of the table, the
 definitions of `program` at the identifiers of the C names of the operations are their callees: the
-premise `defines` of `RouteTie.arrayCallsRefineAt`. -/
+premise `defines` of `GatedRouteTie.arrayCallsRefineAt`. -/
 theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.Externals.defines
     {program : CheckedProgram} {nodup : (program.input.definitions.map Prod.fst).Nodup}
     (externals : (ArrayCallees.ofNodup program nodup).Externals) :
@@ -297,19 +305,84 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.Externals.d
   · exact (Option.some.inj (present.symm.trans found)).symm
 
 /--
+**The knot of a module with `Array` calls, under any invariant of the memory, from the calls of the
+modeled externs.**
+
+For a module `P` and a function map `functions` that maps no name of an operation of the `Array`
+table (`notArray`): if the typed calls of the modeled externs refine under the invariant `good` from
+the arguments that the C functions take (`primitiveRuns`), the bodies of `P` refine under `good` at
+the primitives with the `Array` calls and the partial applications at the arities of `P` in both
+argument forms (`BodiesRefineAtEntries`) and every function that `functions` maps a declaration of
+`P` to has one parameter per parameter of the declaration that is not void (`length`), then for
+every declaration of `P` with the body `code` whose name `functions` maps to `function`, every
+terminating run of `code` at the source model with the `Array` calls whose calls of the
+declarations of `P` run their bodies, entered with arguments of the parameter types, is a
+`ClightCallRunAt good` of `function` from the arguments of the parameters that are not void
+(`nonvoidEntries`). A call of a modeled extern refines by `primitiveRuns`, a call of the table
+because `functions` maps none of its names; the knot is `callsRefineEntriesAt_closeCalls` at the
+primitives with the `Array` calls. `primitiveRuns` holds with no run when `functions` maps no name
+of a modeled extern (`arrayModuleKnotRunAt`), and over a map linked with the functions of `lean.h`
+rows (`Header.callsRefineAt_externLinks`) when `good` survives a call that keeps every existing
+block (`arrayModuleCallRunAt_linked`).
+-/
+theorem arrayModuleKnotRunWith
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+    {functions : Name → Option Clight.Function}
+    (primitiveRuns :
+      CallsRefineWith
+        (fun name => EntriesRun (ClightCallRunAt good program runtime projectionIds) P name) P
+        functions Source.Model.prims.call)
+    (notArray : ∀ op : Source.Model.ArrayOp, functions op.name = none)
+    (bodies :
+      BodiesRefineAtEntries good program runtime projectionIds P
+        (Source.Model.prims.withArrayCalls.withPartialApply (GlobalInfo.ofDecls P)) functions)
+    (length :
+      ∀ d ∈ P, ∀ function, functions d.name = some function →
+        (d.params.toList.filter (!·.type.isVoid)).length = function.parameters.length)
+    {declaration : Decl .impure} (member : declaration ∈ P) {code : Code .impure}
+    (value : declaration.value = .code code) {function : Clight.Function}
+    (mapped : functions declaration.name = some function) :
+    ∀ arguments state entryState result bodyState,
+      ParametersTyped declaration.params.toList arguments →
+      bindParams (CertiLean.Runtime.model (Source.Model.prims.withArrayCalls.closeCalls P))
+          declaration.params.toList arguments (Source.Model.enter state) = some entryState →
+      Exec (CertiLean.Runtime.model (Source.Model.prims.withArrayCalls.closeCalls P))
+          .empty entryState code (.returned result bodyState) →
+      ClightCallRunAt good program runtime projectionIds function
+        (GeneratedValueType · declaration.type) (nonvoidEntries declaration.params.toList arguments)
+        state (Source.Model.leave state bodyState) result := by
+  have entries :=
+    callsRefineEntriesAt_closeCalls (primitives := Source.Model.prims.withArrayCalls)
+      (fun name arguments state finalState result call function called => by
+        rcases call.2 with prim | ⟨op, named, -⟩
+        · exact primitiveRuns name arguments state finalState result ⟨call.1, prim⟩ function
+            called
+        · change op.name = _ at named
+          rw [← named, notArray op] at called
+          cases called)
+      length bodies
+  have refined :=
+    CallsRefineWith.ofEntries (run := ClightCallRunAt good program runtime projectionIds)
+      (fun _ _ _ _ _ _ _ length filtered ran => ClightCallRunAt.allArguments length filtered ran)
+      length entries
+  intro arguments state entryState result bodyState typed bound execution
+  exact bodies (Source.Model.prims.withArrayCalls.closeCalls P).call
+    (fun _ _ _ _ _ call => call) refined entries declaration member code value function mapped
+    arguments
+    state entryState result bodyState typed
+    ((Source.bindParams_withCall
+      (rt := CertiLean.Runtime.model
+        (Source.Model.prims.withArrayCalls.withPartialApply (GlobalInfo.ofDecls P)))
+      (Source.Model.prims.withArrayCalls.closeCalls P).call _ _ _).symm.trans bound)
+    execution
+
+/--
 **The knot of a module with `Array` calls, under any invariant of the memory.**
 
-For a module `P` and a function map `functions` that maps no name of a modeled extern
-(`notExtern`) and no name of an operation of the `Array` table (`notArray`): if the bodies of `P`
-refine under the invariant `good` at the primitives with the `Array` calls and the partial
-applications at the arities of `P` in both argument forms (`BodiesRefineAtEntries`) and every
-function that `functions` maps a declaration of `P` to has one parameter per parameter of the
-declaration that is not void (`length`), then for every declaration of `P` with the body `code`
-whose name `functions` maps to `function`, every terminating run of `code` at the source model with
-the `Array` calls whose calls of the declarations of `P` run their bodies, entered with arguments of
-the parameter types, is a `ClightCallRunAt good` of `function` from the arguments of the parameters
-that are not void (`nonvoidEntries`). The primitive calls refine because `functions` maps none of
-their names; the knot is `callsRefineEntriesAt_closeCalls` at the primitives with the `Array` calls.
+`arrayModuleKnotRunWith` at a function map `functions` that maps no name of a modeled extern
+(`notExtern`): no call of a modeled extern has a C function, so `primitiveRuns` holds with no run.
 -/
 theorem arrayModuleKnotRunAt
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
@@ -335,34 +408,12 @@ theorem arrayModuleKnotRunAt
           .empty entryState code (.returned result bodyState) →
       ClightCallRunAt good program runtime projectionIds function
         (GeneratedValueType · declaration.type) (nonvoidEntries declaration.params.toList arguments)
-        state (Source.Model.leave state bodyState) result := by
-  have unmapped : ∀ name arguments state finalState result,
-      Source.Model.prims.withArrayCalls.call name arguments state finalState result →
-        functions name = none := by
-    intro name _ _ _ _ call
-    rcases call with prim | ⟨op, named, -⟩
-    · exact notExtern name (Source.Model.Prim.mem_primNames prim)
-    · exact named ▸ notArray op
-  have entries :=
-    callsRefineEntriesAt_closeCalls (primitives := Source.Model.prims.withArrayCalls)
-      (fun name _ _ _ _ call _ called => by
-        rw [unmapped name _ _ _ _ call.2] at called
-        cases called)
-      length bodies
-  have refined :=
-    CallsRefineWith.ofEntries (run := ClightCallRunAt good program runtime projectionIds)
-      (fun _ _ _ _ _ _ _ length filtered ran => ClightCallRunAt.allArguments length filtered ran)
-      length entries
-  intro arguments state entryState result bodyState typed bound execution
-  exact bodies (Source.Model.prims.withArrayCalls.closeCalls P).call
-    (fun _ _ _ _ _ call => call) refined entries declaration member code value function mapped
-    arguments
-    state entryState result bodyState typed
-    ((Source.bindParams_withCall
-      (rt := CertiLean.Runtime.model
-        (Source.Model.prims.withArrayCalls.withPartialApply (GlobalInfo.ofDecls P)))
-      (Source.Model.prims.withArrayCalls.closeCalls P).call _ _ _).symm.trans bound)
-    execution
+        state (Source.Model.leave state bodyState) result :=
+  arrayModuleKnotRunWith
+    (fun name _ _ _ _ call _ called => by
+      rw [notExtern name (Source.Model.Prim.mem_primNames call.2)] at called
+      cases called)
+    notArray bodies length member value mapped
 
 /--
 **The knot of a module with `Array` calls from the calls of a precondition.**
@@ -448,7 +499,8 @@ and a function map that maps no name of a modeled extern (`notExtern`) and no na
 of the table (`notArray`): every declaration of `P` whose name `functions` maps to `function`
 refines its body at the source model with the `Array` calls under the calls of `P`
 (`ArrayModuleCallRefinesAt`). A body may call a declaration of `P`. The bodies are
-`RouteTie.bodiesRefineAt`; the knot is `arrayModuleKnotRunAt`.
+`GatedRouteTie.bodiesRefineAt` at `thunks := ThunksDefined program`; the knot is
+`arrayModuleKnotRunAt`.
 -/
 theorem arrayModuleCallRunAt
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -483,7 +535,7 @@ theorem arrayModuleCallRunAt
     (mapped : functions declaration.name = some function) :
     ArrayModuleCallRefinesAt program runtime projectionIds P function declaration code :=
   arrayModuleKnotRunAt notExtern notArray
-    (RouteTie.bodiesRefineAt checkedProgramInput callees lines includes defines notOwned)
+    (GatedRouteTie.bodiesRefineAt checkedProgramInput callees lines includes defines notOwned id)
     (fun d member _ mapped => (callees d member).elim fun ready =>
       (ready.entriesCallee checkedProgramInput).parameters_length mapped)
     member value mapped
@@ -523,6 +575,81 @@ theorem arrayModuleCallRefines
   arrayModuleCallRunAt checkedProgramInput (callees ghost) lines
     (ContractLayer.includesOf_union arrayEntries _ ghost) externals.defines notOwned notExtern
     notArray member value mapped
+
+/--
+**The claim of the certified bodies of a module with `Array` calls and `lean.h` links.**
+
+`arrayModuleCallRunAt` over the function map `functions` linked with a list `links` of extern
+names with Clight functions, each the body of a `lean.h` row or of a conversion of its name
+(`Header.ExternLink`, `linked`), for a program whose runtime header has the literal certificate
+`header`: let the callees of `P` be ready over the linked map
+`fun name => (functions name).or (links.lookup name)` (`callees`), let `P` declare no name of a
+modeled extern (`undeclared`), `functions` map none (`notExtern`) and neither `functions` nor
+`links` map a name of an operation of the table (`notArray`, `notLinked`). Then every declaration
+of `P` whose name the linked map takes to `function` refines its body at the source model with the
+`Array` calls under the calls of `P` (`ArrayModuleCallRefinesAt`). A call of a linked extern runs
+its `lean.h` body, which keeps every existing block, so it keeps the gated tie
+(`Header.callsRefineAt_externLinks`, `TieKeeps.preserve` of `GatedRouteTie.keeps`); the knot is
+`arrayModuleKnotRunWith`.
+-/
+theorem arrayModuleCallRunAt_linked
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
+    {P : List (Decl .impure)} {functions : Name → Option Clight.Function}
+    {links : List (Name × Clight.Function)}
+    (checkedProgramInput : program.input = certified.program)
+    (header : Clight1.LiteralRuntimeHeader.BoundaryCertificate LP64ClightContext.context
+      runtimeHeader)
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
+    (callees :
+      ∀ d ∈ P,
+        Nonempty
+          (ReadyCallee certified program runtime projectionIds P
+            (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))
+            (fun name => (functions name).or (links.lookup name)) d))
+    {checked : List (Decl .impure)} {excluded : List Name}
+    (lines :
+      ∀ d ∈ P, ∀ code, d.value = .code code → ContractLine.check excluded checked code = true)
+    (includes : ContractLayer.IncludesOf arrayEntries runtime ghost)
+    (defines :
+      ∀ (op : Source.Model.ArrayOp) (identifier : Clight.Ident) (fundef : Clight.Fundef),
+        LP64ClightContext.context.identifier op.symbol = some identifier →
+          (identifier, .function fundef) ∈ program.input.definitions →
+            fundef = Tactic.Certify.ArrayCall.callee op)
+    (notOwned : ¬ Tactic.Certify.ArrayCall.OwnedDefined program)
+    (undeclared : ∀ d ∈ P, d.name ∉ Source.primNames)
+    (notExtern : ∀ name ∈ Source.primNames, functions name = none)
+    (notArray : ∀ op : Source.Model.ArrayOp, functions op.name = none)
+    (notLinked : ∀ op : Source.Model.ArrayOp, links.lookup op.name = none)
+    {declaration : Decl .impure} (member : declaration ∈ P) {code : Code .impure}
+    (value : declaration.value = .code code) {function : Clight.Function}
+    (mapped : (functions declaration.name).or (links.lookup declaration.name) = some function) :
+    ArrayModuleCallRefinesAt program runtime projectionIds P function declaration code :=
+  arrayModuleKnotRunWith (good := GatedRouteTie (StringsDefined program) (ThunksDefined program))
+    (CallsRefineWith.entries (primsCall_outside undeclared)
+      (CallsRefineAt.or
+        (fun name _ _ _ _ call _ called => by
+          rw [notExtern name (Source.Model.Prim.mem_primNames call.2)] at called
+          cases called)
+        (Header.callsRefineAt_externLinks certified program checkedProgramInput header runtime
+          projectionIds linked undeclared
+          fun _ _ _ _ _ _ relation holds extension preservation =>
+            (GatedRouteTie.keeps _ _ projectionIds).preserve holds relation extension
+              preservation)))
+    (fun op => by
+      show (functions op.name).or (links.lookup op.name) = none
+      rw [notArray op, notLinked op]
+      rfl)
+    (GatedRouteTie.bodiesRefineAt checkedProgramInput callees lines includes defines notOwned id)
+    (fun d member _ mapped => (callees d member).elim fun ready =>
+      (ready.entriesCallee checkedProgramInput).parameters_length mapped)
+    member value mapped
 
 namespace Closing.Input
 
@@ -611,6 +738,64 @@ theorem CalleeEntryReady.arrayCallRefines (ready : input.CalleeEntryReady)
     ArrayCallRefines input.program input.function input.declaration input.code := fun ghost =>
   ready.arrayCallRunAt body (ContractLayer.includesOf_union arrayEntries _ ghost) externals.defines
     notArray (bodyReady ghost) line notOwned
+
+/-- A property of the code of the declaration holds at every code of a declaration of the module
+`[input.declaration]`: the premise `lines` of the module claims at one declaration. -/
+theorem CalleeEntryReady.singletonCode (ready : input.CalleeEntryReady)
+    {holds : Code .impure → Prop} (line : holds input.code) :
+    ∀ d ∈ [input.declaration], ∀ code, d.value = .code code → holds code := by
+  intro d member code value
+  rw [List.mem_singleton] at member
+  subst member
+  cases value.symm.trans ready.value
+  exact line
+
+/-- The names of the operations of the `Array` table are not in the list `links` when the
+kernel's reduction of `List.all` over `Source.Model.ArrayOp.all` says so: the premise `notLinked`
+of `arrayModuleCallRunAt_linked`. -/
+theorem notLinked_of_all {links : List (Name × Clight.Function)}
+    (notLinked :
+      (Source.Model.ArrayOp.all.all fun op => (links.lookup op.name).isNone) = true)
+    (op : Source.Model.ArrayOp) : links.lookup op.name = none :=
+  Option.isNone_iff_eq_none.mp (List.all_eq_true.mp notLinked op (Source.Model.ArrayOp.mem_all op))
+
+/-- **The claim of a body with `Array` calls and `lean.h` links.** `CalleeEntryReady.arrayCallRefines`
+over the function map of the declaration linked with a list `links` of `lean.h` rows and
+conversions (`Header.ExternLink`, `linked`) that names no operation of the table (`notLinked`,
+decided by the kernel): the body certified over `input.linkedFunctions links` at every ghost
+refines (`ArrayCallRefines`). It is `arrayModuleCallRunAt_linked` at the module
+`[input.declaration]`, the literal header of the configuration of the input
+(`Closing.Input.headerCertificates`) and the runtime of every ghost
+(`ContractLayer.includesOf_union`, `ArrayCallees.Externals.defines`). -/
+theorem CalleeEntryReady.arrayCallRefines_linked (ready : input.CalleeEntryReady)
+    (body : input.CalleeBody) {links : List (Name × Clight.Function)}
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
+    (notLinked :
+      (Source.Model.ArrayOp.all.all fun op => (links.lookup op.name).isNone) = true)
+    {nodup : (input.program.input.definitions.map Prod.fst).Nodup}
+    (externals : (ArrayCallees.ofNodup input.program nodup).Externals)
+    (notArray : input.declaration.name ∉ Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name)
+    (bodyReady :
+      ∀ ghost : MpzGhost,
+        CalleeBodyReady input.programCertificate input.program (arrayRuntime input.program ghost)
+          dispatcherIds [input.declaration]
+          (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
+          (input.linkedFunctions links)
+          (ready.callee body input.program (arrayRuntime input.program ghost)) input.code)
+    {excluded : List Name}
+    (line : ContractLine.check excluded [input.declaration] input.code = true)
+    (notOwned : ¬ Tactic.Certify.ArrayCall.OwnedDefined input.program) :
+    ArrayCallRefines input.program input.function input.declaration input.code := fun ghost => by
+  obtain ⟨header⟩ := input.headerCertificates.2
+  have own := input.linkedFunctions_declaration links
+  exact arrayModuleCallRunAt_linked (certified := input.programCertificate)
+    (functions := input.functions) rfl header linked
+    (List.forall_mem_singleton.mpr
+      ⟨⟨ready.callee body input.program (arrayRuntime input.program ghost), rfl, rfl, own,
+        bodyReady ghost⟩⟩) (ready.singletonCode line)
+    (ContractLayer.includesOf_union arrayEntries _ ghost) externals.defines notOwned
+    ready.undeclared (ready.functions_unmapped notArray).1 (ready.functions_unmapped notArray).2
+    (notLinked_of_all notLinked) (List.mem_singleton_self _) ready.value own
 
 end Closing.Input
 

@@ -19,7 +19,8 @@ program:
 * `CountedClightCallReturnAt.callRunAbove`: the counted call to the caller of a callee with a
   `CountedClightCallReturnAt premise` runs from the caller worlds of every `above` that gives
   `premise` at valid reserved blocks (`CountedClightCallRunAbove`, `Heap/CallLet.lean`), at every
-  caller frame;
+  caller frame; `CountedClightCallReturnAt.callRunAboveTo`, also from the caller states of every
+  `good` that, with `above`, gives `premise`;
 * `CoveredTablesWarm.warmRoot`, `CoveredTablesWarm.of_valid`: the placed statics and warm once
   cells of `CoveredTablesWarm` have a `WarmRoot` when they hold at the root, and give
   `CoveredTablesWarm` at valid reserved blocks.
@@ -38,8 +39,38 @@ open CertiLean.EmitC.Simulation
 open CertiLean.Simulation.Concrete.Heap
 
 /-- The counted call of a callee with a `CountedClightCallReturnAt premise` steps back to every
+caller frame with the result in the temporary, from the caller worlds of every `above` and the
+caller states of every `good` that give `premise` when the reserved blocks are valid (`of`). -/
+theorem CountedClightCallReturnAt.callRunAboveTo
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
+    {premise above : (Block → Prop) → BlockAllocation → Memory.State → Prop}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {resultTyped : Runtime.Value → Prop} {headroom finalHeadroom : Nat}
+    {arguments : List Runtime.Value} {state finalState : Runtime.State} {result : Runtime.Value}
+    (of :
+      ∀ reserved allocation memory, above reserved allocation memory →
+        (∀ block, reserved block → memory.validBlock block) → good allocation state memory →
+          premise reserved allocation memory)
+    (run :
+      CountedClightCallReturnAt premise program runtime projectionIds function resultTyped
+        headroom finalHeadroom arguments state finalState result) :
+    CountedClightCallRunAboveTo above good (fun _ _ _ => True) program runtime projectionIds
+      function resultTyped headroom finalHeadroom arguments state finalState result := by
+  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
+    temporary holds relation counts goodHolds valid related casted
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame,
+      finalRelation, finalCounts, valueRelated, typed⟩ :=
+    run reserved allocation memory argumentValues relation counts valid
+      (of reserved allocation memory holds valid goodHolds) related casted
+  exact ⟨resultValue, finalMemory, finalAllocation, _,
+    steps.callReturn (some temporary) caller callerLocals callerTemps continuation, extension,
+    frame, finalRelation, finalCounts, trivial, valueRelated, typed⟩
+
+/-- The counted call of a callee with a `CountedClightCallReturnAt premise` steps back to every
 caller frame with the result in the temporary, from the caller worlds of every `above` that gives
-`premise` when the reserved blocks are valid (`of`). -/
+`premise` when the reserved blocks are valid (`of`): `CountedClightCallReturnAt.callRunAboveTo`
+at the `good` that always holds. -/
 theorem CountedClightCallReturnAt.callRunAbove
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
@@ -53,16 +84,9 @@ theorem CountedClightCallReturnAt.callRunAbove
       CountedClightCallReturnAt premise program runtime projectionIds function resultTyped
         headroom finalHeadroom arguments state finalState result) :
     CountedClightCallRunAbove above (fun _ _ _ => True) program runtime projectionIds function
-      resultTyped headroom finalHeadroom arguments state finalState result := by
-  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-    temporary holds relation counts _ valid related casted
-  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame,
-      finalRelation, finalCounts, valueRelated, typed⟩ :=
-    run reserved allocation memory argumentValues relation counts valid
-      (of reserved allocation memory holds valid) related casted
-  exact ⟨resultValue, finalMemory, finalAllocation, _,
-    steps.callReturn (some temporary) caller callerLocals callerTemps continuation, extension,
-    frame, finalRelation, finalCounts, trivial, valueRelated, typed⟩
+      resultTyped headroom finalHeadroom arguments state finalState result :=
+  CountedClightCallReturnAt.callRunAboveTo
+    (fun reserved allocation memory holds valid _ => of reserved allocation memory holds valid) run
 
 /-- The placed statics and warm once cells of `CoveredTablesWarm` have a `WarmRoot` when they hold
 at the root (`StaticValues.PlacedAt.warmTransport`, `OnceStatics.Warm.warmTransport` and their

@@ -58,8 +58,11 @@ to the entry of the callee. The proof enters the callee in four steps.
   allocated since, whose block lies at or beyond the caller's frontier
   (`BlockEmbedding.Extends.fresh`), above every valid caller block.
 
-`GeneratedCallee.functionNames` is the emitted-function certificate of a callee, which the
-straight-line steps of its body consume.
+`JoinedCallee.functionNames` is the emitted-function certificate of a callee whose body may
+declare join points, read from the fields that a `JoinedCallee` keeps, so the separation of the
+callee's identifiers from the runtime helper names holds for every such callee.
+`GeneratedCallee.functionNames` is that certificate of the callee without its join-point field;
+the straight-line steps of its body consume it.
 
 `bodiesRefine_of_moduleCallees` is the module theorem: if every declaration of a module `P` is a
 `ModuleCallee` (a `GeneratedCallee` with the framed located simulation of its body under every
@@ -167,10 +170,34 @@ theorem BlockAllocation.ArgumentsRelation.length_eq {allocation : BlockAllocatio
 
 /--
 Argument values related to a list `arguments` with one entry per parameter of `parameters`, and
+cast to the C parameters of a function with one C parameter per parameter that is not void, leave
+no parameter void: the values are as many as the parameters that are not void and as the
+parameters.
+-/
+theorem BlockAllocation.ArgumentsRelation.filter_nonvoid {program : CheckedProgram}
+    {runtime : Runtime.Interface} {memory : Memory.State} {allocation : BlockAllocation}
+    {function : Clight.Function} {parameters : List (Param .impure)}
+    {arguments : List Runtime.Value} {argumentValues : List Value}
+    (related : allocation.ArgumentsRelation arguments argumentValues)
+    (length : parameters.length = arguments.length)
+    (filtered :
+      (parameters.filter fun parameter => !parameter.type.isVoid).length =
+        function.parameters.length)
+    (casted :
+      ArgumentsCasted program runtime memory (function.parameters.map Prod.snd) argumentValues) :
+    (parameters.filter fun parameter => !parameter.type.isVoid) = parameters := by
+  have all : (parameters.filter fun parameter => !parameter.type.isVoid).length =
+      parameters.length := by
+    rw [filtered, length, related.length_eq, ← casted.length_eq, List.length_map]
+  exact filter_nonvoid_of_nonvoid fun parameter member => by
+    simpa using List.length_filter_eq_length_iff.1 all parameter member
+
+/--
+Argument values related to a list `arguments` with one entry per parameter of `parameters`, and
 cast to the C parameters of a function with one C parameter per parameter that is not void, are
 related to the entries of the parameters that are not void (`nonvoidEntries`): the values are as
-many as the parameters that are not void and as the parameters, so no parameter is void and
-`nonvoidEntries` keeps every argument.
+many as the parameters that are not void and as the parameters, so no parameter is void
+(`ArgumentsRelation.filter_nonvoid`) and `nonvoidEntries` keeps every argument.
 -/
 theorem BlockAllocation.ArgumentsRelation.nonvoid {program : CheckedProgram}
     {runtime : Runtime.Interface} {memory : Memory.State} {allocation : BlockAllocation}
@@ -184,12 +211,28 @@ theorem BlockAllocation.ArgumentsRelation.nonvoid {program : CheckedProgram}
     (casted :
       ArgumentsCasted program runtime memory (function.parameters.map Prod.snd) argumentValues) :
     allocation.ArgumentsRelation (nonvoidEntries parameters arguments) argumentValues := by
-  have all : (parameters.filter fun parameter => !parameter.type.isVoid).length =
-      parameters.length := by
-    rw [filtered, length, related.length_eq, ← casted.length_eq, List.length_map]
   rw [nonvoidEntries_of_nonvoid fun parameter member => by
-    simpa using List.length_filter_eq_length_iff.1 all parameter member]
+    simpa using List.filter_eq_self.1 (related.filter_nonvoid length filtered casted) parameter
+      member]
   exact related
+
+/-- Source and Clight values related by an allocation keep the relation at the entries of the
+parameters that `drop` does not mark (`presentEntries`). -/
+theorem BlockAllocation.ArgumentsRelation.presentEntries {allocation : BlockAllocation}
+    (drop : Param .impure → Bool) :
+    ∀ (parameters : List (Param .impure)) {sources : List Runtime.Value} {targets : List Value},
+      allocation.ArgumentsRelation sources targets →
+        allocation.ArgumentsRelation (Runtime.presentEntries drop parameters sources)
+          (Runtime.presentEntries drop parameters targets)
+  | [], _, _, related => related
+  | _ :: _, _, _, .nil => .nil
+  | parameter :: parameters, _, _, .cons head tail => by
+      have ih := presentEntries drop parameters tail
+      by_cases dropped : drop parameter = true
+      · simpa [Runtime.presentEntries, dropped] using ih
+      · simp only [Bool.not_eq_true] at dropped
+        simp only [Runtime.presentEntries, dropped, Bool.false_eq_true, ↓reduceIte]
+        exact .cons head ih
 
 /--
 A run of a Clight function with one C parameter per non-void parameter of `parameters`, from the
@@ -214,6 +257,27 @@ theorem ClightCallRun.allArguments {program : CheckedProgram} {runtime : Runtime
     temporary relation valid related casted
   exact run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
     temporary relation valid (related.nonvoid length filtered casted) casted
+
+/-- `ClightCallRun.allArguments` between a premise `pre` and a fact `post`: a run of a Clight
+function with one C parameter per non-void parameter of `parameters` from the non-void entries
+(`nonvoidEntries`) of a list `arguments` with one entry per parameter is its run from `arguments`
+(`BlockAllocation.ArgumentsRelation.nonvoid`). -/
+theorem ClightCallRunBetween.allArguments
+    {pre post : BlockAllocation → Runtime.State → Memory.State → Prop}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
+    {resultTyped : Runtime.Value → Prop} {parameters : List (Param .impure)}
+    {arguments : List Runtime.Value} {state finalState : Runtime.State} {result : Runtime.Value}
+    (length : parameters.length = arguments.length)
+    (filtered :
+      (parameters.filter fun parameter => !parameter.type.isVoid).length =
+        function.parameters.length)
+    (run : ClightCallRunBetween pre post program runtime projectionIds function resultTyped
+      (nonvoidEntries parameters arguments) state finalState result) :
+    ClightCallRunBetween pre post program runtime projectionIds function resultTyped arguments
+      state finalState result :=
+  fun _ _ _ _ _ _ _ _ _ relation holds valid related casted =>
+    run _ _ _ _ _ _ _ _ _ relation holds valid (related.nonvoid length filtered casted) casted
 
 /-- Related argument lists stay related in an extending world. -/
 theorem BlockAllocation.ArgumentsRelation.transport {earlier later : BlockAllocation}
@@ -651,10 +715,10 @@ theorem GeneratedCallee.parameters_length {program : CheckedProgram} {runtime : 
       callee.lowered.function.parameters.length :=
   callee.toJoinedCallee.parameters_length
 
-/-- The emitted-function certificate of a generated callee, from which the separation of its
-identifiers from the runtime helper names is derived. -/
-def GeneratedCallee.functionNames {program : CheckedProgram} {runtime : Runtime.Interface}
-    (callee : GeneratedCallee program runtime) :
+/-- The emitted-function certificate of a callee whose body may declare join points, from which
+the separation of its identifiers from the runtime helper names is derived. -/
+def JoinedCallee.functionNames {program : CheckedProgram} {runtime : Runtime.Interface}
+    (callee : JoinedCallee program runtime) :
     OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
       (model := clightModel program runtime) (clightContext := LP64ClightContext.context)
       callee.directContext callee.lowered.function where
@@ -671,6 +735,15 @@ def GeneratedCallee.functionNames {program : CheckedProgram} {runtime : Runtime.
   active := callee.active
   value_eq := callee.value
   emission := callee.functionEmission
+
+/-- The emitted-function certificate of a generated callee: the certificate of the callee that
+forgets its join-point field (`JoinedCallee.functionNames`). -/
+def GeneratedCallee.functionNames {program : CheckedProgram} {runtime : Runtime.Interface}
+    (callee : GeneratedCallee program runtime) :
+    OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+      (model := clightModel program runtime) (clightContext := LP64ClightContext.context)
+      callee.directContext callee.lowered.function :=
+  callee.toJoinedCallee.functionNames
 
 /-- Entering a callee whose body may declare join points under the continuation
 `continuation`: function entry from a caller memory related to `state`, with argument values

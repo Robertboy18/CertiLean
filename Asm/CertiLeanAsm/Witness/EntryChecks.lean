@@ -24,7 +24,7 @@ open CertiLean.EmitC
 
 entry_witness EntryParen
   (recording := CertiLean.EndToEnd.Examples.identity.certified.record)
-  (certificate := ⟨recording, false, false, 0, .fragment .return⟩)
+  (certificate := ⟨⟨recording, false, false, 0⟩, .fragment .return⟩)
   (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
   (temp := LP64ClightContext.freshIdentifier 0)
   (arguments := [.uint32 3]) (result := .uint32 3) (word := 3)
@@ -43,7 +43,7 @@ example (xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls)
 
 entry_witness EntryLambda
   (recording := CertiLean.EndToEnd.Examples.identity.certified.record)
-  (certificate := ⟨recording, false, false, 0, .fragment .return⟩)
+  (certificate := ⟨⟨recording, false, false, 0⟩, .fragment .return⟩)
   (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
   (temp := LP64ClightContext.freshIdentifier 0)
   (arguments := [.uint32 3]) (result := .uint32 3) (word := 3)

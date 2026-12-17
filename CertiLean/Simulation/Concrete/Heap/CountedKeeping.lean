@@ -20,7 +20,7 @@ from the steps of the primitives to whole runs and to the closed calls of a modu
   counted ends in a state whose heap keeps them (`State.KeepsCounted`, back in the locals of the
   first state);
 * `Primitives.KeepsCounted.closedCall`: when the primitives keep counted objects counted, so do
-  the primitives whose calls are the closed calls of a module over them;
+  the primitives whose calls are among the closed calls of a module over them;
 * `Source.Model.prims_keepsCounted`: the primitives of the source models of certify keep counted
   objects counted (their literals, boxes and modeled externs allocate counted objects or change
   a count without making it uncounted, and their decrements and deletions free objects or lower
@@ -65,19 +65,21 @@ theorem _root_.CertiLean.Exec.keepsCounted {primitives : Primitives}
     execution (.inl fun step _ => ⟨trivial, heap (keeps.delete step)⟩) trivial).1.2
 
 /-- **Closed calls keep counted objects counted.** When the primitives keep counted objects
-counted, the primitives whose calls are the closed calls of a module `P` over them do too: a call
-of a declaration of `P` binds its parameters on the caller's heap, runs the body, whose calls keep
-counted objects counted by induction (`Source.closedCall_induction`, `Exec.keepsCounted`), and
-returns to the caller's locals. -/
+counted, the primitives whose calls `R` are among the closed calls of a module `P` over them
+(`closed`) do too: a call of a declaration of `P` binds its parameters on the caller's heap, runs
+the body, whose calls keep counted objects counted by induction (`Source.closedCall_induction`,
+`Exec.keepsCounted`), and returns to the caller's locals. -/
 theorem Primitives.KeepsCounted.closedCall {primitives : Primitives}
-    (keeps : primitives.KeepsCounted) {P : List (Decl .impure)} :
-    Primitives.KeepsCounted
-      { primitives with
-        call :=
-          Source.closedCall (rt := model primitives) P primitives.call
-            Source.Model.enter Source.Model.leave } :=
+    (keeps : primitives.KeepsCounted) {P : List (Decl .impure)}
+    {R : Source.CallRel (model primitives)}
+    (closed :
+      ∀ name arguments state later result, R name arguments state later result →
+        Source.closedCall (rt := model primitives) P primitives.call Source.Model.enter
+          Source.Model.leave name arguments state later result) :
+    Primitives.KeepsCounted { primitives with call := R } :=
   { keeps with
-    call := fun called => by
+    call := fun called' => by
+      have called := closed _ _ _ _ _ called'
       refine Source.closedCall_induction (rt := model primitives)
         (T := fun _ _ state later _ => State.KeepsCounted state later) ?_ ?_ called
       · intro _ _ _ _ _ primitive
@@ -95,6 +97,19 @@ theorem Primitives.KeepsCounted.closedCall {primitives : Primitives}
         obtain ⟨previous, previousLookup, previousUncounted⟩ := run.2 address found lookup uncounted
         rw [entry] at previousLookup
         exact ⟨previous, previousLookup, previousUncounted⟩ }
+
+/-- `Primitives.KeepsCounted.closedCall` at every flag `calls`: at `calls = true` the closed calls
+keep counted objects counted; at `calls = false` only the other steps do, and those do not change
+with the calls. -/
+theorem Primitives.KeepsCountedAt.closedCall {primitives : Primitives} :
+    ∀ {calls : Bool}, primitives.KeepsCountedAt calls → ∀ {P : List (Decl .impure)}
+      {R : Source.CallRel (model primitives)},
+      (∀ name arguments state later result, R name arguments state later result →
+        Source.closedCall (rt := model primitives) P primitives.call Source.Model.enter
+          Source.Model.leave name arguments state later result) →
+      Primitives.KeepsCountedAt { primitives with call := R } calls
+  | true, keeps, _, _, closed => Primitives.KeepsCounted.closedCall keeps closed
+  | false, steps, _, _, _ => steps.withCalls _ primitives.applyClosure
 
 /-- An erasure keeps counted objects counted: it only removes an object. -/
 theorem State.KeepsCounted.eraseObject (state : State) (address : Address) :

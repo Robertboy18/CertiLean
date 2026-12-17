@@ -83,7 +83,7 @@ def emittedTag (value : Surface.Expr) (type : Expr) : String :=
 `Direct.emitCode` for each one, where the final constructor alternative becomes `default: ` when `replaceFinal`; fails
 when a body fails to emit. -/
 def switchArms (context : Direct.Context) :
-    Bool → List (Alt .impure) → Direct.EmitResult String
+    Bool → List (Alt .impure) → Except Direct.Error String
   | _, [] =>
       .ok ""
   | replaceFinal, [.ctorAlt info code] => do
@@ -119,7 +119,7 @@ alternative, `if (tag == cidx)` with the then and else branches; for any other l
 with `Direct.switchReplacesFinal`. -/
 def caseAlternatives
     (context : Direct.Context) (tag : Surface.Expr) :
-    List (Alt .impure) → Direct.EmitResult String
+    List (Alt .impure) → Except Direct.Error String
   | .ctorAlt info thenCode :: .ctorAlt _ elseCode :: [] => do
       let thenBranch ← Direct.emitCode context thenCode
       let elseBranch ← Direct.emitCode context elseCode
@@ -141,7 +141,7 @@ def caseAlternatives
 /-- The C text of a `cases` instruction: `caseAlternatives` on the tag that `Direct.emitTag` emits for its
 discriminant. -/
 def emittedCases
-    (context : Direct.Context) : Cases .impure → Direct.EmitResult String
+    (context : Direct.Context) : Cases .impure → Except Direct.Error String
   | .mk _ _ discriminant ⟨alternatives⟩ => do
       let tag ← Direct.emitTag context discriminant
       caseAlternatives context tag alternatives
@@ -633,48 +633,27 @@ theorem jumpAssignments_render
             assignment.2) =
         .ok statements) :
     Surface.Statement.renderAll statements =
-      jumpAssignments assignments := by
-  induction assignments generalizing statements with
-  | nil =>
-      simp only [List.mapM_nil] at hemitted
-      injection hemitted with hequal
-      rw [← hequal]
-      simp [Surface.Statement.renderAll,
-        jumpAssignments]
-  | cons assignment assignments inductionHypothesis =>
-      rcases assignment with ⟨parameter, value⟩
-      cases hparameter :
-        Direct.parameterExpression parameter with
+      jumpAssignments assignments :=
+  (Option.some.inj (mapM_renderAll_some (text := fun assignments => some (jumpAssignments assignments))
+    (piece := fun assignment =>
+      some (Direct.binderName assignment.1.binderName ++ " = " ++ assignment.2.render ++ ";\n"))
+    (by rw [jumpAssignments])
+    (fun ⟨parameter, value⟩ rest _ _ hrest hpiece => by
+      injection hrest with hrest
+      injection hpiece with hpiece
+      subst hrest hpiece
+      rw [jumpAssignments])
+    (fun ⟨parameter, value⟩ statement h => by
+      cases hparameter : Direct.parameterExpression parameter with
       | error error =>
-          simp only [List.mapM_cons, hparameter] at hemitted
-          change Except.error error = Except.ok statements at hemitted
-          cases hemitted
+          simp only [hparameter, Bind.bind, Except.bind] at h
+          cases h
       | ok expression =>
-          cases hrest :
-              assignments.mapM (fun assignment => do
-                return Surface.Statement.assign
-                  (← Direct.parameterExpression assignment.1)
-                  assignment.2) with
-          | error error =>
-              simp only [List.mapM_cons, hparameter, hrest] at hemitted
-              change Except.error error = Except.ok statements at hemitted
-              cases hemitted
-          | ok rest =>
-              simp only [List.mapM_cons, hparameter, hrest] at hemitted
-              change
-                Except.ok
-                    (Surface.Statement.assign expression value :: rest) =
-                  Except.ok statements at hemitted
-              injection hemitted with hequal
-              rw [← hequal]
-              have hparameterRender :=
-                parameterExpression_render hparameter
-              have hrestRender :=
-                inductionHypothesis hrest
-              simp [Surface.Statement.renderAll,
-                Surface.Statement.render,
-                jumpAssignments,
-                hparameterRender, hrestRender]
+          simp only [hparameter, Bind.bind, Pure.pure, Except.bind, Except.pure] at h
+          injection h with h
+          subst h
+          simp [Surface.Statement.render, parameterExpression_render hparameter])
+    hemitted)).symm
 
 /-- The C text of the direct form of a self tail call: one assignment `name = argument;` per triple, skipping each
 parameter whose argument is the parameter itself (`Direct.parameterEqualsArgument`). -/
@@ -752,6 +731,60 @@ def tailCall?
       return tailAssignments triples ++
         "goto _start;\n"
 
+/-- Rendering what a `filterMapM` emitter returns, for a partial text: if `text` of a list is `some` of the piece
+of its head followed by `text` of its tail, a skipped element has the empty piece and an emitted statement's piece is
+its rendering, the rendered statements are the text of the list. -/
+theorem filterMapM_renderAll_some {α : Type} {emit : α → Except Direct.Error (Option Surface.Statement)}
+    {piece : α → Option String} {text : List α → Option String}
+    (nil : text [] = some "")
+    (cons : ∀ a rest r p, text rest = some r → piece a = some p → text (a :: rest) = some (p ++ r))
+    (skipped : ∀ a, emit a = .ok none → piece a = some "")
+    (emitted : ∀ a statement, emit a = .ok (some statement) → piece a = some statement.render) :
+    ∀ {xs : List α} {statements : List Surface.Statement},
+      xs.filterMapM emit = .ok statements → text xs = some (Surface.Statement.renderAll statements)
+  | [], statements, h => by
+      simp only [List.filterMapM_nil, pure, Except.pure] at h
+      injection h with h
+      subst h
+      simp [Surface.Statement.renderAll, nil]
+  | a :: rest, statements, h => by
+      cases ha : emit a with
+      | error e =>
+          simp only [List.filterMapM_cons, ha, Bind.bind, Except.bind] at h
+          cases h
+      | ok o =>
+          cases hrest : rest.filterMapM emit with
+          | error e =>
+              cases o <;> simp only [List.filterMapM_cons, ha, hrest, Bind.bind, Except.bind] at h <;> cases h
+          | ok tail =>
+              have ih := filterMapM_renderAll_some nil cons skipped emitted hrest
+              cases o with
+              | none =>
+                  simp only [List.filterMapM_cons, ha, hrest, Bind.bind, Except.bind] at h
+                  injection h with h
+                  subst h
+                  rw [cons a rest _ _ ih (skipped a ha), String.empty_append]
+              | some statement =>
+                  simp only [List.filterMapM_cons, ha, hrest, Bind.bind, Pure.pure, Except.bind,
+                    Except.pure] at h
+                  injection h with h
+                  subst h
+                  rw [cons a rest _ _ ih (emitted a statement ha), Surface.Statement.renderAll]
+
+/-- Rendering what a `filterMapM` emitter returns: if `text` takes one `piece` per element, a skipped element has an
+empty piece and an emitted statement renders as its element's piece, the rendered statements are `text` of the list. -/
+theorem filterMapM_renderAll {α : Type} {emit : α → Except Direct.Error (Option Surface.Statement)}
+    {piece : α → String} {text : List α → String}
+    (nil : text [] = "") (cons : ∀ a rest, text (a :: rest) = piece a ++ text rest)
+    (skipped : ∀ a, emit a = .ok none → piece a = "")
+    (emitted : ∀ a statement, emit a = .ok (some statement) → statement.render = piece a)
+    {xs : List α} {statements : List Surface.Statement}
+    (hemitted : xs.filterMapM emit = .ok statements) :
+    Surface.Statement.renderAll statements = text xs :=
+  (Option.some.inj (filterMapM_renderAll_some (text := fun xs => some (text xs)) (piece := fun a => some (piece a))
+    (by simp [nil]) (fun _ _ _ _ _ _ => by simp_all)
+    (fun a h => by simp [skipped a h]) (fun a statement h => by simp [emitted a statement h]) hemitted)).symm
+
 /-- If `triples.filterMapM emitTailAssignment` succeeds, the resulting statements render as
 `tailAssignments triples`. -/
 theorem tailAssignments_render
@@ -760,57 +793,21 @@ theorem tailAssignments_render
     (hemitted :
       triples.filterMapM emitTailAssignment = .ok statements) :
     Surface.Statement.renderAll statements =
-      tailAssignments triples := by
-  induction triples generalizing statements with
-  | nil =>
-      simp only [List.filterMapM_nil, pure, Except.pure]
-        at hemitted
-      injection hemitted with hequal
-      rw [← hequal]
-      simp [Surface.Statement.renderAll,
-        tailAssignments]
-  | cons triple triples inductionHypothesis =>
-      rcases triple with ⟨⟨parameter, argument⟩, surfaceArgument⟩
-      cases hsame :
-          Direct.parameterEqualsArgument parameter argument with
-      | true =>
-          simp only [List.filterMapM_cons, emitTailAssignment,
-            hsame, ite_true, pure, Bind.bind, Pure.pure,
-            Except.bind, Except.pure] at hemitted
-          have hrest := inductionHypothesis hemitted
-          simpa [tailAssignments, hsame] using hrest
-      | false =>
-          cases hparameter :
-              Direct.parameterExpression parameter with
-          | error error =>
-              simp only [List.filterMapM_cons, emitTailAssignment,
-                hsame, hparameter, Bind.bind, Except.bind]
-                at hemitted
-              cases hemitted
-          | ok expression =>
-              cases hrest :
-                  triples.filterMapM emitTailAssignment with
-              | error error =>
-                  simp only [List.filterMapM_cons,
-                    emitTailAssignment, hsame, hparameter,
-                    hrest, Bind.bind, Pure.pure, Except.bind,
-                    Except.pure] at hemitted
-                  cases hemitted
-              | ok rest =>
-                  simp only [List.filterMapM_cons,
-                    emitTailAssignment, hsame, hparameter,
-                    hrest, Bind.bind, Pure.pure, Except.bind,
-                    Except.pure] at hemitted
-                  injection hemitted with hequal
-                  rw [← hequal]
-                  have hparameterRender :=
-                    parameterExpression_render hparameter
-                  have hrestRender := inductionHypothesis hrest
-                  simp [Surface.Statement.renderAll,
-                    Surface.Statement.render,
-                    tailAssignments, hsame,
-                    hparameterRender, hrestRender,
-                    String.append_assoc]
+      tailAssignments triples :=
+  filterMapM_renderAll (emit := emitTailAssignment)
+    (piece := fun triple => if Direct.parameterEqualsArgument triple.1.1 triple.1.2 then "" else
+      Direct.binderName triple.1.1.binderName ++ " = " ++ triple.2.render ++ ";\n")
+    (by simp [tailAssignments])
+    (fun ⟨⟨_, _⟩, _⟩ _ => by simp only [tailAssignments]; split <;> simp [String.append_assoc])
+    (fun ⟨⟨parameter, argument⟩, _⟩ h => by
+      cases hsame : Direct.parameterEqualsArgument parameter argument
+      · cases hparameter : Direct.parameterExpression parameter <;>
+          simp [emitTailAssignment, hsame, hparameter, Bind.bind, Except.bind, Pure.pure, Except.pure] at h
+      · simp)
+    (fun _ _ h => by
+      obtain ⟨hsame, _, hparameter, rfl⟩ := emitTailAssignment_some h
+      simp [hsame, Surface.Statement.render, parameterExpression_render hparameter, String.append_assoc])
+    hemitted
 
 /-- If `triples.filterMapM emitTailDeclaration` succeeds, `tailDeclarations triples` is `some` of the rendered
 statements. -/
@@ -820,59 +817,30 @@ theorem tailDeclarations_render
     (hemitted :
       triples.filterMapM emitTailDeclaration = .ok statements) :
     tailDeclarations triples =
-      some (Surface.Statement.renderAll statements) := by
-  induction triples generalizing statements with
-  | nil =>
-      simp only [List.filterMapM_nil, pure, Except.pure]
-        at hemitted
-      injection hemitted with hequal
-      rw [← hequal]
-      simp [tailDeclarations,
-        Surface.Statement.renderAll]
-  | cons triple triples inductionHypothesis =>
-      rcases triple with
-        ⟨⟨⟨parameter, argument⟩, surfaceArgument⟩, index⟩
-      cases hsame :
-          Direct.parameterEqualsArgument parameter argument with
-      | true =>
-          simp only [List.filterMapM_cons, emitTailDeclaration,
-            hsame, ite_true, pure, Bind.bind, Pure.pure,
-            Except.bind, Except.pure] at hemitted
-          have hrest := inductionHypothesis hemitted
-          simpa [tailDeclarations, hsame] using hrest
-      | false =>
-          cases htype :
-              Direct.ofImpureType parameter.type with
-          | error error =>
-              simp only [List.filterMapM_cons,
-                emitTailDeclaration, hsame, htype,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok type =>
-              cases hrest :
-                  triples.filterMapM emitTailDeclaration with
-              | error error =>
-                  simp only [List.filterMapM_cons,
-                    emitTailDeclaration, hsame, htype,
-                    hrest, Bind.bind, Pure.pure, Except.bind,
-                    Except.pure] at hemitted
-                  cases hemitted
-              | ok rest =>
-                  simp only [List.filterMapM_cons,
-                    emitTailDeclaration, hsame, htype,
-                    hrest, Bind.bind, Pure.pure, Except.bind,
-                    Except.pure] at hemitted
-                  injection hemitted with hequal
-                  rw [← hequal]
-                  have hrestRender :=
-                    inductionHypothesis hrest
-                  simp [tailDeclarations, hsame,
-                    resultValue?, htype, hrestRender,
-                    Surface.Statement.renderAll,
-                    Surface.Statement.declare_render,
-                    Surface.StorageClass.render,
-                    Surface.Initializer.render,
-                    String.append_assoc]
+      some (Surface.Statement.renderAll statements) :=
+  filterMapM_renderAll_some (emit := emitTailDeclaration)
+    (piece := fun entry => if Direct.parameterEqualsArgument entry.1.1.1 entry.1.1.2 then some "" else
+      (resultValue? (Direct.ofImpureType entry.1.1.1.type)).map fun type =>
+        type.renderDeclaration ("_tmp_" ++ toString entry.2) ++ " = " ++ entry.1.2.render ++ ";\n")
+    (by simp [tailDeclarations])
+    (fun ⟨⟨⟨parameter, argument⟩, _⟩, _⟩ _ _ _ hrest hpiece => by
+      simp only [tailDeclarations]
+      split
+      · simp_all
+      · simp only at hpiece
+        split at hpiece
+        · simp_all
+        · cases htype : resultValue? (Direct.ofImpureType parameter.type) <;> simp_all [Bind.bind, Option.bind])
+    (fun ⟨⟨⟨parameter, argument⟩, _⟩, _⟩ h => by
+      cases hsame : Direct.parameterEqualsArgument parameter argument
+      · cases htype : Direct.ofImpureType parameter.type <;>
+          simp [emitTailDeclaration, hsame, htype, Bind.bind, Except.bind, Pure.pure, Except.pure] at h
+      · simp)
+    (fun _ _ h => by
+      obtain ⟨hsame, _, htype, rfl⟩ := emitTailDeclaration_some h
+      simp [hsame, htype, resultValue?, Surface.Statement.declare_render, Surface.StorageClass.render,
+        Surface.Initializer.render, String.append_assoc])
+    hemitted
 
 /-- If `triples.filterMapM emitTailCopy` succeeds, the resulting statements render as `tailCopies triples`. -/
 theorem tailCopies_render
@@ -881,66 +849,24 @@ theorem tailCopies_render
     (hemitted :
       triples.filterMapM emitTailCopy = .ok statements) :
     Surface.Statement.renderAll statements =
-      tailCopies triples := by
-  induction triples generalizing statements with
-  | nil =>
-      simp only [List.filterMapM_nil, pure, Except.pure]
-        at hemitted
-      injection hemitted with hequal
-      rw [← hequal]
-      simp [Surface.Statement.renderAll, tailCopies]
-  | cons triple triples inductionHypothesis =>
-      rcases triple with
-        ⟨⟨⟨parameter, argument⟩, surfaceArgument⟩, index⟩
-      cases hsame :
-          Direct.parameterEqualsArgument parameter argument with
-      | true =>
-          simp only [List.filterMapM_cons, emitTailCopy, hsame,
-            ite_true, pure, Bind.bind, Pure.pure, Except.bind,
-            Except.pure] at hemitted
-          have hrest := inductionHypothesis hemitted
-          simpa [tailCopies, hsame] using hrest
-      | false =>
-          cases htype :
-              Direct.ofImpureType parameter.type with
-          | error error =>
-              simp only [List.filterMapM_cons, emitTailCopy, hsame,
-                htype, Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok type =>
-              cases hparameter :
-                  Direct.parameterExpression parameter with
-              | error error =>
-                  simp only [List.filterMapM_cons, emitTailCopy,
-                    hsame, htype, hparameter, Bind.bind,
-                    Except.bind] at hemitted
-                  cases hemitted
-              | ok expression =>
-                  cases hrest :
-                      triples.filterMapM emitTailCopy with
-                  | error error =>
-                      simp only [List.filterMapM_cons, emitTailCopy,
-                        hsame, htype, hparameter, hrest,
-                        Bind.bind, Pure.pure, Except.bind,
-                        Except.pure] at hemitted
-                      cases hemitted
-                  | ok rest =>
-                      simp only [List.filterMapM_cons, emitTailCopy,
-                        hsame, htype, hparameter, hrest,
-                        Bind.bind, Pure.pure, Except.bind,
-                        Except.pure] at hemitted
-                      injection hemitted with hequal
-                      rw [← hequal]
-                      have hparameterRender :=
-                        parameterExpression_render hparameter
-                      have hrestRender :=
-                        inductionHypothesis hrest
-                      simp [Surface.Statement.renderAll,
-                        Surface.Statement.render,
-                        Surface.Expr.render, tailCopies,
-                        hsame, hparameterRender, hrestRender,
-                        String.append_assoc]
-                      rfl
+      tailCopies triples :=
+  filterMapM_renderAll (emit := emitTailCopy)
+    (piece := fun entry => if Direct.parameterEqualsArgument entry.1.1.1 entry.1.1.2 then "" else
+      Direct.binderName entry.1.1.1.binderName ++ " = " ++ "_tmp_" ++ toString entry.2 ++ ";\n")
+    (by simp [tailCopies])
+    (fun ⟨⟨⟨_, _⟩, _⟩, _⟩ _ => by simp only [tailCopies]; split <;> simp [String.append_assoc])
+    (fun ⟨⟨⟨parameter, argument⟩, _⟩, _⟩ h => by
+      cases hsame : Direct.parameterEqualsArgument parameter argument
+      · cases htype : Direct.ofImpureType parameter.type <;>
+          cases hparameter : Direct.parameterExpression parameter <;>
+          simp [emitTailCopy, hsame, htype, hparameter, Bind.bind, Except.bind, Pure.pure, Except.pure] at h
+      · simp)
+    (fun _ _ h => by
+      obtain ⟨hsame, _, _, _, hparameter, rfl⟩ := emitTailCopy_some h
+      simp [hsame, Surface.Statement.render, Surface.Expr.render, parameterExpression_render hparameter,
+        String.append_assoc]
+      rfl)
+    hemitted
 
 /-- If `Direct.emitTailCall` succeeds, `tailCall?` is `some` of the rendered statements. -/
 theorem emitTailCall_text

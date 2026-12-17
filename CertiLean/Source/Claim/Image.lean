@@ -93,7 +93,7 @@ def Image.Holds (projectionIds : ProjectionHeaderClight.Identifiers) :
     Memory.dereference ProjectionHeaderClight.signedIntType memory block
       Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int (UInt32.ofNat tag)) ∧
     ∀ (index : Nat) (image : Image), fields[index]? = some image →
-      ∃ fieldValue, Memory.dereference (ProjectionHeaderClight.objectPointerType projectionIds)
+      ∃ fieldValue, Memory.dereference projectionIds.objectPointerType
           memory block (Layout.constructorObjectFieldOffset index) .full fieldValue ∧
         Holds projectionIds n memory image fieldValue
 

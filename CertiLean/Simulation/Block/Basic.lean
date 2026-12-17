@@ -23,6 +23,8 @@ to labels at any nesting, and `JumpTargetExecution` executes a jump's assignment
 block, `SelfTailCallBodyRefinement` the whole-body obligation after a self tail jump,
 and `GeneratedCodeBodySimulation` the lowering of a complete emitted body around a
 basic-block simulation, with its body shape and final automatic variables.
+`GeneratedCodeBodySimulation.execution_of_prefix` runs the simulated body after every Clight
+prefix that reaches it.
 -/
 
 namespace CertiLean.EmitC.SemanticBridge
@@ -929,5 +931,48 @@ theorem GeneratedCodeBodySimulation.bodyShape
     simulation.emission generated.joinsEmission
     generated.declarationsLowering simulation.lowering
     generated.joinsLowering
+
+/--
+Every Clight execution from `start` that reaches the lowered body of a generated code body
+simulation, in the simulation's environments, continuation and memory, extends to the
+simulation's target state: the lowered body is the basic block followed by its join suffix
+(`bodyShape`), which the simulation executes.
+-/
+theorem GeneratedCodeBodySimulation.execution_of_prefix
+    {rt : RuntimeModel}
+    {model : ClightSemantics.Model}
+    {resultRelation :
+      ExecResult rt → ClightSemantics.State model → Prop}
+    {directContext : Direct.Context}
+    {clightContext : ToClight.Context}
+    {basicInitialLoweringState : ToClight.State}
+    {functionEntry : ClightSemantics.FunctionEntry model}
+    {function : Clight.Function}
+    {continuation : ClightSemantics.Continuation model}
+    {targetLocals : ClightSemantics.LocalEnvironment model}
+    {targetTemps : ClightSemantics.TempEnvironment model}
+    {targetMemory : model.Memory}
+    {sourceJoins : JoinEnv}
+    {sourceState : rt.State}
+    {code : Code .impure}
+    {sourceResult : ExecResult rt}
+    {bodyTail : List Clight.Statement}
+    {simulation :
+      BasicBlockSimulation resultRelation directContext clightContext
+        basicInitialLoweringState functionEntry function continuation
+        targetLocals targetTemps targetMemory
+        sourceJoins sourceState code sourceResult bodyTail}
+    (generated :
+      GeneratedCodeBodySimulation simulation)
+    {start : ClightSemantics.State model} {prefixTraces : List model.Trace}
+    (prefixExecution :
+      ClightSemantics.Steps model functionEntry start prefixTraces
+        (.executing function
+          (Clight.Statement.sourceSeq generated.labelBodyStatements)
+          continuation targetLocals targetTemps targetMemory)) :
+    ∃ traces,
+      ClightSemantics.Steps model functionEntry start traces simulation.targetState :=
+  ⟨prefixTraces ++ simulation.traces,
+    prefixExecution.trans (by rw [generated.bodyShape]; exact simulation.targetExecution)⟩
 
 end CertiLean.EmitC.SemanticBridge

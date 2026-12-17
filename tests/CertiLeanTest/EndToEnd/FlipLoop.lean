@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.FlipLoop.Execution
+import CertiLean.EndToEnd.FlipLoop.Certified
 import CertiLean.Simulation.Concrete.Body.Callee
 import CertiLean.Simulation.Concrete.SelfTail.Callee
 import CertiLean.Tactic.Axioms
@@ -101,8 +101,8 @@ example (projectionIds : ProjectionHeaderClight.Identifiers)
     (rootAllocation : BlockAllocation)
     (sourceResult : ExecResult (CertiLean.Runtime.model closedPrimitives)) :
     LocatedRecursive checked (dispatcher checked) closedPrimitives projectionIds directContext
-      lowered continuation continuation targetLocals rootAllocation JoinEnv.empty sourceResult code
-      [] :=
+      lowered continuation continuation targetLocals rootAllocation JoinEnv.empty sourceResult
+      (LoopParameters.loopCode trueArm) [] :=
   (selfTailFunction (dispatcher checked)).closedRecursive
 
 /-- `flipLoop` as a declaration of its module over the fixed runtime: every typed call of

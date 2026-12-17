@@ -25,9 +25,8 @@ external-call assignment or declaration. Lists of these are collected in
 `GeneratedStatementListResources` and `ScalarStoreListResources`, in their nonempty
 variants (whose last statement runs with no suffix), and in
 `FilterMapGeneratedStatementResources`, indexed by a successful
-`filterMapM`. `TailCallPrefixExecutionResources` and
-`FilteredTailCallPrefixExecutionResources` build the parameter-update prefix chosen by
-`Direct.emitTailCall`.
+`filterMapM`. `FilteredTailCallPrefixExecutionResources` builds the parameter-update
+prefix chosen by `Direct.emitTailCall`.
 -/
 
 namespace CertiLean.EmitC.SemanticBridge
@@ -1080,7 +1079,7 @@ inductive FilterMapGeneratedStatementResources
     (clightContext : ToClight.Context)
     {α : Type}
     (emit :
-      α → Direct.EmitResult (Option Surface.Statement)) :
+      α → Except Direct.Error (Option Surface.Statement)) :
     List α →
       ToClight.State → ToClight.State →
       ClightSemantics.LocalEnvironment model →
@@ -1156,7 +1155,7 @@ theorem FilterMapGeneratedStatementResources.emission
     {clightContext : ToClight.Context}
     {α : Type}
     {emit :
-      α → Direct.EmitResult (Option Surface.Statement)}
+      α → Except Direct.Error (Option Surface.Statement)}
     {entries : List α}
     {initialLoweringState finalLoweringState : ToClight.State}
     {initialLocals finalLocals :
@@ -1192,7 +1191,7 @@ noncomputable def FilterMapGeneratedStatementResources.toStatements
     {clightContext : ToClight.Context}
     {α : Type}
     {emit :
-      α → Direct.EmitResult (Option Surface.Statement)}
+      α → Except Direct.Error (Option Surface.Statement)}
     {entries : List α}
     {initialLoweringState finalLoweringState : ToClight.State}
     {initialLocals finalLocals :
@@ -1430,119 +1429,6 @@ noncomputable def NonemptyScalarStoreListResources.toPrefix
               Clight.Statement.sourceSeq_cons_ne_skip_of_head
             intro hequality
             cases hequality }
-
-/--
-Concrete scalar-store resources for exactly one branch selected by the
-self-tail-call emitter.
--/
-inductive TailCallPrefixExecutionResources
-    (model : ClightSemantics.Model)
-    (clightContext : ToClight.Context)
-    (targetLocals : ClightSemantics.LocalEnvironment model)
-    (targetTemps : ClightSemantics.TempEnvironment model)
-    {parameters : List (Param .impure)}
-    {arguments : List (Arg .impure)}
-    {triples : List ConstructorCorrespondence.TailCallTriple}
-    {assignments : List Surface.Statement} :
-    (prefixStatements : List Surface.Statement) →
-      TailCallPrefixEmission parameters arguments triples assignments
-        prefixStatements →
-      ToClight.State → ToClight.State →
-      model.Memory → model.Memory → Type where
-  | direct
-      {hoverwrite :
-        Direct.overwritesLaterParameter parameters arguments = false}
-      {initialLoweringState finalLoweringState : ToClight.State}
-      {initialMemory finalMemory : model.Memory}
-      (stores :
-        ScalarStoreListResources model clightContext
-          targetLocals targetTemps
-          initialLoweringState finalLoweringState
-          initialMemory finalMemory assignments) :
-      TailCallPrefixExecutionResources model clightContext
-        targetLocals targetTemps
-        assignments
-        (.direct hoverwrite)
-        initialLoweringState finalLoweringState
-        initialMemory finalMemory
-  | buffered
-      (declarations copies : List Surface.Statement)
-      {hoverwrite :
-        Direct.overwritesLaterParameter parameters arguments = true}
-      {hdeclarations :
-        triples.zipIdx.filterMapM
-            ConstructorCorrespondence.emitTailDeclaration =
-          .ok declarations}
-      {hcopies :
-        triples.zipIdx.filterMapM
-            ConstructorCorrespondence.emitTailCopy =
-          .ok copies}
-      {initialLoweringState bodyFinalLoweringState : ToClight.State}
-      {initialMemory finalMemory : model.Memory}
-      (stores :
-        NonemptyScalarStoreListResources model clightContext
-          targetLocals targetTemps
-          initialLoweringState bodyFinalLoweringState
-          initialMemory finalMemory (declarations ++ copies)) :
-      TailCallPrefixExecutionResources model clightContext
-        targetLocals targetTemps
-        [.block (declarations ++ copies)]
-        (.buffered declarations copies hoverwrite
-          hdeclarations hcopies)
-        initialLoweringState
-        { bodyFinalLoweringState with
-          locals := initialLoweringState.locals }
-        initialMemory finalMemory
-
-/--
-Construct the exact checked execution of the parameter-update prefix selected
-by `Direct.emitTailCall`.
--/
-noncomputable def TailCallPrefixExecutionResources.toPrefix
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {parameters : List (Param .impure)}
-    {arguments : List (Arg .impure)}
-    {triples : List ConstructorCorrespondence.TailCallTriple}
-    {assignments prefixStatements : List Surface.Statement}
-    {prefixEmission :
-      TailCallPrefixEmission parameters arguments triples assignments
-        prefixStatements}
-    {initialLoweringState finalLoweringState : ToClight.State}
-    {initialMemory finalMemory : model.Memory}
-    (resources :
-      TailCallPrefixExecutionResources model clightContext
-        targetLocals targetTemps prefixStatements prefixEmission
-        initialLoweringState finalLoweringState
-        initialMemory finalMemory)
-    (functionEntry : ClightSemantics.FunctionEntry model)
-    (function : Clight.Function)
-    (continuation : ClightSemantics.Continuation model)
-    (clightSuffix : List Clight.Statement)
-    (hsuffix :
-      Clight.Statement.sourceSeq clightSuffix ≠ .skip) :
-    StatementPrefixExecution model clightContext
-      initialLoweringState finalLoweringState
-      functionEntry function continuation
-      targetLocals targetTemps initialMemory
-      targetLocals targetTemps finalMemory
-      prefixStatements clightSuffix := by
-  cases resources with
-  | direct stores =>
-      exact
-        stores.toPrefix functionEntry function continuation
-          clightSuffix hsuffix
-  | buffered declarations copies stores =>
-      let body :=
-        stores.toPrefix functionEntry function
-          (.sequence
-            (Clight.Statement.sourceSeq clightSuffix)
-            continuation)
-      exact
-        StatementPrefixExecution.block body.execution
-          body.nonSkip hsuffix
 
 /--
 Generated-statement resources indexed directly by the `filterMapM`

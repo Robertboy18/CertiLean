@@ -123,8 +123,8 @@ theorem lower_assignment
         (by
           simp [Direct.objectParameterTypes, helperFunctionType, ToClight.ofType,
             ToClight.ofTypes, Surface.CType.leanObjectPointer, ToClight.pointerType,
-            objectPointerType, certificate.leanObjectType, ofType_bool, Bind.bind, Pure.pure,
-            Except.bind, Except.pure]))
+            ObjectHeaderIdentifiers.objectPointerType, certificate.leanObjectType, ofType_bool, Bind.bind,
+            Pure.pure, Except.bind, Except.pure]))
   rw [ToClight.lowerStatement, StateT.run_bind, hleft]
   change
     (do

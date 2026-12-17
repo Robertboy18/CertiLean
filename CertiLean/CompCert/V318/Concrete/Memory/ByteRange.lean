@@ -110,12 +110,8 @@ theorem State.validAccess_storeBytes {memory stored : State} {block : Block} {of
     (permission : Permission) :
     stored.validAccess chunk trackedBlock trackedOffset permission =
       memory.validAccess chunk trackedBlock trackedOffset permission := by
-  simp only [State.storeBytes] at storedEquation
-  split at storedEquation
-  · simp only [Option.some.injEq] at storedEquation
-    subst stored
-    rfl
-  · contradiction
+  obtain rfl := State.eq_of_storeBytes storedEquation
+  rfl
 
 /-- A typed load that ends before the range of a byte store in the same block reads the memory
 before the store. -/

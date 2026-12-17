@@ -174,7 +174,7 @@ inductive CountedCallRunReady
       (projectionIds_eq : projectionIds = ids.projection)
       (objectLayout :
         program.composites ids.projection.objectComposite =
-          some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+          some ids.projection.objectLayout)
       (shared : 1 < floor objectId)
       (nextReady :
         CountedCallRunReady certified program runtime projectionIds primitives directContext
@@ -197,7 +197,7 @@ inductive CountedCallRunReady
       (projectionIds_eq : projectionIds = ids.projection)
       (objectLayout :
         program.composites ids.projection.objectComposite =
-          some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+          some ids.projection.objectLayout)
       (shared : 1 < floor objectId)
       (nextReady :
         CountedCallRunReady certified program runtime projectionIds primitives directContext

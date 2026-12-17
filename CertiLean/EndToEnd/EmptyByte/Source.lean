@@ -89,14 +89,8 @@ def internalDeclaration : Decl .impure where
   inlineAttr? := some .inline
 
 /-- The C names and modes the emitter resolves for `emptyByte`. -/
-def information : Direct.FunctionInfo where
-  signature := internalDeclaration.toSignature
-  cName := environment.symbolStem ``emptyByte
-  declarationCName := environment.symbolStem ``emptyByte
-  initName := "_init_" ++ environment.symbolStem ``emptyByte
-  referenceMode := .ordinary
-  declarationMode := .ordinary
-  callMode := .ordinary
+def information : Direct.FunctionInfo :=
+  ordinaryInfo internalDeclaration.toSignature (environment.symbolStem ``emptyByte)
 
 /-- The impure binders of the internalized local context. -/
 def locals : Resolve.LocalTable where

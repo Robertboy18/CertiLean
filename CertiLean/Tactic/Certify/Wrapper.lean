@@ -7,12 +7,15 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Closing.CountedWrapperChain
 import CertiLean.EndToEnd.Closing.CountedWrapperChecked
 import CertiLean.EndToEnd.Closing.JoinedCalls
+import CertiLean.EndToEnd.Closing.JoinMembers
 import CertiLean.EndToEnd.Closing.ScalarMember
 import CertiLean.EndToEnd.Closing.ScalarPrefixMembers
 import CertiLean.Tactic.Certify.Calls
+import CertiLean.Tactic.Certify.JoinContractWrapper
 import CertiLean.Tactic.Certify.JoinFields
 import CertiLean.Tactic.Certify.JoinShapedCalls
 import CertiLean.Tactic.Certify.ScalarPrefix
+import CertiLean.Tactic.Certify.ShapedTable
 import CertiLean.Tactic.Certify.Shaped
 import CertiLean.Tactic.Certify.Statics
 import CertiLean.Tactic.Certify.WrapperMember
@@ -46,7 +49,10 @@ witness (`codeShapeOk` at the signature `unclaimed`). `certify?` adds, for `g`:
   (`Shaped.Candidate.counted`: its body has a nonpersistent increment), among them the body of `g`
   that calls `g` in tail position (`Shaped.tailCandidate?`), whose claim comes from
   `Closing.Input.countedShapedCallRefines_of_validateCountedShapedTails` at the tree shape of its
-  parameter, with `f.certified.callee.g.module_checked`, the shape checker on its declaration;
+  parameter, with `f.certified.callee.g.module_checked`, the shape checker on its declaration; such
+  a body may call functions of `lean.h` with a header row, as a sum of `UInt64` words calls
+  `lean_uint64_add`, at any increments and decrements, and its claim then comes from the `_linked`
+  form of that theorem, at the links of the C file and the call table of those functions;
 
 and, for `f`:
 
@@ -64,6 +70,14 @@ and, for `f`:
   (`CountedShapedCallRefines.wrapper_of_readyCallee` at the function map of the module, with
   `Closing.moduleFunctions_eq_none_of_prims_call`); the form of the body and `argumentsFit` are
   checked by the kernel, by `rfl`;
+* with a callee with no field claims, `f.certified.types`, `f.certified.types_constructors_<i>`,
+  `f.certified.types_covers` and `f.certified.typed` (`candidateTyped?`, `Shaped.typedClaim?`): the
+  type context gives each parameter of `f` with a shape the layouts of all the constructors of the
+  inductive type of the parameter of `g` it is passed at (that of the object `cases` of `g`, or of
+  a claim of the join route), and `f.certified.typed` is `TypedModuleCallRefines`
+  (`ShapedModuleCallRefines.typed`), or on the counted route `CountedTypedModuleCallRefines`
+  (`CountedShapedModuleCallRefines.typed`, with the premise `CountsReady 0` of the counted claim),
+  from arguments of the parameter types with no shape premise;
 * for a body with literals before the call, `f.certified.callee_checked` and
   `f.certified.shapes_checked`: the shape checker accepts the declaration of `g` (`checkModule`) and
   the body of `f` at `f.certified.shapes` (`codeShapeOk`), at the signature that claims the shape
@@ -160,6 +174,14 @@ with `f.certified.shapes` claiming, for each variable argument of the call, the 
 `f.certified.callee.g.shapes` claims for the parameter it is passed at (`argumentContext`), and
 `f.certified.refines` by `Closing.Input.wrapperCallRefines`.
 
+A body of `g` of the join route with a join point may also call comparisons of the contract
+registry or the Nat arithmetic of `lean.h` outside the header rows (`Candidate.contract`), as the
+body of `instBEqSearchStep.beq._redArg` of string patterns does with `Nat.decEq`: `certify?` then
+takes the claim of `g` on the contract route of the join route and that of `f` at the runtime of the
+contracts, `HeaderContractShapedModuleCallRefines` or `HeaderNatArithShapedModuleCallRefines`
+over `[g]` (`JoinShaped.wrapperClaim?`, `Closing.Input.CalleeEntryReady.joinHeaderCallerRefines`),
+with `f.certified.shapes` as above.
+
 The closing theorems hold for every body and callee of these forms; the route instantiates them at
 the body at hand. The claim is at level 1, with the premises `Shaped.premises` at the entry, those
 of `Shaped.countedPremises` when it is counted, or those of `Shaped.scalarPremises` when the callee
@@ -229,6 +251,11 @@ structure Candidate where
   discriminant and no constructors, and `argument` is the parameter of the body passed there. `[]`
   for a callee of the shaped route. -/
   joinFields : List (FVarId × ObjectShape) := []
+  /-- Whether the body of `g` of the join route has a join point and calls functions outside the
+  header rows, each a comparison of the contract registry (`ContractShaped.comparisonNames`) or a
+  Nat arithmetic operation of `lean.h` (`Calls.natArithNames`) (`joinCandidate?`): the route then
+  takes the contract route of the join route for `g` (`JoinShaped.wrapperClaim?`). -/
+  contract : Bool := false
 
 /-- Whether the callee `g` of the candidate takes the join route: it has claims of that route
 (`Candidate.joinClaims`) or field claims (`Candidate.joinFields`). -/
@@ -357,10 +384,15 @@ def directCandidate? (f : Name) (compiled? : Option (Except Evaluation.Error Eva
         (memberNames := leafNames)
     else pure none
   -- A body of `g` that calls `g` in tail position, in a module of `f` and `g` only: the candidate
-  -- with self tail calls (`Shaped.tailCandidate?`).
+  -- with self tail calls (`Shaped.tailCandidate?`), counted; else one that calls functions of
+  -- `lean.h`, with those functions as call targets (`Shaped.Candidate.headerCalls`), at any
+  -- increments and decrements.
   let shaped? := plain <|> reads.filter (·.scalarReads)
-  let some shaped ← if shaped?.isSome || !leaves.isEmpty then pure shaped?
-      else Shaped.tailCandidate? member.declaration
+  let tail? : MetaM (Option Shaped.Candidate) := do
+    if let some tail ← Shaped.tailCandidate? member.declaration then return some tail
+    return (← Shaped.tailCandidate? member.declaration (counts := false)
+      (headerNames := headerNames)).filter (·.headerCalls)
+  let some shaped ← if shaped?.isSome || !leaves.isEmpty then pure shaped? else tail?
     | return none
   -- A callee with the shape `ObjectShape.treeAt` (`Shaped.Candidate.treeEntries`) is not taken.
   if shaped.field || !shaped.treeEntries.isEmpty then return none
@@ -371,9 +403,11 @@ def directCandidate? (f : Name) (compiled? : Option (Except Evaluation.Error Eva
       Simulation.Concrete.Heap.codeShapeOk [member.declaration] unclaimed (fun _ => none) none
         memberCode) then
     return none
-  -- A callee with calls of `lean.h` takes the shaped validator, which certifies only persistent
-  -- increments and decrements (`Module.persistentCounts`).
-  if shaped.headerCalls && !Module.persistentCounts memberCode then return none
+  -- A callee with calls of `lean.h` and no self tail call takes the shaped validator, which
+  -- certifies only persistent increments and decrements (`Module.persistentCounts`); one with self
+  -- tail calls takes the counted validator with self tail calls (`Shaped.certify?`).
+  if shaped.headerCalls && shaped.tailCode?.isNone && !Module.persistentCounts memberCode then
+    return none
   let some position := member.declaration.params.findIdx? (·.fvarId == shaped.discriminant)
     | return none
   let some (.fvar argument) := arguments[position]? | return none
@@ -432,8 +466,10 @@ def wrappedCandidate? (f : Name) (compiled? : Option (Except Evaluation.Error Ev
 the body is a candidate of the shaped route (`shaped?`). The body of `f` is
 `let y := g arguments; return x`, the module of `f` is `f` and `g` (`Module.members?`), the body of
 `g` has claims of the join route (`JoinShaped.candidate?`) or fields shapes of its parameters
-outside them (`JoinFields.candidate?`), its calls are of the functions of `lean.h` with a header
-row (`Calls.untargetedCallees` at `Calls.lineHeaders`), its `let`s are scalar or natural literals,
+outside them (`JoinFields.candidate?`), or calls of the contract route (`Candidate.contract`), its
+calls are of the functions of `lean.h` with a header row (`Calls.untargetedCallees` at
+`Calls.lineHeaders`) or, with `Candidate.contract`, comparisons of the contract registry and Nat
+arithmetic operations of `lean.h` without field reads in a body with a join point, its `let`s are scalar or natural literals,
 calls of other functions, object fields at object types, unboxes at `UInt8`, `UInt16` or `UInt32`
 or scalar or `usize` field reads (`ScalarPrefix.readCheck`), its increments and decrements are
 persistent (`Module.persistentCounts`), and `f` passes a parameter of its own at each parameter of
@@ -466,7 +502,16 @@ def joinCandidate? (f : Name) (compiled? : Option (Except Evaluation.Error Evalu
   let claims := (← JoinShaped.candidate? compiled? callee).getD []
   let fields := (← JoinFields.candidate? compiled? callee (claims.map (·.1))).getD []
   let headers ← Calls.lineHeaders evaluation j (mkConst ``Unit.unit)
-  unless (Calls.untargetedCallees headers memberCode).isEmpty do return none
+  -- Calls outside the header rows: each a comparison or a Nat arithmetic operation of the
+  -- contract route, without scalar or `usize` field reads (`Candidate.contract`), in a body of `g`
+  -- with a join point (a body without one is the contract module route's).
+  let untargeted := Calls.untargetedCallees headers memberCode
+  let contract := !untargeted.isEmpty
+  if contract && (CodeJoinFree.check memberCode || JoinShaped.reads memberCode ||
+      !untargeted.all fun name =>
+        ContractShaped.comparisonNames.contains (some name) ||
+          EmitC.NatArithClight.Kind.all.any fun kind => (Calls.natArithNames kind).contains name) then
+    return none
   -- The claimed parameters of `g`: those of the claims, then those of the fields shapes.
   let roots := claims.map (·.1) ++ fields.filterMap fun
     | (localId, .fields _) => some localId
@@ -476,12 +521,16 @@ def joinCandidate? (f : Name) (compiled? : Option (Except Evaluation.Error Evalu
     let some position := member.declaration.params.findIdx? (·.fvarId == localId) | return none
     let some (.fvar argument) := arguments[position]? | return none
     return if definition.declaration.params.any (·.fvarId == argument) then some argument else none
-  let some (argument :: _) := passed.mapM id | return none
-  let some discriminant := roots.head? | return none
+  let some passedRoots := passed.mapM id | return none
+  -- On the contract route the body of `g` may have no claim: then `argument` and the
+  -- discriminant are the first parameter of `f`, which the route does not read.
+  let first? := if contract then definition.declaration.params[0]?.map (·.fvarId) else none
+  let some argument := passedRoots.head? <|> first? | return none
+  let some discriminant := roots.head? <|> first? | return none
   let constructors := (claims.head?.map (·.2.2)).getD []
   return some
     { callee, shaped := { discriminant, constructors }, argument, joinClaims := claims,
-      joinFields := fields }
+      joinFields := fields, contract }
 
 /-- The candidate of the wrapper route in the definition `f` of the evaluation `compiled?` under
 `Config.lp64` (see the module documentation): that of `directCandidate?`, else that of
@@ -931,14 +980,143 @@ def joinClaim (hooks : Module.Hooks) (module : Module.Context) (f : Name) (membe
   let theorems := #[(inlineName, inline), (refinesName, refines)]
   return { shapesName, witness := "join", theorems, scalarReads := reads }
 
+/-- The claim of the body of `f` of the join route with object `cases` on parameters and call
+`let`s (`Verdict.joinCallsRefines`) when its calls outside the header rows are calls of members of
+its module (`topJoinCallsCandidate?`, `Candidate.top`, `member` is `f`), under `ns` (`f.certified`),
+whose shape context `ns.shapes` and entry facts `member.ready` (`Closing.Input.CalleeEntryReady`)
+the join route states: it adds `ns.inline_closure` and `ns.refines`, the
+`ScalarShapedCallRefines` at the claim context with no claims of
+`Closing.Input.CalleeEntryReady.joinMembersRefines_header` at the module `moduleP` of the members,
+the links `links?` of the functions `headers` of `lean.h` that the body calls, the call table of
+the header targets over the lookup of the links, the calls of members `memberCalls` at the claim
+context with no claims (`Closing.Input.memberCallsOf`), the body facts of `JoinShaped.callsBodyE`
+at the `let` check `joinStepCheck`, `ScalarPrefix.readCheck` or `JoinMemberCall.check` at the
+evaluation of the recording of `f`, and the shape check of the body decided by the kernel; the
+outcome with `ns.shapes` and those theorems. -/
+def joinMembersClaim (hooks : Module.Hooks) (module : Module.Context) (member : Module.Member)
+    (ns : Name) (headers : List Calls.HeaderNode) (links? : Option (Expr × Expr)) (moduleP : Expr)
+    (memberCalls : Expr → Expr → Expr → MetaM Expr) : TermElabM Shaped.Outcome := do
+  let unexpected := m!"wrapper: unexpected statement of \
+    Closing.Input.CalleeEntryReady.joinMembersRefines_header"
+  let premise (partialE : Expr) : MetaM Expr := do
+    let .forallE _ premise _ _ ← whnfR (← inferType partialE) | throwError unexpected
+    return premise
+  let f := member.name
+  let inputE := member.input
+  let inlineName := ns ++ `inline_closure
+  let inline ← hooks.addTheorem inlineName
+    (← mkEq (mkApp (mkConst ``Closing.Input.inlineClosure) inputE) (mkConst ``Bool.true))
+    (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
+    s!"The input `{ns ++ `input}` of `{f}` is evaluated with the inline-closure header \
+      (`Config.lp64InlineClosure`)."
+  let inlineE := mkConst inlineName
+  let shapesName := ns ++ `shapes
+  let shapesE := mkConst shapesName
+  let (linksE, linkedE) :=
+    links?.getD (mkApp (mkConst ``List.nil [0]) Calls.linkType, Calls.externLinksNil)
+  let programE := JoinData.programE inputE inlineE
+  let functionsE ← Statics.linkedFunctionsExpr linksE
+  let namesNodupE ← mkAppOptM ``EmitC.Program.Certificate.definitionNamesNodup
+    #[none, none, none, none, none, none, none, none,
+      mkApp (mkConst ``Closing.Input.programCertificate) inputE]
+  let targetsE ← mkListLit (mkApp2 (mkConst ``CallTarget) programE functionsE)
+    (headers.map (·.target programE functionsE namesNodupE))
+  let tableE := mkApp3 (mkConst ``BodyModule.ofTargets) programE functionsE targetsE
+  let noClaimsE ← JoinShaped.noClaimsE
+  let mut partialE := mkAppN
+    (mkConst ``Closing.Input.CalleeEntryReady.joinMembersRefines_header)
+    #[inputE, shapesE, member.ready, inlineE, linksE, linkedE, moduleP]
+  partialE := mkApp partialE (← mkDecideProof (← premise partialE))
+  -- The calls of members at the claim context with no claims.
+  let membersE := (← memberCalls inlineE noClaimsE
+    (← mkAppM ``Option #[← premise partialE])).appArg!
+  partialE := mkAppN partialE #[membersE, tableE]
+  -- The `let` check: `joinStepCheck` at the call table of the header targets, a field read of
+  -- `ScalarPrefix.readCheck`, or a call of a member (`JoinMemberCall.check`).
+  let profileE ← JoinData.profileE inputE inlineE (mkApp (mkConst ``GlobalInfo.ofDecls) moduleP)
+  let stepE ← JoinData.checkE inputE profileE tableE moduleP
+  let memberModuleE ← mkAppM ``MemberCalls.module #[membersE]
+  let signatureE ← mkAppM ``ShapedCalls.signature
+    #[← mkAppM ``MemberCalls.toShapedCalls #[membersE]]
+  let memberClaimsE ← mkAppM ``MemberCalls.memberClaims #[membersE]
+  let checkE ← withLocalDeclD `declaration (← whnf (← inferType stepE)).bindingDomain!
+    fun declaration => do
+      let memberE ← mkAppM ``JoinMemberCall.check
+        #[profileE, memberModuleE, moduleP, mkApp (mkConst ``Closing.Input.directContext) inputE,
+          mkApp (mkConst ``Closing.Input.function) inputE, signatureE, shapesE, memberClaimsE,
+          declaration]
+      mkLambdaFVars #[declaration] (mkApp2 (mkConst ``or)
+        (mkApp2 (mkConst ``or) (mkApp stepE declaration)
+          (mkApp (mkConst ``ScalarPrefix.readCheck) declaration)) memberE)
+  let (_, bodyE) := JoinShaped.callsBodyE inputE shapesE checkE module.evaluationBits
+    module.evaluationBitsEq
+  partialE := mkApp partialE bodyE
+  -- The shape check of the body, decided by the kernel.
+  let _ ← premise partialE
+  partialE := mkAppN partialE
+    #[mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true), noClaimsE]
+  let refinesName := ns ++ `refines
+  let refines ← hooks.addTheorem refinesName (← inferType partialE) partialE
+    s!"The Clight function of `{f}` in the program of its input at the inline-closure header \
+      refines its impure LCNF body `{ns ++ `code}`, which declares join points, calls members of \
+      its module and functions of `lean.h` with a header row, in the model of the closed calls \
+      of the declarations of the module over the top-half primitives \
+      (`ScalarShapedCallRefines`, at the claim context with no claims), from arguments of the \
+      parameter types with the parameter shapes of `{shapesName}` and every caller memory with \
+      `ScalarHeapReady`. The kernel evaluates the body check \
+      `Closing.Input.joinShapedCallsBodyWith` with the `let` check `joinStepCheck` at the call \
+      table of the header targets, `ScalarPrefix.readCheck` or `JoinMemberCall.check` at the \
+      call table of the members (`Closing.Input.CalleeEntryReady.joinMembersRefines_header`)."
+  let theorems := #[(inlineName, inline), (refinesName, refines)]
+  return { shapesName, witness := "join", theorems, scalarReads := true }
+
+/-- The typed claim of the wrapper route for `f` at its claim `f.certified.refines : refinesType`
+(`Shaped.typedClaim?`, counted when the claim is). For a callee `g` of the shaped route, its type
+context gives the parameter `candidate.argument` of `f`, the only local with a shape, the inductive
+type and the layouts that `Shaped.typedParameters?` takes for the discriminant of
+`candidate.shaped`. For a callee of the join route with no field claims, it gives each variable
+argument of the call of `g` (`passed`, `passedArguments`), once, the layouts of all the
+constructors of the inductive type of the claim of the parameter of `g` it is passed at
+(`Candidate.joinClaims`, `Shaped.typeConstructors?`), when the runtime does not represent that type
+in its own way. `none`, with the environment restored, when there is no such parameter, for a
+callee with field claims, or when `Shaped.typedClaim?` fails. When the type context does not cover
+the shape of a callee of the shaped route (the tree shape of a parameter that `g` walks down), the
+typed claim is the one over a type table (`ShapedTable.tableTyped?` at the type of
+`ShapedTable.tableParameters?`). -/
+def candidateTyped? (hooks : Module.Hooks) (f : Name) (candidate : Candidate)
+    (passed : List (FVarId × FVarId)) (refinesType : Expr) :
+    TermElabM (Option (Name × Name × Array (Name × Nat))) := do
+  let ns := f ++ `certified
+  let declarationE := mkConst (ns ++ `declaration)
+  if candidate.join then
+    unless candidate.joinFields.isEmpty do return none
+    let mut typed : Array (FVarId × Name × Expr) := #[]
+    for (argument, parameter) in passed do
+      if typed.any (·.1 == argument) then continue
+      let some (_, typeName, _) := candidate.joinClaims.find? (·.1 == parameter) | continue
+      if isRuntimeBuiltinType typeName then continue
+      let some constructors ← Shaped.typeConstructors? typeName | return none
+      typed := typed.push (argument, typeName, ← Module.layoutsE constructors)
+    if typed.isEmpty then return none
+    Shaped.typedClaim? hooks f ns (ns ++ `refines) refinesType declarationE typed.toList
+  else
+    let shaped := { candidate.shaped with others := [] }
+    if let some [(_, typeName, layouts)] ← Shaped.typedParameters? shaped then
+      if let some typed ← Shaped.typedClaim? hooks f ns (ns ++ `refines) refinesType declarationE
+          [(candidate.argument, typeName, layouts)] then
+        return some typed
+    let some ((_, typeName) :: _) ← ShapedTable.tableParameters? shaped | return none
+    ShapedTable.tableTyped? hooks f (ns ++ `refines) declarationE [(candidate.argument, typeName)]
+
 /-- The wrapper route for the candidate `candidate?` whose callee is not a wrapper (see the module
 documentation), with the module data `module` of `f` whose members are `[index]` for the position
 `index` of `f` in the evaluation: `some` with the theorems it adds, or `none`, with the environment
 restored, when it does not take the body. The constants `input`, `ready`, `function`,
 `declaration` and `code` under `f.certified` exist, `input` is evaluated with the inline-closure
-header, and `ready` is the `LineCalleeReady` of `input`. -/
-def certifyOne? (hooks : Module.Hooks) (candidate? : Option Candidate) (module : Module.Context) :
-    TermElabM (Option Shaped.Outcome) := do
+header, and `ready` is the `LineCalleeReady` of `input`. With `typed := false` (the callee `g` of a
+wrapper `f` whose callee is itself a wrapper) it states no typed claim. -/
+def certifyOne? (hooks : Module.Hooks) (candidate? : Option Candidate) (module : Module.Context)
+    (typed : Bool := true) : TermElabM (Option Shaped.Outcome) := do
   let some candidate := candidate? | return none
   let [index] := module.members | return none
   let f := module.f
@@ -996,13 +1174,19 @@ def certifyOne? (hooks : Module.Hooks) (candidate? : Option Candidate) (module :
     -- The members that `g` calls: each takes the shaped route with field reads at the module of
     -- the members without calls of members (`Shaped.MemberRoute`), and its claim of a member is
     -- `f.certified.callee.h.member_refines` (`memberClaim`).
-    let membersListE ← mkListLit (mkConst ``Closing.Input) (members.map (·.input)).toList
+    -- With `Candidate.top` on the join route, the module is that of the members that `f` calls:
+    -- the declaration of `f`, whose body declares join points, need not be one of it
+    -- (`Closing.Input.CalleeEntryReady.joinMembersRefines_header`).
+    let callerOut := candidate.top && candidate.join
+    let moduleMembers := if callerOut then members.extract 1 members.size else members
+    let offset := if callerOut then 0 else 1
+    let membersListE ← mkListLit (mkConst ``Closing.Input) (moduleMembers.map (·.input)).toList
     let moduleP ← mkAppM ``List.map #[mkConst ``Closing.Input.declaration, membersListE]
-    let moduleText :=
-      s!"the declarations of `{(members.map fun other => ns ++ `callee ++ other.name ++ `input).toList}`"
+    let moduleText := s!"the declarations of \
+      `{(moduleMembers.map fun other => ns ++ `callee ++ other.name ++ `input).toList}`"
     let leafMembers := members.extract 1 members.size
     let mut leafTheorems : Array (Name × Nat) := #[]
-    let inputs := (members.map (·.input)).toList
+    let inputs := (moduleMembers.map (·.input)).toList
     let leafEntries := leafMembers.zip candidate.leaves
     let mut leafContextsAt : Array (Option (Name × Expr × Expr)) := leafMembers.map fun _ => none
     -- In callee-first order (`calleeFirst?`): the claim of a member of the prefix route comes from
@@ -1040,7 +1224,7 @@ def certifyOne? (hooks : Module.Hooks) (candidate? : Option Candidate) (module :
         let mut callees : Array (Module.Member × Nat) := #[]
         for i in [0:leafEntries.size] do
           let some (other, position, _) := leafEntries[i]? | continue
-          if reached.contains position then callees := callees.push (other, i + 1)
+          if reached.contains position then callees := callees.push (other, i + offset)
         let (theorems, shapesE, claimsE) ← prefixMemberClaim hooks f leaf membersListE moduleP
           inputs callees headers
           (leafLinks?.getD (mkApp (mkConst ``List.nil [0]) Calls.linkType, Calls.externLinksNil))
@@ -1090,11 +1274,10 @@ def certifyOne? (hooks : Module.Hooks) (candidate? : Option Candidate) (module :
       for _ in [0:2] do
         partialE := mkApp partialE (← mkDecideProof (← premise partialE))
       partialE := mkApp partialE calleesE
-      let inputs := (members.map (·.input)).toList
       let mut subsetProofs := #[]
-      for k in [1:members.size] do
+      for k in [offset:moduleMembers.size] do
         subsetProofs := subsetProofs.push
-          (members[k]!.input, ← Module.memAt (mkConst ``Closing.Input) inputs k)
+          (moduleMembers[k]!.input, ← Module.memAt (mkConst ``Closing.Input) inputs k)
       partialE := mkApp partialE (← Module.forallMem (mkConst ``Closing.Input)
         (← Module.memPredicate (← premise partialE)) subsetProofs.toList)
       let (signatureE, claimsOfE) ← memberSignature
@@ -1135,8 +1318,11 @@ def certifyOne? (hooks : Module.Hooks) (candidate? : Option Candidate) (module :
           of their rows of the header table or of the narrow conversions (`Header.ExternLink`)."
     let links? := if headers.isEmpty then none else
       some (mkConst linksName, Calls.externLinked headers (mkConst linksName) linkedE)
-    -- The claim of `g`: that of its join route (`joinClaim`), else of its shaped route.
-    let some memberOutcome ← (if candidate.join then
+    -- The claim of `g`: that of its join route (`joinClaim`), with calls of members in the place
+    -- of `g` (`joinMembersClaim`), else of its shaped route.
+    let some memberOutcome ← (if candidate.top && candidate.join then
+        some <$> joinMembersClaim hooks module member ns headers links? moduleP memberCallsE
+      else if candidate.join then
         some <$> joinClaim hooks module f member calleeNs candidate.joinClaims headers links?
           candidate.joinFields
       else Shaped.certify? hooks
@@ -1397,11 +1583,13 @@ def certifyOne? (hooks : Module.Hooks) (candidate? : Option Candidate) (module :
         `{if counted then "CountedClightCallRun` at headroom `0" else "ClightCallRun"}` of the \
         function whose result has the generated type of the declaration's result type \
         (`{closingText}` from `{calleeNs ++ `refines}` and `{bodyReadyName}`, {checksText})."
+    let typed? ← if typed then candidateTyped? hooks f candidate passed refinesType else pure none
     return some
-      { shapesName, witness := memberOutcome.witness
+      { shapesName, witness := memberOutcome.witness, counted
+        typed? := typed?.map fun (typedName, typesName, _) => (typedName, typesName)
         theorems := memberCosts ++ memberOutcome.theorems ++
           #[(inlineName, inline), (bodyReadyName, bodyReady)] ++ checkedTheorems ++
-          #[(refinesName, refines)] }
+          #[(refinesName, refines)] ++ ((typed?.map (·.2.2)).getD #[]) }
   catch error =>
     trace[Meta.debug] "wrapper: {f}: {error.toMessageData}"
     setEnv env
@@ -1427,7 +1615,10 @@ under the name `f.certified.callee.g`), the last `f.certified.callee.g.certified
   evaluates `bodiesCallBesides` and `letsAll` of `letCallsBesides` to `true`, so no body of the
   module but that of `f` calls `g`). The kernel decides that the names of the module are distinct
   and none is a modeled extern or the name of `f`, and that no parameter of `g` is void; the form
-  of the body and `argumentsFit` are checked by `rfl`. -/
+  of the body and `argumentsFit` are checked by `rfl`;
+* `f.certified.typed`, `CountedTypedModuleCallRefines` (`candidateTyped?`), with its type context:
+  the parameter of `f` has the layouts of all the constructors of the inductive type of the
+  discriminant of the object `cases` of `h`. -/
 def certifyWrapped? (hooks : Module.Hooks) (candidate : Candidate) (module : Module.Context) :
     TermElabM (Option Shaped.Outcome) := do
   let [index] := module.members | return none
@@ -1477,7 +1668,7 @@ def certifyWrapped? (hooks : Module.Hooks) (candidate : Candidate) (module : Mod
         s!"The {text} of the C definition of `{g}`, the callee of `{f}` on the wrapper route."
     let some innerOutcome ← match direct, member? with
         | some inner, _ =>
-          certifyOne? hooks (some inner) { module with f := innerF, members := [j] }
+          certifyOne? hooks (some inner) { module with f := innerF, members := [j] } false
         | none, some member => certifyCountedMember? hooks module innerF j member
         | none, none => pure none
       | throwError "wrapper: the wrapper route does not take the body of {g}"
@@ -1628,10 +1819,13 @@ def certifyWrapped? (hooks : Module.Hooks) (candidate : Candidate) (module : Mod
         type of the declaration's result type (`{closingText}` from `{innerRefinesName}` at the \
         module of `{g}` and `{hName}` (`CountedShapedModuleCallRefines.cons_of_letsAll`) \
         and `{bodyReadyName}`, with the form of the body and `argumentsFit` checked by `rfl`)."
+    let typed? ← candidateTyped? hooks f candidate [] refinesType
     return some
-      { shapesName, witness := innerOutcome.witness
+      { shapesName, witness := innerOutcome.witness, counted := true
+        typed? := typed?.map fun (typedName, typesName, _) => (typedName, typesName)
         theorems := #[(gReadyName, gReady)] ++ innerOutcome.theorems ++
-          #[(inlineName, inline), (bodyReadyName, bodyReady), (refinesName, refines)] }
+          #[(inlineName, inline), (bodyReadyName, bodyReady), (refinesName, refines)] ++
+          ((typed?.map (·.2.2)).getD #[]) }
   catch error =>
     trace[Meta.debug] "wrapper: {f}: {error.toMessageData}"
     setEnv env
@@ -1640,14 +1834,28 @@ def certifyWrapped? (hooks : Module.Hooks) (candidate : Candidate) (module : Mod
 /-- The wrapper route for the candidate `candidate?` (see the module documentation), with the
 module data `module` of `f` whose members are `[index]` for the position `index` of `f` in the
 evaluation: `certifyWrapped?` when the callee of the body is itself a wrapper
-(`Candidate.wrapped`), else `certifyOne?`. `some` with the theorems it adds, or `none`, with the
-environment restored, when it does not take the body. The constants `input`, `ready`, `function`,
-`declaration` and `code` under `f.certified` exist, `input` is evaluated with the inline-closure
-header, and `ready` is the `LineCalleeReady` of `input`. -/
+(`Candidate.wrapped`), `JoinShaped.wrapperClaim?` when it takes the contract route of the join
+route (`Candidate.contract`), else `certifyOne?`. `some` with the theorems it adds, or `none`,
+with the environment restored, when it does not take the body. The constants `input`, `ready`,
+`function`, `declaration` and `code` under `f.certified` exist, `input` is evaluated with the
+inline-closure header, and `ready` is the `LineCalleeReady` of `input`. -/
 def certify? (hooks : Module.Hooks) (candidate? : Option Candidate) (module : Module.Context) :
     TermElabM (Option Shaped.Outcome) := do
   let some candidate := candidate? | return none
-  if candidate.wrapped then certifyWrapped? hooks candidate module
-  else certifyOne? hooks candidate? module
+  if candidate.wrapped then return ← certifyWrapped? hooks candidate module
+  unless candidate.contract do return ← certifyOne? hooks candidate? module
+  -- The contract route of the join route for `g`: the module of `f` is `f` and `g`.
+  let [index] := module.members | return none
+  let some j := module.evaluation.definitions.findIdx? (·.declaration.name == candidate.callee)
+    | return none
+  unless Module.members? module.evaluation index == some [index, j] do return none
+  let some definition := module.evaluation.definitions[index]? | return none
+  let some memberDefinition := module.evaluation.definitions[j]? | return none
+  let .code (.let declaration _) := definition.declaration.value | return none
+  let .fap _ arguments := declaration.value | return none
+  let passed := passedArguments memberDefinition.declaration.params arguments
+  JoinShaped.wrapperClaim? hooks { module with members := [index, j] } index j
+    candidate.joinClaims candidate.joinFields
+    (argumentContext passed (mkApp (mkConst ``Option.none [.zero]) (mkConst ``ObjectShape)))
 
 end CertiLean.Tactic.Certify.Wrapper

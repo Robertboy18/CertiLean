@@ -722,7 +722,7 @@ inductive CalleeBodyReadyWith
           (GeneratedMain.DataRuntimeHeaderClight.exclusiveIdentifiers ids))
       (objectLayout :
         program.composites ids.release.projection.objectComposite =
-          some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+          some ids.release.projection.objectLayout)
       (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
       (valueShape : declaration.value = .isShared valueId)
       (declarationType : declaration.type = ImpureType.uint8)
@@ -801,7 +801,7 @@ inductive CalleeBodyReadyWith
       (projectionIds_eq : projectionIds = ids.projection)
       (objectLayout :
         program.composites ids.projection.objectComposite =
-          some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+          some ids.projection.objectLayout)
       (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
       (nextReady :
         CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
@@ -954,14 +954,6 @@ abbrev CalleeBodyReadyAt
   CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee counted
     pointers [] false false
 
-namespace CalleeBodyReadyAt
-
-export CalleeBodyReadyWith («return» unreachable erased scalarConstructor natural scalarLiteral box
-  constructor constructorSetters projection unboxUInt32 call externCall persistentInc persistentDec
-  scalarIf scalarSwitch inc pap groundRead onceRead arrayCall scalarGroundRead)
-
-end CalleeBodyReadyAt
-
 /--
 `CalleeBodyReady complete program runtime projectionIds P primitives functions callee code` is
 `CalleeBodyReadyAt … callee false [] code`: the bodies the framed body steps cover, which have no
@@ -1099,10 +1091,6 @@ theorem emitJoinPoints_eq
 end CalleeBodyReadyWith
 
 namespace CalleeBodyReady
-
-export CalleeBodyReadyWith («return» unreachable erased scalarConstructor natural scalarLiteral box
-  constructor constructorSetters projection unboxUInt32 call externCall persistentInc persistentDec
-  scalarIf scalarSwitch arrayCall)
 
 /-- A certified body emits no join point outside its `cases` arms
 (`CalleeBodyReadyWith.emitJoinPoints_eq` at `counted = false`). -/

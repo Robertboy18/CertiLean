@@ -55,9 +55,9 @@ def ProgramGlobalEnvironment.unboxResolution
     (locals : ClightSemantics.LocalEnvironment model)
     (localAbsent : locals ids.unbox = none) :
     InternalFunctionExecution.Resolution model locals memory ids.unbox
-      (unaryFunctionType ids uint64Type) (unboxFunction ids) :=
+      (ids.unaryFunctionType uint64Type) (unboxFunction ids) :=
   environment.resolveInternal locals ids.unbox
-    (unaryFunctionType ids uint64Type) (unboxFunction ids)
+    (ids.unaryFunctionType uint64Type) (unboxFunction ids)
     localAbsent (unboxFunction_type ids)
       programCertificate.unboxMember
 
@@ -73,9 +73,9 @@ def ProgramGlobalEnvironment.pointerTagResolution
     (locals : ClightSemantics.LocalEnvironment model)
     (localAbsent : locals ids.pointerTag = none) :
     InternalFunctionExecution.Resolution model locals memory ids.pointerTag
-      (unaryFunctionType ids uint8Type) (pointerTagFunction ids) :=
+      (ids.unaryFunctionType uint8Type) (pointerTagFunction ids) :=
   environment.resolveInternal locals ids.pointerTag
-    (unaryFunctionType ids uint8Type) (pointerTagFunction ids)
+    (ids.unaryFunctionType uint8Type) (pointerTagFunction ids)
     localAbsent (pointerTagFunction_type ids)
       programCertificate.pointerTagMember
 
@@ -97,25 +97,25 @@ structure ConcreteScalarHelperExecutions
   isScalarTemporary_ne_parameter :
     ids.isScalarTemporary ≠ ids.objectParameter
   argumentCast :
-    model.cast objectValue (objectPointerType ids)
-        (objectPointerType ids) memory =
+    model.cast objectValue ids.objectPointerType
+        ids.objectPointerType memory =
       some objectValue
   classifyIsScalar :
     model.classifyFunction
-        (unaryFunctionType ids uint8Type) =
-      some ([objectPointerType ids], uint8Type,
+        (ids.unaryFunctionType uint8Type) =
+      some ([ids.objectPointerType], uint8Type,
         Clight.defaultCallingConvention)
   classifyUnbox :
     model.classifyFunction
-        (unaryFunctionType ids uint64Type) =
-      some ([objectPointerType ids], uint64Type,
+        (ids.unaryFunctionType uint64Type) =
+      some ([ids.objectPointerType], uint64Type,
         Clight.defaultCallingConvention)
   isScalarResolution :
     GlobalFundefResolution model locals memory ids.isScalar
       (isScalarFundef ids)
   unboxResolution :
     InternalFunctionExecution.Resolution model locals memory ids.unbox
-      (unaryFunctionType ids uint64Type) (unboxFunction ids)
+      (ids.unaryFunctionType uint64Type) (unboxFunction ids)
   scalarTest :
     model.externalCall AdaptedHeader.isScalar [objectValue] memory
       model.emptyTrace isScalarValue memory
@@ -197,20 +197,20 @@ structure TaggedScalarExecutionFrames
     ids.isScalarTemporary ≠ ids.objectParameter
   objectArgumentCast :
     model.cast (taggedScalarObjectValue model payload)
-        (objectPointerType ids) (objectPointerType ids) memory =
+        ids.objectPointerType ids.objectPointerType memory =
       some (taggedScalarObjectValue model payload)
   objectTagFreeLocals :
     model.freeLocals (model.blocksOfLocals objectTagLocals)
       memory memory
   classifyIsScalar :
     model.classifyFunction
-        (unaryFunctionType ids uint8Type) =
-      some ([objectPointerType ids], uint8Type,
+        (ids.unaryFunctionType uint8Type) =
+      some ([ids.objectPointerType], uint8Type,
         Clight.defaultCallingConvention)
   classifyUnbox :
     model.classifyFunction
-        (unaryFunctionType ids uint64Type) =
-      some ([objectPointerType ids], uint64Type,
+        (ids.unaryFunctionType uint64Type) =
+      some ([ids.objectPointerType], uint64Type,
         Clight.defaultCallingConvention)
   isScalarLocalAbsent :
     objectTagLocals ids.isScalar = none
@@ -285,20 +285,20 @@ structure ConcreteHeapHelperExecutions
   isScalarTemporary_ne_parameter :
     ids.isScalarTemporary ≠ ids.objectParameter
   argumentCast :
-    model.cast objectValue (objectPointerType ids)
-        (objectPointerType ids) memory =
+    model.cast objectValue ids.objectPointerType
+        ids.objectPointerType memory =
       some objectValue
   classifyIsScalar :
     model.classifyFunction
-        (unaryFunctionType ids uint8Type) =
-      some ([objectPointerType ids], uint8Type,
+        (ids.unaryFunctionType uint8Type) =
+      some ([ids.objectPointerType], uint8Type,
         Clight.defaultCallingConvention)
   isScalarResolution :
     GlobalFundefResolution model locals memory ids.isScalar
       (isScalarFundef ids)
   pointerTagResolution :
     InternalFunctionExecution.Resolution model locals memory ids.pointerTag
-      (unaryFunctionType ids uint8Type) (pointerTagFunction ids)
+      (ids.unaryFunctionType uint8Type) (pointerTagFunction ids)
   scalarTest :
     model.externalCall AdaptedHeader.isScalar [objectValue] memory
       model.emptyTrace isScalarValue memory
@@ -556,11 +556,11 @@ theorem lowerLeanObjectPointer
     (context : ToClight.Context)
     (ids : Identifiers)
     (leanObjectType :
-      context.leanObjectType = objectType ids) :
+      context.leanObjectType = ids.objectType) :
     ToClight.ofType context .leanObjectPointer =
-      .ok (objectPointerType ids) := by
+      .ok ids.objectPointerType := by
   simp [Surface.CType.leanObjectPointer, ToClight.ofType,
-    ToClight.pointerType, leanObjectType, objectPointerType,
+    ToClight.pointerType, leanObjectType, ObjectHeaderIdentifiers.objectPointerType,
     Bind.bind, Pure.pure, Except.bind, Except.pure]
 
 /--
@@ -576,7 +576,7 @@ theorem lowerObjectTagFunction
       context.identifier "lean_obj_tag" = some ids.objectTag)
     (argumentType :
       ToClight.ofType context surfaceValue.typeOf.decayArgument =
-        .ok (objectPointerType ids)) :
+        .ok ids.objectPointerType) :
     (ToClight.lowerExpr context
       (Direct.runtimeFunction "lean_obj_tag" (.int .unsigned)
         [surfaceValue])).run state =
@@ -588,17 +588,17 @@ theorem lowerObjectTagFunction
       ToClight.ofType context
         (.function (.int .unsigned)
           [surfaceValue.typeOf.decayArgument]) =
-        .ok (unaryFunctionType ids uint32Type) := by
+        .ok (ids.unaryFunctionType uint32Type) := by
     simp [ToClight.ofType, ToClight.ofTypes, argumentType,
-      unaryFunctionType, uint32Type, ToClight.intType,
+      ObjectHeaderIdentifiers.unaryFunctionType, uint32Type, ToClight.intType,
       RuntimeRefinement.leanObjTagResultType,
       Bind.bind, Pure.pure, Except.bind, Except.pure]
   simpa [Direct.runtimeFunction, functionExpression,
-    ToClight.decayArray, unaryFunctionType, Clight.Expr.typeOf] using
+    ToClight.decayArray, ObjectHeaderIdentifiers.unaryFunctionType, Clight.Expr.typeOf] using
       ToClight.lower_global_expression context state "lean_obj_tag"
         (.function (.int .unsigned)
           [surfaceValue.typeOf.decayArgument])
-        ids.objectTag (unaryFunctionType ids uint32Type)
+        ids.objectTag (ids.unaryFunctionType uint32Type)
         identifier functionType
 
 /--

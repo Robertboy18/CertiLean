@@ -4,17 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.ClosureOwnedCalls
-import CertiLean.Simulation.Concrete.Closure.OwnedPapCases
-import CertiLean.Tactic.Certify.ApplyCases
-import CertiLean.Tactic.Certify.ApplyReleases
-import CertiLean.Tactic.Certify.ClosureSteps
-import CertiLean.Tactic.Certify.CountedInitialClaim
-import CertiLean.Tactic.Certify.CountedScans
-import CertiLean.Tactic.Certify.Decision
-import CertiLean.Tactic.Certify.MemberReady
-import CertiLean.Tactic.Certify.PapHead
-import CertiLean.Tactic.Certify.PathsHead
+import CertiLean.Tactic.Certify.CountedModule
 
 /-!
 # The counted route of `certilean`
@@ -49,39 +39,14 @@ The premise of the claim is `premise`: the entry `CountsReady 0`, which asks no 
 encoding (`RefCount.Encodes.incrementFits_zero`) and accepts stuck counts. The route states no
 total. It returns `none`, with the environment restored, when the body has no nonpersistent
 increment and partially applies no function of the C file (`countedIncs`, `papTargetsE?`: the
-validator route takes it, `CalleeBodyReady.persistentInc`, with a claim without premise) or when the search leaves a hole or the check fails; the validator route
+validator route takes it, `CalleeBodyReadyWith.persistentInc`, with a claim without premise) or when the search leaves a hole or the check fails; the validator route
 then decides the body. Without `module?`, the search has no call target other than the header
 rows, so a body with another call (of an external primitive or of a function of the module) leaves
 a hole and the route declines.
 
-On the module route (`module?`, `certifyModule`), for a body of the line route that calls other
-definitions of the C file, whose members have a nonpersistent increment or a partial application,
-no nonpersistent decrement and calls the search covers (`takesCalls`), the call targets are one per
-member of the module (`Module.memberTargets`) and the header rows after them, the function map is
-`Closing.moduleFunctions` of the members (`Closing.moduleLinkedFunctions` with the links), and the
-route adds the inputs and readiness of the other members, of the line route or else of the validator
-route (a member that partially applies a function, `addMembers`), the `CalleeBodyReadyAt … true`
-theorem of the body of every member, and `f.certified.refines`: `EndToEnd.ModuleEntryCountedRefines`
-at headroom 0, the refinement of the body with the calls of the module closed, from
-`Closing.moduleEntryCountedRefines` or `Closing.moduleEntryCountedRefines_linked` (the calls of the
-members are counted runs at headroom 0 by the knot of `ReadySignaturesAt.countedCallsRefine`), with
-the same premise. When the members partially apply definitions of the C file that are not members
-(`Module.memberPapTargets`) or functions of other modules that the C file declares
-(`tablePapTargets`), the partial applications are at the arities of the members and of these
-(as `papTargetsE?` for one declaration), and `f.certified.refines` is
-`EndToEnd.ModuleEntryCountedRefinesWith` at these arities, from
-`Closing.moduleEntryCountedRefinesWith_linked` (with no links when the bodies call no header row).
-
-At the inline-closure header (`Context.header`), for a module whose bodies project or unbox objects
-(`Module.projects`), whose facts `BodyProfile.dispatcher` lacks, the module of a body of the line
-route that calls no other definition of the C file is the declaration alone (`Module.members?` at
-`alone`), as for `ForInStep.value` (`let x := oproj[0] s; inc x; ret x`); the inputs of `f` and of
-the members are evaluated with that header, the bodies are certified under the profile
-`BodyProfile.header` over the generated callees `Closing.Input.LineCalleeReady.callee` at
-`Closing.Input.headerProgram` and `Closing.Input.headerRuntime`, the function map is
-`Closing.moduleLinkedFunctions` (with no links when the bodies call no header row), and
-`f.certified.refines` is `EndToEnd.ModuleEntryCountedRefinesAt` at the header program, runtime and
-projection identifiers (`Closing.moduleEntryCountedRefinesAt_linked`).
+On the module route (`module?`, `certifyModule`, in `Tactic/Certify/CountedModule.lean` with
+the data of the route, `Context`, and its theorems, `Outcome`), the call targets are one per member
+of the module; see that module.
 
 On the line route, a body that starts with closure applications
 `let x := f a₁ … aₙ` of a variable `f` to 1 to `closureMaxArgs` arguments, with natural literals
@@ -89,25 +54,25 @@ below `UInt32.size`, boxes, constructors with a field, scalar stores and nonpers
 before them (`closureApplications`), is certified by `certifyClosure`:
 `f.certified.body_ready` is, for every call relation `call`, `ClosureBodyReady` of the body over the
 generated callee `Closing.Input.LineCalleeReady.callee` in `ClosureApplicationRuntimeLayer.extend`
-of `EndToEnd.dispatcher`, one `ClosureBodyReady.apply` per application at the header
-`EndToEnd.lp64ApplicationHeader` of its arity, one `ClosureBodyReady.natural` per literal, one
-`ClosureBodyReady.box` per box, one `ClosureBodyReady.constructor` per constructor, one
-`ClosureBodyReady.scalarSet` per scalar store, one `ClosureBodyReady.increment` per increment
-and one `ClosureBodyReady.scalarLiteral` per unboxed scalar literal before an application or right
+of `EndToEnd.dispatcher`, one `ClosureBodyReadyOn.apply` per application at the header
+`EndToEnd.lp64ApplicationHeader` of its arity, one `ClosureBodyReadyOn.natural` per literal, one
+`ClosureBodyReadyOn.box` per box, one `ClosureBodyReadyOn.constructor` per constructor, one
+`ClosureBodyReadyOn.scalarSet` per scalar store, one `ClosureBodyReadyOn.increment` per increment
+and one `ClosureBodyReadyOn.scalarLiteral` per unboxed scalar literal before an application or right
 after one, then `CalleeBodyReadyAt … true` of the body after the applications (`closureTail`) by
 one kernel evaluation of `BodyModule.validateAt` under `BodyProfile.closureApplication`, or, when
 the steps end with a `cases` block on the C `if` route whose arms apply closures, one
-`ClosureBodyReady.scalarIf` of the block with each arm certified the same way (a failure there
+`ClosureBodyReadyOn.scalarIf` of the block with each arm certified the same way (a failure there
 leaves the body to the routes after this one). A partial application `let x := pap g ys` of a
-function of the C file before an application is one `ClosureBodyReady.pap`
-(`ClosureBodyReady.ofCheckPap`, one kernel evaluation of `BodyProfile.checkPap`, at the arities of
+function of the C file before an application is one `ClosureBodyReadyOn.pap`
+(`ClosureBodyReadyOn.ofCheckPap`, one kernel evaluation of `BodyProfile.checkPap`, at the arities of
 the declaration, the members and the functions of `papTargetsE?`); then the claim is
 `Closing.Input.CalleeEntryReady.entryClosurePapRefines` at the list of those `g` and the generated
 callee of `Closing.Input.PapLineCalleeReady`, the readiness of a body of the line route after
 partial applications (`Context.papLine`, which only this route takes), whose premise that the code
 map points each `g` to its emitted C function stays a premise of `f.certified.refines`.
 A call `let y := g ys` of a member `g` of the module whose body starts with closure applications
-(`closureTail?`) ends the steps (`ClosureStep.call`): it is one `ClosureBodyReady.ofCheckCall`
+(`closureTail?`) ends the steps (`ClosureStep.call`): it is one `ClosureBodyReadyOn.ofCheckCall`
 (one kernel evaluation of `BodyModule.checkCall` over the module of those members and of
 `ordinaryCall`), the body of each such `g` is certified the same way as that of `f`, and the claim
 is `Closing.Input.CalleeEntryReady.entryClosureCalleesRefines` at the closure map
@@ -129,8 +94,8 @@ the function map is `Closing.moduleLinkedFunctions` of the members at the links 
 without header rows), and the claims take the links and their proof
 `∀ link ∈ links, Header.ExternLink link.1 link.2`. At the inline-closure header (`Context.header`,
 for a body that `takesClosure` takes), the head may also project fields of objects
-(`ClosureBodyReady.projection`) and unbox `UInt8`, `UInt16` and `UInt32` values before an
-application or right after one (`ClosureBodyReady.unbox`, so that the `Bool` result of a closure
+(`ClosureBodyReadyOn.projection`) and unbox `UInt8`, `UInt16` and `UInt32` values before an
+application or right after one (`ClosureBodyReadyOn.unbox`, so that the `Bool` result of a closure
 is read back by the head), the runtime is `ClosureApplicationRuntimeLayer.extend` of
 `Closing.Input.headerRuntime` over `Closing.Input.headerProgram`, the certificates are those of the
 build of that header (`EndToEnd.inlineApplicationHeader` for the applications), the profile is
@@ -139,8 +104,11 @@ the head, and `f.certified.refines` is from the same claims at that program
 (`Closing.Input.sameInput_headerProgram`), runtime and the generated-main projection identifiers;
 with partial applications, the profile of their `BodyProfile.checkPap` is
 `BodyProfile.closurePapHeader`; with releases of owned parameters before the applications, the
-claim is `Closing.Input.LineCalleeReady.headerEntryClosureCasesRefines`, or
-`Closing.Input.CalleeEntryReady.headerEntryClosureOwnedPapRefines` after partial applications.
+claim is `Closing.Input.LineCalleeReady.headerEntryClosureSpinesRefines` at no spine, or
+`Closing.Input.CalleeEntryReady.headerEntryClosureOwnedPapRefines` after partial applications; at
+the pointed closure relation (`pointedBody`), `headerEntryClosureOwnedPapRefinesAt` or, with
+spines or a closure application in front of the `cases` part,
+`headerEntryClosureSpinesPapRefinesTo` (`spinesPapHead`).
 -/
 
 namespace CertiLean.Tactic.Certify.Counted
@@ -151,450 +119,6 @@ open CertiLean.EndToEnd
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete.Runtime
 
-/-- The functions of the function table of `evaluation` (`Resolve.FunctionTable.lookup`) that are
-not its definitions and that the body of the definition `index` partially applies
-(`Module.codePartialApplications`), in order, without repetitions: the functions of other modules
-that the C file declares, such as the boxed wrapper `Nat.add._boxed` of `Nat.add`. -/
-def tablePapTargets (evaluation : Evaluation) (index : Nat) : List Name :=
-  let names := evaluation.definitions.map (·.declaration.name)
-  match evaluation.definitions[index]? with
-  | some definition => match definition.declaration.value with
-    | .code code =>
-        ((Module.codePartialApplications code).filterMap fun declaration =>
-          match declaration.value with
-          | .pap name _ =>
-              if names.contains name then none
-              else (evaluation.functions.lookup name).map fun _ => name
-          | _ => none).eraseDups
-    | .extern _ => []
-  | none => []
-
-/-- The declarations of the definitions at the positions `positions` (`Evaluation.declarationsAt`),
-then of the entries of the function table named by `names` (`Evaluation.tableDeclarations`), of the
-evaluation `evaluationE`, a `List (Decl .impure)`; `none` when both lists are empty. -/
-def targetDeclarationsE? (evaluationE : Expr) (positions : List Nat) (names : List Name) :
-    Option Expr :=
-  let definitionsE? := match positions with
-    | [] => none
-    | positions =>
-        some (mkApp2 (mkConst ``Evaluation.declarationsAt) evaluationE (toExpr positions))
-  let tableE? := match names with
-    | [] => none
-    | names => some (mkApp2 (mkConst ``Evaluation.tableDeclarations) evaluationE (toExpr names))
-  match definitionsE?, tableE? with
-  | some definitionsE, some tableE =>
-      some (mkApp3 (mkConst ``List.append [Level.zero])
-        (mkApp (mkConst ``Decl) (mkConst ``Purity.impure)) definitionsE tableE)
-  | some targetsE, none | none, some targetsE => some targetsE
-  | none, none => none
-
-/-- The declarations of the functions of the C file other than the definition `index` of
-`evaluation` that its body partially applies, over the constant `evaluationE` of `evaluation`
-(`Context.papTargetsE?`): `targetDeclarationsE?` of the other definitions (`Module.papTargets`)
-and of the functions of other modules (`tablePapTargets`); `none` when the body partially
-applies none. -/
-def papTargetsE? (evaluation : Evaluation) (evaluationE : Expr) (index : Nat) : Option Expr :=
-  targetDeclarationsE? evaluationE (Module.papTargets evaluation index)
-    (tablePapTargets evaluation index)
-
-/-- The premise of the claim of the counted route (`Heap.CountsReady 0` of the source state and
-the memory at the entry), as the report states it. -/
-def premise : String :=
-  "CountsReady 0 at the entry: for every object of the source heap, of any kind, the m_rc word at \
-    byte 0 of its block encodes its count, a stuck count (RefCount.stuck) by a word of the drop \
-    band, and the word is a writable int32 location; no room for increments is asked. The claim \
-    is about one thread: the semantics has no interleaving, so updates of a shared count by other \
-    threads are not modeled"
-
-/-- The data of the route for `f`. The constants `input`, `ready`, `program`, `function`,
-`declaration` and `code` under `f.certified` exist, and `ready` is the `LineCalleeReady` of `input`
-when `line` holds and its `CalleeReady` otherwise. -/
-structure Context where
-  /-- The declaration. -/
-  f : Name
-  /-- Whether the body is on the line route. -/
-  line : Bool
-  /-- `f.certified.input`. -/
-  inputE : Expr
-  /-- `f.certified.program`. -/
-  programE : Expr
-  /-- `f.certified.function`. -/
-  functionE : Expr
-  /-- `f.certified.declaration`. -/
-  paramsE : Expr
-  /-- `f.certified.code`. -/
-  codeE : Expr
-  /-- `f.certified.ready`. -/
-  readyName : Name
-  /-- `f.certified.body_ready`. -/
-  bodyReadyName : Name
-  /-- `f.certified.refines`. -/
-  refinesName : Name
-  /-- The names of the header-table call targets (`Calls.lineHeaders`). -/
-  headerNames : Array (Option Name) := #[]
-  /-- Their `CallTarget`s over a program, a function map and the distinct definition names of the
-  program. -/
-  headerTargets : Expr → Expr → Expr → List Expr := fun _ _ _ => []
-  /-- With header targets, the links `f.certified.links` of `Closing.Input.linkedFunctions`, a
-  `List (Name × Clight.Function)`, and the proof of `∀ link ∈ links, Header.ExternLink link.1
-  link.2`. -/
-  links? : Option (Expr × Expr) := none
-  /-- On the module route, for a body of the line route whose calls of other definitions of the C
-  file the route may take (`takesCalls`), the data of `Module.certify`: the route then certifies
-  the bodies of all members of the module at `counted = true` (`certifyModule`). -/
-  module? : Option Module.Context := none
-  /-- On the module route, whether `f.certified.input` and the inputs of the members are evaluated
-  with the inline-closure header (`Config.lp64InlineClosure`): `certifyModule` then certifies the
-  bodies under the profile `BodyProfile.header`, which has the facts of the projections and
-  unboxings (`Module.projects`) that `BodyProfile.dispatcher` lacks, and states the claim at
-  `Closing.Input.headerProgram` and `Closing.Input.headerRuntime`. -/
-  header : Bool := false
-  /-- The declarations of the other functions of the C file that the body partially applies, a
-  `List (Decl .impure)` (`papTargetsE?`: `Evaluation.declarationsAt` at `Module.papTargets` for the
-  other definitions, `Evaluation.tableDeclarations` at `tablePapTargets` for the functions of other
-  modules that the C file declares), or `none` when it applies none: the route states its claims
-  with the partial applications at the arities of the declaration and of these. -/
-  papTargetsE? : Option Expr := none
-  /-- Whether the body is on the line route after partial applications: `f.certified.ready` is its
-  `Closing.Input.PapLineCalleeReady`, and only the closure route (`certifyClosure`) takes it. -/
-  papLine : Bool := false
-  /-- Whether every parameter has a scalar type (`EndToEnd.scalarParameters`; `addClaims`). -/
-  scalar : Bool := false
-
-/-- The theorems of the route and the kernel's heartbeats of each. -/
-structure Outcome where
-  /-- The number of nonpersistent increments of the body. -/
-  increments : Nat
-  /-- The theorems the route adds and the kernel's heartbeats of each. -/
-  theorems : Array (Name × Nat)
-  /-- The premises of the claim, as the report states them. -/
-  premise : String := Counted.premise
-
-/--
-The inputs and readiness theorems of the members of the module of `f` other than `f`, as
-`Module.addMembers`, each with the route of its readiness: a member that is not of the line route
-(`Closing.lineValueCheck` rejects a partial application) gets the readiness of the validator
-route, `f.certified.callee.g.ready : Closing.Input.CalleeReady`, whose bodies may partially apply
-functions (`ProjectedLineReady`), from the kernel's reduction of `Closing.Input.calleeCheck` to
-`true` (`Closing.Input.of_calleeCheck_of_evaluation_eq`), and at `papLine` else that of the line
-route after partial applications (`Closing.Input.PapLineCalleeReady`, `Module.addMemberReady`).
-It throws when a member is of none of these routes.
--/
-def addMembers (hooks : Module.Hooks) (module : Module.Context) (inline : Bool)
-    (papLine : Bool := false) : TermElabM (Array (Module.Member × Name) × Array (Name × Nat)) := do
-  let mut costs : Array (Name × Nat) := #[]
-  let mut members : Array (Module.Member × Name) := #[]
-  for j in module.members.tail do
-    let (member, route, heartbeats) ← Module.addMemberReady hooks module inline papLine j
-    costs := costs.push (member.ready.constName, heartbeats)
-    members := members.push (member, route)
-  return (members, costs)
-
-/-- The theorem `f.certified.inline_closure` that the input of `f` is evaluated with the
-inline-closure header (`Closing.Input.inlineClosure … = true`, by `rfl`), and its cost; it throws
-when `f` is neither of the line route nor of the line route after partial applications. -/
-def addInlineClosure (hooks : Module.Hooks) (context : Context) : TermElabM (Name × Nat) := do
-  let ns := context.f ++ `certified
-  unless context.line || context.papLine do
-    throwError "counted: {context.f} is not of the line route"
-  let inlineName := ns ++ `inline_closure
-  let heartbeats ← hooks.addTheorem inlineName
-    (← mkEq (mkApp (mkConst ``Closing.Input.inlineClosure) context.inputE) (mkConst ``Bool.true))
-    (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
-    s!"The input `{ns ++ `input}` of `{context.f}` is evaluated with the inline-closure \
-      header (`Config.lp64InlineClosure`)."
-  return (inlineName, heartbeats)
-
-/--
-The counted route on the module route for `f` (see the module documentation), with `increments`
-nonpersistent increments in the bodies of the members: it adds the inputs and readiness theorems
-of the members other than `f` (`addMembers`, of the line or the validator route), the
-`CalleeBodyReadyAt … true` theorem of the body of every member over the generated callee
-`Closing.Input.CalleeEntryReady.callee` of its readiness, in the module of the members with the
-function map `Closing.moduleFunctions` (or `Closing.moduleLinkedFunctions` with the links), one call
-target per member and the header targets after them, by one kernel evaluation of
-`BodyModule.validateAt` at `counted = true` each (`BodyModule.validateAt_sound`), and
-`f.certified.refines`, `EndToEnd.ModuleEntryCountedRefines` at headroom 0
-(`Closing.moduleEntryCountedRefines` or `Closing.moduleEntryCountedRefines_linked`); when the
-members partially apply functions of the C file that are not members (`Module.memberPapTargets`,
-`tablePapTargets`), the bodies are certified under the partial applications at the arities of the
-members and of these, and `f.certified.refines` is `EndToEnd.ModuleEntryCountedRefinesWith` at
-these arities (`Closing.moduleEntryCountedRefinesWith_linked`). It throws when a member is of
-neither route or, at the inline-closure header, not of the line route, when the search leaves a
-hole in the body of a member or when the kernel rejects a check. At the inline-closure header
-(`context.header`), it adds `f.certified.inline_closure` and states the claims at the header program,
-runtime and projection identifiers under the profile `BodyProfile.header`
-(`Closing.moduleEntryCountedRefinesAt_linked`).
--/
-def certifyModule (hooks : Module.Hooks) (context : Context) (module : Module.Context)
-    (increments : Nat) : TermElabM Outcome := do
-  let ns := context.f ++ `certified
-  let inputType := mkConst ``Closing.Input
-  let (callees, calleeCosts) ← addMembers hooks module context.header
-  let mut theorems : Array (Name × Nat) := calleeCosts
-  -- At the inline-closure header (`context.header`), its proof `f.certified.inline_closure`.
-  let inline? ← if context.header then pure (some (← addInlineClosure hooks context))
-    else pure none
-  if let some inline := inline? then theorems := theorems.push inline
-  let inline? := inline?.map fun (inlineName, _) => mkConst inlineName
-  let members : Array Module.Member :=
-    #[{ name := context.f, input := context.inputE, ready := mkConst context.readyName,
-        bodyReady := context.bodyReadyName }] ++ callees.map (·.1)
-  -- Whether each member is of the line route: `f` when `context.line` holds.
-  let lines : Array Bool := #[context.line] ++
-    callees.map (·.2 == ``Closing.Input.LineCalleeReady)
-  let membersE ← mkListLit inputType (members.toList.map (·.input))
-  let declarationsE ← mkAppM ``List.map #[mkConst ``Closing.Input.declaration, membersE]
-  -- The functions of the C file that the members partially apply and that are not members
-  -- (`Module.memberPapTargets`): with some, the arities are those of the members and of these,
-  -- and the claim is `ModuleEntryCountedRefinesWith`
-  -- (`Closing.moduleEntryCountedRefinesWith_linked`).
-  let papTargets := Module.memberPapTargets module.evaluation module.members
-  -- The functions of other modules that the members partially apply (`tablePapTargets`).
-  let tableTargets := (module.members.flatMap (tablePapTargets module.evaluation)).eraseDups
-  let targetsE? := targetDeclarationsE? module.evaluationE papTargets tableTargets
-  let globalsE ← match targetsE? with
-    | none => pure (mkApp (mkConst ``GlobalInfo.ofDecls) declarationsE)
-    | some targetsE => do
-      pure (mkApp (mkConst ``GlobalInfo.ofDecls)
-        (← mkAppM ``List.append #[declarationsE, targetsE]))
-  let primitivesE := mkApp2 (mkConst ``CertiLean.Runtime.Primitives.withPartialApply)
-    (mkConst ``CertiLean.Source.Model.prims) globalsE
-  -- At the header or with pap targets, the links are those of `module.links?` or none, at the
-  -- statement of `Closing.moduleEntryCountedRefinesAt_linked` or
-  -- `Closing.moduleEntryCountedRefinesWith_linked`.
-  let linkPair? ← match module.links? with
-    | some links => pure (some links)
-    | none =>
-      if inline?.isNone && targetsE?.isNone then pure none else do
-        let nilE ← mkListLit (← mkAppM ``Prod #[mkConst ``Name, mkConst ``Clight.Function]) []
-        pure (some (nilE, mkApp2 (mkConst ``Header.externLinks_of_headerLinks) nilE
-          (mkConst ``Header.headerLinks_nil)))
-  let functionsE := match linkPair? with
-    | some (linksE, _) => mkApp2 (mkConst ``Closing.moduleLinkedFunctions) membersE linksE
-    | none => mkApp (mkConst ``Closing.moduleFunctions) membersE
-  let functionsText := if linkPair?.isSome then "Closing.moduleLinkedFunctions"
-    else "Closing.moduleFunctions"
-  let certificateE := mkApp (mkConst ``Closing.Input.programCertificate) context.inputE
-  -- The program, runtime, projection identifiers and profile of the bodies: at the header, those
-  -- of `BodyProfile.header` of the certificate of `f`; else those of `EndToEnd.dispatcher` of the
-  -- program of each member (that of `f` up to unfolding).
-  let headerProfile? ← match inline? with
-    | some inlineE => do
-      let profileE ← mkAppM ``BodyProfile.header
-        #[certificateE, ← mkListLit (mkConst ``String) [], ← mkAppM ``inlineHeader_eq #[inlineE],
-          globalsE]
-      let arguments := (← inferType profileE).getAppArgs
-      unless arguments.size == 5 do throwError "counted: unexpected type of BodyProfile.header"
-      pure (some (mkApp2 (mkConst ``Closing.Input.headerProgram) context.inputE inlineE,
-        mkApp2 (mkConst ``Closing.Input.headerRuntime) context.inputE inlineE, arguments[2]!,
-        profileE))
-    | none => pure none
-  let profileText := if inline?.isSome then "BodyProfile.header" else "BodyProfile.dispatcher"
-  let namesNodupE ← mkAppOptM ``EmitC.Program.Certificate.definitionNamesNodup
-    #[none, none, none, none, none, none, none, none, certificateE]
-  -- The call table over a program: one target per member, then the header targets.
-  let memberTargetsOf ← Module.memberTargets members functionsE namesNodupE
-  let targets (program : Expr) : List Expr :=
-    memberTargetsOf program ++ module.headerTargets program functionsE namesNodupE
-  let targetNames := members.map (fun member => some member.name) ++ module.headerNames
-  let mut calleeProofs : List (Expr × Expr) := []
-  -- At the header: the input, generated callee, lookup and body theorem of each member.
-  let mut headerCallees : Array (Expr × Expr × Expr × Expr) := #[]
-  for position in [0:members.size] do
-    let member := members[position]!
-    -- The member's program, runtime and certificate: those of `f` up to unfolding.
-    let (programE, runtimeE, idsE, profileE) ← match headerProfile? with
-      | some header => pure header
-      | none => do
-        let programE := mkApp (mkConst ``Closing.Input.program) member.input
-        pure (programE, mkApp (mkConst ``EndToEnd.dispatcher) programE,
-          mkConst ``EndToEnd.dispatcherIds,
-          ← Module.profileAtInput member.input
-            (mkApp2 (mkConst ``BodyProfile.dispatcher) programE globalsE))
-    let memberCertificateE := mkApp (mkConst ``Closing.Input.programCertificate) member.input
-    -- The inline-closure header has no filtered input (`Closing.Input.unfiltered_of_inline`).
-    let filteredText ← if inline?.isSome then pure "" else
-      pure (Module.profileDoc (← Module.inputFiltered member.input) "BodyProfile.dispatcher")
-    let moduleE := mkApp3 (mkConst ``BodyModule.ofTargets) programE functionsE
-      (← mkListLit (mkApp2 (mkConst ``CallTarget) programE functionsE) (targets programE))
-    let line := lines[position]!
-    if inline?.isSome && !line then
-      throwError "counted: the member {member.name} is not of the line route at the \
-        inline-closure header"
-    let (entryReadyE, bodyE) := if line then
-        (mkApp2 (mkConst ``Closing.Input.LineCalleeReady.toCalleeEntryReady) member.input
-          member.ready,
-          mkApp2 (mkConst ``Closing.Input.LineCalleeReady.calleeBody) member.input member.ready)
-      else
-        (mkApp2 (mkConst ``Closing.Input.CalleeReady.toCalleeEntryReady) member.input
-          member.ready,
-          mkApp2 (mkConst ``Closing.Input.CalleeReady.calleeBody) member.input member.ready)
-    -- At the header, the generated callee of the line route at the header program.
-    let calleeE ← if inline?.isSome then
-        Module.generatedCalleeE true member.input member.ready programE runtimeE
-      else pure (mkAppN (mkConst ``Closing.Input.CalleeEntryReady.callee)
-        #[member.input, entryReadyE, bodyE, programE, runtimeE,
-          ← Module.sameInputE member.input programE])
-    let codeE := mkApp (mkConst ``Closing.Input.code) member.input
-    let search : Body.SearchContext :=
-      { profile := profileE, module := moduleE, P := declarationsE, callee := calleeE,
-        targetNames, checkNodes := false, counted := true }
-    let (witness, holes) ← (Body.search search codeE).run #[]
-    unless holes.isEmpty do
-      throwError "the witness {Body.witnessFormat witness} of the member {member.name} has holes"
-    let witnessE ← Body.witnessExpr witness
-    let valid ← mkAppM ``BodyModule.validateAt
-      #[profileE, moduleE, declarationsE, calleeE, mkConst ``Bool.true, witnessE, codeE]
-    let validEq ← mkExpectedTypeHint
-      (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
-      (← mkEq valid (mkConst ``Bool.true))
-    let type ← mkAppM ``CalleeBodyReadyAt
-      #[memberCertificateE, programE, runtimeE, idsE, declarationsE,
-        primitivesE, functionsE, calleeE, mkConst ``Bool.true,
-        (← mkListLit (← mkAppM ``Prod #[mkConst ``Name, mkConst ``Clight.Ident]) []), codeE]
-    let goal ← mkFreshExprMVar type
-    Body.applyWith goal.mvarId! ``BodyModule.validateAt_sound #[validEq]
-    let value ← instantiateMVars goal
-    let heartbeats ← hooks.addTheorem member.bodyReady type value
-      s!"The body of `{member.name}`, a member of the module of `{context.f}`, is certified over \
-        the generated callee of its readiness with counts (`CalleeBodyReadyAt … true`) in the \
-        module of the declarations `{ns ++ `callee}`s with `{context.f}` and the function map \
-        `{functionsText}`: one kernel evaluation of `BodyModule.validateAt` at `counted = true` \
-        under the profile `{profileText}` on the witness \
-        `{Body.witnessFormat witness}` (`BodyModule.validateAt_sound`).{filteredText}"
-    theorems := theorems.push (member.bodyReady, heartbeats)
-    if inline?.isSome then
-      headerCallees := headerCallees.push
-        (member.input, calleeE, Module.lookupOf member, mkConst member.bodyReady)
-    else
-      calleeProofs := calleeProofs ++ [(member.input,
-        mkAppN (mkConst ``Closing.Input.CalleeEntryReady.exists_countedCallee)
-          #[member.input, entryReadyE, bodyE, declarationsE, primitivesE, functionsE,
-            mkConst ``Bool.true, Module.lookupOf member, mkConst member.bodyReady])]
-  -- `callees`, and `notExtern` and `nodup` decided by the kernel, at the statement of
-  -- `Closing.moduleEntryCountedRefines` or, with links, `Closing.moduleEntryCountedRefines_linked`.
-  -- At the header, `Closing.moduleEntryCountedRefinesAt_linked` at the header program, runtime
-  -- and projection identifiers, whose `checkedProgramInput` holds by `rfl`.
-  -- With pap targets, `Closing.moduleEntryCountedRefinesWith_linked` at the header program,
-  -- runtime and projection identifiers, or at `input.program`, `EndToEnd.dispatcher input.program`
-  -- and `EndToEnd.dispatcherIds` for the input `input` of `f`.
-  let first := members[0]!
-  let claimAt? := match headerProfile? with
-    | some (programE, runtimeE, idsE, _) => some (programE, runtimeE, idsE)
-    | none =>
-      if targetsE?.isNone then none else
-        let programE := mkApp (mkConst ``Closing.Input.program) first.input
-        some (programE, mkApp (mkConst ``EndToEnd.dispatcher) programE,
-          mkConst ``EndToEnd.dispatcherIds)
-  let atConst := if targetsE?.isNone then ``Closing.moduleEntryCountedRefinesAt_linked
-    else ``Closing.moduleEntryCountedRefinesWith_linked
-  let (refinesConst, linkArguments) ← match claimAt?, linkPair? with
-    | some (programE, runtimeE, idsE), some (linksE, linkedE) => do
-      let leading := #[first.input, membersE, programE, runtimeE, idsE]
-      let atStatement ← inferType (mkConst atConst)
-      let .forallE _ checkedType _ _ ← Meta.instantiateForall atStatement leading
-        | throwError "counted: unexpected statement of {atConst}"
-      let some (checkedSort, _, checkedRight) := checkedType.eq?
-        | throwError "counted: unexpected statement of {atConst}"
-      let checked := mkApp2 (mkConst ``Eq.refl [← getLevel checkedSort]) checkedSort checkedRight
-      pure (atConst, leading.extract 2 leading.size ++ #[checked, linksE, linkedE])
-    | _, some (linksE, linkedE) =>
-      pure (``Closing.moduleEntryCountedRefines_linked, #[linksE, linkedE])
-    | _, none => pure (``Closing.moduleEntryCountedRefines, #[])
-  -- `counted := true`, then `globals` for `Closing.moduleEntryCountedRefinesWith_linked`.
-  let countedArguments := if targetsE?.isNone then #[mkConst ``Bool.true]
-    else #[mkConst ``Bool.true, globalsE]
-  let refinesStatement ← Meta.instantiateForall (← inferType (mkConst refinesConst))
-    (#[first.input, membersE] ++ linkArguments ++ countedArguments)
-  let .forallE _ calleesType (.forallE _ notExternType (.forallE _ nodupType _ _) _) _ :=
-      refinesStatement
-    | throwError "unexpected statement {refinesStatement}"
-  let .forallE memberName memberType (.forallE _ _ calleeType _) _ := calleesType
-    | throwError "unexpected statement {calleesType}"
-  if calleeType.hasLooseBVar 0 then throwError "unexpected statement {calleesType}"
-  let p := Expr.lam memberName memberType (calleeType.lowerLooseBVars 1 1) .default
-  -- At the header, `⟨callee, rfl, rfl, lookup, bodyReady⟩` for each member, at the statement.
-  for (input, calleeE, lookupE, bodyReadyE) in headerCallees do
-    let .app (.app (.const ``Exists levels) generatedType) exists_ := (mkApp p input).headBeta
-      | throwError "counted: unexpected statement {calleesType}"
-    let body := exists_.beta #[calleeE]
-    let some (declarationEq, rest) := body.and?
-      | throwError "counted: unexpected statement {calleesType}"
-    let some (contextEq, rest') := rest.and?
-      | throwError "counted: unexpected statement {calleesType}"
-    let some (lookupType, readyType) := rest'.and?
-      | throwError "counted: unexpected statement {calleesType}"
-    let reflOf (equation : Expr) : MetaM Expr := do
-      let some (sort, _, right) := equation.eq?
-        | throwError "counted: unexpected statement {calleesType}"
-      return mkApp2 (mkConst ``Eq.refl [← getLevel sort]) sort right
-    let proof := mkApp4 (mkConst ``And.intro) declarationEq rest (← reflOf declarationEq)
-      (mkApp4 (mkConst ``And.intro) contextEq rest' (← reflOf contextEq)
-        (mkApp4 (mkConst ``And.intro) lookupType readyType lookupE bodyReadyE))
-    calleeProofs := calleeProofs ++
-      [(input, mkApp4 (mkConst ``Exists.intro levels) generatedType exists_ calleeE proof)]
-  let calleesProof ← Module.forallMem inputType p calleeProofs
-  let notExtern ← mkDecideProof notExternType
-  let nodup ← mkDecideProof nodupType
-  let tail ← mkListLit inputType (members.toList.tail.map (·.input))
-  let mem := mkApp3 (mkConst ``List.mem_cons_self [0]) inputType first.input tail
-  let valueE := mkApp2 (mkConst ``DeclValue.code) (mkConst ``Purity.impure) context.codeE
-  let valueProof := mkApp2 (mkConst ``Eq.refl [1]) (← inferType valueE) valueE
-  let refinesType := match headerProfile?, targetsE? with
-    | some (programE, runtimeE, idsE, _), none =>
-      mkAppN (mkConst ``ModuleEntryCountedRefinesAt)
-        #[programE, runtimeE, idsE, declarationsE, context.functionE, context.paramsE,
-          context.codeE, mkNatLit 0]
-    | some (programE, runtimeE, idsE, _), _ =>
-      mkAppN (mkConst ``ModuleEntryCountedRefinesWith)
-        #[programE, runtimeE, idsE, globalsE, declarationsE, context.functionE, context.paramsE,
-          context.codeE, mkNatLit 0]
-    | none, none =>
-      mkAppN (mkConst ``ModuleEntryCountedRefines)
-        #[context.programE, declarationsE, context.functionE, context.paramsE, context.codeE,
-          mkNatLit 0]
-    | none, _ =>
-      mkAppN (mkConst ``ModuleEntryCountedRefinesWith)
-        #[context.programE, mkApp (mkConst ``EndToEnd.dispatcher) context.programE,
-          mkConst ``EndToEnd.dispatcherIds, globalsE, declarationsE, context.functionE,
-          context.paramsE, context.codeE, mkNatLit 0]
-  let refinesValue := mkAppN (mkConst refinesConst)
-    (#[first.input, membersE] ++ linkArguments ++ countedArguments ++
-      #[calleesProof, notExtern, nodup, first.input, mem, valueProof, Module.lookupOf first])
-  let callsText := if module.links?.isSome then
-      "whose calls of a member run its body, and whose calls of the functions of lean.h with a \
-        header row run their Clight functions `" ++ toString (ns ++ `links) ++ "`"
-    else "whose calls of a member run its body"
-  let callsText := if targetsE?.isNone then callsText else
-    callsText ++ ", and whose partial applications allocate closures at the arities of the \
-      members and of the functions of the C file they partially apply"
-  let (programText, claimText, modelText) := if inline?.isSome then
-      ("the program of its C file checked against the inline-closure header",
-        if targetsE?.isNone then "EndToEnd.ModuleEntryCountedRefinesAt"
-        else "EndToEnd.ModuleEntryCountedRefinesWith",
-        s!"`clightModel (Closing.Input.headerProgram {ns ++ `input} {ns ++ `inline_closure}) \
-          (Closing.Input.headerRuntime {ns ++ `input} {ns ++ `inline_closure})`, over the data \
-          runtime layers over `EndToEnd.dispatcherBase` at the generated-main projection \
-          identifiers,")
-    else (s!"the program `{context.f}.certified.program`",
-      if targetsE?.isNone then "EndToEnd.ModuleEntryCountedRefines"
-      else "EndToEnd.ModuleEntryCountedRefinesWith",
-      s!"`clightModel {context.f}.certified.program (EndToEnd.dispatcher \
-        {context.f}.certified.program)`")
-  let claims ← addClaims hooks context.refinesName context.scalar context.inputE inline?
-    context.paramsE refinesType refinesValue
-    s!"The Clight function `{context.f}.certified.function` of {programText} refines the impure \
-      LCNF body `{context.f}.certified.code` of \
-      the declaration of `{context.f}` with the calls of the module of `{context.f}` and its \
-      callees closed, from every caller whose memory has the counts, stuck counts accepted, \
-      with no room asked for the {increments} nonpersistent increment(s) of the bodies of the \
-      module (`{claimText}` at headroom 0, claim level 1 with the premise \
-      {premise}): in the model of the top-half primitives {callsText}, every terminating run of \
-      the body entered with arguments of the parameter types is an `EntryCountedCallRun` of the \
-      function in {modelText} whose result has the generated type of the declaration's \
-      result type."
-  return { increments, theorems := theorems ++ claims }
 
 /-- The premises of the claim of the counted route for a body that applies closure parameters
 (`certifyClosure`), as the report states them. -/
@@ -605,45 +129,6 @@ def closurePremise : String :=
     every call is the counted run at headroom 0, from the entry state, of the internal function \
     that code points to, of the callee type of lean_apply_n at its number of arguments \
     (CalleesRun), keeps the locals of the caller and returns an object"
-
-/-- The parameters that the releases among `steps` (an owned head of the body of `f`, the arms
-of a head `cases` block included) release, by name in the order of their first release, then the
-parameters among `consumed` (the locals that the closure applications of the head consume,
-`headConsumed`) that no release releases, and whether one of them is a closure. Each such
-parameter of `params` is of a constructor type (`constructorParam`), or a closure
-(`closureParam`) when `closuresAllowed`, or of any other type when it is among `applied` (the
-locals that closure applications consume, by default `consumed`), since the premise of the claim
-on the arguments of the kept parameters (`ArgumentsReady`) is on their values, whatever their
-type (it holds of every scalar); otherwise it throws. -/
-def releasedParams (f : Name) (params : Array Expr) (closuresAllowed : Bool)
-    (steps : Array ClosureStep) (consumed : Array Expr := #[]) (applied : Array Expr := consumed) :
-    MetaM (Array Name × Bool) := do
-  let some type ← monoType? f | throwError "counted: {f} has no mono type"
-  let appliedNames ← applied.filterMapM fun objectId =>
-    Body.decodeName (mkApp (mkConst ``FVarId.name) objectId)
-  let flat := steps.foldl (init := #[]) fun steps step => match step with
-    | .branch _ _ _ _ arms => arms.foldl (fun steps arm => steps ++ arm.2.2.1) steps
-    | step => steps.push step
-  let released := flat.filterMap fun | .decrement objectId _ _ _ => some objectId | _ => none
-  let mut names : Array Name := #[]
-  let mut closures := false
-  for objectId in released ++ consumed, index in [0:released.size + consumed.size] do
-    let some name ← Body.decodeName (mkApp (mkConst ``FVarId.name) objectId)
-      | throwError "counted: a release or a closure application of {objectId} in {f}"
-    for param in params, index' in [0:params.size] do
-      let paramName ←
-        Body.decodeName (← mkAppM ``FVarId.name #[← mkAppM ``Param.fvarId #[param]])
-      if paramName == some name && !names.contains name then
-        let some binderName ← Body.decodeName (← mkAppM ``Param.binderName #[param])
-          | throwError "counted: a parameter of {f} without a binder name"
-        unless ← constructorParam type binderName (some (index', params.size)) do
-          let closure := closureParam type binderName (some (index', params.size))
-          unless closure && closuresAllowed || !closure && appliedNames.contains name do
-            throwError "counted: {f} {if index < released.size then "releases" else
-              "applies"} its parameter {binderName}, which is not of a constructor type"
-          if closure then closures := true
-        names := names.push name
-  return (names, closures)
 
 /-- The generated callee of the member `member` of the module of `f` over the program `programE` and
 the runtime interface `runtimeE` at the route `route` of its readiness (`Module.addMemberReady`):
@@ -692,15 +177,15 @@ otherwise there are none. It adds
   (`BodyModule.validateAt_sound`);
 * `f.certified.body_ready`: for every call relation `call`, `ClosureBodyReady` of the body over the
   generated callee `Closing.Input.LineCalleeReady.callee` in the same runtime, module, function map
-  and primitives: one `ClosureBodyReady.apply` per application (`applicationReady`), one
-  `ClosureBodyReady.natural` per natural literal (`naturalReady`), one `ClosureBodyReady.box` per
-  box (`boxReady`), one `ClosureBodyReady.constructor` per constructor (`constructorReady`), one
-  `ClosureBodyReady.scalarSet` per scalar store (`scalarSetReady`), one
-  `ClosureBodyReady.increment` per increment (`incrementReady`) and, for `tail`,
-  `ClosureBodyReady.counted` of one kernel evaluation of `BodyModule.validateAt` at
+  and primitives: one `ClosureBodyReadyOn.apply` per application (`applicationReady`), one
+  `ClosureBodyReadyOn.natural` per natural literal (`naturalReady`), one `ClosureBodyReadyOn.box`
+  per box (`boxReady`), one `ClosureBodyReadyOn.constructor` per constructor (`constructorReady`),
+  one `ClosureBodyReadyOn.scalarSet` per scalar store (`scalarSetReady`), one
+  `ClosureBodyReadyOn.increment` per increment (`incrementReady`) and, for `tail`,
+  `ClosureBodyReadyOn.counted` of one kernel evaluation of `BodyModule.validateAt` at
   `counted = true` under the same profile and call targets; when the steps end with a `cases`
-  block on the C `if` route (`ClosureStep.branch`), `ClosureBodyReady.scalarIf` of the block, each
-  arm by the same steps and `ClosureBodyReady.counted`, the discriminant type, the route and the
+  block on the C `if` route (`ClosureStep.branch`), `ClosureBodyReadyOn.scalarIf` of the block, each
+  arm by the same steps and `ClosureBodyReadyOn.counted`, the discriminant type, the route and the
   join points of the arms by `Eq.refl`;
 * `f.certified.refines`: for every call relation `call` and code map `code` whose calls are counted
   runs of the functions `code` points to (`CalleesRun`), keep the locals and return objects,
@@ -708,27 +193,33 @@ otherwise there are none. It adds
   `Closing.Input.LineCalleeReady.entryClosureCountedRefines`, with the premise `closurePremise`;
   the premise on the members is the theorems `f.certified.callee.g.body_ready` at `call`
   (`Module.forallMem`), and their names are distinct and not modeled externs by `decide`. When the
-  steps partially apply functions of the C file (`ClosureStep.pap`, one `ClosureBodyReady.pap` each,
-  `papReady`), the claim is `Closing.Input.CalleeEntryReady.entryClosurePapRefines` at the list of
-  those functions, with its premise `pointers` (the code map points each of them to the block of
-  its emitted C function) as a premise of the theorem.
+  steps partially apply functions of the C file (`ClosureStep.pap`, one `ClosureBodyReadyOn.pap`
+  each, `papReady`), the claim is `Closing.Input.CalleeEntryReady.entryClosurePapRefines` at the
+  list of those functions, with its premise `pointers` (the code map points each of them to the
+  block of its emitted C function) as a premise of the theorem. With no call, both claims are
+  `Closing.Input.CalleeEntryReady.entryClosureRefinesAt` (`lineRoute`), whose `pointers` is
+  asked of every function, and the theorem is `EndToEnd.ModuleEntryClosureCountedInitialRefines`
+  (`initialClaim`), which adds a witness that the caller conditions are satisfiable at the initial
+  memory (at a source heap with no object).
 
 The members among `calleeNames`, whose bodies start with closure applications, are the callees
 `others` of the closure map `Closing.moduleFunctions others` instead: a call `let y := g ys` of one
-of them (`ClosureStep.call`) ends the steps by `ClosureBodyReady.ofCheckCall` (`callReady`: one
+of them (`ClosureStep.call`) ends the steps by `ClosureBodyReadyOn.ofCheckCall` (`callReady`: one
 kernel evaluation of `BodyModule.checkCall` over the module of one call target per callee and of
 `ordinaryCall`, by `Eq.refl`, and `CalleeBodyReadyAt … true` of the body after it), the body of
 each callee `g` is `f.certified.callee.g.body_ready`, `ClosureBodyReady` by the same steps over its
 generated callee (`stepsReadyAt`), and the claim is
 `Closing.Input.CalleeEntryReady.entryClosureCalleesRefines` with the premises `closureCallees`
 from these theorems and `unlinked` by `Eq.refl`; it throws when the steps also release or
-partially apply. At the inline-closure header, when a callee releases owned parameters before its
-applications (`ownedPrefix`) and the steps of `f` are one call and release nothing
-(`ownedCalls`), each callee's theorem is `ClosureCasesReadyWith.owned` of `ownedReady` of its owned
-head on the parameters that it releases (or of `ClosureOwnedBodyReady.closure` without one), and
-the body of `f` is `ClosureCasesReadyWith.owned` of `ClosureOwnedBodyReady.ofCheckCall` of the call,
-on the parameters of `f` that it passes to those parameters (each of a constructor type or a
-closure), with the callee's room, under the premise of
+partially apply. At the pointed relation (`pointedBody`) it is `entryClosureCalleesRefinesAt`
+(`calleesHead`), with `pointers` of every function, and the theorem states
+`ModuleEntryClosureCountedInitialRefines`. At the inline-closure header, when a callee releases
+owned parameters before its applications (`ownedPrefix`) and the steps of `f` are one call and
+release nothing (`ownedCalls`), each callee's theorem is `ClosureCasesReadyWith.owned` of
+`ownedReady` of its owned head on the parameters that it releases (or of
+`ClosureOwnedBodyReady.closure` without one), and the body of `f` is `ClosureCasesReadyWith.owned`
+of `ClosureOwnedBodyReady.ofCheckCall` of the call, on the parameters of `f` that it passes to those
+parameters (each of a constructor type or a closure), with the callee's room, under the premise of
 `Closing.Input.CalleeEntryReady.headerEntryClosureOwnedCallsRefines`, the claim; a callee that
 is one `cases` block on a parameter of object type with constructor alternatives
 (`casesCallee?`, below), whose arms release and apply closures, has that block as
@@ -748,7 +239,7 @@ an arm (`releasesBeforePapCases`), the pap callees, is a callee of `others` ther
 validator route or of the line route after partial applications (`Module.addMemberReady`, its
 generated callee by `memberCalleeE`): its steps are those of `papHead?`, or its `cases` block as
 one step (`papCases?`); its theorem is `ClosureCasesReadyWith.owned` of `ownedReady` of its owned
-head with `ClosureBodyReady.ofCheckPap` for its partial applications at its own input
+head with `ClosureBodyReadyOn.ofCheckPap` for its partial applications at its own input
 (`papReady`), over the globals of the arities of the members and of the functions of the C file
 that they partially apply, or, for a `cases` block on a parameter of object type with constructor
 alternatives (`casesCallee?`), the block itself as `ClosureCasesReadyWith.objectCases` at the
@@ -758,7 +249,7 @@ that the callees partially apply, the call of `f` is `ClosureOwnedBodyReady.ofCh
 block, and the premise `pointers` of the claim is a premise of the theorem.
 
 At the inline-closure header (`context.header`), the head may also project fields
-(`ClosureBodyReady.projection`, one per projection, `projectionReady`): it adds
+(`ClosureBodyReadyOn.projection`, one per projection, `projectionReady`): it adds
 `f.certified.inline_closure` (`addInlineClosure`), the members are evaluated with that header, the
 program, runtime and projection identifiers are `Closing.Input.headerProgram`, the closure layer
 over `Closing.Input.headerRuntime` and the generated-main projection identifiers, the profile is
@@ -766,7 +257,7 @@ over `Closing.Input.headerRuntime` and the generated-main projection identifiers
 (`Closing.Input.inlineHeader_build_eq`), and the claims are the ones above at that program (with
 the instance `Closing.Input.sameInput_headerProgram`), runtime and projection identifiers, at the
 profile `BodyProfile.closurePapHeader` for partial applications; when the head releases owned
-parameters, the claim is `Closing.Input.LineCalleeReady.headerEntryClosureCasesRefines`, or
+parameters, the claim is `Closing.Input.LineCalleeReady.headerEntryClosureSpinesRefines`, or
 `Closing.Input.CalleeEntryReady.headerEntryClosureOwnedPapRefines` with the premise `pointers`
 after partial applications, and the body is `ClosureCasesReadyWith.owned` of the head. When that
 head is one `cases` block on a parameter of object type, the parameter is the one that `tagged`
@@ -785,8 +276,8 @@ It throws when a member is not of the line route or the search leaves a hole in 
 body of a member.
 -/
 def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
-    (applications : Array ClosureStep) (tail : Expr) (calleeNames : List Name) :
-    TermElabM Outcome := do
+    (applications : Array ClosureStep) (tail : Expr) (calleeNames : List Name)
+    (contract? : Option (Array ClosureStep) := none) : TermElabM Outcome := do
   let ns := context.f ++ `certified
   let readyE := mkConst context.readyName
   let inputType := mkConst ``Closing.Input
@@ -889,6 +380,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         casesHead := name.map (discriminant, ·)
   -- A block with blocks in its arms: the tree of its blocks and its tagged names (`pathsHead?`).
   let pathsHead ← pathsHead? context.header calleeNames params applications context.codeE
+  let spines? ← match pathsHead with | some (tree, _) => pathsSpines tree | none => pure none
   -- In the arms of such a block, the leading releases `dec x 1 c false none` of parameters not
   -- of a constructor type (`sharedRelease?`), each at most once per arm: their objects stay
   -- alive by another reference of the caller (`ClosureCasesReadyWith.decrementShared`), and the arm
@@ -928,7 +420,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
   -- A body at the inline-closure header whose steps are increments (`leadingIncrements`), then
   -- one closure application of parameters whose result is the discriminant of the `cases` block
   -- after it (`applyCasesHead?`), with no call of a callee among `others` and no partial
-  -- application (`applyCases`): the claim is `headerEntryClosureCasesRefines` at
+  -- application (`applyCases`): the claim is `headerEntryClosureSpinesRefines` at
   -- `applies := true`, on the closure and the argument parameters that the application consumes,
   -- at `closures := true`, with the room of the increments and the arms.
   let (applyIncrements, applySteps) := leadingIncrements applications
@@ -1094,6 +586,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
     else papNames
   let papsE ← mkListLit (mkConst ``Name) (papNames.map toExpr)
   let papsSome := !papNames.isEmpty
+  let pointed := ownedCalls
   -- With `ownedCalls`: the call (its declaration, the body after it, the callee, the locals that
   -- it passes to the parameters that the callee releases and its arguments). The caller keeps
   -- those locals, each a parameter of a constructor type or a closure (`constructorParam`,
@@ -1177,8 +670,12 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
   let owned := !ownedSteps.isEmpty
   -- The claims whose body is certified by `ClosureCasesReady`.
   let ownedRoute := owned || ownedCalls || applyCases
+  let pointed := contract?.isNone && (pointed || pointedBody owned applyCases calls ownedCalls
+    inline?.isSome)
+  -- The claims with the premise `pointers` and the certificate at the pointed last index.
+  let papHead := owned && (papsSome || pointed) || applyCases && pointed
   -- The premise `untagged : applies = true → ∀ param, tagged param = false` of the claim
-  -- `headerEntryClosureCasesRefines` at `applies := applyCases`: by `rfl` at `applyCases` (no
+  -- `headerEntryClosureSpinesRefines` at `applies := applyCases`: by `rfl` at `applyCases` (no
   -- parameter is tagged then), else by `nomatch`.
   let untaggedType ← mkArrow (← mkEq (toExpr applyCases) (toExpr true))
     (← withLocalDeclD `param paramType fun param => do
@@ -1220,33 +717,54 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
       pure #[programE, mkApp (mkConst ``Closing.Input.SameInput.refl) programE,
         mkApp (mkConst ``EndToEnd.dispatcher) programE, mkConst ``EndToEnd.dispatcherIds]
   let claimAt := claimAt ++ #[linksE, linkedE, membersE, globalsE]
-  let papClaim := (mkConst ``Closing.Input.CalleeEntryReady.entryClosurePapRefines,
-    #[context.inputE, entryE, calleeBodyE] ++ claimAt ++ #[papsE])
-  let lineClaim := (mkConst ``Closing.Input.LineCalleeReady.entryClosureCountedRefines,
-    #[context.inputE, readyE] ++ claimAt)
-  let calleesClaim := (mkConst ``Closing.Input.CalleeEntryReady.entryClosureCalleesRefines,
+  let lineClaim := lineRoute pointed papsSome context.inputE readyE entryE calleeBodyE claimAt papsE
+  let calleesClaim := (mkConst (calleesHead pointed),
     #[context.inputE, entryE, calleeBodyE] ++ claimAt.extract 0 6 ++
       #[membersE, othersE, globalsE, papsE])
-  let ownedCallsClaim :=
-    (mkConst ``Closing.Input.CalleeEntryReady.headerEntryClosureOwnedCallsRefines,
+  let ownedCallsClaim := (mkConst (ownedCallsHead pointed),
       #[context.inputE, entryE, calleeBodyE, mkConst ((inline?.map (·.1)).getD .anonymous), linksE,
         linkedE, membersE, othersE, globalsE, keepE, taggedE, sharedE, mkNatLit room, closuresE,
         sharedClosuresE, papsE])
-  let (claim, claimArguments) := if ownedCalls then ownedCallsClaim else if calls then
+  let spinesE ← spines?.getDM noSpines
+  -- With a contract prefix (`contractPrefix?`), the comparison nodes of its contract calls, the
+  -- distinct definition names of the program and the claim
+  -- `headerEntryClosureContractsRefines` at the selection of those comparisons.
+  let contract := contract?.isSome
+  let contractNamesNodupE ← mkAppOptM ``EmitC.Program.Certificate.definitionNamesNodup
+    #[none, none, none, none, none, none, none, none,
+      mkApp (mkConst ``Closing.Input.programCertificate) context.inputE]
+  -- With a `Nat.sub` let in front of a closure application in the owned head after the prefix
+  -- (`headNatApplies`), the `Nat.sub` function of the lowered file (`Calls.natArithNode?`): the
+  -- claim is then at the contract map with `Nat.sub` (`natContractClaim`).
+  let natSub? ← if contract && headNatApplies ownedSteps then
+      match context.module? with
+      | some module =>
+        Calls.natArithNode? module.evaluation context.inputE contractNamesNodupE true .sub
+      | none => pure none
+    else pure none
+  if contract && headNatApplies ownedSteps && natSub?.isNone then
+    throwError "counted: no Nat.sub function of the lowered file of {context.f}"
+  let (contractNodes, contractClaim?) ← contractClaim? (natSub? := natSub?) context.f contract?
+    (inline?.map (·.1)) context.comparisons? (owned && !papsSome && !calls && !ownedCalls &&
+      !applyCases && casesHead.isNone && pathsHead.isNone && spines?.isNone) contractNamesNodupE
+    fun inline =>
+    #[context.inputE, readyE, inline, linksE, linkedE, membersE, globalsE, keepE, taggedE, sharedE,
+      spinesE, mkNatLit room, closuresE, sharedClosuresE, toExpr applyCases, untaggedE]
+  let (claim, claimArguments) := if let some contractClaim := contractClaim? then contractClaim
+    else if ownedCalls then ownedCallsClaim else if calls then
     calleesClaim else match inline? with
     | some (inlineName, _) =>
-      if owned && papsSome then
-        (mkConst ``Closing.Input.CalleeEntryReady.headerEntryClosureOwnedPapRefines,
-          #[context.inputE, entryE, calleeBodyE, mkConst inlineName, linksE, linkedE, membersE,
-            globalsE, keepE, taggedE, sharedE, mkNatLit room, closuresE, sharedClosuresE, papsE])
-      else if owned || applyCases then
-        (mkConst ``Closing.Input.LineCalleeReady.headerEntryClosureCasesRefines,
-          #[context.inputE, readyE, mkConst inlineName, linksE, linkedE, membersE, globalsE, keepE,
-            taggedE, sharedE, mkNatLit room, closuresE, sharedClosuresE, toExpr applyCases,
-            untaggedE])
-      else if papsSome then papClaim
+      let ownedPap := #[context.inputE, entryE, calleeBodyE, mkConst inlineName, linksE,
+        linkedE, membersE, globalsE, keepE, taggedE, sharedE, mkNatLit room, closuresE,
+        sharedClosuresE, papsE]
+      if papHead && pointed && (spines?.isSome || applyCases) then
+        spinesPapHead ownedPap spinesE applyCases untaggedE
+      else if papHead then (mkConst (ownedPapHead pointed), ownedPap)
+      else if owned || applyCases then casesClaim #[context.inputE, readyE,
+          mkConst inlineName, linksE, linkedE, membersE, globalsE, keepE, taggedE, sharedE]
+          #[mkNatLit room, closuresE, sharedClosuresE] spinesE applyCases untaggedE
       else lineClaim
-    | none => if papsSome then papClaim else lineClaim
+    | none => lineClaim
   let statement ← Meta.instantiateForall (← inferType claim) claimArguments
   let cases := casesHead.isSome
   -- A closure application in an owned head (`headApplies`) asks the premise `keeps`:
@@ -1264,10 +782,15 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
     else owned && ownedHeads.any (incrementAfterApply false ·.toList) ||
       applyCases && armsRoom > 0
   forallBoundedTelescope statement
-      (some (if calls then 12 else if owned && papsSome then 11
-        else if owned || papsSome || applyCases then 10 else 9))
-      fun premises conclusion => withKeeps keepsNeeded roomsNeeded premises[0]! fun keeps? =>
+      (some (if contract then 11 else if calls then 12 else if papHead then 11
+        else if owned || papsSome || applyCases || pointed then 10 else 9))
+      fun premises conclusion => withEntries contract premises.back! fun entries =>
+        withKeeps (big := natSub?.isSome) keepsNeeded roomsNeeded premises[0]! fun keeps? =>
         withApplyCases applyCases premises[0]! fun applyPremises => do
+    -- The contracts claim's premise `calleesWith` comes after `callees`; its premises
+    -- `memberCallees` and `bodyReady` hold for every entry world and entry heap (`entries`).
+    let calleesWith? := if contract then premises[3]? else none
+    let premises := if contract then premises.eraseIdxIfInBounds 3 else premises
     -- With callees that apply closures, `closureCallees` and `unlinked` come before `notExtern`;
     -- with `ownedCalls`, `unlinked` alone.
     let offset := if ownedCalls then 1 else if calls then 2 else 0
@@ -1275,25 +798,23 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
       | throwError "counted: unexpected statement of {claim}"
     let (some notExtern, some nodup) := (premises[6 + offset]?, premises[7 + offset]?)
       | throwError "counted: unexpected statement of {claim}"
-    let bodyReadyPremise := premises.back!
-    let bodyReadyFull ← inferType bodyReadyPremise
+    let memberCallees := mkAppN memberCallees entries
+    let bodyReadyPremise := mkAppN premises.back! entries
+    -- At spines, `ClosureCasesReadyOn …` is the body theorem's type, read as `ClosureCasesReadyWith`.
+    let bodyReadyOn ← inferType bodyReadyPremise
+    let bodyReadyFull := casesReadyWith bodyReadyOn
     -- Of an owned head without a closure application before the `cases` part, the premise
-    -- `ClosureCasesReadyWith … false …` of `headerEntryClosureCasesRefines`, as its abbreviation
+    -- `ClosureCasesReadyWith … false …` of `headerEntryClosureSpinesRefines`, as its abbreviation
     -- `ClosureCasesReady`.
     let bodyReadyFull :=
       if bodyReadyFull.isAppOfArity ``ClosureCasesReadyWith 24 && !applyCases then
         mkAppN (mkConst ``ClosureCasesReady)
           (bodyReadyFull.getAppArgs.extract 0 16 ++ bodyReadyFull.getAppArgs.extract 17 24)
       else bodyReadyFull
-    -- With `ownedCalls`, the premise is an implication from the closed calls of the module as
-    -- `ClosureOwnedCallsRefine` (`refinesType`) to `ClosureCasesReady` of the body.
-    let (refinesType, bodyReadyType) ← if ownedCalls then
-        match bodyReadyFull with
-        | .forallE _ domain body _ =>
-          if body.hasLooseBVars then throwError "counted: unexpected statement of {claim}"
-          pure (domain, body)
-        | _ => throwError "counted: unexpected statement of {claim}"
-      else pure (bodyReadyFull, bodyReadyFull)
+    -- With `ownedCalls`, the premise is from the module's closed calls to `ClosureCasesReady`.
+    let (refinesType, refinesAtType?, bodyReadyType) ← if ownedCalls then
+        splitBodyReady pointed claim bodyReadyFull
+      else pure (bodyReadyFull, none, bodyReadyFull)
     unless bodyReadyType.isAppOfArity ``ClosureBodyReady 18 && !ownedRoute ||
         bodyReadyType.isAppOfArity ``ClosureCasesReady 23 && ownedRoute && !applyCases ||
         bodyReadyType.isAppOfArity ``ClosureCasesReadyWith 24 && applyCases do
@@ -1324,6 +845,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
       else bodyReadyType.getAppArgs[16]!
     let profileE ← match built? with
       | some built =>
+        if contract then contractProfile certificateE built globalsE call runtimeE programE idsE else
         mkAppM ``BodyProfile.closureHeader #[certificateE, ← mkListLit (mkConst ``String) [],
           built, globalsE, mkApp (mkConst ``MatchedApplyClosure) call]
       | none =>
@@ -1336,9 +858,16 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
           built, globalsE, mkApp (mkConst ``MatchedApplyClosure) call]
       | none => pure profileE
     -- The texts of the runtime, profile and program at the header or not.
-    let profileText := if built?.isSome then "BodyProfile.closureHeader"
+    let profileText := if contract then "BodyProfile.closureHeaderAt" else
+      if built?.isSome then "BodyProfile.closureHeader"
       else "BodyProfile.closureApplication"
-    let runtimeText := if built?.isSome then
+    let runtimeText := if natSub?.isSome then
+        "`Closing.Input.headerClosureNatRuntime` at the inline-closure header, for every \
+          entry world and entry heap,"
+      else if contract then
+        "`Closing.Input.headerClosureContractRuntime` at the inline-closure header, for every \
+          entry world and entry heap,"
+      else if built?.isSome then
         "`ClosureApplicationRuntimeLayer.extend` of `Closing.Input.headerRuntime` at the \
           inline-closure header"
       else "`ClosureApplicationRuntimeLayer.extend` of `EndToEnd.dispatcher`"
@@ -1393,8 +922,8 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         runtimeE
       let (type, value, witnessText) ← readyAt memberCalleeE
         (mkApp (mkConst ``Closing.Input.code) member.input) member.name
-      let heartbeats ← hooks.addTheorem member.bodyReady (← mkForallFVars #[call] type)
-        (← mkLambdaFVars #[call] value)
+      let heartbeats ← hooks.addTheorem member.bodyReady (← mkForallFVars (#[call] ++ entries) type)
+        (← mkLambdaFVars (#[call] ++ entries) value)
         s!"The body of `{member.name}`, a member of the module of `{context.f}`, whose body \
           applies closure parameters, is certified over the generated callee of its readiness with \
           counts (`CalleeBodyReadyAt … true`), for the runtime \
@@ -1419,7 +948,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
       let proof := mkApp4 (mkConst ``And.intro) declarationEq rest (← reflOf declarationEq)
         (mkApp4 (mkConst ``And.intro) contextEq rest' (← reflOf contextEq)
           (mkApp4 (mkConst ``And.intro) lookupType readyType (Module.lookupOf member)
-            (mkApp (mkConst member.bodyReady) call)))
+            (mkAppN (mkConst member.bodyReady) (#[call] ++ entries))))
       calleeProofs := calleeProofs ++
         [(member.input, mkApp4 (mkConst ``Exists.intro levels) generatedType exists_
           memberCalleeE proof)]
@@ -1477,13 +1006,16 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         | .scalarLiteral declaration next literal =>
           proof ← scalarLiteralReady bodyParameters globalsE declaration next literal proof
         | .call .. => throwError "counted: a call before the last step of {name}"
+        | .contractLet .. => throwError "counted: a contract call at the head of {name}"
+        | .natArithApply .. =>
+          throwError "counted: a Nat.sub let before a closure application at the head of {name}"
       return proof
-    -- `ClosureBodyReady.counted` of a body of `name` over the generated callee `calleeE`, by one
+    -- `ClosureBodyReadyOn.counted` of a body of `name` over the generated callee `calleeE`, by one
     -- kernel evaluation of `BodyModule.validateAt`.
     let countedReadyAt (calleeE : Expr) (name : Name) (body : Expr) :
         TermElabM (Expr × String) := do
       let (_, bodyProof, text) ← readyAt calleeE body name
-      return (mkAppN (mkConst ``ClosureBodyReady.counted)
+      return (mkAppN (mkConst ``ClosureBodyReadyOn.counted)
         (bodyParameters.set! 14 calleeE ++ #[mkConst ``Bool.true, body, bodyProof]), text)
     -- The module of one call target per callee among `others` over the closure map of the claim,
     -- and the runtime header of the profile.
@@ -1506,7 +1038,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         | throwError "counted: unexpected premise {type}"
       if body.hasLooseBVar 0 then throwError "counted: unexpected premise {type}"
       return .lam name domain (body.lowerLooseBVars 1 1) .default
-    -- A `cases` block: the constructor application `block` (`ClosureBodyReady.scalarIf`,
+    -- A `cases` block: the constructor application `block` (`ClosureBodyReadyOn.scalarIf`,
     -- `ClosureOwnedBodyReady.scalarIf` or `ClosureCasesReadyWith.objectCases`, at its parameters,
     -- indices and block) with its `count` premises: the equations before the last two by
     -- `Eq.refl`, the join points of the arms by `Eq.refl` and the proofs `armProofs` of the arms.
@@ -1526,16 +1058,21 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         ((← (premiseTypes.extract 0 (count - 2)).mapM fun equation => reflProof equation) ++
           #[← Module.forallMem alternativeType joins joinsProofs,
             ← Module.forallMem alternativeType (← memberPredicate armsType) armProofs])
-    -- A `cases` block: the constructor `constructor` (`ClosureBodyReady.scalarIf` or
-    -- `ClosureOwnedBodyReady.scalarIf`, after its default last index `ownedAfterDefault` and the
-    -- indices `extra`) on the C `if` route,
+    -- A `cases` block: the constructor `constructor` (`ClosureBodyReadyOn.scalarIf` or
+    -- `ClosureOwnedBodyReady.scalarIf`, after its default indices `ownedAfterDefault` and
+    -- `ownedNatsDefault` and the indices `extra`) on the C `if` route,
     -- `ClosureOwnedBodyReady.scalarSwitch` for the latter on the C `switch` route, with the
-    -- discriminant type and the route by `Eq.refl` (`casesReady`).
-    let scalarIfReady (parameters : Array Expr) (constructor : Name) (extra : Array Expr)
-        (typeName resultType discriminant alternatives : Expr) (armProofs : List (Expr × Expr)) :
-        TermElabM Expr := do
+    -- discriminant type and the route by `Eq.refl` (`casesReady`). At `some nats`
+    -- (`scalarIfReadyAt`), the owned constructors are at the call map `nats` instead of
+    -- `ownedNatsDefault`, the map of arms that read `Nat.sub` lets.
+    let scalarIfReadyAt (nats? : Option Expr) (parameters : Array Expr) (constructor : Name)
+        (extra : Array Expr) (typeName resultType discriminant alternatives : Expr)
+        (armProofs : List (Expr × Expr)) : TermElabM Expr := do
       let parameters ← if constructor == ``ClosureOwnedBodyReady.scalarIf then
-        pure (parameters.push (← ownedAfterDefault)) else pure parameters
+        pure ((parameters.push (← ownedAfterDefault)).push (← match nats? with
+          | some nats => pure nats
+          | none => ownedNatsDefault))
+      else pure parameters
       let constructor ← if ← Body.kernelTrue
           (mkApp (mkConst ``EmitC.SemanticBridge.caseAlternativesUseSwitch) alternatives) then
         if constructor == ``ClosureOwnedBodyReady.scalarIf then
@@ -1545,6 +1082,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
       casesReady (mkAppN (mkConst constructor)
         (parameters ++ extra ++ #[typeName, resultType, discriminant, alternatives])) 4
         armProofs
+    let scalarIfReady := scalarIfReadyAt none
     -- A head `cases` block on a parameter of object type: `ClosureCasesReadyWith.objectCases` at
     -- the parameters `parameters` and `false`, after the indices `extra`, at the tagged locals
     -- `tagged` and the shared ones `shared`, with the discriminant among the tagged locals by
@@ -1560,7 +1098,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
       let some member ← memberProof discriminant tagged
         | throwError "counted: the discriminant of the head case block is not tagged"
       let some built := built? | throwError "counted: an object case block off the header"
-      let includes ← closureDataIncludes (← Term.exprToSyntax programE) true
+      let includes ← closureDataIncludes (← Term.exprToSyntax programE) true (some runtimeE)
       let builtS ← Term.exprToSyntax built
       let layerS ← `(CertiLean.CompCert.V318.Concrete.Runtime.ObjectTagLayer.header
         $(← Term.exprToSyntax certificateE) [] $builtS ($includes).isScalar)
@@ -1594,7 +1132,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         casesProofs.toList
     -- The witness texts of the bodies after the steps.
     let texts ← IO.mkRef (#[] : Array String)
-    -- `ClosureBodyReady.ofCheckCall` of a call `let y := g ys` (`declaration`, before `next`) of
+    -- `ClosureBodyReadyOn.ofCheckCall` of a call `let y := g ys` (`declaration`, before `next`) of
     -- the callee `function` among `others` in the body of `name` over the generated callee
     -- `calleeE`: the call check of `othersModuleE` at the target of `function` and the ordinary
     -- call mode of `function` by `Eq.refl`, checked by the kernel, and `next` by one kernel
@@ -1615,7 +1153,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
       let trueE := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
       let (_, nextProof, text) ← readyAt calleeE next name
       texts.modify (·.push text)
-      return mkAppN (mkConst ``ClosureBodyReady.ofCheckCall)
+      return mkAppN (mkConst ``ClosureBodyReadyOn.ofCheckCall)
         (bodyParameters.set! 14 calleeE ++ #[headerE, profileE, othersModuleE, mkNatLit index,
           declaration, next, mkConst ``Bool.true,
           ← mkExpectedTypeHint trueE (← mkEq checkedE (mkConst ``Bool.true)),
@@ -1633,7 +1171,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
     let armReady := armReadyAt calleeE context.f
     -- `ClosureBodyReady` of the steps `steps` and the body `stepsTail` after them in the body of
     -- `name` over `calleeE`; a `cases` block after them (`ClosureStep.branch`) is
-    -- `ClosureBodyReady.scalarIf` over its arms.
+    -- `ClosureBodyReadyOn.scalarIf` over its arms.
     let stepsReadyAt (calleeE : Expr) (name : Name) (steps : Array ClosureStep)
         (stepsTail : Expr) : TermElabM Expr := do
       match steps.back? with
@@ -1642,7 +1180,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         for (alternative, _, armSteps, armTail) in arms do
           armProofs := armProofs ++ [(alternative, ← armReadyAt calleeE name armSteps armTail)]
         foldStepsAt calleeE name steps.pop (← scalarIfReady (bodyParameters.set! 14 calleeE)
-          ``ClosureBodyReady.scalarIf #[] typeName resultType discriminant alternatives armProofs)
+          ``ClosureBodyReadyOn.scalarIf #[] typeName resultType discriminant alternatives armProofs)
       | _ => armReadyAt calleeE name steps stepsTail
     -- `ClosureBodyReady` of the steps after the owned head and the body after them.
     let closureReady : TermElabM Expr := stepsReadyAt calleeE context.f closureSteps tail
@@ -1674,28 +1212,58 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
               keepsUnreached returnsConstructors application branch armReady
         unless applyRoom == room do
           throwError "counted: the room {applyRoom} of the head of {context.f} is not {room}"
-        pure proof
+        -- When `pointed`, at the last index of the claim (`casesAt`).
+        if pointed then casesAt arguments.back! proof else pure proof
       | true, some built, _, _, _, some (tree, _) => do
-        -- A tree of blocks: `pathsReady` at the tagged locals.
+        -- A tree of blocks: `pathsReady` at the tagged locals, when `pointed` at the last
+        -- index of the claim (`casesAt`).
         let arguments := bodyReadyType.getAppArgs
-        pathsReady closureParameters programE certificateE built globalsE keeps? arguments[19]!
-          room (← objectTagLayer programE runtimeE certificateE built) casesReady
+        let proof ← pathsReady closureParameters programE certificateE built globalsE keeps?
+          arguments[19]! room (← objectTagLayer programE runtimeE certificateE built) casesReady
           (stepsReadyAt calleeE context.f) armReady
           (scalarIfReady closureParameters ``ClosureOwnedBodyReady.scalarIf) arguments[16]!
-          arguments[17]! tree
+          arguments[17]! tree spines?
+        if pointed then casesAt arguments.back! proof else pure proof
       | true, some built, _, _, _, none => do
         let arguments := bodyReadyType.getAppArgs
+        -- With a contract prefix, the owned locals and the code after it.
+        let (ownedE, codeE) ← match contract? with
+          | some steps => prefixAfter context.f arguments[16]! steps
+          | none => pure (arguments[16]!, arguments[21]!)
+        let arguments := (arguments.set! 16 ownedE).set! 21 codeE
+        -- With `Nat.sub` (`natSub?`), the owned head at the contract map of the claim and its
+        -- `Nat.sub` lets at the profile and call table of the contract calls (`contractCalls`).
+        let natCalls? ← match natSub?, inline? with
+          | some node, some (inlineName, _) =>
+            some <$> contractCalls context.inputE (mkConst inlineName) globalsE programE
+              contractNamesNodupE entries bodyReadyOn.getAppArgs[20]! contractNodes (some node)
+          | _, _ => pure none
         let (proof, _) ← ownedReady closureParameters programE certificateE built arguments[16]!
+          (nats? := natCalls?.map fun _ => bodyReadyOn.getAppArgs[20]!) (natCalls? := natCalls?)
           arguments[17]! globalsE keeps? ownedSteps closureReady armReady
           -- The head `cases` block of `f`, at its tagged and shared locals and the arms of
           -- `sharedArms`.
           (if cases then
             objectCasesReadyAt closureParameters arguments[19]! arguments[20]! sharedArms
-          else scalarIfReady closureParameters ``ClosureOwnedBodyReady.scalarIf)
-        -- `ClosureCasesReadyWith.owned` of the owned head, or the head `cases` block itself.
-        pure (if cases then proof else mkAppN (mkConst ``ClosureCasesReadyWith.owned)
-          (casesParameters ++ (arguments.extract 16 22).push proof))
-      | _, _, _, _, _, _ => closureReady
+          else scalarIfReadyAt (natCalls?.map fun _ => bodyReadyOn.getAppArgs[20]!)
+            closureParameters ``ClosureOwnedBodyReady.scalarIf)
+        -- `ClosureCasesReadyWith.owned` of the owned head, or the `cases` block (`casesOwned`).
+        match contract?, cases with
+        | some steps, false => do
+          -- The prefix in front (`contractReady`), over the contract functions of the claim.
+          let on := bodyReadyOn.getAppArgs
+          let some (inlineName, _) := inline? | throwError "counted: no inline-closure header"
+          contractReady context.inputE (mkConst inlineName) globalsE programE contractNamesNodupE
+            built entries on contractNodes steps (natSub? := natSub?)
+              (← casesOwned pointed false closureParameters (toExpr applyCases)
+                (arguments.extract 16 22) arguments.back! proof (contracts? := some on[20]!)
+                (atContracts := natSub?.isSome))
+        | _, _ =>
+          casesOwned pointed cases closureParameters (toExpr applyCases) (arguments.extract 16 22)
+            arguments.back! proof
+      | _, _, _, _, _, _ => do
+        let arguments := bodyReadyType.getAppArgs
+        closureBodyReady closureParameters arguments[16]! arguments[17]! (← closureReady)
     let witnessText := "` and `".intercalate (← texts.get).toList
     -- A premise `∀ {f}, f ∈ [] → …` on the partially applied functions, at none.
     let noPaps (type : Expr) : TermElabM Expr := do
@@ -1732,7 +1300,8 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         if otherSteps.isEmpty then
           throwError "counted: the body of {other.name} does not start with closure applications"
         let start := (← texts.get).size
-        let value ← stepsReadyAt otherCalleeE other.name otherSteps otherTail
+        let value ← closureBodyReady (closureParameters.set! 14 otherCalleeE) bodyParameters[16]!
+          otherCode (← stepsReadyAt otherCalleeE other.name otherSteps otherTail)
         let otherText := "` and `".intercalate ((← texts.get).extract start).toList
         let type := mkAppN bodyReadyType.getAppFn
           ((bodyParameters.set! 14 otherCalleeE).push otherCode)
@@ -1758,20 +1327,18 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
           | throwError "counted: unexpected statement {closureType}"
         let some (lookupType, rest'') := rest'.and?
           | throwError "counted: unexpected statement {closureType}"
-        let some (readyType, pointersType) := rest''.and?
-          | throwError "counted: unexpected statement {closureType}"
         let proof := mkApp4 (mkConst ``And.intro) declarationEq rest (← reflOf declarationEq)
           (mkApp4 (mkConst ``And.intro) contextEq rest' (← reflOf contextEq)
             (mkApp4 (mkConst ``And.intro) lookupType rest'' (Module.lookupOf other)
-              (mkApp4 (mkConst ``And.intro) readyType pointersType
-                (mkApp (mkConst other.bodyReady) call) (← noPaps pointersType))))
+              (← calleeReady pointed rest'' (mkApp (mkConst other.bodyReady) call) noPaps)))
         otherProofs := otherProofs ++
           [(other.input, mkApp4 (mkConst ``Exists.intro levels) generatedType exists_
             otherCalleeE proof)]
         unlinkedProofs := unlinkedProofs ++
           [(other.input, ← reflOf (mkApp r other.input).headBeta)]
       callsProofs := #[← Module.forallMem inputType q otherProofs,
-        ← Module.forallMem inputType r unlinkedProofs, ← noPaps (← inferType fPointers)]
+        ← Module.forallMem inputType r unlinkedProofs] ++
+          (← if pointed then pure #[] else do pure #[← noPaps (← inferType fPointers)])
     -- With `ownedCalls`: the body theorem of each callee among `others`, `ClosureCasesReady` on the
     -- parameters that it releases (`ClosureCasesReadyWith.owned` of `ownedReady` of its owned head,
     -- or of `ClosureOwnedBodyReady.closure` without one), the premises `unlinked` (`rfl` for each)
@@ -1853,9 +1420,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
               (armReadyAt otherCalleeE other.name)
               (scalarIfReady parametersAt ``ClosureOwnedBodyReady.scalarIf) ownedT nilE tree
           else if head.isEmpty then
-            pure (mkAppN (mkConst ``ClosureOwnedBodyReady.closure)
-              (parametersAt ++
-                #[← ownedAfterDefault, ownedT, nilE, mkNatLit 0, otherCode, ← restReady]))
+            ownedClosureReady parametersAt ownedT nilE otherCode (← restReady)
           else do
             let (proof, provedRoom) ← ownedReady parametersAt programE certificateE built ownedT
               nilE globalsE keeps? head restReady (armReadyAt otherCalleeE other.name)
@@ -1868,11 +1433,11 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         let otherText := "` and `".intercalate ((← texts.get).extract start).toList
         let casesIndices := #[ownedT, nilE, mkNatLit otherRoom,
           ((taggedT?.orElse fun _ => block.map (·.2.1))).getD nilE, nilE, otherCode]
-        let type := mkAppN (mkConst ``ClosureCasesReady)
-          ((parametersAt ++ casesIndices).push (← afterDefault ``ClosureCasesReady))
-        let value := if block.isSome || paths?.isSome then ownedProof
-          else mkAppN (mkConst ``ClosureCasesReadyWith.owned)
-            (parametersAt.push (mkConst ``Bool.false) ++ casesIndices.push ownedProof)
+        let after ← lastIndex pointed programE runtimeE otherCalleeE
+        let type := mkAppN (mkConst ``ClosureCasesReady) ((parametersAt ++ casesIndices).push after)
+        let value ← if paths?.isSome then (if pointed then casesAt after ownedProof
+            else pure ownedProof) else (casesOwned pointed block.isSome
+          parametersAt (mkConst ``Bool.false) casesIndices after ownedProof)
         let headText := if paths?.isSome then "its tree of `cases` blocks on the object \
             parameters that every path inspects (`pathsTagged`) as \
             `ClosureCasesReadyWith.objectCases`, the releases before them as \
@@ -1900,8 +1465,8 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         unlinkedProofs := unlinkedProofs ++
           [(other.input, ← reflOf (mkApp r other.input).headBeta)]
       callsProofs := #[← Module.forallMem inputType r unlinkedProofs]
-      -- With partial applications in the callees, `pointers` stays a premise.
-      unless papsSome do
+      -- With partial applications in the callees, or `pointed`, `pointers` stays a premise.
+      unless papsSome || pointed do
         callsProofs := callsProofs.push (← noPaps (← inferType fPointers))
       -- The call of `f`.
       let (some (declaration, next, function, passed, argumentsE), some nextProof) :=
@@ -1948,6 +1513,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
       let given (value : Expr) : Expr → TermElabM Expr := fun _ => pure value
       let decided (type : Expr) : TermElabM Expr := mkDecideProof type
       let reflexive (type : Expr) : TermElabM Expr := reflProof type
+      let leaf (type : Expr) : TermElabM Expr := closureLeafProof type
       -- The theorem `name` at the section parameters and the values of `values` for its next
       -- binders, in order.
       let applied (name : Name) (values : Array (Expr → TermElabM Expr)) : TermElabM Expr := do
@@ -1969,41 +1535,48 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
           let absent := (← inferType notMember).bindingDomain!
           mkLambdaFVars binders (← mkExpectedTypeHint
             (mkAppN notMember (#[← mkDecideProof absent] ++ binders)) conclusion)
-      let callProof ← withLocalDeclD `refines refinesType fun refines => do
+      let callProof ← withLocalDeclD `refines refinesType fun refines =>
+          withRefinesAt refinesAtType? fun refinesAt? => do
         -- With partial applications in the callees, `ofCheckCallWith` at the owned call node with
-        -- pointers (`papCallNode`), with the base context of `f` by `Eq.refl` after `refines`; at
-        -- a `cases` callee (`casesCallee?`), with or without them, the node `papCallNodeCases` at
-        -- its block, with the distinct names of the module by `decide`, the block and its
+        -- pointers (`papNode`), with the base context of `f` by `Eq.refl` after `refines`; at a
+        -- `cases` callee (`casesCallee?`), with or without them, the node `casesNode` at its
+        -- block, with the distinct names of the module by `decide`, the block and its
         -- alternatives by `Eq.refl` and `notPrimitive`.
         let cases? := (calleeCases[index]?).getD none
         let paths? := (otherPaths[index]?).getD none
         let proof ← if papsSome || cases?.isSome || paths?.isSome then do
             let node ← match cases?, paths? with
-              | some (casesE, _, _), _ =>
-                applied ``ClosureOwnedBodyReady.papCallNodeCases
-                  #[given casesE, given targetsE, given declaration, given next,
-                    given (mkConst ``Bool.true), given ownedE, given arguments[17]!,
+              | some (casesE, _, _), _ => do
+                let (node, values) := casesNode (given (← pointedAfter programE runtimeE))
+                  (refinesAt?.map given) #[given casesE, given targetsE, given declaration,
+                    given next, given (mkConst ``Bool.true), given ownedE, given arguments[17]!,
                     given arguments[18]!, given refines, reflexive, given targetE, given keepT,
                     given (mkNatLit otherRoom), memberHint, decided, reflexive, given targetReady,
-                    decided, given nextProof, decided, reflexive, reflexive, notPrimitive]
-              | none, some _ =>
+                    decided, given nextProof, leaf, decided, reflexive, reflexive, notPrimitive]
+                applied node values
+              | none, some _ => do
                 -- A tree of `cases` blocks: `papCallNodePaths` at `pathsTagged` of the body of
                 -- the callee, its premise `taggedPaths` by `taggedPaths_of_pathsTagged` and the
-                -- concrete decrements by `DecrementRefinement` of the identity.
+                -- concrete decrements by `DecrementRefinement` of the identity; at the pointed
+                -- relation `papCallNodeTaggedAt` with the tags of `pathsTags` (`pathsNode`).
                 let targetCode := mkApp (mkConst ``Closing.Input.code) target.input
-                applied ``ClosureOwnedBodyReady.papCallNodePaths
+                let (node, values) := pathsNode (given (← pointedAfter programE runtimeE))
+                  (refinesAt?.map given) (pathsTags memberHint notPrimitive targetE targetCode)
                   #[given targetsE, given declaration, given next, given (mkConst ``Bool.true),
                     given ownedE, given arguments[17]!, given arguments[18]!, identityRefinement,
                     given refines, reflexive, given targetE, given keepT,
                     given (mkApp (mkConst ``pathsTagged) targetCode), given (mkNatLit otherRoom),
                     memberHint, decided, reflexive, taggedPathsPremise targetCode,
-                    given targetReady, decided, given nextProof, decided, notPrimitive]
-              | none, none =>
-                applied ``ClosureOwnedBodyReady.papCallNode
+                    given targetReady, decided, given nextProof, leaf, decided, notPrimitive]
+                applied node values
+              | none, none => do
+                let (node, values) := papNode (given (← pointedAfter programE runtimeE))
+                  (refinesAt?.map given) noneSelected notPrimitive untaggedTags
                   #[given targetsE, given declaration, given next, given (mkConst ``Bool.true),
                     given ownedE, given arguments[17]!, given arguments[18]!, given refines,
                     reflexive, given targetE, given keepT, given (mkNatLit otherRoom), memberHint,
-                    decided, reflexive, given targetReady, decided, given nextProof]
+                    decided, reflexive, given targetReady, decided, given nextProof, leaf]
+                applied node values
             applied ``ClosureOwnedBodyReady.ofCheckCallWith
               #[given headerE, given profileE, given targetsE, given targetModuleE,
                 given (mkNatLit index), given declaration, given next, given ownedE,
@@ -2011,16 +1584,17 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
                 given keepT, memberHint, given argumentsE, given passedE, reflexive, reflexive,
                 reflexive, decided, subProof, given (← ownedAfterDefault), given node]
           else
-            applied ``ClosureOwnedBodyReady.ofCheckCall
+            applied (ofCheckCallHead pointed) <| pointedValues
+              (given (← pointedAfter programE runtimeE)) (refinesAt?.map given) reflexive
               #[given headerE, given profileE, given targetsE, given targetModuleE,
                 given (mkNatLit index), given declaration, given next, given (mkConst ``Bool.true),
                 given ownedE, given arguments[17]!, given arguments[18]!, reflexive, reflexive,
                 given refines, given targetE, given keepT, given (mkNatLit otherRoom),
                 memberHint, decided, reflexive, given targetReady, given argumentsE,
                 given passedE, reflexive, reflexive, reflexive, decided, subProof, decided,
-                given nextProof]
-        mkLambdaFVars #[refines] (mkAppN (mkConst ``ClosureCasesReadyWith.owned)
-          (casesParameters ++ (arguments.extract 16 22).push proof))
+                given nextProof, leaf]
+        mkLambdaFVars (#[refines] ++ refinesAt?.toArray) (← casesOwned pointed false
+          closureParameters (toExpr applyCases) (arguments.extract 16 22) arguments.back! proof)
       ownedCallProof := some callProof
     let proof := ownedCallProof.getD proof
     -- The steps after the owned heads of the arms of a final `cases` block that releases.
@@ -2080,39 +1654,39 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
       s!" and {callSteps} call(s) of {others.toList.map (·.name)} after them"
     let headerText := if built?.isSome then "inline-closure header" else "LP64 header"
     let scalarStepsText := if scalars == 0 then "" else
-      s!", one `ClosureBodyReady.boxedScalar` per boxed scalar, at the `lean_box` of the \
+      s!", one `ClosureBodyReadyOn.boxedScalar` per boxed scalar, at the `lean_box` of the \
         {headerText}"
     let literalStepsText := if literals == 0 then "" else
-      s!", one `ClosureBodyReady.natural` per natural literal, at the literal header of the \
+      s!", one `ClosureBodyReadyOn.natural` per natural literal, at the literal header of the \
         {headerText}"
     let boxStepsText := if boxes == 0 then "" else
-      s!", one `ClosureBodyReady.box` per box, at the helper headers of the {headerText}"
+      s!", one `ClosureBodyReadyOn.box` per box, at the helper headers of the {headerText}"
     let constructorStepsText := if constructors == 0 then "" else
-      ", one `ClosureBodyReady.constructor` per constructor, at the header of `lean_ctor_set`"
+      ", one `ClosureBodyReadyOn.constructor` per constructor, at the header of `lean_ctor_set`"
     let storeStepsText := if stores == 0 then "" else
-      s!", one `ClosureBodyReady.scalarSet` per scalar store, along the external setter routes of \
-        the {headerText}"
+      s!", one `ClosureBodyReadyOn.scalarSet` per scalar store, along the external setter routes \
+        of the {headerText}"
     let incrementStepsText := if headIncrements == 0 then "" else
-      s!", one `ClosureBodyReady.increment` per increment before them, at the increment \
+      s!", one `ClosureBodyReadyOn.increment` per increment before them, at the increment \
         declarations of the {headerText}"
     let projectionStepsText := if projections == 0 then "" else
-      ", one `ClosureBodyReady.projection` per projection, at the generated-main projection \
+      ", one `ClosureBodyReadyOn.projection` per projection, at the generated-main projection \
         identifiers"
     let papStepsText := if paps == 0 then "" else
-      ", one `ClosureBodyReady.pap` per partial application, from one kernel evaluation of \
-        `BodyProfile.checkPap` (`ClosureBodyReady.ofCheckPap`)"
+      ", one `ClosureBodyReadyOn.pap` per partial application, from one kernel evaluation of \
+        `BodyProfile.checkPap` (`ClosureBodyReadyOn.ofCheckPap`)"
     let unboxStepsText := if unboxes == 0 then "" else
-      ", one `ClosureBodyReady.unbox` per scalar unbox, at the generated-main projection \
+      ", one `ClosureBodyReadyOn.unbox` per scalar unbox, at the generated-main projection \
         identifiers"
     let scalarLiteralStepsText := if scalarLiterals == 0 then "" else
-      ", one `ClosureBodyReady.scalarLiteral` per scalar literal"
+      ", one `ClosureBodyReadyOn.scalarLiteral` per scalar literal"
     let callStepsText := if callSteps == 0 || ownedCalls then "" else
-      ", one `ClosureBodyReady.ofCheckCall` per call, from one kernel evaluation of \
+      ", one `ClosureBodyReadyOn.ofCheckCall` per call, from one kernel evaluation of \
         `BodyModule.checkCall` and of `ordinaryCall` and one of `BodyModule.validateAt` of the \
         body after it"
     let taggedText := taggedNames
     let branchText := if armCount == 0 then "" else if pathsHead.isSome then
-      pathsHeadText taggedText else if cases then
+      pathsHeadText taggedText spines?.isSome else if cases then
       s!", the case block on the parameter {taggedText} of object type that heads the body, \
         lowered to `lean_obj_tag`, by one `ClosureCasesReadyWith.objectCases` over its {armCount} \
         arms, each certified the same way, with the object type of the discriminant and the join \
@@ -2122,16 +1696,16 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         inline-closure header")
     else
       s!", the case block on the C `if` route that ends them by one \
-        `{if ownedBranch then "ClosureOwnedBodyReady" else "ClosureBodyReady"}.scalarIf` \
+        `{if ownedBranch then "ClosureOwnedBodyReady" else "ClosureBodyReadyOn"}.scalarIf` \
         over its {armCount} arms, each certified the same way, with the discriminant type, the \
         route and the join points of the arms by `Eq.refl`"
     let closuresText := if closures then
         ", closures among them (`ArgumentsReady` at `closures := true`)" else ""
     let ownedText := if ownedCalls then
       s!" The call of {ownedCall.map (·.2.2.1)} is certified by `ClosureOwnedBodyReady` on the \
-        owned parameters {keptNames.toList}{closuresText} that it passes, with the room \
-        {room} of the callee, by `ClosureOwnedBodyReady.ofCheckCall`, from the closed calls of \
-        the module as `ClosureOwnedCallsRefine`." else if !owned then "" else
+        owned parameters {keptNames.toList}{closuresText} that it passes, with the room {room} \
+        of the callee, by `ClosureOwnedBodyReady.{(ofCheckCallHead pointed).getString!}`, from \
+        the closed calls of the module as `ClosureOwnedCallsRefine`." else if !owned then "" else
       s!" Before them, the head up to its last release ({ownedSteps.size} step(s)) is certified \
         by `ClosureOwnedBodyReady` on the owned parameters {keptNames.toList}{closuresText} with \
         room for {room} increment(s): one `ClosureOwnedBodyReady.decrement` per release (or \
@@ -2146,8 +1720,10 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         `ClosureOwnedBodyReady.unbox`, `scalarLiteral` and `box`, and its closure applications \
         `ClosureOwnedBodyReady.apply`, under the premise `ApplicationsKeepReady` (and \
         `ApplicationsKeepRoom` when an increment follows an application)."
-    let claimText := if ownedRoute then "EndToEnd.ModuleEntryClosureOwnedRefines" else
-      "EndToEnd.ModuleEntryClosureCountedRefinesWith"
+    let claimText := if contract then "EndToEnd.ModuleEntryClosureContractsRefines" else
+      (if ownedRoute then "EndToEnd.ModuleEntryClosureOwned" else
+      "EndToEnd.ModuleEntryClosureCounted") ++
+      if pointed then "InitialRefines" else if ownedRoute then "Refines" else "RefinesWith"
     let closuresPremise := if closures then
         " at closures := true (counted objects they reach are constructors or closures, which \
           a release may free)" else ""
@@ -2163,10 +1739,15 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
       s!"; the arguments of the parameters {sharedNames.toList} that the arms release are shared \
         in the caller's source state: objects of no constructor whose counts exceed the number of \
         these arguments that name them (SharedValues)"
-    let papPremise := if !papsSome then "" else
+    let papPremise := if pointed then "; code points at every function of the body (pointers)" else
+      if !papsSome then "" else
       s!"; code maps each of the partially applied functions {papNames} to the block of its \
         emitted C function (pointers)"
-    let keepsPremise := if keeps?.isNone then "" else if roomsNeeded then
+    let keepsPremise := if keeps?.isNone then "" else if natSub?.isSome then
+      "; every closure application of the call relation returns a result that is \
+        ArgumentsReady with the values beside its closure and arguments, also when big numbers \
+        are among its arguments (ApplicationsKeepReadyBig (MatchedApplyClosure call))"
+      else if roomsNeeded then
       "; every closure application of the call relation returns a result that is \
         ArgumentsReady with the values beside its closure and arguments and raises no count \
         (ApplicationsKeepReady and ApplicationsKeepCounts (MatchedApplyClosure call))"
@@ -2223,8 +1804,9 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
       `counted = true` under the profile `{profileText}` on the witness `{witnessText}` of its \
       body after them (`BodyModule.validateAt_sound`)."
     let bodyReady ← hooks.addTheorem context.bodyReadyName
-      (← mkForallFVars (#[call] ++ keeps?.toArray ++ applyPremises) bodyReadyFull)
-      (← mkLambdaFVars (#[call] ++ keeps?.toArray ++ applyPremises) proof)
+      (← mkForallFVars (#[call] ++ keeps?.toArray ++ applyPremises ++ entries)
+        (if spines?.isSome || contract then bodyReadyOn else bodyReadyFull))
+      (← mkLambdaFVars (#[call] ++ keeps?.toArray ++ applyPremises ++ entries) proof)
       (if applyCases then applyText else
         s!"The body `{ns ++ `code}` of `{context.f}`, which starts with \
         {flatSteps.size - literals - boxes - constructors - stores - headIncrements -
@@ -2238,7 +1820,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         {runtimeText} of {programText}, \
         {modulesText}, and the top-half primitives with the closure applications \
         `MatchedApplyClosure call`, for every call relation `call`, and the partial applications \
-        at the arities of the declarations: one `ClosureBodyReady.apply` per application, at the \
+        at the arities of the declarations: one `ClosureBodyReadyOn.apply` per application, at the \
         application header of the {headerText} of its \
         arity{literalStepsText}{boxStepsText}{constructorStepsText}{storeStepsText}\
         {incrementStepsText}{projectionStepsText}{scalarStepsText}{papStepsText}\
@@ -2251,17 +1833,37 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
     theorems := theorems.push (context.bodyReadyName, bodyReady)
     if let some inline := inline? then theorems := theorems.push inline
     -- At partial applications, the premise `pointers` of the claim stays a premise.
-    let pointers ← if papsSome then pure #[← namedPremise premises `pointers] else pure #[]
-    let fixed := #[call, code, callees, reads, results]
+    let pointers ← if papsSome || pointed then pure #[← namedPremise premises `pointers]
+      else pure #[]
+    -- The last premise of the claim, after `bodyReady`: the setter check of the members at
+    -- `calls = false` (`Runtime.declsGuarded false`), by `Eq.refl`, which the kernel evaluates
+    -- once (after `Body.kernelTrue` here, so a failing module leaves the route).
+    let .forallE _ guardedType conclusion _ := conclusion
+      | throwError "counted: unexpected statement of {claim}"
+    if conclusion.hasLooseBVars then throwError "counted: unexpected statement of {claim}"
+    let some (_, checked, _) := guardedType.eq?
+      | throwError "counted: unexpected statement of {claim}"
+    unless ← Body.kernelTrue checked do
+      throwError "counted: a field store or tag update of a member of the module acts on an object \
+        that is not counted since the last call or closure application"
+    let membersGuarded ← mkExpectedTypeHint
+      (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)) guardedType
+    let (conclusion, initial) := initialClaim pointed context.inputE inline? conclusion
+    let fixed := #[call, code, callees] ++ calleesWith?.toArray ++ #[reads, results]
+    let memberCalleesProof ← mkLambdaFVars entries memberCalleesProof
+    let proof := initial (mkAppN claim (claimArguments ++ fixed ++
+      #[memberCalleesProof] ++ callsProofs.extract 0 (if ownedCalls then 1 else 2) ++
+        #[notExternProof, nodupProof] ++ paramsNodupProofs ++ pointers ++
+        callsProofs.extract (if ownedCalls then 1 else 2) (if ownedCalls then 2 else 3) ++
+        #[← mkLambdaFVars entries (mkAppN (mkConst context.bodyReadyName)
+          (#[call] ++ keeps?.toArray ++ applyPremises ++ entries)), membersGuarded]))
+    -- The line route's claim at no spine is `ModuleEntryClosureOwnedRefines …`.
+    let (proof, conclusion) ← if spines?.isNone && claim.isConstOf
+        ``Closing.Input.LineCalleeReady.headerEntryClosureSpinesRefines then ownedOfSpines proof
+      else pure (proof, conclusion)
     let refines ← hooks.addTheorem context.refinesName
       (← mkForallFVars (fixed ++ keeps?.toArray ++ applyPremises ++ pointers) conclusion)
-      (← mkLambdaFVars (fixed ++ keeps?.toArray ++ applyPremises ++ pointers) (mkAppN claim
-        (claimArguments ++ fixed ++
-          #[memberCalleesProof] ++ callsProofs.extract 0 (if ownedCalls then 1 else 2) ++
-            #[notExternProof, nodupProof] ++ paramsNodupProofs ++ pointers ++
-            callsProofs.extract (if ownedCalls then 1 else 2) (if ownedCalls then 2 else 3) ++
-            #[mkAppN (mkConst context.bodyReadyName)
-              (#[call] ++ keeps?.toArray ++ applyPremises)])))
+      (← mkLambdaFVars (fixed ++ keeps?.toArray ++ applyPremises ++ pointers) proof)
       s!"The Clight function of the input `{ns ++ `input}` refines the impure LCNF body of the \
         declaration of `{context.f}`, which applies closure parameters, from every caller whose \
         memory has the counts, stuck counts accepted, and the closure blocks of the source heap, \
@@ -2332,6 +1934,16 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
           catch error => trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"; setEnv env
         else
           return some (← certifyClosure hooks context increments applications tail calleeNames)
+      -- At the header, a body whose owned head has natural literals and calls of comparisons of
+      -- the contract registry before a `cases` block (`contractPrefix?`).
+      if context.header && context.comparisons?.isSome then
+        let (steps, tail) ← releasesAfterApply true (← closureApplications true calleeNames
+          context.codeE (contracts := CallResultType.contractNames) (natApplies := true))
+        if let some (steps, rest) := contractPrefix? steps then
+          try
+            return some (← certifyClosure hooks context increments rest tail calleeNames
+              (contract? := some steps))
+          catch error => trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"; setEnv env
     if let some module := context.module? then
       let memberIncrements := (module.members.tail.filterMap fun j =>
         match module.evaluation.definitions[j]? with
@@ -2350,7 +1962,7 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
         | none => false
       if increments + memberIncrements == 0 && !partiallyApplies then return none
       return some (← certifyModule hooks context module (increments + memberIncrements))
-    -- Persistent increments alone are the validator route's (`CalleeBodyReady.persistentInc`);
+    -- Persistent increments alone are the validator route's (`CalleeBodyReadyWith.persistentInc`);
     -- a body with a partial application of another function of the C file is the counted route's
     -- (`BodyProfile.checkPap` holds at `counted = true` only).
     if increments == 0 && context.papTargetsE?.isNone then return none
@@ -2412,24 +2024,26 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
         `{witnessText}` (`BodyModule.validateAt_sound`).{filteredText}"
     let refinesType := mkAppN (mkConst ``EntryCountedRefines)
       #[programE, context.functionE, context.paramsE, context.codeE, mkNatLit 0, globalsE]
+    let guardedE ← guardedProof context.codeE
     let refinesValue := match context.links? with
       | none => mkAppN (mkConst (if context.line
             then ``Closing.Input.LineCalleeReady.entryCountedRefines
             else ``Closing.Input.CalleeReady.entryCountedRefines))
           #[context.inputE, mkConst context.readyName, globalsE, mkConst ``Bool.true,
-            mkConst context.bodyReadyName]
+            mkConst context.bodyReadyName, guardedE]
       | some (linksE, linkedE) =>
         if context.line then
           mkAppN (mkConst ``Closing.Input.LineCalleeReady.entryCountedRefines_linked)
             #[context.inputE, mkConst context.readyName, linksE, linkedE, globalsE,
-              mkConst ``Bool.true, mkConst context.bodyReadyName]
+              mkConst ``Bool.true, mkConst context.bodyReadyName, guardedE]
         else
           let readyE := mkConst context.readyName
           mkAppN (mkConst ``Closing.Input.CalleeEntryReady.entryCountedRefines_linked)
             #[context.inputE,
               mkApp2 (mkConst ``Closing.Input.CalleeReady.toCalleeEntryReady) context.inputE readyE,
               mkApp2 (mkConst ``Closing.Input.CalleeReady.calleeBody) context.inputE readyE,
-              linksE, linkedE, globalsE, mkConst ``Bool.true, mkConst context.bodyReadyName]
+              linksE, linkedE, globalsE, mkConst ``Bool.true, mkConst context.bodyReadyName,
+              guardedE]
     let callsText := if context.links?.isSome then
         s!"whose calls are the primitive calls, and whose calls of the functions of lean.h with a \
           header row run their Clight functions `{context.f}.certified.links`" else

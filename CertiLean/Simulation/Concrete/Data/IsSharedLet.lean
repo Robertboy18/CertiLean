@@ -56,7 +56,7 @@ theorem isSharedAssignment
     {ids : DataRuntimeHeaderClight.Identifiers}
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (getRcMember :
       (ids.release.getRc,
@@ -97,8 +97,7 @@ theorem isSharedAssignment
     (argumentEvaluation :
       ClightSemantics.EvalExprList (clightModel program runtime) locals temps memory
         [argument]
-        [IsSharedHeaderClight.objectPointerType
-          (DataRuntimeHeaderClight.exclusiveIdentifiers ids)]
+        [(DataRuntimeHeaderClight.exclusiveIdentifiers ids).objectPointerType]
         [target])
     (isExclusiveAbsent : locals ids.isExclusive = none)
     {directContext : Direct.Context}
@@ -158,9 +157,8 @@ theorem isSharedAssignment
           (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
         (DataRuntimeHeaderClight.isExclusiveFunction
           (DataRuntimeHeaderClight.exclusiveIdentifiers ids)) :=
-    InternalFunctionProgram.resolveInternal
-      ((Laws.globalEnvironment program runtime memory).toProgramGlobalEnvironment namesNodup)
-      rfl isExclusiveMember locals isExclusiveAbsent
+    ((Laws.globalEnvironment program runtime memory).toProgramGlobalEnvironment namesNodup).resolveInternal
+      locals _ _ _ isExclusiveAbsent rfl isExclusiveMember
   have destinationByValue :
       ClightSemantics.ByValueType destination.generatedLocal.binding.type := by
     rw [destinationType]
@@ -213,8 +211,7 @@ theorem isSharedAssignment
           (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
       (arguments := [argument])
       (argumentTypes :=
-        [IsSharedHeaderClight.objectPointerType
-          (DataRuntimeHeaderClight.exclusiveIdentifiers ids)])
+        [(DataRuntimeHeaderClight.exclusiveIdentifiers ids).objectPointerType])
       (resultType := ScalarClight.boolType)
       (convention := Clight.defaultCallingConvention)
       (calledFunction :=
@@ -308,7 +305,7 @@ theorem objectPointerType_eq_exclusive {context : ToClight.Context}
     {header : Program.HeaderBoundary} {ids : IsSharedHeaderClight.Identifiers}
     (exclusive : DataRuntimeHeaderClight.ExclusiveBoundaryCertificate context header ids) :
     RuntimeHeaderClight.objectPointerType context =
-      IsSharedHeaderClight.objectPointerType ids := by
+      ids.objectPointerType := by
   show ToClight.pointerType context.leanObjectType = _
   rw [exclusive.leanObjectType]
   rfl
@@ -368,7 +365,7 @@ theorem isSharedLetSimulation
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -453,7 +450,7 @@ theorem isSharedLetSimulation
     LP64ClightContext.freshIdentifierSupply.certificate loweringState ScalarClight.boolType
   let argument : ScalarBoxingArgument directContext LP64ClightContext.context
       loweringState valueId :=
-    ⟨read.sourceName, read.sourceSurfaceType, read.generatedLocalBindingCertificate,
+    ⟨read.sourceName, read.sourceSurfaceType, read.toTargetRead.generatedLocalBindingCertificate,
       read.argumentEmission⟩
   obtain ⟨surfaceStatement, prefixEmission, statementLowering⟩ :=
     CertiLean.EmitC.IsShared.prefixLowering exclusive destination argument valueShape fresh
@@ -480,8 +477,7 @@ theorem isSharedLetSimulation
   have argumentEvaluation :
       ClightSemantics.EvalExprList (clightModel program runtime) targetLocals targetTemps
         targetMemory [ToClight.decayArray (ToClight.localExpr read.sourceBinding)]
-        [IsSharedHeaderClight.objectPointerType
-          (DataRuntimeHeaderClight.exclusiveIdentifiers ids)]
+        [(DataRuntimeHeaderClight.exclusiveIdentifiers ids).objectPointerType]
         [read.targetValue] := by
     rw [← objectPointerType_eq_exclusive exclusive]
     exact .cons read.evaluation (read.toTargetRead.objectPointerCast sourceSurfaceType) .nil
@@ -544,21 +540,12 @@ theorem isSharedLetSimulation
         (Clight.Statement.sourceSeq
           (child.simulation.clightStatements ++ clightTail))
         executionContinuation)
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail prefixEmission
         child.simulation.emission)
-      statementLowering steps
-      (by simp [CertiLean.EmitC.IsShared.clightStatement])
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation :=
-        .successor child.derivation (.ordinaryLet notTail) resources
-    }⟩
+      statementLowering steps (by simp [CertiLean.EmitC.IsShared.clightStatement])⟩
 
 /--
 `isSharedLetSimulation` for counted simulations: a `let c : UInt8 := isShared x` extends a
@@ -607,7 +594,7 @@ theorem countedIsSharedLetRecursive
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate

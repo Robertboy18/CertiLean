@@ -196,7 +196,7 @@ theorem Refines.returns
   -- `Returns` does not mention the projection-helper identifiers, so any will do.
   obtain ⟨entryLocals, rootAllocation, traces, targetState, steps, related⟩ :=
     refines runtime literalPrimitives holds
-      ⟨.one, .one, .one, .one, .one, .one, .one, .one, .one, .one, .one, .one,
+      ⟨⟨.one, .one, .one, .one, .one, .one⟩, .one, .one, .one, .one, .one, .one,
         .one, .one, .one, .one, .one, .one, .one, .one, .one, .one⟩
       arguments typed initialMemory continuation _ execution
   cases targetState with

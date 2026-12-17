@@ -26,7 +26,7 @@ At Lean 4.36, with every declared row and the phases of the outcomes recorded th
 | 4.35 | 80 | 80 | 0 of 0 | accepted 80 |
 | 4.36 | 80 | 80 | 0 of 0 | accepted 80 |
 
-Certificates that differ at Lean 4.36 (the theorems `<f>.certified.*` of `certilean_imported`; the audit lines of each version, `scripts/corpus.py targets --lean 4.36`, print the theorems of that version):
+Certificates that differ at Lean 4.36 (the theorems `<f>.certified.*` of `certilean`; the audit lines of each version, `scripts/corpus.py targets --lean 4.36`, print the theorems of that version):
 - `CertiLeanTest.Corpus.Random.sample10`: `#assert_axioms` reports `checked 3` at Lean 4.35 and `checked 4` at Lean 4.36, so its module drops the infos of that command (`#guard_msgs (drop info, check all)`) and fails on any error or warning; only at Lean 4.35: `computes`; only at Lean 4.36: `ready`, `refines`, `returnsValue`;
 - `CertiLeanTest.Corpus.RandomSeed13.sample119`: only at Lean 4.35: `body_ready`, `ready`, `refines`;
 - `CertiLeanTest.Corpus.RandomSeed15.sample79`: `#assert_axioms` reports `checked 3` at Lean 4.35 and `checked 4` at Lean 4.36, so its module drops the infos of that command (`#guard_msgs (drop info, check all)`) and fails on any error or warning; only at Lean 4.35: `computes`; only at Lean 4.36: `ready`, `refines`, `returnsValue`.

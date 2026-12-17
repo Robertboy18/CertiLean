@@ -6,11 +6,11 @@ Authors: Robert Joseph George
 
 import CertiLean.EndToEnd.IsSome
 import CertiLean.EndToEnd.GetOr0
-import CertiLean.EndToEnd.JoinLit.Execution
-import CertiLean.EndToEnd.FlipLoop.Execution
-import CertiLean.EndToEnd.ShiftLoop.Execution
+import CertiLean.EndToEnd.JoinLit.Certified
+import CertiLean.EndToEnd.FlipLoop.Certified
+import CertiLean.EndToEnd.ShiftLoop.Certified
 import CertiLean.EndToEnd.EmptyByte
-import CertiLean.EndToEnd.ToneOf.Execution
+import CertiLeanTest.EndToEnd.ToneOf.Execution
 
 /-!
 # The spelled-out forms of the named per-example statements
@@ -163,7 +163,7 @@ example
     {sourceResult : ExecResult (CertiLean.Runtime.model closedPrimitives)}
     (sourceExecution :
       Exec (CertiLean.Runtime.model closedPrimitives) JoinEnv.empty
-        (boolByteEntryState b x) code sourceResult) :
+        (boolByteEntryState b x) (LoopParameters.loopCode trueArm) sourceResult) :
     ∃ entryLocals rootAllocation traces targetState,
       ClightSemantics.Steps (clightModel checked runtime)
           (Clight1FunctionEntry checked runtime)
@@ -217,7 +217,7 @@ example
     {sourceResult : ExecResult (CertiLean.Runtime.model closedPrimitives)}
     (sourceExecution :
       Exec (CertiLean.Runtime.model closedPrimitives) JoinEnv.empty
-        (entryState b x y) code sourceResult) :
+        (entryState b x y) (LoopParameters.loopCode trueArm) sourceResult) :
     ∃ entryLocals rootAllocation traces targetState,
       ClightSemantics.Steps (clightModel checked runtime)
           (Clight1FunctionEntry checked runtime)

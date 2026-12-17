@@ -20,9 +20,12 @@ carried through a call by `ClightCallRun`. This module adds them at both ends:
 * `CountedClightCallReturn`: the top-level form, a call with the continuation `stop` that steps
   to a returning state; it gives `CountedClightCallRun` (`CountedClightCallReturn.callRun`) and
   the returning state at every call continuation (`CountedClightCallReturn.returning`);
-* `EntryCountedCallRun`: a `ClightCallRun` from the callers whose memory also has the counts
-  (`CountsReady headroom`), with no count facts after the return; every `ClightCallRun` is one at
-  every headroom (`ClightCallRun.entryCountedCallRun`);
+* `ReadyCallRun … ready function …`: a `ClightCallRun` from the callers whose world, source state
+  and memory also satisfy `ready`, with no fact after the return; every `ClightCallRun` is one at
+  every premise (`ClightCallRun.readyCallRun`), and every `ClightCallRunBetween pre post` one at
+  `pre` (`ClightCallRunBetween.readyCallRun`);
+* `EntryCountedCallRun`: `ReadyCallRun` at the counts `CountsReady headroom`; every `ClightCallRun`
+  is one at every headroom (`ClightCallRun.entryCountedCallRun`);
 * `EntryCountedCallRun.counted_of_constructors`: when the final heap holds only constructors whose
   counts have room for `finalHeadroom`, every `EntryCountedCallRun` at `headroom` is a
   `CountedClightCallRun` from `headroom`, and every `ClightCallRun` one from every headroom
@@ -55,7 +58,8 @@ parameter types of `function`. Then for every caller frame, the call of `functio
 the caller's frame with the result in the temporary. It ends in a memory `finalMemory` that keeps
 the contents and permissions of the `reserved` blocks, in a world extending `allocation`, with
 `AllocationStateRelation` and `CountsReady finalHeadroom` between `finalState` and `finalMemory`. The
-result value is related to `result`, and `result` satisfies `resultTyped`.
+result value is related to `result`, and `result` satisfies `resultTyped`: `ClightCallRunBetween`
+from `CountsReady headroom` to `CountsReady finalHeadroom`.
 -/
 def CountedClightCallRun
     (program : CheckedProgram)
@@ -67,33 +71,11 @@ def CountedClightCallRun
     (arguments : List Runtime.Value)
     (state finalState : Runtime.State)
     (result : Runtime.Value) : Prop :=
-  ∀ (reserved : Block → Prop) (allocation : BlockAllocation) (memory : Memory.State)
-    (argumentValues : List Value) (caller : Clight.Function)
-    (callerLocals : ClightSemantics.LocalEnvironment (clightModel program runtime))
-    (callerTemps : ClightSemantics.TempEnvironment (clightModel program runtime))
-    (continuation : ClightSemantics.Continuation (clightModel program runtime))
-    (temporary : Clight.Ident),
-    AllocationStateRelation projectionIds reserved allocation state memory →
-    CountsReady headroom allocation state memory →
-    (∀ block, reserved block → memory.validBlock block) →
-    allocation.ArgumentsRelation arguments argumentValues →
-    ArgumentsCasted program runtime memory (function.parameters.map Prod.snd) argumentValues →
-    ∃ resultValue finalMemory finalAllocation traces,
-      ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
-        (.calling (.internal function) argumentValues
-          (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-        traces
-        (.executing caller .skip continuation callerLocals
-          (callerTemps.set temporary resultValue) finalMemory) ∧
-      allocation.Extends finalAllocation ∧
-      memory.PreservesReservedBlocks reserved finalMemory ∧
-      AllocationStateRelation projectionIds reserved finalAllocation finalState finalMemory ∧
-      CountsReady finalHeadroom finalAllocation finalState finalMemory ∧
-      finalAllocation.ValueRelation result resultValue ∧
-      resultTyped result
+  ClightCallRunBetween (CountsReady headroom) (CountsReady finalHeadroom) program runtime
+    projectionIds function resultTyped arguments state finalState result
 
 /-- A `CountedClightCallRun` also holds with a weaker result predicate, more headroom at the call
-and less headroom after the return. -/
+and less headroom after the return (`ClightCallRunBetween.mono`). -/
 theorem CountedClightCallRun.mono
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
@@ -105,15 +87,8 @@ theorem CountedClightCallRun.mono
       CountedClightCallRun program runtime projectionIds function resultTyped headroom
         finalHeadroom arguments state finalState result) :
     CountedClightCallRun program runtime projectionIds function weaker larger smaller arguments
-      state finalState result := by
-  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-    temporary relation counts valid related casted
-  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, finalRelation,
-      finalCounts, valueRelated, typed⟩ :=
-    run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-      temporary relation (counts.mono entry) valid related casted
-  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, finalRelation,
-    finalCounts.mono final, valueRelated, weaken typed⟩
+      state finalState result :=
+  ClightCallRunBetween.mono weaken (·.mono entry) (·.mono final) run
 
 /--
 `CountedClightCallReturn program runtime projectionIds function resultTyped headroom finalHeadroom
@@ -210,27 +185,25 @@ theorem CountedClightCallReturn.returning
   exact steps.rebase call
 
 /--
-`EntryCountedCallRun program runtime projectionIds function resultTyped headroom arguments state
-finalState result`: `ClightCallRun` from the callers whose memory also has the counts of `state`
-with room for `headroom` more increments (`CountsReady headroom world state memory`; the `relation`
-and `counts` fields of a `HeapBoundary` give both premises), with no count facts after the return.
-For every set `reserved` of caller blocks, world `allocation` and memory `memory` with
-`AllocationStateRelation` between `state` and `memory` in `allocation` avoiding `reserved` and
-`CountsReady headroom world state memory`, every `reserved` block valid in `memory`, argument values
-related to `arguments` in `allocation` and fixed by the cast to the parameter type of `function` at
-their position, and every caller frame, the call of `function` steps from the calling state to the
-caller's frame with the result in the temporary, in a memory `finalMemory` with a frontier at least
-that of `memory` and the contents and permissions of every `reserved` block of `memory`, related to
-`finalState` in a world extending `allocation` and still avoiding `reserved`, with the result value
-related to `result` in that world, and `result` satisfies `resultTyped`.
+`ReadyCallRun program runtime projectionIds ready function resultTyped arguments state finalState
+result`: `ClightCallRun` from the callers whose world, source state `state` and memory also satisfy
+`ready`, with no fact after the return. For every set `reserved` of caller blocks, world
+`allocation` and memory `memory` with `AllocationStateRelation` between `state` and `memory` in
+`allocation` avoiding `reserved` and `ready allocation state memory`, every `reserved` block valid
+in `memory`, argument values related to `arguments` in `allocation` and fixed by the cast to the
+parameter type of `function` at their position, and every caller frame, the call of `function`
+steps from the calling state to the caller's frame with the result in the temporary, in a memory
+`finalMemory` with the contents and permissions of every `reserved` block of `memory`, related to
+`finalState` in a world extending `allocation`, with the result value related to `result` in that
+world, and `result` satisfies `resultTyped`.
 -/
-def EntryCountedCallRun
+def ReadyCallRun
     (program : CheckedProgram)
     (runtime : Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers)
+    (ready : BlockAllocation → Runtime.State → Memory.State → Prop)
     (function : Clight.Function)
     (resultTyped : Runtime.Value → Prop)
-    (headroom : Nat)
     (arguments : List Runtime.Value)
     (state finalState : Runtime.State)
     (result : Runtime.Value) : Prop :=
@@ -241,7 +214,7 @@ def EntryCountedCallRun
     (continuation : ClightSemantics.Continuation (clightModel program runtime))
     (temporary : Clight.Ident),
     AllocationStateRelation projectionIds reserved allocation state memory →
-    CountsReady headroom allocation state memory →
+    ready allocation state memory →
     (∀ block, reserved block → memory.validBlock block) →
     allocation.ArgumentsRelation arguments argumentValues →
     ArgumentsCasted program runtime memory (function.parameters.map Prod.snd) argumentValues →
@@ -258,7 +231,67 @@ def EntryCountedCallRun
       finalAllocation.ValueRelation result resultValue ∧
       resultTyped result
 
-/-- A `ClightCallRun` is an `EntryCountedCallRun` at every headroom: it ignores the counts. -/
+/-- A `ClightCallRunBetween pre post` is a `ReadyCallRun` at the premise `pre`: the same run without
+the fact `post` after the return. -/
+theorem ClightCallRunBetween.readyCallRun
+    {pre post : BlockAllocation → Runtime.State → Memory.State → Prop}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
+    {resultTyped : Runtime.Value → Prop}
+    {arguments : List Runtime.Value} {state finalState : Runtime.State} {result : Runtime.Value}
+    (run :
+      ClightCallRunBetween pre post program runtime projectionIds function resultTyped arguments
+        state finalState result) :
+    ReadyCallRun program runtime projectionIds pre function resultTyped arguments state
+      finalState result := by
+  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
+    temporary relation holds valid related casted
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame,
+      finalRelation, -, valueRelated, typed⟩ :=
+    run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
+      temporary relation holds valid related casted
+  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, finalRelation,
+    valueRelated, typed⟩
+
+/-- A `ClightCallRun` is a `ReadyCallRun` at every premise: it ignores the premise. -/
+theorem ClightCallRun.readyCallRun
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
+    {resultTyped : Runtime.Value → Prop}
+    {arguments : List Runtime.Value} {state finalState : Runtime.State} {result : Runtime.Value}
+    (ready : BlockAllocation → Runtime.State → Memory.State → Prop)
+    (run :
+      ClightCallRun program runtime projectionIds function resultTyped arguments state finalState
+        result) :
+    ReadyCallRun program runtime projectionIds ready function resultTyped arguments state
+      finalState result :=
+  fun reserved allocation memory argumentValues caller callerLocals callerTemps continuation temporary
+      relation _ =>
+    run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
+      temporary relation
+
+/--
+`EntryCountedCallRun program runtime projectionIds function resultTyped headroom arguments state
+finalState result` is `ReadyCallRun` at the premise `CountsReady headroom`: `ClightCallRun` from the
+callers whose memory also has the counts of `state` with room for `headroom` more increments (the
+`relation` and `counts` fields of a `HeapBoundary` give both premises), with no count facts after
+the return.
+-/
+abbrev EntryCountedCallRun
+    (program : CheckedProgram)
+    (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers)
+    (function : Clight.Function)
+    (resultTyped : Runtime.Value → Prop)
+    (headroom : Nat)
+    (arguments : List Runtime.Value)
+    (state finalState : Runtime.State)
+    (result : Runtime.Value) : Prop :=
+  ReadyCallRun program runtime projectionIds (CountsReady headroom) function resultTyped arguments
+    state finalState result
+
+/-- A `ClightCallRun` is an `EntryCountedCallRun` at every headroom: `ClightCallRun.readyCallRun`
+at `CountsReady headroom`. -/
 theorem ClightCallRun.entryCountedCallRun
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
@@ -270,10 +303,7 @@ theorem ClightCallRun.entryCountedCallRun
         result) :
     EntryCountedCallRun program runtime projectionIds function resultTyped headroom arguments
       state finalState result :=
-  fun reserved allocation memory argumentValues caller callerLocals callerTemps continuation temporary
-      relation _ =>
-    run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-      temporary relation
+  run.readyCallRun (CountsReady headroom)
 
 /--
 If every object of the final heap is a counted constructor (not `.uncounted`) whose count has room

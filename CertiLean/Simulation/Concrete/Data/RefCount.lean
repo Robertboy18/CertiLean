@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Heap.Tracked
+import CertiLean.Simulation.Concrete.Layers.CountedIncrement
 
 /-!
 # Reference-count increments in recursive generated-body simulations
@@ -224,50 +225,38 @@ def incrementNext
         laterState) :
     AllocationLexicalEntry program runtime directContext
       functionReturnType loweringState targetLocals targetTemps allocation
-      laterMemory sourceJoins laterState next root where
-  globals := entry.globals
-  globalsCovered := entry.globalsCovered
-  limits := entry.limits
-  limits_eq_lean64 := entry.limits_eq_lean64
-  scope := entry.scope
-  lexicalJoins := entry.lexicalJoins
-  ready :=
-    (CodeReadinessTransition.incrementNext
-      (directContext := directContext)).source entry.ready
-  cNamesReady :=
-    (CodeReadinessTransition.incrementNext
-      (directContext := directContext)).cNames entry.cNamesReady
-  joinResolutionReady :=
-    (CodeReadinessTransition.incrementNext
-      (directContext := directContext)).joinResolution
-      entry.joinResolutionReady
-  jumpTypesReady :=
-    (CodeReadinessTransition.incrementNext
-      (directContext := directContext)).jumpTypes
-      entry.jumpTypesReady
-  selfCallsReady :=
-    (CodeReadinessTransition.incrementNext
-      (directContext := directContext)).selfCalls
-      entry.selfCallsReady
-  partialApplicationsReady :=
-    (CodeReadinessTransition.incrementNext
-      (directContext := directContext)).partialApplications
-      entry.partialApplicationsReady
-  objectRepresentationsReady :=
-    (CodeReadinessTransition.incrementNext
-      (directContext := directContext)).objectRepresentations
-      entry.objectRepresentationsReady
-  scalarBoxingReady :=
-    ScalarBoxingReadiness.CodeReady.increment_next entry.scalarBoxingReady
-  history := entry.history
-  spine := entry.spine.incrementNext
-  localOrigins := entry.localOrigins
-  joinsAgree := entry.joinsAgree
-  joinReadiness := entry.joinReadiness
-  scalarJoinReadiness := entry.scalarJoinReadiness
-  returnJoinReadiness := entry.returnJoinReadiness
-  joinLocals := entry.joinLocals
-  capturedReads := capturedReads
+      laterMemory sourceJoins laterState next root :=
+  { entry with
+    ready :=
+      (CodeReadinessTransition.incrementNext
+        (directContext := directContext)).source entry.ready
+    cNamesReady :=
+      (CodeReadinessTransition.incrementNext
+        (directContext := directContext)).cNames entry.cNamesReady
+    joinResolutionReady :=
+      (CodeReadinessTransition.incrementNext
+        (directContext := directContext)).joinResolution
+        entry.joinResolutionReady
+    jumpTypesReady :=
+      (CodeReadinessTransition.incrementNext
+        (directContext := directContext)).jumpTypes
+        entry.jumpTypesReady
+    selfCallsReady :=
+      (CodeReadinessTransition.incrementNext
+        (directContext := directContext)).selfCalls
+        entry.selfCallsReady
+    partialApplicationsReady :=
+      (CodeReadinessTransition.incrementNext
+        (directContext := directContext)).partialApplications
+        entry.partialApplicationsReady
+    objectRepresentationsReady :=
+      (CodeReadinessTransition.incrementNext
+        (directContext := directContext)).objectRepresentations
+        entry.objectRepresentationsReady
+    scalarBoxingReady :=
+      ScalarBoxingReadiness.CodeReady.increment_next entry.scalarBoxingReady
+    spine := entry.spine.incrementNext
+    capturedReads := capturedReads }
 
 end AllocationLexicalEntry
 
@@ -545,20 +534,9 @@ def AllocationCapturedLocalRead.toCapturedLocalRead
       (trivialJumpRefinement (Runtime.model primitives)
         (clightModel program runtime) LP64ClightContext.context targetLocals)
       directContext loweringState targetLocals targetTemps memory argumentId
-      sourceValue where
-  sourceName := read.sourceName
-  sourceSurfaceType := read.sourceSurfaceType
-  sourceBinding := read.sourceBinding
-  readBlock := read.readBlock
-  targetValue := read.targetValue
-  argumentEmission := read.argumentEmission
-  sourceBindingLookup := read.sourceBindingLookup
-  sourceTypeTranslation := read.sourceTypeTranslation
-  sourceKind := read.sourceKind
-  sourceLocalLookup := read.sourceLocalLookup
-  valueRelated := trivial
-  targetObjectCasted := read.targetObjectCasted
-  evaluation := read.evaluation
+      sourceValue :=
+  { read with
+    valueRelated := trivial }
 
 /-- The `size_t` word of a count below `2 ^ 32` converts back to the count on every platform. -/
 theorem toNat_toUSize_ofNat {count : Nat} (small : count < 2 ^ 32) :
@@ -614,7 +592,7 @@ theorem incrementArguments_evaluate
       subst count_eq
       exact
         ClightSemantics.EvalExprList.cons read.evaluation
-          ((read.toCapturedLocalRead (primitives := primitives)).objectPointerCast
+          (read.toTargetRead.objectPointerCast
             objectType)
           (ClightSemantics.EvalExprList.nil
             (model := clightModel program runtime) (locals := targetLocals)
@@ -626,7 +604,7 @@ theorem incrementArguments_evaluate
           [read.targetValue, .long (UInt64.ofNat count)] from ite_eq_right count_ne]
       exact
         ClightSemantics.EvalExprList.cons read.evaluation
-          ((read.toCapturedLocalRead (primitives := primitives)).objectPointerCast
+          (read.toTargetRead.objectPointerCast
             objectType)
           (ClightSemantics.EvalExprList.cons
             (evalEmittedNatLiteral _ _ _ _ _ count)
@@ -780,7 +758,8 @@ theorem exists_incrementCount_externalCall
           RefCountRuntimeLayer.countedExternal LP64ClightContext.context
             (countedOperation check) := by
     intro count_ne
-    simp [selectedExternalCertificate, operation, clightParameters, count_ne,
+    simp [selectedExternalCertificate, NamedVoidExternal.ofExternalFunction, operation,
+      clightParameters, count_ne,
       RefCountRuntimeLayer.countedExternal, countedClightParameters]
     rfl
   have smallWord : count < 2 ^ 32 := by omega
@@ -801,12 +780,12 @@ theorem exists_incrementCount_externalCall
   | @heap object address _ _ _ lookup =>
       have targetEq := (EmbeddedValueRelation.heap_iff.mp embedded).2
       subst targetEq
-      obtain ⟨⟨_, read, _⟩, _, writable⟩ := counts address object lookup
+      obtain ⟨⟨_, read, countEncodes⟩, _, writable⟩ := counts address object lookup
       by_cases count_eq : count = 1
       · subst count_eq
         have one : (1 : USize).toNat = 1 := USize.toNat_one
         obtain ⟨laterMemory, increment⟩ :=
-          RefCountRuntimeLayer.exists_incrementMemory read writable
+          RefCountRuntimeLayer.exists_incrementMemory_of_encodes read countEncodes writable
         refine
           ⟨laterMemory, includes.call (.heapInc ?_ increment),
             finish 1 one laterMemory increment⟩
@@ -815,7 +794,7 @@ theorem exists_incrementCount_externalCall
         · exact Or.inl rfl
       · have nEq := toNat_toUSize_ofNat smallWord
         obtain ⟨laterMemory, increment⟩ :=
-          RefCountRuntimeLayer.exists_incrementMemory read writable
+          RefCountRuntimeLayer.exists_incrementMemory_of_encodes read countEncodes writable
         refine ⟨laterMemory, ?_, finish _ nEq laterMemory increment⟩
         rw [counted count_eq,
           show incrementArgumentValues count (.pointer (allocation.embedding address) Offset.zero) =
@@ -1260,10 +1239,10 @@ theorem exists_incrementStep
     exact globalEnvironment program runtime targetMemory
   let selected := selectedExternalCertificate LP64ClightContext.context count check
   let target :=
-    resolvedOwnershipTarget_of_function_entry (temps := targetTemps)
-      certified header globalLaws (functionClassification program runtime)
-      located.entry.invariant.localEntry.functionAllocation count check
-      (functionNames.ownershipIdentifierAbsent header count check)
+    resolvedOwnershipTarget (temps := targetTemps)
+      certified header globalLaws (functionClassification program runtime) count check
+      (located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+        (functionNames.ownershipIdentifierAbsent header count check)))
   have classify :
       (clightModel program runtime).classifyFunction
           lowering.clightFunction.typeOf =
@@ -1284,8 +1263,8 @@ theorem exists_incrementStep
           (.external selected.external
             (clightParameters LP64ClightContext.context count) .void
             Clight.defaultCallingConvention) := by
-    rw [target.target.findFunction, target.calledFunction_eq,
-      selected.fundef_eq]
+    rw [target.target.findFunction, target.calledFunction_eq]
+    exact congrArg some selected.fundef_eq
   let resources :=
     RecursiveSimulation.BasicBlockSuccessor.Resources.nonpersistentIncrement
       valueRead step lowering.emission lowering.lowerFunction

@@ -293,14 +293,9 @@ def afterExtension
       LoweringStateExtension clightContext initialState middleState)
     (selected :
       SelectedBodyLowering directContext clightContext middleState code) :
-    SelectedBodyLowering directContext clightContext initialState code where
-  surfaceBody := selected.surfaceBody
-  bodyInitialState := selected.bodyInitialState
-  bodyFinalState := selected.bodyFinalState
-  clightBody := selected.clightBody
-  stateExtension := extension.trans selected.stateExtension
-  emission := selected.emission
-  lowering := selected.lowering
+    SelectedBodyLowering directContext clightContext initialState code :=
+  { selected with
+    stateExtension := extension.trans selected.stateExtension }
 
 /--
 Invert the selected generated body into its exact declaration, basic-block,
@@ -1310,21 +1305,14 @@ def toSelectedCaseLowering
         .ok surfaceStatement) :
     SelectedOptimizedCaseLowering directContext clightContext runtimeTag
       tagExpression alternatives selectedCode surfaceStatement initialState
-      finalState clightStatement where
-  pivotTag := pivotTag
-  thenCode := thenCode
-  elseCode := elseCode
-  thenBody := optimized.thenBody
-  elseBody := optimized.elseBody
-  literal := optimized.literal
-  sourceSelection := sourceSelection
-  caseEmission := caseEmission
-  thenEmission := optimized.thenEmission
-  elseEmission := optimized.elseEmission
-  literalEmission := optimized.literalEmission
-  surfaceShape := optimized.surfaceShape
-  selectedCodeShape := optimized.selectedCodeShape
-  optimizedLowering := optimized.lowering
+      finalState clightStatement :=
+  { optimized with
+    pivotTag := pivotTag
+    thenCode := thenCode
+    elseCode := elseCode
+    sourceSelection := sourceSelection
+    caseEmission := caseEmission
+    optimizedLowering := optimized.lowering }
 
 end OptimizedCaseLowering
 

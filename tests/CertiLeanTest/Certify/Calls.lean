@@ -93,7 +93,7 @@ open CertiLean CertiLean.Source.Claim CertiLean.EndToEnd
 /-- `same x`, a call of the internal function `same`. -/
 def callSame (x : UInt32) : UInt32 := same x
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean same
 
@@ -385,7 +385,7 @@ example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
 /-- Two nested calls of `pick64`, one with the literal `3000000000`. -/
 def usePick64 (b : Bool) (x : UInt64) : UInt64 := pick64 b x (pick64 b 3000000000 x)
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pick64
 
@@ -407,7 +407,7 @@ def usePickSize (b : Bool) (x : USize) : USize := pickSize b x (pickSize b 7 x)
 `2 ^ 32`. -/
 def usePickSizeHuge (b : Bool) (x : USize) : USize := pickSize b x (pickSize b 5000000000 x)
 
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pickSize
 

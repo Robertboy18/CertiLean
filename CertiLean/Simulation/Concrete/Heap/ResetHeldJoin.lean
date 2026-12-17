@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.ResetHeldSteps
+import CertiLean.Simulation.Concrete.Heap.ResetHeldStepsWith
 
 /-!
 # The covered reset block with releases before its reuse switch
@@ -14,10 +14,11 @@ cases f ...)`, the code between the constructor and literal `let`s and the reuse
 call `let`s, boxed scalar `let`s and releases of owned locals, in any order (`ResetHeldReady`,
 Simulation/Concrete/Heap/ResetHeldSteps.lean).
 
-* `JumpStructuralEnvironment.countedCoveredResetHeldJoinRecursive`: the counted simulation of
-  such a join declaration, from the premises of
+* `JumpStructuralEnvironment.countedCoveredResetHeldJoinCountedRecursive`: the counted simulation
+  of such a join declaration, from the premises of
   `JumpStructuralEnvironment.countedCoveredResetCallsJoinRecursive` with `ResetHeldReady` for the
-  code before the reuse switch.
+  code before the reuse switch, whose reuse body is simulated from states where the cell of `z`
+  is counted.
 
 It holds for every program, runtime, context, frame, list of locals, list of indices, set of
 signatures and state.
@@ -51,15 +52,20 @@ list of owned locals and list of field indices, under the premises of
 `JumpStructuralEnvironment.countedCoveredResetCallsJoinRecursive`, except that the code `code`
 after the constructor and literal `let`s `lets` is any code of `ResetHeldReady` (`steps`) before
 the reuse switch `jp reusejp z := body; cases f ...`, from the owned locals `masked' ++ owned'` to
-`held` at the summed callee cost `cost`: call `let`s, boxed scalar `let`s and releases `dec m` of
-owned locals, in any order, each binding no name of `t`, `f` or of a local of `masked'`; and the
+`held` at the summed callee cost `cost`, with the locals of `lets` counted at its start: call
+`let`s, boxed scalar `let`s and releases `dec m` of owned locals, in any order, each binding no
+name of `t`, `f` or of a local of `masked'`; and the
 literal refinement of `primitives` at the 64-bit limits (`literalRefinement`) is a premise. It is
 `countedCoveredResetEntryRecursive` from the headroom `headroom + cost`, whose body is the
-constructor `let`s (`LocatedEntryRelation.countedResetLetsRecursive`), then `code`
-(`LocatedEntryRelation.countedResetHeldRecursive` at `ResetReuseEntryHeld` of `masked' ++ owned'`),
-then the reuse block at `held` (`LocatedEntryRelation.countedHeldReuseJoinRecursive`).
+constructor `let`s (`LocatedEntryRelation.countedResetLetsCountedRecursive`), then `code`
+(`LocatedEntryRelation.countedResetHeldCountedRecursive` at `ResetReuseEntryHeld` of
+`masked' ++ owned'`),
+then the reuse block at `held` (`LocatedEntryRelation.countedHeldReuseJoinCountedRecursive`).
+The body of `reusejp` has a simulation at `CoveredFact frame (z :: restOwned)` and
+`State.CountedAt z` (`reuseBodyRecursive`): the cell that `z` names is counted at every jump to
+`reusejp`.
 -/
-theorem JumpStructuralEnvironment.countedCoveredResetHeldJoinRecursive
+theorem JumpStructuralEnvironment.countedCoveredResetHeldJoinCountedRecursive
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -101,7 +107,7 @@ theorem JumpStructuralEnvironment.countedCoveredResetHeldJoinRecursive
         runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.release.projection))
+        some ids.release.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (incrementHeader :
       OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
@@ -162,10 +168,10 @@ theorem JumpStructuralEnvironment.countedCoveredResetHeldJoinRecursive
         indices' owned')
     (literals : ResetLiterals primitives runtimeHeader lets)
     (steps :
-      ResetHeldReady certified program runtime directContext lowered.function signatures
+      ResetHeldReady certified program runtime primitives directContext lowered.function signatures
         token.fvarId flag.fvarId masked'
         (.jp reuseJoin (.cases (.mk typeName resultType flag.fvarId ⟨alternatives⟩)))
-        (masked' ++ owned') code held cost)
+        (lets.map (·.fvarId)) (masked' ++ owned') code held cost)
     (literalRefinement :
       CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
     (params : decl.params.toList = [token, flag])
@@ -213,17 +219,20 @@ theorem JumpStructuralEnvironment.countedCoveredResetHeldJoinRecursive
                 bodyInitialState bodyFinalState clightBodies),
             LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
               primitives ids.release.projection directContext lowered functionContinuation
-              bodyContinuation targetLocals rootAllocation ((sourceJoins.insert decl).insert reuseJoin)
+              bodyContinuation targetLocals rootAllocation
+              ((sourceJoins.insert decl).insert reuseJoin)
               sourceResult resultRelation reuseJoin.value bodyLowering.lowering.clightJoins root
               (entryPremises :=
                 [CountsReady headroom,
-                  fun _ sourceState _ => CoveredFact frame (z.fvarId :: restOwned) sourceState])) :
+                  fun _ sourceState _ => CoveredFact frame (z.fvarId :: restOwned) sourceState ∧
+                    sourceState.CountedAt z.fvarId])) :
     CountedLocatedRecursiveWith program runtime primitives ids.release.projection
       directContext lowered functionContinuation executionContinuation targetLocals
       rootAllocation reserved rootMemory sourceJoins sourceResult resultRelation
       (headroom + cost + sw.masked.length)
       (fun source => CoveredFact frame (sw.origin :: owned) source ∧
-        ResetPositions sw.origin sw.released sw.masked indices source ∧
+        (∀ cell, source.read sw.origin = some (.heap cell) →
+          ResetPositions sw.origin sw.released sw.masked indices source) ∧
         ObjectLocalsBoxed directContext (sw.masked ++ owned) source)
       (.jp decl next) root clightTail :=
   JumpStructuralEnvironment.countedCoveredResetEntryRecursive projection_eq certificate
@@ -234,18 +243,19 @@ theorem JumpStructuralEnvironment.countedCoveredResetHeldJoinRecursive
       rw [value]
       intro bodyContinuation callContinuation_eq surfaceBody bodyInitialState bodyFinalState
         clightBodies bodyLowering
-      refine LocatedEntryRelation.countedResetLetsRecursive constructorIncludes
+      refine LocatedEntryRelation.countedResetLetsCountedRecursive constructorIncludes
         checkedProgramInput argumentsEnvironment.directContext_eq functionNames objectSetHeader
         room chain literals ?_
       rw [show ResetReuseEntry directContext frame owned' masked' indices' sw.size token.fvarId
           flag.fvarId = ResetReuseEntryHeld directContext frame (masked' ++ owned') masked'
             indices' sw.size token.fvarId flag.fvarId from
-        funext fun _ => propext ResetReuseEntry.held]
-      exact LocatedEntryRelation.countedResetHeldRecursive (indices := indices')
+        funext fun _ => rfl]
+      exact LocatedEntryRelation.countedResetHeldCountedRecursive (indices := indices')
         (size := sw.size) runs images around argumentsEnvironment header literalRefinement
         includes decrementRefinement checkedProgramInput decrementHeader functionNames projection_eq
-        incrementHeader directTarget certificate composites_eq compatibility steps room
-        (LocatedEntryRelation.countedHeldReuseJoinRecursive constructorIncludes setterIncludes
+        incrementHeader directTarget certificate composites_eq compatibility setterIncludes setters
+        littleEndian constructorIncludes objectSetHeader steps room
+        (LocatedEntryRelation.countedHeldReuseJoinCountedRecursive constructorIncludes setterIncludes
           argumentsEnvironment objectSetHeader tagHeader setters littleEndian compatibility header
           structural reuseSwitch reuseTarget reuseParams flagType reference
           (Nat.lt_of_le_of_lt (Nat.add_le_add_left (Nat.le_add_right headroom cost) 1) room)

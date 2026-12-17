@@ -11,7 +11,7 @@ import CertiLeanAsm.Entry
 # The assembly of a call of a `Char` function or constant of `Init` computes the Lean definition
 
 `Char.isUpper`, `Char.toUpper` and `Char.isAlpha` are functions of `Init` on a `Char`, the
-`uint32_t` scalar `c.val`. `CertiLean.Certify` certifies them with `certilean_imported`, from the
+`uint32_t` scalar `c.val`. `CertiLean.Certify` certifies them with `certilean`, from the
 recordings that `recordImported` checks against their modules: `Char.isUpper` and `Char.toUpper`
 on the line route, `Char.isAlpha` on the call route; each gets `f.certified.returns`, whose result
 is the Lean definition applied. `computes_witness` (`CertiLean.Entry`) adds at it every premise of
@@ -26,7 +26,7 @@ zero-extended (the row `.uint8`, theorem `computes`), a `Char` result as `c.val`
 - `Core.isAlpha.computes`: `Char.isAlpha 'z'` (one example).
 
 `Char.instInhabited`, the instance `⟨'A'⟩` of `Inhabited Char` of `Init`, is a constant: a call
-with no arguments. `certilean_imported` certifies it here; its `f.certified.returnsValue` takes
+with no arguments. `certilean` certifies it here; its `f.certified.returnsValue` takes
 `a : Unit` and the empty list of arguments and returns `.uint32 default.val`, the code point of the
 `Char` field `default` of the instance (`Inhabited Char` is a structure with one `Char` field, the
 row `.uint32`). `computes_witness` at the call `Char.instInhabited` takes `a := ()`:
@@ -59,7 +59,7 @@ computes_witness CertiLean.Core.isAlpha
 
 /-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-certilean_imported Char.instInhabited
+certilean Char.instInhabited
 
 computes_witness CertiLean.Core.instInhabited
   (call := Char.instInhabited)

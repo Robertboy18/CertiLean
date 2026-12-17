@@ -14,10 +14,11 @@ is a certificate at every weaker one:
 
 * `CountedClightCallRunAboveTo.mono_after`: a call run to the states of `after` is a call run to
   the states of every `weaker` fact that `after` implies at the final source state.
-* `ClosureOwnedBodyReady.mono_after` and `ClosureCasesReadyOn.mono_after`: a body certified at
-  `after` is certified at every `weaker` fact that `after` implies at every code map, world,
-  source state and memory. At `weaker := True` the certificate at the closure heap relation is
-  the certificate at the default index.
+* `ClosureOwnedBodyReady.mono_after`, `ClosureBigCasesReadyOn.mono_after` and
+  `ClosureCasesReadyOn.mono_after`: a body certified at `after` is certified at every `weaker`
+  fact that `after` implies at every code map, world, source state and memory. At
+  `weaker := True` the certificate at the closure heap relation is the certificate at the default
+  index.
 
 All results hold for every program, runtime, callee, code map and body. They state no simulation
 by themselves: they move certificates between final premises.
@@ -34,7 +35,8 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
 /-- A `CountedClightCallRunAboveTo` to the states of `after` is one to the states of `weaker` when
-`after` implies `weaker` at the final source state. -/
+`after` implies `weaker` at the final source state (`CountedClightCallRunAboveTo.mono_good_after`
+at the same invariant `good`). -/
 theorem CountedClightCallRunAboveTo.mono_after {program : CheckedProgram}
     {runtime : Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
     {function : Clight.Function} {resultTyped : Runtime.Value → Prop}
@@ -48,15 +50,8 @@ theorem CountedClightCallRunAboveTo.mono_after {program : CheckedProgram}
       CountedClightCallRunAboveTo above good after program runtime projectionIds function
         resultTyped headroom finalHeadroom arguments state finalState result) :
     CountedClightCallRunAboveTo above good weaker program runtime projectionIds function
-      resultTyped headroom finalHeadroom arguments state finalState result := by
-  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-    temporary holds relation counts goodAt valid related casted
-  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, finalRelation,
-      finalCounts, finalAfter, valueRelated, typed⟩ :=
-    run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-      temporary holds relation counts goodAt valid related casted
-  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, finalRelation,
-    finalCounts, weaken _ _ finalAfter, valueRelated, typed⟩
+      resultTyped headroom finalHeadroom arguments state finalState result :=
+  run.mono_good_after (fun _ _ goodAt => goodAt) weaken
 
 section
 
@@ -80,11 +75,12 @@ theorem ClosureOwnedBodyReady.mono_after
       ∀ code allocation state memory,
         after code allocation state memory → weaker code allocation state memory)
     {owned borrowed : List FVarId} {room : Nat} {body : Code .impure}
+    {nats : Name → Option Clight.Function}
     (ready :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed room body after) :
+        paps owned borrowed room body after nats) :
     ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-      paps owned borrowed room body weaker := by
+      paps owned borrowed room body weaker nats := by
   revert weaken
   induction ready with
   | closure ready =>
@@ -111,13 +107,13 @@ theorem ClosureOwnedBodyReady.mono_after
   | decrementKnown decrementRefinement header includes fit member nextReady nextReady_ih =>
       intro weaken
       exact .decrementKnown decrementRefinement header includes fit member (nextReady_ih weaken)
-  | ownedCall call notTail variables runs nextReady =>
+  | ownedCall call notTail variables runs nextReady leaf =>
       intro weaken
       exact .ownedCall call notTail variables
         (fun {_} applications resultsObjects {_ _ _ _} holds fits typed evaluation closed =>
           (runs applications resultsObjects holds fits typed evaluation closed).imp_right
             (CountedClightCallRunAboveTo.mono_after fun _ _ => weaken _ _ _ _))
-        nextReady
+        nextReady leaf
   | scalarSwitch discriminantType route armsJoins armsReady armsReady_ih =>
       intro weaken
       exact .scalarSwitch discriminantType route armsJoins
@@ -140,19 +136,70 @@ theorem ClosureOwnedBodyReady.mono_after
       intro weaken
       exact .apply header value_eq size_eq objectType bounded argumentTypes erasedBox arguments_eq
         perm fresh keeps rooms (nextReady_ih weaken)
-  | ownedPapCall call notTail variables runs nextReady =>
+  | ownedPapCall call notTail variables runs nextReady leaf =>
       intro weaken
       exact .ownedPapCall call notTail variables
         (fun {_} applications resultsObjects pointers {_ _ _ _} holds fits typed evaluation closed =>
           (runs applications resultsObjects pointers holds fits typed evaluation closed).imp_right
             (CountedClightCallRunAboveTo.mono_after fun _ _ => weaken _ _ _ _))
-        nextReady
+        nextReady leaf
   | natural literalHeader literalRefinement valueShape range objectType fresh nextReady
       nextReady_ih =>
       intro weaken
       exact .natural literalHeader literalRefinement valueShape range objectType fresh
         (nextReady_ih weaken)
+  | natArithApply call lowering notTail variables grows runs freshOwned freshBorrowed roomFits
+      header value_eq size_eq objectType bounded argumentTypes erasedBox order_perm arguments_eq
+      perm fresh keeps rooms nextReady nextReady_ih =>
+      intro weaken
+      exact .natArithApply call lowering notTail variables grows runs freshOwned freshBorrowed
+        roomFits header value_eq size_eq objectType bounded argumentTypes erasedBox order_perm
+        arguments_eq perm fresh keeps rooms (nextReady_ih weaken)
 
+
+/-- A code certified by `ClosureBigCasesReadyOn … after` is certified at every `weaker` fact that
+`after` implies (`weaken`): the owned bodies after its closure applications by
+`ClosureOwnedBodyReady.mono_after`, and every other node carries the index over. -/
+theorem ClosureBigCasesReadyOn.mono_after
+    (weaken :
+      ∀ code allocation state memory,
+        after code allocation state memory → weaker code allocation state memory)
+    {contracts : Name → Option Clight.Function} {big : FVarId} {owned borrowed : List FVarId}
+    {room : Nat} {tagged : List FVarId} {body : Code .impure}
+    (ready :
+      ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions callee
+        paps contracts big owned borrowed room tagged body after) :
+    ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions callee
+      paps contracts big owned borrowed room tagged body weaker := by
+  revert weaken
+  induction ready with
+  | objectCases member layer discriminantObject armsJoins armsReady armsReady_ih =>
+      intro weaken
+      exact .objectCases member layer discriminantObject armsJoins
+        (fun alternative member => armsReady_ih alternative member weaken)
+  | increment includes header small source nextReady nextReady_ih =>
+      intro weaken
+      exact .increment includes header small source (nextReady_ih weaken)
+  | decrementOwned decrementRefinement header includes member keptTagged keptOwned nextReady
+      nextReady_ih =>
+      intro weaken
+      exact .decrementOwned decrementRefinement header includes member keptTagged keptOwned
+        (nextReady_ih weaken)
+  | projection projectionIds_eq certificate composites_eq valueShape objectType source fresh outside
+      bigFresh nextReady nextReady_ih =>
+      intro weaken
+      exact .projection projectionIds_eq certificate composites_eq valueShape objectType source
+        fresh outside bigFresh (nextReady_ih weaken)
+  | applyBig header value_eq size_eq objectType bounded argumentTypes erasedBox order_perm
+      arguments_eq perm fresh keeps rooms nextReady =>
+      intro weaken
+      exact .applyBig header value_eq size_eq objectType bounded argumentTypes erasedBox order_perm
+        arguments_eq perm fresh keeps rooms (ClosureOwnedBodyReady.mono_after weaken nextReady)
+  | decrementOwnedKnown decrementRefinement header includes fit member keptTagged keptOwned
+      nextReady nextReady_ih =>
+      intro weaken
+      exact .decrementOwnedKnown decrementRefinement header includes fit member keptTagged
+        keptOwned (nextReady_ih weaken)
 
 /-- A body certified by `ClosureCasesReadyOn … after` is certified at every `weaker` fact that
 `after` implies (`weaken`): its owned bodies by `ClosureOwnedBodyReady.mono_after`, and every
@@ -162,13 +209,14 @@ theorem ClosureCasesReadyOn.mono_after
       ∀ code allocation state memory,
         after code allocation state memory → weaker code allocation state memory)
     {applies : Bool} {kinded : List FVarId} {tails : Bool} {spines : List (FVarId × List Nat)}
-    {owned borrowed : List FVarId} {room : Nat} {tagged shared : List FVarId}
+    {contracts : Name → Option Clight.Function} {owned borrowed : List FVarId} {room : Nat}
+    {tagged shared : List FVarId}
     {body : Code .impure}
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines owned borrowed room tagged shared body after) :
+        paps applies kinded tails spines contracts owned borrowed room tagged shared body after) :
     ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-      paps applies kinded tails spines owned borrowed room tagged shared body weaker := by
+      paps applies kinded tails spines contracts owned borrowed room tagged shared body weaker := by
   revert weaken
   induction ready with
   | owned ready untailed =>
@@ -242,6 +290,21 @@ theorem ClosureCasesReadyOn.mono_after
       intro weaken
       exact .objectCasesSpine member live layer discriminantObject armsJoins
         (fun alternative member => armsReady_ih alternative member weaken)
+  | contractLet call moduleFree fresh outside kindedOutside sharedFresh spinesOutside
+      nextReady nextReady_ih =>
+      intro weaken
+      exact .contractLet call moduleFree fresh outside kindedOutside sharedFresh
+        spinesOutside (nextReady_ih weaken)
+  | natural literalHeader literalRefinement valueShape range objectType fresh outside
+      kindedOutside sharedFresh spinesOutside nextReady nextReady_ih =>
+      intro weaken
+      exact .natural literalHeader literalRefinement valueShape range objectType fresh outside
+        kindedOutside sharedFresh spinesOutside (nextReady_ih weaken)
+  | natArith untailed call undeclared lowering notTail variables grows runs freshOwned
+      freshBorrowed freshTagged roomFits nextReady =>
+      intro weaken
+      exact .natArith untailed call undeclared lowering notTail variables grows runs freshOwned
+        freshBorrowed freshTagged roomFits (ClosureBigCasesReadyOn.mono_after weaken nextReady)
 
 
 end

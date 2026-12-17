@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.CountedInitial
+import CertiLean.EndToEnd.Closing.CountedReached
 import CertiLean.Tactic.Certify.Module
 
 /-!
@@ -24,10 +25,15 @@ route:
   the parameters are scalars (`EndToEnd.ScalarEntry`, which the kernel checks by evaluating
   `scalarParameters` at the declaration). Every argument of such an entry is a scalar, so the
   empty source heap restricts no argument: a claim at level 1 with no premise;
-* otherwise: `f.certified.refines`, the counted claim, and `f.certified.refines_initial`, the claim
-  from the initial memory and the empty source heap. An object argument of such a run is an
-  address with no object, so that claim is at level 1 under the premise that the source heap is
-  empty at the entry; the claim for every caller is `refines`.
+* otherwise: `f.certified.refines`, the counted claim, `f.certified.refines_initial`, the claim from
+  the initial memory and the empty source heap, and `f.certified.refines_reached`, the run from
+  every memory reached from the initial memory by emitted closure placements and constructor
+  objects (`EndToEnd.CountedReachedRuns`, by `H.reachedRuns`, whose implicit arguments the counted
+  claim fixes). An object argument of the runs of `refines_initial` is an address with no object,
+  so that claim is at level 1 under the premise that the source heap is empty at the entry. The
+  reached memories have the counts and the state relation (`ClosureEntryReached.ready`), so
+  `refines_reached` holds there with the memory invariant derived under that restriction of the
+  construction histories; from any other memory the claim is `refines`.
 -/
 
 namespace CertiLean.Tactic.Certify.Counted
@@ -60,7 +66,9 @@ its declaration and `scalar` whether every parameter has a scalar type (`scalarP
 With `scalar`, `f.certified.counted` is the counted claim and `refines` is
 `ScalarEntry declarationE` of the claim from the initial memory (`H.initialRuns` for the head
 `H`); otherwise `refines` is the counted claim and `f.certified.refines_initial` the claim from the
-initial memory. The names of the theorems with the kernel's heartbeats of each. -/
+initial memory, beside `f.certified.refines_reached`, the run from every memory reached from the
+initial memory by emitted closure placements (`H.reachedRuns`). The names of the theorems with
+the kernel's heartbeats of each. -/
 def addClaims (hooks : Module.Hooks) (refinesName : Name) (scalar : Bool) (inputE : Expr)
     (inline? : Option Expr) (declarationE countedType countedValue : Expr) (doc : String) :
     TermElabM (Array (Name × Nat)) := do
@@ -92,7 +100,20 @@ def addClaims (hooks : Module.Hooks) (refinesName : Name) (scalar : Bool) (input
       that the source heap is empty at the entry, so every object argument of these runs is an \
       address with no object. The claim from every caller whose memory has the counts is \
       `{refinesName}`."
-  return #[(refinesName, counted), (initialName, initial)]
+  let reachedName := ns ++ `refines_reached
+  let reachedValue ← mkAppM (head ++ `reachedRuns) #[mkConst refinesName]
+  let reachedType ← instantiateMVars (← inferType reachedValue)
+  let reached ← hooks.addTheorem reachedName reachedType reachedValue
+    s!"The counted claim `{refinesName}` holds from every memory reached from the initial memory \
+      of the program by emitted closure placements and constructor objects \
+      (`EndToEnd.CountedReachedRuns`, by `{head ++ `reachedRuns}`): every such memory is related \
+      to its source state and has the counts (`EndToEnd.ClosureEntryReached.ready`), so the \
+      memory invariant is derived under the restriction of the construction histories to those \
+      placements and objects: claim level 1 with no other premise at those memories. The initial \
+      memory of the program is reached (`EndToEnd.ClosureEntryReached.initial` at \
+      `Closing.Input.emptyInitialWorld`). From any other memory the claim is `{refinesName}`, \
+      under `CountsReady 0` at the entry."
+  return #[(refinesName, counted), (initialName, initial), (reachedName, reached)]
 
 /-- The name of the counted claim among the theorems `theorems` of the counted route for the
 function whose refinement theorem is `refinesName`: `counted` beside it when the route added that

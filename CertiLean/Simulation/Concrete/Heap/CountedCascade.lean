@@ -35,8 +35,9 @@ reach count zero and is freed by the cascade of `lean_del_core`:
   block of the caller. `LocatedEntryRelation.countedDecCascadeRecursiveWith` is the same step under
   one further entry premise kept by count writes, releases and target-only activity that preserves
   every existing block; `countedDecCascadeRecursive` is its instance at `True`.
-* `CountedLocatedRecursiveWith.of_cases`: a counted simulation at a fact that splits, in each
-  state, into two facts with a counted simulation each.
+* `CountedLocatedRecursiveWith.of_casesWith`: a counted simulation at a fact that splits, in each
+  state, into two facts with a counted simulation each, under any further entry premises `rest`;
+  `CountedLocatedRecursiveWith.of_cases` is its case at no further premise.
 * `LocatedEntryRelation.countedDecLocalsRecursive`: the same decrement where every state with
   `fact` has the owned locals `x :: owned` `LocalsReady` on a heap below its frontier and binds
   `x`, if to a heap object, to a single-threaded one. The count decides the branch at run
@@ -125,7 +126,7 @@ theorem exists_decRefCascadeExecution_of_certificate
     (includes : RefCountRuntimeLayer.Includes runtime)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {composites : CompositeEnvironment}
@@ -161,7 +162,7 @@ theorem exists_decRefCascadeExecution_of_certificate
             GeneratedMain.Clight1Execution.RefCount.DecRefColdExecution
               (clightModel program runtime) (Laws.Clight1FunctionEntry program runtime) ids
               (ToClight.externalFunction LP64ClightContext.context "lean_dec_ref_cold"
-                (ToClight.externalSignature [CtorReleaseHeaderClight.objectPointerType ids]
+                (ToClight.externalSignature [ids.projection.objectPointerType]
                   .void Clight.defaultCallingConvention))
               (.pointer (allocation.embedding address) Offset.zero) (.int (1 : Int32).toUInt32)
               (Scalar.valueOfBool false) (.int (1 : Int32).toUInt32)
@@ -183,6 +184,62 @@ theorem exists_decRefCascadeExecution_of_certificate
     relation counts lookup single ready synchronous closureHeap
 
 end DecRef
+
+/-- A simulation under `CountsReady headroom`, `fact` and the further entry premises `rest` from
+simulations under `first` and `second` in place of `fact`, when every state with `fact` has one of
+them: the fact is only an entry premise. -/
+theorem CountedLocatedRecursiveWith.of_casesWith
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {headroom : Nat}
+    {fact first second : Runtime.State → Prop}
+    {rest : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
+    {code : Code .impure}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
+    (cases : ∀ source, fact source → first source ∨ second source)
+    (firstRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        code clightTail root
+        (entryPremises :=
+          CountsReady headroom :: (fun _ sourceState _ => first sourceState) :: rest))
+    (secondRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        code clightTail root
+        (entryPremises :=
+          CountsReady headroom :: (fun _ sourceState _ => second sourceState) :: rest)) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation code clightTail root
+      (entryPremises :=
+        CountsReady headroom :: (fun _ sourceState _ => fact sourceState) :: rest) := by
+  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
+    targetMemory sourceState located counts holds
+  rcases cases sourceState holds with holdsFirst | holdsSecond
+  · exact firstRecursive reservedValid rootAvoids rootBelow localsUnreserved located counts
+      holdsFirst
+  · exact secondRecursive reservedValid rootAvoids rootBelow localsUnreserved located counts
+      holdsSecond
 
 /-- A counted simulation at the fact `fact` from counted simulations at two facts `first` and
 `second` such that every state with `fact` has one of them: the fact is only an entry premise.
@@ -220,69 +277,8 @@ theorem CountedLocatedRecursiveWith.of_cases
         reserved rootMemory sourceJoins sourceResult resultRelation headroom second code root) :
     CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
       lowered functionContinuation executionContinuation targetLocals rootAllocation
-      reserved rootMemory sourceJoins sourceResult resultRelation headroom fact code root := by
-  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
-    targetMemory sourceState located counts holds
-  rcases cases sourceState holds with holdsFirst | holdsSecond
-  · exact firstRecursive reservedValid rootAvoids rootBelow localsUnreserved located counts
-      holdsFirst
-  · exact secondRecursive reservedValid rootAvoids rootBelow localsUnreserved located counts
-      holdsSecond
-
-/-- `CountedLocatedRecursiveWith.of_cases` with one further entry premise `extra`: a simulation
-under `CountsReady headroom`, `fact` and `extra` from simulations under `first` and `second` in
-place of `fact`, when every state with `fact` has one of them. -/
-theorem CountedLocatedRecursiveWith.of_casesWith
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {headroom : Nat}
-    {fact first second : Runtime.State → Prop}
-    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
-    {code : Code .impure}
-    {root : Option LexicalRoot}
-    (cases : ∀ source, fact source → first source ∨ second source)
-    (firstRecursive :
-      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
-        primitives projectionIds directContext lowered functionContinuation
-        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-        code [] root
-        (entryPremises :=
-          [CountsReady headroom, fun _ sourceState _ => first sourceState, extra]))
-    (secondRecursive :
-      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
-        primitives projectionIds directContext lowered functionContinuation
-        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-        code [] root
-        (entryPremises :=
-          [CountsReady headroom, fun _ sourceState _ => second sourceState, extra])) :
-    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
-      projectionIds directContext lowered functionContinuation executionContinuation targetLocals
-      rootAllocation sourceJoins sourceResult resultRelation code [] root
-      (entryPremises :=
-        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
-  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
-    targetMemory sourceState located counts holds
-  rcases cases sourceState holds with holdsFirst | holdsSecond
-  · exact firstRecursive reservedValid rootAvoids rootBelow localsUnreserved located counts
-      holdsFirst
-  · exact secondRecursive reservedValid rootAvoids rootBelow localsUnreserved located counts
-      holdsSecond
+      reserved rootMemory sourceJoins sourceResult resultRelation headroom fact code root :=
+  of_casesWith (rest := []) (clightTail := []) cases firstRecursive secondRecursive
 
 namespace LocatedEntryRelation
 
@@ -324,7 +320,7 @@ variable
         LP64ClightContext.context runtimeHeader ids)
     (objectLayout :
       program.composites ids.projection.objectComposite =
-        some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+        some ids.projection.objectLayout)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -458,12 +454,12 @@ theorem countedDecCascadeRecursiveWith
   have arguments :
       ClightSemantics.EvalExprList (clightModel program runtime) targetLocals targetTemps
         targetMemory [ToClight.decayArray (ToClight.localExpr read.sourceBinding)]
-        [CtorReleaseHeaderClight.objectPointerType ids]
+        [ids.projection.objectPointerType]
         [.pointer (allocation.embedding address) Offset.zero] := by
     rw [← DecRef.objectPointerType_eq release, ← pointer]
     exact
       ClightSemantics.EvalExprList.cons read.evaluation
-        ((read.toCapturedLocalRead (primitives := primitives)).objectPointerCast
+        (read.toTargetRead.objectPointerCast
           objectType)
         (ClightSemantics.EvalExprList.nil
           (model := clightModel program runtime) (locals := targetLocals)
@@ -485,21 +481,12 @@ theorem countedDecCascadeRecursiveWith
   have statementSteps :=
     ClightSemantics.Steps.cons ClightSemantics.Step.sequence
       (ClightSemantics.Steps.cons ClightSemantics.Step.skipSequence callSteps)
-  let resources :=
-    RecursiveSimulation.BasicBlockSuccessor.Resources.singleStatement
-      child.simulation
-      (.decrement valueRead decrementStep child.simulation.sourceExecution)
-      parentEmission
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
+      (.decrement valueRead decrementStep child.simulation.sourceExecution) parentEmission
       (SemanticBridge.lower_void_call LP64ClightContext.context loweringState
         loweringState loweringState _ _ _ _ functionLowering argumentsLowering)
-      statementSteps
-      (by intro equality; cases equality)
-      (recursiveBasicBlockSimulation_sourceSeq_append_ne_skip child)
-  exact
-    ⟨{
-      simulation := resources.toSimulation
-      derivation := .successor child.derivation .decrement resources
-    }⟩
+      statementSteps (by intro equality; cases equality)⟩
 
 /--
 The cascading counterpart of `countedDecReleaseRecursive`, at every result relation
@@ -1034,7 +1021,7 @@ inductive LocalsRunReady
       (includes : RefCountRuntimeLayer.Includes runtime)
       (objectLayout :
         program.composites ids.projection.objectComposite =
-          some (ConcreteTypeLayout.Projection.objectLayout ids.projection))
+          some ids.projection.objectLayout)
       (nextReady :
         LocalsRunReady certified program runtime projectionIds primitives directContext
           returnType finalHeadroom pointers cells strict headroom owned [] next) :
@@ -1479,32 +1466,11 @@ theorem LocalsRunReady.countedReturnRecursiveWith
           reference room
           (fun {state evaluatedState value} holds evaluation => ?_) nextRecursive
       rw [valueShape] at evaluation
-      obtain ⟨values, evaluatedArguments, allocation⟩ :=
-        (EvalLet.constructor_iff _ _ _ _ _ _ _).mp evaluation
+      obtain ⟨values, evaluatedArguments, rfl, rfl⟩ :=
+        EvalLet.referenceConstructor_eq reference evaluation
       rw [argumentsShape] at evaluatedArguments
-      have read :
-          ∀ {ids : List FVarId} {values : List (CertiLean.Runtime.model primitives).Value},
-            EvalArgs (CertiLean.Runtime.model primitives) state (ids.map .fvar) values →
-              ids.filterMap state.read = values := by
-        intro ids
-        induction ids with
-        | nil =>
-            intro values evaluation
-            cases evaluation
-            rfl
-        | cons head rest restRead =>
-            intro values evaluation
-            cases evaluation with
-            | cons headEvaluation restEvaluation =>
-                rw [List.filterMap_cons_some (f := state.read) headEvaluation.fvar_read]
-                exact congrArg _ (restRead restEvaluation)
-      have allocated :=
-        CertiLean.Runtime.ConstructorAllocation.allocate_of_reference reference allocation
-      have stateEq := (congrArg Prod.fst allocated).symm
-      have valueEq := (congrArg Prod.snd allocated).symm
-      subst stateEq valueEq
       exact
-        ⟨holds.1.allocateConstructor (read evaluatedArguments) fresh
+        ⟨holds.1.allocateConstructor (EvalArgs.filterMap_read evaluatedArguments).symm fresh
             (fun _ member => nomatch member),
           written fun entry member =>
             (holds.2 entry member).of_keeps
@@ -1809,8 +1775,7 @@ theorem heapRefs_sourceFrom :
         state.heapRefs address + image.fieldRefs address
   | [], _, _ => rfl
   | object :: rest, state, address => by
-      rw [sourceFrom, heapRefs_sourceFrom rest, CertiLean.Runtime.State.allocateConstructor,
-        CertiLean.Runtime.State.heapRefs_allocate]
+      rw [sourceFrom, heapRefs_sourceFrom rest, CertiLean.Runtime.State.heapRefs_allocate]
       simp only [fieldRefs, List.map_cons, List.sum_cons, Nat.add_assoc]
       rfl
 
@@ -1866,7 +1831,7 @@ theorem sourceFrom_invariant :
           | tagged => cases source
           | ref index =>
               cases source
-              exact Nat.lt_succ_of_lt (wellFormed.1.2.2 _ field)
+              exact Nat.lt_succ_of_lt (wellFormed.1.2.2.1 _ field)
         · rw [CertiLean.Runtime.Heap.insert_other _ _ _ _ same] at lookup
           obtain ⟨single, objectFields, usizeFields, scalarBytes, payload, below⟩ :=
             objects address found lookup

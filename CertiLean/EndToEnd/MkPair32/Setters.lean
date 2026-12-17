@@ -114,8 +114,7 @@ theorem scalarSetCall_steps
     (argumentEvaluation :
       ClightSemantics.EvalExprList (clightModel checked runtimeInterface)
         callerLocals callerTemps memory arguments
-        [ProjectionHeaderClight.objectPointerType
-            ConstructorSetter.identifiers.projection,
+        [ConstructorSetter.identifiers.projection.objectPointerType,
           ProjectionHeaderClight.uint32Type,
           ScalarSetHeaderClight.clightValueType type]
         [.pointer block Offset.zero, constructorNaturalValue offset, value])
@@ -176,8 +175,7 @@ theorem usizeSetCall_steps
     (argumentEvaluation :
       ClightSemantics.EvalExprList (clightModel checked runtimeInterface)
         callerLocals callerTemps memory arguments
-        [ProjectionHeaderClight.objectPointerType
-            ConstructorSetter.identifiers.projection,
+        [ConstructorSetter.identifiers.projection.objectPointerType,
           ProjectionHeaderClight.uint32Type,
           ProjectionHeaderClight.uint64Type]
         [.pointer block Offset.zero, constructorNaturalValue index, value])

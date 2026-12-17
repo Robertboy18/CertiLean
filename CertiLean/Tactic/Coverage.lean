@@ -37,9 +37,9 @@ The requirements are nominal: `Row.meets` checks only that a cited name exists (
 ownership rule; a name literal that does not resolve fails elaboration), not what it states. A
 `yes` cell says that the cited results exist, not that they cover every use of the constructor.
 The `yes` of `Code.uset` and `Code.sset` in both columns is a restricted claim: it cites
-`CalleeBodyReady.constructorSetters` and the framed constructor `let` step, which cover only the
+`CalleeBodyReadyWith.constructorSetters` and the framed constructor `let` step, which cover only the
 setter chain after a constructor. So is the `yes` of `LetValue.pap` in both columns: it cites
-`CalleeBodyReadyAt.pap`, which asks `counted = true`, and the counted step
+`CalleeBodyReadyWith.pap`, which asks `counted = true`, and the counted step
 `LocatedEntryRelation.countedPapLetRecursive`, which cover only counted bodies.
 
 The claim levels are those of `Source.Claim`: (1) operational
@@ -285,8 +285,8 @@ def markdown (preamble : String) (tables : List (Name × List Row)) (certificate
     validator's acceptance), a framed step and a rule of the ownership checker, or an exemption \
     with its reason. A requirement is met when the names its row cites exist (`Row.meets`), not \
     by what they state; the `yes` of `Code.uset` and `Code.sset` covers only the setter chain \
-    after a constructor (`CalleeBodyReady.constructorSetters`), and that of `LetValue.pap` only \
-    counted bodies (`CalleeBodyReadyAt.pap`), as do those of `Code.oset` and `Code.setTag` \
+    after a constructor (`CalleeBodyReadyWith.constructorSetters`), and that of `LetValue.pap` \
+    only counted bodies (`CalleeBodyReadyWith.pap`), as do those of `Code.oset` and `Code.setTag` \
     (`CalleeBodyReadyWith.objectSet`, `CalleeBodyReadyWith.setTag`). {met} of the \
     {3 * total} requirements are met and {exemptions.length} exempted.\n\n\
     {← gateTable certificate tables exemptions}"

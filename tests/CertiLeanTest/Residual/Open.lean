@@ -12,7 +12,7 @@ import CertiLean.Tactic.Certify.Certify
 `fstOf` returns the first component of a borrowed pair of `UInt32`s: its impure LCNF body
 projects the field (`oproj`), unboxes it and returns it. The validator route takes the body
 (`Closing.ProjectedLineReady`), and the body validator leaves a hole at the projection: under
-`BodyProfile.dispatcher` the case of a field projection (`CalleeBodyReady.projection`) needs the
+`BodyProfile.dispatcher` the case of a field projection (`CalleeBodyReadyWith.projection`) needs the
 projection helpers of the generated main program, which the runtime of the closed theorems does
 not have. Without a tactic, `certilean fstOf` fails in the phase `G (residual)` with the
 statement of `fstOf.certified.residual` and adds nothing. With a tactic that does not close the

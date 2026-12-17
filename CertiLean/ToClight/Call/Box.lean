@@ -172,7 +172,7 @@ theorem lowerFunction
       (.function .leanObjectPointer EmitC.Box.surfaceParameters)
       header.boxIdentifier
       (BoxHeader.boxFunctionType context)
-      header.boxIdentifier_eq
+      header.runtime.initialization.boxIdentifier_eq
       (ofType_function context))
 
 end CertiLean.EmitC.Clight1.Box
@@ -197,7 +197,7 @@ namespace CertiLean.EmitC.ScalarBoxing
 
 open CertiLean.CompCert.V318
 
-export CertiLean.EmitC.ScalarBoxingHeaderClight (ScalarBoxingType)
+open CertiLean.EmitC.Correspondence (ScalarBoxingType)
 
 /-- Surface-C parameter types of the boxing helper selected by `type`, `type.boxParameters`. -/
 def boxSurfaceParameters
@@ -482,32 +482,10 @@ namespace CertiLean.EmitC.Clight1.ScalarBoxing
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
-export CertiLean.EmitC.ScalarBoxingHeaderClight (ScalarBoxingType)
+open CertiLean.EmitC.Correspondence (ScalarBoxingType)
 
-/-- Alias of `CertiLean.EmitC.ScalarBoxing.boxSurfaceParameters`: the Surface-C boxing parameter types are shared with
-the final Clight view. -/
-abbrev boxSurfaceParameters :=
-  CertiLean.EmitC.ScalarBoxing.boxSurfaceParameters
-
-/-- Alias of `CertiLean.EmitC.ScalarBoxing.boxSurfaceResult`: the Surface-C boxing result type is shared with the
-final Clight view. -/
-abbrev boxSurfaceResult :=
-  CertiLean.EmitC.ScalarBoxing.boxSurfaceResult
-
-/-- Alias of `CertiLean.EmitC.ScalarBoxing.boxClightParameters`: the Clight boxing parameter types are shared with the
-final Clight view. -/
-abbrev boxClightParameters :=
-  CertiLean.EmitC.ScalarBoxing.boxClightParameters
-
-/-- Alias of `CertiLean.EmitC.ScalarBoxing.boxClightResult`: the Clight boxing result type is shared with the final
-Clight view. -/
-abbrev boxClightResult :=
-  CertiLean.EmitC.ScalarBoxing.boxClightResult
-
-/-- Alias of `CertiLean.EmitC.ScalarBoxing.boxFunctionType`: the Clight boxing function type is shared with the final
-Clight view. -/
-abbrev boxFunctionType :=
-  CertiLean.EmitC.ScalarBoxing.boxFunctionType
+open CertiLean.EmitC.ScalarBoxing (boxSurfaceParameters boxSurfaceResult boxClightParameters
+  boxClightResult boxFunctionType boxExternal)
 
 /-- Identifier selected by the source-stage header box certificate: the `lean_box` identifier for `UInt8` and `UInt16`,
 and `CertiLean.EmitC.ScalarBoxing.boxIdentifier` for every other type. -/
@@ -596,13 +574,15 @@ theorem boxIdentifier_eq
         Correspondence.ScalarBoxingType.boxOperation,
         Correspondence.ScalarBoxingType.supported,
         Correspondence.SupportedType.boxOperation,
-        BoxHeader.boxName] using certificate.boxIdentifier_eq
+        BoxHeader.boxName, BoxHeader.HeaderBoundaryCertificate.boxIdentifier] using
+          certificate.runtime.initialization.boxIdentifier_eq
   | uint16 =>
       simpa [boxIdentifier,
         Correspondence.ScalarBoxingType.boxOperation,
         Correspondence.ScalarBoxingType.supported,
         Correspondence.SupportedType.boxOperation,
-        BoxHeader.boxName] using certificate.boxIdentifier_eq
+        BoxHeader.boxName, BoxHeader.HeaderBoundaryCertificate.boxIdentifier] using
+          certificate.runtime.initialization.boxIdentifier_eq
   | uint32 =>
       dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
       simpa [boxIdentifier] using
@@ -642,7 +622,9 @@ theorem boxMember
         header.definitions := by
   cases type with
   | uint8 | uint16 =>
-      simpa [boxIdentifier, boxFundef] using certificate.boxMember
+      simpa [boxIdentifier, boxFundef, BoxHeader.HeaderBoundaryCertificate.boxIdentifier,
+        BoxHeader.HeaderBoundaryCertificate.ids, BoxHeader.boxFunction] using
+        certificate.runtime.initialization.boxMember
   | uint32 =>
       dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
       simpa [boxIdentifier, boxFundef] using
@@ -685,13 +667,13 @@ theorem boxFundef_type
         ClightSemantics.functionType
             (BoxHeader.boxFunction context certificate.ids) =
           BoxHeader.boxFunctionType context
-      exact BoxHeader.boxFunction_type context certificate.ids
+      exact InitializationHeader.boxFunction_type context certificate.ids
   | uint16 =>
       change
         ClightSemantics.functionType
             (BoxHeader.boxFunction context certificate.ids) =
           BoxHeader.boxFunctionType context
-      exact BoxHeader.boxFunction_type context certificate.ids
+      exact InitializationHeader.boxFunction_type context certificate.ids
   | uint32 =>
       dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
       simpa [boxFundef, boxFunctionType] using
@@ -717,11 +699,6 @@ theorem boxFundef_type
       simpa [boxFundef, boxFunctionType] using
         CertiLean.EmitC.ScalarBoxing.boxFundef_type
           .float32 certificate
-
-/-- Alias of `CertiLean.EmitC.ScalarBoxing.boxExternal`, the CompCert external selected by a specialized boxing
-helper. -/
-abbrev boxExternal :=
-  CertiLean.EmitC.ScalarBoxing.boxExternal
 
 /-- For every type other than `UInt8` and `UInt16`, the source-stage boxing fundef is the external
 `boxExternal context type` with the exact boxing parameter and result types and the default calling convention. -/

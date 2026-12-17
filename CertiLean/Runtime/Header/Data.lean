@@ -43,6 +43,12 @@ external `lean_is_scalar` already declared by the inline slice. The increment
 entry points `lean_inc`, `lean_inc_ref`, `lean_inc_n` and `lean_inc_ref_n`
 remain external declarations.
 
+`build` is the instance of the general `buildWith specs extra` at `externalSpecs` and no extra
+definition: `buildWith` declares the externals of `specs` and places the definitions that `extra`
+gives at the inline identifiers after the six `definitions`. `DataSetterRuntimeHeaderClight.build`
+is its instance with the setter bodies, so one build witness (`BuildWitness`,
+`buildWitness_nonempty`, over every `specs` and `extra`) serves both headers.
+
 From one successful build (`buildWitness_nonempty`) the header supplies:
 
 * `boxCertificate_of_build` and `literalCertificate_of_build`, the source-stage
@@ -327,8 +333,8 @@ The exclusivity fixture's `lean_object` layout at `exclusiveIdentifiers` is the
 header's `lean_object` composite.
 -/
 theorem isSharedObjectComposite_eq (ids : Identifiers) :
-    IsSharedHeaderClight.objectComposite (exclusiveIdentifiers ids) =
-      ProjectionHeaderClight.objectComposite ids.release.projection :=
+    (exclusiveIdentifiers ids).composite =
+      ids.release.projection.composite :=
   rfl
 
 /--
@@ -339,12 +345,12 @@ theorem externalFundef_decRefColdSpec
     {context : ToClight.Context}
     {ids : CtorReleaseHeaderClight.Identifiers}
     (leanObjectType :
-      context.leanObjectType = ProjectionHeaderClight.objectType ids.projection) :
+      context.leanObjectType = ids.projection.objectType) :
     RuntimeHeaderClight.externalFundef context (decRefColdSpec context) =
       CtorReleaseHeaderClight.decRefColdFundef context ids := by
   have pointer :
       RuntimeHeaderClight.objectPointerType context =
-        CtorReleaseHeaderClight.objectPointerType ids := by
+        ids.projection.objectPointerType := by
     change ToClight.pointerType context.leanObjectType = _
     rw [leanObjectType]
     rfl
@@ -407,12 +413,17 @@ theorem isScalar_mem_inlineDefinitions
 
 /--
 `InlineRuntimeHeaderClight.build` with the six `definitions` after the inline slice in place of
-its three `exclusiveDefinitions` (which `definitions` contains), and the external declarations of
-`RuntimeHeaderClight.withInitializers` of `externalSpecs` in place of those over
+its three `exclusiveDefinitions` (which `definitions` contains), followed by the definitions that
+`extra` gives at the inline identifiers, and the external declarations of
+`RuntimeHeaderClight.withInitializers` of `specs` in place of those over
 `InlineRuntimeHeaderClight.externalSpecs`. The composites and the public
-names are built as there.
+names are built as there. `build` is the header at `externalSpecs` with no extra definition,
+`DataSetterRuntimeHeaderClight.build` the one with the setter bodies.
 -/
-def build
+def buildWith
+    (specs : ToClight.Context → List RuntimeHeaderClight.ExternalSpec)
+    (extra : ToClight.Context → InlineHeaderClight.Identifiers →
+      Result (List (Clight.Ident × Clight.GlobDef)))
     (context : ToClight.Context)
     (importedInitializationFunctions : List String) :
     Result Program.HeaderBoundary := do
@@ -421,8 +432,9 @@ def build
   let literalIds ← LiteralInlineClight.identifiers context
   let inlineIds ← InlineHeaderClight.identifiers context
   let dataIds ← identifiers context inlineIds initializationIds
+  let extraDefinitions ← extra context inlineIds
   let externalDefinitions ←
-    (RuntimeHeaderClight.withInitializers (externalSpecs context)
+    (RuntimeHeaderClight.withInitializers (specs context)
       context importedInitializationFunctions).mapM
         (RuntimeHeaderClight.lowerExternal context)
   let headerDefinitions := [
@@ -447,7 +459,7 @@ def build
       .function
         (InitializationHeaderClight.ctorSetFundef context))
   ] ++ Clight1Header.inlineDefinitions inlineIds ++
-    definitions dataIds ++ externalDefinitions
+    definitions dataIds ++ extraDefinitions ++ externalDefinitions
   pure {
     compositeTypes :=
       Clight1Header.compositeTypes inlineIds ++
@@ -459,26 +471,39 @@ def build
         externalDefinitions.map Prod.fst
   }
 
+/-- `buildWith` at `externalSpecs` with no extra definition. -/
+def build
+    (context : ToClight.Context)
+    (importedInitializationFunctions : List String) :
+    Result Program.HeaderBoundary :=
+  buildWith externalSpecs (fun _ _ => pure []) context importedInitializationFunctions
+
 /--
-The data of one successful build: the resolved identifiers, the lowered
-external definitions, the two `lean_object` composites, and the membership of
-each internal definition in the header.
+The data of one successful `buildWith specs extra`: the resolved identifiers, the lowered
+external definitions, the extra definitions, the two `lean_object` composites, and the
+membership of each internal definition in the header.
 -/
 structure BuildWitness
+    (specs : ToClight.Context → List RuntimeHeaderClight.ExternalSpec)
+    (extra : ToClight.Context → InlineHeaderClight.Identifiers →
+      Result (List (Clight.Ident × Clight.GlobDef)))
     (context : ToClight.Context)
     (importedInitializationFunctions : List String)
     (header : Program.HeaderBoundary) : Type
     extends SourceStageWitness context
-      (RuntimeHeaderClight.withInitializers (externalSpecs context) context importedInitializationFunctions)
+      (RuntimeHeaderClight.withInitializers (specs context) context importedInitializationFunctions)
       header where
   inlineIds : InlineHeaderClight.Identifiers
   dataIds : Identifiers
+  extraDefinitions : List (Clight.Ident × Clight.GlobDef)
   inlineIdentifiers_eq :
     InlineHeaderClight.identifiers context = .ok inlineIds
   identifiers_eq :
     identifiers context inlineIds initializationIds = .ok dataIds
+  extraDefinitions_eq :
+    extra context inlineIds = .ok extraDefinitions
   objectCompositeMember :
-    ProjectionHeaderClight.objectComposite inlineIds.projection ∈
+    inlineIds.projection.composite ∈
       header.compositeTypes
   ctorCompositeMember :
     ProjectionHeaderClight.ctorComposite inlineIds.projection ∈
@@ -489,16 +514,19 @@ structure BuildWitness
   dataMember :
     ∀ definition ∈ definitions dataIds,
       definition ∈ header.definitions
+  extraMember :
+    ∀ definition ∈ extraDefinitions,
+      definition ∈ header.definitions
 
 /-! ## The certificates every data header shares -/
 
 set_option hygiene false in
 /--
-`data_header_certificates` declares, in the current namespace, the six
-certificates that a successful `build` gives through `buildWitness_nonempty`
-whenever the build witness extends `SourceStageWitness` with the inline-slice
-fields `inlineIds`, `inlineIdentifiers_eq`, `objectCompositeMember`,
-`ctorCompositeMember` and `inlineMember`:
+`data_header_certificates` declares, in the current namespace whose `build` is an instance of
+the general `buildWith`, the six certificates that a successful `build` gives through the witness
+`DataRuntimeHeaderClight.buildWitness_nonempty` (it extends `SourceStageWitness` with the
+inline-slice fields `inlineIds`, `inlineIdentifiers_eq`, `objectCompositeMember`,
+`ctorCompositeMember` and `inlineMember`):
 `initializationBoundaryCertificate_of_build`, `boxCertificate_of_build`,
 `externalBoundaryCertificate_of_build` (for every member of the namespace's
 `externalSpecs`), `inlineBoundaryCertificate_of_build`,
@@ -521,7 +549,8 @@ macro "data_header_certificates" : command => `(
       ∃ ids,
         Clight1.RuntimeHeader.InitializationBoundaryCertificate
           context header ids :=
-    (buildWitness_nonempty context importedInitializationFunctions header built).elim
+    (DataRuntimeHeaderClight.buildWitness_nonempty _ _
+      context importedInitializationFunctions header built).elim
       fun witness => ⟨_, witness.toSourceStageWitness.initializationBoundaryCertificate⟩
 
   /-- Successful construction exposes the source-stage `lean_box`. -/
@@ -532,7 +561,8 @@ macro "data_header_certificates" : command => `(
       (built :
         build context importedInitializationFunctions = .ok header) :
       Nonempty (Clight1.BoxHeader.HeaderBoundaryCertificate context header) :=
-    (buildWitness_nonempty context importedInitializationFunctions header built).elim
+    (DataRuntimeHeaderClight.buildWitness_nonempty _ _
+      context importedInitializationFunctions header built).elim
       fun witness => witness.toSourceStageWitness.boxCertificate
 
   /-- Successful construction declares every member of `externalSpecs`. -/
@@ -547,7 +577,8 @@ macro "data_header_certificates" : command => `(
       Nonempty
         (RuntimeHeaderClight.ExternalBoundaryCertificate
           context header specification) :=
-    (buildWitness_nonempty context importedInitializationFunctions header built).elim
+    (DataRuntimeHeaderClight.buildWitness_nonempty _ _
+      context importedInitializationFunctions header built).elim
       fun witness =>
         witness.toSourceStageWitness.externalBoundaryCertificate
           (List.mem_append_left _ specificationMember)
@@ -567,7 +598,7 @@ macro "data_header_certificates" : command => `(
         build context importedInitializationFunctions = .ok header) :
       Clight1Header.HeaderBoundaryCertificate context header ids := by
     obtain ⟨witness⟩ :=
-      buildWitness_nonempty
+      DataRuntimeHeaderClight.buildWitness_nonempty _ _
         context importedInitializationFunctions header built
     obtain rfl : witness.inlineIds = ids :=
       Except.ok.inj (witness.inlineIdentifiers_eq.symm.trans identifiers_eq)
@@ -588,7 +619,8 @@ macro "data_header_certificates" : command => `(
         build context importedInitializationFunctions = .ok header) :
       Nonempty
         (Clight1.LiteralRuntimeHeader.BoundaryCertificate context header) :=
-    (buildWitness_nonempty context importedInitializationFunctions header built).elim
+    (DataRuntimeHeaderClight.buildWitness_nonempty _ _
+      context importedInitializationFunctions header built).elim
       fun witness =>
         witness.toSourceStageWitness.literalCertificate
           (by mem_by_index) (by mem_by_index) (by mem_by_index)
@@ -631,29 +663,34 @@ macro "data_header_lp64" : command => `(
       build LP64ClightContext.context [] = .ok lp64Header :=
     CertiLean.EndToEnd.eq_okValue _ _)
 
-/-- Extract the build witness from a successful build. -/
+/-- Extract the build witness from a successful build, at every `specs` and `extra`. -/
 theorem buildWitness_nonempty
+    (specs : ToClight.Context → List RuntimeHeaderClight.ExternalSpec)
+    (extra : ToClight.Context → InlineHeaderClight.Identifiers →
+      Result (List (Clight.Ident × Clight.GlobDef)))
     (context : ToClight.Context)
     (importedInitializationFunctions : List String)
     (header : Program.HeaderBoundary)
     (built :
-      build context importedInitializationFunctions = .ok header) :
+      buildWith specs extra context importedInitializationFunctions = .ok header) :
     Nonempty
-      (BuildWitness context importedInitializationFunctions header) := by
-  lowering_cases built [build]
+      (BuildWitness specs extra context importedInitializationFunctions header) := by
+  lowering_cases built [buildWith]
     with onceCellIds initializationIds literalIds inlineIds dataIds
-      externalDefinitions
+      extraDefinitions externalDefinitions
   subst built
   exact ⟨{
     initializationIds
     literalIds
     inlineIds
     dataIds
+    extraDefinitions
     externalDefinitions
     initializationIdentifiers_eq := hinitializationIds
     literalIdentifiers_eq := hliteralIds
     inlineIdentifiers_eq := hinlineIds
     identifiers_eq := hdataIds
+    extraDefinitions_eq := hextraDefinitions
     externalDefinitions_eq := hexternalDefinitions
     boxMember := by simp [Clight1Header.boxFunction]
     mkOkMember := by simp [Clight1Header.mkOkFunction]
@@ -670,8 +707,12 @@ theorem buildWitness_nonempty
     inlineMember := by
       intro definition member
       simp only [List.mem_append]
-      exact Or.inl (Or.inl (Or.inr member))
+      exact Or.inl (Or.inl (Or.inl (Or.inr member)))
     dataMember := by
+      intro definition member
+      simp only [List.mem_append]
+      exact Or.inl (Or.inl (Or.inr member))
+    extraMember := by
       intro definition member
       simp only [List.mem_append]
       exact Or.inl (Or.inr member)
@@ -679,7 +720,7 @@ theorem buildWitness_nonempty
       intro definition member
       simp [member] }⟩
 
-header_compositeTypes_eq
+header_compositeTypes_eq buildWith
 
 /-! ## Source-stage and inline boundaries -/
 
@@ -700,9 +741,9 @@ structure ReleaseBoundaryCertificate
     (ids : CtorReleaseHeaderClight.Identifiers) : Prop where
   pointerBits : context.target.pointerBits = 64
   leanObjectType :
-    context.leanObjectType = ProjectionHeaderClight.objectType ids.projection
+    context.leanObjectType = ids.projection.objectType
   objectCompositeMember :
-    ProjectionHeaderClight.objectComposite ids.projection ∈
+    ids.projection.composite ∈
       header.compositeTypes
   objectCompositeIdentifier_eq :
     context.identifier "lean_object" = some ids.projection.objectComposite
@@ -765,9 +806,9 @@ structure ExclusiveBoundaryCertificate
     (ids : IsSharedHeaderClight.Identifiers) : Prop where
   pointerBits : context.target.pointerBits = 64
   leanObjectType :
-    context.leanObjectType = IsSharedHeaderClight.objectType ids
+    context.leanObjectType = ids.objectType
   objectCompositeMember :
-    IsSharedHeaderClight.objectComposite ids ∈ header.compositeTypes
+    ids.composite ∈ header.compositeTypes
   objectCompositeIdentifier_eq :
     context.identifier "lean_object" = some ids.objectComposite
   referenceCountFieldIdentifier_eq :
@@ -801,10 +842,14 @@ structure ExclusiveBoundaryCertificate
       header.definitions
 
 /--
-Successful construction retains the Clight1 `lean_dec` / `lean_dec_ref` chain, at identifiers
-whose projection identifiers are those of `inlineIds`.
+Successful construction by `buildWith specs extra` retains the Clight1 `lean_dec` /
+`lean_dec_ref` chain, at identifiers whose projection identifiers are those of `inlineIds`,
+whenever `specs` declares `lean_dec_ref_cold`.
 -/
-theorem releaseBoundaryCertificate_of_build
+theorem releaseBoundaryCertificate_of_buildWith
+    (specs : ToClight.Context → List RuntimeHeaderClight.ExternalSpec)
+    (extra : ToClight.Context → InlineHeaderClight.Identifiers →
+      Result (List (Clight.Ident × Clight.GlobDef)))
     (context : ToClight.Context)
     (importedInitializationFunctions : List String)
     (header : Program.HeaderBoundary)
@@ -814,12 +859,13 @@ theorem releaseBoundaryCertificate_of_build
     (pointerBits : context.target.pointerBits = 64)
     (leanObjectType :
       context.leanObjectType = InlineHeaderClight.objectType inlineIds)
+    (decRefColdMember : decRefColdSpec context ∈ specs context)
     (built :
-      build context importedInitializationFunctions = .ok header) :
+      buildWith specs extra context importedInitializationFunctions = .ok header) :
     ∃ ids, ReleaseBoundaryCertificate context header ids ∧
       ids.projection = inlineIds.projection := by
   obtain ⟨witness⟩ :=
-    buildWitness_nonempty
+    DataRuntimeHeaderClight.buildWitness_nonempty _ _
       context importedInitializationFunctions header built
   obtain rfl : witness.inlineIds = inlineIds :=
     Except.ok.inj
@@ -829,16 +875,14 @@ theorem releaseBoundaryCertificate_of_build
       witness.inlineIdentifiers_eq witness.identifiers_eq
   have objectType :
       context.leanObjectType =
-        ProjectionHeaderClight.objectType witness.dataIds.release.projection := by
+        witness.dataIds.release.projection.objectType := by
     rw [leanObjectType]
-    show ProjectionHeaderClight.objectType witness.inlineIds.projection =
-      ProjectionHeaderClight.objectType witness.dataIds.release.projection
+    show witness.inlineIds.projection.objectType =
+      witness.dataIds.release.projection.objectType
     rw [names.projection_eq]
   obtain ⟨decRefCold⟩ :=
-    externalBoundaryCertificate_of_build
-      context importedInitializationFunctions header
-      (decRefColdSpec context) (decRefColdSpec_mem_externalSpecs context)
-      built
+    witness.toSourceStageWitness.externalBoundaryCertificate
+      (List.mem_append_left _ decRefColdMember)
   have decRefColdIdentifier :
       decRefCold.identifier = witness.dataIds.release.decRefCold :=
     Option.some.inj
@@ -877,11 +921,32 @@ theorem releaseBoundaryCertificate_of_build
       witness.inlineMember _ (isScalar_mem_inlineDefinitions witness.inlineIds)
     rw [names.isScalar_eq]
     unfold CtorReleaseHeaderClight.isScalarFundef
-      CtorReleaseHeaderClight.objectPointerType
     rw [names.projection_eq]
     exact member
   · rw [← decRefColdIdentifier, ← externalFundef_decRefColdSpec objectType]
     exact decRefCold.member
+
+/--
+Successful construction retains the Clight1 `lean_dec` / `lean_dec_ref` chain, at identifiers
+whose projection identifiers are those of `inlineIds`.
+-/
+theorem releaseBoundaryCertificate_of_build
+    (context : ToClight.Context)
+    (importedInitializationFunctions : List String)
+    (header : Program.HeaderBoundary)
+    (inlineIds : InlineHeaderClight.Identifiers)
+    (inlineIdentifiers_eq :
+      InlineHeaderClight.identifiers context = .ok inlineIds)
+    (pointerBits : context.target.pointerBits = 64)
+    (leanObjectType :
+      context.leanObjectType = InlineHeaderClight.objectType inlineIds)
+    (built :
+      build context importedInitializationFunctions = .ok header) :
+    ∃ ids, ReleaseBoundaryCertificate context header ids ∧
+      ids.projection = inlineIds.projection :=
+  releaseBoundaryCertificate_of_buildWith _ _ context importedInitializationFunctions header
+    inlineIds inlineIdentifiers_eq pointerBits leanObjectType
+    (decRefColdSpec_mem_externalSpecs context) built
 
 /--
 A header with the `lean_object` composite of the inline slice and the three definitions of
@@ -903,7 +968,7 @@ theorem ExclusiveBoundaryCertificate.of_members
     (leanObjectType :
       context.leanObjectType = InlineHeaderClight.objectType inlineIds)
     (objectCompositeMember :
-      ProjectionHeaderClight.objectComposite inlineIds.projection ∈
+      inlineIds.projection.composite ∈
         header.compositeTypes)
     (members :
       ∀ definition ∈ exclusiveDefinitions (exclusiveIdentifiers ids),
@@ -934,12 +999,45 @@ theorem ExclusiveBoundaryCertificate.of_members
     isExclusiveMember := members _ (by simp [exclusiveDefinitions]) },
     names.projection_eq⟩
   · rw [leanObjectType]
-    show ProjectionHeaderClight.objectType inlineIds.projection =
+    show inlineIds.projection.objectType =
       .struct ids.release.projection.objectComposite Clight.noAttr
     rw [names.projection_eq]
     rfl
   · rw [isSharedObjectComposite_eq, names.projection_eq]
     exact objectCompositeMember
+
+/--
+Successful construction by `buildWith specs extra` retains the Clight1 `lean_is_exclusive`
+chain, at the exclusivity identifiers of data identifiers whose projection identifiers are those
+of `inlineIds`.
+-/
+theorem exclusiveBoundaryCertificate_of_buildWith
+    (specs : ToClight.Context → List RuntimeHeaderClight.ExternalSpec)
+    (extra : ToClight.Context → InlineHeaderClight.Identifiers →
+      Result (List (Clight.Ident × Clight.GlobDef)))
+    (context : ToClight.Context)
+    (importedInitializationFunctions : List String)
+    (header : Program.HeaderBoundary)
+    (inlineIds : InlineHeaderClight.Identifiers)
+    (inlineIdentifiers_eq :
+      InlineHeaderClight.identifiers context = .ok inlineIds)
+    (pointerBits : context.target.pointerBits = 64)
+    (leanObjectType :
+      context.leanObjectType = InlineHeaderClight.objectType inlineIds)
+    (built :
+      buildWith specs extra context importedInitializationFunctions = .ok header) :
+    ∃ ids : Identifiers,
+      ExclusiveBoundaryCertificate context header (exclusiveIdentifiers ids) ∧
+        ids.release.projection = inlineIds.projection := by
+  obtain ⟨witness⟩ :=
+    buildWitness_nonempty _ _ context importedInitializationFunctions header built
+  obtain rfl : witness.inlineIds = inlineIds :=
+    Except.ok.inj
+      (witness.inlineIdentifiers_eq.symm.trans inlineIdentifiers_eq)
+  exact ⟨witness.dataIds, ExclusiveBoundaryCertificate.of_members witness.inlineIdentifiers_eq
+    witness.identifiers_eq pointerBits leanObjectType witness.objectCompositeMember
+    fun _ member =>
+      witness.dataMember _ (exclusiveDefinitions_mem_definitions _ _ member)⟩
 
 /-- Successful construction retains the Clight1 `lean_is_exclusive` chain. -/
 theorem exclusiveBoundaryCertificate_of_build
@@ -954,17 +1052,10 @@ theorem exclusiveBoundaryCertificate_of_build
       context.leanObjectType = InlineHeaderClight.objectType inlineIds)
     (built :
       build context importedInitializationFunctions = .ok header) :
-    ∃ ids, ExclusiveBoundaryCertificate context header ids := by
-  obtain ⟨witness⟩ :=
-    buildWitness_nonempty
-      context importedInitializationFunctions header built
-  obtain rfl : witness.inlineIds = inlineIds :=
-    Except.ok.inj
-      (witness.inlineIdentifiers_eq.symm.trans inlineIdentifiers_eq)
-  exact ⟨_, (ExclusiveBoundaryCertificate.of_members witness.inlineIdentifiers_eq
-    witness.identifiers_eq pointerBits leanObjectType witness.objectCompositeMember
-    fun _ member =>
-      witness.dataMember _ (exclusiveDefinitions_mem_definitions _ _ member)).1⟩
+    ∃ ids, ExclusiveBoundaryCertificate context header ids :=
+  (exclusiveBoundaryCertificate_of_buildWith _ _ context importedInitializationFunctions header
+    inlineIds inlineIdentifiers_eq pointerBits leanObjectType built).elim
+      fun _ certificate => ⟨_, certificate.1⟩
 
 /-! ## The LP64 header -/
 

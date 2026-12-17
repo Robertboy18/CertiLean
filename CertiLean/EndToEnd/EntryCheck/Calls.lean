@@ -706,25 +706,13 @@ the closure is inlined (`Config.lp64With inlineClosure`), whether the input is `
 position `index` of the function in the evaluation's definitions (as in
 `EntryCheck.Certificate`), and the fuel of the run (a bound on the recursion depth of
 `runStmt`). -/
-structure Certificate where
-  /-- The recording of the module. -/
-  recording : Recording
-  /-- The configuration flag of `Config.lp64With`. -/
-  inlineClosure : Bool
-  /-- Whether the input is checked against the filtered header (`Evaluation.DefinedChecks`). -/
-  filtered : Bool
-  /-- The position of the function in the evaluation's definitions. -/
-  index : Nat
+structure Certificate extends EntryCheck.Selection where
   /-- The fuel of `callRun`: the bound on the recursion depth of `runStmt` (at a call the callee
   and the rest of the caller each get the remaining fuel), not on the number of steps. -/
   fuel : Nat
 
-/-- The pipeline input of a certificate (`EntryCheck.inputOf`), when its checks pass. -/
-noncomputable def Certificate.input? (certificate : Certificate) : Option Closing.Input :=
-  inputOf certificate.recording certificate.index certificate.inlineClosure certificate.filtered
-
 /-- **The check of the entry run of a function with calls.** The pipeline evaluates on the
-recording of the certificate and its checks pass (`Certificate.input?`), `inputCheckAt` holds at
+recording of the certificate and its checks pass (`Selection.input?`), `inputCheckAt` holds at
 that input, and `input`, `callee` and `function` are its program input, identifier and function.
 -/
 noncomputable def check (input : Clight.ProgramInput) (callee entry : Clight.Ident)
@@ -772,7 +760,7 @@ theorem check_sound {input : Clight.ProgramInput} {callee entry temp : Clight.Id
 `EntryCheck` certificate and the fuel `fuel`. -/
 def _root_.CertiLean.EndToEnd.EntryCheck.Certificate.toCalls
     (certificate : EntryCheck.Certificate) (fuel : Nat) : Calls.Certificate :=
-  ⟨certificate.recording, certificate.inlineClosure, certificate.filtered, certificate.index, fuel⟩
+  ⟨certificate.toSelection, fuel⟩
 
 /-- The pipeline input of `certificate.toCalls fuel` is that of `certificate`. -/
 theorem toCalls_input? (certificate : EntryCheck.Certificate) (fuel : Nat) :
@@ -956,34 +944,24 @@ theorem binaryArithmetic_eq_noValidPointer {left right : Value} (hl : nonPointer
   unfold binaryArithmetic
   simp only [cast_eq_noValidPointer context memory hl, cast_eq_noValidPointer context memory hr]
 
-theorem nonPointer_of_evaluateWord32 {operation : Clight.BinaryOperation}
-    {signedness : Clight.Signedness} {left right : UInt32} {result : Value}
-    (h : evaluateWord32 operation signedness left right = some result) :
+/-- The integer operations give no pointer when the width's value constructor gives none. -/
+theorem nonPointer_of_evaluateWord {W : Type} {width : Nat} [FixedWord W width] {wrap : W → Value}
+    (scalar : ∀ bits, nonPointer (wrap bits) = true) {operation : Clight.BinaryOperation}
+    {signedness : Clight.Signedness} {left right : W} {result : Value}
+    (h : evaluateWord wrap operation signedness left right = some result) :
     nonPointer result = true := by
-  cases operation <;> simp only [evaluateWord32, Option.map_eq_some_iff, Option.some.injEq] at h <;>
+  cases operation <;> simp only [evaluateWord, Option.map_eq_some_iff, Option.some.injEq] at h <;>
     (try obtain ⟨_, _, rfl⟩ := h) <;> (try subst h) <;> simp_all
 
-theorem nonPointer_of_evaluateWord64 {operation : Clight.BinaryOperation}
-    {signedness : Clight.Signedness} {left right : UInt64} {result : Value}
-    (h : evaluateWord64 operation signedness left right = some result) :
-    nonPointer result = true := by
-  cases operation <;> simp only [evaluateWord64, Option.map_eq_some_iff, Option.some.injEq] at h <;>
-    (try obtain ⟨_, _, rfl⟩ := h) <;> (try subst h) <;> simp_all
-
-theorem nonPointer_of_evaluateBinary64 {operation : Clight.BinaryOperation}
-    {left right : Binary64.Word} {result : Value}
-    (h : evaluateBinary64 operation left right = some result) :
+/-- The float operations give no pointer when the format's value constructor gives none. -/
+theorem nonPointer_of_evaluateFloat {Word Model : Type} [FloatModel Model] [FloatFormat Word Model]
+    [AndOp Word] [OrOp Word] [XorOp Word] [DecidableEq Word] [OfNat Word 0]
+    {wrap : Word → Value} (scalar : ∀ bits, nonPointer (wrap bits) = true)
+    {operation : Clight.BinaryOperation} {left right : Word} {result : Value}
+    (h : evaluateFloat wrap operation left right = some result) :
     nonPointer result = true := by
   cases operation <;>
-    simp only [evaluateBinary64, Option.map_eq_some_iff, Option.some.injEq] at h <;>
-    (try obtain ⟨_, _, rfl⟩ := h) <;> (try subst h) <;> simp_all
-
-theorem nonPointer_of_evaluateBinary32 {operation : Clight.BinaryOperation}
-    {left right : Word32.Word} {result : Value}
-    (h : evaluateBinary32 operation left right = some result) :
-    nonPointer result = true := by
-  cases operation <;>
-    simp only [evaluateBinary32, Option.map_eq_some_iff, Option.some.injEq] at h <;>
+    simp only [evaluateFloat, Option.map_eq_some_iff, Option.some.injEq] at h <;>
     (try obtain ⟨_, _, rfl⟩ := h) <;> (try subst h) <;> simp_all
 
 theorem nonPointer_of_binaryArithmetic {operation : Clight.BinaryOperation} {left right : Value}
@@ -994,10 +972,10 @@ theorem nonPointer_of_binaryArithmetic {operation : Clight.BinaryOperation} {lef
   dsimp only at h
   split at h
   · split at h
-    · exact nonPointer_of_evaluateWord32 h
-    · exact nonPointer_of_evaluateWord64 h
-    · exact nonPointer_of_evaluateBinary64 h
-    · exact nonPointer_of_evaluateBinary32 h
+    · exact nonPointer_of_evaluateWord (wrap := Value.int) (fun _ => rfl) h
+    · exact nonPointer_of_evaluateWord (wrap := Value.long) (fun _ => rfl) h
+    · exact nonPointer_of_evaluateFloat (wrap := Value.float) (fun _ => rfl) h
+    · exact nonPointer_of_evaluateFloat (wrap := Value.single) (fun _ => rfl) h
     · cases h
   · cases h
 

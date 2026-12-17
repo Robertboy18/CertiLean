@@ -138,7 +138,8 @@ local, the room `targetRoom ≤ room` and no tagged and no shared parameter (`re
 arguments at these parameters be owned locals `passed` of the caller of distinct names (`kept`,
 `sub`, `nodup`). Then, when the closed calls of `P` are `ClosureOwnedCallsRefine` at every code
 map whose closure applications refine (`refines`; `ClosureOwnedCallsRefine.of_closedCall` gives it
-for a module) and `next` is certified by `CalleeBodyReadyAt … counted []` (`nextReady`),
+for a module) and `next` is certified by `CalleeBodyReadyAt … counted []` (`nextReady`) and
+passes the setter check of closure bodies (`ClosureLeafReady`, `leaf`),
 `.let declaration next` is certified by `ClosureOwnedBodyReady … paps owned borrowed room`, by its
 owned call node (`ClosureOwnedBodyReady.ownedCall`) with the runs of
 `ClosureOwnedCallsRefine.ownedCallRun`.
@@ -180,7 +181,8 @@ theorem ofCheckCall {header : Program.HeaderBoundary}
     (roomFit : targetRoom ≤ room)
     (nextReady :
       CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
-        counted [] next) :
+        counted [] next)
+    (leaf : ClosureLeafReady primitives next) :
     ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
       paps owned borrowed room (.let declaration next) :=
   ofCheckCallWith checked ordinary target keep member value lookup kept nodup sub
@@ -188,7 +190,7 @@ theorem ofCheckCall {header : Program.HeaderBoundary}
       .ownedCall call notTail variables
         (ClosureOwnedCallsRefine.ownedCallRun refines target keep member paramsNodup
           baseContext_eq ready name_eq function_eq parameterTypes fewer roomFit resultType)
-        nextReady
+        nextReady leaf
 
 end ClosureOwnedBodyReady
 

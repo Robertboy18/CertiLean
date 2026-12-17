@@ -8,6 +8,7 @@ import CertiLean.EndToEnd.FirstExport.Entry
 import CertiLean.Simulation.Entry.Ordinary
 import CertiLean.Runtime.RefCount.KeptRelease
 import CertiLean.EndToEnd.SingleParameter
+import CertiLean.Simulation.Concrete.Reads.Entry
 
 /-!
 # The closed theorem of `firstExport`
@@ -38,9 +39,9 @@ body is `let fst := p.0; inc fst; dec p; return fst` on the pair argument `argum
   continuation `continuation.callContinuation`; its statement at `dispatcher checked` is an
   example in `CertiLeanTest.EndToEnd.DispatcherForms`.
 
-Kept while `lake exe certify` does not certify `firstExport` (the body validator
-leaves the hole `let fst.2 := proj[0] p.1`): this module is the sole evidence
-for a projection followed by `dec` of an owned argument.
+`lake exe certify` certifies `firstExport` on the counted route, which states the
+call under the premises `ArgumentsReady` and `CountsReady`
+(`ArgumentsCountedRefines`). `returns` here has no such premise, so it is kept.
 -/
 
 namespace CertiLean.EndToEnd.FirstExport
@@ -73,10 +74,8 @@ theorem argumentImage_target_pointer (o : Option UInt32) (n : UInt32)
     rw [List.getElem?_eq_getElem below, Option.getD_some, pointer_eq]⟩
 
 /-- The C parameter list of `firstExport` is the `lean_object *` local `v_p_1_`. -/
-theorem lowered_parameters :
-    lowered.function.parameters =
-      [(LP64ClightContext.sourceIdentifier "v_p_1_", objectType)] := by
-  kernel_rfl
+certilean_certificate lowered_parameters
+    (parameters := [(LP64ClightContext.sourceIdentifier "v_p_1_", objectType)])
 
 /-- The emitter context gives `p` the `lean_object *` local `v_p_1_`. -/
 theorem directContext_local :
@@ -110,7 +109,7 @@ def parameterOrigin :
   variableKind := rfl
 
 /-- The source parameter `p` is read from its generated local `v_p_1_` at entry. -/
-def parameterReads
+noncomputable def parameterReads
     {runtime : Concrete.Runtime.Interface}
     (o : Option UInt32) (n : UInt32)
     (initialMemory : Memory.State)
@@ -131,28 +130,14 @@ def parameterReads
         ((argumentImage o n).2.target ((argumentImage o n).1.target initialMemory).2)) :
     ScopedCapturedReadBoundary checked runtime directContext
       (Scope.empty.addParams [parameter 1 (.num `p 1) obj]) parameterLowering.2 entryLocals
-      entryTemps allocation entryMemory (entryState o n) where
-  capture {fvarId} {sourceValue} _ sourceRead := by
-    obtain ⟨rfl, rfl⟩ := entryState_read sourceRead
-    exact {
-      sourceName := "v_p_1_"
-      sourceSurfaceType := .pointer .leanObject
-      sourceBinding := parameterOrigin.binding
-      readBlock := block
-      targetValue :=
-        (argumentImage o n).2.target ((argumentImage o n).1.target initialMemory).2
-      argumentEmission := directContext_local
-      sourceBindingLookup := parameterOrigin.bindingLookup
-      sourceTypeTranslation := parameterTypeTranslation
-      sourceKind := rfl
-      sourceLocalLookup := lookup
-      valueRelated := represented
-      targetObjectCasted := fun _ => by
-        obtain ⟨pointerBlock, pointer_eq⟩ := argumentImage_target_pointer o n initialMemory
-        rw [pointer_eq]
-        intro memory
-        rfl
-      evaluation := .lvalue (.local lookup) stored }
+      entryTemps allocation entryMemory (entryState o n) :=
+  ScopedCapturedReadBoundary.ofOrigin parameterOrigin entryState_read lookup represented
+    (fun _ => by
+      obtain ⟨pointerBlock, pointer_eq⟩ := argumentImage_target_pointer o n initialMemory
+      rw [pointer_eq]
+      intro memory
+      rfl)
+    (.lvalue (.local lookup) stored)
 
 /-- The body of `firstExport` is ready for every global information: it calls no function. -/
 theorem codeReady (globals : GlobalInfo) :
@@ -315,10 +300,8 @@ theorem locatedRoot
 certilean_certificate emitJoinPoints_eq (code := internalCode)
 
 /-- The C local variable of `firstExport` is the `lean_object *` local `v_fst_2_`. -/
-theorem lowered_variables :
-    lowered.function.variables =
-      [(LP64ClightContext.sourceIdentifier "v_fst_2_", objectType)] := by
-  kernel_rfl
+certilean_certificate lowered_variables
+    (variables := [(LP64ClightContext.sourceIdentifier "v_fst_2_", objectType)])
 
 /--
 For every source execution of the body of `firstExport` from the entry state on `(o, n)`, under

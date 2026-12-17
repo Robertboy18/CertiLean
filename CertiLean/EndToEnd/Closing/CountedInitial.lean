@@ -7,18 +7,21 @@ import CertiLean.EndToEnd.Closing.Counted
 import CertiLean.EndToEnd.Closing.GroundValueWorld
 
 /-!
-# The counts of the initial world with no statics
+# The counts of the initial world
 
 The counted claims (`EntryCountedRefines` and its module forms) hold from every caller whose
 memory is `CountsReady` at the headroom: the `m_rc` word of every object of the source heap
-encodes its count, has room for the increments, and is a writable `int32` location. The objects
-of string and constructor statics are uncounted with the word `0`, but they live in `const`
-globals, whose bytes are not writable (`Program.Certificate.hasPermission_writable_of_const`). So
-`CountsReady` fails at an initial world that holds a static object.
+encodes its count and has room for the increments, and that of every counted object is a writable
+`int32` location. The objects of string and constructor statics are uncounted; they live in
+`const` globals, whose bytes are not writable
+(`Program.Certificate.hasPermission_writable_of_const`), and their count words are `0`. So
+`CountsReady` holds at every headroom at every initial world of ground statics
+(`GroundValueInitialWorld.countsReady`): the count word of a ground string object is the word `0`
+of its bytes (`StringObject.countAt_of_bytesReadback`), and that of a constructor object is given
+by the constructor heap relation of the world.
 
 With an empty table of statics the initial world has no object below its frontier, so its source
-heap is empty and `CountsReady` holds at every headroom (`GroundValueInitialWorld.countsReady_nil`).
-Every closing input has such a world at the initial memory of its program
+heap is empty. Every closing input has such a world at the initial memory of its program
 (`Closing.Input.emptyInitialWorld`). So a counted claim `EntryCountedRefines` gives the run from
 the initial memory and the empty source heap with no premise about the caller
 (`EntryCountedRefines.initialRuns`, `EntryCountedInitialRuns`). That world has no object, so every
@@ -26,8 +29,10 @@ heap argument of these runs is an address with no object.
 
 The module forms `ModuleEntryCountedRefinesWith` and `ModuleEntryCountedRefinesAt` hold from the
 same world at every runtime and projection identifiers (`ModuleEntryCountedRefinesWith.initialRuns`,
-`ModuleEntryCountedInitialRunsWith`): the empty source heap is related at every projection
-identifiers (`GroundValueInitialWorld.allocationStateRelation_ids`).
+`ModuleEntryCountedInitialRunsWith`): the source state of every ground initial world is related at
+every projection identifiers (`AllocationStateRelation.withIds`,
+`GroundValueInitialWorld.allocationStateRelation_ids`): the relation reads object fields at a
+pointer type, whose access does not depend on the identifiers.
 -/
 
 namespace CertiLean.EndToEnd
@@ -43,16 +48,49 @@ open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
 open CertiLean.EmitC.RuntimeRefinement
 
-/-- In the initial world with an empty table of statics, the source state
-`GroundStatics.initialSourceOf` of the objects is `CountsReady` at every headroom: every source
-address below the frontier of the world is the address of a name of the empty table, so the source
-heap has no object. -/
-theorem GroundValueInitialWorld.countsReady_nil {program : CheckedProgram}
-    {declarations : List (Decl .impure)} {strings : List (Name × String)}
-    {memory : Memory.State} {address : Name → SourceAddress} {allocation : BlockAllocation}
-    {objects : SourceAddress → CertiLean.Runtime.HeapObject}
-    (world : GroundValueInitialWorld program declarations [] strings memory address allocation
-      objects)
+/-- **The count word of a ground string static.** A block whose bytes from offset 0 are the bytes
+`StringObject.bytes` of a ground string object (`StringObject.isGround`, so `m_rc = 0`) holds the
+count word 0 at offset 0: the first four bytes of `StringObject.bytes` are the little-endian bytes of
+`m_rc`. -/
+theorem _root_.CertiLean.EmitC.ToClight.StringObject.countAt_of_bytesReadback
+    {memory : Memory.State} {block : Block} {object : ToClight.StringObject}
+    (ground : object.isGround = true)
+    (readback : Global.BytesReadback memory block object.bytes) :
+    DecRef.CountAt memory block Offset.zero 0 := by
+  have zero : object.referenceCount = 0 := by
+    simp only [ToClight.StringObject.isGround, Bool.and_eq_true, beq_iff_eq,
+      decide_eq_true_eq] at ground
+    exact ground.1.1.1.1.1.1.1
+  have first : (object.bytes.drop 0).take 4 = ToClight.littleEndianBytes 4 0 := by
+    rw [List.drop_zero, ToClight.StringObject.bytes, ← zero]
+    simp only [List.append_assoc]
+    exact List.take_left' (ToClight.littleEndianBytes_length 4 _)
+  have within : 0 + 4 ≤ object.bytes.length := by
+    simp only [ToClight.StringObject.bytes, List.length_append, ToClight.littleEndianBytes_length]
+    omega
+  have loaded := Memory.State.load_of_loadBytes (chunk := .int32)
+    (readback.loadBytes_sub (skip := 0) (count := 4) within) rfl
+  rw [first] at loaded
+  unfold DecRef.CountAt
+  refine loaded.trans ?_
+  simp only [Memory.decode, Memory.projectBytes_injectBytes,
+    ToClight.littleEndianBytes_eq_bytesOfNat,
+    Memory.natOfBytes_bytesOfNat_of_lt 4 0 (by decide)]
+  rfl
+
+/-- **The counts of the initial world.** In the world `GroundValueInitialWorld`, the source state
+`GroundStatics.initialSourceOf` of the world is `CountsReady` at every headroom `headroom`: every
+object of that state is the uncounted object of a static (`GroundValueAt`), whose count fits every
+increment and of which `CountsReady` asks no writable count word. The count word of a ground string
+object is the word 0 of its bytes (`StringObject.countAt_of_bytesReadback`); that of a constructor
+object of a constructor static is given by the constructor heap relation of the world
+(`ConstructorHeaderRelation.rcRead`). -/
+theorem GroundValueInitialWorld.countsReady {program : CheckedProgram}
+    {declarations : List (Decl .impure)} {pointers : List (Name × Clight.Ident)}
+    {strings : List (Name × String)} {memory : Memory.State} {address : Name → SourceAddress}
+    {allocation : BlockAllocation} {objects : SourceAddress → CertiLean.Runtime.HeapObject}
+    (world : GroundValueInitialWorld program declarations pointers strings memory address
+      allocation objects)
     (headroom : Nat) :
     CountsReady headroom allocation (GroundStatics.initialSourceOf allocation.sourceNext objects)
       memory := by
@@ -60,8 +98,20 @@ theorem GroundValueInitialWorld.countsReady_nil {program : CheckedProgram}
   have below : source < allocation.sourceNext :=
     Nat.lt_of_not_le fun above => by
       simp [GroundStatics.initialSourceOf, Nat.not_lt.mpr above] at lookup
-  obtain ⟨_, member, _⟩ := world.2.2.2.2.2.2 source below
-  exact nomatch member
+  obtain ⟨entry, member, rfl⟩ := world.2.2.2.2.2.2 source below
+  have stored := lookup
+  rw [GroundStatics.initialSourceOf_heap below] at stored
+  rcases world.2.2.2.2.2.1 entry member with
+    ⟨string, -, -, heap, static, ground, -, -, readback, -⟩ |
+      ⟨static, -, -, tag, fields, -, heap⟩
+  · rw [heap] at stored
+    obtain rfl := Option.some.inj stored
+    exact ⟨⟨0, ToClight.StringObject.countAt_of_bytesReadback ground readback, rfl⟩, trivial,
+      fun counted => (counted rfl).elim⟩
+  · rw [heap] at stored
+    obtain rfl := Option.some.inj stored
+    exact ⟨(world.2.2.2.2.1.constructors _ _ (fields.map (StaticField.value address)) [] []
+        lookup rfl).headerRead.rcRead, trivial, fun counted => (counted rfl).elim⟩
 
 /-- **The initial memory of every closing input has a world with no statics.** The initial memory
 `memory` of the program of `input` exists and, at some source addresses `address`, world
@@ -157,7 +207,7 @@ def EntryCountedInitialRuns (program : CheckedProgram) (function : Clight.Functi
 no statics at the initial memory of the program, `EntryCountedRefines` at any headroom gives
 `EntryCountedInitialRuns`: the world gives `AllocationStateRelation` and the validity of the
 (no) pointer blocks, and its empty source heap is `CountsReady` at the headroom
-(`GroundValueInitialWorld.countsReady_nil`). With `Closing.Input.emptyInitialWorld` the world
+(`GroundValueInitialWorld.countsReady`). With `Closing.Input.emptyInitialWorld` the world
 exists for the program of every closing input. -/
 theorem EntryCountedRefines.initialRuns {program : CheckedProgram} {function : Clight.Function}
     {declaration : Decl .impure} {code : Code .impure} {headroom : Nat} {globals : GlobalInfo}
@@ -172,7 +222,7 @@ theorem EntryCountedRefines.initialRuns {program : CheckedProgram} {function : C
     callerLocals callerTemps continuation temporary related casted
   exact refines arguments _ entryState result bodyState typed bound execution _ allocation memory
     argumentValues caller callerLocals callerTemps continuation temporary world.2.2.2.2.1
-    (world.countsReady_nil headroom) world.2.1 related casted
+    (world.countsReady headroom) world.2.1 related casted
 
 /-- In the initial world with an empty table of statics, the source heap of
 `GroundStatics.initialSourceOf` of the objects has no object at any address: every source address
@@ -194,28 +244,42 @@ theorem GroundValueInitialWorld.heap_eq_none {program : CheckedProgram}
     obtain ⟨_, member, _⟩ := world.2.2.2.2.2.2 source below
     exact nomatch member
 
-/-- In the initial world with an empty table of statics, `AllocationStateRelation` holds at every
-projection identifiers `projectionIds`, not only at the `dispatcherIds` of the world: its only
-field that reads the identifiers relates the constructor objects of the source heap, and that heap
-has no object (`GroundValueInitialWorld.heap_eq_none`). -/
+/-- `AllocationStateRelation` at the projection identifiers `ids` holds at every projection
+identifiers `other`: the identifiers enter it only through the pointer type at which the object
+fields of the constructor blocks are read, and every pointer type is read as a 64-bit word. -/
+theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation.withIds
+    {ids : ProjectionHeaderClight.Identifiers}
+    {reserved : Block → Prop} {allocation : BlockAllocation}
+    {source : CertiLean.Runtime.State} {memory : Memory.State}
+    (relation : AllocationStateRelation ids reserved allocation source memory)
+    (other : ProjectionHeaderClight.Identifiers) :
+    AllocationStateRelation other reserved allocation source memory :=
+  { relation with
+    constructors := fun address object objectFields usizeFields scalarBytes lookup payload =>
+      have block := relation.constructors address object objectFields usizeFields scalarBytes
+        lookup payload
+      { layout :=
+          { validBlock := block.layout.validBlock
+            tagFits := block.layout.tagFits
+            tagRead := block.layout.tagRead
+            objectFieldRead := block.layout.objectFieldRead }
+        objectFieldsAllocated := block.objectFieldsAllocated
+        headerRead := block.headerRead } }
+
+/-- In every ground initial world `AllocationStateRelation` holds at every projection identifiers
+`projectionIds`, not only at the `dispatcherIds` of the world (`AllocationStateRelation.withIds`),
+for every table of statics. -/
 theorem GroundValueInitialWorld.allocationStateRelation_ids {program : CheckedProgram}
-    {declarations : List (Decl .impure)} {strings : List (Name × String)}
-    {memory : Memory.State} {address : Name → SourceAddress} {allocation : BlockAllocation}
-    {objects : SourceAddress → CertiLean.Runtime.HeapObject}
-    (world : GroundValueInitialWorld program declarations [] strings memory address allocation
-      objects)
+    {declarations : List (Decl .impure)} {pointers : List (Name × Clight.Ident)}
+    {strings : List (Name × String)} {memory : Memory.State} {address : Name → SourceAddress}
+    {allocation : BlockAllocation} {objects : SourceAddress → CertiLean.Runtime.HeapObject}
+    (world : GroundValueInitialWorld program declarations pointers strings memory address
+      allocation objects)
     (projectionIds : ProjectionHeaderClight.Identifiers) :
     AllocationStateRelation projectionIds
-      ((GroundStatics.mk [] address).PointerBlock program.input) allocation
+      ((GroundStatics.mk pointers address).PointerBlock program.input) allocation
       (GroundStatics.initialSourceOf allocation.sourceNext objects) memory :=
-  have related := world.2.2.2.2.1
-  { sourceNext_eq := related.sourceNext_eq
-    targetNext_eq := related.targetNext_eq
-    sourceWellFormed := related.sourceWellFormed
-    avoidsReserved := related.avoidsReserved
-    constructors := fun source _ _ _ _ lookup _ => by
-      rw [world.heap_eq_none source] at lookup
-      exact nomatch lookup }
+  world.2.2.2.2.1.withIds projectionIds
 
 /--
 `ModuleEntryCountedInitialRunsWith program runtime projectionIds globals P function declaration
@@ -287,7 +351,7 @@ runtime, projection identifiers and headroom gives `ModuleEntryCountedInitialRun
 gives `AllocationStateRelation` at the projection identifiers
 (`GroundValueInitialWorld.allocationStateRelation_ids`) and the validity of the (no) pointer
 blocks, and its empty source heap is `CountsReady` at the headroom
-(`GroundValueInitialWorld.countsReady_nil`). -/
+(`GroundValueInitialWorld.countsReady`). -/
 theorem ModuleEntryCountedRefinesWith.initialRuns {program : CheckedProgram}
     {runtime : Concrete.Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
     {globals : GlobalInfo} {P : List (Decl .impure)} {function : Clight.Function}
@@ -305,7 +369,7 @@ theorem ModuleEntryCountedRefinesWith.initialRuns {program : CheckedProgram}
     callerLocals callerTemps continuation temporary related casted
   exact refines arguments _ entryState result bodyState typed bound execution _ allocation memory
     argumentValues caller callerLocals callerTemps continuation temporary
-    (world.allocationStateRelation_ids projectionIds) (world.countsReady_nil headroom) world.2.1
+    (world.allocationStateRelation_ids projectionIds) (world.countsReady headroom) world.2.1
     related casted
 
 /-- **The `At` module counted claim holds from the initial memory and the empty source heap.**

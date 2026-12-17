@@ -104,18 +104,19 @@ theorem RouteTieAt.keepsRelease
 
 /-- The tie of the array route at every count is an entry premise kept by the replacement of a
 heap object by a constructor object paired with a store into that object's block
-(`KeepsReplaceStore`, `RouteTieAt.replaceObject`): the replacement is neither an array nor a
+(`KeepsReplaceStore`, `GatedRouteTieAt.replaceObject`): the replacement is neither an array nor a
 string nor a forced thunk, and the store keeps every other block. -/
 theorem RouteTieAt.keepsReplaceStore
     {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount} (strings : Prop) :
     KeepsReplaceStore (RouteTieAt count strings) := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ relation lookup _ constructor _ storedEquation tied
   obtain ⟨_, _, _, replacementPayload⟩ := constructor
+  rw [RouteTieAt.eq_gated] at tied ⊢
   exact tied.replaceObject relation lookup
     (fun _ different => Memory.State.store_agreesAt_of_ne different storedEquation)
     (fun _ _ _ payload => by rw [replacementPayload] at payload; cases payload)
     (fun _ _ _ _ _ payload => by rw [replacementPayload] at payload; cases payload)
-    (fun _ _ _ payload => by rw [replacementPayload] at payload; cases payload)
+    (fun _ _ _ _ payload => by rw [replacementPayload] at payload; cases payload)
 
 /-- The tie of the array route at every count is an entry premise kept by target-only activity
 that keeps every existing block, for a world that extends the earlier one
@@ -168,9 +169,10 @@ theorem ReadTie.withReferences {strings : Prop} {ids : ProjectionHeaderClight.Id
     rcases effect with ⟨_, stored⟩ | rfl
     · exact Memory.State.validAccess_store stored _ _ _ _
     · rfl
-  refine RouteTieAt.replaceObject tied relation found (fun block different => ?_)
-    (fun size capacity elements payload => ?_) (fun holds size capacity length bytes payload => ?_)
-    (fun holds value closure payload => ?_)
+  rw [ReadTie, RouteTieAt.eq_gated]
+  refine GatedRouteTieAt.replaceObject (RouteTieAt.eq_gated ▸ tied) relation found
+    (fun block different => ?_) (fun size capacity elements payload => ?_)
+    (fun holds size capacity length bytes payload => ?_) (fun holds _ value closure payload => ?_)
   · rcases effect with ⟨_, stored⟩ | rfl
     · exact Memory.State.store_agreesAt_of_ne different stored
     · exact Memory.State.AgreesAt.refl _ _

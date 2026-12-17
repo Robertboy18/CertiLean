@@ -24,7 +24,9 @@ carries over the source steps.
   allocations (`ConstructorAllocation.keepsCounted`), increments (`Increment.keepsCounted`) and
   setters (`SetTag.keepsCounted`, `ObjectSet.keepsCounted`, `USizeSet.keepsCounted`,
   `ScalarSet.keepsCounted`) have it, and so does every `let` evaluation when the steps of the
-  primitives have it (`Primitives.KeepsCounted`, `EvalLet.keepsCounted`).
+  primitives have it (`Primitives.KeepsCounted`, `EvalLet.keepsCounted`), and every `let` that is
+  not a call or a closure application when the other steps have it
+  (`Primitives.KeepsCountedSteps`, `Primitives.KeepsCountedAt`, `EvalLet.keepsCountedAt`).
 * `SetGuard`: a fact at a point of a body, `counted x` (`State.CountedAt`) or `flag c x` (`c`
   reads a byte, and if the byte is `0` then `x` is counted); `SetGuard.All guards state`: every
   fact of `guards` holds.
@@ -32,9 +34,10 @@ carries over the source steps.
   `(i, k)` of its parameters where its body sets the `i`-th and has a `cases` on the `k`-th, the
   fact `flag` of the `k`-th at the `i`-th, and the facts `outer` before the join point that do not
   name a parameter.
-* `setsGuarded contracts guards code`: every setter of `code` acts on a local of a `counted`
-  fact; an `isShared` let adds its `flag`, a constructor `let` the `counted` fact of its fresh
-  object; a `let` drops the facts that name its variable; the arm of the constructor index `0` of
+* `setsGuarded calls contracts guards code`: every setter of `code` acts on a local of a
+  `counted` fact; an `isShared` let adds its `flag`, a constructor `let` the `counted` fact of its
+  fresh object; a `let` drops the facts that name its variable, and at `calls = false` a call or
+  a closure application drops all facts; the arm of the constructor index `0` of
   a `cases` on `c` adds `counted x` for every `flag c x`; a join point body starts at the facts
   of its contract, and every jump establishes the contract of its target.
 * `SetGuard.All.keep`, `SetGuard.All.afterLet`, `SetGuard.All.isShared` and
@@ -45,7 +48,7 @@ carries over the source steps.
   and the check of every arm at them.
 * `SetGuard.All.jump`: a jump that passes the check binds the parameters of its join point in a
   state where the facts of the contract hold.
-* `GuardedAt joins state code`: `code` passes the check at facts that hold at `state`, with
+* `GuardedAt calls joins state code`: `code` passes the check at facts that hold at `state`, with
   contracts whose join points `joins` binds (`JoinsReady`). Each source step from a `GuardedAt`
   point leads to a `GuardedAt` point (`GuardedAt.letStep`, `.joinPoint`, `.jump`, `.cases`,
   `.increment`, `.decrement`, `.delete`), and each setter step acts on a counted object
@@ -248,8 +251,22 @@ def JoinContract.of (guards : List SetGuard) (declaration : FunDecl .impure) : J
         | _, _ => none
     outer := guards.filter fun guard => !params.any guard.mentions }
 
+/-- `SetGuard.isCall value`: `value` is a full application or a closure application, the `let`
+values whose steps are calls of the primitives. -/
+def SetGuard.isCall : LetValue .impure → Bool
+  | .fap _ _ | .fvar _ _ => true
+  | _ => false
+
+/-- The facts after a `let` of `declaration` that is neither `isShared` nor a constructor: the
+facts of `guards` that do not name its variable (`SetGuard.afterLet`), and none after a call or a
+closure application at `calls = false`. -/
+def SetGuard.afterValue (calls : Bool) (guards : List SetGuard) (declaration : LetDecl .impure) :
+    List SetGuard :=
+  if calls || !SetGuard.isCall declaration.value then SetGuard.afterLet guards declaration.fvarId
+  else []
+
 mutual
-/-- `setsGuarded contracts guards code`: every setter of `code` acts on a local of a `counted`
+/-- `setsGuarded calls contracts guards code`: every setter of `code` acts on a local of a `counted`
 fact of the facts at its point, which start as `guards`, where `contracts` are the contracts of
 the join points in scope. A `let` drops the facts that name its variable; an `isShared` let adds
 its `flag` (`SetGuard.afterIsShared`) and a constructor `let` the `counted` fact of its
@@ -257,82 +274,84 @@ variable; setters, count steps and deletions keep the facts; a join point name m
 body passes at the facts of its contract (`JoinContract.of`), and every jump to it establishes
 its contract (`SetGuard.pairReady`, and every fact of `outer`); a jump to a name with no contract
 fails; an arm of a `cases` passes at its facts (`SetGuard.arm`). -/
-def setsGuarded (contracts : List JoinContract) (guards : List SetGuard) :
+def setsGuarded (calls : Bool) (contracts : List JoinContract) (guards : List SetGuard) :
     Code .impure → Bool
   | .let declaration next =>
       match declaration.value with
       | .isShared object =>
-          setsGuarded contracts (SetGuard.afterIsShared guards declaration.fvarId object) next
+          setsGuarded calls contracts (SetGuard.afterIsShared guards declaration.fvarId object) next
       | .ctor _ _ =>
-          setsGuarded contracts
+          setsGuarded calls contracts
             (SetGuard.afterLet guards declaration.fvarId ++ [.counted declaration.fvarId]) next
-      | _ => setsGuarded contracts (SetGuard.afterLet guards declaration.fvarId) next
+      | _ => setsGuarded calls contracts (SetGuard.afterValue calls guards declaration) next
   | .fun _ _ _ => true
   | .jp declaration next =>
-      setsGuardedFunDecl contracts guards declaration &&
-        setsGuarded (JoinContract.of guards declaration :: contracts) guards next
+      setsGuardedFunDecl calls contracts guards declaration &&
+        setsGuarded calls (JoinContract.of guards declaration :: contracts) guards next
   | .jmp target arguments =>
       match contracts.find? (·.name == target) with
       | some contract =>
           contract.outer.all (fun guard => guards.any guard.same) &&
             contract.pairs.all (SetGuard.pairReady guards arguments.toList)
       | none => false
-  | .cases cases => setsGuardedCases contracts guards cases
+  | .cases cases => setsGuardedCases calls contracts guards cases
   | .return _ => true
   | .unreach _ => true
   | .oset object _ _ next _ =>
-      guards.any (·.isCounted object) && setsGuarded contracts guards next
+      guards.any (·.isCounted object) && setsGuarded calls contracts guards next
   | .uset object _ _ next _ =>
-      guards.any (·.isCounted object) && setsGuarded contracts guards next
+      guards.any (·.isCounted object) && setsGuarded calls contracts guards next
   | .sset object _ _ _ _ next _ =>
-      guards.any (·.isCounted object) && setsGuarded contracts guards next
+      guards.any (·.isCounted object) && setsGuarded calls contracts guards next
   | .setTag object _ next _ =>
-      guards.any (·.isCounted object) && setsGuarded contracts guards next
-  | .inc _ _ _ _ next _ => setsGuarded contracts guards next
-  | .dec _ _ _ _ _ next _ => setsGuarded contracts guards next
-  | .del _ next _ => setsGuarded contracts guards next
+      guards.any (·.isCounted object) && setsGuarded calls contracts guards next
+  | .inc _ _ _ _ next _ => setsGuarded calls contracts guards next
+  | .dec _ _ _ _ _ next _ => setsGuarded calls contracts guards next
+  | .del _ next _ => setsGuarded calls contracts guards next
   termination_by structural code => code
 /-- The body of a join point with a new name passes `setsGuarded` at the facts of its
 contract. -/
-def setsGuardedFunDecl (contracts : List JoinContract) (guards : List SetGuard) :
+def setsGuardedFunDecl (calls : Bool) (contracts : List JoinContract) (guards : List SetGuard) :
     FunDecl .impure → Bool
   | .mk fvarId binderName params type body =>
       !contracts.any (·.name == fvarId) &&
-        setsGuarded contracts
+        setsGuarded calls contracts
           (JoinContract.of guards (.mk fvarId binderName params type body)).entry body
   termination_by structural declaration => declaration
 /-- Every alternative of a `cases` passes at the facts of its arm. -/
-def setsGuardedCases (contracts : List JoinContract) (guards : List SetGuard) :
+def setsGuardedCases (calls : Bool) (contracts : List JoinContract) (guards : List SetGuard) :
     Cases .impure → Bool
   | .mk _ _ discriminant alternatives =>
-      setsGuardedAlts contracts guards discriminant alternatives
+      setsGuardedAlts calls contracts guards discriminant alternatives
   termination_by structural cases => cases
 /-- `setsGuardedAlt` of every alternative in an array. -/
-def setsGuardedAlts (contracts : List JoinContract) (guards : List SetGuard)
+def setsGuardedAlts (calls : Bool) (contracts : List JoinContract) (guards : List SetGuard)
     (discriminant : FVarId) : Array (Alt .impure) → Bool
-  | ⟨alternatives⟩ => setsGuardedAltList contracts guards discriminant alternatives
+  | ⟨alternatives⟩ => setsGuardedAltList calls contracts guards discriminant alternatives
   termination_by structural alternatives => alternatives
 /-- `setsGuardedAlt` of every alternative in a list. -/
-def setsGuardedAltList (contracts : List JoinContract) (guards : List SetGuard)
+def setsGuardedAltList (calls : Bool) (contracts : List JoinContract) (guards : List SetGuard)
     (discriminant : FVarId) : List (Alt .impure) → Bool
   | [] => true
   | alternative :: alternatives =>
-      setsGuardedAlt contracts guards discriminant alternative &&
-        setsGuardedAltList contracts guards discriminant alternatives
+      setsGuardedAlt calls contracts guards discriminant alternative &&
+        setsGuardedAltList calls contracts guards discriminant alternatives
   termination_by structural alternatives => alternatives
 /-- The code of an alternative passes `setsGuarded` at the facts of its arm
 (`SetGuard.arm`). -/
-def setsGuardedAlt (contracts : List JoinContract) (guards : List SetGuard)
+def setsGuardedAlt (calls : Bool) (contracts : List JoinContract) (guards : List SetGuard)
     (discriminant : FVarId) : Alt .impure → Bool
-  | .alt _ _ code _ => setsGuarded contracts guards code
+  | .alt _ _ code _ => setsGuarded calls contracts guards code
   | .ctorAlt info code _ =>
-      setsGuarded contracts
+      setsGuarded calls contracts
         (if info.cidx == 0 then
           guards ++ (guards.filterMap (SetGuard.objectOf? discriminant)).map .counted
         else guards) code
-  | .default code => setsGuarded contracts guards code
+  | .default code => setsGuarded calls contracts guards code
   termination_by structural alternative => alternative
 end
+
+variable {calls : Bool}
 
 /-- A local of a `counted` fact of `guards` reads a counted object. -/
 theorem SetGuard.All.counted {guards : List SetGuard} {state : State} {object : FVarId}
@@ -507,21 +526,16 @@ theorem Increment.keepsCounted {state next : State} {value : Value} {count : Nat
           | (split at uncounted <;> cases uncounted)
           | cases uncounted
 
-/-- `primitives.KeepsCounted`: every step of the primitives `primitives` keeps the locals and
-leaves no uncounted object where its first state has none (`State.KeepsCounted`). -/
-structure Primitives.KeepsCounted (primitives : Primitives) : Prop where
+/-- `primitives.KeepsCountedSteps`: every step of the primitives `primitives` other than a call
+and a closure application keeps the locals and leaves no uncounted object where its first state
+has none (`State.KeepsCounted`). -/
+structure Primitives.KeepsCountedSteps (primitives : Primitives) : Prop where
   /-- Literals keep counted objects counted. -/
   literal : ∀ {literal state later value}, primitives.literal literal state later value →
     state.KeepsCounted later
-  /-- Calls keep counted objects counted. -/
-  call : ∀ {name arguments state later result},
-    primitives.call name arguments state later result → state.KeepsCounted later
   /-- Partial applications keep counted objects counted. -/
   partialApply : ∀ {name arguments state later result},
     primitives.partialApply name arguments state later result → state.KeepsCounted later
-  /-- Closure applications keep counted objects counted. -/
-  applyClosure : ∀ {closure arguments state later result},
-    primitives.applyClosure closure arguments state later result → state.KeepsCounted later
   /-- Resets keep counted objects counted. -/
   reset : ∀ {fields object state later result},
     primitives.reset fields object state later result → state.KeepsCounted later
@@ -542,19 +556,61 @@ structure Primitives.KeepsCounted (primitives : Primitives) : Prop where
   /-- Deletions keep counted objects counted. -/
   delete : ∀ {value state later}, primitives.delete value state later → state.KeepsCounted later
 
+/-- `primitives.KeepsCounted`: every step of the primitives `primitives`, calls and closure
+applications too, keeps the locals and leaves no uncounted object where its first state has none
+(`State.KeepsCounted`). -/
+structure Primitives.KeepsCounted (primitives : Primitives) : Prop
+    extends Primitives.KeepsCountedSteps primitives where
+  /-- Calls keep counted objects counted. -/
+  call : ∀ {name arguments state later result},
+    primitives.call name arguments state later result → state.KeepsCounted later
+  /-- Closure applications keep counted objects counted. -/
+  applyClosure : ∀ {closure arguments state later result},
+    primitives.applyClosure closure arguments state later result → state.KeepsCounted later
+
+/-- `primitives.KeepsCountedAt calls`: the steps of `primitives` keep counted objects counted,
+calls and closure applications too at `calls = true` (`Primitives.KeepsCounted`), the other
+steps at `calls = false` (`Primitives.KeepsCountedSteps`). -/
+def Primitives.KeepsCountedAt (primitives : Primitives) : Bool → Prop
+  | true => primitives.KeepsCounted
+  | false => primitives.KeepsCountedSteps
+
+/-- The steps other than calls and closure applications keep counted objects counted at every
+`calls`. -/
+theorem Primitives.KeepsCountedAt.steps {primitives : Primitives} :
+    ∀ {calls : Bool}, primitives.KeepsCountedAt calls → primitives.KeepsCountedSteps
+  | true, keeps => keeps.toKeepsCountedSteps
+  | false, steps => steps
+
+/-- The steps other than calls and closure applications keep counted objects counted at every
+calls `call` and closure applications `applyClosure` put in place of those of `primitives`. -/
+theorem Primitives.KeepsCountedSteps.withCalls {primitives : Primitives}
+    (keeps : primitives.KeepsCountedSteps) (call : Name → List Value → State → State → Value → Prop)
+    (applyClosure : Value → List Value → State → State → Value → Prop) :
+    ({ primitives with call, applyClosure } : Primitives).KeepsCountedSteps :=
+  { literal := keeps.literal, partialApply := keeps.partialApply, reset := keeps.reset,
+    reuse := keeps.reuse, box := keeps.box, unbox := keeps.unbox, decrement := keeps.decrement,
+    delete := keeps.delete }
+
 /-- Every `let` evaluation of the runtime model of primitives that keep counted objects counted
-keeps them counted: projections and `isShared` keep the state, a constructor allocation writes a
+(`Primitives.KeepsCountedAt calls`) keeps them counted, a call or a closure application only at
+`calls = true`: projections and `isShared` keep the state, a constructor allocation writes a
 counted object or nothing (`ConstructorAllocation.keepsCounted`), and the other values are steps
 of the primitives. -/
-theorem EvalLet.keepsCounted {primitives : Primitives} (keeps : primitives.KeepsCounted)
+theorem EvalLet.keepsCountedAt {primitives : Primitives} {calls : Bool}
+    (keeps : primitives.KeepsCountedAt calls)
     {state evaluated : (model primitives).State} {type : Expr} {value : LetValue .impure}
-    {result : (model primitives).Value}
+    {result : (model primitives).Value} (allowed : calls = true ∨ SetGuard.isCall value = false)
     (evaluation : EvalLet (model primitives) state type value evaluated result) :
     State.KeepsCounted state evaluated := by
+  have steps := keeps.steps
   cases evaluation with
-  | literal step => exact keeps.literal step
+  | literal step => exact steps.literal step
   | erased => exact State.KeepsCounted.refl _
-  | closureApply _ _ step => exact keeps.applyClosure step
+  | closureApply _ _ step =>
+      cases calls with
+      | true => exact (show primitives.KeepsCounted from keeps).applyClosure step
+      | false => simp [SetGuard.isCall] at allowed
   | constructor _ allocation => exact ConstructorAllocation.keepsCounted allocation
   | objectProjection _ projection =>
       rw [ObjectProjection.preservesState projection]
@@ -565,15 +621,27 @@ theorem EvalLet.keepsCounted {primitives : Primitives} (keeps : primitives.Keeps
   | scalarProjection _ projection =>
       rw [ScalarProjection.preservesState projection]
       exact State.KeepsCounted.refl _
-  | fullApply _ step => exact keeps.call step
-  | partialApply _ step => exact keeps.partialApply step
-  | reset _ step => exact keeps.reset step
-  | reuse _ _ step => exact keeps.reuse step
-  | box _ step => exact keeps.box step
-  | unbox _ step => exact keeps.unbox step
+  | fullApply _ step =>
+      cases calls with
+      | true => exact (show primitives.KeepsCounted from keeps).call step
+      | false => simp [SetGuard.isCall] at allowed
+  | partialApply _ step => exact steps.partialApply step
+  | reset _ step => exact steps.reset step
+  | reuse _ _ step => exact steps.reuse step
+  | box _ step => exact steps.box step
+  | unbox _ step => exact steps.unbox step
   | isShared _ shared =>
       rw [IsShared.preservesState shared]
       exact State.KeepsCounted.refl _
+
+/-- Every `let` evaluation of the runtime model of primitives whose steps keep counted objects
+counted keeps them counted. -/
+theorem EvalLet.keepsCounted {primitives : Primitives} (keeps : primitives.KeepsCounted)
+    {state evaluated : (model primitives).State} {type : Expr} {value : LetValue .impure}
+    {result : (model primitives).Value}
+    (evaluation : EvalLet (model primitives) state type value evaluated result) :
+    State.KeepsCounted state evaluated :=
+  EvalLet.keepsCountedAt (calls := true) keeps (.inl rfl) evaluation
 
 /-- A fact that does not name `fvarId` survives the write of `fvarId`. -/
 theorem SetGuard.Holds.write {guard : SetGuard} {state : State} {fvarId : FVarId} {value : Value}
@@ -726,9 +794,9 @@ arm. -/
 theorem setsGuardedAltList_mem {contracts : List JoinContract} {guards : List SetGuard}
     {discriminant : FVarId} :
     ∀ {alternatives : List (Alt .impure)} {alternative : Alt .impure},
-      setsGuardedAltList contracts guards discriminant alternatives = true →
+      setsGuardedAltList calls contracts guards discriminant alternatives = true →
         alternative ∈ alternatives →
-          setsGuarded contracts (SetGuard.arm guards discriminant alternative)
+          setsGuarded calls contracts (SetGuard.arm guards discriminant alternative)
             alternative.getCode = true
   | [], _, _, member => nomatch member
   | head :: tail, alternative, checked, member => by
@@ -955,32 +1023,34 @@ theorem SetGuard.All.jump {primitives : Primitives} {guards outer : List SetGuar
     simp only [Bool.not_eq_true', List.any_eq_false, List.mem_map] at fresh
     exact Bool.eq_false_iff.mpr (fresh _ ⟨param, member, rfl⟩)
 
-/-- `JoinsReady joins contracts`: each contract of `contracts` is the contract
+/-- `JoinsReady calls joins contracts`: each contract of `contracts` is the contract
 `JoinContract.of outer declaration` of the join point `declaration` that `joins` binds to its
 name, and the body of `declaration` passes `setsGuarded` at the facts of the contract with the
 contracts after it in the list (the contracts in scope where the join point is defined). -/
-def JoinsReady (joins : JoinEnv) : List JoinContract → Prop
+def JoinsReady (calls : Bool) (joins : JoinEnv) : List JoinContract → Prop
   | [] => True
   | contract :: rest =>
       (∃ declaration outer, joins contract.name = some declaration ∧
         contract = JoinContract.of outer declaration ∧
-        setsGuarded rest contract.entry declaration.value = true) ∧
-      JoinsReady joins rest
+        setsGuarded calls rest contract.entry declaration.value = true) ∧
+      JoinsReady calls joins rest
 
-/-- `GuardedAt joins state code`: `code` passes `setsGuarded` at facts that hold at `state`, with
-contracts that `joins` makes ready. -/
-def GuardedAt (joins : JoinEnv) (state : State) (code : Code .impure) : Prop :=
-  ∃ contracts guards, JoinsReady joins contracts ∧ setsGuarded contracts guards code = true ∧
+/-- `GuardedAt calls joins state code`: `code` passes `setsGuarded calls` at facts that hold at
+`state`, with contracts that `joins` makes ready. -/
+def GuardedAt (calls : Bool) (joins : JoinEnv) (state : State) (code : Code .impure) : Prop :=
+  ∃ contracts guards, JoinsReady calls joins contracts ∧
+    setsGuarded calls contracts guards code = true ∧
     SetGuard.All guards state
 
 /-- The contract that a jump finds is ready: its join point is bound to its name, and its body
 passes at the facts of the contract with the contracts after it, which are ready too. -/
 theorem JoinsReady.find {joins : JoinEnv} {target : FVarId} :
     ∀ {contracts : List JoinContract} {contract : JoinContract},
-      JoinsReady joins contracts → contracts.find? (·.name == target) = some contract →
+      JoinsReady calls joins contracts → contracts.find? (·.name == target) = some contract →
         contract.name = target ∧ ∃ rest declaration outer,
           joins contract.name = some declaration ∧ contract = JoinContract.of outer declaration ∧
-            setsGuarded rest contract.entry declaration.value = true ∧ JoinsReady joins rest
+            setsGuarded calls rest contract.entry declaration.value = true ∧
+              JoinsReady calls joins rest
   | [], _, _, found => by simp at found
   | head :: tail, contract, ready, found => by
       rw [List.find?_cons] at found
@@ -993,9 +1063,9 @@ theorem JoinsReady.find {joins : JoinEnv} {target : FVarId} :
 
 /-- The contracts stay ready when a join point with a new name is bound. -/
 theorem JoinsReady.insert {joins : JoinEnv} {declaration : FunDecl .impure} :
-    ∀ {contracts : List JoinContract}, JoinsReady joins contracts →
+    ∀ {contracts : List JoinContract}, JoinsReady calls joins contracts →
       contracts.any (·.name == declaration.fvarId) = false →
-        JoinsReady (joins.insert declaration) contracts
+        JoinsReady calls (joins.insert declaration) contracts
   | [], _, _ => trivial
   | _ :: _, ⟨⟨found, outer, lookup, made, checked⟩, rest⟩, fresh => by
       simp only [List.any_cons, Bool.or_eq_false_iff] at fresh
@@ -1004,14 +1074,15 @@ theorem JoinsReady.insert {joins : JoinEnv} {declaration : FunDecl .impure} :
       rw [← EmitC.Utf8.FVarId.bytesBEq_eq, fresh.1]
       exact lookup
 
-/-- The facts after a `let` of primitives that keep counted objects counted. -/
-theorem GuardedAt.letStep {primitives : Primitives} (keeps : primitives.KeepsCounted)
-    {joins : JoinEnv} {state evaluated : State} {declaration : LetDecl .impure}
-    {next : Code .impure} {value : Value}
-    (guarded : GuardedAt joins state (.let declaration next))
+/-- The facts after a `let` of primitives that keep counted objects counted, calls and closure
+applications too at `calls = true` (`Primitives.KeepsCountedAt`). -/
+theorem GuardedAt.letStep {primitives : Primitives} {joins : JoinEnv} {state evaluated : State}
+    {declaration : LetDecl .impure} {next : Code .impure} {value : Value}
+    (guarded : GuardedAt calls joins state (.let declaration next))
+    (keeps : primitives.KeepsCountedAt calls)
     (evaluation :
       EvalLet (model primitives) state declaration.type declaration.value evaluated value) :
-    GuardedAt joins ((model primitives).write evaluated declaration.fvarId value) next := by
+    GuardedAt calls joins ((model primitives).write evaluated declaration.fvarId value) next := by
   obtain ⟨contracts, guards, ready, checked, all⟩ := guarded
   simp only [setsGuarded] at checked
   split at checked
@@ -1021,16 +1092,22 @@ theorem GuardedAt.letStep {primitives : Primitives} (keeps : primitives.KeepsCou
   · rename_i info arguments constructed
     rw [constructed] at evaluation
     exact ⟨contracts, _, ready, checked, all.constructor evaluation⟩
-  · exact ⟨contracts, _, ready, checked, all.afterLet (EvalLet.keepsCounted keeps evaluation)⟩
+  · refine ⟨contracts, _, ready, checked, ?_⟩
+    unfold SetGuard.afterValue
+    split
+    · rename_i allowed
+      exact all.afterLet (EvalLet.keepsCountedAt keeps (by simpa using allowed) evaluation)
+    · exact fun _ absent => nomatch absent
 
 /-- The facts after a `let` whose value is neither `isShared` nor a constructor, for every state
 `evaluated` that keeps the counted objects of `state` counted and every value written. -/
 theorem GuardedAt.write {joins : JoinEnv} {state evaluated : State} {declaration : LetDecl .impure}
-    {next : Code .impure} (value : Value) (guarded : GuardedAt joins state (.let declaration next))
+    {next : Code .impure} (value : Value)
+    (guarded : GuardedAt calls joins state (.let declaration next))
     (notShared : ∀ object, declaration.value ≠ .isShared object)
     (notConstructor : ∀ info arguments, declaration.value ≠ .ctor info arguments)
     (keeps : state.KeepsCounted evaluated) :
-    GuardedAt joins (evaluated.write declaration.fvarId value) next := by
+    GuardedAt calls joins (evaluated.write declaration.fvarId value) next := by
   obtain ⟨contracts, guards, ready, checked, all⟩ := guarded
   rw [setsGuarded] at checked
   split at checked
@@ -1038,12 +1115,16 @@ theorem GuardedAt.write {joins : JoinEnv} {state evaluated : State} {declaration
     exact absurd shared (notShared object)
   · rename_i info arguments constructed
     exact absurd constructed (notConstructor info arguments)
-  · exact ⟨contracts, _, ready, checked, all.afterLet keeps⟩
+  · refine ⟨contracts, _, ready, checked, ?_⟩
+    unfold SetGuard.afterValue
+    split
+    · exact all.afterLet keeps
+    · exact fun _ absent => nomatch absent
 
 /-- The facts after the definition of a join point. -/
 theorem GuardedAt.joinPoint {joins : JoinEnv} {state : State} {declaration : FunDecl .impure}
-    {next : Code .impure} (guarded : GuardedAt joins state (.jp declaration next)) :
-    GuardedAt (joins.insert declaration) state next := by
+    {next : Code .impure} (guarded : GuardedAt calls joins state (.jp declaration next)) :
+    GuardedAt calls (joins.insert declaration) state next := by
   obtain ⟨contracts, guards, ready, checked, all⟩ := guarded
   simp only [setsGuarded, Bool.and_eq_true] at checked
   obtain ⟨body, rest⟩ := checked
@@ -1057,11 +1138,11 @@ theorem GuardedAt.joinPoint {joins : JoinEnv} {state : State} {declaration : Fun
 /-- The facts at the start of the body of the join point of a jump. -/
 theorem GuardedAt.jump {primitives : Primitives} {joins : JoinEnv} {state later : State}
     {target : FVarId} {arguments : Array (Arg .impure)} {declaration : FunDecl .impure}
-    {values : List Value} (guarded : GuardedAt joins state (.jmp target arguments))
+    {values : List Value} (guarded : GuardedAt calls joins state (.jmp target arguments))
     (join : joins target = some declaration)
     (evaluated : EvalArgs (model primitives) state arguments.toList values)
     (bound : bindParams (model primitives) declaration.params.toList values state = some later) :
-    GuardedAt joins later declaration.value := by
+    GuardedAt calls joins later declaration.value := by
   obtain ⟨contracts, guards, ready, checked, all⟩ := guarded
   simp only [setsGuarded] at checked
   split at checked
@@ -1076,11 +1157,11 @@ theorem GuardedAt.jump {primitives : Primitives} {joins : JoinEnv} {state later 
 /-- The facts of the arm that a `cases` selects. -/
 theorem GuardedAt.cases {joins : JoinEnv} {state : State} {cases : Cases .impure}
     {discriminant : Value} {tag : Nat} {body : Code .impure}
-    (guarded : GuardedAt joins state (.cases cases))
+    (guarded : GuardedAt calls joins state (.cases cases))
     (read : state.read cases.discr = some discriminant)
     (tagged : Value.caseTag? discriminant state = some tag)
     (selection : selectAlt? tag cases.alts.toList = some body) :
-    GuardedAt joins state body := by
+    GuardedAt calls joins state body := by
   obtain ⟨contracts, guards, ready, checked, all⟩ := guarded
   cases cases with
   | mk typeName resultType discr alternatives =>
@@ -1094,18 +1175,19 @@ theorem GuardedAt.cases {joins : JoinEnv} {state : State} {cases : Cases .impure
 /-- A step that the check passes through: the facts after it, when the step keeps counted
 objects counted. -/
 private theorem GuardedAt.step {joins : JoinEnv} {state later : State} {code next : Code .impure}
-    (guarded : GuardedAt joins state code)
+    (guarded : GuardedAt calls joins state code)
     (passes : ∀ contracts guards,
-      setsGuarded contracts guards code = true → setsGuarded contracts guards next = true)
-    (keeps : state.KeepsCounted later) : GuardedAt joins later next :=
+      setsGuarded calls contracts guards code = true →
+        setsGuarded calls contracts guards next = true)
+    (keeps : state.KeepsCounted later) : GuardedAt calls joins later next :=
   have ⟨contracts, guards, ready, checked, all⟩ := guarded
   ⟨contracts, guards, ready, passes _ _ checked, all.keep keeps⟩
 
 /-- A setter whose check asks a `counted` fact of its object: the object is counted. -/
-private theorem GuardedAt.counted {joins : JoinEnv} {state : State} {code next : Code .impure}
-    {object : FVarId} (guarded : GuardedAt joins state code)
-    (passes : ∀ contracts guards, setsGuarded contracts guards code = true →
-      guards.any (·.isCounted object) && setsGuarded contracts guards next) :
+theorem GuardedAt.counted {joins : JoinEnv} {state : State} {code next : Code .impure}
+    {object : FVarId} (guarded : GuardedAt calls joins state code)
+    (passes : ∀ contracts guards, setsGuarded calls contracts guards code = true →
+      guards.any (·.isCounted object) && setsGuarded calls contracts guards next) :
     state.CountedAt object :=
   have ⟨contracts, guards, _, checked, all⟩ := guarded
   all.counted (Bool.and_eq_true_iff.mp (passes contracts guards checked)).1
@@ -1113,18 +1195,18 @@ private theorem GuardedAt.counted {joins : JoinEnv} {state : State} {code next :
 /-- **`oset` acts on a counted object**, and the facts hold after it. -/
 theorem GuardedAt.objectSet {joins : JoinEnv} {state later : State} {fvarId : FVarId}
     {index : Nat} {argument : Arg .impure} {next : Code .impure} {object value : Value}
-    (guarded : GuardedAt joins state (.oset fvarId index argument next))
+    (guarded : GuardedAt calls joins state (.oset fvarId index argument next))
     (set : ObjectSet object index value state later) :
-    state.CountedAt fvarId ∧ GuardedAt joins later next :=
+    state.CountedAt fvarId ∧ GuardedAt calls joins later next :=
   ⟨guarded.counted fun _ _ checked => by simpa [setsGuarded] using checked,
     guarded.step (fun _ _ checked => by simp_all [setsGuarded]) (ObjectSet.keepsCounted set)⟩
 
 /-- **`uset` acts on a counted object**, and the facts hold after it. -/
 theorem GuardedAt.usizeSet {joins : JoinEnv} {state later : State} {fvarId valueId : FVarId}
     {index : Nat} {next : Code .impure} {object value : Value}
-    (guarded : GuardedAt joins state (.uset fvarId index valueId next))
+    (guarded : GuardedAt calls joins state (.uset fvarId index valueId next))
     (set : USizeSet object index value state later) :
-    state.CountedAt fvarId ∧ GuardedAt joins later next :=
+    state.CountedAt fvarId ∧ GuardedAt calls joins later next :=
   ⟨guarded.counted fun _ _ checked => by simpa [setsGuarded] using checked,
     guarded.step (fun _ _ checked => by simp_all [setsGuarded]) (USizeSet.keepsCounted set)⟩
 
@@ -1132,65 +1214,86 @@ theorem GuardedAt.usizeSet {joins : JoinEnv} {state later : State} {fvarId value
 theorem GuardedAt.scalarSet {byteOrder : ByteOrder} {joins : JoinEnv} {state later : State}
     {fvarId valueId : FVarId} {index offset : Nat} {type : Expr} {next : Code .impure}
     {object value : Value}
-    (guarded : GuardedAt joins state (.sset fvarId index offset valueId type next))
+    (guarded : GuardedAt calls joins state (.sset fvarId index offset valueId type next))
     (set : ScalarSet byteOrder object index offset value type state later) :
-    state.CountedAt fvarId ∧ GuardedAt joins later next :=
+    state.CountedAt fvarId ∧ GuardedAt calls joins later next :=
   ⟨guarded.counted fun _ _ checked => by simpa [setsGuarded] using checked,
     guarded.step (fun _ _ checked => by simp_all [setsGuarded]) (ScalarSet.keepsCounted set)⟩
 
 /-- **`setTag` acts on a counted object**, and the facts hold after it. -/
 theorem GuardedAt.setTag {joins : JoinEnv} {state later : State} {fvarId : FVarId} {tag : Nat}
     {next : Code .impure} {object : Value}
-    (guarded : GuardedAt joins state (.setTag fvarId tag next))
+    (guarded : GuardedAt calls joins state (.setTag fvarId tag next))
     (set : SetTag object tag state later) :
-    state.CountedAt fvarId ∧ GuardedAt joins later next :=
+    state.CountedAt fvarId ∧ GuardedAt calls joins later next :=
   ⟨guarded.counted fun _ _ checked => by simpa [setsGuarded] using checked,
     guarded.step (fun _ _ checked => by simp_all [setsGuarded]) (SetTag.keepsCounted set)⟩
 
 /-- The facts after an increment. -/
 theorem GuardedAt.increment {joins : JoinEnv} {state later : State} {fvarId : FVarId}
     {count : Nat} {check persistent : Bool} {next : Code .impure} {value : Value}
-    (guarded : GuardedAt joins state (.inc fvarId count check persistent next))
-    (step : Increment value count check persistent state later) : GuardedAt joins later next :=
+    (guarded : GuardedAt calls joins state (.inc fvarId count check persistent next))
+    (step : Increment value count check persistent state later) :
+    GuardedAt calls joins later next :=
   guarded.step (fun _ _ checked => by simpa [setsGuarded] using checked)
     (Increment.keepsCounted step)
 
-/-- The facts after a decrement of primitives that keep counted objects counted. -/
-theorem GuardedAt.decrement {primitives : Primitives} (keeps : primitives.KeepsCounted)
+/-- The facts after a decrement of primitives whose decrements keep counted objects counted. -/
+theorem GuardedAt.decrement {primitives : Primitives}
     {joins : JoinEnv} {state later : State} {fvarId : FVarId} {count : Nat}
     {check persistent : Bool} {objects : Option Nat} {next : Code .impure} {value : Value}
-    (guarded : GuardedAt joins state (.dec fvarId count check persistent objects next))
+    (guarded : GuardedAt calls joins state (.dec fvarId count check persistent objects next))
+    (keeps : primitives.KeepsCountedAt calls)
     (step : primitives.decrement value count check persistent objects state later) :
-    GuardedAt joins later next :=
-  guarded.step (fun _ _ checked => by simpa [setsGuarded] using checked) (keeps.decrement step)
+    GuardedAt calls joins later next :=
+  guarded.step (fun _ _ checked => by simpa [setsGuarded] using checked)
+    (keeps.steps.decrement step)
 
-/-- The facts after a deletion of primitives that keep counted objects counted. -/
-theorem GuardedAt.delete {primitives : Primitives} (keeps : primitives.KeepsCounted)
+/-- The facts after a deletion of primitives whose deletions keep counted objects counted. -/
+theorem GuardedAt.delete {primitives : Primitives}
     {joins : JoinEnv} {state later : State} {fvarId : FVarId} {next : Code .impure}
-    {value : Value} (guarded : GuardedAt joins state (.del fvarId next))
-    (step : primitives.delete value state later) : GuardedAt joins later next :=
-  guarded.step (fun _ _ checked => by simpa [setsGuarded] using checked) (keeps.delete step)
+    {value : Value} (guarded : GuardedAt calls joins state (.del fvarId next))
+    (keeps : primitives.KeepsCountedAt calls)
+    (step : primitives.delete value state later) : GuardedAt calls joins later next :=
+  guarded.step (fun _ _ checked => by simpa [setsGuarded] using checked) (keeps.steps.delete step)
 
 /-- The facts hold at every state that keeps the counted objects counted. -/
 theorem GuardedAt.keep {joins : JoinEnv} {state later : State} {code : Code .impure}
-    (guarded : GuardedAt joins state code) (keeps : state.KeepsCounted later) :
-    GuardedAt joins later code :=
+    (guarded : GuardedAt calls joins state code) (keeps : state.KeepsCounted later) :
+    GuardedAt calls joins later code :=
   guarded.step (fun _ _ checked => checked) keeps
 
 /-- The facts at an `sset` hold at its continuation. -/
 theorem GuardedAt.passScalarSet {joins : JoinEnv} {state : State} {fvarId valueId : FVarId}
     {index offset : Nat} {type : Expr} {next : Code .impure}
-    (guarded : GuardedAt joins state (.sset fvarId index offset valueId type next)) :
-    GuardedAt joins state next :=
+    (guarded : GuardedAt calls joins state (.sset fvarId index offset valueId type next)) :
+    GuardedAt calls joins state next :=
   guarded.step (fun _ _ checked => by simp_all [setsGuarded]) (State.KeepsCounted.refl state)
 
 /-- The facts at a `uset` hold at its continuation. -/
 theorem GuardedAt.passUSizeSet {joins : JoinEnv} {state : State} {fvarId valueId : FVarId}
     {index : Nat} {next : Code .impure}
-    (guarded : GuardedAt joins state (.uset fvarId index valueId next)) :
-    GuardedAt joins state next :=
+    (guarded : GuardedAt calls joins state (.uset fvarId index valueId next)) :
+    GuardedAt calls joins state next :=
   guarded.step (fun _ _ checked => by simp_all [setsGuarded]) (State.KeepsCounted.refl state)
 
 end ByteComparisons
+
+/-- `declsGuarded calls P`: every declaration of `P` with a body passes the setter check
+(`setsGuarded calls [] []`); a declaration without a body passes. One kernel evaluation decides
+it. -/
+def declsGuarded (calls : Bool) (P : List (Decl .impure)) : Bool :=
+  P.all fun d => match d.value with
+    | .code body => setsGuarded calls [] [] body
+    | _ => true
+
+/-- Every body of the declarations of a list that passes `declsGuarded` passes the setter check. -/
+theorem setsGuarded_of_declsGuarded {P : List (Decl .impure)}
+    (checked : declsGuarded calls P = true) :
+    ∀ d ∈ P, ∀ body, d.value = .code body → setsGuarded calls [] [] body = true := by
+  intro d member body value_eq
+  have passed := List.all_eq_true.mp checked d member
+  rw [value_eq] at passed
+  exact passed
 
 end CertiLean.Runtime

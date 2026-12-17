@@ -28,9 +28,10 @@ the facts of every stage. From them:
   header;
 * `programCertificate`, the `Program.Certificate` of the whole file, and `checked`, its program
   with the checked composite environment of the replacement header;
-* `emittedProgram`, the fact that `checked` keeps every transparent source-stage helper of that
-  header, among them the `lean_ctor_get` and `lean_unbox_uint32` that `field` calls, and
-  `checked_composites`, its composite environment;
+* `checked_composites`, the composite environment of `checked` (that `checked` keeps every
+  transparent source-stage helper of that header, among them the `lean_ctor_get` and
+  `lean_unbox_uint32` that `field` calls, is `EmittedProgram.Certificate.ofProgram` at
+  `programCertificate`, for every program);
 * `fieldFunction` and `fieldOfFunction`, the two emitted C functions, with their Clight lowerings
   `fieldLowered` and `fieldOfLowered`, and `lookup_field`: the checked program defines `field`
   under the identifier of its C name.
@@ -79,15 +80,6 @@ def checked : Concrete.CheckedProgram :=
   programCertificate.lp64_headerCheckedProgram [] Config.lp64InlineClosureFacts.header_eq
 
 certilean_certificate checked_input
-
-/--
-`checked` defines every transparent source-stage helper of the replacement runtime header at its
-generated-main identifier, among them `lean_ctor_get` and `lean_unbox_uint32`.
--/
-theorem emittedProgram :
-    Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate checked :=
-  Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate.ofProgram
-    programCertificate [] Config.lp64InlineClosureFacts.header_eq
 
 /-- The composite environment of `checked` is the generated-main layout environment. -/
 theorem checked_composites :

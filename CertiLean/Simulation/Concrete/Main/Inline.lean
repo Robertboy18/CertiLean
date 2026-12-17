@@ -180,10 +180,10 @@ theorem unboxUInt32WithCleanup
             LeanObjectTagClight.uint64Type,
             Clight.defaultCallingConvention))
     (resolution :
-      InternalFunctionResolution (clightModel program runtime)
+      InternalFunctionExecution.Resolution (clightModel program runtime)
         locals bodyMemory ids.unbox
-        (InlineHeaderClight.unaryFunctionType
-          ids LeanObjectTagClight.uint64Type)
+        (ids.projection.unaryFunctionType
+          LeanObjectTagClight.uint64Type)
         (Clight1Header.unboxFunction ids))
     (unbox :
       RuntimeRefinement.InternalCalleeExecution
@@ -254,10 +254,10 @@ theorem resultIsOkWithCleanup
             LeanObjectTagClight.uint8Type,
             Clight.defaultCallingConvention))
     (resolution :
-      InternalFunctionResolution (clightModel program runtime)
+      InternalFunctionExecution.Resolution (clightModel program runtime)
         locals bodyMemory ids.pointerTag
-        (InlineHeaderClight.unaryFunctionType
-          ids LeanObjectTagClight.uint8Type)
+        (ids.projection.unaryFunctionType
+          LeanObjectTagClight.uint8Type)
         (Clight1Header.pointerTagFunction ids))
     (pointerTag :
       RuntimeRefinement.InternalCalleeExecution
@@ -340,7 +340,7 @@ theorem resultGetValueWithCleanup
             InlineHeaderClight.objectPointerType ids,
             Clight.defaultCallingConvention))
     (resolution :
-      InternalFunctionResolution (clightModel program runtime)
+      InternalFunctionExecution.Resolution (clightModel program runtime)
         locals bodyMemory ids.projection.objectGet
         (ProjectionHeaderClight.getterFunctionType ids.projection
           (InlineHeaderClight.objectPointerType ids))
@@ -420,13 +420,11 @@ theorem unboxWithCleanup
     (parameter :
       LocalRead (clightModel program runtime) locals bodyMemory
         ids.projection.objectParameter
-        (LeanObjectTagClight.objectPointerType
-          (InlineHeaderClight.objectTagIdentifiers ids))
+        ((InlineHeaderClight.objectTagIdentifiers ids).objectPointerType)
         objectValue)
     (pointerCast :
       (clightModel program runtime).cast objectValue
-          (LeanObjectTagClight.objectPointerType
-            (InlineHeaderClight.objectTagIdentifiers ids))
+          ((InlineHeaderClight.objectTagIdentifiers ids).objectPointerType)
           LeanObjectTagClight.uint64Type bodyMemory =
         some wordValue)
     (shift :
@@ -492,16 +490,14 @@ theorem pointerTagWithCleanup
     (parameter :
       LocalRead (clightModel program runtime) locals bodyMemory
         ids.projection.objectParameter
-        (LeanObjectTagClight.objectPointerType
-          (InlineHeaderClight.objectTagIdentifiers ids))
+        ((InlineHeaderClight.objectTagIdentifiers ids).objectPointerType)
         objectValue)
     (pointerRepresentation :
       objectValue =
         (clightModel program runtime).pointerValue block offset)
     (structByReference :
       (clightModel program runtime).dereference
-        (LeanObjectTagClight.objectType
-          (InlineHeaderClight.objectTagIdentifiers ids))
+        ((InlineHeaderClight.objectTagIdentifiers ids).objectType)
         bodyMemory block offset
         (clightModel program runtime).fullBitfield
         ((clightModel program runtime).pointerValue block offset))
@@ -665,10 +661,6 @@ theorem taggedObjectPointerReadback
   exact Scalar.taggedObjectPointerIdentityCast
     program runtime memory word
 
--- A concrete unsigned 32-bit word reads back from a `uint32_t` local
--- (`LeanObjectTagClight.uint32Type` is `ScalarClight.uint32Type`).
-export CertiLean.CompCert.V318.Concrete.Runtime.Clight1Literal (uint32Readback)
-
 /-- Select a concrete read of one member of a by-value parameter list. -/
 noncomputable def selected
     {program : CheckedProgram}
@@ -788,11 +780,11 @@ theorem toCtorWithCleanup
     (parameter :
       LocalRead (clightModel program runtime) locals bodyMemory
         ids.projection.objectParameter
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
         objectValue)
     (pointerCast :
       (clightModel program runtime).cast objectValue
-          (ProjectionHeaderClight.objectPointerType ids.projection)
+          ids.projection.objectPointerType
           (ProjectionHeaderClight.ctorPointerType ids.projection)
           bodyMemory =
         some ctorValue)
@@ -848,26 +840,26 @@ theorem objectPointerDataWithCleanup
     (parameter :
       LocalRead (clightModel program runtime) locals bodyMemory
         ids.projection.objectParameter
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
         objectValue)
     (argumentCast :
       (clightModel program runtime).cast objectValue
-          (ProjectionHeaderClight.objectPointerType ids.projection)
-          (ProjectionHeaderClight.objectPointerType ids.projection)
+          ids.projection.objectPointerType
+          ids.projection.objectPointerType
           bodyMemory =
         some objectValue)
     (classify :
       (clightModel program runtime).classifyFunction
           (toCtorFunctionExpression ids).typeOf =
         some
-          ([ProjectionHeaderClight.objectPointerType ids.projection],
+          ([ids.projection.objectPointerType],
             ProjectionHeaderClight.ctorPointerType ids.projection,
             Clight.defaultCallingConvention))
     (resolution :
-      InternalFunctionResolution (clightModel program runtime)
+      InternalFunctionExecution.Resolution (clightModel program runtime)
         locals bodyMemory ids.projection.toCtor
         (ProjectionHeaderClight.unaryFunctionType
-          (ProjectionHeaderClight.objectPointerType ids.projection)
+          ids.projection.objectPointerType
           (ProjectionHeaderClight.ctorPointerType ids.projection))
         (Clight1Header.toCtorFunction ids))
     (toCtor :
@@ -927,7 +919,7 @@ theorem objectGetWithCleanup
     (objectParameter :
       LocalRead (clightModel program runtime) locals bodyMemory
         ids.projection.objectParameter
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
         objectValue)
     (indexParameter :
       LocalRead (clightModel program runtime) locals bodyMemory
@@ -935,23 +927,23 @@ theorem objectGetWithCleanup
         ProjectionHeaderClight.uint32Type indexValue)
     (argumentCast :
       (clightModel program runtime).cast objectValue
-          (ProjectionHeaderClight.objectPointerType ids.projection)
-          (ProjectionHeaderClight.objectPointerType ids.projection)
+          ids.projection.objectPointerType
+          ids.projection.objectPointerType
           bodyMemory =
         some objectValue)
     (classify :
       (clightModel program runtime).classifyFunction
           (ProjectionHeaderClight.objectPointerDataFunctionExpression ids.projection).typeOf =
         some
-          ([ProjectionHeaderClight.objectPointerType ids.projection],
+          ([ids.projection.objectPointerType],
             ProjectionHeaderClight.objectPointerPointerType
               ids.projection,
             Clight.defaultCallingConvention))
     (resolution :
-      InternalFunctionResolution (clightModel program runtime)
+      InternalFunctionExecution.Resolution (clightModel program runtime)
         locals bodyMemory ids.projection.objectPointerData
         (ProjectionHeaderClight.unaryFunctionType
-          (ProjectionHeaderClight.objectPointerType ids.projection)
+          ids.projection.objectPointerType
           (ProjectionHeaderClight.objectPointerPointerType
             ids.projection))
         (Clight1Header.objectPointerDataFunction ids))
@@ -972,13 +964,13 @@ theorem objectGetWithCleanup
             resultBlock resultOffset))
     (load :
       (clightModel program runtime).dereference
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
         callMemory resultBlock resultOffset
         (clightModel program runtime).fullBitfield loadedValue)
     (returnCast :
       (clightModel program runtime).cast loadedValue
-          (ProjectionHeaderClight.objectPointerType ids.projection)
-          (ProjectionHeaderClight.objectPointerType ids.projection)
+          ids.projection.objectPointerType
+          ids.projection.objectPointerType
           callMemory =
         some resultValue)
     (objectPointerDataPreservation :
@@ -1090,7 +1082,7 @@ theorem pointerTag
     (composites_eq : program.composites = Layout.composites)
     {result : Value}
     {initialMemory : Memory.State}
-    {view : IOResultView Value}
+    {view : GeneratedMainRuntimeContract.IOResultView Value}
     (representation :
       Result ids.projection result initialMemory view) :
     ∃ bodyMemory finalMemory,
@@ -1284,7 +1276,7 @@ theorem objectGetZero
     {result : Value}
     {initialMemory : Memory.State}
     {view :
-      Runtime.GeneratedMain.Representation.IOResultView Value}
+      GeneratedMainRuntimeContract.IOResultView Value}
     (representation :
       Runtime.GeneratedMain.Representation.Result
         ids.projection result initialMemory view) :
@@ -1322,7 +1314,7 @@ theorem objectGetZero
         program runtime block offset)
   let indexParameter :=
     Parameters.objectGetIndex entry
-      (Parameters.uint32Readback
+      (Runtime.Clight1Literal.uint32Readback
         program runtime (UInt32.ofNat 0))
   let resolution :=
     certificate.objectPointerDataResolution runtime entry
@@ -1345,7 +1337,7 @@ theorem objectGetZero
       ids.projection.callTemporary locals temps
   have payloadReadLater :
       Memory.dereference
-        (ProjectionHeaderClight.objectPointerType ids.projection)
+        ids.projection.objectPointerType
         callMemory block
         (Offset.add offset
           Runtime.Layout.constructorObjectsOffset)
@@ -1353,7 +1345,7 @@ theorem objectGetZero
     unfold Memory.dereference at payloadRead ⊢
     rw [← objectPointerDataPreservation.dereferenceLocation
       valid
-      (ProjectionHeaderClight.objectPointerType ids.projection)
+      ids.projection.objectPointerType
       (Offset.add offset
         Runtime.Layout.constructorObjectsOffset)
       .full]
@@ -1480,7 +1472,7 @@ theorem resultIsOk
     (composites_eq : program.composites = Layout.composites)
     {result : Value}
     {initialMemory : Memory.State}
-    {view : IOResultView Value}
+    {view : GeneratedMainRuntimeContract.IOResultView Value}
     (representation :
       Result ids.projection result initialMemory view) :
     ∃ bodyMemory callMemory finalMemory,
@@ -1550,7 +1542,7 @@ theorem resultGetValue
     (composites_eq : program.composites = Layout.composites)
     {result : Value}
     {initialMemory : Memory.State}
-    {view : IOResultView Value}
+    {view : GeneratedMainRuntimeContract.IOResultView Value}
     (representation :
       Result ids.projection result initialMemory view) :
     ∃ bodyMemory callMemory finalMemory,

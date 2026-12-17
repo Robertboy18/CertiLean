@@ -162,7 +162,7 @@ structure ConstructorExternalCallLaws
             argument]
           memory trace result finalMemory →
       Memory.assign program.composites
-        (ProjectionHeaderClight.objectPointerType ids)
+        ids.objectPointerType
         memory block (Layout.constructorObjectFieldOffset index)
         .full argument finalMemory
 
@@ -423,7 +423,7 @@ theorem emittedConstructorSizeMultiplication
     by_cases intFit : value < 2 ^ 31
     · rw [valueShape, expressionShape]
       simp [intFit, Clight.Expr.typeOf, clightModel, Scalar.binary,
-        Scalar.binaryArithmetic, Scalar.evaluateWord64, Scalar.cast,
+        Scalar.binaryArithmetic, Scalar.evaluateWord, Scalar.cast,
         classifyBinaryArithmetic, binaryArithmeticType, classifyCast,
         InitializationHeaderClight.sizeType, LP64ClightContext.context,
         Surface.TargetModel.lp64, ToClight.intType,
@@ -431,7 +431,7 @@ theorem emittedConstructorSizeMultiplication
       rw [Word32.toLong_signed_ofNat intFit]
     · rw [valueShape, expressionShape]
       simp [intFit, Clight.Expr.typeOf, clightModel, Scalar.binary,
-        Scalar.binaryArithmetic, Scalar.evaluateWord64, Scalar.cast,
+        Scalar.binaryArithmetic, Scalar.evaluateWord, Scalar.cast,
         classifyBinaryArithmetic, binaryArithmeticType, classifyCast,
         InitializationHeaderClight.sizeType, LP64ClightContext.context,
         Surface.TargetModel.lp64, emittedConstructorSizeWord, fit]
@@ -443,7 +443,7 @@ theorem emittedConstructorSizeMultiplication
         (clightModel program runtime) LP64ClightContext.context value rfl fit
     rw [valueShape, expressionShape]
     simp [Clight.Expr.typeOf, clightModel, Scalar.binary,
-      Scalar.binaryArithmetic, Scalar.evaluateWord64, Scalar.cast,
+      Scalar.binaryArithmetic, Scalar.evaluateWord, Scalar.cast,
       classifyBinaryArithmetic, binaryArithmeticType, classifyCast,
       InitializationHeaderClight.sizeType, LP64ClightContext.context,
       Surface.TargetModel.lp64, ToClight.intType,
@@ -485,7 +485,7 @@ theorem emittedConstructorSizeAddition
     by_cases intFit : value < 2 ^ 31
     · rw [valueShape, expressionShape]
       simp [intFit, Clight.Expr.typeOf, clightModel, Scalar.binary,
-        Scalar.add, Scalar.binaryArithmetic, Scalar.evaluateWord64,
+        Scalar.add, Scalar.binaryArithmetic, Scalar.evaluateWord,
         Scalar.cast, classifyAdd, classifyBinaryArithmetic,
         binaryArithmeticType, classifyCast, typeConversion,
         removeAttributes, changeAttributes,
@@ -495,7 +495,7 @@ theorem emittedConstructorSizeAddition
       rw [Word32.toLong_signed_ofNat intFit]
     · rw [valueShape, expressionShape]
       simp [intFit, Clight.Expr.typeOf, clightModel, Scalar.binary,
-        Scalar.add, Scalar.binaryArithmetic, Scalar.evaluateWord64,
+        Scalar.add, Scalar.binaryArithmetic, Scalar.evaluateWord,
         Scalar.cast, classifyAdd, classifyBinaryArithmetic,
         binaryArithmeticType, classifyCast, typeConversion,
         removeAttributes, changeAttributes,
@@ -509,7 +509,7 @@ theorem emittedConstructorSizeAddition
         (clightModel program runtime) LP64ClightContext.context value rfl fit
     rw [valueShape, expressionShape]
     simp [Clight.Expr.typeOf, clightModel, Scalar.binary, Scalar.add,
-      Scalar.binaryArithmetic, Scalar.evaluateWord64, Scalar.cast,
+      Scalar.binaryArithmetic, Scalar.evaluateWord, Scalar.cast,
       classifyAdd, classifyBinaryArithmetic, binaryArithmeticType,
       classifyCast, typeConversion, removeAttributes, changeAttributes,
       InitializationHeaderClight.sizeType, LP64ClightContext.context,

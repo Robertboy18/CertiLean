@@ -13,13 +13,14 @@ import CertiLean.EndToEnd.Closing.CoveredJoinsWrapper
 owned arguments, and `joinsLayoutsLinked` the arguments whose layouts are those of the parameters:
 
 * the wrapper body `let y := f x; return y` with `x` owned passes the check, and the argument `x`
-  of a parameter `p` with the layouts `[]` passes the layouts check when `x` has them;
+  of a parameter `p` with the layouts `[]` passes the layouts check when `x` has them, as it passes
+  the check of field layouts when both have the field layouts `[(0, [])]`;
 * rejections: the check is `false` when `x` is not owned, when the call check rejects the `let`
   and on a body that is not a wrapper, and the layouts check when `x` has other layouts.
 -/
 
 open Lean Lean.Compiler.LCNF
-open CertiLean CertiLean.CompCert.V318.Concrete.Runtime
+open CertiLean CertiLean.CompCert.V318.Concrete.Runtime CertiLean.Simulation.Concrete.Heap
 
 namespace CertiLeanTest.Heap.JoinsWrapperCheck
 
@@ -49,6 +50,11 @@ example : checkJoinsWrapper call [⟨`x⟩] (fun _ => true) (.let callLet (.retu
   decide
 
 example : joinsLayoutsLinked [parameter] layoutsOf argumentLayouts [⟨`x⟩] = true := by
+  decide
+
+example : joinsLayoutsLinked (α := List (Nat × List ConstructorLayout)) [parameter]
+    (fun x => if x == ⟨`p⟩ then some [(0, [])] else none)
+    (fun x => if x == ⟨`x⟩ then some [(0, [])] else none) [⟨`x⟩] = true := by
   decide
 
 example : checkJoinsWrapper call [] (fun _ => true) (.let callLet (.return ⟨`y⟩)) = false := by

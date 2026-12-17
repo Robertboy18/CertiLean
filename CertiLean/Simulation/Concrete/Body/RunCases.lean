@@ -316,7 +316,7 @@ theorem BodyProfile.checkRunCases_countedClightCallReturn
           (fun _ member => nomatch member) (fun _ member => nomatch member)
           (fun _ member => nomatch member) (globalsAbsent_sound globals) layer
           (callee.functionNames.objectTagLocalAbsent allocated
-            (IsScalarRuntimeLayer.tagIds layer.ids) layer.identifier))
+            (GeneratedMain.InlineHeaderClight.objectTagIdentifiers layer.ids) layer.identifier))
       bound
       (SourceStateTyped.of_bindParams callee.parameterTypes typed
         (SourceStateTyped.enter callee.directContext state) bound)

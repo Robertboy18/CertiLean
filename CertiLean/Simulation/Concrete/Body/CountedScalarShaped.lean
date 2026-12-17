@@ -20,7 +20,9 @@ objects of the source heap related to the target memory (`ScalarHeapReady`).
   certified by `CountedShapedReadyAt` (`counted`), an object `cases` as in `CountedShapedReadyAt`
   whose arms are certified by `CountedScalarShapedReadyAt` (`objectTag`), or a
   `let y := sproj[n, k] x` or `let y := uproj[i] x` whose destination has no claim in `shapes`,
-  before a certified body (`scalarProjection`, `usizeProjection`).
+  before a certified body (`scalarProjection`, `usizeProjection`), or a `let y := x.i` (`oproj`)
+  as in `CountedShapedReadyAt` before a certified body (`fieldProjection`), so that the reads may
+  follow object projections, as in a body that rebuilds a structure with a scalar field.
 * `CountedScalarShapedReadyAt.countedRecursive`: such a body has the framed simulation of
   `CountedShapedReadyAt.countedRecursive` under the entry premises `CountsReady 0` and
   `ScalarHeapReady`. A `counted` body drops `ScalarHeapReady`
@@ -33,8 +35,9 @@ objects of the source heap related to the target memory (`ScalarHeapReady`).
 * `BodyModule.validateCountedScalarShapedAtWith`: the validator of these bodies on a
   `ShapedWitness`: an `objectTag` node as in `BodyModule.validateCountedShapedAtWith` with arms
   under this validator, a `value` node at a `let` that passes `BodyProfile.checkFieldRead` before
-  a body under this validator, and every other node (and a `value` node whose `let` fails that
-  check) under `BodyModule.validateCountedShapedAtWith`;
+  a body under this validator, a `value` node at an object projection that passes the checks of
+  `BodyModule.validateCountedShapedAtWith` before a body under this validator, and a `body` node
+  under `BodyModule.validateCountedShapedAtWith`;
   `BodyModule.validateCountedScalarShapedAtWith_sound` is its soundness at every object check that
   is sound for the claims.
 
@@ -54,7 +57,7 @@ open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
 open CertiLean.Simulation.Concrete.Heap
-  (HeapInvariant ShapeContext ObjectShape ShapeImplies altShapes)
+  (HeapInvariant ShapeContext ObjectShape ShapeImplies altShapes fieldShape)
 
 /--
 `CountedScalarShapedReadyAt certified program runtime projectionIds P primitives functions callee
@@ -74,7 +77,9 @@ pointers cells claims shapes tails leaf code` certifies the body `code` of the g
   scalar getters (`getters`) of `program`, whose destination has no claim in `shapes`
   (`unclaimed`), followed by a certified body;
 * a `let y := uproj[i] x` at the type `usize` (`typed`) with `i < 2 ^ 31` (`bound`), under the
-  same premises other than the byte order and the field layout, followed by a certified body.
+  same premises other than the byte order and the field layout, followed by a certified body;
+* a `let y := x.i` (`oproj`) at an object type, as in `CountedShapedReadyAt`, followed by a
+  certified body, so that a field read may follow an object projection.
 -/
 inductive CountedScalarShapedReadyAt
     {moduleName : Name}
@@ -181,6 +186,27 @@ inductive CountedScalarShapedReadyAt
           functions callee pointers cells claims shapes tails leaf next) :
       CountedScalarShapedReadyAt certified program runtime projectionIds P primitives functions
         callee pointers cells claims shapes tails leaf (.let declaration next)
+  | fieldProjection
+      {shapes : ShapeContext}
+      {tails : Bool}
+      {leaf : Code .impure → Prop}
+      {declaration : LetDecl .impure}
+      {next : Code .impure}
+      {index : Nat}
+      {objectId : FVarId}
+      (projectionIds_eq :
+        projectionIds = Program.GeneratedMainInlineHeader.identifiers.projection)
+      (certificate : Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
+      (composites_eq :
+        program.composites = Laws.GeneratedMain.Clight1Execution.Layout.composites)
+      (valueShape : declaration.value = .oproj index objectId)
+      (objectType : Direct.isObjectType declaration.type = true)
+      (shape : ShapeImplies (fieldShape (shapes objectId) index) (shapes declaration.fvarId) = true)
+      (nextReady :
+        CountedScalarShapedReadyAt certified program runtime projectionIds P primitives
+          functions callee pointers cells claims shapes tails leaf next) :
+      CountedScalarShapedReadyAt certified program runtime projectionIds P primitives functions
+        callee pointers cells claims shapes tails leaf (.let declaration next)
 
 section
 
@@ -213,6 +239,7 @@ theorem emitJoinPoints_eq
       simpa only [Direct.emitJoinPoints] using nextJoins
   | usizeProjection _ _ _ _ _ _ _ _ _ nextJoins =>
       simpa only [Direct.emitJoinPoints] using nextJoins
+  | fieldProjection _ _ _ _ _ _ _ nextJoins => simpa only [Direct.emitJoinPoints] using nextJoins
 
 /-- The entry premises `CountsReady 0` and `ScalarHeapReady` survive the setup call of
 `lean_obj_tag`. -/
@@ -266,6 +293,8 @@ theorem countedRecursive
       ∀ name arguments state finalState result, R name arguments state finalState result →
         Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
           Source.Model.leave name arguments state finalState result)
+    (keeps : ({ primitives with call := R } : Runtime.Primitives).KeepsCounted)
+    (guarded : ∀ code, leaf code → Runtime.setsGuarded true [] [] code = true)
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
     {functionContinuation executionContinuation :
@@ -330,8 +359,8 @@ theorem countedRecursive
   induction ready generalizing executionContinuation with
   | counted ready =>
       exact LocatedRecursiveWith.append_entryPremises [ScalarHeapReady]
-        (ready.countedRecursive checkedProgramInput baseContext_eq refined entries closed
-          returnsReady allocated valueTyped filled onceReads placed staticReads restarts)
+        (ready.countedRecursive checkedProgramInput baseContext_eq refined entries closed keeps
+          guarded returnsReady allocated valueTyped filled onceReads placed staticReads restarts)
   | @objectTag _ _ _ _ _ _ alternatives _ _ layer discriminantLookup objectType claim shape
       armsReady armsRecursive =>
       obtain ⟨_, rfl⟩ := claim
@@ -345,14 +374,15 @@ theorem countedRecursive
             LocatedEntryRelation.framedObjectTagIfJoinsRecursive slice identifier leanObjectType
               compatibility
               (callee.functionNames.objectTagLocalAbsent allocated
-                (IsScalarRuntimeLayer.tagIds ids) identifier)
+                (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
               discriminantLookup objectType
               (.of_shape slice (HeapInvariant.discriminantShape shape)) route
               (by
                 intro alternative member _ _ _ _ lowering
                 rw [lowering.clightJoins_eq_nil (armsReady alternative member).emitJoinPoints_eq]
                 exact
-                  (armsRecursive alternative member (returnsReady := returnsReady.alternative member)
+                  (armsRecursive alternative member (guarded := guarded)
+                      (returnsReady := returnsReady.alternative member)
                       (restarts := restarts)).mono_invariant
                     fun _ held => heapInvariant_altShapes held.1 held.2)
               keepsPreserveTarget
@@ -361,7 +391,7 @@ theorem countedRecursive
             LocatedEntryRelation.framedObjectTagSwitchJoinsRecursive slice identifier
               leanObjectType
               (callee.functionNames.objectTagLocalAbsent allocated
-                (IsScalarRuntimeLayer.tagIds ids) identifier)
+                (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
               discriminantLookup objectType
               (.of_shape slice (HeapInvariant.discriminantShape shape)) route
               (by
@@ -369,6 +399,7 @@ theorem countedRecursive
                 rw [lowering.clightJoins_eq_nil (armsReady alternative member).emitJoinPoints_eq]
                 have arm :=
                   armsRecursive alternative member (executionContinuation := armContinuation)
+                    (guarded := guarded)
                     (returnsReady := returnsReady.alternative member) (restarts := restarts)
                 rw [armCall] at arm
                 exact arm.mono_invariant fun _ held => heapInvariant_altShapes held.1 held.2)
@@ -381,7 +412,8 @@ theorem countedRecursive
           certificate composites_eq getters callee.functionNames compatibility valueShape typed
           aligned fit littleEndian (List.mem_cons_of_mem _ (List.mem_singleton_self _))
           keepsLetAssign (heapInvariant_letPreserves_scalarProjection valueShape unclaimed)
-          (nextRecursive (returnsReady := returnsReady.letDecl_next) (restarts := restarts))
+          (nextRecursive (guarded := guarded) (returnsReady := returnsReady.letDecl_next)
+            (restarts := restarts))
   | usizeProjection projectionIds_eq certificate composites_eq getters valueShape typed bound
       unclaimed _ nextRecursive =>
       subst projectionIds_eq
@@ -390,7 +422,18 @@ theorem countedRecursive
           certificate composites_eq getters callee.functionNames compatibility valueShape typed
           bound (List.mem_cons_of_mem _ (List.mem_singleton_self _)) keepsLetAssign
           (heapInvariant_letPreserves_usizeProjection valueShape unclaimed)
-          (nextRecursive (returnsReady := returnsReady.letDecl_next) (restarts := restarts))
+          (nextRecursive (guarded := guarded) (returnsReady := returnsReady.letDecl_next)
+            (restarts := restarts))
+  | fieldProjection projectionIds_eq certificate composites_eq valueShape objectType shape _
+      nextRecursive =>
+      subst projectionIds_eq
+      exact
+        LocatedRecursiveWith.objectProjectionLet (primitives := { primitives with call := R })
+          certificate composites_eq callee.functionNames compatibility valueShape objectType
+          (List.mem_cons_of_mem _ (List.mem_singleton_self _)) keepsLetAssign
+          (heapInvariant_letPreserves_fieldProjection valueShape shape)
+          (nextRecursive (guarded := guarded) (returnsReady := returnsReady.letDecl_next)
+            (restarts := restarts))
 
 end CountedScalarShapedReadyAt
 
@@ -409,9 +452,11 @@ callee witness code`: the witness `witness` matches the body `code`: an `objectT
 `cases` whose discriminant passes the object check `objectCases` at the emitter context of
 `callee` and the shape context of the node, with an object-tag layer, whose arms pass the
 validator under the witnesses of their alternatives; a `value` node is a `let` that passes
-`BodyProfile.checkFieldRead getters shapes` before a body that passes the validator against its
-next node, or the node passes `BodyModule.validateCountedShapedAtWith`; a `body` node passes
-`BodyModule.validateCountedShapedAtWith`. The other nodes are rejected. -/
+`BodyProfile.checkFieldRead getters shapes`, or `BodyProfile.checkValue` and
+`checkFieldProjection shapes` (an object projection), before a body that passes the validator
+against its next node; a `body` node passes `BodyModule.validateCountedShapedAtWith`. The other
+nodes are rejected. Every witness that `BodyModule.validateCountedShapedAtWith` passes passes this
+validator too. -/
 def BodyModule.validateCountedScalarShapedAtWith
     (objectCases : Direct.Context → ShapeContext → FVarId → Bool) (tails : Bool)
     (leaf : Code .impure → Bool)
@@ -434,11 +479,10 @@ def BodyModule.validateCountedScalarShapedAtWith
   | .value next, code =>
       match code with
       | .let declaration rest =>
-          profile.checkFieldRead getters shapes declaration &&
-              BodyModule.validateCountedScalarShapedAtWith objectCases tails leaf profile module
-                layer getters shapes P callee next rest ||
-            module.validateCountedShapedAtWith objectCases tails leaf profile layer shapes P
-              callee (.value next) code
+          (profile.checkFieldRead getters shapes declaration ||
+              profile.checkValue declaration && checkFieldProjection shapes declaration) &&
+            BodyModule.validateCountedScalarShapedAtWith objectCases tails leaf profile module
+              layer getters shapes P callee next rest
       | _ => false
   | .call _ _, _ => false
   | .rc _, _ => false
@@ -526,7 +570,7 @@ check `objectCases` that is sound for `claims` at the emitter context of `callee
 tables `module.statics` and `module.cells`, `claims`, `tails` and the leaf predicate
 `leaf · = true` (`CountedScalarShapedReadyAt`): an `objectTag` node by `objectSound` and
 `BodyModule.validateCountedScalarShapedAltsAtWith_sound`, a `value` node by
-`BodyProfile.checkFieldRead_countedSound` or `BodyModule.validateCountedShapedAtWith_sound`, a
+`BodyProfile.checkFieldRead_countedSound` or, at an object projection, `fieldProjection`, a
 `body` node by `BodyModule.validateCountedShapedAtWith_sound`. -/
 theorem BodyModule.validateCountedScalarShapedAtWith_sound {claims : ObjectShape → Prop}
     {objectCases : Direct.Context → ShapeContext → FVarId → Bool}
@@ -567,12 +611,22 @@ theorem BodyModule.validateCountedScalarShapedAtWith_sound {claims : ObjectShape
       | «let» declaration rest =>
           simp only [BodyModule.validateCountedScalarShapedAtWith, Bool.or_eq_true,
             Bool.and_eq_true] at checked
-          rcases checked with ⟨readChecked, nextChecked⟩ | counted
+          obtain ⟨readChecked | ⟨valueChecked, held⟩, nextChecked⟩ := checked
           · exact BodyProfile.checkFieldRead_countedSound readChecked
               (BodyModule.validateCountedScalarShapedAtWith_sound objectSound next rest
                 nextChecked)
-          · exact .counted
-              (BodyModule.validateCountedShapedAtWith_sound objectSound (.value next) _ counted)
+          · unfold checkFieldProjection at held
+            split at held
+            · rename_i valueShape
+              simp only [BodyProfile.checkValue, valueShape, Bool.and_eq_true,
+                Option.isSome_iff_exists] at valueChecked
+              obtain ⟨⟨⟨⟨⟨projectionIds_eq⟩, _⟩, ⟨⟨certificate⟩, _⟩⟩, ⟨⟨composites_eq⟩, _⟩⟩,
+                objectType⟩ := valueChecked
+              exact .fieldProjection projectionIds_eq certificate composites_eq valueShape
+                objectType held
+                (BodyModule.validateCountedScalarShapedAtWith_sound objectSound next rest
+                  nextChecked)
+            · cases held
       | _ => simp [BodyModule.validateCountedScalarShapedAtWith] at checked
   | .call _ _, _, checked => by simp [BodyModule.validateCountedScalarShapedAtWith] at checked
   | .rc _, _, checked => by simp [BodyModule.validateCountedScalarShapedAtWith] at checked
