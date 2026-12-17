@@ -422,6 +422,22 @@ theorem duplicateFirst_linkable : duplicateFirst.Linkable duplicateSecond where
     · simp [duplicateFirst, Clight.definitionMap_cons, same] at found
   compositeTypes _ member := by simp [duplicateFirst] at member
 
+example : duplicateFirst.linkableCheck duplicateSecond = true := by decide +kernel
+
+example : ({ duplicateFirst with definitions := duplicateFirst.definitions.reverse } :
+    Clight.ProgramInput).linkableCheck duplicateSecond = false := by decide +kernel
+
+example : duplicateFirst.linkableCheck { duplicateSecond with publicNames := [] } = false := by
+  decide +kernel
+
+example : duplicateFirst.linkableCheck { duplicateSecond with main := .bit0 .one } = false := by
+  decide +kernel
+
+example : ({ duplicateFirst with compositeTypes := [⟨.one, .struct, [], {}⟩] } :
+    Clight.ProgramInput).linkableCheck
+    { duplicateSecond with compositeTypes := [⟨.one, .union, [], {}⟩] } = false := by
+  decide +kernel
+
 /-- The in-place link of the counterexample has CompCert's definition at
 `duplicateIdentifier` (`Clight.ProgramInput.definitionMap_merge`): the internal function of
 `duplicateSecond`. -/

@@ -24,9 +24,9 @@ type `Int8`, not its field `Int8.toUInt8` (`Once.readerMeaning?`), and certify s
 `int32Min`: the cold claim from the initial memory of the program at the runtime of depth 2, with no
 premise left.
 
-The literal of `Int64.minValue`, `2 ^ 63`, is a big number (`lean_cstr_to_nat`), which the call route
-does not take: certify states `refines_cold` and `refines_initial` of `int64Min`, both with a premise on
-its initializers, and no claim without one.
+The magnitude of `Int64.minValue`, `2 ^ 63`, is in the `lean_uint64_to_nat` interval. The
+`int64Min` test expects `refines_cold` and `refines_initial`, both with a premise on its
+initializers, and no claim without one.
 
 Claim level: three examples; the claim is stated by certify for every function whose body starts
 with one scalar once read whose chain of initializers ends at one that the call route takes.

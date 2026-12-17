@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CompCert4Lean.Driver.Compiler
+import CompCert4Lean.Foundation.KernelFix
 
 /-!
 # Evaluation of the compiler on one program
@@ -16,7 +17,7 @@ program, with `q` and `tp` computed by compiled code (none of them is specific t
 - `def_eval n : T := e`, which evaluates `e` by compiled code and adds the definition `n : T := v`
   of the closed term `v` of its value, with no equation (for values that the kernel cannot compute,
   such as the answers of the compiler's oracles; `kernel_eval` also proves the equation);
-- `Kernel.gen` and `#kernel_variant f`, which adds a copy `f.kernel` of `f` whose well-founded
+- `#kernel_variant f`, which adds a copy `f.kernel` of `f` whose well-founded
   recursions reduce in the kernel, with the theorem `f.kernel_eq : f = f.kernel` (for all arguments).
 -/
 
@@ -156,38 +157,42 @@ elab doc?:(docComment)? "def_eval " n:ident " : " t:term " := " e:term : command
 
 namespace Kernel
 
-/-- `gen n h`: a proof of `WellFounded r` whose `Acc` proofs reduce to `Acc.intro` for `2 ^ n`
-nested steps before they reach `h`. -/
-theorem gen {α : Sort u} {r : α → α → Prop} : Nat → WellFounded r → WellFounded r
-  | 0, h => h
-  | n + 1, h => ⟨fun x => Acc.intro x fun y _ => (gen n (gen n h)).apply y⟩
+open CompCert4Lean.Foundation.Recursion
+
+private theorem fix_eq_kernelFix : @WellFounded.fix.{u, v} = @kernelFix.{u, v} :=
+  kernelFix_eq.symm
 
 open Lean Meta Elab Command
 
-/-- Replaces each constant of `sub` by its variant and each `WellFounded.fix h` by
-`WellFounded.fix (gen 40 h)`. -/
-def rewrite (sub : NameMap Name) (e : Expr) : Expr :=
-  let e := e.replace fun x => match x with
-    | .const n ls => (sub.find? n).map (Expr.const · ls)
-    | _ => none
-  e.replace fun x =>
-    if x.isAppOfArity ``WellFounded.fix 4 then
-      let a := x.getAppArgs
-      let us := x.getAppFn.constLevels!
-      some (mkAppN x.getAppFn #[a[0]!, a[1]!, a[2]!,
-        mkApp4 (.const ``gen [us[0]!]) a[0]! a[2]! (mkRawNatLit 40) a[3]!])
-    else none
+private def replaceConst (value src dst : Expr) : Expr :=
+  value.replace fun term => if term == src then some dst else none
+
+private def rewrite (sub : NameMap Name) (eqs : NameMap Name) (original : Expr) : MetaM (Expr × Expr) := do
+  let mut value := original
+  let mut proof ← mkEqRefl original
+  for (src, dst) in sub do
+    while let some atom := value.find? (·.isConstOf src) do
+      let levels := atom.constLevels!
+      let eqName := (eqs.find? src).getD (src ++ `kernel_eq)
+      let context ← withLocalDeclD `replacement (← inferType atom) fun replacement =>
+        mkLambdaFVars #[replacement] (replaceConst value atom replacement)
+      proof ← mkEqTrans proof (← mkCongrArg context (.const eqName levels))
+      value := replaceConst value atom (.const dst levels)
+  return (value, proof)
 
 /-- State: the variant of each visited constant (`none`: unchanged), and the constants whose
 value contains `WellFounded.fix` directly. -/
 structure S where
   done : NameMap (Option Name) := {}
+  eqs : NameMap Name := {}
   fixes : Array Name := #[]
 
 /-- Adds the variant `n.kernel` of the definition `n` if `n` reaches a variant that exists already
 or (when `wf` holds) `WellFounded.fix`, and returns its name. -/
-partial def visit (wf : Bool) (n : Name) : StateRefT S CoreM (Option Name) := do
+partial def visit (wf : Bool) (n : Name) : StateRefT S MetaM (Option Name) := do
   if let some r := (← get).done.find? n then return r
+  if n == ``WellFounded.fix then return if wf then some ``kernelFix else none
+  if n == ``kernelFix then return none
   if (← getEnv).contains (n ++ `kernel) then return some (n ++ `kernel)
   modify fun s => { s with done := s.done.insert n none }
   let some (.defnInfo d) := (← getEnv).find? n | return none
@@ -199,10 +204,12 @@ partial def visit (wf : Bool) (n : Name) : StateRefT S CoreM (Option Name) := do
   if sub.isEmpty && !fix then return none
   if fix then modify fun s => { s with fixes := s.fixes.push n }
   let n' := n ++ `kernel
-  addDecl (.defnDecl { d with name := n', value := rewrite sub d.value })
-  addDocStringCore n' s!"`{n}` with each constant that reaches `WellFounded.fix` replaced by its variant \
-    and each proof `h` of well-foundedness replaced by `Kernel.gen 40 h`, so that the kernel unfolds its \
-    recursions; equal to `{n}` by `Eq.refl`."
+  let (value, proof) ← rewrite sub ((← get).eqs.insert ``WellFounded.fix ``fix_eq_kernelFix) d.value
+  addDecl (.defnDecl { d with name := n', value })
+  let levels := d.levelParams.map Level.param
+  let type ← mkEq (.const n levels) (.const n' levels)
+  addDecl (.thmDecl { name := n ++ `kernel_eq, levelParams := d.levelParams, type, value := proof })
+  addDocStringCore n' s!"The kernel-reducible variant of `{n}`, equal to it by `{n}.kernel_eq`."
   modify fun s => { s with done := s.done.insert n (some n') }
   return some n'
 
@@ -215,15 +222,6 @@ elab "#kernel_variant " r:("reuse ")? id:ident : command => liftTermElabM do
   match r with
   | none => logInfo m!"{n}: no well-founded recursion"
   | some n' =>
-    let info ← getConstInfo n
-    let lhs := Expr.const n (info.levelParams.map Level.param)
-    let rhs := Expr.const n' (info.levelParams.map Level.param)
-    let ty ← mkEq lhs rhs
-    let pf ← mkEqRefl lhs
-    let thm : TheoremVal := { name := n ++ `kernel_eq, levelParams := info.levelParams, type := ty, value := pf }
-    addDecl (.thmDecl thm)
-    addDocStringCore (n ++ `kernel_eq) s!"`{n}` equals its variant `{n'}` (for all arguments), \
-      checked by the kernel (`Eq.refl`)."
     let copies : Nat := s.done.foldl (fun k _ v => if v.isSome then k + 1 else k) 0
     logInfo m!"{n'}: {copies} variants; WellFounded.fix in {s.fixes}"
 

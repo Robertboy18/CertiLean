@@ -7,21 +7,15 @@ Authors: Robert Joseph George
 /-!
 # Object `cases` lowered to a `switch`, through the shaped route
 
-The module imports only `Init`. The Lean 4.35 compiler emits each function below as one `cases` on
-an object parameter with three or more alternatives, which the C code lowers to a `switch` on
-`lean_obj_tag` of the inline-closure header (`caseAlternativesUseSwitch` is true). The shaped route
-(`Tactic.Certify.Shaped`) evaluates them under `Config.lp64InlineClosure`, the kernel checks
-`BodyModule.validateShaped` on the body, from which `BodyModule.validateShaped_sound` gives
-`ShapedBodyReadyWith.objectTagSwitch` for the `cases`, and `f.certified.refines` is
-`ShapedCallRefines` (claim level 1, with the premise `ParametersShaped` at the entry). It takes
-`Shape.ctorIdx` and `shapeTag`, with a constructor alternative for each constructor, and `isRound`
-and `isGroupOrNest`, with a default alternative: for them `f.certified.shapes_constructors` proves
-that the shape context claims the layouts of all the constructors of `Shape` and of `Std.Format`.
-The layouts of `Shape`, a type of this module, are those of certify's compilation of the module,
-which certify copies with `Shape` (`CertiLeanCertify.addDependencies`). `squareSide` reads a field in an arm and gives it a
-nonpersistent `inc`: the kernel checks `BodyModule.validateCountedShaped` on the body, and
-`f.certified.refines` is `CountedShapedCallRefines` (claim level 1, with the premises
-`ParametersShaped` and `CountsReady` at the entry).
+The module imports only `Init`. Lean 4.37 lowers the four explicit matches below to switches on
+`lean_obj_tag`. `shapeTag` has a constructor alternative for each `Shape`; `isRound` and
+`isGroupOrNest` have a default alternative. The checker reports their typed refinements with
+`ParametersRepresent` at entry. `squareSide` also reads and increments a field in one arm. Its
+typed refinement uses `CountsReady` on other memories; its reached theorem uses `ClosureEntryReached`.
+
+In Lean 4.35 the generated `Shape.ctorIdx` had a switch like `shapeTag`. In 4.37 its physical
+implementation `Shape.ctorIdx._impl` reads the tag with `lean_obj_tag_nat`. The checker reports
+`Shape.ctorIdx.certified.refines` for that implementation, not a typed switch theorem.
 -/
 
 namespace CertiLeanTest.Certify.ObjectSwitch
@@ -35,8 +29,7 @@ inductive Shape where
   /-- A rectangle with its width and height. -/
   | rect (width height : Nat)
 
-/-- The tag of a shape, one constructor alternative per constructor, each returning a literal: the
-shape of `Shape.ctorIdx`. -/
+/-- The tag of a shape, with one literal-returning alternative per constructor. -/
 def shapeTag (s : Shape) : Nat :=
   match s with
   | .circle _ => 0

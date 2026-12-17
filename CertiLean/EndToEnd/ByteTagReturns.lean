@@ -1,0 +1,27 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import CertiLean.EndToEnd.Returns
+import CertiLean.Runtime.Header.Inline.LP64ByteTag
+
+namespace CertiLean.EndToEnd
+
+open CompCert.V318 Concrete EmitC ByteTagCaller
+
+/-- The original byte caller returns the index of every represented source value, in every
+runtime and continuation. Its encoding equation is about the Lean function, not a C oracle. -/
+theorem returns_byteTag {program : CheckedProgram} {fn caller}
+    (layout : lp64Layout? fn = some caller) (body : fn = function caller)
+    (unique : (program.input.definitions.map Prod.fst).Nodup)
+    (present : ∀ entry ∈ required LP64ClightContext.context lp64Ids, entry ∈ program.input.definitions)
+    {α : Type} {encode : α → UInt8} {index : α → Nat} (encoded : ∀ value, (encode value).toNat = index value)
+    (value : α) : Returns program fn [.uint8 (encode value)] (.uint64 (Concrete.Runtime.taggedWord (index value))) := by
+  intro runtime memory continuation
+  obtain ⟨final, _, runs⟩ := lp64_steps (runtime := runtime) layout body unique present (encode value) memory
+  rw [← encoded value]
+  exact ⟨_, final, runs continuation⟩
+
+end CertiLean.EndToEnd

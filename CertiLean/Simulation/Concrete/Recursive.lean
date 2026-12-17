@@ -488,50 +488,11 @@ theorem intro
       sourceResult resultRelation code clightTail root :=
   introWith fun premises located _ => recursive premises located
 
-/-- `LocatedRecursiveWith` gives, under the root premises of the frame (`RootFrame.Premises`),
-the recursive simulation of every source execution from a located entry with a typed source state
-satisfying the invariant (`InvariantHolds`), a world that the root allocation extends and a memory
-preserving the frame (`RootFrame.Preserves`). -/
-theorem elim
-    (recursive :
-      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
-        lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-        sourceResult resultRelation code clightTail root)
-    (premises : RootFrame.Premises frame targetLocals rootAllocation)
-    {loweringState : ToClight.State}
-    {targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation} {targetMemory : Memory.State} {sourceState : Runtime.State}
-    (located :
-      LocatedEntryRelation program runtime projectionIds directContext lowered.function
-        lowered.stringTable functionContinuation loweringState targetLocals targetTemps
-        allocation targetMemory sourceJoins sourceState code clightTail root)
-    (typed : SourceStateTyped directContext sourceState)
-    (holds : InvariantHolds invariant sourceState)
-    (extension : rootAllocation.Extends allocation)
-    (preserved : RootFrame.Preserves frame targetMemory)
-    (execution : Exec (Runtime.model primitives) sourceJoins sourceState code sourceResult) :
-    Nonempty
-      (RecursiveSimulation.RecursiveBasicBlockSimulation
-        (PinnedResultRelation resultRelation sourceResult)
-        directContext LP64ClightContext.context loweringState
-        (Clight1FunctionEntry program runtime) lowered.function
-        executionContinuation targetLocals targetTemps targetMemory
-        sourceJoins sourceState code sourceResult clightTail) := by
-  rcases frame with _ | ⟨reserved, rootMemory, returnType⟩ <;>
-    rcases invariant with _ | invariant
-  · exact recursive located typed extension execution
-  · exact recursive located typed holds extension execution
-  · exact recursive premises.1 premises.2.1 premises.2.2.1 premises.2.2.2 located typed extension
-      preserved execution
-  · exact recursive premises.1 premises.2.1 premises.2.2.1 premises.2.2.2 located typed holds
-      extension preserved execution
-
 /-- `LocatedRecursiveWith` at the entry premises `entryPremises` gives, under the root premises of
 the frame (`RootFrame.Premises`), the recursive simulation of every source execution from a
 located entry at which every member of `entryPremises` holds on the entry world, source state and
 target memory, with a typed source state satisfying the invariant (`InvariantHolds`), a world that
-the root allocation extends and a memory preserving the frame (`RootFrame.Preserves`). It is
-`elim` at entry premises. -/
+the root allocation extends and a memory preserving the frame (`RootFrame.Preserves`). -/
 theorem elimWith
     {entryPremises : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
     (recursive :
@@ -571,6 +532,38 @@ theorem elimWith
       withEntryPremises_iff.mp
         (recursive premises.1 premises.2.1 premises.2.2.1 premises.2.2.2 located) held typed
         holds extension preserved execution
+
+/-- `LocatedRecursiveWith` gives, under the root premises of the frame (`RootFrame.Premises`),
+the recursive simulation of every source execution from a located entry with a typed source state
+satisfying the invariant (`InvariantHolds`), a world that the root allocation extends and a memory
+preserving the frame (`RootFrame.Preserves`). It is `elimWith` at no entry premise. -/
+theorem elim
+    (recursive :
+      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+        lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+        sourceResult resultRelation code clightTail root)
+    (premises : RootFrame.Premises frame targetLocals rootAllocation)
+    {loweringState : ToClight.State}
+    {targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
+    {allocation : BlockAllocation} {targetMemory : Memory.State} {sourceState : Runtime.State}
+    (located :
+      LocatedEntryRelation program runtime projectionIds directContext lowered.function
+        lowered.stringTable functionContinuation loweringState targetLocals targetTemps
+        allocation targetMemory sourceJoins sourceState code clightTail root)
+    (typed : SourceStateTyped directContext sourceState)
+    (holds : InvariantHolds invariant sourceState)
+    (extension : rootAllocation.Extends allocation)
+    (preserved : RootFrame.Preserves frame targetMemory)
+    (execution : Exec (Runtime.model primitives) sourceJoins sourceState code sourceResult) :
+    Nonempty
+      (RecursiveSimulation.RecursiveBasicBlockSimulation
+        (PinnedResultRelation resultRelation sourceResult)
+        directContext LP64ClightContext.context loweringState
+        (Clight1FunctionEntry program runtime) lowered.function
+        executionContinuation targetLocals targetTemps targetMemory
+        sourceJoins sourceState code sourceResult clightTail) :=
+  elimWith recursive premises located (fun _ member => absurd member List.not_mem_nil) typed holds
+    extension preserved execution
 
 /-- Further entry premises after `entryPremises` weaken `LocatedRecursiveWith`: a simulation
 under the entry premises `entryPremises` is one under `entryPremises ++ more`. -/

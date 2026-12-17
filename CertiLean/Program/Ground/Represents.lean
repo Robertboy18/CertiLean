@@ -401,43 +401,18 @@ end
 theorem mapM_number?_eq_some :
     ∀ {words : List ToClight.GroundWord} {numbers : List Nat},
       words.mapM ToClight.GroundWord.number? = some numbers →
-        words = numbers.map ToClight.GroundWord.number
-  | [], numbers, mapped => by
-      simp only [List.mapM_nil, pure, Option.some.injEq] at mapped
-      subst mapped
-      rfl
-  | word :: words, numbers, mapped => by
-      rw [List.mapM_cons] at mapped
-      cases word with
-      | address name => simp [ToClight.GroundWord.number?] at mapped
-      | number value =>
-          cases tail_eq : words.mapM ToClight.GroundWord.number? with
-          | none => simp [ToClight.GroundWord.number?, tail_eq] at mapped
-          | some tail =>
-              simp only [ToClight.GroundWord.number?, tail_eq, Option.bind_some, pure, Option.some.injEq, bind] at mapped
-              subst mapped
-              simp [mapM_number?_eq_some tail_eq]
+        words = numbers.map ToClight.GroundWord.number :=
+  EmitC.Readiness.mapM_some_induction (function := ToClight.GroundWord.number?)
+    (motive := fun words numbers => words = numbers.map ToClight.GroundWord.number) rfl
+    (fun word _ _ _ head tail => by cases word <;> simp_all [ToClight.GroundWord.number?])
 
 /-- `mapM` in `Option` keeps the length of the list. -/
 theorem length_of_mapM_eq_some {α β : Type} {f : α → Option β} :
     ∀ {inputs : List α} {outputs : List β}, inputs.mapM f = some outputs →
-      outputs.length = inputs.length
-  | [], outputs, mapped => by
-      simp only [List.mapM_nil, pure, Option.some.injEq] at mapped
-      subst mapped
-      rfl
-  | input :: inputs, outputs, mapped => by
-      rw [List.mapM_cons] at mapped
-      cases head_eq : f input with
-      | none => simp [head_eq] at mapped
-      | some head =>
-          cases tail_eq : inputs.mapM f with
-          | none => simp [head_eq, tail_eq] at mapped
-          | some tail =>
-              simp only [head_eq, tail_eq, Option.bind_some, pure,
-                Option.some.injEq, bind] at mapped
-              subst mapped
-              simp [length_of_mapM_eq_some tail_eq]
+      outputs.length = inputs.length :=
+  EmitC.Readiness.mapM_some_induction (function := f)
+    (motive := fun inputs outputs => outputs.length = inputs.length) rfl
+    (fun _ _ _ _ _ tail => by simp [tail])
 
 /--
 Words from `offset` that `GroundWordReadback` reads, whose values `GroundValue.ofField?` reads
@@ -454,54 +429,47 @@ theorem fieldsRepresent_of_mapM {memory : State} {environment : Environment} {bl
         GroundWordReadback memory environment LP64ClightContext.sourceIdentifier block
           (offset + 8 * (index : Int)) words[index]) →
       words.mapM (GroundValue.ofField? valueOf) = some fields →
-        FieldsRepresent memory environment block offset fields
-  | [], offset, fields, _, mapped => by
-      simp only [List.mapM_nil, pure, Option.some.injEq] at mapped
-      subst mapped
-      exact .nil block offset
-  | word :: words, offset, fields, readback, mapped => by
-      rw [List.mapM_cons] at mapped
-      cases head_eq : GroundValue.ofField? valueOf word with
-      | none => simp [head_eq] at mapped
-      | some head =>
-          cases tail_eq : words.mapM (GroundValue.ofField? valueOf) with
-          | none => simp [head_eq, tail_eq] at mapped
-          | some tail =>
-              simp only [head_eq, tail_eq, Option.bind_some, pure,
-                Option.some.injEq, bind] at mapped
-              subst mapped
-              have tailRepresents :=
-                fieldsRepresent_of_mapM represents words (offset + 8) tail
-                  (fun index bound => by
-                    have read := readback (index + 1) (by simp; omega)
-                    have offset_eq :
-                        offset + 8 * ((index + 1 : Nat) : Int) = offset + 8 + 8 * (index : Int) := by
-                      omega
-                    rw [offset_eq] at read
-                    simpa using read)
-                  tail_eq
-              have headRead := readback 0 (by simp)
-              rw [show offset + 8 * ((0 : Nat) : Int) = offset by omega] at headRead
-              simp only [List.getElem_cons_zero] at headRead
-              cases word with
-              | number value =>
-                  unfold GroundValue.ofField? at head_eq
-                  by_cases odd : value % 2 = 1
-                  · simp only [odd, ↓reduceIte, Option.some.injEq] at head_eq
-                    subst head_eq
-                    have value_eq : 2 * (value / 2) + 1 = value := by omega
-                    refine .cons block offset _ _ tail headRead ?_ tailRepresents
-                    rw [← value_eq]
-                    simpa only [value_eq] using
-                      GroundRepresents.boxed (memory := memory) (environment := environment)
-                        (value / 2)
-                  · simp [odd] at head_eq
-              | address name =>
-                  obtain ⟨target, symbol, load⟩ := headRead
-                  obtain ⟨target', symbol', headRepresents⟩ := represents name head head_eq
-                  rw [symbol] at symbol'
-                  cases symbol'
-                  exact .cons block offset _ _ tail load headRepresents tailRepresents
+        FieldsRepresent memory environment block offset fields := fun _ offset _ readback mapped =>
+  EmitC.Readiness.mapM_some_induction (function := GroundValue.ofField? valueOf)
+    (motive := fun words fields => ∀ offset : Int,
+      (∀ index (bound : index < words.length),
+        GroundWordReadback memory environment LP64ClightContext.sourceIdentifier block
+          (offset + 8 * (index : Int)) words[index]) →
+      FieldsRepresent memory environment block offset fields)
+    (fun offset _ => .nil block offset)
+    (fun word head words tail head_eq inductionHypothesis offset readback => by
+      have tailRepresents :=
+        inductionHypothesis (offset + 8)
+          (fun index bound => by
+            have read := readback (index + 1) (by simp; omega)
+            have offset_eq :
+                offset + 8 * ((index + 1 : Nat) : Int) = offset + 8 + 8 * (index : Int) := by
+              omega
+            rw [offset_eq] at read
+            simpa using read)
+      have headRead := readback 0 (by simp)
+      rw [show offset + 8 * ((0 : Nat) : Int) = offset by omega] at headRead
+      simp only [List.getElem_cons_zero] at headRead
+      cases word with
+      | number value =>
+          unfold GroundValue.ofField? at head_eq
+          by_cases odd : value % 2 = 1
+          · simp only [odd, ↓reduceIte, Option.some.injEq] at head_eq
+            subst head_eq
+            have value_eq : 2 * (value / 2) + 1 = value := by omega
+            refine .cons block offset _ _ tail headRead ?_ tailRepresents
+            rw [← value_eq]
+            simpa only [value_eq] using
+              GroundRepresents.boxed (memory := memory) (environment := environment)
+                (value / 2)
+          · simp [odd] at head_eq
+      | address name =>
+          obtain ⟨target, symbol, load⟩ := headRead
+          obtain ⟨target', symbol', headRepresents⟩ := represents name head head_eq
+          rw [symbol] at symbol'
+          cases symbol'
+          exact .cons block offset _ _ tail load headRepresents tailRepresents)
+    mapped offset readback
 
 end CertiLean.CompCert.V318.Concrete.Global
 

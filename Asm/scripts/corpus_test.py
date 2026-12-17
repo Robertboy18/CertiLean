@@ -24,6 +24,7 @@ import re
 import contextlib
 import io
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -31,7 +32,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import corpus  # noqa: E402
 
-BASE = corpus.toolchain()
+BASE = corpus.BASELINE
 LATER = corpus.BUILT[0]
 CERTIFY = 'info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]'
 PROBE = 'error: computes_witness: (row := probe) but the call f 1 has the row uint32'
@@ -68,8 +69,92 @@ def compare(base, later):
 
 
 class LaterVersion(unittest.TestCase):
+    def test_retirement_keeps_historical_row_and_source_name(self):
+        pin = '4.37'
+        retired = {**row(), 'retired@4.37': 'unmodeled runtime call'}
+        self.assertEqual(corpus.kept([retired], BASE), [retired])
+        self.assertEqual(corpus.kept([retired], LATER), [retired])
+        self.assertEqual(corpus.kept([retired], pin), [])
+        self.assertEqual(corpus.source_row(retired, pin)['function'], 'f')
+        self.assertNotIn(pin, retired['absent'])
+
     def setUp(self):
         corpus.LEAN = BASE
+
+    def test_exact_partial_pin_guard(self):
+        outcomes = {'certify': CERTIFY}
+        pin = '4.37'
+        key = corpus.at('certify', pin)
+        self.assertIsNone(corpus.pin_message('f', outcomes, pin))
+        for message in (CERTIFY, CERTIFY.replace('checked 2', 'checked 1')):
+            outcomes[key] = message
+            self.assertEqual(corpus.pin_message('f', outcomes, pin), message)
+        self.assertIsNone(corpus.pin_message('f', outcomes, BASE))
+        self.assertIsNone(corpus.pin_message('f', outcomes, LATER))
+        for message in (KERNEL, CERTIFY.replace('Quot.sound', 'other'), CERTIFY + '\nwarning: new'):
+            outcomes[key] = message
+            with self.assertRaisesRegex(SystemExit, 'differs beyond the axiom count'):
+                corpus.pin_message('f', outcomes, pin)
+
+    def test_successor_requires_its_own_measurements(self):
+        pin = '4.37'
+        historic = {**row(), 'types': ['UInt8'], 'phase': 'accepted', 'successor@4.37': 'U.valid',
+                    'relation@4.37': 'Boolean complement'}
+        self.assertIs(corpus.source_row(historic, BASE), historic)
+        out = {'f': {corpus.at('certify', pin): CERTIFY, corpus.at('probe', pin): PROBE}}
+        with self.assertRaises(SystemExit):
+            corpus.generated_row(historic, out, {}, pin)
+        out['U.valid'] = {corpus.at('certify', pin): CERTIFY, corpus.at('probe', pin): PROBE}
+        with self.assertRaises(SystemExit):
+            corpus.generated_row(historic, out, {}, pin)
+        out['U.valid'][corpus.at('probe', pin)] = PROBE.replace('f 1', 'U.valid 7')
+        actual = corpus.generated_row(historic, out, {}, pin)
+        self.assertEqual((actual['call'], actual['short'], actual['phase']), ('U.valid 7', 'valid', 'pending'))
+        self.assertEqual(historic['function'], 'f')
+        with self.assertRaises(SystemExit):
+            corpus.source_row({**historic, 'relation@4.37': ''}, pin)
+        with self.assertRaises(SystemExit):
+            corpus.source_rows([historic, {**row(), 'short': 'valid'}], pin)
+
+    def test_new_pin_cannot_inherit_measurements(self):
+        corpus.LEAN = '4.37'
+        self.assertEqual(corpus.at('witness'), 'witness@4.37')
+        self.assertEqual(corpus.at('theorems'), 'theorems@4.37')
+        self.assertEqual(corpus.MEASURED, (BASE, LATER))
+        out = outcomes('ok', 'ok')
+        self.assertEqual(corpus.phase(row(), out, set(), {}, corpus.LEAN)[0], 'unknown')
+        out['f'][corpus.at('witness')] = 'killed: timeout'
+        self.assertEqual(corpus.phase(row(), out, set(), {}, BASE)[0], 'accepted')
+
+    def test_added_argument_retains_both_required_witnesses(self):
+        source = {**row(), 'types': ['Ordering'], 'phase': 'accepted', 'lasts': {BASE: ('accepted', '')},
+                  'leading@4.37': '(0 : Int)'}
+        for pin in corpus.MEASURED:
+            self.assertIs(corpus.source_row(source, pin), source)
+            self.assertEqual((corpus.call(source), corpus.last(source)), ('f Ordering.lt', 'f Ordering.gt'))
+        current = corpus.generated_row(source, {}, set(), '4.37')
+        self.assertEqual(corpus.front_instances([current]), [('f', 'f (0 : Int) Ordering.lt'),
+                                                             ('f.last', 'f (0 : Int) Ordering.gt')])
+        self.assertEqual(corpus.emits(current), ('witness', 'last'))
+        self.assertEqual(corpus.phase(current, {}, set(), {}, '4.37'), ('unknown', ''))
+
+    def test_source_module_at_pin(self):
+        moved = dict(row(), **{'module@4.37': 'New.Home'})
+        self.assertEqual(corpus.source_module(moved, LATER), 'M')
+        self.assertIn('import M', corpus.imports([moved]))
+        corpus.LEAN = '4.37'
+        self.assertIn('import New.Home', corpus.imports([moved]))
+        self.assertNotIn('import M', corpus.imports([moved]))
+        self.assertEqual(corpus.source_module(row()), 'M')
+
+    def test_new_pin_absence_keeps_historical_group_and_siblings(self):
+        old = dict(row(), function='Gone', absent=('4.37',))
+        live = dict(row(), function='Live')
+        self.assertEqual(corpus.partition(old), corpus.partition(live))
+        groups = [('Original', [live, old], [live, old])]
+        for pin in corpus.MEASURED:
+            self.assertEqual(corpus.at_version(groups, pin), groups)
+        self.assertEqual(corpus.at_version(groups, '4.37'), [('Original', [live], [live])])
 
     def test_missing(self):
         self.assertEqual(phases('ok', None), ('accepted', 'pending'))
@@ -405,6 +490,26 @@ class Front(unittest.TestCase):
                          [('isLE', 'Ordering.isLE Ordering.lt'), ('isLE.last', 'Ordering.isLE Ordering.gt'),
                           ('g', 'g 1')])
 
+    def test_generated_pin_absence_imports_owner_and_keeps_witnesses(self):
+        corpus.LEAN = '4.37'
+        target = os.path.join(self.root, 'CertiLean', 'Witness', 'Corpus')
+        previous = corpus.OUTDIR
+        corpus.OUTDIR = target
+        try:
+            retained = self.chunk()[:1]
+            missing = dict(row(), function='Old.gone', module='Old.Home', **{'module@4.37': 'Init.New'})
+            out = {'Ordering.isLE': {'certify': CERTIFY, 'deprecated': '', 'deprecated@4.36': ''}}
+            corpus.write_module('T', retained, [], set(), out, {}, [missing])
+            with open(os.path.join(target, 'T.lean')) as source:
+                text = source.read()
+            self.assertIn('\nimport Init.New\n', text)
+            self.assertIn('if (← getEnv).contains `Old.gone then', text)
+            self.assertNotIn('certilean Old.gone', text)
+            self.assertEqual(re.findall(r'^computes_witness (\S+)', text, re.M),
+                             ['CertiLeanAsm.Corpus.isLE', 'CertiLeanAsm.Corpus.isLE.last'])
+        finally:
+            corpus.OUTDIR = previous
+
     def test_write(self):
         self.assertTrue(corpus.write_front('T', self.chunk()))
         with open(os.path.join(corpus.FRONTDIR, 'T.lean')) as f:
@@ -480,6 +585,21 @@ class Heartbeats(unittest.TestCase):
         finally:
             corpus.DECLARED = saved
             os.remove(f.name)
+
+class ShippedTargets(unittest.TestCase):
+    def test_recorded_modules_reproduce_the_shipped_targets(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for table, options in (('corpus', []), ('random', ['--prefix', 'Random'])):
+            for version in (BASE, LATER):
+                suffix = '' if version == BASE else '.' + version
+                target = f'scripts/{table}{suffix}.targets'
+                with self.subTest(target=target):
+                    generated = subprocess.check_output(
+                        [sys.executable, '-B', 'scripts/corpus.py', '--list', f'scripts/{table}.tsv',
+                         '--lean', version, *options, 'targets'], cwd=root, timeout=30)
+                    with open(os.path.join(root, target), 'rb') as expected:
+                        self.assertTrue(expected.read() == generated, f'{target} differs from the recorded targets')
+
 
 if __name__ == '__main__':
     unittest.main()

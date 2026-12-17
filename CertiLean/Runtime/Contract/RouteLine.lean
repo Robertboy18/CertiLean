@@ -11,8 +11,8 @@ import CertiLean.Simulation.Concrete.Call.OrdinaryWarm
 # The lines of the contract route
 
 The bodies that the contract route certifies pass `ContractLine.check excluded P`: `let`s whose
-values pass `ContractLine.checkValue`, persistent increments, `cases` blocks lowered to a C `if`,
-`return`s and `unreachable`s. The steps of such a body keep the entry premise `good` of the memory
+values pass `ContractLine.checkValue`, persistent increments, `cases` on bytes lowered to a C `if`
+or `switch`, `return`s and `unreachable`s. The steps of such a body keep the entry premise `good` of the memory
 when `good` has the laws of `TieKeeps` (`MpzGhost.Framed.keeps` gives them for the tie
 `MpzTied ghost entry` of every ghost with the frame law, `TieKeeps.and` for two predicates at
 once): the `return` (`LocatedRecursiveWith.returnLocal_at`), `unreachable`, the persistent
@@ -58,17 +58,15 @@ def ContractLine.checkValue (excluded : List Name) (P : List (Decl .impure)) :
 mutual
 
 /-- Whether a body is made of `let`s whose values pass `ContractLine.checkValue excluded P`,
-persistent increments (no C statement), `cases` blocks that the emitter lowers to a C `if`
-(`caseAlternativesUseSwitch` is `false`) whose arms pass the test, `return`s and
-`unreachable`s. -/
+persistent increments (no C statement), `cases` whose arms pass the test, `return`s and
+`unreachable`s. Body readiness checks the discriminator independently. -/
 def ContractLine.check (excluded : List Name) (P : List (Decl .impure)) : Code .impure → Bool
   | .return _ | .unreach _ => true
   | .let declaration next =>
       ContractLine.checkValue excluded P declaration.value && ContractLine.check excluded P next
   | .inc _ _ _ persistent next _ => persistent && ContractLine.check excluded P next
   | .cases (.mk _ _ _ ⟨alternatives⟩) =>
-      !caseAlternativesUseSwitch alternatives &&
-        ContractLine.checkAlternativeList excluded P alternatives
+      ContractLine.checkAlternativeList excluded P alternatives
   | _ => false
 
 /-- Whether the arm of every alternative of a list passes `ContractLine.check`. -/
@@ -320,6 +318,54 @@ def ResultRelationAt
           allocation.ValueRelation value targetValue ∧ good allocation state memory
 
 namespace LocatedRecursiveWith
+
+/-- Selecting a byte-switch arm changes the execution continuation, but not its call
+continuation or the world at which the entry premise holds. -/
+theorem scalarSwitch_entryPremise
+    {frame : Option RootFrame} {invariant : Option (CertiLean.Runtime.State → Prop)}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {primitives : CertiLean.Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context} {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation} {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (CertiLean.Runtime.model primitives)}
+    {resultRelation : ExecResult (CertiLean.Runtime.model primitives) →
+      ClightSemantics.State (clightModel program runtime) → Prop}
+    {premise : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {root : Option LexicalRoot} {typeName : Name} {resultType discriminantType : Expr}
+    {discriminant : FVarId} {alternatives : List (Alt .impure)}
+    (route : caseAlternativesUseSwitch alternatives = true)
+    (lookup : directContext.localType discriminant = some discriminantType)
+    (byte : Direct.ofImpureType? discriminantType = some .uint8)
+    (joins : ∀ alternative ∈ alternatives,
+      Direct.emitJoinPoints directContext alternative.getCode = .ok [])
+    (arms : ∀ alternative ∈ alternatives,
+      ∀ armContinuation : ClightSemantics.Continuation (clightModel program runtime),
+        armContinuation.callContinuation = executionContinuation.callContinuation →
+        LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+          lowered functionContinuation armContinuation targetLocals rootAllocation sourceJoins
+          sourceResult resultRelation alternative.getCode [] root [premise]) :
+    LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+      lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
+      [] root [premise] := by
+  refine intro_entryPremise fun premises located held typed holds extension preserved execution => ?_
+  apply LocatedEntryRelation.scalarSwitchSimulation located route lookup byte typed execution
+  intro armLoweringState armContinuation armTail tag armCode selected lowering armLocated
+    armExecution same
+  obtain ⟨alternative, member, rfl⟩ := selectAlt?_mem selected
+  obtain ⟨surface, initial, finalState, emitted, loweredJoins⟩ := lowering
+  have empty := Except.ok.inj (emitted.symm.trans (joins alternative member))
+  subst surface
+  rw [ToClight.lowerStatements] at loweredJoins
+  have tailEmpty : armTail = [] :=
+    (congrArg Prod.fst (Except.ok.inj (show Except.ok ([], initial) = _ from loweredJoins))).symm
+  subst armTail
+  exact (arms alternative member armContinuation same).elim_entryPremise premises armLocated held
+    typed holds extension preserved armExecution
 
 /--
 **A `return` at every frame, invariant, Clight tail and lexical root, with a predicate `good` at

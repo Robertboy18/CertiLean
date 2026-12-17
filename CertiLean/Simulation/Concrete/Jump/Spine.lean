@@ -48,29 +48,12 @@ open CertiLean.EmitC.Simulation
 result list. -/
 theorem mapM_ok_mem {α β ε : Type} {f : α → Except ε β} {x : α} {y : β}
     (selected : f x = .ok y) :
-    ∀ {xs : List α} {ys : List β}, xs.mapM f = .ok ys → x ∈ xs → y ∈ ys
-  | [], _, _, member => nomatch member
-  | head :: tail, ys, emission, member => by
-      cases headEmission : f head with
-      | error error =>
-          rw [List.mapM_cons, headEmission] at emission
-          cases emission
-      | ok headValue =>
-          cases tailEmission : tail.mapM f with
-          | error error =>
-              rw [List.mapM_cons, headEmission, tailEmission] at emission
-              cases emission
-          | ok tailValues =>
-              simp only [List.mapM_cons, headEmission, tailEmission, Bind.bind, Except.bind,
-                Pure.pure, Except.pure] at emission
-              injection emission with ys_eq
-              subst ys_eq
-              rcases List.mem_cons.mp member with rfl | tailMember
-              · rw [selected] at headEmission
-                injection headEmission with value_eq
-                subst value_eq
-                exact List.mem_cons_self ..
-              · exact List.mem_cons_of_mem _ (mapM_ok_mem selected tailEmission tailMember)
+    ∀ {xs : List α} {ys : List β}, xs.mapM f = .ok ys → x ∈ xs → y ∈ ys := by
+  intro xs ys emission member
+  obtain ⟨output, outputMember, emitted⟩ := Readiness.mapM_ok_exists_output emission member
+  rw [selected] at emitted
+  cases emitted
+  exact outputMember
 
 /-- Dependent data aligned with a parameter list exists when it exists for every parameter. -/
 theorem ParameterVariableData.nonempty {VariableData : FVarId → Type} :
@@ -224,7 +207,6 @@ theorem parameterOrigin
   have definitionParameters :=
     emitFunctionDefinition_parameters member.requireFunction_eq member.active member.value_eq
       member.emission
-  dsimp only at definitionParameters
   have ordinaryParameters :
       (declaration.params.toList.filter fun parameter => !parameter.type.isVoid).mapM
           Direct.parameterToSurface =

@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EndToEnd.Returns
 import CertiLean.Runtime.Concrete.Value
 import CertiLean.Tactic.Kernel
 
@@ -167,16 +168,6 @@ theorem surfaceType_ne_leanObjectPointer (row : ScalarRow) :
   cases row <;> simp [surfaceType, Surface.CType.leanObjectPointer] at same
 
 end ScalarRow
-
-/-- The Clight value of a scalar: integers below 32 bits zero-extended to an `int`. -/
-def scalarValue : CertiLean.Runtime.Scalar → Value
-  | .uint8 value => .int value.toUInt32
-  | .uint16 value => .int value.toUInt32
-  | .uint32 value => .int value
-  | .uint64 value => .long value
-  | .usize value => .long value
-  | .floatBits bits => .float bits
-  | .float32Bits bits => .single bits
 
 open CertiLean.CompCert.V318.Concrete.Runtime in
 /-- The concrete value relation relates every scalar to its Clight value. -/

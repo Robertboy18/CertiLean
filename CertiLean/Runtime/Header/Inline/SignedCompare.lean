@@ -9,9 +9,9 @@ import CertiLean.Runtime.Header.Inline.Bool
 /-!
 # The Clight of the comparisons of the signed integer types of `lean.h`
 
-The pinned Lean 4.35.0 runtime header passes an `Int8`, `Int16`, `Int32` or `Int64` as the
+The pinned Lean 4.37.0 runtime header passes an `Int8`, `Int16`, `Int32` or `Int64` as the
 `uintN_t` of its bits and defines its comparisons as `static inline` C functions (`lean.h`, lines
-2481-2500, 2622-2641, 2762-2781 and 2904-2923) that copy both arguments into locals of the signed
+2611-2630, 2752-2771, 2892-2911 and 3034-3053) that copy both arguments into locals of the signed
 type and compare them:
 
     static inline uint8_t lean_int8_dec_lt(uint8_t a1, uint8_t a2) {
@@ -29,7 +29,7 @@ as `SimplLocals` lifts them (their addresses are not taken): each declaration is
 (`lift`), and the comparison is at `int`. clightgen 3.18 prints this body for the four types, with
 the parameters as temporaries.
 
-The comparisons of `ISize` (`lean.h` lines 3048-3067) are the same body at `ptrdiff_t` and
+The comparisons of `ISize` (`lean.h` lines 3178-3197) are the same body at `ptrdiff_t` and
 `size_t`, which are `long` and `unsigned long` on the LP64 targets: `compare` at `long` and
 `UIntHeaderClight.Width.uint64`, the body of `lean_int64_dec_*`.
 -/
@@ -45,7 +45,8 @@ open CertiLean.CompCert.V318
 def lift (value : Clight.Expr) (type : Clight.CType) : Clight.Expr :=
   match type with
   | .int .i8 _ _ | .int .i16 _ _ | .int .ibool _ _ => .cast value type
-  | _ => value
+  | .int .i32 _ _ | .void | .long .. | .float .. | .pointer .. | .array ..
+    | .function .. | .struct .. | .union .. => value
 
 /-- `lean_intN_dec_eq`, `lean_intN_dec_lt` and `lean_intN_dec_le` at the `operation` `==`, `<`
 and `<=`: `intN_t lhs = (intN_t)a1; intN_t rhs = (intN_t)a2; return lhs op rhs;` for `a1` and

@@ -47,6 +47,10 @@ through the inner block; on the slow arm the outer flag reads `1`.
   `ResetReuseEntryHeldCells` of the body of an enclosing `resetjp` has a counted simulation when
   its body has one on each arm of the enclosing block, keeping `ResetOuterFast` with the enclosing
   reuse cell open, or `ResetOuterSlow`.
+  `JumpStructuralEnvironment.countedCoveredResetNestedKeptExtra` is the same with a kept fact of
+  the enclosing blocks and one further entry premise that the block's steps keep;
+  `JumpStructuralEnvironment.countedCoveredResetNestedKeptRecursive` is its case at the premise
+  `True`.
 * `letHeld` and `letsHeld`: the owned locals after a `let` and after `let`s: a literal keeps
   them, a constructor with a runtime field puts its local in place of its arguments, any other
   value puts its local in front. `letsReady`: the check along `let`s that each binds a fresh name
@@ -1075,23 +1079,16 @@ theorem _root_.CertiLean.Runtime.State.CountedAt.write_heap {state : CertiLean.R
 
 namespace JumpStructuralEnvironment
 
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.EmitC.SemanticBridge in
-open CertiLean.CompCert.V318.Concrete.Laws in
-/--
-**A reset block in the body of an enclosing reset block, with a kept fact.** The theorem
-`countedCoveredResetNestedRecursive` together with a fact `keep` of the enclosing blocks: for every
-fact `keep` that each write of a local named by no local of `guarded` keeps (`keepWrite`) and each
-count erasure that keeps the objects at the open cells `cells` keeps (`keepErasure`), when no local
-of `guarded` has the name of `c`, `t`, `f` or a projected local (`guardedFresh`) and the body of
-the block has a simulation on each arm at the facts of that theorem and `keep`, the block has a
-simulation at its entry fact and `keep`. On each arm `countedCoveredResetEntryCellsRecursive` keeps
-the arm's fact and `keep` together (the guarded locals of both, and the open cells of the fast arm
-contain `cells`). With `keep` the facts of further enclosing blocks, it gives a reset block at every
-nesting depth.
--/
-theorem countedCoveredResetNestedKeptRecursive
+section NestedKept
+
+open CertiLean.EmitC.GeneratedMain
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.CompCert.V318.Concrete.Laws
+
+/-! The two theorems below share the premises of the nested reset block with a kept fact. -/
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1194,6 +1191,157 @@ theorem countedCoveredResetNestedKeptRecursive
     (keepErasure : ∀ {state later : CertiLean.Runtime.State}, keep state →
       later.CountErasure state →
       (∀ cell ∈ cells, later.heap cell = state.heap cell) → keep later)
+
+include projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
+    directTarget exclusive objectLayout namesNodup incrementHeader decrementHeader functionNames
+    compatibility argumentsEnvironment header structural switch params typed declarationType
+    discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct named
+    outerFresh guardedFresh keepWrite keepErasure
+
+/--
+`countedCoveredResetNestedKeptRecursive` under one further entry premise `extra` that the steps of
+the block keep (`KeepsLetAssign`, `KeepsJump`, `KeepsIncrementZero`, `KeepsDecrement`,
+`KeepsRelease`, `KeepsPreserveTarget`), on the entry premises of the block and of the bodies of both
+arms, for every premise `extra` with these laws and every frame, list of owned locals, list of open
+cells, fact `keep` and list of guarded locals there: each arm is
+`countedCoveredResetEntryCellsExtra`. The theorem below is its case at `extra := True`.
+-/
+theorem countedCoveredResetNestedKeptExtra
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (extraLetAssign : KeepsLetAssign extra) (extraJump : KeepsJump extra)
+    (extraIncrement : KeepsIncrementZero extra) (extraDecrement : KeepsDecrement extra)
+    (extraRelease : KeepsRelease extra) (extraPreserve : KeepsPreserveTarget extra)
+    (fastRecursive : ∀ cell : CertiLean.Runtime.Address,
+      ∀ {bodyContinuation :
+          ClightSemantics.Continuation (clightModel program runtime)},
+        bodyContinuation.callContinuation = executionContinuation.callContinuation →
+          ∀ {surfaceBody : Surface.Statement}
+            {bodyInitialState bodyFinalState : ToClight.State}
+            {clightBodies : List Clight.Statement}
+            (bodyLowering :
+              SingletonEmittedCodeLowering directContext
+                LP64ClightContext.context decl.value surfaceBody
+                bodyInitialState bodyFinalState clightBodies),
+            LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+              primitives ids.release.projection directContext lowered functionContinuation
+              bodyContinuation targetLocals rootAllocation (sourceJoins.insert decl)
+              sourceResult resultRelation decl.value bodyLowering.lowering.clightJoins root
+              (entryPremises :=
+                [CountsReady headroom,
+                  fun _ sourceState _ => ResetReuseEntryHeldCells directContext
+                    (.heap cell :: frame) (sw.masked ++ owned) sw.masked indices sw.size
+                    token.fvarId flag.fvarId (cell :: cells) sourceState ∧
+                      ResetOuterFast outerMasked outerIndices outerSize outerToken
+                        outerFlag cell sourceState ∧ keep sourceState,
+                  extra]))
+    (slowRecursive :
+      ∀ {bodyContinuation :
+          ClightSemantics.Continuation (clightModel program runtime)},
+        bodyContinuation.callContinuation = executionContinuation.callContinuation →
+          ∀ {surfaceBody : Surface.Statement}
+            {bodyInitialState bodyFinalState : ToClight.State}
+            {clightBodies : List Clight.Statement}
+            (bodyLowering :
+              SingletonEmittedCodeLowering directContext
+                LP64ClightContext.context decl.value surfaceBody
+                bodyInitialState bodyFinalState clightBodies),
+            LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+              primitives ids.release.projection directContext lowered functionContinuation
+              bodyContinuation targetLocals rootAllocation (sourceJoins.insert decl)
+              sourceResult resultRelation decl.value bodyLowering.lowering.clightJoins root
+              (entryPremises :=
+                [CountsReady headroom,
+                  fun _ sourceState _ => ResetReuseEntryHeldCells directContext frame
+                    (sw.masked ++ owned) sw.masked indices sw.size token.fvarId flag.fvarId
+                    cells sourceState ∧
+                      ResetOuterSlow directContext owned outerFlag sourceState ∧
+                        keep sourceState,
+                  extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      ids.release.projection directContext lowered functionContinuation executionContinuation
+      targetLocals rootAllocation sourceJoins sourceResult resultRelation (.jp decl next)
+      clightTail root
+      (entryPremises :=
+        [CountsReady (headroom + sw.masked.length),
+          fun _ source _ => (ResetReuseEntryHeldCells directContext frame (sw.origin :: owned)
+            outerMasked outerIndices outerSize outerToken outerFlag cells source ∧
+            ResetPositions sw.origin sw.released sw.masked indices source ∧
+            ObjectLocalsBoxed directContext (sw.masked ++ owned) source) ∧ keep source,
+          extra]) := by
+  intro valid avoids below unreserved _ _ _ _ _ located counts holds extraHeld
+  obtain ⟨⟨entry, positions, boxed⟩, kept⟩ := holds
+  rcases entry with ⟨cell, fields, flagRead, cellFact, tokenRead, object, maskedReads, nonScalar,
+    length⟩ | ⟨flagRead, cellFact, heldBoxed⟩
+  · have recursive := countedCoveredResetEntryCellsExtra (frame := .heap cell :: frame)
+      (cells := cell :: cells) (clightTail := clightTail)
+      (keep := fun state =>
+        ResetOuterFast outerMasked outerIndices outerSize outerToken outerFlag cell state ∧
+          keep state)
+      (guarded := guarded ++ outerToken :: outerFlag :: outerMasked)
+      projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
+      directTarget exclusive objectLayout namesNodup incrementHeader decrementHeader
+      functionNames compatibility argumentsEnvironment header structural switch params typed
+      declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh
+      flagFresh distinct
+      (fun other member => by
+        rcases List.mem_cons.mp member with rfl | member
+        · exact List.mem_cons_self
+        · exact List.mem_cons_of_mem _ (named other member))
+      (fun other member =>
+        (List.mem_append.mp member).elim (guardedFresh other) (outerFresh other))
+      (fun kept fresh =>
+        ⟨kept.1.write fun other member => fresh other (List.mem_append_right _ member),
+          keepWrite kept.2 fun other member => fresh other (List.mem_append_left _ member)⟩)
+      (fun kept erasure heaps =>
+        ⟨kept.1.of_reads (fun id _ => erasure.read id) (heaps _ List.mem_cons_self),
+          keepErasure kept.2 erasure fun other member =>
+            heaps other (List.mem_cons_of_mem _ member)⟩)
+      extraLetAssign extraJump extraIncrement extraDecrement extraRelease extraPreserve
+      (fastRecursive cell)
+    exact recursive valid avoids below unreserved located counts
+      ⟨⟨(ResetCellsFact.cons_owned_iff tokenRead).mp cellFact, fun _ _ => positions, boxed⟩,
+        ⟨flagRead, tokenRead, fields, object, maskedReads, nonScalar, length⟩, kept⟩ extraHeld
+  · have recursive := countedCoveredResetEntryCellsExtra (clightTail := clightTail)
+      (keep := fun state => ResetOuterSlow directContext owned outerFlag state ∧ keep state)
+      (guarded := guarded ++ outerFlag :: owned)
+      projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
+      directTarget exclusive objectLayout namesNodup incrementHeader decrementHeader
+      functionNames compatibility argumentsEnvironment header structural switch params typed
+      declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh
+      flagFresh distinct named
+      (fun other member => by
+        rcases List.mem_append.mp member with member | member
+        · exact guardedFresh other member
+        rcases List.mem_cons.mp member with rfl | member
+        · exact outerFresh _ (List.mem_cons_of_mem _ List.mem_cons_self)
+        · have inner : other ∈ sw.masked ++ sw.origin :: owned :=
+            List.mem_append_right _ (List.mem_cons_of_mem _ member)
+          exact ⟨checkFresh other (List.mem_append_right _ member), tokenFresh other inner,
+            flagFresh other inner, fun pair pairMember => (releasedFresh pair pairMember).2 other
+              inner⟩)
+      (fun kept fresh =>
+        ⟨kept.1.write fun other member => fresh other (List.mem_append_right _ member),
+          keepWrite kept.2 fun other member => fresh other (List.mem_append_left _ member)⟩)
+      (fun kept erasure heaps => ⟨kept.1.of_reads erasure.read, keepErasure kept.2 erasure heaps⟩)
+      extraLetAssign extraJump extraIncrement extraDecrement extraRelease extraPreserve
+      slowRecursive
+    exact recursive valid avoids below unreserved located counts
+      ⟨⟨cellFact, fun _ _ => positions, boxed⟩,
+        ⟨flagRead, heldBoxed.subset fun _ member => List.mem_cons_of_mem _ member⟩, kept⟩ extraHeld
+
+/--
+**A reset block in the body of an enclosing reset block, with a kept fact.** The theorem
+`countedCoveredResetNestedRecursive` together with a fact `keep` of the enclosing blocks: for every
+fact `keep` that each write of a local named by no local of `guarded` keeps (`keepWrite`) and each
+count erasure that keeps the objects at the open cells `cells` keeps (`keepErasure`), when no local
+of `guarded` has the name of `c`, `t`, `f` or a projected local (`guardedFresh`) and the body of
+the block has a simulation on each arm at the facts of that theorem and `keep`, the block has a
+simulation at its entry fact and `keep`. On each arm `countedCoveredResetEntryCellsRecursive` keeps
+the arm's fact and `keep` together (the guarded locals of both, and the open cells of the fast arm
+contain `cells`). With `keep` the facts of further enclosing blocks, it gives a reset block at every
+nesting depth.
+-/
+theorem countedCoveredResetNestedKeptRecursive
     (fastRecursive : ∀ cell : CertiLean.Runtime.Address,
       ∀ {bodyContinuation :
           ClightSemantics.Continuation (clightModel program runtime)},
@@ -1246,108 +1394,32 @@ theorem countedCoveredResetNestedKeptRecursive
           outerMasked outerIndices outerSize outerToken outerFlag cells source ∧
         ResetPositions sw.origin sw.released sw.masked indices source ∧
         ObjectLocalsBoxed directContext (sw.masked ++ owned) source) ∧ keep source)
-      (.jp decl next) root clightTail := by
-  refine CountedLocatedRecursiveWith.of_exists
-    (facts := fun (arm : Option CertiLean.Runtime.Address) source => match arm with
-      | some cell => (ResetCellsFact (.heap cell :: frame) (sw.origin :: owned) (cell :: cells) []
-            source ∧ ResetPositions sw.origin sw.released sw.masked indices source ∧
-          ObjectLocalsBoxed directContext (sw.masked ++ owned) source) ∧
-        ResetOuterFast outerMasked outerIndices outerSize outerToken outerFlag cell source ∧
-          keep source
-      | none => (ResetCellsFact frame (sw.origin :: owned) cells [] source ∧
-          ResetPositions sw.origin sw.released sw.masked indices source ∧
-          ObjectLocalsBoxed directContext (sw.masked ++ owned) source) ∧
-        ResetOuterSlow directContext owned outerFlag source ∧ keep source)
-    (fun source holds => ?_) (fun arm => ?_)
-  · obtain ⟨⟨entry, positions, boxed⟩, kept⟩ := holds
-    rcases entry with ⟨cell, fields, flagRead, cellFact, tokenRead, object, maskedReads, nonScalar,
-      length⟩ | ⟨flagRead, cellFact, heldBoxed⟩
-    · exact ⟨some cell, ⟨(ResetCellsFact.cons_owned_iff tokenRead).mp cellFact, positions, boxed⟩,
-        ⟨flagRead, tokenRead, fields, object, maskedReads, nonScalar, length⟩, kept⟩
-    · exact ⟨none, ⟨cellFact, positions, boxed⟩, ⟨flagRead,
-        heldBoxed.subset fun _ member => List.mem_cons_of_mem _ member⟩, kept⟩
-  · cases arm with
-    | some cell =>
-      have recursive := countedCoveredResetEntryCellsRecursive (frame := .heap cell :: frame)
-        (cells := cell :: cells) (clightTail := clightTail)
-        (keep := fun state =>
-          ResetOuterFast outerMasked outerIndices outerSize outerToken outerFlag cell state ∧
-            keep state)
-        (guarded := guarded ++ outerToken :: outerFlag :: outerMasked)
-        projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
-        directTarget exclusive objectLayout namesNodup incrementHeader decrementHeader
-        functionNames compatibility argumentsEnvironment header structural switch params typed
-        declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh
-        flagFresh distinct
-        (fun other member => by
-          rcases List.mem_cons.mp member with rfl | member
-          · exact List.mem_cons_self
-          · exact List.mem_cons_of_mem _ (named other member))
-        (fun other member =>
-          (List.mem_append.mp member).elim (guardedFresh other) (outerFresh other))
-        (fun kept fresh =>
-          ⟨kept.1.write fun other member => fresh other (List.mem_append_right _ member),
-            keepWrite kept.2 fun other member => fresh other (List.mem_append_left _ member)⟩)
-        (fun kept erasure heaps =>
-          ⟨kept.1.of_reads (fun id _ => erasure.read id) (heaps _ List.mem_cons_self),
-            keepErasure kept.2 erasure fun other member =>
-              heaps other (List.mem_cons_of_mem _ member)⟩)
-        (fastRecursive cell)
-      intro valid avoids below unreserved _ _ _ _ _ located counts holds
-      exact recursive valid avoids below unreserved located counts
-        ⟨⟨holds.1.1, fun _ _ => holds.1.2.1, holds.1.2.2⟩, holds.2⟩
-    | none =>
-      have recursive := countedCoveredResetEntryCellsRecursive (clightTail := clightTail)
-        (keep := fun state => ResetOuterSlow directContext owned outerFlag state ∧ keep state)
-        (guarded := guarded ++ outerFlag :: owned)
-        projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
-        directTarget exclusive objectLayout namesNodup incrementHeader decrementHeader
-        functionNames compatibility argumentsEnvironment header structural switch params typed
-        declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh
-        flagFresh distinct named
-        (fun other member => by
-          rcases List.mem_append.mp member with member | member
-          · exact guardedFresh other member
-          rcases List.mem_cons.mp member with rfl | member
-          · exact outerFresh _ (List.mem_cons_of_mem _ List.mem_cons_self)
-          · have inner : other ∈ sw.masked ++ sw.origin :: owned :=
-              List.mem_append_right _ (List.mem_cons_of_mem _ member)
-            exact ⟨checkFresh other (List.mem_append_right _ member), tokenFresh other inner,
-              flagFresh other inner, fun pair pairMember => (releasedFresh pair pairMember).2 other
-                inner⟩)
-        (fun kept fresh =>
-          ⟨kept.1.write fun other member => fresh other (List.mem_append_right _ member),
-            keepWrite kept.2 fun other member => fresh other (List.mem_append_left _ member)⟩)
-        (fun kept erasure heaps => ⟨kept.1.of_reads erasure.read, keepErasure kept.2 erasure heaps⟩)
-        slowRecursive
-      intro valid avoids below unreserved _ _ _ _ _ located counts holds
-      exact recursive valid avoids below unreserved located counts
-        ⟨⟨holds.1.1, fun _ _ => holds.1.2.1, holds.1.2.2⟩, holds.2⟩
+      (.jp decl next) root clightTail :=
+  LocatedRecursiveWith.withTrue_iff.mp
+    (countedCoveredResetNestedKeptExtra (extra := fun _ _ _ => True) projection_eq certificate
+      composites_eq includes decrementRefinement checkedProgramInput directTarget exclusive
+      objectLayout namesNodup incrementHeader decrementHeader functionNames compatibility
+      argumentsEnvironment header structural switch params typed declarationType discriminantType
+      releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct named outerFresh
+      guardedFresh keepWrite keepErasure (by unfold KeepsLetAssign; intros; trivial)
+      (by unfold KeepsJump; intros; trivial) (by unfold KeepsIncrementZero; intros; trivial)
+      (by unfold KeepsDecrement; intros; trivial) (by unfold KeepsRelease; intros; trivial)
+      (by unfold KeepsPreserveTarget; intros; trivial)
+      (fun cell {_} callContinuation_eq {_ _ _ _} bodyLowering =>
+        LocatedRecursiveWith.withTrue_iff.mpr (fastRecursive cell callContinuation_eq bodyLowering))
+      fun {_} callContinuation_eq {_ _ _ _} bodyLowering =>
+        LocatedRecursiveWith.withTrue_iff.mpr (slowRecursive callContinuation_eq bodyLowering))
 
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.EmitC.SemanticBridge in
-open CertiLean.CompCert.V318.Concrete.Laws in
-/--
-**A reset block in the body of an enclosing reset block.** Under lexical entries anchored at `root`
-and before the Clight tail `clightTail`, the reset block `jp resetjp t f := body; next` of
-`countedCoveredResetEntryCellsRecursive` (with the origin `x`) has a counted simulation from
-`headroom + masked.length` at the entry fact `ResetReuseEntryHeldCells directContext frame
-(x :: owned) outerMasked outerIndices outerSize outerToken outerFlag cells` of the body of an
-enclosing `resetjp` with the token `outerToken` and the flag `outerFlag`, with `ResetPositions` and
-`ObjectLocalsBoxed` of the block, for every frame, list of owned locals, list `cells` of open reuse
-cells, each named by a frame value (`named`), and enclosing field locals, indices and size, under
-the premises of that theorem, when no local of `outerToken :: outerFlag :: outerMasked` has the
-name of `c`, `t`, `f` or a projected local (`outerFresh`) and the body of the block has a
-simulation on each arm of the enclosing block: with the enclosing reuse cell `cell` open, its value
-in front of the frame, and `ResetOuterFast` (`fastRecursive`), and at `cells` with `ResetOuterSlow`
-of `owned` (`slowRecursive`). On the fast arm the enclosing token's value moves to the frame
-(`ResetCellsFact.cons_owned_iff`); on each arm the block is `countedCoveredResetEntryCellsRecursive`
-at that fact, whose writes and steps keep it (`ResetOuterFast.write`, `ResetOuterFast.of_reads`,
-`ResetOuterSlow.write`, `ResetOuterSlow.of_reads`); and `CountedLocatedRecursiveWith.of_exists`
-joins the two arms. It is `countedCoveredResetNestedKeptRecursive` at the fact `True`.
--/
-theorem countedCoveredResetNestedRecursive
+end NestedKept
+
+section ResetNested
+
+open CertiLean.EmitC.GeneratedMain
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.CompCert.V318.Concrete.Laws
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1440,6 +1512,33 @@ theorem countedCoveredResetNestedRecursive
     (outerFresh : ∀ other ∈ outerToken :: outerFlag :: outerMasked, other.name ≠ sw.check.name ∧
       other.name ≠ token.fvarId.name ∧ other.name ≠ flag.fvarId.name ∧
       ∀ pair ∈ sw.released, other.name ≠ pair.1.name)
+
+include projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
+    directTarget exclusive objectLayout namesNodup incrementHeader decrementHeader functionNames
+    compatibility argumentsEnvironment header structural switch params typed declarationType
+    discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct named
+    outerFresh
+
+/--
+**A reset block in the body of an enclosing reset block.** Under lexical entries anchored at `root`
+and before the Clight tail `clightTail`, the reset block `jp resetjp t f := body; next` of
+`countedCoveredResetEntryCellsRecursive` (with the origin `x`) has a counted simulation from
+`headroom + masked.length` at the entry fact `ResetReuseEntryHeldCells directContext frame
+(x :: owned) outerMasked outerIndices outerSize outerToken outerFlag cells` of the body of an
+enclosing `resetjp` with the token `outerToken` and the flag `outerFlag`, with `ResetPositions` and
+`ObjectLocalsBoxed` of the block, for every frame, list of owned locals, list `cells` of open reuse
+cells, each named by a frame value (`named`), and enclosing field locals, indices and size, under
+the premises of that theorem, when no local of `outerToken :: outerFlag :: outerMasked` has the
+name of `c`, `t`, `f` or a projected local (`outerFresh`) and the body of the block has a
+simulation on each arm of the enclosing block: with the enclosing reuse cell `cell` open, its value
+in front of the frame, and `ResetOuterFast` (`fastRecursive`), and at `cells` with `ResetOuterSlow`
+of `owned` (`slowRecursive`). On the fast arm the enclosing token's value moves to the frame
+(`ResetCellsFact.cons_owned_iff`); on each arm the block is `countedCoveredResetEntryCellsRecursive`
+at that fact, whose writes and steps keep it (`ResetOuterFast.write`, `ResetOuterFast.of_reads`,
+`ResetOuterSlow.write`, `ResetOuterSlow.of_reads`); and `CountedLocatedRecursiveWith.of_exists`
+joins the two arms. It is `countedCoveredResetNestedKeptRecursive` at the fact `True`.
+-/
+theorem countedCoveredResetNestedRecursive
     (fastRecursive : ∀ cell : CertiLean.Runtime.Address,
       ∀ {bodyContinuation :
           ClightSemantics.Continuation (clightModel program runtime)},
@@ -1574,98 +1673,6 @@ fast case of that entry fact (`ResetOuterFast.entry`); on the slow arm it keeps 
 writes to `z` a counted object (`State.CountedAt.write_heap`).
 -/
 theorem countedCoveredResetNestedLiteralsReuseRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : DataRuntimeHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {headroom : Nat}
-    (projection_eq :
-      ids.release.projection = Program.GeneratedMainInlineHeader.identifiers.projection)
-    (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
-    (composites_eq : program.composites = GeneratedMain.Clight1Execution.Layout.composites)
-    (includes : RefCountRuntimeLayer.Includes runtime)
-    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
-    (checkedProgramInput : program.input = certified.program)
-    (directTarget : directContext.target = Surface.TargetModel.lp64)
-    (exclusive :
-      DataRuntimeHeaderClight.ExclusiveBoundaryCertificate LP64ClightContext.context
-        runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
-    (objectLayout :
-      program.composites ids.release.projection.objectComposite =
-        some ids.release.projection.objectLayout)
-    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
-    (incrementHeader :
-      OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (decrementHeader :
-      OwnershipDecrementHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
-        runtimeHeader)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        directContext lowered.function)
-    (compatibility :
-      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
-    (argumentsEnvironment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (header :
-      Clight1.BoxHeader.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    {root : Option LexicalRoot}
-    (structural :
-      JumpStructuralEnvironment program runtime ids.release.projection
-        directContext lowered functionContinuation root)
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {fuel : Nat} {decl : FunDecl .impure} {next : Code .impure}
-    {sw : Source.Ownership.ResetSwitch} {clightTail : List Clight.Statement}
-    {token flag : Param .impure}
-    {frame : List CertiLean.Runtime.Value} {owned : List FVarId} {indices : List Nat}
-    {cells : List CertiLean.Runtime.Address}
-    (switch : Source.Ownership.resetSwitchOf? fuel decl next = some sw)
-    (params : decl.params.toList = [token, flag])
-    (typed : Source.Ownership.resetArmsTyped next = true)
-    (declarationType :
-      ∀ {declaration : LetDecl .impure} {rest : Code .impure},
-        next = .let declaration rest → declaration.type = ImpureType.uint8)
-    (discriminantType : directContext.localType sw.check = some ImpureType.uint8)
-    (releasedFresh : ∀ pair ∈ sw.released, sw.origin.name ≠ pair.1.name ∧
-      ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ pair.1.name)
-    (checkReleased : ∀ pair ∈ sw.released, pair.1.name ≠ sw.check.name)
-    (checkFresh : ∀ other ∈ sw.masked ++ owned, other.name ≠ sw.check.name)
-    (tokenFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ token.fvarId.name)
-    (flagFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ flag.fvarId.name)
-    (distinct : token.fvarId.name ≠ flag.fvarId.name)
-    (named : ∀ cell ∈ cells, CertiLean.Runtime.Value.heap cell ∈ frame)
-    {outerMasked : List FVarId} {outerIndices : List Nat} {outerSize : Nat}
-    {outerToken outerFlag : FVarId}
-    (outerFresh : ∀ other ∈ outerToken :: outerFlag :: outerMasked, other.name ≠ sw.check.name ∧
-      other.name ≠ token.fvarId.name ∧ other.name ≠ flag.fvarId.name ∧
-      ∀ pair ∈ sw.released, other.name ≠ pair.1.name)
     (constructorIncludes : ConstructorRuntimeLayer.Includes runtime program ids.release.projection)
     (setterIncludes : ScalarSetRuntimeLayer.Includes runtime program)
     (objectSetHeader :
@@ -1926,6 +1933,8 @@ theorem countedCoveredResetNestedLiteralsReuseRecursive
               rcases List.mem_cons.mp member with rfl | member
               · exact List.mem_cons_self
               · exact List.mem_cons_of_mem _ (restKept id member), holds.2.2⟩))
+
+end ResetNested
 
 end JumpStructuralEnvironment
 

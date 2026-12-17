@@ -113,65 +113,51 @@ theorem parameterLowering_sourceIdentifiersAgree :
 /-- `firstExport` as a generated callee of `checked`: its emitted placement, readiness facts and
 parameter origin, each computed by the kernel from the recorded module. -/
 noncomputable def firstExportCallee (clightRuntime : Concrete.Runtime.Interface) :
-    GeneratedCallee checked clightRuntime where
-  baseContext := resolved.context CertiLean.EndToEnd.FirstExport.runtime
-  directContext := directContext
-  declaration := internalDeclaration
-  code := internalCode
-  info := information
-  lowered := lowered
-  placement := placement clightRuntime .stop
-  outerEmpty := rfl
-  joinPoints := emitJoinPoints_eq
-  context_eq := rfl
-  functionInfo := requireFunction_eq
-  active := by decide
-  value := value_eq
-  functionEmission := definition_eq
-  parametersReady := functionSectionCertificate.functionParametersCNamesReady declaration_mem
-  boxedParametersReady := functionSectionCertificate.boxedEntryParametersReady declaration_mem
-  labelsUnique :=
-    functionSectionCertificate.codeGeneratedLabelsUnique declaration_mem value_eq
-  cNamesReady := functionSectionCertificate.codeCNamesReady declaration_mem value_eq
-  joinResolutionReady :=
-    functionSectionCertificate.codeJoinResolutionReady declaration_mem value_eq
-  jumpTypesReady := functionSectionCertificate.codeJumpTypesReady declaration_mem value_eq
-  selfCallsReady := selfCallsReady
-  partialApplicationsReady := ⟨programPartialApplicationsReady _⟩
-  objectRepresentationsReady :=
-    functionSectionCertificate.codeObjectRepresentationsReady declaration_mem value_eq
-  scalarBoxingReady :=
-    functionSectionCertificate.codeScalarBoxingReady declaration_mem value_eq
-  returnTypesReady :=
-    functionSectionCertificate.codeReturnTypesReady declaration_mem value_eq
-  partialApplicationLocalsReady :=
-    PartialApplicationLocalReadiness.Environment.empty ⟨partialApplicationsReady⟩
-  globals := GlobalInfo.empty
-  globalsCovered := Readiness.ContextCoversGlobals.empty directContext
-  ready := codeReady GlobalInfo.empty
-  origins := .cons parameterOrigin .nil
-  parameters_eq := lowered_parameters
-  namesNodup := by
-    rw [lowered_parameters, lowered_variables]
-    simp [CertiLean.EndToEnd.sourceIdentifier_eq_iff]
-  parametersByValue := by
-    rw [lowered_parameters]
-    intro binding member
-    simp only [List.mem_singleton] at member
-    subst member
-    exact .pointer _ _
-  loweringIdentifiers := parameterLowering_sourceIdentifiersAgree
-  localNamesInjective :=
-    EndToEnd.localNamesInjective_forDeclaration
-      (by decide +kernel)
-  parametersNodup := by decide +kernel
-  parameterTypes := by
-    intro binding member
-    have members : internalDeclaration.params.toList =
-        [EndToEnd.parameter 1 (.num `p 1) EndToEnd.obj] := rfl
-    rw [members, List.mem_singleton] at member
-    subst member
-    exact directContext_localType
+    GeneratedCallee checked clightRuntime := { functionSectionCertificate.bodyReadiness declaration_mem value_eq with
+    baseContext := resolved.context CertiLean.EndToEnd.FirstExport.runtime
+    directContext := directContext
+    declaration := internalDeclaration
+    code := internalCode
+    info := information
+    lowered := lowered
+    placement := placement clightRuntime .stop
+    outerEmpty := rfl
+    joinPoints := emitJoinPoints_eq
+    context_eq := rfl
+    functionInfo := requireFunction_eq
+    active := by decide
+    value := value_eq
+    functionEmission := definition_eq
+    selfCallsReady := selfCallsReady
+    partialApplicationsReady := ⟨programPartialApplicationsReady _⟩
+    partialApplicationLocalsReady :=
+      PartialApplicationLocalReadiness.Environment.empty ⟨partialApplicationsReady⟩
+    globals := GlobalInfo.empty
+    globalsCovered := Readiness.ContextCoversGlobals.empty directContext
+    ready := codeReady GlobalInfo.empty
+    origins := .cons parameterOrigin .nil
+    parameters_eq := lowered_parameters
+    namesNodup := by
+      rw [lowered_parameters, lowered_variables]
+      simp [CertiLean.EndToEnd.sourceIdentifier_eq_iff]
+    parametersByValue := by
+      rw [lowered_parameters]
+      intro binding member
+      simp only [List.mem_singleton] at member
+      subst member
+      exact .pointer _ _
+    loweringIdentifiers := parameterLowering_sourceIdentifiersAgree
+    localNamesInjective :=
+      EndToEnd.localNamesInjective_forDeclaration
+        (by decide +kernel)
+    parametersNodup := by decide +kernel
+    parameterTypes := by
+      intro binding member
+      have members : internalDeclaration.params.toList =
+          [EndToEnd.parameter 1 (.num `p 1) EndToEnd.obj] := rfl
+      rw [members, List.mem_singleton] at member
+      subst member
+      exact directContext_localType }
 
 /-! ## The caller heap -/
 

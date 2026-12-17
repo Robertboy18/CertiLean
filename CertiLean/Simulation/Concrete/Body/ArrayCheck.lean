@@ -101,13 +101,13 @@ theorem functionAt_of_mem {definitions : List (Clight.Ident × Clight.GlobDef)}
       rw [List.map_cons, List.nodup_cons] at nodup
       rcases List.mem_cons.mp member with same | inRest
       · subst same
-        simp [functionAt, List.find?_cons]
+        simp [functionAt]
       · have different : entry.1.toNat ≠ identifier.toNat := fun equal => by
           apply nodup.1
           rw [Clight.Positive.toNat_injective equal]
           exact List.mem_map_of_mem (f := Prod.fst) inRest
         have skip : functionAt (entry :: rest) identifier = functionAt rest identifier := by
-          simp [functionAt, List.find?_cons, different]
+          simp [functionAt, different]
         rw [skip]
         exact inductionHypothesis nodup.2 inRest
 
@@ -252,6 +252,7 @@ def isVariableArgument : Arg .impure → Bool
 section ByteComparisons
 
 attribute [local instance high] EmitC.Utf8.Name.bytesBEq EmitC.Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 /-- The operation of the `Array` table named `name`, by the UTF-8 bytes of the names. -/
 def _root_.CertiLean.Source.Model.ArrayOp.ofName? (name : Name) :

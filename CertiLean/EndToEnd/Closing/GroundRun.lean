@@ -19,9 +19,9 @@ and returns it, this module proves the run:
 * `readReturn?_run`: such a body, under `Primitives.withGroundStatics` of every primitives with
   calls closed over every module, runs from every state whose heap holds an uncounted object at
   the address of the static, returns that address, and keeps the heap and the frontier;
-* `casesReturn?`: for the body `cases x ...` on a parameter `x` of distinct parameter names and a
-  tag, the position of `x` among the parameters and the static that the arm selected for the tag
-  (`selectAlt?`) reads and returns (`readReturn?`);
+* `casesReturn?`: for a parameter case, optionally under one parameterless join, the position
+  of the discriminant among distinct parameters and the static selected for the tag. The arm
+  reads and returns it directly, or jumps without arguments to that join's read-and-return;
 * `casesReturn?_run`: such a body, entered with arguments whose value at that position has that
   tag (`Value.caseTag?`), runs from the frame that binds the parameters, returns the address of
   the static and keeps the heap and the frontier;
@@ -70,8 +70,8 @@ A read-and-return body of the name of an entry of `statics` (`readReturn?`), und
 every module `P`, runs from every state whose heap holds an uncounted object at the address of the
 name: it returns that address, in a state with the same heap and frontier.
 -/
-theorem readReturn?_run {primitives : CertiLean.Runtime.Primitives} {statics : GroundStatics}
-    (P : List (Decl .impure)) {code : Code .impure} {name : Name}
+theorem readReturn?_runAt {primitives : CertiLean.Runtime.Primitives} {statics : GroundStatics}
+    {joins : JoinEnv} (P : List (Decl .impure)) {code : Code .impure} {name : Name}
     (read : readReturn? code = some name) {identifier : Clight.Ident}
     (member : (name, identifier) ∈ statics.pointers) {state : CertiLean.Runtime.State}
     {object : CertiLean.Runtime.HeapObject}
@@ -81,7 +81,7 @@ theorem readReturn?_run {primitives : CertiLean.Runtime.Primitives} {statics : G
       Exec
           (CertiLean.Runtime.model
             ((primitives.withGroundStatics statics.staticAddress).closeCalls P))
-          .empty state code (.returned (.heap (statics.address name)) bodyState) ∧
+          joins state code (.returned (.heap (statics.address name)) bodyState) ∧
         bodyState.heap = state.heap ∧ bodyState.next = state.next := by
   have call :
       (CertiLean.Runtime.model
@@ -107,10 +107,72 @@ theorem readReturn?_run {primitives : CertiLean.Runtime.Primitives} {statics : G
     · exact read_write_of_name_eq same
   · cases read
 
+
+/-- The empty-join-environment instance of `readReturn?_runAt`. -/
+theorem readReturn?_run {primitives : CertiLean.Runtime.Primitives} {statics : GroundStatics}
+    (P : List (Decl .impure)) {code : Code .impure} {name : Name}
+    (read : readReturn? code = some name) {identifier : Clight.Ident}
+    (member : (name, identifier) ∈ statics.pointers) {state : CertiLean.Runtime.State}
+    {object : CertiLean.Runtime.HeapObject}
+    (lookup : state.heap (statics.address name) = some object)
+    (uncounted : object.header.references = .uncounted) :
+    ∃ bodyState : CertiLean.Runtime.State,
+      Exec
+          (CertiLean.Runtime.model
+            ((primitives.withGroundStatics statics.staticAddress).closeCalls P))
+          .empty state code (.returned (.heap (statics.address name)) bodyState) ∧
+        bodyState.heap = state.heap ∧ bodyState.next = state.next :=
+  readReturn?_runAt P read member lookup uncounted
+
+/-- A read-and-return arm, or a jump with no arguments to the given join whose body is a
+read-and-return. The caller separately checks that the join has no parameters. -/
+def readReturnWithJoin? (declaration : FunDecl .impure) : Code .impure → Option Name
+  | .jmp target arguments =>
+      if (target == declaration.fvarId) && arguments.isEmpty then readReturn? declaration.value
+      else none
+  | code => readReturn? code
+
+/-- The selected arm either reads the static directly or jumps to the parameterless join that
+reads it. The run keeps heap and frontier under the environment with that join installed. -/
+theorem readReturnWithJoin?_run {primitives : CertiLean.Runtime.Primitives}
+    {statics : GroundStatics} {joins : JoinEnv} (P : List (Decl .impure))
+    {declaration : FunDecl .impure} (parameters : declaration.params = #[])
+    {code : Code .impure} {name : Name}
+    (read : readReturnWithJoin? declaration code = some name) {identifier : Clight.Ident}
+    (member : (name, identifier) ∈ statics.pointers) {state : CertiLean.Runtime.State}
+    {object : CertiLean.Runtime.HeapObject}
+    (lookup : state.heap (statics.address name) = some object)
+    (uncounted : object.header.references = .uncounted) :
+    ∃ bodyState : CertiLean.Runtime.State,
+      Exec
+          (CertiLean.Runtime.model
+            ((primitives.withGroundStatics statics.staticAddress).closeCalls P))
+          (joins.insert declaration) state code
+          (.returned (.heap (statics.address name)) bodyState) ∧
+        bodyState.heap = state.heap ∧ bodyState.next = state.next := by
+  unfold readReturnWithJoin? at read
+  split at read
+  · rename_i target arguments
+    split at read
+    · rename_i checked
+      obtain ⟨same, empty⟩ := Bool.and_eq_true_iff.mp checked
+      obtain rfl := Array.isEmpty_iff.mp empty
+      obtain ⟨bodyState, run, heap, frontier⟩ :=
+        readReturn?_runAt (primitives := primitives) (joins := joins.insert declaration)
+          P read member lookup uncounted
+      refine ⟨bodyState, Exec.jump (decl := declaration) ?_ .nil ?_ run, heap, frontier⟩
+      · simp only [JoinEnv.insert, same, ↓reduceIte]
+      · rw [parameters]
+        rfl
+    · cases read
+  · exact readReturn?_runAt (primitives := primitives) P read member lookup uncounted
+
 /-- For the body `code` that cases on a local (`cases x ...`) and the tag `tag`: when the names
 of the parameters `parameters` are distinct and `x` is the parameter at position `index`, and the
-arm that `selectAlt?` selects for `tag` reads the static `name` and returns it (`readReturn?`),
-the pair of `index` and `name`. -/
+arm that `selectAlt?` selects for `tag` reads and returns the static `name`, directly or through
+one parameterless outer join (`readReturnWithJoin?`),
+the pair of `index` and `name`. A single parameterless join before the cases may supply the
+read-and-return body of a selected jump arm (`readReturnWithJoin?`). -/
 def casesReturn? (parameters : List (Param .impure)) (tag : Nat) :
     Code .impure → Option (Nat × Name)
   | .cases cases =>
@@ -118,6 +180,15 @@ def casesReturn? (parameters : List (Param .impure)) (tag : Nat) :
         (parameters.findIdx? fun parameter =>
             decide (parameter.fvarId.name = cases.discr.name)).bind fun index =>
           ((selectAlt? tag cases.alts.toList).bind readReturn?).map (index, ·)
+      else none
+  | .jp declaration (.cases cases) =>
+      if declaration.params.isEmpty then
+        if (parameters.map fun parameter => parameter.fvarId.name).Nodup then
+          (parameters.findIdx? fun parameter =>
+              decide (parameter.fvarId.name = cases.discr.name)).bind fun index =>
+            ((selectAlt? tag cases.alts.toList).bind
+              (readReturnWithJoin? declaration)).map (index, ·)
+        else none
       else none
   | _ => none
 
@@ -183,6 +254,35 @@ theorem casesReturn?_run {primitives : CertiLean.Runtime.Primitives} {statics : 
       exact ⟨bodyState,
         .cases discriminantRead ((CertiLean.Runtime.Value.caseTag?_eq_of_heap_eq entryHeap).trans
           tagged) selected run, bodyHeap.trans entryHeap, bodyNext.trans entryNext⟩
+    · cases returns
+  · rename_i declaration cases
+    split at returns
+    · rename_i empty
+      split at returns
+      · rename_i distinct
+        simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.mk.injEq] at returns
+        obtain ⟨found, foundEq, returned, ⟨body, selected, read⟩, rfl, rfl⟩ := returns
+        obtain ⟨inBounds, sameName, -⟩ := List.findIdx?_eq_some_iff_getElem.mp foundEq
+        have sameFVarId : parameters[found].fvarId = cases.discr :=
+          congrArg FVarId.mk (of_decide_eq_true sameName)
+        have discriminantRead : entryState.read cases.discr = some discriminant := by
+          rw [← sameFVarId]
+          exact bindParams_read_of_mem_zip distinct bound
+            (List.mem_of_getElem? (List.getElem?_zip_eq_some.mpr
+              ⟨List.getElem?_eq_getElem inBounds, argument⟩))
+        obtain ⟨entryHeap, entryNext⟩ := CertiLean.Runtime.State.heap_next_of_bindParams bound
+        have entryLookup : entryState.heap (statics.address returned) = some object := by
+          rw [entryHeap]
+          exact lookup
+        obtain ⟨bodyState, run, bodyHeap, bodyNext⟩ :=
+          readReturnWithJoin?_run (primitives := primitives) (joins := .empty)
+            P (Array.isEmpty_iff.mp empty) read member
+              entryLookup uncounted
+        exact ⟨bodyState,
+          .joinPoint (.cases discriminantRead
+            ((CertiLean.Runtime.Value.caseTag?_eq_of_heap_eq entryHeap).trans tagged)
+            selected run), bodyHeap.trans entryHeap, bodyNext.trans entryNext⟩
+      · cases returns
     · cases returns
   · cases returns
 

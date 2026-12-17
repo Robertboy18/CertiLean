@@ -18,7 +18,7 @@ process entry point over the runtime names they use.
 /-!
 ## Lean runtime boundary for complete generated Clight programs
 
-This module closes the generated program over the Lean 4.35.0 runtime names
+This module closes the generated program over the Lean 4.37.0 runtime names
 used by module initialization and the process entry point. `lean_box` and
 `lean_io_result_mk_ok` use their independently reconstructed header bodies.
 The remaining operations are named external semantic boundaries with the
@@ -63,7 +63,7 @@ structure ExternalSpec where
   result : Clight.CType
 
 /--
-The pinned Lean 4.35.0 runtime header exposes fixed closure-application
+The pinned Lean 4.37.0 runtime header exposes fixed closure-application
 entry points for arities one through sixteen.
 -/
 def closureMaxArgs : Nat :=
@@ -151,8 +151,8 @@ def onceCellType (context : ToClight.Context) : Clight.CType :=
 
 /--
 `lean_object *lean_obj_once_cold(lean_object **loc, lean_once_cell_t *tok,
-lean_object *(*init)(void))` (lean.h:3514), the cold path of the header body `lean_obj_once`
-(lean.h:3516-3521), defined in `object.cpp` of the runtime library. `lean_obj_once` calls it only
+lean_object *(*init)(void))` (lean.h:3819), the cold path of the header body `lean_obj_once`
+(lean.h:3821-3826), defined in `object.cpp` of the runtime library. `lean_obj_once` calls it only
 when the state of `tok` is not 1, so a read of a warm once cell never calls it.
 -/
 def onceColdSpec (context : ToClight.Context) : ExternalSpec where
@@ -163,7 +163,7 @@ def onceColdSpec (context : ToClight.Context) : ExternalSpec where
       Clight.noAttr]
   result := objectPointerType context
 
-/-- The Clight type of the slot of the scalar once read `kind` (`lean.h` lines 3523-3584):
+/-- The Clight type of the slot of the scalar once read `kind` (`lean.h` lines 3828-3889):
 `uint8_t`, `uint16_t`, `uint32_t`, `uint64_t`, `size_t` of the context, `float` and `double`. -/
 def scalarOnceSlotType (context : ToClight.Context) :
     OnceHeaderClight.ScalarOnceKind → Clight.CType
@@ -176,12 +176,12 @@ def scalarOnceSlotType (context : ToClight.Context) :
   | .float => float64Type
 
 /--
-The cold path of the scalar once read `kind` (`lean.h` lines 3523-3584), defined in `object.cpp`
+The cold path of the scalar once read `kind` (`lean.h` lines 3828-3889), defined in `object.cpp`
 of the runtime library: for `kind = .uint8`, `uint8_t lean_uint8_once_cold(uint8_t *loc,
-lean_once_cell_t *tok, uint8_t (*init)(void))` (lean.h:3523), and likewise for `uint16_t`,
+lean_once_cell_t *tok, uint8_t (*init)(void))` (lean.h:3828), and likewise for `uint16_t`,
 `uint32_t`, `uint64_t`, `size_t`, `float` and `double` (`scalarOnceSlotType`; the cold paths
 `lean_float32_once_cold` and `lean_float_once_cold` of the `float` and `double` slots are at
-lean.h:3568 and lean.h:3577). The read `lean_uint8_once` and the others call it only when the
+lean.h:3873 and lean.h:3882). The read `lean_uint8_once` and the others call it only when the
 state of `tok` is not 1, as `lean_obj_once` calls `onceColdSpec`.
 -/
 def scalarOnceColdSpec (context : ToClight.Context)
@@ -260,6 +260,7 @@ def importedInitializationSpec
 section ByteComparisons
 
 attribute [local instance high] Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 /--
 The external declarations of the imported initialization functions, each name once, in the order of its first
@@ -344,23 +345,11 @@ theorem lowerExternal_mem_of_mapM
       context.identifier specification.name = some identifier ∧
         (identifier, .function (externalFundef context specification)) ∈
           definitions := by
-  induction specifications generalizing definitions with
-  | nil =>
-      simp at member
-  | cons head tail inductionHypothesis =>
-      lowering_cases lowered with headDefinition tailDefinitions
-      subst lowered
-      simp only [List.mem_cons] at member
-      rcases member with head_eq | tailMember
-      · subst specification
-        lowering_cases hheadDefinition [lowerExternal] with identifier
-        subst hheadDefinition
-        exact ⟨identifier, hidentifier, by simp⟩
-      · obtain ⟨identifier, identifier_eq, definitionMember⟩ :=
-          inductionHypothesis tailMember htailDefinitions
-        exact
-          ⟨identifier, identifier_eq,
-            List.mem_cons_of_mem headDefinition definitionMember⟩
+  obtain ⟨definition, definitionMember, hheadDefinition⟩ :=
+    EmitC.Readiness.mapM_ok_exists_output lowered member
+  lowering_cases hheadDefinition [lowerExternal] with identifier
+  subst hheadDefinition
+  exact ⟨identifier, hidentifier, definitionMember⟩
 
 def build
     (context : ToClight.Context)

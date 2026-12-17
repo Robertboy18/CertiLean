@@ -424,6 +424,27 @@ variable {cfg : Config} {r : Recording} {e : Evaluation}
 def «section» (valid : e.Valid cfg r) : Resolve.FunctionSection :=
   r.functionSection e.functions valid.functions_eq
 
+/-- The recording resolves to the very section used by its successful evaluation. -/
+theorem resolved_eq (valid : e.Valid cfg r) : r.resolved = .ok valid.section := by
+  have resolved : Resolve.resolveFunctionSection r.emitEnvironment r.localDeclarations
+      r.internalized r.otherModuleDeclarations = .ok valid.section := by
+    unfold Resolve.resolveFunctionSection
+    split
+    · next failed => cases valid.functions_eq.symm.trans failed
+    · next functions found =>
+        have same : e.functions = functions := Except.ok.inj (valid.functions_eq.symm.trans found)
+        subst functions
+        rfl
+  simp only [Recording.resolved, resolved]
+
+/-- The complete C text named by the evaluation is the transparent emitter's output. -/
+theorem output_eq (valid : e.Valid cfg r) : r.output = .ok (e.output r) := by
+  have emitted : valid.section.emit r.runtime = .ok e.unit := valid.stages.emit_eq
+  have initialized : Initialization.initializationAndMainText r.moduleName r.emitEnvironment
+      valid.section.localDeclarations = .ok r.initializationText := valid.stages.initialization_eq
+  simp only [Recording.output, valid.resolved_eq, bind, Except.bind, emitted, initialized,
+    pure, Except.pure, Evaluation.output]
+
 /-- The translation-unit certificate of the C file `e.output r`. -/
 def translationUnit (valid : e.Valid cfg r) :
     Pipeline.GeneratedCTranslationUnitCertificate r.moduleName r.declarationNames

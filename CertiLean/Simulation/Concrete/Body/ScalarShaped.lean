@@ -183,9 +183,8 @@ extends recursive simulations `LocatedRecursiveWith` of its arms, which emit no 
 (`implies`), from every execution continuation with the same call continuation
 (`armsRecursive`), to the `cases`, at the root frame of
 `reserved`, `rootMemory` and `returnType`, under the entry premises `premises` that target-only
-activity keeps (`keeps`): `LocatedEntryRelation.framedObjectTagIfRecursive` or
-`LocatedEntryRelation.framedObjectTagSwitchJoinsRecursive` at empty join points, by the route
-of the alternatives.
+activity keeps (`keeps`): `LocatedEntryRelation.framedObjectTagJoinlessRecursive` at arms that
+do not assume they are selected (`LocatedRecursiveWith.mono_invariant`).
 -/
 theorem ObjectTagLayer.casesRecursive
     {program : CheckedProgram}
@@ -245,33 +244,19 @@ theorem ObjectTagLayer.casesRecursive
   obtain ⟨base, runtime_eq⟩ : ∃ base, runtime = IsScalarRuntimeLayer.extend base :=
     ⟨runtime, (IsScalarRuntimeLayer.extend_eq_of_includes includes).symm⟩
   subst runtime_eq
-  have absent :=
-    callee.functionNames.objectTagLocalAbsent allocated
-        (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids)
-      identifier
-  cases route : caseAlternativesUseSwitch alternatives with
-  | false =>
-      exact
-        LocatedEntryRelation.framedObjectTagIfRecursive slice identifier leanObjectType
-          compatibility absent discriminantLookup objectType
-          (.of_shape slice fun state value holds =>
-            HeapInvariant.discriminantShape shape state value (implies state holds))
-          route armsJoins
-          (fun alternative member => armsRecursive alternative member _ rfl) keeps
-  | true =>
-      exact
-        LocatedEntryRelation.framedObjectTagSwitchJoinsRecursive slice identifier leanObjectType
-          absent discriminantLookup objectType
-          (.of_shape slice fun state value holds =>
-            HeapInvariant.discriminantShape shape state value (implies state holds))
-          route
-          (by
-            intro alternative member _ _ _ _ lowering armContinuation armCall
-            rw [lowering.clightJoins_eq_nil (armsJoins alternative member)]
-            exact
-              (armsRecursive alternative member armContinuation armCall).mono_invariant
-                fun _ held => held.1)
-          keeps
+  exact
+    LocatedEntryRelation.framedObjectTagJoinlessRecursive slice identifier leanObjectType
+      compatibility
+      (callee.functionNames.objectTagLocalAbsent allocated
+        (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
+      discriminantLookup objectType
+      (.of_shape slice fun state value holds =>
+        HeapInvariant.discriminantShape shape state value (implies state holds))
+      armsJoins
+      (fun alternative member armContinuation armCall =>
+        (armsRecursive alternative member armContinuation armCall).mono_invariant
+          fun _ held => held.1)
+      keeps
 
 /--
 A `cases` on a local of LCNF type `UInt8` (`discriminantType`) whose alternatives the emitter

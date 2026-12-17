@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Let.ObjectLiteral
+import CertiLean.Simulation.Concrete.Let.LiteralCall
 import CertiLean.Simulation.Concrete.Layers
 
 /-!
@@ -454,49 +454,9 @@ theorem execute
     StringLiteralOutcome.executeGeneratedArgument relation compatibility
       lowering argument frame.toProgramMemoryBaseline namesNodup member
       evaluation
-  have destinationByValue :
-      ClightSemantics.ByValueType
-        destination.generatedLocal.binding.type := by
-    rw [destinationType]
-    exact .pointer _ _
-  obtain ⟨finalMemory, assignResult⟩ :=
-    runtimeOutcome.finalRelation.callerLocals.toStoresAvailable.scalar
-      (value := runtimeOutcome.resultValue)
-      destinationByValue destinationLookup
-  have concreteAssignment :
-      Memory.assign program.composites
-        destination.generatedLocal.binding.type runtimeOutcome.finalMemory
-        destinationBlock
-        (clightModel program
-          (LiteralRuntimeLayer.extend base)).zeroOffset
-        (clightModel program
-          (LiteralRuntimeLayer.extend base)).fullBitfield
-        runtimeOutcome.resultValue finalMemory := by
-    simpa [clightModel] using assignResult
   have sourceValueObject : Runtime.Value.IsObject sourceValue := by
     cases evaluation
     trivial
-  have canonical :
-      Scalar.CanonicalFor
-        (RuntimeHeaderClight.objectPointerType
-          LP64ClightContext.context)
-        runtimeOutcome.resultValue := by
-    exact
-      runtimeOutcome.valueRelated.canonicalFor_objectPointer
-        sourceValueObject _ _
-  have castResult :
-      (clightModel program
-        (LiteralRuntimeLayer.extend base)).cast
-          runtimeOutcome.resultValue
-          (RuntimeHeaderClight.objectPointerType
-            LP64ClightContext.context)
-          destination.generatedLocal.binding.type
-          runtimeOutcome.finalMemory =
-        some runtimeOutcome.resultValue := by
-    rw [destinationType]
-    simpa [clightModel] using
-      (Scalar.cast_canonical
-        (Memory.scalarContext program.composites) canonical)
   have findFunction :
       (clightModel program
         (LiteralRuntimeLayer.extend base)).findFunction
@@ -516,12 +476,6 @@ theorem execute
             Clight.defaultCallingConvention) := by
     rw [target.target.findFunction, target.calledFunction_eq,
       LiteralCallExecution.stringFundef_eq_external]
-  have destinationExprType :
-      (ToClight.localExpr
-        destination.generatedLocal.binding).typeOf =
-        destination.generatedLocal.binding.type := by
-    rw [ToClight.localExpr, destinationKind]
-    rfl
   have call :
       ClightSemantics.CallResolution
         (clightModel program (LiteralRuntimeLayer.extend base))
@@ -556,85 +510,16 @@ theorem execute
       evaluateArguments := argument.evaluates
       findFunction := findFunction
       functionType := rfl }
-  have targetSteps :
-      ∀ statementContinuation :
-          ClightSemantics.Continuation
-            (clightModel program (LiteralRuntimeLayer.extend base)),
-        ClightSemantics.Steps
-          (clightModel program (LiteralRuntimeLayer.extend base))
-          (Clight1FunctionEntry program (LiteralRuntimeLayer.extend base))
-          (.executing caller
-            (literalCallClightStatement destination
-              (LiteralCallLowering.stringFunctionExpression header)
-              [LiteralStringLowering.clightExpr LP64ClightContext.context
-                  text registration.identifier,
-                emittedNatLiteralClightExpr LP64ClightContext.context
-                  text.utf8ByteSize,
-                emittedNatLiteralClightExpr LP64ClightContext.context
-                  text.length]
-              fresh)
-            statementContinuation locals temps initialMemory)
-          [(clightModel program
-              (LiteralRuntimeLayer.extend base)).emptyTrace,
-            (clightModel program
-              (LiteralRuntimeLayer.extend base)).emptyTrace,
-            (clightModel program
-              (LiteralRuntimeLayer.extend base)).emptyTrace,
-            (clightModel program
-              (LiteralRuntimeLayer.extend base)).emptyTrace,
-            base.emptyTrace,
-            (clightModel program
-              (LiteralRuntimeLayer.extend base)).emptyTrace,
-            (clightModel program
-              (LiteralRuntimeLayer.extend base)).emptyTrace,
-            (clightModel program
-              (LiteralRuntimeLayer.extend base)).emptyTrace]
-          (.executing caller .skip statementContinuation locals
-            (temps.set fresh.identifier runtimeOutcome.resultValue)
-            finalMemory) := by
-    intro statementContinuation
-    simpa [literalCallClightStatement] using
-      ClightSemantics.Steps.sequence_skip_external_call_result_assign
-        (function := caller) (result := fresh.identifier)
-        (left := ToClight.localExpr destination.generatedLocal.binding)
-        (continuation := statementContinuation)
-        (memory' := runtimeOutcome.finalMemory) (memory'' := finalMemory)
-        (resultValue := runtimeOutcome.resultValue)
-        (converted := runtimeOutcome.resultValue)
-        (trace := base.emptyTrace) (block := destinationBlock)
-        (offset := (clightModel program
-          (LiteralRuntimeLayer.extend base)).zeroOffset)
-        (bitfield := (clightModel program
-          (LiteralRuntimeLayer.extend base)).fullBitfield)
-        call runtimeOutcome.externalCall
-        (by
-          simpa [ToClight.localExpr, destinationKind] using
-            (ClightSemantics.EvalLValue.local
-              (temps :=
-                temps.set fresh.identifier runtimeOutcome.resultValue)
-              (memory := runtimeOutcome.finalMemory)
-              destinationLookup))
-        (by
-          rw [destinationExprType]
-          exact castResult)
-        (by
-          simpa [ToClight.localExpr, destinationKind,
-            Clight.Expr.typeOf, clightModel] using assignResult)
-  have finalRelation :
-      GeneratedFunctionStateRelation projectionIds program.composites
-        locals allocation.extend
-        (evaluatedState.write declaration.fvarId sourceValue) finalMemory :=
-    runtimeOutcome.finalRelation.writeAssignLocal destinationLookup
-      declaration.fvarId sourceValue concreteAssignment
-  have finalFrame :
-      Global.ProgramLocalFrameBaseline program
-        (LiteralRuntimeLayer.extend base) locals finalMemory :=
-    (frame.preserve runtimeOutcome.preservation).assignLocal
-      destinationLookup concreteAssignment
+  obtain ⟨assignment⟩ :=
+    ObjectCallAssignment.execute (caller := caller) (fresh := fresh) call
+      runtimeOutcome.externalCall runtimeOutcome.finalRelation
+      runtimeOutcome.valueRelated sourceValueObject
+      (frame.preserve runtimeOutcome.preservation) destinationKind
+      destinationType destinationLookup
   exact ⟨{
     block := destinationBlock
     callMemory := runtimeOutcome.finalMemory
-    finalMemory := finalMemory
+    finalMemory := assignment.finalMemory
     laterAllocation := allocation.extend
     resultValue := runtimeOutcome.resultValue
     target := target
@@ -644,12 +529,12 @@ theorem execute
     callMemory_eq := rfl
     later_eq := rfl
     destinationLookup := destinationLookup
-    assignment := concreteAssignment
-    targetSteps := targetSteps
+    assignment := assignment.assignment
+    targetSteps := assignment.targetSteps
     allocationExtension := runtimeOutcome.allocationExtension
-    finalRelation := finalRelation
+    finalRelation := assignment.finalRelation
     valueRelated := runtimeOutcome.valueRelated
-    finalFrame := finalFrame
+    finalFrame := assignment.finalFrame
   }⟩
 
 end StringLiteralAssignmentExecution

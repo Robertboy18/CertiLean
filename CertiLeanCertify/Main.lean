@@ -10,12 +10,13 @@ import CertiLeanCertify.Claim
 import CertiLeanCertify.Controlled
 import CertiLeanCertify.Extern
 import CertiLeanCertify.Residual
+import CertiLeanCertify.Statement
 import CertiLeanCertify.TrustPolicy
 
 /-!
 # `lake exe certify`
 
-`lake exe certify [--json] [--strict] [--timings] [--ground] [--ground-batch <n>] [--blockers]
+`lake exe certify [--json] [--statements] [--strict] [--timings] [--ground] [--ground-batch <n>] [--blockers]
 [--auxiliaries] [--package <Package>] <Module>`
 elaborates
 the source of the module `<Module>` (found under the working directory or `tests/`) with the
@@ -78,7 +79,8 @@ each is the constant generated afresh under its name (one that certify added, no
 the module copied as a dependency, `decideFunction`), every constant they depend on agrees
 with the generated constants and their axioms pass the audit; otherwise `f` is not certified.
 Every definition and opaque constant of the module is listed as a function (one named
-`certified` or `A.certified` too), except matchers and their splitters, auxiliary
+`certified` or `A.certified` too), except matchers, splitters without a separately compiled alias of
+a matcher in the same module, auxiliary
 recursors and `noConfusion` constructions, constants whose name is internal without its
 private prefix and macro scopes and that have neither an impure LCNF declaration in the module nor
 declaration ranges, which Lean records for the declarations of the source (`isReported`), and the constants that the certification of a function of the module generates
@@ -194,8 +196,11 @@ leaves certify's own code as it is; the second line of the plain report says so
 (`threatModelLine`, "Untrusted modules").
 
 The output is one line per function, in name order, or a JSON object with
-`--json`. The plain output prints names by `nameText`, different for different names and on one
-line, and the reasons with control characters escaped (`printable`); the JSON object of a name
+`--json`. With `--statements`, the JSON also records each certified theorem's role, elaborated
+type and axiom dependencies from the certifying environment. Equality of these type trees does
+not compare the definitions their constants denote. The plain output prints names by `nameText`,
+different for different names and on one line, and the reasons with control characters escaped
+(`printable`); the JSON object of a name
 has the list of its components too (`nameComponents`). The line and the JSON object of a function
 list the `@[csimp]` theorems of the module in force where certify compiled it again: those of the
 environment after the last command that were in force where the module's call of Lean's compiler
@@ -277,6 +282,7 @@ namespace CertiLeanCertify
 /-- The options of a run. -/
 structure Arguments where
   json : Bool := false
+  statements : Bool := false
   strict : Bool := false
   timings : Bool := false
   package? : Option String := none
@@ -300,6 +306,7 @@ structure Arguments where
 def parseArguments : List String → Arguments → Option Arguments
   | [], parsed => if parsed.module.isAnonymous then none else some parsed
   | "--json" :: rest, parsed => parseArguments rest { parsed with json := true }
+  | "--statements" :: rest, parsed => parseArguments rest { parsed with json := true, statements := true }
   | "--strict" :: rest, parsed => parseArguments rest { parsed with strict := true }
   | "--timings" :: rest, parsed => parseArguments rest { parsed with timings := true }
   | "--ground" :: rest, parsed => parseArguments rest { parsed with ground := true }
@@ -316,10 +323,25 @@ def parseArguments : List String → Arguments → Option Arguments
         parseArguments rest { parsed with module := name.toName }
       else none
 
+/-- A splitter realized for an imported matcher is not a function of this module. A splitter
+that Lean compiles as a separate alias of a local matcher is: its recording has its own C
+symbol, whether the matcher is public or private. -/
+private def reportSplitter (env : Environment) (name : Name) (info : ConstantInfo) : Bool :=
+  match name with
+  | .str parent "splitter" => Id.run do
+    let publicParent := privateToUserName parent
+    unless Meta.isMatcherCore env parent || Meta.isMatcherCore env publicParent do return true
+    let .defnInfo definition := info | return false
+    let .const matcher _ := definition.value | return false
+    return (matcher == parent || matcher == publicParent) && Meta.isMatcherCore env matcher &&
+      env.constants.map₂.contains matcher && env.constants.map₂.contains name &&
+      (Compiler.LCNF.impureExt.getState env).contains name
+  | _ => true
+
 /--
 Whether `name` is a function of the module that the report lists, unless it is a constant that
 the certification of a function generates (see `run`): a definition or an opaque constant that
-is not a matcher, the splitter of a matcher, an
+is not a matcher, a splitter excluded by `reportSplitter`, an
 auxiliary recursor or a `noConfusion` construction, and either has a name that is not
 internal once its private prefix and macro scopes are erased, or has an impure LCNF
 declaration in the module, so that its C code is in the module's C file, or has declaration
@@ -329,16 +351,16 @@ elaboration generates: a private function
 `@[implemented_by]` or a noncomputable one too), a function a macro
 defines under a hygienic name and an initialization function, named or not, are listed, but not
 the internal constants that elaboration adds without code, such as `f._sunfold` or the splitter
-of a matcher of another module. The origin decides, not the spelling of the name.
+of a matcher of another module. A recognized constructor index is listed once, under its safe
+name, with the recording root of the implementation. The origin decides, not the spelling.
 -/
 def isReported (env : Environment) (name : Name) (info : ConstantInfo) : Bool :=
+    specName env name == name &&
     (!(privateToUserName name).eraseMacroScopes.isInternal ||
       ((Compiler.LCNF.impureExt.getState env).find? name).isSome ||
-      (declRangeExt.find? env name).isSome) &&
+      (declRangeExt.find? env name).isSome || (ctorIdxImplementation? env name).isSome) &&
     !(Meta.isMatcherCore env name) && !isAuxRecursor env name && !isNoConfusion env name &&
-    !(match privateToUserName name with
-      | .str matcher "splitter" => Meta.isMatcherCore env matcher
-      | _ => false) &&
+    reportSplitter env name info &&
     match info with
     | .defnInfo _ | .opaqueInfo _ => true
     | _ => false
@@ -386,13 +408,6 @@ def nameText : Name → String
           "«" ++ s.foldl (fun acc c =>
             acc ++ if c == '\\' || c == '»' then "\\" ++ c.toString else charText c) "" ++ "»"
       | .anonymous => ""
-
-/-- The components of `name` in JSON, a string component as a string and a number as a number. -/
-def nameComponents (name : Name) : Json :=
-  Json.arr <| name.components.toArray.map fun
-    | .num _ n => toJson n
-    | .str _ s => toJson s
-    | .anonymous => Json.null
 
 /-- The order of the report: by `Name.toString`, and by `nameText` between names that print the
 same. -/
@@ -445,6 +460,8 @@ def groundStatus (name : Name) (verdict : Verdict) : GroundStatus :=
 /-- The verdict of one function, with its name and the functions its code calls. -/
 structure Entry where
   name : Name
+  /-- The physical recording root when the compiler implements this safe definition separately. -/
+  implementation? : Option Name := none
   verdict : Verdict
   /-- The external C functions the code calls, as `symbol (declaration)`, except those of
   `tableBodies`, `natCompareBodies` and `ofNatBodies`, then the external functions that the
@@ -522,6 +539,11 @@ structure Entry where
   /-- The runtime scope of the claim of a certified function (`claimScope`), empty for a function
   that is not certified; the JSON report has it in the field `level1Scope`. -/
   level1Scope : String := ""
+  /-- The reached memories of the claim of a certified function and its premises at any other
+  memory (`claimReached?`), none for a claim that is not from the reached memories: the plain
+  report prints them as the lines `  reached: ...` and `  other memories: ...` (`reachedLines`),
+  the JSON report as the fields `reachedScope` and `otherMemoryPremises` (`reachedFields`). -/
+  reachedMemories? : Option ReachedMemories := none
   /-- The claim from the memories reached from the initial memory of a certified function, named
   after its source claim `n` as `n_reached` (`claimTheorem`), when its certification generated one
   (`generatedNames`); none otherwise.
@@ -543,6 +565,7 @@ structure Entry where
   `System.Platform.numBits = 64` (`hasPlatformPremise`), and whether it is a level-(3) row
   (`@[header_total]`, `totalRowOf?`), whose theorem is the certificate total; none otherwise. -/
   headerRow? : Option (String × Name × Bool × Bool) := none
+  statements? : Option (Array Json) := none
   /-- The layouts of the claimed locals of the claim of a certified function of the covered route
   with reset blocks (`claimLayouts`), empty otherwise; the plain report prints them under the
   function (`layoutLines`) and the JSON report has them in the field `layouts`
@@ -602,6 +625,15 @@ def withRuntimeException (name : Name) (verdict : Verdict) (blockers : Json) : J
       | none => blockers
   | _ => blockers
 
+/-- Decorate the blockers of the emitted implementation with the safe entry's verdict. -/
+def Entry.reportBlockers (entry : Entry) (scope : Blockers.Scope) : Json :=
+  withRuntimeException entry.name entry.verdict (withGroundFallback entry.name entry.verdict
+    (Blockers.blockersJson (Blockers.blockers? scope (entry.implementation?.getD entry.name))))
+
+/-- A recognized implementation already has a report row under its safe name. -/
+def unreportedAuxiliaries (env : Environment) (scope : Blockers.Scope) (functions : Array Name) : Array Name :=
+  Blockers.auxiliaryNames scope.declarations (functions ++ functions.filterMap (ctorIdxImplementation? env))
+
 /--
 One line of the plain report: the names as `nameText` prints them (the total once when it is the
 principal certificate, kind `total`), the reason on one line with the
@@ -659,7 +691,12 @@ def _root_.CertiLean.Tactic.Certify.StepCost.json (cost : StepCost) : Json :=
 
 /-- The JSON of one function, with the costs of its steps when `timings`. -/
 def Entry.json (timings : Bool) (entry : Entry) : Json :=
-  let calls : List (String × Json) := [("externs", toJson entry.externs),
+  let calls : List (String × Json) :=
+    (entry.statements?.toList.flatMap fun rows =>
+      [("statements", Json.arr rows)] ++
+      (entry.reached?.map fun reached => ("reachedTheorem", Json.mkObj
+        [("nameComponents", nameComponents reached), ("name", toJson reached.toString)])).toList) ++
+    [("externs", toJson entry.externs),
     ("initializerExterns", toJson entry.initializerExterns),
     ("tableBodies", toJson entry.tableBodies)] ++
     (if entry.natCompareBodies.isEmpty then []
@@ -671,6 +708,7 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
         ("coldPathExterns", toJson entry.coldPathExterns)]) ++
     [("otherModuleCalls", toJson (entry.others.map toString)),
     ("csimp", toJson (entry.csimp.map toString))] ++
+    (entry.implementation?.map fun code => ("implementationNameComponents", nameComponents code)).toList ++
     claimFields entry.premises entry.domains entry.bridge? entry.classified ++
     layoutFields entry.layouts ++ parameterFields entry.parameterLayouts ++
     (entry.coldClaim?.map fun (cold, _, premises) => ("coldClaim",
@@ -700,7 +738,7 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
         ("returnsValue", toJson (certified.returnsValue?.map toString))]
       Json.mkObj <| fields ++
         (certified.returnsReason?.map fun reason => ("returnsReason", toJson reason)).toList ++
-        reachedFields entry.level1Scope ++
+        reachedFields entry.reachedMemories? ++
         [("axioms", toJson (certified.axioms.map toString))] ++
         (if certified.kind == .refines then []
           else [("certificate", toJson certified.kind.text)]) ++
@@ -1159,6 +1197,68 @@ def replayClosure (moduleEnv : Environment) (replayed : Kernel.Environment × Na
 def notPreloaded : String :=
   "certify: the certifying environment was not imported before the module elaborated"
 
+/-- `Context.run` renders kernel exceptions before returning them through `IO`. Recover only
+the duplicate-constructor diagnostic of the scheduled byte enumeration, at a name already
+present in the original destination. The recovery does not use the rejected safe definition. -/
+def byteIndexCopyCollision (source controlled destination : Environment) (domain : Name)
+    (infos : Array ConstantInfo) (options : Options) (error : IO.Error) : IO Bool := do
+  let .userError message := error | return false
+  let some ctors := byteEnumeration? source domain | return false
+  unless !destination.contains domain && byteEnumeration? controlled domain == some ctors &&
+      infos.any (fun info => info.name == domain && (info matches .inductInfo _)) do return false
+  ctors.anyM fun ctor => do
+    unless destination.contains ctor do return false
+    let expected := Kernel.Exception.alreadyDeclared destination.toKernelEnv ctor
+    return message == (← (expected.toMessageData options).toString)
+
+/-- A local mutual enumeration can have a checked implementation recording even when its
+safe specification cannot be copied. No member of its local closure is reused or installed. -/
+def mutualByteIndexRecording (source controlled destination : Environment) (spec code domain : Name) : Bool := Id.run do
+  unless spec == domain ++ `ctorIdx && ctorIdxImplementation? source spec == some code &&
+      matchingCodeName source controlled spec matches .ok _ do return false
+  let some (.inductInfo info) := source.find? domain | return false
+  unless info.all.length > 1 && info.all.contains domain do return false
+  for member in info.all do
+    let some ctors := byteEnumeration? source member | return false
+    unless byteEnumeration? controlled member == some ctors do return false
+  let roots := spec :: code :: info.all
+  let locals := localClosure source roots {}
+  for (name, constant) in locals do
+    let some observed := controlled.constants.map₂.find? name | return false
+    unless sameCopy constant observed do return false
+    if destination.contains name || (privateHomonym? destination name).isSome ||
+        (certificateOwner? name).isSome || (constant matches .axiomInfo _) ||
+        (constant.isUnsafe && name != code) then return false
+  return (originDisagreement source controlled (fun _ => false) roots {}).isOk &&
+    (originDisagreement source destination (fun _ => false) roots {}).isOk
+
+/-- Restore only the recognized index implementation after copying its safe specification.
+All its dependencies must already agree with the source. Never compile the unsafe definition
+in the certifying environment or overwrite a binding there. Returns whether it added a constant. -/
+def attachCtorIdx (source : Environment) (spec code : Name) : CoreM Bool := do
+  let env ← getEnv
+  unless ctorIdxImplementation? source spec == some code do
+    throwError "{code} is not the constructor-index implementation of {spec}"
+  let some (.defnInfo value) := source.find? code | throwError "no implementation {code}"
+  if let some owner := certificateOwner? code then
+    throwError "{code} is named like a certificate of {owner}"
+  if let some other := privateHomonym? env code then
+    throwError "{code} has the same name as {other} without a private prefix"
+  let present := env.contains code
+  let roots := spec :: (if present then [code] else (ConstantInfo.defnInfo value).getUsedConstantsAsSet.toList)
+  match missingDependencies source env roots with
+  | .error reason => throwError "{reason.text s!"{code}" (some code)}"
+  | .ok infos =>
+    unless infos.isEmpty do throwError "{code} requires uncopied declaration {infos[0]!.name}"
+  if let some previous := Compiler.getImplementedBy? env spec then
+    unless previous == code do throwError "{spec} already selects {previous}, not {code}"
+  unless present do addDecl (.defnDecl value)
+  if (Compiler.getImplementedBy? env spec).isNone then setImplementedBy spec code
+  match matchingCodeName source (← getEnv) spec with
+  | .error reason => throwError "{reason}"
+  | .ok checked => unless checked == code do throwError "the copy of {spec} does not select {code}"
+  return !present
+
 /--
 The verdict for the function `name` of the module elaborated in `moduleEnv`: for an `@[extern]`
 function, that of the header route (`headerVerdict?`); otherwise
@@ -1194,20 +1294,23 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
   if let some verdict ← headerVerdict? context moduleEnv certifying name then return verdict
   let start ← Mark.now
   let controlledEnv := provenance.controlled.env
-  let recording ← match (← context.run controlledEnv (recordDeclaration name).run).1 with
+  let code ← match matchingCodeName moduleEnv controlledEnv name with
+    | .ok code => pure code
+    | .error reason => return (.rejected { phase := "R (record)", reason }, certifying)
+  let recording ← match (← context.run controlledEnv (recordDeclaration code).run).1 with
     | .ok recording => pure recording
     | .error controlled =>
-        match (← context.run moduleEnv (recordDeclaration name).run).1 with
+        match (← context.run moduleEnv (recordDeclaration code).run).1 with
         | .error rejection => return (.rejected rejection, certifying)
         | .ok _ =>
-            let reason := provenance.controlled.failure name controlled.reason
+            let reason := provenance.controlled.failure code controlled.reason
             return (.rejected { phase := "R (record)", reason }, certifying)
-  if let some reason := provenance.rejection? name recording.localDeclarations then
+  if let some reason := provenance.rejection? code recording.localDeclarations then
     return (.rejected { phase := "R (record)", reason }, certifying)
-  if let some reason := moduleDifference? moduleEnv name recording.localDeclarations then
+  if let some reason := moduleDifference? moduleEnv code recording.localDeclarations then
     return (.rejected { phase := "R (record)", reason }, certifying)
   let some env := certifying | throw <| IO.userError notPreloaded
-  let (added, env) ← context.run env (addRecorded recording).run
+  let (added, env) ← context.run env (addRecorded recording (name ++ `certified ++ `record)).run
   let (recordName, evaluated) ← match added with
     | .ok added => pure added
     | .error rejection => return (.rejected rejection, some env)
@@ -1218,12 +1321,12 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
     return (.rejected rejection, some env)
   let (bridgeCost, _) ← context.run env (StepCost.since start "bridge" [])
   if evaluated.isCut then adapted.modify (·.insert name)
-  let (counts, _) ← context.run moduleEnv (constructorCounts name)
-  let (option, _) ← context.run moduleEnv (optionParameter name)
+  let (counts, _) ← context.run moduleEnv (constructorCounts code)
+  let (option, _) ← context.run moduleEnv (optionParameter code)
   let (noTotal?, _) ← context.run moduleEnv (noTotalReason? name)
   -- The statement of `name.certified.total` names `name`: its definition and the constants it
   -- uses that the certifying environment lacks are added, each checked by the kernel.
-  let (env, copyFailure?) ← match missingDependencies moduleEnv env [name] with
+  let (env, copyFailure?, recordOnly) ← match missingDependencies moduleEnv env [name] with
     | .ok infos =>
       if let some info := infos.find? fun info =>
           info.name != name && (certificateOwner? info.name).isSome then
@@ -1242,31 +1345,57 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
           reason := s!"certify cannot copy {copy} into the environment where it proves the \
             certificates, which has {other}, of the same name without a private prefix"
           costs := #[recordCost, bridgeCost] }, some env)
-      if infos.isEmpty then pure (env, none) else
+      if infos.isEmpty then pure (env, none, false) else
       try
         let env := (← context.run env (addDependencies moduleEnv controlledEnv infos)).2
         copied.modify fun names => infos.foldl (fun names info => names.insert info.name) names
-        pure (env, none)
-      catch error => pure (env, some s!"the kernel rejects the copy of {name}, and of the \
-        constants of the module it uses that the environment where certify proves the \
-        certificates lacks, into that environment: {error}")
+        pure (env, none, false)
+      catch error =>
+        if code != name && (runtimeException? error).isSome then throw error
+        let collision ← if code == name then pure false else
+          byteIndexCopyCollision moduleEnv controlledEnv env name.getPrefix infos context.options error
+        pure (env, some s!"the kernel rejects the copy of {name}, and of the \
+          constants of the module it uses that the environment where certify proves the \
+          certificates lacks, into that environment: {error}", collision)
     | .error (.disagreement homonym why) =>
       return (.rejected {
         phase := "R (record)"
         reason := s!"{name} depends on {homonym}, a constant of the module that is not the \
           constant {homonym} of the environment where certify proves the certificates ({why})"
         costs := #[recordCost, bridgeCost] }, some env)
-    | .error uncopied => pure (env, some s!"certify does not copy {name}, which the statement of \
+    | .error uncopied =>
+      let recordOnly := match uncopied with
+        | .mutual domain => mutualByteIndexRecording moduleEnv controlledEnv env name code domain
+        | _ => false
+      pure (env, some s!"certify does not copy {name}, which the statement of \
         {name ++ `certified ++ `total} names, into the environment where it proves the \
-        certificates: {uncopied.text s!"{name}" (some name)}")
-  let first ← context.run env (certifyRecorded name evaluated counts option none noTotal?).run
+        certificates: {uncopied.text s!"{name}" (some name)}", recordOnly)
+  let env ← if code == name then pure env else do
+    if let some reason := copyFailure? then
+      if recordOnly then
+        let (result, generated) ← context.run env (byteIndexRecordRoute name code).run
+        match result with
+        | .ok certified => return (.certified { certified with
+            totalReason? := some reason
+            costs := #[recordCost, bridgeCost] ++ certified.costs }, some generated)
+        | .error rejection => return (.rejected { rejection with
+            reason := s!"{rejection.reason}; {reason}"
+            costs := #[recordCost, bridgeCost] ++ rejection.costs }, some env)
+      return (.rejected { phase := "V (validation)", reason, costs := #[recordCost, bridgeCost] }, some env)
+    try
+      let (added, env) ← context.run env (attachCtorIdx moduleEnv name code)
+      if added then copied.modify (·.insert code)
+      pure env
+    catch error =>
+      return (.rejected { phase := "V (validation)", reason := s!"{error}", costs := #[recordCost, bridgeCost] }, some env)
+  let first ← context.run env (certifyRecorded code evaluated counts option none noTotal?).run
   -- A residual left open, which the module closes: again, with the module's proof.
   let (certified, env) ← match first.1, moduleResidualProof? moduleEnv name with
     | .error { phase := "G (residual)", residual? := some _, .. }, some proof =>
         let residual := name ++ `certified ++ `residual
         let close := closeWithModuleProof residual proof
           (copyProofDependencies moduleEnv controlledEnv copied name proof)
-        context.run env (certifyRecorded name evaluated counts option (some close) noTotal?).run
+        context.run env (certifyRecorded code evaluated counts option (some close) noTotal?).run
     | _, _ => pure first
   -- Why certify did not copy `name` (the kernel's error or `Uncopied.text`), which leaves the
   -- certifying environment without `name`.
@@ -1710,8 +1839,10 @@ def run (arguments : Arguments) : IO UInt32 := do
           env.any (·.contains certificate) then
         generated := generated.insert certificate
     let mut verdict := verdict
+    let code := codeName moduleEnv name
     if let .certified certified := verdict then
-      match (← replayClosure moduleEnv replayed (name :: existing.toList)) with
+      let roots := if code == name then [name] else [name, code]
+      match (← replayClosure moduleEnv replayed (roots ++ existing.toList)) with
       | .ok next => replayed := next
       | .error message =>
           verdict := .rejected {
@@ -1720,7 +1851,7 @@ def run (arguments : Arguments) : IO UInt32 := do
               certificates in the module depend on, checked again from the declaration the \
               module holds: {message}"
             costs := certified.costs }
-    let compiled := (Compiler.LCNF.impureExt.getState moduleEnv).contains name
+    let compiled := (Compiler.LCNF.impureExt.getState moduleEnv).contains code
     -- A call of the compiler ran with passes other than Lean's built-in ones. certify's own
     -- compilation runs the built-in passes, so the rejection is a policy, not the boundary.
     if let some customized := elaborated.customized? then
@@ -1733,8 +1864,8 @@ def run (arguments : Arguments) : IO UInt32 := do
           costs := match verdict with
             | .certified certified => certified.costs
             | .rejected rejection => rejection.costs }
-    let csimp := match controlledImpure.contains name,
-        elaborated.controlled.csimp.get? ((Compiler.isUnsafeRecName? name).getD name) with
+    let csimp := match controlledImpure.contains code,
+        elaborated.controlled.csimp.get? ((Compiler.isUnsafeRecName? code).getD code) with
       | true, some applied => moduleCsimp.filter applied.contains
       | _, _ => #[]
     let symbols := externs.filterMap (·.2)
@@ -1795,39 +1926,45 @@ def run (arguments : Arguments) : IO UInt32 := do
       -- The array route: the restrictions of the source steps of its `Array` calls.
       if claimArray env certified.refines then
         domains := domains ++ (← context.run env (arrayDomains (externs.map (·.1)))).1
+    let (reached?, premises, classified, level1Scope, reachedMemories?, coldClaim?, initialClaim?) :=
+      match verdict, certifying with
+      | .certified certified, some env =>
+        let selected := claimTheorem env certified.refines
+          (some (generatedNames name certified.kernelHeartbeats))
+        let ((premises?, scope), memories) := claimReportWithReached env selected
+        (if selected == certified.refines then none else some selected, premises?.getD #[],
+          premises?.isSome, scope, memories, claimCold? env certified.refines,
+          claimOnceInitial? env certified.refines)
+      | _, _ => (none, #[], true, "", none, none, none)
+    let statements? ← if arguments.statements then do
+      match verdict with
+      | .rejected _ => pure none
+      | .certified certified =>
+        let some env := certifying | throw <| IO.userError s!"{name}: no certifying environment"
+        let roles := [(certified.kind.text, certified.refines)] ++
+          reached?.toList.map ("reached", ·) ++
+          certified.returns?.toList.map ("returns", ·) ++
+          certified.returnsAtCalls?.toList.map ("returnsAtCalls", ·) ++
+          certified.returnsValue?.toList.map ("returnsValue", ·) ++
+          certified.total?.toList.map ("total", ·) ++
+          coldClaim?.toList.map (fun row => ("cold", row.1)) ++
+          initialClaim?.toList.map (fun row => ("initial", row.1)) ++
+          headerRow?.toList.map (fun row => ("headerRow", row.2.1))
+        let (rows, _) ← context.run env <| roles.eraseDups.toArray.mapM fun (role, thm) =>
+          liftM (Statement.observe role thm)
+        pure (some rows)
+    else pure none
     entries := entries.push
-      { name, verdict, externs := external.map externText ++ natExterns ++ ofNatTexts ++
+      { name, implementation? := if code == name then none else some code,
+        verdict, externs := external.map externText ++ natExterns ++ ofNatTexts ++
           sectionTexts,
         initializerExterns := initializerTexts, tableBodies := defined.map externText,
         natCompareBodies := natDefined.map externText,
         ofNatBodies := ofNatDefined.map externText, onceBodies := onceTexts,
         coldPathExterns := coldTexts, unlisted?,
         bridge? := BridgeComparison.ofVerdict? verdict ((← adapted.get).contains name),
-        others, csimp, domains, premises := match verdict, certifying with
-          | .certified certified, some env => (claimPremises env certified.refines
-              (some (generatedNames name certified.kernelHeartbeats))).getD #[]
-          | _, _ => #[]
-        classified := match verdict, certifying with
-          | .certified certified, some env => (claimPremises env certified.refines
-              (some (generatedNames name certified.kernelHeartbeats))).isSome
-          | _, _ => true
-        level1Scope := match verdict, certifying with
-          | .certified certified, some env => claimScope env certified.refines
-              (some (generatedNames name certified.kernelHeartbeats))
-          | _, _ => ""
-        reached? := match verdict, certifying with
-          | .certified certified, some env =>
-            let reached := claimTheorem env certified.refines
-              (some (generatedNames name certified.kernelHeartbeats))
-            if reached == certified.refines then none else some reached
-          | _, _ => none
-        coldClaim? := match verdict, certifying with
-          | .certified certified, some env => claimCold? env certified.refines
-          | _, _ => none
-        initialClaim? := match verdict, certifying with
-          | .certified certified, some env => claimOnceInitial? env certified.refines
-          | _, _ => none
-        headerRow?
+        others, csimp, domains, premises, classified, level1Scope, reachedMemories?, reached?, coldClaim?, initialClaim?
+        headerRow?, statements?
         layouts := match verdict, certifying with
           | .certified certified, some env => claimLayouts env certified.refines
           | _, _ => #[]
@@ -1857,12 +1994,9 @@ def run (arguments : Arguments) : IO UInt32 := do
     let auxiliariesStarted ← IO.monoMsNow
     let some headerEnv := certifying | throw <| IO.userError notPreloaded
     let scope := Blockers.Scope.of moduleEnv headerEnv controlledImpure
-    entries := entries.map fun entry =>
-      { entry with blockers? := some (withRuntimeException entry.name entry.verdict
-          (withGroundFallback entry.name entry.verdict
-            (Blockers.blockersJson (Blockers.blockers? scope entry.name)))) }
+    entries := entries.map fun entry => { entry with blockers? := some (entry.reportBlockers scope) }
     let auxiliaryCopied ← IO.mkRef (← copied.get)
-    for name in Blockers.auxiliaryNames controlledImpure functions do
+    for name in unreportedAuxiliaries moduleEnv scope functions do
       let started ← IO.monoMsNow
       let verdict : List (String × Json) ← if !arguments.auxiliaries then
           pure [("status", "not run"), ("reason", "not decided (`--auxiliaries` decides it)")]
@@ -1937,6 +2071,7 @@ def run (arguments : Arguments) : IO UInt32 := do
         ("otherModuleCalls", toJson (others.map toString))])),
       ("trustPolicy", policy.json),
       ("certified", certifiedCount), ("notCertified", rejectedCount)] : List (String × Json)) ++
+      (if arguments.statements then [("statementSchema", toJson 1)] else []) ++
       (if arguments.blockers then [("auxiliaries", Json.arr auxiliaries)] else [])
   else
     IO.println s!"module {nameText arguments.module}"
@@ -1944,7 +2079,7 @@ def run (arguments : Arguments) : IO UInt32 := do
     for entry in entries do
       IO.println entry.line
       for line in claimLines entry.premises entry.domains entry.bridge? entry.classified ++
-          initialLines entry.level1Scope ++ reachedLines entry.level1Scope ++
+          initialLines entry.level1Scope ++ reachedLines entry.reachedMemories? ++
           layoutLines entry.layouts ++ parameterLines entry.parameterLayouts do
         IO.println line
       if let some (cold, head, premises) := entry.coldClaim? then
@@ -1979,7 +2114,7 @@ def run (arguments : Arguments) : IO UInt32 := do
         {listText rejectedBindings.toList}"
     unless natCompareBodies.isEmpty do
       IO.println s!"lean.h comparison wrappers defined by their bodies \
-        (`EmitC.NatCompareClight`, lean.h:1734-1778, 1871-1877, 2077-2128), whose calls of the \
+        (`EmitC.NatCompareClight`), whose calls of the \
         adapted lean_is_scalar, of lean_unbox and of the slow paths are among the trusted external \
         C functions: {listText natCompareBodies.toList}"
     -- The `ofInt` conversions `lean_int8_of_int` to `lean_isize_of_int` apart from the `ofNat`
@@ -1998,51 +2133,32 @@ def run (arguments : Arguments) : IO UInt32 := do
         CertiLean.EmitC.IntArithClight.Signed.all.any fun signed =>
           text.startsWith s!"{signed.symbol} "
     unless ofNatBodies.isEmpty do
-      IO.println s!"lean.h ofNat conversions defined by their bodies (`EmitC.OfNatClight`, \
-        lean.h:2154, 2192, 2229, 2267, 2313, 2382, 2523, 2663, 2803, 2945), whose calls of the \
-        adapted lean_is_scalar, of lean_unbox and of the slow paths are among the trusted \
+      IO.println s!"lean.h ofNat conversions defined by their bodies (`EmitC.OfNatClight`), whose calls \
+        of the adapted lean_is_scalar, of lean_unbox and of the slow paths are among the trusted \
         external C functions: {listText ofNatBodies.toList}"
     unless ofIntBodies.isEmpty do
       IO.println s!"lean.h ofInt conversions defined by their bodies (`EmitC.OfNatClight`, \
-        lean.h:2370, 2511, 2651, 2791, 2933, with lean_scalar_to_int64 at lean.h:1863), whose \
+        with lean_scalar_to_int64), whose \
         calls of the adapted lean_is_scalar, of lean_unbox and of the slow paths are among the \
         trusted external C functions: {listText ofIntBodies.toList}"
     unless natToIntBodies.isEmpty do
-      IO.println s!"lean.h lean_nat_to_int defined by its body (`EmitC.NatToIntClight`, \
-        lean.h:1879-1889), whose calls of the adapted lean_is_scalar, of lean_unbox and of \
+      IO.println s!"lean.h lean_nat_to_int defined by its body (`EmitC.NatToIntClight`), \
+        whose calls of the adapted lean_is_scalar, of lean_unbox and of \
         lean_big_size_t_to_int are among the trusted external C functions: \
         {listText natToIntBodies.toList}"
     unless intArithBodies.isEmpty do
-      -- The lines of `lean_int8_to_int` to `lean_int32_to_int` only when the unit defines one.
-      let toIntLines :=
-        if intArithBodies.any fun text => CertiLean.EmitC.IntArithClight.Signed.all.any
-            fun signed => text.startsWith s!"{signed.symbol} " then
-          "lean_int8_to_int to lean_int32_to_int at lean.h:2394, 2535 and 2675, "
-        else ""
-      -- The lines of `lean_int_div`, `lean_int_ediv` and their `lean_scalar_to_int` only when the
-      -- unit defines a quotient.
-      let divisionLines :=
+      let divisionHelper :=
         if intArithBodies.any fun text => CertiLean.EmitC.IntArithClight.Kind.all.any
             fun kind => kind.callsScalarToInt && text.startsWith s!"{kind.symbol} " then
-          "lean_int_div and lean_int_ediv at lean.h:1930-1952 and 2011-2043 with \
-            lean_scalar_to_int at lean.h:1871, "
+          "lean_scalar_to_int, "
         else ""
       IO.println s!"lean.h Int arithmetic defined by its bodies (`EmitC.IntArithClight`, \
-        lean.h:1891-1897, 1906-1928, {toIntLines}{divisionLines}with lean_scalar_to_int64 at \
-        lean.h:1863 and \
-        lean_int64_to_int at lean.h:1856), whose calls of the adapted lean_is_scalar, of \
-        lean_unbox, of the slow paths and of lean_big_int64_to_int are among the trusted external \
+        with {divisionHelper}lean_scalar_to_int64 and lean_int64_to_int), whose calls of the adapted \
+        lean_is_scalar, of lean_unbox, of the slow paths and of lean_big_int64_to_int are among the trusted external \
         C functions: {listText intArithBodies.toList}"
     unless onceBodies.isEmpty do
-      -- `lean_obj_once` at lines 3516-3521, the integer once reads at lines 3525-3566 and the
-      -- floating once reads `lean_float32_once` and `lean_float_once` at lines 3570-3584
-      let floatOnce := [CertiLean.EmitC.OnceHeaderClight.ScalarOnceKind.float32, .float].map
-        fun kind => s!"{kind.onceName} (lean.h)"
-      let onceLines := if onceBodies.all (· == s!"{CertiLean.EmitC.OnceHeaderClight.onceName} \
-        (lean.h)") then "3516-3521"
-        else if onceBodies.any (floatOnce.contains ·) then "3516-3584" else "3516-3566"
       IO.println s!"lean.h functions defined by their bodies as internal helpers of the lowered \
-        program for its once cells (`EmitC.OnceHeaderClight`, lean.h:{onceLines}): \
+        program for its once cells (`EmitC.OnceHeaderClight`): \
         {listText onceBodies.toList}; among the trusted external C functions, reached only on \
         their cold path (a once cell not yet filled): {listText coldPathExterns.toList}"
     -- The contract route: its claim is level 1 under the contract scope, its own sub-column.
@@ -2120,7 +2236,7 @@ def run (arguments : Arguments) : IO UInt32 := do
     let groundedRuns := grounded.filter fun entry => entry.premises.isEmpty && runsBody entry
     let groundedStrings := grounded.filter fun entry =>
       entry.premises.isEmpty && tiesStrings entry && !runsBody entry
-    let groundedCases := grounded.filter fun entry => entry.premises.isEmpty && runsCases entry
+    let groundedCases := entries.filter fun entry => entry.premises.isEmpty && runsCases entry
     let groundedConstructors := grounded.filter fun entry =>
       entry.premises.isEmpty && tiesConstructors entry && !runsCases entry
     let groundedNested := grounded.filter fun entry => entry.premises.isEmpty && tiesValues entry
@@ -2157,8 +2273,14 @@ def run (arguments : Arguments) : IO UInt32 := do
         keeps (RunsKeepBytes)): \
         {listText (groundedStrings.toList.map (nameText ·.name))}"
     unless groundedCases.isEmpty do
+      let fragments := (groundedCases.toList.filterMap fun entry => match entry.verdict with
+        | .certified certified => some certified.fragment
+        | .rejected _ => none).eraseDups.mergeSort
+      let routes := match fragments with
+        | [fragment] => s!"fragment {fragment}"
+        | _ => s!"fragments {listText fragments}"
       IO.println s!"certified at level 1 at the initial memory of f.certified.program with the \
-        constructor literals of the statics and the run of the body (fragment ground; the ground \
+        constructor literals of the statics and the run of the body ({routes}; the ground \
         statics f.certified.statics are placed in the initial memory, from every source state in \
         AllocationStateRelation with the initial world, one of which holds at the address of \
         each static the uncounted constructor object of the tag and the boxed payloads of the \
@@ -2378,7 +2500,7 @@ def main (args : List String) : IO UInt32 := do
   match CertiLeanCertify.parseArguments args {} with
   | some arguments => CertiLeanCertify.run arguments
   | none =>
-      IO.eprintln "usage: lake exe certify [--json] [--strict] [--allow-axiom <name>]... \
+      IO.eprintln "usage: lake exe certify [--json] [--statements] [--strict] [--allow-axiom <name>]... \
         [--timings] [--ground] [--ground-batch <n>] [--blockers] [--auxiliaries] \
         [--package <Package>] <Module>"
       return 2

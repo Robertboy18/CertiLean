@@ -8,6 +8,7 @@ import CertiLean.EndToEnd.Evaluation.Globals
 import CertiLean.EndToEnd.DefinedHeader.Transport
 import CertiLean.EndToEnd.Fragment
 import CertiLean.EndToEnd.ParameterEntry
+import CertiLean.Simulation.Concrete.Root.Section
 
 /-!
 # The closing theorem for return, straight-line and cases bodies
@@ -794,22 +795,12 @@ theorem refines {fragment : Fragment} (ready : input.Ready fragment) :
   have functionSection := input.valid.translationUnit.envelope.functionSection
   have member := input.declaration_mem
   obtain ⟨root⟩ :=
-    rootEnvironment.toLocatedEntry (outerMemory := entryMemory) rfl
-      (baseContext := input.resolved.context input.runtime) (declaration := input.declaration)
-      rfl functionInfo active ready.value input.definition_eq
-      (functionSection.functionParametersCNamesReady member)
-      (functionSection.boxedEntryParametersReady member)
-      (functionSection.codeGeneratedLabelsUnique member ready.value)
-      LP64ClightContext.sourceIdentifiersInjective
-      (functionSection.codeCNamesReady member ready.value)
-      (functionSection.codeJoinResolutionReady member ready.value)
-      (functionSection.codeJumpTypesReady member ready.value)
-      (CasesLineReady.selfCallsReady casesLine)
-      (CasesLineReady.partialApplicationsReady casesLine)
-      (functionSection.codeObjectRepresentationsReady member ready.value)
-      (functionSection.codeScalarBoxingReady member ready.value)
-      (functionSection.codeReturnTypesReady member ready.value)
-      (PartialApplicationLocalReadiness.Environment.empty
+    rootEnvironment.toLocatedSection
+        (outerMemory := entryMemory) rfl functionSection member
+        rfl functionInfo active ready.value input.definition_eq
+        (CasesLineReady.selfCallsReady casesLine)
+        (CasesLineReady.partialApplicationsReady casesLine)
+        (PartialApplicationLocalReadiness.Environment.empty
         (CasesLineReady.localPartialApplicationsReady casesLine))
   let functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate

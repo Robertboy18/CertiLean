@@ -21,7 +21,7 @@ recorded in `EndToEnd.JoinLit.Source`:
   `certilean_certificate`, and `#guard` checks that the transparent emitter on
   `recording` returns `output`;
 * `programCertificate`, the `Program.Certificate` of the whole file with the
-  shared LP64 header `Config.lp64Facts.header` (the slice of Lean 4.35's
+  shared LP64 header `Config.lp64Facts.header` (the slice of Lean 4.37's
   `lean.h` used by generated code), whose assembled CompCert program is
   `assembled`;
 * `checked`, the program with its checked composite environment, on which the
@@ -102,8 +102,8 @@ prototype of `lean_uint8_dec_eq` adds no external definition next to `uint8DecEq
 -/
 theorem uint8DecEq_count :
     (assembled.definitions.map Prod.fst).count
-        (LP64ClightContext.sourceIdentifier "lean_uint8_dec_eq") = 1 := by
-  decide +kernel
+        (LP64ClightContext.sourceIdentifier "lean_uint8_dec_eq") = 1 :=
+  programCertificate.definitionNamesNodup.count_of_mem (List.mem_map_of_mem uint8DecEq_mem)
 
 /-! ## The generated function -/
 

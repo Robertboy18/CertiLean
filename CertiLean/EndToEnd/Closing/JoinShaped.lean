@@ -183,29 +183,11 @@ theorem JoinShapedReady.shapedCallRefines (inline : input.inlineClosure = true)
       input.function input.declaration input.code :=
   have : SameInput (input.headerProgram inline) input.program := ⟨rfl⟩
   let callee := ready.joinedCallee (input.headerProgram inline) (input.headerRuntime inline)
-  let functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel (input.headerProgram inline) (input.headerRuntime inline))
-        (clightContext := LP64ClightContext.context) callee.directContext
-        callee.lowered.function := {
-    code := callee.code
-    lowered := callee.lowered
-    continuation := .stop
-    placement := callee.placement
-    function_eq := rfl
-    baseContext := callee.baseContext
-    declaration := callee.declaration
-    info := callee.info
-    sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-    requireFunction := callee.functionInfo
-    active := callee.active
-    value_eq := callee.value
-    emission := callee.functionEmission }
+  let functionNames := callee.functionNames
   callee.shapedCallRefines (certified := input.programCertificate)
     (functionDeclaration := input.declaration) ready.shapedBody
     input.valid.translationUnit.envelope.functionSection
-    ⟨input.declaration_mem, callee.info, callee.context_eq, callee.functionInfo, callee.active,
-      callee.value, callee.functionEmission⟩
+    (callee.sectionMember input.declaration_mem rfl)
     (fun boxed => Nat.not_lt.mpr ready.unboxed boxed.1) ready.nonvoid ⟨rfl, rfl, functionNames⟩
     (Classical.choice input.headerCertificates.1) (Classical.choice input.headerCertificates.2)
     (programNatLiteralTargetCompatibilityAtDeclaration (declaration := input.declaration)

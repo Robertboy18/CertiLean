@@ -338,7 +338,7 @@ certilean applySome
 
 /-- A closure application whose result is an instance of `Lean.Order.CCPO`, a class whose fields
 are a relation and proofs, all erased, so the result has the impure type `tagged`. -/
-def applyTagged (inst : (α : Type) → Lean.Order.CCPO (Option α)) :
+@[instance_reducible] def applyTagged (inst : (α : Type) → Lean.Order.CCPO (Option α)) :
     Lean.Order.CCPO (Option Nat) :=
   inst Nat
 
@@ -1234,7 +1234,7 @@ theorem sharedWordApplication (test : Nat → Nat) :
     CertiLean.Runtime.Heap.insert_self wordClosure.1.heap 0 sharedWordClosure
   refine .inr ⟨⟨0, sharedWordClosure, `p, [], sharedWordState, sharedWordState, rfl, lookup,
     ?_, rfl, by decide, by decide, .nil _, ⟨rfl, 1, rfl, rfl⟩,
-    .genericHeap rfl (.tail (.nonfinal lookup rfl) (.refl _ _))⟩, ?_⟩
+    .tail (.nonfinal lookup rfl) (.refl _ _)⟩, ?_⟩
   · intro equal
     injection equal with equal
     omega
@@ -1328,7 +1328,7 @@ theorem heldApplication (test : Nat → Nat) :
   refine ⟨_, .inr ⟨⟨1, heldClosure, `p, [.heap 0], _, _, rfl, closureLookup, ?_, rfl,
     by decide, by decide, .cons (.heap objectLookup) (.nil _),
     ⟨?_, .tail (.nonfinal bumpedLookup rfl) (.tail (.tagged 1 [] _) (.refl _ _)), rfl⟩,
-    .genericHeap rfl (.tail (.nonfinal returnedLookup rfl) (.refl _ _))⟩, ?_⟩, ?_⟩
+    .tail (.nonfinal returnedLookup rfl) (.refl _ _)⟩, ?_⟩, ?_⟩
   · intro equal
     injection equal with equal
     omega

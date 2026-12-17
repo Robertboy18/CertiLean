@@ -90,34 +90,14 @@ namespace Closing.Input
 
 variable {input : Input}
 
-/--
-The world, source addresses and objects of the constructor statics of a body at the initial
-memory of its program, with the global each object is read from.
-
-For an input whose `CalleeEntryReady` holds, the facts `body` of its body, a table `pointers` of
-ground statics that passes `groundTableCheck` and is the table of the names `names` with the LP64
-identifiers of their C names, whose pointer globals pass `groundReadCheck` and point to constructor
-statics that pass `ToClight.flatConstructorStatics`, and the certificate `bodyReady` of
-`groundCallRefines`: the world and source addresses are those of
-`GroundStatics.placed_avoids_initialMemory`; the object at the address of a static is the source
-object that `ToClight.flatConstructor?` reads from the global its pointer global points to
-(chosen through one name at that address, and the same for every name at that address, because
-their pointer globals point to the global of the block of that address,
-`Global.ofProgram_symbolsDistinct`), and the uncounted empty string object at every other
-address; the block of the address of each static is the block of that global, which represents the
-object in persistent storage (`Certificate.flatConstructor?_blockRelation`), so
-`AllocationStateRelation.ofInitialObjects` relates the source state; and the call refines by
-`groundCallRefines` at that world.
--/
-theorem CalleeEntryReady.groundConstructorObjects (ready : input.CalleeEntryReady)
-    (body : input.CalleeBody) {pointers : List (Name × Clight.Ident)}
+/-- The same constructor-static initial world from any proof of ground-call refinement for
+its address assignment. The memory and object construction is independent of the body fragment. -/
+theorem groundConstructorObjectsOfRefines (input : Input)
+    {pointers : List (Name × Clight.Ident)}
     (checked : input.groundTableCheck pointers = true)
-    (bodyReady :
-      CalleeBodyReadyAt input.programCertificate input.program (dispatcher input.program)
-        dispatcherIds [input.declaration]
-        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
-        (fun _ => none) (ready.callee body input.program (dispatcher input.program)) false
-        pointers input.code)
+    (refines : ∀ address : Name → SourceAddress,
+      GroundCallRefines input.program ⟨pointers, address⟩ input.function input.declaration
+        input.code)
     {names : List (Name × String)}
     (table :
       pointers = names.map fun entry => (entry.1, LP64ClightContext.sourceIdentifier entry.2))
@@ -183,7 +163,7 @@ theorem CalleeEntryReady.groundConstructorObjects (ready : input.CalleeEntryRead
   refine ⟨memory, initialized, address, allocation, objectAt, placed, valid, avoids, frontier,
     AllocationStateRelation.ofInitialObjects avoids frontier (fun location _ => ?_)
       (fun location _ => ?_), fun entry member => ?_,
-    (ready.groundCallRefines body checked bodyReady address).from_placed valid placed⟩
+    (refines address).from_placed valid placed⟩
   · by_cases exists_ : ∃ entry ∈ names, address entry.1 = location
     · obtain ⟨cTarget, object_eq, -⟩ := chosen location exists_
       obtain ⟨-, -, -, -, objectValid, -⟩ :=
@@ -210,6 +190,66 @@ theorem CalleeEntryReady.groundConstructorObjects (ready : input.CalleeEntryRead
     cases LP64ClightContext.sourceIdentifier_injective
       ((Global.ofProgram_symbolsDistinct _).injective _ _ _ ownSymbol symbol)
     exact ⟨_, pointer, object_eq⟩
+
+/--
+The world, source addresses and objects of the constructor statics of a body at the initial
+memory of its program, with the global each object is read from.
+
+For an input whose `CalleeEntryReady` holds, the facts `body` of its body, a table `pointers` of
+ground statics that passes `groundTableCheck` and is the table of the names `names` with the LP64
+identifiers of their C names, whose pointer globals pass `groundReadCheck` and point to constructor
+statics that pass `ToClight.flatConstructorStatics`, and the certificate `bodyReady` of
+`groundCallRefines`: the world and source addresses are those of
+`GroundStatics.placed_avoids_initialMemory`; the object at the address of a static is the source
+object that `ToClight.flatConstructor?` reads from the global its pointer global points to
+(chosen through one name at that address, and the same for every name at that address, because
+their pointer globals point to the global of the block of that address,
+`Global.ofProgram_symbolsDistinct`), and the uncounted empty string object at every other
+address; the block of the address of each static is the block of that global, which represents the
+object in persistent storage (`Certificate.flatConstructor?_blockRelation`), so
+`AllocationStateRelation.ofInitialObjects` relates the source state; and the call refines by
+`groundCallRefines` at that world.
+-/
+theorem CalleeEntryReady.groundConstructorObjects (ready : input.CalleeEntryReady)
+    (body : input.CalleeBody) {pointers : List (Name × Clight.Ident)}
+    (checked : input.groundTableCheck pointers = true)
+    (bodyReady :
+      CalleeBodyReadyAt input.programCertificate input.program (dispatcher input.program)
+        dispatcherIds [input.declaration]
+        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
+        (fun _ => none) (ready.callee body input.program (dispatcher input.program)) false
+        pointers input.code)
+    {names : List (Name × String)}
+    (table :
+      pointers = names.map fun entry => (entry.1, LP64ClightContext.sourceIdentifier entry.2))
+    (read : input.groundReadCheck names = true)
+    (constructorRead :
+      ToClight.flatConstructorStatics input.programCertificate.surfaceUnit.items names = true) :
+    ∃ memory, Global.initialMemory input.program.input = some memory ∧
+      ∃ (address : Name → SourceAddress) (allocation : BlockAllocation)
+        (objects : SourceAddress → CertiLean.Runtime.HeapObject),
+        (GroundStatics.mk pointers address).Placed input.program.input
+            ((GroundStatics.mk pointers address).PointerBlock input.program.input) allocation
+            memory ∧
+          (∀ block, (GroundStatics.mk pointers address).PointerBlock input.program.input block →
+            memory.validBlock block) ∧
+          allocation.embedding.Avoids
+            ((GroundStatics.mk pointers address).PointerBlock input.program.input) ∧
+          allocation.targetNext = memory.nextBlock ∧
+          AllocationStateRelation dispatcherIds
+            ((GroundStatics.mk pointers address).PointerBlock input.program.input) allocation
+            (GroundStatics.initialSourceOf allocation.sourceNext objects) memory ∧
+          (∀ entry ∈ names, ∃ target,
+            ToClight.pointerTarget? input.programCertificate.surfaceUnit.items entry.2 =
+              some target ∧
+            ToClight.flatConstructor? input.programCertificate.surfaceUnit.items target =
+              some (objects (address entry.1))) ∧
+          GroundCallRefinesFrom input.program ⟨pointers, address⟩
+            ((GroundStatics.mk pointers address).PointerBlock input.program.input) allocation
+            memory input.function input.declaration input.code := by
+  exact input.groundConstructorObjectsOfRefines checked
+    (fun address => ready.groundCallRefines body checked bodyReady address)
+    table read constructorRead
 
 /--
 **The body of a declaration that reads constructor statics refines under its closed calls at

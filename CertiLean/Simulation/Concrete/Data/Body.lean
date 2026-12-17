@@ -538,19 +538,9 @@ end LocatedEntryRelation
 
 namespace LocatedRoot
 
-/--
-**World-indexed bodies with constructors and scalar boxing.**
+section DataLineBody
 
-For an emitted function whose body `code` is certified by
-`DataLineReady directContext false`, entered at its exact located root with
-a typed source state, every source execution of `code` with result
-`sourceResult` has an exact generated-body certificate for that same
-`sourceResult`, for the result relation `ResultRelation` at
-the call continuation of the function's continuation. The result relation is
-rooted at any world that the entry world extends. The remaining premises are
-those of `LocatedEntryRelation.dataLineRecursive`.
--/
-theorem body_of_dataLine
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -593,6 +583,22 @@ theorem body_of_dataLine
         runtime functionDeclaration directContext lowered.function)
     (header : DataLineHeader program runtimeHeader)
     (laws : DataPrimitiveLaws primitives)
+
+include root includes environment header laws
+
+/--
+**World-indexed bodies with constructors and scalar boxing.**
+
+For an emitted function whose body `code` is certified by
+`DataLineReady directContext false`, entered at its exact located root with
+a typed source state, every source execution of `code` with result
+`sourceResult` has an exact generated-body certificate for that same
+`sourceResult`, for the result relation `ResultRelation` at
+the call continuation of the function's continuation. The result relation is
+rooted at any world that the entry world extends. The remaining premises are
+those of `LocatedEntryRelation.dataLineRecursive`.
+-/
+theorem body_of_dataLine
     (ready : DataLineReady directContext false code)
     (sourceTyped :
       SourceStateTyped directContext sourceState)
@@ -633,48 +639,6 @@ world that the entry world extends. The remaining premises are those of
 `LocatedEntryRelation.dataLineRecursive`.
 -/
 theorem scalarBody_of_dataLine
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {continuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {entryLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {entryTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {rootAllocation allocation : BlockAllocation}
-    {outerMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceState : Runtime.State}
-    {code : Code .impure}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {emitted :
-      EmittedFunctionStartPlacement directContext code
-        LP64ClightContext.context lowered continuation}
-    (root :
-      LocatedRoot program runtime projectionIds directContext
-        lowered continuation entryLocals entryTemps allocation outerMemory
-        sourceJoins sourceState code emitted)
-    (includes : DataLineIncludes runtime program projectionIds)
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (header : DataLineHeader program runtimeHeader)
-    (laws : DataPrimitiveLaws primitives)
     (ready : DataLineReady directContext true code)
     (scalars :
       EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap
@@ -700,6 +664,8 @@ theorem scalarBody_of_dataLine
         (executionContinuation := continuation) includes environment
         header laws ready)
       located scalars sourceTyped rootExtension sourceExecution
+
+end DataLineBody
 
 end LocatedRoot
 

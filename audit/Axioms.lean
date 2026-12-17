@@ -21,9 +21,11 @@ import CertiLeanTest.EndToEnd.EntryCheck.CallsFragment
 import CertiLeanTest.EndToEnd.EntryCheck.NoIntBodies
 import CertiLeanTest.EndToEnd.IncludesFor
 import CertiLeanTest.Header.OfBitVecRoundTrip
+import CertiLeanTest.Header.StageSeparation
 import CertiLeanTest.Tactic.Kernel
 import CertiLeanTest.EndToEnd.EntryCheck.ModuleReturns
 import CertiLeanTest.EndToEnd.EntryCheck.Module
+import CertiLeanTest.Source.ObjectTagRow
 import CertiLeanTest.Source.ClaimCalls
 import CertiLeanTest.Header.ApplicationTotal
 import CertiLeanTest.Header.OwnedApplication
@@ -46,6 +48,7 @@ import CertiLean.Simulation.Concrete.Closure.SpineLive
 import CertiLean.Tactic.Header.IntArithDropsModule
 import CertiLean.Simulation.Concrete.Heap.CoveredJumps
 import CertiLeanTest.EndToEnd.JoinLit.Execution
+import CertiLeanTest.Certify.WarmReach
 import CertiLeanTest.EndToEnd.ToneOf.Execution
 
 /-!
@@ -58,7 +61,7 @@ lake build CertiLean CertiLeanTest
 lake env lean audit/Axioms.lean
 ```
 
-The command checks 9924 declarations: each must exist
+The command checks 10081 declarations: each must exist
 and depend on no axiom other than `propext`, `Classical.choice` and
 `Quot.sound`. It fails with every deviation (through
 `CertiLean.Tactic.Axioms.assertAxioms`) and otherwise reports the number of
@@ -522,6 +525,13 @@ def targets : Array Name := #[
   `CertiLean.EmitC.RuntimeRefinement.concreteCaseRuntimeRefinement,
   `CertiLean.EmitC.RuntimeRefinement.concreteExternalCaseRuntimeRefinementOfObjectLaws,
   `CertiLean.EmitC.RuntimeRefinement.NatLiteralTargetSupport.lp64,
+  `CertiLean.EmitC.Simulation.WordNatural.emitLet,
+  `CertiLean.EmitC.Simulation.WordNatural.callsAny,
+  `CertiLean.EmitC.Surface.TranslationUnit.callsAny_of_function,
+  `CertiLean.EmitC.Surface.Statement.callsAny_label,
+  `CertiLean.EmitC.Surface.Statement.callsAny_codeBlock,
+  `CertiLean.EmitC.Simulation.WordNatural.lowerPrefix,
+  `CertiLean.EmitC.Simulation.WordNatural.lowerEmitted,
   `CertiLean.EmitC.RuntimeRefinement.NatLiteralTargetSupport.llp64,
   `CertiLean.EmitC.RuntimeRefinement.NatLiteralTargetSupport.ilp32,
   `CertiLean.EmitC.RuntimeRefinement.emittedNatLiteralSupported_of_emission,
@@ -782,6 +792,16 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.taggedWord_readback,
   `CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagHeapCallee,
   `CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagTaggedCallee,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.objectTagNatFunction_eq,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatExecution,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatFunctionExecution,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatHeapCallee,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatTaggedCallee,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatCallee,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clight1ObjectTagNatSlice_of_certificate,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clightCallRun_objectTagNat,
+  `CertiLean.Source.Model.objectTag?_eq_some,
+  `CertiLean.Source.Model.Prim.objTagNat_inv,
   `CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.preserveTarget,
   `CertiLean.CompCert.V318.Concrete.Runtime.exists_equal_uint32_literal,
   `CertiLean.CompCert.V318.Concrete.Runtime.exists_clight1ObjectTagCallee,
@@ -1181,6 +1201,7 @@ def targets : Array Name := #[
   `CertiLean.EmitC.Pipeline.GeneratedCTranslationUnitCertificate.ofChecks,
   `CertiLean.EmitC.Clight.Certificate.ofChecks,
   `CertiLean.EmitC.Program.Certificate.ofChecks,
+  `CertiLean.EmitC.Program.Certificate.lookup_lowered,
   -- declarations named like a modeled extern are rejected.
   `CertiLean.Source.Negative.clashProgram_check,
   `CertiLean.Source.Negative.clash_not_det,
@@ -1317,6 +1338,8 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.evaluateFunctions_valid,
   `CertiLean.EndToEnd.evaluateSection_stages,
   `CertiLean.EndToEnd.evaluate_valid,
+  `CertiLean.EndToEnd.FramedByteRuns.refines,
+  `CertiLean.EndToEnd.ByteIndex.Prepared.refines_of_byteTagSound,
   `CertiLean.EndToEnd.Evaluation.Valid.render_eq_of_build,
   `CertiLean.EndToEnd.Evaluation.Valid.translationUnit,
   `CertiLean.EndToEnd.Evaluation.Valid.clightFile,
@@ -1329,6 +1352,7 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.lp64Prelude_nodup,
   `CertiLean.EndToEnd.Config.lp64Facts,
   `CertiLean.EmitC.Program.assemble_eq_ok,
+  `CertiLean.EmitC.Program.eq_assembled_of_assemble,
   `CertiLean.EmitC.Program.mem_assembled_of_mem_lowered,
   `CertiLean.EmitC.Program.nodup_of_prelude,
   `CertiLean.EndToEnd.lp64InlineClosureHeader_eq,
@@ -1844,7 +1868,7 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.ExitSeven.initialMemory_eq,
   `CertiLean.CompCert.V318.Concrete.Runtime.GeneratedMain.setupArgumentsExternal,
   `CertiLean.CompCert.V318.Concrete.Runtime.GeneratedMain.runtimeInitializationExternal,
-  `CertiLean.EmitC.Program.AssembledFunctionDeclarationResolution.function_eq_external,
+  `CertiLean.EmitC.Program.AssembledFunctionDeclarationResolution.function_eq_of_linkage,
   `CertiLean.EmitC.InitializationSimulation.RuntimeInitializationLoweringData.targetInAdapter_calledFunction,
   `CertiLean.EmitC.GeneratedMainSimulation.GeneratedMainAllocationResources.setupArgumentsTargetInAdapter_calledFunction,
   `CertiLean.EmitC.GeneratedMainSimulation.GeneratedMainFunctionEntryResources.markEndInitializationTargetInAdapter_calledFunction,
@@ -2471,7 +2495,6 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.every_filter_map_snd,
   `CertiLean.CompCert.V318.Concrete.Runtime.selfTailNonvoidPairs_evalArgs,
   `CertiLean.CompCert.V318.Concrete.Runtime.selfTailAssignedPairs_fst_mem,
-  `CertiLean.CompCert.V318.Concrete.Runtime.mapM_emitArg_cons,
   `CertiLean.CompCert.V318.Concrete.Runtime.filterMapM_emitTailAssignment_eq,
   `CertiLean.CompCert.V318.Concrete.Runtime.every_of_forall_mem,
   `CertiLean.CompCert.V318.Concrete.Runtime.selfTailAssignedPairs_snd_mem,
@@ -2486,7 +2509,6 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.FlipLoop.placement,
   `CertiLean.EndToEnd.FlipLoop.functionNames,
   `CertiLean.EndToEnd.FlipLoop.programEnvironment,
-  `CertiLean.EndToEnd.FlipLoop.selfTailAssignedPairs_eq,
   `CertiLean.EndToEnd.FlipLoop.site,
   `CertiLean.EndToEnd.FlipLoop.compatibility,
   `CertiLean.EndToEnd.FlipLoop.b_localType,
@@ -2745,7 +2767,6 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.ShiftLoop.placement,
   `CertiLean.EndToEnd.ShiftLoop.functionNames,
   `CertiLean.EndToEnd.ShiftLoop.programEnvironment,
-  `CertiLean.EndToEnd.ShiftLoop.selfTailAssignedPairs_eq,
   `CertiLean.EndToEnd.ShiftLoop.site,
   `CertiLean.EndToEnd.ShiftLoop.compatibility,
   `CertiLean.EndToEnd.ShiftLoop.b_localType,
@@ -3298,6 +3319,22 @@ def targets : Array Name := #[
   `CertiLean.Runtime.Header.Inline.evalExpr?_sound,
   `CertiLean.Runtime.Header.Inline.execStmt?_sound,
   `CertiLean.Runtime.Header.Inline.steps_of_execStmt?,
+  `CertiLean.EmitC.OriginalScalarClight.exec_word,
+  `CertiLean.EmitC.OriginalScalarClight.exec_pointer,
+  `CertiLean.Runtime.Header.Inline.unary_return_steps,
+  `CertiLean.EmitC.OriginalScalarClight.word_steps,
+  `CertiLean.EmitC.GeneratedMain.Clight1Execution.RefCount.dec_odd_word_steps,
+  `CertiLean.EmitC.GeneratedMain.Clight1Execution.ObjectTag.unbox_tagged_steps,
+  `CertiLean.EmitC.GeneratedMain.Clight1Execution.ObjectTag.objectTag_tagged_steps,
+  `CertiLean.EmitC.Clight1.InitializationHeader.box_word_steps,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clight1_objectTagNat_steps,
+  `CertiLean.EmitC.ObjectTagNatClight.immediate_steps,
+  `CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals.store,
+  `CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals.free,
+  `CertiLean.CompCert.V318.Concrete.UnaryCall.statement,
+  `CertiLean.EmitC.ByteTagCaller.steps,
+  `CertiLean.EmitC.ByteTagCaller.original_steps,
+  `CertiLean.EmitC.ByteTagCaller.bindings_of_layout,
   `CertiLean.Runtime.Header.Inline.computes_of_execStmt?,
   `CertiLean.Tactic.Header.UInt32.computes_add,
   `CertiLean.Tactic.Header.UInt32.computes_sub,
@@ -4209,6 +4246,8 @@ def targets : Array Name := #[
   -- the restated runtime constants equal those generated from lean.h
   -- (Runtime/Header/ConstantsAgree.lean)
   `CertiLean.LeanHeader.runtimeLimits_lean64,
+  `CertiLean.LeanHeader.ctorLimits_exclusive_eq,
+  `CertiLean.LeanHeader.ctorReady_lean64_iff,
   `CertiLean.LeanHeader.specialTag_encode,
   `CertiLean.LeanHeader.runtime_linearMarkMask,
   `CertiLean.LeanHeader.concrete_closureTag,
@@ -5405,6 +5444,7 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Clight.GlobDef.link?_getD_of_keepCheck,
   `CertiLean.CompCert.V318.Clight.Member.eq_of_beq,
   `CertiLean.CompCert.V318.Clight.CompositeDefinition.eq_of_beq,
+  `CertiLean.CompCert.V318.Clight.lookup_numberedDefinitions,
   `CertiLean.CompCert.V318.Clight.ProgramInput.linkable_of_linkableCheck,
   `CertiLean.CompCert.V318.Clight.ProgramInput.linkInPlace?_eq_some_of_linkableCheck,
   `CertiLean.CompCert.V318.Clight.ProgramInput.linkEntry_eq_of_keepCheck,
@@ -5881,6 +5921,7 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Global.ofProgram_linkInPlace_findFunction_of_linkEntry,
   `CertiLean.CompCert.V318.Concrete.Runtime.linkResolution,
   `CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRun.ofResolution,
+  `CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunBetween.ofResolution,
   `CertiLeanTest.Certify.LinkCaller.callTagInput,
   `CertiLeanTest.Certify.LinkCaller.callTagInput_name,
   `CertiLeanTest.Certify.LinkCaller.callTagInput_lookup,
@@ -5919,6 +5960,7 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Clight.ProgramInput.importCheck,
   `CertiLean.CompCert.V318.Clight.ProgramInput.linkEntry_eq_resolveImport_of_importCheck,
   `CertiLean.EndToEnd.DispatcherName,
+  `CertiLean.EndToEnd.baseCall_or_dispatcherName,
   `CertiLean.EndToEnd.dispatcherName_of_externalCall,
   `CertiLean.EndToEnd.not_externalCall_dispatcher_of_startsWith,
   `CertiLean.EndToEnd.not_externalCall_dispatcher_of_exportedImports,
@@ -6453,6 +6495,8 @@ def targets : Array Name := #[
   -- closed body from its refinement in the silent runtime, on immediate arguments with a scalar
   -- or a tagged `Nat` result (CertiLean/Source/Claim/ImmediateCall.lean)
   `CertiLean.Source.Claim.totalCorrect_of_silentStopRuns,
+  `CertiLean.Source.Claim.totalCorrect_of_representedReturns,
+  `CertiLean.Source.Claim.totalCorrect_of_byteIndexReturns,
   `CertiLean.Source.Claim.callRun_of_closedBody,
   `CertiLean.Source.Claim.totalCorrect_of_silentClosedBody,
   `CertiLean.Source.Claim.holds_of_valueRelation_tagged,
@@ -6726,6 +6770,8 @@ def targets : Array Name := #[
   -- the `int (void)` entry that calls a function on argument expressions and returns
   -- an expression runs to its result from every initial state (EndToEnd/Entry.lean);
   -- `entryProgram_runs_atCalls_of_cast` and `entryProgram_runs_with` are its instances
+  `CertiLean.EndToEnd.callEntryOn_calls,
+  `CertiLean.EndToEnd.entryProgram_initial_iff,
   `CertiLean.EndToEnd.entryProgram_runs_on,
   -- the explicit-boxing simulation packages: the full-call, partial-application, object-result
   -- closure-application and reuse packages from the one direct-result construction
@@ -7916,6 +7962,15 @@ def targets : Array Name := #[
   `CertiLean.EmitC.Utf8.Expr.bytesIsAppOf_eq,
   `CertiLean.EmitC.Utf8.Expr.bytesIsVoid_eq,
   `CertiLean.EmitC.Utf8.Expr.bytesIsErased_eq,
+  -- The type selections of the readiness, setter and boxing checks by the UTF-8 bytes of the type's name
+  -- (CertiLean/Impure/Ready.lean, Simulation/Concrete/Data/ScalarStore.lean, Source/Claim/ScalarCall.lean): the
+  -- restatements of the old matches (in the tests), the frozen base definitions and their commutations
+  -- (tests/CertiLeanTest/EndToEnd/NameBytesBefore73.lean)
+  -- The C identifier comparison of the ordinary call check and the extern name comparisons of the
+  -- primitive summary by UTF-8 bytes (CertiLean/Simulation/Concrete/Body/Validate.lean, Source/Readback.lean): the
+  -- frozen base definitions and their commutations (tests/CertiLeanTest/EndToEnd/NameBytesBefore73.lean)
+  `CertiLeanTest.Source.ObjectTagRow.primBase?_tagConsistency,
+  `CertiLeanTest.Source.ObjectTagRow.primBase?_tagFailure,
   -- the externals of the dispatcher with the big-number functions of lean.h, the release of a
   -- tagged scalar by lean_dec at the dispatcher (CertiLean/EndToEnd/Runtime/DispatcherExternals.lean) and the
   -- definitions of the inline-closure header in the program of an input (Tactic/Certify/DispatcherNodes.lean)
@@ -8813,9 +8868,29 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.ClosureRootsReached.argumentsReady,
   `CertiLean.EndToEnd.ClosureRootsReached.exists_construct,
   `CertiLean.EndToEnd.ClosureRootsReached.exists_place,
+  `CertiLean.EndToEnd.ClosureSharedReached.counts,
+  `CertiLean.EndToEnd.ClosureSharedReached.countsFit,
+  `CertiLean.EndToEnd.ClosureSharedReached.ready,
+  `CertiLean.EndToEnd.ClosureSharedReached.argumentsReady,
+  `CertiLean.EndToEnd.ClosureSharedReached.exists_share,
+  `CertiLean.EndToEnd.ClosureSharedReached.call,
+  `CertiLean.EndToEnd.ModuleEntryClosureSpinesRefinesTo.sharedRun,
+  `CertiLean.EndToEnd.ModuleEntryClosureOwnedRefinesAt.toSpines,
+  `CertiLean.Runtime.State.FieldsBelowNext.allocate,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.exists_decrementMemory,
+  `CertiLean.EndToEnd.ClosureSharedReached.exists_drop,
+  `CertiLean.EndToEnd.ClosureSharedReached.exists_free,
+  `CertiLean.EndToEnd.ClosureCallerReady.keepsDecrement,
+  `CertiLean.EndToEnd.ClosureCallerReady.keepsRelease,
+  `CertiLean.EndToEnd.HeapCountsAtMost.erase,
+  `CertiLean.Runtime.SynchronousRelease.heapCountsAtMost,
+  `CertiLean.EndToEnd.ClosureSharedReached.exists_call,
+  `CertiLean.EndToEnd.ModuleEntryClosureSpinesReachedRefines.sharedRefines,
+  `CertiLean.EndToEnd.ModuleEntryClosureOwnedReachedRefines.sharedRefines,
   `CertiLean.EndToEnd.ClosureRootsRun.of_ready,
   `CertiLean.EndToEnd.ModuleEntryClosureOwnedReachedRefines.rootsRefines,
   `CertiLean.EndToEnd.ModuleEntryClosureSpinesReachedRefines.rootsRefines,
+  `CertiLean.EndToEnd.ModuleEntryClosureContractsRefines.reachedRefines,
   `CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.headerEntryClosureSpinesPapRefinesTo,
   `CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallRunAboveTo.mono_after,
   `CertiLean.CompCert.V318.Concrete.Runtime.ClosureOwnedBodyReady.mono_after,
@@ -9700,6 +9775,15 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.ResetCellsFact.scalarSet,
   `CertiLean.CompCert.V318.Concrete.Runtime.ResetCellsFact.usizeSet,
   `CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedResetHeldCellsRecursive,
+  `CertiLean.CompCert.V318.Concrete.Runtime.ResetDecisionReady.countedRecursive,
+  `CertiLean.CompCert.V318.Concrete.Runtime.ResetHeldReady.emitJoinPoints_eq,
+  `CertiLean.CompCert.V318.Concrete.Runtime.checkResetDecision_sound,
+  `CertiLean.CompCert.V318.Concrete.Runtime.ResetDecisionReady.ofCodeReady,
+  `CertiLean.CompCert.V318.Concrete.Runtime.ResetDecisionReady.withCall,
+  `CertiLean.CompCert.V318.Concrete.Runtime.checkHeldReuseLeaf_sound,
+  `CertiLean.CompCert.V318.Concrete.Runtime.checkResetDecisionBlockAt_sound,
+  `CertiLean.CompCert.V318.Concrete.Runtime.checkResetPrefixWithDelete_sound,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CoveredJoinsReady.of_checkWithDelete,
   `CertiLean.CompCert.V318.Concrete.Runtime.ResetReuseEntryHeldCells.perm,
   `CertiLean.CompCert.V318.Concrete.Runtime.ResetReuseEntryHeldCells.constructorLet,
   `CertiLean.CompCert.V318.Concrete.Runtime.ResetReuseEntryHeldCells.naturalLet,
@@ -9898,7 +9982,7 @@ def targets : Array Name := #[
   `CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.ExclusiveBoundaryCertificate.of_members,
   `CertiLean.EndToEnd.Closing.Input.of_joinLineCalleeCheck_of_evaluation_eq,
   `CertiLean.EndToEnd.Closing.Input.coveredJoinsEntryRefines,
-  `CertiLean.EndToEnd.Closing.Input.coveredJoinsMembersRefines,
+  `CertiLean.EndToEnd.Closing.Input.coveredJoinsMembersRefinesAt,
   `CertiLean.CompCert.V318.Concrete.Runtime.ResetCallsReady,
   `CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.ofExclusive_checkIsShared,
   `CertiLean.EndToEnd.MkPair32.exclusive_exists,
@@ -12280,6 +12364,8 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.away,
   `CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.call,
   `CertiLean.CompCert.V318.Concrete.Runtime.ResetReuseEntryHeld.call,
+  `CertiLean.CompCert.V318.Concrete.Runtime.ResetReuseEntryHeld.callWithReads,
+  `CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedHeldCallLetFactsRecursive,
   `CertiLean.CompCert.V318.Concrete.Runtime.CountedShapedModuleCallRefines.cons_of_letsAll,
   `CertiLean.CompCert.V318.Concrete.Runtime.CountedShapedModuleCallRefines.wrapper_of_readyCallee_cons,
   `CertiLean.CompCert.V318.Concrete.Runtime.CountedShapedReady.countedShapedModuleCallRefines_of_bodies,
@@ -12624,9 +12710,9 @@ def targets : Array Name := #[
   -- (EndToEnd/Closing/CoveredJoinsWrapper.lean)
   `CertiLean.CompCert.V318.Concrete.Runtime.FieldShapes.callEntry,
   `CertiLean.CompCert.V318.Concrete.Runtime.joinsLayoutsLinked_none,
-  -- the call of a wrapper `let y := f ids; return y` from the runs of its callee
-  -- (EndToEnd/Closing/CoveredJoinsWrapper.lean)
-  `CertiLean.CompCert.V318.Concrete.Runtime.lower_callReturnOfRun,
+  -- the call of a wrapper `let y := f xs; return y` with erased arguments at void parameters
+  -- from the runs of its callee (EndToEnd/Closing/CoveredJoinsPresentWrapper.lean)
+  `CertiLean.CompCert.V318.Concrete.Runtime.lower_presentCallReturnOfRun,
   -- the covered claim of a wrapper of a joins member
   -- (EndToEnd/Closing/CoveredJoinsWrapper.lean)
   -- the check of a reset block whose body reads several fields of a held local and resets it
@@ -12684,7 +12770,7 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.ShapedCallRefinesAt.shapedCallsRefineAt,
   `CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinCallerRefinesOver,
   `CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinHeaderCallerRefines,
-  `CertiLean.EndToEnd.Closing.Input.coveredJoinsWrapperRefines,
+  `CertiLean.EndToEnd.Closing.Input.coveredJoinsWrapperPresentRefines,
   -- the values of the types of a type table and their shapes (Simulation/Concrete/Heap/TypeTable.lean)
   `CertiLean.Simulation.Concrete.Heap.ConstructorLayout.Matches.index_lt,
   `CertiLean.Simulation.Concrete.Heap.TypeTable.Holds.constructor,
@@ -12722,6 +12808,14 @@ def targets : Array Name := #[
   -- (Runtime/Contract/BigResults.lean)
   `CertiLean.Runtime.BigLet.of_results,
   `CertiLean.CompCert.V318.Concrete.Runtime.bigResult_closedCallOn,
+  `CertiLean.CompCert.V318.Concrete.Runtime.taggedBoxLetValue_sound,
+  `CertiLean.CompCert.V318.Concrete.Runtime.countedBigLetsWithBoxes_sound,
+  `CertiLean.CompCert.V318.Concrete.Runtime.countedBigLetsModuleWithBoxes_sound,
+  `CertiLean.CompCert.V318.Concrete.Runtime.bigLets_of_resultsWithBoxes,
+  `CertiLean.CompCert.V318.Concrete.Runtime.Contract.ObjectTagNat.presentedPrimitiveCall,
+  `CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.Framed.countedDropsBigBodiesRefineOnWithBoxes,
+  `CertiLean.EndToEnd.Closing.Input.countedDropsModuleCallRefinesOverWithBoxes,
+  `CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedDropsModuleCallRefinesOverWithBoxes_linked,
   -- (Runtime/Contract/MarkedResults.lean)
   `CertiLean.Runtime.State.BigParams.append_of_fresh,
   `CertiLean.CompCert.V318.Concrete.Runtime.bigResult_closedCallAt,
@@ -12741,23 +12835,23 @@ def targets : Array Name := #[
   -- the same route with the Nat and the `Int` arithmetic primitives
   -- (Tactic/Header/NatIntArithTables.lean)
   `CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedDropsNatIntArithTablesModuleCallRefines_linked,
-  -- the recursive step of a natural let at least UInt32.size (Simulation/Concrete/Let/BigNatStep.lean)
-  `CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.cstrNaturalLet,
+  -- the recursive step of a natural let at least UInt64.size (Simulation/Concrete/Let/BigNatStep.lean)
+  `CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.decimalNaturalLet,
   -- the string globals of a function whose string table lies in the final one
   `CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment.literalStringGlobalAvailable,
   -- the string addresses of a function from an initial memory and the generated string names
   `CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment.literalStringAddressAvailable,
-  -- the recursive step of a natural let at least UInt32.size from the final string table
-  `CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.cstrNaturalLetOfFinal,
-  -- the recursive step of a let of every natural literal over the lean_cstr_to_nat layer
-  `CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.natLiteralLet,
+  -- the recursive step of a natural let at least UInt64.size from the final string table
+  `CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.decimalNaturalLetOfFinal,
+  -- the recursive step of a let of every natural literal with the word boundary on the middle interval
+  `CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.natLiteralLetOfWordBoundary,
   -- the complete-program frame at a callee's entry and after a call that keeps the initialized blocks
   `CertiLean.CompCert.V318.Concrete.Global.ProgramMemoryBaseline.localFrameOfEntry,
   `CertiLean.CompCert.V318.Concrete.Global.ProgramLocalFrameBaseline.preserveReserved,
   -- the recursive step of a string-literal let over the literal layer
   `CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.stringLet,
   -- the recursive step of a let of every natural or string literal
-  `CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.allocatingLiteralLet,
+  `CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.allocatingLiteralLetOfWordBoundary,
   -- the literal layers kept under further rules and inside the literal stack
   `CertiLean.CompCert.V318.Concrete.Runtime.CstrToNatRuntimeLayer.Includes.lift,
   `CertiLean.CompCert.V318.Concrete.Runtime.LiteralRuntimeLayer.includes_extend,
@@ -12765,7 +12859,7 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Global.ProgramRooted.atInitial,
   `CertiLean.CompCert.V318.Concrete.Global.ProgramRooted.warmRoot,
   -- the literal let at such a root frame without an entry premise
-  `CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.allocatingLiteralLetRooted,
+  `CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.allocatingLiteralLetRootedOfWordBoundary,
   -- the call claim after the initializers ran from the initial memory
   -- (EndToEnd/Closing/InitWorld.lean)
   `CertiLean.EndToEnd.StaticCallRefinesAt.initializedRefines,
@@ -12859,6 +12953,7 @@ def targets : Array Name := #[
   -- the counted claims from the memories reached from the initial memory
   -- (EndToEnd/Closing/CountedReached.lean)
   `CertiLean.EndToEnd.CountedReachedRun.of_countedRun,
+  `CertiLean.EndToEnd.ModuleCallRefinesAt.reachedRuns,
   `CertiLean.EndToEnd.EntryCountedRefines.reachedRuns,
   `CertiLean.EndToEnd.ModuleEntryCountedRefinesWith.reachedRuns,
   `CertiLean.EndToEnd.ModuleEntryCountedRefinesAt.reachedRuns,
@@ -12894,6 +12989,8 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.CountedReachedRuns.of_drops,
   `CertiLean.EndToEnd.CountedReachedRuns.of_fields,
   `CertiLean.EndToEnd.CountedReachedRuns.of_array,
+  `CertiLean.EndToEnd.countedBigArguments_of_free,
+  `CertiLean.EndToEnd.CountedReachedRuns.of_free,
   `CertiLean.EndToEnd.ClosureEntryReached.routeTieAt,
   `CertiLean.EmitC.ExternalCallExecution.resultSteps,
   `CertiLean.EmitC.ExternalCallExecution.voidSteps,
@@ -12923,14 +13020,22 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.NestedResetSimulation.holder,
   `CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedHolderFieldsReadsGuarded,
   `CertiLean.CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment.countedCoveredResetHolderNestedJoinWith,
+  `CertiLean.CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment.countedCoveredResetEntryCellsExtra,
+  `CertiLean.CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment.countedCoveredResetNestedKeptExtra,
+  `CertiLean.CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment.countedCoveredResetNestedHeldReuseKeptExtra,
+  `CertiLean.CompCert.V318.Concrete.Runtime.NestedResetSimulationWith.true_iff,
+  `CertiLean.CompCert.V318.Concrete.Runtime.NestedResetSimulationWith.held,
+  `CertiLean.CompCert.V318.Concrete.Runtime.NestedResetSimulationWith.holder,
   -- the nested reset block with no held step, for all primitives (Simulation/Concrete/Heap/CoveredJoins.lean)
   `CertiLean.CompCert.V318.Concrete.Runtime.CoveredJoinsReadyWith.resetReuseNested,
   -- the ready premise of nested reset blocks at every depth
   -- (Simulation/Concrete/Heap/ResetNestedReady.lean)
   `CertiLean.CompCert.V318.Concrete.Runtime.NestedResetReady.simulation,
+  `CertiLean.CompCert.V318.Concrete.Runtime.NestedResetReadyWith.simulation,
   -- the check of a reset block over a chain of nested reset blocks at every depth
   -- (Simulation/Concrete/Body/ResetChainCheck.lean, CoveredJoinsCheck.lean)
   `CertiLean.CompCert.V318.Concrete.Runtime.resetChain?_sound,
+  `CertiLean.CompCert.V318.Concrete.Runtime.resetChainWith?_sound,
   `CertiLean.CompCert.V318.Concrete.Runtime.checkResetChain_sound,
   -- the contract claim of the join route with scalar field reads (EndToEnd/Closing/JoinContractReads.lean)
   `CertiLean.CompCert.V318.Concrete.Runtime.JoinLaws.withCountsAnd,
@@ -12970,6 +13075,7 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.ClosureStaticReached.mpzTied,
   `CertiLean.EndToEnd.CountedStaticReachedRuns.of_drops,
   `CertiLean.EndToEnd.CountedStaticReachedRuns.of_dropsAt,
+  `CertiLean.EndToEnd.CountedStaticReachedRuns.of_free,
   -- the counted statics claims from the memories reached from an initial world with statics
   -- (EndToEnd/Closing/StaticsReached.lean)
   `CertiLean.CompCert.V318.Concrete.Runtime.CountsFit.allocate,
@@ -12983,14 +13089,31 @@ def targets : Array Name := #[
   -- (EndToEnd/Closing/ReadReached.lean)
   `CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallAbove.staticReached,
   `CertiLean.CompCert.V318.Concrete.Runtime.ReadCallRefines.staticReached,
+  -- the counted scalar shaped claims from the memories reached from an initial world with statics
+  -- (EndToEnd/Closing/ScalarShapedReached.lean)
+  `CertiLean.CompCert.V318.Concrete.Runtime.CountedScalarShapedModuleCallRefines.staticReached,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CountedScalarShapedCallRefines.staticReached,
   -- the scalar heap relation across a tag update and an object field store
   -- (Simulation/Concrete/Heap/SetTag.lean, Simulation/Concrete/Heap/ObjectSet.lean)
   `CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedConstructorScalarHeapRelation.setTag,
   `CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedConstructorScalarHeapRelation.objectSet,
   -- covered bodies whose reset blocks jump to enclosing join points
-  -- (Simulation/Concrete/Heap/CoveredJumps.lean; no route uses it yet)
+  -- (Simulation/Concrete/Heap/CoveredJumps.lean)
   `CertiLean.CompCert.V318.Concrete.Runtime.CoveredJumpsReady.countedReturnRecursive,
   `CertiLean.CompCert.V318.Concrete.Runtime.CoveredJumpsReady.countedReturnRecursiveWith,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CoveredJumpsReadyAt.countedReturnRecursiveScalar,
+  -- the check of covered bodies with jumps to enclosing join points
+  -- (Simulation/Concrete/Body/CoveredJumpsCheck.lean)
+  `CertiLean.CompCert.V318.Concrete.Runtime.CoveredJumpsReadyAt.of_checkOnAt,
+  -- the same check at the field shapes, whose leaves pass checkCoveredJoinsOnAt and whose reset
+  -- blocks jump to its join points (Simulation/Concrete/Body/CoveredJumpsReset.lean)
+  `CertiLean.CompCert.V318.Concrete.Runtime.CoveredJumpsReadyAt.of_checkShapedOnAt,
+  -- the check of the field reads and the reset block whose reuse and delete bodies jump to
+  -- enclosing join points (Simulation/Concrete/Body/CoveredJumpsReset.lean)
+  `CertiLean.CompCert.V318.Concrete.Runtime.CoveredJumpsReadyAt.of_checkResetPrefixAt,
+  -- the covered claim of a call-free body that jumps to its join points
+  -- (EndToEnd/Closing/CoveredJumps.lean; the claim of the covered route with jumps)
+  `CertiLean.EndToEnd.Closing.Input.coveredJumpsEntryRefines,
   -- the object cold call from one run of the initializer
   -- (CertiLean/Simulation/Concrete/Body/OnceColdRun.lean)
   `CertiLean.CompCert.V318.Concrete.Runtime.OnceColdRuntimeLayer.Call.cold_warm_of_run,
@@ -13019,6 +13142,60 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallRunsKindAbove.none,
   `CertiLean.CompCert.V318.Concrete.Runtime.CoveredRunReady.leafRecursiveAbove,
   `CertiLean.CompCert.V318.Concrete.Runtime.CoveredRunReady.leafRecursiveAboveAt,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CoveredModule.leafCallRunsAbove,
+  `CertiLean.Runtime.LeafCovered.primLet,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CoveredLeafReady.leafRecursiveWith,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CoveredLeafReady.returnsAt,
+  `CertiLean.Tactic.Header.NatArithRun.leafExtern_checked,
+  `CertiLean.Tactic.Header.NatArithRun.functions_lookup,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CoveredLeafModule.of_checked,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CoveredLeafModule.exists_of_callees,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CoveredLeafModule.exists_of_header,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallReturnAbove.callRun,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallReturnAbove.returnAt,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallReturnAbove.allArguments,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallReturnAbove.of_countedRecursiveAt,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CoveredLeafReady.leafCallReturnAbove,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CoveredLeafModule.leafCalls,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CoveredLeafModule.returning_of_imageArguments,
+  `CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation.entry_one_extends,
+  `CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.source_ties,
+  `CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.source_mpzTied,
+  `CertiLean.CompCert.V318.Concrete.Runtime.KeepsDecrement.and,
+  `CertiLean.CompCert.V318.Concrete.Runtime.KeepsRelease.and,
+  `CertiLean.CompCert.V318.Concrete.Runtime.KeepsErase.and,
+  `CertiLean.CompCert.V318.Concrete.Runtime.KeepsFree.and,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CoveredLeafModule.returning_of_mpzTied,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CoveredLeafModule.coveredEntryRefines,
+  `CertiLean.EndToEnd.Closing.Input.exists_coveredLeafModule,
+  `CertiLean.EndToEnd.Closing.Input.leafEntryRefines,
+  `CertiLean.CompCert.V318.Concrete.Runtime.LeafExternsChecked.none,
+  `CertiLean.EndToEnd.withWarmCells_closeCalls_keepsReach,
+  `CertiLean.EndToEnd.constructorsCheck_keepsReach_warm,
+  `CertiLean.EndToEnd.StaticCallRefines.initRunWarm,
+  `CertiLean.EndToEnd.ObjectInitRefines.warm,
+  `CertiLean.EndToEnd.ObjectInitRefinesWarm.of_staticCallRefines,
+  `CertiLeanTest.Certify.WarmReach.keepsReach,
+  `CertiLeanTest.Certify.WarmReach.statics_tagged,
+  `CertiLean.EndToEnd.InitRunsWith.warm,
+  `CertiLean.EndToEnd.InitRunsWithWarm.of_objectInitRefinesWarm,
+  `CertiLean.EndToEnd.InitRunsWithWarm.mono,
+  `CertiLean.EndToEnd.InitRunsWithWarm.initRun,
+  `CertiLean.CompCert.V318.Concrete.Runtime.StaticValues.Placed.store_of_ne,
+  `CertiLean.EndToEnd.InitRunsWithWarm.initRunPlaced,
+  `CertiLeanTest.Certify.WarmReach.placed_store_empty,
+  `CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.onceObjectReadLetWarm,
+  `CertiLean.EndToEnd.Closing.Input.ObjectColdRead.locatedWarm,
+  `CertiLean.EndToEnd.OnceCellsCallRefines.of_warm,
+  `CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.onceObjectCallRefinesWarm,
+  `CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.onceObjectInitCallRefinesWarm,
+  `CertiLean.CompCert.V318.Concrete.Runtime.StaticValues.Placed.outsideCell,
+  `CertiLeanTest.Certify.WarmReach.outsideCell_empty,
+  `CertiLeanTest.Certify.WarmReach.outsideCell_true,
+  `CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.onceObjectStaticCallRefines,
+  `CertiLeanTest.Certify.WarmReach.statics_apart,
+  `CertiLean.EndToEnd.taggedBoxCheck_returned,
+  `CertiLeanTest.Certify.WarmReach.staticBody_tagged
   ]
 
 run_cmd do
@@ -13954,6 +14131,11 @@ run_cmd do
     `CertiLeanTest.Before89.CertiLean.CompCert.V318.Concrete.Runtime.StringDataRuntimeLayer.holds_of_externalCall_markPersistentMemoryRun,
     `CertiLeanTest.Before89.CertiLean.Runtime.Header.Inline.CallsReturnOwned.stringData,
     `CertiLeanTest.Before89.CertiLeanTest.Source.StringData.persistentString_result_marked,
+    `CertiLeanTest.Certify.ClosedInitBefore197.accepts,
+    `CertiLeanTest.Certify.ClosedInitBefore197.constructorsCheck_keeps,
+    `CertiLeanTest.Certify.ClosedInitBefore197.constructorsCheck_keepsReach,
+    `CertiLeanTest.Certify.ClosedInitBefore197.constructorsCheck_reach,
+    `CertiLeanTest.Certify.ClosedInitBefore197.constructorsCheck_reach_cold,
     `CertiLeanTest.EndToEnd.ByteComparisonsBefore61.GroundObject.ofInitializer?_eq,
     `CertiLeanTest.EndToEnd.ByteComparisonsBefore61.InlineRuntimeHeaderClight.externalSpecsWithInitializers_eq,
     `CertiLeanTest.EndToEnd.ByteComparisonsBefore61.LiteralInlineClight.identifiers_eq,
@@ -14124,7 +14306,12 @@ run_cmd do
     `CertiLeanTest.EndToEnd.NameBytesBefore73.CallTarget.checkOrdinary_eq,
     `CertiLeanTest.EndToEnd.NameBytesBefore73.boxSmall?_eq,
     `CertiLeanTest.EndToEnd.NameBytesBefore73.boxingScalarType?_eq,
-    `CertiLeanTest.EndToEnd.NameBytesBefore73.primBase?_eq,
+    `CertiLeanTest.EndToEnd.NameBytesBefore73.primBase?_exactDelta,
+    `CertiLeanTest.EndToEnd.NameBytesBefore73.primBase?_frozenMiss,
+    `CertiLeanTest.EndToEnd.NameBytesBefore73.primBase?_notEqual,
+    `CertiLeanTest.EndToEnd.NameBytesBefore73.primBase?_offName,
+    `CertiLeanTest.EndToEnd.NameBytesBefore73.primBase?_preservesSuccess,
+    `CertiLeanTest.EndToEnd.NameBytesBefore73.primBase?_strictExtension,
     `CertiLeanTest.EndToEnd.NameBytesBefore73.scalarByteWidth?_eq,
     `CertiLeanTest.EndToEnd.NameBytesBefore73.storeAlignment_eq,
     `CertiLeanTest.EndToEnd.ReadyBytesBefore68.certifyJumpCNamesStable_eq,

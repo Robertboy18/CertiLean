@@ -9,15 +9,15 @@ import CertiLean.Runtime.Header.Inline.SignedBitwise
 /-!
 # The Clight of `abs`, `div` and `mod` of the signed integer types of `lean.h`
 
-The pinned Lean 4.35.0 runtime header defines `abs` of `Int8`, `Int16`, `Int32`, `Int64` and
-`ISize` (`lean.h` lines 2476, 2617, 2757, 2899 and 3043) on the unsigned bits, with the negation
+The pinned Lean 4.37.0 runtime header defines `abs` of `Int8`, `Int16`, `Int32`, `Int64` and
+`ISize` (`lean.h` lines 2606, 2747, 2887, 3029 and 3173) on the unsigned bits, with the negation
 on the unsigned word:
 
     static inline uint8_t lean_int8_abs(uint8_t a) {
         return (int8_t)a < 0 ? -a : a;
     }
 
-and `div` and `mod` (lines 2419/2427, 2560/2568, 2700/2708, 2840/2849 and 2982/2991) by the
+and `div` and `mod` (lines 2549/2557, 2690/2698, 2830/2838, 2970/2979 and 3112/3121) by the
 signed operation, `0` (for `div`) or the dividend (for `mod`) at a zero divisor, at `int8_t`,
 `int16_t` and `int32_t` on the operands widened to the next signed type:
 
@@ -84,7 +84,9 @@ def zeroDivisorValue (operation : Clight.BinaryOperation) (signed : Clight.CType
     (width : UIntHeaderClight.Width) (lhs : Clight.Ident) : Clight.Expr :=
   match operation with
   | .div => .constInt 0 UIntHeaderClight.intType
-  | _ => .cast (.tempVariable lhs signed) width.type
+  | .add | .sub | .mul | .mod | .and | .or | .xor | .shiftLeft | .shiftRight
+    | .equal | .notEqual | .less | .greater | .lessEqual | .greaterEqual =>
+      .cast (.tempVariable lhs signed) width.type
 
 /-- `lean_intN_div` and `lean_intN_mod` at `int8_t`, `int16_t` and `int32_t`:
 `intN_t lhs = (intN_t)a1; intN_t rhs = (intN_t)a2; if (rhs == 0) return value;
@@ -111,7 +113,9 @@ def longMinimum : Clight.Expr :=
 def overflowValue (operation : Clight.BinaryOperation) : Clight.Expr :=
   match operation with
   | .div => .cast longMinimum ScalarClight.uint64Type
-  | _ => .constInt 0 UIntHeaderClight.intType
+  | .add | .sub | .mul | .mod | .and | .or | .xor | .shiftLeft | .shiftRight
+    | .equal | .notEqual | .less | .greater | .lessEqual | .greaterEqual =>
+      .constInt 0 UIntHeaderClight.intType
 
 /-- `lean_int64_div` and `lean_int64_mod` (and `lean_isize_div`, `lean_isize_mod` on the LP64
 targets): `int64_t lhs = (int64_t)a1; int64_t rhs = (int64_t)a2; if (rhs == 0) return value;

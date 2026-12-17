@@ -129,7 +129,7 @@ theorem MatchedApplyClosure.keepsFrameShapes
   rcases applied with ⟨⟨address, object, function, fixedArgs, returnState, rfl, closureLookup, one,
       payload, _, _, called, rfl⟩, inPlace⟩ |
     ⟨⟨address, object, function, fixedArgs, incremented, returnState, rfl, closureLookup, _,
-      payload, _, _, increments, called, decrement⟩, kept⟩
+      payload, _, _, increments, called, release⟩, kept⟩
   · have erasedReady : CertiLean.Runtime.ArgumentsReady ((fixedArgs ++ values) ++ rest)
         (state.eraseObject address) true := by
       rw [List.append_assoc]
@@ -175,18 +175,16 @@ theorem MatchedApplyClosure.keepsFrameShapes
       ((CertiLean.Runtime.Reaches.of_payloads incrementedReady.2.2.1
         (fun _ _ _ holderLookup => increments.keepsPayloads holderLookup) reaches).mono
         fun _ member => List.mem_cons_of_mem _ member) middleLookup
-    cases decrement with
-    | genericHeap _ release =>
-      by_cases same : target = address
-      · obtain ⟨finalObject, finalLookup⟩ := Option.isSome_iff_exists.mp (kept address rfl)
-        obtain ⟨returnedObject, returnedLookup, finalPayload, _⟩ :=
-          release.shapesOf address finalObject finalLookup
-        rw [← same, returned] at returnedLookup
-        cases returnedLookup
-        exact ⟨finalObject, by rw [same]; exact finalLookup,
-          finalPayload.trans (samePayload.trans middlePayload)⟩
-      · exact ⟨object', (release.heap_of_kept (kept address rfl) same).trans returned,
-          samePayload.trans middlePayload⟩
+    by_cases same : target = address
+    · obtain ⟨finalObject, finalLookup⟩ := Option.isSome_iff_exists.mp (kept address rfl)
+      obtain ⟨returnedObject, returnedLookup, finalPayload, _⟩ :=
+        release.shapesOf address finalObject finalLookup
+      rw [← same, returned] at returnedLookup
+      cases returnedLookup
+      exact ⟨finalObject, by rw [same]; exact finalLookup,
+        finalPayload.trans (samePayload.trans middlePayload)⟩
+    · exact ⟨object', (release.heap_of_kept (kept address rfl) same).trans returned,
+        samePayload.trans middlePayload⟩
 
 /-- Releasing calls keep the shapes of the further values: the release of the arguments keeps the
 payload of every object that the frame reaches, also from the state with the applied closure

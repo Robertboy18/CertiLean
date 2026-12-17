@@ -5,7 +5,6 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Decision
-import CertiLean.Tactic.Axioms
 import CertiLean.Tactic.Certify.Returns
 import CertiLean.Tactic.Certify.DispatcherNodes
 import CertiLean.Tactic.Certify.Recursion
@@ -36,17 +35,47 @@ open CertiLean.EndToEnd
 open CertiLean.Tactic
 /-! ## C: the call route -/
 
+private def foldedWord? (name : Name) (evaluation : Evaluation) : MetaM (Option (ScalarSignature × Expr)) := do
+  let [definition] := evaluation.definitions | return none
+  unless definition.declaration.name == name && definition.lowered.function.body.callFree do return none
+  let .code (.let binding (.return returned)) := definition.declaration.value | return none
+  unless binding.fvarId == returned do return none
+  let some literal ← literalScalar? binding.value | return none
+  let .ok signature ← scalarSignature? name definition.declaration.params.toList | return none
+  unless !signature.scalars.isEmpty && signature.scalars.all Calls.fixedWidthWord &&
+      Calls.fixedWidthWord signature.result do return none
+  let unchanged ← withLocalDeclD `argument signature.inputType fun argument =>
+    withTransparency .default <| isDefEq (mkApp signature.res (mkApp signature.fn argument)) literal
+  return if unchanged then none else some (signature, literal)
+
+private partial def literalLeaves (encode literal term : Expr) : MetaM Bool := do
+  if term.isAppOfArity ``ite 5 then
+    return (← literalLeaves encode literal (term.getArg! 3)) &&
+      (← literalLeaves encode literal (term.getArg! 4))
+  withTransparency .default <| isDefEq (mkApp encode term) literal
+
+/-- A call-free literal returned by a conditional whose branches all encode that literal.
+Selection alone proves neither the impure refinement nor the framed Clight claim. -/
+def foldedConditional (name : Name) (evaluation : Evaluation) : MetaM Bool := do
+  let some (signature, literal) ← foldedWord? name evaluation | return false
+  withLocalDeclD `argument signature.inputType fun argument => do
+    let some body ← unfoldDefinition? (mkApp signature.fn argument).headBeta | return false
+    return body.isAppOfArity ``ite 5 && (← literalLeaves signature.res literal body)
+
 /-- C: the position of the C definition of `f` in `evaluation` when the call route may take
 its body: the route is not the object-tag route (`object` false), the lowered body has a call or
 a builtin (`Calls.statementCalls`), and `f` has a scalar signature (`scalarSignature?`) without
 a small `Int` parameter (`LeanScalar.intParameter?`; the call route takes such a parameter at
-the functions that its root calls, `Calls.argumentOf`). -/
+the functions that its root calls, `Calls.argumentOf`). A single call-free definition returning a
+fixed-width literal is also a candidate when its encoded source result is not definitionally
+that literal. Candidate selection supplies no proof of the return equation. -/
 def callsCandidate? (f : Name) (object : Bool) (evaluation : Evaluation) :
     MetaM (Option Nat) := do
   if object then return none
   let some index := evaluation.definitions.findIdx? (·.declaration.name == f) | return none
   let some definition := evaluation.definitions[index]? | return none
-  if let .ok [] := Calls.statementCalls definition.lowered.function.body then return none
+  if let .ok [] := Calls.statementCalls definition.lowered.function.body then
+    return (← foldedWord? f evaluation).map fun _ => index
   match ← scalarSignature? f definition.declaration.params.toList with
   | .ok signature =>
     return if (LeanScalar.intParameter? signature.scalars).isSome then none else some index
@@ -171,6 +200,21 @@ calls the specialization `twice._at_.….flipFlip.spec_0` of another module. -/
 def addCallsTheorem (name : Name) (type value : Expr) (doc : String) : CoreM KernelCost :=
   withOptions (maxRecDepth.set · recordingRecDepth) (addTheorem name type value doc)
 
+/-- Add the independent framed theorem for a singleton literal on the straight-line route.
+Only a symbolic-execution capability miss is optional; kernel and construction errors propagate. -/
+def addFoldedComputes? (ns : Name) (evaluation : Evaluation) (index : Nat) (program input : Expr) :
+    MetaM (Option (Name × KernelCost)) := do
+  let node ← ofExcept (← Calls.nodeOf? ns evaluation index index)
+  let namesNodup ← Calls.namesNodup input
+  let some (type, value) ← Calls.optionalDerivation (Calls.computesTheorem program namesNodup node [] [])
+    | trace[CertiLean.kernel] "no framed derivation for folded conditional {node.name}"
+      return none
+  let cost ← addCallsTheorem node.computes type value
+    s!"For every runtime interface and argument of `{node.name}`, the call of its generated \
+      function returns the source value from every memory, preserving existing blocks, to \
+      every continuation (`Runtime.Header.Inline.Computes`)."
+  return some (node.computes, cost)
+
 /-- The theorem `name` with the statement and proof that `state` gives and the docstring `doc`,
 and its kernel cost; `none` when `state` gives none; the error when the kernel rejects it (the
 environment restored by `addTheorem`). -/
@@ -190,7 +234,8 @@ one), or, for a total in `GeneratedRuntime base` for every `base`,
 of every runtime interface that meets the helper contracts (`ReturnsAtCalls.of_generatedRuntime`)
 (`theoremAttempt`). Certify states it when it states no `f.certified.returns`. -/
 def returnsAtCallsAttempt (f totalName : Name) :
-    TermElabM (Except String (Option (Name × KernelCost))) :=
+    TermElabM (Except String (Option (Name × KernelCost))) := do
+  let f := specName (← getEnv) f
   theoremAttempt (f ++ `certified ++ `returnsAtCalls) (returnsAtCallsTheorem? totalName)
     s!"For the Lean values `a` of the arguments of `{f}`, the call of the Clight \
       function of `{f}` on their scalars returns the scalar of `{f}` on `a`, the Lean definition \
@@ -212,7 +257,8 @@ interface (`EndToEnd.Returns`, by `Returns.of_forall_totalCorrect` for a scalar 
 states it unless its `f.certified.returns` is already the Lean definition applied (the call
 route). -/
 def returnsValueAttempt (f totalName : Name) :
-    TermElabM (Except String (Option (Name × KernelCost))) :=
+    TermElabM (Except String (Option (Name × KernelCost))) := do
+  let f := specName (← getEnv) f
   theoremAttempt (f ++ `certified ++ `returnsValue) (returnsValueTheorem? totalName)
     s!"For the Lean values `a` of the arguments of `{f}`: the call of the Clight function of \
       `{f}` on their scalars returns the scalar of `{f}` on `a`, the Lean definition applied \
@@ -276,7 +322,7 @@ def callsTotalOf (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName
     DecisionM (Array Name × Array (String × Nat) × TotalScope × Option String) := do
   let push (cost : StepCost) : DecisionM Unit :=
     spent.modify fun (nodes, costs) => (nodes, costs.push cost)
-  let ns := f ++ `certified
+  let ns := certileanNamespace (← getEnv) f
   let mut kernelHeartbeats : Array (String × Nat) := #[]
   let mut mark ← Mark.now
   let rows ← Header.headerRows
@@ -529,7 +575,7 @@ def certifyCalls (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName
     spent.modify fun (nodes, costs) => (nodes, costs.push cost)
   let fail {α : Type} (reason : String) : DecisionM α :=
     throwThe Rejection { rejection with reason := s!"{rejection.reason}\n  calls: {reason}" }
-  let ns := f ++ `certified
+  let ns := certileanNamespace (← getEnv) f
   let mut mark ← Mark.now
   let some functionEvaluation := evaluation.definitions[index]?
     | fail s!"{f} has no C definition in the evaluation"
@@ -574,16 +620,7 @@ def certifyCalls (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName
     | .error reason => returnsReason? := some (returnsReason?.getD s!"returnsAtCalls: {reason}")
   mark ← Mark.now
   -- A
-  let found ← inPhase "A (audit)" (Axioms.offenders theorems Axioms.defaultAllowed)
-  unless found.isEmpty do
-    reject "A (audit)" s!"axioms outside {Axioms.defaultAllowed}: \
-      {found.toList.map fun (name, axioms) => s!"{name}: {axioms.toList}"}"
-  let axioms ← inPhase "A (audit)" do
-    let mut all : Array Name := #[]
-    for name in theorems do
-      for axiomName in ← collectAxioms name do
-        unless all.contains axiomName do all := all.push axiomName
-    return all
+  let axioms ← auditedAxioms theorems.toList
   push (← StepCost.since mark "audit" [])
   return {
     fragment := "calls"

@@ -68,6 +68,42 @@ theorem translates {p₁ p₂ : Clight.ProgramInput} (types : p₁.compositeType
 
 end Computes
 
+/-- Changing arguments of the same Clight types preserves entry translation and the assembly conclusion,
+with the compile equation a premise at each tuple. The callee is the member of the linked program. -/
+theorem Declarations.LinkedInput.computesEvery {α : Sort _} {β : Sort _} {f : α → β}
+    {enc : α → List CertiLean.Runtime.Scalar} {res : β → CertiLean.Runtime.Scalar}
+    {test : Clight.CType → Bool} {word : β → UInt32} {input : Declarations.LinkedInput}
+    {entry temp : Clight.Ident} {extra : List (Clight.Ident × Clight.GlobDef)}
+    {program : CheckedProgram} {q₀ : CompCert4Lean.Cfrontend.Clight.program}
+    (value : ∀ b (function : Clight.Function), test function.returnType = true →
+      EntryCheck.wordCheck function (res b) (word b) = true)
+    (returns : ∀ a, Returns input.program input.function (enc a) (res (f a))) (a₀ : α)
+    (types : ∀ a, (enc a).map scalarCType = (enc a₀).map scalarCType)
+    (checked : input.checkAt test entry (enc a₀) = true)
+    (fresh : Declarations.freshCheck input.program.input entry extra = true)
+    (entryProgram : program.input =
+      zeroParameterProgram (Declarations.extend input.program.input extra) entry
+        (callEntry input.identifier temp input.function (enc a₀)))
+    (initial : initialCheck program = true)
+    (translated : Translate.program program.input = .OK q₀) (a : α) :
+    ∃ q, Translate.program (zeroParameterProgram (Declarations.extend input.program.input extra)
+        entry (callEntry input.identifier temp input.function (enc a))) = .OK q ∧
+      ∀ cfg selectionOracle inlineCfg regallocOracle enumerationService tp,
+        transf_clight_program cfg selectionOracle inlineCfg regallocOracle enumerationService q =
+          .OK tp →
+        ∀ xi b, program_behaves (Asm.semantics cfg xi tp) b ↔
+          b = Terminates E0 (Translate.int32 (word (f a))) := by
+  let p : CheckedProgram :=
+    ⟨zeroParameterProgram (Declarations.extend input.program.input extra) entry
+      (callEntry input.identifier temp input.function (enc a)),
+      input.program.composites, input.program.compositeCheck⟩
+  rw [entryProgram] at translated
+  obtain ⟨q, translatedAt⟩ := Computes.translates (p₂ := p.input) (by rfl) translated
+  exact ⟨q, translatedAt, fun _ _ _ _ _ _ compiled xi b =>
+    input.computesAt value returns a (by unfold checkAt at checked ⊢; rw [types]; exact checked) fresh
+      (program := p) rfl ((initialCheck_callEntry rfl entryProgram).trans initial)
+      translatedAt compiled xi b⟩
+
 /-- **CompCert's assembly computes the Lean definition at every argument (every pipeline input,
 every Lean function with an integer result row, every return-type test, every argument).** If at
 every Clight function whose return type passes `test` the cast of the Clight value of `res b` to
@@ -106,16 +142,9 @@ theorem computesEvery {α : Sort _} {β : Sort _} {f : α → β}
         transf_clight_program cfg selectionOracle inlineCfg regallocOracle enumerationService q =
           .OK tp →
         ∀ xi b, program_behaves (Asm.semantics cfg xi tp) b ↔
-          b = Terminates E0 (Translate.int32 (word (f a))) := by
-  let p : CheckedProgram :=
-    ⟨zeroParameterProgram (Declarations.extend input.program.input extra) entry
-      (callEntry input.identifier temp input.function (enc a)),
-      input.program.composites, input.program.compositeCheck⟩
-  rw [entryProgram] at translated
-  obtain ⟨q, translatedAt⟩ := Computes.translates (p₂ := p.input) (by rfl) translated
-  exact ⟨q, translatedAt, fun _ _ _ _ _ _ compiled xi b =>
-    computesAt value returns a ((Computes.checkAt_congr (types a)).trans checked) fresh
-      (program := p) rfl ((initialCheck_callEntry rfl entryProgram).trans initial)
-      translatedAt compiled xi b⟩
+          b = Terminates E0 (Translate.int32 (word (f a))) :=
+  Declarations.LinkedInput.computesEvery (input := .ofClosing input (Computes.of_checkAt checked).1)
+    value returns a₀ types (Declarations.LinkedInput.checkAt_ofClosing checked) fresh entryProgram
+    initial translated a
 
 end CertiLean

@@ -8,11 +8,12 @@ Authors: Robert Joseph George
 # Runtime constants of the pinned `lean.h`
 
 This file is generated from `lean.h`
-(sha256 `eb951e1171d39b828e7ad60aed0b90759598b678bfe58cf85c65a1559c021bf9`).
+(sha256 `f996ee1ef856c03e969ecf9563c4012c565e322df61f3636d3e58bdb1ae18cd5`).
 Do not edit it: regenerate after a toolchain change.
 
-`LeanHeader.constants` holds the values of `lean.h` compiled for x86-64 LP64: the macros
-(`#define`, by line), the bit positions of the header bit-fields `m_cs_sz`, `m_other` and
+`ctorHeaderMaxima` holds the two inclusive constructor-size macros. `constants` uses
+their successors as exclusive model bounds. Its other fields give the LP64 macro values,
+the bit positions of the header bit-fields `m_cs_sz`, `m_other` and
 `m_tag` in the 64-bit image of `lean_object`, and `sizeof` and `offsetof` of the object
 structures. `CertiLean.Runtime.Header.ConstantsAgree` proves every definition of the
 repository that restates one of them equal to its field. The module imports nothing, so
@@ -21,98 +22,110 @@ any module can use it.
 
 namespace CertiLean.LeanHeader
 
+/-- Inclusive constructor-size maxima of `lean_alloc_ctor`. -/
+structure CtorHeaderMaxima where
+  /--
+  `LEAN_MAX_CTOR_NUM_OBJS` (`lean.h:133`): `lean_alloc_ctor` asserts
+  `num_objs <= LEAN_MAX_CTOR_NUM_OBJS`.
+  -/
+  maxNumObjs : Nat
+  /--
+  `LEAN_MAX_CTOR_SCALARS_SIZE` (`lean.h:134`): `lean_alloc_ctor` asserts
+  `scalar_sz <= LEAN_MAX_CTOR_SCALARS_SIZE`.
+  -/
+  maxScalarsSize : Nat
+
+/-- The raw inclusive macros, before conversion to exclusive model bounds. -/
+def ctorHeaderMaxima : CtorHeaderMaxima where
+  maxNumObjs := 255
+  maxScalarsSize := 1023
+
 /-- The runtime constants of `lean.h` that the repository restates. -/
 structure Constants where
   /--
-  `LeanMaxCtorTag` (`lean.h:101`): the largest constructor tag; `lean_alloc_ctor` asserts
+  `LeanMaxCtorTag` (`lean.h:118`): the largest constructor tag; `lean_alloc_ctor` asserts
   `tag <= LeanMaxCtorTag`.
   -/
   maxCtorTag : Nat
-  /-- `LeanPromise` (`lean.h:102`): the tag of a promise. -/
+  /-- `LeanPromise` (`lean.h:119`): the tag of a promise. -/
   promiseTag : Nat
-  /-- `LeanClosure` (`lean.h:103`): the tag of a closure. -/
+  /-- `LeanClosure` (`lean.h:120`): the tag of a closure. -/
   closureTag : Nat
-  /-- `LeanArray` (`lean.h:104`): the tag of an array. -/
+  /-- `LeanArray` (`lean.h:121`): the tag of an array. -/
   arrayTag : Nat
-  /-- `LeanStructArray` (`lean.h:105`): the tag of a structure array. -/
+  /-- `LeanStructArray` (`lean.h:122`): the tag of a structure array. -/
   structArrayTag : Nat
-  /-- `LeanScalarArray` (`lean.h:106`): the tag of a scalar array. -/
+  /-- `LeanScalarArray` (`lean.h:123`): the tag of a scalar array. -/
   scalarArrayTag : Nat
-  /-- `LeanString` (`lean.h:107`): the tag of a string. -/
+  /-- `LeanString` (`lean.h:124`): the tag of a string. -/
   stringTag : Nat
-  /-- `LeanMPZ` (`lean.h:108`): the tag of a big number. -/
+  /-- `LeanMPZ` (`lean.h:125`): the tag of a big number. -/
   mpzTag : Nat
-  /-- `LeanThunk` (`lean.h:109`): the tag of a thunk. -/
+  /-- `LeanThunk` (`lean.h:126`): the tag of a thunk. -/
   thunkTag : Nat
-  /-- `LeanTask` (`lean.h:110`): the tag of a task. -/
+  /-- `LeanTask` (`lean.h:127`): the tag of a task. -/
   taskTag : Nat
-  /-- `LeanRef` (`lean.h:111`): the tag of a reference. -/
+  /-- `LeanRef` (`lean.h:128`): the tag of a reference. -/
   refTag : Nat
-  /-- `LeanExternal` (`lean.h:112`): the tag of an external object. -/
+  /-- `LeanExternal` (`lean.h:129`): the tag of an external object. -/
   externalTag : Nat
-  /-- `LeanReserved` (`lean.h:113`): the reserved tag. -/
+  /-- `LeanReserved` (`lean.h:130`): the reserved tag. -/
   reservedTag : Nat
-  /--
-  `LEAN_MAX_CTOR_FIELDS` (`lean.h:115`): `lean_alloc_ctor` asserts
-  `num_objs < LEAN_MAX_CTOR_FIELDS`.
-  -/
+  /-- Exclusive model bound: one more than `LEAN_MAX_CTOR_NUM_OBJS` (`lean.h:133`). -/
   maxCtorFields : Nat
-  /--
-  `LEAN_MAX_CTOR_SCALARS_SIZE` (`lean.h:116`): `lean_alloc_ctor` asserts
-  `scalar_sz < LEAN_MAX_CTOR_SCALARS_SIZE`.
-  -/
+  /-- Exclusive model bound: one more than `LEAN_MAX_CTOR_SCALARS_SIZE` (`lean.h:134`). -/
   maxCtorScalarsSize : Nat
   /--
-  `LEAN_CLOSURE_MAX_ARGS` (`lean.h:31`): the largest number of arguments of a closure call without
+  `LEAN_CLOSURE_MAX_ARGS` (`lean.h:48`): the largest number of arguments of a closure call without
   an argument array.
   -/
   closureMaxArgs : Nat
-  /-- `LEAN_LINEAR_MARK_MASK` (`lean.h:231`): the linearity marker bit of `m_other`. -/
+  /-- `LEAN_LINEAR_MARK_MASK` (`lean.h:249`): the linearity marker bit of `m_other`. -/
   linearMarkMask : Nat
   /--
-  `LEAN_RC_STICKY` (`lean.h:651`): once a count is at or below it, increments no longer change the
+  `LEAN_RC_STICKY` (`lean.h:671`): once a count is at or below it, increments no longer change the
   count.
   -/
   rcSticky : Int
   /--
-  `LEAN_RC_STICKY_DROP` (`lean.h:652`): once a count is at or below it, decrements no longer change
+  `LEAN_RC_STICKY_DROP` (`lean.h:672`): once a count is at or below it, decrements no longer change
   the count.
   -/
   rcStickyDrop : Int
   /--
-  `LEAN_RC_INC_MAX` (`lean.h:679`): the largest `n` that `lean_inc_ref_n` adds inline; it passes
+  `LEAN_RC_INC_MAX` (`lean.h:699`): the largest `n` that `lean_inc_ref_n` adds inline; it passes
   larger ones to `lean_inc_ref_huge_n`.
   -/
   rcIncMax : Nat
   /--
-  `LEAN_RC_STUCK_ST` (`lean.h:688`): an overflowing single-threaded count ends at or below it.
+  `LEAN_RC_STUCK_ST` (`lean.h:708`): an overflowing single-threaded count ends at or below it.
   -/
   rcStuckSt : Int
   /--
-  `LEAN_MAX_SMALL_NAT` (`lean.h:1615`): the largest natural number that `lean_box` represents
+  `LEAN_MAX_SMALL_NAT` (`lean.h:1688`): the largest natural number that `lean_box` represents
   (`SIZE_MAX >> 1`).
   -/
   maxSmallNat : Nat
-  /-- `sizeof(lean_object)` (`lean.h:166`): the size of the object header. -/
+  /-- `sizeof(lean_object)` (`lean.h:184`): the size of the object header. -/
   objectSize : Nat
   /--
-  `offsetof(lean_ctor_object, m_objs)` (`lean.h:203`): the offset of the first object field of a
+  `offsetof(lean_ctor_object, m_objs)` (`lean.h:221`): the offset of the first object field of a
   constructor.
   -/
   ctorObjectsOffset : Nat
-  /-- The byte offset of the header word holding `m_cs_sz`, `m_other` and `m_tag` (`lean.h:166`). -/
+  /-- The byte offset of the header word holding `m_cs_sz`, `m_other` and `m_tag` (`lean.h:184`). -/
   headerWordOffset : Nat
-  /-- The first bit of `m_cs_sz` in the header word (`lean.h:166`). -/
+  /-- The first bit of `m_cs_sz` in the header word (`lean.h:184`). -/
   csSzBit : Nat
-  /-- The width in bits of `m_cs_sz` (`lean.h:166`). -/
+  /-- The width in bits of `m_cs_sz` (`lean.h:184`). -/
   csSzWidth : Nat
-  /-- The first bit of `m_other` in the header word (`lean.h:166`). -/
+  /-- The first bit of `m_other` in the header word (`lean.h:184`). -/
   otherBit : Nat
-  /-- The width in bits of `m_other` (`lean.h:166`). -/
+  /-- The width in bits of `m_other` (`lean.h:184`). -/
   otherWidth : Nat
-  /-- The first bit of `m_tag` in the header word (`lean.h:166`). -/
+  /-- The first bit of `m_tag` in the header word (`lean.h:184`). -/
   tagBit : Nat
-  /-- The width in bits of `m_tag` (`lean.h:166`). -/
+  /-- The width in bits of `m_tag` (`lean.h:184`). -/
   tagWidth : Nat
   /--
   `sizeof` of the object structures of `lean.h`, in the order of `ToClight.Objects.typeNames`.
@@ -139,8 +152,8 @@ def constants : Constants where
   refTag := 253
   externalTag := 254
   reservedTag := 255
-  maxCtorFields := 256
-  maxCtorScalarsSize := 1024
+  maxCtorFields := ctorHeaderMaxima.maxNumObjs + 1
+  maxCtorScalarsSize := ctorHeaderMaxima.maxScalarsSize + 1
   closureMaxArgs := 16
   linearMarkMask := 128
   rcSticky := -1879048192

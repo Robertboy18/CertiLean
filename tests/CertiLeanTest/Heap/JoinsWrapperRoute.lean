@@ -18,8 +18,8 @@ certify rejected each wrapper with that hole. certify now takes such a wrapper b
 route for a wrapper of a joins member (`CoveredJoinsWrapperRoute.certify?`): `f.certified.refines`
 is `CoveredJoinsEntryRefines` in the module of `f._redArg` and `f`, at the budget of the member
 and the layouts `f.certified.layoutsTop` of the wrapper's argument, from
-`Closing.Input.coveredJoinsWrapperRefines`, which holds for every program; the three functions
-here are examples of it. The negation `neg` of a quotient of pairs, as
+`Closing.Input.coveredJoinsWrapperPresentRefines`, which holds for every program; the three
+functions here are examples of it. The negation `neg` of a quotient of pairs, as
 `Lean.Grind.IntModule.OfNatModule.neg`, is another: its mono type is `lcAny`, and the claim of its
 argument is at the layouts of `Prod`, the type of the constructor that its reset block reuses.
 The cast `Ref.cast` of a gate reference, as `Std.Sat.AIG.Ref.cast`, has a member that reads the

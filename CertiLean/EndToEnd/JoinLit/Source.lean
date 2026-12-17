@@ -11,7 +11,7 @@ import CertiLean.Tactic.Kernel
 # A one-declaration module with a join point
 
 `joinLit` binds `y` by a `match` on a `Bool` parameter and then tests `y`.
-Lean 4.35's code generator compiles it while this module is elaborated, and the
+Lean 4.37's code generator compiles it while this module is elaborated, and the
 impure LCNF it stores keeps the test as a join point:
 
 ```

@@ -28,9 +28,10 @@ array, string or thunk object. So with the entry world the caller's world and th
 caller's heap both caller conditions hold there: the counts by `ClosureEntryReached.ready`, the tie
 at every ghost by `ClosureEntryReached.mpzTied` and the read tie at every count by
 `ClosureEntryReached.routeTieAt`. Each such claim gives `CountedReachedRuns` at the runtime map
-`runtime`, the run from every reached memory with no premise on that memory
-(`CountedReachedRuns.of_tied`, for every tie that holds at every reached memory, runtime map,
-program and function):
+`runtime`, the run from every reached memory, where the caller conditions are derived for
+those construction histories, not assumed (`CountedReachedRuns.of_good`, for every caller
+condition that holds at every reached memory, runtime map, program and function, and its
+corollary `CountedReachedRuns.of_tied` for the conditions `WithCounts 0 tie`):
 
 * `CountedReachedRuns.of_contract`: the counted contract claims, at the ghost
   `MpzGhost.withWord`, from the source arguments themselves and with no premise on them;
@@ -135,16 +136,60 @@ theorem ClosureEntryReached.routeTieAt {program : CheckedProgram} {code : Name �
   rcases reached.payload_placed address object lookup with ⟨_, _, _, placed⟩ | ⟨_, _, _, placed⟩ <;>
     rw [placed] at payload <;> cases payload
 
+/-- **The claims at reached memories.** A claim whose runs are `ClightCallRunAt (good entry
+entryHeap)` at the runtime `runtime entry entryHeap`, from the Clight arguments `entries
+arguments`, at every typed terminating source run in the model of `primitives` whose arguments and
+state meet `pre`, for every entry world and entry heap, gives `CountedReachedRuns` at the runtime
+map `runtime` and the premise `pre` when the caller condition holds at every reached memory with
+the entry world its world and the entry heap its source heap (`holds`), at the entry world and
+heap of the caller: at a reached memory `ClosureEntryReached.ready` gives the relation with no
+reserved block, and `holds` the caller condition. For every caller condition, runtime map,
+program, projection identifiers, source primitives, argument map, premise, function and body. -/
+theorem CountedReachedRuns.of_good
+    {good : BlockAllocation → CertiLean.Runtime.Heap → BlockAllocation →
+      CertiLean.Runtime.State → Memory.State → Prop}
+    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
+    {program : CheckedProgram} {projectionIds : ProjectionHeaderClight.Identifiers}
+    {primitives : CertiLean.Runtime.Primitives}
+    {entries : List CertiLean.Runtime.Value → List CertiLean.Runtime.Value}
+    {pre : List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
+    {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
+    (holds : ∀ {codeMap allocation state memory},
+      ClosureEntryReached program codeMap allocation state memory →
+        good allocation state.heap allocation state memory)
+    (refines :
+      ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap) arguments state
+        entryState result bodyState,
+        ParametersTyped declaration.params.toList arguments → pre arguments state →
+        bindParams (CertiLean.Runtime.model primitives) declaration.params.toList arguments
+            (Source.Model.enter state) = some entryState →
+        Exec (CertiLean.Runtime.model primitives) .empty entryState code
+            (.returned result bodyState) →
+        ClightCallRunAt (good entry entryHeap)
+          program (runtime entry entryHeap) projectionIds function
+          (GeneratedValueType · declaration.type) (entries arguments) state
+          (Source.Model.leave state bodyState) result) :
+    CountedReachedRuns program runtime projectionIds primitives entries function declaration code
+      pre := by
+  intro arguments state entryState result bodyState typed premise bound execution codeMap
+    allocation memory argumentValues reached related casted caller callerLocals callerTemps
+    continuation temporary
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, -, finalRelation,
+      -, value, resultTyped⟩ :=
+    refines allocation state.heap arguments state entryState result bodyState typed premise bound
+      execution (fun _ => False) allocation memory argumentValues caller callerLocals callerTemps
+      continuation temporary (reached.ready projectionIds).1 (holds reached) (fun _ => False.elim)
+      related casted
+  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, finalRelation, value,
+    resultTyped⟩
+
 /-- **The tied claims at reached memories.** A claim whose runs are
-`ClightCallRunAt (WithCounts 0 (tie entry entryHeap))` at the runtime `runtime entry entryHeap`,
-from the Clight arguments `entries arguments`, at every typed terminating source run in the model
-of `primitives` whose arguments and state meet `pre`, for every entry world and entry heap, gives
-`CountedReachedRuns` at the runtime map `runtime` and the premise `pre` when the tie holds at every
-reached memory with the entry world its world and the entry heap its source heap (`tied`), at the
-entry world and heap of the caller: at a reached memory `ClosureEntryReached.ready` gives the
-relation with no reserved block and `CountsReady 0`, and `tied` the tie. For every tie, runtime
-map, program, projection identifiers, source primitives, argument map, premise, function and
-body. -/
+`ClightCallRunAt (WithCounts 0 (tie entry entryHeap))` at the runtime `runtime entry entryHeap`
+gives `CountedReachedRuns` at the runtime map `runtime` and the premise `pre` when the tie holds at
+every reached memory with the entry world its world and the entry heap its source heap (`tied`):
+`CountedReachedRuns.of_good`, with the counts `CountsReady 0` of `ClosureEntryReached.ready`. For
+every tie, runtime map, program, projection identifiers, source primitives, argument map, premise,
+function and body. -/
 theorem CountedReachedRuns.of_tied
     {tie : BlockAllocation → CertiLean.Runtime.Heap → BlockAllocation →
       CertiLean.Runtime.State → Memory.State → Prop}
@@ -170,18 +215,10 @@ theorem CountedReachedRuns.of_tied
           (GeneratedValueType · declaration.type) (entries arguments) state
           (Source.Model.leave state bodyState) result) :
     CountedReachedRuns program runtime projectionIds primitives entries function declaration code
-      pre := by
-  intro arguments state entryState result bodyState typed premise bound execution codeMap
-    allocation memory argumentValues reached related casted caller callerLocals callerTemps
-    continuation temporary
-  obtain ⟨relation, counts, -⟩ := reached.ready projectionIds
-  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, -, finalRelation,
-      -, value, resultTyped⟩ :=
-    refines allocation state.heap arguments state entryState result bodyState typed premise bound
-      execution (fun _ => False) allocation memory argumentValues caller callerLocals callerTemps
-      continuation temporary relation ⟨counts, tied reached⟩ (fun _ => False.elim) related casted
-  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, finalRelation, value,
-    resultTyped⟩
+      pre :=
+  CountedReachedRuns.of_good
+    (good := fun entry entryHeap => WithCounts 0 (tie entry entryHeap))
+    (fun reached => ⟨(reached.ready projectionIds).2.1, tied reached⟩) refines
 
 /-- **The counted contract claims at reached memories.** A counted contract claim (its runs are
 `ClightCallRunAt (WithCounts 0 (MpzTied (MpzGhost.withWord entry entryHeap) entry))` at the
@@ -220,8 +257,8 @@ theorem CountedReachedRuns.of_contract
 runtime map of the layer of the headed ghost (`ContractLayer.extend (base g) g` at
 `g = (ghostOf entry entryHeap).headed`), in the model `primitives.closeCalls P`, from the
 arguments of the parameters that are not void, under the premise of the claim on its arguments
-(`countedBigArguments P declaration.name`) and with no premise on the memory
-(`CountedReachedRuns.of_tied` at the tie of the headed ghost). For every source primitives,
+(`countedBigArguments P declaration.name`) and from every reached memory, where the tie is
+derived (`CountedReachedRuns.of_tied` at the tie of the headed ghost). For every source primitives,
 runtime, ghost map, program, projection identifiers, module, function and body. -/
 theorem CountedReachedRuns.of_drops {primitives : CertiLean.Runtime.Primitives}
     {base : MpzGhost → Runtime.Interface}
@@ -246,9 +283,10 @@ theorem CountedReachedRuns.of_drops {primitives : CertiLean.Runtime.Primitives}
 `DeepSetsContractModuleCallRefinesOver` of a module with projected parameter fields) gives
 `CountedReachedRuns` at the runtime map of the layer of the headed ghost, in the model
 `Source.Model.prims.closeCalls P`, from the arguments of the parameters that are not void, under
-the premise of the claim on its arguments (`pre declaration.name`) and with no premise on the
-memory (`CountedReachedRuns.of_tied` at the tie of the headed ghost). For every premise, runtime,
-ghost map, program, projection identifiers, module, function and body. -/
+the premise of the claim on its arguments (`pre declaration.name`) and from every reached
+memory, where the tie is derived (`CountedReachedRuns.of_tied` at the tie of the headed ghost).
+For every premise, runtime, ghost map, program, projection identifiers, module, function and
+body. -/
 theorem CountedReachedRuns.of_fields
     {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
     {base : MpzGhost → Runtime.Interface}
@@ -272,10 +310,10 @@ theorem CountedReachedRuns.of_fields
 `CountedContractArrayModuleCallRefinesOver base` gives `CountedReachedRuns` at the runtime map
 `contractArrayRuntimeOver base` of the headed ghost of `MpzGhost.withMalloc`, in the model
 `Source.Model.prims.withArrayCalls.closeCalls P`, from the source arguments themselves, under the
-premise of the claim on its arguments (`countedBigArguments P declaration.name`) and with no
-premise on the memory: `CountedReachedRuns.of_tied` at the tie of the headed ghost
-(`ClosureEntryReached.mpzTied`) with the read tie (`ClosureEntryReached.routeTieAt`). For every
-base runtime, program, projection identifiers, module, function and body. -/
+premise of the claim on its arguments (`countedBigArguments P declaration.name`) and from every
+reached memory, where both ties are derived: `CountedReachedRuns.of_tied` at the tie of the
+headed ghost (`ClosureEntryReached.mpzTied`) with the read tie (`ClosureEntryReached.routeTieAt`).
+For every base runtime, program, projection identifiers, module, function and body. -/
 theorem CountedReachedRuns.of_array {base : Runtime.Interface} {program : CheckedProgram}
     {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
     {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
@@ -291,5 +329,53 @@ theorem CountedReachedRuns.of_array {base : Runtime.Interface} {program : Checke
       MpzTied (MpzGhost.withMalloc entry entryHeap).headed entry allocation state memory ∧
         ReadTie (StringsDefined program) allocation state memory)
     (fun reached => ⟨reached.mpzTied _, reached.routeTieAt _ _⟩) refines
+
+/-- `bigArgumentsFree P name`: no declaration of `P` named `name` with a body `code` has a
+parameter with the name of a local that `code` drops or passes to a call of `P`
+(`countedDecIds code ++ countedCallIds P code`). Then `countedBigArguments P name` restricts no
+argument (`countedBigArguments_of_free`). It is linear in the bodies of `P` times the parameters. -/
+def bigArgumentsFree (P : List (Decl .impure)) (name : Name) : Bool :=
+  P.all fun d => match d.value with
+    | .code code => !(d.name == name) || d.params.toList.all fun parameter =>
+        !((countedDecIds code ++ countedCallIds P code).any (·.name == parameter.fvarId.name))
+    | .extern _ => true
+
+/-- **Bodies that drop and pass no parameter restrict no argument.** When `bigArgumentsFree P
+name` holds, every list of values is `countedBigArguments P name` in every state: no parameter of
+a declaration named `name` binds a local of `countedDecIds code ++ countedCallIds P code`, so
+`State.BigParams` asks nothing. For every module, name, values and state. -/
+theorem countedBigArguments_of_free {P : List (Decl .impure)} {name : Name}
+    (free : bigArgumentsFree P name = true) (values : List CertiLean.Runtime.Value)
+    (state : CertiLean.Runtime.State) : countedBigArguments P name values state := by
+  intro d member same code value_eq pair paired ⟨objectId, dropped, named⟩
+  have checked := List.all_eq_true.mp free d member
+  rw [value_eq] at checked
+  simp only [same, beq_self_eq_true, Bool.not_true, Bool.false_or, List.all_eq_true,
+    Bool.not_eq_eq_eq_not, Bool.not_true, List.any_eq_false, beq_iff_eq] at checked
+  exact (checked pair.1 (List.of_mem_zip paired).1 objectId dropped named).elim
+
+/-- **The claims at reached memories with no premise on free arguments.** `CountedReachedRuns`
+under the premise `countedBigArguments P name` (`CountedReachedRuns.of_drops`,
+`CountedReachedRuns.of_array`) holds with no premise on the arguments when `bigArgumentsFree P
+name` holds (`countedBigArguments_of_free`). For every program, runtime map, projection
+identifiers, model, argument map, module, name, function and body. -/
+theorem CountedReachedRuns.of_free {program : CheckedProgram}
+    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {primitives : CertiLean.Runtime.Primitives}
+    {entries : List CertiLean.Runtime.Value → List CertiLean.Runtime.Value}
+    {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
+    {P : List (Decl .impure)} {name : Name}
+    (runs : CountedReachedRuns program runtime projectionIds primitives entries function
+      declaration code (countedBigArguments P name))
+    (free : bigArgumentsFree P name = true) :
+    CountedReachedRuns program runtime projectionIds primitives entries function declaration
+      code :=
+  fun arguments state entryState result bodyState typed _ =>
+    runs arguments state entryState result bodyState typed
+      (countedBigArguments_of_free free arguments state)
+
+/-- An instance of `bigArgumentsFree`: the empty module. -/
+example (name : Name) : bigArgumentsFree [] name = true := rfl
 
 end CertiLean.EndToEnd

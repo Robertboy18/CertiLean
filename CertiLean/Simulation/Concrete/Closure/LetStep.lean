@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Simulation.Concrete.Closure.Allocation
 import CertiLean.Simulation.Concrete.Closure.Erased
+import CertiLean.Simulation.Concrete.Closure.Fresh
 
 /-!
 # The target run of a partial-application let at a located entry
@@ -331,6 +332,52 @@ structure PapLetRun (program : CheckedProgram) (runtime : Runtime.Interface)
             execution.resultValue ∧
         setMemory = finalMemory ∧ finalAllocation = state.allocation.extend
 
+/-- A PAP run whose actual stored targets are related to the fixed source values.
+The base interface remains available unchanged for historical consumers. -/
+structure CapturedPapLetRun (program : CheckedProgram) (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers)
+    {runtimeHeader : Program.HeaderBoundary}
+    (header :
+      PartialApplicationHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
+        runtimeHeader)
+    {directContext : Direct.Context} {functionName : Name} {info : Direct.FunctionInfo}
+    (source :
+      PartialApplicationSourceFunction directContext LP64ClightContext.context
+        functionName info)
+    (code : Name → Value) (state : PapLetState program runtime) (declaration : LetDecl .impure)
+    (arguments : Array (Arg .impure)) (values : List CertiLean.Runtime.Value) extends
+    PapLetRun program runtime projectionIds header source code state declaration arguments values where
+  targetsLength : targets.length = values.length
+  targetsRelated : ∀ (index : Nat) sourceValue targetValue,
+    values[index]? = some sourceValue → targets[index]? = some targetValue →
+      state.allocation.ValueRelation sourceValue targetValue
+
+/-- Every constructed captured run exposes the physical fresh closure at its final
+memory, without assuming malloc ownership of earlier source closures. -/
+theorem CapturedPapLetRun.freshClosure (program : CheckedProgram) (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers)
+    {runtimeHeader : Program.HeaderBoundary}
+    (header :
+      PartialApplicationHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
+        runtimeHeader)
+    {directContext : Direct.Context} {functionName : Name} {info : Direct.FunctionInfo}
+    (source :
+      PartialApplicationSourceFunction directContext LP64ClightContext.context
+        functionName info)
+    (code : Name → Value) (state : PapLetState program runtime) (declaration : LetDecl .impure)
+    (arguments : Array (Arg .impure)) (values : List CertiLean.Runtime.Value)
+    (run : CapturedPapLetRun program runtime projectionIds header source code state declaration
+      arguments values)
+    (objects : CertiLean.Runtime.allObjectValues values) :
+    ClosureBlockRelation run.finalAllocation.embedding code
+      (CertiLean.Runtime.HeapObject.initialClosure functionName info.signature.params.size values).header
+      functionName info.signature.params.size values run.finalMemory state.memory.nextBlock := by
+  have localValid : state.memory.validBlock run.memoryRun.localBlock := by
+    rw [run.memoryRunBlock]
+    exact run.allocationFresh.destinationValid
+  exact (run.memoryRun.freshClosure localValid run.targetsLength run.targetsRelated objects).transport
+    (state.allocation.extend_extends.trans run.extension) run.preservation
+
 namespace LocatedEntryRelation
 
 /--
@@ -341,7 +388,7 @@ let has a `PapLetRun` from the entry's lowering state, locals, temporaries and m
 callee `callee.source`. An erased argument needs the `lean_box` setting of `function`
 (`boxSetting`).
 -/
-theorem exists_papLetRun
+theorem exists_capturedPapLetRun
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {boundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -375,7 +422,7 @@ theorem exists_papLetRun
       EvalArgs (CertiLean.Runtime.model primitives) sourceState arguments.toList values)
     (sourceTyped : SourceStateTyped directContext sourceState) :
     Nonempty
-      (PapLetRun program runtime projectionIds setting.header callee.source code
+      (CapturedPapLetRun program runtime projectionIds setting.header callee.source code
         ⟨loweringState, targetLocals, targetTemps, allocation, targetMemory, sourceState⟩
         declaration arguments values) := by
   have notTail : Direct.isTailCall directContext (.let declaration next) = false := by
@@ -630,6 +677,8 @@ theorem exists_papLetRun
       finalMemory := finalMemory
       setterRuns := setterRuns
       targets := targetValues
+      targetsLength := by omega
+      targetsRelated := relatedAt
       memoryRun := run
       memoryRunBlock := rfl
       memoryRunType := rfl
@@ -741,6 +790,8 @@ theorem exists_papLetRun
       finalMemory := finalMemory
       setterRuns := Classical.choice (setterRuns (Laws.Clight1FunctionEntry program runtime))
       targets := targetValues
+      targetsLength := by omega
+      targetsRelated := relatedAt
       memoryRun := run
       memoryRunBlock := rfl
       memoryRunType := rfl
@@ -755,6 +806,48 @@ theorem exists_papLetRun
       closureRelation := closureRelation
       resultRelation := resultRelation
       variableSetter := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩ }⟩
+
+/-- The original PAP-run interface, obtained by forgetting the capture witnesses. -/
+theorem exists_papLetRun
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {boundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved boundary
+        LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {primitives : CertiLean.Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {directContext : Direct.Context}
+    {function : Clight.Function} {functionStringTable : ToClight.StringTable}
+    {functionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
+    {loweringState : ToClight.State}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
+    {allocation : BlockAllocation} {targetMemory : Memory.State} {sourceJoins : JoinEnv}
+    {sourceState : CertiLean.Runtime.State} {declaration : LetDecl .impure}
+    {next : Code .impure} {clightTail : List Clight.Statement} {root : Option LexicalRoot}
+    {code : Name → Value} {functionName : Name} {info : Direct.FunctionInfo}
+    {arguments : Array (Arg .impure)} {values : List CertiLean.Runtime.Value}
+    (setting : PapLetSetting certified program runtime directContext function)
+    (callee : PapLetCallee program runtime directContext code functionName info)
+    (located :
+      LocatedEntryRelation program runtime projectionIds directContext function
+        functionStringTable functionContinuation loweringState targetLocals targetTemps allocation
+        targetMemory sourceJoins sourceState (.let declaration next) clightTail root)
+    (valueShape : declaration.value = .pap functionName arguments)
+    (objectResult : Direct.isObjectType declaration.type = true)
+    (boxSetting :
+      Arg.erased ∈ arguments.toList → Nonempty (PapLetBoxSetting runtimeHeader function))
+    (evaluated :
+      EvalArgs (CertiLean.Runtime.model primitives) sourceState arguments.toList values)
+    (sourceTyped : SourceStateTyped directContext sourceState) :
+    Nonempty
+      (PapLetRun program runtime projectionIds setting.header callee.source code
+        ⟨loweringState, targetLocals, targetTemps, allocation, targetMemory, sourceState⟩
+        declaration arguments values) := by
+  obtain ⟨run⟩ := exists_capturedPapLetRun setting callee located valueShape objectResult
+    boxSetting evaluated sourceTyped
+  exact ⟨run.toPapLetRun⟩
 
 end LocatedEntryRelation
 

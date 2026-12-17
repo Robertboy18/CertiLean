@@ -17,7 +17,8 @@ lean_lib CertiLeanTest where
   globs := #[.submodules `CertiLeanTest]
 
 /--
-The modules of `lake exe certify` besides its root: the elaboration context, the blockers of
+The importable modules of `lake exe certify`, including its root for the report tests:
+the elaboration context, the blockers of
 `--blockers`, the claims of certified functions as the report states them, the header and extern
 checks, the trust policy of the report and the compilation by
 Lean's compiler of certify's binary.
@@ -27,7 +28,9 @@ lean_lib CertiLeanCertify where
     .one `CertiLeanCertify.Claim,
     .one `CertiLeanCertify.Context, .one `CertiLeanCertify.Extern,
     .one `CertiLeanCertify.CompilerData, .one `CertiLeanCertify.Controlled,
-    .one `CertiLeanCertify.Residual, .one `CertiLeanCertify.TrustPolicy]
+    .one `CertiLeanCertify.Main, .one `CertiLeanCertify.Residual,
+    .one `CertiLeanCertify.Statement,
+    .one `CertiLeanCertify.TrustPolicy]
 
 /--
 `lake exe certify [--json] [--strict] [--allow-axiom <name>]... <Module>`: elaborate

@@ -11,8 +11,8 @@ import CertiLean.Runtime.Header.NatCompare
 
 The executions of the CompCert 3.18 Clight1 body `clight1OfNatFunction kind` of
 `Runtime.Header.Inline.OfNatDefinitions`: `lean_uint8_of_nat`, `lean_uint16_of_nat`,
-`lean_uint32_of_nat`, `lean_uint64_of_nat` and `lean_usize_of_nat` (lean.h:2154, :2192, :2229,
-:2267, :2313), the Lean 4.35.0 runtime-header functions behind the externs `UInt8.ofNat`, …,
+`lean_uint32_of_nat`, `lean_uint64_of_nat` and `lean_usize_of_nat` (lean.h:2252, :2290, :2327,
+:2365, :2443), the Lean 4.37.0 runtime-header functions behind the externs `UInt8.ofNat`, …,
 `USize.ofNat`, at every kind `kind`.
 
 * `scalarValue_eval`: the value of the scalar branch, `(uintN_t)(lean_unbox(a))` converted to
@@ -24,7 +24,7 @@ The executions of the CompCert 3.18 Clight1 body `clight1OfNatFunction kind` of
   cast `result` of `converted` to `uintN_t`.
 
 * `clight1_intOfNat_scalar_steps`: the same for the Clight1 body `clight1IntOfNatFunction kind`
-  of `lean_int8_of_nat`, …, `lean_isize_of_nat` (lean.h:2382, :2523, :2663, :2803, :2945), the
+  of `lean_int8_of_nat`, …, `lean_isize_of_nat` (lean.h:2512, :2653, :2793, :2933, :3075), the
   functions behind the externs `Int8.ofNat`, …, `ISize.ofNat`: the scalar branch casts the result
   `unboxed` of `lean_unbox` to `intN_t` and stores the cast to the type of `res` in the block of
   the variable `res`, and the function returns the cast `result` of the read of `res`, converted

@@ -112,21 +112,10 @@ theorem delete
                   Direct.objectParameterTypes [object]) ::
               childStatements) := by
   rcases ready with ⟨statements, emission⟩
-  cases objectEmission : context.local objectId with
-  | error error =>
-      simp only [Direct.emitBasicBlock, objectEmission, Bind.bind, Except.bind] at emission
-      cases emission
-  | ok object =>
-      cases childEmission : Direct.emitBasicBlock context next with
-      | error error =>
-          simp only [Direct.emitBasicBlock, objectEmission, childEmission, Bind.bind,
-            Except.bind] at emission
-          cases emission
-      | ok childStatements =>
-          exact
-            ⟨object, childStatements, rfl, rfl, by
-              simp only [Direct.emitBasicBlock, objectEmission, childEmission, Bind.bind,
-                Except.bind, Pure.pure, Except.pure]⟩
+  have whole := emission
+  lowering_cases emission [Direct.emitBasicBlock] with object childStatements
+  subst emission
+  exact ⟨object, childStatements, hobject, hchildStatements, whole⟩
 
 end CertiLean.EmitC.Simulation.BasicBlockEmissionReady
 
@@ -277,25 +266,9 @@ end GeneratedFunctionStateRelation
 
 namespace LocatedEntryRelation
 
-/--
-A direct deletion `del x; next`, emitted as `lean_del_object(x)` and lowered to the external
-declaration of the runtime header `header`, extends a counted simulation of its continuation
-`next` at `headroom` and the fact `nextFact` to one of `del x; next` at `headroom` and the fact
-`fact`, at every result relation `resultRelation`, frame, lexical root `root` and Clight tail
-`clightTail`, under any runtime that includes the reference-count layer (`includes`). At every
-state with `fact`, every heap object that `x` names is a counted constructor (`live`,
-`DeleteLive`), and every source deletion of the value of `x` from a state with `fact` reaches a
-state with `nextFact` (`transport`). The value of `x` is no unboxed scalar, since the type of `x`
-is an object type (`ObjectRepresentationReadiness`), and the target call is
-`GeneratedFunctionStateRelation.exists_deleteValueCall`: `Call.taggedDel` for a tagged scalar and
-`Call.heapDel`, the free of the block, for a heap object; the final memory keeps every reserved
-block of the frame, since the caller reserves no block of a live object. The primitive deletion
-refines the concrete one (`decrementRefinement`), `checkedProgramInput` fixes the checked
-program and `functionNames` the function's emitted names. It holds under one further entry
-premise `extra` when `extra` survives the source erasure (`KeepsErase`, `extraErase`) and the free
-of a block of no live object (`KeepsFree`, `extraFree`), the steps of `Call.heapDel`.
--/
-theorem countedDeleteRecursiveWith
+section DeleteSteps
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -339,6 +312,28 @@ theorem countedDeleteRecursiveWith
     {root : Option LexicalRoot} {clightTail : List Clight.Statement}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
+
+include includes decrementRefinement checkedProgramInput header functionNames
+
+/--
+A direct deletion `del x; next`, emitted as `lean_del_object(x)` and lowered to the external
+declaration of the runtime header `header`, extends a counted simulation of its continuation
+`next` at `headroom` and the fact `nextFact` to one of `del x; next` at `headroom` and the fact
+`fact`, at every result relation `resultRelation`, frame, lexical root `root` and Clight tail
+`clightTail`, under any runtime that includes the reference-count layer (`includes`). At every
+state with `fact`, every heap object that `x` names is a counted constructor (`live`,
+`DeleteLive`), and every source deletion of the value of `x` from a state with `fact` reaches a
+state with `nextFact` (`transport`). The value of `x` is no unboxed scalar, since the type of `x`
+is an object type (`ObjectRepresentationReadiness`), and the target call is
+`GeneratedFunctionStateRelation.exists_deleteValueCall`: `Call.taggedDel` for a tagged scalar and
+`Call.heapDel`, the free of the block, for a heap object; the final memory keeps every reserved
+block of the frame, since the caller reserves no block of a live object. The primitive deletion
+refines the concrete one (`decrementRefinement`), `checkedProgramInput` fixes the checked
+program and `functionNames` the function's emitted names. It holds under one further entry
+premise `extra` when `extra` survives the source erasure (`KeepsErase`, `extraErase`) and the free
+of a block of no live object (`KeepsFree`, `extraFree`), the steps of `Call.heapDel`.
+-/
+theorem countedDeleteRecursiveWith
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (live :
       ∀ {source : Runtime.State}, fact source → CertiLean.Runtime.DeleteLive objectId source)
@@ -496,49 +491,6 @@ counted simulation of `next` at `headroom` and `nextFact` to one of `del x; next
 `countedDeleteRecursiveWith` (`live`, `transport`).
 -/
 theorem countedDeleteRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    (includes : RefCountRuntimeLayer.Includes runtime)
-    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
-    (checkedProgramInput : program.input = certified.program)
-    (header :
-      DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        directContext lowered.function)
-    {objectId : FVarId}
-    {next : Code .impure}
-    {root : Option LexicalRoot} {clightTail : List Clight.Statement}
-    {headroom : Nat}
-    {fact nextFact : Runtime.State → Prop}
     (live :
       ∀ {source : Runtime.State}, fact source → CertiLean.Runtime.DeleteLive objectId source)
     (transport :
@@ -558,6 +510,8 @@ theorem countedDeleteRecursive
     (countedDeleteRecursiveWith includes decrementRefinement checkedProgramInput header
       functionNames live transport (by unfold KeepsErase; intros; trivial)
       (by unfold KeepsFree; intros; trivial) (LocatedRecursiveWith.withTrue_iff.mpr nextRecursive))
+
+end DeleteSteps
 
 end LocatedEntryRelation
 

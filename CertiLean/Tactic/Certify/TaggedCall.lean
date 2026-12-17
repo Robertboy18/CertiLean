@@ -184,7 +184,7 @@ def certify? (hooks : Module.Hooks) (context : RunCheck.Context) : TermElabM (Op
   let headroom := calleeCost + cost
   let env ← getEnv
   try
-    let ns := context.f ++ `certified
+    let ns := certileanNamespace (← getEnv) context.f
     let inlineName := ns ++ `inline_closure
     let inlineHeartbeats ← hooks.addTheorem inlineName
       (← mkEq (mkApp (mkConst ``Closing.Input.inlineClosure) context.inputE)

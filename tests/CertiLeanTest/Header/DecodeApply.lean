@@ -170,7 +170,7 @@ theorem sharedApplication :
     CertiLean.Runtime.Heap.insert_self closureAllocation.1.heap 0 sharedClosure
   refine ⟨0, sharedClosure, ``pair, [.tagged 1], sharedState, sharedState, rfl, lookup, ?_, rfl,
     by decide, by decide, .cons (.taggedChecked 1 1 _) (.nil _), ⟨rfl, rfl, rfl⟩,
-    .genericHeap rfl (.tail (.nonfinal lookup rfl) (.refl _ _))⟩
+    .tail (.nonfinal lookup rfl) (.refl _ _)⟩
   intro equal
   injection equal with equal
   omega

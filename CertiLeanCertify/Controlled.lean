@@ -98,19 +98,20 @@ def csimpAtCall (final call : Environment) : Compiler.CSimp.State × Array Name 
     ({ entries with map }, applied)
 
 /--
-The constants of the module whose environment after its last command is `final`, and the imported
-constants whose reducibility status the module changed, whose status in `final` is not the default
-one (`Lean.ReducibilityStatus.semireducible`), with that status (`callEnvironment`).
+The final reducibility statuses that a recorded call may have seen differently. An explicit
+reset to the default counts too. `callEnvironment` separately checks the call's local overrides:
+a section containing one may already have ended by the time the module finishes.
 -/
 def reducibilityStatuses (final : Environment) : Array (Name × ReducibilityStatus) :=
+  let localExtra := (reducibilityExtraExt.getState final).map₂
   let statuses := final.constants.map₂.foldl (init := #[]) fun statuses name _ =>
-    match getReducibilityStatusCore final name with
-    | .semireducible => statuses
-    | status => statuses.push (name, status)
-  (reducibilityExtraExt.getState final).map₂.foldl (init := statuses) fun statuses name _ =>
-    match final.getModuleIdxFor? name, getReducibilityStatusCore final name with
-    | none, _ | some _, .semireducible => statuses
-    | some _, status => statuses.push (name, status)
+    let status := getReducibilityStatusCore final name
+    if status != .semireducible || localExtra.contains name ||
+        (reducibilityCoreExt.getState (asyncDecl := name) final).contains name then
+      statuses.push (name, status)
+    else statuses
+  localExtra.foldl (init := statuses) fun statuses name status =>
+    if (final.getModuleIdxFor? name).isSome then statuses.push (name, status) else statuses
 
 /--
 Whether `@[implemented_by implementation]` on `name` is an entry that the setup of a computed field
@@ -134,13 +135,37 @@ def computedFieldOverride (env : Environment) (name implementation : Name) : Boo
       name == mkCasesOnName type || info.ctors.contains name || computed.hasTag env name
     | _, _ => false
 
+/-- Change one module-local override on the current scope, logging its name for Lean's caches.
+The imported table and the other scopes are shared by the replay and its caller. -/
+private def setReplayReducibility (env : Environment) (name : Name)
+    (status : Option ReducibilityStatus) : Environment :=
+  reducibilityExtraExt.ext.modifyState (asyncMode := .local) (log := .decl name) env fun scopes =>
+    match scopes.stateStack with
+    | top :: rest =>
+      let entries := match status with
+        | some value => top.state.map₂.insert name value
+        | none => top.state.map₂.erase name
+      let top := reducibilityExtraExt.descr.noteScopeChange
+        { top with state := { top.state.switch with map₂ := entries } }
+        (name, status.getD .semireducible)
+      { scopes with stateStack := top :: rest }
+    | [] => scopes
+
+private def restoreReplayReducibility (saved after : Environment) : Environment :=
+  let before := (reducibilityExtraExt.getState saved).map₂
+  let current := (reducibilityExtraExt.getState after).map₂
+  let after := current.foldl (init := after) fun env name _ =>
+    if before.contains name then env else setReplayReducibility env name none
+  before.foldl (init := after) fun env name value =>
+    if current.find? name == some value then env else setReplayReducibility env name (some value)
+
 /--
 The environment from which certify's compilation of a module compiles a recorded call of Lean's
 compiler that began in the environment `call`, when the compilation so far left the environment
 `env` (whose attributes are those of the environment after the module's last command): `env` with,
 of the following data, those that `call` has too, and none that it lacks. The `@[csimp]` entries
 `entries` (`csimpAtCall`); the reducibility statuses of `statuses` (`reducibilityStatuses`), each
-constant whose status in `call` is another getting the default one; the constants tagged
+constant whose status differs getting its status at the call; the constants tagged
 `@[weak_specialize]` or `@[nospecialize]`; the `@[implemented_by T._override]` entries that the
 setup of a computed field (`Lean.Elab.ComputedFields`) gives the `casesOn`, the constructors and the
 computed fields of a type `T` with `T._impl` (`computedFieldOverride`); the entries of the caches
@@ -150,7 +175,7 @@ whose name the cache of `call` has. Lean's compiler of the module compiled the c
 of `call`: an instance is `@[instance_reducible]` only after the `instance` command or `deriving`
 compiled it, and the simplifier inlines no partial application in such a definition
 (`Lean.Compiler.LCNF.Decl.isTemplateLike`); `attribute [weak_specialize] Inhabited` follows `panic`
-in `Init.Prelude`; that setup comes only after Lean compiled `T.ctorIdx`; a call that
+in `Init.Prelude`; that setup comes only after Lean compiled `T.ctorElim`; a call that
 `Lean.realizeConst` makes (a splitter's) begins in the environment of the constant it realizes,
 whose caches lack the later entries. These data change which optimizations Lean's compiler makes and
 which names its code uses, not what it compiles: each entry of a cache names a declaration of this
@@ -161,12 +186,13 @@ compiled before an entry the module added later compiles under the entry, unlike
 -/
 def callEnvironment (call env : Environment) (entries : Compiler.CSimp.State)
     (statuses : Array (Name × ReducibilityStatus)) : Environment :=
-  let differing := statuses.filter fun (name, status) =>
-    getReducibilityStatusCore call name != status
   let env := Compiler.CSimp.ext.modifyState env fun _ => entries
-  let env := if differing.isEmpty then env else
-    reducibilityExtraExt.modifyState env fun map =>
-      differing.foldl (fun map (name, _) => map.insert name .semireducible) map
+  let env := statuses.foldl (init := env) fun env (name, status) =>
+    let atCall := getReducibilityStatusCore call name
+    if atCall == status then env else setReplayReducibility env name (some atCall)
+  let env := (reducibilityExtraExt.getState call).map₂.foldl (init := env) fun env name atCall =>
+    if getReducibilityStatusCore env name == atCall then env
+    else setReplayReducibility env name (some atCall)
   let env := Compiler.weakSpecializeAttr.ext.modifyState env fun tags =>
     tags.filter (Compiler.weakSpecializeAttr.ext.getState call).contains
   let env := Compiler.nospecializeAttr.ext.modifyState env fun tags =>
@@ -199,7 +225,7 @@ call that ran in another environment (the `replay?` of `Lean.closedTermCacheExt`
 -/
 def afterCall (env after : Environment) : Environment :=
   let after := Compiler.CSimp.ext.modifyState after fun _ => Compiler.CSimp.ext.getState env
-  let after := reducibilityExtraExt.modifyState after fun _ => reducibilityExtraExt.getState env
+  let after := restoreReplayReducibility env after
   let after := Compiler.weakSpecializeAttr.ext.modifyState after fun _ =>
     Compiler.weakSpecializeAttr.ext.getState env
   let after := Compiler.nospecializeAttr.ext.modifyState after fun _ =>
@@ -255,8 +281,9 @@ from its state with the environment so far, an empty cache (`Core.State.cache`, 
 types and values are those of the environment where the call ran) and no messages
 (`builtinCompile`), from the environment so far with the optimization data and cache entries that
 the call's environment had (`callEnvironment`, `afterCall`; `csimpAtCall`,
-`ControlledCompilation.csimp`). A call on which the compiler fails leaves the
-environment as it was, and its declarations in `ControlledCompilation.failures`. Each name under
+`ControlledCompilation.csimp`). Constructor eliminators compiled before Lean marked them as
+sparse are replayed before that mark as well (`withoutLaterConstructorElimTags`). A failed call
+leaves the environment as it was and its declarations in `ControlledCompilation.failures`. Each name under
 which a call stores declarations at its end gets its origin (`ControlledCompilation.origins`).
 -/
 def compileControlled (imports final : Environment) (calls : Array RecordedCall) :
@@ -281,15 +308,17 @@ def compileControlled (imports final : Environment) (calls : Array RecordedCall)
     let started ← IO.monoMsNow
     let context := { call.context with initHeartbeats := ← IO.getNumHeartbeats }
     let (entries, applied) := csimpAtCall final call.state.env
+    let (atCall, restoreTags) := withoutLaterConstructorElimTags call.state.env
+      (callEnvironment call.state.env env entries statuses) received
     let result ← builtinCompile context { call.state with
-        env := callEnvironment call.state.env env entries statuses, cache := {}, messages := {} }
+        env := atCall, cache := {}, messages := {} }
       received call.options
     milliseconds := milliseconds + ((← IO.monoMsNow) - started)
     match result with
     | .error error =>
         failures := declarations.foldl (fun failures name => failures.insert name error) failures
     | .ok (after, generated) =>
-        env := afterCall env after
+        env := afterCall env (restoreTags after)
         compiled := received.foldl (·.insert ·) compiled
         csimp := declarations.foldl (·.insert · applied) csimp
         let generated := generated.map lcnfName

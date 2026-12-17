@@ -830,6 +830,9 @@ theorem Prim.observes (name : Name) (values : List Value) : Observes (Prim name 
       exact ⟨right', .intArith (reps.of_heap_eq hheap) eval hr', hagree⟩
   | usizeToNat small => exact ⟨right, .usizeToNat small, hstates⟩
   | uint64ToNat small => exact ⟨right, .uint64ToNat small, hstates⟩
+  | @objTagNat _ _ value _ tag =>
+      refine ⟨right, .objTagNat ?_, hstates⟩
+      cases value <;> simpa only [objectTag?, ← hheap] using tag
   | uintToNat named word => exact ⟨right, .uintToNat named word, hstates⟩
   | uintOfNat named small => exact ⟨right, .uintOfNat named small, hstates⟩
   | intOfInt named small => exact ⟨right, .intOfInt named small, hstates⟩

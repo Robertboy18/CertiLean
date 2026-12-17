@@ -186,21 +186,9 @@ theorem ClosureCountedRecursiveWith.iff_bundled
       fun premise member => held premise (List.mem_cons.mpr (.inr (List.mem_cons.mpr (.inr
         (List.mem_cons.mpr (.inr member))))))⟩
 
-/--
-**A decrement in the closure simulations at further entry premises.** The nonpersistent single
-decrement `dec x 1 check false none`, emitted as `lean_dec(x)` (`check = true`) or
-`lean_dec_ref(x)` (`check = false`) and lowered to the external declarations `header` of the
-runtime header, extends a closure simulation of its continuation `next` at `code`, `headroom`,
-`nextFact` and the further entry premises `extra` to one of `dec x 1 check false none; next` at
-`fact` and the same premises, under any runtime that includes the reference-count layer
-(`includes`), and at every list `cells` of held-out reuse cells and every `closures`, when every
-state with `fact` is `DecrementReady x closures cells` (`live`), every source decrement of the value
-of `x` from a state with `fact` reaches a state with `nextFact` (`transport`), and every member of
-`extra` survives the count write (`decrements`), the release cascade (`releases`) and target-only
-activity that preserves every existing block (`preserves`). The other premises are those of
-`LocatedEntryRelation.countedDecCallRecursiveWith`.
--/
-theorem ClosureCountedRecursiveWith.decCall
+section CountedCalls
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -232,6 +220,24 @@ theorem ClosureCountedRecursiveWith.decCall
     {code : Name → Value}
     {extra : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
     (includes : RefCountRuntimeLayer.Includes runtime)
+
+include includes
+
+/--
+**A decrement in the closure simulations at further entry premises.** The nonpersistent single
+decrement `dec x 1 check false none`, emitted as `lean_dec(x)` (`check = true`) or
+`lean_dec_ref(x)` (`check = false`) and lowered to the external declarations `header` of the
+runtime header, extends a closure simulation of its continuation `next` at `code`, `headroom`,
+`nextFact` and the further entry premises `extra` to one of `dec x 1 check false none; next` at
+`fact` and the same premises, under any runtime that includes the reference-count layer
+(`includes`), and at every list `cells` of held-out reuse cells and every `closures`, when every
+state with `fact` is `DecrementReady x closures cells` (`live`), every source decrement of the value
+of `x` from a state with `fact` reaches a state with `nextFact` (`transport`), and every member of
+`extra` survives the count write (`decrements`), the release cascade (`releases`) and target-only
+activity that preserves every existing block (`preserves`). The other premises are those of
+`LocatedEntryRelation.countedDecCallRecursiveWith`.
+-/
+theorem ClosureCountedRecursiveWith.decCall
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
     (checkedProgramInput : program.input = certified.program)
     (header :
@@ -290,37 +296,6 @@ every existing block (`preserves`). The other premises are those of
 `LocatedEntryRelation.countedDecKnownCallRecursiveWith`.
 -/
 theorem ClosureCountedRecursiveWith.decKnownCall
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {code : Name → Value}
-    {extra : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
-    (includes : RefCountRuntimeLayer.Includes runtime)
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
     (checkedProgramInput : program.input = certified.program)
     (header :
@@ -385,37 +360,6 @@ source increment of the value of `x` from a state with `fact` reaches a state wi
 `LocatedEntryRelation.countedIncRecursiveWith_zero`.
 -/
 theorem ClosureCountedRecursiveWith.incZero
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {code : Name → Value}
-    {extra : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
-    (includes : RefCountRuntimeLayer.Includes runtime)
     (checkedProgramInput : program.input = certified.program)
     (header :
       OwnershipHeaderClight.HeaderBoundaryCertificate
@@ -451,5 +395,7 @@ theorem ClosureCountedRecursiveWith.incZero
       checkedProgramInput header directTarget functionNames small transport
       (ClosureHeapAnd.keepsIncrementZero code increments)
       (ClosureCountedRecursiveWith.iff_bundled.mp nextRecursive))
+
+end CountedCalls
 
 end CertiLean.CompCert.V318.Concrete.Runtime

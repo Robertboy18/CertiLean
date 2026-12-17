@@ -40,6 +40,34 @@ def addParameter (context : Context)
   pure (identifier, type)
 
 /--
+A successful lowering of the Surface-C parameter `parameter` names it `name`, resolves `name` to
+`identifier` in `context`, translates its type to `type`, returns `(identifier, type)`, and its final
+state is the state after adding the local binding of `name` to `identifier` and `type`.
+-/
+theorem addParameter_ok
+    {context : Context}
+    {parameter : Surface.Parameter}
+    {result : Clight.Ident × Clight.CType}
+    {initialState finalState : State}
+    (hlowering :
+      (addParameter context parameter).run initialState =
+        .ok (result, finalState)) :
+    ∃ name identifier type,
+      parameter.name = some name ∧
+        context.identifier name = some identifier ∧
+        ofType context parameter.type = .ok type ∧
+        result = (identifier, type) ∧
+        (addLocal {
+          sourceName := name
+          identifier := identifier
+          type := type
+          kind := .variable
+        }).run initialState = .ok ((), finalState) := by
+  lowering_cases hlowering [addParameter, resolveIdentifier] with name identifier type unit
+  obtain ⟨rfl, rfl⟩ := hlowering
+  exact ⟨name, identifier, type, hname, hidentifier, htype, rfl, hunit⟩
+
+/--
 Adding a checked function parameter changes the local-binding stack but
 preserves the exact automatic-variable list.
 -/
@@ -47,26 +75,9 @@ theorem addParameter_preservesVariables
     (context : Context)
     (parameter : Surface.Parameter) :
     PreservesVariables (addParameter context parameter) := by
-  cases hname : parameter.name with
-  | none =>
-      simp [addParameter, hname]
-      exact PreservesVariables.throw _
-  | some name =>
-      rw [addParameter]
-      simp only [hname]
-      exact (resolveIdentifier_preservesVariables context name).bind fun _ =>
-        (PreservesVariables.lift
-          (ofType context parameter.type)).bind fun type =>
-            (show PreservesVariables
-                (addLocal {
-                  sourceName := name
-                  identifier := _
-                  type := type
-                  kind := .variable
-                }) from by
-              intro initialState result finalState lowered
-              exact addLocal_preserves_variables lowered).bind fun _ =>
-                PreservesVariables.pure _
+  intro initialState result finalState lowered
+  obtain ⟨_, _, _, -, -, -, -, hadd⟩ := addParameter_ok lowered
+  exact addLocal_preserves_variables hadd
 
 /--
 Successful lowering of a named Surface-C function parameter records the
@@ -88,77 +99,9 @@ theorem addParameter_success
         findLocal? name initialState.locals = none ∧
         finalState.locals =
           binding :: initialState.locals := by
-  simp only [addParameter, hname] at hlowering
-  cases hidentifier :
-      (resolveIdentifier context name).run initialState with
-  | error error =>
-      rw [StateT.run_bind, hidentifier] at hlowering
-      cases hlowering
-  | ok identifierResult =>
-      obtain ⟨identifier, identifierState⟩ := identifierResult
-      rw [StateT.run_bind, hidentifier] at hlowering
-      change
-        ((do
-            let type ← ofType context parameter.type
-            addLocal {
-              sourceName := name
-              identifier := identifier
-              type := type
-              kind := .variable
-            }
-            pure (identifier, type)) :
-          LowerM (Clight.Ident × Clight.CType)).run identifierState =
-            .ok (result, finalState) at hlowering
-      rw [StateT.run_bind] at hlowering
-      cases htype : ofType context parameter.type with
-      | error error =>
-          simp [liftM, MonadLiftT.monadLift,
-            MonadLift.monadLift, htype,
-            Bind.bind, Except.bind] at hlowering
-      | ok type =>
-          simp [liftM, MonadLiftT.monadLift,
-            MonadLift.monadLift, htype,
-            Bind.bind, Except.bind] at hlowering
-          let binding : LocalBinding := {
-            sourceName := name
-            identifier := identifier
-            type := type
-            kind := .variable
-          }
-          change
-            (do
-              addLocal binding
-              pure (identifier, type)).run identifierState =
-                .ok (result, finalState) at hlowering
-          rw [StateT.run_bind] at hlowering
-          cases hadd :
-              (addLocal binding).run identifierState with
-          | error error =>
-              rw [hadd] at hlowering
-              cases hlowering
-          | ok addResult =>
-              obtain ⟨⟨⟩, addedState⟩ := addResult
-              rw [hadd] at hlowering
-              injection hlowering with output_eq
-              have finalState_eq :
-                  finalState = addedState := by
-                simpa using
-                  (congrArg Prod.snd output_eq).symm
-              have identifierState_eq :
-                  identifierState = initialState :=
-                (resolveIdentifier_success hidentifier).2
-              have insertion := addLocal_success hadd
-              exact
-                ⟨binding, rfl,
-                  by
-                    simpa [identifierState_eq] using insertion.1,
-                  calc
-                    finalState.locals = addedState.locals := by
-                      rw [finalState_eq]
-                    _ = binding :: identifierState.locals :=
-                      insertion.2
-                    _ = binding :: initialState.locals := by
-                      rw [identifierState_eq]⟩
+  obtain ⟨_, _, _, hname', -, -, -, hadd⟩ := addParameter_ok hlowering
+  cases hname.symm.trans hname'
+  exact ⟨_, rfl, addLocal_success hadd⟩
 
 /--
 Successful lowering of a named Surface-C parameter returns the identifier-and-type
@@ -189,33 +132,11 @@ theorem addParameter_add
         type := clightType
         kind := .variable
       }).run initialState = .ok ((), finalState) := by
-  let binding : LocalBinding := {
-    sourceName := name
-    identifier := identifier
-    type := clightType
-    kind := .variable
-  }
-  simp only [addParameter, hname] at hlowering
-  simp [resolveIdentifier, hidentifier, htype,
-    StateT.run_bind] at hlowering
-  change
-    ((fun pair => ((identifier, clightType), pair.2)) <$>
-      (addLocal binding).run initialState) =
-        .ok (result, finalState) at hlowering
-  cases hadd : (addLocal binding).run initialState with
-  | error error =>
-      rw [hadd] at hlowering
-      cases hlowering
-  | ok pair =>
-      obtain ⟨unitResult, addedState⟩ := pair
-      cases unitResult
-      rw [hadd] at hlowering
-      injection hlowering with output_eq
-      have finalState_eq :
-          finalState = addedState := by
-        simpa using (congrArg Prod.snd output_eq).symm
-      subst finalState_eq
-      exact ⟨(congrArg Prod.fst output_eq).symm, rfl⟩
+  obtain ⟨_, _, _, hname', hidentifier', htype', rfl, hadd⟩ := addParameter_ok hlowering
+  cases hname.symm.trans hname'
+  cases hidentifier.symm.trans hidentifier'
+  cases htype.symm.trans htype'
+  exact ⟨rfl, hadd⟩
 
 /--
 Successful lowering of a named Surface-C parameter resolves to the exact
@@ -283,82 +204,19 @@ theorem addParameter_preservesSourceIdentifiers
     PreservesSourceIdentifiers context
       (addParameter context parameter) := by
   intro initialState result finalState initialAgreement lowered
-  cases hname : parameter.name with
-  | none =>
-      simp only [addParameter, hname] at lowered
-      change
-        Except.error Error.unnamedParameter =
-          Except.ok (result, finalState) at lowered
-      cases lowered
-  | some name =>
-      cases hidentifier :
-          (resolveIdentifier context name).run initialState with
-      | error error =>
-          simp only [addParameter, hname, StateT.run_bind,
-            hidentifier] at lowered
-          cases lowered
-      | ok identifierResult =>
-          obtain ⟨identifier, identifierState⟩ := identifierResult
-          have identifierFacts :=
-            resolveIdentifier_success hidentifier
-          cases htype :
-              ofType context parameter.type with
-          | error error =>
-              simp only [addParameter, hname, StateT.run_bind,
-                hidentifier] at lowered
-              change
-                ((do
-                    let type ← ofType context parameter.type
-                    addLocal {
-                      sourceName := name
-                      identifier := identifier
-                      type := type
-                      kind := .variable
-                    }
-                    pure (identifier, type)) :
-                  LowerM (Clight.Ident × Clight.CType)).run
-                    identifierState =
-                  .ok (result, finalState) at lowered
-              rw [StateT.run_bind] at lowered
-              simp [liftM, MonadLiftT.monadLift,
-                MonadLift.monadLift, htype,
-                Bind.bind, Except.bind] at lowered
-          | ok clightType =>
-              let bindingEq : LocalBinding := {
-                sourceName := name
-                identifier := identifier
-                type := clightType
-                kind := .variable
-              }
-              obtain
-                  ⟨binding, sourceName, _, finalLocals⟩ :=
-                addParameter_success hname lowered
-              have resolution :=
-                addParameter_resolves_eq hname identifierFacts.1
-                  htype lowered
-              have witnessResolution :
-                  findLocal? name finalState.locals =
-                    some binding := by
-                rw [finalLocals]
-                simp [findLocal?, sourceName]
-              have binding_eq :
-                  binding = bindingEq := by
-                rw [witnessResolution] at resolution
-                exact Option.some.inj <|
-                  by simpa [bindingEq] using resolution
-              subst binding
-              intro localName existing resolved
-              rw [finalLocals] at resolved
-              by_cases namesEqual : name = localName
-              · subst localName
-                simp only [findLocal?, bindingEq, ↓reduceIte] at resolved
-                cases resolved
-                simpa [bindingEq] using identifierFacts.1
-              · have headNameNe :
-                    bindingEq.sourceName ≠ localName := by
-                  simpa [bindingEq] using namesEqual
-                simp only [findLocal?, ite_eq_right headNameNe] at resolved
-                exact initialAgreement resolved
+  obtain ⟨name, identifier, type, -, hidentifier, -, -, hadd⟩ := addParameter_ok lowered
+  intro localName existing resolved
+  rw [(addLocal_success hadd).2] at resolved
+  by_cases namesEqual : name = localName
+  · subst localName
+    simp only [findLocal?, ↓reduceIte] at resolved
+    cases resolved
+    simpa using hidentifier
+  · have headNameNe :
+        ({ sourceName := name, identifier := identifier, type := type, kind := .variable } :
+          LocalBinding).sourceName ≠ localName := namesEqual
+    simp only [findLocal?, ite_eq_right headNameNe] at resolved
+    exact initialAgreement resolved
 
 /--
 Successful lowering of a complete Surface-C parameter list preserves
@@ -368,18 +226,11 @@ theorem lowerParameters_preservesSourceIdentifiers
     (context : Context)
     (parameters : List Surface.Parameter) :
     PreservesSourceIdentifiers context
-      (parameters.mapM (addParameter context)) := by
-  induction parameters with
-  | nil =>
-      rw [List.mapM_nil]
-      exact PreservesSourceIdentifiers.pure context _
-  | cons parameter parameters inductionHypothesis =>
-      rw [List.mapM_cons]
-      exact
-        (addParameter_preservesSourceIdentifiers context parameter).bind
-          fun _ =>
-            inductionHypothesis.bind fun _ =>
-              PreservesSourceIdentifiers.pure context _
+      (parameters.mapM (addParameter context)) :=
+  EmitC.Readiness.mapM_closed (m := LowerM)
+    (property := fun computation => PreservesSourceIdentifiers context computation)
+    (PreservesSourceIdentifiers.pure context) (fun head tail => head.bind tail)
+    (addParameter_preservesSourceIdentifiers context) parameters
 
 /--
 Successful parameter lowering fixes the returned Clight type independently
@@ -397,60 +248,9 @@ theorem addParameter_result_type
       (addParameter context parameter).run initialState =
         .ok (result, finalState)) :
     result.2 = clightType := by
-  cases hname : parameter.name with
-  | none =>
-      simp only [addParameter, hname] at hlowering
-      change
-        Except.error Error.unnamedParameter =
-          Except.ok (result, finalState) at hlowering
-      cases hlowering
-  | some name =>
-      cases hidentifier :
-          (resolveIdentifier context name).run initialState with
-      | error error =>
-          simp only [addParameter, hname, StateT.run_bind,
-            hidentifier] at hlowering
-          cases hlowering
-      | ok pair =>
-          obtain ⟨identifier, identifierState⟩ := pair
-          have identifier_eq :=
-            (resolveIdentifier_success hidentifier).1
-          exact congrArg Prod.snd <|
-            addParameter_result hname identifier_eq htype
-              hlowering
-
-/--
-Successful lowering of a singleton parameter list fixes its exact Clight
-parameter-type list without requiring the caller to name the allocated atom.
--/
-theorem lowerParameters_singleton_result_type
-    {context : Context}
-    {parameter : Surface.Parameter}
-    {clightType : Clight.CType}
-    {results : List (Clight.Ident × Clight.CType)}
-    {initialState finalState : State}
-    (htype :
-      ofType context parameter.type = .ok clightType)
-    (hlowering :
-      ([parameter].mapM (addParameter context)).run initialState =
-        .ok (results, finalState)) :
-    results.map Prod.snd = [clightType] := by
-  cases hhead :
-      (addParameter context parameter).run initialState with
-  | error error =>
-      rw [List.mapM_cons, StateT.run_bind, hhead] at hlowering
-      cases hlowering
-  | ok pair =>
-      obtain ⟨result, middleState⟩ := pair
-      rw [List.mapM_cons, StateT.run_bind, hhead] at hlowering
-      simp only [Bind.bind, Except.bind, List.mapM_nil,
-        Pure.pure] at hlowering
-      injection hlowering with results_eq
-      have resultType :=
-        addParameter_result_type htype hhead
-      simpa [← resultType] using
-        congrArg (fun output => output.1.map Prod.snd)
-          results_eq.symm
+  obtain ⟨_, _, _, -, -, htype', rfl, -⟩ := addParameter_ok hlowering
+  cases htype.symm.trans htype'
+  rfl
 
 /--
 Successful lowering of a complete parameter list preserves exactly the
@@ -469,89 +269,39 @@ theorem lowerParameters_result_types
     (hlowering :
       (parameters.mapM (addParameter context)).run initialState =
         .ok (results, finalState)) :
-    results.map Prod.snd = clightTypes := by
-  induction parameters generalizing clightTypes results initialState
-      finalState with
-  | nil =>
+    results.map Prod.snd = clightTypes :=
+  EmitC.Readiness.mapM_run_ok_induction
+    (motive := fun parameters _ results _ => ∀ clightTypes,
+      parameters.mapM (fun parameter => ofType context parameter.type) = .ok clightTypes →
+        results.map Prod.snd = clightTypes)
+    (fun _ _ htypes => by
       simp only [List.mapM_nil, Pure.pure, Except.pure] at htypes
-      injection htypes with clightTypes_eq
-      subst clightTypes
-      simp only [List.mapM_nil, Pure.pure] at hlowering
-      injection hlowering with results_eq
-      simpa using congrArg (fun output => output.1) results_eq.symm
-  | cons parameter parameters inductionHypothesis =>
-      cases headType :
-          ofType context parameter.type with
-      | error error =>
-          simp only [List.mapM_cons, headType, Bind.bind,
-            Except.bind] at htypes
-          cases htypes
-      | ok clightType =>
-          cases tailTypes :
-              parameters.mapM (fun parameter =>
-                ofType context parameter.type) with
-          | error error =>
-              simp only [List.mapM_cons, headType, tailTypes,
-                Bind.bind, Except.bind]
-                at htypes
-              cases htypes
-          | ok clightTail =>
-              simp only [List.mapM_cons, headType, tailTypes,
-                Bind.bind, Except.bind, Pure.pure, Except.pure]
-                at htypes
-              injection htypes with clightTypes_eq
-              subst clightTypes
-              cases headLowering :
-                  (addParameter context parameter).run initialState with
-              | error error =>
-                  rw [List.mapM_cons, StateT.run_bind,
-                    headLowering] at hlowering
-                  cases hlowering
-              | ok pair =>
-                  obtain ⟨head, middleState⟩ := pair
-                  cases tailLowering :
-                      (parameters.mapM
-                        (addParameter context)).run middleState with
-                  | error error =>
-                      rw [List.mapM_cons, StateT.run_bind,
-                        headLowering] at hlowering
-                      simp only [Bind.bind, Except.bind] at hlowering
-                      unfold StateT.bind StateT.run at hlowering
-                      change
-                        parameters.mapM (addParameter context)
-                            middleState =
-                          .error error at tailLowering
-                      simp only [tailLowering, Bind.bind,
-                        Except.bind] at hlowering
-                      cases hlowering
-                  | ok tailPair =>
-                      obtain ⟨tail, tailState⟩ := tailPair
-                      rw [List.mapM_cons, StateT.run_bind,
-                        headLowering] at hlowering
-                      simp only [Bind.bind, Except.bind] at hlowering
-                      unfold StateT.bind StateT.run at hlowering
-                      change
-                        parameters.mapM (addParameter context)
-                            middleState =
-                          .ok (tail, tailState) at tailLowering
-                      simp only [tailLowering, Bind.bind,
-                        Except.bind] at hlowering
-                      change
-                        Except.ok (head :: tail, tailState) =
-                          Except.ok (results, finalState) at hlowering
-                      injection hlowering with results_eq
-                      have resultListEq :
-                          head :: tail = results :=
-                        congrArg Prod.fst results_eq
-                      rw [← resultListEq]
-                      have headResultType :
-                          head.2 = clightType :=
-                        addParameter_result_type headType headLowering
-                      have tailResultTypes :
-                          tail.map Prod.snd = clightTail :=
-                        inductionHypothesis tailTypes tailLowering
-                      simp only [List.map_cons, headResultType,
-                        tailResultTypes]
+      injection htypes)
+    (fun _ _ _ _ _ _ _ headLowering _ tailResultTypes _ htypes => by
+      obtain ⟨clightType, clightTail, rfl, headType, tailTypes⟩ :=
+        EmitC.Readiness.mapM_cons_ok htypes
+      simp only [List.map_cons, addParameter_result_type headType headLowering,
+        tailResultTypes clightTail tailTypes])
+    hlowering clightTypes htypes
+
+/--
+Successful lowering of a singleton parameter list fixes its exact Clight
+parameter-type list without requiring the caller to name the allocated atom.
+-/
+theorem lowerParameters_singleton_result_type
+    {context : Context}
+    {parameter : Surface.Parameter}
+    {clightType : Clight.CType}
+    {results : List (Clight.Ident × Clight.CType)}
+    {initialState finalState : State}
+    (htype :
+      ofType context parameter.type = .ok clightType)
+    (hlowering :
+      ([parameter].mapM (addParameter context)).run initialState =
+        .ok (results, finalState)) :
+    results.map Prod.snd = [clightType] :=
+  lowerParameters_result_types
+    (by simp only [List.mapM_cons, List.mapM_nil, htype] <;> rfl) hlowering
 
 /--
 Adding a successful named parameter preserves every older local lookup.
@@ -626,44 +376,15 @@ theorem lowerParameters_preserves_local
         .ok (results, finalState))
     (resolved :
       findLocal? name initialState.locals = some binding) :
-    findLocal? name finalState.locals = some binding := by
-  induction parameters generalizing
-      results initialState finalState with
-  | nil =>
-      simp [List.mapM] at hlowering
-      cases hlowering
-      exact resolved
-  | cons parameter parameters inductionHypothesis =>
-      cases hhead :
-          (addParameter context parameter).run initialState with
-      | error error =>
-          rw [List.mapM_cons, StateT.run_bind, hhead] at hlowering
-          cases hlowering
-      | ok headResult =>
-          obtain ⟨head, middleState⟩ := headResult
-          rw [List.mapM_cons, StateT.run_bind, hhead] at hlowering
-          simp only [Bind.bind, Except.bind] at hlowering
-          unfold StateT.bind StateT.run at hlowering
-          dsimp at hlowering
-          cases htail :
-              (parameters.mapM (addParameter context)).run
-                middleState with
-          | error error =>
-              change
-                parameters.mapM (addParameter context) middleState =
-                  Except.error error at htail
-              rw [htail] at hlowering
-              cases hlowering
-          | ok tailResult =>
-              obtain ⟨tail, tailState⟩ := tailResult
-              change
-                parameters.mapM (addParameter context) middleState =
-                  Except.ok (tail, tailState) at htail
-              rw [htail] at hlowering
-              cases hlowering
-              exact inductionHypothesis htail
-                (addParameter_preserves_existing_local
-                  hhead resolved)
+    findLocal? name finalState.locals = some binding :=
+  EmitC.Readiness.mapM_run_ok_induction
+    (motive := fun _ (initialState : State) _ (finalState : State) =>
+      findLocal? name initialState.locals = some binding →
+        findLocal? name finalState.locals = some binding)
+    (fun _ resolved => resolved)
+    (fun _ _ _ _ _ _ _ head _ tail resolved =>
+      tail (addParameter_preserves_existing_local head resolved))
+    hlowering resolved
 
 /--
 Every member of a successfully lowered Surface-C parameter list is lowered from
@@ -689,48 +410,27 @@ theorem lowerParameters_member_split
           .ok (result, afterState) ∧
         (rest.mapM (addParameter context)).run afterState =
           .ok (restResults, finalState) ∧
-        result ∈ results := by
-  induction parameters generalizing
-      results initialState finalState with
-  | nil =>
-      simp at member
-  | cons headParameter parameters inductionHypothesis =>
-      cases hhead :
-          (addParameter context headParameter).run initialState with
-      | error error =>
-          rw [List.mapM_cons, StateT.run_bind, hhead] at hlowering
-          cases hlowering
-      | ok headResult =>
-          obtain ⟨head, middleState⟩ := headResult
-          rw [List.mapM_cons, StateT.run_bind, hhead] at hlowering
-          simp only [Bind.bind, Except.bind] at hlowering
-          unfold StateT.bind StateT.run at hlowering
-          dsimp at hlowering
-          cases htail :
-              (parameters.mapM (addParameter context)).run
-                middleState with
-          | error error =>
-              change
-                parameters.mapM (addParameter context) middleState =
-                  Except.error error at htail
-              rw [htail] at hlowering
-              cases hlowering
-          | ok tailResult =>
-              obtain ⟨tail, tailState⟩ := tailResult
-              change
-                parameters.mapM (addParameter context) middleState =
-                  Except.ok (tail, tailState) at htail
-              rw [htail] at hlowering
-              cases hlowering
-              simp only [List.mem_cons] at member
-              rcases member with member | member
-              · cases member
-                exact ⟨_, _, _, _, _, hhead, htail,
-                  List.mem_cons.2 (Or.inl rfl)⟩
-              · obtain ⟨beforeState, afterState, result, rest, restResults,
-                  hparameter, hrest, hresult⟩ := inductionHypothesis htail member
-                exact ⟨beforeState, afterState, result, rest, restResults,
-                  hparameter, hrest, List.mem_cons.2 (Or.inr hresult)⟩
+        result ∈ results :=
+  EmitC.Readiness.mapM_run_ok_induction
+    (motive := fun parameters _ results finalState => ∀ parameter, parameter ∈ parameters →
+      ∃ (beforeState afterState : State)
+        (result : Clight.Ident × Clight.CType)
+        (rest : List Surface.Parameter)
+        (restResults : List (Clight.Ident × Clight.CType)),
+        (addParameter context parameter).run beforeState =
+            .ok (result, afterState) ∧
+          (rest.mapM (addParameter context)).run afterState =
+            .ok (restResults, finalState) ∧
+          result ∈ results)
+    (fun _ _ member => by simp at member)
+    (fun _ _ _ _ _ _ _ head tail inductionHypothesis _ member => by
+      rcases List.mem_cons.1 member with rfl | member
+      · exact ⟨_, _, _, _, _, head, tail, List.mem_cons.2 (Or.inl rfl)⟩
+      · obtain ⟨beforeState, afterState, result, rest, restResults,
+          hparameter, hrest, hresult⟩ := inductionHypothesis _ member
+        exact ⟨beforeState, afterState, result, rest, restResults,
+          hparameter, hrest, List.mem_cons.2 (Or.inr hresult)⟩)
+    hlowering parameter member
 
 /--
 A named member of the exact Surface-C parameter list resolves after the
@@ -820,21 +520,10 @@ theorem lowerParameters_singleton_result
       ([parameter].mapM (addParameter context)).run initialState =
         .ok (results, finalState)) :
     results = [(identifier, clightType)] := by
-  cases hhead :
-      (addParameter context parameter).run initialState with
-  | error error =>
-      rw [List.mapM_cons, StateT.run_bind, hhead] at hlowering
-      cases hlowering
-  | ok pair =>
-      obtain ⟨result, middleState⟩ := pair
-      rw [List.mapM_cons, StateT.run_bind, hhead] at hlowering
-      simp only [Bind.bind, Except.bind] at hlowering
-      simp only [List.mapM_nil, Pure.pure] at hlowering
-      injection hlowering with results_eq
-      calc
-        results = [result] :=
-          (congrArg Prod.fst results_eq).symm
-        _ = [(identifier, clightType)] := by
-          rw [addParameter_result hname hidentifier htype hhead]
+  have types := lowerParameters_singleton_result_type htype hlowering
+  have member :=
+    lowerParameters_member_result hlowering (List.mem_singleton_self parameter) hname hidentifier htype
+  clear hlowering
+  rcases results with _ | ⟨result, _ | ⟨_, _⟩⟩ <;> simp_all
 
 end CertiLean.EmitC.ToClight

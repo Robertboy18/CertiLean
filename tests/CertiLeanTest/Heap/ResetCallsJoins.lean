@@ -20,8 +20,8 @@ goto reusejp c)`. The call is a call `let` of `resetHeldSteps`, on the owned `a`
 the constructor `CoveredJoinsReadyWith.resetReuseHeld`. certify takes `consOne` by the covered
 route with reset blocks and the call check of its module (`BodyModule.coveredCallAt`):
 `f.certified.refines` is `CoveredJoinsEntryRefines` in the module of `consOne` and `wrapOne`, from
-`Closing.Input.coveredJoinsMembersRefines`, which holds for every program; `consOne` is one example
-of it.
+`Closing.Input.coveredJoinsMembersRefinesAt` at `boxes = false`, which holds for every program;
+`consOne` is one example of it.
 
 `wrapHead` makes the call `wrapOne x` and then the boxed scalar `[]` in its reset block, before
 its reuse join point: `resetHeldSteps` takes call `let`s, boxed scalar `let`s and releases in any

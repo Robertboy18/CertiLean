@@ -6,6 +6,8 @@ Authors: Robert Joseph George
 module
 
 public import Lean.Environment
+import all Lean.AuxRecursor
+import Lean.Meta.Constructions.CtorElim
 import all Lean.Compiler.LCNF.PhaseExt
 import all Lean.Compiler.LCNF.PublicDeclsExt
 import all Lean.Compiler.LCNF.Main
@@ -23,7 +25,7 @@ inlines and specializes, their signatures, the summaries of the values they retu
 each phase, and caches. A command of a module can write any of it, or compile a definition in
 another environment and copy what it computed.
 
-`withImportedCompilerData` sets the state of each of these extensions of Lean 4.35 in an environment
+`withImportedCompilerData` sets the state of these extensions of Lean 4.37 in an environment
 to its state in the environment of the module's imports, so that a compilation in the result reads
 only the compiler data of the imports and the data that it computes itself. Several of these
 extensions are private to their modules of Lean; this module imports those modules with
@@ -43,7 +45,7 @@ def withStateOf {σ : Type} [Inhabited σ] (imports : Environment) (ext : EnvExt
   ext.setState env (ext.getState imports)
 
 /--
-`env` with the state of each environment extension of Lean 4.35's compiler that holds data
+`env` with the state of the following environment extensions of Lean 4.37's compiler that hold data
 computed by compilations set to its state in `imports`: the base, mono and impure LCNF declarations
 and their order (`baseExt`, `monoExt`, `impureExt`, `declOrderExt`), the impure signatures
 (`impureSigExt`), the declarations marked public and those whose bodies a module exports
@@ -98,5 +100,21 @@ def withCtorLayouts (compiled env : Environment) (type : InductiveVal) : Environ
         ctorLayoutExt.find? env ctor with
     | none, some layout, none => ctorLayoutExt.insert env ctor layout
     | _, _, _ => env
+
+/-- Lean compiles a constructor's elimination function *before* tagging it as a sparse `casesOn`.
+Remove such later tags on the declarations being compiled and return the operation restoring just
+those tags afterwards. Neither the extension's export entries nor any other tag changes. -/
+def withoutLaterConstructorElimTags (call env : Environment) (received : Array Name) :
+    Environment × (Environment → Environment) :=
+  let later := received.filter fun name =>
+    match env.find? name.getPrefix with
+    | some (.ctorInfo ctor) => mkConstructorElimName ctor.induct ctor.name == name &&
+        isSparseCasesOn env name && !isSparseCasesOn call name
+    | _ => false
+  let setTags (tagged : Bool) (env : Environment) := later.foldl (init := env) fun env name =>
+    PersistentEnvExtension.modifyState sparseCasesOnExt env (asyncDecl := name)
+      (log := .decl name) fun (entries, tags) =>
+        (entries, if tagged then tags.insert name else tags.erase name)
+  (setTags false env, setTags true)
 
 end CertiLeanCertify

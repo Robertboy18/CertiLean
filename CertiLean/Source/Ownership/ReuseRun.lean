@@ -279,41 +279,39 @@ theorem Exec.releasedFields_decrements {primitives : Primitives} {joins : JoinEn
       | cons d dropped' =>
         simp only [List.map_cons, List.cons.injEq] at hdropped
         obtain ⟨hd, hdropped'⟩ := hdropped
-        obtain ⟨_, _, heval, hnext⟩ := (Exec.let_iff _ _ _ _ _ _).mp hexec
+        obtain ⟨projected, _, heval, hnext⟩ := (Exec.let_iff _ _ _ _ _ _).mp hexec
         rw [hvalue] at heval
         obtain ⟨_, hobject, hprojection⟩ := (EvalLet.objectProjection_iff _ _ _ _ _ _ _).mp heval
         obtain rfl := Option.some.inj (hobject.symm.trans hx)
-        cases hprojection with
-        | constructor hlookup' hpayload' hfield =>
-          obtain rfl := Option.some.inj (hlookup'.symm.trans hlookup)
-          rw [hpayload] at hpayload'
-          obtain ⟨rfl, -, -⟩ := Payload.constructor.inj hpayload'
-          obtain rfl := Option.some.inj (hfield.symm.trans hd)
-          obtain ⟨_, _, hread, hdec, hnext'⟩ := (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mp hnext
-          change (state.write decl.fvarId _).read decl.fvarId = some _ at hread
-          simp only [State.read, State.write, ↓reduceIte] at hread
-          obtain rfl := Option.some.inj hread
-          change ReferenceDecrement _ 1 true false none (state.write decl.fvarId _) _ at hdec
-          have hux : x.name ≠ decl.fvarId.name := (hnames _ List.mem_cons_self).1.symm
-          have huc : c.name ≠ decl.fvarId.name := (hnames _ List.mem_cons_self).2.symm
-          have hcells' : state.CellsOwnedBy cells (dropped' ++ roots) :=
-            hcells.of_count fun address => by rw [ownedAddressCount_append]; omega
-          obtain ⟨hcovers', hsame, hbelow', -⟩ :=
-            State.CoversExcept.referenceDecrement hdec hbelow hcovers hcells'
-          obtain ⟨atJump, hdecrements, hreads, hjump⟩ :=
-            Exec.releasedFields_decrements hpayload hcell hrest hnext'
-              (fun p hp => hnames p (List.mem_cons_of_mem _ hp))
-              ((hdec.preserves_read x).trans
-                ((State.read_write_of_name_ne _ _ _ _ hux).trans hx))
-              ((hdec.preserves_read c).trans
-                ((State.read_write_of_name_ne _ _ _ _ huc).trans hc))
-              ((hsame cell hcell).trans hlookup) hdropped' hcovers'
-              (hcells.congr hsame) hbelow'
-          refine ⟨atJump, .cons (hdec.withLocals state.locals)
-            (hdecrements.withLocals state.locals), fun y hy => ?_, hjump⟩
-          rw [hreads y (fun p hp => hy p (List.mem_cons_of_mem _ hp)),
-            hdec.preserves_read y]
-          exact State.read_write_of_name_ne _ _ _ _ (hy _ List.mem_cons_self).symm
+        have field := ObjectProjection.getElem?_eq_some hprojection hlookup hpayload
+        have same : projected = state := ObjectProjection.preservesState hprojection
+        subst projected
+        obtain rfl := Option.some.inj (field.symm.trans hd)
+        obtain ⟨_, _, hread, hdec, hnext'⟩ := (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mp hnext
+        change (state.write decl.fvarId _).read decl.fvarId = some _ at hread
+        simp only [State.read, State.write, ↓reduceIte] at hread
+        obtain rfl := Option.some.inj hread
+        change ReferenceDecrement _ 1 true false none (state.write decl.fvarId _) _ at hdec
+        have hux : x.name ≠ decl.fvarId.name := (hnames _ List.mem_cons_self).1.symm
+        have huc : c.name ≠ decl.fvarId.name := (hnames _ List.mem_cons_self).2.symm
+        have hcells' : state.CellsOwnedBy cells (dropped' ++ roots) :=
+          hcells.of_count fun address => by rw [ownedAddressCount_append]; omega
+        obtain ⟨hcovers', hsame, hbelow', -⟩ :=
+          State.CoversExcept.referenceDecrement hdec hbelow hcovers hcells'
+        obtain ⟨atJump, hdecrements, hreads, hjump⟩ :=
+          Exec.releasedFields_decrements hpayload hcell hrest hnext'
+            (fun p hp => hnames p (List.mem_cons_of_mem _ hp))
+            ((hdec.preserves_read x).trans
+              ((State.read_write_of_name_ne _ _ _ _ hux).trans hx))
+            ((hdec.preserves_read c).trans
+              ((State.read_write_of_name_ne _ _ _ _ huc).trans hc))
+            ((hsame cell hcell).trans hlookup) hdropped' hcovers'
+            (hcells.congr hsame) hbelow'
+        refine ⟨atJump, .cons (hdec.withLocals state.locals)
+          (hdecrements.withLocals state.locals), fun y hy => ?_, hjump⟩
+        rw [hreads y (fun p hp => hy p (List.mem_cons_of_mem _ hp)),
+          hdec.preserves_read y]
+        exact State.read_write_of_name_ne _ _ _ _ (hy _ List.mem_cons_self).symm
     · cases dropped with
       | cons => simp at hdropped
       | nil =>

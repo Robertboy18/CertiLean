@@ -671,98 +671,74 @@ theorem ofStatement
     Nonempty
       (EmittedCodeLowering directContext clightContext code surfaceBody
         initialState finalState clightBody) := by
-  cases declarationsEmission :
-      Direct.declareVariables directContext code with
-  | error error =>
-      simp only [Direct.emitCode, declarationsEmission, Bind.bind,
-        Except.bind] at bodyEmission
-      cases bodyEmission
-  | ok surfaceDeclarations =>
-      cases basicEmission :
-          Direct.emitBasicBlock directContext code with
-      | error error =>
-          simp only [Direct.emitCode, declarationsEmission, basicEmission,
-            Bind.bind, Except.bind] at bodyEmission
-          cases bodyEmission
-      | ok surfaceBasic =>
-          cases joinsEmission :
-              Direct.emitJoinPoints directContext code with
-          | error error =>
-              simp only [Direct.emitCode, declarationsEmission,
-                basicEmission, joinsEmission, Bind.bind, Except.bind] at bodyEmission
-              cases bodyEmission
-          | ok surfaceJoins =>
-              have bodyShape :
-                  surfaceBody =
-                    .codeBlock
-                      (surfaceDeclarations ++ surfaceBasic ++ surfaceJoins) := by
-                simp only [Direct.emitCode, declarationsEmission,
-                  basicEmission, joinsEmission, Bind.bind, Pure.pure,
-                  Except.bind, Except.pure] at bodyEmission
-                exact (Except.ok.inj bodyEmission).symm
-              have codeBlockLowering :
-                  (ToClight.lowerStatement clightContext
-                    (.codeBlock
-                      (surfaceDeclarations ++ surfaceBasic ++
-                        surfaceJoins))).run initialState =
-                    .ok (clightBody, finalState) := by
-                simpa only [bodyShape] using bodyLowering
-              obtain
-                  ⟨clightContents, contentsFinalState, contentsLowering,
-                    clightBodyRaw, finalStateShape⟩ :=
-                ToClight.lower_codeBlock_success codeBlockLowering
-              obtain
-                  ⟨clightDeclarations, basicInitialState, clightRemainder,
-                    declarationsLowering, remainderLowering,
-                    clightContentsShape⟩ :=
-                ToClight.lowerStatements_append_success
-                  (initial := surfaceDeclarations)
-                  (remainder := surfaceBasic ++ surfaceJoins)
-                  (by
-                    simpa only [List.append_assoc] using
-                      contentsLowering)
-              obtain
-                  ⟨clightBasic, basicFinalState, clightJoins,
-                    basicLowering, joinsLowering,
-                    clightRemainderShape⟩ :=
-                ToClight.lowerStatements_append_success remainderLowering
-              have declarationsErased :
-                  Clight.Statement.sourceSeq clightDeclarations =
-                    .skip :=
-                lower_declareVariables_erased declarationsEmission
-                  declarationsLowering
-              have clightBodyShape :
-                  clightBody =
-                    Clight.Statement.sourceSeq
-                      (clightBasic ++ clightJoins) := by
-                rw [clightBodyRaw, clightContentsShape,
-                  clightRemainderShape]
-                exact
-                  Clight.Statement.sourceSeq_append_of_left_skip
-                    clightDeclarations (clightBasic ++ clightJoins)
-                    declarationsErased
-              exact
-                ⟨{
-                  surfaceDeclarations := surfaceDeclarations
-                  surfaceBasic := surfaceBasic
-                  surfaceJoins := surfaceJoins
-                  clightDeclarations := clightDeclarations
-                  clightBasic := clightBasic
-                  clightJoins := clightJoins
-                  basicInitialState := basicInitialState
-                  basicFinalState := basicFinalState
-                  joinsFinalState := contentsFinalState
-                  bodyEmission := bodyEmission
-                  declarationsEmission := declarationsEmission
-                  basicEmission := basicEmission
-                  joinsEmission := joinsEmission
-                  bodyShape := bodyShape
-                  declarationsLowering := declarationsLowering
-                  basicLowering := basicLowering
-                  joinsLowering := joinsLowering
-                  clightBodyShape := clightBodyShape
-                  finalStateShape := finalStateShape
-                }⟩
+  have emitted := bodyEmission
+  lowering_cases emitted [Direct.emitCode] with surfaceDeclarations surfaceBasic surfaceJoins
+  have bodyShape :
+      surfaceBody = .codeBlock (surfaceDeclarations ++ surfaceBasic ++ surfaceJoins) :=
+    emitted.symm
+  have codeBlockLowering :
+      (ToClight.lowerStatement clightContext
+        (.codeBlock
+          (surfaceDeclarations ++ surfaceBasic ++
+            surfaceJoins))).run initialState =
+        .ok (clightBody, finalState) := by
+    simpa only [bodyShape] using bodyLowering
+  obtain
+      ⟨clightContents, contentsFinalState, contentsLowering,
+        clightBodyRaw, finalStateShape⟩ :=
+    ToClight.lower_codeBlock_success codeBlockLowering
+  obtain
+      ⟨clightDeclarations, basicInitialState, clightRemainder,
+        declarationsLowering, remainderLowering,
+        clightContentsShape⟩ :=
+    ToClight.lowerStatements_append_success
+      (initial := surfaceDeclarations)
+      (remainder := surfaceBasic ++ surfaceJoins)
+      (by
+        simpa only [List.append_assoc] using
+          contentsLowering)
+  obtain
+      ⟨clightBasic, basicFinalState, clightJoins,
+        basicLowering, joinsLowering,
+        clightRemainderShape⟩ :=
+    ToClight.lowerStatements_append_success remainderLowering
+  have declarationsErased :
+      Clight.Statement.sourceSeq clightDeclarations =
+        .skip :=
+    lower_declareVariables_erased hsurfaceDeclarations
+      declarationsLowering
+  have clightBodyShape :
+      clightBody =
+        Clight.Statement.sourceSeq
+          (clightBasic ++ clightJoins) := by
+    rw [clightBodyRaw, clightContentsShape,
+      clightRemainderShape]
+    exact
+      Clight.Statement.sourceSeq_append_of_left_skip
+        clightDeclarations (clightBasic ++ clightJoins)
+        declarationsErased
+  exact
+    ⟨{
+      surfaceDeclarations := surfaceDeclarations
+      surfaceBasic := surfaceBasic
+      surfaceJoins := surfaceJoins
+      clightDeclarations := clightDeclarations
+      clightBasic := clightBasic
+      clightJoins := clightJoins
+      basicInitialState := basicInitialState
+      basicFinalState := basicFinalState
+      joinsFinalState := contentsFinalState
+      bodyEmission := bodyEmission
+      declarationsEmission := hsurfaceDeclarations
+      basicEmission := hsurfaceBasic
+      joinsEmission := hsurfaceJoins
+      bodyShape := bodyShape
+      declarationsLowering := declarationsLowering
+      basicLowering := basicLowering
+      joinsLowering := joinsLowering
+      clightBodyShape := clightBodyShape
+      finalStateShape := finalStateShape
+    }⟩
 
 /--
 Singleton-list form used by switch arms, which lower each emitted body as a
@@ -978,92 +954,73 @@ theorem joinPoint
         declarationValue, bodyCode⟩ :=
     declaration
   have joinEmission := lowering.emission
-  simp only [Direct.emitJoinPoints] at joinEmission
-  generalize bodyEmission :
-      Direct.emitCode directContext bodyCode = bodyResult at joinEmission
-  cases bodyResult with
-  | error error =>
-      simp only [Bind.bind, Except.bind] at joinEmission
-      cases joinEmission
-  | ok surfaceBody =>
-      simp only [Bind.bind, Except.bind] at joinEmission
-      generalize tailEmission :
-          Direct.emitJoinPoints directContext next = tailResult
-            at joinEmission
-      cases tailResult with
-      | error error =>
-          simp at joinEmission
-      | ok surfaceTail =>
-          have surfaceShape :
-              lowering.surfaceStatements =
-                Surface.Statement.label
-                    (Direct.binderName declarationName)
-                    [surfaceBody] ::
-                  surfaceTail := by
-            simp only [Pure.pure, Except.pure] at joinEmission
-            exact (Except.ok.inj joinEmission).symm
-          have parentLowering :
-              (ToClight.lowerStatements clightContext
-                (Surface.Statement.label
-                    (Direct.binderName declarationName)
-                    [surfaceBody] ::
-                  surfaceTail)).run initialState =
-                .ok
-                  (lowering.clightStatements,
-                    lowering.finalState) := by
-            simpa only [surfaceShape] using lowering.lowering
-          obtain
-              ⟨clightLabelList, bodyFinalState, clightTail,
-                labelListLowering, tailLowering, clightShapeRaw⟩ :=
-            ToClight.lowerStatements_append_success
-              (initial :=
-                [Surface.Statement.label
-                  (Direct.binderName declarationName)
-                  [surfaceBody]])
-              (remainder := surfaceTail)
-              (by simpa only [List.singleton_append] using parentLowering)
-          obtain
-              ⟨clightLabel, labelLowering, clightLabelListShape⟩ :=
-            ToClight.lowerStatements_singleton_success labelListLowering
-          obtain
-              ⟨identifier, bodyStatements, identifierResolution,
-                bodyLowering, clightLabelShape⟩ :=
-            lower_label_resolution_success labelLowering
-          rcases
-              SingletonEmittedCodeLowering.ofLowering
-                bodyEmission bodyLowering with
-            ⟨bodyCertificate⟩
-          let tailCertificate :
-              JoinTailLoweringCertificate directContext clightContext
-                bodyFinalState next := {
-            surfaceStatements := surfaceTail
-            clightStatements := clightTail
-            finalState := lowering.finalState
-            emission := tailEmission
-            lowering := tailLowering
-          }
-          have clightShape :
-              lowering.clightStatements =
-                Clight.Statement.label identifier
-                    (Clight.Statement.sourceSeq bodyStatements) ::
-                  clightTail := by
-            rw [clightShapeRaw, clightLabelListShape,
-              List.singleton_append, clightLabelShape]
-          exact
-            ⟨{
-              surfaceBody := surfaceBody
-              identifier := identifier
-              bodyFinalState := bodyFinalState
-              bodyStatements := bodyStatements
-              body := bodyCertificate
-              tail := tailCertificate
-              finalState_eq := rfl
-              identifierResolution := identifierResolution
-              surfaceShape := by
-                simpa [tailCertificate, FunDecl.binderName] using surfaceShape
-              clightShape := by
-                simpa only [tailCertificate] using clightShape
-            }⟩
+  lowering_cases joinEmission [Direct.emitJoinPoints] with surfaceBody surfaceTail
+  have surfaceShape :
+      lowering.surfaceStatements =
+        Surface.Statement.label (Direct.binderName declarationName) [surfaceBody] :: surfaceTail :=
+    joinEmission.symm
+  have parentLowering :
+      (ToClight.lowerStatements clightContext
+        (Surface.Statement.label
+            (Direct.binderName declarationName)
+            [surfaceBody] ::
+          surfaceTail)).run initialState =
+        .ok
+          (lowering.clightStatements,
+            lowering.finalState) := by
+    simpa only [surfaceShape] using lowering.lowering
+  obtain
+      ⟨clightLabelList, bodyFinalState, clightTail,
+        labelListLowering, tailLowering, clightShapeRaw⟩ :=
+    ToClight.lowerStatements_append_success
+      (initial :=
+        [Surface.Statement.label
+          (Direct.binderName declarationName)
+          [surfaceBody]])
+      (remainder := surfaceTail)
+      (by simpa only [List.singleton_append] using parentLowering)
+  obtain
+      ⟨clightLabel, labelLowering, clightLabelListShape⟩ :=
+    ToClight.lowerStatements_singleton_success labelListLowering
+  obtain
+      ⟨identifier, bodyStatements, identifierResolution,
+        bodyLowering, clightLabelShape⟩ :=
+    lower_label_resolution_success labelLowering
+  rcases
+      SingletonEmittedCodeLowering.ofLowering
+        hsurfaceBody bodyLowering with
+    ⟨bodyCertificate⟩
+  let tailCertificate :
+      JoinTailLoweringCertificate directContext clightContext
+        bodyFinalState next := {
+    surfaceStatements := surfaceTail
+    clightStatements := clightTail
+    finalState := lowering.finalState
+    emission := hsurfaceTail
+    lowering := tailLowering
+  }
+  have clightShape :
+      lowering.clightStatements =
+        Clight.Statement.label identifier
+            (Clight.Statement.sourceSeq bodyStatements) ::
+          clightTail := by
+    rw [clightShapeRaw, clightLabelListShape,
+      List.singleton_append, clightLabelShape]
+  exact
+    ⟨{
+      surfaceBody := surfaceBody
+      identifier := identifier
+      bodyFinalState := bodyFinalState
+      bodyStatements := bodyStatements
+      body := bodyCertificate
+      tail := tailCertificate
+      finalState_eq := rfl
+      identifierResolution := identifierResolution
+      surfaceShape := by
+        simpa [tailCertificate, FunDecl.binderName] using surfaceShape
+      clightShape := by
+        simpa only [tailCertificate] using clightShape
+    }⟩
 
 end JoinTailLoweringCertificate
 

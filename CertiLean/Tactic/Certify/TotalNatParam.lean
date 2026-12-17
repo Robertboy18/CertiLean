@@ -244,7 +244,7 @@ def calleeNatTotalTheorem? (f : Name) (parameters : List (Param .impure))
     return (← mkLambdaFVars #[a] (← mkListLit immediateType arguments),
       ← mkLambdaFVars #[a] (← mkAppM ``List.map #[mkConst ``scalarValue,
         ← mkListLit (mkConst ``CertiLean.Runtime.Scalar) scalars]),
-      ← mkLambdaFVars #[a] (mkAppN (mkConst f) values.toArray))
+      ← mkLambdaFVars #[a] (mkAppN (mkConst (specName (← getEnv) f)) values.toArray))
   -- a scalar result: its encoding and the injectivity of its Clight value; a result with one
   -- value: the index `fun _ => 0` and its injectivity
   let resultE? : Option (Expr × Expr) ← match result with

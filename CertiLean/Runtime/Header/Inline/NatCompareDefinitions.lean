@@ -10,10 +10,10 @@ import CertiLean.Runtime.Header.IsScalar
 /-!
 # The Clight bodies of the `Nat` comparisons and of the `Int` comparisons
 
-The CompCert 3.18 Clight of the Lean 4.35.0 runtime-header functions behind the externs
-`Nat.decEq`, `Nat.decLt` and `Nat.decLe` (lean.h:1734-1778) and `Int.decEq`, `Int.decLt` and
-`Int.decLe` (`lean_int_dec_eq`, `lean_int_dec_lt`, `lean_int_dec_le`, lean.h:2077-2103,
-:2124-2128), with the adapted
+The CompCert 3.18 Clight of the Lean 4.37.0 runtime-header functions behind the externs
+`Nat.decEq`, `Nat.decLt` and `Nat.decLe` (lean.h:1807-1851) and `Int.decEq`, `Int.decLt` and
+`Int.decLe` (`lean_int_dec_eq`, `lean_int_dec_lt`, `lean_int_dec_le`, lean.h:2175-2201,
+:2222-2226), with the adapted
 `lean_is_scalar` declaration (`AdaptedHeader.isScalarFundef`) and `LEAN_LIKELY(x)` read as `(x)`,
 as CompCert preprocesses it. This module holds definitions only; `Runtime.Header.NatCompare`
 states their executions.
@@ -25,7 +25,7 @@ states their executions.
   on the two pointers (`.word`), or `op` on the two `int`s of `lean_scalar_to_int(a1)` and
   `lean_scalar_to_int(a2)` (`.int`, `fastStatement`); otherwise it returns the result of the
   external slow path, such as `lean_nat_big_eq` or `lean_int_big_lt` (`bigFundef`);
-* `clight1ScalarToIntFunction`: `lean_scalar_to_int` (lean.h:1871-1877) before `SimplLocals`,
+* `clight1ScalarToIntFunction`: `lean_scalar_to_int` (lean.h:1969-1975) before `SimplLocals`,
   which calls the header's `lean_unbox` when `sizeof(void *) == 8` and returns its result cast
   to `unsigned`, then to `int`;
 * `decFunction`: `lean_nat_dec_eq`, `lean_nat_dec_lt` and `lean_nat_dec_le` after
@@ -268,7 +268,7 @@ def scalarToIntStatement (pointer : Clight.CType) (unbox temporary : Clight.Iden
 /-- `int lean_scalar_to_int(b_lean_obj_arg a)` before `SimplLocals`, at the parameter `first`
 and the temporary `temporary` of type `size_t`, calling `lean_unbox` at `unbox`; the body reads
 the parameter from memory. At the return type `returnType = long long`, it is
-`int64_t lean_scalar_to_int64(b_lean_obj_arg a)` (lean.h:1863), whose body is the same: its
+`int64_t lean_scalar_to_int64(b_lean_obj_arg a)` (lean.h:1961), whose body is the same: its
 `return` converts the `int` result to `int64_t`. -/
 def clight1ScalarToIntFunction (pointer : Clight.CType) (unbox first temporary : Clight.Ident)
     (returnType : Clight.CType := signedIntType) : Clight.Function where
@@ -299,9 +299,9 @@ structure Comparison where
   /-- The fast path: on the two words, or on the two `int`s of `lean_scalar_to_int`. -/
   fastPath : FastPath
 
-/-- The three `Nat` comparisons of lean.h:1734-1778, in the order `eq`, `lt`, `le`, then the
-`Int` equality of lean.h:2077-2083, :2124, then the `Int` orders of lean.h:2089-2103,
-:2126-2128. -/
+/-- The three `Nat` comparisons of lean.h:1807-1851, in the order `eq`, `lt`, `le`, then the
+`Int` equality of lean.h:2175-2181, :2222, then the `Int` orders of lean.h:2187-2201,
+:2224-2226. -/
 def comparisons : List Comparison := [
   ⟨.equal, "lean_nat_dec_eq", "lean_nat_eq", "lean_nat_big_eq", .word⟩,
   ⟨.less, "lean_nat_dec_lt", "lean_nat_lt", "lean_nat_big_lt", .word⟩,

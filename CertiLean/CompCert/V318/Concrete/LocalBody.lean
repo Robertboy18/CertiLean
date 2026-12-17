@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.CompCert.V318.Concrete.Memory.Locals
 import CertiLean.CompCert.V318.Semantics.Steps
+import CertiLean.CompCert.V318.Semantics.FindLabel
 
 /-!
 # Clight functions that write only their own locals
@@ -107,52 +108,63 @@ end Continuation.WritesOnlyLocals
 theorem sequenceOfLabeledStatements_writesOnlyLocals {names : List Clight.Ident} :
     {statements : Clight.LabeledStatements} →
       statements.writesOnlyLocals names = true →
-        (sequenceOfLabeledStatements statements).writesOnlyLocals names = true
-  | .nil, _ => rfl
-  | .cons _ statement tail, local_ => by
-      simp only [Clight.LabeledStatements.writesOnlyLocals, Bool.and_eq_true] at local_
-      simp only [sequenceOfLabeledStatements, Clight.Statement.writesOnlyLocals,
-        Bool.and_eq_true]
-      exact ⟨local_.1, sequenceOfLabeledStatements_writesOnlyLocals local_.2⟩
+        (sequenceOfLabeledStatements statements).writesOnlyLocals names = true :=
+  sequenceOfLabeledStatements_of_cons
+    (S := fun statement => statement.writesOnlyLocals names = true)
+    (L := fun statements => statements.writesOnlyLocals names = true) rfl
+    (fun first second => by
+      simp only [Clight.Statement.writesOnlyLocals, Bool.and_eq_true]; exact ⟨first, second⟩)
+    (fun h => by
+      simp only [Clight.LabeledStatements.writesOnlyLocals, Bool.and_eq_true] at h; exact h)
 
 theorem selectSwitchDefault_writesOnlyLocals {names : List Clight.Ident} :
     {statements : Clight.LabeledStatements} →
       statements.writesOnlyLocals names = true →
-        (selectSwitchDefault statements).writesOnlyLocals names = true
-  | .nil, _ => rfl
-  | .cons none _ _, local_ => local_
-  | .cons (some _) _ tail, local_ => by
-      simp only [Clight.LabeledStatements.writesOnlyLocals, Bool.and_eq_true] at local_
-      exact selectSwitchDefault_writesOnlyLocals (statements := tail) local_.2
+        (selectSwitchDefault statements).writesOnlyLocals names = true :=
+  selectSwitchDefault_of_tail
+    (L := fun statements => statements.writesOnlyLocals names = true)
+    (fun h => by
+      simp only [Clight.LabeledStatements.writesOnlyLocals, Bool.and_eq_true] at h; exact h.2)
 
 theorem selectSwitchCase_writesOnlyLocals {names : List Clight.Ident} {value : Int} :
     {statements selected : Clight.LabeledStatements} →
       statements.writesOnlyLocals names = true →
         selectSwitchCase value statements = some selected →
-          selected.writesOnlyLocals names = true
-  | .nil, _, _, found => by simp [selectSwitchCase] at found
-  | .cons none _ tail, _, local_, found => by
-      simp only [Clight.LabeledStatements.writesOnlyLocals, Bool.and_eq_true] at local_
-      exact selectSwitchCase_writesOnlyLocals (statements := tail) local_.2 found
-  | .cons (some candidate) statement tail, _, local_, found => by
-      simp only [selectSwitchCase] at found
-      split at found
-      · cases found
-        exact local_
-      · simp only [Clight.LabeledStatements.writesOnlyLocals, Bool.and_eq_true] at local_
-        exact selectSwitchCase_writesOnlyLocals (statements := tail) local_.2 found
+          selected.writesOnlyLocals names = true :=
+  selectSwitchCase_of_tail
+    (L := fun statements => statements.writesOnlyLocals names = true)
+    (fun h => by
+      simp only [Clight.LabeledStatements.writesOnlyLocals, Bool.and_eq_true] at h; exact h.2)
 
 /-- The alternatives a `switch` selects write only variables in `names` when all do. -/
 theorem selectSwitch_writesOnlyLocals {names : List Clight.Ident} {value : Int}
     {statements : Clight.LabeledStatements}
     (local_ : statements.writesOnlyLocals names = true) :
-    (selectSwitch value statements).writesOnlyLocals names = true := by
-  unfold selectSwitch
-  split
-  · next selected found => exact selectSwitchCase_writesOnlyLocals local_ found
-  · exact selectSwitchDefault_writesOnlyLocals local_
+    (selectSwitch value statements).writesOnlyLocals names = true :=
+  selectSwitch_of_tail
+    (L := fun statements => statements.writesOnlyLocals names = true)
+    (fun h => by
+      simp only [Clight.LabeledStatements.writesOnlyLocals, Bool.and_eq_true] at h; exact h.2)
+    local_
 
-mutual
+/-- Statements and continuations that write only variables in `names` are kept by label
+search. -/
+theorem findLabelInvariant_writesOnlyLocals {model : Model} (names : List Clight.Ident) :
+    FindLabelInvariant
+      (fun statement : Clight.Statement => statement.writesOnlyLocals names = true)
+      (fun statements : Clight.LabeledStatements => statements.writesOnlyLocals names = true)
+      (fun continuation : Continuation model => continuation.WritesOnlyLocals names) where
+  sequence h := by simpa [Clight.Statement.writesOnlyLocals] using h
+  ifThenElse h := by simpa [Clight.Statement.writesOnlyLocals] using h
+  loop h := by simpa [Clight.Statement.writesOnlyLocals] using h
+  switch h := by simpa [Clight.Statement.writesOnlyLocals] using h
+  label h := by simpa [Clight.Statement.writesOnlyLocals] using h
+  cons h := by simpa [Clight.LabeledStatements.writesOnlyLocals] using h
+  labeledSequence h := sequenceOfLabeledStatements_writesOnlyLocals h
+  sequenceFrame := .sequence
+  loopBodyFrame := .loopBody
+  loopIncrementFrame := .loopIncrement
+  switchFrame := .switch
 
 /-- A label found in a statement that writes only variables in `names`, under such a
 continuation, resumes at such a statement and continuation. -/
@@ -162,67 +174,10 @@ theorem findLabel_writesOnlyLocals {model : Model} (names : List Clight.Ident)
       {found : Clight.Statement × Continuation model} →
       statement.writesOnlyLocals names = true → continuation.WritesOnlyLocals names →
       findLabel label statement continuation = some found →
-        found.1.writesOnlyLocals names = true ∧ found.2.WritesOnlyLocals names
-  | .sequence first second, continuation, found, local_, continuationLocal, search => by
-      simp only [Clight.Statement.writesOnlyLocals, Bool.and_eq_true] at local_
-      rw [findLabel] at search
-      cases inner : findLabel label first (.sequence second continuation) with
-      | some result =>
-          rw [inner] at search
-          cases search
-          exact findLabel_writesOnlyLocals names label first _ local_.1
-            (.sequence local_.2 continuationLocal) inner
-      | none =>
-          rw [inner] at search
-          exact findLabel_writesOnlyLocals names label second continuation local_.2
-            continuationLocal search
-  | .ifThenElse _ thenBranch elseBranch, continuation, found, local_, continuationLocal,
-      search => by
-      simp only [Clight.Statement.writesOnlyLocals, Bool.and_eq_true] at local_
-      rw [findLabel] at search
-      cases inner : findLabel label thenBranch continuation with
-      | some result =>
-          rw [inner] at search
-          cases search
-          exact findLabel_writesOnlyLocals names label thenBranch _ local_.1
-            continuationLocal inner
-      | none =>
-          rw [inner] at search
-          exact findLabel_writesOnlyLocals names label elseBranch continuation local_.2
-            continuationLocal search
-  | .loop body increment, continuation, found, local_, continuationLocal, search => by
-      simp only [Clight.Statement.writesOnlyLocals, Bool.and_eq_true] at local_
-      rw [findLabel] at search
-      cases inner : findLabel label body (.loopBody body increment continuation) with
-      | some result =>
-          rw [inner] at search
-          cases search
-          exact findLabel_writesOnlyLocals names label body _ local_.1
-            (.loopBody local_.1 local_.2 continuationLocal) inner
-      | none =>
-          rw [inner] at search
-          exact findLabel_writesOnlyLocals names label increment _ local_.2
-            (.loopIncrement local_.1 local_.2 continuationLocal) search
-  | .switch _ statements, continuation, found, local_, continuationLocal, search => by
-      rw [findLabel] at search
-      exact findLabelInLabeled_writesOnlyLocals names label statements _ local_
-        (.switch continuationLocal) search
-  | .label candidate body, continuation, found, local_, continuationLocal, search => by
-      rw [findLabel] at search
-      split at search
-      · cases search
-        exact ⟨local_, continuationLocal⟩
-      · exact findLabel_writesOnlyLocals names label body continuation local_
-          continuationLocal search
-  | .skip, _, _, _, _, search => by simp [findLabel] at search
-  | .assign _ _, _, _, _, _, search => by simp [findLabel] at search
-  | .setTemp _ _, _, _, _, _, search => by simp [findLabel] at search
-  | .call _ _ _, _, _, _, _, search => by simp [findLabel] at search
-  | .builtin _ _ _ _, _, _, _, _, search => by simp [findLabel] at search
-  | .break, _, _, _, _, search => by simp [findLabel] at search
-  | .continue, _, _, _, _, search => by simp [findLabel] at search
-  | .return _, _, _, _, _, search => by simp [findLabel] at search
-  | .goto _, _, _, _, _, search => by simp [findLabel] at search
+        found.1.writesOnlyLocals names = true ∧ found.2.WritesOnlyLocals names := by
+  intro _ _ found local_ continuationLocal search
+  exact (findLabelInvariant_writesOnlyLocals names).found label
+    (statement' := found.1) (continuation' := found.2) local_ continuationLocal search
 
 /-- `findLabel_writesOnlyLocals` for the alternatives of a `switch`. -/
 theorem findLabelInLabeled_writesOnlyLocals {model : Model} (names : List Clight.Ident)
@@ -231,25 +186,10 @@ theorem findLabelInLabeled_writesOnlyLocals {model : Model} (names : List Clight
       {found : Clight.Statement × Continuation model} →
       statements.writesOnlyLocals names = true → continuation.WritesOnlyLocals names →
       findLabelInLabeled label statements continuation = some found →
-        found.1.writesOnlyLocals names = true ∧ found.2.WritesOnlyLocals names
-  | .nil, _, _, _, _, search => by simp [findLabelInLabeled] at search
-  | .cons _ statement tail, continuation, found, local_, continuationLocal, search => by
-      simp only [Clight.LabeledStatements.writesOnlyLocals, Bool.and_eq_true] at local_
-      rw [findLabelInLabeled] at search
-      cases inner : findLabel label statement
-          (.sequence (sequenceOfLabeledStatements tail) continuation) with
-      | some result =>
-          rw [inner] at search
-          cases search
-          exact findLabel_writesOnlyLocals names label statement _ local_.1
-            (.sequence (sequenceOfLabeledStatements_writesOnlyLocals local_.2)
-              continuationLocal) inner
-      | none =>
-          rw [inner] at search
-          exact findLabelInLabeled_writesOnlyLocals names label tail continuation local_.2
-            continuationLocal search
-
-end
+        found.1.writesOnlyLocals names = true ∧ found.2.WritesOnlyLocals names := by
+  intro _ _ found local_ continuationLocal search
+  exact (findLabelInvariant_writesOnlyLocals names).foundInLabeled label
+    (statement' := found.1) (continuation' := found.2) local_ continuationLocal search
 
 end CertiLean.CompCert.V318.ClightSemantics
 

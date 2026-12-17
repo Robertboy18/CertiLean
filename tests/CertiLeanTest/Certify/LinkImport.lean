@@ -75,6 +75,23 @@ theorem importing_link :
       some ((importingProgram.input.rename id).merge duplicateSecond) :=
   Clight.ProgramInput.linkInPlace?_eq_some_of_linkableCheck (by decide +kernel)
 
+example : ((duplicateSecond.merge importingInput).definitions.map Prod.fst).Nodup :=
+  Clight.ProgramInput.merge_names_nodup (by decide +kernel) (by decide +kernel)
+
+example : (duplicateIdentifier, .function (.internal returnFunction)) ∈
+    (duplicateSecond.merge importingInput).definitions :=
+  Clight.ProgramInput.internal_mem_merge (List.mem_singleton_self _) rfl
+
+example : (duplicateIdentifier, .function (.external returnExternal [] .void {})) ∈
+    (importingInput.merge importingInput).definitions :=
+  Clight.ProgramInput.mem_merge_of_keepEntryCheck (by decide +kernel) (List.mem_singleton_self _)
+    (by decide +kernel)
+
+example : duplicateSecond.keepEntryCheck
+    (duplicateIdentifier, .function (.external returnExternal [] .void {})) = false := by decide +kernel
+
+#print axioms Clight.ProgramInput.mem_merge_of_keepEntryCheck
+
 /-- The link adds no composite type. -/
 theorem importing_compositeTypes :
     ((importingProgram.input.rename id).merge duplicateSecond).compositeTypes =

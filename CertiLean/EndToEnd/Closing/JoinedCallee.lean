@@ -26,6 +26,8 @@ whose body may declare join points:
   `joinPoints` field forgotten (`GeneratedCallee.toJoinedCallee`);
 * `JoinBodyReady.checkWith_of_letCheck`: `JoinBodyReady.checkWith` is monotone in its `let`
   check, at every invariant test; `JoinBodyReady.check_of_letCheck` is its instance for `check`;
+* `JoinedCallee.sectionMember`: the emitted function of a callee as a member of a function
+  section whose emitter context is the callee's base context, for every callee and section;
 * `Closing.joinStepsBodyCheck`, `Closing.Input.joinStepsBody`, `Closing.Input.joinStepsCheck` and
   `Closing.Input.of_joinStepsCheck` (and
   `Closing.Input.of_joinStepsCheck_of_evaluation_eq`, the form certify uses): the check of the
@@ -114,7 +116,12 @@ theorem JoinBodyReady.checkWith_of_letCheck {joinKeeps : FunDecl .impure → Boo
   | _, .uset _ _ _ _ _, checked => checked
   | _, .sset _ _ _ _ _ _ _, checked => checked
   | _, .setTag _ _ _ _, checked => checked
-  | _, .inc _ _ _ _ _ _, checked => checked
+  | joins, .inc _ _ _ true next _, checked => by
+      simp only [JoinBodyReady.checkWith, Bool.or_eq_true] at checked ⊢
+      rcases checked with rest | checked
+      · exact .inl (JoinBodyReady.checkWith_of_letCheck widen joins next rest)
+      · exact .inr checked
+  | _, .inc _ _ _ false _ _, checked => checked
   | _, .dec _ _ _ _ _ _ _, checked => checked
   | _, .del _ _ _, checked => checked
 
@@ -155,6 +162,23 @@ theorem JoinBodyReady.check_of_letCheck {directContext : Direct.Context} {return
       JoinBodyReady.check directContext returnType leafCheck letCheck joins code = true →
         JoinBodyReady.check directContext returnType leafCheck widerCheck joins code = true :=
   JoinBodyReady.checkWith_of_letCheck widen
+
+/-- The emitted function of a callee whose body may declare join points, as a member of the
+function section `resolved` emitted at `boundary`: the callee's declaration is in the section
+(`member`) and its base context is the section's emitter context (`base_eq`). -/
+def JoinedCallee.sectionMember {program : CheckedProgram} {runtime : Runtime.Interface}
+    (callee : JoinedCallee program runtime) {resolved : Resolve.FunctionSection}
+    {boundary : Resolve.RuntimeBoundary}
+    (member : callee.declaration ∈ resolved.internalized.declarations.toList)
+    (base_eq : callee.baseContext = resolved.context boundary) :
+    EmittedFunctionSectionMember resolved boundary callee.declaration callee.placement where
+  declarationMember := member
+  info := callee.info
+  context_eq := base_eq ▸ callee.context_eq
+  requireFunction_eq := base_eq ▸ callee.functionInfo
+  active := callee.active
+  value_eq := callee.value
+  emission := base_eq ▸ callee.functionEmission
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -206,7 +230,8 @@ noncomputable def CalleeEntryReady.joinedCallee (ready : input.CalleeEntryReady)
   let entry := Classical.choice (ready.calleeEntry program runtime)
   have functionSection := input.valid.translationUnit.envelope.functionSection
   have member := input.declaration_mem
-  { baseContext := input.resolved.context input.runtime
+  { functionSection.bodyReadiness member ready.value with
+    baseContext := input.resolved.context input.runtime
     directContext := input.directContext
     declaration := input.declaration
     code := input.code
@@ -219,20 +244,10 @@ noncomputable def CalleeEntryReady.joinedCallee (ready : input.CalleeEntryReady)
     active := entry.active
     value := ready.value
     functionEmission := entry.functionEmission
-    parametersReady := functionSection.functionParametersCNamesReady member
-    boxedParametersReady := functionSection.boxedEntryParametersReady member
-    labelsUnique := functionSection.codeGeneratedLabelsUnique member ready.value
-    cNamesReady := functionSection.codeCNamesReady member ready.value
-    joinResolutionReady := functionSection.codeJoinResolutionReady member ready.value
-    jumpTypesReady := functionSection.codeJumpTypesReady member ready.value
     selfCallsReady := selfCallsReady
     partialApplicationsReady :=
       CheckedProgram.eq_of_input same.input_eq ▸
         input.partialApplicationsReadyAt ready.value runtime
-    objectRepresentationsReady :=
-      functionSection.codeObjectRepresentationsReady member ready.value
-    scalarBoxingReady := functionSection.codeScalarBoxingReady member ready.value
-    returnTypesReady := functionSection.codeReturnTypesReady member ready.value
     partialApplicationLocalsReady := localsReady
     globals := globals
     globalsCovered := globalsCovered
@@ -561,29 +576,11 @@ noncomputable def CalleeEntryReady.joinStepsModuleCallee (ready : input.CalleeEn
     JoinedModuleCallee program runtime projectionIds P primitives functions
       input.declaration :=
   let callee := ready.joinStepsCallee body extraSound extraShape covered program runtime
-  let functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context) callee.directContext
-        callee.lowered.function := {
-    code := callee.code
-    lowered := callee.lowered
-    continuation := .stop
-    placement := callee.placement
-    function_eq := rfl
-    baseContext := callee.baseContext
-    declaration := callee.declaration
-    info := callee.info
-    sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-    requireFunction := callee.functionInfo
-    active := callee.active
-    value_eq := callee.value
-    emission := callee.functionEmission }
+  let functionNames := callee.functionNames
   let member :
       EmittedFunctionSectionMember input.resolved input.runtime callee.declaration
         callee.placement :=
-    ⟨input.declaration_mem, callee.info, callee.context_eq, callee.functionInfo, callee.active,
-      callee.value, callee.functionEmission⟩
+    callee.sectionMember input.declaration_mem rfl
   JoinedModuleCallee.ofStepCheck (certified := input.programCertificate)
     (functionDeclaration := input.declaration) callee rfl functionLookup
     input.valid.translationUnit.envelope.functionSection member
@@ -718,29 +715,11 @@ theorem CalleeEntryReady.joinStepsCallReturn (ready : input.CalleeEntryReady)
       finalAllocation.ValueRelation result resultValue ∧
       GeneratedValueType result input.declaration.type :=
   let callee := ready.joinStepsCallee body extraSound extraShape covered input.program runtime
-  let functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel input.program runtime)
-        (clightContext := LP64ClightContext.context) callee.directContext
-        callee.lowered.function := {
-    code := callee.code
-    lowered := callee.lowered
-    continuation := .stop
-    placement := callee.placement
-    function_eq := rfl
-    baseContext := callee.baseContext
-    declaration := callee.declaration
-    info := callee.info
-    sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-    requireFunction := callee.functionInfo
-    active := callee.active
-    value_eq := callee.value
-    emission := callee.functionEmission }
+  let functionNames := callee.functionNames
   let member :
       EmittedFunctionSectionMember input.resolved input.runtime callee.declaration
         callee.placement :=
-    ⟨input.declaration_mem, callee.info, callee.context_eq, callee.functionInfo, callee.active,
-      callee.value, callee.functionEmission⟩
+    callee.sectionMember input.declaration_mem rfl
   have keep :
       (callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid) =
         callee.declaration.params.toList :=

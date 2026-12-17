@@ -5,7 +5,6 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Decision
-import CertiLean.Tactic.Axioms
 import CertiLean.Tactic.Header.Claim
 
 /-!
@@ -96,20 +95,6 @@ def headerScope (computes : Name) : MetaM TotalScope := do
       return decl.binderInfo.isExplicit && !(← isProp decl.type) &&
         !fixed.any (·.containsFVar x.fvarId!)
     return { runtime := .every, inputs := values.toList.map fun _ => .scalar, output := .scalar }
-
-/-- The axioms of the certificates `names`, each once, after rejecting in A any outside the
-standard three. -/
-def auditedAxioms (names : List Name) : DecisionM (Array Name) := do
-  let found ← inPhase "A (audit)" (Axioms.offenders names.toArray Axioms.defaultAllowed)
-  unless found.isEmpty do
-    reject "A (audit)" s!"axioms outside {Axioms.defaultAllowed}: \
-      {found.toList.map fun (name, axioms) => s!"{name}: {axioms.toList}"}"
-  inPhase "A (audit)" do
-    let mut all : Array Name := #[]
-    for name in names do
-      for axiomName in ← collectAxioms name do
-        unless all.contains axiomName do all := all.push axiomName
-    return all
 
 /-- The representation of a value of `type` in a level-(3) header row: a `Float` by the bits of a
 `double` (the relations of `Tactic.Header.LeanFloat`) and a `Float32` by the bits of a `float`

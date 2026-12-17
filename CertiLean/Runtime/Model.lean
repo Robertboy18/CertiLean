@@ -61,6 +61,18 @@ theorem ObjectProjection.preservesState
   cases hprojection
   rfl
 
+/-- A projection reads the indexed field of the constructor at its address. -/
+theorem ObjectProjection.getElem?_eq_some
+    (projection : ObjectProjection index (.heap address) state final result)
+    (lookup : state.heap address = some object)
+    (payload : object.payload = .constructor fields words bytes) :
+    fields[index]? = some result := by
+  cases projection with
+  | constructor found actual field =>
+    obtain rfl := Option.some.inj (found.symm.trans lookup)
+    obtain ⟨rfl, _, _⟩ := Payload.constructor.inj (actual.symm.trans payload)
+    exact field
+
 theorem USizeProjection.preservesState
     (hprojection :
       USizeProjection index value state state' result) :

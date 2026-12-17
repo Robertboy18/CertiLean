@@ -42,9 +42,11 @@ The bounds and representation facts required of one field of a constructor layou
 object field has an index below `size` and an object type, a `usize` field an index in
 `[size, size + usize)`, and a scalar field the byte width of its type and a byte range
 within `ssize`.
+Spilled fields live in separate objects; this single-object checker does not certify them.
 -/
 def CtorFieldReady (info : CtorInfo) : CtorFieldInfo → Prop
   | .erased | .void => True
+  | .spilled .. => False
   | .object index type =>
       index < info.size ∧ ObjectFieldType type
   | .usize index =>
@@ -104,6 +106,7 @@ structure CtorLayoutReady (layout : CtorLayout) : Prop where
 
 /-- Why `checkCtorLayout` rejected a layout. -/
 inductive LayoutCheckError where
+  | unsupportedSpilledField
   | invalidObjectIndex
   | invalidObjectType
   | invalidUSizeIndex
@@ -142,6 +145,7 @@ def checkCtorField (info : CtorInfo) :
       Except LayoutCheckError (PLift (CtorFieldReady info field))
   | .erased => .ok ⟨trivial⟩
   | .void => .ok ⟨trivial⟩
+  | .spilled .. => .error .unsupportedSpilledField
   | .object index type => do
       let ⟨hindex⟩ ←
         requireLayoutProof .invalidObjectIndex (index < info.size)

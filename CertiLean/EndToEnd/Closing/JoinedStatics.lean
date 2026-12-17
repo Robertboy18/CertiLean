@@ -8,16 +8,16 @@ import CertiLean.EndToEnd.Closing.JoinedCalls
 import CertiLean.Simulation.Concrete.Jump.Reads
 
 /-!
-# Bodies with join points, calls and closed scalar reads
+# Bodies with join points, calls and closed static reads
 
 The join route with call `let`s (`Closing.Input.CalleeEntryReady.joinCallsRefine_linked`) takes
 the full applications of other functions that a call table accepts. This module adds the closed
-scalar reads `let x := g` of a table of statics (`BodyModule.checkScalarGroundReadAt`). A read is
+static reads `let x := g` of a table of statics (`BodyModule.checkScalarGroundReadAt` or `BodyModule.checkGroundReadAt`). A read is
 true only in the caller worlds that place the table, so the claim is `StaticCallRefinesAt`, under
 the premise `StaticValues.PlacedAt` of the caller world.
 
 * `Closing.Input.joinStaticCheck profile module`: the `let` check of the route, the call check
-  `joinCallCheck profile module` or the closed scalar read check of the statics of `module`;
+  `joinCallCheck profile module` or the closed static read checks of the statics of `module`;
 * `Closing.Input.CalleeEntryReady.joinStaticsRefineAt`: for an input whose `CalleeEntryReady`
   holds, header links, a profile and a call table with statics that pass `staticTableCheck`, if
   the body has the facts `JoinStepsBody` with the `let`s of `joinStaticCheck` and the arities
@@ -49,20 +49,22 @@ namespace Closing.Input
 variable {input : Input}
 
 variable (input) in
-/-- The `let` check of the join route with calls and closed scalar reads over the profile
+/-- The `let` check of the join route with calls and closed static reads over the profile
 `profile` and the call table `module`: the call check `joinCallCheck profile module`, or the
-closed scalar read check of the statics of `module` in the generated function `input.function`
-under the emitter context of the declaration (`BodyModule.checkScalarGroundReadAt`). -/
+closed static read checks of the statics of `module` in the generated function `input.function`
+under the emitter context of the declaration (`BodyModule.checkScalarGroundReadAt` or
+`BodyModule.checkGroundReadAt`). -/
 noncomputable def joinStaticCheck {runtime : Concrete.Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {runtimeHeader : Program.HeaderBoundary}
     {primitives : CertiLean.Runtime.Primitives} {functions : Name → Option Clight.Function}
     (profile : BodyProfile input.program runtime projectionIds runtimeHeader primitives)
     (module : BodyModule input.program functions) (declaration : LetDecl .impure) : Bool :=
   input.joinCallCheck profile module declaration ||
-    module.checkScalarGroundReadAt input.directContext input.function declaration
+    (module.checkScalarGroundReadAt input.directContext input.function declaration ||
+      module.checkGroundReadAt input.directContext input.function declaration)
 
 /--
-**A body with join points, calls and closed scalar reads refines under its closed calls from
+**A body with join points, calls and closed static reads refines under its closed calls from
 every caller world that places its statics (claim level 1 under the premise
 `StaticValues.PlacedAt` of the caller world).**
 
@@ -80,7 +82,8 @@ signatures of the context of the declaration (`StaticCallRefinesAt`). The call `
 `JoinCallStep.stepRecursive` at the primitives that read the statics
 (`JoinCallStep.withWarmCells`), whose closed calls refine over the lookup of `links`
 (`CalleeEntryReady.callsRefine_links`); the reads step by
-`FramedLocatedRecursiveUnder.scalarGroundReadLet_of_check` at every root that extends the caller's
+`FramedLocatedRecursiveUnder.scalarGroundReadLet_of_check` or
+`FramedLocatedRecursiveUnder.groundReadLet_of_check` at every root that extends the caller's
 world, where the statics are placed (`CalleeEntryReady.joinStepsCallRunWarm`). For every
 declaration, profile, call table and value of the statics.
 -/
@@ -136,20 +139,26 @@ theorem CalleeEntryReady.joinStaticsRefineAt (ready : input.CalleeEntryReady)
               (StaticValues.mk module.statics value).stored)
           input.directContext input.function (fun name => links.lookup name) [input.declaration]
           declaration ∨
-        module.checkScalarGroundReadAt input.directContext input.function declaration = true)
+        module.checkScalarGroundReadAt input.directContext input.function declaration = true ∨
+        module.checkGroundReadAt input.directContext input.function declaration = true)
     (fun declaration accepted => by
       rcases Bool.or_eq_true_iff.mp accepted with call | read
       · exact .inl ((JoinCallStep.check_sound call).withWarmCells
           fun name found info cName required => by
             obtain ⟨identifier, member⟩ := StaticValues.exists_mem_of_stored found
             exact externs _ member info cName required)
-      · exact .inr read)
+      · rcases Bool.or_eq_true_iff.mp read with scalar | object
+        · exact .inr (.inl scalar)
+        · exact .inr (.inr object))
     (fun declaration step => by
       refine .inl ?_
-      rcases step with call | read
+      rcases step with call | read | read
       · exact call.fap
       · obtain ⟨name, _, _, _, _, _, valueShape, _, _, notCurrent, -⟩ :=
           BodyModule.checkScalarGroundReadAt_elim read
+        exact ⟨name, #[], valueShape, fun same => beq_eq_false_iff_ne.mp notCurrent same.symm⟩
+      · obtain ⟨name, _, _, _, valueShape, _, notCurrent, -⟩ :=
+          BodyModule.checkGroundReadAt_elim read
         exact ⟨name, #[], valueShape, fun same => beq_eq_false_iff_ne.mp notCurrent same.symm⟩)
     (contextCoversGlobals_of_functionArity rfl)
     (runtime := dispatcher input.program) (projectionIds := dispatcherIds)
@@ -163,10 +172,23 @@ theorem CalleeEntryReady.joinStaticsRefineAt (ready : input.CalleeEntryReady)
     { box := fun _ _ _ _ _ evaluation => evaluation
       unbox := fun _ _ _ _ _ evaluation => evaluation } rfl
     (fun _ _ _ placedWorld _ _ extension declaration step preserves => by
-      rcases step with call | read
+      rcases step with call | read | read
       · exact JoinCallStep.stepRecursive (fun _ _ _ _ _ closed => closed) refined call preserves
       · intro _ _ _ _ nextRecursive
         exact FramedLocatedRecursiveUnder.scalarGroundReadLet_of_check read
+            (placedWorld.transport extension (Memory.State.PreservesReservedBlocks.refl _ _))
+            (by
+              intro entry member _ _ _ _ call
+              obtain ⟨name, identifier⟩ := entry
+              rcases Source.closedCall_cases call with prim | ⟨d, dMember, named, -⟩
+              · exact CertiLean.Runtime.Primitives.withWarmCells_call_eq
+                  (StaticValues.stored_of_mem member) prim
+              · rw [List.mem_singleton] at dMember
+                subst dMember
+                exact absurd named.symm (own _ member))
+            preserves nextRecursive
+      · intro _ _ _ _ nextRecursive
+        exact FramedLocatedRecursiveUnder.groundReadLet_of_check read
             (placedWorld.transport extension (Memory.State.PreservesReservedBlocks.refl _ _))
             (by
               intro entry member _ _ _ _ call
@@ -202,6 +224,29 @@ theorem CalleeEntryReady.joinStaticsRefineAt_profile (ready : input.CalleeEntryR
   ready.joinStaticsRefineAt linked profile module checked apart body
     (fun type => Classical.choice ((profile.scalarBoxHeader.get boxes).down type))
     (Classical.choice (profile.setterHeader.get setter).down) value
+
+/-- A joined-static refinement at an object-only table gives ground-call refinement at
+any assignment of source addresses. This uses the existing ground/warm primitive equivalence
+and retains the linked-call, static-table, placement and header premises. -/
+theorem CalleeEntryReady.joinGroundRefines_profile (ready : input.CalleeEntryReady)
+    {links : List (Name × Clight.Function)}
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
+    (profile :
+      BodyProfile input.program (dispatcher input.program) dispatcherIds input.header
+        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration])))
+    (module : BodyModule input.program (fun name => links.lookup name))
+    (checked : input.groundTableCheck module.statics = true)
+    (apart : (module.statics.all fun entry => (links.lookup entry.1).isNone) = true)
+    (body :
+      input.JoinStepsBody (input.joinStaticCheck profile module) (lineArity input.directContext))
+    (boxes : profile.scalarBoxHeader.isSome = true)
+    (setter : profile.setterHeader.isSome = true) (address : Name → SourceAddress) :
+    GroundCallRefines input.program ⟨module.statics, address⟩ input.function input.declaration
+      input.code := by
+  obtain ⟨statics, objects⟩ := objects_of_groundTableCheck checked
+  apply groundCallRefines_iff.mpr
+  exact (ready.joinStaticsRefineAt_profile linked profile module statics apart body boxes setter
+    (fun name => .heap (address name))).staticCallRefines objects
 
 end Closing.Input
 

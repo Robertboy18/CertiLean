@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Simulation.Concrete.Call.Callee
 import CertiLean.Simulation.Concrete.Call.Let
+import CertiLean.Simulation.Concrete.Call.PresentedPrimitive
 import CertiLean.Simulation.Concrete.Data.ScalarSetInternal
 import CertiLean.Simulation.Concrete.Data.Unbox
 import CertiLean.Simulation.Concrete.Closure.LetStep
@@ -923,6 +924,24 @@ inductive CalleeBodyReadyWith
       CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
         counted pointers cells tails drops (.let declaration next)
 
+  /-- A defined primitive at its actual erased-extern presentation, in counted bodies with
+  drops. The semantic witness proves the call and its frame; this is not a stuck-call case. -/
+  | presentedPrimitiveCall
+      {declaration : LetDecl .impure} {next : Code .impure}
+      (allowed : drops = true) (counted_eq : counted = true)
+      (call : ErasedExternCallLet program callee.directContext callee.lowered.function declaration)
+      (notTail : Direct.isTailCall callee.directContext (.let declaration next) = false)
+      (outside : ∀ d ∈ P, d.name ≠ call.name)
+      (variables : ∀ argument ∈
+        presentEntries DroppedParameter call.parameters call.arguments.toList,
+        argument ≠ .erased)
+      (semantic : PresentedPrimitiveCall (runtime := runtime) projectionIds P primitives call)
+      (nextReady :
+        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops next) :
+      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops (.let declaration next)
+
 /--
 `CalleeBodyReadyAt complete program runtime projectionIds P primitives functions callee counted
 pointers code` is `CalleeBodyReadyWith … counted pointers [] false false code`: the certified
@@ -1087,6 +1106,8 @@ theorem emitJoinPoints_eq
       simpa only [Direct.emitJoinPoints] using nextJoins
   | exactCall _ _ _ _ _ _ _ _ _ _ _ nextJoins =>
       simpa only [Direct.emitJoinPoints] using nextJoins
+  | presentedPrimitiveCall _ _ _ _ _ _ _ _ nextJoins =>
+      simpa only [Direct.emitJoinPoints] using nextJoins
 
 end CalleeBodyReadyWith
 
@@ -1180,6 +1201,7 @@ theorem counted
       exact .ordinaryMemberCall a b c d e f g h i j k next
   | natCall a b c d e f g h i j _ next => exact .natCall a b c d e f g h i j next
   | exactCall a b c d e f g h i j _ next => exact .exactCall a b c d e f g h i j next
+  | presentedPrimitiveCall allowed => exact absurd allowed Bool.false_ne_true
 
 end CalleeBodyReady
 

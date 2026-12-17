@@ -24,7 +24,7 @@ branch makes no external call
 * from `f.certified.total`, `certilean` also states `f.certified.returnsValue`, the call
   returning the tagged word `.uint64 (taggedWord (f x))` (`Returns.of_forall_totalValue`; tested
   at `five`);
-* `wide : UInt8 → Nat` (the literal `2 ^ 32`, which the emitter builds with `lean_cstr_to_nat`):
+* `wide : UInt8 → Nat` (the literal `2 ^ 32`, which the emitter builds with `lean_uint64_to_nat`):
   no `total`; the body validator leaves its literal as a hole, so `certilean` fails.
 -/
 

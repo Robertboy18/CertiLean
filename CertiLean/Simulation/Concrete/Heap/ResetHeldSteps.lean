@@ -1554,25 +1554,9 @@ theorem CountedLocatedRecursiveWith.of_countedNil {headroom : Nat}
     (facts := fun _ state => fact state ∧ ∀ id ∈ ([] : List FVarId), state.CountedAt id)
     (fun _ holds => ⟨(), holds, fun _ member => absurd member List.not_mem_nil⟩) fun _ => recursive
 
-/--
-**A `Nat` literal `let` before the reuse switch of a reset block, with open enclosing cells,
-keeping a fact and an entry premise.** A
-`let y := n` of a `Nat` literal below `UInt32.size` at an object type extends a counted
-simulation of its continuation `next` from `headroom` at `ResetReuseEntryHeldCells` of the owned
-locals `y :: held` and a fact `keep` to one of the `let` from `headroom` at
-`ResetReuseEntryHeldCells` of `held` and `keep`,
-with the same frame, masked locals, indices, size, token, flag and open cells `cells`, at the same
-result relation, execution continuation, lexical root `root` and Clight tail `clightTail`, for
-every program, runtime, primitives, context, frame, list of locals, list of indices, list of cells
-and headroom, when `y` has a name that none of `held`, `masked`, `token`, `flag` and the locals
-`guarded` has and a write of a local whose name no local of `guarded` has keeps `keep`
-(`keepWrite`), and for every entry premise `extra` that the target step of every
-`NaturalLetEdge` from a located entry of the `let` keeps (`extraTransport`). It is
-`countedNaturalLetRecursiveWith`: the `let` keeps the state and binds the tagged value of `n`
-(`naturalImmediateSourceResult`, as `n < 2 ^ 63`), which is no heap reference and no unboxed
-scalar (`ResetReuseEntryHeldCells.writeOwned`).
--/
-theorem LocatedEntryRelation.countedHeldNaturalCellsKeptRecursiveWith
+section HeldNaturalCells
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1621,6 +1605,29 @@ theorem LocatedEntryRelation.countedHeldNaturalCellsKeptRecursiveWith
     (maskedFresh : ∀ other ∈ masked, other.name ≠ declaration.fvarId.name)
     (tokenFresh : token.name ≠ declaration.fvarId.name)
     (flagFresh : flag.name ≠ declaration.fvarId.name)
+
+include environment literalHeader literalRefinement valueShape range objectType fresh maskedFresh
+    tokenFresh flagFresh
+
+/--
+**A `Nat` literal `let` before the reuse switch of a reset block, with open enclosing cells,
+keeping a fact and an entry premise.** A
+`let y := n` of a `Nat` literal below `UInt32.size` at an object type extends a counted
+simulation of its continuation `next` from `headroom` at `ResetReuseEntryHeldCells` of the owned
+locals `y :: held` and a fact `keep` to one of the `let` from `headroom` at
+`ResetReuseEntryHeldCells` of `held` and `keep`,
+with the same frame, masked locals, indices, size, token, flag and open cells `cells`, at the same
+result relation, execution continuation, lexical root `root` and Clight tail `clightTail`, for
+every program, runtime, primitives, context, frame, list of locals, list of indices, list of cells
+and headroom, when `y` has a name that none of `held`, `masked`, `token`, `flag` and the locals
+`guarded` has and a write of a local whose name no local of `guarded` has keeps `keep`
+(`keepWrite`), and for every entry premise `extra` that the target step of every
+`NaturalLetEdge` from a located entry of the `let` keeps (`extraTransport`). It is
+`countedNaturalLetRecursiveWith`: the `let` keeps the state and binds the tagged value of `n`
+(`naturalImmediateSourceResult`, as `n < 2 ^ 63`), which is no heap reference and no unboxed
+scalar (`ResetReuseEntryHeldCells.writeOwned`).
+-/
+theorem LocatedEntryRelation.countedHeldNaturalCellsKeptRecursiveWith
     {keep : CertiLean.Runtime.State → Prop} {guarded : List FVarId}
     (guardedFresh : ∀ other ∈ guarded, other.name ≠ declaration.fvarId.name)
     (keepWrite : ∀ {state : CertiLean.Runtime.State} {localId : FVarId}
@@ -1686,54 +1693,6 @@ the owned locals `y :: held` and a fact `keep` to one of the `let` from `headroo
 `LocatedEntryRelation.countedHeldNaturalCellsKeptRecursiveWith` at the premise `True`.
 -/
 theorem LocatedEntryRelation.countedHeldNaturalCellsKeptRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {root : Option LexicalRoot}
-    {clightTail : List Clight.Statement}
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (literalHeader :
-      Clight1.LiteralRuntimeHeader.BoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (literalRefinement :
-      CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
-    {declaration : LetDecl .impure} {next : Code .impure} {literal : Nat}
-    (valueShape : declaration.value = .lit (.nat literal))
-    (range : literal < UInt32.size)
-    (objectType : Direct.isObjectType declaration.type = true)
-    {frame : List CertiLean.Runtime.Value} {held masked : List FVarId} {indices : List Nat}
-    {size : Nat} {token flag : FVarId} {cells : List CertiLean.Runtime.Address}
-    (fresh : ∀ other ∈ held, other.name ≠ declaration.fvarId.name)
-    (maskedFresh : ∀ other ∈ masked, other.name ≠ declaration.fvarId.name)
-    (tokenFresh : token.name ≠ declaration.fvarId.name)
-    (flagFresh : flag.name ≠ declaration.fvarId.name)
     {keep : CertiLean.Runtime.State → Prop} {guarded : List FVarId}
     (guardedFresh : ∀ other ∈ guarded, other.name ≠ declaration.fvarId.name)
     (keepWrite : ∀ {state : CertiLean.Runtime.State} {localId : FVarId}
@@ -1773,54 +1732,6 @@ scalar (`ResetReuseEntryHeldCells.writeOwned`). It is
 `LocatedEntryRelation.countedHeldNaturalCellsKeptRecursive` at the fact `True`.
 -/
 theorem LocatedEntryRelation.countedHeldNaturalCellsRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {root : Option LexicalRoot}
-    {clightTail : List Clight.Statement}
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (literalHeader :
-      Clight1.LiteralRuntimeHeader.BoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (literalRefinement :
-      CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
-    {declaration : LetDecl .impure} {next : Code .impure} {literal : Nat}
-    (valueShape : declaration.value = .lit (.nat literal))
-    (range : literal < UInt32.size)
-    (objectType : Direct.isObjectType declaration.type = true)
-    {frame : List CertiLean.Runtime.Value} {held masked : List FVarId} {indices : List Nat}
-    {size : Nat} {token flag : FVarId} {cells : List CertiLean.Runtime.Address}
-    (fresh : ∀ other ∈ held, other.name ≠ declaration.fvarId.name)
-    (maskedFresh : ∀ other ∈ masked, other.name ≠ declaration.fvarId.name)
-    (tokenFresh : token.name ≠ declaration.fvarId.name)
-    (flagFresh : flag.name ≠ declaration.fvarId.name)
     {headroom : Nat}
     (nextRecursive :
       CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
@@ -1840,6 +1751,8 @@ theorem LocatedEntryRelation.countedHeldNaturalCellsRecursive
     (fun _ _ => trivial) ?_ valid avoids below unreserved located counts ⟨holds, trivial⟩
   intro valid avoids below unreserved _ _ _ _ _ located counts holds
   exact nextRecursive valid avoids below unreserved located counts holds.1
+
+end HeldNaturalCells
 
 /-- A constructor `let` with a runtime field changes no read of a local and no object at an open
 reuse cell of `ResetReuseEntryHeldCells`, and its value is the next address, for every context,
@@ -1865,5 +1778,47 @@ theorem ResetReuseEntryHeldCells.constructorAway {primitives : Runtime.Primitive
   · obtain ⟨reads, heaps, valueEq⟩ := holds.constructorAway valueShape reference evaluation
     exact ⟨reads, fun cell member => heaps cell (List.mem_cons_of_mem _ member), valueEq⟩
   · exact holds.constructorAway valueShape reference evaluation
+
+/-- The linear instructions of a reset prefix emit the joins of its continuation. -/
+theorem ResetHeldReady.emitJoinPoints_eq {caller : Clight.Function}
+    {signatures : Name → Option (CountedSignature certified program runtime)}
+    {token flag : FVarId} {masked known held live : List FVarId} {inner code : Code .impure}
+    {cost : Nat} (prefixSteps : ResetHeldReady certified program runtime primitives directContext
+      caller signatures token flag masked inner known held code live cost) :
+    Direct.emitJoinPoints directContext code = Direct.emitJoinPoints directContext inner := by
+  induction prefixSteps <;> simp only [Direct.emitJoinPoints] <;> assumption
+
+/-- A reset body can make a byte decision before it reaches reuse or deletion. The two leaf
+predicates describe the remaining code at its own list of held locals and remaining headroom. -/
+inductive ResetDecisionReady
+    (certified : Program.Certificate moduleName declarationNames output resolved runtimeBoundary
+      LP64ClightContext.context runtimeHeader main)
+    (program : CheckedProgram) (runtime : Runtime.Interface) (primitives : Runtime.Primitives)
+    (context : Direct.Context) (caller : Clight.Function)
+    (signatures : Name → Option (CountedSignature certified program runtime))
+    (token flag : FVarId) (masked : List FVarId)
+    (reuse covered : List FVarId → Nat → Code .impure → Prop) :
+    List FVarId → List FVarId → Nat → Code .impure → Prop where
+  | reuseLeaf {known held room code} (ready : reuse held room code) :
+      ResetDecisionReady certified program runtime primitives context caller signatures token flag
+        masked reuse covered known held room code
+  | deleteLeaf {known held room next} (ready : covered held room next) :
+      ResetDecisionReady certified program runtime primitives context caller signatures token flag
+        masked reuse covered known held room (.del token next)
+  | byteCases {known held room typeName resultType discriminant alternatives}
+      (byte : context.localType discriminant = some ImpureType.uint8)
+      (route : SemanticBridge.caseAlternativesUseSwitch alternatives = false)
+      (arms : ∀ alt ∈ alternatives, ResetDecisionReady certified program runtime primitives context
+        caller signatures token flag masked reuse covered known held room alt.getCode) :
+      ResetDecisionReady certified program runtime primitives context caller signatures token flag
+        masked reuse covered known held room
+        (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
+  | steps {known held held' room cost code inner}
+      (prefixSteps : ResetHeldReady certified program runtime primitives context caller signatures
+        token flag (masked ++ [token, flag]) inner known held code held' cost)
+      (rest : ResetDecisionReady certified program runtime primitives context caller signatures
+        token flag masked reuse covered [] held' room inner) :
+      ResetDecisionReady certified program runtime primitives context caller signatures token flag
+        masked reuse covered known held (room + cost) code
 
 end CertiLean.CompCert.V318.Concrete.Runtime

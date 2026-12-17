@@ -579,6 +579,65 @@ namespace Closing.Input
 
 variable {input : Input}
 
+/-- The constructor-literal initial-run claim from any proof of ground-call refinement for
+its address assignment. The return-recognizer premise and all memory claims are unchanged. -/
+theorem CalleeEntryReady.groundConstructorInitialRunsOfRefines (ready : input.CalleeEntryReady)
+    {pointers : List (Name × Clight.Ident)}
+    (checked : input.groundTableCheck pointers = true)
+    (refines : ∀ address : Name → SourceAddress,
+      GroundCallRefines input.program ⟨pointers, address⟩ input.function input.declaration
+        input.code)
+    {names : List (Name × String)}
+    (table :
+      pointers = names.map fun entry => (entry.1, LP64ClightContext.sourceIdentifier entry.2))
+    (read : input.groundReadCheck names = true)
+    (constructorRead :
+      ToClight.flatConstructorStatics input.programCertificate.surfaceUnit.items names = true)
+    (literals : input.constructorLiteralCheck names = true) :
+    GroundConstructorInitialRuns input.program input.recording.internalized.declarations.toList
+      pointers input.function input.declaration input.code := by
+  obtain ⟨memory, initialized, address, allocation, objects, placed, valid, avoids, frontier,
+    related, values, from_⟩ :=
+    input.groundConstructorObjectsOfRefines checked refines table read constructorRead
+  have identified : ∀ entry ∈ pointers,
+      ∃ static ∈ input.recording.internalized.declarations.toList, static.name = entry.1 ∧
+        ∃ tag payloads, constructorLiteral? static = some (tag, payloads) ∧
+          objects (address entry.1) = constructorLiteralObject tag payloads := by
+    intro entry member
+    subst table
+    obtain ⟨source, sourceMember, rfl⟩ := List.mem_map.mp member
+    obtain ⟨_, pointer, object_eq⟩ := values source sourceMember
+    exact of_constructorLiteralCheck literals source sourceMember pointer object_eq
+  have keeps : ∀ entry ∈ pointers, RunsKeepConstructor input.program memory
+      (allocation.embedding.toBlock (address entry.1)) (objects (address entry.1)) := by
+    intro entry member
+    obtain ⟨-, reads⟩ := of_groundReadCheck read
+    subst table
+    obtain ⟨source, sourceMember, rfl⟩ := List.mem_map.mp member
+    obtain ⟨cTarget, pointer, symbol⟩ :=
+      findSymbol_pointerTarget initialized placed reads source sourceMember
+    obtain ⟨target, targetPointer, object_eq⟩ := values source sourceMember
+    rw [pointer, Option.some.injEq] at targetPointer
+    subst targetPointer
+    exact runsKeepConstructor_of_flatConstructor? input.programCertificate initialized object_eq
+      symbol input.program
+  obtain ⟨locals, parametersReady⟩ := ready.parametersReady (nonvoid_of_groundTableCheck checked)
+  refine ⟨memory, initialized, address, allocation, objects, placed, valid, avoids, frontier,
+    related, identified, keeps, from_, ?_⟩
+  intro tag index name returns identifier member arguments fits typed discriminant argument
+    tagged caller callerLocals callerTemps continuation temporary
+  obtain ⟨-, -, -, objectTag, payloads, -, object_eq⟩ := identified (name, identifier) member
+  have uncounted : (objects (address name)).header.references = .uncounted := by
+    rw [object_eq]
+    rfl
+  obtain ⟨finalMemory, traces, steps⟩ :=
+    GroundCallRefinesFrom.casesImmediates placed related from_ parametersReady fits typed
+      returns member uncounted argument tagged caller callerLocals callerTemps continuation
+      temporary
+  exact ⟨finalMemory, traces, steps,
+    keeps (name, identifier) member _ (dispatcher_preservesReadOnlyBlocks input.program) _ _
+      traces rfl steps⟩
+
 /--
 **The body of a declaration that reads constructor statics refines under its closed calls at
 the initial memory of its program, from the source state that holds the constructor literals of
@@ -618,47 +677,9 @@ theorem CalleeEntryReady.groundConstructorInitialRuns (ready : input.CalleeEntry
     (literals : input.constructorLiteralCheck names = true) :
     GroundConstructorInitialRuns input.program input.recording.internalized.declarations.toList
       pointers input.function input.declaration input.code := by
-  obtain ⟨memory, initialized, address, allocation, objects, placed, valid, avoids, frontier,
-    related, values, from_⟩ :=
-    ready.groundConstructorObjects body checked bodyReady table read constructorRead
-  have identified : ∀ entry ∈ pointers,
-      ∃ static ∈ input.recording.internalized.declarations.toList, static.name = entry.1 ∧
-        ∃ tag payloads, constructorLiteral? static = some (tag, payloads) ∧
-          objects (address entry.1) = constructorLiteralObject tag payloads := by
-    intro entry member
-    subst table
-    obtain ⟨source, sourceMember, rfl⟩ := List.mem_map.mp member
-    obtain ⟨_, pointer, object_eq⟩ := values source sourceMember
-    exact of_constructorLiteralCheck literals source sourceMember pointer object_eq
-  have keeps : ∀ entry ∈ pointers, RunsKeepConstructor input.program memory
-      (allocation.embedding.toBlock (address entry.1)) (objects (address entry.1)) := by
-    intro entry member
-    obtain ⟨-, reads⟩ := of_groundReadCheck read
-    subst table
-    obtain ⟨source, sourceMember, rfl⟩ := List.mem_map.mp member
-    obtain ⟨cTarget, pointer, symbol⟩ :=
-      findSymbol_pointerTarget initialized placed reads source sourceMember
-    obtain ⟨target, targetPointer, object_eq⟩ := values source sourceMember
-    rw [pointer, Option.some.injEq] at targetPointer
-    subst targetPointer
-    exact runsKeepConstructor_of_flatConstructor? input.programCertificate initialized object_eq
-      symbol input.program
-  obtain ⟨locals, parametersReady⟩ := ready.parametersReady (nonvoid_of_groundTableCheck checked)
-  refine ⟨memory, initialized, address, allocation, objects, placed, valid, avoids, frontier,
-    related, identified, keeps, from_, ?_⟩
-  intro tag index name returns identifier member arguments fits typed discriminant argument
-    tagged caller callerLocals callerTemps continuation temporary
-  obtain ⟨-, -, -, objectTag, payloads, -, object_eq⟩ := identified (name, identifier) member
-  have uncounted : (objects (address name)).header.references = .uncounted := by
-    rw [object_eq]
-    rfl
-  obtain ⟨finalMemory, traces, steps⟩ :=
-    GroundCallRefinesFrom.casesImmediates placed related from_ parametersReady fits typed
-      returns member uncounted argument tagged caller callerLocals callerTemps continuation
-      temporary
-  exact ⟨finalMemory, traces, steps,
-    keeps (name, identifier) member _ (dispatcher_preservesReadOnlyBlocks input.program) _ _
-      traces rfl steps⟩
+  exact ready.groundConstructorInitialRunsOfRefines checked
+    (fun address => ready.groundCallRefines body checked bodyReady address)
+    table read constructorRead literals
 
 end Closing.Input
 

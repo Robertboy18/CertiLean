@@ -51,31 +51,14 @@ theorem lowerStatements_keeps {context : Context} {keep : State → Prop}
     {lowered : List Clight.Statement} (start : keep state)
     (lowering : (lowerStatements context statements).run state = .ok (lowered, finalState)) :
     keep finalState := by
-  induction statements generalizing state lowered with
-  | nil =>
-      rw [lowerStatements] at lowering
-      cases lowering
-      exact start
-  | cons head statements ih =>
-      cases hhead : (lowerStatement context head).run state with
-      | error error =>
-          rw [lowerStatements, StateT.run_bind, hhead] at lowering
-          cases lowering
-      | ok result =>
-          obtain ⟨headLowered, middleState⟩ := result
-          rw [lowerStatements, StateT.run_bind, hhead] at lowering
-          change
-            (do
-              let tail ← lowerStatements context statements
-              pure (headLowered :: tail)).run middleState = .ok (lowered, finalState) at lowering
-          cases htail : (lowerStatements context statements).run middleState with
-          | error error =>
-              rw [StateT.run_bind, htail] at lowering
-              cases lowering
-          | ok result =>
-              rw [StateT.run_bind, htail] at lowering
-              cases lowering
-              exact ih (keeps _ _ _ _ start hhead) htail
+  simp only [lowerStatements_eq_mapM] at lowering
+  exact
+    EmitC.Readiness.mapM_run_ok_induction (function := lowerStatement context)
+      (motive := fun _ state _ final => keep state → keep final)
+      (fun _ start => start)
+      (fun _ _ _ _ _ _ _ head _ inductionHypothesis start =>
+        inductionHypothesis (keeps _ _ _ _ start head))
+      lowering start
 
 /-- A state predicate that every successful `lowerStatement` run keeps is kept by every successful
 `lowerArms` run. -/
@@ -130,37 +113,29 @@ theorem lowerStatements_member {context : Context} {statements : List Surface.St
           ∀ keep : State → Prop, (∀ statement before result after, keep before →
               (lowerStatement context statement).run before = .ok (result, after) → keep after) →
             (keep state → keep beforeState) ∧ (keep afterState → keep finalState) := by
-  induction statements generalizing state finalState lowered with
-  | nil => simp at member
-  | cons head statements ih =>
-      cases hhead : (lowerStatement context head).run state with
-      | error error =>
-          rw [lowerStatements, StateT.run_bind, hhead] at lowering
-          cases lowering
-      | ok result =>
-          obtain ⟨headLowered, middleState⟩ := result
-          rw [lowerStatements, StateT.run_bind, hhead] at lowering
-          change
-            (do
-              let tail ← lowerStatements context statements
-              pure (headLowered :: tail)).run middleState = .ok (lowered, finalState) at lowering
-          cases htail : (lowerStatements context statements).run middleState with
-          | error error =>
-              rw [StateT.run_bind, htail] at lowering
-              cases lowering
-          | ok result =>
-              obtain ⟨tail, tailState⟩ := result
-              rw [StateT.run_bind, htail] at lowering
-              cases lowering
-              rcases List.mem_cons.mp member with rfl | member
-              · exact ⟨state, middleState, headLowered, hhead, by simp,
-                  fun _ keeps => ⟨id, fun after => lowerStatements_keeps keeps after htail⟩⟩
-              · obtain ⟨beforeState, afterState, loweredStatement, run, inList, reach⟩ :=
-                  ih htail member
-                exact ⟨beforeState, afterState, loweredStatement, run, by simp [inList],
-                  fun keep keeps =>
-                    ⟨fun start => (reach keep keeps).1 (keeps _ _ _ _ start hhead),
-                      (reach keep keeps).2⟩⟩
+  simp only [lowerStatements_eq_mapM] at lowering
+  exact
+    EmitC.Readiness.mapM_run_ok_induction (function := lowerStatement context)
+      (motive := fun statements state lowered finalState => statement ∈ statements →
+        ∃ beforeState afterState loweredStatement,
+          (lowerStatement context statement).run beforeState = .ok (loweredStatement, afterState) ∧
+            loweredStatement ∈ lowered ∧
+              ∀ keep : State → Prop, (∀ statement before result after, keep before →
+                  (lowerStatement context statement).run before = .ok (result, after) → keep after) →
+                (keep state → keep beforeState) ∧ (keep afterState → keep finalState))
+      (fun _ member => by simp at member)
+      (fun _ headLowered _ _ state middleState _ head tail inductionHypothesis member => by
+        rcases List.mem_cons.mp member with rfl | member
+        · exact ⟨state, middleState, headLowered, head, by simp,
+            fun _ keeps => ⟨id, fun after =>
+              lowerStatements_keeps keeps after (by rwa [lowerStatements_eq_mapM])⟩⟩
+        · obtain ⟨beforeState, afterState, loweredStatement, run, inList, reach⟩ :=
+            inductionHypothesis member
+          exact ⟨beforeState, afterState, loweredStatement, run, by simp [inList],
+            fun keep keeps =>
+              ⟨fun start => (reach keep keeps).1 (keeps _ _ _ _ start head),
+                (reach keep keeps).2⟩⟩)
+      lowering member
 
 /-- The body of every arm of a successfully lowered switch is lowered by one `lowerStatements` run
 from some state, and the source sequence of its lowering is an arm of the lowered switch; every

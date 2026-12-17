@@ -22,6 +22,9 @@ or `let _x := 5` for a `Nat` field).
   `LocatedEntryRelation.countedResetHeldCellsKeptRecursive`, keeping the fact of that arm
   (`ResetOuterFast` with the enclosing reuse cell open, or `ResetOuterSlow`), and the reuse switch
   by `LocatedEntryRelation.countedHeldReuseJoinKeptRecursive`.
+* `JumpStructuralEnvironment.countedCoveredResetNestedHeldReuseKeptExtra`: the same with a kept
+  fact and a further entry premise `extra` that the steps, the reuse switch and its jumps keep, by
+  the forms of these two theorems with a carried premise; the kept theorem is its case at `True`.
 
 It holds for every program, runtime, context, frame, list of locals, list of indices and state.
 -/
@@ -38,24 +41,17 @@ open CertiLean.EmitC.Simulation
 
 namespace JumpStructuralEnvironment
 
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.EmitC.SemanticBridge in
-open CertiLean.CompCert.V318.Concrete.Laws in
-/--
-**A reset block after held steps in the body of an enclosing reset block, with a kept fact.** The
-theorem `countedCoveredResetNestedHeldReuseRecursive` together with a fact `keep` of further
-enclosing blocks: for every fact `keep` that each write of a local named by no local of `guarded`
-keeps (`keepWrite`), each step that keeps the reads of all locals and the objects at the open cells
-`cells` keeps (`keepHeap`), and the scalar and machine-word stores keep (`keepScalar`,
-`keepUSize`), when no local of `guarded` has the name of `c`, `t`, `f`, a projected local, the new
-local of the slow reuse arm or `z` (`guardedFresh`, `guardedReuseFresh`) and the steps bind no name
-of a local of `guarded`, the block has a simulation at its entry fact and `keep` when the body of
-`reusejp` has one at the enclosing entry fact and `keep`. The nested block is
-`countedCoveredResetNestedKeptRecursive`, whose arms run the steps and the reuse switch keeping
-the fact of the arm and `keep` together.
--/
-theorem countedCoveredResetNestedHeldReuseKeptRecursive
+section HeldReuseKept
+
+open CertiLean.EmitC.GeneratedMain
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.CompCert.V318.Concrete.Laws
+
+/-! The two theorems below share the premises of the nested reset block with held reuse cells and a
+kept fact. -/
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -211,6 +207,136 @@ theorem countedCoveredResetNestedHeldReuseKeptRecursive
       other.name ≠ rsw.alloc.fvarId.name ∧ other.name ≠ z.fvarId.name)
     (ownedAllocFresh : ∀ other ∈ owned, other.name ≠ rsw.alloc.fvarId.name)
     (restKept : ∀ id ∈ restOwned, id ∈ owned)
+
+include projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
+    directTarget exclusive objectLayout namesNodup incrementHeader decrementHeader functionNames
+    compatibility argumentsEnvironment header structural switch params typed declarationType
+    discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct named
+    outerFresh guardedFresh keepWrite keepHeap keepScalar keepUSize constructorIncludes
+    setterIncludes objectSetHeader tagHeader setters littleEndian steps literalRefinement
+    reuseSwitch reuseTarget reuseParams flagType reference room bounded fits consumedArgs
+    consumedTypes slowReorder allocFresh keptPairs storedPositions fastReorder zFresh reuseFresh
+    guardedReuseFresh ownedAllocFresh restKept
+
+/--
+**A reset block after held steps in the body of an enclosing reset block, with a kept fact and a
+carried premise.** `countedCoveredResetNestedHeldReuseKeptRecursive` with a further entry premise
+`extra` beside `CountsReady` and the entry fact: the block has a simulation at its entry fact,
+`keep` and `extra` when the body of `reusejp` has one at the enclosing entry fact, `keep` and
+`extra`, for every `extra` that survives a `let` assigned into a local block (`KeepsLetAssign`), a
+jump (`KeepsJump`), an `inc` (`KeepsIncrementZero`), a release (`KeepsDecrement`, `KeepsRelease`,
+`KeepsPreserveTarget`), a scalar or machine-word set (`KeepsScalarStoreExtend`), the allocation of a
+constructor object (`extraConstructor`), a tagged box (`extraBox`) and the tag and field sets of the
+reuse switch (`extraSetTag`, `extraObjectSet`). The nested block is
+`countedCoveredResetNestedKeptExtra`, whose arms run the steps by
+`LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith` and the reuse switch by
+`LocatedEntryRelation.countedHeldReuseJoinKeptRecursiveWith`.
+-/
+theorem countedCoveredResetNestedHeldReuseKeptExtra
+    {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (extraLetAssign : KeepsLetAssign extra) (extraJump : KeepsJump extra)
+    (extraIncrement : KeepsIncrementZero extra) (extraDecrement : KeepsDecrement extra)
+    (extraRelease : KeepsRelease extra) (extraPreserve : KeepsPreserveTarget extra)
+    (extraStore : KeepsScalarStoreExtend extra)
+    (extraConstructor :
+      ∀ {info : CtorInfo} {localId : FVarId} {allocation laterAllocation : BlockAllocation}
+        {targetMemory laterMemory : Memory.State}
+        {sourceState evaluatedState : CertiLean.Runtime.State}
+        {values : List CertiLean.Runtime.Value} {value : CertiLean.Runtime.Value},
+        sourceState.allocateConstructor info values = (evaluatedState, value) →
+          allocation.Extends laterAllocation →
+          (∀ address found, sourceState.heap address = some found →
+            address < allocation.sourceNext ∧
+              targetMemory.PreservesReservedBlocks
+                (fun block => block = allocation.embedding address) laterMemory) →
+          (∃ reserved, AllocationStateRelation ids.release.projection reserved allocation
+            sourceState targetMemory) →
+          (info.usize = 0 → info.ssize < 8 →
+            EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap
+                targetMemory →
+              EmbeddedConstructorScalarHeapRelation laterAllocation.embedding
+                ((Runtime.model primitives).write evaluatedState localId value).heap
+                laterMemory) →
+          extra allocation sourceState targetMemory →
+            extra laterAllocation
+              ((Runtime.model primitives).write evaluatedState localId value) laterMemory)
+    (extraBox :
+      ∀ {joins : JoinEnv} {tail : List Clight.Statement}
+        {scalarBoxHeader :
+          ∀ type : Correspondence.ScalarBoxingType,
+            Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate
+              LP64ClightContext.context runtimeHeader type}
+        {declaration : LetDecl .impure} {next : Code .impure} {valueId : FVarId}
+        {type : Correspondence.ScalarBoxingType} {loweringState : ToClight.State}
+        {entryContinuation continuation :
+          ClightSemantics.Continuation
+            (clightModel program (ScalarBoxingRuntimeLayer.extend runtime))}
+        {locals :
+          ClightSemantics.LocalEnvironment
+            (clightModel program (ScalarBoxingRuntimeLayer.extend runtime))}
+        {targetTemps :
+          ClightSemantics.TempEnvironment
+            (clightModel program (ScalarBoxingRuntimeLayer.extend runtime))}
+        {allocation : BlockAllocation} {targetMemory : Memory.State}
+        {sourceState evaluatedState : CertiLean.Runtime.State}
+        {destination : LetLocal directContext LP64ClightContext.context loweringState declaration}
+        {fresh :
+          ToClight.FreshTemporaryCertificate LP64ClightContext.context loweringState
+            (ScalarBoxing.boxClightResult LP64ClightContext.context type)}
+        {sourceInput value : CertiLean.Runtime.Value}
+        {read :
+          AllocationCapturedLocalRead program (ScalarBoxingRuntimeLayer.extend runtime)
+            directContext loweringState locals targetTemps allocation targetMemory valueId
+            sourceInput},
+        LocatedEntryRelation program (ScalarBoxingRuntimeLayer.extend runtime)
+            ids.release.projection directContext lowered.function lowered.stringTable
+            entryContinuation loweringState locals targetTemps allocation targetMemory joins
+            sourceState (.let declaration next) tail root →
+          ∀ execution :
+            ScalarBoxingExecution runtime program primitives type (scalarBoxHeader type)
+              ids.release.projection lowered.function continuation locals targetTemps allocation
+              sourceState evaluatedState targetMemory destination fresh valueId sourceInput value
+              read,
+            evaluatedState = sourceState →
+            extra allocation sourceState targetMemory →
+              extra execution.targetExecution.runtimeOutcome.laterAllocation
+                (evaluatedState.write declaration.fvarId value)
+                execution.targetExecution.finalMemory)
+    (extraSetTag :
+      ∀ {tag : Nat} ⦃allocation : BlockAllocation⦄ ⦃source later : Runtime.State⦄
+        ⦃memory laterMemory : Memory.State⦄ ⦃address : SourceAddress⦄,
+        extra allocation source memory →
+          GeneratedFunctionStateRelation ids.release.projection program.composites targetLocals
+            allocation source memory →
+          CertiLean.Runtime.SetTag (.heap address) tag source later →
+          runtime.externalCall (ScalarSetRuntimeLayer.setTagExternal LP64ClightContext.context)
+              [.pointer (allocation.embedding address) Offset.zero, .int (UInt32.ofNat tag)]
+              memory runtime.emptyTrace .undefined laterMemory →
+          memory.PreservesReservedBlocks (fun block => block ≠ allocation.embedding address)
+              laterMemory →
+          Memory.assign program.composites ProjectionHeaderClight.signedIntType memory
+              (allocation.embedding address) Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
+              (.int (UInt32.ofNat tag)) laterMemory →
+          extra allocation later laterMemory)
+    (extraObjectSet :
+      ∀ {index : Nat} ⦃allocation : BlockAllocation⦄ ⦃source later : Runtime.State⦄
+        ⦃memory laterMemory : Memory.State⦄ ⦃address : SourceAddress⦄ ⦃value : SourceValue⦄
+        ⦃targetValue : Value⦄,
+        extra allocation source memory →
+          GeneratedFunctionStateRelation ids.release.projection program.composites targetLocals
+            allocation source memory →
+          CertiLean.Runtime.ObjectSet (.heap address) index value source later →
+          EmbeddedValueRelation allocation.embedding value targetValue →
+          runtime.externalCall (Clight1.ObjectSet.setterExternal LP64ClightContext.context)
+              [.pointer (allocation.embedding address) Offset.zero, constructorNaturalValue index,
+                targetValue]
+              memory runtime.emptyTrace .undefined laterMemory →
+          memory.PreservesReservedBlocks (fun block => block ≠ allocation.embedding address)
+              laterMemory →
+          Memory.assign program.composites ids.release.projection.objectPointerType memory
+              (allocation.embedding address) (Layout.constructorObjectFieldOffset index) .full
+              targetValue laterMemory →
+          extra allocation later laterMemory)
     (reuseBodyRecursive :
       ∀ {bodyContinuation :
           ClightSemantics.Continuation (clightModel program runtime)},
@@ -232,33 +358,40 @@ theorem countedCoveredResetNestedHeldReuseKeptRecursive
                 [CountsReady headroom,
                   fun _ sourceState _ => ResetReuseEntryHeldCells directContext
                     frame (z.fvarId :: restOwned) outerMasked outerIndices outerSize outerToken
-                    outerFlag cells sourceState ∧ keep sourceState])) :
-    CountedLocatedRecursiveWith program runtime primitives ids.release.projection
-      directContext lowered functionContinuation executionContinuation targetLocals
-      rootAllocation reserved rootMemory sourceJoins sourceResult resultRelation
-      (headroom + cost + sw.masked.length)
-      (fun source => (ResetReuseEntryHeldCells directContext frame (sw.origin :: owned)
-          outerMasked outerIndices outerSize outerToken outerFlag cells source ∧
-        ResetPositions sw.origin sw.released sw.masked indices source ∧
-        ObjectLocalsBoxed directContext (sw.masked ++ owned) source) ∧ keep source)
-      (.jp decl next) root clightTail :=
+                    outerFlag cells sourceState ∧ keep sourceState,
+                  extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      ids.release.projection directContext lowered functionContinuation executionContinuation
+      targetLocals rootAllocation sourceJoins sourceResult resultRelation (.jp decl next)
+      clightTail root
+      (entryPremises :=
+        [CountsReady (headroom + cost + sw.masked.length),
+          fun _ source _ => (ResetReuseEntryHeldCells directContext frame (sw.origin :: owned)
+            outerMasked outerIndices outerSize outerToken outerFlag cells source ∧
+            ResetPositions sw.origin sw.released sw.masked indices source ∧
+            ObjectLocalsBoxed directContext (sw.masked ++ owned) source) ∧ keep source,
+          extra]) :=
   have around : CertiLean.Runtime.CallContractAround
       (signatureFlagsCosts (certified := certified) (program := program) (runtime := runtime)
         fun _ => none)
       (signatureObjects (certified := certified) (program := program) (runtime := runtime)
         fun _ => none) primitives.call :=
     fun _ _ _ _ _ _ _ _ _ _ found => by simp [signatureFlagsCosts] at found
-  countedCoveredResetNestedKeptRecursive (headroom := headroom + cost) projection_eq certificate
+  countedCoveredResetNestedKeptExtra (headroom := headroom + cost) projection_eq certificate
     composites_eq includes decrementRefinement checkedProgramInput directTarget exclusive
     objectLayout namesNodup incrementHeader decrementHeader functionNames compatibility
     argumentsEnvironment header structural switch params typed declarationType discriminantType
     releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct named outerFresh
     guardedFresh keepWrite (fun kept erasure heaps => keepHeap kept erasure.read heaps)
+    extraLetAssign extraJump extraIncrement extraDecrement extraRelease extraPreserve
     (fun cell => by
       intro bodyContinuation callContinuation_eq surfaceBody bodyInitialState bodyFinalState
-        clightBodies bodyLowering
-      exact CountedLocatedRecursiveWith.of_countedNil <|
-        LocatedEntryRelation.countedResetHeldCellsKeptRecursive (frame := .heap cell :: frame)
+        clightBodies bodyLowering valid avoids below unreserved _ _ _ _ _ located counts holds
+        extraHeld
+      refine LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith
+        (extra := extra) (frame := .heap cell :: frame) (sourceJoins := sourceJoins.insert decl)
+        (executionContinuation := bodyContinuation)
+        (clightTail := bodyLowering.lowering.clightJoins)
         (cells := cell :: cells) (masked := sw.masked) (indices := indices) (size := sw.size)
         (keep := fun state =>
           ResetOuterFast outerMasked outerIndices outerSize outerToken outerFlag cell state ∧
@@ -283,7 +416,10 @@ theorem countedCoveredResetNestedHeldReuseKeptRecursive
           · exact List.mem_cons_self
           · exact List.mem_cons_of_mem _ (named other member))
         (fun _ signed => absurd rfl signed) (fun _ signed => absurd rfl signed)
-        (LocatedEntryRelation.countedHeldReuseJoinKeptRecursive (frame := .heap cell :: frame)
+        (fun _ signed => absurd rfl signed) extraIncrement extraDecrement extraRelease
+        extraPreserve extraLetAssign extraStore false (fun _ => extraConstructor) extraBox
+        (LocatedEntryRelation.countedHeldReuseJoinKeptRecursiveWith
+          (extra := extra) (frame := .heap cell :: frame)
           (cells := cell :: cells) (held := held) (masked := sw.masked)
           (indices := indices) (size := sw.size) (token := token.fvarId) (flag := flag.fvarId)
           (keep := fun state =>
@@ -316,16 +452,22 @@ theorem countedCoveredResetNestedHeldReuseKeptRecursive
           (fun kept _ =>
             ⟨kept.1.write fun other member => (reuseFresh other member).2,
               keepWrite kept.2 fun other member => (guardedReuseFresh other member).2⟩)
+          extraPreserve @extraSetTag @extraObjectSet extraConstructor extraStore extraJump
           (fun {reuseContinuation} same {reuseSurface reuseInitial reuseFinal reuseBodies}
               reuseLowering => by
-            intro valid avoids below unreserved _ _ _ _ _ located counts holds
+            intro valid avoids below unreserved _ _ _ _ _ located counts holds extraHeld
             exact reuseBodyRecursive (same.trans callContinuation_eq) reuseLowering valid avoids
-              below unreserved located counts ⟨holds.2.1.entry holds.1, holds.2.2⟩)))
+              below unreserved located counts ⟨holds.2.1.entry holds.1, holds.2.2⟩ extraHeld))
+        nofun valid avoids below unreserved located counts
+        ⟨holds, fun _ member => absurd member List.not_mem_nil⟩ extraHeld)
     (by
       intro bodyContinuation callContinuation_eq surfaceBody bodyInitialState bodyFinalState
-        clightBodies bodyLowering
-      exact CountedLocatedRecursiveWith.of_countedNil <|
-        LocatedEntryRelation.countedResetHeldCellsKeptRecursive (frame := frame)
+        clightBodies bodyLowering valid avoids below unreserved _ _ _ _ _ located counts holds
+        extraHeld
+      refine LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith
+        (extra := extra) (frame := frame) (sourceJoins := sourceJoins.insert decl)
+        (executionContinuation := bodyContinuation)
+        (clightTail := bodyLowering.lowering.clightJoins)
         (cells := cells) (masked := sw.masked) (indices := indices) (size := sw.size)
         (keep := fun state => ResetOuterSlow directContext owned outerFlag state ∧ keep state)
         (guarded := (guarded ++ outerToken :: outerFlag :: outerMasked) ++ owned)
@@ -349,7 +491,10 @@ theorem countedCoveredResetNestedHeldReuseKeptRecursive
           ⟨kept.1.of_reads (CertiLean.Runtime.USizeSet.preserves_read step),
             keepUSize kept.2 step⟩)
         steps bounded named (fun _ signed => absurd rfl signed) (fun _ signed => absurd rfl signed)
-        (LocatedEntryRelation.countedHeldReuseJoinKeptRecursive (frame := frame)
+        (fun _ signed => absurd rfl signed) extraIncrement extraDecrement extraRelease
+        extraPreserve extraLetAssign extraStore false (fun _ => extraConstructor) extraBox
+        (LocatedEntryRelation.countedHeldReuseJoinKeptRecursiveWith
+          (extra := extra) (frame := frame)
           (cells := cells) (held := held) (masked := sw.masked)
           (indices := indices) (size := sw.size) (token := token.fvarId) (flag := flag.fvarId)
           (keep := fun state => ResetOuterSlow directContext owned outerFlag state ∧ keep state)
@@ -379,14 +524,84 @@ theorem countedCoveredResetNestedHeldReuseKeptRecursive
           (fun kept _ =>
             ⟨kept.1.bind (reuseFresh _ (List.mem_cons_of_mem _ List.mem_cons_self)).2,
               keepWrite kept.2 fun other member => (guardedReuseFresh other member).2⟩)
+          extraPreserve @extraSetTag @extraObjectSet extraConstructor extraStore extraJump
           (fun {reuseContinuation} same {reuseSurface reuseInitial reuseFinal reuseBodies}
               reuseLowering => by
-            intro valid avoids below unreserved _ _ _ _ _ located counts holds
+            intro valid avoids below unreserved _ _ _ _ _ located counts holds extraHeld
             exact reuseBodyRecursive (same.trans callContinuation_eq) reuseLowering valid avoids
               below unreserved located counts ⟨holds.2.1.entry holds.1 fun id member => by
                 rcases List.mem_cons.mp member with rfl | member
                 · exact List.mem_cons_self
-                · exact List.mem_cons_of_mem _ (restKept id member), holds.2.2⟩)))
+                · exact List.mem_cons_of_mem _ (restKept id member), holds.2.2⟩ extraHeld))
+        nofun valid avoids below unreserved located counts
+        ⟨holds, fun _ member => absurd member List.not_mem_nil⟩ extraHeld)
+
+/--
+**A reset block after held steps in the body of an enclosing reset block, with a kept fact.** The
+theorem `countedCoveredResetNestedHeldReuseRecursive` together with a fact `keep` of further
+enclosing blocks: for every fact `keep` that each write of a local named by no local of `guarded`
+keeps (`keepWrite`), each step that keeps the reads of all locals and the objects at the open cells
+`cells` keeps (`keepHeap`), and the scalar and machine-word stores keep (`keepScalar`,
+`keepUSize`), when no local of `guarded` has the name of `c`, `t`, `f`, a projected local, the new
+local of the slow reuse arm or `z` (`guardedFresh`, `guardedReuseFresh`) and the steps bind no name
+of a local of `guarded`, the block has a simulation at its entry fact and `keep` when the body of
+`reusejp` has one at the enclosing entry fact and `keep`. The nested block is
+`countedCoveredResetNestedKeptRecursive`, whose arms run the steps and the reuse switch keeping
+the fact of the arm and `keep` together.
+It is `countedCoveredResetNestedHeldReuseKeptExtra` at `extra := True`.
+-/
+theorem countedCoveredResetNestedHeldReuseKeptRecursive
+    (reuseBodyRecursive :
+      ∀ {bodyContinuation :
+          ClightSemantics.Continuation (clightModel program runtime)},
+        bodyContinuation.callContinuation = executionContinuation.callContinuation →
+          ∀ {surfaceBody : Surface.Statement}
+            {bodyInitialState bodyFinalState : ToClight.State}
+            {clightBodies : List Clight.Statement}
+            (bodyLowering :
+              SingletonEmittedCodeLowering directContext
+                LP64ClightContext.context reuseJoin.value surfaceBody
+                bodyInitialState bodyFinalState clightBodies),
+            LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+              primitives ids.release.projection directContext lowered functionContinuation
+              bodyContinuation targetLocals rootAllocation
+              ((sourceJoins.insert decl).insert reuseJoin) sourceResult resultRelation
+              reuseJoin.value
+              bodyLowering.lowering.clightJoins root
+              (entryPremises :=
+                [CountsReady headroom,
+                  fun _ sourceState _ => ResetReuseEntryHeldCells directContext
+                    frame (z.fvarId :: restOwned) outerMasked outerIndices outerSize outerToken
+                    outerFlag cells sourceState ∧ keep sourceState])) :
+    CountedLocatedRecursiveWith program runtime primitives ids.release.projection
+      directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation reserved rootMemory sourceJoins sourceResult resultRelation
+      (headroom + cost + sw.masked.length)
+      (fun source => (ResetReuseEntryHeldCells directContext frame (sw.origin :: owned)
+          outerMasked outerIndices outerSize outerToken outerFlag cells source ∧
+        ResetPositions sw.origin sw.released sw.masked indices source ∧
+        ObjectLocalsBoxed directContext (sw.masked ++ owned) source) ∧ keep source)
+      (.jp decl next) root clightTail :=
+  LocatedRecursiveWith.withTrue_iff.mp
+    (countedCoveredResetNestedHeldReuseKeptExtra (extra := fun _ _ _ => True)
+      projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
+      directTarget exclusive objectLayout namesNodup incrementHeader decrementHeader
+      functionNames compatibility argumentsEnvironment header structural switch params typed
+      declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh
+      flagFresh distinct named outerFresh guardedFresh keepWrite keepHeap keepScalar keepUSize
+      constructorIncludes setterIncludes objectSetHeader tagHeader setters littleEndian steps
+      literalRefinement reuseSwitch reuseTarget reuseParams flagType reference room bounded fits
+      consumedArgs consumedTypes slowReorder allocFresh keptPairs storedPositions fastReorder
+      zFresh reuseFresh guardedReuseFresh ownedAllocFresh restKept
+      (by unfold KeepsLetAssign; intros; trivial) (by unfold KeepsJump; intros; trivial)
+      (by unfold KeepsIncrementZero; intros; trivial) (by unfold KeepsDecrement; intros; trivial)
+      (by unfold KeepsRelease; intros; trivial) (by unfold KeepsPreserveTarget; intros; trivial)
+      (by unfold KeepsScalarStoreExtend; intros; trivial) (by intros; trivial)
+      (by intros; trivial) (by intros; trivial) (by intros; trivial)
+      fun {_} same {_ _ _ _} bodyLowering =>
+        LocatedRecursiveWith.withTrue_iff.mpr (reuseBodyRecursive same bodyLowering))
+
+end HeldReuseKept
 
 open CertiLean.EmitC.GeneratedMain in
 open CertiLean.EmitC.RuntimeRefinement in

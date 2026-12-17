@@ -9,17 +9,17 @@ import CertiLean.Runtime.Header.Inline.NatCompareDefinitions
 /-!
 # The Clight bodies of `lean_uintN_of_nat` and `lean_intN_of_nat`
 
-The CompCert 3.18 Clight of the Lean 4.35.0 runtime-header functions behind the externs
+The CompCert 3.18 Clight of the Lean 4.37.0 runtime-header functions behind the externs
 `UInt8.ofNat`, `UInt16.ofNat`, `UInt32.ofNat`, `UInt64.ofNat` and `USize.ofNat`:
-`lean_uint8_of_nat` (lean.h:2154), `lean_uint16_of_nat` (:2192), `lean_uint32_of_nat` (:2229),
-`lean_uint64_of_nat` (:2267) and `lean_usize_of_nat` (:2313), each of the form
+`lean_uint8_of_nat` (lean.h:2252), `lean_uint16_of_nat` (:2290), `lean_uint32_of_nat` (:2327),
+`lean_uint64_of_nat` (:2365) and `lean_usize_of_nat` (:2443), each of the form
 
     static inline uintN_t lean_uintN_of_nat(b_lean_obj_arg a) {
       return lean_is_scalar(a) ? (uintN_t)(lean_unbox(a)) : lean_uintN_of_big_nat(a);
     }
 
-where `lean_uint16_of_nat` casts to `(int16_t)` and `lean_usize_of_nat` does not cast. The big
-branch calls the external `lean_uintN_of_big_nat` (lean.h:2153, :2191, :2228, :2266, :2312),
+where `lean_usize_of_nat` does not cast. The big
+branch calls the external `lean_uintN_of_big_nat` (lean.h:2251, :2289, :2326, :2364, :2442),
 which the model does not have. This module holds definitions only; `Runtime.Header.OfNat`
 states the executions of their scalar branch.
 
@@ -41,9 +41,9 @@ at the types of `NatCompareClight.isScalarType` and `NatCompareClight.unboxType`
   (`names kind`).
 
 The section `lean_intN_of_nat` holds the same for the externs `Int8.ofNat`, `Int16.ofNat`,
-`Int32.ofNat`, `Int64.ofNat` and `ISize.ofNat`: `lean_int8_of_nat` (lean.h:2382),
-`lean_int16_of_nat` (:2523), `lean_int32_of_nat` (:2663), `lean_int64_of_nat` (:2803) and
-`lean_isize_of_nat` (:2945), each of the form
+`Int32.ofNat`, `Int64.ofNat` and `ISize.ofNat`: `lean_int8_of_nat` (lean.h:2512),
+`lean_int16_of_nat` (:2653), `lean_int32_of_nat` (:2793), `lean_int64_of_nat` (:2933) and
+`lean_isize_of_nat` (:3075), each of the form
 
     static inline uintN_t lean_intN_of_nat(b_lean_obj_arg a) {
         intN_t res;
@@ -53,7 +53,7 @@ The section `lean_intN_of_nat` holds the same for the externs `Int8.ofNat`, `Int
     }
 
 where `lean_isize_of_nat` has `ptrdiff_t` for `intN_t` and `size_t` for `uintN_t`, and the big
-branch calls the external `lean_intN_of_big_int` (lean.h:2369, :2510, :2650, :2790, :2932):
+branch calls the external `lean_intN_of_big_int` (lean.h:2499, :2640, :2780, :2920, :3062):
 
 * `Kind.signedType`, `Kind.intSymbol`, `Kind.intBigSymbol`: the type of `res` and the C symbols;
 * `intOfNatStatement kind pointer ids argument`: the body over the read `argument` of `a`;
@@ -62,12 +62,12 @@ branch calls the external `lean_intN_of_big_int` (lean.h:2369, :2510, :2650, :27
   (`intNames kind`).
 
 The section `lean_intN_of_int` holds the same for the externs `Int8.ofInt`, …, `ISize.ofInt`
-(`lean_int8_of_int`, …, `lean_isize_of_int`, lean.h:2370-2933), whose scalar branch calls
-`lean_scalar_to_int64` (lean.h:1863) instead of `lean_unbox` (`Inner`, `ofIntInner`): their table
+(`lean_int8_of_int`, …, `lean_isize_of_int`, lean.h:2500-3063), whose scalar branch calls
+`lean_scalar_to_int64` (lean.h:1961) instead of `lean_unbox` (`Inner`, `ofIntInner`): their table
 definitions `ofIntDefinition kind`, that of `lean_scalar_to_int64` (`scalarToInt64Definition`).
 
 The section `lean_uintN_of_nat_mk` holds the bodies behind the externs `UInt8.ofBitVec`, …,
-`USize.ofBitVec` (`lean_uint8_of_nat_mk`, lean.h:2156, :2194, :2231, :2269, :2315), which call
+`USize.ofBitVec` (`lean_uint8_of_nat_mk`, lean.h:2254, :2292, :2329, :2367, :2445), which call
 `lean_uintN_of_nat` and then `lean_dec` on their owned argument: their table definitions
 `ofBitVecDefinition kind`.
 -/
@@ -100,11 +100,11 @@ def Kind.width : Kind → UIntHeaderClight.Width
   | .uint64 => .uint64
   | .usize => .usize
 
-/-- The cast of `lean_unbox(a)` in the scalar branch: `(uint8_t)`, `(int16_t)`, `(uint32_t)`,
+/-- The cast of `lean_unbox(a)` in the scalar branch: `(uint8_t)`, `(uint16_t)`, `(uint32_t)`,
 `(uint64_t)`, and none for `lean_usize_of_nat`. -/
 def Kind.narrow : Kind → Option Clight.CType
   | .uint8 => some uint8Type
-  | .uint16 => some BoolHeaderClight.int16Type
+  | .uint16 => some ScalarClight.uint16Type
   | .uint32 => some ScalarClight.uint32Type
   | .uint64 => some uint64Type
   | .usize => none
@@ -280,7 +280,7 @@ def intBigType (kind : Kind) (pointer : Clight.CType) : Clight.CType :=
   .function [pointer] kind.signedType Clight.defaultCallingConvention
 
 /-- The external `lean_intN_of_big_int` of `kind` at `intN_t (lean_object *)` in `context`
-(`lean.h` lines 2369, 2510, 2650, 2790 and 2932), as `ToClight.lowerFunctionDeclaration` lowers its
+(`lean.h` lines 2499, 2640, 2780, 2920 and 3062), as `ToClight.lowerFunctionDeclaration` lowers its
 prototype. -/
 def intBigExternal (context : ToClight.Context) (kind : Kind) : Clight.ExternalFunction :=
   ToClight.externalFunction context kind.intBigSymbol
@@ -381,9 +381,9 @@ def intDefinitions : List UIntHeaderClight.Definition :=
 /-! ## `lean_intN_of_int`
 
 The functions behind the externs `Int8.ofInt`, `Int16.ofInt`, `Int32.ofInt`, `Int64.ofInt` and
-`ISize.ofInt`, `lean_int8_of_int` (lean.h:2370), `lean_int16_of_int` (:2511), `lean_int32_of_int`
-(:2651), `lean_int64_of_int` (:2791) and `lean_isize_of_int` (:2933), are those of
-`lean_intN_of_nat` with `lean_scalar_to_int64(a)` (lean.h:1863) in place of `lean_unbox(a)`:
+`ISize.ofInt`, `lean_int8_of_int` (lean.h:2500), `lean_int16_of_int` (:2641), `lean_int32_of_int`
+(:2781), `lean_int64_of_int` (:2921) and `lean_isize_of_int` (:3063), are those of
+`lean_intN_of_nat` with `lean_scalar_to_int64(a)` (lean.h:1961) in place of `lean_unbox(a)`:
 
     static inline uintN_t lean_intN_of_int(b_lean_obj_arg a) {
         intN_t res;
@@ -395,7 +395,7 @@ The functions behind the externs `Int8.ofInt`, `Int16.ofInt`, `Int32.ofInt`, `In
 where `lean_int64_of_int` does not cast. `lean_scalar_to_int64` is the Clight1 body of
 `lean_scalar_to_int` at the return type `int64_t`
 (`NatCompareClight.clight1ScalarToIntFunction`); the `assert` of both is empty, as `lean.h`
-defines it under `NDEBUG` (lean.h:71-78). -/
+defines it under `NDEBUG` (lean.h:88-95). -/
 
 /-- The inner call of `lean_intN_of_int`: `lean_scalar_to_int64` at `scalarToInt64`, at
 `int64_t`, cast to `intN_t` except for `lean_int64_of_int`. -/
@@ -450,9 +450,9 @@ def scalarToInt64Definition : UIntHeaderClight.Definition :=
 
 The functions behind the externs `UInt8.ofBitVec`, `UInt16.ofBitVec`, `UInt32.ofBitVec`,
 `UInt64.ofBitVec` and `USize.ofBitVec` (the constructors `UInt8.mk`, …, `USize.mk` of lean.h's
-remarks), `lean_uint8_of_nat_mk` (lean.h:2156), `lean_uint16_of_nat_mk` (:2194),
-`lean_uint32_of_nat_mk` (:2231), `lean_uint64_of_nat_mk` (:2269) and `lean_usize_of_nat_mk`
-(:2315), each of the form
+remarks), `lean_uint8_of_nat_mk` (lean.h:2254), `lean_uint16_of_nat_mk` (:2292),
+`lean_uint32_of_nat_mk` (:2329), `lean_uint64_of_nat_mk` (:2367) and `lean_usize_of_nat_mk`
+(:2445), each of the form
 
     static inline uintN_t lean_uintN_of_nat_mk(lean_obj_arg a) {
       uintN_t r = lean_uintN_of_nat(a); lean_dec(a); return r;
@@ -462,7 +462,7 @@ remarks), `lean_uint8_of_nat_mk` (lean.h:2156), `lean_uint16_of_nat_mk` (:2194),
 `lean_uintN_of_nat(a)` into the temporary `_t'1` and the assignment of the variable `r`
 (`makeseq`), the statement `lean_dec(a);` into the call without a result (`makeseq`) and
 `return r;` into `Ssequence Sskip (Sreturn ...)`; the block nests the three to the right. The
-argument is owned, so `lean_dec` (lean.h:730) releases it: on a scalar `a` it only tests
+argument is owned, so `lean_dec` (lean.h:750) releases it: on a scalar `a` it only tests
 `lean_is_scalar`, on a heap `a` (for `lean_uint64_of_nat_mk` and `lean_usize_of_nat_mk`, a
 natural number at least 2^63) it calls `lean_dec_ref`. -/
 

@@ -167,11 +167,6 @@ theorem CallsReach.steps {program : CheckedProgram} {runtime : Concrete.Runtime.
     exact ⟨_, .cons (.setTemp (evalExpr?_sound (frame.evalVar _) (hvalue memory))) steps⟩
   | @call var result identifier callee args pending temps vs v target hargs hcallee _ ih =>
     intro memory frame
-    have laws := (globalEnvironmentAtEveryMemory program runtime).atMemory memory
-    have resolution := laws.functionDefinitionResolution target.namesNodup identifier
-      (.internal callee) target.member
-    have hlocal : locals identifier = none :=
-      ClightSemantics.FunctionEntry1.localAbsent entry target.absent
     obtain ⟨callMemory, preservation, callRun⟩ := hcallee.callReturn memory
     obtain ⟨var', statement', pending', temps', reached, stopped, frame', run⟩ :=
       ih (frame.preserved preservation)
@@ -179,32 +174,19 @@ theorem CallsReach.steps {program : CheckedProgram} {runtime : Concrete.Runtime.
     obtain ⟨traces, steps⟩ :=
       callRun function result locals temps (pendingContinuation pending continuation)
     obtain ⟨restTraces, restSteps⟩ := run continuation
-    exact ⟨_, .cons (.call rfl
-      (.lvalue (.global hlocal resolution.symbol)
-        (laws.fundefDereference (.internal callee) resolution.block))
-      (evalArgs?_sound (frame.evalVar temps) (hargs memory))
-      ((laws.findFunctionAtZero _).trans resolution.functionPointer) rfl) <|
+    exact ⟨_, .cons (target.callStep (FunctionEntry1.localAbsent entry target.absent)
+      (evalArgs?_sound (frame.evalVar temps) (hargs memory))) <|
       steps.trans restSteps⟩
   | @external var result identifier externalFunction argumentTypes resultType convention args
       pending temps vs v target hargs hcall _ ih =>
     intro memory frame
-    have laws := (globalEnvironmentAtEveryMemory program runtime).atMemory memory
-    have resolution := laws.functionDefinitionResolution target.namesNodup identifier
-      (.external externalFunction argumentTypes resultType convention) target.member
-    have hlocal : locals identifier = none :=
-      ClightSemantics.FunctionEntry1.localAbsent entry target.absent
     obtain ⟨trace, callMemory, preservation, hexternal⟩ := hcall memory
     obtain ⟨var', statement', pending', temps', reached, stopped, frame', run⟩ :=
       ih (frame.preserved preservation)
     refine ⟨var', statement', pending', temps', reached, stopped, frame', fun continuation => ?_⟩
     obtain ⟨restTraces, restSteps⟩ := run continuation
-    exact ⟨_, .cons (.call rfl
-      (.lvalue (.global hlocal resolution.symbol)
-        (laws.fundefDereference (.external externalFunction argumentTypes resultType convention)
-          resolution.block))
-      (evalArgs?_sound (frame.evalVar temps) (hargs memory))
-      ((laws.findFunctionAtZero _).trans resolution.functionPointer) rfl) <|
-      .cons (.externalFunction hexternal) (.cons .returnState restSteps)⟩
+    exact ⟨_, (target.callSteps (FunctionEntry1.localAbsent entry target.absent)
+      (evalArgs?_sound (frame.evalVar temps) (hargs memory)) hexternal).trans restSteps⟩
   | next _ ih =>
     intro memory frame
     obtain ⟨var', statement', pending', temps', reached, stopped, frame', run⟩ := ih frame

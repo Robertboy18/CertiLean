@@ -214,7 +214,7 @@ def addMembers (hooks : Module.Hooks) (module : Module.Context) (inline : Bool)
 inline-closure header (`Closing.Input.inlineClosure … = true`, by `rfl`), and its cost; it throws
 when `f` is neither of the line route nor of the line route after partial applications. -/
 def addInlineClosure (hooks : Module.Hooks) (context : Context) : TermElabM (Name × Nat) := do
-  let ns := context.f ++ `certified
+  let ns := certileanNamespace (← getEnv) context.f
   unless context.line || context.papLine do
     throwError "counted: {context.f} is not of the line route"
   let inlineName := ns ++ `inline_closure
@@ -248,7 +248,7 @@ runtime and projection identifiers under the profile `BodyProfile.header`
 -/
 def certifyModule (hooks : Module.Hooks) (context : Context) (module : Module.Context)
     (increments : Nat) : TermElabM Outcome := do
-  let ns := context.f ++ `certified
+  let ns := certileanNamespace (← getEnv) context.f
   let inputType := mkConst ``Closing.Input
   let (callees, calleeCosts) ← addMembers hooks module context.header
   let mut theorems : Array (Name × Nat) := calleeCosts

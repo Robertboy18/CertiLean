@@ -726,10 +726,9 @@ open CertiLean.EmitC.Simulation
 
 namespace LocatedRoot
 
-/--
-Attach an exact concrete return leaf to its emitted body root.
--/
-theorem returnBodyResources
+section ReturnBody
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -760,6 +759,13 @@ theorem returnBodyResources
     (sourceTyped :
       SourceStateTyped directContext sourceState)
     (rootExtension : rootAllocation.Extends allocation)
+
+include root sourceTyped rootExtension
+
+/--
+Attach an exact concrete return leaf to its emitted body root.
+-/
+theorem returnBodyResources
     (sourceRead : sourceState.read fvarId = some sourceValue) :
     Nonempty
       (ReturnBodyResources
@@ -786,36 +792,6 @@ theorem returnBodyResources
 The actual emitted body exactly simulates one source return.
 -/
 theorem returnBodyCertificate
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {functionEntry :
-      ClightSemantics.FunctionEntry (clightModel program runtime)}
-    {lowered : ToClight.LoweredFunction}
-    {continuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {entryLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {entryTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {rootAllocation allocation : BlockAllocation}
-    {outerMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceState : Runtime.State}
-    {fvarId : Lean.FVarId}
-    {sourceValue : Runtime.Value}
-    {emitted :
-      EmittedFunctionStartPlacement directContext (.return fvarId)
-        LP64ClightContext.context lowered continuation}
-    (root :
-      LocatedRoot program runtime projectionIds directContext
-        lowered continuation entryLocals entryTemps allocation outerMemory
-        sourceJoins sourceState (.return fvarId) emitted)
-    (sourceTyped :
-      SourceStateTyped directContext sourceState)
-    (rootExtension : rootAllocation.Extends allocation)
     (sourceRead : sourceState.read fvarId = some sourceValue) :
     Nonempty
       (BodyCertificate
@@ -828,6 +804,8 @@ theorem returnBodyCertificate
       root.returnBodyResources sourceTyped rootExtension sourceRead with
     ⟨resources⟩
   exact ⟨resources.toBodyCertificate⟩
+
+end ReturnBody
 
 end LocatedRoot
 

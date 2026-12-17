@@ -9,6 +9,7 @@ import CertiLean.EndToEnd.SingleParameter
 import CertiLean.EndToEnd.Closing.Object
 import CertiLean.Runtime.Concrete.CtorRead
 import CertiLean.Simulation.Concrete.Reads.Entry
+import CertiLean.Simulation.Concrete.Root.Section
 
 /-!
 # The generated function of `wrapOf`
@@ -479,28 +480,11 @@ theorem wrapOfLocatedRoot
         wrapOfLowered continuation entryLocals entryTemps
         (BlockAllocation.entry entryMemory.nextBlock) entryMemory JoinEnv.empty
         (wrapOfEntryState x) wrapOfCode (wrapOfPlacement runtime continuation)) :=
-  (wrapOfRootEnvironment projectionIds continuation entry).toLocatedEntry
-    (outerMemory := entryMemory) rfl
-    (baseContext := resolved.context WrapOf.runtime)
-    (declaration := wrapOfDeclaration)
+  (wrapOfRootEnvironment projectionIds continuation entry).toLocatedSection
+    (outerMemory := entryMemory) rfl functionSectionCertificate wrapOfDeclaration_mem
     rfl wrapOfRequireFunction_eq (by decide +kernel) wrapOfValue_eq wrapOfDefinition_eq
-    (functionSectionCertificate.functionParametersCNamesReady wrapOfDeclaration_mem)
-    (functionSectionCertificate.boxedEntryParametersReady wrapOfDeclaration_mem)
-    (functionSectionCertificate.codeGeneratedLabelsUnique wrapOfDeclaration_mem
-      wrapOfValue_eq)
-    LP64ClightContext.sourceIdentifiersInjective
-    (functionSectionCertificate.codeCNamesReady wrapOfDeclaration_mem wrapOfValue_eq)
-    (functionSectionCertificate.codeJoinResolutionReady wrapOfDeclaration_mem
-      wrapOfValue_eq)
-    (functionSectionCertificate.codeJumpTypesReady wrapOfDeclaration_mem wrapOfValue_eq)
     wrapOfSelfCallsReady
     ⟨wrapOfPartialApplicationsReady runtime⟩
-    (functionSectionCertificate.codeObjectRepresentationsReady
-      wrapOfDeclaration_mem wrapOfValue_eq)
-    (functionSectionCertificate.codeScalarBoxingReady wrapOfDeclaration_mem
-      wrapOfValue_eq)
-    (functionSectionCertificate.codeReturnTypesReady wrapOfDeclaration_mem
-      wrapOfValue_eq)
     (PartialApplicationLocalReadiness.Environment.empty
       ⟨wrapOfPartialApplicationLocalsReady⟩)
 

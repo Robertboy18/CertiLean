@@ -57,10 +57,13 @@ def Program.names (P : Program) : List Name := P.decls.map (·.name)
 `Int.decEq`, `Int.decLt` and `Int.decLe`, `Int.ofNat` (`@[extern "lean_nat_to_int"]`), the
 `toNat` externs `USize.toNat`, `UInt8.toNat`, `UInt16.toNat`, `UInt32.toNat` and `UInt64.toNat`,
 and the other constants with their C names (`externNames`, generated from the `@[extern]`
-attributes), and the externs of the header rows (`rowNames`), among them `UInt8.decEq`
+attributes), `getObjTagNat` (`@[extern "lean_obj_tag_nat"]`, the extern of `T.ctorIdx._impl` that
+Lean 4.37 compiles `T.ctorIdx` of a type with several constructors to; it reads the header of
+its argument, `Source.Model.Prim.objTagNat`, and has no Lean definition to agree with), and the
+externs of the header rows (`rowNames`), among them `UInt8.decEq`
 (`@[extern "lean_uint8_dec_eq"]`). -/
 def primNames : List Name :=
-  externNames ++ rowNames
+  externNames ++ ``getObjTagNat :: rowNames
 
 attribute [local instance high] CertiLean.EmitC.Utf8.Name.bytesDecEq CertiLean.EmitC.Utf8.Name.bytesBEq in
 /-- No name of `externNames` has a header row. -/

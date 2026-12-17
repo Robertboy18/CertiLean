@@ -73,8 +73,11 @@ applications, `reset` and `reuse` empty.
   on every word, by one constructor over the narrow kinds (`Prim.uintToNat`,
   `ScalarKind.narrowToNat?`: the tagged `Nat` of the word, below `2 ^ 32`; its premises are the
   conversion of the kind and a word of the kind, with no additional small-Nat-bound premise),
-  and every other
-  constant with the C function of one of these externs as that extern (`Prim.cAlias`, over the
+  `getObjTagNat` on a constructor value (`Prim.objTagNat`, `lean_obj_tag_nat`, lean.h:768-770:
+  the state kept and the tagged tag `objectTag?` of a tagged scalar below `2 ^ 32` or of a heap
+  constructor; every other value has no step, so a claim over source runs says nothing about
+  `getObjTagNat` of it), and every
+  other constant with the C function of one of these externs as that extern (`Prim.cAlias`, over the
   table `Source.externTable` generated from the `@[extern]` attributes: `Nat.beq` steps as
   `Nat.decEq`, `Nat.ble` as `Nat.decLe`, `USize.toBitVec` as `USize.toNat`, `UInt8.toBitVec`,
   `UInt16.toBitVec`, `UInt32.toBitVec` and `UInt64.toBitVec` as `UInt8.toNat`, `UInt16.toNat`,
@@ -89,8 +92,8 @@ applications, `reset` and `reuse` empty.
   closed relation of every program accepted by the guard is deterministic (results and final
   states).
 * `natLiteral_contract`: the literal rule. A `Nat` literal evaluates exactly like a `Nat`-valued
-  extern result; EmitC prints literals below `2^32` as `lean_unsigned_to_nat` and the others as
-  `lean_cstr_to_nat` (Lean 4.35 `LCNF/EmitC.lean:704-707`), and both return that.
+  extern result. EmitC uses `lean_unsigned_to_nat` below `2^32`, `lean_uint64_to_nat` from
+  `2^32` to `2^64 - 1`, and `lean_cstr_to_nat` thereafter (`LCNF/EmitC.lean:704-709`).
 * `natSpec`, `natBoolSpec`, `redArgSpec`: the specifications of compiled `Nat → Nat` and
   `Nat → Bool` functions and of a compiled root's `_redArg` (erased argument, `boolVal` result).
 * `uint32Spec`, `uint32_step`, `uint32_source`: the specification of a function `f : A → UInt32`
@@ -982,6 +985,20 @@ theorem NatAbsKept.read_eq {i : Int} {va : Value} {s kept : State} (h : NatAbsKe
 
 /-! ## The modeled externs -/
 
+/-- The tag that `lean_obj_tag` reads from a constructor value of `s`, which `lean_obj_tag_nat`
+boxes (`lean.h:768-770`, the step of `getObjTagNat`, `Prim.objTagNat`): the payload of a tagged
+scalar below `2 ^ 32`, the header tag of a heap object whose payload is a constructor, and `none`
+on every other value (a tagged scalar at or above `2 ^ 32`, whose payload the `unsigned` result of
+`lean_obj_tag` truncates; a closure, array, string or MPZ object; an unboxed scalar). -/
+def objectTag? (s : State) : Value → Option Nat
+  | .tagged payload => if payload < UInt32.size then some payload else none
+  | .heap address =>
+      (s.heap address).bind fun object =>
+        match object.payload with
+        | .constructor .. => some object.header.tag
+        | _ => none
+  | .scalar _ => none
+
 /-- The externs of `Source.primNames`, each defined by its kernel function: the `Nat` externs,
 the `Int` comparisons and `Int.ofNat` on represented arguments, the `Int` arithmetic externs of
 `IntOp` on represented arguments (`intArith`, one constructor over the table, `IntOp.Result`:
@@ -1015,7 +1032,14 @@ a tagged `n` with `n < bound` (`uintOfBitVec`, one constructor over the kinds of
 `ScalarKind.ofBitVecName`: the state kept and the word `kind.ofNatWord n` of `uintOfNat`, the
 small branch of `lean_uint8_of_nat_mk`, …, `lean_usize_of_nat_mk`, whose `lean_dec` of the tagged
 argument does nothing; an `n` at or above `2 ^ 63`, an MPZ object of a `UInt64.ofBitVec` or
-`USize.ofBitVec` call, takes `lean_uintN_of_big_nat` and `lean_dec_ref` and has no step), every
+`USize.ofBitVec` call, takes `lean_uintN_of_big_nat` and `lean_dec_ref` and has no step),
+`getObjTagNat` on an erased type argument and a constructor value `v` (`objTagNat`, the extern of
+`T.ctorIdx._impl`, the code that Lean 4.37 compiles for `T.ctorIdx` of a type with several
+constructors; it has no kernel function, and its step is the C function: the state kept and the
+tagged `Nat` of the tag `objectTag? s v` that `lean_box(lean_obj_tag(o))` of `lean_obj_tag_nat`
+returns, lean.h:768-770, where `v` is a tagged scalar below `2 ^ 32` or a heap constructor; on any
+other value, a closure, array or MPZ object or a larger scalar, the extern has no step, so a claim
+over source runs says nothing about such a call), every
 extern
 with a header row
 on the words of its arguments (`row`, `rowCall?`), and every other constant whose C name is the
@@ -1077,6 +1101,8 @@ inductive Prim : Name → List Value → State → State → Value → Prop
   | uintOfBitVec {s : State} {kind : ScalarKind} {name : Name} {n : Nat}
       (named : kind.ofBitVecName = name) (small : n < bound) :
       Prim name [.tagged n] s s (.scalar (kind.scalar (kind.ofNatWord n)))
+  | objTagNat {s : State} {erased v : Value} {t : Nat} (tag : objectTag? s v = some t) :
+      Prim ``getObjTagNat [erased, v] s s (.tagged t)
   | row {s : State} {name : Name} {arguments : List Value} {r : Value}
       (h : rowCall? name arguments = some r) : Prim name arguments s s r
   | cAlias {s s' : State} {name f : Name} {arguments : List Value} {r : Value}
@@ -1222,7 +1248,8 @@ def prim : CallRel rt := Prim
 theorem Prim.mem_primNames {f : Name} {vs : List Value} {s s' : State} {r : Value}
     (h : Prim f vs s s' r) : f ∈ primNames := by
   cases h with
-  | row h => exact List.mem_append_right _ (rowCall?_mem h)
+  | row h => exact List.mem_append_right _ (List.mem_cons_of_mem _ (rowCall?_mem h))
+  | objTagNat _ => exact List.mem_append_right _ List.mem_cons_self
   | cAlias named ne _ =>
       exact List.mem_append_left _ ((eq_or_mem_of_canonical named).resolve_left ne)
   | uintToNat named =>
@@ -1319,28 +1346,33 @@ theorem Prim.frame {f : Name} {vs : List Value} {s s' : State} {r : Value} (hs :
     · exact .inr (.inr ⟨_, _, _, increment, drop, grow⟩)
   | _ => exact ⟨.inl (Grow.refl _), hs, fun _ => rfl⟩
 
+/-- A primitive step of an extern with a header row (`rowNames`) keeps the state and returns the
+row call of its arguments: every other constructor names another function. -/
+theorem Prim.row_inv {f : Name} (hrow : f ∈ rowNames) {vs : List Value} {s s' : State}
+    {r : Value} (h : Prim f vs s s' r) : s' = s ∧ rowCall? f vs = some r := by
+  cases h with
+  | row call => exact ⟨rfl, call⟩
+  | objTagNat _ => exact absurd hrow (by decide +kernel)
+  | cAlias named ne _ =>
+      exact absurd ((canonical_of_not_mem fun mem =>
+        not_mem_rowNames_of_mem_externNames _ mem hrow).symm.trans named) ne
+  | uintToNat named =>
+      exact absurd hrow (narrowToNatNames_facts _ (ScalarKind.mem_narrowToNatNames named)).2.2
+  | uintOfNat named =>
+      exact absurd hrow (ofNatNames_facts _ (ScalarKind.ofNatName_mem named)).2.2.1
+  | intOfInt named =>
+      exact absurd hrow (ofIntNames_facts _ (ScalarKind.ofIntName_mem named)).2.2.1
+  | uintOfBitVec named =>
+      exact absurd hrow (ofBitVecNames_facts _ (ScalarKind.ofBitVecName_mem named)).2.2.1
+  | intArith => exact absurd hrow (IntOp.facts ‹IntOp›).2.2.1
+  | _ => exact absurd hrow (not_mem_rowNames_of_mem_externNames _ (by mem_by_index))
+
 /-- A primitive step of a name with a row call keeps the state and returns that call's
 result. -/
 theorem Prim.of_rowCall? {f : Name} {vs : List Value} {s s' : State} {r r' : Value}
     (h : Prim f vs s s' r) (call : rowCall? f vs = some r') : s' = s ∧ r = r' := by
-  cases h with
-  | row h => exact ⟨rfl, Option.some.inj (h.symm.trans call)⟩
-  | cAlias named ne _ => exact absurd ((canonical_of_rowCall? call).symm.trans named) ne
-  | uintToNat named =>
-      exact absurd (rowCall?_mem call)
-        (narrowToNatNames_facts _ (ScalarKind.mem_narrowToNatNames named)).2.2
-  | uintOfNat named =>
-      exact absurd (rowCall?_mem call) (ofNatNames_facts _ (ScalarKind.ofNatName_mem named)).2.2.1
-  | intOfInt named =>
-      exact absurd (rowCall?_mem call) (ofIntNames_facts _ (ScalarKind.ofIntName_mem named)).2.2.1
-  | uintOfBitVec named =>
-      exact absurd (rowCall?_mem call)
-        (ofBitVecNames_facts _ (ScalarKind.ofBitVecName_mem named)).2.2.1
-  | intArith => exact absurd (rowCall?_mem call) (IntOp.facts ‹IntOp›).2.2.1
-  | _ =>
-      -- the step's name is in `externNames` (by its index, as in `Prim.mem_primNames`), so it
-      -- has no header row: no `decide` of `Name` equality against every row name
-      exact absurd (rowCall?_mem call) (not_mem_rowNames_of_mem_externNames _ (by mem_by_index))
+  obtain ⟨same, actual⟩ := h.row_inv (rowCall?_mem call)
+  exact ⟨same, Option.some.inj (actual.symm.trans call)⟩
 
 attribute [local instance high] CertiLean.EmitC.Utf8.Name.bytesDecEq CertiLean.EmitC.Utf8.Name.bytesBEq in
 /-- **A primitive step of a wide `toNat` extern is its literal step.** A primitive step of
@@ -1541,6 +1573,29 @@ theorem Prim.intArith_inv {op : IntOp} {vs : List Value} {s s' : State} {r : Val
     subst hg; exact absurd (ScalarKind.ofBitVecName_mem named) facts.2.2.2.2.2.2
   | _ => exact absurd hg.symm (IntOp.name_ne (by decide +kernel))
 
+/-- A `getObjTagNat` step reads the second argument, ignores the first and keeps the state. -/
+theorem Prim.objTagNat_inv {arguments : List Value} {state finalState : State} {result : Value}
+    (step : Prim ``getObjTagNat arguments state finalState result) :
+    ∃ erased value tag, arguments = [erased, value] ∧ finalState = state ∧
+      objectTag? state value = some tag ∧ result = .tagged tag := by
+  have notExtern : ``getObjTagNat ∉ externNames := by decide +kernel
+  generalize named : ``getObjTagNat = name at step
+  cases step with
+  | objTagNat read => exact ⟨_, _, _, rfl, rfl, read, rfl⟩
+  | row call => subst named; exact absurd (rowCall?_mem call) (by decide +kernel)
+  | cAlias canon different _ =>
+    subst named; exact absurd ((eq_or_mem_of_canonical canon).resolve_left different) notExtern
+  | uintToNat kind =>
+    subst named; exact absurd (narrowToNatNames_facts _ (ScalarKind.mem_narrowToNatNames kind)).1 notExtern
+  | uintOfNat kind =>
+    subst named; exact absurd (ofNatNames_facts _ (ScalarKind.ofNatName_mem kind)).1 notExtern
+  | intOfInt kind =>
+    subst named; exact absurd (ofIntNames_facts _ (ScalarKind.ofIntName_mem kind)).1 notExtern
+  | uintOfBitVec kind =>
+    subst named; exact absurd (ofBitVecNames_facts _ (ScalarKind.ofBitVecName_mem kind)).1 notExtern
+  | intArith => exact absurd named (IntOp.name_ne (by decide +kernel))
+  | _ => exact absurd named (by decide)
+
 /-- The externs are deterministic: two calls of one extern on the same arguments from the same
 state end in the same state with the same result. -/
 theorem Prim.det : CallRel.Det prim := by
@@ -1553,6 +1608,10 @@ theorem Prim.det : CallRel.Det prim := by
   | row call =>
     obtain ⟨rfl, rfl⟩ := h₂'.of_rowCall? call
     exact ⟨rfl, rfl⟩
+  | objTagNat read =>
+    obtain ⟨_, _, _, same, rfl, otherRead, rfl⟩ := h₂'.objTagNat_inv
+    cases same
+    exact ⟨rfl, congrArg Value.tagged (Option.some.inj (read.symm.trans otherRead))⟩
   | natAdd ha hb hr | natSub ha hb hr | natMul ha hb hr =>
     cases h₂ <;> first
       | exact absurd hg (by decide)

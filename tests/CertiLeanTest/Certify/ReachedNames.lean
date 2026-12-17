@@ -94,4 +94,15 @@ CertiLean.Tactic.ReachedNamesTests.keep.certified.typed CertiLean.Tactic.Reached
       IO.println s!"{CertiLeanCertify.claimTheorem env source (some #[])} \
         {CertiLeanCertify.claimTheorem env source}"
 
+run_cmd
+  let env ← getEnv
+  let source := ``pass ++ `certified.refines
+  let reached := ``pass.certified.refines_reached
+  let report := fun generated => CertiLeanCertify.claimReport env
+    (CertiLeanCertify.claimTheorem env source (some generated))
+  unless report #[] == (none, s!"no theorem {source}") do
+    throwError "a namesake replaced a missing theorem"
+  unless report #[reached] == (none, "unclassified statement Eq") do
+    throwError "a theorem outside the claim language was reported as classified"
+
 end CertiLean.Tactic.ReachedNamesTests

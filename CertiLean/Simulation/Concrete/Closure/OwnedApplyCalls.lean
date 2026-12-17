@@ -533,7 +533,7 @@ theorem MatchedApplyClosure.keepsReadyOn_shared
     (argumentsReady : CertiLean.Runtime.ArgumentsReady (closure :: ready ++ frame) state true) :
     CertiLean.Runtime.ArgumentsReady (result :: frame) finalState true := by
   obtain ⟨address, object, function, fixedArgs, incremented, returnState, rfl, lookup, _, payload,
-    _, _, steps, called, decrement⟩ := applied
+    _, _, steps, called, release⟩ := applied
   obtain ⟨references, single⟩ := argumentsReady.2.2.1 address object lookup
   have incrementedReady := CertiLean.Runtime.ArgumentsReady.increments steps argumentsReady
     (fun _ member => .closureField (.root (by simp)) lookup single payload member)
@@ -548,9 +548,7 @@ theorem MatchedApplyClosure.keepsReadyOn_shared
     (by rw [List.append_assoc]; exact perm.append_left fixedArgs)
     (fun value member => increments steps argumentsReady.2.1 value (bigs value member))
     (fun _ none => nomatch none) arranged
-  cases decrement with
-  | genericHeap _ release =>
-    exact (returned.perm (List.Perm.swap _ _ _)).release (release.append (result :: frame))
+  exact (returned.perm (List.Perm.swap _ _ _)).release (release.append (result :: frame))
 
 /-- A shared application of calls that keep worklists ready and take no stopped count keeps its
 values ready (`keepsReadyOn_shared` with no further values). -/
@@ -639,30 +637,27 @@ theorem MatchedApplyClosure.keepsCounts
     (calls : CallsKeepCounts call) : ApplicationsKeepCounts (MatchedApplyClosure call) := by
   intro _ _ state _ _ applied address kept lookup
   rcases applied with ⟨⟨_, _, _, _, _, rfl, _, _, _, _, _, called, rfl⟩, _⟩ |
-    ⟨⟨_, _, _, fixedArgs, _, _, rfl, _, _, _, _, _, increments, called, decrement⟩, _⟩
+    ⟨⟨_, _, _, fixedArgs, _, _, rfl, _, _, _, _, _, increments, called, release⟩, _⟩
   · rcases calls called address kept (CertiLean.Runtime.State.eraseObject_heap_some lookup).2
       with ⟨before, beforeLookup, room⟩ | fresh
     · exact .inl ⟨before, beforeLookup, fun n fits => (room n fits).mono (Nat.le_add_right _ _)⟩
     · exact .inr fresh
-  · cases decrement with
-    | genericHeap _ release =>
-      obtain ⟨returned, returnedLookup, ⟨_, -, returnedRoom⟩, returnedOne⟩ :=
-        release.keepsRoom lookup
-      rcases calls called address returned returnedLookup with
-        ⟨middle, middleLookup, middleRoom⟩ | ⟨fresh, one⟩
-      · obtain ⟨before, beforeLookup, beforeRoom⟩ := increments.keepsRoom middleLookup
-        refine .inl ⟨before, beforeLookup, fun n fits =>
-          (returnedRoom n ((middleRoom _ (beforeRoom n fits)).mono ?_)).mono
-            (Nat.le_add_right _ _)⟩
-        simp only [List.count_append]
-        omega
-      · refine .inr ⟨?_, returnedOne one⟩
-        cases before : state.heap address with
-        | none => rfl
-        | some _ =>
-          obtain ⟨_, after, _⟩ := increments.keeps before
-          rw [after] at fresh
-          cases fresh
+  · obtain ⟨returned, returnedLookup, ⟨_, -, returnedRoom⟩, returnedOne⟩ := release.keepsRoom lookup
+    rcases calls called address returned returnedLookup with
+      ⟨middle, middleLookup, middleRoom⟩ | ⟨fresh, one⟩
+    · obtain ⟨before, beforeLookup, beforeRoom⟩ := increments.keepsRoom middleLookup
+      refine .inl ⟨before, beforeLookup, fun n fits =>
+        (returnedRoom n ((middleRoom _ (beforeRoom n fits)).mono ?_)).mono
+          (Nat.le_add_right _ _)⟩
+      simp only [List.count_append]
+      omega
+    · refine .inr ⟨?_, returnedOne one⟩
+      cases before : state.heap address with
+      | none => rfl
+      | some _ =>
+        obtain ⟨_, after, _⟩ := increments.keeps before
+        rw [after] at fresh
+        cases fresh
 
 /-- `ReleasingWordCalls call`: every call of `call` takes no object whose count has stopped,
 releases its arguments and returns a tagged word, like the calls of a closure `List Nat → Bool`
@@ -816,7 +811,7 @@ theorem MatchedApplyClosure.keepsUnreached
   rcases applied with ⟨⟨address, object, function, fixedArgs, returnState, rfl, lookup, one,
       payload, _, _, called, rfl⟩, inPlace⟩ |
     ⟨⟨address, object, function, fixedArgs, incremented, returnState, rfl, lookup, _, payload, _,
-      _, increments, called, decrement⟩, kept⟩
+      _, increments, called, release⟩, kept⟩
   · have different : target ≠ address := fun same =>
       unreached (by subst same; exact .root (List.mem_cons_self ..))
     have erasedReady : CertiLean.Runtime.ArgumentsReady ((fixedArgs ++ values) ++ rest)
@@ -857,16 +852,14 @@ theorem MatchedApplyClosure.keepsUnreached
               · rw [same]
                 exact List.mem_cons_self ..
               · exact List.mem_cons_of_mem _ (List.mem_append_right _ inRest)))
-    cases decrement with
-    | genericHeap _ release =>
-      refine ⟨((release.heap_of_kept (kept address rfl) different).trans returned).trans
-        (increments.heap_of_not_mem fun member => unreached (reached _ member)),
-        fun reaches => far ?_⟩
-      exact (reaches.of_shapesOf release.shapesOf).mono fun _ member => by
-        rcases List.mem_cons.mp member with same | inRest
-        · rw [same]
-          exact List.mem_cons_self ..
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ inRest)
+    refine ⟨((release.heap_of_kept (kept address rfl) different).trans returned).trans
+      (increments.heap_of_not_mem fun member => unreached (reached _ member)),
+      fun reaches => far ?_⟩
+    exact (reaches.of_shapesOf release.shapesOf).mono fun _ member => by
+      rcases List.mem_cons.mp member with same | inRest
+      · rw [same]
+        exact List.mem_cons_self ..
+      · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ inRest)
 
 /-- Releasing calls keep the objects that their arguments and the other values do not reach,
 also from the state with the applied closure erased; their tagged result reaches nothing, and a

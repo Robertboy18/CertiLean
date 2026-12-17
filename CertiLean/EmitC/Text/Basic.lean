@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EmitC.ListInduction
 import CertiLean.EmitC.Types
+import CertiLean.Tactic.LoweringCases
 
 /-!
 # Rendered text of emitted statements
@@ -66,45 +68,12 @@ theorem emitIncrement_render
       Direct.emitIncrement context fvarId count check = .ok statement) :
     statement.render =
       emittedIncrement value.render count check := by
-  by_cases hcount : count = 1
-  · simp only [Direct.emitIncrement, hobjectLocal, hcount, ite_eq_left]
-      at hemitted
-    change
-      Except.ok
-          (Surface.Statement.expression
-            (Direct.runtimeCallWithPrototype
-              (if check then "lean_inc" else "lean_inc_ref")
-              .void [.leanObjectPointer] [value])) =
-        Except.ok statement at hemitted
-    injection hemitted with hequal
-    rw [← hequal]
-    simp [emittedIncrement, hcount]
-  · cases hliteral : Direct.natLiteral context count with
-    | error error =>
-        simp only [Direct.emitIncrement, hobjectLocal, hcount]
-          at hemitted
-        rw [hliteral] at hemitted
-        change Except.error error = Except.ok statement at hemitted
-        cases hemitted
-    | ok countExpression =>
-        have hcountRender :=
-          Correspondence.integerLiteral_render
-            (context := context) hliteral
-        simp only [Direct.emitIncrement, hobjectLocal, hcount]
-          at hemitted
-        rw [hliteral] at hemitted
-        change
-          Except.ok
-              (Surface.Statement.expression
-                (Direct.runtimeCallWithPrototype
-                  (if check then "lean_inc_n" else "lean_inc_ref_n")
-                  .void [.leanObjectPointer, .size]
-                  [value, countExpression])) =
-            Except.ok statement at hemitted
-        injection hemitted with hequal
-        rw [← hequal]
-        simp [emittedIncrement, hcount,
-          Surface.IntegerSuffix.render, hcountRender]
+  lowering_cases hemitted [Direct.emitIncrement, hobjectLocal] with countOne countExpression
+  · subst hemitted
+    simp [emittedIncrement, hcountOne]
+  · subst hemitted
+    simp [emittedIncrement, hcountOne, Surface.IntegerSuffix.render,
+      Correspondence.integerLiteral_render (context := context) hcountExpression]
 
 /-- `Direct.emitDecrement` succeeds only when `count = 1`. -/
 theorem emitDecrement_count_eq_one
@@ -148,43 +117,14 @@ theorem emitDecrement_render
   subst count
   cases objects with
   | none =>
-      simp only [Direct.emitDecrement, hlocal] at hemitted
-      change
-        Except.ok
-            (Surface.Statement.expression
-              (Direct.runtimeCallWithPrototype
-                (if check then "lean_dec" else "lean_dec_ref")
-                .void Direct.objectParameterTypes [value])) =
-          Except.ok statement at hemitted
-      injection hemitted with hequal
-      rw [← hequal]
+      lowering_cases hemitted [Direct.emitDecrement, hlocal]
+      subst hemitted
       simp [emittedDecrement]
   | some objectCount =>
-      cases hliteral :
-        Direct.natLiteral context objectCount with
-      | error error =>
-          simp only [Direct.emitDecrement, hlocal] at hemitted
-          rw [hliteral] at hemitted
-          change Except.error error = Except.ok statement at hemitted
-          cases hemitted
-      | ok countExpression =>
-          have hcountRender :=
-            Correspondence.integerLiteral_render
-              (context := context) hliteral
-          simp only [Direct.emitDecrement, hlocal] at hemitted
-          rw [hliteral] at hemitted
-          change
-            Except.ok
-                (Surface.Statement.expression
-                  (Direct.runtimeCallWithPrototype
-                    "lean_dec_ref_known" .void
-                    Direct.objectIndexParameterTypes
-                    [value, countExpression])) =
-              Except.ok statement at hemitted
-          injection hemitted with hequal
-          rw [← hequal]
-          simp [emittedDecrement, Surface.IntegerSuffix.render,
-            hcountRender]
+      lowering_cases hemitted [Direct.emitDecrement, hlocal] with countOne countExpression
+      subst hemitted
+      simp [emittedDecrement, Surface.IntegerSuffix.render,
+        Correspondence.integerLiteral_render (context := context) hcountExpression]
 
 /-- The C text `operation(object, offset, value);` of a scalar-field update. -/
 def scalarUpdate
@@ -217,21 +157,9 @@ theorem emitScalarUpdate_render
         operation object.render
           (Correspondence.emittedOffsetExpression wordIndex offset)
           value.render := by
-  simp only [Direct.emitScalarUpdate, hobject, hvalue, hoperation]
-    at hemitted
-  rw [hoffset] at hemitted
-  change
-    Except.ok
-        (Surface.Statement.expression
-          (Direct.runtimeCallWithPrototype operation .void
-            (Direct.scalarUpdateParameterTypes type)
-            [object, offsetExpression, value])) =
-      Except.ok statement at hemitted
-  injection hemitted with hequal
-  rw [← hequal]
-  have hoffsetRender :=
-    Correspondence.offsetExpression_render hoffset
-  simp [scalarUpdate, hoffsetRender]
+  lowering_cases hemitted [Direct.emitScalarUpdate, hobject, hvalue, hoperation, hoffset]
+  subst hemitted
+  simp [scalarUpdate, Correspondence.offsetExpression_render hoffset]
 
 /-- The C text `name = value;` assigning `value` to the C name of the binder of `declaration`. -/
 def assignment
@@ -247,21 +175,14 @@ theorem assignment_render
       Direct.assignment declaration value = .ok statement) :
     statement.render =
       assignment declaration value.render := by
-  cases htype : Direct.ofImpureType declaration.type with
-  | error error =>
-      simp only [Direct.assignment, htype] at hemitted
-      change Except.error error = Except.ok statement at hemitted
-      cases hemitted
-  | ok type =>
-      simp only [Direct.assignment, htype] at hemitted
-      injection hemitted with hequal
-      rw [← hequal]
-      simp [assignment, Surface.Statement.render,
-        Surface.Expr.render]
+  lowering_cases hemitted [Direct.assignment] with type
+  subst hemitted
+  simp [assignment, Surface.Statement.render, Surface.Expr.render]
 
 /-- The C text of an LCNF literal value: the decimal value for 8-, 16- and 32-bit integers, with suffix `ULL` for
 `uint64` and also a `(size_t)` cast for `usize`; a `Nat` value `n` below `UInt32.size` as `lean_unsigned_to_nat(nu)`, a
-larger one as `lean_cstr_to_nat` of its quoted digits; a string as `lean_mk_string_unchecked` of the quoted string, its
+larger one below `UInt64.size` as `lean_uint64_to_nat(nULL)`, otherwise as `lean_cstr_to_nat` of
+its quoted digits; a string as `lean_mk_string_unchecked` of the quoted string, its
 UTF-8 byte size and its length. -/
 def literalValue : LitValue → String
   | .uint8 value =>
@@ -278,6 +199,9 @@ def literalValue : LitValue → String
       if value < UInt32.size then
         Correspondence.call
           "lean_unsigned_to_nat" [toString value ++ "u"]
+      else if value < UInt64.size then
+        Correspondence.call
+          "lean_uint64_to_nat" [toString value ++ "ULL"]
       else
         Correspondence.call
           "lean_cstr_to_nat" [Surface.quoteString (toString value)]
@@ -317,22 +241,10 @@ theorem emitLiteralValue_render
       simpa [literalValue, Surface.IntegerSuffix.render] using
         hliteral
   | usize literal =>
-      cases hliteral :
-          Direct.integerLiteral context literal.toNat
-            .unsignedLongLong with
-      | error error =>
-          simp only [Direct.emitLiteralValue, hliteral] at hemitted
-          change Except.error error = Except.ok value at hemitted
-          cases hemitted
-      | ok integer =>
-          simp only [Direct.emitLiteralValue, hliteral] at hemitted
-          injection hemitted with hequal
-          rw [← hequal]
-          have hinteger :=
-            Correspondence.integerLiteral_render hliteral
-          simp [literalValue, Surface.Expr.render,
-            Surface.CType.render, Surface.IntegerSuffix.render,
-            hinteger, String.append_assoc]
+      lowering_cases hemitted [Direct.emitLiteralValue] with integer
+      subst hemitted
+      simp [literalValue, Surface.Expr.render, Surface.CType.render, Surface.IntegerSuffix.render,
+        Correspondence.integerLiteral_render hinteger, String.append_assoc]
   | nat literal =>
       by_cases hsmall : literal < UInt32.size
       · cases hliteral :
@@ -351,38 +263,25 @@ theorem emitLiteralValue_render
               Correspondence.integerLiteral_render hliteral
             simp [literalValue, hsmall,
               Surface.IntegerSuffix.render, hinteger]
-      · simp only [Direct.emitLiteralValue, hsmall] at hemitted
-        injection hemitted with hequal
-        rw [← hequal]
-        simp [literalValue, hsmall,
-          Surface.Expr.render]
-  | str literal =>
-      cases hbytes :
-          Direct.natLiteral context literal.utf8ByteSize with
-      | error error =>
-          simp only [Direct.emitLiteralValue, hbytes] at hemitted
-          change Except.error error = Except.ok value at hemitted
-          cases hemitted
-      | ok bytes =>
-          cases hlength :
-              Direct.natLiteral context literal.length with
+      · by_cases hword : literal < UInt64.size
+        · cases hliteral : Direct.integerLiteral context literal .unsignedLongLong with
           | error error =>
-              simp only [Direct.emitLiteralValue, hbytes, hlength]
-                at hemitted
-              change Except.error error = Except.ok value at hemitted
-              cases hemitted
-          | ok length =>
-              simp only [Direct.emitLiteralValue, hbytes, hlength]
-                at hemitted
-              injection hemitted with hequal
-              rw [← hequal]
-              have hbytesRender :=
-                Correspondence.integerLiteral_render hbytes
-              have hlengthRender :=
-                Correspondence.integerLiteral_render hlength
-              simp [literalValue,
-                Surface.Expr.render, Surface.IntegerSuffix.render,
-                hbytesRender, hlengthRender]
+              simp [Direct.emitLiteralValue, hsmall, hword, hliteral, bind, Except.bind] at hemitted
+          | ok integer =>
+              simp [Direct.emitLiteralValue, hsmall, hword, hliteral, bind, Except.bind,
+                pure, Except.pure] at hemitted
+              subst value
+              simp [literalValue, hsmall, hword, Correspondence.integerLiteral_render hliteral,
+                Surface.IntegerSuffix.render]
+        · simp only [Direct.emitLiteralValue, hsmall, hword, ite_false] at hemitted
+          injection hemitted with hequal
+          rw [← hequal]
+          simp [literalValue, hsmall, hword, Surface.Expr.render]
+  | str literal =>
+      lowering_cases hemitted [Direct.emitLiteralValue] with bytes length
+      subst hemitted
+      simp [literalValue, Surface.Expr.render, Surface.IntegerSuffix.render,
+        Correspondence.integerLiteral_render hbytes, Correspondence.integerLiteral_render hlength]
 
 /-- The statements of a successful `Direct.emitLiteral` render as the `assignment` of `literalValue literal` to
 `declaration`. -/
@@ -397,27 +296,10 @@ theorem emitLiteral_render
     Surface.Statement.renderAll statements =
       assignment declaration
         (literalValue literal) := by
-  cases htype : Direct.ofImpureType declaration.type with
-  | error error =>
-      simp only [Direct.emitLiteral, htype] at hemitted
-      change Except.error error = Except.ok statements at hemitted
-      cases hemitted
-  | ok type =>
-      cases hliteral :
-          Direct.emitLiteralValue context literal with
-      | error error =>
-          simp only [Direct.emitLiteral, htype, hliteral] at hemitted
-          change Except.error error = Except.ok statements at hemitted
-          cases hemitted
-      | ok value =>
-          simp only [Direct.emitLiteral, htype, hliteral] at hemitted
-          injection hemitted with hequal
-          rw [← hequal]
-          have hliteralRender :=
-            emitLiteralValue_render hliteral
-          simp [Surface.Statement.renderAll, Surface.Statement.render,
-            Surface.Expr.render, assignment,
-            hliteralRender]
+  lowering_cases hemitted [Direct.emitLiteral] with type value
+  subst hemitted
+  simp [Surface.Statement.renderAll, Surface.Statement.render, Surface.Expr.render, assignment,
+    emitLiteralValue_render hvalue]
 
 /-- If `declaration` binds the literal `literal`, the statements of a successful `Direct.emitLet` render as the
 `assignment` of `literalValue literal` to `declaration`. -/
@@ -432,25 +314,8 @@ theorem emitLet_literal_render
     Surface.Statement.renderAll statements =
       assignment declaration
         (literalValue literal) := by
-  cases htype : Direct.ofImpureType declaration.type with
-  | error error =>
-      simp only [Direct.emitLet, htype] at hemitted
-      change Except.error error = Except.ok statements at hemitted
-      cases hemitted
-  | ok type =>
-      cases hliteral :
-          Direct.emitLiteral context declaration literal with
-      | error error =>
-          simp only [Direct.emitLet, htype, hvalue, hliteral]
-            at hemitted
-          change Except.error error = Except.ok statements at hemitted
-          cases hemitted
-      | ok literalStatements =>
-          simp only [Direct.emitLet, htype, hvalue, hliteral]
-            at hemitted
-          injection hemitted with hequal
-          rw [← hequal]
-          exact emitLiteral_render hliteral
+  lowering_cases hemitted [Direct.emitLet, hvalue] with type
+  exact emitLiteral_render hemitted
 
 /-- `Surface.Statement.renderAll` of an append is the concatenation of the rendered parts. -/
 theorem statement_renderAll_append
@@ -475,21 +340,10 @@ theorem zeroObject_render
     {value : Surface.Expr}
     (hemitted : Direct.zeroObject context = .ok value) :
     value.render = zeroObject := by
-  cases hliteral : Direct.natLiteral context 0 with
-  | error error =>
-      simp only [Direct.zeroObject, hliteral] at hemitted
-      change Except.error error = Except.ok value at hemitted
-      cases hemitted
-  | ok literal =>
-      simp only [Direct.zeroObject, hliteral] at hemitted
-      injection hemitted with hequal
-      rw [← hequal]
-      have hliteralRender :=
-        Correspondence.integerLiteral_render hliteral
-      simp [zeroObject,
-        Direct.boxCall,
-        Correspondence.runtimeCallWithPrototype_render,
-        Surface.IntegerSuffix.render, hliteralRender]
+  lowering_cases hemitted [Direct.zeroObject] with literal
+  subst hemitted
+  simp [zeroObject, Direct.boxCall, Correspondence.runtimeCallWithPrototype_render, Surface.IntegerSuffix.render,
+    Correspondence.integerLiteral_render hliteral]
 
 /-- The C text `lean_alloc_ctor(cidx, size, scalarSize)` allocating the constructor `info`, where the scalar size is
 `Correspondence.scalarSizeExpression info.usize info.ssize`. -/
@@ -507,41 +361,10 @@ theorem ctorAllocation_render
     (hemitted :
       Direct.ctorAllocation context info = .ok allocation) :
     allocation.render = ctorAllocation info := by
-  cases htag : Direct.natLiteral context info.cidx with
-  | error error =>
-      simp only [Direct.ctorAllocation, htag] at hemitted
-      change Except.error error = Except.ok allocation at hemitted
-      cases hemitted
-  | ok tag =>
-      cases hsize : Direct.natLiteral context info.size with
-      | error error =>
-          simp only [Direct.ctorAllocation, htag, hsize] at hemitted
-          change Except.error error = Except.ok allocation at hemitted
-          cases hemitted
-      | ok size =>
-          cases hscalar :
-              Direct.scalarSizeExpression
-                context info.usize info.ssize with
-          | error error =>
-              simp only [Direct.ctorAllocation, htag, hsize, hscalar]
-                at hemitted
-              change Except.error error = Except.ok allocation
-                at hemitted
-              cases hemitted
-          | ok scalar =>
-              simp only [Direct.ctorAllocation, htag, hsize, hscalar]
-                at hemitted
-              injection hemitted with hequal
-              rw [← hequal]
-              have htagRender :=
-                Correspondence.integerLiteral_render htag
-              have hsizeRender :=
-                Correspondence.integerLiteral_render hsize
-              have hscalarRender :=
-                Correspondence.scalarSizeExpression_render hscalar
-              simp [ctorAllocation,
-                Surface.IntegerSuffix.render, htagRender,
-                hsizeRender, hscalarRender]
+  lowering_cases hemitted [Direct.ctorAllocation] with tag size scalar
+  subst hemitted
+  simp [ctorAllocation, Surface.IntegerSuffix.render, Correspondence.integerLiteral_render htag,
+    Correspondence.integerLiteral_render hsize, Correspondence.scalarSizeExpression_render hscalar]
 
 /-- The C text of one `lean_ctor_set(target, index, argument);` statement per entry `(argument, index)`, in list
 order. -/
@@ -578,27 +401,8 @@ theorem mapM_text_some {α β γ ε : Type} {emit : α → Except ε β} {text :
     (nil : text [] = some (render []))
     (cons : ∀ a b rest bs, emit a = .ok b → text rest = some (render bs) →
       text (a :: rest) = some (render (b :: bs))) :
-    ∀ {xs : List α} {ys : List β}, xs.mapM emit = .ok ys → text xs = some (render ys)
-  | [], ys, h => by
-      simp only [List.mapM_nil, pure, Except.pure] at h
-      injection h with h
-      subst h
-      exact nil
-  | a :: rest, ys, h => by
-      cases ha : emit a with
-      | error e =>
-          simp only [List.mapM_cons, ha, Bind.bind, Except.bind] at h
-          cases h
-      | ok b =>
-          cases hrest : rest.mapM emit with
-          | error e =>
-              simp only [List.mapM_cons, ha, hrest, Bind.bind, Except.bind] at h
-              cases h
-          | ok bs =>
-              simp only [List.mapM_cons, ha, hrest, Bind.bind, Pure.pure, Except.bind, Except.pure] at h
-              injection h with h
-              subst h
-              exact cons a b rest bs ha (mapM_text_some nil cons hrest)
+    ∀ {xs : List α} {ys : List β}, xs.mapM emit = .ok ys → text xs = some (render ys) :=
+  Readiness.mapM_ok_induction (motive := fun xs ys => text xs = some (render ys)) nil cons
 
 /-- Rendering the statements a `mapM` emitter returns: if `text` takes one `piece` per element and each emitted
 statement renders as its element's piece, the rendered statements are `text` of the list. -/
@@ -646,15 +450,9 @@ theorem setEntries_render
       rw [cons])
     (fun entry statement h => by
       rw [emit_eq] at h
-      cases hliteral : Direct.natLiteral context entry.2 with
-      | error error =>
-          simp only [hliteral, Bind.bind, Except.bind] at h
-          cases h
-      | ok literal =>
-          simp only [hliteral, Bind.bind, Pure.pure, Except.bind, Except.pure] at h
-          injection h with h
-          subst h
-          simp [Surface.IntegerSuffix.render, Correspondence.integerLiteral_render hliteral])
+      lowering_cases h with literal
+      subst h
+      simp [Surface.IntegerSuffix.render, Correspondence.integerLiteral_render hliteral])
     hemitted)).symm
 
 /-- If `emitCtorSetEntry` succeeds on every entry, the resulting statements render as `ctorSetEntries` of the rendered
@@ -1054,24 +852,9 @@ theorem functionGlobal_render
     {function : Surface.Expr}
     (hemitted : Direct.functionGlobal info = .ok function) :
     function.render = info.cName := by
-  cases hresult : info.resultType with
-  | error error =>
-      simp only [Direct.functionGlobal, hresult] at hemitted
-      change Except.error error = Except.ok function at hemitted
-      cases hemitted
-  | ok resultType =>
-      cases harguments : info.argumentTypes with
-      | error error =>
-          simp only [Direct.functionGlobal, hresult, harguments]
-            at hemitted
-          change Except.error error = Except.ok function at hemitted
-          cases hemitted
-      | ok argumentTypes =>
-          simp only [Direct.functionGlobal, hresult, harguments]
-            at hemitted
-          injection hemitted with hequal
-          rw [← hequal]
-          simp [Surface.Expr.render]
+  lowering_cases hemitted [Direct.functionGlobal] with resultType argumentTypes
+  subst hemitted
+  simp [Surface.Expr.render]
 
 /-- If `Direct.leanFunctionReference info resultType` succeeds, `functionReference info resultType` is `some` of the
 rendered reference. -/
@@ -1086,66 +869,19 @@ theorem leanFunctionReference_render
       some reference.render := by
   cases hmode : info.referenceMode with
   | ordinary =>
-      cases htype : Direct.ofImpureType resultType with
-      | error error =>
-          simp only [Direct.leanFunctionReference, hmode, htype]
-            at hemitted
-          change Except.error error = Except.ok reference at hemitted
-          cases hemitted
-      | ok surfaceResult =>
-          simp only [Direct.leanFunctionReference, hmode, htype]
-            at hemitted
-          cases hempty : info.signature.params.isEmpty with
-          | true =>
-              simp only [hempty, ite_true] at hemitted
-              injection hemitted with hequal
-              rw [← hequal]
-              simp [functionReference, hmode, Surface.Expr.render]
-          | false =>
-              simp only [hempty] at hemitted
-              have hrender := functionGlobal_render hemitted
-              simp [functionReference, hmode, hrender]
+      lowering_cases hemitted [Direct.leanFunctionReference, hmode] with surfaceResult empty
+      · subst hemitted
+        simp [functionReference, hmode, Surface.Expr.render]
+      · simp [functionReference, hmode, functionGlobal_render hemitted]
   | simpleGround =>
-      cases htype : Direct.ofImpureType resultType with
-      | error error =>
-          simp only [Direct.leanFunctionReference, hmode, htype]
-            at hemitted
-          change Except.error error = Except.ok reference at hemitted
-          cases hemitted
-      | ok surfaceResult =>
-          simp only [Direct.leanFunctionReference, hmode, htype]
-            at hemitted
-          injection hemitted with hequal
-          rw [← hequal]
-          simp [functionReference, hmode,
-            Surface.Expr.render, Surface.CType.render,
-            Surface.CType.leanObjectPointer,
-            String.append_assoc]
+      lowering_cases hemitted [Direct.leanFunctionReference, hmode] with surfaceResult
+      subst hemitted
+      simp [functionReference, hmode, Surface.Expr.render, Surface.CType.render, Surface.CType.leanObjectPointer,
+        String.append_assoc]
   | closedTerm =>
-      cases htype : Direct.ofImpureType resultType with
-      | error error =>
-          simp only [Direct.leanFunctionReference, hmode, htype]
-            at hemitted
-          change Except.error error = Except.ok reference at hemitted
-          cases hemitted
-      | ok surfaceResult =>
-          cases hoperation :
-              Direct.closedTermReadName resultType with
-          | none =>
-              simp only [Direct.leanFunctionReference, hmode, htype,
-                hoperation] at hemitted
-              change
-                Except.error (Direct.Error.unsupportedType resultType) =
-                  Except.ok reference
-                at hemitted
-              cases hemitted
-          | some operation =>
-              simp only [Direct.leanFunctionReference, hmode, htype,
-                hoperation] at hemitted
-              injection hemitted with hequal
-              rw [← hequal]
-              simp [functionReference, hmode, hoperation,
-                Correspondence.runtimeCallWithPrototype_render,
-                Surface.Expr.render, String.append_assoc]
+      lowering_cases hemitted [Direct.leanFunctionReference, hmode] with surfaceResult operation
+      subst hemitted
+      simp [functionReference, hmode, hoperation, Correspondence.runtimeCallWithPrototype_render, Surface.Expr.render,
+        String.append_assoc]
 
 end CertiLean.EmitC.ConstructorCorrespondence

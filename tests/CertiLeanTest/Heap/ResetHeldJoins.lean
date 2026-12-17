@@ -19,8 +19,8 @@ goto reusejp c)`. `resetHeldSteps` takes the call `let`, the release and the box
 so the block is the constructor `CoveredJoinsReadyWith.resetReuseHeld`. certify takes `sizeOne` by
 the covered route with reset blocks and the call check of its module (`BodyModule.coveredCallAt`):
 `f.certified.refines` is `CoveredJoinsEntryRefines` in the module of `sizeOne` and `sizeBox`, from
-`Closing.Input.coveredJoinsMembersRefines`, which holds for every program; `sizeOne` is one example
-of it.
+`Closing.Input.coveredJoinsMembersRefinesAt` at `boxes = false`, which holds for every program;
+`sizeOne` is one example of it.
 -/
 
 open Lean Lean.Compiler.LCNF

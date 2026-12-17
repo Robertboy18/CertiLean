@@ -1593,16 +1593,10 @@ theorem RefinedJumpAssignmentExecution.emission
       rfl
   | step _ parameterEmission _ _ _ _ _ _ _ _ _ _ _
       inductionHypothesis =>
-      simp only [List.zip_cons_cons, List.mapM_cons, parameterEmission]
-      rw [inductionHypothesis]
-      simp only [Bind.bind, Except.bind, Pure.pure, Except.pure]
-      simp [refinedJumpAssignments, parameterEmission]
+      exact Readiness.mapM_cons_of_ok (by simp only [parameterEmission] <;> rfl) inductionHypothesis
   | stepCall _ parameterEmission _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
       _ _ _ inductionHypothesis =>
-      simp only [List.zip_cons_cons, List.mapM_cons, parameterEmission]
-      rw [inductionHypothesis]
-      simp only [Bind.bind, Except.bind, Pure.pure, Except.pure]
-      simp [refinedJumpAssignments, parameterEmission]
+      exact Readiness.mapM_cons_of_ok (by simp only [parameterEmission] <;> rfl) inductionHypothesis
 
 /-- The source writes performed by the same indexed assignment certificate. -/
 theorem RefinedJumpAssignmentExecution.sourceBinding

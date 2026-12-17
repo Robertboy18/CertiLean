@@ -44,8 +44,7 @@ and the ground statics are placed (`StaticValues.PlacedAt`);
 `CountedShapedReadyWith.countedRecursive` is it with no ground static and no once cell. The `body`
 case is `CalleeBodyReadyWith.countedReturnRecursiveAbove` (`Heap/CountedSteps.lean`),
 the `objectTag` case is
-`LocatedEntryRelation.framedObjectTagIfJoinsRecursive` or `framedObjectTagSwitchJoinsRecursive`
-(`Body/ObjTag.lean`) at empty join points and the entry premise `CountsReady 0`, which the setup
+`LocatedEntryRelation.framedObjectTagJoinlessRecursive` (`Body/ObjTag.lean`) at the entry premise `CountsReady 0`, which the setup
 call of `lean_obj_tag` keeps (`CountsReady.keepsPreserveTarget`), each arm on the states in which it
 is selected, where the invariant holds under its witness (`heapInvariant_altShapes`), and the
 `fieldProjection` case is
@@ -428,7 +427,7 @@ continuation under `CountsReady 0` at the call (`restarts`, `SelfTailRestartWith
 primitives under `R` keep counted objects counted (`keeps`) and every body of which `leaf` holds
 passes the setter check (`guarded`). The `body`
 case is `CalleeBodyReadyWith.countedReturnRecursiveAbove` at these tables; the `objectTag` case is
-`LocatedEntryRelation.framedObjectTagIfJoinsRecursive` or `framedObjectTagSwitchRecursive`; the
+`LocatedEntryRelation.framedObjectTagJoinlessRecursive`; the
 `fieldProjection` case is `LocatedEntryRelation.projectionLetSimulation` through
 `LocatedRecursiveWith.letCall`.
 -/
@@ -541,42 +540,22 @@ theorem countedRecursive
         intro premise member
         rcases List.mem_singleton.mp member with rfl
         exact CountsReady.keepsPreserveTarget 0
-      cases route : caseAlternativesUseSwitch alternatives with
-      | false =>
-          exact
-            LocatedEntryRelation.framedObjectTagIfJoinsRecursive slice identifier leanObjectType
-              compatibility
-              (callee.functionNames.objectTagLocalAbsent allocated
-                (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
-              discriminantLookup objectType
-              (.of_shape slice (HeapInvariant.discriminantShape shape)) route
-              (by
-                intro alternative member _ _ _ _ lowering
-                rw [lowering.clightJoins_eq_nil (armsReady alternative member).emitJoinPoints_eq]
-                exact
-                  (armsRecursive alternative member (guarded := guarded)
-                      (returnsReady := returnsReady.alternative member)
-                      (restarts := restarts)).mono_invariant
-                    fun _ held => heapInvariant_altShapes held.1 held.2)
-              keeps
-      | true =>
-          exact
-            LocatedEntryRelation.framedObjectTagSwitchJoinsRecursive slice identifier
-              leanObjectType
-              (callee.functionNames.objectTagLocalAbsent allocated
-                (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
-              discriminantLookup objectType
-              (.of_shape slice (HeapInvariant.discriminantShape shape)) route
-              (by
-                intro alternative member _ _ _ _ lowering armContinuation armCall
-                rw [lowering.clightJoins_eq_nil (armsReady alternative member).emitJoinPoints_eq]
-                have arm :=
-                  armsRecursive alternative member (executionContinuation := armContinuation)
-                    (guarded := guarded) (returnsReady := returnsReady.alternative member)
-                    (restarts := restarts)
-                rw [armCall] at arm
-                exact arm.mono_invariant fun _ held => heapInvariant_altShapes held.1 held.2)
-              keeps
+      exact
+        LocatedEntryRelation.framedObjectTagJoinlessRecursive slice identifier leanObjectType
+          compatibility
+          (callee.functionNames.objectTagLocalAbsent allocated
+            (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
+          discriminantLookup objectType
+          (.of_shape slice (HeapInvariant.discriminantShape shape))
+          (fun alternative member => (armsReady alternative member).emitJoinPoints_eq)
+          (fun alternative member armContinuation armCall => by
+            have arm :=
+              armsRecursive alternative member (executionContinuation := armContinuation)
+                (guarded := guarded) (returnsReady := returnsReady.alternative member)
+                (restarts := restarts)
+            rw [armCall] at arm
+            exact arm.mono_invariant fun _ held => heapInvariant_altShapes held.1 held.2)
+          keeps
   | fieldProjection projectionIds_eq certificate composites_eq valueShape objectType shape _
       nextRecursive =>
       subst projectionIds_eq

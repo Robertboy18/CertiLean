@@ -39,8 +39,8 @@ is owned and has known layouts whose released fields are those of every selected
 block (after the reuse) and in an arm without one: certify takes them by the same route with the
 call check of the module (`BodyModule.coveredCallAt`), and `f.certified.refines` is
 `CoveredJoinsEntryRefines` in the module of `f` and `idList`, from
-`Closing.Input.coveredJoinsMembersRefines`, which holds for every program; these two declarations
-are examples of it.
+`Closing.Input.coveredJoinsMembersRefinesAt` at `boxes = false`, which holds for every program;
+these two declarations are examples of it.
 
 `swapPair` and `setFirst` begin with no `cases`: their bodies read the fields of the pair or point
 `p` and then declare a reset block of `p`. certify takes them by the same route with the claim of

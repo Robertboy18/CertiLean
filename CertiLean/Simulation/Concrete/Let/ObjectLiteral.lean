@@ -9,8 +9,9 @@ import CertiLean.Simulation.Concrete.Entry
 /-!
 # Concrete object-literal lets
 
-A natural literal at least `2^32` (emitted as a call to `lean_cstr_to_nat`) and a
-string literal (emitted as a call to `lean_mk_string_unchecked`) are both lets
+A natural literal at least `2^64` (emitted as a call to `lean_cstr_to_nat`), a
+word-route natural in `[2^32, 2^64)` (emitted through `lean_uint64_to_nat`), and a
+string literal (emitted as a call to `lean_mk_string_unchecked`) are lets
 whose generated C is one runtime call into a fresh temporary followed by the
 assignment of that object pointer to the let's generated local. This module
 states, once for every runtime interface, what such a let provides
@@ -19,7 +20,7 @@ the captured reads and the lexical entry of the continuation, and the four
 entry relations (`AllocationEntryInvariant`, `AllocationEntryRelation`,
 `LocatedEntryRelation`, `FramedLocatedEntryRelation`).
 
-Let/BigNat.lean and Let/String.lean build an `ObjectLiteralLetExecution` from
+Let/BigNat.lean, Let/String.lean and Let/Word.lean build an `ObjectLiteralLetExecution` from
 their exact call executions (`CstrNaturalLetExecution.toObjectLiteral`,
 `StringLetExecution.toObjectLiteral`) and use the theorems here.
 -/
@@ -423,6 +424,7 @@ An object-literal let produces the complete world-indexed lexical entry of its
 continuation, including the source state after the literal evaluation.
 -/
 theorem afterLexicalEntry
+    {root : Option LexicalRoot}
     {returnType : Clight.CType}
     (execution :
       ObjectLiteralLetExecution program runtime projectionIds locals temps
@@ -431,7 +433,7 @@ theorem afterLexicalEntry
     (entry :
       AllocationLexicalEntry program runtime directContext returnType
         loweringState locals temps allocation initialMemory sourceJoins
-        sourceState (.let declaration next))
+        sourceState (.let declaration next) root)
     (loweringIdentifiers :
       loweringState.SourceIdentifiersAgree LP64ClightContext.context)
     (localNamesInjective :
@@ -443,7 +445,7 @@ theorem afterLexicalEntry
         fresh.finalState locals
         (temps.set fresh.identifier execution.resultValue)
         execution.laterAllocation execution.finalMemory sourceJoins
-        (evaluatedState.write declaration.fvarId sourceValue) next) := by
+        (evaluatedState.write declaration.fvarId sourceValue) next root) := by
   have binderFresh :
       entry.scope.Fresh declaration.fvarId := by
     cases entry.ready with
@@ -475,11 +477,12 @@ namespace AllocationEntryInvariant
 
 /-- Advance the complete recursive invariant through one object-literal let. -/
 theorem afterObjectLiteralLet
+    {root : Option LexicalRoot}
     {caller : Clight.Function}
     (entry :
       AllocationEntryInvariant program runtime projectionIds directContext
         caller loweringState locals temps allocation initialMemory sourceJoins
-        sourceState (.let declaration next))
+        sourceState (.let declaration next) root)
     (execution :
       ObjectLiteralLetExecution program runtime projectionIds locals temps
         allocation sourceState evaluatedState sourceValue initialMemory
@@ -488,7 +491,7 @@ theorem afterObjectLiteralLet
       caller fresh.finalState locals
       (temps.set fresh.identifier execution.resultValue)
       execution.laterAllocation execution.finalMemory sourceJoins
-      (evaluatedState.write declaration.fvarId sourceValue) next := by
+      (evaluatedState.write declaration.fvarId sourceValue) next root := by
   rcases entry.lexicalEntry with ⟨lexicalEntry⟩
   have childLexicalEntry :=
     execution.afterLexicalEntry lexicalEntry
@@ -508,11 +511,12 @@ namespace AllocationEntryRelation
 
 /-- Advance the checked current-block relation through an object-literal let. -/
 theorem afterObjectLiteralLet
+    {root : Option LexicalRoot}
     {caller : Clight.Function}
     (entry :
       AllocationEntryRelation program runtime projectionIds directContext
         caller loweringState locals temps allocation initialMemory sourceJoins
-        sourceState (.let declaration next))
+        sourceState (.let declaration next) root)
     (notTail :
       Direct.isTailCall directContext (.let declaration next) = false)
     (execution :
@@ -523,7 +527,7 @@ theorem afterObjectLiteralLet
       caller fresh.finalState locals
       (temps.set fresh.identifier execution.resultValue)
       execution.laterAllocation execution.finalMemory sourceJoins
-      (evaluatedState.write declaration.fvarId sourceValue) next := by
+      (evaluatedState.write declaration.fvarId sourceValue) next root := by
   exact
     entry.afterLetPrefix notTail execution.prefixEmission execution.prefixLowering
       (fun lookup => by simpa only [execution.finalState_locals] using lookup)
@@ -537,6 +541,7 @@ namespace LocatedEntryRelation
 
 /-- Advance a located entry through one object-literal let. -/
 theorem afterObjectLiteralLet
+    {root : Option LexicalRoot}
     {function : Clight.Function}
     {functionStringTable : ToClight.StringTable}
     {functionContinuation :
@@ -546,7 +551,7 @@ theorem afterObjectLiteralLet
       LocatedEntryRelation program runtime projectionIds directContext
         function functionStringTable functionContinuation loweringState
         locals temps allocation initialMemory sourceJoins sourceState
-        (.let declaration next) clightTail)
+        (.let declaration next) clightTail root)
     (notTail :
       Direct.isTailCall directContext (.let declaration next) = false)
     (execution :
@@ -558,7 +563,7 @@ theorem afterObjectLiteralLet
       (temps.set fresh.identifier execution.resultValue)
       execution.laterAllocation execution.finalMemory sourceJoins
       (evaluatedState.write declaration.fvarId sourceValue) next
-      clightTail := by
+      clightTail root := by
   exact
     located.afterLetPrefix notTail execution.prefixEmission execution.prefixLowering
       (by
@@ -575,6 +580,7 @@ Advance a framed located entry through one object-literal let. The target
 execution supplies the preserved complete-program frame at the child.
 -/
 def afterObjectLiteralLet
+    {root : Option LexicalRoot}
     {function : Clight.Function}
     {functionStringTable : ToClight.StringTable}
     {functionContinuation :
@@ -584,7 +590,7 @@ def afterObjectLiteralLet
       FramedLocatedEntryRelation program runtime projectionIds directContext
         function functionStringTable functionContinuation loweringState
         locals temps allocation initialMemory sourceJoins sourceState
-        (.let declaration next) clightTail)
+        (.let declaration next) clightTail root)
     (notTail :
       Direct.isTailCall directContext (.let declaration next) = false)
     (execution :
@@ -596,7 +602,7 @@ def afterObjectLiteralLet
       locals (temps.set fresh.identifier execution.resultValue)
       execution.laterAllocation execution.finalMemory sourceJoins
       (evaluatedState.write declaration.fvarId sourceValue) next
-      clightTail where
+      clightTail root where
   located := entry.located.afterObjectLiteralLet notTail execution
   frame := execution.finalFrame
 

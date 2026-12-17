@@ -9,9 +9,9 @@ import CertiLean.Runtime.Header.Inline.SignedShift
 /-!
 # The Clight of the shifts of `size_t` and `ptrdiff_t` in `lean.h`
 
-The pinned Lean 4.35.0 runtime header reduces the shift amount of `USize` and `ISize` by the
-number of bits of the C type, `sizeof(T) * 8` (`lean.h`, lines 2324-2325, one line each, and
-3021-3035):
+The pinned Lean 4.37.0 runtime header reduces the shift amount of `USize` and `ISize` by the
+number of bits of the C type, `sizeof(T) * 8` (`lean.h`, lines 2454-2455, one line each, and
+3151-3165):
 
     static inline size_t lean_usize_shift_left(size_t a, size_t b) {
         return a << (b %  (sizeof(size_t) * 8)); }

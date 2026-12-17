@@ -11,6 +11,7 @@ import CertiLean.Simulation.Concrete.Cases.ObjTagStraightLine
 import CertiLean.Simulation.Concrete.Cases.ObjTagSlice
 import CertiLean.Simulation.Concrete.Data.ObjTagArms
 import CertiLean.Simulation.Concrete.Reads.Entry
+import CertiLean.Simulation.Concrete.Root.Section
 
 /-!
 # The closing theorem for a body that branches on the tag of an object parameter
@@ -1574,22 +1575,12 @@ theorem objectRefines {fragment : ObjectFragment} (ready : input.ObjectReady fra
   have functionSection := input.valid.translationUnit.envelope.functionSection
   have member := input.declaration_mem
   obtain ⟨root⟩ :=
-    rootEnvironment.toLocatedEntry (outerMemory := entryMemory) rfl
-      (baseContext := input.resolved.context input.runtime) (declaration := input.declaration)
-      rfl functionInfo active ready.value input.definition_eq
-      (functionSection.functionParametersCNamesReady member)
-      (functionSection.boxedEntryParametersReady member)
-      (functionSection.codeGeneratedLabelsUnique member ready.value)
-      LP64ClightContext.sourceIdentifiersInjective
-      (functionSection.codeCNamesReady member ready.value)
-      (functionSection.codeJoinResolutionReady member ready.value)
-      (functionSection.codeJumpTypesReady member ready.value)
-      tagReady.selfCallsReady
-      tagReady.partialApplicationsReady
-      (functionSection.codeObjectRepresentationsReady member ready.value)
-      (functionSection.codeScalarBoxingReady member ready.value)
-      (functionSection.codeReturnTypesReady member ready.value)
-      (PartialApplicationLocalReadiness.Environment.empty
+    rootEnvironment.toLocatedSection
+        (outerMemory := entryMemory) rfl functionSection member
+        rfl functionInfo active ready.value input.definition_eq
+        tagReady.selfCallsReady
+        tagReady.partialApplicationsReady
+        (PartialApplicationLocalReadiness.Environment.empty
         tagReady.localPartialApplicationsReady)
   let functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate

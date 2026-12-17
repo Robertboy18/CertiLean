@@ -5,26 +5,17 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanCertify.Controlled
+import Lean.Elab.Command
 
 /-!
 # The `@[implemented_by]` entries of a recorded call of Lean's compiler
 
-Certify compiles a module again from its final definitions, each recorded call of Lean's compiler
-from the environment of the compilation so far with the data of the call's own environment
-(`callEnvironment`). Among those data are the `@[implemented_by]` entries of a computed field: its
-setup implements the `casesOn` and the constructors of its type by `_override` definitions only
-after Lean compiled the type's `ctorIdx`, so the module's code of `ctorIdx` is a `case` on the type
-itself. Every other `@[implemented_by]` entry stays in force, as `one`'s below.
-
-The check below replays the calls of the type `Tag` and of `Tag.ctorIdx` from the compiler data of
-`Init` alone, with the environment of the `ctorIdx` call taken as the final one without the
-module's `@[implemented_by]` entries (as it was when Lean compiled `ctorIdx`):
-
-* under the final entries, Lean's compiler reaches `Tag.casesOn._override` and fails, since the
-  call that compiles `Tag._impl` comes later;
-* under the call's entries, it compiles `Tag.ctorIdx` to the module's impure LCNF declaration
-  (`moduleDifference?` finds none), and `afterCall` gives the final entries back;
-* the call's environment still implements `one` by `zero`.
+Lean compiles `Tag.ctorElim` before installing the computed-field overrides. The first check
+records the compiler calls made by the inductive command and replays them from the preceding
+environment. Every impure declaration generated for `Tag` must agree with the module. Replaying
+with just the `@[implemented_by]` entries fixed at their final values must instead disagree on
+`Tag.ctorElim`. In both runs `Tag.ctorIdx` redirects to `Tag.ctorIdx._impl`; only the helper and
+its boxed wrapper have physical declarations, not the public name.
 
 The second check tells the entries of a computed field from entries with the same names: the type
 `Spoof` has no computed field, but the module declares `Spoof._impl` and implements `Spoof.mk` and
@@ -34,10 +25,55 @@ the entries of `Tag` only, so the call's environment keeps both entries of `Spoo
 
 namespace CertiLeanTest.Certify.ReplayImplementedBy
 
-open Lean CertiLeanCertify
+open Lean Lean.Elab.Command CertiLeanCertify
 
-/-- A type with a computed field, as `Lean.Name`. -/
-inductive Tag where
+elab "check_tag_replay " cmd:command : command => do
+  let before ← getEnv
+  let type := (← getCurrNamespace) ++ `Tag
+  let calls ← IO.mkRef (#[] : Array RecordedCall)
+  let depth ← IO.mkRef 0
+  let compile ← compileDeclsRef.get
+  compileDeclsRef.set fun names options => do
+    if (← depth.get) == 0 then
+      calls.modify (·.push { received := names, options, context := ← read, state := ← get })
+    depth.modify (· + 1)
+    try compile names options finally depth.modify (· - 1)
+  try elabCommand cmd finally compileDeclsRef.set compile
+  let final ← getEnv
+  let recorded ← calls.get
+  let safe := type ++ `ctorIdx
+  let impl := safe ++ `_impl
+  let elim := type ++ `ctorElim
+  let names := (recorded.flatMap (·.received)).toList
+  unless [type, impl, safe, elim, type ++ `_impl].isSublist names do
+    throwError "missing or out-of-order compiler calls: {names}"
+  let controlled ← compileControlled before final recorded
+  let finalAttrs := Compiler.implementedByAttr.ext.getState final
+  let withFinal := recorded.map fun call => { call with state := { call.state with
+    env := Compiler.implementedByAttr.ext.modifyState call.state.env fun _ => finalAttrs } }
+  let unfiltered ← compileControlled before final withFinal
+  unless Compiler.implementedByAttr.getParam? final safe == some impl do
+    throwError "expected {safe} to use {impl}"
+  let row (env : Environment) (name : Name) := (Compiler.LCNF.impureExt.getState env).find? name
+  for env in #[final, controlled.env, unfiltered.env] do
+    if (row env safe).isSome then throwError "unexpected physical declaration for {safe}"
+  let generated := (Compiler.LCNF.declOrderExt.getState final).1.filter type.isPrefixOf
+  for name in (Compiler.LCNF.declOrderExt.getState controlled.env).1.filter type.isPrefixOf do
+    unless generated.contains name do throwError "replay generated an extra declaration: {name}"
+  for required in #[impl, impl ++ `_boxed, elim, elim ++ `_redArg, elim ++ `_boxed] do
+    unless generated.contains required do throwError "the module did not generate {required}"
+  for name in generated do
+    let some declaration := row controlled.env name | throwError "replay did not generate {name}"
+    if let some why := moduleDifference? final name #[declaration] then throwError "{why}"
+  for name in [impl, impl ++ `_boxed] do
+    unless row unfiltered.env name == row final name do throwError "final entries changed {name}"
+  for name in [elim, elim ++ `_redArg, elim ++ `_boxed] do
+    if row unfiltered.env name == row final name then throwError "final entries unexpectedly match {name}"
+  unless Compiler.implementedByAttr.getParam? controlled.env (type ++ `casesOn) ==
+      some (type ++ `casesOn._override) do throwError "replay lost the final casesOn override"
+
+set_option Elab.async false in
+check_tag_replay inductive Tag where
   | anonymous : Tag
   | str (pre : Tag) (str : String)
 with
@@ -52,50 +88,6 @@ with
 def zero (b : Bool) : UInt32 := if b then 0 else 4
 
 attribute [implemented_by zero] one
-
-/--
-info: Tag: compiled
----
-info: final entries: `CertiLeanTest.Certify.ReplayImplementedBy.Tag._impl` was not compiled; `compileDecls` must run on inductive types first
----
-info: entries of the call: compiled, the module's declaration: true, final entries back: true
----
-info: in the call: Tag.casesOn none, one some (CertiLeanTest.Certify.ReplayImplementedBy.zero)
--/
-#guard_msgs in
-#eval show CoreM Unit from do
-  let final ← getEnv
-  initSearchPath (← findSysroot)
-  let imports ← importModules #[{ module := `Init }] {}
-  let call := Compiler.implementedByAttr.ext.modifyState final fun _ => ([], {})
-  let context ← read
-  let state ← get
-  let options ← getOptions
-  let compile (env : Environment) (names : Array Name) :=
-    builtinCompile context { state with env, cache := {}, messages := {} } names options
-  let callEnv (env : Environment) :=
-    callEnvironment call env (csimpAtCall final call).1 (reducibilityStatuses final)
-  let base := withImportedCompilerData imports final
-  let base ← match ← compile (callEnv base) #[``Tag] with
-    | .ok (after, _) => logInfo "Tag: compiled"; pure (afterCall base after)
-    | .error error => throwError "Tag: {error}"
-  match ← compile base #[``Tag.ctorIdx] with
-  | .ok _ => logInfo "final entries: compiled"
-  | .error error => logInfo m!"final entries: {error}"
-  match ← compile (callEnv base) #[``Tag.ctorIdx] with
-  | .ok (after, _) =>
-    let after := afterCall base after
-    let same : Bool := match (Compiler.LCNF.impureExt.getState after).find? ``Tag.ctorIdx with
-      | some declaration => (moduleDifference? final ``Tag.ctorIdx #[declaration]).isNone
-      | none => false
-    let back : Bool := Compiler.implementedByAttr.getParam? after ``Tag.casesOn ==
-      some ``Tag.casesOn._override
-    logInfo m!"entries of the call: compiled, the module's declaration: {same}, \
-      final entries back: {back}"
-  | .error error => logInfo m!"entries of the call: {error}"
-  let env := callEnv base
-  logInfo m!"in the call: Tag.casesOn {Compiler.implementedByAttr.getParam? env ``Tag.casesOn}, \
-    one {Compiler.implementedByAttr.getParam? env ``one}"
 
 /-- A type without a computed field. -/
 inductive Spoof where
@@ -133,8 +125,31 @@ info: in the call: Tag.str none, Spoof.mk some (CertiLeanTest.Certify.ReplayImpl
     Tag.casesOn {override ``Tag.casesOn}, Tag.str {override ``Tag.str}, \
     Tag.hash {override ``Tag.hash}, Spoof.mk {override ``Spoof.mk}, Spoof.f {override ``Spoof.f}"
   let env := callEnvironment call final (csimpAtCall final call).1 (reducibilityStatuses final)
+  unless Compiler.implementedByAttr.getParam? env ``one == some ``zero do
+    throwError "replay removed an ordinary implemented_by entry"
   logInfo m!"in the call: Tag.str {Compiler.implementedByAttr.getParam? env ``Tag.str}, \
     Spoof.mk {Compiler.implementedByAttr.getParam? env ``Spoof.mk}, \
     Spoof.f {Compiler.implementedByAttr.getParam? env ``Spoof.f}"
+
+#eval show CoreM Unit from do
+  let base := reducibilityExtraExt.pushScope (← getEnv).markRecordingStart
+  let call := reducibilityExtraExt.addLocalEntry base (``one, .implicitReducible)
+  let call := reducibilityExtraExt.addLocalEntry call (``zero, .irreducible)
+  let final := reducibilityExtraExt.addLocalEntry base (``zero, .reducible)
+  let masked := callEnvironment call final (csimpAtCall final call).1 (reducibilityStatuses final)
+  unless getReducibilityStatusCore masked ``one == .implicitReducible &&
+      getReducibilityStatusCore masked ``zero == .irreducible do throwError "wrong call-time statuses"
+  let restored := afterCall final masked
+  unless !(reducibilityExtraExt.getState restored).map₂.contains ``one &&
+      getReducibilityStatusCore restored ``zero == .reducible do throwError "replay leaked a local override"
+  for (earlier, later) in [(final, masked), (masked, restored)] do
+    let changes := later.declChangeLog.entries.take (later.declChangeLog.size - earlier.declChangeLog.size)
+    unless changes.length == 2 && changes.contains ``one && changes.contains ``zero &&
+        !later.checkDeclChangeLog earlier.declChangeLog.size earlier.constGen do
+      throwError "expected both status changes in the invalidation log, got {changes}"
+  let popped := reducibilityExtraExt.popScope masked
+  unless getReducibilityStatusCore popped ``one == getReducibilityStatusCore base ``one &&
+      !popped.checkDeclChangeLog masked.declChangeLog.size masked.constGen do
+    throwError "popping the replay scope did not invalidate local changes"
 
 end CertiLeanTest.Certify.ReplayImplementedBy

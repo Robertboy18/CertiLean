@@ -98,6 +98,7 @@ private theorem contains_eq_false_of_bytes
 section ByteComparisons
 
 attribute [local instance high] CertiLean.EmitC.Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 /- The name comparisons of this check (`definition.name = info.cName`, `definitionNames.contains declaration.name`)
 decide the C names by their UTF-8 bytes (`Utf8.decEq`, which is `instDecidableEqString` by `Utf8.decEq_eq`;

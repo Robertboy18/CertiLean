@@ -28,6 +28,18 @@ namespace CertiLean.Tactic.CountedReachedTests
 open CertiLean.Tactic.CountedTests
 open CertiLean.CompCert.V318.Concrete
 
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean Fin.instInhabited
+
+example : EndToEnd.CountedReachedRuns Fin.instInhabited.certified.program
+    (fun _ _ => EndToEnd.dispatcher Fin.instInhabited.certified.program) EndToEnd.dispatcherIds
+    (Source.Model.prims.closeCalls [Fin.instInhabited.certified.declaration])
+    (Runtime.nonvoidEntries Fin.instInhabited.certified.declaration.params.toList)
+    Fin.instInhabited.certified.function Fin.instInhabited.certified.declaration
+    Fin.instInhabited.certified.code :=
+  EndToEnd.ModuleCallRefinesAt.reachedRuns Fin.instInhabited.certified.refines
+
 /-- `refines_reached` of `tripleSelf` is the run from every reached memory, in the model of the
 counted claim `refines`. -/
 example :

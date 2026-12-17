@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Body.CoveredCheck
+import CertiLean.Simulation.Concrete.Cases.Check
 import CertiLean.Simulation.Concrete.Heap.ResetHeldSteps
 
 /-!
@@ -471,6 +472,79 @@ theorem resetHeldSteps_sound {caller : Clight.Function}
         ResetHeldReady certified program runtime primitives directContext caller signatures token
           flag masked rest known held code held' cost :=
   fun found => resetHeldStepsWith_sound (naturals := false) nofun calls found
+
+/-- Inspect the linear prefix at each node; only a reuse join, deletion of this token, or a byte
+decision may follow. The leaf checks receive the actual remaining locals and budget. -/
+def checkResetDecision (boxes : Bool) (context : Direct.Context)
+    (call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat))
+    (token flag : FVarId) (masked : List FVarId)
+    (reuse covered : List FVarId → Nat → Code .impure → Bool) :
+    Nat → List FVarId → List FVarId → Nat → Code .impure → Bool
+  | 0, _, _, _, _ => false
+  | fuel + 1, known, held, budget, code =>
+    let (live, cost, tail) := resetHeldStepsAt false boxes context call token flag
+      (masked ++ [token, flag]) known held code
+    if cost ≤ budget then
+      let remaining := budget - cost
+      match tail with
+      | .jp .. => reuse live remaining tail
+      | .del victim next => victim == token && covered live remaining next
+      | .cases (.mk _ _ discriminant ⟨alternatives⟩) =>
+        CasesLineReady.isUInt8 (context.localType discriminant) &&
+          !SemanticBridge.caseAlternativesUseSwitch alternatives && alternatives.all fun alt =>
+            checkResetDecision boxes context call token flag masked reuse covered fuel [] live
+              remaining alt.getCode
+      | .let .. | .return .. | .jmp .. | .unreach .. | .inc .. | .dec ..
+      | .oset .. | .uset .. | .sset .. | .setTag .. => false
+    else false
+
+/-- A successful decision check supplies the ownership and headroom proof on every path. The
+fixed reserve `finalHeadroom` is never available to the checker. -/
+theorem checkResetDecision_sound {boxes : Bool} {caller : Clight.Function}
+    {signatures : Name → Option (CountedSignature certified program runtime)}
+    {call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat)}
+    (boxFacts : boxes = true → TaggedBoxFacts runtime runtimeHeader primitives)
+    (calls : CoveredCallsChecked directContext caller signatures call)
+    {token flag : FVarId} {masked : List FVarId} {finalHeadroom : Nat}
+    {reuse covered : List FVarId → Nat → Code .impure → Bool}
+    {reuseReady coveredReady : List FVarId → Nat → Code .impure → Prop}
+    (reuseSound : ∀ {live room body}, reuse live room body = true →
+      reuseReady live (finalHeadroom + room) body)
+    (coveredSound : ∀ {live room body}, covered live room body = true →
+      coveredReady live (finalHeadroom + room) body)
+    {fuel : Nat} {known held : List FVarId} {budget : Nat} {code : Code .impure}
+    (checked : checkResetDecision boxes directContext call token flag masked reuse covered fuel
+      known held budget code = true) :
+    ResetDecisionReady certified program runtime primitives directContext caller signatures token
+      flag masked reuseReady coveredReady known held (finalHeadroom + budget) code := by
+  induction fuel generalizing known held budget code with
+  | zero => simp [checkResetDecision] at checked
+  | succ fuel ih =>
+    rw [checkResetDecision] at checked
+    generalize prefixEq : resetHeldStepsAt false boxes directContext call token flag
+      (masked ++ [token, flag]) known held code = prefixResult at checked
+    obtain ⟨live, cost, tail⟩ := prefixResult
+    dsimp only at checked
+    split at checked
+    · rename_i within
+      have prefixReady := resetHeldStepsAt_sound (certified := certified) (naturals := false)
+        nofun boxFacts calls prefixEq
+      rw [show finalHeadroom + budget = (finalHeadroom + (budget - cost)) + cost by omega]
+      refine .steps prefixReady ?_
+      cases tail with
+      | jp decl cont => exact .reuseLeaf (reuseSound checked)
+      | del victim next =>
+        simp only [Bool.and_eq_true, beq_iff_eq] at checked
+        obtain ⟨rfl, body⟩ := checked
+        exact .deleteLeaf (coveredSound body)
+      | cases split =>
+        rcases split with ⟨typeName, resultType, discriminant, ⟨alts⟩⟩
+        simp only [Bool.and_eq_true, Bool.not_eq_true', List.all_eq_true] at checked
+        exact .byteCases (CasesLineReady.eq_of_isUInt8 checked.1.1) checked.1.2 fun alt member =>
+          ih (checked.2 alt member)
+      | «let» | «return» | jmp | unreach | inc | dec | oset | uset | sset | setTag => cases checked
+      | «fun» _ _ pure => cases pure
+    · cases checked
 
 end ByteComparisons
 

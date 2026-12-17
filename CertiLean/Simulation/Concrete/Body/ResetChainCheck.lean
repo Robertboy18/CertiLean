@@ -20,13 +20,19 @@ import CertiLean.Simulation.Concrete.Heap.CoveredScalarJoins
 * `chainBlockChecked`: the checks of the `isShared` switch of one reset block of a chain.
 * `chainReuse?`: the reuse switch `jp reusejp z := body; cases f ...` of the token of a block of a
   chain, from the owned locals that reach it, with the owned locals and the code of its reuse body.
-* `resetChain?`: a chain of nested reset blocks, at most `depth` deep: the innermost block runs the
-  steps of `resetHeldStepsWith` before its reuse switch; each enclosing block reads object fields of
-  a holder (`holderReadsChecked`) and runs the chain of that holder, whose reuse body is the reuse
-  switch of the enclosing block.
-* `resetChain?_sound`: a chain that passes `resetChain?` is `NestedResetReady` from every headroom
-  of its reuse body, at a fact that the layouts `ResetFieldsShaped shapes` of the holders give and
-  that each write of a local named by no holder and each count erasure keep, for every program.
+* `holderReadsCheckedWith_sound`: the field reads of a holder that pass `holderScalarReadsChecked`
+  (when `scalar = true`) or `holderReadsChecked` are `HolderScalarReads` of their object reads, and
+  read a scalar field only when `scalar = true`.
+* `resetChainWith? … scalar …`: a chain of nested reset blocks, at most `depth` deep: the innermost
+  block runs the steps of `resetHeldStepsWith` before its reuse switch; each enclosing block reads
+  fields of a holder, object fields and, when `scalar = true`, scalar fields, and runs the chain of
+  that holder at the positions of its object fields, whose reuse body is the reuse switch of the
+  enclosing block. `resetChain?` is the case `scalar = false`.
+* `resetChainWith?_sound`: a chain that passes `resetChainWith? … scalar …` is
+  `NestedResetReadyWith … scalar …` from every headroom of its reuse body, at a fact that the
+  layouts `ResetFieldsShaped shapes` of the holders give and that each write of a local named by no
+  holder and each count erasure keep, for every program; `resetChain?_sound` is its case
+  `scalar = false`.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -241,25 +247,56 @@ theorem chainReuse?_some {context : Direct.Context} {fuel : Nat}
     · cases found
   · cases found
 
-/-- `resetChain? context fuel depth outerToken outerFlag outerMasked guarded indices owned shapes
-code`: when `code` is a chain of nested reset blocks at most `depth` deep, whose field locals sit
-at `indices`, on the owned locals `owned` besides the origin, inside a block with the token
-`outerToken`, the flag `outerFlag` and the field locals `outerMasked` and inside blocks with the
-locals `guarded`: its `isShared` switch, the headroom that the chain spends, the owned locals and
-the code of its reuse body, and its holders. The block `jp resetjp t f := value; next` passes
-`chainBlockChecked` (with the locals `outerToken :: outerFlag :: outerMasked ++ guarded`) and
-either `value` is the steps of `resetHeldStepsWith` (with natural literals and no call) on the
-masked locals of the block, the guarded and enclosing locals and the owned locals, before the reuse
-switch of `t` (`chainReuse?`), at the cost of the steps and the masked locals, with no holder; or
-`value` is the object field reads `lets` of a holder `h` (`holderReadsChecked`, at least one, none
-binding `t`, `f` or a guarded, enclosing, masked or owned local) before a chain of `h` at the
-positions of the reads in reverse order, at the token, flag and masked locals of this block and the
+/-- The field reads `lets` of a holder `x` that pass `holderScalarReadsChecked x []` when
+`scalar = true` and `holderReadsChecked x []` when `scalar = false` are a `HolderScalarReads` of
+`x` from the pairs of the locals and positions of their object reads (`holderObjectReads`)
+followed by `released`, to `released`, the locals of their object reads in reverse order and their
+positions in reverse order, and read a scalar field of `x` only when `scalar = true`
+(`HolderReads.not_sproj`), for every holder, flag, pairs and list of `let`s. -/
+theorem holderReadsCheckedWith_sound {x : FVarId} {released : List (FVarId × Nat)} {scalar : Bool}
+    {lets : List (LetDecl .impure)}
+    (checked :
+      cond scalar (holderScalarReadsChecked x [] lets) (holderReadsChecked x [] lets) = true) :
+    HolderScalarReads x lets
+        ((holderObjectReads lets).map (fun declaration =>
+          (declaration.fvarId, holderReadIndex declaration)) ++ released)
+        [] [] released ((holderObjectReads lets).map (·.fvarId)).reverse
+        ((holderObjectReads lets).map holderReadIndex).reverse ∧
+      ((∃ declaration ∈ lets, ∃ wordIndex offset,
+        declaration.value = .sproj wordIndex offset x) → scalar = true) := by
+  cases scalar with
+  | true =>
+      have reads := holderScalarReadsChecked_sound (released := released) (masked := [])
+        (indices := []) checked
+      simp only [List.append_nil] at reads
+      exact ⟨reads, fun _ => rfl⟩
+  | false =>
+      have reads := holderReadsChecked_sound (released := released) (masked := [])
+        (indices := []) checked
+      simp only [List.append_nil] at reads
+      rw [holderObjectReads_of_holderReadsChecked checked]
+      exact ⟨.ofReads reads, fun read => absurd read reads.not_sproj⟩
+
+/-- `resetChainWith? context fuel scalar depth outerToken outerFlag outerMasked guarded indices
+owned shapes code`: when `code` is a chain of nested reset blocks at most `depth` deep, whose field
+locals sit at `indices`, on the owned locals `owned` besides the origin, inside a block with the
+token `outerToken`, the flag `outerFlag` and the field locals `outerMasked` and inside blocks with
+the locals `guarded`: its `isShared` switch, the headroom that the chain spends, the owned locals
+and the code of its reuse body, and its holders. The block `jp resetjp t f := value; next` passes
+`chainBlockChecked` (with the locals `outerToken :: outerFlag :: outerMasked ++ guarded`) and either
+`value` is the steps of `resetHeldStepsWith` (with natural literals and no call) on the masked
+locals of the block, the guarded and enclosing locals and the owned locals, before the reuse switch
+of `t` (`chainReuse?`), at the cost of the steps and the masked locals, with no holder; or `value`
+is the field reads `lets` of a holder `h` (`holderScalarReadsChecked` when `scalar = true`, else
+`holderReadsChecked` with object reads only; at least one, none binding `t`, `f` or a guarded,
+enclosing, masked or owned local) before a chain of `h` at the positions of the object reads
+(`holderObjectReads`) in reverse order, at the token, flag and masked locals of this block and the
 guarded locals with the enclosing and owned ones added, on the owned locals of this block without
-`h`, whose field locals are the reads in reverse order, whose holders are masked or owned locals of
-this block, whose released positions with those of the reads are the fields of the layouts of `h`
-in `shapes`, and whose reuse body is the reuse switch of `t` (`chainReuse?`), at the headroom of
-that chain and the masked locals, with `h` added to its holders. -/
-def resetChain? (context : Direct.Context) (fuel : Nat) :
+`h`, whose field locals are the object reads in reverse order, whose holders are masked or owned
+locals of this block, whose released positions with those of the object reads are the fields of the
+layouts of `h` in `shapes`, and whose reuse body is the reuse switch of `t` (`chainReuse?`), at the
+headroom of that chain and the masked locals, with `h` added to its holders. -/
+def resetChainWith? (context : Direct.Context) (fuel : Nat) (scalar : Bool) :
     Nat → FVarId → FVarId → List FVarId → List FVarId → List Nat → List FVarId →
       List (FVarId × List ConstructorLayout) → Code .impure →
         Option (Source.Ownership.ResetSwitch × Nat × List FVarId × Code .impure × List FVarId)
@@ -282,18 +319,20 @@ def resetChain? (context : Direct.Context) (fuel : Nat) :
               match Source.Ownership.resetSwitchOf? fuel innerDecl innerNext with
               | some peek =>
                 let innerOwned := (sw.masked ++ owned).erase peek.origin
-                match resetChain? context fuel depth token.fvarId flag.fvarId sw.masked enclosing
-                    (lets.map holderReadIndex).reverse innerOwned shapes
-                    (.jp innerDecl innerNext) with
+                match resetChainWith? context fuel scalar depth token.fvarId flag.fvarId
+                    sw.masked enclosing ((holderObjectReads lets).map holderReadIndex).reverse
+                    innerOwned shapes (.jp innerDecl innerNext) with
                 | some (inner, innerTotal, innerHeld, innerBody, innerHolders) =>
                   match shapes.find? (·.1 == inner.origin),
                       chainReuse? context fuel sw token.fvarId flag.fvarId others owned indices
                         innerHeld innerBody with
                   | some (_, layouts), some (bodyHeld, body) =>
-                    let count := lets.length + inner.released.length
-                    if holderReadsChecked inner.origin [] lets && !lets.isEmpty &&
-                        inner.masked == (lets.map (·.fvarId)).reverse &&
-                        (lets.map holderReadIndex ++ inner.released.map Prod.snd).isPerm
+                    let objects := holderObjectReads lets
+                    let count := objects.length + inner.released.length
+                    if cond scalar (holderScalarReadsChecked inner.origin [] lets)
+                          (holderReadsChecked inner.origin [] lets) && !lets.isEmpty &&
+                        inner.masked == (objects.map (·.fvarId)).reverse &&
+                        (objects.map holderReadIndex ++ inner.released.map Prod.snd).isPerm
                           (List.range count) &&
                         lets.all (fun declaration =>
                           (token.fvarId :: flag.fvarId :: (sw.masked ++ enclosing)).all
@@ -312,27 +351,35 @@ def resetChain? (context : Direct.Context) (fuel : Nat) :
     | _, _ => none
   | _ + 1, _, _, _, _, _, _, _, _ => none
 
+/-- `resetChain? context fuel`: `resetChainWith? context fuel false`, a chain whose holders read
+object fields only (`holderReadsChecked`). -/
+def resetChain? (context : Direct.Context) (fuel : Nat) :
+    Nat → FVarId → FVarId → List FVarId → List FVarId → List Nat → List FVarId →
+      List (FVarId × List ConstructorLayout) → Code .impure →
+        Option (Source.Ownership.ResetSwitch × Nat × List FVarId × Code .impure × List FVarId) :=
+  resetChainWith? context fuel false
+
 open CertiLean.CompCert.V318.Concrete.Laws in
-/-- `resetChain?` is sound, under the literal runtime header: a chain that passes it is
-`NestedResetReady` at its switch, from every headroom `bodyHeadroom` of its reuse body plus the
-headroom it spends, at a fact `pre` that `ResetFieldsShaped shapes` gives and that each write of a
-local named by no holder of the chain and each count erasure keep, for every program, runtime,
-primitives, context, generated function, depth, lists of locals and code: the innermost block by
-`NestedResetReady.held` (`resetHeldStepsWith_sound` at no call, `chainReuse?_some`) at the fact
-`True`, each enclosing block by `NestedResetReady.holder` (`holderBlock?_some`,
-`holderReadsChecked_sound`) at the fact `HolderFields h count` of its holder
-(`HolderFields.of_shaped`, `HolderFields.write`, `HolderFields.of_countErasure`) and the fact of
-the chain below it. -/
-theorem resetChain?_sound {caller : Clight.Function}
+/-- `resetChainWith? … scalar …` is sound, under the literal runtime header: a chain that passes it
+is `NestedResetReadyWith … scalar …` at its switch, from every headroom `bodyHeadroom` of its reuse
+body plus the headroom it spends, at a fact `pre` that `ResetFieldsShaped shapes` gives and that
+each write of a local named by no holder of the chain and each count erasure keep, for every
+program, runtime, primitives, context, generated function, depth, lists of locals and code: the
+innermost block by `NestedResetReadyWith.held` (`resetHeldStepsWith_sound` at no call,
+`chainReuse?_some`) at the fact `True`, each enclosing block by `NestedResetReadyWith.holder`
+(`holderBlock?_some`, `holderReadsCheckedWith_sound`) at the fact `HolderFields h count` of its
+holder (`HolderFields.of_shaped`, `HolderFields.write`, `HolderFields.of_countErasure`) and the fact
+of the chain below it. -/
+theorem resetChainWith?_sound {caller : Clight.Function}
     (header :
       Clight1.LiteralRuntimeHeader.BoundaryCertificate LP64ClightContext.context runtimeHeader)
-    {fuel : Nat} :
+    {fuel : Nat} {scalar : Bool} :
     ∀ {depth : Nat} {outerToken outerFlag : FVarId} {outerMasked guarded : List FVarId}
       {indices : List Nat} {owned : List FVarId} {shapes : List (FVarId × List ConstructorLayout)}
       {code : Code .impure} {sw : Source.Ownership.ResetSwitch} {total : Nat}
       {bodyHeld : List FVarId} {body : Code .impure} {holders : List FVarId},
-      resetChain? directContext fuel depth outerToken outerFlag outerMasked guarded indices owned
-          shapes code = some (sw, total, bodyHeld, body, holders) →
+      resetChainWith? directContext fuel scalar depth outerToken outerFlag outerMasked guarded
+          indices owned shapes code = some (sw, total, bodyHeld, body, holders) →
         ∃ pre : CertiLean.Runtime.State → Prop,
           (∀ state, ResetFieldsShaped shapes state → pre state) ∧
           (∀ {state : CertiLean.Runtime.State} {localId : FVarId}
@@ -341,15 +388,15 @@ theorem resetChain?_sound {caller : Clight.Function}
           (∀ {state later : CertiLean.Runtime.State}, pre state → later.CountErasure state →
             pre later) ∧
           ∃ bodyJoins : JoinEnv → JoinEnv, ∀ bodyHeadroom,
-            NestedResetReady certified program runtime primitives directContext caller
-              (bodyHeadroom + total) outerToken outerFlag outerMasked guarded sw.origin
+            NestedResetReadyWith certified program runtime primitives directContext caller
+              scalar (bodyHeadroom + total) outerToken outerFlag outerMasked guarded sw.origin
               sw.released sw.masked indices owned pre code bodyJoins bodyHeadroom bodyHeld body
-  | 0, _, _, _, _, _, _, _, _, _, _, _, _, _, found => by simp [resetChain?] at found
+  | 0, _, _, _, _, _, _, _, _, _, _, _, _, _, found => by simp [resetChainWith?] at found
   | depth + 1, outerToken, outerFlag, outerMasked, guarded, indices, owned, shapes, code, sw,
       total, bodyHeld, body, holders, found => by
       cases code
       case jp decl next =>
-        unfold resetChain? at found
+        unfold resetChainWith? at found
         split at found
         rotate_left
         · cases found
@@ -420,14 +467,13 @@ theorem resetChain?_sound {caller : Clight.Function}
           obtain ⟨readsChecked, nonemptyOk, innerMaskedEq, positionsOk, readsOk, holdersOk,
             reorderOk, sizedOk⟩ := checked
           obtain ⟨innerPre, innerShaped, innerWrite, innerErasure, innerBodyJoins, innerReady⟩ :=
-            resetChain?_sound header innerFound
+            resetChainWith?_sound header innerFound
           obtain ⟨reuseJoin, typeName, resultType, alternatives, rsw, z, consumed, restOwned, pairs,
             rfl, rfl, rfl, reuseSwitch, target, reuseParams, flagType, nonzero, fits, consumedArgs,
             consumedTypes, slow, allocOk, kept, stored, fast, zOk, reuseOthers, ownedAlloc,
             restKept⟩ := chainReuse?_some reuseFound
-          have reads := holderReadsChecked_sound (released := inner.released) (masked := [])
-            (indices := []) readsChecked
-          simp only [List.append_nil] at reads
+          obtain ⟨reads, scalarAllowed⟩ :=
+            holderReadsCheckedWith_sound (released := inner.released) readsChecked
           rw [← innerMaskedEq] at reads
           have member : (inner.origin, layouts) ∈ shapes := by
             have same := List.find?_some foundShape
@@ -436,17 +482,19 @@ theorem resetChain?_sound {caller : Clight.Function}
             rw [same] at found
             exact found
           have sized : ∀ layout ∈ layouts,
-              layout.objectFields = lets.length + inner.released.length :=
+              layout.objectFields = (holderObjectReads lets).length + inner.released.length :=
             fun layout layoutMember => by
               simpa using List.all_eq_true.mp sizedOk layout layoutMember
           have positions :
-              ((lets.map (fun declaration => (declaration.fvarId, holderReadIndex declaration)) ++
+              (((holderObjectReads lets).map
+                  (fun declaration => (declaration.fvarId, holderReadIndex declaration)) ++
                 inner.released).map Prod.snd).Perm
-                (List.range (lets.length + inner.released.length)) := by
+                (List.range ((holderObjectReads lets).length + inner.released.length)) := by
             simp only [List.map_append, List.map_map, Function.comp_def]
             exact List.isPerm_iff.mp positionsOk
           refine ⟨fun state =>
-              HolderFields inner.origin (lets.length + inner.released.length) state ∧
+              HolderFields inner.origin ((holderObjectReads lets).length + inner.released.length)
+                state ∧
               innerPre state,
             fun state shaped =>
               ⟨HolderFields.of_shaped shaped member sized, innerShaped state shaped⟩,
@@ -459,7 +507,7 @@ theorem resetChain?_sound {caller : Clight.Function}
           exact .holder (headroom := bodyHeadroom + innerTotal) switch params typed
             declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh
             flagFresh distinct outerFresh guardedFresh (holderBlock?_some blockFound) reads
-            (fun empty => by simp [empty] at nonemptyOk) positions
+            scalarAllowed (fun empty => by simp [empty] at nonemptyOk) positions
             (fun declaration inside =>
               names_ne_of_all (List.all_eq_true.mp readsOk declaration inside))
             (fun holds fresh => innerWrite holds fun other inside =>
@@ -470,7 +518,37 @@ theorem resetChain?_sound {caller : Clight.Function}
             (fun other member => reuseOthers other
               (List.mem_append_right (outerToken :: outerFlag :: outerMasked) member))
             ownedAlloc restKept (innerReady bodyHeadroom)
-      all_goals simp [resetChain?] at found
+      all_goals simp [resetChainWith?] at found
+
+open CertiLean.CompCert.V318.Concrete.Laws in
+/-- `resetChain?` is sound, under the literal runtime header: a chain that passes it is
+`NestedResetReady` at its switch, from every headroom `bodyHeadroom` of its reuse body plus the
+headroom it spends, at a fact `pre` that `ResetFieldsShaped shapes` gives and that each write of a
+local named by no holder of the chain and each count erasure keep, for every program, runtime,
+primitives, context, generated function, depth, lists of locals and code:
+`resetChainWith?_sound` at `scalar = false`. -/
+theorem resetChain?_sound {caller : Clight.Function}
+    (header :
+      Clight1.LiteralRuntimeHeader.BoundaryCertificate LP64ClightContext.context runtimeHeader)
+    {fuel : Nat} :
+    ∀ {depth : Nat} {outerToken outerFlag : FVarId} {outerMasked guarded : List FVarId}
+      {indices : List Nat} {owned : List FVarId} {shapes : List (FVarId × List ConstructorLayout)}
+      {code : Code .impure} {sw : Source.Ownership.ResetSwitch} {total : Nat}
+      {bodyHeld : List FVarId} {body : Code .impure} {holders : List FVarId},
+      resetChain? directContext fuel depth outerToken outerFlag outerMasked guarded indices owned
+          shapes code = some (sw, total, bodyHeld, body, holders) →
+        ∃ pre : CertiLean.Runtime.State → Prop,
+          (∀ state, ResetFieldsShaped shapes state → pre state) ∧
+          (∀ {state : CertiLean.Runtime.State} {localId : FVarId}
+              {value : CertiLean.Runtime.Value}, pre state →
+            (∀ other ∈ holders, other.name ≠ localId.name) → pre (state.write localId value)) ∧
+          (∀ {state later : CertiLean.Runtime.State}, pre state → later.CountErasure state →
+            pre later) ∧
+          ∃ bodyJoins : JoinEnv → JoinEnv, ∀ bodyHeadroom,
+            NestedResetReady certified program runtime primitives directContext caller
+              (bodyHeadroom + total) outerToken outerFlag outerMasked guarded sw.origin
+              sw.released sw.masked indices owned pre code bodyJoins bodyHeadroom bodyHeld body :=
+  fun found => resetChainWith?_sound (scalar := false) header found
 
 end ByteComparisons
 

@@ -23,11 +23,13 @@ closed term's own body, for every program:
   without parameters, every such run is a `ClightCallRun` of `function` from no argument;
 * `constructorsCheck cells names code`, `constructorsCheck_keeps` and `constructorsCheck_reach`:
   a check that the body builds
-  its result from constructor applications, small `Nat` literals, erased values and calls without
-  arguments of the functions `cells` only, with increments between them, and its soundness: every
+  its result from constructor applications, small `Nat` literals, erased values, boxes, fixed-width
+  scalar literals and calls without arguments of the functions `cells` only, with increments
+  between them, and its soundness: every
   run of such a body from a frame whose locals named in `names` reach only constructors returns a
   value whose reach in the final heap is made of constructors (`ConstructorReach`), at every
-  primitives with the literal semantics of the 64-bit runtime whose calls of `cells` keep the
+  primitives with the literal semantics and the boxes (`BoxEvaluation`) of the 64-bit runtime
+  whose calls of `cells` keep the
   locals and the reach of constructors and return a value that reaches only constructors; such a
   run also keeps every value that reaches only constructors in the objects below the next address
   (`constructorsCheck_keeps`, of which `constructorsCheck_reach` is a corollary);
@@ -104,20 +106,24 @@ def reachArg (names : List Name) : Arg .impure → Bool
 /-- Whether the body `code` builds its result from constructors only, from a frame whose locals
 named in `names` reach only constructors: a chain of `let`s of constructor applications on erased
 arguments or such locals, of `Nat` literals below the bound of immediate values of the 64-bit
-runtime, of erased values and of calls without arguments of the functions in `cells`, and of
-increments, that returns such a local. A `let` adds its local to `names` and drops every other
-name it shadows. -/
+runtime, of erased values, of calls without arguments of the functions in `cells`, of boxes of
+any local and of fixed-width scalar literals (`UInt8`, `UInt16`, `UInt32`, `UInt64`, `USize`),
+and of increments, that returns such a local. A `let` adds its local to `names`, except a scalar
+literal's, and drops every other name it shadows. -/
 def constructorsCheck (cells names : List Name) : Code .impure → Bool
   | .let declaration next =>
-      let kept := declaration.fvarId.name ::
-        names.filter fun name => decide (name ≠ declaration.fvarId.name)
+      let shadowed := names.filter fun name => decide (name ≠ declaration.fvarId.name)
+      let kept := declaration.fvarId.name :: shadowed
       match declaration.value with
       | .ctor _ args => args.toList.all (reachArg names) && constructorsCheck cells kept next
       | .lit (.nat value) =>
           decide (value < CertiLean.Runtime.smallNatBound CertiLean.RuntimeLimits.lean64) &&
             constructorsCheck cells kept next
+      | .lit (.str _) => false
+      | .lit _ => constructorsCheck cells shadowed next
       | .erased => constructorsCheck cells kept next
       | .fap cell args => decide (cell ∈ cells) && args.isEmpty && constructorsCheck cells kept next
+      | .box _ _ => constructorsCheck cells kept next
       | _ => false
   | .inc _ _ _ _ next => constructorsCheck cells names next
   | .return local_ => decide (local_.name ∈ names)
@@ -235,23 +241,50 @@ theorem ReachLocals.increment {names : List Name} {state after : CertiLean.Runti
       obtain ⟨found, foundRead, reach⟩ := locals other member
       exact ⟨found, foundRead, reachHeap_replaceObject lookup _ reach⟩
 
+/-- A `let` of any value keeps `ReachLocals` at the names it does not shadow. -/
+theorem ReachLocals.shadow {names : List Name} {state : CertiLean.Runtime.State}
+    (locals : ReachLocals names state) (local_ : FVarId) (value : SourceValue) :
+    ReachLocals (names.filter fun name => decide (name ≠ local_.name))
+      (state.write local_ value) := by
+  intro other member
+  simp only [List.mem_filter, decide_eq_true_eq] at member
+  obtain ⟨found, foundRead, reach⟩ := locals other member.1
+  refine ⟨found, ?_, reach⟩
+  simp only [CertiLean.Runtime.State.write, member.2, ite_false]
+  exact foundRead
+
+/-- The address of a newly allocated object whose object fields reach only constructors in the
+objects below the next address reaches only constructors in the objects below the next address
+after the allocation. Every state and object. -/
+theorem ConstructorReach.allocate {state : CertiLean.Runtime.State}
+    {object : CertiLean.Runtime.HeapObject} {objectFields : List SourceValue}
+    {usizeFields : List UInt64} {scalarBytes : List UInt8}
+    (payload : object.payload = .constructor objectFields usizeFields scalarBytes)
+    (fields : ∀ field ∈ objectFields, ConstructorReach (reachHeap state) field) :
+    ConstructorReach (reachHeap (state.allocate object).1) (state.allocate object).2 :=
+  .constructor (object := object)
+    (by simp [reachHeap, CertiLean.Runtime.State.allocate, CertiLean.Runtime.Heap.insert])
+    payload fun field member => (fields field member).mono reachHeap_allocate
+
 /--
 **A body of constructors keeps and returns constructor values.**
 
-At every primitives `primitives` whose literal semantics is that of the 64-bit runtime and whose
-calls without arguments of each function in `cells` keep the locals, keep every value that reaches
+At every primitives `primitives` whose literal semantics is that of the 64-bit runtime, whose
+boxes are those of `BoxEvaluation` (a tagged value or a new object without object fields), and
+whose calls without arguments of each function in `cells` keep the locals, keep every value that reaches
 only constructors in the objects below the next address, and return such a value, every run of a
 body `code` that `constructorsCheck cells names` accepts, from a frame `state` of
 `ReachLocals names`, that returns `result` in `final` keeps every value whose reach in the objects
 of `state` below its next address (`reachHeap`) is made of constructors, and returns such a value
 in `final`: allocations, `Nat` literals and erased values add no object below the old next
 address, an increment changes one count, and the calls keep the reach by the premise. This holds
-for every body, join environment and state.
+for every body, join environment and state; scalar literals bind no name of `names`.
 -/
 theorem constructorsCheck_keeps {primitives : CertiLean.Runtime.Primitives}
     (literal :
       primitives.literal = CertiLean.Runtime.LiteralEvaluation
         CertiLean.RuntimeLimits.lean64)
+    (box : primitives.box = CertiLean.Runtime.BoxEvaluation primitives.byteOrder)
     {cells : List Name}
     (cellsReach : ∀ cell ∈ cells, ∀ {before after : CertiLean.Runtime.State}
       {value : SourceValue}, primitives.call cell [] before after value →
@@ -309,6 +342,18 @@ theorem constructorsCheck_keeps {primitives : CertiLean.Runtime.Primitives}
                   exact ih checked.2 (locals.write (fun _ reach => reach) rfl (.tagged _))
                     returned
               | natMPZ large => exact absurd checked.1 (Nat.not_lt.mpr large)
+      · cases checked
+      · next value notNat notString shape =>
+          rw [shape] at hvalue
+          cases hvalue with
+          | literal hliteral =>
+              have hliteral : primitives.literal value _ _ _ := hliteral
+              rw [literal] at hliteral
+              cases hliteral
+              all_goals first
+                | exact ih checked (locals.shadow _ _) returned
+                | exact absurd rfl (notNat _)
+                | exact absurd rfl (notString _)
       · next shape =>
           rw [shape] at hvalue
           cases hvalue with
@@ -326,6 +371,19 @@ theorem constructorsCheck_keeps {primitives : CertiLean.Runtime.Primitives}
               obtain ⟨keepsRest, reachRest⟩ :=
                 ih rest (locals.write keeps sameLocals reach) returned
               exact ⟨fun kept held => keepsRest kept (keeps kept held), reachRest⟩
+      · next type boxed shape =>
+          rw [shape] at hvalue
+          cases hvalue with
+          | box _ hbox =>
+              have hbox : primitives.box _ _ _ _ _ := hbox
+              rw [box] at hbox
+              cases hbox
+              all_goals first
+                | exact ih checked (locals.write (fun _ reach => reach) rfl (.tagged _)) returned
+                | obtain ⟨keeps, reach⟩ := ih checked
+                    (locals.write (fun _ reach => reach.mono reachHeap_allocate) rfl
+                      (ConstructorReach.allocate rfl fun _ member => by cases member)) returned
+                  exact ⟨fun kept held => keeps kept (held.mono reachHeap_allocate), reach⟩
       · cases checked
   | increment _ hinc _ ih =>
       intro names result final checked locals returned
@@ -348,8 +406,9 @@ theorem constructorsCheck_keeps {primitives : CertiLean.Runtime.Primitives}
 /--
 **The result of a body of constructors reaches only constructors.**
 
-At every primitives `primitives` whose literal semantics is that of the 64-bit runtime and whose
-calls without arguments of each function in `cells` keep the locals, keep every value that reaches
+At every primitives `primitives` whose literal semantics is that of the 64-bit runtime, whose
+boxes are those of `BoxEvaluation` (a tagged value or a new object without object fields), and
+whose calls without arguments of each function in `cells` keep the locals, keep every value that reaches
 only constructors in the objects below the next address, and return such a value, every run of a
 body `code` that `constructorsCheck cells names` accepts, from a frame of `ReachLocals names`,
 that returns `result` in `final` gives a `result` whose reach in the heap of `final` is made of
@@ -359,6 +418,7 @@ theorem constructorsCheck_reach {primitives : CertiLean.Runtime.Primitives}
     (literal :
       primitives.literal = CertiLean.Runtime.LiteralEvaluation
         CertiLean.RuntimeLimits.lean64)
+    (box : primitives.box = CertiLean.Runtime.BoxEvaluation primitives.byteOrder)
     {cells : List Name}
     (cellsReach : ∀ cell ∈ cells, ∀ {before after : CertiLean.Runtime.State}
       {value : SourceValue}, primitives.call cell [] before after value →
@@ -373,7 +433,7 @@ theorem constructorsCheck_reach {primitives : CertiLean.Runtime.Primitives}
       constructorsCheck cells names code = true → ReachLocals names state →
       outcome = .returned result final → ConstructorReach final.heap result := by
   intro names result final checked locals returned
-  exact (constructorsCheck_keeps literal cellsReach exec checked locals returned).2.mono
+  exact (constructorsCheck_keeps literal box cellsReach exec checked locals returned).2.mono
     fun _ _ => reachHeap_some
 
 /-- The source runs of the body `code` of the declaration `declaration` of a closed term: from
@@ -431,7 +491,7 @@ theorem ObjectInitRefines.of_callRefines {program : CheckedProgram} {function : 
   refine ⟨ClosedInitRun.callRun refines noParams run, ?_⟩
   obtain ⟨bodyState, execution, rfl⟩ := run
   have reach : ConstructorReach bodyState.heap result :=
-    constructorsCheck_reach rfl (fun _ member => by cases member) execution built
+    constructorsCheck_reach rfl rfl (fun _ member => by cases member) execution built
       (fun _ member => by cases member) rfl
   exact ⟨rfl, (reach.typed object).1, (reach.typed object).2, reach⟩
 

@@ -440,6 +440,7 @@ theorem CalleeBodyReadyWith.countedReturnRecursiveAtGuarded
           (nextRecursive returnsReady.letDecl_next)
   | selfTail allowed => exact absurd allowed Bool.false_ne_true
   | selfTailBuffered allowed => exact absurd allowed Bool.false_ne_true
+  | presentedPrimitiveCall allowed => exact absurd allowed Bool.false_ne_true
   | exactCall _ call _ _ _ outside stuck =>
       exact LocatedRecursiveWith.of_stuckCall call.value_eq fun _ _ _ _ called =>
         stuck _ _ _ _ (Source.prim_of_closedCall_outside outside (closed _ _ _ _ _ called))

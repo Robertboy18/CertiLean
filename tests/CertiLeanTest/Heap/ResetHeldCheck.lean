@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Body.ResetCallsCheck
 import CertiLean.Simulation.Concrete.Body.ResetHeldCheck
+import CertiLean.Simulation.Concrete.Heap.ResetHeldStepsWith
 
 /-!
 # The check of the releases before the reuse switch of a reset block, on examples
@@ -30,6 +31,16 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 
 namespace CertiLeanTest.Heap.ResetHeldCheck
+
+private def checkIncrementDelete (context : Direct.Context) (victim : FVarId) (budget : Nat) : Bool :=
+  let object : FVarId := ⟨`object⟩
+  checkResetDecision false context (fun _ _ => none) ⟨`token⟩ ⟨`flag⟩ [] (fun _ _ _ => false)
+    (fun live room _ => live.length == 2 && room == 0) 1 [] [object] budget
+    (.inc object 1 true false (.del victim (.return object)))
+
+example (context : Direct.Context) : checkIncrementDelete context ⟨`token⟩ 1 = true := rfl
+example (context : Direct.Context) : checkIncrementDelete context ⟨`another⟩ 1 = false := rfl
+example (context : Direct.Context) : checkIncrementDelete context ⟨`token⟩ 0 = false := rfl
 
 /-- The release of the owned local `m` before `return m`: `m` leaves the owned locals, at no
 cost, and the steps stop at the `return`, in every direct context. -/
@@ -190,3 +201,11 @@ end CertiLeanTest.Heap.ResetHeldCheck
 /-- info: 'CertiLeanTest.Heap.ResetHeldCheck.release_ready' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms CertiLeanTest.Heap.ResetHeldCheck.release_ready
+
+/-- info: 'CertiLean.CompCert.V318.Concrete.Runtime.checkResetDecision_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms CertiLean.CompCert.V318.Concrete.Runtime.checkResetDecision_sound
+
+/-- info: 'CertiLean.CompCert.V318.Concrete.Runtime.ResetDecisionReady.countedRecursive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms CertiLean.CompCert.V318.Concrete.Runtime.ResetDecisionReady.countedRecursive

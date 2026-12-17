@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.LoopParameters
 import CertiLean.EndToEnd.ShiftLoop.Certificate
 import CertiLean.EndToEnd.Target
+import CertiLean.Simulation.Concrete.Body.SelfTailCheck
 import CertiLean.Simulation.Concrete.SelfTail.Let
 
 /-!
@@ -26,7 +27,7 @@ cases b : UInt8
 * `site` is the `SelfTailSite` of the call `shiftLoop _x.4 y y`: the emitter
   selects it as a self tail call, assigns `b` and `x` (the third argument is `y` itself), and
   takes the branch without temporaries, as no assignment overwrites a parameter that a later
-  argument reads. Every field is computed by the kernel.
+  argument reads. `SelfTailSite.ofCheck` builds it from `selfTailCheck`, which the kernel decides.
 * `programEnvironment` is the complete-program environment of the generated function.
 -/
 
@@ -122,33 +123,13 @@ certilean_certificate programEnvironment (declaration := declaration)
 
 /-! ## The self tail call -/
 
-/-- The emitter assigns `b` to `_x.4` and `x` to `y`: the third argument of the call is `y`
-itself. -/
-theorem selfTailAssignedPairs_eq :
-    selfTailAssignedPairs directContext tailArguments =
-      [(bParameter, .fvar (uniqFVarId 4)), (xParameter, .fvar (uniqFVarId 3))] := by
-  kernel_rfl
-
 /--
 **The self tail call of `shiftLoop`.** The emitter selects `let _x.5 := shiftLoop _x.4 y y;
 return _x.5` as a self tail call, assigns `b` to `_x.4` and `x` to `y` without temporaries, and
 jumps to `_start`.
 -/
-def site : SelfTailSite directContext tailLet (.return (uniqFVarId 5)) where
-  argumentArray := tailArguments
-  value_eq := by kernel_rfl
-  selected := by decide +kernel
-  noOverwrite := by decide +kernel
-  stable := by
-    rw [selfTailAssignedPairs_eq]
-    exact
-      ((NameReadiness.certifyJumpCNamesStable directContext [bParameter, xParameter]
-        [.fvar (uniqFVarId 4), .fvar (uniqFVarId 3)]).get (by decide +kernel)).down
-  typesReady := by
-    rw [selfTailAssignedPairs_eq]
-    exact .fvar uint8 .uint8 (by kernel_rfl) (by kernel_rfl) (by kernel_rfl)
-      (.fvar uint8 .uint8 (by kernel_rfl) (by kernel_rfl) (by kernel_rfl) .nil)
-  voidErased := selfTailVoidErased_of_check (by decide +kernel)
+def site : SelfTailSite directContext tailLet (.return (uniqFVarId 5)) :=
+  SelfTailSite.ofCheck (by decide +kernel)
 
 end
 

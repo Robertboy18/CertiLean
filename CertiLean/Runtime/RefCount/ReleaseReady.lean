@@ -63,7 +63,8 @@ so the source run that matches it takes the items of the worklist in another ord
 * `State.FieldsBelowNext`: every object field of a constructor and every fixed argument of a
   closure names an address below the frontier (`State.heapRefs_next`: nothing names the
   frontier); it survives every release and every increment (`SynchronousRelease.fieldsBelowNext`,
-  `Increment.fieldsBelowNext`).
+  `Increment.fieldsBelowNext`), and every allocation of an object whose fields name addresses
+  below the frontier (`State.FieldsBelowNext.allocate`).
 * `OwnedLocalsReady owned borrowed state`: the owned locals are `LocalsReady` on a single-threaded
   heap below its frontier whose fields name addresses below it, and every object of a borrowed
   local is reached from the owned ones. `OwnedLocalsReady.increment`, `.projection`, `.release`,
@@ -1363,28 +1364,33 @@ theorem State.FieldsBelowNext.replaceObject {state : State} {address : Address}
     exact fields lookup named
   · exact fields (by simpa [State.replaceObject, Heap.insert, same] using foundLookup) named
 
-/-- A constructor allocation whose object fields name addresses below the frontier keeps every
+/-- An allocation of an object whose fields name only addresses below the frontier keeps every
 address that an object names below the frontier, which moves past the new object. -/
-theorem State.FieldsBelowNext.allocateConstructor {state : State}
-    {info : Lean.Compiler.LCNF.CtorInfo} {objectFields : List Value}
+theorem State.FieldsBelowNext.allocate {state : State} {object : HeapObject}
     (fields : state.FieldsBelowNext)
-    (roots : ∀ address, Value.heap address ∈ objectFields → address < state.next) :
-    (state.allocateConstructor info objectFields).1.FieldsBelowNext := by
-  intro holder address object lookup named
-  have heap_eq :
-      (state.allocateConstructor info objectFields).1.heap =
-        state.heap.insert state.next (HeapObject.initialConstructor info objectFields) :=
-    rfl
+    (roots : ∀ address, 0 < object.payload.refsTo address → address < state.next) :
+    (state.allocate object).1.FieldsBelowNext := by
+  intro holder address found lookup named
+  have heap_eq : (state.allocate object).1.heap = state.heap.insert state.next object := rfl
   rw [heap_eq] at lookup
   show address < state.next + 1
   by_cases same : holder = state.next
   · subst same
     rw [Heap.insert_self, Option.some.injEq] at lookup
     subst lookup
-    simp only [HeapObject.initialConstructor, Payload.refsTo] at named
-    exact Nat.lt_succ_of_lt (roots address (List.count_pos_iff.mp named))
+    exact Nat.lt_succ_of_lt (roots address named)
   · rw [Heap.insert_other _ _ _ _ same] at lookup
     exact Nat.lt_succ_of_lt (fields lookup named)
+
+/-- A constructor allocation whose object fields name addresses below the frontier keeps every
+address that an object names below the frontier (`State.FieldsBelowNext.allocate`). -/
+theorem State.FieldsBelowNext.allocateConstructor {state : State}
+    {info : Lean.Compiler.LCNF.CtorInfo} {objectFields : List Value}
+    (fields : state.FieldsBelowNext)
+    (roots : ∀ address, Value.heap address ∈ objectFields → address < state.next) :
+    (state.allocateConstructor info objectFields).1.FieldsBelowNext :=
+  fields.allocate (object := HeapObject.initialConstructor info objectFields) fun address named =>
+    roots address (List.count_pos_iff.mp named)
 
 /-- Every step of `SynchronousReleaseStep` keeps every field below the frontier: it changes a
 count or erases an object, and keeps the frontier. -/

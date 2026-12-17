@@ -419,6 +419,25 @@ noncomputable def ProgramInput.merge (first second : ProgramInput) : ProgramInpu
   publicNames := first.publicNames ++ second.publicNames
   main := first.main
 
+/-- Merging two duplicate-free definition lists preserves distinct global names. -/
+theorem ProgramInput.merge_names_nodup {first second : ProgramInput}
+    (left : (first.definitions.map Prod.fst).Nodup)
+    (right : (second.definitions.map Prod.fst).Nodup) :
+    ((first.merge second).definitions.map Prod.fst).Nodup := by
+  simp only [merge, List.map_append, List.map_map, Function.comp_def, linkEntry_fst,
+    List.nodup_append]
+  refine ⟨left, (List.filter_sublist.map Prod.fst).nodup right, ?_⟩
+  intro name named other kept equal
+  obtain ⟨entry, entryKept, rfl⟩ := List.mem_map.mp kept
+  exact (of_decide_eq_true (List.mem_filter.mp entryKept).2) (equal ▸ named)
+
+/-- An internal definition on the left remains in the merged program at its original identifier. -/
+theorem ProgramInput.internal_mem_merge {first second : ProgramInput} {entry : Ident × GlobDef}
+    (member : entry ∈ first.definitions) (internal : entry.2.isInternal = true) :
+    entry ∈ (first.merge second).definitions := by
+  apply List.mem_append_left
+  exact List.mem_map.mpr ⟨entry, member, linkEntry_of_link?_getD (GlobDef.link?_getD_of_isInternal internal)⟩
+
 /-- **The merge has the definition map of CompCert's link.** When `first` and `second` are
 `Linkable`, the definition map of their merge (`definitionMap`, CompCert's `prog_defmap`) is at
 every name `combineDefinitions` (CompCert's `link_prog_merge`) of the definition maps of `first`
@@ -552,6 +571,7 @@ deriving instance DecidableEq for ExternalType, LowType, MemoryChunk, Signature,
 section ByteComparisons
 
 attribute [local instance high] CertiLean.EmitC.Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 /- The derived decidable equality of external functions compares their names, texts and clobbered registers by
 their UTF-8 bytes (`EmitC.Utf8.decEq`, which is `instDecidableEqString` by `EmitC.Utf8.decEq_eq`), so that a kernel
@@ -746,18 +766,49 @@ theorem CompositeDefinition.beq_self (composite : CompositeDefinition) :
     composite.beq composite = true := by
   simp [beq, List.isEqv_self_of_reflexive Member.beq_self]
 
+/-- A lookup table keyed by identifier number, with the last definition at each name first. -/
+def numberedDefinitions (definitions : List (Ident × GlobDef)) : List (Nat × GlobDef) :=
+  (definitions.map fun entry => (entry.1.toNat, entry.2)).reverse
+
+/-- Numeric lookup preserves CompCert's definition map even when a name occurs twice. -/
+theorem lookup_numberedDefinitions (definitions : List (Ident × GlobDef))
+    (identifier : Ident) :
+    (numberedDefinitions definitions).lookup identifier.toNat = definitionMap definitions identifier := by
+  induction definitions with
+  | nil => rfl
+  | cons entry rest inductionHypothesis =>
+    simp only [numberedDefinitions, List.map_cons, List.reverse_cons, List.lookup_append,
+      List.lookup_cons, List.lookup_nil, definitionMap_cons, ← inductionHypothesis]
+    by_cases equal : identifier = entry.1
+    · simp [equal]
+    · have different : identifier.toNat ≠ entry.1.toNat := fun same =>
+        equal (Positive.toNat_injective same)
+      simp [equal, beq_eq_false_iff_ne.mpr different]
+
+private theorem mem_numberedNames (names : List Ident) (identifier : Ident) :
+    identifier.toNat ∈ names.map Positive.toNat ↔ identifier ∈ names := by
+  constructor
+  · intro member
+    obtain ⟨other, present, same⟩ := List.mem_map.mp member
+    exact Positive.toNat_injective same ▸ present
+  · exact fun present => List.mem_map.mpr ⟨identifier, present, rfl⟩
+
 /-- A test of CompCert 3.18's linkability, which accepts exactly the linkable programs
 (`ProgramInput.linkableCheck_eq_true_iff`): the `main`s are equal; at every name of `first` at
 which the definition maps of both programs have a definition, the name is public in both and
 `GlobDef.linkCheck` accepts the two definitions; two
-composite definitions of one name are equal by `CompositeDefinition.beq`. -/
+composite definitions of one name are equal by `CompositeDefinition.beq`. Look up identifiers
+by their natural numbers, in reverse definition order so the last definition of each name wins. -/
 def ProgramInput.linkableCheck (first second : ProgramInput) : Bool :=
+  let left := numberedDefinitions first.definitions
+  let right := numberedDefinitions second.definitions
+  let leftNames := first.publicNames.map Positive.toNat
+  let rightNames := second.publicNames.map Positive.toNat
   decide (first.main = second.main) &&
     (first.definitions.map Prod.fst).all (fun identifier =>
-      match definitionMap first.definitions identifier,
-        definitionMap second.definitions identifier with
+      match left.lookup identifier.toNat, right.lookup identifier.toNat with
       | some definition, some definition' =>
-          decide (identifier ∈ first.publicNames) && decide (identifier ∈ second.publicNames) &&
+          decide (identifier.toNat ∈ leftNames) && decide (identifier.toNat ∈ rightNames) &&
             definition.linkCheck definition'
       | _, _ => true) &&
     first.compositeTypes.all fun composite => second.compositeTypes.all fun composite' =>
@@ -766,7 +817,8 @@ def ProgramInput.linkableCheck (first second : ProgramInput) : Bool :=
 /-- **Programs that `linkableCheck` accepts are linkable.** -/
 theorem ProgramInput.linkable_of_linkableCheck {first second : ProgramInput}
     (check : first.linkableCheck second = true) : first.Linkable second := by
-  simp only [linkableCheck, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at check
+  simp only [linkableCheck, lookup_numberedDefinitions, mem_numberedNames, Bool.and_eq_true,
+    decide_eq_true_eq, List.all_eq_true] at check
   obtain ⟨⟨main, definitions⟩, composites⟩ := check
   refine ⟨main, fun identifier definition definition' found found' => ?_, ?_⟩
   · have named : identifier ∈ first.definitions.map Prod.fst :=
@@ -785,7 +837,8 @@ theorem ProgramInput.linkable_of_linkableCheck {first second : ProgramInput}
 /-- **`linkableCheck` accepts every two linkable programs.** -/
 theorem ProgramInput.linkableCheck_of_linkable {first second : ProgramInput}
     (linkable : first.Linkable second) : first.linkableCheck second = true := by
-  simp only [linkableCheck, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
+  simp only [linkableCheck, lookup_numberedDefinitions, mem_numberedNames, Bool.and_eq_true,
+    decide_eq_true_eq, List.all_eq_true]
   refine ⟨⟨linkable.main_eq, fun identifier _ => ?_⟩, fun composite member composite' member' => ?_⟩
   · split
     · next definition definition' found found' =>

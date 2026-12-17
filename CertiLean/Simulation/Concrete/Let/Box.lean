@@ -136,8 +136,9 @@ structure ScalarBoxingExecution
 
 namespace ScalarBoxingExecution
 
-/-- Scalar boxing does not change any pre-existing source local binding. -/
-theorem evaluatedRead_eq
+section BoxedRead
+
+variable
     {base : Runtime.Interface}
     {program : CheckedProgram}
     {primitives : Runtime.Primitives}
@@ -176,6 +177,9 @@ theorem evaluatedRead_eq
         (ScalarBoxingRuntimeLayer.extend base)
         directContext loweringState targetLocals targetTemps allocation
         initialMemory valueId sourceValue}
+
+/-- Scalar boxing does not change any pre-existing source local binding. -/
+theorem evaluatedRead_eq
     (execution :
       ScalarBoxingExecution base program primitives type header
         projectionIds caller continuation targetLocals targetTemps allocation
@@ -189,44 +193,6 @@ theorem evaluatedRead_eq
 
 /-- The concrete source box result is always object represented. -/
 theorem sourceResultIsObject
-    {base : Runtime.Interface}
-    {program : CheckedProgram}
-    {primitives : Runtime.Primitives}
-    {runtimeHeader : Program.HeaderBoundary}
-    {type : Correspondence.ScalarBoxingType}
-    {header :
-      Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader type}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {caller : Clight.Function}
-    {continuation :
-      ClightSemantics.Continuation
-        (clightModel program (ScalarBoxingRuntimeLayer.extend base))}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel program (ScalarBoxingRuntimeLayer.extend base))}
-    {targetTemps :
-      ClightSemantics.TempEnvironment
-        (clightModel program (ScalarBoxingRuntimeLayer.extend base))}
-    {allocation : BlockAllocation}
-    {sourceState evaluatedState : Runtime.State}
-    {initialMemory : Memory.State}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {declaration : LetDecl .impure}
-    {destination :
-      LetLocal directContext LP64ClightContext.context
-        loweringState declaration}
-    {fresh :
-      ToClight.FreshTemporaryCertificate LP64ClightContext.context
-        loweringState (boxClightResult LP64ClightContext.context type)}
-    {valueId : Lean.FVarId}
-    {sourceValue sourceResult : Runtime.Value}
-    {read :
-      AllocationCapturedLocalRead program
-        (ScalarBoxingRuntimeLayer.extend base)
-        directContext loweringState targetLocals targetTemps allocation
-        initialMemory valueId sourceValue}
     (execution :
       ScalarBoxingExecution base program primitives type header
         projectionIds caller continuation targetLocals targetTemps allocation
@@ -236,6 +202,8 @@ theorem sourceResultIsObject
   have box := execution.concreteEvaluation
   generalize typeEquality : type.expr = boxType at box
   cases box <;> trivial
+
+end BoxedRead
 
 /--
 After the helper call and destination assignment, the newly bound object is

@@ -357,6 +357,47 @@ def ProgramGlobalEnvironmentLaws.internalDefinitionResolution
   laws.functionDefinitionResolution definitionNamesNodup
     identifier (.internal function) member
 
+def ProgramGlobalEnvironmentLaws.resolveFunctionMemberWithoutLocals
+    {model : ClightSemantics.Model}
+    {program : Clight.ProgramInput}
+    {memory : model.Memory}
+    (laws : ProgramGlobalEnvironmentLaws model program memory)
+    (definitionNamesNodup :
+      (program.definitions.map Prod.fst).Nodup)
+    {identifier : Clight.Ident}
+    {function : Clight.Fundef}
+    (member :
+      (identifier, .function function) ∈ program.definitions) :
+    ProgramFundefResolution model memory identifier function := by
+  let resolution :=
+    laws.functionDefinitionResolution definitionNamesNodup
+      identifier function member
+  exact
+    { block := resolution.block
+      value := model.pointerValue resolution.block model.zeroOffset
+      symbol := resolution.symbol
+      dereference :=
+        laws.fundefDereference function resolution.block
+      findFunction := by
+        rw [laws.findFunctionAtZero, resolution.functionPointer] }
+
+def ProgramGlobalEnvironmentLaws.resolveFunctionMember
+    {model : ClightSemantics.Model}
+    {program : Clight.ProgramInput}
+    {memory : model.Memory}
+    (laws : ProgramGlobalEnvironmentLaws model program memory)
+    (definitionNamesNodup :
+      (program.definitions.map Prod.fst).Nodup)
+    {identifier : Clight.Ident}
+    {function : Clight.Fundef}
+    (member :
+      (identifier, .function function) ∈ program.definitions)
+    (locals : ClightSemantics.LocalEnvironment model)
+    (localAbsent : locals identifier = none) :
+    GlobalFundefResolution model locals memory identifier function :=
+  (laws.resolveFunctionMemberWithoutLocals
+      definitionNamesNodup member).withLocals locals localAbsent
+
 end CertiLean.EmitC.LeanObjectTagClight
 
 namespace CertiLean.EmitC.GeneratedMainSimulation

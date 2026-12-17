@@ -252,9 +252,9 @@ such an unbox, which `steps` takes), and the `let`s of unboxed scalar literals
 and scalar literals right after it (`tail`). A
 `cases` block whose arms read such steps without further blocks (with such blocks when `nested`
 holds), one arm at least with an application or, when `projections` holds and an application
-comes before the block or another arm applies a closure, and the block is not on the result of
-an application (as `applyCasesHead?` reads it), with a leading release (`leadingReleases`, the
-steps of an arm that reads no other step), ends the
+comes before the block or another arm applies a closure (`apply`, `natArithApply`), and the block
+is not on the result of an application (as `applyCasesHead?` reads it), with a leading release
+(`leadingReleases`, the steps of an arm that reads no other step), ends the
 steps (`ClosureStep.branch`, with the block as `tail`), on the C `if` route
 (`caseAlternativesUseSwitch` false) and, when an arm releases, on the C `switch` route. So does a
 call `let y := g ys` of a function `g` among `callees` (`ClosureStep.call`, with the body after it
@@ -323,8 +323,8 @@ partial def closureApplications (projections : Bool) (callees : List Name) (code
         return (steps, tail)
       arms := arms.push (alternative, armCode, armSteps, armTail)
     -- The leading releases of the arms that read no step, after an application or when another
-    -- arm applies a closure.
-    let applies := arms.any (·.2.2.1.any fun | .apply .. => true | _ => false)
+    -- arm applies a closure, after a `Nat.sub` let or not.
+    let applies := arms.any (·.2.2.1.any fun | .apply .. | .natArithApply .. => true | _ => false)
     if projections && !onResult && (!steps.isEmpty || applies) then
       arms ← arms.mapM fun (alternative, armCode, armSteps, armTail) => do
         if !armSteps.isEmpty then return (alternative, armCode, armSteps, armTail)
@@ -516,61 +516,65 @@ route and, when `projections` holds and no arm starts so at `projections := fals
 has a release, projection or unboxing in its head), on the C `switch` route. When `natApplies`
 holds, it reads a `let r := Nat.sub a b` right before a closure application that names `r` once
 (`natSubApplied`), the step `ClosureStep.natArithApply` of `closureApplications`, or one whose
-result the body after it holds up to the closure applications that consume it (`bigApplied`). -/
-partial def closureTailWith? (projections natApplies : Bool) :
+result the body after it holds up to the closure applications that consume it (`bigApplied`).
+When `contracts` holds, it reads the calls of comparisons of the contract registry
+(`CallResultType.contractNames`), as in an arm of a block that compares before it subtracts. -/
+partial def closureTailWith? (projections natApplies contracts : Bool) :
     Code .impure → Option (Code .impure)
   | .let declaration next =>
     match declaration.value with
     | .fvar _ arguments =>
       if 0 < arguments.size && arguments.size ≤ EmitC.RuntimeHeaderClight.closureMaxArgs then
-        some ((closureTailWith? projections natApplies next).getD (afterScalarLets projections next))
+        some ((closureTailWith? projections natApplies contracts next).getD (afterScalarLets projections next))
       else none
     | .lit (.nat literal) =>
       if literal < UInt32.size && EmitC.Direct.isObjectType declaration.type then
-        closureTailWith? projections natApplies next
+        closureTailWith? projections natApplies contracts next
       else none
-    | .lit literal => if isScalarLiteral literal then closureTailWith? projections natApplies next else none
-    | .box _ _ _ => closureTailWith? projections natApplies next
+    | .lit literal => if isScalarLiteral literal then closureTailWith? projections natApplies contracts next else none
+    | .box _ _ _ => closureTailWith? projections natApplies contracts next
     | .ctor info .. =>
       if info.size == 0 && info.usize == 0 && info.ssize == 0 then
         if info.cidx < 2 ^ 31 && EmitC.Direct.isObjectType declaration.type then
-          closureTailWith? projections natApplies next
+          closureTailWith? projections natApplies contracts next
         else none
-      else closureTailWith? projections natApplies next
+      else closureTailWith? projections natApplies contracts next
     | .erased =>
-      if EmitC.Direct.isObjectType declaration.type then closureTailWith? projections natApplies next else none
+      if EmitC.Direct.isObjectType declaration.type then closureTailWith? projections natApplies contracts next else none
     | .oproj .. =>
       if projections && EmitC.Direct.isObjectType declaration.type then
-        closureTailWith? projections natApplies next
+        closureTailWith? projections natApplies contracts next
       else none
-    | .pap .. => closureTailWith? projections natApplies next
+    | .pap .. => closureTailWith? projections natApplies contracts next
     | .fap name arguments =>
       if natApplies && name == ``Nat.sub && arguments.size == 2 &&
           (natSubApplied declaration.fvarId next || bigApplied declaration.fvarId next) then
-        closureTailWith? projections natApplies next
+        closureTailWith? projections natApplies contracts next
+      else if contracts && Source.canonical name ∈ CallResultType.contractNames then
+        closureTailWith? projections natApplies contracts next
       else none
     | .unbox .. =>
-      if projections && scalarUnboxType declaration.type then closureTailWith? projections natApplies next
+      if projections && scalarUnboxType declaration.type then closureTailWith? projections natApplies contracts next
       else none
     | _ => none
   | .sset _ wordIndex offset _ type next _ =>
     if 8 * wordIndex + offset < UInt32.size &&
         Int.ofNat (8 + 8 * wordIndex + offset) % ScalarSetRuntimeLayer.storeAlignment type == 0 then
-      closureTailWith? projections natApplies next
+      closureTailWith? projections natApplies contracts next
     else none
   | .inc _ count _ persistent next _ =>
-    if count ≤ 0x10000 && !persistent then closureTailWith? projections natApplies next else none
+    if count ≤ 0x10000 && !persistent then closureTailWith? projections natApplies contracts next else none
   | .dec _ count _ persistent objects next _ =>
     if projections && count == 1 && !persistent && (objects.all fun known => known < 2 ^ 32) then
-      closureTailWith? projections natApplies next
+      closureTailWith? projections natApplies contracts next
     else none
   | .cases ⟨typeName, resultType, discriminant, alternatives⟩ =>
     if EmitC.SemanticBridge.caseAlternativesUseSwitch alternatives.toList &&
         !(projections &&
-          alternatives.all fun alternative => (closureTailWith? false natApplies alternative.getCode).isNone) then
+          alternatives.all fun alternative => (closureTailWith? false natApplies contracts alternative.getCode).isNone) then
       none
     else
-      let arms := alternatives.map fun alternative => closureTailWith? projections natApplies alternative.getCode
+      let arms := alternatives.map fun alternative => closureTailWith? projections natApplies contracts alternative.getCode
       if arms.all Option.isNone then none else
         some (.cases ⟨typeName, resultType, discriminant,
           (alternatives.zip arms).map fun (alternative, arm) =>
@@ -579,13 +583,13 @@ partial def closureTailWith? (projections natApplies : Bool) :
 
 /-- `closureTailWith?` without the `Nat.sub` lets (`natApplies` unset). -/
 def closureTail? (projections : Bool) (code : Code .impure) : Option (Code .impure) :=
-  closureTailWith? projections false code
+  closureTailWith? projections false false code
 
-/-- The body after the head `let`s of `closureTailWith? projections natApplies`, or `code` when it
-has none. -/
-def closureTail (code : Code .impure) (projections : Bool) (natApplies : Bool := false) :
+/-- The body after the head `let`s of `closureTailWith? projections natApplies contracts`, or
+`code` when it has none. -/
+def closureTail (code : Code .impure) (projections : Bool) (natApplies contracts : Bool := false) :
     Code .impure :=
-  (closureTailWith? projections natApplies code).getD code
+  (closureTailWith? projections natApplies contracts code).getD code
 
 /-- Whether the impure body `code` starts with nonpersistent increments `inc x n c false` with
 `n ≤ LEAN_RC_INC_MAX` and then a closure application `let y := f y₁ … yₙ` at
@@ -616,8 +620,8 @@ non-persistent increment or decrement anywhere (`Module.persistentCounts` fails)
 release in an arm of a `cases` block beside an arm that applies a closure. The counted route reads
 both only at that header. -/
 def releasesClosure (code : Code .impure) (natApplies : Bool := false) : Bool :=
-  (closureTailWith? true natApplies code).isSome &&
-    ((closureTailWith? false natApplies code).isNone || !Module.persistentCounts code)
+  (closureTailWith? true natApplies false code).isSome &&
+    ((closureTailWith? false natApplies false code).isNone || !Module.persistentCounts code)
 
 /-- Whether the closure route may take the impure body `code` at the inline-closure header for the
 call of another definition of `evaluation`: `code` starts with a full application `let y := g ys`

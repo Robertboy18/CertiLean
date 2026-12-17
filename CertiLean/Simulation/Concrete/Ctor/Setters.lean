@@ -397,22 +397,14 @@ theorem execute
       obtain
           ⟨surfaceArgument, surfaceArguments, surfaceArguments_eq,
             argumentEmission, remainingArgumentsEmission⟩ :=
-        Simulation.directMapMCons_eq_ok
-          (Direct.emitArg directContext) currentSyntax remainingSyntax
-          resources.surfaceArguments fullArgumentsEmission
+        EmitC.Readiness.mapM_cons_ok fullArgumentsEmission
       have fullSettersEmission := resources.settersEmission
       rw [surfaceArguments_eq] at fullSettersEmission
       simp only [List.zipIdx_cons] at fullSettersEmission
       obtain
           ⟨setterStatement, setterStatements, setterStatements_eq,
             setterEmission, remainingSettersEmission⟩ :=
-        Simulation.directMapMCons_eq_ok
-          (ConstructorCorrespondence.emitCtorSetEntry directContext
-            (.local resources.objectRead.name
-              resources.objectRead.surfaceType))
-          (surfaceArgument, cursor.initialized)
-          (surfaceArguments.zipIdx (cursor.initialized + 1))
-          resources.setterStatements fullSettersEmission
+        EmitC.Readiness.mapM_cons_ok fullSettersEmission
       obtain ⟨indexExpression, indexEmission, setterStatement_eq⟩ :=
         Simulation.emitConstructorSetter_eq_ok directContext
           (.local resources.objectRead.name resources.objectRead.surfaceType)

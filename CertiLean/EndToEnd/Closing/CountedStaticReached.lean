@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.ClosureStaticReached
+import CertiLean.EndToEnd.Closing.CountedContractReached
 import CertiLean.Runtime.Contract.DropsOnceModule
 
 /-!
@@ -124,8 +125,9 @@ the parameter types, at every caller frame: it steps back to the caller with the
 temporary, in a world extending the caller's whose final memory keeps the `reserved` blocks and
 is related to `Source.Model.leave state bodyState` at `reserved` (`AllocationStateRelation` at
 `projectionIds`), with the result value related to `result` of the generated type of the result
-type of `declaration`. It has no premise on the counts, the tie or the relation of the caller's
-memory.
+type of `declaration`. Its premise on the caller's memory is that the memory is reached
+(`ClosureStaticReached`): the counts, the tie and the relation of the caller's memory are derived
+for those construction histories, not assumed.
 -/
 def CountedStaticReachedRuns (program : CheckedProgram)
     (runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface)
@@ -233,5 +235,25 @@ theorem CountedStaticReachedRuns.of_dropsAt {primitives : CertiLean.Runtime.Prim
       projectionIds (primitives.closeCalls P) (nonvoidEntries declaration.params.toList) warm
       function declaration code (countedBigArguments P declaration.name) :=
   CountedStaticReachedRuns.of_drops (pre := countedBigArguments P) refines
+
+/-- **A static reached claim of a body that drops and passes no parameter has no premise on its
+arguments.** `CountedStaticReachedRuns` at the premise `countedBigArguments P name` gives
+`CountedStaticReachedRuns` at the premise `True` when `bigArgumentsFree P name` holds
+(`countedBigArguments_of_free`). -/
+theorem CountedStaticReachedRuns.of_free {program : CheckedProgram}
+    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {primitives : CertiLean.Runtime.Primitives}
+    {entries : List CertiLean.Runtime.Value → List CertiLean.Runtime.Value}
+    {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop} {function : Clight.Function}
+    {declaration : Decl .impure} {code : Code .impure} {P : List (Decl .impure)} {name : Name}
+    (runs : CountedStaticReachedRuns program runtime projectionIds primitives entries warm function
+      declaration code (countedBigArguments P name))
+    (free : bigArgumentsFree P name = true) :
+    CountedStaticReachedRuns program runtime projectionIds primitives entries warm function
+      declaration code fun _ _ => True :=
+  fun arguments state entryState result bodyState typed _ =>
+    runs arguments state entryState result bodyState typed
+      (countedBigArguments_of_free free arguments state)
 
 end CertiLean.EndToEnd

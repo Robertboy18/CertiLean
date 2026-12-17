@@ -36,8 +36,9 @@ restarts the body at the caller's frame, where the cells still hold their values
 module route takes the module of its definition at the inline-closure header, with its object
 `cases` checked by the shaped validator. Its claim is
 `EndToEnd.HeaderContractOnceShapedModuleCallRefines` at the generated-main data runtime with the
-assumed big-number contracts, under the premises `ParametersShaped entry` and
-`OnceStatics.Warm caller`, one example of that route.
+assumed big-number contracts, under the premises `ParametersShaped entry`, `CountsReady entry` (the
+run of the claim is at `WithCounts 0` of its tie: every counted object of the caller's heap has its
+count) and `OnceStatics.Warm caller`, one example of that route.
 -/
 
 namespace CertiLean.Tactic.ContractWarmShapedTests

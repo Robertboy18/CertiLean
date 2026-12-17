@@ -31,6 +31,9 @@ signatures `signatures` (`field` and `fieldOfOwned`, each at cost 0):
   closed calls are covered call runs, at every base runtime with the constructor and scalar-store
   rules (the premises `constructorLayer` and `setterLayer`, which hold at every runtime extended by
   those rules: the `example`s before `fieldOfOwned_coveredModule`).
+* `fieldDeclarations_premises`: the premises of the signatures built from the checked bodies (the
+  checks over the call table `moduleTarget`, the distinct names, the declared names of `functions`,
+  no declared primitive, the distinct parameters).
 * `fieldOfOwned_exists_of_header`: at the checked program of the replacement runtime header and
   its data runtime, the same checks over the call table `moduleTarget` of the lowered functions
   `functions` build signatures at cost 0 that make the module a `CoveredModule`
@@ -552,26 +555,35 @@ def moduleTarget : CallTarget checked functions :=
     fieldLowered.function (ite_eq_left rfl) lookup_field
     (definitionNamesNodup_of programCertificate checked_input)
 
-/-- **`Heap.OwnedCall` has covered signatures built from its checked bodies (one example).** At
-the checked program `checked` of the replacement runtime header, its data runtime at the
-generated-main projection identifiers and `basePrimitives`, some signatures that map `field` and
-`fieldOfOwned` to callees of their declarations at cost 0 make `fieldDeclarations` a
-`CoveredModule` (`CoveredModule.exists_of_header`): the generated body of each declaration passes
-`checkCoveredBody` (evaluated by the kernel) with the call check of the call table `moduleTarget`,
-fixed before the signatures; the facts of the arms of the check come from the header profile. -/
-theorem fieldOfOwned_exists_of_header :
-    ∃ signatures : Name → Option (CountedSignature programCertificate checked
+/-- The premises of the signatures of `Heap.OwnedCall` built from its checked bodies (one example):
+the generated body of each declaration passes `checkCoveredBody` (evaluated by the kernel) with the
+call check of the call table `moduleTarget` at cost 0 (`callees`); the names of
+`fieldDeclarations` are distinct, every name of `functions` is declared, no primitive is
+declared and the parameters of each declaration are distinct. -/
+theorem fieldDeclarations_premises :
+    (∀ d ∈ fieldDeclarations, ∃ callee : GeneratedCallee checked
         (DataRuntime EndToEnd.dispatcherBase checked
-          Program.GeneratedMainInlineHeader.identifiers.projection)),
-      CoveredModule Program.GeneratedMainInlineHeader.identifiers.projection basePrimitives
-          fieldDeclarations signatures ∧
-        ∀ d ∈ fieldDeclarations, ∃ signature, signatures d.name = some signature ∧
-          signature.callee.declaration = d ∧ signature.cost = 0 := by
-  refine (CoveredModule.exists_of_header programCertificate []
-    EndToEnd.Config.lp64InlineClosureFacts.header_eq (GlobalInfo.ofDecls fieldDeclarations) {}
-    { targets := [moduleTarget] } (fun _ => 0) ?callees ?nodup ?mapped ?primitive ?distinct).imp
-    fun _ facts => ⟨facts.1, fun d member => (facts.2.1 d member).imp fun _ named =>
-      ⟨named.1, named.2.1, named.2.2.1⟩⟩
+          Program.GeneratedMainInlineHeader.identifiers.projection),
+      callee.declaration = d ∧ callee.baseContext = resolved.context runtime ∧
+        functions d.name = some callee.lowered.function ∧
+        ∃ fuel budget, budget ≤ 0 ∧
+          checkCoveredBody callee.directContext
+            ((({ targets := [moduleTarget] } : BodyModule checked functions)).coveredCall
+              ({} : BodyProfile checked (DataRuntime EndToEnd.dispatcherBase checked
+                  Program.GeneratedMainInlineHeader.identifiers.projection)
+                Program.GeneratedMainInlineHeader.identifiers.projection
+                EndToEnd.Config.lp64InlineClosureFacts.header basePrimitives)
+              fieldDeclarations callee fun _ => 0) fuel budget
+            (CertiLean.Runtime.ownedArguments (d.params.toList.map (·.borrow))
+              (d.params.toList.map (·.fvarId)))
+            callee.code = true) ∧
+      (fieldDeclarations.map (·.name)).Nodup ∧
+      (∀ name function, functions name = some function → ∃ d ∈ fieldDeclarations, d.name = name) ∧
+      (∀ name arguments state finalState result,
+        basePrimitives.call name arguments state finalState result →
+          ∀ d ∈ fieldDeclarations, d.name ≠ name) ∧
+      ∀ d ∈ fieldDeclarations, (d.params.toList.map (·.fvarId.name)).Nodup := by
+  refine ⟨?callees, ?nodup, ?mapped, ?primitive, ?distinct⟩
   case callees =>
     intro d member
     simp only [fieldDeclarations, List.mem_cons, List.not_mem_nil, or_false] at member
@@ -616,6 +628,29 @@ theorem fieldOfOwned_exists_of_header :
       simp
     · rw [fieldOfOwnedParams_eq]
       simp
+
+
+/-- **`Heap.OwnedCall` has covered signatures built from its checked bodies (one example).** At
+the checked program `checked` of the replacement runtime header, its data runtime at the
+generated-main projection identifiers and `basePrimitives`, some signatures that map `field` and
+`fieldOfOwned` to callees of their declarations at cost 0 make `fieldDeclarations` a
+`CoveredModule` (`CoveredModule.exists_of_header`): the generated body of each declaration passes
+`checkCoveredBody` (evaluated by the kernel) with the call check of the call table `moduleTarget`,
+fixed before the signatures; the facts of the arms of the check come from the header profile. -/
+theorem fieldOfOwned_exists_of_header :
+    ∃ signatures : Name → Option (CountedSignature programCertificate checked
+        (DataRuntime EndToEnd.dispatcherBase checked
+          Program.GeneratedMainInlineHeader.identifiers.projection)),
+      CoveredModule Program.GeneratedMainInlineHeader.identifiers.projection basePrimitives
+          fieldDeclarations signatures ∧
+        ∀ d ∈ fieldDeclarations, ∃ signature, signatures d.name = some signature ∧
+          signature.callee.declaration = d ∧ signature.cost = 0 := by
+  obtain ⟨callees, nodup, mapped, primitive, distinct⟩ := fieldDeclarations_premises
+  exact (CoveredModule.exists_of_header programCertificate []
+    EndToEnd.Config.lp64InlineClosureFacts.header_eq (GlobalInfo.ofDecls fieldDeclarations) {}
+    { targets := [moduleTarget] } (fun _ => 0) callees nodup mapped primitive distinct).imp
+    fun _ facts => ⟨facts.1, fun d member => (facts.2.1 d member).imp fun _ named =>
+      ⟨named.1, named.2.1, named.2.2.1⟩⟩
 
 end
 

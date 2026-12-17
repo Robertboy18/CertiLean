@@ -51,18 +51,6 @@ export CertiLean.EmitC.ToClight (Result)
 
 export CertiLean.EmitC.ScalarClight (boolType)
 
-/-- Object-tag identifiers projected from the shared layout package. -/
-def objectTagIdentifiers
-    (ids : Identifiers) : LeanObjectTagClight.Identifiers where
-  toObjectHeaderIdentifiers := ids.projection.toObjectHeaderIdentifiers
-  isScalar := ids.isScalar
-  unbox := ids.unbox
-  pointerTag := ids.pointerTag
-  objectTag := ids.objectTag
-  unboxTemporary := ids.unboxTemporary
-  pointerTagTemporary := ids.pointerTagTemporary
-  isScalarTemporary := ids.isScalarTemporary
-
 def objectType (ids : Identifiers) : Clight.CType :=
   ids.projection.objectType
 
@@ -296,27 +284,6 @@ def unsignedToNatFunction
     (ids : LiteralInlineClight.Identifiers) : Clight.Function :=
   Clight1.LiteralHeader.unsignedToNatFunction context ids
 
-/-- Clight1 form of `lean_unbox`. -/
-def unboxFunction
-    (ids : InlineHeaderClight.Identifiers) : Clight.Function :=
-  withoutLiftedLocals
-    (LeanObjectTagClight.unboxFunction
-      (InlineHeaderClight.objectTagIdentifiers ids))
-
-/-- Clight1 form of `lean_ptr_tag`. -/
-def pointerTagFunction
-    (ids : InlineHeaderClight.Identifiers) : Clight.Function :=
-  withoutLiftedLocals
-    (LeanObjectTagClight.pointerTagFunction
-      (InlineHeaderClight.objectTagIdentifiers ids))
-
-/-- Clight1 form of `lean_obj_tag`. -/
-def objectTagFunction
-    (ids : InlineHeaderClight.Identifiers) : Clight.Function :=
-  withoutLiftedLocals
-    (LeanObjectTagClight.objectTagFunction
-      (InlineHeaderClight.objectTagIdentifiers ids))
-
 /-- Clight1 form of `lean_to_ctor`. -/
 def toCtorFunction
     (ids : InlineHeaderClight.Identifiers) : Clight.Function :=
@@ -418,56 +385,6 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Clight1.InternalExecution
 open CertiLean.EmitC.GeneratedMain
 open InlineHeaderClight
-
-def objectArgument (ids : Identifiers) : Clight.Expr :=
-  .variable ids.projection.objectParameter
-    ((objectTagIdentifiers ids).objectPointerType)
-
-def unboxExpression (ids : Identifiers) : Clight.Expr :=
-  .binary .shiftRight
-    (.cast (objectArgument ids) LeanObjectTagClight.uint64Type)
-    LeanObjectTagClight.one
-    LeanObjectTagClight.uint64Type
-
-def pointerTagExpression (ids : Identifiers) : Clight.Expr :=
-  .field
-    (.dereference (objectArgument ids)
-      ((objectTagIdentifiers ids).objectType))
-    ids.projection.tagField
-    LeanObjectTagClight.signedIntType
-
-@[simp]
-theorem unboxFunction_body (ids : Identifiers) :
-    (Clight1Header.unboxFunction ids).body =
-      .return (some (unboxExpression ids)) := by
-  simp [Clight1Header.unboxFunction,
-    Clight1Header.withoutLiftedLocals,
-    Clight1.RestoreLiftedBindings.function,
-    Clight1.RestoreLiftedBindings.statement,
-    Clight1.RestoreLiftedBindings.expression,
-    Clight1.RestoreLiftedBindings.bindingType?,
-    LeanObjectTagClight.unboxFunction,
-    LeanObjectTagClight.unboxExpression,
-    ObjectHeaderIdentifiers.objectArgument,
-    LeanObjectTagClight.one,
-    InlineHeaderClight.objectTagIdentifiers,
-    unboxExpression, objectArgument]
-
-@[simp]
-theorem pointerTagFunction_body (ids : Identifiers) :
-    (Clight1Header.pointerTagFunction ids).body =
-      .return (some (pointerTagExpression ids)) := by
-  simp [Clight1Header.pointerTagFunction,
-    Clight1Header.withoutLiftedLocals,
-    Clight1.RestoreLiftedBindings.function,
-    Clight1.RestoreLiftedBindings.statement,
-    Clight1.RestoreLiftedBindings.expression,
-    Clight1.RestoreLiftedBindings.bindingType?,
-    LeanObjectTagClight.pointerTagFunction,
-    LeanObjectTagClight.pointerTagExpression,
-    ObjectHeaderIdentifiers.objectArgument,
-    InlineHeaderClight.objectTagIdentifiers,
-    pointerTagExpression, objectArgument]
 
 /-- Source-stage execution data for `lean_unbox`. -/
 structure UnboxExecution
@@ -1810,6 +1727,7 @@ def transparentNames : List String := [
 section ByteComparisons
 
 attribute [local instance high] Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 def isTransparentName (name : String) : Bool :=
   transparentNames.contains name

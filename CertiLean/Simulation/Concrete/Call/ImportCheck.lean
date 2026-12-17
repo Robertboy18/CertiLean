@@ -76,6 +76,7 @@ structure ImportTarget (program : CheckedProgram)
 section ByteComparisons
 
 attribute [local instance high] EmitC.Utf8.decEq EmitC.Utf8.Name.bytesBEq
+attribute [-instance] String.instLinearOrderPackage
 
 /-- The check of a `let` `declaration`, followed by `next`, of a call of the import target
 `target` in the generated function `caller` with the emitter context `directContext`, at the

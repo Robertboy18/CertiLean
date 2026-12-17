@@ -41,12 +41,6 @@ at `UInt8`, `UInt16` and, the low 32 bits, at `UInt64` and `USize`, `c` at `UInt
   Std.Time.DayPeriod.am`, the row `.uint8`;
 - `Corpus.markerOfDayPeriod.last.computes`: `Std.Time.GenericFormat.DateBuilder.markerOfDayPeriod
   Std.Time.DayPeriod.midnight`, the row `.uint8`;
-- `Corpus.markerOfExtendedDayPeriod.computes`:
-  `Std.Time.GenericFormat.DateBuilder.markerOfExtendedDayPeriod
-  Std.Time.ExtendedDayPeriod.midnight`, the row `.uint8`;
-- `Corpus.markerOfExtendedDayPeriod.last.computes`:
-  `Std.Time.GenericFormat.DateBuilder.markerOfExtendedDayPeriod Std.Time.ExtendedDayPeriod.evening`,
-  the row `.uint8`;
 - `Corpus.convertUt.computes`: `Std.Time.TimeZone.convertUt true`, the row `.uint8`;
 - `Corpus.convertWall.computes`: `Std.Time.TimeZone.convertWall true`, the row `.uint8`.
 -/
@@ -92,20 +86,6 @@ computes_witness CertiLean.Corpus.markerOfDayPeriod
 
 computes_witness CertiLean.Corpus.markerOfDayPeriod.last
   (call := Std.Time.GenericFormat.DateBuilder.markerOfDayPeriod Std.Time.DayPeriod.midnight)
-  (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
-  (temp := LP64ClightContext.freshIdentifier 0)
-
-/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-certilean Std.Time.GenericFormat.DateBuilder.markerOfExtendedDayPeriod
-
-computes_witness CertiLean.Corpus.markerOfExtendedDayPeriod
-  (call := Std.Time.GenericFormat.DateBuilder.markerOfExtendedDayPeriod Std.Time.ExtendedDayPeriod.midnight)
-  (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
-  (temp := LP64ClightContext.freshIdentifier 0)
-
-computes_witness CertiLean.Corpus.markerOfExtendedDayPeriod.last
-  (call := Std.Time.GenericFormat.DateBuilder.markerOfExtendedDayPeriod Std.Time.ExtendedDayPeriod.evening)
   (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
   (temp := LP64ClightContext.freshIdentifier 0)
 

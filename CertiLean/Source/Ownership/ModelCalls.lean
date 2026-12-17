@@ -18,8 +18,6 @@ list of argument values, and `OwningCall.closedShaped` under the source model:
   logical state represents it in every related counted state (`Rel`) in which its object is
   present.
 * `NatComparison.prim_of_rep`: the step of a `Nat` or `Int` comparison on two represented numbers.
-* `Prim.row_inv`: every step of an extern with a header row (`rowNames`) keeps the state and
-  returns the row call of its arguments.
 * `CallPremise.ofSteps`: a call whose steps keep the state, return no heap reference and are steps
   from every state meets the premises of `persistent` and of `tagged`.
 * `ModelClass`: the families with their classes: the `Nat` and `Int` comparisons, the externs
@@ -101,32 +99,6 @@ theorem NatComparison.prim_of_rep (c : NatComparison) {state : CertiLean.Runtime
   | intLe => exact Source.Model.Prim.intDecLe ha hb
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract
-
-namespace CertiLean.Source.Model
-
-open Lean CertiLean.Runtime
-
-/-- A primitive step of an extern with a header row (`rowNames`) keeps the state and returns the
-row call of its arguments: every other constructor names another function. -/
-theorem Prim.row_inv {f : Name} (hrow : f ∈ rowNames) {vs : List Value} {s s' : State}
-    {r : Value} (h : Prim f vs s s' r) : s' = s ∧ rowCall? f vs = some r := by
-  cases h with
-  | row call => exact ⟨rfl, call⟩
-  | cAlias named ne _ =>
-      exact absurd ((canonical_of_not_mem fun mem =>
-        not_mem_rowNames_of_mem_externNames _ mem hrow).symm.trans named) ne
-  | uintToNat named =>
-      exact absurd hrow (narrowToNatNames_facts _ (ScalarKind.mem_narrowToNatNames named)).2.2
-  | uintOfNat named =>
-      exact absurd hrow (ofNatNames_facts _ (ScalarKind.ofNatName_mem named)).2.2.1
-  | intOfInt named =>
-      exact absurd hrow (ofIntNames_facts _ (ScalarKind.ofIntName_mem named)).2.2.1
-  | uintOfBitVec named =>
-      exact absurd hrow (ofBitVecNames_facts _ (ScalarKind.ofBitVecName_mem named)).2.2.1
-  | intArith => exact absurd hrow (IntOp.facts ‹IntOp›).2.2.1
-  | _ => exact absurd hrow (not_mem_rowNames_of_mem_externNames _ (by mem_by_index))
-
-end CertiLean.Source.Model
 
 namespace CertiLean.Source.Ownership.Invariant
 

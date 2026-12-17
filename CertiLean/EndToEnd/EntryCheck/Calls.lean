@@ -350,9 +350,9 @@ theorem casted_of_castedCheck {program : CheckedProgram} {runtime : Concrete.Run
 parameter and variable names are distinct, its parameter types are scalar (`scalarTypeBEq`),
 there are as many arguments as parameters, and each is canonical for its type (`castedCheck`). -/
 def entered (composites : CompositeEnvironment) (function : Clight.Function)
-    (arguments : List Value) : Bool :=
+    (arguments : List Value) (accepts : Clight.CType → Bool := fun t => scalarTypeBEq t t) : Bool :=
   decide ((function.parameters ++ function.variables).map Prod.fst).Nodup &&
-    function.parameters.all (fun parameter => scalarTypeBEq parameter.2 parameter.2) &&
+    function.parameters.all (fun parameter => accepts parameter.2) &&
     decide (function.parameters.length = arguments.length) &&
     castedCheck composites function.parameters arguments
 
@@ -369,6 +369,46 @@ theorem computes_of_entered {program : CheckedProgram} {runtime : Concrete.Runti
   exact computes_of_callsReturn (of_decide_eq_true nodup) (byValueType_of_all byValue)
     (of_decide_eq_true length) (casted_of_castedCheck casted) body
 
+private def byValueParameter (type : Clight.CType) : Bool :=
+  match accessMode type with
+  | .byValue _ => true
+  | .byReference | .byCopy | .byNothing => false
+
+private theorem byValue_of_parameter {type : Clight.CType} (checked : byValueParameter type = true) :
+    ByValueType type := by
+  cases type <;> first | constructor | contradiction
+
+/-- Keep the scalar reader for scalar frames. Other by-value frames read arguments at their
+declared types, including object pointers. Neither reader dereferences a pointer. -/
+def nestedFrame? (composites : CompositeEnvironment) (function : Clight.Function)
+    (arguments : List Value) : Option (Clight.Ident → Clight.CType → Option Value) :=
+  if entered composites function arguments then some (parameterValue? function.parameters arguments)
+  else if entered composites function arguments byValueParameter then
+    some (declaredParameterValue? function.parameters arguments)
+  else none
+
+theorem nestedFrame?_of_entered {composites function arguments}
+    (checked : entered composites function arguments = true) :
+    nestedFrame? composites function arguments = some (parameterValue? function.parameters arguments) := by
+  simp only [nestedFrame?, checked, ite_true]
+
+theorem computes_of_nestedFrame {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
+    {function : Clight.Function} {arguments : List Value} {reader result}
+    (frame : nestedFrame? program.composites function arguments = some reader)
+    (body : ∀ temps, CallsReturn program runtime function reader function.body [] temps result) :
+    Computes program runtime function arguments result := by
+  unfold nestedFrame? at frame
+  split at frame
+  · next scalar => cases frame; exact computes_of_entered scalar body
+  · split at frame
+    · next checked =>
+        cases frame
+        simp only [entered, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at checked
+        obtain ⟨⟨⟨distinct, byValue⟩, length⟩, casted⟩ := checked
+        exact computes_of_callsReturn_reader distinct (fun param member => byValue_of_parameter (byValue param member))
+          length (casted_of_castedCheck casted) (fun read => member_of_declaredParameterValue? read) body
+    · cases frame
+
 /-- The value that the statement `statement` of `function`, followed by the statements `pending`,
 returns from the variables `var` and the temporaries `known`, with the operations at
 `Scalar.noValidPointer composites` and the memory `()`, with recursion depth at most `fuel`
@@ -380,8 +420,8 @@ own type), a sequence, a label and `if (c) a else b` run as in `CallsReturn`;
 runs the statements from the case it selects (`selectSwitch`, `sequenceOfLabeledStatements`)
 with no pending statement, as in `CallsReturn.switch`, so the selected case must return;
 `t = g(args)` at a global `g` that is no parameter or variable of `function`, whose function
-`lookup` gives at the type of its call, evaluates the arguments, checks that `g` is `entered` on
-them and runs its body from its parameters and no temporary; `return e` gives the value of `e`
+`lookup` gives at the type of its call, evaluates the arguments, checks its by-value frame with
+`nestedFrame?` and runs its body from that reader and no temporary; `return e` gives the value of `e`
 cast to the return type. `none` when the fuel runs out, at every other form (a `break` among
 them), and wherever a value is `none`. -/
 def runStmt (lookup : Clight.Ident → Option Clight.Function) (composites : CompositeEnvironment) :
@@ -401,11 +441,12 @@ def runStmt (lookup : Clight.Ident → Option Clight.Function) (composites : Com
             identifier ∉ (function.parameters ++ function.variables).map Prod.fst then
           (evalArgsAt composites var known args (callee.parameters.map Prod.snd)).bind
             fun values =>
-              if entered composites callee values then
-                (runStmt lookup composites fuel callee (parameterValue? callee.parameters values)
+              match nestedFrame? composites callee values with
+              | some reader =>
+                (runStmt lookup composites fuel callee reader
                     [] callee.body []).bind fun v =>
                   runStmt lookup composites fuel function var ((result, v) :: known) .skip pending
-              else none
+              | none => none
         else none
       | none => none
     | .sequence first second, _ =>
@@ -468,12 +509,12 @@ theorem runStmt_sound {program : CheckedProgram} {runtime : Concrete.Runtime.Int
           simp only [Option.bind_eq_some_iff] at h
           obtain ⟨values, hargs, h⟩ := h
           split at h
-          · next hentered =>
+          · next reader frame =>
             simp only [Option.bind_eq_some_iff] at h
             obtain ⟨v, hv, h⟩ := h
             exact .call ⟨namesNodup, lookup_mem hl, habsent⟩
               (fun memory => evalArgsAt_sound temps memory hargs)
-              (computes_of_entered hentered (fun calleeTemps => ih hv calleeTemps)) (ih h temps)
+              (computes_of_nestedFrame frame (fun calleeTemps => ih hv calleeTemps)) (ih h temps)
           · cases h
         · cases h
       · cases h
@@ -564,12 +605,11 @@ theorem runStmt_mono {lookup : Clight.Ident → Option Clight.Function}
             simp only [Option.bind_eq_some_iff] at h
             obtain ⟨values, hargs, h⟩ := h
             split at h
-            · next hentered =>
+            · next reader frame =>
               simp only [Option.bind_eq_some_iff] at h
               obtain ⟨v, hv, h⟩ := h
-              simp only [runStmt, hl]
-              rw [ite_eq_left hcheck, hargs, Option.bind_some,
-                ite_eq_left hentered, ih hle hv, Option.bind_some]
+              simp only [runStmt, hl, ite_eq_left hcheck, hargs, Option.bind_some, frame,
+                ih hle hv]
               exact ih hle h
             · cases h
           · cases h

@@ -116,13 +116,13 @@ verdict; that's the check.
 - **The lowering to Clight.** Mostly done: CertiLean's front-end forms of `headline` and `computes` start from the C
   text that Lean's emitter prints, through CompCert's `transf_c_program`, with the reader and the elaboration trusted
   in place of `ToClight` for the printed functions (`docs/TRUST.md`), and 27 `lean.h` bodies read from the text of
-  `lean.h`. Left: the whole package at Lean 4.36 (the library and the front-end modules build there); functions with
+  `lean.h`. Left: functions with
   two blocks that declare the same name (the elaboration renames the second declaration as CompCert does, while
   `ToClight` gives both one variable, so no front-end instance exists yet); and the parts `ToClight` still lowers
   itself (the `lean.h` helpers outside the excerpt, the entry wrapper, globals and types).
 - **The emitter.** Today certify compares our emitter's text with Lean's at run time. A theorem that our emitter's
   text equals `emitCForDecls`'s for every declaration list it accepts would replace the comparison.
-- **The runtime contracts.** A scripted check of each relation against Lean 4.35.0's runtime (running the real
+- **The runtime contracts.** A scripted check of each relation against Lean 4.37.0's runtime (running the real
   `libleanrt` function on generated inputs), or a proof against a tested model.
 - **The header bodies.** The front-end forms read 27 `lean.h` bodies from a verbatim excerpt of `lean.h`. The others
   (the `once` reads, for example), and all of them in the library's own theorems, are still transcribed by hand.
@@ -132,9 +132,6 @@ verdict; that's the check.
 
 ## Track 4: housekeeping
 
-- **Lean 4.36.** Bump both toolchains, re-check the emitter aliases and the `lean.h` line references, regenerate the
-  fixture slices, and model 4.36's `lean_apply_1` in the closure rows. *Done when* `lake build`, `lake test`, the axiom
-  audit and the package build pass on 4.36.
 - **Root imports** (good first). A check that fails when a module under `CertiLean/` is imported neither by another
   library module nor by `CertiLean.lean`, since the axiom audit reaches the library only through `import CertiLean`.
 - **Axioms of the tests' own theorems** (good first). 107 lines in 14 files under `tests/` start with a bare

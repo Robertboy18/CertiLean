@@ -9,8 +9,8 @@ import CertiLean.Runtime.Header.Inline.SignedBitwise
 /-!
 # The Clight of the shifts of the signed integer types of `lean.h`
 
-The pinned Lean 4.35.0 runtime header defines the shifts of `Int8`, `Int16`, `Int32` and `Int64`
-(`lean.h`, lines 2456-2468, 2597-2609, 2737-2749 and 2879-2891) on the `uintN_t` bits of the
+The pinned Lean 4.37.0 runtime header defines the shifts of `Int8`, `Int16`, `Int32` and `Int64`
+(`lean.h`, lines 2586-2598, 2727-2739, 2867-2879 and 3009-3021) on the `uintN_t` bits of the
 arguments, with the shift amount reduced to `0 … N - 1` by the signed remainder:
 
     static inline uint8_t lean_int8_shift_right(uint8_t a1, uint8_t a2) {
@@ -34,7 +34,7 @@ the operations at the promoted type (`promoted`: `int`, or `long` at `int64_t`);
 is `shiftAmount`, and the left shift is on the unsigned word `a1` at its promoted type
 (`Width.operationType`). `ccomp -dclight` (CompCert 3.18) prints these bodies for the four types.
 
-Not here: the shifts of `ISize` (`lean.h` lines 3021-3035) and of `USize` (lines 2324-2325),
+Not here: the shifts of `ISize` (`lean.h` lines 3151-3165) and of `USize` (lines 2454-2455),
 whose bodies take `sizeof(ptrdiff_t) * 8` and `sizeof(size_t) * 8`, an expression `Esizeof`:
 they are the bodies of `Runtime.Header.Inline.SizeShift`, which the header checker
 `Runtime.Header.Inline.evalExpr?` evaluates at the `sizeof` of the composite environment.

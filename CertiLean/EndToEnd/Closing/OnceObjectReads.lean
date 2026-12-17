@@ -1174,7 +1174,7 @@ theorem CellsRun.keepsReach
   refine constructorsCheck_keepsReach
     (primitives :=
       (Source.Model.prims.withOnceCells (fun _ => none) inits).closeCalls [declaration])
-    rfl ?_ checked ⟨bodyState, execution, left.symm⟩
+    rfl rfl ?_ checked ⟨bodyState, execution, left.symm⟩
   intro cell member state final read call
   rcases Source.closedCall_cases call with prim | ⟨other, otherMember, named, -⟩
   · exact withOnceCells_cellsReach (fun name member => ⟨rfl, cold name member⟩) cell member prim

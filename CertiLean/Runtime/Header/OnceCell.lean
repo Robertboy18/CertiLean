@@ -9,7 +9,7 @@ import CertiLean.ToClight.Scalar
 /-!
 # Pinned Lean once-cell Clight representation
 
-Lean 4.35.0 declares `lean_once_cell_t` as a two-field structure containing
+Lean 4.37.0 declares `lean_once_cell_t` as a two-field structure containing
 atomic C `int` objects named `state` and `lock`, and initializes both fields
 to zero with `LEAN_ONCE_CELL_INITIALIZER`. Generated code treats the cell as
 an opaque object and passes its address to runtime operations, so the Clight
@@ -78,6 +78,7 @@ def initializerData : List Clight.InitData :=
 section ByteComparisons
 
 attribute [local instance high] Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 set_option backward.match.sparseCases false in
 /--
@@ -120,7 +121,7 @@ end CertiLean.EmitC.OnceCellClight
 /-!
 ## The kinds of the scalar once reads
 
-The once reads of `lean.h` (lines 3523-3584) for the slots of the unsigned integer and floating
+The once reads of `lean.h` (lines 3828-3889) for the slots of the unsigned integer and floating
 types, `lean_uint8_once` to `lean_usize_once`, `lean_float32_once` and `lean_float_once`, whose
 cells are those of `lean_obj_once` (`typeName`):
 their names, the names of their cold paths and the Surface C types of their slots. The lowering

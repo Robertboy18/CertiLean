@@ -9,9 +9,9 @@ import CertiLean.Runtime.Header.Inline.Float
 /-!
 # The Clight of the `float` functions of `lean.h`
 
-The pinned Lean 4.35.0 runtime header defines the `@[extern]` implementations of the
+The pinned Lean 4.37.0 runtime header defines the `@[extern]` implementations of the
 arithmetic and comparisons of `Float32` and of the conversions of the integer types to `Float32`
-as `static inline` C functions (`lean.h`, lines 3395-3412):
+as `static inline` C functions (`lean.h`, lines 3609-3626):
 
     static inline float lean_float32_add(float a, float b) { return a + b; }
     static inline float lean_float32_sub(float a, float b) { return a - b; }
@@ -39,7 +39,7 @@ arithmetic and the comparisons are `FloatHeaderClight.arithmetic` and
 `FloatHeaderClight.conversion` to it, and `int8_t`, …, `int64_t` are the signed types of
 `Runtime.Header.Inline.Bool`. The LP64 `size_t` is `uint64_t` (`unsigned long`), so the body of
 `lean_usize_to_float32` is `ofUInt64`, that of `lean_uint64_to_float32`, and `ptrdiff_t` is
-`int64_t` (`long`), so the body of `lean_isize_to_float32` (`lean.h`, line 3412,
+`int64_t` (`long`), so the body of `lean_isize_to_float32` (`lean.h`, line 3626,
 `(float)(ptrdiff_t) a`) is `ofInt64`, that of `lean_int64_to_float32`.
 -/
 

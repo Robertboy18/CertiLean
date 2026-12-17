@@ -153,19 +153,9 @@ open Lean
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge
 
-/--
-**The stores of the fast reuse arm, with a carried premise.** Every code `(oset t[i] := v)*;
-jmp r t` that `storedFields t fuel` reads has a simulation from `headroom` at the fact `fact code`
-of its code `code` and the premise `extra`, under lexical entries anchored at `root`, under any
-runtime that includes the constructor layer (`includes`), at the premises of
-`countedStoredFieldsRecursive`, when every jump `jmp r t` has one at its fact and `extra`
-(`jump`), `extra` keeps the target memory a preserving step keeps (`extraPreserve`) and every call
-of the external `lean_ctor_set` on the block of a heap object, from a state relation of the locals,
-with a final memory that keeps every other block and assigns the stored value to the field's slot,
-carries `extra` over the source `ObjectSet` of the object (`extraObjectSet`). `environment`
-identifies the checked program, the function's compiler context and its emitted names.
--/
-theorem countedStoredFieldsRecursiveWith
+section StoredFields
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -197,6 +187,20 @@ theorem countedStoredFieldsRecursiveWith
         ClightSemantics.State (clightModel program runtime) → Prop}
     {t r : FVarId} {root : Option LexicalRoot}
     {headroom : Nat} {fact : Code .impure → Runtime.State → Prop}
+
+/--
+**The stores of the fast reuse arm, with a carried premise.** Every code `(oset t[i] := v)*;
+jmp r t` that `storedFields t fuel` reads has a simulation from `headroom` at the fact `fact code`
+of its code `code` and the premise `extra`, under lexical entries anchored at `root`, under any
+runtime that includes the constructor layer (`includes`), at the premises of
+`countedStoredFieldsRecursive`, when every jump `jmp r t` has one at its fact and `extra`
+(`jump`), `extra` keeps the target memory a preserving step keeps (`extraPreserve`) and every call
+of the external `lean_ctor_set` on the block of a heap object, from a state relation of the locals,
+with a final memory that keeps every other block and assigns the stored value to the field's slot,
+carries `extra` over the source `ObjectSet` of the object (`extraObjectSet`). `environment`
+identifies the checked program, the function's compiler context and its emitted names.
+-/
+theorem countedStoredFieldsRecursiveWith
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (includes : ConstructorRuntimeLayer.Includes runtime program projectionIds)
     (environment :
@@ -282,37 +286,6 @@ identifies the checked program, the function's compiler context and its emitted 
 It is `countedStoredFieldsRecursiveWith` at the premise `True`.
 -/
 theorem countedStoredFieldsRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {t r : FVarId} {root : Option LexicalRoot}
-    {headroom : Nat} {fact : Code .impure → Runtime.State → Prop}
     (includes : ConstructorRuntimeLayer.Includes runtime program projectionIds)
     (environment :
       ErasedLetProgramEnvironment certified program runtime functionDeclaration directContext
@@ -351,16 +324,11 @@ theorem countedStoredFieldsRecursive
       (by intros; trivial) (fun argsShape => LocatedRecursiveWith.withTrue_iff.mpr (jump argsShape))
       parsed)
 
-/--
-**The fast reuse arm, with a carried premise.** The fast arm `fast` of a reuse switch on the token
-`t` (`sw`) has a simulation from `headroom` at the fact `fact fast` and the premise `extra`, under
-lexical entries anchored at `root`, at the premises of `countedReuseFastArmRecursive`, when the
-premises of `countedStoredFieldsRecursiveWith` hold at the target `sw.target` and every call of the
-external `lean_ctor_set_tag` on the block of a heap object, from a state relation of the locals,
-with a final memory that keeps every other block and assigns the tag to the header's tag bits,
-carries `extra` over the source `SetTag` of the object (`extraSetTag`).
--/
-theorem countedReuseFastArmRecursiveWith
+end StoredFields
+
+section ReuseFastArm
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -392,6 +360,17 @@ theorem countedReuseFastArmRecursiveWith
         ClightSemantics.State (clightModel program runtime) → Prop}
     {t : FVarId} {sw : Source.Ownership.ReuseSwitch} {root : Option LexicalRoot}
     {headroom : Nat} {fact : Code .impure → Runtime.State → Prop}
+
+/--
+**The fast reuse arm, with a carried premise.** The fast arm `fast` of a reuse switch on the token
+`t` (`sw`) has a simulation from `headroom` at the fact `fact fast` and the premise `extra`, under
+lexical entries anchored at `root`, at the premises of `countedReuseFastArmRecursive`, when the
+premises of `countedStoredFieldsRecursiveWith` hold at the target `sw.target` and every call of the
+external `lean_ctor_set_tag` on the block of a heap object, from a state relation of the locals,
+with a final memory that keeps every other block and assigns the tag to the header's tag bits,
+carries `extra` over the source `SetTag` of the object (`extraSetTag`).
+-/
+theorem countedReuseFastArmRecursiveWith
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (includes : ConstructorRuntimeLayer.Includes runtime program projectionIds)
     (setterIncludes : ScalarSetRuntimeLayer.Includes runtime program)
@@ -498,37 +477,6 @@ makes the object of `t` counted (`taggedCounted`), under a runtime that includes
 layer (`setterIncludes`). It is `countedReuseFastArmRecursiveWith` at the premise `True`.
 -/
 theorem countedReuseFastArmRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {t : FVarId} {sw : Source.Ownership.ReuseSwitch} {root : Option LexicalRoot}
-    {headroom : Nat} {fact : Code .impure → Runtime.State → Prop}
     (includes : ConstructorRuntimeLayer.Includes runtime program projectionIds)
     (setterIncludes : ScalarSetRuntimeLayer.Includes runtime program)
     (environment :
@@ -581,20 +529,11 @@ theorem countedReuseFastArmRecursive
       (by unfold KeepsPreserveTarget; intros; trivial) (by intros; trivial) (by intros; trivial)
       (fun argsShape => LocatedRecursiveWith.withTrue_iff.mpr (jump argsShape)) shape)
 
-/--
-**The reuse switch, followed by a Clight tail, with a carried premise.** A `cases f` block whose
-alternatives `reuseSwitchOf? fuel t` reads (`sw`), followed by `clightTail`, has a simulation at the
-entry premises `CountsReady headroom`, `fact` and `extra`, at the premises of
-`countedReuseSwitchTailRecursive`, when the jumps of both arms have simulations at their facts and
-`extra` (`jump`, `slowJump`) and `extra` survives every step of the arms: target-only activity
-(`extraPreserve`), the `setTag` and the stores of the fast arm (`extraSetTag`, `extraObjectSet`),
-the allocation of the slow arm, given the scalar heap relation that it keeps when the constructor
-has no `size_t` field and fewer than eight scalar bytes (`extraConstructor`), and the scalar
-stores of the slow arm (`extraStore`). The `if` is `countedScalarIfTailRecursiveWith`, the fast arm
-`countedReuseFastArmRecursiveWith` and the slow arm
-`countedReferenceConstructorLetStripRecursiveStore`.
--/
-theorem countedReuseSwitchTailRecursiveWith
+end ReuseFastArm
+
+section ReuseSwitchTail
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -628,6 +567,21 @@ theorem countedReuseSwitchTailRecursiveWith
     {headroom fuel : Nat} {fact : Runtime.State → Prop} {typeName : Name} {resultType : Expr}
     {alternatives : List (Alt .impure)} {clightTail : List Clight.Statement}
     {armFact : Code .impure → Runtime.State → Prop} {allocatedFact : Runtime.State → Prop}
+
+/--
+**The reuse switch, followed by a Clight tail, with a carried premise.** A `cases f` block whose
+alternatives `reuseSwitchOf? fuel t` reads (`sw`), followed by `clightTail`, has a simulation at the
+entry premises `CountsReady headroom`, `fact` and `extra`, at the premises of
+`countedReuseSwitchTailRecursive`, when the jumps of both arms have simulations at their facts and
+`extra` (`jump`, `slowJump`) and `extra` survives every step of the arms: target-only activity
+(`extraPreserve`), the `setTag` and the stores of the fast arm (`extraSetTag`, `extraObjectSet`),
+the allocation of the slow arm, given the scalar heap relation that it keeps when the constructor
+has no `size_t` field and fewer than eight scalar bytes (`extraConstructor`), and the scalar
+stores of the slow arm (`extraStore`). The `if` is `countedScalarIfTailRecursiveWith`, the fast arm
+`countedReuseFastArmRecursiveWith` and the slow arm
+`countedReferenceConstructorLetStripRecursiveStore`.
+-/
+theorem countedReuseSwitchTailRecursiveWith
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (includes : ConstructorRuntimeLayer.Includes runtime program projectionIds)
     (setterIncludes : ScalarSetRuntimeLayer.Includes runtime program)
@@ -827,39 +781,6 @@ The jumps of both arms run under the continuation of the `if` followed by the ta
 `countedReuseSwitchTailRecursiveWith` at the premise `True`.
 -/
 theorem countedReuseSwitchTailRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {t flag : FVarId} {sw : Source.Ownership.ReuseSwitch} {root : Option LexicalRoot}
-    {headroom fuel : Nat} {fact : Runtime.State → Prop} {typeName : Name} {resultType : Expr}
-    {alternatives : List (Alt .impure)} {clightTail : List Clight.Statement}
-    {armFact : Code .impure → Runtime.State → Prop} {allocatedFact : Runtime.State → Prop}
     (includes : ConstructorRuntimeLayer.Includes runtime program projectionIds)
     (setterIncludes : ScalarSetRuntimeLayer.Includes runtime program)
     (environment :
@@ -949,6 +870,8 @@ theorem countedReuseSwitchTailRecursive
       (by unfold KeepsScalarStoreExtend; intros; trivial)
       (fun argsShape => LocatedRecursiveWith.withTrue_iff.mpr (jump argsShape))
       (fun argsShape => LocatedRecursiveWith.withTrue_iff.mpr (slowJump argsShape)) fits)
+
+end ReuseSwitchTail
 
 /--
 **The reuse switch.** A `cases f` block whose alternatives `reuseSwitchOf? fuel t` reads (`sw`) has
@@ -1045,17 +968,9 @@ theorem countedReuseSwitchRecursive
       jump shape valid avoids below unreserved located counts trivial)
     (fun shape => slowJump shape) fits
 
-/--
-**The reuse join point, followed by a Clight tail, with a carried premise.** A join declaration
-`jp reusejp z := reuseJoin.value` followed by the reuse switch `cases f` whose arms jump to it,
-followed by `clightTail`, has a simulation at the entry premises `CountsReady headroom`, `fact`
-and `extra`, at the premises of `countedReuseJoinTailRecursive`, when the body `reuseJoin.value`
-has one at `bodyFact` and `extra` (`bodyRecursive`), `extra` survives the steps of the arms as in
-`countedReuseSwitchTailRecursiveWith` and the jumps (`KeepsJump`, `extraJump`). The switch is
-`countedReuseSwitchTailRecursiveWith` and the jumps
-`JumpStructuralEnvironment.countedJumpRecursiveWith`.
--/
-theorem countedReuseJoinTailRecursiveWith
+section ReuseJoinTail
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1088,6 +1003,18 @@ theorem countedReuseJoinTailRecursiveWith
     {t flag : FVarId} {sw : Source.Ownership.ReuseSwitch} {root : Option LexicalRoot}
     {headroom fuel : Nat} {fact bodyFact : Runtime.State → Prop} {typeName : Name}
     {armFact : Code .impure → Runtime.State → Prop} {allocatedFact : Runtime.State → Prop}
+
+/--
+**The reuse join point, followed by a Clight tail, with a carried premise.** A join declaration
+`jp reusejp z := reuseJoin.value` followed by the reuse switch `cases f` whose arms jump to it,
+followed by `clightTail`, has a simulation at the entry premises `CountsReady headroom`, `fact`
+and `extra`, at the premises of `countedReuseJoinTailRecursive`, when the body `reuseJoin.value`
+has one at `bodyFact` and `extra` (`bodyRecursive`), `extra` survives the steps of the arms as in
+`countedReuseSwitchTailRecursiveWith` and the jumps (`KeepsJump`, `extraJump`). The switch is
+`countedReuseSwitchTailRecursiveWith` and the jumps
+`JumpStructuralEnvironment.countedJumpRecursiveWith`.
+-/
+theorem countedReuseJoinTailRecursiveWith
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     {resultType : Expr} {alternatives : List (Alt .impure)} {reuseJoin : FunDecl .impure}
     {clightTail : List Clight.Statement}
@@ -1318,38 +1245,6 @@ join point that declares `reusejp` has such a block before the lowered join poin
 It is `countedReuseJoinTailRecursiveWith` at the premise `True`.
 -/
 theorem countedReuseJoinTailRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {t flag : FVarId} {sw : Source.Ownership.ReuseSwitch} {root : Option LexicalRoot}
-    {headroom fuel : Nat} {fact bodyFact : Runtime.State → Prop} {typeName : Name}
-    {armFact : Code .impure → Runtime.State → Prop} {allocatedFact : Runtime.State → Prop}
     {resultType : Expr} {alternatives : List (Alt .impure)} {reuseJoin : FunDecl .impure}
     {clightTail : List Clight.Statement}
     (includes : ConstructorRuntimeLayer.Includes runtime program projectionIds)
@@ -1467,6 +1362,8 @@ theorem countedReuseJoinTailRecursive
       slowBound
       fun {_} callContinuation_eq {_ _ _ _} bodyLowering =>
         LocatedRecursiveWith.withTrue_iff.mpr (bodyRecursive callContinuation_eq bodyLowering))
+
+end ReuseJoinTail
 
 /--
 **The reuse join point.** A join declaration `jp reusejp z := reuseJoin.value` followed by the

@@ -65,7 +65,7 @@ with the tree shape or the counted route does not take it. -/
 def route? (hooks : Module.Hooks) (module : Module.Context) (inputE : Expr) :
     TermElabM (Option Shaped.MemberRoute) := do
   let f := module.f
-  let ns := f ++ `certified
+  let ns := certileanNamespace (← getEnv) f
   -- A counted claim is a member claim of the module of its own declaration alone
   -- (`CountedShapedCallRefines.memberCallRefines`).
   unless module.members.length == 2 do return none

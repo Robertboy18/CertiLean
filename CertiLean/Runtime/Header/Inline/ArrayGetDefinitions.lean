@@ -10,7 +10,7 @@ import CertiLean.Runtime.Header.Inline.StringSizeDefinitions
 /-!
 # The Clight bodies of `lean_array_get_core`, `lean_array_uget_borrowed` and `lean_array_fget_borrowed`
 
-The CompCert 3.18 Clight of the Lean 4.35.0 runtime-header functions behind the externs
+The CompCert 3.18 Clight of the Lean 4.37.0 runtime-header functions behind the externs
 `Array.ugetBorrowed` and (through `lean_unbox`) `Array.getInternalBorrowed`, before `SimplLocals`
 (the parameters live in memory, `.variable`):
 
@@ -23,7 +23,7 @@ The CompCert 3.18 Clight of the Lean 4.35.0 runtime-header functions behind the 
     static inline lean_obj_res lean_array_fget_borrowed(b_lean_obj_arg a, b_lean_obj_arg i) {
         return lean_array_get_core(a, lean_unbox(i)); }
 
-(lean.h:750, 1027-1029, 1076-1078 and 1084-1086). Release builds define `NDEBUG`, so the assertions give no
+(lean.h:774, 1055-1057, 1104-1106 and 1112-1114). Release builds define `NDEBUG`, so the assertions give no
 statement.
 
 `lean_to_array` is `StringSizeClight.toStringFunction` at the identifiers of the array functions

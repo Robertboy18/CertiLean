@@ -775,6 +775,20 @@ theorem Prim.renames (name : Lean.Name) : Renames (Prim name) := by
   | usizeToNat small => exact ⟨right, kept, fun _ h => h, .usizeToNat small, hst, fun _ _ _ => rfl⟩
   | uint64ToNat small =>
       exact ⟨right, kept, fun _ h => h, .uint64ToNat small, hst, fun _ _ _ => rfl⟩
+  | @objTagNat left erased value tag read =>
+      refine ⟨right, kept, fun _ h => h, .objTagNat ?_, hst, fun _ _ _ => rfl⟩
+      cases value with
+      | scalar _ | tagged _ => exact read
+      | heap address =>
+        have held := (hvalues (.heap address) (by simp)).kept_of_heap
+        change objectTag? right (.heap (ρ address)) = some tag
+        simp only [objectTag?, hst.heap_eq address held] at read ⊢
+        cases lookup : left.heap address with
+        | none => simp [lookup] at read
+        | some object =>
+          cases payload : object.payload <;>
+            simp [lookup, HeapObject.rename, Payload.rename, payload] at read ⊢
+          exact read
   | uintToNat named word =>
       exact ⟨right, kept, fun _ h => h, .uintToNat named word, hst, fun _ _ _ => rfl⟩
   | uintOfNat named small =>

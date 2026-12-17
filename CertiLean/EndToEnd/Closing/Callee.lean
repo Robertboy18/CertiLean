@@ -744,7 +744,8 @@ noncomputable def CalleeEntryReady.calleeWith (ready : input.CalleeEntryReady)
   let entry := Classical.choice (ready.calleeEntry program runtime)
   have functionSection := input.valid.translationUnit.envelope.functionSection
   have member := input.declaration_mem
-  { baseContext := input.resolved.context input.runtime
+  { functionSection.bodyReadiness member ready.value with
+    baseContext := input.resolved.context input.runtime
     directContext := input.directContext
     declaration := input.declaration
     code := input.code
@@ -758,18 +759,8 @@ noncomputable def CalleeEntryReady.calleeWith (ready : input.CalleeEntryReady)
     active := entry.active
     value := ready.value
     functionEmission := entry.functionEmission
-    parametersReady := functionSection.functionParametersCNamesReady member
-    boxedParametersReady := functionSection.boxedEntryParametersReady member
-    labelsUnique := functionSection.codeGeneratedLabelsUnique member ready.value
-    cNamesReady := functionSection.codeCNamesReady member ready.value
-    joinResolutionReady := functionSection.codeJoinResolutionReady member ready.value
-    jumpTypesReady := functionSection.codeJumpTypesReady member ready.value
     selfCallsReady := body.selfCallsReady
     partialApplicationsReady := partialApplicationsReady
-    objectRepresentationsReady :=
-      functionSection.codeObjectRepresentationsReady member ready.value
-    scalarBoxingReady := functionSection.codeScalarBoxingReady member ready.value
-    returnTypesReady := functionSection.codeReturnTypesReady member ready.value
     partialApplicationLocalsReady :=
       PartialApplicationLocalReadiness.Environment.empty
         body.localPartialApplicationsReady

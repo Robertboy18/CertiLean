@@ -79,6 +79,9 @@ theorem CallsReturnOwned.weaken {program : CheckedProgram} {runtime : Concrete.R
     exact fun sub => .setTemp (fun m v t hT => hvalue m v t (sub m v t hT)) hrest
   | call target hcall hrest _ =>
     exact fun sub => .call target (fun m v t hT => hcall m v t (sub m v t hT)) hrest
+  | callFramed target hcall hrest _ =>
+    exact fun sub => .callFramed target (fun memory var temps hT =>
+      hcall memory var temps (sub memory var temps hT)) hrest
   | external target hcall hrest _ =>
     exact fun sub => .external target (fun m v t hT => hcall m v t (sub m v t hT)) hrest
   | next _ ih => exact fun sub => .next (ih sub)

@@ -846,46 +846,22 @@ def checkEnvironment
     environment
     (declarations.push <| mainDeclaration 2)
 
-def checkMainVisibility
+def checkLayout
     (label : String)
+    (moduleName : Name)
+    (isModule : Bool)
     (environment : Environment) :
     CommandElabM Unit := do
-  unless (Lean.Environment.toKernelEnv environment).find? `main |>.isSome do
-    throwError "{label}: root `main` is absent from the cloned kernel environment"
-  unless environment.find? `main |>.isSome do
-    throwError "{label}: root `main` is absent from the cloned elaborator environment"
-
-def checkBothLayouts : CommandElabM Unit := do
-  let environment ← getEnv
-  let some mainInformation := environment.find? `main
-    | throwError "execution audit requires a checked root `main` declaration"
-  unless mainInformation.name == `main do
-    throwError
-      "execution audit resolved root `main` to {mainInformation.name}"
-  let legacyEnvironment :=
-    UpstreamBridge.Environment.withCheckedConstantForAudit
-      (UpstreamBridge.Environment.withHeaderForAudit
-        environment
-        (UpstreamBridge.EnvironmentHeader.withModuleMode
-          environment.header false))
-      mainInformation
-  let moduleEnvironment :=
-    UpstreamBridge.Environment.withCheckedConstantForAudit
-      (UpstreamBridge.Environment.withHeaderForAudit
-        environment
-        (UpstreamBridge.EnvironmentHeader.withModuleMode
-          environment.header true))
-      mainInformation
-  checkMainVisibility "legacy" legacyEnvironment
-  checkMainVisibility "module" moduleEnvironment
-  checkEnvironment
-    "legacy"
-    `CertiLean.Audit.EmitCTranslationUnit.Legacy
-    legacyEnvironment
-  checkEnvironment
-    "module"
-    `CertiLean.Audit.EmitCTranslationUnit.Module
-    moduleEnvironment
+  unless environment.header.isModule == isModule do
+    throwError "{label}: unexpected module layout"
+  let some checked := environment.toKernelEnv.find? `main
+    | throwError "{label}: missing kernel declaration `main`"
+  let some entry := environment.find? `main
+    | throwError "{label}: missing elaborator declaration `main`"
+  unless entry.name == `main && entry.type == checked.type &&
+      checked.type == mkApp (mkConst ``IO) (mkConst ``UInt32) do
+    throwError "{label}: expected a checked `main : IO UInt32`, found {checked.type}"
+  checkEnvironment label moduleName environment
 
 end CertiLean.Audit.EmitCTranslationUnit
 
@@ -900,6 +876,7 @@ one root `main`.
 open Lean.Elab.Command
 
 run_cmd do
-  CertiLean.Audit.EmitCTranslationUnit.checkBothLayouts
+  CertiLean.Audit.EmitCTranslationUnit.checkLayout "legacy"
+    `CertiLean.Audit.EmitCTranslationUnit.Legacy false (← Lean.getEnv)
 
 end

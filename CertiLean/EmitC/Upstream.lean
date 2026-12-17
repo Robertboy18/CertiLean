@@ -11,7 +11,7 @@ import CertiLean.EmitC.NameBytes
 /-!
 # Pinned access to Lean's emitter
 
-Lean 4.35 exports `emitCForDecls` but keeps its emitter state and stage actions
+Lean 4.37 exports `emitCForDecls` but keeps its emitter state and stage actions
 private. This module names those private stages through pinned aliases, restates
 the public entry point through them, and gives the deterministic header and footer
 text that surrounds the emitted declarations.
@@ -76,6 +76,18 @@ def fileHeaderText
     "#endif"
   ]
 
+/-- The generated header includes the pinned runtime before any declaration in the function section. -/
+theorem fileHeaderText_runtimeInclude (moduleName : Name) (imports : Array Import) :
+    ∃ before after, fileHeaderText moduleName imports = before ++ "#include <lean/lean.h>\n" ++ after := by
+  have included (preamble : String) (lines : List String) :
+      ∃ before after, preamble ++ renderLines ("#include <lean/lean.h>" :: lines) =
+        before ++ "#include <lean/lean.h>\n" ++ after := by
+    exact ⟨preamble, renderLines lines, by simp [renderLines, String.append_assoc]⟩
+  unfold fileHeaderText
+  simpa only [String.append_assoc] using included
+    (renderLines ["// Lean compiler output", s!"// Module: {moduleName}"] ++
+      "// Imports:" ++ renderImports imports ++ "\n") _
+
 end ByteComparisons
 
 /-- The fixed file footer text of the pinned emitter, which closes the `extern "C"` block under `__cplusplus`. -/
@@ -91,7 +103,7 @@ end CertiLean.EmitC.Envelope
 /-!
 ## Pinned access to Lean's internal C-emission stages
 
-Lean 4.35.0 exports `emitCForDecls`, but its emitter context, state, and stage
+Lean 4.37.0 exports `emitCForDecls`, but its emitter context, state, and stage
 actions are private to `Lean.Compiler.LCNF.EmitC`. The declarations still occur
 in the kernel environment because the public entry point refers to them.
 
@@ -186,42 +198,6 @@ elab_rules : command
 
 expose_pinned_emitc_stages
 
-syntax "expose_pinned_environment_fields" : command
-
-elab_rules : command
-  | `(expose_pinned_environment_fields) => do
-      let aliases : Array (Name × Name) := #[
-        (`Lean.EnvironmentHeader.mk,
-          `CertiLean.EmitC.UpstreamBridge.EnvironmentHeader.mk),
-        (`Lean.EnvironmentHeader.moduleName2Idx,
-          `CertiLean.EmitC.UpstreamBridge.EnvironmentHeader.moduleName2Idx),
-        (`Lean.Environment.lakeAdd,
-          `CertiLean.EmitC.UpstreamBridge.Environment.addCheckedConstant),
-        (`Lean.Kernel.Environment.mk,
-          `CertiLean.EmitC.UpstreamBridge.KernelEnvironment.mk),
-        (`Lean.Kernel.Environment.extensions,
-          `CertiLean.EmitC.UpstreamBridge.KernelEnvironment.extensions),
-        (`Lean.Kernel.Environment.irBaseExts,
-          `CertiLean.EmitC.UpstreamBridge.KernelEnvironment.irBaseExts)
-      ]
-      for (userName, aliasName) in aliases do
-        let source :=
-          mkPrivateNameCore `Lean.Environment userName
-        let some information := (← getEnv).find? source
-          | throwError
-              "pinned Environment declaration is unavailable: {userName}"
-        let levels := information.levelParams.map Level.param
-        liftCoreM <| addAndCompile <| .defnDecl {
-          name := aliasName
-          levelParams := information.levelParams
-          type := information.type
-          value := .const source levels
-          hints := .abbrev
-          safety := .safe
-        }
-
-expose_pinned_environment_fields
-
 open Lean.Compiler.LCNF
 open Lean.Compiler.LCNF.ImpureType
 
@@ -244,68 +220,6 @@ def Context.create
 /-- The initial pinned emitter `State`: an empty output buffer and the other three fields empty. -/
 def State.empty : State :=
   State.mk "" {} {} {}
-
-/--
-Rebuild an environment header while changing only its module-system layout
-flag, including the pinned cached module-name index.
--/
-def EnvironmentHeader.withModuleMode
-    (header : Lean.EnvironmentHeader)
-    (isModule : Bool) :
-    Lean.EnvironmentHeader :=
-  EnvironmentHeader.mk
-    header.trustLevel
-    header.mainModule
-    isModule
-    header.imports
-    header.regions
-    header.modules
-    (EnvironmentHeader.moduleName2Idx header)
-    header.importAllModules
-    header.moduleData
-
-/--
-Rebuild a pinned kernel environment with a replacement header while preserving
-all kernel constants and extension state. This is used only by execution audits
-that need to exercise both C-emitter module-layout branches.
--/
-def KernelEnvironment.withHeader
-    (environment : Lean.Kernel.Environment)
-    (header : Lean.EnvironmentHeader) :
-    Lean.Kernel.Environment :=
-  KernelEnvironment.mk
-    environment.constants
-    environment.quotInit
-    environment.diagnostics
-    environment.const2ModIdx
-    (KernelEnvironment.extensions environment)
-    (KernelEnvironment.irBaseExts environment)
-    header
-
-/--
-Clone an elaborator environment with only its kernel header replaced. The
-public `ofKernelEnv` wrapper supplies a read-only environment suitable for the
-emitter execution audit.
--/
-def Environment.withHeaderForAudit
-    (environment : Lean.Environment)
-    (header : Lean.EnvironmentHeader) :
-    Lean.Environment :=
-  Lean.Environment.ofKernelEnv <|
-    KernelEnvironment.withHeader
-      (Lean.Environment.toKernelEnv environment)
-      header
-
-/--
-Add a `ConstantInfo` already checked on the current elaboration branch to an
-audit clone. `toKernelEnv` does not retain declarations that are still tracked
-by the elaborator's asynchronous declaration map.
--/
-def Environment.withCheckedConstantForAudit
-    (environment : Lean.Environment)
-    (information : Lean.ConstantInfo) :
-    Lean.Environment :=
-  Environment.addCheckedConstant environment information
 
 /--
 The exact pinned `emitFileHeader` body, restated with exposed names.
@@ -662,7 +576,7 @@ end CertiLean.EmitC.UpstreamBridge
 /-!
 ## Public EmitC composition
 
-This module restates Lean 4.35.0's public `emitCForDecls` entry point through
+This module restates Lean 4.37.0's public `emitCForDecls` entry point through
 the pinned aliases in `UpstreamBridge`. The equality theorem is
 definitionally exact: it checks the declaration collection, source-order sort,
 impure compiler phase, emitter context, initial state, and final buffer

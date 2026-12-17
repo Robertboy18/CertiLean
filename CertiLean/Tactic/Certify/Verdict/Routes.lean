@@ -230,9 +230,10 @@ structure RouteFlags where
   the covered route with reset blocks (`CoveredJoinsRoute.resetCandidate?`). -/
   joinFields : List (FVarId × CertiLean.Simulation.Concrete.Heap.ObjectShape) := []
   /-- Whether `joinShaped?` holds at no claim for a body with join points that calls a comparison
-  of the contract registry or Nat arithmetic (`JoinShaped.callsCandidate`): a selection of the
-  join route with call `let`s for it goes to the join route with object `cases` on parameters,
-  whose call `let`s target them. -/
+  of the contract registry or Nat arithmetic, or with no join point, scalar or `usize` field reads
+  and a call of such a comparison or Nat arithmetic (`JoinShaped.callsCandidate`): a selection
+  of the join route with call `let`s for it goes to the join route with object `cases` on
+  parameters, whose call `let`s target them. -/
   callsJoin : Bool := false
 
 /-- The route flags (`RouteFlags`) of the declaration `f` at its recording `recording`, from its
@@ -245,13 +246,33 @@ that this route may take (`runCandidateWith true`) is evaluated under `Config.lp
 A candidate of the contract module route sets `contractSeen?`; without `contractModule` the body is
 no candidate of that route, and the routes below it decide it (`certifyRecordedCosting`). So does a
 reader of a closed small `Int` literal for `intInitSeen?` and `intInit`. -/
-def routeFlags (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name)
+def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name)
     (candidate? : Evaluation → MetaM (Option Nat)) (recording : Recording) (casesLast : IO.Ref Bool)
     (taken : IO.Ref Bool) (spent : IO.Ref (Nat × Array StepCost)) (object : Bool)
     (lineAllowed : Evaluation → MetaM Bool) (runCases : Bool)
     (contractSeen? : Option (IO.Ref Bool) := none) (contractModule : Bool := true)
+    (memberRoots : List Name := [])
     (intInit : Bool := true) (intInitSeen? : Option (IO.Ref Bool) := none) :
     DecisionM RouteFlags := do
+  unless memberRoots.isEmpty do
+    unless contractModule && !object do
+      reject "S (selection)" "with_members requires the contract module route"
+    let some (.ok evaluation) := lp64Compiled?
+      | reject "S (selection)" "with_members has no successful evaluation"
+    let some index := evaluation.definitions.findIdx? (·.declaration.name == f)
+      | reject "S (selection)" s!"with_members: {f} has no emitted definition"
+    let some _ := Module.membersWithRoots? evaluation index memberRoots
+        (ContractModule.moduleAlone evaluation index)
+      | reject "S (selection)" "with_members: a requested member has no unique emitted code body"
+    let some header := ContractModule.candidateWithRoots lp64Compiled? f memberRoots
+      | reject "S (selection)" "with_members: the contract module route does not accept all members"
+    return {
+      shapedCandidate? := none, wrapperCandidate? := none,
+      runCalls := fun _ => #[], runCandidateWith := fun _ => pure false, runHeader := false,
+      coveredRead := false, coveredHeader := false, coveredContract := false,
+      contractHeader := false, contractModule? := some header, contractModuleHeader := header,
+      natDec := false, closureHeader := false, onceHeader := false, coveredCases := false,
+      joinDataHeader := false, countedHeader := false, inline := header }
   -- On the module route, the call targets of the search of a candidate and its shaped members
   -- (`Shaped.moduleTargets`).
   let shapedCandidate? : Option Shaped.Candidate ← match lp64Compiled? with
@@ -324,10 +345,14 @@ def routeFlags (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f 
   -- A wrapper whose callee takes the contract route of the join route
   -- (`Wrapper.Candidate.contract`) is left to the contract module route while that route is on and
   -- may take the module (`ContractModule.candidate`); the decision again without it
-  -- (`contractModule` unset) takes the wrapper route.
+  -- (`contractModule` unset) takes the wrapper route. A wrapper whose callee takes the counted self
+  -- tail route of the contract scope (`Wrapper.Candidate.tailContract`) is only taken by that
+  -- decision again.
   let wrapperCandidate? ← Wrapper.candidate? f lp64Compiled? shapedCandidate?
   let wrapperCandidate? := if contractModule && (ContractModule.candidate lp64Compiled? f).isSome
     then wrapperCandidate?.filter (!·.contract) else wrapperCandidate?
+  let wrapperCandidate? := if contractModule then wrapperCandidate?.filter (!·.tailContract)
+    else wrapperCandidate?
   -- The counted route at the inline-closure header (`Counted.Context.header`): a body that is not
   -- the shaped or wrapper route's, that the call route may not take, and whose module the counted
   -- route may take (`Counted.takesCalls`) with a projection or an unboxing in a body
@@ -469,8 +494,15 @@ def routeFlags (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f 
         | _ => false
       | none => false
     | _ => false
+  -- A body with no join point that reads scalar or `usize` fields and calls a comparison of the
+  -- contract registry or Nat arithmetic (`JoinShaped.readsCandidate`) is left to the join route
+  -- below, whose routes with field reads take those reads; the validator of the contract route at
+  -- the inline-closure header takes no field read.
+  let readsJoin ← if routed || !ContractHeader.candidate lp64Compiled? f then pure false
+    else JoinShaped.readsCandidate lp64Compiled? f
   let contractHeader := !routed &&
-    (ContractHeader.candidate lp64Compiled? f && !(contractModule && arrayCounted) || coveredContract)
+    (ContractHeader.candidate lp64Compiled? f && !readsJoin && !(contractModule && arrayCounted) ||
+      coveredContract)
   -- The contract route for a module with members (`ContractModule.candidate`), for a body that no
   -- route above takes, at the inline-closure header when a body of the module projects or unboxes
   -- an object. A candidate that the route does not take is decided again without the route
@@ -599,8 +631,9 @@ def routeFlags (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f 
   -- route above, not the call route and not the selection under `Config.lp64` takes; a rejection
   -- there is decided again under `Config.lp64`. Its check takes no object `cases`, so a candidate
   -- of the join route with object `cases` on parameters (`JoinShaped.candidate?`) or on fields of
-  -- parameters (`JoinFields.candidate?`) goes there, and so does a body with join points that calls
-  -- a comparison of the contract registry or Nat arithmetic (`JoinShaped.callsCandidate`).
+  -- parameters (`JoinFields.candidate?`) goes there, and so does a body of the join route with call
+  -- `let`s of the comparisons of the contract registry or Nat arithmetic
+  -- (`JoinShaped.callsCandidate`).
   let joinDataHeader ← match lp64Compiled? with
     | some (.ok evaluation) =>
       if routed || contractHeader || contractModule?.isSome || dispatcherHeader || closureHeader ||
@@ -637,7 +670,9 @@ def routeFlags (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f 
   -- that is one `cases` block with such a head in an arm (`releasesBeforePapCases`), or that first
   -- calls a definition whose body has such a head (`Counted.takesClosureCall` at
   -- `Counted.releasesClosure`), or whose head is natural literals and calls of comparisons of the
-  -- contract registry before a `cases` block with such a head (`Counted.contractTail?`), is
+  -- contract registry before a `cases` block with such a head (`Counted.contractTail?`), read with
+  -- the `Nat.sub` lets before closure applications when an arm subtracts before one (`natClosure`),
+  -- such as a block whose other arm releases and returns a parameter, is
   -- evaluated under `Config.lp64InlineClosure` for the counted route (`Counted.Context.header`); a
   -- rejection there is decided again under `Config.lp64`. The last of these is taken also when
   -- the call route may take it, if an arm subtracts before a closure application
@@ -655,7 +690,8 @@ def routeFlags (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f 
             if Counted.releasesClosure code || releasesBeforePap false code ||
                 releasesBeforePapCases code ||
                 Counted.takesClosureCall evaluation code Counted.releasesClosure ||
-                (Counted.contractTail? code).any Counted.releasesClosure then
+                (Counted.contractTail? code).any
+                  (Counted.releasesClosure (natApplies := natClosure)) then
               pure (natClosure || (← candidate? evaluation).isNone)
             else pure false
           | .extern _ => pure false
@@ -689,7 +725,8 @@ def routeFlags (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f 
     arrayHeader || closureReleases || runCasesHeader || arrayModuleHeader || taggedCallHeader
   -- A body that no route above takes, that no shaped or wrapper route may take and that reads
   -- through its once cell a closed term whose body is a small `Int` literal
-  -- (`EndToEnd.intLiteral?`, a call of `lean_nat_to_int` on a literal) is evaluated under the
+  -- (`EndToEnd.intLiteral?`, a call of `lean_nat_to_int` on a literal), or a closed term whose
+  -- body reads such a closed term through its once cell, is evaluated under the
   -- inline-closure header, where the call route gives the initializer of that cell its node of
   -- `lean_nat_to_int` at the dispatcher (`Calls.dispatcherNodes`, `Once.intInitRefines`). Such a
   -- body sets `intInitSeen?`, and a rejection there is decided again from the start without
@@ -698,13 +735,20 @@ def routeFlags (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f 
     wrapperCandidate?.isNone &&
     match lp64Compiled? with
     | some (.ok evaluation) =>
+      let closedBody (name : Name) : Option (Code .impure) :=
+        (evaluation.definitions.find? (·.declaration.name == name)).bind fun closed =>
+          if closed.declaration.params.isEmpty then
+            match closed.declaration.value with
+            | .code body => some body
+            | .extern _ => none
+          else none
+      let intCell (name : Name) : Bool :=
+        (closedBody name).any fun body => (intLiteral? body).isSome
       (evaluation.definitions.find? (·.declaration.name == f)).any fun definition =>
         match definition.declaration.value with
         | .code code => (Once.onceReadsWithin recording evaluation.functions code).any fun read =>
-          (evaluation.definitions.find? (·.declaration.name == read.name)).any fun closed =>
-            closed.declaration.params.isEmpty && match closed.declaration.value with
-            | .code body => (intLiteral? body).isSome
-            | .extern _ => false
+          intCell read.name || (closedBody read.name).any fun body =>
+            (Once.onceReadsWithin recording evaluation.functions body).any (intCell ·.name)
         | .extern _ => false
     | _ => false
   if onceIntInit then if let some seen := intInitSeen? then seen.set true
@@ -745,8 +789,9 @@ def routeFlags (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f 
     else pure ((← JoinFields.candidate? lp64Compiled? f ((joinShaped?.getD []).map (·.1))).getD [])
   let joinShaped? := if joinFields.isEmpty then joinShaped? else some (joinShaped?.getD [])
   -- With no claim and no field claim, a body with join points that calls a comparison of the
-  -- contract registry or Nat arithmetic (`JoinShaped.callsCandidate`) takes that route at the
-  -- empty shape context, whose call `let`s target them (`Verdict.joinCallsRefines`).
+  -- contract registry or Nat arithmetic, or a body with no join point that reads scalar or `usize`
+  -- fields and calls such a comparison or Nat arithmetic (`JoinShaped.callsCandidate`), takes that
+  -- route at the empty shape context, whose call `let`s target them (`Verdict.joinCallsRefines`).
   let callsJoin ← if joinShaped?.isSome || inline || wrapperCandidate?.isSome ||
       shapedCandidate?.isSome then pure false
     else JoinShaped.callsCandidate lp64Compiled? f
@@ -766,14 +811,33 @@ def routeFlags (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f 
       shapedCandidate?.isSome || joinsWrapperFirst?.isSome then pure none
     else Wrapper.topJoinCallsCandidate? f lp64Compiled? shapedCandidate?
   let joinShaped? := (joinMembers?.map (·.joinClaims)).orElse fun _ => joinShaped?
-  -- With none of these, a body with join points and no claim whose calls of other definitions of
-  -- its evaluation reach, through their own calls, only definitions that never call it back and
-  -- call one another without a cycle (`JoinContractModule.candidate`) takes the join route at the
-  -- empty shape context, whose contract route with calls of members certifies it
-  -- (`JoinContractModule.refines?`).
+  -- With none of these, a body with join points and no claim, or with no join point and an object
+  -- `cases` on a parameter and a comparison in it or its members, whose calls of other
+  -- definitions of its evaluation reach, through their own calls, only definitions that never
+  -- call it back and call one another without a cycle (`JoinContractModule.candidate`) takes the
+  -- join route at the empty shape context, whose contract route with calls of members certifies
+  -- it (`JoinContractModule.refines?`). One with no join point only when neither the call route
+  -- (`candidate?`) nor a route that runs after the others may take it: the covered route for
+  -- object `cases` or after owned reads (`casesLast`), the contract route of object `cases`
+  -- (`ContractShaped.candidate`), the run-check route with `cases` and the tagged call route
+  -- (`runCases`); and not while the contract module route is on and may take the module
+  -- (`ContractModule.candidate`): the decision again without it (`contractModule` unset) does.
   let moduleJoin ← if joinShaped?.isSome || inline || wrapperCandidate?.isSome ||
       shapedCandidate?.isSome || joinsWrapperFirst?.isSome then pure false
-    else JoinContractModule.candidate lp64Compiled? f
+    else match lp64Compiled? with
+      | some (.ok evaluation) => do
+        let some index := evaluation.definitions.findIdx? (·.declaration.name == f) | pure false
+        let some definition := evaluation.definitions[index]? | pure false
+        let .code code := definition.declaration.value | pure false
+        let others ← if !CompCert.V318.Concrete.Runtime.CodeJoinFree.check code then pure false
+          else do pure ((← candidate? evaluation).isSome ||
+            contractModule && (ContractModule.candidate lp64Compiled? f).isSome ||
+            CoveredRoute.takesCases evaluation index ||
+            CoveredReadRoute.takesAt true evaluation index ||
+            TaggedCall.candidate evaluation index code ||
+            (← ContractShaped.candidate lp64Compiled? f).isSome || (← runCandidateWith true))
+        JoinContractModule.candidate lp64Compiled? f others
+      | _ => pure false
   let joinShaped? := if moduleJoin then some [] else joinShaped?
   -- That route evaluates the body under the inline-closure header; a rejection there is decided
   -- again under `Config.lp64` with no route of that header (`taken`).
@@ -782,9 +846,9 @@ def routeFlags (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f 
   -- The covered route with reset blocks, for a candidate of that route whose body passes
   -- `checkCoveredJoins` at a budget.
   -- With field claims and no claim on a parameter, at the field layouts of the field claims; for
-  -- the claims of its reset blocks, else at the field claims of the reset blocks of fields of
-  -- parameters (`CoveredJoinsRoute.resetFields?`).
-  let nested ← if parameterClaims || !joinFields.isEmpty || joinShaped?.isNone ||
+  -- the claims of the join route or of its reset blocks, else at the field claims of the reset
+  -- blocks of fields of parameters (`CoveredJoinsRoute.resetFields?`).
+  let nested ← if (!parameterClaims && !joinFields.isEmpty) || joinShaped?.isNone ||
       joinMembers?.isSome then pure []
     else CoveredJoinsRoute.resetFields? lp64Compiled? f
   let coveredJoins? := if callsJoin || joinMembers?.isSome then none
@@ -811,6 +875,17 @@ def routeFlags (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f 
     joinShaped? := joinShaped?, coveredJoins? := coveredJoins?,
     coveredJoinsCalls := coveredJoinsCalls, joinFields := joinFields, callsJoin := callsJoin,
     joinsWrapper? := joinsWrapper?, joinMembers? := joinMembers? }
+
+/-- The original entry point, with no explicitly requested members. -/
+def routeFlags (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name)
+    (candidate? : Evaluation → MetaM (Option Nat)) (recording : Recording) (casesLast : IO.Ref Bool)
+    (taken : IO.Ref Bool) (spent : IO.Ref (Nat × Array StepCost)) (object : Bool)
+    (lineAllowed : Evaluation → MetaM Bool) (runCases : Bool)
+    (contractSeen? : Option (IO.Ref Bool) := none) (contractModule : Bool := true)
+    (intInit : Bool := true) (intInitSeen? : Option (IO.Ref Bool) := none) :
+    DecisionM RouteFlags :=
+  routeFlagsWithRoots lp64Compiled? f candidate? recording casesLast taken spent object lineAllowed
+    runCases contractSeen? contractModule [] intInit intInitSeen?
 
 /-- Whether the contract route of the body `code` calls `lean_nat_to_int`: the body calls
 `Int.ofNat` (`Module.codeCalls`), at a hole or after one, since a hole covers its continuation (the

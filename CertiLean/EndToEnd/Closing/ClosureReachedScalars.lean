@@ -48,12 +48,22 @@ theorem ClosureEntryReached.next_eq {program : CheckedProgram}
 /-- **Closure fields of reached states are below the frontier.** Every heap address that a fixed
 argument of an object of a reached source state names is below the frontier of that state
 (`State.FieldsBelowNext`): the initial source state has no objects, and each emitted closure
-placement stores arguments related to values allocated below the frontier of its world. For every
-program and code map. -/
+placement and constructor object stores arguments related to values allocated below the frontier
+of its world (`State.FieldsBelowNext.allocate`). For every program and code map. -/
 theorem ClosureEntryReached.fieldsBelowNext {program : CheckedProgram}
     {code : Name → Value} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory : Memory.State} (reached : ClosureEntryReached program code allocation state memory) :
     state.FieldsBelowNext := by
+  have below : ∀ {allocation : BlockAllocation} {values : List SourceValue} {targets : List Value}
+      {address : CertiLean.Runtime.Address}, targets.length = values.length →
+      (∀ (index : Nat) sourceValue targetValue, values[index]? = some sourceValue →
+        targets[index]? = some targetValue → allocation.ValueRelation sourceValue targetValue) →
+      0 < values.count (.heap address) → address < allocation.sourceNext := by
+    intro allocation values targets address lengths related named
+    obtain ⟨index, atIndex⟩ := List.mem_iff_getElem?.mp (List.count_pos_iff.mp named)
+    have inBounds : index < targets.length := by
+      rw [lengths]; exact (List.getElem?_eq_some_iff.mp atIndex).1
+    exact (related index _ _ atIndex (List.getElem?_eq_getElem inBounds)).allocated
   induction reached with
   | @initial memory address allocation objects _ world =>
       intro holder _ object lookup _
@@ -63,47 +73,14 @@ theorem ClosureEntryReached.fieldsBelowNext {program : CheckedProgram}
           obtain ⟨_, member, _⟩ := world.2.2.2.2.2.2 holder below
           cases member
       · cases lookup
-  | @place allocation state _ _ _ function arity fixedArgs targets _ _ reached _ _ _ lengths
-      related _ _ _ ih =>
-      intro holder address object lookup named
-      have next : state.next = allocation.sourceNext := reached.next_eq
-      simp only [CertiLean.Runtime.State.allocateClosure, CertiLean.Runtime.State.allocate]
-        at lookup ⊢
-      by_cases fresh : holder = state.next
-      · subst fresh
-        simp only [CertiLean.Runtime.Heap.insert_self, Option.some.injEq] at lookup
-        subst lookup
-        simp only [CertiLean.Runtime.HeapObject.initialClosure,
-          CertiLean.Runtime.Payload.refsTo] at named
-        obtain ⟨index, atIndex⟩ := List.mem_iff_getElem?.mp (List.count_pos_iff.mp named)
-        have inBounds : index < targets.length := by
-          rw [lengths]; exact (List.getElem?_eq_some_iff.mp atIndex).1
-        have below := (related index _ _ atIndex (List.getElem?_eq_getElem inBounds)).allocated
-        simp only [ValueAllocatedBelow] at below
-        have belowNext : address < state.next := by rw [next]; exact below
-        exact Nat.lt_succ_of_lt belowNext
-      · simp only [CertiLean.Runtime.Heap.insert_other _ _ _ _ fresh] at lookup
-        exact Nat.lt_succ_of_lt (ih lookup named)
-  | @construct allocation state _ _ info fields targets reached _ _ lengths related _ _ ih =>
-      intro holder address object lookup named
-      have next : state.next = allocation.sourceNext := reached.next_eq
-      simp only [CertiLean.Runtime.State.allocateConstructor, CertiLean.Runtime.State.allocate]
-        at lookup ⊢
-      by_cases fresh : holder = state.next
-      · subst fresh
-        simp only [CertiLean.Runtime.Heap.insert_self, Option.some.injEq] at lookup
-        subst lookup
-        simp only [CertiLean.Runtime.HeapObject.initialConstructor,
-          CertiLean.Runtime.Payload.refsTo] at named
-        obtain ⟨index, atIndex⟩ := List.mem_iff_getElem?.mp (List.count_pos_iff.mp named)
-        have inBounds : index < targets.length := by
-          rw [lengths]; exact (List.getElem?_eq_some_iff.mp atIndex).1
-        have below := (related index _ _ atIndex (List.getElem?_eq_getElem inBounds)).allocated
-        simp only [ValueAllocatedBelow] at below
-        have belowNext : address < state.next := by rw [next]; exact below
-        exact Nat.lt_succ_of_lt belowNext
-      · simp only [CertiLean.Runtime.Heap.insert_other _ _ _ _ fresh] at lookup
-        exact Nat.lt_succ_of_lt (ih lookup named)
+  | place reached _ _ _ lengths related _ _ _ ih =>
+      refine @CertiLean.Runtime.State.FieldsBelowNext.allocate _
+        (CertiLean.Runtime.HeapObject.initialClosure _ _ _) ih fun _ named => ?_
+      exact reached.next_eq ▸ below lengths related named
+  | construct reached _ _ lengths related _ _ ih =>
+      refine @CertiLean.Runtime.State.FieldsBelowNext.allocate _
+        (CertiLean.Runtime.HeapObject.initialConstructor _ _) ih fun _ named => ?_
+      exact reached.next_eq ▸ below lengths related named
 
 /-- **Scalar arguments are ready at reached states.** Arguments of which none names a heap object
 meet `ArgumentsReady` at every source state reached by emitted closure placements and constructor

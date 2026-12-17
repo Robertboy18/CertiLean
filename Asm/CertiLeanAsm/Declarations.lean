@@ -229,6 +229,202 @@ theorem returnsAtCalls {function : Clight.Function} {arguments : List CertiLean.
       rw [Value.relocate_id] at steps
       exact ⟨traces, _, steps⟩
 
+/-- The linked function used by a scalar entry. Both facts concern the same checked program
+as the return theorem; neither a matching signature nor a separately assembled body suffices. -/
+structure LinkedInput where
+  program : CheckedProgram
+  identifier : Clight.Ident
+  function : Clight.Function
+  distinct : (program.input.definitions.map Prod.fst).Nodup
+  member : (identifier, .function (.internal function)) ∈ program.input.definitions
+
+/-- The callee of a closing input whose lowered-definition lookup succeeds. -/
+noncomputable def LinkedInput.ofClosing (input : Closing.Input)
+    (member : EntryCheck.memberCheck input = true) : LinkedInput :=
+  ⟨input.program, input.identifier, input.function,
+    Program.Certificate.definitionNamesNodup input.programCertificate,
+    input.function_mem (of_decide_eq_true member)⟩
+
+/-- Appending fresh declarations preserves the call when the caller expressions evaluate to the
+specified argument values at the callee's parameter types. The expressions need not have the
+types of scalar literals: a caller can, for example, explicitly cast a word to a pointer. -/
+theorem LinkedInput.runsOn {input : LinkedInput} {entry temp : Clight.Ident}
+    {arguments : List CertiLean.Runtime.Scalar} {result : CertiLean.Runtime.Scalar}
+    {expressions : List Clight.Expr} {word : UInt32} {extra : List (Clight.Ident × Clight.GlobDef)}
+    (returns : Returns input.program input.function arguments result)
+    (entryFresh : entry ∉ input.program.input.definitions.map Prod.fst)
+    (evaluated : let extended : CheckedProgram :=
+        ⟨extend input.program.input extra, input.program.composites, input.program.compositeCheck⟩
+      ∀ runtime locals temps memory, ClightSemantics.EvalExprList (clightModel extended runtime)
+        locals temps memory expressions (input.function.parameters.map Prod.snd)
+          (arguments.map scalarValue))
+    (wordChecked : EntryCheck.wordCheck input.function result word = true)
+    (fresh : freshCheck input.program.input entry extra = true) :
+    ∀ program : CheckedProgram,
+      program.input = zeroParameterProgram (extend input.program.input extra) entry
+        (callEntryOn input.identifier temp input.function expressions
+          (.tempVariable temp input.function.returnType)) →
+      ∀ (runtime : Concrete.Runtime.Interface)
+        (state : ClightSemantics.State (clightModel program runtime)),
+        ClightSemantics.InitialState (clightModel program runtime) program.input state →
+        RunsToFinal program runtime state word := by
+  intro program programInput runtime
+  obtain ⟨extraNodup, extraFresh⟩ := of_freshCheck fresh
+  let extended : CheckedProgram :=
+    ⟨extend input.program.input extra, input.program.composites, input.program.compositeCheck⟩
+  have namesNodup : ((input.program.input.definitions ++ extra).map Prod.fst).Nodup := by
+    rw [List.map_append]
+    refine List.nodup_append.2 ⟨input.distinct,
+      extraNodup, fun name named appendedName appendedMem => ?_⟩
+    obtain ⟨definition, appended, rfl⟩ := List.mem_map.mp appendedMem
+    exact fun same => (extraFresh definition appended).1 (same ▸ named)
+  have entryNew : entry ∉ (input.program.input.definitions ++ extra).map Prod.fst := by
+    rw [List.map_append, List.mem_append]
+    rintro (named | appendedName)
+    · exact entryFresh named
+    · obtain ⟨definition, appended, same⟩ := List.mem_map.mp appendedName
+      exact (extraFresh definition appended).2 same
+  cases CheckedProgram.eq_of_input (right := entryProgram extended entry
+    (callEntryOn input.identifier temp input.function expressions
+      (.tempVariable temp input.function.returnType))) programInput
+  have relocated := returnsAtCalls (program' := extended)
+    (relocation (program := input.program) rfl rfl rfl
+      fun definition appended => (extraFresh definition appended).1)
+    (returns_iff_forall_returnsAt.1 returns runtime).atCalls
+  exact entryProgram_runs_on (result := .tempVariable temp input.function.returnType)
+    (evaluated runtime)
+    (fun memory continuation call =>
+      let ⟨traces, finalMemory, run⟩ := relocated memory continuation call
+      ⟨traces, finalMemory, scalarValue result, run, fun _ found =>
+        ⟨scalarValue result, .temp found, EntryCheck.of_wordCheck wordChecked _ finalMemory⟩⟩)
+    (List.mem_append_left _ input.member) namesNodup entryNew
+
+/-- A scalar literal or an unsigned word passed at a pointer parameter of an LP64 entry.
+The cast does not assert that the word denotes an allocated block. -/
+inductive EntryArgument where
+  | scalar (value : CertiLean.Runtime.Scalar)
+  | pointerWord (bits : UInt64) (element : Clight.CType) (attributes : Clight.Attr)
+
+def EntryArgument.asScalar : EntryArgument → CertiLean.Runtime.Scalar
+  | .scalar value => value
+  | .pointerWord bits _ _ => .uint64 bits
+
+def EntryArgument.parameterType : EntryArgument → Clight.CType
+  | .scalar value => scalarCType value
+  | .pointerWord _ element attributes => .pointer element attributes
+
+def EntryArgument.expression : EntryArgument → Clight.Expr
+  | .scalar value => scalarConstant value
+  | .pointerWord bits element attributes =>
+      .cast (.constLong bits (.long .unsigned Clight.noAttr)) (.pointer element attributes)
+
+section
+open CertiLean.Runtime.Header.Inline EntryCheck.Calls
+
+private theorem EntryArgument.byValue (argument : EntryArgument) :
+    ClightSemantics.ByValueType argument.parameterType := by
+  cases argument with
+  | scalar value => cases value <;> constructor
+  | pointerWord => constructor
+
+attribute [local instance high] Clight.decEqCType in
+/-- Run the linked function on typed entry arguments using the internal definitions of its program. -/
+def LinkedInput.runArguments (input : LinkedInput) (fuel : Nat) (arguments : List EntryArgument) :
+    Option Value :=
+  let function := input.function
+  let values := (arguments.map EntryArgument.asScalar).map scalarValue
+  if decide ((function.parameters ++ function.variables).map Prod.fst).Nodup &&
+      decide (function.parameters.map Prod.snd = arguments.map EntryArgument.parameterType) &&
+      castedCheck input.program.composites function.parameters values then
+    runStmt (loweredFunction input.program.input.definitions) input.program.composites fuel function
+      (declaredParameterValue? function.parameters values) [] function.body []
+  else none
+
+/-- A successful selected run gives a return at every runtime interface. -/
+theorem LinkedInput.returnsOfRunArguments {input : LinkedInput} {fuel : Nat}
+    {arguments : List EntryArgument} {result : CertiLean.Runtime.Scalar}
+    (checked : input.runArguments fuel arguments = some (scalarValue result)) :
+    Returns input.program input.function (arguments.map EntryArgument.asScalar) result := by
+  unfold runArguments at checked
+  dsimp only at checked
+  split at checked
+  · next passed =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at passed
+      obtain ⟨⟨distinct, types⟩, casted⟩ := passed
+      apply Returns.of_computes
+      intro runtime
+      have byValue : ∀ parameter ∈ input.function.parameters, ClightSemantics.ByValueType parameter.2 := by
+        intro parameter member
+        have present := List.mem_map_of_mem (f := Prod.snd) member
+        rw [types] at present
+        obtain ⟨argument, _, equality⟩ := List.mem_map.mp present
+        exact equality ▸ argument.byValue
+      have length : input.function.parameters.length =
+          ((arguments.map EntryArgument.asScalar).map scalarValue).length := by
+        simpa only [List.length_map] using congrArg List.length types
+      exact computes_of_callsReturn_reader distinct byValue length (casted_of_castedCheck casted)
+        (fun found => member_of_declaredParameterValue? found)
+        (fun temps => runStmt_sound (fun found => mem_of_lookup (lookup_of_loweredFunction found))
+          input.distinct checked temps)
+  · cases checked
+
+end
+
+/-- Mixed scalar literals and explicit pointer casts evaluate without inspecting the memory. -/
+theorem EntryArgument.evaluated (locals : ClightSemantics.LocalEnvironment (clightModel program runtime))
+    (temps : ClightSemantics.TempEnvironment (clightModel program runtime)) (memory : Memory.State)
+    (arguments : List EntryArgument) :
+    ClightSemantics.EvalExprList (clightModel program runtime) locals temps memory
+      (arguments.map expression) (arguments.map parameterType) ((arguments.map asScalar).map scalarValue) := by
+  induction arguments with
+  | nil => exact .nil
+  | cons head _ rest =>
+      cases head with
+      | scalar value =>
+          have singleton := evalExprList_scalarConstant locals temps memory [value]
+          cases singleton with
+          | cons evaluated converted _ => exact .cons evaluated converted rest
+      | pointerWord bits element attributes => exact .cons (.cast .constLong rfl) rfl rest
+
+/-- A linked function returning on the specified argument words can be called with their
+explicit expressions whenever their types match its parameters. -/
+theorem LinkedInput.runsArguments {input : LinkedInput} {entry temp : Clight.Ident}
+    {arguments : List EntryArgument} {result : CertiLean.Runtime.Scalar}
+    {word : UInt32} {extra : List (Clight.Ident × Clight.GlobDef)}
+    (returns : Returns input.program input.function (arguments.map EntryArgument.asScalar) result)
+    (entryFresh : entry ∉ input.program.input.definitions.map Prod.fst)
+    (parameterTypes : input.function.parameters.map Prod.snd = arguments.map EntryArgument.parameterType)
+    (wordChecked : EntryCheck.wordCheck input.function result word = true)
+    (fresh : freshCheck input.program.input entry extra = true) :
+    ∀ program : CheckedProgram,
+      program.input = zeroParameterProgram (extend input.program.input extra) entry
+        (callEntryOn input.identifier temp input.function (arguments.map EntryArgument.expression)
+          (.tempVariable temp input.function.returnType)) →
+      ∀ (runtime : Concrete.Runtime.Interface) (state : ClightSemantics.State (clightModel program runtime)),
+        ClightSemantics.InitialState (clightModel program runtime) program.input state →
+        RunsToFinal program runtime state word :=
+  LinkedInput.runsOn returns entryFresh (fun _ locals temps memory =>
+    parameterTypes ▸ EntryArgument.evaluated locals temps memory arguments) wordChecked fresh
+
+/-- An entry calling the linked function still returns its word after fresh declarations are appended. -/
+theorem LinkedInput.runs {input : LinkedInput} {entry temp : Clight.Ident}
+    {arguments : List CertiLean.Runtime.Scalar} {result : CertiLean.Runtime.Scalar}
+    {word : UInt32} {extra : List (Clight.Ident × Clight.GlobDef)}
+    (returns : Returns input.program input.function arguments result)
+    (entryFresh : entry ∉ input.program.input.definitions.map Prod.fst)
+    (parameterTypes : input.function.parameters.map Prod.snd = arguments.map scalarCType)
+    (wordChecked : EntryCheck.wordCheck input.function result word = true)
+    (fresh : freshCheck input.program.input entry extra = true) :
+    ∀ program : CheckedProgram,
+      program.input = zeroParameterProgram (extend input.program.input extra) entry
+        (callEntry input.identifier temp input.function arguments) →
+      ∀ (runtime : Concrete.Runtime.Interface)
+        (state : ClightSemantics.State (clightModel program runtime)),
+        ClightSemantics.InitialState (clightModel program runtime) program.input state →
+        RunsToFinal program runtime state word :=
+  LinkedInput.runsOn returns entryFresh (fun _ locals temps memory =>
+    parameterTypes ▸ evalExprList_scalarConstant locals temps memory arguments) wordChecked fresh
+
 /-- **The entry run from the return of the function, with fresh definitions appended (every
 pipeline input, every list of fresh definitions).** If the call of the function of the pipeline
 input `input` on the Clight values of `arguments` returns the Clight value of `result`
@@ -259,31 +455,8 @@ theorem runs_of_returns {input : Closing.Input} {entry temp : Clight.Ident}
       ∀ (runtime : Concrete.Runtime.Interface)
         (state : ClightSemantics.State (clightModel program runtime)),
         ClightSemantics.InitialState (clightModel program runtime) program.input state →
-        RunsToFinal program runtime state word := by
-  intro program programInput runtime
-  obtain ⟨extraNodup, extraFresh⟩ := of_freshCheck fresh
-  let extended : CheckedProgram :=
-    ⟨extend input.program.input extra, input.program.composites, input.program.compositeCheck⟩
-  have namesNodup : ((input.program.input.definitions ++ extra).map Prod.fst).Nodup := by
-    rw [List.map_append]
-    refine List.nodup_append.2 ⟨Program.Certificate.definitionNamesNodup input.programCertificate,
-      extraNodup, fun name named appendedName appendedMem => ?_⟩
-    obtain ⟨definition, appended, rfl⟩ := List.mem_map.mp appendedMem
-    exact fun same => (extraFresh definition appended).1 (same ▸ named)
-  have entryNew : entry ∉ (input.program.input.definitions ++ extra).map Prod.fst := by
-    rw [List.map_append, List.mem_append]
-    rintro (named | appendedName)
-    · exact entryFresh named
-    · obtain ⟨definition, appended, same⟩ := List.mem_map.mp appendedName
-      exact (extraFresh definition appended).2 same
-  cases CheckedProgram.eq_of_input (right := entryProgram extended entry
-    (callEntry input.identifier temp input.function arguments)) programInput
-  exact entryProgram_runs_atCalls_of_cast (program := extended)
-    (returnsAtCalls (relocation (program := input.program) rfl rfl rfl
-        fun definition appended => (extraFresh definition appended).1)
-      (returns_iff_forall_returnsAt.1 returns runtime).atCalls)
-    (List.mem_append_left _ (input.function_mem (of_decide_eq_true member)))
-    namesNodup entryNew parameterTypes (EntryCheck.of_wordCheck wordChecked _)
+        RunsToFinal program runtime state word :=
+  LinkedInput.runs (input := .ofClosing input member) returns entryFresh parameterTypes wordChecked fresh
 
 /-- **The entry run at a checked entry with fresh definitions appended (every certificate, every
 list of fresh definitions).** If the check of an entry passes (`EntryCheck.check input callee entry

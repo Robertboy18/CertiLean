@@ -38,6 +38,20 @@ def assembled (helpers : List (Clight.Ident × Clight.GlobDef))
       lowered.publicNames.reverse).reverse
   main := main
 
+/-- A successful assembly returns `assembled` with the helpers of its context. -/
+theorem eq_assembled_of_assemble {context : ToClight.Context} {header : HeaderBoundary}
+    {lowered : ToClight.LoweredTranslationUnit} {strings : StringGlobalOrder lowered.stringGlobals}
+    {main : Clight.Ident} {program : Clight.ProgramInput}
+    {helpers : List (Clight.Ident × Clight.GlobDef)}
+    (helperEq : helperDefinitions context = .ok helpers)
+    (programEq : assemble context header lowered strings main = .ok program) :
+    program = assembled helpers header lowered strings main := by
+  unfold assemble at programEq
+  simp only [helperEq, Bind.bind, Except.bind] at programEq
+  split at programEq
+  · exact (Except.ok.inj programEq).symm
+  · contradiction
+
 /--
 `assemble` returns `assembled` when the helpers are the context's, the names of its definitions
 are distinct and every direct lowered call of one of `headerFunctionIdentifiers context` names a

@@ -436,29 +436,11 @@ theorem CalleeEntryReady.joinsCountedRefines_facts (ready : input.CalleeEntryRea
           ready.notExtern (same ▸ Source.Model.Prim.mem_primNames primitive)
   let callee := ready.joinedCallee selfCallsReady localsReady bodyGlobals globalsCovered codeReady
     input.program (dispatcher input.program)
-  let functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel input.program (dispatcher input.program))
-        (clightContext := LP64ClightContext.context) callee.directContext
-        callee.lowered.function := {
-    code := callee.code
-    lowered := callee.lowered
-    continuation := .stop
-    placement := callee.placement
-    function_eq := rfl
-    baseContext := callee.baseContext
-    declaration := callee.declaration
-    info := callee.info
-    sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-    requireFunction := callee.functionInfo
-    active := callee.active
-    value_eq := callee.value
-    emission := callee.functionEmission }
+  let functionNames := callee.functionNames
   let member :
       EmittedFunctionSectionMember input.resolved input.runtime callee.declaration
         callee.placement :=
-    ⟨input.declaration_mem, callee.info, callee.context_eq, callee.functionInfo, callee.active,
-      callee.value, callee.functionEmission⟩
+    callee.sectionMember input.declaration_mem rfl
   intro arguments state entryState result bodyState typed bound execution
   rw [show nonvoidEntries input.declaration.params.toList arguments = arguments from
     nonvoidEntries_of_nonvoid nonvoid]

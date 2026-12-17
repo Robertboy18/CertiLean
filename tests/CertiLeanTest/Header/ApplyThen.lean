@@ -134,7 +134,7 @@ theorem pairApplication (shared : Bool) (state : CertiLean.Runtime.State)
       lookup.trans (CertiLean.Runtime.Heap.insert_self natIdClosure.1.heap 0 sharedNatIdObject)
     refine .inr ⟨⟨0, sharedNatIdObject, ``natId, [], state, state, rfl, found, ?_, rfl,
       by decide, by decide, .nil _, ⟨rfl, rfl, 5, by decide, rfl, rfl⟩,
-      .genericHeap rfl (.tail (.nonfinal found rfl) (.refl _ _))⟩, ?_⟩
+      .tail (.nonfinal found rfl) (.refl _ _)⟩, ?_⟩
     · intro equal
       injection equal with equal
       omega

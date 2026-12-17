@@ -127,7 +127,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recording : Rec
     match ← result with
     | .ok value => pure value
     | .error reason => fail s!"{step}: {reason}"
-  let ns := f ++ `certified
+  let ns := certileanNamespace (← getEnv) f
   let evaluationName := ns ++ `evaluation
   let (evaluationBits, evaluationBitsEq) ←
     Quote.unquoteSourceIdentifiers (← getConstInfo evaluationName).value!
@@ -214,16 +214,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recording : Rec
   push (← StepCost.since mark "refines" [refinesName] refinesKernel)
   mark ← Mark.now
   let theorems := #[readyName, refinesName]
-  let found ← inPhase "A (audit)" (Axioms.offenders theorems Axioms.defaultAllowed)
-  unless found.isEmpty do
-    reject "A (audit)" s!"axioms outside {Axioms.defaultAllowed}: \
-      {found.toList.map fun (name, axioms) => s!"{name}: {axioms.toList}"}"
-  let axioms ← inPhase "A (audit)" do
-    let mut all : Array Name := #[]
-    for name in theorems do
-      for axiomName in ← collectAxioms name do
-        unless all.contains axiomName do all := all.push axiomName
-    return all
+  let axioms ← auditedAxioms theorems.toList
   push (← StepCost.since mark "audit" [])
   return {
     fragment := "countedJoins"

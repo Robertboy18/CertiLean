@@ -20,9 +20,9 @@ closure placements, constructor objects and stores into the reserved blocks
 `1 + headroom < 2 ^ 31`; only the placement of the statics and the warm cells stays a premise on
 that memory:
 
-* `CountsFit.allocate`, `ClosureStaticReached.countsFit` and `ClosureStaticReached.countsReady`:
-  every count of a reached source state has room for increments by such a headroom, so the reached
-  memory is `CountsReady` at it;
+* `ClosureStaticReached.countsFit` and `ClosureStaticReached.countsReady`: every count of a
+  reached source state has room for increments by such a headroom (each allocation by
+  `CountsFit.allocate`), so the reached memory is `CountsReady` at it;
 * `CountedClightCallReturnReached`, `CountedClightCallReturnAt.staticReachedOf` and
   `CountedClightCallReturnAt.staticReached`: the counted call from every reached memory that meets
   the caller premise;
@@ -35,24 +35,6 @@ that memory:
   for the counted claims without statics, for every program, runtime, projection identifiers,
   primitives, function and body.
 -/
-
-namespace CertiLean.CompCert.V318.Concrete.Runtime
-
-/-- An allocation keeps room for increments by `headroom` in total when the count of the new
-object has it. -/
-theorem CountsFit.allocate {headroom : Nat} {state : CertiLean.Runtime.State}
-    {object : CertiLean.Runtime.HeapObject} (fits : CountsFit headroom state)
-    (room : object.header.references.IncrementFits headroom) :
-    CountsFit headroom (state.allocate object).1 := by
-  intro address found lookup
-  by_cases same : address = state.next
-  · subst same
-    rw [CertiLean.Runtime.State.allocate_lookup] at lookup
-    exact Option.some.inj lookup ▸ room
-  · rw [CertiLean.Runtime.State.allocate_preserves_lookup state _ address same] at lookup
-    exact fits address found lookup
-
-end CertiLean.CompCert.V318.Concrete.Runtime
 
 namespace CertiLean.EndToEnd
 

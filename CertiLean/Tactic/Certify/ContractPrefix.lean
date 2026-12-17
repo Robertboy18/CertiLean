@@ -25,7 +25,9 @@ of the prefix in front of the proof of the rest, for every such body:
 * `natClosure`: whether an arm of that block starts with a `Nat.sub` let before the closure
   application that consumes its result, which the route reads only with `natApplies`, or reaches
   one whose result the code after it holds up to the closure applications that consume it
-  (`natHeld`, `bigApplied`);
+  (`natHeld`, `bigApplied`); with no contract prefix, whether a contract call in an arm comes
+  before such a path (`natArmContract`);
+* `contractSearched?`: the body that the witness search reads in place of such a body;
 * `withEntries`: the entry world and the entry heap of the claim's premises that hold for every
   entry world and entry heap, as locals;
 * `prefixOwned`: the owned locals after the prefix (its natural literals are owned);
@@ -99,21 +101,59 @@ partial def natHeld : Code .impure → Bool
   | .cases ⟨_, _, _, alternatives⟩ => alternatives.any fun alternative => natHeld alternative.getCode
   | _ => false
 
+/-- Whether a path of the body `code` through releases `dec x 1 c false o` (`o` none or below
+`2 ^ 32`), nonpersistent increments by at most `0x10000`, field projections with an
+object-represented destination, natural literals below `UInt32.size` with an object-represented
+destination and `cases` blocks reaches a call of a comparison of the contract registry
+(`CallResultType.contractNames`), and after it (`called`), through the same nodes and more such
+calls, a `Nat.sub` let that `natHeld` takes: a contract call in an arm of an object `cases` block,
+before the `Nat.sub` tree of `natTree`, which reads the same nodes. -/
+partial def natArmContract (called : Bool) : Code .impure → Bool
+  | .let declaration next =>
+    match declaration.value with
+    | .lit (.nat literal) =>
+      literal < UInt32.size && EmitC.Direct.isObjectType declaration.type &&
+        natArmContract called next
+    | .oproj .. => EmitC.Direct.isObjectType declaration.type && natArmContract called next
+    | .fap name _ =>
+      if Source.canonical name ∈ CallResultType.contractNames then natArmContract true next
+      else called && natHeld (.let declaration next)
+    | _ => false
+  | .inc _ count _ persistent next _ =>
+    count ≤ 0x10000 && !persistent && natArmContract called next
+  | .dec _ count _ persistent objects next _ =>
+    count == 1 && !persistent && objects.all (· < 2 ^ 32) && natArmContract called next
+  | .cases ⟨_, _, _, alternatives⟩ =>
+    alternatives.any fun alternative => natArmContract called alternative.getCode
+  | _ => false
+
 /-- Whether the `cases` block after the head of the impure body `code` that `contractTail?` takes
 has an arm whose head the closure route reads only with its `Nat.sub` lets
-(`closureTailWith? true true`): a `let r := Nat.sub a b` right before a closure application that
+(`closureTailWith? true true false`): a `let r := Nat.sub a b` right before a closure application that
 names `r` once, as in the splitter of a `match` on `0` and `k + 1`, or a path to a `Nat.sub` let
 whose result the body after it holds up to the closure applications that consume it
-(`natHeld`). -/
+(`natHeld`); with no such head, whether a contract call in an arm comes before such a path
+(`natArmContract`). -/
 def natClosure (code : Code .impure) : Bool :=
   match contractTail? code with
   | some tail =>
     natHeld tail ||
-      match closureTailWith? true true tail, closureTailWith? true false tail with
+      match closureTailWith? true true false tail, closureTailWith? true false false tail with
       | some read, some plain => read.size < plain.size
       | some _, none => true
       | none, _ => false
-  | none => false
+  | none => natArmContract false code
+
+/-- The body that the witness search reads in place of the impure body `code` at the
+inline-closure header: the `cases` block after the head that `contractTail?` takes, after the
+closure applications at its head (`closureTail`, with the `Nat.sub` lets when `natClosure`), or,
+with no such head, when a contract call in an arm comes before a `Nat.sub` path
+(`natArmContract`), the body after the closure applications, natural literals, `Nat.sub` lets and
+calls of comparisons of the contract registry at its head and in its arms. -/
+def contractSearched? (code : Code .impure) : Option (Code .impure) :=
+  match contractTail? code with
+  | some tail => some (closureTail tail true (natClosure code))
+  | none => if natArmContract false code then some (closureTail code true true true) else none
 
 /-- Runs `k` with locals of the first two binders of the type of `premise` (the entry world and
 the entry heap of a premise that holds for every one) when `entries`, with none otherwise. -/
@@ -246,9 +286,11 @@ def contractProfile (certificate built globals call runtime program ids : Expr) 
   mkAppM ``BodyProfile.closureHeaderAt #[certificate, ← mkListLit (mkConst ``String) [], built,
     globals, mkApp (mkConst ``MatchedApplyClosure) call, ← instantiateMVars data]
 
-/-- The owned locals (`prefixOwned`) and the code after the contract prefix `steps` of a body of
-`f` whose owned locals are `owned`. -/
-def prefixAfter (f : Name) (owned : Expr) (steps : Array ClosureStep) : MetaM (Expr × Expr) := do
+/-- The owned locals (`prefixOwned`) and the code after the contract prefix `steps` of a body
+`code` of `f` whose owned locals are `owned`: with no steps, `owned` and `code`. -/
+def prefixAfter (f : Name) (owned code : Expr) (steps : Array ClosureStep) :
+    MetaM (Expr × Expr) := do
+  if steps.isEmpty then return (owned, code)
   let some (.contractLet _ next _) := steps.back?
     | throwError "counted: the contract prefix of {f} ends with no contract call"
   return (← prefixOwned owned steps, next)

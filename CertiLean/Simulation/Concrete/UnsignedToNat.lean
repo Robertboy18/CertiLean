@@ -13,7 +13,8 @@ import CertiLean.CompCert.V318.Semantics.Unrebase
 # `lean_unsigned_to_nat`, `lean_uintN_to_nat` and `lean_usize_to_nat` at every runtime interface
 
 The emitter writes a `Nat` literal `n` below `UInt32.size` as the call `lean_unsigned_to_nat(n)`
-(`EmitC.Direct`, as Lean's `emitNumLit`), and every larger literal through `lean_cstr_to_nat`.
+(`EmitC.Direct`, as Lean's `emitNumLit`). Larger literals below `UInt64.size` use
+`lean_uint64_to_nat`; only those at or above `UInt64.size` use `lean_cstr_to_nat`.
 In the assembled program, `lean_unsigned_to_nat` is the header's internal function
 `Clight1.LiteralHeader.unsignedToNatFunction`, which calls the internal `lean_usize_to_nat`
 (`Clight1.LiteralHeader.usizeToNatFunction`); its small branch (`n <= LEAN_MAX_SMALL_NAT`) calls the
@@ -39,7 +40,7 @@ from that call stops on it or passes its end (`InternalSteps.follows`).
   `USizeSmallExecution.withBig`, since the tagged branch does not reach the large one. Its instance
   is `lean_usize_to_nat(n)`, at `lean_big_usize_to_nat`.
 - `uint64ToNat_internalSteps`: the same for the body of `lean_uint64_to_nat` of the lowered file
-  (lean.h:1644, the body of `lean_usize_to_nat` with `uint64_t` for `size_t`, one type on LP64, and
+  (lean.h:1717, the body of `lean_usize_to_nat` with `uint64_t` for `size_t`, one type on LP64, and
   its own temporaries and `lean_big_uint64_to_nat`, `uint64ToNatIds`): the tagged branch of
   `usizeSmallExecution_of_lt_temporaries` at those identifiers.
 - `toNat_internalSteps_of_shape`: the same for every function `temporary = lean_usize_to_nat(a);
@@ -50,9 +51,9 @@ from that call stops on it or passes its end (`InternalSteps.follows`).
   premise on the value, since the zero-extended value is below `2 ^ 32`. So the external
   `lean_big_usize_to_nat` is not reached at any runtime interface: the proof needs neither a closure
   of the external calls nor a dispatcher. Its instances are `literalUnsignedToNat_internalSteps`
-  (the header's `lean_unsigned_to_nat`, `lean.h:1641`, at `.i32`) and `uintToNat_internalSteps` (the
+  (the header's `lean_unsigned_to_nat`, `lean.h:1714`, at `.i32`) and `uintToNat_internalSteps` (the
   table bodies `UIntHeaderClight.toNatFunction` of `lean_uint8_to_nat`, `lean_uint16_to_nat` and
-  `lean_uint32_to_nat`, `lean.h:2157`, `:2195`, `:2232`, at `.i8`, `.i16`, `.i32`, over every
+  `lean_uint32_to_nat`, `lean.h:2255`, `:2293`, `:2330`, at `.i8`, `.i16`, `.i32`, over every
   injective naming of their C names under which `lean_usize_to_nat` names the header's function and
   `lean_object` the LP64 structure).
 
@@ -364,7 +365,7 @@ header, at every runtime interface, for every injective naming `ident` of the C 
 and `lean_object` names the LP64 structure `lean_object` (`object`), for every integer size `size`,
 every `UInt32` value canonical for the unsigned type of that size (`canonical`) and every memory,
 the call of the table body `UIntHeaderClight.toNatFunction size ident`
-(`return lean_usize_to_nat((size_t)a);`, `lean.h:2157`, `:2195`, `:2232` at `.i8`, `.i16`, `.i32`)
+(`return lean_usize_to_nat((size_t)a);`, `lean.h:2255`, `:2293`, `:2330` at `.i8`, `.i16`, `.i32`)
 on `.int value` returns `.long (taggedWord value.toNat)` internally. These are all the premises;
 there is no additional small-Nat-bound premise on the value (`toNat_internalSteps_of_shape`, with
 the explicit cast). certify supplies `LP64ClightContext.sourceIdentifier`, whose premises are
@@ -411,8 +412,8 @@ theorem uintToNat_internalSteps
 /-- **The Clight function of a header conversion of a 64-bit word to `Nat`.** The form
 `Clight1.LiteralHeader.usizeToNatFunction` of `lean_usize_to_nat` at the LP64 context over the
 identifiers `initializationIds` and `ids`, with its large branch calling the function `big`: at
-`ids.bigUSizeToNat` (`lean_big_usize_to_nat`) it is `lean_usize_to_nat` (lean.h:1635). The body
-of `lean_uint64_to_nat` (lean.h:1644) is the same form with its own temporaries too
+`ids.bigUSizeToNat` (`lean_big_usize_to_nat`) it is `lean_usize_to_nat` (lean.h:1708). The body
+of `lean_uint64_to_nat` (lean.h:1717) is the same form with its own temporaries too
 (`uint64ToNatIds`, `uint64ToNatFunctions_eq`). -/
 def wideToNatFunction (initializationIds : InitializationHeaderClight.Identifiers)
     (ids : LiteralInlineClight.Identifiers) (big : Clight.Ident) : Clight.Function :=
@@ -792,7 +793,7 @@ theorem callsRefine_usizeToNat
   exact absurd named (undeclared d member)
 
 /-- The Clight functions of the calls of `UInt64.toNat`: the body of `lean_uint64_to_nat`
-(lean.h:1644) that the lowered file defines (`ToClight.headerBodies`), the table body
+(lean.h:1717) that the lowered file defines (`ToClight.headerBodies`), the table body
 `UIntHeaderClight.uint64ToNatFunction` over the naming `LP64ClightContext.sourceIdentifier` of the
 lowering, at every name whose canonical name is `UInt64.toNat` (`UInt64.toNat` and
 `UInt64.toBitVec`, `Source.canonical`), `none` at every other name. It is the body of
@@ -841,17 +842,11 @@ theorem uint64ToNatIds_parameter_ne :
   exact ⟨fun same => absurd (LP64ClightContext.sourceIdentifier_injective same) (by decide),
     fun same => absurd (LP64ClightContext.sourceIdentifier_injective same) (by decide)⟩
 
-/-- **`uint64ToNatFunctions` is `lean_usize_to_nat` with the names of `lean_uint64_to_nat`.** For
-every literal header `header` of the LP64 context, `uint64ToNatFunctions` maps every name whose
-canonical name is `UInt64.toNat` to the body of `lean_usize_to_nat`
-(`Clight1.LiteralHeader.usizeToNatFunction`) over the identifiers of `header` with the
-temporaries and the large branch of `lean_uint64_to_nat` (`uint64ToNatIds`): the header names
-`lean_box` and `n` by their LP64 identifiers (`InitializationIdentifierCertificate`,
-`LiteralInlineClight.IdentifierCertificate`), and `uint64_t` is `size_t` on LP64. -/
-theorem uint64ToNatFunctions_eq {name : Lean.Name}
-    (named : Source.canonical name = ``UInt64.toNat) :
-    uint64ToNatFunctions name = some (Clight1.LiteralHeader.usizeToNatFunction
-      LP64ClightContext.context header.initializationIds (uint64ToNatIds header.literalIds)) := by
+/-- On LP64 the word wrapper has the body of the `size_t` conversion with its own temporaries
+and large callee. The body equality applies also to calls inserted by the emitter. -/
+theorem uint64ToNatFunction_eq : UIntHeaderClight.uint64ToNatFunction LP64ClightContext.sourceIdentifier =
+    Clight1.LiteralHeader.usizeToNatFunction LP64ClightContext.context header.initializationIds
+      (uint64ToNatIds header.literalIds) := by
   have box : header.initializationIds.box = LP64ClightContext.sourceIdentifier "lean_box" :=
     Option.some.inj (header.inline.initializationIdentifiers.boxIdentifier_eq.symm.trans rfl)
   have parameter : header.literalIds.parameter = LP64ClightContext.sourceIdentifier "n" :=
@@ -910,7 +905,6 @@ theorem uint64ToNatFunctions_eq {name : Lean.Name}
   have sR : ∀ (bs : List Clight1.RestoreLiftedBindings.Binding) value,
       Clight1.RestoreLiftedBindings.statement bs (.return value) =
         .return (value.map (Clight1.RestoreLiftedBindings.expression bs)) := fun _ _ => rfl
-  rw [uint64ToNatFunctions, ite_eq_left named]
   simp only [uint64ToNatIds, parameter] at first second
   simp only [uint64ToNatIds, Clight1.LiteralHeader.usizeToNatFunction,
     LiteralInlineClight.usizeToNatFunction, LiteralInlineClight.smallNatCondition,
@@ -921,6 +915,13 @@ theorem uint64ToNatFunctions_eq {name : Lean.Name}
     List.append_nil,
     UIntHeaderClight.uint64ToNatFunction, UIntHeaderClight.uint64ToNat, size, size', object, limit,
     ScalarClight.one, InitializationHeaderClight.boxFunctionType]
+
+/-- Every source name mapped to the word conversion uses the same Clight1 body. -/
+theorem uint64ToNatFunctions_eq {name : Lean.Name}
+    (named : Source.canonical name = ``UInt64.toNat) :
+    uint64ToNatFunctions name = some (Clight1.LiteralHeader.usizeToNatFunction
+      LP64ClightContext.context header.initializationIds (uint64ToNatIds header.literalIds)) := by
+  simp only [uint64ToNatFunctions, named, ite_true, uint64ToNatFunction_eq header]
 
 variable {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
   {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}

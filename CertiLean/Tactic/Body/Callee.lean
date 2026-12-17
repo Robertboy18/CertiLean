@@ -181,7 +181,7 @@ theorem generatedCallee (ready : input.ObjectReady fragment)
   obtain ⟨origins, origins_eq⟩ := originsExist
   have functionSection := input.valid.translationUnit.envelope.functionSection
   have member := input.declaration_mem
-  exact ⟨{
+  exact ⟨{ functionSection.bodyReadiness member ready.value with
     baseContext := input.resolved.context input.runtime
     directContext := input.directContext
     declaration := input.declaration
@@ -199,18 +199,8 @@ theorem generatedCallee (ready : input.ObjectReady fragment)
     active := active
     value := ready.value
     functionEmission := input.definition_eq
-    parametersReady := functionSection.functionParametersCNamesReady member
-    boxedParametersReady := functionSection.boxedEntryParametersReady member
-    labelsUnique := functionSection.codeGeneratedLabelsUnique member ready.value
-    cNamesReady := functionSection.codeCNamesReady member ready.value
-    joinResolutionReady := functionSection.codeJoinResolutionReady member ready.value
-    jumpTypesReady := functionSection.codeJumpTypesReady member ready.value
     selfCallsReady := tagReady.selfCallsReady
     partialApplicationsReady := tagReady.partialApplicationsReady
-    objectRepresentationsReady :=
-      functionSection.codeObjectRepresentationsReady member ready.value
-    scalarBoxingReady := functionSection.codeScalarBoxingReady member ready.value
-    returnTypesReady := functionSection.codeReturnTypesReady member ready.value
     partialApplicationLocalsReady :=
       PartialApplicationLocalReadiness.Environment.empty
         tagReady.localPartialApplicationsReady

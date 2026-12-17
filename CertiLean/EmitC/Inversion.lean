@@ -74,16 +74,10 @@ theorem cases
         Direct.emitBasicBlock context (.cases caseInfo) =
           .ok [statement] := by
   rcases ready with ⟨statements, emission⟩
-  cases caseEmission : Direct.emitCases context caseInfo with
-  | error error =>
-      simp only [Direct.emitBasicBlock, caseEmission, Bind.bind,
-        Except.bind] at emission
-      cases emission
-  | ok statement =>
-      exact
-        ⟨statement, rfl, by
-          simp only [Direct.emitBasicBlock, caseEmission, Bind.bind,
-            Except.bind, Pure.pure, Except.pure]⟩
+  have whole := emission
+  lowering_cases emission [Direct.emitBasicBlock] with statement
+  subst emission
+  exact ⟨statement, hstatement, whole⟩
 
 /--
 Invert successful ordinary-let emission into the exact emitted prefix and
@@ -103,25 +97,10 @@ theorem ordinaryLet
         Direct.emitBasicBlock context (.let declaration next) =
           .ok (surfacePrefix ++ childStatements) := by
   rcases ready with ⟨statements, emission⟩
-  cases prefixEmission : Direct.emitLet context declaration with
-  | error error =>
-      simp only [Direct.emitBasicBlock, notTail, Bool.false_eq_true,
-        ↓reduceIte, prefixEmission, Bind.bind, Except.bind] at emission
-      cases emission
-  | ok surfacePrefix =>
-      cases childEmission : Direct.emitBasicBlock context next with
-      | error error =>
-          simp only [Direct.emitBasicBlock, notTail, Bool.false_eq_true,
-            ↓reduceIte, prefixEmission, childEmission, Bind.bind,
-            Except.bind] at emission
-          cases emission
-      | ok childStatements =>
-          exact
-            ⟨surfacePrefix, childStatements, rfl, rfl, by
-              simp only [Direct.emitBasicBlock, notTail,
-                Bool.false_eq_true, ↓reduceIte, prefixEmission,
-                childEmission, Bind.bind, Except.bind, Pure.pure,
-                Except.pure]⟩
+  have whole := emission
+  lowering_cases emission [Direct.emitBasicBlock, notTail] with surfacePrefix childStatements
+  subst emission
+  exact ⟨surfacePrefix, childStatements, hsurfacePrefix, hchildStatements, whole⟩
 
 /--
 Invert successful nonpersistent-increment emission into the exact runtime-call
@@ -145,27 +124,10 @@ theorem nonpersistentIncrement
             (.inc objectId count check false next) =
           .ok (increment :: childStatements) := by
   rcases ready with ⟨statements, emission⟩
-  cases incrementEmission :
-      Direct.emitIncrement context objectId count check with
-  | error error =>
-      simp only [Direct.emitBasicBlock, incrementEmission, Bind.bind,
-        Except.bind, Bool.false_eq_true, ↓reduceIte] at emission
-      cases emission
-  | ok increment =>
-      cases childEmission :
-          Direct.emitBasicBlock context next with
-      | error error =>
-          simp only [Direct.emitBasicBlock, incrementEmission,
-            childEmission, Bind.bind, Except.bind, Bool.false_eq_true,
-            ↓reduceIte] at emission
-          cases emission
-      | ok childStatements =>
-          exact
-            ⟨increment, childStatements, rfl,
-              rfl, by
-                simp only [Direct.emitBasicBlock, incrementEmission,
-                  childEmission, Bind.bind, Except.bind, Pure.pure,
-                  Except.pure, Bool.false_eq_true, ↓reduceIte]⟩
+  have whole := emission
+  lowering_cases emission [Direct.emitBasicBlock] with increment childStatements
+  subst emission
+  exact ⟨increment, childStatements, hincrement, hchildStatements, whole⟩
 
 /--
 Invert successful nonpersistent-decrement emission into the exact runtime-call
@@ -190,26 +152,10 @@ theorem nonpersistentDecrement
             (.dec objectId count check false objects next) =
           .ok (decrement :: childStatements) := by
   rcases ready with ⟨statements, emission⟩
-  cases decrementEmission :
-      Direct.emitDecrement context objectId count check objects with
-  | error error =>
-      simp only [Direct.emitBasicBlock, decrementEmission, Bind.bind,
-        Except.bind, Bool.false_eq_true, ↓reduceIte] at emission
-      cases emission
-  | ok decrement =>
-      cases childEmission :
-          Direct.emitBasicBlock context next with
-      | error error =>
-          simp only [Direct.emitBasicBlock, decrementEmission,
-            childEmission, Bind.bind, Except.bind, Bool.false_eq_true,
-            ↓reduceIte] at emission
-          cases emission
-      | ok childStatements =>
-          exact
-            ⟨decrement, childStatements, rfl, rfl, by
-              simp only [Direct.emitBasicBlock, decrementEmission,
-                childEmission, Bind.bind, Except.bind, Pure.pure,
-                Except.pure, Bool.false_eq_true, ↓reduceIte]⟩
+  have whole := emission
+  lowering_cases emission [Direct.emitBasicBlock] with decrement childStatements
+  subst emission
+  exact ⟨decrement, childStatements, hdecrement, hchildStatements, whole⟩
 
 /--
 Invert successful machine-word field emission into the exact two local reads,
@@ -239,38 +185,10 @@ theorem usizeSet
                   [object, literal, value]) ::
               childStatements) := by
   rcases ready with ⟨statements, emission⟩
-  cases objectEmission : context.local objectId with
-  | error error =>
-      simp only [Direct.emitBasicBlock, objectEmission, Bind.bind,
-        Except.bind] at emission
-      cases emission
-  | ok object =>
-      simp only [Direct.emitBasicBlock, objectEmission, Bind.bind,
-        Except.bind] at emission
-      cases valueEmission : context.local valueId with
-      | error error =>
-          simp only [valueEmission] at emission
-          cases emission
-      | ok value =>
-          simp only [valueEmission] at emission
-          cases literalEmission : Direct.natLiteral context index with
-          | error error =>
-              simp only [literalEmission] at emission
-              cases emission
-          | ok literal =>
-              simp only [literalEmission] at emission
-              cases childEmission :
-                  Direct.emitBasicBlock context next with
-              | error error =>
-                  simp only [childEmission] at emission
-                  cases emission
-              | ok childStatements =>
-                  exact
-                    ⟨object, literal, value, childStatements,
-                      rfl, rfl, rfl, rfl, by
-                        simp only [Direct.emitBasicBlock, objectEmission,
-                          valueEmission, literalEmission, childEmission,
-                          Bind.bind, Except.bind, Pure.pure, Except.pure]⟩
+  have whole := emission
+  lowering_cases emission [Direct.emitBasicBlock] with object value literal childStatements
+  subst emission
+  exact ⟨object, literal, value, childStatements, hobject, hliteral, hvalue, hchildStatements, whole⟩
 
 /--
 Invert successful scalar-field emission into the selected finite scalar type,
@@ -313,81 +231,17 @@ theorem scalarSet
                     [object, offsetExpression, value]) ::
                 childStatements) := by
   rcases ready with ⟨statements, emission⟩
-  cases updateEmission :
-      Direct.emitScalarUpdate context objectId wordIndex offset valueId type with
-  | error error =>
-      simp only [Direct.emitBasicBlock, updateEmission, Bind.bind,
-        Except.bind] at emission
-      cases emission
-  | ok update =>
-      cases childEmission : Direct.emitBasicBlock context next with
-      | error error =>
-          simp only [Direct.emitBasicBlock, updateEmission, childEmission,
-            Bind.bind, Except.bind] at emission
-          cases emission
-      | ok childStatements =>
-          cases objectEmission : context.local objectId with
-          | error error =>
-              simp only [Direct.emitScalarUpdate, objectEmission] at updateEmission
-              cases updateEmission
-          | ok object =>
-              cases valueEmission : context.local valueId with
-              | error error =>
-                  simp only [Direct.emitScalarUpdate, objectEmission,
-                    valueEmission] at updateEmission
-                  cases updateEmission
-              | ok value =>
-                  cases operationSelection :
-                      Direct.scalarUpdateName? type with
-                  | none =>
-                      simp only [Direct.emitScalarUpdate, objectEmission,
-                        valueEmission, operationSelection] at updateEmission
-                      cases updateEmission
-                  | some operation =>
-                      cases offsetEmission :
-                          Direct.offsetExpression context wordIndex offset with
-                      | error error =>
-                          simp only [Direct.emitScalarUpdate, objectEmission,
-                            valueEmission, operationSelection] at updateEmission
-                          rw [offsetEmission] at updateEmission
-                          cases updateEmission
-                      | ok offsetExpression =>
-                          obtain
-                              ⟨supported, type_eq, operation_eq⟩ :=
-                            Correspondence.ScalarFieldType.of_updateName
-                              operationSelection
-                          subst type
-                          subst operation
-                          simp only [Direct.emitScalarUpdate,
-                            objectEmission, valueEmission,
-                            Correspondence.ScalarFieldType.updateName_eq,
-                            offsetEmission, Bind.bind, Except.bind,
-                            Pure.pure, Except.pure] at updateEmission
-                          injection updateEmission with update_eq
-                          subst update
-                          have updateEq :
-                              Direct.emitScalarUpdate context objectId
-                                  wordIndex offset valueId
-                                  supported.supported.expr =
-                                .ok
-                                  (.expression
-                                    (Direct.runtimeCallWithPrototype
-                                      supported.update .void
-                                      (Direct.scalarUpdateParameterTypes
-                                        supported.supported.expr)
-                                      [object, offsetExpression, value])) := by
-                            rw [Direct.emitScalarUpdate, objectEmission,
-                              valueEmission, operationSelection,
-                              offsetEmission]
-                            rfl
-                          exact
-                            ⟨supported, object, offsetExpression, value,
-                              childStatements, rfl, rfl, rfl, rfl, rfl,
-                              rfl,
-                              by
-                                simp only [Direct.emitBasicBlock]
-                                rw [updateEq, childEmission]
-                                rfl⟩
+  have whole := emission
+  lowering_cases emission [Direct.emitBasicBlock] with update childStatements
+  subst emission
+  have updateWhole := hupdate
+  lowering_cases hupdate [Direct.emitScalarUpdate] with object value operation offsetExpression
+  subst hupdate
+  obtain ⟨supported, type_eq, operation_eq⟩ := Correspondence.ScalarFieldType.of_updateName hoperation
+  subst type
+  subst operation
+  exact ⟨supported, object, offsetExpression, value, childStatements, rfl, hobject, hoffsetExpression, hvalue,
+    hchildStatements, updateWhole, whole⟩
 
 end BasicBlockEmissionReady
 
@@ -1121,65 +975,31 @@ theorem JoinOnSpine.emission
   | head next =>
       obtain ⟨targetId, targetName, targetParams,
         targetType, targetValue⟩ := target
-      cases hbody :
-          Direct.emitCode context targetValue with
-      | error error =>
-          simp only [Direct.emitJoinPoints, hbody, Bind.bind,
-            Except.bind] at hemitted
-          cases hemitted
-      | ok body =>
-          cases hrest :
-              Direct.emitJoinPoints context next with
-          | error error =>
-              simp only [Direct.emitJoinPoints, hbody, hrest,
-                Bind.bind, Except.bind]
-                at hemitted
-              cases hemitted
-          | ok rest =>
-              simp only [Direct.emitJoinPoints, hbody, hrest]
-                at hemitted
-              injection hemitted with hequality
-              subst statements
-              exact ⟨body, [], rest, {
-                bodyEmission := hbody
-                statements_eq := by rfl
-              }⟩
+      lowering_cases hemitted [Direct.emitJoinPoints] with body rest
+      subst hemitted
+      exact ⟨body, [], rest, {
+        bodyEmission := hbody
+        statements_eq := by rfl
+      }⟩
   | joinNext declaration next _ inductionHypothesis =>
       obtain ⟨declarationId, declarationName, declarationParams,
         declarationType, declarationValue⟩ := declaration
-      cases hbody :
-          Direct.emitCode context declarationValue with
-      | error error =>
-          simp only [Direct.emitJoinPoints, hbody, Bind.bind,
-            Except.bind] at hemitted
-          cases hemitted
-      | ok body =>
-          cases hrest :
-              Direct.emitJoinPoints context next with
-          | error error =>
-              simp only [Direct.emitJoinPoints, hbody, hrest,
-                Bind.bind, Except.bind]
-                at hemitted
-              cases hemitted
-          | ok rest =>
-              simp only [Direct.emitJoinPoints, hbody, hrest]
-                at hemitted
-              injection hemitted with hequality
-              subst statements
-              obtain ⟨targetBody, before, after, placement⟩ :=
-                inductionHypothesis hrest
-              exact ⟨
-                targetBody,
-                  Surface.Statement.label
-                      (Direct.binderName declarationName)
-                      [body] ::
-                    before,
-                after, {
-                bodyEmission := placement.bodyEmission
-                statements_eq := by
-                  rw [placement.statements_eq]
-                  rfl
-              }⟩
+      lowering_cases hemitted [Direct.emitJoinPoints] with body rest
+      subst hemitted
+      obtain ⟨targetBody, before, after, placement⟩ :=
+        inductionHypothesis hrest
+      exact ⟨
+        targetBody,
+          Surface.Statement.label
+              (Direct.binderName declarationName)
+              [body] ::
+            before,
+        after, {
+        bodyEmission := placement.bodyEmission
+        statements_eq := by
+          rw [placement.statements_eq]
+          rfl
+      }⟩
   | letNext declaration next _ inductionHypothesis =>
       apply inductionHypothesis
       simpa only [Direct.emitJoinPoints] using hemitted
@@ -1295,61 +1115,37 @@ theorem DeclaredJoinOnSpine.codeEmission
     ∃ body before after,
       DeclaredSurfaceCodeJoinPlacement context code target statement
         body before after := by
-  cases hdeclarations :
-      Direct.declareVariables context code with
-  | error error =>
-      simp only [Direct.emitCode, hdeclarations, Bind.bind,
-        Except.bind] at hemitted
-      cases hemitted
-  | ok declarations =>
-      cases hbasic :
-          Direct.emitBasicBlock context code with
-      | error error =>
-          simp only [Direct.emitCode, hdeclarations, hbasic,
-            Bind.bind, Except.bind] at hemitted
-          cases hemitted
-      | ok basic =>
-          cases hjoins :
-              Direct.emitJoinPoints context code with
-          | error error =>
-              simp only [Direct.emitCode, hdeclarations, hbasic,
-                hjoins, Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok joins =>
-              simp only [Direct.emitCode, hdeclarations, hbasic,
-                hjoins, Bind.bind, Pure.pure, Except.bind,
-                Except.pure] at hemitted
-              injection hemitted with statement_eq
-              subst statement
-              obtain ⟨body, before, after, joinPlacement⟩ :=
-                spine.toJoinOnSpine.emission hjoins
-              refine
-                ⟨body, declarations ++ basic ++ before, after, {
-                  placement := {
-                    bodyEmission := joinPlacement.bodyEmission
-                    statement_eq := by
-                      rw [joinPlacement.statements_eq]
-                      simp only [List.append_assoc]
-                  }
-                  declarationsPrefix := by
-                    intro actualDeclarations actualEmission
-                    rw [hdeclarations] at actualEmission
-                    injection actualEmission with declarations_eq
-                    subst actualDeclarations
-                    exact
-                      ⟨basic ++ before, by
-                        simp only [List.append_assoc]⟩
-                  parameterDeclaration := ?_
-                }⟩
-              intro parameter parameterMember
-              obtain ⟨surfaceType, typeEmission,
-                  declarationMember⟩ :=
-                spine.declarationStatementMember hdeclarations
-                  parameterMember
-              exact
-                ⟨surfaceType, typeEmission,
-                  List.mem_append_left before
-                    (List.mem_append_left basic
-                      declarationMember)⟩
+  lowering_cases hemitted [Direct.emitCode] with declarations basic joins
+  subst hemitted
+  obtain ⟨body, before, after, joinPlacement⟩ :=
+    spine.toJoinOnSpine.emission hjoins
+  refine
+    ⟨body, declarations ++ basic ++ before, after, {
+      placement := {
+        bodyEmission := joinPlacement.bodyEmission
+        statement_eq := by
+          rw [joinPlacement.statements_eq]
+          simp only [List.append_assoc]
+      }
+      declarationsPrefix := by
+        intro actualDeclarations actualEmission
+        rw [hdeclarations] at actualEmission
+        injection actualEmission with declarations_eq
+        subst actualDeclarations
+        exact
+          ⟨basic ++ before, by
+            simp only [List.append_assoc]⟩
+      parameterDeclaration := ?_
+    }⟩
+  intro parameter parameterMember
+  obtain ⟨surfaceType, typeEmission,
+      declarationMember⟩ :=
+    spine.declarationStatementMember hdeclarations
+      parameterMember
+  exact
+    ⟨surfaceType, typeEmission,
+      List.mem_append_left before
+        (List.mem_append_left basic
+          declarationMember)⟩
 
 end CertiLean.EmitC.SemanticBridge

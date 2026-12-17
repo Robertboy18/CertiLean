@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.Program.Certificate
 import CertiLean.Tactic.Kernel
 import CertiLean.Tactic.Quote.LCNF
+import CertiLean.Tactic.Quote.Surface
 
 /-!
 # Generic certificate constructors
@@ -48,7 +49,6 @@ open CertiLean.EmitC
 /-! ## CompCert 3.18 Clight -/
 
 deriving instance ToExpr for Clight.Positive
-deriving instance ToExpr for Clight.Signedness
 deriving instance ToExpr for Clight.IntSize
 deriving instance ToExpr for Clight.FloatSize
 deriving instance ToExpr for Clight.Attr
@@ -74,24 +74,6 @@ deriving instance ToExpr for Clight.CompositeDefinition
 
 /-! ## Surface C and the typed initialization sections -/
 
-deriving instance ToExpr for Surface.CType
-deriving instance ToExpr for Surface.IntegerSuffix
-deriving instance ToExpr for Surface.UnaryOperation
-deriving instance ToExpr for Surface.BinaryOperation
-deriving instance ToExpr for Surface.Expr
-deriving instance ToExpr for Surface.ListLayout
-deriving instance ToExpr for Surface.Initializer
-deriving instance ToExpr for Surface.StorageClass
-deriving instance ToExpr for Surface.IfStyle
-deriving instance ToExpr for Surface.Statement
-deriving instance ToExpr for Surface.Parameter
-deriving instance ToExpr for Surface.EmptyParameterStyle
-deriving instance ToExpr for Surface.Linkage
-deriving instance ToExpr for Surface.FunctionDeclaration
-deriving instance ToExpr for Surface.FunctionDefinition
-deriving instance ToExpr for Surface.GlobalDefinition
-deriving instance ToExpr for Surface.ExternalItem
-deriving instance ToExpr for Surface.TranslationUnit
 deriving instance ToExpr for InitializationClight.Statement
 deriving instance ToExpr for InitializationClight.Section
 deriving instance ToExpr for InitializationClight.Program
@@ -251,5 +233,24 @@ def Certificate.ofChecks
   strings := ⟨certified.lowered.stringGlobals, List.Perm.refl _⟩
   program := okValue _ assembles
   assemble_eq := eq_okValue _ _
+
+/-- Successful assembly preserves each definition found by lookup in the lowered unit. -/
+theorem Certificate.lookup_lowered
+    {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtime : Resolve.RuntimeBoundary}
+    {context : ToClight.Context} {header : Program.HeaderBoundary} {main : Clight.Ident}
+    (certificate : Certificate moduleName declarationNames output resolved runtime context header main)
+    {identifier : Clight.Ident} {definition : Clight.GlobDef}
+    (found : certificate.clight.lowered.definitions.lookup identifier = some definition) :
+    certificate.program.definitions.lookup identifier = some definition := by
+  have member := assemble_loweredDefinition_mem _ _ _ _ _ _ (mem_of_lookup found)
+    certificate.assemble_eq
+  obtain ⟨before, after, splitDefs⟩ := List.append_of_mem member
+  have distinct := certificate.definitionNamesNodup
+  rw [splitDefs, List.map_append, List.map_cons] at distinct
+  have apart := (List.nodup_append.mp distinct).2.2
+  refine List.lookup_eq_some_iff.mpr ⟨before, after, splitDefs, ?_⟩
+  intro row belongs
+  exact bne_iff_ne.mpr (apart row.1 (List.mem_map_of_mem belongs) identifier List.mem_cons_self).symm
 
 end CertiLean.EmitC.Program

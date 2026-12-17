@@ -219,6 +219,85 @@ theorem ResetCellFact.arguments {primitives : Runtime.Primitives}
   rw [List.filterMap_cons_some tokenRead]
   exact List.mem_cons_of_mem _ (heldValue _ member)
 
+section HeldCall
+
+variable {primitives : Runtime.Primitives}
+    {context : Direct.Context} {frame : List CertiLean.Runtime.Value}
+    {held masked consumed kept : List FVarId} {indices : List Nat} {size : Nat}
+    {token flag resultId : FVarId}
+    {signature : Name → Option (List Bool × Nat)} {objects : Name → List Bool × Bool}
+    {call : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    {callee : Name} {flags : List Bool} {cost headroom : Nat} {ids : List FVarId}
+    {state later : CertiLean.Runtime.State} {values : List CertiLean.Runtime.Value}
+    {result : CertiLean.Runtime.Value}
+    (holds : ResetReuseEntryHeld context frame held masked indices size token flag state)
+    (contract : CertiLean.Runtime.CallContract signature objects call)
+    (around : CertiLean.Runtime.CallContractAround signature objects call)
+    (flags_eq : signature callee = some (flags, cost))
+    (consumed_eq : CertiLean.Runtime.ownedArguments flags ids = consumed)
+    (ownedIds : ∀ id ∈ ids, id ∈ held)
+    (reorder : held.Perm (consumed ++ kept))
+    (fits : CountsFit (headroom + cost) state)
+    (evaluation :
+      EvalArgs (Runtime.model primitives) state (ids.map fun id => (.fvar id : Arg .impure))
+        values)
+    (boxedArguments : CertiLean.Runtime.ObjectArgumentsBoxed (objects callee).1 values)
+    (bounded : 1 + (headroom + cost) < 2 ^ 31)
+    (run : call callee values state later result)
+    (resultBoxed : (objects callee).2 = false → ScalarLocal context resultId)
+    (fresh : ∀ other ∈ kept, other.name ≠ resultId.name)
+    (tokenFresh : token.name ≠ resultId.name) (flagFresh : flag.name ≠ resultId.name)
+    (maskedFresh : ∀ other ∈ masked, other.name ≠ resultId.name)
+
+include holds contract around flags_eq consumed_eq ownedIds reorder fits evaluation boxedArguments
+    bounded run resultBoxed fresh tokenFresh flagFresh maskedFresh
+
+/-- The call preserves all caller reads before the result local is written. -/
+theorem ResetReuseEntryHeld.callWithReads :
+    ResetReuseEntryHeld context frame (resultId :: kept) masked indices size token flag
+      (later.write resultId result) ∧ ∀ id, later.read id = state.read id := by
+  have written : ∀ id : FVarId, id.name ≠ resultId.name →
+      (later.write resultId result).read id = later.read id := fun id ne =>
+    CertiLean.Runtime.State.read_write_of_name_ne _ _ _ _ ne
+  rcases holds with ⟨cell, fields, flagRead, cellFact, tokenRead,
+      ⟨object, usizeFields, scalarBytes, lookup, payload⟩, maskedReads, nonScalar, length⟩ |
+    ⟨flagRead, covered, boxed⟩
+  · obtain ⟨owned, -, away, allocated⟩ :=
+      ResetCellFact.arguments cellFact tokenRead consumed_eq ownedIds reorder evaluation
+    obtain ⟨front, -, reads, cellKept, -⟩ :=
+      ResetCellFact.call (resultId := resultId) cellFact reorder around flags_eq fits owned away allocated boxedArguments
+        bounded run
+        (fun other member => by
+          rcases List.mem_cons.mp member with rfl | member
+          · exact tokenFresh
+          · exact fresh other member)
+    refine ⟨Or.inl ?_, reads⟩
+    refine ⟨cell, fields, (written flag flagFresh).trans ((reads flag).trans flagRead), front,
+      (written token tokenFresh).trans ((reads token).trans tokenRead),
+      ⟨object, usizeFields, scalarBytes, cellKept.trans lookup, payload⟩, ?_, nonScalar, length⟩
+    exact (List.map_congr_left fun other member =>
+      (written other (maskedFresh other member)).trans (reads other)).trans maskedReads
+  · replace covered := ResetCellsFact.nil_iff.mp covered
+    obtain ⟨ownedValues, allocated⟩ :=
+      coveredArguments consumed_eq (fun id member => .inl (ownedIds id member)) covered
+        evaluation
+    obtain ⟨covered', children, cascade, -, reads, boxedResult⟩ :=
+      (covered.1.perm reorder).call_frame contract flags_eq covered.2 fits ownedValues allocated
+        boxedArguments bounded run fresh
+    refine ⟨Or.inr ?_, reads⟩
+    refine ⟨(written flag flagFresh).trans ((reads flag).trans flagRead),
+      ResetCellsFact.nil_iff.mpr ⟨covered', children, cascade⟩, ?_⟩
+    exact ((boxed.of_read reads).subset fun _ member =>
+        reorder.symm.subset (List.mem_append_right _ member)).write
+      (by
+        intro scalar type isScalar lookup
+        cases objectResult : (objects callee).2
+        · exact resultBoxed objectResult type lookup
+        · exact absurd isScalar (boxedResult objectResult scalar))
+
+end HeldCall
+
 /-- **A call keeps the entry fact of the reuse switch.** A call of `callee` on the values of the
 locals `ids`, all owned (`ownedIds`), whose owned arguments are the locals `consumed`, with `held`
 the locals `consumed` and `kept` up to order, under `CallContract` and `CallContractAround` at the
@@ -259,45 +338,9 @@ theorem ResetReuseEntryHeld.call {primitives : Runtime.Primitives}
     (tokenFresh : token.name ≠ resultId.name) (flagFresh : flag.name ≠ resultId.name)
     (maskedFresh : ∀ other ∈ masked, other.name ≠ resultId.name) :
     ResetReuseEntryHeld context frame (resultId :: kept) masked indices size token flag
-      (later.write resultId result) := by
-  have written : ∀ id : FVarId, id.name ≠ resultId.name →
-      (later.write resultId result).read id = later.read id := fun id ne =>
-    CertiLean.Runtime.State.read_write_of_name_ne _ _ _ _ ne
-  rcases holds with ⟨cell, fields, flagRead, cellFact, tokenRead,
-      ⟨object, usizeFields, scalarBytes, lookup, payload⟩, maskedReads, nonScalar, length⟩ |
-    ⟨flagRead, covered, boxed⟩
-  · left
-    obtain ⟨owned, -, away, allocated⟩ :=
-      ResetCellFact.arguments cellFact tokenRead consumed_eq ownedIds reorder evaluation
-    obtain ⟨front, -, reads, cellKept, -⟩ :=
-      ResetCellFact.call cellFact reorder around flags_eq fits owned away allocated boxedArguments
-        bounded run
-        (fun other member => by
-          rcases List.mem_cons.mp member with rfl | member
-          · exact tokenFresh
-          · exact fresh other member)
-    refine ⟨cell, fields, (written flag flagFresh).trans ((reads flag).trans flagRead), front,
-      (written token tokenFresh).trans ((reads token).trans tokenRead),
-      ⟨object, usizeFields, scalarBytes, cellKept.trans lookup, payload⟩, ?_, nonScalar, length⟩
-    exact (List.map_congr_left fun other member =>
-      (written other (maskedFresh other member)).trans (reads other)).trans maskedReads
-  · right
-    replace covered := ResetCellsFact.nil_iff.mp covered
-    obtain ⟨ownedValues, allocated⟩ :=
-      coveredArguments consumed_eq (fun id member => .inl (ownedIds id member)) covered
-        evaluation
-    obtain ⟨covered', children, cascade, -, reads, boxedResult⟩ :=
-      (covered.1.perm reorder).call_frame contract flags_eq covered.2 fits ownedValues allocated
-        boxedArguments bounded run fresh
-    refine ⟨(written flag flagFresh).trans ((reads flag).trans flagRead),
-      ResetCellsFact.nil_iff.mpr ⟨covered', children, cascade⟩, ?_⟩
-    exact ((boxed.of_read reads).subset fun _ member =>
-        reorder.symm.subset (List.mem_append_right _ member)).write
-      (by
-        intro scalar type isScalar lookup
-        cases objectResult : (objects callee).2
-        · exact resultBoxed objectResult type lookup
-        · exact absurd isScalar (boxedResult objectResult scalar))
+      (later.write resultId result) :=
+  (holds.callWithReads contract around flags_eq consumed_eq ownedIds reorder fits evaluation
+    boxedArguments bounded run resultBoxed fresh tokenFresh flagFresh maskedFresh).1
 
 /-- Writing a local whose name none of `held`, `masked`, `token` and `flag` has, with a value that
 is no heap reference and no unboxed scalar when the local has an object type (`valueBoxed`), keeps
@@ -321,21 +364,9 @@ theorem ResetReuseEntryHeld.writeOwned {context : Direct.Context}
   ResetReuseEntryHeldCells.writeOwned (holds := holds) fresh maskedFresh tokenFresh
     flagFresh unheaped valueBoxed
 
-/--
-**A boxed scalar `let` before the reuse switch of a reset block, with open enclosing cells.** A
-`let y := v` of a value that lowers to `lean_box(index)` with `index < 2 ^ 31`
-(`Clight1.BoxedScalarValue`: `◾` or a constructor without runtime fields) at an object type
-extends a counted simulation of its continuation `next` from `headroom` at
-`ResetReuseEntryHeldCells` of the owned locals `y :: held` to one of the `let` from `headroom` at
-`ResetReuseEntryHeldCells` of `held`, with the same frame, masked locals, indices, size, token,
-flag and open cells `cells`, at the same result relation, execution continuation, lexical root
-`root` and Clight tail `clightTail`, for every program, runtime, primitives, context, frame, list
-of locals, list of indices, list of cells and headroom, when `y` has a name that none of `held`,
-`masked`, `token` and `flag` has. It is `countedBoxedScalarLetRecursive`: the `let` keeps the
-state and binds the tagged value of `index` (`BoxedScalarValue.evalLet_result`), which is no heap
-reference and no unboxed scalar (`ResetReuseEntryHeldCells.writeOwned`).
--/
-theorem LocatedEntryRelation.countedHeldBoxedScalarCellsRecursive
+section HeldBoxedScalar
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -380,6 +411,24 @@ theorem LocatedEntryRelation.countedHeldBoxedScalarCellsRecursive
     (fit : index < 2 ^ 31)
     (objectType : Direct.isObjectType declaration.type = true)
     {frame : List CertiLean.Runtime.Value} {held masked : List FVarId} {indices : List Nat}
+
+include environment boxHeader literalRefinement valueShape fit objectType
+
+/--
+**A boxed scalar `let` before the reuse switch of a reset block, with open enclosing cells.** A
+`let y := v` of a value that lowers to `lean_box(index)` with `index < 2 ^ 31`
+(`Clight1.BoxedScalarValue`: `◾` or a constructor without runtime fields) at an object type
+extends a counted simulation of its continuation `next` from `headroom` at
+`ResetReuseEntryHeldCells` of the owned locals `y :: held` to one of the `let` from `headroom` at
+`ResetReuseEntryHeldCells` of `held`, with the same frame, masked locals, indices, size, token,
+flag and open cells `cells`, at the same result relation, execution continuation, lexical root
+`root` and Clight tail `clightTail`, for every program, runtime, primitives, context, frame, list
+of locals, list of indices, list of cells and headroom, when `y` has a name that none of `held`,
+`masked`, `token` and `flag` has. It is `countedBoxedScalarLetRecursive`: the `let` keeps the
+state and binds the tagged value of `index` (`BoxedScalarValue.evalLet_result`), which is no heap
+reference and no unboxed scalar (`ResetReuseEntryHeldCells.writeOwned`).
+-/
+theorem LocatedEntryRelation.countedHeldBoxedScalarCellsRecursive
     {size : Nat} {token flag : FVarId} {cells : List CertiLean.Runtime.Address}
     (fresh : ∀ other ∈ held, other.name ≠ declaration.fvarId.name)
     (maskedFresh : ∀ other ∈ masked, other.name ≠ declaration.fvarId.name)
@@ -421,50 +470,6 @@ It is the case of no open enclosing cell of
 `LocatedEntryRelation.countedHeldBoxedScalarCellsRecursive`.
 -/
 theorem LocatedEntryRelation.countedHeldBoxedScalarRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {root : Option LexicalRoot}
-    {clightTail : List Clight.Statement}
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (boxHeader :
-      Clight1.BoxHeader.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    (literalRefinement :
-      CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
-    {declaration : LetDecl .impure} {next : Code .impure} {index : Nat}
-    (valueShape : Clight1.BoxedScalarValue index declaration.value)
-    (fit : index < 2 ^ 31)
-    (objectType : Direct.isObjectType declaration.type = true)
-    {frame : List CertiLean.Runtime.Value} {held masked : List FVarId} {indices : List Nat}
     {size : Nat} {token flag : FVarId}
     (fresh : ∀ other ∈ held, other.name ≠ declaration.fvarId.name)
     (maskedFresh : ∀ other ∈ masked, other.name ≠ declaration.fvarId.name)
@@ -489,22 +494,11 @@ theorem LocatedEntryRelation.countedHeldBoxedScalarRecursive
   intro valid avoids below unreserved _ _ _ _ _ located counts holds
   exact nextRecursive valid avoids below unreserved located counts holds
 
-/--
-**A call `let` before the reuse switch of a reset block.** A call `let y := f ids` with the
-premises of `ResetCallsReady.call` (`callLet` to `resultBoxed`) extends a counted simulation of its
-continuation `next` from `headroom` at `ResetReuseEntryHeld` of the owned locals `y :: kept` to one
-of the `let` from `headroom + c` at `ResetReuseEntryHeld` of the owned locals `held`, where `c` is
-the cost of the signature of `f`, with the same frame, masked locals, indices, size, token and flag,
-at the same result relation, execution continuation, lexical root `root` and Clight tail
-`clightTail`, for every program, runtime, set of signatures and pair of primitives `primitives` and
-`base`, under the premises `runs`, `images` and `around` of
-`LocatedEntryRelation.countedResetCallsRecursive`, when the `let` is no tail call (`notTail`),
-the name of `y` is not that of `token`, `flag` or a masked local, and `1 + (headroom + c) < 2 ^ 31`
-(`bounded`). It is `countedCallLetRecursiveWith_of_lowering` at the fact `ResetReuseEntryHeld`
-with a typed state. The callee's C run is `CoveredCallRuns.runImages` on the fast arm and
-`runs.run` on the slow arm; the fact after the call is `ResetReuseEntryHeld.call`.
--/
-theorem LocatedEntryRelation.countedHeldCallLetRecursive
+end HeldBoxedScalar
+
+section HeldCallLet
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -575,16 +569,30 @@ theorem LocatedEntryRelation.countedHeldCallLetRecursive
     (maskedFresh : ∀ other ∈ masked, other.name ≠ declaration.fvarId.name)
     {headroom : Nat}
     (bounded : 1 + (headroom + signature.cost) < 2 ^ 31)
+
+include runs images around callLet signature_eq arguments_eq parameterTypes resultTyped consumed_eq
+    ownedIds reorder fresh resultBoxed notTail tokenFresh flagFresh maskedFresh bounded
+
+/-- Transport an entry fact across a covered call using unchanged caller reads, then account for
+    the assignment of the result. The callee need not preserve the caller's heap. -/
+theorem LocatedEntryRelation.countedHeldCallLetFactsRecursive
+    {before after : CertiLean.Runtime.State → Prop}
+    (entry : ∀ {state}, before state →
+      ResetReuseEntryHeld directContext frame held masked indices size token flag state)
+    (advance : ∀ {state later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value},
+      before state → (∀ id, later.read id = state.read id) →
+      ResetReuseEntryHeld directContext frame (declaration.fvarId :: kept) masked indices size
+        token flag (later.write declaration.fvarId value) →
+      after (later.write declaration.fvarId value))
     (nextRecursive :
       CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
         functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
         sourceJoins sourceResult resultRelation headroom
-        (ResetReuseEntryHeld directContext frame (declaration.fvarId :: kept) masked indices size
-          token flag) next root clightTail) :
+        after next root clightTail) :
     CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
       functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
       sourceJoins sourceResult resultRelation (headroom + signature.cost)
-      (ResetReuseEntryHeld directContext frame held masked indices size token flag)
+      before
       (.let declaration next) root clightTail := by
   have contract :
       CertiLean.Runtime.CallContract (signatureFlagsCosts signatures)
@@ -603,17 +611,10 @@ theorem LocatedEntryRelation.countedHeldCallLetRecursive
   intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts holds
     sourceTyped
   exact countedCallLetRecursiveWith_of_lowering (extra := fun _ _ _ => True)
-    (fact := fun sourceState =>
-      ResetReuseEntryHeld directContext frame held masked indices size token flag
-          sourceState ∧ SourceStateTyped directContext sourceState)
+    (fact := fun state => before state ∧ SourceStateTyped directContext state)
     (nextExtra := fun _ _ _ => True) (above := fun _ _ _ => True) (fun _ _ _ _ => trivial)
     (fun _ _ _ _ _ _ _ _ _ => trivial) (fun _ _ => trivial) callLet.toCallLetTarget notTail
-    (AllocationRemainingFVarReads.callArgumentsSetups_of_variables callLet.argumentTypes
-      (by
-        intro argument member erased
-        rw [arguments_eq] at member
-        obtain ⟨id, _, rfl⟩ := List.mem_map.mp member
-        cases erased))
+    (callLet.argumentSetups arguments_eq)
     (by
       intro _ _ destination _ _ _ argumentsEmission argumentsLength argumentsLowering fresh
       exact ⟨_, _, callLet.lowering_setup destination argumentsEmission argumentsLength
@@ -634,7 +635,7 @@ theorem LocatedEntryRelation.countedHeldCallLetRecursive
               (GeneratedValueType · signature.callee.declaration.type)
               (headroom + signature.cost) headroom values sourceState
               evaluatedState result := by
-        rcases holds.1 with ⟨cell, -, -, cellFact, tokenRead, -, -, -, -⟩ |
+        rcases entry holds.1 with ⟨cell, -, -, cellFact, tokenRead, -, -, -, -⟩ |
           ⟨-, covered, -⟩
         · obtain ⟨-, framed, away, allocated⟩ :=
             ResetCellFact.arguments cellFact tokenRead consumed_eq ownedIds reorder evaluation'
@@ -679,14 +680,49 @@ theorem LocatedEntryRelation.countedHeldCallLetRecursive
         cases same
         exact otherMember
       rw [arguments_eq] at argumentsEvaluation
-      exact holds.1.call contract around flags_eq consumed_eq ownedIds reorder fits
+      obtain ⟨nextHeld, reads⟩ := (entry holds.1).callWithReads contract around flags_eq consumed_eq ownedIds reorder fits
         argumentsEvaluation boxedArguments (by omega) called
         (by
           rw [objects_eq]
           exact resultBoxed)
-        fresh tokenFresh flagFresh maskedFresh)
+        fresh tokenFresh flagFresh maskedFresh
+      exact advance holds.1 reads nextHeld)
     (nextRecursive.append_entryPremises [fun _ _ _ => True]) reservedValid rootAvoids
     rootBelow localsUnreserved located counts ⟨holds, sourceTyped⟩ trivial sourceTyped
+
+/--
+**A call `let` before the reuse switch of a reset block.** A call `let y := f ids` with the
+premises of `ResetCallsReady.call` (`callLet` to `resultBoxed`) extends a counted simulation of its
+continuation `next` from `headroom` at `ResetReuseEntryHeld` of the owned locals `y :: kept` to one
+of the `let` from `headroom + c` at `ResetReuseEntryHeld` of the owned locals `held`, where `c` is
+the cost of the signature of `f`, with the same frame, masked locals, indices, size, token and flag,
+at the same result relation, execution continuation, lexical root `root` and Clight tail
+`clightTail`, for every program, runtime, set of signatures and pair of primitives `primitives` and
+`base`, under the premises `runs`, `images` and `around` of
+`LocatedEntryRelation.countedResetCallsRecursive`, when the `let` is no tail call (`notTail`),
+the name of `y` is not that of `token`, `flag` or a masked local, and `1 + (headroom + c) < 2 ^ 31`
+(`bounded`). It is `countedCallLetRecursiveWith_of_lowering` at the fact `ResetReuseEntryHeld`
+with a typed state. The callee's C run is `CoveredCallRuns.runImages` on the fast arm and
+`runs.run` on the slow arm; the fact after the call is `ResetReuseEntryHeld.call`.
+-/
+theorem LocatedEntryRelation.countedHeldCallLetRecursive
+    (nextRecursive :
+      CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
+        functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+        sourceJoins sourceResult resultRelation headroom
+        (ResetReuseEntryHeld directContext frame (declaration.fvarId :: kept) masked indices size
+          token flag) next root clightTail) :
+    CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
+      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+      sourceJoins sourceResult resultRelation (headroom + signature.cost)
+      (ResetReuseEntryHeld directContext frame held masked indices size token flag)
+      (.let declaration next) root clightTail :=
+  LocatedEntryRelation.countedHeldCallLetFactsRecursive runs images around callLet signature_eq
+    arguments_eq parameterTypes resultTyped consumed_eq ownedIds reorder fresh resultBoxed notTail
+    tokenFresh flagFresh maskedFresh bounded (fun holds => holds) (fun _ _ holds => holds)
+    nextRecursive
+
+end HeldCallLet
 
 /-- `ResetBodyReady … caller signatures held lets held' cost`:
 the call `let`s and boxed scalar `let`s of a reset block before its reuse switch, in any order,
@@ -800,22 +836,9 @@ theorem ResetCallsReady.notBoxed
         nofun
       · exact rest member
 
-/--
-**The call `let`s and boxed scalar `let`s before the reuse switch of a reset block.** The `let`s
-`lets` of `ResetBodyReady … signatures held lets held' cost` extend a counted simulation of their
-continuation `inner` from `headroom` at `ResetReuseEntryHeld` of the owned locals `held'` to one of
-`lets` followed by `inner` from `headroom + cost` at `ResetReuseEntryHeld` of `held`, with the same
-frame, masked locals, indices, size, token and flag, at the same result relation, execution
-continuation, lexical root `root` and Clight tail `clightTail`, for every program, runtime, set of
-signatures and pair of primitives `primitives` and `base`, under the premises of
-`LocatedEntryRelation.countedResetCallsRecursive`, when every boxed scalar `let` of `lets` extends a
-counted simulation of its continuation from the owned locals with its local in front to the owned
-locals without it, at every headroom (`boxed`; it is
-`LocatedEntryRelation.countedHeldBoxedScalarRecursive` under a program environment, a box header and
-a literal refinement). By induction on `calls`: each call `let` is
-`LocatedEntryRelation.countedHeldCallLetRecursive` and each boxed scalar `let` is `boxed`.
--/
-theorem LocatedEntryRelation.countedResetBodyRecursive
+section ResetBodyCalls
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -860,6 +883,25 @@ theorem LocatedEntryRelation.countedResetBodyRecursive
     {masked : List FVarId} {indices : List Nat} {inner : Code .impure}
     (innerShape : ∀ resultId, inner ≠ .return resultId)
     {headroom cost : Nat} {held held' : List FVarId} {lets : List (LetDecl .impure)}
+
+include runs images around innerShape
+
+/--
+**The call `let`s and boxed scalar `let`s before the reuse switch of a reset block.** The `let`s
+`lets` of `ResetBodyReady … signatures held lets held' cost` extend a counted simulation of their
+continuation `inner` from `headroom` at `ResetReuseEntryHeld` of the owned locals `held'` to one of
+`lets` followed by `inner` from `headroom + cost` at `ResetReuseEntryHeld` of `held`, with the same
+frame, masked locals, indices, size, token and flag, at the same result relation, execution
+continuation, lexical root `root` and Clight tail `clightTail`, for every program, runtime, set of
+signatures and pair of primitives `primitives` and `base`, under the premises of
+`LocatedEntryRelation.countedResetCallsRecursive`, when every boxed scalar `let` of `lets` extends a
+counted simulation of its continuation from the owned locals with its local in front to the owned
+locals without it, at every headroom (`boxed`; it is
+`LocatedEntryRelation.countedHeldBoxedScalarRecursive` under a program environment, a box header and
+a literal refinement). By induction on `calls`: each call `let` is
+`LocatedEntryRelation.countedHeldCallLetRecursive` and each boxed scalar `let` is `boxed`.
+-/
+theorem LocatedEntryRelation.countedResetBodyRecursive
     (calls :
       ResetBodyReady certified program runtime directContext lowered.function signatures held
         lets held' cost)
@@ -941,50 +983,6 @@ It is `LocatedEntryRelation.countedResetBodyRecursive` at `ResetCallsReady.toBod
 `let` is a boxed scalar `let` (`ResetCallsReady.notBoxed`).
 -/
 theorem LocatedEntryRelation.countedResetCallsRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives base : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {root : Option LexicalRoot}
-    {clightTail : List Clight.Statement}
-    {signatures : Name → Option (CountedSignature certified program runtime)}
-    (runs : CoveredCallRuns program runtime projectionIds base signatures)
-    (images :
-      ∀ ⦃name : Name⦄ ⦃values : List CertiLean.Runtime.Value⦄
-        ⦃state finalState : CertiLean.Runtime.State⦄ ⦃result : CertiLean.Runtime.Value⦄,
-        primitives.call name values state finalState result →
-          CertiLean.Runtime.CallImages base.call 3 name values state finalState result)
-    (around :
-      CertiLean.Runtime.CallContractAround (signatureFlagsCosts signatures)
-        (signatureObjects signatures) primitives.call)
-    {frame : List CertiLean.Runtime.Value} {size : Nat} {token flag : FVarId}
-    {masked : List FVarId} {indices : List Nat} {inner : Code .impure}
-    (innerShape : ∀ resultId, inner ≠ .return resultId)
-    {headroom cost : Nat} {held held' : List FVarId} {lets : List (LetDecl .impure)}
     (calls :
       ResetCallsReady certified program runtime directContext lowered.function signatures held
         lets held' cost)
@@ -1007,6 +1005,8 @@ theorem LocatedEntryRelation.countedResetCallsRecursive
   LocatedEntryRelation.countedResetBodyRecursive runs images around innerShape calls.toBody
     namesFresh (fun _ member _ shape => absurd shape (calls.notBoxed member)) bounded
     innerRecursive
+
+end ResetBodyCalls
 
 open CertiLean.EmitC.GeneratedMain in
 open CertiLean.EmitC.RuntimeRefinement in

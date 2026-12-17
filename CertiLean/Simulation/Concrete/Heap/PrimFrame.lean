@@ -608,6 +608,15 @@ theorem Prim.eraseObject {name : Name} {values : List Value} {state state' : Sta
       exact fun out _ => ⟨.intOfInt named small, Nat.le_refl _, fun _ => rfl, nofun, out⟩
   | uintOfBitVec named small =>
       exact fun out _ => ⟨.uintOfBitVec named small, Nat.le_refl _, fun _ => rfl, nofun, out⟩
+  | @objTagNat state _ value tag read =>
+      intro out away
+      obtain ⟨_, other⟩ := away_of_pair away
+      refine ⟨.objTagNat ?_, Nat.le_refl _, fun _ => rfl, nofun, out⟩
+      cases value with
+      | tagged | scalar => exact read
+      | heap address =>
+          have distinct : address ≠ cell := fun same => other (congrArg Value.heap same)
+          simpa only [objectTag?, State.eraseObject_heap_other distinct] using read
   | row hrow =>
       intro out _
       obtain ⟨_, _, _, _, _, _, shape⟩ := rowCall?_eq_some hrow

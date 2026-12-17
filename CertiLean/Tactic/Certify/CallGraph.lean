@@ -145,6 +145,7 @@ def specializationNode (declName : Name) (parameters : List (Compiler.LCNF.Param
 result is `Decidable p`, the `Bool` function `fun xs => decide p (f xs)`, as in its signature
 (`parameterSignatureWith?`). -/
 def declarationLean (f : Name) : MetaM Expr := do
+  let f := specName (← getEnv) f
   let some info := (← getEnv).find? f | return mkConst f
   let type ← match info.type.getAppFn.constName? with
     | some head => if ← isReducible head then whnfR info.type else pure info.type

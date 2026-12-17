@@ -9,28 +9,28 @@ import CertiLean.Tactic.Certify.Verdict.JoinShaped
 import CertiLean.EndToEnd.Closing.CoveredJoinsEntry
 import CertiLean.EndToEnd.Closing.CoveredScalarJoinsEntry
 import CertiLean.EndToEnd.Closing.CoveredJoinsMembers
+import CertiLean.Tactic.Certify.CoveredJumpsRoute
 
 /-!
 # The covered route with reset blocks
 
 A body of the line route with join points (`Closing.Input.JoinLineCalleeReady`) whose object `cases`
 on parameters may declare the reset blocks of Lean's `expandResetReuse` and that passes
-`checkCoveredJoins` is certified by `Closing.Input.coveredJoinsMembersRefines` when the other
-definitions it reaches are the members of its module (`Module.members?`) and candidates of the
-covered route (`CoveredRoute.candidate`, at the costs `CoveredRoute.costs?`; `members?`), and
-otherwise by `Closing.Input.coveredJoinsEntryRefines`, which takes no call: the claim
-`CoveredJoinsEntryRefines` at the inline-closure header, at the layouts of all the constructors of
-the inductive types of the parameters that its `cases` are on (the claims of the join route,
-`JoinShaped.claims?`), or, with no such `cases`, of the parameters whose fields it reads before a
-reset block of them (`resetClaims`), and at a cost, the least budget of increments at which the
-check accepts the body; for a declaration with a void parameter,
+`checkCoveredJoins` is certified by `Closing.Input.coveredJoinsMembersRefinesAt` (at
+`boxes = false`) when the other definitions it reaches are the members of its module
+(`Module.members?`) and candidates of the covered route (`CoveredRoute.candidate`, at the costs
+`CoveredRoute.costs?`; `members?`), and otherwise by `Closing.Input.coveredJoinsEntryRefines`, which
+takes no call: the claim `CoveredJoinsEntryRefines` at the inline-closure header, at the layouts of
+all the constructors of the inductive types of the parameters that its `cases` are on (the claims of
+the join route, `JoinShaped.claims?`), or, with no such `cases`, of the parameters whose fields it
+reads before a reset block of them (`resetClaims`), and at a cost, the least budget of increments at
+which the check accepts the body; for a declaration with a void parameter,
 `Closing.Input.coveredJoinsPresentEntryRefines` and its claim `CoveredJoinsPresentEntryRefines`, at
-the arguments of the parameters that are not void. A body that `checkCoveredJoins` rejects at
-every budget, or that reads or
-stores a scalar field (`touchesScalars`) and passes the scalar check at no larger budget, and that
-passes `checkScalarCasesWith … true`, which takes scalar field reads before its join points and its
-reset blocks and in the arms of a byte `cases`, whose reset blocks may hold boxed scalar `let`s
-(such as nullary constructors) and releases, is certified by
+the arguments of the parameters that are not void. A body that `checkCoveredJoins` rejects at every
+budget, or that reads or stores a scalar field (`touchesScalars`) and passes the scalar check at no
+larger budget, and that passes `checkScalarCasesWith … true`, which takes scalar field reads before
+its join points and its reset blocks and in the arms of a byte `cases`, whose reset blocks may hold
+boxed scalar `let`s (such as nullary constructors) and releases, is certified by
 `Closing.Input.coveredScalarJoinsEntryRefinesWith`, or with other members by
 `Closing.Input.coveredScalarJoinsMembersRefinesWith`: the claim `CoveredScalarJoinsEntryRefines`,
 which gives a world of the boundary that relates the scalar fields of the source heap to the placed
@@ -39,13 +39,13 @@ with a void parameter, `Closing.Input.coveredScalarJoinsPresentEntryRefinesWithA
 members `Closing.Input.coveredScalarJoinsMembersPresentRefinesWithAt`, and without the scalar check
 `Closing.Input.coveredJoinsMembersPresentRefinesAt`) and its claim
 `CoveredScalarJoinsPresentEntryRefines` (or `CoveredJoinsPresentEntryRefines`), at the arguments of
-the parameters that are not void, at `boxes = false` or `boxes = true`. The theorems hold
-for every program; the route decides one declaration by three kernel evaluations
+the parameters that are not void, at `boxes = false` or `boxes = true`. The theorems hold for every
+program; the route decides one declaration by three kernel evaluations
 (`Closing.Input.joinLineCalleeCheck`, `checkCoveredJoins` or `checkScalarCasesWith`, and the test
 that no modeled extern takes the name), and with members one more per other member (its line
-readiness and `checkCoveredBody`). A body that these checks reject at every budget is
-asked once more at `checkCoveredJoinsOnAt true` and then at `checkScalarCasesOnAt true`, which also
-take the tagged box `let`s of reset blocks (`ResetHeldReady.taggedBox`), and is certified by
+readiness and `checkCoveredBody`). A body that these checks reject at every budget is asked once
+more at `checkCoveredJoinsOnAt true` and then at `checkScalarCasesOnAt true`, which also take the
+tagged box `let`s of reset blocks (`ResetHeldReady.taggedBox`), and is certified by
 `Closing.Input.coveredJoinsEntryRefinesAt` or `Closing.Input.coveredScalarJoinsEntryRefinesWithAt`
 (with members: `Closing.Input.coveredJoinsMembersRefinesAt` or
 `Closing.Input.coveredScalarJoinsMembersRefinesWithAt`) at `boxes = true`, whose box facts hold at
@@ -244,6 +244,11 @@ structure Budget where
   `Closing.Input.coveredJoinsEntryRefinesAt` or `Closing.Input.coveredScalarJoinsEntryRefinesWithAt`
   (with members, their `…MembersRefines…At` forms) at `boxes = true`. -/
   boxes : Bool := false
+  /-- The tables of `checkShapedJumpsOnAt boxes true true true` (`CoveredJumpsRoute.tables?`), for a
+  call-free body that every check above rejects at every budget, whose join points are reached by
+  jumps: its claim is then `Closing.Input.coveredJumpsEntryRefines` (without a void parameter) or
+  `Closing.Input.coveredJumpsPresentEntryRefines`, at the budget `cost` of the tables. -/
+  jumps : Option CoveredJumpsRoute.Tables := none
 
 /-- Whether `code` reads or stores a scalar field: a scalar field read `let y := sproj[n, k] x` or
 `let y := uproj[n] x`, or a store `sset` or `uset`, through its `let`s, increments, decrements and
@@ -333,11 +338,17 @@ def candidate? (recording : Recording) (compiled? : Option (Except Evaluation.Er
           ({ cost := ·, scalar := false, fields, nested, boxes := true }) <|>
         (scalarBudgetWith? context definition.declaration code claims scalarFields call most
           true).map ({ cost := ·, scalar := true, fields := scalarFields, nested, boxes := true })
+    let jumps (_ : Unit) : Option Budget :=
+      if members.isSome then none else
+        [false, true].findSome? fun boxes =>
+          (CoveredJumpsRoute.tables? boxes context definition.declaration code (layoutsOf claims)
+            (fieldLayoutsOf fields) (fuel code)).map fun tables =>
+              { cost := tables.cost, scalar := true, fields, nested, boxes, jumps := some tables }
     match budgetWith? context definition.declaration code claims fields call most with
     | some cost =>
         (if touchesScalars code && (nested || fields.isEmpty) then scalar cost else none) <|>
           some { cost, scalar := false, fields, nested }
-    | none => scalar most <|> boxed ()
+    | none => scalar most <|> boxed () <|> jumps ()
   search fields false <|> if nested.isEmpty then none else search nested true
 
 /-- Whether `code` reads fields of `x` and then declares a reset block of `x`: one or more
@@ -561,7 +572,7 @@ def nestedPremise : String :=
 calls the other members `others` of its module, as terms: `CoveredJoinsEntryRefines` at the
 inline-closure header `inline`, its function, cost `budget`, the layouts `layouts` and the field
 layouts `fields?` (`fun _ => none` at `none`), in the module of the declarations of `input` and
-`others`, by `Closing.Input.coveredJoinsMembersRefines` with the
+`others`, by `Closing.Input.coveredJoinsMembersRefinesAt` at `boxes = false` with the
 readiness `ready`, the call table `table` (a `BodyModule` over `Closing.moduleFunctions` of the
 others), the costs `costs`, per other member its generated callee `callees` with three equations
 and one kernel evaluation of `checkCoveredBody` with the fuel and budget of `fuels` and `budgets`,
@@ -648,21 +659,13 @@ def membersTerms (inline input ready layouts : Ident) (fields? : Option Ident)
           (boxes := $(quote boxes)) (fuel := $(quote fuel)) (budget := $(quote budget))
           (shaped := $shaped) (layoutsOf := $layouts) (fieldLayoutsOf := $fields) (by validate_rfl)
           (by decide +kernel) (by decide +kernel) (by decide +kernel))
-    else if boxes then
+    else
       `(by
         have $nodup : (List.map (·.declaration.name) $list).Nodup := by decide +kernel
         exact Closing.Input.coveredJoinsMembersRefinesAt $input $inline (members := $list)
           $profile $table $costs $calleesProof $ready (by validate_rfl) (by validate_rfl)
-          (boxes := true) (fuel := $(quote fuel)) (budget := $(quote budget)) (shaped := $shaped)
-          (layoutsOf := $layouts) (fieldLayoutsOf := $fields) (by validate_rfl)
-          (by decide +kernel) (by decide +kernel) (by decide +kernel))
-    else
-      `(by
-        have $nodup : (List.map (·.declaration.name) $list).Nodup := by decide +kernel
-        exact Closing.Input.coveredJoinsMembersRefines $input $inline (members := $list)
-          $profile $table $costs $calleesProof $ready (by validate_rfl) (by validate_rfl)
-          (fuel := $(quote fuel)) (budget := $(quote budget)) (shaped := $shaped)
-          (layoutsOf := $layouts) (fieldLayoutsOf := $fields) (by validate_rfl)
+          (boxes := $(quote boxes)) (fuel := $(quote fuel)) (budget := $(quote budget))
+          (shaped := $shaped) (layoutsOf := $layouts) (fieldLayoutsOf := $fields) (by validate_rfl)
           (by decide +kernel) (by decide +kernel) (by decide +kernel))
   return (type, value)
 
@@ -682,7 +685,7 @@ def membersRefines (context : Module.Context) (bodies : List (Name × Code .impu
   let hooks : Module.Hooks :=
     ⟨(addDefinition · · · ·), ((·.heartbeats) <$> addTheorem · · · ·)⟩
   let (others, memberCosts) ← Module.addMembers hooks context true
-  let inputName := context.f ++ `certified ++ `input
+  let inputName := certileanNamespace (← getEnv) context.f ++ `input
   let inputE := mkConst inputName
   let programE := mkApp2 (mkConst ``Closing.Input.headerProgram) inputE inlineE
   let othersE ← mkListLit (mkConst ``Closing.Input) (others.toList.map (·.input))
@@ -750,7 +753,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
     match ← result with
     | .ok value => pure value
     | .error reason => fail s!"{step}: {reason}"
-  let ns := f ++ `certified
+  let ns := certileanNamespace (← getEnv) f
   let mut mark ← Mark.now
   let some index := evaluation.definitions.findIdx? (·.declaration.name == f)
     | fail s!"{f} has no C definition in the evaluation"
@@ -824,6 +827,8 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
     let void := parameters.any (·.type.isVoid)
     let shapedE ← mkListLit (mkConst ``FVarId)
       (parameters.map fun parameter => mkApp (mkConst ``FVarId.mk) (toExpr parameter.fvarId.name))
+    if budget.jumps.isSome && (members? evaluation index).isSome then
+      throwError "the route with jumps takes no call of another member of the module"
     if let some (others, _, bodies, costs) := members? evaluation index then
       let members := index :: others
       let context : Module.Context :=
@@ -873,9 +878,10 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
           `cases` may declare reset blocks{boxLets} and which calls the other members of its \
           module, in the module of the declarations of its members: `CoveredJoinsEntryRefines` \
           at cost {budget.cost} and the layouts `{layoutsName}`{fieldsText} (claim level 1, from \
-          `Closing.Input.coveredJoinsMembersRefines{boxesText}`, one kernel evaluation of \
-          `checkCoveredJoins{if budget.boxes then "OnAt true" else ""}` at fuel {fuel code} and \
-          one of `checkCoveredBody` per other member), with the premise {premise}."
+          `Closing.Input.coveredJoinsMembersRefinesAt` at `boxes = {budget.boxes}`, one kernel \
+          evaluation of `checkCoveredJoins{if budget.boxes then "OnAt true" else ""}` at fuel \
+          {fuel code} and one of `checkCoveredBody` per other member), with the premise \
+          {premise}."
       return ← withOptions (maxRecDepth.set · recordingRecDepth) <|
         membersRefines context bodies costs inlineE (mkConst readyName) (mkConst layoutsName)
           fieldsE? shapedE (fuel code) budget.cost budget.scalar refinesName doc budget.boxes void
@@ -884,7 +890,20 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
     -- `checkCoveredJoins` or of `checkScalarCasesOn … true … true`. A declaration with a void
     -- parameter takes the claim at the arguments of the parameters that are not void, whose
     -- theorem has no evaluation of `Closing.Input.nonvoidCheck`.
-    let applied := if budget.scalar && void then
+    -- The route with jumps: the claim of `Closing.Input.coveredJumpsEntryRefines` (or its form
+    -- at the arguments of the parameters that are not void) at the tables of the budget.
+    let jumpsApplied? ← budget.jumps.mapM fun tables => do
+      let tablesE := #[← CoveredJumpsRoute.ownedAtE tables, ← CoveredJumpsRoute.roomAtE tables]
+      let shared := #[toExpr budget.boxes, mkConst ``Bool.true, mkConst ``Bool.true,
+        mkNatLit (fuel code), mkNatLit budget.cost, shapedE, mkConst layoutsName,
+        fieldsE?.getD fieldsE] ++ tablesE ++ #[trueRefl]
+      return if void then
+          mkAppN (mkConst ``Closing.Input.coveredJumpsPresentEntryRefines)
+            (#[inputE, inlineE, mkConst readyName, trueRefl] ++ shared)
+        else
+          mkAppN (mkConst ``Closing.Input.coveredJumpsEntryRefines)
+            (#[inputE, inlineE, mkConst readyName, trueRefl, trueRefl] ++ shared)
+    let applied := jumpsApplied?.getD <| if budget.scalar && void then
         mkAppN (mkConst ``Closing.Input.coveredScalarJoinsPresentEntryRefinesWithAt)
           #[inputE, inlineE, mkConst readyName, trueRefl, toExpr budget.boxes,
             mkConst ``Bool.true, mkConst ``Bool.true, mkNatLit (fuel code), mkNatLit budget.cost,
@@ -921,7 +940,19 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
       | throwError "the claim of {f} has no premise on its name"
     let value := mkApp applied (← mkDecideProof notExternType)
     let tagged := if budget.boxes then " with tagged box `let`s" else ""
-    let doc := if budget.scalar && void then
+    let jumpsDoc := s!"The Clight function `{functionName}` of the program of the C file of \
+      `{f}` checked against the inline-closure header refines the impure LCNF body of `{f}`, \
+      which may read scalar fields, make small constructors and declare reset blocks{tagged} and \
+      join points that its body reaches by jumps, in the module of its declaration\
+      {if void then ", called on the arguments of the parameters that are not void" else ""}, \
+      in a world of the boundary that relates the scalar fields of the source heap to the placed \
+      memory: `CoveredScalarJoins{if void then "Present" else ""}EntryRefines` at cost \
+      {budget.cost} and the layouts `{layoutsName}`{fieldsText} (claim level 1, from \
+      `Closing.Input.coveredJumps{if void then "Present" else ""}EntryRefines` at \
+      `boxes = {budget.boxes}`, one kernel evaluation of `checkShapedJumpsOnAt` at fuel \
+      {fuel code} with the owned locals and headrooms of its join points), with the premise \
+      {premise}."
+    let doc := if budget.jumps.isSome then jumpsDoc else if budget.scalar && void then
       s!"The Clight function `{functionName}` of the program of the C file of `{f}` checked \
         against the inline-closure header refines the impure LCNF body of `{f}`, which may read \
         scalar fields before its join points and reset blocks{tagged}, in the module of its \
@@ -990,16 +1021,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
     ([layoutsName] ++ (if roots.isEmpty then [] else [fieldsName]) ++ [refinesName]) refinesKernel)
   mark ← Mark.now
   let theorems := #[readyName] ++ memberCosts.map (·.1) ++ #[refinesName]
-  let found ← inPhase "A (audit)" (Axioms.offenders theorems Axioms.defaultAllowed)
-  unless found.isEmpty do
-    reject "A (audit)" s!"axioms outside {Axioms.defaultAllowed}: \
-      {found.toList.map fun (name, axioms) => s!"{name}: {axioms.toList}"}"
-  let axioms ← inPhase "A (audit)" do
-    let mut all : Array Name := #[]
-    for name in theorems do
-      for axiomName in ← collectAxioms name do
-        unless all.contains axiomName do all := all.push axiomName
-    return all
+  let axioms ← auditedAxioms theorems.toList
   push (← StepCost.since mark "audit" [])
   return {
     fragment := "covered"

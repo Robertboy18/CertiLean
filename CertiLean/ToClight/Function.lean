@@ -8,8 +8,10 @@ import CertiLean.CompCert.V318.PositiveNumber
 import CertiLean.EmitC.NumberTrie
 import CertiLean.Runtime.Header.Inline.DecDefinitions
 import CertiLean.Runtime.Header.OnceClight1
-import CertiLean.ToClight.Parameters
+import CertiLean.ToClight.Declaration
+import CertiLean.ToClight.FunctionBody
 import CertiLean.ToClight.SelectionBytes
+import CertiLean.Tactic.LoweringCases
 
 /-!
 # Lowering of functions and translation units
@@ -17,7 +19,8 @@ import CertiLean.ToClight.SelectionBytes
 The top level of the Surface-C to Clight lowering. `addParameter` (`ToClight.Parameters`)
 lowers a named parameter into a local binding, with the lemmas on the parameter list that
 `lowerFunction` uses. `lowerFunction` produces a `LoweredFunction` with its string table and string globals,
-`lowerFunctionDeclaration` an external function, and `lowerGlobalDefinition` a global.
+`lowerFunctionDeclaration` the declared function (the prior internal body for an inherited header
+prototype), and `lowerGlobalDefinition` a global.
 
 `lowerItems` lowers the items of a translation unit into a `LoweredTranslationUnit`, and
 `lowerTranslationUnit` adds the header definitions and reverses the public names. The membership
@@ -40,111 +43,6 @@ namespace CertiLean.EmitC.ToClight
 open CertiLean.EmitC
 
 open CertiLean.CompCert.V318
-
-/-- The result of lowering one Surface-C function definition: the Clight function, the string table after its body, and
-the string globals of the string literals it introduced. -/
-structure LoweredFunction where
-  function : Clight.Function
-  stringTable : StringTable
-  stringGlobals : List (Clight.Ident × Clight.GlobDef)
-
-/-- Lower a Surface-C function definition starting from `stringTable`: the lowered parameters, body, variables and
-temporaries form the Clight function, returned with the final string table and the new string globals. -/
-def lowerFunction (context : Context)
-    (definition : Surface.FunctionDefinition)
-    (stringTable : StringTable := {}) :
-    Result LoweredFunction := do
-  let computation : LowerM (List (Clight.Ident × Clight.CType) × Clight.Statement) := do
-    let parameters ← definition.parameters.mapM (addParameter context)
-    let body ← lowerStatements context definition.body
-    pure (parameters, Clight.Statement.sourceSeq body)
-  let ((parameters, body), state) ←
-    computation.run { stringTable := stringTable }
-  pure {
-    function := {
-      returnType := ← ofType context definition.result
-      callingConvention := Clight.defaultCallingConvention
-      parameters := parameters
-      variables := state.variables.reverse
-      temporaries := state.temporaries
-      body := body
-    }
-    stringTable := state.stringTable
-    stringGlobals :=
-      state.newStrings.reverse.map fun (value, identifier) =>
-        stringGlobal context identifier value
-  }
-
-/--
-The calling convention of a declared function: CompCert's default for a prototype and the
-unprototyped one for a declaration without a prototype (`Surface.FunctionDeclaration.prototyped`),
-as clightgen gives `void lean_initialize();`.
--/
-def declarationCallingConvention (declaration : Surface.FunctionDeclaration) :
-    Clight.CallingConvention :=
-  bif declaration.prototyped then Clight.defaultCallingConvention
-  else unprototypedCallingConvention
-
-/-- Lower a Surface-C function declaration to its identifier and an external Clight function with the lowered parameter
-and result types and its `declarationCallingConvention`. -/
-def lowerFunctionDeclaration (context : Context)
-    (declaration : Surface.FunctionDeclaration) :
-    Result (Clight.Ident × Clight.GlobDef) := do
-  let some identifier := context.identifier declaration.name
-    | throw (.missingIdentifier declaration.name)
-  let arguments ←
-    declaration.parameters.mapM fun parameter =>
-      ofType context parameter.type
-  let result ← ofType context declaration.result
-  let callingConvention := declarationCallingConvention declaration
-  let signature :=
-    externalSignature arguments result callingConvention
-  pure (identifier,
-    .function
-      (.external
-        (externalFunction context declaration.name signature)
-        arguments result callingConvention))
-
-/--
-Every successful function-declaration lowering produces a Clight function
-definition rather than a global variable.
--/
-theorem lowerFunctionDeclaration_isFunction
-    (context : Context)
-    (declaration : Surface.FunctionDeclaration)
-    {loweredDefinition : Clight.Ident × Clight.GlobDef}
-    (lowering :
-      lowerFunctionDeclaration context declaration =
-        .ok loweredDefinition) :
-    ∃ identifier : Clight.Ident,
-      ∃ function : Clight.Fundef,
-        loweredDefinition = (identifier, .function function) := by
-  unfold lowerFunctionDeclaration at lowering
-  cases identifierLookup : context.identifier declaration.name with
-  | none =>
-      simp only [identifierLookup] at lowering
-      cases lowering
-  | some identifier =>
-      cases argumentLowering :
-          declaration.parameters.mapM fun parameter =>
-            ofType context parameter.type with
-      | error error =>
-          simp only [identifierLookup, argumentLowering, Bind.bind,
-            Except.bind] at lowering
-          cases lowering
-      | ok arguments =>
-          cases resultLowering : ofType context declaration.result with
-          | error error =>
-              simp only [identifierLookup, argumentLowering,
-                resultLowering, Bind.bind, Except.bind] at lowering
-              cases lowering
-          | ok result =>
-              simp only [identifierLookup, argumentLowering,
-                resultLowering, Bind.bind, Except.bind, Pure.pure,
-                Except.pure] at lowering
-              injection lowering with lowered_eq
-              subst loweredDefinition
-              exact ⟨identifier, _, rfl⟩
 
 /-- Lower a Surface-C global definition to its identifier and a Clight global variable. Without an initializer the data
 is empty for `external` linkage and a `.space` of the type's size otherwise; with one it is `context.globalInitializer`.
@@ -176,9 +74,9 @@ def lowerGlobalDefinition (context : Context)
       volatile := false
     })
 
-/-- Whether a linkage makes its name public: every linkage except `.internal`. -/
+/-- Neither a static definition nor a redeclaration inheriting its linkage is public. -/
 def linkageIsPublic : Surface.Linkage → Bool
-  | .internal => false
+  | .internal | .fromHeader _ => false
   | .plain
   | .exported
   | .external => true
@@ -193,20 +91,20 @@ def functionDefinitionNames :
       functionDefinitionNames items
 
 /--
-The functions that the pinned Lean 4.35.0 `lean.h` defines `static inline`, that EmitC can emit a
+The functions that the pinned Lean 4.37.0 `lean.h` defines `static inline`, that EmitC can emit a
 prototype of, and that every header build defines as internal functions: `lean_usize_to_nat`
-(`lean.h` line 1635), whose prototype `lean_object* lean_usize_to_nat(size_t);` EmitC emits for
+(`lean.h` line 1708), whose prototype `lean_object* lean_usize_to_nat(size_t);` EmitC emits for
 `@[extern "lean_usize_to_nat"] USize.toNat`. `Clight1.RuntimeHeader.build`,
 `RuntimeHeaderClight.build`, `GeneratedMain.InlineRuntimeHeaderClight.build`,
 `GeneratedMain.DataRuntimeHeaderClight.build` and `GeneratedMain.DataSetterRuntimeHeaderClight.build`
 define it.
 
 The other `static inline` functions of `lean.h` are not listed. Among them, those of the table
-`EmitC.UIntHeaderClight.definitions`, such as `lean_uint8_dec_eq` (`lean.h` line 2178), and the
-`dec` wrappers of the `Nat` comparisons, such as `lean_nat_dec_eq` (`lean.h` line 1744), are
+`EmitC.UIntHeaderClight.definitions`, such as `lean_uint8_dec_eq` (`lean.h` line 2276), and the
+`dec` wrappers of the `Nat` comparisons, such as `lean_nat_dec_eq` (`lean.h` line 1817), are
 defined by the lowered unit that declares them (`headerBodies`, `natCompareBodies`),
-`lean_obj_once` (`lean.h` lines 3516-3521) by the lowered unit that defines a once cell, and the
-scalar once reads `lean_uint8_once` to `lean_float_once` (lines 3523-3584) by the lowered unit
+`lean_obj_once` (`lean.h` lines 3821-3826) by the lowered unit that defines a once cell, and the
+scalar once reads `lean_uint8_once` to `lean_float_once` (lines 3828-3889) by the lowered unit
 that defines the slot of a closed term of their type (`onceDefinitions`).
 `Program.assemble` rejects a program in which a direct call of a lowered function to a function
 of this list names no definition (`Program.unresolvedHeaderCallees`,
@@ -247,9 +145,9 @@ theorem headerBodies_eq (items : List Surface.ExternalItem) :
   rw [headerBodies, headerSymbolBytes_eq]
   exact Utf8.selectByBytes_map (fun definition : EmitC.UIntHeaderClight.Definition => definition.symbol) _ _ _
 
-/-- Whether `lowerTranslationUnit` adds `lean_nat_abs` (`lean.h` lines 2115-2122, which `lean.h`
+/-- Whether `lowerTranslationUnit` adds `lean_nat_abs` (`lean.h` lines 2213-2220, which `lean.h`
 defines `static inline`; the C function of `Int.natAbs`), the `lean_int_to_nat` that it calls
-(lines 2106-2113, also `static inline`) and the external `lean_big_int_to_nat` (line 2105) that
+(lines 2204-2211, also `static inline`) and the external `lean_big_int_to_nat` (line 2203) that
 `lean_int_to_nat` calls to the definitions of `items`: whether `items` declares `lean_nat_abs`,
 does not define it, and `headerFunctionNames` does not list it. -/
 def natAbsSelected (items : List Surface.ExternalItem) : Bool :=
@@ -320,7 +218,7 @@ theorem natCompareBodies_eq (items : List Surface.ExternalItem) :
 /--
 The kinds of `EmitC.OfNatClight.Kind.all` whose `ofBitVec` function (`lean_uint8_of_nat_mk`,
 `lean_uint16_of_nat_mk`, `lean_uint32_of_nat_mk`, `lean_uint64_of_nat_mk` and
-`lean_usize_of_nat_mk`, `lean.h` lines 2156, 2194, 2231, 2269 and 2315, which `lean.h` defines
+`lean_usize_of_nat_mk`, `lean.h` lines 2254, 2292, 2329, 2367 and 2445, which `lean.h` defines
 `static inline`; the C functions of `UInt8.ofBitVec`, …, `USize.ofBitVec`) `lowerTranslationUnit`
 adds to the definitions of `items`: those that `items` declares, does not define, and that
 `headerFunctionNames` does not list.
@@ -340,7 +238,7 @@ theorem ofBitVecBodies_eq (items : List Surface.ExternalItem) :
   rw [ofBitVecBodies, ofBitVecSymbolBytes_eq]
   exact Utf8.selectByBytes_map (fun kind : EmitC.OfNatClight.Kind => kind.mkSymbol) _ _ _
 
-/-- Whether `lowerTranslationUnit` adds an internal `lean_dec` (`lean.h` line 730, which `lean.h`
+/-- Whether `lowerTranslationUnit` adds an internal `lean_dec` (`lean.h` line 750, which `lean.h`
 defines `static inline`) to the definitions of `items`: whether `ofBitVecBodies items`, whose
 bodies call it, is not empty, and neither the function definitions of `items` nor
 `headerFunctionNames` name `lean_dec`. -/
@@ -365,7 +263,7 @@ def ofBitVecSymbols (items : List Surface.ExternalItem) : List String :=
 /--
 The kinds of `EmitC.OfNatClight.Kind.all` whose conversion (`lean_uint8_of_nat`,
 `lean_uint16_of_nat`, `lean_uint32_of_nat`, `lean_uint64_of_nat` and `lean_usize_of_nat`, `lean.h`
-lines 2154, 2192, 2229, 2267 and 2313, which `lean.h` defines `static inline`)
+lines 2252, 2290, 2327, 2365 and 2443, which `lean.h` defines `static inline`)
 `lowerTranslationUnit` adds to the definitions of `items`: those that `items` declares or whose
 `ofBitVec` function `ofBitVecBodies items` selects (its body calls the conversion), that `items`
 does not define, and that `headerFunctionNames` does not list.
@@ -397,7 +295,7 @@ theorem ofNatBodies_eq (items : List Surface.ExternalItem) :
 /--
 The kinds of `EmitC.OfNatClight.Kind.all` whose signed conversion (`lean_int8_of_nat`,
 `lean_int16_of_nat`, `lean_int32_of_nat`, `lean_int64_of_nat` and `lean_isize_of_nat`, `lean.h`
-lines 2382, 2523, 2663, 2803 and 2945, which `lean.h` defines `static inline`)
+lines 2512, 2653, 2793, 2933 and 3075, which `lean.h` defines `static inline`)
 `lowerTranslationUnit` adds to the definitions of `items`: those that `items` declares, does not
 define, and that `headerFunctionNames` does not list.
 -/
@@ -418,9 +316,9 @@ theorem intOfNatBodies_eq (items : List Surface.ExternalItem) :
   exact Utf8.selectByBytes_map (fun kind : EmitC.OfNatClight.Kind => kind.intSymbol) _ _ _
 
 /--
-Whether `lowerTranslationUnit` adds `lean_nat_to_int` (`lean.h` lines 1879-1889, which `lean.h`
+Whether `lowerTranslationUnit` adds `lean_nat_to_int` (`lean.h` lines 1977-1987, which `lean.h`
 defines `static inline`; the C function of `Int.ofNat`) and the external `lean_big_size_t_to_int`
-(`lean.h` line 1844) that its big branch calls to the definitions of `items`: whether `items`
+(`lean.h` line 1942) that its big branch calls to the definitions of `items`: whether `items`
 declares `lean_nat_to_int`, does not define it, and `headerFunctionNames` does not list it.
 -/
 def natToIntBody (items : List Surface.ExternalItem) : Bool :=
@@ -462,7 +360,7 @@ def natToIntDefinitions (context : Context) (items : List Surface.ExternalItem) 
 /--
 The kinds of `EmitC.OfNatClight.Kind.all` whose `Int` conversion (`lean_int8_of_int`,
 `lean_int16_of_int`, `lean_int32_of_int`, `lean_int64_of_int` and `lean_isize_of_int`, `lean.h`
-lines 2370, 2511, 2651, 2791 and 2933, which `lean.h` defines `static inline`)
+lines 2500, 2641, 2781, 2921 and 3063, which `lean.h` defines `static inline`)
 `lowerTranslationUnit` adds to the definitions of `items`: those that `items` declares, does not
 define, and that `headerFunctionNames` does not list.
 -/
@@ -482,7 +380,7 @@ theorem ofIntBodies_eq (items : List Surface.ExternalItem) :
   rw [ofIntBodies, ofIntSymbolBytes_eq]
   exact Utf8.selectByBytes_map (fun kind : EmitC.OfNatClight.Kind => kind.ofIntSymbol) _ _ _
 
-/-- The definition of `lean_scalar_to_int64` (`lean.h` line 1863, which `lean.h` defines
+/-- The definition of `lean_scalar_to_int64` (`lean.h` line 1961, which `lean.h` defines
 `static inline`) that the bodies of `ofIntBodies items` call:
 `EmitC.OfNatClight.scalarToInt64Definition` when `ofIntBodies items` is not empty and neither the
 function definitions of `items` nor `headerFunctionNames` name `lean_scalar_to_int64`, and none
@@ -516,9 +414,9 @@ def ofNatIsScalarNames (items : List Surface.ExternalItem) : List String :=
   else [EmitC.NatCompareClight.isScalarName]
 
 /-- The kinds of `EmitC.IntArithClight.Kind.all` whose functions (`lean_int_neg`, `lean_int_add`,
-`lean_int_sub` and `lean_int_mul`, `lean.h` lines 1891-1928, and the division functions
-`lean_int_div`, `lean_int_ediv`, `lean_int_mod` and `lean_int_emod`, lines 1930-1952, 2011-2043,
-1978-2000 and 2045-2075, which `lean.h` defines `static inline`)
+`lean_int_sub` and `lean_int_mul`, `lean.h` lines 1989-2026, and the division functions
+`lean_int_div`, `lean_int_ediv`, `lean_int_mod` and `lean_int_emod`, lines 2028-2050, 2109-2141,
+2076-2098 and 2143-2173, which `lean.h` defines `static inline`)
 `lowerTranslationUnit` adds to the definitions of `items`: those that `selectionDeclarationNames
 items` lists (that `items` declares, or `lean_int_neg`, which `lean_nat_abs` calls, when
 `natAbsSelected items`), that `items` does not define, and that `headerFunctionNames` does not
@@ -556,7 +454,7 @@ def intArithSymbols (items : List Surface.ExternalItem) : List String :=
     (intArithFlags items).2.1 (intArithFlags items).2.2 (intArithScalarToInt items)
 
 /-- The conversions of `EmitC.IntArithClight.Signed.all` (`lean_int8_to_int`, `lean_int16_to_int`
-and `lean_int32_to_int`, `lean.h` lines 2394, 2535 and 2675, which `lean.h` defines `static
+and `lean_int32_to_int`, `lean.h` lines 2524, 2665 and 2805, which `lean.h` defines `static
 inline`) that `lowerTranslationUnit` adds to the definitions of `items`: those that `items`
 declares, does not define, and that `headerFunctionNames` does not list. -/
 def toIntBodies (items : List Surface.ExternalItem) : List EmitC.IntArithClight.Signed :=
@@ -573,7 +471,7 @@ def toIntInt64ToInt (items : List Surface.ExternalItem) : Bool :=
   (intArithBodies items).isEmpty && (intArithFlags items).2.2
 
 /-- The kinds of `EmitC.OfNatClight.Kind.all` whose large branch `lean_intN_of_big_int` (`lean.h`
-lines 2369, 2510, 2650, 2790 and 2932, which the runtime defines) the bodies of
+lines 2499, 2640, 2780, 2920 and 3062, which the runtime defines) the bodies of
 `intOfNatBodies items` and `ofIntBodies items` call. -/
 def intBigKinds (items : List Surface.ExternalItem) : List EmitC.OfNatClight.Kind :=
   EmitC.OfNatClight.Kind.all.filter fun kind =>
@@ -588,9 +486,9 @@ def signedSymbols (items : List Surface.ExternalItem) : List String :=
     (intBigKinds items).map (·.intBigSymbol)
 
 /-- The kinds of `EmitC.NatArithClight.Kind.all` whose functions (`lean_nat_add`,
-`lean_nat_sub`, `lean_nat_div`, `lean_nat_mod` and `lean_nat_mul`, `lean.h` lines 1658-1676,
-1678-1692, 1694-1705 and 1721-1732, `lean_nat_land`, `lean_nat_lor` and `lean_nat_lxor`, lines
-1780-1802, and `lean_nat_shiftr`, lines 1813-1822, which `lean.h` defines `static inline`)
+`lean_nat_sub`, `lean_nat_div`, `lean_nat_mod` and `lean_nat_mul`, `lean.h` lines 1731-1749,
+1751-1765, 1767-1778 and 1794-1805, `lean_nat_land`, `lean_nat_lor` and `lean_nat_lxor`, lines
+1853-1875, and `lean_nat_shiftr`, lines 1910-1919, which `lean.h` defines `static inline`)
 `lowerTranslationUnit` adds to the definitions of `items`: those that `items` declares, does not
 define, and that `headerFunctionNames` does not list. -/
 def natArithBodies (items : List Surface.ExternalItem) : List EmitC.NatArithClight.Kind :=
@@ -623,7 +521,7 @@ def natAbsSymbols (items : List Surface.ExternalItem) : List String :=
   else []
 
 /-- The kinds of `EmitC.DivExactClight.Kind.all` whose functions (`lean_nat_div_exact` and
-`lean_int_div_exact`, `lean.h` lines 1707-1719 and 1954-1976, which `lean.h` defines `static
+`lean_int_div_exact`, `lean.h` lines 1780-1792 and 2052-2074, which `lean.h` defines `static
 inline`; the C functions of `Nat.divExact` and `Int.divExact`) `lowerTranslationUnit` adds to the
 definitions of `items`: those that `items` declares, does not define, and that
 `headerFunctionNames` does not list. -/
@@ -696,6 +594,7 @@ def definedFunctionNames (items : List Surface.ExternalItem) : List String :=
 section ByteComparisons
 
 attribute [local instance high] CertiLean.EmitC.Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 /- The once-cell tests compare strings by their UTF-8 bytes (`Utf8.decEq`, which is `instDecidableEqString` by
 `Utf8.decEq_eq`), so that a kernel evaluation of an entry check does not decide `String.decEq`. -/
@@ -734,7 +633,7 @@ def scalarOnceKinds (items : List Surface.ExternalItem) :
   EmitC.OnceHeaderClight.ScalarOnceKind.all.filter fun kind =>
     items.any (isScalarOnceSlot items kind)
 
-/-- The definition of the scalar once read `kind` (`lean.h` lines 3523-3584): the Clight1 function
+/-- The definition of the scalar once read `kind` (`lean.h` lines 3828-3889): the Clight1 function
 `EmitC.OnceHeaderClight.clight1TypedFunction` of the identifiers
 `EmitC.OnceHeaderClight.scalarIdentifiers context kind`, at the Clight type to which the slot type
 `kind.surfaceType` lowers, under the identifier of `kind.onceName`. -/
@@ -747,7 +646,7 @@ def scalarOnceDefinition (context : Context) (kind : EmitC.OnceHeaderClight.Scal
 
 /--
 The definitions of the once reads of `lean.h` that `lowerTranslationUnit` adds to the definitions
-of `items`: `lean_obj_once` (`lean.h` lines 3516-3521) when `items` defines a once cell
+of `items`: `lean_obj_once` (`lean.h` lines 3821-3826) when `items` defines a once cell
 (`isOnceCellDefinition`), as the Clight1 function `EmitC.OnceHeaderClight.clight1Function`, then
 the scalar once read of each kind of `scalarOnceKinds items` (`scalarOnceDefinition`), as
 `EmitC.OnceHeaderClight.clight1TypedFunction` at the type of its slot. Their parameters live in
@@ -927,16 +826,10 @@ def headerDefinitions (context : Context) (items : List Surface.ExternalItem) :
 theorem forall_mem_of_mapM_eq_ok {α β : Type} {f : α → Result β} {property : β → Prop}
     (each : ∀ {entry value}, f entry = .ok value → property value) :
     ∀ {entries : List α} {values : List β}, entries.mapM f = .ok values →
-      ∀ value ∈ values, property value
-  | [], _, built, _, member => by
-      cases built
-      cases member
-  | _ :: _, _, built, _, member => by
-      lowering_cases built with headValue tailValues
-      subst built
-      rcases List.mem_cons.mp member with rfl | tailMember
-      · exact each hheadValue
-      · exact forall_mem_of_mapM_eq_ok each htailValues _ tailMember
+      ∀ value ∈ values, property value := by
+  intro _ _ built _ member
+  obtain ⟨_, _, emitted⟩ := EmitC.Readiness.mapM_ok_exists_input built member
+  exact each emitted
 
 /-- Every value in the flattened lists of a successful `entries.mapM f` satisfies `property` when every value of
 every successful `f entry` does. -/
@@ -1298,10 +1191,24 @@ def LoweredFunctionDefinitionMember
           .function (.internal loweredFunction.function)) ∈
             definitions
 
+/-- When the function body does not depend on the incoming string table, the occurrence in
+the lowered definitions has exactly the specified identifier and body. -/
+theorem LoweredFunctionDefinitionMember.function_mem {context : Context}
+    {definition : Surface.FunctionDefinition} {definitions : List (Clight.Ident × Clight.GlobDef)}
+    (member : LoweredFunctionDefinitionMember context definition definitions)
+    {identifier : Clight.Ident} {function : Clight.Function}
+    (identified : context.identifier definition.name = some identifier)
+    (body : ∀ table, (lowerFunction context definition table).map LoweredFunction.function = .ok function) :
+    (identifier, .function (.internal function)) ∈ definitions := by
+  obtain ⟨actual, table, lowered, name_eq, lowered_eq, present⟩ := member
+  cases Option.some.inj (name_eq.symm.trans identified)
+  have atTable := body table
+  rw [lowered_eq] at atTable
+  exact (Except.ok.inj atTable) ▸ present
+
 /--
-Evidence that one unshadowed Surface-C function declaration was lowered to
-its exact external-function definition and occurs in a Clight definition
-list.
+Evidence that an unshadowed Surface-C declaration occurs in the Clight definition list at its
+exact lowering, including an internal function inherited from a header prototype.
 -/
 def LoweredFunctionDeclarationMember
     (context : Context)
@@ -1328,6 +1235,7 @@ def LoweredGlobalDefinitionMember
 section ByteComparisons
 
 attribute [local instance high] CertiLean.EmitC.Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 /- `redeclares` and `lowerItems` compare strings by their UTF-8 bytes (`Utf8.decEq`, which is
 `instDecidableEqString` by `Utf8.decEq_eq`), so that a kernel evaluation of an entry check does not decide
@@ -1539,83 +1447,25 @@ theorem lowerItems_induction {context : Context} {definedFunctions : List String
       exact nil stringTable
   | cons head rest inductionHypothesis =>
       cases head with
-      | «include» header =>
-          unfold lowerItems at lowering
-          cases lowering
-      | conditional condition thenItems elseItems =>
-          unfold lowerItems at lowering
-          cases lowering
-      | pragma body =>
-          unfold lowerItems at lowering
-          cases lowering
       | functionDeclaration declaration =>
-          unfold lowerItems at lowering
-          cases tailLowering : lowerItems context definedFunctions rest stringTable with
-          | error error =>
-              simp only [tailLowering, Bind.bind, Except.bind] at lowering
-              cases lowering
-          | ok tail =>
-              simp only [tailLowering, Bind.bind, Except.bind] at lowering
-              split at lowering
-              · next skipped =>
-                injection lowering with lowered_eq
-                subst lowered
-                rw [CertiLean.EmitC.Utf8.beq_eq, Bool.or_eq_true] at skipped
-                exact cons tailLowering (inductionHypothesis tailLowering)
-                  (.skip (skipped.symm.imp mem_of_redeclares id))
-              · cases declarationLowering : lowerFunctionDeclaration context declaration with
-                | error error =>
-                    simp only [declarationLowering] at lowering
-                    cases lowering
-                | ok definition =>
-                    simp only [declarationLowering, Pure.pure, Except.pure] at lowering
-                    injection lowering with lowered_eq
-                    subst lowered
-                    exact cons tailLowering (inductionHypothesis tailLowering)
-                      (.declaration declarationLowering)
+          lowering_cases lowering [lowerItems] with tail skipped definition
+          · subst lowered
+            rw [CertiLean.EmitC.Utf8.beq_eq, Bool.or_eq_true] at hskipped
+            exact cons htail (inductionHypothesis htail)
+              (.skip (hskipped.symm.imp mem_of_redeclares id))
+          · subst lowered
+            exact cons htail (inductionHypothesis htail) (.declaration hdefinition)
       | functionDefinition definition =>
-          unfold lowerItems at lowering
-          cases functionLowering : lowerFunction context definition stringTable with
-          | error error =>
-              simp only [functionLowering, Bind.bind, Except.bind] at lowering
-              cases lowering
-          | ok loweredFunction =>
-              cases tailLowering :
-                  lowerItems context definedFunctions rest loweredFunction.stringTable with
-              | error error =>
-                  simp only [functionLowering, tailLowering, Bind.bind, Except.bind] at lowering
-                  cases lowering
-              | ok tail =>
-                  cases identifierLookup : context.identifier definition.name with
-                  | none =>
-                      simp only [functionLowering, tailLowering, identifierLookup, Bind.bind,
-                        Except.bind] at lowering
-                      cases lowering
-                  | some identifier =>
-                      simp only [functionLowering, tailLowering, identifierLookup, Bind.bind,
-                        Except.bind, Pure.pure, Except.pure] at lowering
-                      injection lowering with lowered_eq
-                      subst lowered
-                      exact cons tailLowering (inductionHypothesis tailLowering)
-                        (.function identifierLookup functionLowering)
+          lowering_cases lowering [lowerItems] with loweredFunction tail identifier
+          subst lowered
+          exact cons htail (inductionHypothesis htail) (.function hidentifier hloweredFunction)
       | globalDefinition definition =>
+          lowering_cases lowering [lowerItems] with global tail
+          subst lowered
+          exact cons htail (inductionHypothesis htail) (.global hglobal)
+      | _ =>
           unfold lowerItems at lowering
-          cases globalLowering : lowerGlobalDefinition context definition with
-          | error error =>
-              simp only [globalLowering, Bind.bind, Except.bind] at lowering
-              cases lowering
-          | ok global =>
-              cases tailLowering : lowerItems context definedFunctions rest stringTable with
-              | error error =>
-                  simp only [globalLowering, tailLowering, Bind.bind, Except.bind] at lowering
-                  cases lowering
-              | ok tail =>
-                  simp only [globalLowering, tailLowering, Bind.bind, Except.bind, Pure.pure,
-                    Except.pure] at lowering
-                  injection lowering with lowered_eq
-                  subst lowered
-                  exact cons tailLowering (inductionHypothesis tailLowering)
-                    (.global globalLowering)
+          cases lowering
 
 /--
 Successful translation-unit item lowering preserves every Surface-C function
@@ -1841,6 +1691,7 @@ string-global ordering are retained as explicit program-boundary obligations.
 def lowerTranslationUnit (context : Context)
     (unit : Surface.TranslationUnit) :
     Result LoweredTranslationUnit := do
+  checkHeaderRedeclarations context unit.items
   let lowered ←
     lowerItems context
       (definedFunctionNames unit.items) unit.items {}
@@ -1873,28 +1724,8 @@ theorem lowerTranslationUnit_eq_ok {context : Context} {unit : Surface.Translati
         stringTable := items.stringTable
         stringGlobals := items.stringGlobals
       } := by
-  unfold lowerTranslationUnit at lowering
-  cases itemsLowering :
-      lowerItems context (definedFunctionNames unit.items) unit.items {} with
-  | error error =>
-      simp only [itemsLowering, Bind.bind, Except.bind] at lowering
-      cases lowering
-  | ok items =>
-      simp only [itemsLowering, Bind.bind, Except.bind] at lowering
-      cases bodiesLowering : headerDefinitions context unit.items with
-      | error error =>
-          simp only [bodiesLowering] at lowering
-          cases lowering
-      | ok bodies =>
-          simp only [bodiesLowering] at lowering
-          cases addresses : unresolvedAddresses items.definitions with
-          | nil =>
-              simp only [addresses, Pure.pure, Except.pure] at lowering
-              injection lowering with lowered_eq
-              exact ⟨items, bodies, rfl, rfl, addresses, lowered_eq.symm⟩
-          | cons identifier identifiers =>
-              simp only [addresses] at lowering
-              cases lowering
+  lowering_cases lowering [lowerTranslationUnit] with checked items bodies addresses
+  exact ⟨items, bodies, hitems, hbodies, haddresses, lowering.symm⟩
 
 /--
 Every identifier whose address an initializer of a variable of a successfully lowered translation
@@ -1944,7 +1775,7 @@ theorem lowerTranslationUnit_functionDefinition_mem
 /--
 Successful lowering of a complete generated-C translation unit preserves each
 function declaration whose name is not in `definedFunctionNames unit.items`
-as an exact external Clight function.
+at its exact Clight definition, internal when the declaration inherits its header definition.
 -/
 theorem lowerTranslationUnit_functionDeclaration_mem
     (context : Context)

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.CallSiteFrom
+import CertiLean.Runtime.Header.Inline.CallSiteOwned
 
 /-!
 # NON-VACUITY of `computes_of_callsReturnFrom`
@@ -40,5 +40,48 @@ example {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
   computes_of_callsReturnFrom namesNodup byValue length_eq casted reads
     fun {_ locals entryTemps _} _ =>
       ⟨_, ⟨rfl, rfl⟩, (body entryTemps).callsReturnFrom locals⟩
+
+private abbrev word := CertiLean.EmitC.ScalarClight.uint32Type
+private abbrev resultId : Clight.Ident := .bit0 .one
+
+private def constantFunction : Clight.Function :=
+  ⟨word, Clight.defaultCallingConvention, [], [], [], .return (some (.constInt 9 word))⟩
+
+private def caller : Clight.Function :=
+  ⟨word, Clight.defaultCallingConvention, [], [], [(resultId, word)], .sequence
+    (.call (some resultId) (.variable .one (functionType constantFunction)) [])
+    (.return (some (.tempVariable resultId word)))⟩
+
+private def program : CheckedProgram where
+  input := { compositeTypes := [], definitions := [(.one, .function (.internal constantFunction)),
+    (.bit1 .one, .function (.internal caller))], publicNames := [], main := .bit1 .one }
+  composites := CompositeEnvironment.empty
+  compositeCheck := rfl
+
+theorem framedResult (runtime : Concrete.Runtime.Interface) :
+    Computes program runtime caller [] (.int 9) := by
+  apply computes_of_callsReturnOwned (program := program) (runtime := runtime) (function := caller)
+    (arguments := []) (var := fun _ _ => none) (by decide) (by simp [caller]) rfl trivial
+    (fun impossible => by cases impossible)
+  intro initial locals entryTemps bodyMemory _
+  refine ⟨fun _ _ _ => True, trivial, .sequence ?_⟩
+  apply CallsReturnOwned.callFramed (S' := fun _ _ temps => temps resultId = some (.int 9))
+    (callee := constantFunction) (target := ⟨by decide, .head _, by decide⟩)
+  · intro memory var temps _
+    obtain ⟨calleeLocals, calleeTemps, entered, entry⟩ :=
+      functionEntry_nonempty program runtime constantFunction [] memory (by decide)
+        (by simp [constantFunction]) rfl
+    obtain ⟨finalMemory, free, kept⟩ := Memory.functionEntry_freeLocals program runtime entry
+    refine ⟨[], .int 9, finalMemory, rfl, kept.outside _,
+      ⟨⟨[runtime.emptyTrace, runtime.emptyTrace, runtime.emptyTrace], fun _ _ => ?_⟩⟩, ?_⟩
+    · exact .cons (.internalFunction entry) (.cons (.returnSome .constInt rfl free) (.single .returnState))
+    · simp [TempEnvironment.set]
+  · apply CallsReturnOwned.next
+    apply CallsReturnOwned.tail
+    intro memory var temps read
+    simp only [execStmt?, evalExpr?, read]
+    rfl
+
+#print axioms framedResult
 
 end CertiLeanTest.Header.CallSiteFrom

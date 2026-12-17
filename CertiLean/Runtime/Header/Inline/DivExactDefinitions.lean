@@ -10,10 +10,10 @@ import CertiLean.Runtime.Header.Inline.NatArithDefinitions
 /-!
 # The definitions of the exact quotients of `lean.h` in a lowered unit
 
-`lean_nat_div_exact` and `lean_int_div_exact` (lean.h:1707-1719, :1954-1976, Lean 4.35.0), the C
+`lean_nat_div_exact` and `lean_int_div_exact` (lean.h:1780-1792, :2052-2074, Lean 4.37.0), the C
 functions of `Nat.divExact` and `Int.divExact`, are `static inline` in `lean.h`. Their texts are
-those of `lean_nat_div` and `lean_int_div` (lean.h:1694-1705, :1930-1952) with the slow paths
-`lean_nat_big_div_exact` and `lean_int_big_div_exact` (lean.h:1623, :1833) in place of
+those of `lean_nat_div` and `lean_int_div` (lean.h:1767-1778, :2028-2050) with the slow paths
+`lean_nat_big_div_exact` and `lean_int_big_div_exact` (lean.h:1696, :1930) in place of
 `lean_nat_big_div` and `lean_int_big_div`. So their Clight1 bodies are
 `NatArithClight.Division.div.function` and `IntArithClight.Division.tdiv.function` at the
 identifier of the exact slow path (`Kind.functionIn`). `kindDefinitions` gives, for each, the

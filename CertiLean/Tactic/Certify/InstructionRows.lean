@@ -13,12 +13,12 @@ import CertiLean.Simulation.Concrete.Layers.StringAllocation
 # Instruction rows: the `lean.h` functions that the C file calls for instructions
 
 The header rows of the call route (`Calls.HeaderNode`) are keyed by the C symbol of a Lean
-`@[extern]` function. The C file also calls functions of `lean.h` for instructions: a `Nat`
-literal is `lean_unsigned_to_nat(n)` (or `lean_cstr_to_nat` from `2 ^ 32` on), a string literal
-`lean_mk_string_unchecked`, a partial application `lean_alloc_closure` and `lean_closure_set`, an
+`@[extern]` function. For a `Nat` literal the emitter selects `lean_unsigned_to_nat` below `2 ^ 32`,
+`lean_uint64_to_nat` on `[2 ^ 32, 2 ^ 64)`, and `lean_cstr_to_nat` from `2 ^ 64` on. A string literal
+calls `lean_mk_string_unchecked`, a partial application `lean_alloc_closure` and `lean_closure_set`, an
 application `lean_apply_1`, and `box`, `unbox`, `inc` and `dec` are `lean_box`, `lean_unbox`,
-`lean_inc_ref` and `lean_dec`. This module is the table of those symbols and of the other `lean.h`
-functions that the toolchain's C of a goal calls, one row each (`instructionRows`): where its call
+`lean_inc_ref` and `lean_dec`. For each symbol in `instructionRows` (which does not include the
+word wrapper), the table records where its call
 takes its transition in the Clight model of the program of a `Closing.Input` (`RowSource`: a body
 that the program defines, the rules of a runtime layer, and whether the dispatcher of the level-(3)
 claim stacks that layer), its value on the call route's values, and the theorems that give that
@@ -261,7 +261,7 @@ def instructionRows : List InstructionRow := [
     theorems := [``exists_stringAllocationMemory_of_literal,
       ``StringRuntimeLayer.string_external_of_stringAllocationMemory] },
   { symbol := "lean_cstr_to_nat", source := .layer ``CstrToNatRuntimeLayer.Call false
-    meaning := "a `Nat` literal from 2 ^ 32 on, from its decimal C string"
+    meaning := "a `Nat` literal from 2 ^ 64 on, from its decimal C string"
     theorems := [] },
   { symbol := "lean_inc", source := .layer ``RefCountRuntimeLayer.Call true
     meaning := "no effect on a tagged scalar; the count of a heap object, plus one"

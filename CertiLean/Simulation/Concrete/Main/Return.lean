@@ -1160,8 +1160,9 @@ noncomputable def finalize
     finalMemory_eq
   }
 
-/-- Complete the represented success-without-exit-code path. -/
-theorem noExit
+section Tails
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1184,6 +1185,11 @@ theorem noExit
       GeneratedMainSimulation.RunAfterInitializationLoweringData data)
     (returnCondition :
       GeneratedMainSimulation.ReturnResultConditionLoweringData data)
+
+include returnCondition
+
+/-- Complete the represented success-without-exit-code path. -/
+theorem noExit
     (noExitEq :
       GeneratedMainSimulation.ReturnResultNoExitLoweringData data)
     (program : CheckedProgram)
@@ -1252,28 +1258,6 @@ Complete the represented success-with-explicit-exit-code path; the tail
 returns the C `int` of the exit code.
 -/
 theorem exitCode
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtimeBoundary LP64ClightContext.context header main}
-    (adapter : EntryAdapter.Certificate executable)
-    {generatedCertificate :
-      GeneratedMain.Certificate adapter.occurrence}
-    {data :
-      GeneratedMainSimulation.InitializationPrefixLoweringData
-        generatedCertificate}
-    (conditionEq :
-      GeneratedMainSimulation.ResultIsOkLoweringWitness data)
-    (successEq :
-      GeneratedMainSimulation.RunAfterInitializationLoweringData data)
-    (returnCondition :
-      GeneratedMainSimulation.ReturnResultConditionLoweringData data)
     (exitEq :
       GeneratedMainSimulation.ReturnResultExitCodeLoweringData data)
     (program : CheckedProgram)
@@ -1344,28 +1328,6 @@ theorem exitCode
 
 /-- Complete the represented error-reporting path. -/
 theorem error
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtimeBoundary LP64ClightContext.context header main}
-    (adapter : EntryAdapter.Certificate executable)
-    {generatedCertificate :
-      GeneratedMain.Certificate adapter.occurrence}
-    {data :
-      GeneratedMainSimulation.InitializationPrefixLoweringData
-        generatedCertificate}
-    (conditionEq :
-      GeneratedMainSimulation.ResultIsOkLoweringWitness data)
-    (successEq :
-      GeneratedMainSimulation.RunAfterInitializationLoweringData data)
-    (returnCondition :
-      GeneratedMainSimulation.ReturnResultConditionLoweringData data)
     (errorEq :
       GeneratedMainSimulation.ReturnResultErrorLoweringData data)
     (program : CheckedProgram)
@@ -1439,5 +1401,7 @@ theorem error
     finalize := finalized.resources.finalize
     returnResult := .error returnResult
   }⟩
+
+end Tails
 
 end CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.Caller.GeneratedMain.SuccessfulTail

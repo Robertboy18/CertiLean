@@ -129,23 +129,9 @@ theorem CallsRefineWith.presentCallsOn
 
 namespace LocatedRecursiveWith
 
-/--
-**The ordinary call of a module member at its void parameters, from the calls of a
-precondition.** At an entry premise `good` that the argument setup keeps (`setupKeeps`) and that
-the store of the call's result keeps (`storeKeeps`), when the calls of `primitives` refine from the
-arguments that the C functions take at `ClightCallRunAt good` from the source states at which the
-precondition `precondition` holds of the call (`refined`), and `precondition` holds of the call on
-the values of its arguments at every state of the invariant (`callPre`), the `let` of an
-`OrdinaryCallLet` `call` that is not a tail call and preserves the invariant (`preserves`), whose
-name `functions` maps to `function` with the internal definition of `function` (`internal`), at a
-name that a declaration of `P` has (`declared`) and whose declarations have the void parameters of
-`call.parameters` (`mask`), with module-checked parameter and result types and variable arguments
-at the parameters that are not void, steps to its continuation `next`:
-`presentCallLetAt_of_lowering` at `pre := good ∧ invariant` and `post := good`, from the calls of
-`CallsRefineWith.presentCallsOn`, with the invariant added to the entry premise and dropped again
-(`intro_entryPremise`, `elim_entryPremise`), as `callLetAt_of_lowering` does.
--/
-theorem ordinaryCallLetOn
+section OrdinaryCallLet
+
+variable
     {frame : Option RootFrame}
     {invariant : Option (CertiLean.Runtime.State → Prop)}
     {program : CheckedProgram}
@@ -193,6 +179,26 @@ theorem ordinaryCallLetOn
           good outcome.laterAllocation evaluatedState outcome.callMemory →
           good outcome.laterAllocation (evaluatedState.write declaration.fvarId result)
             outcome.finalMemory)
+
+include setupKeeps storeKeeps
+
+/--
+**The ordinary call of a module member at its void parameters, from the calls of a
+precondition.** At an entry premise `good` that the argument setup keeps (`setupKeeps`) and that
+the store of the call's result keeps (`storeKeeps`), when the calls of `primitives` refine from the
+arguments that the C functions take at `ClightCallRunAt good` from the source states at which the
+precondition `precondition` holds of the call (`refined`), and `precondition` holds of the call on
+the values of its arguments at every state of the invariant (`callPre`), the `let` of an
+`OrdinaryCallLet` `call` that is not a tail call and preserves the invariant (`preserves`), whose
+name `functions` maps to `function` with the internal definition of `function` (`internal`), at a
+name that a declaration of `P` has (`declared`) and whose declarations have the void parameters of
+`call.parameters` (`mask`), with module-checked parameter and result types and variable arguments
+at the parameters that are not void, steps to its continuation `next`:
+`presentCallLetAt_of_lowering` at `pre := good ∧ invariant` and `post := good`, from the calls of
+`CallsRefineWith.presentCallsOn`, with the invariant added to the entry premise and dropped again
+(`intro_entryPremise`, `elim_entryPremise`), as `callLetAt_of_lowering` does.
+-/
+theorem ordinaryCallLetOn
     {precondition : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
     (refined :
       CallsRefineWith
@@ -263,53 +269,6 @@ non-void entries of the argument values: `ordinaryCallLetOn` at the precondition
 holds.
 -/
 theorem ordinaryCallLetAt
-    {frame : Option RootFrame}
-    {invariant : Option (CertiLean.Runtime.State → Prop)}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : CertiLean.Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (CertiLean.Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (CertiLean.Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {clightTail : List Clight.Statement}
-    {root : Option LexicalRoot}
-    {P : List (Decl .impure)}
-    {functions : Name → Option Clight.Function}
-    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (setupKeeps :
-      ∀ ⦃allocation laterAllocation : BlockAllocation⦄ ⦃sourceState : CertiLean.Runtime.State⦄
-        ⦃memory laterMemory : Memory.State⦄,
-        GeneratedFunctionStateRelation projectionIds program.composites targetLocals allocation
-            sourceState memory →
-          rootAllocation.Extends allocation → InvariantHolds invariant sourceState →
-          allocation.Extends laterAllocation →
-          laterAllocation.sourceNext = allocation.sourceNext →
-          memory.PreservesExistingBlocks laterMemory →
-          good allocation sourceState memory → good laterAllocation sourceState laterMemory)
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    (storeKeeps :
-      ∀ ⦃allocation : BlockAllocation⦄ ⦃sourceState evaluatedState : CertiLean.Runtime.State⦄
-        ⦃memory : Memory.State⦄ ⦃loweringState : ToClight.State⦄
-        ⦃destination : LetLocal directContext LP64ClightContext.context loweringState declaration⦄
-        ⦃result : CertiLean.Runtime.Value⦄
-        (outcome :
-          LetCallOutcome program runtime projectionIds targetLocals allocation sourceState
-            evaluatedState memory destination result),
-        rootAllocation.Extends outcome.laterAllocation →
-          InvariantHolds invariant (evaluatedState.write declaration.fvarId result) →
-          good outcome.laterAllocation evaluatedState outcome.callMemory →
-          good outcome.laterAllocation (evaluatedState.write declaration.fvarId result)
-            outcome.finalMemory)
     (refined :
       CallsRefineWith
         (fun name => EntriesRun (ClightCallRunAt good program runtime projectionIds) P name) P
@@ -340,6 +299,8 @@ theorem ordinaryCallLetAt
     (CallsRefineWith.imp refined fun _ _ _ _ _ _ _ entries _ => entries) call found internal
     notTail parameterTypes variables declared mask resultType (fun _ _ _ _ => trivial) preserves
     nextRecursive
+
+end OrdinaryCallLet
 
 /--
 **The ordinary call of a module member at its void parameters inside a warm root frame.** Inside

@@ -846,6 +846,7 @@ ScalarTypedCallRefinesWith 6: #[ParametersRepresent entry, ParametersClaimed ent
 HeaderContractShapedCallRefines 1: #[ParametersShaped entry, CountsReady caller, MpzTied caller] / #[CountsReady caller, MpzTied caller]
 HeaderContractScalarShapedCallRefines 1: #[ParametersShaped entry, CountsReady caller, MpzTied caller, ScalarHeapReady caller] / #[CountsReady caller, MpzTied caller, ScalarHeapReady caller]
 HeaderNatArithShapedCallRefines 1: #[ParametersShaped entry, CountsReady caller, MpzTied caller] / #[CountsReady caller, MpzTied caller]
+HeaderNatArithScalarShapedCallRefines 1: #[ParametersShaped entry, CountsReady caller, MpzTied caller, ScalarHeapReady caller] / #[CountsReady caller, MpzTied caller, ScalarHeapReady caller]
 HeaderContractShapedModuleCallRefines 1: #[ParametersShaped entry, CountsReady caller, MpzTied caller] / #[CountsReady caller, MpzTied caller]
 HeaderNatArithShapedModuleCallRefines 1: #[ParametersShaped entry, CountsReady caller, MpzTied caller] / #[CountsReady caller, MpzTied caller]
 HeaderContractWarmShapedCallRefines 2: #[ParametersShaped entry, CountsReady caller, MpzTied caller, StaticValues.PlacedAt caller, OnceStatics.Warm caller] / #[CountsReady caller, MpzTied caller, StaticValues.PlacedAt caller, OnceStatics.Warm caller]
@@ -872,6 +873,7 @@ TaggedStaticsCountedRefines 6: #[StaticValues.PlacedAt caller, OnceStatics.Warm 
       (``CertiLean.EndToEnd.HeaderContractShapedCallRefines, 1, noShape),
       (``CertiLean.EndToEnd.HeaderContractScalarShapedCallRefines, 1, noShape),
       (``CertiLean.EndToEnd.HeaderNatArithShapedCallRefines, 1, noShape),
+      (``CertiLean.EndToEnd.HeaderNatArithScalarShapedCallRefines, 1, noShape),
       (``CertiLean.EndToEnd.HeaderContractShapedModuleCallRefines, 1, noShape),
       (``CertiLean.EndToEnd.HeaderNatArithShapedModuleCallRefines, 1, noShape),
       (``CertiLean.EndToEnd.HeaderContractWarmShapedCallRefines, 2, noShape),
@@ -904,5 +906,21 @@ classified. -/
 /-- info: #[] -/
 #guard_msgs in
 #eval unclassifiedClaims
+
+open Lean.Elab.Command in
+set_option maxHeartbeats 800000 in
+#guard_msgs (drop info, drop warning, all) in
+run_cmd withoutModifyingEnv do
+  elabCommand (← `(certilean Fin.succ))
+  elabCommand (← `(certilean Std.DHashMap.Raw.Internal.numBuckets))
+  let env ← getEnv
+  let natClaim := `Fin.succ.certified.refines
+  let arrayClaim := `Std.DHashMap.Raw.Internal.numBuckets.certified.refines
+  unless claimPremises env natClaim == some #[] && claimScope env natClaim ==
+      natArithScope ++ ", at the MPZ ghost tied to the entry world and heap" do
+    throwError "incorrect Nat arithmetic module claim"
+  unless claimArray env arrayClaim && claimPremises env arrayClaim == some gatedArrayPremises &&
+      claimScope env arrayClaim == headerGatedArrayScope do
+    throwError "incorrect array module caller ties, domains or header runtime"
 
 end CertiLeanTest.Certify.ClaimReport

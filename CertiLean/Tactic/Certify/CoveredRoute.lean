@@ -396,7 +396,7 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
   let env ← getEnv
   let messages := (← getThe Core.State).messages
   tryCatchRuntimeEx (do
-    let ns := context.f ++ `certified
+    let ns := certileanNamespace (← getEnv) context.f
     let inputE := mkConst (ns ++ `input)
     let inlineName := ns ++ `inline_closure
     let inlineHeartbeats ← hooks.addTheorem inlineName

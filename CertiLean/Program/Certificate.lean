@@ -46,47 +46,6 @@ theorem ProgramGlobalEnvironmentLaws.functionDereference
   simpa [ClightSemantics.fundefType] using
     laws.fundefDereference (.internal function) block
 
-def ProgramGlobalEnvironmentLaws.resolveFunctionMemberWithoutLocals
-    {model : ClightSemantics.Model}
-    {program : Clight.ProgramInput}
-    {memory : model.Memory}
-    (laws : ProgramGlobalEnvironmentLaws model program memory)
-    (definitionNamesNodup :
-      (program.definitions.map Prod.fst).Nodup)
-    {identifier : Clight.Ident}
-    {function : Clight.Fundef}
-    (member :
-      (identifier, .function function) ∈ program.definitions) :
-    ProgramFundefResolution model memory identifier function := by
-  let resolution :=
-    laws.functionDefinitionResolution definitionNamesNodup
-      identifier function member
-  exact
-    { block := resolution.block
-      value := model.pointerValue resolution.block model.zeroOffset
-      symbol := resolution.symbol
-      dereference :=
-        laws.fundefDereference function resolution.block
-      findFunction := by
-        rw [laws.findFunctionAtZero, resolution.functionPointer] }
-
-def ProgramGlobalEnvironmentLaws.resolveFunctionMember
-    {model : ClightSemantics.Model}
-    {program : Clight.ProgramInput}
-    {memory : model.Memory}
-    (laws : ProgramGlobalEnvironmentLaws model program memory)
-    (definitionNamesNodup :
-      (program.definitions.map Prod.fst).Nodup)
-    {identifier : Clight.Ident}
-    {function : Clight.Fundef}
-    (member :
-      (identifier, .function function) ∈ program.definitions)
-    (locals : ClightSemantics.LocalEnvironment model)
-    (localAbsent : locals identifier = none) :
-    GlobalFundefResolution model locals memory identifier function :=
-  (laws.resolveFunctionMemberWithoutLocals
-      definitionNamesNodup member).withLocals locals localAbsent
-
 def ProgramGlobalEnvironmentLaws.toProgramGlobalEnvironment
     {model : ClightSemantics.Model}
     {program : Clight.ProgramInput}
@@ -182,18 +141,11 @@ private theorem lowerM_mapM_length
       {initialState finalState : ToClight.State},
       (inputs.mapM function).run initialState =
           .ok (outputs, finalState) →
-        outputs.length = inputs.length
-  | [], outputs, initialState, finalState, lowered => by
-      simp only [List.mapM_nil, Pure.pure] at lowered
-      cases lowered
-      rfl
-  | input :: inputs, outputs, initialState, finalState, lowered => by
-      lowering_cases lowered
-        with ⟨output, middleState⟩ ⟨tailOutputs, tailState⟩
-      obtain ⟨rfl, -⟩ := lowered
-      simp only [List.length_cons]
-      exact congrArg (fun length => length + 1)
-        (lowerM_mapM_length function htailOutputs)
+        outputs.length = inputs.length := by
+  intro inputs outputs initialState finalState lowered
+  exact Readiness.mapM_run_ok_induction (function := function)
+    (motive := fun inputs _ outputs _ => outputs.length = inputs.length) (fun _ => rfl)
+    (fun _ _ _ _ _ _ _ _ _ (length_eq : List.length _ = List.length _) => by simp [length_eq]) lowered
 
 /--
 Successful whole-function lowering preserves the number of source
@@ -671,22 +623,7 @@ theorem AssembledFunctionDeclarationResolution.callShape
       ClightSemantics.fundefType resolution.function =
         .function arguments result
           (ToClight.declarationCallingConvention declaration) := by
-  have lowering_eq := resolution.lowering_eq
-  unfold ToClight.lowerFunctionDeclaration at lowering_eq
-  rw [identifier_eq, arguments_eq, result_eq] at lowering_eq
-  simp only [Bind.bind, Except.bind, Pure.pure, Except.pure] at lowering_eq
-  have pair_eq := Except.ok.inj lowering_eq
-  constructor
-  · exact (congrArg Prod.fst pair_eq).symm
-  · have type_eq :=
-      congrArg
-        (fun definition : Clight.Ident × Clight.GlobDef =>
-          match definition.2 with
-          | .function function =>
-              ClightSemantics.fundefType function
-          | .variable _ => .void)
-        pair_eq
-    simpa only [ClightSemantics.fundefType] using type_eq.symm
+  exact ToClight.lowerFunctionDeclaration_callShape resolution.lowering_eq identifier_eq arguments_eq result_eq
 
 /--
 Successful lowering of an assembled internal function fixes both the selected

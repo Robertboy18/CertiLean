@@ -98,7 +98,8 @@ theorem mem_externNames_of_uint64ToNat {name : Name}
 theorem ExternLink.mem_primNames {name : Name} {function : Clight.Function}
     (linked : ExternLink name function) : name ∈ Source.primNames := by
   rcases linked with ⟨_, _, found, -, -⟩ | found | found | found
-  · exact List.mem_append_right _ (Source.rowOf?_mem (rowOf?_of_rowBodyOf? found))
+  · exact List.mem_append_right _
+      (List.mem_cons_of_mem _ (Source.rowOf?_mem (rowOf?_of_rowBodyOf? found)))
   · obtain ⟨kind, kindFound, -⟩ := Option.map_eq_some_iff.1 found
     exact List.mem_append_left _ (mem_externNames_of_narrowToNat
       (Source.ScalarKind.mem_narrowToNatNames
@@ -153,7 +154,8 @@ theorem callsRefine_externLinks
       cases named : Source.rowOf? d.name with
       | none => rfl
       | some _ =>
-        exact absurd (List.mem_append_right _ (Source.rowOf?_mem named)) (undeclared d member)
+        exact absurd (List.mem_append_right _ (List.mem_cons_of_mem _ (Source.rowOf?_mem named)))
+          (undeclared d member)
     exact callsRefine_rows program runtime projectionIds (links := [(name, function)])
       (List.forall_mem_singleton.2 row) rows name arguments state finalState result call function
       List.lookup_cons_self

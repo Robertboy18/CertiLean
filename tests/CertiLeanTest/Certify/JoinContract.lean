@@ -37,7 +37,7 @@ of each side of the route:
   decided again without the routes of the inline-closure header and keeps the rejection of the
   callee route;
 * `pickBig` is `pick` with the weight `2 ^ 32`, at least `UInt32.size`, which the generated C
-  builds with `lean_cstr_to_nat`: no body validator has a step for that `let`, so the join route
+  builds with `lean_uint64_to_nat`: no body validator has a step for that `let`, so the join route
   does not take the body and it keeps the rejection of the selection.
 -/
 

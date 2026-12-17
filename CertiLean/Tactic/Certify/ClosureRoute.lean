@@ -1369,7 +1369,9 @@ def certifyClosure (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluati
     spent.modify fun (nodes, costs) => (nodes, costs.push cost)
   let fail {α : Type} (reason : String) : DecisionM α :=
     throwThe Rejection { rejection with reason := s!"{rejection.reason}\n  closure: {reason}" }
-  let ns := f ++ `certified
+  let spec := specName (← getEnv) f
+  let ns := spec ++ `certified
+  let computesDecl := computesName spec
   let mut mark ← Mark.now
   let some definition := evaluation.definitions[index]?
     | fail s!"{f} has no C definition in the evaluation"
@@ -1423,7 +1425,7 @@ def certifyClosure (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluati
   let identifier := LP64ClightContext.sourceIdentifier definition.definition.name
   let target : Calls.Node := {
     name := f, index, function, identifier, input := inputE, signature
-    computes := computesName f }
+    computes := computesDecl }
   -- The `Computes` theorem of the root, derived under the recursion limit `recordingRecDepth`:
   -- under the default limit the derivation of goal 4 (`Bool.eq_false_or_eq_true`, toolchain list)
   -- stops with 'maximum recursion depth has been reached'.
@@ -1431,7 +1433,7 @@ def certifyClosure (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluati
     tryCatchRuntimeEx (withOptions (maxRecDepth.set · recordingRecDepth) do
       let (proof, w) ← rootComputes walk runtime shape function functionE arguments
       let type ← inferType proof
-      let cost ← addCallsTheorem (computesName f) type proof
+      let cost ← addCallsTheorem computesDecl type proof
         s!"At `{runtimeText}`, the call of the Clight function of `{f}` in `{programName}` on no argument returns \
           `{← ppExpr w}` from every memory, to every continuation \
           (`Runtime.Header.Inline.Computes`): `computes_of_callsReturnOwned` on the derivation \
@@ -1444,7 +1446,7 @@ def certifyClosure (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluati
   let computesKernel ← match ← computesAttempt with
     | .ok (_, cost) => pure cost
     | .error reason => fail s!"the body of {f}: {reason}"
-  push (← StepCost.since mark "computes" [computesName f] computesKernel)
+  push (← StepCost.since mark "computes" [computesDecl] computesKernel)
   mark ← Mark.now
   let totalName := ns ++ `total
   let totalAttempt : TermElabM (Except String KernelCost) := do
@@ -1452,8 +1454,8 @@ def certifyClosure (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluati
       let definitions := Calls.dispatcherDefinitions evaluation
       let functions := closureFunctions definitions identifier shape.code
       let bignums ← closureBignums definitions functions
-      let fn := mkLambda `a .default signature.inputType (mkConst f)
-      let computes := mkLambda `a .default signature.inputType (mkConst (computesName f))
+      let fn := mkLambda `a .default signature.inputType (mkConst spec)
+      let computes := mkLambda `a .default signature.inputType (mkConst computesDecl)
       let value ← closureTotal programE walk.namesNodup functions bignums target depth functionE
         fn computes
       let type ← inferType value
@@ -1461,7 +1463,7 @@ def certifyClosure (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluati
         (`Source.Claim.TotalCorrect` over `Source.Claim.clightSystem`) at `{runtimeText}`: every \
         execution of the Clight function of `{f}` from a call with a call continuation, from \
         every memory, ends, and every outcome at which it ends is the Clight value of the \
-        scalar of `{f}`. From `{computesName f}`, by \
+        scalar of `{spec}`. From `{computesDecl}`, by \
         `Tactic.Header.totalCorrect_of_computes_applyCalleesCheck{if depth == 1 then "" else "_tower"}` \
         over the functions that the \
         Clight function of `{f}`, its code and the callees of `lean_apply_1` reach \
@@ -1474,22 +1476,13 @@ def certifyClosure (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluati
   push (← StepCost.since mark "total" [totalName] totalKernel)
   let kernelHeartbeats := kernelHeartbeats ++
     #[(s!"computes {f}", computesKernel.heartbeats), ("total", totalKernel.heartbeats)]
-  let theorems := #[computesName f, totalName]
+  let theorems := #[computesDecl, totalName]
   mark ← Mark.now
-  let found ← inPhase "A (audit)" (Axioms.offenders theorems Axioms.defaultAllowed)
-  unless found.isEmpty do
-    reject "A (audit)" s!"axioms outside {Axioms.defaultAllowed}: \
-      {found.toList.map fun (name, axioms) => s!"{name}: {axioms.toList}"}"
-  let axioms ← inPhase "A (audit)" do
-    let mut all : Array Name := #[]
-    for name in theorems do
-      for axiomName in ← collectAxioms name do
-        unless all.contains axiomName do all := all.push axiomName
-    return all
+  let axioms ← auditedAxioms theorems.toList
   push (← StepCost.since mark "audit" [])
   return {
     fragment := "closure"
-    refines := computesName f, kind := .computes
+    refines := computesDecl, kind := .computes
     returns? := none
     returnsReason? := some s!"the Computes theorem of the closure route is at `{runtimeText}`, \
       and `EndToEnd.Returns.of_computes` takes it at every runtime interface"

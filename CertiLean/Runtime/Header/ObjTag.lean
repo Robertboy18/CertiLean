@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Runtime.Header.Inline.ObjectTagDefinitions
 import CertiLean.Runtime.Header.Value
 
 /-!
@@ -29,8 +30,6 @@ open CertiLean.CompCert.V318
 
 open CertiLean.EmitC
 
-export CertiLean.EmitC.ScalarClight (signedIntType uint8Type uint32Type uint64Type)
-
 def taggedScalarObjectValue
     (model : ClightSemantics.Model)
     (payload : Nat) : model.Value :=
@@ -51,114 +50,9 @@ def taggedScalarResultValue
     (payload : Nat) : model.Value :=
   model.intValue (UInt32.ofNat payload)
 
-structure Identifiers extends ObjectHeaderIdentifiers where
-  isScalar : Clight.Ident
-  unbox : Clight.Ident
-  pointerTag : Clight.Ident
-  objectTag : Clight.Ident
-  unboxTemporary : Clight.Ident
-  pointerTagTemporary : Clight.Ident
-  isScalarTemporary : Clight.Ident
-
-def functionExpression
-    (identifier : Clight.Ident)
-    (ids : Identifiers)
-    (result : Clight.CType) :
-    Clight.Expr :=
-  .variable identifier (ids.unaryFunctionType result)
-
-export CertiLean.EmitC.ScalarClight (one)
-
-def unboxExpression (ids : Identifiers) : Clight.Expr :=
-  .binary .shiftRight
-    (.cast ids.objectArgument uint64Type)
-    one
-    uint64Type
-
-def pointerTagExpression (ids : Identifiers) : Clight.Expr :=
-  .field
-    (.dereference ids.objectArgument ids.objectType)
-    ids.tagField
-    signedIntType
-
 /-- The adapted header's out-of-line `lean_is_scalar` declaration. -/
 def isScalarFundef (ids : Identifiers) : Clight.Fundef :=
   AdaptedHeader.isScalarFundef ids.objectPointerType
-
-def unboxFunction (ids : Identifiers) : Clight.Function where
-  returnType := uint64Type
-  callingConvention := Clight.defaultCallingConvention
-  parameters := [(ids.objectParameter, ids.objectPointerType)]
-  variables := []
-  temporaries := []
-  body := .return (some (unboxExpression ids))
-
-def pointerTagFunction (ids : Identifiers) : Clight.Function where
-  returnType := uint8Type
-  callingConvention := Clight.defaultCallingConvention
-  parameters := [(ids.objectParameter, ids.objectPointerType)]
-  variables := []
-  temporaries := []
-  body := .return (some (pointerTagExpression ids))
-
-def isScalarCall (ids : Identifiers) : Clight.Statement :=
-  .call (some ids.isScalarTemporary)
-    (functionExpression ids.isScalar ids uint8Type)
-    [ids.objectArgument]
-
-def unboxCall (ids : Identifiers) : Clight.Statement :=
-  .call (some ids.unboxTemporary)
-    (functionExpression ids.unbox ids uint64Type)
-    [ids.objectArgument]
-
-def pointerTagCall (ids : Identifiers) : Clight.Statement :=
-  .call (some ids.pointerTagTemporary)
-    (functionExpression ids.pointerTag ids uint8Type)
-    [ids.objectArgument]
-
-def scalarBranch (ids : Identifiers) : Clight.Statement :=
-  .sequence
-    (Clight.Statement.makeSeq [unboxCall ids])
-    (.return
-      (some
-        (.tempVariable ids.unboxTemporary uint64Type)))
-
-def heapBranch (ids : Identifiers) : Clight.Statement :=
-  .sequence
-    (Clight.Statement.makeSeq [pointerTagCall ids])
-    (.return
-      (some
-        (.tempVariable ids.pointerTagTemporary uint8Type)))
-
-def objectTagCondition (ids : Identifiers) : Clight.Expr :=
-  .tempVariable ids.isScalarTemporary uint8Type
-
-def objectTagBody (ids : Identifiers) : Clight.Statement :=
-  .sequence
-    (Clight.Statement.makeSeq [isScalarCall ids])
-    (.ifThenElse
-      (objectTagCondition ids)
-      (scalarBranch ids)
-      (heapBranch ids))
-
-/--
-`lean_obj_tag` as CompCert 3.18 emits it. `SimplExpr` translates both branches
-before the condition, so `_t'1` (`unboxTemporary`) and `_t'2`
-(`pointerTagTemporary`) belong to the branches and `_t'3`
-(`isScalarTemporary`) to the `lean_is_scalar` call; the temporaries are listed
-newest first, as in `fn_temps`.
--/
-def objectTagFunction (ids : Identifiers) : Clight.Function where
-  returnType := uint32Type
-  callingConvention := Clight.defaultCallingConvention
-  parameters := [(ids.objectParameter, ids.objectPointerType)]
-  variables := []
-  temporaries := [
-    (ids.isScalarTemporary, uint8Type),
-    (ids.pointerTagTemporary, uint8Type),
-    (ids.unboxTemporary, uint64Type)
-  ]
-  body := objectTagBody ids
 
 def definitions (ids : Identifiers) :
     List (Clight.Ident × Clight.GlobDef) := [

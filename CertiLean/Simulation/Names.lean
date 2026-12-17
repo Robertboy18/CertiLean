@@ -78,42 +78,18 @@ theorem namedParameterMap_parameterNamesAvoid
       parameters.mapM Direct.parameterToSurface =
         .ok surfaceParameters) :
     ParameterNamesAvoid selectedName surfaceParameters := by
-  induction parameters generalizing surfaceParameters with
-  | nil =>
-      simp only [List.mapM_nil] at emitted
-      injection emitted with parameters_eq
-      subst surfaceParameters
-      intro parameter member
-      simp at member
-  | cons parameter parameters inductionHypothesis =>
-      cases typeEmission :
-          Direct.ofImpureType parameter.type with
-      | error error =>
-          simp only [List.mapM_cons, Direct.parameterToSurface,
-            typeEmission] at emitted
-          cases emitted
-      | ok type =>
-          cases restEmission :
-              parameters.mapM Direct.parameterToSurface with
-          | error error =>
-              simp only [List.mapM_cons, Direct.parameterToSurface,
-                typeEmission, restEmission] at emitted
-              cases emitted
-          | ok rest =>
-              have restSafe := inductionHypothesis restEmission
-              simp only [List.mapM_cons, Direct.parameterToSurface,
-                typeEmission, restEmission] at emitted
-              injection emitted with parameters_eq
-              subst surfaceParameters
-              intro emittedParameter member
-              simp only [List.mem_cons] at member
-              rcases member with member | member
-              · cases member
-                intro equality
-                exact
-                  binder_ne parameter.binderName
-                    (Option.some.inj equality)
-              · exact restSafe emittedParameter member
+  intro candidate member
+  obtain ⟨parameter, _, emission⟩ := Readiness.mapM_ok_exists_input emitted member
+  cases typeEmission : Direct.ofImpureType parameter.type with
+  | error error =>
+      simp only [Direct.parameterToSurface, typeEmission] at emission
+      cases emission
+  | ok type =>
+      simp only [Direct.parameterToSurface, typeEmission] at emission
+      injection emission with parameter_eq
+      subst parameter_eq
+      intro equality
+      exact binder_ne parameter.binderName (Option.some.inj equality)
 
 /-- Function-parameter emission avoids the selected source name. -/
 theorem emitDefinitionParameters_parameterNamesAvoid
@@ -290,17 +266,10 @@ theorem lowerParameters_preservesVariables
     (context : ToClight.Context)
     (parameters : List Surface.Parameter) :
     ToClight.PreservesVariables
-      (parameters.mapM (ToClight.addParameter context)) := by
-  induction parameters with
-  | nil =>
-      rw [List.mapM_nil]
-      exact ToClight.PreservesVariables.pure []
-  | cons parameter parameters inductionHypothesis =>
-      rw [List.mapM_cons]
-      exact
-        (ToClight.addParameter_preservesVariables context parameter).bind
-          fun _ => inductionHypothesis.bind
-            fun _ => ToClight.PreservesVariables.pure _
+      (parameters.mapM (ToClight.addParameter context)) :=
+  EmitC.Readiness.mapM_closed (m := ToClight.LowerM)
+    (property := fun computation => ToClight.PreservesVariables computation) ToClight.PreservesVariables.pure
+    (fun head tail => head.bind tail) (ToClight.addParameter_preservesVariables context) parameters
 
 /--
 Lowering parameters whose source names avoid the selected name cannot return
@@ -320,117 +289,88 @@ theorem lowerParameters_identifierAbsent
     (lowered :
       (parameters.mapM (ToClight.addParameter context)).run initialState =
         .ok (results, finalState)) :
-    selectedIdentifier ∉ results.map Prod.fst := by
-  induction parameters generalizing
-      initialState finalState results with
-  | nil =>
-      simp only [List.mapM_nil] at lowered
-      injection lowered with output_eq
-      cases output_eq
-      simp
-  | cons parameter parameters inductionHypothesis =>
-      cases headLowering :
-          (ToClight.addParameter context parameter).run initialState with
-      | error error =>
-          rw [List.mapM_cons, StateT.run_bind, headLowering] at lowered
-          cases lowered
-      | ok pair =>
-          obtain ⟨head, middleState⟩ := pair
-          rw [List.mapM_cons, StateT.run_bind, headLowering] at lowered
-          simp only [Bind.bind, Except.bind] at lowered
-          unfold StateT.bind StateT.run at lowered
-          dsimp at lowered
-          cases tailLowering :
-              (parameters.mapM
-                (ToClight.addParameter context)).run middleState with
+    selectedIdentifier ∉ results.map Prod.fst :=
+  EmitC.Readiness.mapM_run_ok_induction (function := ToClight.addParameter context)
+    (motive := fun (parameters : List Surface.Parameter) _ (results : List (Clight.Ident × Clight.CType)) _ =>
+      ParameterNamesAvoid selectedName parameters → selectedIdentifier ∉ results.map Prod.fst)
+    (fun _ _ => by simp)
+    (fun parameter head parameters tailResults initialState middleState _ headLowering _
+        (inductionHypothesis :
+          ParameterNamesAvoid selectedName parameters → selectedIdentifier ∉ tailResults.map Prod.fst)
+        (safe : ParameterNamesAvoid selectedName (parameter :: parameters)) => by
+      have headSafe :
+          parameter.name ≠ some selectedName :=
+        safe parameter (by simp)
+      have tailSafe :
+          ParameterNamesAvoid selectedName parameters := by
+        intro tailParameter member
+        exact safe tailParameter (by simp [member])
+      have tailAbsent := inductionHypothesis tailSafe
+      cases name_eq : parameter.name with
+      | none =>
+          simp only [ToClight.addParameter, name_eq]
+            at headLowering
+          cases headLowering
+      | some name =>
+          have name_ne :
+              name ≠ selectedName := by
+            intro equality
+            apply headSafe
+            simpa [equality] using name_eq
+          have originalHeadLowering := headLowering
+          simp only [ToClight.addParameter, name_eq]
+            at headLowering
+          cases identifierLowering :
+              (ToClight.resolveIdentifier context name).run
+                initialState with
           | error error =>
-              change
-                parameters.mapM
-                    (ToClight.addParameter context) middleState =
-                  .error error at tailLowering
-              rw [tailLowering] at lowered
-              cases lowered
+              rw [StateT.run_bind, identifierLowering]
+                at headLowering
+              cases headLowering
           | ok pair =>
-              obtain ⟨tail, tailState⟩ := pair
+              obtain ⟨identifier, identifierState⟩ := pair
+              rw [StateT.run_bind, identifierLowering]
+                at headLowering
               change
-                parameters.mapM
-                    (ToClight.addParameter context) middleState =
-                  .ok (tail, tailState) at tailLowering
-              rw [tailLowering] at lowered
-              cases lowered
-              have headSafe :
-                  parameter.name ≠ some selectedName :=
-                safe parameter (by simp)
-              have tailSafe :
-                  ParameterNamesAvoid selectedName parameters := by
-                intro tailParameter member
-                exact safe tailParameter (by simp [member])
-              have tailAbsent :=
-                inductionHypothesis tailSafe tailLowering
-              cases name_eq : parameter.name with
-              | none =>
-                  simp only [ToClight.addParameter, name_eq]
-                    at headLowering
-                  cases headLowering
-              | some name =>
-                  have name_ne :
-                      name ≠ selectedName := by
-                    intro equality
-                    apply headSafe
-                    simpa [equality] using name_eq
-                  have originalHeadLowering := headLowering
-                  simp only [ToClight.addParameter, name_eq]
-                    at headLowering
-                  cases identifierLowering :
-                      (ToClight.resolveIdentifier context name).run
-                        initialState with
-                  | error error =>
-                      rw [StateT.run_bind, identifierLowering]
-                        at headLowering
-                      cases headLowering
-                  | ok pair =>
-                      obtain ⟨identifier, identifierState⟩ := pair
-                      rw [StateT.run_bind, identifierLowering]
-                        at headLowering
-                      change
-                        ((do
-                            let type ←
-                              ToClight.ofType context parameter.type
-                            ToClight.addLocal {
-                              sourceName := name
-                              identifier := identifier
-                              type := type
-                              kind := .variable
-                            }
-                            pure (identifier, type)) :
-                          ToClight.LowerM
-                            (Clight.Ident × Clight.CType)).run
-                              identifierState =
-                            .ok (head, middleState)
-                        at headLowering
-                      rw [StateT.run_bind] at headLowering
-                      cases type_eq :
-                          ToClight.ofType context parameter.type with
-                      | error error =>
-                          simp [liftM, MonadLiftT.monadLift,
-                            MonadLift.monadLift, type_eq,
-                            Bind.bind, Except.bind] at headLowering
-                      | ok clightType =>
-                          have identifier_eq :=
-                            (ToClight.resolveIdentifier_success
-                              identifierLowering).1
-                          have head_eq :=
-                            ToClight.addParameter_result
-                              name_eq identifier_eq type_eq
-                                originalHeadLowering
-                          have identifier_ne :
-                              identifier ≠ selectedIdentifier :=
-                            ToClight.Context.SourceIdentifiersInjective.identifiers_ne
-                              injective name_ne identifier_eq
-                                selectedResolved
-                          rw [head_eq]
-                          simp only [List.map_cons, List.mem_cons, not_or]
-                          exact ⟨identifier_ne.symm, tailAbsent⟩
+                ((do
+                    let type ←
+                      ToClight.ofType context parameter.type
+                    ToClight.addLocal {
+                      sourceName := name
+                      identifier := identifier
+                      type := type
+                      kind := .variable
+                    }
+                    pure (identifier, type)) :
+                  ToClight.LowerM
+                    (Clight.Ident × Clight.CType)).run
+                      identifierState =
+                    .ok (head, middleState)
+                at headLowering
+              rw [StateT.run_bind] at headLowering
+              cases type_eq :
+                  ToClight.ofType context parameter.type with
+              | error error =>
+                  simp [liftM, MonadLiftT.monadLift,
+                    MonadLift.monadLift, type_eq,
+                    Bind.bind, Except.bind] at headLowering
+              | ok clightType =>
+                  have identifier_eq :=
+                    (ToClight.resolveIdentifier_success
+                      identifierLowering).1
+                  have head_eq :=
+                    ToClight.addParameter_result
+                      name_eq identifier_eq type_eq
+                        originalHeadLowering
+                  have identifier_ne :
+                      identifier ≠ selectedIdentifier :=
+                    ToClight.Context.SourceIdentifiersInjective.identifiers_ne
+                      injective name_ne identifier_eq
+                        selectedResolved
+                  rw [head_eq]
+                  simp only [List.map_cons, List.mem_cons, not_or]
+                  exact ⟨identifier_ne.symm, tailAbsent⟩)
+    lowered safe
 
 /-- Ownership-operation names are separated from every generated name family. -/
 theorem ownershipNameSeparation

@@ -169,8 +169,8 @@ theorem ContractLine.checkCountedWith_free {drops : Bool} {excluded : List Name}
       have free := ContractLine.checkCountedWith_free line.2
       exact ⟨.dec free.1, .dec free.2⟩
   | .cases (.mk _ _ _ ⟨_⟩), line => by
-      simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
-      have free := ContractLine.checkCountedWithAlternativeList_free line.2
+      simp only [ContractLine.checkCountedWith] at line
+      have free := ContractLine.checkCountedWithAlternativeList_free line
       exact ⟨.cases fun alternative member => (free alternative member).1,
         .cases fun alternative member => (free alternative member).2⟩
   | .fun .., line | .jp .., line | .jmp .., line | .oset .., line | .setTag .., line
@@ -241,8 +241,8 @@ theorem ContractLine.checkCountedWith_selectAlt {drops : Bool} {excluded : List 
       ∀ fvarId ∈ countedReturnIds body, fvarId ∈ countedReturnIds (.cases cases) := by
   obtain ⟨_, _, _, ⟨alternatives⟩⟩ := cases
   obtain ⟨alternative, member, rfl⟩ := selectAlt?_mem selection
-  simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
-  exact ⟨ContractLine.checkCountedWith_of_alternativeList line.2 alternative member,
+  simp only [ContractLine.checkCountedWith] at line
+  exact ⟨ContractLine.checkCountedWith_of_alternativeList line alternative member,
     fun _ found => ContractLine.countedLets_of_mem_alternatives member found,
     fun _ found => mem_countedReturnIdsList member found⟩
 

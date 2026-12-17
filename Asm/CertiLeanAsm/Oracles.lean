@@ -20,10 +20,7 @@ and every configuration:
   (`def_eval`);
 - `allocation` and `enumeration`: the oracles that look a function up in such a table, by the
   decidable equality of RTL and LTL functions (derived here, with the `ToExpr` instances of RTL
-  syntax that the closed terms of the tables need);
-- the kernel variants `Tunneling.tunnel_program.kernel` and `transf_clight_program.kernel` with
-  `transf_clight_program.kernel_eq` (`#kernel_variant`), which let the kernel evaluate the whole
-  compiler.
+  syntax that the closed terms of the tables need).
 
 The kernel then checks a compile equation at the oracles of the tables of one program by
 evaluation (for example `Compiled.compile` and `Witness.compiled`).
@@ -121,14 +118,3 @@ def orders (table : List (RTL.function × LTL.function)) (p : Cfrontend.Clight.p
 end Oracles
 
 end CertiLean
-
-/--
-info: CompCert4Lean.Backend.Tunneling.tunnel_program.kernel: 22 variants; WellFounded.fix in [CompCert4Lean.Lib.UnionFind.UF.repr,
- _private.CompCert4Lean.Backend.Tunneling.0.CompCert4Lean.Backend.Tunneling.recordCondsCore]
--/
-#guard_msgs in
-#kernel_variant CompCert4Lean.Backend.Tunneling.tunnel_program
-
-/-- info: CompCert4Lean.Driver.Compiler.transf_clight_program.kernel: 3 variants; WellFounded.fix in [] -/
-#guard_msgs in
-#kernel_variant reuse CompCert4Lean.Driver.Compiler.transf_clight_program

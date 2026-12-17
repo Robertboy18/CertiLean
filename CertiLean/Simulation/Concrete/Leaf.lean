@@ -315,11 +315,9 @@ theorem returnLeafResourcesOf
       resultRelated := resultRelated
     }⟩
 
-/--
-Construct the exact concrete resources for a terminal return: `returnLeafResourcesOf` at
-`ResultRelation`.
--/
-theorem returnLeafResources
+section ReturnLeaf
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -348,6 +346,14 @@ theorem returnLeafResources
     (sourceTyped :
       SourceStateTyped directContext sourceState)
     (rootExtension : rootAllocation.Extends allocation)
+
+include entry sourceTyped rootExtension
+
+/--
+Construct the exact concrete resources for a terminal return: `returnLeafResourcesOf` at
+`ResultRelation`.
+-/
+theorem returnLeafResources
     (sourceRead : sourceState.read fvarId = some sourceValue) :
     Nonempty
       (ReturnLeafResources
@@ -364,34 +370,6 @@ Construct the exact recursive derivation for a return, followed by
 the Clight statements `clightTail`.
 -/
 theorem returnSimulation
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {functionEntry :
-      ClightSemantics.FunctionEntry (clightModel program runtime)}
-    {lowered : ToClight.LoweredFunction}
-    {continuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {rootAllocation allocation : BlockAllocation}
-    {targetMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceState : Runtime.State}
-    {fvarId : Lean.FVarId}
-    {sourceValue : Runtime.Value}
-    (entry :
-      AllocationEntryRelation program runtime projectionIds directContext
-        lowered.function loweringState targetLocals targetTemps allocation
-        targetMemory sourceJoins sourceState (.return fvarId))
-    (sourceTyped :
-      SourceStateTyped directContext sourceState)
-    (rootExtension : rootAllocation.Extends allocation)
     (sourceRead : sourceState.read fvarId = some sourceValue)
     (clightTail : List Clight.Statement := []) :
     Nonempty
@@ -409,14 +387,11 @@ theorem returnSimulation
     ⟨resources⟩
   exact ⟨resources.recursive clightTail⟩
 
-/--
-Construct the concrete resources for a terminal unreachable. The
-complete program resolves the emitted call of `lean_internal_panic_unreachable`
-to the external declaration retained by `header`, the emitted function names
-keep that global atom free of generated locals, and the entry state relation
-holds at the memory of the call. Nothing is assumed about the call returning.
--/
-theorem unreachableLeafResources
+end ReturnLeaf
+
+section UnreachableLeaf
+
+variable
     {moduleName : Lean.Name}
     {declarationNames : Array Lean.Name}
     {output : String}
@@ -458,6 +433,17 @@ theorem unreachableLeafResources
       AllocationEntryRelation program runtime projectionIds directContext
         lowered.function loweringState targetLocals targetTemps allocation
         targetMemory sourceJoins sourceState (.unreach type))
+
+include environment header entry
+
+/--
+Construct the concrete resources for a terminal unreachable. The
+complete program resolves the emitted call of `lean_internal_panic_unreachable`
+to the external declaration retained by `header`, the emitted function names
+keep that global atom free of generated locals, and the entry state relation
+holds at the memory of the call. Nothing is assumed about the call returning.
+-/
+theorem unreachableLeafResources
     (rootExtension : rootAllocation.Extends allocation) :
     Nonempty
       (UnreachableLeafResources
@@ -540,47 +526,6 @@ emitted block reaches the Clight call of the noreturn
 relation holds at that call.
 -/
 theorem unreachableSimulation
-    {moduleName : Lean.Name}
-    {declarationNames : Array Lean.Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {functionEntry :
-      ClightSemantics.FunctionEntry (clightModel program runtime)}
-    {lowered : ToClight.LoweredFunction}
-    {continuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {rootAllocation allocation : BlockAllocation}
-    {targetMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceState : Runtime.State}
-    {type : Lean.Expr}
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (header :
-      UnreachableHeaderClight.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    (entry :
-      AllocationEntryRelation program runtime projectionIds directContext
-        lowered.function loweringState targetLocals targetTemps allocation
-        targetMemory sourceJoins sourceState (.unreach type))
     (rootExtension : rootAllocation.Extends allocation) :
     Nonempty
       (RecursiveSimulation.RecursiveBasicBlockSimulation
@@ -598,6 +543,8 @@ theorem unreachableSimulation
         environment header rootExtension with
     ⟨resources⟩
   exact ⟨resources.recursive⟩
+
+end UnreachableLeaf
 
 end AllocationEntryRelation
 

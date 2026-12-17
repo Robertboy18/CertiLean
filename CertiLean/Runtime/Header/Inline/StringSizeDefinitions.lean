@@ -9,7 +9,7 @@ import CertiLean.Runtime.Header.Inline.NatToIntDefinitions
 /-!
 # The Clight bodies of `lean_to_string`, `lean_string_size` and `lean_string_utf8_byte_size`
 
-The CompCert 3.18 Clight of the Lean 4.35.0 runtime-header functions behind the extern
+The CompCert 3.18 Clight of the Lean 4.37.0 runtime-header functions behind the extern
 `String.utf8ByteSize`, before `SimplLocals` (the parameters live in memory, `.variable`):
 
     static inline lean_string_object * lean_to_string(lean_object * o) {
@@ -19,7 +19,7 @@ The CompCert 3.18 Clight of the Lean 4.35.0 runtime-header functions behind the 
     static inline lean_obj_res lean_string_utf8_byte_size(b_lean_obj_arg s) {
         return lean_box(lean_string_size(s) - 1); }
 
-(lean.h:752, 1423 and 1495).
+(lean.h:776, 1454 and 1559).
 
 The `assert` is empty, as `lean.h` defines it under `NDEBUG` (lean.h:71-78), and contributes no
 statement, as for `lean_scalar_to_int` (`NatCompareClight.clight1ScalarToIntFunction`).

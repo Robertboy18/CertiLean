@@ -696,8 +696,8 @@ theorem CoveredScalarJoinsReadyWith.countedReturnRecursiveWith
           (fun {_} {_} next => by
             rw [projection_eq] at next ⊢
             exact LocatedEntryRelation.countedHolderFieldsScalarReadsRecursiveWith reads nonempty
-              positions certificate composites_eq getters functionNames compatibility littleEndian
-              (fun held => held) ScalarHeapReady.keepsLetAssign
+              positions certificate composites_eq (fun _ => getters) functionNames compatibility
+              littleEndian (fun _ {_ _ _} held => held) ScalarHeapReady.keepsLetAssign
               (fun declaration member {_} {_} holds => holds.writeFresh
                 (fun other inside => readsFresh declaration member other
                   (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ inside)))

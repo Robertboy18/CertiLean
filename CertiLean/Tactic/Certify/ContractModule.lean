@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.Contract.CountedModule
 import CertiLean.Runtime.Contract.DropsModule
+import CertiLean.Runtime.Contract.BoxDropsModule
 import CertiLean.Runtime.Contract.DropsOnceModule
 import CertiLean.Runtime.Contract.FieldsModule
 import CertiLean.Runtime.Contract.Module
@@ -31,6 +32,7 @@ import CertiLean.Tactic.Header.IntArithOnceModule
 import CertiLean.Tactic.Header.NatArithOnceModule
 import CertiLean.Tactic.Header.NatArithCountedModule
 import CertiLean.Tactic.Header.NatArithDropsHeader
+import CertiLean.Tactic.Header.ObjectTagDrops
 import CertiLean.Tactic.Header.NatArithDropsModule
 import CertiLean.Tactic.Header.NatAbsDropsTables
 import CertiLean.Tactic.Header.NatAbsNatArithTables
@@ -571,6 +573,52 @@ def candidate (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f :
               all.all (ContractLine.checkCounted [] []) ||
               (all.all (ContractLine.checkCountedWith true [] []) &&
                 (countedBigLetsModule declarations (bigResultNames declarations) ||
+                  deepSetsModule declarations
+                    (deepSetsOf declarations (bigResultNames declarations))
+                    (bigResultNames declarations)))) &&
+              (!ofNat || members.length > 1 || withDrops) &&
+              (ofNat || calls || withDrops || remainderReads) then
+            some header
+          else none
+        | _ => none
+      | _, _, _ => none
+    | none => none
+  | _ => none
+
+/-- The contract candidate with explicit measured members. Empty roots retain `candidate`. -/
+def candidateWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name)
+    (memberRoots : List Name := []) : Option Bool :=
+  if memberRoots.isEmpty then candidate lp64Compiled? f else
+  match lp64Compiled? with
+  | some (.ok evaluation) =>
+    match evaluation.definitions.findIdx? (·.declaration.name == f) with
+    | some index =>
+      let alone := moduleAlone evaluation index
+      match evaluation.definitions[index]?,
+          Module.membersWithRoots? evaluation index memberRoots alone,
+          Module.memberBodiesWithRoots? evaluation index memberRoots alone with
+      | some definition, some members, some (_, bodies) =>
+        match definition.declaration.value with
+        | .code code =>
+          let all := code :: bodies
+          let declarations := members.filterMap fun i =>
+            (evaluation.definitions[i]?).map (·.declaration)
+          let ofNat := all.any fun body => (Module.codeCalls body).contains ``Int.ofNat
+          let calls := all.any ContractHeader.callsContract
+          let intCalls := all.any callsIntOther
+          let objectTags := all.any fun body => (Module.codeCalls body).contains ``getObjTagNat
+          let header := all.any Module.projects || objectTags
+          let withDrops := !header && !intCalls && all.any fun body =>
+            (ContractHeader.callsContract body || callsIntRemainder body) &&
+              !ContractLine.checkCounted [] [] body
+          let remainderReads := !intCalls && !ofNat && all.any callsIntRemainder &&
+            all.any fun body => !(Once.codeReads evaluation.functions body).isEmpty
+          if all.length == members.length && (all.all (ContractLine.check [] []) ||
+              all.all (ContractLine.checkCounted [] []) ||
+              (all.all (ContractLine.checkCountedWith true [] []) &&
+                (countedBigLetsModule declarations (bigResultNames declarations) ||
+                  (objectTags && countedBigLetsModuleWithBoxes declarations
+                    (bigResultNames declarations)) ||
                   deepSetsModule declarations
                     (deepSetsOf declarations (bigResultNames declarations))
                     (bigResultNames declarations)))) &&
@@ -1254,6 +1302,34 @@ def memberRuntimeProfile (drops header : Bool) (inputE programE globalsE entry e
       programE globalsE ghostE)
   return (runtimeE, ← Module.profileAtInput inputE profileE)
 
+/-- The existing member profile with an explicitly checked object-tag target in the counted
+header-drops mode. Every other mode retains `memberRuntimeProfile`. -/
+def memberRuntimeProfileWithObjectTags (drops header : Bool)
+    (inputE programE globalsE entry entryHeap : Expr)
+    (natArith intArith : Bool) (natCalls : Bool := false) (arrayNodup? : Option Expr := none)
+    (natAbs : Bool := false) (objectTags : Bool := false) : MetaM (Expr × Expr) := do
+  unless objectTags do
+    return ← memberRuntimeProfile drops header inputE programE globalsE entry entryHeap
+      natArith intArith natCalls arrayNodup? natAbs
+  unless drops && header && !natArith && !intArith && !natCalls &&
+      arrayNodup?.isNone && !natAbs do
+    throwError "object-tag target requires the counted header-drops profile"
+  let ghostE := mkApp (mkConst ``MpzGhost.headed)
+    (mkApp2 (mkConst ``MpzGhost.withWord) entry entryHeap)
+  let inline := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let some dataE := (← headerRuntime programE)[0]? | throwError "unexpected header runtime"
+  let names ← mkAppOptM ``EmitC.Program.Certificate.definitionNamesNodup
+    #[none, none, none, none, none, none, none, none,
+      mkApp (mkConst ``Closing.Input.programCertificate) inputE]
+  let profile := mkAppN (mkConst ``BodyProfile.headerObjectTagDrops)
+    #[inputE, inline, globalsE, ghostE, names]
+  let .forallE _ wrapper _ _ ← inferType profile
+    | throwError "unexpected checked object-tag profile"
+  let some (_, lhs, rhs) := wrapper.eq?
+    | throwError "unexpected object-tag wrapper equality"
+  let wrapperProof ← Body.kernelProveEq lhs rhs
+  return (← mkAppM ``ContractLayer.extend #[dataE, ghostE], mkApp profile wrapperProof)
+
 /-- The type of the next premise of the statement `type` after the arguments `arguments`. -/
 def binderAt (type : Expr) (arguments : Array Expr) : MetaM Expr := do
   let .forallE _ binder _ _ ← Meta.instantiateForall type arguments
@@ -1313,14 +1389,16 @@ neither the witness without node checks nor the witness with them. With the hook
 that its definition names are distinct, it takes a module with count steps whose bodies call an
 operation of the `Array` table (see the module docstring). The table of the ground statics is
 closed under the fields of their constructor statics at the declarations `recorded`
-(`Statics.closeReads`).
+(`Statics.closeReads`). With `fieldsSeen?` the shaped validator claims no fields shape
+(`ContractOnceShaped.claimMembers`).
 -/
-def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool)
-    (headers : List Calls.HeaderNode) (linksE linkedE : Expr) (reads : List Once.Read := [])
-    (arrayExternals? : Option (Expr → Expr → TermElabM Expr) := none)
-    (recorded : Array (Decl .impure) := #[]) (shapedOnce : Bool := false) :
+def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context : Module.Context)
+    (header : Bool) (headers : List Calls.HeaderNode) (linksE linkedE : Expr) (reads : List Once.Read)
+    (arrayExternals? : Option (Expr → Expr → TermElabM Expr))
+    (recorded : Array (Decl .impure)) (shapedOnce : Bool)
+    (fieldsSeen? : Option (IO.Ref Bool) := none) :
     TermElabM (Array (Name × Nat)) := do
-  let ns := context.f ++ `certified
+  let ns := certileanNamespace (← getEnv) context.f
   let inputType := mkConst ``Closing.Input
   let inputE := mkConst (ns ++ `input)
   let programE := mkConst (ns ++ `program)
@@ -1389,7 +1467,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool)
   if array && !headers.isEmpty then
     throwError "array: a body of the module calls a function of a header row, which the route at \
       the reads of the `Array` table does not take"
-  let (callees, calleeCosts) ← Module.addMembers hooks context header
+  let (callees, calleeCosts) ← Module.addMembersWithRoots memberRoots hooks context header
   let mut costs : Array (Name × Nat) := calleeCosts
   let members : Array Module.Member :=
     #[{ name := context.f, input := inputE, ready := mkConst (ns ++ `ready),
@@ -1451,7 +1529,13 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool)
     (header || !countedBigLetsModule declarations bigNames) &&
     !warmBigLetsModule declarations warmReads &&
     markedWarmModule declarations warmReads markedNamesList (marksOf markEntries)
-  let fields := !array && drops && !countedBigLetsModule declarations bigNames &&
+  -- The measured object-tag callers use the same counted claim, with typed tagged boxes.
+  let objectTags := header && counted && drops && !array && !natArith && !callsIntKinds &&
+    !callsTable && !callsNatToInt && !natAbs && !marked && warmReads.isEmpty &&
+    countedBigLetsModuleWithBoxes declarations bigNames &&
+    bodies.any fun body => (Module.codeCalls body).contains ``getObjTagNat
+  let fields := !objectTags && !array && drops &&
+    !countedBigLetsModule declarations bigNames &&
     deepSetsModule declarations sets bigNames && !marked
   -- With drops at the LP64 header without projected fields, the calls of the table: the runtime
   -- `NatExternal.extend`, the profile `BodyProfile.natCallAt` and the claim of
@@ -1712,7 +1796,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool)
       that the shaped validator takes (`Shaped.memberShape?`); members with an increment or a \
       decrement that is not persistent: {ContractOnceShaped.countedNames declarations}"
   -- The members that pass a parameter to a shaped member claim it too (`claimMembers`).
-  let claims ← if shapedOnce then ContractOnceShaped.claimMembers declarations shaped
+  let claims ← if shapedOnce then ContractOnceShaped.claimMembers declarations shaped fieldsSeen?
     else pure []
   if shapedOnce then
     if let some (caller, callee, localId) :=
@@ -1820,15 +1904,15 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool)
     let mut heartbeats? : Option Nat := none
     -- At the reads of the `Array` table only the witness with node checks: its `arrayCall` nodes
     -- check the calls of the table (`BodyProfile.checkArrayCall`).
-    for checkNodes in (if array || natCalls then [true] else [false, true]) do
+    for checkNodes in (if array || natCalls || objectTags then [true] else [false, true]) do
       let (type, value, witness) ←
         withLocalDeclD `entry blockAllocation fun entry =>
         withLocalDeclD `entryHeap heapType fun entryHeap => do
           -- At a filtered input, the profile at the header of its certificate
           -- (`ContractHeader.runtimeProfileOf`, `Module.profileAtInput`).
-          let (runtimeE, profileE) ← memberRuntimeProfile drops header member.input programM globalsE
+          let (runtimeE, profileE) ← memberRuntimeProfileWithObjectTags drops header member.input programM globalsE
             entry entryHeap natArith intArith natCalls
-            (← arrayNodup? member.input) natAbsTables
+            (← arrayNodup? member.input) natAbsTables objectTags
           let calleeE ← Module.generatedCalleeE true member.input member.ready programM runtimeE
           let searchContext : Body.SearchContext :=
             { profile := profileE, module := moduleE, P := declarationsE, callee := calleeE,
@@ -1933,7 +2017,9 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool)
       natAbsTables markedTables
   -- Several members with self calls in tail position: the same claim `claim`, from the module
   -- claim at `tails = true`.
-  let claimTheorem := if !tailMembers then claimTheorem
+  let claimTheorem := if objectTags then
+      ``Closing.Input.CalleeEntryReady.countedDropsModuleCallRefinesOverWithBoxes_linked
+    else if !tailMembers then claimTheorem
     else if fields then
       ``Closing.Input.CalleeEntryReady.deepSetsNatArithModuleTailsCallRefinesOver_linked
     else if natCalls then
@@ -2087,8 +2173,9 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool)
         mkLambdaFVars #[member] (mkApp p (mkApp declarationOf member)).headBeta
       let proofs ← members.toList.mapIdxM fun index member => do
         let programM := mkApp (mkConst ``Closing.Input.program) member.input
-        let (runtimeM, profileM) ← memberRuntimeProfile drops header member.input programM globalsE
+        let (runtimeM, profileM) ← memberRuntimeProfileWithObjectTags drops header member.input programM globalsE
           entry entryHeap natArith intArith natCalls (← arrayNodup? member.input) natAbsTables
+            objectTags
         let idsM := (← inferType profileM).getAppArgs[2]!
         if once || tables then
           -- The callee of the line route (`LineCalleeReady.callee`, unfolded), with the premise
@@ -2335,37 +2422,57 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool)
         costs := costs.push (ns ++ `owned_big, heartbeats)
   return costs
 
-/-- `certify` at the once reads `reads`, the hook `arrayExternals?` and the declarations
-`recorded`, with the environment restored when it throws: the names of the theorems with the
-kernel's heartbeats, or the error, which says why the route does not take `context.f` (a member's
-witness with holes under the contract profile names the member). -/
-def attempt (hooks : Module.Hooks) (context : Module.Context) (header : Bool)
+/-- Certify without explicit member roots. -/
+def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool)
     (headers : List Calls.HeaderNode) (linksE linkedE : Expr) (reads : List Once.Read := [])
     (arrayExternals? : Option (Expr → Expr → TermElabM Expr) := none)
-    (recorded : Array (Decl .impure) := #[]) :
+    (recorded : Array (Decl .impure) := #[]) (shapedOnce : Bool := false)
+    (fieldsSeen? : Option (IO.Ref Bool) := none) :
+    TermElabM (Array (Name × Nat)) :=
+  certifyWithRoots [] hooks context header headers linksE linkedE reads arrayExternals? recorded
+    shapedOnce fieldsSeen?
+
+/-- `certifyWithRoots` at the once reads `reads`, the hook `arrayExternals?` and the declarations
+`recorded`, with the environment restored when it throws: the names of the theorems with the
+kernel's heartbeats, or the error, which says why the route does not take `context.f` (a member's
+witness with holes under the contract profile names the member). With `fieldsSeen?` the retry with
+the shaped validator claims no fields shape and sets `fieldsSeen?` where it would. -/
+def attemptWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context : Module.Context)
+    (header : Bool) (headers : List Calls.HeaderNode) (linksE linkedE : Expr) (reads : List Once.Read)
+    (arrayExternals? : Option (Expr → Expr → TermElabM Expr))
+    (recorded : Array (Decl .impure)) (fieldsSeen? : Option (IO.Ref Bool) := none) :
     TermElabM (Except String (Array (Name × Nat))) := do
   let env ← getEnv
   try
     return .ok
-      (← certify hooks context header headers linksE linkedE reads arrayExternals? recorded)
+      (← certifyWithRoots memberRoots hooks context header headers linksE linkedE reads
+        arrayExternals? recorded (shapedOnce := false))
   catch error =>
     setEnv env
     let message ← error.toMessageData.toString
     -- A member with an object `cases` at the inline-closure header: the route with the shaped
-    -- validator (`certify` at `shapedOnce`), at the once reads, or at none for a module with
+    -- validator (`certifyWithRoots` at `shapedOnce`), at the once reads, or at none for a module with
     -- callees (a body alone keeps the single-body routes), keeping the first error when it fails.
     unless header && (!reads.isEmpty || context.members.length > 1) &&
         (message.splitOn "(`BodyModule.validateShaped`)").length > 1 do
       return .error message
     try
-      return .ok (← certify hooks context header headers linksE linkedE reads arrayExternals?
-        recorded (shapedOnce := true))
+      return .ok (← certifyWithRoots memberRoots hooks context header headers linksE linkedE reads
+        arrayExternals? recorded (shapedOnce := true) fieldsSeen?)
     catch shapedError =>
       setEnv env
       -- Without members that the shaped validator takes, the route fails as before.
       let shapedMessage ← shapedError.toMessageData.toString
       if shapedMessage == message then return .error message
       return .error (message ++ "; with the shaped validator: " ++ shapedMessage)
+
+/-- Try ordinary contract certification without explicit member roots. -/
+def attempt (hooks : Module.Hooks) (context : Module.Context) (header : Bool)
+    (headers : List Calls.HeaderNode) (linksE linkedE : Expr) (reads : List Once.Read := [])
+    (arrayExternals? : Option (Expr → Expr → TermElabM Expr) := none)
+    (recorded : Array (Decl .impure) := #[]) (fieldsSeen? : Option (IO.Ref Bool) := none) :
+    TermElabM (Except String (Array (Name × Nat))) :=
+  attemptWithRoots [] hooks context header headers linksE linkedE reads arrayExternals? recorded fieldsSeen?
 
 /-- The text between the reason of a rejection and the error of the route (`rejection`). -/
 def failureMark : String := "; the contract module route fails: "

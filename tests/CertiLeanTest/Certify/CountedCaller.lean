@@ -52,10 +52,12 @@ at `EndToEnd.CountedNatArithModuleCallRefines`.
 `remainderOf` calls `remainderMember`, a call of `Nat.mod`, whose `lean_nat_mod` returns its first
 argument itself on a zero divisor: the claims without count steps exclude it (their premise
 `noMod`), so the route certifies the module with count steps, at
-`EndToEnd.CountedNatArithModuleCallRefines`. It certifies `zeroFin` the same way, the zero of
-`Fin n` at an instance of `NeZero n` (`Fin.ofNat n 0`, a call of `Nat.mod` in the member
-`zeroFin._redArg`), and `someZeroFin`, the same inside `some`. Each is one example: the route takes
-every module whose bodies pass `ContractLine.checkCounted` and call `Nat.mod`.
+`EndToEnd.CountedNatArithModuleCallRefines`. The route takes every module whose bodies pass
+`ContractLine.checkCounted` and call `Nat.mod`. In Lean 4.37, `zeroFin`, the zero of `Fin n` at an
+instance of `NeZero n`, instead records one declaration that returns the natural literal zero;
+there is no `zeroFin._redArg` member. Its supplementary theorem `zeroFin_counted` retains the
+counted Nat-arithmetic claim at that singleton module by certifying the literal and return under
+the counted runtime. `someZeroFin` exercises the same source expression inside `some`.
 
 `pickOwnedOf` calls `pickOwned`, which has owned arguments and releases the argument it drops (a
 `dec` of one reference that is not persistent): `pickOwnedOf.certified.refines` is the
@@ -317,21 +319,77 @@ example : CountedNatArithModuleCallRefines remainderOf.certified.program
     remainderOf.certified.function remainderOf.certified.declaration remainderOf.certified.code :=
   remainderOf.certified.refines
 
-/-- The zero of `Fin n` at an instance of `NeZero n` (`Fin.ofNat n 0`, a call of `Nat.mod`): the
-compiler drops the instance in `zeroFin._redArg`, so the module is `[zeroFin, zeroFin._redArg]`. -/
-def zeroFin (n : Nat) [NeZero n] : Inhabited (Fin n) := ⟨Fin.ofNat n 0⟩
+/-- The zero of `Fin n` at an instance of `NeZero n`. The 4.37 body returns a natural literal. -/
+@[instance_reducible] def zeroFin (n : Nat) [NeZero n] : Inhabited (Fin n) := ⟨Fin.ofNat n 0⟩
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
+#guard_msgs in
 certilean zeroFin
 
-/-- The claim of `zeroFin` at its module. -/
-example : CountedNatArithModuleCallRefines zeroFin.certified.program
-    (List.map Closing.Input.declaration
-      [zeroFin.certified.input,
-        zeroFin.certified.callee.CertiLean.Tactic.CountedCallerTests.zeroFin._redArg.input])
+open Lean.Compiler.LCNF CertiLean.CompCert.V318.Concrete.Runtime CertiLean.EmitC
+  CertiLean.Tactic.Header in
+/-- A singleton function that binds and returns a small natural literal refines in the counted
+Nat-arithmetic runtime. The entry and body facts belong to the same generated input. -/
+theorem countedSingletonLiteralReturn {input : Closing.Input} (ready : input.CalleeEntryReady)
+    (body : input.CalleeBody) {binding : LetDecl .impure} {literal : Nat}
+    (shape : input.code = .let binding (.return binding.fvarId))
+    (value : binding.value = .lit (.nat literal)) (range : literal < UInt32.size)
+    (objectType : Direct.isObjectType binding.type = true) :
+    CountedNatArithModuleCallRefines input.program ([input].map Closing.Input.declaration)
+      input.function input.declaration input.code := by
+  let selection : Closing.ContractSelection := {
+    selected := fun _ => false
+    ids := Contract.NatComparison.slicesIdentifiers
+    ofNatSelected := fun _ _ => false
+    ofNatIds := fun _ => OfNatClight.sliceIdentifiers
+    ofIntSelected := fun _ => false
+    ofIntIds := fun _ => OfNatClight.sliceIdentifiers
+    scalarToInt64 := Contract.OfNat.scalarToInt64Identifier
+    ofBitVecSelected := fun _ => false
+    ofBitVecIds := fun _ => OfNatClight.sliceIdentifiers
+    ofBitVecMk := Contract.OfBitVec.mkIdentifiers
+    decIds := Contract.OfBitVec.decIdentifiers }
+  have sliced : selection.Slices input.program := by constructor <;> simp [selection]
+  have mapped : input.contractModuleFunctionsNat [input] [] selection false
+      Contract.IntOfNat.lp64Identifiers [] input.declaration.name = some input.function := by
+    simp [Closing.Input.contractModuleFunctionsNat, Closing.Input.contractModuleFunctions,
+      Closing.moduleFunctions]
+  refine ready.countedNatArithModuleCallRefinesOver_linked (members := [input]) [] (by simp)
+    (base := dispatcher input.program) (projectionIds := dispatcherIds)
+    (dataRuntimeIncludes_dispatcher input.program).isScalar sliced
+    (intIds := Contract.IntOfNat.lp64Identifiers) (natSelected := []) (by simp) ?_ ?_
+    (checked := []) (excluded := []) ?_ (by simp) ready.value mapped
+  · intro entry entryHeap declaration member
+    obtain rfl : declaration = input.declaration := by simpa using member
+    let ghost := MpzGhost.withWord entry entryHeap
+    let runtime := ContractLayer.extend (NatArithRun.extend (dispatcher input.program) ghost) ghost
+    let callee := ready.callee body input.program runtime
+    refine ⟨callee, rfl, rfl, mapped, ?_⟩
+    change CalleeBodyReadyAt _ _ _ _ _ _ _ callee true [] input.code
+    rw [shape]
+    exact .natural (Classical.choice input.headerCertificates.2)
+      (prims_withPartialApply_literalRefinement _) value range objectType (.return _)
+  · simpa using ready.notExtern
+  · apply Closing.Input.contractModuleLines
+    · have small : literal < 2 ^ 63 := Nat.lt_of_lt_of_le range (by decide)
+      simp [shape, ContractLine.checkCounted, ContractLine.checkCountedWith,
+        value, ContractLine.checkValue, small]
+    · simpa using ready.value
+
+/-- The ordinary generated claim of `zeroFin` remains at the dispatcher. -/
+example : CallRefines zeroFin.certified.program zeroFin.certified.function
+    zeroFin.certified.declaration zeroFin.certified.code := zeroFin.certified.refines
+
+/-- The stronger counted claim of the actual singleton recorded for `zeroFin`. -/
+theorem zeroFin_counted : CountedNatArithModuleCallRefines zeroFin.certified.program
+    (List.map Closing.Input.declaration [zeroFin.certified.input])
     zeroFin.certified.function zeroFin.certified.declaration zeroFin.certified.code :=
-  zeroFin.certified.refines
+  countedSingletonLiteralReturn zeroFin.certified.ready.toCalleeEntryReady
+    zeroFin.certified.ready.calleeBody (literal := 0) rfl rfl (by decide) rfl
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms zeroFin_counted
 
 /-- The zero of `Fin n` inside `some`: a constructor after the call of `Nat.mod`. -/
 def someZeroFin (n : Nat) [NeZero n] : Option (Fin n) := some (Fin.ofNat n 0)

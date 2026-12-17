@@ -206,13 +206,14 @@ end CertiLean.EmitC.Simulation
 ## Deterministic lowering of call-valued literals
 
 Natural and string literals are emitted as calls into the Lean runtime. This
-module proves the exact checked lowering of all three generated call shapes:
+module proves the exact checked lowering of the following generated call shapes:
 
 * an unsigned immediate passed to `lean_unsigned_to_nat`;
 * a decimal string passed to `lean_cstr_to_nat`;
 * a byte string and its two lengths passed to `lean_mk_string_unchecked`.
 
-String-global registration and temporary allocation are kept explicit because
+The word route is certified separately in `Let/Word.lean` and included in the total
+`NaturalLiteralLowering` certificate. String-global registration and temporary allocation are kept explicit because
 both are real state transitions of the Surface-C to Clight lowerer.
 -/
 
@@ -254,7 +255,7 @@ def naturalUnsignedSurfaceValue
     Direct.unsignedToNatParameterTypes [argument]
 
 /-- The Surface-C call `lean_cstr_to_nat` on the decimal string of `value`, emitted for a natural literal of at least
-`UInt32.size`. -/
+`UInt64.size`. -/
 def naturalCstrSurfaceValue
     (directContext : Direct.Context)
     (value : Nat) : Surface.Expr :=
@@ -262,6 +263,48 @@ def naturalCstrSurfaceValue
     LiteralHeaderClight.cstrToNatName .leanObjectPointer
     (Direct.cstrToNatParameterTypes directContext)
     [.string (toString value) directContext.target.charSignedness]
+
+/-- The wide literal let uses a word argument until the first value outside `uint64_t`. -/
+def naturalWideSurfaceValue (directContext : Direct.Context) (value : Nat) : Surface.Expr :=
+  if value < UInt64.size then
+    Direct.runtimeCallWithPrototype "lean_uint64_to_nat" .leanObjectPointer [.uint64]
+      [.integer value .unsignedLongLong (.longLong .unsigned)]
+  else naturalCstrSurfaceValue directContext value
+
+theorem emitLet_wideNatural {directContext : Direct.Context} {clightContext : ToClight.Context}
+    {loweringState : ToClight.State} {declaration : LetDecl .impure}
+    (compatibility : NatLiteralTargetCompatibility directContext clightContext)
+    (destination : LetLocal directContext clightContext loweringState declaration) {value : Nat}
+    (range : ¬ value < UInt32.size) (valueShape : declaration.value = .lit (.nat value)) :
+    Direct.emitLet directContext declaration = .ok [scalarLiteralSurfaceStatement destination
+      (naturalWideSurfaceValue directContext value)] := by
+  have emitted : Direct.emitLiteralValue directContext (.nat value) =
+      .ok (naturalWideSurfaceValue directContext value) := by
+    by_cases word : value < UInt64.size
+    · rw [Direct.emitLiteralValue_nat_uint64 directContext range word]
+      simp [naturalWideSurfaceValue, word, Direct.integerLiteral, Surface.integerLiteralType,
+        Surface.fitsUnsignedDecimal, compatibility.target_eq, compatibility.longLong_supported,
+        Pure.pure, Except.pure]
+      rfl
+    · simpa [naturalWideSurfaceValue, word, naturalCstrSurfaceValue, LiteralHeaderClight.cstrToNatName]
+        using Direct.emitLiteralValue_nat_decimal directContext word
+  exact SemanticBridge.emitLet_literal_assignment valueShape destination.typeEmission emitted
+
+/-- Invert successful prefix lowering without assuming that the wide literal has a decimal string. -/
+theorem lowerWideNaturalPrefix {directContext : Direct.Context} {clightContext : ToClight.Context}
+    {loweringState finalState : ToClight.State} {declaration : LetDecl .impure}
+    (compatibility : NatLiteralTargetCompatibility directContext clightContext)
+    (destination : LetLocal directContext clightContext loweringState declaration) {value : Nat}
+    (range : ¬ value < UInt32.size) (valueShape : declaration.value = .lit (.nat value))
+    {surfacePrefix : List Surface.Statement} {clightPrefix : List Clight.Statement}
+    (emission : Direct.emitLet directContext declaration = .ok surfacePrefix)
+    (lowering : (ToClight.lowerStatements clightContext surfacePrefix).run loweringState =
+      .ok (clightPrefix, finalState)) :
+    ∃ statement, (ToClight.lowerStatement clightContext (scalarLiteralSurfaceStatement destination
+      (naturalWideSurfaceValue directContext value))).run loweringState = .ok (statement, finalState) ∧
+      clightPrefix = [statement] := by
+  cases Except.ok.inj (emission.symm.trans (emitLet_wideNatural compatibility destination range valueShape))
+  exact ToClight.lowerStatements_singleton_success lowering
 
 /-- The Surface-C call `lean_mk_string_unchecked` on the string `value` and the byte-size and length expressions,
 emitted for a string literal. -/
@@ -275,8 +318,8 @@ def stringSurfaceValue
     [.string value directContext.target.charSignedness,
       byteExpression, lengthExpression]
 
-/-- Emission and checked lowering of a natural literal `value` of at least `UInt32.size`: the let emits one assignment
-of `naturalCstrSurfaceValue`, which lowers to `literalCallClightStatement` with a `lean_cstr_to_nat` call. -/
+/-- Exact decimal emission and checked lowering. The historical `range` field is retained;
+`decimalRange` derives the actual `UInt64.size` bound from `valueEmission`. -/
 structure NaturalCstrLiteralLowering
     {runtimeHeader : Program.HeaderBoundary}
     {directContext : Direct.Context}
@@ -317,9 +360,9 @@ structure NaturalCstrLiteralLowering
 
 namespace NaturalCstrLiteralLowering
 
-/-- A natural literal let of a value of at least `UInt32.size` has a `NaturalCstrLiteralLowering`, given the target
+/-- A natural literal let of a value of at least `UInt64.size` has a `NaturalCstrLiteralLowering`, given the target
 compatibility of natural literals, a string registration of its decimal string and a fresh temporary. -/
-theorem ofEmission
+theorem ofDecimalEmission
     {runtimeHeader : Program.HeaderBoundary}
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
@@ -332,7 +375,7 @@ theorem ofEmission
     (destination :
       LetLocal directContext clightContext loweringState declaration)
     {value : Nat}
-    (range : ¬ value < UInt32.size)
+    (range : ¬ value < UInt64.size)
     (valueShape : declaration.value = .lit (.nat value))
     (registration :
       LiteralStringLowering.Registration clightContext loweringState
@@ -346,10 +389,8 @@ theorem ofEmission
   have valueEmission :
       Direct.emitLiteralValue directContext (.nat value) =
         .ok (naturalCstrSurfaceValue directContext value) := by
-    simp [Direct.emitLiteralValue, range, naturalCstrSurfaceValue,
-      Direct.cstrToNatParameterTypes,
-      LiteralHeaderClight.cstrToNatName,
-      Pure.pure, Except.pure]
+    simpa [naturalCstrSurfaceValue, LiteralHeaderClight.cstrToNatName] using
+      Direct.emitLiteralValue_nat_decimal directContext range
   have emissionEq :
       Direct.emitLet directContext declaration =
         .ok
@@ -399,7 +440,7 @@ theorem ofEmission
       leftLowering functionLowering argumentLowering
       (RuntimeHeaderClight.ofType_leanObjectPointer clightContext) fresh.lower
   exact ⟨{
-    range := range
+    range := fun small => range (Nat.lt_trans small (by decide))
     valueEmission := valueEmission
     prefixEmission := emissionEq
     statementLowering := by
@@ -413,7 +454,7 @@ theorem ofEmission
 Recover string registration and the result temporary directly from successful
 lowering of the exact emitted decimal-natural assignment.
 -/
-theorem ofStatementLowering
+theorem ofDecimalStatementLowering
     {runtimeHeader : Program.HeaderBoundary}
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
@@ -426,7 +467,7 @@ theorem ofStatementLowering
     (destination :
       LetLocal directContext clightContext loweringState declaration)
     {value : Nat}
-    (range : ¬ value < UInt32.size)
+    (range : ¬ value < UInt64.size)
     (valueShape : declaration.value = .lit (.nat value))
     {clightStatement : Clight.Statement}
     (statementLowering :
@@ -516,14 +557,14 @@ theorem ofStatementLowering
     ToClight.FreshTemporaryCertificate.ofLowering freshLowering
   exact
     ⟨registration, fresh,
-      ofEmission compatibility header destination range valueShape
+      ofDecimalEmission compatibility header destination range valueShape
         registration fresh⟩
 
 /--
 Recover the complete decimal-natural lowering certificate from the exact
 checked lowering of its emitted basic-block prefix.
 -/
-theorem ofPrefixLowering
+theorem ofDecimalPrefixLowering
     {runtimeHeader : Program.HeaderBoundary}
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
@@ -536,7 +577,7 @@ theorem ofPrefixLowering
     (destination :
       LetLocal directContext clightContext loweringState declaration)
     {value : Nat}
-    (range : ¬ value < UInt32.size)
+    (range : ¬ value < UInt64.size)
     (valueShape : declaration.value = .lit (.nat value))
     {surfacePrefix : List Surface.Statement}
     (emission :
@@ -559,10 +600,8 @@ theorem ofPrefixLowering
   have valueEmission :
       Direct.emitLiteralValue directContext (.nat value) =
         .ok (naturalCstrSurfaceValue directContext value) := by
-    simp [Direct.emitLiteralValue, range, naturalCstrSurfaceValue,
-      Direct.cstrToNatParameterTypes,
-      LiteralHeaderClight.cstrToNatName,
-      Pure.pure, Except.pure]
+    simpa [naturalCstrSurfaceValue, LiteralHeaderClight.cstrToNatName] using
+      Direct.emitLiteralValue_nat_decimal directContext range
   have emissionEq :
       Direct.emitLet directContext declaration =
         .ok
@@ -580,8 +619,35 @@ theorem ofPrefixLowering
   obtain ⟨clightStatement, statementLowering, _clightPrefixShape⟩ :=
     ToClight.lowerStatements_singleton_success prefixLowering
   exact
-    ofStatementLowering compatibility header destination range valueShape
+    ofDecimalStatementLowering compatibility header destination range valueShape
       statementLowering
+
+/-- Exact decimal emission rules out the entire new word interval, without changing
+    the historical range field or adding a premise to certificate consumers. -/
+theorem decimalRange
+    {runtimeHeader : Program.HeaderBoundary}
+    {directContext : Direct.Context}
+    {clightContext : ToClight.Context}
+    {header :
+      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader}
+    {loweringState : ToClight.State}
+    {declaration : LetDecl .impure}
+    {destination :
+      LetLocal directContext clightContext loweringState declaration}
+    {value : Nat}
+    {registration :
+      LiteralStringLowering.Registration clightContext loweringState
+        (toString value)}
+    {fresh :
+      ToClight.FreshTemporaryCertificate clightContext registration.finalState
+        (RuntimeHeaderClight.objectPointerType clightContext)}
+    (certificate :
+      NaturalCstrLiteralLowering
+        header destination value registration fresh) :
+    ¬ value < UInt64.size :=
+  (Direct.emitLiteralValue_nat_decimal_iff directContext).mp (by
+    simpa [naturalCstrSurfaceValue, LiteralHeaderClight.cstrToNatName] using
+      certificate.valueEmission)
 
 /-- The emitted singleton prefix of a large natural literal let lowers to the singleton list of its
 `literalCallClightStatement`, ending in the fresh temporary's final state. -/

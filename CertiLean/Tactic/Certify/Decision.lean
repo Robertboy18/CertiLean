@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Tactic.Axioms
+import CertiLean.Tactic.Certify.CheckedDecl
 import CertiLean.Tactic.Certify.Diagnostics
 import CertiLean.Tactic.Header.Table
 import CertiLean.Tactic.Certify.Ground
@@ -37,11 +39,6 @@ open Lean.Compiler.LCNF
 open CertiLean.EndToEnd
 open CertiLean.Tactic
 /-! ## Verdicts -/
-
-/-- The kernel's check of one theorem: heartbeats, in thousands, and milliseconds. -/
-structure KernelCost where
-  heartbeats : Nat := 0
-  milliseconds : Nat := 0
 
 /--
 The cost of one step of the decision: the wall-clock milliseconds and the
@@ -282,36 +279,6 @@ inductive Verdict where
   | certified (certified : Certified)
   | rejected (rejection : Rejection)
 
-/-! ## Adding declarations -/
-
-/-- Add the noncomputable definition `name : type := value` with the docstring `doc`; its
-  equation lemmas can be realized, so `simp` and `unfold` take it. -/
-def addDefinition (name : Name) (type value : Expr) (doc : String) : CoreM Unit := do
-  let env ← getEnv
-  addDecl <| .defnDecl {
-    name, levelParams := [], type, value
-    hints := .regular (getMaxHeight env value + 1), safety := .safe }
-  modifyEnv (addNoncomputable · name)
-  enableRealizationsForConst name
-  addDocStringCore name doc
-
-/-- Add the theorem `name : type := value` with the docstring `doc`; the kernel's cost. When the
-kernel rejects it, the environment is restored before the error is rethrown: `addDecl` keeps a
-rejected theorem as an axiom of its statement (its recovery from errors), which must not stay when
-the caller catches the error (the `total` theorem, the validator route). Its level parameters are
-those of `type` and `value` (a universe polymorphic `f` in `f.certified.total`). -/
-def addTheorem (name : Name) (type value : Expr) (doc : String) : CoreM KernelCost := do
-  let start ← IO.monoMsNow
-  let env ← getEnv
-  let levelParams := (collectLevelParams (collectLevelParams {} type) value).params.toList
-  let heartbeats ← try addDeclHeartbeats <| .thmDecl { name, levelParams, type, value }
-    catch error =>
-      setEnv env
-      throw error
-  let milliseconds := (← IO.monoMsNow) - start
-  addDocStringCore name doc
-  return { heartbeats, milliseconds }
-
 /-- A point of the decision: the wall clock, in milliseconds, and the heartbeats so far. -/
 structure Mark where
   milliseconds : Nat
@@ -366,6 +333,15 @@ def inStep {α : Type} (phase step : String) (action : TermElabM α) : DecisionM
 /-- Reject in the phase `phase` with the reason `reason`. -/
 def reject {α : Type} (phase reason : String) : DecisionM α :=
   throwThe Rejection { phase, reason }
+
+/-- The axioms of the certificates `names`, each once, after rejecting in A any outside the
+standard three. -/
+def auditedAxioms (names : List Name) : DecisionM (Array Name) := do
+  let (found, used) ← inPhase "A (audit)" (Axioms.audit names.toArray Axioms.defaultAllowed)
+  unless found.isEmpty do
+    reject "A (audit)" s!"axioms outside {Axioms.defaultAllowed}: \
+      {found.toList.map fun (name, axioms) => s!"{name}: {axioms.toList}"}"
+  return used
 
 /-! ## The phases -/
 
@@ -440,17 +416,23 @@ recording with a body over certify's size limit is rejected before any `addDecl`
 `Once.maxDeclarations`, the recording leaves the chains of the closed terms they read out
 (`EmitC.Resolve.collectUsedDeclsCut`): it declares those closed terms with their once cells and
 initializers, whose definitions the warm claims of the once route do not read. -/
-def recordDeclaration (f : Name) : DecisionM Recording := do
-  if let some reason ← inPhase "R (record)" (kindRejection f) then
-    reject "R (record)" reason
-  -- `recordingFor`, step by step.
-  let (used, _) ← inStep "R (record)" "collectUsedDecls" (collectUsedDecls #[f])
-  let full := #[f] ++ (used.map (·.name)).filter (· != f)
+def recordDeclarationWithRoots (f : Name) (memberRoots : List Name := []) : DecisionM Recording := do
+  let requested := ((f :: memberRoots).eraseDups).toArray
+  for name in requested do
+    unless memberRoots.isEmpty do
+      let env ← getEnv
+      if (env.getModuleIdxFor? name).isSome || isExtern env name then
+        reject "R (record)" s!"with_members requires current-module non-extern roots: {name}"
+    if let some reason ← inPhase "R (record)" (kindRejection name) then
+      reject "R (record)" (if memberRoots.isEmpty then reason else s!"{name}: {reason}")
+  -- `recordingFor`, step by step, retaining every explicitly requested root.
+  let (used, _) ← inStep "R (record)" "collectUsedDecls" (collectUsedDecls requested)
+  let full := requested ++ (used.map (·.name)).filter (!requested.contains ·)
   let cut := full.size > Once.maxDeclarations
   let names ← if cut then do
       let (used, _) ← inStep "R (record)" "collectUsedDeclsCut"
-        (EmitC.Resolve.collectUsedDeclsCut #[f])
-      pure (#[f] ++ (used.map (·.name)).filter (· != f))
+        (EmitC.Resolve.collectUsedDeclsCut requested)
+      pure (requested ++ (used.map (·.name)).filter (!requested.contains ·))
     else pure full
   let recording ← inStep "R (record)" "prepare" do
     match ← recordOf (← getMainModule) names cut with
@@ -459,6 +441,10 @@ def recordDeclaration (f : Name) : DecisionM Recording := do
   if let some reason := Size.tooLarge? recording then
     reject "R (record)" reason
   return recording
+
+/-- The original entry point, with no explicitly requested members. -/
+def recordDeclaration (f : Name) : DecisionM Recording :=
+  recordDeclarationWithRoots f []
 
 /--
 The recursion limit (`maxRecDepth`) under which `addRecorded` compiles `f.certified.record` for
@@ -469,14 +455,15 @@ on the recording of `CertiLean.EndToEnd.JoinLit.functionSection`, of 163 declara
 def recordingRecDepth : Nat := 1 <<< 16
 
 /--
-R: add `f.certified.record` holding `recording`, where `f` is its first
-declaration name, and return its name and the value the interpreter computes
-for it.
+R: add the recording under `recordName` and return its name and interpreted value. The
+caller deciding a constructor index supplies the certificate name of its safe definition.
 -/
-def addRecorded (recording : Recording) : DecisionM (Name × Recording) := do
-  let step := s!"addAndCompile {recording.declarationNames[0]! ++ `certified ++ `record}"
+def addRecorded (recording : Recording)
+    (recordName : Name := recording.declarationNames[0]! ++ `certified ++ `record) :
+    DecisionM (Name × Recording) := do
+  let step := s!"addAndCompile {recordName}"
   let name ← inStep "R (record)" step <|
-    withOptions (maxRecDepth.set · recordingRecDepth) (addRecordingConstant recording)
+    withOptions (maxRecDepth.set · recordingRecDepth) (addRecordingConstant recording recordName)
   let evaluated ← inStep "R (record)" s!"evalConst {name}" (evalRecording name)
   return (name, evaluated)
 
@@ -672,8 +659,9 @@ unbox `let`s (`Closing.joinCallsBodyCheck` at `data`), and it takes such a body 
 too, before the line route, and so a body of the callee route whose spine starts with join
 declarations and scalar or `usize` field reads (`Closing.scalarPrefixBodyCheck`). With
 `joinShaped` (a candidate of the join route with object `cases` on parameters,
-`JoinShaped.candidate?`), a body of the callee route that declares a join point goes to that route
-after the join route with projections, with the name `joinShaped` and no `lexicalRejection` (the
+`JoinShaped.candidate?`), a body of the callee route goes to that route after the join route with
+projections (each candidate declares a join point, but those of the contract route with calls of
+members, `JoinContractModule.candidate`), with the name `joinShaped` and no `lexicalRejection` (the
 route's check `Closing.joinShapedBodyCheck` contains `Closing.joinLexicalCheck`), which the kernel
 then decides (`Closing.Input.joinShapedCheck`).
 When `line` holds and the callee route, the plain fragment or the join route does
@@ -705,7 +693,8 @@ def selectBody (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recording : 
     | let info? := evaluation.functions.lookup f
       let reason := noDefinitionRejection f info?
       if info?.any fun info => !info.hasInitAttribute && info.declarationMode == .simpleGround then
-        reject "S (selection)" (← groundRejection f (f ++ `certified ++ `record) recording reason)
+        let ns := certileanNamespace (← getEnv) f
+        reject "S (selection)" (← groundRejection f (ns ++ `record) recording reason)
       else reject "S (selection)" reason
   let some functionEvaluation := evaluation.definitions[index]?
     | reject "S (selection)" s!"{f} has no C definition in the evaluation"
@@ -715,6 +704,11 @@ def selectBody (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recording : 
     | .code code => pure code
     | .extern _ => reject "S (selection)" "the declaration is extern"
   spent.modify fun (_, costs) => (code.size, costs)
+  if !object && !line && !joinCalls then
+    if let .let binding (.return returned) := code then
+      if binding.fvarId == returned && (binding.value matches .lit _) &&
+          functionEvaluation.lowered.function.body.callFree then
+        reject "S (selection)" "the call route is preferred for the folded scalar literal"
   let names := parameters.map fun parameter => (parameter.fvarId, parameter.binderName)
   let callee := !object && (parameterRejection parameters).isSome
   if callee then
@@ -782,7 +776,7 @@ def selectBody (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recording : 
         (Closing.joinCallsBodyCheck directContext declaration.type parameters code (data := true) ||
           Closing.scalarPrefixBodyCheck directContext declaration.type parameters code) then
       joinCallsSelected := true
-    else if joinShaped && !CompCert.V318.Concrete.Runtime.CodeJoinFree.check code then
+    else if joinShaped then
       joinShapedSelected := true
     else if !Closing.ProjectedLineReady.check directContext code then
       let reason := (casesLineRejection directContext names (projectedLineRest code)).getD

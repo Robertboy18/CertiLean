@@ -15,8 +15,10 @@ its target. `HeapInvariant.execJoins` is the soundness theorem: every run of a c
 state with the invariant, under a join environment whose join points are checked
 (`FramesShaped`) with witnesses implied by the current one (`ShapesBelow`), keeps the shapes of the
 heap and returns a value of the result shape. `closedCall_callsShapedJoins` closes the call knot
-over a module whose bodies pass `joinShapeOk` (`ModuleJoinsShaped`). Every result holds for every
-module, body and shape witness.
+over a module whose bodies pass `joinShapeOk` (`ModuleJoinsShaped`). `shapedCalls P signature calls`
+is the relation of the calls of `calls` on arguments with the parameter shapes of the callee, and
+`HeapInvariant.execJoins_withShapedCalls` adds to `HeapInvariant.execJoins` that the same run is a
+run under `shapedCalls`. Every result holds for every module, body and shape witness.
 -/
 
 namespace CertiLean.Simulation.Concrete.Heap
@@ -347,6 +349,160 @@ theorem joinShapeOk_jp {P : List (Decl .impure)} {signature : ShapeSignature}
 
 /-! ## Soundness -/
 
+/-- `shapedCalls P signature calls`: the calls of `calls` whose arguments have the parameter
+shapes of every declaration of `P` with the called name (`ArgumentsShaped`), from a state whose
+objects lie below `next`. -/
+def shapedCalls (P : List (Decl .impure)) (signature : ShapeSignature)
+    (calls : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) :
+    Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop :=
+  fun name arguments state state' result =>
+    calls name arguments state state' result ∧
+      ArgumentsShaped P signature name state.heap arguments ∧ state.HeapBelowNext
+
+/-- A `let` value accepted by `letShapeOk`, evaluated from a state with the invariant, evaluates
+the same way under `shapedCalls P signature` of the call relation: its call, if any, is on
+arguments that fit the parameter shapes of the callee. -/
+theorem evalLet_shapedCalls {P : List (Decl .impure)} {signature : ShapeSignature}
+    {primitives : CertiLean.Runtime.Primitives} {shapes : ShapeContext}
+    {state state' : (CertiLean.Runtime.model primitives).State} {type : Expr}
+    {destination : FVarId} {letValue : LetValue .impure}
+    {value : (CertiLean.Runtime.model primitives).Value}
+    (ready : letShapeOk P signature shapes destination letValue = true)
+    (invariant : HeapInvariant shapes state)
+    (evaluation : EvalLet (CertiLean.Runtime.model primitives) state type letValue state' value) :
+    EvalLet
+      (Source.withCall (CertiLean.Runtime.model primitives)
+        (shapedCalls P signature primitives.call))
+      state type letValue state' value := by
+  cases evaluation with
+  | literal step => exact .literal step
+  | erased => exact .erased
+  | closureApply first second third =>
+      exact .closureApply first (Source.evalArgs_withCall second) third
+  | constructor arguments allocation =>
+      exact .constructor (Source.evalArgs_withCall arguments) allocation
+  | objectProjection first second => exact .objectProjection first second
+  | usizeProjection first second => exact .usizeProjection first second
+  | scalarProjection first second => exact .scalarProjection first second
+  | fullApply evaluated called =>
+      simp only [letShapeOk, Bool.and_eq_true] at ready
+      exact .fullApply (Source.evalArgs_withCall evaluated)
+        ⟨called, callArgumentsFit_sound invariant ready.1 evaluated, invariant.heapBelowNext⟩
+  | partialApply first second =>
+      exact .partialApply (Source.evalArgs_withCall first) second
+  | reset first second => exact .reset first second
+  | reuse first second third =>
+      exact .reuse first (Source.evalArgs_withCall second) third
+  | box first second => exact .box first second
+  | unbox first second => exact .unbox first second
+  | isShared first second => exact .isShared first second
+
+/-- **A checked body with join points keeps the invariant and calls on shaped arguments.** Every
+run of a body accepted by `joinShapeOk` under the join points `frames`, from a state with the
+invariant under `shapes`, under a join environment `env` where the join points of `frames` are
+checked (`FramesShaped`) with witnesses implied by `shapes` (`ShapesBelow`), with the concrete
+literal and boxing relations and shaped calls, keeps the shapes of the heap and returns a value of
+the result shape (`ReturnShaped`), and it is a run under `shapedCalls P signature primitives.call`
+with the same result. `HeapInvariant.execJoins` and `HeapInvariant.execJoins_shapedCalls` are its
+two halves. -/
+theorem HeapInvariant.execJoins_withShapedCalls {P : List (Decl .impure)}
+    {signature : ShapeSignature} {primitives : CertiLean.Runtime.Primitives}
+    {result : Option ObjectShape}
+    (literal : CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
+    (boxing : CertiLean.Runtime.BoxingRefinement primitives)
+    (calls : CallsShaped P signature primitives.call)
+    {env : JoinEnv} {state : (CertiLean.Runtime.model primitives).State}
+    {code : Code .impure}
+    {outcome : ExecResult (CertiLean.Runtime.model primitives)}
+    (execution : Exec (CertiLean.Runtime.model primitives) env state code outcome) :
+    ∀ {frames : List (FunDecl .impure × ShapeContext)} {shapes : ShapeContext},
+      joinShapeOk P signature frames shapes result code = true →
+      FramesShaped P signature result env frames →
+      (∀ frame ∈ frames, ShapesBelow shapes frame.2) →
+      HeapInvariant shapes state →
+      ReturnShaped result state outcome ∧
+        Exec
+          (Source.withCall (CertiLean.Runtime.model primitives)
+            (shapedCalls P signature primitives.call))
+          env state code
+          (Source.ExecResult.withCall (CertiLean.Runtime.model primitives)
+            (shapedCalls P signature primitives.call) outcome) := by
+  induction execution with
+  | letStep evaluation _ next =>
+      intro _ _ ready joined below invariant
+      simp only [joinShapeOk, Bool.and_eq_true] at ready
+      obtain ⟨step, shaped⟩ := letStep_shaped literal boxing calls ready.1 invariant evaluation
+      have rest := next ready.2 joined below ((invariant.step step).write shaped)
+      exact ⟨ReturnShaped.prepend step.kept rest.1,
+        .letStep (evalLet_shapedCalls ready.1 invariant evaluation) rest.2⟩
+  | joinPoint _ next =>
+      intro _ shapes ready joined below invariant
+      obtain ⟨fresh, body, rest⟩ := joinShapeOk_jp ready
+      have inner :=
+        next rest ⟨by simp [JoinEnv.insert], body, below, FramesShaped.insert fresh joined⟩
+          (fun frame member => by
+            rcases List.mem_cons.mp member with rfl | member
+            · exact ShapesBelow.refl _
+            · exact below frame member)
+          invariant
+      exact ⟨inner.1, .joinPoint inner.2⟩
+  | jump found evaluation bound _ body =>
+      intro _ _ ready joined below invariant
+      obtain ⟨frame, rest, frameFound, fit, checked, restJoined, restBelow, frameBelow⟩ :=
+        jumpShapeOk_sound ready joined below
+      obtain rfl := Option.some.inj (found.symm.trans frameFound)
+      obtain ⟨heapEq, nextEq, locals⟩ :=
+        bindParams_shaped bound (argumentsFit_sound invariant fit evaluation)
+          (fun localId _ read => frameBelow localId _ _ (invariant.localsShaped read))
+      have inner :=
+        body checked restJoined restBelow ⟨fun address object lookup => by
+          rw [heapEq] at lookup
+          rw [nextEq]
+          exact invariant.heapBelowNext address object lookup, locals⟩
+      exact ⟨ReturnShaped.prepend (by rw [heapEq]; exact ShapesKept.refl _) inner.1,
+        .jump found (Source.evalArgs_withCall evaluation)
+          ((Source.bindParams_withCall _ _ _ _).trans bound) inner.2⟩
+  | cases discriminant tag selection _ body =>
+      intro _ _ ready joined below invariant
+      obtain ⟨alternative, member, rfl, selected⟩ :=
+        invariant.selected discriminant tag selection
+      obtain ⟨checked, narrowed⟩ := joinShapeOk_cases ready alternative member
+      rcases narrowed with rfl | narrowed
+      · exact (body checked joined (fun _ member => nomatch member) selected).imp id
+          fun run => .cases discriminant tag selection run
+      · exact (body checked joined (fun frame member => narrowed.trans (below frame member))
+          selected).imp id fun run => .cases discriminant tag selection run
+  | «return» read =>
+      intro _ _ ready _ _ invariant
+      simp only [joinShapeOk] at ready
+      exact ⟨⟨ShapesKept.refl _, invariant.heapBelowNext,
+        Shaped.implies ready (invariant.localsShaped read)⟩, .return read⟩
+  | unreachable => intro _ _ _ _ _ _; exact ⟨trivial, .unreachable⟩
+  | objectSet => intro _ _ ready; simp [joinShapeOk] at ready
+  | usizeSet first second set _ next =>
+      intro _ _ ready joined below invariant
+      simp only [joinShapeOk] at ready
+      have step := ShapeStep.usizeSet set
+      have rest := next ready joined below (invariant.step step)
+      exact ⟨ReturnShaped.prepend step.kept rest.1, .usizeSet first second set rest.2⟩
+  | scalarSet first second set _ next =>
+      intro _ _ ready joined below invariant
+      simp only [joinShapeOk] at ready
+      have step := ShapeStep.scalarSet set
+      have rest := next ready joined below (invariant.step step)
+      exact ⟨ReturnShaped.prepend step.kept rest.1, .scalarSet first second set rest.2⟩
+  | setTag => intro _ _ ready; simp [joinShapeOk] at ready
+  | increment first increment _ next =>
+      intro _ _ ready joined below invariant
+      simp only [joinShapeOk] at ready
+      have step := ShapeStep.increment increment
+      have rest := next ready joined below (invariant.step step)
+      exact ⟨ReturnShaped.prepend step.kept rest.1, .increment first increment rest.2⟩
+  | decrement => intro _ _ ready; simp [joinShapeOk] at ready
+  | delete => intro _ _ ready; simp [joinShapeOk] at ready
+
 /-- **A checked body with join points keeps the invariant.** Every run of a body accepted by
 `joinShapeOk` under the join points `frames`, from a state with the invariant under `shapes`, under
 a join environment `env` where the join points of `frames` are checked (`FramesShaped`) with
@@ -366,70 +522,10 @@ theorem HeapInvariant.execJoins {P : List (Decl .impure)} {signature : ShapeSign
       joinShapeOk P signature frames shapes result code = true →
       FramesShaped P signature result env frames →
       (∀ frame ∈ frames, ShapesBelow shapes frame.2) →
-      HeapInvariant shapes state → ReturnShaped result state outcome := by
-  induction execution with
-  | letStep evaluation _ next =>
-      intro _ _ ready joined below invariant
-      simp only [joinShapeOk, Bool.and_eq_true] at ready
-      obtain ⟨step, shaped⟩ := letStep_shaped literal boxing calls ready.1 invariant evaluation
-      exact ReturnShaped.prepend step.kept
-        (next ready.2 joined below ((invariant.step step).write shaped))
-  | joinPoint _ next =>
-      intro _ shapes ready joined below invariant
-      obtain ⟨fresh, body, rest⟩ := joinShapeOk_jp ready
-      refine next rest ?_ ?_ invariant
-      · exact ⟨by simp [JoinEnv.insert], body, below, FramesShaped.insert fresh joined⟩
-      · intro frame member
-        rcases List.mem_cons.mp member with rfl | member
-        · exact ShapesBelow.refl _
-        · exact below frame member
-  | jump found evaluation bound _ body =>
-      intro _ _ ready joined below invariant
-      obtain ⟨frame, rest, frameFound, fit, checked, restJoined, restBelow, frameBelow⟩ :=
-        jumpShapeOk_sound ready joined below
-      obtain rfl := Option.some.inj (found.symm.trans frameFound)
-      obtain ⟨heapEq, nextEq, locals⟩ :=
-        bindParams_shaped bound (argumentsFit_sound invariant fit evaluation)
-          (fun localId _ read => frameBelow localId _ _ (invariant.localsShaped read))
-      refine ReturnShaped.prepend (by rw [heapEq]; exact ShapesKept.refl _)
-        (body checked restJoined restBelow ⟨fun address object lookup => ?_, locals⟩)
-      rw [heapEq] at lookup
-      rw [nextEq]
-      exact invariant.heapBelowNext address object lookup
-  | cases discriminant tag selection _ body =>
-      intro _ _ ready joined below invariant
-      obtain ⟨alternative, member, rfl, selected⟩ :=
-        invariant.selected discriminant tag selection
-      obtain ⟨checked, narrowed⟩ := joinShapeOk_cases ready alternative member
-      rcases narrowed with rfl | narrowed
-      · exact body checked joined (fun _ member => nomatch member) selected
-      · exact body checked joined (fun frame member => narrowed.trans (below frame member))
-          selected
-  | «return» read =>
-      intro _ _ ready _ _ invariant
-      simp only [joinShapeOk] at ready
-      exact ⟨ShapesKept.refl _, invariant.heapBelowNext,
-        Shaped.implies ready (invariant.localsShaped read)⟩
-  | unreachable => intro _ _ _ _ _ _; trivial
-  | objectSet => intro _ _ ready; simp [joinShapeOk] at ready
-  | usizeSet _ _ set _ next =>
-      intro _ _ ready joined below invariant
-      simp only [joinShapeOk] at ready
-      have step := ShapeStep.usizeSet set
-      exact ReturnShaped.prepend step.kept (next ready joined below (invariant.step step))
-  | scalarSet _ _ set _ next =>
-      intro _ _ ready joined below invariant
-      simp only [joinShapeOk] at ready
-      have step := ShapeStep.scalarSet set
-      exact ReturnShaped.prepend step.kept (next ready joined below (invariant.step step))
-  | setTag => intro _ _ ready; simp [joinShapeOk] at ready
-  | increment _ increment _ next =>
-      intro _ _ ready joined below invariant
-      simp only [joinShapeOk] at ready
-      have step := ShapeStep.increment increment
-      exact ReturnShaped.prepend step.kept (next ready joined below (invariant.step step))
-  | decrement => intro _ _ ready; simp [joinShapeOk] at ready
-  | delete => intro _ _ ready; simp [joinShapeOk] at ready
+      HeapInvariant shapes state → ReturnShaped result state outcome :=
+  fun ready joined below invariant =>
+    (HeapInvariant.execJoins_withShapedCalls literal boxing calls execution ready joined below
+      invariant).1
 
 /-- **The call knot for bodies with join points.** If the literal and boxing primitives are the
 concrete relations, the primitive calls `prim` are shaped and every body of `P` passes

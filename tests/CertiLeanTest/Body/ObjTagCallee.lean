@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Body.ObjTagCallee
+import CertiLean.EndToEnd.EntryCheck.Calls
+import CertiLean.Runtime.Header.Inline.LP64ByteTag
 
 /-!
 # Instances of the premises of the tag callee run
@@ -108,3 +110,25 @@ example
     .of_objectTag (discriminantShape sourceState value holds read)
 
 end CertiLean.CompCert.V318.Concrete.Runtime
+
+namespace CertiLeanTest.OriginalObjectTag
+
+open CertiLean CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
+open CertiLean.EndToEnd.EntryCheck.Calls CertiLean.EmitC
+
+private def checkedTag (arguments : List Value) : Option Value :=
+  let ids := ByteTagCaller.lp64Ids
+  let tag := GeneratedMain.Clight1Header.objectTagFunction ids.tag
+  (nestedFrame? CompositeEnvironment.empty tag arguments).bind fun reader =>
+    runStmt (loweredFunction (OriginalImmediateHeader.definitions ids)) CompositeEnvironment.empty
+      48 tag reader [] tag.body []
+
+example : checkedTag [.long 7] = some (.int 3) := by kernel_rfl
+example : checkedTag [.long 1] = some (.int 0) := by kernel_rfl
+example : checkedTag [] = none := by kernel_rfl
+example : checkedTag [.pointer .one 0] = none := by kernel_rfl
+
+#print axioms computes_of_nestedFrame
+#print axioms runStmt_sound
+
+end CertiLeanTest.OriginalObjectTag

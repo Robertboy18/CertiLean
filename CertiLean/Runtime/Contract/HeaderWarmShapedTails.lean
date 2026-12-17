@@ -117,6 +117,9 @@ theorem CalleeEntryReady.headerContractWarmShapedTailsCallRefines_linked
         ⟨static, member, same⟩ | ⟨cell, member, same⟩
       · exact absurd same (staticsFacts.1 static member)
       · exact absurd same (cellsFacts.1 cell member)
+  intro arguments state entryState bodyState result typed shaped below bound execution
+  refine ClightCallRunAtWarm.allArguments (bindParams_length_eq_of_some bound)
+    f.callee.parameters_length ?_
   exact f.warmShapedOnCallRefinesAt (certified := input.programCertificate)
     (primitives := Source.Model.prims.withWarmCells (tablesStored pointers cells value))
     (statics := StaticValues.mk pointers value) (value := value) rfl rfl (signature := signature)
@@ -145,7 +148,7 @@ theorem CalleeEntryReady.headerContractWarmShapedTailsCallRefines_linked
     contractTableFunctions_declaration
     (fun slice claim shape => .of_constructorClaim slice claim shape)
     (staticReads_withWarmCells staticsFacts.1) valueTyped (onceReads_withWarmCells cellsFacts.1)
-    certifiedReady
+    certifiedReady arguments state entryState bodyState result typed shaped below bound execution
 
 end Input
 

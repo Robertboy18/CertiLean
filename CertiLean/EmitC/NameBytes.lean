@@ -125,6 +125,7 @@ theorem Name.bytesDecEq_eq : Name.bytesDecEq = Lean.Name.instDecidableEq := by
 section ByteComparisons
 
 attribute [local instance high] decEq
+attribute [-instance] String.instLinearOrderPackage
 
 /-- `Lean.Name.isInaccessibleUserName` with the string comparison by UTF-8 bytes (`decEq`): whether the last string
 component of the name contains `✝` or is `_inaccessible`. -/

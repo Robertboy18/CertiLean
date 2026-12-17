@@ -9,8 +9,8 @@ import CertiLean.Runtime.Header.Inline.IntArithDefinitions
 /-!
 # The Clight bodies of `lean_int_to_nat` and `lean_nat_abs`
 
-`lean_nat_abs` (lean.h:2115-2122, Lean 4.35.0) is the function behind the extern `Int.natAbs`;
-it calls `lean_int_to_nat` (lean.h:2106-2113):
+`lean_nat_abs` (lean.h:2213-2220, Lean 4.37.0) is the function behind the extern `Int.natAbs`;
+it calls `lean_int_to_nat` (lean.h:2204-2211):
 
     static inline lean_obj_res lean_int_to_nat(lean_obj_arg a) {
         assert(!lean_int_lt(a, lean_box(0)));
@@ -34,7 +34,7 @@ The `assert` is empty, as `lean.h` defines it under `NDEBUG` (lean.h:71-78). Thi
 definitions only:
 
 * `toNatFunction`: `lean_int_to_nat` before `SimplLocals` (the parameter `a` lives in memory),
-  which returns a scalar `a` itself and calls the external `lean_big_int_to_nat` (lean.h:2105) on
+  which returns a scalar `a` itself and calls the external `lean_big_int_to_nat` (lean.h:2203) on
   every other argument;
 * `function`: `lean_nat_abs` before `SimplLocals`, which calls `lean_int_lt` at `lean_box(0)`,
   then `lean_int_to_nat` of `lean_int_neg(i)` on a negative `i`, and otherwise `lean_inc(i)` and
@@ -173,7 +173,7 @@ def symbol : String := "lean_nat_abs"
 /-- The C symbol of `lean_int_to_nat`. -/
 def toNatName : String := "lean_int_to_nat"
 
-/-- The C symbol of `lean_big_int_to_nat` (lean.h:2105). -/
+/-- The C symbol of `lean_big_int_to_nat` (lean.h:2203). -/
 def bigName : String := "lean_big_int_to_nat"
 
 /-- The names by which the lowering selects the bodies of the functions that `lean_nat_abs` calls

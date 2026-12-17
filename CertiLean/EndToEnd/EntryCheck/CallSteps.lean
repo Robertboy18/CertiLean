@@ -402,6 +402,19 @@ end CallArguments
 
 section CallValues
 
+private theorem mem_of_nestedFrame? {composites function arguments reader x t value}
+    (frame : nestedFrame? composites function arguments = some reader)
+    (read : reader x t = some value) : value ∈ arguments := by
+  unfold nestedFrame? at frame
+  split at frame
+  · cases frame; exact mem_of_parameterValue? read
+  · split at frame
+    · cases frame
+      unfold declaredParameterValue? at read
+      obtain ⟨entry, found, rfl⟩ := Option.map_eq_some_iff.mp read
+      exact (List.of_mem_zip (List.mem_of_find?_eq_some found)).2
+    · cases frame
+
 /-- A value of `evalAt` from variables and temporaries that hold no pointer is no pointer
 (`Scalar.nonPointer_of_unary`, `Scalar.nonPointer_of_binary`, `Scalar.nonPointer_of_cast`). -/
 theorem nonPointer_of_evalAt {composites : CompositeEnvironment}
@@ -499,12 +512,12 @@ theorem nonPointer_of_runStmt {lookup : Clight.Ident → Option Clight.Function}
           simp only [Option.bind_eq_some_iff] at h
           obtain ⟨values, hargs, h⟩ := h
           split at h
-          · next hentered =>
+          · next reader frame =>
             simp only [Option.bind_eq_some_iff] at h
             obtain ⟨v, hv, h⟩ := h
             have valuesNonPointer := nonPointer_of_evalArgsAt varNonPointer knownNonPointer hargs
             have calleeNonPointer := ih (fun x t u hu =>
-                valuesNonPointer u (mem_of_parameterValue? hu))
+                valuesNonPointer u (mem_of_nestedFrame? frame hu))
               (fun _ member => by cases member) hv
             refine ih varNonPointer ?_ h
             intro p member
@@ -961,7 +974,7 @@ theorem runStmt_of_steps_calls {input : Closing.Input} {runtime : Concrete.Runti
         simp only [runStmt, hl]
         rw [ite_eq_left ⟨trivial, habsent⟩]
         refine bind_eq_some_of hvalues ?_
-        rw [ite_eq_left hentered]
+        rw [nestedFrame?_of_entered hentered]
         exact bind_eq_some_of (runStmt_mono (Nat.le_max_left _ _) hv)
           (runStmt_mono (Nat.le_max_right _ _) hw)
       · simp at hflow

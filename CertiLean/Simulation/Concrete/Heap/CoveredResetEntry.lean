@@ -34,11 +34,12 @@ block, from the switch to the body of `resetjp`.
   and `keep` from `headroom`.
 * `JumpStructuralEnvironment.countedCoveredResetEntryCellsErasedRecursive`: the same when the body
   has its simulation at that fact together with the read of the erased value by the token after
-  the slow arm, which the jump of the slow arm gives; the theorem above is its case through the
-  weaker entry fact.
+  the slow arm, which the jump of the slow arm gives.
 * `JumpStructuralEnvironment.countedCoveredResetEntryCellsErasedExtra`: the same under one further
   entry premise `extra` with the laws of the block's steps (`ScalarHeapReady` has them all); the
-  theorem above is its case at `extra := True`.
+  theorem above is its case at `extra := True`, and
+  `JumpStructuralEnvironment.countedCoveredResetEntryCellsExtra` its case through the weaker entry
+  fact, whose case at `extra := True` is the first theorem.
 * `CertiLean.Runtime.Increment.heap_of_ne`: an increment changes no object but the one its
   value names.
 * `JumpStructuralEnvironment.countedCoveredResetEntryRecursive`: its case at no open cell, at the
@@ -778,46 +779,16 @@ theorem countedCoveredResetEntryCellsErasedRecursive
       fun {_} callContinuation_eq {_ _ _ _} bodyLowering =>
         LocatedRecursiveWith.withTrue_iff.mpr (bodyRecursive callContinuation_eq bodyLowering))
 
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.EmitC.SemanticBridge in
-open CertiLean.CompCert.V318.Concrete.Laws in
-/--
-**The covered reset block at the entry fact of its body, inside open reuse cells.** Under lexical
-entries anchored at `root` and before the Clight tail `clightTail`, every join declaration
-`jp resetjp t f := body` (`decl`, `params`) whose continuation `next` is a switch that
-`resetSwitchOf?` reads (`sw`, with the origin `x`, the check `c`, the projections `released` and
-the incremented locals `masked`) has a counted simulation from the headroom
-`headroom + masked.length` at the fact `ResetCellsFact frame (x :: owned) cells []`,
-`ResetPositions x released masked indices` and `ObjectLocalsBoxed directContext (masked ++ owned)`
-together with a fact `keep`, for every frame, list of owned locals, list of field indices, list
-`cells` of open reuse cells of enclosing reset blocks, each named by a frame value (`named`), and
-every fact `keep` that each write of a local named by no local of `guarded` keeps (`keepWrite`) and
-each step that changes only counts and frees objects (`State.CountErasure`) and keeps the objects at
-the open cells keeps (`keepErasure`), when no local
-of `guarded` has the name of `c`, `t`, `f` or a projected local (`guardedFresh`), the premises of the reset
-switch hold (`typed`, `declarationType`, `discriminantType`, the names `releasedFresh`,
-`checkFresh`, `tokenFresh`, `flagFresh`, `distinct`, and no projected local has the name of `c`,
-`checkReleased`) and the body `decl.value` has a simulation at
-`ResetReuseEntryHeldCells directContext frame (masked ++ owned) masked indices sw.size t f cells`
-and `keep` from `headroom` under the join environment that contains `decl`, for every continuation
-with the call continuation of `executionContinuation` and every emitted lowering of the body
-(`bodyRecursive`). The block writes only `c`, the projected locals, `t` and `f`, and changes no
-object at an open cell: a released field is not an open cell
-(`ResetCellsFact.heap_cell_of_referenceDecrement` at `cell :: cells`), the slow arm increments no
-open cell (`Increment.heap_of_ne`) and its release of `x` keeps the open cells. The steps: the `jp` step (`CountedLocatedRecursiveWith.joinPoint`); the switch
-(`countedResetSwitchRecursive`, whose observation writes only `c`); the fast arm
-(`countedReleasedFieldsRecursive` at `ResetFastFact` and the cells `cell :: cells`, entered by
-`ResetArmCellsFact.ofCellsFact`: the cell of `x` is not open, as `x` owns it and a frame value
-names every open cell); the slow arm (`countedResetSlowArmCellsWith`, which keeps the answer `1`,
-`ObjectLocalsBoxed`, and that no local of `masked` reads an open cell: they read fields of the cell
-of `x`, `ResetCellsFact.child_ne_cell`); and the two jumps (`countedJumpRecursive`), whose
-bindings give `ResetReuseEntryHeldCells` and keep `keep` (`bindPair_keep`). The projection
-identifiers are those of the generated inline header (`projection_eq`). It is
-`countedCoveredResetEntryCellsErasedRecursive`, whose body fact adds the read of the erased token
-after the slow arm.
--/
-theorem countedCoveredResetEntryCellsRecursive
+section CellsKept
+
+open CertiLean.EmitC.GeneratedMain
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.CompCert.V318.Concrete.Laws
+
+/-! The two theorems below share the premises of the reset block at open cells with a kept fact. -/
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -915,6 +886,112 @@ theorem countedCoveredResetEntryCellsRecursive
     (keepErasure : ∀ {state later : CertiLean.Runtime.State}, keep state →
       later.CountErasure state →
       (∀ cell ∈ cells, later.heap cell = state.heap cell) → keep later)
+
+include projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
+    directTarget exclusive objectLayout namesNodup incrementHeader decrementHeader functionNames
+    compatibility argumentsEnvironment header structural switch params typed declarationType
+    discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct named
+    guardedFresh keepWrite keepErasure
+
+/--
+`countedCoveredResetEntryCellsErasedExtra` when the body `decl.value` has its simulation at the
+entry fact `ResetReuseEntryHeldCells directContext frame (masked ++ owned) masked indices sw.size t
+f cells` and `keep` without the read of the erased token, under the further entry premise `extra`,
+for every frame, list of owned locals, list of field indices, list of open reuse cells, fact `keep`
+and premise `extra` with the laws there: the body's entry premises are weaker.
+-/
+theorem countedCoveredResetEntryCellsExtra
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (extraLetAssign : KeepsLetAssign extra) (extraJump : KeepsJump extra)
+    (extraIncrement : KeepsIncrementZero extra) (extraDecrement : KeepsDecrement extra)
+    (extraRelease : KeepsRelease extra) (extraPreserve : KeepsPreserveTarget extra)
+    (bodyRecursive :
+      ∀ {bodyContinuation :
+          ClightSemantics.Continuation (clightModel program runtime)},
+        bodyContinuation.callContinuation = executionContinuation.callContinuation →
+          ∀ {surfaceBody : Surface.Statement}
+            {bodyInitialState bodyFinalState : ToClight.State}
+            {clightBodies : List Clight.Statement}
+            (bodyLowering :
+              SingletonEmittedCodeLowering directContext
+                LP64ClightContext.context decl.value surfaceBody
+                bodyInitialState bodyFinalState clightBodies),
+            LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+              primitives ids.release.projection directContext lowered functionContinuation
+              bodyContinuation targetLocals rootAllocation (sourceJoins.insert decl)
+              sourceResult resultRelation decl.value bodyLowering.lowering.clightJoins root
+              (entryPremises :=
+                [CountsReady headroom,
+                  fun _ sourceState _ => ResetReuseEntryHeldCells directContext frame
+                    (sw.masked ++ owned) sw.masked indices sw.size token.fvarId flag.fvarId cells
+                    sourceState ∧ keep sourceState,
+                  extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      ids.release.projection directContext lowered functionContinuation executionContinuation
+      targetLocals rootAllocation sourceJoins sourceResult resultRelation (.jp decl next)
+      clightTail root
+      (entryPremises :=
+        [CountsReady (headroom + sw.masked.length),
+          fun _ source _ => (ResetCellsFact frame (sw.origin :: owned) cells [] source ∧
+            (∀ cell, source.read sw.origin = some (.heap cell) →
+              ResetPositions sw.origin sw.released sw.masked indices source) ∧
+            ObjectLocalsBoxed directContext (sw.masked ++ owned) source) ∧ keep source,
+          extra]) := by
+  refine countedCoveredResetEntryCellsErasedExtra projection_eq certificate composites_eq includes
+    decrementRefinement checkedProgramInput directTarget exclusive objectLayout namesNodup
+    incrementHeader decrementHeader functionNames compatibility argumentsEnvironment header
+    structural switch params typed declarationType discriminantType releasedFresh checkReleased
+    checkFresh tokenFresh flagFresh distinct named guardedFresh keepWrite keepErasure
+    extraLetAssign extraJump extraIncrement extraDecrement extraRelease extraPreserve ?_
+  intro bodyContinuation callContinuation_eq surfaceBody bodyInitialState bodyFinalState
+    clightBodies bodyLowering valid avoids below unreserved _ _ _ _ _ located
+  exact withEntryPremises_iff.mpr fun held =>
+    withEntryPremises_iff.mp
+      (bodyRecursive callContinuation_eq bodyLowering valid avoids below unreserved located)
+      fun premise member => by
+        rcases List.mem_cons.mp member with rfl | member
+        · exact held _ List.mem_cons_self
+        rcases List.mem_cons.mp member with rfl | member
+        · obtain ⟨entry, kept, -⟩ := held _ (List.mem_cons_of_mem _ List.mem_cons_self)
+          exact ⟨entry, kept⟩
+        · rcases List.mem_singleton.mp member with rfl
+          exact held _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+
+/--
+**The covered reset block at the entry fact of its body, inside open reuse cells.** Under lexical
+entries anchored at `root` and before the Clight tail `clightTail`, every join declaration
+`jp resetjp t f := body` (`decl`, `params`) whose continuation `next` is a switch that
+`resetSwitchOf?` reads (`sw`, with the origin `x`, the check `c`, the projections `released` and
+the incremented locals `masked`) has a counted simulation from the headroom
+`headroom + masked.length` at the fact `ResetCellsFact frame (x :: owned) cells []`,
+`ResetPositions x released masked indices` and `ObjectLocalsBoxed directContext (masked ++ owned)`
+together with a fact `keep`, for every frame, list of owned locals, list of field indices, list
+`cells` of open reuse cells of enclosing reset blocks, each named by a frame value (`named`), and
+every fact `keep` that each write of a local named by no local of `guarded` keeps (`keepWrite`) and
+each step that changes only counts and frees objects (`State.CountErasure`) and keeps the objects at
+the open cells keeps (`keepErasure`), when no local
+of `guarded` has the name of `c`, `t`, `f` or a projected local (`guardedFresh`), the premises of the reset
+switch hold (`typed`, `declarationType`, `discriminantType`, the names `releasedFresh`,
+`checkFresh`, `tokenFresh`, `flagFresh`, `distinct`, and no projected local has the name of `c`,
+`checkReleased`) and the body `decl.value` has a simulation at
+`ResetReuseEntryHeldCells directContext frame (masked ++ owned) masked indices sw.size t f cells`
+and `keep` from `headroom` under the join environment that contains `decl`, for every continuation
+with the call continuation of `executionContinuation` and every emitted lowering of the body
+(`bodyRecursive`). The block writes only `c`, the projected locals, `t` and `f`, and changes no
+object at an open cell: a released field is not an open cell
+(`ResetCellsFact.heap_cell_of_referenceDecrement` at `cell :: cells`), the slow arm increments no
+open cell (`Increment.heap_of_ne`) and its release of `x` keeps the open cells. The steps: the `jp` step (`CountedLocatedRecursiveWith.joinPoint`); the switch
+(`countedResetSwitchRecursive`, whose observation writes only `c`); the fast arm
+(`countedReleasedFieldsRecursive` at `ResetFastFact` and the cells `cell :: cells`, entered by
+`ResetArmCellsFact.ofCellsFact`: the cell of `x` is not open, as `x` owns it and a frame value
+names every open cell); the slow arm (`countedResetSlowArmCellsWith`, which keeps the answer `1`,
+`ObjectLocalsBoxed`, and that no local of `masked` reads an open cell: they read fields of the cell
+of `x`, `ResetCellsFact.child_ne_cell`); and the two jumps (`countedJumpRecursive`), whose
+bindings give `ResetReuseEntryHeldCells` and keep `keep` (`bindPair_keep`). The projection
+identifiers are those of the generated inline header (`projection_eq`). It is
+`countedCoveredResetEntryCellsExtra` at `extra := True`.
+-/
+theorem countedCoveredResetEntryCellsRecursive
     (bodyRecursive :
       ∀ {bodyContinuation :
           ClightSemantics.Continuation (clightModel program runtime)},
@@ -943,23 +1020,21 @@ theorem countedCoveredResetEntryCellsRecursive
         (∀ cell, source.read sw.origin = some (.heap cell) →
           ResetPositions sw.origin sw.released sw.masked indices source) ∧
         ObjectLocalsBoxed directContext (sw.masked ++ owned) source) ∧ keep source)
-      (.jp decl next) root clightTail := by
-  refine countedCoveredResetEntryCellsErasedRecursive projection_eq certificate composites_eq
-    includes decrementRefinement checkedProgramInput directTarget exclusive objectLayout namesNodup
-    incrementHeader decrementHeader functionNames compatibility argumentsEnvironment header
-    structural switch params typed declarationType discriminantType releasedFresh checkReleased
-    checkFresh tokenFresh flagFresh distinct named guardedFresh keepWrite keepErasure ?_
-  intro bodyContinuation callContinuation_eq surfaceBody bodyInitialState bodyFinalState
-    clightBodies bodyLowering valid avoids below unreserved _ _ _ _ _ located
-  exact withEntryPremises_iff.mpr fun held =>
-    withEntryPremises_iff.mp
-      (bodyRecursive callContinuation_eq bodyLowering valid avoids below unreserved located)
-      fun premise member => by
-        rcases List.mem_cons.mp member with rfl | member
-        · exact held _ List.mem_cons_self
-        · rcases List.mem_singleton.mp member with rfl
-          obtain ⟨entry, kept, -⟩ := held _ (List.mem_cons_of_mem _ List.mem_cons_self)
-          exact ⟨entry, kept⟩
+      (.jp decl next) root clightTail :=
+  LocatedRecursiveWith.withTrue_iff.mp
+    (countedCoveredResetEntryCellsExtra (extra := fun _ _ _ => True) projection_eq certificate
+      composites_eq includes decrementRefinement checkedProgramInput directTarget exclusive
+      objectLayout namesNodup incrementHeader decrementHeader functionNames compatibility
+      argumentsEnvironment header structural switch params typed declarationType
+      discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct named
+      guardedFresh keepWrite keepErasure (by unfold KeepsLetAssign; intros; trivial)
+      (by unfold KeepsJump; intros; trivial) (by unfold KeepsIncrementZero; intros; trivial)
+      (by unfold KeepsDecrement; intros; trivial) (by unfold KeepsRelease; intros; trivial)
+      (by unfold KeepsPreserveTarget; intros; trivial)
+      fun {_} callContinuation_eq {_ _ _ _} bodyLowering =>
+        LocatedRecursiveWith.withTrue_iff.mpr (bodyRecursive callContinuation_eq bodyLowering))
+
+end CellsKept
 
 open CertiLean.EmitC.GeneratedMain in
 open CertiLean.EmitC.RuntimeRefinement in
@@ -1115,44 +1190,14 @@ theorem countedCoveredResetEntryRecursive
   exact general valid avoids below unreserved located counts
     ⟨⟨ResetCellsFact.nil_iff.mpr holds.1, holds.2⟩, trivial⟩
 
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.EmitC.SemanticBridge in
-open CertiLean.CompCert.V318.Concrete.Laws in
-/--
-**The covered reset block with a reuse body.** Under lexical entries anchored at `root` and before
-the Clight tail `clightTail`, every join declaration
-`jp resetjp t f := (lets; jp reusejp z := body; cases f ...)` (`value`, `params`) whose continuation
-`next` is a switch that `resetSwitchOf?` reads (`sw`, with the origin `x`, the check `c`, the
-projections `released` and the incremented locals `masked`), whose body starts with the
-constructor `let`s `lets` that `ResetLets` takes from `masked`, `indices` and `owned` to `masked'`,
-`indices'` and `owned'` (`chain`; no `let` and the same lists at `ResetLets.nil`), and whose
-`cases f` is a switch that `reuseSwitchOf? reuseFuel t` reads (`rsw`, whose arms jump to
-`reusejp`, `reuseTarget`) has a counted simulation from the headroom `headroom + masked.length` at
-the fact `CoveredFact frame (x :: owned)`, `ResetPositions x released masked indices` and
-`ObjectLocalsBoxed directContext (masked ++ owned)`, for every frame, list of owned locals and list
-of field indices, when:
-the premises of the reset switch hold (`typed`, `declarationType`, `discriminantType`, the names
-`releasedFresh`, `checkFresh`, `tokenFresh`, `flagFresh`, `distinct`, and no projected local has
-the name of `c`, `checkReleased`); the premises of the reuse switch hold (`flagType`, `reference`,
-`room`, `fits`); the slow reuse arm allocates from the locals `consumed` of `masked' ++ owned'`, of
-object type (`consumedArgs`, `consumedTypes`), and keeps the others, `restOwned` (`slowReorder`,
-`allocFresh`); the fast reuse arm stores the locals `reuseStoredLocals rsw.stores` and keeps the
-fields at the indices of `pairs`, which pair locals of `masked'` with their indices in `indices'`
-(`keptPairs`), the indices of the stores and of `pairs` are the positions of the `sw.size` object
-fields (`storedPositions`), and the same `restOwned` remain (`fastReorder`); `reusejp` has the one
-parameter `z`, whose name no local of `restOwned` has (`reuseParams`, `zFresh`); and the body of
-`reusejp` has a simulation at `CoveredFact frame (z :: restOwned)` and `State.CountedAt z` from
-`headroom` under the join environment that contains both declarations, for every continuation with
-the call continuation of `executionContinuation` and every emitted lowering of the body
-(`reuseBodyRecursive`).
-It is `countedCoveredResetEntryRecursive`, whose body is the constructor `let`s
-(`LocatedEntryRelation.countedResetLetsRecursive`, which gives `ResetReuseEntry` at `owned'`,
-`masked'` and `indices'`) followed by the reuse block at the owned locals `masked' ++ owned'`
-(`LocatedEntryRelation.countedHeldReuseJoinCountedRecursive`, at `ResetReuseEntryHeld`, which is
-`ResetReuseEntry` by its abbreviation).
--/
-theorem countedCoveredResetReuseJoinCountedRecursive
+section ReuseJoin
+
+open CertiLean.EmitC.GeneratedMain
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.CompCert.V318.Concrete.Laws
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1278,6 +1323,49 @@ theorem countedCoveredResetReuseJoinCountedRecursive
       (reuseStoredLocals rsw.stores ++ (pairs.map Prod.fst ++ restOwned)).Perm
         (masked' ++ owned'))
     (zFresh : ∀ other ∈ restOwned, other.name ≠ z.fvarId.name)
+
+include projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
+    directTarget exclusive objectLayout namesNodup incrementHeader decrementHeader functionNames
+    compatibility argumentsEnvironment header constructorIncludes setterIncludes objectSetHeader
+    tagHeader setters littleEndian structural switch value chain literals params typed
+    declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh
+    distinct reuseSwitch reuseTarget reuseParams flagType reference room fits consumedArgs
+    consumedTypes slowReorder allocFresh keptPairs storedPositions fastReorder zFresh
+
+/--
+**The covered reset block with a reuse body.** Under lexical entries anchored at `root` and before
+the Clight tail `clightTail`, every join declaration
+`jp resetjp t f := (lets; jp reusejp z := body; cases f ...)` (`value`, `params`) whose continuation
+`next` is a switch that `resetSwitchOf?` reads (`sw`, with the origin `x`, the check `c`, the
+projections `released` and the incremented locals `masked`), whose body starts with the
+constructor `let`s `lets` that `ResetLets` takes from `masked`, `indices` and `owned` to `masked'`,
+`indices'` and `owned'` (`chain`; no `let` and the same lists at `ResetLets.nil`), and whose
+`cases f` is a switch that `reuseSwitchOf? reuseFuel t` reads (`rsw`, whose arms jump to
+`reusejp`, `reuseTarget`) has a counted simulation from the headroom `headroom + masked.length` at
+the fact `CoveredFact frame (x :: owned)`, `ResetPositions x released masked indices` and
+`ObjectLocalsBoxed directContext (masked ++ owned)`, for every frame, list of owned locals and list
+of field indices, when:
+the premises of the reset switch hold (`typed`, `declarationType`, `discriminantType`, the names
+`releasedFresh`, `checkFresh`, `tokenFresh`, `flagFresh`, `distinct`, and no projected local has
+the name of `c`, `checkReleased`); the premises of the reuse switch hold (`flagType`, `reference`,
+`room`, `fits`); the slow reuse arm allocates from the locals `consumed` of `masked' ++ owned'`, of
+object type (`consumedArgs`, `consumedTypes`), and keeps the others, `restOwned` (`slowReorder`,
+`allocFresh`); the fast reuse arm stores the locals `reuseStoredLocals rsw.stores` and keeps the
+fields at the indices of `pairs`, which pair locals of `masked'` with their indices in `indices'`
+(`keptPairs`), the indices of the stores and of `pairs` are the positions of the `sw.size` object
+fields (`storedPositions`), and the same `restOwned` remain (`fastReorder`); `reusejp` has the one
+parameter `z`, whose name no local of `restOwned` has (`reuseParams`, `zFresh`); and the body of
+`reusejp` has a simulation at `CoveredFact frame (z :: restOwned)` and `State.CountedAt z` from
+`headroom` under the join environment that contains both declarations, for every continuation with
+the call continuation of `executionContinuation` and every emitted lowering of the body
+(`reuseBodyRecursive`).
+It is `countedCoveredResetEntryRecursive`, whose body is the constructor `let`s
+(`LocatedEntryRelation.countedResetLetsRecursive`, which gives `ResetReuseEntry` at `owned'`,
+`masked'` and `indices'`) followed by the reuse block at the owned locals `masked' ++ owned'`
+(`LocatedEntryRelation.countedHeldReuseJoinCountedRecursive`, at `ResetReuseEntryHeld`, which is
+`ResetReuseEntry` by its abbreviation).
+-/
+theorem countedCoveredResetReuseJoinCountedRecursive
     (reuseBodyRecursive :
       ∀ {bodyContinuation :
           ClightSemantics.Continuation (clightModel program runtime)},
@@ -1364,131 +1452,6 @@ It is `countedCoveredResetReuseJoinCountedRecursive`, whose body premise also gi
 `State.CountedAt z`.
 -/
 theorem countedCoveredResetReuseJoinRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : DataRuntimeHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {headroom : Nat}
-    (projection_eq :
-      ids.release.projection = Program.GeneratedMainInlineHeader.identifiers.projection)
-    (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
-    (composites_eq : program.composites = GeneratedMain.Clight1Execution.Layout.composites)
-    (includes : RefCountRuntimeLayer.Includes runtime)
-    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
-    (checkedProgramInput : program.input = certified.program)
-    (directTarget : directContext.target = Surface.TargetModel.lp64)
-    (exclusive :
-      DataRuntimeHeaderClight.ExclusiveBoundaryCertificate LP64ClightContext.context
-        runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
-    (objectLayout :
-      program.composites ids.release.projection.objectComposite =
-        some ids.release.projection.objectLayout)
-    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
-    (incrementHeader :
-      OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (decrementHeader :
-      OwnershipDecrementHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
-        runtimeHeader)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        directContext lowered.function)
-    (compatibility :
-      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
-    (argumentsEnvironment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (header :
-      Clight1.BoxHeader.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    (constructorIncludes :
-      ConstructorRuntimeLayer.Includes runtime program ids.release.projection)
-    (setterIncludes : ScalarSetRuntimeLayer.Includes runtime program)
-    (objectSetHeader :
-      Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (tagHeader :
-      SetTagHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (setters : ScalarSetters program runtimeHeader)
-    (littleEndian : primitives.byteOrder = .little)
-    {root : Option LexicalRoot}
-    (structural :
-      JumpStructuralEnvironment program runtime ids.release.projection
-        directContext lowered functionContinuation root)
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {fuel : Nat} {decl : FunDecl .impure} {next : Code .impure}
-    {sw : Source.Ownership.ResetSwitch} {clightTail : List Clight.Statement}
-    {token flag : Param .impure}
-    {frame : List CertiLean.Runtime.Value} {owned : List FVarId} {indices : List Nat}
-    {reuseJoin : FunDecl .impure} {typeName : Name} {resultType : Expr}
-    {alternatives : List (Alt .impure)} {rsw : Source.Ownership.ReuseSwitch} {reuseFuel : Nat}
-    {z : Param .impure} {consumed restOwned : List FVarId} {pairs : List (FVarId × Nat)}
-    {lets : List (LetDecl .impure)} {masked' owned' : List FVarId} {indices' : List Nat}
-    (switch : Source.Ownership.resetSwitchOf? fuel decl next = some sw)
-    (value :
-      decl.value = lets.foldr (fun declaration code => .let declaration code)
-        (.jp reuseJoin (.cases (.mk typeName resultType flag.fvarId ⟨alternatives⟩))))
-    (chain :
-      ResetLets directContext token.fvarId flag.fvarId lets sw.masked indices owned masked'
-        indices' owned')
-    (literals : ResetLiterals primitives runtimeHeader lets)
-    (params : decl.params.toList = [token, flag])
-    (typed : Source.Ownership.resetArmsTyped next = true)
-    (declarationType :
-      ∀ {declaration : LetDecl .impure} {rest : Code .impure},
-        next = .let declaration rest → declaration.type = ImpureType.uint8)
-    (discriminantType : directContext.localType sw.check = some ImpureType.uint8)
-    (releasedFresh : ∀ pair ∈ sw.released, sw.origin.name ≠ pair.1.name ∧
-      ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ pair.1.name)
-    (checkReleased : ∀ pair ∈ sw.released, pair.1.name ≠ sw.check.name)
-    (checkFresh : ∀ other ∈ sw.masked ++ owned, other.name ≠ sw.check.name)
-    (tokenFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ token.fvarId.name)
-    (flagFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ flag.fvarId.name)
-    (distinct : token.fvarId.name ≠ flag.fvarId.name)
-    (reuseSwitch : Source.Ownership.reuseSwitchOf? reuseFuel token.fvarId alternatives = some rsw)
-    (reuseTarget : rsw.target = reuseJoin.fvarId)
-    (reuseParams : reuseJoin.params.toList = [z])
-    (flagType : directContext.localType flag.fvarId = some ImpureType.uint8)
-    (reference : ¬(rsw.info.size = 0 && rsw.info.usize = 0 && rsw.info.ssize = 0))
-    (room : 1 + headroom < 2 ^ 31)
-    (fits : ∀ y ∈ rsw.scalars, ScalarSlotFits y.1)
-    (consumedArgs : rsw.args = consumed.map fun id => (.fvar id : Arg .impure))
-    (consumedTypes :
-      ∀ id ∈ consumed, ∃ type, directContext.localType id = some type ∧
-        Direct.isObjectType type = true)
-    (slowReorder : (masked' ++ owned').Perm (consumed ++ restOwned))
-    (allocFresh : ∀ other ∈ restOwned, other.name ≠ rsw.alloc.fvarId.name)
-    (keptPairs : ∀ pair ∈ pairs, pair ∈ masked'.zip indices')
-    (storedPositions :
-      (rsw.stores.map Prod.fst ++ pairs.map Prod.snd).Perm (List.range sw.size))
-    (fastReorder :
-      (reuseStoredLocals rsw.stores ++ (pairs.map Prod.fst ++ restOwned)).Perm
-        (masked' ++ owned'))
-    (zFresh : ∀ other ∈ restOwned, other.name ≠ z.fvarId.name)
     (reuseBodyRecursive :
       ∀ {bodyContinuation :
           ClightSemantics.Continuation (clightModel program runtime)},
@@ -1529,6 +1492,8 @@ theorem countedCoveredResetReuseJoinRecursive
       intro _ _ _ _ bodyLowering valid avoids below unreserved _ _ _ _ _ located counts holds
       exact reuseBodyRecursive same bodyLowering valid avoids below unreserved located counts
         holds.1)
+
+end ReuseJoin
 
 end JumpStructuralEnvironment
 

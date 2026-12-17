@@ -248,12 +248,13 @@ the fresh MPZ object of the absolute value, and `Nat.land`, `Nat.lor` and `Nat.x
 (`lean_nat_land`, `lean_nat_lor`, `lean_nat_lxor`, `Source.Model.Prim.natLand`, `natLor`,
 `natXor`), as `Nat.add`, the tagged `Nat` or the fresh MPZ object of the bitwise result, and
 `Nat.shiftRight` (`lean_nat_shiftr`, `Source.Model.Prim.natShiftRight`) the tagged `Nat` or the
-fresh MPZ object of the shifted number. -/
+fresh MPZ object of the shifted number. `getObjTagNat` returns the tagged constructor index of its
+argument (`Source.Model.Prim.objTagNat`). -/
 def CallResultType.natObjectNames : List Name :=
   [``USize.toNat, ``UInt64.toNat, ``UInt8.toNat, ``UInt16.toNat, ``UInt32.toNat, ``Int.ofNat,
     ``Nat.add, ``Nat.sub] ++ Source.Model.IntOp.names ++
     [``Nat.div, ``Nat.mod, ``Nat.mul, ``Int.natAbs, ``Nat.land, ``Nat.lor, ``Nat.xor,
-      ``Nat.shiftRight]
+      ``Nat.shiftRight, ``getObjTagNat]
 
 section ByteComparisons
 
@@ -458,6 +459,11 @@ theorem CallResultType.of_prim {P : List (Decl .impure)} {name : Name} {type : E
           · exact .tagged _ _ emitted
           · exact .heap _ _ emitted
         · exact .heap _ _ emitted
+    | objTagNat _ =>
+        rw [CallResultType.externType?_of_natObjectNames rfl (by decide +kernel)
+          (by decide +kernel)] at known
+        cases known
+        exact .tagged _ _ emitted
     | natAdd _ _ result | natSub _ _ result | natMul _ _ result =>
         rw [CallResultType.externType?_of_natObjectNames
           (Source.rowOf?_eq_none_of_mem_externNames (by mem_by_index))

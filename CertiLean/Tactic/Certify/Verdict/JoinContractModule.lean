@@ -10,7 +10,7 @@ import CertiLean.Tactic.Certify.Verdict.JoinShaped
 import CertiLean.Tactic.Certify.Wrapper
 
 /-!
-# The contract route of a body with join points that calls members of its module
+# The contract route of a body of the join route that calls members of its module
 
 The block `JoinContractModule.refines?` of `Verdict.joinCallsRefines` for a body of the join route
 with call `let`s whose calls outside the header rows are calls of the comparisons of the contract
@@ -22,7 +22,9 @@ besides comparisons of the contract registry. The theorem `f.certified.refines` 
 `Closing.Input.CalleeEntryReady.joinContractMembersDataRefines_linked` at the module of the
 members, with the members as callees, and each member has the claim of the same theorem at the
 same module with the earlier members it calls as callees. A member or caller that calls no
-comparison states its claim at the comparison nodes of the other members:
+comparison states its claim at the comparison nodes of the other members. The body may declare
+join points, or none when it or a member has an object `cases` on a parameter (`candidate`):
+
 
 * `memberCalls`: the full applications of a list of names in a body, with their arguments;
 * `leafShapes`: the parameter shapes of a leaf, those of the join route (`JoinShaped.claims?`,
@@ -33,9 +35,10 @@ comparison states its claim at the comparison nodes of the other members:
   and `y` that constructor shape (`ObjectShape.fields`), besides the claims of the join route;
 * `applyNamed` and `premise`: a theorem applied to arguments given by binder name, with the
   remaining premises proved by the kernel's evaluation;
-* `memberOrder?` and `candidate`: the members of a body, in an order in which each calls only
-  earlier ones, and whether the route may take it, for the
-  selection of the join route (`Verdict.routeFlags`);
+* `memberOrder?`, `compares` and `candidate`: the members of a body, in an order in which each
+  calls only earlier ones, and whether the route may take it, for the selection of the join route
+  (`Verdict.routeFlags`), also for a body with no join point whose module has an object `cases`
+  on a parameter and a comparison;
 * `route` and `refines?`: the route itself, `none` (with the environment restored) when it does
   not take the body.
 
@@ -240,23 +243,40 @@ def memberOrder? (evaluation : Evaluation) (f : Name) (start : List Name) : Opti
     order := order ++ ready
   if order.size == reached.size then some order.toList else none
 
+/-- Whether `code` calls a comparison of the contract registry (`ContractShaped.comparisonNames`,
+through `Module.codeCalls`). -/
+def compares (code : Code .impure) : Bool :=
+  (Module.codeCalls code).any fun name => ContractShaped.comparisonNames.contains (some name)
+
 /-- Whether the definition `f` of the evaluation `compiled?` under `Config.lp64` is a body of the
-contract route with calls of members: it declares a join point, has the parameters of the callee
-route, no object `cases` on a parameter (`JoinShaped.claims?` gives no claim), and calls other
-definitions of the evaluation, which call others in an order without cycles
-(`memberOrder?`). -/
-def candidate (compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name) :
-    MetaM Bool := do
+contract route with calls of members: it has the parameters of the callee route and calls other
+definitions of the evaluation, which call others in an order without cycles (`memberOrder?`).
+With a join point, it has no object `cases` on a parameter (`JoinShaped.claims?` gives no claim;
+the join route with object `cases` on parameters asks the claims first). With none, it or one of
+those members has an object `cases` on a parameter and one of them calls a comparison of the
+contract registry (`compares`), and no other route may take it (`others` is false, see
+`Verdict.routeFlags`): the route's body check `JoinBodyReady.checkWith` takes such a body, which
+the validator of the call route does not take (it takes `cases` on `UInt8` only). -/
+def candidate (compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name)
+    (others : Bool) : MetaM Bool := do
   let some (.ok evaluation) := compiled? | return false
   let some definition := evaluation.definitions.find? (·.declaration.name == f) | return false
   let .code code := definition.declaration.value | return false
   let parameters := definition.declaration.params
-  unless !CodeJoinFree.check code && (calleeParameterRejection parameters.toList).isNone do
-    return false
-  let some [] ← JoinShaped.claims? parameters code | return false
-  return match memberOrder? evaluation f (Module.codeCalls code) with
-    | some (_ :: _) => true
-    | _ => false
+  unless (calleeParameterRejection parameters.toList).isNone do return false
+  let some claims ← JoinShaped.claims? parameters code | return false
+  let some order@(_ :: _) := memberOrder? evaluation f (Module.codeCalls code) | return false
+  unless CodeJoinFree.check code do return claims.isEmpty
+  if others then return false
+  let mut cased := !claims.isEmpty
+  let mut compared := compares code
+  for j in order do
+    let some member := evaluation.definitions[j]? | return false
+    let .code memberCode := member.declaration.value | continue
+    let memberClaims := (← JoinShaped.claims? member.declaration.params memberCode).getD []
+    cased := cased || !memberClaims.isEmpty
+    compared := compared || compares memberCode
+  return cased && compared
 
 /-- The route of `refines?` at the parameters `parameters` of `f`, the definition `index` of
 `evaluation`, with the body `code` whose callees outside the header rows are `untargeted`, and

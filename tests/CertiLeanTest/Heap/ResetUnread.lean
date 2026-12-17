@@ -19,8 +19,10 @@ selected constructor (`fieldsSized`): the field positions of the reset object th
 it reads a heap cell, which the source `isShared` test asks. Before, the route checked a reset
 block only after a field read of the reset local.
 
-`leftK` has the same `inl` arm, but its wrapper passes the borrowed parameter `d` on to the member,
-and the covered wrapper call takes only owned parameters as arguments: certify still rejects it.
+`leftK` has the same `inl` arm, and its wrapper passes the borrowed parameter `d` on to the member,
+which borrows it too. The covered wrapper call takes owned and borrowed parameters as arguments
+(`checkJoinsWrapper` at the borrowed parameters of the wrapper): every local of the wrapper holds a
+constructor value, so the heap value of `d` is allocated, and the route takes `leftK` as well.
 
 The verdicts are examples; the soundness theorem of the covered joins route holds for every
 program.
@@ -69,9 +71,7 @@ def leftK {α β : Type} (s : α ⊕ β) (d : Out (Option β)) (e : Option β) :
   | .inr _ => d
   | .inl _ => .ok e
 
-/--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Heap.ResetUnread.leftK (witness hole, without node checks): let _x.17 := CertiLeanTest.Heap.ResetUnread.leftK._redArg s.14 d.15 e.16; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean leftK
 

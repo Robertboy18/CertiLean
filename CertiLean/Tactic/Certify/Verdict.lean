@@ -253,11 +253,11 @@ reaches as call targets), `taken` is set, `f` is evaluated under
 `some reason`, `f` takes neither the call route nor a total, and `reason` is the
 `totalReason?` of the result. A candidate of the contract module route sets `contractSeen?`, and
 without `contractModule` the body is no candidate of that route (`Verdict.routeFlags`); so for
-`intInitSeen?` and `intInit` and the readers of a closed small `Int` literal. `spent`
-collects the nodes of the impure LCNF
-body and the costs of the steps as they finish. On the validator route it adds
-`f.certified.holes` and `f.certified.residual` with a closing tactic `closeResidual?`
-or without one: when the body validator certifies the body by itself
+`intInitSeen?` and `intInit` and the readers of a closed small `Int` literal, and for
+`fieldsSeen?` and the fields shape of that route (`ContractModule.attempt`). `spent`
+collects the nodes of the impure LCNF body and the costs of the steps as they finish. On the
+validator route it adds `f.certified.holes` and `f.certified.residual` with a closing tactic
+`closeResidual?` or without one: when the body validator certifies the body by itself
 (`BodyModule.validate_sound`), they are `[]` and `∀ hole ∈ [], …`, as with a
 closing tactic when the checked search leaves no hole, so that
 `certilean f by tac` and the executable, which runs no tactic of the module, then
@@ -282,34 +282,39 @@ nonpersistent decrement) sets `runCasesSeen` without `runCases`, and is taken by
 with a call of a member of its module whose body begins with object `cases`), which is taken by
 `TaggedCall.certify?` with `runCases` at the inline-closure header.
 -/
-def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
+def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bool)
     (callsFailure : IO.Ref (Option Rejection)) (runCases : Bool) (runCasesSeen : IO.Ref Bool)
     (spent : IO.Ref (Nat × Array StepCost)) (f : Name)
     (recording : Recording) (counts : List (Option Nat)) (optionParameter : Bool)
     (closeResidual? : Option (MVarId → TermElabM Bool) := none)
     (noTotal? : Option String := none) (contractSeen? : Option (IO.Ref Bool) := none)
-    (contractModule : Bool := true) (intInit : Bool := true)
-    (intInitSeen? : Option (IO.Ref Bool) := none) :
+    (contractModule : Bool := true) (memberRoots : List Name := []) (intInit : Bool := true)
+    (intInitSeen? : Option (IO.Ref Bool) := none) (fieldsSeen? : Option (IO.Ref Bool) := none) :
     DecisionM Certified := do
+  if !memberRoots.isEmpty && (optionParameter || closeResidual?.isSome) then
+    reject "S (selection)" "with_members requires the contract module route without residuals"
   let push (cost : StepCost) : DecisionM Unit :=
     spent.modify fun (nodes, costs) => (nodes, costs.push cost)
-  let ns := f ++ `certified
+  let ns := certileanNamespace (← getEnv) f
   let recordName := ns ++ `record
   -- K
   let object := optionParameter
   -- With `noTotal?`, neither the call route nor a total: the routes of level (1) and (2).
   let candidate? (evaluation : Evaluation) : MetaM (Option Nat) :=
-    if noTotal?.isSome then pure none else callsCandidate? f object evaluation
+    if noTotal?.isSome || !memberRoots.isEmpty then pure none
+    else callsCandidate? f object evaluation
   -- The call route may give the total of a body with erased parameters as well (phase C).
   let totalCandidate? (evaluation : Evaluation) : MetaM (Option Nat) :=
-    if noTotal?.isSome then pure none else callsTotalCandidate? f object evaluation
-  -- The line route takes no body that the call route may take: the call route takes no body
+    if noTotal?.isSome then pure none
+    else callsTotalCandidate? f object evaluation
+  -- Keep the literal refinement of a folded conditional. Otherwise the call route takes no body
   -- that reaches a definition without a scalar signature (`callsTotal`), where a specialization
   -- has the signature of its key (`Calls.specializationNode`); the line route keeps a body that
   -- reaches a `Char` signature (`charSignature`) or a structure with a scalar field
   -- (`LeanScalar.wrapSignature`).
   let lineAllowed (evaluation : Evaluation) : MetaM Bool := do
     let some index ← candidate? evaluation | return true
+    if ← foldedConditional f evaluation then return true
     let some members := Module.members? evaluation index |
       return (← charSignature f) || (← LeanScalar.wrapSignature f)
     members.anyM fun j => do
@@ -325,12 +330,12 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
   -- `lean_obj_tag`; a module that the covered cases route takes with a known-count decrement
   -- (`CoveredRoute.takesKnownCases`) is no candidate. `object` is the route, `inline` the
   -- configuration.
-  let lp64Compiled? := if shaped && !object && closeResidual?.isNone then
+  let lp64Compiled? := if (shaped || !memberRoots.isEmpty) && !object && closeResidual?.isNone then
       some (evaluate Config.lp64 recording)
     else none
   -- The routes that may take the body (`Verdict.routeFlags`).
-  let flags ← Verdict.routeFlags lp64Compiled? f candidate? recording casesLast taken spent object
-      lineAllowed runCases contractSeen? contractModule intInit intInitSeen?
+  let flags ← Verdict.routeFlagsWithRoots lp64Compiled? f candidate? recording casesLast taken spent object
+      lineAllowed runCases contractSeen? contractModule memberRoots intInit intInitSeen?
   let shapedCandidate? := flags.shapedCandidate?
   -- The wrapper route also takes a body in the place of the callee of a wrapper
   -- (`RouteFlags.topCandidate?`).
@@ -379,7 +384,7 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
           -- The join route with call `let`s waits for the call route (`selectBody`).
           let joinCalls := (← candidate? evaluation).isNone
           let attempt : TermElabM (Except Rejection BodySelection) :=
-            ExceptT.run (selectBody spent f recording object evaluation line false joinCalls
+            ExceptT.run (selectBody spent f recording object evaluation line (!memberRoots.isEmpty) joinCalls
               joinDataHeader (joinShaped := flags.joinShaped?.isSome))
           match ← (ExceptT.lift attempt : DecisionM (Except Rejection BodySelection)) with
           | .ok selection =>
@@ -496,16 +501,13 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
         let searched := if selection.line && module.isSome && staticNames.isEmpty then
             { searched with code := Counted.closureTail searched.code countedHeader }
           else searched
-        -- At the inline-closure header, the natural literals and calls of comparisons of the
-        -- contract registry before a `cases` block are the counted route's (`Counted.contractTail?`,
-        -- `Counted.contractPrefix?`): the search reads the block after them.
-        let searched := match Counted.contractTail? selection.code with
-          | some tail =>
-            if countedHeader && selection.line && staticNames.isEmpty then
-              { searched with
-                code := Counted.closureTail tail countedHeader (Counted.natClosure selection.code) }
-            else searched
-          | none => searched
+        -- At the inline-closure header, the calls of comparisons of the contract registry before
+        -- a `cases` block or in its arms are the counted route's (`Counted.contractSearched?`):
+        -- the search reads the body after them.
+        let searched := if countedHeader && selection.line && staticNames.isEmpty then
+            match Counted.contractSearched? selection.code with
+            | some code => { searched with code } | none => searched
+          else searched
         let outside := match compiled with
           | .ok evaluation => Statics.outsideReason? evaluation.functions
           | .error _ => fun _ => none
@@ -758,7 +760,7 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
       let line ← lineAllowed evaluation
       let joinCalls := filtered || (← candidate? evaluation).isNone
       let attempt : TermElabM (Except Rejection BodySelection) :=
-        ExceptT.run (selectBody spent f recording object evaluation line false joinCalls
+        ExceptT.run (selectBody spent f recording object evaluation line (!memberRoots.isEmpty) joinCalls
           joinDataHeader (joinShaped := flags.joinShaped?.isSome))
       (ExceptT.lift attempt : DecisionM (Except Rejection BodySelection))
   -- The reason of a failed call route, which the total of the line route after it reports.
@@ -766,6 +768,7 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
   let selection ← match selection with
     | .ok selection => pure selection
     | .error rejection => do
+      unless memberRoots.isEmpty do throwThe Rejection rejection
       -- C: a body with calls that no route selects, through the call route. The call route
       -- builds the inputs of the callees from `Evaluation.Checks` (`callsInputOf`), so a
       -- `filtered` input keeps the rejection of S.
@@ -828,6 +831,8 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
   -- the contract registry or Nat arithmetic (`RouteFlags.callsJoin`).
   let fragmentText := if flags.callsJoin && fragmentText == "joinCalls" then "joinShaped"
     else fragmentText
+  if !memberRoots.isEmpty && !(callee && line) then
+    reject "S (selection)" "with_members requires every member on the contract module route"
   let declaration := functionEvaluation.declaration
   let parameters := declaration.params.toList
   -- The join route of `selectBody` (`Closing.Input.JoinsReady`).
@@ -957,7 +962,7 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
   -- inline-closure header the shaped route takes the calls); the single-declaration route when it
   -- does not take the body. A body that calls itself and no other function of the C file is the
   -- module of its definition alone (`Module.callsItself`).
-  let moduleCosts? ← match if callee && line && !inline && !filtered then
+  let moduleCosts? ← match if memberRoots.isEmpty && callee && line && !inline && !filtered then
       Module.members? evaluation index (Module.callsItself evaluation index) else none with
     | none => pure none
     | some members =>
@@ -995,7 +1000,7 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
   -- `tailModule` in a module of several definitions).
   let selfTailMembers := (Module.members? evaluation index true).getD [index]
   let selfTail := callee && line && SelfTail.tailCalls evaluation index
-  let selfTailAttempt? ← if moduleCosts?.isNone && callee && line &&
+  let selfTailAttempt? ← if memberRoots.isEmpty && moduleCosts?.isNone && callee && line &&
       SelfTail.moduleTailCalls evaluation selfTailMembers && !inline && !filtered then
       some <$> (SelfTail.attempt
         { addDefinition := fun name type value doc => addDefinition name type value doc
@@ -1022,7 +1027,7 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
   -- members (`CountedRead.members?`) of a body of the line route or of the line route after partial
   -- applications, whose members read ground statics or closed terms through their once cells: one
   -- table of statics and once cells, from the caller worlds where they are placed and warm.
-  let moduleCosts? ← match if moduleCosts?.isNone && callee && !inline && !filtered then
+  let moduleCosts? ← match if memberRoots.isEmpty && moduleCosts?.isNone && callee && !inline && !filtered then
       CountedRead.members? evaluation index line papLine else none with
     | none => pure moduleCosts?
     | some members =>
@@ -1057,7 +1062,8 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
   -- route's error, and `certifyRecordedCosting` decides it again without the route.
   let contractModuleAttempt? ← match if callee && line && moduleCosts?.isNone &&
       contractModule?.isSome && closeResidual?.isNone && !filtered && !object then
-      Module.members? evaluation index (ContractModule.moduleAlone evaluation index) else none with
+      Module.membersWithRoots? evaluation index memberRoots
+        (ContractModule.moduleAlone evaluation index) else none with
     | none => pure none
     | some members =>
       -- Beside the call route's level-(3) claim at the dispatcher (`natDec`), the kernel checks
@@ -1074,12 +1080,16 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
       let moduleLinkedE := if headers.isEmpty then Calls.externLinksNil
         else Calls.externLinked headers (mkConst linksName) linkedE
       -- At the once reads of the members (`ContractModule.moduleReads`).
-      some <$> (ContractModule.attempt hooks (recorded := recording.internalized.declarations)
+      some <$> (ContractModule.attemptWithRoots memberRoots hooks
+        (recorded := recording.internalized.declarations)
         { f, evaluation, members, recordE, evaluationE, validE := mkConst validName,
           checksE := mkConst checksName, evaluationBits, evaluationBitsEq := evaluationBits_eq }
         inline headers moduleLinksE moduleLinkedE (ContractModule.moduleReads recording evaluation
-          members) (arrayExternals? := some Verdict.arrayExternals) : DecisionM _)
+          members) (arrayExternals? := some Verdict.arrayExternals) fieldsSeen? : DecisionM _)
   let contractModuleCosts? := contractModuleAttempt?.bind Except.toOption
+  if !memberRoots.isEmpty && contractModuleCosts?.isNone then
+    reject "I (instantiation)" (ContractModule.rejection contractModuleAttempt?
+      "with_members: the contract module route did not certify all requested members")
   if let some reason := contractModuleRejection? then
     if contractModuleCosts?.isNone then
       reject "G (residual)" (ContractModule.rejection contractModuleAttempt? reason)
@@ -1982,11 +1992,14 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
       else mkConst linksName
     let joinLinkedE := if headers.isEmpty then Calls.externLinksNil
       else Calls.externLinked headers (mkConst linksName) linkedE
-    -- At closed scalar reads in the body (`Statics.staticReads`), the call table has their
-    -- statics too, its function map is the lookup of the links, and the claim is
-    -- `StaticCallRefinesAt` from every caller world that places the statics
-    -- (`Closing.Input.CalleeEntryReady.joinStaticsRefineAt_profile`).
+    -- At closed reads the call table includes their statics. Flat constructor literals without
+    -- header calls retain the initial-memory claim; the other reads have `StaticCallRefinesAt`
+    -- from every caller world that places them.
     let joinReads := Statics.staticReads evaluation.functions code
+    let joinConstructorRuns := joinedCosts?.isNone && headers.isEmpty && !joinReads.isEmpty &&
+      Statics.heapValued evaluation.functions joinReads &&
+      EmitC.ToClight.flatConstructorStatics evaluation.unit.items joinReads.toList &&
+      Statics.constructorLiterals recording.internalized.declarations joinReads
     -- At once reads of closed terms in a body with no closed scalar read (`Once.onceReadsWithin`),
     -- the call table has their once targets (`Once.targetE`), its function map is the lookup of
     -- the links, and the claim is `OnceCallRefines` from every caller world whose once cells are
@@ -2069,29 +2082,39 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
     else if let some inlineE := inline? then inPhase "I (instantiation)" do
       let (type, value) ← ScalarPrefix.claim scalarPrefix inputE inlineE (mkConst readyName)
         joinLinksE joinLinkedE moduleE bodyE declarations functionE paramsE codeE
-      addTheorem refinesName type value (ScalarPrefix.claimDoc scalarPrefix f paramsE.constName!)
-    else if let some staticsE := joinStaticsE? then inPhase "I (instantiation)" do
-      let (type, value) ← withLocalDeclD `value (← mkArrow (mkConst ``Name)
-        (mkConst ``CompCert.V318.Concrete.Runtime.SourceValue))
-        fun value => do
-          let type := mkAppN (mkConst ``StaticCallRefinesAt)
-            #[programE, mkApp (mkConst ``Closing.Input.directContext) inputE,
-              mkApp2 (mkConst ``CompCert.V318.Concrete.Runtime.StaticValues.mk) staticsE value,
-              functionE, paramsE, codeE]
-          let proof := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.joinStaticsRefineAt_profile)
-            #[inputE, mkConst readyName, joinLinksE, joinLinkedE, profileE, moduleE, reflE, reflE,
-              bodyE, boxesE, setterE, value]
-          return (← mkForallFVars #[value] type, ← mkLambdaFVars #[value] proof)
       addTheorem refinesName type value
-        s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines \
-          the impure LCNF body `{ns ++ `code}` of the declaration `{paramsE.constName!}` of \
-          `{f}`, which declares join points, calls other functions and reads the closed \
-          constants `{staticsE.constName!}`, with its calls closed over those statics, for every \
-          source value of each, from every caller world that places them at the signatures of \
-          the context of the declaration (`EndToEnd.StaticCallRefinesAt`). The kernel evaluates \
-          the body check `Closing.Input.joinStepsBodyWith` with the `let` check \
-          `Closing.Input.joinStaticCheck` at the profile of the validator and the call table of \
-          the header targets and the statics.{profileText}"
+        (ScalarPrefix.claimDoc scalarPrefix (specName (← getEnv) f) paramsE.constName!)
+    else if let some staticsE := joinStaticsE? then inPhase "I (instantiation)" do
+      if joinConstructorRuns then
+        let declarationsE ← mkAppM ``Array.toList #[mkApp
+          (mkConst ``CertiLean.EmitC.Resolve.InternalizedDeclarations.declarations)
+          (mkApp (mkConst ``CertiLean.EndToEnd.Recording.internalized) recordE)]
+        let (type, value) ← Statics.joinedConstructorRunsClaim inputE (mkConst readyName)
+          joinLinksE joinLinkedE profileE moduleE bodyE boxesE setterE staticsE programE
+          declarationsE functionE paramsE codeE joinReads
+        addTheorem refinesName type value (Statics.constructorRunsDoc ns f paramsE.constName!)
+      else do
+        let (type, value) ← withLocalDeclD `value (← mkArrow (mkConst ``Name)
+          (mkConst ``CompCert.V318.Concrete.Runtime.SourceValue))
+          fun value => do
+            let type := mkAppN (mkConst ``StaticCallRefinesAt)
+              #[programE, mkApp (mkConst ``Closing.Input.directContext) inputE,
+                mkApp2 (mkConst ``CompCert.V318.Concrete.Runtime.StaticValues.mk) staticsE value,
+                functionE, paramsE, codeE]
+            let proof := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.joinStaticsRefineAt_profile)
+              #[inputE, mkConst readyName, joinLinksE, joinLinkedE, profileE, moduleE, reflE, reflE,
+                bodyE, boxesE, setterE, value]
+            return (← mkForallFVars #[value] type, ← mkLambdaFVars #[value] proof)
+        addTheorem refinesName type value
+          s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines \
+            the impure LCNF body `{ns ++ `code}` of the declaration `{paramsE.constName!}` of \
+            `{f}`, which declares join points, calls other functions and reads the closed \
+            constants `{staticsE.constName!}`, with its calls closed over those statics, for every \
+            source value of each, from every caller world that places them at the signatures of \
+            the context of the declaration (`EndToEnd.StaticCallRefinesAt`). The kernel evaluates \
+            the body check `Closing.Input.joinStepsBodyWith` with the `let` check \
+            `Closing.Input.joinStaticCheck` at the profile of the validator and the call table of \
+            the header targets and the statics.{profileText}"
     else if !joinOnces.isEmpty then inPhase "I (instantiation)" do
       let partialE := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.joinOncesRefine_profile)
         #[inputE, mkConst readyName, joinLinksE, joinLinkedE, profileE, moduleE, reflE, reflE,
@@ -2146,7 +2169,10 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
           (mkConst validName) (mkConst checksName) ns f)
     if let .proved coldKernel := joinCold then
       kernelHeartbeats := kernelHeartbeats.push ("refines_cold", coldKernel.heartbeats)
-    totalReason? := some <| if let some staticsE := joinStaticsE? then
+    totalReason? := some <| if joinConstructorRuns then
+        s!"the join route states no scalar total; {refinesName} gives the initial-memory \
+          constructor literals and concrete runs for selections accepted by casesReturn?"
+      else if let some staticsE := joinStaticsE? then
         s!"the join route with call lets states no total; {refinesName} has the premise that the \
           caller world places the statics {staticsE.constName!} (StaticValues.PlacedAt)"
       else if !joinOnces.isEmpty then
@@ -2316,6 +2342,15 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
   -- (`Calls.returnsTheorem`: `Returns` at every runtime interface, the result `f` applied to
   -- the arguments) when no route above states it.
   let mut callTheorems : Array Name := #[]
+  if (fragment matches .straightLine) && !callee && !object && !filtered && total?.isSome &&
+      memberRoots.isEmpty && noTotal?.isNone then
+    if ← foldedConditional f evaluation then
+      mark ← Mark.now
+      if let some (name, kernel) ← inPhase "I (instantiation)" <|
+          addFoldedComputes? ns evaluation index programE inputE then
+        callTheorems := callTheorems.push name
+        kernelHeartbeats := kernelHeartbeats.push (s!"computes {f}", kernel.heartbeats)
+        push (← StepCost.since mark "computes" [name] kernel)
   -- whether `f.certified.returns` is the call route's, with the Lean definition applied as its result
   let mut returnsApplied := false
   -- The covered route after reads states no total and tries no call route (`coveredRead`).
@@ -2504,16 +2539,7 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
   let theorems := #[refinesName] ++ (if principal == refinesName then #[] else #[principal]) ++
     returns?.toArray ++ callTheorems ++ total?.toArray ++ returnsAtCalls?.toArray ++
     returnsValue?.toArray ++ reachedNames
-  let found ← inPhase "A (audit)" (Axioms.offenders theorems Axioms.defaultAllowed)
-  unless found.isEmpty do
-    reject "A (audit)" s!"axioms outside {Axioms.defaultAllowed}: \
-      {found.toList.map fun (name, axioms) => s!"{name}: {axioms.toList}"}"
-  let axioms ← inPhase "A (audit)" do
-    let mut all : Array Name := #[]
-    for name in theorems do
-      for axiomName in ← collectAxioms name do
-        unless all.contains axiomName do all := all.push axiomName
-    return all
+  let axioms ← auditedAxioms theorems.toList
   push (← StepCost.since mark "audit" [])
   return {
     fragment := if contractRoute then "contract" else if arrayRoute then "array"
@@ -2526,5 +2552,19 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
     returns?, returnsAtCalls?, returnsValue?, returnsReason?, total?, totalScope?, totalReason?,
     groundFallback?,
     axioms, kernelHeartbeats, nodes := code.size, costs := (← spent.get).2 }
+
+/-- The original entry point, with no explicitly requested members. -/
+def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
+    (callsFailure : IO.Ref (Option Rejection)) (runCases : Bool) (runCasesSeen : IO.Ref Bool)
+    (spent : IO.Ref (Nat × Array StepCost)) (f : Name)
+    (recording : Recording) (counts : List (Option Nat)) (optionParameter : Bool)
+    (closeResidual? : Option (MVarId → TermElabM Bool) := none)
+    (noTotal? : Option String := none) (contractSeen? : Option (IO.Ref Bool) := none)
+    (contractModule : Bool := true) (intInit : Bool := true)
+    (intInitSeen? : Option (IO.Ref Bool) := none) (fieldsSeen? : Option (IO.Ref Bool) := none) :
+    DecisionM Certified :=
+  certifyRecordedCostingWithRoots shaped taken casesLast callsFailure runCases runCasesSeen spent f
+    recording counts optionParameter closeResidual? noTotal? contractSeen? contractModule [] intInit
+    intInitSeen? fieldsSeen?
 
 end CertiLean.Tactic.Certify

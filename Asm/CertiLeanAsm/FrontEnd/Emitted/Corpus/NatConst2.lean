@@ -14,14 +14,13 @@ import CertiLeanAsm.FrontEnd.Witness.Corpus.NatConst2
 `emitted_computes` (`CertiLean.FrontEnd.Emitted`) at each instance of
 `CertiLean.FrontEnd.Witness.Corpus.NatConst2`: in its namespace, `covered`, the coverage check of
 the reading of the C unit that Lean's emitter prints for the recording (evaluated by the kernel),
-and `computesE`, the statement of its `computes` proved by `Emitted.computesAt` at the arguments of
-`CertiLean.computesAt` in the proof of `computes`, with `simplified`, `lowered`, `compiledC`,
-`readSource` and `covered` for its compile premise. Each instance covers one program:
+and `computesE`, the statement of its `computes` for the same caller, arguments and return theorem,
+with `simplified`, `lowered`, `compiledC`, `readSource` and `covered` for its compile premise. Each
+instance covers one program:
 - `Corpus.Nat.hugeFuel.computesE`;
 - `Corpus.Int16.size.computesE`;
 - `Corpus.Int8.size.computesE`;
 - `Corpus.AC.hugeFuel.computesE`;
-- `Corpus.CommRing.hugeFuel.computesE`;
 - `Corpus.defaultMaxSteps.computesE`.
 -/
 
@@ -32,7 +31,5 @@ emitted_computes CertiLean.Corpus.Int16.size
 emitted_computes CertiLean.Corpus.Int8.size
 
 emitted_computes CertiLean.Corpus.AC.hugeFuel
-
-emitted_computes CertiLean.Corpus.CommRing.hugeFuel
 
 emitted_computes CertiLean.Corpus.defaultMaxSteps

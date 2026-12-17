@@ -749,13 +749,9 @@ open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
-namespace AllocationEntryInvariant
+section ScalarLiteralSteps
 
-/--
-Advance the complete recursive invariant through an exact scalar-literal
-assignment.
--/
-theorem afterScalarLiteral
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -778,6 +774,14 @@ theorem afterScalarLiteral
         loweringState declaration}
     {literal : LitValue}
     {root : Option LexicalRoot}
+
+namespace AllocationEntryInvariant
+
+/--
+Advance the complete recursive invariant through an exact scalar-literal
+assignment.
+-/
+theorem afterScalarLiteral
     (entry :
       AllocationEntryInvariant program runtime projectionIds
         directContext function loweringState targetLocals targetTemps allocation
@@ -814,28 +818,6 @@ Advance the checked current-block relation through an exact scalar-literal
 prefix.
 -/
 theorem afterScalarLiteral
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {function : Clight.Function}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {sourceState : Runtime.State}
-    {initialMemory : Memory.State}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {sourceJoins : JoinEnv}
-    {destination :
-      LetLocal directContext LP64ClightContext.context
-        loweringState declaration}
-    {literal : LitValue}
-    {root : Option LexicalRoot}
     (entry :
       AllocationEntryRelation program runtime projectionIds directContext
         function loweringState targetLocals targetTemps allocation initialMemory
@@ -858,6 +840,8 @@ theorem afterScalarLiteral
       (entry.invariant.afterScalarLiteral execution)
 
 end AllocationEntryRelation
+
+end ScalarLiteralSteps
 
 namespace LocatedEntryRelation
 

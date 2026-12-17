@@ -9,9 +9,9 @@ import CertiLean.Runtime.Header.Inline.UInt
 /-!
 # The Clight of `lean_uintN_log2`
 
-The pinned Lean 4.35.0 runtime header defines the `@[extern]` implementations of `UInt8.log2`,
-…, `USize.log2` with one loop at each width `uintN_t` (`lean.h`, lines 2170, 2208, 2245, 2282
-and 2328); for `uint8_t`:
+The pinned Lean 4.37.0 runtime header defines the `@[extern]` implementations of `UInt8.log2`,
+…, `USize.log2` with one loop at each width `uintN_t` (`lean.h`, lines 2268, 2306, 2343, 2404
+and 2458); for `uint8_t`:
 
     static inline uint8_t lean_uint8_log2(uint8_t a) {
         uint8_t res = 0;

@@ -138,15 +138,9 @@ theorem unnamedParameterMap_text
       some (surfaceParameters.map Surface.Parameter.render) :=
   mapM_text_some (render := List.map Surface.Parameter.render) (by simp [unnamedParameterRenderings?])
     (fun parameter _ _ _ emitted hrest => by
-      cases htype : Direct.ofImpureType parameter.type with
-      | error error =>
-          simp only [htype, Bind.bind, Except.bind] at emitted
-          cases emitted
-      | ok type =>
-          simp only [htype, Bind.bind, Pure.pure, Except.bind, Except.pure] at emitted
-          injection emitted with emitted
-          subst emitted
-          simp [unnamedParameterRenderings?, resultValue?, htype, hrest, Surface.Parameter.render])
+      lowering_cases emitted with type
+      subst emitted
+      simp [unnamedParameterRenderings?, resultValue?, htype, hrest, Surface.Parameter.render])
     hemitted
 
 /-- If `parameters.mapM Direct.parameterToSurface` succeeds with `surfaceParameters`, then
@@ -161,16 +155,9 @@ theorem namedParameterMap_text
       some (surfaceParameters.map Surface.Parameter.render) :=
   mapM_text_some (render := List.map Surface.Parameter.render) (by simp [namedParameterRenderings?])
     (fun parameter _ _ _ emitted hrest => by
-      cases htype : Direct.ofImpureType parameter.type with
-      | error error =>
-          simp only [Direct.parameterToSurface, htype, Bind.bind, Except.bind] at emitted
-          cases emitted
-      | ok type =>
-          simp only [Direct.parameterToSurface, htype, Bind.bind, Pure.pure, Except.bind, Except.pure]
-            at emitted
-          injection emitted with emitted
-          subst emitted
-          simp [namedParameterRenderings?, resultValue?, htype, hrest, Surface.Parameter.render])
+      lowering_cases emitted [Direct.parameterToSurface] with type
+      subst emitted
+      simp [namedParameterRenderings?, resultValue?, htype, hrest, Surface.Parameter.render])
     hemitted
 
 /-- If `Direct.declarationParameters context info` succeeds with `parameters`, then `declarationParameterText?` is
@@ -237,112 +224,32 @@ theorem emitDeclarationItemsFull_text
       Direct.emitDeclarationItems context name = .ok items) :
     declarationItemsFull? context name =
       some (Surface.ExternalItem.renderAll items) := by
-  cases hinfo : Direct.requireFunction context name with
-  | error error =>
-      simp only [Direct.emitDeclarationItems, hinfo, Bind.bind,
-        Except.bind] at hemitted
-      cases hemitted
-  | ok info =>
-      cases hmode : info.declarationMode with
-      | simpleGround =>
-          simp only [Direct.emitDeclarationItems, hinfo, hmode,
-            Bind.bind, Except.bind] at hemitted
-          simp [declarationItemsFull?, resultValue?, hinfo, hmode, hemitted]
-      | closedTerm =>
-          cases hresult : info.resultType with
-          | error error =>
-              simp only [Direct.emitDeclarationItems, hinfo, hmode,
-                hresult, Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok result =>
-              simp only [Direct.emitDeclarationItems, hinfo, hmode,
-                hresult, Bind.bind, Pure.pure, Except.bind,
-                Except.pure] at hemitted
-              injection hemitted with hequal
-              subst items
-              cases hexternal : info.declarationIsExternal <;>
-                simp [declarationItemsFull?, resultValue?,
-                  hinfo, hmode, hresult, hexternal,
-                  Surface.ExternalItem.renderAll,
-                  Surface.ExternalItem.render,
-                  Surface.GlobalDefinition.render,
-                  Surface.FunctionDeclaration.render,
-                  Surface.renderParameters,
-                  Surface.Initializer.render,
-                  Surface.Expr.render, Surface.Linkage.render,
-                  Surface.CType.renderDeclaration,
-                  Surface.CType.render, String.append_assoc] <;>
-                rw [show "static lean_once_cell_t " =
-                  "static " ++ "lean_once_cell_t " by rfl] <;>
-                rw [show
-                  "_once = LEAN_ONCE_CELL_INITIALIZER;\nstatic " =
-                    "_once = LEAN_ONCE_CELL_INITIALIZER;\n" ++
-                      "static " by rfl] <;>
-                simp only [String.append_assoc]
-      | ordinary =>
-          cases hresult : info.resultType with
-          | error error =>
-              simp only [Direct.emitDeclarationItems, hinfo, hmode,
-                hresult, Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok result =>
-              cases hempty : info.signature.params.isEmpty with
-              | true =>
-                  simp only [Direct.emitDeclarationItems, hinfo,
-                    hmode, hresult, hempty, ite_true, Bind.bind,
-                    Pure.pure, Except.bind, Except.pure] at hemitted
-                  injection hemitted with hequal
-                  subst items
-                  have hparamsEmpty :
-                      info.signature.params = #[] :=
-                    Array.isEmpty_iff.mp hempty
-                  cases hexternal :
-                      info.declarationIsExternal <;>
-                    simp [declarationItemsFull?,
-                      resultValue?, hinfo, hmode, hresult,
-                      hparamsEmpty, hexternal,
-                      Surface.ExternalItem.renderAll,
-                      Surface.ExternalItem.render,
-                      Surface.GlobalDefinition.render,
-                      Surface.Linkage.render, String.append_assoc]
-              | false =>
-                  cases hparameters :
-                      Direct.declarationParameters context info with
-                  | error error =>
-                      simp only [Direct.emitDeclarationItems, hinfo,
-                        hmode, hresult, hempty,
-                        Bool.false_eq_true, ↓reduceIte, hparameters,
-                        Bind.bind, Except.bind] at hemitted
-                      cases hemitted
-                  | ok parameters =>
-                      simp only [Direct.emitDeclarationItems, hinfo,
-                        hmode, hresult, hempty,
-                        Bool.false_eq_true, ↓reduceIte, hparameters,
-                        Bind.bind, Pure.pure, Except.bind,
-                        Except.pure] at hemitted
-                      injection hemitted with hequal
-                      subst items
-                      have hparameter :=
-                        declarationParametersFull_text
-                          hparameters
-                      have hparamsNonempty :
-                          info.signature.params ≠ #[] := by
-                        intro hparamsEmpty
-                        have hparamsEmptyBoolean :
-                            info.signature.params.isEmpty = true :=
-                          Array.isEmpty_iff.mpr hparamsEmpty
-                        rw [hparamsEmptyBoolean] at hempty
-                        cases hempty
-                      cases hexternal :
-                          info.declarationIsExternal <;>
-                        simp [declarationItemsFull?,
-                          resultValue?, hinfo, hmode, hresult,
-                          hparamsNonempty, hexternal,
-                          hparameter,
-                          Surface.ExternalItem.renderAll,
-                          Surface.ExternalItem.render,
-                          Surface.FunctionDeclaration.render,
-                          Surface.Linkage.render, String.append_assoc]
+  lowering_cases hemitted [Direct.emitDeclarationItems] with info mode result empty parameters
+  · simp [declarationItemsFull?, resultValue?, hinfo, hmode, hemitted]
+  · subst hemitted
+    cases hexternal : info.declarationIsExternal <;>
+      simp [declarationItemsFull?, resultValue?, hinfo, hmode, hresult, hexternal, Surface.ExternalItem.renderAll,
+        Surface.ExternalItem.render, Surface.GlobalDefinition.render, Surface.FunctionDeclaration.render,
+        Surface.renderParameters, Surface.Initializer.render, Surface.Expr.render, Surface.Linkage.render,
+        Surface.CType.renderDeclaration, Surface.CType.render, String.append_assoc] <;>
+      rw [show "static lean_once_cell_t " = "static " ++ "lean_once_cell_t " by rfl] <;>
+      rw [show "_once = LEAN_ONCE_CELL_INITIALIZER;\nstatic " =
+        "_once = LEAN_ONCE_CELL_INITIALIZER;\n" ++ "static " by rfl] <;>
+      simp only [String.append_assoc]
+  · subst hemitted
+    have hparamsEmpty : info.signature.params = #[] := Array.isEmpty_iff.mp hempty
+    cases hexternal : info.declarationIsExternal <;>
+      simp [declarationItemsFull?, resultValue?, hinfo, hmode, hresult, hparamsEmpty, hexternal,
+        Surface.ExternalItem.renderAll, Surface.ExternalItem.render, Surface.GlobalDefinition.render,
+        Surface.Linkage.render, String.append_assoc]
+  · subst hemitted
+    have hparameter := declarationParametersFull_text hparameters
+    have hparamsNonempty : info.signature.params ≠ #[] := fun hparamsEmpty =>
+      absurd (Array.isEmpty_iff.mpr hparamsEmpty) (by simpa using hempty)
+    cases hexternal : info.declarationIsExternal <;>
+      simp [declarationItemsFull?, resultValue?, hinfo, hmode, hresult, hparamsNonempty, hexternal, hparameter,
+        Surface.ExternalItem.renderAll, Surface.ExternalItem.render, Surface.FunctionDeclaration.render,
+        String.append_assoc] <;> rfl
 
 /-- The C text unpacking the indexed parameters `entries` from the boxed argument array, one line
 `lean_object* x = _args[i];` per entry; `none` if some index has no `Direct.natLiteral`. -/
@@ -397,25 +304,19 @@ theorem boxedArgumentEntries_text
           subst hpiece
           simp [boxedArgumentEntries?, resultValue?, hliteral, hrest, String.append_assoc])
     (fun ⟨parameter, index⟩ statement h => by
-      cases hliteral : Direct.natLiteral context index with
-      | error error =>
-          simp only [emitBoxedArgumentEntry, hliteral, Bind.bind, Except.bind] at h
-          cases h
-      | ok literal =>
-          simp only [emitBoxedArgumentEntry, hliteral, Bind.bind, Pure.pure, Except.bind, Except.pure] at h
-          injection h with h
-          subst h
-          simp [resultValue?, Option.map,
-            Surface.StorageClass.render,
-            Surface.CType.renderDeclaration,
-            Surface.CType.leanObjectPointer,
-            Surface.CType.render,
-            Surface.Initializer.render,
-            Surface.Expr.render,
-            Surface.IntegerSuffix.render, Correspondence.integerLiteral_render hliteral,
-            String.append_assoc]
-          rw [show " = _args[" = " = " ++ "_args[" by rfl]
-          simp only [String.append_assoc])
+      lowering_cases h [emitBoxedArgumentEntry] with literal
+      subst h
+      simp [hliteral, resultValue?, Option.map,
+        Surface.StorageClass.render,
+        Surface.CType.renderDeclaration,
+        Surface.CType.leanObjectPointer,
+        Surface.CType.render,
+        Surface.Initializer.render,
+        Surface.Expr.render,
+        Surface.IntegerSuffix.render, Correspondence.integerLiteral_render hliteral,
+        String.append_assoc]
+      rw [show " = _args[" = " = " ++ "_args[" by rfl]
+      simp only [String.append_assoc])
     hemitted
 
 /-- If `Direct.boxedArgumentDeclarations context declaration` succeeds with `statements`, then
@@ -759,31 +660,9 @@ theorem emitDeclarationListFull_text
       simp [declarationListFull?,
         Surface.ExternalItem.renderAll]
   | cons name names ih =>
-      cases hitem :
-          Direct.emitDeclarationItems context name with
-      | error error =>
-          simp only [Direct.emitDeclarationList, hitem,
-            Bind.bind, Except.bind] at hemitted
-          cases hemitted
-      | ok item =>
-          cases hrest :
-              Direct.emitDeclarationList context names with
-          | error error =>
-              simp only [Direct.emitDeclarationList, hitem,
-                hrest, Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok rest =>
-              simp only [Direct.emitDeclarationList, hitem,
-                hrest, Bind.bind, Pure.pure, Except.bind,
-                Except.pure] at hemitted
-              injection hemitted with hequal
-              subst items
-              have hitemEmitted :=
-                emitDeclarationItemsFull_text hitem
-              have hrestEmitted := ih hrest
-              simp [declarationListFull?,
-                hitemEmitted, hrestEmitted,
-                externalItem_renderAll_append]
+      lowering_cases hemitted [Direct.emitDeclarationList] with item rest
+      subst hemitted
+      simp [declarationListFull?, emitDeclarationItemsFull_text hitem, ih hrest, externalItem_renderAll_append]
 
 /-- The concatenated `functionDefinitionFull?` text of the given declarations, in order, with nothing for a declaration
 without a definition; `none` if one of them fails. -/
@@ -814,51 +693,15 @@ theorem emitDefinitionListFull_text
       some (Surface.ExternalItem.renderAll items) := by
   induction declarations generalizing items with
   | nil =>
-      simp only [Direct.emitDefinitionList, Pure.pure,
-        Except.pure] at hemitted
-      injection hemitted with hequal
-      subst items
-      simp [definitionListFull?,
-        Surface.ExternalItem.renderAll]
+      lowering_cases hemitted [Direct.emitDefinitionList]
+      subst hemitted
+      simp [definitionListFull?, Surface.ExternalItem.renderAll]
   | cons declaration declarations ih =>
-      cases hdefinition :
-          Direct.emitFunctionDefinition context declaration with
-      | error error =>
-          simp only [Direct.emitDefinitionList, hdefinition,
-            Bind.bind, Except.bind] at hemitted
-          cases hemitted
-      | ok definition =>
-          cases hrest :
-              Direct.emitDefinitionList context declarations with
-          | error error =>
-              cases definition <;>
-                simp only [Direct.emitDefinitionList, hdefinition,
-                  hrest, Bind.bind, Pure.pure, Except.bind,
-                  Except.pure] at hemitted <;>
-                cases hemitted
-          | ok rest =>
-              have hdefinitionEmitted :=
-                emitFunctionDefinitionFull_text hdefinition
-              have hrestEmitted := ih hrest
-              cases definition with
-              | none =>
-                  simp only [Direct.emitDefinitionList, hdefinition,
-                    hrest, Bind.bind, Pure.pure, Except.bind,
-                    Except.pure] at hemitted
-                  injection hemitted with hequal
-                  subst items
-                  simp [definitionListFull?,
-                    hdefinitionEmitted, hrestEmitted]
-              | some definition =>
-                  simp only [Direct.emitDefinitionList, hdefinition,
-                    hrest, Bind.bind, Pure.pure, Except.bind,
-                    Except.pure] at hemitted
-                  injection hemitted with hequal
-                  subst items
-                  simp [definitionListFull?,
-                    hdefinitionEmitted, hrestEmitted,
-                    Surface.ExternalItem.renderAll,
-                    Surface.ExternalItem.render]
+      lowering_cases hemitted [Direct.emitDefinitionList] with definition headDefinition rest
+      all_goals subst hemitted
+      · simp [definitionListFull?, emitFunctionDefinitionFull_text hheadDefinition, ih hrest,
+          Surface.ExternalItem.renderAll, Surface.ExternalItem.render]
+      · simp [definitionListFull?, emitFunctionDefinitionFull_text hheadDefinition, ih hrest]
 
 /-- The C text of the function section: the `declarationListFull?` text of `otherModuleNames` followed by the names of
 `localDeclarations`, then the `definitionListFull?` text of `localDeclarations`. -/
@@ -889,35 +732,9 @@ theorem emitFunctionSectionFull_text
     functionSectionFull?
         context otherModuleNames localDeclarations =
       some unit.render := by
-  let localNames := localDeclarations.map (·.name)
-  cases hdeclarations :
-      Direct.emitDeclarationList context
-        (otherModuleNames ++ localNames) with
-  | error error =>
-      simp only [Direct.emitFunctionSection, localNames,
-        hdeclarations, Bind.bind, Except.bind] at hemitted
-      cases hemitted
-  | ok declarations =>
-      cases hdefinitions :
-          Direct.emitDefinitionList context localDeclarations with
-      | error error =>
-          simp only [Direct.emitFunctionSection, localNames,
-            hdeclarations, hdefinitions, Bind.bind,
-            Except.bind] at hemitted
-          cases hemitted
-      | ok definitions =>
-          simp only [Direct.emitFunctionSection, localNames,
-            hdeclarations, hdefinitions, Bind.bind, Pure.pure,
-            Except.bind, Except.pure] at hemitted
-          injection hemitted with hequal
-          subst unit
-          have hdeclarationsEmitted :=
-            emitDeclarationListFull_text hdeclarations
-          have hdefinitionsEmitted :=
-            emitDefinitionListFull_text hdefinitions
-          simp [functionSectionFull?, localNames,
-            hdeclarationsEmitted, hdefinitionsEmitted,
-            Surface.TranslationUnit.render,
-            externalItem_renderAll_append]
+  lowering_cases hemitted [Direct.emitFunctionSection] with declarations definitions
+  subst hemitted
+  simp [functionSectionFull?, emitDeclarationListFull_text hdeclarations, emitDefinitionListFull_text hdefinitions,
+    Surface.TranslationUnit.render, externalItem_renderAll_append]
 
 end CertiLean.EmitC.ConstructorCorrespondence

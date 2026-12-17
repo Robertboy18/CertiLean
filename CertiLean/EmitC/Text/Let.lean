@@ -327,197 +327,51 @@ theorem emitFullApplication_text
           · have harityList :
                 parameters.length = surfaceArguments.length := by
               simpa [parameters] using harity
+            have whole := hemitted
             cases hmode : info.callMode with
             | standardExtern cName =>
-                cases hfiltered :
-                    Direct.filterArguments
-                      (fun parameter =>
-                        parameter.type.isVoid ||
-                          parameter.type.isErased)
-                      parameters surfaceArguments with
-                | error error =>
-                    simp only [Direct.emitFullApplication,
-                        EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, hinfo,
-                      harguments, parameters, harityList,
-                      bne_self_eq_false, hmode, hfiltered,
-                      Bind.bind,
-                      Except.bind]
-                      at hemitted
-                    cases hemitted
-                | ok filtered =>
-                    cases hresult : info.resultType with
-                    | error error =>
-                        simp only [Direct.emitFullApplication,
-                            EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, hinfo,
-                          harguments, parameters, harityList,
-                          bne_self_eq_false, hmode,
-                          hfiltered, hresult,
-                          Bind.bind, Except.bind] at hemitted
-                        cases hemitted
-                    | ok resultType =>
-                        cases hassignment :
-                            Direct.assignment declaration
-                              (Direct.runtimeCall cName resultType
-                                filtered) with
-                        | error error =>
-                            simp only [Direct.emitFullApplication,
-                                EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq,
-                              hinfo, harguments, parameters, harityList,
-                              bne_self_eq_false, hmode,
-                              hfiltered, hresult, hassignment,
-                              Bind.bind, Pure.pure, Except.bind,
-                              Except.pure]
-                              at hemitted
-                            cases hemitted
-                        | ok statement =>
-                            have hrender :=
-                              emitFullApplication_standardExtern_render
-                                hinfo harguments harityList hmode
-                                hfiltered hresult hassignment hemitted
-                            simp [fullApplication?,
-                              resultValue?, hinfo, harguments,
-                              parameters, harity, hmode,
-                              hfiltered, hresult, hrender]
+                lowering_cases hemitted [Direct.emitFullApplication,
+                    EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, hinfo, harguments,
+                    parameters, harityList, bne_self_eq_false, hmode]
+                  with filtered resultType statement
+                have hrender := emitFullApplication_standardExtern_render hinfo harguments harityList hmode
+                  hfiltered hresultType hstatement whole
+                simp [fullApplication?, resultValue?, hinfo, harguments, harity, hmode, hfiltered,
+                  hresultType, hrender]
             | inlineExtern pattern =>
-                cases hexpansion :
-                    context.inlineExpansion functionName pattern
-                      surfaceArguments with
-                | none =>
-                    simp only [Direct.emitFullApplication, hinfo,
-                      harguments, parameters, harityList,
-                      bne_self_eq_false, hmode, hexpansion,
-                      Bind.bind,
-                      Pure.pure, Except.bind, Except.pure]
-                      at hemitted
-                    cases hemitted
-                | some certificate =>
-                    cases hassignment :
-                        Direct.assignment declaration
-                          certificate.expression with
-                    | error error =>
-                        simp only [Direct.emitFullApplication, hinfo,
-                          harguments, parameters, harityList,
-                          bne_self_eq_false, hmode,
-                          hexpansion, hassignment,
-                          Bind.bind, Pure.pure, Except.bind,
-                          Except.pure]
-                          at hemitted
-                        cases hemitted
-                    | ok statement =>
-                        have hrender :=
-                          emitFullApplication_inlineExtern_render
-                            hinfo harguments harityList hmode
-                            hexpansion hassignment hemitted
-                        simp [fullApplication?,
-                          resultValue?, hinfo, harguments,
-                          harity, hmode,
-                          hexpansion, hrender]
+                lowering_cases hemitted [Direct.emitFullApplication,
+                    EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, hinfo, harguments,
+                    parameters, harityList, bne_self_eq_false, hmode]
+                  with certificate statement
+                have hrender := emitFullApplication_inlineExtern_render hinfo harguments harityList hmode
+                  hcertificate hstatement whole
+                simp [fullApplication?, resultValue?, hinfo, harguments, harity, hmode, hcertificate, hrender]
             | ordinary =>
-                cases hreference :
-                    Direct.leanFunctionReference info declaration.type with
-                | error error =>
-                    simp only [Direct.emitFullApplication, hinfo,
-                      harguments, parameters, harityList,
-                      bne_self_eq_false, hmode, hreference,
-                      Bind.bind,
-                      Except.bind]
-                      at hemitted
-                    cases hemitted
-                | ok reference =>
-                    have hreferenceRender :=
-                      leanFunctionReference_render hreference
-                    by_cases hempty :
-                        surfaceArguments.isEmpty = true
-                    · have hemptyList :
-                          surfaceArguments = [] := by
-                        simpa using hempty
-                      have hparametersEmpty :
-                          info.signature.params = #[] := by
-                        simpa [hemptyList] using harity
-                      cases hassignment :
-                          Direct.assignment declaration reference with
-                      | error error =>
-                          simp only [Direct.emitFullApplication,
-                              EmitC.Utf8.Expr.bytesIsVoid_eq, hinfo,
-                            harguments, parameters, harityList,
-                            bne_self_eq_false, hmode,
-                            hreference, hempty, ite_true, hassignment,
-                            Bind.bind, Pure.pure, Except.bind,
-                            Except.pure]
-                            at hemitted
-                          cases hemitted
-                      | ok statement =>
-                          have hrender :=
-                            (emitFullApplication_ordinary_empty_render
-                              hinfo harguments harityList hmode
-                              hreference hempty hassignment
-                              hemitted).2
-                          simp [fullApplication?,
-                            resultValue?, hinfo, harguments,
-                            hmode,
-                            hreferenceRender, hemptyList,
-                            hparametersEmpty, hrender]
-                    · have hnonemptyList :
-                          surfaceArguments ≠ [] := by
-                        simpa using hempty
-                      have hnonempty :
-                          surfaceArguments.isEmpty = false := by
-                        cases h :
-                            surfaceArguments.isEmpty <;> simp_all
-                      cases hfiltered :
-                          Direct.filterArguments
-                            (fun parameter =>
-                              parameter.type.isVoid)
-                            parameters surfaceArguments with
-                      | error error =>
-                          simp only [Direct.emitFullApplication,
-                              EmitC.Utf8.Expr.bytesIsVoid_eq, hinfo,
-                            harguments, parameters, harityList,
-                            bne_self_eq_false, hmode,
-                            hreference, hempty, hfiltered, Bind.bind,
-                            Pure.pure, Except.bind, Except.pure]
-                            at hemitted
-                          cases hemitted
-                      | ok filtered =>
-                          cases hresult :
-                              Direct.ofImpureType declaration.type with
-                          | error error =>
-                              simp only [Direct.emitFullApplication,
-                                  EmitC.Utf8.Expr.bytesIsVoid_eq,
-                                hinfo, harguments, parameters,
-                                harityList,
-                                bne_self_eq_false, hmode,
-                                hreference, hempty, hfiltered, hresult,
-                                Bind.bind, Pure.pure, Except.bind,
-                                Except.pure] at hemitted
-                              cases hemitted
-                          | ok resultType =>
-                              cases hassignment :
-                                  Direct.assignment declaration
-                                    (.call reference filtered
-                                      resultType) with
-                              | error error =>
-                                  simp only [Direct.emitFullApplication,
-                                      EmitC.Utf8.Expr.bytesIsVoid_eq,
-                                    hinfo, harguments, parameters,
-                                    harityList,
-                                    bne_self_eq_false, hmode,
-                                    hreference, hempty, hfiltered,
-                                    hresult, hassignment, Bind.bind,
-                                    Pure.pure, Except.bind, Except.pure] at hemitted
-                                  cases hemitted
-                              | ok statement =>
-                                  have hrender :=
-                                    (emitFullApplication_ordinary_call_render
-                                      hinfo harguments harityList hmode
-                                      hreference hnonempty hfiltered
-                                      hresult hassignment hemitted).2
-                                  simp [fullApplication?,
-                                    resultValue?, hinfo, harguments,
-                                    parameters, harity,
-                                    hmode, hreferenceRender,
-                                    hnonemptyList,
-                                    hfiltered, hrender]
+                by_cases hempty : surfaceArguments.isEmpty = true
+                · have hemptyList : surfaceArguments = [] := by
+                    simpa using hempty
+                  have hparametersEmpty : info.signature.params = #[] := by
+                    simpa [hemptyList] using harity
+                  lowering_cases hemitted [Direct.emitFullApplication,
+                    EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, hinfo, harguments,
+                    parameters, harityList, bne_self_eq_false, hmode, hempty]
+                    with reference statement
+                  have hrender := (emitFullApplication_ordinary_empty_render hinfo harguments harityList hmode
+                    hreference hempty hstatement whole).2
+                  simp [fullApplication?, resultValue?, hinfo, harguments, hmode,
+                    leanFunctionReference_render hreference, hemptyList, hparametersEmpty, hrender]
+                · have hnonemptyList : surfaceArguments ≠ [] := by
+                    simpa using hempty
+                  have hnonempty : surfaceArguments.isEmpty = false := by
+                    cases h : surfaceArguments.isEmpty <;> simp_all
+                  lowering_cases hemitted [Direct.emitFullApplication,
+                    EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, hinfo, harguments,
+                    parameters, harityList, bne_self_eq_false, hmode, hnonempty]
+                    with reference filtered resultType statement
+                  have hrender := (emitFullApplication_ordinary_call_render hinfo harguments harityList hmode
+                    hreference hnonempty hfiltered hresultType hstatement whole).2
+                  simp [fullApplication?, resultValue?, hinfo, harguments, harity, hmode,
+                    leanFunctionReference_render hreference, hnonemptyList, hfiltered, hrender]
           · have harityList :
                 parameters.length ≠ surfaceArguments.length := by
               simpa [parameters] using harity
@@ -739,111 +593,13 @@ theorem emitPartialApplication_text
     partialApplication?
         context declaration functionName arguments =
       some (Surface.Statement.renderAll statements) := by
-  cases hinfo :
-      Direct.requireFunction context functionName with
-  | error error =>
-      simp only [Direct.emitPartialApplication, hinfo, Bind.bind,
-        Except.bind] at hemitted
-      cases hemitted
-  | ok info =>
-      cases harguments :
-          Direct.emitArgs context arguments with
-      | error error =>
-          simp only [Direct.emitPartialApplication, hinfo, harguments,
-            Bind.bind, Except.bind] at hemitted
-          cases hemitted
-      | ok surfaceArguments =>
-          cases hfunction : Direct.functionGlobal info with
-          | error error =>
-              simp only [Direct.emitPartialApplication, hinfo,
-                harguments, hfunction, Bind.bind, Except.bind]
-                at hemitted
-              cases hemitted
-          | ok function =>
-              cases hparameterCount :
-                  Direct.natLiteral context
-                    info.signature.params.size with
-              | error error =>
-                  simp only [Direct.emitPartialApplication, hinfo,
-                    harguments, hfunction, hparameterCount,
-                    Bind.bind, Except.bind] at hemitted
-                  cases hemitted
-              | ok parameterCount =>
-                  cases hargumentCount :
-                      Direct.natLiteral context arguments.size with
-                  | error error =>
-                      simp only [Direct.emitPartialApplication, hinfo,
-                        harguments, hfunction, hparameterCount,
-                        hargumentCount, Bind.bind, Except.bind]
-                        at hemitted
-                      cases hemitted
-                  | ok argumentCount =>
-                      cases htype :
-                          Direct.ofImpureType declaration.type with
-                      | error error =>
-                          simp only [Direct.emitPartialApplication,
-                            hinfo, harguments, hfunction,
-                            hparameterCount, hargumentCount, htype,
-                            Bind.bind, Except.bind] at hemitted
-                          cases hemitted
-                      | ok targetType =>
-                          let target :=
-                            Surface.Expr.local
-                              (Direct.binderName
-                                declaration.binderName)
-                              targetType
-                          cases hsetters :
-                              surfaceArguments.zipIdx.mapM
-                                (fun entry => do
-                                  return Surface.Statement.expression
-                                    (Direct.runtimeCallWithPrototype
-                                      "lean_closure_set" .void
-                                      Direct.objectSetParameterTypes
-                                      [target,
-                                        ← Direct.natLiteral
-                                          context entry.2,
-                                        entry.1])) with
-                          | error error =>
-                              simp only [target, Bind.bind, Pure.pure,
-                                Except.bind, Except.pure] at hsetters
-                              simp only [Direct.emitPartialApplication,
-                                hinfo, harguments, hfunction,
-                                hparameterCount, hargumentCount, htype,
-                                hsetters, Bind.bind, Pure.pure,
-                                Except.bind, Except.pure] at hemitted
-                              cases hemitted
-                          | ok setters =>
-                              cases hassignment :
-                                  Direct.assignment declaration
-                                    (Direct.runtimeCallWithPrototype
-                                      "lean_alloc_closure"
-                                      .leanObjectPointer
-                                      Direct.allocClosureParameterTypes
-                                      [.cast .voidPointer
-                                        (.parenthesized function),
-                                        parameterCount,
-                                        argumentCount]) with
-                              | error error =>
-                                  simp only [target, Bind.bind,
-                                    Pure.pure, Except.bind,
-                                    Except.pure] at hsetters
-                                  simp only [Direct.emitPartialApplication,
-                                    hinfo, harguments, hfunction,
-                                    hparameterCount, hargumentCount,
-                                    htype, hsetters,
-                                    hassignment, Bind.bind, Pure.pure,
-                                    Except.bind, Except.pure] at hemitted
-                                  cases hemitted
-                              | ok allocationStatement =>
-                                  have hrender :=
-                                    emitPartialApplication_render
-                                      hinfo harguments hfunction
-                                      hparameterCount hargumentCount
-                                      htype hsetters hassignment
-                                      hemitted
-                                  simp [partialApplication?,
-                                    resultValue?, hinfo, harguments,
-                                    hrender]
+  have whole := hemitted
+  lowering_cases hemitted [Direct.emitPartialApplication] with info surfaceArguments function parameterCount
+    argumentCount targetType setters allocationStatement
+  subst hemitted
+  have hrender := emitPartialApplication_render hinfo hsurfaceArguments hfunction hparameterCount
+    hargumentCount htargetType hsetters hallocationStatement whole
+  simp [partialApplication?, resultValue?, hinfo, hsurfaceArguments, hrender]
 
 /-- The C text assigning to the binder of `declaration` the call `lean_apply_n` on `function` and the rendered
 `surfaceArguments`, where `n` is the size of `arguments`. -/
@@ -1057,94 +813,24 @@ theorem emitClosureApplication_text
     closureApplication?
         context declaration functionId arguments =
       some (Surface.Statement.renderAll statements) := by
+  have whole := hemitted
   cases hempty : arguments.isEmpty with
   | true =>
-      simp only [Direct.emitClosureApplication, hempty, ite_true]
-        at hemitted
-      cases hemitted
+      lowering_cases hemitted [Direct.emitClosureApplication, hempty]
   | false =>
-      cases hfunction : context.local functionId with
-      | error error =>
-          simp only [Direct.emitClosureApplication, hempty,
-            hfunction, Bind.bind, Except.bind] at hemitted
-          cases hemitted
-      | ok function =>
-          cases harguments :
-              Direct.emitArgs context arguments with
-          | error error =>
-              simp only [Direct.emitClosureApplication, hempty,
-                hfunction, harguments, Bind.bind,
-                Except.bind] at hemitted
-              cases hemitted
-          | ok surfaceArguments =>
-              cases hresult :
-                  Direct.ofImpureType declaration.type with
-              | error error =>
-                  simp only [Direct.emitClosureApplication, hempty,
-                    hfunction, harguments, hresult,
-                    Bind.bind, Except.bind] at hemitted
-                  cases hemitted
-              | ok resultType =>
-                  by_cases hlarge :
-                      arguments.size > context.closureMaxArgs
-                  · cases hargumentCount :
-                        Direct.natLiteral context arguments.size with
-                    | error error =>
-                        simp only [Direct.emitClosureApplication,
-                          hempty, hfunction, harguments,
-                          hresult, hlarge, ite_eq_left, hargumentCount,
-                          Bind.bind, Except.bind] at hemitted
-                        cases hemitted
-                    | ok argumentCount =>
-                        cases hassignment :
-                            Direct.assignment declaration
-                              (Direct.runtimeCallWithPrototype
-                                "lean_apply_m"
-                                resultType
-                                Direct.closureApplicationManyParameterTypes
-                                [function, argumentCount,
-                                  .local "_aargs"
-                                    (.array
-                                      .leanObjectPointer none)]) with
-                        | error error =>
-                            simp only [Direct.emitClosureApplication,
-                              hempty, hfunction, harguments,
-                              hresult, hlarge, ite_eq_left, hargumentCount,
-                              hassignment, Bind.bind, Pure.pure,
-                              Except.bind, Except.pure] at hemitted
-                            cases hemitted
-                        | ok assignmentStatement =>
-                            have hrender :=
-                              emitClosureApplication_large_render
-                                hempty hfunction harguments hresult
-                                hlarge hargumentCount hassignment
-                                hemitted
-                            simp [closureApplication?,
-                              resultValue?, hempty, hfunction,
-                              harguments, hlarge, hrender]
-                  · cases hassignment :
-                        Direct.assignment declaration
-                          (Direct.runtimeCall
-                            ("lean_apply_" ++
-                              toString arguments.size)
-                            resultType
-                            (function :: surfaceArguments)) with
-                    | error error =>
-                        simp only [Direct.emitClosureApplication,
-                          hempty, ite_false, hfunction, harguments,
-                          hresult, hlarge, hassignment,
-                          Bind.bind, Pure.pure, Except.bind,
-                          Except.pure]
-                          at hemitted
-                        cases hemitted
-                    | ok statement =>
-                        have hrender :=
-                          emitClosureApplication_small_render
-                            hempty hfunction harguments hresult hlarge
-                            hassignment hemitted
-                        simp [closureApplication?,
-                          resultValue?, hempty, hfunction, harguments,
-                          hlarge, hrender]
+      by_cases hlarge : arguments.size > context.closureMaxArgs
+      · lowering_cases hemitted [Direct.emitClosureApplication, hempty, hlarge] with function surfaceArguments
+          resultType argumentCount assignmentStatement
+        subst hemitted
+        have hrender := emitClosureApplication_large_render hempty hfunction hsurfaceArguments hresultType
+          hlarge hargumentCount hassignmentStatement whole
+        simp [closureApplication?, resultValue?, hempty, hfunction, hsurfaceArguments, hlarge, hrender]
+      · lowering_cases hemitted [Direct.emitClosureApplication, hempty, hlarge] with function surfaceArguments
+          resultType statement
+        subst hemitted
+        have hrender := emitClosureApplication_small_render hempty hfunction hsurfaceArguments hresultType
+          hlarge hstatement whole
+        simp [closureApplication?, resultValue?, hempty, hfunction, hsurfaceArguments, hlarge, hrender]
 
 /-- For a let with value `.fvar functionId arguments` and a Surface-C type, the statements of `Direct.emitLet` render as
 those of `Direct.emitClosureApplication`. -/
@@ -1527,564 +1213,101 @@ theorem emitLet_text
             emitLet_literal_render hvalue hemitted
           simp [let?, resultValue?, htype, hvalue, hrender]
       | erased =>
-          cases hzero : Direct.zeroObject context with
-          | error error =>
-              simp only [Direct.emitLet, htype, hvalue, hzero,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok zero =>
-              cases hassignment :
-                  Direct.assignment declaration zero with
-              | error error =>
-                  simp only [Direct.emitLet, htype, hvalue, hzero,
-                    hassignment, Bind.bind, Except.bind] at hemitted
-                  cases hemitted
-              | ok statement =>
-                  have hrender :=
-                    emitLet_erased_render hvalue htype hzero
-                      hassignment hemitted
-                  simp [let?, resultValue?, htype, hvalue,
-                    hrender]
+          have whole := hemitted
+          lowering_cases hemitted [Direct.emitLet, htype, hvalue] with zero statement
+          subst hemitted
+          have hrender := emitLet_erased_render hvalue htype hzero hstatement whole
+          simp [let?, resultValue?, htype, hvalue, hrender]
       | proj _ _ _ purity =>
           cases purity
       | const _ _ _ purity =>
           cases purity
       | fvar functionId arguments =>
-          cases happlication :
-              Direct.emitClosureApplication
-                context declaration functionId arguments with
-          | error error =>
-              simp only [Direct.emitLet, htype, hvalue, happlication,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok applicationStatements =>
-              have houter :=
-                emitLet_closureApplication_render hvalue htype
-                  happlication hemitted
-              have hproduction :=
-                emitClosureApplication_text happlication
-              simpa [let?, resultValue?, htype, hvalue,
-                houter] using hproduction
+          have whole := hemitted
+          lowering_cases hemitted [Direct.emitLet, htype, hvalue]
+          have houter := emitLet_closureApplication_render hvalue htype hemitted whole
+          simpa [let?, resultValue?, htype, hvalue, houter] using emitClosureApplication_text hemitted
       | ctor info arguments =>
-          cases harguments :
-              Direct.emitArgs context arguments with
-          | error error =>
-              simp only [Direct.emitLet, htype, hvalue, harguments,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok surfaceArguments =>
-              by_cases hscalar :
-                  info.size = 0 &&
-                    info.usize = 0 &&
-                    info.ssize = 0
-              · cases htag :
-                    Direct.natLiteral context info.cidx with
-                | error error =>
-                    simp only [Direct.emitLet, htype, hvalue,
-                      harguments, hscalar, ite_true, htag,
-                      Bind.bind, Except.bind] at hemitted
-                    cases hemitted
-                | ok tag =>
-                    cases hassignment :
-                        Direct.assignment declaration
-                          (Direct.boxCall tag) with
-                    | error error =>
-                        simp only [Direct.emitLet, htype, hvalue,
-                          harguments, hscalar, ite_true, htag,
-                          hassignment, Bind.bind, Pure.pure,
-                          Except.bind, Except.pure] at hemitted
-                        cases hemitted
-                    | ok statement =>
-                        have hrender :=
-                          emitLet_ctor_scalar_render hvalue htype
-                            harguments hscalar htag hassignment
-                            hemitted
-                        simp [let?, resultValue?, htype,
-                          hvalue, harguments, hscalar, hrender]
-              · cases hallocation :
-                    Direct.ctorAllocation context info with
-                | error error =>
-                    simp only [Direct.emitLet, htype, hvalue,
-                      harguments, hscalar, Bool.false_eq_true,
-                      ite_false, hallocation, Bind.bind, Except.bind]
-                      at hemitted
-                    cases hemitted
-                | ok allocation =>
-                    cases hassignment :
-                        Direct.assignment declaration allocation with
-                    | error error =>
-                        simp only [Direct.emitLet, htype, hvalue,
-                          harguments, hscalar, Bool.false_eq_true,
-                          ite_false, hallocation, hassignment,
-                          Bind.bind, Except.bind] at hemitted
-                        cases hemitted
-                    | ok allocationStatement =>
-                        cases hsetters :
-                            Direct.ctorSetStatements context
-                              (.local
-                                (Direct.binderName
-                                  declaration.binderName)
-                                targetType)
-                              surfaceArguments with
-                        | error error =>
-                            simp only [Direct.emitLet, htype, hvalue,
-                              harguments, hscalar,
-                              Bool.false_eq_true, ite_false,
-                              hallocation, hassignment, hsetters,
-                              Bind.bind, Pure.pure, Except.bind,
-                              Except.pure] at hemitted
-                            cases hemitted
-                        | ok setters =>
-                            have hrender :=
-                              emitLet_ctor_reference_render hvalue
-                                htype harguments hscalar hallocation
-                                hassignment hsetters hemitted
-                            simp [let?, resultValue?, htype,
-                              hvalue, harguments, hscalar, hrender]
+          have whole := hemitted
+          by_cases hscalar : info.size = 0 && info.usize = 0 && info.ssize = 0
+          · lowering_cases hemitted [Direct.emitLet, htype, hvalue, hscalar] with surfaceArguments tag statement
+            subst hemitted
+            have hrender :=
+              emitLet_ctor_scalar_render hvalue htype hsurfaceArguments hscalar htag hstatement whole
+            simp [let?, resultValue?, htype, hvalue, hsurfaceArguments, hscalar, hrender]
+          · lowering_cases hemitted [Direct.emitLet, htype, hvalue, hscalar] with surfaceArguments allocation
+              allocationStatement setters
+            subst hemitted
+            have hrender := emitLet_ctor_reference_render hvalue htype hsurfaceArguments hscalar hallocation
+              hallocationStatement hsetters whole
+            simp [let?, resultValue?, htype, hvalue, hsurfaceArguments, hscalar, hrender]
       | oproj index fvarId =>
-          cases hobject : context.local fvarId with
-          | error error =>
-              simp only [Direct.emitLet, htype, hvalue, hobject,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok object =>
-              cases hindex :
-                  Direct.natLiteral context index with
-              | error error =>
-                  simp only [Direct.emitLet, htype, hvalue, hobject,
-                    hindex, Bind.bind, Except.bind] at hemitted
-                  cases hemitted
-              | ok indexExpression =>
-                  cases hassignment :
-                      Direct.assignment declaration
-                        (Direct.runtimeCallWithPrototype
-                          "lean_ctor_get" .leanObjectPointer
-                          Direct.objectIndexParameterTypes
-                          [object, indexExpression]) with
-                  | error error =>
-                      simp only [Direct.emitLet, htype, hvalue,
-                        hobject, hindex, hassignment, Bind.bind,
-                        Except.bind] at hemitted
-                      cases hemitted
-                  | ok statement =>
-                      have hrender :=
-                        emitLet_oproj_render hvalue htype hobject
-                          hindex hassignment hemitted
-                      simp [let?, resultValue?, htype,
-                        hvalue, hobject, hrender]
+          have whole := hemitted
+          lowering_cases hemitted [Direct.emitLet, htype, hvalue] with object indexExpression statement
+          subst hemitted
+          have hrender := emitLet_oproj_render hvalue htype hobject hindexExpression hstatement whole
+          simp [let?, resultValue?, htype, hvalue, hobject, hrender]
       | uproj index fvarId =>
-          cases hobject : context.local fvarId with
-          | error error =>
-              simp only [Direct.emitLet, htype, hvalue, hobject,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok object =>
-              cases hindex :
-                  Direct.natLiteral context index with
-              | error error =>
-                  simp only [Direct.emitLet, htype, hvalue, hobject,
-                    hindex, Bind.bind, Except.bind] at hemitted
-                  cases hemitted
-              | ok indexExpression =>
-                  cases hassignment :
-                      Direct.assignment declaration
-                        (Direct.runtimeCallWithPrototype
-                          "lean_ctor_get_usize" .size
-                          Direct.objectIndexParameterTypes
-                          [object, indexExpression]) with
-                  | error error =>
-                      simp only [Direct.emitLet, htype, hvalue,
-                        hobject, hindex, hassignment, Bind.bind,
-                        Except.bind] at hemitted
-                      cases hemitted
-                  | ok statement =>
-                      have hrender :=
-                        emitLet_uproj_render hvalue htype hobject
-                          hindex hassignment hemitted
-                      simp [let?, resultValue?, htype,
-                        hvalue, hobject, hrender]
+          have whole := hemitted
+          lowering_cases hemitted [Direct.emitLet, htype, hvalue] with object indexExpression statement
+          subst hemitted
+          have hrender := emitLet_uproj_render hvalue htype hobject hindexExpression hstatement whole
+          simp [let?, resultValue?, htype, hvalue, hobject, hrender]
       | sproj wordIndex offset fvarId =>
-          cases hobject : context.local fvarId with
-          | error error =>
-              simp only [Direct.emitLet, htype, hvalue, hobject,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok object =>
-              cases hoperation :
-                  Direct.scalarProjectionName? declaration.type with
-              | none =>
-                  simp only [Direct.emitLet, htype, hvalue, hobject,
-                    hoperation, Bind.bind, Except.bind] at hemitted
-                  cases hemitted
-              | some operation =>
-                  cases hoffset :
-                      Direct.offsetExpression context wordIndex
-                        offset with
-                  | error error =>
-                      simp only [Direct.emitLet, htype, hvalue,
-                        hobject, hoperation, hoffset, Bind.bind,
-                        Except.bind] at hemitted
-                      cases hemitted
-                  | ok offsetExpression =>
-                      cases hassignment :
-                          Direct.assignment declaration
-                            (Direct.runtimeCallWithPrototype operation
-                              targetType Direct.objectIndexParameterTypes
-                              [object, offsetExpression]) with
-                      | error error =>
-                          simp only [Direct.emitLet, htype, hvalue,
-                            hobject, hoperation, hoffset, hassignment,
-                            Bind.bind, Except.bind]
-                            at hemitted
-                          cases hemitted
-                      | ok statement =>
-                          have hrender :=
-                            emitLet_sproj_render hvalue htype hobject
-                              hoperation hoffset hassignment hemitted
-                          simp [let?, resultValue?, htype,
-                            hvalue, hobject, hoperation, hrender]
+          have whole := hemitted
+          lowering_cases hemitted [Direct.emitLet, htype, hvalue] with object operation offsetExpression statement
+          subst hemitted
+          have hrender := emitLet_sproj_render hvalue htype hobject hoperation hoffsetExpression hstatement whole
+          simp [let?, resultValue?, htype, hvalue, hobject, hoperation, hrender]
       | fap functionName arguments =>
-          cases happlication :
-              Direct.emitFullApplication
-                context declaration functionName arguments with
-          | error error =>
-              simp only [Direct.emitLet, htype, hvalue, happlication,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok applicationStatements =>
-              have houter :=
-                emitLet_fullApplication_render hvalue htype
-                  happlication hemitted
-              have hproduction :=
-                emitFullApplication_text happlication
-              simpa [let?, resultValue?, htype, hvalue,
-                houter] using hproduction
+          have whole := hemitted
+          lowering_cases hemitted [Direct.emitLet, htype, hvalue]
+          have houter := emitLet_fullApplication_render hvalue htype hemitted whole
+          simpa [let?, resultValue?, htype, hvalue, houter] using emitFullApplication_text hemitted
       | pap functionName arguments =>
-          cases happlication :
-              Direct.emitPartialApplication
-                context declaration functionName arguments with
-          | error error =>
-              simp only [Direct.emitLet, htype, hvalue, happlication,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok applicationStatements =>
-              have houter :=
-                emitLet_partialApplication_render hvalue htype
-                  happlication hemitted
-              have hproduction :=
-                emitPartialApplication_text happlication
-              simpa [let?, resultValue?, htype, hvalue,
-                houter] using hproduction
+          have whole := hemitted
+          lowering_cases hemitted [Direct.emitLet, htype, hvalue]
+          have houter := emitLet_partialApplication_render hvalue htype hemitted whole
+          simpa [let?, resultValue?, htype, hvalue, houter] using emitPartialApplication_text hemitted
       | reset objectFields fvarId =>
-          cases hobject : context.local fvarId with
-          | error error =>
-              simp only [Direct.emitLet, htype, hvalue, hobject,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok object =>
-              cases hreleases :
-                  (List.range objectFields).mapM
-                    (emitResetRelease context object) with
-              | error error =>
-                  simp only [Direct.emitLet, htype, hvalue, hobject]
-                    at hemitted
-                  change
-                    (do
-                      let releases ←
-                        (List.range objectFields).mapM
-                          (emitResetRelease context object)
-                      let exclusive :=
-                        Surface.Statement.block
-                          (releases ++
-                            [← Direct.assignment declaration object])
-                      let shared :=
-                        Surface.Statement.block
-                          [.expression
-                              (Direct.runtimeCallWithPrototype
-                                "lean_dec_ref" .void
-                                Direct.objectParameterTypes
-                                [object]),
-                            ← Direct.assignment declaration
-                              (← Direct.zeroObject context)]
-                      return [Surface.Statement.ifThenElse .compact
-                        (Direct.runtimeCallWithPrototype
-                          "lean_is_exclusive" .bool
-                          Direct.objectParameterTypes [object])
-                        exclusive shared]) =
-                      .ok statements
-                    at hemitted
-                  simp only [hreleases, Bind.bind, Except.bind]
-                    at hemitted
-                  cases hemitted
-              | ok releases =>
-                  change
-                    (List.range objectFields).mapM
-                        (fun index => do
-                          return Surface.Statement.expression
-                            (Direct.runtimeCallWithPrototype
-                              "lean_ctor_release" .void
-                              Direct.ctorReleaseParameterTypes
-                              [object,
-                                ← Direct.natLiteral context index])) =
-                      .ok releases
-                    at hreleases
-                  simp only [Bind.bind, Pure.pure, Except.bind,
-                    Except.pure] at hreleases
-                  cases hexclusiveAssignment :
-                      Direct.assignment declaration object with
-                  | error error =>
-                      simp only [Direct.emitLet, htype, hvalue,
-                        hobject, Bind.bind, Except.bind] at hemitted
-                      erw [hreleases] at hemitted
-                      simp only at hemitted
-                      rw [hexclusiveAssignment] at hemitted
-                      simp only at hemitted
-                      cases hemitted
-                  | ok exclusiveAssignment =>
-                      cases hzero : Direct.zeroObject context with
-                      | error error =>
-                          simp only [Direct.emitLet, htype, hvalue,
-                            hobject, Bind.bind, Except.bind] at hemitted
-                          erw [hreleases] at hemitted
-                          simp only
-                            at hemitted
-                          rw [hexclusiveAssignment] at hemitted
-                          simp only
-                            at hemitted
-                          rw [hzero] at hemitted
-                          simp only at hemitted
-                          cases hemitted
-                      | ok zero =>
-                          cases hsharedAssignment :
-                              Direct.assignment declaration zero with
-                          | error error =>
-                              simp only [Direct.emitLet, htype,
-                                hvalue, hobject, Bind.bind,
-                                Except.bind] at hemitted
-                              erw [hreleases] at hemitted
-                              simp only
-                                at hemitted
-                              rw [hexclusiveAssignment] at hemitted
-                              simp only
-                                at hemitted
-                              rw [hzero] at hemitted
-                              simp only
-                                at hemitted
-                              rw [hsharedAssignment] at hemitted
-                              simp only at hemitted
-                              cases hemitted
-                          | ok sharedAssignment =>
-                              have hrender :=
-                                emitLet_reset_render hvalue htype
-                                  hobject hreleases
-                                  hexclusiveAssignment hzero
-                                  hsharedAssignment hemitted
-                              simp [let?, resultValue?,
-                                htype, hvalue, hobject, hrender]
+          have whole := hemitted
+          lowering_cases hemitted [Direct.emitLet, htype, hvalue] with object releases exclusiveAssignment zero
+            sharedAssignment
+          have hrender := emitLet_reset_render hvalue htype hobject hreleases hexclusiveAssignment hzero
+            hsharedAssignment whole
+          simp [let?, resultValue?, htype, hvalue, hobject, hrender]
       | reuse fvarId info updateHeader arguments =>
-          cases hobject : context.local fvarId with
-          | error error =>
-              simp only [Direct.emitLet, htype, hvalue, hobject,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok object =>
-              cases harguments :
-                  Direct.emitArgs context arguments with
-              | error error =>
-                  simp only [Direct.emitLet, htype, hvalue, hobject,
-                    harguments, Bind.bind, Except.bind] at hemitted
-                  cases hemitted
-              | ok surfaceArguments =>
-                  cases hallocation :
-                      Direct.ctorAllocation context info with
-                  | error error =>
-                      simp only [Direct.emitLet, htype, hvalue,
-                        hobject, harguments, hallocation, Bind.bind,
-                        Except.bind] at hemitted
-                      cases hemitted
-                  | ok allocation =>
-                      cases hfreshAssignment :
-                          Direct.assignment declaration allocation with
-                      | error error =>
-                          simp only [Direct.emitLet, htype, hvalue,
-                            hobject, harguments, hallocation,
-                            hfreshAssignment, Bind.bind, Except.bind]
-                            at hemitted
-                          cases hemitted
-                      | ok freshAssignment =>
-                          cases hupdate : updateHeader with
-                          | false =>
-                              cases hreusedAssignment :
-                                  Direct.assignment declaration
-                                    object with
-                              | error error =>
-                                  simp only [Direct.emitLet, htype,
-                                    hvalue, hobject, harguments,
-                                    hallocation, hfreshAssignment,
-                                    hupdate, Bool.false_eq_true,
-                                    ite_false, hreusedAssignment,
-                                    Bind.bind, Except.bind]
-                                    at hemitted
-                                  cases hemitted
-                              | ok reusedAssignment =>
-                                  cases hsetters :
-                                      Direct.ctorSetStatements context
-                                        (.local
-                                          (Direct.binderName
-                                            declaration.binderName)
-                                          targetType)
-                                        surfaceArguments with
-                                  | error error =>
-                                      simp only [Direct.emitLet, htype,
-                                        hvalue, hobject, harguments,
-                                        hallocation, hfreshAssignment,
-                                        hupdate, Bool.false_eq_true,
-                                        ite_false, hreusedAssignment,
-                                        hsetters, Bind.bind, Pure.pure,
-                                        Except.bind, Except.pure]
-                                        at hemitted
-                                      cases hemitted
-                                  | ok setters =>
-                                      have hrender :=
-                                        emitLet_reuse_render
-                                          hvalue htype hobject
-                                          harguments hallocation
-                                          hfreshAssignment
-                                          (by simp [hupdate])
-                                          hreusedAssignment hsetters
-                                          hemitted
-                                      simp [let?,
-                                        resultValue?, htype, hvalue,
-                                        hobject, harguments, hupdate,
-                                        hrender]
-                          | true =>
-                              cases htag :
-                                  Direct.natLiteral context
-                                    info.cidx with
-                              | error error =>
-                                  simp only [Direct.emitLet, htype,
-                                    hvalue, hobject, harguments,
-                                    hallocation, hfreshAssignment,
-                                    hupdate, ite_true, htag, Bind.bind,
-                                    Except.bind] at hemitted
-                                  cases hemitted
-                              | ok tag =>
-                                  cases hreusedAssignment :
-                                      Direct.assignment declaration
-                                        object with
-                                  | error error =>
-                                      simp only [Direct.emitLet, htype,
-                                        hvalue, hobject, harguments,
-                                        hallocation, hfreshAssignment,
-                                        hupdate, ite_true, htag,
-                                        hreusedAssignment, Bind.bind,
-                                        Except.bind] at hemitted
-                                      cases hemitted
-                                  | ok reusedAssignment =>
-                                      cases hsetters :
-                                          Direct.ctorSetStatements
-                                            context
-                                            (.local
-                                              (Direct.binderName
-                                                declaration.binderName)
-                                              targetType)
-                                            surfaceArguments with
-                                      | error error =>
-                                          simp only [Direct.emitLet,
-                                            htype, hvalue, hobject,
-                                            harguments, hallocation,
-                                            hfreshAssignment, hupdate,
-                                            ite_true, htag,
-                                            hreusedAssignment,
-                                            hsetters, Bind.bind,
-                                            Pure.pure, Except.bind,
-                                            Except.pure] at hemitted
-                                          cases hemitted
-                                      | ok setters =>
-                                          have hrender :=
-                                            emitLet_reuse_render
-                                              hvalue htype hobject
-                                              harguments hallocation
-                                              hfreshAssignment
-                                              (fun _ => ⟨tag, htag⟩)
-                                              hreusedAssignment
-                                              hsetters hemitted
-                                          simp [let?,
-                                            resultValue?, htype,
-                                            hvalue, hobject,
-                                            harguments, hupdate,
-                                            hrender]
+          have whole := hemitted
+          cases hupdate : updateHeader with
+          | false =>
+              lowering_cases hemitted [Direct.emitLet, htype, hvalue, hupdate] with object surfaceArguments
+                allocation freshAssignment reusedAssignment setters
+              have hrender := emitLet_reuse_render hvalue htype hobject hsurfaceArguments hallocation
+                hfreshAssignment (by simp [hupdate]) hreusedAssignment hsetters whole
+              simp [let?, resultValue?, htype, hvalue, hobject, hsurfaceArguments, hupdate, hrender]
+          | true =>
+              lowering_cases hemitted [Direct.emitLet, htype, hvalue, hupdate] with object surfaceArguments
+                allocation freshAssignment tag reusedAssignment setters
+              have hrender := emitLet_reuse_render hvalue htype hobject hsurfaceArguments hallocation
+                hfreshAssignment (fun _ => ⟨tag, htag⟩) hreusedAssignment hsetters whole
+              simp [let?, resultValue?, htype, hvalue, hobject, hsurfaceArguments, hupdate, hrender]
       | box type fvarId =>
-          cases hlocal : context.local fvarId with
-          | error error =>
-              simp only [Direct.emitLet, htype, hvalue, hlocal,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok value =>
-              cases hassignment :
-                  Direct.assignment declaration
-                    (Direct.runtimeCallWithPrototype
-                      (Direct.boxOperationName type)
-                      .leanObjectPointer
-                      (Direct.boxOperationParameterTypes type)
-                      [value]) with
-              | error error =>
-                  simp only [Direct.emitLet, htype, hvalue, hlocal,
-                    hassignment, Bind.bind, Except.bind] at hemitted
-                  cases hemitted
-              | ok statement =>
-                  have hrender :=
-                    emitLet_box_render hvalue htype hlocal
-                      hassignment hemitted
-                  simp [let?, resultValue?, htype, hvalue,
-                    hlocal, hrender]
+          have whole := hemitted
+          lowering_cases hemitted [Direct.emitLet, htype, hvalue] with operand statement
+          subst hemitted
+          have hrender := emitLet_box_render hvalue htype hoperand hstatement whole
+          simp [let?, resultValue?, htype, hvalue, hoperand, hrender]
       | unbox fvarId =>
-          cases hlocal : context.local fvarId with
-          | error error =>
-              simp only [Direct.emitLet, htype, hvalue, hlocal,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok value =>
-              cases hassignment :
-                  Direct.assignment declaration
-                    (Direct.runtimeCallWithPrototype
-                      (Direct.unboxOperationName declaration.type)
-                      (Direct.unboxOperationResultType declaration.type)
-                      Direct.objectParameterTypes
-                      [value]) with
-              | error error =>
-                  simp only [Direct.emitLet, htype, hvalue, hlocal,
-                    hassignment, Bind.bind, Except.bind] at hemitted
-                  cases hemitted
-              | ok statement =>
-                  have hrender :=
-                    emitLet_unbox_render hvalue htype hlocal
-                      hassignment hemitted
-                  simp [let?, resultValue?, htype, hvalue,
-                    hlocal, hrender]
+          have whole := hemitted
+          lowering_cases hemitted [Direct.emitLet, htype, hvalue] with operand statement
+          subst hemitted
+          have hrender := emitLet_unbox_render hvalue htype hoperand hstatement whole
+          simp [let?, resultValue?, htype, hvalue, hoperand, hrender]
       | isShared fvarId =>
-          cases hlocal : context.local fvarId with
-          | error error =>
-              simp only [Direct.emitLet, htype, hvalue, hlocal,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok value =>
-              cases hassignment :
-                  Direct.assignment declaration
-                    (.unary .logicalNot
-                      (Direct.runtimeCallWithPrototype
-                        "lean_is_exclusive" .bool
-                        Direct.objectParameterTypes [value])
-                      (.int .signed)) with
-              | error error =>
-                  simp only [Direct.emitLet, htype, hvalue, hlocal,
-                    hassignment, Bind.bind, Except.bind] at hemitted
-                  cases hemitted
-              | ok statement =>
-                  have hrender :=
-                    emitLet_isShared_render hvalue htype hlocal
-                      hassignment hemitted
-                  simp [let?, resultValue?, htype, hvalue,
-                    hlocal, hrender]
+          have whole := hemitted
+          lowering_cases hemitted [Direct.emitLet, htype, hvalue] with operand statement
+          subst hemitted
+          have hrender := emitLet_isShared_render hvalue htype hoperand hstatement whole
+          simp [let?, resultValue?, htype, hvalue, hoperand, hrender]
 
 end CertiLean.EmitC.ConstructorCorrespondence

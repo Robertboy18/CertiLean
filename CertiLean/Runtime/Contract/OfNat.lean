@@ -12,7 +12,7 @@ import CertiLean.Runtime.Header.OfNat
 contract
 
 The Clight1 `lean_uint8_of_nat`, `lean_uint16_of_nat`, `lean_uint32_of_nat`, `lean_uint64_of_nat`
-and `lean_usize_of_nat` of `Runtime/Header/OfNat.lean` (lean.h:2154, :2192, :2229, :2267, :2313)
+and `lean_usize_of_nat` of `Runtime/Header/OfNat.lean` (lean.h:2252, :2290, :2327, :2365, :2443)
 in the concrete model `clightModel program runtime`, where `runtime` includes the adapted
 `lean_is_scalar` (`IsScalarRuntimeLayer.Includes`) and the contract of `lean_unbox`
 (`unboxEntry`, `ContractLayer.Includes`). Every theorem is stated at every kind
@@ -42,7 +42,7 @@ domain of the source step `Source.Model.Prim.uintOfNat`); the big branch, which 
   such as `MpzTied` at a ghost with the frame law.
 * `intOfNat_casts`, `intOfNat_callReturn`: the casts and the call return for the Clight1
   `lean_int8_of_nat`, `lean_int16_of_nat`, `lean_int32_of_nat`, `lean_int64_of_nat` and
-  `lean_isize_of_nat` (lean.h:2382, :2523, :2663, :2803, :2945) and the source step of
+  `lean_isize_of_nat` (lean.h:2512, :2653, :2793, :2933, :3075) and the source step of
   `Int8.ofNat`, …, `ISize.ofNat` (`Source.Model.Prim.uintOfNat` at `signed := true`): the cast
   of the unboxed word to `intN_t`, stored in the variable `res` and read back, then cast to
   `uintN_t`, is the word of the kind, `n` modulo its width.
@@ -55,9 +55,9 @@ domain of the source step `Source.Model.Prim.uintOfNat`); the big branch, which 
 * `ofInt_callReturn`, `ofIntCallRunAt`, `callsRefineAt_ofInt` (section `lean_intN_of_int`): the
   same for the Clight1 `lean_int8_of_int`,
   `lean_int16_of_int`, `lean_int32_of_int`, `lean_int64_of_int` and `lean_isize_of_int`
-  (lean.h:2370, :2511, :2651, :2791, :2933) and the source step `Source.Model.Prim.intOfInt` of
+  (lean.h:2500, :2641, :2781, :2921, :3063) and the source step `Source.Model.Prim.intOfInt` of
   `Int8.ofInt`, …, `ISize.ofInt` on a small `Int` `i` (`IntSmall i`, a tagged payload): the scalar
-  branch calls the Clight1 `lean_scalar_to_int64` (lean.h:1863,
+  branch calls the Clight1 `lean_scalar_to_int64` (lean.h:1961,
   `NatComparison.scalarToInt64_callReturn`), which returns `i` as an `int64_t`, and the casts
   through `res` give the word of `i` modulo `2 ^ 64` narrowed to the kind (`ofInt_casts`).
   `OfIntSlice program ids scalarToInt64`: the facts these bodies need, those of `Slice`,
@@ -114,7 +114,7 @@ theorem taggedWord_shiftRight {n : Nat} (small : n < 2 ^ 63) :
   simp only [taggedWord, UInt64.toNat_ofNat', one]
   omega
 
-/-- The `(int16_t)` cast of `lean_uint16_of_nat` (lean.h:2192) followed by the return cast to
+/-- The `(int16_t)` cast of `lean_int16_of_nat` (lean.h:2653) followed by the return cast to
 `uint16_t` keeps the low 16 bits. -/
 theorem cast_i16_unsigned_signed (a : UInt32) :
     Word32.cast .i16 .unsigned (Word32.cast .i16 .signed a) = a.toUInt16.toUInt32 := by
@@ -125,7 +125,7 @@ theorem cast_i16_unsigned_signed (a : UInt32) :
     UInt32.toNat_toBitVec]
   split <;> omega
 
-/-- The `(int8_t)` cast of `lean_int8_of_nat` (lean.h:2382) followed by the return cast to
+/-- The `(int8_t)` cast of `lean_int8_of_nat` (lean.h:2512) followed by the return cast to
 `uint8_t` keeps the low 8 bits. -/
 theorem cast_i8_unsigned_signed (a : UInt32) :
     Word32.cast .i8 .unsigned (Word32.cast .i8 .signed a) = a.toUInt8.toUInt32 := by
@@ -160,11 +160,12 @@ theorem ofNat_casts (program : CheckedProgram) (runtime : Runtime.Interface)
       simp
     exact congrArg (fun word => some (Value.int word)) low
   · refine ⟨_, ⟨_, rfl, rfl⟩, ?_⟩
-    have low : Word32.cast .i16 .unsigned (Word64.toInt .i16 .signed (UInt64.ofNat n)) =
+    have low : Word32.cast .i16 .unsigned (Word64.toInt .i16 .unsigned (UInt64.ofNat n)) =
         (UInt16.ofNat n).toUInt32 := by
-      rw [Word64.toInt, cast_i16_unsigned_signed]
+      rw [CertiLean.Tactic.Header.UInt32.cast_i16_unsigned,
+        CertiLean.Tactic.Header.UInt64.toInt_i16_unsigned]
       apply UInt32.toNat_inj.mp
-      simp [Word64.lowWord]
+      simp
     exact congrArg (fun word => some (Value.int word)) low
   · exact ⟨_, ⟨_, rfl, rfl⟩,
       congrArg (fun word => some (Value.int word)) (Word64.toInt_i32_unsigned_ofNat n)⟩
@@ -674,7 +675,7 @@ end Refinement
 
 /-! ## `lean_intN_of_int` -/
 
-/-- `lean_scalar_to_int64` (lean.h:1863) on the tagged payload of a small `i`
+/-- `lean_scalar_to_int64` (lean.h:1961) on the tagged payload of a small `i`
 (`Source.Model.IntSmall`): the sign extension to 64 bits of `(int)(unsigned)` of `lean_unbox` is
 the word of `i` modulo `2 ^ 64`. -/
 theorem scalarToInt64_taggedWord {i : Int} (small : Source.Model.IntSmall i) :

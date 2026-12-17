@@ -9,7 +9,7 @@ import CertiLean.Runtime.Header.Inline.StringSizeDefinitions
 /-!
 # The Clight body of `lean_array_get_size`
 
-The CompCert 3.18 Clight of the Lean 4.35.0 runtime-header functions behind the extern
+The CompCert 3.18 Clight of the Lean 4.37.0 runtime-header functions behind the extern
 `Array.size`, before `SimplLocals` (the parameters live in memory, `.variable`):
 
     static inline lean_array_object * lean_to_array(lean_object * o) {
@@ -18,7 +18,7 @@ The CompCert 3.18 Clight of the Lean 4.35.0 runtime-header functions behind the 
     static inline lean_object * lean_array_get_size(b_lean_obj_arg a) {
         return lean_box(lean_array_size(a)); }
 
-(lean.h:750, 1012 and 1058-1060).
+(lean.h:774, 1040 and 1086-1088).
 
 `lean_to_array` and `lean_array_size` have the shape of `lean_to_string` and `lean_string_size`
 (a pointer cast, then the read of `m_size`), so their bodies are

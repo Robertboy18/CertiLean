@@ -11,19 +11,19 @@ import CertiLean.Simulation.Concrete.Body.CoveredCallAt
 /-!
 # The covered claim of a body with reset blocks that calls the members of its module
 
-* `Closing.Input.coveredJoinsMembersRefines`: for an input evaluated with the inline-closure header
-  whose body is of the line route with join points, and whose body passes `checkCoveredJoins` with
-  the call check of a call table over the members of a module of inputs whose own bodies pass the
-  covered check (`BodyModule.coveredCallAt` at the emitter context and the function of the input),
-  the declaration of the input has the claim `CoveredJoinsEntryRefines` in the module of the input's
-  and the members' declarations. The call-free claim (`Closing.Input.coveredJoinsEntryRefines`) is
-  the same claim at the module of one declaration.
-* `Closing.Input.coveredScalarJoinsMembersRefinesWith`: the same for a body that passes
-  `checkScalarCasesWith` with that call check, with the claim `CoveredScalarJoinsEntryRefines`.
-* `Closing.Input.coveredJoinsMembersRefinesAt` and
-  `Closing.Input.coveredScalarJoinsMembersRefinesWithAt`: the same claims for a body that passes
-  the checks at `boxes` (`checkCoveredJoinsOnAt`, `checkScalarCasesOnAt`), whose reset blocks may
-  hold tagged box `let`s when `boxes = true`; the two claims above are their case `boxes = false`.
+* `Closing.Input.coveredJoinsMembersRefinesAt`: for an input evaluated with the inline-closure
+  header whose body is of the line route with join points, and whose body passes
+  `checkCoveredJoinsOnAt boxes` (`checkCoveredJoinsOn` at `boxes = false`; at `boxes = true` its
+  reset blocks may also hold tagged box `let`s) with the call check of a call table over the members
+  of a module of inputs whose own bodies pass the covered check (`BodyModule.coveredCallAt` at the
+  emitter context and the function of the input), the declaration of the input has the claim
+  `CoveredJoinsEntryRefines` in the module of the input's and the members' declarations. The
+  call-free claim (`Closing.Input.coveredJoinsEntryRefines`) is the same claim at the module of one
+  declaration.
+* `Closing.Input.coveredScalarJoinsMembersRefinesWithAt`: the same for a body that passes
+  `checkScalarCasesOnAt boxes` with that call check, with the claim
+  `CoveredScalarJoinsEntryRefines`; `Closing.Input.coveredScalarJoinsMembersRefinesWith` is its
+  case `boxes = false` (`checkScalarCasesOn`).
 * `Closing.Input.coveredJoinsMembersPresentRefinesAt` and
   `Closing.Input.coveredScalarJoinsMembersPresentRefinesWithAt`: the same claims without `nonvoid`,
   `CoveredJoinsPresentEntryRefines` and `CoveredScalarJoinsPresentEntryRefines`, at the arguments of
@@ -101,7 +101,7 @@ structure MembersReadyAt (input : Input) (inline : input.inlineClosure = true)
 /--
 **The premises of the claims of a body that calls the members of its module, with parameters that
 are not void.** The premises `MembersReadyAt` and the parameters of the input are not void
-(`nonvoid`). These are the premises of `coveredJoinsMembersRefines` other than `checked`.
+(`nonvoid`). These are the premises of `coveredJoinsMembersRefinesAt` other than `checked`.
 -/
 structure MembersReady (input : Input) (inline : input.inlineClosure = true)
     (members : List Input) extends MembersReadyAt input inline members where
@@ -282,8 +282,7 @@ theorem coveredJoinsMembersPresentRefinesAt (input : Input) (inline : input.inli
     unshared casted
   exact input.coveredJoinsModuleRefinesAt inline covered
     (by rw [List.map_cons, List.map_map]; exact nodup) callee rfl (List.mem_cons_self ..)
-    ⟨input.declaration_mem, callee.info, callee.context_eq, callee.functionInfo, callee.active,
-      callee.value, callee.functionEmission⟩
+    (callee.sectionMember input.declaration_mem rfl)
     (fun boxed => Nat.not_lt.mpr (of_decide_eq_true unboxed) boxed.1)
     calls checked (notExtern input (List.mem_cons_self ..))
     inputs initialMemory room typed fits fieldsFit argumentShapes argumentFields unshared casted
@@ -358,30 +357,6 @@ theorem coveredJoinsMembersRefinesAt {boxes : Bool} {fuel budget : Nat} {shaped 
   (input.coveredJoinsMembersPresentRefinesAt inline callProfile module costs callees ready unboxed
     checked notExtern nodup distinct).of_nonvoid (nonvoid_of_nonvoidCheck nonvoid)
 
-/-- `coveredJoinsMembersRefinesAt` at `boxes = false`: a body that passes `checkCoveredJoinsOn`
-with the call check of the call table has the claim `CoveredJoinsEntryRefines`. -/
-theorem coveredJoinsMembersRefines {fuel budget : Nat} {shaped : List FVarId}
-    {layoutsOf : FVarId → Option (List ConstructorLayout)}
-    {fieldLayoutsOf : FVarId → Option (List (Nat × List ConstructorLayout))}
-    (checked :
-      checkCoveredJoinsOn input.directContext
-        (module.coveredCallAt callProfile (members.map Input.declaration) input.directContext
-          input.function costs) true true budget shaped layoutsOf fieldLayoutsOf
-        (CertiLean.Runtime.ownedArguments (input.declaration.params.toList.map (·.borrow))
-          (input.declaration.params.toList.map (·.fvarId))) [] fuel input.code = true)
-    (notExtern : ∀ member ∈ input :: members, member.declaration.name ∉ Source.primNames)
-    (nodup : ((input :: members).map (·.declaration.name)).Nodup)
-    (distinct : ∀ member ∈ input :: members,
-      (member.declaration.params.toList.map (·.fvarId.name)).Nodup) :
-    CoveredJoinsEntryRefines (input.headerProgram inline) (input.headerRuntime inline)
-      Program.GeneratedMainInlineHeader.identifiers.projection
-      (Source.Model.prims.withPartialApply
-        (GlobalInfo.ofDecls (input.declaration :: members.map Input.declaration)))
-      (input.declaration :: members.map Input.declaration) input.declaration input.function
-      budget layoutsOf fieldLayoutsOf :=
-  input.coveredJoinsMembersRefinesAt inline callProfile module costs callees ready unboxed nonvoid
-    (boxes := false) checked notExtern nodup distinct
-
 end Members
 
 /--
@@ -424,15 +399,14 @@ theorem coveredScalarJoinsMembersPresentRefinesWithAt (input : Input)
     unshared casted
   exact input.coveredScalarJoinsModuleRefinesWithAt inline covered
     (by rw [List.map_cons, List.map_map]; exact facts.nodup) callee rfl (List.mem_cons_self ..)
-    ⟨input.declaration_mem, callee.info, callee.context_eq, callee.functionInfo, callee.active,
-      callee.value, callee.functionEmission⟩
+    (callee.sectionMember input.declaration_mem rfl)
     (fun boxed => Nat.not_lt.mpr (of_decide_eq_true facts.unboxed) boxed.1)
     calls checked (facts.notExtern input (List.mem_cons_self ..)) inputs initialMemory room typed
     fits fieldsFit argumentShapes argumentFields unshared casted
 
 /--
 **A body with scalar field reads before its join points that calls the members of its module has
-the covered claim, for all programs.** As `coveredJoinsMembersRefines`, at its premises `facts`
+the covered claim, for all programs.** As `coveredJoinsMembersRefinesAt`, at its premises `facts`
 (`MembersReady`), for a body that passes `checkScalarCasesOnAt boxes … resetCalls` at the field
 layouts `fieldLayoutsOf` with the call check `BodyModule.coveredCallAt` of the call table
 (`checked`): the declaration of the input has the claim `CoveredScalarJoinsEntryRefines` at its

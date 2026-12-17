@@ -9,7 +9,7 @@ import CertiLean.Runtime.Header.Inline.NatSubDefinitions
 /-!
 # The Clight body of `lean_nat_lxor`
 
-`lean_nat_lxor` (lean.h:1796-1802, Lean 4.35.0) is the function behind the extern `Nat.xor`:
+`lean_nat_lxor` (lean.h:1869-1875, Lean 4.37.0) is the function behind the extern `Nat.xor`:
 
     static inline lean_obj_res lean_nat_lxor(b_lean_obj_arg a1, b_lean_obj_arg a2) {
         if (LEAN_LIKELY(lean_is_scalar(a1) && lean_is_scalar(a2))) {
@@ -26,7 +26,7 @@ boxes the result. That is the shape of the small path of `lean_nat_add`
 of two words below `2 ^ 63` is below `2 ^ 63`, so `lean_box` always gives a tagged word.
 `xorFunction` is the Clight body before `SimplLocals` (the parameters `a1` and `a2` live in
 memory), with both paths: the small path on two tagged words and the call of the runtime's
-`lean_nat_big_xor` (lean.h:1630) on every other pair. The statement is the one CompCert 3.18's
+`lean_nat_big_xor` (lean.h:1703) on every other pair. The statement is the one CompCert 3.18's
 `clightgen` gives for this C text, with the parameters kept as variables. It uses the identifiers
 of `lean_nat_sub` (`NatSubClight.Identifiers`): the scalar tests and the slow path are those of
 `lean_nat_sub`, the unboxed words are in its temporaries of `lean_unbox`, and the result of

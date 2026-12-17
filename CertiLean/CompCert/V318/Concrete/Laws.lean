@@ -29,6 +29,15 @@ namespace CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 
+/-- Concrete pre-`SimplLocals` function-entry relation. -/
+abbrev Clight1FunctionEntry
+    (program : CheckedProgram)
+    (runtime : Runtime.Interface) :
+    ClightSemantics.FunctionEntry (clightModel program runtime) :=
+  ClightSemantics.FunctionEntry1
+    (clightModel program runtime)
+    (allocator program runtime)
+
 /--
 Successful concrete casts produce memory-independent canonical values, and
 successful by-value assignments make those values readable at the assigned

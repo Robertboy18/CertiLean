@@ -10,18 +10,30 @@ import CertiLean.Tactic.Certify.Certify
 # `certilean` on join points with scalar field reads and comparison calls
 
 A structure equality compiles to join points whose bodies read a scalar field with `sproj` and
-call a comparison of the contract registry (`Nat.decEq`) on the object fields. The theorem for
-this construct is general: for every body that `Closing.joinShapedCallsBodyWith` accepts at a
+call a comparison of the contract registry (`Nat.decEq`) on the object fields. The theorems for
+this construct are general: for every body that `Closing.joinShapedCallsBodyWith` accepts at a
 shape context with the `let` check `joinStepCheck` of the contract profile or
 `ScalarPrefix.readCheck`, `Closing.Input.CalleeEntryReady.joinContractReadsDataRefines_linked`
-gives the claim `HeaderContractScalarShapedCallRefines` at every entry world and entry heap. This
-file pins one example of each side of the route:
+gives the claim `HeaderContractScalarShapedCallRefines` at every entry world and entry heap, and
+for every such body that also calls Nat arithmetic of `lean.h`,
+`Closing.Input.CalleeEntryReady.joinNatArithReadsDataRefines_linked` gives the claim
+`HeaderNatArithScalarShapedCallRefines`. This file pins examples of each side of the route:
 * `cfgEq` compares a `Bool` field and two `Nat` fields: `cfgEq.certified.refines` is its
   `HeaderContractScalarShapedCallRefines`;
-* `bumpIf` also calls `Nat.add`, which is not a comparison of the contract registry: the route
-  does not take its body and it keeps the rejection of the selection.
+* `bumpIf` also calls `Nat.add` and releases its result with a `dec` after the comparison, which
+  the body check of the route does not take: it keeps the rejection of the selection;
+* `stampEq` compares an `Int` field and a `UInt32` field with no join point: the route takes a
+  body with no join point that reads scalar or `usize` fields and calls comparisons of the contract
+  registry (`JoinShaped.callsCandidate`), which the contract route at the inline-closure header
+  leaves to it, and `stampEq.certified.refines` is again its `HeaderContractScalarShapedCallRefines`;
+* `stampTick` reads a `UInt32` field, compares it and returns a `Nat.add`, with no join point, and
+  `stampAfter` compares both fields of two stamps before the addition: the route takes these bodies
+  too (`JoinShaped.callsCandidate` admits Nat arithmetic beside the field reads) and their
+  `certified.refines` is `HeaderNatArithScalarShapedCallRefines`;
+* `stampNext` compares the result of its `Nat.add` and releases it with a `dec`, and `stampBump`
+  also reads the closed term of an `Int` literal: the route does not take these bodies and they
+  keep the rejection of the callee route.
 -/
-
 namespace CertiLean.Tactic.JoinContractReadsTests
 
 /-- A configuration with one scalar field and two object fields. -/
@@ -59,5 +71,79 @@ error: certilean: S (selection): callee: the validator route takes the bodies of
 -/
 #guard_msgs (drop warning, all) in
 certilean bumpIf
+
+/-- A time stamp: seconds and nanoseconds, a scalar field. -/
+structure Stamp where
+  sec : Int
+  nsec : UInt32
+
+/-- Field-wise equality of two time stamps, with no join point. -/
+def stampEq (a b : Stamp) : Bool := a.sec == b.sec && a.nsec == b.nsec
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+set_option maxRecDepth 100000 in
+certilean stampEq
+
+/--
+info: stampEq.certified.refines : EndToEnd.HeaderContractScalarShapedCallRefines stampEq.certified.input.program
+  stampEq.certified.shapes stampEq.certified.input.function stampEq.certified.input.declaration
+  stampEq.certified.input.code
+-/
+#guard_msgs in
+#check @stampEq.certified.refines
+
+/-- The successor of `n` when the nanoseconds of `a` are zero, else zero. -/
+def stampTick (a : Stamp) (n : Nat) : Nat := if a.nsec == 0 then n + 1 else 0
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+set_option maxRecDepth 100000 in
+certilean stampTick
+
+/--
+info: stampTick.certified.refines : EndToEnd.HeaderNatArithScalarShapedCallRefines stampTick.certified.input.program
+  stampTick.certified.shapes stampTick.certified.input.function stampTick.certified.input.declaration
+  stampTick.certified.input.code
+-/
+#guard_msgs in
+#check @stampTick.certified.refines
+
+/-- The successor of `n` when two time stamps are equal, else zero. -/
+def stampAfter (a b : Stamp) (n : Nat) : Nat :=
+  if a.sec == b.sec && a.nsec == b.nsec then n + 1 else 0
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+set_option maxRecDepth 100000 in
+certilean stampAfter
+
+/--
+info: stampAfter.certified.refines : EndToEnd.HeaderNatArithScalarShapedCallRefines stampAfter.certified.input.program
+  stampAfter.certified.shapes stampAfter.certified.input.function stampAfter.certified.input.declaration
+  stampAfter.certified.input.code
+-/
+#guard_msgs in
+#check @stampAfter.certified.refines
+
+/-- Whether the nanoseconds of a time stamp are zero and the successor of a number is two. -/
+def stampNext (a : Stamp) (n : Nat) : Bool := a.nsec == 0 && n + 1 == 2
+
+/--
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.JoinContractReadsTests.stampNext (witness hole, without node checks): let nsec.3 := sproj[1, 0] a.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+-/
+#guard_msgs (drop warning, all) in
+set_option maxRecDepth 100000 in
+certilean stampNext
+
+/-- Whether a time stamp is zero, and the successor of a number is two. -/
+def stampBump (a : Stamp) (n : Nat) : Bool := a.sec == 0 && a.nsec == 0 && n + 1 == 2
+
+/--
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.JoinContractReadsTests.stampBump (witness value (hole), without node checks): let nsec.6 := sproj[1, 0] a.3; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+-/
+#guard_msgs (drop warning, all) in
+set_option maxRecDepth 100000 in
+certilean stampBump
 
 end CertiLean.Tactic.JoinContractReadsTests

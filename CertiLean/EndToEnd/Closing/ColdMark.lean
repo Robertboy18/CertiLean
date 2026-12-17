@@ -211,8 +211,8 @@ theorem withOnceCells_cellsReach {primitives : CertiLean.Runtime.Primitives}
         fun kept held => mark.keepsReach (keeps kept held), mark.keepsReach reach⟩
 
 /-- **A body of constructors and cold reads returns a constructor value.** At the primitives
-`primitives.withOnceCells cells inits` over primitives with the literal semantics of the 64-bit
-runtime, when every name of `names` is an empty cell whose initializer satisfies the premise of
+`primitives.withOnceCells cells inits` over primitives with the literal semantics and the boxes
+(`BoxEvaluation`) of the 64-bit runtime, when every name of `names` is an empty cell whose initializer satisfies the premise of
 `withOnceCells_cellsReach`, every run from every state of a body that
 `constructorsCheck names []` accepts returns a value whose reach in the final heap is made of
 constructors (`constructorsCheck_reach`). Every primitives, table, initializer and body. -/
@@ -220,6 +220,7 @@ theorem constructorsCheck_reach_cold {primitives : CertiLean.Runtime.Primitives}
     (literal :
       primitives.literal = CertiLean.Runtime.LiteralEvaluation
         CertiLean.RuntimeLimits.lean64)
+    (box : primitives.box = CertiLean.Runtime.BoxEvaluation primitives.byteOrder)
     {cells : Lean.Name → Option SourceValue}
     {inits :
       Lean.Name → Option (CertiLean.Runtime.State → CertiLean.Runtime.State → SourceValue → Prop)}
@@ -232,7 +233,7 @@ theorem constructorsCheck_reach_cold {primitives : CertiLean.Runtime.Primitives}
       state code (.returned result final))
     (checked : constructorsCheck names [] code = true) :
     ConstructorReach final.heap result :=
-  constructorsCheck_reach (primitives := primitives.withOnceCells cells inits) literal
+  constructorsCheck_reach (primitives := primitives.withOnceCells cells inits) literal box
     (withOnceCells_cellsReach cold) exec checked
     (fun _ member => by cases member) rfl
 
@@ -249,7 +250,8 @@ theorem onceInitsAt_cold {cell : Lean.Name}
   exact ⟨rfl, init, by simp [onceInitsAt], keeps⟩
 
 /-- **Initializers built from constructors keep and return constructor values.** At every
-primitives with the literal semantics of the 64-bit runtime whose calls without arguments of each
+primitives with the literal semantics and the boxes (`BoxEvaluation`) of the 64-bit runtime whose
+calls without arguments of each
 name of `cells` satisfy `KeepsReach`, the source runs of a body that `constructorsCheck cells []`
 accepts, entered in the empty frame (`Source.Model.enter`) and left with the caller's locals
 (`Source.Model.leave`), satisfy `KeepsReach` (`constructorsCheck_keeps`). So an initializer that
@@ -259,6 +261,7 @@ theorem constructorsCheck_keepsReach {primitives : CertiLean.Runtime.Primitives}
     (literal :
       primitives.literal = CertiLean.Runtime.LiteralEvaluation
         CertiLean.RuntimeLimits.lean64)
+    (box : primitives.box = CertiLean.Runtime.BoxEvaluation primitives.byteOrder)
     {cells : List Lean.Name} (cellsReach : ∀ cell ∈ cells, KeepsReach (primitives.call cell []))
     {code : Code .impure} (checked : constructorsCheck cells [] code = true) :
     KeepsReach fun state initialized result => ∃ bodyState,
@@ -267,7 +270,7 @@ theorem constructorsCheck_keepsReach {primitives : CertiLean.Runtime.Primitives}
       initialized = Source.Model.leave state bodyState := by
   intro before after value run
   obtain ⟨bodyState, exec, rfl⟩ := run
-  obtain ⟨keeps, reach⟩ := constructorsCheck_keeps literal cellsReach exec checked
+  obtain ⟨keeps, reach⟩ := constructorsCheck_keeps literal box cellsReach exec checked
     (fun _ member => by cases member) rfl
   exact ⟨rfl, keeps, reach⟩
 
@@ -276,6 +279,6 @@ theorem constructorsCheck_keepsReach {primitives : CertiLean.Runtime.Primitives}
 theorem ClosedInitRun.keepsReach {declaration : Decl .impure} {code : Code .impure}
     (checked : constructorsCheck [] [] code = true) :
     KeepsReach (ClosedInitRun declaration code) :=
-  constructorsCheck_keepsReach rfl (fun _ member => by cases member) checked
+  constructorsCheck_keepsReach rfl rfl (fun _ member => by cases member) checked
 
 end CertiLean.EndToEnd

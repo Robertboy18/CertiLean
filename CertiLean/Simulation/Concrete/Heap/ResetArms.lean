@@ -122,12 +122,9 @@ open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.Simulation
 
-/-- `LocatedEntryRelation.countedResetArmsRecursive` under one further entry premise `extra` of
-both jumps and of the arms, for every `extra` that survives the source erasure (`KeepsErase`,
-`extraErase`) and the free of a block of no live object (`KeepsFree`, `extraFree`): `del token`
-is `LocatedEntryRelation.countedResetTokenDeleteRecursiveWith`, and the byte `cases` blocks keep
-every entry premise (`LocatedRecursiveWith.scalarIfJoins`). -/
-theorem LocatedEntryRelation.countedResetArmsRecursiveWith
+section ResetArms
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -172,6 +169,15 @@ theorem LocatedEntryRelation.countedResetArmsRecursiveWith
     {size : Nat} {token flag keepJoin deleteJoin : FVarId} {code : Code .impure}
     {headroom : Nat} {root : Option LexicalRoot}
     {keep : Runtime.State → Prop}
+
+include includes decrementRefinement checkedProgramInput header functionNames compatibility
+
+/-- `LocatedEntryRelation.countedResetArmsRecursive` under one further entry premise `extra` of
+both jumps and of the arms, for every `extra` that survives the source erasure (`KeepsErase`,
+`extraErase`) and the free of a block of no live object (`KeepsFree`, `extraFree`): `del token`
+is `LocatedEntryRelation.countedResetTokenDeleteRecursiveWith`, and the byte `cases` blocks keep
+every entry premise (`LocatedRecursiveWith.scalarIfJoins`). -/
+theorem LocatedEntryRelation.countedResetArmsRecursiveWith
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (keepDelete :
       ∀ {source later : Runtime.State} {value : Runtime.Value},
@@ -251,50 +257,6 @@ indices, size, token, flag, lexical root and kept fact that a deletion of the to
 and a byte `cases` block is `LocatedRecursiveWith.scalarIfJoins`, whose arms run under the
 continuation of the `if` followed by the tail, which has the same call continuation. -/
 theorem LocatedEntryRelation.countedResetArmsRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation callContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    (includes : RefCountRuntimeLayer.Includes runtime)
-    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
-    (checkedProgramInput : program.input = certified.program)
-    (header :
-      DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        directContext lowered.function)
-    (compatibility :
-      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
-    {frame : List CertiLean.Runtime.Value} {held masked : List FVarId} {indices : List Nat}
-    {size : Nat} {token flag keepJoin deleteJoin : FVarId} {code : Code .impure}
-    {headroom : Nat} {root : Option LexicalRoot}
-    {keep : Runtime.State → Prop}
     (keepDelete :
       ∀ {source later : Runtime.State} {value : Runtime.Value},
         keep source → source.read token = some value →
@@ -340,6 +302,8 @@ theorem LocatedEntryRelation.countedResetArmsRecursive
       (by unfold KeepsErase; intros; trivial) (by unfold KeepsFree; intros; trivial) arms
       (fun call => LocatedRecursiveWith.withTrue_iff.mpr (keepRecursive call))
       (fun call => LocatedRecursiveWith.withTrue_iff.mpr (deleteRecursive call)) call)
+
+end ResetArms
 
 end Counted
 

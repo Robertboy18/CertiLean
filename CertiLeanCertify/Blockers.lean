@@ -133,11 +133,11 @@ inductive BlockerClass where
   blocker: the entry of a generated callee binds only its other parameters in the C function
   (`EndToEnd.Closing.Input.cParameters`). -/
   | voidParameter
-  /-- A `let` of a natural literal at least `UInt32.size`, which the emitter makes with a call of
-  `lean_cstr_to_nat` on the decimal string of the literal (`Direct.emitLiteralValue`). The node
-  check of a `let` of a natural literal (`BodyProfile.checkValue`) takes only the literals below
-  `UInt32.size`, which the emitter makes with `lean_unsigned_to_nat`; no body validator steps the
-  others. -/
+  /-- A `let` of a natural literal at least `UInt32.size`. The emitter calls `lean_uint64_to_nat`
+  below `UInt64.size` and `lean_cstr_to_nat` on the decimal string of the literal from that bound
+  on (`Direct.emitLiteralValue`). The node check of a natural-literal `let`
+  (`BodyProfile.checkValue`) takes only literals below `UInt32.size`, emitted with
+  `lean_unsigned_to_nat`; no body validator steps the others. -/
   | bigNatLiteral
 
 /-- The name of a class in the JSON report. -/

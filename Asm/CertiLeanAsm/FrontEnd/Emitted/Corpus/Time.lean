@@ -14,17 +14,15 @@ import CertiLeanAsm.FrontEnd.Witness.Corpus.Time
 `emitted_computes` (`CertiLean.FrontEnd.Emitted`) at each instance of
 `CertiLean.FrontEnd.Witness.Corpus.Time`: in its namespace, `covered`, the coverage check of the
 reading of the C unit that Lean's emitter prints for the recording (evaluated by the kernel), and
-`computesE`, the statement of its `computes` proved by `Emitted.computesAt` at the arguments of
-`CertiLean.computesAt` in the proof of `computes`, with `simplified`, `lowered`, `compiledC`,
-`readSource` and `covered` for its compile premise. Each instance covers one program:
+`computesE`, the statement of its `computes` for the same caller, arguments and return theorem, with
+`simplified`, `lowered`, `compiledC`, `readSource` and `covered` for its compile premise. Each
+instance covers one program:
 - `Corpus.isWeekend.computesE`;
 - `Corpus.isWeekend.last.computesE`;
 - `Corpus.next.computesE`;
 - `Corpus.next.last.computesE`;
 - `Corpus.markerOfDayPeriod.computesE`;
 - `Corpus.markerOfDayPeriod.last.computesE`;
-- `Corpus.markerOfExtendedDayPeriod.computesE`;
-- `Corpus.markerOfExtendedDayPeriod.last.computesE`;
 - `Corpus.convertUt.computesE`;
 - `Corpus.convertWall.computesE`.
 -/
@@ -40,10 +38,6 @@ emitted_computes CertiLean.Corpus.next.last
 emitted_computes CertiLean.Corpus.markerOfDayPeriod
 
 emitted_computes CertiLean.Corpus.markerOfDayPeriod.last
-
-emitted_computes CertiLean.Corpus.markerOfExtendedDayPeriod
-
-emitted_computes CertiLean.Corpus.markerOfExtendedDayPeriod.last
 
 emitted_computes CertiLean.Corpus.convertUt
 

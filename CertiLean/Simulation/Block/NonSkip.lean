@@ -131,48 +131,9 @@ theorem emitBasicBlock_jump_statements_eq
         statements =
           assignments ++
             [.goto (Direct.binderName join.binderName)] := by
-  cases join_eq : context.joinInfo joinId with
-  | none =>
-      simp [Direct.emitBasicBlock, join_eq] at emission
-  | some join =>
-      simp only [Direct.emitBasicBlock, join_eq] at emission
-      split at emission
-      · cases emission
-      · cases arguments_eq :
-          Direct.emitArgs context arguments with
-        | error error =>
-            simp only [arguments_eq, Bind.bind, Except.bind] at emission
-            cases emission
-        | ok values =>
-            simp only [arguments_eq, Bind.bind, Except.bind] at emission
-            change
-              (do
-                let assignments ←
-                  (join.params.toList.zip values).mapM
-                    (fun
-                      (assignment : Param .impure × Surface.Expr) => do
-                      return Surface.Statement.assign
-                        (← Direct.parameterExpression assignment.1)
-                        assignment.2)
-                return assignments ++
-                  [Surface.Statement.goto
-                    (Direct.binderName join.binderName)]) =
-                .ok statements at emission
-            cases assignments_eq :
-                (join.params.toList.zip values).mapM
-                  (fun assignment => do
-                    return Surface.Statement.assign
-                      (← Direct.parameterExpression assignment.1)
-                      assignment.2) with
-            | error error =>
-                rw [assignments_eq] at emission
-                cases emission
-            | ok assignments =>
-                rw [assignments_eq] at emission
-                injection emission with statements_eq
-                exact
-                  ⟨join, assignments, rfl,
-                    statements_eq.symm⟩
+  obtain ⟨join, _, assignments, hjoin, -, -, -, hstatements⟩ :=
+    Direct.emitBasicBlock_jmp_ok emission
+  exact ⟨join, assignments, hjoin, hstatements⟩
 
 /-- A jump leaf has a non-`skip` lowered source sequence. -/
 theorem BasicBlockSimulation.jump_sourceSeq_ne_skip
@@ -519,97 +480,28 @@ theorem emitCaseAlternatives_caseStatement
         subst statement
         exact .general tag arms
   match alternatives with
-  | [] =>
+  | []
+  | [.ctorAlt _ _]
+  | [.default _]
+  | .default _ :: _ :: []
+  | _ :: _ :: _ :: _ =>
       exact
         switchCase
           (by
             simpa only [Direct.emitCaseAlternatives] using emission)
-  | [.ctorAlt info code] =>
-      exact
-        switchCase
-          (by
-            simpa only [Direct.emitCaseAlternatives] using emission)
-  | [.default code] =>
-      exact
-        switchCase
-          (by
-            simpa only [Direct.emitCaseAlternatives] using emission)
-  | .ctorAlt info thenCode :: .ctorAlt _ elseCode :: [] =>
-      cases thenEmission : Direct.emitCode context thenCode with
-      | error error =>
-          simp only [Direct.emitCaseAlternatives, thenEmission]
-            at emission
-          cases emission
-      | ok thenBranch =>
-          cases elseEmission : Direct.emitCode context elseCode with
-          | error error =>
-              simp only [Direct.emitCaseAlternatives, thenEmission,
-                elseEmission] at emission
-              cases emission
-          | ok elseBranch =>
-              cases literalEmission :
-                  Direct.natLiteral context info.cidx with
-              | error error =>
-                  simp only [Direct.emitCaseAlternatives, thenEmission,
-                    elseEmission, literalEmission] at emission
-                  cases emission
-              | ok literal =>
-                  obtain ⟨thenBody, thenBranch_eq⟩ :=
-                    emitCode_codeBlock thenEmission
-                  obtain ⟨elseBody, elseBranch_eq⟩ :=
-                    emitCode_codeBlock elseEmission
-                  simp only [Direct.emitCaseAlternatives, thenEmission,
-                    elseEmission, literalEmission] at emission
-                  injection emission with statement_eq
-                  subst statement
-                  rw [thenBranch_eq, elseBranch_eq]
-                  exact
-                    .optimized
-                      (.binary .equal tag literal (.int .signed))
-                      thenBody elseBody
+  | .ctorAlt info thenCode :: .ctorAlt _ elseCode :: []
   | .ctorAlt info thenCode :: .default elseCode :: [] =>
-      cases thenEmission : Direct.emitCode context thenCode with
-      | error error =>
-          simp only [Direct.emitCaseAlternatives, thenEmission]
-            at emission
-          cases emission
-      | ok thenBranch =>
-          cases elseEmission : Direct.emitCode context elseCode with
-          | error error =>
-              simp only [Direct.emitCaseAlternatives, thenEmission,
-                elseEmission] at emission
-              cases emission
-          | ok elseBranch =>
-              cases literalEmission :
-                  Direct.natLiteral context info.cidx with
-              | error error =>
-                  simp only [Direct.emitCaseAlternatives, thenEmission,
-                    elseEmission, literalEmission] at emission
-                  cases emission
-              | ok literal =>
-                  obtain ⟨thenBody, thenBranch_eq⟩ :=
-                    emitCode_codeBlock thenEmission
-                  obtain ⟨elseBody, elseBranch_eq⟩ :=
-                    emitCode_codeBlock elseEmission
-                  simp only [Direct.emitCaseAlternatives, thenEmission,
-                    elseEmission, literalEmission] at emission
-                  injection emission with statement_eq
-                  subst statement
-                  rw [thenBranch_eq, elseBranch_eq]
-                  exact
-                    .optimized
-                      (.binary .equal tag literal (.int .signed))
-                      thenBody elseBody
-  | .default firstCode :: second :: [] =>
+      lowering_cases emission [Direct.emitCaseAlternatives] with thenBranch elseBranch literal
+      subst emission
+      obtain ⟨thenBody, thenBranch_eq⟩ :=
+        emitCode_codeBlock hthenBranch
+      obtain ⟨elseBody, elseBranch_eq⟩ :=
+        emitCode_codeBlock helseBranch
+      rw [thenBranch_eq, elseBranch_eq]
       exact
-        switchCase
-          (by
-            simpa only [Direct.emitCaseAlternatives] using emission)
-  | first :: second :: third :: remaining =>
-      exact
-        switchCase
-          (by
-            simpa only [Direct.emitCaseAlternatives] using emission)
+        .optimized
+          (.binary .equal tag literal (.int .signed))
+          thenBody elseBody
 
 /-- Successful cases emission has a case shape. -/
 theorem emitCases_caseStatement

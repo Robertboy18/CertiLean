@@ -524,7 +524,7 @@ theorem framedLocatedRecursive_withinExacts
         (nextRecursive line returnsReady.increment_next)
   | persistentDec => simp [ContractLine.check] at line
   | scalarIf discriminantType route armsReady armsRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ContractLine.check] at line
       exact LocatedRecursiveWith.intro_entryPremise
         fun premises located tied typed _ rootExtension preserved execution => by
           obtain ⟨_, _, _, shape⟩ := OptimizedIfAlternatives.of_route route
@@ -532,11 +532,18 @@ theorem framedLocatedRecursive_withinExacts
             (fun alternative member => (armsReady alternative member).emitJoinPoints_eq)
             located typed execution fun alternative member _ armLocated armExecution =>
               (armsRecursive alternative member
-                  (ContractLine.check_of_checkAlternativeList line.2 alternative member)
+                  (ContractLine.check_of_checkAlternativeList line alternative member)
                   (returnsReady.alternative member)).elim_entryPremise premises armLocated tied
                 typed trivial rootExtension preserved armExecution
-  | scalarSwitch route =>
-      simp [ContractLine.check, route] at line
+  | scalarSwitch route lookup byte armsReady armsRecursive =>
+      simp only [ContractLine.check] at line
+      apply LocatedRecursiveWith.scalarSwitch_entryPremise route lookup byte
+        (fun alternative member => (armsReady alternative member).emitJoinPoints_eq)
+      intro alternative member armContinuation same
+      have arm := armsRecursive alternative member (executionContinuation := armContinuation)
+        (ContractLine.check_of_checkAlternativeList line alternative member)
+        (returnsReady.alternative member)
+      rwa [same] at arm
   | inc counted_eq => exact absurd counted_eq Bool.false_ne_true
   | pap counted_eq => exact absurd counted_eq Bool.false_ne_true
   | groundRead member valueShape objectType notCurrent infoRequired callMode referenceMode
@@ -698,6 +705,7 @@ theorem framedLocatedRecursive_withinExacts
                   outside (fun op' same => op'.name_ne_natCallOp op (same.trans named))
                   (closed _ _ _ _ _ called))))
           trivial (nextRecursive line.2 returnsReady.letDecl_next)
+  | presentedPrimitiveCall allowed => exact absurd allowed Bool.false_ne_true
   | exactCall op call named symbol notTail outside stuck dropped variables resultTyped _
       nextRecursive =>
       simp only [ContractLine.check, Bool.and_eq_true] at line

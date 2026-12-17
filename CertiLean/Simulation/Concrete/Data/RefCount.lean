@@ -855,6 +855,21 @@ theorem replaceObject {headroom : Nat} {source : Runtime.State}
     exact replaced
   · exact fits candidate found lookup
 
+/-- Allocating an object keeps room for increments by `headroom` in total when the count of the
+new object has it: the new object is the only one whose lookup changes. For every state and
+object. -/
+theorem allocate {headroom : Nat} {source : Runtime.State} {object : Runtime.HeapObject}
+    (fits : CountsFit headroom source)
+    (room : object.header.references.IncrementFits headroom) :
+    CountsFit headroom (source.allocate object).1 := by
+  intro address found lookup
+  by_cases same : address = source.next
+  · subst same
+    rw [CertiLean.Runtime.State.allocate_lookup] at lookup
+    exact Option.some.inj lookup ▸ room
+  · rw [CertiLean.Runtime.State.allocate_preserves_lookup source _ address same] at lookup
+    exact fits address found lookup
+
 /-- An increment by `count` from room for `headroom + count` leaves room for `headroom`. -/
 theorem increment {headroom count : Nat} {value : Runtime.Value} {check persistent : Bool}
     {source later : Runtime.State} (fits : CountsFit (headroom + count) source)

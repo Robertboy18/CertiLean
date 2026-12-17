@@ -181,29 +181,11 @@ theorem CalleeEntryReady.scalarPrefixCallRunAt (ready : input.CalleeEntryReady)
   let callee := ready.scalarPrefixCallee body extraSound (fun _ call => .inl call.fap)
     (contextCoversGlobals_of_functionArity rfl) (input.headerProgram inline)
     (input.headerRuntime inline)
-  let functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel (input.headerProgram inline) (input.headerRuntime inline))
-        (clightContext := LP64ClightContext.context) callee.directContext
-        callee.lowered.function := {
-    code := callee.code
-    lowered := callee.lowered
-    continuation := .stop
-    placement := callee.placement
-    function_eq := rfl
-    baseContext := callee.baseContext
-    declaration := callee.declaration
-    info := callee.info
-    sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-    requireFunction := callee.functionInfo
-    active := callee.active
-    value_eq := callee.value
-    emission := callee.functionEmission }
+  let functionNames := callee.functionNames
   let member :
       EmittedFunctionSectionMember input.resolved input.runtime callee.declaration
         callee.placement :=
-    ⟨input.declaration_mem, callee.info, callee.context_eq, callee.functionInfo, callee.active,
-      callee.value, callee.functionEmission⟩
+    callee.sectionMember input.declaration_mem rfl
   have boxHeader := Classical.choice input.headerCertificates.1
   obtain ⟨literalHeader⟩ := input.headerCertificates.2
   have compatibility :=

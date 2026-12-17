@@ -121,15 +121,8 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime
 1 of the new object has it (`1 + headroom < 2 ^ 31`). -/
 theorem CountsFit.allocateMPZ {headroom : Nat} {state : CertiLean.Runtime.State}
     (fits : CountsFit headroom state) (room : 1 + headroom < 2 ^ 31) (n : Nat) :
-    CountsFit headroom (state.allocate (CertiLean.Runtime.HeapObject.initialMPZ n)).1 := by
-  intro address object lookup
-  by_cases same : address = state.next
-  · subst same
-    rw [CertiLean.Runtime.State.allocate_lookup] at lookup
-    cases lookup
-    exact room
-  · rw [CertiLean.Runtime.State.allocate_preserves_lookup state _ address same] at lookup
-    exact fits address object lookup
+    CountsFit headroom (state.allocate (CertiLean.Runtime.HeapObject.initialMPZ n)).1 :=
+  fits.allocate room
 
 /-- The state after a Nat arithmetic call (the same state with a result that names no heap address,
 or one more big number) keeps the room of the counts. -/

@@ -8,8 +8,10 @@ import CertiLean.Simulation.Concrete.Body.OnceReadLet
 import CertiLean.Simulation.Concrete.Body.Validate
 
 /-!
-# Closed scalar constant reads and once reads in bodies with join points
+# Closed constant reads and once reads in bodies with join points
 
+`FramedLocatedRecursiveUnder.groundReadLet` and its checked form lift the existing object-static
+read simulation through an arbitrary extending join environment and Clight tail.
 `FramedLocatedRecursiveUnder.scalarGroundReadLet`: a `let` that reads a closed scalar constant
 through the pointer global of the statics placed at the root frame has the framed simulation
 under every join environment from that of its continuation, the framed form of
@@ -45,6 +47,88 @@ variable {invariant : Runtime.State → Prop} {program : CheckedProgram}
   {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
   {rootAllocation : BlockAllocation} {reserved : Block → Prop} {rootMemory : Memory.State}
   {returnType : Expr} {env : JoinEnv}
+
+/--
+**A closed object constant read in a body with join points (claim level 1).** A `let` of the
+full application of a closed constant `name` with no argument, other than the current function,
+whose emitter info is ordinary with no parameter, a non-closed-term reference and an object
+signature, whose C identifier is not a local of the function and is the pointer global of `name` in the statics
+`statics`, placed at the root frame (`RootFrame.StaticsPlaced`), and whose calls under
+`primitives` leave the state and return `statics.value name`, has the framed simulation under
+the join environment `env` from that of its continuation
+(`LocatedRecursiveWith.groundReadLet` at the frame of the root and the invariant). For
+every program, runtime, primitive set, join environment, Clight tail and lexical root.
+-/
+theorem FramedLocatedRecursiveUnder.groundReadLet
+    {statics : StaticValues} {declaration : LetDecl .impure} {next : Code .impure}
+    {name : Name} {info : Direct.FunctionInfo} {identifier : Clight.Ident}
+    {clightTail : List Clight.Statement} {root : Option LexicalRoot}
+    (valueShape : declaration.value = .fap name #[])
+    (objectType : Direct.isObjectType declaration.type = true)
+    (notCurrent : (directContext.currentFunction == name) = false)
+    (infoRequired : Direct.requireFunction directContext name = .ok info)
+    (callMode : info.callMode = .ordinary)
+    (referenceMode : info.referenceMode ≠ .closedTerm)
+    (parameters : info.signature.params = #[])
+    (signatureObject : Direct.isObjectType info.signature.type = true)
+    (identifierResolution : LP64ClightContext.context.identifier info.cName = some identifier)
+    (notLocal :
+      identifier ∉ (lowered.function.parameters ++ lowered.function.variables).map Prod.fst)
+    (member : (name, identifier) ∈ statics.pointers)
+    (placed :
+      RootFrame.StaticsPlaced (some ⟨reserved, rootMemory, returnType⟩) directContext
+        program.input statics rootAllocation)
+    (reads :
+      ∀ {arguments state state' result}, primitives.call name arguments state state' result →
+        state' = state ∧ result = statics.value name)
+    (preserves : LetPreserves invariant primitives declaration)
+    (nextRecursive :
+      FramedLocatedRecursiveUnder invariant program runtime primitives projectionIds
+        directContext lowered functionContinuation executionContinuation targetLocals
+        rootAllocation reserved rootMemory returnType env next clightTail root) :
+    FramedLocatedRecursiveUnder invariant program runtime primitives projectionIds
+      directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation reserved rootMemory returnType env (.let declaration next) clightTail
+      root :=
+  fun _ sourceExtends sourceResult =>
+    LocatedRecursiveWith.groundReadLet (invariant := some invariant) valueShape
+      objectType notCurrent infoRequired callMode referenceMode parameters signatureObject
+      identifierResolution notLocal member placed reads preserves
+      (nextRecursive sourceExtends sourceResult)
+
+/-- `FramedLocatedRecursiveUnder.groundReadLet` at a `let` that
+`BodyModule.checkGroundReadAt` accepts at the emitter context `directContext` and the
+function `lowered.function` (`BodyModule.checkGroundReadAt_elim`), for the statics of the
+call table `module` with the values `value`, placed at the root frame, whose reads under
+`primitives` leave the state and return the value of each name. For every program, call table,
+join environment, Clight tail and lexical root. -/
+theorem FramedLocatedRecursiveUnder.groundReadLet_of_check
+    {functions : Name → Option Clight.Function} {module : BodyModule program functions}
+    {value : Name → SourceValue} {declaration : LetDecl .impure} {next : Code .impure}
+    {clightTail : List Clight.Statement} {root : Option LexicalRoot}
+    (checked : module.checkGroundReadAt directContext lowered.function declaration = true)
+    (placed :
+      RootFrame.StaticsPlaced (some ⟨reserved, rootMemory, returnType⟩) directContext
+        program.input ⟨module.statics, value⟩ rootAllocation)
+    (reads :
+      ∀ entry ∈ module.statics, ∀ {arguments state state' result},
+        primitives.call entry.1 arguments state state' result →
+          state' = state ∧ result = value entry.1)
+    (preserves : LetPreserves invariant primitives declaration)
+    (nextRecursive :
+      FramedLocatedRecursiveUnder invariant program runtime primitives projectionIds
+        directContext lowered functionContinuation executionContinuation targetLocals
+        rootAllocation reserved rootMemory returnType env next clightTail root) :
+    FramedLocatedRecursiveUnder invariant program runtime primitives projectionIds
+      directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation reserved rootMemory returnType env (.let declaration next) clightTail
+      root :=
+  have ⟨_, _, _, member, valueShape, objectType, notCurrent, infoRequired, callMode,
+      referenceMode, parameters, signatureObject, identifierResolution, notLocal⟩ :=
+    BodyModule.checkGroundReadAt_elim checked
+  groundReadLet (statics := ⟨module.statics, value⟩) valueShape objectType notCurrent infoRequired
+    callMode referenceMode parameters signatureObject identifierResolution notLocal member placed
+    (reads _ member) preserves nextRecursive
 
 /--
 **A closed scalar constant read in a body with join points (claim level 1).** A `let` of the

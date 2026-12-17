@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.CompCert.V318.Semantics.Eval
 import CertiLean.EmitC.Direct
+import CertiLean.EmitC.Direct.SwitchArms
 import CertiLean.ToClight.Expr
 
 /-!
@@ -150,105 +151,24 @@ theorem emitSwitchArms_false_findCtorBody?_some
       | alt _ _ _ impossible =>
           cases impossible
       | ctorAlt info code =>
-          cases alternatives with
-          | nil =>
-              by_cases htag : info.cidx = tag
-              · have hsome : some code = some body := by
-                  simpa [findCtorBody?, htag] using hfind
-                have hbody : code = body :=
-                  Option.some.inj hsome
-                subst body
-                cases hcode : Direct.emitCode context code with
-                | error error =>
-                    simp only [Direct.emitSwitchArms, hcode] at hemitted
-                    cases hemitted
-                | ok surfaceBody =>
-                    simp only [Direct.emitSwitchArms, hcode] at hemitted
-                    injection hemitted with hequal
-                    subst arms
-                    subst tag
-                    exact
-                      ⟨surfaceBody, [],
-                        rfl,
-                        by simp [selectSurfaceSwitchCase]⟩
-              · simp [findCtorBody?, htag] at hfind
-          | cons next alternatives =>
-              cases hcode : Direct.emitCode context code with
-              | error error =>
-                  simp only [Direct.emitSwitchArms, hcode] at hemitted
-                  cases hemitted
-              | ok surfaceBody =>
-                  cases hrest :
-                      Direct.emitSwitchArms context false
-                        (next :: alternatives) with
-                  | error error =>
-                      simp only [Direct.emitSwitchArms, hcode, hrest]
-                        at hemitted
-                      cases hemitted
-                  | ok rest =>
-                      simp only [Direct.emitSwitchArms, hcode, hrest]
-                        at hemitted
-                      injection hemitted with hequal
-                      subst arms
-                      by_cases htag : info.cidx = tag
-                      · have hsome : some code = some body := by
-                          simpa [findCtorBody?, htag] using hfind
-                        have hbody : code = body :=
-                          Option.some.inj hsome
-                        subst body
-                        subst tag
-                        exact
-                          ⟨surfaceBody, rest,
-                            hcode,
-                            by simp [selectSurfaceSwitchCase]⟩
-                      · have htailFind :
-                            findCtorBody? tag (next :: alternatives) =
-                              some body := by
-                          simpa [findCtorBody?, htag] using hfind
-                        obtain
-                            ⟨selectedBody, tail,
-                              hselectedBody, hselection⟩ :=
-                          induction hrest htailFind
-                        exact
-                          ⟨selectedBody, tail, hselectedBody,
-                            by
-                              simpa [selectSurfaceSwitchCase, htag] using
-                                hselection⟩
+          obtain ⟨surfaceBody, rest, hcode, hrest, rfl⟩ :=
+            Direct.emitSwitchArms_ctorAlt_ok hemitted
+          by_cases htag : info.cidx = tag
+          · have hbody : code = body :=
+              Option.some.inj (by simpa [findCtorBody?, htag] using hfind)
+            subst body tag
+            exact ⟨surfaceBody, rest, hcode, by simp [selectSurfaceSwitchCase]⟩
+          · obtain ⟨selectedBody, tail, hselectedBody, hselection⟩ :=
+              induction hrest (by simpa [findCtorBody?, htag] using hfind)
+            exact ⟨selectedBody, tail, hselectedBody,
+              by simpa [selectSurfaceSwitchCase, htag] using hselection⟩
       | default code =>
-          cases alternatives with
-          | nil =>
-              simp [findCtorBody?] at hfind
-          | cons next alternatives =>
-              cases hcode : Direct.emitCode context code with
-              | error error =>
-                  simp only [Direct.emitSwitchArms, hcode] at hemitted
-                  cases hemitted
-              | ok surfaceBody =>
-                  cases hrest :
-                      Direct.emitSwitchArms context false
-                        (next :: alternatives) with
-                  | error error =>
-                      simp only [Direct.emitSwitchArms, hcode, hrest]
-                        at hemitted
-                      cases hemitted
-                  | ok rest =>
-                      simp only [Direct.emitSwitchArms, hcode, hrest]
-                        at hemitted
-                      injection hemitted with hequal
-                      subst arms
-                      have htailFind :
-                          findCtorBody? tag (next :: alternatives) =
-                            some body := by
-                        simpa [findCtorBody?] using hfind
-                      obtain
-                          ⟨selectedBody, tail,
-                            hselectedBody, hselection⟩ :=
-                        induction hrest htailFind
-                      exact
-                        ⟨selectedBody, tail, hselectedBody,
-                          by
-                            simpa [selectSurfaceSwitchCase] using
-                              hselection⟩
+          obtain ⟨surfaceBody, rest, hcode, hrest, rfl⟩ :=
+            Direct.emitSwitchArms_default_ok hemitted
+          obtain ⟨selectedBody, tail, hselectedBody, hselection⟩ :=
+            induction hrest (by simpa [findCtorBody?] using hfind)
+          exact ⟨selectedBody, tail, hselectedBody,
+            by simpa [selectSurfaceSwitchCase] using hselection⟩
 
 /--
 If source constructor lookup fails, the explicit-label Surface-C arm list has
@@ -279,81 +199,15 @@ theorem emitSwitchArms_false_findCtorBody?_none
           have htag : info.cidx ≠ tag := by
             intro hequal
             simp [findCtorBody?, hequal] at hfind
-          cases alternatives with
-          | nil =>
-              cases hcode : Direct.emitCode context code with
-              | error error =>
-                  simp only [Direct.emitSwitchArms, hcode] at hemitted
-                  cases hemitted
-              | ok surfaceBody =>
-                  simp only [Direct.emitSwitchArms, hcode] at hemitted
-                  injection hemitted with hequal
-                  subst arms
-                  simp [selectSurfaceSwitchCase, htag]
-          | cons next alternatives =>
-              cases hcode : Direct.emitCode context code with
-              | error error =>
-                  simp only [Direct.emitSwitchArms, hcode] at hemitted
-                  cases hemitted
-              | ok surfaceBody =>
-                  cases hrest :
-                      Direct.emitSwitchArms context false
-                        (next :: alternatives) with
-                  | error error =>
-                      simp only [Direct.emitSwitchArms, hcode, hrest]
-                        at hemitted
-                      cases hemitted
-                  | ok rest =>
-                      simp only [Direct.emitSwitchArms, hcode, hrest]
-                        at hemitted
-                      injection hemitted with hequal
-                      subst arms
-                      have htailFind :
-                          findCtorBody? tag (next :: alternatives) =
-                            none := by
-                        simpa [findCtorBody?, htag] using hfind
-                      have htailSelection :=
-                        induction hrest htailFind
-                      simpa [selectSurfaceSwitchCase, htag] using
-                        htailSelection
+          obtain ⟨surfaceBody, rest, -, hrest, rfl⟩ :=
+            Direct.emitSwitchArms_ctorAlt_ok hemitted
+          simpa [selectSurfaceSwitchCase, htag] using
+            induction hrest (by simpa [findCtorBody?, htag] using hfind)
       | default code =>
-          cases alternatives with
-          | nil =>
-              cases hcode : Direct.emitCode context code with
-              | error error =>
-                  simp only [Direct.emitSwitchArms, hcode] at hemitted
-                  cases hemitted
-              | ok surfaceBody =>
-                  simp only [Direct.emitSwitchArms, hcode] at hemitted
-                  injection hemitted with hequal
-                  subst arms
-                  rfl
-          | cons next alternatives =>
-              cases hcode : Direct.emitCode context code with
-              | error error =>
-                  simp only [Direct.emitSwitchArms, hcode] at hemitted
-                  cases hemitted
-              | ok surfaceBody =>
-                  cases hrest :
-                      Direct.emitSwitchArms context false
-                        (next :: alternatives) with
-                  | error error =>
-                      simp only [Direct.emitSwitchArms, hcode, hrest]
-                        at hemitted
-                      cases hemitted
-                  | ok rest =>
-                      simp only [Direct.emitSwitchArms, hcode, hrest]
-                        at hemitted
-                      injection hemitted with hequal
-                      subst arms
-                      have htailFind :
-                          findCtorBody? tag (next :: alternatives) =
-                            none := by
-                        simpa [findCtorBody?] using hfind
-                      have htailSelection :=
-                        induction hrest htailFind
-                      simpa [selectSurfaceSwitchCase] using
-                        htailSelection
+          obtain ⟨surfaceBody, rest, -, hrest, rfl⟩ :=
+            Direct.emitSwitchArms_default_ok hemitted
+          simpa [selectSurfaceSwitchCase] using
+            induction hrest (by simpa [findCtorBody?] using hfind)
 
 /--
 With explicit constructor labels, source default lookup selects the exact
@@ -381,80 +235,19 @@ theorem emitSwitchArms_false_findDefaultBody?_some
       | alt _ _ _ impossible =>
           cases impossible
       | ctorAlt info code =>
-          cases alternatives with
-          | nil =>
-              simp [findDefaultBody?] at hfind
-          | cons next alternatives =>
-              cases hcode : Direct.emitCode context code with
-              | error error =>
-                  simp only [Direct.emitSwitchArms, hcode] at hemitted
-                  cases hemitted
-              | ok surfaceBody =>
-                  cases hrest :
-                      Direct.emitSwitchArms context false
-                        (next :: alternatives) with
-                  | error error =>
-                      simp only [Direct.emitSwitchArms, hcode, hrest]
-                        at hemitted
-                      cases hemitted
-                  | ok rest =>
-                      simp only [Direct.emitSwitchArms, hcode, hrest]
-                        at hemitted
-                      injection hemitted with hequal
-                      subst arms
-                      have htailFind :
-                          findDefaultBody? (next :: alternatives) =
-                            some body := by
-                        simpa [findDefaultBody?] using hfind
-                      obtain
-                          ⟨selectedBody, tail,
-                            hselectedBody, hselection⟩ :=
-                        induction hrest htailFind
-                      exact
-                        ⟨selectedBody, tail, hselectedBody,
-                          by
-                            simpa [selectSurfaceSwitchDefault] using
-                              hselection⟩
+          obtain ⟨surfaceBody, rest, -, hrest, rfl⟩ :=
+            Direct.emitSwitchArms_ctorAlt_ok hemitted
+          obtain ⟨selectedBody, tail, hselectedBody, hselection⟩ :=
+            induction hrest (by simpa [findDefaultBody?] using hfind)
+          exact ⟨selectedBody, tail, hselectedBody,
+            by simpa [selectSurfaceSwitchDefault] using hselection⟩
       | default code =>
-          have hsome : some code = some body := by
-            simpa [findDefaultBody?] using hfind
           have hbody : code = body :=
-            Option.some.inj hsome
+            Option.some.inj (by simpa [findDefaultBody?] using hfind)
           subst body
-          cases alternatives with
-          | nil =>
-              cases hcode : Direct.emitCode context code with
-              | error error =>
-                  simp only [Direct.emitSwitchArms, hcode] at hemitted
-                  cases hemitted
-              | ok surfaceBody =>
-                  simp only [Direct.emitSwitchArms, hcode] at hemitted
-                  injection hemitted with hequal
-                  subst arms
-                  exact
-                    ⟨surfaceBody, [], rfl,
-                      by simp [selectSurfaceSwitchDefault]⟩
-          | cons next alternatives =>
-              cases hcode : Direct.emitCode context code with
-              | error error =>
-                  simp only [Direct.emitSwitchArms, hcode] at hemitted
-                  cases hemitted
-              | ok surfaceBody =>
-                  cases hrest :
-                      Direct.emitSwitchArms context false
-                        (next :: alternatives) with
-                  | error error =>
-                      simp only [Direct.emitSwitchArms, hcode, hrest]
-                        at hemitted
-                      cases hemitted
-                  | ok rest =>
-                      simp only [Direct.emitSwitchArms, hcode, hrest]
-                        at hemitted
-                      injection hemitted with hequal
-                      subst arms
-                      exact
-                        ⟨surfaceBody, rest, rfl,
-                          by simp [selectSurfaceSwitchDefault]⟩
+          obtain ⟨surfaceBody, rest, hcode, -, rfl⟩ :=
+            Direct.emitSwitchArms_default_ok hemitted
+          exact ⟨surfaceBody, rest, hcode, by simp [selectSurfaceSwitchDefault]⟩
 
 /--
 Source selection agrees with a switch arm list when the
@@ -562,78 +355,33 @@ theorem emitSwitchArms_true_findCtorBody?_some
       | default code =>
           simp [findDefaultBody?] at hdefault
       | ctorAlt info code =>
-          cases alternatives with
-          | nil =>
-              by_cases htag : info.cidx = tag
-              · have hsome : some code = some body := by
-                  simpa [findCtorBody?, htag] using hfind
-                have hbody : code = body :=
-                  Option.some.inj hsome
-                subst body
-                cases hcode : Direct.emitCode context code with
-                | error error =>
-                    simp only [Direct.emitSwitchArms, hcode] at hemitted
-                    cases hemitted
-                | ok surfaceBody =>
-                    simp only [Direct.emitSwitchArms, hcode] at hemitted
-                    injection hemitted with hequal
-                    subst arms
-                    exact
-                      ⟨surfaceBody, none, [], rfl,
-                        by
-                          simp [selectSurfaceSwitch,
-                            selectSurfaceSwitchCase,
-                            selectSurfaceSwitchDefault]⟩
-              · simp [findCtorBody?, htag] at hfind
-          | cons next alternatives =>
-              cases hcode : Direct.emitCode context code with
-              | error error =>
-                  simp only [Direct.emitSwitchArms, hcode] at hemitted
-                  cases hemitted
-              | ok surfaceBody =>
-                  cases hrest :
-                      Direct.emitSwitchArms context true
-                        (next :: alternatives) with
-                  | error error =>
-                      simp only [Direct.emitSwitchArms, hcode, hrest]
-                        at hemitted
-                      cases hemitted
-                  | ok rest =>
-                      simp only [Direct.emitSwitchArms, hcode, hrest]
-                        at hemitted
-                      injection hemitted with hequal
-                      subst arms
-                      by_cases htag : info.cidx = tag
-                      · have hsome : some code = some body := by
-                          simpa [findCtorBody?, htag] using hfind
-                        have hbody : code = body :=
-                          Option.some.inj hsome
-                        subst body
-                        subst tag
-                        exact
-                          ⟨surfaceBody, some info.cidx, rest, hcode,
-                            by
-                              simp [selectSurfaceSwitch,
-                                selectSurfaceSwitchCase]⟩
-                      · have htailFind :
-                            findCtorBody? tag (next :: alternatives) =
-                              some body := by
-                          simpa [findCtorBody?, htag] using hfind
-                        have htailDefault :
-                            findDefaultBody? (next :: alternatives) =
-                              none := by
-                          simpa [findDefaultBody?] using hdefault
-                        obtain
-                            ⟨selectedBody, label, tail,
-                              hselectedBody, hselection⟩ :=
-                          induction hrest htailFind htailDefault
-                        exact
-                          ⟨selectedBody, label, tail, hselectedBody,
-                            by
-                              simpa only [
-                                selectSurfaceSwitch_cons_case_ne
-                                  tag info.cidx [surfaceBody] rest htag]
-                                using hselection⟩
+          obtain ⟨surfaceBody, rest, hcode, hrest, rfl⟩ :=
+            Direct.emitSwitchArms_ctorAlt_ok hemitted
+          by_cases htag : info.cidx = tag
+          · have hbody : code = body :=
+              Option.some.inj (by simpa [findCtorBody?, htag] using hfind)
+            subst body tag
+            cases alternatives with
+            | nil =>
+                simp only [Direct.emitSwitchArms] at hrest
+                injection hrest with hrest
+                subst rest
+                exact ⟨surfaceBody, none, [], hcode,
+                  by simp [selectSurfaceSwitch, selectSurfaceSwitchCase, selectSurfaceSwitchDefault]⟩
+            | cons next alternatives =>
+                exact ⟨surfaceBody, some info.cidx, rest, hcode,
+                  by simp [selectSurfaceSwitch, selectSurfaceSwitchCase]⟩
+          · cases alternatives with
+            | nil =>
+                simp [findCtorBody?, htag] at hfind
+            | cons next alternatives =>
+                obtain ⟨selectedBody, label, tail, hselectedBody, hselection⟩ :=
+                  induction hrest (by simpa [findCtorBody?, htag] using hfind)
+                    (by simpa [findDefaultBody?] using hdefault)
+                exact ⟨selectedBody, label, tail, hselectedBody,
+                  by simpa only [List.isEmpty_cons, Bool.and_false, Bool.false_eq_true, ↓reduceIte,
+                    selectSurfaceSwitch_cons_case_ne tag info.cidx [surfaceBody] rest htag]
+                    using hselection⟩
 
 /--
 The exact switch-arm list produced with `switchReplacesFinal` selects the

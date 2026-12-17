@@ -512,6 +512,57 @@ theorem checkResetBlockAt_sound
     ready.joinPoint_body checked rfl rfl
     (.inl rfl)
 
+/-- The switch establishes the covered entry fact. At each checked decision leaf, the return
+typing of its own continuation suffices for the existing covered-body checker. -/
+theorem checkResetDecisionBlockAt_sound
+    (deleteHeader : Nonempty
+      (DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader))
+    {boxes : Bool} {budget fuel : Nat} {x : FVarId} {owned masked : List FVarId}
+    {indices pending : List Nat} {decl : FunDecl .impure} {next : Code .impure}
+    {fact : CertiLean.Runtime.State → Prop} {released : List (FVarId × Nat)}
+    (boxFacts : boxes = true → TaggedBoxFacts runtime runtimeHeader primitives)
+    (names : released.map Prod.snd = pending)
+    (implies : ∀ state, fact state → CoveredFact frame (x :: owned) state ∧
+      ResetPositions x released masked indices state ∧
+      ObjectLocalsBoxed directContext (masked ++ owned) state)
+    (ready : ReturnTypeReadiness.CodeReady directContext returnType (.jp decl next))
+    (checked : checkResetDecisionBlockAt boxes directContext call budget fuel x owned masked
+      indices pending decl next = true) :
+    CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
+      returnType caller signatures frame finalHeadroom true (finalHeadroom + budget) fact
+      (.jp decl next) := by
+  unfold checkResetDecisionBlockAt at checked
+  split at checked
+  · rename_i sw token flag switch params
+    simp only [Bool.and_eq_true, and_assoc, beq_iff_eq] at checked
+    obtain ⟨origin, mask, releasedEq, within, block, tree⟩ := checked
+    have bounds := of_decide_eq_true within
+    obtain ⟨typed, declType, discType, releasedFresh, checkReleased, checkFresh, tokenFresh,
+      flagFresh, distinct, _⟩ := chainBlockChecked_sound block
+    rw [show finalHeadroom + budget = finalHeadroom + (budget - sw.masked.length) +
+      sw.masked.length by omega]
+    refine .resetDecision (indices := indices) (owned := owned) rfl deleteHeader literals.2.1
+      switch params typed declType discType releasedFresh checkReleased checkFresh tokenFresh
+      flagFresh distinct ?_ ?_
+    · intro state holds
+      obtain ⟨covered, positions, boxed⟩ := implies state holds
+      rw [origin, mask]
+      exact ⟨covered, fun _ _ => positions.of_released (by rw [names, releasedEq]), boxed⟩
+    · refine ResetDecisionReady.ofCodeReady (returnType := returnType) ?_ ready.joinPoint_body
+      refine checkResetDecision_sound (finalHeadroom := finalHeadroom) boxFacts calls ?_ ?_ tree
+      · intro live room body leaf bodyTyped
+        refine checkHeldReuseLeaf_sound (fun {param rest tail} checked tailTyped => ?_) leaf bodyTyped
+        simp only [Bool.and_eq_true] at checked
+        exact ⟨emitsNoJoins_sound checked.1, checkCoveredBody_sound includes decrementRefinement
+          incrementHeader decrementHeader lets literals constructors calls finalHeadroom
+          ((ScalarSetChain.strip_chain param tail).codeReady_tail tailTyped) checked.2⟩
+      · intro live room body checked bodyTyped
+        simp only [Bool.and_eq_true] at checked
+        exact ⟨emitsNoJoins_sound checked.1, checkCoveredBody_sound includes decrementRefinement
+          incrementHeader decrementHeader lets literals constructors calls finalHeadroom bodyTyped
+          checked.2⟩
+  · cases checked
+
 /-- A reset block that passes `checkResetArmsBlockAt boxes` (with `TaggedBoxFacts` when
 `boxes = true`), at the premises of `checkCoveredBody_sound`
 and a runtime header that declares the deletion, is `CoveredJoinsReadyWith … true` from
@@ -876,13 +927,9 @@ theorem checkResetHolderWith_sound {scalar : Bool}
               split at checked
               · rename_i z consumed reuseParams arguments
                 simp only [Bool.and_eq_true, and_assoc] at checked
-                obtain ⟨origin, maskedLengths, maskedPerm, releasedEq, typed, nextType, checkType,
-                  releasedOk, checkOk,
-                  tokenOk, flagOk, distinct, readsOk, readsChecked, nonemptyOk, sizedOk,
-                    positionsOk,
-                  reorderOk, innerMaskedEq, innerTyped, innerNextType, innerCheckType,
-                  innerReleasedOk, innerCheckOk, innerTokenOk, innerFlagOk, innerDistinct,
-                  innerLiteralsOk, innerReadyOk, outerOk,
+                obtain ⟨origin, maskedLengths, maskedPerm, releasedEq, outerChecked, readsOk,
+                  readsChecked, nonemptyOk, sizedOk, positionsOk, reorderOk, innerMaskedEq,
+                  innerChecked, innerLiteralsOk, innerReadyOk,
                   innerDiscriminantEq, innerTarget, innerFlagType, innerReference, innerScalars,
                   innerSlow, innerAllocOk, innerStored, innerFast, innerZOk, innerReuseOk,
                   innerOwnedAllocOk, innerRestOk, discriminantEq, target, flagType, reference,
@@ -925,56 +972,11 @@ theorem checkResetHolderWith_sound {scalar : Bool}
                     | false => exact codeReady_of_resetHeldReady (innerBlock.2 rfl).2 innerReady
                   exact (codeReady_of_resetHeldReady stepsReady
                     blockReady.joinPoint_body).joinPoint_body
-                have declarationType :
-                    ∀ {declaration : LetDecl .impure} {rest : Code .impure},
-                      next = .let declaration rest → declaration.type = ImpureType.uint8 := by
-                  intro declaration rest same
-                  rw [same] at nextType
-                  exact Option.some.inj (CasesLineReady.eq_of_isUInt8 nextType)
-                have innerDeclarationType :
-                    ∀ {declaration : LetDecl .impure} {rest : Code .impure},
-                      innerNext = .let declaration rest → declaration.type = ImpureType.uint8 := by
-                  intro declaration rest same
-                  rw [same] at innerNextType
-                  exact Option.some.inj (CasesLineReady.eq_of_isUInt8 innerNextType)
-                have releasedFresh :
-                    ∀ pair ∈ sw.released, sw.origin.name ≠ pair.1.name ∧
-                      ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ pair.1.name := by
-                  intro pair member
-                  have test := List.all_eq_true.mp releasedOk pair member
-                  simp only [Bool.and_eq_true] at test
-                  exact ⟨name_ne_of_bne test.1.1, names_ne_of_all test.1.2⟩
-                have checkReleased : ∀ pair ∈ sw.released, pair.1.name ≠ sw.check.name := by
-                  intro pair member
-                  have test := List.all_eq_true.mp releasedOk pair member
-                  simp only [Bool.and_eq_true] at test
-                  exact name_ne_of_bne test.2
-                have innerReleasedFresh :
-                    ∀ pair ∈ inner.released, inner.origin.name ≠ pair.1.name ∧
-                      ∀ other ∈ inner.masked ++ inner.origin :: (sw.masked ++ owned).erase
-                        inner.origin,
-                        other.name ≠ pair.1.name := by
-                  intro pair member
-                  have test := List.all_eq_true.mp innerReleasedOk pair member
-                  simp only [Bool.and_eq_true] at test
-                  exact ⟨name_ne_of_bne test.1.1, names_ne_of_all test.1.2⟩
-                have innerCheckReleased :
-                    ∀ pair ∈ inner.released, pair.1.name ≠ inner.check.name := by
-                  intro pair member
-                  have test := List.all_eq_true.mp innerReleasedOk pair member
-                  simp only [Bool.and_eq_true] at test
-                  exact name_ne_of_bne test.2
-                have outerFresh :
-                    ∀ other ∈ token.fvarId :: flag.fvarId :: sw.masked,
-                      other.name ≠ inner.check.name ∧ other.name ≠ innerToken.fvarId.name ∧
-                        other.name ≠ innerFlag.fvarId.name ∧
-                        ∀ pair ∈ inner.released, other.name ≠ pair.1.name := by
-                  intro other member
-                  have test := List.all_eq_true.mp outerOk other member
-                  simp only [Bool.and_eq_true, and_assoc] at test
-                  exact ⟨name_ne_of_bne test.1, name_ne_of_bne test.2.1, name_ne_of_bne test.2.2.1,
-                    fun pair pairMember =>
-                      name_ne_of_bne (List.all_eq_true.mp test.2.2.2 pair pairMember)⟩
+                obtain ⟨typed, declarationType, checkType, releasedFresh, checkReleased, checkOk,
+                  tokenOk, flagOk, distinct, -⟩ := chainBlockChecked_sound outerChecked
+                obtain ⟨innerTyped, innerDeclarationType, innerCheckType, innerReleasedFresh,
+                  innerCheckReleased, innerCheckOk, innerTokenOk, innerFlagOk, innerDistinct,
+                  outerFresh⟩ := chainBlockChecked_sound innerChecked
                 have innerReuseFresh :
                     ∀ other ∈ token.fvarId :: flag.fvarId :: sw.masked,
                       other.name ≠ innerRsw.alloc.fvarId.name ∧
@@ -1122,9 +1124,9 @@ theorem checkResetHolderWith_sound {scalar : Bool}
                       fun pair => !(innerRsw.stores.map Prod.fst).contains pair.2)
                     (pairs := (sw.masked.zip (reorderedIndices masked indices sw.masked)).filter
                       fun pair => !(rsw.stores.map Prod.fst).contains pair.2)
-                    switch params typed declarationType (CasesLineReady.eq_of_isUInt8 checkType)
-                    releasedFresh checkReleased (names_ne_of_all checkOk) (names_ne_of_all tokenOk)
-                    (names_ne_of_all flagOk) (name_ne_of_bne distinct) reuseSwitch target
+                    switch params typed declarationType checkType
+                    releasedFresh checkReleased checkOk tokenOk
+                    flagOk distinct reuseSwitch target
                       reuseParams
                     (CasesLineReady.eq_of_isUInt8 flagType) nonzero fits consumedArgs consumedTypes
                     (List.isPerm_iff.mp slow) (names_ne_of_all allocOk)
@@ -1134,10 +1136,10 @@ theorem checkResetHolderWith_sound {scalar : Bool}
                     (fun declaration member =>
                       names_ne_of_all (List.all_eq_true.mp readsOk declaration member))
                     (List.isPerm_iff.mp reorderOk) innerSwitch innerParams innerTyped
-                    innerDeclarationType (CasesLineReady.eq_of_isUInt8 innerCheckType)
-                    innerReleasedFresh innerCheckReleased (names_ne_of_all innerCheckOk)
-                    (names_ne_of_all innerTokenOk) (names_ne_of_all innerFlagOk)
-                    (name_ne_of_bne innerDistinct) outerFresh innerPre innerReuseSwitch
+                    innerDeclarationType innerCheckType
+                    innerReleasedFresh innerCheckReleased innerCheckOk
+                    innerTokenOk innerFlagOk
+                    innerDistinct outerFresh innerPre innerReuseSwitch
                       innerTarget
                     innerReuseParams (CasesLineReady.eq_of_isUInt8 innerFlagType) innerNonzero
                     innerFits innerConsumedArgs innerConsumedTypes (List.isPerm_iff.mp innerSlow)
@@ -1164,9 +1166,9 @@ theorem checkResetHolderWith_sound {scalar : Bool}
                       fun pair => !(innerRsw.stores.map Prod.fst).contains pair.2)
                     (pairs := (sw.masked.zip (reorderedIndices masked indices sw.masked)).filter
                       fun pair => !(rsw.stores.map Prod.fst).contains pair.2)
-                    switch params typed declarationType (CasesLineReady.eq_of_isUInt8 checkType)
-                    releasedFresh checkReleased (names_ne_of_all checkOk) (names_ne_of_all tokenOk)
-                    (names_ne_of_all flagOk) (name_ne_of_bne distinct) reuseSwitch target
+                    switch params typed declarationType checkType
+                    releasedFresh checkReleased checkOk tokenOk
+                    flagOk distinct reuseSwitch target
                       reuseParams
                     (CasesLineReady.eq_of_isUInt8 flagType) nonzero fits consumedArgs consumedTypes
                     (List.isPerm_iff.mp slow) (names_ne_of_all allocOk)
@@ -1176,10 +1178,10 @@ theorem checkResetHolderWith_sound {scalar : Bool}
                     (fun declaration member =>
                       names_ne_of_all (List.all_eq_true.mp readsOk declaration member))
                     (List.isPerm_iff.mp reorderOk) innerSwitch innerParams innerTyped
-                    innerDeclarationType (CasesLineReady.eq_of_isUInt8 innerCheckType)
-                    innerReleasedFresh innerCheckReleased (names_ne_of_all innerCheckOk)
-                    (names_ne_of_all innerTokenOk) (names_ne_of_all innerFlagOk)
-                    (name_ne_of_bne innerDistinct) outerFresh innerValue
+                    innerDeclarationType innerCheckType
+                    innerReleasedFresh innerCheckReleased innerCheckOk
+                    innerTokenOk innerFlagOk
+                    innerDistinct outerFresh innerValue
                     (fun declaration member => by
                       have checks := List.all_eq_true.mp innerLiteralsOk declaration member
                       simp only [Bool.and_eq_true, Bool.or_eq_true, and_assoc] at checks
@@ -1371,7 +1373,7 @@ theorem checkResetChain_sound {budget fuel : Nat} {x : FVarId} {owned masked : L
     reuseParams flagType nonzero fits consumedArgs consumedTypes slow allocOk kept stored fast zOk
     entry bodyReady
 
-/-- Field reads and a reset block that pass `checkResetPrefixAt boxes`, at the premises of
+/-- Field reads and a reset block that pass `checkResetPrefixWithDelete deletion boxes`, at the premises of
 `checkCoveredBody_sound` and the facts that a tagged box needs (`TaggedBoxFacts`) when
 `boxes = true`, are `CoveredJoinsReadyWith` from `finalHeadroom + budget` to
 `finalHeadroom` at every fact that gives the covered fact of `x :: owned`, the positions
@@ -1382,9 +1384,11 @@ the locals read, and the shape `fields positions` of the value of `x` for the fi
 `factWrite` is `ResetPositions.write_entry` and `ResetFieldsShaped.write_read`, and the block is
 `checkResetBlockAt_sound` or, when `resetCalls = true`, `checkResetNested_sound`,
 `checkResetHolder_sound` or `checkResetChain_sound`, for every final headroom, frame and fact. -/
-theorem checkResetPrefixAt_sound
-    {boxes resetCalls : Bool} {budget fuel : Nat} {x : FVarId} {owned : List FVarId}
+theorem checkResetPrefixWithDelete_sound
+    {deletion boxes resetCalls : Bool} {budget fuel : Nat} {x : FVarId} {owned : List FVarId}
     {fields : Option (List (Nat × List ConstructorLayout))}
+    (deleteHeader : deletion = true → Nonempty
+      (DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader))
     (boxFacts : boxes = true → TaggedBoxFacts runtime runtimeHeader primitives) :
     ∀ {shapes : List (FVarId × List ConstructorLayout)} {masked : List FVarId}
       {indices pending : List Nat} {code : Code .impure}
@@ -1397,7 +1401,7 @@ theorem checkResetPrefixAt_sound
         ∀ positions, fields = some positions → ∀ ⦃value : CertiLean.Runtime.Value⦄,
           state.read x = some value → ObjectShape.Holds state.heap (.fields positions) value) →
       ReturnTypeReadiness.CodeReady directContext returnType code →
-      checkResetPrefixAt boxes directContext call resetCalls budget fuel x owned fields shapes
+      checkResetPrefixWithDelete deletion boxes directContext call resetCalls budget fuel x owned fields shapes
           masked indices pending code = true →
       CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
         returnType caller signatures frame finalHeadroom resetCalls (finalHeadroom + budget) fact
@@ -1405,9 +1409,9 @@ theorem checkResetPrefixAt_sound
   | shapes, masked, indices, pending, .let declaration next, fact, released, names, implies,
       ready, checked => by
       cases pending with
-      | nil => simp [checkResetPrefixAt] at checked
+      | nil => simp [checkResetPrefixWithDelete] at checked
       | cons index pending =>
-        simp only [checkResetPrefixAt, Bool.and_eq_true] at checked
+        simp only [checkResetPrefixWithDelete, Bool.and_eq_true] at checked
         obtain ⟨⟨⟨⟨valueChecked, objectType⟩, freshChecked⟩, shapesFresh⟩, nextChecked⟩ := checked
         cases released with
         | nil => cases names
@@ -1421,7 +1425,7 @@ theorem checkResetPrefixAt_sound
             simp only [Bool.and_eq_true, beq_iff_eq] at valueChecked
             rw [valueChecked.1, valueChecked.2] at valueShape
             refine .projection valueShape objectType ?_
-              (checkResetPrefixAt_sound boxFacts
+              (checkResetPrefixWithDelete_sound deleteHeader boxFacts
                 (fact := fun state => CoveredFact frame (x :: owned) state ∧
                   ResetPositions x released (declaration.fvarId :: masked) (index :: indices)
                     state ∧
@@ -1444,9 +1448,9 @@ theorem checkResetPrefixAt_sound
                 rwa [CertiLean.Runtime.State.read_write_of_name_ne _ _ _ _ xName] at xRead)⟩
           · cases valueChecked
   | _, _, _, _, .jp decl next, _, _, names, implies, ready, checked => by
-      simp only [checkResetPrefixAt, Bool.or_eq_true, Bool.and_eq_true] at checked
-      rcases checked with ((blockChecked | ⟨allowed, nestedChecked⟩) | ⟨allowed, holderChecked⟩) |
-        ⟨allowed, chainChecked⟩
+      simp only [checkResetPrefixWithDelete, Bool.or_eq_true, Bool.and_eq_true] at checked
+      rcases checked with (((blockChecked | ⟨allowed, nestedChecked⟩) | ⟨allowed, holderChecked⟩) |
+        ⟨allowed, chainChecked⟩) | ⟨⟨enabled, allowed⟩, decision⟩
       · exact checkResetBlockAt_sound includes decrementRefinement incrementHeader
           decrementHeader lets literals constructors calls finalHeadroom boxFacts names
           (fun state held => ⟨(implies state held).1, (implies state held).2.1,
@@ -1466,17 +1470,46 @@ theorem checkResetPrefixAt_sound
           decrementHeader lets literals constructors calls finalHeadroom names
           (fun state held => ⟨(implies state held).1, (implies state held).2.1,
             (implies state held).2.2.1, (implies state held).2.2.2.1⟩) ready chainChecked
-  | _, _, _, _, .jmp _ _, _, _, _, _, _, checked => by simp [checkResetPrefixAt] at checked
-  | _, _, _, _, .cases _, _, _, _, _, _, checked => by simp [checkResetPrefixAt] at checked
-  | _, _, _, _, .return _, _, _, _, _, _, checked => by simp [checkResetPrefixAt] at checked
-  | _, _, _, _, .unreach _, _, _, _, _, _, checked => by simp [checkResetPrefixAt] at checked
-  | _, _, _, _, .oset _ _ _ _, _, _, _, _, _, checked => by simp [checkResetPrefixAt] at checked
-  | _, _, _, _, .uset _ _ _ _, _, _, _, _, _, checked => by simp [checkResetPrefixAt] at checked
-  | _, _, _, _, .sset _ _ _ _ _ _, _, _, _, _, _, checked => by simp [checkResetPrefixAt] at checked
-  | _, _, _, _, .setTag _ _ _, _, _, _, _, _, checked => by simp [checkResetPrefixAt] at checked
-  | _, _, _, _, .inc _ _ _ _ _, _, _, _, _, _, checked => by simp [checkResetPrefixAt] at checked
-  | _, _, _, _, .dec _ _ _ _ _ _, _, _, _, _, _, checked => by simp [checkResetPrefixAt] at checked
-  | _, _, _, _, .del _ _, _, _, _, _, _, checked => by simp [checkResetPrefixAt] at checked
+      · subst allowed
+        exact checkResetDecisionBlockAt_sound includes decrementRefinement incrementHeader
+          decrementHeader lets literals constructors calls finalHeadroom (deleteHeader enabled)
+          boxFacts names (fun state held => ⟨(implies state held).1, (implies state held).2.1,
+            (implies state held).2.2.1⟩) ready decision
+  | _, _, _, _, .jmp _ _, _, _, _, _, _, checked => by simp [checkResetPrefixWithDelete] at checked
+  | _, _, _, _, .cases _, _, _, _, _, _, checked => by simp [checkResetPrefixWithDelete] at checked
+  | _, _, _, _, .return _, _, _, _, _, _, checked => by simp [checkResetPrefixWithDelete] at checked
+  | _, _, _, _, .unreach _, _, _, _, _, _, checked => by simp [checkResetPrefixWithDelete] at checked
+  | _, _, _, _, .oset _ _ _ _, _, _, _, _, _, checked => by simp [checkResetPrefixWithDelete] at checked
+  | _, _, _, _, .uset _ _ _ _, _, _, _, _, _, checked => by simp [checkResetPrefixWithDelete] at checked
+  | _, _, _, _, .sset _ _ _ _ _ _, _, _, _, _, _, checked => by simp [checkResetPrefixWithDelete] at checked
+  | _, _, _, _, .setTag _ _ _, _, _, _, _, _, checked => by simp [checkResetPrefixWithDelete] at checked
+  | _, _, _, _, .inc _ _ _ _ _, _, _, _, _, _, checked => by simp [checkResetPrefixWithDelete] at checked
+  | _, _, _, _, .dec _ _ _ _ _ _, _, _, _, _, _, checked => by simp [checkResetPrefixWithDelete] at checked
+  | _, _, _, _, .del _ _, _, _, _, _, _, checked => by simp [checkResetPrefixWithDelete] at checked
+
+/-- Without deletion the traversal needs no delete-header certificate. -/
+theorem checkResetPrefixAt_sound
+    {boxes resetCalls : Bool} {budget fuel : Nat} {x : FVarId} {owned : List FVarId}
+    {fields : Option (List (Nat × List ConstructorLayout))}
+    (boxFacts : boxes = true → TaggedBoxFacts runtime runtimeHeader primitives) :
+    ∀ {shapes : List (FVarId × List ConstructorLayout)} {masked : List FVarId}
+      {indices pending : List Nat} {code : Code .impure}
+      {fact : CertiLean.Runtime.State → Prop} {released : List (FVarId × Nat)},
+      released.map Prod.snd = pending →
+      (∀ state, fact state → CoveredFact frame (x :: owned) state ∧
+        ResetPositions x released masked indices state ∧
+        ObjectLocalsBoxed directContext (masked ++ owned) state ∧
+        ResetFieldsShaped shapes state ∧
+        ∀ positions, fields = some positions → ∀ ⦃value : CertiLean.Runtime.Value⦄,
+          state.read x = some value → ObjectShape.Holds state.heap (.fields positions) value) →
+      ReturnTypeReadiness.CodeReady directContext returnType code →
+      checkResetPrefixAt boxes directContext call resetCalls budget fuel x owned fields shapes
+          masked indices pending code = true →
+      CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
+        returnType caller signatures frame finalHeadroom resetCalls (finalHeadroom + budget) fact
+        code :=
+  checkResetPrefixWithDelete_sound (deletion := false) includes decrementRefinement incrementHeader
+    decrementHeader lets literals constructors calls finalHeadroom nofun boxFacts
 
 /-- `checkResetPrefixAt_sound` at `boxes = false`: field reads and a reset block that pass
 `checkResetPrefix`, at the premises of `checkCoveredBody_sound`, are `CoveredJoinsReadyWith` from
@@ -1504,9 +1537,9 @@ theorem checkResetPrefix_sound
   checkResetPrefixAt_sound (boxes := false) includes decrementRefinement incrementHeader
     decrementHeader lets literals constructors calls finalHeadroom nofun
 
-/-- **Soundness of `checkCoveredJoinsOnAt`, for all programs.** At the premises of
+/-- **Soundness of `checkCoveredJoinsWithDelete`, for all programs.** At the premises of
 `checkCoveredBody_sound` and the facts that a tagged box needs (`TaggedBoxFacts`) when
-`boxes = true`, a body that passes `checkCoveredJoinsOnAt boxes … resetCalls whole` is
+`boxes = true`, a body that passes `checkCoveredJoinsWithDelete deletion boxes … resetCalls whole` is
 `CoveredJoinsReadyWith … resetCalls` from `finalHeadroom + budget` to `finalHeadroom` at every fact
 that gives `ScalarJoinsFact` of `owned`, `layoutsOf` and `selected` and `FieldShapes fieldLayoutsOf`
 when `whole = true`, and `OwnedJoinsFact` when `whole = false`: with `whole = true`, each body that
@@ -1529,11 +1562,13 @@ constructor `decrement`, whose `live` is `DecrementReady.of_cascadeHeap`, and on
 below `2 ^ 32` the constructor `decrementKnown`, whose `live` is `ReleaseReady.of_cascadeHeap`; the
 `transport` of both is `OwnedJoinsFact.decrement`, before a body checked with `whole = false`; for
 every final headroom, frame and fact. -/
-theorem CoveredJoinsReady.of_checkOnAt
-    {boxes resetCalls whole : Bool} {budget : Nat} {shaped : List FVarId}
+theorem CoveredJoinsReady.of_checkWithDelete
+    {deletion boxes resetCalls whole : Bool} {budget : Nat} {shaped : List FVarId}
     {layoutsOf : FVarId → Option (List ConstructorLayout)}
     {fieldLayoutsOf : FVarId → Option (List (Nat × List ConstructorLayout))}
     {owned : List FVarId}
+    (deleteHeader : deletion = true → Nonempty
+      (DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader))
     (boxFacts : boxes = true → TaggedBoxFacts runtime runtimeHeader primitives) :
     ∀ {selected : List (FVarId × CtorInfo)} {fuel : Nat} {code : Code .impure}
       {fact : CertiLean.Runtime.State → Prop},
@@ -1542,12 +1577,12 @@ theorem CoveredJoinsReady.of_checkOnAt
           FieldShapes fieldLayoutsOf state
         else OwnedJoinsFact directContext primitives frame owned layoutsOf selected state) →
       ReturnTypeReadiness.CodeReady directContext returnType code →
-      checkCoveredJoinsOnAt boxes directContext call resetCalls whole budget shaped layoutsOf
+      checkCoveredJoinsWithDelete deletion boxes directContext call resetCalls whole budget shaped layoutsOf
           fieldLayoutsOf owned selected fuel code = true →
       CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
         returnType caller signatures frame finalHeadroom resetCalls (finalHeadroom + budget) fact
         code
-  | _, 0, _, _, _, _, checked => by simp [checkCoveredJoinsOnAt] at checked
+  | _, 0, _, _, _, _, checked => by simp [checkCoveredJoinsWithDelete] at checked
   | selected, fuel + 1, code, fact, implies, ready, checked => by
       have scalars : whole = true → ∀ state, fact state →
           ScalarJoinsFact directContext primitives frame owned layoutsOf selected state ∧
@@ -1559,7 +1594,7 @@ theorem CoveredJoinsReady.of_checkOnAt
         cases whole
         · exact implies
         · exact fun state held => ScalarJoinsFact.ownedJoinsFact (scalars rfl state held).1
-      simp only [checkCoveredJoinsOnAt, Bool.or_eq_true] at checked
+      simp only [checkCoveredJoinsWithDelete, Bool.or_eq_true] at checked
       rcases checked with joinsChecked | leafChecked
       · split at joinsChecked
         · rename_i typeName resultType discriminant alternatives
@@ -1583,7 +1618,7 @@ theorem CoveredJoinsReady.of_checkOnAt
                 cases alternativesReady alternative member with
                 | constructor hcode => exact hcode
                 | default hcode => exact hcode
-            exact CoveredJoinsReady.of_checkOnAt boxFacts implies codeReady
+            exact CoveredJoinsReady.of_checkWithDelete deleteHeader boxFacts implies codeReady
               (armsChecked alternative member)
           obtain ⟨⟨⟨ownsDiscriminant, route⟩, objectChecked⟩, armsChecked⟩ := joinsChecked
           obtain ⟨type, lookup, objectType⟩ := objectTyped_sound objectChecked
@@ -1601,10 +1636,10 @@ theorem CoveredJoinsReady.of_checkOnAt
                 | constructor hcode => exact hcode
                 | default hcode => exact hcode
             cases whole
-            · exact CoveredJoinsReady.of_checkOnAt boxFacts (whole := false)
+            · exact CoveredJoinsReady.of_checkWithDelete deleteHeader boxFacts (whole := false)
                 (fun state held => OwnedJoinsFact.select (implies state held.1) held.2) codeReady
                 (armsChecked alternative member)
-            · exact CoveredJoinsReady.of_checkOnAt boxFacts (whole := true)
+            · exact CoveredJoinsReady.of_checkWithDelete deleteHeader boxFacts (whole := true)
                 (fun state held => ⟨(scalars rfl state held.1).1.select held.2,
                   (scalars rfl state held.1).2⟩)
                 codeReady (armsChecked alternative member)
@@ -1624,7 +1659,7 @@ theorem CoveredJoinsReady.of_checkOnAt
                     (names_ne_of_all fresh)
                     (fun pair member => name_ne_of_bne (List.all_eq_true.mp unselected pair member))
                     read projection, (scalars rfl _ held).2.write unclaimed⟩)
-                (CoveredJoinsReady.of_checkOnAt boxFacts (whole := true)
+                (CoveredJoinsReady.of_checkWithDelete deleteHeader boxFacts (whole := true)
                   (layoutsOf := layoutsAtField layoutsOf fieldLayoutsOf declaration.fvarId x index)
                   (fun _ held => held) ready.letDecl_next nextChecked)
             split at joinsChecked
@@ -1638,8 +1673,8 @@ theorem CoveredJoinsReady.of_checkOnAt
                     resetPending fuel x next := by
                 simp [List.map_map, Function.comp_def]
               refine .projection valueShape objectType ?_
-                (checkResetPrefixAt_sound includes decrementRefinement incrementHeader
-                decrementHeader lets literals constructors calls finalHeadroom boxFacts
+                (checkResetPrefixWithDelete_sound includes decrementRefinement incrementHeader
+                decrementHeader lets literals constructors calls finalHeadroom deleteHeader boxFacts
                   (fact := fun state => CoveredFact frame (x :: owned.erase x) state ∧
                     ResetPositions x ((resetPending fuel x next).map fun index => (x, index))
                       [declaration.fvarId] [index] state ∧
@@ -1698,7 +1733,7 @@ theorem CoveredJoinsReady.of_checkOnAt
           exact .increment allowed small
             (fun held read step fits => ⟨(scalars rfl _ held).1.increment read step fits,
               (scalars rfl _ held).2.shapeStep (ShapeStep.increment step)⟩)
-            (CoveredJoinsReady.of_checkOnAt boxFacts (whole := true) (budget := budget - count)
+            (CoveredJoinsReady.of_checkWithDelete deleteHeader boxFacts (whole := true) (budget := budget - count)
               (owned := List.replicate count x ++ owned) (fun _ held => held)
               (by cases ready; assumption) nextChecked)
         · rename_i x count check persistent knownObjects next
@@ -1714,7 +1749,7 @@ theorem CoveredJoinsReady.of_checkOnAt
                 (fun held => DecrementReady.of_cascadeHeap (owns _ held).covered.1 member
                   (owns _ held).covered.2.1 (owns _ held).covered.2.2)
                 (fun held read step => OwnedJoinsFact.decrement (owns _ held) member read step)
-                (CoveredJoinsReady.of_checkOnAt boxFacts (whole := false) (owned := owned.erase x)
+                (CoveredJoinsReady.of_checkWithDelete deleteHeader boxFacts (whole := false) (owned := owned.erase x)
                   (fun _ held => held) (by cases ready; assumption) nextChecked)
           | some objects =>
               exact .decrementKnown allowed (by simpa using fits)
@@ -1722,7 +1757,7 @@ theorem CoveredJoinsReady.of_checkOnAt
                   CertiLean.Runtime.ReleaseReady.of_cascadeHeap (owns _ held).covered.1 member
                     read (owns _ held).covered.2.1 (owns _ held).covered.2.2)
                 (fun held read step => OwnedJoinsFact.decrement (owns _ held) member read step)
-                (CoveredJoinsReady.of_checkOnAt boxFacts (whole := false) (owned := owned.erase x)
+                (CoveredJoinsReady.of_checkWithDelete deleteHeader boxFacts (whole := false) (owned := owned.erase x)
                   (fun _ held => held) (by cases ready; assumption) nextChecked)
         · rename_i decl next
           simp only [Bool.and_eq_true] at joinsChecked
@@ -1770,6 +1805,28 @@ theorem CoveredJoinsReady.of_checkOnAt
               finalHeadroom ready leaf)
             (emitsNoJoins_sound joins) fun state held =>
               ⟨(owns state held).covered, (scalars rfl state held).1.tagged⟩
+
+/-- Without deletion the traversal needs no delete-header certificate. -/
+theorem CoveredJoinsReady.of_checkOnAt
+    {boxes resetCalls whole : Bool} {budget : Nat} {shaped : List FVarId}
+    {layoutsOf : FVarId → Option (List ConstructorLayout)}
+    {fieldLayoutsOf : FVarId → Option (List (Nat × List ConstructorLayout))}
+    {owned : List FVarId}
+    (boxFacts : boxes = true → TaggedBoxFacts runtime runtimeHeader primitives) :
+    ∀ {selected : List (FVarId × CtorInfo)} {fuel : Nat} {code : Code .impure}
+      {fact : CertiLean.Runtime.State → Prop},
+      (∀ state, fact state → bif whole then
+        ScalarJoinsFact directContext primitives frame owned layoutsOf selected state ∧
+          FieldShapes fieldLayoutsOf state
+        else OwnedJoinsFact directContext primitives frame owned layoutsOf selected state) →
+      ReturnTypeReadiness.CodeReady directContext returnType code →
+      checkCoveredJoinsOnAt boxes directContext call resetCalls whole budget shaped layoutsOf
+          fieldLayoutsOf owned selected fuel code = true →
+      CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
+        returnType caller signatures frame finalHeadroom resetCalls (finalHeadroom + budget) fact
+        code :=
+  CoveredJoinsReady.of_checkWithDelete (deletion := false) includes decrementRefinement incrementHeader
+    decrementHeader lets literals constructors calls finalHeadroom nofun boxFacts
 
 /-- `CoveredJoinsReady.of_checkOnAt` at `boxes = false`: at the premises of
 `checkCoveredBody_sound`, a body that passes `checkCoveredJoinsOn … resetCalls whole` is
@@ -1855,7 +1912,7 @@ example {context : Direct.Context}
   have joins : Direct.emitJoinPoints context (.return x) = .ok [] := by
     simp only [Direct.emitJoinPoints]; rfl
   simp [checkCoveredJoins, checkCoveredJoinsWith, checkCoveredJoinsOn,
-    checkCoveredJoinsOnAt, emitsNoJoins, joins,
+    checkCoveredJoinsOnAt, checkCoveredJoinsWithDelete, emitsNoJoins, joins,
     checkCoveredCases, checkCoveredBody]
 
 /-- A nonpersistent `inc x` before a body `next` that passes `checkCoveredJoins` with one more copy
@@ -1874,9 +1931,9 @@ example {context : Direct.Context}
       (.inc x 1 true false next) = true := by
   have rest : checkCoveredJoinsOn context call true true budget shaped layoutsOf (fun _ => none)
       (x :: owned) selected fuel next = true := checked
-  simp only [checkCoveredJoinsOn] at rest
+  simp only [checkCoveredJoinsOn, checkCoveredJoinsOnAt] at rest
   simp only [checkCoveredJoins, checkCoveredJoinsWith, checkCoveredJoinsOn,
-    checkCoveredJoinsOnAt]
+    checkCoveredJoinsOnAt, checkCoveredJoinsWithDelete]
   simp [rest]
 
 /-- A nonpersistent single `dec x` with no known object count of a local `x` of `owned` before a
@@ -1893,9 +1950,9 @@ example {context : Direct.Context}
       owned (selected.filter fun pair => owned.elem pair.1) fuel next = true) :
     checkCoveredJoins context call budget shaped layoutsOf (x :: owned) selected (fuel + 1)
       (.dec x 1 true false none next) = true := by
-  simp only [checkCoveredJoinsOn] at checked
+  simp only [checkCoveredJoinsOn, checkCoveredJoinsOnAt] at checked
   simp only [checkCoveredJoins, checkCoveredJoinsWith, checkCoveredJoinsOn,
-    checkCoveredJoinsOnAt, List.erase_cons_head, checked]
+    checkCoveredJoinsOnAt, checkCoveredJoinsWithDelete, List.erase_cons_head, checked]
   simp
 
 /-- A nonpersistent `dec x` of the first of two owned locals before `return y` of the other passes
@@ -1912,7 +1969,7 @@ example {context : Direct.Context}
   have joins : Direct.emitJoinPoints context (.return y) = .ok [] := by
     simp only [Direct.emitJoinPoints]; rfl
   simp [checkCoveredJoins, checkCoveredJoinsWith, checkCoveredJoinsOn,
-    checkCoveredJoinsOnAt, List.erase_cons_head,
+    checkCoveredJoinsOnAt, checkCoveredJoinsWithDelete, List.erase_cons_head,
     emitsNoJoins, joins, checkCoveredBody]
 
 /-- A field read `let y := x.0` of object type, into a local `y` with no field layouts, of the
@@ -1931,7 +1988,7 @@ example {context : Direct.Context}
       (fuel + 2) (.let ⟨y, `y, type, .oproj 0 x⟩ (.return x)) = true := by
   have joins : Direct.emitJoinPoints context (.return x) = .ok [] := by
     simp only [Direct.emitJoinPoints]; rfl
-  simp [checkCoveredJoinsOn, checkCoveredJoinsOnAt, objectType, distinct, unclaimed, emitsNoJoins,
+  simp [checkCoveredJoinsOn, checkCoveredJoinsOnAt, checkCoveredJoinsWithDelete, objectType, distinct, unclaimed, emitsNoJoins,
     joins,
     checkCoveredCases, checkCoveredBody]
 
@@ -1950,7 +2007,7 @@ example {context : Direct.Context}
   have joins : Direct.emitJoinPoints context (.return y) = .ok [] := by
     simp only [Direct.emitJoinPoints]; rfl
   simp [checkCoveredJoins, checkCoveredJoinsWith, checkCoveredJoinsOn,
-    checkCoveredJoinsOnAt, List.erase_cons_head,
+    checkCoveredJoinsOnAt, checkCoveredJoinsWithDelete, List.erase_cons_head,
     emitsNoJoins, joins, checkCoveredBody]
 
 end Sound

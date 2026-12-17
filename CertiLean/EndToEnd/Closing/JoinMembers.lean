@@ -99,29 +99,11 @@ theorem CalleeEntryReady.joinMembersRefines_linked (ready : input.CalleeEntryRea
         (fun read => .inr (.inr (.inr (ScalarPrefix.readCheck_value read))))
         fun member => .inl member.fap)
     (input.headerProgram inline) (input.headerRuntime inline)
-  let functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel (input.headerProgram inline) (input.headerRuntime inline))
-        (clightContext := LP64ClightContext.context) callee.directContext
-        callee.lowered.function := {
-    code := callee.code
-    lowered := callee.lowered
-    continuation := .stop
-    placement := callee.placement
-    function_eq := rfl
-    baseContext := callee.baseContext
-    declaration := callee.declaration
-    info := callee.info
-    sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-    requireFunction := callee.functionInfo
-    active := callee.active
-    value_eq := callee.value
-    emission := callee.functionEmission }
+  let functionNames := callee.functionNames
   let member :
       EmittedFunctionSectionMember input.resolved input.runtime callee.declaration
         callee.placement :=
-    ⟨input.declaration_mem, callee.info, callee.context_eq, callee.functionInfo, callee.active,
-      callee.value, callee.functionEmission⟩
+    callee.sectionMember input.declaration_mem rfl
   callee.memberShapedRefines (certified := input.programCertificate)
     (functionDeclaration := input.declaration)
     ⟨rfl, rfl, functionNames⟩ (Classical.choice input.headerCertificates.1)

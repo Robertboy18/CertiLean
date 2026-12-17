@@ -598,27 +598,10 @@ theorem setTag
                   Direct.setTagParameterTypes [object, tagExpression]) ::
               childStatements) := by
   rcases ready with ⟨statements, emission⟩
-  cases objectEmission : context.local objectId with
-  | error error =>
-      simp only [Direct.emitBasicBlock, objectEmission, Bind.bind, Except.bind] at emission
-      cases emission
-  | ok object =>
-      cases tagEmission : Direct.natLiteral context tag with
-      | error error =>
-          simp only [Direct.emitBasicBlock, objectEmission, tagEmission, Bind.bind,
-            Except.bind] at emission
-          cases emission
-      | ok tagExpression =>
-          cases childEmission : Direct.emitBasicBlock context next with
-          | error error =>
-              simp only [Direct.emitBasicBlock, objectEmission, tagEmission, childEmission,
-                Bind.bind, Except.bind] at emission
-              cases emission
-          | ok childStatements =>
-              exact
-                ⟨object, tagExpression, childStatements, rfl, rfl, rfl, by
-                  simp only [Direct.emitBasicBlock, objectEmission, tagEmission, childEmission,
-                    Bind.bind, Except.bind, Pure.pure, Except.pure]⟩
+  have whole := emission
+  lowering_cases emission [Direct.emitBasicBlock] with object tagExpression childStatements
+  subst emission
+  exact ⟨object, tagExpression, childStatements, hobject, htagExpression, hchildStatements, whole⟩
 
 end CertiLean.EmitC.Simulation.BasicBlockEmissionReady
 

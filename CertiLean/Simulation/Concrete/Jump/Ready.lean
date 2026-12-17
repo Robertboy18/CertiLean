@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Simulation.Concrete.Data.Decrement
+import CertiLean.Simulation.Concrete.Let.LiteralStep
 import CertiLean.Simulation.Concrete.Jump.Bodies
 import CertiLean.Simulation.Concrete.Jump.ObjTag
 
@@ -30,6 +32,8 @@ the syntactic join environment `env`, whose join-free parts are bodies with the 
   evaluation keeps `invariant`, with `k` certified. The checked route takes no such step
   (`letStep := fun _ => False`); `JoinLetStep` (`Jump/Steps.lean`) gives the box and
   constructor steps;
+* `inc[persistent] x; k`, whose source step keeps the state and emits no statement, with `k`
+  certified;
 * `cases` on a local with an object type in the emitter context that holds a constructor value
   (`ObjectTagDiscriminant`) in every state with `invariant`, whose arms emit no join point and
   are certified. No local does at the trivial invariant (`ObjectTagDiscriminant.not_forall`).
@@ -134,6 +138,12 @@ inductive JoinBodyReady (invariant : Runtime.State → Prop) (primitives : Runti
         next) :
       JoinBodyReady invariant primitives directContext returnType leaf letStep env
         (.let declaration next)
+  | persistentInc {env : JoinEnv} {objectId : FVarId} {count : Nat} {check : Bool}
+      {next : Code .impure}
+      (nextReady : JoinBodyReady invariant primitives directContext returnType leaf letStep env
+        next) :
+      JoinBodyReady invariant primitives directContext returnType leaf letStep env
+        (.inc objectId count check true next)
   | objectCases {env : JoinEnv} {typeName : Name} {resultType : Expr} {discriminant : FVarId}
       {alternatives : List (Alt .impure)} {discriminantType : Expr}
       (discriminantLookup : directContext.localType discriminant = some discriminantType)
@@ -146,6 +156,51 @@ inductive JoinBodyReady (invariant : Runtime.State → Prop) (primitives : Runti
         JoinBodyReady invariant primitives directContext returnType leaf letStep env alt.getCode) :
       JoinBodyReady invariant primitives directContext returnType leaf letStep env
         (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
+
+/-- Persistent increments keep the source state and emit no statement, at every lexical root
+and every list of entry premises. -/
+theorem LocatedRecursiveWith.persistentIncAt
+    {frame : Option RootFrame}
+    {invariant : Option (Runtime.State → Prop)}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
+    {entryPremises : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
+    {objectId : FVarId}
+    {count : Nat}
+    {check : Bool}
+    {next : Code .impure}
+    (nextRecursive :
+      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+        lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+        sourceResult resultRelation next clightTail root entryPremises) :
+    LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+      lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation (.inc objectId count check true next) clightTail root entryPremises :=
+  LocatedRecursiveWith.introWith fun premises located held typed holds extension preserved execution => by
+    obtain ⟨value, laterState, valueRead, step, nextExecution⟩ :=
+      (Exec.increment_iff _ _ _ _ _ _ _ _ _).mp execution
+    obtain rfl := CertiLean.Runtime.model_persistent_increment_state_eq primitives step
+    obtain ⟨child⟩ := nextRecursive.elimWith premises
+      (located.afterPersistent (.inl ⟨objectId, count, check, rfl⟩)) held typed holds extension
+      preserved nextExecution
+    exact ⟨child.persistentIncrement valueRead step⟩
+
 
 namespace JoinBodyReady
 
@@ -266,6 +321,9 @@ theorem framedUnder
         literalRefinement valueShape range objectType preserves (nextRecursive bodies)
   | stepLet step preserves _ nextRecursive =>
       exact stepRecursive step preserves (nextRecursive bodies)
+  | persistentInc _ nextRecursive =>
+      exact fun _ sourceExtends sourceResult => LocatedRecursiveWith.persistentIncAt
+        (nextRecursive bodies sourceExtends sourceResult)
   | objectCases discriminantLookup objectType discriminantShape armsJoins _ armsRecursive =>
       exact casesSimulated.simulate discriminantLookup objectType discriminantShape armsJoins
         fun alt member _ armCall => armsRecursive alt member (bodies.of_callContinuation_eq armCall)

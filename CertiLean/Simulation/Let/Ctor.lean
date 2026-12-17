@@ -32,40 +32,6 @@ open CertiLean.EmitC.ObjectSet
 open CertiLean.EmitC.ObjectSetExecution
 open CertiLean.EmitC.ObjectSetFunctionNames
 
-/-- Invert one successful cell of a `List.mapM`. -/
-theorem directMapMCons_eq_ok
-    {α β : Type}
-    (emit : α → Except Direct.Error β)
-    (head : α)
-    (tail : List α)
-    (results : List β)
-    (emission :
-      (head :: tail).mapM emit = .ok results) :
-    ∃ headResult tailResults,
-      results = headResult :: tailResults ∧
-      emit head = .ok headResult ∧
-      tail.mapM emit = .ok tailResults := by
-  cases headEmission : emit head with
-  | error error =>
-      simp only [List.mapM_cons, headEmission, Bind.bind, Except.bind]
-        at emission
-      cases emission
-  | ok headResult =>
-      cases tailEmission : tail.mapM emit with
-      | error error =>
-          simp only [List.mapM_cons, headEmission, tailEmission, Bind.bind,
-            Except.bind] at emission
-          cases emission
-      | ok tailResults =>
-          simp only [List.mapM_cons, headEmission, tailEmission, Bind.bind,
-            Except.bind, Pure.pure, Except.pure]
-            at emission
-          have results_eq :
-              results = headResult :: tailResults :=
-            (Except.ok.inj emission).symm
-          exact
-            ⟨headResult, tailResults, results_eq, rfl, rfl⟩
-
 /--
 Invert one successful constructor-setter emission into its literal
 index expression and exact statement.

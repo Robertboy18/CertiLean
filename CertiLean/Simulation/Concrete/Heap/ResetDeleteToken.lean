@@ -102,11 +102,9 @@ open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
 
-/-- `LocatedEntryRelation.countedResetTokenDeleteRecursive` under one further entry premise
-`extra` that survives the source erasure (`KeepsErase`, `extraErase`) and the free of a block of
-no live object (`KeepsFree`, `extraFree`): the step is
-`LocatedEntryRelation.countedDeleteRecursiveWith`. -/
-theorem LocatedEntryRelation.countedResetTokenDeleteRecursiveWith
+section TokenDelete
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -149,6 +147,14 @@ theorem LocatedEntryRelation.countedResetTokenDeleteRecursiveWith
     {size : Nat} {token flag : FVarId} {next : Code .impure} {headroom : Nat}
     {root : Option LexicalRoot} {clightTail : List Clight.Statement}
     {keep : Runtime.State → Prop}
+
+include includes decrementRefinement checkedProgramInput header functionNames
+
+/-- `LocatedEntryRelation.countedResetTokenDeleteRecursive` under one further entry premise
+`extra` that survives the source erasure (`KeepsErase`, `extraErase`) and the free of a block of
+no live object (`KeepsFree`, `extraFree`): the step is
+`LocatedEntryRelation.countedDeleteRecursiveWith`. -/
+theorem LocatedEntryRelation.countedResetTokenDeleteRecursiveWith
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (keepDelete :
       ∀ {source later : Runtime.State} {value : Runtime.Value},
@@ -195,48 +201,6 @@ token's value keeps (`keepDelete`). It is `LocatedEntryRelation.countedDeleteRec
 `ResetReuseEntryHeldCells.deleteLive` and `ResetReuseEntryHeldCells.deleteToken`, whose cells fact
 at no cell and no pending field is the covered fact (`ResetCellsFact.nil_iff`). -/
 theorem LocatedEntryRelation.countedResetTokenDeleteRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    (includes : RefCountRuntimeLayer.Includes runtime)
-    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
-    (checkedProgramInput : program.input = certified.program)
-    (header :
-      DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        directContext lowered.function)
-    {frame : List CertiLean.Runtime.Value} {held masked : List FVarId} {indices : List Nat}
-    {size : Nat} {token flag : FVarId} {next : Code .impure} {headroom : Nat}
-    {root : Option LexicalRoot} {clightTail : List Clight.Statement}
-    {keep : Runtime.State → Prop}
     (keepDelete :
       ∀ {source later : Runtime.State} {value : Runtime.Value},
         keep source → source.read token = some value →
@@ -259,6 +223,8 @@ theorem LocatedEntryRelation.countedResetTokenDeleteRecursive
     (LocatedEntryRelation.countedResetTokenDeleteRecursiveWith includes decrementRefinement
       checkedProgramInput header functionNames keepDelete (by unfold KeepsErase; intros; trivial)
       (by unfold KeepsFree; intros; trivial) (LocatedRecursiveWith.withTrue_iff.mpr nextRecursive))
+
+end TokenDelete
 
 end CountedDelete
 

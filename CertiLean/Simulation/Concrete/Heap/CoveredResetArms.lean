@@ -192,29 +192,14 @@ theorem ScalarSetChain.coveredCountedRecursive
       stores storesJoins
       (fun tailed => LocatedRecursiveWith.withTrue_iff.mpr (tailRecursive tailed)) tailed)
 
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.EmitC.SemanticBridge in
-open CertiLean.CompCert.V318.Concrete.Laws in
-/-- `JumpStructuralEnvironment.countedCoveredResetArmsRecursive` under one further entry premise
-`extra`: the reset block with two join points has a simulation from `CountsReady (headroom + cost +
-sw.masked.length)`, `fact` and `extra`, at every join environment and before every Clight tail, when
-its reuse tail and the body of `delete` have one under their facts and `extra` (`bodyRecursive`,
-`deleteRecursive`, at the counted result relation of `executionContinuation`), and `extra` survives
-each step of the block: a `let` run as a call, a jump, an increment by `1`, a reference decrement
-with its release, an erasure and a free of the arms, a scalar store in an extended world, the
-calls of the names of `signatures` (`extraCalls`), a constructor `let` (`extraConstructor`), a
-tagged box `let` (`extraBox`, given that the box keeps the source state) and the tag and object
-sets of the reuse block (`extraSetTag`, `extraObjectSet`). The steps are the With forms of the
-steps of `countedCoveredResetArmsRecursive`: `countedCoveredResetEntryCellsErasedExtra`,
-`LocatedRecursiveWith.joinPoint`,
-`LocatedEntryRelation.countedResetArmsRecursiveWith`, `countedJumpRecursiveWith`,
-`LocatedEntryRelation.countedResetLetsCountedRecursiveWith`,
-`LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith` at no open cell,
-`LocatedEntryRelation.countedHeldReuseJoinCountedRecursiveWith` and
-`ScalarSetChain.coveredCountedRecursiveWith`. The other premises are those of
-`countedCoveredResetArmsRecursive`. -/
-theorem JumpStructuralEnvironment.countedCoveredResetArmsRecursiveWith
+section ResetArms
+
+open CertiLean.EmitC.GeneratedMain
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.CompCert.V318.Concrete.Laws
+
+variable
     {ids : DataRuntimeHeaderClight.Identifiers} {functionDeclaration : Decl .impure}
     {lowered : ToClight.LoweredFunction}
     {functionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
@@ -341,6 +326,39 @@ theorem JumpStructuralEnvironment.countedCoveredResetArmsRecursiveWith
     (storesJoins :
       reuseTail = reuseJoin.value ∨ Direct.emitJoinPoints directContext reuseJoin.value = .ok [])
     (bounded : 1 + (headroom + cost + sw.masked.length) < 2 ^ 31)
+
+include projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
+    directTarget exclusive objectLayout namesNodup incrementHeader decrementHeader functionNames
+    compatibility argumentsEnvironment header constructorIncludes setterIncludes objectSetHeader
+    tagHeader setters littleEndian laws structural switch value keepValue keepParams deleteParams
+    joinsDistinct armsReady deleteHeader chain literals steps literalRefinement params typed
+    declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh
+    distinct reuseSwitch reuseTarget reuseParams flagType reference fits consumedArgs consumedTypes
+    slowReorder allocFresh keptPairs storedPositions fastReorder zFresh entry stores storesJoins
+    bounded
+
+/-- `JumpStructuralEnvironment.countedCoveredResetArmsRecursive` under one further entry premise
+`extra`: the reset block with two join points has a simulation from `CountsReady (headroom + cost +
+sw.masked.length)`, `fact` and `extra`, at every join environment and before every Clight tail, when
+its reuse tail and the body of `delete` have one under their facts and `extra` (`bodyRecursive`,
+`deleteRecursive`, at the counted result relation of `executionContinuation`), and `extra` survives
+each step of the block: a `let` run as a call, a jump, an increment by `1`, a reference decrement
+with its release, an erasure and a free of the arms, a scalar store in an extended world, the
+calls of the names of `signatures` (`extraCalls`), a constructor `let` (`extraConstructor`, for
+such a constructor with no `size_t` field and fewer than eight scalar bytes when `smallOnly = true`,
+a case that needs those bounds of every constructor `let` of `keep`, `smallLets`, and of the reuse
+constructor, `reuseSmall`), a
+tagged box `let` (`extraBox`, given that the box keeps the source state) and the tag and object
+sets of the reuse block (`extraSetTag`, `extraObjectSet`). The steps are the With forms of the
+steps of `countedCoveredResetArmsRecursive`: `countedCoveredResetEntryCellsErasedExtra`,
+`LocatedRecursiveWith.joinPoint`,
+`LocatedEntryRelation.countedResetArmsRecursiveWith`, `countedJumpRecursiveWith`,
+`LocatedEntryRelation.countedResetLetsCountedRecursiveWith`,
+`LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith` at no open cell,
+`LocatedEntryRelation.countedHeldReuseJoinCountedRecursiveWith` and
+`ScalarSetChain.coveredCountedRecursiveWith`. The other premises are those of
+`countedCoveredResetArmsRecursive`. -/
+theorem JumpStructuralEnvironment.countedCoveredResetArmsRecursiveWith
     {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (extraLetAssign : KeepsLetAssign extra) (extraJump : KeepsJump extra)
     (extraIncrement : KeepsIncrementZero extra) (extraDecrement : KeepsDecrement extra)
@@ -349,11 +367,13 @@ theorem JumpStructuralEnvironment.countedCoveredResetArmsRecursiveWith
     (extraStore : KeepsScalarStoreExtend extra)
     (extraCalls : ∀ name, signatures name ≠ none → ∀ allocation state memory,
       extra allocation state memory)
+    (smallOnly : Bool)
     (extraConstructor :
       ∀ {info : CtorInfo} {localId : FVarId} {allocation laterAllocation : BlockAllocation}
         {targetMemory laterMemory : Memory.State}
         {sourceState evaluatedState : CertiLean.Runtime.State}
         {values : List CertiLean.Runtime.Value} {value : CertiLean.Runtime.Value},
+        (smallOnly = true → info.usize = 0 ∧ info.ssize < 8) →
         sourceState.allocateConstructor info values = (evaluatedState, value) →
           allocation.Extends laterAllocation →
           (∀ address found, sourceState.heap address = some found →
@@ -484,7 +504,9 @@ theorem JumpStructuralEnvironment.countedCoveredResetArmsRecursiveWith
                 deleteJoin.value bodyTail root
                 (entryPremises :=
                   [CountsReady (headroom + cost),
-                    fun _ state _ => CoveredFact frame (sw.masked ++ owned) state, extra])) :
+                    fun _ state _ => CoveredFact frame (sw.masked ++ owned) state, extra]))
+    (smallLets : smallOnly = true → smallConstructorLets keepJoin.value = true)
+    (reuseSmall : smallOnly = true → rsw.info.usize = 0 ∧ rsw.info.ssize < 8) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
       ids.release.projection directContext lowered functionContinuation executionContinuation
       targetLocals rootAllocation sourceJoins sourceResult
@@ -498,6 +520,8 @@ theorem JumpStructuralEnvironment.countedCoveredResetArmsRecursiveWith
   obtain ⟨basePrimitives, baseRuns, images, around⟩ := laws
   obtain ⟨deleteHeader⟩ := deleteHeader
   have room : 1 + (headroom + cost) < 2 ^ 31 := by omega
+  have smallKeep := fun on => smallConstructorLets_foldr
+    (by rw [← keepValue]; exact smallLets on)
   -- The jumps of the arms select `keepJoin` and `deleteJoin` in the environment of the arms.
   have keepFound :
       (((sourceJoins.insert decl).insert keepJoin).insert deleteJoin) keepJoin.fvarId =
@@ -550,8 +574,11 @@ theorem JumpStructuralEnvironment.countedCoveredResetArmsRecursiveWith
               refine LocatedEntryRelation.countedResetLetsCountedRecursiveWith (size := sw.size)
                 constructorIncludes checkedProgramInput argumentsEnvironment.directContext_eq
                 functionNames objectSetHeader room extraLetAssign chain literals
-                (fun {_ _ _} _ _ {_ _ _ _ _ _ _ _} alloc ext heap rel scalar holds =>
-                  extraConstructor alloc ext heap rel scalar holds)
+                (fun {declaration info arguments} member valueShape {_ _ _ _ _ _ _ _}
+                    alloc ext heap rel scalar holds =>
+                  extraConstructor
+                    (fun on => (smallKeep on).1 declaration member info arguments valueShape)
+                    alloc ext heap rel scalar holds)
                 ?_ valid avoids below unreserved located counts
                 holds.1 holdsExtra
               intro valid avoids below unreserved _ _ _ _ _ located counts holds holdsExtra
@@ -564,11 +591,12 @@ theorem JumpStructuralEnvironment.countedCoveredResetArmsRecursiveWith
                 objectSetHeader (fun _ _ => trivial) (fun _ _ _ => trivial) (fun _ _ => trivial)
                 (fun _ _ => trivial) (by simpa only [List.append_nil] using steps) room
                 (fun _ member => absurd member List.not_mem_nil)
-                (fun _ _ => ⟨rfl, fun _ => trivial⟩) (fun _ _ => ⟨basePrimitives, baseRuns, images⟩)
+                (fun _ _ => rfl) (fun _ _ => ⟨basePrimitives, baseRuns, images⟩)
                 extraCalls extraIncrement extraDecrement extraRelease extraPreserve extraLetAssign
-                extraStore extraConstructor
-                (fun located execution same holds => extraBox located execution same holds) ?_ valid
-                avoids below unreserved located counts
+                extraStore smallOnly (fun small => extraConstructor small)
+                (fun located execution same holds => extraBox located execution same holds) ?_
+                (fun on => (smallKeep on).2)
+                valid avoids below unreserved located counts
                 ⟨⟨holds.1, trivial⟩, holds.2⟩ holdsExtra
               intro valid avoids below unreserved _ _ _ _ _ located counts holds holdsExtra
               refine LocatedEntryRelation.countedHeldReuseJoinCountedRecursiveWith
@@ -583,7 +611,7 @@ theorem JumpStructuralEnvironment.countedCoveredResetArmsRecursiveWith
                 (fun holds rel set value call keeps assign =>
                   extraObjectSet holds rel set value call keeps assign)
                 (fun alloc ext heap rel scalar holds =>
-                  extraConstructor alloc ext heap rel scalar holds)
+                  extraConstructor reuseSmall alloc ext heap rel scalar holds)
                 extraStore extraJump ?_ valid avoids below unreserved located counts holds.1
                 holdsExtra
               intro reuseContinuation same _ _ _ _ reuseLowering
@@ -638,132 +666,6 @@ the constructor `let`s, steps and reuse block (`countedResetHeldCountedRecursive
 `countedHeldReuseJoinCountedRecursive`, `ScalarSetChain.coveredCountedRecursive` before
 `bodyRecursive`) and into the body of `delete` (`deleteRecursive`). -/
 theorem JumpStructuralEnvironment.countedCoveredResetArmsRecursive
-    {ids : DataRuntimeHeaderClight.Identifiers} {functionDeclaration : Decl .impure}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation} {reserved : Block → Prop} {rootMemory : Memory.State}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {returnType : Expr} {finalHeadroom : Nat} {frame : List CertiLean.Runtime.Value}
-    (projection_eq :
-      ids.release.projection = Program.GeneratedMainInlineHeader.identifiers.projection)
-    (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
-    (composites_eq : program.composites = GeneratedMain.Clight1Execution.Layout.composites)
-    (includes : RefCountRuntimeLayer.Includes runtime)
-    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
-    (checkedProgramInput : program.input = certified.program)
-    (directTarget : directContext.target = Surface.TargetModel.lp64)
-    (exclusive :
-      DataRuntimeHeaderClight.ExclusiveBoundaryCertificate LP64ClightContext.context
-        runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
-    (objectLayout :
-      program.composites ids.release.projection.objectComposite =
-        some ids.release.projection.objectLayout)
-    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
-    (incrementHeader :
-      OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (decrementHeader :
-      OwnershipDecrementHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
-        runtimeHeader)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        directContext lowered.function)
-    (compatibility :
-      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
-    (argumentsEnvironment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (header :
-      Clight1.BoxHeader.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    (constructorIncludes :
-      ConstructorRuntimeLayer.Includes runtime program ids.release.projection)
-    (setterIncludes : ScalarSetRuntimeLayer.Includes runtime program)
-    (objectSetHeader :
-      Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (tagHeader :
-      SetTagHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (setters : ScalarSetters program runtimeHeader)
-    (littleEndian : primitives.byteOrder = .little)
-    {signatures : Name → Option (CountedSignature certified program runtime)}
-    (laws : ResetCallLaws program runtime ids.release.projection primitives signatures)
-    {root : Option LexicalRoot}
-    (structural :
-      JumpStructuralEnvironment program runtime ids.release.projection
-        directContext lowered functionContinuation root)
-    {headroom cost : Nat} {fact : CertiLean.Runtime.State → Prop} {fuel : Nat}
-    {decl : FunDecl .impure} {next : Code .impure} {sw : Source.Ownership.ResetSwitch}
-    {token flag : Param .impure} {owned : List FVarId} {indices : List Nat}
-    {reuseJoin keepJoin deleteJoin : FunDecl .impure} {typeName : Name} {resultType : Expr}
-    {alternatives : List (Alt .impure)} {rsw : Source.Ownership.ReuseSwitch} {reuseFuel : Nat}
-    {z : Param .impure} {consumed restOwned : List FVarId} {pairs : List (FVarId × Nat)}
-    {lets : List (LetDecl .impure)} {code arms : Code .impure}
-    {masked' owned' held : List FVarId} {indices' : List Nat} {reuseTail : Code .impure}
-    (switch : Source.Ownership.resetSwitchOf? fuel decl next = some sw)
-    (value : decl.value = .jp keepJoin (.jp deleteJoin arms))
-    (keepValue :
-      keepJoin.value = lets.foldr (fun declaration code => .let declaration code) code)
-    (keepParams : keepJoin.params.toList = [])
-    (deleteParams : deleteJoin.params.toList = [])
-    (joinsDistinct : keepJoin.fvarId ≠ deleteJoin.fvarId)
-    (armsReady :
-      ResetArmsReady directContext token.fvarId keepJoin.fvarId deleteJoin.fvarId arms)
-    (deleteHeader :
-      Nonempty
-        (DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader))
-    (chain :
-      ResetLets directContext token.fvarId flag.fvarId lets sw.masked indices owned masked'
-        indices' owned')
-    (literals : ResetLiterals primitives runtimeHeader lets)
-    (steps :
-      ResetHeldReady certified program runtime primitives directContext lowered.function signatures
-        token.fvarId flag.fvarId masked'
-        (.jp reuseJoin (.cases (.mk typeName resultType flag.fvarId ⟨alternatives⟩)))
-        (lets.map (·.fvarId)) (masked' ++ owned') code held cost)
-    (literalRefinement : CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
-    (params : decl.params.toList = [token, flag])
-    (typed : Source.Ownership.resetArmsTyped next = true)
-    (declarationType :
-      ∀ {declaration : LetDecl .impure} {rest : Code .impure},
-        next = .let declaration rest → declaration.type = ImpureType.uint8)
-    (discriminantType : directContext.localType sw.check = some ImpureType.uint8)
-    (releasedFresh : ∀ pair ∈ sw.released, sw.origin.name ≠ pair.1.name ∧
-      ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ pair.1.name)
-    (checkReleased : ∀ pair ∈ sw.released, pair.1.name ≠ sw.check.name)
-    (checkFresh : ∀ other ∈ sw.masked ++ owned, other.name ≠ sw.check.name)
-    (tokenFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ token.fvarId.name)
-    (flagFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ flag.fvarId.name)
-    (distinct : token.fvarId.name ≠ flag.fvarId.name)
-    (reuseSwitch :
-      Source.Ownership.reuseSwitchOf? reuseFuel token.fvarId alternatives = some rsw)
-    (reuseTarget : rsw.target = reuseJoin.fvarId)
-    (reuseParams : reuseJoin.params.toList = [z])
-    (flagType : directContext.localType flag.fvarId = some ImpureType.uint8)
-    (reference : ¬(rsw.info.size = 0 && rsw.info.usize = 0 && rsw.info.ssize = 0))
-    (fits : ∀ y ∈ rsw.scalars, ScalarSlotFits y.1)
-    (consumedArgs : rsw.args = consumed.map fun id => (.fvar id : Arg .impure))
-    (consumedTypes :
-      ∀ id ∈ consumed, ∃ type, directContext.localType id = some type ∧
-        Direct.isObjectType type = true)
-    (slowReorder : held.Perm (consumed ++ restOwned))
-    (allocFresh : ∀ other ∈ restOwned, other.name ≠ rsw.alloc.fvarId.name)
-    (keptPairs : ∀ pair ∈ pairs, pair ∈ masked'.zip indices')
-    (storedPositions :
-      (rsw.stores.map Prod.fst ++ pairs.map Prod.snd).Perm (List.range sw.size))
-    (fastReorder :
-      (reuseStoredLocals rsw.stores ++ (pairs.map Prod.fst ++ restOwned)).Perm held)
-    (zFresh : ∀ other ∈ restOwned, other.name ≠ z.fvarId.name)
-    (entry :
-      ∀ state, fact state → CoveredFact frame (sw.origin :: owned) state ∧
-        (∀ cell, state.read sw.origin = some (.heap cell) →
-          ResetPositions sw.origin sw.released sw.masked indices state) ∧
-        ObjectLocalsBoxed directContext (sw.masked ++ owned) state)
-    (stores : ScalarSetChain z.fvarId reuseTail reuseJoin.value)
-    (storesJoins :
-      reuseTail = reuseJoin.value ∨ Direct.emitJoinPoints directContext reuseJoin.value = .ok [])
-    (bounded : 1 + (headroom + cost + sw.masked.length) < 2 ^ 31)
     {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
     {sourceJoins : JoinEnv} {clightTail : List Clight.Statement}
     (bodyRecursive :
@@ -808,7 +710,7 @@ theorem JumpStructuralEnvironment.countedCoveredResetArmsRecursive
         (by unfold KeepsRelease; intros; trivial) (by unfold KeepsPreserveTarget; intros; trivial)
         (by unfold KeepsErase; intros; trivial) (by unfold KeepsFree; intros; trivial)
         (by unfold KeepsScalarStoreExtend; intros; trivial) (fun _ _ _ _ _ => trivial)
-        (fun _ _ _ _ _ _ => trivial) (fun _ _ _ _ => trivial) (by intros; trivial)
+        false (fun _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ => trivial) (by intros; trivial)
         (by intros; trivial)
         (fun {_} same {_} tailed => by
           have body := bodyRecursive same tailed
@@ -819,6 +721,9 @@ theorem JumpStructuralEnvironment.countedCoveredResetArmsRecursive
           have body := deleteRecursive same tailed
           unfold CountedReturnRecursive at body
           rw [same] at body
-          exact LocatedRecursiveWith.withTrue_iff.mpr body))
+          exact LocatedRecursiveWith.withTrue_iff.mpr body)
+        nofun nofun)
+
+end ResetArms
 
 end CertiLean.CompCert.V318.Concrete.Runtime

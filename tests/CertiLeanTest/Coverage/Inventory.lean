@@ -205,14 +205,16 @@ def letValueRows : List Row := [
     framed := [``LocatedRecursiveWith.naturalLet, ``LocatedRecursiveWith.scalarLet]
     located := [``LocatedRecursiveWith.naturalLet,
       ``LocatedRecursiveWith.scalarLet,
-      ``CstrNaturalLetEdge.ofLocatedEntry,
-      ``LocatedRecursiveWith.cstrNaturalLet,
-      ``LocatedRecursiveWith.cstrNaturalLetOfFinal,
-      ``LocatedRecursiveWith.natLiteralLet,
+      ``CstrNaturalLetEdge.ofDecimalLocatedEntry,
+      ``WordNaturalLetEdge.ofLocatedEntry,
+      ``LocatedRecursiveWith.wordNaturalLet,
+      ``LocatedRecursiveWith.decimalNaturalLet,
+      ``LocatedRecursiveWith.decimalNaturalLetOfFinal,
+      ``LocatedRecursiveWith.natLiteralLetOfWordBoundary,
       ``StringLetEdge.ofLocatedEntry,
       ``LocatedRecursiveWith.stringLet,
-      ``LocatedRecursiveWith.allocatingLiteralLet,
-      ``LocatedRecursiveWith.allocatingLiteralLetRooted,
+      ``LocatedRecursiveWith.allocatingLiteralLetOfWordBoundary,
+      ``LocatedRecursiveWith.allocatingLiteralLetRootedOfWordBoundary,
       ``LocatedEntryRelation.closureScalarLiteralLetRecursive]
     fragments := literalFragments
     examples := [``Source.Answer.answer_clight]
@@ -223,30 +225,26 @@ def letValueRows : List Row := [
       premise `FrameReady`; the call target comes from the header's external literal certificate \
       (`LiteralHeaderClight.ExternalBoundaryCertificate`), and the string \
       global and its address follow from the function's string table lying in the final one. \
-      One step theorem takes a `let` of every natural and string literal over that layer, under \
-      the premises listed below (`LocatedRecursiveWith.allocatingLiteralLet`); at a root frame \
-      whose reserved blocks \
+      A checked word boundary and its allocator, required only in the word interval, extend this to every natural and string literal \
+      (`LocatedRecursiveWith.allocatingLiteralLetOfWordBoundary`); at a root frame whose reserved blocks \
       cover the initial program memory (`Global.ProgramRooted`) and over any runtime that \
-      includes both layers, the same step needs no entry premise \
-      (`LocatedRecursiveWith.allocatingLiteralLetRooted`). \
-      Natural literals from `UInt32.size` on have a recursive step over the \
-      `lean_cstr_to_nat` layer (`LocatedRecursiveWith.cstrNaturalLet`) at the entry premise \
+      includes the decimal and string layers (and the word allocator when needed), the same step needs no entry premise \
+      (`LocatedRecursiveWith.allocatingLiteralLetRootedOfWordBoundary`). \
+      Natural literals from `UInt64.size` on have a recursive step over the \
+      `lean_cstr_to_nat` layer (`LocatedRecursiveWith.decimalNaturalLet`) at the entry premise \
       `FrameReady` (the initialized program globals beneath the locals); the call target comes \
       from the header's `lean_cstr_to_nat` certificate. The string globals of the function and \
       their addresses follow from the function's string table lying in the final one \
-      (`LocatedRecursiveWith.cstrNaturalLetOfFinal`): every identifier of the final table is a \
+      (`LocatedRecursiveWith.decimalNaturalLetOfFinal`): every identifier of the final table is a \
       `__stringlit_N` name (`ToClight.lowerTranslationUnit_stringNames`) and the initial memory \
       comes from `FrameReady`; the containment is a premise. Every natural literal has one step \
-      at `FrameReady` over that layer (`LocatedRecursiveWith.natLiteralLet`); below \
-      `UInt32.size` it is `naturalLetFramed`. The header premises of these steps hold at the \
-      header of every closing input (`Closing.Input.headerCertificates`): the joint steps take the \
-      Clight1 literal certificate, and the string and large-natural steps take its `external` \
-      part, the external literal certificate. All premises of the rooted step (with the literal \
-      refinement of the top-half primitives, the string-table containment and the root frame at \
-      the initial memory) hold together at one certified program and the shipped header \
-      (`CertiLeanTest.LiteralInstance.rootedLiteralLet`, a `let` followed by `unreachable`); no \
-      route discharges them at the programs it certifies. Neither has a `CalleeBodyReady` \
-      constructor or a fragment. \
+      at `FrameReady` with that boundary (`LocatedRecursiveWith.natLiteralLetOfWordBoundary`); below \
+      `UInt32.size` it is `naturalLetFramed`, below `UInt64.size` it is `wordNaturalLet`, and \
+      otherwise it is the decimal step. The string and decimal steps use the external literal \
+      certificate of the closing header (`Closing.Input.headerCertificates`); this does not supply \
+      the word allocator. The two `EmptyByte` instances retain their all-literal statements, but \
+      its function has no automatic variable for a literal let and neither exhibits a located \
+      execution. These steps have no `CalleeBodyReady` constructor or fragment. \
       The closure route takes a scalar literal \
       before a closure application or right after one at the inline-closure header \
       (`ClosureBodyReadyOn.scalarLiteral`, \

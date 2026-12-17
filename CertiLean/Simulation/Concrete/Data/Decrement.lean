@@ -131,40 +131,6 @@ theorem unaryVoidCall_steps
 
 /-! ## `lean_dec` -/
 
-/-- The Clight1 call `t = lean_is_scalar(o)` of `lean_dec`. -/
-def isScalarCall (ids : CtorReleaseHeaderClight.Identifiers) : Clight.Statement :=
-  .call (some ids.projection.callTemporary)
-    (CtorReleaseHeaderClight.isScalarFunctionExpression ids) [objectArgument ids]
-
-/-- The Clight1 call `lean_dec_ref(o)` of `lean_dec`. -/
-def decRefCall (ids : CtorReleaseHeaderClight.Identifiers) : Clight.Statement :=
-  .call none (CtorReleaseHeaderClight.decRefFunctionExpression ids) [objectArgument ids]
-
-/-- The Clight1 body of `lean_dec`, when its call temporary is not the parameter `o`. -/
-theorem decFunction_body (ids : CtorReleaseHeaderClight.Identifiers)
-    (callDistinct :
-      ids.projection.callTemporary ≠ ids.projection.objectParameter) :
-    (DataRuntimeHeaderClight.decFunction ids).body =
-      .sequence (isScalarCall ids)
-        (.ifThenElse
-          (.unary .notBool (CtorReleaseHeaderClight.scalarCondition ids)
-            CtorReleaseHeaderClight.signedIntType)
-          (decRefCall ids) .skip) := by
-  simp [DataRuntimeHeaderClight.decFunction,
-    Clight1Header.withoutLiftedLocals,
-    Clight1.RestoreLiftedBindings.function,
-    Clight1.RestoreLiftedBindings.statement,
-    Clight1.RestoreLiftedBindings.expression,
-    Clight1.RestoreLiftedBindings.bindingType?,
-    CtorReleaseHeaderClight.decFunction,
-    CtorReleaseHeaderClight.isScalarCall,
-    CtorReleaseHeaderClight.decRefCall,
-    CtorReleaseHeaderClight.scalarCondition,
-    CtorReleaseHeaderClight.isScalarFunctionExpression,
-    CtorReleaseHeaderClight.decRefFunctionExpression,
-    ObjectHeaderIdentifiers.objectArgument,
-    isScalarCall, decRefCall, objectArgument, Ne.symm callDistinct]
-
 /--
 The Clight1 heap path through `lean_dec`: enter the function, call the external
 `lean_is_scalar` on `o`, take the branch `!t`, and run one complete internal call of

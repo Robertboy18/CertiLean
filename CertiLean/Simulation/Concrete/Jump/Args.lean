@@ -1351,11 +1351,9 @@ theorem allocationJumpArguments
             surfaceValues :=
               Direct.boxCall execution.lowering.zeroExpression ::
                 tailResult.surfaceValues
-            argumentsEmission := by
-              simp only [List.mapM_cons,
-                execution.lowering.argumentEmission]
-              rw [tailResult.argumentsEmission]
-              rfl
+            argumentsEmission :=
+              Readiness.mapM_cons_of_ok execution.lowering.argumentEmission
+                tailResult.argumentsEmission
             allocationExtension :=
               BlockAllocation.Extends.trans
                 execution.targetExecution.allocationExtension
@@ -1388,12 +1386,9 @@ theorem allocationJumpArguments
                 JumpErasedAssignmentExecution.surfaceStatement,
                 Clight1.jumpErasedSurfaceStatement,
                 destination.parameterEmission] using combinedExecution
-            emission := by
-              simp only [List.zip_cons_cons, List.mapM_cons,
-                destination.parameterEmission]
-              rw [tailResult.emission]
-              simp only [Bind.bind, Except.bind, Pure.pure, Except.pure]
-              simp [refinedJumpAssignments, destination.parameterEmission]
+            emission :=
+              Readiness.mapM_cons_of_ok (by simp only [destination.parameterEmission] <;> rfl)
+                tailResult.emission
           }⟩
     · intro argumentId value _sourceRead
       intro scope parameters sourceState finalSourceState
@@ -1472,11 +1467,9 @@ theorem allocationJumpArguments
               .local argumentReads.fvarHead.sourceName
                   argumentReads.fvarHead.sourceSurfaceType ::
                 tailResult.surfaceValues
-            argumentsEmission := by
-              simp only [List.mapM_cons, Direct.emitArg,
-                argumentReads.fvarHead.argumentEmission]
-              rw [tailResult.argumentsEmission]
-              rfl
+            argumentsEmission :=
+              Readiness.mapM_cons_of_ok argumentReads.fvarHead.argumentEmission
+                tailResult.argumentsEmission
             allocationExtension := tailResult.allocationExtension
             sourceFrontier_eq := tailResult.sourceFrontier_eq
             finalRelation := tailResult.finalRelation
@@ -1498,12 +1491,9 @@ theorem allocationJumpArguments
               simpa [combinedExecution, refinedJumpAssignments,
                 JumpCapturedAssignmentExecution.surfaceStatement,
                 destination.parameterEmission] using combinedExecution
-            emission := by
-              simp only [List.zip_cons_cons, List.mapM_cons,
-                destination.parameterEmission]
-              rw [tailResult.emission]
-              simp only [Bind.bind, Except.bind, Pure.pure, Except.pure]
-              simp [refinedJumpAssignments, destination.parameterEmission]
+            emission :=
+              Readiness.mapM_cons_of_ok (by simp only [destination.parameterEmission] <;> rfl)
+                tailResult.emission
           }⟩
   exact
     (@EvalArgs.rec (Runtime.model primitives) sourceState motive nilCase

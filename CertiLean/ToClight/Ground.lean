@@ -82,6 +82,7 @@ def StringObject.fits (object : StringObject) : Bool :=
 section ByteComparisons
 
 attribute [local instance high] Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 set_option backward.match.sparseCases false in
 /--
@@ -237,6 +238,7 @@ def foldNumbers (operation : Surface.BinaryOperation) :
 section ByteComparisons
 
 attribute [local instance high] Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 set_option backward.match.sparseCases false in
 /--
@@ -392,6 +394,7 @@ def listWords? (sizeOf : Surface.CType → Option Nat) (initializer : Surface.In
 section ByteComparisons
 
 attribute [local instance high] Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 set_option backward.match.sparseCases false in
 /-- The header `{.m_rc = .., .m_cs_sz = .., .m_other = .., .m_tag = ..}`, when it fits. -/
@@ -419,6 +422,7 @@ def arrayCounts? (sizeOf : Surface.CType → Option Nat)
 section ByteComparisons
 
 attribute [local instance high] Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 set_option backward.match.sparseCases false in
 /--

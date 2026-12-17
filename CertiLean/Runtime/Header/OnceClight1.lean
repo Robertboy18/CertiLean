@@ -10,10 +10,10 @@ import CertiLean.Runtime.Header.Once
 /-!
 # The warm path of the Clight1 once read
 
-`OnceHeaderClight.clight1Function` is the function of `lean_obj_once` (`lean.h` lines 3516-3521)
+`OnceHeaderClight.clight1Function` is the function of `lean_obj_once` (`lean.h` lines 3821-3826)
 that a lowered unit defines: its parameters `loc`, `tok` and `init` live in memory blocks that the
 function entry allocates. The scalar once reads of `lean.h` (`lean_uint8_once` to
-`lean_float_once`, lines 3523-3584) have the same body at the type `T` of their slot:
+`lean_float_once`, lines 3828-3889) have the same body at the type `T` of their slot:
 `OnceHeaderClight.clight1TypedFunction ids valueType` is that function for the slot type
 `valueType`, and `clight1Function ids` is it, by definition, at `objectPointerType ids`
 (`lean_object *`).
@@ -247,12 +247,12 @@ end CertiLean.EmitC.OnceExecution
 /-!
 ## The scalar once reads
 
-The once reads `lean_uint8_once` to `lean_float_once` of `lean.h` (lines 3523-3584) whose
+The once reads `lean_uint8_once` to `lean_float_once` of `lean.h` (lines 3828-3889) whose
 functions a lowered unit defines as `OnceHeaderClight.clight1TypedFunction` at the type of their
 slot (`ToClight.onceDefinitions`; their kinds are `OnceHeaderClight.ScalarOnceKind` of
 `Runtime/Header/OnceCell.lean`): `OnceHeaderClight.scalarIdentifiers`, the identifiers of
 `lean_obj_once` with the functions of the read. Their cells are those of `lean_obj_once`
-(`lean_once_cell_t`, lines 3507-3512): the state word at offset 0 and the lock word at offset 4.
+(`lean_once_cell_t`, lines 3812-3817): the state word at offset 0 and the lock word at offset 4.
 -/
 
 namespace CertiLean.EmitC.OnceHeaderClight

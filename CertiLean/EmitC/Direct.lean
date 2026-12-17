@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EmitC.Direct.Body
 import CertiLean.EmitC.Direct.Ground
+import CertiLean.Tactic.LoweringCases
 
 /-!
 # The transparent C emitter
@@ -96,7 +97,7 @@ def emitDeclarationItems (context : Context)
         return [.functionDeclaration {
           linkage :=
             if info.declarationIsExternal then
-              .plain
+              .afterHeader info.declarationCName
             else
               .exported
           result := result
@@ -224,59 +225,17 @@ theorem emitDefinitionList_functionDefinition_mem
   | nil =>
       simp at declarationMember
   | cons head tail inductionHypothesis =>
-      simp only [List.mem_cons] at declarationMember
-      unfold emitDefinitionList at definitionsEmitted
-      cases headEmission :
-          emitFunctionDefinition context head with
-      | error error =>
-          simp only [headEmission, Bind.bind, Except.bind] at definitionsEmitted
-          cases definitionsEmitted
-      | ok emittedHead =>
-          cases emittedHead with
-          | none =>
-              cases tailEmission :
-                  emitDefinitionList context tail with
-              | error error =>
-                  simp only [headEmission, tailEmission, Bind.bind,
-                    Except.bind, Pure.pure, Except.pure] at definitionsEmitted
-                  cases definitionsEmitted
-              | ok tailItems =>
-                  simp only [headEmission, tailEmission, Bind.bind,
-                    Except.bind, Pure.pure, Except.pure] at definitionsEmitted
-                  injection definitionsEmitted with items_eq
-                  subst items
-                  cases declarationMember with
-                  | inl head_eq =>
-                      subst head
-                      rw [emitted] at headEmission
-                      cases headEmission
-                  | inr tailMember =>
-                      exact inductionHypothesis tailMember tailEmission
-          | some headDefinition =>
-              cases tailEmission :
-                  emitDefinitionList context tail with
-              | error error =>
-                  simp only [headEmission, tailEmission, Bind.bind,
-                    Except.bind, Pure.pure, Except.pure] at definitionsEmitted
-                  cases definitionsEmitted
-              | ok tailItems =>
-                  simp only [headEmission, tailEmission, Bind.bind,
-                    Except.bind, Pure.pure, Except.pure] at definitionsEmitted
-                  injection definitionsEmitted with items_eq
-                  subst items
-                  cases declarationMember with
-                  | inl head_eq =>
-                      subst head
-                      rw [emitted] at headEmission
-                      injection headEmission with definition_eq
-                      have actual_eq :
-                          definition = headDefinition :=
-                        Option.some.inj definition_eq
-                      subst headDefinition
-                      simp
-                  | inr tailMember =>
-                      exact List.mem_cons_of_mem _
-                        (inductionHypothesis tailMember tailEmission)
+      lowering_cases definitionsEmitted [emitDefinitionList] with emittedHead headDefinition tailItems
+      all_goals
+        subst items
+        rcases List.mem_cons.mp declarationMember with rfl | tailMember
+      · rw [emitted] at hheadDefinition
+        cases hheadDefinition
+        simp
+      · simp [inductionHypothesis tailMember htailItems]
+      · rw [emitted] at hheadDefinition
+        cases hheadDefinition
+      · exact inductionHypothesis tailMember htailItems
 
 /--
 Construct the declaration-and-definition section emitted between Lean's file
@@ -316,28 +275,10 @@ theorem emitFunctionSection_functionDefinition_mem
       emitFunctionSection context otherModuleNames localDeclarations =
         .ok unit) :
     .functionDefinition definition ∈ unit.items := by
-  unfold emitFunctionSection at sectionEmitted
-  cases declarationsEmission :
-      emitDeclarationList context
-        (otherModuleNames ++ localDeclarations.map (·.name)) with
-  | error error =>
-      simp only [declarationsEmission, Bind.bind, Except.bind] at sectionEmitted
-      cases sectionEmitted
-  | ok declarations =>
-      cases definitionsEmission :
-          emitDefinitionList context localDeclarations with
-      | error error =>
-          simp only [declarationsEmission, definitionsEmission,
-            Bind.bind, Except.bind] at sectionEmitted
-          cases sectionEmitted
-      | ok definitions =>
-          simp only [declarationsEmission, definitionsEmission,
-            Bind.bind, Except.bind, Pure.pure, Except.pure] at sectionEmitted
-          injection sectionEmitted with unit_eq
-          subst unit
-          exact List.mem_append_right declarations
-            (emitDefinitionList_functionDefinition_mem context
-              declarationMember emitted definitionsEmission)
+  lowering_cases sectionEmitted [emitFunctionSection] with declarations definitions
+  subst unit
+  exact List.mem_append_right declarations
+    (emitDefinitionList_functionDefinition_mem context declarationMember emitted hdefinitions)
 
 end CertiLean.EmitC.Direct
 
@@ -446,21 +387,9 @@ theorem emitTailAssignment_some {triple : TailCallTriple} {statement : Surface.S
       ∃ surfaceParameter, Direct.parameterExpression triple.1.1 = .ok surfaceParameter ∧
         statement = .assign surfaceParameter triple.2 := by
   obtain ⟨⟨parameter, argument⟩, surfaceArgument⟩ := triple
-  cases hsame : Direct.parameterEqualsArgument parameter argument with
-  | true =>
-      rw [emitTailAssignment_same hsame] at emitted
-      cases emitted
-  | false =>
-      cases hparameter : Direct.parameterExpression parameter with
-      | error error =>
-          simp only [emitTailAssignment, hsame, Bool.false_eq_true, ↓reduceIte, hparameter,
-            Bind.bind, Except.bind] at emitted
-          cases emitted
-      | ok surfaceParameter =>
-          rw [emitTailAssignment_changed hsame hparameter] at emitted
-          injection emitted with same
-          injection same with same
-          exact ⟨rfl, surfaceParameter, rfl, same.symm⟩
+  lowering_cases emitted [emitTailAssignment] with same surfaceParameter
+  case isTrue => cases emitted
+  exact ⟨by simpa using hsame, surfaceParameter, hsurfaceParameter, emitted.symm⟩
 
 /-- The declaration of the temporary `_tmp_<index>` initialized to the Surface-C argument, emitted by a buffered self
 tail call for one parameter; none if the argument is the parameter itself. -/
@@ -527,21 +456,9 @@ theorem emitTailDeclaration_some {entry : IndexedTailCallTriple} {statement : Su
           .declare .automatic surfaceType ("_tmp_" ++ toString entry.2)
             (some (.expression entry.1.2)) := by
   obtain ⟨⟨⟨parameter, argument⟩, surfaceArgument⟩, index⟩ := entry
-  cases hsame : Direct.parameterEqualsArgument parameter argument with
-  | true =>
-      rw [emitTailDeclaration_same hsame] at emitted
-      cases emitted
-  | false =>
-      cases htype : Direct.ofImpureType parameter.type with
-      | error error =>
-          simp only [emitTailDeclaration, hsame, Bool.false_eq_true, ↓reduceIte, htype,
-            Bind.bind, Except.bind] at emitted
-          cases emitted
-      | ok surfaceType =>
-          rw [emitTailDeclaration_changed hsame htype] at emitted
-          injection emitted with same
-          injection same with same
-          exact ⟨rfl, surfaceType, rfl, same.symm⟩
+  lowering_cases emitted [emitTailDeclaration] with same surfaceType
+  case isTrue => cases emitted
+  exact ⟨by simpa using hsame, surfaceType, hsurfaceType, emitted.symm⟩
 
 /-- The assignment of the temporary `_tmp_<index>` to the parameter, emitted by a buffered self tail call for one
 parameter; none if the argument is the parameter itself. -/
@@ -608,27 +525,10 @@ theorem emitTailCopy_some {entry : IndexedTailCallTriple} {statement : Surface.S
         Direct.parameterExpression entry.1.1.1 = .ok surfaceParameter ∧
         statement = .assign surfaceParameter (.local ("_tmp_" ++ toString entry.2) surfaceType) := by
   obtain ⟨⟨⟨parameter, argument⟩, surfaceArgument⟩, index⟩ := entry
-  cases hsame : Direct.parameterEqualsArgument parameter argument with
-  | true =>
-      rw [emitTailCopy_same hsame] at emitted
-      cases emitted
-  | false =>
-      cases htype : Direct.ofImpureType parameter.type with
-      | error error =>
-          simp only [emitTailCopy, hsame, Bool.false_eq_true, ↓reduceIte, htype,
-            Bind.bind, Except.bind] at emitted
-          cases emitted
-      | ok surfaceType =>
-          cases hparameter : Direct.parameterExpression parameter with
-          | error error =>
-              simp only [emitTailCopy, hsame, Bool.false_eq_true, ↓reduceIte, htype, hparameter,
-                Bind.bind, Except.bind] at emitted
-              cases emitted
-          | ok surfaceParameter =>
-              rw [emitTailCopy_changed hsame htype hparameter] at emitted
-              injection emitted with same
-              injection same with same
-              exact ⟨rfl, surfaceType, surfaceParameter, rfl, rfl, same.symm⟩
+  lowering_cases emitted [emitTailCopy] with same surfaceType surfaceParameter
+  case isTrue => cases emitted
+  exact ⟨by simpa using hsame, surfaceType, surfaceParameter, hsurfaceType, hsurfaceParameter,
+    emitted.symm⟩
 
 /-- The declaration `lean_object * x = _args[index];` that unpacks one parameter of a boxed entry. -/
 def emitBoxedArgumentEntry

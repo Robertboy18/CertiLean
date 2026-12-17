@@ -9,9 +9,9 @@ import CertiLean.ToClight.Scalar
 /-!
 # The Clight of the unsigned-integer functions of `lean.h`
 
-The pinned Lean 4.35.0 runtime header defines the `@[extern]` implementations of the `UInt8`,
+The pinned Lean 4.37.0 runtime header defines the `@[extern]` implementations of the `UInt8`,
 `UInt16`, `UInt32` and `UInt64` operations as `static inline` C functions with the same bodies at
-each width `uintN_t` (`lean.h`, lines 2158-2308); for `uint32_t` (lines 2233-2261):
+each width `uintN_t` in `lean.h`; for `uint32_t` (lines 2331-2359):
 
     static inline uint32_t lean_uint32_add(uint32_t a1, uint32_t a2) { return a1+a2; }
     static inline uint32_t lean_uint32_sub(uint32_t a1, uint32_t a2) { return a1-a2; }
@@ -234,7 +234,7 @@ def conversion (source target : Width) (first : Clight.Ident) : Clight.Function 
 def objectPointer (object : Clight.Ident) : Clight.CType :=
   .pointer (.struct object Clight.noAttr) Clight.noAttr
 
-/-- `lean_uintN_to_nat` for `N` = 8, 16 and 32 (`lean.h:2157`, `:2195`, `:2232`):
+/-- `lean_uintN_to_nat` for `N` = 8, 16 and 32 (`lean.h:2255`, `:2293`, `:2330`):
 
     static inline lean_obj_res lean_uint8_to_nat(uint8_t a) { return lean_usize_to_nat((size_t)a); }
 
@@ -259,7 +259,7 @@ def toNat (size : Clight.IntSize) (first temporary callee object : Clight.Ident)
         [.cast (.variable first (.int size .unsigned Clight.noAttr)) ScalarClight.uint64Type])
       (.return (some (.tempVariable temporary (objectPointer object))))
 
-/-- `lean_uint64_to_nat` (`lean.h:1644`):
+/-- `lean_uint64_to_nat` (`lean.h:1717`):
 
     static inline lean_obj_res lean_uint64_to_nat(uint64_t n) {
         if (LEAN_LIKELY(n <= LEAN_MAX_SMALL_NAT))
@@ -275,7 +275,7 @@ that reads the parameter from memory (`Clight1.RestoreLiftedBindings`): the cond
 `lean_object *(size_t)`) into the temporary `first` and the return of `first`, or the call of `big`
 (`lean_big_uint64_to_nat`, of the same type) into the temporary `second` and the return of
 `second`; `object` is the structure tag `lean_object` of the result type `lean_object *`
-(`objectPointer`). It is the body of `lean_usize_to_nat` (`lean.h:1635`) of the header with
+(`objectPointer`). It is the body of `lean_usize_to_nat` (`lean.h:1708`) of the header with
 `lean_big_uint64_to_nat` for `lean_big_usize_to_nat`, since `uint64_t` and `size_t` are one type
 on LP64. -/
 def uint64ToNat (parameter first second box big object : Clight.Ident) : Clight.Function where

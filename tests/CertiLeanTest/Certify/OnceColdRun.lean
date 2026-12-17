@@ -228,7 +228,7 @@ theorem sevenRun (state : CertiLean.Runtime.State) :
 /-- The reach of the result of `sevenRun` by `constructorsCheck_reach_cold`. -/
 theorem sevenReach (state : CertiLean.Runtime.State) :
     ConstructorReach (state.write ⟨`x⟩ (.tagged 7)).heap (.tagged 7) :=
-  constructorsCheck_reach_cold rfl (onceInitsAt_cold sevenKeeps) (sevenRun state) sevenChecked
+  constructorsCheck_reach_cold rfl rfl (onceInitsAt_cold sevenKeeps) (sevenRun state) sevenChecked
 
 /-- The source runs of the closed term `withBig._closed_0` keep the locals and the constructor
 reach and return a constructor-reach value (`ClosedInitRun.keepsReach`, for every closed term):
@@ -252,7 +252,7 @@ theorem bigReadReach {state final : CertiLean.Runtime.State} {result : SourceVal
             withBig.certified.init._closed_0.certified.input.code))))
       .empty state bigReadCode (.returned result final)) :
     ConstructorReach final.heap result :=
-  constructorsCheck_reach_cold rfl (onceInitsAt_cold closedKeeps) exec rfl
+  constructorsCheck_reach_cold rfl rfl (onceInitsAt_cold closedKeeps) exec rfl
 
 /-- info: #assert_axioms: checked 9, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -79,6 +79,41 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
     {program : CheckedProgram} {runtime : Runtime.Interface} {primitives : Runtime.Primitives}
     {projectionIds : ProjectionHeaderClight.Identifiers} {directContext : Direct.Context}
 
+/-- A reset decision entered with the known and held locals of an interior program point. -/
+abbrev CoveredResetDecisionFrom
+    (certified : Program.Certificate moduleName declarationNames output resolved runtimeBoundary
+      LP64ClightContext.context runtimeHeader main)
+    (program : CheckedProgram) (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (primitives : Runtime.Primitives)
+    (context : Direct.Context) (returnType : Expr) (caller : Clight.Function)
+    (signatures : Name → Option (CountedSignature certified program runtime))
+    (frame : List CertiLean.Runtime.Value) (finalHeadroom : Nat)
+    (sw : Source.Ownership.ResetSwitch) (token flag : FVarId) (indices : List Nat)
+    (known held : List FVarId) (room : Nat) (code : Code .impure) : Prop :=
+  let run := CoveredRunReady certified program runtime projectionIds primitives context returnType
+    caller signatures frame finalHeadroom
+  ResetDecisionReady certified program runtime primitives context caller signatures token flag
+    sw.masked (fun held budget => HeldReuseLeaf context token flag sw.masked indices sw.size
+      (fun param rest body => Direct.emitJoinPoints context body = .ok [] ∧
+        run budget (param :: rest) (ScalarSetChain.strip param body)) held)
+    (fun held budget body => Direct.emitJoinPoints context body = .ok [] ∧ run budget held body)
+    known held room code
+
+/-- A reset decision that finishes by returning from either a reuse join or deletion. Each leaf
+enters the covered return checker at its own budget and its own remaining owned locals. -/
+abbrev CoveredResetDecision
+    (certified : Program.Certificate moduleName declarationNames output resolved runtimeBoundary
+      LP64ClightContext.context runtimeHeader main)
+    (program : CheckedProgram) (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (primitives : Runtime.Primitives)
+    (context : Direct.Context) (returnType : Expr) (caller : Clight.Function)
+    (signatures : Name → Option (CountedSignature certified program runtime))
+    (frame : List CertiLean.Runtime.Value) (finalHeadroom : Nat)
+    (sw : Source.Ownership.ResetSwitch) (token flag : FVarId) (indices : List Nat)
+    (owned : List FVarId) (room : Nat) (code : Code .impure) : Prop :=
+  CoveredResetDecisionFrom certified program runtime projectionIds primitives context returnType
+    caller signatures frame finalHeadroom sw token flag indices [] (sw.masked ++ owned) room code
+
 /-- `CoveredJoinsReadyWith … returnType caller signatures frame finalHeadroom resetCalls headroom
 fact code`: `code` is ready from the headroom `headroom` at the source-state fact `fact`: a
 `CoveredCasesReady` body that emits no join point entered from `fact`, an object `cases` emitted as
@@ -91,7 +126,8 @@ its masked locals before the reset block of that local, whose reuse body is the 
 switch (`resetNested`), a `cases` on a byte emitted as an `if` whose arms are ready
 (`scalarCases`), a reset block whose body declares a join point with the body of a
 `resetReuseHeld` block and one with a body ready at the owned locals of the block, then branches on
-bytes to jumps to them, deleting the reset token before the second (`resetArms`), and a reset
+bytes to jumps to them, deleting the reset token before the second (`resetArms`), a reset whose
+byte decisions lead directly to reuse or deletion (`resetDecision`), and a reset
 block whose body is, after field reads, the reset block of one of its masked locals, whose inner
 reuse body runs held steps before the enclosing reuse switch (`resetReuseNestedHeld`), and such a
 block whose inner reset block is a chain of reset blocks nested at any depth
@@ -388,6 +424,37 @@ inductive CoveredJoinsReadyWith
       CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
         returnType caller signatures frame finalHeadroom resetCalls
         (headroom + cost + sw.masked.length) fact (.jp decl next)
+  /-- A reset whose body branches before choosing whether to reuse or delete this token. -/
+  | resetDecision {room fuel : Nat} {fact : CertiLean.Runtime.State → Prop}
+      {decl : FunDecl .impure} {next : Code .impure} {sw : Source.Ownership.ResetSwitch}
+      {token flag : Param .impure} {indices : List Nat} {owned : List FVarId}
+      (allowed : resetCalls = true)
+      (deleteHeader : Nonempty (DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
+        runtimeHeader))
+      (literalRefinement : CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
+      (switch : Source.Ownership.resetSwitchOf? fuel decl next = some sw)
+      (params : decl.params.toList = [token, flag])
+      (typed : Source.Ownership.resetArmsTyped next = true)
+      (declarationType : ∀ {declaration : LetDecl .impure} {rest : Code .impure},
+        next = .let declaration rest → declaration.type = ImpureType.uint8)
+      (discriminantType : directContext.localType sw.check = some ImpureType.uint8)
+      (releasedFresh : ∀ pair ∈ sw.released, sw.origin.name ≠ pair.1.name ∧
+        ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ pair.1.name)
+      (checkReleased : ∀ pair ∈ sw.released, pair.1.name ≠ sw.check.name)
+      (checkFresh : ∀ other ∈ sw.masked ++ owned, other.name ≠ sw.check.name)
+      (tokenFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ token.fvarId.name)
+      (flagFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ flag.fvarId.name)
+      (distinct : token.fvarId.name ≠ flag.fvarId.name)
+      (entry : ∀ state, fact state → CoveredFact frame (sw.origin :: owned) state ∧
+        (∀ cell, state.read sw.origin = some (.heap cell) →
+          ResetPositions sw.origin sw.released sw.masked indices state) ∧
+        ObjectLocalsBoxed directContext (sw.masked ++ owned) state)
+      (body : CoveredResetDecision certified program runtime projectionIds primitives directContext
+        returnType caller signatures frame finalHeadroom sw token.fvarId flag.fvarId indices
+        owned room decl.value) :
+      CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
+        returnType caller signatures frame finalHeadroom resetCalls (room + sw.masked.length) fact
+        (.jp decl next)
   /-- A nonpersistent `inc x n check false` with `n ≤ LEAN_RC_INC_MAX` (`small`) before a body
   that is ready at `nextFact`, when every increment by `n` of the value of `x` from a state of
   `fact` with `CountsFit n` reaches a state of `nextFact` (`transport`): ready from
@@ -1125,6 +1192,154 @@ abbrev CoveredJoinsReady
   CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
     returnType caller signatures frame finalHeadroom true
 
+/-- Run a covered reset decision to a counted return from its current held and known locals. -/
+theorem CoveredResetDecisionFrom.countedReturnRecursive
+    {functionDeclaration : Decl .impure}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation} {reserved : Block → Prop} {rootMemory : Memory.State}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {returnType : Expr} {finalHeadroom headroom : Nat} {frame : List CertiLean.Runtime.Value}
+    {code : Code .impure} {known held : List FVarId}
+    {sw : Source.Ownership.ResetSwitch} {token flag : FVarId} {indices : List Nat}
+    (projection_eq :
+      projectionIds = Program.GeneratedMainInlineHeader.identifiers.projection)
+    (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
+    (composites_eq : program.composites = GeneratedMain.Clight1Execution.Layout.composites)
+    (includes : RefCountRuntimeLayer.Includes runtime)
+    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
+    (incrementHeader :
+      OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+    (decrementHeader :
+      OwnershipDecrementHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
+        runtimeHeader)
+    (argumentsEnvironment :
+      ErasedLetProgramEnvironment certified program
+        runtime functionDeclaration directContext lowered.function)
+    (header :
+      Clight1.BoxHeader.HeaderBoundaryCertificate
+        LP64ClightContext.context runtimeHeader)
+    (constructorIncludes :
+      ConstructorRuntimeLayer.Includes runtime program projectionIds)
+    (setterIncludes : ScalarSetRuntimeLayer.Includes runtime program)
+    (objectSetHeader :
+      Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+    (tagHeader :
+      SetTagHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+    (setters : ScalarSetters program runtimeHeader)
+    (littleEndian : primitives.byteOrder = .little)
+    {signatures : Name → Option (CountedSignature certified program runtime)}
+    (runs : CoveredCallRuns program runtime projectionIds primitives signatures)
+    (around : CertiLean.Runtime.CallContractAround (signatureFlagsCosts signatures)
+      (signatureObjects signatures) primitives.call)
+    (laws : ∀ name, signatures name ≠ none → ∃ base : Runtime.Primitives,
+      CoveredCallRuns program runtime projectionIds base signatures ∧
+        ∀ ⦃callee args state later result⦄, primitives.call callee args state later result →
+          CertiLean.Runtime.CallImages base.call 3 callee args state later result)
+    (deleteHeader : DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+    (literalRefinement : CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
+    {root : Option LexicalRoot}
+    (structural :
+      JumpStructuralEnvironment program runtime projectionIds
+        directContext lowered functionContinuation root)
+    (ready : CoveredResetDecisionFrom certified program runtime projectionIds primitives
+      directContext returnType lowered.function signatures frame finalHeadroom sw token flag indices
+      known held headroom code)
+    (bounded : 1 + headroom < 2 ^ 31)
+    {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
+    {sourceJoins : JoinEnv} {clightTail : List Clight.Statement}
+    (tailed : Direct.emitJoinPoints directContext code = .ok [] → clightTail = []) :
+    CountedReturnRecursive program runtime primitives projectionIds directContext lowered
+      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+      returnType sourceJoins sourceResult headroom finalHeadroom (fun state =>
+        (ResetReuseEntryHeld directContext frame held sw.masked indices sw.size token flag state ∧
+          (state.read flag = some (.scalar (.uint8 1)) →
+            state.read token = some CertiLean.Runtime.Value.erased)) ∧
+        ∀ id ∈ known, state.CountedAt id) code root clightTail := by
+  have checkedProgramInput := argumentsEnvironment.checkedProgramInput
+  let functionNames := argumentsEnvironment.functionNames
+  have compatibility := programNatLiteralTargetCompatibilityAtDeclaration certified argumentsEnvironment.directContext_eq rfl
+  have directTarget : directContext.target = Surface.TargetModel.lp64 := compatibility.target_eq
+  refine ResetDecisionReady.countedRecursive (callContinuation := executionContinuation.callContinuation)
+    around argumentsEnvironment header literalRefinement includes decrementRefinement
+    checkedProgramInput decrementHeader functionNames projection_eq incrementHeader directTarget
+    certificate composites_eq compatibility setterIncludes setters littleEndian constructorIncludes
+    objectSetHeader laws deleteHeader ready ?_ ?_ bounded rfl tailed
+  · intro live budget code leaf leafBound continuation tail same _
+    cases leaf with
+    | @join reuseDecl _ _ _ _ _ param _ _ _ reuseSwitch target reuseParams byte
+        reference fits args types slow allocFresh kept positions fast fresh ready =>
+      refine LocatedEntryRelation.countedHeldReuseJoinCountedRecursive constructorIncludes
+        setterIncludes argumentsEnvironment objectSetHeader tagHeader setters littleEndian
+        compatibility header structural reuseSwitch target reuseParams byte reference
+        leafBound fits args types slow allocFresh kept positions fast fresh ?_
+      intro childCont childCall _ _ _ _ childLowering
+      have stores := ScalarSetChain.strip_chain param.fvarId reuseDecl.value
+      refine ScalarSetChain.coveredCountedRecursive setterIncludes argumentsEnvironment
+        setters littleEndian stores (.inr ready.1) (fun tailed => ?_)
+        childLowering.lowering.clightJoins_eq_nil
+      rw [tailed (stores.emitJoinPoints_eq.symm.trans ready.1)]
+      have returned := CoveredRunReady.countedReturnRecursive
+        (executionContinuation := childCont) (sourceJoins := sourceJoins.insert reuseDecl) (sourceResult := sourceResult)
+        (functionContinuation := functionContinuation) (targetLocals := targetLocals)
+        (rootAllocation := rootAllocation) (reserved := reserved) (rootMemory := rootMemory)
+        checkedProgramInput directTarget functionNames compatibility runs ready.2 leafBound root
+      unfold CountedReturnRecursive at returned
+      rw [childCall, same] at returned
+      exact returned
+  ·
+    intro live budget code leaf leafBound continuation tail same tailed
+    obtain rfl := tailed leaf.1
+    have returned := CoveredRunReady.countedReturnRecursive
+      (executionContinuation := continuation) (sourceJoins := sourceJoins)
+      (sourceResult := sourceResult) (functionContinuation := functionContinuation)
+      (targetLocals := targetLocals) (rootAllocation := rootAllocation)
+      (reserved := reserved) (rootMemory := rootMemory) checkedProgramInput directTarget
+      functionNames compatibility runs leaf.2 leafBound root
+    unfold CountedReturnRecursive at returned
+    rw [same] at returned
+    exact returned
+
+/-- Dispatch on a constructor in a runtime that contains the object-tag header. Each arm
+continues before its own join points, with the selected alternative and the preserved premises. -/
+theorem ObjectTagLayer.countedJoinsOfShape
+    {lowered : ToClight.LoweredFunction} {functionContinuation executionContinuation targetLocals}
+    {rootAllocation reserved rootMemory sourceJoins sourceResult resultRelation}
+    {typeName resultType discriminant alternatives discriminantType headroom}
+    {fact : Runtime.State → Prop} {extra clightTail root}
+    (layer : ObjectTagLayer program runtime)
+    (compatibility : NatLiteralTargetCompatibility directContext LP64ClightContext.context)
+    (absent : targetLocals layer.ids.objectTag = none)
+    (lookup : directContext.localType discriminant = some discriminantType)
+    (objectType : Direct.isObjectType discriminantType = true)
+    (shape : ∀ state value, fact state → state.read discriminant = some value →
+      ObjectTagDiscriminant state value)
+    (arms : ∀ alt ∈ (alternatives : List (Alt .impure)),
+      ∀ {surface initial final clight} (lowering : EmittedCodeLowering directContext
+          LP64ClightContext.context alt.getCode surface initial final clight)
+        (arm : ClightSemantics.Continuation (clightModel program runtime)),
+        arm.callContinuation = executionContinuation.callContinuation →
+        (caseAlternativesUseSwitch alternatives = false →
+          arm = ClightSemantics.Continuation.afterSourceSeq clightTail executionContinuation) →
+        LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+          projectionIds directContext lowered functionContinuation arm targetLocals rootAllocation
+          sourceJoins sourceResult resultRelation alt.getCode lowering.clightJoins root
+          (CountsReady headroom :: (fun _ state _ => fact state ∧
+            AltSelected primitives discriminant alt state) :: extra))
+    (keeps : ∀ premise ∈ extra, KeepsPreserveTarget premise := by intro _ member; cases member) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation
+      (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) clightTail root
+      (CountsReady headroom :: (fun _ state _ => fact state) :: extra) := by
+  obtain ⟨includes, ids, slice, identifier, leanObjectType⟩ := layer
+  obtain ⟨base, runtime_eq⟩ : ∃ base, runtime = IsScalarRuntimeLayer.extend base :=
+    ⟨runtime, (IsScalarRuntimeLayer.extend_eq_of_includes includes).symm⟩
+  subst runtime_eq
+  exact LocatedEntryRelation.countedObjectTagJoinsRecursive slice identifier leanObjectType
+    compatibility absent lookup objectType (.of_shape slice shape) arms keeps
+
 open CertiLean.EmitC.GeneratedMain in
 open CertiLean.EmitC.RuntimeRefinement in
 open CertiLean.EmitC.SemanticBridge in
@@ -1231,10 +1446,6 @@ theorem CoveredJoinsReady.countedReturnRecursive
     CountedReturnRecursive program runtime primitives ids.release.projection directContext lowered
       functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
       returnType sourceJoins sourceResult headroom finalHeadroom fact code root clightTail := by
-  obtain ⟨tagIncludes, tagIds, slice, identifier, leanObjectType⟩ := layer
-  obtain ⟨base, runtime_eq⟩ : ∃ base, runtime = IsScalarRuntimeLayer.extend base :=
-    ⟨runtime, (IsScalarRuntimeLayer.extend_eq_of_includes tagIncludes).symm⟩
-  subst runtime_eq
   induction ready generalizing executionContinuation sourceJoins clightTail with
   | cases ready joinPoints implies =>
       obtain rfl := tailed joinPoints
@@ -1243,18 +1454,15 @@ theorem CoveredJoinsReady.countedReturnRecursive
           (executionContinuation := executionContinuation) (targetLocals := targetLocals)
           (rootAllocation := rootAllocation) (reserved := reserved) (rootMemory := rootMemory)
           (sourceJoins := sourceJoins) (sourceResult := sourceResult) checkedProgramInput
-          directTarget functionNames compatibility runs
-          ⟨tagIncludes, tagIds, slice, identifier, leanObjectType⟩ objectTagAbsent ready bounded
-          root
+          directTarget functionNames compatibility runs layer objectTagAbsent ready bounded root
       intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts held
         sourceTyped rootExtension rootFrame execution
       exact body reservedValid rootAvoids rootBelow localsUnreserved located counts
         (implies _ held) sourceTyped rootExtension rootFrame execution
   | objectCases discriminantLookup objectType discriminantShape _ _ ih =>
       unfold CountedReturnRecursive CountedLocatedRecursiveWith
-      exact LocatedEntryRelation.countedObjectTagJoinsRecursive slice identifier leanObjectType
-        compatibility objectTagAbsent discriminantLookup objectType
-        (.of_shape slice discriminantShape)
+      exact layer.countedJoinsOfShape compatibility objectTagAbsent discriminantLookup objectType
+        discriminantShape
         (by
           intro alternative member _ _ _ _ lowering armContinuation same _
           have arm :=
@@ -1286,7 +1494,7 @@ theorem CoveredJoinsReady.countedReturnRecursive
           (sourceJoins := sourceJoins) (sourceResult := sourceResult) (clightTail := clightTail)
           (headroom := headroom) (resultRelation :=
             FramedResultRelation reserved rootMemory returnType
-              (CountedResultRelation program (IsScalarRuntimeLayer.extend base) primitives
+              (CountedResultRelation program runtime primitives
                 ids.release.projection executionContinuation.callContinuation targetLocals
                 rootAllocation finalHeadroom))
           projection_eq certificate composites_eq includes decrementRefinement
@@ -1327,7 +1535,7 @@ theorem CoveredJoinsReady.countedReturnRecursive
           (sourceJoins := sourceJoins) (sourceResult := sourceResult) (clightTail := clightTail)
           (headroom := headroom) (resultRelation :=
             FramedResultRelation reserved rootMemory returnType
-              (CountedResultRelation program (IsScalarRuntimeLayer.extend base) primitives
+              (CountedResultRelation program runtime primitives
                 ids.release.projection executionContinuation.callContinuation targetLocals
                 rootAllocation finalHeadroom))
           projection_eq certificate composites_eq includes decrementRefinement
@@ -1369,7 +1577,7 @@ theorem CoveredJoinsReady.countedReturnRecursive
           (sourceJoins := sourceJoins) (sourceResult := sourceResult) (clightTail := clightTail)
           (headroom := headroom) (frame := frame) (resultRelation :=
             FramedResultRelation reserved rootMemory returnType
-              (CountedResultRelation program (IsScalarRuntimeLayer.extend base) primitives
+              (CountedResultRelation program runtime primitives
                 ids.release.projection executionContinuation.callContinuation targetLocals
                 rootAllocation finalHeadroom))
           projection_eq certificate composites_eq includes decrementRefinement
@@ -1397,6 +1605,44 @@ theorem CoveredJoinsReady.countedReturnRecursive
         sourceTyped rootExtension rootFrame execution
       exact block reservedValid rootAvoids rootBelow localsUnreserved located counts
         (entry _ held) sourceTyped rootExtension rootFrame execution
+  | @resetDecision room fuel fact decl next sw token flag indices owned allowed deleteHeader
+      literalRefinement switch params typed declarationType discriminantType releasedFresh
+      checkReleased checkFresh tokenFresh flagFresh distinct entry tree =>
+      obtain ⟨deleteHeader⟩ := deleteHeader
+      obtain ⟨basePrimitives, baseRuns, images, around⟩ := laws allowed
+      let result := FramedResultRelation reserved rootMemory returnType
+        (CountedResultRelation program runtime primitives
+          ids.release.projection executionContinuation.callContinuation targetLocals rootAllocation
+          finalHeadroom)
+      have block := JumpStructuralEnvironment.countedCoveredResetEntryCellsErasedRecursive
+        (certified := certified) (cells := []) (guarded := []) (keep := fun _ => True)
+        (headroom := room) (indices := indices) (resultRelation := result) (frame := frame)
+        (sourceJoins := sourceJoins) (sourceResult := sourceResult) (clightTail := clightTail)
+        (executionContinuation := executionContinuation) (reserved := reserved)
+        (rootMemory := rootMemory) (rootAllocation := rootAllocation) (targetLocals := targetLocals)
+        projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
+        directTarget exclusive objectLayout namesNodup incrementHeader decrementHeader functionNames
+        compatibility argumentsEnvironment header structural switch params typed declarationType
+        discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct
+        nofun nofun (fun _ _ => trivial) (fun _ _ _ => trivial)
+        (by
+          intro bodyCont bodyCall _ _ _ _ lowering
+          have decision := CoveredResetDecisionFrom.countedReturnRecursive (sw := sw)
+            (executionContinuation := bodyCont) (sourceJoins := sourceJoins.insert decl)
+            (sourceResult := sourceResult) (reserved := reserved) (rootMemory := rootMemory)
+            (rootAllocation := rootAllocation) (targetLocals := targetLocals)
+            projection_eq certificate composites_eq includes decrementRefinement incrementHeader decrementHeader
+            argumentsEnvironment header constructorIncludes setterIncludes objectSetHeader tagHeader
+            setters littleEndian runs around (fun _ _ => ⟨basePrimitives, baseRuns, images⟩)
+            deleteHeader literalRefinement structural tree (by omega) lowering.lowering.clightJoins_eq_nil
+          unfold CountedReturnRecursive at decision
+          rw [bodyCall] at decision
+          intro valid avoids below unreserved _ _ _ _ _ located counts holds
+          exact decision valid avoids below unreserved located counts ⟨⟨holds.1, holds.2.2⟩, nofun⟩)
+      intro valid avoids below unreserved _ _ _ _ _ located counts holds
+      obtain ⟨covered, positions, boxed⟩ := entry _ holds
+      exact block valid avoids below unreserved located counts
+        ⟨⟨ResetCellsFact.nil_iff.mpr covered, positions, boxed⟩, trivial⟩
   | increment _ small transport _ ih =>
       have next :=
         ih (bounded := by omega) (executionContinuation := executionContinuation)
@@ -1449,7 +1695,7 @@ theorem CoveredJoinsReady.countedReturnRecursive
           (sourceJoins := sourceJoins) (sourceResult := sourceResult) (clightTail := clightTail)
           (headroom := headroom) (resultRelation :=
             FramedResultRelation reserved rootMemory returnType
-              (CountedResultRelation program (IsScalarRuntimeLayer.extend base) primitives
+              (CountedResultRelation program runtime primitives
                 ids.release.projection executionContinuation.callContinuation targetLocals
                 rootAllocation finalHeadroom))
           projection_eq certificate composites_eq includes decrementRefinement checkedProgramInput
@@ -1549,7 +1795,7 @@ theorem CoveredJoinsReady.countedReturnRecursive
             (sourceJoins := sourceJoins) (sourceResult := sourceResult) (clightTail := clightTail)
             (headroom := headroom) (resultRelation :=
               FramedResultRelation reserved rootMemory returnType
-                (CountedResultRelation program (IsScalarRuntimeLayer.extend base) primitives
+                (CountedResultRelation program runtime primitives
                   ids.release.projection executionContinuation.callContinuation targetLocals
                   rootAllocation finalHeadroom))
             projection_eq certificate composites_eq includes decrementRefinement
@@ -1595,7 +1841,7 @@ theorem CoveredJoinsReady.countedReturnRecursive
             (sourceJoins := sourceJoins) (sourceResult := sourceResult) (clightTail := clightTail)
             (headroom := headroom + cost) (resultRelation :=
               FramedResultRelation reserved rootMemory returnType
-                (CountedResultRelation program (IsScalarRuntimeLayer.extend base) primitives
+                (CountedResultRelation program runtime primitives
                   ids.release.projection executionContinuation.callContinuation targetLocals
                   rootAllocation finalHeadroom))
             projection_eq certificate composites_eq includes decrementRefinement
@@ -1679,7 +1925,7 @@ theorem CoveredJoinsReady.countedReturnRecursive
             (sourceJoins := sourceJoins) (sourceResult := sourceResult) (clightTail := clightTail)
             (innerHeadroom := innerHeadroom) (resultRelation :=
               FramedResultRelation reserved rootMemory returnType
-                (CountedResultRelation program (IsScalarRuntimeLayer.extend base) primitives
+                (CountedResultRelation program runtime primitives
                   ids.release.projection executionContinuation.callContinuation targetLocals
                   rootAllocation finalHeadroom))
             (pre := fun state => HolderFields innerOrigin count state ∧ innerPre state)
@@ -1710,17 +1956,18 @@ theorem CoveredJoinsReady.countedReturnRecursive
                     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ inside))))
                   (fresh _ List.mem_cons_self) (fresh _ (List.mem_cons_of_mem _ List.mem_cons_self)))
                 (LocatedRecursiveWith.withTrue_iff.mp next)))
-            (fun {_ _} => NestedResetReady.simulation projection_eq certificate composites_eq
-              includes decrementRefinement checkedProgramInput directTarget exclusive objectLayout
-              namesNodup incrementHeader decrementHeader functionNames compatibility
-              argumentsEnvironment header structural constructorIncludes setterIncludes
-              objectSetHeader tagHeader setters littleEndian literalRefinement inner (by omega)
-              (sourceJoins := sourceJoins.insert decl) (frame := frame) (cells := [])
-              (fun _ member => absurd member List.not_mem_nil) (keep := fun _ => True)
-              (fun _ _ => trivial) (fun _ _ _ => trivial) (fun _ _ => trivial)
-              (fun _ _ => trivial))
+            (fun {_ _} => NestedResetSimulationWith.true_iff.mpr (NestedResetReady.simulation
+              projection_eq certificate composites_eq includes decrementRefinement
+              checkedProgramInput directTarget exclusive objectLayout namesNodup incrementHeader
+              decrementHeader functionNames compatibility argumentsEnvironment header structural
+              constructorIncludes setterIncludes objectSetHeader tagHeader setters littleEndian
+              literalRefinement inner (by omega) (sourceJoins := sourceJoins.insert decl)
+              (frame := frame) (cells := []) (fun _ member => absurd member List.not_mem_nil)
+              (keep := fun _ => True) (fun _ _ => trivial) (fun _ _ _ => trivial)
+              (fun _ _ => trivial) (fun _ _ => trivial)))
             (by
               intro bodyContinuation bodyCall _ _ _ _ bodyLowering
+              refine LocatedRecursiveWith.withTrue_iff.mpr ?_
               exact LocatedEntryRelation.countedHeldReuseJoinCountedRecursive constructorIncludes
                 setterIncludes argumentsEnvironment objectSetHeader tagHeader setters
                 littleEndian compatibility header structural reuseSwitch reuseTarget reuseParams

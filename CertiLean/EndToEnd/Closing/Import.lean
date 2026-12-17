@@ -115,6 +115,30 @@ theorem exportedImports_eq_some {exports : List Ident} {definitions : List (Iden
       simp [exportedImports, absent] at assigned
   | _ => simp [exportedImports] at assigned
 
+/-- Tests whether a single declaration survives the link, without requiring other imports to
+remain unresolved. The lookup agrees with `definitionMap` when the right unit has unique names. -/
+def ProgramInput.keepEntryCheck (second : ProgramInput) (entry : Ident × GlobDef) : Bool :=
+  match second.definitions.lookup entry.1 with
+  | some other => entry.2.keepCheck other
+  | none => true
+
+/-- A checked declaration of the left unit remains in the merge, even if another declaration
+is replaced by an internal function. -/
+theorem ProgramInput.mem_merge_of_keepEntryCheck {first second : ProgramInput} {entry : Ident × GlobDef}
+    (unique : (second.definitions.map Prod.fst).Nodup) (member : entry ∈ first.definitions)
+    (kept : second.keepEntryCheck entry = true) : entry ∈ (first.merge second).definitions := by
+  apply List.mem_append_left
+  refine List.mem_map.mpr ⟨entry, member, ?_⟩
+  unfold linkEntry
+  rw [definitionMap_eq_lookup unique]
+  unfold keepEntryCheck at kept
+  cases found : second.definitions.lookup entry.1 with
+  | none => rfl
+  | some other =>
+      rw [found] at kept
+      change (entry.1, (entry.2.link? other).getD entry.2) = entry
+      rw [GlobDef.link?_getD_of_keepCheck kept]
+
 /-- A test that the in-place link of `first`, its identifiers renamed by `names`, with the
 definitions `second` (`linkEntry`) resolves each `EF_external` declaration of `first` to its import
 at `exportedImports exports second` (`Fundef.resolveImport` of `Fundef.importOf`). Where the
@@ -126,9 +150,10 @@ function. When the test holds, the premise `imported` of `ImportRuntimeLayer.lin
 holds (`ProgramInput.linkEntry_eq_resolveImport_of_importCheck`). -/
 def ProgramInput.importCheck (names : Ident → Ident) (exports : List Ident) (first : ProgramInput)
     (second : List (Ident × GlobDef)) : Bool :=
+  let right := numberedDefinitions second
   first.definitions.all fun
     | (identifier, .function (.external kind arguments result callingConvention)) =>
-        match definitionMap second (names identifier) with
+        match right.lookup (names identifier).toNat with
         | some (.function (.internal definition)) =>
             (match kind with
               | .external name _ =>
@@ -158,6 +183,7 @@ theorem ProgramInput.linkEntry_eq_resolveImport_of_importCheck {names : Ident �
           .function ((Fundef.external external arguments result callingConvention).resolveImport
             (Fundef.importOf (exportedImports exports second))) := by
   intro identifier external arguments result callingConvention member
+  simp only [importCheck, lookup_numberedDefinitions] at check
   have accepted := List.all_eq_true.mp check _ member
   simp only at accepted
   split at accepted

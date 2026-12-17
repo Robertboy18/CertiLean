@@ -182,6 +182,14 @@ contracts, `HeaderContractShapedModuleCallRefines` or `HeaderNatArithShapedModul
 over `[g]` (`JoinShaped.wrapperClaim?`, `Closing.Input.CalleeEntryReady.joinHeaderCallerRefines`),
 with `f.certified.shapes` as above.
 
+A body of `g` without join points of the counted self tail route of the contract scope
+(`ContractShaped.candidate?`, `Candidate.tailContract`), an object `cases` on a parameter whose
+arms call comparisons of the contract registry and `g` itself, as the body of
+`Lean.RArray.getImpl._redArg` does with `Nat.decLt`, is a callee too: `certify?` then takes the
+claim `HeaderContractShapedCallRefines` of `g` on that route and that of `f` at the runtime of the
+contracts, `HeaderContractShapedModuleCallRefines` over `[g]` (`JoinShaped.wrapperClaim?` with
+`JoinShaped.tailClaim`), with `f.certified.shapes` as above.
+
 The closing theorems hold for every body and callee of these forms; the route instantiates them at
 the body at hand. The claim is at level 1, with the premises `Shaped.premises` at the entry, those
 of `Shaped.countedPremises` when it is counted, or those of `Shaped.scalarPremises` when the callee
@@ -256,6 +264,12 @@ structure Candidate where
   Nat arithmetic operation of `lean.h` (`Calls.natArithNames`) (`joinCandidate?`): the route then
   takes the contract route of the join route for `g` (`JoinShaped.wrapperClaim?`). -/
   contract : Bool := false
+  /-- Whether the body of `g` is one of the counted self tail route of the contract scope
+  (`tailContractCandidate?`): `shaped` is its candidate of `ContractShaped.candidate?` with
+  `Shaped.Candidate.counted` unset, `argument` the parameter of the body passed at the first
+  parameter of `g` with a shape there, and the route takes the claim of `g` on that route
+  (`JoinShaped.wrapperClaim?` with `JoinShaped.tailClaim`). -/
+  tailContract : Bool := false
 
 /-- Whether the callee `g` of the candidate takes the join route: it has claims of that route
 (`Candidate.joinClaims`) or field claims (`Candidate.joinFields`). -/
@@ -533,13 +547,48 @@ def joinCandidate? (f : Name) (compiled? : Option (Except Evaluation.Error Evalu
       joinFields := fields, contract }
 
 /-- The candidate of the wrapper route in the definition `f` of the evaluation `compiled?` under
+`Config.lp64` whose callee `g` is a body of the counted self tail route of the contract scope
+(`Candidate.tailContract`), or `none`; `none` when the body is a candidate of the shaped route
+(`shaped?`). The body of `f` is `let y := g arguments; return x`, the module of `f` is `f` and `g`
+(`Module.members?`), the body of `g` has no join point (`CodeJoinFree.check`), calls `g` itself
+and has a candidate of `ContractShaped.candidate?`, and `f` passes a parameter of its own at each
+parameter of `g` with a shape there (`Shaped.Candidate.trees`, `Shaped.Candidate.objectShapes`).
+-/
+def tailContractCandidate? (f : Name) (compiled? : Option (Except Evaluation.Error Evaluation))
+    (shaped? : Option Shaped.Candidate) : MetaM (Option Candidate) := do
+  let (none, some (.ok evaluation)) := (shaped?, compiled?) | return none
+  let some index := evaluation.definitions.findIdx? (·.declaration.name == f) | return none
+  let some definition := evaluation.definitions[index]? | return none
+  let .code (.let declaration (.return _)) := definition.declaration.value | return none
+  let .fap callee arguments := declaration.value | return none
+  let some j := evaluation.definitions.findIdx? (·.declaration.name == callee) | return none
+  unless Module.members? evaluation index == some [index, j] do return none
+  let some member := evaluation.definitions[j]? | return none
+  let .code memberCode := member.declaration.value | return none
+  unless CodeJoinFree.check memberCode && (Module.codeCalls memberCode).contains callee do
+    return none
+  let some tail ← ContractShaped.candidate? member.declaration | return none
+  let claimed := tail.trees.map (·.1) ++ tail.objectShapes.map (·.1)
+  -- The parameter of `f` passed at each parameter of `g` with a shape, the first as `argument`.
+  let mut argument? : Option FVarId := none
+  for (parameter, passed) in member.declaration.params.zip arguments do
+    unless claimed.contains parameter.fvarId do continue
+    let .fvar localId := passed | return none
+    unless definition.declaration.params.any (·.fvarId == localId) do return none
+    argument? := argument? <|> some localId
+  let some argument := argument? | return none
+  return some { callee, shaped := { tail with counted := false }, argument, tailContract := true }
+
+/-- The candidate of the wrapper route in the definition `f` of the evaluation `compiled?` under
 `Config.lp64` (see the module documentation): that of `directCandidate?`, else that of
-`wrappedCandidate?`, else that of `joinCandidate?`, or `none`. -/
+`wrappedCandidate?`, else that of `joinCandidate?`, else that of `tailContractCandidate?`, or
+`none`. -/
 def candidate? (f : Name) (compiled? : Option (Except Evaluation.Error Evaluation))
     (shaped? : Option Shaped.Candidate) : MetaM (Option Candidate) := do
   if let some candidate ← directCandidate? f compiled? shaped? then return some candidate
   if let some candidate ← wrappedCandidate? f compiled? shaped? then return some candidate
-  joinCandidate? f compiled? shaped?
+  if let some candidate ← joinCandidate? f compiled? shaped? then return some candidate
+  tailContractCandidate? f compiled? shaped?
 
 /-- The candidate of the route for the definition `f` of the evaluation `compiled?` under
 `Config.lp64` whose body takes the place of the body of `g` (`Candidate.top`), or `none`; `none`
@@ -617,7 +666,7 @@ and its `let` values allocate no object with a scalar area, each by one kernel e
 `true`. With the kernel's heartbeats. -/
 def memberClaim (hooks : Module.Hooks) (f : Name) (leaf : Module.Member) (moduleP : Expr)
     (links : Expr × Expr) : TermElabM (Name × Nat) := do
-  let leafNs := f ++ `certified ++ `callee ++ leaf.name
+  let leafNs := certileanNamespace (← getEnv) f ++ `callee ++ leaf.name
   let checkName := leafNs ++ `shaped_check
   let unexpected := m!"wrapper: unexpected statement of {checkName}"
   let checkType ← instantiateMVars (← inferType (mkConst checkName))
@@ -671,7 +720,7 @@ def prefixMemberClaim (hooks : Module.Hooks) (f : Name) (leaf : Module.Member)
     (membersListE moduleP : Expr) (inputs : List Expr) (callees : Array (Module.Member × Nat))
     (headers : List Calls.HeaderNode) (links : Expr × Expr) :
     TermElabM (Array (Name × Nat) × Expr × Expr) := do
-  let calleeNs := f ++ `certified ++ `callee
+  let calleeNs := certileanNamespace (← getEnv) f ++ `callee
   let leafNs := calleeNs ++ leaf.name
   let unexpected :=
     m!"wrapper: unexpected statement of \
@@ -787,7 +836,7 @@ kernel's heartbeats of each. -/
 def scalarTail (hooks : Module.Hooks) (f : Name) (members : Array Module.Member)
     (inputE inlineE : Expr) (parameters : Array (Param .impure)) (arguments : Array (Arg .impure)) :
     TermElabM (Name × Name × Array (Name × Nat)) := do
-  let ns := f ++ `certified
+  let ns := certileanNamespace (← getEnv) f
   let some member := members[0]? | throwError "wrapper: {f} has no member"
   let calleeNs := ns ++ `callee ++ member.name
   let memberRefinesName := calleeNs ++ `refines
@@ -1086,7 +1135,7 @@ typed claim is the one over a type table (`ShapedTable.tableTyped?` at the type 
 def candidateTyped? (hooks : Module.Hooks) (f : Name) (candidate : Candidate)
     (passed : List (FVarId × FVarId)) (refinesType : Expr) :
     TermElabM (Option (Name × Name × Array (Name × Nat))) := do
-  let ns := f ++ `certified
+  let ns := certileanNamespace (← getEnv) f
   let declarationE := mkConst (ns ++ `declaration)
   if candidate.join then
     unless candidate.joinFields.isEmpty do return none
@@ -1120,7 +1169,7 @@ def certifyOne? (hooks : Module.Hooks) (candidate? : Option Candidate) (module :
   let some candidate := candidate? | return none
   let [index] := module.members | return none
   let f := module.f
-  let ns := f ++ `certified
+  let ns := certileanNamespace (← getEnv) f
   let g := candidate.callee
   let some j := module.evaluation.definitions.findIdx? (·.declaration.name == g) | return none
   let leafPositions := candidate.leaves.toList.map (·.1)
@@ -1623,7 +1672,7 @@ def certifyWrapped? (hooks : Module.Hooks) (candidate : Candidate) (module : Mod
     TermElabM (Option Shaped.Outcome) := do
   let [index] := module.members | return none
   let f := module.f
-  let ns := f ++ `certified
+  let ns := certileanNamespace (← getEnv) f
   let g := candidate.callee
   let evaluation := module.evaluation
   let some j := evaluation.definitions.findIdx? (·.declaration.name == g) | return none
@@ -1835,7 +1884,8 @@ def certifyWrapped? (hooks : Module.Hooks) (candidate : Candidate) (module : Mod
 module data `module` of `f` whose members are `[index]` for the position `index` of `f` in the
 evaluation: `certifyWrapped?` when the callee of the body is itself a wrapper
 (`Candidate.wrapped`), `JoinShaped.wrapperClaim?` when it takes the contract route of the join
-route (`Candidate.contract`), else `certifyOne?`. `some` with the theorems it adds, or `none`,
+route (`Candidate.contract`) or the counted self tail route of the contract scope
+(`Candidate.tailContract`), else `certifyOne?`. `some` with the theorems it adds, or `none`,
 with the environment restored, when it does not take the body. The constants `input`, `ready`,
 `function`, `declaration` and `code` under `f.certified` exist, `input` is evaluated with the
 inline-closure header, and `ready` is the `LineCalleeReady` of `input`. -/
@@ -1843,8 +1893,10 @@ def certify? (hooks : Module.Hooks) (candidate? : Option Candidate) (module : Mo
     TermElabM (Option Shaped.Outcome) := do
   let some candidate := candidate? | return none
   if candidate.wrapped then return ← certifyWrapped? hooks candidate module
-  unless candidate.contract do return ← certifyOne? hooks candidate? module
-  -- The contract route of the join route for `g`: the module of `f` is `f` and `g`.
+  unless candidate.contract || candidate.tailContract do
+    return ← certifyOne? hooks candidate? module
+  -- The contract route of the join route or the counted self tail route of the contract scope
+  -- for `g`: the module of `f` is `f` and `g`.
   let [index] := module.members | return none
   let some j := module.evaluation.definitions.findIdx? (·.declaration.name == candidate.callee)
     | return none
@@ -1857,5 +1909,6 @@ def certify? (hooks : Module.Hooks) (candidate? : Option Candidate) (module : Mo
   JoinShaped.wrapperClaim? hooks { module with members := [index, j] } index j
     candidate.joinClaims candidate.joinFields
     (argumentContext passed (mkApp (mkConst ``Option.none [.zero]) (mkConst ``ObjectShape)))
+    (if candidate.tailContract then some candidate.shaped else none)
 
 end CertiLean.Tactic.Certify.Wrapper

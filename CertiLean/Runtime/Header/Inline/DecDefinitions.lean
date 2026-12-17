@@ -583,7 +583,58 @@ def decFunction
     (ids : CtorReleaseHeaderClight.Identifiers) : Clight.Function :=
   Clight1Header.withoutLiftedLocals (CtorReleaseHeaderClight.decFunction ids)
 
+/-- Resolve the Clight1 `lean_dec` definition with the same identifier tables as the runtime header. -/
+def decEntry (context : ToClight.Context) : Result (Clight.Ident × Clight.Function) := do
+  let inlineIds ← InlineHeaderClight.identifiers context
+  let initializationIds ← RuntimeHeaderClight.identifiers context
+  let ids ← identifiers context inlineIds initializationIds
+  pure (ids.release.dec, decFunction ids.release)
+
 end CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight
+
+namespace CertiLean.EmitC.GeneratedMain.Clight1Execution.RefCount
+
+open CertiLean.CompCert.V318
+
+/-- The Clight1 read of the parameter `o`. -/
+def objectArgument (ids : CtorReleaseHeaderClight.Identifiers) : Clight.Expr :=
+  .variable ids.projection.objectParameter ids.projection.objectPointerType
+
+/-- The Clight1 call `t = lean_is_scalar(o)` of `lean_dec`. -/
+def isScalarCall (ids : CtorReleaseHeaderClight.Identifiers) : Clight.Statement :=
+  .call (some ids.projection.callTemporary)
+    (CtorReleaseHeaderClight.isScalarFunctionExpression ids) [objectArgument ids]
+
+/-- The Clight1 call `lean_dec_ref(o)` of `lean_dec`. -/
+def decRefCall (ids : CtorReleaseHeaderClight.Identifiers) : Clight.Statement :=
+  .call none (CtorReleaseHeaderClight.decRefFunctionExpression ids) [objectArgument ids]
+
+/-- The Clight1 body of `lean_dec`, when its call temporary is not the parameter `o`. -/
+theorem decFunction_body (ids : CtorReleaseHeaderClight.Identifiers)
+    (callDistinct :
+      ids.projection.callTemporary ≠ ids.projection.objectParameter) :
+    (DataRuntimeHeaderClight.decFunction ids).body =
+      .sequence (isScalarCall ids)
+        (.ifThenElse
+          (.unary .notBool (CtorReleaseHeaderClight.scalarCondition ids)
+            ScalarClight.signedIntType)
+          (decRefCall ids) .skip) := by
+  simp [DataRuntimeHeaderClight.decFunction,
+    Clight1Header.withoutLiftedLocals,
+    Clight1.RestoreLiftedBindings.function,
+    Clight1.RestoreLiftedBindings.statement,
+    Clight1.RestoreLiftedBindings.expression,
+    Clight1.RestoreLiftedBindings.bindingType?,
+    CtorReleaseHeaderClight.decFunction,
+    CtorReleaseHeaderClight.isScalarCall,
+    CtorReleaseHeaderClight.decRefCall,
+    CtorReleaseHeaderClight.scalarCondition,
+    CtorReleaseHeaderClight.isScalarFunctionExpression,
+    CtorReleaseHeaderClight.decRefFunctionExpression,
+    ObjectHeaderIdentifiers.objectArgument,
+    isScalarCall, decRefCall, objectArgument, Ne.symm callDistinct]
+
+end CertiLean.EmitC.GeneratedMain.Clight1Execution.RefCount
 
 /- Realized here, once, for the modules that use them (each would otherwise realize its own copy): the equation
 lemmas of the definitions below (`eq_<n>`, with the `else_eq` lemmas of their `_sparseCasesOn_<n>` definitions). -/

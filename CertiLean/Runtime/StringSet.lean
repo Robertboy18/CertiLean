@@ -111,7 +111,7 @@ theorem utf8SetAux_of_le (c : Char) :
 /-- The encoding of the characters of a string is its bytes. -/
 theorem flatMap_toList (text : String) :
     text.toList.flatMap String.utf8EncodeChar = text.toByteArray.data.toList := by
-  rw [← String.utf8Encode_toList, List.utf8Encode, List.toList_data_toByteArray]
+  rw [← String.utf8Encode_toList, List.utf8Encode]
 
 /-- The encoding of the characters of a string has its UTF-8 size. -/
 theorem length_flatMap_toList (text : String) :

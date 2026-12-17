@@ -210,7 +210,8 @@ theorem decode_sharedApplyClosure
         CertiLean.Runtime.ReferenceDecrement (.heap address) 1 false false none returnState
           state' := by
   obtain ⟨address, object, function, fixedArgs, incremented, returnState, rfl, lookup, notOne,
-    payload, positive, bound, increments, run, release⟩ := applied
+    payload, positive, bound, increments, run, release⟩ :=
+    CertiLean.Runtime.sharedApplyClosure_iff_referenceDecrement.mp applied
   cases related with
   | cons closureRelated argumentsRelated =>
     obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp closureRelated
@@ -470,7 +471,8 @@ theorem exists_sharedCallWith {program : CheckedProgram} {base : Runtime.Interfa
         (∀ premise ∈ extra, premise finalAllocation state' finalMemory) ∧
         finalAllocation.ValueRelation result resultValue := by
   obtain ⟨address, object, function, fixedArgs, incremented, returnState, rfl, lookup, notOne,
-    payload, positive, bound, sourceIncrements, run, release⟩ := shared
+    payload, positive, bound, sourceIncrements, run, release⟩ :=
+    CertiLean.Runtime.sharedApplyClosure_iff_referenceDecrement.mp shared
   cases related with
   | cons closureRelated argumentsRelated =>
   obtain ⟨below, rfl⟩ := EmbeddedValueRelation.heap_iff.mp closureRelated

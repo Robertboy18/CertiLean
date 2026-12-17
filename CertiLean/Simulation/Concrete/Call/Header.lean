@@ -189,32 +189,8 @@ theorem Prim.rowCall?
     {state finalState : CertiLean.Runtime.State}
     {result : CertiLean.Runtime.Value}
     (call : Source.Model.Prim name arguments state finalState result) :
-    finalState = state ∧ Source.Model.rowCall? name arguments = some result := by
-  cases call with
-  | row call => exact ⟨rfl, call⟩
-  | cAlias canonical ne _ =>
-      exact absurd (Source.rowOf?_mem named) (Source.not_mem_rowNames_of_mem_externNames _
-        ((Source.eq_or_mem_of_canonical canonical).resolve_left ne))
-  | uintToNat kindNamed =>
-      exact absurd (Source.rowOf?_mem named) (Source.Model.narrowToNatNames_facts _
-        (Source.ScalarKind.mem_narrowToNatNames kindNamed)).2.2
-  | uintOfNat kindNamed =>
-      exact absurd (Source.rowOf?_mem named) (Source.Model.ofNatNames_facts _
-        (Source.ScalarKind.ofNatName_mem kindNamed)).2.2.1
-  | intOfInt kindNamed =>
-      exact absurd (Source.rowOf?_mem named) (Source.Model.ofIntNames_facts _
-        (Source.ScalarKind.ofIntName_mem kindNamed)).2.2.1
-  | uintOfBitVec kindNamed =>
-      exact absurd (Source.rowOf?_mem named) (Source.Model.ofBitVecNames_facts _
-        (Source.ScalarKind.ofBitVecName_mem kindNamed)).2.2.1
-  | intArith =>
-      exact absurd (Source.rowOf?_mem named) (Source.Model.IntOp.facts ‹Source.Model.IntOp›).2.2.1
-  | _ =>
-      -- the step's name is in `externNames` (by its index, as in
-      -- `Source.Model.Prim.of_rowCall?`), so it has no header row: no `decide` of `Name` equality
-      -- against every row name
-      exact absurd (Source.rowOf?_mem named)
-        (Source.not_mem_rowNames_of_mem_externNames _ (by mem_by_index))
+    finalState = state ∧ Source.Model.rowCall? name arguments = some result :=
+  Source.Model.Prim.row_inv (Source.rowOf?_mem named) call
 
 /-- **The header-row externs refine.** For every injective naming `ident` of the C names and every
 module `P` that declares no header-row extern, the modeled externs

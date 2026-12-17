@@ -15,11 +15,11 @@ join points; both take the world token, a parameter of the void type `lcVoid`, w
 leaves out of the parameters of their C functions.
 
 The theorem of the covered route for a wrapper of a joins member
-(`Closing.Input.coveredJoinsWrapperRefines`) has no premise that the parameters of the member or
-of the wrapper are not void, and concludes `CoveredJoinsPresentEntryRefines`, at the C arguments of
-the parameters that are not void. The wrapper below still stays rejected: it passes the erased
-argument `◾` at the void parameter of its member, and the call check of the covered route takes
-only calls whose arguments are all variables.
+(`Closing.Input.coveredJoinsWrapperPresentRefines`) has no premise that the parameters of the
+member or of the wrapper are not void, and concludes `CoveredJoinsPresentEntryRefines`, at the C
+arguments of the parameters that are not void. Its call check `BodyModule.coveredPresentCallAt`
+takes the erased argument `◾` at the void parameter of the member and locals at the others, so
+the wrapper below is certified, for every program of this form.
 -/
 
 open Lean Lean.Compiler.LCNF
@@ -33,9 +33,7 @@ def rightIO {α β : Type} (s : α ⊕ β) : EIO Nat (Option β) :=
   | .inr b => pure (some b)
   | .inl _ => pure none
 
-/--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Heap.JoinsWrapperVoid.rightIO (witness hole, without node checks): let _x.25 := CertiLeanTest.Heap.JoinsWrapperVoid.rightIO._redArg s.23 ◾; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean rightIO
 

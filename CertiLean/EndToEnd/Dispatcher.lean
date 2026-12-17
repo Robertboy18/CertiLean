@@ -226,6 +226,24 @@ private theorem refCount_dispatcherName (named : external = .external name signa
 
 end Names
 
+/-- A named external call of the generated runtime either comes from its base unchanged or has a
+dispatcher name, for any choice of projection identifiers. -/
+theorem baseCall_or_dispatcherName {base : Runtime.Interface} {program : CheckedProgram}
+    {ids : ProjectionHeaderClight.Identifiers} {name : String} {signature : Clight.Signature}
+    {arguments : List Value} {memory finalMemory : Memory.State} {trace : base.Trace}
+    {result : Value} (call : (GeneratedRuntime base program ids).externalCall
+      (.external name signature) arguments memory trace result finalMemory) :
+    base.externalCall (.external name signature) arguments memory trace result finalMemory ∨
+      DispatcherName name := by
+  rcases call with (((((baseCall | closure) | constructor) | boxing) | scalar) | setter) | count
+  · exact Or.inl baseCall
+  · exact Or.inr (closure_nonReleaseName rfl closure).1
+  · exact Or.inr (constructor_nonReleaseName rfl constructor).1
+  · exact Or.inr (scalarBoxing_nonReleaseName rfl boxing).1
+  · exact Or.inr (isScalar_nonReleaseName rfl scalar).1
+  · exact Or.inr (scalarSet_nonReleaseName rfl setter).1
+  · exact Or.inr (refCount_dispatcherName rfl count)
+
 /-- **The dispatcher calls only runtime functions by name**: every call of `dispatcher program`
 at an `EF_external` function is at a function whose C name starts with `lean_` and is not
 `lean_internal_panic_unreachable`, by cases on the six data layers over the closure layer
@@ -235,13 +253,7 @@ theorem dispatcherName_of_externalCall {program : CheckedProgram} {name : String
     {memory finalMemory : Memory.State} {trace : Unit} {result : Value}
     (call : (dispatcher program).externalCall (.external name signature) arguments memory
       trace result finalMemory) : DispatcherName name := by
-  rcases externalCall_dispatcher_iff.mp call with call | call | call | call | call | call
-  · exact (closure_nonReleaseName rfl call).1
-  · exact (constructor_nonReleaseName rfl call).1
-  · exact (scalarBoxing_nonReleaseName rfl call).1
-  · exact (isScalar_nonReleaseName rfl call).1
-  · exact (scalarSet_nonReleaseName rfl call).1
-  · exact refCount_dispatcherName rfl call
+  exact (baseCall_or_dispatcherName (base := Runtime.Interface.empty) call).resolve_left id
 
 /-- The dispatcher has no call at an `EF_external` function whose C name does not start with
 `lean_`, such as a function `lp_...` of a compiled Lean module. -/

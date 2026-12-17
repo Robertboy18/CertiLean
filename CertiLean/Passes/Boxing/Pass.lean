@@ -14,9 +14,8 @@ import CertiLean.Passes.ElimDead.Sound
 Certificates that connect one actual run of the `explicitBoxing` pass to the
 semantic results of `Passes.Boxing.Preservation`. `ExplicitBoxingPassRun` records a
 successful run of `explicitBoxing` in `CompilerM` over `CoreM` on given input and output
-arrays, with the contexts, states and world token. `boxedTypeForExplicitBoxing` specifies
-the compiler's private `Expr.boxed` helper, which fixes the types in boxed-wrapper
-signatures.
+arrays, with the contexts, states and world token. The wrapper signatures use the compiler's
+`ImpureType.Lean.Expr.boxed` directly.
 
 The pass runs `elimDeadVars` on each boxed body. `ExplicitDeadEliminationCertificate` covers
 that stage with a `DeadCodeTrace` from the empty used-local set and evidence that is either
@@ -52,25 +51,7 @@ open Lean.Compiler.LCNF
 namespace Runtime
 
 /--
-Transparent specification of Lean 4.35's private `Expr.boxed` helper used by
-`explicitBoxing`.
--/
-def boxedTypeForExplicitBoxing : Expr → Expr
-  | ImpureType.object
-  | ImpureType.float
-  | ImpureType.float32
-  | ImpureType.uint64 =>
-      ImpureType.object
-  | ImpureType.void
-  | ImpureType.tagged
-  | ImpureType.uint8
-  | ImpureType.uint16 =>
-      ImpureType.tagged
-  | _ =>
-      ImpureType.tobject
-
-/--
-An exact successful execution of Lean 4.35's exported
+An exact successful execution of Lean 4.37's exported
 `explicitBoxing` pass.
 
 The relation retains both state layers and the real-world token so that it
@@ -85,8 +66,8 @@ structure ExplicitBoxingPassRun
   coreContext : Core.Context
   coreState : Core.State
   finalCoreState : Core.State
-  ioState : Void IO.RealWorld
-  finalIOState : Void IO.RealWorld
+  ioState : ST.Internal.Void IO.RealWorld
+  finalIOState : ST.Internal.Void IO.RealWorld
   run_eq :
     (((explicitBoxing.run sourceDecls compilerContext).run compilerState)
         |>.run coreContext coreState) ioState =
@@ -277,7 +258,7 @@ structure ExplicitBoxedParam
   binderName :
     target.binderName = source.binderName
   type :
-    target.type = boxedTypeForExplicitBoxing source.type
+    target.type = ImpureType.Lean.Expr.boxed source.type
   borrow :
     target.borrow = false
 
@@ -307,7 +288,7 @@ structure ExplicitBoxingWrapperDecl
   levelParams :
     target.levelParams = []
   type :
-    target.type = boxedTypeForExplicitBoxing source.type
+    target.type = ImpureType.Lean.Expr.boxed source.type
   params :
     ExplicitBoxedParams source.params target.params
   safe :
@@ -328,7 +309,7 @@ structure ExplicitBoxingWrapperDecl
     plan.resultType = source.type
   boxedResultType :
     plan.boxedResultType =
-      boxedTypeForExplicitBoxing source.type
+      ImpureType.Lean.Expr.boxed source.type
   value :
     target.value = .code plan.body
 

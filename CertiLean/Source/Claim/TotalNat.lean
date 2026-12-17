@@ -77,8 +77,7 @@ theorem Refines.returns_tagged
   -- The statement does not mention the projection-helper identifiers, so any will do.
   obtain ⟨entryLocals, rootAllocation, traces, targetState, steps, related⟩ :=
     refines runtime literalPrimitives holds
-      ⟨⟨.one, .one, .one, .one, .one, .one⟩, .one, .one, .one, .one, .one, .one,
-        .one, .one, .one, .one, .one, .one, .one, .one, .one, .one⟩
+      (by repeat' first | exact Clight.Positive.one | constructor)
       arguments typed initialMemory continuation _ execution
   cases targetState with
   | returning value finalContinuation finalMemory =>
@@ -221,6 +220,39 @@ theorem totalCorrect_of_silentStopRuns {A B : Type} {program : CheckedProgram}
   · rintro a x ⟨hx, hk⟩
     obtain ⟨v, _, _, steps, hrep⟩ := run a x hx
     exact ⟨v, clightSystem_ends_of_internalSteps hk steps, hrep⟩
+
+/-- A scalar return at every runtime gives total correctness when its value represents the
+source result: use the return at the silent runtime, where every step on the run is internal. -/
+theorem totalCorrect_of_representedReturns {A B : Type} {program : CheckedProgram} {function : Clight.Function}
+    {args : A → List Scalar} {out : A → Scalar} {f : A → B} {Rep : B → Concrete.Value → Prop}
+    {distinguishes : ∀ left right value, Rep left value → Rep right value → left = right}
+    (returned : ∀ input, Returns program function (args input) (out input))
+    (represented : ∀ input, Rep (f input) (scalarValue (out input)))
+    (runtime : Concrete.Runtime.Interface) :
+    TotalCorrect (clightSystem program runtime function)
+      (clightCallInputs program runtime fun input => (args input).map scalarValue)
+      (clightValueOutputs program runtime Rep distinguishes) f := by
+  apply totalCorrect_of_silentStopRuns
+  intro input memory
+  obtain ⟨traces, final, runs⟩ := returned input runtime.silent memory .stop
+  exact ⟨_, traces, final, runs, represented input⟩
+
+/-- A byte-encoded index with a tagged-word return satisfies the original tagged-Nat total
+at every runtime. The encoding bounds the result on every input, not just on some calls. -/
+theorem totalCorrect_of_byteIndexReturns {A : Type} {program : CheckedProgram} {function : Clight.Function}
+    {encode : A → UInt8} {index : A → Nat} (encoded : ∀ input, (encode input).toNat = index input)
+    (returned : ∀ input, Returns program function [.uint8 (encode input)]
+      (.uint64 (Concrete.Runtime.taggedWord (index input)))) (runtime : Concrete.Runtime.Interface) :
+    TotalCorrect (clightSystem program runtime function)
+      (clightCallInputs program runtime fun input => [scalarValue (.uint8 (encode input))])
+      (clightValueOutputs program runtime (MemRep.nat.holds Memory.empty)
+        (MemRep.nat.functional Memory.empty)) index := by
+  refine totalCorrect_of_representedReturns (args := fun input => [.uint8 (encode input)])
+    (out := fun input => .uint64 (Concrete.Runtime.taggedWord (index input))) returned ?_ runtime
+  intro input
+  refine ⟨?_, rfl⟩
+  rw [← encoded input]
+  exact Nat.lt_trans (encode input).toNat_lt_size (by decide)
 
 /-- **Level 3 at Clight at every runtime, from the runs of the silent runtime.** If every
 represented call of `function` has a run in `clightModel program runtime.silent` that returns a

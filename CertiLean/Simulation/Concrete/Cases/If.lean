@@ -512,20 +512,9 @@ theorem uint8Tag
   · rw [← targetValue_eq]
     exact read.evaluation
 
-/--
-**The optimized `if` on a byte, with arms at their join points.** Let a `cases` block on a
-discriminant of LCNF type `UInt8` have optimized-`if` alternatives (`OptimizedIfAlternatives`,
-that is `[ctor, ctor]` or `[ctor, default]`), followed by the Clight statements `clightTail` at a
-located entry anchored at `root`. If, for every arm that the byte of the discriminant selects
-(`selectAlt?`) and every lowering of the arm, every located entry of the arm followed by the join
-points of that lowering (`EmittedCodeLowering.clightJoins`), at the same root, target
-temporaries, world and memory, with an execution of the arm from the same source state, has a
-recursive simulation for `resultRelation` followed by those join points under the continuation of
-the `if` followed by `clightTail`, then every execution of the block has a recursive simulation
-for `resultRelation` followed by `clightTail` under `executionContinuation`. The dispatch
-evaluates the condition without changing the target state.
--/
-theorem scalarIfJoinsSimulationSelected
+section ScalarIf
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -560,6 +549,23 @@ theorem scalarIfJoinsSimulationSelected
       NatLiteralTargetCompatibility directContext LP64ClightContext.context)
     (discriminantType :
       directContext.localType discriminant = some ImpureType.uint8)
+
+include shape compatibility discriminantType
+
+/--
+**The optimized `if` on a byte, with arms at their join points.** Let a `cases` block on a
+discriminant of LCNF type `UInt8` have optimized-`if` alternatives (`OptimizedIfAlternatives`,
+that is `[ctor, ctor]` or `[ctor, default]`), followed by the Clight statements `clightTail` at a
+located entry anchored at `root`. If, for every arm that the byte of the discriminant selects
+(`selectAlt?`) and every lowering of the arm, every located entry of the arm followed by the join
+points of that lowering (`EmittedCodeLowering.clightJoins`), at the same root, target
+temporaries, world and memory, with an execution of the arm from the same source state, has a
+recursive simulation for `resultRelation` followed by those join points under the continuation of
+the `if` followed by `clightTail`, then every execution of the block has a recursive simulation
+for `resultRelation` followed by `clightTail` under `executionContinuation`. The dispatch
+evaluates the condition without changing the target state.
+-/
+theorem scalarIfJoinsSimulationSelected
     (located :
       LocatedEntryRelation program runtime projectionIds
         directContext lowered.function lowered.stringTable
@@ -760,40 +766,6 @@ evaluates the condition without changing the target state. `LocatedRecursiveWith
 selection.
 -/
 theorem scalarIfSimulation
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {loweringState : ToClight.State}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {targetMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceState : Runtime.State}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {typeName : Name}
-    {resultType : Expr}
-    {discriminant : FVarId}
-    {alternatives : List (Alt .impure)}
-    {info : CtorInfo}
-    {thenCode elseCode : Code .impure}
-    {clightTail : List Clight.Statement}
-    {root : Option LexicalRoot}
-    (shape : OptimizedIfAlternatives alternatives info thenCode elseCode)
-    (compatibility :
-      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
-    (discriminantType :
-      directContext.localType discriminant = some ImpureType.uint8)
     (armsJoins :
       ∀ alt ∈ alternatives,
         Direct.emitJoinPoints directContext alt.getCode = .ok [])
@@ -835,6 +807,8 @@ theorem scalarIfSimulation
   have joins_eq : lowering.clightJoins = [] := lowering.clightJoins_eq_nil (armsJoins alt mem)
   rw [joins_eq] at armLocated ⊢
   exact arms alt mem armLocated armExecution
+
+end ScalarIf
 
 end LocatedEntryRelation
 

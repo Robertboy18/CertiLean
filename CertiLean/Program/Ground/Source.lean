@@ -973,37 +973,33 @@ theorem groundArgs_eval {heap : Heap} {locals : List (FVarId × GroundLocal)}
     (holds : LocalsHold functions heap locals state) :
     ∀ {objects : List GroundValue}, arguments.mapM (groundArg? locals) = some objects →
       SourceFields functions heap values objects := by
-  induction evaluation with
-  | nil =>
-      intro objects found
-      simp only [List.mapM_nil, Option.pure_def, Option.some.injEq] at found
-      subst found
-      exact .nil
-  | @cons argument value arguments values head _ induction =>
-      intro objects found
-      cases headFound : groundArg? locals argument with
-      | none => simp [List.mapM_cons, headFound] at found
-      | some ground =>
-          cases tailFound : arguments.mapM (groundArg? locals) with
-          | none => simp [List.mapM_cons, headFound, tailFound] at found
-          | some grounds =>
-              simp [List.mapM_cons, headFound, tailFound] at found
-              subst found
-              refine .cons ?_ (induction tailFound)
-              cases head with
-              | erased =>
-                  cases headFound
-                  exact .boxed 0
-              | fvar read =>
-                  simp only [groundArg?] at headFound
-                  split at headFound
-                  · rename_i entry_eq
-                    cases headFound
-                    obtain ⟨value', read', entryHolds⟩ := holds _ _ entry_eq
-                    have value_eq := Option.some.inj (read.symm.trans read')
-                    subst value_eq
-                    exact entryHolds
-                  · cases headFound
+  intro objects found
+  exact EmitC.Readiness.mapM_some_induction (function := groundArg? locals)
+    (motive := fun arguments objects =>
+      ∀ {values : List (CertiLean.Runtime.model primitives).Value},
+      EvalArgs (CertiLean.Runtime.model primitives) state arguments values →
+        SourceFields functions heap values objects)
+    (by intro _ evaluation; cases evaluation; exact .nil)
+    (fun _ _ _ _ headFound tail => by
+      intro _ evaluation
+      cases evaluation with
+      | cons head evaluationTail =>
+          refine .cons ?_ (tail evaluationTail)
+          cases head with
+          | erased =>
+              cases headFound
+              exact .boxed 0
+          | fvar read =>
+              simp only [groundArg?] at headFound
+              split at headFound
+              · rename_i entry_eq
+                cases headFound
+                obtain ⟨value', read', entryHolds⟩ := holds _ _ entry_eq
+                have value_eq := Option.some.inj (read.symm.trans read')
+                subst value_eq
+                exact entryHolds
+              · cases headFound)
+    found evaluation
 
 /-- **A ground `let`.** For a runtime whose literals and boxes are those of the 64-bit
 little-endian runtime and whose calls for which `groundCall? refs` reads a ground value have

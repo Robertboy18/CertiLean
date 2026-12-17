@@ -742,6 +742,22 @@ theorem State.HeapRenamedOn.caseTag?_eq {rename : Address → Address} {dom : Ad
       cases left.heap address <;> rfl
   | _ => rfl
 
+open CertiLean.Source.Model in
+/-- Renaming preserves both successful constructor-tag reads and rejected payloads. -/
+theorem State.HeapRenamedOn.objectTag?_eq {rename : Address → Address} {dom : Address → Prop}
+    {left right : State} (renamed : State.HeapRenamedOn rename dom left right) {value : Value}
+    (support : value.SupportIn dom) :
+    objectTag? right (value.rename rename) = objectTag? left value := by
+  cases value with
+  | scalar _ | tagged _ => rfl
+  | heap address =>
+    change objectTag? right (.heap (rename address)) = _
+    simp only [objectTag?, renamed.heap_eq address support.kept_of_heap]
+    cases left.heap address with
+    | none => rfl
+    | some object =>
+      cases payload : object.payload <;> simp [HeapObject.rename, Payload.rename, payload]
+
 /-- Constructor allocation keeps the renaming, for every constructor: a scalar constructor gives
 a tagged value, every other one allocates the initial object of its fields. -/
 theorem ConstructorAllocation.heapRenames (info : Lean.Compiler.LCNF.CtorInfo) :
@@ -1408,6 +1424,9 @@ theorem Prim.heapRenames (name : Lean.Name) : HeapRenames (Prim name) := by
       exact ⟨right', .intArith (reps.heapRenamedOn renamed support) eval hr', renamed', image⟩
   | usizeToNat small => exact ⟨right, .usizeToNat small, renamed, fun _ _ _ => rfl⟩
   | uint64ToNat small => exact ⟨right, .uint64ToNat small, renamed, fun _ _ _ => rfl⟩
+  | objTagNat read =>
+      exact ⟨right, .objTagNat ((renamed.objectTag?_eq (support _ (by simp))).trans read),
+        renamed, fun _ _ _ => rfl⟩
   | uintToNat named word => exact ⟨right, .uintToNat named word, renamed, fun _ _ _ => rfl⟩
   | uintOfNat named small => exact ⟨right, .uintOfNat named small, renamed, fun _ _ _ => rfl⟩
   | intOfInt named small => exact ⟨right, .intOfInt named small, renamed, fun _ _ _ => rfl⟩

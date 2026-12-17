@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.EmitC.Resolve
 import CertiLean.EmitC.Upstream
 import CertiLean.ToClight.Function
+import CertiLean.Tactic.LoweringCases
 
 /-!
 # Module initializer emission
@@ -872,38 +873,6 @@ def build
       sections := [all]
     }
 
-/-- If `phaseSection` succeeds, the section's function name is `Initialization.moduleInitializationFunctionName
-moduleName environment phases`. -/
-theorem phaseSection_functionName
-    {moduleName : Name}
-    {environment : Resolve.EmitEnvironment}
-    {declarations : Array (Decl .impure)}
-    {phases : IRPhases}
-    {builtSection : Section}
-    (built :
-      phaseSection moduleName environment declarations phases =
-        .ok builtSection) :
-    builtSection.functionName =
-      Initialization.moduleInitializationFunctionName
-        moduleName environment phases := by
-  unfold phaseSection at built
-  cases imported_eq :
-      Initialization.importedInitializationFunctions
-        environment phases with
-  | error error =>
-      simp [Except.mapError, imported_eq, Bind.bind, Except.bind] at built
-  | ok importedFunctions =>
-      cases locals_eq :
-          localStatements environment declarations.toList phases with
-      | error error =>
-          simp [Except.mapError, imported_eq, locals_eq, Bind.bind,
-            Except.bind] at built
-      | ok locals =>
-          simp [Except.mapError, imported_eq, locals_eq, Bind.bind,
-            Except.bind] at built
-          cases built
-          rfl
-
 /--
 Successful phase-section construction exposes the exact runtime initializer,
 imported calls, locally generated actions, guard, function name, and complete
@@ -946,27 +915,27 @@ theorem phaseSection_decompose
         importedFunctions.flatMap importedCall ++
         locals ++
         [.return okZero] := by
-  unfold phaseSection at built
-  cases imported_eq :
-      Initialization.importedInitializationFunctions
-        environment phases with
-  | error error =>
-      simp [Except.mapError, imported_eq, Bind.bind,
-        Except.bind] at built
-  | ok importedFunctions =>
-      cases locals_eq :
-          localStatements environment declarations.toList phases with
-      | error error =>
-          simp [Except.mapError, imported_eq, locals_eq,
-            Bind.bind, Except.bind] at built
-      | ok locals =>
-          simp [Except.mapError, imported_eq, locals_eq,
-            Bind.bind, Except.bind] at built
-          cases built
-          refine
-            ⟨importedFunctions, locals, rfl, rfl,
-              rfl, rfl, rfl, rfl, ?_⟩
-          simp [List.append_assoc]
+  lowering_cases built [phaseSection, Except.mapError] with importedFunctions locals
+  subst built
+  exact ⟨importedFunctions, locals, himportedFunctions, hlocals, rfl, rfl, rfl, rfl,
+    by simp [List.append_assoc]⟩
+
+/-- If `phaseSection` succeeds, the section's function name is `Initialization.moduleInitializationFunctionName
+moduleName environment phases`. -/
+theorem phaseSection_functionName
+    {moduleName : Name}
+    {environment : Resolve.EmitEnvironment}
+    {declarations : Array (Decl .impure)}
+    {phases : IRPhases}
+    {builtSection : Section}
+    (built :
+      phaseSection moduleName environment declarations phases =
+        .ok builtSection) :
+    builtSection.functionName =
+      Initialization.moduleInitializationFunctionName
+        moduleName environment phases := by
+  obtain ⟨_, _, -, -, -, -, -, hname, -⟩ := phaseSection_decompose built
+  exact hname
 
 /--
 Every successful initialization-program build starts with the exact
@@ -987,42 +956,10 @@ theorem build_head_phaseSection
           else
             .all) =
         .ok head := by
-  by_cases isModule : environment.isModule
-  · simp only [build, isModule, ↓reduceIte] at built
-    cases runtime_eq :
-        phaseSection moduleName environment declarations .runtime with
-    | error error =>
-        simp [runtime_eq, Bind.bind, Except.bind] at built
-    | ok runtime =>
-        cases comptime_eq :
-            phaseSection moduleName environment declarations .comptime with
-        | error error =>
-            simp [runtime_eq, comptime_eq, Bind.bind, Except.bind] at built
-        | ok comptime =>
-            cases legacy_eq :
-                legacySection moduleName environment with
-            | error error =>
-                simp [runtime_eq, comptime_eq, legacy_eq,
-                  Bind.bind, Except.bind] at built
-            | ok legacy =>
-                simp [runtime_eq, comptime_eq, legacy_eq,
-                  Bind.bind, Except.bind] at built
-                cases built
-                exact
-                  ⟨runtime, [comptime, legacy], rfl,
-                    by simpa [isModule] using runtime_eq⟩
-  · simp only [build, isModule] at built
-    cases all_eq :
-        phaseSection moduleName environment declarations .all with
-    | error error =>
-        rw [all_eq] at built
-        cases built
-    | ok all =>
-        rw [all_eq] at built
-        cases built
-        exact
-          ⟨all, [], rfl,
-            by simpa [isModule] using all_eq⟩
+  lowering_cases built [build] with module runtime comptime legacy
+  all_goals subst built
+  · exact ⟨runtime, [comptime, legacy], rfl, by simpa [hmodule] using hruntime⟩
+  · exact ⟨runtime, [], rfl, by simpa [hmodule] using hruntime⟩
 
 /--
 Every successful initialization-program build starts with the exact module

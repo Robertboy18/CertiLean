@@ -11,28 +11,17 @@ import CertiLean.Runtime.Contract.RouteLine
 import CertiLean.Program.InitMem.Clight1
 
 /-!
-# The literal steps at a real program and header
+# Located literal lets at EmptyByte's program and header
 
-`LocatedRecursiveWith.natLiteralLet`, `allocatingLiteralLet` and `allocatingLiteralLetRooted` are
-general: one theorem for every program, natural or string literal and continuation. This module gives
-one instance of them with every premise discharged at a real certified program, so their premises
-can hold together. The program is the one of `EndToEnd.EmptyByte`, lowered with the shipped LP64
-header `Config.lp64Facts.header`. At that program:
+The statements quantify over all their original literals and base runtimes. For strings and
+natural literals outside the word interval they exercise the generic dispatchers on the shipped
+Clight1 header, the program environment, the source literal refinement, the final string table
+and the `unreachable` child. The rooted instance uses the program's initial memory.
 
-* the Clight1 literal certificate of the header (`Clight1.LiteralRuntimeHeader.certificate_of_build`),
-  whose `external` part the string and large-natural steps take;
-* the program environment `EmptyByte.programEnvironment` of its generated function, at every runtime;
-* the literal refinement of the top-half primitives (`prims_withPartialApply_literalRefinement`);
-* the string table of the function lies in the final one (`finalMember`: it is empty);
-* the root frame at the initial memory of the program (`Global.ProgramRooted.atInitial`), which
-  exists (`initialMemory_exists`);
-* the continuation `unreachable`, at the unreachable header of the program.
-
-`rootedLiteralLet` is `allocatingLiteralLetRooted` there, for every natural or string literal with an
-object destination, with no remaining premise and no entry premise. `natLiteralLetInstance` is
-`natLiteralLet` there, at every root frame, at the entry premise `FrameReady`. The `let` is not one
-of the function's body (that body is `unreachable`): the steps take any `let`, and their conclusion
-covers the located entries of the function at which it occurs.
+On the word interval the generic step needs the word wrapper and allocator. Instead, the exact
+located implications follow because a literal let requires an automatic destination variable,
+and this function has none. Neither statement exhibits a located literal even outside that
+interval: the actual function body is `unreachable`.
 -/
 
 namespace CertiLeanTest.LiteralInstance
@@ -74,11 +63,31 @@ theorem initialMemory_exists : ∃ memory, Global.initialMemory checked.input = 
   rw [checked_input]
   exact programCertificate.lp64Clight1_initialMemory_exists _ Config.lp64Facts.header_eq
 
+/-- A located non-tail literal let would contribute an automatic variable to `emptyByte`. -/
+private theorem noLiteralEntry
+    {runtime : Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
+    {functionContinuation : ClightSemantics.Continuation (clightModel checked runtime)}
+    {loweringState : ToClight.State}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel checked runtime)}
+    {targetTemps : ClightSemantics.TempEnvironment (clightModel checked runtime)}
+    {allocation : BlockAllocation} {targetMemory : Memory.State}
+    {sourceJoins : JoinEnv} {sourceState : CertiLean.Runtime.State}
+    {literal : LitValue} {next : Code .impure} {tail : List Clight.Statement}
+    {root : Option LexicalRoot}
+    (located : LocatedEntryRelation checked runtime projectionIds directContext lowered.function
+      lowered.stringTable functionContinuation loweringState targetLocals targetTemps allocation
+      targetMemory sourceJoins sourceState (.let (literalDeclaration literal) next) tail root) :
+    False := by
+  have notTail := isTailCall_let_literal (context := directContext)
+    (declaration := literalDeclaration literal) (next := next) (literal := literal) rfl
+  obtain ⟨destination⟩ := located.entry.leadingLetLocal notTail
+  have member := located.variableMemberInFunction destination.variableMember
+  rw [lowered_variables] at member
+  cases member
+
 /--
-`allocatingLiteralLetRooted` at the program of `EmptyByte`, the shipped header, the top-half
-primitives, the literal stack over every base runtime and the root frame at the initial memory: a
-`let` of every natural or string literal to an object variable, followed by `unreachable`, has a
-recursive simulation with no premise and no entry premise.
+At the initial-memory frame, every located natural or string literal let followed by `unreachable`
+has the stated simulation on the original literal stack, with no extra entry premise.
 -/
 theorem rootedLiteralLet
     (base : Runtime.Interface) (globals : GlobalInfo)
@@ -104,23 +113,29 @@ theorem rootedLiteralLet
           checked (LiteralRuntimeLayer.extend base) (Source.Model.prims.withPartialApply globals)
           projectionIds executionContinuation.callContinuation targetLocals rootAllocation))
       (.let (literalDeclaration literal) (.unreach type)) [] := by
+  classical
+  by_cases word : ∃ value : Nat, literal = .nat value ∧ (¬ value < UInt32.size) ∧ value < UInt64.size
+  · apply LocatedRecursiveWith.introWith
+    intro _ _ _ _ _ _ located
+    exact (noLiteralEntry located).elim
   obtain ⟨literalHeader⟩ :=
     Clight1.LiteralRuntimeHeader.certificate_of_build _ _ _ Config.lp64Facts.header_eq
   obtain ⟨unreachable⟩ := unreachableHeader
   have rooted := Global.ProgramRooted.atInitial initialized rootAllocation
-  exact LocatedRecursiveWith.allocatingLiteralLetRooted (LiteralRuntimeLayer.includes_extend base).1
-    (LiteralRuntimeLayer.includes_extend base).2 rooted
+  exact LocatedRecursiveWith.allocatingLiteralLetRootedOfWordBoundary (literal := literal)
+    (LiteralRuntimeLayer.includes_extend base).1 (LiteralRuntimeLayer.includes_extend base).2 rooted
     (programEnvironment _ functionContinuation) literalHeader
-    (prims_withPartialApply_literalRefinement globals) finalMember rfl allocating rfl trivial
+    (prims_withPartialApply_literalRefinement globals) finalMember
+    (fun value shape lower upper => (word ⟨value, shape, lower, upper⟩).elim)
+    (fun value shape lower upper => (word ⟨value, shape, lower, upper⟩).elim)
+    rfl allocating rfl trivial
     (LocatedRecursiveWith.drop_frameReady rooted
       (LocatedRecursiveWith.unreachable_at (programEnvironment _ functionContinuation) unreachable
         type))
 
 /--
-`natLiteralLet` at the program of `EmptyByte`, the shipped header, the top-half primitives and the
-`lean_cstr_to_nat` layer over every base runtime: a `let` of every natural literal to an object
-variable, followed by `unreachable`, has a recursive simulation at every root frame, at the entry
-premise `FrameReady`.
+At every frame, every located natural literal let followed by `unreachable` has the stated
+simulation on the original decimal layer, at the extra entry premise `FrameReady`.
 -/
 theorem natLiteralLetInstance
     (base : Runtime.Interface) (globals : GlobalInfo)
@@ -145,11 +160,18 @@ theorem natLiteralLetInstance
           projectionIds executionContinuation.callContinuation targetLocals rootAllocation))
       (.let (literalDeclaration (.nat literal)) (.unreach type)) [] none
       [FrameReady checked (CstrToNatRuntimeLayer.extend base) targetLocals] := by
+  by_cases word : (¬ literal < UInt32.size) ∧ literal < UInt64.size
+  · apply LocatedRecursiveWith.introWith
+    intro _ _ _ _ _ _ located
+    exact (noLiteralEntry located).elim
   obtain ⟨literalHeader⟩ :=
     Clight1.LiteralRuntimeHeader.certificate_of_build _ _ _ Config.lp64Facts.header_eq
   obtain ⟨unreachable⟩ := unreachableHeader
-  exact LocatedRecursiveWith.natLiteralLet (programEnvironment _ functionContinuation) literalHeader
-    (prims_withPartialApply_literalRefinement globals) finalMember rfl rfl trivial
+  exact LocatedRecursiveWith.natLiteralLetOfWordBoundary (literal := literal)
+    (programEnvironment _ functionContinuation) literalHeader
+    (prims_withPartialApply_literalRefinement globals) finalMember
+    (fun lower upper => (word ⟨lower, upper⟩).elim)
+    (fun lower upper => (word ⟨lower, upper⟩).elim) rfl rfl trivial
     (LocatedRecursiveWith.unreachable_at (programEnvironment _ functionContinuation) unreachable
       type)
 

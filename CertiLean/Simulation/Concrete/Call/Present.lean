@@ -128,22 +128,13 @@ theorem mapM_presentEntries {ε α β : Type} {f : α → Except ε β} {drop : 
       subst h
       rfl
   | parameter :: parameters, entry :: entries, results, h => by
-      rw [List.mapM_cons] at h
-      cases hf : f entry with
-      | error e => simp [hf, bind, Except.bind] at h
-      | ok b =>
-          cases hr : entries.mapM f with
-          | error e => simp [hf, hr, bind, Except.bind] at h
-          | ok bs =>
-              simp only [hf, hr, bind, Except.bind, pure, Except.pure, Except.ok.injEq] at h
-              subst h
-              have ih := mapM_presentEntries (drop := drop) (parameters := parameters) hr
-              by_cases dropped : drop parameter = true
-              · simpa [presentEntries, dropped] using ih
-              · simp only [Bool.not_eq_true] at dropped
-                simp only [presentEntries, dropped, Bool.false_eq_true, ↓reduceIte]
-                rw [List.mapM_cons, hf, ih]
-                rfl
+      obtain ⟨b, bs, rfl, hf, hr⟩ := EmitC.Readiness.mapM_cons_ok h
+      have ih := mapM_presentEntries (drop := drop) (parameters := parameters) hr
+      by_cases dropped : drop parameter = true
+      · simpa [presentEntries, dropped] using ih
+      · simp only [Bool.not_eq_true] at dropped
+        simp only [presentEntries, dropped, Bool.false_eq_true, ↓reduceIte]
+        exact EmitC.Readiness.mapM_cons_of_ok hf ih
 
 /-- `presentEntries drop` keeps every entry when `drop` marks no parameter. -/
 theorem presentEntries_of_present {α : Type} {drop : Param .impure → Bool} :

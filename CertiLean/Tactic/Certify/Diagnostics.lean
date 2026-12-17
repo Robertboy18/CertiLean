@@ -535,7 +535,7 @@ def holeReason? (holes : List (Code .impure)) : CoreM (Option String) := do
     that pass `ContractLine.check` (lets of erased values, projections, literals other than \
     strings and `Nat` literals at or above `2 ^ 63`, full applications of names that no \
     declaration of the module has, constructors and the boxes of `UInt8`, `UInt16` and \
-    `UInt32`; persistent increments, `cases` lowered to an `if`, `return`s and \
+    `UInt32`; persistent increments, byte cases lowered to an `if` or a `switch`, `return`s and \
     `unreachable`s) or, in a body without a header \
     comparison, cell read, `Nat` to `Int` call or `Int` arithmetic node, \
     `ContractLine.checkCounted` (the same with increments of any count and scalar setters), \

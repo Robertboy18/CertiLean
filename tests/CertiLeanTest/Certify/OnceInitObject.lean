@@ -22,8 +22,8 @@ the line route, `init_refines`, the premise `ObjectInitRefines` at the source ru
 discharged, and `refines_initial_closed`, that claim from the initial memory of the program with
 no premise (`OnceObjectInitialRefines`), the principal claim. The examples check the statements of
 `init_refines`, `refines_cold_closed` and `refines_initial_closed`; that
-`withString`, whose closed term reads the closed term of a string, gets no `refines_cold_closed`
-and no `refines_initial_closed`;
+`withString`, whose closed term reads the closed term of a string, gets no `refines_cold_closed`,
+no `refines_initial_closed` and no `refines_initial_nested`;
 `constructorsCheck` on a body it rejects, a string literal; and `constructorsCheck` on a call of a
 function in its list of cells, which it takes, and of one outside it, which it rejects.
 -/
@@ -79,7 +79,9 @@ example : ∃ slot cell, OnceObjectInitialRefines withBig.certified.program
 certilean withString
 
 /- The closed term of `withString` reads the closed term of `"a"`, which `constructorsCheck`
-rejects: certify states its cold claim `refines_cold` and no `refines_cold_closed`. -/
+rejects: certify states its cold claim `refines_cold`, no `refines_cold_closed` and, since that
+closed term is no constructor application over small `Int` closed terms, no
+`refines_initial_nested`. -/
 run_meta do
   let env ← getEnv
   unless env.contains ``withString.certified.refines_cold do
@@ -90,6 +92,9 @@ run_meta do
   let initial := `CertiLeanTest.Certify.OnceInitObject.withString.certified.refines_initial_closed
   if env.contains initial then
     throwError "a refines_initial_closed claim at the closed term of withString"
+  let nested := `CertiLeanTest.Certify.OnceInitObject.withString.certified.refines_initial_nested
+  if env.contains nested then
+    throwError "a refines_initial_nested claim at the closed term of withString"
 
 /-- `constructorsCheck` takes a `Nat` literal returned from its `let`. -/
 example : constructorsCheck [] []

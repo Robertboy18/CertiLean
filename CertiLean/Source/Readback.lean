@@ -1312,8 +1312,9 @@ theorem literal?_iff {l : LitValue} {s s' : rt.State} {v : rt.Value} :
 section ByteComparisons
 
 attribute [local instance high] CertiLean.EmitC.Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
--- The equation lemmas of the thirty-five name patterns (`primBase?.eq_1`, …, generated at their
+-- The equation lemmas of the thirty-six name patterns (`primBase?.eq_1`, …, generated at their
 -- first use) take more than the default heartbeats.
 set_option maxHeartbeats 600000 in
 /-- The primitive summary of the externs outside the header table: each `Nat` extern, `Int`
@@ -1325,7 +1326,8 @@ and `UInt64.toNat` on a word below `bound` by the tagged `Nat` of the word, `UIn
 of the `Nat`, `Int8.ofInt`, `Int16.ofInt`, `Int32.ofInt`, `Int64.ofInt` and `ISize.ofInt` on a
 tagged payload below `2 ^ 32` by the unboxed word of its small `Int` (`intOfPayload`),
 `UInt8.ofBitVec`, `UInt16.ofBitVec`, `UInt32.ofBitVec`, `UInt64.ofBitVec` and `USize.ofBitVec` on
-a tagged `Nat` below `bound` by the unboxed word of the `Nat` (`Model.Prim`), every other call
+a tagged `Nat` below `bound` by the unboxed word of the `Nat`, `getObjTagNat` by the tagged constructor tag of
+its second argument (`objectTag?`, `Model.Prim`), every other call
 `none`. The string components of the name are compared by their UTF-8 bytes (`EmitC.Utf8.decEq`,
 which is `instDecidableEqString` by `EmitC.Utf8.decEq_eq`). -/
 def primBase? : Name → List rt.Value → rt.State → Option (rt.State × rt.Value)
@@ -1400,6 +1402,8 @@ def primBase? : Name → List rt.Value → rt.State → Option (rt.State × rt.V
     if n < bound then some (s, .scalar (.uint64 (UInt64.ofNat n))) else none
   | ``USize.ofBitVec, [.tagged n], s =>
     if n < bound then some (s, .scalar (.usize (UInt64.ofNat n))) else none
+  | ``getObjTagNat, [_, v], s =>
+    (objectTag? s v).map fun t => (s, .tagged t)
   | _, _, _ => none
 
 /-- The primitive summary of the externs outside the header table and the `Int` arithmetic:
@@ -1469,6 +1473,9 @@ theorem prim_of_primBase? {f : Name} {vs : List rt.Value} {s s' : rt.State} {v :
               | exact .intDecLe (intOf?_iff.1 ha) (intOf?_iff.1 hb)))
     | (obtain ⟨n, hn, h⟩ := Option.map_eq_some_iff.1 h
        exact .intOfNat (natOf?_iff.1 hn) (intOfNatResult?_iff.1 h))
+    | (obtain ⟨t, ht, h⟩ := Option.map_eq_some_iff.1 h
+       cases h
+       exact .objTagNat ht)
     | (split at h
        · cases h
          first
@@ -1591,6 +1598,7 @@ theorem primBase?_of_prim {f : Name} {vs : List rt.Value} {s s' : rt.State} {v :
       · exact (primBase?.eq_33 _ _).trans (ite_eq_left small)
       · exact (primBase?.eq_34 _ _).trans (ite_eq_left small)
       · exact (primBase?.eq_35 _ _).trans (ite_eq_left small)
+    | objTagNat read => exact (primBase?.eq_36 _ _ _).trans (by simp only [read, Option.map_some])
   | natDiv => exact absurd rfl div
   | natMod => exact absurd rfl mod
   | intNatAbs => exact absurd rfl abs
@@ -2043,6 +2051,9 @@ theorem prim?_locals {f : Name} {vs : List rt.Value} {s s' : rt.State} {v : rt.V
     | (obtain ⟨n, -, h⟩ := Option.map_eq_some_iff.1 h
        exact (congrArg (fun p : rt.State × rt.Value => State.locals p.1) h).symm.trans
          (intOfNatResult?_locals s n _))
+    | (obtain ⟨_, -, h⟩ := Option.map_eq_some_iff.1 h
+       cases h
+       rfl)
     | (split at h
        · cases h
          rfl

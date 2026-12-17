@@ -293,7 +293,7 @@ theorem natAddSharedApplication :
   refine .inr ⟨⟨0, sharedClosure, ``Nat.add, [.tagged 3], sharedState, sharedState, rfl, lookup,
     ?_, rfl, by decide, by decide, .cons (.taggedChecked 3 1 _) (.nil _),
     ⟨rfl, rfl, 3, 5, by decide, rfl, rfl⟩,
-    .genericHeap rfl (.tail (.nonfinal lookup rfl) (.refl _ _))⟩, ?_⟩
+    .tail (.nonfinal lookup rfl) (.refl _ _)⟩, ?_⟩
   · intro equal
     injection equal with equal
     omega
@@ -577,8 +577,7 @@ theorem applyFirst_entryReady :
     · simp [HeapImage.fieldRefs, ImageValue.source, Ne.symm zero]
   · intro address object lookup
     simp only [applyFirstState, HeapImage.source, HeapImage.sourceFrom,
-      CertiLean.Runtime.State.allocateConstructor, CertiLean.Runtime.State.allocate,
-      CertiLean.Runtime.State.empty, CertiLean.Runtime.Heap.insert,
+      CertiLean.Runtime.State.allocate, CertiLean.Runtime.State.empty, CertiLean.Runtime.Heap.insert,
       CertiLean.Runtime.Heap.empty] at lookup
     split at lookup
     · cases lookup

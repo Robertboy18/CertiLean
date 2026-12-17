@@ -97,6 +97,12 @@ example : validateCtorLayout someLayout = true := by
 example : validateCtorLayout misnumberedLayout = false := by
   rfl
 
+example : validateCtorLayout { someLayout with fieldInfo := #[.spilled 1 0 ImpureType.tobject] } = false := by
+  rfl
+
+example (info : CtorInfo) (depth slot : Nat) (type : Expr) :
+    checkCtorField info (.spilled depth slot type) = .error .unsupportedSpilledField := rfl
+
 example : validateCtorLayout mixedLayout = true := by
   rfl
 

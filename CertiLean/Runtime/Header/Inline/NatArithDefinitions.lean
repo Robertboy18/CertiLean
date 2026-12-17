@@ -15,16 +15,16 @@ import CertiLean.Runtime.Header.Inline.NatXorDefinitions
 # The definitions of the `Nat` arithmetic of `lean.h` in a lowered unit
 
 `lean_nat_add`, `lean_nat_sub`, `lean_nat_div`, `lean_nat_mod`, `lean_nat_mul`, `lean_nat_land`,
-`lean_nat_lor`, `lean_nat_lxor` and `lean_nat_shiftr` (lean.h:1658-1663, :1665-1676, :1694-1705,
-:1721-1732, :1678-1692, :1780-1786, :1788-1794, :1796-1802, :1813-1822, Lean 4.35.0), which `lean.h`
+`lean_nat_lor`, `lean_nat_lxor` and `lean_nat_shiftr` (lean.h:1731-1736, :1738-1749, :1767-1778,
+:1794-1805, :1751-1765, :1853-1859, :1861-1867, :1869-1875, :1910-1919, Lean 4.37.0), which `lean.h`
 defines `static inline`, have Clight1 bodies (`NatAddClight.clight1NatAddFunction`,
 `NatSubClight.clight1NatSubFunction`, `Division.function`, `NatMulClight.function`,
 `TaggedBitwise.function`, `xorFunction`, `shiftRightFunction`). `definitionsIn` gives, for each kind
 of a selection of `Kind.all`, the external slow path that its body calls (`lean_nat_big_add`,
 `lean_nat_big_sub`, `lean_nat_big_div`, `lean_nat_big_mod`, `lean_nat_big_mul`, `lean_nat_big_land`,
-`lean_nat_big_lor`, `lean_nat_big_xor`, `lean_nat_big_shiftr`, lean.h:1618-1620, :1622, :1624,
-:1628-1630, :1805), as `ToClight.lowerFunctionDeclaration` lowers its prototype, the external
-`lean_nat_overflow_mul` (lean.h:1621) of `lean_nat_mul` (`Kind.overflowDefinitions`), and the
+`lean_nat_big_lor`, `lean_nat_big_xor`, `lean_nat_big_shiftr`, lean.h:1691-1693, :1695, :1697,
+:1701-1703, :1878), as `ToClight.lowerFunctionDeclaration` lowers its prototype, the external
+`lean_nat_overflow_mul` (lean.h:1694) of `lean_nat_mul` (`Kind.overflowDefinitions`), and the
 Clight1 body over the identifiers of its C names in the context (`Kind.functionIn`). The bodies also
 call `lean_is_scalar`, `lean_unbox`, `lean_box` and `lean_usize_to_nat`, which the unit takes from
 the header.

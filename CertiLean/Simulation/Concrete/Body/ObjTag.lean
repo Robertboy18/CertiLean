@@ -26,6 +26,8 @@ continuations and `reserved` blocks:
 * `LocatedEntryRelation.framedObjectTagSwitchJoinsRecursive`: the `switch`, selected by
   `caseAlternativesUseSwitch alternatives = true`, from arms that have the property followed by
   their join points at every execution continuation with the same call continuation.
+* `LocatedEntryRelation.framedObjectTagJoinlessRecursive`: either route, from arms without join
+  points that have the property at every execution continuation with the same call continuation.
 
 The two shapes hold for arms that declare join points: each arm has the property followed by the
 join points its lowering declares (`EmittedCodeLowering.clightJoins`), which is how the arm is
@@ -557,30 +559,9 @@ theorem framedObjectTagConstructorDefaultRecursive
       (clightTail := clightTail) (continuation := executionContinuation)
       body simulation (parent.simulationStatements simulation) parent.statement_ne_skip⟩
 
-/--
-**Framed object `cases` emitted as an `if`, with arms that declare join points.** Let the program
-contain the Clight1 `lean_obj_tag` header slice, at runtime `IsScalarRuntimeLayer.extend base`. A
-`cases` block on the local `discriminant` of object type whose alternatives the emitter lowers to
-`if (lean_obj_tag(x) == cidx) ... else ...` (`caseAlternativesUseSwitch alternatives = false`,
-that is `[ctor, ctor]` or `[ctor, default]`) has the framed recursive simulation property
-`FramedLocatedRecursiveOn invariant` when every arm has it followed by the join points its
-lowering declares (`EmittedCodeLowering.clightJoins`), at the same continuations and `reserved`
-blocks. Each arm needs it only on the source states of `invariant` in which it is the selected arm
-(`AltSelected primitives discriminant alt`).
+section FramedObjectTagIf
 
-The simulations are over the source states that satisfy `invariant` (`FramedLocatedRecursiveOn`),
-and `tagCallee` assumes that at every entry from such a state the callee `lean_obj_tag` returns the
-source case tag of `discriminant` (`ObjectTagCalleeRuns`): `ObjectTagCalleeRuns.of_shape` proves it
-when the value of `discriminant` is a constructor value (`ObjectTagDiscriminant`) in every such
-state, which `HeapInvariant.discriminantShape` (`Heap/Shape.lean`) proves for
-`invariant := HeapInvariant shapes` with a constructor shape for `discriminant`, and
-`ObjectTagCalleeRuns.of_headers` for a heap object of any kind under the header tag relation.
-Assumes `IsScalarRuntimeLayer.Call` through the callee. It holds at every result relation and at
-every list of entry premises that `keeps` survive the setup call (`KeepsPreserveTarget`), followed
-by every Clight tail `clightTail` at every lexical root `root` when the arms have it at their join
-points and the same root under `afterSourceSeq clightTail executionContinuation`.
--/
-theorem framedObjectTagIfJoinsRecursive
+variable
     {invariant : Runtime.State → Prop}
     {program : CheckedProgram}
     {base : Runtime.Interface}
@@ -628,6 +609,34 @@ theorem framedObjectTagIfJoinsRecursive
     (tagCallee :
       ObjectTagCalleeRuns program base ids projectionIds invariant premises discriminant)
     (route : caseAlternativesUseSwitch alternatives = false)
+
+include slice identifier leanObjectType compatibility objectTagAbsent discriminantLookup objectType
+    tagCallee route
+
+/--
+**Framed object `cases` emitted as an `if`, with arms that declare join points.** Let the program
+contain the Clight1 `lean_obj_tag` header slice, at runtime `IsScalarRuntimeLayer.extend base`. A
+`cases` block on the local `discriminant` of object type whose alternatives the emitter lowers to
+`if (lean_obj_tag(x) == cidx) ... else ...` (`caseAlternativesUseSwitch alternatives = false`,
+that is `[ctor, ctor]` or `[ctor, default]`) has the framed recursive simulation property
+`FramedLocatedRecursiveOn invariant` when every arm has it followed by the join points its
+lowering declares (`EmittedCodeLowering.clightJoins`), at the same continuations and `reserved`
+blocks. Each arm needs it only on the source states of `invariant` in which it is the selected arm
+(`AltSelected primitives discriminant alt`).
+
+The simulations are over the source states that satisfy `invariant` (`FramedLocatedRecursiveOn`),
+and `tagCallee` assumes that at every entry from such a state the callee `lean_obj_tag` returns the
+source case tag of `discriminant` (`ObjectTagCalleeRuns`): `ObjectTagCalleeRuns.of_shape` proves it
+when the value of `discriminant` is a constructor value (`ObjectTagDiscriminant`) in every such
+state, which `HeapInvariant.discriminantShape` (`Heap/Shape.lean`) proves for
+`invariant := HeapInvariant shapes` with a constructor shape for `discriminant`, and
+`ObjectTagCalleeRuns.of_headers` for a heap object of any kind under the header tag relation.
+Assumes `IsScalarRuntimeLayer.Call` through the callee. It holds at every result relation and at
+every list of entry premises that `keeps` survive the setup call (`KeepsPreserveTarget`), followed
+by every Clight tail `clightTail` at every lexical root `root` when the arms have it at their join
+points and the same root under `afterSourceSeq clightTail executionContinuation`.
+-/
+theorem framedObjectTagIfJoinsRecursive
     (armsRecursive :
       ∀ alt ∈ alternatives,
         ∀ {surfaceBody : Surface.Statement} {initialState finalState : ToClight.State}
@@ -709,6 +718,38 @@ tail and the same root under `afterSourceSeq clightTail executionContinuation`. 
 `framedObjectTagIfJoinsRecursive` at arms without join points (`clightJoins_eq_nil`).
 -/
 theorem framedObjectTagIfRecursive
+    (armsJoins :
+      ∀ alt ∈ alternatives,
+        Direct.emitJoinPoints directContext alt.getCode = .ok [])
+    (armsRecursive :
+      ∀ alt ∈ alternatives,
+        LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some invariant) program
+          (IsScalarRuntimeLayer.extend base) primitives projectionIds directContext lowered
+          functionContinuation
+          (ClightSemantics.Continuation.afterSourceSeq clightTail executionContinuation)
+          targetLocals rootAllocation sourceJoins sourceResult resultRelation alt.getCode [] root
+          (entryPremises := premises))
+    (keeps : ∀ premise ∈ premises, KeepsPreserveTarget premise := by
+      intro _ member; cases member) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some invariant) program
+      (IsScalarRuntimeLayer.extend base) primitives projectionIds directContext lowered
+      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation
+      (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
+      clightTail root (entryPremises := premises) :=
+  framedObjectTagIfJoinsRecursive slice identifier leanObjectType compatibility objectTagAbsent
+    discriminantLookup objectType tagCallee route
+    (by
+      intro alt member _ _ _ _ lowering
+      rw [lowering.clightJoins_eq_nil (armsJoins alt member)]
+      exact (armsRecursive alt member).mono_invariant fun _ held => held.1)
+    keeps
+
+end FramedObjectTagIf
+
+section FramedObjectTagSwitch
+
+variable
     {invariant : Runtime.State → Prop}
     {program : CheckedProgram}
     {base : Runtime.Interface}
@@ -747,41 +788,8 @@ theorem framedObjectTagIfRecursive
     (leanObjectType :
       LP64ClightContext.context.leanObjectType =
         (InlineHeaderClight.objectTagIdentifiers ids).objectType)
-    (compatibility :
-      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
-    (objectTagAbsent : targetLocals ids.objectTag = none)
-    (discriminantLookup :
-      directContext.localType discriminant = some discriminantType)
-    (objectType : Direct.isObjectType discriminantType = true)
-    (tagCallee :
-      ObjectTagCalleeRuns program base ids projectionIds invariant premises discriminant)
-    (route : caseAlternativesUseSwitch alternatives = false)
-    (armsJoins :
-      ∀ alt ∈ alternatives,
-        Direct.emitJoinPoints directContext alt.getCode = .ok [])
-    (armsRecursive :
-      ∀ alt ∈ alternatives,
-        LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some invariant) program
-          (IsScalarRuntimeLayer.extend base) primitives projectionIds directContext lowered
-          functionContinuation
-          (ClightSemantics.Continuation.afterSourceSeq clightTail executionContinuation)
-          targetLocals rootAllocation sourceJoins sourceResult resultRelation alt.getCode [] root
-          (entryPremises := premises))
-    (keeps : ∀ premise ∈ premises, KeepsPreserveTarget premise := by
-      intro _ member; cases member) :
-    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some invariant) program
-      (IsScalarRuntimeLayer.extend base) primitives projectionIds directContext lowered
-      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-      sourceResult resultRelation
-      (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
-      clightTail root (entryPremises := premises) :=
-  framedObjectTagIfJoinsRecursive slice identifier leanObjectType compatibility objectTagAbsent
-    discriminantLookup objectType tagCallee route
-    (by
-      intro alt member _ _ _ _ lowering
-      rw [lowering.clightJoins_eq_nil (armsJoins alt member)]
-      exact (armsRecursive alt member).mono_invariant fun _ held => held.1)
-    keeps
+
+include slice identifier leanObjectType
 
 /--
 **Framed object `cases` emitted as a `switch`, with arms that declare join points.** Let the
@@ -812,44 +820,6 @@ when the arms have it at their join points and the same root. Arms that do not a
 selected have it by `LocatedRecursiveWith.mono_invariant`.
 -/
 theorem framedObjectTagSwitchJoinsRecursive
-    {invariant : Runtime.State → Prop}
-    {program : CheckedProgram}
-    {base : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : InlineHeaderClight.Identifiers}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {typeName : Name}
-    {resultType : Expr}
-    {discriminant : FVarId}
-    {alternatives : List (Alt .impure)}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {returnType : Expr}
-    {discriminantType : Expr}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program (IsScalarRuntimeLayer.extend base)) → Prop}
-    {premises : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
-    {clightTail : List Clight.Statement}
-    {root : Option LexicalRoot}
-    (slice : IsScalarRuntimeLayer.Clight1ObjectTagSlice program ids)
-    (identifier :
-      LP64ClightContext.context.identifier "lean_obj_tag" =
-        some ids.objectTag)
-    (leanObjectType :
-      LP64ClightContext.context.leanObjectType =
-        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
     (objectTagAbsent : targetLocals ids.objectTag = none)
     (discriminantLookup :
       directContext.localType discriminant = some discriminantType)
@@ -969,6 +939,76 @@ theorem framedObjectTagSwitchJoinsRecursive
     ⟨CertiLean.EmitC.Simulation.RecursiveBasicBlockSimulation.casesWithSingletonTail
       (clightTail := clightTail) (continuation := executionContinuation)
       body simulation (parent.simulationStatements simulation) parent.statement_ne_skip⟩
+
+
+/--
+**Framed object `cases` on either route, with arms that declare no join points.** Let the program
+contain the Clight1 `lean_obj_tag` header slice, at runtime `IsScalarRuntimeLayer.extend base`. A
+`cases` block on the local `discriminant` of object type whose arms emit no join point
+(`armsJoins`) has the framed recursive simulation property `FramedLocatedRecursiveOn invariant`,
+whatever route `caseAlternativesUseSwitch alternatives` selects, when every arm has it at the empty
+tail and the same lexical root, at every execution continuation with the call continuation of
+`executionContinuation`, on the source states of `invariant` in which it is the selected arm
+(`AltSelected primitives discriminant alt`). It is `framedObjectTagIfJoinsRecursive` at the
+continuation `afterSourceSeq clightTail executionContinuation`
+(`Continuation.callContinuation_afterSourceSeq`) when the route is the `if`, and
+`framedObjectTagSwitchJoinsRecursive` when it is the `switch`, both at empty join points
+(`clightJoins_eq_nil`). It holds at every result relation, every Clight tail `clightTail` and
+every list of entry premises that `keeps` survive the setup call (`KeepsPreserveTarget`); arms
+that do not assume they are selected have it by `LocatedRecursiveWith.mono_invariant`.
+-/
+theorem framedObjectTagJoinlessRecursive
+    (compatibility :
+      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
+    (objectTagAbsent : targetLocals ids.objectTag = none)
+    (discriminantLookup :
+      directContext.localType discriminant = some discriminantType)
+    (objectType : Direct.isObjectType discriminantType = true)
+    (tagCallee :
+      ObjectTagCalleeRuns program base ids projectionIds invariant premises discriminant)
+    (armsJoins :
+      ∀ alt ∈ alternatives,
+        Direct.emitJoinPoints directContext alt.getCode = .ok [])
+    (armsRecursive :
+      ∀ alt ∈ alternatives,
+        ∀ armContinuation :
+            ClightSemantics.Continuation
+              (clightModel program (IsScalarRuntimeLayer.extend base)),
+          armContinuation.callContinuation = executionContinuation.callContinuation →
+          LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩)
+            (some fun state => invariant state ∧ AltSelected primitives discriminant alt state)
+            program (IsScalarRuntimeLayer.extend base) primitives projectionIds directContext
+            lowered functionContinuation armContinuation targetLocals rootAllocation sourceJoins
+            sourceResult resultRelation alt.getCode [] root (entryPremises := premises))
+    (keeps : ∀ premise ∈ premises, KeepsPreserveTarget premise := by
+      intro _ member; cases member) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some invariant) program
+      (IsScalarRuntimeLayer.extend base) primitives projectionIds directContext lowered
+      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation
+      (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
+      clightTail root (entryPremises := premises) := by
+  cases route : caseAlternativesUseSwitch alternatives with
+  | false =>
+      exact framedObjectTagIfJoinsRecursive slice identifier leanObjectType compatibility
+        objectTagAbsent discriminantLookup objectType tagCallee route
+        (by
+          intro alt member _ _ _ _ lowering
+          rw [lowering.clightJoins_eq_nil (armsJoins alt member)]
+          exact armsRecursive alt member _
+            (ClightSemantics.Continuation.callContinuation_afterSourceSeq clightTail
+              executionContinuation))
+        keeps
+  | true =>
+      exact framedObjectTagSwitchJoinsRecursive slice identifier leanObjectType objectTagAbsent
+        discriminantLookup objectType tagCallee route
+        (by
+          intro alt member _ _ _ _ lowering armContinuation armCall
+          rw [lowering.clightJoins_eq_nil (armsJoins alt member)]
+          exact armsRecursive alt member armContinuation armCall)
+        keeps
+
+end FramedObjectTagSwitch
 
 end LocatedEntryRelation
 

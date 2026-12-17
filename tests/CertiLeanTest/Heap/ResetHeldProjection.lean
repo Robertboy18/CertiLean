@@ -20,8 +20,8 @@ let c := ctor a n; goto reusejp c)`. `resetHeldSteps` takes the projection with 
 the owned locals), the release and the boxed scalar `let`, so the block is the constructor
 `CoveredJoinsReadyWith.resetReuseHeld`. certify takes `firstFst` by the covered route with reset
 blocks: `f.certified.refines` is `CoveredJoinsEntryRefines` in the module of `firstFst`, from
-`Closing.Input.coveredJoinsMembersRefines`, which holds for every program; `firstFst` is one
-example of it.
+`Closing.Input.coveredJoinsMembersRefinesAt` at `boxes = false`, which holds for every program;
+`firstFst` is one example of it.
 -/
 
 open Lean Lean.Compiler.LCNF

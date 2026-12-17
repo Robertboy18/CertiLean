@@ -12,7 +12,7 @@ import CertiLeanAsm.FrontEnd.Witness
 The bodies of the `lean.h` functions that Lean's emitter calls and does not print, read from the
 text of `lean.h` by the reader and elaborated by the elaboration of the emitted C
 (`FrontEnd.Elab`), and checked per program against the Clight program of the pipeline:
-* `text` is a checked-in excerpt of `include/lean/lean.h` of the Lean 4.35 toolchain, verbatim:
+* `text` is a checked-in excerpt of `include/lean/lean.h` of the Lean 4.37 toolchain, verbatim:
   the typedefs of the object pointer types, the two macros that the functions use, and 28 function
   definitions (`FrontEnd.HeaderTest` checks each block against the toolchain's file at elaboration
   time). `platform` is the one line of the C library that the text needs, the LP64 `SIZE_MAX`;
@@ -700,7 +700,7 @@ def definitions : List (String × CType) → List Item → List FunctionDefiniti
 /-! ## The text of `lean.h` -/
 
 /-- **The `lean.h` text that the helpers are read from**: lines of `include/lean/lean.h` of the
-Lean 4.35 toolchain, verbatim, in blocks separated by an empty line, in the order of the file
+Lean 4.37 toolchain, verbatim, in blocks separated by an empty line, in the order of the file
 (`FrontEnd.HeaderTest` checks that each block is a part of the toolchain's file): the five
 typedefs of the object pointer types, the `LEAN_LIKELY` of compilers with `__builtin_expect`,
 `LEAN_MAX_SMALL_NAT`, and the function definitions of the helpers. `lean.h` is Copyright (c) 2019

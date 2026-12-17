@@ -14,7 +14,8 @@ equal literals, `String.toList` (the well-founded UTF-8 decoder `ByteArray.utf8D
 lists of bytes is fast. This module gives the byte forms that the lowering uses instead:
 
 * `decEq`, the decidable equality of strings by their bytes, with `decEq_eq` (it is
-  `instDecidableEqString`): a definition that makes it a local instance decides `s = t`, `s == t`,
+  `instDecidableEqString`): a section that makes it a local instance and disables
+  `String.instLinearOrderPackage` decides `s = t`, `s == t`,
   `List.contains`, `List.eraseDups` and the literal patterns of a `match` on strings by bytes, with
   the text of the definition unchanged; `beq_eq` rewrites its boolean equality to the default one;
 * `codes`, the code points of a UTF-8 byte list, structural on the list, with `codes_bytes`
@@ -63,9 +64,8 @@ theorem decEq_eq : decEq = instDecidableEqString := by
   funext s t
   exact Subsingleton.elim _ _
 
-/-- The boolean equality of strings that `decEq` gives is the default one. A definition written with `decEq` as a
-local instance (its `==`, `List.contains` and `List.eraseDups`) has its default-instance form by this rewrite, and
-the lemmas about the default instance (`List.mem_eraseDups`, `List.contains_iff_mem`) apply to that form. -/
+/-- The boolean equality derived from `decEq` agrees with the one derived from `instDecidableEqString`.
+The default `BEq String` comes from `String.instLinearOrderPackage`, and unfolds to the latter. -/
 theorem beq_eq : @instBEqOfDecidableEq String decEq = instBEqOfDecidableEq := by
   rw [decEq_eq]
 
@@ -139,9 +139,7 @@ theorem codes.go_flatMap (characters : List Char) (rest : List UInt8) :
 /-- The bytes of a string are the UTF-8 encodings of its characters. -/
 theorem bytes_eq_flatMap (s : String) :
     bytes s = s.toList.flatMap String.utf8EncodeChar := by
-  have encoded := congrArg String.toByteArray (String.ofList_toList (s := s))
-  rw [String.toByteArray_ofList] at encoded
-  rw [bytes, ← encoded, List.utf8Encode, List.toList_data_toByteArray]
+  rw [bytes, ← String.utf8Encode_toList, List.utf8Encode]
 
 /-- `codes` decodes the bytes of a string to the code points of its characters. -/
 theorem codes_bytes (s : String) : codes (bytes s) = s.toList.map Char.toNat := by
@@ -167,6 +165,10 @@ theorem startsWith_eq (s pattern : String) : startsWith s pattern = s.startsWith
   · rintro ⟨rest, equality⟩
     exact ⟨rest.flatMap String.utf8EncodeChar, by rw [bytes_eq_flatMap, bytes_eq_flatMap, ← equality,
       List.flatMap_append]⟩
+
+section
+
+attribute [-instance] String.instLinearOrderPackage
 
 /-- The bytes of the strings of a list contain the bytes of `s` exactly when the list contains `s` (`bytes_inj`).
 The byte lists are compared by `List.instBEq` of `instBEqOfDecidableEq` of `instDecidableEqUInt8`: `BEq (List UInt8)`
@@ -202,5 +204,7 @@ theorem selectByBytes_map {α : Type} (key : α → String) (table : List α) (d
   | cons head tail ih =>
     simp only [selectByBytes, List.map_cons, List.zip_cons_cons, List.filter_cons, contains_map_bytes] at ih ⊢
     split <;> simp only [List.map_cons, ih]
+
+end
 
 end CertiLean.EmitC.Utf8

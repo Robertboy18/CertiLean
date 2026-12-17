@@ -26,11 +26,6 @@ the entry that calls the function at the arguments:
   Std.Time.DayPeriod.am`;
 - `Corpus.markerOfDayPeriod.last.computesC`: `Std.Time.GenericFormat.DateBuilder.markerOfDayPeriod
   Std.Time.DayPeriod.midnight`;
-- `Corpus.markerOfExtendedDayPeriod.computesC`:
-  `Std.Time.GenericFormat.DateBuilder.markerOfExtendedDayPeriod
-  Std.Time.ExtendedDayPeriod.midnight`;
-- `Corpus.markerOfExtendedDayPeriod.last.computesC`:
-  `Std.Time.GenericFormat.DateBuilder.markerOfExtendedDayPeriod Std.Time.ExtendedDayPeriod.evening`;
 - `Corpus.convertUt.computesC`: `Std.Time.TimeZone.convertUt true`;
 - `Corpus.convertWall.computesC`: `Std.Time.TimeZone.convertWall true`.
 -/
@@ -46,10 +41,6 @@ front_end_computes CertiLean.Corpus.next.last
 front_end_computes CertiLean.Corpus.markerOfDayPeriod
 
 front_end_computes CertiLean.Corpus.markerOfDayPeriod.last
-
-front_end_computes CertiLean.Corpus.markerOfExtendedDayPeriod
-
-front_end_computes CertiLean.Corpus.markerOfExtendedDayPeriod.last
 
 front_end_computes CertiLean.Corpus.convertUt
 

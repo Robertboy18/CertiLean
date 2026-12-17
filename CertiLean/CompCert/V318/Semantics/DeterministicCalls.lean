@@ -77,43 +77,37 @@ variable {model : Model} {callee : Clight.Expr → Bool}
 
 theorem sequenceOfLabeledStatements_callsWithin :
     ∀ {statements : Clight.LabeledStatements}, statements.callsWithin callee →
-      (sequenceOfLabeledStatements statements).callsWithin callee
-  | .nil, _ => rfl
-  | .cons _ _ tail, h => by
-    simp only [Clight.LabeledStatements.callsWithin, Bool.and_eq_true] at h
-    simp [sequenceOfLabeledStatements, Clight.Statement.callsWithin, h.1,
-      sequenceOfLabeledStatements_callsWithin (statements := tail) h.2]
+      (sequenceOfLabeledStatements statements).callsWithin callee :=
+  sequenceOfLabeledStatements_of_cons
+    (S := fun statement => statement.callsWithin callee = true)
+    (L := fun statements => statements.callsWithin callee = true) rfl
+    (fun first second => by
+      simp only [Clight.Statement.callsWithin, Bool.and_eq_true]; exact ⟨first, second⟩)
+    (fun h => by
+      simp only [Clight.LabeledStatements.callsWithin, Bool.and_eq_true] at h; exact h)
 
 theorem selectSwitchCase_callsWithin {value : Int} :
     ∀ {statements selected : Clight.LabeledStatements}, statements.callsWithin callee →
-      selectSwitchCase value statements = some selected → selected.callsWithin callee
-  | .nil, _, _, hs => by cases hs
-  | .cons none _ tail, _, h, hs => by
-    simp only [Clight.LabeledStatements.callsWithin, Bool.and_eq_true] at h
-    exact selectSwitchCase_callsWithin (statements := tail) h.2 hs
-  | .cons (some candidate) _ tail, _, h, hs => by
-    have h' := h
-    simp only [Clight.LabeledStatements.callsWithin, Bool.and_eq_true] at h'
-    simp only [selectSwitchCase] at hs
-    split at hs
-    · cases hs; exact h
-    · exact selectSwitchCase_callsWithin (statements := tail) h'.2 hs
+      selectSwitchCase value statements = some selected → selected.callsWithin callee :=
+  selectSwitchCase_of_tail
+    (L := fun statements => statements.callsWithin callee = true)
+    (fun h => by
+      simp only [Clight.LabeledStatements.callsWithin, Bool.and_eq_true] at h; exact h.2)
 
 theorem selectSwitchDefault_callsWithin :
     ∀ {statements : Clight.LabeledStatements}, statements.callsWithin callee →
-      (selectSwitchDefault statements).callsWithin callee
-  | .nil, h => by simpa [selectSwitchDefault] using h
-  | .cons none _ _, h => by simpa [selectSwitchDefault] using h
-  | .cons (some _) _ tail, h => by
-    simp only [Clight.LabeledStatements.callsWithin, Bool.and_eq_true] at h
-    simpa [selectSwitchDefault] using selectSwitchDefault_callsWithin (statements := tail) h.2
+      (selectSwitchDefault statements).callsWithin callee :=
+  selectSwitchDefault_of_tail
+    (L := fun statements => statements.callsWithin callee = true)
+    (fun h => by
+      simp only [Clight.LabeledStatements.callsWithin, Bool.and_eq_true] at h; exact h.2)
 
 theorem selectSwitch_callsWithin {value : Int} {statements : Clight.LabeledStatements}
-    (h : statements.callsWithin callee) : (selectSwitch value statements).callsWithin callee := by
-  unfold selectSwitch
-  split
-  · exact selectSwitchCase_callsWithin h ‹_›
-  · exact selectSwitchDefault_callsWithin h
+    (h : statements.callsWithin callee) : (selectSwitch value statements).callsWithin callee :=
+  selectSwitch_of_tail
+    (L := fun statements => statements.callsWithin callee = true)
+    (fun h => by
+      simp only [Clight.LabeledStatements.callsWithin, Bool.and_eq_true] at h; exact h.2) h
 
 /-- The statements of the continuation satisfy `callsWithin callee` and its caller frames satisfy
 `frame`, down to `bottom`: a caller frame is `bottom` or satisfies `frame` with a continuation
@@ -183,83 +177,40 @@ theorem Continuation.CallsWithinTo.eq_or_call {bottom continuation : Continuatio
     · exact .inr ⟨_, _, _, _, _, rfl, h⟩
   | _ => exact False.elim call
 
-mutual
+/-- Statements satisfying `callsWithin callee` and continuations satisfying `CallsWithinTo` down
+to `bottom` are kept by label search. -/
+theorem findLabelInvariant_callsWithin (bottom : Continuation model) :
+    FindLabelInvariant (fun statement : Clight.Statement => statement.callsWithin callee = true)
+      (fun statements : Clight.LabeledStatements => statements.callsWithin callee = true)
+      (fun continuation : Continuation model => continuation.CallsWithinTo callee frame bottom)
+      where
+  sequence h := by simpa [Clight.Statement.callsWithin] using h
+  ifThenElse h := by simpa [Clight.Statement.callsWithin] using h
+  loop h := by simpa [Clight.Statement.callsWithin] using h
+  switch h := by simpa [Clight.Statement.callsWithin] using h
+  label h := by simpa [Clight.Statement.callsWithin] using h
+  cons h := by simpa [Clight.LabeledStatements.callsWithin] using h
+  labeledSequence h := sequenceOfLabeledStatements_callsWithin h
+  sequenceFrame next continuation := ⟨next, continuation⟩
+  loopBodyFrame body increment continuation := ⟨body, increment, continuation⟩
+  loopIncrementFrame body increment continuation := ⟨body, increment, continuation⟩
+  switchFrame continuation := continuation
+
 theorem findLabel_callsWithin {label : Clight.Ident} {bottom : Continuation model} :
     ∀ {statement : Clight.Statement} {continuation : Continuation model}
       {statement' : Clight.Statement} {continuation' : Continuation model},
       statement.callsWithin callee → continuation.CallsWithinTo callee frame bottom →
         findLabel label statement continuation = some (statement', continuation') →
-          statement'.callsWithin callee ∧ continuation'.CallsWithinTo callee frame bottom
-  | .sequence first second, continuation, _, _, h, hk, hf => by
-    simp only [Clight.Statement.callsWithin, Bool.and_eq_true] at h
-    simp only [findLabel] at hf
-    split at hf
-    · next heq =>
-      cases hf
-      exact findLabel_callsWithin h.1
-        (show Continuation.CallsWithinTo callee frame (.sequence second continuation) bottom
-          from ⟨h.2, hk⟩) heq
-    · exact findLabel_callsWithin h.2 hk hf
-  | .ifThenElse _ thenBranch elseBranch, continuation, _, _, h, hk, hf => by
-    simp only [Clight.Statement.callsWithin, Bool.and_eq_true] at h
-    simp only [findLabel] at hf
-    split at hf
-    · next heq =>
-      cases hf
-      exact findLabel_callsWithin h.1 hk heq
-    · exact findLabel_callsWithin h.2 hk hf
-  | .loop body increment, continuation, _, _, h, hk, hf => by
-    have h' := h
-    simp only [Clight.Statement.callsWithin, Bool.and_eq_true] at h'
-    simp only [findLabel] at hf
-    split at hf
-    · next heq =>
-      cases hf
-      exact findLabel_callsWithin h'.1 (show Continuation.CallsWithinTo callee frame
-        (.loopBody body increment continuation) bottom from ⟨h'.1, h'.2, hk⟩) heq
-    · exact findLabel_callsWithin h'.2 (show Continuation.CallsWithinTo callee frame
-        (.loopIncrement body increment continuation) bottom from ⟨h'.1, h'.2, hk⟩) hf
-  | .switch _ statements, continuation, _, _, h, hk, hf => by
-    simp only [Clight.Statement.callsWithin] at h
-    simp only [findLabel] at hf
-    exact findLabelInLabeled_callsWithin h
-      (show Continuation.CallsWithinTo callee frame (.switch continuation) bottom from hk) hf
-  | .label candidate body, continuation, _, _, h, hk, hf => by
-    simp only [Clight.Statement.callsWithin] at h
-    simp only [findLabel] at hf
-    split at hf
-    · cases hf
-      exact ⟨h, hk⟩
-    · exact findLabel_callsWithin h hk hf
-  | .skip, _, _, _, _, _, hf => by simp [findLabel] at hf
-  | .assign .., _, _, _, _, _, hf => by simp [findLabel] at hf
-  | .setTemp .., _, _, _, _, _, hf => by simp [findLabel] at hf
-  | .call .., _, _, _, _, _, hf => by simp [findLabel] at hf
-  | .builtin .., _, _, _, _, _, hf => by simp [findLabel] at hf
-  | .break, _, _, _, _, _, hf => by simp [findLabel] at hf
-  | .continue, _, _, _, _, _, hf => by simp [findLabel] at hf
-  | .return .., _, _, _, _, _, hf => by simp [findLabel] at hf
-  | .goto .., _, _, _, _, _, hf => by simp [findLabel] at hf
+          statement'.callsWithin callee ∧ continuation'.CallsWithinTo callee frame bottom :=
+  (findLabelInvariant_callsWithin bottom).found label
 
 theorem findLabelInLabeled_callsWithin {label : Clight.Ident} {bottom : Continuation model} :
     ∀ {statements : Clight.LabeledStatements} {continuation : Continuation model}
       {statement' : Clight.Statement} {continuation' : Continuation model},
       statements.callsWithin callee → continuation.CallsWithinTo callee frame bottom →
         findLabelInLabeled label statements continuation = some (statement', continuation') →
-          statement'.callsWithin callee ∧ continuation'.CallsWithinTo callee frame bottom
-  | .nil, _, _, _, _, _, hf => by simp [findLabelInLabeled] at hf
-  | .cons _ statement tail, continuation, _, _, h, hk, hf => by
-    simp only [Clight.LabeledStatements.callsWithin, Bool.and_eq_true] at h
-    simp only [findLabelInLabeled] at hf
-    split at hf
-    · next heq =>
-      cases hf
-      exact findLabel_callsWithin h.1
-        (show Continuation.CallsWithinTo callee frame
-          (.sequence (sequenceOfLabeledStatements tail) continuation) bottom
-          from ⟨sequenceOfLabeledStatements_callsWithin h.2, hk⟩) heq
-    · exact findLabelInLabeled_callsWithin h.2 hk hf
-end
+          statement'.callsWithin callee ∧ continuation'.CallsWithinTo callee frame bottom :=
+  (findLabelInvariant_callsWithin bottom).foundInLabeled label
 
 /-- `locals` are the local variables of an entry of `function`: some call of `function` enters it
 with `locals`. -/

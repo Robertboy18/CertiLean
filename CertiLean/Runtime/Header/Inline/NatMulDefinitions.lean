@@ -9,7 +9,7 @@ import CertiLean.Runtime.Header.Inline.NatSubDefinitions
 /-!
 # The Clight body of `lean_nat_mul`
 
-`lean_nat_mul` (lean.h:1678-1692, Lean 4.35.0) is the function behind the extern `Nat.mul`:
+`lean_nat_mul` (lean.h:1751-1765, Lean 4.37.0) is the function behind the extern `Nat.mul`:
 
     static inline lean_obj_res lean_nat_mul(b_lean_obj_arg a1, b_lean_obj_arg a2) {
         if (LEAN_LIKELY(lean_is_scalar(a1) && lean_is_scalar(a2))) {
@@ -30,7 +30,7 @@ import CertiLean.Runtime.Header.Inline.NatSubDefinitions
 `function` is its Clight body before `SimplLocals` (the locals `n1`, `n2` and `r` live in
 memory), with its three exits on two tagged words (`a1` itself on `n1 == 0`, the tagged product
 when it fits, the call of the runtime's `lean_nat_overflow_mul(size_t, size_t)` otherwise,
-lean.h:1621) and the call of `lean_nat_big_mul` (lean.h:1620) on every other pair. The statement
+lean.h:1694) and the call of `lean_nat_big_mul` (lean.h:1693) on every other pair. The statement
 is written in the form that CompCert 3.18's `SimplExpr` gives for this C text, as for
 `lean_nat_sub` (`NatSubClight.clight1NatSubFunction`): the declarations with initializers are
 assignments, each `if` is preceded by the statements of its condition, and each `&&` sets a
@@ -87,7 +87,7 @@ structure Identifiers where
   /-- `_t'9`: the result of `lean_is_scalar(a2)`. -/
   secondScalarTemporary : Clight.Ident
 
-/-- The C symbol of the runtime function of an overflowing product (lean.h:1621). -/
+/-- The C symbol of the runtime function of an overflowing product (lean.h:1694). -/
 def overflowName : String := "lean_nat_overflow_mul"
 
 /-- `LEAN_MAX_SMALL_NAT` of LP64, `SIZE_MAX >> 1`, as `SimplExpr` writes it for `size_t`

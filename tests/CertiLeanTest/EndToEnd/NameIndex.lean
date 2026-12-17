@@ -209,7 +209,7 @@ info: 'CertiLeanTest.EndToEnd.NameIndex.fvarIndex_eq' depends on axioms: [propex
 #print axioms fvarIndex_eq
 
 /--
-info: 'CertiLeanTest.EndToEnd.NameIndex.index_of_get' depends on axioms: [propext, Quot.sound]
+info: 'CertiLeanTest.EndToEnd.NameIndex.index_of_get' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms index_of_get

@@ -167,11 +167,9 @@ def GeneratedFunctionStartPrefixExecution.ofBoxedOuter
   outer := boxed.statementPrefix
   bodyContinuation_eq := rfl
 
-/--
-The direct generated prefix starts at the exact checked Clight function body
-and reaches the recursively simulated declaration body.
--/
-theorem GeneratedFunctionStartPrefixExecution.targetExecution
+section StartPrefixExecution
+
+variable
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
     {resultRelation :
@@ -202,6 +200,12 @@ theorem GeneratedFunctionStartPrefixExecution.targetExecution
     {continuation : ClightSemantics.Continuation model}
     {entryLocals : ClightSemantics.LocalEnvironment model}
     {entryTemps : ClightSemantics.TempEnvironment model}
+
+/--
+The direct generated prefix starts at the exact checked Clight function body
+and reaches the recursively simulated declaration body.
+-/
+theorem GeneratedFunctionStartPrefixExecution.targetExecution
     {entryMemory : model.Memory}
     (execution :
       GeneratedFunctionStartPrefixExecution placement continuation
@@ -276,36 +280,6 @@ Compose the direct generated prefix with the recursively verified declaration
 body and its nested join suffix.
 -/
 theorem GeneratedFunctionStartPrefixExecution.bodyExecution
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {resultRelation :
-      ExecResult rt → ClightSemantics.State model → Prop}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {basicInitialLoweringState : ToClight.State}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {lowered : ToClight.LoweredFunction}
-    {bodyContinuation :
-      ClightSemantics.Continuation model}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {targetMemory : model.Memory}
-    {sourceJoins : JoinEnv}
-    {sourceState : rt.State}
-    {code : Code .impure}
-    {sourceResult : ExecResult rt}
-    {bodyTail : List Clight.Statement}
-    {simulation :
-      BasicBlockSimulation resultRelation directContext clightContext
-        basicInitialLoweringState functionEntry lowered.function
-        bodyContinuation targetLocals targetTemps targetMemory
-        sourceJoins sourceState code sourceResult bodyTail}
-    {generated :
-      GeneratedCodeBodySimulation simulation}
-    {placement : GeneratedFunctionStartPlacement generated}
-    {continuation : ClightSemantics.Continuation model}
-    {entryLocals : ClightSemantics.LocalEnvironment model}
-    {entryTemps : ClightSemantics.TempEnvironment model}
     {entryMemory : model.Memory}
     (execution :
       GeneratedFunctionStartPrefixExecution placement continuation
@@ -323,36 +297,6 @@ Start from the actual Clight internal-call state and execute the complete
 generated C function for the recursively simulated declaration body.
 -/
 theorem GeneratedFunctionStartPrefixExecution.internalFunctionExecution
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {resultRelation :
-      ExecResult rt → ClightSemantics.State model → Prop}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {basicInitialLoweringState : ToClight.State}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {lowered : ToClight.LoweredFunction}
-    {bodyContinuation :
-      ClightSemantics.Continuation model}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {targetMemory : model.Memory}
-    {sourceJoins : JoinEnv}
-    {sourceState : rt.State}
-    {code : Code .impure}
-    {sourceResult : ExecResult rt}
-    {bodyTail : List Clight.Statement}
-    {simulation :
-      BasicBlockSimulation resultRelation directContext clightContext
-        basicInitialLoweringState functionEntry lowered.function
-        bodyContinuation targetLocals targetTemps targetMemory
-        sourceJoins sourceState code sourceResult bodyTail}
-    {generated :
-      GeneratedCodeBodySimulation simulation}
-    {placement : GeneratedFunctionStartPlacement generated}
-    {continuation : ClightSemantics.Continuation model}
-    {entryLocals : ClightSemantics.LocalEnvironment model}
-    {entryTemps : ClightSemantics.TempEnvironment model}
     {entryMemory initialMemory : model.Memory}
     {arguments : List model.Value}
     (execution :
@@ -374,6 +318,8 @@ theorem GeneratedFunctionStartPrefixExecution.internalFunctionExecution
         lowered.function arguments continuation
         initialMemory entryMemory entryLocals entryTemps
         bodyTraces simulation.targetState entry bodyExecution⟩
+
+end StartPrefixExecution
 
 /--
 A named generated-function parameter retains its exact binding at the

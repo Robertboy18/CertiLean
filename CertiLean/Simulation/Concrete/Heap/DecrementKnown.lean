@@ -314,38 +314,9 @@ theorem _root_.CertiLean.Runtime.OwnedLocalsCovered.decrementKnown
 
 namespace LocatedEntryRelation
 
-/--
-A nonpersistent single decrement `dec x 1 check false (some objects)` with `objects < 2 ^ 32`,
-emitted as `lean_dec_ref_known(x, objects)` and lowered to the external declaration of the runtime
-header `header`, extends a simulation of its continuation `next` under the entry premises
-`CountsReady headroom`, `nextFact` and `extra` to one of `dec x 1 check false (some objects); next`
-under `CountsReady headroom`, `fact` and `extra`, at every result relation `resultRelation` and
-frame, under any runtime that includes the reference-count layer (`includes`). At every state with
-`fact` where `x` names a heap object, the worklist of the object is `ReleaseReady` (`live`), and
-every source decrement of the value of `x` from a state with `fact` reaches a state with
-`nextFact` (`transport`). The premise `extra` is kept by count writes (`KeepsDecrement`,
-`extraDecrement`), releases (`KeepsRelease`, `extraRelease`), the erasure of a live source object
-(`KeepsErase`, `extraErase`), the free of a block that no live source object embeds into
-(`KeepsFree`, `extraFree`) and target-only activity that preserves every existing block
-(`KeepsPreserveTarget`, `extraPreserve`); at `extra := fun _ _ _ => True` the step is one of
-`CountedLocatedRecursiveWith` (`countedOfTrueStep`). The source decrement names a heap object
-(`ReferenceDecrement.knownShared` or `.knownExclusive`), and the target call is
-`GeneratedFunctionStateRelation.exists_knownCall`: `Call.heapDecKnownShared` when the count is not
-exclusive, and `Call.heapDecKnownExclusive`, the drops of the first `objects` fields and the free
-of the block, when it is; both branches carry every premise of the five classes, and the final
-memory keeps every reserved block of the frame, since the caller reserves no block of a live
-object. For every `closures`: `live` gives `ReleaseReady ... closures`, and `closureHeap` asks,
-when `closures = true`, that `extra` relate the source closures to their blocks
-(`EmbeddedClosureHeapRelation`), so that the release may free closures; at `closures := false` it
-is `fun freed => nomatch freed`. For every `bigs`, likewise: `live` gives `ReleaseReady ...
-closures bigs`, and `bigHeaders` asks, when `bigs = true`, that `extra` give the headers of the
-big numbers of the heap (`MpzHeaders`), so that the release may free big numbers; at
-`bigs := false` it is `nofun`. The primitive decrement refines the concrete one
-(`decrementRefinement`), `checkedProgramInput` fixes the checked program, `directTarget` the
-emitter target and `functionNames` the function's emitted names. It holds at every Clight tail
-`clightTail` after the decrement.
--/
-theorem countedDecKnownCallAtRecursiveWith
+section DecKnownCall
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -394,6 +365,41 @@ theorem countedDecKnownCallAtRecursiveWith
     {next : Code .impure}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
+
+include includes decrementRefinement checkedProgramInput header directTarget functionNames
+
+/--
+A nonpersistent single decrement `dec x 1 check false (some objects)` with `objects < 2 ^ 32`,
+emitted as `lean_dec_ref_known(x, objects)` and lowered to the external declaration of the runtime
+header `header`, extends a simulation of its continuation `next` under the entry premises
+`CountsReady headroom`, `nextFact` and `extra` to one of `dec x 1 check false (some objects); next`
+under `CountsReady headroom`, `fact` and `extra`, at every result relation `resultRelation` and
+frame, under any runtime that includes the reference-count layer (`includes`). At every state with
+`fact` where `x` names a heap object, the worklist of the object is `ReleaseReady` (`live`), and
+every source decrement of the value of `x` from a state with `fact` reaches a state with
+`nextFact` (`transport`). The premise `extra` is kept by count writes (`KeepsDecrement`,
+`extraDecrement`), releases (`KeepsRelease`, `extraRelease`), the erasure of a live source object
+(`KeepsErase`, `extraErase`), the free of a block that no live source object embeds into
+(`KeepsFree`, `extraFree`) and target-only activity that preserves every existing block
+(`KeepsPreserveTarget`, `extraPreserve`); at `extra := fun _ _ _ => True` the step is one of
+`CountedLocatedRecursiveWith` (`countedOfTrueStep`). The source decrement names a heap object
+(`ReferenceDecrement.knownShared` or `.knownExclusive`), and the target call is
+`GeneratedFunctionStateRelation.exists_knownCall`: `Call.heapDecKnownShared` when the count is not
+exclusive, and `Call.heapDecKnownExclusive`, the drops of the first `objects` fields and the free
+of the block, when it is; both branches carry every premise of the five classes, and the final
+memory keeps every reserved block of the frame, since the caller reserves no block of a live
+object. For every `closures`: `live` gives `ReleaseReady ... closures`, and `closureHeap` asks,
+when `closures = true`, that `extra` relate the source closures to their blocks
+(`EmbeddedClosureHeapRelation`), so that the release may free closures; at `closures := false` it
+is `fun freed => nomatch freed`. For every `bigs`, likewise: `live` gives `ReleaseReady ...
+closures bigs`, and `bigHeaders` asks, when `bigs = true`, that `extra` give the headers of the
+big numbers of the heap (`MpzHeaders`), so that the release may free big numbers; at
+`bigs := false` it is `nofun`. The primitive decrement refines the concrete one
+(`decrementRefinement`), `checkedProgramInput` fixes the checked program, `directTarget` the
+emitter target and `functionNames` the function's emitted names. It holds at every Clight tail
+`clightTail` after the decrement.
+-/
+theorem countedDecKnownCallAtRecursiveWith
     {closures bigs : Bool}
     (fit : objects < 2 ^ 32)
     (live :
@@ -571,54 +577,6 @@ theorem countedDecKnownCallAtRecursiveWith
 step needs no header premise.
 -/
 theorem countedDecKnownCallRecursiveWith
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
-    {root : Option LexicalRoot} {clightTail : List Clight.Statement}
-    (includes : RefCountRuntimeLayer.Includes runtime)
-    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
-    (checkedProgramInput : program.input = certified.program)
-    (header :
-      OwnershipDecrementHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
-        runtimeHeader)
-    (directTarget : directContext.target = Surface.TargetModel.lp64)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        directContext lowered.function)
-    {objectId : FVarId}
-    {check : Bool}
-    {objects : Nat}
-    {next : Code .impure}
-    {headroom : Nat}
-    {fact nextFact : Runtime.State → Prop}
     {closures : Bool}
     (fit : objects < 2 ^ 32)
     (live :
@@ -656,6 +614,8 @@ theorem countedDecKnownCallRecursiveWith
   countedDecKnownCallAtRecursiveWith includes decrementRefinement checkedProgramInput header
     directTarget functionNames fit live transport extraDecrement extraRelease extraErase extraFree
     extraPreserve closureHeap nofun nextRecursive
+
+end DecKnownCall
 
 end LocatedEntryRelation
 

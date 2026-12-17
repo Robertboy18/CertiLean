@@ -1093,7 +1093,7 @@ def typedClaim? (hooks : Module.Hooks) (f ns refinesName : Name) (refinesType de
 def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outcome) := do
   let env ← getEnv
   try
-    let ns := context.ns?.getD (context.f ++ `certified)
+    let ns := context.ns?.getD (certileanNamespace (← getEnv) context.f)
     let inputE := context.inputE
     let inlineName := ns ++ `inline_closure
     let inlineType ← mkEq (mkApp (mkConst ``Closing.Input.inlineClosure) inputE)

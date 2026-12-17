@@ -22,7 +22,8 @@ from the membership certificate of the lowering, store resources from initialize
 arguments and writable pointer locals, memory resources from one `_args` certificate,
 from its pointer-law form, from the singleton function entry or from CompCert's
 `function_entry1`, and then the execution resources. The last theorems derive them from
-a successful `emitFunctionDefinition` result.
+a successful `emitFunctionDefinition` result, whose store lowering of the prefix into
+`_args` is `BoxedEntryEmission.storeLowering`.
 -/
 
 namespace CertiLean.EmitC.RuntimeRefinement
@@ -1111,6 +1112,100 @@ theorem GeneratedBoxedArgumentDestinationLocals.existsExecutionResourcesOfSingle
     ⟨finalMemory, memoryResources.executionResources lowering⟩
 
 /--
+For a successful real boxed function emission at `placement`, the emitted boxed-argument
+declarations lower with stores into the generated `_args` local: the declarations are emitted
+from the outer prefix of the placement, and `_args` is bound in the parameter state.
+-/
+theorem BoxedEntryEmission.storeLowering
+    {rt : RuntimeModel}
+    {model : ClightSemantics.Model}
+    {resultRelation :
+      ExecResult rt → ClightSemantics.State model → Prop}
+    {directContext : Direct.Context}
+    {clightContext : ToClight.Context}
+    {basicInitialLoweringState : ToClight.State}
+    {functionEntry : ClightSemantics.FunctionEntry model}
+    {lowered : ToClight.LoweredFunction}
+    {bodyContinuation :
+      ClightSemantics.Continuation model}
+    {targetLocals : ClightSemantics.LocalEnvironment model}
+    {targetTemps : ClightSemantics.TempEnvironment model}
+    {targetMemory : model.Memory}
+    {sourceJoins : JoinEnv}
+    {sourceState : rt.State}
+    {target : Lean.Compiler.LCNF.FunDecl .impure}
+    {sourceResult : ExecResult rt}
+    {bodyTail : List Clight.Statement}
+    {simulation :
+      SemanticBridge.BasicBlockSimulation resultRelation directContext
+        clightContext basicInitialLoweringState functionEntry
+        lowered.function bodyContinuation targetLocals targetTemps
+        targetMemory sourceJoins sourceState target.value sourceResult
+        bodyTail}
+    {generated :
+      SemanticBridge.GeneratedCodeBodySimulation simulation}
+    {label : Clight.Ident}
+    {placement :
+      SemanticBridge.GeneratedFunctionJoinPlacement generated label}
+    {baseContext : Direct.Context}
+    {declaration : Lean.Compiler.LCNF.Decl .impure}
+    {info : Direct.FunctionInfo}
+    {sourceCode : Lean.Compiler.LCNF.Code .impure}
+    {identifier : Clight.Ident}
+    {clightType : Clight.CType}
+    (emission :
+      BoxedEntryEmission directContext baseContext declaration clightContext
+        placement.definition info sourceCode identifier clightType) :
+    SemanticBridge.BoxedArgumentListStoreLowering directContext clightContext
+      (placement.boxedParameterLocalBindingCertificate
+        emission.requireFunction_eq emission.active emission.value_eq
+        emission.boxed emission.emit_eq emission.identifier_eq
+        emission.ofType_eq).binding
+      declaration.params.toList.zipIdx placement.surfaceOuterBefore
+      placement.parameterState placement.clightOuterBefore
+      placement.codeInitialState := by
+  obtain ⟨⟨hcontext, hinfo, hactive, hvalue, hemission⟩, hboxed,
+    hidentifier, htype⟩ := emission
+  let generatedLocal :=
+    placement.boxedParameterLocalBindingCertificate
+      hinfo hactive hvalue hboxed hemission hidentifier htype
+  have outerEmission :
+      Direct.boxedArgumentDeclarations directContext declaration =
+        .ok placement.surfaceOuterBefore :=
+    (placement.boxedOuterEmission
+      hcontext hinfo hactive hvalue hboxed hemission).1
+  have lowering :
+      SemanticBridge.BoxedArgumentListLowering directContext clightContext
+        declaration.params.toList.zipIdx placement.surfaceOuterBefore
+        placement.parameterState placement.clightOuterBefore
+        placement.codeInitialState :=
+    SemanticBridge.boxedArgumentDeclarations_lowering
+      outerEmission placement.outerBeforeLowering
+  have argumentAtParameterState :
+      ToClight.findLocal? "_args" placement.parameterState.locals =
+        some generatedLocal.binding := by
+    change
+      ToClight.findLocal? "_args" placement.parameterState.locals =
+        some {
+          sourceName := "_args"
+          identifier := identifier
+          type := clightType
+          kind := .variable
+        }
+    exact
+      (placement.boxedParameter
+        hinfo hactive hvalue hboxed hemission hidentifier htype).2
+  have storeLowering :
+      SemanticBridge.BoxedArgumentListStoreLowering directContext
+        clightContext generatedLocal.binding
+        declaration.params.toList.zipIdx placement.surfaceOuterBefore
+        placement.parameterState placement.clightOuterBefore
+        placement.codeInitialState :=
+    SemanticBridge.BoxedArgumentListStoreLowering.ofLowering
+      lowering argumentAtParameterState
+  exact storeLowering
+
+/--
 For a successful real boxed function emission, the
 declaration lowering and exact `_args` parameter binding are derived
 automatically. Consequently, memory-side resources alone determine the
@@ -1197,46 +1292,9 @@ theorem GeneratedBoxedArgumentMemoryResources.emittedExecutionResources
       declaration.params.toList.zipIdx placement.surfaceOuterBefore
       placement.parameterState placement.clightOuterBefore
       placement.codeInitialState entryMemory outerMemory := by
-  obtain ⟨⟨hcontext, hinfo, hactive, hvalue, hemission⟩, hboxed,
-    hidentifier, htype⟩ := emission
-  let generatedLocal :=
-    placement.boxedParameterLocalBindingCertificate
-      hinfo hactive hvalue hboxed hemission hidentifier htype
-  have outerEmission :
-      Direct.boxedArgumentDeclarations directContext declaration =
-        .ok placement.surfaceOuterBefore :=
-    (placement.boxedOuterEmission
-      hcontext hinfo hactive hvalue hboxed hemission).1
-  have lowering :
-      SemanticBridge.BoxedArgumentListLowering directContext clightContext
-        declaration.params.toList.zipIdx placement.surfaceOuterBefore
-        placement.parameterState placement.clightOuterBefore
-        placement.codeInitialState :=
-    SemanticBridge.boxedArgumentDeclarations_lowering
-      outerEmission placement.outerBeforeLowering
-  have argumentAtParameterState :
-      ToClight.findLocal? "_args" placement.parameterState.locals =
-        some generatedLocal.binding := by
-    change
-      ToClight.findLocal? "_args" placement.parameterState.locals =
-        some {
-          sourceName := "_args"
-          identifier := identifier
-          type := clightType
-          kind := .variable
-        }
-    exact
-      (placement.boxedParameter
-        hinfo hactive hvalue hboxed hemission hidentifier htype).2
-  have storeLowering :
-      SemanticBridge.BoxedArgumentListStoreLowering directContext
-        clightContext generatedLocal.binding
-        declaration.params.toList.zipIdx placement.surfaceOuterBefore
-        placement.parameterState placement.clightOuterBefore
-        placement.codeInitialState :=
-    SemanticBridge.BoxedArgumentListStoreLowering.ofLowering
-      lowering argumentAtParameterState
-  exact memoryResources.executionResources storeLowering
+  exact
+    memoryResources.executionResources
+      (BoxedEntryEmission.storeLowering (placement := placement) emission)
 
 /--
 The memory premises of a boxed entry whose `_args` local has type `clightType`, whose entry
@@ -1368,45 +1426,12 @@ theorem GeneratedBoxedArgumentStoreResources.emittedExecutionResources
       declaration.params.toList.zipIdx placement.surfaceOuterBefore
       placement.parameterState placement.clightOuterBefore
       placement.codeInitialState entryMemory outerMemory := by
-  obtain ⟨⟨hcontext, hinfo, hactive, hvalue, hemission⟩, hboxed,
+  have storeLowering := BoxedEntryEmission.storeLowering (placement := placement) emission
+  obtain ⟨⟨_, hinfo, hactive, hvalue, hemission⟩, hboxed,
     hidentifier, htype⟩ := emission
   let generatedLocal :=
     placement.boxedParameterLocalBindingCertificate
       hinfo hactive hvalue hboxed hemission hidentifier htype
-  have outerEmission :
-      Direct.boxedArgumentDeclarations directContext declaration =
-        .ok placement.surfaceOuterBefore :=
-    (placement.boxedOuterEmission
-      hcontext hinfo hactive hvalue hboxed hemission).1
-  have lowering :
-      SemanticBridge.BoxedArgumentListLowering directContext clightContext
-        declaration.params.toList.zipIdx placement.surfaceOuterBefore
-        placement.parameterState placement.clightOuterBefore
-        placement.codeInitialState :=
-    SemanticBridge.boxedArgumentDeclarations_lowering
-      outerEmission placement.outerBeforeLowering
-  have argumentAtParameterState :
-      ToClight.findLocal? "_args" placement.parameterState.locals =
-        some generatedLocal.binding := by
-    change
-      ToClight.findLocal? "_args" placement.parameterState.locals =
-        some {
-          sourceName := "_args"
-          identifier := identifier
-          type := clightType
-          kind := .variable
-        }
-    exact
-      (placement.boxedParameter
-        hinfo hactive hvalue hboxed hemission hidentifier htype).2
-  have storeLowering :
-      SemanticBridge.BoxedArgumentListStoreLowering directContext
-        clightContext generatedLocal.binding
-        declaration.params.toList.zipIdx placement.surfaceOuterBefore
-        placement.parameterState placement.clightOuterBefore
-        placement.codeInitialState :=
-    SemanticBridge.BoxedArgumentListStoreLowering.ofLowering
-      lowering argumentAtParameterState
   have generatedBinding :
       generatedLocal.binding = {
         sourceName := "_args"

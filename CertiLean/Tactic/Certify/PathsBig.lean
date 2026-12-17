@@ -4,8 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Runtime.Contract.ClosureContractLet
 import CertiLean.Runtime.Contract.ClosureNatSubCases
-import CertiLean.Tactic.Certify.PathsCases
+import CertiLean.Tactic.Certify.PathsHead
 
 /-!
 # `Nat.sub` results held across object `cases` blocks
@@ -20,14 +21,22 @@ and builds its proof of `ClosureCasesReadyOn`:
   `ClosureBigCasesReadyOn`: `cases` blocks on tagged locals, nonpersistent increments, releases
   `dec x 1 c false k` (`k` none or a field count), field projections, and the closure applications that consume the result
   (`natApplication?`), each with the steps of the body after it (`leafSteps`);
-* `NatTree` and `natTree`: a body as a tree of `cases` blocks on scalar discriminants, releases and
-  natural literals before a `Nat.sub` let whose result such a tree holds (`natSub`), or other
-  bodies (`leaf`);
-* `NatTree.room`, `NatTree.rooms`, `NatTree.locals` and `NatTree.natSubs`: the room of the tree,
-  whether a closure application sits above room `0`, the locals that it releases and those that
-  it consumes, and whether it has a `Nat.sub` let;
-* `natReady`: the proof of `ClosureCasesReadyOn` of such a tree: `scalarIf`, `decrementOwned` and
-  `natural` per block, release and literal, `ClosureCasesReadyOn.natSub_of_check` per `Nat.sub` let
+* `NatTree` and `natTree`: a body as a tree of `cases` blocks on scalar discriminants and on
+  tagged locals, releases, natural literals, nonpersistent increments, field projections and calls
+  of comparisons of the contract registry before
+  a `Nat.sub` let whose result such a tree holds (`natSub`), or other bodies (`leaf`);
+* `NatTree.room`, `NatTree.rooms`, `NatTree.locals`, `NatTree.applied`, `NatTree.natSubs` and
+  `NatTree.contracts`: the room of the tree, whether a closure application sits above room `0`,
+  the locals that it releases and those that it consumes, those that its closure applications
+  consume at any depth, whether it has a `Nat.sub` let, and its contract calls;
+* `natTreeHead?`: the tree of a body at its parameters of object type that its blocks inspect,
+  when it has a `Nat.sub` let, and `withTreeContracts`: the contract calls of a prefix and of a
+  tree, one per function;
+* `natReady`: the proof of `ClosureCasesReadyOn` of such a tree: `scalarIf` or `objectCases`,
+  `decrementOwned` or `decrementOwnedKnown` (after `forget` of a released tagged local),
+  `natural`, `increment`, `projection` and `ClosureCasesReadyOn.contractLet_of_check` per block,
+  release, literal, increment, projection and contract call,
+  `ClosureCasesReadyOn.natSub_of_check` per `Nat.sub` let
   (at the first target of the call table that the kernel accepts) over `bigReady` of its tree
   (`ClosureBigCasesReadyOn.objectCases`, `increment`, `decrementOwned`, `projection`, `applyBig`
   and `decrementOwnedKnown`), and `owned` of the proof of `ClosureOwnedBodyReady` of each other body (`leafReady`,
@@ -62,16 +71,24 @@ inductive BigTree where
 instance : Inhabited BigTree := ⟨.apply default default default default 0 #[] default⟩
 
 /-- A body as a tree in front of `Nat.sub` lets whose results `BigTree`s hold (`natTree`): a
-`cases` block on a scalar discriminant (`scalarIf`), a release `dec x 1 c false none` or the `let`
-of a natural literal before a subtree, a `Nat.sub` let (its declaration, the body after it and its
-arguments) with the tree of the body after it, or another body (`leaf`, as `leafSteps` reads it). -/
+`cases` block on a scalar discriminant (`scalarIf`), a release `dec x 1 c false o` (`o` no field
+count or one below `2 ^ 32`) or the `let` of a natural literal before a subtree, a `Nat.sub` let
+(its declaration, the body after it and its arguments) with the tree of the body after it,
+another body (`leaf`, as `leafSteps` reads it), a `cases` block on a tagged local
+(`objectCases`), or a nonpersistent increment, a field projection or a call of a comparison of
+the contract registry (its declaration, the body after it and the function) before a subtree. -/
 inductive NatTree where
   | scalarIf (typeName resultType discriminant alternatives : Expr)
       (arms : Array (Expr × NatTree))
-  | release (objectId check next : Expr) (rest : NatTree)
+  | release (objectId check objects next : Expr) (rest : NatTree)
   | natural (declaration next literal : Expr) (rest : NatTree)
   | natSub (declaration next values : Expr) (big : BigTree)
   | leaf (code : Expr) (steps : Array ClosureStep) (tail : Expr)
+  | objectCases (typeName resultType discriminant alternatives : Expr)
+      (arms : Array (Expr × NatTree))
+  | increment (objectId count check next : Expr) (rest : NatTree)
+  | projection (declaration next objectId index : Expr) (rest : NatTree)
+  | contractLet (declaration next : Expr) (function : Name) (rest : NatTree)
 
 instance : Inhabited NatTree := ⟨.leaf default #[] default⟩
 
@@ -132,17 +149,31 @@ partial def bigTree (callees : List Name) (tagged : Array Name) (big code : Expr
       projection, cases block or closure application that consumes it"
 
 /-- The body `code` as a `NatTree` at the tagged locals of the names `tagged`: a release
-(`releaseStep?`, with no object count) or a natural literal below `UInt32.size` with an
-object-represented destination before a subtree that is not a leaf, a `Nat.sub` let that no
-closure application consumes right after it (`natApplication?`) whose result the body after it
-holds (`bigTree`), a `cases` block on an untagged local with an arm that is not a leaf, or a leaf
-of its steps (`leafSteps`). -/
+(`releaseStep?`, with no field count or one below `2 ^ 32`) or a natural literal below
+`UInt32.size` with an object-represented destination before a subtree that is not a leaf, a
+`Nat.sub` let that no closure application consumes right after it (`natApplication?`) whose
+result the body after it holds (`bigTree`), a `cases` block with an arm that is not a leaf
+(`scalarIf` on an untagged local, `objectCases` on a tagged one), a nonpersistent increment by at
+most `0x10000`, a field projection with an object type or a call of a comparison of the contract
+registry (`CallResultType.contractNames`) before a subtree that is not a leaf, or a leaf of its
+steps (`leafSteps`). -/
 partial def natTree (callees : List Name) (tagged : Array Name) (code : Expr) : MetaM NatTree := do
   let head ← Body.kernelWhnf code
   if let some (.decrement objectId check objects next, _) ← releaseStep? head then
-    if (← Body.kernelWhnf objects).isAppOf ``Option.none then
+    let objects ← Body.kernelWhnf objects
+    let fits : Bool ← match objects.getAppFnArgs with
+      | (``Option.some, #[_, count]) => do
+        let .lit (.natVal value) ← Body.kernelWhnf count | pure false
+        pure (value < 2 ^ 32)
+      | _ => pure (objects.isAppOf ``Option.none)
+    if fits then
       let rest ← natTree callees tagged next
-      unless rest matches .leaf .. do return .release objectId check next rest
+      unless rest matches .leaf .. do return .release objectId check objects next rest
+  if let (``Code.inc, #[_, objectId, count, check, persistent, next, _]) := head.getAppFnArgs then
+    if let .lit (.natVal value) ← Body.kernelWhnf count then
+      if value ≤ 0x10000 && (← Body.kernelWhnf persistent).isConstOf ``Bool.false then
+        let rest ← natTree callees tagged next
+        unless rest matches .leaf .. do return .increment objectId count check next rest
   if let (``Code.let, #[_, declaration, next]) := head.getAppFnArgs then
     let value ← Body.kernelWhnf (mkApp2 (mkConst ``LetDecl.value) (mkConst ``Purity.impure)
       declaration)
@@ -157,22 +188,34 @@ partial def natTree (callees : List Name) (tagged : Array Name) (code : Expr) : 
               return .natural declaration next (mkRawNatLit literal) rest
     | (``LetValue.fap, #[_, function, values, _]) =>
       let result := letFVarId declaration
-      if (← Body.decodeName function) == some ``Nat.sub then
+      let name ← Body.decodeName function
+      if name == some ``Nat.sub then
         if (← natApplication? next result).isNone then
           try return .natSub declaration next values (← bigTree callees tagged result next)
           catch _ => pure ()
+      if let some name := name then
+        if CallResultType.contractNames.contains (Source.canonical name) then
+          let rest ← natTree callees tagged next
+          unless rest matches .leaf .. do return .contractLet declaration next name rest
+    | (``LetValue.oproj, #[_, index, objectId, _]) =>
+      if ← Body.kernelTrue (mkApp (mkConst ``EmitC.Direct.isObjectType)
+          (mkApp2 (mkConst ``LetDecl.type) (mkConst ``Purity.impure) declaration)) then
+        let rest ← natTree callees tagged next
+        unless rest matches .leaf .. do
+          return .projection declaration next objectId (← Body.kernelWhnf index) rest
     | _ => pure ()
   if let (``Code.cases, #[_, cases]) := head.getAppFnArgs then
     if let #[_, typeName, resultType, discriminant, alternativesArray] :=
         (← Body.kernelWhnf cases).getAppArgs then
-      unless (← localName? discriminant).any tagged.contains do
-        let alternatives ← mkAppM ``Array.toList #[alternativesArray]
-        let mut arms := #[]
-        for alternative in ← Body.listElements alternatives do
-          arms := arms.push (alternative,
-            ← natTree callees tagged (← mkAppM ``Alt.getCode #[alternative]))
-        unless arms.all (·.2 matches .leaf ..) do
-          return .scalarIf typeName resultType discriminant alternatives arms
+      let alternatives ← mkAppM ``Array.toList #[alternativesArray]
+      let mut arms := #[]
+      for alternative in ← Body.listElements alternatives do
+        arms := arms.push (alternative,
+          ← natTree callees tagged (← mkAppM ``Alt.getCode #[alternative]))
+      unless arms.all (·.2 matches .leaf ..) do
+        if (← localName? discriminant).any tagged.contains then
+          return .objectCases typeName resultType discriminant alternatives arms
+        return .scalarIf typeName resultType discriminant alternatives arms
   let (steps, tail) ← leafSteps true callees code
   return .leaf code steps tail
 
@@ -194,9 +237,13 @@ partial def BigTree.room : BigTree → MetaM Nat
 leaves (`ownedRoom`). -/
 partial def NatTree.room : NatTree → MetaM Nat
   | .scalarIf _ _ _ _ arms => arms.foldlM (init := 0) fun room (_, arm) => return max room (← arm.room)
-  | .release _ _ _ rest | .natural _ _ _ rest => rest.room
+  | .release _ _ _ _ rest | .natural _ _ _ rest => rest.room
   | .natSub _ _ _ big => big.room
   | .leaf _ steps _ => ownedRoom (ownedPrefix steps)
+  | .objectCases _ _ _ _ arms =>
+    arms.foldlM (init := 0) fun room (_, arm) => return max room (← arm.room)
+  | .increment _ count _ _ rest => return (← countValue count) + (← rest.room)
+  | .projection _ _ _ _ rest | .contractLet _ _ _ rest => rest.room
 
 /-- Whether a closure application of the tree `tree` at the room `room` sits above room `0`, or an
 increment follows an application in the owned head of a body after one (`incrementAfterApply`). -/
@@ -210,9 +257,12 @@ partial def BigTree.rooms (room : Nat) : BigTree → MetaM Bool
 application in the owned head of a leaf. -/
 partial def NatTree.rooms (room : Nat) : NatTree → MetaM Bool
   | .scalarIf _ _ _ _ arms => arms.anyM fun (_, arm) => arm.rooms room
-  | .release _ _ _ rest | .natural _ _ _ rest => rest.rooms room
+  | .release _ _ _ _ rest | .natural _ _ _ rest => rest.rooms room
   | .natSub _ _ _ big => big.rooms room
   | .leaf _ steps _ => return incrementAfterApply false (ownedPrefix steps).toList
+  | .objectCases _ _ _ _ arms => arms.anyM fun (_, arm) => arm.rooms room
+  | .increment _ count _ _ rest => do rest.rooms (room - (← countValue count))
+  | .projection _ _ _ _ rest | .contractLet _ _ _ rest => rest.rooms room
 
 /-- The locals that the tree `tree` releases and those that its closure applications consume
 (`natConsumed` at the result `big`), with those of the owned heads of the bodies after them
@@ -236,7 +286,7 @@ partial def NatTree.locals : NatTree → MetaM (Array Expr × Array Expr)
   | .scalarIf _ _ _ _ arms => arms.foldlM (init := (#[], #[])) fun (released, consumed) (_, arm) => do
     let (armReleased, armConsumed) ← arm.locals
     return (released ++ armReleased, consumed ++ armConsumed)
-  | .release objectId _ _ rest => do
+  | .release objectId _ _ _ rest => do
     let (released, consumed) ← rest.locals
     return (#[objectId] ++ released, consumed)
   | .natural _ _ _ rest => rest.locals
@@ -244,13 +294,71 @@ partial def NatTree.locals : NatTree → MetaM (Array Expr × Array Expr)
   | .leaf _ steps _ => do
     let head := ownedPrefix steps
     return (headReleased head, ← headConsumed head)
+  | .objectCases _ _ _ _ arms =>
+    arms.foldlM (init := (#[], #[])) fun (released, consumed) (_, arm) => do
+      let (armReleased, armConsumed) ← arm.locals
+      return (released ++ armReleased, consumed ++ armConsumed)
+  | .increment _ _ _ _ rest | .projection _ _ _ _ rest | .contractLet _ _ _ rest => rest.locals
+
+/-- The locals that the closure applications of the tree `tree` consume, at any depth: those of
+its `BigTree`s (`BigTree.locals`) and of every application in its leaves (`headConsumed` at
+`all`). -/
+partial def NatTree.applied : NatTree → MetaM (Array Expr)
+  | .scalarIf _ _ _ _ arms | .objectCases _ _ _ _ arms =>
+    arms.foldlM (init := #[]) fun applied (_, arm) => return applied ++ (← arm.applied)
+  | .release _ _ _ _ rest | .natural _ _ _ rest | .increment _ _ _ _ rest
+  | .projection _ _ _ _ rest | .contractLet _ _ _ rest => rest.applied
+  | .natSub declaration _ _ big => return (← big.locals (letFVarId declaration)).2
+  | .leaf _ steps _ => headConsumed steps (all := true)
 
 /-- Whether the tree `tree` has a `Nat.sub` let. -/
 partial def NatTree.natSubs : NatTree → Bool
   | .scalarIf _ _ _ _ arms => arms.any (·.2.natSubs)
-  | .release _ _ _ rest | .natural _ _ _ rest => rest.natSubs
+  | .release _ _ _ _ rest | .natural _ _ _ rest => rest.natSubs
   | .natSub .. => true
   | .leaf .. => false
+  | .objectCases _ _ _ _ arms => arms.any (·.2.natSubs)
+  | .increment _ _ _ _ rest | .projection _ _ _ _ rest | .contractLet _ _ _ rest => rest.natSubs
+
+/-- The contract calls of the tree `tree` (`ClosureStep.contractLet`), in order. -/
+partial def NatTree.contracts : NatTree → Array ClosureStep
+  | .scalarIf _ _ _ _ arms | .objectCases _ _ _ _ arms =>
+    arms.foldl (init := #[]) fun contracts (_, arm) => contracts ++ arm.contracts
+  | .release _ _ _ _ rest | .natural _ _ _ rest | .increment _ _ _ _ rest
+  | .projection _ _ _ _ rest => rest.contracts
+  | .natSub .. | .leaf .. => #[]
+  | .contractLet declaration next function rest =>
+    #[.contractLet declaration next function] ++ rest.contracts
+
+/-- The steps `steps` of a contract prefix, then the contract calls of the tree `tree?`
+(`NatTree.contracts`) of the functions that no step before them calls, in order. -/
+def withTreeContracts (steps : Array ClosureStep) (tree? : Option NatTree) : Array ClosureStep :=
+  ((tree?.map (·.contracts)).getD #[]).foldl (init := steps) fun steps step =>
+    match step with
+    | .contractLet _ _ name =>
+      if steps.any fun | .contractLet _ _ other => other == name | _ => false then steps
+      else steps.push step
+    | _ => steps
+
+/-- The tree (`natTree`) of the body `code` of the declaration `declaration` and the names of its
+tagged parameters, those of object type (`EmitC.Direct.isObjectType`) that its blocks inspect
+(`blockDiscriminants`), when the tree has a `Nat.sub` let (`NatTree.natSubs`); `none`
+otherwise. -/
+def natTreeHead? (callees : List Name) (declaration code : Expr) :
+    MetaM (Option (NatTree × Array Name)) := do
+  let params ← Body.listElements (← mkAppM ``Array.toList
+    #[← mkAppM ``Signature.params #[← mkAppM ``Decl.toSignature #[declaration]]])
+  let (discriminants, _) ← blockDiscriminants code
+  let mut tagged := #[]
+  for param in params do
+    let some name ← Body.decodeName
+        (mkApp (mkConst ``FVarId.name) (← mkAppM ``Param.fvarId #[param]))
+      | continue
+    if discriminants.contains name && !tagged.contains name && (← Body.kernelTrue
+        (mkApp (mkConst ``EmitC.Direct.isObjectType) (← mkAppM ``Param.type #[param]))) then
+      tagged := tagged.push name
+  let tree ← natTree callees tagged code
+  return if tree.natSubs then some (tree, tagged) else none
 
 /-- What `natReady` builds its proofs at: the parameters of `ClosureOwnedBodyReady` (`owned`, 16)
 and of `ClosureCasesReadyOn` (`cases`, 21, whose last one is the Nat call map), the program, the
@@ -277,6 +385,14 @@ structure NatContext where
 
 /-- The Nat call map of the context. -/
 def NatContext.contracts (context : NatContext) : Expr := context.cases[20]!
+
+/-- The header boundary and the base primitives of the profile of the context, a `BodyProfile`. -/
+def NatContext.profileBase (context : NatContext) : MetaM (Expr × Expr) := do
+  let profileType ← whnfR (← inferType context.profile)
+  unless profileType.isAppOfArity ``BodyProfile 5 do
+    throwError "counted: unexpected profile {profileType}"
+  let profileArgs := profileType.getAppArgs
+  return (profileArgs[3]!, profileArgs[4]!)
 
 /-- The proof of `ClosureOwnedBodyReady` at the Nat call map of the context, from the owned and
 borrowed locals `owned` and `borrowed`, at the room `room`, of the body `code` with the steps
@@ -415,11 +531,16 @@ def natSubIndex (context : NatContext) (declaration next : Expr) : MetaM Nat := 
 /-- The proof of `ClosureCasesReadyOn` at the parameters of the context, the last index `after`
 and no shared local, from the owned and borrowed locals `owned` and `borrowed` at the room `room`
 and the tagged locals `tagged`, of the tree `tree`: a block is `scalarIf` (`casesReady`, with its
-`4` premises), a release `decrementOwned` (every tagged local owned after it by `memberProof`), a
-natural literal `natural` (the literal header of the build, the literal steps
+`4` premises) or `objectCases` (its discriminant tagged by `memberProof`, at the object-tag
+layer), a release `decrementOwned`, or `decrementOwnedKnown` with a field count (below `2 ^ 32`
+by `decide`), at the tagged locals still owned after it (`memberProof`), after `forget` of the
+others, an increment `increment` at the room less its count, a projection `projection` (as in
+`bigReady`), a natural literal `natural` (the literal header of the build, the literal steps
 `prims_withPartialApply_literalRefinement` at the arities), a `Nat.sub` let
 `ClosureCasesReadyOn.natSub_of_check` (`natSubIndex`, the call and freshness checks by the kernel)
-of `bigReady` of its tree, and a leaf `owned` of `leafReady`. -/
+of `bigReady` of its tree, a contract call `ClosureCasesReadyOn.contractLet_of_check` at the
+profile and call table of the context (the call and freshness checks by the kernel), and a leaf
+`owned` of `leafReady`. -/
 partial def natReady (context : NatContext) (after owned borrowed : Expr) (room : Nat)
     (tagged : Expr) (tree : NatTree) : TermElabM Expr := do
   let parameters := context.cases
@@ -435,26 +556,49 @@ partial def natReady (context : NatContext) (after owned borrowed : Expr) (room 
     context.casesReady (mkAppN (mkConst ``ClosureCasesReadyOn.scalarIf)
       (parameters ++ #[after, owned, borrowed, roomE, tagged, nilE, typeName, resultType,
         discriminant, alternatives])) 4 armProofs
-  | .release objectId check next rest =>
+  | .release objectId check objects next rest =>
     let erased ← mkAppM ``List.erase #[owned, objectId]
-    let nextReady ← ready erased nilE room tagged rest
-    letReady ``ClosureCasesReadyOn.decrementOwned parameters
-      #[after, owned, borrowed, roomE, tagged, nilE, objectId, check, next]
-      #[← `(⟨fun step => step, fun step => step⟩),
-        ← `(Classical.choice (CertiLean.EndToEnd.inlineDecrementHeader $builtS)),
-        ← `(($includes).refCount)]
+    let taggedLocals ← Body.listElements tagged
+    let mut kept := #[]
+    for taggedLocal in taggedLocals do
+      if let some member ← memberProof taggedLocal erased then
+        kept := kept.push (taggedLocal, member)
+    let forgets := kept.size != taggedLocals.size
+    let keptE ← if forgets then mkListLit (mkConst ``FVarId) (kept.map (·.1)).toList
+      else pure tagged
+    let nextReady ← ready erased nilE room keptE rest
+    let terms := #[← `(⟨fun step => step, fun step => step⟩),
+      ← `(Classical.choice (CertiLean.EndToEnd.inlineDecrementHeader $builtS)),
+      ← `(($includes).refCount)]
+    let memberProofs : Array (Expr → MetaM Expr) :=
       #[fun _ => do
           let some member ← memberProof objectId owned
             | throwError "counted: the released local {objectId} is not owned"
           return member,
-        fun type => do
-          let members ← (← Body.listElements tagged).toList.mapM fun taggedLocal => do
-            let some member ← memberProof taggedLocal erased
-              | throwError "counted: the tagged local {taggedLocal} is not owned after the release \
-                  of {objectId}"
+        fun type => do Module.forallMem (mkConst ``FVarId) (← Module.memPredicate type) kept.toList,
+        reflOfEquation]
+    let released ← match objects.getAppFnArgs with
+      | (``Option.some, #[_, count]) =>
+        letReady ``ClosureCasesReadyOn.decrementOwnedKnown parameters
+          #[after, owned, borrowed, roomE, keptE, nilE, objectId, check, count, next] terms
+          (#[mkDecideProof] ++ memberProofs) nextReady
+      | _ =>
+        letReady ``ClosureCasesReadyOn.decrementOwned parameters
+          #[after, owned, borrowed, roomE, keptE, nilE, objectId, check, next] terms memberProofs
+          nextReady
+    unless forgets do return released
+    let releasedArguments := (← instantiateMVars (← inferType released)).getAppArgs
+    let code := releasedArguments[releasedArguments.size - 2]!
+    letReady ``ClosureCasesReadyOn.forget parameters
+      #[after, owned, borrowed, roomE, tagged, nilE, keptE, code]
+      #[]
+      #[fun type => do
+          let members ← kept.toList.mapM fun (taggedLocal, _) => do
+            let some member ← memberProof taggedLocal tagged
+              | throwError "counted: the kept local {taggedLocal} is not tagged"
             return (taggedLocal, member)
-          Module.forallMem (mkConst ``FVarId) (← Module.memPredicate type) members,
-        reflOfEquation] nextReady
+          Module.forallMem (mkConst ``FVarId) (← Module.memPredicate type) members]
+      released
   | .natural declaration next literal rest =>
     let nextReady ← ready (← mkAppM ``List.cons #[letFVarId declaration, owned]) borrowed room
       tagged rest
@@ -473,14 +617,11 @@ partial def natReady (context : NatContext) (after owned borrowed : Expr) (room 
         mkDecideProof, mkDecideProof, mkDecideProof] nextReady
   | .natSub declaration next values big =>
     let nextReady ← bigReady context (letFVarId declaration) after owned borrowed room tagged big
-    let profileType ← whnfR (← inferType context.profile)
-    unless profileType.isAppOfArity ``BodyProfile 5 do
-      throwError "counted: unexpected profile {profileType}"
-    let profileArgs := profileType.getAppArgs
+    let (profileHeader, base) ← context.profileBase
     let index ← natSubIndex context declaration next
     letReady ``ClosureCasesReadyOn.natSub_of_check parameters
-      #[after, owned, borrowed, roomE, tagged, nilE, declaration, next, values, profileArgs[3]!,
-        profileArgs[4]!, context.profile, context.module, mkNatLit index] #[]
+      #[after, owned, borrowed, roomE, tagged, nilE, declaration, next, values, profileHeader,
+        base, context.profile, context.module, mkNatLit index] #[]
       #[reflOfEquation, reflOfEquation, reflOfEquation, reflOfEquation,
         kernelTrueEq "the call check of Nat.sub", kernelTrueEq "the freshness check of Nat.sub",
         mkDecideProof] nextReady
@@ -489,5 +630,42 @@ partial def natReady (context : NatContext) (after owned borrowed : Expr) (room 
     return mkAppN (mkConst ``ClosureCasesReadyOn.owned)
       (parameters ++ #[after, owned, borrowed, roomE, tagged, nilE, code, proof,
         ← mkEqRefl (mkConst ``Bool.false)])
+  | .objectCases typeName resultType discriminant alternatives arms =>
+    let some member ← memberProof discriminant tagged
+      | throwError "counted: the discriminant {discriminant} of a cases block is not tagged"
+    let armProofs ← arms.toList.mapM fun (alternative, arm) => do
+      return (alternative, ← ready owned borrowed room tagged arm)
+    context.casesReady (mkAppN (mkConst ``ClosureCasesReadyOn.objectCases)
+      (parameters ++ #[after, owned, borrowed, roomE, tagged, nilE, discriminant, typeName,
+        resultType, alternatives, member, context.layer])) 3 armProofs
+  | .increment objectId count check next rest =>
+    let value ← countValue count
+    unless value ≤ room do throwError "counted: an increment by {value} at room {room}"
+    let nextReady ← ready (← mkAppM ``HAppend.hAppend
+      #[← mkAppM ``List.replicate #[count, objectId], owned]) borrowed (room - value) tagged rest
+    letReady ``ClosureCasesReadyOn.increment parameters
+      #[after, owned, borrowed, mkNatLit (room - value), tagged, nilE, objectId, count, check, next]
+      #[← `(($includes).refCount),
+        ← `(Classical.choice (CertiLean.EndToEnd.inlineOwnershipHeader $builtS))]
+      #[mkDecideProof, sourceProof objectId owned borrowed] nextReady
+  | .projection declaration next objectId index rest =>
+    let nextReady ← ready owned (← mkAppM ``List.cons #[letFVarId declaration, borrowed]) room
+      tagged rest
+    letReady ``ClosureCasesReadyOn.projection parameters
+      #[after, owned, borrowed, roomE, tagged, nilE, declaration, next, index, objectId]
+      #[← `(rfl),
+        ← `(Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate.ofProgram
+          $(← Term.exprToSyntax context.certificate) [] $builtS)]
+      #[reflOfEquation, reflOfEquation, reflOfEquation,
+        fun type => sourceProof objectId owned borrowed type,
+        mkDecideProof, mkDecideProof, mkDecideProof, mkDecideProof, reflOfEquation] nextReady
+  | .contractLet declaration next function rest =>
+    let nextReady ← ready owned borrowed room tagged rest
+    let (profileHeader, base) ← context.profileBase
+    letReady ``ClosureCasesReadyOn.contractLet_of_check parameters
+      #[owned, borrowed, roomE, tagged, nilE, declaration, next, after, profileHeader, base,
+        context.profile, context.module] #[]
+      #[reflOfEquation, reflOfEquation, kernelTrueEq s!"the call check of {function}",
+        kernelTrueEq s!"the freshness check of {function}"] nextReady
 
 end CertiLean.Tactic.Certify.Counted

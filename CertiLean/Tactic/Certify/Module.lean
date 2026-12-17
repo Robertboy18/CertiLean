@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EndToEnd.Closing.CountedModuleMembers
 import CertiLean.EndToEnd.Closing.ShapedSelf
+import CertiLean.Tactic.Certify.CodeName
 
 /-!
 # The module route of `certilean`
@@ -115,6 +116,37 @@ def members? (evaluation : Evaluation) (index : Nat) (alone : Bool := false) :
           pending := pending ++ [j]
   if reached.size ≤ 1 && !alone then none else some reached.toList
 
+/-- The actual members selected by the primary definition and explicit code roots, followed by
+breadth-first traversal of their real full applications. Every explicit seed must name exactly
+one emitted definition with an impure body. The primary definition stays first. No call is added
+to a body; the explicit roots are independent members of the same evaluated program. With no
+extra roots this is exactly `members?`. -/
+def membersWithRoots? (evaluation : Evaluation) (index : Nat)
+    (memberRoots : List Name := []) (alone : Bool := false) : Option (List Nat) := do
+  if memberRoots.isEmpty then return ← members? evaluation index alone
+  let some primary := evaluation.definitions[index]? | none
+  let .code _ := primary.declaration.value | none
+  let names := evaluation.definitions.map (·.declaration.name)
+  let mut reached : Array Nat := #[index]
+  for name in memberRoots do
+    guard ((names.filter (· == name)).length == 1)
+    let some j := names.findIdx? (· == name) | none
+    let some definition := evaluation.definitions[j]? | none
+    let .code _ := definition.declaration.value | none
+    unless reached.contains j do reached := reached.push j
+  let mut pending := reached.toList
+  for _ in [0:evaluation.definitions.length] do
+    let i :: rest := pending | break
+    pending := rest
+    let some definition := evaluation.definitions[i]? | continue
+    let .code code := definition.declaration.value | continue
+    for name in codeCalls code do
+      if let some j := names.findIdx? (· == name) then
+        unless reached.contains j do
+          reached := reached.push j
+          pending := pending ++ [j]
+  if reached.size ≤ 1 && !alone then none else some reached.toList
+
 /-- Whether the impure body of the definition `index` of `evaluation` has a full application with
 arguments of its own declaration (`codeCalls`): the module route takes such a body with the
 module of the definition alone when it reaches no other definition (`members?` with `alone`), a
@@ -133,6 +165,19 @@ than `index`; `none` when `index` reaches no other definition, unless `alone` ho
 def memberBodies? (evaluation : Evaluation) (index : Nat) (alone : Bool := false) :
     Option (Array (Option Name) × List (Code .impure)) :=
   (members? evaluation index alone).map fun members =>
+    let definitions := members.filterMap (evaluation.definitions[·]?)
+    (definitions.toArray.map (some ·.declaration.name),
+      members.tail.filterMap fun i => match evaluation.definitions[i]? with
+        | some definition => match definition.declaration.value with
+          | .code code => some code
+          | .extern _ => none
+        | none => none)
+
+/-- The names and other bodies of `membersWithRoots?`, in that same order. -/
+def memberBodiesWithRoots? (evaluation : Evaluation) (index : Nat)
+    (memberRoots : List Name := []) (alone : Bool := false) :
+    Option (Array (Option Name) × List (Code .impure)) :=
+  (membersWithRoots? evaluation index memberRoots alone).map fun members =>
     let definitions := members.filterMap (evaluation.definitions[·]?)
     (definitions.toArray.map (some ·.declaration.name),
       members.tail.filterMap fun i => match evaluation.definitions[i]? with
@@ -303,14 +348,26 @@ def tailAbsurd (distinct goal type : Expr) (tails : List Expr) (t : Nat) : MetaM
 
 /-- The input `f.certified.callee.g.input` of the member `g` at the index `j` of the evaluation of the
 recording of `f`, evaluated with the inline-closure header when `inline` holds: the name `g`, the
-namespace `f.certified.callee.g` and the input. -/
-def addMemberInput (hooks : Hooks) (context : Context) (inline : Bool) (j : Nat) :
+namespace and the input. Explicit roots use their specification names for the namespace suffix. -/
+def addMemberInputWithRoots (memberRoots : List Name) (hooks : Hooks) (context : Context) (inline : Bool) (j : Nat) :
     TermElabM (Name × Name × Expr) := do
   let definitions := mkApp (mkConst ``Evaluation.definitions) context.evaluationE
   let some definition := context.evaluation.definitions[j]?
     | throwError "no definition {j} in the evaluation"
   let name := definition.declaration.name
-  let calleeNs := context.f ++ `certified ++ `callee ++ name
+  let env ← getEnv
+  let publicNameOf := fun raw =>
+    if memberRoots.contains raw then specName env raw else raw
+  let publicName := publicNameOf name
+  unless memberRoots.isEmpty do
+    for k in context.members do
+      let some other := context.evaluation.definitions[k]?
+        | throwError "no member definition {k} in the evaluation"
+      if k != j && publicNameOf other.declaration.name == publicName then
+        throwError "the member certificate name {publicName} is ambiguous"
+  let calleeNs := certileanNamespace env context.f ++ `callee ++ publicName
+  if !memberRoots.isEmpty && env.contains (calleeNs ++ `input) then
+    throwError "the member certificate {calleeNs ++ `input} exists already"
   let indexLt ← mkDecideProof (← mkLt (mkRawNatLit j) (← mkAppM ``List.length #[definitions]))
   hooks.addDefinition (calleeNs ++ `input) (mkConst ``Closing.Input)
     (mkAppN (mkConst ``Closing.Input.ofChecks)
@@ -320,6 +377,11 @@ def addMemberInput (hooks : Hooks) (context : Context) (inline : Bool) (j : Nat)
     s!"The C definition of `{name}`, a member of the module of `{context.f}`, in the \
       evaluation of the recording of `{context.f}`."
   return (name, calleeNs, mkConst (calleeNs ++ `input))
+
+/-- Use the emitted declaration name as the member certificate suffix, without explicit roots. -/
+def addMemberInput (hooks : Hooks) (context : Context) (inline : Bool) (j : Nat) :
+    TermElabM (Name × Name × Expr) :=
+  addMemberInputWithRoots [] hooks context inline j
 
 /-- The theorem `readyName` that the member `name` of the module of `f` with the input `inputE` is
 ready for the line route of the validator (`Closing.Input.LineCalleeReady`), from the kernel's
@@ -335,16 +397,16 @@ def addLineReady (hooks : Hooks) (context : Context) (name readyName : Name) (in
       reduction of `Closing.Input.lineCalleeCheck` to `true`."
 
 /-- The inputs `f.certified.callee.g.input` of the members `g` of the module of `f` other than `f`,
-in the order of `members?`, evaluated with the inline-closure header when `inline` holds
-(`addMemberInput`), and their readiness theorems `f.certified.callee.g.ready` for the line route
+in the order of `context.members`, evaluated with the inline-closure header when `inline` holds
+(`addMemberInputWithRoots`), and their readiness theorems `f.certified.callee.g.ready` for the line route
 (`Closing.Input.LineCalleeReady`, `addLineReady`), with the kernel's heartbeats of each. It throws
 when a member is not of the line route. -/
-def addMembers (hooks : Hooks) (context : Context) (inline : Bool) :
+def addMembersWithRoots (memberRoots : List Name) (hooks : Hooks) (context : Context) (inline : Bool) :
     TermElabM (Array Member × Array (Name × Nat)) := do
   let mut costs : Array (Name × Nat) := #[]
   let mut members : Array Member := #[]
   for j in context.members.tail do
-    let (name, calleeNs, inputE) ← addMemberInput hooks context inline j
+    let (name, calleeNs, inputE) ← addMemberInputWithRoots memberRoots hooks context inline j
     let readyName := calleeNs ++ `ready
     let heartbeats ← try addLineReady hooks context name readyName inputE
       catch _ => throwError "the member {name} is not of the line route"
@@ -352,6 +414,11 @@ def addMembers (hooks : Hooks) (context : Context) (inline : Bool) :
     members := members.push
       { name, input := inputE, ready := mkConst readyName, bodyReady := calleeNs ++ `body_ready }
   return (members, costs)
+
+/-- Add the ordinary members and their readiness theorems without explicit roots. -/
+def addMembers (hooks : Hooks) (context : Context) (inline : Bool) :
+    TermElabM (Array Member × Array (Name × Nat)) :=
+  addMembersWithRoots [] hooks context inline
 
 /-- `functions member.name = some member.function`, by `rfl`, for a function map of the module. -/
 def lookupOf (member : Member) : Expr :=
@@ -531,7 +598,7 @@ theorems with the kernel's heartbeats. It throws when a member is not of the lin
 the body validator does not certify a member's body.
 -/
 def certify (hooks : Hooks) (context : Context) : TermElabM (Array (Name × Nat)) := do
-  let ns := context.f ++ `certified
+  let ns := certileanNamespace (← getEnv) context.f
   let inputType := mkConst ``Closing.Input
   let programE := mkConst (ns ++ `program)
   let (callees, calleeCosts) ← addMembers hooks context false
@@ -654,6 +721,13 @@ structure ShapedMember where
   that parameter (the constructor shape): the parameters of the object `cases` in the arms of the
   object `cases` on `parameter`, or those that the member's calls pass to other shaped members. -/
   others : List (FVarId × Name × List CtorInfo) := []
+  /-- The parameters of object type that the shape context claims with the fields shape
+  (`ObjectShape.fields`), each with its positions, and at each position the inductive type of the
+  object field and all the constructors of that type, whose layouts the fields shape gives that
+  position: the parameters whose object fields the member's calls pass to other shaped members.
+  The locals bound to those fields (`ShapedMember.fieldReads`) have the constructor shape of those
+  layouts. A parameter listed here has no other shape. -/
+  fields : List (FVarId × List (Nat × Name × List CtorInfo)) := []
 
 /-- The shaped members of the module route (`ShapedMember`) and the search of the witnesses of
 their bodies (a `ShapedWitness` and its short form) under a search context. -/
@@ -769,17 +843,45 @@ def ShapedMember.treeFields (member : ShapedMember) : List FVarId :=
   | some recursive, .code code => treeLocals recursive [member.parameter] code
   | _, _ => []
 
+/-- The locals of `code` bound to an object field of a parameter of `fields` at one of its
+positions (`let y := proj[i] x`), each with the inductive type and the constructors of that
+position, in the order of the body, through its `let`, `inc`, `dec` and `cases` nodes. -/
+partial def fieldLocals (fields : List (FVarId × List (Nat × Name × List CtorInfo))) :
+    Code .impure → List (FVarId × Name × List CtorInfo)
+  | .let declaration next =>
+      let here := match declaration.value with
+        | .oproj index objectId => Option.toList do
+            let positions ← fields.lookup objectId
+            let (typeName, constructors) ← positions.lookup index
+            return (declaration.fvarId, typeName, constructors)
+        | _ => []
+      here ++ fieldLocals fields next
+  | .inc _ _ _ _ next _ | .dec _ _ _ _ _ next _ => fieldLocals fields next
+  | .cases cases => cases.alts.toList.flatMap (fieldLocals fields ·.getCode)
+  | _ => []
+
+/-- The locals of the object fields of the parameters of the member `member` with the fields shape
+(`ShapedMember.fields`) at their positions (`fieldLocals`), which have the constructor shape of
+the layouts of those positions; `[]` without such parameters. -/
+def ShapedMember.fieldReads (member : ShapedMember) : List (FVarId × Name × List CtorInfo) :=
+  match member.fields, member.declaration.value with
+  | [], _ => []
+  | fields, .code code => fieldLocals fields code
+  | _, .extern _ => []
+
 /-- The locals that the shape context of the member `member` claims (`addSignature`): its
-parameter, its tree fields (`ShapedMember.treeFields`) and its other claimed parameters
-(`ShapedMember.others`). -/
+parameter, its tree fields (`ShapedMember.treeFields`), its other claimed parameters
+(`ShapedMember.others`), its parameters with the fields shape (`ShapedMember.fields`) and the
+locals of their object fields (`ShapedMember.fieldReads`). -/
 def ShapedMember.claimedLocals (member : ShapedMember) : List FVarId :=
-  member.parameter :: member.treeFields ++ member.others.map (·.1)
+  member.parameter :: member.treeFields ++ member.others.map (·.1) ++ member.fields.map (·.1) ++
+    member.fieldReads.map (·.1)
 
 /-- The signature `f.certified.signature` of the module of `f` with the shaped members `members`:
 the shape context `f.certified.callee.g.shapes` of each shaped member `g` (`ShapedMember`), added
 here, for the name of `g`, no shape for another name, and no result shape. -/
 def addSignature (hooks : Hooks) (f : Name) (members : List ShapedMember) : TermElabM Expr := do
-  let ns := f ++ `certified
+  let ns := certileanNamespace (← getEnv) f
   let noShape := mkApp (mkConst ``Option.none [.zero]) (mkConst ``ObjectShape)
   let mut entries : Array (Name × Expr) := #[]
   for member in members do
@@ -804,10 +906,33 @@ def addSignature (hooks : Hooks) (f : Name) (members : List ShapedMember) : Term
     let otherClaim : String := String.join (member.others.map fun (localId, typeName, all) =>
       s!"; the parameter `{localId.name}` has the constructor shape with the layouts of the \
         constructors {all.map (·.name)} of `{typeName}`")
+    -- A parameter with the fields shape (`ShapedMember.fields`) has only that shape, and the
+    -- locals of its object fields at its positions the constructor shapes of those positions.
+    let layoutsType := mkApp (mkConst ``List [.zero]) (mkConst ``ConstructorLayout)
+    let fieldShapes ← member.fields.mapM fun (localId, positions) => do
+      let pairs ← positions.mapM fun (index, _, constructors) => do
+        return mkApp4 (mkConst ``Prod.mk [.zero, .zero]) (mkConst ``Nat) layoutsType
+          (mkNatLit index) (← layoutsE constructors)
+      return (localId, mkApp (mkConst ``ObjectShape.fields)
+        (← mkListLit (mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``Nat) layoutsType) pairs))
+    let reads ← member.fieldReads.mapM fun (localId, _, constructors) => do
+      return (localId, mkApp (mkConst ``ObjectShape.constructor) (← layoutsE constructors))
+    let fieldClaim : String := String.join (member.fields.map fun (localId, positions) =>
+      s!"; the parameter `{localId.name}` has the fields shape with the layouts of the \
+        constructors {positions.map fun (entry : Nat × Name × List CtorInfo) =>
+          (entry.1, entry.2.2.map CtorInfo.name)} at those positions (`ObjectShape.fields`)")
+    let readsClaim : String := if member.fields.isEmpty then "" else
+      s!"; the locals {member.fieldReads.map (·.1.name)} of those object fields have the \
+        constructor shapes of their positions"
+    let parameterEntries := ((member.parameter :: fields).filter fun localId =>
+      !member.fields.any (·.1 == localId)).map (·, shapeE)
+    -- The claim of a parameter with the fields shape is in `fieldClaim` only.
+    let parameterClaim := if member.fields.any (·.1 == member.parameter) then
+      s!"the parameter `{member.parameter.name}` has no constructor shape" else claim
     hooks.addDefinition shapesName (mkConst ``ShapeContext)
-      (← shapeContextE ((member.parameter :: fields).map (·, shapeE) ++ others))
+      (← shapeContextE (parameterEntries ++ others ++ fieldShapes ++ reads))
       s!"The shape context of `{name}`, a member of the module of `{f}` on the shaped route: \
-        {claim}{otherClaim}; no other local has a shape."
+        {parameterClaim}{otherClaim}{fieldClaim}{readsClaim}; no other local has a shape."
     entries := entries.push (name, mkConst shapesName)
   let localsE ← withLocalDeclD `name (mkConst ``Name) fun nameE => do
     let mut value ← withLocalDeclD `localId (mkConst ``FVarId) fun localId =>
@@ -982,7 +1107,7 @@ and is not `f`).
 -/
 def shapedMembers (hooks : Hooks) (context : Context) (inputE inlineE : Expr)
     (shaped : MemberShapes := {}) : TermElabM ShapedMembers := do
-  let ns := context.f ++ `certified
+  let ns := certileanNamespace (← getEnv) context.f
   let inputType := mkConst ``Closing.Input
   let (members, memberCosts) ← addMembers hooks context true
   -- A body that is a shaped member with a self call: the module of `f`, `f` first, then the

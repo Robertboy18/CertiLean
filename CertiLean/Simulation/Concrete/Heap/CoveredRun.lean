@@ -790,16 +790,8 @@ the new object has it (`1 + headroom < 2 ^ 31`). -/
 theorem CountsFit.allocateConstructor {headroom : Nat} {state : CertiLean.Runtime.State}
     (fits : CountsFit headroom state) (room : 1 + headroom < 2 ^ 31) (info : CtorInfo)
     (fields : List CertiLean.Runtime.Value) :
-    CountsFit headroom (state.allocateConstructor info fields).1 := by
-  intro address object lookup
-  by_cases same : address = state.next
-  · subst same
-    rw [CertiLean.Runtime.State.allocateConstructor_lookup] at lookup
-    cases lookup
-    exact room
-  · rw [show (state.allocateConstructor info fields).1.heap address = state.heap address from
-      CertiLean.Runtime.State.allocate_preserves_lookup state _ address same] at lookup
-    exact fits address object lookup
+    CountsFit headroom (state.allocateConstructor info fields).1 :=
+  fits.allocate room
 
 /-- A constructor `let y := ctor info xs` with a runtime field, whose arguments `xs` are the owned
 locals `consumed` of object type, keeps `OwnedLocalsCovered`, `ChildrenPresent` and
@@ -2204,27 +2196,64 @@ structure CoveredModule (projectionIds : ProjectionHeaderClight.Identifiers)
         signature.callee.code
 
 /--
-**The closed calls of a covered module keep the call contract at every heap kind, for all
-programs.** For a covered module `P` over `primitives` with signatures `signatures`
-(`CoveredModule`) and every payload kind `kind` of every constructor payload that the release
-cascade frees (`constructor`, `cascades`), the closed calls of `P` over `primitives.call` keep
+**The closed calls of a module whose bodies return under the contract keep the call contract, for
+all programs.** For a module `P` over `primitives` with signatures `signatures` whose declarations
+with a signature's name are its callee's declaration (`declaration_eq`), whose primitive calls have
+no signature (`primitive`), whose callees have distinct parameter names (`distinct`), and whose
+bodies return (`returns`): for every call relation `R` within the closed calls of `P` that keeps
+`CallContractWith` at `State.KindHeap kind`, every run under `R` of a callee's body from the
+covered fact of its owned parameters, in the heap scope, ends at `Entry` for the result and the
+frame, with `ChildrenPresent` and `State.KindHeap kind`, with the room less the cost and no unboxed
+scalar result of object type. Then the closed calls of `P` over `primitives.call` keep
 `CallContractWith` at `State.KindHeap kind`, at the borrow flags and costs of the signatures.
 
-By `Source.closedCall_induction`, at the contract of each call: a primitive call has no signature
-(`primitive`); a call of a declaration of `P` runs the callee's body from its entry
-(`CoveredFact.bindParams_kindHeap`, `distinct`), with the calls of the body under the contract
-by the induction hypothesis, so `CoveredRunReady.returnsAt` gives the return, from no unboxed
-scalar in an owned parameter of object type (`ObjectLocalsBoxed.bindParams`); leaving the callee
-restores the caller's locals and keeps the callee's heap and next address.
+By `Source.closedCall_induction`, at the contract of each call: a primitive call has no signature;
+a call of a declaration of `P` runs the callee's body from its entry
+(`CoveredFact.bindParams_kindHeap`, `distinct`), with the calls of the body under the contract by
+the induction hypothesis, so `returns` gives the return, from no unboxed scalar in an owned
+parameter of object type (`ObjectLocalsBoxed.bindParams`); leaving the callee restores the
+caller's locals and keeps the callee's heap and next address.
 -/
-theorem CoveredModule.callContractWith
+theorem callContractWith_closedCall
     {P : List (Decl .impure)}
     {signatures : Name → Option (CountedSignature certified program runtime)}
-    {kind : CertiLean.Runtime.Payload → Prop} {closures bigs : Bool}
-    (constructor : ∀ objectFields usizeFields scalarBytes,
-      kind (.constructor objectFields usizeFields scalarBytes))
-    (cascades : ∀ payload, kind payload → payload.Cascades closures bigs)
-    (module : CoveredModule projectionIds primitives P signatures) :
+    {kind : CertiLean.Runtime.Payload → Prop}
+    (declaration_eq :
+      ∀ name signature, signatures name = some signature →
+        ∀ d ∈ P, d.name = name → d = signature.callee.declaration)
+    (primitive :
+      ∀ name arguments state finalState result,
+        primitives.call name arguments state finalState result → signatures name = none)
+    (distinct :
+      ∀ name signature, signatures name = some signature →
+        (signature.callee.declaration.params.toList.map (·.fvarId.name)).Nodup)
+    (returns :
+      ∀ name signature, signatures name = some signature →
+        ∀ R : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+            CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop,
+          (∀ name values state finalState result, R name values state finalState result →
+            Source.closedCall (rt := Runtime.model primitives) P primitives.call
+              Source.Model.enter Source.Model.leave name values state finalState result) →
+          CertiLean.Runtime.CallContractWith (CertiLean.Runtime.State.KindHeap kind)
+            (signatureFlagsCosts signatures) (signatureObjects signatures) R →
+          ∀ frame headroom state finalState result,
+            let owned := CertiLean.Runtime.ownedArguments
+              (signature.callee.declaration.params.toList.map (·.borrow))
+              (signature.callee.declaration.params.toList.map (·.fvarId))
+            CertiLean.Runtime.OwnedLocalsCovered frame owned state ∧
+                CertiLean.Source.Ownership.Invariant.ChildrenPresent state ∧
+                state.KindHeap kind →
+              ObjectLocalsBoxed signature.callee.directContext owned state →
+              CountsFit (headroom + signature.cost) state →
+              1 + (headroom + signature.cost) < 2 ^ 31 →
+              Exec (Runtime.model { primitives with call := R }) .empty state
+                signature.callee.code (.returned result finalState) →
+              CertiLean.Source.Ownership.Invariant.Entry (result :: frame) finalState
+                  finalState ∧
+                CertiLean.Source.Ownership.Invariant.ChildrenPresent finalState ∧
+                finalState.KindHeap kind ∧ CountsFit headroom finalState ∧
+                (Direct.isObjectType signature.callee.declaration.type = true →
+                  ∀ scalar, result ≠ .scalar scalar)) :
     CertiLean.Runtime.CallContractWith (CertiLean.Runtime.State.KindHeap kind)
       (signatureFlagsCosts signatures) (signatureObjects signatures)
       (Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
@@ -2238,16 +2267,16 @@ theorem CoveredModule.callContractWith
           state = state' ∧ finalState = finalState' ∧ result = result')
     ?_ ?_ call name flags cost values state finalState result frame headroom flags_eq
     ⟨rfl, rfl, rfl, rfl, rfl⟩
-  · intro name values state finalState result primitive _ _ _ _ _ _ _ _ _ flags_eq same
+  · intro name values state finalState result called _ _ _ _ _ _ _ _ _ flags_eq same
     obtain ⟨rfl, -, -, -, -⟩ := same
-    simp [signatureFlagsCosts, module.primitive _ _ _ _ _ primitive] at flags_eq
-  · intro R _ inner d member body value values state entryState result bodyState binding
+    simp [signatureFlagsCosts, primitive _ _ _ _ _ called] at flags_eq
+  · intro R sub inner d member body value values state entryState result bodyState binding
       execution _ flags cost _ _ _ _ frame headroom flags_eq same entry scope fits allocated
       boxedArguments bounded
     obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := same
     simp only [signatureFlagsCosts, Option.map_eq_some_iff, Prod.mk.injEq] at flags_eq
     obtain ⟨signature, signature_eq, rfl, rfl⟩ := flags_eq
-    obtain rfl := module.declaration_eq _ signature signature_eq d member rfl
+    obtain rfl := declaration_eq _ signature signature_eq d member rfl
     have code_eq : DeclValue.code body = .code signature.callee.code :=
       value.symm.trans signature.callee.value
     injection code_eq with body_eq
@@ -2267,17 +2296,43 @@ theorem CoveredModule.callContractWith
       (CertiLean.Runtime.State.heap_next_of_bindParams binding).1
     rw [signatureObjects_of_eq signature_eq] at boxedArguments ⊢
     obtain ⟨returned, children, heap, fits', boxedResult⟩ :=
-      ((module.ready _ signature signature_eq frame headroom).withCall R).returnsAt constructor
-        cascades contract
-        (CoveredFact.bindParams_kindHeap (module.distinct _ _ signature_eq) bindingWithCall entry
+      returns _ signature signature_eq R sub contract frame headroom _ _ _
+        (CoveredFact.bindParams_kindHeap (distinct _ _ signature_eq) bindingWithCall entry
           scope)
-        (ObjectLocalsBoxed.bindParams (module.distinct _ _ signature_eq)
+        (ObjectLocalsBoxed.bindParams (distinct _ _ signature_eq)
           signature.callee.parameterTypes
           (fun _ member => (CertiLean.Runtime.ownedArguments_sublist _ _).subset member)
           boxedArguments bindingWithCall)
         (fits.of_heap_eq heap_eq) bounded execution
     exact ⟨fun _ => rfl, ⟨CertiLean.Source.Ownership.Invariant.Rel.refl _, returned.below,
       returned.covers, returned.live⟩, children, heap, fits', boxedResult⟩
+
+/--
+**The closed calls of a covered module keep the call contract at every heap kind, for all
+programs.** For a covered module `P` over `primitives` with signatures `signatures`
+(`CoveredModule`) and every payload kind `kind` of every constructor payload that the release
+cascade frees (`constructor`, `cascades`), the closed calls of `P` over `primitives.call` keep
+`CallContractWith` at `State.KindHeap kind`, at the borrow flags and costs of the signatures.
+
+By `callContractWith_closedCall`, whose bodies return by `CoveredRunReady.returnsAt` at the
+body ready at the call relation (`CoveredRunReady.withCall`).
+-/
+theorem CoveredModule.callContractWith
+    {P : List (Decl .impure)}
+    {signatures : Name → Option (CountedSignature certified program runtime)}
+    {kind : CertiLean.Runtime.Payload → Prop} {closures bigs : Bool}
+    (constructor : ∀ objectFields usizeFields scalarBytes,
+      kind (.constructor objectFields usizeFields scalarBytes))
+    (cascades : ∀ payload, kind payload → payload.Cascades closures bigs)
+    (module : CoveredModule projectionIds primitives P signatures) :
+    CertiLean.Runtime.CallContractWith (CertiLean.Runtime.State.KindHeap kind)
+      (signatureFlagsCosts signatures) (signatureObjects signatures)
+      (Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+        Source.Model.leave) :=
+  callContractWith_closedCall module.declaration_eq module.primitive module.distinct
+    fun _ signature signature_eq R _ contract frame headroom _ _ _ =>
+      ((module.ready _ signature signature_eq frame headroom).withCall R).returnsAt constructor
+        cascades contract
 
 /--
 **The closed calls of a covered module have the covered outcome, for all programs.** For a

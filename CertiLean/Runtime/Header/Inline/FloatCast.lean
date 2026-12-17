@@ -9,8 +9,8 @@ import CertiLean.Runtime.Header.Inline.Float32
 /-!
 # The Clight of the float-to-integer casts of `lean.h`
 
-The pinned Lean 4.35.0 runtime header converts a `double` (`lean.h`, lines 3261-3272) and a
-`float` (lines 3338-3349) to the unsigned words by one text per width:
+The pinned Lean 4.37.0 runtime header converts a `double` (`lean.h`, lines 3391-3402) and a
+`float` (lines 3552-3563) to the unsigned words by one text per width:
 
     static inline uint8_t lean_float_to_uint8(double a) {
         return 0. <= a ? (a < 256. ? (uint8_t)a : UINT8_MAX) : 0;
@@ -36,7 +36,7 @@ outer conditional (CompCert 3.18 reuses the temporary of the outer destination);
 as are the other transcriptions of `lean.h` into Clight. The skips of `SimplExpr`'s `makeseq` are
 kept.
 
-The signed casts of a `double` (lines 3279-3302) store into a local `intN_t result`:
+The signed casts of a `double` (lines 3409-3432) store into a local `intN_t result`:
 
     static inline uint8_t lean_float_to_int8(double a) {
         int8_t result;
@@ -47,7 +47,7 @@ The signed casts of a `double` (lines 3279-3302) store into a local `intN_t resu
 
 with the bounds `-32769.` and `32768.`, `-2147483649.` and `2147483648.`, and
 `-9223372036854775809.` and `9223372036854775808.` (both `2 ^ 63` in magnitude as `double`s) at
-`int16_t`, `int32_t` and `int64_t`, and the casts of a `float` (lines 3356-3379) are the same texts
+`int16_t`, `int32_t` and `int64_t`, and the casts of a `float` (lines 3570-3593) are the same texts
 on a `float a` that test `lean_float32_isnan(a)`. `lean_float_isnan` and `lean_float32_isnan` are
 functions of the runtime library, not of the header; `signedCast` transcribes
 `lean_float_isnan(a)` and `lean_float32_isnan(a)` as `a != a`, which holds exactly on a NaN (it
@@ -58,7 +58,7 @@ a `double` literal, the extrema are those of the C library (`(-128)`, `(-32767-1
 `(-2147483647-1)` and `(-9223372036854775807L-1)`; `127`, `32767`, `2147483647` and
 `9223372036854775807L`), both conditionals have the type `int` (`long` for `int64_t`), and the
 conditionals translate as in `unsignedCast`, into the temporary `temporary`, which is then
-assigned to `result`. `lean_float_to_isize` (lines 3303-3314) branches on
+assigned to `result`. `lean_float_to_isize` (lines 3433-3444) branches on
 `sizeof(size_t) == sizeof(uint64_t)`; it is not transcribed here.
 -/
 

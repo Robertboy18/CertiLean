@@ -10,6 +10,7 @@ import CertiLeanAsm.Computes
 import CertiLeanAsm.Every
 import CertiLeanAsm.Entry.Switch
 import CertiLean.EndToEnd.Evaluation.Certificates
+import CertiLean.EndToEnd.Evaluation.ByteIndex
 import CertiLean.Tactic.Certify.Total
 
 /-!
@@ -91,6 +92,45 @@ def target (recording : Recording) (index : Nat) (inlineClosure filtered : Bool)
         LP64ClightContext.sourceIdentifier d.definition.name, d.lowered.function)
   | _, _, _ => none
 
+/-- The linked callee of a byte-index return, including the definitions supplied by its header. -/
+def byteIndexInput {recording root} (prepared : ByteIndex.Prepared recording root)
+    (checked : prepared.candidate.Checked) : Declarations.LinkedInput :=
+  ⟨prepared.entryProgram, prepared.candidate.symbol, prepared.entryFunction,
+    Program.assemble_definitionNamesNodup _ _ _ _ _ _ prepared.linked.assemble_eq,
+    Program.assemble_loweredDefinition_mem _ _ _ _ _ _
+      (List.mem_of_find?_eq_some checked.caller) prepared.linked.assemble_eq⟩
+
+/-- Express the return theorem at the linked input without reducing the assembled program. -/
+theorem byteIndexInput_returns {recording root} (prepared : ByteIndex.Prepared recording root)
+    (checked : prepared.candidate.Checked) {args : List Runtime.Scalar} {result : Runtime.Scalar}
+    (returned : Returns prepared.entryProgram prepared.entryFunction args result) :
+    Returns (byteIndexInput prepared checked).program (byteIndexInput prepared checked).function
+      args result := returned
+
+/-- Recompute the data for compiled evaluation. The translation and compile equations must
+still hold for the program in the return theorem, not just for this candidate. -/
+def byteIndexTarget (recording : Recording) :
+    Option (Clight.ProgramInput × Clight.Ident × Clight.Function) := do
+  let root ← recording.declarationNames[0]?
+  let initializers ← recording.importedInitializers?
+  let config := Config.lp64OriginalImmediate initializers
+  let evaluation ← (evaluate config recording).toOption
+  let candidate ← ByteIndex.select? evaluation root
+  let linked ← (config.link evaluation.lowered).toOption
+  return (linked.program.input, candidate.symbol, candidate.row.lowered.function)
+
+/-- Every imported initializer already has its recorded declaration in this program. -/
+def hasInitializers (recording : Recording) (input : Clight.ProgramInput) : Bool :=
+  (Declarations.initializers recording).any fun declarations =>
+    declarations.all fun definition => decide (definition ∈ input.definitions)
+
+/-- Adding declarations and a scalar caller preserves the program's checked composite layout. -/
+def checkedEntry (original : Concrete.CheckedProgram) (extra : List (Clight.Ident × Clight.GlobDef))
+    (entry callee temp : Clight.Ident) (function : Clight.Function) (args : List Runtime.Scalar) :
+    Concrete.CheckedProgram :=
+  ⟨EntryPointClight.zeroParameterProgram (Declarations.extend original.input extra) entry
+    (EntryPointClight.callEntry callee temp function args), original.composites, original.compositeCheck⟩
+
 /-- The CompCert4Lean Clight program of the entry program `entryOf input callee function` of a
 target `(input, callee, function)` (`Translate.program`); the program with no definitions when
 there is no target or the translation fails. -/
@@ -126,7 +166,7 @@ elab "#kernel_variant_by " h:ident f:ident : command => liftTermElabM do
   let some (_, .const c _, .const c' _) := (← getConstInfo hn).type.eq?
     | throwError "{hn} is not an equation between two constants"
   let (r, s) ← (Kernel.visit false n).run
-    { done := ({} : NameMap (Option Name)).insert c (some c') }
+    { done := ({} : NameMap (Option Name)).insert c (some c'), eqs := ({} : NameMap Name).insert c hn }
   let mut copies := #[]
   for (m, v) in s.done do
     if let some m' := v then
@@ -241,7 +281,7 @@ the arguments `a`, the result `s` and the word `w`, at one example each:
 - the oracle tables `allocated` and `ordered` (`def_eval`), `tp := assembly allocated ordered q`
   (`def_eval`) and `compiled : transf_clight_program cfg selectionOracle inlineCfg
   (Oracles.allocation allocated) (Oracles.enumeration ordered) q = .OK tp`
-  (`rw [transf_clight_program.kernel_eq, selection_eq]; kernel_rfl`);
+  (`rw [selection_eq]; kernel_rfl`);
 - `behaves xi b : program_behaves (Asm.semantics cfg xi tp) b ↔ b = Terminates E0
   (Translate.int32 w)`, the headline `h` at them.
 The given terms are elaborated where the command is written, before the namespace `n` is opened,
@@ -279,8 +319,22 @@ set_option hygiene false in
 /-- The commands that `entry_witness` and `computes_witness` share, after the definitions
 `recording`, `pipelineInput`, `entry` and `temp` and before the final theorem: `extra` to
 `compiled` of the docstring of `entry_witness`, at the arguments `a`, with `pipeline := p`. -/
-private def backend (a p : Term) : MacroM (Array (TSyntax `command)) :=
-  return #[
+private def backend (a p : Term) (alreadyLinked : Bool := false) : MacroM (Array (TSyntax `command)) := do
+  let initializers ← if alreadyLinked then pure #[
+      ← `(/-- The header of this program already contains the imported initializer declarations. -/
+        def extra : List (CertiLean.CompCert.V318.Clight.Ident ×
+            CertiLean.CompCert.V318.Clight.GlobDef) := []),
+      ← `(set_option maxRecDepth 100000 in
+        /-- The initializer declarations of the recorded section, before linking. -/
+        def_eval imported : List (CertiLean.CompCert.V318.Clight.Ident ×
+            CertiLean.CompCert.V318.Clight.GlobDef) :=
+          (CertiLean.Declarations.initializers recording).getD []),
+      ← `(/-- The recorded initializers lower to `imported`; none need to be appended. -/
+        theorem initializers_eq : CertiLean.Declarations.initializers recording = some imported := by
+          kernel_rfl),
+      ← `(/-- Every recorded initializer is present with its actual declaration. -/
+        theorem initializers_present : CertiLean.Entry.hasInitializers recording pipelineInput.program.input =
+            true := by decide +kernel)] else pure #[
       ← `(set_option maxRecDepth 100000 in
         /-- The declarations of the imported module initializers of the recording
         (`Declarations.initializers`), computed by compiled code (one example). -/
@@ -289,7 +343,8 @@ private def backend (a p : Term) : MacroM (Array (TSyntax `command)) :=
           (CertiLean.Declarations.initializers recording).getD []),
       ← `(/-- The imported initializers of the recording lower to `extra` (one example). -/
         theorem initializers_eq : CertiLean.Declarations.initializers recording = some extra := by
-          kernel_rfl),
+          kernel_rfl)]
+  return initializers ++ #[
       ← `(/-- The names of `extra` are distinct, new to the program of the pipeline input and not
         `entry` (one example). -/
         theorem fresh :
@@ -309,8 +364,8 @@ private def backend (a p : Term) : MacroM (Array (TSyntax `command)) :=
         of the pipeline's program (`zeroParameterProgram` and `extend` keep the composite types;
         one example). -/
         noncomputable def program : CertiLean.CompCert.V318.Concrete.CheckedProgram :=
-          ⟨entryOf pipelineInput.program.input pipelineInput.identifier pipelineInput.function,
-            pipelineInput.program.composites, pipelineInput.program.compositeCheck⟩),
+          CertiLean.Entry.checkedEntry pipelineInput.program extra entry pipelineInput.identifier temp
+            pipelineInput.function $a),
       ← `(/-- `program` is the entry program with `extra` appended (one example). -/
         theorem entryProgram : program.input =
             CertiLean.EmitC.EntryPointClight.zeroParameterProgram
@@ -357,14 +412,12 @@ private def backend (a p : Term) : MacroM (Array (TSyntax `command)) :=
           CertiLean.Entry.assembly allocated ordered q),
       ← `(/-- **CompCert compiles `q` to `tp`** (one example): CompCert4Lean's compiler at
         `Prototype.cfg`, with the certificate oracles of the tables `allocated` and `ordered`. The
-        kernel checks it by evaluation, after rewriting with `transf_clight_program.kernel_eq`
-        and `Entry.selection_eq`. -/
+        kernel checks it by evaluation, after rewriting with `Entry.selection_eq`. -/
         theorem compiled : CompCert4Lean.Driver.Compiler.transf_clight_program
             CompCert4Lean.Prototype.cfg CompCert4Lean.Prototype.selectionOracle
             CompCert4Lean.Prototype.inlineCfg (CertiLean.Oracles.allocation allocated)
             (CertiLean.Oracles.enumeration ordered) q = .OK tp := by
-          rw [CompCert4Lean.Driver.Compiler.transf_clight_program.kernel_eq,
-            CertiLean.Entry.selection_eq]
+          rw [CertiLean.Entry.selection_eq]
           kernel_rfl)]
 
 open Elab Command Term Meta in
@@ -834,8 +887,19 @@ commands (`addDocStringCore`). -/
     let app := Syntax.mkApp (mkCIdent returns) (if uncurried || xs.size == 1 then seeds else #[x])
     let returnsTerm ← if uncurried then `((uncurry% $(mkCIdent returns)))
       else pure (mkCIdent returns)
-    let proof := appNamed (mkCIdent row.headline)
-      (row.facts ++ #[(`input, ← `(pipelineInput)), (`returns, returnsTerm), (`a, x)])
+    let certificate := name ++ `certified
+    let certified (k : Name) : Ident := mkCIdent (certificate ++ k)
+    let env ← getEnv
+    let linked := !env.contains (certificate ++ `input) && env.contains (certificate ++ `byteIndex)
+    let returnsTerm ← if linked then
+      `(fun value => CertiLean.Entry.byteIndexInput_returns $(certified `byteIndex) $(certified `checks)
+        ($returnsTerm value))
+      else pure returnsTerm
+    let headline := if linked then ``CertiLean.Declarations.LinkedInput.computesAt else row.headline
+    let everyName := if linked then ``CertiLean.Declarations.LinkedInput.computesEvery else ``CertiLean.computesEvery
+    let facts := if linked then row.every else row.facts
+    let proof := appNamed (mkCIdent headline)
+      (facts ++ #[(`input, ← `(pipelineInput)), (`returns, returnsTerm), (`a, x)])
       #[← `(checked), ← `(fresh), ← `(entryProgram), ← `(initial), ← `(translated),
         ← `(compiled), ← `(xi), ← `(b)]
     let doc := s!"**The assembly computes the Lean definition** (one example): at every \
@@ -843,7 +907,7 @@ commands (`addDocStringCore`). -/
       function at the arguments, with the imported initializers declared, is to terminate with \
       the empty trace and {row.value}. The statement is fixed by the call and the row of its \
       type (`word%`), with the Lean definition applied and not reduced; the proof is \
-      `{row.headline}` at `{returns}` (the row `.{row.name}`) at the arguments."
+      `{headline}` at `{returns}` (the row `.{row.name}`) at the arguments."
     let argumentsDoc := s!"The scalar arguments of the call, those of `{short}` at the \
       arguments (one example)."
     let vars : Array Ident := (Array.range xs.size).map fun i =>
@@ -853,7 +917,7 @@ commands (`addDocStringCore`). -/
     let binders ← vars.mapM fun v => `(bracketedBinder| ($v : _))
     let everyApp := Syntax.mkApp (mkCIdent returns)
       (if uncurried || xs.size == 1 then terms else #[tuple])
-    let everyProof := appNamed (mkCIdent ``CertiLean.computesEvery)
+    let everyProof := appNamed (mkCIdent everyName)
       (row.every ++ #[(`input, ← `(pipelineInput)), (`returns, returnsTerm), (`a₀, x),
         (`types, ← `(fun _ => rfl)), (`checked, ← `(checked)), (`fresh, ← `(fresh)),
         (`entryProgram, ← `(entryProgram)), (`initial, ← `(initial)),
@@ -871,7 +935,7 @@ commands (`addDocStringCore`). -/
       compile equation stays a premise{if xs.isEmpty then "" else " at each argument"}, as in \
       CompCert's own correctness theorem. The statement is fixed by the function and the row of \
       its result type (`word%`), with the Lean definition applied and not reduced; the proof is \
-      `CertiLean.computesEvery` at `{returns}` (the row `.{row.name}`) and the checks of this \
+      `{everyName}` at `{returns}` (the row `.{row.name}`) and the checks of this \
       namespace, which the kernel ran at the arguments of the call only."
     let everyType ← `(∃ q, CertiLean.Translate.program
         (CertiLean.EmitC.EntryPointClight.zeroParameterProgram
@@ -886,14 +950,25 @@ commands (`addDocStringCore`). -/
           b = CompCert4Lean.Common.Behaviors.Terminates CompCert4Lean.Common.Events.E0
             (CertiLean.Translate.int32 (word% $(← if xs.isEmpty then frozenAt 0 else
               `(given% 0 at $terms*)))))
-    let certified (k : Name) : Ident := mkCIdent (name ++ `certified ++ k)
+    let (inputType, inputTerm, pipeline, check) ← if linked then do
+      let some (_, test) := row.every.find? (·.1 == `test) | throwError "missing entry result test"
+      pure (← `(CertiLean.Declarations.LinkedInput),
+        ← `(CertiLean.Entry.byteIndexInput $(certified `byteIndex) $(certified `checks)),
+        ← `(CertiLean.Entry.byteIndexTarget recording),
+        ← `(CertiLean.Declarations.LinkedInput.checkAt pipelineInput $test entry arguments))
+    else pure (← `(CertiLean.EndToEnd.Closing.Input), ← `($(certified `input)),
+      ← `(CertiLean.Entry.target recording (whnf% pipelineInput.index)
+        (whnf% pipelineInput.inlineClosure) (whnf% pipelineInput.filtered)),
+      ← `($(row.check) pipelineInput entry arguments))
+    let sourceFlag ← if linked then `(false) else `(whnf% pipelineInput.inlineClosure)
     let commands : Array (TSyntax `command) := #[
       ← `(namespace $n),
       ← `(/-- The recording of the function (one example). -/
         def recording : CertiLean.EndToEnd.Recording := $(certified `record)),
       ← `(/-- The pipeline input of the function (one example). -/
-        noncomputable def pipelineInput : CertiLean.EndToEnd.Closing.Input :=
-          $(certified `input)),
+        noncomputable def pipelineInput : $inputType := $inputTerm),
+      ← `(/-- The LP64 file-emission context, independent of the subsequent header link. -/
+        def sourceInlineClosure : Bool := $sourceFlag),
       ← `(/-- The entry identifier of the bridge (one example). -/
         def entry : CertiLean.CompCert.V318.Clight.Ident := $(← frozenAt 1)),
       ← `(/-- The temporary of the entry call (one example). -/
@@ -901,11 +976,9 @@ commands (`addDocStringCore`). -/
       ← `(def arguments : List CertiLean.Runtime.Scalar := returns_arguments% ($app)),
       ← `(/-- **The check of `computes` passes** at the pipeline input, the entry and the arguments
         (one example). -/
-        theorem checked : $(row.check) pipelineInput entry arguments = true := by
+        theorem checked : $check = true := by
           decide +kernel)] ++
-      (← liftMacroM <| backend (← `(arguments)) (← `(CertiLean.Entry.target recording
-        (whnf% pipelineInput.index) (whnf% pipelineInput.inlineClosure)
-        (whnf% pipelineInput.filtered)))) ++ #[
+      (← liftMacroM <| backend (← `(arguments)) pipeline linked) ++ #[
       ← `(theorem computes (xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls)
             (b : CompCert4Lean.Common.Behaviors.program_behavior) :
             CompCert4Lean.Common.Behaviors.program_behaves

@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Simulation.Concrete.Body.ExactCheck
 import CertiLean.Simulation.Concrete.Body.PresentCall
+import CertiLean.Simulation.Concrete.Body.PresentedPrimitiveCheck
 
 /-!
 # The body validator
@@ -293,6 +294,9 @@ structure BodyProfile (program : CheckedProgram) (runtime : Runtime.Interface)
   /-- The definition names of `program` are distinct; the profile has the calls of the exact
   quotients `Nat.divExact` and `Int.divExact` (used by `arrayCall`, by `ExactOp.checkCall`). -/
   exactCalls : Option (PLift ((program.input.definitions.map Prod.fst).Nodup)) := none
+  /-- A defined primitive at its checked erased-extern presentation, used only with counts and
+  drops. The target carries the semantic call proof. -/
+  presentedPrimitive : Option (PresentedPrimitiveTarget program runtime projectionIds primitives) := none
 
 /-! ## The witness -/
 
@@ -470,6 +474,7 @@ def BodyProfile.checkValueNode
 section ByteComparisons
 
 attribute [local instance high] EmitC.Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 /-- The checks of a call of an ordinary global (`CallLet`) beyond those of every call mode: the
 reference mode, the parameters, the global designator and its type, the identifier of the C
@@ -718,6 +723,40 @@ def BodyModule.checkGroundRead (module : BodyModule program functions)
       | .error _ => false
   | _ => false
 
+/-- The check of a `let` of a ground read in a body with emitter context `context`
+and Clight function `function`: the value is a closed constant
+`fap g #[]` at an object type; `g` is not the current function; the emitter's function table has
+`g` as an ordinary declaration with no parameter, a reference mode other than `closedTerm`
+(`simpleGround` or `ordinary`) and a signature at an object type, whose C name has an LP64
+identifier that is not a parameter or variable of `function`; and the pair of `g` and
+that identifier is an entry of `module.statics`. The names are compared by the UTF-8 bytes of
+their components (`EmitC.Utf8.Name.bytesBEq`). -/
+def BodyModule.checkGroundReadAt (module : BodyModule program functions)
+    (context : Direct.Context) (function : Clight.Function) (declaration : LetDecl .impure) :
+    Bool :=
+  match declaration.value with
+  | .fap name arguments =>
+      match Direct.requireFunction context name with
+      | .ok info =>
+          match info.callMode with
+          | .ordinary =>
+              match LP64ClightContext.context.identifier info.cName with
+              | some identifier =>
+                  arguments.isEmpty && Direct.isObjectType declaration.type &&
+                    !(context.currentFunction == name) &&
+                    decide (info.referenceMode ≠ .closedTerm) &&
+                    info.signature.params.isEmpty &&
+                    Direct.isObjectType info.signature.type &&
+                    decide
+                      (identifier ∉
+                        (function.parameters ++
+                          function.variables).map Prod.fst) &&
+                    decide ((name, identifier) ∈ module.statics)
+              | none => false
+          | _ => false
+      | .error _ => false
+  | _ => false
+
 /-- The check of a `let` of a scalar ground read in a body with the emitter context `context` and
 the Clight function `function`: the value is a closed constant `fap g #[]` at an IR type that
 emits as a surface type (`Direct.ofImpureType`) that lowers to a Clight type (`ToClight.ofType`);
@@ -847,6 +886,19 @@ def BodyProfile.checkArrayCall
         Source.Model.NatCallOp.checkCall program callee P declaration next ||
       profile.exactCalls.isSome &&
         Source.Model.ExactOp.checkCall program callee P declaration next)
+
+/-- Preserve the table-call check and also accept a proof-bearing presented target only
+for a counted body with checked drops. -/
+def BodyProfile.checkArrayCallWithPresented
+    (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
+    (counted drops : Bool)
+    (callee : GeneratedCallee program runtime) (P : List (Decl .impure))
+    (declaration : LetDecl .impure) (next : Code .impure) : Bool :=
+  profile.checkArrayCall callee P declaration next ||
+    (counted && drops &&
+      match profile.presentedPrimitive.map (·.data) with
+      | some target => target.checkCall callee P declaration next
+      | none => false)
 
 section ByteComparisons
 
@@ -978,7 +1030,7 @@ def BodyModule.checkAtWith
   | .arrayCall next, code =>
       match code with
       | .let declaration rest =>
-          profile.checkArrayCall callee P declaration rest &&
+          profile.checkArrayCallWithPresented counted drops callee P declaration rest &&
             BodyModule.checkAtWith profile module P callee counted drops next rest
       | _ => false
   | .rowCall index next, code =>
@@ -1507,6 +1559,27 @@ theorem BodyProfile.checkArrayCall_sound
   · exact Source.Model.NatCallOp.checkCall_sound nodup externCalls natChecked nextReady
   · exact Source.Model.ExactOp.checkCall_sound nodup externCalls exactChecked nextReady
 
+/-- The mode-aware extension reuses the table-call theorem or its exact semantic target. -/
+theorem BodyProfile.checkArrayCallWithPresented_sound
+    {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
+    {declaration : LetDecl .impure} {next : Code .impure}
+    (checked : profile.checkArrayCallWithPresented counted drops callee P declaration next = true)
+    (nextReady :
+      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops next) :
+    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops (.let declaration next) := by
+  unfold BodyProfile.checkArrayCallWithPresented at checked
+  rcases Bool.or_eq_true_iff.mp checked with checked | checked
+  · exact BodyProfile.checkArrayCall_sound checked nextReady
+  · obtain ⟨modes, checked⟩ := Bool.and_eq_true_iff.mp checked
+    obtain ⟨counted_eq, allowed⟩ := Bool.and_eq_true_iff.mp modes
+    cases present : profile.presentedPrimitive with
+    | none => simp [present] at checked
+    | some target =>
+        simp only [present, Option.map_some] at checked
+        exact target.checkCall_sound allowed counted_eq checked nextReady
+
 /-- `BodyModule.checkRowCall` is sound: a `let` of a call that passes the check, followed by a
 certified body, is certified (`CalleeBodyReadyWith.rowCall`, with the result types of the
 profile's `rowResults`). -/
@@ -1696,6 +1769,50 @@ theorem BodyProfile.checkSetTag_sound
   obtain ⟨⟨includes⟩, _⟩ := Option.isSome_iff_exists.mp checked.1
   obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp checked.2
   exact .setTag counted_eq includes header nextReady
+
+/-- The explicit-context check preserves the existing generated-callee check exactly. -/
+theorem BodyModule.checkGroundRead_eq_checkGroundReadAt
+    (module : BodyModule program functions) (callee : GeneratedCallee program runtime)
+    (declaration : LetDecl .impure) :
+    module.checkGroundRead callee declaration =
+      module.checkGroundReadAt callee.directContext callee.lowered.function declaration := rfl
+
+/-- An accepted object-static read has exactly the hypotheses of
+`LocatedRecursiveWith.groundReadLet`, independently of a generated-callee witness. -/
+theorem BodyModule.checkGroundReadAt_elim {module : BodyModule program functions}
+    {context : Direct.Context} {function : Clight.Function} {declaration : LetDecl .impure}
+    (checked : module.checkGroundReadAt context function declaration = true) :
+    ∃ (name : Name) (info : Direct.FunctionInfo) (identifier : Clight.Ident),
+      (name, identifier) ∈ module.statics ∧ declaration.value = .fap name #[] ∧
+      Direct.isObjectType declaration.type = true ∧
+      (context.currentFunction == name) = false ∧
+      Direct.requireFunction context name = .ok info ∧ info.callMode = .ordinary ∧
+      info.referenceMode ≠ .closedTerm ∧ info.signature.params = #[] ∧
+      Direct.isObjectType info.signature.type = true ∧
+      LP64ClightContext.context.identifier info.cName = some identifier ∧
+      identifier ∉ (function.parameters ++ function.variables).map Prod.fst := by
+  unfold BodyModule.checkGroundReadAt at checked
+  split at checked
+  · rename_i name arguments valueShape
+    split at checked
+    · rename_i info infoRequired
+      split at checked
+      · rename_i callMode
+        split at checked
+        · rename_i identifier identifierResolution
+          simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_true_eq,
+            Array.isEmpty_iff] at checked
+          obtain ⟨⟨⟨⟨⟨⟨⟨empty, objectType⟩, notCurrent⟩, referenceMode⟩, parameters⟩,
+            signatureObject⟩, notLocal⟩, member⟩ := checked
+          subst empty
+          rw [EmitC.Utf8.Name.bytesBEq_eq] at notCurrent
+          exact ⟨name, info, identifier, member, valueShape, objectType, notCurrent,
+            infoRequired, callMode, referenceMode, parameters, signatureObject,
+            identifierResolution, notLocal⟩
+        · cases checked
+      · cases checked
+    · cases checked
+  · cases checked
 
 /-- `BodyModule.checkGroundRead` is sound: a `let` of a ground read that passes the check, followed
 by a body certified at the table `module.statics`, is certified at that table
@@ -2057,7 +2174,7 @@ theorem BodyModule.checkAtWith_sound
       cases code with
       | «let» declaration rest =>
           simp only [BodyModule.checkAtWith, Bool.and_eq_true] at checked
-          exact BodyProfile.checkArrayCall_sound checked.1
+          exact BodyProfile.checkArrayCallWithPresented_sound checked.1
             (BodyModule.checkAtWith_sound next rest
               (fun hole member => holesReady hole (by simpa [BodyWitness.holes] using member))
               checked.2)

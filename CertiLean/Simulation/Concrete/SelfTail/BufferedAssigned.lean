@@ -339,69 +339,61 @@ theorem BufferedArguments.ofPairs
       obtain ⟨parameter, argument⟩ := pair
       intro surfaceArguments values start emission ready destinations notErased types
         evaluated members
-      cases headEmission : Direct.emitArg directContext argument with
-      | error error =>
-          simp [List.mapM_cons, headEmission, bind, Except.bind] at emission
-      | ok surfaceArgument =>
-          cases tailEmission : (pairs.map Prod.snd).mapM (Direct.emitArg directContext) with
-          | error error =>
-              simp [List.mapM_cons, headEmission, tailEmission, bind, Except.bind] at emission
-          | ok surfaceTail =>
-              obtain rfl : surfaceArguments = surfaceArgument :: surfaceTail := by
-                simpa [List.mapM_cons, headEmission, tailEmission, bind, Except.bind, pure,
-                  Except.pure] using emission.symm
-              have readyTail : ∀ pair ∈ pairs, ArgReady scope pair.2 :=
-                fun pair member => ready pair (List.mem_cons_of_mem _ member)
-              have destinationsTail :
-                  ∀ pair ∈ pairs,
-                    Nonempty
-                      (AllocationJumpDestination directContext function loweringState
-                        pair.1) :=
-                fun pair member => destinations pair (List.mem_cons_of_mem _ member)
-              have notErasedTail :
-                  ∀ pair ∈ pairs,
-                    Direct.parameterEqualsArgument pair.1 pair.2 = false →
-                      pair.2 ≠ .erased :=
-                fun pair member => notErased pair (List.mem_cons_of_mem _ member)
-              have membersTail := fun entry member =>
-                members entry (List.mem_cons_of_mem _ member)
-              simp only [List.map_cons, List.zip_cons_cons, List.zipIdx_cons]
-              cases hsame : Direct.parameterEqualsArgument parameter argument with
-              | true =>
-                  simp only [List.filter_cons, hsame, Bool.not_true, Bool.false_eq_true,
-                    ↓reduceIte] at types evaluated
-                  exact .same hsame
-                    (induction tailEmission readyTail destinationsTail notErasedTail types
-                      evaluated membersTail)
-              | false =>
-                  simp only [List.filter_cons, hsame, Bool.not_false, ↓reduceIte,
-                    List.map_cons] at types evaluated
-                  cases argument with
-                  | erased => exact absurd rfl (notErased _ List.mem_cons_self hsame)
-                  | fvar argumentId =>
-                      cases types with
-                      | fvar sourceType surfaceType sourceTypeLookup sourceTypeEmission
-                          parameterTypeEmission typesTail =>
-                          match values, evaluated with
-                          | _ :: _, .cons (.fvar sourceRead) evaluatedTail =>
-                              rcases destinations _ List.mem_cons_self with ⟨destination⟩
-                              have surfaceType_eq :
-                                  destination.destinationSurfaceType = surfaceType := by
-                                have emitted :=
-                                  Direct.parameterExpression_type
-                                    destination.parameterEmission
-                                rw [parameterTypeEmission] at emitted
-                                exact (Except.ok.inj emitted).symm
-                              exact .changed hsame headEmission (ready _ List.mem_cons_self)
-                                sourceRead
-                                (.intro sourceType surfaceType sourceTypeLookup
-                                  sourceTypeEmission parameterTypeEmission)
-                                parameterTypeEmission
-                                (surfaceType_eq ▸ destination.generatedLocal.typeTranslation)
-                                rfl
-                                (members _ List.mem_cons_self hsame destination)
-                                (induction tailEmission readyTail destinationsTail
-                                  notErasedTail typesTail evaluatedTail membersTail)
-                  | _ => cases types
+      simp only [List.map_cons] at emission
+      obtain ⟨surfaceArgument, surfaceTail, rfl, headEmission, tailEmission⟩ :=
+        Readiness.mapM_cons_ok emission
+      have readyTail : ∀ pair ∈ pairs, ArgReady scope pair.2 :=
+        fun pair member => ready pair (List.mem_cons_of_mem _ member)
+      have destinationsTail :
+          ∀ pair ∈ pairs,
+            Nonempty
+              (AllocationJumpDestination directContext function loweringState
+                pair.1) :=
+        fun pair member => destinations pair (List.mem_cons_of_mem _ member)
+      have notErasedTail :
+          ∀ pair ∈ pairs,
+            Direct.parameterEqualsArgument pair.1 pair.2 = false →
+              pair.2 ≠ .erased :=
+        fun pair member => notErased pair (List.mem_cons_of_mem _ member)
+      have membersTail := fun entry member =>
+        members entry (List.mem_cons_of_mem _ member)
+      simp only [List.map_cons, List.zip_cons_cons, List.zipIdx_cons]
+      cases hsame : Direct.parameterEqualsArgument parameter argument with
+      | true =>
+          simp only [List.filter_cons, hsame, Bool.not_true, Bool.false_eq_true,
+            ↓reduceIte] at types evaluated
+          exact .same hsame
+            (induction tailEmission readyTail destinationsTail notErasedTail types
+              evaluated membersTail)
+      | false =>
+          simp only [List.filter_cons, hsame, Bool.not_false, ↓reduceIte,
+            List.map_cons] at types evaluated
+          cases argument with
+          | erased => exact absurd rfl (notErased _ List.mem_cons_self hsame)
+          | fvar argumentId =>
+              cases types with
+              | fvar sourceType surfaceType sourceTypeLookup sourceTypeEmission
+                  parameterTypeEmission typesTail =>
+                  match values, evaluated with
+                  | _ :: _, .cons (.fvar sourceRead) evaluatedTail =>
+                      rcases destinations _ List.mem_cons_self with ⟨destination⟩
+                      have surfaceType_eq :
+                          destination.destinationSurfaceType = surfaceType := by
+                        have emitted :=
+                          Direct.parameterExpression_type
+                            destination.parameterEmission
+                        rw [parameterTypeEmission] at emitted
+                        exact (Except.ok.inj emitted).symm
+                      exact .changed hsame headEmission (ready _ List.mem_cons_self)
+                        sourceRead
+                        (.intro sourceType surfaceType sourceTypeLookup
+                          sourceTypeEmission parameterTypeEmission)
+                        parameterTypeEmission
+                        (surfaceType_eq ▸ destination.generatedLocal.typeTranslation)
+                        rfl
+                        (members _ List.mem_cons_self hsame destination)
+                        (induction tailEmission readyTail destinationsTail
+                          notErasedTail typesTail evaluatedTail membersTail)
+          | _ => cases types
 
 end CertiLean.CompCert.V318.Concrete.Runtime

@@ -130,11 +130,9 @@ abbrev Clight1NaturalAssignmentOutcome
       projectionIds caller continuation locals temps allocation source
       initialMemory result destination fvarId value)
 
-/--
-The concrete helper call and generated local assignment implement one source
-write of an immediate natural in an extended target world.
--/
-theorem clight1NaturalAssignmentOutcome
+section NaturalAssignmentOutcome
+
+variable
     {moduleName : Lean.Name}
     {declarationNames : Array Lean.Name}
     {output : String}
@@ -188,6 +186,15 @@ theorem clight1NaturalAssignmentOutcome
       header.literalIds.parameter ≠
         header.literalIds.firstCallTemporary)
     (result : Clight.Ident)
+
+include certified program runtime checkedProgramInput header projectionIds caller continuation
+    relation range arguments target targetFunction_eq parameter_ne_first result
+
+/--
+The concrete helper call and generated local assignment implement one source
+write of an immediate natural in an extended target world.
+-/
+theorem clight1NaturalAssignmentOutcome
     (destination : ToClight.LocalBinding)
     (destinationKind : destination.kind = .variable)
     (destinationBlock : Block)
@@ -326,59 +333,6 @@ let, with local access and casts derived from its compiler
 certificate.
 -/
 theorem clight1NaturalLetAssignmentOutcome
-    {moduleName : Lean.Name}
-    {declarationNames : Array Lean.Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    (certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main)
-    (program : CheckedProgram)
-    (runtime : Runtime.Interface)
-    (checkedProgramInput : program.input = certified.program)
-    (header :
-      Clight1.LiteralRuntimeHeader.BoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    (projectionIds : ProjectionHeaderClight.Identifiers)
-    (caller : Clight.Function)
-    (continuation :
-      ClightSemantics.Continuation (clightModel program runtime))
-    {locals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {temps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {source : Runtime.State}
-    {initialMemory : Memory.State}
-    (relation :
-      GeneratedFunctionStateRelation projectionIds program.composites
-        locals allocation source initialMemory)
-    {value : Nat}
-    (range : value < UInt32.size)
-    (arguments :
-      LiteralCallExecution.UnsignedArgumentExecution
-        (clightModel program runtime) LP64ClightContext.context
-        locals temps initialMemory value)
-    (target :
-      GeneratedMainSimulation.ResolvedGlobalCallTarget
-        (clightModel program runtime) locals temps initialMemory
-        header.literalIds.unsignedToNat
-        [RuntimeHeaderClight.uint32Type]
-        (RuntimeHeaderClight.objectPointerType
-          LP64ClightContext.context)
-        Clight.defaultCallingConvention)
-    (targetFunction_eq :
-      target.calledFunction =
-        .internal
-          (Clight1.LiteralHeader.unsignedToNatFunction
-            LP64ClightContext.context header.literalIds))
-    (parameter_ne_first :
-      header.literalIds.parameter ≠
-        header.literalIds.firstCallTemporary)
-    (result : Clight.Ident)
     {directContext : Direct.Context}
     {loweringState : ToClight.State}
     {declaration : LetDecl .impure}
@@ -410,6 +364,8 @@ theorem clight1NaturalLetAssignmentOutcome
   · intro memory
     rw [destinationType]
     rfl
+
+end NaturalAssignmentOutcome
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 

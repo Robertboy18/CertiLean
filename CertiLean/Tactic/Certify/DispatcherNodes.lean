@@ -8,6 +8,7 @@ import CertiLean.Tactic.Certify.CallGraph
 import CertiLean.Tactic.Certify.NatToIntCalls
 import CertiLean.Tactic.Header.IntArith
 import CertiLean.Tactic.Header.NatToInt
+import CertiLean.Tactic.Header.EnumTag
 
 /-!
 # The nodes of the call route at the dispatcher
@@ -480,9 +481,59 @@ def decDispatcherNode? (evaluation : Evaluation) (input program : Expr) :
     call := fun entries => do
       let [entry] := entries | throwError "lean_dec takes one argument"
       let some n := taggedNat? entry.value
-        | throwError "the argument of lean_dec is not the tagged scalar of a known Nat"
+        | outsideDerivation m!"the argument of lean_dec is not the tagged scalar of a known Nat"
       return (mkConst ``Concrete.Value.undefined,
         mkApp2 (mkConst ``EndToEnd.dispatcher_taggedDec) program n) }
+
+/-- The internal LP64 box body on a byte. The instruction argument is checked by the existing
+C cast proof, and the lowered file must not redefine the header's symbol. This node is selected
+only alongside the called, exact object-tag wrapper. -/
+def enumBoxDispatcherNode? (evaluation : Evaluation) (input : Expr) :
+    MetaM (Option HeaderNode) := do
+  let symbol := "lean_box"
+  let identifier := LP64ClightContext.sourceIdentifier symbol
+  let tagIdentifier := LP64ClightContext.sourceIdentifier "lean_obj_tag_nat"
+  unless bodiesCall evaluation identifier && bodiesCall evaluation tagIdentifier &&
+      (evaluation.lowered.definitions.lookup identifier).isNone &&
+      (evaluation.lowered.definitions.lookup
+        (LP64ClightContext.sourceIdentifier "lean_obj_tag")).isNone do return none
+  let some (.function (.internal tagFunction)) :=
+      evaluation.lowered.definitions.lookup tagIdentifier | return none
+  unless quote tagFunction == quote (ObjectTagNatClight.objectTagNatFunction LP64ClightContext.sourceIdentifier) do
+    return none
+  let some (.function (.internal function), member) ← dispatcherMember? evaluation input identifier
+    | return none
+  unless quote function == quote Tactic.Header.EnumTag.boxFunction do return none
+  return some {
+    identifier, function, member, identifiers := []
+    row := { function := ``UInt8.toNat, symbol
+             computes := ``Tactic.Header.EnumTag.box_computes } }
+
+/-- The lowered object-tag wrapper on an immediate Nat. The exact wrapper, complete header
+slice and dispatcher inclusion are checked independently of the caller's own call target. -/
+def enumTagDispatcherNode? (evaluation : Evaluation) (input program namesNodup : Expr) :
+    MetaM (Option HeaderNode) := do
+  let symbol := "lean_obj_tag_nat"
+  let identifier := LP64ClightContext.sourceIdentifier symbol
+  unless bodiesCall evaluation identifier do return none
+  let some (.function (.internal function)) := evaluation.lowered.definitions.lookup identifier
+    | return none
+  unless quote function == quote (ObjectTagNatClight.objectTagNatFunction LP64ClightContext.sourceIdentifier) do
+    return none
+  unless (evaluation.lowered.definitions.lookup
+      (LP64ClightContext.sourceIdentifier "lean_box")).isNone &&
+      (evaluation.lowered.definitions.lookup
+        (LP64ClightContext.sourceIdentifier "lean_obj_tag")).isNone do return none
+  let slice := mkAppN (mkConst ``Tactic.Header.EnumTag.input_slice)
+    #[input, ← mkEqRefl (mkConst ``Bool.true), namesNodup]
+  return some {
+    identifier, function, identifiers := []
+    member := ← loweredMember input identifier (.function (.internal function))
+    row := { function := ``Tactic.Header.EnumTag.tagPayload, symbol
+             computes := ``Tactic.Header.EnumTag.tagged_computes }
+    premises := [
+      (`slice, fun _ => pure slice),
+      (`isScalar, fun _ => dispatcherIsScalar program)] }
 
 /-- The header nodes and the external nodes of the call route at the dispatcher for the lowered
 file of `evaluation` over `input` (`natToIntDispatcherNode?`, `intDecDispatcherNodes`,
@@ -500,7 +551,9 @@ def dispatcherNodes (evaluation : Evaluation) (input program namesNodup : Expr)
       (← natDecDispatcherNodes evaluation input program namesNodup) ++
       (← intArithDispatcherNodes evaluation input program namesNodup) ++
       (← toIntDispatcherNodes evaluation input namesNodup) ++
-      (← intOfNatDispatcherNodes evaluation input program namesNodup)).filter fun node =>
+      (← intOfNatDispatcherNodes evaluation input program namesNodup) ++
+      (← enumBoxDispatcherNode? evaluation input).toList ++
+      (← enumTagDispatcherNode? evaluation input program namesNodup).toList).filter fun node =>
     !headers.any (·.identifier == node.identifier)
   if nodes.isEmpty then return ([], [])
   return (nodes, (← decDispatcherNode? evaluation input program).toList)

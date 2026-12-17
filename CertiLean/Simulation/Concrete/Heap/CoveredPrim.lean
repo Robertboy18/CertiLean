@@ -414,7 +414,7 @@ theorem Prim.leafCovered {f : Name} {vs tokens : List Value} {s s' : State} {r :
         · subst hk; exact .inl (natLiteral_leafCovered holds hr)
       · subst hk; exact .inl (natLiteral_leafCovered holds hr)
   | natDecEq | natDecLt | natDecLe | intDecEq | intDecLt | intDecLe | usizeToNat | uint64ToNat
-  | uintToNat | uintOfNat | intOfInt | uintOfBitVec =>
+  | uintToNat | uintOfNat | intOfInt | uintOfBitVec | objTagNat =>
       exact .inl (holds.cons_persistent fun _ => nofun)
   | row found =>
       obtain ⟨_, _, _, -, -, -, rfl⟩ := rowCall?_eq_some found

@@ -810,20 +810,9 @@ theorem countedFramedUSizeSetRecursive
       counted (extra := fun _ _ _ => True) (fun _ _ _ _ _ _ _ => trivial))
     nextRecursive
 
-/--
-`countedFramedScalarSetInternalRecursive` with one further entry premise `extra` that survives the
-Clight1 setter step (`KeepsScalarStoreExtend`, `extraKeeps`), at every result relation
-`resultRelation`: the `sset` extends a simulation of `next` under the entry premises
-`CountsReady headroom`, `nextFact` and `extra` to one of the `sset` under `CountsReady headroom`,
-`fact` and `extra`. The step (`exists_scalarSetInternalStep`) runs the body of
-`lean_ctor_set_<type>` and keeps the scalar heap relation and every premise kept by the store and
-target-only activity, so `extra` may be the scalar heap relation
-(`KeepsScalarStoreExtend.scalarHeap`) or such a premise
-(`KeepsReplaceStore.keepsScalarStoreExtend`). The other premises are those of
-`countedFramedScalarSetInternalRecursive`.
-The `sset` and `next` share the Clight tail `clightTail`, which is arbitrary.
--/
-theorem countedFramedScalarSetInternalRecursiveStore
+section FramedScalarSet
+
+variable
     (environment :
       ErasedLetProgramEnvironment certified program
         runtime functionDeclaration directContext lowered.function)
@@ -863,6 +852,24 @@ theorem countedFramedScalarSetInternalRecursiveStore
               sourceValue type source later →
             nextFact later)
     (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
+
+include environment emittedProgram composites_eq setters littleEndian integer offsetFit aligned
+    transport counted
+
+/--
+`countedFramedScalarSetInternalRecursive` with one further entry premise `extra` that survives the
+Clight1 setter step (`KeepsScalarStoreExtend`, `extraKeeps`), at every result relation
+`resultRelation`: the `sset` extends a simulation of `next` under the entry premises
+`CountsReady headroom`, `nextFact` and `extra` to one of the `sset` under `CountsReady headroom`,
+`fact` and `extra`. The step (`exists_scalarSetInternalStep`) runs the body of
+`lean_ctor_set_<type>` and keeps the scalar heap relation and every premise kept by the store and
+target-only activity, so `extra` may be the scalar heap relation
+(`KeepsScalarStoreExtend.scalarHeap`) or such a premise
+(`KeepsReplaceStore.keepsScalarStoreExtend`). The other premises are those of
+`countedFramedScalarSetInternalRecursive`.
+The `sset` and `next` share the Clight tail `clightTail`, which is arbitrary.
+-/
+theorem countedFramedScalarSetInternalRecursiveStore
     (extraKeeps : KeepsScalarStoreExtend extra)
     (nextRecursive :
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
@@ -921,45 +928,6 @@ body of `lean_ctor_set_<type>` and carries every such premise; it is
 The `sset` and `next` share the Clight tail `clightTail`, which is arbitrary.
 -/
 theorem countedFramedScalarSetInternalRecursiveWith
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (emittedProgram :
-      Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
-    (composites_eq :
-      program.composites =
-        Program.GeneratedMainInlineHeader.compositeEnvironment)
-    (setters :
-      DataSetterRuntimeHeaderClight.SetterBoundaryCertificate
-        LP64ClightContext.context runtimeHeader
-        Program.GeneratedMainInlineHeader.identifiers
-        ConstructorSetter.identifiers)
-    (littleEndian : primitives.byteOrder = .little)
-    {objectId valueId : FVarId}
-    {wordIndex offset : Nat}
-    {type : Expr}
-    {next : Code .impure}
-    (integer :
-      ∀ {fieldType : ScalarFieldType}, fieldType.supported.expr = type →
-        (DataSetterRuntimeHeaderClight.scalarSetIdentifier?
-          ConstructorSetter.identifiers fieldType).isSome)
-    (offsetFit : 8 * wordIndex + offset < UInt32.size)
-    (aligned :
-      Int.ofNat (8 + 8 * wordIndex + offset) %
-          ScalarSetRuntimeLayer.storeAlignment type =
-        0)
-    {headroom : Nat}
-    {fact nextFact : Runtime.State → Prop}
-    {root : Option LexicalRoot}
-    {clightTail : List Clight.Statement}
-    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
-    (transport :
-      ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value},
-        fact source →
-          CertiLean.Runtime.ScalarSet primitives.byteOrder sourceObject wordIndex offset
-              sourceValue type source later →
-            nextFact later)
-    (counted : ∀ {source : Runtime.State}, fact source → source.CountedAt objectId)
     (extraKeepsStore : KeepsReplaceStore extra)
     (extraKeepsPreserve : KeepsPreserveTarget extra)
     (nextRecursive :
@@ -978,6 +946,8 @@ theorem countedFramedScalarSetInternalRecursiveWith
   countedFramedScalarSetInternalRecursiveStore environment emittedProgram composites_eq setters
     littleEndian integer offsetFit aligned transport counted
     (extraKeepsStore.keepsScalarStoreExtend extraKeepsPreserve) nextRecursive
+
+end FramedScalarSet
 
 /--
 `countedFramedScalarSetRecursive` when the runtime header of the checked program defines the

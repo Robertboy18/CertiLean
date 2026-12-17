@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.ToClight.Basic
+import CertiLean.Tactic.LoweringCases
 
 /-!
 # Expression and statement lowering
@@ -63,17 +64,9 @@ theorem ExpressionLowersWithoutSetup.integer
     ExpressionLowersWithoutSetup context
       (.integer value suffix type) := by
   intro initialState lowered finalState hlowering
-  simp only [lowerExpr, integerExpr, StateT.run_bind,
-    StateT.run_lift, StateT.run_pure] at hlowering
-  cases hresult :
-      integerExprResult context value suffix type with
-  | error error =>
-      rw [hresult] at hlowering
-      cases hlowering
-  | ok expression =>
-      rw [hresult] at hlowering
-      cases hlowering
-      rfl
+  lowering_cases hlowering [lowerExpr, integerExpr]
+  obtain ⟨rfl, -⟩ := hlowering
+  rfl
 
 /-- A subscript `.subscript array index type` lowers without setup statements when both `array` and `index` do. -/
 theorem ExpressionLowersWithoutSetup.subscript
@@ -87,41 +80,9 @@ theorem ExpressionLowersWithoutSetup.subscript
     ExpressionLowersWithoutSetup context
       (.subscript array index type) := by
   intro initialState lowered finalState hlowering
-  rw [lowerExpr, StateT.run_bind] at hlowering
-  cases hlowerArray :
-      (lowerExpr context array).run initialState with
-  | error error =>
-      simp only [hlowerArray, Bind.bind, Except.bind] at hlowering
-      cases hlowering
-  | ok arrayResult =>
-      obtain ⟨loweredArray, arrayState⟩ := arrayResult
-      simp only [hlowerArray, Bind.bind, Except.bind] at hlowering
-      simp only [Bind.bind, Pure.pure, Except.bind, Except.pure,
-        StateT.bind, StateT.lift, StateT.pure, StateT.run, liftM,
-        MonadLiftT.monadLift, MonadLift.monadLift] at hlowering
-      cases hlowerIndex :
-          (lowerExpr context index).run arrayState with
-      | error error =>
-          change
-            lowerExpr context index arrayState =
-              .error error at hlowerIndex
-          simp only [hlowerIndex] at hlowering
-          cases hlowering
-      | ok indexResult =>
-          obtain ⟨loweredIndex, indexState⟩ := indexResult
-          change
-            lowerExpr context index arrayState =
-              .ok (loweredIndex, indexState) at hlowerIndex
-          simp only [hlowerIndex] at hlowering
-          cases htype : ofType context type with
-          | error error =>
-              simp only [htype] at hlowering
-              cases hlowering
-          | ok elementType =>
-              simp only [htype] at hlowering
-              cases hlowering
-              simp [harray _ _ _ hlowerArray,
-                hindex _ _ _ hlowerIndex]
+  lowering_cases hlowering [lowerExpr] with array' index' elementType
+  obtain ⟨rfl, -⟩ := hlowering
+  simp [harray _ _ _ harray', hindex _ _ _ hindex']
 
 /--
 A successful run of `computation` followed by restoring the saved stack of
@@ -145,34 +106,15 @@ theorem scoped_run_eq
       computation.run initialState = .ok (value, middleState) ∧
         output = finish value ∧
         finalState = { middleState with locals := initialState.locals } := by
-  cases hcomputation : computation.run initialState with
-  | error error =>
-      simp [StateT.run_bind, hcomputation] at lowered
-      change Except.error error = Except.ok (output, finalState) at lowered
-      cases lowered
-  | ok pair =>
-      obtain ⟨value, middleState⟩ := pair
-      simp [StateT.run_bind, hcomputation] at lowered
-      cases lowered
-      exact ⟨value, middleState, rfl, rfl, rfl⟩
+  lowering_cases lowered
+  obtain ⟨rfl, rfl⟩ := lowered
+  exact ⟨_, _, by assumption, rfl, rfl⟩
 
 /-- A lifted `Except` computation that succeeds leaves the lowering state unchanged. -/
 theorem lift_run_state {result : Except Error α} {initialState finalState : State} {value : α}
     (lowered : (StateT.lift result : LowerM α).run initialState = .ok (value, finalState)) :
     finalState = initialState := by
-  change
-    (result.map fun value => (value, initialState)) =
-      Except.ok (value, finalState) at lowered
-  cases result with
-  | error error =>
-      change Except.error error = Except.ok (value, finalState) at lowered
-      cases lowered
-  | ok result =>
-      change
-        Except.ok (result, initialState) =
-          Except.ok (value, finalState) at lowered
-      cases lowered
-      rfl
+  exact (CertiLean.Tactic.LoweringCases.run_lift_ok.mp lowered).2.symm
 
 /-- A relation between lowering states that is reflexive and transitive and relates every state to the
 state after one fresh temporary `(identifier, type)`. -/
@@ -248,17 +190,9 @@ theorem bind
     (tail : ∀ value, PreservesRelation relation (next value)) :
     PreservesRelation relation (computation >>= next) := by
   intro initialState result finalState lowered
-  rw [StateT.run_bind] at lowered
-  cases hhead : computation.run initialState with
-  | error error =>
-      rw [hhead] at lowered
-      cases lowered
-  | ok pair =>
-      obtain ⟨value, middleState⟩ := pair
-      rw [hhead] at lowered
-      exact
-        LoweringRelation.trans (head initialState value middleState hhead)
-          (tail value middleState result finalState lowered)
+  obtain ⟨value, middleState, hhead, htail⟩ := CertiLean.Tactic.LoweringCases.run_bind_ok.mp lowered
+  exact LoweringRelation.trans (head initialState value middleState hhead)
+    (tail value middleState result finalState htail)
 
 end PreservesRelation
 
@@ -1054,18 +988,8 @@ theorem lower_global_expression_preserves_state
       (lowerExpr context (.global name type)).run initialState =
         .ok (loweredExpression, finalState)) :
     finalState = initialState := by
-  simp [lowerExpr, resolveIdentifier] at lowered
-  split at lowered
-  · simp only [StateT.run_pure] at lowered
-    cases typeResult : ofType context type with
-    | error error =>
-        rw [typeResult] at lowered
-        cases lowered
-    | ok clightType =>
-        simp [typeResult] at lowered
-        cases lowered
-        rfl
-  · cases lowered
+  lowering_cases lowered [lowerExpr, resolveIdentifier] with identifier type'
+  exact lowered.2.symm
 
 /-- A singleton emitted integer-argument list also leaves lowering state unchanged. -/
 theorem lower_single_integer_expression_list_preserves_state
@@ -1081,17 +1005,8 @@ theorem lower_single_integer_expression_list_preserves_state
         [.integer value suffix type]).run initialState =
         .ok ((statements, expressions), finalState)) :
     finalState = initialState := by
-  simp only [lowerExprList, lowerExpr, integerExpr,
-    StateT.run_bind, StateT.run_lift, StateT.run_pure] at lowered
-  cases result :
-      integerExprResult context value suffix type with
-  | error error =>
-      rw [result] at lowered
-      cases lowered
-  | ok expression =>
-      simp [result] at lowered
-      cases lowered
-      rfl
+  lowering_cases lowered [lowerExprList, lowerExpr, integerExpr]
+  exact lowered.2.symm
 
 /-- The Clight statement storing `right` into the lowered l-value `left`: `assign` for a stack variable, `setTemp` for a
 temporary. -/

@@ -47,29 +47,6 @@ def members (declarations : List (Decl .impure)) (targetNames : Array (Option Na
         Shaped.memberShape? declaration code (targetNames ++ onceNames.map some) (others := true)
     | .extern _ => pure none
 
-/-- The members of the signature for the declarations among `declarations` without an object
-`cases` whose calls pass one of their parameters at the parameter of a member of `shaped`, or of
-such a declaration again (`Shaped.memberClaims`): each such parameter with all the constructors
-of its inductive type, the first as `Module.ShapedMember.parameter` and the others as
-`Module.ShapedMember.others`, so that the shape checker (`checkModule`) takes the calls. -/
-def claimMembers (declarations : List (Decl .impure)) (shaped : List Module.ShapedMember) :
-    MetaM (List Module.ShapedMember) := do
-  let mut claims : List Module.ShapedMember := []
-  for _ in declarations do
-    let known := shaped ++ claims
-    let added ← declarations.filterMapM fun declaration => do
-      if known.any (·.declaration.name == declaration.name) then return none
-      let .code code := declaration.value | return none
-      let (parameter, typeName, constructors) :: others ←
-          Shaped.memberClaims declaration.params known code []
-        | return none
-      return some
-        { declaration := declaration, parameter := parameter, typeName := typeName,
-          constructors := constructors, others := others : Module.ShapedMember }
-    if added.isEmpty then break
-    claims := claims ++ added
-  return claims
-
 /-- The `let` values of the code `code`, through its `cases`, increments, decrements and join
 points. -/
 partial def letValues : Code .impure → List (LetValue .impure)
@@ -78,6 +55,82 @@ partial def letValues : Code .impure → List (LetValue .impure)
   | .jp declaration next => letValues declaration.value ++ letValues next
   | .cases cases => cases.alts.toList.flatMap (letValues ·.getCode)
   | _ => []
+
+/-- The object projection `let y := proj[i] x` of `code` that binds the local `localId`, as
+`(i, x)`, through the `let`, `inc`, `dec` and `cases` nodes of `code`; `none` without one. -/
+partial def projectionOf? (localId : FVarId) : Code .impure → Option (Nat × FVarId)
+  | .let declaration next =>
+      match declaration.value with
+      | .oproj index objectId =>
+          if declaration.fvarId == localId then some (index, objectId)
+          else projectionOf? localId next
+      | _ => projectionOf? localId next
+  | .inc _ _ _ _ next _ | .dec _ _ _ _ _ next _ => projectionOf? localId next
+  | .cases cases => cases.alts.toList.findSome? (projectionOf? localId ·.getCode)
+  | _ => none
+
+/-- The parameters of object type of `declaration` whose object fields (`let y := proj[i] x`,
+`projectionOf?`) the calls of its body `code` pass at a parameter whose shape a member of
+`members` claims (`Shaped.memberArguments`), each once, in the order of the body, with each such
+position once and at it the inductive type of the member's constructor there and all the
+constructors of that type (`Shaped.typeConstructors?`): the claims of
+`Module.ShapedMember.fields`. `none` when two calls pass a field at one position at two inductive
+types. -/
+def fieldClaims? (declaration : Decl .impure) (code : Code .impure)
+    (members : List Module.ShapedMember) :
+    MetaM (Option (List (FVarId × List (Nat × Name × List CtorInfo)))) := do
+  let mut claims : Array (FVarId × Array (Nat × Name × List CtorInfo)) := #[]
+  for value in letValues code do
+    for (argument, constructor) in Shaped.memberArguments members value do
+      let some (index, root) := projectionOf? argument code | continue
+      let objectParameter := declaration.params.any fun parameter =>
+        parameter.fvarId == root && EmitC.Direct.isObjectType parameter.type
+      unless objectParameter do continue
+      let some (.ctorInfo info) := (← getEnv).find? constructor | continue
+      let some constructors ← Shaped.typeConstructors? info.induct | continue
+      match claims.findIdx? (·.1 == root) with
+      | some k =>
+          match claims[k]!.2.find? (·.1 == index) with
+          | some (_, typeName, _) => unless typeName == info.induct do return none
+          | none => claims := claims.modify k fun (root, positions) =>
+              (root, positions.push (index, info.induct, constructors))
+      | none => claims := claims.push (root, #[(index, info.induct, constructors)])
+  return some (claims.toList.map fun (root, positions) => (root, positions.toList))
+
+/-- The members of the signature for the declarations among `declarations` without an object
+`cases` whose calls pass one of their parameters at the parameter of a member of `shaped`, or of
+such a declaration again (`Shaped.memberClaims`): each such parameter with all the constructors
+of its inductive type, the first as `Module.ShapedMember.parameter` and the others as
+`Module.ShapedMember.others`, so that the shape checker (`checkModule`) takes the calls. A
+declaration that passes no parameter there but object fields of its parameters
+(`fieldClaims?`) has those parameters with the fields shape (`Module.ShapedMember.fields`), the
+first as `Module.ShapedMember.parameter`, with no constructors of its own. With `fieldsSeen?`
+no declaration has the fields shape: one that would have it sets `fieldsSeen?` instead. -/
+def claimMembers (declarations : List (Decl .impure)) (shaped : List Module.ShapedMember)
+    (fieldsSeen? : Option (IO.Ref Bool) := none) : MetaM (List Module.ShapedMember) := do
+  let mut claims : List Module.ShapedMember := []
+  for _ in declarations do
+    let known := shaped ++ claims
+    let added ← declarations.filterMapM fun declaration => do
+      if known.any (·.declaration.name == declaration.name) then return none
+      let .code code := declaration.value | return none
+      match ← Shaped.memberClaims declaration.params known code [] with
+      | (parameter, typeName, constructors) :: others =>
+          return some
+            { declaration := declaration, parameter := parameter, typeName := typeName,
+              constructors := constructors, others := others : Module.ShapedMember }
+      | [] =>
+          let some fields ← fieldClaims? declaration code known | return none
+          let some (parameter, _) := fields.head? | return none
+          if let some seen := fieldsSeen? then
+            seen.set true
+            return none
+          return some
+            { declaration := declaration, parameter := parameter, typeName := .anonymous,
+              constructors := [], fields := fields : Module.ShapedMember }
+    if added.isEmpty then break
+    claims := claims ++ added
+  return claims
 
 /-- The first call in the bodies of `declarations` that passes, at a parameter that the shape
 context of a member of `members` claims (`Shaped.memberArguments`), a local that the shape context
@@ -174,11 +227,12 @@ def bodyReady (certificate validE : Expr) : TermElabM (Expr × Expr) := do
 
 /-- The premise `callees` of `contractOnceShapedModuleCallRefinesTied_linked` at a member, of the
 type `type` (`∃ callee, ...`): the generated callee `calleeE`, its declaration and base context by
-`rfl`, the lookup `lookup`, the cells' calls `externs` and the body `ready`. -/
+`rfl`, the lookup `lookup`, the cells' calls `externs` and the body `ready`, certified in the module
+(the first alternative). -/
 def callee (type calleeE lookup externs ready : Expr) : TermElabM Expr := do
   let proof ← Term.elabTermEnsuringType
     (← `(⟨$(← Term.exprToSyntax calleeE), rfl, rfl, $(← Term.exprToSyntax lookup),
-      $(← Term.exprToSyntax externs), $(← Term.exprToSyntax ready)⟩)) type
+      $(← Term.exprToSyntax externs), Or.inl $(← Term.exprToSyntax ready)⟩)) type
   Term.synthesizeSyntheticMVarsNoPostponing
   instantiateMVars proof
 

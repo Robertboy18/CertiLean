@@ -88,6 +88,7 @@ private instance
 section ByteComparisons
 
 attribute [local instance high] CertiLean.EmitC.Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 /- The string comparisons of this check decide the C names by their UTF-8 bytes (`Utf8.decEq`, which is
 `instDecidableEqString` by `Utf8.decEq_eq`), so that a kernel evaluation of an entry check does not decide
@@ -513,6 +514,7 @@ inductive CheckError where
 section ByteComparisons
 
 attribute [local instance high] CertiLean.EmitC.Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 /- The string comparisons of this check decide the C names by their UTF-8 bytes (`Utf8.decEq`, which is
 `instDecidableEqString` by `Utf8.decEq_eq`), so that a kernel evaluation of an entry check does not decide

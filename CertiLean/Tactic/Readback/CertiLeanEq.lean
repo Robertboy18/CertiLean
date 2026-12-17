@@ -211,9 +211,7 @@ set_option hygiene false in
 b)))` of the header row of the decidable equality `extern` of the width `T`, whose scalars are
 built by `ctor`, for `certileanEqSimps`. One row below per width with a `decEq` equation there. -/
 local macro "prim_decEq " name:ident T:ident ctor:ident extern:term:max doc:str : command => do
-  let doc : TSyntax ``Lean.Parser.Command.docComment :=
-    ⟨Syntax.node .none ``Lean.Parser.Command.docComment
-      #[Syntax.atom .none "/--", Syntax.atom .none (" " ++ doc.getString ++ " -/")]⟩
+  let doc := mkMarkdownDocCommentFrom doc doc.getString
   `($doc:docComment
     theorem $name (a b : $T) :
         prim? $extern [.scalar ($ctor a), .scalar ($ctor b)] s =

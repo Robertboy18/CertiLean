@@ -385,6 +385,12 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.with
       cases replacedName : replaced call.name with
       | true => exact absurd call.callMode (externs _ _ _ replacedName call.infoRequired)
       | false => exact stuck _ _ _ _ (other _ replacedName _ _ _ _ step)
+  | presentedPrimitiveCall allowed counted_eq call notTail outside variables semantic _ nextReady =>
+      refine .presentedPrimitiveCall allowed counted_eq call notTail outside variables
+        (semantic.mono fun arguments state finalState result step => ?_) nextReady
+      cases replacedName : replaced call.name with
+      | true => exact absurd call.callMode (externs _ _ _ replacedName call.infoRequired)
+      | false => exact other _ replacedName _ _ _ _ step
   | exactCall op call named symbol notTail outside stuck dropped variables resultTyped _
       nextReady =>
       refine .exactCall op call named symbol notTail outside

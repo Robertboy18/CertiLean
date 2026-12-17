@@ -71,8 +71,7 @@ mutual
 
 /-- Whether a body is made of `let`s whose values pass `ContractLine.checkValue excluded P`,
 increments (persistent or not, of any count), scalar setters (`sset`, `uset`), `cases`
-blocks that the emitter lowers to a C
-`if` (`caseAlternativesUseSwitch` is `false`) whose arms pass the test, `return`s and
+whose arms pass the test, `return`s and
 `unreachable`s, and, when `drops` is `true`, checked decrements `dec x 1 true false` of one
 reference. -/
 def ContractLine.checkCountedWith (drops : Bool) (excluded : List Name) (P : List (Decl .impure)) :
@@ -88,8 +87,7 @@ def ContractLine.checkCountedWith (drops : Bool) (excluded : List Name) (P : Lis
       (drops && (count == 1 && check && !persistent && objects.isNone)) &&
         ContractLine.checkCountedWith drops excluded P next
   | .cases (.mk _ _ _ ⟨alternatives⟩) =>
-      !caseAlternativesUseSwitch alternatives &&
-        ContractLine.checkCountedWithAlternativeList drops excluded P alternatives
+      ContractLine.checkCountedWithAlternativeList drops excluded P alternatives
   | _ => false
 
 /-- Whether the arm of every alternative of a list passes `ContractLine.checkCountedWith drops`. -/
@@ -1028,7 +1026,7 @@ theorem countedFramedLocatedRecursiveOnExacts
         (nextRecursive line lets callsPre decs returnsReady.increment_next)
   | persistentDec => simp [ContractLine.checkCountedWith] at line
   | scalarIf discriminantType route armsReady armsRecursive =>
-      simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
+      simp only [ContractLine.checkCountedWith] at line
       exact LocatedRecursiveWith.intro_entryPremise
         fun premises located tied typed holds rootExtension preserved execution => by
           obtain ⟨_, _, _, shape⟩ := OptimizedIfAlternatives.of_route route
@@ -1036,7 +1034,7 @@ theorem countedFramedLocatedRecursiveOnExacts
             (fun alternative member => (armsReady alternative member).emitJoinPoints_eq)
             located typed execution fun alternative member _ armLocated armExecution =>
               (armsRecursive alternative member
-                  (ContractLine.checkCountedWith_of_alternativeList line.2 alternative
+                  (ContractLine.checkCountedWith_of_alternativeList line alternative
                     member)
                   (fun _ found =>
                     lets _ (ContractLine.countedLets_of_mem_alternatives member found))
@@ -1045,8 +1043,18 @@ theorem countedFramedLocatedRecursiveOnExacts
                   (fun dropping _ found => decs dropping _ (mem_countedDecIdsList member found))
                   (returnsReady.alternative member)).elim_entryPremise premises armLocated tied
                 typed holds rootExtension preserved armExecution
-  | scalarSwitch route =>
-      simp [ContractLine.checkCountedWith, route] at line
+  | scalarSwitch route lookup byte armsReady armsRecursive =>
+      simp only [ContractLine.checkCountedWith] at line
+      apply LocatedRecursiveWith.scalarSwitch_entryPremise route lookup byte
+        (fun alternative member => (armsReady alternative member).emitJoinPoints_eq)
+      intro alternative member armContinuation same
+      have arm := armsRecursive alternative member (executionContinuation := armContinuation)
+        (ContractLine.checkCountedWith_of_alternativeList line alternative member)
+        (fun _ found => lets _ (ContractLine.countedLets_of_mem_alternatives member found))
+        (fun _ found => callsPre _ (ContractLine.countedLets_of_mem_alternatives member found))
+        (fun dropping _ found => decs dropping _ (mem_countedDecIdsList member found))
+        (returnsReady.alternative member)
+      rwa [same] at arm
   | inc _ includes header small _ nextRecursive =>
       simp only [ContractLine.checkCountedWith] at line
       have directTarget : callee.directContext.target = Surface.TargetModel.lp64 := by
@@ -1250,6 +1258,32 @@ theorem countedFramedLocatedRecursiveOnExacts
                 (Source.Model.CallTable.closedCall_of_withTable (T := Source.Model.ExactOp.table)
                   outside (fun op' same => op'.name_ne_natCallOp op (same.trans named))
                   (closed _ _ _ _ _ called))))
+          lets.1 (nextRecursive line.2 lets.2 callsPre.2 decs returnsReady.letDecl_next)
+  | presentedPrimitiveCall _ _ call notTail outside variables semantic _ nextRecursive =>
+      simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
+      have lets := ContractLine.countedLets_let lets
+      have callsPre := ContractLine.countedLets_let callsPre
+      exact
+        LocatedRecursiveWith.presentCallLetAt_of_lowering
+          (pre := WithCounts 0 good) (post := WithCounts 0 good)
+          (fun _ _ _ _ _ relation _ _ extension _ preserved tied =>
+            keeps.preserveCounts tied relation.runtime extension preserved)
+          (fun _ _ _ _ _ _ _ outcome _ _ tied =>
+            keeps.writeCounts tied outcome.finalRelation outcome.destinationLookup
+              outcome.assignment)
+          call.toPresentLetTarget
+          (fun _ _ _ _ _ typed =>
+            semantic.runs (WithCounts 0 good)
+              (fun {_ _ _ _ _ _} relation tied => keeps.preserveCounts tied relation)
+              _ _ _ _ ⟨typed.1, semantic.sourceStep outside
+                (closed _ _ _ _ _ typed.2)⟩)
+          notTail (fun d member same => absurd same (outside d member))
+          (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
+            variables)
+          (fun destination _ _ _ emission _ lowering fresh =>
+            call.callLowering destination emission lowering fresh)
+          (fun _ _ _ _ called _ => semantic.resultTyped _ _ _ _
+            (semantic.sourceStep outside (closed _ _ _ _ _ called)))
           lets.1 (nextRecursive line.2 lets.2 callsPre.2 decs returnsReady.letDecl_next)
   | exactCall op call named symbol notTail outside stuck dropped variables resultTyped _
       nextRecursive =>

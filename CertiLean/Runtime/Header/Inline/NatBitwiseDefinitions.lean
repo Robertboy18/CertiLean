@@ -9,7 +9,7 @@ import CertiLean.Runtime.Header.Inline.NatSubDefinitions
 /-!
 # The Clight bodies of `lean_nat_land` and `lean_nat_lor`
 
-`lean_nat_land` (lean.h:1780-1786, Lean 4.35.0) and `lean_nat_lor` (lean.h:1788-1794) are the
+`lean_nat_land` (lean.h:1853-1859, Lean 4.37.0) and `lean_nat_lor` (lean.h:1861-1867) are the
 functions behind the externs `Nat.land` and `Nat.lor`:
 
     static inline lean_obj_res lean_nat_land(b_lean_obj_arg a1, b_lean_obj_arg a2) {
@@ -25,7 +25,7 @@ both act on the tagged words themselves, without `lean_unbox` and `lean_box`: th
 `or` of two odd words `2 a + 1` and `2 b + 1` are the odd words of `a &&& b` and `a ||| b`.
 `TaggedBitwise.function` is the Clight body of either before `SimplLocals` (the parameters `a1`
 and `a2` live in memory), with both paths: the small path on two tagged words and the call of
-the runtime's `lean_nat_big_land` or `lean_nat_big_lor` (lean.h:1628, :1629) on every other pair.
+the runtime's `lean_nat_big_land` or `lean_nat_big_lor` (lean.h:1701, :1702) on every other pair.
 The statement is the one CompCert 3.18's `clightgen` gives for this C text, with the parameters
 kept as variables. It uses the identifiers of `lean_nat_sub` (`NatSubClight.Identifiers`): the
 scalar tests and the slow path are those of `lean_nat_sub`, and the small path calls nothing.

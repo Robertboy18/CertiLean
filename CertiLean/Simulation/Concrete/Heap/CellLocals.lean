@@ -206,6 +206,7 @@ theorem prim_ignoresLocals : CallIgnoresLocals Prim := by
   | uintOfNat named small => exact .uintOfNat named small
   | intOfInt named small => exact .intOfInt named small
   | uintOfBitVec named small => exact .uintOfBitVec named small
+  | @objTagNat _ _ value _ read => cases value <;> exact .objTagNat read
   | row found => exact .row found
   | cAlias named other _ more => exact .cAlias named other more
   | natDiv ha hb hr => exact .natDiv ha hb (hr.withLocals locals)

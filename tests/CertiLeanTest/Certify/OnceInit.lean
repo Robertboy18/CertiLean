@@ -70,8 +70,7 @@ the inline-closure header, whose rows the call route takes; the once route valid
 under the facts of their profile with the certificates of the inline header
 (`BodyProfile.inlineHeader`), so
 the call route takes the initializers of `int8Max`, `int16Max` and `int32Max` and certify states
-`refines_initial_closed` of each with no premise. The initializer of `int64Max` calls
-`lean_cstr_to_nat`, which has no header row, so `int64Max` keeps the premise.
+`refines_initial_closed` of each with no premise. `int64Max` keeps the initializer premise.
 -/
 
 open CertiLean CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

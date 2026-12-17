@@ -80,6 +80,7 @@ with `readbackLemmas` when the kernel rejects it as it stands), the closure
 -/
 def objectTotalTheorem? (f : Name) (programE functionE inputE returnsE : Expr) :
     Elab.TermElabM (Except String TotalStatement) := do
+  let f := specName (← (getEnv : MetaM Environment)) f
   let info ← getConstInfo f
   let fE := mkConst f (info.levelParams.map mkLevelParam)
   let .forallE _ domain resultType _ := info.type.consumeMData

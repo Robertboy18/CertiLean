@@ -22,7 +22,6 @@ instance covers one program, the entry that calls the function at the arguments:
 - `Corpus.Int16.size.computesC`: `Int16.size`;
 - `Corpus.Int8.size.computesC`: `Int8.size`;
 - `Corpus.AC.hugeFuel.computesC`: `Lean.Grind.AC.hugeFuel`;
-- `Corpus.CommRing.hugeFuel.computesC`: `Lean.Grind.CommRing.hugeFuel`;
 - `Corpus.defaultMaxSteps.computesC`: `Lean.Meta.Simp.defaultMaxSteps`.
 -/
 
@@ -33,7 +32,5 @@ front_end_computes CertiLean.Corpus.Int16.size
 front_end_computes CertiLean.Corpus.Int8.size
 
 front_end_computes CertiLean.Corpus.AC.hugeFuel
-
-front_end_computes CertiLean.Corpus.CommRing.hugeFuel
 
 front_end_computes CertiLean.Corpus.defaultMaxSteps

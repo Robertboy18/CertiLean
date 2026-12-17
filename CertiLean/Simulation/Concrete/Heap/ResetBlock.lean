@@ -454,19 +454,14 @@ theorem ResetArmCellsFact.projection {frame : List CertiLean.Runtime.Value}
   obtain ⟨fuel', rest, parsedNext, rfl⟩ := Source.Ownership.releasedFields_pair value parsed
   rw [readCell] at read
   cases read
-  cases projection with
-  | constructor hlookup hpayload hfield =>
-      rw [Option.some.inj (hlookup.symm.trans lookup), payload] at hpayload
-      obtain ⟨sameFields, -, -⟩ := CertiLean.Runtime.Payload.constructor.inj hpayload
-      rw [← sameFields] at hfield
-      have pending : (((declaration.fvarId, index) :: rest).filterMap
-          fun pair => fields[pair.2]?) = result :: rest.filterMap fun pair => fields[pair.2]? :=
-        List.filterMap_cons_some hfield
-      rw [pending] at cellFact
-      obtain ⟨xFresh, ownedFresh⟩ := fresh _ List.mem_cons_self
-      exact ⟨fuel', rest, parsedNext, readCell, ⟨cellObject, usizeFields, scalarBytes, lookup,
-        payload⟩, xFresh, fun pair member => fresh pair (List.mem_cons_of_mem _ member),
-        cellFact.write ownedFresh⟩
+  have pending : (((declaration.fvarId, index) :: rest).filterMap
+      fun pair => fields[pair.2]?) = result :: rest.filterMap fun pair => fields[pair.2]? :=
+    List.filterMap_cons_some (projection.getElem?_eq_some lookup payload)
+  rw [pending] at cellFact
+  obtain ⟨xFresh, ownedFresh⟩ := fresh _ List.mem_cons_self
+  exact ⟨fuel', rest, parsedNext, readCell, ⟨cellObject, usizeFields, scalarBytes, lookup,
+    payload⟩, xFresh, fun pair member => fresh pair (List.mem_cons_of_mem _ member),
+    cellFact.write ownedFresh⟩
 
 
 /-- **The projected field is ready.** At a `let u := oproj[i] x; dec u` of a fast arm with the

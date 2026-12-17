@@ -9,9 +9,9 @@ import CertiLean.Runtime.Header.Inline.Bool
 /-!
 # The Clight of the `double` functions of `lean.h`
 
-The pinned Lean 4.35.0 runtime header defines the `@[extern]` implementations of the
+The pinned Lean 4.37.0 runtime header defines the `@[extern]` implementations of the
 arithmetic, comparisons and integer conversions of `Float` as `static inline` C functions
-(`lean.h`, lines 3318-3335 and 3414-3415):
+(`lean.h`, lines 3448-3465 and 3628-3629):
 
     static inline double lean_float_add(double a, double b) { return a + b; }
     static inline double lean_float_sub(double a, double b) { return a - b; }
@@ -39,10 +39,10 @@ The definitions below are those bodies in Clight1, with parameter identifiers `f
 is `ScalarClight.float32Type`, a comparison has type `int` and the `return` casts the value to
 the return type; `size_t` is the LP64 `unsigned long`, as in `Runtime.Header.Inline.UInt`, and
 `int8_t`, …, `int64_t` are the signed types of `Runtime.Header.Inline.Bool`; `ptrdiff_t` is the
-LP64 `int64_t` (`long`), so the body of `lean_isize_to_float` (`lean.h`, line 3335,
+LP64 `int64_t` (`long`), so the body of `lean_isize_to_float` (`lean.h`, line 3465,
 `(double)(ptrdiff_t) a`) is `ofInt64`, that of `lean_int64_to_float`.
 `lean_float_to_bits` and `lean_float_of_bits` are not `static inline`: they
-are `LEAN_EXPORT` functions of the runtime library (`lean.h`, lines 3316-3317) and stay
+are `LEAN_EXPORT` functions of the runtime library (`lean.h`, lines 3446-3447) and stay
 external.
 -/
 

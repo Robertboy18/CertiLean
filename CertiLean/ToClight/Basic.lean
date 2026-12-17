@@ -173,6 +173,7 @@ inductive Error where
   | unnamedParameter
   | missingObjectSize (name : String)
   | missingGlobalInitializer (name : String)
+  | conflictingHeaderDeclaration (name : String)
   | unsupportedExternalItem
   | duplicateGlobalIdentifier
   /-- Assembly found direct calls of these identifiers, which name no global definition. -/
@@ -530,6 +531,7 @@ theorem resolveIdentifier_success
 section ByteComparisons
 
 attribute [local instance high] CertiLean.EmitC.Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 /- The local lookup compares source names by their UTF-8 bytes (`Utf8.decEq`, which is `instDecidableEqString` by
 `Utf8.decEq_eq`), so that a kernel evaluation of an entry check does not decide `String.decEq`. -/
@@ -978,6 +980,7 @@ theorem freshTemporary_preserves_locals
 section ByteComparisons
 
 attribute [local instance high] CertiLean.EmitC.Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 /- The string-table lookup compares string values by their UTF-8 bytes (`Utf8.decEq`, which is `instDecidableEqString`
 by `Utf8.decEq_eq`), so that a kernel evaluation of an entry check does not decide `String.decEq`. -/

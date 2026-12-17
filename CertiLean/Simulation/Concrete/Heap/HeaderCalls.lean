@@ -205,7 +205,8 @@ theorem countedCallsRefine_externLinks
       cases named : Source.rowOf? d.name with
       | none => rfl
       | some _ =>
-        exact absurd (List.mem_append_right _ (Source.rowOf?_mem named)) (undeclared d member)
+        exact absurd (List.mem_append_right _ (List.mem_cons_of_mem _ (Source.rowOf?_mem named)))
+          (undeclared d member)
     refine countedCallsRefine_links program runtime projectionIds (functions := functions)
       (links := [(name, function)]) (List.forall_mem_singleton.2 row) rows modeled unmapped name
       arguments state finalState result typedCall function ?_

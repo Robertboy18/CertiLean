@@ -34,6 +34,31 @@ type parameters and the motive are erased parameters of the body.
   block and, in the arm, the `Nat.sub` let whose result the application of the alternative
   consumes (`ClosureOwnedBodyReady.natArithApply`), with the claim over the contract map that
   sends `Nat.sub` to its C function.
+* The splitter of `dropLike` (`0` and any list, `k + 1` and `[]`, `k + 1` and a cons) subtracts
+  before a `cases` block on the list, whose arms release, project and increment before the
+  alternative that consumes the difference: the closure route certifies the difference held
+  across that block (`ClosureCasesReadyOn.natSub_of_check` over `ClosureBigCasesReadyOn`, with
+  the release of the cons cell by its field count, `decrementOwnedKnown`), with the same claim.
+* The splitter of `insertLike` (any number and `[]`, `0` and a list, `k + 1` and a cons) inspects
+  the list first and compares in an arm of that block: the `[]` arm applies its alternative to
+  the number, and the cons arm projects, releases the list, compares and subtracts before the
+  alternative that consumes the difference. With no comparison before the block, the closure
+  route certifies the comparison inside the arm (`ClosureCasesReadyOn.contractLet_of_check` in
+  the tree of the difference), with the same claim.
+* The splitter of `insertIdxLike` (`0` and a list, any number and `[]`, `k + 1` and a cons)
+  compares the number first and, in the other arm, inspects the list: the `[]` arm applies its
+  alternative to the number, and the cons arm releases the list after its projections and
+  subtracts before the alternative that consumes the difference. The closure route certifies the
+  list's `cases` block and the release of the inspected list inside the tree of the difference
+  (`ClosureCasesReadyOn.forget`).
+* `casesNat` (`0` returns a parameter, `k + 1` applies a closure parameter to `k`) has the body
+  of `Nat.casesAuxOn` at fixed types: the `0` arm releases the closure and returns the parameter,
+  the other arm subtracts before the application. The counted route at the inline-closure header
+  certifies it, the release as a leading step of the arm that reads no other step beside the
+  `Nat.sub` let of the other arm, with the claim `ModuleEntryClosureContractsRefines`.
+* The splitter of `twoLike` (`0`, `1` and `k + 2`) compares the difference `k + 1` with `0` again
+  in an arm: the comparison of a `Nat.sub` result is no step of the closure route, so it is not
+  certified.
 -/
 
 namespace CertiLean.Tactic.MatchSplitterTests
@@ -108,17 +133,48 @@ def natLike (n : Nat) : Nat :=
   | 0 => 1
   | k + 1 => k
 
+/-- A `match` on `0` and `k + 1` and a list. -/
+def dropLike : Nat → List α → List α
+  | 0, l => l
+  | _ + 1, [] => []
+  | n + 1, _ :: l => dropLike n l
+
+/-- A `match` on any number and `[]`, `0` and a list, `k + 1` and a cons, with an array. -/
+def insertLike (a : α) : Nat → List α → Array α → List α
+  | _, [], acc => acc.toList
+  | 0, xs, acc => acc.toListAppend (a :: xs)
+  | n + 1, x :: xs, acc => insertLike a n xs (acc.push x)
+
+/-- A `match` on `0` and a list, any number and `[]`, `k + 1` and a cons, with an array. -/
+def insertIdxLike (a : α) : Nat → List α → Array α → List α
+  | 0, xs, acc => acc.toListAppend (a :: xs)
+  | _, [], acc => acc.toList
+  | n + 1, x :: xs, acc => insertIdxLike a n xs (acc.push x)
+
 /-- A `match` on a `Nat` literal and the rest. -/
 def litLike (n : Nat) : Nat :=
   match n with
   | 5 => 1
   | _ => 0
 
+/-- `zero` at `0`, `succ k` at `k + 1`: the body of `Nat.casesAuxOn` at fixed types. -/
+def casesNat (t : Nat) (zero : List Nat) (succ : Nat → List Nat) : List Nat :=
+  match t with
+  | 0 => zero
+  | k + 1 => succ k
+
+/-- A `match` on `0`, `1` and `k + 2` with a list of that length. -/
+def twoLike : (n : Nat) → { l : List Nat // l.length = n } → Nat
+  | 0, ⟨[], _⟩ => 0
+  | 1, ⟨[a], _⟩ => a
+  | n + 2, xs => n + xs.1.length
+
 #guard_msgs in
 run_meta
   for matcher in [``mergeLike.match_1, ``stepLike.match_1, ``stepAt.match_1, ``stepDep.match_1,
       ``ordLike.match_1, ``zipLike.match_1, ``pathLike.match_1, ``natLike.match_1,
-      ``litLike.match_1] do
+      ``litLike.match_1, ``dropLike.match_1, ``insertLike.match_1,
+      ``insertIdxLike.match_1, ``twoLike.match_1] do
     discard <| Meta.Match.getEquationsFor matcher
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
@@ -156,5 +212,25 @@ certilean natLike.match_1.splitter
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean litLike.match_1.splitter
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean dropLike.match_1.splitter
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean insertLike.match_1.splitter
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean insertIdxLike.match_1.splitter
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean casesNat
+
+/-- error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of _private.CertiLeanTest.Certify.MatchSplitter.0.CertiLean.Tactic.MatchSplitterTests.twoLike.match_1.splitter (witness value (hole), without node checks): let isZero.8 := Nat.decEq x.2 _uniq.7; the hole calls `Nat.decEq`, a comparison of the contract registry (`CallResultType.contractNames`): the lowered unit defines `lean_nat_dec_eq` (`ToClight.natCompareBodies`), but it has a call run only under the memory-reading invariant (`MpzTied`, `ClightCallRunAt`), and the contract route of the validator takes only bodies that pass `ContractLine.check` (lets of erased values, projections, literals other than strings and `Nat` literals at or above `2 ^ 63`, full applications of names that no declaration of the module has, constructors and the boxes of `UInt8`, `UInt16` and `UInt32`; persistent increments, byte cases lowered to an `if` or a `switch`, `return`s and `unreachable`s) or, in a body without a header comparison, cell read, `Nat` to `Int` call or `Int` arithmetic node, `ContractLine.checkCounted` (the same with increments of any count and scalar setters), which this body does not; the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation -/
+#guard_msgs (drop warning, all) in
+certilean twoLike.match_1.splitter
 
 end CertiLean.Tactic.MatchSplitterTests

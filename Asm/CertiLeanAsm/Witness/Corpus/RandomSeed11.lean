@@ -76,7 +76,7 @@ computes_witness CertiLean.Corpus.Random.Seed11.sample20
   (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
   (temp := LP64ClightContext.freshIdentifier 0)
 
-/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean CertiLeanTest.Corpus.RandomSeed11.sample55
 

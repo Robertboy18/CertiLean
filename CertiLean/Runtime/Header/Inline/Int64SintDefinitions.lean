@@ -9,7 +9,7 @@ import CertiLean.Runtime.Header.Inline.IntArithDefinitions
 /-!
 # The Clight body of `lean_int64_to_int_sint`
 
-`lean.h` (Lean 4.35.0, lines 2815-2818) converts an `Int64` to `Int` through `lean_int64_to_int`:
+`lean.h` (Lean 4.37.0, lines 2945-2948) converts an `Int64` to `Int` through `lean_int64_to_int`:
 
 ```c
 static inline lean_obj_res lean_int64_to_int_sint(uint64_t a) {
@@ -28,7 +28,7 @@ narrower conversions, the argument of the call has no cast, since `arg` is alrea
 
 Unlike `lean_int8_to_int` to `lean_int32_to_int`, the `Int` of an `Int64` need not be small: on a
 value outside `LEAN_MIN_SMALL_INT` to `LEAN_MAX_SMALL_INT`, `lean_int64_to_int` calls the runtime's
-`lean_big_int64_to_int` (`LEAN_EXPORT`, lean.h:1845). The row of this body
+`lean_big_int64_to_int` (`LEAN_EXPORT`, lean.h:1943). The row of this body
 (`Tactic.Header.IntArith.computes_int64ToIntSint_small`) covers the small values only. The lowering
 (`ToClight`) does not emit this body yet.
 -/
@@ -37,7 +37,7 @@ namespace CertiLean.EmitC.IntArithClight
 
 open CertiLean.CompCert.V318
 
-/-- The Clight1 function `lean_int64_to_int_sint` (lean.h:2815-2818) at the object pointer
+/-- The Clight1 function `lean_int64_to_int_sint` (lean.h:2945-2948) at the object pointer
 `pointer`, `ids` and the local `arg`: the parameter `a` (`ids.argument`) of type `uint64_t`, the
 local `arg` of type `int64_t`, which gets `(int64_t)a`, and the result `_t'1`
 (`ids.resultTemporary`) of `lean_int64_to_int(arg)`, returned (`returnCall`). -/

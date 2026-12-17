@@ -477,11 +477,17 @@ def generateDefinition (kind name : Name) (doc? : Option String)
       add "The CompCert program assembled from the complete unit and the header." (← `(command|
         def $id : Clight.ProgramInput := programCertificate.program))
   | `checked =>
+      let certificateName := (← getCurrNamespace) ++ `programCertificate
+      let fromCertificate := (← definitionValue? (named `assembled)).any fun value =>
+        value.isAppOfArity ``Program.Certificate.program 9 && (value.getArg! 8).isConstOf certificateName
       if ← defined `valid then
         let facts := argumentOr `facts (named `Config.lp64Facts)
         add "The assembled program with the checked composite \
             environment of the header." (← `(command|
           def $id : Concrete.CheckedProgram := valid.program $facts checks))
+      else if fromCertificate then
+        add "The assembled program with the checked composite environment of its header." (← `(command|
+          def $id : Concrete.CheckedProgram := programCertificate.withCheckedLayout (by decide +kernel)))
       else
         add "The assembled program with its checked composite environment." (← `(command|
           def $id : Concrete.CheckedProgram :=
@@ -700,7 +706,8 @@ def generateDefinition (kind name : Name) (doc? : Option String)
               CertiLean.EndToEnd.Closing.calleeParametersCheck $directContext $state $declaration
                 ($lowered).function.parameters = true := by
             decide +kernel
-          { baseContext := resolved.context $baseRuntime
+          { ($functionSection).bodyReadiness $member $value with
+            baseContext := resolved.context $baseRuntime
             directContext := $directContext
             declaration := $declaration
             code := $code
@@ -714,18 +721,8 @@ def generateDefinition (kind name : Name) (doc? : Option String)
             active := by decide +kernel
             value := $value
             functionEmission := $emission
-            parametersReady := ($functionSection).functionParametersCNamesReady $member
-            boxedParametersReady := ($functionSection).boxedEntryParametersReady $member
-            labelsUnique := ($functionSection).codeGeneratedLabelsUnique $member $value
-            cNamesReady := ($functionSection).codeCNamesReady $member $value
-            joinResolutionReady := ($functionSection).codeJoinResolutionReady $member $value
-            jumpTypesReady := ($functionSection).codeJumpTypesReady $member $value
             selfCallsReady := $selfCalls
             partialApplicationsReady := ⟨by repeat' constructor⟩
-            objectRepresentationsReady :=
-              ($functionSection).codeObjectRepresentationsReady $member $value
-            scalarBoxingReady := ($functionSection).codeScalarBoxingReady $member $value
-            returnTypesReady := ($functionSection).codeReturnTypesReady $member $value
             partialApplicationLocalsReady :=
               PartialApplicationLocalReadiness.Environment.empty ⟨by repeat' constructor⟩
             globals := $globals
@@ -925,7 +922,11 @@ def generate (kind name : Name) (doc? : Option String) (argument? : Name → Opt
         theorem $theoremName :
             List.lookup $identifier $(named `checked.input.definitions) =
               Option.some (.function (.internal ($lowered).function)) := by
-          kernel_rfl))]
+          first
+          | rw [($(named `checked_input))]
+            apply Program.Certificate.lookup_lowered $(named `programCertificate)
+            kernel_rfl
+          | kernel_rfl))]
   | `function_mem =>
       let identifier := argumentOr `identifier
       let lowered := argumentOr `lowered

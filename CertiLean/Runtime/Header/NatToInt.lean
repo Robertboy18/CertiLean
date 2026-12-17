@@ -10,8 +10,8 @@ import CertiLean.Runtime.Header.NatCompare
 # The executions of `lean_nat_to_int`
 
 The executions of the CompCert 3.18 Clight1 body `clight1NatToIntFunction` of
-`Runtime.Header.Inline.NatToIntDefinitions`: `lean_nat_to_int` (lean.h:1879-1889), the Lean
-4.35.0 runtime-header function behind the extern `Int.ofNat`. `sliceIdentifiers` numbers the
+`Runtime.Header.Inline.NatToIntDefinitions`: `lean_nat_to_int` (lean.h:1977-1987), the Lean
+4.37.0 runtime-header function behind the extern `Int.ofNat`. `sliceIdentifiers` numbers the
 identifiers of the C function; they are separated
 (`sliceIdentifiers_separated`). In any Clight
 model, from the call state on the argument `x` to the caller's `skip`, with traces that do not

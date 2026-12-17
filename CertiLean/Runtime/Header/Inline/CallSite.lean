@@ -130,6 +130,25 @@ structure CallTarget (program : CheckedProgram) (function : Clight.Function)
   member : (identifier, .function (.internal callee)) ∈ program.input.definitions
   absent : identifier ∉ (function.parameters ++ function.variables).map Prod.fst
 
+/-- Calling an unshadowed internal definition pushes the caller's frame without changing memory. -/
+theorem CallTarget.callStep {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
+    {function callee : Clight.Function} {identifier : Clight.Ident}
+    (target : CallTarget program function identifier callee)
+    {locals : LocalEnvironment (clightModel program runtime)} (unshadowed : locals identifier = none)
+    {temps memory arguments values} (evaluated : EvalExprList (clightModel program runtime)
+      locals temps memory arguments (callee.parameters.map Prod.snd) values)
+    {entry : FunctionEntry (clightModel program runtime)} {result continuation} :
+    Step (clightModel program runtime) entry
+      (.executing function (.call result (.variable identifier (functionType callee)) arguments)
+        continuation locals temps memory) runtime.emptyTrace
+      (.calling (.internal callee) values (.call result function locals temps continuation) memory) := by
+  have laws := (globalEnvironmentAtEveryMemory program runtime).atMemory memory
+  have resolution := laws.functionDefinitionResolution target.namesNodup identifier
+    (.internal callee) target.member
+  exact .call rfl (.lvalue (.global unshadowed resolution.symbol)
+    (laws.fundefDereference (.internal callee) resolution.block)) evaluated
+    ((laws.findFunctionAtZero _).trans resolution.functionPointer) rfl
+
 /-- The global `identifier` called in `function` names the external definition
 `.external externalFunction argumentTypes resultType convention` of the program: the definition
 names of the program are distinct, `identifier` is defined as that external function, and no
@@ -142,6 +161,28 @@ structure ExternalTarget (program : CheckedProgram) (function : Clight.Function)
   member : (identifier, .function (.external externalFunction argumentTypes resultType
     convention)) ∈ program.input.definitions
   absent : identifier ∉ (function.parameters ++ function.variables).map Prod.fst
+
+/-- A resolved external call returns to its caller with the actual trace, result and memory of
+the runtime transition. The transition need not preserve the heap. -/
+theorem ExternalTarget.callSteps {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
+    {function identifier external argumentTypes resultType convention}
+    (target : ExternalTarget program function identifier external argumentTypes resultType convention)
+    {locals : LocalEnvironment (clightModel program runtime)} (unshadowed : locals identifier = none)
+    {temps memory args values} (evaluated : EvalExprList (clightModel program runtime)
+      locals temps memory args argumentTypes values)
+    {trace value final} (call : runtime.externalCall external values memory trace value final)
+    {entry : FunctionEntry (clightModel program runtime)} {result continuation} :
+    Steps (clightModel program runtime) entry
+      (.executing function (.call result (.variable identifier (.function argumentTypes resultType convention))
+        args) continuation locals temps memory) [runtime.emptyTrace, trace, runtime.emptyTrace]
+      (.executing function .skip continuation locals (setOptionalTemp result value temps) final) := by
+  have laws := (globalEnvironmentAtEveryMemory program runtime).atMemory memory
+  have resolution := laws.functionDefinitionResolution target.namesNodup identifier
+    (.external external argumentTypes resultType convention) target.member
+  exact .cons (.call rfl (.lvalue (.global unshadowed resolution.symbol)
+    (laws.fundefDereference (.external external argumentTypes resultType convention) resolution.block))
+    evaluated ((laws.findFunctionAtZero _).trans resolution.functionPointer) rfl)
+    (.cons (.externalFunction call) (.single .returnState))
 
 /-- The reader `var` after the assignment of `v` to the variable `x` of the scalar type `t`: it
 reads `v` at `x` and `t`, nothing at `x` and another type, and `var` at another variable. -/
@@ -457,42 +498,24 @@ theorem CallsReturn.steps {program : CheckedProgram} {runtime : Concrete.Runtime
     exact ⟨_, .cons (.setTemp (evalExpr?_sound (frame.evalVar _) (hvalue memory))) steps⟩
   | @call var result identifier callee args pending temps vs v w target hargs hcallee _ ih =>
     intro memory frame
-    have laws := (globalEnvironmentAtEveryMemory program runtime).atMemory memory
-    have resolution := laws.functionDefinitionResolution target.namesNodup identifier
-      (.internal callee) target.member
-    have hlocal : locals identifier = none :=
-      ClightSemantics.FunctionEntry1.localAbsent entry target.absent
     obtain ⟨callMemory, preservation, run⟩ := hcallee.callReturn memory
     obtain ⟨finalMemory, finalPreservation, restRun⟩ := ih (frame.preserved preservation)
     refine ⟨finalMemory, finalPreservation, fun continuation => ?_⟩
     obtain ⟨traces, steps⟩ :=
       run function result locals temps (pendingContinuation pending continuation)
     obtain ⟨restTraces, restSteps⟩ := restRun continuation
-    exact ⟨_, .cons (.call rfl
-      (.lvalue (.global hlocal resolution.symbol)
-        (laws.fundefDereference (.internal callee) resolution.block))
-      (evalArgs?_sound (frame.evalVar temps) (hargs memory))
-      ((laws.findFunctionAtZero _).trans resolution.functionPointer) rfl) <|
+    exact ⟨_, .cons (target.callStep (FunctionEntry1.localAbsent entry target.absent)
+      (evalArgs?_sound (frame.evalVar temps) (hargs memory))) <|
       steps.trans restSteps⟩
   | @external var result identifier externalFunction argumentTypes resultType convention args
       pending temps vs v w target hargs hcall _ ih =>
     intro memory frame
-    have laws := (globalEnvironmentAtEveryMemory program runtime).atMemory memory
-    have resolution := laws.functionDefinitionResolution target.namesNodup identifier
-      (.external externalFunction argumentTypes resultType convention) target.member
-    have hlocal : locals identifier = none :=
-      ClightSemantics.FunctionEntry1.localAbsent entry target.absent
     obtain ⟨trace, callMemory, preservation, hexternal⟩ := hcall memory
     obtain ⟨finalMemory, finalPreservation, restRun⟩ := ih (frame.preserved preservation)
     refine ⟨finalMemory, finalPreservation, fun continuation => ?_⟩
     obtain ⟨restTraces, restSteps⟩ := restRun continuation
-    exact ⟨_, .cons (.call rfl
-      (.lvalue (.global hlocal resolution.symbol)
-        (laws.fundefDereference (.external externalFunction argumentTypes resultType convention)
-          resolution.block))
-      (evalArgs?_sound (frame.evalVar temps) (hargs memory))
-      ((laws.findFunctionAtZero _).trans resolution.functionPointer) rfl) <|
-      .cons (.externalFunction hexternal) (.cons .returnState restSteps)⟩
+    exact ⟨_, (target.callSteps (FunctionEntry1.localAbsent entry target.absent)
+      (evalArgs?_sound (frame.evalVar temps) (hargs memory)) hexternal).trans restSteps⟩
   | next _ ih =>
     intro memory frame
     obtain ⟨finalMemory, preservation, restRun⟩ := ih frame

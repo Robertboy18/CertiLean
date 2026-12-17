@@ -9,7 +9,7 @@ import CertiLean.Runtime.Header.Inline.StringSizeDefinitions
 /-!
 # The Clight bodies of `lean_string_eq` and `lean_string_dec_eq`
 
-The CompCert 3.18 Clight of the Lean 4.35.0 runtime-header functions behind the extern
+The CompCert 3.18 Clight of the Lean 4.37.0 runtime-header functions behind the extern
 `String.decEq`, before `SimplLocals` (the parameters live in memory, `.variable`):
 
     static inline bool lean_string_eq(b_lean_obj_arg s1, b_lean_obj_arg s2) {
@@ -18,8 +18,8 @@ The CompCert 3.18 Clight of the Lean 4.35.0 runtime-header functions behind the 
     static inline uint8_t lean_string_dec_eq(b_lean_obj_arg s1, b_lean_obj_arg s2) {
         return lean_string_eq(s1, s2); }
 
-(lean.h:1497-1499 and 1503), where `lean_string_eq_cold` is the external of the runtime
-(lean.h:1496) and `lean_string_size` is `StringSizeClight.sizeFunction`.
+(lean.h:1561-1563 and 1567), where `lean_string_eq_cold` is the external of the runtime
+(lean.h:1560) and `lean_string_size` is `StringSizeClight.sizeFunction`.
 
 `SimplExpr` translates the `||` at the value of `return` into
 `if (s1 == s2) _t'1 = 1; else { ... }`, where `_t'1` (`orTemporary`) has the type `int` of the

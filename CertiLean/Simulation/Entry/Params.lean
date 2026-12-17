@@ -41,37 +41,10 @@ private theorem parameterToSurface_result_mem
       Direct.parameterToSurface parameter =
         .ok surfaceParameter) :
     surfaceParameter ∈ surfaceParameters := by
-  induction parameters generalizing surfaceParameters with
-  | nil =>
-      simp at member
-  | cons head parameters inductionHypothesis =>
-      cases headEmission :
-          Direct.parameterToSurface head with
-      | error error =>
-          rw [List.mapM_cons, headEmission] at emission
-          cases emission
-      | ok headSurface =>
-          cases tailEmission :
-              parameters.mapM Direct.parameterToSurface with
-          | error error =>
-              rw [List.mapM_cons, headEmission, tailEmission]
-                at emission
-              cases emission
-          | ok tailSurface =>
-              simp only [List.mapM_cons, headEmission, tailEmission,
-                Bind.bind, Except.bind, Pure.pure, Except.pure]
-                at emission
-              injection emission with surfaceParameters_eq
-              subst surfaceParameters
-              rcases List.mem_cons.mp member with head_eq | tailMember
-              · subst parameter
-                have selected_eq :
-                    surfaceParameter = headSurface :=
-                  Except.ok.inj (selected.symm.trans headEmission)
-                subst surfaceParameter
-                exact List.mem_cons_self
-              · exact List.mem_cons_of_mem _ <|
-                  inductionHypothesis tailEmission tailMember
+  obtain ⟨output, outputMember, emitted⟩ := Readiness.mapM_ok_exists_output emission member
+  rw [selected] at emitted
+  cases emitted
+  exact outputMember
 
 private theorem addParameter_generatedLocal
     {clightContext : ToClight.Context}
@@ -159,72 +132,15 @@ private theorem lowerParameters_member_generatedLocal
           parameter.type name,
       (generatedLocal.binding.identifier,
         generatedLocal.binding.type) ∈ results := by
-  induction parameters generalizing
-      parameter name results initialState finalState with
-  | nil =>
-      simp at member
-  | cons head parameters inductionHypothesis =>
-      cases headLowering :
-          (ToClight.addParameter clightContext head).run
-            initialState with
-      | error error =>
-          rw [List.mapM_cons, StateT.run_bind, headLowering]
-            at lowering
-          cases lowering
-      | ok headResult =>
-          obtain ⟨headPair, middleState⟩ := headResult
-          rw [List.mapM_cons, StateT.run_bind, headLowering]
-            at lowering
-          simp only [Bind.bind, Except.bind] at lowering
-          unfold StateT.bind StateT.run at lowering
-          dsimp at lowering
-          cases tailLowering :
-              (parameters.mapM
-                (ToClight.addParameter clightContext)).run
-                  middleState with
-          | error error =>
-              change
-                parameters.mapM
-                    (ToClight.addParameter clightContext)
-                    middleState =
-                  .error error
-                at tailLowering
-              rw [tailLowering] at lowering
-              cases lowering
-          | ok tailResult =>
-              obtain ⟨tailPairs, tailState⟩ := tailResult
-              change
-                parameters.mapM
-                    (ToClight.addParameter clightContext)
-                    middleState =
-                  .ok (tailPairs, tailState)
-                at tailLowering
-              rw [tailLowering] at lowering
-              cases lowering
-              rcases List.mem_cons.mp member with head_eq | tailMember
-              · subst parameter
-                obtain ⟨headLocal, headPair_eq⟩ :=
-                  addParameter_generatedLocal hname headLowering
-                let finalLocal :=
-                  GeneratedLocalBindingCertificate.ofResolution
-                    headLocal.binding headLocal.typeTranslation
-                    headLocal.kind
-                    (ToClight.lowerParameters_preserves_local
-                      tailLowering headLocal.resolves)
-                refine ⟨finalLocal, ?_⟩
-                exact
-                  List.mem_cons.mpr <|
-                    .inl <| by
-                      change
-                        (headLocal.binding.identifier,
-                          headLocal.binding.type) =
-                            headPair
-                      exact headPair_eq.symm
-              · obtain ⟨tailLocal, tailMemberResult⟩ :=
-                  inductionHypothesis tailLowering tailMember hname
-                exact
-                  ⟨tailLocal,
-                    List.mem_cons_of_mem _ tailMemberResult⟩
+  obtain ⟨_, _, _, _, _, headLowering, restLowering, resultMember⟩ :=
+    ToClight.lowerParameters_member_split lowering member
+  obtain ⟨headLocal, headPair_eq⟩ := addParameter_generatedLocal hname headLowering
+  refine ⟨GeneratedLocalBindingCertificate.ofResolution headLocal.binding
+    headLocal.typeTranslation headLocal.kind
+    (ToClight.lowerParameters_preserves_local restLowering headLocal.resolves), ?_⟩
+  change (headLocal.binding.identifier, headLocal.binding.type) ∈ results
+  rw [← headPair_eq]
+  exact resultMember
 
 private theorem boxedArgumentListStoreLowering_preservesLocal
     {directContext : Direct.Context}
@@ -562,7 +478,6 @@ theorem
     have definitionParameters :=
       emitFunctionDefinition_parameters
         hinfo hactive hvalue hemission
-    dsimp only at definitionParameters
     rw [← hcontext] at definitionParameters
     have ordinaryParameters :
         (declaration.params.toList.filter

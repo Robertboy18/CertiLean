@@ -929,16 +929,11 @@ theorem countedIsSharedLetRecursiveWith
             outcome.assignment)
           nextExecution
 
-open CertiLean.CompCert.V318.Concrete.Laws in
-/--
-`countedIsSharedIfRecursive` with one further entry premise `extra`: `let c : UInt8 := isShared x`,
-then an optimized `if` on `c`, has a simulation under `CountsReady headroom`, `fact` and `extra`,
-before any Clight tail `clightTail`, when every arm has one under `CountsReady headroom`, the fact
-of `countedIsSharedIfRecursive` and `extra`, and `extra` is kept by a `let` run as a call
-(`KeepsLetAssign`, `extraLetAssign`): `countedIsSharedLetRecursiveWith`, then
-`countedScalarIfTailRecursiveWith`. The other premises are those of `countedIsSharedIfRecursive`.
--/
-theorem countedIsSharedIfRecursiveWith
+section IsSharedIf
+
+open CertiLean.CompCert.V318.Concrete.Laws
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -976,6 +971,16 @@ theorem countedIsSharedIfRecursiveWith
     {fact keptFact : Runtime.State → Prop}
     {root : Option LexicalRoot}
     {clightTail : List Clight.Statement}
+
+/--
+`countedIsSharedIfRecursive` with one further entry premise `extra`: `let c : UInt8 := isShared x`,
+then an optimized `if` on `c`, has a simulation under `CountsReady headroom`, `fact` and `extra`,
+before any Clight tail `clightTail`, when every arm has one under `CountsReady headroom`, the fact
+of `countedIsSharedIfRecursive` and `extra`, and `extra` is kept by a `let` run as a call
+(`KeepsLetAssign`, `extraLetAssign`): `countedIsSharedLetRecursiveWith`, then
+`countedScalarIfTailRecursiveWith`. The other premises are those of `countedIsSharedIfRecursive`.
+-/
+theorem countedIsSharedIfRecursiveWith
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (checkedProgramInput : program.input = certified.program)
     (exclusive :
@@ -1072,43 +1077,6 @@ where `S` says that only the byte `0` selects the arm: the observation gives `Ex
 (`kept`).
 -/
 theorem countedIsSharedIfRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : DataRuntimeHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {declaration : LetDecl .impure}
-    {valueId : FVarId}
-    {typeName : Name}
-    {resultType : Expr}
-    {alternatives : List (Alt .impure)}
-    {headroom : Nat}
-    {fact keptFact : Runtime.State → Prop}
-    {root : Option LexicalRoot}
-    {clightTail : List Clight.Statement}
     (checkedProgramInput : program.input = certified.program)
     (exclusive :
       DataRuntimeHeaderClight.ExclusiveBoundaryCertificate LP64ClightContext.context
@@ -1169,6 +1137,8 @@ theorem countedIsSharedIfRecursive
       objectLayout namesNodup functionNames compatibility valueShape declarationType distinct
       discriminantType route armsJoins constructor kept (fun _ _ _ _ _ _ _ held => held)
       fun alt member => LocatedRecursiveWith.withTrue_iff.mpr (armsRecursive alt member))
+
+end IsSharedIf
 
 open CertiLean.CompCert.V318.Concrete.Laws in
 /--
@@ -1475,19 +1445,11 @@ theorem countedMaskedFieldsRecursive
         (jump shape))
     parsed
 
-open CertiLean.CompCert.V318.Concrete.Laws in
-/--
-`countedResetSwitchRecursive` with one further entry premise `extra`: every switch
-`let c := isShared x; cases c` that `resetSwitchOf?` reads off the continuation `next` of the join
-point `decl` has a simulation under `CountsReady headroom`, `fact` and `extra` when the fast arm
-and the slow arm have one under `CountsReady headroom`, their facts of
-`countedResetSwitchRecursive` and `extra` (`fastRecursive`, e.g.
-`countedReleasedFieldsRecursiveWith`; `slowRecursive`, e.g. `countedMaskedFieldsRecursiveWith`),
-and `extra` is kept by a `let` run as a call (`KeepsLetAssign`, `extraLetAssign`):
-`countedIsSharedIfRecursiveWith` on the two arms of the switch. The other premises are those of
-`countedResetSwitchRecursive`.
--/
-theorem countedResetSwitchRecursiveWith
+section ResetSwitch
+
+open CertiLean.CompCert.V318.Concrete.Laws
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1520,6 +1482,19 @@ theorem countedResetSwitchRecursiveWith
     {sw : Source.Ownership.ResetSwitch} {root : Option LexicalRoot}
     {clightTail : List Clight.Statement} {headroom : Nat}
     {fact keptFact : Runtime.State → Prop}
+
+/--
+`countedResetSwitchRecursive` with one further entry premise `extra`: every switch
+`let c := isShared x; cases c` that `resetSwitchOf?` reads off the continuation `next` of the join
+point `decl` has a simulation under `CountsReady headroom`, `fact` and `extra` when the fast arm
+and the slow arm have one under `CountsReady headroom`, their facts of
+`countedResetSwitchRecursive` and `extra` (`fastRecursive`, e.g.
+`countedReleasedFieldsRecursiveWith`; `slowRecursive`, e.g. `countedMaskedFieldsRecursiveWith`),
+and `extra` is kept by a `let` run as a call (`KeepsLetAssign`, `extraLetAssign`):
+`countedIsSharedIfRecursiveWith` on the two arms of the switch. The other premises are those of
+`countedResetSwitchRecursive`.
+-/
+theorem countedResetSwitchRecursiveWith
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (switch : Source.Ownership.resetSwitchOf? fuel decl next = some sw)
     (checkedProgramInput : program.input = certified.program)
@@ -1639,38 +1614,6 @@ The type of `c` (`declarationType`, `discriminantType`) is the premise of the op
 the checker does not read.
 -/
 theorem countedResetSwitchRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : DataRuntimeHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {fuel : Nat} {decl : FunDecl .impure} {next : Code .impure}
-    {sw : Source.Ownership.ResetSwitch} {root : Option LexicalRoot}
-    {clightTail : List Clight.Statement} {headroom : Nat}
-    {fact keptFact : Runtime.State → Prop}
     (switch : Source.Ownership.resetSwitchOf? fuel decl next = some sw)
     (checkedProgramInput : program.input = certified.program)
     (exclusive :
@@ -1735,6 +1678,8 @@ theorem countedResetSwitchRecursive
       (fun alternative parsed =>
         LocatedRecursiveWith.withTrue_iff.mpr (fastRecursive alternative parsed))
       fun parsed => LocatedRecursiveWith.withTrue_iff.mpr (slowRecursive parsed))
+
+end ResetSwitch
 
 end LocatedEntryRelation
 

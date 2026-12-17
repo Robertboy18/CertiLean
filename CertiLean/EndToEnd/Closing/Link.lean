@@ -199,6 +199,14 @@ theorem ScalarSetRuntimeLayer.extend_eq_of_composites_eq (base : Interface)
   unfold ScalarSetRuntimeLayer.extend
   rw [calls]
 
+/-- For fixed projection identifiers, the data runtime reads only the composite environment. -/
+theorem dataRuntime_eq_of_composites_eq (base : Interface) (ids : ProjectionHeaderClight.Identifiers)
+    {program program' : CheckedProgram} (composites : program.composites = program'.composites) :
+    DataRuntime base program ids = DataRuntime base program' ids := by
+  unfold DataRuntime
+  rw [ConstructorRuntimeLayer.extend_eq_of_composites_eq _ _ composites,
+    ScalarSetRuntimeLayer.extend_eq_of_composites_eq _ composites]
+
 /-- Values fixed by the casts of the concrete model of `program.withInput input compositeTypes`
 over `base.withExternalCall externalCall` are fixed by those of the concrete model of `program`
 over `base`: the two models cast alike. -/
@@ -373,8 +381,8 @@ def linkResolution (program : CheckedProgram) (base : Interface)
   entryFixes fixesLocals entered := Laws.Clight1FunctionEntry.fixes injective fixesLocals entered
 
 /--
-**A call run moves under a resolution.** A `ClightCallRun` of `function` in the concrete model of
-`program` over `base` is one of the function renamed by `resolved.names` in
+**A call run moves under a resolution.** A `ClightCallRunBetween pre post` of `function` in the
+concrete model of `program` over `base` is one of the function renamed by `resolved.names` in
 `program.withInput input compositeTypes` over `base.withExternalCall externalCall`, for every
 resolution `resolved` of the concrete model into the global environment of `input` and the
 external calls `externalCall` (`ClightSemantics.Model.Resolution`, such as `linkResolution`)
@@ -382,9 +390,10 @@ under which `function` is renamable: the run returns to `stop`
 (`ClightSemantics.Steps.returning_of_callReturn`), its resolution returns to `stop` in the
 extension (`ClightSemantics.Steps.resolve`), in which each external call that the resolution makes
 internal is the run of `Model.Resolution.realizes`, and it returns from there to every caller frame
-(`ClightSemantics.Steps.callReturn`).
+(`ClightSemantics.Steps.callReturn`). The allocations and memories witnessing `pre` and `post`
+are unchanged by this transport.
 -/
-theorem ClightCallRun.ofResolution {program : CheckedProgram} {base : Interface}
+theorem ClightCallRunBetween.ofResolution {program : CheckedProgram} {base : Interface}
     {input : Clight.ProgramInput}
     {compositeTypes : input.compositeTypes = program.input.compositeTypes}
     {externalCall :
@@ -398,18 +407,19 @@ theorem ClightCallRun.ofResolution {program : CheckedProgram} {base : Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
     {resultTyped : CertiLean.Runtime.Value → Prop} {arguments : List CertiLean.Runtime.Value}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
+    {pre post : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (renamable : resolved.Renamable function)
     (run :
-      ClightCallRun program base projectionIds function resultTyped arguments state finalState
-        result) :
-    ClightCallRun (program.withInput input compositeTypes) (base.withExternalCall externalCall)
-      projectionIds (function.rename resolved.names) resultTyped arguments state finalState
-      result := by
+      ClightCallRunBetween pre post program base projectionIds function resultTyped arguments
+        state finalState result) :
+    ClightCallRunBetween pre post (program.withInput input compositeTypes)
+      (base.withExternalCall externalCall) projectionIds (function.rename resolved.names)
+      resultTyped arguments state finalState result := by
   intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-    temporary related valid argumentsRelated casted
+    temporary related entry valid argumentsRelated casted
   obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, rest⟩ :=
     run reserved allocation memory argumentValues function
-      (ClightSemantics.emptyLocalEnvironment _) (fun _ => none) .stop .one related valid
+      (ClightSemantics.emptyLocalEnvironment _) (fun _ => none) .stop .one related entry valid
       argumentsRelated casted.of_withInput
   obtain ⟨before, returned⟩ := steps.returning_of_callReturn
   have fixes : ClightSemantics.State.Fixes resolved.names resolved.Renamable
@@ -428,6 +438,35 @@ theorem ClightCallRun.ofResolution {program : CheckedProgram} {base : Interface}
     exact moved
   exact ⟨resultValue, finalMemory, finalAllocation, _,
     moved'.callReturn (some temporary) caller callerLocals callerTemps continuation, rest⟩
+
+/-- Transport an unconditional call run along the same resolution. -/
+theorem ClightCallRun.ofResolution {program : CheckedProgram} {base : Interface}
+    {input : Clight.ProgramInput}
+    {compositeTypes : input.compositeTypes = program.input.compositeTypes}
+    {externalCall :
+      Clight.ExternalFunction → List Value → Memory.State → base.Trace → Value → Memory.State → Prop}
+    (resolved :
+      (clightModel program base).Resolution (clightGlobals program base input externalCall)
+        (Laws.Clight1FunctionEntry program base)
+        (Laws.Clight1FunctionEntry (program.withInput input compositeTypes)
+          (base.withExternalCall externalCall)))
+    {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
+    {resultTyped : CertiLean.Runtime.Value → Prop} {arguments : List CertiLean.Runtime.Value}
+    {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
+    (renamable : resolved.Renamable function)
+    (run : ClightCallRun program base projectionIds function resultTyped arguments state
+      finalState result) :
+    ClightCallRun (program.withInput input compositeTypes) (base.withExternalCall externalCall)
+      projectionIds (function.rename resolved.names) resultTyped arguments state finalState result := by
+  have unconditional := run.when (good := fun _ _ => True) (by intros; trivial)
+  unfold ClightCallRunWhen ClightCallRunAt at unconditional
+  have moved := ClightCallRunBetween.ofResolution resolved renamable unconditional
+  intro reserved allocation memory values caller locals temps continuation temporary related valid
+    args casted
+  obtain ⟨answer, final, later, traces, steps, extendsWorld, frame, states, _, value, typed⟩ :=
+    moved reserved allocation memory values caller locals temps continuation temporary related
+      trivial valid args casted
+  exact ⟨answer, final, later, traces, steps, extendsWorld, frame, states, value, typed⟩
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -522,10 +561,8 @@ theorem callsRefine_importModule {program : CheckedProgram} {P Q : List (Decl .i
 `ScalarSetRuntimeLayer.extend_eq_of_composites_eq`). -/
 theorem dispatcher_eq_of_composites_eq {program program' : CheckedProgram}
     (composites : program.composites = program'.composites) :
-    dispatcher program = dispatcher program' := by
-  unfold dispatcher DataRuntime
-  rw [ConstructorRuntimeLayer.extend_eq_of_composites_eq _ _ composites,
-    ScalarSetRuntimeLayer.extend_eq_of_composites_eq _ composites]
+    dispatcher program = dispatcher program' :=
+  dataRuntime_eq_of_composites_eq _ _ composites
 
 /--
 **The certificates of a module move into every program extension (claim level 1).** When every

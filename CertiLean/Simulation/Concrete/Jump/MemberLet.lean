@@ -33,10 +33,13 @@ gives the step of such a call as a `let` of the class `other` of that theorem.
   premise `good` and the heap-shape invariant, from member claims from `good` to `good` without
   claims (`memberRuns`); and its instance `JoinMemberCall.joinMemberLet` at `ScalarHeapReady` and
   the calls of members `MemberCalls`.
-* `JoinedCallee.memberRefinesAt`: a callee with join points, object `cases`, calls of links,
-  field reads and calls of members of its module `P` refines its body from `good` to `good` at
-  `P` (`MemberCallRefinesWith good good`, the form of its own member claims), for every entry
-  premise `good` with the laws of the join route that implies `ScalarHeapReady`; and its instance
+* `JoinedCallee.memberRefinesAt`: a callee whose body is a prefix of `let`s (`StepPrefix`, run
+  under the entry premises `good :: extra`) before a body with join points, object `cases`, calls
+  of links, field reads and calls of members of its module `P` refines its body from a caller
+  premise `pre` to `good` at `P` (`MemberCallRefinesWith pre good`), for every entry premise `good`
+  with the laws of the join route and every `pre` that implies `good` and `extra`; field reads in
+  the join body need `good` to imply `ScalarHeapReady`. At the empty prefix and `pre := good` it is
+  `MemberCallRefinesWith good good`, the form of its own member claims; and its instance
   `JoinedCallee.memberShapedRefines`, `ScalarShapedCallRefines` at `P` from `MemberCalls`.
 
 Claim level (1), for every program, runtime, primitive set, entry premise with the laws,
@@ -459,29 +462,36 @@ theorem JoinMemberCall.joinMemberLet {program : CheckedProgram} {runtime : Runti
     members.notPrimitive members.refines closed step
 
 /--
-**A callee with join points, object `cases`, calls of links, calls of members and field reads
-refines in the model of the closed calls of its module from and to its entry premise (claim level
-1).** Let `callee` be a callee as in `JoinedCallee.scalarHeapShapedRefines`, now for a module `P`,
-and let `good` be an entry premise with the laws of the join route (`laws`) that implies
-`ScalarHeapReady` (`scalar`). Let `primitives` with the partial applications at the arities of `P`
-be `base` with them (`primitives_eq`), let the closed calls of `P` be shaped under `signature`
-(`callsShaped`), let no call of `base` answer a name of the call table `table` (`notPrimitive`),
-and let every declaration of `P` with a name that `table` maps to a function have a body that the
-function refines from `good` to `good` from the parameter shapes `signature.locals` and the
-parameter claims `memberClaims` of its name (`memberRefines`). Let every `let` that `letCheck`
-accepts be a call `let` of `P` over `functions` (`JoinCallStep`), a projection or unbox `let`
-(`JoinDataStep`), a field read of `ScalarPrefix.readCheck` or a call `let` of a member over
-`table` (`JoinMemberCall`, `letSound`), and let the closed calls of `P` over `primitives` refine
-over `functions` under `good` (`refined`; the names of the members need not be names of
-`functions`). When `JoinBodyReady.checkWith` accepts the body with the heap-shape tests of `shapes`
-at `signature` and the `let` check `letCheck` (`checked`), the Clight function of the callee
-refines its body from `good` to `good` at the module `P` and every claim context `claims`
-(`MemberCallRefinesWith good good`, the form of the member claims, so that the members of a module
-compose): `JoinedCallee.shapedCallRunAt` at the closed calls of `P`, with the field reads
-`ScalarPrefix.premisedReadStepOf` and the member calls `JoinMemberLet.stepRecursiveAt` of
-`JoinMemberCall.joinMemberLetAt` as the class `other`. For every program, runtime with the
-object-tag layer, primitive set, module, entry premise with those laws, call table, member claims,
-`let` check, shape context, claim context and body.
+**A callee with a prefix of `let`s before a body with join points, object `cases`, calls of
+links, calls of members and field reads refines in the model of the closed calls of its module
+from a caller premise to its entry premise (claim level 1).** Let `callee` be a callee as in
+`JoinedCallee.scalarHeapShapedRefines`, now for a module `P`, and let `good` be an entry premise
+with the laws of the join route (`laws`). Let `primitives` with the partial applications at the
+arities of `P` be `base` with them (`primitives_eq`), let the closed calls of `P` be shaped under
+`signature` (`callsShaped`), let no call of `base` answer a name of the call table `table`
+(`notPrimitive`), and let every declaration of `P` with a name that `table` maps to a function
+have a body that the function refines from `good` to `good` from the parameter shapes
+`signature.locals` and the parameter claims `memberClaims` of its name (`memberRefines`). Let the
+body be `rest` after a prefix of `let`s with the step predicate `step` that keep `HeapInvariant
+shapes` (`spine`), each with a step simulation under the entry premises `good :: extra`
+(`stepRecursive`). Let every `let` of `rest` that `letCheck` accepts be a call `let` of `P` over
+`functions` (`JoinCallStep`), a projection or unbox `let` (`JoinDataStep`), a field read of
+`ScalarPrefix.readCheck` where `good` implies `ScalarHeapReady`, or a call `let` of a member over
+`table` (`JoinMemberCall`, `letSound`); a body without field reads after its prefix thus needs no
+`ScalarHeapReady` in `good`. Let the closed calls of `P` over `primitives` refine over `functions`
+under `good` (`refined`; the names of the members need not be names of `functions`). When
+`JoinBodyReady.checkWith` accepts `rest` with the heap-shape tests of `shapes` at `signature` and
+the `let` check `letCheck` (`checked`), the Clight function of the callee refines its body from
+`pre` to `good` at the module `P` and every claim context `claims` (`MemberCallRefinesWith pre
+good`), for every caller premise `pre` that implies `good` (`preGood`) and gives the premises
+`extra` at the binding of the parameters (`entryExtra`): `JoinedCallee.shapedCallRunAt` at the
+closed calls of `P`, with the field reads `ScalarPrefix.premisedReadStepOf` and the member calls
+`JoinMemberLet.stepRecursiveAt` of `JoinMemberCall.joinMemberLetAt` as the class `other`. At the
+empty prefix, no further premises and `pre := good` it is `MemberCallRefinesWith good good`, the
+form of the member claims, so that the members of a module compose. For every program, runtime
+with the object-tag layer, primitive set, module, entry premise with those laws, caller premise,
+call table, member claims, `let` check, step predicate, shape context, claim context and body with
+such a prefix.
 -/
 theorem JoinedCallee.memberRefinesAt {program : CheckedProgram}
     {runtime : Runtime.Interface} (callee : JoinedCallee program runtime)
@@ -521,8 +531,6 @@ theorem JoinedCallee.memberRefinesAt {program : CheckedProgram}
     (littleEndian : primitives.byteOrder = .little)
     {good : BlockAllocation → Runtime.State → Memory.State → Prop}
     (laws : JoinLaws Program.GeneratedMainInlineHeader.identifiers.projection good)
-    (scalar : ∀ allocation state memory, good allocation state memory →
-      ScalarHeapReady allocation state memory)
     {base : Runtime.Primitives}
     (primitives_eq :
       primitives.withPartialApply (GlobalInfo.ofDecls P) =
@@ -550,13 +558,17 @@ theorem JoinedCallee.memberRefinesAt {program : CheckedProgram}
             callee.directContext callee.lowered.function functions P declaration ∨
           JoinDataStep program Program.GeneratedMainInlineHeader.identifiers.projection
               declaration ∨
-            ScalarPrefix.readCheck declaration = true ∨
+            (ScalarPrefix.readCheck declaration = true ∧
+                ∀ allocation state memory, good allocation state memory →
+                  ScalarHeapReady allocation state memory) ∨
               JoinMemberCall program callee.directContext callee.lowered.function P table
                 signature shapes memberClaims declaration)
     (refined :
       CallsRefineAt good program runtime
         Program.GeneratedMainInlineHeader.identifiers.projection P functions
         (primitives.closeCalls P).call)
+    {extra : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
+    {step : LetDecl .impure → Prop} {rest : Code .impure}
     (checked :
       JoinBodyReady.checkWith
           (fun declaration => declaration.params.toList.all fun parameter =>
@@ -564,10 +576,59 @@ theorem JoinedCallee.memberRefinesAt {program : CheckedProgram}
           (fun declaration =>
             letShapedWith P signature shapes true declaration.fvarId declaration.value)
           (constructorShaped shapes) callee.directContext callee.declaration.type
-          (fun _ => false) letCheck [] callee.code =
+          (fun _ => false) letCheck [] rest =
         true)
-    (claims : ClaimContext) :
-    MemberCallRefinesWith good good program runtime
+    (claims : ClaimContext)
+    (stepRecursive :
+      ∀ {reserved : Block → Prop} {rootMemory : Memory.State}
+        {functionContinuation returnContinuation :
+          ClightSemantics.Continuation (clightModel program runtime)}
+        {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+        {rootAllocation : BlockAllocation}
+        {resultRelation :
+          ExecResult (Runtime.model (primitives.closeCalls P)) →
+            ClightSemantics.State (clightModel program runtime) → Prop}
+        ⦃declaration : LetDecl .impure⦄, step declaration →
+        LetPreserves (HeapInvariant shapes) (primitives.closeCalls P) declaration →
+        ∀ ⦃env : JoinEnv⦄ ⦃next : Code .impure⦄
+          ⦃executionContinuation : ClightSemantics.Continuation (clightModel program runtime)⦄,
+          executionContinuation.callContinuation = returnContinuation →
+          ∀ (clightTail : List Clight.Statement),
+            (∀ ⦃sourceJoins : JoinEnv⦄, JoinEnv.Extends sourceJoins env →
+              ∀ sourceResult : ExecResult (Runtime.model (primitives.closeCalls P)),
+                LocatedRecursiveWith (some ⟨reserved, rootMemory, callee.declaration.type⟩)
+                  (some (HeapInvariant shapes)) program runtime (primitives.closeCalls P)
+                  Program.GeneratedMainInlineHeader.identifiers.projection callee.directContext
+                  callee.lowered functionContinuation executionContinuation targetLocals
+                  rootAllocation sourceJoins sourceResult resultRelation next clightTail
+                  (some ⟨callee.declaration.params.toList, callee.code⟩)
+                  (entryPremises := good :: extra)) →
+            ∀ ⦃sourceJoins : JoinEnv⦄, JoinEnv.Extends sourceJoins env →
+              ∀ sourceResult : ExecResult (Runtime.model (primitives.closeCalls P)),
+                LocatedRecursiveWith (some ⟨reserved, rootMemory, callee.declaration.type⟩)
+                  (some (HeapInvariant shapes)) program runtime (primitives.closeCalls P)
+                  Program.GeneratedMainInlineHeader.identifiers.projection callee.directContext
+                  callee.lowered functionContinuation executionContinuation targetLocals
+                  rootAllocation sourceJoins sourceResult resultRelation (.let declaration next)
+                  clightTail (some ⟨callee.declaration.params.toList, callee.code⟩)
+                  (entryPremises := good :: extra))
+    (spine : StepPrefix (HeapInvariant shapes) (primitives.closeCalls P) step callee.code rest)
+    {pre : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (preGood :
+      ∀ allocation sourceState memory, pre allocation sourceState memory →
+        good allocation sourceState memory)
+    (entryExtra :
+      ∀ premise ∈ extra, ∀ (arguments : List Runtime.Value) (state entryState : Runtime.State),
+        bindParams (Runtime.model (primitives.closeCalls P)) callee.declaration.params.toList
+            arguments (Source.Model.enter state) = some entryState →
+        ∀ ⦃reserved : Block → Prop⦄ ⦃allocation laterAllocation : BlockAllocation⦄
+          ⦃memory laterMemory : Memory.State⦄,
+          AllocationStateRelation Program.GeneratedMainInlineHeader.identifiers.projection
+              reserved allocation state memory →
+            pre allocation state memory → allocation.Extends laterAllocation →
+            memory.PreservesExistingBlocks laterMemory →
+            premise laterAllocation entryState laterMemory) :
+    MemberCallRefinesWith pre good program runtime
       Program.GeneratedMainInlineHeader.identifiers.projection primitives shapes claims P
       callee.lowered.function callee.declaration callee.code :=
   fun _ _ _ _ _ typedArguments shaped _ below bound execution =>
@@ -582,14 +643,15 @@ theorem JoinedCallee.memberRefinesAt {program : CheckedProgram}
           (primitives := { primitives.withPartialApply (GlobalInfo.ofDecls P) with
             call := (primitives.closeCalls P).call })
           certificate composites_eq getters functionNames compatibility littleEndian
-          laws.letAssign scalar read)
+          laws.letAssign read.2 read.1)
         fun member => JoinMemberLet.stepRecursiveAt laws
           (member.joinMemberLetAt primitives_eq notPrimitive memberRefines
             fun _ _ _ _ _ call => call))
       letSound checked bound
       (SourceStateTyped.of_bindParams callee.parameterTypes typedArguments
         (SourceStateTyped.enter _ _) bound)
-      (HeapInvariant.bindParams_enter shaped below bound) execution
+      (HeapInvariant.bindParams_enter shaped below bound) execution @stepRecursive spine preGood
+      fun premise member => entryExtra premise member _ _ _ bound
 
 /--
 **A callee with join points, object `cases`, calls of links, calls of members and field reads
@@ -680,8 +742,12 @@ theorem JoinedCallee.memberShapedRefines {program : CheckedProgram}
       (callee.memberRefinesAt argumentsEnvironment header literalHeader structural compatibility
         literalEnvironment literalRefinement boxing layer certificate composites_eq getters
         functionNames littleEndian (good := ScalarHeapReady) ScalarHeapReady.joinLaws
-        (fun _ _ _ held => held) members.primitives_eq members.callsShaped members.notPrimitive
-        members.refines letSound refined checked claims arguments state entryState bodyState
+        members.primitives_eq members.callsShaped members.notPrimitive members.refines
+        (fun declaration checked => (letSound declaration checked).imp_right
+          (Or.imp_right (Or.imp_left fun read => ⟨read, fun _ _ _ held => held⟩)))
+        refined checked claims (step := fun _ => False) (extra := [])
+        (fun impossible => False.elim impossible) .done (fun _ _ _ held => held)
+        (fun _ member => absurd member List.not_mem_nil) arguments state entryState bodyState
         result typed shaped claimed below bound execution)
 
 end CertiLean.CompCert.V318.Concrete.Runtime

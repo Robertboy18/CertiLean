@@ -226,24 +226,7 @@ theorem CalleeEntryReady.joinShapedStepsRefines_linked (ready : input.CalleeEntr
     (fun _ checked => (letSound _ checked).imp JoinCallStep.fap fun data =>
       data.shape.imp_right Or.inl)
     (input.headerProgram inline) (input.headerRuntime inline)
-  let functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel (input.headerProgram inline) (input.headerRuntime inline))
-        (clightContext := LP64ClightContext.context) callee.directContext
-        callee.lowered.function := {
-    code := callee.code
-    lowered := callee.lowered
-    continuation := .stop
-    placement := callee.placement
-    function_eq := rfl
-    baseContext := callee.baseContext
-    declaration := callee.declaration
-    info := callee.info
-    sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-    requireFunction := callee.functionInfo
-    active := callee.active
-    value_eq := callee.value
-    emission := callee.functionEmission }
+  let functionNames := callee.functionNames
   have literalHeader := Classical.choice input.headerCertificates.2
   callee.shapedStepsRefines (certified := input.programCertificate)
     (functionDeclaration := input.declaration) (signature := ⟨fun _ => shapes, fun _ => none⟩)
@@ -253,8 +236,7 @@ theorem CalleeEntryReady.joinShapedStepsRefines_linked (ready : input.CalleeEntr
       Program.GeneratedMainInlineHeader.identifiers.projection linked ready.notExtern)
     (CallsShaped.prim fun _ _ => rfl) body.selfFree
     input.valid.translationUnit.envelope.functionSection
-    ⟨input.declaration_mem, callee.info, callee.context_eq, callee.functionInfo, callee.active,
-      callee.value, callee.functionEmission⟩
+    (callee.sectionMember input.declaration_mem rfl)
     (fun boxed => Nat.not_lt.mpr body.unboxed boxed.1) body.nonvoid ⟨rfl, rfl, functionNames⟩
     (Classical.choice input.headerCertificates.1) literalHeader
     (programNatLiteralTargetCompatibilityAtDeclaration (declaration := input.declaration)

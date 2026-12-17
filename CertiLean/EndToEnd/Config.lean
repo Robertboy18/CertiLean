@@ -7,6 +7,8 @@ Authors: Robert Joseph George
 import CertiLean.CompCert.V318.Concrete.Model
 import CertiLean.EndToEnd.Evaluation.Certificates
 import CertiLean.Runtime.Header.Main
+import CertiLean.Runtime.Header.OriginalImmediate
+import CertiLean.Tactic.IdentifierNodup
 
 /-!
 # The fixed choices of a certified program
@@ -24,12 +26,32 @@ environment of the header. They are proved once, in `Config.lp64Facts` and
 them instead of having the kernel recompute them.
 -/
 
+namespace CertiLean.EmitC.Program
+
+open CertiLean.CompCert.V318 CertiLean.EndToEnd
+
+/-- Check the composite layout on the header; successful assembly preserves its composite types. -/
+def Certificate.withCheckedLayout
+    {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtime : Resolve.RuntimeBoundary}
+    {context : ToClight.Context} {header : HeaderBoundary} {main : Clight.Ident}
+    (certificate : Certificate moduleName declarationNames output resolved runtime context header main)
+    (layout : (Concrete.buildCompositeEnvironment header.compositeTypes).isOk = true) :
+    Concrete.CheckedProgram where
+  input := certificate.program
+  composites := okValue _ layout
+  compositeCheck := by
+    rw [assemble_compositeTypes_eq _ _ _ _ _ _ certificate.assemble_eq]
+    exact eq_okValue _ layout
+
+end CertiLean.EmitC.Program
+
 namespace CertiLean.EndToEnd
 
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
-/-- The reconstructions of Lean 4.35's `lean.h` slice that generated code is linked with. -/
+/-- The reconstructions of the pinned `lean.h` slice that generated code can be linked with. -/
 inductive HeaderStage where
   /--
   The Clight2 header of `RuntimeHeaderClight.build`, as exported after
@@ -43,11 +65,12 @@ inductive HeaderStage where
   | clight1
   /--
   The Clight1 header of `GeneratedMain.InlineRuntimeHeaderClight.build`, which also defines the
-  helpers of the generated-main inline dependency closure (among them `lean_is_scalar`,
-  `lean_unbox`, `lean_ptr_tag`, `lean_obj_tag`, `lean_ctor_get` and `lean_unbox_uint32`) as
-  internal functions.
+  helpers of the generated-main inline dependency closure, including `lean_unbox`, `lean_ptr_tag`,
+  `lean_obj_tag`, `lean_ctor_get` and `lean_unbox_uint32`. Its scalar test is external.
   -/
   | inlineClosure
+  /-- The Clight1 header with the original internal scalar test, tag helpers and decrement. -/
+  | originalImmediate
 
 /-- The header boundary of a stage for a lowering context and imported initializers. -/
 def HeaderStage.build : HeaderStage → ToClight.Context → List String →
@@ -55,6 +78,7 @@ def HeaderStage.build : HeaderStage → ToClight.Context → List String →
   | .clight2 => RuntimeHeaderClight.build
   | .clight1 => Clight1.RuntimeHeader.build
   | .inlineClosure => GeneratedMain.InlineRuntimeHeaderClight.build
+  | .originalImmediate => OriginalImmediateHeader.build
 
 /--
 The fixed choices of a certified program: the Clight lowering context (on the
@@ -91,6 +115,10 @@ The LP64 configuration with the inline-closure header stage: `Config.lp64` with 
 def Config.lp64InlineClosure : Config :=
   { Config.lp64 with stage := .inlineClosure }
 
+/-- Link the original immediate helpers and the initializers declared by the recorded section. -/
+def Config.lp64OriginalImmediate (initializers : List String) : Config :=
+  { Config.lp64 with stage := .originalImmediate, importedInitializers := initializers }
+
 /--
 The LP64 configuration with the inline-closure header stage when `inlineClosure` holds and the
 Clight1 stage otherwise: `Config.lp64` with that stage. Its context and `main` are those of
@@ -118,6 +146,22 @@ structure Config.Facts (cfg : Config) where
   composites : Concrete.CompositeEnvironment
   composites_eq : Concrete.buildCompositeEnvironment header.compositeTypes = .ok composites
 
+/-- Recover the declaration-independent configuration facts from a file that successfully used
+this header. The assembler checks the prelude names and the checked program supplies the layout. -/
+def Config.Facts.ofAssembly {cfg : Config} {header : Program.HeaderBoundary}
+    {unit : ToClight.LoweredTranslationUnit} {strings : Program.StringGlobalOrder unit.stringGlobals}
+    {program : Concrete.CheckedProgram} (built : cfg.header = .ok header)
+    (assembled : Program.assemble cfg.context header unit strings cfg.main = .ok program.input) : cfg.Facts := by
+  have prelude := Program.assemble_prelude assembled
+  have ok : (Program.helperDefinitions cfg.context).isOk = true := by
+    obtain ⟨_, equality, _⟩ := prelude
+    rw [equality]; rfl
+  refine ⟨header, built, okValue _ ok, eq_okValue _ ok, ?_, program.composites, ?_⟩
+  · obtain ⟨_, equality, unique⟩ := prelude
+    exact Except.ok.inj (equality.symm.trans (eq_okValue _ ok)) ▸ unique
+  · rw [← Program.assemble_compositeTypes_eq _ _ _ _ _ _ assembled]
+    exact program.compositeCheck
+
 kernel_eval lp64Header : Program.HeaderBoundary := Config.lp64.header
 
 kernel_eval lp64Helpers : List (Clight.Ident × Clight.GlobDef) :=
@@ -126,7 +170,7 @@ kernel_eval lp64Helpers : List (Clight.Ident × Clight.GlobDef) :=
 /-- The CompCert helpers and the LP64 header define distinct names. -/
 theorem lp64Prelude_nodup :
     ((lp64Helpers ++ lp64Header.definitions).map Prod.fst).Nodup := by
-  decide +kernel
+  identifiers_nodup
 
 /-- The composite environment of the LP64 header. -/
 noncomputable def lp64Composites : Concrete.CompositeEnvironment :=
@@ -148,7 +192,7 @@ kernel_eval lp64InlineClosureHeader : Program.HeaderBoundary := Config.lp64Inlin
 /-- The CompCert helpers and the LP64 inline-closure header define distinct names. -/
 theorem lp64InlineClosurePrelude_nodup :
     ((lp64Helpers ++ lp64InlineClosureHeader.definitions).map Prod.fst).Nodup := by
-  decide +kernel
+  identifiers_nodup
 
 /-- The composite environment of the LP64 inline-closure header. -/
 noncomputable def lp64InlineClosureComposites : Concrete.CompositeEnvironment :=

@@ -62,6 +62,21 @@ open CertiLean.EmitC
 open CertiLean.EndToEnd
 open CertiLean.Runtime.Header.Inline
 
+private def capabilityMiss : Name := `CertiLean.Calls.outsideDerivation
+
+/-- A capability miss of the symbolic call proof, not an error in its checked inputs. -/
+def outsideDerivation (reason : MessageData) : MetaM α :=
+  Lean.throwError (.tagged capabilityMiss reason)
+
+/-- Run optional proof search. An untagged error, including a malformed header theorem, is fatal. -/
+def optionalDerivation (action : MetaM α) : MetaM (Option α) := do
+  try return some (← action)
+  catch error =>
+    if !error.isRuntime && !error.isInterrupt then
+      if let .error _ message := error then
+        if message.kind == capabilityMiss then return none
+    throw error
+
 mutual
 /-- The identifiers of the functions a statement calls, in order, or the first form of call that
 is not a call of a global variable, or a builtin. -/
@@ -622,10 +637,10 @@ the memory. -/
 def someValue (context : Context) (option : Expr) (what : MessageData) : MetaM Expr := do
   let result ← whnf option
   unless result.isAppOfArity ``Option.some 2 do
-    throwError "{what} is not computed from the arguments: {← ppExpr result}"
+    outsideDerivation m!"{what} is not computed from the arguments: {← ppExpr result}"
   let value ← instantiateMVars result.appArg!
   if value.containsFVar context.memory.fvarId! then
-    throwError "{what} depends on the memory"
+    outsideDerivation m!"{what} depends on the memory"
   return value
 
 /-- `fun memory => Eq.refl (some value)`, the premise that an operation gives `some value` for
@@ -660,7 +675,7 @@ def switchArgumentOf (context : Context) (entry : Entry) (discriminant : Clight.
   let option := mkAppN (mkConst ``ClightSemantics.Model.switchArgument)
     #[context.model, entry.value, quote discriminant.typeOf]
   let some argument ← integerOf? (← someValue context option m!"the switch argument")
-    | throwError "the switch argument is not an integer that the kernel computes"
+    | outsideDerivation m!"the switch argument is not an integer that the kernel computes"
   let hargument ← mkEqRefl (← mkAppOptM ``Option.some #[mkConst ``Int, toExpr argument])
   return (entry.value, argument, ← everyMemory context context.valueType entry.value, hargument)
 
@@ -802,7 +817,7 @@ partial def evalEntry (context : Context) (variables : List (Clight.Ident × Cli
     let option := mkAppN (mkConst ``ClightSemantics.Model.cast)
       #[context.model, v.value, typeOf value, quote type, context.memory]
     castEntry v value.typeOf type (← someValue context option m!"a cast")
-  | _ => throwError "the expression is not a constant, a variable, a temporary, an operation or \
+  | _ => outsideDerivation m!"the expression is not a constant, a variable, a temporary, an operation or \
       a cast"
 
 /-- The word of a literal entry as a `long`: its `long` word, or the bits of an `int` constant
@@ -854,15 +869,17 @@ partial def argumentOf (scalar : LeanScalar) (entry : Entry) : MetaM Expr := do
     if same then return lean
     -- A `Char` argument of a `UInt32` parameter (a header row or a callee): its code point.
     if let (.row .uint32, .char) := (scalar, scalar') then return mkApp (mkConst ``Char.val) lean
+    -- An enum's C argument is its byte encoding; the call still checks the actual C cast.
+    if let (.row .uint8, .enum type _) := (scalar, scalar') then return enumByte type lean
   if scalar.isSmallInt then
     let some i := taggedInt? entry.value
-      | throwError "the argument of an Int parameter is not the scalar object of a known Int"
+      | outsideDerivation m!"the argument of an Int parameter is not the scalar object of a known Int"
     let bound := mkApp (mkConst ``Source.Model.IntSmall) i
     return mkApp4 (mkConst ``Subtype.mk [1]) (mkConst ``Int) (mkConst ``Source.Model.IntSmall) i
       (← mkDecideProof bound)
   if scalar.isSmallNat then
     let some n := taggedNat? entry.value
-      | throwError "the argument of a Nat parameter is not the tagged scalar of a known Nat"
+      | outsideDerivation m!"the argument of a Nat parameter is not the tagged scalar of a known Nat"
     return mkApp4 (mkConst ``Subtype.mk [1]) (mkConst ``Nat) LeanScalar.smallNatPredicate n
       (← mkDecideProof (LeanScalar.smallNatBoundOf n))
   if let .wrap _ constructor _ inner := scalar then
@@ -871,29 +888,29 @@ partial def argumentOf (scalar : LeanScalar) (entry : Entry) : MetaM Expr := do
   if let (.row .usize, some word) := (scalar, entry.word?) then
     -- `USize.toUInt64_ofNat` gives the `long` word of the literal on both platform widths.
     if word.toNat < 4294967296 then return ← mkNumeral (mkConst ``USize) word.toNat
-    throwError "the USize literal {word} is not below 2 ^ 32: its USize value is the literal \
+    outsideDerivation m!"the USize literal {word} is not below 2 ^ 32: its USize value is the literal \
       modulo 2 ^ System.Platform.numBits, which is opaque"
   match scalar, entry.literal? with
   | .row .uint32, some bits => return toExpr bits
   | .row .uint8, some bits =>
     if bits < 256 then return toExpr bits.toUInt8
-    throwError "the argument {bits} is not a byte"
+    outsideDerivation m!"the argument {bits} is not a byte"
   | .row .uint16, some bits =>
     if bits < 65536 then return toExpr bits.toUInt16
-    throwError "the argument {bits} is not a 16-bit value"
+    outsideDerivation m!"the argument {bits} is not a 16-bit value"
   | .bool, some bits =>
     if bits == 0 then return mkConst ``Bool.false
     if bits == 1 then return mkConst ``Bool.true
-    throwError "the argument {bits} is not the byte of a Bool"
+    outsideDerivation m!"the argument {bits} is not the byte of a Bool"
   | .enum _ constructors, some bits =>
     let some constructor := constructors[bits.toNat]?
-      | throwError "the argument {bits} is not the byte of a constructor"
+      | outsideDerivation m!"the argument {bits} is not the byte of a constructor"
     return mkConst constructor
   | .char, some bits =>
     let c := Char.ofNat bits.toNat
     if c.val == bits then return toExpr c
-    throwError "the argument {bits} is not the code point of a Char"
-  | _, _ => throwError "the argument is not the Clight value of a known Lean term of the \
+    outsideDerivation m!"the argument {bits} is not the code point of a Char"
+  | _, _ => outsideDerivation m!"the argument is not the Clight value of a known Lean term of the \
       parameter type"
 
 /-- The proof that the Clight value of a Lean term `x` of the scalar `scalar` is a casted value
@@ -968,12 +985,12 @@ of `USize.toUInt64_ofNat`, which holds on both platform widths, when the kernel 
 sides are `value` and `expected`. -/
 def argumentEquation (value expected : Expr) (word? : Option UInt64) : MetaM Expr := do
   let kernelDefEq (a b : Expr) : MetaM Bool := do
-    return (Kernel.isDefEq (← getEnv) (← getLCtx) a b).toOption == some true
+    ofExceptKernelException (Kernel.isDefEq (← getEnv) (← getLCtx) a b)
   if ← kernelDefEq value expected then return ← mkEqRefl value
   let failure := m!"the argument {value} is not the value {expected} of the parameter in the \
     callee theorem"
-  let some word := word? | throwError failure
-  unless word.toNat < 4294967296 do throwError failure
+  let some word := word? | outsideDerivation failure
+  unless word.toNat < 4294967296 do outsideDerivation failure
   let n := mkRawNatLit word.toNat
   let .forallE _ bound _ _ ←
       Meta.instantiateForall (← inferType (mkConst ``USize.toUInt64_ofNat)) #[n]
@@ -982,7 +999,7 @@ def argumentEquation (value expected : Expr) (word? : Option UInt64) : MetaM Exp
   let proof ← mkEqSymm (← mkCongrArg (mkConst ``scalarValue)
     (← mkCongrArg (mkConst ``CertiLean.Runtime.Scalar.usize) equation))
   let some (_, left, right) := (← inferType proof).eq? | throwError failure
-  unless (← kernelDefEq value left) && (← kernelDefEq right expected) do throwError failure
+  unless (← kernelDefEq value left) && (← kernelDefEq right expected) do outsideDerivation failure
   return proof
 
 /-- A proof of `[a, ...] = [b, ...]` in `List type` from the proofs `equations` of `a = b`, ...,
@@ -1130,7 +1147,7 @@ partial def headerApplication (context : Context) (header : HeaderNode) (proof t
           {header.row.symbol}"
     next (quote identifier) rest entries parts
   else if CertiLean.Tactic.Header.isPlatformPremise domain then
-    throwError "{header.row.computes} assumes System.Platform.numBits = 64 (a row of 64-bit \
+    outsideDerivation m!"{header.row.computes} assumes System.Platform.numBits = 64 (a row of 64-bit \
       targets only), which the kernel does not decide"
   else if (← isProp domain) then
     if let some bound := LeanScalar.smallIntBound? domain then
@@ -1143,7 +1160,7 @@ partial def headerApplication (context : Context) (header : HeaderNode) (proof t
       | throwError "the call of {header.row.symbol} has fewer arguments than \
           {header.row.computes}"
     let some n := taggedNat? entry.value
-      | throwError "the argument of the Nat parameter {name} of {header.row.computes} is not the \
+      | outsideDerivation m!"the argument of the Nat parameter {name} of {header.row.computes} is not the \
           tagged scalar of a known Nat"
     next n identifiers rest (parts.push n)
   else if domain.isConstOf ``Int then
@@ -1153,7 +1170,7 @@ partial def headerApplication (context : Context) (header : HeaderNode) (proof t
     let some i := (match entry.lean? with
         | some (scalar, x) => if scalar.isSmallInt then some (LeanScalar.smallIntValue x) else none
         | none => none) <|> taggedInt? entry.value
-      | throwError "the argument of the Int parameter {name} of {header.row.computes} is not the \
+      | outsideDerivation m!"the argument of the Int parameter {name} of {header.row.computes} is not the \
           scalar object of a known Int"
     next i identifiers rest (parts.push i)
   else
@@ -1161,7 +1178,7 @@ partial def headerApplication (context : Context) (header : HeaderNode) (proof t
       | some scalar => pure (some scalar)
       | none => LeanScalar.ofType? (← whnf domain)
     let some scalar := scalar?
-      | throwError "the parameter {name} of {header.row.computes} has the type \
+      | outsideDerivation m!"the parameter {name} of {header.row.computes} has the type \
           {← ppExpr domain}, which is not Bool, an unsigned integer type or an enumeration"
     let entry :: rest := entries
       | throwError "the call of {header.row.symbol} has fewer arguments than \
@@ -1200,14 +1217,19 @@ def decodeArgument (scalar : LeanScalar) (e : Expr) : Expr :=
   | .enum .. => e.appArg!.appArg!.appArg!
   | .wrap _ _ _ inner => (decodeArgument inner e).appArg!
 
-/-- In a branch of a split on a condition (`conditionSplit?`), the Lean term of the returned literal
+/-- Unwrapped, platform-independent unsigned scalar rows. -/
+def fixedWidthWord : LeanScalar → Bool
+  | .row .uint8 | .row .uint16 | .row .uint32 | .row .uint64 => true
+  | _ => false
+
+/-- For a fixed-width word or in a branch of a split (`conditionSplit?`), the Lean term of the returned literal
 `cast` of the scalar of the returned value: `false` or `true` for `0` or `1` of a `Bool`, the
 numeral of an unsigned integer; with the proof that `cast.value` is `scalarValue` of its encoding
 (`argumentEquation`: `Eq.refl`, or `USize.toUInt64_ofNat` for a `USize` numeral below
 `2 ^ 32`). -/
 def literalLean? (context : Context) (cast : Entry) :
     MetaM (Option (LeanScalar × Expr × Expr)) := do
-  if context.hypotheses.isEmpty then return none
+  if context.hypotheses.isEmpty && !fixedWidthWord context.result then return none
   let some word := cast.long? <|> cast.literal?.map (·.toUInt64) | return none
   let lean? ← match context.result with
     | .bool => pure <| if word == 0 then some (mkConst ``Bool.false)
@@ -1306,7 +1328,7 @@ def returnedEquation? (context : Context) (cast : Entry) (w : Expr) : MetaM (Opt
     let leanEquation (lean : Expr) : MetaM Expr :=
       if context.hypotheses.isEmpty then returnEquation lean application else
         tryFresh (branchEquation context lean application) fun _ =>
-          throwError "the return equation in a branch fails"
+          outsideDerivation m!"the return equation in a branch fails"
     let equation ← try leanEquation lean catch error => do
       let some (form, call) ← context.callEquation? lean | throw error
       mkEqTrans call (← leanEquation form)
@@ -1498,7 +1520,7 @@ partial def returnSplit? (context : Context) (cast : Entry) (w : Expr) (depth : 
       let assumed ← context.assume (← truthsOf c none value h)
       if let some excluded := assumed.excluded? then return ← mkFalseElim goal excluded
       let some proof ← returnSplit? assumed cast w (depth - 1)
-        | throwError "no return equation in a branch"
+        | outsideDerivation m!"no return equation in a branch"
       return proof
     if let some proof := proof? then return some proof
   return none
@@ -1530,7 +1552,7 @@ def loopRest (context : Context) (loop : LoopJump)
     MetaM Expr := do
   let w := context.returned
   unless w.isAppOfArity ``scalarValue 1 do
-    throwError "the jump to the start of the body returns {w}, not the value of a scalar"
+    outsideDerivation m!"the jump to the start of the body returns {w}, not the value of a scalar"
   let (lean, proof) ← loop.jump variables var tempsE context.hypotheses
   let application := decodeArgument context.result w.appArg!
   let type ← inferType lean
@@ -1646,7 +1668,7 @@ partial def callsReturnFromWith (loop? : Option LoopJump) (context : Context)
         target, hargs, hcallee, rest])
   | .call none (.variable identifier _) args =>
     let some external := context.externals.find? (·.identifier == identifier)
-      | throwError "the call of {repr identifier} for its effect is not a call of an external \
+      | outsideDerivation m!"the call of {repr identifier} for its effect is not a call of an external \
           function of the runtime interface of the route"
     let entries ← args.mapM fun argument => do
       return (argument, ← evalEntry context variables temps argument)
@@ -1667,14 +1689,14 @@ partial def callsReturnFromWith (loop? : Option LoopJump) (context : Context)
     let locals := context.function.parameters ++ context.function.variables
     let some position := locals.findIdx? fun (y, t) =>
         y == x && CertiLean.CompCert.V318.Concrete.Runtime.clightTypeBEq t type
-      | throwError "the assignment is not to a local variable of its type"
+      | outsideDerivation m!"the assignment is not to a local variable of its type"
     -- A scalar local by `CallsReturn.assign`, an object-pointer local by
     -- `CallsReturn.assignDeclared` (`ByValueType.pointer`).
     let pointer? := match type with
       | .pointer .. => byValueTypeProof? type
       | _ => none
     unless scalarTypeBEq type type || pointer?.isSome do
-      throwError "the assigned variable is not of a scalar or a pointer type"
+      outsideDerivation m!"the assigned variable is not of a scalar or a pointer type"
     let pairType ← mkAppM ``Prod #[mkConst ``Clight.Ident, mkConst ``Clight.CType]
     let hlocal ← memProof pairType (locals.map quote) position
     let entry ← evalEntry context variables temps value
@@ -1705,13 +1727,13 @@ partial def callsReturnFromWith (loop? : Option LoopJump) (context : Context)
         let decision ← whnf (← someValue context option m!"the truth value of a condition")
         match decision with
         | .const ``Bool.true _ | .const ``Bool.false _ => pure (Except.ok decision)
-        | _ => throwError "the condition of a branch is not decided by the arguments: \
+        | _ => outsideDerivation m!"the condition of a branch is not decided by the arguments: \
             {← ppExpr decision}"
       catch error => pure (Except.error error)
     if let .error error := decided then
       -- A condition of the Lean function decides the branch: split on it (`conditionSplit?`).
       let goal := mkAppN (mkConst ``CallsReturn) (base ++ #[statementE, pendingE, tempsE, w])
-      let split? ← try conditionSplit? context option goal fun value hypotheses hbool => do
+      let split? ← optionalDerivation <| conditionSplit? context option goal fun value hypotheses hbool => do
             let assumed ← context.assume hypotheses
             -- A branch that the truth values exclude: by `False.elim`.
             if let some excluded := assumed.excluded? then return ← mkFalseElim goal excluded
@@ -1721,8 +1743,7 @@ partial def callsReturnFromWith (loop? : Option LoopJump) (context : Context)
             return mkAppN (mkConst ``CallsReturn.ifThenElse)
               (base ++ #[statementE.getArg! 0, statementE.getArg! 1, statementE.getArg! 2,
                 pendingE, tempsE, entry.value, toExpr value, w, hcondition, hbool, rest])
-        catch _ => pure none
-      let some split := split? | throw error
+      let some split := split?.join | throw error
       return split
     let decision := match decided with
       | .ok decision => decision
@@ -1762,7 +1783,7 @@ partial def callsReturnFromWith (loop? : Option LoopJump) (context : Context)
       | some loop => loopRest context loop variables var tempsE targetE afterE
       | none =>
         if jumpsTo label target then
-          throwError "the goto of the label {identifierText label} is in the statement of the \
+          outsideDerivation m!"the goto of the label {identifierText label} is in the statement of the \
             label: a loop"
         withIncRecDepth <| callsReturnFromWith loop? context variables var temps tempsE target
           (after.map (·.1)) targetE afterE
@@ -1785,7 +1806,7 @@ partial def callsReturnFromWith (loop? : Option LoopJump) (context : Context)
       | -- A value whose check the kernel is not asked (`kernelNotAsked`) goes to it only when
         -- `isDefEq` checks it (`boundedDefEq`).
         if (← kernelNotAsked cast.value w) && !(← boundedDefEq cast.value w) then
-          throwError "the returned value {cast.value} is not checked to be {w}: the kernel is not \
+          outsideDerivation m!"the returned value {cast.value} is not checked to be {w}: the kernel is not \
             asked about a sum or a product with a numeral of 2 ^ 12 or more"
         return mkAppN (mkConst ``CallsReturn.tail) (base ++ #[statementE, pendingE, tempsE, w, h])
     -- `Eq.ndrec (CallsReturn.tail h : CallsReturn ... cast.value) equation`
@@ -1795,7 +1816,7 @@ partial def callsReturnFromWith (loop? : Option LoopJump) (context : Context)
       (mkAppN (mkConst ``CallsReturn) (base ++ #[statementE, pendingE, tempsE, x]))
     return mkAppN (mkConst ``Eq.ndrec [.zero, ← getLevel valueType])
       #[valueType, cast.value, motive, tail, w, equation]
-  | _ => throwError "the statement is not a sequence, a label, a skip, a temporary or scalar \
+  | _ => outsideDerivation m!"the statement is not a sequence, a label, a skip, a temporary or scalar \
       variable assignment, a call of a global function with a result, a branch, a switch, a goto \
       or a return of a value"
 
@@ -1847,7 +1868,7 @@ def byValueParametersProof (parameters : List (Clight.Ident × Clight.CType)) : 
     | [] => return mkApp2 (mkConst ``List.forall_mem_nil [0]) α p
     | (x, type) :: rest => do
       let some head := byValueTypeProof? type
-        | throwError "a parameter type is not a by-value type"
+        | outsideDerivation m!"a parameter type is not a by-value type"
       let iff := mkAppN (mkConst ``List.forall_mem_cons [0]) #[α, p, quote (x, type), quote rest]
       mkAppM ``Iff.mpr #[iff, ← mkAppM ``And.intro #[head, ← go rest]]
   go parameters

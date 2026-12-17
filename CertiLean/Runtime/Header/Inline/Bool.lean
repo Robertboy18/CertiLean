@@ -9,8 +9,8 @@ import CertiLean.Runtime.Header.Inline.UInt
 /-!
 # The Clight of the `Bool` conversions of `lean.h` with no unsigned body
 
-The pinned Lean 4.35.0 runtime header defines the conversions of `Bool` (a `uint8_t` in C) as
-`static inline` C functions (`lean.h`, lines 2139-2148). Those to the unsigned types other than
+The pinned Lean 4.37.0 runtime header defines the conversions of `Bool` (a `uint8_t` in C) as
+`static inline` C functions (`lean.h`, lines 2237-2246). Those to the unsigned types other than
 `uint8_t` have the bodies `UIntHeaderClight.conversion` of `Runtime.Header.Inline.UInt`; the
 others are
 

@@ -25,8 +25,7 @@ one example, not a family.
 compiled code computes (`def_eval`), never copied by hand: `allocated` holds the register
 allocation of the one internal function (which the compiler checks with
 `Allocation.check_function`), `ordered` the block order of its tunneled code (which `Linearize`
-checks). The kernel evaluates the whole compiler on `q`, tunneling through its kernel variant
-(`transf_clight_program.kernel_eq`, `Oracles`).
+checks). The kernel evaluates the whole compiler on `q`.
 -/
 
 namespace CertiLean.Compiled
@@ -72,10 +71,9 @@ def_eval tp : X86.Asm.program :=
 
 /-- The compile equation at `q`: CompCert4Lean's compiler, at `Prototype.cfg` with the certificate
 oracles of the tables `allocated` and `ordered`, compiles `q` to `tp` (one example). The kernel
-checks it by evaluation, after rewriting with `transf_clight_program.kernel_eq`. -/
+checks it by evaluation. -/
 theorem compile : transf_clight_program cfg Prototype.selectionOracle Prototype.inlineCfg
     (Oracles.allocation allocated) (Oracles.enumeration ordered) q = .OK tp := by
-  rw [transf_clight_program.kernel_eq]
   kernel_rfl
 
 end CertiLean.Compiled

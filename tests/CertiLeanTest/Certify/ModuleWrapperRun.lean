@@ -7,112 +7,71 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.Certify
 
 /-!
-# The generated closing theorem of the wrapper `Box.ctorIdx`, on both constructors
+# A constructor index on the two representations of `Box`
 
-`Box` here is a copy of the inductive `ModuleWrapper.Box`. Lean keeps no impure LCNF of imported
-modules, so `certilean` records the copy in this module. The Lean 4.35 compiler emits
-`Box.ctorIdx` as the wrapper `let _x.6 := Box.ctorIdx._redArg x.5; return _x.6` over the erased
-type parameter `α.4` and the borrowed object `x.5`, and its callee `Box.ctorIdx._redArg` as an
-object `cases` on its parameter. On the wrapper route (`Tactic.Certify.Wrapper`) `certilean`
-gives the closing theorem `Box.ctorIdx.certified.refines : ShapedModuleCallRefines …` over the
-declaration of `Box.ctorIdx._redArg` (`Closing.Input.wrapperCallRefines`) and the data it is
-stated over. Every statement below is over that generated data: the declaration
-`Box.ctorIdx.certified.declaration` and its parameters, the shape context
-`Box.ctorIdx.certified.shapes`, the body `Box.ctorIdx.certified.code`, the Clight function
-`Box.ctorIdx.certified.function`, and the program and runtime of the inline-closure header.
+The recording is local because the imported inductive's impure declarations are not retained.
+On Lean 4.37 the implementation takes an erased argument and a borrowed object, calls
+`getObjTagNat` on the object and returns immediately. There is no `_redArg` callee. Both
+the source denotations and the Clight runs below refer to this same recorded function.
 
-The generated data, by kernel evaluation:
-
-* `params_eq`: the parameters are `α.4`, of the erased type, and `x.5`, a borrowed `tobj`;
-* `shapes_eq`: the shape context claims, for `_uniq.5`, the constructor shape with the layouts of
-  `Box.empty` and `Box.full`, and no shape for any other local.
-
-Each constructor has a theorem that the entry premises hold, with no execution, and a theorem
-that the call runs:
-
-* on `Box.empty` (the tagged value `lean_box(0)`): `emptyEntry` gives the premises; `emptyCallRun`
-  gives a `ClightCallRun` of the function returning the tagged value `0` (claim level 1);
-* on a `Box.full` object at heap address `0` (with any two fields): `fullEntry` gives the premises;
-  `fullCallRun` gives a `ClightCallRun` returning the tagged value `1` (claim level 1).
-
-The argument of the erased parameter is `lean_box(0)` in both. Neither run is at claim level 3:
-no theorem relates the C result to the Lean value. The `example`s at the end check the Lean
-values, `0` on `Box.empty` and `1` on `Box.full`.
-
-The `#guard_msgs` around `certilean` pins that the command logs no error.
+`emptyEntry` and `fullEntry` check the two constructor layouts before execution. The generic
+refinement needs no shape assumption, but `shapedRun` also instantiates it with those layouts.
+The physical runs fix the entire final state, even for a full box with arbitrary payloads.
+The last examples check the source tag reader's boundaries; a missing source run is not a
+claim that the target traps. These are level-1 claims, not a high-level correspondence theorem.
 -/
-
-open Lean Lean.Compiler.LCNF
-open CertiLean CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
-open CertiLean.CompCert.V318.Concrete.Runtime
-open CertiLean.EmitC
-open CertiLean.EndToEnd
-open CertiLean.Simulation.Concrete.Heap
 
 namespace CertiLeanTest.Certify.ModuleWrapperRun
 
-/-- The copy of `ModuleWrapper.Box`: an empty box, or a box holding a value and a count. -/
+open Lean Compiler.LCNF CertiLean CertiLean.CompCert.V318 Concrete Concrete.Runtime
+open CertiLean.EndToEnd CertiLean.Source.Model CertiLean.EmitC
+open CertiLean.Simulation.Concrete.Heap
+
 inductive Box (α : Type) where
   | empty
   | full (a : α) (n : Nat)
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
+#guard_msgs in
 certilean Box.ctorIdx
 
-/-- The program of the C file of `Box.ctorIdx`, checked against the inline-closure header. -/
-noncomputable abbrev program : CheckedProgram :=
-  Box.ctorIdx.certified.input.headerProgram Box.ctorIdx.certified.inline_closure
+noncomputable abbrev body := Box.ctorIdx.certified.objectIndexClosure.body
 
-/-- The runtime interface of the inline-closure header over `program`. -/
-noncomputable abbrev runtime : Concrete.Runtime.Interface :=
-  Box.ctorIdx.certified.input.headerRuntime Box.ctorIdx.certified.inline_closure
+theorem abi : body.ignored.type = erasedExpr ∧ body.ignored.borrow = false ∧
+    body.input.type = tobj ∧ body.input.borrow = true ∧ Box.ctorIdx.certified.declaration.type = tobj := by
+  exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-/-- The module of the closed calls of `Box.ctorIdx.certified.refines`: the recorded declaration of
-`Box.ctorIdx._redArg`. -/
-noncomputable abbrev calleeModule : List (Decl .impure) :=
-  [Box.ctorIdx.certified.callee.CertiLeanTest.Certify.ModuleWrapperRun.Box.ctorIdx._redArg.declaration]
+example : ShapedModuleCallRefines Box.ctorIdx.certified.program Box.ctorIdx.certified.runtime
+    ObjectIndexTarget.headerIds.projection prims (fun _ => none) [] Box.ctorIdx.certified.function
+    Box.ctorIdx.certified.declaration Box.ctorIdx.certified.code := Box.ctorIdx.certified.refines
 
-/-! ## The generated data -/
+def fullState (first second : CertiLean.Runtime.Value) : CertiLean.Runtime.State :=
+  (CertiLean.Runtime.State.empty.allocateConstructor
+    { name := ``Box.full, cidx := 1, size := 2, usize := 0, ssize := 0 } [first, second]).1
 
-/-- The parameters of the generated declaration of `Box.ctorIdx`: `α.4`, of the erased type, and
-the borrowed object `x.5`. -/
-theorem params_eq :
-    Box.ctorIdx.certified.declaration.params.toList =
-      [{ fvarId := uniqFVarId 4, binderName := .num `α 4, type := erasedExpr, borrow := false },
-        { fvarId := uniqFVarId 5, binderName := .num `x 5, type := tobj, borrow := true }] := by
-  kernel_rfl
+theorem emptyCallRun (ignored : CertiLean.Runtime.Value) :
+    ClightCallRun Box.ctorIdx.certified.program Box.ctorIdx.certified.runtime ObjectIndexTarget.headerIds.projection
+      Box.ctorIdx.certified.function (GeneratedValueType · Box.ctorIdx.certified.declaration.type)
+      [ignored, .tagged 0] .empty .empty (.tagged 0) := Box.ctorIdx.certified.objectIndexCallRun ignored rfl
 
-/-- The generated shape context of `Box.ctorIdx` claims, for `x.5`, the constructor shape with the
-layouts (tag, object fields, machine-word fields, scalar bytes) of `Box.empty` and `Box.full`, and
-no shape for any other local. -/
-theorem shapes_eq :
-    Box.ctorIdx.certified.shapes = fun localId =>
-      cond (localId == uniqFVarId 5) (some (.constructor [⟨0, 0, 0, 0⟩, ⟨1, 2, 0, 0⟩])) none := by
-  kernel_rfl
+theorem fullCallRun (first second ignored : CertiLean.Runtime.Value) :
+    ClightCallRun Box.ctorIdx.certified.program Box.ctorIdx.certified.runtime ObjectIndexTarget.headerIds.projection
+      Box.ctorIdx.certified.function (GeneratedValueType · Box.ctorIdx.certified.declaration.type)
+      [ignored, .heap 0] (fullState first second) (fullState first second) (.tagged 1) :=
+  Box.ctorIdx.certified.objectIndexCallRun ignored rfl
 
-/-! ## The source runs -/
+example : (Box.empty : Box Nat).ctorIdx = 0 := rfl
+example (value count : Nat) : (Box.full value count).ctorIdx = 1 := rfl
 
-/-- `Box.full`: the constructor with tag 1 and two object fields. -/
-def fullInfo : CtorInfo :=
-  { name := ``Box.full, cidx := 1, size := 2, usize := 0, ssize := 0 }
-
-/-- The source state of the `Box.full` branch: the `Box.full` object with the object fields `a`
-and `n` at address 0 of the empty state. -/
-def fullState (a n : CertiLean.Runtime.Value) : CertiLean.Runtime.State :=
-  (CertiLean.Runtime.State.empty.allocateConstructor fullInfo [a, n]).1
-
-/-- The readback summaries of the closed calls of `calleeModule` at depth 1, the depth of the call
-of `Box.ctorIdx._redArg`. -/
 noncomputable abbrev summaries :=
-  Source.Readback.closedSummaries calleeModule (Source.Claim.closeCallsSummaries calleeModule)
-    Source.Model.enter Source.Model.leave 1
+  Source.Readback.closedSummaries ([] : List (Decl .impure)) (Source.Claim.closeCallsSummaries ([] : List (Decl .impure)))
+    Source.Model.enter Source.Model.leave 0
 
 /-- On `lean_box(0)` for the erased parameter and `Box.empty` (the tagged value `0`), the
 parameters of the generated declaration bind in the frame `Source.Model.enter` of the empty state,
 and the readback denotation of the generated body from there returns the tagged value `0`. -/
 theorem emptyDenote :
-    ((bindParams (CertiLean.Runtime.model (Source.Model.prims.closeCalls calleeModule))
+    ((bindParams (CertiLean.Runtime.model (Source.Model.prims.closeCalls ([] : List (Decl .impure))))
           Box.ctorIdx.certified.declaration.params.toList [.tagged 0, .tagged 0]
           (Source.Model.enter CertiLean.Runtime.State.empty)).bind fun entryState =>
         (Source.Readback.denote summaries Box.ctorIdx.certified.code
@@ -125,7 +84,7 @@ theorem emptyDenote :
 `Source.Model.enter` of that state, and the readback denotation of the generated body from there
 returns the tagged value `1`. -/
 theorem fullDenote (a n : CertiLean.Runtime.Value) :
-    ((bindParams (CertiLean.Runtime.model (Source.Model.prims.closeCalls calleeModule))
+    ((bindParams (CertiLean.Runtime.model (Source.Model.prims.closeCalls ([] : List (Decl .impure))))
           Box.ctorIdx.certified.declaration.params.toList [.tagged 0, .heap 0]
           (Source.Model.enter (fullState a n))).bind fun entryState =>
         (Source.Readback.denote summaries Box.ctorIdx.certified.code
@@ -133,138 +92,189 @@ theorem fullDenote (a n : CertiLean.Runtime.Value) :
       some (.tagged 1) := by
   rfl
 
-/-- The body of the declaration of `calleeModule` has lexically scoped join points. -/
-theorem calleeJoinsScoped :
-    ∀ d ∈ calleeModule, ∀ body, d.value = .code body → Source.Guard.scopedOk [] body = true :=
-  Source.Claim.joinsScoped_of_bodiesScopedCheck (by decide +kernel)
+/-- There are no local callees to inspect for join points. -/
+theorem emptyJoinsScoped :
+    ∀ d ∈ ([] : List (Decl .impure)), ∀ body, d.value = .code body → Source.Guard.scopedOk [] body = true :=
+  fun _ absent => nomatch absent
 
 /-- A readback denotation of `Box.ctorIdx.certified.code` under `summaries` is a run of the body in
-the model of the closed calls of `calleeModule` (`Readback.denote_sound`). -/
+the model of the closed primitive calls (`Readback.denote_sound`). -/
 theorem exec_of_denote {entryState bodyState : CertiLean.Runtime.State}
     {result : CertiLean.Runtime.Value}
     (denoted :
       Source.Readback.denote summaries Box.ctorIdx.certified.code Source.Readback.JoinDen.empty
         entryState = some (result, bodyState)) :
-    Exec (CertiLean.Runtime.model (Source.Model.prims.closeCalls calleeModule)) JoinEnv.empty
+    Exec (CertiLean.Runtime.model (Source.Model.prims.closeCalls ([] : List (Decl .impure)))) JoinEnv.empty
       entryState Box.ctorIdx.certified.code (.returned result bodyState) :=
   Source.Readback.denote_sound (σ := summaries)
-    (c := (Source.Model.prims.closeCalls calleeModule).call)
+    (c := (Source.Model.prims.closeCalls ([] : List (Decl .impure))).call)
     (fun _ _ _ _ h =>
       Source.Model.literal?_iff.1 (by erw [Source.Readback.closedSummaries_literal] at h; exact h))
-    (fun _ _ _ _ _ h => Source.Claim.closeCallsSummaries_sound calleeJoinsScoped 1 h)
+    (fun _ _ _ _ _ h => Source.Claim.closeCallsSummaries_sound emptyJoinsScoped 0 h)
     (Source.Guard.scopedOk_sound [] _ (by decide +kernel))
     (Source.Readback.JoinsRealize.nil _ _ _) denoted
 
-/-! ## The entry premises -/
+theorem params_eq : Box.ctorIdx.certified.declaration.params.toList = [body.ignored, body.input] :=
+  body.params_eq
 
-/-- **The entry premises of `Box.ctorIdx.certified.refines` hold on `Box.empty` (no execution).**
-The arguments `lean_box(0)` (for the erased parameter) and `lean_box(0)` (the tagged value `0` of
-`Box.empty`) have the generated types of the parameters of `Box.ctorIdx.certified.declaration`, and
-the shapes that `Box.ctorIdx.certified.shapes` claims in the empty heap; the objects of the empty
-state lie below its allocation frontier; and the parameters bind to the arguments in the frame
-`Source.Model.enter` of the empty state, in the model of the closed calls of every module `P`. -/
-theorem emptyEntry :
-    ParametersTyped Box.ctorIdx.certified.declaration.params.toList [.tagged 0, .tagged 0] ∧
-      ParametersShaped Box.ctorIdx.certified.shapes CertiLean.Runtime.State.empty.heap
-        Box.ctorIdx.certified.declaration.params.toList [.tagged 0, .tagged 0] ∧
-      CertiLean.Runtime.State.empty.HeapBelowNext ∧
-      ∀ P : List (Decl .impure), ∃ entryState,
-        bindParams (CertiLean.Runtime.model (Source.Model.prims.closeCalls P))
-          Box.ctorIdx.certified.declaration.params.toList [.tagged 0, .tagged 0]
-          (Source.Model.enter CertiLean.Runtime.State.empty) = some entryState := by
-  have typed :
-      ParametersTyped Box.ctorIdx.certified.declaration.params.toList [.tagged 0, .tagged 0] := by
-    rw [params_eq]
-    exact .cons (.tagged _ _ rfl) (.cons (.tagged _ _ rfl) .nil)
-  have shaped : ParametersShaped Box.ctorIdx.certified.shapes CertiLean.Runtime.State.empty.heap
-      Box.ctorIdx.certified.declaration.params.toList [.tagged 0, .tagged 0] := by
-    rw [params_eq, shapes_eq]
-    exact ⟨Shaped.none _ _, Shaped.tagged_zero _ _, trivial⟩
-  exact ⟨typed, shaped, (fun _ _ found => nomatch found), fun _ => typed.bindParams_exists _⟩
+noncomputable def boxShapes (localId : FVarId) : Option ObjectShape :=
+  if localId == body.input.fvarId then some (.constructor [⟨0, 0, 0, 0⟩, ⟨1, 2, 0, 0⟩]) else none
 
-/-- **The entry premises of `Box.ctorIdx.certified.refines` hold on a `Box.full` object of the heap
-(no execution).** The arguments `lean_box(0)` (for the erased parameter) and `.heap 0` (the address
-of the `Box.full` object of `fullState a n`) have the generated types of the parameters of
-`Box.ctorIdx.certified.declaration`, and the shapes that `Box.ctorIdx.certified.shapes` claims in the
-heap of `fullState a n`, the object matching the layout of `Box.full`; the objects of that state
-lie below its allocation frontier; and the parameters bind to the arguments in the frame
-`Source.Model.enter (fullState a n)`, in the model of the closed calls of every module `P`. -/
-theorem fullEntry (a n : CertiLean.Runtime.Value) :
-    ParametersTyped Box.ctorIdx.certified.declaration.params.toList [.tagged 0, .heap 0] ∧
-      ParametersShaped Box.ctorIdx.certified.shapes (fullState a n).heap
-        Box.ctorIdx.certified.declaration.params.toList [.tagged 0, .heap 0] ∧
-      (fullState a n).HeapBelowNext ∧
-      ∀ P : List (Decl .impure), ∃ entryState,
-        bindParams (CertiLean.Runtime.model (Source.Model.prims.closeCalls P))
-          Box.ctorIdx.certified.declaration.params.toList [.tagged 0, .heap 0]
-          (Source.Model.enter (fullState a n)) = some entryState := by
-  have typed :
-      ParametersTyped Box.ctorIdx.certified.declaration.params.toList [.tagged 0, .heap 0] := by
-    rw [params_eq]
-    exact .cons (.tagged _ _ rfl) (.cons (.heap _ _ rfl) .nil)
-  have shaped : ParametersShaped Box.ctorIdx.certified.shapes (fullState a n).heap
-      Box.ctorIdx.certified.declaration.params.toList [.tagged 0, .heap 0] := by
-    rw [params_eq, shapes_eq]
-    refine ⟨Shaped.none _ _, ?_, trivial⟩
-    exact Shaped.of_holds
-      (.constructorHeap _ 0 _ rfl ⟨1, 2, 0, 0⟩ (.tail _ (.head _))
-        ⟨rfl, _, _, _, rfl, rfl, rfl, rfl⟩)
-  exact ⟨typed, shaped,
-    CertiLean.Runtime.State.empty.allocate_heapBelowNext _ (fun _ _ found => nomatch found),
+/-- Typed and shaped arguments, the heap frontier, and successful binding in every module. -/
+def Entry (state : CertiLean.Runtime.State) (value : CertiLean.Runtime.Value) : Prop :=
+  ParametersTyped Box.ctorIdx.certified.declaration.params.toList [.tagged 0, value] ∧
+  ParametersShaped boxShapes state.heap Box.ctorIdx.certified.declaration.params.toList [.tagged 0, value] ∧
+  state.HeapBelowNext ∧ ∀ module : List (Decl .impure), ∃ entry,
+    bindParams (CertiLean.Runtime.model (prims.closeCalls module)) Box.ctorIdx.certified.declaration.params.toList
+      [.tagged 0, value] (enter state) = some entry
+
+theorem emptyEntry : Entry .empty (.tagged 0) := by
+  unfold Entry
+  have typed : ParametersTyped Box.ctorIdx.certified.declaration.params.toList [.tagged 0, .tagged 0] := by
+    rw [params_eq]; exact .cons (.tagged _ _ rfl) (.cons (.tagged _ _ rfl) .nil)
+  refine ⟨typed, ?_, (fun _ _ absent => nomatch absent), (fun _ => typed.bindParams_exists _)⟩
+  rw [params_eq]
+  exact ⟨Shaped.tagged_zero _ _, Shaped.tagged_zero _ _, trivial⟩
+
+theorem fullEntry (first second : CertiLean.Runtime.Value) : Entry (fullState first second) (.heap 0) := by
+  unfold Entry
+  have typed : ParametersTyped Box.ctorIdx.certified.declaration.params.toList [.tagged 0, .heap 0] := by
+    rw [params_eq]; exact .cons (.tagged _ _ rfl) (.cons (.heap _ _ rfl) .nil)
+  refine ⟨typed, ?_, CertiLean.Runtime.State.empty.allocate_heapBelowNext _ (fun _ _ absent => nomatch absent),
     fun _ => typed.bindParams_exists _⟩
+  rw [params_eq]
+  refine ⟨Shaped.tagged_zero _ _, ?_, trivial⟩
+  have shape : boxShapes body.input.fvarId = some (.constructor [⟨0, 0, 0, 0⟩, ⟨1, 2, 0, 0⟩]) := by
+    simp [boxShapes]
+  rw [shape]
+  exact Shaped.of_holds (.constructorHeap _ 0 _ rfl ⟨1, 2, 0, 0⟩ (.tail _ (.head _))
+    ⟨rfl, _, _, _, rfl, rfl, rfl, rfl⟩)
 
-/-! ## The runs of the generated C function -/
+/-- A source execution of the recorded declaration from entry to the restored caller frame. -/
+def Runs (state : CertiLean.Runtime.State) (ignored value result : CertiLean.Runtime.Value)
+    (final : CertiLean.Runtime.State) : Prop :=
+  ∃ entry last, bindParams (CertiLean.Runtime.model (prims.closeCalls [])) Box.ctorIdx.certified.declaration.params.toList
+      [ignored, value] (enter state) = some entry ∧
+    Exec (CertiLean.Runtime.model (prims.closeCalls [])) JoinEnv.empty entry Box.ctorIdx.certified.code
+      (.returned result last) ∧ leave state last = final
 
-/-- **The call of the generated C function of `Box.ctorIdx` on `Box.empty` returns `0` (claim
-level 1).** There is a final source state `bodyState` with a `ClightCallRun` of
-`Box.ctorIdx.certified.function` on the arguments `lean_box(0)` and `lean_box(0)` from the empty
-source state to `Source.Model.leave` of it, returning the tagged value `0`, in the concrete Clight
-model of the program and runtime of the inline-closure header: `Box.ctorIdx.certified.refines` at
-the entry premises `emptyEntry` and the run of the body that `emptyDenote` reads back. -/
-theorem emptyCallRun :
-    ∃ bodyState : CertiLean.Runtime.State,
-      ClightCallRun program runtime Program.GeneratedMainInlineHeader.identifiers.projection
-        Box.ctorIdx.certified.function (GeneratedValueType · Box.ctorIdx.certified.declaration.type)
-        [.tagged 0, .tagged 0] CertiLean.Runtime.State.empty
-        (Source.Model.leave CertiLean.Runtime.State.empty bodyState) (.tagged 0) := by
-  obtain ⟨entryState, bound, denoted⟩ := Option.bind_eq_some_iff.1 emptyDenote
-  obtain ⟨⟨result, bodyState⟩, denoted, same⟩ := Option.map_eq_some_iff.1 denoted
-  cases same
-  obtain ⟨typed, shaped, -, _⟩ := emptyEntry
-  exact ⟨bodyState,
-    Box.ctorIdx.certified.refines _ _ _ _ _ typed shaped bound (exec_of_denote denoted)⟩
+theorem runs_iff (state : CertiLean.Runtime.State) (ignored value result : CertiLean.Runtime.Value)
+    (final : CertiLean.Runtime.State) : Runs state ignored value result final ↔
+      ∃ tag, objectTag? state value = some tag ∧ result = .tagged tag ∧ final = state := by
+  unfold Runs
+  have bound := body.bind_eq state ignored value (prims.closeCalls [])
+  change bindParams _ Box.ctorIdx.certified.declaration.params.toList _ _ = _ at bound
+  rw [bound]
+  constructor
+  · rintro ⟨_, last, same, run, rfl⟩
+    cases same
+    obtain ⟨tag, found, rfl, rfl⟩ := (body.closed_exec_iff body.value_eq ..).mp run
+    exact ⟨tag, found, rfl, body.leave_eq ..⟩
+  · rintro ⟨tag, found, rfl, rfl⟩
+    exact ⟨_, _, rfl, (body.closed_exec_iff body.value_eq ..).mpr ⟨tag, found, rfl, rfl⟩, body.leave_eq ..⟩
 
-/-- **The call of the generated C function of `Box.ctorIdx` on a `Box.full` object returns `1`
-(claim level 1).** For every pair of fields `a`, `n`, there is a final source state `bodyState`
-with a `ClightCallRun` of `Box.ctorIdx.certified.function` on `lean_box(0)` and the address `0` of
-the `Box.full` object of `fullState a n`, from that state to `Source.Model.leave` of it, returning
-the tagged value `1`, in the concrete Clight model of the program and runtime of the inline-closure
-header: `Box.ctorIdx.certified.refines` at the entry premises `fullEntry` and the run of the body
-that `fullDenote` reads back. -/
-theorem fullCallRun (a n : CertiLean.Runtime.Value) :
-    ∃ bodyState : CertiLean.Runtime.State,
-      ClightCallRun program runtime Program.GeneratedMainInlineHeader.identifiers.projection
-        Box.ctorIdx.certified.function (GeneratedValueType · Box.ctorIdx.certified.declaration.type)
-        [.tagged 0, .heap 0] (fullState a n)
-        (Source.Model.leave (fullState a n) bodyState) (.tagged 1) := by
-  obtain ⟨entryState, bound, denoted⟩ := Option.bind_eq_some_iff.1 (fullDenote a n)
-  obtain ⟨⟨result, bodyState⟩, denoted, same⟩ := Option.map_eq_some_iff.1 denoted
-  cases same
-  obtain ⟨typed, shaped, -, _⟩ := fullEntry a n
-  exact ⟨bodyState,
-    Box.ctorIdx.certified.refines _ _ _ _ _ typed shaped bound (exec_of_denote denoted)⟩
+theorem shapedRun {state final value result} (facts : Entry state value)
+    (run : Runs state (.tagged 0) value result final) :
+    ClightCallRun Box.ctorIdx.certified.program Box.ctorIdx.certified.runtime ObjectIndexTarget.headerIds.projection
+      Box.ctorIdx.certified.function (GeneratedValueType · Box.ctorIdx.certified.declaration.type)
+      [.tagged 0, value] state final result := by
+  obtain ⟨entry, last, bound, execution, rfl⟩ := run
+  exact Box.ctorIdx.certified.objectIndex.refines Box.ctorIdx.certified.objectIndexClosure boxShapes
+    _ _ _ _ _ facts.1 facts.2.1 bound execution
 
-/-! ## The Lean values -/
+theorem emptyShapedRun :
+    ClightCallRun Box.ctorIdx.certified.program Box.ctorIdx.certified.runtime ObjectIndexTarget.headerIds.projection
+      Box.ctorIdx.certified.function (GeneratedValueType · Box.ctorIdx.certified.declaration.type)
+      [.tagged 0, .tagged 0] .empty .empty (.tagged 0) :=
+  shapedRun emptyEntry ((runs_iff ..).mpr ⟨0, rfl, rfl, rfl⟩)
 
-example : (Box.empty : Box Nat).ctorIdx = 0 := rfl
+theorem fullShapedRun (first second : CertiLean.Runtime.Value) :
+    ClightCallRun Box.ctorIdx.certified.program Box.ctorIdx.certified.runtime ObjectIndexTarget.headerIds.projection
+      Box.ctorIdx.certified.function (GeneratedValueType · Box.ctorIdx.certified.declaration.type)
+      [.tagged 0, .heap 0] (fullState first second) (fullState first second) (.tagged 1) :=
+  shapedRun (fullEntry first second) ((runs_iff ..).mpr ⟨1, rfl, rfl, rfl⟩)
 
-example (a n : Nat) : (Box.full a n).ctorIdx = 1 := rfl
+theorem dangling (ignored result : CertiLean.Runtime.Value) (final : CertiLean.Runtime.State) :
+    ¬ Runs .empty ignored (.heap 0) result final := by
+  rintro run
+  obtain ⟨_, absent, _⟩ := (runs_iff ..).mp run
+  nomatch absent
 
-/--
-info: #assert_axioms: checked 11, all within [propext, Classical.choice, Quot.sound]
--/
+theorem lastImmediate (ignored : CertiLean.Runtime.Value) :
+    Runs .empty ignored (.tagged (UInt32.size - 1)) (.tagged (UInt32.size - 1)) .empty :=
+  (runs_iff ..).mpr ⟨_, rfl, rfl, rfl⟩
+
+theorem tooLarge (ignored result : CertiLean.Runtime.Value) (final : CertiLean.Runtime.State) :
+    ¬ Runs .empty ignored (.tagged UInt32.size) result final := by
+  rintro run
+  obtain ⟨_, absent, _⟩ := (runs_iff ..).mp run
+  nomatch absent
+
+/-- info: #assert_axioms: checked 19, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#assert_axioms params_eq shapes_eq emptyDenote fullDenote calleeJoinsScoped exec_of_denote
-  emptyEntry fullEntry emptyCallRun fullCallRun Box.ctorIdx.certified.refines
+#assert_axioms Box.ctorIdx.certified.refines Box.ctorIdx.certified.objectIndexCallRun abi params_eq
+  emptyDenote fullDenote emptyJoinsScoped exec_of_denote emptyEntry fullEntry runs_iff shapedRun
+  emptyCallRun fullCallRun emptyShapedRun fullShapedRun dangling lastImmediate tooLarge
+
+inductive Payload where
+  | empty
+  | full (value : Nat)
+
+inductive Choice (α β : Type) where
+  | left (value : α)
+  | right (value : β)
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean Payload.ctorIdx
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean Choice.ctorIdx
+
+theorem payloadEmptyRun :
+    ClightCallRun Payload.ctorIdx.certified.program Payload.ctorIdx.certified.runtime
+      ObjectIndexTarget.headerIds.projection Payload.ctorIdx.certified.function
+      (GeneratedValueType · Payload.ctorIdx.certified.declaration.type)
+      [.tagged 0] .empty .empty (.tagged 0) :=
+  Payload.ctorIdx.certified.objectIndexCallRun [] rfl rfl
+
+theorem choiceRightRun (leftType rightType payload : CertiLean.Runtime.Value) :
+    let state := (CertiLean.Runtime.State.empty.allocateConstructor
+      { name := ``Choice.right, cidx := 1, size := 1, usize := 0, ssize := 0 } [payload]).1
+    ClightCallRun Choice.ctorIdx.certified.program Choice.ctorIdx.certified.runtime
+      ObjectIndexTarget.headerIds.projection Choice.ctorIdx.certified.function
+      (GeneratedValueType · Choice.ctorIdx.certified.declaration.type)
+      [leftType, rightType, .heap 0] state state (.tagged 1) :=
+  Choice.ctorIdx.certified.objectIndexCallRun [leftType, rightType] rfl rfl
+
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms payloadEmptyRun choiceRightRun Payload.ctorIdx.certified.refines Choice.ctorIdx.certified.refines
+
+inductive Direction where | incoming | outgoing
+
+inductive Message (dir : Direction) where
+  | empty
+  | data (size : Nat)
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean Message.ctorIdx
+
+example : (Message.ctorIdx.certified.objectIndexLayout.ignored.map Prod.snd) =
+    [.int .i8 .unsigned Clight.noAttr] := rfl
+
+example (direction : CertiLean.Runtime.Value) :
+    ClightCallRun Message.ctorIdx.certified.program Message.ctorIdx.certified.runtime
+      ObjectIndexTarget.headerIds.projection Message.ctorIdx.certified.function
+      (GeneratedValueType · Message.ctorIdx.certified.declaration.type)
+      [direction, .tagged 0] .empty .empty (.tagged 0) :=
+  Message.ctorIdx.certified.objectIndexCallRun direction rfl
+
+example : let layout := Message.ctorIdx.certified.objectIndexLayout
+    let aggregate := { layout with ignored := layout.ignored.map fun (param : Clight.Ident × Clight.CType) =>
+      (param.1, .struct (ObjectIndexTarget.ident "payload") Clight.noAttr) }
+    (ObjectIndexTarget.layout? aggregate.function).isNone := by decide +kernel
 
 end CertiLeanTest.Certify.ModuleWrapperRun

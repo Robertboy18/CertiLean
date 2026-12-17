@@ -136,7 +136,7 @@ theorem MatchedApplyClosure.returnsConstructors
   intro _ _ state _ result applied
   rcases applied with ⟨⟨address, _, _, _, returnState, rfl, lookup, -, payload, -, -, called,
       rfl⟩, inPlace⟩ |
-    ⟨⟨address, _, _, _, _, _, rfl, -, -, -, -, -, -, called, decrement⟩, kept⟩
+    ⟨⟨address, _, _, _, _, _, rfl, -, -, -, -, -, -, called, release⟩, kept⟩
   · have closureKept := inPlace address _ _ _ _ rfl called
     refine ObjectTagDiscriminant.of_constructors (fun target found foundLookup constructor => ?_)
       (calls called)
@@ -150,18 +150,16 @@ theorem MatchedApplyClosure.returnsConstructors
     show returnState.heap.erase address target = some found
     rw [CertiLean.Runtime.Heap.erase_other _ _ _ different]
     exact foundLookup
-  · cases decrement with
-    | genericHeap _ release =>
-      refine ObjectTagDiscriminant.of_shapesOf release.shapesOf (fun target same => ?_)
-        (calls called)
-      by_cases closureTarget : target = address
-      · rw [closureTarget]
-        exact kept address rfl
-      · rw [release.heap_of_kept (kept address rfl) closureTarget]
-        have returned := calls called
-        subst same
-        cases returned with
-        | heap _ _ lookup' => simp [lookup']
+  · refine ObjectTagDiscriminant.of_shapesOf release.shapesOf (fun target same => ?_)
+      (calls called)
+    by_cases closureTarget : target = address
+    · rw [closureTarget]
+      exact kept address rfl
+    · rw [release.heap_of_kept (kept address rfl) closureTarget]
+      have returned := calls called
+      subst same
+      cases returned with
+      | heap _ _ lookup' => simp [lookup']
 
 /-- **Tagged locals apart from the owned ones survive the decrement of a shared local.** The
 decrement of `TaggedApart.decrement`, at a local `x` among the locals `shared` whose values are

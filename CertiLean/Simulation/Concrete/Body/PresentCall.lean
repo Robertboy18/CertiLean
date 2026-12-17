@@ -37,6 +37,7 @@ variable {program : CheckedProgram} {functions : Name → Option Clight.Function
 section ByteComparisons
 
 attribute [local instance high] EmitC.Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 /-- The checks of an ordinary call of a target with void parameters beyond those of
 `BodyModule.checkPresentCallAt`: the reference mode, the global designator and its type, the

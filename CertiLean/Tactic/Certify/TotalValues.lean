@@ -214,7 +214,7 @@ def imageSignature? (f : Name) (parameters : List (Param .impure)) :
       | _ => pure x
     return (← mkLambdaFVars #[a] (← mkAppM ``Prod.fst #[objectImage parts[optionIndex]!]),
       ← mkLambdaFVars #[a] (← mkListLit argumentType arguments),
-      ← mkLambdaFVars #[a] (mkAppN (mkConst f) values.toArray))
+      ← mkLambdaFVars #[a] (mkAppN (mkConst (specName (← getEnv) f)) values.toArray))
   let res ← withLocalDeclD `b resultType fun b => mkLambdaFVars #[b] (result.encode b)
   let injective ← result.injective
   return .ok (some ⟨kinds, result, resultType, types, inputType, optionIndex, image, args, fn,

@@ -188,6 +188,20 @@ example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
       (fun a => sample48 a.1 a.2) :=
   sample48.certified.total runtime
 
+example : Refines sample48.certified.program sample48.certified.function
+    sample48.certified.params sample48.certified.code Fragment.straightLine.Contract := sample48.certified.refines
+
+example (x0 : UInt8) (x1 : UInt32) : Returns sample48.certified.program sample48.certified.function
+    [.uint8 x0, .uint32 x1] (.uint16 200) := sample48.certified.returns x0 x1
+
+example (a : UInt8 × UInt32) : Returns sample48.certified.program sample48.certified.function
+    [.uint8 a.1, .uint32 a.2] (.uint16 (sample48 a.1 a.2)) := sample48.certified.returnsValue a
+
+example (runtime : CompCert.V318.Concrete.Runtime.Interface) (a : UInt8 × UInt32) :
+    Runtime.Header.Inline.Computes sample48.certified.program runtime sample48.certified.function
+      (List.map scalarValue [.uint8 a.1, .uint32 a.2])
+      (scalarValue (.uint16 (sample48 a.1 a.2))) := sample48.certified.computes runtime a
+
 /--
 info: 'CertiLeanTest.Certify.Total.sample08.certified.total' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/

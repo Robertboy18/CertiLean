@@ -6,7 +6,7 @@ good first tasks. This file says how to build and test, and the rules every cont
 
 ## Building and checking
 
-You need [elan](https://github.com/leanprover/elan), which installs the toolchain in `lean-toolchain` (Lean 4.35.0).
+You need [elan](https://github.com/leanprover/elan), which installs the toolchain in `lean-toolchain` (Lean 4.37.0).
 The library has no dependencies (no Mathlib).
 
 ```bash

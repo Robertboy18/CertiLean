@@ -227,29 +227,11 @@ theorem CalleeEntryReady.joinContractMembersRefines_linked (ready : input.Callee
         (fun read => .inr (.inr (.inr (ScalarPrefix.readCheck_value read))))
         fun member => .inl member.fap)
     input.program (headerContractRuntime input.program entry entryHeap)
-  let functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel input.program (headerContractRuntime input.program entry entryHeap))
-        (clightContext := LP64ClightContext.context) callee.directContext
-        callee.lowered.function := {
-    code := callee.code
-    lowered := callee.lowered
-    continuation := .stop
-    placement := callee.placement
-    function_eq := rfl
-    baseContext := callee.baseContext
-    declaration := callee.declaration
-    info := callee.info
-    sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-    requireFunction := callee.functionInfo
-    active := callee.active
-    value_eq := callee.value
-    emission := callee.functionEmission }
+  let functionNames := callee.functionNames
   let member :
       EmittedFunctionSectionMember input.resolved input.runtime callee.declaration
         callee.placement :=
-    ⟨input.declaration_mem, callee.info, callee.context_eq, callee.functionInfo, callee.active,
-      callee.value, callee.functionEmission⟩
+    callee.sectionMember input.declaration_mem rfl
   have framed := MpzGhost.withWord_framed entry entryHeap
   exact callee.memberRefinesAt (certified := input.programCertificate)
     (functionDeclaration := input.declaration)
@@ -270,11 +252,12 @@ theorem CalleeEntryReady.joinContractMembersRefines_linked (ready : input.Callee
       GetterMembers.ofProgram input.programCertificate [] (input.inlineHeader_build_eq inline))
     functionNames rfl
     (framed.scalarJoinLaws Program.GeneratedMainInlineHeader.identifiers.projection entry 0)
-    (fun _ _ _ held => held.2.2) rfl callsShaped notPrimitive
+    rfl callsShaped notPrimitive
     (fun name function mapped d member named =>
       (memberRefines name function mapped d member named).imp fun _ claim =>
         ⟨claim.1, claim.2 entry entryHeap⟩)
-    letSound
+    (fun declaration checked => (letSound declaration checked).imp_right
+      (Or.imp_right (Or.imp_left fun read => ⟨read, fun _ _ _ held => held.2.2⟩)))
     (ready.closedCallsRefineAt_contractCellModule notExtern unmapped
       (ready.countedPrimitivesRefineAt_of links linked
         (DataRuntimeIncludes.dataRuntime dispatcherBase input.program
@@ -291,7 +274,9 @@ theorem CalleeEntryReady.joinContractMembersRefines_linked (ready : input.Callee
           ⟨(framed.keeps _ entry).preserve both.1 relation extension preserved,
             ScalarHeapReady.keepsPreserveTarget relation extension preserved both.2⟩))
       _ fun _ _ _ _ _ call => call)
-    shapedBody claims
+    shapedBody claims (step := fun _ => False) (extra := [])
+    (fun impossible => False.elim impossible) .done (fun _ _ _ held => held)
+    (fun _ member => absurd member List.not_mem_nil)
 
 /- A concrete instance of the module premises: the empty module, whose closed calls are the
 modeled externs (`closedCall_callsShaped` at `CallsShaped.prim`, with no result shape), with the

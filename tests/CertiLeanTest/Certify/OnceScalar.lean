@@ -9,10 +9,10 @@ Authors: Robert Joseph George
 
 The module imports only `Init`. Each of `int8Max`, `int16Max`, `int32Max`, `int64Max` and
 `isizeMax` is the largest value of its signed type, as `Int8.maxValueSealed` of
-Init.Data.Range.Polymorphic.SInt: the Lean 4.35 compiler extracts the value as a closed term of
+Init.Data.Range.Polymorphic.SInt: the Lean 4.37 compiler extracts the value as a closed term of
 the IR type `UInt8`, `UInt16`, `UInt32`, `UInt64` or `USize`, and the body of the definition reads
 it through the scalar once read of that type, `lean_uint8_once`, `lean_uint16_once`,
-`lean_uint32_once`, `lean_uint64_once` or `lean_usize_once` (lean.h:3525-3566,
+`lean_uint32_once`, `lean_uint64_once` or `lean_usize_once` (lean.h:3830-3871,
 `EmitC.Direct.closedTermReadName`), which the lowering defines as an internal helper
 (`ToClight.onceDefinitions`). The once route of certify (`Tactic.Certify.Once`) takes the five
 bodies with the one theorem `Closing.Input.CalleeEntryReady.onceCellsCallRefines` at the one-entry
@@ -26,7 +26,8 @@ the kernel checks that the lowered file defines the slot as a global of the widt
 the read, 1, 2, 4 or 8 bytes (`OnceStatics.cellsDefinedCheck`). The call route takes the
 initializers of the closed terms of `int8Max`, `int16Max` and `int32Max`, so certify also states
 `f.certified.refines_initial_closed` of these three, the claim from the initial memory with no
-premise (`Once.addInitialClosedClaim`).
+premise (`Once.addInitialClosedClaim`). The `int64Max` initializer constructs `2^63 - 1` with
+`lean_uint64_to_nat`, converts it with `lean_int64_of_nat`, then calls `lean_dec` on the temporary.
 -/
 
 namespace CertiLean.Tactic.OnceScalarTests

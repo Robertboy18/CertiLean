@@ -281,9 +281,8 @@ theorem mapM_map_ofWord {items : List Surface.ExternalItem} {valueOf : String â†
       ShapeWord.value? valueAt (ShapeWord.ofWord items word)) (words : List GroundWord) :
     words.mapM (GroundValue.ofField? valueOf) =
       (words.map (ShapeWord.ofWord items)).mapM (ShapeWord.value? valueAt) := by
-  induction words with
-  | nil => rfl
-  | cons word rest ih => simp only [List.mapM_cons, List.map_cons, agrees, ih]
+  rw [List.mapM_map]
+  exact congrArg (fun value => words.mapM value) (funext agrees)
 
 /-- `groundValue?` is `shapeValue?` over `shapeTable`, at the position of the name. -/
 theorem groundValue?_eq_shapeValue? (items : List Surface.ExternalItem) (fuel : Nat)

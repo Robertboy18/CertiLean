@@ -160,7 +160,7 @@ a hole at another node, when a member is not of the line route or when the kerne
 check.
 -/
 def certify (hooks : Module.Hooks) (context : Module.Context) : TermElabM (Array (Name × Nat)) := do
-  let ns := context.f ++ `certified
+  let ns := certileanNamespace (← getEnv) context.f
   unless moduleTailCalls context.evaluation context.members do
     throwError "no member of the module of {context.f} has a self call in tail position"
   let inputType := mkConst ``Closing.Input

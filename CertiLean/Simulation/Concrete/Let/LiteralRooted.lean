@@ -11,10 +11,10 @@ import CertiLean.Simulation.Concrete.Call.WarmLet
 /-!
 # Allocating literals in a program-rooted frame, at every runtime with the literal layers
 
-`LocatedRecursiveWith.allocatingLiteralLet` (`Let/StringStep.lean`) is the step of a `let` of a
+`LocatedRecursiveWith.allocatingLiteralLetOfWordBoundary` (`Let/StringStep.lean`) is the step of a `let` of a
 natural or string literal over the stack `LiteralRuntimeLayer.extend base`, at the entry premise
 `FrameReady` (the initialized program globals beneath the locals). This module removes both
-restrictions, for every program:
+restrictions; only a natural value in the word interval requires its checked boundary and allocator:
 
 * `CstrToNatRuntimeLayer.Includes` and `StringRuntimeLayer.Includes`: every rule of the
   `lean_cstr_to_nat` (resp. `lean_mk_string_unchecked`) layer, read at the trace type of a
@@ -32,8 +32,8 @@ restrictions, for every program:
 * `ProgramRooted.frameReady`: at a root frame whose root is program-rooted, every located entry
   (whose locals are not reserved and whose memory preserves the reserved blocks of the root) has
   `FrameReady`; so `LocatedRecursiveWith.drop_frameReady` drops the entry premise `FrameReady`.
-* `LocatedRecursiveWith.allocatingLiteralLetRooted`: **a `let` of every natural or string literal
-  with an object destination, at every runtime that includes both literal layers and every
+* `LocatedRecursiveWith.allocatingLiteralLetRootedOfWordBoundary`: **a `let` of every natural or string literal
+  with an object destination, at every runtime that includes the decimal and string layers (and the word allocator when needed), and every
   program-rooted root frame, with no entry premise**: it extends a recursive simulation of the
   continuation to the `let`. This is the form of the steps of the framed body simulation
   (`FramedLocatedRecursive` is `LocatedRecursiveWith` at a root frame with no entry premise).
@@ -138,7 +138,7 @@ theorem includes_extend (base : Runtime.Interface) :
   ⟨CstrToNatRuntimeLayer.includes_extend _,
     (StringRuntimeLayer.includes_extend base).lift _⟩
 
-/-- A runtime that includes both literal layers is its own literal stack. -/
+/-- A runtime that includes the decimal and string layers is its own literal stack. -/
 theorem extend_eq_of_includes {runtime : Runtime.Interface}
     (cstr : CstrToNatRuntimeLayer.Includes runtime)
     (string : StringRuntimeLayer.Includes runtime) :
@@ -274,14 +274,15 @@ theorem drop_frameReady
 /--
 **A `let` of every allocating literal** (a natural number or a string) with an object-represented
 destination, **at every runtime that includes the `lean_cstr_to_nat` and
-`lean_mk_string_unchecked` layers and every program-rooted root frame, with no entry premise**:
+`lean_mk_string_unchecked` layers, with the word boundary and allocator required only in the word interval,
+and every program-rooted root frame, with no entry premise**:
 it extends a recursive simulation of its continuation to the `let`, at every invariant, result
-relation and Clight tail. It is `allocatingLiteralLet` at the runtime itself
+relation and Clight tail. It is `allocatingLiteralLetOfWordBoundary` at the runtime itself
 (`LiteralRuntimeLayer.extend_eq_of_includes`), with the continuation's entry premise `FrameReady`
 added (`append_entryPremises`) and the step's dropped (`drop_frameReady`). The string literals and
 decimal strings of the function lie in the final string table of the certificate (`finalMember`).
 -/
-theorem allocatingLiteralLetRooted
+theorem allocatingLiteralLetRootedOfWordBoundary
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -326,6 +327,10 @@ theorem allocatingLiteralLetRooted
     {declaration : LetDecl .impure}
     {next : Code .impure}
     {literal : LitValue}
+    (wordBoundary : ∀ value, literal = .nat value → ¬ value < UInt32.size →
+      value < UInt64.size → WordProgramBoundary program)
+    (allocator : ∀ value, literal = .nat value → ¬ value < UInt32.size →
+      value < UInt64.size → Includes WordNatRuntimeLayer.Call runtime)
     (valueShape : declaration.value = .lit literal)
     (allocating : (∃ value, literal = .nat value) ∨ ∃ value, literal = .str value)
     (objectType : Direct.isObjectType declaration.type = true)
@@ -341,8 +346,8 @@ theorem allocatingLiteralLetRooted
   obtain ⟨base, rfl⟩ : ∃ base, LiteralRuntimeLayer.extend base = runtime :=
     ⟨runtime, LiteralRuntimeLayer.extend_eq_of_includes cstr string⟩
   exact drop_frameReady rooted
-    (allocatingLiteralLet environment literalHeader literalRefinement finalMember
-      valueShape allocating objectType preserves
+    (allocatingLiteralLetOfWordBoundary environment literalHeader literalRefinement finalMember
+      wordBoundary allocator valueShape allocating objectType preserves
       (nextRecursive.append_entryPremises [FrameReady program _ targetLocals]))
 
 end LocatedRecursiveWith

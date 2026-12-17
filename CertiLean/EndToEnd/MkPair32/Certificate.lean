@@ -179,35 +179,7 @@ certilean_certificate lowered_eq
 /-- The CompCert identifier of `mkPair32`'s C function. -/
 certilean_certificate identifier
 
-/--
-The assembled program defines `identifier` as the lowered function: `identifier` is not a name
-of the prelude (its number is not in `reservedNumbers`) or of a string global, and the lowered
-unit defines it so.
--/
-theorem lookup_identifier :
-    checked.input.definitions.lookup identifier =
-      some (.function (.internal lowered.function)) := by
-  have outside : identifier ∉ (lp64Helpers ++ header.definitions).map Prod.fst :=
-    not_mem_of_natDisjointCheck_map Clight.Positive.toNat (values := [identifier])
-      (by rw [reservedNumbers_eq]; decide +kernel) identifier (List.mem_singleton_self _)
-  have notString : identifier ∉ strings.ordered.map Prod.fst := by decide +kernel
-  have prelude :
-      (lp64Helpers ++ strings.ordered ++ header.definitions).lookup identifier = none := by
-    refine List.lookup_eq_none_iff.mpr fun p member => bne_iff_ne.mpr fun same => ?_
-    have named : identifier ∈ (lp64Helpers ++ strings.ordered ++ header.definitions).map
-        Prod.fst := by
-      rw [same]
-      exact List.mem_map_of_mem member
-    simp only [List.map_append, List.mem_append] at named outside
-    rcases named with (named | named) | named
-    · exact outside (Or.inl named)
-    · exact notString named
-    · exact outside (Or.inr named)
-  show (lp64Helpers ++ strings.ordered ++ header.definitions ++
-    Program.withoutRepeatedDeclarations header.definitions clight.lowered.definitions).lookup
-      identifier = _
-  rw [List.lookup_append, prelude, Option.none_or]
-  kernel_rfl
+certilean_certificate lookup_identifier
 
 certilean_certificate function_mem
 

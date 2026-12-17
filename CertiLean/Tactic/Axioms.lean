@@ -37,17 +37,26 @@ sublist of these.
 -/
 def defaultAllowed : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
-/--
-Each of `consts` that depends on an axiom not in `within`, with those axioms.
--/
-def offenders (consts : Array Name) (within : List Name) :
-    CoreM (Array (Name × Array Name)) := do
-  let mut result := #[]
+/-- Check each target in the kernel environment and collect both the offending rows and the
+axioms used, in first-seen order. The two reports use the same transitive dependencies. -/
+def audit (consts : Array Name) (within : List Name) :
+    CoreM (Array (Name × Array Name) × Array Name) := do
+  let kernel := (← getEnv).checked.get
+  let mut found := #[]
+  let mut used := #[]
   for name in consts do
+    unless (kernel.find? name).isSome do throwError "axiom audit: no checked declaration {name}"
     let axioms ← collectAxioms name
     let extra := axioms.filter (!within.contains ·)
-    unless extra.isEmpty do result := result.push (name, extra)
-  return result
+    unless extra.isEmpty do found := found.push (name, extra)
+    for axiomName in axioms do
+      unless used.contains axiomName do used := used.push axiomName
+  return (found, used)
+
+/-- Each of `consts` that depends on an axiom not in `within`, with those axioms. -/
+def offenders (consts : Array Name) (within : List Name) :
+    CoreM (Array (Name × Array Name)) := do
+  return (← audit consts within).1
 
 /-- The constants whose name, without its private prefix, lies under `pre`. -/
 def constantsUnder (env : Environment) (pre : Name) : Array Name :=

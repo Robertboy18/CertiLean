@@ -62,8 +62,8 @@ variable {program : CheckedProgram} {runtime : Runtime.Interface}
 
 /-- A profile at the primitives `primitives` with the partial applications of the module `P` is a
 profile at the closed calls of `P` over `primitives` (`Runtime.Primitives.closeCalls`), which have
-the same steps but the call step: the same facts, without those of the call step (`externCalls`
-and `rowResults`). -/
+the same steps except for calls. Keep the non-call facts, but drop `externCalls`, `rowResults`,
+and `presentedPrimitive`: their proofs concern the original call step. -/
 def BodyProfile.closeCalls {primitives : Runtime.Primitives} {P : List (Decl .impure)}
     (profile :
       BodyProfile program runtime projectionIds runtimeHeader
@@ -73,6 +73,7 @@ def BodyProfile.closeCalls {primitives : Runtime.Primitives} {P : List (Decl .im
     boxing := profile.boxing.map fun ⟨facts⟩ => ⟨⟨facts.box, facts.unbox⟩⟩
     decrement := profile.decrement.map fun ⟨facts⟩ => ⟨⟨facts.decrement, facts.delete⟩⟩
     externCalls := none
+    presentedPrimitive := none
     rowResults := none }
 
 /-- The test that the profile `profile` has the facts of the premises `literals` and `decrements`

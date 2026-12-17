@@ -305,6 +305,9 @@ theorem ClosureCasesReadyOn.mono_after
       intro weaken
       exact .natArith untailed call undeclared lowering notTail variables grows runs freshOwned
         freshBorrowed freshTagged roomFits (ClosureBigCasesReadyOn.mono_after weaken nextReady)
+  | forget keptTagged nextReady nextReady_ih =>
+      intro weaken
+      exact .forget keptTagged (nextReady_ih weaken)
 
 
 end

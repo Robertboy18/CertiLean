@@ -216,6 +216,25 @@ theorem ResetHeldReady.withCall {directContext : Direct.Context} {caller : Cligh
       exact .taggedBox (facts.withCall call) valueShape tagged fresh tokenFresh flagFresh
         maskedFresh ih
 
+/-- Replace the primitive call relation in a decision if both leaf proofs transfer. -/
+theorem ResetDecisionReady.withCall {directContext : Direct.Context} {caller : Clight.Function}
+    {signatures : Name → Option (CountedSignature certified program runtime)}
+    {token flag : FVarId} {masked known held : List FVarId} {room : Nat} {code : Code .impure}
+    {reuse covered reuse' covered' : List FVarId → Nat → Code .impure → Prop}
+    (call : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
+    (reuseMap : ∀ {live budget tail}, reuse live budget tail → reuse' live budget tail)
+    (coveredMap : ∀ {live budget tail}, covered live budget tail → covered' live budget tail)
+    (tree : ResetDecisionReady certified program runtime primitives directContext caller signatures
+      token flag masked reuse covered known held room code) :
+    ResetDecisionReady certified program runtime { primitives with call := call } directContext
+      caller signatures token flag masked reuse' covered' known held room code := by
+  induction tree with
+  | reuseLeaf leaf => exact .reuseLeaf (reuseMap leaf)
+  | deleteLeaf leaf => exact .deleteLeaf (coveredMap leaf)
+  | byteCases byte route _ ih => exact .byteCases byte route ih
+  | steps prefixSteps _ ih => exact .steps (prefixSteps.withCall call) ih
+
 /-- A chain of nested reset blocks (`NestedResetReady`) stays ready for every call relation `call`
 of the primitives: the held steps of its innermost block stay ready (`ResetHeldReady.withCall`),
 for every program, runtime, context, caller, headroom, locals, fact, code and join environments. -/
@@ -245,15 +264,16 @@ theorem NestedResetReady.withCall {directContext : Direct.Context} {caller : Cli
         fits consumedArgs consumedTypes slowReorder allocFresh keptPairs storedPositions
         fastReorder zFresh reuseFresh guardedReuseFresh ownedAllocFresh restKept
   | holder switch params typed declarationType discriminantType releasedFresh checkReleased
-      checkFresh tokenFresh flagFresh distinct outerFresh guardedFresh bodyValue reads nonempty
-      positions readsFresh innerPreWrite innerPreErasure holderReorder reuseSwitch reuseTarget
+      checkFresh tokenFresh flagFresh distinct outerFresh guardedFresh bodyValue reads
+      scalarAllowed nonempty positions readsFresh innerPreWrite innerPreErasure holderReorder
+      reuseSwitch reuseTarget
       reuseParams flagType reference fits consumedArgs consumedTypes slowReorder
       allocFresh keptPairs storedPositions fastReorder zFresh reuseFresh guardedReuseFresh
       ownedAllocFresh restKept _ ih =>
       exact .holder switch params typed declarationType discriminantType releasedFresh
         checkReleased checkFresh tokenFresh flagFresh distinct outerFresh guardedFresh bodyValue
-        reads nonempty positions readsFresh innerPreWrite innerPreErasure holderReorder
-        reuseSwitch reuseTarget reuseParams flagType reference fits consumedArgs
+        reads scalarAllowed nonempty positions readsFresh innerPreWrite innerPreErasure
+        holderReorder reuseSwitch reuseTarget reuseParams flagType reference fits consumedArgs
         consumedTypes slowReorder allocFresh keptPairs storedPositions fastReorder zFresh
         reuseFresh guardedReuseFresh ownedAllocFresh restKept ih
 
@@ -309,6 +329,21 @@ theorem CoveredJoinsReady.withCall
         tokenFresh flagFresh distinct reuseSwitch reuseTarget reuseParams flagType reference fits
         consumedArgs consumedTypes slowReorder allocFresh keptPairs storedPositions fastReorder
         zFresh entry stores storesJoins ih
+  | resetDecision allowed deleteHeader literalRefinement switch params typed declarationType
+      discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct entry
+      tree =>
+      refine CoveredJoinsReadyWith.resetDecision (primitives := { primitives with call := call })
+        allowed deleteHeader literalRefinement switch params
+        typed declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh
+        flagFresh distinct entry ?_
+      refine tree.withCall call ?_ ?_
+      · intro live budget code leaf
+        cases leaf with
+        | join switch target params byte reference fits args types slow allocFresh kept positions fast
+            fresh ready =>
+            exact .join switch target params byte reference fits args types slow allocFresh kept
+              positions fast fresh ⟨ready.1, ready.2.withCall call⟩
+      · exact fun leaf => ⟨leaf.1, leaf.2.withCall call⟩
   | increment allowed small transport _ ih => exact .increment allowed small transport ih
   | decrement allowed live transport _ ih => exact .decrement allowed live transport ih
   | decrementKnown allowed fit live transport _ ih =>

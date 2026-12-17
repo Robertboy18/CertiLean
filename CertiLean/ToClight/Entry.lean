@@ -1009,77 +1009,14 @@ theorem boxedArgumentListLowering_of_success
       cases hlowering
       exact .nil initialState
   | cons entry entries inductionHypothesis =>
-      cases hhead :
-          ConstructorCorrespondence.emitBoxedArgumentEntry
-            directContext entry with
-      | error error =>
-          simp only [List.mapM_cons, hhead, Bind.bind,
-            Except.bind] at hemission
-          cases hemission
-      | ok surfaceStatement =>
-          cases htail :
-              entries.mapM
-                (ConstructorCorrespondence.emitBoxedArgumentEntry
-                  directContext) with
-          | error error =>
-              simp only [List.mapM_cons, hhead, htail, Bind.bind,
-                Except.bind] at hemission
-              cases hemission
-          | ok tailStatements =>
-              simp only [List.mapM_cons, hhead, htail, Bind.bind,
-                Pure.pure, Except.bind, Except.pure] at hemission
-              injection hemission with surface_eq
-              subst surfaceStatements
-              rw [ToClight.lowerStatements.eq_2,
-                StateT.run_bind] at hlowering
-              cases hlowerHead :
-                  (ToClight.lowerStatement clightContext
-                    surfaceStatement).run initialState with
-              | error error =>
-                  rw [hlowerHead] at hlowering
-                  cases hlowering
-              | ok headResult =>
-                  obtain ⟨clightStatement, middleState⟩ :=
-                    headResult
-                  rw [hlowerHead] at hlowering
-                  change
-                    (do
-                      let tail ←
-                        ToClight.lowerStatements clightContext
-                          tailStatements
-                      pure (clightStatement :: tail)).run
-                        middleState =
-                      .ok (clightStatements, finalState)
-                    at hlowering
-                  rw [StateT.run_bind] at hlowering
-                  cases hlowerTail :
-                      (ToClight.lowerStatements clightContext
-                        tailStatements).run middleState with
-                  | error error =>
-                      rw [hlowerTail] at hlowering
-                      cases hlowering
-                  | ok tailResult =>
-                      obtain ⟨tailClightStatements, tailState⟩ :=
-                        tailResult
-                      rw [hlowerTail] at hlowering
-                      injection hlowering with output_eq
-                      have clight_eq :
-                          clightStatements =
-                            clightStatement ::
-                              tailClightStatements := by
-                        simpa using
-                          (congrArg Prod.fst output_eq).symm
-                      have state_eq :
-                          finalState = tailState := by
-                        simpa using
-                          (congrArg Prod.snd output_eq).symm
-                      subst clightStatements
-                      subst finalState
-                      exact
-                        .cons
-                          (BoxedArgumentEntryLowering.ofSuccess
-                            hhead hlowerHead)
-                          (inductionHypothesis htail hlowerTail)
+      obtain ⟨surfaceStatement, tailStatements, rfl, hhead, htail⟩ :=
+        EmitC.Readiness.mapM_cons_ok hemission
+      rw [ToClight.lowerStatements_eq_mapM] at hlowering
+      obtain ⟨clightStatement, middleState, tailClightStatements, hlowerHead, hlowerTail, rfl⟩ :=
+        EmitC.Readiness.mapM_run_cons_ok_inv hlowering
+      exact
+        .cons (BoxedArgumentEntryLowering.ofSuccess hhead hlowerHead)
+          (inductionHypothesis htail (by rwa [ToClight.lowerStatements_eq_mapM]))
 
 /--
 Successful lowering of the actual boxed-argument declaration
@@ -1211,13 +1148,11 @@ theorem emitFunctionDefinition_parameters
     (hemission :
       Direct.emitFunctionDefinition baseContext declaration =
         .ok (some definition)) :
-    let context : Direct.Context := {
-      baseContext with
-      currentFunction := declaration.name
-      currentParameters := declaration.params
-    }
     ConstructorCorrespondence.emitDefinitionParameters
-        context info declaration =
+        { baseContext with
+          currentFunction := declaration.name
+          currentParameters := declaration.params }
+        info declaration =
       .ok definition.parameters := by
   obtain ⟨_, _, _, _, _, hparameters, _, _, hdefinition⟩ :=
     emitFunctionDefinition_components hinfo hactive hvalue hemission

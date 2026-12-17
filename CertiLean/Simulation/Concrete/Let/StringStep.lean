@@ -19,8 +19,8 @@ Clight tail, at the entry premise `FrameReady` (the complete-program frame of th
 globals), which the step keeps. The step is the string-literal edge
 (`StringLetEdge.ofLocatedEntry`) through the one-statement literal step
 (`FramedLocatedEntryRelation.literalCallLetSimulation`, shared with the natural literals). With
-`LocatedRecursiveWith.natLiteralLet` over the inner string layer, one step covers a `let` of every
-natural or string literal (`LocatedRecursiveWith.allocatingLiteralLet`).
+`LocatedRecursiveWith.natLiteralLetOfWordBoundary` over the inner string layer, one step covers a `let` of every
+natural or string literal (`LocatedRecursiveWith.allocatingLiteralLetOfWordBoundary`).
 
 The call target is resolved in the assembled program from the external
 `lean_mk_string_unchecked` declaration of the runtime header
@@ -161,26 +161,9 @@ end ErasedLetProgramEnvironment
 
 namespace LocatedRecursiveWith
 
-/--
-A `let` of a string literal with an object-represented destination extends a recursive simulation
-`LocatedRecursiveWith` of its continuation code over the concrete literal layer
-`LiteralRuntimeLayer.extend base`, at every root frame, invariant, result relation and Clight
-tail, under the entry premise `FrameReady` (the complete-program frame of the initialized
-globals), to the `let`, under the same execution continuation, when the `let` preserves the
-invariant (`preserves`, `LetPreservesWith`, `True` at `none`) and the function's string table lies
-in the final string table of the certificate (`finalMember`). The step is the string-literal edge,
-which calls `lean_mk_string_unchecked` on the string global of the literal, resolved in the
-assembled program from the runtime header `header`
-(`ErasedLetProgramEnvironment.stringResolvedTarget`). The string globals come from
-`ErasedLetProgramEnvironment.literalStringGlobalAvailable`, and their addresses from
-`ErasedLetProgramEnvironment.literalStringAddressAvailable` at the initial memory of `FrameReady`,
-since every identifier of the final table is a resolved name `__stringlit_N`
-(`ToClight.lowerTranslationUnit_stringNames`). `literalRefinement` states that every literal step
-of the primitive set is a step of the concrete literal relation. The call preserves every existing
-block, the assignment writes the destination local, whose block is not reserved, and the
-complete-program frame is kept.
--/
-theorem stringLet
+section LiteralLet
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -218,6 +201,29 @@ theorem stringLet
       ErasedLetProgramEnvironment certified program
         (LiteralRuntimeLayer.extend base) functionDeclaration directContext
         lowered.function)
+
+include environment
+
+/--
+A `let` of a string literal with an object-represented destination extends a recursive simulation
+`LocatedRecursiveWith` of its continuation code over the concrete literal layer
+`LiteralRuntimeLayer.extend base`, at every root frame, invariant, result relation and Clight
+tail, under the entry premise `FrameReady` (the complete-program frame of the initialized
+globals), to the `let`, under the same execution continuation, when the `let` preserves the
+invariant (`preserves`, `LetPreservesWith`, `True` at `none`) and the function's string table lies
+in the final string table of the certificate (`finalMember`). The step is the string-literal edge,
+which calls `lean_mk_string_unchecked` on the string global of the literal, resolved in the
+assembled program from the runtime header `header`
+(`ErasedLetProgramEnvironment.stringResolvedTarget`). The string globals come from
+`ErasedLetProgramEnvironment.literalStringGlobalAvailable`, and their addresses from
+`ErasedLetProgramEnvironment.literalStringAddressAvailable` at the initial memory of `FrameReady`,
+since every identifier of the final table is a resolved name `__stringlit_N`
+(`ToClight.lowerTranslationUnit_stringNames`). `literalRefinement` states that every literal step
+of the primitive set is a step of the concrete literal relation. The call preserves every existing
+block, the assignment writes the destination local, whose block is not reserved, and the
+complete-program frame is kept.
+-/
+theorem stringLet
     (header :
       LiteralHeaderClight.ExternalBoundaryCertificate
         LP64ClightContext.context runtimeHeader)
@@ -289,49 +295,13 @@ theorem stringLet
 destination, over the literal layer `LiteralRuntimeLayer.extend base` of every base interface, at
 the entry premise `FrameReady`: it extends a recursive simulation of its continuation at
 `FrameReady` to the `let`, at every root frame, invariant, result relation and Clight tail. A
-natural literal is `natLiteralLet` over the inner string layer (`lean_unsigned_to_nat` below
-`UInt32.size`, `lean_cstr_to_nat` from it on), a string literal is `stringLet`
+natural literal is `natLiteralLetOfWordBoundary` over the inner string layer (`lean_unsigned_to_nat` below
+`UInt32.size`, `lean_uint64_to_nat` up to `UInt64.size`, then `lean_cstr_to_nat`), a string literal is `stringLet`
 (`lean_mk_string_unchecked`). The string literals and decimal strings of the function lie in the
-final string table of the certificate (`finalMember`).
+final string table of the certificate (`finalMember`). The word boundary and allocator are
+required only for natural values in the word interval, never for the string branch.
 -/
-theorem allocatingLiteralLet
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {frame : Option RootFrame}
-    {invariant : Option (Runtime.State → Prop)}
-    {base : Runtime.Interface}
-    {program : CheckedProgram}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation
-        (clightModel program (LiteralRuntimeLayer.extend base))}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base))}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State
-          (clightModel program (LiteralRuntimeLayer.extend base)) → Prop}
-    {clightTail : List Clight.Statement}
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        (LiteralRuntimeLayer.extend base) functionDeclaration directContext
-        lowered.function)
+theorem allocatingLiteralLetOfWordBoundary
     (literalHeader :
       Clight1.LiteralRuntimeHeader.BoundaryCertificate
         LP64ClightContext.context runtimeHeader)
@@ -343,6 +313,10 @@ theorem allocatingLiteralLet
     {declaration : LetDecl .impure}
     {next : Code .impure}
     {literal : LitValue}
+    (wordBoundary : ∀ value, literal = .nat value → ¬ value < UInt32.size →
+      value < UInt64.size → WordProgramBoundary program)
+    (allocator : ∀ value, literal = .nat value → ¬ value < UInt32.size →
+      value < UInt64.size → Includes WordNatRuntimeLayer.Call (LiteralRuntimeLayer.extend base))
     (valueShape : declaration.value = .lit literal)
     (allocating : (∃ value, literal = .nat value) ∨ ∃ value, literal = .str value)
     (objectType : Direct.isObjectType declaration.type = true)
@@ -359,10 +333,13 @@ theorem allocatingLiteralLet
       resultRelation (.let declaration next) clightTail none
       [FrameReady program (LiteralRuntimeLayer.extend base) targetLocals] := by
   rcases allocating with ⟨value, rfl⟩ | ⟨value, rfl⟩
-  · exact natLiteralLet (base := StringRuntimeLayer.extend base) environment literalHeader
-      literalRefinement finalMember valueShape objectType preserves nextRecursive
+  · exact natLiteralLetOfWordBoundary (base := StringRuntimeLayer.extend base) environment literalHeader
+      literalRefinement finalMember (wordBoundary value rfl) (allocator value rfl) valueShape
+      objectType preserves nextRecursive
   · exact stringLet environment literalHeader.external literalRefinement finalMember valueShape
       objectType preserves nextRecursive
+
+end LiteralLet
 
 end LocatedRecursiveWith
 

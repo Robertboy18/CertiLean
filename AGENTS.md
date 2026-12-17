@@ -7,7 +7,7 @@ general way) from [.claude/skills/certilean/SKILL.md](.claude/skills/certilean/S
 
 ## What this repository is
 
-CertiLean proves, inside Lean's kernel, that the C code Lean 4.35's compiler emits for a function matches the
+CertiLean proves, inside Lean's kernel, that the C code Lean 4.37's compiler emits for a function matches the
 compiler's impure LCNF for it, in a Lean transcription of CompCert 3.18's Clight (level 1), and for some functions that
 it computes the Lean definition (level 3). `certilean f` records the impure LCNF, prints its C with an emitter
 the kernel can run, checks that the text is Lean's, lowers it to Clight and adds the theorems under `f.certified`, or

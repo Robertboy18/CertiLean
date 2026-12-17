@@ -200,8 +200,7 @@ theorem coveredCalleeJoinsEntryRefines (input : Input) (inline : input.inlineClo
   intro inputs initialMemory headroom room typed _ _ _ _ unshared casted
   exact input.coveredCalleeJoinsModuleRefines inline module (by simp) callee rfl
     (List.mem_singleton_self _)
-    ⟨input.declaration_mem, callee.info, callee.context_eq, callee.functionInfo, callee.active,
-      callee.value, callee.functionEmission⟩
+    (callee.sectionMember input.declaration_mem rfl)
     (fun boxed => Nat.not_lt.mpr (of_decide_eq_true unboxed) boxed.1)
     (nonvoid_of_nonvoidCheck nonvoid) CoveredCallsChecked.none (functions := fun _ => none)
     (fun _ _ _ => CallsRefineAt.of_eq_none fun _ _ _ _ _ _ => rfl)

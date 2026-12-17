@@ -187,7 +187,7 @@ noncomputable def resultIsOkOfIdentifiers
         GeneratedMainRuntimeHeaderClight.Operation.result,
         RuntimeHeaderClight.objectPointerType,
         RuntimeHeaderClight.boolType,
-        InitializationHeaderClight.objectPointerType,
+        GeneratedMain.objectPointerType, InitializationHeaderClight.objectPointerType,
         GeneratedMainSimulation.resultIsOkFunction,
         GeneratedMainSimulation.resultIsOkFunctionType,
         ScalarClight.boolType,
@@ -198,7 +198,7 @@ noncomputable def resultIsOkOfIdentifiers
         GeneratedMainRuntimeHeaderClight.Operation.result,
         RuntimeHeaderClight.objectPointerType,
         RuntimeHeaderClight.boolType,
-        InitializationHeaderClight.objectPointerType,
+        GeneratedMain.objectPointerType, InitializationHeaderClight.objectPointerType,
         GeneratedMainSimulation.resultIsOkFunction,
         GeneratedMainSimulation.resultIsOkFunctionType,
         ScalarClight.boolType,
@@ -206,7 +206,7 @@ noncomputable def resultIsOkOfIdentifiers
     evaluateArguments := by
       simpa [GeneratedMainRuntimeHeaderClight.Operation.arguments,
         RuntimeHeaderClight.objectPointerType,
-        InitializationHeaderClight.objectPointerType] using
+        GeneratedMain.objectPointerType, InitializationHeaderClight.objectPointerType] using
         generic.evaluateArguments
     findFunction := generic.findFunction
     functionType := by
@@ -215,7 +215,7 @@ noncomputable def resultIsOkOfIdentifiers
         GeneratedMainRuntimeHeaderClight.Operation.result,
         RuntimeHeaderClight.objectPointerType,
         RuntimeHeaderClight.boolType,
-        InitializationHeaderClight.objectPointerType,
+        GeneratedMain.objectPointerType, InitializationHeaderClight.objectPointerType,
         ScalarClight.boolType] using generic.functionType
     executeCallee := generic.executeCallee
   }
@@ -295,7 +295,7 @@ noncomputable def resultShowError
     GeneratedMainRuntimeHeaderClight.Operation.arguments,
     GeneratedMainRuntimeHeaderClight.Operation.result,
     RuntimeHeaderClight.objectPointerType,
-    InitializationHeaderClight.objectPointerType,
+    GeneratedMain.objectPointerType, InitializationHeaderClight.objectPointerType,
     GeneratedMainSimulation.voidObjectArgumentFunction,
     GeneratedMainSimulation.voidObjectArgumentFunctionType,
     functionIdentifier_eq] using generic
@@ -615,6 +615,6 @@ noncomputable def decRef
     GeneratedMainSimulation.voidObjectArgumentFunction,
     GeneratedMainSimulation.voidObjectArgumentFunctionType,
     RuntimeHeaderClight.objectPointerType,
-    InitializationHeaderClight.objectPointerType] using generic
+    GeneratedMain.objectPointerType, InitializationHeaderClight.objectPointerType] using generic
 
 end CertiLean.EmitC.GeneratedMainOwnershipDecrementResources

@@ -553,7 +553,7 @@ def certify? (hooks : Module.Hooks) (context : Context) (cases : Bool := false) 
       | none => plan statics onces #[] context.code
     | return none
   try
-    let ns := context.f ++ `certified
+    let ns := certileanNamespace (← getEnv) context.f
     let inlineName := ns ++ `inline_closure
     let inlineHeartbeats ← hooks.addTheorem inlineName
       (← mkEq (mkApp (mkConst ``Closing.Input.inlineClosure) context.inputE)

@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Closing.GroundLiteral
+import CertiLean.EndToEnd.Closing.JoinedStatics
 
 /-!
 # The ground statics of the callee route
@@ -467,6 +468,25 @@ def constructorRunsClaim (inputE entryReadyE bodyE staticsE bodyReadyE programE 
   let value := mkApp2 (mkAppN
     (mkConst ``Closing.Input.CalleeEntryReady.groundConstructorInitialRuns)
     initialValue.getAppArgs) checked checked
+  return (type, value)
+
+/-- The same constructor-literal initial-run claim for a joined body. The kernel checks the
+linked-call, object-table, static-read, constructor and literal premises of the existing bridges. -/
+def joinedConstructorRunsClaim (inputE entryReadyE linksE linkedE profileE moduleE bodyE
+    boxesE setterE staticsE programE declarationsE functionE declarationE codeE : Expr)
+    (statics : Array (Name × String)) : MetaM (Expr × Expr) := do
+  let tableType := mkApp (mkConst ``List [.zero])
+    (mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``Name) (mkConst ``Clight.Ident))
+  let checked := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let refines := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.joinGroundRefines_profile)
+    #[inputE, entryReadyE, linksE, linkedE, profileE, moduleE, checked, checked,
+      bodyE, boxesE, setterE]
+  let type := mkAppN (mkConst ``GroundConstructorInitialRuns) #[programE, declarationsE,
+    staticsE, functionE, declarationE, codeE]
+  let value := mkAppN
+    (mkConst ``Closing.Input.CalleeEntryReady.groundConstructorInitialRunsOfRefines)
+    #[inputE, entryReadyE, staticsE, checked, refines, toExpr statics.toList,
+      mkApp2 (mkConst ``Eq.refl [Level.one]) tableType staticsE, checked, checked, checked]
   return (type, value)
 
 /-- The docstring of the ground statics `f.certified.statics` of `f`. -/

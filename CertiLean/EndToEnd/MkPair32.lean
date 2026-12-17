@@ -12,6 +12,7 @@ import CertiLean.EndToEnd.Dispatcher
 import CertiLean.EndToEnd.ParameterEntry
 import CertiLean.Runtime.Concrete.CtorRead
 import CertiLean.Simulation.Concrete.Reads.Entry
+import CertiLean.Simulation.Concrete.Root.Section
 
 /-!
 # End to end: a constructor with a scalar field
@@ -587,29 +588,11 @@ theorem locatedRoot
         lowered continuation entryLocals entryTemps
         (BlockAllocation.entry entryMemory.nextBlock) entryMemory JoinEnv.empty
         (entryState a b z) code (placement runtime continuation)) :=
-  (rootEnvironment projectionIds continuation aFits bFits entry).toLocatedEntry
-    (outerMemory := entryMemory) rfl
-    (baseContext := resolved.context MkPair32.runtime)
-    (declaration := internalDeclaration)
+  (rootEnvironment projectionIds continuation aFits bFits entry).toLocatedSection
+    (outerMemory := entryMemory) rfl functionSectionCertificate declaration_mem
     rfl requireFunction_eq (by decide) value_eq definition_eq
-    (functionSectionCertificate.functionParametersCNamesReady
-      declaration_mem)
-    (functionSectionCertificate.boxedEntryParametersReady declaration_mem)
-    (functionSectionCertificate.codeGeneratedLabelsUnique declaration_mem
-      value_eq)
-    LP64ClightContext.sourceIdentifiersInjective
-    (functionSectionCertificate.codeCNamesReady declaration_mem value_eq)
-    (functionSectionCertificate.codeJoinResolutionReady declaration_mem
-      value_eq)
-    (functionSectionCertificate.codeJumpTypesReady declaration_mem value_eq)
     selfCallsReady
     ⟨partialApplicationsReady runtime⟩
-    (functionSectionCertificate.codeObjectRepresentationsReady
-      declaration_mem value_eq)
-    (functionSectionCertificate.codeScalarBoxingReady declaration_mem
-      value_eq)
-    (functionSectionCertificate.codeReturnTypesReady declaration_mem
-      value_eq)
     (PartialApplicationLocalReadiness.Environment.empty
       ⟨partialApplicationLocalsReady⟩)
 

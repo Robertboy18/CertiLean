@@ -261,29 +261,11 @@ theorem CalleeEntryReady.joinRestrictedRefinesOver (ready : input.CalleeEntryRea
     (fun _ checked => (letSound _ checked).imp JoinCallStep.fap fun data =>
       data.shape.imp_right Or.inl)
     input.program (runtime entry entryHeap)
-  let functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel input.program (runtime entry entryHeap))
-        (clightContext := LP64ClightContext.context) callee.directContext
-        callee.lowered.function := {
-    code := callee.code
-    lowered := callee.lowered
-    continuation := .stop
-    placement := callee.placement
-    function_eq := rfl
-    baseContext := callee.baseContext
-    declaration := callee.declaration
-    info := callee.info
-    sourceIdentifiersInjective := LP64ClightContext.sourceIdentifiersInjective
-    requireFunction := callee.functionInfo
-    active := callee.active
-    value_eq := callee.value
-    emission := callee.functionEmission }
+  let functionNames := callee.functionNames
   let member :
       EmittedFunctionSectionMember input.resolved input.runtime callee.declaration
         callee.placement :=
-    ⟨input.declaration_mem, callee.info, callee.context_eq, callee.functionInfo, callee.active,
-      callee.value, callee.functionEmission⟩
+    callee.sectionMember input.declaration_mem rfl
   intro values state entryState bodyState result typed shaped bound execution
   refine ClightCallRunAt.of_heapBelowNext fun below => ?_
   have invariant := HeapInvariant.bindParams_enter shaped below bound
@@ -312,6 +294,8 @@ theorem CalleeEntryReady.joinRestrictedRefinesOver (ready : input.CalleeEntryRea
     (SourceStateTyped.of_bindParams callee.parameterTypes typed
       (SourceStateTyped.enter _ _) bound)
     invariant (restrict invariant execution)
+    (step := fun _ => False) (extra := []) (fun impossible => False.elim impossible) .done
+    (fun _ _ _ held => held) (fun _ member => absurd member List.not_mem_nil)
 
 end Input
 

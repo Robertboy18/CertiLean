@@ -1392,6 +1392,7 @@ theorem liftDrops
       exact .ordinaryMemberCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 next
   | natCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 _ next =>
       exact .natCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 next
+  | presentedPrimitiveCall allowed => exact absurd allowed Bool.false_ne_true
   | exactCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 _ next =>
       exact .exactCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 next
 

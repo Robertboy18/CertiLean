@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EmitC.Direct.SwitchArms
 import CertiLean.EmitC.Ready.Basic
 import CertiLean.EmitC.Resolve
 import CertiLean.ToClight.Labels
 import CertiLean.EmitC.TailCall
+import CertiLean.Tactic.LoweringCases
 
 /-!
 # Generated-label readiness
@@ -201,15 +203,9 @@ theorem parameterDeclarations_declaredLabels
         .ok statements) :
     Surface.Statements.declaredLabels statements = [] :=
   mapM_declaredLabels parameters (fun parameter statement h => by
-    cases htype : Direct.ofImpureType parameter.type with
-    | error error =>
-        simp only [htype, Bind.bind, Except.bind] at h
-        cases h
-    | ok type =>
-        simp only [htype, Bind.bind, Pure.pure, Except.bind, Except.pure] at h
-        injection h with h
-        subst h
-        rfl) hemitted
+    lowering_cases h with type
+    subst h
+    rfl) hemitted
 
 /-- Variable-allocation declarations contain no C labels. -/
 theorem declareVariables_declaredLabels
@@ -230,111 +226,33 @@ theorem declareVariables_declaredLabels
           subst statements
           rfl
       | false =>
-          cases htype : Direct.ofImpureType declaration.type with
-          | error error =>
-              simp only [Direct.declareVariables, htail,
-                Bool.false_eq_true, ↓reduceIte, htype] at hemitted
-              cases hemitted
-          | ok type =>
-              cases hrest :
-                  Direct.declareVariables context next with
-              | error error =>
-                  simp only [Direct.declareVariables, htail,
-                    Bool.false_eq_true, ↓reduceIte, htype, hrest]
-                    at hemitted
-                  cases hemitted
-              | ok rest =>
-                  have hrestLabels :=
-                    declareVariables_declaredLabels hrest
-                  simp only [Direct.declareVariables, htail,
-                    Bool.false_eq_true, ↓reduceIte, htype, hrest]
-                    at hemitted
-                  injection hemitted with hequal
-                  subst statements
-                  simp [Surface.Statements.declaredLabels,
-                    Surface.Statement.declaredLabels, hrestLabels]
+          lowering_cases hemitted [Direct.declareVariables, htail] with type rest
+          subst hemitted
+          simp [Surface.Statements.declaredLabels, Surface.Statement.declaredLabels,
+            declareVariables_declaredLabels hrest]
   | .fun declaration next purity =>
       cases purity
   | .jp declaration next =>
-      cases hparameters :
-          declaration.params.toList.mapM (fun parameter => do
-            return Surface.Statement.declare .automatic
-              (← Direct.ofImpureType parameter.type)
-              (Direct.binderName parameter.binderName) none) with
-      | error error =>
-          simp only [Direct.declareVariables, hparameters]
-            at hemitted
-          cases hemitted
-      | ok parameterStatements =>
-          cases hrest :
-              Direct.declareVariables context next with
-          | error error =>
-              simp only [Direct.declareVariables, hparameters, hrest]
-                at hemitted
-              cases hemitted
-          | ok rest =>
-              have hparameterLabels :=
-                parameterDeclarations_declaredLabels hparameters
-              have hrestLabels :=
-                declareVariables_declaredLabels hrest
-              simp only [Direct.declareVariables, hparameters, hrest]
-                at hemitted
-              injection hemitted with hequal
-              subst statements
-              rw [surfaceDeclaredLabels_append,
-                hparameterLabels, hrestLabels]
-              rfl
-  | .jmp fvarId arguments =>
+      lowering_cases hemitted [Direct.declareVariables] with parameterStatements rest
+      subst hemitted
+      rw [surfaceDeclaredLabels_append, parameterDeclarations_declaredLabels hparameterStatements,
+        declareVariables_declaredLabels hrest]
+      rfl
+  | .jmp _ _
+  | .cases _
+  | .return _
+  | .unreach _ =>
       simp only [Direct.declareVariables] at hemitted
       injection hemitted with hequal
       subst statements
       rfl
-  | .cases caseData =>
-      simp only [Direct.declareVariables] at hemitted
-      injection hemitted with hequal
-      subst statements
-      rfl
-  | .return fvarId =>
-      simp only [Direct.declareVariables] at hemitted
-      injection hemitted with hequal
-      subst statements
-      rfl
-  | .unreach type =>
-      simp only [Direct.declareVariables] at hemitted
-      injection hemitted with hequal
-      subst statements
-      rfl
-  | .oset objectId index argument next purity =>
-      have hnext :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using hemitted
-      exact declareVariables_declaredLabels hnext
-  | .uset objectId index valueId next purity =>
-      have hnext :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using hemitted
-      exact declareVariables_declaredLabels hnext
-  | .sset objectId wordIndex offset valueId type next purity =>
-      have hnext :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using hemitted
-      exact declareVariables_declaredLabels hnext
-  | .setTag fvarId tag next purity =>
-      have hnext :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using hemitted
-      exact declareVariables_declaredLabels hnext
-  | .inc fvarId count check persistent next purity =>
-      have hnext :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using hemitted
-      exact declareVariables_declaredLabels hnext
-  | .dec fvarId count check persistent objects next purity =>
-      have hnext :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using hemitted
-      exact declareVariables_declaredLabels hnext
-  | .del fvarId next purity =>
+  | .oset _ _ _ next _
+  | .uset _ _ _ next _
+  | .sset _ _ _ _ _ next _
+  | .setTag _ _ next _
+  | .inc _ _ _ _ next _
+  | .dec _ _ _ _ _ next _
+  | .del _ next _ =>
       have hnext :
           Direct.declareVariables context next = .ok statements := by
         simpa only [Direct.declareVariables] using hemitted
@@ -439,15 +357,9 @@ theorem ctorSetStatements_declaredLabels
     arguments.zipIdx ?_ ?_
   · intro input statement hstatement
     rcases input with ⟨argument, index⟩
-    cases hliteral : Direct.natLiteral context index with
-    | error error =>
-        simp only [hliteral] at hstatement
-        cases hstatement
-    | ok literal =>
-        simp only [hliteral] at hstatement
-        injection hstatement with hequal
-        subst statement
-        rfl
+    lowering_cases hstatement with literal
+    subst hstatement
+    rfl
   · simpa only [Direct.ctorSetStatements] using hemitted
 
 /-- Constructor-field release statements introduce no labels. -/
@@ -466,15 +378,9 @@ theorem constructorReleases_declaredLabels
     Surface.Statements.declaredLabels statements = [] := by
   refine mapM_declaredLabels indices ?_ hemitted
   intro index statement hstatement
-  cases hliteral : Direct.natLiteral context index with
-  | error error =>
-      simp only [hliteral] at hstatement
-      cases hstatement
-  | ok literal =>
-      simp only [hliteral] at hstatement
-      injection hstatement with hequal
-      subst statement
-      rfl
+  lowering_cases hstatement with literal
+  subst hstatement
+  rfl
 
 /-- Closure-environment stores introduce no labels. -/
 theorem closureSetStatements_declaredLabels
@@ -493,15 +399,9 @@ theorem closureSetStatements_declaredLabels
   refine mapM_declaredLabels arguments ?_ hemitted
   intro input statement hstatement
   rcases input with ⟨argument, index⟩
-  cases hliteral : Direct.natLiteral context index with
-  | error error =>
-      simp only [hliteral] at hstatement
-      cases hstatement
-  | ok literal =>
-      simp only [hliteral] at hstatement
-      injection hstatement with hequal
-      subst statement
-      rfl
+  lowering_cases hstatement with literal
+  subst hstatement
+  rfl
 
 /-- Ordinary let-value emission introduces no C labels. -/
 theorem emitLet_declaredLabels
@@ -625,15 +525,9 @@ theorem jumpAssignments_declaredLabels
         .ok statements) :
     Surface.Statements.declaredLabels statements = [] :=
   mapM_declaredLabels assignments (fun assignment statement h => by
-    cases hparameter : Direct.parameterExpression assignment.1 with
-    | error error =>
-        simp only [hparameter, Bind.bind, Except.bind] at h
-        cases h
-    | ok parameter =>
-        simp only [hparameter, Bind.bind, Pure.pure, Except.bind, Except.pure] at h
-        injection h with h
-        subst h
-        rfl) hemitted
+    lowering_cases h with parameter
+    subst h
+    rfl) hemitted
 
 mutual
 
@@ -658,87 +552,16 @@ mutual
         subst arms
         simp [Surface.Arms.declaredLabels,
           Alternatives.emittedLabels]
-    | [.ctorAlt info code] =>
-        cases hbody : Direct.emitCode context code with
-        | error error =>
-            simp only [Direct.emitSwitchArms, hbody] at hemitted
-            cases hemitted
-        | ok body =>
-            have hbodyLabels :=
-              emitCode_declaredLabels hbody
-            cases replaceFinal <;>
-              simp only [Direct.emitSwitchArms, hbody] at hemitted <;>
-              injection hemitted with hequal <;>
-              subst arms <;>
-              simp [Surface.Arms.declaredLabels,
-                Surface.Statements.declaredLabels,
-                Alternatives.emittedLabels, hbodyLabels]
-    | [.default code] =>
-        cases hbody : Direct.emitCode context code with
-        | error error =>
-            simp only [Direct.emitSwitchArms, hbody] at hemitted
-            cases hemitted
-        | ok body =>
-            have hbodyLabels :=
-              emitCode_declaredLabels hbody
-            simp only [Direct.emitSwitchArms, hbody] at hemitted
-            injection hemitted with hequal
-            subst arms
-            simp [Surface.Arms.declaredLabels,
-              Surface.Statements.declaredLabels,
-              Alternatives.emittedLabels, hbodyLabels]
-    | .ctorAlt info code :: next :: alternatives =>
-        cases hbody : Direct.emitCode context code with
-        | error error =>
-            simp only [Direct.emitSwitchArms, hbody] at hemitted
-            cases hemitted
-        | ok body =>
-            cases hrest :
-                Direct.emitSwitchArms context replaceFinal
-                  (next :: alternatives) with
-            | error error =>
-                simp only [Direct.emitSwitchArms, hbody, hrest]
-                  at hemitted
-                cases hemitted
-            | ok rest =>
-                have hbodyLabels :=
-                  emitCode_declaredLabels hbody
-                have hrestLabels :=
-                  emitSwitchArms_declaredLabels hrest
-                simp only [Direct.emitSwitchArms, hbody, hrest]
-                  at hemitted
-                injection hemitted with hequal
-                subst arms
-                simp [Surface.Arms.declaredLabels,
-                  Surface.Statements.declaredLabels,
-                  Alternatives.emittedLabels, hbodyLabels,
-                  hrestLabels]
-    | .default code :: next :: alternatives =>
-        cases hbody : Direct.emitCode context code with
-        | error error =>
-            simp only [Direct.emitSwitchArms, hbody] at hemitted
-            cases hemitted
-        | ok body =>
-            cases hrest :
-                Direct.emitSwitchArms context replaceFinal
-                  (next :: alternatives) with
-            | error error =>
-                simp only [Direct.emitSwitchArms, hbody, hrest]
-                  at hemitted
-                cases hemitted
-            | ok rest =>
-                have hbodyLabels :=
-                  emitCode_declaredLabels hbody
-                have hrestLabels :=
-                  emitSwitchArms_declaredLabels hrest
-                simp only [Direct.emitSwitchArms, hbody, hrest]
-                  at hemitted
-                injection hemitted with hequal
-                subst arms
-                simp [Surface.Arms.declaredLabels,
-                  Surface.Statements.declaredLabels,
-                  Alternatives.emittedLabels, hbodyLabels,
-                  hrestLabels]
+    | .ctorAlt info code :: alternatives =>
+        obtain ⟨body, rest, hbody, hrest, rfl⟩ := Direct.emitSwitchArms_ctorAlt_ok hemitted
+        simp [Surface.Arms.declaredLabels, Surface.Statements.declaredLabels,
+          Alternatives.emittedLabels, emitCode_declaredLabels hbody,
+          emitSwitchArms_declaredLabels hrest]
+    | .default code :: alternatives =>
+        obtain ⟨body, rest, hbody, hrest, rfl⟩ := Direct.emitSwitchArms_default_ok hemitted
+        simp [Surface.Arms.declaredLabels, Surface.Statements.declaredLabels,
+          Alternatives.emittedLabels, emitCode_declaredLabels hbody,
+          emitSwitchArms_declaredLabels hrest]
 
   termination_by
     6 * sizeOf alternatives + 1
@@ -773,96 +596,28 @@ mutual
             .ok statement) :
         statement.declaredLabels =
           Alternatives.emittedLabels context alternatives := by
-      cases harms :
-          Direct.emitSwitchArms context
-            (Direct.switchReplacesFinal alternatives)
-            alternatives with
-      | error error =>
-          rw [harms] at hswitch
-          cases hswitch
-      | ok arms =>
-          have harmsLabels :=
-            emitSwitchArms_declaredLabels harms
-          rw [harms] at hswitch
-          injection hswitch with hequal
-          subst statement
-          simpa [Surface.Statement.declaredLabels] using harmsLabels
+      lowering_cases hswitch with arms
+      subst hswitch
+      simpa [Surface.Statement.declaredLabels] using emitSwitchArms_declaredLabels harms
     match alternatives with
-    | [] =>
+    | []
+    | [.ctorAlt _ _]
+    | [.default _]
+    | .default _ :: _ :: []
+    | _ :: _ :: _ :: _ =>
         exact switchCase
           (by simpa only [Direct.emitCaseAlternatives] using hemitted)
-    | [.ctorAlt info code] =>
-        exact switchCase
-          (by simpa only [Direct.emitCaseAlternatives] using hemitted)
-    | [.default code] =>
-        exact switchCase
-          (by simpa only [Direct.emitCaseAlternatives] using hemitted)
-    | .ctorAlt info thenCode :: .ctorAlt _ elseCode :: [] =>
-        cases hthen : Direct.emitCode context thenCode with
-        | error error =>
-            simp only [Direct.emitCaseAlternatives, hthen] at hemitted
-            cases hemitted
-        | ok thenBranch =>
-            cases helse : Direct.emitCode context elseCode with
-            | error error =>
-                simp only [Direct.emitCaseAlternatives, hthen, helse]
-                  at hemitted
-                cases hemitted
-            | ok elseBranch =>
-                cases hliteral :
-                    Direct.natLiteral context info.cidx with
-                | error error =>
-                    simp only [Direct.emitCaseAlternatives, hthen,
-                      helse, hliteral] at hemitted
-                    cases hemitted
-                | ok literal =>
-                    have hthenLabels :=
-                      emitCode_declaredLabels hthen
-                    have helseLabels :=
-                      emitCode_declaredLabels helse
-                    simp only [Direct.emitCaseAlternatives, hthen,
-                      helse, hliteral] at hemitted
-                    injection hemitted with hequal
-                    subst statement
-                    simp [Surface.Statement.declaredLabels,
-                      Alternatives.emittedLabels, hthenLabels,
-                      helseLabels]
+    | .ctorAlt info thenCode :: .ctorAlt _ elseCode :: []
     | .ctorAlt info thenCode :: .default elseCode :: [] =>
-        cases hthen : Direct.emitCode context thenCode with
-        | error error =>
-            simp only [Direct.emitCaseAlternatives, hthen] at hemitted
-            cases hemitted
-        | ok thenBranch =>
-            cases helse : Direct.emitCode context elseCode with
-            | error error =>
-                simp only [Direct.emitCaseAlternatives, hthen, helse]
-                  at hemitted
-                cases hemitted
-            | ok elseBranch =>
-                cases hliteral :
-                    Direct.natLiteral context info.cidx with
-                | error error =>
-                    simp only [Direct.emitCaseAlternatives, hthen,
-                      helse, hliteral] at hemitted
-                    cases hemitted
-                | ok literal =>
-                    have hthenLabels :=
-                      emitCode_declaredLabels hthen
-                    have helseLabels :=
-                      emitCode_declaredLabels helse
-                    simp only [Direct.emitCaseAlternatives, hthen,
-                      helse, hliteral] at hemitted
-                    injection hemitted with hequal
-                    subst statement
-                    simp [Surface.Statement.declaredLabels,
-                      Alternatives.emittedLabels, hthenLabels,
-                      helseLabels]
-    | .default firstCode :: second :: [] =>
-        exact switchCase
-          (by simpa only [Direct.emitCaseAlternatives] using hemitted)
-    | first :: second :: third :: remaining =>
-        exact switchCase
-          (by simpa only [Direct.emitCaseAlternatives] using hemitted)
+        lowering_cases hemitted [Direct.emitCaseAlternatives] with thenBranch elseBranch literal
+        subst hemitted
+        have hthenLabels :=
+          emitCode_declaredLabels hthenBranch
+        have helseLabels :=
+          emitCode_declaredLabels helseBranch
+        simp [Surface.Statement.declaredLabels,
+          Alternatives.emittedLabels, hthenLabels,
+          helseLabels]
 
   termination_by
     6 * sizeOf alternatives + 2
@@ -885,13 +640,8 @@ mutual
             Alternatives.emittedLabels context alternatives := by
     match cases with
     | .mk typeName resultType discriminant ⟨alternatives⟩ =>
-        cases htag : Direct.emitTag context discriminant with
-        | error error =>
-            simp only [Direct.emitCases, htag] at hemitted
-            cases hemitted
-        | ok tag =>
-            simp only [Direct.emitCases, htag] at hemitted
-            exact emitCaseAlternatives_declaredLabels hemitted
+        lowering_cases hemitted [Direct.emitCases] with tag
+        exact emitCaseAlternatives_declaredLabels hemitted
 
   termination_by
     6 * sizeOf cases + 3
@@ -918,48 +668,15 @@ mutual
         cases htail :
             Direct.isTailCall context (.let declaration next) with
         | true =>
-            cases htailEmission :
-                Direct.emitTailCall context declaration with
-            | error error =>
-                simp only [Direct.emitBasicBlock, htail,
-                  htailEmission] at hemitted
-                cases hemitted
-            | ok tailStatements =>
-                have htailLabels :=
-                  emitTailCall_declaredLabels htailEmission
-                simp only [Direct.emitBasicBlock, htail,
-                  htailEmission] at hemitted
-                injection hemitted with hequal
-                subst statements
-                simpa [Code.basicBlockLabels, htail] using
-                  htailLabels
+            lowering_cases hemitted [Direct.emitBasicBlock, htail]
+            simpa [Code.basicBlockLabels, htail] using
+              emitTailCall_declaredLabels hemitted
         | false =>
-            cases hlet : Direct.emitLet context declaration with
-            | error error =>
-                simp only [Direct.emitBasicBlock, htail,
-                  Bool.false_eq_true, ↓reduceIte, hlet] at hemitted
-                cases hemitted
-            | ok letStatements =>
-                cases hnext :
-                    Direct.emitBasicBlock context next with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, htail,
-                      Bool.false_eq_true, ↓reduceIte, hlet, hnext]
-                      at hemitted
-                    cases hemitted
-                | ok nextStatements =>
-                    have hletLabels :=
-                      emitLet_declaredLabels hlet
-                    have hnextLabels :=
-                      emitBasicBlock_declaredLabels hnext
-                    simp only [Direct.emitBasicBlock, htail,
-                      Bool.false_eq_true, ↓reduceIte, hlet, hnext]
-                      at hemitted
-                    injection hemitted with hequal
-                    subst statements
-                    rw [surfaceDeclaredLabels_append, hletLabels,
-                      hnextLabels]
-                    simp [Code.basicBlockLabels, htail]
+            lowering_cases hemitted [Direct.emitBasicBlock, htail] with letStatements nextStatements
+            subst hemitted
+            rw [surfaceDeclaredLabels_append, emitLet_declaredLabels hletStatements,
+              emitBasicBlock_declaredLabels hnextStatements]
+            simp [Code.basicBlockLabels, htail]
     | .fun declaration next purity =>
         cases purity
     | .jp declaration next =>
@@ -979,31 +696,10 @@ mutual
             simpa only [Code.basicBlockLabels] using
               emitBasicBlock_declaredLabels hnext
         | false =>
-            cases hincrement :
-                Direct.emitIncrement context fvarId count check with
-            | error error =>
-                simp only [Direct.emitBasicBlock, hincrement]
-                  at hemitted
-                cases hemitted
-            | ok increment =>
-                cases hnext :
-                    Direct.emitBasicBlock context next with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, hincrement,
-                      hnext] at hemitted
-                    cases hemitted
-                | ok nextStatements =>
-                    have hincrementLabels :=
-                      emitIncrement_declaredLabels hincrement
-                    have hnextLabels :=
-                      emitBasicBlock_declaredLabels hnext
-                    simp only [Direct.emitBasicBlock, hincrement,
-                      hnext] at hemitted
-                    injection hemitted with hequal
-                    subst statements
-                    simp [Surface.Statements.declaredLabels,
-                      hincrementLabels, hnextLabels,
-                      Code.basicBlockLabels]
+            lowering_cases hemitted [Direct.emitBasicBlock] with increment nextStatements
+            subst hemitted
+            simp [Surface.Statements.declaredLabels, emitIncrement_declaredLabels hincrement,
+              emitBasicBlock_declaredLabels hnextStatements, Code.basicBlockLabels]
     | .dec fvarId count check persistent objects next purity =>
         cases persistent with
         | true =>
@@ -1015,252 +711,48 @@ mutual
             simpa only [Code.basicBlockLabels] using
               emitBasicBlock_declaredLabels hnext
         | false =>
-            cases hdecrement :
-                Direct.emitDecrement
-                  context fvarId count check objects with
-            | error error =>
-                simp only [Direct.emitBasicBlock, hdecrement]
-                  at hemitted
-                cases hemitted
-            | ok decrement =>
-                cases hnext :
-                    Direct.emitBasicBlock context next with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, hdecrement,
-                      hnext] at hemitted
-                    cases hemitted
-                | ok nextStatements =>
-                    have hdecrementLabels :=
-                      emitDecrement_declaredLabels hdecrement
-                    have hnextLabels :=
-                      emitBasicBlock_declaredLabels hnext
-                    simp only [Direct.emitBasicBlock, hdecrement,
-                      hnext] at hemitted
-                    injection hemitted with hequal
-                    subst statements
-                    simp [Surface.Statements.declaredLabels,
-                      hdecrementLabels, hnextLabels,
-                      Code.basicBlockLabels]
+            lowering_cases hemitted [Direct.emitBasicBlock] with decrement nextStatements
+            subst hemitted
+            simp [Surface.Statements.declaredLabels, emitDecrement_declaredLabels hdecrement,
+              emitBasicBlock_declaredLabels hnextStatements, Code.basicBlockLabels]
     | .del fvarId next purity =>
-        cases hlocal : context.local fvarId with
-        | error error =>
-            simp only [Direct.emitBasicBlock, hlocal] at hemitted
-            cases hemitted
-        | ok value =>
-            cases hnext :
-                Direct.emitBasicBlock context next with
-            | error error =>
-                simp only [Direct.emitBasicBlock, hlocal, hnext]
-                  at hemitted
-                cases hemitted
-            | ok nextStatements =>
-                have hnextLabels :=
-                  emitBasicBlock_declaredLabels hnext
-                simp only [Direct.emitBasicBlock, hlocal, hnext]
-                  at hemitted
-                injection hemitted with hequal
-                subst statements
-                simp [Surface.Statements.declaredLabels,
-                  Surface.Statement.declaredLabels, hnextLabels,
-                  Code.basicBlockLabels]
+        lowering_cases hemitted [Direct.emitBasicBlock] with _ nextStatements
+        subst hemitted
+        have hnextLabels := emitBasicBlock_declaredLabels hnextStatements
+        simp [Surface.Statements.declaredLabels, Surface.Statement.declaredLabels, hnextLabels, Code.basicBlockLabels]
     | .setTag fvarId tag next purity =>
-        cases hlocal : context.local fvarId with
-        | error error =>
-            simp only [Direct.emitBasicBlock, hlocal] at hemitted
-            cases hemitted
-        | ok value =>
-            cases htag : Direct.natLiteral context tag with
-            | error error =>
-                simp only [Direct.emitBasicBlock, hlocal, htag]
-                  at hemitted
-                cases hemitted
-            | ok tagExpression =>
-                cases hnext :
-                    Direct.emitBasicBlock context next with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, hlocal, htag,
-                      hnext] at hemitted
-                    cases hemitted
-                | ok nextStatements =>
-                    have hnextLabels :=
-                      emitBasicBlock_declaredLabels hnext
-                    simp only [Direct.emitBasicBlock, hlocal, htag,
-                      hnext] at hemitted
-                    injection hemitted with hequal
-                    subst statements
-                    simp [Surface.Statements.declaredLabels,
-                      Surface.Statement.declaredLabels, hnextLabels,
-                      Code.basicBlockLabels]
-    | .oset objectId index argument next purity =>
-        cases hobject : context.local objectId with
-        | error error =>
-            simp only [Direct.emitBasicBlock, hobject] at hemitted
-            cases hemitted
-        | ok object =>
-            cases hvalue : Direct.emitArg context argument with
-            | error error =>
-                simp only [Direct.emitBasicBlock, hobject, hvalue]
-                  at hemitted
-                cases hemitted
-            | ok value =>
-                cases hindex : Direct.natLiteral context index with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, hobject,
-                      hvalue, hindex] at hemitted
-                    cases hemitted
-                | ok indexExpression =>
-                    cases hnext :
-                        Direct.emitBasicBlock context next with
-                    | error error =>
-                        simp only [Direct.emitBasicBlock, hobject,
-                          hvalue, hindex, hnext] at hemitted
-                        cases hemitted
-                    | ok nextStatements =>
-                        have hnextLabels :=
-                          emitBasicBlock_declaredLabels hnext
-                        simp only [Direct.emitBasicBlock, hobject,
-                          hvalue, hindex, hnext] at hemitted
-                        injection hemitted with hequal
-                        subst statements
-                        simp [Surface.Statements.declaredLabels,
-                          Surface.Statement.declaredLabels,
-                          hnextLabels, Code.basicBlockLabels]
-    | .uset objectId index valueId next purity =>
-        cases hobject : context.local objectId with
-        | error error =>
-            simp only [Direct.emitBasicBlock, hobject] at hemitted
-            cases hemitted
-        | ok object =>
-            cases hvalue : context.local valueId with
-            | error error =>
-                simp only [Direct.emitBasicBlock, hobject, hvalue]
-                  at hemitted
-                cases hemitted
-            | ok value =>
-                cases hindex : Direct.natLiteral context index with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, hobject,
-                      hvalue, hindex] at hemitted
-                    cases hemitted
-                | ok indexExpression =>
-                    cases hnext :
-                        Direct.emitBasicBlock context next with
-                    | error error =>
-                        simp only [Direct.emitBasicBlock, hobject,
-                          hvalue, hindex, hnext] at hemitted
-                        cases hemitted
-                    | ok nextStatements =>
-                        have hnextLabels :=
-                          emitBasicBlock_declaredLabels hnext
-                        simp only [Direct.emitBasicBlock, hobject,
-                          hvalue, hindex, hnext] at hemitted
-                        injection hemitted with hequal
-                        subst statements
-                        simp [Surface.Statements.declaredLabels,
-                          Surface.Statement.declaredLabels,
-                          hnextLabels, Code.basicBlockLabels]
+        lowering_cases hemitted [Direct.emitBasicBlock] with _ _ nextStatements
+        subst hemitted
+        have hnextLabels := emitBasicBlock_declaredLabels hnextStatements
+        simp [Surface.Statements.declaredLabels, Surface.Statement.declaredLabels, hnextLabels, Code.basicBlockLabels]
+    | .oset _ _ _ _ _
+    | .uset _ _ _ _ _ =>
+        lowering_cases hemitted [Direct.emitBasicBlock] with _ _ _ nextStatements
+        subst hemitted
+        have hnextLabels := emitBasicBlock_declaredLabels hnextStatements
+        simp [Surface.Statements.declaredLabels, Surface.Statement.declaredLabels, hnextLabels, Code.basicBlockLabels]
     | .sset objectId wordIndex offset valueId type next purity =>
-        cases hupdate :
-            Direct.emitScalarUpdate
-              context objectId wordIndex offset valueId type with
-        | error error =>
-            simp only [Direct.emitBasicBlock, hupdate] at hemitted
-            cases hemitted
-        | ok update =>
-            cases hnext :
-                Direct.emitBasicBlock context next with
-            | error error =>
-                simp only [Direct.emitBasicBlock, hupdate, hnext]
-                  at hemitted
-                cases hemitted
-            | ok nextStatements =>
-                have hupdateLabels :=
-                  emitScalarUpdate_declaredLabels hupdate
-                have hnextLabels :=
-                  emitBasicBlock_declaredLabels hnext
-                simp only [Direct.emitBasicBlock, hupdate, hnext]
-                  at hemitted
-                injection hemitted with hequal
-                subst statements
-                simp [Surface.Statements.declaredLabels,
-                  hupdateLabels, hnextLabels,
-                  Code.basicBlockLabels]
+        lowering_cases hemitted [Direct.emitBasicBlock] with update nextStatements
+        subst hemitted
+        simp [Surface.Statements.declaredLabels, emitScalarUpdate_declaredLabels hupdate,
+          emitBasicBlock_declaredLabels hnextStatements, Code.basicBlockLabels]
     | .cases (.mk typeName resultType discriminant
           ⟨alternatives⟩) =>
-        cases hcases :
-            Direct.emitCases context
-              (.mk typeName resultType discriminant
-                ⟨alternatives⟩) with
-        | error error =>
-            simp only [Direct.emitBasicBlock, hcases] at hemitted
-            cases hemitted
-        | ok caseStatement =>
-            have hcaseLabels :=
-              emitCases_declaredLabels hcases
-            simp only [Direct.emitBasicBlock, hcases] at hemitted
-            injection hemitted with hequal
-            subst statements
-            simpa [Surface.Statements.declaredLabels,
-              Code.basicBlockLabels] using hcaseLabels
+        lowering_cases hemitted [Direct.emitBasicBlock] with caseStatement
+        subst hemitted
+        simpa [Surface.Statements.declaredLabels,
+          Code.basicBlockLabels] using emitCases_declaredLabels hcaseStatement
     | .return fvarId =>
-        cases hlocal : context.local fvarId with
-        | error error =>
-            simp only [Direct.emitBasicBlock, hlocal] at hemitted
-            cases hemitted
-        | ok value =>
-            simp only [Direct.emitBasicBlock, hlocal] at hemitted
-            injection hemitted with hequal
-            subst statements
-            simp [Surface.Statements.declaredLabels,
-              Surface.Statement.declaredLabels,
-              Code.basicBlockLabels]
+        lowering_cases hemitted [Direct.emitBasicBlock] with _
+        subst hemitted
+        simp [Surface.Statements.declaredLabels,
+          Surface.Statement.declaredLabels,
+          Code.basicBlockLabels]
     | .jmp fvarId arguments =>
-        cases hjoin : context.joinInfo fvarId with
-        | none =>
-            simp only [Direct.emitBasicBlock, hjoin] at hemitted
-            cases hemitted
-        | some join =>
-            cases harity :
-                arguments.size != join.params.size with
-            | true =>
-                simp only [Direct.emitBasicBlock, hjoin, harity,
-                  ite_true] at hemitted
-                cases hemitted
-            | false =>
-                cases hvalues : Direct.emitArgs context arguments with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, hjoin, harity,
-                      Bool.false_eq_true, ↓reduceIte, hvalues]
-                      at hemitted
-                    cases hemitted
-                | ok values =>
-                    cases hassignments :
-                        (join.params.toList.zip values).mapM
-                          (fun assignment => do
-                            return Surface.Statement.assign
-                              (← Direct.parameterExpression
-                                assignment.1)
-                              assignment.2) with
-                    | error error =>
-                        simp only [Direct.emitBasicBlock, hjoin,
-                          harity, Bool.false_eq_true, ↓reduceIte,
-                          hvalues, Bind.bind, Except.bind] at hemitted
-                        erw [hassignments] at hemitted
-                        cases hemitted
-                    | ok assignments =>
-                        have hassignmentLabels :=
-                          jumpAssignments_declaredLabels hassignments
-                        simp only [Direct.emitBasicBlock, hjoin,
-                          harity, Bool.false_eq_true, ↓reduceIte,
-                          hvalues, Bind.bind, Except.bind] at hemitted
-                        erw [hassignments] at hemitted
-                        injection hemitted with hequal
-                        subst statements
-                        rw [surfaceDeclaredLabels_append,
-                          hassignmentLabels]
-                        simp [Surface.Statements.declaredLabels,
-                          Surface.Statement.declaredLabels,
-                          Code.basicBlockLabels]
+        obtain ⟨join, _, _, -, -, -, hassignments, rfl⟩ := Direct.emitBasicBlock_jmp_ok hemitted
+        rw [surfaceDeclaredLabels_append, jumpAssignments_declaredLabels hassignments]
+        simp [Surface.Statements.declaredLabels, Surface.Statement.declaredLabels,
+          Code.basicBlockLabels]
     | .unreach type =>
         simp only [Direct.emitBasicBlock] at hemitted
         injection hemitted with hequal
@@ -1291,31 +783,18 @@ mutual
         Code.joinPointLabels context code := by
     match code with
     | .jp (.mk type name params value bodyCode) next =>
-        cases hbody : Direct.emitCode context bodyCode with
-        | error error =>
-            simp only [Direct.emitJoinPoints, hbody] at hemitted
-            cases hemitted
-        | ok body =>
-            cases hrest :
-                Direct.emitJoinPoints context next with
-            | error error =>
-                simp only [Direct.emitJoinPoints, hbody, hrest]
-                  at hemitted
-                cases hemitted
-            | ok rest =>
-                have hbodyLabels :=
-                  emitCode_declaredLabels hbody
-                have hrestLabels :=
-                  emitJoinPoints_declaredLabels hrest
-                simp only [Direct.emitJoinPoints, hbody, hrest]
-                  at hemitted
-                injection hemitted with hequal
-                subst statements
-                simp [Surface.Statements.declaredLabels,
-                  Surface.Statement.declaredLabels,
-                  Code.joinPointLabels, hbodyLabels,
-                  hrestLabels]
-    | .let declaration next =>
+        lowering_cases hemitted [Direct.emitJoinPoints] with body rest
+        subst hemitted
+        simp [Surface.Statements.declaredLabels, Surface.Statement.declaredLabels,
+          Code.joinPointLabels, emitCode_declaredLabels hbody, emitJoinPoints_declaredLabels hrest]
+    | .let _ next
+    | .oset _ _ _ next _
+    | .uset _ _ _ next _
+    | .sset _ _ _ _ _ next _
+    | .setTag _ _ next _
+    | .inc _ _ _ _ next _
+    | .dec _ _ _ _ _ next _
+    | .del _ next _ =>
         have hnext :
             Direct.emitJoinPoints context next = .ok statements := by
           simpa only [Direct.emitJoinPoints] using hemitted
@@ -1323,72 +802,15 @@ mutual
           emitJoinPoints_declaredLabels hnext
     | .fun declaration next purity =>
         cases purity
-    | .jmp fvarId arguments =>
+    | .jmp _ _
+    | .cases _
+    | .return _
+    | .unreach _ =>
         simp only [Direct.emitJoinPoints] at hemitted
         injection hemitted with hequal
         subst statements
         simp [Surface.Statements.declaredLabels,
           Code.joinPointLabels]
-    | .cases caseData =>
-        simp only [Direct.emitJoinPoints] at hemitted
-        injection hemitted with hequal
-        subst statements
-        simp [Surface.Statements.declaredLabels,
-          Code.joinPointLabels]
-    | .return fvarId =>
-        simp only [Direct.emitJoinPoints] at hemitted
-        injection hemitted with hequal
-        subst statements
-        simp [Surface.Statements.declaredLabels,
-          Code.joinPointLabels]
-    | .unreach type =>
-        simp only [Direct.emitJoinPoints] at hemitted
-        injection hemitted with hequal
-        subst statements
-        simp [Surface.Statements.declaredLabels,
-          Code.joinPointLabels]
-    | .oset objectId index argument next purity =>
-        have hnext :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using hemitted
-        simpa only [Code.joinPointLabels] using
-          emitJoinPoints_declaredLabels hnext
-    | .uset objectId index valueId next purity =>
-        have hnext :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using hemitted
-        simpa only [Code.joinPointLabels] using
-          emitJoinPoints_declaredLabels hnext
-    | .sset objectId wordIndex offset valueId type next purity =>
-        have hnext :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using hemitted
-        simpa only [Code.joinPointLabels] using
-          emitJoinPoints_declaredLabels hnext
-    | .setTag fvarId tag next purity =>
-        have hnext :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using hemitted
-        simpa only [Code.joinPointLabels] using
-          emitJoinPoints_declaredLabels hnext
-    | .inc fvarId count check persistent next purity =>
-        have hnext :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using hemitted
-        simpa only [Code.joinPointLabels] using
-          emitJoinPoints_declaredLabels hnext
-    | .dec fvarId count check persistent objects next purity =>
-        have hnext :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using hemitted
-        simpa only [Code.joinPointLabels] using
-          emitJoinPoints_declaredLabels hnext
-    | .del fvarId next purity =>
-        have hnext :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using hemitted
-        simpa only [Code.joinPointLabels] using
-          emitJoinPoints_declaredLabels hnext
 
   termination_by
     6 * sizeOf code + 3
@@ -1410,40 +832,11 @@ mutual
         Direct.emitCode context code = .ok statement) :
       statement.declaredLabels =
         Code.emittedLabels context code := by
-    cases hdeclarations :
-        Direct.declareVariables context code with
-    | error error =>
-        simp only [Direct.emitCode, hdeclarations] at hemitted
-        cases hemitted
-    | ok declarationStatements =>
-        cases hbasic :
-            Direct.emitBasicBlock context code with
-        | error error =>
-            simp only [Direct.emitCode, hdeclarations, hbasic]
-              at hemitted
-            cases hemitted
-        | ok basicStatements =>
-            cases hjoins :
-                Direct.emitJoinPoints context code with
-            | error error =>
-                simp only [Direct.emitCode, hdeclarations, hbasic,
-                  hjoins] at hemitted
-                cases hemitted
-            | ok joinStatements =>
-                have hdeclarationLabels :=
-                  declareVariables_declaredLabels hdeclarations
-                have hbasicLabels :=
-                  emitBasicBlock_declaredLabels hbasic
-                have hjoinLabels :=
-                  emitJoinPoints_declaredLabels hjoins
-                simp only [Direct.emitCode, hdeclarations, hbasic,
-                  hjoins] at hemitted
-                injection hemitted with hequal
-                subst statement
-                simp [Surface.Statement.declaredLabels,
-                  surfaceDeclaredLabels_append,
-                  hdeclarationLabels, hbasicLabels,
-                  hjoinLabels, Code.emittedLabels]
+    lowering_cases hemitted [Direct.emitCode] with declarations basic joins
+    subst hemitted
+    simp [Surface.Statement.declaredLabels, surfaceDeclaredLabels_append,
+      declareVariables_declaredLabels hdeclarations, emitBasicBlock_declaredLabels hbasic,
+      emitJoinPoints_declaredLabels hjoins, Code.emittedLabels]
 
   termination_by
     6 * sizeOf code + 5
@@ -1505,6 +898,7 @@ inductive CheckError where
 section ByteComparisons
 
 attribute [local instance high] CertiLean.EmitC.Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 /- The string comparisons of this check decide the C names by their UTF-8 bytes (`Utf8.decEq`, which is
 `instDecidableEqString` by `Utf8.decEq_eq`), so that a kernel evaluation of an entry check does not decide

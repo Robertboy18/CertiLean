@@ -118,7 +118,7 @@ def emitClosureApplication (context : Context)
     return [← assignment decl application]
 
 /-- The Surface-C expression of an LCNF literal: an integer literal (cast to `size_t` for `usize`),
-`lean_unsigned_to_nat` or `lean_cstr_to_nat` for a natural number, and `lean_mk_string_unchecked` for a string. -/
+an unsigned, uint64, or decimal-string conversion for a natural number, and `lean_mk_string_unchecked` for a string. -/
 def emitLiteralValue (context : Context) :
     LitValue → Except Error SExpr
   | .uint8 value =>
@@ -139,6 +139,10 @@ def emitLiteralValue (context : Context) :
           "lean_unsigned_to_nat" .leanObjectPointer
           unsignedToNatParameterTypes
           [← integerLiteral context value .unsigned]
+      else if value < UInt64.size then
+        return runtimeCallWithPrototype
+          "lean_uint64_to_nat" .leanObjectPointer [.uint64]
+          [← integerLiteral context value .unsignedLongLong]
       else
         return runtimeCallWithPrototype
           "lean_cstr_to_nat" .leanObjectPointer
@@ -151,6 +155,51 @@ def emitLiteralValue (context : Context) :
         [.string value context.target.charSignedness,
           ← natLiteral context value.utf8ByteSize,
           ← natLiteral context value.length]
+
+theorem emitLiteralValue_nat_unsigned (context : Context) {value : Nat} (small : value < UInt32.size) :
+    emitLiteralValue context (.nat value) = (do
+      return runtimeCallWithPrototype "lean_unsigned_to_nat" .leanObjectPointer unsignedToNatParameterTypes
+        [← integerLiteral context value .unsigned]) := by
+  rw [emitLiteralValue, ite_eq_left small]
+
+theorem emitLiteralValue_nat_uint64 (context : Context) {value : Nat}
+    (notSmall : ¬ value < UInt32.size) (fitsWord : value < UInt64.size) :
+    emitLiteralValue context (.nat value) = (do
+      return runtimeCallWithPrototype "lean_uint64_to_nat" .leanObjectPointer [.uint64]
+        [← integerLiteral context value .unsignedLongLong]) := by
+  rw [emitLiteralValue, ite_eq_right notSmall, ite_eq_left fitsWord]
+
+theorem emitLiteralValue_nat_decimal (context : Context) {value : Nat} (large : ¬ value < UInt64.size) :
+    emitLiteralValue context (.nat value) = .ok (runtimeCallWithPrototype "lean_cstr_to_nat"
+      .leanObjectPointer (cstrToNatParameterTypes context) [.string (toString value) context.target.charSignedness]) := by
+  have notSmall : ¬ value < UInt32.size := fun small => large (Nat.lt_trans small (by decide))
+  rw [emitLiteralValue, ite_eq_right notSmall, ite_eq_right large]
+  rfl
+
+theorem emitLiteralValue_nat_decimal_iff (context : Context) {value : Nat} :
+    emitLiteralValue context (.nat value) = .ok (runtimeCallWithPrototype "lean_cstr_to_nat"
+      .leanObjectPointer (cstrToNatParameterTypes context)
+      [.string (toString value) context.target.charSignedness]) ↔ ¬ value < UInt64.size := by
+  refine ⟨?_, emitLiteralValue_nat_decimal context⟩
+  intro emitted fitsWord
+  let callee (expression : Surface.Expr) := match expression with
+    | .call (.global name _) _ _ => name
+    | _ => ""
+  by_cases small : value < UInt32.size
+  · rw [emitLiteralValue_nat_unsigned context small] at emitted
+    cases argument : integerLiteral context value .unsigned with
+    | error failure => rw [argument] at emitted; cases emitted
+    | ok expression =>
+      rw [argument] at emitted
+      exact (by decide : "lean_unsigned_to_nat" ≠ "lean_cstr_to_nat")
+        (congrArg callee (Except.ok.inj emitted))
+  · rw [emitLiteralValue_nat_uint64 context small fitsWord] at emitted
+    cases argument : integerLiteral context value .unsignedLongLong with
+    | error failure => rw [argument] at emitted; cases emitted
+    | ok expression =>
+      rw [argument] at emitted
+      exact (by decide : "lean_uint64_to_nat" ≠ "lean_cstr_to_nat")
+        (congrArg callee (Except.ok.inj emitted))
 
 /-- The assignment of the literal `literal` (`emitLiteralValue`) to the binder of `decl`. -/
 def emitLiteral (context : Context) (decl : LetDecl .impure)

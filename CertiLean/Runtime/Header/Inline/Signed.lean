@@ -9,9 +9,9 @@ import CertiLean.Runtime.Header.Inline.Bool
 /-!
 # The Clight of the conversions between the signed integer types of `lean.h`
 
-The pinned Lean 4.35.0 runtime header passes an `Int8`, `Int16`, `Int32` or `Int64` as the
+The pinned Lean 4.37.0 runtime header passes an `Int8`, `Int16`, `Int32` or `Int64` as the
 `uintN_t` of its bits and defines the conversions between these types as `static inline` C
-functions (`lean.h`, lines 2503-2505, 2644-2646, 2784-2786 and 2926-2928), each a single
+functions (`lean.h`, lines 2633-2635, 2774-2776, 2914-2916 and 3056-3058), each a single
 expression of three casts:
 
     static inline uint16_t lean_int8_to_int16(uint8_t a) { return (uint16_t)(int16_t)(int8_t)a; }

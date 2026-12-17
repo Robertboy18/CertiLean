@@ -9,18 +9,12 @@ import CertiLean.Tactic.Decide
 /-!
 # Tests for `certified_decide` on roots with a string literal or a large natural literal
 
-Roots of `decide` goals can build a string literal (`lean_mk_string_unchecked`, for example
-`Std.Http.Header.IsValidHeaderName "_"`) or a large natural literal such as `2 ^ 63`
-(`lean_cstr_to_nat`, for example `Int64.minValue.toInt ≤ Int8.minValue.toInt`). Both are functions of the Lean runtime that the
-header declares without a body, so no header row (a theorem about a Clight body) describes them;
-their calls step through the external calls of the runtime interface. In the goals below the
-literal is passed to a function of the C file, and the body validator of `certify` leaves one hole
-in the root, at the call of that function, not at the literal:
+The first goal passes a string literal (`lean_mk_string_unchecked`); the second passes the
+natural literal `2 ^ 63` (`lean_uint64_to_nat`). The guards check the callee diagnostics, not
+the execution of either literal:
 
-* `startsWithUnderscore "_" = true`: the root leaves its hole at the call of
-  `startsWithUnderscore`, which has a `String` parameter and is rejected on its own in S;
-* `isLarge 9223372036854775808 = true`: the root leaves its hole at the call of `isLarge`, which
-  has a `Nat` parameter and is certified on its own only on the contract route, without a
+* `startsWithUnderscore` has a `String` parameter and is rejected in selection;
+* `isLarge` has a `Nat` parameter and is certified only on the contract route, without a
   level-(3) claim.
 
 Both goals stay rejected; each rejection names the function.

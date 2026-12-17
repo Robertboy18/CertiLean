@@ -34,8 +34,9 @@ body needs them. `add` adds, for a function of the route:
   `EndToEnd.CountedReachedRuns`, the run from every memory reached from the initial memory by
   emitted closure placements and constructor objects, where the memory invariant is derived under
   that restriction of the construction histories (for the module claims under their premise on
-  the arguments). The single-function contract route of `Tactic.Certify.Verdict` adds
-  it the same way. When the claim is one of a module with checked drops and reads of a table of
+  the arguments, with none when the body drops and passes to a call of the module no parameter,
+  `EndToEnd.bigArgumentsFree`). The single-function contract route of `Tactic.Certify.Verdict`
+  adds it the same way. When the claim is one of a module with checked drops and reads of a table of
   statics or once cells (its head, under the binders of the stored values, is in `staticForms`),
   `f.certified.refines_reached` is `EndToEnd.CountedStaticReachedRuns` under the same binders: the
   run from every memory reached from an initial world with statics by emitted closure placements,
@@ -152,12 +153,30 @@ def unfoldedArguments? (form : Name) (arity : Nat) (type : Expr) : MetaM (Option
       unfolded := next
   return if unfolded.isAppOfArity form arity then some unfolded.getAppArgs else none
 
+/-- When `reachedType`, the claim `CountedReachedRuns` that `value` proves, has the premise
+`countedBigArguments P name` on its arguments and the kernel evaluates `bigArgumentsFree P name`
+to `true` (`Kernel.whnf`): `CountedReachedRuns` with no premise on the arguments and its proof,
+`CountedReachedRuns.of_free` at `value` and that evaluation; otherwise `none`. -/
+def freeArguments? (value reachedType : Expr) : MetaM (Option (Expr × Expr)) := do
+  let reachedType := reachedType.consumeMData
+  unless reachedType.isAppOfArity ``CountedReachedRuns 9 do return none
+  let arguments := reachedType.getAppArgs
+  let pre := arguments.back!.consumeMData
+  unless pre.isAppOfArity ``CertiLean.CompCert.V318.Concrete.Runtime.countedBigArguments 2 do
+    return none
+  let check := mkAppN (mkConst ``bigArgumentsFree) pre.getAppArgs
+  let .ok (.const ``Bool.true _) := Kernel.whnf (← getEnv) {} check | return none
+  let freeValue := mkAppN (mkConst ``CountedReachedRuns.of_free)
+    (arguments.pop ++ pre.getAppArgs ++ #[value, ← mkEqRefl (mkConst ``Bool.true)])
+  return some (freeValue, ← instantiateMVars (← inferType freeValue))
+
 /-- When the head of the claim `type` of the theorem `refinesName` is in `reachedHeads`:
 `refinesName_reached` (named after `refinesName`, `Name.appendAfter`), `CountedReachedRuns` at the
 runtime map `runtime` that unification finds, by `CountedReachedRuns.of_contract` at `refinesName`;
 when it is among the heads of `unfoldedForms`: `refinesName_reached`, `CountedReachedRuns` at the
 runtime map of the ghost and the premise of the claim on its arguments, by the theorem of the form
-at the arguments of the unfolded claim and `refinesName`; when the head of the claim under its
+at the arguments of the unfolded claim and `refinesName`, or with no premise on the arguments when
+the body drops and passes no parameter (`freeArguments?`); when the head of the claim under its
 leading binders is among the heads of `staticForms`: `refinesName_reached`,
 `CountedStaticReachedRuns` under the same binders, by the theorem of the form at the arguments of
 the unfolded claim and `refinesName` at the binders. Its name with the kernel's heartbeats;
@@ -185,6 +204,19 @@ def addReached (hooks : Module.Hooks) (refinesName : Name) (type : Expr) :
             | return none
           let reachedType ← instantiateMVars (← inferType value)
           let short := reached.replacePrefix `CertiLean .anonymous
+          let free? ← if static then pure none else freeArguments? value reachedType
+          let premise := if free?.isSome then
+              "with no premise on its arguments: the body drops and passes to a call of the \
+                module no parameter (`EndToEnd.bigArgumentsFree` evaluated by the kernel, \
+                `EndToEnd.CountedReachedRuns.of_free`)"
+            else "with the premise of the claim on its arguments"
+          -- the premises of the claim at any other memory: the read tie of the `Array` claims
+          -- too, which `CountedReachedRuns.of_array` derives at the reached memories only
+          let others := if reached == ``CountedReachedRuns.of_array then
+              "`CountsReady 0` and the read tie `ArrayCall.ReadTie` (with the string and thunk \
+                ties when `ArrayCall.StringsDefined program`) at the entry"
+            else "`CountsReady 0` at the entry"
+          let (value, reachedType) := free?.getD (value, reachedType)
           if static then
             return some (value, reachedType,
               s!"The claim `{refinesName}` of {kind} holds from every memory reached from an \
@@ -209,9 +241,9 @@ def addReached (hooks : Module.Hooks) (refinesName : Name) (type : Expr) :
               claim holds there (`EndToEnd.ClosureEntryReached.mpzTied`, \
               `EndToEnd.ClosureEntryReached.routeTieAt`): the memory invariant is derived under \
               the restriction of the construction histories to those placements and objects, \
-              with the premise of the claim on its arguments. The initial memory of the program \
-              is reached (`EndToEnd.ClosureEntryReached.initial`). From any other memory the \
-              claim is `{refinesName}`, under `CountsReady 0` at the entry."))
+              {premise}. The initial memory of the program is reached \
+              (`EndToEnd.ClosureEntryReached.initial`). From any other memory the claim is \
+              `{refinesName}`, under {others}."))
         fun _ => return none
     else if type.getAppFn.constName?.any reachedHeads.contains then
       tryCatchRuntimeEx

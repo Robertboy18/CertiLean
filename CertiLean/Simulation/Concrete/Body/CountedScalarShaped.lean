@@ -271,8 +271,7 @@ has, in `callee.lowered` over the primitives with calls `R`, the framed simulati
 `CountedShapedReadyAt.countedRecursive` on the source states with `HeapInvariant shapes`, from
 every located entry with `CountsReady 0` and `ScalarHeapReady`. The `counted` case is
 `CountedShapedReadyAt.countedRecursive` with the further premise appended; the `objectTag` case is
-`LocatedEntryRelation.framedObjectTagIfJoinsRecursive` or `framedObjectTagSwitchJoinsRecursive`
-at both premises; the `scalarProjection` and `usizeProjection` cases are
+`LocatedEntryRelation.framedObjectTagJoinlessRecursive` at both premises; the `scalarProjection` and `usizeProjection` cases are
 `LocatedRecursiveWith.scalarProjectionLet` and `usizeProjectionLet`.
 -/
 theorem countedRecursive
@@ -368,42 +367,22 @@ theorem countedRecursive
       obtain ⟨base, runtime_eq⟩ : ∃ base, runtime = IsScalarRuntimeLayer.extend base :=
         ⟨runtime, (IsScalarRuntimeLayer.extend_eq_of_includes includes).symm⟩
       subst runtime_eq
-      cases route : caseAlternativesUseSwitch alternatives with
-      | false =>
-          exact
-            LocatedEntryRelation.framedObjectTagIfJoinsRecursive slice identifier leanObjectType
-              compatibility
-              (callee.functionNames.objectTagLocalAbsent allocated
-                (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
-              discriminantLookup objectType
-              (.of_shape slice (HeapInvariant.discriminantShape shape)) route
-              (by
-                intro alternative member _ _ _ _ lowering
-                rw [lowering.clightJoins_eq_nil (armsReady alternative member).emitJoinPoints_eq]
-                exact
-                  (armsRecursive alternative member (guarded := guarded)
-                      (returnsReady := returnsReady.alternative member)
-                      (restarts := restarts)).mono_invariant
-                    fun _ held => heapInvariant_altShapes held.1 held.2)
-              keepsPreserveTarget
-      | true =>
-          exact
-            LocatedEntryRelation.framedObjectTagSwitchJoinsRecursive slice identifier
-              leanObjectType
-              (callee.functionNames.objectTagLocalAbsent allocated
-                (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
-              discriminantLookup objectType
-              (.of_shape slice (HeapInvariant.discriminantShape shape)) route
-              (by
-                intro alternative member _ _ _ _ lowering armContinuation armCall
-                rw [lowering.clightJoins_eq_nil (armsReady alternative member).emitJoinPoints_eq]
-                have arm :=
-                  armsRecursive alternative member (executionContinuation := armContinuation)
-                    (guarded := guarded)
-                    (returnsReady := returnsReady.alternative member) (restarts := restarts)
-                rw [armCall] at arm
-                exact arm.mono_invariant fun _ held => heapInvariant_altShapes held.1 held.2)
-              keepsPreserveTarget
+      exact
+        LocatedEntryRelation.framedObjectTagJoinlessRecursive slice identifier leanObjectType
+          compatibility
+          (callee.functionNames.objectTagLocalAbsent allocated
+            (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
+          discriminantLookup objectType
+          (.of_shape slice (HeapInvariant.discriminantShape shape))
+          (fun alternative member => (armsReady alternative member).emitJoinPoints_eq)
+          (fun alternative member armContinuation armCall => by
+            have arm :=
+              armsRecursive alternative member (executionContinuation := armContinuation)
+                (guarded := guarded) (returnsReady := returnsReady.alternative member)
+                (restarts := restarts)
+            rw [armCall] at arm
+            exact arm.mono_invariant fun _ held => heapInvariant_altShapes held.1 held.2)
+          keepsPreserveTarget
   | scalarProjection projectionIds_eq certificate composites_eq getters littleEndian valueShape
       typed aligned fit unclaimed _ nextRecursive =>
       subst projectionIds_eq

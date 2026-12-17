@@ -230,7 +230,7 @@ def Operation.result (op : Operation) (w : Word) : Word :=
 
 /-- A doc comment of the text `text`. -/
 def docComment (text : String) : TSyntax ``Lean.Parser.Command.docComment :=
-  ⟨mkNode ``Lean.Parser.Command.docComment #[mkAtom "/--", mkAtom (text ++ " -/")]⟩
+  mkMarkdownDocCommentFrom .missing text
 
 /-- The relation `relation` of `a` and `b`. -/
 def relationTerm (relation : String) (a b : Term) : MacroM Term :=

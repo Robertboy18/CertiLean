@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Runtime.Header.Inline.OriginalObjectTag
 import CertiLean.Simulation.Cases.ObjTag
 import CertiLean.Simulation.Concrete.Inline
 import CertiLean.Simulation.Concrete.Layers.Union
@@ -203,64 +204,6 @@ theorem boolValue_zero
       some false :=
   Scalar.boolValue_int (Memory.scalarContext program.composites)
     (type := AdaptedHeader.uint8Type) rfl (UInt32.ofNat 0) memory
-
-/-- `lean_unbox` shifts the tagged word of `payload` back to `payload`. -/
-theorem unbox_taggedWord
-    (payload : Nat)
-    (payload_lt : payload < 2 ^ 63) :
-    Word64.ofBits
-        (FixedWidth.unsignedShiftRight
-          (UInt64.ofNat (2 * payload + 1)).toBitVec 1) =
-      UInt64.ofNat payload := by
-  apply UInt64.toNat_inj.mp
-  simp only [Word64.ofBits, FixedWidth.unsignedShiftRight,
-    UInt64.toNat_ofBitVec, BitVec.toNat_ushiftRight, UInt64.toNat_toBitVec,
-    UInt64.toNat_ofNat', Nat.shiftRight_eq_div_pow]
-  omega
-
-/-- The `lean_unbox` shift of CompCert 3.18 on the tagged word of `payload`. -/
-theorem shift_taggedWord
-    (program : CheckedProgram)
-    (runtime : Runtime.Interface)
-    (memory : Memory.State)
-    (payload : Nat)
-    (payload_lt : payload < 2 ^ 63) :
-    (clightModel program runtime).binary .shiftRight
-        (.long (UInt64.ofNat (2 * payload + 1)))
-        (.long .unsigned Clight.noAttr) (.int (UInt32.ofNat 1))
-        (.int .i32 .signed Clight.noAttr) memory =
-      some (.long (UInt64.ofNat payload)) := by
-  have step :
-      (clightModel program runtime).binary .shiftRight
-          (.long (UInt64.ofNat (2 * payload + 1)))
-          (.long .unsigned Clight.noAttr) (.int (UInt32.ofNat 1))
-          (.int .i32 .signed Clight.noAttr) memory =
-        some
-          (.long
-            (Word64.ofBits
-              (FixedWidth.unsignedShiftRight
-                (UInt64.ofNat (2 * payload + 1)).toBitVec 1))) :=
-    rfl
-  rw [step, unbox_taggedWord payload payload_lt]
-
-/-- The `size_t` to `unsigned` return cast of `lean_obj_tag` keeps the payload. -/
-theorem cast_payload_uint32
-    (program : CheckedProgram)
-    (runtime : Runtime.Interface)
-    (memory : Memory.State)
-    (payload : Nat) :
-    (clightModel program runtime).cast (.long (UInt64.ofNat payload))
-        (.long .unsigned Clight.noAttr) (.int .i32 .unsigned Clight.noAttr)
-        memory =
-      some (.int (UInt32.ofNat payload)) := by
-  have step :
-      (clightModel program runtime).cast (.long (UInt64.ofNat payload))
-          (.long .unsigned Clight.noAttr) (.int .i32 .unsigned Clight.noAttr)
-          memory =
-        some (.int (Word64.toInt .i32 .unsigned (UInt64.ofNat payload))) :=
-    rfl
-  rw [step]
-  simp [Word64.toInt, Word32.cast, Word64.lowWord]
 
 open LeanObjectTagClight in
 /--

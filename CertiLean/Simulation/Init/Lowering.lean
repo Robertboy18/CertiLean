@@ -617,51 +617,30 @@ theorem singletonBuiltinParameterShape
           ScalarClight.uint8Type)
       ] ∧
       finalState.variables = initialState.variables := by
-  rw [List.mapM_cons, StateT.run_bind] at lowering
-  cases headLowering :
-      (ToClight.addParameter context {
+  obtain ⟨parameter, headLowering, rfl⟩ := Readiness.mapM_run_singleton_ok_inv lowering
+  obtain ⟨builtinIdentifier, clightType, identifier_eq, type_eq, parameter_eq⟩ :=
+    GeneratedMain.addParameter_decompose
+      (parameter := {
         type := Surface.CType.uint8
         name := some "builtin"
-      }).run initialState with
-  | error error =>
-      simp only [headLowering, Bind.bind, Except.bind] at lowering
-      cases lowering
-  | ok headResult =>
-      obtain ⟨parameter, middleState⟩ := headResult
-      simp only [headLowering, Bind.bind, Except.bind] at lowering
-      simp only [List.mapM_nil, Pure.pure] at lowering
-      obtain ⟨builtinIdentifier, clightType, identifier_eq,
-          type_eq, parameter_eq⟩ :=
-        GeneratedMain.addParameter_decompose
-          (parameter := {
-            type := Surface.CType.uint8
-            name := some "builtin"
-          })
-          rfl headLowering
-      have clightType_eq :
-          clightType = ScalarClight.uint8Type := by
-        have expected :
-            ToClight.ofType context Surface.CType.uint8 =
-              .ok ScalarClight.uint8Type := by
-          simp [ToClight.ofType,
-            ScalarClight.uint8Type,
-            Pure.pure, Except.pure]
-        rw [expected] at type_eq
-        exact (Except.ok.inj type_eq).symm
-      injection lowering with parameters_eq
-      have variables_eq :=
-        ToClight.addParameter_preservesVariables context {
-          type := Surface.CType.uint8
-          name := some "builtin"
-        } initialState parameter middleState headLowering
-      have parameters_singleton : [parameter] = parameters :=
-        congrArg Prod.fst parameters_eq
-      have finalState_eq : middleState = finalState :=
-        congrArg Prod.snd parameters_eq
-      refine ⟨builtinIdentifier, identifier_eq, ?_, ?_⟩
-      · rw [← parameters_singleton, parameter_eq, clightType_eq]
-      · rw [← finalState_eq]
-        exact variables_eq
+      })
+      rfl headLowering
+  have clightType_eq :
+      clightType = ScalarClight.uint8Type := by
+    have expected :
+        ToClight.ofType context Surface.CType.uint8 =
+          .ok ScalarClight.uint8Type := by
+      simp [ToClight.ofType,
+        ScalarClight.uint8Type,
+        Pure.pure, Except.pure]
+    rw [expected] at type_eq
+    exact (Except.ok.inj type_eq).symm
+  refine ⟨builtinIdentifier, identifier_eq, ?_, ?_⟩
+  · rw [parameter_eq, clightType_eq]
+  · exact ToClight.addParameter_preservesVariables context {
+      type := Surface.CType.uint8
+      name := some "builtin"
+    } initialState parameter finalState headLowering
 
 /--
 Every generated module-initialization statement after the leading `res`

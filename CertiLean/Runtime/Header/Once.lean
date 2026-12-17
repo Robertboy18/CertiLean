@@ -10,8 +10,8 @@ import CertiLean.Tactic.ClightSteps
 /-!
 # The Clight of `lean_obj_once`
 
-Lean 4.35's compiler reads an extracted closed term `c` as
-`lean_obj_once(&c, &c_once, _init_c)`. `lean.h` (lines 3516-3521 of the 4.35.0 header) defines
+For an object-valued closed term `c` that is not a simple ground declaration, Lean 4.37's
+C emitter uses `lean_obj_once(&c, &c_once, _init_c)`. Its `lean.h` (lines 3821-3826) defines
 
 ```c
 static inline lean_object* lean_obj_once(lean_object** loc, lean_once_cell_t* tok,
@@ -28,7 +28,7 @@ module records the Clight function that CompCert 3.18 makes of that definition, 
 identifiers (`onceFunction`), and the Clight type of the external `lean_obj_once_cold`
 (`onceFunctionType`, the type of `lean_obj_once`). The definitions follow
 `ccomp -dclight` and `clightgen` of the C source with `LEAN_LIKELY(x)` defined as `(x)`, its
-definition when neither `__GNUC__` nor `__clang__` is defined (`lean.h`, line 66), as under
+definition when neither `__GNUC__` nor `__clang__` is defined (`lean.h`, line 84), as under
 CompCert. CompCert's `SimplExpr` gives the result of the cold call the fresh temporary `_t'1`
 (`callTemporary`) and returns it. The read of `tok->state` is a plain 32-bit load: CompCert's
 `stdatomic.h` used with CompCert defines `_Atomic(type)` as

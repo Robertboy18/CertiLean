@@ -313,6 +313,36 @@ def checkResetBlock (context : Direct.Context)
   checkResetBlockAt false context call resetCalls budget fuel x owned masked indices pending decl
     next
 
+/-- Check a reuse leaf with the existing field-position and ownership checker. There is no
+enclosing reset, so its other protected locals are empty. -/
+def checkHeldReuseLeaf (context : Direct.Context) (fuel : Nat) (sw : Source.Ownership.ResetSwitch)
+    (token flag : FVarId) (indices : List Nat)
+    (body : FVarId → List FVarId → Code .impure → Bool) (held : List FVarId)
+    (code : Code .impure) : Bool :=
+  match chainReuse? context fuel sw token flag [] held indices held code with
+  | some (param :: rest, tail) => body param rest tail
+  | some ([], _) | none => false
+
+/-- Check a reset whose body branches directly to reuse or deletion. Each arm inherits the
+remaining budget at the split and must return without emitting further join points. -/
+def checkResetDecisionBlockAt (boxes : Bool) (context : Direct.Context)
+    (call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat))
+    (budget fuel : Nat) (x : FVarId) (owned masked : List FVarId) (indices pending : List Nat)
+    (decl : FunDecl .impure) (next : Code .impure) : Bool :=
+  match Source.Ownership.resetSwitchOf? fuel decl next, decl.params.toList with
+  | some sw, [token, flag] =>
+      sw.origin == x && sw.masked == masked && sw.released.map Prod.snd == pending &&
+        decide (sw.masked.length ≤ budget) &&
+        chainBlockChecked context sw token.fvarId flag.fvarId [] owned next &&
+        checkResetDecision boxes context call token.fvarId flag.fvarId sw.masked
+          (fun live room => checkHeldReuseLeaf context fuel sw token.fvarId flag.fvarId indices
+            (fun param rest tail => emitsNoJoins context tail && checkCoveredBody context call fuel
+              room (param :: rest) (ScalarSetChain.strip param tail)) live)
+          (fun live room body => emitsNoJoins context body &&
+            checkCoveredBody context call fuel room live body)
+          fuel [] (sw.masked ++ owned) (budget - sw.masked.length) decl.value
+  | _, _ => false
+
 /-- The check of a reset block `jp resetjp t f := (jp keepjp := value; jp deletejp := arms); next`
 of the reset local `x` as in `checkResetBlock` at `resetCalls = true`, whose join points take no
 parameter and differ, whose `arms` pass `checkResetArms` on `t`, `keepjp` and `deletejp`, whose
@@ -582,17 +612,7 @@ def checkResetHolderWith (context : Direct.Context)
                 sw.origin == x && masked.length == indices.length &&
                   (sw.masked.zip swIndices).isPerm (masked.zip indices) &&
                   sw.released.map Prod.snd == pending &&
-                  Source.Ownership.resetArmsTyped next &&
-                  (match next with
-                    | .let declaration _ => CasesLineReady.isUInt8 (some declaration.type)
-                    | _ => true) &&
-                  CasesLineReady.isUInt8 (context.localType sw.check) &&
-                  sw.released.all (fun pair => sw.origin != pair.1 &&
-                    (sw.masked ++ sw.origin :: owned).all (· != pair.1) && pair.1 != sw.check) &&
-                  (sw.masked ++ owned).all (· != sw.check) &&
-                  (sw.masked ++ sw.origin :: owned).all (· != token.fvarId) &&
-                  (sw.masked ++ sw.origin :: owned).all (· != flag.fvarId) &&
-                  token.fvarId != flag.fvarId &&
+                  chainBlockChecked context sw token.fvarId flag.fvarId [] owned next &&
                   reads.all (fun declaration =>
                     (token.fvarId :: flag.fvarId :: (sw.masked ++ owned)).all
                       (· != declaration.fvarId)) &&
@@ -603,18 +623,8 @@ def checkResetHolderWith (context : Direct.Context)
                     (List.range (objects.length + inner.released.length)) &&
                   (sw.masked ++ owned).isPerm (inner.origin :: innerOwned) &&
                   inner.masked == (objects.map (·.fvarId)).reverse &&
-                  Source.Ownership.resetArmsTyped innerNext &&
-                  (match innerNext with
-                    | .let declaration _ => CasesLineReady.isUInt8 (some declaration.type)
-                    | _ => true) &&
-                  CasesLineReady.isUInt8 (context.localType inner.check) &&
-                  inner.released.all (fun pair => inner.origin != pair.1 &&
-                    (inner.masked ++ inner.origin :: innerOwned).all (· != pair.1) &&
-                    pair.1 != inner.check) &&
-                  (inner.masked ++ innerOwned).all (· != inner.check) &&
-                  (inner.masked ++ inner.origin :: innerOwned).all (· != innerToken.fvarId) &&
-                  (inner.masked ++ inner.origin :: innerOwned).all (· != innerFlag.fvarId) &&
-                  innerToken.fvarId != innerFlag.fvarId &&
+                  chainBlockChecked context inner innerToken.fvarId innerFlag.fvarId
+                    (token.fvarId :: flag.fvarId :: sw.masked) innerOwned innerNext &&
                   innerLets.all (fun declaration =>
                     (JoinBodyReady.scalarLiteralValue declaration.value ||
                         (boxedScalarLet declaration || allocatingCtorLet context declaration)) &&
@@ -623,10 +633,6 @@ def checkResetHolderWith (context : Direct.Context)
                       innerFlag.fvarId != declaration.fvarId &&
                       (inner.masked ++ innerOwned).all (· != declaration.fvarId)) &&
                   letsReady (reuseLetReady inner.masked) innerLets (inner.masked ++ innerOwned) &&
-                  (token.fvarId :: flag.fvarId :: sw.masked).all (fun other =>
-                    other != inner.check && other != innerToken.fvarId &&
-                      other != innerFlag.fvarId &&
-                        inner.released.all fun pair => other != pair.1) &&
                   innerDiscriminant == innerFlag.fvarId && innerRsw.target == innerReuse.fvarId &&
                   CasesLineReady.isUInt8 (context.localType innerFlag.fvarId) &&
                   decide (¬(innerRsw.info.size = 0 && innerRsw.info.usize = 0 &&
@@ -739,8 +745,9 @@ def checkResetChain (context : Direct.Context)
 locals read: each `let y := x.i` of object type reads the head `i` of `pending` into a fresh local,
 whose layouts are those of the position `i` of the field layouts `fields` of `x`
 (`readShapes`), and the block passes `checkResetBlockAt boxes` or, when `resetCalls = true`,
-`checkResetNested`, `checkResetHolder` or `checkResetChain` at `shapes`. -/
-def checkResetPrefixAt (boxes : Bool) (context : Direct.Context)
+`checkResetNested`, `checkResetHolder` or `checkResetChain` at `shapes`. When deletion is enabled,
+the reset body may instead branch to reuse or deletion. -/
+def checkResetPrefixWithDelete (deletion boxes : Bool) (context : Direct.Context)
     (call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat))
     (resetCalls : Bool) (budget fuel : Nat) (x : FVarId) (owned : List FVarId)
     (fields : Option (List (Nat × List ConstructorLayout))) :
@@ -755,7 +762,7 @@ def checkResetPrefixAt (boxes : Bool) (context : Direct.Context)
             Direct.isObjectType declaration.type &&
             (masked ++ x :: owned).all (· != declaration.fvarId) &&
             (shapes.map Prod.fst).all (· != declaration.fvarId) &&
-            checkResetPrefixAt boxes context call resetCalls budget fuel x owned fields
+            checkResetPrefixWithDelete deletion boxes context call resetCalls budget fuel x owned fields
               (readShapes fields index declaration.fvarId shapes) (declaration.fvarId :: masked)
               (index :: indices) pending next
       | [] => false
@@ -769,8 +776,14 @@ def checkResetPrefixAt (boxes : Bool) (context : Direct.Context)
           checkResetHolder context call budget fuel x owned masked indices pending shapes decl
             next) ||
         (resetCalls &&
-          checkResetChain context call budget fuel x owned masked indices pending shapes decl next)
+          checkResetChain context call budget fuel x owned masked indices pending shapes decl next) ||
+        (deletion && resetCalls &&
+          checkResetDecisionBlockAt boxes context call budget fuel x owned masked indices pending
+            decl next)
   | _, _, _, _, _ => false
+
+/-- The traversal without the delete-header rule. -/
+abbrev checkResetPrefixAt := checkResetPrefixWithDelete false
 
 /-- `checkResetPrefix`: `checkResetPrefixAt` with no tagged box step (`boxes = false`). -/
 def checkResetPrefix (context : Direct.Context)
@@ -789,7 +802,7 @@ on a local of object type whose arms pass the check with the pairs of their sele
 local of type `UInt8` whose arms pass the check; or the first field read `let y := x.i` of object
 type of an owned local `x` with layouts `layoutsOf x = some layouts` to a local not in `owned`,
 whose layouts have the `count` fields of the positions `i :: resetPending fuel x next`
-(`fieldsSized`), before field reads and a reset block that pass `checkResetPrefixAt boxes` (whose
+(`fieldsSized`), before field reads and a reset block that pass `checkResetPrefixWithDelete deletion boxes` (whose
 body may have call `let`s and boxed scalar `let`s when `resetCalls = true`, and tagged boxes when
 `boxes = true`); or, when `resetCalls = true`, a
 field read `let y := x.i` of object type to a local not in `owned`, `selected` or the domain of
@@ -806,7 +819,7 @@ which are a reordering of `List.range` of their number, that passes `checkResetB
 `whole = false`, after a `dec` that may free a cell that a local outside `owned` names, the same on
 the locals of `owned` only: each `cases` is on a local of `owned`, there is no `inc`, and a body
 that emits no join point passes `checkCoveredBody`. -/
-def checkCoveredJoinsOnAt (boxes : Bool) (context : Direct.Context)
+def checkCoveredJoinsWithDelete (deletion boxes : Bool) (context : Direct.Context)
     (call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat))
     (resetCalls whole : Bool) (budget : Nat) (shaped : List FVarId)
     (layoutsOf : FVarId → Option (List ConstructorLayout))
@@ -820,7 +833,7 @@ def checkCoveredJoinsOnAt (boxes : Bool) (context : Direct.Context)
               (resetCalls || !caseAlternativesUseSwitch alternatives) &&
               objectTyped context discriminant &&
               alternatives.all fun alternative =>
-                checkCoveredJoinsOnAt boxes context call resetCalls whole budget shaped layoutsOf
+                checkCoveredJoinsWithDelete deletion boxes context call resetCalls whole budget shaped layoutsOf
                   fieldLayoutsOf owned (selectedBy discriminant alternative ++ selected) fuel
                   alternative.getCode) ||
             (resetCalls &&
@@ -829,7 +842,7 @@ def checkCoveredJoinsOnAt (boxes : Bool) (context : Direct.Context)
                 | none => false) &&
               !caseAlternativesUseSwitch alternatives &&
               alternatives.all fun alternative =>
-                checkCoveredJoinsOnAt boxes context call resetCalls whole budget shaped layoutsOf
+                checkCoveredJoinsWithDelete deletion boxes context call resetCalls whole budget shaped layoutsOf
                   fieldLayoutsOf owned selected fuel alternative.getCode)
         | .let declaration next =>
             match declaration.value with
@@ -841,7 +854,7 @@ def checkCoveredJoinsOnAt (boxes : Bool) (context : Direct.Context)
                         owned.all (· != declaration.fvarId) &&
                         fieldsSized x layouts selected (pending.length + 1) &&
                         (index :: pending).isPerm (List.range (pending.length + 1)) &&
-                        checkResetPrefixAt boxes context call resetCalls budget fuel x
+                        checkResetPrefixWithDelete deletion boxes context call resetCalls budget fuel x
                           (owned.erase x)
                           (bif whole then fieldLayoutsOf x else none)
                           (readShapes (bif whole then fieldLayoutsOf x else none) index
@@ -852,19 +865,19 @@ def checkCoveredJoinsOnAt (boxes : Bool) (context : Direct.Context)
                     owned.all (· != declaration.fvarId) &&
                     selected.all (fun pair => pair.1 != declaration.fvarId) &&
                     (fieldLayoutsOf declaration.fvarId).isNone &&
-                    checkCoveredJoinsOnAt boxes context call resetCalls whole budget shaped
+                    checkCoveredJoinsWithDelete deletion boxes context call resetCalls whole budget shaped
                       (layoutsAtField layoutsOf fieldLayoutsOf declaration.fvarId x index)
                       fieldLayoutsOf owned selected fuel next)
             | _ => false
         | .inc x count _ persistent next =>
             resetCalls && whole && !persistent && decide (count ≤ 0x10000) &&
               decide (count ≤ budget) &&
-              checkCoveredJoinsOnAt boxes context call resetCalls whole (budget - count) shaped
+              checkCoveredJoinsWithDelete deletion boxes context call resetCalls whole (budget - count) shaped
                 layoutsOf fieldLayoutsOf (List.replicate count x ++ owned) selected fuel next
         | .dec x count _ persistent knownObjects next =>
             resetCalls && count == 1 && !persistent &&
               knownObjects.all (fun objects => decide (objects < 2 ^ 32)) && owned.elem x &&
-              checkCoveredJoinsOnAt boxes context call resetCalls false budget shaped layoutsOf
+              checkCoveredJoinsWithDelete deletion boxes context call resetCalls false budget shaped layoutsOf
                 fieldLayoutsOf (owned.erase x)
                 (selected.filter fun pair => (owned.erase x).elem pair.1) fuel next
         | .jp decl next =>
@@ -884,6 +897,9 @@ def checkCoveredJoinsOnAt (boxes : Bool) (context : Direct.Context)
         (emitsNoJoins context code &&
           bif whole then checkCoveredCases context call budget owned shaped (fuel + 1) code
           else checkCoveredBody context call (fuel + 1) budget owned code)
+
+/-- The traversal without the delete-header rule. -/
+abbrev checkCoveredJoinsOnAt := checkCoveredJoinsWithDelete false
 
 /-- `checkCoveredJoinsOn`: `checkCoveredJoinsOnAt` with no tagged box step (`boxes = false`). -/
 def checkCoveredJoinsOn (context : Direct.Context)
@@ -940,6 +956,51 @@ theorem codeReady_of_resetHeldReady {returnType : Expr} {caller : Clight.Functio
   | constructor => rename_i ih; exact ih ready.letDecl_next
   | natural => rename_i ih; exact ih ready.letDecl_next
   | taggedBox => rename_i ih; exact ih ready.letDecl_next
+
+/-- Give each leaf of a checked decision the return typing of that exact continuation. -/
+theorem ResetDecisionReady.ofCodeReady {returnType : Expr} {caller : Clight.Function}
+    {signatures : Name → Option (CountedSignature certified program runtime)}
+    {token flag : FVarId} {masked known held : List FVarId} {room : Nat} {code : Code .impure}
+    {reuse covered : List FVarId → Nat → Code .impure → Prop}
+    (steps : ResetDecisionReady certified program runtime primitives directContext caller signatures
+      token flag masked (fun live budget body => ReturnTypeReadiness.CodeReady directContext
+        returnType body → reuse live budget body) (fun live budget body =>
+        ReturnTypeReadiness.CodeReady directContext returnType body → covered live budget body)
+      known held room code)
+    (typed : ReturnTypeReadiness.CodeReady directContext returnType code) :
+    ResetDecisionReady certified program runtime primitives directContext caller signatures token
+      flag masked reuse covered known held room code := by
+  induction steps with
+  | reuseLeaf ready => exact .reuseLeaf (ready typed)
+  | deleteLeaf ready => cases typed with | delete tail => exact .deleteLeaf (ready tail)
+  | byteCases byte route _ ih =>
+      refine .byteCases byte route fun alt member => ih alt member ?_
+      cases typed with
+      | cases alternatives => cases alternatives alt member <;> assumption
+  | steps prefixSteps _ ih =>
+      exact .steps prefixSteps (ih (codeReady_of_resetHeldReady prefixSteps typed))
+
+/-- At a successful leaf the return type of the checked join body is the enclosing result type. -/
+theorem checkHeldReuseLeaf_sound {context : Direct.Context} {fuel : Nat}
+    {sw : Source.Ownership.ResetSwitch} {token flag : FVarId} {indices : List Nat}
+    {check : FVarId → List FVarId → Code .impure → Bool}
+    {body : FVarId → List FVarId → Code .impure → Prop} {held : List FVarId} {code : Code .impure}
+    {returnType : Expr} (sound : ∀ {param rest tail}, check param rest tail = true →
+      ReturnTypeReadiness.CodeReady context returnType tail → body param rest tail)
+    (checked : checkHeldReuseLeaf context fuel sw token flag indices check held code = true)
+    (typed : ReturnTypeReadiness.CodeReady context returnType code) :
+    HeldReuseLeaf context token flag sw.masked indices sw.size body held code := by
+  unfold checkHeldReuseLeaf at checked
+  split at checked
+  · rename_i param rest tail found
+    obtain ⟨join, _, _, _, _, result, _, remaining, _, rfl, eq, rfl, switch, target, params,
+      byte, reference, fits, args, types, slow, allocFresh, kept, positions, fast, fresh, _⟩ :=
+      chainReuse?_some found
+    cases eq
+    exact .join switch target params byte reference fits args types slow allocFresh kept positions
+      fast fresh (sound checked typed.joinPoint_body)
+  · cases checked
+  · cases checked
 
 /-- `holderInnerBlock?` is sound, under the literal runtime header: at `scalar = true` the code is
 the `let`s it returns before its join point, at the owned locals `letsHeld` and no cost

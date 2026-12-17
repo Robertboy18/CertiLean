@@ -66,28 +66,26 @@ theorem decide_nodup_map {α β : Type _} [DecidableEq α] [DecidableEq β] {f :
 /-- `bytesNat` is positive (its leading digit is 1). -/
 theorem bytesNat_pos : ∀ bytes : List UInt8, 0 < bytesNat bytes
   | [] => Nat.one_pos
-  | _ :: bytes => by
-      have := bytesNat_pos bytes
-      simp only [bytesNat]
-      omega
+  | byte :: bytes => Nat.lt_add_right byte.toNat (Nat.mul_pos (bytesNat_pos bytes) (by decide))
+
+private theorem one_lt_bytesNat_cons (byte : UInt8) (bytes : List UInt8) :
+    1 < bytesNat (byte :: bytes) :=
+  Nat.lt_add_right byte.toNat (Nat.lt_of_lt_of_le (show 1 < 1 * 256 by decide)
+    (Nat.mul_le_mul_right 256 (bytesNat_pos bytes)))
 
 /-- **`bytesNat` is injective.** Two byte lists with the same base-256 number are equal. -/
 theorem bytesNat_injective : Function.Injective bytesNat
   | [], [], _ => rfl
-  | [], byte :: bytes, same => by
-      have := bytesNat_pos bytes
-      simp only [bytesNat] at same
-      omega
-  | byte :: bytes, [], same => by
-      have := bytesNat_pos bytes
-      simp only [bytesNat] at same
-      omega
+  | [], byte :: bytes, same => (Nat.ne_of_lt (one_lt_bytesNat_cons byte bytes) same).elim
+  | byte :: bytes, [], same => (Nat.ne_of_lt (one_lt_bytesNat_cons byte bytes) same.symm).elim
   | left :: lefts, right :: rights, same => by
       simp only [bytesNat] at same
-      have leftBound := UInt8.toNat_lt left
-      have rightBound := UInt8.toNat_lt right
-      have heads : left.toNat = right.toNat := by omega
-      have tails : bytesNat lefts = bytesNat rights := by omega
+      have heads := congrArg (· % 256) same
+      simp only [Nat.mul_add_mod_self_right,
+        Nat.mod_eq_of_lt (UInt8.toNat_lt left), Nat.mod_eq_of_lt (UInt8.toNat_lt right)] at heads
+      have tails : bytesNat lefts = bytesNat rights := by
+        apply Nat.eq_of_mul_eq_mul_left (by decide : 0 < 256)
+        simpa +arith [heads] using same
       rw [UInt8.toNat_inj.mp heads, bytesNat_injective tails]
 
 /-- **`stringNat` is injective.** Two strings with the same number have the same UTF-8 bytes, so

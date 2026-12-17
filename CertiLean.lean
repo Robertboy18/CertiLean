@@ -12,9 +12,11 @@ Authors: Robert Joel
 
 import CertiLean.CompCert.V318.Concrete.LocalBody
 import CertiLean.EndToEnd.CallChain.IncludesFor
+import CertiLean.EndToEnd.Closing.ArrayReached
+import CertiLean.EndToEnd.Closing.ClosureContractsReached
 import CertiLean.EndToEnd.Closing.ClosureCounted
 import CertiLean.EndToEnd.Closing.ClosureReached
-import CertiLean.EndToEnd.Closing.ClosureRootsReached
+import CertiLean.EndToEnd.Closing.ClosureSharedReached
 import CertiLean.EndToEnd.Closing.ClosureStaticReached
 import CertiLean.EndToEnd.Closing.CoveredWarm
 import CertiLean.EndToEnd.Closing.ImportCall
@@ -23,6 +25,7 @@ import CertiLean.EndToEnd.Closing.WarmStaticReached
 import CertiLean.EndToEnd.Closing.CellStaticReached
 import CertiLean.EndToEnd.Closing.StaticsReached
 import CertiLean.EndToEnd.Closing.ReadReached
+import CertiLean.EndToEnd.Closing.ScalarShapedReached
 import CertiLean.Simulation.Init.DirectLocals
 import CertiLean.EndToEnd.Closing.WarmCall
 import CertiLean.EndToEnd.Closing.JoinedCalls
@@ -30,8 +33,8 @@ import CertiLean.Simulation.Concrete.Jump.Reads
 import CertiLean.EndToEnd.Closing.JoinedStatics
 import CertiLean.EndToEnd.Closing.JoinedOnce
 import CertiLean.EndToEnd.Closing.OnceObjectCold
-import CertiLean.EndToEnd.Closing.OnceObjectReads
 import CertiLean.EndToEnd.Closing.ColdMark
+import CertiLean.EndToEnd.Closing.WarmReach
 import CertiLean.EndToEnd.Closing.JoinedModule
 import CertiLean.EndToEnd.Closing.JoinMembers
 import CertiLean.EndToEnd.Closing.ScalarPrefixKeep
@@ -40,6 +43,9 @@ import CertiLean.EndToEnd.Closing.CountedModuleMembers
 import CertiLean.EndToEnd.Closing.CountedStaticInitial
 import CertiLean.EndToEnd.EmptyByte
 import CertiLean.EndToEnd.EntryCheck.CallSteps
+import CertiLean.EndToEnd.Evaluation.ByteIndexLiteralArms
+import CertiLean.EndToEnd.Evaluation.WordInitializer
+import CertiLean.EndToEnd.Evaluation.WordLetRelation
 import CertiLean.EndToEnd.Examples.IdentityFile
 import CertiLean.EndToEnd.ExitSeven.Exit
 import CertiLean.EndToEnd.FieldOf.Call
@@ -64,6 +70,8 @@ import CertiLean.Runtime.Contract.ArrayPush
 import CertiLean.Runtime.Contract.ArraySwap
 import CertiLean.Runtime.Contract.ArraySwapIfInBounds
 import CertiLean.Runtime.Contract.BigResults
+import CertiLean.Runtime.Contract.BoxBigResults
+import CertiLean.Runtime.Contract.BoxDropsModule
 import CertiLean.Runtime.Contract.ByteArray
 import CertiLean.Runtime.Contract.ByteArrayPush
 import CertiLean.Runtime.Contract.CalleeProfile
@@ -100,11 +108,20 @@ import CertiLean.Runtime.Header.Inline.CallSiteOwned
 import CertiLean.Runtime.Header.Inline.CallSitePap
 import CertiLean.Runtime.Header.Inline.CallSiteString
 import CertiLean.Runtime.Header.Inline.CodePointer
+import CertiLean.Runtime.Header.Inline.OriginalDec
+import CertiLean.Runtime.Header.Inline.OriginalObjectTag
+import CertiLean.Runtime.Header.Inline.OriginalBox
+import CertiLean.Runtime.Header.Inline.OriginalObjectTagNat
+import CertiLean.Runtime.Header.Inline.LinkedByteTag
+import CertiLean.Runtime.Header.Inline.OriginalScalarEval
 import CertiLean.Runtime.RefCount.RunFrame
 import CertiLean.Runtime.SetGuard
 import CertiLean.Simulation.Concrete.Body.CountedMember
 import CertiLean.Simulation.Concrete.Body.ObjectCasesHeaders
 import CertiLean.Simulation.Concrete.Body.CoveredScalarJoinsCheck
+import CertiLean.Simulation.Concrete.Body.CoveredJumpsCheck
+import CertiLean.Simulation.Concrete.Body.CoveredJumpsReset
+import CertiLean.EndToEnd.Closing.CoveredJumps
 import CertiLean.Simulation.Concrete.Body.CoveredResetHolderCheck
 import CertiLean.Simulation.Concrete.Body.HeadStores
 import CertiLean.Simulation.Concrete.Body.ScalarFreeRun
@@ -113,6 +130,7 @@ import CertiLean.Simulation.Concrete.Body.StoreFree
 import CertiLean.Simulation.Concrete.Call.Entries
 import CertiLean.Simulation.Concrete.Call.OrdinaryWarm
 import CertiLean.Simulation.Concrete.Cases.ObjTagHeader
+import CertiLean.Simulation.Concrete.Cases.ObjTagNat
 import CertiLean.Simulation.Concrete.Closure.Counts
 import CertiLean.Simulation.Concrete.Closure.Decrement
 import CertiLean.Simulation.Concrete.Closure.KindedEntry
@@ -130,9 +148,10 @@ import CertiLean.Simulation.Concrete.Heap.CountedOutside
 import CertiLean.Simulation.Concrete.Heap.CountedRelease
 import CertiLean.Simulation.Concrete.Heap.CountedScalarProj
 import CertiLean.EndToEnd.Closing.CoveredCalleeJoins
+import CertiLean.EndToEnd.Closing.CoveredLeafModule
 import CertiLean.Simulation.Concrete.Heap.CoveredLiteral
+import CertiLean.Simulation.Concrete.Heap.CoveredJumps
 import CertiLean.Simulation.Concrete.Heap.CoveredPrim
-import CertiLean.Simulation.Concrete.Heap.CoveredLeafRun
 import CertiLean.Simulation.Concrete.Heap.CoveredScalarJoinsCall
 import CertiLean.EndToEnd.Closing.CoveredScalarJoins
 import CertiLean.EndToEnd.Closing.CoveredScalarJoinsEntry
@@ -160,6 +179,7 @@ import CertiLean.Simulation.Concrete.Let.LiteralRooted
 import CertiLean.Simulation.Concrete.SelfTail.Counted
 import CertiLean.Simulation.Let.ClosureApplication
 import CertiLean.Simulation.Let.Setters
+import CertiLean.Simulation.Let.Word
 import CertiLean.Source.Answer
 import CertiLean.Source.Choose
 import CertiLean.Source.Claim.ArrayCall
@@ -239,6 +259,7 @@ import CertiLean.Tactic.Header.UIntOfNat
 import CertiLean.Tactic.Ownership.Search
 import CertiLean.Tactic.Readback.CertiLeanEq
 import CertiLean.Simulation.Concrete.Body.TaggedRunCases
+import CertiLean.EndToEnd.Closing.JoinReadPrefix
 
 /-!
 # CertiLean

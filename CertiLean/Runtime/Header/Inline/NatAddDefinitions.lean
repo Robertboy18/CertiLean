@@ -9,7 +9,7 @@ import CertiLean.Runtime.Header.Inline.IntArithDefinitions
 /-!
 # The Clight body of `lean_nat_add`
 
-`lean_nat_add` (lean.h:1658-1663, Lean 4.35.0) is the function behind the extern `Nat.add`:
+`lean_nat_add` (lean.h:1731-1736, Lean 4.37.0) is the function behind the extern `Nat.add`:
 
     static inline LEAN_ALWAYS_INLINE lean_obj_res lean_nat_add(b_lean_obj_arg a1,
             b_lean_obj_arg a2) {
@@ -21,7 +21,7 @@ import CertiLean.Runtime.Header.Inline.IntArithDefinitions
 
 `clight1NatAddFunction` is its Clight body before `SimplLocals` (the parameters `a1` and `a2` live
 in memory), with both paths: the small path, which calls `lean_usize_to_nat` on the sum of the two
-unboxed words, and the call of the runtime's `lean_nat_big_add` (lean.h:1618) on every other pair.
+unboxed words, and the call of the runtime's `lean_nat_big_add` (lean.h:1691) on every other pair.
 The statement is the one CompCert 3.18's `clightgen` gives for this C text (the temporaries
 `_t'1` to `_t'7` in its order), with the parameters kept as variables.
 `Tactic.Header.NatAdd.computes_natAdd_small` runs the small path.

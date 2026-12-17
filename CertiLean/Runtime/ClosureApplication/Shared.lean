@@ -11,7 +11,7 @@ import CertiLean.Source.Ownership.Reuse
 # The shared saturating closure application
 
 `sharedApplyClosure call` is an `applyClosure` primitive of the concrete heap model for the
-other saturating case of `lean_apply_n` of the Lean 4.35 runtime (`src/runtime/apply.cpp`):
+other saturating case of `lean_apply_n` of the pinned runtime (`src/runtime/apply.cpp`):
 the closure is a heap object whose count is not the single-threaded count one, so
 `lean_is_exclusive` fails (a single-threaded count other than one, a thread-shared, persistent
 or stuck count). Its payload `.closure function arity fixedArgs` is saturated by the applied
@@ -76,7 +76,30 @@ def sharedApplyClosure (call : Name → List Value → State → State → Value
       fixedArgs.length + arguments.length ≤ 16 ∧
       Increments fixedArgs state incremented ∧
       call function (fixedArgs ++ arguments) incremented returnState result ∧
-      ReferenceDecrement (.heap address) 1 false false none returnState state'
+      SynchronousRelease [.heap address] returnState [] state'
+
+/-- Without a known layout, the heap decrement runs exactly its synchronous release worklist. -/
+theorem ReferenceDecrement.genericHeap_iff {address : Address} {check : Bool} {before after : State} :
+    ReferenceDecrement (.heap address) 1 check false none before after ↔
+      SynchronousRelease [.heap address] before [] after := by
+  constructor
+  · intro step
+    cases step with
+    | genericHeap _ release => exact release
+  · exact fun release => .genericHeap rfl release
+
+/-- The shared application with the original post-call reference decrement, for any callee. -/
+theorem sharedApplyClosure_iff_referenceDecrement {call : Name → List Value → State → State → Value → Prop}
+    {closure : Value} {arguments : List Value} {state state' : State} {result : Value} :
+    sharedApplyClosure call closure arguments state state' result ↔
+      ∃ address object function fixedArgs incremented returnState,
+        closure = .heap address ∧ state.heap address = some object ∧
+        object.header.references ≠ .singleThreaded 1 ∧
+        object.payload = .closure function (fixedArgs.length + arguments.length) fixedArgs ∧
+        0 < arguments.length ∧ fixedArgs.length + arguments.length ≤ 16 ∧
+        Increments fixedArgs state incremented ∧ call function (fixedArgs ++ arguments) incremented returnState result ∧
+        ReferenceDecrement (.heap address) 1 false false none returnState state' := by
+  simp only [sharedApplyClosure, ReferenceDecrement.genericHeap_iff]
 
 /--
 The saturating application of `closure` to `arguments` with the call relation `call`: the

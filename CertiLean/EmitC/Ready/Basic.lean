@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EmitC.ListInduction
 import CertiLean.EmitC.Types
 import CertiLean.Impure.Fuel
 
@@ -367,94 +368,6 @@ theorem TailCallTriplesReady.tail
     (ready : TailCallTriplesReady (triple :: triples)) :
     TailCallTriplesReady triples :=
   ready.2
-
-/--
-Induction over a successful monadic map: a relation between the inputs and the outputs that holds for the empty lists
-and extends by one input and the output emitted for it holds for every successful `mapM`.
--/
-theorem mapM_ok_induction
-    {ε α β : Type _}
-    {function : α → Except ε β}
-    {motive : List α → List β → Prop}
-    (nil : motive [] [])
-    (cons : ∀ input output inputs outputs, function input = .ok output →
-      motive inputs outputs → motive (input :: inputs) (output :: outputs)) :
-    ∀ {inputs : List α} {outputs : List β},
-      inputs.mapM function = .ok outputs → motive inputs outputs
-  | [], outputs, emitted => by
-      simp only [List.mapM_nil, pure, Except.pure] at emitted
-      injection emitted with outputs_eq
-      subst outputs
-      exact nil
-  | input :: inputs, outputs, emitted => by
-      cases headEmission : function input with
-      | error error =>
-          simp only [List.mapM_cons, headEmission, Bind.bind,
-            Except.bind] at emitted
-          cases emitted
-      | ok output =>
-          cases tailEmission : inputs.mapM function with
-          | error error =>
-              simp only [List.mapM_cons, headEmission, tailEmission,
-                Bind.bind, Except.bind] at emitted
-              cases emitted
-          | ok tailOutputs =>
-              simp only [List.mapM_cons, headEmission, tailEmission,
-                Bind.bind, Except.bind, pure, Except.pure] at emitted
-              injection emitted with outputs_eq
-              subst outputs
-              exact cons input output inputs tailOutputs headEmission
-                (mapM_ok_induction nil cons tailEmission)
-
-/--
-Induction over a successful monadic filter-map: a relation between the inputs and the retained outputs that holds for
-the empty lists, survives an input the function drops and extends by one input and the output retained for it holds
-for every successful `filterMapM`.
--/
-theorem filterMapM_ok_induction
-    {ε α β : Type _}
-    {function : α → Except ε (Option β)}
-    {motive : List α → List β → Prop}
-    (nil : motive [] [])
-    (none : ∀ input inputs outputs, function input = .ok none →
-      motive inputs outputs → motive (input :: inputs) outputs)
-    (some : ∀ input output inputs outputs, function input = .ok (some output) →
-      motive inputs outputs → motive (input :: inputs) (output :: outputs)) :
-    ∀ {inputs : List α} {outputs : List β},
-      inputs.filterMapM function = .ok outputs → motive inputs outputs
-  | [], outputs, emitted => by
-      simp only [List.filterMapM_nil] at emitted
-      injection emitted with outputs_eq
-      subst outputs
-      exact nil
-  | input :: inputs, outputs, emitted => by
-      cases headEmission : function input with
-      | error error =>
-          simp only [List.filterMapM_cons, headEmission] at emitted
-          cases emitted
-      | ok optionalOutput =>
-          cases optionalOutput with
-          | none =>
-              have tailEmission :
-                  inputs.filterMapM function = .ok outputs := by
-                simpa only [List.filterMapM_cons, headEmission,
-                  Bind.bind, Except.bind, Pure.pure,
-                  Except.pure] using emitted
-              exact none input inputs outputs headEmission
-                (filterMapM_ok_induction nil none some tailEmission)
-          | some output =>
-              cases tailEmission : inputs.filterMapM function with
-              | error error =>
-                  simp only [List.filterMapM_cons, headEmission,
-                    tailEmission] at emitted
-                  cases emitted
-              | ok tailOutputs =>
-                  simp only [List.filterMapM_cons, headEmission,
-                    tailEmission] at emitted
-                  injection emitted with outputs_eq
-                  subst outputs
-                  exact some input output inputs tailOutputs headEmission
-                    (filterMapM_ok_induction nil none some tailEmission)
 
 /--
 Successful monadic mapping preserves list length. This small structural lemma

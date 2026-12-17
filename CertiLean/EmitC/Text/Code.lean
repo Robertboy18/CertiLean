@@ -98,50 +98,20 @@ theorem parameterDeclarations_text
       parameterDeclarations? parameters =
         some declarations ∧
       statements =
-        Surface.Statement.codeDeclarations declarations := by
-  induction parameters generalizing statements with
-  | nil =>
-      simp only [List.mapM_nil, pure, Except.pure] at hemitted
-      injection hemitted with hequal
-      subst statements
-      exact ⟨[], rfl, rfl⟩
-  | cons parameter parameters inductionHypothesis =>
-      cases htype :
-          Direct.ofImpureType parameter.type with
-      | error error =>
-          simp only [List.mapM_cons, htype, Bind.bind,
-            Except.bind] at hemitted
-          cases hemitted
-      | ok type =>
-          cases hrest :
-              parameters.mapM (fun parameter => do
-                return Surface.Statement.declare .automatic
-                  (← Direct.ofImpureType parameter.type)
-                  (Direct.binderName parameter.binderName)
-                  none) with
-          | error error =>
-              simp only [List.mapM_cons, htype, Bind.bind,
-                Except.bind, pure, Except.pure] at hemitted
-              erw [hrest] at hemitted
-              simp only at hemitted
-              cases hemitted
-          | ok rest =>
-              simp only [List.mapM_cons, htype, Bind.bind,
-                Except.bind, pure, Except.pure] at hemitted
-              erw [hrest] at hemitted
-              simp only at hemitted
-              injection hemitted with hequal
-              subst statements
-              obtain ⟨declarations, hproduction, hstatements⟩ :=
-                inductionHypothesis hrest
-              refine
-                ⟨(type,
-                    Direct.binderName parameter.binderName) ::
-                    declarations, ?_, ?_⟩
-              · simp [parameterDeclarations?, resultValue?,
-                  htype, hproduction]
-              · simp [Surface.Statement.codeDeclarations,
-                  hstatements]
+        Surface.Statement.codeDeclarations declarations :=
+  Readiness.mapM_ok_induction
+    (motive := fun parameters statements => ∃ declarations,
+      parameterDeclarations? parameters = some declarations ∧
+      statements = Surface.Statement.codeDeclarations declarations)
+    ⟨[], rfl, rfl⟩
+    (fun parameter statement _ _ hhead tail => by
+      obtain ⟨declarations, hproduction, hstatements⟩ := tail
+      lowering_cases hhead with type
+      subst hhead
+      exact ⟨(type, Direct.binderName parameter.binderName) :: declarations,
+        by simp [parameterDeclarations?, resultValue?, htype, hproduction],
+        by simp [Surface.Statement.codeDeclarations, hstatements]⟩)
+    hemitted
 
 /--
 Every source parameter represented by a successful declaration
@@ -210,146 +180,39 @@ theorem declareVariables_text
         injection hemitted with hequal
         subst statements
         exact ⟨[], by simp [declarations?, htail], rfl⟩
-      · cases htype :
-            Direct.ofImpureType declaration.type with
-        | error error =>
-            simp only [Direct.declareVariables, htail,
-              htype, Bind.bind, Except.bind] at hemitted
-            cases hemitted
-        | ok type =>
-            cases hrest :
-                Direct.declareVariables context next with
-            | error error =>
-                simp only [Direct.declareVariables, htail,
-                  htype, hrest, Bind.bind, Except.bind]
-                  at hemitted
-                cases hemitted
-            | ok rest =>
-                simp only [Direct.declareVariables, htail,
-                  htype, hrest, Bind.bind, Except.bind,
-                  pure, Except.pure] at hemitted
-                injection hemitted with hequal
-                subst statements
-                obtain
-                  ⟨declarations, hproduction, hstatements⟩ :=
-                    declareVariables_text hrest
-                refine
-                  ⟨(type,
-                      Direct.binderName declaration.binderName) ::
-                      declarations, ?_, ?_⟩
-                · simp [declarations?, htail,
-                    resultValue?, htype, hproduction]
-                · simp [Surface.Statement.codeDeclarations,
-                    hstatements]
+      · lowering_cases hemitted [Direct.declareVariables, htail] with type rest
+        subst hemitted
+        obtain ⟨declarations, hproduction, hstatements⟩ := declareVariables_text hrest
+        exact ⟨(type, Direct.binderName declaration.binderName) :: declarations,
+          by simp [declarations?, htail, resultValue?, htype, hproduction],
+          by simp [Surface.Statement.codeDeclarations, hstatements]⟩
   | .fun declaration next purity =>
       cases purity
   | .jp declaration next =>
-      cases hdeclarations :
-          declaration.params.toList.mapM
-            (fun parameter => do
-              return Surface.Statement.declare .automatic
-                (← Direct.ofImpureType parameter.type)
-                (Direct.binderName parameter.binderName)
-                none) with
-      | error error =>
-          simp only [Direct.declareVariables, Bind.bind,
-            Except.bind] at hemitted
-          erw [hdeclarations] at hemitted
-          simp only at hemitted
-          cases hemitted
-      | ok declarationStatements =>
-          cases hrest :
-              Direct.declareVariables context next with
-          | error error =>
-              simp only [Direct.declareVariables, Bind.bind,
-                Except.bind] at hemitted
-              erw [hdeclarations, hrest] at hemitted
-              simp only at hemitted
-              cases hemitted
-          | ok rest =>
-              simp only [Direct.declareVariables, Bind.bind,
-                Except.bind] at hemitted
-              erw [hdeclarations, hrest] at hemitted
-              simp only [pure, Except.pure] at hemitted
-              injection hemitted with hequal
-              subst statements
-              obtain
-                ⟨declarations, hdeclaration,
-                  hdeclarationStatements⟩ :=
-                    parameterDeclarations_text hdeclarations
-              obtain ⟨restDeclarations, hrestEmitted,
-                  hrestStatements⟩ :=
-                declareVariables_text hrest
-              refine
-                ⟨declarations ++ restDeclarations, ?_, ?_⟩
-              · simp [declarations?,
-                  hdeclaration, hrestEmitted]
-              · simp [Surface.Statement.codeDeclarations,
-                  hdeclarationStatements, hrestStatements,
-                  List.map_append]
-  | .jmp fvarId arguments =>
+      lowering_cases hemitted [Direct.declareVariables] with declarationStatements rest
+      subst hemitted
+      obtain ⟨declarations, hdeclaration, hdeclarationStatements⟩ :=
+        parameterDeclarations_text hdeclarationStatements
+      obtain ⟨restDeclarations, hrestEmitted, hrestStatements⟩ := declareVariables_text hrest
+      refine ⟨declarations ++ restDeclarations, ?_, ?_⟩
+      · simp [declarations?, hdeclaration, hrestEmitted]
+      · simp [Surface.Statement.codeDeclarations, hdeclarationStatements, hrestStatements,
+          List.map_append]
+  | .jmp _ _
+  | .cases _
+  | .return _
+  | .unreach _ =>
       simp only [Direct.declareVariables] at hemitted
       injection hemitted with hequal
       subst statements
       exact ⟨[], by simp [declarations?], rfl⟩
-  | .cases cases =>
-      simp only [Direct.declareVariables] at hemitted
-      injection hemitted with hequal
-      subst statements
-      exact ⟨[], by simp [declarations?], rfl⟩
-  | .return fvarId =>
-      simp only [Direct.declareVariables] at hemitted
-      injection hemitted with hequal
-      subst statements
-      exact ⟨[], by simp [declarations?], rfl⟩
-  | .unreach type =>
-      simp only [Direct.declareVariables] at hemitted
-      injection hemitted with hequal
-      subst statements
-      exact ⟨[], by simp [declarations?], rfl⟩
-  | .oset objectId index argument next purity =>
-      have hnext :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using hemitted
-      simpa [Direct.declareVariables, declarations?] using
-        declareVariables_text
-          (context := context) (code := next) hnext
-  | .uset objectId index valueId next purity =>
-      have hnext :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using hemitted
-      simpa [Direct.declareVariables, declarations?] using
-        declareVariables_text
-          (context := context) (code := next) hnext
-  | .sset objectId wordIndex offset valueId type next purity =>
-      have hnext :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using hemitted
-      simpa [Direct.declareVariables, declarations?] using
-        declareVariables_text
-          (context := context) (code := next) hnext
-  | .setTag fvarId tag next purity =>
-      have hnext :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using hemitted
-      simpa [Direct.declareVariables, declarations?] using
-        declareVariables_text
-          (context := context) (code := next) hnext
-  | .inc fvarId count check persistent next purity =>
-      have hnext :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using hemitted
-      simpa [Direct.declareVariables, declarations?] using
-        declareVariables_text
-          (context := context) (code := next) hnext
-  | .dec fvarId count check persistent objects next purity =>
-      have hnext :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using hemitted
-      simpa [Direct.declareVariables, declarations?] using
-        declareVariables_text
-          (context := context) (code := next) hnext
-  | .del fvarId next purity =>
+  | .oset _ _ _ next _
+  | .uset _ _ _ next _
+  | .sset _ _ _ _ _ next _
+  | .setTag _ _ next _
+  | .inc _ _ _ _ next _
+  | .dec _ _ _ _ _ next _
+  | .del _ next _ =>
       have hnext :
           Direct.declareVariables context next = .ok statements := by
         simpa only [Direct.declareVariables] using hemitted
@@ -681,23 +544,14 @@ theorem noCodeDeclarationPrefix_append_of_left
 /-- The first statement of a successful `filterMapM` emission is the statement emitted for some element. -/
 theorem filterMapM_head {α : Type} {emit : α → Except Direct.Error (Option Surface.Statement)} :
     ∀ {xs : List α} {statement : Surface.Statement} {rest : List Surface.Statement},
-      xs.filterMapM emit = .ok (statement :: rest) → ∃ a, emit a = .ok (some statement)
-  | [], _, _, h => by simp [pure, Except.pure] at h
-  | a :: xs, statement, rest, h => by
-      cases ha : emit a with
-      | error e => simp [List.filterMapM_cons, ha, Bind.bind, Except.bind] at h
-      | ok o =>
-          cases hrest : xs.filterMapM emit with
-          | error e =>
-              cases o <;> simp [List.filterMapM_cons, ha, hrest, Bind.bind, Except.bind] at h
-          | ok tail =>
-              cases o with
-              | none =>
-                  simp only [List.filterMapM_cons, ha, hrest, Bind.bind, Except.bind] at h
-                  exact filterMapM_head (hrest.trans h)
-              | some s =>
-                  simp [List.filterMapM_cons, ha, hrest, Bind.bind, Pure.pure, Except.bind, Except.pure] at h
-                  exact ⟨a, h.1 ▸ ha⟩
+      xs.filterMapM emit = .ok (statement :: rest) → ∃ a, emit a = .ok (some statement) := fun h =>
+  Readiness.filterMapM_ok_induction
+    (motive := fun _ statements => ∀ statement rest, statements = statement :: rest →
+      ∃ a, emit a = .ok (some statement))
+    (fun _ _ h => nomatch h)
+    (fun _ _ _ _ ih => ih)
+    (fun a _ _ _ ha _ _ _ h => by injection h with h; exact ⟨a, h ▸ ha⟩)
+    h _ _ rfl
 
 /-- If `triples.filterMapM emitTailAssignment` succeeds with `statements`, then `statements ++ [.goto "_start"]`
 satisfies `Surface.Statement.noCodeDeclarationPrefix`. -/
@@ -789,21 +643,10 @@ theorem jumpAssignments_noCodeDeclarationPrefix
       subst statements
       trivial
   | cons assignment assignments =>
-      cases hparameter : Direct.parameterExpression assignment.1 with
-      | error error =>
-          simp only [List.mapM_cons, hparameter] at hemitted
-          cases hemitted
-      | ok expression =>
-          cases hrest : assignments.mapM (fun assignment => do
-              return Surface.Statement.assign (← Direct.parameterExpression assignment.1) assignment.2) with
-          | error error =>
-              simp only [List.mapM_cons, hparameter, hrest] at hemitted
-              cases hemitted
-          | ok rest =>
-              simp only [List.mapM_cons, hparameter, hrest] at hemitted
-              injection hemitted with hequal
-              subst statements
-              trivial
+      obtain ⟨statement, rest, rfl, head, _⟩ := Readiness.mapM_cons_ok hemitted
+      lowering_cases head with expression
+      subst head
+      trivial
 
 /-- If `Direct.emitIncrement` succeeds with `statement`, then `statement :: tail` satisfies
 `Surface.Statement.noCodeDeclarationPrefix` for every `tail`. -/
@@ -905,16 +748,9 @@ theorem switchEmission_noCodeDeclarationPrefix
         return Surface.Statement.switch tag arms) =
           .ok statement) :
     Surface.Statement.noCodeDeclarationPrefix [statement] := by
-  cases armsResult with
-  | error error =>
-      simp only [Bind.bind, Except.bind] at hemitted
-      cases hemitted
-  | ok arms =>
-      simp only [Bind.bind, Except.bind, Pure.pure, Except.pure]
-        at hemitted
-      injection hemitted with hequal
-      rw [← hequal]
-      trivial
+  lowering_cases hemitted with arms
+  subst hemitted
+  trivial
 
 /-- If building the `Surface.Statement.ifThenElse` on `tag` equal to the literal of `literalResult`, with branches from
 `thenResult` and `elseResult`, succeeds with `statement`, then `[statement]` satisfies
@@ -936,26 +772,9 @@ theorem ifEmission_noCodeDeclarationPrefix
           thenBranch elseBranch) =
           .ok statement) :
     Surface.Statement.noCodeDeclarationPrefix [statement] := by
-  cases thenResult with
-  | error error =>
-      simp only [Bind.bind, Except.bind] at hemitted
-      cases hemitted
-  | ok thenBranch =>
-      cases elseResult with
-      | error error =>
-          simp only [Bind.bind, Except.bind] at hemitted
-          cases hemitted
-      | ok elseBranch =>
-          cases literalResult with
-          | error error =>
-              simp only [Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok literal =>
-              simp only [Bind.bind, Except.bind, Pure.pure,
-                Except.pure] at hemitted
-              injection hemitted with hequal
-              rw [← hequal]
-              trivial
+  lowering_cases hemitted with thenBranch elseBranch literal
+  subst hemitted
+  trivial
 
 /-- If `Direct.emitCaseAlternatives context tag alternatives` succeeds with `statement`, then `[statement]` satisfies
 `Surface.Statement.noCodeDeclarationPrefix`. -/
@@ -968,79 +787,18 @@ theorem emitCaseAlternatives_noCodeDeclarationPrefix
       Direct.emitCaseAlternatives context tag alternatives =
         .ok statement) :
     Surface.Statement.noCodeDeclarationPrefix [statement] := by
-  cases alternatives with
-  | nil =>
+  match alternatives with
+  | []
+  | [.ctorAlt _ _]
+  | [.default _]
+  | .default _ :: _ :: []
+  | _ :: _ :: _ :: _ =>
       exact switchEmission_noCodeDeclarationPrefix
         (by simpa only [Direct.emitCaseAlternatives] using hemitted)
-  | cons first rest =>
-      cases rest with
-      | nil =>
-          cases first with
-          | alt ctorName parameters code purity =>
-              cases purity
-          | ctorAlt info code purity =>
-              cases purity
-              exact switchEmission_noCodeDeclarationPrefix
-                (by
-                  simpa only [Direct.emitCaseAlternatives] using
-                    hemitted)
-          | default code =>
-              exact switchEmission_noCodeDeclarationPrefix
-                (by
-                  simpa only [Direct.emitCaseAlternatives] using
-                    hemitted)
-      | cons second rest =>
-          cases rest with
-          | nil =>
-              cases first with
-              | alt ctorName parameters code purity =>
-                  cases purity
-              | ctorAlt info thenCode purity =>
-                  cases purity
-                  cases second with
-                  | alt ctorName parameters code purity =>
-                      cases purity
-                  | ctorAlt otherInfo elseCode purity =>
-                      cases purity
-                      exact ifEmission_noCodeDeclarationPrefix
-                        (by
-                          simpa only [Direct.emitCaseAlternatives]
-                            using hemitted)
-                  | default elseCode =>
-                      exact ifEmission_noCodeDeclarationPrefix
-                        (by
-                          simpa only [Direct.emitCaseAlternatives]
-                            using hemitted)
-              | default firstCode =>
-                  cases second with
-                  | alt ctorName parameters code purity =>
-                      cases purity
-                  | ctorAlt info secondCode purity =>
-                      cases purity
-                      exact switchEmission_noCodeDeclarationPrefix
-                        (by
-                          simpa only [Direct.emitCaseAlternatives]
-                            using hemitted)
-                  | default secondCode =>
-                      exact switchEmission_noCodeDeclarationPrefix
-                        (by
-                          simpa only [Direct.emitCaseAlternatives]
-                            using hemitted)
-          | cons third rest =>
-              cases first with
-              | alt ctorName parameters code purity =>
-                  cases purity
-              | ctorAlt info code purity =>
-                  cases purity
-                  exact switchEmission_noCodeDeclarationPrefix
-                    (by
-                      simpa only [Direct.emitCaseAlternatives] using
-                        hemitted)
-              | default code =>
-                  exact switchEmission_noCodeDeclarationPrefix
-                    (by
-                      simpa only [Direct.emitCaseAlternatives] using
-                        hemitted)
+  | .ctorAlt _ _ :: .ctorAlt _ _ :: []
+  | .ctorAlt _ _ :: .default _ :: [] =>
+      exact ifEmission_noCodeDeclarationPrefix
+        (by simpa only [Direct.emitCaseAlternatives] using hemitted)
 
 /-- If `Direct.emitCases context cases` succeeds with `statement`, then `[statement]` satisfies
 `Surface.Statement.noCodeDeclarationPrefix`. -/
@@ -1051,15 +809,9 @@ theorem emitCases_noCodeDeclarationPrefix
     (hemitted :
       Direct.emitCases context cases = .ok statement) :
     Surface.Statement.noCodeDeclarationPrefix [statement] := by
-  rcases cases with ⟨typeName, resultType, discriminant,
-    ⟨alternatives⟩⟩
-  cases htag : Direct.emitTag context discriminant with
-  | error error =>
-      simp only [Direct.emitCases, htag] at hemitted
-      cases hemitted
-  | ok tag =>
-      simp only [Direct.emitCases, htag] at hemitted
-      exact emitCaseAlternatives_noCodeDeclarationPrefix hemitted
+  rcases cases with ⟨typeName, resultType, discriminant, ⟨alternatives⟩⟩
+  lowering_cases hemitted [Direct.emitCases] with tag
+  exact emitCaseAlternatives_noCodeDeclarationPrefix hemitted
 
 /-- The statements emitted by `Direct.emitBasicBlock` satisfy `Surface.Statement.noCodeDeclarationPrefix`. -/
 theorem emitBasicBlock_noCodeDeclarationPrefix
@@ -1074,36 +826,14 @@ theorem emitBasicBlock_noCodeDeclarationPrefix
       cases htail :
           Direct.isTailCall context (.let declaration next) with
       | true =>
-          have htailEmission :
-              Direct.emitTailCall context declaration =
-                .ok statements := by
-            simpa only [Direct.emitBasicBlock, htail, ite_true] using
-              hemitted
-          exact emitTailCall_noCodeDeclarationPrefix htailEmission
+          lowering_cases hemitted [Direct.emitBasicBlock, htail]
+          exact emitTailCall_noCodeDeclarationPrefix hemitted
       | false =>
-          cases hlet : Direct.emitLet context declaration with
-          | error error =>
-              simp only [Direct.emitBasicBlock, htail,
-                Bool.false_eq_true, ↓reduceIte, hlet,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok letStatements =>
-              cases hnext :
-                  Direct.emitBasicBlock context next with
-              | error error =>
-                  simp only [Direct.emitBasicBlock, htail,
-                    Bool.false_eq_true, ↓reduceIte, hlet, hnext,
-                    Bind.bind, Except.bind] at hemitted
-                  cases hemitted
-              | ok nextStatements =>
-                  simp only [Direct.emitBasicBlock, htail,
-                    Bool.false_eq_true, ↓reduceIte, hlet, hnext,
-                    Bind.bind, Except.bind] at hemitted
-                  injection hemitted with hequal
-                  rw [← hequal]
-                  exact noCodeDeclarationPrefix_append_of_left
-                    (emitLet_noCodeDeclarationPrefix hlet)
-                    (emitLet_nonempty hlet)
+          lowering_cases hemitted [Direct.emitBasicBlock, htail] with letStatements _
+          subst hemitted
+          exact noCodeDeclarationPrefix_append_of_left
+            (emitLet_noCodeDeclarationPrefix hletStatements)
+            (emitLet_nonempty hletStatements)
   | .fun declaration next purity =>
       cases purity
   | .jp declaration next =>
@@ -1112,70 +842,16 @@ theorem emitBasicBlock_noCodeDeclarationPrefix
         simpa only [Direct.emitBasicBlock] using hemitted
       exact emitBasicBlock_noCodeDeclarationPrefix hnext
   | .jmp fvarId arguments =>
-      cases hjoin : context.joinInfo fvarId with
-      | none =>
-          simp only [Direct.emitBasicBlock, hjoin] at hemitted
-          cases hemitted
-      | some join =>
-          by_cases harity : arguments.size = join.params.size
-          · cases hvalues : Direct.emitArgs context arguments with
-            | error error =>
-                simp only [Direct.emitBasicBlock, hjoin, harity,
-                  bne_self_eq_false, Bool.false_eq_true, ↓reduceIte,
-                  hvalues, Bind.bind, Except.bind] at hemitted
-                cases hemitted
-            | ok values =>
-                cases hassignments :
-                    (join.params.toList.zip values).mapM
-                      (fun assignment => do
-                        return Surface.Statement.assign
-                          (← Direct.parameterExpression assignment.1)
-                          assignment.2) with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, hjoin, harity,
-                      bne_self_eq_false, Bool.false_eq_true,
-                      ↓reduceIte, hvalues, Bind.bind, Except.bind]
-                      at hemitted
-                    erw [hassignments] at hemitted
-                    cases hemitted
-                | ok assignments =>
-                    simp only [Direct.emitBasicBlock, hjoin, harity,
-                      bne_self_eq_false, Bool.false_eq_true,
-                      ↓reduceIte, hvalues, Bind.bind, Except.bind]
-                      at hemitted
-                    erw [hassignments] at hemitted
-                    simp only at hemitted
-                    injection hemitted with hequal
-                    rw [← hequal]
-                    exact jumpAssignments_noCodeDeclarationPrefix
-                      (Direct.binderName join.binderName)
-                      hassignments
-          · have harityBoolean :
-                (arguments.size != join.params.size) = true := by
-              simpa using harity
-            simp only [Direct.emitBasicBlock, hjoin,
-              harityBoolean, ite_true] at hemitted
-            cases hemitted
+      obtain ⟨join, _, _, -, -, -, hassignments, rfl⟩ := Direct.emitBasicBlock_jmp_ok hemitted
+      exact jumpAssignments_noCodeDeclarationPrefix (Direct.binderName join.binderName) hassignments
   | .cases caseData =>
-      cases hcases : Direct.emitCases context caseData with
-      | error error =>
-          simp only [Direct.emitBasicBlock, hcases] at hemitted
-          cases hemitted
-      | ok caseStatement =>
-          simp only [Direct.emitBasicBlock, hcases] at hemitted
-          injection hemitted with hequal
-          rw [← hequal]
-          exact emitCases_noCodeDeclarationPrefix hcases
+      lowering_cases hemitted [Direct.emitBasicBlock] with caseStatement
+      subst hemitted
+      exact emitCases_noCodeDeclarationPrefix hcaseStatement
   | .return fvarId =>
-      cases hlocal : context.local fvarId with
-      | error error =>
-          simp only [Direct.emitBasicBlock, hlocal] at hemitted
-          cases hemitted
-      | ok value =>
-          simp only [Direct.emitBasicBlock, hlocal] at hemitted
-          injection hemitted with hequal
-          rw [← hequal]
-          trivial
+      lowering_cases hemitted [Direct.emitBasicBlock] with _
+      subst hemitted
+      trivial
   | .unreach type =>
       simp only [Direct.emitBasicBlock] at hemitted
       injection hemitted with hequal
@@ -1189,26 +865,9 @@ theorem emitBasicBlock_noCodeDeclarationPrefix
             simpa only [Direct.emitBasicBlock, ite_true] using hemitted
           exact emitBasicBlock_noCodeDeclarationPrefix hnext
       | false =>
-          cases hincrement :
-              Direct.emitIncrement context fvarId count check with
-          | error error =>
-              simp only [Direct.emitBasicBlock, hincrement,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok increment =>
-              cases hnext :
-                  Direct.emitBasicBlock context next with
-              | error error =>
-                  simp only [Direct.emitBasicBlock, hincrement, hnext,
-                    Bind.bind, Except.bind] at hemitted
-                  cases hemitted
-              | ok nextStatements =>
-                  simp only [Direct.emitBasicBlock, hincrement, hnext,
-                    Bind.bind, Except.bind] at hemitted
-                  injection hemitted with hequal
-                  rw [← hequal]
-                  exact
-                    emitIncrement_noCodeDeclarationPrefix hincrement
+          lowering_cases hemitted [Direct.emitBasicBlock] with increment _
+          subst hemitted
+          exact emitIncrement_noCodeDeclarationPrefix hincrement
   | .dec fvarId count check persistent objects next purity =>
       cases persistent with
       | true =>
@@ -1217,61 +876,13 @@ theorem emitBasicBlock_noCodeDeclarationPrefix
             simpa only [Direct.emitBasicBlock, ite_true] using hemitted
           exact emitBasicBlock_noCodeDeclarationPrefix hnext
       | false =>
-          cases hdecrement :
-              Direct.emitDecrement
-                context fvarId count check objects with
-          | error error =>
-              simp only [Direct.emitBasicBlock, hdecrement,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok decrement =>
-              cases hnext :
-                  Direct.emitBasicBlock context next with
-              | error error =>
-                  simp only [Direct.emitBasicBlock, hdecrement, hnext,
-                    Bind.bind, Except.bind] at hemitted
-                  cases hemitted
-              | ok nextStatements =>
-                  simp only [Direct.emitBasicBlock, hdecrement, hnext,
-                    Bind.bind, Except.bind] at hemitted
-                  injection hemitted with hequal
-                  rw [← hequal]
-                  exact
-                    emitDecrement_noCodeDeclarationPrefix hdecrement
-  | .del fvarId next purity =>
-      simp only [Direct.emitBasicBlock] at hemitted
-      simp only [Bind.bind, Except.bind]
-        at hemitted
-      repeat' first
-        | split at hemitted
-        | simp_all [Surface.Statement.noCodeDeclarationPrefix,
-            Pure.pure, Except.pure]
-      all_goals
-        rw [← hemitted]
-        trivial
-  | .setTag fvarId tag next purity =>
-      simp only [Direct.emitBasicBlock] at hemitted
-      simp only [Bind.bind, Except.bind]
-        at hemitted
-      repeat' first
-        | split at hemitted
-        | simp_all [Surface.Statement.noCodeDeclarationPrefix,
-            Pure.pure, Except.pure]
-      all_goals
-        rw [← hemitted]
-        trivial
-  | .oset objectId index argument next purity =>
-      simp only [Direct.emitBasicBlock] at hemitted
-      simp only [Bind.bind, Except.bind]
-        at hemitted
-      repeat' first
-        | split at hemitted
-        | simp_all [Surface.Statement.noCodeDeclarationPrefix,
-            Pure.pure, Except.pure]
-      all_goals
-        rw [← hemitted]
-        trivial
-  | .uset objectId index valueId next purity =>
+          lowering_cases hemitted [Direct.emitBasicBlock] with decrement _
+          subst hemitted
+          exact emitDecrement_noCodeDeclarationPrefix hdecrement
+  | .del _ _ _
+  | .setTag _ _ _ _
+  | .oset _ _ _ _ _
+  | .uset _ _ _ _ _ =>
       simp only [Direct.emitBasicBlock] at hemitted
       simp only [Bind.bind, Except.bind]
         at hemitted
@@ -1283,26 +894,9 @@ theorem emitBasicBlock_noCodeDeclarationPrefix
         rw [← hemitted]
         trivial
   | .sset objectId wordIndex offset valueId type next purity =>
-      cases hupdate :
-          Direct.emitScalarUpdate
-            context objectId wordIndex offset valueId type with
-      | error error =>
-          simp only [Direct.emitBasicBlock, hupdate,
-            Bind.bind, Except.bind] at hemitted
-          cases hemitted
-      | ok update =>
-          cases hnext :
-              Direct.emitBasicBlock context next with
-          | error error =>
-              simp only [Direct.emitBasicBlock, hupdate, hnext,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok nextStatements =>
-              simp only [Direct.emitBasicBlock, hupdate, hnext,
-                Bind.bind, Except.bind] at hemitted
-              injection hemitted with hequal
-              rw [← hequal]
-              exact emitScalarUpdate_noCodeDeclarationPrefix hupdate
+      lowering_cases hemitted [Direct.emitBasicBlock] with update _
+      subst hemitted
+      exact emitScalarUpdate_noCodeDeclarationPrefix hupdate
 
 termination_by 6 * sizeOf code + 4
 decreasing_by all_goals decreasing_tactic
@@ -1325,28 +919,8 @@ theorem emitBasicBlock_nil_impossible
               hemitted
           exact emitTailCall_nonempty htailEmission rfl
       | false =>
-          cases hlet : Direct.emitLet context declaration with
-          | error error =>
-              simp only [Direct.emitBasicBlock, htail,
-                Bool.false_eq_true, ↓reduceIte, hlet,
-                Bind.bind, Except.bind] at hemitted
-              cases hemitted
-          | ok letStatements =>
-              cases hnext :
-                  Direct.emitBasicBlock context next with
-              | error error =>
-                  simp only [Direct.emitBasicBlock, htail,
-                    Bool.false_eq_true, ↓reduceIte, hlet, hnext,
-                    Bind.bind, Except.bind] at hemitted
-                  cases hemitted
-              | ok nextStatements =>
-                  simp only [Direct.emitBasicBlock, htail,
-                    Bool.false_eq_true, ↓reduceIte, hlet, hnext,
-                    Bind.bind, Except.bind] at hemitted
-                  injection hemitted with happend
-                  have hletEmpty :=
-                    (List.append_eq_nil_iff.mp happend).1
-                  exact emitLet_nonempty hlet hletEmpty
+          lowering_cases hemitted [Direct.emitBasicBlock, htail] with letStatements nextStatements
+          exact emitLet_nonempty hletStatements (List.append_eq_nil_iff.mp hemitted).1
   | .fun declaration next purity =>
       cases purity
   | .jp declaration next =>
@@ -1354,21 +928,14 @@ theorem emitBasicBlock_nil_impossible
           Direct.emitBasicBlock context next = .ok [] := by
         simpa only [Direct.emitBasicBlock] using hemitted
       exact emitBasicBlock_nil_impossible hnext
-  | .jmp fvarId arguments =>
-      simp only [Direct.emitBasicBlock] at hemitted
-      simp only [Bind.bind, Except.bind]
-        at hemitted
-      repeat' first
-        | split at hemitted
-        | simp_all [Pure.pure, Except.pure]
-  | .cases caseData =>
-      simp only [Direct.emitBasicBlock] at hemitted
-      simp only [Bind.bind, Except.bind]
-        at hemitted
-      repeat' first
-        | split at hemitted
-        | simp_all [Pure.pure, Except.pure]
-  | .return fvarId =>
+  | .jmp _ _
+  | .cases _
+  | .return _
+  | .del _ _ _
+  | .setTag _ _ _ _
+  | .oset _ _ _ _ _
+  | .uset _ _ _ _ _
+  | .sset _ _ _ _ _ _ _ =>
       simp only [Direct.emitBasicBlock] at hemitted
       simp only [Bind.bind, Except.bind]
         at hemitted
@@ -1378,7 +945,8 @@ theorem emitBasicBlock_nil_impossible
   | .unreach type =>
       simp only [Direct.emitBasicBlock] at hemitted
       cases hemitted
-  | .inc fvarId count check persistent next purity =>
+  | .inc _ _ _ persistent next _
+  | .dec _ _ _ persistent _ next _ =>
       cases persistent with
       | true =>
           have hnext :
@@ -1392,55 +960,6 @@ theorem emitBasicBlock_nil_impossible
           repeat' first
             | split at hemitted
             | simp_all [Pure.pure, Except.pure]
-  | .dec fvarId count check persistent objects next purity =>
-      cases persistent with
-      | true =>
-          have hnext :
-              Direct.emitBasicBlock context next = .ok [] := by
-            simpa only [Direct.emitBasicBlock, ite_true] using hemitted
-          exact emitBasicBlock_nil_impossible hnext
-      | false =>
-          simp only [Direct.emitBasicBlock] at hemitted
-          simp only [Bind.bind, Except.bind]
-            at hemitted
-          repeat' first
-            | split at hemitted
-            | simp_all [Pure.pure, Except.pure]
-  | .del fvarId next purity =>
-      simp only [Direct.emitBasicBlock] at hemitted
-      simp only [Bind.bind, Except.bind]
-        at hemitted
-      repeat' first
-        | split at hemitted
-        | simp_all [Pure.pure, Except.pure]
-  | .setTag fvarId tag next purity =>
-      simp only [Direct.emitBasicBlock] at hemitted
-      simp only [Bind.bind, Except.bind]
-        at hemitted
-      repeat' first
-        | split at hemitted
-        | simp_all [Pure.pure, Except.pure]
-  | .oset objectId index argument next purity =>
-      simp only [Direct.emitBasicBlock] at hemitted
-      simp only [Bind.bind, Except.bind]
-        at hemitted
-      repeat' first
-        | split at hemitted
-        | simp_all [Pure.pure, Except.pure]
-  | .uset objectId index valueId next purity =>
-      simp only [Direct.emitBasicBlock] at hemitted
-      simp only [Bind.bind, Except.bind]
-        at hemitted
-      repeat' first
-        | split at hemitted
-        | simp_all [Pure.pure, Except.pure]
-  | .sset objectId wordIndex offset valueId type next purity =>
-      simp only [Direct.emitBasicBlock] at hemitted
-      simp only [Bind.bind, Except.bind]
-        at hemitted
-      repeat' first
-        | split at hemitted
-        | simp_all [Pure.pure, Except.pure]
 
 termination_by 6 * sizeOf code + 4
 decreasing_by all_goals decreasing_tactic
@@ -1476,85 +995,27 @@ mutual
         subst arms
         simp [switchArmsFull?,
           Surface.Statement.renderArms]
-    | [.ctorAlt info code] =>
-        cases hbody : Direct.emitCode context code with
-        | error error =>
-            simp only [Direct.emitSwitchArms, hbody] at hemitted
-            cases hemitted
-        | ok body =>
-            have hbodyEmitted :=
-              emitCodeFull_text hbody
-            cases replaceFinal <;>
-              simp only [Direct.emitSwitchArms, hbody] at hemitted <;>
-              injection hemitted with hequal <;>
-              subst arms <;>
-              simp [switchArmsFull?, hbodyEmitted,
-                Surface.Statement.renderArms,
+    | alternative :: alternatives =>
+        obtain ⟨body, rest, hbody, hrest, rfl⟩ := Direct.emitSwitchArms_cons_ok hemitted
+        have hsize : sizeOf alternative.getCode < sizeOf (alternative :: alternatives) := by
+          cases alternative <;> simp [Alt.getCode] <;> omega
+        have hbodyEmitted := emitCodeFull_text hbody
+        rcases alternative with ⟨_, _, _, himpure⟩ | ⟨info, code⟩ | code
+        · cases himpure
+        all_goals
+          simp only [Alt.getCode] at hbodyEmitted
+          cases alternatives with
+          | nil =>
+              simp only [Direct.emitSwitchArms] at hrest
+              injection hrest with hrest
+              subst hrest
+              cases replaceFinal <;>
+                simp [switchArmsFull?, hbodyEmitted, Surface.Statement.renderArms,
+                  Surface.Statement.renderAll, String.append_assoc]
+          | cons next alternatives =>
+              have hrestEmitted := emitSwitchArmsFull_text hrest
+              simp [switchArmsFull?, hbodyEmitted, hrestEmitted, Surface.Statement.renderArms,
                 Surface.Statement.renderAll, String.append_assoc]
-    | [.default code] =>
-        cases hbody : Direct.emitCode context code with
-        | error error =>
-            simp only [Direct.emitSwitchArms, hbody] at hemitted
-            cases hemitted
-        | ok body =>
-            have hbodyEmitted :=
-              emitCodeFull_text hbody
-            simp only [Direct.emitSwitchArms, hbody] at hemitted
-            injection hemitted with hequal
-            subst arms
-            simp [switchArmsFull?, hbodyEmitted,
-              Surface.Statement.renderArms,
-              Surface.Statement.renderAll]
-    | .ctorAlt info code :: next :: alternatives =>
-        cases hbody : Direct.emitCode context code with
-        | error error =>
-            simp only [Direct.emitSwitchArms, hbody] at hemitted
-            cases hemitted
-        | ok body =>
-            cases hrest :
-                Direct.emitSwitchArms context replaceFinal
-                  (next :: alternatives) with
-            | error error =>
-                simp only [Direct.emitSwitchArms, hbody, hrest]
-                  at hemitted
-                cases hemitted
-            | ok rest =>
-                have hbodyEmitted :=
-                  emitCodeFull_text hbody
-                have hrestEmitted :=
-                  emitSwitchArmsFull_text hrest
-                simp only [Direct.emitSwitchArms, hbody, hrest]
-                  at hemitted
-                injection hemitted with hequal
-                subst arms
-                simp [switchArmsFull?, hbodyEmitted,
-                  hrestEmitted, Surface.Statement.renderArms,
-                  Surface.Statement.renderAll, String.append_assoc]
-    | .default code :: next :: alternatives =>
-        cases hbody : Direct.emitCode context code with
-        | error error =>
-            simp only [Direct.emitSwitchArms, hbody] at hemitted
-            cases hemitted
-        | ok body =>
-            cases hrest :
-                Direct.emitSwitchArms context replaceFinal
-                  (next :: alternatives) with
-            | error error =>
-                simp only [Direct.emitSwitchArms, hbody, hrest]
-                  at hemitted
-                cases hemitted
-            | ok rest =>
-                have hbodyEmitted :=
-                  emitCodeFull_text hbody
-                have hrestEmitted :=
-                  emitSwitchArmsFull_text hrest
-                simp only [Direct.emitSwitchArms, hbody, hrest]
-                  at hemitted
-                injection hemitted with hequal
-                subst arms
-                simp [switchArmsFull?, hbodyEmitted,
-                  hrestEmitted, Surface.Statement.renderArms,
-                  Surface.Statement.renderAll, String.append_assoc]
 
   termination_by
     6 * sizeOf alternatives + 1
@@ -1592,124 +1053,38 @@ mutual
           return "switch(" ++ tag.render ++ ")\n{\n" ++
             rendered ++ "}\n") =
           some statement.render := by
-      cases harms :
-          Direct.emitSwitchArms context
-            (Direct.switchReplacesFinal alternatives)
-            alternatives with
-      | error error =>
-          rw [harms] at hswitch
-          cases hswitch
-      | ok arms =>
-          have harmsEmitted :=
-            emitSwitchArmsFull_text harms
-          rw [harms] at hswitch
-          injection hswitch with hequal
-          subst statement
-          rw [harmsEmitted]
-          simp [Surface.Statement.render, String.append_assoc]
+      lowering_cases hswitch with arms
+      subst hswitch
+      rw [emitSwitchArmsFull_text harms]
+      simp [Surface.Statement.render, String.append_assoc]
     match alternatives with
-    | [] =>
+    | []
+    | [.ctorAlt _ _]
+    | [.default _]
+    | .default _ :: _ :: []
+    | _ :: _ :: _ :: _ =>
         simpa only [caseAlternativesFull?] using
           switchCase
             (by
               simpa only [Direct.emitCaseAlternatives] using
                 hemitted)
-    | [.ctorAlt info code] =>
-        simpa only [caseAlternativesFull?] using
-          switchCase
-            (by
-              simpa only [Direct.emitCaseAlternatives] using
-                hemitted)
-    | [.default code] =>
-        simpa only [caseAlternativesFull?] using
-          switchCase
-            (by
-              simpa only [Direct.emitCaseAlternatives] using
-                hemitted)
-    | .ctorAlt info thenCode :: .ctorAlt _ elseCode :: [] =>
-        cases hthen : Direct.emitCode context thenCode with
-        | error error =>
-            simp only [Direct.emitCaseAlternatives, hthen] at hemitted
-            cases hemitted
-        | ok thenBranch =>
-            cases helse : Direct.emitCode context elseCode with
-            | error error =>
-                simp only [Direct.emitCaseAlternatives, hthen, helse]
-                  at hemitted
-                cases hemitted
-            | ok elseBranch =>
-                cases hliteral :
-                    Direct.natLiteral context info.cidx with
-                | error error =>
-                    simp only [Direct.emitCaseAlternatives, hthen,
-                      helse, hliteral] at hemitted
-                    cases hemitted
-                | ok literal =>
-                    have hthenEmitted :=
-                      emitCodeFull_text hthen
-                    have helseEmitted :=
-                      emitCodeFull_text helse
-                    have hliteralRender :=
-                      Correspondence.integerLiteral_render hliteral
-                    simp only [Direct.emitCaseAlternatives, hthen,
-                      helse, hliteral] at hemitted
-                    injection hemitted with hequal
-                    subst statement
-                    simp [caseAlternativesFull?,
-                      hthenEmitted, helseEmitted, resultValue?,
-                      hliteral, hliteralRender,
-                      Surface.Statement.render, Surface.Expr.render,
-                      Surface.BinaryOperation.render,
-                      Surface.IntegerSuffix.render,
-                      String.append_assoc]
+    | .ctorAlt info thenCode :: .ctorAlt _ elseCode :: []
     | .ctorAlt info thenCode :: .default elseCode :: [] =>
-        cases hthen : Direct.emitCode context thenCode with
-        | error error =>
-            simp only [Direct.emitCaseAlternatives, hthen] at hemitted
-            cases hemitted
-        | ok thenBranch =>
-            cases helse : Direct.emitCode context elseCode with
-            | error error =>
-                simp only [Direct.emitCaseAlternatives, hthen, helse]
-                  at hemitted
-                cases hemitted
-            | ok elseBranch =>
-                cases hliteral :
-                    Direct.natLiteral context info.cidx with
-                | error error =>
-                    simp only [Direct.emitCaseAlternatives, hthen,
-                      helse, hliteral] at hemitted
-                    cases hemitted
-                | ok literal =>
-                    have hthenEmitted :=
-                      emitCodeFull_text hthen
-                    have helseEmitted :=
-                      emitCodeFull_text helse
-                    have hliteralRender :=
-                      Correspondence.integerLiteral_render hliteral
-                    simp only [Direct.emitCaseAlternatives, hthen,
-                      helse, hliteral] at hemitted
-                    injection hemitted with hequal
-                    subst statement
-                    simp [caseAlternativesFull?,
-                      hthenEmitted, helseEmitted, resultValue?,
-                      hliteral, hliteralRender,
-                      Surface.Statement.render, Surface.Expr.render,
-                      Surface.BinaryOperation.render,
-                      Surface.IntegerSuffix.render,
-                      String.append_assoc]
-    | .default firstCode :: second :: [] =>
-        simpa only [caseAlternativesFull?] using
-          switchCase
-            (by
-              simpa only [Direct.emitCaseAlternatives] using
-                hemitted)
-    | first :: second :: third :: remaining =>
-        simpa only [caseAlternativesFull?] using
-          switchCase
-            (by
-              simpa only [Direct.emitCaseAlternatives] using
-                hemitted)
+        lowering_cases hemitted [Direct.emitCaseAlternatives] with thenBranch elseBranch literal
+        subst hemitted
+        have hthenEmitted :=
+          emitCodeFull_text hthenBranch
+        have helseEmitted :=
+          emitCodeFull_text helseBranch
+        have hliteralRender :=
+          Correspondence.integerLiteral_render hliteral
+        simp [caseAlternativesFull?,
+          hthenEmitted, helseEmitted, resultValue?,
+          hliteral, hliteralRender,
+          Surface.Statement.render, Surface.Expr.render,
+          Surface.BinaryOperation.render,
+          Surface.IntegerSuffix.render,
+          String.append_assoc]
 
   termination_by
     6 * sizeOf alternatives + 2
@@ -1729,30 +1104,12 @@ mutual
         some statement.render := by
     match cases with
     | .mk typeName resultType discriminant ⟨alternatives⟩ =>
-      cases hlocal : context.local discriminant with
-      | error error =>
-          simp only [Direct.emitCases, Direct.emitTag, hlocal]
-            at hemitted
-          cases hemitted
-      | ok value =>
-          cases htype : context.localType discriminant with
-          | none =>
-              simp only [Direct.emitCases, Direct.emitTag, hlocal,
-                htype] at hemitted
-              cases hemitted
-          | some type =>
-              cases htag : Direct.emitTag context discriminant with
-              | error error =>
-                  simp only [Direct.emitCases, htag] at hemitted
-                  cases hemitted
-              | ok tag =>
-                  simp only [Direct.emitCases, htag] at hemitted
-                  have halternatives :=
-                    emitCaseAlternativesFull_text hemitted
-                  have htagRender :=
-                    emitTag_render hlocal htype htag
-                  simpa [casesFull?, resultValue?,
-                    hlocal, htype, htagRender] using halternatives
+      lowering_cases hemitted [Direct.emitCases] with tag
+      have htagSteps := htag
+      lowering_cases htagSteps [Direct.emitTag] with value type
+      all_goals
+        simpa [casesFull?, resultValue?, hvalue, htype, emitTag_render hvalue htype htag] using
+          emitCaseAlternativesFull_text hemitted
 
   termination_by
     6 * sizeOf cases + 3
@@ -1781,28 +1138,9 @@ mutual
             simp [basicBlockFull?, basicBlock?,
               htail]
         | false =>
-            cases hlet : Direct.emitLet context declaration with
-            | error error =>
-                simp only [Direct.emitBasicBlock, htail,
-                  Bool.false_eq_true, ↓reduceIte, hlet,
-                  Bind.bind, Except.bind] at hemitted
-                cases hemitted
-            | ok letStatements =>
-                cases hnext :
-                    Direct.emitBasicBlock context next with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, htail,
-                      Bool.false_eq_true, ↓reduceIte, hlet, hnext,
-                      Bind.bind, Except.bind] at hemitted
-                    cases hemitted
-                | ok nextStatements =>
-                    have hnextFull :=
-                      emitBasicBlockFull_text hnext
-                    have hnextOld :=
-                      emitBasicBlock_text hnext
-                    simp [basicBlockFull?,
-                      basicBlock?, htail, hnextFull,
-                      hnextOld]
+            lowering_cases hemitted [Direct.emitBasicBlock, htail] with _ nextStatements
+            simp [basicBlockFull?, basicBlock?, htail, emitBasicBlockFull_text hnextStatements,
+              emitBasicBlock_text hnextStatements]
     | .fun declaration next purity =>
         cases purity
     | .jp declaration next =>
@@ -1819,139 +1157,28 @@ mutual
         simp [basicBlockFull?, basicBlock?]
         rfl
     | .cases caseData =>
-        cases hcases : Direct.emitCases context caseData with
-        | error error =>
-            simp only [Direct.emitBasicBlock, hcases] at hemitted
-            cases hemitted
-        | ok caseStatement =>
-            have hcasesFull :=
-              emitCasesFull_text hcases
-            have hcasesOld :=
-              emitCases_render hcases
-            simp [basicBlockFull?,
-              basicBlock?, hcasesFull, hcasesOld,
-              resultValue?]
-    | .return fvarId =>
+        lowering_cases hemitted [Direct.emitBasicBlock] with caseStatement
+        simp [basicBlockFull?, basicBlock?, emitCasesFull_text hcaseStatement,
+          emitCases_render hcaseStatement, resultValue?]
+    | .return _
+    | .unreach _ =>
         simp [basicBlockFull?, basicBlock?]
-    | .unreach type =>
-        simp [basicBlockFull?, basicBlock?]
-    | .oset objectId index argument next purity =>
-        cases hobject : context.local objectId with
-        | error error =>
-            simp only [Direct.emitBasicBlock, hobject,
-              Bind.bind, Except.bind] at hemitted
-            cases hemitted
-        | ok object =>
-            cases hvalue : Direct.emitArg context argument with
-            | error error =>
-                simp only [Direct.emitBasicBlock, hobject, hvalue,
-                  Bind.bind, Except.bind] at hemitted
-                cases hemitted
-            | ok value =>
-                cases hindex :
-                    Direct.natLiteral context index with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, hobject, hvalue,
-                      hindex, Bind.bind, Except.bind] at hemitted
-                    cases hemitted
-                | ok indexExpression =>
-                    cases hnext :
-                        Direct.emitBasicBlock context next with
-                    | error error =>
-                        simp only [Direct.emitBasicBlock, hobject,
-                          hvalue, hindex, hnext, Bind.bind,
-                          Except.bind] at hemitted
-                        cases hemitted
-                    | ok nextStatements =>
-                        have hnextFull :=
-                          emitBasicBlockFull_text hnext
-                        have hnextOld :=
-                          emitBasicBlock_text hnext
-                        simp [basicBlockFull?,
-                          basicBlock?, hnextFull, hnextOld]
-    | .uset objectId index valueId next purity =>
-        cases hobject : context.local objectId with
-        | error error =>
-            simp only [Direct.emitBasicBlock, hobject,
-              Bind.bind, Except.bind] at hemitted
-            cases hemitted
-        | ok object =>
-            cases hvalue : context.local valueId with
-            | error error =>
-                simp only [Direct.emitBasicBlock, hobject, hvalue,
-                  Bind.bind, Except.bind] at hemitted
-                cases hemitted
-            | ok value =>
-                cases hindex :
-                    Direct.natLiteral context index with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, hobject, hvalue,
-                      hindex, Bind.bind, Except.bind] at hemitted
-                    cases hemitted
-                | ok indexExpression =>
-                    cases hnext :
-                        Direct.emitBasicBlock context next with
-                    | error error =>
-                        simp only [Direct.emitBasicBlock, hobject,
-                          hvalue, hindex, hnext, Bind.bind,
-                          Except.bind] at hemitted
-                        cases hemitted
-                    | ok nextStatements =>
-                        have hnextFull :=
-                          emitBasicBlockFull_text hnext
-                        have hnextOld :=
-                          emitBasicBlock_text hnext
-                        simp [basicBlockFull?,
-                          basicBlock?, hnextFull, hnextOld]
-    | .sset objectId wordIndex offset valueId type next purity =>
-        cases hupdate :
-            Direct.emitScalarUpdate
-              context objectId wordIndex offset valueId type with
-        | error error =>
-            simp only [Direct.emitBasicBlock, hupdate,
-              Bind.bind, Except.bind] at hemitted
-            cases hemitted
-        | ok update =>
-            cases hnext :
-                Direct.emitBasicBlock context next with
-            | error error =>
-                simp only [Direct.emitBasicBlock, hupdate, hnext,
-                  Bind.bind, Except.bind] at hemitted
-                cases hemitted
-            | ok nextStatements =>
-                have hnextFull :=
-                  emitBasicBlockFull_text hnext
-                have hnextOld :=
-                  emitBasicBlock_text hnext
-                simp [basicBlockFull?,
-                  basicBlock?, hnextFull, hnextOld]
+    | .oset _ _ _ _ _
+    | .uset _ _ _ _ _ =>
+        lowering_cases hemitted [Direct.emitBasicBlock] with _ _ _ nextStatements
+        simp [basicBlockFull?, basicBlock?, emitBasicBlockFull_text hnextStatements,
+          emitBasicBlock_text hnextStatements]
+    | .sset _ _ _ _ _ _ _
+    | .del _ _ _ =>
+        lowering_cases hemitted [Direct.emitBasicBlock] with _ nextStatements
+        simp [basicBlockFull?, basicBlock?, emitBasicBlockFull_text hnextStatements,
+          emitBasicBlock_text hnextStatements]
     | .setTag fvarId tag next purity =>
-        cases hlocal : context.local fvarId with
-        | error error =>
-            simp only [Direct.emitBasicBlock, hlocal,
-              Bind.bind, Except.bind] at hemitted
-            cases hemitted
-        | ok value =>
-            cases htag : Direct.natLiteral context tag with
-            | error error =>
-                simp only [Direct.emitBasicBlock, hlocal, htag,
-                  Bind.bind, Except.bind] at hemitted
-                cases hemitted
-            | ok tagExpression =>
-                cases hnext :
-                    Direct.emitBasicBlock context next with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, hlocal, htag,
-                      hnext, Bind.bind, Except.bind] at hemitted
-                    cases hemitted
-                | ok nextStatements =>
-                    have hnextFull :=
-                      emitBasicBlockFull_text hnext
-                    have hnextOld :=
-                      emitBasicBlock_text hnext
-                    simp [basicBlockFull?,
-                      basicBlock?, hnextFull, hnextOld]
-    | .inc fvarId count check persistent next purity =>
+        lowering_cases hemitted [Direct.emitBasicBlock] with _ _ nextStatements
+        simp [basicBlockFull?, basicBlock?, emitBasicBlockFull_text hnextStatements,
+          emitBasicBlock_text hnextStatements]
+    | .inc _ _ _ persistent next _
+    | .dec _ _ _ persistent _ next _ =>
         cases persistent with
         | true =>
             have hnext :
@@ -1964,80 +1191,9 @@ mutual
             simp [basicBlockFull?, basicBlock?,
               hnextFull, hnextOld]
         | false =>
-            cases hincrement :
-                Direct.emitIncrement context fvarId count check with
-            | error error =>
-                simp only [Direct.emitBasicBlock, hincrement,
-                  Bind.bind, Except.bind] at hemitted
-                cases hemitted
-            | ok increment =>
-                cases hnext :
-                    Direct.emitBasicBlock context next with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, hincrement,
-                      hnext, Bind.bind, Except.bind] at hemitted
-                    cases hemitted
-                | ok nextStatements =>
-                    have hnextFull :=
-                      emitBasicBlockFull_text hnext
-                    have hnextOld :=
-                      emitBasicBlock_text hnext
-                    simp [basicBlockFull?,
-                      basicBlock?, hnextFull, hnextOld]
-    | .dec fvarId count check persistent objects next purity =>
-        cases persistent with
-        | true =>
-            have hnext :
-                Direct.emitBasicBlock context next = .ok statements := by
-              simpa only [Direct.emitBasicBlock, ite_true] using hemitted
-            have hnextFull :=
-              emitBasicBlockFull_text hnext
-            have hnextOld :=
-              emitBasicBlock_text hnext
-            simp [basicBlockFull?, basicBlock?,
-              hnextFull, hnextOld]
-        | false =>
-            cases hdecrement :
-                Direct.emitDecrement
-                  context fvarId count check objects with
-            | error error =>
-                simp only [Direct.emitBasicBlock, hdecrement,
-                  Bind.bind, Except.bind] at hemitted
-                cases hemitted
-            | ok decrement =>
-                cases hnext :
-                    Direct.emitBasicBlock context next with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, hdecrement,
-                      hnext, Bind.bind, Except.bind] at hemitted
-                    cases hemitted
-                | ok nextStatements =>
-                    have hnextFull :=
-                      emitBasicBlockFull_text hnext
-                    have hnextOld :=
-                      emitBasicBlock_text hnext
-                    simp [basicBlockFull?,
-                      basicBlock?, hnextFull, hnextOld]
-    | .del fvarId next purity =>
-        cases hlocal : context.local fvarId with
-        | error error =>
-            simp only [Direct.emitBasicBlock, hlocal,
-              Bind.bind, Except.bind] at hemitted
-            cases hemitted
-        | ok value =>
-            cases hnext :
-                Direct.emitBasicBlock context next with
-            | error error =>
-                simp only [Direct.emitBasicBlock, hlocal, hnext,
-                  Bind.bind, Except.bind] at hemitted
-                cases hemitted
-            | ok nextStatements =>
-                have hnextFull :=
-                  emitBasicBlockFull_text hnext
-                have hnextOld :=
-                  emitBasicBlock_text hnext
-                simp [basicBlockFull?,
-                  basicBlock?, hnextFull, hnextOld]
+            lowering_cases hemitted [Direct.emitBasicBlock] with _ nextStatements
+            simp [basicBlockFull?, basicBlock?, emitBasicBlockFull_text hnextStatements,
+              emitBasicBlock_text hnextStatements]
 
   termination_by
     6 * sizeOf code + 4
@@ -2057,30 +1213,18 @@ mutual
         some (Surface.Statement.renderAll statements) := by
     match code with
     | .jp (.mk type name params value bodyCode) next =>
-        cases hbody : Direct.emitCode context bodyCode with
-        | error error =>
-            simp only [Direct.emitJoinPoints, hbody] at hemitted
-            cases hemitted
-        | ok body =>
-            cases hrest :
-                Direct.emitJoinPoints context next with
-            | error error =>
-                simp only [Direct.emitJoinPoints, hbody, hrest]
-                  at hemitted
-                cases hemitted
-            | ok rest =>
-                have hbodyEmitted :=
-                  emitCodeFull_text hbody
-                have hrestEmitted :=
-                  emitJoinPointsFull_text hrest
-                simp only [Direct.emitJoinPoints, hbody, hrest]
-                  at hemitted
-                injection hemitted with hequal
-                subst statements
-                simp [joinPointsFull?, hbodyEmitted,
-                  hrestEmitted, Surface.Statement.renderAll,
-                  Surface.Statement.render, String.append_assoc]
-    | .let declaration next =>
+        lowering_cases hemitted [Direct.emitJoinPoints] with body rest
+        subst hemitted
+        simp [joinPointsFull?, emitCodeFull_text hbody, emitJoinPointsFull_text hrest,
+          Surface.Statement.renderAll, Surface.Statement.render, String.append_assoc]
+    | .let _ next
+    | .oset _ _ _ next _
+    | .uset _ _ _ next _
+    | .sset _ _ _ _ _ next _
+    | .setTag _ _ next _
+    | .inc _ _ _ _ next _
+    | .dec _ _ _ _ _ next _
+    | .del _ next _ =>
         have hnext :
             Direct.emitJoinPoints context next = .ok statements := by
           simpa only [Direct.emitJoinPoints] using hemitted
@@ -2088,72 +1232,15 @@ mutual
           emitJoinPointsFull_text hnext
     | .fun declaration next purity =>
         cases purity
-    | .jmp fvarId arguments =>
+    | .jmp _ _
+    | .cases _
+    | .return _
+    | .unreach _ =>
         simp only [Direct.emitJoinPoints] at hemitted
         injection hemitted with hequal
         subst statements
         simp [joinPointsFull?,
           Surface.Statement.renderAll]
-    | .cases caseData =>
-        simp only [Direct.emitJoinPoints] at hemitted
-        injection hemitted with hequal
-        subst statements
-        simp [joinPointsFull?,
-          Surface.Statement.renderAll]
-    | .return fvarId =>
-        simp only [Direct.emitJoinPoints] at hemitted
-        injection hemitted with hequal
-        subst statements
-        simp [joinPointsFull?,
-          Surface.Statement.renderAll]
-    | .unreach type =>
-        simp only [Direct.emitJoinPoints] at hemitted
-        injection hemitted with hequal
-        subst statements
-        simp [joinPointsFull?,
-          Surface.Statement.renderAll]
-    | .oset objectId index argument next purity =>
-        have hnext :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using hemitted
-        simpa [joinPointsFull?] using
-          emitJoinPointsFull_text hnext
-    | .uset objectId index valueId next purity =>
-        have hnext :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using hemitted
-        simpa [joinPointsFull?] using
-          emitJoinPointsFull_text hnext
-    | .sset objectId wordIndex offset valueId type next purity =>
-        have hnext :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using hemitted
-        simpa [joinPointsFull?] using
-          emitJoinPointsFull_text hnext
-    | .setTag fvarId tag next purity =>
-        have hnext :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using hemitted
-        simpa [joinPointsFull?] using
-          emitJoinPointsFull_text hnext
-    | .inc fvarId count check persistent next purity =>
-        have hnext :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using hemitted
-        simpa [joinPointsFull?] using
-          emitJoinPointsFull_text hnext
-    | .dec fvarId count check persistent objects next purity =>
-        have hnext :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using hemitted
-        simpa [joinPointsFull?] using
-          emitJoinPointsFull_text hnext
-    | .del fvarId next purity =>
-        have hnext :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using hemitted
-        simpa [joinPointsFull?] using
-          emitJoinPointsFull_text hnext
 
   termination_by
     6 * sizeOf code + 3
@@ -2171,55 +1258,19 @@ mutual
         Direct.emitCode context code = .ok statement) :
       codeFull? context code =
         some statement.render := by
-    cases hdeclarations :
-        Direct.declareVariables context code with
-    | error error =>
-        simp only [Direct.emitCode, hdeclarations] at hemitted
-        cases hemitted
-    | ok declarationStatements =>
-        cases hbasic :
-            Direct.emitBasicBlock context code with
-        | error error =>
-            simp only [Direct.emitCode, hdeclarations, hbasic]
-              at hemitted
-            cases hemitted
-        | ok basicStatements =>
-            cases hjoins :
-                Direct.emitJoinPoints context code with
-            | error error =>
-                simp only [Direct.emitCode, hdeclarations, hbasic,
-                  hjoins] at hemitted
-                cases hemitted
-            | ok joinStatements =>
-                simp only [Direct.emitCode, hdeclarations, hbasic,
-                  hjoins] at hemitted
-                injection hemitted with hequal
-                subst statement
-                obtain ⟨declarations, hdeclarationsEmitted,
-                    hdeclarationStatements⟩ :=
-                  declareVariables_text hdeclarations
-                have hbasicEmitted :=
-                  emitBasicBlockFull_text hbasic
-                have hjoinsEmitted :=
-                  emitJoinPointsFull_text hjoins
-                have hbasicPrefix :=
-                  emitBasicBlock_noCodeDeclarationPrefix hbasic
-                have hbasicNonempty :=
-                  emitBasicBlock_nonempty hbasic
-                have hbodyPrefix :
-                    Surface.Statement.noCodeDeclarationPrefix
-                      (basicStatements ++ joinStatements) :=
-                  noCodeDeclarationPrefix_append_of_left
-                    hbasicPrefix hbasicNonempty
-                rw [hdeclarationStatements]
-                rw [List.append_assoc]
-                rw [Surface.Statement.codeBlock_codeDeclarations_render
-                  declarations (basicStatements ++ joinStatements)
-                  hbodyPrefix]
-                rw [statement_renderAll_append]
-                simp [codeFull?,
-                  hdeclarationsEmitted, hbasicEmitted,
-                  hjoinsEmitted, String.append_assoc]
+    lowering_cases hemitted [Direct.emitCode] with declarationStatements basicStatements joinStatements
+    subst hemitted
+    obtain ⟨declarations, hdeclarationsEmitted, hdeclarationsRender⟩ :=
+      declareVariables_text hdeclarationStatements
+    have hbodyPrefix : Surface.Statement.noCodeDeclarationPrefix (basicStatements ++ joinStatements) :=
+      noCodeDeclarationPrefix_append_of_left (emitBasicBlock_noCodeDeclarationPrefix hbasicStatements)
+        (emitBasicBlock_nonempty hbasicStatements)
+    rw [hdeclarationsRender, List.append_assoc,
+      Surface.Statement.codeBlock_codeDeclarations_render declarations (basicStatements ++ joinStatements)
+        hbodyPrefix,
+      statement_renderAll_append]
+    simp [codeFull?, hdeclarationsEmitted, emitBasicBlockFull_text hbasicStatements,
+      emitJoinPointsFull_text hjoinStatements, String.append_assoc]
 
   termination_by
     6 * sizeOf code + 5

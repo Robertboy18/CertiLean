@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Declaration
+import CertiLean.Tactic.Certify.ImportedIdentity
 import CertiLean.Tactic.Certify.Record
 
 /-!
@@ -121,39 +122,6 @@ def elaborate (m : Name) (package? : Option PkgId) (path : System.FilePath) (inp
   let state ← IO.processCommands inputCtx parserState (Command.mkState env messages options)
   return (state.commandState.env, state.commandState.messages)
 
-/-- The first of `names` at which the lookups `found` and `stored` disagree: one of them finds a
-value and the other does not, or both find values that `same` does not identify; `none` when they
-agree at every name. -/
-def difference? {α : Type} (same : α → α → Bool) (names : Array Name)
-    (found stored : Name → Option α) : Option Name :=
-  names.find? fun n => match found n, stored n with
-    | some a, some b => !same a b
-    | none, none => false
-    | _, _ => true
-
-/-- Whether two IR declarations are the same compiled code: the same name and result type, the
-same parameter types and borrow annotations, and either both are definitions with the same `sorry`
-dependency whose bodies are alpha-equivalent under the renaming of the parameters
-(`IR.FnBody.alphaEqv`), or both are external declarations with the same implementations. -/
-def sameCode : IR.Decl → IR.Decl → Bool
-  | .fdecl f xs t b i, .fdecl g ys u c j =>
-    f == g && t == u && i.sorryDep? == j.sorryDep? &&
-      (IR.addParamsRename ∅ xs ys).any (IR.FnBody.alphaEqv · b c)
-  | .extern f xs t e, .extern g ys u d =>
-    f == g && t == u && e == d && (IR.addParamsRename ∅ xs ys).isSome
-  | _, _ => false
-
-/-- The first of `names` and their boxed variants `n._boxed` whose compiled code differs between
-the IR lookups `found` and `stored` (`sameCode`), or that only one of them finds; `none` when they
-agree at all of them. -/
-def codeDifference? (names : Array Name) (found stored : Name → Option IR.Decl) : Option Name :=
-  difference? sameCode (names.flatMap fun n => #[n, Compiler.LCNF.mkBoxedName n]) found stored
-
-/-- The kernel type and value (opaque values included) of the declaration `n` of `env`; `none`
-when `env` has no declaration `n`. -/
-def kernelDeclaration? (env : Environment) (n : Name) : Option (Expr × Option Expr) :=
-  (env.find? n).map fun c => (c.type, c.value? (allowOpaque := true))
-
 /-- The emitter's environment answers about the module of index `idx` of `env`, imported by the
 main module of `env`: the answers of `env` at every name (`EmitEnvironment.ofEnvironment`), with
 the imports and the module-system flag that the header of `env` stores for that module (its
@@ -267,18 +235,26 @@ is of the current module, or `recordImported` fails (its message), and when the 
 the size limit (`Size.tooLarge?`). -/
 def certifyImported (f : Name) (closeResidual? : Option (MVarId → TermElabM Bool) := none) :
     DecisionM Certified := do
-  let ns := f ++ `certified
+  let env ← getEnv
+  let f := codeName env f
+  let spec := specName env f
+  let ns := spec ++ `certified
   for suffix in certificateSuffixes do
     if (← getEnv).contains (ns ++ suffix) then
       reject "R (record)" s!"{ns ++ suffix} exists already; certilean adds it"
   if ((← getEnv).getModuleIdxFor? f).isNone then
     reject "R (record)" s!"{f} is a declaration of this module, not of an imported one \
       (use certilean)"
-  let recording ← inPhase "R (record)" (recordImported #[f] (kindRejection f))
+  let refusal : CoreM (Option String) := do
+    let rebuilt ← getEnv
+    if let .error reason := matchingCodeName env rebuilt spec then
+      return some s!"record_imported: {reason}"
+    kindRejection f
+  let recording ← inPhase "R (record)" (recordImported #[f] refusal)
   if let some reason := Size.tooLarge? recording then
     reject "R (record)" reason
-  let (_, recording) ← addRecorded recording
+  let (_, recording) ← addRecorded recording (ns ++ `record)
   certifyRecorded f recording (← constructorCounts f) (← optionParameter f) closeResidual?
-    (← noTotalReason? f)
+    (← noTotalReason? spec)
 
 end CertiLean.Tactic.Certify.Imported

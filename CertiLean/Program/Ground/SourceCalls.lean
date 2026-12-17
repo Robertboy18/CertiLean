@@ -828,7 +828,7 @@ def nameLastHead? : Name → Option UInt8
 /-- The values of `nameLastHead?` on the names of `Source.primNames`. -/
 def primHeads : List (Option UInt8) :=
   [some 97, some 115, some 109, some 100, some 98, some 111, some 116, some 110, some 101, some 108,
-    some 120, some 99]
+    some 120, some 99, some 103]
 
 /-- Every name of `Source.primNames` has its `nameLastHead?` in `primHeads`. -/
 theorem primHeads_complete : ∀ name ∈ Source.primNames, nameLastHead? name ∈ primHeads := by

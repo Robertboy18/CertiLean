@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.CompCert.V318.Concrete.Model
+import CertiLean.Runtime.Concrete.TaggedWord
 import CertiLean.Runtime.Header.Value
 import CertiLean.Runtime.Literal
 import CertiLean.ToClight.LP64
@@ -376,10 +377,6 @@ open CertiLean.CompCert.V318.Concrete
 
 abbrev SourceValue := CertiLean.Runtime.Value
 abbrev SourceScalar := CertiLean.Runtime.Scalar
-
-/-- LP64 word produced by `lean_box payload`. -/
-def taggedWord (payload : Nat) : UInt64 :=
-  UInt64.ofNat (2 * payload + 1)
 
 /--
 Concrete target representation of every runtime value form.

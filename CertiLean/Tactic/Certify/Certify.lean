@@ -108,13 +108,22 @@ body returns a computed scalar, `f.certified.returns`, the theorems that the Cli
 name, as written, the `private` declaration of one imported module (`resolveConst`).
 `certilean f by tac` proves the residual `f.certified.residual` of the validator route with
 `tac` first.
+
+`certilean f with_members [g, ...]` retains the explicitly named local functions as
+members of the same checked contract module even when the compiler has inlined their calls.
+Each member is recorded through `codeName` and must have a real emitted body. Repeated code
+roots are retained once; at least one must be distinct from the primary root. This form rejects
+unsupported module bodies, imported roots, extern roots and residual tactics.
 -/
-syntax (name := certifyCertiLean) "certilean " ident (" by " tacticSeq)? : command
+syntax (name := certifyCertiLean) "certilean " ident
+  (" with_members " "[" ident,* "]")? (" by " tacticSeq)? : command
 
 @[command_elab certifyCertiLean] def elabCertifyCertiLean : CommandElab := fun stx => do
   match stx with
-  | `(certilean $id $[by $tactic?]?) =>
+  | `(certilean $id $[with_members [$members,*]]? $[by $tactic?]?) =>
       let f ← liftCoreM <| resolveConst id
+      let memberIds := members.map (·.getElems) |>.getD #[]
+      let memberSpecs ← memberIds.toList.mapM fun member => liftCoreM (resolveConst member)
       let saved ← getEnv
       let closeResidual? := tactic?.map fun tactic goal => do
         let remaining ← Tactic.run goal (Tactic.evalTactic tactic)
@@ -127,10 +136,20 @@ syntax (name := certifyCertiLean) "certilean " ident (" by " tacticSeq)? : comma
       -- A compiled declaration of an imported module: its recording from the module's source.
       -- The flag: whether the recording is that of an imported module.
       let decision : DecisionM (Certified × Bool) := do
+        if members.isSome && memberSpecs.isEmpty then
+          reject "R (record)" "with_members needs a member distinct from the primary root"
+        unless memberSpecs.isEmpty do
+          let env ← getEnv
+          if (env.getModuleIdxFor? f).isSome || isExtern env f then
+            reject "R (record)" "with_members requires a declaration of the current module"
+          if closeResidual?.isSome then
+            reject "R (record)" "with_members does not accept a residual tactic"
+          return (← certifyDeclarationWithMembers f closeResidual? memberSpecs, false)
         if let some certified ← headerRoute? f then return (certified, false)
         let env ← getEnv
-        if (env.getModuleIdxFor? f).isSome && !isExtern env f &&
-            (Compiler.getImplementedBy? env f).isNone then
+        let physical := codeName env f
+        if (env.getModuleIdxFor? physical).isSome && !isExtern env physical &&
+            (Compiler.getImplementedBy? env physical).isNone then
           return (← Imported.certifyImported f closeResidual?, true)
         return (← certifyDeclaration f closeResidual?, false)
       match ← liftTermElabM decision.run with

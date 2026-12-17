@@ -15,12 +15,14 @@ the runtime map of the headed ghost of the caller's world and heap, the run of t
 every memory reached from the initial memory of the program by emitted closure placements and
 constructor objects (`EndToEnd.ClosureEntryReached`), where the memory invariant is derived under
 that restriction of the construction histories, with the premise `countedBigArguments` of the claim
-on its arguments. The example states it for `sumTo` of
-`CertiLeanTest.Certify.ContractModule`
-(`EndToEnd.Closing.Input.CountedDropsNatArithModuleCallRefines`). The last check: `sumTo` has the theorem, and `ordinalOf` of `CertiLeanTest.Certify.DropsScalar`,
+on its arguments, or with no premise on them when the body drops and passes to a call of the
+module no parameter (`EndToEnd.bigArgumentsFree`, `EndToEnd.CountedReachedRuns.of_free`). The
+example states it for `sumTo` of `CertiLeanTest.Certify.ContractModule`
+(`EndToEnd.Closing.Input.CountedDropsNatArithModuleCallRefines`), whose body drops and passes no
+parameter, so with no premise on its arguments. The last check: `sumTo` has the theorem, and `ordinalOf` of `CertiLeanTest.Certify.DropsScalar`,
 whose parameter is a scalar and whose claim holds from the initial memory with no premise, has
 none. This is an example; the theorem it applies holds for every program
-(`EndToEnd.CountedReachedRuns.of_drops`).
+(`EndToEnd.CountedReachedRuns.of_drops`, `EndToEnd.CountedReachedRuns.of_free`).
 -/
 
 namespace CertiLean.Tactic.DropsReachedTests
@@ -28,18 +30,14 @@ namespace CertiLean.Tactic.DropsReachedTests
 open CertiLean.Tactic.ContractModuleTests
 
 /-- `refines_reached` of `sumTo` is the run from every reached memory in the model of its module,
-from the arguments of its parameters that are not void, under the premise of its claim on the
-big arguments. -/
+from the arguments of its parameters that are not void, with no premise on them. -/
 example :
     ∃ runtime,
       EndToEnd.CountedReachedRuns sumTo.certified.program runtime EndToEnd.dispatcherIds
         (Source.Model.prims.closeCalls
           (List.map EndToEnd.Closing.Input.declaration [sumTo.certified.input]))
         (CompCert.V318.Concrete.Runtime.nonvoidEntries sumTo.certified.declaration.params.toList)
-        sumTo.certified.function sumTo.certified.declaration sumTo.certified.code
-        (CompCert.V318.Concrete.Runtime.countedBigArguments
-          (List.map EndToEnd.Closing.Input.declaration [sumTo.certified.input])
-          sumTo.certified.declaration.name) :=
+        sumTo.certified.function sumTo.certified.declaration sumTo.certified.code :=
   ⟨_, sumTo.certified.refines_reached⟩
 
 /-- info: [true, false] -/

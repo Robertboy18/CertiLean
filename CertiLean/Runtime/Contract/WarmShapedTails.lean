@@ -214,7 +214,8 @@ calls and read the ground statics of `statics` and the once cells of `cells`), w
 do not call the declaration's name (`primitiveCalls`) and `good` survives the assignments of a self
 tail call (`jumps`, `KeepsJump`): every terminating run of the body from shaped arguments in the
 model of the closed calls of `[f.callee.declaration]` over `primitives` gives a
-`ClightCallRunAtWarm (WithCounts 0 good)` of the generated function, from every caller world whose
+`ClightCallRunAtWarm (WithCounts 0 good)` of the generated function from the non-void entries of
+the arguments (`nonvoidEntries`, as the calls of a module take them), from every caller world whose
 statics are placed (`StaticValues.PlacedAt`) and whose cells are warm (`OnceStatics.Warm`).
 
 A self tail call restarts the body at the root frame and the root allocation of its caller, so the
@@ -303,7 +304,8 @@ theorem SelfTailCallee.warmShapedOnCallRefinesAt (f : SelfTailCallee program run
             (OnceStatics.mk (cells.map fun entry => (entry.1, entry.2.2)) value).Warm
               program.input reserved allocation memory)
         program runtime projectionIds f.callee.lowered.function
-        (GeneratedValueType · f.callee.declaration.type) arguments state
+        (GeneratedValueType · f.callee.declaration.type)
+        (nonvoidEntries f.callee.declaration.params.toList arguments) state
         (Source.Model.leave state bodyState) result := by
   intro arguments state entryState bodyState result typedArguments shaped below bound execution
   have restricted :=
@@ -345,8 +347,7 @@ theorem SelfTailCallee.warmShapedOnCallRefinesAt (f : SelfTailCallee program run
         keeps.heap (keeps.preserve both.2 entryRelation extension preserved) boundHeap⟩)
     restricted (fun _ _ both => ⟨both.1, keeps.heap both.2 rfl⟩) reserved allocation memory
     argumentValues caller callerLocals callerTemps continuation temporary relation holds
-    reservedValid ⟨warmed, reservedValid⟩
-    (related.nonvoid (bindParams_length_eq_of_some bound) f.callee.parameters_length casted) casted
+    reservedValid ⟨warmed, reservedValid⟩ related casted
   rintro callerReserved callerAllocation callerMemory - ⟨⟨placed, cellsWarm⟩, valid⟩ entryLocals
     allocated rootAllocation extension
   have step :

@@ -264,18 +264,9 @@ theorem addParameter_preservesRelation
 theorem addParameters_preservesRelation
     (context : Context) (parameters : List Surface.Parameter) :
     PreservesRelation relation
-      (parameters.mapM (addParameter context)) := by
-  induction parameters with
-  | nil =>
-      rw [List.mapM_nil]
-      exact PreservesRelation.pure _
-  | cons parameter parameters ih =>
-      rw [List.mapM_cons]
-      exact
-        (addParameter_preservesRelation
-          context parameter).bind fun _ =>
-            ih.bind fun _ =>
-              PreservesRelation.pure _
+      (parameters.mapM (addParameter context)) :=
+  EmitC.Readiness.mapM_closed (m := LowerM) (property := fun computation => PreservesRelation relation computation)
+    PreservesRelation.pure (fun head tail => head.bind tail) (addParameter_preservesRelation context) parameters
 
 /-- The stateful part of checked lowering for one Surface-C function. -/
 def functionComputation

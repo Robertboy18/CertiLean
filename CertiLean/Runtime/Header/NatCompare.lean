@@ -11,9 +11,9 @@ import CertiLean.Runtime.Header.Clight1
 
 The executions of the CompCert 3.18 Clight bodies of `Runtime.Header.Inline.NatCompareDefinitions`:
 `lean_nat_eq`, `lean_nat_lt` and `lean_nat_le` (`compareFunction`) and their `dec` wrappers
-`lean_nat_dec_eq`, `lean_nat_dec_lt` and `lean_nat_dec_le` (`decFunction`), the Lean 4.35.0
+`lean_nat_dec_eq`, `lean_nat_dec_lt` and `lean_nat_dec_le` (`decFunction`), the Lean 4.37.0
 runtime-header functions behind the externs `Nat.decEq`, `Nat.decLt` and `Nat.decLe`
-(lean.h:1734-1778).
+(lean.h:1807-1851).
 
 These are the six bodies as `clightgen` prints them (after and before `SimplLocals`), at the
 identifiers `sliceIdentifiers`. `clight1CompareFunction` and `clight1DecFunction` are the forms

@@ -140,12 +140,8 @@ private theorem parameterTypeMapM
     parameters.mapM (fun parameter =>
         ToClight.ofType context parameter.type) =
       (parameters.map (fun parameter => parameter.type)).mapM
-        (ToClight.ofType context) := by
-  induction parameters with
-  | nil =>
-      rfl
-  | cons parameter parameters inductionHypothesis =>
-      simp only [List.mapM_cons, List.map_cons, inductionHypothesis]
+        (ToClight.ofType context) :=
+  (List.mapM_map (f := fun parameter : Surface.Parameter => parameter.type) (g := ToClight.ofType context)).symm
 
 /--
 One exact final-program function occurrence selected for the code pointer

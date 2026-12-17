@@ -17,17 +17,21 @@ The covered route knows the constructor layouts of the parameters (`layoutsOf` o
 (`fieldLayoutsOf`): it takes a reset block of a parameter or of a local read from a field of known
 layouts, and a reset block of a masked local of known layouts inside the reset block of another
 local (`checkResetHolder`, and `checkResetHolderWith` at `scalar = true` when the inner block also
-reads scalar fields). Lean 4.35 compiles the
-three copies below to reset blocks of fields:
+reads scalar fields). Lean 4.35 compiled the
+three original operations to reset blocks of fields:
 * `withHours` (a copy of `Std.Time.PlainDateTime.withHours`, `{ dt with time := { dt.time with
   hour } }`) declares a reset block of `dt` whose body reads the fields of `dt.time`, a masked
   local of the block, and declares a reset block of it. The reuse body of that inner block is the
   reuse switch of the outer one.
 * `builderHeaders` (a copy of `Std.Http.Request.Builder.headers`) has the same two blocks, and its
   inner block also reads and stores scalar fields of `builder.line`.
-* `getError` (a copy of `Std.Http.Protocol.H1.Reader.getError`) reads the state of the reader,
-  releases the reader and cases on the state. Its arm `failed` declares a reset block of the
-  state, which is a field of the parameter, not the parameter.
+* `getError` (the historical `Std.Http.Protocol.H1.Reader.getError` operation) reads the state
+  of the reader, releases the reader and cases on the state. Its arm `failed` declares a reset block
+  of the state, which is a field of the parameter, not the parameter.
+
+Lean 4.37 removed `Reader.getError` and `Reader.State.failed`. The local `HistoricalReader`
+retains their old constructor and field shape for this regression, with current Std payload types.
+It is not the current HTTP reader and makes no claim about the current machine's error field.
 
 Each `verdict` example below is one kernel evaluation (`decide +kernel`) of `checkCoveredJoins`
 on the recorded impure body, as in `CertiLeanTest.Heap.CoveredJoinsCheck`, with the layouts of
@@ -66,10 +70,31 @@ def builderHeaders (builder : Std.Http.Request.Builder) (headers : Std.Http.Head
     Std.Http.Request.Builder :=
   { builder with line := { builder.line with headers } }
 
-/-- The error of a failed reader, a copy of `Std.Http.Protocol.H1.Reader.getError` with its inline
-attribute. -/
+/-- The eight reader-state constructors used by the Lean 4.35 reset regression, in their original
+order. The payload types are the current Std types; this is a representation fixture. -/
+inductive HistoricalReaderState (dir : Std.Http.Protocol.H1.Direction) : Type
+  | needStartLine : HistoricalReaderState dir
+  | needHeader : Nat → HistoricalReaderState dir
+  | readBody : Std.Http.Protocol.H1.Reader.BodyState → HistoricalReaderState dir
+  | «continue» : HistoricalReaderState dir → HistoricalReaderState dir
+  | pending : HistoricalReaderState dir
+  | complete : HistoricalReaderState dir
+  | closed : HistoricalReaderState dir
+  | failed : Std.Http.Protocol.H1.Error → HistoricalReaderState dir
+
+/-- The six object fields and one byte of the historical reader reset fixture. -/
+structure HistoricalReader (dir : Std.Http.Protocol.H1.Direction) where
+  state : HistoricalReaderState dir
+  input : ByteArray.Iterator
+  messageHead : Std.Http.Protocol.H1.Message.Head dir
+  messageCount : Nat
+  bodyBytesRead : Nat
+  headerBytesRead : Nat
+  noMoreInput : Bool
+
+/-- The historical reader error operation used by the field-reset regression. -/
 @[inline]
-def getError {dir : Std.Http.Protocol.H1.Direction} (reader : Std.Http.Protocol.H1.Reader dir) :
+def getError {dir : Std.Http.Protocol.H1.Direction} (reader : HistoricalReader dir) :
     Option Std.Http.Protocol.H1.Error :=
   match reader.state with
   | .failed err => some err
@@ -78,7 +103,7 @@ def getError {dir : Std.Http.Protocol.H1.Direction} (reader : Std.Http.Protocol.
 /-- The layout of a structure with two object fields and no scalar fields. -/
 def pairLayouts : List ConstructorLayout := [⟨0, 2, 0, 0⟩]
 
-/-- The layout of `Std.Http.Protocol.H1.Reader`: six object fields and one byte. -/
+/-- The layout of `HistoricalReader`: six object fields and one byte. -/
 def readerLayouts : List ConstructorLayout := [⟨0, 6, 0, 1⟩]
 
 example : verdict (recording_of% withHours) [some pairLayouts, none] 8 = false := by
@@ -101,6 +126,14 @@ certilean builderHeaders
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all, whitespace := lax) in
 certilean getError
+
+/-- Keep the covered claims at both inferred layout functions, without added premises. -/
+example := (getError.certified.refines : CoveredJoinsEntryRefines _ _ _ _ _ _ _ _
+  getError.certified.layouts getError.certified.fieldLayouts)
+example := (withHours.certified.refines : CoveredJoinsEntryRefines _ _ _ _ _ _ _ _
+  withHours.certified.layouts withHours.certified.fieldLayouts)
+example := (builderHeaders.certified.refines : CoveredScalarJoinsEntryRefines _ _ _ _ _ _ _ _
+  builderHeaders.certified.layouts builderHeaders.certified.fieldLayouts)
 
 run_meta do
   let states (theorem_ claim : Lean.Name) : Lean.MetaM Bool := do

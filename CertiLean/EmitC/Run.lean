@@ -88,7 +88,7 @@ def findRenderedSuffix
     none
 
 /--
-An exact successful execution of Lean 4.35.0's public C-emission entry point.
+An exact successful execution of Lean 4.37.0's public C-emission entry point.
 -/
 structure EmitCForDeclsRun
     (moduleName : Name)
@@ -97,8 +97,8 @@ structure EmitCForDeclsRun
   coreContext : Core.Context
   coreState : Core.State
   finalCoreState : Core.State
-  ioState : Void IO.RealWorld
-  finalIOState : Void IO.RealWorld
+  ioState : ST.Internal.Void IO.RealWorld
+  finalIOState : ST.Internal.Void IO.RealWorld
   run_eq :
     (emitCForDecls moduleName declarationNames
         |>.run coreContext coreState) ioState =
@@ -136,10 +136,10 @@ structure ResolvedEmitCForDeclsRun
   coreState : Core.State
   emitFinalCoreState : Core.State
   prepareFinalCoreState : Core.State
-  emitIOState : Void IO.RealWorld
-  emitFinalIOState : Void IO.RealWorld
-  prepareIOState : Void IO.RealWorld
-  prepareFinalIOState : Void IO.RealWorld
+  emitIOState : ST.Internal.Void IO.RealWorld
+  emitFinalIOState : ST.Internal.Void IO.RealWorld
+  prepareIOState : ST.Internal.Void IO.RealWorld
+  prepareFinalIOState : ST.Internal.Void IO.RealWorld
   emit_run_eq :
     (emitCForDecls moduleName declarationNames
         |>.run coreContext coreState) emitIOState =

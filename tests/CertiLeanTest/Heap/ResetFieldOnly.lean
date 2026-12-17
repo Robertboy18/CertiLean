@@ -14,9 +14,10 @@ The covered route checks a body with the constructor layouts of its reset parame
 and with the field layouts of the parameters whose fields it resets (the field claims). Lean 4.35
 compiles the two copies below to bodies that reset no parameter, only a local read from a field
 of a parameter:
-* `hostOf` (a copy of `Std.Http.URI.host?`, `uri.authority.map (·.host)`) reads the field
+* `hostOf` (Lean 4.35's `Std.Http.URI.host?`, `uri.authority.map (·.host)`) reads the field
   `authority` of `uri`, releases `uri`, cases on `authority` and in the arm `some` declares a
-  reset block of `authority` whose reuse switch stores the host into the cell.
+  reset block of `authority` whose reuse switch stores the host into the cell. Lean 4.37's
+  `Std.Http.URI.host?` also tests for an empty host; this fixture does not cover that call.
 * `pairOf` reads the field `toInner` of `outer`, releases `outer`, reads the field `z` of the
   inner value and declares a reset block of the inner value whose reuse switch stores `z` into
   the second field of the cell. It is the body Lean compiles for
@@ -35,9 +36,20 @@ program.
 
 namespace CertiLeanTest.Heap.ResetFieldOnly
 
-/-- The host of a URI with an authority, a copy of `Std.Http.URI.host?`. -/
+/-- The authority's host, including `.empty` when present. -/
 def hostOf (uri : Std.Http.URI) : Option Std.Http.URI.Host :=
   uri.authority.map (·.host)
+
+example (uri : Std.Http.URI) : uri.host? =
+    (hostOf uri).bind (fun host => if host == .empty then none else some host) := by
+  cases authority : uri.authority <;> simp [Std.Http.URI.host?, hostOf, authority]
+
+example (uri : Std.Http.URI) :
+    let input := { uri with authority := some { host := .empty } }
+    input.host? ≠ hostOf input := by
+  change (none : Option Std.Http.URI.Host) ≠ some .empty
+  intro equal
+  cases equal
 
 /-- A structure with a scalar and a function field. -/
 structure Inner where

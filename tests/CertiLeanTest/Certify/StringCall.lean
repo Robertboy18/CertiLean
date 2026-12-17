@@ -67,6 +67,9 @@ from every memory reached from the initial memory by emitted closure placements
 (`EndToEnd.CountedReachedRuns.of_array`): there the counts and the read tie hold, since such a
 source heap holds no array, string or thunk object, so the report states only the big arguments,
 and the read tie and the counts only from any other memory; so for every function of this route.
+The body of `charNext` drops and passes to a call of the module no parameter
+(`EndToEnd.bigArgumentsFree`), so there the big arguments ask nothing and the report states no
+premise (`EndToEnd.CountedReachedRuns.of_free`); so for `Cursor.next` and `Cursor.sizeMod`.
 `Cursor.next` reads the character after the offset of a cursor, a body of the
 inline-closure header with the same drop: the same theorem at the data runtime layers of that
 header certifies it (`EndToEnd.HeaderCountedContractArrayModuleCallRefines`). `sizeMod` has no
@@ -451,7 +454,7 @@ info: "#[ArrayCall.ArrayTie caller, StringCall.StringTie caller if ArrayCall.Str
     {CertiLeanCertify.claimScope env ``emptyText.certified.refines}"
 
 /--
-info: "#[countedBigArguments caller arguments] | EndToEnd.dispatcher with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program)"
+info: "#[] | EndToEnd.dispatcher with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program)"
 -/
 #guard_msgs in
 #eval show Lean.CoreM String from do
@@ -460,7 +463,7 @@ info: "#[countedBigArguments caller arguments] | EndToEnd.dispatcher with the as
     {CertiLeanCertify.claimScope env ``charNext.certified.refines}"
 
 /--
-info: "#[countedBigArguments caller arguments] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program)"
+info: "#[] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program)"
 -/
 #guard_msgs in
 #eval show Lean.CoreM String from do
@@ -469,13 +472,48 @@ info: "#[countedBigArguments caller arguments] | generated-main data runtime wit
     {CertiLeanCertify.claimScope env ``Cursor.next.certified.refines}"
 
 /--
-info: "#[countedBigArguments caller arguments] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program)"
+info: "#[] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program)"
 -/
 #guard_msgs in
 #eval show Lean.CoreM String from do
   let env ← Lean.getEnv
   return s!"{(CertiLeanCertify.claimPremises env ``Cursor.sizeMod.certified.refines).getD #[]} | \
     {CertiLeanCertify.claimScope env ``Cursor.sizeMod.certified.refines}"
+
+/-! The reached memories of an `Array` reached claim are claim data (`claimReached?`): the
+reached predicate and the premises at every other memory, the read tie among them. The plain and
+JSON reports print these fields, and the scope sentence ends with the same premises. -/
+
+/--
+info: "ClosureEntryReached | CountsReady entry, ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program) | {\"otherMemoryPremises\":[\"CountsReady entry\",\"ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program)\"],\"reachedScope\":\"ClosureEntryReached\"} | true"
+-/
+#guard_msgs in
+#eval show Lean.CoreM String from do
+  let env ← Lean.getEnv
+  let principal := ``charNext.certified.refines
+  let report := fun generated => CertiLeanCertify.claimReportWithReached env
+    (CertiLeanCertify.claimTheorem env principal (some generated))
+  let ((some _, _), none) := report #[] | return "wrong primary claim"
+  let ((some premises, scope), some r) := report #[``charNext.certified.refines_reached]
+    | return "no reached memories"
+  unless premises.isEmpty do return "unexpected premises at the reached memories"
+  let under := " under " ++ " and ".intercalate r.others.toList
+  return s!"{r.predicate} | {", ".intercalate r.others.toList} | \
+    {(Lean.Json.mkObj (CertiLeanCertify.reachedFields (some r))).compress} | \
+    {scope.endsWith under}"
+
+/--
+info: "ClosureEntryReached | CountsReady entry, ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program) | {\"otherMemoryPremises\":[\"CountsReady entry\",\"ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program)\"],\"reachedScope\":\"ClosureEntryReached\"} | true"
+-/
+#guard_msgs in
+#eval show Lean.CoreM String from do
+  let env ← Lean.getEnv
+  let some r := CertiLeanCertify.claimReached? env ``Cursor.next.certified.refines
+    | return "no reached memories"
+  let under := " under " ++ " and ".intercalate r.others.toList
+  return s!"{r.predicate} | {", ".intercalate r.others.toList} | \
+    {(Lean.Json.mkObj (CertiLeanCertify.reachedFields (some r))).compress} | \
+    {(CertiLeanCertify.claimScope env ``Cursor.next.certified.refines).endsWith under}"
 
 /-- The program of `byteSize` defines the C function of an operation on strings, so its claim
 takes the string tie of the caller world (`ArrayCall.StringsDefined`). -/

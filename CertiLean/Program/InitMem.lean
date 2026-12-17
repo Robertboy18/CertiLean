@@ -74,36 +74,17 @@ theorem lowerHelpers_initializersReady
     {lowered : List (Clight.Ident × Clight.GlobDef)}
     (lowering :
       helpers.mapM (Program.lowerHelper context) = .ok lowered) :
-    DefinitionsInitializersReady environment lowered := by
-  induction helpers generalizing lowered with
-  | nil =>
-      simp only [List.mapM_nil, Pure.pure, Except.pure] at lowering
-      injection lowering with lowered_eq
-      subst lowered
+    DefinitionsInitializersReady environment lowered :=
+  Readiness.mapM_ok_induction
+    (motive := fun _ lowered => DefinitionsInitializersReady environment lowered)
+    (by
       intro entry member
-      simp at member
-  | cons helper helpers inductionHypothesis =>
-      rw [List.mapM_cons] at lowering
-      cases headLowering : Program.lowerHelper context helper with
-      | error error =>
-          simp only [headLowering, Bind.bind, Except.bind] at lowering
-          cases lowering
-      | ok loweredHelper =>
-          simp only [headLowering, Bind.bind, Except.bind] at lowering
-          cases tailLowering :
-              helpers.mapM (Program.lowerHelper context) with
-          | error error =>
-              simp only [tailLowering] at lowering
-              cases lowering
-          | ok loweredHelpers =>
-              simp only [tailLowering, Pure.pure, Except.pure] at lowering
-              injection lowering with lowered_eq
-              subst lowered
-              exact
-                definitionsInitializersReady_cons environment
-                  (lowerHelper_initializersReady
-                    environment context helper loweredHelper headLowering)
-                  (inductionHypothesis tailLowering)
+      simp at member)
+    (fun helper loweredHelper _ _ headLowering tailReady =>
+      definitionsInitializersReady_cons environment
+        (lowerHelper_initializersReady environment context helper loweredHelper headLowering)
+        tailReady)
+    lowering
 
 /-- The fixed helper section produced by successful assembly is ready. -/
 theorem helperDefinitions_initializersReady
@@ -375,39 +356,16 @@ theorem runtimeHeaderLowerExternals_initializersReady
       specifications.mapM
           (RuntimeHeaderClight.lowerExternal context) =
         .ok definitions) :
-    DefinitionsInitializersReady environment definitions := by
-  induction specifications generalizing definitions with
-  | nil =>
-      simp only [List.mapM_nil, Pure.pure, Except.pure] at lowering
-      injection lowering with definitions_eq
-      subst definitions
-      intro entry member
-      simp at member
-  | cons specification specifications inductionHypothesis =>
-      rw [List.mapM_cons] at lowering
-      cases headLowering :
-          RuntimeHeaderClight.lowerExternal context specification with
-      | error error =>
-          simp only [headLowering, Bind.bind, Except.bind] at lowering
-          cases lowering
-      | ok definition =>
-          simp only [headLowering, Bind.bind, Except.bind] at lowering
-          cases tailLowering :
-              specifications.mapM
-                (RuntimeHeaderClight.lowerExternal context) with
-          | error error =>
-              simp only [tailLowering] at lowering
-              cases lowering
-          | ok definitionsTail =>
-              simp only [tailLowering, Pure.pure, Except.pure] at lowering
-              injection lowering with definitions_eq
-              subst definitions
-              exact
-                definitionsInitializersReady_cons environment
-                  (runtimeHeaderLowerExternal_initializersReady
-                    environment context specification definition
-                    headLowering)
-                  (inductionHypothesis tailLowering)
+    DefinitionsInitializersReady environment definitions :=
+  EmitC.Readiness.mapM_ok_induction
+    (motive := fun _ definitions => DefinitionsInitializersReady environment definitions)
+    (fun _ member => by simp at member)
+    (fun specification definition _ _ headLowering tail =>
+      definitionsInitializersReady_cons environment
+        (runtimeHeaderLowerExternal_initializersReady environment context specification definition
+          headLowering)
+        tail)
+    lowering
 
 end CertiLean.CompCert.V318.Concrete.Global
 

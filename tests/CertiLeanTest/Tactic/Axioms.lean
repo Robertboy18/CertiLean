@@ -61,4 +61,17 @@ error: #assert_axioms: axioms outside [Quot.sound]
 #guard_msgs in
 #assert_axioms prefix CertiLean.Tactic.NoSuchNamespace
 
+run_cmd Lean.Elab.Command.liftCoreM do
+  let targets := #[``Classical.choice, ``eq_of_iff', ``two_eq, ``eq_of_iff']
+  let (found, used) ← Axioms.audit targets [``Classical.choice]
+  unless found == #[( ``eq_of_iff', #[``propext]), ( ``eq_of_iff', #[``propext])] &&
+      used == #[``Classical.choice, ``propext] do
+    throwError "incorrect axiom report: {found}, {used}"
+  unless (← Axioms.audit #[] []) == (#[], #[]) do throwError "nonempty audit for no targets"
+
+/-- error: axiom audit: no checked declaration definitelyMissingTarget -/
+#guard_msgs in
+run_cmd Lean.Elab.Command.liftCoreM do
+  discard <| Axioms.audit #[``two_eq, `definitelyMissingTarget] Axioms.defaultAllowed
+
 end CertiLean.Tactic.AxiomsTests

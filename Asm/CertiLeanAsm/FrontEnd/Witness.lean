@@ -37,7 +37,7 @@ of that program by CompCert's C compiler (`transf_c_program`); with `c` the inli
   `compiles_eq`, with no second run of the compiler;
 - `behavesC`, of the type of `behaves`.
 `front_end_checks n` adds the same declarations but `behavesC` in the namespace `n` of a
-`computes_witness`, with the value of `pipelineInput.inlineClosure` (`whnf%`) as `c`: the premises
+`computes_witness`, with the witness's `sourceInlineClosure` as `c`: the premises
 of `FrontEnd.computesAt` that are not those of `CertiLean.computesAt`, whose result row the caller
 then gives.
 The module also gives the `Lean.ToExpr` instances of CompCert C that `def_eval` needs; those of the
@@ -72,6 +72,25 @@ def unitOf (recording : Recording) (inlineClosure : Bool) : Surface.TranslationU
 /-- The tables of the elaboration under `Config.lp64With inlineClosure` (`Elab.Table.ofContext`). -/
 def table (inlineClosure : Bool) : Elab.Table :=
   Elab.Table.ofContext (Config.lp64With inlineClosure).context
+
+/-- Linking the original immediates changes the header, not the file printed for the recording. -/
+theorem unitOf_originalImmediate (recording : Recording) (initializers : List String) :
+    (match evaluate (Config.lp64OriginalImmediate initializers) recording with
+      | .ok result => result.fileUnit (Config.lp64OriginalImmediate initializers)
+      | .error _ => ⟨[]⟩) = unitOf recording false := by
+  have evaluations : evaluate (Config.lp64OriginalImmediate initializers) recording =
+      evaluate (Config.lp64With false) recording := by
+    unfold evaluate
+    split <;> first | rfl | (
+      simp only [evaluateSection, Config.lp64OriginalImmediate, Config.lp64With]
+      repeat' first | rfl | split)
+  simp only [unitOf]
+  rw [evaluations]
+  cases result : evaluate (Config.lp64With false) recording <;> rfl
+
+/-- The printed file uses the original-immediate configuration's actual identifier table. -/
+theorem table_originalImmediate (initializers : List String) :
+    Elab.Table.ofContext (Config.lp64OriginalImmediate initializers).context = table false := rfl
 
 /-- The fresh-identifier context of SimplExpr whose temporaries start at the identifier of `temp`
 (the first temporary of the entry). -/
@@ -186,10 +205,10 @@ elab "front_end_witness " n:ident c:(&"calls")? : command => do
 open Lean Elab Command in
 set_option hygiene false in
 /-- `front_end_checks n` adds in the namespace `n` of a `computes_witness` the declarations of the
-module docstring but `behavesC`, with the value of `pipelineInput.inlineClosure`. -/
+module docstring but `behavesC`, using the file-emission context of its recording. -/
 elab "front_end_checks " n:ident : command => do
   let commands := #[← `(namespace $n)] ++
-    (← checks (← `(whnf% pipelineInput.inlineClosure))) ++ #[← `(end $n)]
+    (← checks (← `(whnf% sourceInlineClosure))) ++ #[← `(end $n)]
   elabCommand (mkNullNode (commands.map (·.raw)))
 
 end CertiLean.FrontEnd

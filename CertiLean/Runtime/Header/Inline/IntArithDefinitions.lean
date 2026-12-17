@@ -11,24 +11,24 @@ import CertiLean.Runtime.Header.Inline.OfNatDefinitions
 # The Clight bodies of `lean_int64_to_int`, `lean_int_neg`, `lean_int_add`, `lean_int_sub`,
 `lean_int_mul` and `lean_int8_to_int` to `lean_int32_to_int`
 
-The CompCert 3.18 Clight of eight Lean 4.35.0 runtime-header functions (lean.h defines them
+The CompCert 3.18 Clight of eight Lean 4.37.0 runtime-header functions (lean.h defines them
 `static inline`; their bodies are the same in Lean 4.36.0, 55 lines later), with
-`LEAN_MIN_SMALL_INT` and `LEAN_MAX_SMALL_INT` (lean.h:1826-1827) expanded as CompCert
+`LEAN_MIN_SMALL_INT` and `LEAN_MAX_SMALL_INT` (lean.h:1923-1924) expanded as CompCert
 preprocesses them:
 
-* `lean_int64_to_int(n)` (lean.h:1856-1861) returns `lean_box((unsigned)((int)n))` when
+* `lean_int64_to_int(n)` (lean.h:1954-1959) returns `lean_box((unsigned)((int)n))` when
   `LEAN_MIN_SMALL_INT <= n && n <= LEAN_MAX_SMALL_INT`, otherwise the result of the external
   `lean_big_int64_to_int(n)`;
-* `lean_int_neg(a)` (lean.h:1891-1897), behind the extern `Int.neg`, returns
+* `lean_int_neg(a)` (lean.h:1989-1995), behind the extern `Int.neg`, returns
   `lean_int64_to_int(-lean_scalar_to_int64(a))` when `lean_is_scalar(a)`, otherwise the result of
   the external `lean_int_big_neg(a)`;
-* `lean_int_add`, `lean_int_sub` and `lean_int_mul` (lean.h:1906-1928), behind the externs
+* `lean_int_add`, `lean_int_sub` and `lean_int_mul` (lean.h:2004-2026), behind the externs
   `Int.add`, `Int.sub` and `Int.mul`, return
   `lean_int64_to_int(lean_scalar_to_int64(a1) op lean_scalar_to_int64(a2))` when
   `lean_is_scalar(a1) && lean_is_scalar(a2)`, otherwise the result of the external
   `lean_int_big_add`, `lean_int_big_sub` or `lean_int_big_mul` (`Operation`);
-* `lean_int8_to_int(a)`, `lean_int16_to_int(a)` and `lean_int32_to_int(a)` (lean.h:2394-2397,
-  2535-2538, 2675-2678), behind the externs `Int8.toInt`, `Int16.toInt` and `Int32.toInt`, store
+* `lean_int8_to_int(a)`, `lean_int16_to_int(a)` and `lean_int32_to_int(a)` (lean.h:2524-2527,
+  2665-2668, 2805-2808), behind the externs `Int8.toInt`, `Int16.toInt` and `Int32.toInt`, store
   `(intN_t)a` in the local `arg` and return `lean_int64_to_int((int64_t)arg)` (`Signed`).
 
 This module holds definitions only; `Tactic.Header.IntArith` states their executions on small tagged
@@ -301,7 +301,7 @@ def clight1IntBinaryFunction (operation : Operation) (pointer : Clight.CType) (i
   body := binaryStatement operation pointer ids big (.variable ids.first pointer)
     (.variable ids.second pointer)
 
-/-- The signed integer types whose `lean_intN_to_int` (lean.h:2394, 2535, 2675) converts through
+/-- The signed integer types whose `lean_intN_to_int` (lean.h:2524, 2665, 2805) converts through
 `lean_int64_to_int`: `int8_t`, `int16_t` and `int32_t`, whose values are small `Int`s. -/
 inductive Signed
   | int8
@@ -328,7 +328,7 @@ def Signed.all : List Signed := [.int8, .int16, .int32]
 /-- The C name of the local `arg` of `lean_int8_to_int` to `lean_int32_to_int`. -/
 def toIntVariableName : String := "arg"
 
-/-- The Clight1 function `lean_intN_to_int` of `signed` (lean.h:2394-2397, 2535-2538, 2675-2678)
+/-- The Clight1 function `lean_intN_to_int` of `signed` (lean.h:2524-2527, 2665-2668, 2805-2808)
 at the object pointer `pointer`, `ids` and the local `arg`: the parameter `a`
 (`ids.argument`) of the unsigned type of the width, the local `arg` of the signed type, which
 gets `(intN_t)a`, and the result `_t'1` (`resultTemporary`) of `lean_int64_to_int((int64_t)arg)`,
@@ -355,7 +355,7 @@ def negName : String := "lean_int_neg"
 /-- The C symbol of `lean_int_big_neg`. -/
 def bigNegName : String := "lean_int_big_neg"
 
-/-- The C symbol of `lean_big_int64_to_int` (lean.h:1845). -/
+/-- The C symbol of `lean_big_int64_to_int` (lean.h:1943). -/
 def bigInt64ToIntName : String := "lean_big_int64_to_int"
 
 /-- The identifiers of the eight functions in `context`: those of `NatCompareClight.isScalarName`,

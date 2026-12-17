@@ -17,8 +17,8 @@ imported module initializers that generated `main` and its module initializer
 make, executed by the concrete generated-main runtime layer
 `Runtime.GeneratedMain.Configuration.Config.runtime`:
 
-* `AssembledFunctionDeclarationResolution.function_eq_external`: a resolved
-  function declaration is the external function its lowering produces;
+* `AssembledFunctionDeclarationResolution.function_eq_of_linkage`: a resolved
+  prototype denotes its external function or the internal definition inherited from the header;
 * `RuntimeInitializationLoweringData.targetInAdapter_calledFunction`,
   `GeneratedMainAllocationResources.setupArgumentsTargetInAdapter_calledFunction`
   and `GeneratedMainFunctionEntryResources.markEndInitializationTargetInAdapter_calledFunction`:
@@ -106,10 +106,10 @@ namespace CertiLean.EmitC.Program
 open CertiLean.CompCert.V318
 
 /--
-A resolved function declaration is the external function its lowering
-produces, at the argument and result types of the declaration.
+A resolved prototype denotes its header body when it inherits one, and otherwise the
+external function at the argument types, result type and calling convention of the declaration.
 -/
-theorem AssembledFunctionDeclarationResolution.function_eq_external
+theorem AssembledFunctionDeclarationResolution.function_eq_of_linkage
     {model : ClightSemantics.Model}
     {context : ToClight.Context}
     {declaration : Surface.FunctionDeclaration}
@@ -126,11 +126,12 @@ theorem AssembledFunctionDeclarationResolution.function_eq_external
     (result_eq :
       ToClight.ofType context declaration.result = .ok result) :
     resolution.function =
-      .external
-        (ToClight.externalFunction context declaration.name
-          (ToClight.externalSignature arguments result
-            (ToClight.declarationCallingConvention declaration)))
-        arguments result (ToClight.declarationCallingConvention declaration) := by
+      match declaration.linkage with
+      | .fromHeader row => .internal (row.definition.function (UIntHeaderClight.identifierOf context))
+      | .plain | .external | .exported | .internal =>
+        .external (ToClight.externalFunction context declaration.name
+          (ToClight.externalSignature arguments result (ToClight.declarationCallingConvention declaration)))
+          arguments result (ToClight.declarationCallingConvention declaration) := by
   have lowering_eq := resolution.lowering_eq
   unfold ToClight.lowerFunctionDeclaration at lowering_eq
   cases identifier_eq : context.identifier declaration.name with
@@ -141,10 +142,20 @@ theorem AssembledFunctionDeclarationResolution.function_eq_external
       rw [identifier_eq, arguments_eq, result_eq] at lowering_eq
       simp only [Bind.bind, Except.bind, Pure.pure, Except.pure]
         at lowering_eq
-      have pair_eq := Except.ok.inj lowering_eq
-      injection pair_eq with _ definition_eq
-      injection definition_eq with function_eq
-      exact function_eq.symm
+      cases linkage : declaration.linkage <;>
+        simp only [ToClight.declaredFundef, linkage, Bind.bind, Except.bind, Pure.pure,
+          Except.pure] at lowering_eq
+      all_goals try exact (Clight.GlobDef.function.inj (Prod.mk.inj (Except.ok.inj lowering_eq)).2).symm
+      case fromHeader row =>
+        by_cases named : Surface.HeaderFunction.lookup declaration.name = some row <;>
+          simp [named, throw, throwThe, MonadExceptOf.throw] at lowering_eq
+        cases names : row.definition.names.mapM (UIntHeaderClight.identifierIn context) <;>
+          simp [names] at lowering_eq
+        by_cases shape : Source.Claim.typeBeq
+            (ClightSemantics.functionType (row.definition.function (UIntHeaderClight.identifierOf context)))
+            (.function arguments result (ToClight.declarationCallingConvention declaration)) = true <;>
+          simp [shape] at lowering_eq
+        exact lowering_eq.2.symm
 
 end CertiLean.EmitC.Program
 
@@ -282,7 +293,7 @@ theorem RuntimeInitializationLoweringData.targetInAdapter_calledFunction
           (ToClight.externalSignature [] .void
             ToClight.unprototypedCallingConvention))
         [] .void ToClight.unprototypedCallingConvention :=
-  Program.AssembledFunctionDeclarationResolution.function_eq_external
+  Program.AssembledFunctionDeclarationResolution.function_eq_of_linkage
     (adapter.originalFunctionDeclarationResolution
       (globalLaws.atMemory memory)
       (executable.initializationAssembledDeclaration_mem
@@ -1051,7 +1062,7 @@ theorem GeneratedMainAllocationResources.setupArgumentsTargetInAdapter_calledFun
           GeneratedMain.argumentVectorType context.target.charSignedness]
         (GeneratedMain.argumentVectorType context.target.charSignedness)
         Clight.defaultCallingConvention :=
-  Program.AssembledFunctionDeclarationResolution.function_eq_external
+  Program.AssembledFunctionDeclarationResolution.function_eq_of_linkage
     (adapter.originalFunctionDeclarationResolution
       (globalLaws.atMemory memory)
       (executable.setupArgumentsAssembledDeclaration_mem

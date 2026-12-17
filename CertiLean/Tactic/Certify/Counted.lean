@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.CountedModule
+import CertiLean.Tactic.Certify.PathsBig
 
 /-!
 # The counted route of `certilean`
@@ -278,7 +279,7 @@ body of a member.
 def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
     (applications : Array ClosureStep) (tail : Expr) (calleeNames : List Name)
     (contract? : Option (Array ClosureStep) := none) : TermElabM Outcome := do
-  let ns := context.f ++ `certified
+  let ns := certileanNamespace (← getEnv) context.f
   let readyE := mkConst context.readyName
   let inputType := mkConst ``Closing.Input
   -- At the inline-closure header (`context.header`), its proof `f.certified.inline_closure` and the
@@ -378,8 +379,24 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
       if name.isSome && paramName == name && (← Body.kernelTrue
           (mkApp (mkConst ``EmitC.Direct.isObjectType) (← mkAppM ``Param.type #[param]))) then
         casesHead := name.map (discriminant, ·)
+  -- With a contract prefix at the header (possibly empty), a body after it with a `Nat.sub` let
+  -- whose result its code holds across releases, increments, projections, contract calls and
+  -- object `cases` blocks up to the closure applications that consume it (`natTreeHead?`), at
+  -- the parameters of object type that its blocks inspect, which are tagged.
+  let natHead? : Option (NatTree × Array Name) ← match contract? with
+    | some steps =>
+      if context.header then do
+        let (_, afterE) ← prefixAfter context.f (← mkListLit (mkConst ``FVarId) [])
+          context.codeE steps
+        natTreeHead? calleeNames context.paramsE afterE
+      else pure none
+    | none => pure none
+  -- Such a tree reads the `cases` blocks of its head itself and owns the parameters that it
+  -- releases: its head is no `cases` head.
+  if natHead?.isSome then casesHead := none
   -- A block with blocks in its arms: the tree of its blocks and its tagged names (`pathsHead?`).
-  let pathsHead ← pathsHead? context.header calleeNames params applications context.codeE
+  let pathsHead ← if natHead?.isSome then pure none else
+    pathsHead? context.header calleeNames params applications context.codeE
   let spines? ← match pathsHead with | some (tree, _) => pathsSpines tree | none => pure none
   -- In the arms of such a block, the leading releases `dec x 1 c false none` of parameters not
   -- of a constructor type (`sharedRelease?`), each at most once per arm: their objects stay
@@ -432,7 +449,23 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
   -- Whether a released parameter is a closure (`closureParam`): the claim then asks
   -- `ArgumentsReady` at `closures := true`, which needs that no arm releases a shared parameter.
   let mut closures := false
-  if !ownedSteps.isEmpty then
+  if let some (tree, tagged) := natHead? then
+    -- The tree owns its tagged parameters and those that it releases or consumes; one that an
+    -- application consumes in any arm of the tree, at any depth, may be of any type
+    -- (`NatTree.applied`).
+    let mut taggedLocals := #[]
+    for param in params do
+      let fvarId ← mkAppM ``Param.fvarId #[param]
+      if (← Body.decodeName (mkApp (mkConst ``FVarId.name) fvarId)).any tagged.contains then
+        taggedLocals := taggedLocals.push fvarId
+    let (released, consumed) ← tree.locals
+    let (kept, releasesClosure) ←
+      releasedParams context.f params true #[] (taggedLocals ++ released ++ consumed)
+        (consumed ++ (← tree.applied))
+    keptNames := kept
+    closures := releasesClosure
+    room ← tree.room
+  else if !ownedSteps.isEmpty then
     if inline?.isNone then
       throwError "counted: a release or an object `cases` at the head of {context.f} off the \
         header"
@@ -653,7 +686,9 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
       mkLambdaFVars #[param] (← mkAppM ``List.elem
         #[← mkAppM ``FVarId.name #[← mkAppM ``Param.fvarId #[param]], namesE])
   let keepE ← selecting keptNames.toList
-  let taggedNames := (pathsHead.map (·.2.toList)).getD (casesHead.map (·.2)).toList
+  let taggedNames := match natHead? with
+    | some (_, tagged) => tagged.toList
+    | none => (pathsHead.map (·.2.toList)).getD (casesHead.map (·.2)).toList
   let taggedE ← selecting taggedNames
   let sharedE ← selecting sharedNames.toList
   -- `closures` and its premise `closures = true → ∀ param, shared param = false` (by `rfl`: no
@@ -667,7 +702,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
     (some sharedClosuresType)
   Term.synthesizeSyntheticMVarsNoPostponing
   let sharedClosuresE ← instantiateMVars sharedClosuresE
-  let owned := !ownedSteps.isEmpty
+  let owned := !ownedSteps.isEmpty || natHead?.isSome
   -- The claims whose body is certified by `ClosureCasesReady`.
   let ownedRoute := owned || ownedCalls || applyCases
   let pointed := contract?.isNone && (pointed || pointedBody owned applyCases calls ownedCalls
@@ -736,15 +771,16 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
   -- With a `Nat.sub` let in front of a closure application in the owned head after the prefix
   -- (`headNatApplies`), the `Nat.sub` function of the lowered file (`Calls.natArithNode?`): the
   -- claim is then at the contract map with `Nat.sub` (`natContractClaim`).
-  let natSub? ← if contract && headNatApplies ownedSteps then
+  let natSub? ← if contract && (headNatApplies ownedSteps || natHead?.isSome) then
       match context.module? with
       | some module =>
         Calls.natArithNode? module.evaluation context.inputE contractNamesNodupE true .sub
       | none => pure none
     else pure none
-  if contract && headNatApplies ownedSteps && natSub?.isNone then
+  if contract && (headNatApplies ownedSteps || natHead?.isSome) && natSub?.isNone then
     throwError "counted: no Nat.sub function of the lowered file of {context.f}"
-  let (contractNodes, contractClaim?) ← contractClaim? (natSub? := natSub?) context.f contract?
+  let (contractNodes, contractClaim?) ← contractClaim? (natSub? := natSub?) context.f
+    (contract?.map (withTreeContracts · (natHead?.map (·.1))))
     (inline?.map (·.1)) context.comparisons? (owned && !papsSome && !calls && !ownedCalls &&
       !applyCases && casesHead.isNone && pathsHead.isNone && spines?.isNone) contractNamesNodupE
     fun inline =>
@@ -772,11 +808,16 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
   -- and `ApplicationsKeepCounts (MatchedApplyClosure call)` with it when an increment follows one
   -- (`incrementAfterApply`).
   let ownedHeads := (pathsHead.map (·.1.leaves.map ownedPrefix)).getD #[ownedSteps]
-  let keepsNeeded := if ownedCalls then
+  -- A tree of `Nat.sub` lets (`natHead?`) applies closures, above room `0` or before an increment
+  -- when `NatTree.rooms` holds.
+  let natRooms ← match natHead? with
+    | some (tree, _) => tree.rooms room
+    | none => pure false
+  let keepsNeeded := natHead?.isSome || if ownedCalls then
       otherHeads.any (fun (steps, _) => headApplies (ownedPrefix steps)) ||
         pathsLeaves.any fun steps => headApplies (ownedPrefix steps)
     else owned && ownedHeads.any headApplies || applyCases
-  let roomsNeeded := if ownedCalls then
+  let roomsNeeded := natRooms || if ownedCalls then
       otherHeads.any (fun (steps, _) => incrementAfterApply false (ownedPrefix steps).toList) ||
         pathsLeaves.any fun steps => incrementAfterApply false (ownedPrefix steps).toList
     else owned && ownedHeads.any (incrementAfterApply false ·.toList) ||
@@ -1197,7 +1238,30 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         texts.modify (·.push text)
         pure (some nextProof)
       | none => pure none
+    -- A tree of `Nat.sub` lets after the contract prefix (`natHead?`): `natReady` at the profile
+    -- and call table of the contract calls with `Nat.sub` (`contractCalls`), at the tagged locals,
+    -- then the prefix in front (`contractReady`).
+    let natProof (tree : NatTree) (built : Expr) : TermElabM Expr := do
+      let arguments := bodyReadyType.getAppArgs
+      let on := bodyReadyOn.getAppArgs
+      let (some steps, some (inlineName, _), some node) := (contract?, inline?, natSub?)
+        | throwError "counted: a tree of Nat.sub lets of {context.f} off the contract prefix"
+      let (ownedE, _) ← prefixAfter context.f arguments[16]! arguments[21]! steps
+      let (profile, module, targets) ← contractCalls context.inputE (mkConst inlineName) globalsE
+        programE contractNamesNodupE entries on[20]! contractNodes (some node)
+      let natContext : NatContext :=
+        { owned := closureParameters, cases := on.extract 0 21, program := programE,
+          certificate := certificateE, built, globals := globalsE, keeps?, profile, module,
+          targets, layer := ← objectTagLayer programE runtimeE certificateE built, casesReady,
+          stepsReady := stepsReadyAt calleeE context.f, armReady,
+          branchReady := scalarIfReadyAt (some on[20]!) closureParameters
+            ``ClosureOwnedBodyReady.scalarIf }
+      let proof ← natReady natContext arguments.back! ownedE arguments[17]! room arguments[19]!
+        tree
+      contractReady context.inputE (mkConst inlineName) globalsE programE contractNamesNodupE
+        built entries on contractNodes steps (natSub? := natSub?) proof
     let proof ← if ownedCalls then pure (mkConst ``True.intro) else
+      if let (some (tree, _), some built) := (natHead?, built?) then natProof tree built else
       match owned, built?, applyHead?, keeps?, applyPremises, pathsHead with
       | _, some built, some (application, branch), some keeps,
           #[keepsUnreached, returnsConstructors], _ => do
@@ -1228,7 +1292,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         let arguments := bodyReadyType.getAppArgs
         -- With a contract prefix, the owned locals and the code after it.
         let (ownedE, codeE) ← match contract? with
-          | some steps => prefixAfter context.f arguments[16]! steps
+          | some steps => prefixAfter context.f arguments[16]! arguments[21]! steps
           | none => pure (arguments[16]!, arguments[21]!)
         let arguments := (arguments.set! 16 ownedE).set! 21 codeE
         -- With `Nat.sub` (`natSub?`), the owned head at the contract map of the claim and its
@@ -1936,14 +2000,30 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
           return some (← certifyClosure hooks context increments applications tail calleeNames)
       -- At the header, a body whose owned head has natural literals and calls of comparisons of
       -- the contract registry before a `cases` block (`contractPrefix?`).
+      -- When a `cases` block with blocks in its arms hides the prefix, the read at `nested`.
       if context.header && context.comparisons?.isSome then
-        let (steps, tail) ← releasesAfterApply true (← closureApplications true calleeNames
-          context.codeE (contracts := CallResultType.contractNames) (natApplies := true))
+        let read (nested : Bool) := do
+          releasesAfterApply true (← closureApplications true calleeNames context.codeE
+            (contracts := CallResultType.contractNames) (natApplies := true) (nested := nested))
+        let (steps, tail) ← read false
+        let (steps, tail) ← if (contractPrefix? steps).isSome then pure (steps, tail) else read true
         if let some (steps, rest) := contractPrefix? steps then
           try
             return some (← certifyClosure hooks context increments rest tail calleeNames
               (contract? := some steps))
           catch error => trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"; setEnv env
+        else
+          -- With no prefix, a tree of `Nat.sub` lets whose arms call comparisons of the contract
+          -- registry (`natTreeHead?`, `NatTree.contracts`): the route of an empty prefix.
+          let head ← try natTreeHead? calleeNames context.paramsE context.codeE
+            catch _ => pure none
+          if let some (tree, _) := head then
+            unless tree.contracts.isEmpty do
+              try
+                return some (← certifyClosure hooks context increments steps tail calleeNames
+                  (contract? := some #[]))
+              catch error =>
+                trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"; setEnv env
     if let some module := context.module? then
       let memberIncrements := (module.members.tail.filterMap fun j =>
         match module.evaluation.definitions[j]? with

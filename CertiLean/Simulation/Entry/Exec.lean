@@ -121,45 +121,12 @@ theorem emittedExecutionResourcesConstructedWithCompCertMemoryLaws
         declaration.params.toList.zipIdx placement.surfaceOuterBefore
         placement.parameterState placement.clightOuterBefore
         placement.codeInitialState entryMemory outerMemory := by
-  obtain ⟨⟨hcontext, hinfo, hactive, hvalue, hemission⟩, hboxed,
+  have storeLowering := BoxedEntryEmission.storeLowering (placement := placement) emission
+  obtain ⟨⟨_, hinfo, hactive, hvalue, hemission⟩, hboxed,
     hidentifier, htype⟩ := emission
   let generatedLocal :=
     placement.boxedParameterLocalBindingCertificate
       hinfo hactive hvalue hboxed hemission hidentifier htype
-  have outerEmission :
-      Direct.boxedArgumentDeclarations directContext declaration =
-        .ok placement.surfaceOuterBefore :=
-    (placement.boxedOuterEmission
-      hcontext hinfo hactive hvalue hboxed hemission).1
-  have lowering :
-      SemanticBridge.BoxedArgumentListLowering directContext clightContext
-        declaration.params.toList.zipIdx placement.surfaceOuterBefore
-        placement.parameterState placement.clightOuterBefore
-        placement.codeInitialState :=
-    SemanticBridge.boxedArgumentDeclarations_lowering
-      outerEmission placement.outerBeforeLowering
-  have argumentAtParameterState :
-      ToClight.findLocal? "_args" placement.parameterState.locals =
-        some generatedLocal.binding := by
-    change
-      ToClight.findLocal? "_args" placement.parameterState.locals =
-        some {
-          sourceName := "_args"
-          identifier := identifier
-          type := clightType
-          kind := .variable
-        }
-    exact
-      (placement.boxedParameter
-        hinfo hactive hvalue hboxed hemission hidentifier htype).2
-  have storeLowering :
-      SemanticBridge.BoxedArgumentListStoreLowering directContext
-        clightContext generatedLocal.binding
-        declaration.params.toList.zipIdx placement.surfaceOuterBefore
-        placement.parameterState placement.clightOuterBefore
-        placement.codeInitialState :=
-    SemanticBridge.BoxedArgumentListStoreLowering.ofLowering
-      lowering argumentAtParameterState
   have generatedBinding :
       generatedLocal.binding = {
         sourceName := "_args"
@@ -320,14 +287,9 @@ theorem GeneratedBoxedArgumentExecutionResources.execution
           tailClightStatements)
       rw [tailStatementsEq]
 
-/--
-The complete recursive boxed-argument resource certificate plugged into the
-generated-function prefix of the emitter. The generated local is the
-actual singleton `_args` parameter, the entries are exactly the declaration's
-indexed parameters, and the outer statement list comes from the successful
-real `emitFunctionDefinition` call.
--/
-theorem GeneratedBoxedArgumentExecutionResources.emittedFunctionPrefix
+section ExecutionPrefix
+
+variable
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
     {resultRelation :
@@ -361,6 +323,15 @@ theorem GeneratedBoxedArgumentExecutionResources.emittedFunctionPrefix
     {continuation : ClightSemantics.Continuation model}
     {entryLocals : ClightSemantics.LocalEnvironment model}
     {entryTemps : ClightSemantics.TempEnvironment model}
+
+/--
+The complete recursive boxed-argument resource certificate plugged into the
+generated-function prefix of the emitter. The generated local is the
+actual singleton `_args` parameter, the entries are exactly the declaration's
+indexed parameters, and the outer statement list comes from the successful
+real `emitFunctionDefinition` call.
+-/
+theorem GeneratedBoxedArgumentExecutionResources.emittedFunctionPrefix
     {entryMemory outerMemory : model.Memory}
     {baseContext : Direct.Context}
     {declaration : Lean.Compiler.LCNF.Decl .impure}
@@ -451,39 +422,6 @@ through every generated argument declaration and the selected join prefix,
 to the target state of the recursively verified impure-LCNF basic block.
 -/
 theorem GeneratedBoxedArgumentExecutionResources.emittedInternalFunctionExecution
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {resultRelation :
-      ExecResult rt → ClightSemantics.State model → Prop}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {basicInitialLoweringState : ToClight.State}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {lowered : ToClight.LoweredFunction}
-    {bodyContinuation :
-      ClightSemantics.Continuation model}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {targetMemory : model.Memory}
-    {sourceJoins : JoinEnv}
-    {sourceState : rt.State}
-    {target : Lean.Compiler.LCNF.FunDecl .impure}
-    {sourceResult : ExecResult rt}
-    {bodyTail : List Clight.Statement}
-    {simulation :
-      SemanticBridge.BasicBlockSimulation resultRelation directContext
-        clightContext basicInitialLoweringState functionEntry
-        lowered.function bodyContinuation targetLocals targetTemps
-        targetMemory sourceJoins sourceState target.value sourceResult
-        bodyTail}
-    {generated :
-      SemanticBridge.GeneratedCodeBodySimulation simulation}
-    {label : Clight.Ident}
-    {placement :
-      SemanticBridge.GeneratedFunctionJoinPlacement generated label}
-    {continuation : ClightSemantics.Continuation model}
-    {entryLocals : ClightSemantics.LocalEnvironment model}
-    {entryTemps : ClightSemantics.TempEnvironment model}
     {entryMemory outerMemory initialMemory : model.Memory}
     {arguments : List model.Value}
     {baseContext : Direct.Context}
@@ -556,17 +494,11 @@ theorem GeneratedBoxedArgumentExecutionResources.emittedInternalFunctionExecutio
   exact
     ⟨execution, statements_eq, traces, targetExecution⟩
 
-/--
-End-to-end execution from the store-only boxed-argument resources, the
-actual CompCert `function_entry1` relation and either form of
-`BoxedArgumentMemoryLaws`. This form derives the `_args` stack value once from
-the incoming singleton pointer and preserves it through the complete generated
-unpack prefix before entering the verified LCNF body. With the pinned CompCert
-3.18 boxed-entry laws `laws`, `pointerLaws` is
-`laws.pointerAddition.toGeneratedPointerAdditionLaws` and `memoryLaws` is
-`.pointer laws.pointerMemory laws.entryLocalBlocksInjective`.
--/
-theorem GeneratedBoxedArgumentStoreResources.emittedInternalFunctionExecution
+end ExecutionPrefix
+
+section StoreExecution
+
+variable
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
     {resultRelation :
@@ -601,6 +533,18 @@ theorem GeneratedBoxedArgumentStoreResources.emittedInternalFunctionExecution
     {continuation : ClightSemantics.Continuation model}
     {entryLocals : ClightSemantics.LocalEnvironment model}
     {entryTemps : ClightSemantics.TempEnvironment model}
+
+/--
+End-to-end execution from the store-only boxed-argument resources, the
+actual CompCert `function_entry1` relation and either form of
+`BoxedArgumentMemoryLaws`. This form derives the `_args` stack value once from
+the incoming singleton pointer and preserves it through the complete generated
+unpack prefix before entering the verified LCNF body. With the pinned CompCert
+3.18 boxed-entry laws `laws`, `pointerLaws` is
+`laws.pointerAddition.toGeneratedPointerAdditionLaws` and `memoryLaws` is
+`.pointer laws.pointerMemory laws.entryLocalBlocksInjective`.
+-/
+theorem GeneratedBoxedArgumentStoreResources.emittedInternalFunctionExecution
     {entryMemory outerMemory initialMemory : model.Memory}
     {arguments : List model.Value}
     {baseContext : Direct.Context}
@@ -690,40 +634,6 @@ the pinned CompCert 3.18 entry/store laws. The verified body continuation is
 required only at the post-unpacking memory actually produced by those laws.
 -/
 theorem emittedInternalFunctionExecutionConstructedWithCompCertMemoryLaws
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {resultRelation :
-      ExecResult rt → ClightSemantics.State model → Prop}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {basicInitialLoweringState : ToClight.State}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {allocator : ClightSemantics.LocalAllocator model}
-    {lowered : ToClight.LoweredFunction}
-    {bodyContinuation :
-      ClightSemantics.Continuation model}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {targetMemory : model.Memory}
-    {sourceJoins : JoinEnv}
-    {sourceState : rt.State}
-    {target : Lean.Compiler.LCNF.FunDecl .impure}
-    {sourceResult : ExecResult rt}
-    {bodyTail : List Clight.Statement}
-    {simulation :
-      SemanticBridge.BasicBlockSimulation resultRelation directContext
-        clightContext basicInitialLoweringState functionEntry
-        lowered.function bodyContinuation targetLocals targetTemps
-        targetMemory sourceJoins sourceState target.value sourceResult
-        bodyTail}
-    {generated :
-      SemanticBridge.GeneratedCodeBodySimulation simulation}
-    {label : Clight.Ident}
-    {placement :
-      SemanticBridge.GeneratedFunctionJoinPlacement generated label}
-    {continuation : ClightSemantics.Continuation model}
-    {entryLocals : ClightSemantics.LocalEnvironment model}
-    {entryTemps : ClightSemantics.TempEnvironment model}
     {entryMemory initialMemory : model.Memory}
     {arguments : List model.Value}
     {baseContext : Direct.Context}
@@ -813,6 +723,8 @@ theorem emittedInternalFunctionExecutionConstructedWithCompCertMemoryLaws
       compCertLaws.pointerAddition.toGeneratedPointerAdditionLaws
       emission resources (code outerMemory resources) bodyContinuation_eq
       functionEntryRelation
+
+end StoreExecution
 
 /--
 Checked lowering composes an already-lowered tag expression with

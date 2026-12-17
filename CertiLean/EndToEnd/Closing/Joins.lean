@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Closing
 import CertiLean.Simulation.Concrete.Jump.Nested
 import CertiLean.Simulation.Concrete.Jump.Steps
+import CertiLean.Simulation.Concrete.Root.Section
 
 /-!
 # The closing theorem for bodies with join points
@@ -77,6 +78,7 @@ theorem selfCallsReady_of_joinBodyReady {currentFunction : Name}
   induction ready with
   | leaf impossible => exact impossible.elim
   | «return» => exact .return
+  | persistentInc _ next => exact .increment next
   | jmp => exact .jump
   | jp _ _ _ _ body next => exact .joinPoint body next
   | scalarLiteralLet valueShape _ _ _ next | naturalLet valueShape _ _ _ _ next =>
@@ -122,6 +124,9 @@ theorem partialApplicationsReady_of_joinBodyReady {env : JoinEnv} {code : Code .
   induction ready with
   | leaf impossible => exact impossible.elim
   | «return» => exact ⟨⟨.return⟩, ⟨.return⟩⟩
+  | persistentInc _ next =>
+      exact ⟨Nonempty.elim next.1 fun rest => ⟨.increment rest⟩,
+        Nonempty.elim next.2 fun rest => ⟨.increment rest⟩⟩
   | jmp => exact ⟨⟨.jump⟩, ⟨.jump⟩⟩
   | jp _ _ _ _ body next =>
       exact ⟨Nonempty.elim body.1 fun body =>
@@ -448,6 +453,11 @@ theorem codeReady_of_joinLexicalCheck {root : Code .impure} {functionArity : Nam
       | default code =>
           simp only [joinLexicalCheckAlternative] at alternativeChecked
           exact .default (armsIH _ member used variables joinsHold alternativeChecked)
+  | persistentInc _ nextIH =>
+      intro scope seen bound joins used variables joinsHold checked
+      simp only [joinLexicalCheck, Bool.and_eq_true, Utf8.FVarId.contains_bytesBEq] at checked
+      exact .increment (variables _ (List.contains_iff_mem.mp checked.1))
+        (nextIH used variables joinsHold checked.2)
   | @stepLet env declaration next step _ _ nextIH =>
       intro scope seen bound joins used variables joinsHold checked
       simp only [joinLexicalCheck, Bool.and_eq_true, Bool.not_eq_true',
@@ -752,22 +762,12 @@ theorem JoinsReady.refines {input : Input} (ready : input.JoinsReady) :
   have functionSection := input.valid.translationUnit.envelope.functionSection
   have member := input.declaration_mem
   obtain ⟨root⟩ :=
-    rootEnvironment.toLocatedEntry (outerMemory := entryMemory) rfl
-      (baseContext := input.resolved.context input.runtime) (declaration := input.declaration)
-      rfl functionInfo active ready.value input.definition_eq
-      (functionSection.functionParametersCNamesReady member)
-      (functionSection.boxedEntryParametersReady member)
-      (functionSection.codeGeneratedLabelsUnique member ready.value)
-      LP64ClightContext.sourceIdentifiersInjective
-      (functionSection.codeCNamesReady member ready.value)
-      (functionSection.codeJoinResolutionReady member ready.value)
-      (functionSection.codeJumpTypesReady member ready.value)
-      (selfCallsReady_of_joinBodyReady bodyReady fun _ => False.elim)
-      (partialApplicationsReady_of_joinBodyReady bodyReady fun _ => False.elim).1
-      (functionSection.codeObjectRepresentationsReady member ready.value)
-      (functionSection.codeScalarBoxingReady member ready.value)
-      (functionSection.codeReturnTypesReady member ready.value)
-      (PartialApplicationLocalReadiness.Environment.empty
+    rootEnvironment.toLocatedSection
+        (outerMemory := entryMemory) rfl functionSection member
+        rfl functionInfo active ready.value input.definition_eq
+        (selfCallsReady_of_joinBodyReady bodyReady fun _ => False.elim)
+        (partialApplicationsReady_of_joinBodyReady bodyReady fun _ => False.elim).1
+        (PartialApplicationLocalReadiness.Environment.empty
         (partialApplicationsReady_of_joinBodyReady bodyReady fun _ => False.elim).2)
   let functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate

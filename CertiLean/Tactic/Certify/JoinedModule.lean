@@ -71,7 +71,7 @@ call `let`s nor the line route.
 -/
 def certify (hooks : Module.Hooks) (context : Module.Context) (ready : Expr) (line : Bool) :
     TermElabM (Array (Name × Nat)) := do
-  let ns := context.f ++ `certified
+  let ns := certileanNamespace (← getEnv) context.f
   let inputType := mkConst ``Closing.Input
   let trueE := mkConst ``Bool.true
   let reflE := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) trueE

@@ -30,7 +30,8 @@ temporaries) the statement runs from, each premise quantified over the states of
   constructors of `CallsReturnFrom`, whose call and external premises preserve the blocks outside
   a set `owned` of blocks of the frame (`PreservesBlocksOutside`, in
   `Runtime.Header.Inline.FrameOwned`) instead of every block: a call may write into an owned block
-  or free it.
+  or free it. `callFramed` accepts a callee execution that has already returned to the caller's
+  `skip` with the result temporary set, rather than one that stops at the returning state.
   `CallsReturnOwned.steps`: its soundness, in a frame entered by the Clight1 entry into `locals`,
   from a state of `S` whose memory is a frame memory that owns `owned` (`OwnedFrameMemory`), to a
   memory that preserves the blocks of the memory before the entry outside `owned`.
@@ -65,6 +66,21 @@ def CallReturnsFrom (program : CheckedProgram) (runtime : Concrete.Runtime.Inter
     ∃ traces, Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
       (.calling (.internal callee) arguments continuation memory) traces
       (.returning v continuation.callContinuation finalMemory)
+
+/-- Resume a caller that asks for the result of a call from this memory. -/
+theorem CallReturnsFrom.resume {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
+    {callee : Clight.Function} {arguments : List (clightModel program runtime).Value}
+    {memory finalMemory : Memory.State} {value : (clightModel program runtime).Value}
+    (returns : CallReturnsFrom program runtime callee arguments memory finalMemory value)
+    (caller : Clight.Function) (temporary : Clight.Ident)
+    (locals : LocalEnvironment (clightModel program runtime))
+    (temps : TempEnvironment (clightModel program runtime))
+    (continuation : Continuation (clightModel program runtime)) :
+    ∃ traces, Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
+      (.calling (.internal callee) arguments (.call (some temporary) caller locals temps continuation) memory)
+      traces (.executing caller .skip continuation locals (temps.set temporary value) finalMemory) := by
+  obtain ⟨_, steps⟩ := returns (.call (some temporary) caller locals temps continuation)
+  exact ⟨_, steps.trans (.single .returnState)⟩
 
 /-- `Computes` gives, from every memory, a memory that preserves its blocks and a run of the call
 that returns there. -/
@@ -251,6 +267,19 @@ inductive CallsReturnOwned (program : CheckedProgram) (runtime : Concrete.Runtim
       CallsReturnOwned program runtime function locals owned
         (.call (some result) (.variable identifier (ClightSemantics.functionType callee)) args)
         pending S w
+  | callFramed {result identifier callee args pending S S' w}
+      (target : CallTarget program function identifier callee)
+      (hcall : ∀ memory var temps, S memory var temps → ∃ vs v finalMemory,
+        evalArgs? (clightModel program runtime) var temps memory args
+          (callee.parameters.map Prod.snd) = some vs ∧
+        memory.PreservesBlocksOutside owned finalMemory ∧
+        Nonempty (RuntimeRefinement.CalleeExecution (clightModel program runtime)
+          (Clight1FunctionEntry program runtime) callee vs v result locals temps memory finalMemory) ∧
+        S' finalMemory var (temps.set result v))
+      (hrest : CallsReturnOwned program runtime function locals owned .skip pending S' w) :
+      CallsReturnOwned program runtime function locals owned
+        (.call (some result) (.variable identifier (ClightSemantics.functionType callee)) args)
+        pending S w
   | external {result identifier externalFunction argumentTypes resultType convention args
       pending S S' w}
       (target : ExternalTarget program function identifier externalFunction argumentTypes
@@ -417,42 +446,32 @@ theorem CallsReturnOwned.steps {program : CheckedProgram} {runtime : Concrete.Ru
   | @call result identifier callee args pending S S' w target hcall _ ih =>
     intro memory var temps hS frame
     obtain ⟨vs, v, callMemory, hargs, preservation, run, hS'⟩ := hcall memory var temps hS
-    have laws := (globalEnvironmentAtEveryMemory program runtime).atMemory memory
-    have resolution := laws.functionDefinitionResolution target.namesNodup identifier
-      (.internal callee) target.member
-    have hlocal : locals identifier = none :=
-      ClightSemantics.FunctionEntry1.localAbsent entry target.absent
     obtain ⟨finalMemory, finalPreservation, restRun⟩ := ih hS' (frame.preserved preservation)
     refine ⟨finalMemory, finalPreservation, fun continuation => ?_⟩
     obtain ⟨traces, steps⟩ :=
-      run (.call (some result) function locals temps (pendingContinuation pending continuation))
+      run.resume function result locals temps (pendingContinuation pending continuation)
     obtain ⟨restTraces, restSteps⟩ := restRun continuation
-    exact ⟨_, .cons (.call rfl
-      (.lvalue (.global hlocal resolution.symbol)
-        (laws.fundefDereference (.internal callee) resolution.block))
-      (evalArgs?_sound (frame.evalVar temps) hargs)
-      ((laws.findFunctionAtZero _).trans resolution.functionPointer) rfl) <|
-      (steps.trans (.single .returnState)).trans restSteps⟩
+    exact ⟨_, .cons (target.callStep (FunctionEntry1.localAbsent entry target.absent)
+      (evalArgs?_sound (frame.evalVar temps) hargs)) <|
+      steps.trans restSteps⟩
+  | callFramed target hcall _ ih =>
+    intro memory var temps hS frame
+    obtain ⟨values, value, callMemory, hargs, preservation, ⟨callee⟩, hS'⟩ := hcall memory var temps hS
+    obtain ⟨finalMemory, finalPreservation, restRun⟩ := ih hS' (frame.preserved preservation)
+    refine ⟨finalMemory, finalPreservation, fun continuation => ?_⟩
+    obtain ⟨_, rest⟩ := restRun continuation
+    exact ⟨_, .cons (target.callStep (FunctionEntry1.localAbsent entry target.absent)
+      (evalArgs?_sound (frame.evalVar temps) hargs)) ((callee.execute function _).trans rest)⟩
   | @external result identifier externalFunction argumentTypes resultType convention args
       pending S S' w target hcall _ ih =>
     intro memory var temps hS frame
     obtain ⟨vs, hargs, trace, callMemory, v, preservation, hexternal, hS'⟩ :=
       hcall memory var temps hS
-    have laws := (globalEnvironmentAtEveryMemory program runtime).atMemory memory
-    have resolution := laws.functionDefinitionResolution target.namesNodup identifier
-      (.external externalFunction argumentTypes resultType convention) target.member
-    have hlocal : locals identifier = none :=
-      ClightSemantics.FunctionEntry1.localAbsent entry target.absent
     obtain ⟨finalMemory, finalPreservation, restRun⟩ := ih hS' (frame.preserved preservation)
     refine ⟨finalMemory, finalPreservation, fun continuation => ?_⟩
     obtain ⟨restTraces, restSteps⟩ := restRun continuation
-    exact ⟨_, .cons (.call rfl
-      (.lvalue (.global hlocal resolution.symbol)
-        (laws.fundefDereference (.external externalFunction argumentTypes resultType convention)
-          resolution.block))
-      (evalArgs?_sound (frame.evalVar temps) hargs)
-      ((laws.findFunctionAtZero _).trans resolution.functionPointer) rfl) <|
-      .cons (.externalFunction hexternal) (.cons .returnState restSteps)⟩
+    exact ⟨_, (target.callSteps (FunctionEntry1.localAbsent entry target.absent)
+      (evalArgs?_sound (frame.evalVar temps) hargs) hexternal).trans restSteps⟩
   | next _ ih =>
     intro memory var temps hS frame
     obtain ⟨finalMemory, preservation, restRun⟩ := ih hS frame

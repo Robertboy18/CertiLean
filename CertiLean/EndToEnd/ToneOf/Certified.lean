@@ -16,7 +16,7 @@ import CertiLean.Tactic.Certify.Certify
 checked against its build (`Tactic.Certify.Imported`), and proves `toneOf.certified.returns`, the
 call of the function on the constructor index of every `c : Color` returns `toneOf c`, at every
 runtime interface. The checked program and the lowered function of `EndToEnd.ToneOf.Certificate`
-are certify's (`checked_eq`, `function_eq`, by kernel evaluation), so `returns`, on a constructor
+are certify's (`checked_eq` uses the assembly certificate), so `returns`, on a constructor
 index `v < 3` the call of `toneOfLowered.function` in `clightModel checked runtime` returns
 `toneWord v`, is a corollary of `toneOf.certified.returns`.
 -/
@@ -36,7 +36,10 @@ open CertiLean.EmitC.Simulation
 certilean toneOf
 
 /-- The checked program is the program `certilean toneOf` builds. -/
-theorem checked_eq : checked = toneOf.certified.program := by kernel_rfl
+theorem checked_eq : checked = toneOf.certified.program := by
+  apply CheckedProgram.eq_of_input
+  exact checked_input.trans ((Program.eq_assembled_of_assemble Config.lp64Facts.helpers_eq
+    programCertificate.assemble_eq).trans (by kernel_rfl))
 
 /-- The lowered function of `toneOf` is the function `certilean toneOf` builds. -/
 theorem function_eq : toneOfLowered.function = toneOf.certified.function := by kernel_rfl

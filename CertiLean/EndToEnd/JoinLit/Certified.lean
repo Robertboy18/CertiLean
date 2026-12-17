@@ -15,7 +15,7 @@ import CertiLean.Tactic.Certify.Certify
 checked against its build (`Tactic.Certify.Imported`), and proves `joinLit.certified.returns`, the
 call of the function on the bytes of every `b : Bool` and `x : UInt8` returns the byte
 `joinLit b x`, at every runtime interface. The checked program and the lowered function of
-`EndToEnd.JoinLit.Certificate` are certify's (`checked_eq`, `function_eq`, by kernel evaluation),
+`EndToEnd.JoinLit.Certificate` are certify's (`checked_eq` uses the assembly certificate),
 so `returns`, stated over them, is a corollary of `joinLit.certified.returns`.
 -/
 
@@ -35,7 +35,10 @@ open CertiLean.EmitC.Simulation
 certilean joinLit
 
 /-- The checked program is the program `certilean joinLit` builds. -/
-theorem checked_eq : checked = joinLit.certified.program := by kernel_rfl
+theorem checked_eq : checked = joinLit.certified.program := by
+  apply CheckedProgram.eq_of_input
+  exact checked_input.trans ((Program.eq_assembled_of_assemble Config.lp64Facts.helpers_eq
+    programCertificate.assemble_eq).trans (by kernel_rfl))
 
 /-- The lowered function of `joinLit` is the function `certilean joinLit` builds. -/
 theorem function_eq : lowered.function = joinLit.certified.function := by kernel_rfl

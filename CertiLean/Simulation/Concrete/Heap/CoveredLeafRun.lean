@@ -30,6 +30,15 @@ locals and continuation:
   (`KeepsReplaceStore`) and target-only activity (`KeepsPreserveTarget`). The proof is an
   induction on the body, one leaf step of `Heap/CoveredLeaf.lean` per construct.
 
+* `CountedClightCallReturnAbove above good`: the top-level form (continuation `stop`) of
+  `CountedClightCallRunAbove above good`; it is one by `CountedClightCallReturnAbove.callRun`.
+* `CountedClightCallReturnAbove.of_countedRecursiveAt`: a callee body with a counted simulation
+  to the result relation `ResultRelationAt (WithCounts finalHeadroom good)`, which keeps a premise
+  `good` read through the heap at the return, at every root world above a caller world with
+  `above` is a top-level counted call from the caller worlds of `above` that keeps `good`
+  (`CountedClightCallReturnAbove above good`); `CountedClightCallRunAbove.of_countedRecursiveAt`
+  is its run from every caller frame.
+
 The tie `MpzTied ghost.headed entry` of every framed ghost and every entry world meets each premise
 on `extra` (`MpzGhost.Framed.keeps` and the keeping laws of `MpzTied`).
 -/
@@ -443,5 +452,281 @@ theorem CoveredRunReady.leafRecursiveAbove
     (fun fvarId ready le _ =>
       (LocatedEntryRelation.countedReturnRecursive fvarId ready le).append_entryPremises [extra])
     ready bounded
+
+/--
+`CountedClightCallReturnAbove above good program runtime projectionIds function resultTyped
+headroom finalHeadroom arguments state finalState result`: the top-level form of
+`CountedClightCallRunAbove above good`. For every set `reserved` of caller blocks, world
+`allocation` and memory `memory` with `above reserved allocation memory`, `AllocationStateRelation`
+between `state` and `memory` in `allocation`, `CountsReady headroom` and `good` at the call, every
+`reserved` block valid in `memory`, and argument values related to `arguments` and fixed by the
+cast to the parameter types of `function`, the call of `function` with the continuation `stop`
+steps to a state that returns a value to `stop`, in a memory `finalMemory` that keeps the contents
+and permissions of the `reserved` blocks, related to `finalState` in a world extending
+`allocation` with `CountsReady finalHeadroom` and `good` there, with the returned value related to
+`result`, which satisfies `resultTyped`. Rebasing onto a caller frame gives
+`CountedClightCallRunAbove above good` (`CountedClightCallReturnAbove.callRun`); dropping `good`
+after the return gives `CountedClightCallReturnAt` at `above` and `good` at the call
+(`CountedClightCallReturnAbove.returnAt`).
+-/
+def CountedClightCallReturnAbove
+    (above : (Block → Prop) → BlockAllocation → Memory.State → Prop)
+    (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
+    (program : CheckedProgram)
+    (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers)
+    (function : Clight.Function)
+    (resultTyped : Runtime.Value → Prop)
+    (headroom finalHeadroom : Nat)
+    (arguments : List Runtime.Value)
+    (state finalState : Runtime.State)
+    (result : Runtime.Value) : Prop :=
+  ∀ (reserved : Block → Prop) (allocation : BlockAllocation) (memory : Memory.State)
+    (argumentValues : List Value),
+    above reserved allocation memory →
+    AllocationStateRelation projectionIds reserved allocation state memory →
+    CountsReady headroom allocation state memory →
+    good allocation state memory →
+    (∀ block, reserved block → memory.validBlock block) →
+    allocation.ArgumentsRelation arguments argumentValues →
+    ArgumentsCasted program runtime memory (function.parameters.map Prod.snd) argumentValues →
+    ∃ resultValue finalMemory finalAllocation traces,
+      ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
+        (.calling (.internal function) argumentValues .stop memory)
+        traces (.returning resultValue .stop finalMemory) ∧
+      allocation.Extends finalAllocation ∧
+      memory.PreservesReservedBlocks reserved finalMemory ∧
+      AllocationStateRelation projectionIds reserved finalAllocation finalState finalMemory ∧
+      CountsReady finalHeadroom finalAllocation finalState finalMemory ∧
+      good finalAllocation finalState finalMemory ∧
+      finalAllocation.ValueRelation result resultValue ∧
+      resultTyped result
+
+/-- **A top-level counted call that keeps a premise returns to every caller frame.** A
+`CountedClightCallReturnAbove above good` is a `CountedClightCallRunAbove above good`, by
+`ClightSemantics.Steps.callReturn`. -/
+theorem CountedClightCallReturnAbove.callRun
+    {above : (Block → Prop) → BlockAllocation → Memory.State → Prop}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
+    {resultTyped : Runtime.Value → Prop} {headroom finalHeadroom : Nat}
+    {arguments : List Runtime.Value} {state finalState : Runtime.State} {result : Runtime.Value}
+    (run :
+      CountedClightCallReturnAbove above good program runtime projectionIds function resultTyped
+        headroom finalHeadroom arguments state finalState result) :
+    CountedClightCallRunAbove above good program runtime projectionIds function resultTyped
+      headroom finalHeadroom arguments state finalState result := by
+  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
+    temporary aboveHolds relation counts goodHolds valid related casted
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame,
+      finalRelation, finalCounts, finalGood, valueRelated, typed⟩ :=
+    run reserved allocation memory argumentValues aboveHolds relation counts goodHolds valid
+      related casted
+  exact ⟨resultValue, finalMemory, finalAllocation, _,
+    steps.callReturn (some temporary) caller callerLocals callerTemps continuation, extension,
+    frame, finalRelation, finalCounts, finalGood, valueRelated, typed⟩
+
+/-- A `CountedClightCallReturnAbove above good` is a `CountedClightCallReturnAt` from the caller
+worlds where `above` holds and `good` holds at the source state of the call: `good` after the
+return is dropped. -/
+theorem CountedClightCallReturnAbove.returnAt
+    {above : (Block → Prop) → BlockAllocation → Memory.State → Prop}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
+    {resultTyped : Runtime.Value → Prop} {headroom finalHeadroom : Nat}
+    {arguments : List Runtime.Value} {state finalState : Runtime.State} {result : Runtime.Value}
+    (run :
+      CountedClightCallReturnAbove above good program runtime projectionIds function resultTyped
+        headroom finalHeadroom arguments state finalState result) :
+    CountedClightCallReturnAt
+      (fun reserved allocation memory =>
+        above reserved allocation memory ∧ good allocation state memory)
+      program runtime projectionIds function resultTyped headroom finalHeadroom arguments state
+      finalState result := by
+  intro reserved allocation memory argumentValues relation counts valid holds related casted
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame,
+      finalRelation, finalCounts, -, valueRelated, typed⟩ :=
+    run reserved allocation memory argumentValues holds.1 relation counts holds.2 valid related
+      casted
+  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame,
+    finalRelation, finalCounts, valueRelated, typed⟩
+
+/-- A `CountedClightCallReturnAbove` from the non-void entries of `arguments` at `parameters`
+(`nonvoidEntries`) is one from all of `arguments` when `parameters` has the length of `arguments`
+(`length`) and `function` has one parameter per non-void parameter (`filtered`): the related and
+cast argument values are those of the non-void entries (`ArgumentsRelation.nonvoid`). -/
+theorem CountedClightCallReturnAbove.allArguments
+    {above : (Block → Prop) → BlockAllocation → Memory.State → Prop}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
+    {resultTyped : Runtime.Value → Prop} {headroom finalHeadroom : Nat}
+    {parameters : List (Param .impure)} {arguments : List Runtime.Value}
+    {state finalState : Runtime.State} {result : Runtime.Value}
+    (length : parameters.length = arguments.length)
+    (filtered :
+      (parameters.filter fun parameter => !parameter.type.isVoid).length =
+        function.parameters.length)
+    (run :
+      CountedClightCallReturnAbove above good program runtime projectionIds function resultTyped
+        headroom finalHeadroom (nonvoidEntries parameters arguments) state finalState result) :
+    CountedClightCallReturnAbove above good program runtime projectionIds function resultTyped
+      headroom finalHeadroom arguments state finalState result :=
+  fun reserved allocation memory argumentValues aboveHolds relation counts goodHolds valid related
+      casted =>
+    run reserved allocation memory argumentValues aboveHolds relation counts goodHolds valid
+      (related.nonvoid length filtered casted) casted
+
+/-- **The top-level counted call of a generated function whose body keeps a premise, from the
+caller worlds of `above`.** Let the body of `callee` have a counted simulation from `headroom` to
+`finalHeadroom` under the entry premises `CountsReady headroom`, `fact` and `good`, to the result
+relation `ResultRelationAt (WithCounts finalHeadroom good)` (framed by the `reserved` blocks of the
+caller memory and the declaration's result type), at the entry locals of every function entry and
+every root world extending a caller world where `above` holds (`recursive`). Let `good` survive
+target-only activity that keeps every existing block (`preserves`) and read the source state only
+through its heap (`heaps`). When `bindParams` binds the parameters to `arguments` in the frame
+`Source.Model.enter state`, giving a typed source state with `fact`, and the body runs from it to
+`result` in `bodyState`, the call has a `CountedClightCallReturnAbove above good` to
+`Source.Model.leave state bodyState` from the arguments that the lowered function takes
+(`nonvoidEntries`): from every caller world with `above`, the counts and `good`, to the return
+to `stop` with the counts at `finalHeadroom` and `good`. It is
+`GeneratedCallee.returning_of_bodyRecursiveAt` at the entry premise `WithCounts headroom good`,
+which the caller's counts and `good` give at the callee's entry (`CountsReady.of_bindParams`,
+`preserves`, `heaps`). This holds for every declaration and every such `good` and `above`. -/
+theorem CountedClightCallReturnAbove.of_countedRecursiveAt
+    (callee : GeneratedCallee program runtime)
+    {above : (Block → Prop) → BlockAllocation → Memory.State → Prop}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {headroom finalHeadroom : Nat} {fact : CertiLean.Runtime.State → Prop}
+    {arguments : List CertiLean.Runtime.Value}
+    {state entryState bodyState : CertiLean.Runtime.State}
+    {result : CertiLean.Runtime.Value}
+    (recursive :
+      ∀ (reserved : Block → Prop) (allocation : BlockAllocation) (memory : Memory.State),
+        above reserved allocation memory →
+        ∀ (entryLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)),
+          ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
+              callee.lowered.function entryLocals →
+          ∀ (rootAllocation : BlockAllocation), allocation.Extends rootAllocation →
+            LocatedRecursiveWith (some ⟨reserved, memory, default⟩) none program runtime
+              primitives projectionIds callee.directContext callee.lowered .stop .stop entryLocals
+              rootAllocation JoinEnv.empty (.returned result bodyState)
+              (FramedResultRelation reserved memory callee.declaration.type
+                (ResultRelationAt (WithCounts finalHeadroom good) program runtime primitives
+                  projectionIds
+                  (ClightSemantics.Continuation.stop :
+                    ClightSemantics.Continuation (clightModel program runtime)).callContinuation
+                  entryLocals rootAllocation))
+              callee.code
+              (entryPremises := [CountsReady headroom, fun _ sourceState _ => fact sourceState,
+                good]))
+    (preserves : KeepsPreserveTarget good)
+    (heaps :
+      ∀ ⦃allocation : BlockAllocation⦄ ⦃source later : CertiLean.Runtime.State⦄
+        ⦃memory : Memory.State⦄,
+        good allocation source memory → later.heap = source.heap → good allocation later memory)
+    (bound :
+      bindParams (Runtime.model primitives) callee.declaration.params.toList arguments
+        (Source.Model.enter state) = some entryState)
+    (typed : SourceStateTyped callee.directContext entryState)
+    (entryFact : fact entryState)
+    (execution :
+      Exec (Runtime.model primitives) JoinEnv.empty entryState callee.code
+        (.returned result bodyState)) :
+    CountedClightCallReturnAbove above good program runtime projectionIds callee.lowered.function
+      (GeneratedValueType · callee.declaration.type) headroom finalHeadroom
+      (nonvoidEntries callee.declaration.params.toList arguments) state
+      (Source.Model.leave state bodyState) result := by
+  intro reserved allocation memory argumentValues aboveHolds relation counts goodHolds valid
+    related casted
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame,
+      finalRelation, final, valueRelated, resultTyped⟩ :=
+    callee.returning_of_bodyRecursiveAt
+      (ready := WithCounts headroom good)
+      (final := fun finalAllocation finalMemory =>
+        WithCounts finalHeadroom good finalAllocation (Source.Model.leave state bodyState)
+          finalMemory)
+      (fun entryLocals entry rootAllocation rootExtension valid avoids below unreserved _ _ _ _
+          _ located ready entryHolds sourceTyped rootExtends preserved run =>
+        recursive reserved allocation memory aboveHolds entryLocals entry rootAllocation
+          rootExtension valid avoids below unreserved located ready.1 entryHolds ready.2
+          sourceTyped rootExtends preserved run)
+      (fun _ _ target resultRelated => by
+        cases target with
+        | returning resultValue returnContinuation finalMemory =>
+            obtain ⟨rfl, -⟩ := resultRelated.1
+            obtain ⟨finalAllocation, rootExtension, finalRelation, valueRelated, finalCounts,
+                finalGood⟩ := resultRelated.2 _ _ _ _ _ rfl rfl
+            exact
+              ⟨resultValue, finalMemory, finalAllocation, rfl, rootExtension, finalRelation,
+                ⟨fun address object lookup => finalCounts address object lookup,
+                  heaps finalGood rfl⟩,
+                valueRelated⟩
+        | _ => cases resultRelated.1)
+      bound typed entryFact execution relation
+      (fun _ _ entryExtension preservation =>
+        ⟨counts.of_bindParams relation bound entryExtension preservation,
+          heaps (preserves relation entryExtension preservation goodHolds)
+            (CertiLean.Runtime.State.heap_next_of_bindParams bound).1⟩)
+      valid related casted
+  exact
+    ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, finalRelation,
+      final.1, final.2, valueRelated, resultTyped⟩
+
+
+/-- **The counted call of a generated function whose body keeps a premise, from the caller worlds
+of `above`.** Under the premises of `CountedClightCallReturnAbove.of_countedRecursiveAt`, the call
+has a `CountedClightCallRunAbove above good` to `Source.Model.leave state bodyState` from the
+arguments that the lowered function takes (`nonvoidEntries`): the top-level call rebased onto the
+caller's frame (`CountedClightCallReturnAbove.callRun`). This holds for every declaration and
+every such `good` and `above`. -/
+theorem CountedClightCallRunAbove.of_countedRecursiveAt
+    (callee : GeneratedCallee program runtime)
+    {above : (Block → Prop) → BlockAllocation → Memory.State → Prop}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {headroom finalHeadroom : Nat} {fact : CertiLean.Runtime.State → Prop}
+    {arguments : List CertiLean.Runtime.Value}
+    {state entryState bodyState : CertiLean.Runtime.State}
+    {result : CertiLean.Runtime.Value}
+    (recursive :
+      ∀ (reserved : Block → Prop) (allocation : BlockAllocation) (memory : Memory.State),
+        above reserved allocation memory →
+        ∀ (entryLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)),
+          ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
+              callee.lowered.function entryLocals →
+          ∀ (rootAllocation : BlockAllocation), allocation.Extends rootAllocation →
+            LocatedRecursiveWith (some ⟨reserved, memory, default⟩) none program runtime
+              primitives projectionIds callee.directContext callee.lowered .stop .stop entryLocals
+              rootAllocation JoinEnv.empty (.returned result bodyState)
+              (FramedResultRelation reserved memory callee.declaration.type
+                (ResultRelationAt (WithCounts finalHeadroom good) program runtime primitives
+                  projectionIds
+                  (ClightSemantics.Continuation.stop :
+                    ClightSemantics.Continuation (clightModel program runtime)).callContinuation
+                  entryLocals rootAllocation))
+              callee.code
+              (entryPremises := [CountsReady headroom, fun _ sourceState _ => fact sourceState,
+                good]))
+    (preserves : KeepsPreserveTarget good)
+    (heaps :
+      ∀ ⦃allocation : BlockAllocation⦄ ⦃source later : CertiLean.Runtime.State⦄
+        ⦃memory : Memory.State⦄,
+        good allocation source memory → later.heap = source.heap → good allocation later memory)
+    (bound :
+      bindParams (Runtime.model primitives) callee.declaration.params.toList arguments
+        (Source.Model.enter state) = some entryState)
+    (typed : SourceStateTyped callee.directContext entryState)
+    (entryFact : fact entryState)
+    (execution :
+      Exec (Runtime.model primitives) JoinEnv.empty entryState callee.code
+        (.returned result bodyState)) :
+    CountedClightCallRunAbove above good program runtime projectionIds callee.lowered.function
+      (GeneratedValueType · callee.declaration.type) headroom finalHeadroom
+      (nonvoidEntries callee.declaration.params.toList arguments) state
+      (Source.Model.leave state bodyState) result :=
+  (CountedClightCallReturnAbove.of_countedRecursiveAt callee recursive preserves heaps bound typed
+    entryFact execution).callRun
 
 end CertiLean.CompCert.V318.Concrete.Runtime

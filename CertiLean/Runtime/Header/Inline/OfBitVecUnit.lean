@@ -56,12 +56,10 @@ def ofBitVecUnit (context : ToClight.Context) :
   let isScalar ← UIntHeaderClight.identifierIn context NatCompareClight.isScalarName
   let ofNatBodies ← definitions.mapM (UIntHeaderClight.headerDefinition context)
   let mkBodies ← ofBitVecDefinitions.mapM (UIntHeaderClight.headerDefinition context)
-  let inlineIds ← InlineHeaderClight.identifiers context
-  let initializationIds ← RuntimeHeaderClight.identifiers context
-  let ids ← DataRuntimeHeaderClight.identifiers context inlineIds initializationIds
+  let (dec, body) ← DataRuntimeHeaderClight.decEntry context
   pure ((isScalar,
       .function (AdaptedHeader.isScalarFundef (ToClight.pointerType context.leanObjectType))) ::
     ofNatBodies ++ mkBodies ++
-      [(ids.release.dec, .function (.internal (DataRuntimeHeaderClight.decFunction ids.release)))])
+      [(dec, .function (.internal body))])
 
 end CertiLean.EmitC.OfNatClight

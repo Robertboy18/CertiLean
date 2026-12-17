@@ -37,8 +37,8 @@ and so has a call of `Nat.add`, whose C function `lean_nat_add` the contract rou
 lowered slice of the Nat arithmetic (`Calls.natArithCall?`): the call in the body of `sumOf`.
 
 A `let` of a natural literal at least `UInt32.size` has the class `bigNatLiteral`: the literal
-`2 ^ 40` in the body of `plusBig`, beside the `contractCall` of its `Nat.add`; the literal `7`
-in the body of `plusSmall` has no class. The
+`2 ^ 40` in the body of `plusBig`. Its `Nat.add` has class `contractCall`, and the decrement of
+the literal after the call has class `rc`. The literal `7` in `plusSmall` has no class. The
 checks are `#guard_msgs` of `#eval`s, evaluated when this module is elaborated.
 -/
 
@@ -166,7 +166,11 @@ def blockersOf (name : Name) : CoreM (Option (List (String × String))) := do
 #guard_msgs in
 #eval blockersOf ``intOfNat
 
-/-- info: some [("bigNatLiteral", "let _x.1 := 1099511627776"), ("contractCall", "let _x.2 := Nat.add x _x.1")] -/
+/--
+info: some
+  [("bigNatLiteral", "let _x.1 := 1099511627776"), ("contractCall", "let _x.2 := Nat.add x _x.1"),
+    ("rc", "dec _x.1 (by 1, not persistent)")]
+-/
 #guard_msgs in
 #eval blockersOf ``plusBig
 

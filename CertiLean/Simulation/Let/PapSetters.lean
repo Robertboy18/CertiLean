@@ -245,21 +245,8 @@ theorem lowerClosureSetEntries
   | @cons state middleState finalState entry entries targetLowering argumentLowering rest
       inductionHypothesis =>
       obtain ⟨⟨argument, index⟩, argumentClight⟩ := entry
-      cases headEmission :
-          ConstructorCorrespondence.emitClosureSetEntry directContext target
-            (argument, index) with
-      | error error =>
-          simp [List.mapM_cons, headEmission, Bind.bind, Except.bind] at emission
-      | ok head =>
-      cases tailEmission :
-          (entries.map Prod.fst).mapM
-            (ConstructorCorrespondence.emitClosureSetEntry directContext target) with
-      | error error =>
-          simp [List.mapM_cons, headEmission, tailEmission, Bind.bind, Except.bind] at emission
-      | ok tail =>
-      simp only [List.map_cons, List.mapM_cons, headEmission, tailEmission, Bind.bind,
-        Except.bind, Pure.pure, Except.pure] at emission
-      cases emission
+      simp only [List.map_cons] at emission
+      obtain ⟨head, tail, rfl, headEmission, tailEmission⟩ := Readiness.mapM_cons_ok emission
       rw [ToClight.lowerStatements]
       simp only [StateT.run_bind]
       rw [lowerClosureSetEntry compatibility header state targetLowering argumentLowering

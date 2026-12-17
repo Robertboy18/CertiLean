@@ -23,16 +23,17 @@ gives it.
 * `HolderScalarReads`: the field reads of the holder, in order: object reads `let y := h.i`, which
   advance the field positions as in `HolderReads`, and scalar reads `let y := sproj[n, k] h` into a
   local whose name neither the holder nor a masked local has, which keep them.
-  `HolderScalarReads.ofReads`: every `HolderReads` is one with no scalar read.
+  `HolderScalarReads.ofReads`: every `HolderReads` is one with no scalar read, and
+  `HolderReads.not_sproj`: its `let`s read no scalar field.
   `HolderScalarReads.ne_nil`: reads that change the masked locals are not empty.
 * `ResetPositions.write_scalar_holder`: a scalar read of the holder, at its field count
   (`HolderFields`), gives the field positions with no masked local.
 * `LocatedEntryRelation.countedHolderScalarReadsRecursiveWith`: such reads extend a counted
   simulation of their continuation under the entry premises `CountsReady headroom`, the fact and
   the field positions after them, and `extra`, to one of the reads followed by the continuation
-  under the same premises at the positions before them, when `extra` gives `ScalarHeapReady` and
-  survives the assignment of a local (`KeepsLetAssign`), as `ScalarHeapReady` itself does
-  (`ScalarHeapReady.keepsLetAssign`). Each object read is
+  under the same premises at the positions before them, when `extra` survives the assignment of a
+  local (`KeepsLetAssign`), as `ScalarHeapReady` itself does (`ScalarHeapReady.keepsLetAssign`),
+  and gives `ScalarHeapReady` if some read is a scalar read. Each object read is
   `LocatedEntryRelation.countedProjectionLetRecursiveWith` with `ResetPositions.write_projection`,
   each scalar read `LocatedEntryRelation.countedScalarProjectionLetRecursiveWith` with
   `ResetPositions.write`.
@@ -109,6 +110,23 @@ theorem HolderScalarReads.ofReads {x : FVarId} {lets : List (LetDecl .impure)}
   | nil => exact .nil
   | read valueShape objectType fresh _ ih => exact .read valueShape objectType fresh ih
 
+/-- Object reads read no scalar field: no `let` of a `HolderReads` of `x` is a scalar read of `x`,
+for every holder, list of `let`s, pairs, locals and indices. -/
+theorem HolderReads.not_sproj {x : FVarId} {lets : List (LetDecl .impure)}
+    {released released' : List (FVarId × Nat)} {masked masked' : List FVarId}
+    {indices indices' : List Nat}
+    (reads : HolderReads x lets released masked indices released' masked' indices') :
+    ¬ ∃ declaration ∈ lets, ∃ wordIndex offset,
+      declaration.value = .sproj wordIndex offset x := by
+  induction reads with
+  | nil => exact fun ⟨_, member, _⟩ => nomatch member
+  | read valueShape _ _ _ ih =>
+      rintro ⟨declaration, member, wordIndex, offset, scalar⟩
+      rcases List.mem_cons.mp member with rfl | member
+      · rw [valueShape] at scalar
+        cases scalar
+      · exact ih ⟨declaration, member, wordIndex, offset, scalar⟩
+
 /-- One scalar read of the first byte of the scalar area of `x` (word `0`, offset `0`, `uint8`)
 into a local of another name is a `HolderScalarReads` that changes no pair, local or index. -/
 example (x : FVarId) (declaration : LetDecl .impure)
@@ -165,12 +183,14 @@ lets released masked indices released' masked' indices'` extend a simulation of 
 under `CountsReady headroom`, `fact` with `ResetPositions x released masked indices`, and `extra`,
 at the same result relation, execution continuation, lexical root `root` and Clight tail
 `clightTail`, for every program, runtime, primitives, context, local, list of `let`s, pairs,
-locals, indices, fact, headroom and `extra`, when `extra` gives `ScalarHeapReady`
-(`scalarReady`) and survives the assignment of a local (`keeps`), and the write of each read local
-keeps `fact` (`keepWrite`). `certificate`, `composites_eq`, `getters`, `functionNames`,
-`compatibility` and `littleEndian` are the premises of
-`LocatedEntryRelation.countedScalarProjectionLetRecursiveWith`; at `extra := ScalarHeapReady`,
-`scalarReady` is the identity and `keeps` is `ScalarHeapReady.keepsLetAssign`.
+locals, indices, fact, headroom and `extra`, when `extra` survives the assignment of a local
+(`keeps`), the write of each read local keeps `fact` (`keepWrite`), and, if some `let` of `lets` is
+a scalar read of `x`, `extra` gives `ScalarHeapReady` (`scalarReady`) and `getters` holds: reads
+with no scalar read, such as those of `HolderReads` (`HolderReads.not_sproj`), need neither.
+`certificate`, `composites_eq`, `getters`, `functionNames`, `compatibility` and `littleEndian` are
+the premises of `LocatedEntryRelation.countedScalarProjectionLetRecursiveWith`; at
+`extra := ScalarHeapReady`, `scalarReady` is the identity and `keeps` is
+`ScalarHeapReady.keepsLetAssign`.
 -/
 theorem LocatedEntryRelation.countedHolderScalarReadsRecursiveWith
     {x : FVarId} {lets : List (LetDecl .impure)} {next : Code .impure}
@@ -199,7 +219,9 @@ theorem LocatedEntryRelation.countedHolderScalarReadsRecursiveWith
     (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
     (composites_eq :
       program.composites = GeneratedMain.Clight1Execution.Layout.composites)
-    (getters : GetterMembers program)
+    (getters :
+      (∃ declaration ∈ lets, ∃ wordIndex offset, declaration.value = .sproj wordIndex offset x) →
+        GetterMembers program)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
         (model := clightModel program runtime)
@@ -210,6 +232,7 @@ theorem LocatedEntryRelation.countedHolderScalarReadsRecursiveWith
     (littleEndian : primitives.byteOrder = .little)
     {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (scalarReady :
+      (∃ declaration ∈ lets, ∃ wordIndex offset, declaration.value = .sproj wordIndex offset x) →
       ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
         {memory : Memory.State},
         extra allocation state memory → ScalarHeapReady allocation state memory)
@@ -251,15 +274,25 @@ theorem LocatedEntryRelation.countedHolderScalarReadsRecursiveWith
           keeps outcome.initialRelation.runtime outcome.finalRelation.runtime rfl
             outcome.allocationExtension preservation outcome.destinationLookup outcome.assignment
             held)
-        (ih (fun declaration member => keepWrite declaration (List.mem_cons_of_mem _ member))
+        (ih (fun ⟨declaration, member, scalar⟩ =>
+            getters ⟨declaration, List.mem_cons_of_mem _ member, scalar⟩)
+          (fun ⟨declaration, member, scalar⟩ =>
+            scalarReady ⟨declaration, List.mem_cons_of_mem _ member, scalar⟩)
+          (fun declaration member => keepWrite declaration (List.mem_cons_of_mem _ member))
           nextRecursive)
   | scalar valueShape typed aligned fit fresh _ ih =>
       rw [List.foldr_cons]
       exact LocatedEntryRelation.countedScalarProjectionLetRecursiveWith certificate composites_eq
-        getters functionNames compatibility valueShape typed aligned fit littleEndian scalarReady
+        (getters ⟨_, List.mem_cons_self, _, _, valueShape⟩) functionNames compatibility valueShape
+        typed aligned fit littleEndian
+        (scalarReady ⟨_, List.mem_cons_self, _, _, valueShape⟩)
         keeps (fact := fun state => fact state ∧ ResetPositions x _ _ _ state)
         (fun holds _ => ⟨keepWrite _ List.mem_cons_self holds.1, holds.2.write fresh.1 fresh.2⟩)
-        (ih (fun declaration member => keepWrite declaration (List.mem_cons_of_mem _ member))
+        (ih (fun ⟨declaration, member, scalar⟩ =>
+            getters ⟨declaration, List.mem_cons_of_mem _ member, scalar⟩)
+          (fun ⟨declaration, member, scalar⟩ =>
+            scalarReady ⟨declaration, List.mem_cons_of_mem _ member, scalar⟩)
+          (fun declaration member => keepWrite declaration (List.mem_cons_of_mem _ member))
           nextRecursive)
 
 open CertiLean.EmitC.GeneratedMain in
@@ -308,7 +341,9 @@ theorem LocatedEntryRelation.countedHolderFieldsScalarReadsRecursiveWith
     (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
     (composites_eq :
       program.composites = GeneratedMain.Clight1Execution.Layout.composites)
-    (getters : GetterMembers program)
+    (getters :
+      (∃ declaration ∈ lets, ∃ wordIndex offset, declaration.value = .sproj wordIndex offset x) →
+        GetterMembers program)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
         (model := clightModel program runtime)
@@ -319,6 +354,7 @@ theorem LocatedEntryRelation.countedHolderFieldsScalarReadsRecursiveWith
     (littleEndian : primitives.byteOrder = .little)
     {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (scalarReady :
+      (∃ declaration ∈ lets, ∃ wordIndex offset, declaration.value = .sproj wordIndex offset x) →
       ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
         {memory : Memory.State},
         extra allocation state memory → ScalarHeapReady allocation state memory)
@@ -360,18 +396,30 @@ theorem LocatedEntryRelation.countedHolderFieldsScalarReadsRecursiveWith
             outcome.allocationExtension preservation outcome.destinationLookup outcome.assignment
             held)
         (LocatedEntryRelation.countedHolderScalarReadsRecursiveWith rest certificate composites_eq
-          getters functionNames compatibility littleEndian scalarReady keeps
+          (fun ⟨declaration, member, scalar⟩ =>
+            getters ⟨declaration, List.mem_cons_of_mem _ member, scalar⟩)
+          functionNames compatibility littleEndian
+          (fun ⟨declaration, member, scalar⟩ =>
+            scalarReady ⟨declaration, List.mem_cons_of_mem _ member, scalar⟩)
+          keeps
           (fun declaration member => keepWrite declaration (List.mem_cons_of_mem _ member))
           nextRecursive)
   | scalar valueShape typed aligned fit fresh rest =>
       rw [List.foldr_cons]
       exact LocatedEntryRelation.countedScalarProjectionLetRecursiveWith certificate composites_eq
-        getters functionNames compatibility valueShape typed aligned fit littleEndian scalarReady
+        (getters ⟨_, List.mem_cons_self, _, _, valueShape⟩) functionNames compatibility valueShape
+        typed aligned fit littleEndian
+        (scalarReady ⟨_, List.mem_cons_self, _, _, valueShape⟩)
         keeps (fact := fun state => fact state ∧ HolderFields x count state)
         (fun holds step => ⟨keepWrite _ List.mem_cons_self holds.1,
           ResetPositions.write_scalar_holder holds.2 positions fresh.1 (valueShape ▸ step)⟩)
         (LocatedEntryRelation.countedHolderScalarReadsRecursiveWith rest certificate composites_eq
-          getters functionNames compatibility littleEndian scalarReady keeps
+          (fun ⟨declaration, member, scalar⟩ =>
+            getters ⟨declaration, List.mem_cons_of_mem _ member, scalar⟩)
+          functionNames compatibility littleEndian
+          (fun ⟨declaration, member, scalar⟩ =>
+            scalarReady ⟨declaration, List.mem_cons_of_mem _ member, scalar⟩)
+          keeps
           (fun declaration member => keepWrite declaration (List.mem_cons_of_mem _ member))
           nextRecursive)
 

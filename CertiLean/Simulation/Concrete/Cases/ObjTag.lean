@@ -81,54 +81,6 @@ section Clight1ObjectTag
 
 open LeanObjectTagClight
 
-/-- The Clight1 body of `lean_obj_tag`: the parameter is read from memory. -/
-def clight1ObjectTagBody (ids : InlineHeaderClight.Identifiers) :
-    Clight.Statement :=
-  .sequence
-    (Clight.Statement.makeSeq [
-      .call (some ids.isScalarTemporary)
-        (functionExpression ids.isScalar (InlineHeaderClight.objectTagIdentifiers ids) uint8Type)
-        [Clight1Execution.ObjectTag.objectArgument ids]])
-    (.ifThenElse (.tempVariable ids.isScalarTemporary uint8Type)
-      (.sequence
-        (Clight.Statement.makeSeq [
-          .call (some ids.unboxTemporary)
-            (functionExpression ids.unbox (InlineHeaderClight.objectTagIdentifiers ids) uint64Type)
-            [Clight1Execution.ObjectTag.objectArgument ids]])
-        (.return (some (.tempVariable ids.unboxTemporary uint64Type))))
-      (.sequence
-        (Clight.Statement.makeSeq [
-          .call (some ids.pointerTagTemporary)
-            (functionExpression ids.pointerTag
-                (InlineHeaderClight.objectTagIdentifiers ids) uint8Type)
-            [Clight1Execution.ObjectTag.objectArgument ids]])
-        (.return
-          (some (.tempVariable ids.pointerTagTemporary uint8Type)))))
-
-/-- The Clight1 body of `lean_obj_tag` once its parameter reads are restored. -/
-theorem clight1ObjectTagFunction_body
-    (ids : InlineHeaderClight.Identifiers)
-    (parameter_ne_isScalarTemporary :
-      ids.projection.objectParameter ≠ ids.isScalarTemporary)
-    (parameter_ne_pointerTagTemporary :
-      ids.projection.objectParameter ≠ ids.pointerTagTemporary)
-    (parameter_ne_unboxTemporary :
-      ids.projection.objectParameter ≠ ids.unboxTemporary) :
-    (Clight1Header.objectTagFunction ids).body = clight1ObjectTagBody ids := by
-  simp [Clight1Header.objectTagFunction, Clight1Header.withoutLiftedLocals,
-    Clight1.RestoreLiftedBindings.function,
-    Clight1.RestoreLiftedBindings.statement,
-    Clight1.RestoreLiftedBindings.expression,
-    Clight1.RestoreLiftedBindings.bindingType?,
-    LeanObjectTagClight.objectTagFunction, objectTagBody, isScalarCall,
-    unboxCall, pointerTagCall, scalarBranch, heapBranch,
-    objectTagCondition, ObjectHeaderIdentifiers.objectArgument,
-    functionExpression, Clight.Statement.makeSeq,
-    Clight.Statement.makeSeqFrom, InlineHeaderClight.objectTagIdentifiers,
-    clight1ObjectTagBody, Clight1Execution.ObjectTag.objectArgument,
-    parameter_ne_isScalarTemporary, parameter_ne_pointerTagTemporary,
-    parameter_ne_unboxTemporary]
-
 /--
 The heap branch of the Clight1 `lean_obj_tag` in any Clight model: the call
 to the external `lean_is_scalar` returns a false value, `lean_ptr_tag` runs as
@@ -983,17 +935,9 @@ theorem exists_clight1ObjectTagCallee
                 program base slice layout.validBlock layout.tagRead result
                 callerLocals callerTemps⟩
 
-/--
-**Framed setup of the tag of an object discriminant, from a run of the callee.**
+section ObjectTagSetup
 
-The step of `exists_framedObjectTagSetup` for any discriminant on which the Clight1 header
-`lean_obj_tag` runs to its return with the source case tag (`tagCallee`, in the world and memory
-of the located entry, for every related target value): the setup call runs to completion, the
-lowered tag evaluates to `Vint sourceTag`, the memory after the call preserves the `reserved`
-blocks, and the located entry holds after the call in an extension of the world. The callee run
-is `exists_clight1ObjectTagCallee` on a constructor discriminant.
--/
-theorem exists_framedObjectTagSetup_of_callee
+variable
     {program : CheckedProgram}
     {base : Runtime.Interface}
     {ids : InlineHeaderClight.Identifiers}
@@ -1042,6 +986,21 @@ theorem exists_framedObjectTagSetup_of_callee
     (objectType : Direct.isObjectType discriminantType = true)
     {sourceDiscriminant : Runtime.Value}
     (sourceRead : sourceState.read discriminant = some sourceDiscriminant)
+
+include slice identifier leanObjectType located objectTagAbsent discriminantLookup objectType
+    sourceRead
+
+/--
+**Framed setup of the tag of an object discriminant, from a run of the callee.**
+
+The step of `exists_framedObjectTagSetup` for any discriminant on which the Clight1 header
+`lean_obj_tag` runs to its return with the source case tag (`tagCallee`, in the world and memory
+of the located entry, for every related target value): the setup call runs to completion, the
+lowered tag evaluates to `Vint sourceTag`, the memory after the call preserves the `reserved`
+blocks, and the located entry holds after the call in an extension of the world. The callee run
+is `exists_clight1ObjectTagCallee` on a constructor discriminant.
+-/
+theorem exists_framedObjectTagSetup_of_callee
     {sourceTag : Nat}
     (tagCallee :
       ∀ {targetValue : Value},
@@ -1281,54 +1240,6 @@ value. It holds at every Clight tail `clightTail` and lexical root `root` of the
 which it keeps. Assumes `IsScalarRuntimeLayer.Call` through the callee.
 -/
 theorem exists_framedObjectTagSetup
-    {program : CheckedProgram}
-    {base : Runtime.Interface}
-    {ids : InlineHeaderClight.Identifiers}
-    (slice : IsScalarRuntimeLayer.Clight1ObjectTagSlice program ids)
-    (identifier :
-      LP64ClightContext.context.identifier "lean_obj_tag" =
-        some ids.objectTag)
-    (leanObjectType :
-      LP64ClightContext.context.leanObjectType =
-        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {functionStringTable : ToClight.StringTable}
-    {functionContinuation :
-      ClightSemantics.Continuation
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {targetTemps :
-      ClightSemantics.TempEnvironment
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {allocation : BlockAllocation}
-    {targetMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceState : Runtime.State}
-    {typeName : Name}
-    {resultType : Expr}
-    {discriminant : FVarId}
-    {alternatives : List (Alt .impure)}
-    {clightTail : List Clight.Statement}
-    {root : Option LexicalRoot}
-    (located :
-      LocatedEntryRelation program
-        (IsScalarRuntimeLayer.extend base) projectionIds directContext
-        function functionStringTable functionContinuation loweringState
-        targetLocals targetTemps allocation targetMemory sourceJoins sourceState
-        (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
-        clightTail root)
-    (objectTagAbsent : targetLocals ids.objectTag = none)
-    {discriminantType : Expr}
-    (discriminantLookup :
-      directContext.localType discriminant = some discriminantType)
-    (objectType : Direct.isObjectType discriminantType = true)
-    {sourceDiscriminant : Runtime.Value}
-    (sourceRead : sourceState.read discriminant = some sourceDiscriminant)
     (discriminantShape :
       ObjectTagDiscriminant sourceState sourceDiscriminant)
     {sourceTag : Nat}
@@ -1382,6 +1293,8 @@ theorem exists_framedObjectTagSetup
     (fun valueRelated => exists_clight1ObjectTagCallee program base slice
       located.entry.invariant.state.runtime valueRelated discriminantShape tagRead)
     tagEmission reservedValid continuation
+
+end ObjectTagSetup
 
 /--
 **The condition `lean_obj_tag(x) == pivot` from the lowered tag.**
@@ -1461,18 +1374,9 @@ theorem exists_objectTagEquality_of_lowering
       .binary tagValue (evalEmittedNatLiteral _ _ _ _ _ pivot) (valueType ▸ binary),
       comparison⟩
 
-/--
-**Framed condition of an optimized two-arm `if` on an object discriminant, from a run of the
-callee.**
+section ObjectTagCondition
 
-The step of `exists_framedObjectTagCondition` for any discriminant on which the Clight1 header
-`lean_obj_tag` runs to its return with the source case tag (`tagCallee`, as in
-`exists_framedObjectTagSetup_of_callee`): the setup call runs to completion, the condition
-`lean_obj_tag(x) == pivot` evaluates to `decide (pivot = sourceTag)`, the memory after the call
-preserves the `reserved` blocks, and the located entry holds after the call in an extension of
-the world.
--/
-theorem exists_framedObjectTagCondition_of_callee
+variable
     {program : CheckedProgram}
     {base : Runtime.Interface}
     {ids : InlineHeaderClight.Identifiers}
@@ -1523,6 +1427,22 @@ theorem exists_framedObjectTagCondition_of_callee
     (objectType : Direct.isObjectType discriminantType = true)
     {sourceDiscriminant : Runtime.Value}
     (sourceRead : sourceState.read discriminant = some sourceDiscriminant)
+
+include slice identifier leanObjectType located objectTagAbsent compatibility discriminantLookup
+    objectType sourceRead
+
+/--
+**Framed condition of an optimized two-arm `if` on an object discriminant, from a run of the
+callee.**
+
+The step of `exists_framedObjectTagCondition` for any discriminant on which the Clight1 header
+`lean_obj_tag` runs to its return with the source case tag (`tagCallee`, as in
+`exists_framedObjectTagSetup_of_callee`): the setup call runs to completion, the condition
+`lean_obj_tag(x) == pivot` evaluates to `decide (pivot = sourceTag)`, the memory after the call
+preserves the `reserved` blocks, and the located entry holds after the call in an extension of
+the world.
+-/
+theorem exists_framedObjectTagCondition_of_callee
     {sourceTag : Nat}
     (tagCallee :
       ∀ {targetValue : Value},
@@ -1611,74 +1531,9 @@ theorem exists_framedObjectTagCondition_of_callee
   rw [setup_eq]
   exact steps
 
-/--
-**Framed condition of an optimized two-arm `if` on an object discriminant.**
+section ObjectTagConditionFramed
 
-Let a located entry be at a `cases` on the local `discriminant` whose type is an
-object type, with a constructor discriminant (`ObjectTagDiscriminant`) of source case tag
-`sourceTag`, and let the `reserved` blocks be valid in the entry memory `targetMemory`. The
-emitted tag is `lean_obj_tag(x)`, and the checked lowering of `lean_obj_tag(x) == pivot` is a
-call of the Clight1 header `lean_obj_tag` into a fresh temporary followed by an equality with the
-emitted literal. The setup call runs to completion under `function_entry1`, the condition
-evaluates, and its truth value is `decide (pivot = sourceTag)`. The memory `branchMemory` after
-the call preserves the `reserved` blocks of `targetMemory` (the callee's final memory preserves
-every block of its entry memory, `exists_clight1ObjectTagCallee`), and the located entry of the
-`cases` holds at the new temporaries and memory in a world `laterAllocation` extending the entry
-world, at the same Clight tail `clightTail` and lexical root `root`.
-
-Assumes `IsScalarRuntimeLayer.Call` through the callee.
--/
-theorem exists_framedObjectTagCondition
-    {program : CheckedProgram}
-    {base : Runtime.Interface}
-    {ids : InlineHeaderClight.Identifiers}
-    (slice : IsScalarRuntimeLayer.Clight1ObjectTagSlice program ids)
-    (identifier :
-      LP64ClightContext.context.identifier "lean_obj_tag" =
-        some ids.objectTag)
-    (leanObjectType :
-      LP64ClightContext.context.leanObjectType =
-        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {functionStringTable : ToClight.StringTable}
-    {functionContinuation :
-      ClightSemantics.Continuation
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {targetTemps :
-      ClightSemantics.TempEnvironment
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {allocation : BlockAllocation}
-    {targetMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceState : Runtime.State}
-    {typeName : Name}
-    {resultType : Expr}
-    {discriminant : FVarId}
-    {alternatives : List (Alt .impure)}
-    {clightTail : List Clight.Statement}
-    {root : Option LexicalRoot}
-    (located :
-      LocatedEntryRelation program
-        (IsScalarRuntimeLayer.extend base) projectionIds directContext
-        function functionStringTable functionContinuation loweringState
-        targetLocals targetTemps allocation targetMemory sourceJoins sourceState
-        (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
-        clightTail root)
-    (objectTagAbsent : targetLocals ids.objectTag = none)
-    (compatibility :
-      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
-    {discriminantType : Expr}
-    (discriminantLookup :
-      directContext.localType discriminant = some discriminantType)
-    (objectType : Direct.isObjectType discriminantType = true)
-    {sourceDiscriminant : Runtime.Value}
-    (sourceRead : sourceState.read discriminant = some sourceDiscriminant)
+variable
     (discriminantShape :
       ObjectTagDiscriminant sourceState sourceDiscriminant)
     {sourceTag : Nat}
@@ -1696,6 +1551,28 @@ theorem exists_framedObjectTagCondition
           (.binary .equal tagExpression literal (.int .signed))).run
           loweringState =
         .ok (conditionResult, conditionState))
+
+include discriminantShape tagRead tagEmission literalEmission conditionLowering
+
+/--
+**Framed condition of an optimized two-arm `if` on an object discriminant.**
+
+Let a located entry be at a `cases` on the local `discriminant` whose type is an
+object type, with a constructor discriminant (`ObjectTagDiscriminant`) of source case tag
+`sourceTag`, and let the `reserved` blocks be valid in the entry memory `targetMemory`. The
+emitted tag is `lean_obj_tag(x)`, and the checked lowering of `lean_obj_tag(x) == pivot` is a
+call of the Clight1 header `lean_obj_tag` into a fresh temporary followed by an equality with the
+emitted literal. The setup call runs to completion under `function_entry1`, the condition
+evaluates, and its truth value is `decide (pivot = sourceTag)`. The memory `branchMemory` after
+the call preserves the `reserved` blocks of `targetMemory` (the callee's final memory preserves
+every block of its entry memory, `exists_clight1ObjectTagCallee`), and the located entry of the
+`cases` holds at the new temporaries and memory in a world `laterAllocation` extending the entry
+world, at the same Clight tail `clightTail` and lexical root `root`. It is
+`exists_framedObjectTagCondition_of_callee` at the callee run `exists_clight1ObjectTagCallee`.
+
+Assumes `IsScalarRuntimeLayer.Call` through the callee.
+-/
+theorem exists_framedObjectTagCondition
     {reserved : Block → Prop}
     (reservedValid : ∀ block, reserved block → targetMemory.validBlock block)
     (continuation :
@@ -1734,38 +1611,12 @@ theorem exists_framedObjectTagCondition
           targetLocals branchTemps laterAllocation branchMemory sourceJoins
           sourceState
           (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
-          clightTail root := by
-  obtain ⟨fits, tagResult, tagState, branchTemps, branchMemory, laterAllocation, setupTraces,
-      tagLowering, steps, tagValue, valueType, preserves, extension, laterLocated⟩ :=
-    exists_framedObjectTagSetup slice identifier leanObjectType located objectTagAbsent
-      discriminantLookup objectType sourceRead discriminantShape tagRead tagEmission
-      reservedValid continuation
-  have equalityLowering :=
-    lowerTagEquality
-      (clightLiteral := emittedNatLiteralClightExpr LP64ClightContext.context pivot)
-      (conditionType := ToClight.intType .signed) tagLowering
-      (lowerEmittedNatLiteral directContext LP64ClightContext.context
-        compatibility pivot literal tagState literalEmission)
-      (by simp only [ToClight.ofType]; rfl)
-  obtain ⟨rfl, rfl⟩ :=
-    Prod.mk.inj (Except.ok.inj (conditionLowering.symm.trans equalityLowering))
-  have supported :=
-    emittedNatLiteralSupported_of_emission compatibility pivot literal
-      literalEmission
-  obtain ⟨conditionValue, binary⟩ :=
-    exists_equal_uint32_literal program (IsScalarRuntimeLayer.extend base)
-      (UInt32.ofNat sourceTag) supported branchMemory
-  have comparison :=
-    (CertiLean.CompCert.V318.Concrete.Laws.CaseOperators.laws
-      program
-      (IsScalarRuntimeLayer.extend base)).toUnsignedCaseOperatorLaws.equal_uint32
-      (UInt32.ofNat sourceTag) supported binary
-  rw [UInt32.toNat_ofNat_of_lt' fits, natBEq_eq_decide] at comparison
-  exact
-    ⟨branchTemps, branchMemory, laterAllocation, setupTraces, conditionValue, steps,
-      .binary tagValue (evalEmittedNatLiteral _ _ _ _ _ pivot) (valueType ▸ binary),
-      comparison,
-      preserves, extension, laterLocated⟩
+          clightTail root :=
+  exists_framedObjectTagCondition_of_callee slice identifier leanObjectType located
+    objectTagAbsent compatibility discriminantLookup objectType sourceRead
+    (fun valueRelated => exists_clight1ObjectTagCallee program base slice
+      located.entry.invariant.state.runtime valueRelated discriminantShape tagRead)
+    tagEmission literalEmission conditionLowering reservedValid continuation
 
 /--
 The condition of an optimized two-arm `if` on an object discriminant.
@@ -1785,73 +1636,6 @@ This is `exists_framedObjectTagCondition` without the memory frame (no
 `reserved` blocks). Assumes `IsScalarRuntimeLayer.Call` through the callee.
 -/
 theorem exists_objectTagCondition
-    {program : CheckedProgram}
-    {base : Runtime.Interface}
-    {ids : InlineHeaderClight.Identifiers}
-    (slice : IsScalarRuntimeLayer.Clight1ObjectTagSlice program ids)
-    (identifier :
-      LP64ClightContext.context.identifier "lean_obj_tag" =
-        some ids.objectTag)
-    (leanObjectType :
-      LP64ClightContext.context.leanObjectType =
-        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {functionStringTable : ToClight.StringTable}
-    {functionContinuation :
-      ClightSemantics.Continuation
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {targetTemps :
-      ClightSemantics.TempEnvironment
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {allocation : BlockAllocation}
-    {targetMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceState : Runtime.State}
-    {typeName : Name}
-    {resultType : Expr}
-    {discriminant : FVarId}
-    {alternatives : List (Alt .impure)}
-    {clightTail : List Clight.Statement}
-    {root : Option LexicalRoot}
-    (located :
-      LocatedEntryRelation program
-        (IsScalarRuntimeLayer.extend base) projectionIds directContext
-        function functionStringTable functionContinuation loweringState
-        targetLocals targetTemps allocation targetMemory sourceJoins sourceState
-        (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
-        clightTail root)
-    (objectTagAbsent : targetLocals ids.objectTag = none)
-    (compatibility :
-      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
-    {discriminantType : Expr}
-    (discriminantLookup :
-      directContext.localType discriminant = some discriminantType)
-    (objectType : Direct.isObjectType discriminantType = true)
-    {sourceDiscriminant : Runtime.Value}
-    (sourceRead : sourceState.read discriminant = some sourceDiscriminant)
-    (discriminantShape :
-      ObjectTagDiscriminant sourceState sourceDiscriminant)
-    {sourceTag : Nat}
-    (tagRead : sourceDiscriminant.caseTag? sourceState = some sourceTag)
-    {tagExpression : Surface.Expr}
-    (tagEmission :
-      Direct.emitTag directContext discriminant = .ok tagExpression)
-    {pivot : Nat}
-    {literal : Surface.Expr}
-    (literalEmission : Direct.natLiteral directContext pivot = .ok literal)
-    {conditionResult : ToClight.LoweredExpr}
-    {conditionState : ToClight.State}
-    (conditionLowering :
-      (ToClight.lowerExpr LP64ClightContext.context
-          (.binary .equal tagExpression literal (.int .signed))).run
-          loweringState =
-        .ok (conditionResult, conditionState))
     (continuation :
       ClightSemantics.Continuation
         (clightModel program (IsScalarRuntimeLayer.extend base))) :
@@ -1899,19 +1683,15 @@ theorem exists_objectTagCondition
     ⟨branchTemps, branchMemory, laterAllocation, setupTraces, conditionValue, steps,
       evaluation, comparison, extension, laterLocated⟩
 
+end ObjectTagConditionFramed
+
+end ObjectTagCondition
+
 namespace LocatedEntryRelation
 
-/--
-**Object `cases` with two constructor arms, from a run of the callee.**
+section ObjectTagIfSimulation
 
-The simulation of `objectTagIfSimulation` for any discriminant on which the Clight1 header
-`lean_obj_tag` runs to its return with the source case tag (`tagCallee`: for every value read for
-`discriminant` and its case tag, in the world and memory of the located entry, for every related
-target value). The condition is `exists_framedObjectTagCondition_of_callee`; the selected arm is
-entered after the call. The callee run is `exists_clight1ObjectTagCallee` on a constructor
-discriminant.
--/
-theorem objectTagIfSimulation_of_callee
+variable
     {program : CheckedProgram}
     {base : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -1967,6 +1747,21 @@ theorem objectTagIfSimulation_of_callee
     (discriminantLookup :
       directContext.localType discriminant = some discriminantType)
     (objectType : Direct.isObjectType discriminantType = true)
+
+include slice identifier leanObjectType compatibility located objectTagAbsent discriminantLookup
+    objectType
+
+/--
+**Object `cases` with two constructor arms, from a run of the callee.**
+
+The simulation of `objectTagIfSimulation` for any discriminant on which the Clight1 header
+`lean_obj_tag` runs to its return with the source case tag (`tagCallee`: for every value read for
+`discriminant` and its case tag, in the world and memory of the located entry, for every related
+target value). The condition is `exists_framedObjectTagCondition_of_callee`; the selected arm is
+entered after the call. The callee run is `exists_clight1ObjectTagCallee` on a constructor
+discriminant.
+-/
+theorem objectTagIfSimulation_of_callee
     (tagCallee :
       ∀ value, sourceState.read discriminant = some value →
         ∀ sourceTag, value.caseTag? sourceState = some sourceTag →
@@ -2145,61 +1940,6 @@ world, and the selected arm is entered after the call. Assumes
 `IsScalarRuntimeLayer.Call` through the callee.
 -/
 theorem objectTagIfSimulation
-    {program : CheckedProgram}
-    {base : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : InlineHeaderClight.Identifiers}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State
-          (clightModel program (IsScalarRuntimeLayer.extend base)) → Prop}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {functionStringTable : ToClight.StringTable}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {targetTemps :
-      ClightSemantics.TempEnvironment
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {allocation : BlockAllocation}
-    {targetMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceState : Runtime.State}
-    {typeName : Name}
-    {resultType : Expr}
-    {discriminant : FVarId}
-    {firstInfo secondInfo : CtorInfo}
-    {firstBody secondBody : Code .impure}
-    {discriminantType : Expr}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    (slice : IsScalarRuntimeLayer.Clight1ObjectTagSlice program ids)
-    (identifier :
-      LP64ClightContext.context.identifier "lean_obj_tag" =
-        some ids.objectTag)
-    (leanObjectType :
-      LP64ClightContext.context.leanObjectType =
-        (InlineHeaderClight.objectTagIdentifiers ids).objectType)
-    (compatibility :
-      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
-    (located :
-      LocatedEntryRelation program
-        (IsScalarRuntimeLayer.extend base) projectionIds directContext
-        function functionStringTable functionContinuation loweringState
-        targetLocals targetTemps allocation targetMemory sourceJoins sourceState
-        (.cases
-          (.mk typeName resultType discriminant
-            ⟨[.ctorAlt firstInfo firstBody, .ctorAlt secondInfo secondBody]⟩))
-        [])
-    (objectTagAbsent : targetLocals ids.objectTag = none)
-    (discriminantLookup :
-      directContext.localType discriminant = some discriminantType)
-    (objectType : Direct.isObjectType discriminantType = true)
     (discriminantShape :
       ∀ value, sourceState.read discriminant = some value →
         ObjectTagDiscriminant sourceState value)
@@ -2260,6 +2000,8 @@ theorem objectTagIfSimulation
       slice located.entry.invariant.state.runtime valueRelated (discriminantShape value read)
       tagRead)
     sourceExecution arm
+
+end ObjectTagIfSimulation
 
 end LocatedEntryRelation
 

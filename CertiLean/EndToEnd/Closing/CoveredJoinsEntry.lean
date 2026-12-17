@@ -244,8 +244,7 @@ theorem coveredJoinsPresentEntryRefinesAt (input : Input) (inline : input.inline
     unshared casted
   exact input.coveredJoinsModuleRefinesAt inline module (by simp) callee rfl
     (List.mem_singleton_self _)
-    ⟨input.declaration_mem, callee.info, callee.context_eq, callee.functionInfo, callee.active,
-      callee.value, callee.functionEmission⟩
+    (callee.sectionMember input.declaration_mem rfl)
     (fun boxed => Nat.not_lt.mpr (of_decide_eq_true unboxed) boxed.1)
     CoveredCallsChecked.none checked notExtern inputs
     initialMemory room typed fits fieldsFit argumentShapes argumentFields unshared casted

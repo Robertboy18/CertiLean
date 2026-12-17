@@ -71,10 +71,10 @@ inductive Call
     Clight.ExternalFunction → List Value → Memory.State →
       base.Trace → Value → Memory.State → Prop
   /-- `lean_alloc_ctor(tag, num_objs, scalar_sz)` within the bounds that `lean.h` asserts at
-  `lean.h:837` (`tag <= LeanMaxCtorTag && num_objs < LEAN_MAX_CTOR_FIELDS &&
-  scalar_sz < LEAN_MAX_CTOR_SCALARS_SIZE`, the constants `243`, `256` and `1024` of `lean.h:101`,
-  `:115` and `:116`, here `RuntimeLimits.lean64`, equal to the generated
-  `LeanHeader.constants` by `LeanHeader.runtimeLimits_lean64`), with
+  `lean.h:865`: tag, object count and scalar bytes are at most `LeanMaxCtorTag`,
+  `LEAN_MAX_CTOR_NUM_OBJS` and `LEAN_MAX_CTOR_SCALARS_SIZE` (lines 118, 133 and 134).
+  The latter two bounds are inclusive; `LeanHeader.ctorLimits_exclusive_eq` relates them to
+  the strict bounds of `RuntimeLimits.lean64` via `LeanHeader.runtimeLimits_lean64`. With
   `scalar_sz = constructorScalarBytes usizeFields scalarBytes`: one fresh object block,
   allocated and initialized (`ConstructorAllocationMemory`). Outside these bounds the call
   violates that assertion (and `m_tag` has 8 bits), and the layer has no outcome. -/

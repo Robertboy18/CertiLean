@@ -14,8 +14,8 @@ import CertiLean.Simulation.Concrete.Main.Inline
 A `let x := c` whose value is the full application, without arguments, of an extracted closed term
 `c` (`fap c #[]`, closed-term reference mode) is emitted as the call `once(&c, &c_once, _init_c)`
 of the `lean.h` once read `once` of the IR type of `x` (`EmitC.Direct.closedTermReadName`:
-`lean_obj_once`, lines 3516-3521 of the 4.35.0 header, for the object types, and `lean_uint8_once`
-to `lean_usize_once`, `lean_float32_once`, `lean_float_once`, lines 3525-3584, for the scalar
+`lean_obj_once`, lines 3821-3826 of the 4.37.0 header, for the object types, and `lean_uint8_once`
+to `lean_usize_once`, `lean_float32_once`, `lean_float_once`, lines 3830-3889, for the scalar
 types). This module inverts that emission and lowering at every IR type, runs the call on its warm
 path and proves the step lemma of the once read at `LocatedRecursiveWith` for a filled once cell,
 for every source value of the IR type.
@@ -783,17 +783,9 @@ variable
     {clightTail : List Clight.Statement}
     {root : Option LexicalRoot}
 
-/--
-`onceReadLet` at the entry premises `premise` and `nextPremise`: from the premises of
-`onceReadLet`, a recursive simulation `LocatedRecursiveWith` of the continuation `next` at the
-entry premise `nextPremise` extends to the `let` at `premise`, when the warm path of the call keeps
-`premise` (`callKeeps`: from a related world, source state and memory to every world that extends
-it, at the same source state, and every memory that keeps its existing blocks) and the store of the
-read value takes `premise` to `nextPremise` (`storeKeeps`: from the world, the source state and the
-memory after the call of a `LetCallOutcome` to its final memory and the source state with the value
-written).
--/
-theorem onceReadLet_entryPremise
+section OnceReadLet
+
+variable
     {declaration : LetDecl .impure}
     {next : Code .impure}
     {name : Name}
@@ -835,6 +827,22 @@ theorem onceReadLet_entryPremise
       ∀ {arguments state state' result}, primitives.call name arguments state state' result →
         state' = state ∧ result = value)
     (preserves : LetPreservesWith invariant primitives declaration)
+
+include valueShape valueTyped surfaceEmission slotLowering readName notCurrent infoRequired callMode
+    referenceMode parameters onceResolution cellIdentifiers slotResolution cellResolution
+    initResolution notLocal namesNodup onceMember separated stateOffset filled reads preserves
+
+/--
+`onceReadLet` at the entry premises `premise` and `nextPremise`: from the premises of
+`onceReadLet`, a recursive simulation `LocatedRecursiveWith` of the continuation `next` at the
+entry premise `nextPremise` extends to the `let` at `premise`, when the warm path of the call keeps
+`premise` (`callKeeps`: from a related world, source state and memory to every world that extends
+it, at the same source state, and every memory that keeps its existing blocks) and the store of the
+read value takes `premise` to `nextPremise` (`storeKeeps`: from the world, the source state and the
+memory after the call of a `LetCallOutcome` to its final memory and the source state with the value
+written).
+-/
+theorem onceReadLet_entryPremise
     {premise nextPremise : BlockAllocation → Runtime.State → Memory.State → Prop}
     (callKeeps :
       ∀ ⦃allocation laterAllocation : BlockAllocation⦄ ⦃sourceState : Runtime.State⦄
@@ -1037,47 +1045,6 @@ It is `onceReadLet_entryPremise` at the entry premise `fun _ _ _ => True`, added
 `nextRecursive` (`append_entryPremises`) and dropped (`drop_entryPremise`).
 -/
 theorem onceReadLet
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {name : Name}
-    {info : Direct.FunctionInfo}
-    {onceName : String}
-    {surface : Surface.CType}
-    {valueType : Clight.CType}
-    {ids : OnceHeaderClight.Identifiers}
-    {slot cell init : Clight.Ident}
-    {value : SourceValue}
-    (valueShape : declaration.value = .fap name #[])
-    (valueTyped : GeneratedValueType value declaration.type)
-    (surfaceEmission : Direct.ofImpureType declaration.type = .ok surface)
-    (slotLowering : ToClight.ofType LP64ClightContext.context surface = .ok valueType)
-    (readName : Direct.closedTermReadName declaration.type = some onceName)
-    (notCurrent : (directContext.currentFunction == name) = false)
-    (infoRequired : Direct.requireFunction directContext name = .ok info)
-    (callMode : info.callMode = .ordinary)
-    (referenceMode : info.referenceMode = .closedTerm)
-    (parameters : info.signature.params = #[])
-    (onceResolution : LP64ClightContext.context.identifier onceName = some ids.once)
-    (cellIdentifiers : ids.cell = LP64ClightContext.onceCellIdentifiers)
-    (slotResolution : LP64ClightContext.context.identifier info.cName = some slot)
-    (cellResolution : LP64ClightContext.context.identifier (info.cName ++ "_once") = some cell)
-    (initResolution : LP64ClightContext.context.identifier info.initName = some init)
-    (notLocal :
-      ∀ identifier ∈ [ids.once, slot, cell, init],
-        identifier ∉ (lowered.function.parameters ++ lowered.function.variables).map Prod.fst)
-    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
-    (onceMember :
-      (ids.once, .function (.internal (OnceHeaderClight.clight1TypedFunction ids valueType))) ∈
-        program.input.definitions)
-    (separated : [ids.slotParameter, ids.cellParameter, ids.initParameter].Nodup)
-    (stateOffset :
-      FieldLayout.structFieldOffset program.composites ids.cell.composite ids.cell.state =
-        some (Offset.zero, .full))
-    (filled : RootFrame.OnceFilled frame program.input rootAllocation value slot cell init)
-    (reads :
-      ∀ {arguments state state' result}, primitives.call name arguments state state' result →
-        state' = state ∧ result = value)
-    (preserves : LetPreservesWith invariant primitives declaration)
     (nextRecursive :
       LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
         lowered functionContinuation executionContinuation targetLocals rootAllocation
@@ -1092,6 +1059,8 @@ theorem onceReadLet
       namesNodup onceMember separated stateOffset filled reads preserves
       (fun _ _ _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ _ => trivial)
       (nextRecursive.append_entryPremises [fun _ _ _ => True]))
+
+end OnceReadLet
 
 /--
 A scalar ground read `let x := g` (`fap g #[]`, at an IR type that emits as `surface` and lowers

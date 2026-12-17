@@ -46,7 +46,7 @@ def restate (root : Name) (toBase : Expr → Option Expr) (skip : Name → Bool)
     return e
   let mut restated := 0
   let mut left : Array Name := #[]
-  for (name, info) in env.constants.map₁.toList do
+  for (name, info) in env.constants.map₁ do
     let some index := env.getModuleIdxFor? name | continue
     unless (`CertiLean).isPrefixOf env.header.moduleNames[index.toNat]! do continue
     if info.isUnsafe || name.isInternal || skip name then continue

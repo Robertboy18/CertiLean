@@ -162,7 +162,9 @@ is none of those lists, in front of a code certified with `y` owned too (`natura
 `tails` is `false` (`untailed`), `code` is `let m := f xs` of a function `f` of `contracts` that no
 declaration of `P` defines (`undeclared`), whose source call keeps the state or allocates one big
 number (`grows`), whose name `m` is none of `owned`, `borrowed` and `tagged`, in front of a code
-certified by `ClosureBigCasesReadyOn` at `m` (`natArith`). The bodies of
+certified by `ClosureBigCasesReadyOn` at `m` (`natArith`), or `code` is certified at the
+same lists but the tagged locals `kept`, each of them a local of `tagged` (`keptTagged`), so
+that a release of a tagged local can follow (`forget`). The bodies of
 `ClosureOwnedBodyReady` have their simulation at the counted result relation only, so `owned` stays
 out of the certificates with self tail calls; `ret` and `literal` end those. The closure
 applications and the projections write no local of `kinded` (`kindedOutside`). The locals of
@@ -685,6 +687,20 @@ inductive ClosureCasesReadyOn
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
         paps applies kinded tails spines contracts owned borrowed room tagged shared
         (.let declaration next) after
+  /-- A code certified at the tagged locals `kept`, each of them a local of `tagged`
+  (`keptTagged`), is certified at `tagged`: the facts of the tagged locals hold of fewer of them,
+  so a release of a tagged local can follow. -/
+  | forget
+      {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {owned borrowed : List FVarId} {room : Nat} {tagged shared kept : List FVarId}
+      {code : Code .impure}
+      (keptTagged : ∀ x ∈ kept, x ∈ tagged)
+      (nextReady :
+        ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
+          callee paps applies kinded tails spines contracts owned borrowed room kept shared code
+          after) :
+      ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
+        paps applies kinded tails spines contracts owned borrowed room tagged shared code after
 
 /-- `ClosureCasesReadyWith … applies` is `ClosureCasesReadyOn … applies [] false []`: the
 certificates with no `cases` on a discriminant of any kind, no self tail call and no spine. -/
@@ -1190,7 +1206,8 @@ keeps `LiveSpines spines` (`LiveSpines.of_reads`, `LiveSpines.of_constructors`, 
 held across the code after it, `ClosureBigCasesReadyOn.natLetRecursiveWith` at the weaker fact of
 the owned locals at `closures := true`, the room and `tagged`, whose calls of `R` are calls of the
 primitives (`contractCalls`, first part) and so closed calls, and whose bodies after the closure
-applications are `leaf`.
+applications are `leaf`. For fewer tagged locals, the simulation of the code at them, from the
+same fact restricted to them.
 -/
 theorem
     _root_.CertiLean.CompCert.V318.Concrete.Runtime.ClosureCasesReadyOn.closureCountedRecursiveAt
@@ -2023,6 +2040,14 @@ theorem
         applicationsWith preserves decrements releases increments letAssigns erases frees
         contractCalls.2 (leaf untailed) reservedValid rootAvoids rootBelow localsUnreserved located counts
         ⟨⟨holds.1.1.closures_true, holds.1.2⟩, holds.2.1⟩ closureBlocks
+  | forget keptTagged _ nextRecursive =>
+      intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts holds
+        closureBlocks
+      exact nextRecursive returnsReady sharedClosures leaf reservedValid rootAvoids rootBelow
+        localsUnreserved located counts
+        ⟨holds.1, fun x member => holds.2.1 x (keptTagged x member), holds.2.2.1,
+          fun allowed x member => holds.2.2.2.1 allowed x (keptTagged x member), holds.2.2.2.2⟩
+        closureBlocks
 
 /--
 **The simulation of object `cases` and closure applications in front of closure applications, at

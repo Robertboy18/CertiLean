@@ -311,16 +311,9 @@ theorem countedOfTrueStep
           (nextRecursive reservedValid rootAvoids rootBelow localsUnreserved located))
       reservedValid rootAvoids rootBelow localsUnreserved located counts holds trivial
 
-/--
-`countedIncRecursive_zero` with one further entry premise `extra`, at every result relation
-`resultRelation`: a nonpersistent increment `inc x n c false` by any `n ≤ LEAN_RC_INC_MAX` extends a
-simulation of `next` under the entry premises `CountsReady 0`, `nextFact` and `extra` to one of the
-`inc` under `CountsReady 0`, `fact` and `extra`, for every count of the object, when `extra` is kept
-by the pair of a source increment and its count write (`KeepsIncrementZero`, `extraKeeps`): the
-step (`exists_incrementStep`) carries every such premise. The other premises are those of
-`countedIncRecursive_zero`.
--/
-theorem countedIncRecursiveWith_zero
+section IncZero
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -367,6 +360,19 @@ theorem countedIncRecursiveWith_zero
     {root : Option LexicalRoot}
     {clightTail : List Clight.Statement}
     {fact nextFact : Runtime.State → Prop}
+
+include includes checkedProgramInput header directTarget functionNames
+
+/--
+`countedIncRecursive_zero` with one further entry premise `extra`, at every result relation
+`resultRelation`: a nonpersistent increment `inc x n c false` by any `n ≤ LEAN_RC_INC_MAX` extends a
+simulation of `next` under the entry premises `CountsReady 0`, `nextFact` and `extra` to one of the
+`inc` under `CountsReady 0`, `fact` and `extra`, for every count of the object, when `extra` is kept
+by the pair of a source increment and its count write (`KeepsIncrementZero`, `extraKeeps`): the
+step (`exists_incrementStep`) carries every such premise. The other premises are those of
+`countedIncRecursive_zero`.
+-/
+theorem countedIncRecursiveWith_zero
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (small : count ≤ 0x10000)
     (transport :
@@ -422,52 +428,6 @@ enters the drop band, which encodes it, so `CountsReady 0` holds after the call
 (`countedOfTrueStep`).
 -/
 theorem countedIncRecursive_zero
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    (includes : RefCountRuntimeLayer.Includes runtime)
-    (checkedProgramInput : program.input = certified.program)
-    (header :
-      OwnershipHeaderClight.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    (directTarget : directContext.target = Surface.TargetModel.lp64)
-    (functionNames :
-      EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        directContext lowered.function)
-    {objectId : FVarId}
-    {count : Nat}
-    {check : Bool}
-    {next : Code .impure}
-    {root : Option LexicalRoot}
-    {clightTail : List Clight.Statement}
-    {fact nextFact : Runtime.State → Prop}
     (small : count ≤ 0x10000)
     (transport :
       ∀ {source later : Runtime.State} {value : Runtime.Value},
@@ -487,6 +447,8 @@ theorem countedIncRecursive_zero
       directTarget functionNames (extra := fun _ _ _ => True) small transport
       (fun _ _ _ _ _ => trivial))
     nextRecursive
+
+end IncZero
 
 /--
 `countedIncRecursive` at headroom 0, at the framed result relation, whose count premise `CountsReady 0` asks no room
@@ -912,20 +874,9 @@ theorem countedProjectionLetRecursive
           (localsUnreserved outcome.destinationLookup) outcome.assignment)
         nextExecution
 
-/--
-`LocatedRecursiveWith.scalarLet` (`StraightLine.lean`) for the counted simulations with one further
-entry premise `extra`, at every result relation `resultRelation`, Clight tail `clightTail` and
-lexical root `root`: a `let` of an unboxed scalar literal extends a simulation of its continuation
-`next` under the entry premises `CountsReady headroom`, `nextFact` and `extra` to one of the `let`
-under `CountsReady headroom`, `fact` and `extra`, when every evaluation of the `let` from a state
-with `fact`, followed by the write of `x`, reaches a state with `nextFact` (`transport`), and
-`extra` carries over the target step of every edge `ScalarLiteralEdge` from a located entry of the
-`let` (`extraTransport`). The source step keeps the state and the target step assigns the literal
-to the destination local, whose block holds no heap object, in the same world, so the counts carry
-over (`CountsReady.assignLocation`). `literalRefinement` states that every literal step of the
-primitive set is a step of the concrete literal relation.
--/
-theorem countedScalarLiteralLetRecursiveWith
+section ScalarLiteralLet
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -967,6 +918,23 @@ theorem countedScalarLiteralLetRecursiveWith
     (scalarLiteral : LiteralLowering.IsScalarLiteral literal)
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
+
+include environment literalRefinement valueShape scalarLiteral
+
+/--
+`LocatedRecursiveWith.scalarLet` (`StraightLine.lean`) for the counted simulations with one further
+entry premise `extra`, at every result relation `resultRelation`, Clight tail `clightTail` and
+lexical root `root`: a `let` of an unboxed scalar literal extends a simulation of its continuation
+`next` under the entry premises `CountsReady headroom`, `nextFact` and `extra` to one of the `let`
+under `CountsReady headroom`, `fact` and `extra`, when every evaluation of the `let` from a state
+with `fact`, followed by the write of `x`, reaches a state with `nextFact` (`transport`), and
+`extra` carries over the target step of every edge `ScalarLiteralEdge` from a located entry of the
+`let` (`extraTransport`). The source step keeps the state and the target step assigns the literal
+to the destination local, whose block holds no heap object, in the same world, so the counts carry
+over (`CountsReady.assignLocation`). `literalRefinement` states that every literal step of the
+primitive set is a step of the concrete literal relation.
+-/
+theorem countedScalarLiteralLetRecursiveWith
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (transport :
       ∀ {state evaluatedState : Runtime.State} {value : Runtime.Value},
@@ -1086,47 +1054,6 @@ that every literal step of the primitive set is a step of the concrete literal r
 `countedScalarLiteralLetRecursiveWith` at the further entry premise `True`.
 -/
 theorem countedScalarLiteralLetRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    (environment :
-      ScalarLiteralProgramEnvironment certified functionDeclaration directContext)
-    (literalRefinement : Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {root : Option LexicalRoot}
-    {clightTail : List Clight.Statement}
-    {literal : LitValue}
-    (valueShape : declaration.value = .lit literal)
-    (scalarLiteral : LiteralLowering.IsScalarLiteral literal)
-    {headroom : Nat}
-    {fact nextFact : Runtime.State → Prop}
     (transport :
       ∀ {state evaluatedState : Runtime.State} {value : Runtime.Value},
         fact state →
@@ -1153,6 +1080,8 @@ theorem countedScalarLiteralLetRecursive
         exact withEntryPremises_append [_]
           (nextRecursive reservedValid rootAvoids rootBelow localsUnreserved located))
       reservedValid rootAvoids rootBelow localsUnreserved located counts holds trivial
+
+end ScalarLiteralLet
 
 /--
 `countedScalarSwitchSelectedRecursive` with one further entry premise `extra`: a `cases` on a

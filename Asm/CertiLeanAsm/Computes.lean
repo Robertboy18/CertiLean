@@ -210,6 +210,46 @@ theorem behaves_of_returns {arguments : List CertiLean.Runtime.Scalar}
     (Declarations.runs_of_returns returns member entryFresh parameterTypes wordChecked fresh
       program entryProgram _) xi b
 
+/-- The remaining entry checks once definition-name uniqueness and callee membership are proved. -/
+def Declarations.LinkedInput.checkAt (input : Declarations.LinkedInput) (test : Clight.CType → Bool)
+    (entry : Clight.Ident) (arguments : List CertiLean.Runtime.Scalar) : Bool :=
+  decide (entry ∉ input.program.input.definitions.map Prod.fst) &&
+    decide (input.function.parameters.map Prod.snd = arguments.map scalarCType) &&
+    test input.function.returnType
+
+/-- The closing-input check supplies the same entry facts for its linked callee. -/
+theorem Declarations.LinkedInput.checkAt_ofClosing {input : Closing.Input}
+    {test : Clight.CType → Bool} {entry : Clight.Ident} {arguments : List CertiLean.Runtime.Scalar}
+    (checked : Computes.checkAt test input entry arguments = true) :
+    (ofClosing input (Computes.of_checkAt checked).1).checkAt test entry arguments = true := by
+  obtain ⟨_, fresh, types, tested⟩ := Computes.of_checkAt checked
+  simp only [checkAt, ofClosing, Bool.and_eq_true]
+  exact ⟨⟨decide_eq_true fresh, decide_eq_true types⟩, tested⟩
+
+/-- The assembly word of a returning call in its original linked program, at any result row. -/
+theorem Declarations.LinkedInput.computesAt {input : Declarations.LinkedInput} {α : Sort _} {β : Sort _} {f : α → β}
+    {enc : α → List CertiLean.Runtime.Scalar} {res : β → CertiLean.Runtime.Scalar}
+    {test : Clight.CType → Bool} {word : β → UInt32}
+    (value : ∀ b (function : Clight.Function), test function.returnType = true →
+      EntryCheck.wordCheck function (res b) (word b) = true)
+    (returns : ∀ a, Returns input.program input.function (enc a) (res (f a))) (a : α)
+    (checked : input.checkAt test entry (enc a) = true)
+    (fresh : Declarations.freshCheck input.program.input entry extra = true)
+    (entryProgram : program.input =
+      zeroParameterProgram (Declarations.extend input.program.input extra) entry
+        (callEntry input.identifier temp input.function (enc a)))
+    (initial : initialCheck program = true)
+    (translated : Translate.program program.input = .OK q)
+    (compiled : transf_clight_program cfg selectionOracle inlineCfg regallocOracle
+      enumerationService q = .OK tp)
+    (xi : ExternalCalls) (b : program_behavior) :
+    program_behaves (Asm.semantics cfg xi tp) b ↔
+      b = Terminates E0 (Translate.int32 (word (f a))) := by
+  obtain ⟨⟨entryFresh, parameterTypes⟩, tested⟩ :=
+    (show (_ ∧ _) ∧ _ from by simpa only [checkAt, Bool.and_eq_true, decide_eq_true_eq] using checked)
+  exact behaves_of_runs initial translated compiled (input.runs (returns a) entryFresh parameterTypes
+    (value (f a) _ tested) fresh program entryProgram _) xi b
+
 /-- **CompCert's assembly computes the Lean definition (every pipeline input, every Lean function
 with an integer result row, every return-type test, every argument).** If at every Clight
 function whose return type passes `test` the cast of the Clight value of `res b` from the return

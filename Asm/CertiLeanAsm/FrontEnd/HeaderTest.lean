@@ -11,7 +11,7 @@ import CertiLeanAsm.FrontEnd.Header
 
 The checks of `FrontEnd.Header` on its text and on small header texts (`#guard` for the checks that
 pass, `#guard_msgs` for the axioms; one example each):
-- the module is elaborated by Lean 4.35, and each block of `Header.text` (the blocks between empty
+- the module is elaborated by Lean 4.37, and each block of `Header.text` (the blocks between empty
   lines) is a part of the `lean.h` of the toolchain that elaborates it, read at elaboration time;
 - `source` expands the text (with `SIZE_MAX` from `platform`) to the tokens of the text without its
   `#define` lines and with its one macro use, `LEAN_LIKELY(n <= LEAN_MAX_SMALL_NAT)` in
@@ -37,7 +37,7 @@ namespace CertiLean.FrontEnd.Header
 
 open CertiLean.EmitC.Surface
 
-#guard Lean.version.major == 4 && Lean.version.minor == 35
+#guard Lean.version.major == 4 && Lean.version.minor == 37 && Lean.version.patch == 0
 
 -- each block of `text` is a part of the `lean.h` of the toolchain (no output when it is)
 #guard_msgs in

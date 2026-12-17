@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Program.Certificate
+import CertiLean.CompCert.V318.Concrete.Model
 
 /-!
 # The function of an emitted declaration in a certified complete program
@@ -50,15 +51,38 @@ theorem Certificate.function_mem
             ToClight.LoweredFunction.function) =
         fun _ => .ok function) :
     (identifier, .function (.internal function)) ∈ certificate.program.definitions := by
-  obtain ⟨identifier', stringTable, lowered, identifier_eq', lowering', member⟩ :=
-    certificate.emittedAssembledFunction_mem declarationMember emitted
-  have identifier_eq'' : identifier' = identifier :=
-    Option.some.inj (identifier_eq'.symm.trans identifier_eq)
-  have function_eq : lowered.function = function := by
-    have atTable := congrFun lowering stringTable
-    simp only [lowering', Except.map] at atTable
-    exact Except.ok.inj atTable
-  rw [← identifier_eq'', ← function_eq]
-  exact member
+  exact (certificate.emittedAssembledFunction_mem declarationMember emitted).function_mem
+    identifier_eq (congrFun lowering)
+
+/-- A lowered internal function resolves to its exact body at offset zero, even if its
+identifier is not public. -/
+theorem assemble_internalFunction_resolution {context : ToClight.Context} {header : HeaderBoundary}
+    {lowered : ToClight.LoweredTranslationUnit} {strings : StringGlobalOrder lowered.stringGlobals}
+    {main identifier : Clight.Ident} {program : Clight.ProgramInput} {function : Clight.Function}
+    (member : (identifier, .function (.internal function)) ∈ lowered.definitions)
+    (assembled : assemble context header lowered strings main = .ok program) :
+    ∃ block,
+      (Concrete.Global.ofProgram program).findSymbol identifier = some block ∧
+      (Concrete.Global.ofProgram program).findFunction (.pointer block Concrete.Offset.zero) =
+        some (.internal function) := by
+  obtain ⟨block, name_eq, def_eq⟩ := Concrete.Global.ofDefinitions_member_resolution _ _
+    (assemble_definitionNamesNodup _ _ _ _ _ _ assembled) _ _
+    (assemble_loweredDefinition_mem _ _ _ _ _ _ member assembled)
+  refine ⟨block, name_eq, ?_⟩
+  change (Concrete.Global.ofProgram program).findDefinition block = _ at def_eq
+  simp [Concrete.Global.Environment.findFunction, Concrete.Global.Environment.findFunctionPointer, def_eq]
+
+/-- Assembly also preserves the visibility of a public lowered function. -/
+theorem assemble_exportedFunction_resolution {context : ToClight.Context} {header : HeaderBoundary}
+    {lowered : ToClight.LoweredTranslationUnit} {strings : StringGlobalOrder lowered.stringGlobals}
+    {main identifier : Clight.Ident} {program : Clight.ProgramInput} {function : Clight.Function}
+    (exported : identifier ∈ lowered.publicNames)
+    (member : (identifier, .function (.internal function)) ∈ lowered.definitions)
+    (assembled : assemble context header lowered strings main = .ok program) :
+    identifier ∈ program.publicNames ∧ ∃ block,
+      (Concrete.Global.ofProgram program).findSymbol identifier = some block ∧
+      (Concrete.Global.ofProgram program).findFunction (.pointer block Concrete.Offset.zero) =
+        some (.internal function) :=
+  ⟨assemble_loweredPublicName_mem exported assembled, assemble_internalFunction_resolution member assembled⟩
 
 end CertiLean.EmitC.Program

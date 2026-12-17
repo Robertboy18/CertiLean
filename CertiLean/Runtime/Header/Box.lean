@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Program.Main.Statements
 import CertiLean.Runtime.Header.ObjTag
+import CertiLean.Runtime.Header.Inline.BoxDefinitions
 
 /-!
 # Pinned Clight shape of initializer result helpers
@@ -26,14 +27,6 @@ namespace CertiLean.EmitC.InitializationHeaderClight
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
-export CertiLean.EmitC.ScalarClight (signedIntType uint32Type)
-
-def sizeType (context : ToClight.Context) : Clight.CType :=
-  if context.target.pointerBits = 32 then
-    uint32Type
-  else
-    .long .unsigned Clight.noAttr
-
 /-- `ToClight.ofType` lowers `size_t` to `sizeType context`. -/
 theorem ofType_size
     (context : ToClight.Context) :
@@ -45,19 +38,10 @@ theorem ofType_size
   · simp [ToClight.ofType, ToClight.sizeType, sizeType,
       pointerBits, Pure.pure, Except.pure]
 
-def objectPointerType (context : ToClight.Context) : Clight.CType :=
-  GeneratedMain.objectPointerType context
-
 /-- The Clight parameter types `(lean_object *, unsigned, lean_object *)` of the setters
 `lean_ctor_set` and `lean_closure_set`. -/
 def objectSetParameters (context : ToClight.Context) : List Clight.CType :=
   [objectPointerType context, uint32Type, objectPointerType context]
-
-/-- The C function type `lean_object *(size_t)` of `lean_box`, which `lean_usize_to_nat` and
-`lean_big_usize_to_nat` share. -/
-def boxFunctionType (context : ToClight.Context) : Clight.CType :=
-  .function [sizeType context] (objectPointerType context)
-    Clight.defaultCallingConvention
 
 def allocCtorFunctionType
     (context : ToClight.Context) : Clight.CType :=
@@ -69,33 +53,6 @@ def ctorSetFunctionType
   .function [objectPointerType context, uint32Type,
       objectPointerType context]
     .void Clight.defaultCallingConvention
-
-export CertiLean.EmitC.ScalarClight (one zero)
-
-def boxExpression
-    (context : ToClight.Context)
-    (ids : Identifiers) : Clight.Expr :=
-  .cast
-    (.binary .or
-      (.binary .shiftLeft
-        (.cast
-          (.tempVariable ids.boxParameter (sizeType context))
-          (sizeType context))
-        one
-        (sizeType context))
-      one
-      (sizeType context))
-    (objectPointerType context)
-
-def boxFunction
-    (context : ToClight.Context)
-    (ids : Identifiers) : Clight.Function where
-  returnType := objectPointerType context
-  callingConvention := Clight.defaultCallingConvention
-  parameters := [(ids.boxParameter, sizeType context)]
-  variables := []
-  temporaries := []
-  body := .return (some (boxExpression context ids))
 
 def allocCtorFunction
     (context : ToClight.Context)

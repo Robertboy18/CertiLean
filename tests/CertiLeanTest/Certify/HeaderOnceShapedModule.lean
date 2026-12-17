@@ -17,7 +17,8 @@ of the module, which claims the constructor shape of `Shape` for the parameter o
 and for the parameter of `fA`, which it passes there.
 The claim is `EndToEnd.HeaderContractOnceShapedModuleCallRefines`, from
 `Closing.Input.CalleeEntryReady.contractOnceShapedModuleCallRefinesTied_linked`: for every value
-of the cell, from the caller worlds where it is warm, on shaped arguments. The theorem holds for
+of the cell, from the caller worlds where it is warm and whose counted objects have their counts
+(`CountsReady 0`), on shaped arguments. The theorem holds for
 every module of this shape; `fA` is an example.
 -/
 

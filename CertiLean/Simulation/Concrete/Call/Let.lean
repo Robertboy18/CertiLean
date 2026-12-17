@@ -584,6 +584,21 @@ def CallLet.toFundef {program : CheckedProgram} {directContext : Direct.Context}
   parametersNonempty := by
     simpa [CallLetTarget.toFundef] using call.parametersNonempty
 
+/-- Reuse the ordinary call emitted at a fixed global identifier when another program defines
+that identifier at the same Clight function type. The caller and its local bindings do not change. -/
+def FundefCallLet.atDefinition {program other : CheckedProgram} {context : Direct.Context}
+    {caller : Clight.Function} {declaration : LetDecl .impure}
+    (call : FundefCallLet program context caller declaration) (fundef : Clight.Fundef)
+    (typed : ClightSemantics.fundefType fundef = ClightSemantics.fundefType call.fundef)
+    (member : (call.identifier, .function fundef) ∈ other.input.definitions)
+    (distinct : (other.input.definitions.map Prod.fst).Nodup) :
+    FundefCallLet other context caller declaration :=
+  { call with
+    fundef := fundef
+    fundefTyped := typed.trans call.fundefTyped
+    member := member
+    definitionNamesNodup := distinct }
+
 /-- Dropping the parameters that satisfy `drop` keeps every argument when no parameter satisfies
 it: `filterArguments_eq_present` at `presentEntries_of_present`. -/
 theorem filterArguments_of_present {drop : Param .impure → Bool}
@@ -694,9 +709,7 @@ theorem callArguments
             ToClight.decayArray (ToClight.localExpr read.sourceBinding) :: clightTail,
             read.targetValue :: valuesTail, ?_, by simp [lengthTail], ?_,
             .cons read.evaluation cast evaluationTail, .cons read.valueRelated relatedTail⟩
-          · rw [List.mapM_cons]
-            simp only [Direct.emitArg, read.argumentEmission, emissionTail]
-            rfl
+          · exact Readiness.mapM_cons_of_ok read.argumentEmission emissionTail
           · rw [ToClight.lowerExprList, StateT.run_bind]
             erw [read.toTargetRead.lowerExpression]
             change
@@ -877,6 +890,22 @@ theorem lowering_setup
 end FundefCallLet
 
 namespace CallLet
+
+/-- An ordinary call on the listed locals has an argument setup in every related caller state. -/
+theorem argumentSetups {program : CheckedProgram} {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives} {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context} {caller : Clight.Function}
+    {functions : Name → Option Clight.Function} {declaration : LetDecl .impure}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    (call : CallLet program directContext caller functions declaration) {ids : List FVarId}
+    (variables : call.arguments.toList = ids.map (fun id => (.fvar id : Arg .impure))) :
+    CallArgumentsSetups primitives program runtime projectionIds directContext targetLocals
+      call.arguments.toList (call.function.parameters.map Prod.snd) := by
+  apply AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
+  intro argument member erased
+  rw [variables] at member
+  obtain ⟨_, _, rfl⟩ := List.mem_map.mp member
+  cases erased
 
 /--
 The emission of the `let` of a `CallLet` is the single assignment of the call of `g`'s global
@@ -1593,47 +1622,9 @@ theorem drop_entryPremise
     recursive.elim_entryPremise premises located (discharge _ _ _ extension holds) typed holds
       extension preserved execution
 
-/--
-**A call `let` of a function definition, internal or external, called on the arguments at the
-parameters that it does not drop, for every lowering of the call, at every root frame, invariant,
-result relation and call precondition `pre` and postcondition `post` of the world, the source
-state and the memory, from the entry premise `post` of the continuation to the entry premise
-`pre`.**
+section PresentCall
 
-For a `let` of the generated function `lowered.function` with the `PresentLetTarget` `target`,
-followed by the Clight tail `clightTail`, every recursive simulation `LocatedRecursiveWith` of the
-continuation `next` at `clightTail`, the root `root` and the entry premise `post` extends to the
-`let` at the entry premise `pre`, when the `let` preserves the invariant (`preserves`,
-`LetPreservesWith`, `True` at `none`), it is not a self tail call (`notTail`; the callee may be the
-current function), every typed call of `target.name` of the primitives' call relation on values to
-which the arguments evaluate keeps the local reads and has a `FundefCallRunWith pre post` of
-`target.fundef` on the values at the parameters of `target.parameters` that `drop` does not
-mark (`presentEntries`, `calls`), the argument setup keeps `pre`
-(`setupKeeps`: from a related world, source state and memory of the invariant, in a
-world that `rootAllocation` extends, to every world that extends it with the same source frontier
-and every memory that keeps its existing blocks), the store of the call's result keeps `post`
-(`storeKeeps`: from the world, the source state and the memory after the call of a `LetCallOutcome`
-to its final memory and the source state with the result written, in a world that `rootAllocation`
-extends, when that state satisfies the invariant), the arguments have the parameter types of every
-declaration of `P` named `target.name` (`CallParameterTypes`) and a `CallArgumentsSetup` of the
-present arguments in every state of the `let` (`argumentsSetup`), every result of a call of
-`target.name` with the result type of a declaration of `P` named `target.name` (`ModuleResultTyped`)
-is a value of the `let`'s type, and `callLowering` gives, for present argument expressions that
-emit, one for each of `target.parameterTypes`, and lower to a setup and argument expressions, the
-emission of the `let` as the assignment of a call that lowers to the setup followed by the call of
-`target.identifier` through a fresh temporary of the lowering state after the arguments and the
-store into the local. The setup preserves every existing block, so it keeps the frame and, by
-`setupKeeps`, `pre`; the callee's `FundefCallRunWith pre post` is used, at the world, the source
-state of the `let` and the memory after the setup, with the caller's locals and the reserved
-blocks, which the world after the setup avoids, so the call keeps them and ends in
-`post`; the result is then
-stored in the destination local, whose block is not reserved
-(`GeneratedFunctionStateRelation.moduleCallAssignment_after_of_rootFrame`), and `storeKeeps` gives
-`post` at the entry of the continuation. The parameter types (`parameterTypes`) and the source call
-are on every argument. `fundefCallLetAt_of_lowering` is its instance at a callee that drops no
-parameter, at `pre = post = good`.
--/
-theorem presentCallLetAt_of_lowering
+variable
     {frame : Option RootFrame}
     {invariant : Option (Runtime.State → Prop)}
     {program : CheckedProgram}
@@ -1667,6 +1658,7 @@ theorem presentCallLetAt_of_lowering
           pre allocation sourceState memory → pre laterAllocation sourceState laterMemory)
     {declaration : LetDecl .impure}
     {next : Code .impure}
+    {afterStore : BlockAllocation → Runtime.State → Memory.State → Prop}
     (storeKeeps :
       ∀ ⦃allocation : BlockAllocation⦄ ⦃sourceState evaluatedState : CertiLean.Runtime.State⦄
         ⦃memory : Memory.State⦄ ⦃loweringState : ToClight.State⦄
@@ -1679,6 +1671,20 @@ theorem presentCallLetAt_of_lowering
           InvariantHolds invariant (evaluatedState.write declaration.fvarId result) →
           post outcome.laterAllocation evaluatedState outcome.callMemory →
           post outcome.laterAllocation (evaluatedState.write declaration.fvarId result)
+            outcome.finalMemory)
+    (storeAcross :
+      ∀ ⦃allocation : BlockAllocation⦄ ⦃sourceState evaluatedState : CertiLean.Runtime.State⦄
+        ⦃memory : Memory.State⦄ ⦃loweringState : ToClight.State⦄
+        ⦃destination : LetLocal directContext LP64ClightContext.context loweringState declaration⦄
+        ⦃result : CertiLean.Runtime.Value⦄
+        (outcome :
+          LetCallOutcome program runtime projectionIds targetLocals allocation sourceState
+            evaluatedState memory destination result),
+        EvalLet (Runtime.model primitives) sourceState declaration.type declaration.value evaluatedState result →
+          rootAllocation.Extends outcome.laterAllocation →
+          InvariantHolds invariant (evaluatedState.write declaration.fvarId result) →
+          post outcome.laterAllocation evaluatedState outcome.callMemory →
+          afterStore outcome.laterAllocation (evaluatedState.write declaration.fvarId result)
             outcome.finalMemory)
     {drop : Param .impure → Bool}
     (target : PresentLetTarget drop program directContext lowered.function declaration)
@@ -1734,10 +1740,16 @@ theorem presentCallLetAt_of_lowering
         primitives.call target.name arguments state finalState result →
           ModuleResultTyped P target.name result → GeneratedValueType result declaration.type)
     (preserves : LetPreservesWith invariant primitives declaration)
+
+include setupKeeps storeAcross target calls notTail parameterTypes argumentsSetup callLowering
+  resultTyped preserves in
+/-- Simulate a call whose assignment establishes a different continuation fact, using the
+source let evaluation and the callee's postcondition at the assignment. -/
+theorem presentCallLetAcross_of_lowering
     (nextRecursive :
       LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
         lowered functionContinuation executionContinuation targetLocals rootAllocation
-        sourceJoins sourceResult resultRelation next clightTail root [post]) :
+        sourceJoins sourceResult resultRelation next clightTail root [afterStore]) :
     LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
       lowered functionContinuation executionContinuation targetLocals rootAllocation
       sourceJoins sourceResult resultRelation (.let declaration next) clightTail root [pre] := by
@@ -1788,7 +1800,7 @@ theorem presentCallLetAt_of_lowering
           simp [Clight.StatementList.declaredLabels, Clight.Statement.declaredLabels,
             Clight.Statement.declaredLabels_makeSeq, setup.labelsEmpty])
         setup.variables_eq setup.allocationExtension setup.preservation outcome)
-      (storeKeeps outcome childExtension childHolds callGood)
+      (storeAcross outcome valueStep childExtension childHolds callGood)
       childTyped childHolds childExtension childFrame nextExecution
   have childClight_eq : child.simulation.clightStatements = childClight := by
     have surface_eq : child.simulation.surfaceStatements = childStatements :=
@@ -1802,6 +1814,61 @@ theorem presentCallLetAt_of_lowering
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail prefixEmission child.simulation.emission)
       statementLowering steps (by simp)⟩
+
+include setupKeeps storeKeeps target calls notTail parameterTypes argumentsSetup callLowering
+  resultTyped preserves in
+/--
+**A call `let` of a function definition, internal or external, called on the arguments at the
+parameters that it does not drop, for every lowering of the call, at every root frame, invariant,
+result relation and call precondition `pre` and postcondition `post` of the world, the source
+state and the memory, from the entry premise `post` of the continuation to the entry premise
+`pre`.**
+
+For a `let` of the generated function `lowered.function` with the `PresentLetTarget` `target`,
+followed by the Clight tail `clightTail`, every recursive simulation `LocatedRecursiveWith` of the
+continuation `next` at `clightTail`, the root `root` and the entry premise `post` extends to the
+`let` at the entry premise `pre`, when the `let` preserves the invariant (`preserves`,
+`LetPreservesWith`, `True` at `none`), it is not a self tail call (`notTail`; the callee may be the
+current function), every typed call of `target.name` of the primitives' call relation on values to
+which the arguments evaluate keeps the local reads and has a `FundefCallRunWith pre post` of
+`target.fundef` on the values at the parameters of `target.parameters` that `drop` does not
+mark (`presentEntries`, `calls`), the argument setup keeps `pre`
+(`setupKeeps`: from a related world, source state and memory of the invariant, in a
+world that `rootAllocation` extends, to every world that extends it with the same source frontier
+and every memory that keeps its existing blocks), the store of the call's result keeps `post`
+(`storeKeeps`: from the world, the source state and the memory after the call of a `LetCallOutcome`
+to its final memory and the source state with the result written, in a world that `rootAllocation`
+extends, when that state satisfies the invariant), the arguments have the parameter types of every
+declaration of `P` named `target.name` (`CallParameterTypes`) and a `CallArgumentsSetup` of the
+present arguments in every state of the `let` (`argumentsSetup`), every result of a call of
+`target.name` with the result type of a declaration of `P` named `target.name` (`ModuleResultTyped`)
+is a value of the `let`'s type, and `callLowering` gives, for present argument expressions that
+emit, one for each of `target.parameterTypes`, and lower to a setup and argument expressions, the
+emission of the `let` as the assignment of a call that lowers to the setup followed by the call of
+`target.identifier` through a fresh temporary of the lowering state after the arguments and the
+store into the local. The setup preserves every existing block, so it keeps the frame and, by
+`setupKeeps`, `pre`; the callee's `FundefCallRunWith pre post` is used, at the world, the source
+state of the `let` and the memory after the setup, with the caller's locals and the reserved
+blocks, which the world after the setup avoids, so the call keeps them and ends in
+`post`; the result is then
+stored in the destination local, whose block is not reserved
+(`GeneratedFunctionStateRelation.moduleCallAssignment_after_of_rootFrame`), and `storeKeeps` gives
+`post` at the entry of the continuation. The parameter types (`parameterTypes`) and the source call
+are on every argument. `fundefCallLetAt_of_lowering` is its instance at a callee that drops no
+parameter, at `pre = post = good`.
+-/
+theorem presentCallLetAt_of_lowering
+    (nextRecursive :
+      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+        lowered functionContinuation executionContinuation targetLocals rootAllocation
+        sourceJoins sourceResult resultRelation next clightTail root [post]) :
+    LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+      lowered functionContinuation executionContinuation targetLocals rootAllocation
+      sourceJoins sourceResult resultRelation (.let declaration next) clightTail root [pre] :=
+  presentCallLetAcross_of_lowering setupKeeps (fun {_ _ _ _ _ _ _} outcome _ => storeKeeps outcome)
+    target calls notTail parameterTypes argumentsSetup callLowering resultTyped preserves nextRecursive
+
+end PresentCall
 
 /-- **A call `let` of a function definition, internal or external, that drops no parameter:**
 `presentCallLetAt_of_lowering` at `FundefLetTarget.toPresent`; `fundefCallLet_of_lowering` is the

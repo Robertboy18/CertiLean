@@ -647,10 +647,8 @@ theorem callArgumentsSetup
             exact Scalar.cast_canonical (Memory.scalarContext program.composites) canonical
           have emission :
               (Arg.fvar fvarId :: arguments).mapM (Direct.emitArg directContext) =
-                .ok (.local read.sourceName read.sourceSurfaceType :: tail.surfaceArguments) := by
-            rw [List.mapM_cons]
-            simp only [Direct.emitArg, read.argumentEmission, tail.emission]
-            rfl
+                .ok (.local read.sourceName read.sourceSurfaceType :: tail.surfaceArguments) :=
+            Readiness.mapM_cons_of_ok read.argumentEmission tail.emission
           exact ⟨{
             surfaceArguments := .local read.sourceName read.sourceSurfaceType :: tail.surfaceArguments
             setup := tail.setup
@@ -728,9 +726,8 @@ theorem callArgumentsSetup
             simp [ClightSemantics.TempEnvironment.set]
           have emission :
               (Arg.erased :: arguments).mapM (Direct.emitArg directContext) =
-                .ok (Direct.boxCall zeroExpression :: tail.surfaceArguments) := by
-            rw [List.mapM_cons, SemanticBridge.emitArg_erased zeroEmission, tail.emission]
-            rfl
+                .ok (Direct.boxCall zeroExpression :: tail.surfaceArguments) :=
+            Readiness.mapM_cons_of_ok (SemanticBridge.emitArg_erased zeroEmission) tail.emission
           exact ⟨{
             surfaceArguments := Direct.boxCall zeroExpression :: tail.surfaceArguments
             setup :=

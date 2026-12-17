@@ -16,9 +16,7 @@ at `extra := []`, the closure simulations `ClosureCountedRecursive` at the closu
 of an object `cases`, emitted as an `if` or a `switch` on `lean_obj_tag`, from those of its arms at
 the same premises, when the callee `lean_obj_tag` returns the source case tag of the discriminant
 at every entry (`tagCallee`, `ObjectTagCalleeRuns`). It is the framed step
-`framedObjectTagIfRecursive` or `framedObjectTagSwitchJoinsRecursive` at empty join points
-(`Body/ObjTag.lean`) on the
-invariant `fact`, whose setup call of `lean_obj_tag` keeps the entry premises: it preserves every
+`framedObjectTagJoinlessRecursive` (`Body/ObjTag.lean`) on the invariant `fact`, whose setup call of `lean_obj_tag` keeps the entry premises: it preserves every
 existing block (`CountsReady.preserveTarget`) and the source state, and `extra` survives it
 (`keeps`, `KeepsPreserveTarget`).
 
@@ -174,22 +172,12 @@ theorem countedObjectTagRecursive
         sourceResult resultRelation (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
         (root := root) (entryPremises :=
           CountsReady headroom :: (fun _ sourceState _ => fact sourceState) :: extra) := by
-    cases route : caseAlternativesUseSwitch alternatives with
-    | false =>
-        exact framedObjectTagIfRecursive slice identifier leanObjectType compatibility
-          objectTagAbsent discriminantLookup objectType tagCallee route armsJoins
-          (fun alt member => framed (armsRecursive alt member _ rfl))
-          (countedPremises_keep headroom fact keeps)
-    | true =>
-        exact framedObjectTagSwitchJoinsRecursive slice identifier leanObjectType objectTagAbsent
-          discriminantLookup objectType tagCallee route
-          (by
-            intro alt member _ _ _ _ lowering armContinuation armCall
-            rw [lowering.clightJoins_eq_nil (armsJoins alt member)]
-            exact
-              (framed (armsRecursive alt member armContinuation armCall)).mono_invariant
-                fun _ held => held.1)
-          (countedPremises_keep headroom fact keeps)
+    exact framedObjectTagJoinlessRecursive slice identifier leanObjectType compatibility
+      objectTagAbsent discriminantLookup objectType tagCallee armsJoins
+      (fun alt member armContinuation armCall =>
+        (framed (armsRecursive alt member armContinuation armCall)).mono_invariant
+          fun _ held => held.1)
+      (countedPremises_keep headroom fact keeps)
   intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts holds
   exact withEntryPremises_iff.mpr fun held sourceTyped =>
     withEntryPremises_iff.mp

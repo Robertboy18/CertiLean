@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Closing.OnceInitRuns
 import CertiLean.Tactic.Certify.OnceInitCalls
 import CertiLean.Tactic.Certify.OnceInitObject
+import CertiLean.Tactic.Certify.OnceInitObjectNested
 
 /-!
 # The once reads of an initializer, one depth up
@@ -29,7 +30,8 @@ Both are stated at a C definition whose body starts with a scalar once read, fro
   claim of `f` from the initial memory of the program at the depth of its chain of cells, with
   no premise left: the leaf initializer by the call route, each initializer above it by
   `onceInitRuns` at the claim of the one below, and `f` by `onceInitialRefinesAt`.
-  `Once.addNoPremiseClaim` tries `Once.addInitialClosedClaim` first.
+  `Once.addNoPremiseClaim` tries `Once.addInitialClosedClaim` first; at an object read it tries
+  `Once.addObjectInitClaim`, then `Once.addObjectNestedClaim`.
 
 These hold for every C definition that the call route and the body validation take, at every
 program and depth; the pinned test is an example.
@@ -202,12 +204,6 @@ def Once.runProof (type : Expr) (codeEq : Name) (steps : Array (TSyntax `tactic)
   let proof ← instantiateMVars goal
   if proof.hasMVar then throwError "the source run has a hole"
   return proof
-
-/-- The type of the binder of `head` after the arguments `arguments`. -/
-def Once.nextBinder (head : Expr) (arguments : Array Expr) : MetaM Expr := do
-  let .forallE _ domain _ _ ← whnfR (← Meta.instantiateForall (← inferType head) arguments)
-    | throwError "no binder after {arguments.size} arguments"
-  return domain
 
 /-- The proof of the binder `∀ x ∈ [element], p x` from a proof `proof` of `p element`
 (`List.forall_mem_singleton`), unchecked: the kernel checks `proof` at `p element`. -/
@@ -473,14 +469,18 @@ closed terms that the body reads (`Once.addInitialClosedClaim`, `ns.refines_init
 the claim of a closed term whose initializer reads other once cells
 (`Once.addNestedInitialClaim`, `ns.refines_initial_nested`). At the cold claim of an object once
 read (`Once.objectCold`), the cold claim at the initializer of its closed term instead
-(`Once.addObjectInitClaim`, `ns.refines_cold_closed`). The kernel's cost, the zero cost when none
+(`Once.addObjectInitClaim`, `ns.refines_cold_closed`), else the claim of closed terms whose
+initializers read object once cells (`Once.addObjectNestedClaim`, `ns.refines_initial_nested`).
+The kernel's cost, the zero cost when none
 is added. -/
 def Once.addNoPremiseClaim (spent : IO.Ref (Nat × Array StepCost)) (configName : Name)
     (evaluation : Evaluation) (recordE evaluationE validE checksE : Expr) (ns f : Name)
     (reads : List Name) : Elab.Term.TermElabM KernelCost := do
   if Once.objectCold (← getEnv) (ns ++ `refines_cold) then
-    return ← Once.addObjectInitClaim configName evaluation recordE evaluationE validE checksE ns f
-      reads
+    let closed ← Once.addObjectInitClaim configName evaluation recordE evaluationE validE checksE
+      ns f reads
+    if (← getEnv).contains (ns ++ `refines_initial_closed) then return closed
+    return ← Once.addObjectNestedClaim configName evaluation recordE evaluationE validE checksE ns f
   let closed ← Once.addInitialClosedClaim spent configName evaluation recordE evaluationE validE
     checksE ns f reads
   if (← getEnv).contains (ns ++ `refines_initial_closed) then return closed

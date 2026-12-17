@@ -10,7 +10,7 @@ import CertiLean.Runtime.Header.Inline.NatSubDefinitions
 /-!
 # The Clight bodies of `lean_nat_div` and `lean_nat_mod`
 
-`lean_nat_div` (lean.h:1694-1705, Lean 4.35.0) and `lean_nat_mod` (lean.h:1721-1732) are the
+`lean_nat_div` (lean.h:1767-1778, Lean 4.37.0) and `lean_nat_mod` (lean.h:1794-1805) are the
 functions behind the externs `Nat.div` and `Nat.mod`:
 
     static inline lean_obj_res lean_nat_div(b_lean_obj_arg a1, b_lean_obj_arg a2) {
@@ -30,7 +30,7 @@ functions behind the externs `Nat.div` and `Nat.mod`:
 otherwise and the slow path `lean_nat_big_mod`. `Division.function` is the Clight body of either
 before `SimplLocals` (the locals `n1` and `n2` live in memory), with both paths: the small path on
 two tagged words and the call of the runtime's `lean_nat_big_div` or `lean_nat_big_mod`
-(lean.h:1622, :1624) on every other pair. The statement is the one CompCert 3.18's `clightgen`
+(lean.h:1695, :1697) on every other pair. The statement is the one CompCert 3.18's `clightgen`
 gives for this C text, with the locals kept as variables. It has the shape of `lean_nat_sub`
 (`NatSubClight.clight1NatSubFunction`), whose identifiers it uses: `zeroTemporary` (`_t'3`) holds
 the result of the call on a zero divisor and `differenceTemporary` (`_t'4`) that of the other.

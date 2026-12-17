@@ -156,25 +156,6 @@ def Refines (program : CheckedProgram) (function : Clight.Function)
             continuation.callContinuation entryLocals rootAllocation sourceResult targetState
 
 /--
-The call of the Clight function `function` of `program` on the Clight values
-of `arguments` returns the Clight value of `result`, from every memory and
-continuation of every runtime interface. The returning state carries
-`continuation.callContinuation`, the start continuation without its sequence,
-loop and switch frames.
--/
-def Returns (program : CheckedProgram) (function : Clight.Function)
-    (arguments : List CertiLean.Runtime.Scalar) (result : CertiLean.Runtime.Scalar) :
-    Prop :=
-  ∀ (runtime : Concrete.Runtime.Interface) (initialMemory : Memory.State)
-    (continuation : ClightSemantics.Continuation (clightModel program runtime)),
-    ∃ traces finalMemory,
-      ClightSemantics.Steps (clightModel program runtime)
-        (Clight1FunctionEntry program runtime)
-        (.calling (.internal function) (arguments.map scalarValue) continuation
-          initialMemory)
-        traces (.returning (scalarValue result) continuation.callContinuation finalMemory)
-
-/--
 A refinement whose contract holds for `literalPrimitives` gives `Returns` on
 every typed argument list on which the body returns the scalar `result`
 under `literalPrimitives`.

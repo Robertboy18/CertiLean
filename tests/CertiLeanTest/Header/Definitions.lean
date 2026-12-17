@@ -205,11 +205,9 @@ lean_int64_div
 #guard_msgs (whitespace := lax) in
 run_meta discard <| bodyStatement "lean_int64_div" ``CertiLean.Tactic.Header.Int32.computes_div
 
--- `propext` is the axiom of the match of `SignedHeaderClight.lift` (the bodies of the signed
--- comparisons, in `UIntHeaderClight.definitions`); the proof itself is `rfl`.
 /--
 info: 'CertiLeanTest.Header.Definitions.body.CertiLean.Tactic.Header.UInt32.computes_add'
-depends on axioms: [propext]
+does not depend on any axioms
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms CertiLeanTest.Header.Definitions.body.CertiLean.Tactic.Header.UInt32.computes_add

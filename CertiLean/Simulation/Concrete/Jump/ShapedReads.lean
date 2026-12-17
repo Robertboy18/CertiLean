@@ -15,14 +15,19 @@ import CertiLean.Simulation.Concrete.Jump.ShapedCallsRun
   `JoinBodyReady.premisedRecursive`, at every invariant, result relation, Clight tail and lexical
   root: `LocatedRecursiveWith.letCall` with `LocatedEntryRelation.projectionLetSimulation` or
   `LocatedEntryRelation.unboxLetSimulation`.
-* `JoinedCallee.shapedCallRunAt`: a callee with join points whose body `JoinBodyReady.checkWith`
-  accepts at the heap-shape tests of `shapes`, with the call `let`s of the module, no leaf and a
-  `let` check whose `let`s are calls (`JoinCallStep`, ordinary or extern), projections and unboxes
-  (`JoinDataStep`) or `let`s of a class with its own step, at every runtime with the object-tag
-  layer, has the `ClightCallRunAt good` of its lowered function, for every entry premise `good`
-  with the laws of the join route (`JoinLaws`): `JoinBodyReady.premisedRecursive` at the invariant
-  `HeapInvariant shapes` and the entry premise `good`, with the object `cases` step
-  `ObjectCasesPremised.of_objectTag`.
+* `StepPrefix` and `StepPrefix.recursive`: a prefix of `let`s with a step predicate that keep an
+  invariant, and the simulation of the body from that of the rest and one step simulation per
+  `let`, for every invariant, step predicate and list of entry premises.
+* `JoinedCallee.shapedCallRunAt`: a callee whose body is a prefix `StepPrefix` before a join body
+  that `JoinBodyReady.checkWith` accepts at the heap-shape tests of `shapes`, with the call `let`s
+  of the module, no leaf and a `let` check whose `let`s are calls (`JoinCallStep`, ordinary or
+  extern), projections and unboxes (`JoinDataStep`) or `let`s of a class with its own step, at
+  every runtime with the object-tag layer, has the `ClightCallRunBetween pre good` of its lowered
+  function, for every entry premise `good` with the laws of the join route (`JoinLaws`) and every
+  caller premise `pre` that implies `good` and the premises `extra` of the prefix:
+  `StepPrefix.recursive` under `good :: extra`, then `JoinBodyReady.premisedRecursive` at the
+  invariant `HeapInvariant shapes` and the entry premise `good`, with the object `cases` step
+  `ObjectCasesPremised.of_objectTag`. At the empty prefix it is the `ClightCallRunAt good`.
 * `JoinedCallee.scalarHeapShapedCallRunAt`: its instance at `ScalarHeapReady`
   (`ScalarHeapReady.joinLaws`), whose third class of `let`s is the scalar and `size_t` field reads
   (`ScalarPrefix.readCheck`).
@@ -171,28 +176,111 @@ structure JoinLaws (projectionIds : ProjectionHeaderClight.Identifiers)
         memory.freeList (blocksOfLocals composites locals) = some freed →
         good allocation state memory → good allocation state freed
 
+/-- `StepPrefix invariant primitives step code rest`: `code` is `rest` after a prefix of `let`s that
+satisfy `step` and keep `invariant` (`LetPreserves`). -/
+inductive StepPrefix (invariant : Runtime.State → Prop) (primitives : Runtime.Primitives)
+    (step : LetDecl .impure → Prop) : Code .impure → Code .impure → Prop where
+  /-- The empty prefix. -/
+  | done {code : Code .impure} : StepPrefix invariant primitives step code code
+  /-- A `let` with `step` that keeps `invariant` before a prefix. -/
+  | cons {declaration : LetDecl .impure} {next rest : Code .impure} :
+      step declaration → LetPreserves invariant primitives declaration →
+      StepPrefix invariant primitives step next rest →
+      StepPrefix invariant primitives step (.let declaration next) rest
+
 /--
-**The internal call of a callee with join points, object `cases`, calls and projections, under an
-entry premise `good`.** Let `callee` be a callee at a runtime with the object-tag layer `layer`,
-with the program and header facts of `JoinBodyReady.premisedRecursive` at its lowered function,
-the root `stop` and the lexical root of its parameters and body, the emitted names of its function
-and the concrete boxing steps (`boxing`). Let `good` have the laws of the join route (`laws`,
-`JoinLaws`). When `JoinBodyReady.checkWith` accepts its body with the heap-shape tests of
-`shapes`, no leaf and the `let` check `letCheck` (`checked`), whose
-accepted `let`s are calls of `JoinCallStep`, projections and unboxes of `JoinDataStep` or `let`s of
-a class `other` with the step `otherStep` in the form of the `stepRecursive` premise of
-`JoinBodyReady.premisedRecursive` (`letSound`), every run of the body under the calls `R` from the
-binding `entryState` of the parameters in the frame `Source.Model.enter state`, typed by the body's
-context and with `HeapInvariant shapes` (`entryFact`), to `result` in `bodyState` gives the
-`ClightCallRunAt good` of `callee.lowered.function` from `state` to
-`Source.Model.leave state bodyState`, for every call relation `R` in the closed calls of `P`
-(`closed`) that is shaped (`callsShaped`) and whose typed calls refine under `good` (`calls`). It
-is `ClightCallRunAt.of_joinedRecursive` at `premise := good` with the body simulation
-`JoinBodyReady.premisedRecursive` at `HeapInvariant shapes`: the object `cases` are
+**A prefix of `let`s with step simulations.** Let every `let` with `step` that keeps `invariant`
+extend the simulation of its continuation under every join environment that extends `env` to the
+`let` (`stepRecursive`, the form of the steps `ScalarPrefix.premisedReadStep` and
+`JoinDataStep.premisedStep` at one continuation and Clight tail). Along a prefix `StepPrefix` from
+`code` to `rest` (`spine`), the simulation of `rest` under every join environment that extends
+`env` (`restRecursive`) gives that of `code`, at the same root frame, invariant, continuations,
+result relation, Clight tail, lexical root and list of entry premises. Claim level (1), for every
+program, body, step predicate and prefix.
+-/
+theorem StepPrefix.recursive
+    {reserved : Block → Prop} {rootMemory : Memory.State} {returnType : Expr}
+    {invariant : Runtime.State → Prop} {program : CheckedProgram} {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives} {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context} {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {clightTail : List Clight.Statement} {root : Option LexicalRoot}
+    {premises : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
+    {step : LetDecl .impure → Prop} {env : JoinEnv} {code rest : Code .impure}
+    (stepRecursive :
+      ∀ ⦃declaration : LetDecl .impure⦄, step declaration →
+        LetPreserves invariant primitives declaration → ∀ ⦃next : Code .impure⦄,
+          (∀ ⦃sourceJoins : JoinEnv⦄, JoinEnv.Extends sourceJoins env →
+            ∀ sourceResult : ExecResult (Runtime.model primitives),
+              LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some invariant)
+                program runtime primitives projectionIds directContext lowered
+                functionContinuation executionContinuation targetLocals rootAllocation
+                sourceJoins sourceResult resultRelation next clightTail root
+                (entryPremises := premises)) →
+          ∀ ⦃sourceJoins : JoinEnv⦄, JoinEnv.Extends sourceJoins env →
+            ∀ sourceResult : ExecResult (Runtime.model primitives),
+              LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some invariant)
+                program runtime primitives projectionIds directContext lowered
+                functionContinuation executionContinuation targetLocals rootAllocation
+                sourceJoins sourceResult resultRelation (.let declaration next) clightTail root
+                (entryPremises := premises))
+    (spine : StepPrefix invariant primitives step code rest)
+    (restRecursive :
+      ∀ ⦃sourceJoins : JoinEnv⦄, JoinEnv.Extends sourceJoins env →
+        ∀ sourceResult : ExecResult (Runtime.model primitives),
+          LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some invariant)
+            program runtime primitives projectionIds directContext lowered
+            functionContinuation executionContinuation targetLocals rootAllocation
+            sourceJoins sourceResult resultRelation rest clightTail root
+            (entryPremises := premises)) :
+    ∀ ⦃sourceJoins : JoinEnv⦄, JoinEnv.Extends sourceJoins env →
+      ∀ sourceResult : ExecResult (Runtime.model primitives),
+        LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some invariant)
+          program runtime primitives projectionIds directContext lowered
+          functionContinuation executionContinuation targetLocals rootAllocation
+          sourceJoins sourceResult resultRelation code clightTail root
+          (entryPremises := premises) := by
+  induction spine with
+  | done => exact restRecursive
+  | cons accepted preserves _ nextRecursive =>
+      exact stepRecursive accepted preserves (nextRecursive restRecursive)
+
+/--
+**The internal call of a callee with a prefix of `let`s before a body with join points, object
+`cases`, calls and projections, from a caller premise `pre` to an entry premise `good`.** Let
+`callee` be a callee at a runtime with the object-tag layer `layer`, with the program and header
+facts of `JoinBodyReady.premisedRecursive` at its lowered function, the root `stop` and the lexical
+root of its parameters and body, the emitted names of its function and the concrete boxing steps
+(`boxing`). Let `good` have the laws of the join route (`laws`, `JoinLaws`). Let the body of
+`callee` be `rest` after a prefix of `let`s with the step predicate `step` that keep
+`HeapInvariant shapes` (`spine`, `StepPrefix`), each with a step simulation under the entry
+premises `good :: extra` (`stepRecursive`). When `JoinBodyReady.checkWith` accepts `rest` with the
+heap-shape tests of `shapes`, no leaf and the `let` check `letCheck` (`checked`), whose accepted
+`let`s are calls of `JoinCallStep`, projections and unboxes of `JoinDataStep` or `let`s of a class
+`other` with the step `otherStep` in the form of the `stepRecursive` premise of
+`JoinBodyReady.premisedRecursive` under `[good]` (`letSound`), every run of the body under the calls
+`R` from the binding `entryState` of the parameters in the frame `Source.Model.enter state`, typed
+by the body's context and with `HeapInvariant shapes` (`entryFact`), to `result` in `bodyState`
+gives the `ClightCallRunBetween pre good` of `callee.lowered.function` from `state` to
+`Source.Model.leave state bodyState`, for every caller premise `pre` that implies `good`
+(`preGood`) and gives the premises `extra` at the entry (`entryExtra`), and every call relation
+`R` in the closed calls of `P` (`closed`) that is shaped (`callsShaped`) and whose typed calls
+refine under `good` (`calls`). It is `ClightCallRunBetween.of_joinedRecursive` at `premise :=
+good`: `StepPrefix.recursive` runs the prefix under `good :: extra`, and the rest is
+`JoinBodyReady.premisedRecursive` at `HeapInvariant shapes` under `[good]`, after
+`LocatedRecursiveWith.append_entryPremises`: the object `cases` are
 `ObjectCasesPremised.of_objectTag`, the calls `JoinCallStep.stepRecursiveAt`, the projections and
 unboxes `JoinDataStep.premisedStep`, the `other` `let`s `otherStep` and the returns
-`LocatedRecursiveWith.returnLocal_at`. Claim level (1), for every program, runtime with the layer,
-primitive set, call relation, entry premise with those laws, `let` check, shape context and body.
+`LocatedRecursiveWith.returnLocal_at`. At the empty prefix (`StepPrefix.done`), no further
+premises and `pre := good` it is the `ClightCallRunAt good` of the callee. Claim level (1), for
+every program, runtime with the layer, primitive set, call relation, entry premise with those laws,
+caller premise, `let` check, step predicate, shape context and body with such a prefix.
 -/
 theorem JoinedCallee.shapedCallRunAt {program : CheckedProgram}
     {runtime : Runtime.Interface} (callee : JoinedCallee program runtime)
@@ -279,6 +367,8 @@ theorem JoinedCallee.shapedCallRunAt {program : CheckedProgram}
           JoinDataStep program Program.GeneratedMainInlineHeader.identifiers.projection
               declaration ∨
             other declaration)
+    {extra : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
+    {step : LetDecl .impure → Prop} {rest : Code .impure}
     (checked :
       JoinBodyReady.checkWith
           (fun declaration => declaration.params.toList.all fun parameter =>
@@ -286,7 +376,7 @@ theorem JoinedCallee.shapedCallRunAt {program : CheckedProgram}
           (fun declaration =>
             letShapedWith P signature shapes true declaration.fvarId declaration.value)
           (constructorShaped shapes) callee.directContext callee.declaration.type
-          (fun _ => false) letCheck [] callee.code =
+          (fun _ => false) letCheck [] rest =
         true)
     {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
     {result : Runtime.Value}
@@ -297,8 +387,55 @@ theorem JoinedCallee.shapedCallRunAt {program : CheckedProgram}
     (entryFact : HeapInvariant shapes entryState)
     (execution :
       Exec (Runtime.model { primitives with call := R }) JoinEnv.empty entryState callee.code
-        (.returned result bodyState)) :
-    ClightCallRunAt good program runtime
+        (.returned result bodyState))
+    (stepRecursive :
+      ∀ {reserved : Block → Prop} {rootMemory : Memory.State}
+        {functionContinuation returnContinuation :
+          ClightSemantics.Continuation (clightModel program runtime)}
+        {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+        {rootAllocation : BlockAllocation}
+        {resultRelation :
+          ExecResult (Runtime.model { primitives with call := R }) →
+            ClightSemantics.State (clightModel program runtime) → Prop}
+        ⦃declaration : LetDecl .impure⦄, step declaration →
+        LetPreserves (HeapInvariant shapes) { primitives with call := R } declaration →
+        ∀ ⦃env : JoinEnv⦄ ⦃next : Code .impure⦄
+          ⦃executionContinuation : ClightSemantics.Continuation (clightModel program runtime)⦄,
+          executionContinuation.callContinuation = returnContinuation →
+          ∀ (clightTail : List Clight.Statement),
+            (∀ ⦃sourceJoins : JoinEnv⦄, JoinEnv.Extends sourceJoins env →
+              ∀ sourceResult : ExecResult (Runtime.model { primitives with call := R }),
+                LocatedRecursiveWith (some ⟨reserved, rootMemory, callee.declaration.type⟩)
+                  (some (HeapInvariant shapes)) program runtime { primitives with call := R }
+                  Program.GeneratedMainInlineHeader.identifiers.projection callee.directContext
+                  callee.lowered functionContinuation executionContinuation targetLocals
+                  rootAllocation sourceJoins sourceResult resultRelation next clightTail
+                  (some ⟨callee.declaration.params.toList, callee.code⟩)
+                  (entryPremises := good :: extra)) →
+            ∀ ⦃sourceJoins : JoinEnv⦄, JoinEnv.Extends sourceJoins env →
+              ∀ sourceResult : ExecResult (Runtime.model { primitives with call := R }),
+                LocatedRecursiveWith (some ⟨reserved, rootMemory, callee.declaration.type⟩)
+                  (some (HeapInvariant shapes)) program runtime { primitives with call := R }
+                  Program.GeneratedMainInlineHeader.identifiers.projection callee.directContext
+                  callee.lowered functionContinuation executionContinuation targetLocals
+                  rootAllocation sourceJoins sourceResult resultRelation (.let declaration next)
+                  clightTail (some ⟨callee.declaration.params.toList, callee.code⟩)
+                  (entryPremises := good :: extra))
+    (spine :
+      StepPrefix (HeapInvariant shapes) { primitives with call := R } step callee.code rest)
+    {pre : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (preGood :
+      ∀ allocation sourceState memory, pre allocation sourceState memory →
+        good allocation sourceState memory)
+    (entryExtra :
+      ∀ premise ∈ extra, ∀ ⦃reserved : Block → Prop⦄ ⦃allocation laterAllocation : BlockAllocation⦄
+        ⦃memory laterMemory : Memory.State⦄,
+        AllocationStateRelation Program.GeneratedMainInlineHeader.identifiers.projection reserved
+            allocation state memory →
+          pre allocation state memory → allocation.Extends laterAllocation →
+          memory.PreservesExistingBlocks laterMemory →
+          premise laterAllocation entryState laterMemory) :
+    ClightCallRunBetween pre good program runtime
       Program.GeneratedMainInlineHeader.identifiers.projection callee.lowered.function
       (GeneratedValueType · callee.declaration.type) arguments state
       (Source.Model.leave state bodyState) result := by
@@ -311,48 +448,57 @@ theorem JoinedCallee.shapedCallRunAt {program : CheckedProgram}
     intro _ kept premise member
     rcases List.mem_singleton.mp member with rfl
     exact kept
-  exact ClightCallRunAt.of_joinedRecursive callee (primitives := { primitives with call := R })
-    (invariant := some (HeapInvariant shapes))
+  exact ClightCallRunBetween.of_joinedRecursive callee (primitives := { primitives with call := R })
+    (invariant := some (HeapInvariant shapes)) (premise := good) (extra := extra)
     (fun _ _ _ _ entryLocals allocated _ _ clightTail =>
-      JoinBodyReady.premisedRecursive (primitives := { primitives with call := R })
-        (casesPremised :=
-          ObjectCasesPremised.of_objectTag slice identifier leanObjectType compatibility
-            (functionNames.objectTagLocalAbsent allocated
-                (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids)
-              identifier)
-            (single laws.target))
-        argumentsEnvironment header literalHeader structural compatibility literalEnvironment
-        literalRefinement (single laws.jump)
-        (single laws.letAssign)
-        (fun _ returned _ sameCall _ _ _ => by
-          rw [← sameCall]
-          exact LocatedRecursiveWith.returnLocal_at
-            (fun _ _ _ _ relation released holds => laws.release relation released holds)
-            returned)
-        (fun _ impossible => impossible.elim)
-        (fun _ step => step.elim
-          (fun call =>
-            JoinCallStep.stepRecursiveAt
-              (fun _ _ _ _ _ relation _ _ extension _ preservation ready =>
-                laws.target relation.runtime extension preservation ready)
-              (fun _ _ _ _ _ _ _ _ outcome _ _ ready => laws.store outcome ready) closed calls
-              call)
-          fun rest => rest.elim
-            (fun data =>
-              JoinDataStep.premisedStep (primitives := { primitives with call := R })
-                functionNames compatibility ⟨boxing.box, boxing.unbox⟩ (List.cons_ne_nil _ _)
-                (single laws.letAssign) data)
-            fun extra => otherStep extra)
-        (JoinBodyReady.checkShaped_sound (primitives := { primitives with call := R })
-          (leaf := fun _ => False) literalRefinement ⟨boxing.box, boxing.unbox⟩
-          (fun _ => callsShaped) (fun _ impossible => Bool.false_ne_true impossible)
-          letSound [] callee.code checked)
-        (fun _ _ found => by simp [JoinEnv.ofList, JoinEnv.empty] at found) rfl clightTail
+      StepPrefix.recursive
+        (fun _ accepted preserves _ nextRecursive =>
+          stepRecursive accepted preserves rfl clightTail nextRecursive)
+        spine
+        (fun _ extension sourceResult => LocatedRecursiveWith.append_entryPremises
+          (entryPremises := [good]) extra
+          (JoinBodyReady.premisedRecursive (primitives := { primitives with call := R })
+            (casesPremised :=
+              ObjectCasesPremised.of_objectTag slice identifier leanObjectType compatibility
+                (functionNames.objectTagLocalAbsent allocated
+                    (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids)
+                  identifier)
+                (single laws.target))
+            argumentsEnvironment header literalHeader structural compatibility literalEnvironment
+            literalRefinement (single laws.jump)
+            (single laws.letAssign)
+            (fun _ returned _ sameCall _ _ _ => by
+              rw [← sameCall]
+              exact LocatedRecursiveWith.returnLocal_at
+                (fun _ _ _ _ relation released holds => laws.release relation released holds)
+                returned)
+            (fun _ impossible => impossible.elim)
+            (fun _ step => step.elim
+              (fun call =>
+                JoinCallStep.stepRecursiveAt
+                  (fun _ _ _ _ _ relation _ _ extension _ preservation ready =>
+                    laws.target relation.runtime extension preservation ready)
+                  (fun _ _ _ _ _ _ _ _ outcome _ _ ready => laws.store outcome ready) closed calls
+                  call)
+              fun rest => rest.elim
+                (fun data =>
+                  JoinDataStep.premisedStep (primitives := { primitives with call := R })
+                    functionNames compatibility ⟨boxing.box, boxing.unbox⟩ (List.cons_ne_nil _ _)
+                    (single laws.letAssign) data)
+                fun extra => otherStep extra)
+            (JoinBodyReady.checkShaped_sound (primitives := { primitives with call := R })
+              (leaf := fun _ => False) literalRefinement ⟨boxing.box, boxing.unbox⟩
+              (fun _ => callsShaped) (fun _ impossible => Bool.false_ne_true impossible)
+              letSound [] rest checked)
+            (fun _ _ found => by simp [JoinEnv.ofList, JoinEnv.empty] at found) rfl clightTail
+            extension sourceResult))
         (JoinEnv.Extends.empty JoinEnv.empty) (.returned result bodyState))
     bound typed entryFact
-    (fun _ _ _ _ _ relation holds extension preservation =>
-      laws.heap (laws.target relation extension preservation holds)
-        (Runtime.State.heap_next_of_bindParams bound).1)
+    (fun _ _ _ _ _ relation holds extension preservation premise member => by
+      rcases List.mem_cons.mp member with rfl | member
+      · exact laws.heap (laws.target relation extension preservation (preGood _ _ _ holds))
+          (Runtime.State.heap_next_of_bindParams bound).1
+      · exact entryExtra premise member relation holds extension preservation)
     execution fun _ _ holds => laws.heap holds rfl
 
 /-- `ScalarHeapReady` has the laws of the join route at every projection identifiers:
@@ -465,6 +611,8 @@ theorem JoinedCallee.scalarHeapShapedCallRunAt {program : CheckedProgram}
         rcases List.mem_singleton.mp member with rfl
         exact ScalarHeapReady.keepsLetAssign) read)
     letSound checked bound typed entryFact execution
+    (step := fun _ => False) (extra := []) (fun impossible => False.elim impossible) .done
+    (fun _ _ _ held => held) (fun _ member => absurd member List.not_mem_nil)
 
 /- The premises of `JoinedCallee.scalarHeapShapedCallRunAt` at the primitives of the source model:
 every primitive step is a closed call (`Source.closedCall_prim`), the linked header externs refine
@@ -737,6 +885,8 @@ theorem JoinedCallee.shapedRefinesAt {program : CheckedProgram}
     (SourceStateTyped.of_bindParams callee.parameterTypes typedArguments
       (SourceStateTyped.enter _ _) bound)
     (HeapInvariant.bindParams_enter shaped below bound) restricted
+    (step := fun _ => False) (extra := []) (fun impossible => False.elim impossible) .done
+    (fun _ _ _ held => held) (fun _ member => absurd member List.not_mem_nil)
 
 /--
 **A callee with join points, object `cases`, calls and field reads refines in the model of its

@@ -9,9 +9,9 @@ import CertiLean.Runtime.Header.Inline.NatCompareDefinitions
 /-!
 # The Clight body of `lean_nat_to_int`
 
-The CompCert 3.18 Clight of the Lean 4.35.0 runtime-header function `lean_nat_to_int`
-(lean.h:1879-1889), behind the extern `Int.ofNat`, with `LEAN_MAX_SMALL_INT`
-(lean.h:1826) expanded as CompCert preprocesses it. `lean_nat_to_int(a)` consumes `a`: if
+The CompCert 3.18 Clight of the Lean 4.37.0 runtime-header function `lean_nat_to_int`
+(lean.h:1977-1987), behind the extern `Int.ofNat`, with `LEAN_MAX_SMALL_INT`
+(lean.h:1923) expanded as CompCert preprocesses it. `lean_nat_to_int(a)` consumes `a`: if
 `lean_is_scalar(a)`, it reads `v = lean_unbox(a)` and returns `a` when `v <= LEAN_MAX_SMALL_INT`,
 otherwise the result of the external `lean_big_size_t_to_int(v)`; if `a` is not a scalar, it
 returns `a`. This module holds definitions only; `Runtime.Header.NatToInt` states their
@@ -160,7 +160,7 @@ theorem clight1NatToIntFunction_body (pointer : Clight.CType) (ids : Identifiers
 /-- The C symbol of `lean_nat_to_int`. -/
 def symbol : String := "lean_nat_to_int"
 
-/-- The C symbol of `lean_big_size_t_to_int` (lean.h:1844). -/
+/-- The C symbol of `lean_big_size_t_to_int` (lean.h:1942). -/
 def bigName : String := "lean_big_size_t_to_int"
 
 /-- The identifiers of `lean_nat_to_int` in `context`: those of `NatCompareClight.isScalarName`,

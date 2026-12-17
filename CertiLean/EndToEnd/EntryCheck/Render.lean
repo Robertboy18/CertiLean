@@ -170,36 +170,24 @@ theorem mapM_render {environment : Resolve.EmitEnvironment} {select : Decl .impu
       declarations.mapM (fun declaration =>
           if select declaration = true then
             Initialization.declarationInitializationText environment declaration isBuiltin
-          else pure "") = .ok (statements.map renderStatements)
-  | [], statements, built => by
-      simp only [List.mapM_nil, pure, Except.pure, Except.ok.injEq] at built
-      subst built; rfl
-  | declaration :: declarations, statements, built => by
-      simp only [List.mapM_cons, bind, Except.bind, pure, Except.pure] at built ⊢
+          else pure "") = .ok (statements.map renderStatements) :=
+  Readiness.mapM_ok_induction
+    (motive := fun declarations statements =>
+      declarations.mapM (fun declaration =>
+          if select declaration = true then
+            Initialization.declarationInitializationText environment declaration isBuiltin
+          else pure "") = .ok (statements.map renderStatements))
+    rfl
+    (fun declaration first _ _ head tail => by
+      rw [List.mapM_cons, List.map_cons, tail]
       cases hselect : select declaration
-      · simp only [hselect, Bool.false_eq_true, ite_false] at built ⊢
-        split at built
-        · cases built
-        · next rest tail =>
-            simp only [Except.ok.injEq] at built
-            subst built
-            have tailText := mapM_render tail
-            simp only [pure, Except.pure] at tailText
-            simp only [tailText, List.map_cons]
-            rfl
-      · simp only [hselect, ite_true] at built ⊢
-        split at built
-        · cases built
-        · next first head =>
-            rw [declarationStatements_render head]
-            split at built
-            · cases built
-            · next rest tail =>
-                simp only [Except.ok.injEq] at built
-                subst built
-                have tailText := mapM_render tail
-                simp only [pure, Except.pure] at tailText
-                simp only [tailText, List.map_cons]
+      · simp only [hselect, Bool.false_eq_true, ite_false, pure, Except.pure, Except.ok.injEq]
+          at head ⊢
+        subst head
+        rfl
+      · simp only [hselect, ite_true] at head ⊢
+        rw [declarationStatements_render head]
+        rfl)
 
 /-- Rendering a flattened list of statement lists is the concatenation of their renderings. -/
 theorem renderStatements_flatten (statements : List (List Statement)) :

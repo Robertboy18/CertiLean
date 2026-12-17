@@ -40,53 +40,36 @@ its inputs.
 theorem filterMapM_ok_mem {ε α β : Type} {emit : α → Except ε (Option β)} :
     ∀ {inputs : List α} {outputs : List β},
       inputs.filterMapM emit = .ok outputs →
-        ∀ output, output ∈ outputs ↔ ∃ input ∈ inputs, emit input = .ok (some output)
-  | [], outputs, emitted, output => by
-      simp only [List.filterMapM_nil] at emitted
-      injection emitted with outputs_eq
-      subst outputs_eq
-      simp
-  | input :: inputs, outputs, emitted, output => by
-      cases hhead : emit input with
-      | error error =>
-          simp only [List.filterMapM_cons, hhead] at emitted
-          cases emitted
-      | ok optionalOutput =>
-          cases optionalOutput with
-          | none =>
-              have htail : inputs.filterMapM emit = .ok outputs := by
-                simpa only [List.filterMapM_cons, hhead, Bind.bind, Except.bind, Pure.pure,
-                  Except.pure] using emitted
-              rw [filterMapM_ok_mem htail output]
-              constructor
-              · rintro ⟨other, member, emittedOther⟩
-                exact ⟨other, List.mem_cons_of_mem _ member, emittedOther⟩
-              · rintro ⟨other, member, emittedOther⟩
-                rcases List.mem_cons.mp member with rfl | member
-                · rw [hhead] at emittedOther
-                  cases emittedOther
-                · exact ⟨other, member, emittedOther⟩
-          | some head =>
-              cases htail : inputs.filterMapM emit with
-              | error error =>
-                  simp only [List.filterMapM_cons, hhead, htail] at emitted
-                  cases emitted
-              | ok tail =>
-                  simp only [List.filterMapM_cons, hhead, htail] at emitted
-                  injection emitted with outputs_eq
-                  subst outputs_eq
-                  rw [List.mem_cons, filterMapM_ok_mem htail output]
-                  constructor
-                  · rintro (rfl | ⟨other, member, emittedOther⟩)
-                    · exact ⟨input, List.mem_cons_self, hhead⟩
-                    · exact ⟨other, List.mem_cons_of_mem _ member, emittedOther⟩
-                  · rintro ⟨other, member, emittedOther⟩
-                    rcases List.mem_cons.mp member with rfl | member
-                    · rw [hhead] at emittedOther
-                      injection emittedOther with same
-                      injection same with same
-                      exact Or.inl same.symm
-                    · exact Or.inr ⟨other, member, emittedOther⟩
+        ∀ output, output ∈ outputs ↔ ∃ input ∈ inputs, emit input = .ok (some output) := by
+  intro inputs outputs emitted
+  exact Readiness.filterMapM_ok_induction (function := emit)
+    (motive := fun inputs outputs =>
+      ∀ output, output ∈ outputs ↔ ∃ input ∈ inputs, emit input = .ok (some output))
+    (fun output => by simp)
+    (fun input inputs outputs dropped tail output => by
+      rw [tail output]
+      constructor
+      · rintro ⟨other, member, emittedOther⟩
+        exact ⟨other, List.mem_cons_of_mem _ member, emittedOther⟩
+      · rintro ⟨other, member, emittedOther⟩
+        rcases List.mem_cons.mp member with rfl | member
+        · rw [dropped] at emittedOther
+          cases emittedOther
+        · exact ⟨other, member, emittedOther⟩)
+    (fun input head inputs tailOutputs retained tail output => by
+      rw [List.mem_cons, tail output]
+      constructor
+      · rintro (rfl | ⟨other, member, emittedOther⟩)
+        · exact ⟨input, List.mem_cons_self, retained⟩
+        · exact ⟨other, List.mem_cons_of_mem _ member, emittedOther⟩
+      · rintro ⟨other, member, emittedOther⟩
+        rcases List.mem_cons.mp member with rfl | member
+        · rw [retained] at emittedOther
+          injection emittedOther with same
+          injection same with same
+          exact Or.inl same.symm
+        · exact Or.inr ⟨other, member, emittedOther⟩)
+    emitted
 
 end CertiLean.EmitC
 

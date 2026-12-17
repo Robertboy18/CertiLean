@@ -335,75 +335,19 @@ theorem scalarSizeExpression_render
         .ok expression) :
     expression.render =
       scalarSizeExpression usize scalarBytes := by
-  by_cases husize : usize = 0
-  · have hliteral :
-        Direct.natLiteral context scalarBytes = .ok expression := by
-      simpa [Direct.scalarSizeExpression, husize] using hemitted
-    simpa [scalarSizeExpression, husize,
-      Surface.IntegerSuffix.render] using
-      integerLiteral_render hliteral
-  · cases hliteral : Direct.natLiteral context usize with
-    | error error =>
-        simp only [Direct.scalarSizeExpression, husize] at hemitted
-        rw [hliteral] at hemitted
-        change Except.error error = Except.ok expression at hemitted
-        cases hemitted
-    | ok usizeExpression =>
-        have husizeRender :=
-          integerLiteral_render (context := context) hliteral
-        by_cases hscalar : scalarBytes = 0
-        · simp only [Direct.scalarSizeExpression, husize, hscalar]
-            at hemitted
-          rw [hliteral] at hemitted
-          change
-            Except.ok
-                (Surface.Expr.binaryCompact
-                  .multiply
-                  (.sizeOf .size .size)
-                  usizeExpression
-                  .size) =
-              Except.ok expression at hemitted
-          injection hemitted with hequal
-          rw [← hequal]
-          simp [scalarSizeExpression, husize, hscalar,
-            Surface.Expr.render, Surface.BinaryOperation.render,
-            Surface.CType.render, Surface.IntegerSuffix.render,
-            husizeRender]
-        · cases hscalarLiteral :
-            Direct.natLiteral context scalarBytes with
-          | error error =>
-              simp only
-                [Direct.scalarSizeExpression, husize, hscalar]
-                at hemitted
-              rw [hliteral, hscalarLiteral] at hemitted
-              change Except.error error = Except.ok expression at hemitted
-              cases hemitted
-          | ok scalarExpression =>
-              have hscalarRender :=
-                integerLiteral_render
-                  (context := context) hscalarLiteral
-              simp only
-                [Direct.scalarSizeExpression, husize, hscalar]
-                at hemitted
-              rw [hliteral, hscalarLiteral] at hemitted
-              change
-                Except.ok
-                    (Surface.Expr.binary
-                      .add
-                      (.binaryCompact
-                        .multiply
-                        (.sizeOf .size .size)
-                        usizeExpression
-                        .size)
-                      scalarExpression
-                      .size) =
-                  Except.ok expression at hemitted
-              injection hemitted with hequal
-              rw [← hequal]
-              simp [scalarSizeExpression, husize, hscalar,
-                Surface.Expr.render, Surface.BinaryOperation.render,
-                Surface.CType.render, Surface.IntegerSuffix.render,
-                String.append_assoc, husizeRender, hscalarRender]
+  lowering_cases hemitted [Direct.scalarSizeExpression] with
+    zero usizeExpression scalarZero scalarExpression
+  · simpa [scalarSizeExpression, hzero, Surface.IntegerSuffix.render] using
+      integerLiteral_render hemitted
+  · subst hemitted
+    simp [scalarSizeExpression, hzero, hscalarZero, Surface.Expr.render,
+      Surface.BinaryOperation.render, Surface.CType.render, Surface.IntegerSuffix.render,
+      integerLiteral_render husizeExpression]
+  · subst hemitted
+    simp [scalarSizeExpression, hzero, hscalarZero, Surface.Expr.render,
+      Surface.BinaryOperation.render, Surface.CType.render, Surface.IntegerSuffix.render,
+      String.append_assoc, integerLiteral_render husizeExpression,
+      integerLiteral_render hscalarExpression]
 
 /-- If `Direct.offsetExpression` emits `expression`, then `expression` renders as the pinned string
 `emittedOffsetExpression wordIndex offset`. -/
@@ -416,76 +360,19 @@ theorem offsetExpression_render
         .ok expression) :
     expression.render =
       emittedOffsetExpression wordIndex offset := by
-  by_cases hword : wordIndex > 0
-  · cases hwordLiteral :
-      Direct.natLiteral context wordIndex with
-    | error error =>
-        simp only [Direct.offsetExpression, hword] at hemitted
-        rw [hwordLiteral] at hemitted
-        change Except.error error = Except.ok expression at hemitted
-        cases hemitted
-    | ok wordExpression =>
-        have hwordRender :=
-          integerLiteral_render
-            (context := context) hwordLiteral
-        by_cases hoffset : offset > 0
-        · cases hoffsetLiteral :
-            Direct.natLiteral context offset with
-          | error error =>
-              simp only [Direct.offsetExpression, hword, hoffset]
-                at hemitted
-              rw [hwordLiteral, hoffsetLiteral] at hemitted
-              change Except.error error = Except.ok expression at hemitted
-              cases hemitted
-          | ok offsetExpression =>
-              have hoffsetRender :=
-                integerLiteral_render
-                  (context := context) hoffsetLiteral
-              simp only [Direct.offsetExpression, hword, hoffset]
-                at hemitted
-              rw [hwordLiteral, hoffsetLiteral] at hemitted
-              change
-                Except.ok
-                    (Surface.Expr.binary
-                      .add
-                      (.binaryCompact
-                        .multiply
-                        (.sizeOf .voidPointer .size)
-                        wordExpression
-                        .size)
-                      offsetExpression
-                      .size) =
-                  Except.ok expression at hemitted
-              injection hemitted with hequal
-              rw [← hequal]
-              simp [emittedOffsetExpression, hword, hoffset,
-                Surface.Expr.render, Surface.BinaryOperation.render,
-                Surface.CType.render, Surface.CType.voidPointer,
-                Surface.IntegerSuffix.render, String.append_assoc,
-                hwordRender, hoffsetRender]
-        · simp only [Direct.offsetExpression, hword, hoffset]
-            at hemitted
-          rw [hwordLiteral] at hemitted
-          change
-            Except.ok
-                (Surface.Expr.binaryCompact
-                  .multiply
-                  (.sizeOf .voidPointer .size)
-                  wordExpression
-                  .size) =
-              Except.ok expression at hemitted
-          injection hemitted with hequal
-          rw [← hequal]
-          simp [emittedOffsetExpression, hword, hoffset,
-            Surface.Expr.render, Surface.BinaryOperation.render,
-            Surface.CType.render, Surface.CType.voidPointer,
-            Surface.IntegerSuffix.render, hwordRender]
-  · have hliteral :
-        Direct.natLiteral context offset = .ok expression := by
-      simpa [Direct.offsetExpression, hword] using hemitted
-    simpa [emittedOffsetExpression, hword,
-      Surface.IntegerSuffix.render] using
-      integerLiteral_render hliteral
+  lowering_cases hemitted [Direct.offsetExpression] with
+    positive wordExpression offsetPositive offsetExpression
+  · subst hemitted
+    simp [emittedOffsetExpression, hpositive, hoffsetPositive, Surface.Expr.render,
+      Surface.BinaryOperation.render, Surface.CType.render, Surface.CType.voidPointer,
+      Surface.IntegerSuffix.render, String.append_assoc, integerLiteral_render hwordExpression,
+      integerLiteral_render hoffsetExpression]
+  · subst hemitted
+    simp [emittedOffsetExpression, hpositive, hoffsetPositive, Surface.Expr.render,
+      Surface.BinaryOperation.render, Surface.CType.render, Surface.CType.voidPointer,
+      Surface.IntegerSuffix.render, integerLiteral_render hwordExpression]
+  · simpa [emittedOffsetExpression, hpositive, Surface.IntegerSuffix.render] using
+      integerLiteral_render hemitted
 
 /-- Render a C call: `name` followed by the `arguments` separated by `, ` inside parentheses. -/
 def call (name : String) (arguments : List String) : String :=

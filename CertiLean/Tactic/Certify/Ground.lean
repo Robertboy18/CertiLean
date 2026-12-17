@@ -12,7 +12,7 @@ import CertiLean.Program.Ground.Layout
 import CertiLean.Program.Ground.Refines
 import CertiLean.Program.Ground.Shapes
 import CertiLean.Tactic.Certify.Record
-import CertiLean.Tactic.Quote.Strings
+import CertiLean.Tactic.Quote.Identifier
 
 /-!
 # The ground route
@@ -173,13 +173,11 @@ declarations of a rejected declaration, these included. `certify_ground` keeps t
 ## Cost
 
 The kernel time of `certify_ground` goes to `groundEvaluation_eq`, the kernel evaluation of the
-pipeline on the recording, which all names of one `certify_ground` share (its literal writes each
-string as `Quote.ofCharacters` of its characters, `Quote.quoteStrings`, whose bytes the kernel
-builds in one pass, where it builds those of a string literal in time quadratic in its length);
-to `groundChecks`
+pipeline on the recording, which all names of one `certify_ground` share; to `groundChecks`
 (the rendering of the sections, and `Evaluation.globalsCheck`, which compares the numbers of the
 identifiers on the evaluation with its identifiers folded from character lists); and to each
-`x.certified.groundRead`. A read decides, in the kernel, the equalities of `findGlobalDefinition?`,
+`x.certified.groundRead`. Lean 4.37's `List.utf8Encode` already builds the byte array directly from
+the encoded characters. A read decides, in the kernel, the equalities of `findGlobalDefinition?`,
 which compares the UTF-8 bytes of the name it looks for with those of the names of the global
 definitions before it, from the last byte (the statics of a module share the prefix of their
 names), for the pointer global and for every static the read follows, and it decodes the
@@ -517,7 +515,6 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
     (mkApp2 (Lean.mkConst ``evaluate) config (Lean.mkConst recordName))
     (some s!"The evaluation of the pipeline under `Config.lp64InlineClosure` on \
       `{recordName}`, checked by the kernel in `{evaluationName.appendAfter "_eq"}`.") false
-    (transform := Quote.quoteStrings)
   let validName := ns ++ `groundValid
   let evaluationE := Lean.mkConst evaluationName
   let recordE := Lean.mkConst recordName
@@ -683,13 +680,13 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
         synthesizeSyntheticMVarsNoPostponing
         instantiateMVars union
       let tableE := mkApp (Lean.mkConst ``ToClight.shapeTable) unionE
-      let literal := Quote.quoteStrings (toExpr (ToClight.shapeTable unionItems))
+      let literal := toExpr (ToClight.shapeTable unionItems)
       let natOptionT := mkApp (Lean.mkConst ``Option [Level.zero]) (Lean.mkConst ``Nat)
       let cNames := positions.map (·.1)
       let targetsE := mkApp3 (Lean.mkConst ``List.map [Level.zero, Level.zero])
         (Lean.mkConst ``String) natOptionT
         (mkApp (Lean.mkConst ``ToClight.pointerPosition?) unionE)
-      let targetsE := mkApp targetsE (Quote.quoteStrings (toExpr cNames))
+      let targetsE := mkApp targetsE (toExpr cNames)
       let positionsE := toExpr (positions.map (·.2))
       let shapesT := mkApp (Lean.mkConst ``List [Level.zero])
         (mkApp (Lean.mkConst ``Option [Level.zero]) (Lean.mkConst ``ToClight.StaticShape))

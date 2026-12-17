@@ -8,6 +8,7 @@ import CertiLean.Tactic.Certify.JoinContract
 import CertiLean.Tactic.Certify.Verdict.JoinShaped
 import CertiLean.Tactic.Certify.WrapperTopCalls
 import CertiLean.Tactic.Certify.Verdict.JoinContractModule
+import CertiLean.Tactic.Header.NatArithJoinReads
 
 /-!
 # The contract route of the join route with object `cases` and calls in the certification decision
@@ -22,13 +23,15 @@ the contract claim `HeaderContractShapedCallRefines` of
 claim `HeaderNatArithShapedCallRefines` of
 `Closing.Input.CalleeEntryReady.joinNatArithDataRefines_linked` with it
 (`JoinShaped.contractClaim`), and for a body that also reads scalar or `usize` fields
-(`JoinShaped.reads`) and calls no Nat arithmetic, the claim `HeaderContractScalarShapedCallRefines`
-of `Closing.Input.CalleeEntryReady.joinContractReadsDataRefines_linked`; when they are calls of members of its module (the candidate of
-`Wrapper.topJoinCallsCandidate?`), it is the claim `ScalarShapedCallRefines` at the module of the
-members of `Closing.Input.CalleeEntryReady.joinMembersRefines_header` (`joinMembersRefines`);
-otherwise it is that of `joinShapedCallsRefines`. The block
-`joinTyped` states the typed claim `f.certified.typed` of the claim of either join route with object
-`cases` on parameters.
+(`JoinShaped.reads`), the claim `HeaderContractScalarShapedCallRefines` of
+`Closing.Input.CalleeEntryReady.joinContractReadsDataRefines_linked` without Nat arithmetic and
+the claim `HeaderNatArithScalarShapedCallRefines` of
+`Closing.Input.CalleeEntryReady.joinNatArithReadsDataRefines_linked` with it; when they are calls
+of members of its module (the candidate of `Wrapper.topJoinCallsCandidate?`), it is the claim
+`ScalarShapedCallRefines` at the module of the members of
+`Closing.Input.CalleeEntryReady.joinMembersRefines_header` (`joinMembersRefines`); otherwise it is
+that of `joinShapedCallsRefines`. The block `joinTyped` states the typed claim `f.certified.typed`
+of the claim of either join route with object `cases` on parameters.
 
 It is meta code and states no theorem itself.
 -/
@@ -84,9 +87,10 @@ lowered file of `evaluation` (`JoinShaped.calleeNodes`), at least one: then it a
 `JoinShaped.contractClaim` at the links `ns ++ links` of `headers` (none when `headers` is empty)
 with their proof from `linkedE`, the call table of the header targets and the targets of the
 nodes, and the body facts at the evaluation `evaluationBits` with its proof `evaluationBitsEq`; a
-body with scalar or `usize` field reads (`JoinShaped.reads`) takes this route only without Nat
-arithmetic nodes, at the theorem `Closing.Input.CalleeEntryReady.joinContractReadsDataRefines_linked`
-(the same leading arguments, the `let` check `joinStepCheck` or `ScalarPrefix.readCheck`); the
+body with scalar or `usize` field reads (`JoinShaped.reads`) takes this route at the theorem
+`Closing.Input.CalleeEntryReady.joinContractReadsDataRefines_linked` without Nat arithmetic nodes
+and `Closing.Input.CalleeEntryReady.joinNatArithReadsDataRefines_linked` with them (the same
+leading arguments, the `let` check `joinStepCheck` or `ScalarPrefix.readCheck`); the
 kernel's cost of `refines` and the names it adds. With the candidate `members?` of the join
 route with calls of members (`RouteFlags.joinMembers?`), the theorem of `joinMembersRefines`;
 otherwise, for an input that is not filtered, the theorem of the contract route with calls of
@@ -109,10 +113,13 @@ def joinCallsRefines (f ns declaration : Name) (inputE : Expr)
   let reads := JoinShaped.reads code
   let (natNodes, nodes) ← if unfit then pure ([], []) else if reads then
       (try JoinShaped.calleeNodes evaluation inputE namesNodupE untargeted
-        catch _ => pure ([], []))
+        catch error => do
+          trace[CertiLean.kernel] "certilean {f}: no call nodes after \
+            {error.toMessageData}"
+          pure ([], []))
     else
       inPhase "I (instantiation)" do JoinShaped.calleeNodes evaluation inputE namesNodupE untargeted
-  if (nodes.isEmpty && natNodes.isEmpty) || (reads && !natNodes.isEmpty) then
+  if nodes.isEmpty && natNodes.isEmpty then
     return ← joinShapedCallsRefines f ns declaration inputE code headers linkedE evaluationBits
       evaluationBitsEq unfit
   let inlineE ← addInlineClosure f ns inputE
@@ -125,9 +132,10 @@ def joinCallsRefines (f ns declaration : Name) (inputE : Expr)
     let (theoremName, terms) ← JoinShaped.contractTerms inputE (mkConst shapesName)
       (mkConst (ns ++ `ready)) inlineE linksE linkedE nodes natNodes namesNodupE
       fun programE functionsE => headers.map (·.target programE functionsE namesNodupE)
-    let theoremName := if reads then
+    let theoremName := if !reads then theoremName
+      else if natNodes.isEmpty then
         ``Closing.Input.CalleeEntryReady.joinContractReadsDataRefines_linked
-      else theoremName
+      else ``Closing.Input.CalleeEntryReady.joinNatArithReadsDataRefines_linked
     let (type, value) ← JoinShaped.contractClaim theoremName terms evaluationBits
       evaluationBitsEq
     let natCallees := natNodes.map fun node => (Header.NatArithRun.kindOp node.kind).source
@@ -137,15 +145,18 @@ def joinCallsRefines (f ns declaration : Name) (inputE : Expr)
         s!"the comparisons {nodes.flatMap (·.names)} of the contract registry and the Nat \
           arithmetic {natCallees} of `lean.h`"
     let headerText := if headers.isEmpty then "" else " and functions of `lean.h` with a header row"
-    let claim := if reads then "HeaderContractScalarShapedCallRefines"
+    let claim := if reads && natNodes.isEmpty then "HeaderContractScalarShapedCallRefines"
+      else if reads then "HeaderNatArithScalarShapedCallRefines"
       else if natNodes.isEmpty then "HeaderContractShapedCallRefines"
       else "HeaderNatArithShapedCallRefines"
+    let joinText := if CompCert.V318.Concrete.Runtime.CodeJoinFree.check code then
+        "declares no join point" else "declares join points"
     let readText := if reads then ", reads scalar or `usize` fields" else ""
     let readCheck := if reads then " or the field reads of `ScalarPrefix.readCheck`" else ""
     addTheorem (ns ++ `refines) type value
       s!"The Clight function of `{f}` in the program of its input at the inline-closure header \
         refines the impure LCNF body `{ns ++ `code}` of the declaration `{declaration}`, which \
-        declares join points{readText} and calls {calleeText}{headerText}, \
+        {joinText}{readText} and calls {calleeText}{headerText}, \
         with the calls of the declaration closed under the contracts \
         (`{claim}`), from arguments of the parameter types with the \
         parameter shapes of `{shapesName}` in a heap below its allocation frontier, at every \
@@ -164,9 +175,10 @@ its body or in its join points give them the constructors of an inductive type
 at the layouts of all the constructors of the types (`Shaped.typeConstructors?`) for the
 `ShapedCallRefines` or `ScalarShapedCallRefines` of the other routes (none for the claim
 `HeaderNatArithShapedCallRefines` of the route with Nat arithmetic calls and the claim
-`HeaderContractScalarShapedCallRefines` of the route with comparison calls and field reads and the
-claim `HeaderContractMemberCallRefines` of the route with calls of members, which have no typed
-form);
+`HeaderContractScalarShapedCallRefines` of the route with comparison calls and field reads, the
+claim `HeaderNatArithScalarShapedCallRefines` of the route with Nat arithmetic calls and field
+reads and the claim `HeaderContractMemberCallRefines` of the route with calls of members, which
+have no typed form);
 the name of `ns.typed` and the theorems with the kernel's heartbeats, or none. -/
 def joinTyped (hooks : Module.Hooks) (evaluation : Evaluation) (f ns : Name) :
     Elab.TermElabM (Option (Name × Array (Name × Nat))) := do
@@ -186,6 +198,7 @@ def joinTyped (hooks : Module.Hooks) (evaluation : Evaluation) (f ns : Name) :
     return ← ContractShaped.typedClaim? hooks f ns refinesName typed
   if refinesType.isAppOf ``HeaderNatArithShapedCallRefines then return none
   if refinesType.isAppOf ``HeaderContractScalarShapedCallRefines then return none
+  if refinesType.isAppOf ``HeaderNatArithScalarShapedCallRefines then return none
   if refinesType.isAppOf ``HeaderContractMemberCallRefines then return none
   let some declarationE ← refinesType.getAppArgs.findM? fun argument =>
       return (← inferType argument).isAppOf ``Lean.Compiler.LCNF.Decl

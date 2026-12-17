@@ -60,6 +60,9 @@ it (`reach`) to its application of `CertiLean.computesAt` and applies `Emitted.c
 same arguments (the row's `value`, the return theorem, the argument and the checks) with
 `simplified`, `lowered`, `compiledC`, `readText` (from `readSource` and `covered`) and `covered` for
 the compile premise, and the kernel checks that the result has the type of `computes` (`addDecl`).
+For a callee certified in an already linked program, the head is `Declarations.LinkedInput.computesAt`.
+The command reapplies it with the same arguments and the compile equation supplied by
+`Emitted.compiles_of readText covered compiledC simplified lowered` at that program's `q`.
 As for `computesC`, `compiledC` is itself derived from `compiled` (`FrontEnd.compiles_eq`). Each
 instance covers the one program of its witness.
 -/
@@ -414,17 +417,18 @@ private def theoremAt (ns : Name) (name : Name) (what : String) : CommandElabM T
   | some (.thmInfo t) => return t
   | _ => throwError "emitted_computes: no theorem {ns ++ name}: {what}"
 
-/-- The application of `CertiLean.computesAt` that the proof `e` reaches when the theorem at its
-head is unfolded (its value at the arguments, `Expr.beta`) at most `fuel` times; `none` when a head
+/-- The application of `CertiLean.computesAt` or `Declarations.LinkedInput.computesAt` reached when the theorem at the
+head of `e` is unfolded (its value at the arguments, `Expr.beta`) at most `fuel` times; `none` when a head
 before it is no theorem. A row theorem of `computes_witness` is such a chain:
 `CertiLean.computes_uint32` is `CertiLean.computes` at the identity word, which is
 `CertiLean.computesAt` at `Computes.isInt`. -/
 def reach : Nat → Expr → CoreM (Option Expr)
   | fuel, e => do
     let e := e.headBeta
-    if e.isAppOfArity ``CertiLean.computesAt
-        (← getConstInfo ``CertiLean.computesAt).type.getForallBinderNames.length then
-      return some e
+    if let some head := e.getAppFn.constName? then
+      if [``CertiLean.computesAt, ``Declarations.LinkedInput.computesAt].contains head &&
+          e.getAppNumArgs == (← getConstInfo head).type.getForallBinderNames.length then
+        return some e
     match fuel, e.getAppFn with
     | k + 1, .const n us =>
       match (← getEnv).find? n with
@@ -442,45 +446,48 @@ private def constOf (t : TheoremVal) : Expr := mkConst t.name (t.levelParams.map
 
 set_option hygiene false in
 /-- `emitted_computes n` adds in the namespace `n` of a `front_end_computes` the theorems `covered`
-and `computesE`, the instance of `Emitted.computesAt` at the arguments of `CertiLean.computesAt`
-that the proof of `computes` reaches (`reach`), with `simplified`, `lowered`, `compiledC`,
+and `computesE`, the result of reapplying the certified caller in the proof of `computes` (`reach`),
+with `simplified`, `lowered`, `compiledC`,
 `readText` (from `readSource` and `covered`) and `covered` for its compile premise (the module
 docstring). -/
 elab "emitted_computes " n:ident : command => do
   let ns := (← getCurrNamespace) ++ n.getId
   let why := "the namespace is not one of a `front_end_computes`"
   let [computes, compiled] ← [`computes, `compiled].mapM (theoremAt ns · why) | unreachable!
-  let names ← liftCoreM <| binders ``CertiLean.computesAt
-  -- the arguments of `CertiLean.computesAt` in the proof of `computes`, by binder name
-  let argumentsIn (body : Expr) : CoreM (List (Name × Expr)) := do
+  let argumentsIn (body : Expr) : CoreM (Name × List (Name × Expr)) := do
     let some app ← reach 8 body
-      | throwError "emitted_computes: the proof of {computes.name} does not unfold to an \
-          application of CertiLean.computesAt"
-    let given := names.zip app.getAppArgs.toList
+      | throwError "emitted_computes: the proof of {computes.name} does not reach a certified caller"
+    let head := app.getAppFn.constName!
+    let given := (← binders head).zip app.getAppArgs.toList
     unless (given.lookup `compiled).any (·.isConstOf compiled.name) do
-      throwError "emitted_computes: the compile premise of CertiLean.computesAt in the proof of \
+      throwError "emitted_computes: the compile premise of {head} in the proof of \
         {computes.name} is not {compiled.name}"
-    return given
+    return (head, given)
   let _ ← liftTermElabM <| lambdaTelescope computes.value fun _ body => argumentsIn body
   let [compiledC, simplified, lowered, readSource] ← [`compiledC, `simplified, `lowered,
       `readSource].mapM (theoremAt ns · why) | unreachable!
   elabCommand (mkNullNode #[(← `(namespace $n)).raw,
-    (← coveredCommand (← `(whnf% pipelineInput.inlineClosure))).raw, (← `(end $n)).raw])
+    (← coveredCommand (← `(whnf% sourceInlineClosure))).raw, (← `(end $n)).raw])
   let covered ← theoremAt ns `covered "the coverage check failed"
-  let targets ← liftCoreM <| binders ``CertiLean.FrontEnd.Emitted.computesAt
   let value ← liftTermElabM <| lambdaTelescope computes.value fun xs body => do
-    let given ← argumentsIn body
+    let (head, given) ← argumentsIn body
     let readText ← mkAppM ``Eq.trans
       #[← mkAppM ``CertiLean.FrontEnd.Emitted.read_eq #[constOf covered], constOf readSource]
+    let linked := head == ``Declarations.LinkedInput.computesAt
+    let target := if linked then head else ``CertiLean.FrontEnd.Emitted.computesAt
+    let compilePremise ← if linked then
+      mkAppM ``CertiLean.FrontEnd.Emitted.compiles_of #[readText, constOf covered,
+        constOf compiledC, constOf simplified, constOf lowered]
+    else pure (constOf compiledC)
     let front := [(`simplified, constOf simplified), (`lowered, constOf lowered),
-      (`compiled, constOf compiledC), (`readText, readText), (`covered, constOf covered)]
-    let proof ← mkAppOptM ``CertiLean.FrontEnd.Emitted.computesAt <| targets.toArray.map fun k =>
+      (`compiled, compilePremise), (`readText, readText), (`covered, constOf covered)]
+    let proof ← mkAppOptM target <| (← binders target).toArray.map fun k =>
       match front.lookup k with
       | some t => some t
       | none => given.lookup k
     let value ← instantiateMVars (← mkLambdaFVars xs proof)
     unless ← isDefEq (← inferType value) computes.type do
-      throwError "emitted_computes: the instance of Emitted.computesAt{indentExpr value}\ndoes not \
+      throwError "emitted_computes: the instance of {target}{indentExpr value}\ndoes not \
         have the type of {computes.name}{indentExpr computes.type}"
     return value
   let name := ns ++ `computesE
@@ -489,8 +496,8 @@ elab "emitted_computes " n:ident : command => do
   addDocStringCore name s!"`{computes.name}` from the compilation by CompCert's C compiler of \
     `source`, the program that the reader and elaborator give from the emitter's print of the \
     recording, whose reading passes the coverage check (one example): \
-    `CertiLean.FrontEnd.Emitted.computesAt` at the arguments of `CertiLean.computesAt` in the \
-    proof of `computes`, with `simplified lowered compiledC readText covered` for its compile \
+    the same certified caller and return row as `computes`, with the actual \
+    `simplified lowered compiledC readText covered` for its compile \
     premise, `readText` from `readSource` and `covered` (`emitted_computes`)."
 
 end CertiLean.FrontEnd.Emitted

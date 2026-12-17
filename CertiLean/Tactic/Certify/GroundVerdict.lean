@@ -49,7 +49,7 @@ and no total), after the audit of its axioms, with those of `groundFunctions` of
 when the route added it. Its heartbeats are those since `mark`.
 -/
 def groundCertified (f : Name) (mark : Mark) : DecisionM Certified := do
-  let ns := f ++ `certified
+  let ns := certileanNamespace (← getEnv) f
   let refines := ns ++ `groundRefines
   let cost ← StepCost.since mark "groundRefines" [refines]
   let claim := ns ++ `groundClaim
@@ -85,7 +85,7 @@ def groundVerdict? (f : Name) (recording : Recording) :
   unless EmitC.Resolve.declarationMode environment true f == .simpleGround &&
       !environment.hasInitAttr f do
     return none
-  let ns := f ++ `certified
+  let ns := certileanNamespace (← getEnv) f
   let refines := ns ++ `groundRefines
   let env ← getEnv
   if env.contains (ns ++ `ground) then return none

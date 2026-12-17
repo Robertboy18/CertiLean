@@ -143,11 +143,8 @@ survive the setup call of `lean_obj_tag` (`KeepsPreserveTarget`; the empty list 
 `cases` on a local of object type that holds a constructor value in every source state of the
 invariant, whose arms emit no join point, has `LocatedRecursiveWith` followed by every Clight
 tail at every lexical root, when every arm has it at the empty tail and the same root under every
-continuation with the call continuation `returnContinuation`. The emitter lowers it to an `if`
-(`LocatedEntryRelation.framedObjectTagIfRecursive`, the arms under
-`afterSourceSeq clightTail executionContinuation`) or a `switch`
-(`LocatedEntryRelation.framedObjectTagSwitchJoinsRecursive` at empty join points), as
-`caseAlternativesUseSwitch` selects.
+continuation with the call continuation `returnContinuation`, on either route of
+`caseAlternativesUseSwitch` (`LocatedEntryRelation.framedObjectTagJoinlessRecursive`).
 Claim level (1).
 -/
 theorem ObjectCasesPremised.of_objectTag
@@ -192,27 +189,13 @@ theorem ObjectCasesPremised.of_objectTag
   simulate := by
     intro _ _ _ alternatives _ discriminantLookup objectType discriminantShape armsJoins
       executionContinuation sameCall clightTail _ _ armsRecursive
-    cases route : caseAlternativesUseSwitch alternatives with
-    | false =>
-        exact LocatedEntryRelation.framedObjectTagIfRecursive slice identifier leanObjectType
-          compatibility objectTagAbsent discriminantLookup objectType
-          (.of_shape slice discriminantShape) route
-          armsJoins
-          (fun alt member => armsRecursive alt member _
-            ((ClightSemantics.Continuation.callContinuation_afterSourceSeq clightTail
-              executionContinuation).trans sameCall))
-          keeps
-    | true =>
-        exact LocatedEntryRelation.framedObjectTagSwitchJoinsRecursive slice identifier
-          leanObjectType objectTagAbsent discriminantLookup objectType
-          (.of_shape slice discriminantShape) route
-          (by
-            intro alt member _ _ _ _ lowering armContinuation armCall
-            rw [lowering.clightJoins_eq_nil (armsJoins alt member)]
-            exact
-              (armsRecursive alt member armContinuation (armCall.trans sameCall)).mono_invariant
-                fun _ held => held.1)
-          keeps
+    exact LocatedEntryRelation.framedObjectTagJoinlessRecursive slice identifier leanObjectType
+      compatibility objectTagAbsent discriminantLookup objectType
+      (.of_shape slice discriminantShape) armsJoins
+      (fun alt member armContinuation armCall =>
+        (armsRecursive alt member armContinuation (armCall.trans sameCall)).mono_invariant
+          fun _ held => held.1)
+      keeps
 
 /--
 `ObjectCasesSimulated invariant program runtime … returnType root`: every object `cases` has the

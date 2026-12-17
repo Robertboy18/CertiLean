@@ -235,10 +235,12 @@ partial def search (context : SearchContext) (code : Expr) :
           let arrayOrGround : StateRefT (Array Expr) MetaM BodyWitness := do
             unless context.checkNodes &&
                 (Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name ++
-                  Source.Model.NatCallOp.all.map Source.Model.NatCallOp.name).contains name do
+                  Source.Model.NatCallOp.all.map Source.Model.NatCallOp.name ++
+                  [``getObjTagNat]).contains name do
               return ← groundRead
-            let checked ← mkAppM ``BodyProfile.checkArrayCall
-              #[context.profile, context.callee, context.P, declaration, next]
+            let checked ← mkAppM ``BodyProfile.checkArrayCallWithPresented
+              #[context.profile, toExpr context.counted, toExpr context.drops,
+                context.callee, context.P, declaration, next]
             unless ← kernelTrue checked do return ← groundRead
             return .arrayCall (← search context next)
           let some index := context.targetNames.findIdx? (· == some name) | arrayOrGround

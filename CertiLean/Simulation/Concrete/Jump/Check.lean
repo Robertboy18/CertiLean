@@ -190,6 +190,9 @@ def JoinBodyReady.checkWith (joinKeeps : FunDecl .impure → Bool)
           JoinBodyReady.checkAltsWith joinKeeps letKeeps objectShaped directContext returnType
             leafCheck letCheck joins alternatives) ||
         leafCheck (.cases ⟨typeName, resultType, discriminant, ⟨alternatives⟩⟩)
+  | .inc objectId count check true next =>
+      JoinBodyReady.checkWith joinKeeps letKeeps objectShaped directContext returnType
+        leafCheck letCheck joins next || leafCheck (.inc objectId count check true next)
   | code => leafCheck code
 
 /-- `JoinBodyReady.checkAltsWith … alternatives`: every alternative emits no join point and is
@@ -317,7 +320,13 @@ theorem JoinBodyReady.checkWith_sound {invariant : Runtime.State → Prop}
   | _, .uset _ _ _ _ _, checked => .leaf (leafSound _ checked)
   | _, .sset _ _ _ _ _ _ _, checked => .leaf (leafSound _ checked)
   | _, .setTag _ _ _ _, checked => .leaf (leafSound _ checked)
-  | _, .inc _ _ _ _ _ _, checked => .leaf (leafSound _ checked)
+  | joins, .inc _ _ _ true next _, checked => by
+      simp only [JoinBodyReady.checkWith, Bool.or_eq_true] at checked
+      rcases checked with rest | checked
+      · exact .persistentInc (JoinBodyReady.checkWith_sound joinSound letKeepsSound objectSound
+          leafSound letSound joins next rest)
+      · exact .leaf (leafSound _ checked)
+  | _, .inc _ _ _ false _ _, checked => .leaf (leafSound _ checked)
   | _, .dec _ _ _ _ _ _ _, checked => .leaf (leafSound _ checked)
   | _, .del _ _ _, checked => .leaf (leafSound _ checked)
 

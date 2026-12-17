@@ -35,21 +35,6 @@ open CertiLean.EmitC
 
 abbrev Binding := RestoreLiftedBindings.Binding
 
-/-- Clight1 form of the source inline `lean_box`. -/
-def boxFunction
-    (context : ToClight.Context)
-    (ids : InitializationHeaderClight.Identifiers) : Clight.Function :=
-  RestoreLiftedBindings.function []
-    (InitializationHeaderClight.boxFunction context ids)
-
-/-- Source-stage expression returned by `lean_box`. -/
-def boxExpression
-    (context : ToClight.Context)
-    (ids : InitializationHeaderClight.Identifiers) : Clight.Expr :=
-  RestoreLiftedBindings.expression
-    (InitializationHeaderClight.boxFunction context ids).parameters
-    (InitializationHeaderClight.boxExpression context ids)
-
 /-- The sole source local lifted from `lean_io_result_mk_ok`. -/
 def mkOkLiftedVariables
     (context : ToClight.Context)
@@ -65,36 +50,6 @@ def mkOkFunction
   RestoreLiftedBindings.function
     (mkOkLiftedVariables context ids)
     (InitializationHeaderClight.mkOkFunction context ids)
-
-@[simp]
-theorem boxFunction_parameters
-    (context : ToClight.Context)
-    (ids : InitializationHeaderClight.Identifiers) :
-    (boxFunction context ids).parameters =
-      [(ids.boxParameter, InitializationHeaderClight.sizeType context)] := by
-  rfl
-
-@[simp]
-theorem boxFunction_variables
-    (context : ToClight.Context)
-    (ids : InitializationHeaderClight.Identifiers) :
-    (boxFunction context ids).variables = [] := by
-  rfl
-
-@[simp]
-theorem boxFunction_body
-    (context : ToClight.Context)
-    (ids : InitializationHeaderClight.Identifiers) :
-    (boxFunction context ids).body =
-      .return (some (boxExpression context ids)) := by
-  rfl
-
-theorem boxFunction_type
-    (context : ToClight.Context)
-    (ids : InitializationHeaderClight.Identifiers) :
-    ClightSemantics.functionType (boxFunction context ids) =
-      InitializationHeaderClight.boxFunctionType context := by
-  rfl
 
 end CertiLean.EmitC.Clight1.InitializationHeader
 

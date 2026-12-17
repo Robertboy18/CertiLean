@@ -11,6 +11,7 @@ import CertiLean.EndToEnd.ParameterEntry
 import CertiLean.Tactic.CodeReady
 import CertiLean.EndToEnd.Closing.Object
 import CertiLean.Simulation.Concrete.Reads.Entry
+import CertiLean.Simulation.Concrete.Root.Section
 
 /-!
 # The emitted function of `joinLit` and its join point
@@ -425,29 +426,11 @@ theorem locatedRoot
         lowered continuation entryLocals entryTemps
         (BlockAllocation.entry entryMemory.nextBlock) entryMemory JoinEnv.empty
         (boolByteEntryState b x) code (placement continuation) (some lexicalRoot)) :=
-  (rootEnvironment projectionIds continuation entry).toLocatedEntry
-    (outerMemory := entryMemory) rfl
-    (baseContext := resolved.context JoinLit.runtime)
-    (declaration := internalDeclaration)
+  (rootEnvironment projectionIds continuation entry).toLocatedSection
+    (outerMemory := entryMemory) rfl functionSectionCertificate declaration_mem
     rfl requireFunction_eq (by decide) value_eq definition_eq
-    (functionSectionCertificate.functionParametersCNamesReady
-      declaration_mem)
-    (functionSectionCertificate.boxedEntryParametersReady declaration_mem)
-    (functionSectionCertificate.codeGeneratedLabelsUnique declaration_mem
-      value_eq)
-    LP64ClightContext.sourceIdentifiersInjective
-    (functionSectionCertificate.codeCNamesReady declaration_mem value_eq)
-    (functionSectionCertificate.codeJoinResolutionReady declaration_mem
-      value_eq)
-    (functionSectionCertificate.codeJumpTypesReady declaration_mem value_eq)
     selfCallsReady
     ⟨partialApplicationsReady runtime⟩
-    (functionSectionCertificate.codeObjectRepresentationsReady
-      declaration_mem value_eq)
-    (functionSectionCertificate.codeScalarBoxingReady declaration_mem
-      value_eq)
-    (functionSectionCertificate.codeReturnTypesReady declaration_mem
-      value_eq)
     (PartialApplicationLocalReadiness.Environment.empty
       ⟨partialApplicationLocalsReady⟩)
 

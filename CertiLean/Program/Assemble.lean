@@ -300,6 +300,7 @@ theorem eq_of_externalTypesBEq : ∀ {types types' : List Clight.ExternalType},
 section ByteComparisons
 
 attribute [local instance high] Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 /--
 Equality of two global definitions that are external functions of CompCert's `EF_external`
@@ -560,8 +561,8 @@ def assemble (context : ToClight.Context)
       | callees => .unresolvedCall callees)
 
 /--
-A successfully assembled program is the record that `assemble` builds from some helper
-definitions `helpers`, and its definitions pass the two checks of `assemble`: duplicate-free
+A successfully assembled program is the record that `assemble` builds from the helpers
+returned by `helperDefinitions`, and its definitions pass the two checks of `assemble`: duplicate-free
 names and no unresolved header callee.
 -/
 private theorem assemble_program_eq
@@ -584,7 +585,8 @@ private theorem assemble_program_eq
               lowered.publicNames.reverse).reverse
           main := main } ∧
         (program.definitions.map Prod.fst).Nodup ∧
-        unresolvedHeaderCallees context lowered.definitions program.definitions = [] := by
+        unresolvedHeaderCallees context lowered.definitions program.definitions = [] ∧
+        helperDefinitions context = .ok helpers := by
   unfold assemble at assembled
   cases helpersResult : helperDefinitions context with
   | error error =>
@@ -596,7 +598,7 @@ private theorem assemble_program_eq
       split at assembled
       · next checked =>
         cases assembled
-        exact ⟨helpers, rfl, checked⟩
+        exact ⟨helpers, rfl, checked.1, checked.2, rfl⟩
       · cases assembled
 
 /--
@@ -616,6 +618,19 @@ theorem assemble_definitionNamesNodup
   obtain ⟨-, -, nodup, -⟩ := assemble_program_eq assembled
   exact nodup
 
+/-- The helpers actually built for a successful assembly and its header have distinct names,
+even when the assembler inserts string globals between them. -/
+theorem assemble_prelude {context : ToClight.Context} {header : HeaderBoundary}
+    {lowered : ToClight.LoweredTranslationUnit} {strings : StringGlobalOrder lowered.stringGlobals}
+    {main : Clight.Ident} {program : Clight.ProgramInput}
+    (assembled : assemble context header lowered strings main = .ok program) :
+    ∃ helpers, helperDefinitions context = .ok helpers ∧
+      ((helpers ++ header.definitions).map Prod.fst).Nodup := by
+  obtain ⟨helpers, rfl, nodup, _, built⟩ := assemble_program_eq assembled
+  refine ⟨helpers, built, ?_⟩
+  exact (List.Sublist.map Prod.fst (List.sublist_append_of_sublist_left
+    ((List.sublist_append_left helpers strings.ordered).append_right header.definitions))).nodup nodup
+
 /--
 Successful assembly stores the supplied entry atom unchanged in
 `prog_main`.
@@ -632,6 +647,16 @@ theorem assemble_main_eq
     program.main = main := by
   obtain ⟨helpers, rfl, -⟩ := assemble_program_eq assembled
   rfl
+
+/-- The public symbols of the lowered unit remain public after the prelude is prepended. -/
+theorem assemble_loweredPublicName_mem {context : ToClight.Context} {header : HeaderBoundary}
+    {lowered : ToClight.LoweredTranslationUnit} {strings : StringGlobalOrder lowered.stringGlobals}
+    {main identifier : Clight.Ident} {program : Clight.ProgramInput}
+    (member : identifier ∈ lowered.publicNames)
+    (assembled : assemble context header lowered strings main = .ok program) :
+    identifier ∈ program.publicNames := by
+  obtain ⟨helpers, rfl, -⟩ := assemble_program_eq assembled
+  exact List.mem_reverse.mpr (List.mem_append_right _ (List.mem_reverse.mpr member))
 
 /--
 Successful assembly stores the reconstructed preprocessed-header composite
@@ -712,7 +737,7 @@ theorem assemble_exists_callee_mem
     {callee : Clight.Ident} (calls : callee ∈ directCallees function.body)
     (headerCallee : callee ∈ headerFunctionIdentifiers context) :
     ∃ definition, (callee, definition) ∈ program.definitions := by
-  obtain ⟨-, -, -, resolved⟩ := assemble_program_eq assembled
+  obtain ⟨-, -, -, resolved, -⟩ := assemble_program_eq assembled
   exact exists_mem_of_unresolvedHeaderCallees_eq_nil resolved member calls headerCallee
 
 end CertiLean.EmitC.Program

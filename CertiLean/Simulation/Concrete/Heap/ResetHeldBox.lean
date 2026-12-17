@@ -70,26 +70,9 @@ theorem TaggedBoxFacts.nonempty_of_build (base : Runtime.Interface)
        Classical.choice (Clight1.ScalarBoxingHeader.boxCertificate_of_build _ _ _ type built)
      boxing := CertiLean.Runtime.withConcreteBoxing_refines primitives }⟩
 
-/--
-**A tagged box before the reuse switch of a reset block, keeping a fact and an entry
-premise.** A `let y := box x` at a type of `taggedBoxType?` (`UInt8`, `UInt16`, `UInt32`)
-extends a counted simulation of its continuation `next` from `headroom` at
-`ResetReuseEntryHeldCells` of the owned locals `y :: held` and a fact `keep` to one of the `let`
-from `headroom` at `ResetReuseEntryHeldCells` of `held` and
-`keep`, with the same frame, masked locals, indices, size, token, flag and open cells `cells`, at
-the same result relation, execution continuation, lexical root `root` and Clight tail `clightTail`,
-for every program, runtime that includes the specialized-boxing layer, primitives whose boxes refine
-`BoxEvaluation`, context, frame, list of locals, list of indices, list of cells and headroom, when
-`1 + headroom < 2 ^ 31`, `y` has a name that none of `held`, `masked`, `token`, `flag` and the
-locals `guarded` has and a write of a local whose name no local of `guarded` has keeps `keep`
-(`keepWrite`), and for every entry premise `extra` that the target step of every box execution
-`ScalarBoxingExecution` from a located entry of the `let` keeps, given that the box keeps the
-source state (`extraTransport`). It is
-`countedBoxLetRecursiveWith`: the box keeps the state and binds a tagged word (the
-cases of `BoxingRefinement.box` at `taggedBoxType?`), which is no heap reference and no unboxed
-scalar (`ResetReuseEntryHeldCells.writeOwned`).
--/
-theorem LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursiveWith
+section HeldTaggedBox
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -150,6 +133,30 @@ theorem LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursiveWith
       (∀ other ∈ guarded, other.name ≠ localId.name) → keep (state.write localId value))
     {headroom : Nat}
     (room : 1 + headroom < 2 ^ 31)
+
+include includes scalarBoxHeader checkedProgramInput functionNames boxingRefinement littleEndian
+    valueShape tagged fresh maskedFresh tokenFresh flagFresh guardedFresh keepWrite room
+
+/--
+**A tagged box before the reuse switch of a reset block, keeping a fact and an entry
+premise.** A `let y := box x` at a type of `taggedBoxType?` (`UInt8`, `UInt16`, `UInt32`)
+extends a counted simulation of its continuation `next` from `headroom` at
+`ResetReuseEntryHeldCells` of the owned locals `y :: held` and a fact `keep` to one of the `let`
+from `headroom` at `ResetReuseEntryHeldCells` of `held` and
+`keep`, with the same frame, masked locals, indices, size, token, flag and open cells `cells`, at
+the same result relation, execution continuation, lexical root `root` and Clight tail `clightTail`,
+for every program, runtime that includes the specialized-boxing layer, primitives whose boxes refine
+`BoxEvaluation`, context, frame, list of locals, list of indices, list of cells and headroom, when
+`1 + headroom < 2 ^ 31`, `y` has a name that none of `held`, `masked`, `token`, `flag` and the
+locals `guarded` has and a write of a local whose name no local of `guarded` has keeps `keep`
+(`keepWrite`), and for every entry premise `extra` that the target step of every box execution
+`ScalarBoxingExecution` from a located entry of the `let` keeps, given that the box keeps the
+source state (`extraTransport`). It is
+`countedBoxLetRecursiveWith`: the box keeps the state and binds a tagged word (the
+cases of `BoxingRefinement.box` at `taggedBoxType?`), which is no heap reference and no unboxed
+scalar (`ResetReuseEntryHeldCells.writeOwned`).
+-/
+theorem LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursiveWith
     {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (extraTransport :
       ∀ {type : Correspondence.ScalarBoxingType} {loweringState : ToClight.State}
@@ -230,66 +237,6 @@ and a fact `keep` to one of the `let` from `headroom` at `ResetReuseEntryHeldCel
 other than those on `extra`. It is that theorem at the premise `True`.
 -/
 theorem LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {root : Option LexicalRoot}
-    {clightTail : List Clight.Statement}
-    (includes : ScalarBoxingRuntimeLayer.Includes runtime)
-    (scalarBoxHeader :
-      ∀ type : Correspondence.ScalarBoxingType,
-        Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate
-          LP64ClightContext.context runtimeHeader type)
-    (checkedProgramInput : program.input = certified.program)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        directContext lowered.function)
-    (boxingRefinement : Runtime.BoxingRefinement primitives)
-    (littleEndian : primitives.byteOrder = .little)
-    {declaration : LetDecl .impure} {next : Code .impure}
-    {sourceType : Expr} {valueId : FVarId}
-    (valueShape : declaration.value = .box sourceType valueId)
-    (tagged : taggedBoxType? sourceType = true)
-    {frame : List CertiLean.Runtime.Value} {held masked : List FVarId} {indices : List Nat}
-    {size : Nat} {token flag : FVarId} {cells : List CertiLean.Runtime.Address}
-    (fresh : ∀ other ∈ held, other.name ≠ declaration.fvarId.name)
-    (maskedFresh : ∀ other ∈ masked, other.name ≠ declaration.fvarId.name)
-    (tokenFresh : token.name ≠ declaration.fvarId.name)
-    (flagFresh : flag.name ≠ declaration.fvarId.name)
-    {keep : CertiLean.Runtime.State → Prop} {guarded : List FVarId}
-    (guardedFresh : ∀ other ∈ guarded, other.name ≠ declaration.fvarId.name)
-    (keepWrite : ∀ {state : CertiLean.Runtime.State} {localId : FVarId}
-        {value : CertiLean.Runtime.Value}, keep state →
-      (∀ other ∈ guarded, other.name ≠ localId.name) → keep (state.write localId value))
-    {headroom : Nat}
-    (room : 1 + headroom < 2 ^ 31)
     (nextRecursive :
       CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
         functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
@@ -308,5 +255,7 @@ theorem LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursive
       valueShape tagged fresh maskedFresh tokenFresh flagFresh guardedFresh keepWrite room
       (extra := fun _ _ _ => True) (fun _ _ _ _ => trivial)
       (LocatedRecursiveWith.withTrue_iff.mpr nextRecursive))
+
+end HeldTaggedBox
 
 end CertiLean.CompCert.V318.Concrete.Runtime

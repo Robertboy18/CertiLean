@@ -852,17 +852,9 @@ theorem ScalarSetters.countedUSizeSetRecursiveWith
 
 end USizeSet
 
-/--
-`ScalarSetChain.countedRecursiveWith` at every further entry premise `extra` that survives the
-setter steps (`KeepsScalarStoreExtend`, `keeps`): a simulation of `tail` under
-`CountsReady headroom`, `fact` and `extra` extends to every chain `code` of scalar setters on
-`target` followed by `tail` (`ScalarSetChain`), one setter at a time
-(`ScalarSetters.countedScalarSetRecursiveStore`, `.countedUSizeSetRecursiveStore`). Every setter
-step keeps the scalar heap relation, so `extra` may be the scalar heap relation
-(`KeepsScalarStoreExtend.scalarHeap`): the stores into a fresh constructor object then keep the
-scalar areas of the whole heap related.
--/
-theorem ScalarSetChain.countedRecursiveStore
+section ScalarSetChainSteps
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -901,6 +893,20 @@ theorem ScalarSetChain.countedRecursiveStore
     {target : FVarId}
     {tail code : Code .impure}
     {headroom : Nat}
+
+include includes environment setters littleEndian
+
+/--
+`ScalarSetChain.countedRecursiveWith` at every further entry premise `extra` that survives the
+setter steps (`KeepsScalarStoreExtend`, `keeps`): a simulation of `tail` under
+`CountsReady headroom`, `fact` and `extra` extends to every chain `code` of scalar setters on
+`target` followed by `tail` (`ScalarSetChain`), one setter at a time
+(`ScalarSetters.countedScalarSetRecursiveStore`, `.countedUSizeSetRecursiveStore`). Every setter
+step keeps the scalar heap relation, so `extra` may be the scalar heap relation
+(`KeepsScalarStoreExtend.scalarHeap`): the stores into a fresh constructor object then keep the
+scalar areas of the whole heap related.
+-/
+theorem ScalarSetChain.countedRecursiveStore
     {fact : Runtime.State → Prop}
     {root : Option LexicalRoot}
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -961,44 +967,6 @@ It is `ScalarSetChain.countedRecursiveStore` at such a premise
 (`KeepsReplaceStore.keepsScalarStoreExtend`).
 -/
 theorem ScalarSetChain.countedRecursiveWith
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    (includes : ScalarSetRuntimeLayer.Includes runtime program)
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (setters : ScalarSetters program runtimeHeader)
-    (littleEndian : primitives.byteOrder = .little)
-    {target : FVarId}
-    {tail code : Code .impure}
-    {headroom : Nat}
     {fact : Runtime.State → Prop}
     {root : Option LexicalRoot}
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -1050,44 +1018,6 @@ related memory. It is `ScalarSetChain.countedRecursiveWith` at that fact and the
 premise `True`.
 -/
 theorem ScalarSetChain.countedRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    (includes : ScalarSetRuntimeLayer.Includes runtime program)
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (setters : ScalarSetters program runtimeHeader)
-    (littleEndian : primitives.byteOrder = .little)
-    {target : FVarId}
-    {tail code : Code .impure}
-    {headroom : Nat}
     {root : Option LexicalRoot}
     (chain : ScalarSetChain target tail code)
     (tailRecursive :
@@ -1106,6 +1036,8 @@ theorem ScalarSetChain.countedRecursive
       (fun holds set => holds.keep (CertiLean.Runtime.ScalarSet.keepsCounted set))
       (fun holds set => holds.keep (CertiLean.Runtime.USizeSet.keepsCounted set)) id chain)
     tailRecursive
+
+end ScalarSetChainSteps
 
 section ConstructorStrip
 

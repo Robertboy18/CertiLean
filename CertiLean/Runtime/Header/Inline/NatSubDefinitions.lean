@@ -9,7 +9,7 @@ import CertiLean.Runtime.Header.Inline.IntArithDefinitions
 /-!
 # The Clight body of `lean_nat_sub`
 
-`lean_nat_sub` (lean.h:1665-1676, Lean 4.35.0) is the function behind the extern `Nat.sub`:
+`lean_nat_sub` (lean.h:1738-1749, Lean 4.37.0) is the function behind the extern `Nat.sub`:
 
     static inline lean_obj_res lean_nat_sub(b_lean_obj_arg a1, b_lean_obj_arg a2) {
         if (LEAN_LIKELY(lean_is_scalar(a1) && lean_is_scalar(a2))) {
@@ -26,7 +26,7 @@ import CertiLean.Runtime.Header.Inline.IntArithDefinitions
 
 `clight1NatSubFunction` is its Clight body before `SimplLocals` (the locals `n1` and `n2` live in
 memory), with both paths: the small path on two tagged words and the call of the runtime's
-`lean_nat_big_sub` (lean.h:1619) on every other pair. The statement is the one CompCert 3.18's
+`lean_nat_big_sub` (lean.h:1692) on every other pair. The statement is the one CompCert 3.18's
 `clightgen` gives for this C text (the temporaries `_t'1` to `_t'8` in its order), with the locals
 kept as variables. `Tactic.Header.NatSub.computes_natSub_small` runs the small path.
 -/

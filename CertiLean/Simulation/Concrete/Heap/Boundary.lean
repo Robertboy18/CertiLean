@@ -31,9 +31,10 @@ inside them is permitted at every level (`constructorBlock_validAccess`,
 
 * Derived premises: `HeapBoundary.exists_incrementTarget` (the target count write of a counted
   increment, the premise of `IncrementTarget`) and `HeapBoundary.exists_decrementMemory` (that of
-  a non-final `lean_dec_ref`); the premise of the scalar and `size_t` setters is
-  `AllocationStateRelation.scalarAreaWritable` of the field `relation` at a counted object, and that
-  of the object `cases` is `HeapInvariant.discriminantShape` of the field `invariant`.
+  a non-final `lean_dec_ref`, from `CountsReady.exists_decrementMemory` at any ready counts); the
+  premise of the scalar and `size_t` setters is `AllocationStateRelation.scalarAreaWritable` of the
+  field `relation` at a counted object, and that of the object `cases` is
+  `HeapInvariant.discriminantShape` of the field `invariant`.
 * Preservation: `HeapBoundary.increment`, `HeapBoundary.decrement`, `HeapBoundary.allocate` (an
   object that is not a constructor, such as a string or an MPZ number), and
   `HeapBoundary.enter`, the boundary at the entry of a callee from that of the caller (as
@@ -294,6 +295,31 @@ def targets (inputs : ImageArguments) (initialMemory : Memory.State) : List Valu
 
 end ImageArguments
 
+/--
+The non-final `lean_dec_ref(o)` on a heap object whose count is single-threaded and above 1 has a
+memory effect (`DecrementMemory`) wherever the counts are ready (`CountsReady`, at any headroom):
+its count word holds the count, above 1, and is writable.
+-/
+theorem CountsReady.exists_decrementMemory {headroom : Nat} {allocation : BlockAllocation}
+    {source : CertiLean.Runtime.State} {memory : Memory.State}
+    (counts : CountsReady headroom allocation source memory)
+    {address : SourceAddress} {object : CertiLean.Runtime.HeapObject} {references : Nat}
+    (lookup : source.heap address = some object)
+    (single : object.header.references = .singleThreaded references) (above : 1 < references) :
+    ∃ laterMemory, DecrementMemory memory (allocation.embedding address) laterMemory := by
+  obtain ⟨⟨rc, count, encodes⟩, _, writable⟩ := counts address object lookup
+  have rcValue : rc.toInt = references := by
+    rw [single] at encodes
+    exact encodes.2
+  have rcAbove : 1 < rc := by
+    rw [Int32.lt_iff_toInt_lt]
+    have one : (1 : Int32).toInt = 1 := by decide
+    omega
+  obtain ⟨laterMemory, stored⟩ :=
+    DecRef.store_some (.int (rc - 1).toUInt32) (writable (by rw [single]; nofun))
+  exact ⟨laterMemory, rc, rc - 1, count, CertiLean.Runtime.RcModel.decRef_of_one_lt rcAbove,
+    stored⟩
+
 end CertiLean.CompCert.V318.Concrete.Runtime
 
 namespace CertiLean.Simulation.Concrete.Heap
@@ -371,26 +397,16 @@ theorem exists_incrementTarget
 
 /--
 The non-final `lean_dec_ref(o)` on a heap object whose count is single-threaded and above 1 has a
-memory effect (`DecrementMemory`): its count word holds the count, above 1, and is writable.
+memory effect (`DecrementMemory`) at every boundary: `CountsReady.exists_decrementMemory` at its
+counts.
 -/
 theorem exists_decrementMemory
     (boundary : HeapBoundary ids reserved shapes headroom blockAllocation source memory)
     {address : SourceAddress} {object : CertiLean.Runtime.HeapObject} {references : Nat}
     (lookup : source.heap address = some object)
     (single : object.header.references = .singleThreaded references) (above : 1 < references) :
-    ∃ laterMemory, DecrementMemory memory (blockAllocation.embedding address) laterMemory := by
-  obtain ⟨⟨rc, count, encodes⟩, _, writable⟩ := boundary.counts address object lookup
-  have rcValue : rc.toInt = references := by
-    rw [single] at encodes
-    exact encodes.2
-  have rcAbove : 1 < rc := by
-    rw [Int32.lt_iff_toInt_lt]
-    have one : (1 : Int32).toInt = 1 := by decide
-    omega
-  obtain ⟨laterMemory, stored⟩ :=
-    DecRef.store_some (.int (rc - 1).toUInt32) (writable (by rw [single]; nofun))
-  exact ⟨laterMemory, rc, rc - 1, count, CertiLean.Runtime.RcModel.decRef_of_one_lt rcAbove,
-    stored⟩
+    ∃ laterMemory, DecrementMemory memory (blockAllocation.embedding address) laterMemory :=
+  boundary.counts.exists_decrementMemory lookup single above
 
 /-- The count write of an increment of the object at `address` keeps the block of every other
 object of the heap: the embedding is injective on allocated addresses. -/

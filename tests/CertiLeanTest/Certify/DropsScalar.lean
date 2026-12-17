@@ -24,7 +24,8 @@ premise about the caller: `EndToEnd.ScalarEntry` of the form of the claim from t
   every caller is `Closing.Input.CountedDropsNatArithModuleCallRefines`, and its claim from the
   initial memory `CountedDropsNatArithModuleInitialRuns`.
 * `instBEqSide.beq`, the derived `BEq` of an enumeration, compares the indices of the constructors
-  of its arguments (`Side.ctorIdx`, a member of its module) at the inline-closure header: its claim
+  of its arguments at the inline-closure header. The module retains `Side.ctorIdx` as an
+  explicit member, not a call of the comparator. The comparator's claim
   from every caller is `HeaderCountedDropsModuleCallRefines`, and its claim from the initial memory
   `HeaderCountedDropsModuleInitialRuns`.
 
@@ -69,9 +70,17 @@ inductive Side
   | right
   deriving BEq
 
+/-- error: certilean: R (record): with_members needs a member distinct from the primary root -/
+#guard_msgs in
+certilean instBEqSide.beq with_members []
+
+/-- error: certilean: R (record): with_members needs a member distinct from the primary root -/
+#guard_msgs in
+certilean instBEqSide.beq with_members [instBEqSide.beq, instBEqSide.beq]
+
 /-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
-certilean instBEqSide.beq
+certilean instBEqSide.beq with_members [Side.ctorIdx]
 
 /-- The claim of `instBEqSide.beq` at its module, from every caller whose memory has the counts. -/
 example : HeaderCountedDropsModuleCallRefines instBEqSide.beq.certified.program
@@ -92,5 +101,17 @@ example : ScalarEntry instBEqSide.beq.certified.declaration
       instBEqSide.beq.certified.function instBEqSide.beq.certified.declaration
       instBEqSide.beq.certified.code) :=
   instBEqSide.beq.certified.refines
+
+open CompCert.V318 in
+example : ∀ value : Side, Runtime.Header.Inline.Computes instBEqSide.beq.certified.program
+    (dispatcher instBEqSide.beq.certified.program)
+    instBEqSide.beq.certified.callee.CertiLean.Tactic.DropsScalarTests.Side.ctorIdx.input.function
+    (List.map scalarValue [Runtime.Scalar.uint8 value.ctorIdx.toUInt8])
+    (scalarValue (.uint64 (Concrete.Runtime.taggedWord value.ctorIdx))) :=
+  instBEqSide.beq.certified.callee.CertiLean.Tactic.DropsScalarTests.Side.ctorIdx.computes
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms instBEqSide.beq.certified.callee.CertiLean.Tactic.DropsScalarTests.Side.ctorIdx.computes
 
 end CertiLean.Tactic.DropsScalarTests

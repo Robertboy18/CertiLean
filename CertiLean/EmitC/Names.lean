@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EmitC.Direct.SwitchArms
 import CertiLean.ToClight.Names
 
 /-!
@@ -57,15 +58,9 @@ theorem ctorSetStatements_declarationFree
     arguments.zipIdx ?_ ?_
   · intro input statement statementEmission
     rcases input with ⟨argument, index⟩
-    cases literalEmission : Direct.natLiteral context index with
-    | error error =>
-        simp only [literalEmission] at statementEmission
-        cases statementEmission
-    | ok literal =>
-        simp only [literalEmission] at statementEmission
-        injection statementEmission with statement_eq
-        subst statement
-        exact .expression _
+    lowering_cases statementEmission with literal
+    subst statementEmission
+    exact .expression _
   · simpa only [Direct.ctorSetStatements] using emitted
 
 /-- Constructor-field release statements contain no automatic declarations. -/
@@ -84,15 +79,9 @@ theorem constructorReleases_declarationFree
     ToClight.DeclarationFreeStatements statements := by
   refine mapM_declarationFree indices ?_ emitted
   intro index statement statementEmission
-  cases literalEmission : Direct.natLiteral context index with
-  | error error =>
-      simp only [literalEmission] at statementEmission
-      cases statementEmission
-  | ok literal =>
-      simp only [literalEmission] at statementEmission
-      injection statementEmission with statement_eq
-      subst statement
-      exact .expression _
+  lowering_cases statementEmission with literal
+  subst statementEmission
+  exact .expression _
 
 /-- Closure-environment stores contain no automatic declarations. -/
 theorem closureSetStatements_declarationFree
@@ -111,15 +100,9 @@ theorem closureSetStatements_declarationFree
   refine mapM_declarationFree arguments ?_ emitted
   intro input statement statementEmission
   rcases input with ⟨argument, index⟩
-  cases literalEmission : Direct.natLiteral context index with
-  | error error =>
-      simp only [literalEmission] at statementEmission
-      cases statementEmission
-  | ok literal =>
-      simp only [literalEmission] at statementEmission
-      injection statementEmission with statement_eq
-      subst statement
-      exact .expression _
+  lowering_cases statementEmission with literal
+  subst statementEmission
+  exact .expression _
 
 /--
 Every ordinary impure let-value emitter avoids the selected source name, given
@@ -296,15 +279,9 @@ theorem parameterDeclarations_declaredNamesAvoid
   Readiness.mapM_ok_induction
     (motive := fun _ statements => DeclaredNamesAvoidStatements selectedName statements) .nil
     (fun parameter statement _ _ emission tailSafe => by
-      cases typeEmission : Direct.ofImpureType parameter.type with
-      | error error =>
-          simp only [typeEmission, Bind.bind, Except.bind] at emission
-          cases emission
-      | ok type =>
-          simp only [typeEmission, Bind.bind, Pure.pure, Except.bind, Except.pure] at emission
-          injection emission with emission
-          subst emission
-          exact .cons (.declareAutomatic _ _ _ (binder_ne parameter.binderName)) tailSafe) emitted
+      lowering_cases emission with type
+      subst emission
+      exact .cons (.declareAutomatic _ _ _ (binder_ne parameter.binderName)) tailSafe) emitted
 
 /--
 The variable-allocation pass declares only generated binder names.
@@ -328,112 +305,32 @@ theorem declareVariables_declaredNamesAvoid
           subst statements
           exact .nil
       | false =>
-          cases typeEmission : Direct.ofImpureType declaration.type with
-          | error error =>
-              simp only [Direct.declareVariables, tailCall,
-                Bool.false_eq_true, ↓reduceIte, typeEmission] at emitted
-              cases emitted
-          | ok type =>
-              cases restEmission :
-                  Direct.declareVariables context next with
-              | error error =>
-                  simp only [Direct.declareVariables, tailCall,
-                    Bool.false_eq_true, ↓reduceIte, typeEmission,
-                    restEmission] at emitted
-                  cases emitted
-              | ok rest =>
-                  have restSafe :=
-                    declareVariables_declaredNamesAvoid
-                      binder_ne restEmission
-                  simp only [Direct.declareVariables, tailCall,
-                    Bool.false_eq_true, ↓reduceIte, typeEmission,
-                    restEmission] at emitted
-                  injection emitted with statements_eq
-                  subst statements
-                  exact .cons
-                    (.declareAutomatic _ _ _
-                      (binder_ne declaration.binderName))
-                    restSafe
+          lowering_cases emitted [Direct.declareVariables, tailCall] with type rest
+          subst emitted
+          exact .cons (.declareAutomatic _ _ _ (binder_ne declaration.binderName))
+            (declareVariables_declaredNamesAvoid binder_ne hrest)
   | .fun declaration next purity =>
       cases purity
   | .jp declaration next =>
-      cases parameterEmission :
-          declaration.params.toList.mapM (fun parameter => do
-            return Surface.Statement.declare .automatic
-              (← Direct.ofImpureType parameter.type)
-              (Direct.binderName parameter.binderName) none) with
-      | error error =>
-          simp only [Direct.declareVariables, parameterEmission] at emitted
-          cases emitted
-      | ok parameterStatements =>
-          cases restEmission :
-              Direct.declareVariables context next with
-          | error error =>
-              simp only [Direct.declareVariables, parameterEmission,
-                restEmission] at emitted
-              cases emitted
-          | ok rest =>
-              have parametersSafe :=
-                parameterDeclarations_declaredNamesAvoid
-                  binder_ne declaration.params.toList parameterEmission
-              have restSafe :=
-                declareVariables_declaredNamesAvoid binder_ne restEmission
-              simp only [Direct.declareVariables, parameterEmission,
-                restEmission] at emitted
-              injection emitted with statements_eq
-              subst statements
-              exact parametersSafe.append restSafe
-  | .jmp fvarId arguments =>
+      lowering_cases emitted [Direct.declareVariables] with parameterStatements rest
+      subst emitted
+      exact (parameterDeclarations_declaredNamesAvoid binder_ne declaration.params.toList
+        hparameterStatements).append (declareVariables_declaredNamesAvoid binder_ne hrest)
+  | .jmp _ _
+  | .cases _
+  | .return _
+  | .unreach _ =>
       simp only [Direct.declareVariables] at emitted
       injection emitted with statements_eq
       subst statements
       exact .nil
-  | .cases caseData =>
-      simp only [Direct.declareVariables] at emitted
-      injection emitted with statements_eq
-      subst statements
-      exact .nil
-  | .return fvarId =>
-      simp only [Direct.declareVariables] at emitted
-      injection emitted with statements_eq
-      subst statements
-      exact .nil
-  | .unreach type =>
-      simp only [Direct.declareVariables] at emitted
-      injection emitted with statements_eq
-      subst statements
-      exact .nil
-  | .oset objectId index argument next purity =>
-      have nextEmission :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using emitted
-      exact declareVariables_declaredNamesAvoid binder_ne nextEmission
-  | .uset objectId index valueId next purity =>
-      have nextEmission :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using emitted
-      exact declareVariables_declaredNamesAvoid binder_ne nextEmission
-  | .sset objectId wordIndex offset valueId type next purity =>
-      have nextEmission :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using emitted
-      exact declareVariables_declaredNamesAvoid binder_ne nextEmission
-  | .setTag fvarId tag next purity =>
-      have nextEmission :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using emitted
-      exact declareVariables_declaredNamesAvoid binder_ne nextEmission
-  | .inc fvarId count check persistent next purity =>
-      have nextEmission :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using emitted
-      exact declareVariables_declaredNamesAvoid binder_ne nextEmission
-  | .dec fvarId count check persistent objects next purity =>
-      have nextEmission :
-          Direct.declareVariables context next = .ok statements := by
-        simpa only [Direct.declareVariables] using emitted
-      exact declareVariables_declaredNamesAvoid binder_ne nextEmission
-  | .del fvarId next purity =>
+  | .oset _ _ _ next _
+  | .uset _ _ _ next _
+  | .sset _ _ _ _ _ next _
+  | .setTag _ _ next _
+  | .inc _ _ _ _ next _
+  | .dec _ _ _ _ _ next _
+  | .del _ next _ =>
       have nextEmission :
           Direct.declareVariables context next = .ok statements := by
         simpa only [Direct.declareVariables] using emitted
@@ -531,15 +428,9 @@ theorem jumpAssignments_declarationFree
         .ok statements) :
     ToClight.DeclarationFreeStatements statements :=
   mapM_declarationFree assignments (fun assignment statement h => by
-    cases hparameter : Direct.parameterExpression assignment.1 with
-    | error error =>
-        simp only [hparameter, Bind.bind, Except.bind] at h
-        cases h
-    | ok parameter =>
-        simp only [hparameter, Bind.bind, Pure.pure, Except.bind, Except.pure] at h
-        injection h with h
-        subst h
-        exact .assign _ _) emitted
+    lowering_cases h with parameter
+    subst h
+    exact .assign _ _) emitted
 
 /-- The three generated local-name families used by code emission. -/
 structure GeneratedNameSeparation (selectedName : String) : Prop where
@@ -570,82 +461,16 @@ mutual
         injection emitted with arms_eq
         subst arms
         exact .nil
-    | [.ctorAlt info code] =>
-        cases bodyEmission : Direct.emitCode context code with
-        | error error =>
-            simp only [Direct.emitSwitchArms, bodyEmission] at emitted
-            cases emitted
-        | ok body =>
-            have bodySafe :=
-              emitCode_declaredNamesAvoid separation bodyEmission
-            cases replaceFinal <;>
-              simp only [Direct.emitSwitchArms, bodyEmission] at emitted <;>
-              injection emitted with arms_eq <;>
-              subst arms
-            · exact .cons (some info.cidx)
-                (.cons bodySafe .nil) .nil
-            · exact .cons none (.cons bodySafe .nil) .nil
-    | [.default code] =>
-        cases bodyEmission : Direct.emitCode context code with
-        | error error =>
-            simp only [Direct.emitSwitchArms, bodyEmission] at emitted
-            cases emitted
-        | ok body =>
-            have bodySafe :=
-              emitCode_declaredNamesAvoid separation bodyEmission
-            simp only [Direct.emitSwitchArms, bodyEmission] at emitted
-            injection emitted with arms_eq
-            subst arms
-            exact .cons none (.cons bodySafe .nil) .nil
-    | .ctorAlt info code :: next :: alternatives =>
-        cases bodyEmission : Direct.emitCode context code with
-        | error error =>
-            simp only [Direct.emitSwitchArms, bodyEmission] at emitted
-            cases emitted
-        | ok body =>
-            cases restEmission :
-                Direct.emitSwitchArms context replaceFinal
-                  (next :: alternatives) with
-            | error error =>
-                simp only [Direct.emitSwitchArms, bodyEmission,
-                  restEmission] at emitted
-                cases emitted
-            | ok rest =>
-                have bodySafe :=
-                  emitCode_declaredNamesAvoid separation bodyEmission
-                have restSafe :=
-                  emitSwitchArms_declaredNamesAvoid
-                    separation restEmission
-                simp only [Direct.emitSwitchArms, bodyEmission,
-                  restEmission] at emitted
-                injection emitted with arms_eq
-                subst arms
-                exact .cons (some info.cidx)
-                  (.cons bodySafe .nil) restSafe
-    | .default code :: next :: alternatives =>
-        cases bodyEmission : Direct.emitCode context code with
-        | error error =>
-            simp only [Direct.emitSwitchArms, bodyEmission] at emitted
-            cases emitted
-        | ok body =>
-            cases restEmission :
-                Direct.emitSwitchArms context replaceFinal
-                  (next :: alternatives) with
-            | error error =>
-                simp only [Direct.emitSwitchArms, bodyEmission,
-                  restEmission] at emitted
-                cases emitted
-            | ok rest =>
-                have bodySafe :=
-                  emitCode_declaredNamesAvoid separation bodyEmission
-                have restSafe :=
-                  emitSwitchArms_declaredNamesAvoid
-                    separation restEmission
-                simp only [Direct.emitSwitchArms, bodyEmission,
-                  restEmission] at emitted
-                injection emitted with arms_eq
-                subst arms
-                exact .cons none (.cons bodySafe .nil) restSafe
+    | .ctorAlt info code :: alternatives =>
+        obtain ⟨body, rest, bodyEmission, restEmission, rfl⟩ :=
+          Direct.emitSwitchArms_ctorAlt_ok emitted
+        exact .cons _ (.cons (emitCode_declaredNamesAvoid separation bodyEmission) .nil)
+          (emitSwitchArms_declaredNamesAvoid separation restEmission)
+    | .default code :: alternatives =>
+        obtain ⟨body, rest, bodyEmission, restEmission, rfl⟩ :=
+          Direct.emitSwitchArms_default_ok emitted
+        exact .cons none (.cons (emitCode_declaredNamesAvoid separation bodyEmission) .nil)
+          (emitSwitchArms_declaredNamesAvoid separation restEmission)
 
   termination_by 6 * sizeOf alternatives + 1
   decreasing_by
@@ -676,93 +501,26 @@ mutual
             return Surface.Statement.switch tag arms) =
             .ok statement) :
         DeclaredNamesAvoidStatement selectedName statement := by
-      cases armsEmission :
-          Direct.emitSwitchArms context
-            (Direct.switchReplacesFinal alternatives)
-            alternatives with
-      | error error =>
-          rw [armsEmission] at switchEmission
-          cases switchEmission
-      | ok arms =>
-          have armsSafe :=
-            emitSwitchArms_declaredNamesAvoid
-              separation armsEmission
-          rw [armsEmission] at switchEmission
-          injection switchEmission with statement_eq
-          subst statement
-          exact .switch tag armsSafe
+      lowering_cases switchEmission with arms
+      subst switchEmission
+      exact .switch tag (emitSwitchArms_declaredNamesAvoid separation harms)
     match alternatives with
-    | [] =>
+    | []
+    | [.ctorAlt _ _]
+    | [.default _]
+    | .default _ :: _ :: []
+    | _ :: _ :: _ :: _ =>
         exact switchCase
           (by simpa only [Direct.emitCaseAlternatives] using emitted)
-    | [.ctorAlt info code] =>
-        exact switchCase
-          (by simpa only [Direct.emitCaseAlternatives] using emitted)
-    | [.default code] =>
-        exact switchCase
-          (by simpa only [Direct.emitCaseAlternatives] using emitted)
-    | .ctorAlt info thenCode :: .ctorAlt _ elseCode :: [] =>
-        cases thenEmission : Direct.emitCode context thenCode with
-        | error error =>
-            simp only [Direct.emitCaseAlternatives, thenEmission] at emitted
-            cases emitted
-        | ok thenBranch =>
-            cases elseEmission : Direct.emitCode context elseCode with
-            | error error =>
-                simp only [Direct.emitCaseAlternatives, thenEmission,
-                  elseEmission] at emitted
-                cases emitted
-            | ok elseBranch =>
-                cases literalEmission :
-                    Direct.natLiteral context info.cidx with
-                | error error =>
-                    simp only [Direct.emitCaseAlternatives, thenEmission,
-                      elseEmission, literalEmission] at emitted
-                    cases emitted
-                | ok literal =>
-                    have thenSafe :=
-                      emitCode_declaredNamesAvoid separation thenEmission
-                    have elseSafe :=
-                      emitCode_declaredNamesAvoid separation elseEmission
-                    simp only [Direct.emitCaseAlternatives, thenEmission,
-                      elseEmission, literalEmission] at emitted
-                    injection emitted with statement_eq
-                    subst statement
-                    exact .ifThenElse _ _ thenSafe elseSafe
+    | .ctorAlt info thenCode :: .ctorAlt _ elseCode :: []
     | .ctorAlt info thenCode :: .default elseCode :: [] =>
-        cases thenEmission : Direct.emitCode context thenCode with
-        | error error =>
-            simp only [Direct.emitCaseAlternatives, thenEmission] at emitted
-            cases emitted
-        | ok thenBranch =>
-            cases elseEmission : Direct.emitCode context elseCode with
-            | error error =>
-                simp only [Direct.emitCaseAlternatives, thenEmission,
-                  elseEmission] at emitted
-                cases emitted
-            | ok elseBranch =>
-                cases literalEmission :
-                    Direct.natLiteral context info.cidx with
-                | error error =>
-                    simp only [Direct.emitCaseAlternatives, thenEmission,
-                      elseEmission, literalEmission] at emitted
-                    cases emitted
-                | ok literal =>
-                    have thenSafe :=
-                      emitCode_declaredNamesAvoid separation thenEmission
-                    have elseSafe :=
-                      emitCode_declaredNamesAvoid separation elseEmission
-                    simp only [Direct.emitCaseAlternatives, thenEmission,
-                      elseEmission, literalEmission] at emitted
-                    injection emitted with statement_eq
-                    subst statement
-                    exact .ifThenElse _ _ thenSafe elseSafe
-    | .default firstCode :: second :: [] =>
-        exact switchCase
-          (by simpa only [Direct.emitCaseAlternatives] using emitted)
-    | first :: second :: third :: remaining =>
-        exact switchCase
-          (by simpa only [Direct.emitCaseAlternatives] using emitted)
+        lowering_cases emitted [Direct.emitCaseAlternatives] with thenBranch elseBranch literal
+        subst emitted
+        have thenSafe :=
+          emitCode_declaredNamesAvoid separation hthenBranch
+        have elseSafe :=
+          emitCode_declaredNamesAvoid separation helseBranch
+        exact .ifThenElse _ _ thenSafe elseSafe
 
   termination_by 6 * sizeOf alternatives + 2
   decreasing_by
@@ -783,14 +541,8 @@ mutual
       DeclaredNamesAvoidStatement selectedName statement := by
     match cases with
     | .mk typeName resultType discriminant ⟨alternatives⟩ =>
-        cases tagEmission : Direct.emitTag context discriminant with
-        | error error =>
-            simp only [Direct.emitCases, tagEmission] at emitted
-            cases emitted
-        | ok tag =>
-            simp only [Direct.emitCases, tagEmission] at emitted
-            exact emitCaseAlternatives_declaredNamesAvoid
-              separation emitted
+        lowering_cases emitted [Direct.emitCases] with tag
+        exact emitCaseAlternatives_declaredNamesAvoid separation emitted
 
   termination_by 6 * sizeOf cases + 3
   decreasing_by
@@ -814,48 +566,13 @@ mutual
         cases tailCall :
             Direct.isTailCall context (.let declaration next) with
         | true =>
-            cases tailEmission :
-                Direct.emitTailCall context declaration with
-            | error error =>
-                simp only [Direct.emitBasicBlock, tailCall,
-                  tailEmission] at emitted
-                cases emitted
-            | ok tailStatements =>
-                have tailSafe :=
-                  emitTailCall_declaredNamesAvoid
-                    separation.temporary_ne tailEmission
-                simp only [Direct.emitBasicBlock, tailCall,
-                  tailEmission] at emitted
-                injection emitted with statements_eq
-                subst statements
-                exact tailSafe
+            lowering_cases emitted [Direct.emitBasicBlock, tailCall]
+            exact emitTailCall_declaredNamesAvoid separation.temporary_ne emitted
         | false =>
-            cases letEmission : Direct.emitLet context declaration with
-            | error error =>
-                simp only [Direct.emitBasicBlock, tailCall,
-                  Bool.false_eq_true, ↓reduceIte, letEmission] at emitted
-                cases emitted
-            | ok letStatements =>
-                cases nextEmission :
-                    Direct.emitBasicBlock context next with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, tailCall,
-                      Bool.false_eq_true, ↓reduceIte, letEmission,
-                      nextEmission] at emitted
-                    cases emitted
-                | ok nextStatements =>
-                    have letSafe :=
-                      emitLet_declaredNamesAvoid
-                        separation.argumentArray_ne letEmission
-                    have nextSafe :=
-                      emitBasicBlock_declaredNamesAvoid
-                        separation nextEmission
-                    simp only [Direct.emitBasicBlock, tailCall,
-                      Bool.false_eq_true, ↓reduceIte, letEmission,
-                      nextEmission] at emitted
-                    injection emitted with statements_eq
-                    subst statements
-                    exact letSafe.append nextSafe
+            lowering_cases emitted [Direct.emitBasicBlock, tailCall] with letStatements nextStatements
+            subst emitted
+            exact (emitLet_declaredNamesAvoid separation.argumentArray_ne hletStatements).append
+              (emitBasicBlock_declaredNamesAvoid separation hnextStatements)
     | .fun declaration next purity =>
         cases purity
     | .jp declaration next =>
@@ -874,33 +591,11 @@ mutual
             exact emitBasicBlock_declaredNamesAvoid
               separation nextEmission
         | false =>
-            cases incrementEmission :
-                Direct.emitIncrement context fvarId count check with
-            | error error =>
-                simp only [Direct.emitBasicBlock, incrementEmission]
-                  at emitted
-                cases emitted
-            | ok increment =>
-                cases nextEmission :
-                    Direct.emitBasicBlock context next with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, incrementEmission,
-                      nextEmission] at emitted
-                    cases emitted
-                | ok nextStatements =>
-                    have incrementSafe :
-                        DeclaredNamesAvoidStatement
-                          selectedName increment :=
-                      declarationFreeStatement_declaredNamesAvoid
-                        (emitIncrement_declarationFree incrementEmission)
-                    have nextSafe :=
-                      emitBasicBlock_declaredNamesAvoid
-                        separation nextEmission
-                    simp only [Direct.emitBasicBlock, incrementEmission,
-                      nextEmission] at emitted
-                    injection emitted with statements_eq
-                    subst statements
-                    exact .cons incrementSafe nextSafe
+            lowering_cases emitted [Direct.emitBasicBlock] with increment nextStatements
+            subst emitted
+            exact .cons
+              (declarationFreeStatement_declaredNamesAvoid (emitIncrement_declarationFree hincrement))
+              (emitBasicBlock_declaredNamesAvoid separation hnextStatements)
     | .dec fvarId count check persistent objects next purity =>
         cases persistent with
         | true =>
@@ -911,249 +606,43 @@ mutual
             exact emitBasicBlock_declaredNamesAvoid
               separation nextEmission
         | false =>
-            cases decrementEmission :
-                Direct.emitDecrement
-                  context fvarId count check objects with
-            | error error =>
-                simp only [Direct.emitBasicBlock, decrementEmission]
-                  at emitted
-                cases emitted
-            | ok decrement =>
-                cases nextEmission :
-                    Direct.emitBasicBlock context next with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, decrementEmission,
-                      nextEmission] at emitted
-                    cases emitted
-                | ok nextStatements =>
-                    have decrementSafe :
-                        DeclaredNamesAvoidStatement
-                          selectedName decrement :=
-                      declarationFreeStatement_declaredNamesAvoid
-                        (emitDecrement_declarationFree decrementEmission)
-                    have nextSafe :=
-                      emitBasicBlock_declaredNamesAvoid
-                        separation nextEmission
-                    simp only [Direct.emitBasicBlock, decrementEmission,
-                      nextEmission] at emitted
-                    injection emitted with statements_eq
-                    subst statements
-                    exact .cons decrementSafe nextSafe
+            lowering_cases emitted [Direct.emitBasicBlock] with decrement nextStatements
+            subst emitted
+            exact .cons
+              (declarationFreeStatement_declaredNamesAvoid (emitDecrement_declarationFree hdecrement))
+              (emitBasicBlock_declaredNamesAvoid separation hnextStatements)
     | .del fvarId next purity =>
-        cases localEmission : context.local fvarId with
-        | error error =>
-            simp only [Direct.emitBasicBlock, localEmission] at emitted
-            cases emitted
-        | ok value =>
-            cases nextEmission :
-                Direct.emitBasicBlock context next with
-            | error error =>
-                simp only [Direct.emitBasicBlock, localEmission,
-                  nextEmission] at emitted
-                cases emitted
-            | ok nextStatements =>
-                have nextSafe :=
-                  emitBasicBlock_declaredNamesAvoid separation nextEmission
-                simp only [Direct.emitBasicBlock, localEmission,
-                  nextEmission] at emitted
-                injection emitted with statements_eq
-                subst statements
-                exact .cons (.expression _) nextSafe
+        lowering_cases emitted [Direct.emitBasicBlock] with _ nextStatements
+        subst emitted
+        exact .cons (.expression _) (emitBasicBlock_declaredNamesAvoid separation hnextStatements)
     | .setTag fvarId tag next purity =>
-        cases localEmission : context.local fvarId with
-        | error error =>
-            simp only [Direct.emitBasicBlock, localEmission] at emitted
-            cases emitted
-        | ok value =>
-            cases tagEmission : Direct.natLiteral context tag with
-            | error error =>
-                simp only [Direct.emitBasicBlock, localEmission,
-                  tagEmission] at emitted
-                cases emitted
-            | ok tagExpression =>
-                cases nextEmission :
-                    Direct.emitBasicBlock context next with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, localEmission,
-                      tagEmission, nextEmission] at emitted
-                    cases emitted
-                | ok nextStatements =>
-                    have nextSafe :=
-                      emitBasicBlock_declaredNamesAvoid
-                        separation nextEmission
-                    simp only [Direct.emitBasicBlock, localEmission,
-                      tagEmission, nextEmission] at emitted
-                    injection emitted with statements_eq
-                    subst statements
-                    exact .cons (.expression _) nextSafe
-    | .oset objectId index argument next purity =>
-        cases objectEmission : context.local objectId with
-        | error error =>
-            simp only [Direct.emitBasicBlock, objectEmission] at emitted
-            cases emitted
-        | ok object =>
-            cases valueEmission : Direct.emitArg context argument with
-            | error error =>
-                simp only [Direct.emitBasicBlock, objectEmission,
-                  valueEmission] at emitted
-                cases emitted
-            | ok value =>
-                cases indexEmission : Direct.natLiteral context index with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, objectEmission,
-                      valueEmission, indexEmission] at emitted
-                    cases emitted
-                | ok indexExpression =>
-                    cases nextEmission :
-                        Direct.emitBasicBlock context next with
-                    | error error =>
-                        simp only [Direct.emitBasicBlock, objectEmission,
-                          valueEmission, indexEmission, nextEmission]
-                          at emitted
-                        cases emitted
-                    | ok nextStatements =>
-                        have nextSafe :=
-                          emitBasicBlock_declaredNamesAvoid
-                            separation nextEmission
-                        simp only [Direct.emitBasicBlock, objectEmission,
-                          valueEmission, indexEmission, nextEmission]
-                          at emitted
-                        injection emitted with statements_eq
-                        subst statements
-                        exact .cons (.expression _) nextSafe
-    | .uset objectId index valueId next purity =>
-        cases objectEmission : context.local objectId with
-        | error error =>
-            simp only [Direct.emitBasicBlock, objectEmission] at emitted
-            cases emitted
-        | ok object =>
-            cases valueEmission : context.local valueId with
-            | error error =>
-                simp only [Direct.emitBasicBlock, objectEmission,
-                  valueEmission] at emitted
-                cases emitted
-            | ok value =>
-                cases indexEmission : Direct.natLiteral context index with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, objectEmission,
-                      valueEmission, indexEmission] at emitted
-                    cases emitted
-                | ok indexExpression =>
-                    cases nextEmission :
-                        Direct.emitBasicBlock context next with
-                    | error error =>
-                        simp only [Direct.emitBasicBlock, objectEmission,
-                          valueEmission, indexEmission, nextEmission]
-                          at emitted
-                        cases emitted
-                    | ok nextStatements =>
-                        have nextSafe :=
-                          emitBasicBlock_declaredNamesAvoid
-                            separation nextEmission
-                        simp only [Direct.emitBasicBlock, objectEmission,
-                          valueEmission, indexEmission, nextEmission]
-                          at emitted
-                        injection emitted with statements_eq
-                        subst statements
-                        exact .cons (.expression _) nextSafe
+        lowering_cases emitted [Direct.emitBasicBlock] with _ _ nextStatements
+        subst emitted
+        exact .cons (.expression _) (emitBasicBlock_declaredNamesAvoid separation hnextStatements)
+    | .oset _ _ _ _ _
+    | .uset _ _ _ _ _ =>
+        lowering_cases emitted [Direct.emitBasicBlock] with _ _ _ nextStatements
+        subst emitted
+        exact .cons (.expression _) (emitBasicBlock_declaredNamesAvoid separation hnextStatements)
     | .sset objectId wordIndex offset valueId type next purity =>
-        cases updateEmission :
-            Direct.emitScalarUpdate
-              context objectId wordIndex offset valueId type with
-        | error error =>
-            simp only [Direct.emitBasicBlock, updateEmission] at emitted
-            cases emitted
-        | ok update =>
-            cases nextEmission :
-                Direct.emitBasicBlock context next with
-            | error error =>
-                simp only [Direct.emitBasicBlock, updateEmission,
-                  nextEmission] at emitted
-                cases emitted
-            | ok nextStatements =>
-                have updateSafe :
-                    DeclaredNamesAvoidStatement selectedName update :=
-                  declarationFreeStatement_declaredNamesAvoid
-                    (emitScalarUpdate_declarationFree updateEmission)
-                have nextSafe :=
-                  emitBasicBlock_declaredNamesAvoid separation nextEmission
-                simp only [Direct.emitBasicBlock, updateEmission,
-                  nextEmission] at emitted
-                injection emitted with statements_eq
-                subst statements
-                exact .cons updateSafe nextSafe
+        lowering_cases emitted [Direct.emitBasicBlock] with update nextStatements
+        subst emitted
+        exact .cons
+          (declarationFreeStatement_declaredNamesAvoid (emitScalarUpdate_declarationFree hupdate))
+          (emitBasicBlock_declaredNamesAvoid separation hnextStatements)
     | .cases caseData =>
-        cases casesEmission : Direct.emitCases context caseData with
-        | error error =>
-            simp only [Direct.emitBasicBlock, casesEmission] at emitted
-            cases emitted
-        | ok caseStatement =>
-            have caseSafe :=
-              emitCases_declaredNamesAvoid separation casesEmission
-            simp only [Direct.emitBasicBlock, casesEmission] at emitted
-            injection emitted with statements_eq
-            subst statements
-            exact .cons caseSafe .nil
+        lowering_cases emitted [Direct.emitBasicBlock] with caseStatement
+        subst emitted
+        exact .cons (emitCases_declaredNamesAvoid separation hcaseStatement) .nil
     | .return fvarId =>
-        cases localEmission : context.local fvarId with
-        | error error =>
-            simp only [Direct.emitBasicBlock, localEmission] at emitted
-            cases emitted
-        | ok value =>
-            simp only [Direct.emitBasicBlock, localEmission] at emitted
-            injection emitted with statements_eq
-            subst statements
-            exact .cons (.returnSome _) .nil
+        lowering_cases emitted [Direct.emitBasicBlock] with _
+        subst emitted
+        exact .cons (.returnSome _) .nil
     | .jmp fvarId arguments =>
-        cases joinLookup : context.joinInfo fvarId with
-        | none =>
-            simp only [Direct.emitBasicBlock, joinLookup] at emitted
-            cases emitted
-        | some join =>
-            cases arity :
-                arguments.size != join.params.size with
-            | true =>
-                simp only [Direct.emitBasicBlock, joinLookup, arity,
-                  ite_true] at emitted
-                cases emitted
-            | false =>
-                cases valuesEmission : Direct.emitArgs context arguments with
-                | error error =>
-                    simp only [Direct.emitBasicBlock, joinLookup, arity,
-                      Bool.false_eq_true, ↓reduceIte, valuesEmission]
-                      at emitted
-                    cases emitted
-                | ok values =>
-                    cases assignmentEmission :
-                        (join.params.toList.zip values).mapM
-                          (fun assignment => do
-                            return Surface.Statement.assign
-                              (← Direct.parameterExpression assignment.1)
-                              assignment.2) with
-                    | error error =>
-                        simp only [Direct.emitBasicBlock, joinLookup,
-                          arity, Bool.false_eq_true, ↓reduceIte,
-                          valuesEmission, Bind.bind, Except.bind] at emitted
-                        erw [assignmentEmission] at emitted
-                        cases emitted
-                    | ok assignments =>
-                        have assignmentsSafe :
-                            DeclaredNamesAvoidStatements
-                              selectedName assignments :=
-                          declarationFreeStatements_declaredNamesAvoid
-                            (jumpAssignments_declarationFree
-                              assignmentEmission)
-                        simp only [Direct.emitBasicBlock, joinLookup,
-                          arity, Bool.false_eq_true, ↓reduceIte,
-                          valuesEmission, Bind.bind, Except.bind] at emitted
-                        erw [assignmentEmission] at emitted
-                        injection emitted with statements_eq
-                        subst statements
-                        exact assignmentsSafe.append
-                          (.cons
-                            (.gotoStatement
-                              (Direct.binderName join.binderName))
-                            .nil)
+        obtain ⟨join, _, _, -, -, -, hassignments, rfl⟩ := Direct.emitBasicBlock_jmp_ok emitted
+        exact (declarationFreeStatements_declaredNamesAvoid
+          (jumpAssignments_declarationFree hassignments)).append
+            (.cons (.gotoStatement (Direct.binderName join.binderName)) .nil)
     | .unreach type =>
         simp only [Direct.emitBasicBlock] at emitted
         injection emitted with statements_eq
@@ -1179,93 +668,33 @@ mutual
       DeclaredNamesAvoidStatements selectedName statements := by
     match code with
     | .jp (.mk type name params value bodyCode) next =>
-        cases bodyEmission : Direct.emitCode context bodyCode with
-        | error error =>
-            simp only [Direct.emitJoinPoints, bodyEmission] at emitted
-            cases emitted
-        | ok body =>
-            cases restEmission :
-                Direct.emitJoinPoints context next with
-            | error error =>
-                simp only [Direct.emitJoinPoints, bodyEmission,
-                  restEmission] at emitted
-                cases emitted
-            | ok rest =>
-                have bodySafe :=
-                  emitCode_declaredNamesAvoid separation bodyEmission
-                have restSafe :=
-                  emitJoinPoints_declaredNamesAvoid
-                    separation restEmission
-                simp only [Direct.emitJoinPoints, bodyEmission,
-                  restEmission] at emitted
-                injection emitted with statements_eq
-                subst statements
-                exact .cons
-                  (.label (Direct.binderName name)
-                    (.cons bodySafe .nil))
-                  restSafe
-    | .let declaration next =>
+        lowering_cases emitted [Direct.emitJoinPoints] with body rest
+        subst emitted
+        exact .cons
+          (.label (Direct.binderName name) (.cons (emitCode_declaredNamesAvoid separation hbody) .nil))
+          (emitJoinPoints_declaredNamesAvoid separation hrest)
+    | .let _ next
+    | .oset _ _ _ next _
+    | .uset _ _ _ next _
+    | .sset _ _ _ _ _ next _
+    | .setTag _ _ next _
+    | .inc _ _ _ _ next _
+    | .dec _ _ _ _ _ next _
+    | .del _ next _ =>
         have nextEmission :
             Direct.emitJoinPoints context next = .ok statements := by
           simpa only [Direct.emitJoinPoints] using emitted
         exact emitJoinPoints_declaredNamesAvoid separation nextEmission
     | .fun declaration next purity =>
         cases purity
-    | .jmp fvarId arguments =>
+    | .jmp _ _
+    | .cases _
+    | .return _
+    | .unreach _ =>
         simp only [Direct.emitJoinPoints] at emitted
         injection emitted with statements_eq
         subst statements
         exact .nil
-    | .cases caseData =>
-        simp only [Direct.emitJoinPoints] at emitted
-        injection emitted with statements_eq
-        subst statements
-        exact .nil
-    | .return fvarId =>
-        simp only [Direct.emitJoinPoints] at emitted
-        injection emitted with statements_eq
-        subst statements
-        exact .nil
-    | .unreach type =>
-        simp only [Direct.emitJoinPoints] at emitted
-        injection emitted with statements_eq
-        subst statements
-        exact .nil
-    | .oset objectId index argument next purity =>
-        have nextEmission :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using emitted
-        exact emitJoinPoints_declaredNamesAvoid separation nextEmission
-    | .uset objectId index valueId next purity =>
-        have nextEmission :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using emitted
-        exact emitJoinPoints_declaredNamesAvoid separation nextEmission
-    | .sset objectId wordIndex offset valueId type next purity =>
-        have nextEmission :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using emitted
-        exact emitJoinPoints_declaredNamesAvoid separation nextEmission
-    | .setTag fvarId tag next purity =>
-        have nextEmission :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using emitted
-        exact emitJoinPoints_declaredNamesAvoid separation nextEmission
-    | .inc fvarId count check persistent next purity =>
-        have nextEmission :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using emitted
-        exact emitJoinPoints_declaredNamesAvoid separation nextEmission
-    | .dec fvarId count check persistent objects next purity =>
-        have nextEmission :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using emitted
-        exact emitJoinPoints_declaredNamesAvoid separation nextEmission
-    | .del fvarId next purity =>
-        have nextEmission :
-            Direct.emitJoinPoints context next = .ok statements := by
-          simpa only [Direct.emitJoinPoints] using emitted
-        exact emitJoinPoints_declaredNamesAvoid separation nextEmission
 
   termination_by 6 * sizeOf code + 3
   decreasing_by
@@ -1284,41 +713,12 @@ mutual
       (emitted :
         Direct.emitCode context code = .ok statement) :
       DeclaredNamesAvoidStatement selectedName statement := by
-    cases declarationEmission :
-        Direct.declareVariables context code with
-    | error error =>
-        simp only [Direct.emitCode, declarationEmission] at emitted
-        cases emitted
-    | ok declarations =>
-        cases basicEmission :
-            Direct.emitBasicBlock context code with
-        | error error =>
-            simp only [Direct.emitCode, declarationEmission,
-              basicEmission] at emitted
-            cases emitted
-        | ok basic =>
-            cases joinEmission :
-                Direct.emitJoinPoints context code with
-            | error error =>
-                simp only [Direct.emitCode, declarationEmission,
-                  basicEmission, joinEmission] at emitted
-                cases emitted
-            | ok joins =>
-                have declarationsSafe :=
-                  declareVariables_declaredNamesAvoid
-                    separation.binder_ne declarationEmission
-                have basicSafe :=
-                  emitBasicBlock_declaredNamesAvoid
-                    separation basicEmission
-                have joinsSafe :=
-                  emitJoinPoints_declaredNamesAvoid
-                    separation joinEmission
-                simp only [Direct.emitCode, declarationEmission,
-                  basicEmission, joinEmission] at emitted
-                injection emitted with statement_eq
-                subst statement
-                exact .codeBlock
-                  ((declarationsSafe.append basicSafe).append joinsSafe)
+    lowering_cases emitted [Direct.emitCode] with declarations basic joins
+    subst emitted
+    exact .codeBlock
+      (((declareVariables_declaredNamesAvoid separation.binder_ne hdeclarations).append
+          (emitBasicBlock_declaredNamesAvoid separation hbasic)).append
+        (emitJoinPoints_declaredNamesAvoid separation hjoins))
 
   termination_by 6 * sizeOf code + 5
   decreasing_by

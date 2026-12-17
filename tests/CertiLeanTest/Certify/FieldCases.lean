@@ -19,17 +19,25 @@ parameter claims the constructor shape of the discriminant at the path of fields
 `machineReaderClosed` are copies of `Std.Http.Protocol.H1.Reader.isClosed` and
 `Std.Http.Protocol.H1.Machine.isReaderClosed`, with the same IR: a byte parameter, the direction,
 that the body does not read, then a `cases` with a default alternative on the state of a reader, a
-field of the parameter and a field of a field of it, whose type has eight constructors.
+field of the parameter and a field of a field of it. That state type had eight constructors in
+Lean 4.35 and has seven in Lean 4.37.
 `writerClosed` is a copy of `Std.Http.Protocol.H1.Writer.isClosed` (the state is field `2`),
 `machineWriterClosed` one of the private `Machine.isWriterClosed` (field `2` of field `1`), and
-`readerFailed` one of `Std.Http.Protocol.H1.Reader.hasFailed`, whose arm is a constructor with a
-field. `closedOr` reads its scalar parameter. `awaitingContinue` has the body of
+`machineFailed` copies the current `Std.Http.Protocol.H1.Machine.failed`, inspecting its
+`error` field. Lean 4.37 removed `Reader.State.failed` and `Reader.hasFailed`, so the earlier
+`readerFailed` copy is removed from this test. Current `setFailure` closes the reader and records
+the machine error. The new copied query must pass the same explicit field-claim checks below;
+its current emitted shape must be checked in the replay. `closedOr` reads its scalar parameter.
+`awaitingContinue` has the body of
 `Std.Http.Protocol.H1.Machine.isReaderAwaitingContinue`: the `cases` on the state of the reader
 of the machine is in an arm of a `cases` on the direction, a byte that the emitter tests with an
 `if`; `emptyWhen` has such a `cases` on a parameter. `firstHeadUInt32` reads a field in an arm of
 its `cases` on a field and unboxes it, certified. `firstHead` returns the field it reads with a
 nonpersistent `inc`, and `pickEmpty` has an object `cases` in both arms of a `cases` on a byte;
 both stay not certified.
+
+The compiler-shape observations are from Lean 4.35. The Lean 4.37 tests below check
+the current recordings; `machineFailed` is a new case for 4.37.
 
 The examples at the end are instances of the claims: a heap object whose field `0` is
 `lean_box(0)` meets the claim of a constructor shape at the path `[0]`.
@@ -113,16 +121,23 @@ open Std.Http.Protocol.H1 in
 certilean machineWriterClosed
 
 open Std.Http.Protocol.H1 in
-/-- Whether a reader has failed, a copy of `Std.Http.Protocol.H1.Reader.hasFailed`: the arm is a
-constructor with a field. -/
-@[inline] def readerFailed {dir : Direction} (reader : Reader dir) : Bool :=
-  match reader.state with
-  | .failed _ => true
-  | _ => false
+/-- A copy of Lean 4.37 `Machine.failed`, replacing the removed `Reader.hasFailed` copy.
+The old `Reader.State.failed` constructor no longer exists. -/
+@[inline] def machineFailed {dir : Direction} (machine : Machine dir) : Bool :=
+  machine.error.isSome
+
+open Std.Http.Protocol.H1 in
+/-- The copied current function has exactly the upstream source meaning. -/
+example {dir : Direction} (machine : Machine dir) :
+    machineFailed machine = Machine.failed machine := rfl
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
-certilean readerFailed
+certilean machineFailed
+
+/-- Require both field-shaped and field-typed claims for the current failure query. -/
+example := (machineFailed.certified.refines : FieldShapedCallRefines _ _ _ _ _ _ _ _ _)
+example := (machineFailed.certified.typed : FieldTypedCallRefines _ _ _ _ _ _ _ _ _)
 
 open Std.Http.Protocol.H1 in
 /-- Whether a receiving reader is closed, else `flag`: a scalar parameter before the object one,

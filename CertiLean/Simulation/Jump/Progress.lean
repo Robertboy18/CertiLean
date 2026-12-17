@@ -614,10 +614,7 @@ def RefinedJumpArgumentsExecution.stepFVar
       targetMemory finalMemory relation where
   argumentsEvaluated :=
     .cons (.fvar sourceRead) tail.argumentsEvaluated
-  argumentsEmitted := by
-    simp only [List.mapM_cons, Direct.emitArg, argumentEmission]
-    rw [tail.argumentsEmitted]
-    rfl
+  argumentsEmitted := Readiness.mapM_cons_of_ok argumentEmission tail.argumentsEmitted
   assignments :=
     .step relation parameterEmission parameterTarget targetLocalsMatch
       valueRelated
@@ -883,13 +880,8 @@ def RefinedJumpArgumentsExecution.stepErased
       targetMemory finalMemory relation where
   argumentsEvaluated :=
     .cons .erased tail.argumentsEvaluated
-  argumentsEmitted := by
-    simp only [List.mapM_cons]
-    rw [
-      CertiLean.EmitC.SemanticBridge.emitArg_erased
-        zeroEmission,
-      tail.argumentsEmitted]
-    rfl
+  argumentsEmitted :=
+    Readiness.mapM_cons_of_ok (SemanticBridge.emitArg_erased zeroEmission) tail.argumentsEmitted
   assignments :=
     RefinedJumpAssignmentExecution.stepErased relation
       parameterEmission parameterTarget targetLocalsMatch

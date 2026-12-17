@@ -11,7 +11,7 @@ import CertiLean.Tactic.Header.NatCompare
 # The execution of `lean_uintN_of_nat` on a small `Nat` at call targets
 
 The header rows of `UInt8.ofNat` to `USize.ofNat` (`lean_uint8_of_nat` to `lean_usize_of_nat`,
-lean.h:2154, 2192, 2229, 2267, 2313, Lean 4.35.0) for the Clight1 body
+lean.h:2252, 2290, 2327, 2365, 2443, Lean 4.37.0) for the Clight1 body
 `OfNatClight.clight1OfNatFunction`:
 
 * `computes_uintOfNat_small`: on the tagged scalar of every `n < 2 ^ 63`, the function of every kind

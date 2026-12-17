@@ -117,4 +117,20 @@ theorem toneBody_run
 
 end CallRun
 
+/-! ## Calling `toneOf` from a fresh entry -/
+
+/-- The identifier of the entry, `certilean_entry`. -/
+def entryIdentifier : Clight.Ident :=
+  LP64ClightContext.sourceIdentifier "certilean_entry"
+
+/-- `entryIdentifier` names no definition of `assembled`. -/
+theorem entryIdentifier_fresh : entryIdentifier ∉ assembled.definitions.map Prod.fst := by
+  decide +kernel
+
+/-- The lowered callee takes one `uint8_t` and returns a `uint32_t`. -/
+theorem toneOfLowered_signature :
+    toneOfLowered.function.parameters.map Prod.snd = [uint8Type] ∧
+      toneOfLowered.function.returnType = uint32Type :=
+  ⟨by kernel_rfl, by kernel_rfl⟩
+
 end CertiLean.EndToEnd.ToneOf

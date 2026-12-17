@@ -191,8 +191,8 @@ theorem chainOfNestedHeld
       returnType caller signatures frame finalHeadroom resetCalls
       (headroom + innerCost + innerSw.masked.length + sw.masked.length) fact (.jp decl next) := by
   have inner :=
-    NestedResetReady.held (headroom := headroom) (guarded := []) (outerToken := token.fvarId)
-      (outerFlag := flag.fvarId) (outerMasked := sw.masked)
+    NestedResetReadyWith.held (scalar := false) (headroom := headroom) (guarded := [])
+      (outerToken := token.fvarId) (outerFlag := flag.fvarId) (outerMasked := sw.masked)
       (pre := fun _ => True) innerSwitch innerParams innerTyped innerDeclarationType
       innerDiscriminantType innerReleasedFresh innerCheckReleased innerCheckFresh innerTokenFresh
       innerFlagFresh innerDistinct outerFresh (fun _ member => absurd member List.not_mem_nil)
@@ -389,11 +389,12 @@ theorem chainOfNestedHolder
       returnType caller signatures frame finalHeadroom resetCalls
       (midHeadroom + midSw.masked.length + sw.masked.length) fact (.jp decl next) := by
   have mid :=
-    NestedResetReady.holder (headroom := midHeadroom) (guarded := guarded)
+    NestedResetReadyWith.holder (scalar := false) (headroom := midHeadroom) (guarded := guarded)
       (outerToken := token.fvarId) (outerFlag := flag.fvarId) (outerMasked := sw.masked)
       midSwitch midParams midTyped midDeclarationType midDiscriminantType midReleasedFresh
       midCheckReleased midCheckFresh midTokenFresh midFlagFresh midDistinct midOuterFresh
-      midGuardedFresh midBodyValue midReads midNonempty midPositions midReadsFresh midInnerPreWrite
+      midGuardedFresh midBodyValue (.ofReads midReads) (fun read => absurd read midReads.not_sproj)
+      midNonempty midPositions midReadsFresh midInnerPreWrite
       midInnerPreErasure midHolderReorder midReuseSwitch midReuseTarget midReuseParams midFlagType
       midReference midFits midConsumedArgs midConsumedTypes midSlowReorder midAllocFresh
       midKeptPairs midStoredPositions midFastReorder midZFresh midReuseFresh midGuardedReuseFresh

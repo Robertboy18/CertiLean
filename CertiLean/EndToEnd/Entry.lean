@@ -146,6 +146,36 @@ def entryProgram (program : CheckedProgram) (identifier : Clight.Ident)
   composites := program.composites
   compositeCheck := program.compositeCheck
 
+/-- An initial state calls the appended entry on no arguments in the extended program's initial
+memory. No freshness assumption is needed to identify the entry itself. -/
+theorem entryProgram_initial_iff {program : CheckedProgram} {entry : Clight.Ident}
+    {function : Clight.Function} {runtime : Concrete.Runtime.Interface}
+    {state : ClightSemantics.State (clightModel (entryProgram program entry function) runtime)} :
+    ClightSemantics.InitialState (clightModel (entryProgram program entry function) runtime)
+      (entryProgram program entry function).input state ↔
+    ∃ memory, Global.initialMemory (entryProgram program entry function).input = some memory ∧
+      ClightSemantics.functionType function = .function [] (.int .i32 .signed Clight.noAttr)
+        Clight.defaultCallingConvention ∧ state = .calling (.internal function) [] .stop memory := by
+  let model := clightModel (entryProgram program entry function) runtime
+  let block := (Global.ofProgram program.input).nextBlock
+  have appended := ofProgram_zeroParameterProgram program.input entry function
+  have symbol : model.findSymbol (entryProgram program entry function).input.main = some block := by
+    change (Global.ofProgram (zeroParameterProgram program.input entry function)).findSymbol entry = _
+    rw [appended, Global.add_findSymbol_self]
+  have found : model.findFunctionPointer block = some (.internal function) := by
+    change (Global.ofProgram (zeroParameterProgram program.input entry function)).findFunctionPointer block = _
+    unfold Global.Environment.findFunctionPointer
+    rw [appended, Global.add_findDefinition_self]
+  constructor
+  · intro initial
+    cases initial with
+    | main initialized resolved called typed =>
+      cases Option.some.inj (symbol.symm.trans resolved)
+      cases Option.some.inj (found.symm.trans called)
+      exact ⟨_, initialized, typed, rfl⟩
+  · rintro ⟨memory, initialized, typed, rfl⟩
+    exact .main initialized symbol found typed
+
 /-- **A run to a final state.** From the state `state` of the concrete Clight model of `program`
 at the runtime interface `runtime`, the Clight steps at `Clight1FunctionEntry` reach a final
 state (`ClightSemantics.FinalState`) with result `word`. The traces of the run are not stated.
@@ -226,6 +256,39 @@ def callEntryOn (callee temp : Clight.Ident) (function : Clight.Function)
         (.call (some temp) (.variable callee (ClightSemantics.functionType function)) arguments))
       (.sequence .skip (.return (some result)))
 
+/-- The wrapper calls the named function after five silent steps. It does not allocate memory
+or require the callee to return. The saved frame contains the wrapper's remaining `return`. -/
+theorem callEntryOn_calls {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
+    {callee temp : Clight.Ident} {function : Clight.Function} {arguments : List Clight.Expr}
+    {values : List Concrete.Value} (result : Clight.Expr)
+    (evaluated : ∀ locals temps memory,
+      ClightSemantics.EvalExprList (clightModel program runtime) locals temps memory arguments
+        (function.parameters.map Prod.snd) values)
+    (member : (callee, .function (.internal function)) ∈ program.input.definitions)
+    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
+    (memory : Memory.State) (base : ClightSemantics.Continuation (clightModel program runtime)) :
+    let model := clightModel program runtime
+    let wrapper := callEntryOn callee temp function arguments result
+    let locals := ClightSemantics.emptyLocalEnvironment model
+    let temps := ClightSemantics.createUndefinedTemps model wrapper.temporaries
+    ClightSemantics.Steps model (Clight1FunctionEntry program runtime)
+      (.calling (.internal wrapper) [] base memory) (List.replicate 5 runtime.emptyTrace)
+      (.calling (.internal function) values (.call (some temp) wrapper locals temps
+        (.sequence (.sequence .skip (.return (some result))) base)) memory) := by
+  obtain ⟨block, symbol, definition⟩ : ∃ block,
+      (Global.ofProgram program.input).findSymbol callee = some block ∧
+      (Global.ofProgram program.input).findDefinition block = some (.function (.internal function)) :=
+    Global.ofDefinitions_member_resolution _ _ namesNodup _ _ member
+  have found : (Global.ofProgram program.input).findFunction (.pointer block Offset.zero) =
+      some (.internal function) := by
+    simp [Global.Environment.findFunction, Global.Environment.findFunctionPointer, definition]
+  let wrapper := callEntryOn callee temp function arguments result
+  have entering : Clight1FunctionEntry program runtime wrapper [] memory
+      (ClightSemantics.emptyLocalEnvironment _) (ClightSemantics.createUndefinedTemps _ wrapper.temporaries)
+      memory := .intro memory (by simp [wrapper, callEntryOn]) (.nil _ _) (.nil _) rfl
+  exact .cons (.internalFunction entering) (.cons .sequence (.cons .sequence (.cons .skipSequence
+    (.cons (.call rfl (.lvalue (.global rfl symbol) rfl) (evaluated _ _ _) found rfl) (.refl _)))))
+
 /-- **The entry that calls a function on argument expressions and returns an expression runs from
 every initial state to its result.** Let `callee` name the internal function `function` in the
 definitions of `program`, whose names are distinct, and `entry` name none of them. Let the
@@ -277,78 +340,33 @@ theorem entryProgram_runs_on {program : CheckedProgram}
     RunsToFinal (entryProgram program entry (callEntryOn callee temp function arguments result))
       runtime state word := by
   let entryFunction := callEntryOn callee temp function arguments result
-  cases initial with
-  | @main memory block called hmemory hsymbol hfunction htype =>
-      have appended := ofProgram_zeroParameterProgram program.input entry entryFunction
-      change (Global.ofProgram (zeroParameterProgram program.input entry entryFunction)).findSymbol
-        entry = _ at hsymbol
-      rw [appended, Global.add_findSymbol_self] at hsymbol
-      cases hsymbol
-      change (Global.ofProgram (zeroParameterProgram program.input entry
-        entryFunction)).findFunctionPointer _ = _ at hfunction
-      unfold Global.Environment.findFunctionPointer at hfunction
-      rw [appended, Global.add_findDefinition_self] at hfunction
-      cases hfunction
-      obtain ⟨block, symbol, definition⟩ :
-          ∃ block, (Global.ofProgram program.input).findSymbol callee = some block ∧
-            (Global.ofProgram program.input).findDefinition block =
-              some (.function (.internal function)) :=
-        Global.ofDefinitions_member_resolution _ _ namesNodup _ _ member
-      have found :
-          (Global.ofProgram program.input).findFunction (.pointer block Offset.zero) =
-            some (.internal function) := by
-        simp [Global.Environment.findFunction, Global.Environment.findFunctionPointer, definition]
-      let model := clightModel program runtime
-      let locals : ClightSemantics.LocalEnvironment model :=
-        ClightSemantics.emptyLocalEnvironment model
-      let temps : ClightSemantics.TempEnvironment model :=
-        ClightSemantics.createUndefinedTemps model entryFunction.temporaries
-      let rest : ClightSemantics.Continuation model :=
-        .sequence (.sequence .skip (.return (some result))) .stop
-      obtain ⟨traces, finalMemory, value, run, evaluates⟩ :=
-        returns memory (.call (some temp) entryFunction locals temps rest) trivial
-      have lookup : (temps.set temp value) temp = some value := by
-        simp only [ClightSemantics.TempEnvironment.set, ite_true]
-      obtain ⟨resultValue, evaluation, converted⟩ := evaluates (temps.set temp value) lookup
-      have entering :
-          Clight1FunctionEntry program runtime entryFunction [] memory locals temps memory :=
-        .intro memory (by simp [entryFunction, callEntryOn]) (.nil _ _) (.nil _) rfl
-      have call :
-          ClightSemantics.CallResolution model locals temps memory
-            (.variable callee (ClightSemantics.functionType function))
-            arguments (function.parameters.map Prod.snd) function.returnType
-            function.callingConvention values (.internal function) := {
-        functionValue := .pointer block Offset.zero
-        classify := rfl
-        evaluateFunction := .lvalue (.global rfl symbol) rfl
-        evaluateArguments := evaluated locals temps memory
-        findFunction := found
-        functionType := rfl }
-      have calleeRun :
-          ClightSemantics.Steps model (Clight1FunctionEntry program runtime)
-            (.calling (.internal function) values
-              (.call (some temp) entryFunction locals temps rest) memory)
-            (traces ++ [model.emptyTrace])
-            (.executing entryFunction .skip rest locals (temps.set temp value) finalMemory) :=
-        run.trans (.single .returnState)
-      have body :
-          ClightSemantics.Steps model (Clight1FunctionEntry program runtime)
-            (.calling (.internal entryFunction) [] .stop memory) _
-            (.returning (.int word) .stop finalMemory) :=
-        ClightSemantics.Steps.internal_function (model := model) entryFunction [] .stop memory memory
-          locals temps _ _
-          entering
-          (.cons .sequence
-            ((ClightSemantics.Steps.sequence_skip_resolved_call_result call calleeRun).trans
-              (.cons .skipSequence
-                (ClightSemantics.Steps.sequence_skip_return_some entryFunction result .stop locals
-                  (temps.set temp value) finalMemory finalMemory resultValue (.int word)
-                  evaluation converted rfl))))
-      exact StepRelocation.finalState_of_steps
-        (StepRelocation.ofAppend (program := program)
-          (program' := entryProgram program entry entryFunction) (runtime := runtime)
-          (definition := (entry, .function (.internal entryFunction))) rfl rfl rfl fresh)
-        body
+  obtain ⟨memory, _, _, rfl⟩ := entryProgram_initial_iff.mp initial
+  let model := clightModel program runtime
+  let locals : ClightSemantics.LocalEnvironment model := ClightSemantics.emptyLocalEnvironment model
+  let temps : ClightSemantics.TempEnvironment model :=
+    ClightSemantics.createUndefinedTemps model entryFunction.temporaries
+  let rest : ClightSemantics.Continuation model :=
+    .sequence (.sequence .skip (.return (some result))) .stop
+  obtain ⟨traces, finalMemory, value, run, evaluates⟩ :=
+    returns memory (.call (some temp) entryFunction locals temps rest) trivial
+  have lookup : (temps.set temp value) temp = some value := by
+    simp only [ClightSemantics.TempEnvironment.set, ite_true]
+  obtain ⟨resultValue, evaluation, converted⟩ := evaluates (temps.set temp value) lookup
+  have calleeRun : ClightSemantics.Steps model (Clight1FunctionEntry program runtime)
+      (.calling (.internal function) values (.call (some temp) entryFunction locals temps rest) memory)
+      (traces ++ [model.emptyTrace])
+      (.executing entryFunction .skip rest locals (temps.set temp value) finalMemory) :=
+    run.trans (.single .returnState)
+  have body : ClightSemantics.Steps model (Clight1FunctionEntry program runtime)
+      (.calling (.internal entryFunction) [] .stop memory) _
+      (.returning (.int word) .stop finalMemory) :=
+    (callEntryOn_calls result evaluated member namesNodup memory .stop).trans
+      (calleeRun.trans (.cons .skipSequence
+        (ClightSemantics.Steps.sequence_skip_return_some entryFunction result .stop locals
+          (temps.set temp value) finalMemory finalMemory resultValue (.int word) evaluation converted rfl)))
+  exact StepRelocation.finalState_of_steps
+    (StepRelocation.ofAppend (program := program) (program' := entryProgram program entry entryFunction)
+      (runtime := runtime) (definition := (entry, .function (.internal entryFunction))) rfl rfl rfl fresh) body
 
 /-- **The entry that calls a function runs from every initial state to the 32-bit word that the
 entry's `return` casts from the call's scalar `result` (the low 32 bits of a 64-bit `result`),

@@ -10,7 +10,7 @@ import CertiLean.Runtime.Header.Inline.SizeShift
 /-!
 # The Clight body of `lean_nat_shiftr`
 
-`lean_nat_shiftr` (lean.h:1813-1822, Lean 4.35.0) is the function behind the extern
+`lean_nat_shiftr` (lean.h:1910-1919, Lean 4.37.0) is the function behind the extern
 `Nat.shiftRight`:
 
     static inline lean_obj_res lean_nat_shiftr(b_lean_obj_arg a1, b_lean_obj_arg a2) {

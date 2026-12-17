@@ -730,6 +730,7 @@ theorem toList_renderParameters (parameters : List Parameter) (emptyStyle : Empt
 /-- The characters of `Linkage.render`. -/
 def Linkage.renderChars : Linkage → List Char
   | .plain => []
+  | .fromHeader _ => []
   | .internal => chars% "static "
   | .exported => chars% "LEAN_EXPORT "
   | .external => chars% "extern "

@@ -486,14 +486,9 @@ theorem exists_papSetterRuns_of_boxSetup
       · obtain ⟨rest⟩ := rest
         exact ⟨.cons setupSteps execution rest⟩
 
-/--
-`exists_papSetterRuns_of_boxSetup` over the entries `surfaceArguments.zipIdx.zip loweredArguments`
-of `lowerClosureSetEntries_zipIdx`, whose indices start at `0`, for a list `values` of length
-`surfaceArguments.length`, provided `loweredArguments` is at least as long as `surfaceArguments`,
-`surfaceArguments.length ≤ numFixed` and the first `surfaceArguments.length` slots of
-`closureBlock` are writable in `virtual`.
--/
-theorem exists_papSetterRuns_of_boxSetup_zipIdx
+section PapSetterRuns
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -532,6 +527,17 @@ theorem exists_papSetterRuns_of_boxSetup_zipIdx
                     (.executing caller .skip continuation locals
                       (temps.set temporary (.long Word64.one)) callMemory))
     {setupOf : (Surface.Expr × Nat) × Clight.Expr → List Clight.Statement}
+
+include setting boxRuns
+
+/--
+`exists_papSetterRuns_of_boxSetup` over the entries `surfaceArguments.zipIdx.zip loweredArguments`
+of `lowerClosureSetEntries_zipIdx`, whose indices start at `0`, for a list `values` of length
+`surfaceArguments.length`, provided `loweredArguments` is at least as long as `surfaceArguments`,
+`surfaceArguments.length ≤ numFixed` and the first `surfaceArguments.length` slots of
+`closureBlock` are writable in `virtual`.
+-/
+theorem exists_papSetterRuns_of_boxSetup_zipIdx
     {targetIdentifier : Clight.Ident}
     {targetBlock closureBlock : Block}
     {numFixed : Nat}
@@ -613,44 +619,6 @@ in `memory`: the virtual memory and the actual memory both start at `assignedMem
 header reads, writable slots, target read and variable-argument reads come from `memory`.
 -/
 theorem exists_papSetterRuns_of_boxSetup_of_assign
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {boundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output
-        resolved boundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {header :
-      PartialApplicationHeaderClight.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader}
-    {function : Clight.Function}
-    {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {temps : ClightSemantics.TempEnvironment (clightModel program runtime)}
-    (setting : Closure.PapSetterSetting certified program runtime header function locals)
-    {functionEntry : ClightSemantics.FunctionEntry (clightModel program runtime)}
-    {boxStatement : Clight.Ident → Clight.Statement}
-    {boxTemps : List Clight.Ident}
-    (boxRuns :
-      ∀ temporary, temporary ∈ boxTemps →
-        ∀ (temps : ClightSemantics.TempEnvironment (clightModel program runtime))
-          (memory : Memory.State),
-          ∃ callMemory,
-            memory.PreservesExistingBlocks callMemory ∧
-              ∀ (caller : Clight.Function)
-                (continuation : ClightSemantics.Continuation (clightModel program runtime)),
-                ∃ traces,
-                  ClightSemantics.Steps (clightModel program runtime) functionEntry
-                    (.executing caller (Clight.Statement.makeSeq [boxStatement temporary])
-                      continuation locals temps memory)
-                    traces
-                    (.executing caller .skip continuation locals
-                      (temps.set temporary (.long Word64.one)) callMemory))
-    {setupOf : (Surface.Expr × Nat) × Clight.Expr → List Clight.Statement}
     {targetIdentifier : Clight.Ident}
     {targetBlock : Block}
     {numFixed : Nat}
@@ -757,44 +725,6 @@ theorem exists_papSetterRuns_of_boxSetup_of_assign
 returns the fresh closure pointer (`Closure.PapAllocationFresh`), on the destination variable `x`.
 -/
 theorem exists_papSetterRuns_of_boxSetup_of_papAllocationExecution
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {boundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output
-        resolved boundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {header :
-      PartialApplicationHeaderClight.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader}
-    {function : Clight.Function}
-    {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {temps : ClightSemantics.TempEnvironment (clightModel program runtime)}
-    (setting : Closure.PapSetterSetting certified program runtime header function locals)
-    {functionEntry : ClightSemantics.FunctionEntry (clightModel program runtime)}
-    {boxStatement : Clight.Ident → Clight.Statement}
-    {boxTemps : List Clight.Ident}
-    (boxRuns :
-      ∀ temporary, temporary ∈ boxTemps →
-        ∀ (temps : ClightSemantics.TempEnvironment (clightModel program runtime))
-          (memory : Memory.State),
-          ∃ callMemory,
-            memory.PreservesExistingBlocks callMemory ∧
-              ∀ (caller : Clight.Function)
-                (continuation : ClightSemantics.Continuation (clightModel program runtime)),
-                ∃ traces,
-                  ClightSemantics.Steps (clightModel program runtime) functionEntry
-                    (.executing caller (Clight.Statement.makeSeq [boxStatement temporary])
-                      continuation locals temps memory)
-                    traces
-                    (.executing caller .skip continuation locals
-                      (temps.set temporary (.long Word64.one)) callMemory))
-    {setupOf : (Surface.Expr × Nat) × Clight.Expr → List Clight.Statement}
     {directContext : Direct.Context}
     {loweringState : ToClight.State}
     {declaration : Lean.Compiler.LCNF.LetDecl .impure}
@@ -875,6 +805,8 @@ theorem exists_papSetterRuns_of_boxSetup_of_papAllocationExecution
   rw [destinationType, callMemory, converted] at assigned
   exact exists_papSetterRuns_of_boxSetup_of_assign setting boxRuns countFit lookup
     fresh.destinationValid allocated assigned length fits valuesLength arguments
+
+end PapSetterRuns
 
 /--
 `stateRelation_of_papLetMemoryRun` transported to a memory `actualMemory` that preserves the blocks
@@ -1006,9 +938,7 @@ theorem AllocationRemainingFVarReads.papSetterArguments_of_erased
               simpa only [List.getElem?_cons_succ] using erasedValues (index + 1) lookup) reads.2
           refine ⟨Direct.boxCall zeroExpression :: surfaceTail, .long Word64.one :: targetTail, ?_,
             by simp [targetLength], ?_, ?_⟩
-          · rw [List.mapM_cons]
-            simp only [Direct.emitArg, Direct.zeroObject, zeroEmission, emissionTail]
-            rfl
+          · exact Readiness.mapM_cons_of_ok (SemanticBridge.emitArg_erased zeroEmission) emissionTail
           · intro index surfaceArgument targetValue surfaceLookup targetLookup
             cases index with
             | zero =>
@@ -1048,9 +978,7 @@ theorem AllocationRemainingFVarReads.papSetterArguments_of_erased
           let readValue : Value := read.targetValue
           refine ⟨.local read.sourceName read.sourceSurfaceType :: surfaceTail,
             readValue :: targetTail, ?_, by simp [targetLength], ?_, ?_⟩
-          · rw [List.mapM_cons]
-            simp only [Direct.emitArg, read.argumentEmission, emissionTail]
-            rfl
+          · exact Readiness.mapM_cons_of_ok read.argumentEmission emissionTail
           · intro index surfaceArgument targetValue surfaceLookup targetLookup
             cases index with
             | zero =>

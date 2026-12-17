@@ -31,17 +31,22 @@
 # The column `absent` names the Lean versions whose library lacks the function: Lean 4.36 has no
 # `ByteArray.utf8DecodeChar?.isInvalidContinuationByte` (absent `4.36`), so its module is left out
 # there and the declared set at Lean 4.36 is every other row. The column `rejected` names the Lean
-# versions whose `certilean` rejects a row that the toolchain certifies: at Lean 4.36 the 41
+# versions whose `certilean` rejects a row that Lean 4.35 certifies: at Lean 4.36 the 41
 # `ctorIdx` rows (Lean 4.36 implements `T.ctorIdx` by `T.ctorIdx._impl`, a call of `getObjTagNat`,
 # so `recordImported` finds no compiled code of `T.ctorIdx`); they stay declared there and count as
-# `R`, and their modules are left out there. No row may be absent or rejected at the toolchain of
-# the package, where every row is kept: `scripts/corpus.py` refuses the list. The column
+# `R`, and their modules are left out there. No row may be absent or rejected at the measured
+# baseline, Lean 4.35, where every row is kept. `module` is its source module there; `module@4.37`
+# names the source module at Lean 4.37 when it moved. `successor@4.37` and `relation@4.37`
+# name a replacement and its relation to the original; its calls and measurements are separate.
+# `leading@4.37` supplies a new leading argument for both calls of an existing function. It does
+# not record a successful check: the first and last witnesses still have to elaborate. The column
 # `heartbeats` gives the `maxHeartbeats` of a row whose certification takes more than the default
 # 200000: `Std.Http.isKnownStatusCode` passes at 400000 and has it. The names of the
 # generated modules follow the groups and limits of this list (the group `Decode` at the limit 1
 # gives `Decode1` to `Decode7`) and change when the list changes; they are not an import interface:
-# import the modules that `scripts/corpus.py` prints for the current list.
-group	module	function	types	short	source	limit	absent	rejected	heartbeats
+# import the modules that `scripts/corpus.py` prints for the current list. `retired@4.37`
+# gives the reason for withdrawing an assembly witness without marking its Lean name absent.
+group	module	function	types	short	source	limit	absent	rejected	heartbeats	module@4.37	successor@4.37	relation@4.37	leading@4.37	retired@4.37
 Bool	Init.Data.Bool	Bool.and'	Bool,Bool		level3
 Bool	Init.Data.Bool	Bool.not'	Bool		level3
 Bool	Init.Data.Bool	Bool.or'	Bool,Bool		level3
@@ -74,7 +79,7 @@ SInt	Init.Data.SInt.Basic	USize.toISize	USize		level3
 Decode	Init.Data.String.Decode	ByteArray.utf8DecodeChar?.assemble₂Unchecked	UInt8,UInt8		level3	1
 Decode	Init.Data.String.Decode	ByteArray.utf8DecodeChar?.assemble₃Unchecked	UInt8,UInt8,UInt8		level3
 Decode	Init.Data.String.Decode	ByteArray.utf8DecodeChar?.assemble₄Unchecked	UInt8,UInt8,UInt8,UInt8		level3
-Decode	Init.Data.String.Decode	ByteArray.utf8DecodeChar?.isInvalidContinuationByte	UInt8		level3		4.36
+Decode	Init.Data.String.Decode	ByteArray.utf8DecodeChar?.isInvalidContinuationByte	UInt8		level3		4.36				UInt8.isUTF8ContinuationByte	Boolean complement
 Decode	Init.Data.String.Decode	ByteArray.utf8DecodeChar?.verify₂	UInt8,UInt8		level3
 Decode	Init.Data.String.Decode	ByteArray.utf8DecodeChar?.verify₃	UInt8,UInt8,UInt8		level3
 Decode	Init.Data.String.Decode	ByteArray.utf8DecodeChar?.verify₄	UInt8,UInt8,UInt8,UInt8		level3
@@ -109,12 +114,12 @@ Http	Std.Http.Protocol.H1.Message	Std.Http.Protocol.H1.Direction.swap	Std.Http.P
 Sync	Std.Sync.Broadcast	Std.Broadcast.instHashableError.hash	Std.Broadcast.Error	broadcastHash	level3
 Sync	Std.Sync.Channel	Std.CloseableChannel.instHashableError.hash	Std.CloseableChannel.Error	channelHash	level3
 BVDecide	Std.Tactic.BVDecide.Bitblast.BVExpr.Basic	Std.Tactic.BVDecide.instHashableBVBinOp.hash	Std.Tactic.BVDecide.BVBinOp	binOpHash	level3
-BVDecide	Std.Tactic.BVDecide.Bitblast.BoolExpr.Basic	Std.Tactic.BVDecide.Gate.eval	Std.Tactic.BVDecide.Gate,Bool,Bool	gateEval	level3
+BVDecide	Std.Tactic.BVDecide.Bitblast.BoolExpr.Basic	Std.Tactic.BVDecide.Gate.eval	Std.Tactic.BVDecide.Gate,Bool,Bool	gateEval	level3					Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
 BVDecide	Std.Tactic.BVDecide.LRAT.Internal.Assignment	Std.Tactic.BVDecide.LRAT.Internal.AssignValue.ofBool	Bool	assignOfBool	level3
 Time	Std.Time.Date.Unit.Weekday	Std.Time.Weekday.isWeekend	Std.Time.Weekday		level3
 Time	Std.Time.Date.Unit.Weekday	Std.Time.Weekday.next	Std.Time.Weekday		level3
 Time	Std.Time.Format.Basic	_private.Std.Time.Format.Basic.0.Std.Time.GenericFormat.DateBuilder.markerOfDayPeriod	Std.Time.DayPeriod		level3
-Time	Std.Time.Format.Basic	_private.Std.Time.Format.Basic.0.Std.Time.GenericFormat.DateBuilder.markerOfExtendedDayPeriod	Std.Time.ExtendedDayPeriod		level3
+Time	Std.Time.Format.Basic	_private.Std.Time.Format.Basic.0.Std.Time.GenericFormat.DateBuilder.markerOfExtendedDayPeriod	Std.Time.ExtendedDayPeriod		level3								(0 : Int)	its `.night` path calls `lean_obj_once_cold`, which the package does not model yet
 Time	Std.Time.Zoned.Database.Basic	Std.Time.TimeZone.convertUt	Bool		level3
 Time	Std.Time.Zoned.Database.Basic	Std.Time.TimeZone.convertWall	Bool		level3
 ConstInit	Init.Data.Char.Basic	Char.instInhabited			level3-constant
@@ -205,7 +210,7 @@ NatStd	Std.Sync.Broadcast	Std.Broadcast.Error.ctorIdx	Std.Broadcast.Error	Broadc
 NatStd	Std.Sync.Channel	Std.CloseableChannel.Error.ctorIdx	Std.CloseableChannel.Error	CloseableChannel.Error.ctorIdx	level3-nat			4.36
 NatStd	Std.Tactic.BVDecide.Bitblast.BVExpr.Basic	Std.Tactic.BVDecide.BVBinOp.ctorIdx	Std.Tactic.BVDecide.BVBinOp	BVBinOp.ctorIdx	level3-nat			4.36
 NatStd	Std.Tactic.BVDecide.Bitblast.BVExpr.Basic	Std.Tactic.BVDecide.BVBinPred.ctorIdx	Std.Tactic.BVDecide.BVBinPred	BVBinPred.ctorIdx	level3-nat			4.36
-NatStd	Std.Tactic.BVDecide.Bitblast.BoolExpr.Basic	Std.Tactic.BVDecide.Gate.ctorIdx	Std.Tactic.BVDecide.Gate	Gate.ctorIdx	level3-nat			4.36
+NatStd	Std.Tactic.BVDecide.Bitblast.BoolExpr.Basic	Std.Tactic.BVDecide.Gate.ctorIdx	Std.Tactic.BVDecide.Gate	Gate.ctorIdx	level3-nat			4.36		Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
 NatStd	Std.Tactic.BVDecide.LRAT.Internal.Assignment	Std.Tactic.BVDecide.LRAT.Internal.AssignValue.ctorIdx	Std.Tactic.BVDecide.LRAT.Internal.AssignValue	AssignValue.ctorIdx	level3-nat			4.36
 NatStd	Std.Tactic.BVDecide.Syntax	Lean.Elab.Tactic.BVDecide.SolverMode.ctorIdx	Lean.Elab.Tactic.BVDecide.SolverMode	SolverMode.ctorIdx	level3-nat			4.36
 NatTime	Std.Time.Date.Unit.Weekday	Std.Time.Weekday.toNat	Std.Time.Weekday	Weekday.toNat	level3-nat
@@ -233,7 +238,7 @@ NatConst	Init.Data.Nat.Internal.Linear	Nat.Internal.Linear.hugeFuel		Nat.hugeFue
 NatConst	Init.Data.SInt.Basic	Int16.size		Int16.size	level3-nat
 NatConst	Init.Data.SInt.Basic	Int8.size		Int8.size	level3-nat
 NatConst	Init.Grind.AC	Lean.Grind.AC.hugeFuel		AC.hugeFuel	level3-nat
-NatConst	Init.Grind.Ring.CommSolver	Lean.Grind.CommRing.hugeFuel		CommRing.hugeFuel	level3-nat
+NatConst	Init.Grind.Ring.CommSolver	Lean.Grind.CommRing.hugeFuel		CommRing.hugeFuel	level3-nat		4.37
 NatConst	Init.MetaTypes	Lean.Meta.Simp.defaultMaxSteps			level3-nat
 NatConst	Init.Prelude	Lean.defaultMaxRecDepth			level3-nat
 NatConst	Init.Prelude	Lean.firstFrontendMacroScope			level3-nat

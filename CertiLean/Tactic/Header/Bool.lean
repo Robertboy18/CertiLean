@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Header.UInt8
+import CertiLean.Runtime.Header.Inline.OriginalBox
 
 /-!
 # The `Bool` conversions of `lean.h` compute their Lean definitions
@@ -175,13 +176,8 @@ theorem computes_box (ids : InitializationHeaderClight.Identifiers) (n : UInt64)
       (Clight1.InitializationHeader.boxFunction LP64ClightContext.context ids)
       [.long n] (.long (Concrete.Runtime.taggedWord n.toNat)) := by
   intro initialMemory
-  obtain ⟨finalMemory, ⟨execution⟩, preservation⟩ :=
-    Concrete.Runtime.clight1BoxExecution_nonempty program runtime ids n initialMemory
-  refine ⟨finalMemory, preservation, fun continuation => ?_⟩
-  let unary := execution.toUnaryReturn
-  rw [← Concrete.Runtime.Clight1Literal.boxTaggedWord_eq_taggedWord]
-  exact ⟨_, ClightSemantics.Steps.internal_function _ _ _ _ _ _ _ _ _ unary.entry (by
-    rw [Clight1.InitializationHeader.boxFunction_body]
-    exact .cons (.returnSome unary.evaluation unary.returnCast unary.freeLocals) (.refl _))⟩
+  obtain ⟨finalMemory, preservation, steps⟩ := Clight1.InitializationHeader.box_word_steps
+    (program := program) (runtime := runtime) LP64ClightContext.context rfl ids n initialMemory
+  exact ⟨finalMemory, preservation, fun continuation => ⟨_, steps continuation⟩⟩
 
 end CertiLean.Tactic.Header.Bool

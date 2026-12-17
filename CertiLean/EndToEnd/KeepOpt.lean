@@ -10,6 +10,7 @@ import CertiLean.EndToEnd.KeepOpt.Certificate
 import CertiLean.EndToEnd.ObjectArgument
 import CertiLean.EndToEnd.SingleParameter
 import CertiLean.Simulation.Concrete.Reads.Entry
+import CertiLean.Simulation.Concrete.Root.Section
 
 /-!
 # End to end: `keepOpt` on `Option UInt32`
@@ -380,30 +381,11 @@ theorem locatedRoot
         subst atEntry
         exact invariant }
   exact ⟨allocation,
-    environment.toLocatedEntry
-      (outerMemory := entryMemory) rfl
-      (baseContext := resolved.context KeepOpt.runtime)
-      (declaration := internalDeclaration)
+    environment.toLocatedSection
+      (outerMemory := entryMemory) rfl functionSectionCertificate declaration_mem
       rfl requireFunction_eq (by decide) value_eq definition_eq
-      (functionSectionCertificate.functionParametersCNamesReady
-        declaration_mem)
-      (functionSectionCertificate.boxedEntryParametersReady declaration_mem)
-      (functionSectionCertificate.codeGeneratedLabelsUnique declaration_mem
-        value_eq)
-      LP64ClightContext.sourceIdentifiersInjective
-      (functionSectionCertificate.codeCNamesReady declaration_mem value_eq)
-      (functionSectionCertificate.codeJoinResolutionReady declaration_mem
-        value_eq)
-      (functionSectionCertificate.codeJumpTypesReady declaration_mem
-        value_eq)
       selfCallsReady
       ⟨programPartialApplicationsReady _⟩
-      (functionSectionCertificate.codeObjectRepresentationsReady
-        declaration_mem value_eq)
-      (functionSectionCertificate.codeScalarBoxingReady declaration_mem
-        value_eq)
-      (functionSectionCertificate.codeReturnTypesReady declaration_mem
-        value_eq)
       (PartialApplicationLocalReadiness.Environment.empty
         ⟨partialApplicationsReady⟩),
     counts, represented⟩

@@ -9,12 +9,12 @@ import CertiLean.ToClight.Scalar
 /-!
 # The Clight of `lean_uint8_dec_eq`
 
-The pinned Lean 4.35.0 runtime header defines
+The pinned Lean 4.37.0 runtime header defines
 
     static inline uint8_t lean_uint8_dec_eq(uint8_t a1, uint8_t a2) { return a1 == a2; }
 
-(`lean.h`, line 2178), the C implementation of `@[extern "lean_uint8_dec_eq"] UInt8.decEq`
-(`Init/Prelude.lean`, line 2615). The definition has internal linkage in every translation unit
+(`lean.h`, line 2276), the C implementation of `@[extern "lean_uint8_dec_eq"] UInt8.decEq`
+(`Init/Prelude.lean`, line 2631). The definition has internal linkage in every translation unit
 that includes the header: the prototype `uint8_t lean_uint8_dec_eq(uint8_t, uint8_t);` that
 EmitC emits for the extern declaration takes the linkage of the visible `static` definition
 (C11 6.2.2p4-5), and CompCert 3.18 keeps the body as an internal function of the program.

@@ -105,31 +105,13 @@ theorem ofEmission
     Nonempty
       (NaturalUnsignedLiteralLowering
         header destination value fresh) := by
-  -- No conversion of `emitLiteralValue directContext (.nat value)` against
-  -- its `if` body from the `if` side, whose test reduces `UInt32.size`: `unfold` is an `Eq.refl`
-  -- of the `if` body and the error step is over any literal, so no check of
-  -- this proof reduces the test.
-  have unfold :
-      Direct.emitLiteralValue directContext (.nat value) = _ :=
-    Eq.refl (do
-      if value < UInt32.size then
-        return Direct.runtimeCallWithPrototype
-          "lean_unsigned_to_nat" .leanObjectPointer
-          Direct.unsignedToNatParameterTypes
-          [← Direct.integerLiteral directContext value .unsigned]
-      else
-        return Direct.runtimeCallWithPrototype
-          "lean_cstr_to_nat" .leanObjectPointer
-          (Direct.cstrToNatParameterTypes directContext)
-          [.string (toString value) directContext.target.charSignedness] :
-      Except Direct.Error Direct.SExpr)
   cases argumentEmission :
       Direct.integerLiteral directContext value .unsigned with
   | error error =>
       have literalError :
           Direct.emitLiteralValue directContext (.nat value) =
             .error error := by
-        rw [unfold, ite_eq_left range, argumentEmission]
+        rw [Direct.emitLiteralValue_nat_unsigned directContext range, argumentEmission]
         rfl
       have letError :
           ∀ {literal : LitValue}, declaration.value = .lit literal →
@@ -144,7 +126,7 @@ theorem ofEmission
       have valueEmission :
           Direct.emitLiteralValue directContext (.nat value) =
             .ok (naturalUnsignedSurfaceValue surfaceArgument) := by
-        rw [unfold, ite_eq_left range, argumentEmission]
+        rw [Direct.emitLiteralValue_nat_unsigned directContext range, argumentEmission]
         rfl
       have emissionEq :
           Direct.emitLet directContext declaration =

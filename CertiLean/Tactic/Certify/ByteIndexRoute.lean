@@ -1,0 +1,52 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import CertiLean.Tactic.Certify.ByteIndexProof
+import CertiLean.Tactic.Certify.HeaderRoute
+import CertiLean.Source.Claim.TotalNat
+
+namespace CertiLean.Tactic.Certify
+
+open Lean Meta CertiLean.EndToEnd
+
+/-- Certify only the implementation recording. This route does not claim that a Lean
+function of the same name in the certifying environment denotes the module's function. -/
+def byteIndexRecordRoute (spec root : Name) : DecisionM Certified := do
+  let ns := spec ++ `certified
+  let mark ← Mark.now
+  let theoremName := ns ++ `refines
+  let kernel ← inPhase "K (kernel)" <| addByteIndexRefines root (ns ++ `record) ns
+  let cost ← StepCost.since mark "byteIndex" [theoremName] kernel
+  let axioms ← auditedAxioms [theoremName]
+  return {
+    fragment := "byteIndex", refines := theoremName, returns? := none, axioms
+    kernelHeartbeats := #[("refines", kernel.heartbeats)], costs := #[cost] }
+
+/-- Certify the byte ABI on source inhabitants. The principal claim is total correctness,
+not operational refinement under an arbitrary interpretation of impure primitives. -/
+def byteIndexRoute (spec root : Name) : DecisionM Certified := do
+  let ns := spec ++ `certified
+  let mark ← Mark.now
+  let returned := ns ++ `returnsValue
+  let total := ns ++ `total
+  let kernel ← inPhase "K (kernel)" <| addByteIndexReturns spec root (ns ++ `record) ns
+  let checked ← inPhase "K (kernel)" do
+    let proof ← mkAppM ``Source.Claim.totalCorrect_of_byteIndexReturns
+      #[mkConst (ns ++ `byteIndexEncoding), mkConst returned]
+    let proof ← instantiateMVars proof
+    if proof.hasMVar then throwError "unresolved metavariables in the total for {spec}"
+    addTheorem total (← inferType proof) proof
+      s!"Every execution of the recorded constructor index returns the tagged Nat specified by `{spec}`."
+  let cost ← StepCost.since mark "byteIndex" [returned, total]
+    { heartbeats := kernel.heartbeats + checked.heartbeats, milliseconds := kernel.milliseconds + checked.milliseconds }
+  let axioms ← auditedAxioms [returned, total]
+  return {
+    fragment := "byteIndex", refines := total, kind := .total, returns? := none
+    returnsValue? := some returned, total? := some total
+    totalScope? := some { runtime := .every, inputs := [.scalar], output := .taggedNat }
+    axioms, kernelHeartbeats := #[("returnsValue", kernel.heartbeats), ("total", checked.heartbeats)], costs := #[cost] }
+
+end CertiLean.Tactic.Certify

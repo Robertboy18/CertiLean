@@ -79,11 +79,38 @@ theorem gradeFlag_refines :
       gradeFlag.certified.function gradeFlag.certified.declaration gradeFlag.certified.code :=
   gradeFlag.certified.refines
 
-/-- The constructor literals of the recorded declarations of `gradeFlag`: its two closed terms,
-`Option.some` (tag `1`) of the boxed `false` (`0`) and of the boxed `true` (`1`). -/
+/-- In the 4.37 recording, the shared `some true` precedes the direct `some false`. -/
 theorem gradeFlag_literals :
     gradeFlag.certified.record.internalized.declarations.toList.filterMap
         EndToEnd.constructorLiteral? =
+      [(1, [1]), (1, [0])] := by
+  kernel_rfl
+
+/-- The selected parameter, tag and payloads, for a static in the generated pointer table. -/
+noncomputable def gradeFlagSelection (tag : Nat) : Option (Nat × Nat × List Nat) := do
+  let (index, name) ← EndToEnd.casesReturn? gradeFlag.certified.declaration.params.toList tag
+    gradeFlag.certified.code
+  guard (gradeFlag.certified.statics.any fun entry => entry.1 == name)
+  let declaration ← gradeFlag.certified.record.internalized.declarations.toList.find?
+    (·.name == name)
+  let (constructor, payloads) ← EndToEnd.constructorLiteral? declaration
+  return (index, constructor, payloads)
+
+/-- The low arm directly selects `some false`. -/
+theorem gradeFlag_low_run : gradeFlagSelection 0 = some (0, 1, [0]) := by
+  kernel_rfl
+
+/-- The mid arm reaches the shared join for `some true`. -/
+theorem gradeFlag_mid_run : gradeFlagSelection 1 = some (0, 1, [1]) := by
+  kernel_rfl
+
+/-- The high arm reaches the same join for `some true`. -/
+theorem gradeFlag_high_run : gradeFlagSelection 2 = some (0, 1, [1]) := by
+  kernel_rfl
+
+/-- The direct arm followed by the shared arm lists the two literals in source order. -/
+theorem gradeFlag_literals_sourceOrder :
+    [0, 1].filterMap (fun tag => (gradeFlagSelection tag).map Prod.snd) =
       [(1, [0]), (1, [1])] := by
   kernel_rfl
 

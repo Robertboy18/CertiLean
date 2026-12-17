@@ -105,6 +105,8 @@ structure BodyProfile.Agree
   decrementHeader : p₁.decrementHeader.isSome = p₂.decrementHeader.isSome
   /-- Both or neither have the calls of the exact quotients. -/
   exactCalls : p₁.exactCalls.isSome = p₂.exactCalls.isSome
+  /-- The exact data of the presented primitive target agree. -/
+  presentedPrimitive : p₁.presentedPrimitive.map (·.data) = p₂.presentedPrimitive.map (·.data)
 
 variable {p₁ : BodyProfile program runtime₁ projectionIds₁ runtimeHeader₁ primitives₁}
   {p₂ : BodyProfile program runtime₂ projectionIds₂ runtimeHeader₂ primitives₂}
@@ -266,6 +268,14 @@ theorem _root_.CertiLean.Source.Model.ExactOp.checkCall_congr
       Source.Model.ExactOp.checkCall program callee₂ P declaration next := by
   simp only [Source.Model.ExactOp.checkCall, checkExternCall, directContext, function]
 
+/-- The exact primitive target check reads the emitter context and lowered function. -/
+theorem PresentedPrimitiveTargetData.checkCall_congr (data : PresentedPrimitiveTargetData)
+    (directContext : callee₁.directContext = callee₂.directContext)
+    (function : callee₁.lowered.function = callee₂.lowered.function) (P : List (Decl .impure))
+    (declaration : LetDecl .impure) (next : Code .impure) :
+    data.checkCall callee₁ P declaration next = data.checkCall callee₂ P declaration next := by
+  simp only [PresentedPrimitiveTargetData.checkCall, checkExternCall, directContext, function]
+
 /-- `BodyProfile.checkArrayCall` takes the same value at agreeing profiles and at callees with
 the same emitter context and lowered function. -/
 theorem BodyProfile.checkArrayCall_congr (agree : p₁.Agree p₂)
@@ -283,6 +293,19 @@ theorem BodyProfile.checkArrayCall_congr (agree : p₁.Agree p₂)
   | some callees =>
       exact congrArg (fun array => p₂.externCalls.isSome && (array || _ || _))
         (ArrayCallees.checkCall_congr callees directContext function P declaration next)
+
+/-- The mode-aware primitive extension reads only the exact target data and emitter context. -/
+theorem BodyProfile.checkArrayCallWithPresented_congr (agree : p₁.Agree p₂)
+    (directContext : callee₁.directContext = callee₂.directContext)
+    (function : callee₁.lowered.function = callee₂.lowered.function) (counted drops : Bool)
+    (P : List (Decl .impure)) (declaration : LetDecl .impure) (next : Code .impure) :
+    p₁.checkArrayCallWithPresented counted drops callee₁ P declaration next =
+      p₂.checkArrayCallWithPresented counted drops callee₂ P declaration next := by
+  unfold BodyProfile.checkArrayCallWithPresented
+  rw [BodyProfile.checkArrayCall_congr agree directContext function P declaration next,
+    agree.presentedPrimitive]
+  cases p₂.presentedPrimitive.map (·.data) <;>
+    simp only [PresentedPrimitiveTargetData.checkCall_congr _ directContext function P declaration next]
 
 /-- `BodyModule.checkRowCall` takes the same value at agreeing profiles and at callees with the
 same emitter context and lowered function. -/
@@ -352,7 +375,7 @@ theorem BodyModule.checkAtWith_congr (agree : p₁.Agree p₂) (module : BodyMod
         BodyModule.checkAtWith_congr agree module P directContext function counted drops next]
   | .arrayCall next, code => by
       cases code <;> simp only [BodyModule.checkAtWith,
-        BodyProfile.checkArrayCall_congr agree directContext function,
+        BodyProfile.checkArrayCallWithPresented_congr agree directContext function,
         BodyModule.checkAtWith_congr agree module P directContext function counted drops next]
   | .rowCall index next, code => by
       cases code <;> simp only [BodyModule.checkAtWith,
@@ -430,7 +453,7 @@ theorem BodyProfile.agree_everyRuntime (program : CheckedProgram)
     (BodyProfile.everyRuntime program runtime₁ projectionIds₁ globals).Agree
       (BodyProfile.everyRuntime program runtime₂ projectionIds₂ globals) :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-    rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- **The body validator under `BodyProfile.everyRuntime` is the same at every runtime
 interface.** For every two runtime interfaces and projection identifiers, and callees over them

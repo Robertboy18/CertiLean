@@ -155,7 +155,7 @@ run_meta expectRow `ISize.add "lean_int64_add" (none)
 run_meta expectRow `Int8.div "lean_int8_div" (some ``Int8.computes_div)
 
 -- An extern function with no header theorem keeps the plain rejection, and one with a theorem
--- names it: every extern function of the twelve namespaces, both kinds occurring.
+-- names it: every extern function of the thirteen namespaces, both kinds occurring.
 run_meta do
   let env ← getEnv
   let roots : List Name :=
@@ -188,7 +188,7 @@ run_meta do
 
 -- Every extern function of the thirteen namespaces, and the 74 of `Init.Data.UInt.Basic`.
 /--
-info: 386 extern functions, 256 with a header theorem
+info: 395 extern functions, 256 with a header theorem
 Init.Data.UInt.Basic: 74 extern functions, 73 with a header theorem
 -/
 #guard_msgs in

@@ -5,16 +5,12 @@ Authors: Robert Joseph George
 -/
 
 /-!
-# A wrapper of a shaped body, through the wrapper route
+# The constructor index of a parameterized inductive
 
-The module imports only `Init`. For the parameterized inductive `Box`, the Lean 4.35 compiler
-emits `Box.ctorIdx` as the wrapper `let _x.1 := Box.ctorIdx._redArg x; return _x.1`, whose
-callee `Box.ctorIdx._redArg` (the argument reduction that drops the erased type parameter) is
-an object `cases` on its parameter. The wrapper route (`Tactic.Certify.Wrapper`) certifies the
-body of `Box.ctorIdx._redArg` on the shaped route over the program of the inline-closure header,
-and states `Box.ctorIdx.certified.refines` as `ShapedModuleCallRefines` over the declaration of
-`Box.ctorIdx._redArg` (`Closing.Input.wrapperCallRefines`, claim level 1, with the premise
-`ParametersShaped` at the entry).
+Lean 4.35 compiled `Box.ctorIdx` as a wrapper around `Box.ctorIdx._redArg`, which selected
+the index by casing on the object. Lean 4.37 redirects the same source name to
+`Box.ctorIdx._impl`, which calls `lean_obj_tag_nat`. The checker reports
+`Box.ctorIdx.certified.refines` for that implementation, with no extra entry premise.
 -/
 
 namespace CertiLeanTest.Certify.ModuleWrapper

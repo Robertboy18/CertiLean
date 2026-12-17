@@ -595,12 +595,7 @@ theorem CoveredContractReady.countedReturnRecursiveWith
           exact extraKeeps.write kept outcome.finalRelation outcome.destinationLookup
             outcome.assignment)
         (above := fun _ _ _ => True) (fun _ _ => trivial) callLet.toCallLetTarget notTail
-        (AllocationRemainingFVarReads.callArgumentsSetups_of_variables callLet.argumentTypes
-          (by
-            intro argument member erased
-            rw [arguments_eq] at member
-            obtain ⟨id, _, rfl⟩ := List.mem_map.mp member
-            cases erased))
+        (callLet.argumentSetups arguments_eq)
         (by
           intro _ _ destination _ _ _ argumentsEmission argumentsLength argumentsLowering fresh
           exact ⟨_, _, callLet.lowering_setup destination argumentsEmission argumentsLength

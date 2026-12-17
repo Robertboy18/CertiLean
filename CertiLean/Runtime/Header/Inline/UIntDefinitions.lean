@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EmitC.ListInduction
+import CertiLean.Runtime.Header.Inline.Definition
 import CertiLean.Runtime.Header.Inline.Log2
 import CertiLean.Runtime.Header.Inline.Signed
 import CertiLean.Runtime.Header.Inline.SignedArithmetic
@@ -114,14 +116,6 @@ too), `lean_uint64_mix_hash`, `lean_uintN_once`, and `lean_usize_add_checked`, `
 namespace CertiLean.EmitC.UIntHeaderClight
 
 open CertiLean.CompCert.V318
-
-/-- An integer or `Bool` function of `lean.h`: its C symbol, the C names of its parameters in
-`lean.h` and of its temporaries (`names`, the parameters first), and its Clight1 body over a naming
-`ident` of the C names by Clight identifiers. -/
-structure Definition where
-  symbol : String
-  names : List String
-  function : (String → Clight.Ident) → Clight.Function
 
 /-- The C name of the temporary of the conditional of `div` and `mod`, and of the call of
 `lean_usize_to_nat` in `lean_uintN_to_nat`: the temporary
@@ -359,31 +353,8 @@ def symbols : List String :=
 /-- The Clight1 body of the function `symbol` of `definitions` over the naming `ident`, or `none`
 when `definitions` does not list `symbol`. -/
 def function? (symbol : String) (ident : String → Clight.Ident) : Option Clight.Function :=
+  let _ : BEq String := @instBEqOfDecidableEq String instDecidableEqString
   (definitions.find? (·.symbol == symbol)).map fun definition => definition.function ident
-
-/-! ## The definitions in a lowering context -/
-
-/-- The identifier of `name` in `context`; it fails with `missingIdentifier name` when `context`
-has none. -/
-def identifierIn (context : ToClight.Context) (name : String) : ToClight.Result Clight.Ident :=
-  match context.identifier name with
-  | some identifier => pure identifier
-  | none => throw (.missingIdentifier name)
-
-/-- The identifier of `name` in `context`, and `1` when `context` has none: the naming of the C
-names of a header function in `context` (`headerDefinition` checks first that `context` has an
-identifier for each of them). -/
-def identifierOf (context : ToClight.Context) (name : String) : Clight.Ident :=
-  (context.identifier name).getD .one
-
-/-- The definition of `definition` in `context`: the identifier of its symbol with the internal
-function `definition.function (identifierOf context)`. It fails when `context` has no identifier
-for the symbol or for one of `definition.names`. -/
-def headerDefinition (context : ToClight.Context) (definition : Definition) :
-    ToClight.Result (Clight.Ident × Clight.GlobDef) := do
-  let function ← identifierIn context definition.symbol
-  let _ ← definition.names.mapM (identifierIn context)
-  pure (function, .function (.internal (definition.function (identifierOf context))))
 
 /-- Every definition of a successful `entries.mapM (headerDefinition context)` is the identifier
 `function` of a function `definition` of `entries` with the internal function
@@ -394,20 +365,11 @@ theorem exists_of_mem_mapM_headerDefinition {context : ToClight.Context}
     {header : Clight.Ident × Clight.GlobDef} (member : header ∈ headers) :
     ∃ definition ∈ entries, ∃ function ident,
       header = (function, .function (.internal (definition.function ident))) := by
-  induction entries generalizing headers with
-  | nil =>
-      cases built
-      cases member
-  | cons head tail inductionHypothesis =>
-      lowering_cases built with headHeader tailHeaders
-      subst built
-      rcases List.mem_cons.mp member with rfl | tailMember
-      · unfold headerDefinition at hheadHeader
-        obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp hheadHeader
-        obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
-        cases built
-        exact ⟨head, List.mem_cons_self, _, _, rfl⟩
-      · obtain ⟨definition, definitionMember, rest⟩ := inductionHypothesis htailHeaders tailMember
-        exact ⟨definition, List.mem_cons_of_mem _ definitionMember, rest⟩
+  obtain ⟨definition, definitionMember, emitted⟩ := EmitC.Readiness.mapM_ok_exists_input built member
+  unfold headerDefinition at emitted
+  obtain ⟨_, -, emitted⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp emitted
+  obtain ⟨_, -, emitted⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp emitted
+  cases emitted
+  exact ⟨definition, definitionMember, _, _, rfl⟩
 
 end CertiLean.EmitC.UIntHeaderClight

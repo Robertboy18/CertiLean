@@ -157,32 +157,6 @@ theorem selfTailAssignedPairs_fst_mem {directContext : Direct.Context}
 
 /-! ## The emitted assignments -/
 
-/-- If the arguments `argument :: arguments` emit to `surfaceValues` (`Direct.emitArg`), then
-`argument` emits to some `surfaceValue`, `arguments` emit to some `surfaceRest`, and
-`surfaceValues = surfaceValue :: surfaceRest`. -/
-theorem mapM_emitArg_cons {directContext : Direct.Context} {argument : Arg .impure}
-    {arguments : List (Arg .impure)} {surfaceValues : List Surface.Expr}
-    (emission : (argument :: arguments).mapM (Direct.emitArg directContext) = .ok surfaceValues) :
-    ∃ surfaceValue surfaceRest,
-      Direct.emitArg directContext argument = .ok surfaceValue ∧
-        arguments.mapM (Direct.emitArg directContext) = .ok surfaceRest ∧
-          surfaceValues = surfaceValue :: surfaceRest := by
-  rw [List.mapM_cons] at emission
-  cases head : Direct.emitArg directContext argument with
-  | error error =>
-      rw [head] at emission
-      cases emission
-  | ok surfaceValue =>
-      rw [head] at emission
-      cases rest : arguments.mapM (Direct.emitArg directContext) with
-      | error error =>
-          rw [rest] at emission
-          cases emission
-      | ok surfaceRest =>
-          rw [rest] at emission
-          cases emission
-          exact ⟨surfaceValue, surfaceRest, rfl, rfl, rfl⟩
-
 /--
 The assignments the emitter keeps for the pairs `pairs` of a self tail call are the jump
 assignments `refinedJumpAssignments` of the assigned parameters to the emitted arguments of the
@@ -212,8 +186,8 @@ theorem filterMapM_emitTailAssignment_eq {directContext : Direct.Context} :
       rfl
   | (parameter, argument) :: pairs, surfaceValues, assignedValues, assignments,
       surfaceEmission, assignedEmission, emission => by
-      obtain ⟨surfaceValue, surfaceRest, headEmission, restEmission, rfl⟩ :=
-        mapM_emitArg_cons (by simpa only [List.map_cons] using surfaceEmission)
+      obtain ⟨surfaceValue, surfaceRest, rfl, headEmission, restEmission⟩ :=
+        Readiness.mapM_cons_ok (by simpa only [List.map_cons] using surfaceEmission)
       simp only [List.map_cons, List.zip_cons_cons] at emission
       rw [List.filterMapM_cons] at emission
       cases same : Direct.parameterEqualsArgument parameter argument with
@@ -256,8 +230,8 @@ theorem filterMapM_emitTailAssignment_eq {directContext : Direct.Context} :
                           !Direct.parameterEqualsArgument parameter argument).map Prod.snd)).mapM
                         (Direct.emitArg directContext) = .ok assignedValues) := by
                     simpa [List.filter_cons, same] using assignedEmission
-                  obtain ⟨assignedValue, assignedRest, assignedHead, assignedTail, rfl⟩ :=
-                    mapM_emitArg_cons assignedEmission'
+                  obtain ⟨assignedValue, assignedRest, rfl, assignedHead, assignedTail⟩ :=
+                    Readiness.mapM_cons_ok assignedEmission'
                   rw [headEmission] at assignedHead
                   cases assignedHead
                   have tail :=

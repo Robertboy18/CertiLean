@@ -5,6 +5,8 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Heap.ResetHeldSteps
+import CertiLean.Simulation.Concrete.Heap.ResetDeleteToken
+import CertiLean.Simulation.Concrete.Cases.IfJoins
 
 /-!
 # The code before the reuse switch of a reset block, at a further entry premise
@@ -80,21 +82,56 @@ private theorem entryFact_imp {headroom : Nat} {fact stronger : CertiLean.Runtim
   exact recursive valid avoids below unreserved located counts (implies _ holds)
     (extraImplies _ _ _ holdsExtra)
 
-/-- **Calls, boxes, releases, `inc`s, field projections, scalar literals, scalar sets and
-constructors before the reuse switch of a reset block, at open enclosing reuse cells, keeping a
-fact and an entry premise.** `LocatedEntryRelation.countedResetHeldCellsKeptRecursive` with a
-further entry premise `extra` beside `CountsReady` and the fact, on the simulation of the reuse
-switch `inner` and on the one of `code`, when `extra` holds on every entry once some name has a
-signature (`extraCalls`) and survives the steps: an `inc` (`KeepsIncrementZero`), a release
-(`KeepsDecrement`, `KeepsRelease`, `KeepsPreserveTarget`), a `let` assigned into a local block
-(`KeepsLetAssign`: a boxed scalar, scalar literal, field projection or `Nat` literal `let`), a
-scalar or machine-word set (`KeepsScalarStoreExtend`), the allocation of a constructor object
-(`extraConstructor`, given that the step keeps the scalar heap relation when the constructor has no
-machine-word field and under 8 scalar bytes) and a tagged box (`extraBox`, given that the box keeps
-the source state, the further transport of
-`LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursiveWith` at every header, `let` and
-boxed local). The steps are the With forms of the steps of the kept form. -/
-theorem LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith
+/-- `smallConstructorLets code`: every constructor `let` among the steps at the head of `code`
+(its `let`s, sets, `inc`s, `dec`s and `del`s, up to its first join point, `cases`, jump or return)
+is of a constructor with no `size_t` field and fewer than eight scalar bytes. -/
+def smallConstructorLets : Code .impure → Bool
+  | .let declaration next =>
+      (match declaration.value with
+        | .ctor info _ => info.usize == 0 && decide (info.ssize < 8)
+        | _ => true) && smallConstructorLets next
+  | .oset _ _ _ next _ | .uset _ _ _ next _ | .sset _ _ _ _ _ next _ | .setTag _ _ next _
+  | .inc _ _ _ _ next _ | .dec _ _ _ _ _ next _ | .del _ next _ => smallConstructorLets next
+  | _ => true
+
+/-- `smallConstructorLets` of a `let` gives it of the rest. -/
+theorem smallConstructorLets_next {declaration : LetDecl .impure} {next : Code .impure}
+    (small : smallConstructorLets (.let declaration next) = true) :
+    smallConstructorLets next = true := by
+  simp only [smallConstructorLets, Bool.and_eq_true] at small
+  exact small.2
+
+/-- `smallConstructorLets` of a constructor `let y := ctor info xs` bounds `info`. -/
+theorem smallConstructorLets_ctor {declaration : LetDecl .impure} {next : Code .impure}
+    {info : CtorInfo} {arguments : Array (Arg .impure)}
+    (valueShape : declaration.value = .ctor info arguments)
+    (small : smallConstructorLets (.let declaration next) = true) :
+    info.usize = 0 ∧ info.ssize < 8 := by
+  simp only [smallConstructorLets, valueShape, Bool.and_eq_true, beq_iff_eq,
+    decide_eq_true_eq] at small
+  exact small.1
+
+/-- `smallConstructorLets` of `let`s before `code` bounds every constructor among the `let`s and
+gives it of `code`. -/
+theorem smallConstructorLets_foldr {lets : List (LetDecl .impure)} {code : Code .impure}
+    (small :
+      smallConstructorLets (lets.foldr (fun declaration code => .let declaration code) code) =
+        true) :
+    (∀ declaration ∈ lets, ∀ (info : CtorInfo) (arguments : Array (Arg .impure)),
+      declaration.value = .ctor info arguments → info.usize = 0 ∧ info.ssize < 8) ∧
+      smallConstructorLets code = true := by
+  induction lets with
+  | nil => exact ⟨fun _ member => absurd member List.not_mem_nil, small⟩
+  | cons head rest ih =>
+    obtain ⟨heads, tail⟩ := ih (smallConstructorLets_next small)
+    refine ⟨fun declaration member info arguments valueShape => ?_, tail⟩
+    rcases List.mem_cons.mp member with rfl | member
+    · exact smallConstructorLets_ctor valueShape small
+    · exact heads declaration member info arguments valueShape
+
+section HeldCellsKept
+
+variable
     {functionDeclaration : Decl .impure}
     {signatures : Name → Option (CountedSignature certified program runtime)}
     {frame : List CertiLean.Runtime.Value} {size : Nat} {token flag : FVarId}
@@ -160,24 +197,48 @@ theorem LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith
         token flag (masked ++ guarded) inner known held code held' cost)
     (bounded : 1 + (headroom + cost) < 2 ^ 31)
     (named : ∀ other ∈ cells, CertiLean.Runtime.Value.heap other ∈ frame)
-    (calls : ∀ name, signatures name ≠ none → cells = [] ∧ ∀ state, keep state)
+    (calls : ∀ name, signatures name ≠ none → cells = [])
     (laws : ∀ name, signatures name ≠ none → ∃ base : Runtime.Primitives,
       CoveredCallRuns program runtime projectionIds base signatures ∧
         ∀ ⦃name : Name⦄ ⦃values : List CertiLean.Runtime.Value⦄
           ⦃state finalState : CertiLean.Runtime.State⦄ ⦃result : CertiLean.Runtime.Value⦄,
           primitives.call name values state finalState result →
             CertiLean.Runtime.CallImages base.call 3 name values state finalState result)
+
+include around environment boxHeader literalRefinement includes decrementRefinement
+    checkedProgramInput decrementHeader functionNames projection_eq incrementHeader directTarget
+    certificate composites_eq compatibility setterIncludes setters littleEndian constructorIncludes
+    objectSetHeader keepWrite keepHeap keepScalar keepUSize steps bounded named calls laws
+
+/-- **Calls, boxes, releases, `inc`s, field projections, scalar literals, scalar sets and
+constructors before the reuse switch of a reset block, at open enclosing reuse cells, keeping a
+fact and an entry premise.** `LocatedEntryRelation.countedResetHeldCellsKeptRecursive` with a
+further entry premise `extra` beside `CountsReady` and the fact, on the simulation of the reuse
+switch `inner` and on the one of `code`, when `extra` holds on every entry once some name has a
+signature (`extraCalls`) and survives the steps: an `inc` (`KeepsIncrementZero`), a release
+(`KeepsDecrement`, `KeepsRelease`, `KeepsPreserveTarget`), a `let` assigned into a local block
+(`KeepsLetAssign`: a boxed scalar, scalar literal, field projection or `Nat` literal `let`), a
+scalar or machine-word set (`KeepsScalarStoreExtend`), the allocation of a constructor object
+(`extraConstructor`, given that the step keeps the scalar heap relation when the constructor has no
+machine-word field and under 8 scalar bytes, for such a constructor when `smallOnly = true`, a
+case that needs every constructor `let` of `code` small, `smallLets`) and a tagged box (`extraBox`,
+given that the box keeps the source state, the further transport of
+`LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursiveWith` at every header, `let` and
+boxed local). The steps are the With forms of the steps of the kept form. -/
+theorem LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith
     {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (extraCalls : ∀ name, signatures name ≠ none → ∀ allocation state memory,
       extra allocation state memory)
     (extraIncrement : KeepsIncrementZero extra) (extraDecrement : KeepsDecrement extra)
     (extraRelease : KeepsRelease extra) (extraPreserve : KeepsPreserveTarget extra)
     (extraLetAssign : KeepsLetAssign extra) (extraStore : KeepsScalarStoreExtend extra)
+    (smallOnly : Bool)
     (extraConstructor :
       ∀ {info : CtorInfo} {localId : FVarId} {allocation laterAllocation : BlockAllocation}
         {targetMemory laterMemory : Memory.State}
         {sourceState evaluatedState : CertiLean.Runtime.State}
         {values : List CertiLean.Runtime.Value} {value : CertiLean.Runtime.Value},
+        (smallOnly = true → info.usize = 0 ∧ info.ssize < 8) →
         sourceState.allocateConstructor info values = (evaluatedState, value) →
           allocation.Extends laterAllocation →
           (∀ address found, sourceState.heap address = some found →
@@ -242,7 +303,8 @@ theorem LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith
         inner clightTail root
         (entryPremises :=
           [CountsReady headroom, fun _ state _ => ResetReuseEntryHeldCells directContext frame
-            held' masked indices size token flag cells state ∧ keep state, extra])) :
+            held' masked indices size token flag cells state ∧ keep state, extra]))
+    (smallLets : smallOnly = true → smallConstructorLets code = true) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
       projectionIds directContext lowered functionContinuation executionContinuation targetLocals
       rootAllocation sourceJoins sourceResult resultRelation code clightTail root
@@ -257,22 +319,29 @@ theorem LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith
       notTail tokenFresh flagFresh maskedFresh _ restRecursive =>
       have signed : signatures callLet.name ≠ none := by
         rw [signature_eq]; exact Option.some_ne_none _
-      obtain ⟨rfl, always⟩ := calls callLet.name signed
+      obtain rfl := calls callLet.name signed
       have extraAlways := extraCalls callLet.name signed
       obtain ⟨base, runs, images⟩ := laws callLet.name signed
       rw [show headroom + (signature.cost + cost) = headroom + cost + signature.cost by omega]
-      have plain := LocatedEntryRelation.countedHeldCallLetRecursive runs images around callLet
+      have plain := LocatedEntryRelation.countedHeldCallLetFactsRecursive
+        (before := fun state => ResetReuseEntryHeld directContext frame held masked indices size
+          token flag state ∧ keep state)
+        (after := fun state => ResetReuseEntryHeld directContext frame (declaration.fvarId :: kept)
+          masked indices size token flag state ∧ keep state) runs images around callLet
         signature_eq arguments_eq parameterTypes resultTyped consumed_eq ownedIds reorder fresh
         resultBoxed notTail tokenFresh flagFresh
         (fun other member => maskedFresh other (List.mem_append_left _ member))
         (headroom := headroom + cost) (by omega)
+        (fun holds => holds.1)
+        (fun holds reads reset => ⟨reset, keepWrite (keepHeap holds.2 reads (by nofun))
+          (fun other member => maskedFresh other (List.mem_append_right _ member))⟩)
         (LocatedRecursiveWith.withTrue_iff.mp
           (entryFact_imp
-            (fun state holds => ⟨⟨holds, always state⟩, fun _ member =>
-              absurd member List.not_mem_nil⟩)
-            (restRecursive (by omega) innerRecursive) (extraImplies := fun _ _ _ _ =>
+            (fun _ holds => ⟨holds, fun _ member => absurd member List.not_mem_nil⟩)
+            (restRecursive (by omega) innerRecursive
+              (fun on => smallConstructorLets_next (smallLets on))) (extraImplies := fun _ _ _ _ =>
               extraAlways _ _ _)))
-      exact entryFact_imp (fun _ holds => holds.1.1) (LocatedRecursiveWith.withTrue_iff.mpr plain)
+      exact entryFact_imp (fun _ holds => holds.1) (LocatedRecursiveWith.withTrue_iff.mpr plain)
         (extraImplies := fun _ _ _ _ => trivial)
   | boxedScalar valueShape fit objectType fresh tokenFresh flagFresh maskedFresh _
       restRecursive =>
@@ -294,14 +363,16 @@ theorem LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith
             edge.execution.targetExecution.destinationLookup
             edge.execution.targetExecution.assignment.assignResult kept)
         (entryFact_imp (fun _ holds => ⟨holds, fun _ member => absurd member List.not_mem_nil⟩)
-          (restRecursive bounded innerRecursive))
+          (restRecursive bounded innerRecursive
+            (fun on => smallConstructorLets_next (smallLets on))))
   | dec reorder _ restRecursive =>
       exact entryFact_imp (fun _ holds => holds.1) <|
         LocatedEntryRelation.countedHeldDecCellsKeptRecursiveWith includes decrementRefinement
         checkedProgramInput decrementHeader functionNames reorder named keepHeap extraDecrement
         extraRelease extraPreserve
         (entryFact_imp (fun _ holds => ⟨holds, fun _ member => absurd member List.not_mem_nil⟩)
-          (restRecursive bounded innerRecursive))
+          (restRecursive bounded innerRecursive
+            (fun on => by simpa only [smallConstructorLets] using smallLets on)))
   | @inc _ held held' objectId count check code cost member small _ restRecursive =>
       rw [show headroom + (count + cost) = headroom + cost + count by omega]
       exact entryFact_imp (fun _ holds => holds.1) <|
@@ -309,7 +380,8 @@ theorem LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith
         includes checkedProgramInput incrementHeader directTarget functionNames small named
         keepHeap (fun holds => ⟨⟨holds.1, Or.inl member⟩, holds.2⟩) extraIncrement
         (entryFact_imp (fun _ holds => ⟨holds, fun _ member => absurd member List.not_mem_nil⟩)
-          (restRecursive (by omega) innerRecursive))
+          (restRecursive (by omega) innerRecursive
+            (fun on => by simpa only [smallConstructorLets] using smallLets on)))
   | @projectionInc _ held held' declaration index holder count check code cost valueShape
       objectType member fresh tokenFresh flagFresh maskedFresh small _ restRecursive =>
       subst projection_eq
@@ -323,7 +395,9 @@ theorem LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith
         (fun other member => maskedFresh other (List.mem_append_right _ member)) keepWrite
         keepHeap extraLetAssign extraIncrement
         (entryFact_imp (fun _ holds => ⟨holds, fun _ member => absurd member List.not_mem_nil⟩)
-          (restRecursive (by omega) innerRecursive))
+          (restRecursive (by omega) innerRecursive
+            (fun on => by
+              simpa only [smallConstructorLets] using smallConstructorLets_next (smallLets on))))
   | scalarLiteral valueShape isScalar fresh tokenFresh flagFresh maskedFresh _ restRecursive =>
       exact LocatedEntryRelation.countedScalarLiteralLetRecursiveWith (certified := certified)
         ⟨environment.directContext_eq⟩ literalRefinement valueShape isScalar
@@ -343,21 +417,23 @@ theorem LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith
             (BlockAllocation.Extends.refl _) (Memory.State.PreservesExistingBlocks.refl _)
             edge.execution.targetExecution.destinationLookup
             edge.execution.targetExecution.assignment kept)
-        (restRecursive bounded innerRecursive)
+        (restRecursive bounded innerRecursive (fun on => smallConstructorLets_next (smallLets on)))
   | scalarSet _ counted offsetFit aligned _ restRecursive =>
       exact setters.countedScalarSetRecursiveStore (certified := certified) setterIncludes
         environment littleEndian offsetFit aligned
         (fun holds step => ⟨⟨holds.1.1.scalarSet step, keepScalar holds.1.2 step⟩,
           fun id member => (holds.2 id member).keep step.keepsCounted⟩)
         (fun holds => holds.2 _ counted) extraStore
-        (restRecursive bounded innerRecursive)
+        (restRecursive bounded innerRecursive
+          (fun on => by simpa only [smallConstructorLets] using smallLets on))
   | usizeSet _ counted indexFit _ restRecursive =>
       exact setters.countedUSizeSetRecursiveStore (certified := certified) setterIncludes
         environment indexFit
         (fun holds step => ⟨⟨holds.1.1.usizeSet step, keepUSize holds.1.2 step⟩,
           fun id member => (holds.2 id member).keep step.keepsCounted⟩)
         (fun holds => holds.2 _ counted) extraStore
-        (restRecursive bounded innerRecursive)
+        (restRecursive bounded innerRecursive
+          (fun on => by simpa only [smallConstructorLets] using smallLets on))
   | @constructor _ held _ kept _ declaration _ _ _ _ valueShape arguments_eq reference objectTypes
       reorder fresh tokenFresh flagFresh maskedFresh _ restRecursive =>
       exact entryFact_imp (fun _ holds => holds.1) <|
@@ -375,9 +451,12 @@ theorem LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith
                 tokenFresh flagFresh named holds.1 typed evaluation,
               keepWrite (keepHeap holds.2 away.1 away.2.1) fun other member =>
                 maskedFresh other (List.mem_append_right _ member)⟩)
-          extraConstructor
+          (fun allocated extension frames relation scalar holds =>
+            extraConstructor (fun on => smallConstructorLets_ctor valueShape (smallLets on))
+              allocated extension frames relation scalar holds)
           (entryFact_imp (fun _ holds => ⟨holds, fun _ member => absurd member List.not_mem_nil⟩)
-            (restRecursive bounded innerRecursive))
+            (restRecursive bounded innerRecursive
+              (fun on => smallConstructorLets_next (smallLets on))))
   | natural valueShape range objectType literalHeader fresh tokenFresh flagFresh maskedFresh _
       restRecursive =>
       exact entryFact_imp (fun _ holds => holds.1) <|
@@ -394,7 +473,8 @@ theorem LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith
             edge.execution.targetExecution.destinationLookup
             edge.execution.targetExecution.assignment.assignResult kept)
         (entryFact_imp (fun _ holds => ⟨holds, fun _ member => absurd member List.not_mem_nil⟩)
-          (restRecursive bounded innerRecursive))
+          (restRecursive bounded innerRecursive
+            (fun on => smallConstructorLets_next (smallLets on))))
   | taggedBox facts valueShape tagged fresh tokenFresh flagFresh maskedFresh _ restRecursive =>
       exact entryFact_imp (fun _ holds => holds.1) <|
         LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursiveWith (certified := certified)
@@ -404,7 +484,8 @@ theorem LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith
         flagFresh (fun other member => maskedFresh other (List.mem_append_right _ member))
         keepWrite bounded extraBox
         (entryFact_imp (fun _ holds => ⟨holds, fun _ member => absurd member List.not_mem_nil⟩)
-          (restRecursive bounded innerRecursive))
+          (restRecursive bounded innerRecursive
+            (fun on => smallConstructorLets_next (smallLets on))))
 
 /-- **Calls, boxes, releases, `inc`s, field projections, scalar literals, scalar sets and
 constructors before the reuse switch of a reset block, at open enclosing reuse cells, keeping a
@@ -419,8 +500,8 @@ of `LocatedEntryRelation.countedResetHeldCellsRecursive`, for every fact `keep` 
 the steps bind no name of `masked ++ guarded`), so does a step that keeps the reads of all locals
 and the objects at the open cells (`keepHeap`), and so do the scalar and machine-word stores
 (`keepScalar`, `keepUSize`) (a constructor `let` keeps `keep` by `keepHeap` and `keepWrite`, by
-`ResetReuseEntryHeldCells.constructorAway`), and when some name has a signature `cells` is empty,
-every state has `keep` (`calls`) and the calls of `primitives` run calls of some base primitives
+`ResetReuseEntryHeldCells.constructorAway`), and when some name has a signature `cells` is empty
+(`calls`) and the calls of `primitives` run calls of some base primitives
 whose calls of the names of `signatures` are `CoveredCallRuns`, with the image laws at level 3
 (`laws`). At no signature, `calls` and `laws` hold and no step is a call. The cases are those of
 `LocatedEntryRelation.countedResetHeldCellsRecursive`, at the kept forms
@@ -431,78 +512,6 @@ whose calls of the names of `signatures` are `CoveredCallRuns`, with the image l
 `LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursive` (a tagged box under the facts that
 its step carries). -/
 theorem LocatedEntryRelation.countedResetHeldCellsKeptRecursive
-    {functionDeclaration : Decl .impure}
-    {signatures : Name → Option (CountedSignature certified program runtime)}
-    {frame : List CertiLean.Runtime.Value} {size : Nat} {token flag : FVarId}
-    {masked : List FVarId} {indices : List Nat} {inner : Code .impure}
-    {root : Option LexicalRoot} {clightTail : List Clight.Statement}
-    {cells : List CertiLean.Runtime.Address}
-    (around :
-      CertiLean.Runtime.CallContractAround (signatureFlagsCosts signatures)
-        (signatureObjects signatures) primitives.call)
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (boxHeader :
-      Clight1.BoxHeader.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    (literalRefinement :
-      CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
-    (includes : RefCountRuntimeLayer.Includes runtime)
-    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
-    (checkedProgramInput : program.input = certified.program)
-    (decrementHeader :
-      OwnershipDecrementHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
-        runtimeHeader)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        directContext lowered.function)
-    (projection_eq : projectionIds = Program.GeneratedMainInlineHeader.identifiers.projection)
-    (incrementHeader :
-      OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (directTarget : directContext.target = Surface.TargetModel.lp64)
-    (certificate : Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
-    (composites_eq :
-      program.composites = Laws.GeneratedMain.Clight1Execution.Layout.composites)
-    (compatibility :
-      RuntimeRefinement.NatLiteralTargetCompatibility directContext LP64ClightContext.context)
-    (setterIncludes : ScalarSetRuntimeLayer.Includes runtime program)
-    (setters : ScalarSetters program runtimeHeader)
-    (littleEndian : primitives.byteOrder = .little)
-    (constructorIncludes : ConstructorRuntimeLayer.Includes runtime program projectionIds)
-    (objectSetHeader :
-      Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    {keep : CertiLean.Runtime.State → Prop} {guarded : List FVarId}
-    (keepWrite : ∀ {state : CertiLean.Runtime.State} {localId : FVarId}
-        {value : CertiLean.Runtime.Value}, keep state →
-      (∀ other ∈ guarded, other.name ≠ localId.name) → keep (state.write localId value))
-    (keepHeap : ∀ {state later : CertiLean.Runtime.State}, keep state →
-      (∀ id, later.read id = state.read id) →
-      (∀ cell ∈ cells, later.heap cell = state.heap cell) → keep later)
-    (keepScalar :
-      ∀ {source later : CertiLean.Runtime.State} {object value : CertiLean.Runtime.Value}
-        {wordIndex offset : Nat} {type : Expr}, keep source →
-        CertiLean.Runtime.ScalarSet primitives.byteOrder object wordIndex offset value type
-          source later → keep later)
-    (keepUSize :
-      ∀ {source later : CertiLean.Runtime.State} {object value : CertiLean.Runtime.Value}
-        {index : Nat}, keep source →
-        CertiLean.Runtime.USizeSet object index value source later → keep later)
-    {headroom cost : Nat} {known held held' : List FVarId} {code : Code .impure}
-    (steps :
-      ResetHeldReady certified program runtime primitives directContext lowered.function signatures
-        token flag (masked ++ guarded) inner known held code held' cost)
-    (bounded : 1 + (headroom + cost) < 2 ^ 31)
-    (named : ∀ other ∈ cells, CertiLean.Runtime.Value.heap other ∈ frame)
-    (calls : ∀ name, signatures name ≠ none → cells = [] ∧ ∀ state, keep state)
-    (laws : ∀ name, signatures name ≠ none → ∃ base : Runtime.Primitives,
-      CoveredCallRuns program runtime projectionIds base signatures ∧
-        ∀ ⦃name : Name⦄ ⦃values : List CertiLean.Runtime.Value⦄
-          ⦃state finalState : CertiLean.Runtime.State⦄ ⦃result : CertiLean.Runtime.Value⦄,
-          primitives.call name values state finalState result →
-            CertiLean.Runtime.CallImages base.call 3 name values state finalState result)
     (innerRecursive :
       CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
         functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
@@ -526,8 +535,90 @@ theorem LocatedEntryRelation.countedResetHeldCellsKeptRecursive
       (by unfold KeepsIncrementZero; intros; trivial) (by unfold KeepsDecrement; intros; trivial)
       (by unfold KeepsRelease; intros; trivial) (by unfold KeepsPreserveTarget; intros; trivial)
       (by unfold KeepsLetAssign; intros; trivial) (by unfold KeepsScalarStoreExtend; intros; trivial)
-      (fun _ _ _ _ _ _ => trivial) (fun _ _ _ _ => trivial)
-      (LocatedRecursiveWith.withTrue_iff.mpr innerRecursive))
+      false (fun _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ => trivial)
+      (LocatedRecursiveWith.withTrue_iff.mpr innerRecursive) nofun)
+
+omit keepWrite keepHeap keepScalar keepUSize steps bounded named calls in
+/-- Simulate a reset body at any lexical root. Before deletion the slow token is erased; after
+deletion the covered continuation needs only the remaining owned locals. At a decision both arms
+start with the same headroom, but their remaining locals and costs may differ. -/
+theorem ResetDecisionReady.countedRecursive
+    {reuse covered : List FVarId → Nat → Code .impure → Prop} {room : Nat}
+    {callContinuation : ClightSemantics.Continuation (clightModel program runtime)}
+    (deleteHeader : DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
+      runtimeHeader)
+    (ready : ResetDecisionReady certified program runtime primitives directContext lowered.function
+      signatures token flag masked reuse covered known held room code)
+    (reuseRecursive : ∀ {locals budget body}, reuse locals budget body → 1 + budget < 2 ^ 31 →
+      ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)}
+        {tail : List Clight.Statement}, continuation.callContinuation = callContinuation →
+        (Direct.emitJoinPoints directContext body = .ok [] → tail = []) →
+        CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
+          functionContinuation continuation targetLocals rootAllocation reserved rootMemory
+          sourceJoins sourceResult resultRelation budget
+          (ResetReuseEntryHeld directContext frame locals masked indices size token flag) body root tail)
+    (coveredRecursive : ∀ {locals budget body}, covered locals budget body → 1 + budget < 2 ^ 31 →
+      ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)}
+        {tail : List Clight.Statement}, continuation.callContinuation = callContinuation →
+        (Direct.emitJoinPoints directContext body = .ok [] → tail = []) →
+        CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
+          functionContinuation continuation targetLocals rootAllocation reserved rootMemory
+          sourceJoins sourceResult resultRelation budget (CoveredFact frame locals) body root tail)
+    (boundedRoom : 1 + room < 2 ^ 31)
+    (call : executionContinuation.callContinuation = callContinuation)
+    (tailed : Direct.emitJoinPoints directContext code = .ok [] → clightTail = []) :
+    CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
+      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+      sourceJoins sourceResult resultRelation room (fun state =>
+        (ResetReuseEntryHeld directContext frame held masked indices size token flag state ∧
+          (state.read flag = some (.scalar (.uint8 1)) →
+            state.read token = some CertiLean.Runtime.Value.erased)) ∧
+        ∀ id ∈ known, state.CountedAt id) code root clightTail := by
+  induction ready generalizing executionContinuation clightTail with
+  | reuseLeaf leaf =>
+      intro valid avoids below unreserved _ _ _ _ _ located counts holds
+      exact reuseRecursive leaf boundedRoom call tailed valid avoids below unreserved located
+        counts holds.1.1
+  | deleteLeaf leaf =>
+      intro valid avoids below unreserved _ _ _ _ _ located counts holds
+      apply LocatedEntryRelation.countedResetTokenDeleteRecursive (keep := fun _ => True)
+        includes decrementRefinement checkedProgramInput deleteHeader functionNames
+        (fun _ _ _ => trivial) ?_ valid avoids below unreserved located counts
+        ⟨holds.1.1, trivial, holds.1.2⟩
+      intro valid avoids below unreserved _ _ _ _ _ located counts holds
+      exact coveredRecursive leaf boundedRoom call (fun joins => tailed (by simpa only [Direct.emitJoinPoints]
+        using joins)) valid avoids below unreserved located counts holds.1
+  | byteCases byte route _ ih =>
+      refine LocatedRecursiveWith.scalarIfJoins compatibility byte route ?_
+      intro alt member _ _ _ _ lowering
+      exact ih alt member boundedRoom (clightTail := lowering.clightJoins)
+        (by rw [ClightSemantics.Continuation.callContinuation_afterSourceSeq]; exact call)
+        lowering.clightJoins_eq_nil
+  | steps prefixSteps _ ih =>
+      let slow := fun state : CertiLean.Runtime.State =>
+        state.read flag = some (.scalar (.uint8 1)) →
+          state.read token = some CertiLean.Runtime.Value.erased
+      have transport {state later : CertiLean.Runtime.State} (holds : slow state)
+          (flagEq : later.read flag = state.read flag)
+          (tokenEq : later.read token = state.read token) :
+          slow later := fun seen => tokenEq.trans (holds (flagEq.symm.trans seen))
+      refine LocatedEntryRelation.countedResetHeldCellsKeptRecursive (keep := slow)
+        (guarded := [token, flag]) around environment boxHeader literalRefinement includes
+        decrementRefinement checkedProgramInput decrementHeader functionNames projection_eq
+        incrementHeader directTarget certificate composites_eq compatibility setterIncludes setters
+        littleEndian constructorIncludes objectSetHeader ?_ (fun holds reads _ =>
+          transport holds (reads flag) (reads token))
+        (fun holds step => transport holds (step.preserves_read flag) (step.preserves_read token))
+        (fun holds step => transport holds (step.preserves_read flag) (step.preserves_read token))
+        prefixSteps boundedRoom (fun _ member => nomatch member) (fun _ _ => rfl) laws ?_
+      · intro state localId value holds fresh
+        exact transport holds (state.read_write_of_name_ne _ _ _ (fresh flag (by simp)))
+          (state.read_write_of_name_ne _ _ _ (fresh token (by simp)))
+      · intro valid avoids below unreserved _ _ _ _ _ located counts holds
+        exact ih (by omega) call (fun joins => tailed (prefixSteps.emitJoinPoints_eq.trans joins))
+          valid avoids below unreserved located counts ⟨holds, nofun⟩
+
+end HeldCellsKept
 
 /-- **Calls, boxes, releases, `inc`s, field projections, scalar literals, scalar sets and
 constructors before the reuse switch of a reset block, at open enclosing reuse cells.** The
@@ -658,7 +749,7 @@ theorem LocatedEntryRelation.countedResetHeldCellsRecursive
     littleEndian constructorIncludes objectSetHeader (fun _ _ => trivial) (fun _ _ _ => trivial)
     (fun _ _ => trivial)
     (fun _ _ => trivial) (by simpa only [List.append_nil] using steps) bounded named
-    (fun name signed => ⟨calls name signed, fun _ => trivial⟩)
+    calls
     (fun _ _ => ⟨base, runs, images⟩)
     (by
       intro valid avoids below unreserved _ _ _ _ _ located counts holds

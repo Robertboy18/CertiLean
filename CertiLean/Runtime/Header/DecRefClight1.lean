@@ -41,10 +41,6 @@ open CertiLean.CompCert.V318
 open CertiLean.EmitC
 open CertiLean.EmitC.Clight1.InternalExecution
 
-/-- The Clight1 read of the parameter `o`. -/
-def objectArgument (ids : CtorReleaseHeaderClight.Identifiers) : Clight.Expr :=
-  .variable ids.projection.objectParameter ids.projection.objectPointerType
-
 /-- The Clight1 field `o->m_rc`. -/
 def referenceCount (ids : CtorReleaseHeaderClight.Identifiers) : Clight.Expr :=
   .field (.dereference (objectArgument ids) ids.projection.objectType)

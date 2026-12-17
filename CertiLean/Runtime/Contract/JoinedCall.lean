@@ -19,7 +19,12 @@ lowered function runs under the predicate `good` of the caller's world, state an
 `JoinedCallee.returning_keptWith`. At `good := premise := ScalarHeapReady` the call keeps the
 scalar areas of the heap for the caller; the `example` below is that instance for a body that
 returns a local (`LocatedRecursiveWith.returnLocal_at`), and gives every premise of
-`of_joinedRecursive` a concrete value.
+`of_joinedRecursive` a concrete value. It is the instance at `pre := post := good` and no further
+entry premise of `ClightCallRunBetween.of_joinedRecursive`, whose body simulation runs under a list
+`premise :: extra` of entry premises, of which only `premise` holds at the return: a body may use
+the premises of `extra` (as `ScalarHeapReady` for field reads) before steps that do not keep them.
+The `example` after the first one is that form at `extra := [ScalarHeapReady]` for a body that
+returns a local.
 
 `JoinedCallee.scalarHeapCallRunAt` is the instance for every body that `JoinBodyReady.check`
 accepts under no join declaration: `JoinBodyReady.premisedRecursive` at the entry premise
@@ -49,21 +54,121 @@ open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
 
 /--
-**The internal call of a callee whose body declares join points, under a predicate of the
-memory.**
+**The internal call of a callee whose body declares join points, between two predicates of the
+memory, under a list of entry premises.**
 
-`ClightCallRunAt.of_locatedRecursive` for a `JoinedCallee`: when the body `callee.code` has a
+`ClightCallRunBetween.of_locatedRecursive` for a `JoinedCallee`: when the body `callee.code` has a
 located recursive simulation called with `stop` on the source states that satisfy `invariant`, at
-the entry premise `premise` and the result relation `ResultRelationAt premise`, at the roots of
-every caller world of `good` and every entry locals with the local allocation of the function
-entry (`ClightSemantics.FunctionEntry1LocalAllocation`, which the object `cases` step uses), when
-`premise` holds at the entry of the callee after every world extension and memory change that
-keeps every existing block of a caller world of `good` (`entryPremise`), and `premise` at the
-final world, state and memory of the body gives `good` at `Source.Model.leave state bodyState`
-(`finalGood`), the call of `callee.lowered.function` has a `ClightCallRunAt good` from `state` to
-`Source.Model.leave state bodyState` with `result`, of the generated type
-`callee.declaration.type`: `JoinedCallee.returning_keptWith` at `kept := reserved` with the final
-fact `premise` at `bodyState`, and the return to the caller.
+the entry premises `premise :: extra` and the result relation `ResultRelationAt premise`, at the
+roots of every caller world of `pre` and every entry locals with the local allocation of the
+function entry (`ClightSemantics.FunctionEntry1LocalAllocation`, which the object `cases` step
+uses), when every entry premise holds at the entry of the callee after every world extension and
+memory change that keeps every existing block of a caller world of `pre` (`entryPremise`), and
+`premise` at the final world, state and memory of the body gives `post` at
+`Source.Model.leave state bodyState` (`finalPost`), the call of `callee.lowered.function` has a
+`ClightCallRunBetween pre post` from `state` to `Source.Model.leave state bodyState` with `result`,
+of the generated type `callee.declaration.type`: `JoinedCallee.returning_keptWith` at
+`kept := reserved` with the final fact `premise` at `bodyState`, and the return to the caller. The
+premises of `extra` hold at the entry only: a body may use them before a step that does not keep
+them, and the call keeps only `post`.
+-/
+theorem ClightCallRunBetween.of_joinedRecursive
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (callee : JoinedCallee program runtime)
+    {primitives : Runtime.Primitives}
+    {invariant : Option (Runtime.State → Prop)}
+    {pre post premise : BlockAllocation → Runtime.State → Memory.State → Prop}
+    {extra : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
+    {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
+    {result : Runtime.Value}
+    (recursive :
+      ∀ (reserved : Block → Prop) (allocation : BlockAllocation) (memory : Memory.State),
+        pre allocation state memory →
+      ∀ (entryLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)),
+        ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
+            callee.lowered.function entryLocals →
+      ∀ (rootAllocation : BlockAllocation), allocation.Extends rootAllocation →
+        ∀ clightTail : List Clight.Statement,
+          LocatedRecursiveWith (some ⟨reserved, memory, callee.declaration.type⟩) invariant
+            program runtime primitives projectionIds callee.directContext callee.lowered .stop
+            .stop entryLocals rootAllocation JoinEnv.empty (.returned result bodyState)
+            (RootFrame.resultRelation (some ⟨reserved, memory, callee.declaration.type⟩)
+              (ResultRelationAt premise program runtime primitives projectionIds
+                (ClightSemantics.Continuation.stop).callContinuation entryLocals rootAllocation))
+            callee.code clightTail (some ⟨callee.declaration.params.toList, callee.code⟩)
+            (premise :: extra))
+    (bound :
+      bindParams (Runtime.model primitives) callee.declaration.params.toList arguments
+        (Source.Model.enter state) = some entryState)
+    (typed : SourceStateTyped callee.directContext entryState)
+    (entryFact : InvariantHolds invariant entryState)
+    (entryPremise :
+      ∀ ⦃reserved : Block → Prop⦄ ⦃allocation laterAllocation : BlockAllocation⦄
+        ⦃memory laterMemory : Memory.State⦄,
+        AllocationStateRelation projectionIds reserved allocation state memory →
+        pre allocation state memory → allocation.Extends laterAllocation →
+        memory.PreservesExistingBlocks laterMemory →
+        ∀ entryPremise ∈ premise :: extra, entryPremise laterAllocation entryState laterMemory)
+    (execution :
+      Exec (Runtime.model primitives) JoinEnv.empty entryState callee.code
+        (.returned result bodyState))
+    (finalPost :
+      ∀ ⦃allocation : BlockAllocation⦄ ⦃memory : Memory.State⦄,
+        premise allocation bodyState memory →
+          post allocation (Source.Model.leave state bodyState) memory) :
+    ClightCallRunBetween pre post program runtime projectionIds callee.lowered.function
+      (GeneratedValueType · callee.declaration.type) arguments state
+      (Source.Model.leave state bodyState) result := by
+  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
+    temporary relation holds reservedValid related casted
+  have length : callee.declaration.params.toList.length = arguments.length :=
+    bindParams_length_eq_of_some bound
+  have all :
+      (callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid).length =
+        callee.declaration.params.toList.length := by
+    rw [callee.parameters_length, length, related.length_eq, ← casted.length_eq, List.length_map]
+  have keep : (callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid) =
+      callee.declaration.params.toList :=
+    filter_nonvoid_of_nonvoid fun parameter member => by
+      simpa using List.length_filter_eq_length_iff.1 all parameter member
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame,
+      finalRelation, kept, valueRelated, resultTyped⟩ :=
+    callee.returning_keptWith (invariant := invariant) (kept := reserved)
+      (final := fun allocation memory => premise allocation bodyState memory)
+      (fun entryLocals allocated rootAllocation rootExtension clightTail _ => keep.symm ▸
+        recursive reserved allocation memory holds entryLocals allocated rootAllocation
+          rootExtension clightTail)
+      (fun _ _ target resultRelated => by
+        cases target with
+        | returning resultValue returnContinuation finalMemory =>
+            obtain ⟨⟨rfl, -⟩, returned⟩ := resultRelated
+            obtain ⟨finalAllocation, extension, finalRelation, valueRelated, kept⟩ :=
+              returned _ _ _ _ _ rfl rfl
+            exact
+              ⟨resultValue, finalMemory, finalAllocation, rfl, extension, finalRelation, kept,
+                valueRelated⟩
+        | _ =>
+            obtain ⟨impossible, -⟩ := resultRelated
+            cases impossible)
+      bound typed entryFact execution relation reservedValid
+      (related.nonvoid length callee.parameters_length casted) casted
+      fun _ _ entryExtension preservation => entryPremise relation holds entryExtension preservation
+  exact
+    ⟨resultValue, finalMemory, finalAllocation, _,
+      steps.callReturn (some temporary) caller callerLocals callerTemps continuation, extension,
+      frame, finalRelation, finalPost kept, valueRelated, resultTyped⟩
+
+/--
+**The internal call of a callee whose body declares join points, under a predicate of the
+memory.** `ClightCallRunBetween.of_joinedRecursive` at `pre := post := good` and no further entry
+premise: from a located recursive simulation of the body at the entry premise `premise` and the
+result relation `ResultRelationAt premise`, when `premise` holds at the entry of the callee after
+every world extension and memory change that keeps every existing block of a caller world of
+`good` (`entryPremise`), and `premise` at the final world, state and memory of the body gives
+`good` at `Source.Model.leave state bodyState` (`finalGood`), the call of
+`callee.lowered.function` has a `ClightCallRunAt good` from `state` to
+`Source.Model.leave state bodyState` with `result`.
 -/
 theorem ClightCallRunAt.of_joinedRecursive
     {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -110,47 +215,12 @@ theorem ClightCallRunAt.of_joinedRecursive
           good allocation (Source.Model.leave state bodyState) memory) :
     ClightCallRunAt good program runtime projectionIds callee.lowered.function
       (GeneratedValueType · callee.declaration.type) arguments state
-      (Source.Model.leave state bodyState) result := by
-  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-    temporary relation holds reservedValid related casted
-  have length : callee.declaration.params.toList.length = arguments.length :=
-    bindParams_length_eq_of_some bound
-  have all :
-      (callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid).length =
-        callee.declaration.params.toList.length := by
-    rw [callee.parameters_length, length, related.length_eq, ← casted.length_eq, List.length_map]
-  have keep : (callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid) =
-      callee.declaration.params.toList :=
-    filter_nonvoid_of_nonvoid fun parameter member => by
-      simpa using List.length_filter_eq_length_iff.1 all parameter member
-  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame,
-      finalRelation, kept, valueRelated, resultTyped⟩ :=
-    callee.returning_keptWith (invariant := invariant) (kept := reserved)
-      (final := fun allocation memory => premise allocation bodyState memory)
-      (fun entryLocals allocated rootAllocation rootExtension clightTail _ => keep.symm ▸
-        recursive reserved allocation memory holds entryLocals allocated rootAllocation
-          rootExtension clightTail)
-      (fun _ _ target resultRelated => by
-        cases target with
-        | returning resultValue returnContinuation finalMemory =>
-            obtain ⟨⟨rfl, -⟩, returned⟩ := resultRelated
-            obtain ⟨finalAllocation, extension, finalRelation, valueRelated, kept⟩ :=
-              returned _ _ _ _ _ rfl rfl
-            exact
-              ⟨resultValue, finalMemory, finalAllocation, rfl, extension, finalRelation, kept,
-                valueRelated⟩
-        | _ =>
-            obtain ⟨impossible, -⟩ := resultRelated
-            cases impossible)
-      bound typed entryFact execution relation reservedValid
-      (related.nonvoid length callee.parameters_length casted) casted
-      fun _ _ entryExtension preservation _ member => by
-        rcases List.mem_singleton.mp member with rfl
-        exact entryPremise relation holds entryExtension preservation
-  exact
-    ⟨resultValue, finalMemory, finalAllocation, _,
-      steps.callReturn (some temporary) caller callerLocals callerTemps continuation, extension,
-      frame, finalRelation, finalGood kept, valueRelated, resultTyped⟩
+      (Source.Model.leave state bodyState) result :=
+  ClightCallRunBetween.of_joinedRecursive callee recursive bound typed entryFact
+    (fun _ _ _ _ _ relation holds extension preservation _ member => by
+      rcases List.mem_singleton.mp member with rfl
+      exact entryPremise relation holds extension preservation)
+    execution finalGood
 
 /-- The call of a callee with join points whose body returns a local of the representation of its
 result type keeps `ScalarHeapReady` for the caller: `ClightCallRunAt.of_joinedRecursive` at
@@ -184,6 +254,44 @@ example {program : CheckedProgram} {runtime : Runtime.Interface}
     (fun _ _ _ _ _ relation holds extension preservation =>
       holds.of_bindParams relation bound extension preservation)
     execution fun _ _ holds => holds
+
+/-- A call of a callee with join points whose body returns a local of the representation of its
+result type, from the caller premise `ScalarHeapReady` to no fact:
+`ClightCallRunBetween.of_joinedRecursive` at the entry premises
+`[fun _ _ _ => True, ScalarHeapReady]`, with the body simulation
+`LocatedRecursiveWith.returnLocal_at` at the first one after
+`LocatedRecursiveWith.append_entryPremises`. An instance of every premise of the general form with
+a premise in `extra`. -/
+example {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (callee : JoinedCallee program runtime) {primitives : Runtime.Primitives}
+    {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
+    {result : Runtime.Value} {fvarId : FVarId} (returns : callee.code = .return fvarId)
+    (ready : ReturnTypeReadiness.ReturnReady callee.directContext callee.declaration.type fvarId)
+    (bound :
+      bindParams (Runtime.model primitives) callee.declaration.params.toList arguments
+        (Source.Model.enter state) = some entryState)
+    (typed : SourceStateTyped callee.directContext entryState)
+    (execution :
+      Exec (Runtime.model primitives) JoinEnv.empty entryState callee.code
+        (.returned result bodyState)) :
+    ClightCallRunBetween ScalarHeapReady (fun _ _ _ => True) program runtime projectionIds
+      callee.lowered.function (GeneratedValueType · callee.declaration.type) arguments state
+      (Source.Model.leave state bodyState) result :=
+  ClightCallRunBetween.of_joinedRecursive callee (invariant := none)
+    (premise := fun _ _ _ => True) (extra := [ScalarHeapReady])
+    (fun _ _ _ _ _ _ _ _ _ => by
+      rw [returns]
+      refine LocatedRecursiveWith.append_entryPremises (entryPremises := [fun _ _ _ => True])
+        [ScalarHeapReady] ?_
+      exact LocatedRecursiveWith.returnLocal_at (fun _ _ _ _ _ _ _ => trivial) ready)
+    bound typed trivial
+    (fun _ _ _ _ _ relation holds extension preservation premise member => by
+      rcases List.mem_cons.mp member with rfl | member
+      · trivial
+      · rcases List.mem_singleton.mp member with rfl
+        exact holds.of_bindParams relation bound extension preservation)
+    execution fun _ _ _ => trivial
 
 /--
 **The internal call of a callee with join points that keeps the scalar areas of the heap.** Let

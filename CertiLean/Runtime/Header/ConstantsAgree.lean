@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Runtime.Concrete.Closure
+import CertiLean.Runtime.Header.CtorLimits
 import CertiLean.Simulation.Concrete.Inline
 import CertiLean.Simulation.Concrete.Laws
 
@@ -25,16 +26,6 @@ The proofs are `rfl`, except that the reference-count thresholds go through the 
 namespace CertiLean.LeanHeader
 
 open CertiLean.CompCert.V318.Concrete
-
-/--
-The constructor limits of `RuntimeLimits.lean64` are `LeanMaxCtorTag`,
-`LEAN_MAX_CTOR_FIELDS` and `LEAN_MAX_CTOR_SCALARS_SIZE`.
--/
-theorem runtimeLimits_lean64 :
-    RuntimeLimits.lean64.maxCtorTag = constants.maxCtorTag ∧
-      RuntimeLimits.lean64.maxCtorFields = constants.maxCtorFields ∧
-      RuntimeLimits.lean64.maxCtorScalarBytes = constants.maxCtorScalarsSize :=
-  ⟨rfl, rfl, rfl⟩
 
 /-- `Runtime.SpecialTag.encode` gives each special tag its value in `lean.h`. -/
 theorem specialTag_encode :

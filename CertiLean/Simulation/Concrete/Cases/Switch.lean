@@ -63,30 +63,9 @@ private theorem generatedValueType_uint8
 
 namespace LocatedEntryRelation
 
-/--
-**Scalar switch dispatch, with the selected arm.**
+section ScalarSwitch
 
-Let a located world-indexed entry be at a `cases` on the local
-`discriminant` whose alternatives take the general switch route and whose
-source type emits as `uint8_t`, with a typed source state. Suppose that for
-every byte `byte` that the discriminant reads and every alternative `armCode`
-that `selectAlt?` selects at `byte.toNat`, every located entry of
-`armCode` at the same target and source state and lexical root whose tail is the checked
-lowering of the alternative's emitted join points has a recursive
-simulation of each source execution of `armCode`, at every execution
-continuation with the call continuation of `executionContinuation`. Then
-every source execution of the `cases` with result
-`sourceResult` has a recursive generated-body simulation at
-`executionContinuation` for the same result relation.
-
-The Clight switch argument is the `unsigned char` local itself
-(`CaseOperators.laws`, `switch_uint8`), and the selected alternative runs at
-`.sequence (sequenceOfLabeledStatements tail) (.switch executionContinuation)`,
-where `tail` is the arm suffix after the label CompCert selects.
-`scalarSwitchSimulation` is this theorem with an arm hypothesis that does not
-read the discriminant.
--/
-theorem scalarSwitchSimulationSelected
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -133,6 +112,33 @@ theorem scalarSwitchSimulationSelected
       Exec (Runtime.model primitives) sourceJoins sourceState
         (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
         sourceResult)
+
+include located route discriminantLookup uint8 sourceTyped sourceExecution
+
+/--
+**Scalar switch dispatch, with the selected arm.**
+
+Let a located world-indexed entry be at a `cases` on the local
+`discriminant` whose alternatives take the general switch route and whose
+source type emits as `uint8_t`, with a typed source state. Suppose that for
+every byte `byte` that the discriminant reads and every alternative `armCode`
+that `selectAlt?` selects at `byte.toNat`, every located entry of
+`armCode` at the same target and source state and lexical root whose tail is the checked
+lowering of the alternative's emitted join points has a recursive
+simulation of each source execution of `armCode`, at every execution
+continuation with the call continuation of `executionContinuation`. Then
+every source execution of the `cases` with result
+`sourceResult` has a recursive generated-body simulation at
+`executionContinuation` for the same result relation.
+
+The Clight switch argument is the `unsigned char` local itself
+(`CaseOperators.laws`, `switch_uint8`), and the selected alternative runs at
+`.sequence (sequenceOfLabeledStatements tail) (.switch executionContinuation)`,
+where `tail` is the arm suffix after the label CompCert selects.
+`scalarSwitchSimulation` is this theorem with an arm hypothesis that does not
+read the discriminant.
+-/
+theorem scalarSwitchSimulationSelected
     (arm :
       ∀ {armLoweringState : ToClight.State}
         {armContinuation :
@@ -359,52 +365,6 @@ The Clight switch argument is the `unsigned char` local itself
 where `tail` is the arm suffix after the label CompCert selects.
 -/
 theorem scalarSwitchSimulation
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {directContext : Direct.Context}
-    {functionEntry :
-      ClightSemantics.FunctionEntry (clightModel program runtime)}
-    {function : Clight.Function}
-    {functionStringTable : ToClight.StringTable}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {targetMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceState : Runtime.State}
-    {typeName : Name}
-    {resultType : Expr}
-    {discriminant : FVarId}
-    {alternatives : List (Alt .impure)}
-    {discriminantType : Expr}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {root : Option LexicalRoot}
-    (located :
-      LocatedEntryRelation program runtime projectionIds
-        directContext function functionStringTable functionContinuation
-        loweringState targetLocals targetTemps allocation targetMemory sourceJoins
-        sourceState
-        (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) [] root)
-    (route : caseAlternativesUseSwitch alternatives = true)
-    (discriminantLookup :
-      directContext.localType discriminant = some discriminantType)
-    (uint8 : Direct.ofImpureType? discriminantType = some .uint8)
-    (sourceTyped :
-      SourceStateTyped directContext sourceState)
-    (sourceExecution :
-      Exec (Runtime.model primitives) sourceJoins sourceState
-        (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
-        sourceResult)
     (arm :
       ∀ {armLoweringState : ToClight.State}
         {armContinuation :
@@ -442,6 +402,8 @@ theorem scalarSwitchSimulation
         sourceResult []) :=
   scalarSwitchSimulationSelected located route discriminantLookup uint8 sourceTyped
     sourceExecution fun _ => arm
+
+end ScalarSwitch
 
 end LocatedEntryRelation
 

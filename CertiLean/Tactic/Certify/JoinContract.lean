@@ -33,8 +33,11 @@ the comparisons of the contract registry (`Calls.contractNodes`) and of the Nat 
   `HeaderNatArithShapedCallRefines` and its proof, at the body facts `callsBodyE` of that check;
 * `comparisonNodes`, `natArithNodes` and `calleeNodes`: the comparison and Nat arithmetic nodes
   of the lowered file for the calls of a body outside the header rows;
-* `callsCandidate`: a body with join points and no object `cases` on a parameter that calls such
-  a comparison or Nat arithmetic, which the route then takes at the empty shape context.
+* `callsCandidate`: a body with no object `cases` on a parameter that has join points or reads
+  scalar or `usize` fields and calls such a comparison or Nat arithmetic, which the route then
+  takes at the empty shape context;
+* `readsCandidate`: the second kind, which the contract route at the inline-closure header leaves
+  to this route.
 
 It is meta code and states no theorem itself.
 -/
@@ -160,21 +163,40 @@ def calleeNodes (evaluation : Evaluation) (inputE namesNodupE : Expr) (untargete
   return if rest.isEmpty || !nodes.isEmpty then (natNodes, nodes) else ([], [])
 
 /-- Whether the definition `f` of the evaluation `compiled?` under `Config.lp64` is a body of the
-join route with call `let`s at no claim: it declares a join point, has the parameters of the
-callee route, no object `cases` on a parameter (`claims?` gives no claim), and calls a Nat
-arithmetic operation of `lean.h` (`Calls.natArithNames`) or a comparison of the contract registry
-(`ContractShaped.comparisonNames`) (`Module.codeCalls`), which only `contractTerms` targets. -/
+join route with call `let`s at no claim: it has the parameters of the callee route and no object
+`cases` on a parameter (`claims?` gives no claim), and either it declares a join point and calls a
+Nat arithmetic operation of `lean.h` (`Calls.natArithNames`) or a comparison of the contract
+registry (`ContractShaped.comparisonNames`) (`Module.codeCalls`), which only `contractTerms`
+targets, or it declares no join point, reads a scalar or `usize` field (`reads`) and calls such a
+comparison or such a Nat arithmetic operation: the `let` check of the contract and Nat arithmetic
+routes with field reads takes those reads, and the validator of the call route takes no field
+read. -/
 def callsCandidate (compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name) :
     MetaM Bool := do
   let some (.ok evaluation) := compiled? | return false
   let some definition := evaluation.definitions.find? (·.declaration.name == f) | return false
   let .code code := definition.declaration.value | return false
   let parameters := definition.declaration.params
-  unless !CodeJoinFree.check code && (calleeParameterRejection parameters.toList).isNone do
-    return false
+  unless (calleeParameterRejection parameters.toList).isNone do return false
+  let joinFree := CodeJoinFree.check code
+  unless !joinFree || reads code do return false
   let some [] ← claims? parameters code | return false
-  return (Module.codeCalls code).any fun name =>
-    ContractShaped.comparisonNames.contains (some name) ||
-      EmitC.NatArithClight.Kind.all.any fun kind => (Calls.natArithNames kind).contains name
+  let calls := Module.codeCalls code
+  let compares := calls.any fun name => ContractShaped.comparisonNames.contains (some name)
+  let arithmetic := calls.any fun name =>
+    EmitC.NatArithClight.Kind.all.any fun kind => (Calls.natArithNames kind).contains name
+  return compares || arithmetic
+
+/-- Whether `callsCandidate` holds for the definition `f` of the evaluation `compiled?` with a body
+that declares no join point: such a body reads a scalar or `usize` field, which the validator of
+the contract route at the inline-closure header (`ContractHeader.candidate`) does not take, so the
+selection leaves it to the join route (`Verdict.routeFlags`). -/
+def readsCandidate (compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name) :
+    MetaM Bool := do
+  let some (.ok evaluation) := compiled? | return false
+  let some definition := evaluation.definitions.find? (·.declaration.name == f) | return false
+  let .code code := definition.declaration.value | return false
+  unless CodeJoinFree.check code do return false
+  callsCandidate compiled? f
 
 end CertiLean.Tactic.Certify.JoinShaped

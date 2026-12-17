@@ -70,7 +70,7 @@ a member's body or when the kernel rejects a check.
 -/
 def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recording) :
     TermElabM (Array (Name × Nat)) := do
-  let ns := context.f ++ `certified
+  let ns := certileanNamespace (← getEnv) context.f
   let inputType := mkConst ``Closing.Input
   let functionTable := context.evaluation.functions
   -- The tables: the statics and the once reads of the members' bodies, without repetitions.

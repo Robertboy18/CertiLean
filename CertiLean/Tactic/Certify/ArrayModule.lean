@@ -678,7 +678,7 @@ members are distinct.
 def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool := false)
     (declarations : Array (Decl .impure) := #[]) :
     TermElabM (Array (Name × Nat) × Bool × String × Bool) := do
-  let ns := context.f ++ `certified
+  let ns := certileanNamespace (← getEnv) context.f
   let inputType := mkConst ``Closing.Input
   let programE := mkConst (ns ++ `program)
   let counted := !(bodies context.evaluation context.members).all (ContractLine.check [] []) ||

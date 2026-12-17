@@ -270,6 +270,11 @@ theorem premisedRecursive
                 edge.execution.targetExecution.assignment.assignResult valueStep edge.child
                 childTyped nextExecution)
         (nextRecursive bodies sameCall clightTail sourceExtends sourceResult)
+  | persistentInc _ nextRecursive =>
+      intro bodies executionContinuation sameCall clightTail sourceJoins sourceExtends
+        sourceResult
+      exact LocatedRecursiveWith.persistentIncAt
+        (nextRecursive bodies sameCall clightTail sourceExtends sourceResult)
   | stepLet step preserves _ nextRecursive =>
       intro bodies executionContinuation sameCall clightTail sourceJoins sourceExtends
         sourceResult

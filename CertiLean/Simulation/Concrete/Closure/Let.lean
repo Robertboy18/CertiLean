@@ -622,9 +622,7 @@ theorem papSetterArguments
                 (RuntimeHeaderClight.objectPointerType LP64ClightContext.context) :: loweredTail,
             readValue :: targetTail, ?_, by simp [loweredLength],
             by simp [targetLength], ?_, ?_, ?_⟩
-          · rw [List.mapM_cons]
-            simp only [Direct.emitArg, read.argumentEmission, emissionTail]
-            rfl
+          · exact Readiness.mapM_cons_of_ok read.argumentEmission emissionTail
           · intro index surfaceArgument lowered surfaceLookup loweredLookup
             cases index with
             | zero =>

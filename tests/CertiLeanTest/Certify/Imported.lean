@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import Init.Data.Float.Model.Unpacked.Sign
 import CertiLean.Tactic.Certify.Certify
 
 /-!
@@ -48,6 +49,13 @@ not of an imported one (use certilean)" -/
 Init.Data.Nat.Basic -/
 #guard_msgs in
 certilean Nat.add_comm
+
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean Float.Model.UnpackedFloat.Sign.ctorIdx
+
+example : Float.Model.UnpackedFloat.Sign.ctorIdx.certified.record.declarationNames[0]? =
+    some ``Float.Model.UnpackedFloat.Sign.ctorIdx._impl := rfl
 
 /-! ## `certilean_record` at imported and local declarations -/
 

@@ -9,9 +9,9 @@ import CertiLean.Runtime.Header.Inline.SignedCompare
 /-!
 # The Clight of the bitwise operations of the signed integer types of `lean.h`
 
-The pinned Lean 4.35.0 runtime header passes an `Int8`, `Int16`, `Int32` or `Int64` as the
+The pinned Lean 4.37.0 runtime header passes an `Int8`, `Int16`, `Int32`, or `Int64` as the
 `uintN_t` of its bits and defines its bitwise and, or, exclusive or and complement as
-`static inline` C functions (`lean.h`, lines 2434-2474, 2576-2615, 2716-2755 and 2858-2897) that
+`static inline` C functions (`lean.h`, lines 2565-2604, 2706-2745, 2846-2885 and 2988-3027) that
 copy the arguments into locals of the signed type and return the `uintN_t` of the operation:
 
     static inline uint8_t lean_int8_land(uint8_t a1, uint8_t a2) {
@@ -35,7 +35,7 @@ temporaries of the same names, as `SimplLocals` lifts them, each declaration thr
 (`promoted`): C promotes `signed char`, `short` and `int` to `int`, and keeps `long`, the `int64_t`
 of the LP64 targets. `ccomp -dclight` (CompCert 3.18) prints these bodies for the four types.
 
-The bitwise operations of `ISize` (`lean.h` lines 3000-3041) are the same bodies at `ptrdiff_t`
+The bitwise operations of `ISize` (`lean.h` lines 3130-3171) are the same bodies at `ptrdiff_t`
 and `size_t`, which are `long` and `unsigned long` on the LP64 targets: `bitwise` and `complement`
 at `long` and `UIntHeaderClight.Width.uint64`, the bodies of `lean_int64_*`.
 -/
@@ -50,7 +50,8 @@ the integer promotions convert to `int`). -/
 def promoted (type : Clight.CType) : Clight.CType :=
   match type with
   | .long sign attr => .long sign attr
-  | _ => UIntHeaderClight.intType
+  | .void | .int .. | .float .. | .pointer .. | .array .. | .function .. | .struct ..
+    | .union .. => UIntHeaderClight.intType
 
 /-- `lean_intN_land`, `lean_intN_lor` and `lean_intN_xor` at the `operation` `&`, `|` and `^`:
 `intN_t lhs = (intN_t)a1; intN_t rhs = (intN_t)a2; return (uintN_t)(lhs op rhs);` for `a1` and

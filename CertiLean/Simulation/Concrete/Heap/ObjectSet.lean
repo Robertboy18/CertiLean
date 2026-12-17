@@ -393,34 +393,11 @@ theorem objectSet
                   Direct.objectSetParameterTypes [object, indexExpression, value]) ::
               childStatements) := by
   rcases ready with ⟨statements, emission⟩
-  cases objectEmission : context.local objectId with
-  | error error =>
-      simp only [Direct.emitBasicBlock, objectEmission, Bind.bind, Except.bind] at emission
-      cases emission
-  | ok object =>
-      cases valueEmission : Direct.emitArg context argument with
-      | error error =>
-          simp only [Direct.emitBasicBlock, objectEmission, valueEmission, Bind.bind,
-            Except.bind] at emission
-          cases emission
-      | ok value =>
-          cases indexEmission : Direct.natLiteral context index with
-          | error error =>
-              simp only [Direct.emitBasicBlock, objectEmission, valueEmission, indexEmission,
-                Bind.bind, Except.bind] at emission
-              cases emission
-          | ok indexExpression =>
-              cases childEmission : Direct.emitBasicBlock context next with
-              | error error =>
-                  simp only [Direct.emitBasicBlock, objectEmission, valueEmission,
-                    indexEmission, childEmission, Bind.bind, Except.bind] at emission
-                  cases emission
-              | ok childStatements =>
-                  exact
-                    ⟨object, value, indexExpression, childStatements, rfl, rfl, rfl, rfl, by
-                      simp only [Direct.emitBasicBlock, objectEmission, valueEmission,
-                        indexEmission, childEmission, Bind.bind, Except.bind, Pure.pure,
-                        Except.pure]⟩
+  have whole := emission
+  lowering_cases emission [Direct.emitBasicBlock] with object value indexExpression childStatements
+  subst emission
+  exact ⟨object, value, indexExpression, childStatements, hobject, hvalue, hindexExpression,
+    hchildStatements, whole⟩
 
 end CertiLean.EmitC.Simulation.BasicBlockEmissionReady
 

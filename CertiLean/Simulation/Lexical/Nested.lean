@@ -137,67 +137,22 @@ private theorem switchArms_body {context : Direct.Context} {replaceFinal : Bool}
     ∃ body arm, Direct.emitCode context alt.getCode = .ok body ∧ arm ∈ arms ∧ body ∈ arm.2 := by
   match alternatives with
   | [] => cases member
-  | [.ctorAlt info code] =>
-      cases bodyEmission : Direct.emitCode context code with
-      | error error =>
-          simp only [Direct.emitSwitchArms, bodyEmission] at emitted
-          cases emitted
-      | ok body =>
-          rcases List.mem_singleton.mp member with rfl
-          cases replaceFinal <;>
-            simp only [Direct.emitSwitchArms, bodyEmission] at emitted <;>
-            injection emitted with arms_eq <;>
-            subst arms <;>
-            exact ⟨body, _, bodyEmission, .head _, .head _⟩
-  | [.default code] =>
-      cases bodyEmission : Direct.emitCode context code with
-      | error error =>
-          simp only [Direct.emitSwitchArms, bodyEmission] at emitted
-          cases emitted
-      | ok body =>
-          rcases List.mem_singleton.mp member with rfl
-          simp only [Direct.emitSwitchArms, bodyEmission] at emitted
-          injection emitted with arms_eq
-          subst arms
-          exact ⟨body, _, bodyEmission, .head _, .head _⟩
-  | .ctorAlt info code :: next :: alternatives =>
-      cases bodyEmission : Direct.emitCode context code with
-      | error error =>
-          simp only [Direct.emitSwitchArms, bodyEmission] at emitted
-          cases emitted
-      | ok body =>
-          cases restEmission : Direct.emitSwitchArms context replaceFinal (next :: alternatives) with
-          | error error =>
-              simp only [Direct.emitSwitchArms, bodyEmission, restEmission] at emitted
-              cases emitted
-          | ok rest =>
-              simp only [Direct.emitSwitchArms, bodyEmission, restEmission] at emitted
-              injection emitted with arms_eq
-              subst arms
-              rcases List.mem_cons.mp member with rfl | member
-              · exact ⟨body, _, bodyEmission, .head _, .head _⟩
-              · obtain ⟨inner, arm, innerEmission, armMember, innerMember⟩ :=
-                  switchArms_body restEmission member
-                exact ⟨inner, arm, innerEmission, .tail _ armMember, innerMember⟩
-  | .default code :: next :: alternatives =>
-      cases bodyEmission : Direct.emitCode context code with
-      | error error =>
-          simp only [Direct.emitSwitchArms, bodyEmission] at emitted
-          cases emitted
-      | ok body =>
-          cases restEmission : Direct.emitSwitchArms context replaceFinal (next :: alternatives) with
-          | error error =>
-              simp only [Direct.emitSwitchArms, bodyEmission, restEmission] at emitted
-              cases emitted
-          | ok rest =>
-              simp only [Direct.emitSwitchArms, bodyEmission, restEmission] at emitted
-              injection emitted with arms_eq
-              subst arms
-              rcases List.mem_cons.mp member with rfl | member
-              · exact ⟨body, _, bodyEmission, .head _, .head _⟩
-              · obtain ⟨inner, arm, innerEmission, armMember, innerMember⟩ :=
-                  switchArms_body restEmission member
-                exact ⟨inner, arm, innerEmission, .tail _ armMember, innerMember⟩
+  | .ctorAlt info code :: alternatives =>
+      obtain ⟨body, rest, bodyEmission, restEmission, rfl⟩ :=
+        Direct.emitSwitchArms_ctorAlt_ok emitted
+      rcases List.mem_cons.mp member with rfl | member
+      · exact ⟨body, _, bodyEmission, .head _, .head _⟩
+      · obtain ⟨inner, arm, innerEmission, armMember, innerMember⟩ :=
+          switchArms_body restEmission member
+        exact ⟨inner, arm, innerEmission, .tail _ armMember, innerMember⟩
+  | .default code :: alternatives =>
+      obtain ⟨body, rest, bodyEmission, restEmission, rfl⟩ :=
+        Direct.emitSwitchArms_default_ok emitted
+      rcases List.mem_cons.mp member with rfl | member
+      · exact ⟨body, _, bodyEmission, .head _, .head _⟩
+      · obtain ⟨inner, arm, innerEmission, armMember, innerMember⟩ :=
+          switchArms_body restEmission member
+        exact ⟨inner, arm, innerEmission, .tail _ armMember, innerMember⟩
 
 /-- Every alternative of an emitted `cases` is emitted into a statement nested in the case
 statement: an `if` branch or a statement of a `switch` arm. -/
@@ -227,66 +182,20 @@ private theorem caseAlternatives_body {context : Direct.Context} {tag : Surface.
           switchArms_body armsEmission member
         exact ⟨body, bodyEmission, .switchArm (before := []) nested armMember rfl bodyMember⟩
   match alternatives with
-  | [] =>
+  | []
+  | [.ctorAlt _ _]
+  | [.default _]
+  | .default _ :: _ :: []
+  | _ :: _ :: _ :: _ =>
       exact switchCase (by simpa only [Direct.emitCaseAlternatives] using emitted)
-  | [.ctorAlt info code] =>
-      exact switchCase (by simpa only [Direct.emitCaseAlternatives] using emitted)
-  | [.default code] =>
-      exact switchCase (by simpa only [Direct.emitCaseAlternatives] using emitted)
-  | .ctorAlt info thenCode :: .ctorAlt _ elseCode :: [] =>
-      cases thenEmission : Direct.emitCode context thenCode with
-      | error error =>
-          simp only [Direct.emitCaseAlternatives, thenEmission] at emitted
-          cases emitted
-      | ok thenBranch =>
-          cases elseEmission : Direct.emitCode context elseCode with
-          | error error =>
-              simp only [Direct.emitCaseAlternatives, thenEmission, elseEmission] at emitted
-              cases emitted
-          | ok elseBranch =>
-              cases literalEmission : Direct.natLiteral context info.cidx with
-              | error error =>
-                  simp only [Direct.emitCaseAlternatives, thenEmission, elseEmission,
-                    literalEmission] at emitted
-                  cases emitted
-              | ok literal =>
-                  simp only [Direct.emitCaseAlternatives, thenEmission, elseEmission,
-                    literalEmission] at emitted
-                  injection emitted with statement_eq
-                  subst statement
-                  rcases List.mem_cons.mp member with rfl | member
-                  · exact ⟨thenBranch, thenEmission, .ifThen nested⟩
-                  · rcases List.mem_singleton.mp member with rfl
-                    exact ⟨elseBranch, elseEmission, .ifElse nested⟩
+  | .ctorAlt info thenCode :: .ctorAlt _ elseCode :: []
   | .ctorAlt info thenCode :: .default elseCode :: [] =>
-      cases thenEmission : Direct.emitCode context thenCode with
-      | error error =>
-          simp only [Direct.emitCaseAlternatives, thenEmission] at emitted
-          cases emitted
-      | ok thenBranch =>
-          cases elseEmission : Direct.emitCode context elseCode with
-          | error error =>
-              simp only [Direct.emitCaseAlternatives, thenEmission, elseEmission] at emitted
-              cases emitted
-          | ok elseBranch =>
-              cases literalEmission : Direct.natLiteral context info.cidx with
-              | error error =>
-                  simp only [Direct.emitCaseAlternatives, thenEmission, elseEmission,
-                    literalEmission] at emitted
-                  cases emitted
-              | ok literal =>
-                  simp only [Direct.emitCaseAlternatives, thenEmission, elseEmission,
-                    literalEmission] at emitted
-                  injection emitted with statement_eq
-                  subst statement
-                  rcases List.mem_cons.mp member with rfl | member
-                  · exact ⟨thenBranch, thenEmission, .ifThen nested⟩
-                  · rcases List.mem_singleton.mp member with rfl
-                    exact ⟨elseBranch, elseEmission, .ifElse nested⟩
-  | .default firstCode :: second :: [] =>
-      exact switchCase (by simpa only [Direct.emitCaseAlternatives] using emitted)
-  | first :: second :: third :: remaining =>
-      exact switchCase (by simpa only [Direct.emitCaseAlternatives] using emitted)
+      lowering_cases emitted [Direct.emitCaseAlternatives] with thenBranch elseBranch literal
+      subst emitted
+      rcases List.mem_cons.mp member with rfl | member
+      · exact ⟨thenBranch, hthenBranch, .ifThen nested⟩
+      · rcases List.mem_singleton.mp member with rfl
+        exact ⟨elseBranch, helseBranch, .ifElse nested⟩
 
 /-- Every alternative of an emitted `cases` is emitted into a statement nested in the case
 statement. -/

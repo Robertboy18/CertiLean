@@ -12,7 +12,7 @@ import CertiLean.Tactic.Certify.Certify
 Each function below has a member whose body begins with a `cases` on an object and calls a
 comparison of the contract registry: `instBEqBounds.beq`, the derived `BEq` of a structure of two
 `Option Int` fields (the shape of `Lean.Omega.instBEqConstraint.beq`), whose member, a
-specialization of `Option.instBEq.beq`, calls `Int.decEq`; `instDecidableEqDy`, a derived
+specialization of `instBEqOption.beq`, calls `Int.decEq`; `instDecidableEqDy`, a derived
 `DecidableEq` of a type with `Int` fields (the shape of `instDecidableEqDyadic`), whose member
 `instDecidableEqDy.decEq` calls `Int.decEq`; and `RA.getImpl` (the shape of
 `Lean.RArray.getImpl`), whose member `RA.getImpl._redArg` calls `Nat.decLt`. The witness of the
@@ -24,14 +24,21 @@ The route then retries with the shaped validator, with the constructor shapes of
 that a member cases on (`Module.ShapedMember.others`):
 - `instDecidableEqDy` is certified there. Its member cases on both parameters, and the module reads
   no closed term.
-- `instBEqBounds.beq` is rejected, with the first message and the reason of the retry. The member
-  passes the fields of the structure, which the shape context of the caller does not claim.
-- `RA.getImpl` is rejected with the first message only. Its member calls itself in tail position,
-  which the shaped retry does not run.
+- `instBEqBounds.beq` is rejected there: the caller passes the fields of the structure, which its
+  shape context does not claim. The decision again without the contract module route certifies it on
+  the join route with calls of members (`JoinContractModule.candidate`), a body with no join point
+  whose member has an object `cases` on a parameter and calls a comparison:
+  `instBEqBounds.beq.certified.refines` is its `HeaderContractMemberCallRefines`.
+- `RA.getImpl` is certified by the decision without the contract module route. Its member calls
+  itself in tail position, which the shaped retry does not run; the wrapper route then takes the
+  member by the counted self tail route of the contract scope, and the claim is
+  `HeaderContractShapedModuleCallRefines` over the member.
+- `RA.getOff` is rejected with the first message only. Its member calls itself at `n - p`, and
+  `Nat.sub` is no function of the contract scope.
 
-The kernel's first check is deep, so each test raises `maxRecDepth`. The functions are three
-examples; the retry and the text of the holes are general (every member of every module on the
-contract module route).
+The kernel's first check is deep, so each test raises `maxRecDepth`. The functions are four
+examples; the retry, the wrapper route and the text of the holes are general (every member of every
+module on the contract module route).
 -/
 
 namespace CertiLean.Tactic.CertiLeanTests.ContractModuleNodes
@@ -42,10 +49,21 @@ structure Bounds where
   upper : Option Int
   deriving BEq
 
-/-- error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.CertiLeanTests.ContractModuleNodes.instBEqBounds.beq (witness value (value (value (value (hole)))), without node checks): let _x.15 := Option.instBEq.beq._at_.CertiLean.Tactic.CertiLeanTests.ContractModuleNodes.instBEqBounds.beq.spec_0 _uniq.11 _uniq.13; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: the witness hole of the member Option.instBEq.beq._at_.CertiLean.Tactic.CertiLeanTests.ContractModuleNodes.instBEqBounds.beq.spec_0 has holes under the contract profile with node checks: cases on x.1 : tobj; the body validator takes a `cases` only on a discriminant of the type `UInt8` (`checkCases`), and a `cases` on an object is a node of the validator of bodies with object `cases` (`BodyModule.validateShaped`), which the route does not run; with the shaped validator: the call of Option.instBEq.beq._at_.CertiLean.Tactic.CertiLeanTests.ContractModuleNodes.instBEqBounds.beq.spec_0 in the body of CertiLean.Tactic.CertiLeanTests.ContractModuleNodes.instBEqBounds.beq passes the local _uniq.11 at a parameter whose shape the signature of the module claims, and the shape context of CertiLean.Tactic.CertiLeanTests.ContractModuleNodes.instBEqBounds.beq claims no shape for that local, so the shape checker (`checkModule`) rejects the call (`argumentsFit`) -/
-#guard_msgs in
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 set_option maxRecDepth 100000 in
 certilean instBEqBounds.beq
+
+/--
+info: instBEqBounds.beq.certified.refines : EndToEnd.HeaderContractMemberCallRefines instBEqBounds.beq.certified.input.program
+  instBEqBounds.beq.certified.member_shapes (fun localId => [])
+  (List.map EndToEnd.Closing.Input.declaration
+    [instBEqBounds.beq.certified.callee.instBEqOption.beq._at_.CertiLean.Tactic.CertiLeanTests.ContractModuleNodes.instBEqBounds.beq.spec_0.input])
+  instBEqBounds.beq.certified.input.function instBEqBounds.beq.certified.input.declaration
+  instBEqBounds.beq.certified.input.code
+-/
+#guard_msgs in
+#check @instBEqBounds.beq.certified.refines
 
 /-- Zero or an odd integer with an exponent, a type with a derived `DecidableEq`. -/
 inductive Dy where
@@ -69,9 +87,29 @@ def RA.getImpl {α : Type} (a : RA α) (n : Nat) : α :=
   | .leaf x => x
   | .branch p l r => if n < p then l.getImpl n else r.getImpl n
 
-/-- error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.CertiLeanTests.ContractModuleNodes.RA.getImpl (witness hole, without node checks): let _x.13 := CertiLean.Tactic.CertiLeanTests.ContractModuleNodes.RA.getImpl._redArg a.11 n.12; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: the witness hole of the member CertiLean.Tactic.CertiLeanTests.ContractModuleNodes.RA.getImpl._redArg has holes under the contract profile with node checks: cases on a.1 : obj; the body validator takes a `cases` only on a discriminant of the type `UInt8` (`checkCases`), and a `cases` on an object is a node of the validator of bodies with object `cases` (`BodyModule.validateShaped`), which the route does not run -/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 set_option maxRecDepth 100000 in
 certilean RA.getImpl
+
+/--
+info: RA.getImpl.certified.refines : EndToEnd.HeaderContractShapedModuleCallRefines RA.getImpl.certified.input.program
+  RA.getImpl.certified.shapes
+  [RA.getImpl.certified.callee.CertiLean.Tactic.CertiLeanTests.ContractModuleNodes.RA.getImpl._redArg.declaration]
+  RA.getImpl.certified.function RA.getImpl.certified.declaration RA.getImpl.certified.code
+-/
+#guard_msgs in
+#check @RA.getImpl.certified.refines
+
+/-- The value at `n`, with the offset of the split point taken off in the right subtree. -/
+def RA.getOff {α : Type} (a : RA α) (n : Nat) : α :=
+  match a with
+  | .leaf x => x
+  | .branch p l r => if n < p then l.getOff n else r.getOff (n - p)
+
+/-- error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.CertiLeanTests.ContractModuleNodes.RA.getOff (witness hole, without node checks): let _x.14 := CertiLean.Tactic.CertiLeanTests.ContractModuleNodes.RA.getOff._redArg a.12 n.13; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: the witness hole of the member CertiLean.Tactic.CertiLeanTests.ContractModuleNodes.RA.getOff._redArg has holes under the contract profile with node checks: cases on a.1 : obj; the body validator takes a `cases` only on a discriminant of the type `UInt8` (`checkCases`), and a `cases` on an object is a node of the validator of bodies with object `cases` (`BodyModule.validateShaped`), which the route does not run -/
+#guard_msgs in
+set_option maxRecDepth 100000 in
+certilean RA.getOff
 
 end CertiLean.Tactic.CertiLeanTests.ContractModuleNodes

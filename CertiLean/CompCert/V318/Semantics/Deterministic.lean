@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.CompCert.V318.Semantics.Steps
+import CertiLean.CompCert.V318.Semantics.FindLabel
 
 /-!
 # Determinism of the Clight steps that call no external function
@@ -361,43 +362,37 @@ def Continuation.CallFreeTo : Continuation model → Continuation model → Prop
 
 theorem sequenceOfLabeledStatements_callFree :
     ∀ {statements : Clight.LabeledStatements}, statements.callFree →
-      (sequenceOfLabeledStatements statements).callFree
-  | .nil, _ => rfl
-  | .cons _ _ tail, h => by
-    simp only [Clight.LabeledStatements.callFree, Bool.and_eq_true] at h
-    simp [sequenceOfLabeledStatements, Clight.Statement.callFree, h.1,
-      sequenceOfLabeledStatements_callFree (statements := tail) h.2]
+      (sequenceOfLabeledStatements statements).callFree :=
+  sequenceOfLabeledStatements_of_cons
+    (S := fun statement => statement.callFree = true)
+    (L := fun statements => statements.callFree = true) rfl
+    (fun first second => by
+      simp only [Clight.Statement.callFree, Bool.and_eq_true]; exact ⟨first, second⟩)
+    (fun h => by
+      simp only [Clight.LabeledStatements.callFree, Bool.and_eq_true] at h; exact h)
 
 theorem selectSwitchCase_callFree {value : Int} :
     ∀ {statements selected : Clight.LabeledStatements}, statements.callFree →
-      selectSwitchCase value statements = some selected → selected.callFree
-  | .nil, _, _, hs => by cases hs
-  | .cons none _ tail, _, h, hs => by
-    simp only [Clight.LabeledStatements.callFree, Bool.and_eq_true] at h
-    exact selectSwitchCase_callFree (statements := tail) h.2 hs
-  | .cons (some candidate) _ tail, _, h, hs => by
-    have h' := h
-    simp only [Clight.LabeledStatements.callFree, Bool.and_eq_true] at h'
-    simp only [selectSwitchCase] at hs
-    split at hs
-    · cases hs; exact h
-    · exact selectSwitchCase_callFree (statements := tail) h'.2 hs
+      selectSwitchCase value statements = some selected → selected.callFree :=
+  selectSwitchCase_of_tail
+    (L := fun statements => statements.callFree = true)
+    (fun h => by
+      simp only [Clight.LabeledStatements.callFree, Bool.and_eq_true] at h; exact h.2)
 
 theorem selectSwitchDefault_callFree :
     ∀ {statements : Clight.LabeledStatements}, statements.callFree →
-      (selectSwitchDefault statements).callFree
-  | .nil, h => by simpa [selectSwitchDefault] using h
-  | .cons none _ _, h => by simpa [selectSwitchDefault] using h
-  | .cons (some _) _ tail, h => by
-    simp only [Clight.LabeledStatements.callFree, Bool.and_eq_true] at h
-    simpa [selectSwitchDefault] using selectSwitchDefault_callFree (statements := tail) h.2
+      (selectSwitchDefault statements).callFree :=
+  selectSwitchDefault_of_tail
+    (L := fun statements => statements.callFree = true)
+    (fun h => by
+      simp only [Clight.LabeledStatements.callFree, Bool.and_eq_true] at h; exact h.2)
 
 theorem selectSwitch_callFree {value : Int} {statements : Clight.LabeledStatements}
-    (h : statements.callFree) : (selectSwitch value statements).callFree := by
-  unfold selectSwitch
-  split
-  · exact selectSwitchCase_callFree h ‹_›
-  · exact selectSwitchDefault_callFree h
+    (h : statements.callFree) : (selectSwitch value statements).callFree :=
+  selectSwitch_of_tail
+    (L := fun statements => statements.callFree = true)
+    (fun h => by
+      simp only [Clight.LabeledStatements.callFree, Bool.and_eq_true] at h; exact h.2) h
 
 theorem callContinuation_of_callFreeTo {bottom continuation : Continuation model}
     (h : continuation.CallFreeTo bottom) : continuation.callContinuation = bottom := by
@@ -409,81 +404,38 @@ theorem callContinuation_of_callFreeTo {bottom continuation : Continuation model
   | switch _ ih => exact ih h
   | call => exact h
 
-mutual
+/-- Call-free statements and continuations call-free down to `bottom` are kept by label search. -/
+theorem findLabelInvariant_callFree (bottom : Continuation model) :
+    FindLabelInvariant (fun statement : Clight.Statement => statement.callFree = true)
+      (fun statements : Clight.LabeledStatements => statements.callFree = true)
+      (fun continuation : Continuation model => continuation.CallFreeTo bottom) where
+  sequence h := by simpa [Clight.Statement.callFree] using h
+  ifThenElse h := by simpa [Clight.Statement.callFree] using h
+  loop h := by simpa [Clight.Statement.callFree] using h
+  switch h := by simpa [Clight.Statement.callFree] using h
+  label h := by simpa [Clight.Statement.callFree] using h
+  cons h := by simpa [Clight.LabeledStatements.callFree] using h
+  labeledSequence h := sequenceOfLabeledStatements_callFree h
+  sequenceFrame next continuation := ⟨next, continuation⟩
+  loopBodyFrame body increment continuation := ⟨body, increment, continuation⟩
+  loopIncrementFrame body increment continuation := ⟨body, increment, continuation⟩
+  switchFrame continuation := continuation
+
 theorem findLabel_callFree {label : Clight.Ident} {bottom : Continuation model} :
     ∀ {statement : Clight.Statement} {continuation : Continuation model}
       {statement' : Clight.Statement} {continuation' : Continuation model},
       statement.callFree → continuation.CallFreeTo bottom →
         findLabel label statement continuation = some (statement', continuation') →
-          statement'.callFree ∧ continuation'.CallFreeTo bottom
-  | .sequence first second, continuation, _, _, h, hk, hf => by
-    simp only [Clight.Statement.callFree, Bool.and_eq_true] at h
-    simp only [findLabel] at hf
-    split at hf
-    · next heq =>
-      cases hf
-      exact findLabel_callFree h.1
-        (show Continuation.CallFreeTo (.sequence second continuation) bottom from ⟨h.2, hk⟩) heq
-    · exact findLabel_callFree h.2 hk hf
-  | .ifThenElse _ thenBranch elseBranch, continuation, _, _, h, hk, hf => by
-    simp only [Clight.Statement.callFree, Bool.and_eq_true] at h
-    simp only [findLabel] at hf
-    split at hf
-    · next heq =>
-      cases hf
-      exact findLabel_callFree h.1 hk heq
-    · exact findLabel_callFree h.2 hk hf
-  | .loop body increment, continuation, _, _, h, hk, hf => by
-    have h' := h
-    simp only [Clight.Statement.callFree, Bool.and_eq_true] at h'
-    simp only [findLabel] at hf
-    split at hf
-    · next heq =>
-      cases hf
-      exact findLabel_callFree h'.1 (show Continuation.CallFreeTo
-        (.loopBody body increment continuation) bottom from ⟨h'.1, h'.2, hk⟩) heq
-    · exact findLabel_callFree h'.2 (show Continuation.CallFreeTo
-        (.loopIncrement body increment continuation) bottom from ⟨h'.1, h'.2, hk⟩) hf
-  | .switch _ statements, continuation, _, _, h, hk, hf => by
-    simp only [Clight.Statement.callFree] at h
-    simp only [findLabel] at hf
-    exact findLabelInLabeled_callFree h
-      (show Continuation.CallFreeTo (.switch continuation) bottom from hk) hf
-  | .label candidate body, continuation, _, _, h, hk, hf => by
-    simp only [Clight.Statement.callFree] at h
-    simp only [findLabel] at hf
-    split at hf
-    · cases hf
-      exact ⟨h, hk⟩
-    · exact findLabel_callFree h hk hf
-  | .skip, _, _, _, _, _, hf => by simp [findLabel] at hf
-  | .assign .., _, _, _, _, _, hf => by simp [findLabel] at hf
-  | .setTemp .., _, _, _, _, _, hf => by simp [findLabel] at hf
-  | .call .., _, _, _, _, _, hf => by simp [findLabel] at hf
-  | .builtin .., _, _, _, _, _, hf => by simp [findLabel] at hf
-  | .break, _, _, _, _, _, hf => by simp [findLabel] at hf
-  | .continue, _, _, _, _, _, hf => by simp [findLabel] at hf
-  | .return .., _, _, _, _, _, hf => by simp [findLabel] at hf
-  | .goto .., _, _, _, _, _, hf => by simp [findLabel] at hf
+          statement'.callFree ∧ continuation'.CallFreeTo bottom :=
+  (findLabelInvariant_callFree bottom).found label
 
 theorem findLabelInLabeled_callFree {label : Clight.Ident} {bottom : Continuation model} :
     ∀ {statements : Clight.LabeledStatements} {continuation : Continuation model}
       {statement' : Clight.Statement} {continuation' : Continuation model},
       statements.callFree → continuation.CallFreeTo bottom →
         findLabelInLabeled label statements continuation = some (statement', continuation') →
-          statement'.callFree ∧ continuation'.CallFreeTo bottom
-  | .nil, _, _, _, _, _, hf => by simp [findLabelInLabeled] at hf
-  | .cons _ statement tail, continuation, _, _, h, hk, hf => by
-    simp only [Clight.LabeledStatements.callFree, Bool.and_eq_true] at h
-    simp only [findLabelInLabeled] at hf
-    split at hf
-    · next heq =>
-      cases hf
-      exact findLabel_callFree h.1
-        (show Continuation.CallFreeTo (.sequence (sequenceOfLabeledStatements tail) continuation)
-          bottom from ⟨sequenceOfLabeledStatements_callFree h.2, hk⟩) heq
-    · exact findLabelInLabeled_callFree h.2 hk hf
-end
+          statement'.callFree ∧ continuation'.CallFreeTo bottom :=
+  (findLabelInvariant_callFree bottom).foundInLabeled label
 
 /-- A call continuation is call-free down to itself. -/
 theorem Continuation.IsCall.callFreeTo_self {bottom : Continuation model} (h : bottom.IsCall) :

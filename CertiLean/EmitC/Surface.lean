@@ -663,6 +663,7 @@ structure Parameter where
 section ByteComparisons
 
 attribute [local instance high] CertiLean.EmitC.Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 /- The derived decidable equality of parameters compares their names by their UTF-8 bytes (`EmitC.Utf8.decEq`, which is
 `instDecidableEqString` by `EmitC.Utf8.decEq_eq`), so that a kernel evaluation of an entry check does not decide
@@ -683,14 +684,37 @@ inductive EmptyParameterStyle where
   | unspecified
   deriving Repr, DecidableEq
 
-/-- The linkage of a top-level C function or global, printed as no prefix (`plain`), `static` (`internal`),
-`LEAN_EXPORT` (`exported`), or `extern` (`external`). -/
+/-- A definition in the pinned `lean.h` whose plain redeclaration inherits internal linkage. -/
+inductive HeaderFunction where
+  | objectTagNat
+  deriving Repr, DecidableEq
+
+def HeaderFunction.symbol : HeaderFunction → String
+  | .objectTagNat => "lean_obj_tag_nat"
+
+def HeaderFunction.lookup (name : String) : Option HeaderFunction :=
+  if Utf8.bytes name = utf8_bytes% "lean_obj_tag_nat" then some .objectTagNat else none
+
+theorem HeaderFunction.lookup_eq_some {name : String} {row : HeaderFunction} :
+    lookup name = some row ↔ name = row.symbol := by
+  cases row
+  have literal : (utf8_bytes% "lean_obj_tag_nat") = Utf8.bytes "lean_obj_tag_nat" := by decide +kernel
+  simp [lookup, literal, Utf8.bytes_inj, symbol]
+
+/-- `fromHeader` records the visible definition of a function prototype with no printed storage class. -/
 inductive Linkage where
   | plain
   | internal
   | exported
   | external
+  | fromHeader (row : HeaderFunction)
   deriving Repr, DecidableEq
+
+/-- Linkage of an unadorned extern prototype in the generated file after its `lean.h` include. -/
+def Linkage.afterHeader (name : String) : Linkage :=
+  match HeaderFunction.lookup name with
+  | some row => .fromHeader row
+  | none => .plain
 
 /-- A C function declaration: its linkage, result type, name, parameters, and the empty parameter clause printed when it
 has no parameters. -/
@@ -705,6 +729,7 @@ structure FunctionDeclaration where
 section ByteComparisons
 
 attribute [local instance high] CertiLean.EmitC.Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
 
 /- The derived decidable equality of function declarations compares their names by their UTF-8 bytes
 (`EmitC.Utf8.decEq`, which is `instDecidableEqString` by `EmitC.Utf8.decEq_eq`) and their parameters by the decidable
@@ -999,9 +1024,14 @@ after an equals sign if there is one, a semicolon and a newline. -/
 space. -/
 def Linkage.render : Linkage → String
   | .plain => ""
+  | .fromHeader _ => ""
   | .internal => "static "
   | .exported => "LEAN_EXPORT "
   | .external => "extern "
+
+@[simp] theorem Linkage.afterHeader_render (name : String) : (afterHeader name).render = "" := by
+  unfold afterHeader
+  split <;> rfl
 
 /-- The C text of a function declaration: the linkage prefix, result type, name, parenthesized parameter clause, a
 semicolon and a newline. -/

@@ -565,7 +565,7 @@ noncomputable def assignment
         RuntimeHeaderClight.objectPointerType,
         RuntimeHeaderClight.uint32Type,
         InitializationHeaderClight.uint32Type,
-        InitializationHeaderClight.objectPointerType,
+        InitializationHeaderClight.objectPointerType, GeneratedMain.objectPointerType,
         GeneratedMainSimulation.unboxUInt32Function,
         GeneratedMainSimulation.objectUnaryFunctionType,
         ScalarClight.uint32Type,
@@ -578,7 +578,7 @@ noncomputable def assignment
         RuntimeHeaderClight.objectPointerType,
         RuntimeHeaderClight.uint32Type,
         InitializationHeaderClight.uint32Type,
-        InitializationHeaderClight.objectPointerType,
+        InitializationHeaderClight.objectPointerType, GeneratedMain.objectPointerType,
         GeneratedMainSimulation.unboxUInt32Function,
         GeneratedMainSimulation.objectUnaryFunctionType,
         ScalarClight.uint32Type,
@@ -592,7 +592,7 @@ noncomputable def assignment
         RuntimeHeaderClight.objectPointerType,
         RuntimeHeaderClight.uint32Type,
         InitializationHeaderClight.uint32Type,
-        InitializationHeaderClight.objectPointerType,
+        InitializationHeaderClight.objectPointerType, GeneratedMain.objectPointerType,
         ScalarClight.uint32Type] using target.target.functionType
     executeCallee := by
       rw [target.calledFunction_eq]

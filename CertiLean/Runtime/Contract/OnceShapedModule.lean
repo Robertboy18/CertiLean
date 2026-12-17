@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.Contract.OnceModule
 import CertiLean.Runtime.Contract.HeaderWarmShaped
+import CertiLean.Runtime.Contract.OnceShapedTails
 
 /-!
 # The contract module route with once reads and shaped members
@@ -16,7 +17,10 @@ below its frontier. The members may case on objects, at the claims of their shap
 
 It is the module knot on shaped arguments (`closedCallRunShapedAtWarm_of_ready`) at the tie of the
 framed ghost of every entry world and entry heap, over the primitives that read the stored values
-of the cells. It holds for every program, every module and every table of once cells.
+of the cells. A member may instead call itself in tail position when its body calls no other
+member of the module: it is then certified alone, at a function map without its own name, by the
+counted shaped validator with self tail calls (`closedCallRunShapedTailsAtWarm_of_ready`). It holds
+for every program, every module and every table of once cells.
 -/
 
 namespace CertiLean.EndToEnd
@@ -32,6 +36,7 @@ open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.Simulation.Concrete.Heap
   (ShapeContext ShapeSignature ParametersShaped CallsShaped ModuleShaped ObjectShape ShapeImplies
     HeapInvariant checkModule checkModule_sound)
+open CertiLean.Source.Ownership.Invariant (LetsHold)
 
 /--
 The claim of the contract module route with once reads at shaped members: for every entry world
@@ -99,7 +104,12 @@ whose lowered function `functions` maps the name of `d` to, whose context calls 
 a standard extern, with a body certified by `CountedShapedReadyAt` with the once reads of `cells`
 at the claims `claims` and the parameter shapes of `d` under `signature`, whose `body` arms pass
 `ContractLine.checkCounted excluded checked`, over the top-half primitives with the partial
-applications at the arities of `P` (`callees`), the `lean_obj_tag` callee runs on the discriminant
+applications at the arities of `P`, or, for a member `d` whose parameters have distinct names,
+whose name no other declaration of `P` has and whose `let`s call only its own name and names of
+no declaration of `P`, a body certified alone: at the module `[d]`, whose bodies pass the shape
+check under `signature`, by `CountedShapedReadyAt` with self tail calls (`tails = true`) at a
+function map that maps no function at the name of `d` and every other name as `functions` does
+(`callees`), the `lean_obj_tag` callee runs on the discriminant
 of every object `cases` at every claimed shape under the counts of the tie (`tagRuns`), no
 declaration of `P` has the name of a modeled extern (`notExtern`) and the primitive calls refine
 under the counts of the tie at `functions` (`primitiveRuns`), then for every value `value` of the
@@ -108,8 +118,9 @@ declaration of `P` to refines its body on shaped arguments under the closed call
 and the contracts over the warm cells with the stored values `value`
 (`ContractOnceShapedModuleCallRefinesOver base`).
 
-It is `closedCallRunShapedAtWarm_of_ready` at the tie of the framed ghost
-(`MpzGhost.withWord_framed`, with its laws) with no ground static, at the premise that the cells
+It is `closedCallRunShapedTailsAtWarm_of_ready` at the tie of the framed ghost
+(`MpzGhost.withWord_framed`, with its laws, `MpzGhost.Framed.keepsJump` among them) with no
+ground static, at the premise that the cells
 are warm (`OnceStatics.Warm.warmTransport`, `.warmMono`), over the primitives that read the stored
 values: the bodies are certified over them (`CountedShapedReadyAt.withWarmCells`), their calls are
 shaped (`CallsShaped.withWarmCells` of `CallsShaped.prim`), a closed call of the name of a cell is
@@ -145,12 +156,29 @@ theorem contractOnceShapedModuleCallRefinesOver_of_ready
             (∀ cellEntry ∈ cells, ∀ info cName,
               Direct.requireFunction callee.directContext cellEntry.1 = .ok info →
                 info.callMode ≠ .standardExtern cName) ∧
-            CountedShapedReadyAt certified program
-              (ContractLayer.extend (base (MpzGhost.withWord entry entryHeap))
-                (MpzGhost.withWord entry entryHeap)) projectionIds P
-              (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)) functions callee [] cells
-              claims (signature.locals d.name) false
-              (fun leaf => ContractLine.checkCounted excluded checked leaf = true) callee.code)
+            (CountedShapedReadyAt certified program
+                (ContractLayer.extend (base (MpzGhost.withWord entry entryHeap))
+                  (MpzGhost.withWord entry entryHeap)) projectionIds P
+                (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)) functions callee []
+                cells claims (signature.locals d.name) false
+                (fun leaf => ContractLine.checkCounted excluded checked leaf = true) callee.code ∨
+              (d.params.toList.map fun parameter => parameter.fvarId.name).Nodup ∧
+                (∀ d' ∈ P, d'.name = d.name → d' = d) ∧
+                LetsHold
+                  (Source.LetCallsIn (fun name => name = d.name ∨ ∀ d' ∈ P, d'.name ≠ name)
+                    fun _ => False)
+                  callee.code ∧
+                ModuleShaped [d] signature ∧
+                ∃ functions' : Name → Option Clight.Function, functions' d.name = none ∧
+                  (∀ name function, functions' name = some function →
+                    functions name = some function) ∧
+                  CountedShapedReadyAt certified program
+                    (ContractLayer.extend (base (MpzGhost.withWord entry entryHeap))
+                      (MpzGhost.withWord entry entryHeap)) projectionIds [d]
+                    (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [d])) functions'
+                    callee [] cells claims (signature.locals d.name) true
+                    (fun leaf => ContractLine.checkCounted excluded checked leaf = true)
+                    callee.code))
     (tagRuns :
       ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap) {shapes : ShapeContext}
         {ids : GeneratedMain.InlineHeaderClight.Identifiers} {tagBase : Runtime.Interface}
@@ -193,19 +221,35 @@ theorem contractOnceShapedModuleCallRefinesOver_of_ready
     intro name stored
     obtain ⟨cellEntry, cellMember, rfl⟩ := cellOf name stored
     exact unmapped cellEntry cellMember
-  exact closedCallRunShapedAtWarm_of_ready
+  exact closedCallRunShapedTailsAtWarm_of_ready
     (primitives := Source.Model.prims.withWarmCells statics.stored) (pointers := [])
     (warm := statics.Warm program.input) checkedProgramInput value
     (fun d dMember =>
       let ⟨callee, named, baseContext_eq, functionLookup, externs, ready⟩ :=
         callees entry entryHeap d dMember
+      have cellExterns :
+          ∀ name info cName, (statics.stored name).isSome = true →
+            Direct.requireFunction callee.directContext name = .ok info →
+              info.callMode ≠ .standardExtern cName := fun name info cName found required => by
+        obtain ⟨cellEntry, cellMember, rfl⟩ := cellOf name found
+        exact externs cellEntry cellMember info cName required
       ⟨callee, named, baseContext_eq, functionLookup,
         fun _ _ _ _ => StaticValues.placed_nil _ _ _ _ _,
-        CountedShapedReadyAt.withWarmCells (stored := statics.stored)
-          (fun name info cName found required => by
-            obtain ⟨cellEntry, cellMember, rfl⟩ := cellOf name found
-            exact externs cellEntry cellMember info cName required)
-          storedUnmapped ready⟩)
+        match ready with
+        | .inl ready =>
+          .inl (CountedShapedReadyAt.withWarmCells (stored := statics.stored) cellExterns
+            storedUnmapped ready)
+        | .inr ⟨nodup, unique, calls, alone, functions', unmappedSelf, agrees, readyAlone⟩ =>
+          .inr ⟨nodup, notExtern d dMember, unique, calls, alone, framed.keepsJump entry,
+            (fun _ pointer => nomatch pointer),
+            fun cellEntry cellMember => (undeclared cellEntry cellMember d dMember).symm,
+            functions', unmappedSelf, agrees,
+            CountedShapedReadyAt.withWarmCells (stored := statics.stored) cellExterns
+              (fun name found => by
+                cases mapped : functions' name with
+                | none => rfl
+                | some _ => cases (agrees _ _ mapped).symm.trans (storedUnmapped name found))
+              readyAlone⟩⟩)
     (framed.keeps projectionIds entry) (framed.keepsIncrementZero entry)
     (framed.keepsReplaceStore entry) (framed.keepsPreserveTarget entry)
     (framed.keepsLetAssign entry)
@@ -268,7 +312,9 @@ emitted in the context of the function section of `input`, whose lowered functio
 `input.contractModuleCellFunctions … cells` maps the name of `d` to, whose context calls no cell's
 name as a standard extern, with a body certified by `CountedShapedReadyAt` with the once reads of
 `cells` at the constructor claims and the parameter shapes of `d` under `signature`, whose `body`
-arms pass `ContractLine.checkCounted excluded checked` (`callees`), then for every value `value` of
+arms pass `ContractLine.checkCounted excluded checked`, or certified alone with self tail calls as
+in `contractOnceShapedModuleCallRefinesOver_of_ready`, at a module `[d]` that passes `checkModule`
+at `signature` (`callees`), then for every value `value` of
 the generated type of each cell (`valueTyped`) every member refines its body on shaped arguments
 (`ContractOnceShapedModuleCallRefinesOver (fun _ => runtime)`).
 
@@ -302,15 +348,38 @@ theorem CalleeEntryReady.contractOnceShapedModuleCallRefinesTied_linked
               (∀ cellEntry ∈ cells, ∀ info cName,
                 Direct.requireFunction callee.directContext cellEntry.1 = .ok info →
                   info.callMode ≠ .standardExtern cName) ∧
-              CountedShapedReadyAt input.programCertificate input.program
-                (ContractLayer.extend runtime (MpzGhost.withWord entry entryHeap)) projectionIds
-                (members.map Input.declaration)
-                (Source.Model.prims.withPartialApply
-                  (GlobalInfo.ofDecls (members.map Input.declaration)))
-                (input.contractModuleCellFunctions members links selection false intIds cells)
-                callee [] cells (fun claimed => ∃ layouts, claimed = .constructor layouts)
-                (signature.locals d.name) false
-                (fun leaf => ContractLine.checkCounted excluded checked leaf = true) callee.code)
+              (CountedShapedReadyAt input.programCertificate input.program
+                  (ContractLayer.extend runtime (MpzGhost.withWord entry entryHeap)) projectionIds
+                  (members.map Input.declaration)
+                  (Source.Model.prims.withPartialApply
+                    (GlobalInfo.ofDecls (members.map Input.declaration)))
+                  (input.contractModuleCellFunctions members links selection false intIds cells)
+                  callee [] cells (fun claimed => ∃ layouts, claimed = .constructor layouts)
+                  (signature.locals d.name) false
+                  (fun leaf => ContractLine.checkCounted excluded checked leaf = true)
+                  callee.code ∨
+                (d.params.toList.map fun parameter => parameter.fvarId.name).Nodup ∧
+                  (∀ d' ∈ members.map Input.declaration, d'.name = d.name → d' = d) ∧
+                  LetsHold
+                    (Source.LetCallsIn
+                      (fun name => name = d.name ∨ ∀ d' ∈ members.map Input.declaration,
+                        d'.name ≠ name)
+                      fun _ => False)
+                    callee.code ∧
+                  checkModule [d] signature = true ∧
+                  ∃ functions' : Name → Option Clight.Function, functions' d.name = none ∧
+                    (∀ name function, functions' name = some function →
+                      input.contractModuleCellFunctions members links selection false intIds cells
+                        name = some function) ∧
+                    CountedShapedReadyAt input.programCertificate input.program
+                      (ContractLayer.extend runtime (MpzGhost.withWord entry entryHeap))
+                      projectionIds [d]
+                      (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [d])) functions'
+                      callee [] cells
+                      (fun claimed => ∃ layouts, claimed = .constructor layouts)
+                      (signature.locals d.name) true
+                      (fun leaf => ContractLine.checkCounted excluded checked leaf = true)
+                      callee.code))
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
     (value : Name → SourceValue)
     (valueTyped : ∀ entry ∈ cells, GeneratedValueType (value entry.1) entry.2.1)
@@ -339,7 +408,15 @@ theorem CalleeEntryReady.contractOnceShapedModuleCallRefinesTied_linked
       have named : (cells.any fun cellEntry => cellEntry.1 == entry.1) = true :=
         List.any_eq_true.mpr ⟨entry, cellMember, beq_self_eq_true entry.1⟩
       simp only [named, ↓reduceIte])
-    cellResults callees
+    cellResults
+    (fun entry entryHeap d dMember =>
+      let ⟨callee, named, baseContext_eq, functionLookup, externs, ready⟩ :=
+        callees entry entryHeap d dMember
+      ⟨callee, named, baseContext_eq, functionLookup, externs,
+        match ready with
+        | .inl ready => .inl ready
+        | .inr ⟨nodup, unique, calls, alone, rest⟩ =>
+          .inr ⟨nodup, unique, calls, checkModule_sound alone, rest⟩⟩)
     (fun _ _ => fun slice claim shape => .of_constructorClaim slice claim shape)
     (fun _ found => by
       obtain ⟨member, memberIn, rfl⟩ := List.mem_map.mp found

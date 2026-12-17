@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Bridge
+import CertiLean.Tactic.Certify.CodeName
 import CertiLean.Tactic.Quote.LCNF
 
 /-!
@@ -173,12 +174,14 @@ def addRecordingConstant (recording : Recording)
   return declName
 
 /--
-Add `f.certified.record : Recording` for the declarations `requested`, whose
-first name is `f`, closed under the local declarations they use, and return
-its name.
+Record the code of the requested declarations and its local dependencies. For a generated
+constructor index, record its actual implementation but name the recording after the safe index.
 -/
 def addRecording (requested : Array Name) : CoreM Name := do
-  addRecordingConstant (← recordingFor requested)
+  let env ← getEnv
+  let names := requested.map (codeName env)
+  let recording ← recordingFor names
+  addRecordingConstant recording (certileanNamespace env names[0]! ++ `record)
 
 /--
 `certilean_record f g ...` adds `f.certified.record : Recording`, what Lean's

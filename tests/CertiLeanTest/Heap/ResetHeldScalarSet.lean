@@ -49,7 +49,11 @@ It compiles to join points that take parameters, declared before the reset block
 `jp resetjp _x isShared := (jp keep := (...; jp reusejp z := (sset z[1, 0] := 1; goto _jp.13 z);
 cases isShared ...); jp delete := (...; goto _jp.13 a); cases invert ...)`. The keep and delete join
 points of the reset block end in a jump to a join point declared outside it. The reset checks take
-neither such a jump nor a join point with parameters, so `flipBoth` stays rejected.
+neither such a jump nor a join point with parameters; certify then asks, last, the check
+`checkShapedJumpsOnAt` of a call-free body whose join points are reached by jumps, with the owned
+locals and the headroom of each join point that the route computes, and the claim of `flipBoth` is
+`Closing.Input.coveredJumpsEntryRefines` (stated in `CoveredScalarJoinsEntryRefines`), for every
+program. `setWord` stays rejected by that check too: its `UInt64` box allocates.
 -/
 
 namespace CertiLeanTest.Heap.ResetHeldScalarSet
@@ -158,11 +162,16 @@ structure FaninPair where
 def flipBoth (pair : FaninPair) (linv rinv : Bool) : FaninPair :=
   { pair with lhs := pair.lhs.flip linv, rhs := pair.rhs.flip rinv }
 
-/--
-error: certilean: S (selection): callee: the validator route takes the bodies of the fragment casesLine after increments, field projections, UInt32 unboxes, partial applications and constructors: join point _jp.4 is not a let, a cases block on a byte or a return
-  line: join point _jp.4 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean flipBoth
+
+-- `flipBoth` has the covered claim at the cost of its tables.
+run_meta do
+  let type := (← Lean.getConstInfo ``flipBoth.certified.refines).type
+  unless type.isAppOfArity
+        ``CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefines 10 &&
+      type.getAppArgs[7]! == Lean.mkNatLit 4 do
+    throwError "flipBoth.certified.refines is not CoveredScalarJoinsEntryRefines at cost 4"
 
 end CertiLeanTest.Heap.ResetHeldScalarSet

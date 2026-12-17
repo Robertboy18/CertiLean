@@ -18,8 +18,7 @@ declared list `scripts/corpus.tsv`: in the namespace of the instance, the premis
 recording, each checked by the kernel (`front_end_checks`), and `computesC`, the statement of its
 `computes` proved with CompCert's C compiler (`transf_c_program`) as the compile premise. Each
 instance covers one program, the entry that calls the function at the arguments:
-- `Corpus.isInvalidContinuationByte.computesC`: `ByteArray.utf8DecodeChar?.isInvalidContinuationByte
-  7`.
+- `Corpus.isUTF8ContinuationByte.computesC`: `UInt8.isUTF8ContinuationByte 7`.
 -/
 
-front_end_computes CertiLean.Corpus.isInvalidContinuationByte
+front_end_computes CertiLean.Corpus.isUTF8ContinuationByte

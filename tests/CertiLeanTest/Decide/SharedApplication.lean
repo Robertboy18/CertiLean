@@ -95,7 +95,7 @@ theorem shared_of_inc :
       ((closure.withReferences (.singleThreaded 2)).withReferences (.singleThreaded 1)),
     .heap allocated_lookup, ⟨0, _, `f, [.tagged 3], counted, counted, rfl, lookup, nofun, rfl,
       by decide, by decide, .cons (.taggedChecked 3 1 _) (.nil _), ⟨rfl, rfl⟩,
-      ReferenceDecrement.nonfinal lookup rfl⟩, rfl⟩
+      .tail (.nonfinal lookup rfl) (.refl _ _)⟩, rfl⟩
 
 /--
 info: 'CertiLean.Tactic.DecideTests.SharedApplication.shared_of_inc' depends on axioms: [propext]

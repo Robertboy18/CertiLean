@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Header.Claim
 import CertiLean.Source.Claim.ObjectCall
 import CertiLean.Source.Claim.TotalNat
+import CertiLean.Tactic.Certify.CodeName
 
 /-!
 # Level 3 at Clight for the certified scalar bodies and module results
@@ -123,9 +124,7 @@ value is a conversion of it (`UInt8` and `UInt16` into the `int` word, `USize` i
 word). -/
 local macro "value_injective " name:ident T:ident word:ident ctor:ident inj:ident doc:str :
     command => do
-  let doc : TSyntax ``Lean.Parser.Command.docComment :=
-    ⟨Syntax.node .none ``Lean.Parser.Command.docComment
-      #[Syntax.atom .none "/--", Syntax.atom .none (" " ++ doc.getString ++ " -/")]⟩
+  let doc := mkMarkdownDocCommentFrom doc doc.getString
   `($doc:docComment
     theorem $name : ∀ b b' : $T, $ctor ($word b) = $ctor ($word b') → b = b' :=
       fun _ _ h => Iff.mp $inj (by injection h))
@@ -245,10 +244,6 @@ def _root_.CertiLean.EndToEnd.ScalarRow.scalarConstructor : ScalarRow → Name
   | .uint32 => ``CertiLean.Runtime.Scalar.uint32
   | .uint64 => ``CertiLean.Runtime.Scalar.uint64
   | .usize => ``CertiLean.Runtime.Scalar.usize
-
-/-- The byte `(type.ctorIdx c).toUInt8` of the constructor `c` of the enumeration `type`. -/
-def enumByte (type : Name) (c : Expr) : Expr :=
-  mkApp (mkConst ``Nat.toUInt8) (mkApp (mkConst (Name.str type "ctorIdx")) c)
 
 /-! ## The scope of `f.certified.total`
 
@@ -491,27 +486,15 @@ def smallNatBound? (goal : Expr) : MetaM (Option Expr) := do
     value.appArg!)
 
 /-- The `LeanScalar` of a Lean type, if it is one: `Bool`, `Char`, an unsigned integer type, an
-enumeration (`enum?`) or a structure whose one field has a `LeanScalar` type (`wrap?`). -/
+enumeration (`byteEnumeration?`) or a structure whose one field has a `LeanScalar` type (`wrap?`). -/
 partial def ofType? (type : Expr) : MetaM (Option LeanScalar) := do
   if let .const name [] := type then
     if name == ``Bool then return some .bool
     if name == ``Char then return some .char
     if let some r := ScalarRow.ofTypeName name then return some (.row r)
-    if let some scalar ← enum? name then return some scalar
+    if let some constructors := byteEnumeration? (← getEnv) name then return some (.enum name constructors)
   wrap? type
 where
-  /-- The enumeration `name`: an inductive type without parameters, indices, fields or level
-  parameters, with 2 to 255 constructors and a `ctorIdx`. -/
-  enum? (name : Name) : MetaM (Option LeanScalar) := do
-    let some (.inductInfo info) := (← getEnv).find? name | return none
-    unless info.numParams == 0 && info.numIndices == 0 && !info.isRec &&
-        info.levelParams.isEmpty && 2 ≤ info.ctors.length && info.ctors.length < 256 do
-      return none
-    unless (← getEnv).contains (Name.str name "ctorIdx") do return none
-    for constructor in info.ctors do
-      let some constructorInfo := (← getEnv).find? constructor | return none
-      unless constructorInfo.type == mkConst name do return none
-    return some (.enum name info.ctors)
   /-- The closed application `type` of a structure without indices, which is not recursive, to
   all its parameters, with exactly one field, whose type is not a `Prop` and is a `LeanScalar`
   (`wrap`). -/
@@ -875,6 +858,7 @@ def LeanScalar.intParameter? (scalars : Array LeanScalar) : Option String :=
 from `fn` then quantify), or why `f` has none. -/
 def parameterSignature? (f : Name) (parameters : List (Param .impure)) :
     MetaM (Except String ParameterSignature) := do
+  let f := specName (← getEnv) f
   let some info := (← getEnv).find? f | return .error s!"{f} is not a declaration"
   parameterSignatureOf? (mkConst f (info.levelParams.map .param)) info.type parameters
 
@@ -894,6 +878,7 @@ def withErasedParameters {m : Type → Type} [Monad m] [MonadControlT MetaM m] [
     {α : Type} (f : Name) (parameters : List (Param .impure))
     (k : Array Expr → List Bool → Expr → Expr → List (Param .impure) → m α) :
     m (Except String α) := do
+  let f := specName (← (getEnv : MetaM Environment)) f
   let some info := (← (getEnv : MetaM Environment)).find? f
     | return .error s!"{f} is not a declaration"
   forallTelescope info.type fun xs result => do
@@ -939,6 +924,7 @@ at `false`. -/
 def scalarSignatureWith? (taggedNat : Bool) (f : Name) (parameters : List (Param .impure))
     (taggedResult : Bool := false) :
     MetaM (Except String ScalarSignature) := do
+  let f := specName (← getEnv) f
   let some info := (← getEnv).find? f | return .error s!"{f} is not a declaration"
   let signature ← match ← parameterSignatureWith? taggedNat
       (mkConst f (info.levelParams.map .param)) info.type parameters with

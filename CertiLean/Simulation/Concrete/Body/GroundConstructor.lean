@@ -58,29 +58,19 @@ element of the result at that index. -/
 theorem getElem?_of_mapM_eq_some {α β : Type} {f : α → Option β} :
     ∀ {inputs : List α} {outputs : List β}, inputs.mapM f = some outputs →
       ∀ (index : Nat) (output : β), outputs[index]? = some output →
-        ∃ input, inputs[index]? = some input ∧ f input = some output
-  | [], outputs, mapped, index, output, lookup => by
-      simp only [List.mapM_nil, pure, Option.some.injEq] at mapped
-      subst mapped
-      simp at lookup
-  | input :: inputs, outputs, mapped, index, output, lookup => by
-      rw [List.mapM_cons] at mapped
-      cases head_eq : f input with
-      | none => simp [head_eq] at mapped
-      | some head =>
-          cases tail_eq : inputs.mapM f with
-          | none => simp [head_eq, tail_eq] at mapped
-          | some tail =>
-              simp only [head_eq, tail_eq, Option.bind_some, pure,
-                Option.some.injEq, bind] at mapped
-              subst mapped
-              cases index with
-              | zero =>
-                  simp only [List.getElem?_cons_zero, Option.some.injEq] at lookup ⊢
-                  exact ⟨input, rfl, lookup ▸ head_eq⟩
-              | succ index =>
-                  simp only [List.getElem?_cons_succ] at lookup ⊢
-                  exact getElem?_of_mapM_eq_some tail_eq index output lookup
+        ∃ input, inputs[index]? = some input ∧ f input = some output :=
+  EmitC.Readiness.mapM_some_induction (function := f)
+    (motive := fun inputs outputs => ∀ (index : Nat) (output : β), outputs[index]? = some output →
+      ∃ input, inputs[index]? = some input ∧ f input = some output)
+    (fun _ _ lookup => by simp at lookup)
+    (fun input _ _ _ head_eq inductionHypothesis index output lookup => by
+      cases index with
+      | zero =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq] at lookup ⊢
+          exact ⟨input, rfl, lookup ▸ head_eq⟩
+      | succ index =>
+          simp only [List.getElem?_cons_succ] at lookup ⊢
+          exact inductionHypothesis index output lookup)
 
 end CertiLean.CompCert.V318.Concrete.Global
 

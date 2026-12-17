@@ -530,28 +530,15 @@ theorem Holds.resetSlow {state : Ownership.State} {frame : List Runtime.Value}
 has `g b = a`, then `bs.map g = as` and every element of `bs` satisfies `P`. -/
 theorem mapM_eq_some_map {α β : Type} {f : α → Option β} {g : β → α} {P : β → Prop}
     (hf : ∀ a b, f a = some b → g b = a ∧ P b) :
-    ∀ {as : List α} {bs : List β}, as.mapM f = some bs → bs.map g = as ∧ ∀ b ∈ bs, P b
-  | [], bs, h => by
-    simp only [List.mapM_nil, pure, Option.some.injEq] at h
-    subst h
-    exact ⟨rfl, fun _ hb => nomatch hb⟩
-  | a :: as, bs, h => by
-    rw [List.mapM_cons] at h
-    cases hfa : f a with
-    | none => simp [hfa] at h
-    | some b =>
-      cases hrest : as.mapM f with
-      | none => simp [hfa, hrest] at h
-      | some rest =>
-        simp only [hfa, hrest, Option.bind_eq_bind, Option.bind_some, pure,
-          Option.some.injEq] at h
-        subst h
-        obtain ⟨hgb, hpb⟩ := hf a b hfa
-        obtain ⟨hmap, hrestP⟩ := mapM_eq_some_map hf hrest
-        refine ⟨by rw [List.map_cons, hgb, hmap], fun b' hb' => ?_⟩
-        rcases List.mem_cons.mp hb' with rfl | hb'
-        · exact hpb
-        · exact hrestP b' hb'
+    ∀ {as : List α} {bs : List β}, as.mapM f = some bs → bs.map g = as ∧ ∀ b ∈ bs, P b :=
+  EmitC.Readiness.mapM_some_induction (motive := fun as bs => bs.map g = as ∧ ∀ b ∈ bs, P b)
+    ⟨rfl, fun _ hb => nomatch hb⟩
+    (fun a b _ _ hfa ⟨hmap, hrestP⟩ => by
+      obtain ⟨hgb, hpb⟩ := hf a b hfa
+      refine ⟨by rw [List.map_cons, hgb, hmap], fun b' hb' => ?_⟩
+      rcases List.mem_cons.mp hb' with rfl | hb'
+      · exact hpb
+      · exact hrestP b' hb')
 
 /-- `l.map f` has no duplicates when `l.map g` has none and `f a = f b` gives `g a = g b` on
 `l`. -/

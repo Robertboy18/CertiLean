@@ -740,7 +740,7 @@ theorem prim_inv {c : NatComparison} {va vb result : SourceValue}
       cases c <;> first
         | exact absurd named (by decide)
         | exact ⟨_, _, ha, hb, rfl, rfl⟩
-  | natAdd _ _ _ | natSub _ _ _ | natMul _ _ _ =>
+  | natAdd _ _ _ | natSub _ _ _ | natMul _ _ _ | objTagNat _ =>
       cases c <;> exact absurd named (by decide)
   | intArith =>
       cases c <;> exact absurd named (Source.Model.IntOp.name_ne (by decide +kernel))

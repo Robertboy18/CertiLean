@@ -264,11 +264,11 @@ def scalarJoinsFreshLet (context : Direct.Context)
 `fieldType` (`scalarFieldTypeOf?`), an offset `k` that is a multiple of the width of `fieldType`,
 `8 * n + k < 2 ^ 32`, and a local `y` of no object type (`scalarLocal`) that is not in `owned`, has
 no layouts (`layoutsOf y = none`) and no field layouts (`fieldLayoutsOf y = none`) and is no
-discriminant of `selected`; the body after the reads passes `checkCoveredJoinsOnAt boxes` at
+discriminant of `selected`; the body after the reads passes `checkCoveredJoinsWithDelete arms boxes` at
 `resetCalls`, `whole = true` and `fieldLayoutsOf` (with the tagged box step of reset blocks at
 `boxes = true`) or `checkScalarResetWith` at `fieldLayoutsOf`, or a scalar field read starts a reset
 (`checkScalarResetScalarWith` at `fieldLayoutsOf`). A scalar field read of a scalar field type that
-fails these checks is rejected. Another `let` that `checkCoveredJoinsOnAt boxes` and
+fails these checks is rejected. Another `let` that `checkCoveredJoinsWithDelete arms boxes` and
 `checkScalarResetWith` reject may be a field read of object type or a scalar unbox to a fresh local
 with no field layouts (`scalarJoinsFreshLet`) before a body that passes the check, as in a body that
 unboxes a field and takes cases on it before the reads of a reset (`(p.1, !p.2)` on `Nat × Bool`).
@@ -296,7 +296,7 @@ def checkScalarJoinsOnAt (boxes : Bool) (context : Direct.Context)
           checkScalarResetScalarWith context call resetCalls budget layoutsOf fieldLayoutsOf owned
             selected fuel declaration next arms
       | _, _ =>
-          checkCoveredJoinsOnAt boxes context call resetCalls true budget shaped layoutsOf
+          checkCoveredJoinsWithDelete arms boxes context call resetCalls true budget shaped layoutsOf
               fieldLayoutsOf owned selected fuel (.let declaration next) ||
             checkScalarResetWith context call resetCalls budget layoutsOf fieldLayoutsOf owned
               selected fuel declaration next arms ||
@@ -304,8 +304,8 @@ def checkScalarJoinsOnAt (boxes : Bool) (context : Direct.Context)
               (fieldLayoutsOf declaration.fvarId).isNone &&
               checkScalarJoinsOnAt boxes context call resetCalls budget shaped layoutsOf
                 fieldLayoutsOf owned selected fuel next arms
-  | code, _ =>
-      checkCoveredJoinsOnAt boxes context call resetCalls true budget shaped layoutsOf
+  | code, arms =>
+      checkCoveredJoinsWithDelete arms boxes context call resetCalls true budget shaped layoutsOf
         fieldLayoutsOf owned selected fuel code
 
 /-- `checkScalarJoinsOn`: `checkScalarJoinsOnAt` with no tagged box step (`boxes = false`). -/
@@ -826,8 +826,9 @@ theorem checkScalarJoinsOnAt_sound
               (implies _ held).2.write (Option.isNone_iff_eq_none.mp unfieldedChecked)⟩
           · cases stepChecked
         rcases Bool.or_eq_true _ _ ▸ checked with joinsChecked | resetChecked
-        · exact .joins (CoveredJoinsReady.of_checkOnAt includes decrementRefinement incrementHeader
-            decrementHeader lets literals constructors calls finalHeadroom boxFacts (whole := true)
+        · exact .joins (CoveredJoinsReady.of_checkWithDelete includes decrementRefinement incrementHeader
+            decrementHeader lets literals constructors calls finalHeadroom deleteHeader boxFacts
+            (whole := true)
             implies ready joinsChecked)
         · exact checkScalarResetWith_sound includes decrementRefinement incrementHeader
             decrementHeader lets literals constructors calls finalHeadroom deleteHeader implies
@@ -838,8 +839,9 @@ theorem checkScalarJoinsOnAt_sound
   | .uset _ _ _ _, _, implies, ready, checked | .sset _ _ _ _ _ _, _, implies, ready, checked
   | .setTag _ _ _, _, implies, ready, checked | .inc _ _ _ _ _, _, implies, ready, checked
   | .dec _ _ _ _ _ _, _, implies, ready, checked | .del _ _, _, implies, ready, checked =>
-      .joins (CoveredJoinsReady.of_checkOnAt includes decrementRefinement incrementHeader
-        decrementHeader lets literals constructors calls finalHeadroom boxFacts (whole := true)
+      .joins (CoveredJoinsReady.of_checkWithDelete includes decrementRefinement incrementHeader
+        decrementHeader lets literals constructors calls finalHeadroom deleteHeader boxFacts
+          (whole := true)
         implies ready checked)
 
 /-- **Soundness of `checkScalarJoinsOn`, for all programs.** `checkScalarJoinsOnAt_sound` with no

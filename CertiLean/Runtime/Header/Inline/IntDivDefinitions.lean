@@ -9,8 +9,8 @@ import CertiLean.Runtime.Header.Inline.IntArithDefinitions
 /-!
 # The Clight bodies of `lean_int_div`, `lean_int_mod`, `lean_int_ediv` and `lean_int_emod`
 
-The CompCert 3.18 Clight of the four Lean 4.35.0 runtime-header functions of `Int` division
-(lean.h:1930-1952, 1978-2000, 2011-2043 and 2045-2075, `static inline`), behind the externs
+The CompCert 3.18 Clight of the four Lean 4.37.0 runtime-header functions of `Int` division
+(lean.h:2028-2050, 2076-2098, 2109-2141 and 2143-2173, `static inline`), behind the externs
 `Int.tdiv`, `Int.tmod`, `Int.ediv` and `Int.emod` (`Division`). Each one, on
 `lean_is_scalar(a1) && lean_is_scalar(a2)`, runs on `sizeof(void *) == 8` a branch at `int64_t`
 and otherwise one at `int`, and otherwise returns the result of its external slow path
@@ -31,7 +31,7 @@ scalars in its locals `x` and `y` of `type` and tests `y == 0`:
 
 Here `ofInteger` is `lean_int64_to_int` at `int64_t` and `lean_int_to_int` at `int`. The quotients
 read both scalars with `lean_scalar_to_int` (an `int`) also at `int64_t`, which the assignment
-converts (lean.h:1934-1935, 2015-2016); the remainders read them with `lean_scalar_to_int64` at
+converts (lean.h:2032-2033, 2113-2114); the remainders read them with `lean_scalar_to_int64` at
 `int64_t`. On LP64 the scalars are the `int` values from `-2 ^ 31` to `2 ^ 31 - 1`, so `v1 / v2`
 and `n / d` at `int64_t` are defined on every nonzero divisor: `-2 ^ 31 / -1` is `2 ^ 31`, which
 `lean_int64_to_int` passes to `lean_big_int64_to_int`.

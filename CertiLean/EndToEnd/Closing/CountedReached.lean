@@ -13,8 +13,8 @@ The counted claims (`EntryCountedRefines`, `ModuleEntryCountedRefines`,
 `EntryCountedCallRun`, whose caller conditions (`AllocationStateRelation` and `CountsReady 0`)
 are premises at the memory of a caller. Every memory reached from the initial memory of the
 program by emitted closure placements and constructor objects (`ClosureEntryReached`) meets both
-(`ClosureEntryReached.ready`), so each counted claim gives the same run from every such memory
-with no premise on that memory:
+(`ClosureEntryReached.ready`), so each counted claim gives the same run from every such memory,
+where those conditions are derived for these construction histories, not assumed:
 
 * `CountedReachedRun`: the Clight call of a function from every reached memory, at the runtime
   that a runtime map gives at the world and source heap of that memory, with the arguments related
@@ -58,9 +58,10 @@ parameter types of `function`, the Clight call of `function` steps from every ca
 the caller with the result in the
 temporary, in a world extending that one whose final memory is related to `finalState`
 (`AllocationStateRelation` at `projectionIds`), with the result value related to `result`, and
-`resultTyped result` holds. It has no premise about the caller's memory: the relation and the
-counts hold at every reached memory (`ClosureEntryReached.ready`). The world is `allocation`, and
-the Clight call runs in `clightModel program (runtime allocation state.heap)`.
+`resultTyped result` holds. Its premise on the caller's memory is that the memory is reached
+(`ClosureEntryReached`): the relation and the counts, the caller conditions of the counted claims,
+are derived for those construction histories (`ClosureEntryReached.ready`), not assumed. The world
+is `allocation`, and the Clight call runs in `clightModel program (runtime allocation state.heap)`.
 -/
 def CountedReachedRun (program : CheckedProgram)
     (runtime : BlockAllocation → CertiLean.Runtime.Heap → Concrete.Runtime.Interface)
@@ -127,7 +128,8 @@ in `bodyState`, gives `CountedReachedRun` of `function` at the runtime map `runt
 `projectionIds`, from the Clight arguments `entries arguments`, from `state` to
 `Source.Model.leave state bodyState` with `result`, which has the generated type of the result
 type of `declaration`: the run from every memory reached from the initial memory by emitted closure
-placements and constructor objects, with no premise on that memory.
+placements and constructor objects, where the relation and the counts are derived for those
+construction histories (`ClosureEntryReached.ready`).
 -/
 def CountedReachedRuns (program : CheckedProgram)
     (runtime : BlockAllocation → CertiLean.Runtime.Heap → Concrete.Runtime.Interface)
@@ -147,6 +149,20 @@ def CountedReachedRuns (program : CheckedProgram)
     CountedReachedRun program runtime projectionIds function
       (GeneratedValueType · declaration.type) (entries arguments) state
       (Source.Model.leave state bodyState) result
+
+/-- An uncounted module call runs from every reached memory, in the same runtime and source
+model. Its call run needs no count premise, so in particular it holds at headroom zero. -/
+theorem ModuleCallRefinesAt.reachedRuns {program : CheckedProgram}
+    {runtime : Concrete.Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
+    {members : List (Decl .impure)} {function : Clight.Function} {declaration : Decl .impure}
+    {code : Code .impure}
+    (refines : ModuleCallRefinesAt program runtime projectionIds members function declaration code) :
+    CountedReachedRuns program (fun _ _ => runtime) projectionIds
+      (Source.Model.prims.closeCalls members) (nonvoidEntries declaration.params.toList)
+      function declaration code :=
+  fun arguments state entryState result bodyState typed _ bound execution =>
+    CountedReachedRun.of_countedRun (ClightCallRun.entryCountedCallRun 0
+      (refines arguments state entryState result bodyState typed bound execution))
 
 /-- **The counted claim at reached memories.** `EntryCountedRefines` at headroom 0 gives
 `CountedReachedRuns` in its model, the top-half primitives with the partial applications at

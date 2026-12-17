@@ -91,7 +91,7 @@ def tableTyped? (hooks : Module.Hooks) (f refinesName : Name) (declarationE : Ex
   let some info := (← getEnv).find? refinesName | return none
   let refinesType := info.type.consumeMData
   let some (theoremName, typedHead, runText) := tableTheorem? refinesType | return none
-  let ns := f ++ `certified
+  let ns := certileanNamespace (← getEnv) f
   let arguments := refinesType.getAppArgs
   ContractShaped.tableClaim? hooks f ns refinesName arguments[4]! declarationE typed
     (fun table types covers =>

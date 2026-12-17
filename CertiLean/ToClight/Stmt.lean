@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EmitC.ListInduction
 import CertiLean.ToClight.Expr
+import CertiLean.Tactic.LoweringCases
 
 /-!
 # Locality of statement lowering
@@ -489,6 +491,43 @@ theorem addDeclaredLocal_preservesSourceIdentifiers
     exact initialAgreement resolved
 
 /--
+A successful lowering of any declaration runs its steps in order: the storage class is automatic,
+`declarationType` succeeds, the identifier resolves, `addDeclaredLocal` adds the binding they fix,
+and the initializer (or `.skip` without one) lowers from the state after the addition to the final
+state. Holds for every declaration.
+-/
+theorem lower_declare_success {context : Context} {initialState finalState : State}
+    {storage : Surface.StorageClass} {surfaceType : Surface.CType} {name : String}
+    {initializer : Option Surface.Initializer} {statement : Clight.Statement}
+    (hlowering :
+      (lowerStatement context (.declare storage surfaceType name initializer)).run initialState =
+        .ok (statement, finalState)) :
+    ∃ completeType clightType kind identifier identifierState addedState,
+      storage = .automatic ∧
+        declarationType context surfaceType initializer = .ok (completeType, clightType, kind) ∧
+        (resolveIdentifier context name).run initialState = .ok (identifier, identifierState) ∧
+        (addDeclaredLocal
+            { sourceName := name, identifier := identifier, type := clightType, kind := kind }).run
+            identifierState = .ok ((), addedState) ∧
+        (match (generalizing := false) initializer with
+          | none => pure .skip
+          | some value =>
+              lowerInitializer context
+                { sourceName := name, identifier := identifier, type := clightType, kind := kind }
+                completeType value : LowerM Clight.Statement).run addedState =
+          .ok (statement, finalState) := by
+  cases initializer <;>
+    lowering_cases hlowering [lowerStatement] with
+      automatic declaration ⟨identifier, identifierState⟩ ⟨unit, addedState⟩
+  all_goals
+    obtain ⟨completeType, clightType, kind⟩ := declaration
+    refine ⟨completeType, clightType, kind, identifier, identifierState, addedState,
+      by simpa [bne_iff_ne] using hautomatic, hdeclaration, hidentifier, hunit, ?_⟩
+  · obtain ⟨rfl, rfl⟩ := hlowering
+    rfl
+  · exact hlowering
+
+/--
 The automatic-declaration branch of the real statement lowerer preserves
 source-identifier agreement, including declarations with initializers.
 -/
@@ -503,85 +542,22 @@ theorem lower_declaration_preservesSourceIdentifiers
         (.declare storage surfaceType name initializer)) := by
   intro initialState statement finalState initialAgreement lowered
   intro localName localBinding resolved
-  rw [lowerStatement] at lowered
-  by_cases unsupported : storage != .automatic
-  · simp only [unsupported, ite_eq_left] at lowered
-    cases lowered
-  · simp only [unsupported, Bool.false_eq_true, ↓reduceIte] at lowered
-    cases htype :
-        declarationType context surfaceType initializer with
-    | error error =>
-        simp only [htype, Bind.bind] at lowered
-        cases lowered
-    | ok declaration =>
-        obtain ⟨completeType, clightType, kind⟩ := declaration
-        simp only [htype, Bind.bind, Pure.pure, Except.bind, Except.pure,
-          StateT.bind, StateT.lift, StateT.run, liftM,
-          MonadLiftT.monadLift, MonadLift.monadLift] at lowered
-        cases hidentifier :
-            (resolveIdentifier context name).run initialState with
-        | error error =>
-            change
-              resolveIdentifier context name initialState =
-                .error error at hidentifier
-            simp only [hidentifier] at lowered
-            cases lowered
-        | ok identifierResult =>
-            obtain ⟨identifier, identifierState⟩ := identifierResult
-            change
-              resolveIdentifier context name initialState =
-                .ok (identifier, identifierState) at hidentifier
-            simp only [hidentifier] at lowered
-            let binding : LocalBinding := {
-              sourceName := name
-              identifier := identifier
-              type := clightType
-              kind := kind
-            }
-            cases hadd :
-                (addDeclaredLocal binding).run identifierState with
-            | error error =>
-                change
-                  addDeclaredLocal binding identifierState =
-                    .error error at hadd
-                simp only [binding, hadd] at lowered
-                cases lowered
-            | ok addedResult =>
-                obtain ⟨unitResult, addedState⟩ := addedResult
-                cases unitResult
-                change
-                  addDeclaredLocal binding identifierState =
-                    .ok ((), addedState) at hadd
-                simp only [binding, hadd] at lowered
-                have identifierFacts :=
-                  resolveIdentifier_success hidentifier
-                have identifierAgreement :
-                    identifierState.SourceIdentifiersAgree context := by
-                  rw [identifierFacts.2]
-                  exact initialAgreement
-                have addedAgreement :
-                    addedState.SourceIdentifiersAgree context :=
-                  addDeclaredLocal_preservesSourceIdentifiers
-                    (binding := binding)
-                    (by
-                      simpa [binding] using identifierFacts.1)
-                    identifierAgreement
-                    hadd
-                cases initializer with
-                | none =>
-                    cases lowered
-                    exact addedAgreement resolved
-                | some initializer =>
-                    change
-                      (lowerInitializer context binding completeType
-                        initializer).run addedState =
-                          .ok (statement, finalState) at lowered
-                    have localsEqual :=
-                      lowerInitializer_preservesLocals context binding
-                        completeType initializer addedState statement
-                        finalState lowered
-                    exact addedAgreement (by
-                      simpa only [localsEqual] using resolved)
+  obtain ⟨completeType, clightType, kind, identifier, identifierState, addedState, -, -,
+      hresolve, hadd, hinitializer⟩ := lower_declare_success lowered
+  have identifierFacts := resolveIdentifier_success hresolve
+  have addedAgreement : addedState.SourceIdentifiersAgree context :=
+    addDeclaredLocal_preservesSourceIdentifiers
+      (binding := { sourceName := name, identifier := identifier, type := clightType, kind := kind })
+      identifierFacts.1 (by rw [identifierFacts.2]; exact initialAgreement) hadd
+  cases initializer with
+  | none =>
+      lowering_cases hinitializer
+      obtain ⟨-, rfl⟩ := hinitializer
+      exact addedAgreement resolved
+  | some initializer =>
+      rw [lowerInitializer_preservesLocals context _ completeType initializer addedState statement
+        finalState hinitializer] at resolved
+      exact addedAgreement resolved
 
 /--
 Every successful statement, switch-arm, and statement-list lowering preserves
@@ -721,6 +697,14 @@ theorem lowerStatement_preservesSourceIdentifiers
       tailIH.bind fun _ =>
         PreservesSourceIdentifiers.pure context _
 
+/-- `lowerStatements context` lowers a statement list as `List.mapM` of `lowerStatement context`. -/
+theorem lowerStatements_eq_mapM (context : Context) :
+    ∀ statements : List Surface.Statement,
+      lowerStatements context statements = statements.mapM (lowerStatement context)
+  | [] => by rw [lowerStatements, List.mapM_nil]
+  | statement :: statements => by
+      rw [lowerStatements, List.mapM_cons, lowerStatements_eq_mapM context statements]
+
 /--
 Successful lowering of a statement list preserves identifier agreement for
 both retained locals and automatic declarations introduced by the list.
@@ -730,16 +714,12 @@ theorem lowerStatements_preservesSourceIdentifiers
     (statements : List Surface.Statement) :
     PreservesSourceIdentifiers context
       (lowerStatements context statements) := by
-  induction statements with
-  | nil =>
-      rw [lowerStatements]
-      exact PreservesSourceIdentifiers.pure context _
-  | cons statement statements ih =>
-      rw [lowerStatements]
-      exact (lowerStatement_preservesSourceIdentifiers context statement).bind
-        fun _ =>
-          ih.bind fun _ =>
-            PreservesSourceIdentifiers.pure context _
+  rw [lowerStatements_eq_mapM]
+  exact
+    EmitC.Readiness.mapM_closed (m := LowerM)
+      (property := fun computation => PreservesSourceIdentifiers context computation)
+      (PreservesSourceIdentifiers.pure context) (fun head tail => head.bind tail)
+      (lowerStatement_preservesSourceIdentifiers context) statements
 
 /-- A relation between lowering states that survives restoring the initial local-binding stack. -/
 class RestoreClosed (relation : State → State → Prop) : Prop where
@@ -938,17 +918,11 @@ theorem lowerStatements_preservesRelation
     (context : Context)
     [RegisterClosed context relation] (statements : List Surface.Statement) :
     PreservesRelation relation (lowerStatements context statements) := by
-  induction statements with
-  | nil =>
-      rw [lowerStatements]
-      exact PreservesRelation.pure _
-  | cons statement statements ih =>
-      rw [lowerStatements]
-      exact
-        (lowerStatement_preservesRelation
-          context statement).bind fun _ =>
-            ih.bind fun _ =>
-              PreservesRelation.pure _
+  rw [lowerStatements_eq_mapM]
+  exact
+    EmitC.Readiness.mapM_closed (m := LowerM)
+      (property := fun computation => PreservesRelation relation computation) PreservesRelation.pure
+      (fun head tail => head.bind tail) (lowerStatement_preservesRelation context) statements
 
 end DeclareClosed
 
@@ -1194,34 +1168,8 @@ theorem lower_declaration_without_initializer_output
           initialState =
         .ok (statement, finalState)) :
     statement = .skip := by
-  simp [lowerStatement] at hlowering
-  cases htype :
-      declarationType context surfaceType none with
-  | error error =>
-      simp only [htype, Bind.bind] at hlowering
-      cases hlowering
-  | ok declaration =>
-      obtain ⟨completeType, clightType, kind⟩ := declaration
-      simp only [htype, Bind.bind, Except.bind] at hlowering
-      cases hidentifier :
-          (resolveIdentifier context name).run initialState with
-      | error error =>
-          simp [hidentifier] at hlowering
-      | ok result =>
-          obtain ⟨identifier, identifierState⟩ := result
-          simp only [hidentifier] at hlowering
-          cases hadd :
-              (addDeclaredLocal {
-                sourceName := name
-                identifier := identifier
-                type := clightType
-                kind := kind
-              }).run identifierState with
-          | error error =>
-              simp [hadd, Functor.map, Except.map] at hlowering
-          | ok result =>
-              obtain ⟨_, addedState⟩ := result
-              simp [hadd, Functor.map, Except.map] at hlowering
-              exact hlowering.1.symm
+  obtain ⟨_, _, _, _, _, _, -, -, -, -, hinitializer⟩ := lower_declare_success hlowering
+  cases hinitializer
+  rfl
 
 end CertiLean.EmitC.ToClight

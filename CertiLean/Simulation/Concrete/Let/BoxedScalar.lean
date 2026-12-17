@@ -811,13 +811,9 @@ open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
-namespace AllocationEntryInvariant
+section BoxedScalarSteps
 
-/--
-The boxed-scalar execution advances the complete recursive
-entry invariant to the let continuation.
--/
-theorem afterBoxedScalarLet
+variable
     {root : Option LexicalRoot}
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
@@ -851,6 +847,14 @@ theorem afterBoxedScalarLet
         (RuntimeHeaderClight.objectPointerType
           LP64ClightContext.context)}
     {index : Nat}
+
+namespace AllocationEntryInvariant
+
+/--
+The boxed-scalar execution advances the complete recursive
+entry invariant to the let continuation.
+-/
+theorem afterBoxedScalarLet
     (entry :
       AllocationEntryInvariant program runtime projectionIds
         directContext caller loweringState targetLocals targetTemps allocation
@@ -894,39 +898,6 @@ The child lowering and declaration providers are derived from the parent
 certificates and the checked singleton lowering retained by the execution.
 -/
 theorem afterBoxedScalarLet
-    {root : Option LexicalRoot}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {runtimeHeader : Program.HeaderBoundary}
-    {header :
-      Clight1.BoxHeader.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {caller : Clight.Function}
-    {continuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {sourceState : Runtime.State}
-    {initialMemory : Memory.State}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {sourceJoins : JoinEnv}
-    {destination :
-      LetLocal directContext LP64ClightContext.context
-        loweringState declaration}
-    {fresh :
-      ToClight.FreshTemporaryCertificate LP64ClightContext.context
-        loweringState
-        (RuntimeHeaderClight.objectPointerType
-          LP64ClightContext.context)}
-    {index : Nat}
     (entry :
       AllocationEntryRelation program runtime projectionIds directContext
         caller loweringState targetLocals targetTemps allocation initialMemory
@@ -953,6 +924,8 @@ theorem afterBoxedScalarLet
       (entry.invariant.afterBoxedScalarLet execution)
 
 end AllocationEntryRelation
+
+end BoxedScalarSteps
 
 namespace LocatedEntryRelation
 

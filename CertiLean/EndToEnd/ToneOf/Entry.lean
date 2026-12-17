@@ -31,10 +31,6 @@ open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean.EmitC
 open CertiLean.EmitC.EntryPointClight
 
-/-- The identifier of the entry, `certilean_entry`. -/
-def entryIdentifier : Clight.Ident :=
-  LP64ClightContext.sourceIdentifier "certilean_entry"
-
 /-- `int certilean_entry(void) { $3 = toneOf((uint8_t) 1); return $3; }`. -/
 def entryFunction : Clight.Function :=
   callEntry toneOfIdentifier (LP64ClightContext.freshIdentifier 0) toneOfLowered.function [.uint8 1]
@@ -43,13 +39,9 @@ def entryFunction : Clight.Function :=
 def entryChecked : CheckedProgram :=
   entryProgram checked entryIdentifier entryFunction
 
-/-- `entryIdentifier` names no definition of `assembled`. -/
-theorem entryIdentifier_fresh : entryIdentifier ∉ assembled.definitions.map Prod.fst := by
-  decide +kernel
-
 /-- The names of the definitions of `assembled` are distinct. -/
-theorem assembled_namesNodup : (assembled.definitions.map Prod.fst).Nodup := by
-  decide +kernel
+theorem assembled_namesNodup : (assembled.definitions.map Prod.fst).Nodup :=
+  programCertificate.definitionNamesNodup
 
 /-- **The entry program runs from every initial state to the return of `20`.**
 
@@ -75,7 +67,7 @@ theorem entry_runs (runtime : Concrete.Runtime.Interface)
     (attr := Clight.noAttr)
     (fun runtime memory continuation => returns runtime (v := 1) (by decide) memory continuation)
     (checked_input ▸ toneOfFunction_mem) (checked_input ▸ assembled_namesNodup)
-    (checked_input ▸ entryIdentifier_fresh) (by kernel_rfl) (by kernel_rfl) rfl runtime state
-    initial
+    (checked_input ▸ entryIdentifier_fresh) toneOfLowered_signature.1 toneOfLowered_signature.2
+    rfl runtime state initial
 
 end CertiLean.EndToEnd.ToneOf

@@ -561,20 +561,14 @@ theorem ResetCellsFact.constructorAway {primitives : Runtime.Primitives}
     CertiLean.Runtime.State.allocate_preserves_lookup state _ cell fun same =>
       nextOut (same ▸ member), value_eq⟩
 
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.EmitC.SemanticBridge in
-open CertiLean.CompCert.V318.Concrete.Laws in
-/--
-**The reuse block at open enclosing reuse cells, keeping a fact of the enclosing blocks, with a
-carried premise.** `countedHeldReuseJoinKeptRecursive` at the entry premises `CountsReady
-headroom`, its fact and `extra`, when the body of `reusejp` has a simulation at its fact and
-`extra` (`reuseBodyRecursive`) and `extra` survives the steps of the reuse switch and its jumps as
-in `countedReuseJoinTailRecursiveWith` (`extraPreserve`, `extraSetTag`, `extraObjectSet`,
-`extraConstructor`, `extraStore`, `extraJump`). It is `countedReuseJoinTailRecursiveWith` at the
-facts of `countedHeldReuseJoinKeptRecursive`.
--/
-theorem LocatedEntryRelation.countedHeldReuseJoinKeptRecursiveWith
+section HeldReuseJoinKept
+
+open CertiLean.EmitC.GeneratedMain
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.CompCert.V318.Concrete.Laws
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -673,6 +667,22 @@ theorem LocatedEntryRelation.countedHeldReuseJoinKeptRecursiveWith
       keep state →
         (∀ object, state.heap address = some object → object.header.references ≠ .uncounted) →
           bodyKeep (state.write z.fvarId (.heap address)))
+
+include constructorIncludes setterIncludes argumentsEnvironment objectSetHeader tagHeader setters
+    littleEndian compatibility header structural reuseSwitch reuseTarget reuseParams flagType
+    reference room fits consumedArgs consumedTypes slowReorder allocFresh keptPairs storedPositions
+    fastReorder zFresh named guardedFresh keepWrite keepHeap keepScalar keepUSize keepBind
+
+/--
+**The reuse block at open enclosing reuse cells, keeping a fact of the enclosing blocks, with a
+carried premise.** `countedHeldReuseJoinKeptRecursive` at the entry premises `CountsReady
+headroom`, its fact and `extra`, when the body of `reusejp` has a simulation at its fact and
+`extra` (`reuseBodyRecursive`) and `extra` survives the steps of the reuse switch and its jumps as
+in `countedReuseJoinTailRecursiveWith` (`extraPreserve`, `extraSetTag`, `extraObjectSet`,
+`extraConstructor`, `extraStore`, `extraJump`). It is `countedReuseJoinTailRecursiveWith` at the
+facts of `countedHeldReuseJoinKeptRecursive`.
+-/
+theorem LocatedEntryRelation.countedHeldReuseJoinKeptRecursiveWith
     {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (extraPreserve : KeepsPreserveTarget extra)
     (extraSetTag :
@@ -988,104 +998,6 @@ jump writes to `z` the token, which reads the reuse cell, or the new local, both
 It is `countedHeldReuseJoinKeptRecursiveWith` at the premise `True`.
 -/
 theorem LocatedEntryRelation.countedHeldReuseJoinKeptRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {root : Option LexicalRoot}
-    {clightTail : List Clight.Statement}
-    {headroom : Nat} {cells : List CertiLean.Runtime.Address}
-    (constructorIncludes : ConstructorRuntimeLayer.Includes runtime program projectionIds)
-    (setterIncludes : ScalarSetRuntimeLayer.Includes runtime program)
-    (argumentsEnvironment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (objectSetHeader :
-      Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (tagHeader :
-      SetTagHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (setters : ScalarSetters program runtimeHeader)
-    (littleEndian : primitives.byteOrder = .little)
-    (compatibility :
-      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
-    (header :
-      Clight1.BoxHeader.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    (structural :
-      JumpStructuralEnvironment program runtime projectionIds directContext lowered
-        functionContinuation root)
-    {frame : List CertiLean.Runtime.Value} {held masked : List FVarId} {indices : List Nat}
-    {size : Nat} {token flag : FVarId}
-    {reuseJoin : FunDecl .impure} {typeName : Name} {resultType : Expr}
-    {alternatives : List (Alt .impure)} {rsw : Source.Ownership.ReuseSwitch} {reuseFuel : Nat}
-    {z : Param .impure} {consumed restOwned : List FVarId} {pairs : List (FVarId × Nat)}
-    (reuseSwitch : Source.Ownership.reuseSwitchOf? reuseFuel token alternatives = some rsw)
-    (reuseTarget : rsw.target = reuseJoin.fvarId)
-    (reuseParams : reuseJoin.params.toList = [z])
-    (flagType : directContext.localType flag = some ImpureType.uint8)
-    (reference : ¬(rsw.info.size = 0 && rsw.info.usize = 0 && rsw.info.ssize = 0))
-    (room : 1 + headroom < 2 ^ 31)
-    (fits : ∀ y ∈ rsw.scalars, ScalarSlotFits y.1)
-    (consumedArgs : rsw.args = consumed.map fun id => (.fvar id : Arg .impure))
-    (consumedTypes :
-      ∀ id ∈ consumed, ∃ type, directContext.localType id = some type ∧
-        Direct.isObjectType type = true)
-    (slowReorder : held.Perm (consumed ++ restOwned))
-    (allocFresh : ∀ other ∈ restOwned, other.name ≠ rsw.alloc.fvarId.name)
-    (keptPairs : ∀ pair ∈ pairs, pair ∈ masked.zip indices)
-    (storedPositions :
-      (rsw.stores.map Prod.fst ++ pairs.map Prod.snd).Perm (List.range size))
-    (fastReorder :
-      (reuseStoredLocals rsw.stores ++ (pairs.map Prod.fst ++ restOwned)).Perm held)
-    (zFresh : ∀ other ∈ restOwned, other.name ≠ z.fvarId.name)
-    (named : ∀ other ∈ cells, CertiLean.Runtime.Value.heap other ∈ frame)
-    {keep : CertiLean.Runtime.State → Prop} {guarded : List FVarId}
-    (guardedFresh : ∀ other ∈ guarded, other.name ≠ rsw.alloc.fvarId.name)
-    (keepWrite : ∀ {state : CertiLean.Runtime.State} {localId : FVarId}
-        {value : CertiLean.Runtime.Value}, keep state →
-      (∀ other ∈ guarded, other.name ≠ localId.name) → keep (state.write localId value))
-    (keepHeap : ∀ {state later : CertiLean.Runtime.State}, keep state →
-      (∀ id, later.read id = state.read id) →
-      (∀ cell ∈ cells, later.heap cell = state.heap cell) → keep later)
-    (keepScalar :
-      ∀ {source later : CertiLean.Runtime.State} {object value : CertiLean.Runtime.Value}
-        {wordIndex offset : Nat} {type : Expr}, keep source →
-        CertiLean.Runtime.ScalarSet primitives.byteOrder object wordIndex offset value type
-          source later → keep later)
-    (keepUSize :
-      ∀ {source later : CertiLean.Runtime.State} {object value : CertiLean.Runtime.Value}
-        {index : Nat}, keep source →
-        CertiLean.Runtime.USizeSet object index value source later → keep later)
-    {bodyKeep : CertiLean.Runtime.State → Prop}
-    (keepBind : ∀ {state : CertiLean.Runtime.State} {address : CertiLean.Runtime.Address},
-      keep state →
-        (∀ object, state.heap address = some object → object.header.references ≠ .uncounted) →
-          bodyKeep (state.write z.fvarId (.heap address)))
     (reuseBodyRecursive :
       ∀ {bodyContinuation :
           ClightSemantics.Continuation (clightModel program runtime)},
@@ -1125,20 +1037,16 @@ theorem LocatedEntryRelation.countedHeldReuseJoinKeptRecursive
       fun {_} same {_ _ _ _} bodyLowering =>
         LocatedRecursiveWith.withTrue_iff.mpr (reuseBodyRecursive same bodyLowering))
 
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.EmitC.SemanticBridge in
-open CertiLean.CompCert.V318.Concrete.Laws in
-/--
-**The reuse block at the entry fact with held locals, its parameter counted, with a carried
-premise.** `countedHeldReuseJoinCountedRecursive` at the entry premises `CountsReady headroom`, its
-fact and `extra`, when the body of `reusejp` has a simulation at its fact and `extra`
-(`reuseBodyRecursive`) and `extra` survives the steps of the reuse switch and its jumps as in
-`countedHeldReuseJoinKeptRecursiveWith` (`extraPreserve`, `extraSetTag`, `extraObjectSet`,
-`extraConstructor`, `extraStore`, `extraJump`). It is `countedHeldReuseJoinKeptRecursiveWith` at
-no open cell, the fact `True` and the body fact `State.CountedAt z`.
--/
-theorem LocatedEntryRelation.countedHeldReuseJoinCountedRecursiveWith
+end HeldReuseJoinKept
+
+section HeldReuseJoinCounted
+
+open CertiLean.EmitC.GeneratedMain
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.CompCert.V318.Concrete.Laws
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1214,6 +1122,22 @@ theorem LocatedEntryRelation.countedHeldReuseJoinCountedRecursiveWith
     (fastReorder :
       (reuseStoredLocals rsw.stores ++ (pairs.map Prod.fst ++ restOwned)).Perm held)
     (zFresh : ∀ other ∈ restOwned, other.name ≠ z.fvarId.name)
+
+include constructorIncludes setterIncludes argumentsEnvironment objectSetHeader tagHeader setters
+    littleEndian compatibility header structural reuseSwitch reuseTarget reuseParams flagType
+    reference room fits consumedArgs consumedTypes slowReorder allocFresh keptPairs storedPositions
+    fastReorder zFresh
+
+/--
+**The reuse block at the entry fact with held locals, its parameter counted, with a carried
+premise.** `countedHeldReuseJoinCountedRecursive` at the entry premises `CountsReady headroom`, its
+fact and `extra`, when the body of `reusejp` has a simulation at its fact and `extra`
+(`reuseBodyRecursive`) and `extra` survives the steps of the reuse switch and its jumps as in
+`countedHeldReuseJoinKeptRecursiveWith` (`extraPreserve`, `extraSetTag`, `extraObjectSet`,
+`extraConstructor`, `extraStore`, `extraJump`). It is `countedHeldReuseJoinKeptRecursiveWith` at
+no open cell, the fact `True` and the body fact `State.CountedAt z`.
+-/
+theorem LocatedEntryRelation.countedHeldReuseJoinCountedRecursiveWith
     {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (extraPreserve : KeepsPreserveTarget extra)
     (extraSetTag :
@@ -1353,81 +1277,6 @@ reuse cell or the new object. It is
 `LocatedEntryRelation.countedHeldReuseJoinCountedRecursiveWith` at the further entry premise `True`.
 -/
 theorem LocatedEntryRelation.countedHeldReuseJoinCountedRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {root : Option LexicalRoot}
-    {clightTail : List Clight.Statement}
-    {headroom : Nat}
-    (constructorIncludes : ConstructorRuntimeLayer.Includes runtime program projectionIds)
-    (setterIncludes : ScalarSetRuntimeLayer.Includes runtime program)
-    (argumentsEnvironment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (objectSetHeader :
-      Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (tagHeader :
-      SetTagHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (setters : ScalarSetters program runtimeHeader)
-    (littleEndian : primitives.byteOrder = .little)
-    (compatibility :
-      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
-    (header :
-      Clight1.BoxHeader.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    (structural :
-      JumpStructuralEnvironment program runtime projectionIds directContext lowered
-        functionContinuation root)
-    {frame : List CertiLean.Runtime.Value} {held masked : List FVarId} {indices : List Nat}
-    {size : Nat} {token flag : FVarId}
-    {reuseJoin : FunDecl .impure} {typeName : Name} {resultType : Expr}
-    {alternatives : List (Alt .impure)} {rsw : Source.Ownership.ReuseSwitch} {reuseFuel : Nat}
-    {z : Param .impure} {consumed restOwned : List FVarId} {pairs : List (FVarId × Nat)}
-    (reuseSwitch : Source.Ownership.reuseSwitchOf? reuseFuel token alternatives = some rsw)
-    (reuseTarget : rsw.target = reuseJoin.fvarId)
-    (reuseParams : reuseJoin.params.toList = [z])
-    (flagType : directContext.localType flag = some ImpureType.uint8)
-    (reference : ¬(rsw.info.size = 0 && rsw.info.usize = 0 && rsw.info.ssize = 0))
-    (room : 1 + headroom < 2 ^ 31)
-    (fits : ∀ y ∈ rsw.scalars, ScalarSlotFits y.1)
-    (consumedArgs : rsw.args = consumed.map fun id => (.fvar id : Arg .impure))
-    (consumedTypes :
-      ∀ id ∈ consumed, ∃ type, directContext.localType id = some type ∧
-        Direct.isObjectType type = true)
-    (slowReorder : held.Perm (consumed ++ restOwned))
-    (allocFresh : ∀ other ∈ restOwned, other.name ≠ rsw.alloc.fvarId.name)
-    (keptPairs : ∀ pair ∈ pairs, pair ∈ masked.zip indices)
-    (storedPositions :
-      (rsw.stores.map Prod.fst ++ pairs.map Prod.snd).Perm (List.range size))
-    (fastReorder :
-      (reuseStoredLocals rsw.stores ++ (pairs.map Prod.fst ++ restOwned)).Perm held)
-    (zFresh : ∀ other ∈ restOwned, other.name ≠ z.fvarId.name)
     (reuseBodyRecursive :
       ∀ {bodyContinuation :
           ClightSemantics.Continuation (clightModel program runtime)},
@@ -1464,5 +1313,34 @@ theorem LocatedEntryRelation.countedHeldReuseJoinCountedRecursive
       (by unfold KeepsScalarStoreExtend; intros; trivial) (fun _ _ _ _ held => held)
       fun {_} same {_ _ _ _} bodyLowering =>
         LocatedRecursiveWith.withTrue_iff.mpr (reuseBodyRecursive same bodyLowering))
+
+end HeldReuseJoinCounted
+
+/-- A reuse leaf checks both ownership permutations before transferring control to the
+single join parameter. `body` describes the continuation at that parameter and the leftovers. -/
+inductive HeldReuseLeaf (context : Direct.Context) (token flag : FVarId)
+    (masked : List FVarId) (indices : List Nat) (size : Nat)
+    (body : FVarId → List FVarId → Code .impure → Prop) (held : List FVarId) :
+    Code .impure → Prop where
+  | join {decl : FunDecl .impure} {typeName : Name} {resultType : Expr}
+      {alts : List (Alt .impure)} {sw : Source.Ownership.ReuseSwitch} {fuel : Nat}
+      {param : Param .impure} {consumed rest : List FVarId} {pairs : List (FVarId × Nat)}
+      (switch : Source.Ownership.reuseSwitchOf? fuel token alts = some sw)
+      (target : sw.target = decl.fvarId) (params : decl.params.toList = [param])
+      (byte : context.localType flag = some ImpureType.uint8)
+      (reference : ¬(sw.info.size = 0 && sw.info.usize = 0 && sw.info.ssize = 0))
+      (fits : ∀ pair ∈ sw.scalars, ScalarSlotFits pair.1)
+      (args : sw.args = consumed.map fun id => (.fvar id : Arg .impure))
+      (types : ∀ id ∈ consumed, ∃ type, context.localType id = some type ∧
+        Direct.isObjectType type = true)
+      (slow : held.Perm (consumed ++ rest))
+      (allocFresh : ∀ id ∈ rest, id.name ≠ sw.alloc.fvarId.name)
+      (kept : ∀ pair ∈ pairs, pair ∈ masked.zip indices)
+      (positions : (sw.stores.map Prod.fst ++ pairs.map Prod.snd).Perm (List.range size))
+      (fast : (reuseStoredLocals sw.stores ++ (pairs.map Prod.fst ++ rest)).Perm held)
+      (fresh : ∀ id ∈ rest, id.name ≠ param.fvarId.name)
+      (ready : body param.fvarId rest decl.value) :
+      HeldReuseLeaf context token flag masked indices size body held
+        (.jp decl (.cases (.mk typeName resultType flag ⟨alts⟩)))
 
 end CertiLean.CompCert.V318.Concrete.Runtime
