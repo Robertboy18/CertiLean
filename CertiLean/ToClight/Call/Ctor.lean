@@ -1222,69 +1222,47 @@ theorem lowerScalarSizeExpression
     simpa [clightScalarSizeExpression, husize] using
       (lowerEmittedNatLiteral directContext clightContext compatibility
         scalarBytes expression state literalEmission)
-  · cases usizeEmission :
-      Direct.natLiteral directContext usize with
-    | error error =>
-        simp only [Direct.scalarSizeExpression, husize] at emission
-        rw [usizeEmission] at emission
-        change Except.error error = Except.ok expression at emission
-        cases emission
-    | ok usizeExpression =>
-        have usizeLowering :=
-          lowerEmittedNatLiteral directContext clightContext compatibility
-            usize usizeExpression state usizeEmission
-        have wordsLowering :=
-          ScalarSet.lowerBinaryCompact clightContext state
-            .multiply .mul
-            (.sizeOf .size .size) usizeExpression
+  · lowering_cases emission [Direct.scalarSizeExpression, husize] with
+      usizeExpression scalarZero scalarExpression
+    all_goals
+      subst expression
+      have usizeLowering :=
+        lowerEmittedNatLiteral directContext clightContext compatibility
+          usize usizeExpression state husizeExpression
+      have wordsLowering :=
+        ScalarSet.lowerBinaryCompact clightContext state
+          .multiply .mul
+          (.sizeOf .size .size) usizeExpression
+          (.sizeOf
+            (InitializationHeaderClight.sizeType clightContext)
+            (InitializationHeaderClight.sizeType clightContext))
+          (emittedNatLiteralClightExpr clightContext usize)
+          .size (InitializationHeaderClight.sizeType clightContext)
+          rfl
+          (lowerSizeOfSize clightContext state)
+          usizeLowering
+          (InitializationHeaderClight.ofType_size clightContext)
+    · simpa [clightScalarSizeExpression, husize, hscalarZero] using
+        wordsLowering
+    · have scalarLowering :=
+        lowerEmittedNatLiteral directContext clightContext
+          compatibility scalarBytes scalarExpression state
+          hscalarExpression
+      simpa [clightScalarSizeExpression, husize, hscalarZero] using
+        (ScalarSet.lowerBinary clightContext state
+          .add .add
+          (.binaryCompact .multiply
+            (.sizeOf .size .size) usizeExpression .size)
+          scalarExpression
+          (.binary .mul
             (.sizeOf
               (InitializationHeaderClight.sizeType clightContext)
               (InitializationHeaderClight.sizeType clightContext))
             (emittedNatLiteralClightExpr clightContext usize)
-            .size (InitializationHeaderClight.sizeType clightContext)
-            rfl
-            (lowerSizeOfSize clightContext state)
-            usizeLowering
-            (InitializationHeaderClight.ofType_size clightContext)
-        by_cases hscalar : scalarBytes = 0
-        · simp only [Direct.scalarSizeExpression, husize, hscalar,
-            usizeEmission] at emission
-          injection emission with expression_eq
-          subst expression
-          simpa [clightScalarSizeExpression, husize, hscalar] using
-            wordsLowering
-        · cases scalarEmission :
-            Direct.natLiteral directContext scalarBytes with
-          | error error =>
-              simp only [Direct.scalarSizeExpression, husize, hscalar,
-                usizeEmission] at emission
-              rw [scalarEmission] at emission
-              change Except.error error = Except.ok expression at emission
-              cases emission
-          | ok scalarExpression =>
-              have scalarLowering :=
-                lowerEmittedNatLiteral directContext clightContext
-                  compatibility scalarBytes scalarExpression state
-                  scalarEmission
-              simp only [Direct.scalarSizeExpression, husize, hscalar,
-                usizeEmission, scalarEmission] at emission
-              injection emission with expression_eq
-              subst expression
-              simpa [clightScalarSizeExpression, husize, hscalar] using
-                (ScalarSet.lowerBinary clightContext state
-                  .add .add
-                  (.binaryCompact .multiply
-                    (.sizeOf .size .size) usizeExpression .size)
-                  scalarExpression
-                  (.binary .mul
-                    (.sizeOf
-                      (InitializationHeaderClight.sizeType clightContext)
-                      (InitializationHeaderClight.sizeType clightContext))
-                    (emittedNatLiteralClightExpr clightContext usize)
-                    (InitializationHeaderClight.sizeType clightContext))
-                  (emittedNatLiteralClightExpr clightContext scalarBytes)
-                  .size (InitializationHeaderClight.sizeType clightContext)
-                  rfl wordsLowering scalarLowering
-                  (InitializationHeaderClight.ofType_size clightContext))
+            (InitializationHeaderClight.sizeType clightContext))
+          (emittedNatLiteralClightExpr clightContext scalarBytes)
+          .size (InitializationHeaderClight.sizeType clightContext)
+          rfl wordsLowering scalarLowering
+          (InitializationHeaderClight.ofType_size clightContext))
 
 end CertiLean.EmitC.ConstructorAllocation

@@ -17,12 +17,16 @@ of `lean.h` nor count steps may have members with an object `cases` on a paramet
 `ContractLine.checkCounted [] []`), at the shape context of its name in the signature of the
 module (`Module.addSignature`), and states the claim
 `EndToEnd.HeaderContractOnceShapedModuleCallRefines` from
-`Closing.Input.CalleeEntryReady.contractOnceShapedModuleCallRefinesTied_linked`.
+`Closing.Input.CalleeEntryReady.contractOnceShapedModuleCallRefinesTied_linked`. With count steps
+and no once reads, the module may have members with self calls in tail position that call no
+other member (`tailLeaves`); the route certifies each of those alone, at the table without its own
+name and with its self tail calls as holes (`validateCountedShapedAtWith checkObjectCases true`).
 
 * `members`: the shaped members of the module.
 * `unclaimedCall?`: a call that the shape checker rejects, named before the kernel evaluation.
 * `bodyReady`: the statement and the proof of `CountedShapedReadyAt` of the body of a member at an
   entry world and an entry heap, by one kernel evaluation of the validator.
+* `tailLeaves`: the members with self tail calls that call no other member, certified alone.
 * `callee`: the premise `callees` of the theorem at a member, from that proof.
 -/
 
@@ -39,13 +43,55 @@ at the call targets `targetNames` and the once targets `onceNames`, whose arms m
 `cases` on other parameters (`Module.ShapedMember.others`). The search of
 `Shaped.candidate?` runs without node checks and without once targets, so the once targets are
 among its call targets there: a read of a once cell is then a call node, which leaves no hole. The
-validator of the route checks the reads as `once` nodes. -/
+validator of the route checks the reads as `once` nodes. With the leaves `leaves` of a module with
+count steps (`tailLeaves`), the members other than those leaves, with increments and decrements
+that need not be persistent, each with the tree shape of a leaf or of such a member that it passes
+a tree field of its parameter to, again until no member gains a tree shape. -/
 def members (declarations : List (Decl .impure)) (targetNames : Array (Option Name))
-    (onceNames : Array Name) : MetaM (List Module.ShapedMember) :=
-  declarations.filterMapM fun declaration => match declaration.value with
-    | .code code =>
-        Shaped.memberShape? declaration code (targetNames ++ onceNames.map some) (others := true)
-    | .extern _ => pure none
+    (onceNames : Array Name) (leaves : List Module.ShapedMember := []) :
+    MetaM (List Module.ShapedMember) := do
+  let shapes (trees : List Module.ShapedMember) : MetaM (List Module.ShapedMember) :=
+    declarations.filterMapM fun declaration => match declaration.value with
+      | .code code =>
+          if leaves.any (·.declaration.name == declaration.name) then pure none
+          else
+            Shaped.memberShape? declaration code (targetNames ++ onceNames.map some)
+              (others := true) (counts := !leaves.isEmpty) (trees := trees)
+      | .extern _ => pure none
+  let mut found ← shapes leaves
+  for _ in declarations do
+    if leaves.isEmpty then break
+    let next ← shapes (leaves ++ found.filter (·.recursive.isSome))
+    if (next.map (·.recursive.isSome)) == found.map (·.recursive.isSome) then break
+    found := next
+  return found
+
+/-- The members of the signature for the declarations among `declarations` without an object
+`cases` whose calls pass one of their parameters at the parameter of a member of `shaped`, or of
+such a declaration again (`Shaped.memberClaims`): each such parameter with all the constructors
+of its inductive type, the first as `Module.ShapedMember.parameter` and the others as
+`Module.ShapedMember.others`, the first with the tree shape of the member it is passed to, if that
+member has one (`Shaped.treeArguments`), so that the shape checker (`checkModule`) takes the
+calls. -/
+def claimMembers (declarations : List (Decl .impure)) (shaped : List Module.ShapedMember) :
+    MetaM (List Module.ShapedMember) := do
+  let mut claims : List Module.ShapedMember := []
+  for _ in declarations do
+    let known := shaped ++ claims
+    let added ← declarations.filterMapM fun declaration => do
+      if known.any (·.declaration.name == declaration.name) then return none
+      let .code code := declaration.value | return none
+      let (parameter, typeName, constructors) :: others ←
+          Shaped.memberClaims declaration.params known code []
+        | return none
+      -- At the parameter of a member with the tree shape, the claim is that tree shape.
+      let recursive := ((Shaped.treeArguments known code).find? (·.1 == parameter)).map (·.2)
+      return some
+        { declaration := declaration, parameter := parameter, typeName := typeName,
+          constructors := constructors, recursive, others := others : Module.ShapedMember }
+    if added.isEmpty then break
+    claims := claims ++ added
+  return claims
 
 /-- The `let` values of the code `code`, through its `cases`, increments, decrements and join
 points. -/
@@ -55,82 +101,6 @@ partial def letValues : Code .impure → List (LetValue .impure)
   | .jp declaration next => letValues declaration.value ++ letValues next
   | .cases cases => cases.alts.toList.flatMap (letValues ·.getCode)
   | _ => []
-
-/-- The object projection `let y := proj[i] x` of `code` that binds the local `localId`, as
-`(i, x)`, through the `let`, `inc`, `dec` and `cases` nodes of `code`; `none` without one. -/
-partial def projectionOf? (localId : FVarId) : Code .impure → Option (Nat × FVarId)
-  | .let declaration next =>
-      match declaration.value with
-      | .oproj index objectId =>
-          if declaration.fvarId == localId then some (index, objectId)
-          else projectionOf? localId next
-      | _ => projectionOf? localId next
-  | .inc _ _ _ _ next _ | .dec _ _ _ _ _ next _ => projectionOf? localId next
-  | .cases cases => cases.alts.toList.findSome? (projectionOf? localId ·.getCode)
-  | _ => none
-
-/-- The parameters of object type of `declaration` whose object fields (`let y := proj[i] x`,
-`projectionOf?`) the calls of its body `code` pass at a parameter whose shape a member of
-`members` claims (`Shaped.memberArguments`), each once, in the order of the body, with each such
-position once and at it the inductive type of the member's constructor there and all the
-constructors of that type (`Shaped.typeConstructors?`): the claims of
-`Module.ShapedMember.fields`. `none` when two calls pass a field at one position at two inductive
-types. -/
-def fieldClaims? (declaration : Decl .impure) (code : Code .impure)
-    (members : List Module.ShapedMember) :
-    MetaM (Option (List (FVarId × List (Nat × Name × List CtorInfo)))) := do
-  let mut claims : Array (FVarId × Array (Nat × Name × List CtorInfo)) := #[]
-  for value in letValues code do
-    for (argument, constructor) in Shaped.memberArguments members value do
-      let some (index, root) := projectionOf? argument code | continue
-      let objectParameter := declaration.params.any fun parameter =>
-        parameter.fvarId == root && EmitC.Direct.isObjectType parameter.type
-      unless objectParameter do continue
-      let some (.ctorInfo info) := (← getEnv).find? constructor | continue
-      let some constructors ← Shaped.typeConstructors? info.induct | continue
-      match claims.findIdx? (·.1 == root) with
-      | some k =>
-          match claims[k]!.2.find? (·.1 == index) with
-          | some (_, typeName, _) => unless typeName == info.induct do return none
-          | none => claims := claims.modify k fun (root, positions) =>
-              (root, positions.push (index, info.induct, constructors))
-      | none => claims := claims.push (root, #[(index, info.induct, constructors)])
-  return some (claims.toList.map fun (root, positions) => (root, positions.toList))
-
-/-- The members of the signature for the declarations among `declarations` without an object
-`cases` whose calls pass one of their parameters at the parameter of a member of `shaped`, or of
-such a declaration again (`Shaped.memberClaims`): each such parameter with all the constructors
-of its inductive type, the first as `Module.ShapedMember.parameter` and the others as
-`Module.ShapedMember.others`, so that the shape checker (`checkModule`) takes the calls. A
-declaration that passes no parameter there but object fields of its parameters
-(`fieldClaims?`) has those parameters with the fields shape (`Module.ShapedMember.fields`), the
-first as `Module.ShapedMember.parameter`, with no constructors of its own. With `fieldsSeen?`
-no declaration has the fields shape: one that would have it sets `fieldsSeen?` instead. -/
-def claimMembers (declarations : List (Decl .impure)) (shaped : List Module.ShapedMember)
-    (fieldsSeen? : Option (IO.Ref Bool) := none) : MetaM (List Module.ShapedMember) := do
-  let mut claims : List Module.ShapedMember := []
-  for _ in declarations do
-    let known := shaped ++ claims
-    let added ← declarations.filterMapM fun declaration => do
-      if known.any (·.declaration.name == declaration.name) then return none
-      let .code code := declaration.value | return none
-      match ← Shaped.memberClaims declaration.params known code [] with
-      | (parameter, typeName, constructors) :: others =>
-          return some
-            { declaration := declaration, parameter := parameter, typeName := typeName,
-              constructors := constructors, others := others : Module.ShapedMember }
-      | [] =>
-          let some fields ← fieldClaims? declaration code known | return none
-          let some (parameter, _) := fields.head? | return none
-          if let some seen := fieldsSeen? then
-            seen.set true
-            return none
-          return some
-            { declaration := declaration, parameter := parameter, typeName := .anonymous,
-              constructors := [], fields := fields : Module.ShapedMember }
-    if added.isEmpty then break
-    claims := claims ++ added
-  return claims
 
 /-- The first call in the bodies of `declarations` that passes, at a parameter that the shape
 context of a member of `members` claims (`Shaped.memberArguments`), a local that the shape context
@@ -225,15 +195,69 @@ def bodyReady (certificate validE : Expr) : TermElabM (Expr × Expr) := do
     throwError "the body check of a member has metavariables at {open_.map (·.1)}"
   return (type, value)
 
+/-- Whether `declarations` are two declarations one of which has the body
+`let y := g arguments; return x` for the other one `g`. -/
+def wrapperPair (declarations : List (Decl .impure)) : Bool :=
+  declarations.length == 2 && declarations.any fun declaration =>
+    match declaration.value with
+    | .code (.let value (.return _)) =>
+      match value.value with
+      | .fap callee _ => callee != declaration.name && declarations.any (·.name == callee)
+      | _ => false
+    | _ => false
+
+/-- The check `leaves` of `EndToEnd.tailLeaf` of the declaration `d` of `P` with the body `code`:
+every `let` applies only the name of `d` or names of no declaration of `P`, and no function
+partially. -/
+def leafCheck (P : List (Decl .impure)) (d : Decl .impure) (code : Code .impure) : Bool :=
+  letsAll
+    (EndToEnd.letCallsOnly fun name =>
+      decide (name = d.name) || P.all fun d' => !decide (d'.name = name))
+    code
+
+/-- The members of the module among `declarations` that are leaves of its call graph with self
+calls in tail position: those whose body calls the declaration itself in tail position
+(`SelfTail.tailCall`), calls no other declaration of the module and makes no partial application
+(`leafCheck`, which the kernel checks again), and is a counted member with the tree shape at the
+call targets `headerNames` (`Shaped.countedMember?`, which needs an increment or a decrement that
+is not persistent). The
+route certifies each of them alone, at the table without its own name
+(`EndToEnd.functionsWithout`), with its self tail calls as holes (`tails = true`). None in a
+module of two declarations one of which is a wrapper of the other (`wrapperPair`): the wrapper
+route takes those. -/
+def tailLeaves (declarations : List (Decl .impure)) (headerNames : Array (Option Name)) :
+    MetaM (List Module.ShapedMember) := do
+  if wrapperPair declarations then return []
+  declarations.filterMapM fun declaration => do
+    let .code code := declaration.value | return none
+    unless SelfTail.tailCall declaration.name code && leafCheck declarations declaration code do
+      return none
+    Shaped.countedMember? declaration headerNames
+
 /-- The premise `callees` of `contractOnceShapedModuleCallRefinesTied_linked` at a member, of the
 type `type` (`∃ callee, ...`): the generated callee `calleeE`, its declaration and base context by
 `rfl`, the lookup `lookup`, the cells' calls `externs` and the body `ready`, certified in the module
-(the first alternative). -/
-def callee (type calleeE lookup externs ready : Expr) : TermElabM Expr := do
+(the first alternative), or, with the proof `member?` that the member's input is one of the
+module's, certified alone (the second alternative, by `EndToEnd.tailLeaf`), whose other premises
+(distinct parameter and declaration names, `leafCheck` and the shape checker at the declaration
+alone) the kernel decides. -/
+def callee (type calleeE lookup externs ready : Expr) (member? : Option Expr := none) :
+    TermElabM Expr := do
+  let readyS ← Term.exprToSyntax ready
+  let body ← match member? with
+    | some member =>
+      `(Or.inr ⟨_, EndToEnd.tailLeaf _
+        (List.mem_map_of_mem (f := EndToEnd.Closing.Input.declaration)
+          $(← Term.exprToSyntax member)) _ _ $readyS⟩)
+    | none => `(Or.inl $readyS)
   let proof ← Term.elabTermEnsuringType
     (← `(⟨$(← Term.exprToSyntax calleeE), rfl, rfl, $(← Term.exprToSyntax lookup),
-      $(← Term.exprToSyntax externs), Or.inl $(← Term.exprToSyntax ready)⟩)) type
+      $(← Term.exprToSyntax externs), $body⟩)) type
   Term.synthesizeSyntheticMVarsNoPostponing
+  let proof ← instantiateMVars proof
+  for goal in ← getMVars proof do
+    unless ← goal.isAssigned do
+      goal.assign (← mkDecideProof (← instantiateMVars (← goal.getType)))
   instantiateMVars proof
 
 end CertiLean.Tactic.Certify.ContractOnceShaped

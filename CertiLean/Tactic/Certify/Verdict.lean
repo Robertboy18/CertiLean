@@ -253,11 +253,11 @@ reaches as call targets), `taken` is set, `f` is evaluated under
 `some reason`, `f` takes neither the call route nor a total, and `reason` is the
 `totalReason?` of the result. A candidate of the contract module route sets `contractSeen?`, and
 without `contractModule` the body is no candidate of that route (`Verdict.routeFlags`); so for
-`intInitSeen?` and `intInit` and the readers of a closed small `Int` literal, and for
-`fieldsSeen?` and the fields shape of that route (`ContractModule.attempt`). `spent`
-collects the nodes of the impure LCNF body and the costs of the steps as they finish. On the
-validator route it adds `f.certified.holes` and `f.certified.residual` with a closing tactic
-`closeResidual?` or without one: when the body validator certifies the body by itself
+`intInitSeen?` and `intInit` and the readers of a closed small `Int` literal. `spent`
+collects the nodes of the impure LCNF
+body and the costs of the steps as they finish. On the validator route it adds
+`f.certified.holes` and `f.certified.residual` with a closing tactic `closeResidual?`
+or without one: when the body validator certifies the body by itself
 (`BodyModule.validate_sound`), they are `[]` and `∀ hole ∈ [], …`, as with a
 closing tactic when the checked search leaves no hole, so that
 `certilean f by tac` and the executable, which runs no tactic of the module, then
@@ -289,7 +289,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
     (closeResidual? : Option (MVarId → TermElabM Bool) := none)
     (noTotal? : Option String := none) (contractSeen? : Option (IO.Ref Bool) := none)
     (contractModule : Bool := true) (memberRoots : List Name := []) (intInit : Bool := true)
-    (intInitSeen? : Option (IO.Ref Bool) := none) (fieldsSeen? : Option (IO.Ref Bool) := none) :
+    (intInitSeen? : Option (IO.Ref Bool) := none) :
     DecisionM Certified := do
   if !memberRoots.isEmpty && (optionParameter || closeResidual?.isSome) then
     reject "S (selection)" "with_members requires the contract module route without residuals"
@@ -1085,7 +1085,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
         { f, evaluation, members, recordE, evaluationE, validE := mkConst validName,
           checksE := mkConst checksName, evaluationBits, evaluationBitsEq := evaluationBits_eq }
         inline headers moduleLinksE moduleLinkedE (ContractModule.moduleReads recording evaluation
-          members) (arrayExternals? := some Verdict.arrayExternals) fieldsSeen? : DecisionM _)
+          members) (arrayExternals? := some Verdict.arrayExternals) : DecisionM _)
   let contractModuleCosts? := contractModuleAttempt?.bind Except.toOption
   if !memberRoots.isEmpty && contractModuleCosts?.isNone then
     reject "I (instantiation)" (ContractModule.rejection contractModuleAttempt?
@@ -2512,12 +2512,14 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   -- the join route when it states one (`Shaped.Outcome.typed?`, `routeTyped?`); on the once
   -- route and the join route with once reads, the claim with no premise
   -- `refines_initial_closed` or `refines_initial_nested` when certify states it
-  -- (`Once.addNoPremiseClaim`); else `f.certified.refines`.
+  -- (`Once.addNoPremiseClaim`), else, at an object once read whose initializer reads ground
+  -- statics, the claim `refines_static_closed` from the caller worlds that place them with the
+  -- cell cold or warm (`Once.addObjectStaticClaim`); else `f.certified.refines`.
   let env ← getEnv
-  let noPremise? := [ns ++ `refines_initial_closed, ns ++ `refines_initial_nested].find?
-    env.contains
+  let onceClaim? := [ns ++ `refines_initial_closed, ns ++ `refines_initial_nested,
+    ns ++ `refines_static_closed].find? env.contains
   let principal := (((shaped?.bind (·.typed?)).map (·.1)) <|> routeTyped?).getD
-    (noPremise?.getD refinesName)
+    (onceClaim?.getD refinesName)
   -- Each claim also from the memories reached from an initial memory, named after its source
   -- claim `n` as `n_reached` (the name the report classifies, `claimTheorem`): a shaped counted
   -- claim from every memory reached from the initial memory (`ShapedReached.add?`), at
@@ -2561,10 +2563,10 @@ def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
     (closeResidual? : Option (MVarId → TermElabM Bool) := none)
     (noTotal? : Option String := none) (contractSeen? : Option (IO.Ref Bool) := none)
     (contractModule : Bool := true) (intInit : Bool := true)
-    (intInitSeen? : Option (IO.Ref Bool) := none) (fieldsSeen? : Option (IO.Ref Bool) := none) :
+    (intInitSeen? : Option (IO.Ref Bool) := none) :
     DecisionM Certified :=
   certifyRecordedCostingWithRoots shaped taken casesLast callsFailure runCases runCasesSeen spent f
     recording counts optionParameter closeResidual? noTotal? contractSeen? contractModule [] intInit
-    intInitSeen? fieldsSeen?
+    intInitSeen?
 
 end CertiLean.Tactic.Certify

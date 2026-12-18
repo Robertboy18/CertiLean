@@ -138,7 +138,7 @@ the premise `extra` (`CoveredLeafModule`), every premise `above` of caller world
 later worlds and to larger sets of reserved blocks (`transport`, `mono`), when `extra` ties each
 entry to the headed ghost `ghost.headed` (`ties`), the steps keep it (`keeps`, `keepsIncrement`,
 `keepsDecrement`, `keepsRelease`, `keepsErase`, `keepsFree`, `keepsStore`, `keepsPreserve`) and it
-reads the source state only through its heap (`heaps`), every closed call of `P` over
+reads the source state only through its heap (`keeps.heap`), every closed call of `P` over
 `primitives.call` of a name that `signatures` maps to `signature`, on arguments of the parameter
 types (`typed`), from `Entry` for the owned arguments and a frame (`entry`), in the heap scope of
 `Payload.Leaf` objects (`scope`), with the referenced arguments allocated (`allocated`), keeps the
@@ -177,10 +177,6 @@ theorem CoveredLeafModule.leafCalls
     (keepsFree : KeepsFree extra)
     (keepsStore : KeepsReplaceStore extra)
     (keepsPreserve : KeepsPreserveTarget extra)
-    (heaps :
-      ∀ ⦃allocation : BlockAllocation⦄ ⦃source later : CertiLean.Runtime.State⦄
-        ⦃memory : Memory.State⦄,
-        extra allocation source memory → later.heap = source.heap → extra allocation later memory)
     {name : Name} {signature : CountedSignature certified program runtime}
     {values : List CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
     {result : CertiLean.Runtime.Value} {frame : List CertiLean.Runtime.Value}
@@ -257,7 +253,7 @@ theorem CoveredLeafModule.leafCalls
       signature.callee.parameters_length
       (CoveredLeafReady.leafCallReturnAbove module.input_eq signature.callee
         signature.baseContext_eq transport mono runs ties keeps keepsIncrement keepsDecrement
-        keepsRelease keepsErase keepsFree keepsStore keepsPreserve heaps
+        keepsRelease keepsErase keepsFree keepsStore keepsPreserve
         ((module.ready _ signature signature_eq frame headroom).withCall R sub)
         bounded typed
         bindingWithCall
@@ -273,7 +269,7 @@ premise `extra` (`CoveredLeafModule`), every premise `above` of caller worlds th
 worlds and to larger sets of reserved blocks (`transport`, `mono`), when `extra` ties each entry
 to the headed ghost `ghost.headed` (`ties`), the steps keep it (`keeps`, `keepsIncrement`,
 `keepsDecrement`, `keepsRelease`, `keepsErase`, `keepsFree`, `keepsStore`, `keepsPreserve`) and it
-reads the source state only through its heap (`heaps`), the closed calls of `P` over
+reads the source state only through its heap (`keeps.heap`), the closed calls of `P` over
 `primitives.call` are `CoveredCallRunsKindAbove Payload.Leaf extra above` of `signatures`.
 
 The contract is `CoveredLeafModule.callContractWith`; the runs are the top-level calls of
@@ -300,11 +296,7 @@ theorem CoveredLeafModule.leafCallRunsAbove
     (keepsErase : KeepsErase extra)
     (keepsFree : KeepsFree extra)
     (keepsStore : KeepsReplaceStore extra)
-    (keepsPreserve : KeepsPreserveTarget extra)
-    (heaps :
-      ∀ ⦃allocation : BlockAllocation⦄ ⦃source later : CertiLean.Runtime.State⦄
-        ⦃memory : Memory.State⦄,
-        extra allocation source memory → later.heap = source.heap → extra allocation later memory) :
+    (keepsPreserve : KeepsPreserveTarget extra) :
     CoveredCallRunsKindAbove CertiLean.Runtime.Payload.Leaf extra above program runtime
       projectionIds
       { primitives with
@@ -314,7 +306,7 @@ theorem CoveredLeafModule.leafCallRunsAbove
       signatures :=
   ⟨fun signature_eq typed entry scope allocated call =>
       have done := module.leafCalls transport mono ties keeps keepsIncrement keepsDecrement
-        keepsRelease keepsErase keepsFree keepsStore keepsPreserve heaps signature_eq typed entry
+        keepsRelease keepsErase keepsFree keepsStore keepsPreserve signature_eq typed entry
         scope allocated call
       ⟨done.1, fun headroom bounded => (done.2 headroom bounded).callRun⟩,
     module.callContractWith⟩
@@ -325,7 +317,7 @@ caller worlds of `above`, for all programs:** `CoveredLeafModule.leafCallRunsAbo
 passes to later worlds and to larger sets of reserved blocks (`transport`, `mono`), and every
 premise `extra` that ties each entry to the headed ghost `ghost.headed` (`ties`), that the steps
 keep (`keeps`, `keepsIncrement`, `keepsDecrement`, `keepsRelease`, `keepsErase`, `keepsFree`,
-`keepsStore`, `keepsPreserve`) and that reads the source state only through its heap (`heaps`),
+`keepsStore`, `keepsPreserve`) and that reads the source state only through its heap (`keeps.heap`),
 the closed calls of a covered module `P` over `primitives.call` are
 `CoveredCallRunsKindAbove Payload.Leaf extra above` of `signatures`. -/
 theorem CoveredModule.leafCallRunsAbove
@@ -347,11 +339,7 @@ theorem CoveredModule.leafCallRunsAbove
     (keepsErase : KeepsErase extra)
     (keepsFree : KeepsFree extra)
     (keepsStore : KeepsReplaceStore extra)
-    (keepsPreserve : KeepsPreserveTarget extra)
-    (heaps :
-      ∀ ⦃allocation : BlockAllocation⦄ ⦃source later : CertiLean.Runtime.State⦄
-        ⦃memory : Memory.State⦄,
-        extra allocation source memory → later.heap = source.heap → extra allocation later memory) :
+    (keepsPreserve : KeepsPreserveTarget extra) :
     CoveredCallRunsKindAbove CertiLean.Runtime.Payload.Leaf extra above program runtime
       projectionIds
       { primitives with
@@ -360,6 +348,6 @@ theorem CoveredModule.leafCallRunsAbove
             Source.Model.enter Source.Model.leave }
       signatures :=
   (module.toLeaf (fun _ => none) extra).leafCallRunsAbove transport mono ties keeps keepsIncrement
-    keepsDecrement keepsRelease keepsErase keepsFree keepsStore keepsPreserve heaps
+    keepsDecrement keepsRelease keepsErase keepsFree keepsStore keepsPreserve
 
 end CertiLean.CompCert.V318.Concrete.Runtime

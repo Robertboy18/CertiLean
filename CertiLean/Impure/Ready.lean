@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EmitC.Direct.SupportedType
 import CertiLean.Impure.Semantics
+import CertiLean.Tactic.FieldInversions
 
 /-!
 # Readiness of impure LCNF code
@@ -543,12 +544,8 @@ open Lean.Compiler.LCNF
 
 namespace CodeReady
 
-theorem letDecl_value
-    (ready :
-      CodeReady globals limits scope (.let declaration next)) :
-    LetReady globals limits scope declaration.type declaration.value := by
-  cases ready
-  assumption
+field_inversions CodeReady letDecl.hvalue usizeSet.hnext scalarSet.hnext increment.hnext
+    decrement.hnext
 
 theorem letDecl_literalType
     (ready :
@@ -558,38 +555,6 @@ theorem letDecl_literalType
   have readyValue := letDecl_value ready
   rw [value] at readyValue
   exact readyValue
-
-theorem usizeSet_next
-    (ready :
-      CodeReady globals limits scope
-        (.uset objectId index valueId next)) :
-    CodeReady globals limits scope next := by
-  cases ready
-  assumption
-
-theorem scalarSet_next
-    (ready :
-      CodeReady globals limits scope
-        (.sset objectId index offset valueId type next)) :
-    CodeReady globals limits scope next := by
-  cases ready
-  assumption
-
-theorem increment_next
-    (ready :
-      CodeReady globals limits scope
-        (.inc objectId count check persistent next)) :
-    CodeReady globals limits scope next := by
-  cases ready
-  assumption
-
-theorem decrement_next
-    (ready :
-      CodeReady globals limits scope
-        (.dec objectId count check persistent knownObjects next)) :
-    CodeReady globals limits scope next := by
-  cases ready
-  assumption
 
 /-- Readiness of every alternative implies readiness of a selected constructor arm. -/
 theorem of_findCtorBody?_some

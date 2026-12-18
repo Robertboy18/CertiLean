@@ -319,19 +319,9 @@ def GroundReturnAt (program : CheckedProgram) (reserved : Block → Prop)
     allocation.ArgumentsRelation arguments argumentValues →
     ArgumentsCasted program (dispatcher program) memory (function.parameters.map Prod.snd)
       argumentValues →
-    ∃ resultValue finalMemory finalAllocation traces,
-      ClightSemantics.Steps (clightModel program (dispatcher program))
-        (Clight1FunctionEntry program (dispatcher program))
-        (.calling (.internal function) argumentValues
-          (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-        traces
-        (.executing caller .skip continuation callerLocals
-          (callerTemps.set temporary resultValue) finalMemory) ∧
-      allocation.Extends finalAllocation ∧
-      memory.PreservesReservedBlocks reserved finalMemory ∧
-      AllocationStateRelation dispatcherIds reserved finalAllocation state finalMemory ∧
-      finalAllocation.ValueRelation result resultValue ∧
-      GeneratedValueType result declaration.type
+    ClightCallReturns program (dispatcher program) dispatcherIds reserved reserved function
+        argumentValues caller callerLocals callerTemps continuation temporary memory allocation
+        (GeneratedValueType · declaration.type) state result
 
 /-- `GroundReturnAt` with the result `result` for every argument values of the parameter types of
 `declaration`: the conclusion of `GroundCallRefinesFrom` for a body whose run returns `result`

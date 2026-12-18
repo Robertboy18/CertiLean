@@ -597,8 +597,8 @@ their parameters in the caller's heap (`argumentShapes`) and the fields shapes o
 function of the callee from `headroom + budget` to `headroom`, for every headroom with
 `1 + (headroom + budget) < 2 ^ 31`, for all programs. `CoveredModule.joinsCallReturn` with
 `CoveredJoinsReady.of_checkOn` and the entry facts from `JoinsFact.callEntry` and
-`FieldShapes.callEntry`, at the header facts of `coveredJoinsModuleRefines`, from all the arguments
-(`joinsMemberCallReturnAt`, `CountedClightCallReturn.of_entries`).
+`FieldShapes.callEntry`, at the header facts of `coveredJoinsModuleRefinesAt`, from all the
+arguments (`joinsMemberCallReturnAt`, `CountedClightCallReturn.of_entries`).
 -/
 theorem joinsMemberCallReturn (input : Input) (inline : input.inlineClosure = true)
     {P : List (Decl .impure)}

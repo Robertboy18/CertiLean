@@ -27,16 +27,24 @@ import CertiLean.Tactic.Header.NatArithLeaf
 For an input evaluated with the inline-closure header and a module of inputs `members`, whose
 Clight functions `Closing.moduleFunctions members` maps by declaration name:
 
-* `Closing.Input.exists_coveredLeafModule`: when every member has a generated callee over
-  `input.headerProgram inline` and `input.headerRuntime inline` with its declaration, the base
-  context of the input and the member's function, whose body passes `checkLeafBody` with the extern
-  check `leafExtern` of an extern function map whose every entry is a Nat operation (`ops`), and
-  no member is named by a modeled extern, the declarations of the members form a
-  `CoveredLeafModule` at the extern function map and `MpzTied ghost entry ∧ tie`
-  (`CoveredLeafModule.exists_of_header`).
+* `Closing.Input.exists_coveredLeafModule`: at every runtime that includes the rules of the five
+  data runtime layers at `input.headerProgram inline` (`DataRuntimeIncludes`; the runtime
+  `input.headerRuntime inline` of the header profile is one, and so is every union on top of it),
+  when every member has a generated callee over `input.headerProgram inline` and the runtime with
+  its declaration, the base context of the input and the member's function, whose body passes
+  `checkLeafBodyAt projections` (at `true` also with projection `let`s in front) with the extern
+  check `leafExtern` of an extern function map whose every entry is a Nat operation (`ops`), and no
+  member is named by a modeled extern, the declarations of the members form a `CoveredLeafModule` at
+  the extern function map and `MpzTied ghost entry ∧ tie` (`CoveredLeafModule.exists_of_header`).
 * `Closing.Input.leafEntryRefines`: at the same premises, at the ghost `ghost.headed` of the route
   at `BlockAllocation.entry .one` and the premise `True`, every member has a signature with its
   declaration, function and cost at which `CoveredEntryRefines` holds.
+* `Closing.Input.headerLeafRuntime`, `Closing.Input.leafEntryRefines_selected`: the runtime of
+  `input.headerRuntime inline` with the contracts of the Nat arithmetic and of the contract layer
+  at the headed ghost of `MpzGhost.withMalloc (BlockAllocation.entry .one) entryHeap`, at which
+  `leafEntryRefines` holds for the extern function map `selectedFunctions selected` of every
+  selection of Nat kinds without `.mod` whose slices are in the program, with no premise `data` or
+  `ops`.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -182,7 +190,7 @@ theorem CoveredLeafModule.returning_of_mpzTied
     (KeepsErase.and (MpzGhost.keepsErase _ _) keepsErase)
     (KeepsFree.and (framed.keepsFree _) keepsFree)
     (KeepsReplaceStore.and (framed.keepsReplaceStore _) keepsStore)
-    (KeepsPreserveTarget.and (framed.keepsPreserveTarget _) keepsPreserve) both.heap signature_eq
+    (KeepsPreserveTarget.and (framed.keepsPreserveTarget _) keepsPreserve) signature_eq
     inputs initialMemory room typed unshared casted fun allocation boundary =>
       ⟨trivial, HeapImage.source_mpzTied _ _ _ _, holds allocation boundary⟩
 
@@ -224,24 +232,30 @@ namespace Input
 /--
 **A module of inputs whose generated bodies pass the check with Nat extern `let`s in front is a
 module with big-number leaves, for all programs.** For an input evaluated with the inline-closure
-header (`inline`), a profile `callProfile` at the arities of the members' declarations, a call
-table `module` over `moduleFunctions members`, an extern call table `externModule` over the
-extern function map `externFunctions` and costs `costs`, a ghost `ghost` of the route at `entry`
-and a premise `tie` kept by target-only activity (`keeps`) and by the allocation of a big number
-(`grows`): let every entry of the extern function map be a Nat operation that no member is named
-by (`ops`), let every member have a generated callee with its declaration, the base context of
-the input and the member's function, whose body passes `checkLeafBody` on its owned parameters
-with the call check of the call table and the extern check `leafExtern` within a budget at most
-the member's cost (`callees`); let no member be named by a modeled extern (`notExtern`), the
+header (`inline`), a runtime `runtime` that includes the rules of the five data runtime layers at
+`input.headerProgram inline` and the generated-main projection identifiers (`data`;
+`input.headerRuntime inline` is one, `DataRuntimeIncludes.dataRuntime`, and so is every union on top
+of it, `DataRuntimeIncludes.lift`), a profile `callProfile` at the arities of the members'
+declarations, a call table `module` over `moduleFunctions members`, an extern call table
+`externModule` over the extern function map `externFunctions` and costs `costs`, a ghost `ghost` of
+the route at `entry` and a premise `tie` kept by target-only activity (`keeps`) and by the
+allocation of a big number (`grows`): let every entry of the extern function map be a Nat operation
+that no member is named by (`ops`), let every member have a generated callee with its declaration,
+the base context of the input and the member's function, whose body passes
+`checkLeafBodyAt projections` (at `true` also with projection `let`s in front) on its owned
+parameters with the call check of the call table and the extern check `leafExtern` within a budget
+at most the member's cost (`callees`); let no member be named by a modeled extern (`notExtern`), the
 declaration names be distinct (`nodup`) and every member's parameters distinct (`distinct`). Then
 signatures exist that make the members' declarations a `CoveredLeafModule` at the extern function
-map and `MpzTied ghost entry ∧ tie`, and map every member's name to a callee of its declaration
-with the member's function at its cost (`CoveredLeafModule.exists_of_header`,
-`moduleFunctions_of_mem`).
+map and `MpzTied ghost entry ∧ tie`, and map every member's name to a callee of its declaration with
+the member's function at its cost (`CoveredLeafModule.exists_of_header`, `moduleFunctions_of_mem`).
 -/
 theorem exists_coveredLeafModule (input : Input) (inline : input.inlineClosure = true)
-    {members : List Input} {externFunctions : Name → Option Clight.Function}
-    (callProfile : BodyProfile (input.headerProgram inline) (input.headerRuntime inline)
+    (projections : Bool) {members : List Input} {externFunctions : Name → Option Clight.Function}
+    {runtime : Concrete.Runtime.Interface}
+    (data : DataRuntimeIncludes runtime (input.headerProgram inline)
+      Program.GeneratedMainInlineHeader.identifiers.projection)
+    (callProfile : BodyProfile (input.headerProgram inline) runtime
       Program.GeneratedMainInlineHeader.identifiers.projection input.header
       (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls (members.map Input.declaration))))
     (module : BodyModule (input.headerProgram inline) (moduleFunctions members))
@@ -259,15 +273,14 @@ theorem exists_coveredLeafModule (input : Input) (inline : input.inlineClosure =
             later)
     (ops : ∀ name function, externFunctions name = some function →
       ∃ op : Contract.NatArith, op.Stepped ∧ Source.canonical name = op.source ∧
-        ReturnsApply (input.headerProgram inline) (input.headerRuntime inline) ghost op function ∧
+        ReturnsApply (input.headerProgram inline) runtime ghost op function ∧
         ∀ member ∈ members, Source.canonical member.declaration.name ≠ op.source)
-    (callees : ∀ member ∈ members, ∃ callee : GeneratedCallee (input.headerProgram inline)
-        (input.headerRuntime inline),
+    (callees : ∀ member ∈ members, ∃ callee : GeneratedCallee (input.headerProgram inline) runtime,
       callee.declaration = member.declaration ∧
         callee.baseContext = input.resolved.context input.runtime ∧
         moduleFunctions members member.declaration.name = some callee.lowered.function ∧
         ∃ fuel budget steps, budget ≤ costs member.declaration.name ∧
-          checkLeafBody callee.directContext
+          checkLeafBodyAt projections callee.directContext
             (module.coveredCall callProfile (members.map Input.declaration) callee costs)
             (leafExtern callProfile externModule (members.map Input.declaration)
               callee.directContext callee.lowered.function)
@@ -279,7 +292,7 @@ theorem exists_coveredLeafModule (input : Input) (inline : input.inlineClosure =
     (distinct : ∀ member ∈ members,
       (member.declaration.params.toList.map (·.fvarId.name)).Nodup) :
     ∃ signatures : Name → Option (CountedSignature input.programCertificate
-        (input.headerProgram inline) (input.headerRuntime inline)),
+        (input.headerProgram inline) runtime),
       CoveredLeafModule Program.GeneratedMainInlineHeader.identifiers.projection
           (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls (members.map Input.declaration)))
           (members.map Input.declaration) externFunctions
@@ -290,10 +303,10 @@ theorem exists_coveredLeafModule (input : Input) (inline : input.inlineClosure =
           signature.callee.declaration = member.declaration ∧
           signature.cost = costs member.declaration.name ∧
           signature.callee.lowered.function = member.function := by
-  obtain ⟨signatures, covered, named, -⟩ := CoveredLeafModule.exists_of_header
+  obtain ⟨signatures, covered, named, -⟩ := CoveredLeafModule.exists_of_header projections
     (ghost := ghost) (entry := entry)
     input.programCertificate [] (input.inlineHeader_build_eq inline)
-    (GlobalInfo.ofDecls (members.map Input.declaration)) callProfile module externModule costs
+    (GlobalInfo.ofDecls (members.map Input.declaration)) data callProfile module externModule costs
     keeps grows
     (fun name function lookup => (ops name function lookup).imp fun _ op =>
       ⟨op.1, op.2.1, op.2.2.1, fun d mem => by
@@ -318,15 +331,19 @@ theorem exists_coveredLeafModule (input : Input) (inline : input.inlineClosure =
 
 /--
 **Every member of a module of inputs whose generated bodies pass the check with Nat extern `let`s
-in front has the claim of the covered route, for all programs.** At the premises of
-`exists_coveredLeafModule` at the headed ghost `ghost.headed` of the route at
-`BlockAllocation.entry .one` and the premise `True`, every member has a counted signature with its
+in front has the claim of the covered route, for all programs and every runtime with the data
+rules.** At the premises of `exists_coveredLeafModule` at the headed ghost `ghost.headed` of the
+route at `BlockAllocation.entry .one` and the premise `True`, every member has a counted signature
+with its
 declaration, its Clight function and its cost at which `CoveredEntryRefines` holds for its name
 in the module of the members' declarations (`CoveredLeafModule.coveredEntryRefines`).
 -/
 theorem leafEntryRefines (input : Input) (inline : input.inlineClosure = true)
-    {members : List Input} {externFunctions : Name → Option Clight.Function}
-    (callProfile : BodyProfile (input.headerProgram inline) (input.headerRuntime inline)
+    (projections : Bool) {members : List Input} {externFunctions : Name → Option Clight.Function}
+    {runtime : Concrete.Runtime.Interface}
+    (data : DataRuntimeIncludes runtime (input.headerProgram inline)
+      Program.GeneratedMainInlineHeader.identifiers.projection)
+    (callProfile : BodyProfile (input.headerProgram inline) runtime
       Program.GeneratedMainInlineHeader.identifiers.projection input.header
       (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls (members.map Input.declaration))))
     (module : BodyModule (input.headerProgram inline) (moduleFunctions members))
@@ -335,16 +352,14 @@ theorem leafEntryRefines (input : Input) (inline : input.inlineClosure = true)
     {ghost : MpzGhost} [route : ghost.headed.Route (BlockAllocation.entry .one)]
     (ops : ∀ name function, externFunctions name = some function →
       ∃ op : Contract.NatArith, op.Stepped ∧ Source.canonical name = op.source ∧
-        ReturnsApply (input.headerProgram inline) (input.headerRuntime inline) ghost.headed op
-          function ∧
+        ReturnsApply (input.headerProgram inline) runtime ghost.headed op function ∧
         ∀ member ∈ members, Source.canonical member.declaration.name ≠ op.source)
-    (callees : ∀ member ∈ members, ∃ callee : GeneratedCallee (input.headerProgram inline)
-        (input.headerRuntime inline),
+    (callees : ∀ member ∈ members, ∃ callee : GeneratedCallee (input.headerProgram inline) runtime,
       callee.declaration = member.declaration ∧
         callee.baseContext = input.resolved.context input.runtime ∧
         moduleFunctions members member.declaration.name = some callee.lowered.function ∧
         ∃ fuel budget steps, budget ≤ costs member.declaration.name ∧
-          checkLeafBody callee.directContext
+          checkLeafBodyAt projections callee.directContext
             (module.coveredCall callProfile (members.map Input.declaration) callee costs)
             (leafExtern callProfile externModule (members.map Input.declaration)
               callee.directContext callee.lowered.function)
@@ -356,7 +371,7 @@ theorem leafEntryRefines (input : Input) (inline : input.inlineClosure = true)
     (distinct : ∀ member ∈ members,
       (member.declaration.params.toList.map (·.fvarId.name)).Nodup) :
     ∀ member ∈ members, ∃ signature : CountedSignature input.programCertificate
-        (input.headerProgram inline) (input.headerRuntime inline),
+        (input.headerProgram inline) runtime,
       signature.callee.declaration = member.declaration ∧
         signature.callee.lowered.function = member.function ∧
         signature.cost = costs member.declaration.name ∧
@@ -364,7 +379,7 @@ theorem leafEntryRefines (input : Input) (inline : input.inlineClosure = true)
           (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls (members.map Input.declaration)))
           (members.map Input.declaration) member.declaration.name signature := by
   obtain ⟨_, covered, named⟩ :=
-    input.exists_coveredLeafModule inline callProfile module externModule costs
+    input.exists_coveredLeafModule inline projections data callProfile module externModule costs
       (ghost := ghost.headed) (entry := BlockAllocation.entry .one)
       (tie := fun _ _ _ => True) (fun _ _ _ _ => trivial)
       (fun _ _ _ _ _ _ _ _ _ _ _ _ => trivial) ops callees notExtern nodup distinct
@@ -372,6 +387,90 @@ theorem leafEntryRefines (input : Input) (inline : input.inlineClosure = true)
   obtain ⟨signature, signature_eq, declaration_eq, cost_eq, function_eq⟩ := named member mem
   exact ⟨signature, declaration_eq, function_eq, cost_eq,
     covered.coveredEntryRefines route.framed signature_eq⟩
+
+/-- The runtime of the leaf route at the inline-closure header: the data runtime layers of
+`input.headerRuntime inline` with the contracts of `Contract.NatArith.family`, then those of the
+contract layer, at the headed ghost of `MpzGhost.withMalloc (BlockAllocation.entry .one) entryHeap`
+(the order of `EndToEnd.headerNatArithRuntime`). -/
+noncomputable abbrev headerLeafRuntime (input : Input) (inline : input.inlineClosure = true)
+    (entryHeap : CertiLean.Runtime.Heap) : Concrete.Runtime.Interface :=
+  ContractLayer.extend
+    (extend (input.headerRuntime inline)
+      (MpzGhost.withMalloc (BlockAllocation.entry .one) entryHeap).headed)
+    (MpzGhost.withMalloc (BlockAllocation.entry .one) entryHeap).headed
+
+/--
+**Every member of a module of inputs whose generated bodies pass the check with `let`s of a
+selection of Nat operations in front has the claim of the covered route, for all programs.** For
+an input evaluated with the inline-closure header, a list `selected` of Nat kinds without `.mod`
+(`noMod`) whose slices are in `input.program` (`natSliced`, `Slice.ofInput`), the extern function
+map `selectedFunctions selected` and a module `members` that declares none of their operations
+(`undeclared`), at the runtime `input.headerLeafRuntime inline entryHeap` and the premises
+`callees`, `notExtern`, `nodup`, `distinct` of `leafEntryRefines`, every member has a counted
+signature with its declaration, its Clight function and its cost at which `CoveredEntryRefines`
+holds. The data rules and the contracts of the runtime are `contractLayer_extend_includes`, the
+ghost is of the route (`MpzGhost.mallocHeaded_route`) and the premise `ops` is
+`selectedFunctions_ops`. The profile `callProfile` is any profile at that runtime
+(`BodyProfile.headerContractAt` at the data rules of `contractLayer_extend_includes` is one).
+-/
+theorem leafEntryRefines_selected (input : Input) (inline : input.inlineClosure = true)
+    (projections : Bool) {members : List Input} {selected : List NatArithClight.Kind}
+    (noMod : NatArithClight.Kind.mod ∉ selected)
+    (natSliced : ∀ kind ∈ selected, Slice input.program kind)
+    (entryHeap : CertiLean.Runtime.Heap)
+    (callProfile : BodyProfile (input.headerProgram inline)
+      (input.headerLeafRuntime inline entryHeap)
+      Program.GeneratedMainInlineHeader.identifiers.projection input.header
+      (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls (members.map Input.declaration))))
+    (module : BodyModule (input.headerProgram inline) (moduleFunctions members))
+    (externModule : BodyModule (input.headerProgram inline) (selectedFunctions selected))
+    (costs : Name → Nat)
+    (undeclared : ∀ member ∈ members, ∀ kind ∈ selected,
+      Source.canonical member.declaration.name ≠ (kindOp kind).source)
+    (callees : ∀ member ∈ members,
+      ∃ callee : GeneratedCallee (input.headerProgram inline)
+          (input.headerLeafRuntime inline entryHeap),
+        callee.declaration = member.declaration ∧
+        callee.baseContext = input.resolved.context input.runtime ∧
+        moduleFunctions members member.declaration.name = some callee.lowered.function ∧
+        ∃ fuel budget steps, budget ≤ costs member.declaration.name ∧
+          checkLeafBodyAt projections callee.directContext
+            (module.coveredCall callProfile (members.map Input.declaration) callee costs)
+            (leafExtern callProfile externModule (members.map Input.declaration)
+              callee.directContext callee.lowered.function)
+            fuel budget steps (CertiLean.Runtime.ownedArguments
+              (member.declaration.params.toList.map (·.borrow))
+              (member.declaration.params.toList.map (·.fvarId))) callee.code = true)
+    (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
+    (nodup : (members.map (·.declaration.name)).Nodup)
+    (distinct : ∀ member ∈ members,
+      (member.declaration.params.toList.map (·.fvarId.name)).Nodup) :
+    ∀ member ∈ members, ∃ signature : CountedSignature input.programCertificate
+        (input.headerProgram inline) (input.headerLeafRuntime inline entryHeap),
+      signature.callee.declaration = member.declaration ∧
+        signature.callee.lowered.function = member.function ∧
+        signature.cost = costs member.declaration.name ∧
+        CoveredEntryRefines Program.GeneratedMainInlineHeader.identifiers.projection
+          (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls (members.map Input.declaration)))
+          (members.map Input.declaration) member.declaration.name signature :=
+  have includes := contractLayer_extend_includes
+    (DataRuntimeIncludes.dataRuntime EndToEnd.dispatcherBase (input.headerProgram inline)
+      Program.GeneratedMainInlineHeader.identifiers.projection)
+    (MpzGhost.withMalloc (BlockAllocation.entry .one) entryHeap).headed
+  have route := MpzGhost.mallocHeaded_route (BlockAllocation.entry .one) entryHeap
+  input.leafEntryRefines inline projections includes.1 callProfile module externModule costs
+    (fun name function lookup =>
+      (selectedFunctions_ops noMod
+        (fun kind mem => input.program_eq_headerProgram inline ▸ natSliced kind mem)
+        includes.1.isScalar includes.2.1 includes.2.2 route.framed
+        (P := members.map Input.declaration)
+        (fun _ mem => by
+          obtain ⟨member, inMembers, rfl⟩ := List.mem_map.mp mem
+          exact undeclared member inMembers)
+        name function lookup).imp
+      fun _ ⟨stepped, canonical, returns, apart⟩ =>
+        ⟨stepped, canonical, returns, fun member mem => apart _ (List.mem_map_of_mem mem)⟩)
+    callees notExtern nodup distinct
 
 end Input
 

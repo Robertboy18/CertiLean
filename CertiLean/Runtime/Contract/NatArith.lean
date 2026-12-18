@@ -520,8 +520,7 @@ theorem Domain.retained {s : Slow} {ghost : MpzGhost} {memory : Memory.State}
         cases hy
         simpa [apply] using hx
       all_goals cases retained
-  | usizeToNat => cases retained
-  | overflowMul => cases retained
+  | usizeToNat | overflowMul => cases retained
 
 end Slow
 

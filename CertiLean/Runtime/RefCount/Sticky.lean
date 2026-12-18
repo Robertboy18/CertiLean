@@ -46,7 +46,7 @@ An encoded count has room for no increment: a single-threaded count is the value
 theorem RefCount.Encodes.incrementFits_zero {references : RefCount} {rc : Int32}
     (encodes : references.Encodes rc) : references.IncrementFits 0 := by
   cases references with
-  | uncounted => trivial
+  | uncounted | stuck => trivial
   | singleThreaded current =>
       obtain ⟨_, value⟩ := encodes
       have upper := Int32.toInt_lt rc
@@ -56,7 +56,6 @@ theorem RefCount.Encodes.incrementFits_zero {references : RefCount} {rc : Int32}
       obtain ⟨_, below, _⟩ := encodes
       simp only [RefCount.IncrementFits]
       omega
-  | stuck => trivial
 
 /--
 On a word `rc` that encodes `references`, an increment by `n ≤ LEAN_RC_INC_MAX` that the count has
@@ -71,7 +70,7 @@ theorem RefCount.Encodes.isDropStopped_incRefN {references : RefCount} {rc : Int
     RcModel.isDropStopped (RcModel.incRefN rc n) = true := by
   have bound := RcModel.toNat_le_of_le_inc_max small
   cases references with
-  | uncounted => exact absurd trivial full
+  | uncounted | stuck => exact absurd trivial full
   | singleThreaded current =>
       obtain ⟨positive, value⟩ := encodes
       simp only [RefCount.IncrementFits] at full
@@ -95,7 +94,6 @@ theorem RefCount.Encodes.isDropStopped_incRefN {references : RefCount} {rc : Int
       simp only [notSingleThreaded, unstuck, Bool.false_eq_true, ↓reduceIte]
       rw [RcModel.isDropStopped_iff, difference, value]
       omega
-  | stuck => exact absurd trivial full
 
 /--
 On a word `rc` that encodes `references`, the inline path of `lean_inc_ref_n` for an amount

@@ -374,8 +374,7 @@ def endsInBoxed : Name → Bool
 /-- `endsInBoxed` is `Lean.Compiler.LCNF.isBoxedName` at every name. -/
 theorem endsInBoxed_eq (name : Name) : endsInBoxed name = isBoxedName name := by
   cases name with
-  | anonymous => rfl
-  | num => rfl
+  | anonymous | num => rfl
   | str prefixName component =>
     unfold endsInBoxed isBoxedName
     rw [boxedSuffixBytes_eq]

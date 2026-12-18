@@ -133,10 +133,7 @@ theorem ownedAddressCount_le_of_sublist {moved values : List Value}
     ownedAddressCount address moved ≤ ownedAddressCount address values := by
   induction hsublist with
   | slnil => exact Nat.le_refl 0
-  | cons _ _ ih =>
-      simp only [ownedAddressCount_cons]
-      omega
-  | cons_cons _ _ ih =>
+  | cons _ _ ih | cons_cons _ _ ih =>
       simp only [ownedAddressCount_cons]
       omega
 

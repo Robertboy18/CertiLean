@@ -7,6 +7,7 @@ import CertiLean.EndToEnd.Closing.CountedReached
 import CertiLean.Runtime.Contract.BigSizeToInt
 import CertiLean.Runtime.Contract.CountedDropsModule
 import CertiLean.Runtime.Contract.FieldsModule
+import CertiLean.Runtime.Contract.SourceBig
 import CertiLean.Tactic.Certify.ContractArrayModule
 
 /-!
@@ -332,33 +333,52 @@ theorem CountedReachedRuns.of_array {base : Runtime.Interface} {program : Checke
 
 /-- `bigArgumentsFree P name`: no declaration of `P` named `name` with a body `code` has a
 parameter with the name of a local that `code` drops or passes to a call of `P`
-(`countedDecIds code ++ countedCallIds P code`). Then `countedBigArguments P name` restricts no
-argument (`countedBigArguments_of_free`). It is linear in the bodies of `P` times the parameters. -/
+(`countedDecIds code ++ countedCallIds P code`): `bigArgumentsTyped` at no source type. Then
+`countedBigArguments P name` restricts no argument (`countedBigArguments_of_free`). It is linear in
+the bodies of `P` times the parameters. -/
 def bigArgumentsFree (P : List (Decl .impure)) (name : Name) : Bool :=
-  P.all fun d => match d.value with
-    | .code code => !(d.name == name) || d.params.toList.all fun parameter =>
-        !((countedDecIds code ++ countedCallIds P code).any (·.name == parameter.fvarId.name))
-    | .extern _ => true
+  bigArgumentsTyped P name []
 
 /-- **Bodies that drop and pass no parameter restrict no argument.** When `bigArgumentsFree P
-name` holds, every list of values is `countedBigArguments P name` in every state: no parameter of
-a declaration named `name` binds a local of `countedDecIds code ++ countedCallIds P code`, so
-`State.BigParams` asks nothing. For every module, name, values and state. -/
+name` holds, every list of values is `countedBigArguments P name` in every state
+(`countedBigArguments_of_typed` at no source type). For every module, name, values and state. -/
 theorem countedBigArguments_of_free {P : List (Decl .impure)} {name : Name}
     (free : bigArgumentsFree P name = true) (values : List CertiLean.Runtime.Value)
-    (state : CertiLean.Runtime.State) : countedBigArguments P name values state := by
-  intro d member same code value_eq pair paired ⟨objectId, dropped, named⟩
-  have checked := List.all_eq_true.mp free d member
-  rw [value_eq] at checked
-  simp only [same, beq_self_eq_true, Bool.not_true, Bool.false_or, List.all_eq_true,
-    Bool.not_eq_eq_eq_not, Bool.not_true, List.any_eq_false, beq_iff_eq] at checked
-  exact (checked pair.1 (List.of_mem_zip paired).1 objectId dropped named).elim
+    (state : CertiLean.Runtime.State) : countedBigArguments P name values state :=
+  countedBigArguments_of_typed free fun _ member => nomatch member
+
+/-- **The claims at reached memories from values of the source types.** `CountedReachedRuns` under
+the premise `countedBigArguments P name` (`CountedReachedRuns.of_drops`,
+`CountedReachedRuns.of_array`) holds under the premise `SourceReps types` when
+`bigArgumentsTyped P name types` holds: a reached memory is related to its source state
+(`ClosureEntryReached.ready`), which is then below its heap frontier, so there values of their source types are
+`countedBigArguments P name` (`countedBigArguments_of_sourceReps`). For every program, runtime
+map, projection identifiers, model, argument map, module, name, source types, function and body. -/
+theorem CountedReachedRuns.of_sourceReps {program : CheckedProgram}
+    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {primitives : CertiLean.Runtime.Primitives}
+    {entries : List CertiLean.Runtime.Value → List CertiLean.Runtime.Value}
+    {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
+    {P : List (Decl .impure)} {name : Name} {types : List CertiLean.Runtime.SourceType}
+    (runs : CountedReachedRuns program runtime projectionIds primitives entries function
+      declaration code (countedBigArguments P name))
+    (typed : bigArgumentsTyped P name types = true) :
+    CountedReachedRuns program runtime projectionIds primitives entries function declaration
+      code (CertiLean.Runtime.SourceReps types) :=
+  fun arguments state entryState result bodyState typedArguments reps bound execution codeMap
+      allocation memory argumentValues reached =>
+    runs arguments state entryState result bodyState typedArguments
+      (countedBigArguments_of_sourceReps typed reps
+        (reached.ready projectionIds).1.sourceWellFormed.heapBelowNext)
+      bound execution codeMap allocation memory argumentValues reached
 
 /-- **The claims at reached memories with no premise on free arguments.** `CountedReachedRuns`
 under the premise `countedBigArguments P name` (`CountedReachedRuns.of_drops`,
 `CountedReachedRuns.of_array`) holds with no premise on the arguments when `bigArgumentsFree P
 name` holds (`countedBigArguments_of_free`). For every program, runtime map, projection
-identifiers, model, argument map, module, name, function and body. -/
+identifiers, model, argument map, module, name, function and body
+(`CountedReachedRuns.of_sourceReps` at no source type). -/
 theorem CountedReachedRuns.of_free {program : CheckedProgram}
     {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -371,9 +391,9 @@ theorem CountedReachedRuns.of_free {program : CheckedProgram}
     (free : bigArgumentsFree P name = true) :
     CountedReachedRuns program runtime projectionIds primitives entries function declaration
       code :=
-  fun arguments state entryState result bodyState typed _ =>
-    runs arguments state entryState result bodyState typed
-      (countedBigArguments_of_free free arguments state)
+  fun arguments state entryState result bodyState typedArguments _ =>
+    CountedReachedRuns.of_sourceReps runs free arguments state entryState result bodyState
+      typedArguments fun _ member => nomatch member
 
 /-- An instance of `bigArgumentsFree`: the empty module. -/
 example (name : Name) : bigArgumentsFree [] name = true := rfl

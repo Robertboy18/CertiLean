@@ -332,19 +332,10 @@ theorem JoinedCallee.callReturn_of_stepHeadCheck
     (callerTemps : ClightSemantics.TempEnvironment (clightModel program runtime))
     (continuation : ClightSemantics.Continuation (clightModel program runtime))
     (temporary : Clight.Ident) :
-    ∃ resultValue finalMemory finalAllocation traces,
-      ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
-        (.calling (.internal callee.lowered.function) argumentValues
-          (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-        traces
-        (.executing caller .skip continuation callerLocals
-          (callerTemps.set temporary resultValue) finalMemory) ∧
-      allocation.Extends finalAllocation ∧
-      memory.PreservesReservedBlocks kept finalMemory ∧
-      AllocationStateRelation projectionIds reserved finalAllocation
-        (Source.Model.leave state bodyState) finalMemory ∧
-      finalAllocation.ValueRelation result resultValue ∧
-      GeneratedValueType result callee.declaration.type := by
+    ClightCallReturns program runtime projectionIds kept reserved callee.lowered.function
+        argumentValues caller callerLocals callerTemps continuation temporary memory allocation
+        (GeneratedValueType · callee.declaration.type) (Source.Model.leave state bodyState)
+        result := by
   obtain ⟨resultValue, finalMemory, finalAllocation, _, steps, extension, frame, finalRelation,
       valueRelated, resultTyped⟩ :=
     callee.returning_of_headCheckAt sectionCertificate member notBoxed

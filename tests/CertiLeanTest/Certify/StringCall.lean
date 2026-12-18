@@ -34,8 +34,9 @@ at a runtime that includes the contracts of `lean_string_utf8_byte_size`,
 for `String.append`, which has no contract, so a body that calls it keeps a hole at the call and
 `certilean` stops before the kernel evaluation. `byteAfter` reads the byte after a
 position: its body calls its copy `byteAfter._redArg`, another member of the module, which adds
-one to the position (`Nat.add`) and calls `String.getUTF8Byte` (an operation that the contract
-profile of the module route does not have), so it stays rejected. `sliceChar`
+one to the position (`Nat.add`) and calls `String.getUTF8Byte`, an operation of the `Array`
+table: the contract module route at the reads of the table certifies it, with the Nat arithmetic
+and the read tie (`EndToEnd.CountedContractArrayModuleCallRefines`). `sliceChar`
 (`String.Slice.Pos.get`), whose copy adds the start of the slice to the position (`Nat.add`)
 before it calls `String.decodeChar`, takes a structure argument: the contract module route at the
 reads at the inline-closure header certifies it
@@ -265,7 +266,7 @@ info: array: the array route states no total; CertiLeanTest.Certify.StringCall.b
 #eval verdictOf ``byteAt
 
 /--
-info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.StringCall.byteAfter (witness hole, without node checks): let _x.9 := CertiLeanTest.Certify.StringCall.byteAfter._redArg s.6 p.7; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: the witness value (call 2 (hole)) of the member CertiLeanTest.Certify.StringCall.byteAfter._redArg has holes under the contract profile
+info: contract: the contract module route at the reads of the `Array` table states no total; CertiLeanTest.Certify.StringCall.byteAfter.certified.refines holds at the source model with the `Array` calls under the counts, the contracts of the registry comparisons, of the table and of the Nat arithmetic and the read tie (`EndToEnd.CountedContractArrayModuleCallRefines`)
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``byteAfter

@@ -52,8 +52,9 @@ theorem fieldOfOwned_leafModule (ghost : MpzGhost) (entry : BlockAllocation) [gh
         ∀ d ∈ fieldDeclarations, ∃ signature, signatures d.name = some signature ∧
           signature.callee.declaration = d ∧ signature.cost = 0 := by
   obtain ⟨callees, nodup, mapped, primitive, distinct⟩ := fieldDeclarations_premises
-  exact (CoveredLeafModule.exists_of_header programCertificate []
-    EndToEnd.Config.lp64InlineClosureFacts.header_eq (GlobalInfo.ofDecls fieldDeclarations) {}
+  exact (CoveredLeafModule.exists_of_header false programCertificate []
+    EndToEnd.Config.lp64InlineClosureFacts.header_eq (GlobalInfo.ofDecls fieldDeclarations)
+    (DataRuntimeIncludes.dataRuntime EndToEnd.dispatcherBase _ _) {}
     { targets := [moduleTarget] } { targets := [] } (fun _ => 0) (ghost := ghost) (entry := entry)
     (tie := fun _ _ _ => True)
     (fun _ _ _ _ => trivial) (fun _ _ _ _ _ _ _ _ _ _ _ _ => trivial)

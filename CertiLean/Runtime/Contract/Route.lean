@@ -453,9 +453,7 @@ theorem framedLocatedRecursive_withinExacts
                   (assignedMemory := outcome.finalMemory) premises outcome.destinationLookup
                   outcome.assignment)
                 nextExecution
-  | unboxUInt32 _ _ _ valueShape =>
-      simp [ContractLine.check, ContractLine.checkValue, valueShape] at line
-  | unboxNarrow _ _ _ valueShape =>
+  | unboxUInt32 _ _ _ valueShape | unboxNarrow _ _ _ valueShape =>
       simp [ContractLine.check, ContractLine.checkValue, valueShape] at line
   | call call notTail parameterTypes variables resultType _ nextRecursive =>
       simp only [ContractLine.check, Bool.and_eq_true] at line
@@ -544,8 +542,7 @@ theorem framedLocatedRecursive_withinExacts
         (ContractLine.check_of_checkAlternativeList line alternative member)
         (returnsReady.alternative member)
       rwa [same] at arm
-  | inc counted_eq => exact absurd counted_eq Bool.false_ne_true
-  | pap counted_eq => exact absurd counted_eq Bool.false_ne_true
+  | inc counted_eq | pap counted_eq => exact absurd counted_eq Bool.false_ne_true
   | groundRead member valueShape objectType notCurrent infoRequired callMode referenceMode
       parameters signatureObject identifierResolution notLocal _ nextRecursive =>
       simp only [ContractLine.check, Bool.and_eq_true] at line
@@ -645,11 +642,8 @@ theorem framedLocatedRecursive_withinExacts
           fun _ _ _ premises extension preserved tied =>
             ⟨tied, withinEntry premises extension preserved⟩
   | selfTailBuffered allowed => exact absurd allowed Bool.false_ne_true
-  | isShared counted_eq => exact absurd counted_eq Bool.false_ne_true
-  | setTag counted_eq => exact absurd counted_eq Bool.false_ne_true
-  | objectSet counted_eq => exact absurd counted_eq Bool.false_ne_true
-  | checkedDec allowed => exact absurd allowed Bool.false_ne_true
-  | externalDec allowed => exact absurd allowed Bool.false_ne_true
+  | isShared counted_eq | setTag counted_eq | objectSet counted_eq => exact absurd counted_eq Bool.false_ne_true
+  | checkedDec allowed | externalDec allowed => exact absurd allowed Bool.false_ne_true
   | ordinaryMemberCall call found internal notTail parameterTypes variables declared mask
       resultType caller other _ nextRecursive =>
       simp only [ContractLine.check, Bool.and_eq_true] at line

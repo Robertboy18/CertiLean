@@ -27,6 +27,9 @@ The closed calls of a `CountedModule` keep the shapes of the caller's heap, and 
 * `CountedModule.heapBoundary_of_imageArguments`: the same from arguments placed by a heap image
   (`ImageArguments`) in any initial memory, whose entry `HeapBoundary` is
   `HeapBoundary.of_imageArguments` (`Heap/Boundary.lean`).
+* `HeapCallReturns`: the conclusion of the call claims below: the `HeapBoundary` of a source
+  state in a memory, and for every source call, the call of a function that returns a related
+  value at every call continuation.
 * `CountedClightCallReturn.returning_of_imageArguments`: for arguments placed by a heap image,
   the `HeapBoundary` of `HeapBoundary.of_imageArguments` and, for every source call that is a
   `CountedClightCallReturn` of a function, the call of that function that returns a related
@@ -407,6 +410,48 @@ theorem CountedModule.heapBoundary_of_imageArguments
       resultTyped⟩
 
 /--
+**A heap call's post-condition at a world (the part of the heap call claims after the boundary).**
+`HeapCallPost program runtime called function arguments memory allocation`: every source call
+`called finalState result` is matched, at every call continuation, by the call of `function` on
+`arguments` in `memory`: it steps to a state that returns a value `resultValue` to the
+continuation's caller, related to `result` in a world `finalAllocation` that extends `allocation`.
+It is an abbreviation, so its statements unfold to this text.
+-/
+abbrev HeapCallPost (program : CheckedProgram) (runtime : Runtime.Interface)
+    (called : CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
+    (function : Clight.Function) (arguments : List Value) (memory : Memory.State)
+    (allocation : BlockAllocation) : Prop :=
+  ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
+    called finalState result →
+    ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
+      continuation.IsCall →
+      ∃ resultValue finalMemory finalAllocation traces,
+        ClightSemantics.Steps (clightModel program runtime)
+            (Clight1FunctionEntry program runtime)
+            (.calling (.internal function) arguments continuation memory)
+            traces
+            (.returning resultValue continuation.callContinuation finalMemory) ∧
+          allocation.Extends finalAllocation ∧
+          finalAllocation.ValueRelation result resultValue
+
+/--
+**A heap call returns (the conclusion of the heap call claims).** `HeapCallReturns program runtime
+projectionIds budget source memory called function arguments`: some world `allocation` carries the
+`HeapBoundary` at headroom `budget`, with no locals and no statics, of the source state `source` in
+the memory `memory`; and the call of `function` on `arguments` in `memory` has the post-condition
+`HeapCallPost` at `allocation`. It is an abbreviation, so its statements unfold to this text.
+-/
+abbrev HeapCallReturns (program : CheckedProgram) (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (budget : Nat)
+    (source : CertiLean.Runtime.State) (memory : Memory.State)
+    (called : CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
+    (function : Clight.Function) (arguments : List Value) : Prop :=
+  ∃ allocation,
+    HeapBoundary projectionIds (LocalBlock HeapImage.noLocals) (fun _ => none) budget allocation
+        source memory ∧
+      HeapCallPost program runtime called function arguments memory allocation
+
+/--
 **Counted call returns on placed arguments return at the top level, from the arguments at the
 parameters that `drop` does not mark (claim level 1).** For arguments placed by a heap image
 (`ImageArguments`), parameters `parameters`, every initial memory `initialMemory` and every
@@ -435,24 +480,9 @@ theorem CountedClightCallReturn.returning_of_presentImageArguments
       ArgumentsCasted program runtime (inputs.image.target initialMemory).1
         (function.parameters.map Prod.snd)
         (presentEntries drop parameters (inputs.targets initialMemory))) :
-    ∃ allocation,
-      HeapBoundary projectionIds (LocalBlock HeapImage.noLocals) (fun _ => none)
-          (headroom + cost) allocation inputs.image.source
-          (inputs.image.target initialMemory).1 ∧
-        ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
-          called finalState result →
-          ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
-            continuation.IsCall →
-            ∃ resultValue finalMemory finalAllocation traces,
-              ClightSemantics.Steps (clightModel program runtime)
-                  (Clight1FunctionEntry program runtime)
-                  (.calling (.internal function)
-                    (presentEntries drop parameters (inputs.targets initialMemory)) continuation
-                    (inputs.image.target initialMemory).1)
-                  traces
-                  (.returning resultValue continuation.callContinuation finalMemory) ∧
-                allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue := by
+    HeapCallReturns program runtime projectionIds (headroom + cost) inputs.image.source
+        (inputs.image.target initialMemory).1 called function
+        (presentEntries drop parameters (inputs.targets initialMemory)) := by
   obtain ⟨allocation, boundary, related, -⟩ :=
     HeapBoundary.of_imageArguments projectionIds inputs initialMemory room
   refine ⟨allocation, boundary, fun call _ isCall => ?_⟩
@@ -485,23 +515,8 @@ theorem CountedClightCallReturn.returning_of_imageArguments
     (casted :
       ArgumentsCasted program runtime (inputs.image.target initialMemory).1
         (function.parameters.map Prod.snd) (inputs.targets initialMemory)) :
-    ∃ allocation,
-      HeapBoundary projectionIds (LocalBlock HeapImage.noLocals) (fun _ => none)
-          (headroom + cost) allocation inputs.image.source
-          (inputs.image.target initialMemory).1 ∧
-        ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
-          called finalState result →
-          ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
-            continuation.IsCall →
-            ∃ resultValue finalMemory finalAllocation traces,
-              ClightSemantics.Steps (clightModel program runtime)
-                  (Clight1FunctionEntry program runtime)
-                  (.calling (.internal function) (inputs.targets initialMemory) continuation
-                    (inputs.image.target initialMemory).1)
-                  traces
-                  (.returning resultValue continuation.callContinuation finalMemory) ∧
-                allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue :=
+    HeapCallReturns program runtime projectionIds (headroom + cost) inputs.image.source
+        (inputs.image.target initialMemory).1 called function (inputs.targets initialMemory) :=
   CountedClightCallReturn.returning_of_presentImageArguments (fun _ => false) [] inputs
     initialMemory room run casted
 
@@ -546,25 +561,10 @@ theorem CountedModule.returning_of_imageArguments
       ArgumentsCasted program runtime (inputs.image.target initialMemory).1
         (signature.callee.lowered.function.parameters.map Prod.snd)
         (inputs.targets initialMemory)) :
-    ∃ allocation,
-      HeapBoundary projectionIds (LocalBlock HeapImage.noLocals) (fun _ => none)
-          (headroom + signature.cost) allocation inputs.image.source
-          (inputs.image.target initialMemory).1 ∧
-        ∀ {finalState : Runtime.State} {result : Runtime.Value},
-          Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
-              Source.Model.leave name inputs.sources inputs.image.source finalState result →
-          ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
-            continuation.IsCall →
-            ∃ resultValue finalMemory finalAllocation traces,
-              ClightSemantics.Steps (clightModel program runtime)
-                  (Clight1FunctionEntry program runtime)
-                  (.calling (.internal signature.callee.lowered.function)
-                    (inputs.targets initialMemory) continuation
-                    (inputs.image.target initialMemory).1)
-                  traces
-                  (.returning resultValue continuation.callContinuation finalMemory) ∧
-                allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue :=
+    HeapCallReturns program runtime projectionIds (headroom + signature.cost) inputs.image.source
+        (inputs.image.target initialMemory).1 (Source.closedCall (rt := Runtime.model primitives) P
+        primitives.call Source.Model.enter Source.Model.leave name inputs.sources
+        inputs.image.source) signature.callee.lowered.function (inputs.targets initialMemory) :=
   CountedClightCallReturn.returning_of_imageArguments inputs initialMemory room
     (fun call => (module.countedCallReturns signature_eq typed meets call).2 headroom) casted
 

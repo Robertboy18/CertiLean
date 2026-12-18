@@ -228,21 +228,10 @@ def OnceColdCallRefines (program : CheckedProgram) (statics : OnceStatics)
       allocation.ArgumentsRelation arguments argumentValues →
       ArgumentsCasted program (onceColdDispatcher program) memory
         (function.parameters.map Prod.snd) argumentValues →
-      ∃ resultValue finalMemory finalAllocation traces,
-        ClightSemantics.Steps (clightModel program (onceColdDispatcher program))
-          (Clight1FunctionEntry program (onceColdDispatcher program))
-          (.calling (.internal function) argumentValues
-            (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-          traces
-          (.executing caller .skip continuation callerLocals
-            (callerTemps.set temporary resultValue) finalMemory) ∧
-        allocation.Extends finalAllocation ∧
-        memory.PreservesReservedBlocks (statics.OutsideCells program.input reserved)
-          finalMemory ∧
-        AllocationStateRelation dispatcherIds reserved finalAllocation
-          (Source.Model.leave state bodyState) finalMemory ∧
-        finalAllocation.ValueRelation result resultValue ∧
-        GeneratedValueType result declaration.type
+      ClightCallReturns program (onceColdDispatcher program) dispatcherIds
+          (statics.OutsideCells program.input reserved) reserved function argumentValues caller
+          callerLocals callerTemps continuation temporary memory allocation
+          (GeneratedValueType · declaration.type) (Source.Model.leave state bodyState) result
 
 namespace Closing.Input
 
@@ -628,21 +617,11 @@ theorem CalleeEntryReady.onceReadsCallRun (ready : input.CalleeEntryReady)
         allocation.ArgumentsRelation arguments argumentValues →
         ArgumentsCasted input.program runtime memory
           (input.function.parameters.map Prod.snd) argumentValues →
-        ∃ resultValue finalMemory finalAllocation traces,
-          ClightSemantics.Steps (clightModel input.program runtime)
-            (Clight1FunctionEntry input.program runtime)
-            (.calling (.internal input.function) argumentValues
-              (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-            traces
-            (.executing caller .skip continuation callerLocals
-              (callerTemps.set temporary resultValue) finalMemory) ∧
-          allocation.Extends finalAllocation ∧
-          memory.PreservesReservedBlocks (table.OutsideCells input.program.input reserved)
-            finalMemory ∧
-          AllocationStateRelation dispatcherIds reserved finalAllocation
-            (Source.Model.leave state bodyState) finalMemory ∧
-          finalAllocation.ValueRelation result resultValue ∧
-          GeneratedValueType result input.declaration.type := by
+        ClightCallReturns input.program runtime dispatcherIds
+            (table.OutsideCells input.program.input reserved) reserved input.function argumentValues
+            caller callerLocals callerTemps continuation temporary memory allocation
+            (GeneratedValueType · input.declaration.type) (Source.Model.leave state bodyState)
+            result := by
   have warmReady := CalleeBodyReadyWith.withWarmCells
     (stored := (OnceStatics.mk (reads.map ScalarColdRead.entry) value).stored)
     (fun other otherInfo cName stored otherRequired => by

@@ -424,44 +424,18 @@ theorem lower_codeDeclarations_erased
       obtain ⟨surfaceType, name⟩ := declaration
       simp only [Surface.Statement.codeDeclarations, List.map_cons]
         at hlowering
-      cases hhead :
-          (lowerStatement context
-            (.declare .automatic surfaceType name none)).run
-              initialState with
-      | error error =>
-          rw [lowerStatements, StateT.run_bind, hhead] at hlowering
-          cases hlowering
-      | ok result =>
-          obtain ⟨head, middleState⟩ := result
-          rw [lowerStatements, StateT.run_bind, hhead] at hlowering
-          change
-            (do
-              let tail ← lowerStatements context
-                (Surface.Statement.codeDeclarations declarations)
-              pure (head :: tail)).run middleState =
-                .ok (statements, finalState) at hlowering
-          cases htail :
-              (lowerStatements context
-                (Surface.Statement.codeDeclarations declarations)).run
-                  middleState with
-          | error error =>
-              rw [StateT.run_bind, htail] at hlowering
-              cases hlowering
-          | ok result =>
-              obtain ⟨tail, tailState⟩ := result
-              rw [StateT.run_bind, htail] at hlowering
-              injection hlowering with houtput
-              have hstatements :
-                  statements = head :: tail := by
-                simpa using (congrArg Prod.fst houtput).symm
-              rw [hstatements]
-              have hheadErased :
-                  head = .skip :=
-                lower_declaration_without_initializer_output hhead
-              rw [hheadErased]
-              simpa [Clight.Statement.sourceSeq,
-                Clight.Statement.sourceSequence] using
-                  inductionHypothesis htail
+      rw [lowerStatements_eq_mapM] at hlowering
+      obtain ⟨head, middleState, tail, hhead, htail, rfl⟩ :=
+        EmitC.Readiness.mapM_run_cons_ok_inv hlowering
+      have htail :
+          (lowerStatements context
+            (Surface.Statement.codeDeclarations declarations)).run
+              middleState = .ok (tail, finalState) := by
+        rwa [lowerStatements_eq_mapM]
+      rw [lower_declaration_without_initializer_output hhead]
+      simpa [Clight.Statement.sourceSeq,
+        Clight.Statement.sourceSequence] using
+          inductionHypothesis htail
 
 /--
 Every member of a successfully lowered statement list is lowered by one

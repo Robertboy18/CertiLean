@@ -209,7 +209,7 @@ theorem ExplicitPayloadRelation.synchronousChildren
       simp [Payload.synchronousChildren?] at hchildren
       subst sourceChildren
       exact ⟨_, rfl, hfields⟩
-  | promise =>
+  | promise | structArray =>
       simp [Payload.synchronousChildren?] at hchildren
   | closure hfixed =>
       simp [Payload.synchronousChildren?] at hchildren
@@ -219,17 +219,7 @@ theorem ExplicitPayloadRelation.synchronousChildren
       simp [Payload.synchronousChildren?] at hchildren
       subst sourceChildren
       exact ⟨_, rfl, helements⟩
-  | structArray =>
-      simp [Payload.synchronousChildren?] at hchildren
-  | scalarArray =>
-      simp [Payload.synchronousChildren?] at hchildren
-      subst sourceChildren
-      exact ⟨[], rfl, .nil⟩
-  | string =>
-      simp [Payload.synchronousChildren?] at hchildren
-      subst sourceChildren
-      exact ⟨[], rfl, .nil⟩
-  | mpz =>
+  | scalarArray | string | mpz =>
       simp [Payload.synchronousChildren?] at hchildren
       subst sourceChildren
       exact ⟨[], rfl, .nil⟩
@@ -244,9 +234,7 @@ theorem ExplicitPayloadRelation.synchronousChildren
       simp [Payload.synchronousChildren?] at hchildren
       subst sourceChildren
       exact ⟨_, rfl, .cons hvalue .nil⟩
-  | external =>
-      simp [Payload.synchronousChildren?] at hchildren
-  | reserved =>
+  | external | reserved =>
       simp [Payload.synchronousChildren?] at hchildren
 
 /-- Related tagged worklist heads take the same state-neutral release step. -/

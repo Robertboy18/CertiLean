@@ -101,84 +101,10 @@ end
 
 namespace CodeReady
 
-/-- Select readiness after a leading let declaration. -/
-theorem letDecl_next
-    (ready :
-      CodeReady context resultType (.let declaration next)) :
-    CodeReady context resultType next := by
-  cases ready
-  assumption
-
-/-- Select readiness of a leading join body. -/
-theorem joinPoint_body
-    (ready :
-      CodeReady context resultType (.jp declaration next)) :
-    CodeReady context resultType declaration.value := by
-  cases ready
-  assumption
-
-/-- Select readiness after a leading join declaration. -/
-theorem joinPoint_next
-    (ready :
-      CodeReady context resultType (.jp declaration next)) :
-    CodeReady context resultType next := by
-  cases ready
-  assumption
-
-/-- Select the representation contract of one exact return. -/
-theorem returned
-    (ready : CodeReady context resultType (.return localId)) :
-    ReturnReady context resultType localId := by
-  cases ready
-  assumption
-
-/-- Select readiness after a machine-word field update. -/
-theorem usizeSet_next
-    (ready :
-      CodeReady context resultType
-        (.uset objectId index valueId next)) :
-    CodeReady context resultType next := by
-  cases ready
-  assumption
-
-/-- Select readiness after a scalar field update. -/
-theorem scalarSet_next
-    (ready :
-      CodeReady context resultType
-        (.sset objectId wordIndex offset valueId type next)) :
-    CodeReady context resultType next := by
-  cases ready
-  assumption
-
-/-- Select readiness after an increment operation. -/
-theorem increment_next
-    (ready :
-      CodeReady context resultType
-        (.inc localId count check persistent next)) :
-    CodeReady context resultType next := by
-  cases ready
-  assumption
-
-/-- Select readiness after a decrement operation. -/
-theorem decrement_next
-    (ready :
-      CodeReady context resultType
-        (.dec localId count check persistent objects next)) :
-    CodeReady context resultType next := by
-  cases ready
-  assumption
-
-/-- Select readiness for the exact case body chosen by a constructor tag. -/
-theorem cases_selected
-    (ready :
-      CodeReady context resultType (.cases caseInfo))
-    (selection :
-      selectAlt? tag caseInfo.alts.toList = some body) :
-    CodeReady context resultType body := by
-  cases ready with
-  | cases alternativesReady =>
-      exact selectAlt?_of_forall (fun _ _ ready => by cases ready; assumption)
-        (fun _ ready => by cases ready; assumption) alternativesReady selection
+field_inversions CodeReady letDecl.hnext joinPoint.hbody joinPoint.hnext usizeSet.hnext
+    scalarSet.hnext increment.hnext decrement.hnext
+    returned := «return».hreturn
+case_selection CodeReady
 
 end CodeReady
 

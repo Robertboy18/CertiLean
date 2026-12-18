@@ -496,9 +496,7 @@ theorem ExplicitCastPlan.Evaluation.output_read
   cases hevaluation with
   | identity hread =>
       exact hread
-  | box _ _ =>
-      simp [ExplicitCastPlan.outputId, State.write, State.read]
-  | unbox _ _ =>
+  | box _ _ | unbox _ _ =>
       simp [ExplicitCastPlan.outputId, State.write, State.read]
 
 /-- The evaluation of a cast plan leaves the read of `candidateId` unchanged when its name differs from the name of the
@@ -810,9 +808,7 @@ theorem Value.CaseTypeCompatible.caseRepresentation
     (hconforms : Value.CaseTypeCompatible type value) :
     Value.CaseRepresentation type value := by
   cases hconforms with
-  | tagged =>
-      exact Or.inl trivial
-  | heap =>
+  | tagged | heap =>
       exact Or.inl trivial
   | scalar _ htype =>
       exact Or.inr htype.isScalar

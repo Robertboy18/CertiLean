@@ -700,20 +700,9 @@ theorem CalleeEntryReady.joinStepsCallReturn (ready : input.CalleeEntryReady)
     (callerTemps : ClightSemantics.TempEnvironment (clightModel input.program runtime))
     (continuation : ClightSemantics.Continuation (clightModel input.program runtime))
     (temporary : Clight.Ident) :
-    ∃ resultValue finalMemory finalAllocation traces,
-      ClightSemantics.Steps (clightModel input.program runtime)
-        (Clight1FunctionEntry input.program runtime)
-        (.calling (.internal input.function) argumentValues
-          (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-        traces
-        (.executing caller .skip continuation callerLocals
-          (callerTemps.set temporary resultValue) finalMemory) ∧
-      allocation.Extends finalAllocation ∧
-      memory.PreservesReservedBlocks kept finalMemory ∧
-      AllocationStateRelation projectionIds reserved finalAllocation
-        (Source.Model.leave state bodyState) finalMemory ∧
-      finalAllocation.ValueRelation result resultValue ∧
-      GeneratedValueType result input.declaration.type :=
+    ClightCallReturns input.program runtime projectionIds kept reserved input.function
+        argumentValues caller callerLocals callerTemps continuation temporary memory allocation
+        (GeneratedValueType · input.declaration.type) (Source.Model.leave state bodyState) result :=
   let callee := ready.joinStepsCallee body extraSound extraShape covered input.program runtime
   let functionNames := callee.functionNames
   let member :

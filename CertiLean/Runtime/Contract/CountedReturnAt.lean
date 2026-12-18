@@ -420,8 +420,7 @@ theorem CalleeBodyReadyWith.countedReturnRecursiveAtGuarded
             exact keeps.allocateConstructor holds relation extension
               fun _ _ found => (frames _ _ found).2)
           (nextRecursive returnsReady.letDecl_next)
-  | checkedDec allowed => exact absurd allowed Bool.false_ne_true
-  | externalDec allowed => exact absurd allowed Bool.false_ne_true
+  | checkedDec allowed | externalDec allowed => exact absurd allowed Bool.false_ne_true
   | natCall _ call _ _ _ outside stuck =>
       exact LocatedRecursiveWith.of_stuckCall call.value_eq fun _ _ _ _ called =>
         stuck _ _ _ _ (Source.prim_of_closedCall_outside outside (closed _ _ _ _ _ called))
@@ -438,9 +437,8 @@ theorem CalleeBodyReadyWith.countedReturnRecursiveAtGuarded
                 outcome.allocationExtension preservation)
               outcome.finalRelation outcome.destinationLookup outcome.assignment)
           (nextRecursive returnsReady.letDecl_next)
-  | selfTail allowed => exact absurd allowed Bool.false_ne_true
-  | selfTailBuffered allowed => exact absurd allowed Bool.false_ne_true
-  | presentedPrimitiveCall allowed => exact absurd allowed Bool.false_ne_true
+  | selfTail allowed | selfTailBuffered allowed | presentedPrimitiveCall allowed =>
+      exact absurd allowed Bool.false_ne_true
   | exactCall _ call _ _ _ outside stuck =>
       exact LocatedRecursiveWith.of_stuckCall call.value_eq fun _ _ _ _ called =>
         stuck _ _ _ _ (Source.prim_of_closedCall_outside outside (closed _ _ _ _ _ called))

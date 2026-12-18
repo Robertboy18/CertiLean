@@ -164,8 +164,7 @@ theorem OwnedLocalsReady.literal {closures : Bool} {owned borrowed : List FVarId
     (evaluation : LiteralEvaluation limits literal state later value) :
     OwnedLocalsReady owned borrowed later closures := by
   cases evaluation with
-  | natMPZ => exact ready.allocateUnnamed (fun _ => rfl) ⟨1, rfl⟩
-  | string => exact ready.allocateUnnamed (fun _ => rfl) ⟨1, rfl⟩
+  | natMPZ | string => exact ready.allocateUnnamed (fun _ => rfl) ⟨1, rfl⟩
   | _ => exact ready
 
 /-- **A fresh write keeps the owned locals.** A write of any value to a local whose name is that of

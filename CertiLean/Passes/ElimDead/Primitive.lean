@@ -680,7 +680,7 @@ mutual
         exact
           (DeadCodeTrace.extends hnext).trans
             (DeadCodeTrace.extends hbody)
-    | eraseJoin hnext _ =>
+    | eraseJoin hnext _ | eraseObjectSet hnext _ | eraseUSizeSet hnext _ | eraseScalarSet hnext _ =>
         exact DeadCodeTrace.extends hnext
     | jump =>
         exact
@@ -696,18 +696,9 @@ mutual
     | keepObjectSet hnext _ =>
         exact (DeadCodeTrace.extends hnext).trans
           (deadCollectArg_extends _ _)
-    | eraseObjectSet hnext _ =>
-        exact DeadCodeTrace.extends hnext
-    | keepUSizeSet hnext _ =>
+    | keepUSizeSet hnext _ | keepScalarSet hnext _ =>
         exact (DeadCodeTrace.extends hnext).trans
           (UsedLocalDecls.insert_extends _ _)
-    | eraseUSizeSet hnext _ =>
-        exact DeadCodeTrace.extends hnext
-    | keepScalarSet hnext _ =>
-        exact (DeadCodeTrace.extends hnext).trans
-          (UsedLocalDecls.insert_extends _ _)
-    | eraseScalarSet hnext _ =>
-        exact DeadCodeTrace.extends hnext
     | setTag hnext
     | increment hnext
     | decrement hnext

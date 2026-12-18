@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.CompCert.V318.Clight
 import CertiLean.EmitC.Surface
+import CertiLean.Tactic.LoweringCases
 
 /-!
 # Core of the Surface-C to Clight lowering
@@ -64,18 +65,14 @@ theorem eq_of_typeBeq :
   intro type
   induction type using Clight.CType.rec
     (motive_2 := fun types => ∀ {types'}, typesBeq types types' = true → types = types') with
-  | void => intro type' h; cases type' <;> simp_all [typeBeq]
-  | int => intro type' h; cases type' <;> simp_all [typeBeq]
-  | long => intro type' h; cases type' <;> simp_all [typeBeq]
-  | float => intro type' h; cases type' <;> simp_all [typeBeq]
+  | void | int | long | float => intro type' h; cases type' <;> simp_all [typeBeq]
   | pointer _ _ ih =>
     intro type' h; cases type' <;> simp [typeBeq] at h; rw [ih h.1, h.2]
   | array _ _ _ ih =>
     intro type' h; cases type' <;> simp [typeBeq] at h; rw [ih h.1.1, h.1.2, h.2]
   | function _ _ _ ih ih' =>
     intro type' h; cases type' <;> simp [typeBeq] at h; rw [ih h.1.1, ih' h.1.2, h.2]
-  | struct => intro type' h; cases type' <;> simp_all [typeBeq]
-  | union => intro type' h; cases type' <;> simp_all [typeBeq]
+  | struct | union => intro type' h; cases type' <;> simp_all [typeBeq]
   | nil => rename_i types' h; cases types' <;> simp_all [typesBeq]
   | cons _ _ ih ih' =>
     rename_i types' h; cases types' <;> simp [typesBeq] at h; rw [ih h.1, ih' h.2]
@@ -768,27 +765,16 @@ theorem addDeclaredLocal_success
         .ok ((), finalState)) :
     findLocal? binding.sourceName initialState.locals = none ∧
       finalState.locals = binding :: initialState.locals := by
-  rw [addDeclaredLocal, StateT.run_bind] at lowered
-  cases hlocal :
-      (addLocal binding).run initialState with
-  | error error =>
-      rw [hlocal] at lowered
-      cases lowered
-  | ok result =>
-      rcases result with ⟨⟨⟩, localState⟩
-      rw [hlocal] at lowered
-      have inserted := addLocal_success hlocal
-      cases kind_eq : binding.kind
-      · simp [kind_eq, modify, MonadState.modifyGet,
-          MonadStateOf.modifyGet, StateT.modifyGet,
-          StateT.run, Pure.pure, Except.pure] at lowered
-        cases lowered
-        exact inserted
-      · simp [kind_eq, modify, MonadState.modifyGet,
-          MonadStateOf.modifyGet, StateT.modifyGet,
-          StateT.run, Pure.pure, Except.pure] at lowered
-        cases lowered
-        exact inserted
+  rw [addDeclaredLocal] at lowered
+  obtain ⟨⟨⟩, localState, hlocal, lowered⟩ :=
+    CertiLean.Tactic.LoweringCases.run_bind_ok.mp lowered
+  have inserted := addLocal_success hlocal
+  cases kind_eq : binding.kind <;>
+    simp [kind_eq, modify, MonadState.modifyGet,
+      MonadStateOf.modifyGet, StateT.modifyGet,
+      StateT.run, Pure.pure, Except.pure] at lowered <;>
+    cases lowered <;>
+    exact inserted
 
 /--
 Inserting an automatic variable adds its exact checked pair to the accumulated Clight
@@ -804,25 +790,19 @@ theorem addDeclaredLocal_variable_success
         .ok ((), finalState)) :
     finalState.variables =
       addVariable (binding.identifier, binding.type) initialState.variables := by
-  rw [addDeclaredLocal, StateT.run_bind] at lowered
-  cases hlocal :
-      (addLocal binding).run initialState with
-  | error error =>
-      rw [hlocal] at lowered
-      cases lowered
-  | ok result =>
-      rcases result with ⟨⟨⟩, localState⟩
-      rw [hlocal] at lowered
-      have localVariables :=
-        addLocal_preserves_variables hlocal
-      simp [hkind, modify, MonadState.modifyGet,
-        MonadStateOf.modifyGet, StateT.modifyGet,
-        StateT.run, Pure.pure, Except.pure] at lowered
-      cases lowered
-      change
-        addVariable (binding.identifier, binding.type) localState.variables =
-          addVariable (binding.identifier, binding.type) initialState.variables
-      rw [localVariables]
+  rw [addDeclaredLocal] at lowered
+  obtain ⟨⟨⟩, localState, hlocal, lowered⟩ :=
+    CertiLean.Tactic.LoweringCases.run_bind_ok.mp lowered
+  have localVariables :=
+    addLocal_preserves_variables hlocal
+  simp [hkind, modify, MonadState.modifyGet,
+    MonadStateOf.modifyGet, StateT.modifyGet,
+    StateT.run, Pure.pure, Except.pure] at lowered
+  cases lowered
+  change
+    addVariable (binding.identifier, binding.type) localState.variables =
+      addVariable (binding.identifier, binding.type) initialState.variables
+  rw [localVariables]
 
 /--
 A successfully inserted declaration resolves to its exact local binding.

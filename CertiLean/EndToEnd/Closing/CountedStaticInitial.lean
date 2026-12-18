@@ -94,23 +94,14 @@ def EntryCountedStaticInitialRuns (program : CheckedProgram) (function : Clight.
             argumentValues →
           ArgumentsCasted program (dispatcher program) memory
             (function.parameters.map Prod.snd) argumentValues →
-          ∃ resultValue finalMemory finalAllocation traces,
-            ClightSemantics.Steps (clightModel program (dispatcher program))
-              (Clight1FunctionEntry program (dispatcher program))
-              (.calling (.internal function) argumentValues
-                (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-              traces
-              (.executing caller .skip continuation callerLocals
-                (callerTemps.set temporary resultValue) finalMemory) ∧
-            allocation.Extends finalAllocation ∧
-            memory.PreservesReservedBlocks
-              ((GroundStatics.mk pointers address).PointerBlock program.input) finalMemory ∧
-            AllocationStateRelation dispatcherIds
-              ((GroundStatics.mk pointers address).PointerBlock program.input) finalAllocation
-              (Source.Model.leave (GroundStatics.initialSourceOf allocation.sourceNext objects)
-                bodyState) finalMemory ∧
-            finalAllocation.ValueRelation result resultValue ∧
-            GeneratedValueType result declaration.type
+          ClightCallReturns program (dispatcher program) dispatcherIds
+              ((GroundStatics.mk pointers address).PointerBlock program.input)
+              ((GroundStatics.mk pointers address).PointerBlock program.input) function
+              argumentValues caller callerLocals callerTemps continuation temporary memory
+              allocation (GeneratedValueType · declaration.type)
+              (Source.Model.leave
+                (GroundStatics.initialSourceOf allocation.sourceNext objects) bodyState)
+              result
 
 /-- At the empty table of statics, with no declarations and no strings,
 `EntryCountedStaticInitialRuns` is `EntryCountedInitialRuns`, the claim from the initial memory
@@ -191,23 +182,14 @@ def ModuleEntryCountedStaticInitialRunsWith (program : CheckedProgram)
             argumentValues →
           ArgumentsCasted program runtime memory (function.parameters.map Prod.snd)
             argumentValues →
-          ∃ resultValue finalMemory finalAllocation traces,
-            ClightSemantics.Steps (clightModel program runtime)
-              (Clight1FunctionEntry program runtime)
-              (.calling (.internal function) argumentValues
-                (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-              traces
-              (.executing caller .skip continuation callerLocals
-                (callerTemps.set temporary resultValue) finalMemory) ∧
-            allocation.Extends finalAllocation ∧
-            memory.PreservesReservedBlocks
-              ((GroundStatics.mk pointers address).PointerBlock program.input) finalMemory ∧
-            AllocationStateRelation projectionIds
-              ((GroundStatics.mk pointers address).PointerBlock program.input) finalAllocation
-              (Source.Model.leave (GroundStatics.initialSourceOf allocation.sourceNext objects)
-                bodyState) finalMemory ∧
-            finalAllocation.ValueRelation result resultValue ∧
-            GeneratedValueType result declaration.type
+          ClightCallReturns program runtime projectionIds
+              ((GroundStatics.mk pointers address).PointerBlock program.input)
+              ((GroundStatics.mk pointers address).PointerBlock program.input) function
+              argumentValues caller callerLocals callerTemps continuation temporary memory
+              allocation (GeneratedValueType · declaration.type)
+              (Source.Model.leave
+                (GroundStatics.initialSourceOf allocation.sourceNext objects) bodyState)
+              result
 
 /-- At the empty table of statics, with no declarations and no strings,
 `ModuleEntryCountedStaticInitialRunsWith` is `ModuleEntryCountedInitialRunsWith`, the module claim

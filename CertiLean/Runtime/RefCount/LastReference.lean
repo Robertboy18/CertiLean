@@ -311,8 +311,7 @@ theorem SynchronousReleaseStep.countedHeap {worklist worklist' : List Value}
     {state state' : State} (step : SynchronousReleaseStep worklist state worklist' state')
     (counted : state.CountedHeap) : state'.CountedHeap := by
   cases step with
-  | tagged => exact counted
-  | uncounted => exact counted
+  | tagged | uncounted => exact counted
   | nonfinal lookup decrement =>
     rcases counted _ _ lookup with uncounted | ⟨current, single⟩
     · rw [uncounted] at decrement
@@ -1070,8 +1069,7 @@ theorem persistentCell_ready :
   · exfalso
     induction reaches with
     | root member => cases member
-    | field _ _ _ _ _ previous => exact previous
-    | closureField _ _ _ _ _ previous => exact previous
+    | field _ _ _ _ _ previous | closureField _ _ _ _ _ previous => exact previous
   · simp only [State.read, persistentCell, Option.some.injEq] at read
     subst read
     intro address equal
@@ -1099,8 +1097,7 @@ theorem persistentCell_ownedPersistentReady (writtenId : Lean.FVarId) :
     · exfalso
       induction reaches with
       | root member => cases member
-      | field _ _ _ _ _ previous => exact previous
-      | closureField _ _ _ _ _ previous => exact previous
+      | field _ _ _ _ _ previous | closureField _ _ _ _ _ previous => exact previous
     · simp only [persistentCell] at lookup ⊢
       split at lookup
       · next equal =>
@@ -1115,8 +1112,7 @@ theorem persistentCell_ownedPersistentReady (writtenId : Lean.FVarId) :
     · exfalso
       induction reaches with
       | root member => cases member
-      | field _ _ _ _ _ previous => exact previous
-      | closureField _ _ _ _ _ previous => exact previous
+      | field _ _ _ _ _ previous | closureField _ _ _ _ _ previous => exact previous
   have ready : OwnedPersistentReady [] [] [] persistentCell :=
     OwnedPersistentReady.of_countedArguments (owned := []) arguments
   refine ⟨arguments, fun single => ?_, ready, ready.closedRead (fun _ member => nomatch member)

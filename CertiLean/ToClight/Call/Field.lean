@@ -742,74 +742,49 @@ theorem lowerOffsetExpression
            value :=
              clightOffsetExpression clightContext wordIndex offset },
           state) := by
-  by_cases hword : wordIndex > 0
-  · cases wordEmission :
-      Direct.natLiteral directContext wordIndex with
-    | error error =>
-        simp only [Direct.offsetExpression, hword] at emission
-        rw [wordEmission] at emission
-        change Except.error error = Except.ok expression at emission
-        cases emission
-    | ok wordExpression =>
-        have wordLowering :=
-          lowerEmittedNatLiteral directContext clightContext compatibility
-            wordIndex wordExpression state wordEmission
-        have wordsLowering :=
-          lowerBinaryCompact clightContext state
-            .multiply .mul
-            (.sizeOf .voidPointer .size) wordExpression
-            (.sizeOf voidPointerType (InitializationHeaderClight.sizeType clightContext))
-            (emittedNatLiteralClightExpr clightContext wordIndex)
-            .size (InitializationHeaderClight.sizeType clightContext)
-            rfl
-            (lowerSizeOfVoidPointer clightContext state)
-            wordLowering
-            (InitializationHeaderClight.ofType_size clightContext)
-        by_cases hoffset : offset > 0
-        · cases offsetEmission :
-            Direct.natLiteral directContext offset with
-          | error error =>
-              simp only [Direct.offsetExpression, hword, hoffset]
-                at emission
-              rw [wordEmission, offsetEmission] at emission
-              change Except.error error = Except.ok expression at emission
-              cases emission
-          | ok offsetExpression =>
-              have offsetLowering :=
-                lowerEmittedNatLiteral directContext clightContext
-                  compatibility offset offsetExpression state offsetEmission
-              simp only [Direct.offsetExpression, hword, hoffset,
-                wordEmission, offsetEmission] at emission
-              injection emission with expression_eq
-              subst expression
-              simpa [clightOffsetExpression, hword, hoffset] using
-                (lowerBinary clightContext state
-                  .add .add
-                  (.binaryCompact .multiply
-                    (.sizeOf .voidPointer .size)
-                    wordExpression .size)
-                  offsetExpression
-                  (.binary .mul
-                    (.sizeOf voidPointerType (InitializationHeaderClight.sizeType clightContext))
-                    (emittedNatLiteralClightExpr
-                      clightContext wordIndex)
-                    (InitializationHeaderClight.sizeType clightContext))
-                  (emittedNatLiteralClightExpr clightContext offset)
-                  .size (InitializationHeaderClight.sizeType clightContext)
-                  rfl wordsLowering offsetLowering
-                  (InitializationHeaderClight.ofType_size clightContext))
-        · simp only [Direct.offsetExpression, hword, hoffset,
-            wordEmission] at emission
-          injection emission with expression_eq
-          subst expression
-          simpa [clightOffsetExpression, hword, hoffset] using
-            wordsLowering
-  · have literalEmission :
-      Direct.natLiteral directContext offset = .ok expression := by
-      simpa [Direct.offsetExpression, hword] using emission
-    simpa [clightOffsetExpression, hword] using
+  lowering_cases emission [Direct.offsetExpression] with
+    wordPositive wordExpression offsetPositive offsetExpression
+  case isFalse =>
+    simpa [clightOffsetExpression, hwordPositive] using
       (lowerEmittedNatLiteral directContext clightContext compatibility
-        offset expression state literalEmission)
+        offset expression state emission)
+  all_goals
+    subst expression
+    have wordLowering :=
+      lowerEmittedNatLiteral directContext clightContext compatibility
+        wordIndex wordExpression state hwordExpression
+    have wordsLowering :=
+      lowerBinaryCompact clightContext state
+        .multiply .mul
+        (.sizeOf .voidPointer .size) wordExpression
+        (.sizeOf voidPointerType (InitializationHeaderClight.sizeType clightContext))
+        (emittedNatLiteralClightExpr clightContext wordIndex)
+        .size (InitializationHeaderClight.sizeType clightContext)
+        rfl
+        (lowerSizeOfVoidPointer clightContext state)
+        wordLowering
+        (InitializationHeaderClight.ofType_size clightContext)
+  · have offsetLowering :=
+      lowerEmittedNatLiteral directContext clightContext
+        compatibility offset offsetExpression state hoffsetExpression
+    simpa [clightOffsetExpression, hwordPositive, hoffsetPositive] using
+      (lowerBinary clightContext state
+        .add .add
+        (.binaryCompact .multiply
+          (.sizeOf .voidPointer .size)
+          wordExpression .size)
+        offsetExpression
+        (.binary .mul
+          (.sizeOf voidPointerType (InitializationHeaderClight.sizeType clightContext))
+          (emittedNatLiteralClightExpr
+            clightContext wordIndex)
+          (InitializationHeaderClight.sizeType clightContext))
+        (emittedNatLiteralClightExpr clightContext offset)
+        .size (InitializationHeaderClight.sizeType clightContext)
+        rfl wordsLowering offsetLowering
+        (InitializationHeaderClight.ofType_size clightContext))
+  · simpa [clightOffsetExpression, hwordPositive, hoffsetPositive] using
+      wordsLowering
 
 /--
 The complete checked lowering of one exact generated scalar field update of

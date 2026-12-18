@@ -206,12 +206,10 @@ theorem ExplicitCastPlan.Evaluation.next_mono
         state finalState output) :
     state.next ≤ finalState.next := by
   cases hevaluation with
-  | identity =>
+  | identity | unbox =>
       exact Nat.le_refl _
   | box _ hbox =>
       exact hbox.next_mono
-  | unbox =>
-      exact Nat.le_refl _
 
 /-- A generated cast preserves every target heap cell that existed before it. -/
 theorem ExplicitCastPlan.Evaluation.preserves_heap

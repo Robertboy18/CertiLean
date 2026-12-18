@@ -135,27 +135,6 @@ def certifyJumpCNamesStable
   else
     none
 
-/-- Successful parameter emission exposes its exact generated C identifier. -/
-theorem parameterExpression_name
-    {parameter : Param .impure}
-    {name : String}
-    {type : Surface.CType}
-    (emission :
-      Direct.parameterExpression parameter =
-        .ok (.local name type)) :
-    name = Direct.binderName parameter.binderName := by
-  unfold Direct.parameterExpression at emission
-  cases htype : Direct.ofImpureType parameter.type with
-  | error error =>
-      simp only [htype, Bind.bind, Except.bind] at emission
-      cases emission
-  | ok surfaceType =>
-      simp only [htype, Bind.bind, Except.bind, Pure.pure, Except.pure]
-        at emission
-      injection emission with hexpression
-      injection hexpression with hname
-      exact hname.symm
-
 /-- Successful local emission exposes the exact context C identifier. -/
 theorem localExpression_name
     {context : Direct.Context}
@@ -165,26 +144,9 @@ theorem localExpression_name
     (emission :
       context.local fvarId = .ok (.local name type)) :
     context.localName fvarId = some name := by
-  unfold Direct.Context.local at emission
-  cases hname : context.localName fvarId with
-  | none =>
-      simp [hname] at emission
-  | some resolvedName =>
-      cases htype : context.localType fvarId with
-      | none =>
-          simp [hname, htype] at emission
-      | some leanType =>
-          cases hsurface : Direct.ofImpureType leanType with
-          | error error =>
-              simp only [hname, htype, hsurface, Bind.bind, Except.bind]
-                at emission
-              cases emission
-          | ok surfaceType =>
-              simp only [hname, htype, hsurface, Bind.bind, Except.bind,
-                Pure.pure, Except.pure] at emission
-              injection emission with hexpression
-              injection hexpression with hresolved
-              exact congrArg some hresolved
+  obtain ⟨_, _, _, hname, -, -, hvalue⟩ := Direct.Context.local_ok emission
+  cases hvalue
+  exact hname
 
 /--
 One parameter destination is distinct from any captured-variable read in the
@@ -211,7 +173,7 @@ theorem JumpCNamesStable.parameter_fvar_emitted_names_ne
         .ok (.local source sourceType)) :
     destination ≠ source := by
   have hdestination :=
-    parameterExpression_name parameterEmission
+    Direct.parameterExpression_name parameterEmission
   have hsource :=
     localExpression_name argumentEmission
   have hseparated :=
@@ -956,58 +918,9 @@ open Lean.Compiler.LCNF
 
 namespace EmitC.NameReadiness.CodeCNamesReady
 
-/-- If `CodeCNamesReady` holds for the machine-word field update `.uset objectId index valueId next`, it holds for its
-continuation `next`. -/
-theorem usizeSet_next
-    (ready :
-      CodeCNamesReady context
-        (.uset objectId index valueId next)) :
-    CodeCNamesReady context next := by
-  cases ready
-  assumption
-
-/-- If `CodeCNamesReady` holds for the scalar field update `.sset objectId index offset valueId type next`, it holds for
-its continuation `next`. -/
-theorem scalarSet_next
-    (ready :
-      CodeCNamesReady context
-        (.sset objectId index offset valueId type next)) :
-    CodeCNamesReady context next := by
-  cases ready
-  assumption
-
-/-- If `CodeCNamesReady` holds for the reference-count increment `.inc objectId count check persistent next`, it holds
-for its continuation `next`. -/
-theorem increment_next
-    (ready :
-      CodeCNamesReady context
-        (.inc objectId count check persistent next)) :
-    CodeCNamesReady context next := by
-  cases ready
-  assumption
-
-/-- If `CodeCNamesReady` holds for the reference-count decrement
-`.dec objectId count check persistent knownObjects next`, it holds for its continuation `next`. -/
-theorem decrement_next
-    (ready :
-      CodeCNamesReady context
-        (.dec objectId count check persistent knownObjects next)) :
-    CodeCNamesReady context next := by
-  cases ready
-  assumption
-
-/-- If `CodeCNamesReady` holds for `.cases caseInfo` and `selectAlt? tag` selects `body` from its alternatives, then
-`CodeCNamesReady` holds for `body`. -/
-theorem cases_selected
-    (ready :
-      CodeCNamesReady context (.cases caseInfo))
-    (selection :
-      selectAlt? tag caseInfo.alts.toList = some body) :
-    CodeCNamesReady context body := by
-  cases ready with
-  | cases alternativesReady =>
-      exact selectAlt?_of_forall (fun _ _ ready => by cases ready; assumption)
-        (fun _ ready => by cases ready; assumption) alternativesReady selection
+field_inversions CodeCNamesReady usizeSet.nextReady scalarSet.nextReady increment.nextReady
+    decrement.nextReady
+case_selection CodeCNamesReady
 
 end EmitC.NameReadiness.CodeCNamesReady
 

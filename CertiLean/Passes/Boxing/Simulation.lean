@@ -661,9 +661,7 @@ theorem ExplicitCodePlan.Simulation.resultsRelated
       exact ⟨.returned _ _ hvalue.post hvalue.valueRelation⟩
   | unreachable hstate =>
       exact ⟨.unreachable _ hstate⟩
-  | usizeSet _ _ _ _ _ _ _ ih =>
-      exact ih
-  | scalarSet _ _ _ _ _ _ _ ih =>
+  | usizeSet _ _ _ _ _ _ _ ih | scalarSet _ _ _ _ _ _ _ ih =>
       exact ih
 
 end Runtime

@@ -632,8 +632,8 @@ theorem cNamesStable_right
       have name_eq :
           Direct.binderName right.binderName =
             Direct.binderName left.binderName :=
-        (NameReadiness.parameterExpression_name rightEmission).symm.trans
-          (NameReadiness.parameterExpression_name leftEmission)
+        (Direct.parameterExpression_name rightEmission).symm.trans
+          (Direct.parameterExpression_name leftEmission)
       exact ⟨
         everyParameterSeparated_right name_eq arguments stable.1,
         induction stable.2⟩
@@ -696,56 +696,8 @@ open Lean.Compiler.LCNF
 
 namespace EmitC.JoinResolutionReadiness.CodeReady
 
-/-- If the machine-word field update `.uset objectId index valueId next` is join-ready, so is its continuation
-`next`. -/
-theorem usizeSet_next
-    (ready :
-      Nonempty
-        (CodeReady context (.uset objectId index valueId next))) :
-    Nonempty (CodeReady context next) := by
-  rcases ready with ⟨ready⟩
-  cases ready with
-  | usizeSet nextReady =>
-      exact ⟨nextReady⟩
-
-/-- If the scalar field update `.sset objectId index offset valueId type next` is join-ready, so is its continuation
-`next`. -/
-theorem scalarSet_next
-    (ready :
-      Nonempty
-        (CodeReady context
-          (.sset objectId index offset valueId type next))) :
-    Nonempty (CodeReady context next) := by
-  rcases ready with ⟨ready⟩
-  cases ready with
-  | scalarSet nextReady =>
-      exact ⟨nextReady⟩
-
-/-- If the reference-count increment `.inc objectId count check persistent next` is join-ready, so is its continuation
-`next`. -/
-theorem increment_next
-    (ready :
-      Nonempty
-        (CodeReady context
-          (.inc objectId count check persistent next))) :
-    Nonempty (CodeReady context next) := by
-  rcases ready with ⟨ready⟩
-  cases ready with
-  | increment nextReady =>
-      exact ⟨nextReady⟩
-
-/-- If the reference-count decrement `.dec objectId count check persistent knownObjects next` is join-ready, so is its
-continuation `next`. -/
-theorem decrement_next
-    (ready :
-      Nonempty
-        (CodeReady context
-          (.dec objectId count check persistent knownObjects next))) :
-    Nonempty (CodeReady context next) := by
-  rcases ready with ⟨ready⟩
-  cases ready with
-  | decrement nextReady =>
-      exact ⟨nextReady⟩
+field_inversions nonempty CodeReady usizeSet.nextReady scalarSet.nextReady increment.nextReady
+    decrement.nextReady
 
 /-- Every member of a join-ready alternative list is join-ready. -/
 private theorem nonempty_of_mem :

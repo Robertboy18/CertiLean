@@ -98,20 +98,9 @@ def GroundCallRefines (program : CheckedProgram) (statics : GroundStatics)
       allocation.ArgumentsRelation arguments argumentValues →
       ArgumentsCasted program (dispatcher program) memory (function.parameters.map Prod.snd)
         argumentValues →
-      ∃ resultValue finalMemory finalAllocation traces,
-        ClightSemantics.Steps (clightModel program (dispatcher program))
-          (Clight1FunctionEntry program (dispatcher program))
-          (.calling (.internal function) argumentValues
-            (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-          traces
-          (.executing caller .skip continuation callerLocals
-            (callerTemps.set temporary resultValue) finalMemory) ∧
-        allocation.Extends finalAllocation ∧
-        memory.PreservesReservedBlocks reserved finalMemory ∧
-        AllocationStateRelation dispatcherIds reserved finalAllocation
-          (Source.Model.leave state bodyState) finalMemory ∧
-        finalAllocation.ValueRelation result resultValue ∧
-        GeneratedValueType result declaration.type
+      ClightCallReturns program (dispatcher program) dispatcherIds reserved reserved function
+          argumentValues caller callerLocals callerTemps continuation temporary memory allocation
+          (GeneratedValueType · declaration.type) (Source.Model.leave state bodyState) result
 
 /--
 The Clight function `function` of the checked program `program` refines the impure LCNF body
@@ -147,20 +136,9 @@ def StaticCallRefines (program : CheckedProgram) (statics : StaticValues)
       allocation.ArgumentsRelation arguments argumentValues →
       ArgumentsCasted program (dispatcher program) memory (function.parameters.map Prod.snd)
         argumentValues →
-      ∃ resultValue finalMemory finalAllocation traces,
-        ClightSemantics.Steps (clightModel program (dispatcher program))
-          (Clight1FunctionEntry program (dispatcher program))
-          (.calling (.internal function) argumentValues
-            (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-          traces
-          (.executing caller .skip continuation callerLocals
-            (callerTemps.set temporary resultValue) finalMemory) ∧
-        allocation.Extends finalAllocation ∧
-        memory.PreservesReservedBlocks reserved finalMemory ∧
-        AllocationStateRelation dispatcherIds reserved finalAllocation
-          (Source.Model.leave state bodyState) finalMemory ∧
-        finalAllocation.ValueRelation result resultValue ∧
-        GeneratedValueType result declaration.type
+      ClightCallReturns program (dispatcher program) dispatcherIds reserved reserved function
+          argumentValues caller callerLocals callerTemps continuation temporary memory allocation
+          (GeneratedValueType · declaration.type) (Source.Model.leave state bodyState) result
 
 /--
 `StaticCallRefines` at the placement of the statics at the signatures of the direct context
@@ -197,20 +175,9 @@ def StaticCallRefinesAt (program : CheckedProgram) (context : Direct.Context)
       allocation.ArgumentsRelation arguments argumentValues →
       ArgumentsCasted program (dispatcher program) memory (function.parameters.map Prod.snd)
         argumentValues →
-      ∃ resultValue finalMemory finalAllocation traces,
-        ClightSemantics.Steps (clightModel program (dispatcher program))
-          (Clight1FunctionEntry program (dispatcher program))
-          (.calling (.internal function) argumentValues
-            (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-          traces
-          (.executing caller .skip continuation callerLocals
-            (callerTemps.set temporary resultValue) finalMemory) ∧
-        allocation.Extends finalAllocation ∧
-        memory.PreservesReservedBlocks reserved finalMemory ∧
-        AllocationStateRelation dispatcherIds reserved finalAllocation
-          (Source.Model.leave state bodyState) finalMemory ∧
-        finalAllocation.ValueRelation result resultValue ∧
-        GeneratedValueType result declaration.type
+      ClightCallReturns program (dispatcher program) dispatcherIds reserved reserved function
+          argumentValues caller callerLocals callerTemps continuation temporary memory allocation
+          (GeneratedValueType · declaration.type) (Source.Model.leave state bodyState) result
 
 /-- `StaticCallRefinesAt` gives `StaticCallRefines` when the context `context` gives each name of
 the table only functions at an object type (`objects`): a table placed with object values is then
@@ -830,20 +797,9 @@ def GroundCallRefinesFrom (program : CheckedProgram) (statics : GroundStatics)
       allocation.ArgumentsRelation arguments argumentValues →
       ArgumentsCasted program (dispatcher program) memory (function.parameters.map Prod.snd)
         argumentValues →
-      ∃ resultValue finalMemory finalAllocation traces,
-        ClightSemantics.Steps (clightModel program (dispatcher program))
-          (Clight1FunctionEntry program (dispatcher program))
-          (.calling (.internal function) argumentValues
-            (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-          traces
-          (.executing caller .skip continuation callerLocals
-            (callerTemps.set temporary resultValue) finalMemory) ∧
-        allocation.Extends finalAllocation ∧
-        memory.PreservesReservedBlocks reserved finalMemory ∧
-        AllocationStateRelation dispatcherIds reserved finalAllocation
-          (Source.Model.leave state bodyState) finalMemory ∧
-        finalAllocation.ValueRelation result resultValue ∧
-        GeneratedValueType result declaration.type
+      ClightCallReturns program (dispatcher program) dispatcherIds reserved reserved function
+          argumentValues caller callerLocals callerTemps continuation temporary memory allocation
+          (GeneratedValueType · declaration.type) (Source.Model.leave state bodyState) result
 
 /-- `GroundCallRefines` gives `GroundCallRefinesFrom` at every caller world whose reserved blocks
 are valid and that places the statics. -/

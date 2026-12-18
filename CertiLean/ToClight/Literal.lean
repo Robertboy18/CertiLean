@@ -1025,17 +1025,7 @@ theorem lowerEmittedScalarLiteralValue
            value := scalarLiteralClightExpr clightContext literal },
           state) := by
   cases scalar with
-  | uint8 value =>
-      simpa [Direct.emitLiteralValue, scalarLiteralClightExpr] using
-        lowerEmittedIntegerLiteral directContext clightContext
-          compatibility.toNatLiteralTargetCompatibility value.toNat .none
-          surfaceValue state emission
-  | uint16 value =>
-      simpa [Direct.emitLiteralValue, scalarLiteralClightExpr] using
-        lowerEmittedIntegerLiteral directContext clightContext
-          compatibility.toNatLiteralTargetCompatibility value.toNat .none
-          surfaceValue state emission
-  | uint32 value =>
+  | uint8 value | uint16 value | uint32 value =>
       simpa [Direct.emitLiteralValue, scalarLiteralClightExpr] using
         lowerEmittedIntegerLiteral directContext clightContext
           compatibility.toNatLiteralTargetCompatibility value.toNat .none
@@ -1046,35 +1036,25 @@ theorem lowerEmittedScalarLiteralValue
           compatibility.toNatLiteralTargetCompatibility value.toNat
           .unsignedLongLong surfaceValue state emission
   | usize value =>
-      cases integerEmission :
-          Direct.integerLiteral directContext value.toNat
-            .unsignedLongLong with
-      | error error =>
-          simp only [Direct.emitLiteralValue, integerEmission,
-            Bind.bind, Except.bind] at emission
-          cases emission
-      | ok integer =>
-          simp only [Direct.emitLiteralValue, integerEmission,
-            Bind.bind, Pure.pure, Except.bind, Except.pure] at emission
-          injection emission with surfaceValue_eq
-          subst surfaceValue
-          have integerLowering :=
-            lowerEmittedIntegerLiteral directContext clightContext
-              compatibility.toNatLiteralTargetCompatibility value.toNat
-              .unsignedLongLong integer state integerEmission
-          simp only [ToClight.lowerExpr]
-          rw [StateT.run_bind, integerLowering]
-          rcases compatibility.pointer_supported with width | width
-          · simp [scalarLiteralClightExpr, ScalarClight.sizeType,
-              ToClight.ofType, ToClight.sizeType, width,
-              Bind.bind, Pure.pure, StateT.bind, StateT.lift,
-              StateT.pure, StateT.run, Except.bind, Except.pure,
-              liftM, MonadLiftT.monadLift, MonadLift.monadLift]
-          · simp [scalarLiteralClightExpr, ScalarClight.sizeType,
-              ToClight.ofType, ToClight.sizeType, width,
-              Bind.bind, Pure.pure, StateT.bind, StateT.lift,
-              StateT.pure, StateT.run, Except.bind, Except.pure,
-              liftM, MonadLiftT.monadLift, MonadLift.monadLift]
+      lowering_cases emission [Direct.emitLiteralValue] with integer
+      subst emission
+      have integerLowering :=
+        lowerEmittedIntegerLiteral directContext clightContext
+          compatibility.toNatLiteralTargetCompatibility value.toNat
+          .unsignedLongLong integer state hinteger
+      simp only [ToClight.lowerExpr]
+      rw [StateT.run_bind, integerLowering]
+      rcases compatibility.pointer_supported with width | width
+      · simp [scalarLiteralClightExpr, ScalarClight.sizeType,
+          ToClight.ofType, ToClight.sizeType, width,
+          Bind.bind, Pure.pure, StateT.bind, StateT.lift,
+          StateT.pure, StateT.run, Except.bind, Except.pure,
+          liftM, MonadLiftT.monadLift, MonadLift.monadLift]
+      · simp [scalarLiteralClightExpr, ScalarClight.sizeType,
+          ToClight.ofType, ToClight.sizeType, width,
+          Bind.bind, Pure.pure, StateT.bind, StateT.lift,
+          StateT.pure, StateT.run, Except.bind, Except.pure,
+          liftM, MonadLiftT.monadLift, MonadLift.monadLift]
 
 end CertiLean.EmitC.LiteralLowering
 
@@ -1154,25 +1134,16 @@ theorem ofLowering
           { setup := []
             value := clightExpr context value certificate.identifier } := by
   simp [ToClight.lowerExpr] at lowering
-  cases registration :
-      (ToClight.registerString context value).run initialState with
-  | error error =>
-      rw [registration] at lowering
-      simp only [Functor.map, Except.map] at lowering
-      cases lowering
-  | ok result =>
-      obtain ⟨identifier, registeredState⟩ := result
-      rw [registration] at lowering
-      simp only [Functor.map, Except.map] at lowering
-      injection lowering with output_eq
-      exact
-        ⟨{
-          identifier := identifier
-          finalState := registeredState
-          registration := registration
-        },
-        congrArg Prod.snd output_eq,
-        (congrArg Prod.fst output_eq).symm⟩
+  obtain ⟨⟨identifier, registeredState⟩, registration, output_eq⟩ :=
+    Tactic.LoweringCases.map_ok.mp lowering
+  exact
+    ⟨{
+      identifier := identifier
+      finalState := registeredState
+      registration := registration
+    },
+    congrArg Prod.snd output_eq,
+    (congrArg Prod.fst output_eq).symm⟩
 
 /-- String registration preserves the accumulated automatic-variable list. -/
 theorem finalVariables

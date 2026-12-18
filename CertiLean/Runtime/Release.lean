@@ -131,9 +131,7 @@ theorem SynchronousReleaseStep.preserves_wellFormed
     (hstate : state.WellFormed limits) :
     state'.WellFormed limits := by
   cases hstep with
-  | tagged =>
-      exact hstate
-  | uncounted =>
+  | tagged | uncounted =>
       exact hstate
   | nonfinal hlookup hdecrement =>
       apply State.replaceObject_wellFormed
@@ -622,9 +620,7 @@ theorem ReuseEvaluation.preserves_read
     (fvarId : FVarId) :
     state'.read fvarId = state.read fvarId := by
   cases hevaluation with
-  | allocate =>
-      rfl
-  | inplace =>
+  | allocate | inplace =>
       rfl
 
 theorem ReuseEvaluation.preserves_heapBelowNext

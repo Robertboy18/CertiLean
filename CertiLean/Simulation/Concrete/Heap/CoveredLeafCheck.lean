@@ -16,13 +16,16 @@ import CertiLean.Simulation.Concrete.Heap.CoveredLeafModule
   allocate one big number and return no scalar, no declaration of the module with a body, and,
   at every owned locals, frame and headroom with room above the count 1, call runs under the
   counts, `LeafCovered` and `extra`.
-* `checkLeafBody … fuel budget steps owned code`: at most `steps` extern `let`s that `extern`
-  accepts, each binding a local whose name no owned local has, at a positive `budget`, followed
-  by a body that passes `checkCoveredBody` with `fuel` and `budget`.
-* `checkLeafBody_sound`: every body that passes `checkLeafBody`, with an extern check that is
-  `LeafExternsChecked` and a covered check whose accepted bodies are `CoveredRunReady` from a
-  headroom `start` at least `budget` (the conclusion of `checkCoveredBody_sound`, raised), is
-  `CoveredLeafReady` from `start`.
+* `checkLeafBodyAt projections … fuel budget steps owned code`: at most `steps` `let`s, each
+  binding a local whose name no owned local has, that `extern` accepts at a positive `budget` or,
+  when `projections` is `true`, that project a field at an object type, followed by a body that
+  passes `checkCoveredBody` with `fuel` and `budget`. `checkLeafBody` is `checkLeafBodyAt false`.
+* `checkLeafBodyAt_sound`: every body that passes `checkLeafBodyAt projections`, with an extern
+  check that is `LeafExternsChecked` and a covered check whose accepted bodies are
+  `CoveredRunReady` from a headroom `start` at least `budget` (the conclusion of
+  `checkCoveredBody_sound`, raised), is `CoveredLeafReady` from `start`, when `projections` is
+  `false` or the projection facts of `CoveredLeafReady.projection` hold. `checkLeafBody_sound`
+  is the case `false`.
 * `leafExtern profile module P directContext caller`: the extern check that accepts a `let` of a
   full application `f xs` on locals whose type is represented as `lean_object *`, where the
   emitter calls `f` as a standard extern and the `let` passes `BodyModule.checkCallAt` at the
@@ -32,14 +35,15 @@ import CertiLean.Simulation.Concrete.Heap.CoveredLeafModule
 
 * `ModuleCallRunAt.of_lookup`: a call run reads the function map only at the called name.
 
-* `CoveredLeafModule.of_checked`: at the premises of `CoveredModule.of_checked`, a module whose
-  every body passes `checkLeafBody` within the cost of its signature, with a call check that is
-  `CoveredCallsChecked` and an extern check that is `LeafExternsChecked`, is a
-  `CoveredLeafModule`.
-* `CoveredLeafModule.exists_of_callees`: a module whose every declaration has a generated callee
-  whose body passes `checkLeafBody` within its cost, with the call check of a call table and an
-  extern check per callee that is `LeafExternsChecked`, has signatures that make it a
-  `CoveredLeafModule` (as `CoveredModule.exists_of_callees`).
+* `CoveredLeafModule.of_checked projections`: at the premises of `CoveredModule.of_checked`, a
+  module whose every body passes `checkLeafBodyAt projections` within the cost of its signature,
+  with a call check that is `CoveredCallsChecked` and an extern check that is
+  `LeafExternsChecked`, is a `CoveredLeafModule`; the projection facts come from the premises
+  `lets` and the generated callees.
+* `CoveredLeafModule.exists_of_callees projections`: a module whose every declaration has a
+  generated callee whose body passes `checkLeafBodyAt projections` within its cost, with the call
+  check of a call table and an extern check per callee that is `LeafExternsChecked`, has
+  signatures that make it a `CoveredLeafModule` (as `CoveredModule.exists_of_callees`).
 
 It covers every program, every extern check with the premises and every body of that shape.
 -/
@@ -127,12 +131,13 @@ section ByteComparisons
 
 attribute [local instance high] CertiLean.EmitC.Utf8.Name.bytesDecEq
 
-/-- The check of a covered body with extern `let`s in front, in the direct context `context`, with
-the call check `call` and the extern check `extern`: at most `steps` `let`s that `extern` accepts,
-at a positive `budget`, each binding a local whose name no owned local has (compared by the UTF-8
-bytes of the names), the local then owned, followed by a body that passes `checkCoveredBody` with
-`fuel` and `budget` on the owned locals. -/
-def checkLeafBody (context : Direct.Context)
+/-- The check of a covered body with extern and projection `let`s in front, in the direct context
+`context`, with the call check `call` and the extern check `extern`: at most `steps` `let`s, each
+binding a local whose name no owned local has (compared by the UTF-8 bytes of the names), that
+`extern` accepts at a positive `budget`, the local then owned, or, when `projections` is `true`,
+that project a field (`oproj`) at an object type, the local then borrowed; followed by a body that
+passes `checkCoveredBody` with `fuel` and `budget` on the owned locals. -/
+def checkLeafBodyAt (projections : Bool) (context : Direct.Context)
     (call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat))
     (extern : LetDecl .impure → Code .impure → Option (List FVarId)) (fuel budget : Nat) :
     Nat → List FVarId → Code .impure → Bool
@@ -140,22 +145,120 @@ def checkLeafBody (context : Direct.Context)
   | steps + 1, owned, code =>
       (match code with
         | .let declaration next =>
-            (extern declaration next).isSome && decide (0 < budget) &&
-              decide (∀ other ∈ owned, other.name ≠ declaration.fvarId.name) &&
-              checkLeafBody context call extern fuel budget steps (declaration.fvarId :: owned) next
+            ((extern declaration next).isSome && decide (0 < budget) &&
+                decide (∀ other ∈ owned, other.name ≠ declaration.fvarId.name) &&
+                checkLeafBodyAt projections context call extern fuel budget steps
+                  (declaration.fvarId :: owned) next) ||
+              (projections &&
+                match declaration.value with
+                | .oproj _ _ =>
+                    Direct.isObjectType declaration.type &&
+                      decide (∀ other ∈ owned, other.name ≠ declaration.fvarId.name) &&
+                      checkLeafBodyAt projections context call extern fuel budget steps owned
+                        next
+                | _ => false)
         | _ => false) ||
         checkCoveredBody context call fuel budget owned code
 
+/-- The check of a covered body with extern `let`s in front, in the direct context `context`, with
+the call check `call` and the extern check `extern`: at most `steps` `let`s that `extern` accepts,
+at a positive `budget`, each binding a local whose name no owned local has (compared by the UTF-8
+bytes of the names), the local then owned, followed by a body that passes `checkCoveredBody` with
+`fuel` and `budget` on the owned locals. It is `checkLeafBodyAt false`. -/
+def checkLeafBody (context : Direct.Context)
+    (call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat))
+    (extern : LetDecl .impure → Code .impure → Option (List FVarId)) (fuel budget : Nat) :
+    Nat → List FVarId → Code .impure → Bool :=
+  checkLeafBodyAt false context call extern fuel budget
+
 end ByteComparisons
+
+/-- **Soundness of `checkLeafBodyAt`, for all programs.** For every extern check `extern` that is
+`LeafExternsChecked` (`externs`) and every call check `call` whose accepted bodies are
+`CoveredRunReady` from a headroom `start` at least `budget` (`covered`, `within`; the conclusion
+of `checkCoveredBody_sound` raised by `CoveredRunReady.mono`), every body with the result
+representation that passes `checkLeafBodyAt projections` on `owned` is `CoveredLeafReady` on
+`owned` from `start`: each accepted extern `let` is a `primLet` with the premises of `externs`,
+the positive headroom from `0 < budget` and the fresh local from the name check; each accepted
+projection `let` is a `projection` with the facts of `projectionFacts` (asked only when
+`projections` is `true`); and the body after them is `covered`. -/
+theorem checkLeafBodyAt_sound {returnType : Expr} {caller : Clight.Function}
+    {signatures : Name → Option (CountedSignature certified program runtime)}
+    {frame : List CertiLean.Runtime.Value} {P : List (Decl .impure)}
+    {functions : Name → Option Clight.Function}
+    {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat)}
+    {extern : LetDecl .impure → Code .impure → Option (List FVarId)}
+    {projections : Bool} {fuel budget finalHeadroom start : Nat}
+    (externs :
+      LeafExternsChecked program runtime projectionIds primitives directContext caller P
+        functions extra extern)
+    (covered :
+      ∀ {owned : List FVarId} {code : Code .impure},
+        ReturnTypeReadiness.CodeReady directContext returnType code →
+        checkCoveredBody directContext call fuel budget owned code = true →
+        CoveredRunReady certified program runtime projectionIds primitives directContext
+          returnType caller signatures frame finalHeadroom start owned code)
+    (within : budget ≤ start)
+    (projectionFacts :
+      projections = true →
+        projectionIds = Program.GeneratedMainInlineHeader.identifiers.projection ∧
+          Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program ∧
+          program.composites = Laws.GeneratedMain.Clight1Execution.Layout.composites ∧
+          Nonempty
+            (OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+              (model := clightModel program runtime)
+              (clightContext := LP64ClightContext.context)
+              directContext caller) ∧
+          RuntimeRefinement.NatLiteralTargetCompatibility directContext
+            LP64ClightContext.context) :
+    ∀ {steps : Nat} {owned : List FVarId} {code : Code .impure},
+      ReturnTypeReadiness.CodeReady directContext returnType code →
+      checkLeafBodyAt projections directContext call extern fuel budget steps owned code = true →
+      CoveredLeafReady certified program runtime projectionIds primitives directContext
+        returnType caller signatures frame finalHeadroom P functions extra start owned code
+  | 0, _, _, ready, checked =>
+      .covered (covered ready (by simpa only [checkLeafBodyAt] using checked))
+  | steps + 1, owned, code, ready, checked => by
+      simp only [checkLeafBodyAt, Bool.or_eq_true] at checked
+      rcases checked with front | rest
+      · cases code with
+        | «let» declaration next =>
+          cases ready with
+          | letDecl nextReady =>
+            simp only [Bool.or_eq_true] at front
+            rcases front with front | front
+            · simp only [Bool.and_eq_true, Option.isSome_iff_exists, decide_eq_true_eq] at front
+              obtain ⟨⟨⟨⟨ids, accepted⟩, positive⟩, fresh⟩, nextChecked⟩ := front
+              obtain ⟨externCall, notTail, arguments_eq, parameterTypes, resultTyped, prim, grows,
+                  resultBoxed, noBody, calls⟩ := externs accepted
+              exact .primLet externCall notTail arguments_eq parameterTypes resultTyped prim grows
+                resultBoxed (Nat.lt_of_lt_of_le positive within) noBody
+                (calls owned frame _) fresh
+                (checkLeafBodyAt_sound externs covered within projectionFacts nextReady
+                  nextChecked)
+            · simp only [Bool.and_eq_true] at front
+              obtain ⟨enabled, shaped⟩ := front
+              obtain ⟨projectionIds_eq, certificate, composites_eq, ⟨functionNames⟩,
+                  compatibility⟩ := projectionFacts enabled
+              split at shaped
+              · rename_i valueShape
+                simp only [Bool.and_eq_true, decide_eq_true_eq] at shaped
+                obtain ⟨⟨objectType, fresh⟩, nextChecked⟩ := shaped
+                exact .projection projectionIds_eq certificate composites_eq functionNames
+                  compatibility valueShape objectType fresh
+                  (checkLeafBodyAt_sound externs covered within projectionFacts nextReady
+                    nextChecked)
+              · cases shaped
+        | _ => simp at front
+      · exact .covered (covered ready rest)
 
 /-- **Soundness of `checkLeafBody`, for all programs.** For every extern check `extern` that is
 `LeafExternsChecked` (`externs`) and every call check `call` whose accepted bodies are
 `CoveredRunReady` from a headroom `start` at least `budget` (`covered`, `within`; the conclusion
 of `checkCoveredBody_sound` raised by `CoveredRunReady.mono`), every body with the result
 representation that passes `checkLeafBody` on `owned` is `CoveredLeafReady` on `owned` from
-`start`: each accepted extern `let` is a `primLet` with the premises of `externs`, the positive
-headroom from `0 < budget` and the fresh local from the name check, and the body after them is
-`covered`. -/
+`start`: `checkLeafBodyAt_sound` at `projections = false`, which takes no projection fact. -/
 theorem checkLeafBody_sound {returnType : Expr} {caller : Clight.Function}
     {signatures : Name → Option (CountedSignature certified program runtime)}
     {frame : List CertiLean.Runtime.Value} {P : List (Decl .impure)}
@@ -178,26 +281,10 @@ theorem checkLeafBody_sound {returnType : Expr} {caller : Clight.Function}
       ReturnTypeReadiness.CodeReady directContext returnType code →
       checkLeafBody directContext call extern fuel budget steps owned code = true →
       CoveredLeafReady certified program runtime projectionIds primitives directContext
-        returnType caller signatures frame finalHeadroom P functions extra start owned code
-  | 0, _, _, ready, checked =>
-      .covered (covered ready (by simpa only [checkLeafBody] using checked))
-  | steps + 1, owned, code, ready, checked => by
-      simp only [checkLeafBody, Bool.or_eq_true] at checked
-      rcases checked with front | rest
-      · cases code with
-        | «let» declaration next =>
-          simp only [Bool.and_eq_true, Option.isSome_iff_exists, decide_eq_true_eq] at front
-          obtain ⟨⟨⟨⟨ids, accepted⟩, positive⟩, fresh⟩, nextChecked⟩ := front
-          cases ready with
-          | letDecl nextReady =>
-            obtain ⟨externCall, notTail, arguments_eq, parameterTypes, resultTyped, prim, grows,
-                resultBoxed, noBody, calls⟩ := externs accepted
-            exact .primLet externCall notTail arguments_eq parameterTypes resultTyped prim grows
-              resultBoxed (Nat.lt_of_lt_of_le positive within) noBody
-              (calls owned frame _) fresh
-              (checkLeafBody_sound externs covered within nextReady nextChecked)
-        | _ => simp at front
-      · exact .covered (covered ready rest)
+        returnType caller signatures frame finalHeadroom P functions extra start owned code :=
+  fun ready checked =>
+    checkLeafBodyAt_sound externs covered within
+      (fun enabled => absurd enabled Bool.false_ne_true) ready checked
 
 /-- `ModuleCallRunAt` reads the function map only at the called name: a run over `functions` is
 a run over every map `functions'` with the same entry at the name. -/
@@ -333,13 +420,15 @@ theorem leafExtern_elim {runtimeHeader : Program.HeaderBoundary}
 
 /-- **A module whose bodies pass the check with extern `let`s in front is a `CoveredLeafModule`,
 for all programs.** At the premises of `CoveredModule.of_checked`, when the body of every
-signature passes `checkLeafBody` on its owned parameters within a budget at most the cost of the
-signature, with a call check that is `CoveredCallsChecked` and an extern check that is
+signature passes `checkLeafBodyAt projections` on its owned parameters within a budget at most the
+cost of the signature, with a call check that is `CoveredCallsChecked` and an extern check that is
 `LeafExternsChecked` at its generated function (`checked`), the module is a `CoveredLeafModule`
-at the function map `functions` and the premise `extra` (`checkLeafBody_sound`, whose body after
-the extern `let`s is `CoveredRunReady` by `checkCoveredBody_sound` raised to the cost by
-`CoveredRunReady.mono`). -/
-theorem CoveredLeafModule.of_checked {P : List (Decl .impure)}
+at the function map `functions` and the premise `extra` (`checkLeafBodyAt_sound`, whose body after
+the `let`s in front is `CoveredRunReady` by `checkCoveredBody_sound` raised to the cost by
+`CoveredRunReady.mono`, and whose projection facts are the first three of `lets`, the emitted
+function names of the generated callee and the Nat literal target compatibility of its
+declaration). -/
+theorem CoveredLeafModule.of_checked (projections : Bool) {P : List (Decl .impure)}
     {signatures : Name → Option (CountedSignature certified program runtime)}
     {functions : Name → Option Clight.Function}
     {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
@@ -384,7 +473,7 @@ theorem CoveredLeafModule.of_checked {P : List (Decl .impure)}
         LeafExternsChecked program runtime projectionIds primitives
           signature.callee.directContext signature.callee.lowered.function P functions extra
           extern ∧
-        checkLeafBody signature.callee.directContext call extern fuel budget steps
+        checkLeafBodyAt projections signature.callee.directContext call extern fuel budget steps
           (CertiLean.Runtime.ownedArguments
             (signature.callee.declaration.params.toList.map (·.borrow))
             (signature.callee.declaration.params.toList.map (·.fvarId)))
@@ -403,23 +492,27 @@ theorem CoveredLeafModule.of_checked {P : List (Decl .impure)}
           currentFunction := signature.callee.declaration.name
           currentParameters := signature.callee.declaration.params } := by
       rw [signature.callee.context_eq, signature.baseContext_eq]
-    exact checkLeafBody_sound externs
+    exact checkLeafBodyAt_sound externs
       (fun ready accepted =>
         (checkCoveredBody_sound (frame := frame) includes decrementRefinement incrementHeader
           decrementHeader lets ⟨⟨_, directContext_eq⟩, literals.1, literals.2⟩ constructors calls
           headroom ready accepted).mono (Nat.add_le_add_left within headroom))
-      (Nat.le_trans within (Nat.le_add_left _ _)) signature.callee.returnTypesReady body
+      (Nat.le_trans within (Nat.le_add_left _ _))
+      (fun _ => ⟨lets.1, lets.2.1, lets.2.2.1, ⟨signature.callee.functionNames⟩,
+        programNatLiteralTargetCompatibilityAtDeclaration certified directContext_eq rfl⟩)
+      signature.callee.returnTypesReady body
 
 /-- **A module whose declarations have generated callees whose bodies pass the check with extern
 `let`s in front has signatures that make it a `CoveredLeafModule`, for all programs.** As
-`CoveredModule.exists_of_callees`, with `checkLeafBody` in place of `checkCoveredBody`: every
-declaration `d` of `P` has a generated callee whose body passes `checkLeafBody` with the call check
-of the call table `module` and the extern check `extern callee` within a budget at most
-`costs d.name` (`callees`), and every extern check `extern callee` is `LeafExternsChecked` at the
-generated function of `callee`, the function map `externFunctions` and the premise `extra`
-(`externs`). Then the signatures of `CountedSignature.exists_of_callees` make `P` a
-`CoveredLeafModule` at `externFunctions` and `extra` (`CoveredLeafModule.of_checked`). -/
-theorem CoveredLeafModule.exists_of_callees {P : List (Decl .impure)}
+`CoveredModule.exists_of_callees`, with `checkLeafBodyAt projections` in place of
+`checkCoveredBody`: every declaration `d` of `P` has a generated callee whose body passes
+`checkLeafBodyAt projections` with the call check of the call table `module` and the extern check
+`extern callee` within a budget at most `costs d.name` (`callees`), and every extern check
+`extern callee` is `LeafExternsChecked` at the generated function of `callee`, the function map
+`externFunctions` and the premise `extra` (`externs`). Then the signatures of
+`CountedSignature.exists_of_callees` make `P` a `CoveredLeafModule` at `externFunctions` and
+`extra` (`CoveredLeafModule.of_checked projections`). -/
+theorem CoveredLeafModule.exists_of_callees (projections : Bool) {P : List (Decl .impure)}
     {functions externFunctions : Name → Option Clight.Function}
     {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (callProfile : BodyProfile program runtime projectionIds runtimeHeader primitives)
@@ -434,8 +527,8 @@ theorem CoveredLeafModule.exists_of_callees {P : List (Decl .impure)}
       callee.declaration = d ∧ callee.baseContext = resolved.context runtimeBoundary ∧
         functions d.name = some callee.lowered.function ∧
         ∃ fuel budget steps, budget ≤ costs d.name ∧
-          checkLeafBody callee.directContext (module.coveredCall callProfile P callee costs)
-            (extern callee) fuel budget steps
+          checkLeafBodyAt projections callee.directContext
+            (module.coveredCall callProfile P callee costs) (extern callee) fuel budget steps
             (CertiLean.Runtime.ownedArguments (d.params.toList.map (·.borrow))
               (d.params.toList.map (·.fvarId)))
             callee.code = true)
@@ -479,16 +572,18 @@ theorem CoveredLeafModule.exists_of_callees {P : List (Decl .impure)}
   obtain ⟨signatures, declaration_eq, primitive, distinct, good, covers, members, member⟩ :=
     CountedSignature.exists_of_callees (certified := certified) costs
       (fun callee => ∃ fuel budget steps, budget ≤ costs callee.declaration.name ∧
-        checkLeafBody callee.directContext (module.coveredCall callProfile P callee costs)
-          (extern callee) fuel budget steps (CertiLean.Runtime.ownedArguments
+        checkLeafBodyAt projections callee.directContext
+          (module.coveredCall callProfile P callee costs) (extern callee) fuel budget steps
+          (CertiLean.Runtime.ownedArguments
             (callee.declaration.params.toList.map (·.borrow))
             (callee.declaration.params.toList.map (·.fvarId))) callee.code = true)
       (fun d mem => by
         obtain ⟨callee, rfl, base, lookup, checked⟩ := callees d mem
         exact ⟨callee, rfl, base, lookup, checked⟩)
       nodup mapped primitive distinct
-  refine ⟨signatures, CoveredLeafModule.of_checked input_eq declaration_eq primitive distinct
-    includes decrementRefinement incrementHeader decrementHeader lets literals constructors ?_,
+  refine ⟨signatures, CoveredLeafModule.of_checked projections input_eq declaration_eq primitive
+    distinct includes decrementRefinement incrementHeader decrementHeader lets literals
+    constructors ?_,
     members, fun name signature some_eq => ⟨⟨_, member name signature some_eq,
       (good name signature some_eq).2.1⟩, (good name signature some_eq).1⟩⟩
   intro name signature some_eq

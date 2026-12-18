@@ -6,6 +6,8 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Contract.OnceModule
 import CertiLean.Runtime.Contract.HeaderWarmShaped
 import CertiLean.Runtime.Contract.OnceShapedTails
+import CertiLean.Simulation.Concrete.Body.ScalarFreeRun
+import CertiLean.Simulation.Concrete.Jump.ShapedCallsRun
 
 /-!
 # The contract module route with once reads and shaped members
@@ -21,6 +23,11 @@ of the cells. A member may instead call itself in tail position when its body ca
 member of the module: it is then certified alone, at a function map without its own name, by the
 counted shaped validator with self tail calls (`closedCallRunShapedTailsAtWarm_of_ready`). It holds
 for every program, every module and every table of once cells.
+
+`tailLeaf` gives the premises of that alternative other than the shapes and the certificate of the
+body from checks that the kernel decides: distinct names in the module and `letsAll` of
+`letCallsOnly` at the member's own name and the names of no member, at the function map without
+the member's name (`functionsWithout`).
 -/
 
 namespace CertiLean.EndToEnd
@@ -288,6 +295,75 @@ theorem contractOnceShapedModuleCallRefinesOver_of_ready
       (primitiveRuns entry entryHeap)
       fun name _ found => storedUnmapped name (Option.isSome_iff_exists.mpr ⟨_, found⟩))
     member isCode mapped
+
+/-- Whether the `let` `declaration` applies (`fap`) only names that pass `allowed` and applies no
+function partially (`pap`). -/
+def letCallsOnly (allowed : Name → Bool) (declaration : LetDecl .impure) : Bool :=
+  match declaration.value with
+  | .fap callee _ => allowed callee
+  | .pap .. => false
+  | _ => true
+
+/-- A `let` that passes `letCallsOnly allowed` applies only names that pass `allowed` and applies
+no function partially (`Source.LetCallsIn`), for every predicate `allowed` and `let`. -/
+theorem letCallsOnly_sound {allowed : Name → Bool} {declaration : LetDecl .impure}
+    (checked : letCallsOnly allowed declaration = true) :
+    Source.LetCallsIn (fun name => allowed name = true) (fun _ => False) declaration := by
+  constructor
+  · intro callee arguments value
+    simpa [letCallsOnly, value] using checked
+  · intro callee arguments value
+    simp [letCallsOnly, value] at checked
+
+/-- The function map `functions` without the name `name`: none at `name`, `functions` elsewhere. -/
+def functionsWithout (name : Name) (functions : Name → Option Clight.Function) :
+    Name → Option Clight.Function :=
+  fun other => if other = name then none else functions other
+
+/-- **A member that calls only itself and names of no member.** For a member `d` of a list `P` of
+declarations of distinct names (`namesNodup`), whose body `code` passes `letsAll` of
+`letCallsOnly` at the name of `d` and the names of no declaration of `P` (`leaves`), every function
+map `functions`, every proposition `A` that holds and every predicate `Ready` of function maps
+that holds of `functionsWithout d.name functions`: `d` is the only declaration of `P` of its name,
+every `let` of `code` applies only the name of `d` or names of no declaration of `P` and applies no
+function partially, `A` holds, and some function map with no function at the name of `d` that maps
+every name only to the function `functions` maps it to has `Ready`. At `A` the shapes of the module
+`[d]` and at `Ready` the certificate of the body of `d` alone, these are the premises of the second
+alternative of `callees` in
+`Closing.Input.CalleeEntryReady.contractOnceShapedModuleCallRefinesTied_linked`. -/
+theorem tailLeaf {P : List (Decl .impure)} {d : Decl .impure} {code : Code .impure}
+    (namesNodup : (P.map (·.name)).Nodup) (member : d ∈ P)
+    (leaves :
+      letsAll
+          (letCallsOnly fun name =>
+            decide (name = d.name) || P.all fun d' => !decide (d'.name = name))
+          code = true)
+    {functions : Name → Option Clight.Function} {A : Prop}
+    {Ready : (Name → Option Clight.Function) → Prop} (holds : A)
+    (ready : Ready (functionsWithout d.name functions)) :
+    (∀ d' ∈ P, d'.name = d.name → d' = d) ∧
+      LetsHold
+        (Source.LetCallsIn (fun name => name = d.name ∨ ∀ d' ∈ P, d'.name ≠ name) fun _ => False)
+        code ∧
+      A ∧
+      ∃ functions' : Name → Option Clight.Function, functions' d.name = none ∧
+        (∀ name function, functions' name = some function → functions name = some function) ∧
+        Ready functions' := by
+  refine ⟨fun _ other same => eq_of_mem_of_map_nodup namesNodup other member same,
+    Source.Ownership.Invariant.LetsHold.imp (fun declaration checked => ?_) code
+      (letsAll_sound code leaves),
+    holds, functionsWithout d.name functions, by simp [functionsWithout],
+    fun name function found => ?_, ready⟩
+  · obtain ⟨calls, partials⟩ := letCallsOnly_sound checked
+    refine ⟨fun callee arguments value => ?_, partials⟩
+    have allowed := calls callee arguments value
+    simp only [Bool.or_eq_true, decide_eq_true_eq, List.all_eq_true, Bool.not_eq_true',
+      decide_eq_false_iff_not] at allowed
+    exact allowed
+  · unfold functionsWithout at found
+    split at found
+    · cases found
+    · exact found
 
 namespace Closing.Input
 

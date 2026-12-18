@@ -497,12 +497,13 @@ def bodyTailCandidate? (declaration : Decl .impure) (headerNames : Array (Option
       tailCode? := some code, tailBody := true, headerCalls, selfCalls := outside }
 
 /-- The counted member for the declaration `declaration`: when its body is a candidate of
-`tailCandidate?`, the member with the tree shape with the layouts of the constructors of that
-candidate, in its order, and its recursive positions, with `tail`; `none` otherwise, also when the
-candidate has the shape `ObjectShape.treeAt` (`Candidate.treeEntries`), which a member does not
-claim. -/
-def countedMember? (declaration : Decl .impure) : MetaM (Option Module.ShapedMember) := do
-  let some candidate ← tailCandidate? declaration | return none
+`tailCandidate?` (at the call targets `headerNames`), the member with the tree shape with the
+layouts of the constructors of that candidate, in its order, and its recursive positions, with
+`tail`; `none` otherwise, also when the candidate has the shape `ObjectShape.treeAt`
+(`Candidate.treeEntries`), which a member does not claim. -/
+def countedMember? (declaration : Decl .impure) (headerNames : Array (Option Name) := #[]) :
+    MetaM (Option Module.ShapedMember) := do
+  let some candidate ← tailCandidate? declaration (headerNames := headerNames) | return none
   unless candidate.treeEntries.isEmpty do return none
   let some first := candidate.constructors.head? | return none
   let some (.ctorInfo info) := (← getEnv).find? first.name | return none
@@ -520,15 +521,20 @@ on a byte, without field reads, calls of `lean.h` other than those among `target
 (`Candidate.headerCalls`) or claims of other parameters; `none` otherwise. When the body calls the
 declaration itself on a local of an object field of the parameter at a position of
 `recursiveFields` (`Module.treeLocals`), the member has the tree shape with the layouts of all the
-constructors of the type (`typeConstructors?`) and those positions. When the body calls the
+constructors of the type (`typeConstructors?`) and those positions. Else, when the body passes
+such a local (`Module.treeLocals` at the positions of `trees`) or the parameter itself at the
+parameter of a member of `trees` with the tree shape, of the same type and with every constructor of the object `cases`
+among its own, the member has that member's tree shape. When the body calls the
 declaration itself in tail position (`SelfTail.tailCall`), the member has `tail`. With `others`,
 the arms of the object `cases` may have object `cases` on other parameters (`candidate?` at
 `otherCases`), which the member claims with all the constructors of their types
-(`Module.ShapedMember.others`). -/
+(`Module.ShapedMember.others`). With `counts`, the increments and decrements need not be
+persistent (for a route whose validator takes count steps). -/
 def memberShape? (declaration : Decl .impure) (code : Code .impure)
-    (targetNames : Array (Option Name)) (others : Bool := false) :
+    (targetNames : Array (Option Name)) (others : Bool := false) (counts : Bool := false)
+    (trees : List Module.ShapedMember := []) :
     MetaM (Option Module.ShapedMember) := do
-  unless Module.persistentCounts code do return none
+  unless counts || Module.persistentCounts code do return none
   let some candidate ← candidate? declaration.params code targetNames (otherCases := others)
     | return none
   if candidate.field || candidate.headerCalls || candidate.counted || candidate.scalarReads ||
@@ -546,6 +552,16 @@ def memberShape? (declaration : Decl .impure) (code : Code .impure)
   let tree := { member with constructors := all, recursive := some recursive }
   let fields := Module.treeLocals recursive [candidate.discriminant] code
   if (treeArguments [tree] code).any (fields.contains ·.1) then return some tree
+  let passed := trees.find? fun other => other.typeName == info.induct &&
+    candidate.constructors.all other.constructors.contains &&
+    match other.recursive with
+    | some positions =>
+        let fields := Module.treeLocals positions [candidate.discriminant] code
+        (treeArguments [other] code).any fun (argument, _) =>
+          argument == candidate.discriminant || fields.contains argument
+    | none => false
+  if let some other := passed then
+    return some { member with constructors := other.constructors, recursive := other.recursive }
   return some member
 
 /-- The candidate of the shaped route for the declaration `declaration` whose body calls the

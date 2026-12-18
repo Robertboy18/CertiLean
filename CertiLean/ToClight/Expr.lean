@@ -607,8 +607,7 @@ theorem lowerExpr_preservesRelation
     rw [lowerLValue]
     exact (getLocal_preservesRelation name).bind fun binding =>
       match binding.kind with
-      | .variable => PreservesRelation.pure _
-      | .temporary => PreservesRelation.pure _
+      | .variable | .temporary => PreservesRelation.pure _
   case case19 =>
     intro name type
     rw [lowerLValue]
@@ -750,8 +749,7 @@ theorem lowerLValue_preservesRelation
     rw [lowerLValue]
     exact (getLocal_preservesRelation name).bind fun binding =>
       match binding.kind with
-      | .variable => PreservesRelation.pure _
-      | .temporary => PreservesRelation.pure _
+      | .variable | .temporary => PreservesRelation.pure _
   case case19 =>
     intro name type
     rw [lowerLValue]

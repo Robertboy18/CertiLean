@@ -9,23 +9,25 @@ import CertiLean.Tactic.Axioms
 /-!
 # Tests for the check of a covered body with extern `let`s in front
 
-Scope: `checkLeafBody` and `checkLeafBody_sound` at one extern check, `natAddExtern`, which
-accepts the `let`s of `Nat.add` on two locals, and two bodies.
+Scope: `checkLeafBody`, `checkLeafBodyAt` and `checkLeafBody_sound` at one extern check,
+`natAddExtern`, which accepts the `let`s of `Nat.add` on two locals, and two bodies.
 
 * `sum_accepted`: `checkLeafBody` accepts `let z := Nat.add x y; return z` (`sumBody`) on no owned
   local at every direct context: the extern `let` is in front, and `return z` of the owned `z`
   passes `checkCoveredBody`.
 * `late_rejected`: it rejects `let w := x.0; let z := Nat.add x y; return z` (`lateBody`): the
   projection is a covered node, and the check of the covered body takes no extern `let` after it.
+* `late_accepted`: `checkLeafBodyAt true`, which also takes projection `let`s in front, accepts
+  `lateBody` on no owned local at every direct context, with two `let`s in front.
 * `sum_leafReady`: `checkLeafBody_sound` at `sumBody`: for every extern check proof of
   `natAddExtern` and every covered check with the conclusion of `checkCoveredBody_sound`, the body
   is `CoveredLeafReady` from `finalHeadroom + 1`.
 * `none_leafReady`: `checkLeafBody_sound` at the extern check that accepts nothing
   (`LeafExternsChecked.none`), a satisfiable instance of the premise `externs`.
-* `checked_none`: the premise `checked` of `CoveredLeafModule.of_checked` at a signature, from the
-  one of `CoveredModule.of_checked`, at that extern check and no extern `let`.
-* `exists_empty`: `CoveredLeafModule.exists_of_callees` at the empty module and that extern check,
-  an instance of its premises `externs` and `callees`.
+* `checked_none`: the premise `checked` of `CoveredLeafModule.of_checked false` at a signature, from
+  the one of `CoveredModule.of_checked`, at that extern check and no extern `let`.
+* `exists_empty`: `CoveredLeafModule.exists_of_callees false` at the empty module and that extern
+  check, an instance of its premises `externs` and `callees`.
 -/
 
 namespace CertiLeanTest.Heap.CoveredLeafCheck
@@ -71,6 +73,11 @@ covered node is not taken. -/
 theorem late_rejected (context : Direct.Context) (steps : Nat) :
     checkLeafBody context (fun _ _ => none) natAddExtern 3 1 steps [] lateBody = false := by
   cases steps <;> rfl
+
+/-- `checkLeafBodyAt true` accepts `lateBody` on no owned local at every direct context: the
+projection `let w := x.0` at an object type, then the extern `let`, then `return z`. -/
+theorem late_accepted (context : Direct.Context) :
+    checkLeafBodyAt true context (fun _ _ => none) natAddExtern 3 1 2 [] lateBody = true := rfl
 
 variable {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
@@ -123,8 +130,8 @@ theorem none_leafReady {finalHeadroom fuel budget steps : Nat} {owned : List FVa
   checkLeafBody_sound LeafExternsChecked.none covered (Nat.le_add_left budget finalHeadroom)
     ready checked
 
-/-- The premise `checked` of `CoveredLeafModule.of_checked` at a signature follows from the one of
-`CoveredModule.of_checked`, at the extern check that accepts nothing and no extern `let`. -/
+/-- The premise `checked` of `CoveredLeafModule.of_checked false` at a signature follows from the
+one of `CoveredModule.of_checked`, at the extern check that accepts nothing and no extern `let`. -/
 theorem checked_none {signature : CountedSignature certified program runtime}
     (checked :
       ∃ (call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat))
@@ -152,7 +159,7 @@ theorem checked_none {signature : CountedSignature certified program runtime}
   let ⟨call, fuel, budget, within, calls, body⟩ := checked
   ⟨call, fun _ _ => none, fuel, budget, 0, within, calls, LeafExternsChecked.none, body⟩
 
-/-- `CoveredLeafModule.exists_of_callees` at the empty module, the extern check that accepts
+/-- `CoveredLeafModule.exists_of_callees false` at the empty module, the extern check that accepts
 nothing and a call table over the empty function map, at the facts of a profile whose covered
 check passes. -/
 theorem exists_empty
@@ -170,7 +177,7 @@ theorem exists_empty
   obtain ⟨includes, decrementRefinement, ⟨incrementHeader⟩, ⟨decrementHeader⟩, lets, literals,
     constructors⟩ := BodyProfile.facts_of_covered covered
   obtain ⟨signatures, leaf, -⟩ :=
-    CoveredLeafModule.exists_of_callees (P := []) (resolved := resolved)
+    CoveredLeafModule.exists_of_callees false (P := []) (resolved := resolved)
       (runtimeBoundary := runtimeBoundary)
       callProfile module costs (fun _ _ _ => none) (fun _ => LeafExternsChecked.none) input_eq
       (fun _ member => by cases member) List.nodup_nil (fun _ _ lookup => by cases lookup)

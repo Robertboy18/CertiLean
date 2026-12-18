@@ -134,22 +134,11 @@ def CoveredEntryRefinesWarm (above : (Block → Prop) → BlockAllocation → Me
           (∀ block, reserved block → (inputs.image.target initialMemory).1.validBlock block) →
           allocation.embedding.Avoids reserved →
           above reserved allocation (inputs.image.target initialMemory).1 →
-          ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
-            Source.closedCall (rt := CertiLean.Runtime.model primitives) P primitives.call
-                Source.Model.enter Source.Model.leave name inputs.sources inputs.image.source
-                finalState result →
-            ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
-              continuation.IsCall →
-              ∃ resultValue finalMemory finalAllocation traces,
-                ClightSemantics.Steps (clightModel program runtime)
-                    (Clight1FunctionEntry program runtime)
-                    (.calling (.internal signature.callee.lowered.function)
-                      (inputs.targets initialMemory) continuation
-                      (inputs.image.target initialMemory).1)
-                    traces
-                    (.returning resultValue continuation.callContinuation finalMemory) ∧
-                  allocation.Extends finalAllocation ∧
-                  finalAllocation.ValueRelation result resultValue
+          HeapCallPost program runtime
+              (Source.closedCall (rt := CertiLean.Runtime.model primitives) P primitives.call
+                  Source.Model.enter Source.Model.leave name inputs.sources inputs.image.source)
+              signature.callee.lowered.function (inputs.targets initialMemory)
+              (inputs.image.target initialMemory).1 allocation
 
 /-- **Every signature of a covered read module has the claim of the covered read route from warm
 worlds, for all programs.** For a `CoveredReadModule above` `P` and a name that `signatures` maps
@@ -371,23 +360,12 @@ def CoveredEntryRefinesWarmFrom (above : (Block → Prop) → BlockAllocation �
             (HeapImage.targetFrom baseMemory objects image).1.validBlock block) →
           allocation.embedding.Avoids reserved →
           above reserved allocation (HeapImage.targetFrom baseMemory objects image).1 →
-          ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
-            Source.closedCall (rt := CertiLean.Runtime.model primitives) P primitives.call
-                Source.Model.enter Source.Model.leave name (values.map ImageValue.source)
-                (HeapImage.sourceFrom base image) finalState result →
-            ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
-              continuation.IsCall →
-              ∃ resultValue finalMemory finalAllocation traces,
-                ClightSemantics.Steps (clightModel program runtime)
-                    (Clight1FunctionEntry program runtime)
-                    (.calling (.internal signature.callee.lowered.function)
-                      (values.map
-                        (ImageValue.target (HeapImage.targetFrom baseMemory objects image).2))
-                      continuation (HeapImage.targetFrom baseMemory objects image).1)
-                    traces
-                    (.returning resultValue continuation.callContinuation finalMemory) ∧
-                  allocation.Extends finalAllocation ∧
-                  finalAllocation.ValueRelation result resultValue
+          HeapCallPost program runtime
+              (Source.closedCall (rt := CertiLean.Runtime.model primitives) P primitives.call
+                  Source.Model.enter Source.Model.leave name (values.map ImageValue.source)
+                  (HeapImage.sourceFrom base image)) signature.callee.lowered.function
+              (values.map (ImageValue.target (HeapImage.targetFrom baseMemory objects image).2))
+              (HeapImage.targetFrom baseMemory objects image).1 allocation
 
 /-- **Every signature of a covered read module has the claim of the covered read route from warm
 worlds after a caller state, for all programs.** For a `CoveredReadModule above` `P` and a name

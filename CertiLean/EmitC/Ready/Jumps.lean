@@ -668,54 +668,8 @@ open Lean.Compiler.LCNF
 
 namespace EmitC.Readiness.CodeJumpTypesReady
 
-/-- `CodeJumpTypesReady` of a `uset` node implies `CodeJumpTypesReady` of its continuation. -/
-theorem usizeSet_next
-    (ready :
-      CodeJumpTypesReady context
-        (.uset objectId index valueId next)) :
-    CodeJumpTypesReady context next := by
-  cases ready
-  assumption
-
-/-- `CodeJumpTypesReady` of an `sset` node implies `CodeJumpTypesReady` of its continuation. -/
-theorem scalarSet_next
-    (ready :
-      CodeJumpTypesReady context
-        (.sset objectId index offset valueId type next)) :
-    CodeJumpTypesReady context next := by
-  cases ready
-  assumption
-
-/-- `CodeJumpTypesReady` of an `inc` node implies `CodeJumpTypesReady` of its continuation. -/
-theorem increment_next
-    (ready :
-      CodeJumpTypesReady context
-        (.inc objectId count check persistent next)) :
-    CodeJumpTypesReady context next := by
-  cases ready
-  assumption
-
-/-- `CodeJumpTypesReady` of a `dec` node implies `CodeJumpTypesReady` of its continuation. -/
-theorem decrement_next
-    (ready :
-      CodeJumpTypesReady context
-        (.dec objectId count check persistent knownObjects next)) :
-    CodeJumpTypesReady context next := by
-  cases ready
-  assumption
-
-/-- `CodeJumpTypesReady` of a `cases` node implies `CodeJumpTypesReady` of the alternative body that `selectAlt?`
-selects for `tag`. -/
-theorem cases_selected
-    (ready :
-      CodeJumpTypesReady context (.cases caseInfo))
-    (selection :
-      selectAlt? tag caseInfo.alts.toList = some body) :
-    CodeJumpTypesReady context body := by
-  cases ready with
-  | cases alternativesReady =>
-      exact selectAlt?_of_forall (fun _ _ ready => by cases ready; assumption)
-        (fun _ ready => by cases ready; assumption) alternativesReady selection
+field_inversions CodeJumpTypesReady usizeSet.hnext scalarSet.hnext increment.hnext decrement.hnext
+case_selection CodeJumpTypesReady
 
 end EmitC.Readiness.CodeJumpTypesReady
 

@@ -25,11 +25,11 @@ primitive set:
   (`LetPreserves`), when the literal and boxing steps of the primitives are the concrete ones and,
   at `calls = true`, their calls are shaped (`CallsShaped`); at `calls = false` the calls of the
   primitives are arbitrary.
-* `constructorShaped shapes discriminant`: a Boolean test that `shapes` claims a constructor or
-  tree shape for `discriminant` that implies a constructor shape. `constructorShaped_sound`: then
-  every state with the invariant reads an `ObjectTagDiscriminant` value from `discriminant`,
-  the premise of the object `cases` step `JoinBodyReady.objectCases`
-  (`HeapInvariant.discriminantShape`).
+* `constructorShaped shapes discriminant`: a Boolean test that `shapes` claims a constructor,
+  tree, `treeAt` or typed shape for `discriminant` that implies a constructor shape.
+  `constructorShaped_sound`: then every state with the invariant reads an
+  `ObjectTagDiscriminant` value from `discriminant`, the premise of the object `cases` step
+  `JoinBodyReady.objectCases` (`HeapInvariant.discriminantShape`).
 * `JoinBodyReady.checkShaped_sound`: a body that `JoinBodyReady.checkWith` accepts with these
   three tests (joins whose parameters `shapes` does not claim, `let`s that `letShapedWith`
   accepts, object `cases` on locals that `constructorShaped` accepts) is certified by
@@ -54,12 +54,18 @@ theorem ParametersShaped.unclaimed {context : ShapeContext} (heap : CertiLean.Ru
   | [], _, _ | _ :: _, [], _ => trivial
 
 /-- `constructorShaped shapes discriminant`: `shapes` claims for `discriminant` a constructor
-shape, or a tree shape that implies the constructor shape of its layouts. -/
+shape, or a tree, `treeAt` or typed shape that implies the constructor shape of its layouts (of
+the layouts of its type for a typed shape). -/
 def constructorShaped (shapes : ShapeContext) (discriminant : FVarId) : Bool :=
   match shapes discriminant with
   | some (.constructor _) => true
   | some (.tree layouts recursive) =>
       ShapeImplies (some (.tree layouts recursive)) (some (.constructor layouts))
+  | some (.treeAt entries tag) =>
+      ShapeImplies (some (.treeAt entries tag)) (some (.constructor (entries.map (·.1))))
+  | some (.typed table type) =>
+      ShapeImplies (some (.typed table type))
+        (some (.constructor ((table[type]?.getD []).map (·.1))))
   | _ => false
 
 /-- **The discriminant premise of object `cases` from the shape test.** When
@@ -77,6 +83,12 @@ theorem constructorShaped_sound {shapes : ShapeContext} {discriminant : FVarId}
       (by rw [claimed]; exact ShapeImplies.refl _)
   · rename_i layouts recursive claimed
     exact HeapInvariant.discriminantShape (layouts := layouts) (by rw [claimed]; exact shaped)
+  · rename_i entries tag claimed
+    exact HeapInvariant.discriminantShape (layouts := entries.map (·.1))
+      (by rw [claimed]; exact shaped)
+  · rename_i table type claimed
+    exact HeapInvariant.discriminantShape (layouts := (table[type]?.getD []).map (·.1))
+      (by rw [claimed]; exact shaped)
   · cases shaped
 
 /-- `letShapedWith P signature shapes calls destination value`: `letShapeOk` accepts `value` for

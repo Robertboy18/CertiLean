@@ -22,13 +22,11 @@ import CertiLean.Simulation.Concrete.Jump.Nested
   is matched by the call of its generated function, which returns a related value. It is
   `CoveredModule.joinsReturning_of_imageArguments` with its premise `ready` from
   `CoveredJoinsReady.of_checkOnAt` and its entry fact from `JoinsFact.of_imageArguments` and
-  `FieldShapes.of_imageArguments`, for all programs. `CoveredModule.joinsReturning_of_checked` is
-  its instance at `boxes = false`.
+  `FieldShapes.of_imageArguments`, for all programs.
 * `Closing.Input.coveredJoinsModuleRefinesAt`: the same claim for a callee of the C file of a
   certify input evaluated with the inline-closure header, with every runtime fact of the claim
   discharged at that header (the exclusivity chain by `ExclusiveChain.of_inlineBuild`, the
-  tagged box facts by `Closing.Input.inlineTaggedBoxFacts`), for every `boxes`;
-  `Closing.Input.coveredJoinsModuleRefines` is its instance at `boxes = false`.
+  tagged box facts by `Closing.Input.inlineTaggedBoxFacts`), for every `boxes`.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -187,26 +185,12 @@ theorem CoveredModule.joinsReturning_of_checkedAt
       ArgumentsCasted program runtime (inputs.image.target initialMemory).1
         (top.lowered.function.parameters.map Prod.snd)
         (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))) :
-    ∃ allocation,
-      HeapBoundary ids.release.projection (LocalBlock HeapImage.noLocals) (fun _ => none)
-          (headroom + cost) allocation inputs.image.source
-          (inputs.image.target initialMemory).1 ∧
-        ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
-          Source.closedCall (rt := Runtime.model primitives) P primitives.call
-              Source.Model.enter Source.Model.leave top.declaration.name inputs.sources
-              inputs.image.source finalState result →
-          ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
-            continuation.IsCall →
-            ∃ resultValue finalMemory finalAllocation traces,
-              ClightSemantics.Steps (clightModel program runtime)
-                  (Clight1FunctionEntry program runtime)
-                  (.calling (.internal top.lowered.function)
-                    (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))
-                    continuation (inputs.image.target initialMemory).1)
-                  traces
-                  (.returning resultValue continuation.callContinuation finalMemory) ∧
-                allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue := by
+    HeapCallReturns program runtime ids.release.projection (headroom + cost) inputs.image.source
+        (inputs.image.target initialMemory).1
+        (Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+          Source.Model.leave top.declaration.name inputs.sources inputs.image.source)
+        top.lowered.function
+        (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory)) := by
   obtain ⟨header⟩ := lets.2.2.2.2
   obtain ⟨objectSetHeader⟩ := constructors.2.1
   obtain ⟨setters⟩ := constructors.2.2.2.1
@@ -242,144 +226,6 @@ theorem CoveredModule.joinsReturning_of_checkedAt
           fieldsFit argumentShapes binding covered,
         FieldShapes.of_imageArguments inputs top.parametersNodup argumentFields binding⟩)
     unshared casted
-
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.CompCert.V318.Concrete.Laws in
-open CertiLean.Simulation.Concrete.Heap in
-open CertiLean.Source.Ownership.Invariant (ImageUnshared) in
-/-- `CoveredModule.joinsReturning_of_checkedAt` at `boxes = false`: a checked body whose object
-`cases` arms may declare reset blocks, which passes `checkCoveredJoinsOn … resetCalls`, returns at
-the top level on placed arguments (claim level 1, all programs). -/
-theorem CoveredModule.joinsReturning_of_checked
-    {P : List (Decl .impure)} {ids : DataRuntimeHeaderClight.Identifiers}
-    {signatures : Name → Option (CountedSignature certified program runtime)}
-    (module : CoveredModule ids.release.projection primitives P signatures)
-    (top : JoinedCallee program runtime)
-    (baseContext_eq : top.baseContext = resolved.context runtimeBoundary)
-    (layer : ObjectTagLayer program runtime)
-    (unique : ∀ d ∈ P, d.name = top.declaration.name → d = top.declaration)
-    (notPrimitive :
-      ∀ arguments state finalState result,
-        ¬ primitives.call top.declaration.name arguments state finalState result)
-    (includes : RefCountRuntimeLayer.Includes runtime)
-    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
-    (incrementHeader :
-      OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (decrementHeader :
-      OwnershipDecrementHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
-        runtimeHeader)
-    (lets :
-      ids.release.projection = Program.GeneratedMainInlineHeader.identifiers.projection ∧
-        Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program ∧
-        program.composites = Laws.GeneratedMain.Clight1Execution.Layout.composites ∧
-        CertiLean.Runtime.BoxingRefinement primitives ∧
-        Nonempty
-          (Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader))
-    (literals :
-      CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64 ∧
-        Nonempty
-          (Clight1.LiteralRuntimeHeader.BoundaryCertificate LP64ClightContext.context
-            runtimeHeader))
-    (constructors :
-      ConstructorRuntimeLayer.Includes runtime program ids.release.projection ∧
-        Nonempty
-          (Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader) ∧
-        ScalarSetRuntimeLayer.Includes runtime program ∧
-        Nonempty (ScalarSetters program runtimeHeader) ∧ primitives.byteOrder = .little)
-    (exclusive :
-      DataRuntimeHeaderClight.ExclusiveBoundaryCertificate LP64ClightContext.context
-        runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
-    (objectLayout :
-      program.composites ids.release.projection.objectComposite =
-        some ids.release.projection.objectLayout)
-    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
-    (tagHeader :
-      SetTagHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (argumentsEnvironment :
-      ErasedLetProgramEnvironment certified program
-        runtime top.declaration top.directContext top.lowered.function)
-    (structural :
-      JumpStructuralEnvironment program runtime ids.release.projection top.directContext
-        top.lowered .stop
-        (some ⟨(top.declaration.params.toList.filter fun parameter => !parameter.type.isVoid),
-          top.code⟩))
-    {resetCalls : Bool}
-    (images :
-      resetCalls = true →
-        ∀ ⦃name : Name⦄ ⦃values : List CertiLean.Runtime.Value⦄
-          ⦃state finalState : CertiLean.Runtime.State⦄ ⦃result : CertiLean.Runtime.Value⦄,
-          Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
-              Source.Model.leave name values state finalState result →
-            CertiLean.Runtime.CallImages
-              (Source.closedCall (rt := Runtime.model primitives) P primitives.call
-                Source.Model.enter Source.Model.leave) 3 name values state finalState result)
-    (around :
-      resetCalls = true →
-        CertiLean.Runtime.CallContractAround (signatureFlagsCosts signatures)
-          (signatureObjects signatures)
-          (Source.closedCall (rt := Runtime.model primitives) P primitives.call
-            Source.Model.enter Source.Model.leave))
-    {call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat)}
-    (calls : CoveredCallsChecked top.directContext top.lowered.function signatures call)
-    {cost fuel : Nat} {shaped : List FVarId}
-    {layoutsOf : FVarId → Option (List ConstructorLayout)}
-    {fieldLayoutsOf : FVarId → Option (List (Nat × List ConstructorLayout))}
-    (checked :
-      checkCoveredJoinsOn top.directContext call resetCalls true cost shaped layoutsOf
-        fieldLayoutsOf
-        (CertiLean.Runtime.ownedArguments (top.declaration.params.toList.map (·.borrow))
-          (top.declaration.params.toList.map (·.fvarId))) [] fuel top.code = true)
-    (inputs : ImageArguments) (initialMemory : Memory.State) {headroom : Nat}
-    (room : 1 + (headroom + cost) < 2 ^ 31)
-    (typed : ParametersTyped top.declaration.params.toList inputs.sources)
-    (fits : ∀ payload, ImageValue.tagged payload ∈ inputs.values → payload < UInt32.size)
-    (fieldsFit :
-      ∀ object ∈ inputs.image, ∀ payload,
-        ImageValue.tagged payload ∈ object.objectFields → payload < UInt32.size)
-    (argumentShapes :
-      ∀ parameter argument, (parameter, argument) ∈ top.declaration.params.toList.zip
-          inputs.sources →
-        ∀ layouts, layoutsOf parameter.fvarId = some layouts →
-          ObjectShape.Holds inputs.image.source.heap (.constructor layouts) argument)
-    (argumentFields :
-      ∀ parameter argument, (parameter, argument) ∈ top.declaration.params.toList.zip
-          inputs.sources →
-        ∀ positions, fieldLayoutsOf parameter.fvarId = some positions →
-          ObjectShape.Holds inputs.image.source.heap (.fields positions) argument)
-    (unshared :
-      ImageUnshared inputs.image
-        (CertiLean.Runtime.ownedArguments
-          (top.declaration.params.toList.map (·.borrow)) inputs.values))
-    (casted :
-      ArgumentsCasted program runtime (inputs.image.target initialMemory).1
-        (top.lowered.function.parameters.map Prod.snd)
-        (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))) :
-    ∃ allocation,
-      HeapBoundary ids.release.projection (LocalBlock HeapImage.noLocals) (fun _ => none)
-          (headroom + cost) allocation inputs.image.source
-          (inputs.image.target initialMemory).1 ∧
-        ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
-          Source.closedCall (rt := Runtime.model primitives) P primitives.call
-              Source.Model.enter Source.Model.leave top.declaration.name inputs.sources
-              inputs.image.source finalState result →
-          ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
-            continuation.IsCall →
-            ∃ resultValue finalMemory finalAllocation traces,
-              ClightSemantics.Steps (clightModel program runtime)
-                  (Clight1FunctionEntry program runtime)
-                  (.calling (.internal top.lowered.function)
-                    (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))
-                    continuation (inputs.image.target initialMemory).1)
-                  traces
-                  (.returning resultValue continuation.callContinuation finalMemory) ∧
-                allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue :=
-  module.joinsReturning_of_checkedAt top baseContext_eq layer unique notPrimitive includes
-    decrementRefinement incrementHeader decrementHeader lets literals constructors exclusive
-    objectLayout namesNodup tagHeader argumentsEnvironment structural images around calls
-    (boxes := false) nofun checked inputs initialMemory room typed fits fieldsFit argumentShapes
-    argumentFields unshared casted
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -486,32 +332,16 @@ theorem coveredJoinsModuleRefinesAt (input : Input) (inline : input.inlineClosur
         (inputs.image.target initialMemory).1
         (callee.lowered.function.parameters.map Prod.snd)
         (nonvoidEntries callee.declaration.params.toList (inputs.targets initialMemory))) :
-    ∃ allocation,
-      HeapBoundary Program.GeneratedMainInlineHeader.identifiers.projection
-          (LocalBlock HeapImage.noLocals) (fun _ => none)
-          (headroom + budget) allocation inputs.image.source
-          (inputs.image.target initialMemory).1 ∧
-        ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
-          Source.closedCall
-              (rt := CertiLean.Runtime.model
-                (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))) P
-              (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).call
-              Source.Model.enter Source.Model.leave callee.declaration.name inputs.sources
-              inputs.image.source finalState result →
-          ∀ {continuation : ClightSemantics.Continuation
-              (clightModel (input.headerProgram inline) (input.headerRuntime inline))},
-            continuation.IsCall →
-            ∃ resultValue finalMemory finalAllocation traces,
-              ClightSemantics.Steps
-                  (clightModel (input.headerProgram inline) (input.headerRuntime inline))
-                  (Clight1FunctionEntry (input.headerProgram inline) (input.headerRuntime inline))
-                  (.calling (.internal callee.lowered.function)
-                    (nonvoidEntries callee.declaration.params.toList (inputs.targets initialMemory))
-                    continuation (inputs.image.target initialMemory).1)
-                  traces
-                  (.returning resultValue continuation.callContinuation finalMemory) ∧
-                allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue := by
+    HeapCallReturns (input.headerProgram inline) (input.headerRuntime inline)
+        Program.GeneratedMainInlineHeader.identifiers.projection (headroom + budget)
+        inputs.image.source (inputs.image.target initialMemory).1
+        (Source.closedCall
+          (rt := CertiLean.Runtime.model
+            (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)))
+          P (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).call Source.Model.enter
+          Source.Model.leave callee.declaration.name inputs.sources inputs.image.source)
+        callee.lowered.function
+        (nonvoidEntries callee.declaration.params.toList (inputs.targets initialMemory)) := by
   obtain ⟨includes, decrementRefinement, ⟨incrementHeader⟩, ⟨decrementHeader⟩, lets, literals,
       constructors⟩ :=
     BodyProfile.facts_of_covered
@@ -562,92 +392,6 @@ theorem coveredJoinsModuleRefinesAt (input : Input) (inline : input.inlineClosur
       (Source.Model.prims_closeCallsAt_frameOut (GlobalInfo.ofDecls P) P))
     calls (fun _ => input.inlineTaggedBoxFacts inline P) checked inputs initialMemory room typed
     fits fieldsFit argumentShapes argumentFields unshared casted
-
-/-- `coveredJoinsModuleRefinesAt` at `boxes = false`: a body that passes `checkCoveredJoinsOn`
-with `resetCalls = true` and `whole = true` has the covered claim at the certify input header. -/
-theorem coveredJoinsModuleRefines (input : Input) (inline : input.inlineClosure = true)
-    {P : List (Decl .impure)}
-    {signatures : Name → Option (CountedSignature input.programCertificate
-      (input.headerProgram inline) (input.headerRuntime inline))}
-    (module :
-      CoveredModule Program.GeneratedMainInlineHeader.identifiers.projection
-        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)) P signatures)
-    (nodup : (P.map (·.name)).Nodup)
-    (callee : JoinedCallee (input.headerProgram inline) (input.headerRuntime inline))
-    (baseContext_eq : callee.baseContext = input.resolved.context input.runtime)
-    (mem : callee.declaration ∈ P)
-    (member :
-      EmittedFunctionSectionMember input.resolved input.runtime callee.declaration
-        callee.placement)
-    (notBoxed :
-      ¬((input.resolved.context input.runtime).closureMaxArgs < callee.declaration.params.size ∧
-        member.info.boxedName = true))
-    {call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat)}
-    (calls : CoveredCallsChecked callee.directContext callee.lowered.function signatures call)
-    {fuel budget : Nat} {shaped : List FVarId}
-    {layoutsOf : FVarId → Option (List ConstructorLayout)}
-    {fieldLayoutsOf : FVarId → Option (List (Nat × List ConstructorLayout))}
-    (checked :
-      checkCoveredJoinsOn callee.directContext call true true budget shaped layoutsOf
-        fieldLayoutsOf
-        (CertiLean.Runtime.ownedArguments (callee.declaration.params.toList.map (·.borrow))
-          (callee.declaration.params.toList.map (·.fvarId))) [] fuel callee.code = true)
-    (notExtern : callee.declaration.name ∉ Source.primNames)
-    (inputs : ImageArguments) (initialMemory : Memory.State) {headroom : Nat}
-    (room : 1 + (headroom + budget) < 2 ^ 31)
-    (typed : ParametersTyped callee.declaration.params.toList inputs.sources)
-    (fits : ∀ payload, ImageValue.tagged payload ∈ inputs.values → payload < UInt32.size)
-    (fieldsFit :
-      ∀ object ∈ inputs.image, ∀ payload,
-        ImageValue.tagged payload ∈ object.objectFields → payload < UInt32.size)
-    (argumentShapes :
-      ∀ parameter argument, (parameter, argument) ∈ callee.declaration.params.toList.zip
-          inputs.sources →
-        ∀ layouts, layoutsOf parameter.fvarId = some layouts →
-          ObjectShape.Holds inputs.image.source.heap (.constructor layouts) argument)
-    (argumentFields :
-      ∀ parameter argument, (parameter, argument) ∈ callee.declaration.params.toList.zip
-          inputs.sources →
-        ∀ positions, fieldLayoutsOf parameter.fvarId = some positions →
-          ObjectShape.Holds inputs.image.source.heap (.fields positions) argument)
-    (unshared :
-      ImageUnshared inputs.image
-        (CertiLean.Runtime.ownedArguments
-          (callee.declaration.params.toList.map (·.borrow)) inputs.values))
-    (casted :
-      ArgumentsCasted (input.headerProgram inline) (input.headerRuntime inline)
-        (inputs.image.target initialMemory).1
-        (callee.lowered.function.parameters.map Prod.snd)
-        (nonvoidEntries callee.declaration.params.toList (inputs.targets initialMemory))) :
-    ∃ allocation,
-      HeapBoundary Program.GeneratedMainInlineHeader.identifiers.projection
-          (LocalBlock HeapImage.noLocals) (fun _ => none)
-          (headroom + budget) allocation inputs.image.source
-          (inputs.image.target initialMemory).1 ∧
-        ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
-          Source.closedCall
-              (rt := CertiLean.Runtime.model
-                (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))) P
-              (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).call
-              Source.Model.enter Source.Model.leave callee.declaration.name inputs.sources
-              inputs.image.source finalState result →
-          ∀ {continuation : ClightSemantics.Continuation
-              (clightModel (input.headerProgram inline) (input.headerRuntime inline))},
-            continuation.IsCall →
-            ∃ resultValue finalMemory finalAllocation traces,
-              ClightSemantics.Steps
-                  (clightModel (input.headerProgram inline) (input.headerRuntime inline))
-                  (Clight1FunctionEntry (input.headerProgram inline) (input.headerRuntime inline))
-                  (.calling (.internal callee.lowered.function)
-                    (nonvoidEntries callee.declaration.params.toList (inputs.targets initialMemory))
-                    continuation (inputs.image.target initialMemory).1)
-                  traces
-                  (.returning resultValue continuation.callContinuation finalMemory) ∧
-                allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue :=
-  coveredJoinsModuleRefinesAt (boxes := false) input inline module nodup callee baseContext_eq mem
-    member notBoxed calls checked notExtern inputs initialMemory room typed fits fieldsFit
-    argumentShapes argumentFields unshared casted
 
 end Closing.Input
 

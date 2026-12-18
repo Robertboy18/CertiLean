@@ -28,6 +28,9 @@ Scope: `Tactic.Header.NatArithRun.leafCovered_primLet` and `prim_leafPremises` a
   that function map is `LeafExternsChecked` at the same premise
   (`Tactic.Header.NatArithRun.leafExtern_checked` at the one operation `Nat.add`, whose premise
   `ops` is `functions_lookup`).
+* `natAdd_selectedExterns`: the same at `sliceProgram .add`, the map `selectedFunctions [.add]`
+  and a runtime with the data rules of `DataRuntime base` and the contracts at the route ghost
+  (`Tactic.Header.NatArithRun.selectedFunctions_ops`, `contractLayer_extend_includes`).
 -/
 
 namespace CertiLeanTest.Header.NatArithLeaf
@@ -38,7 +41,8 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.Tactic.Header.NatArithRun
 open CertiLean.EmitC.NatAddClight (clight1NatAddFunction)
 open CertiLeanTest.Header.NatArithBig (fullAddProgram ids pointer)
-open CertiLeanTest.Header.NatArithRun (routeRuntime natAdd_returns)
+open CertiLeanTest.Header.NatArithRun
+  (routeRuntime natAdd_returns sliceProgram slice_sliceProgram)
 
 /-- **The call premises of an extern `let` of `Nat.add`.** At `fullAddProgram` and
 `routeRuntime base entry entryHeap`, for every module `P` that declares no name whose canonical
@@ -138,8 +142,56 @@ theorem natAdd_leafExterns (base : Interface) (entry : BlockAllocation)
       (functions_lookup lookup).2 ▸ natAdd_returns base entry entryHeap, undeclared⟩)
     profile module directContext caller
 
-/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
+/-- The runtime of the data rules over `base` at `sliceProgram .add` and `projectionIds`, with the
+contracts of `Contract.NatArith.family` and then those of the layer at the route ghost
+`MpzGhost.withWord entry entryHeap` (the shape of `EndToEnd.headerNatArithRuntime`). -/
+noncomputable abbrev selectionRuntime (base : Interface) (entry : BlockAllocation)
+    (entryHeap : CertiLean.Runtime.Heap)
+    (projectionIds : CertiLean.EmitC.ProjectionHeaderClight.Identifiers) : Interface :=
+  ContractLayer.extend
+    (CertiLean.Tactic.Header.NatArithRun.extend
+      (DataRuntime base (sliceProgram .add) projectionIds) (MpzGhost.withWord entry entryHeap))
+    (MpzGhost.withWord entry entryHeap)
+
+/-- **The extern check of the leaf `let`s at the selection of `Nat.add`, at a runtime with the
+data rules and the contracts.** At `sliceProgram .add` and `selectionRuntime base entry entryHeap
+projectionIds`, which keeps the data rules of `DataRuntime base` and includes the contracts at the
+route ghost (`contractLayer_extend_includes`), for every module `P` that declares no name whose
+canonical name is `Nat.add`, every profile and every call table over `selectedFunctions [.add]`:
+`leafExtern` is `LeafExternsChecked` at `MpzTied (MpzGhost.withWord entry entryHeap) entry` beside
+the tie that always holds (`leafExtern_checked`, whose premise `ops` is `selectedFunctions_ops` at
+`slice_sliceProgram .add`). -/
+theorem natAdd_selectedExterns (base : Interface) (entry : BlockAllocation)
+    (entryHeap : CertiLean.Runtime.Heap)
+    (projectionIds : CertiLean.EmitC.ProjectionHeaderClight.Identifiers)
+    {P : List (Lean.Compiler.LCNF.Decl .impure)}
+    (undeclared : ∀ d ∈ P, CertiLean.Source.canonical d.name ≠ ``Nat.add)
+    {runtimeHeader : CertiLean.EmitC.Program.HeaderBoundary}
+    {primitives : CertiLean.Runtime.Primitives}
+    (profile :
+      BodyProfile (sliceProgram .add) (selectionRuntime base entry entryHeap projectionIds)
+        projectionIds runtimeHeader primitives)
+    (module : BodyModule (sliceProgram .add) (selectedFunctions [.add]))
+    (directContext : CertiLean.EmitC.Direct.Context) (caller : Clight.Function) :
+    LeafExternsChecked (sliceProgram .add) (selectionRuntime base entry entryHeap projectionIds)
+      projectionIds primitives directContext caller P (selectedFunctions [.add])
+      (fun allocation state memory =>
+        MpzTied (MpzGhost.withWord entry entryHeap) entry allocation state memory ∧ True)
+      (leafExtern profile module P directContext caller) :=
+  have includes := contractLayer_extend_includes
+    (DataRuntimeIncludes.dataRuntime base (sliceProgram .add) projectionIds)
+    (MpzGhost.withWord entry entryHeap)
+  leafExtern_checked (tie := fun _ _ _ => True) (fun _ _ _ _ => trivial)
+    (fun _ _ _ _ _ _ _ _ _ _ _ _ => trivial)
+    (selectedFunctions_ops (by decide)
+      (fun _ mem => by obtain rfl := List.mem_singleton.mp mem; exact slice_sliceProgram .add)
+      includes.1.isScalar includes.2.1 includes.2.2 (MpzGhost.withWord_framed entry entryHeap)
+      (fun d inP _ mem => by obtain rfl := List.mem_singleton.mp mem; exact undeclared d inP))
+    profile module directContext caller
+
+/-- info: #assert_axioms: checked 5, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #assert_axioms natAdd_leafCalls natAdd_leafCalls_empty natAdd_leafPremises natAdd_leafExterns
+  natAdd_selectedExterns
 
 end CertiLeanTest.Header.NatArithLeaf

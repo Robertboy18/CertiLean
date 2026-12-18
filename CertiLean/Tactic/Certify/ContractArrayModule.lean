@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.Contract.BigResults
+import CertiLean.Runtime.Contract.CountedDropsModuleTails
+import CertiLean.Tactic.Certify.ArraySelfTail
 import CertiLean.Tactic.Certify.ReadTie
 import CertiLean.Tactic.Header.NatArithCountedModule
 import CertiLean.Tactic.Header.NatArithDropsHeader
@@ -34,10 +36,190 @@ the tie of the ghost and the read tie of the array route at once
   module route states both claims by it: `EndToEnd.CountedContractArrayModuleCallRefines` at the
   `lean_is_scalar` layer of `dataRuntimeIncludes_dispatcher`, and
   `EndToEnd.HeaderCountedContractArrayModuleCallRefines` at that of
-  `DataRuntimeIncludes.dataRuntime`.
+  `DataRuntimeIncludes.dataRuntime`. It is the instance at `tails = false` of
+  `Closing.Input.CalleeEntryReady.countedContractArrayModuleCallRefinesOverWith_linked`, which
+  also takes bodies certified at `tails = true`, whose self calls in tail position restart the
+  body (`BodyProfile.checkSelfTails`), in a module of distinct names whose declarations have
+  parameters of distinct names (`nodups`): their claim is
+  `ArrayCall.ReadTie.moduleTailsCallRunOn`, the members claim
+  `SelfTailCallee.countedDropsMembersArrayCallRefinesAtCalls` at the read tie, whose jumps keep
+  it (`ArrayCall.ReadTie.keepsJump`).
 
 It holds for every program.
 -/
+
+namespace CertiLean.Tactic.Certify.ArrayCall
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete
+open CertiLean.CompCert.V318.Concrete.Runtime
+
+/-- The read tie survives a step that keeps the heap: `GatedRouteTieAt.keepsJump` at the
+uncounted count and `thunks := True` (`RouteTieAt.eq_gated`). -/
+theorem ReadTie.keepsJump (strings : Prop) : KeepsJump (ReadTie strings) := by
+  show KeepsJump (RouteTieAt (fun _ => .uncounted) strings)
+  rw [RouteTieAt.eq_gated]
+  exact GatedRouteTieAt.keepsJump _ strings True
+
+end CertiLean.Tactic.Certify.ArrayCall
+
+namespace CertiLean.CompCert.V318.Concrete.Runtime
+
+open Lean
+open Lean.Compiler.LCNF
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete
+open CertiLean
+open CertiLean.EmitC
+open CertiLean.EmitC.Simulation
+open CertiLean.Tactic.Certify.ArrayCall
+
+variable {moduleName : Name} {declarationNames : Array Name} {output : String}
+  {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+  {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+  {certified :
+    Program.Certificate moduleName declarationNames output resolved runtimeBoundary
+      LP64ClightContext.context runtimeHeader main}
+  {program : CheckedProgram} {runtime : Runtime.Interface}
+  {projectionIds : ProjectionHeaderClight.Identifiers}
+
+/-- **The members of a module of self tail bodies with checked drops and `Array` calls refine under
+the read tie, from callees.** The analog of `ReadTie.moduleCallRunOn` for bodies certified at
+`selfTails = true`, at distinct names (`unique`) and parameters of distinct names
+(`parameterNamesNodup`), from big arguments (`countedBigArguments`): the self tail callees are
+`exists_preimages` of the callees, and their claim is
+`SelfTailCallee.countedDropsMembersArrayCallRefinesAtCalls` at the source primitives, the calls
+`Source.Model.prims.withArrayCalls.call` and the tie `MpzTied ghost.headed entry ∧ ReadTie
+(StringsDefined program)` of a framed ghost. The laws of the drops are `DropsKeeps.and` of
+`MpzGhost.Framed.dropsKeeps` and `ReadTie.dropsKeeps`, the jumps `KeepsJump.and` of
+`MpzGhost.Framed.keepsJump` and `ReadTie.keepsJump`, the calls of the `Array` table
+`ReadTie.arrayCallsRefineAt`, and the `Nat` table is not called
+(`NatCallOp.call_of_withArrayCalls`). The calls of the module that are not its own refine by
+`primitiveRuns`, and a call of the `Array` table has no function (`notArray`). It holds for every
+program and every such module. -/
+theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ReadTie.moduleTailsCallRunOn
+    {ghost : MpzGhost} (framed : ghost.Framed) {entry : BlockAllocation} {P : List (Decl .impure)}
+    {functions : Name → Option Clight.Function}
+    (checkedProgramInput : program.input = certified.program)
+    (unique : ∀ d ∈ P, ∀ e ∈ P, d.name = e.name → d = e)
+    {drops : Bool}
+    (callees :
+      ∀ d ∈ P, ∃ callee : GeneratedCallee program runtime, callee.declaration = d ∧
+        callee.baseContext = resolved.context runtimeBoundary ∧
+        functions d.name = some callee.lowered.function ∧
+        CalleeBodyReadyWith certified program runtime projectionIds P
+          (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)) functions callee
+          true [] [] true drops callee.code)
+    (parameterNamesNodup :
+      ∀ d ∈ P, (d.params.toList.map fun parameter => parameter.fvarId.name).Nodup)
+    {checked : List (Decl .impure)} {excluded : List Name}
+    (lines :
+      ∀ d ∈ P, ∀ code, d.value = .code code →
+        ContractLine.checkCountedWith drops excluded checked code = true)
+    {tables : MpzGhost} (includes : ContractLayer.IncludesOf arrayEntries runtime tables)
+    (defines :
+      ∀ (op : CertiLean.Source.Model.ArrayOp) (identifier : Clight.Ident)
+        (fundef : Clight.Fundef),
+        LP64ClightContext.context.identifier op.symbol = some identifier →
+          (identifier, .function fundef) ∈ program.input.definitions →
+            fundef = CertiLean.Tactic.Certify.ArrayCall.callee op)
+    (changes : definesOps (fun op => !keptOp op) program = false)
+    (bigLets :
+      ∀ R : Source.CallRel (CertiLean.Runtime.model
+          (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))),
+        (∀ name arguments state finalState result, R name arguments state finalState result →
+          Source.closedCall
+            (rt := CertiLean.Runtime.model
+              (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))) P
+            (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).withArrayCalls.call
+            Source.Model.enter Source.Model.leave name arguments state finalState result) →
+        ∀ d ∈ P, ∀ code, d.value = .code code →
+          ∀ declaration ∈ ContractLine.countedLets code,
+            CertiLean.Runtime.BigLet
+              { Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P) with call := R }
+              (countedDecIds code ++ countedCallIds P code) declaration)
+    (primitiveRuns :
+      CallsRefineAt
+        (WithCounts 0 fun allocation state memory =>
+          MpzTied ghost.headed entry allocation state memory ∧
+            ReadTie (StringsDefined program) allocation state memory)
+        program runtime projectionIds P functions Source.Model.prims.call)
+    (notExtern : ∀ d ∈ P, d.name ∉ Source.primNames)
+    (notArray : ∀ op : Source.Model.ArrayOp, functions op.name = none)
+    {declaration : Decl .impure} (member : declaration ∈ P) {code : Code .impure}
+    (value : declaration.value = .code code) {function : Clight.Function}
+    (mapped : functions declaration.name = some function) :
+    ∀ arguments state entryState result bodyState,
+      ParametersTyped declaration.params.toList arguments →
+      countedBigArguments P declaration.name arguments state →
+      bindParams (CertiLean.Runtime.model (Source.Model.prims.withArrayCalls.closeCalls P))
+          declaration.params.toList arguments (Source.Model.enter state) = some entryState →
+      Exec (CertiLean.Runtime.model (Source.Model.prims.withArrayCalls.closeCalls P))
+          .empty entryState code (.returned result bodyState) →
+      ClightCallRunAt
+        (WithCounts 0 fun allocation state memory =>
+          MpzTied ghost.headed entry allocation state memory ∧
+            ReadTie (StringsDefined program) allocation state memory)
+        program runtime projectionIds function (GeneratedValueType · declaration.type)
+        (nonvoidEntries declaration.params.toList arguments) state
+        (Source.Model.leave state bodyState) result := by
+  obtain ⟨fs, rfl, each⟩ :=
+    CertiLean.EndToEnd.exists_preimages
+      (f := fun g : SelfTailCallee program runtime => g.callee.declaration)
+      (p := fun g =>
+        g.callee.baseContext = resolved.context runtimeBoundary ∧
+          functions g.callee.declaration.name = some g.callee.lowered.function ∧
+          CalleeBodyReadyWith certified program runtime projectionIds P
+            (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)) functions g.callee true
+            [] [] true drops g.callee.code)
+      (fun d found => by
+        obtain ⟨callee, rfl, baseContext_eq, lookup, ready⟩ := callees d found
+        exact ⟨⟨callee, parameterNamesNodup _ found, notExtern _ found⟩, rfl, baseContext_eq,
+          lookup, ready⟩)
+  obtain ⟨g, gMember, rfl⟩ := List.mem_map.1 member
+  have function_eq : function = g.callee.lowered.function :=
+    Option.some.inj (mapped.symm.trans (each g gMember).2.1)
+  subst function_eq
+  have code_eq : code = g.callee.code := by
+    have same := value.symm.trans g.callee.value
+    injection same
+  subst code_eq
+  exact SelfTailCallee.countedDropsMembersArrayCallRefinesAtCalls fs
+    (fun d found _ hMember named => unique d found _ (List.mem_map_of_mem hMember) named)
+    checkedProgramInput (fun g' found => (each g' found).1)
+    ((framed.headed.dropsKeeps projectionIds entry).and (ReadTie.dropsKeeps _ projectionIds))
+    (fun tied => tied.1.2) (KeepsJump.and (framed.headed.keepsJump entry) (ReadTie.keepsJump _))
+    (functions := fun _ => functions) (drops := fun _ => drops)
+    (fun g' found => (each g' found).2.2)
+    (checked := fun _ => checked) (excluded := fun _ => excluded)
+    (fun g' found => lines _ (List.mem_map_of_mem found) _ g'.callee.value)
+    Source.Model.prims_keepsBig (calls := Source.Model.prims.withArrayCalls.call)
+    (fun _ _ _ _ _ call => Or.inl call)
+    (fun g' found _ _ _ _ call => by
+      rcases call with primitive | ⟨op, named, _⟩
+      · exact g'.notPrimitive (Source.Model.Prim.mem_primNames primitive)
+      · exact nomatch ((each g' found).2.1.symm.trans (named ▸ notArray op) : some _ = none))
+    Source.Model.prims_keepsBig.withArrayCalls.call
+    (fun R closedR g' found => bigLets R closedR _ (List.mem_map_of_mem found) _ g'.callee.value)
+    (fun R closedR _ _ name arguments state finalState result typed function lookup =>
+      Or.elim (Source.closedCall_cases (closedR _ _ _ _ _ typed.2.1))
+        (fun call => Or.elim call
+          (fun primitive =>
+            CallsRefineAt.on (pre := countedBigArguments _) primitiveRuns name arguments state
+              finalState result ⟨typed.1, primitive⟩ function lookup)
+          (fun called => by
+            obtain ⟨op, named, _⟩ := called
+            subst named
+            exact nomatch (lookup.symm.trans (notArray op) : some _ = none)))
+        (fun ⟨d, found, named, _⟩ => absurd named (typed.2.2 d found)))
+    (fun _ closedR _ _ =>
+      ⟨ReadTie.arrayCallsRefineAt includes defines closedR changes,
+        TableCallsRefineAt.of_closedCall (T := Source.Model.NatCallOp.table)
+          (fun op _ _ _ _ call => Source.Model.NatCallOp.call_of_withArrayCalls op call) closedR⟩)
+    (fun _ _ _ _ _ _ _ _ _ _ call => call)
+    (fun _ _ h hMember _ lookup => Option.some.inj (lookup.symm.trans (each h hMember).2.1))
+    g gMember
+
+end CertiLean.CompCert.V318.Concrete.Runtime
 
 namespace CertiLean.EndToEnd
 
@@ -130,12 +312,14 @@ are in `input.program` (`sliced`, `natSliced`), links that name no operation of 
 every module `members` that declares no modeled extern and no operation of the table
 (`notExtern`, `notArray`, `membersNotArray`): if at the headed ghost of
 `MpzGhost.withMalloc entry entryHeap` of every entry world and entry heap every declaration of the
-module has a generated callee whose body is certified at `counted = true` and `drops` over
+module has a generated callee whose body is certified at `counted = true`, `tails` and `drops` over
 `input.contractModuleFunctionsNat members links selection false intIds natSelected` (`callees`),
 every body passes `ContractLine.checkCountedWith drops excluded checked` (`lines`) and
 `immediateBigLets` at the destinations that it drops or passes to a call of the module
 (`bigLets`), then the function that the map gives the name of a declaration of the module refines
-its body (`CountedContractArrayModuleCallRefinesOver`). It is `ArrayCall.ReadTie.moduleCallRunOn`
+its body (`CountedContractArrayModuleCallRefinesOver`). At `tails = true` the module has distinct
+names and parameters of distinct names (`nodups`). It is `ArrayCall.ReadTie.moduleCallRunOn`, at
+`tails = true` `ArrayCall.ReadTie.moduleTailsCallRunOn`,
 at the frame law `MpzGhost.withMalloc_framed`, the runtime `contractArrayRuntimeOver base`, which
 includes the contracts of the registry, of `arrayEntries` and of `Contract.NatArith.family`
 (`ContractLayer.includesOf_union`), the precondition `countedBigArguments` (its law
@@ -145,6 +329,139 @@ includes the contracts of the registry, of `arrayEntries` and of `Contract.NatAr
 (`ArrayCall.ReadTie.natArithKeeps`) and the headed ghost (`MpzGhost.mallocHeaded_route`). It holds
 for every program.
 -/
+theorem CalleeEntryReady.countedContractArrayModuleCallRefinesOverWith_linked
+    (ready : input.CalleeEntryReady) {members : List Input} (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
+    (unlinked : ∀ op : Source.Model.ArrayOp, links.lookup op.name = none)
+    {base : Runtime.Interface} (isScalar : IsScalarRuntimeLayer.Includes base)
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {selection : ContractSelection} (sliced : selection.Slices input.program)
+    {intIds : NatToIntClight.Identifiers} {natSelected : List NatArithClight.Kind}
+    (natSliced : ∀ kind ∈ natSelected, NatArithRun.Slice input.program kind)
+    {nodup : (input.program.input.definitions.map Prod.fst).Nodup}
+    (externals : (ArrayCallees.ofNodup input.program nodup).Externals)
+    (changes :
+      Tactic.Certify.ArrayCall.definesOps (fun op => !Tactic.Certify.ArrayCall.keptOp op)
+        input.program = false)
+    (notArray : input.declaration.name ∉ Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name)
+    (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
+    (membersNotArray : ∀ member ∈ members,
+      member.declaration.name ∉ Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name)
+    {drops tails : Bool}
+    (callees :
+      ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
+        ∀ d ∈ members.map Input.declaration,
+          ∃ callee : GeneratedCallee input.program
+              (contractArrayRuntimeOver base (MpzGhost.withMalloc entry entryHeap).headed),
+            callee.declaration = d ∧ callee.baseContext = input.resolved.context input.runtime ∧
+            input.contractModuleFunctionsNat members links selection false intIds natSelected
+                d.name = some callee.lowered.function ∧
+            CalleeBodyReadyWith input.programCertificate input.program
+              (contractArrayRuntimeOver base (MpzGhost.withMalloc entry entryHeap).headed)
+              projectionIds (members.map Input.declaration)
+              (Source.Model.prims.withPartialApply
+                (GlobalInfo.ofDecls (members.map Input.declaration)))
+              (input.contractModuleFunctionsNat members links selection false intIds natSelected)
+              callee true [] [] tails drops callee.code)
+    (nodups :
+      tails = true → (members.map fun member => member.declaration.name).Nodup ∧
+        ∀ member ∈ members,
+          (member.declaration.params.toList.map fun parameter => parameter.fvarId.name).Nodup)
+    {checked : List (Decl .impure)} {excluded : List Name}
+    (lines :
+      ∀ d ∈ members.map Input.declaration, ∀ code, d.value = .code code →
+        ContractLine.checkCountedWith drops excluded checked code = true)
+    (bigLets :
+      ∀ d ∈ members.map Input.declaration, ∀ code, d.value = .code code →
+        immediateBigLets (members.map Input.declaration)
+          (countedDecIds code ++ countedCallIds (members.map Input.declaration) code) code = true)
+    {declaration : Decl .impure} (member : declaration ∈ members.map Input.declaration)
+    {code : Code .impure} (value : declaration.value = .code code) {function : Clight.Function}
+    (mapped :
+      input.contractModuleFunctionsNat members links selection false intIds natSelected
+        declaration.name = some function) :
+    CountedContractArrayModuleCallRefinesOver base input.program projectionIds
+      (members.map Input.declaration) function declaration code := by
+  intro entry entryHeap arguments state entryState result bodyState typed big bound execution
+  have union := ContractLayer.includesOf_union
+    (Contract.layerRegistry ++ arrayEntries ++ Contract.NatArith.family.entries)
+    base (MpzGhost.withMalloc entry entryHeap).headed
+  have unmapped (op : Source.Model.ArrayOp) :
+      input.contractModuleFunctionsNat members links selection false intIds natSelected
+        op.name = none := by
+    obtain ⟨⟨⟨⟨comparison, ofNat⟩, intOfNat⟩, ofInt⟩, ofBitVec⟩ := by
+      simpa only [Bool.and_eq_true, Option.isNone_iff_eq_none, decide_eq_true_eq] using
+        contractSources_arrayOp op
+    have absent : moduleFunctions members op.name = none :=
+      moduleFunctions_eq_none fun member mem named => membersNotArray member mem
+        (named ▸ List.mem_map_of_mem (Source.Model.ArrayOp.mem_all op))
+    simp only [contractModuleFunctionsNat, contractModuleFunctions, absent, contractFunctionsTied,
+      contractFunctions, Contract.NatComparison.functions, Contract.OfNat.functions,
+      Contract.OfNat.ofIntFunctions, Contract.OfBitVec.ofBitVecFunctions, Bool.cond_true,
+      Bool.cond_false, comparison, ofNat, intOfNat, ofInt, ofBitVec, Option.filter_none,
+      Option.map_none, (ready.functions_unmapped notArray).2 op, unlinked op,
+      selectedFunctions_arrayOp natSelected op, Option.or_none]
+  have length : ∀ d ∈ members.map Input.declaration, ∀ function,
+      input.contractModuleFunctionsNat members links selection false intIds natSelected d.name =
+          some function →
+        (d.params.toList.filter fun parameter => !parameter.type.isVoid).length =
+          function.parameters.length := fun d found _ mapped => by
+    obtain ⟨callee, rfl, _, functionLookup, _⟩ := callees entry entryHeap d found
+    cases Option.some.inj (functionLookup.symm.trans mapped)
+    exact callee.parameters_length
+  have declarationsNotExtern :
+      ∀ d ∈ members.map Input.declaration, d.name ∉ Source.primNames := fun _ found => by
+    obtain ⟨other, otherMem, rfl⟩ := List.mem_map.mp found
+    exact notExtern other otherMem
+  have primitiveRuns := ready.countedNatArithPrimitivesRefineAtAnd links linked (isScalar.lift _)
+    sliced natSliced notExtern (intIds := intIds) (entry := entry)
+    (ghost := (MpzGhost.withMalloc entry entryHeap).headed)
+    (runtime := contractArrayRuntimeOver base (MpzGhost.withMalloc entry entryHeap).headed)
+    (projectionIds := projectionIds)
+    (union.mono fun _ found => List.mem_append_left _ (List.mem_append_left _ found))
+    (union.mono fun _ found => List.mem_append_right _ found)
+    (Tactic.Certify.ArrayCall.ReadTie.natArithKeeps (StringsDefined input.program))
+  refine ClightCallRunAt.allArguments (bindParams_length_eq_of_some bound)
+    (length declaration member function mapped) ?_
+  cases tails
+  · exact Tactic.Certify.ArrayCall.ReadTie.moduleCallRunOn
+      (MpzGhost.withMalloc_framed entry entryHeap)
+      (entry := entry) (ids := countedCallIds (members.map Input.declaration))
+      (pre := countedBigArguments (members.map Input.declaration)) rfl
+      (callees entry entryHeap) lines
+      (union.mono fun _ found => List.mem_append_left _ (List.mem_append_right _ found))
+      externals.defines changes
+      (fun _ closed d found code value _ declarationFound =>
+        CertiLean.Runtime.BigLet.of_immediateBigLets rfl rfl (bigLets d found code value) closed
+          declarationFound)
+      (countedBigArguments_dropsPre _)
+      (fun d found body bodyValue =>
+        ContractLine.checkCountedWith_delFree (lines d found body bodyValue))
+      primitiveRuns declarationsNotExtern unmapped member value mapped arguments state entryState
+      result bodyState typed big bound execution
+  · obtain ⟨namesNodup, parameterNamesNodup⟩ := nodups rfl
+    have names : ((members.map Input.declaration).map (·.name)).Nodup := by
+      rw [List.map_map]
+      exact namesNodup
+    exact Tactic.Certify.ArrayCall.ReadTie.moduleTailsCallRunOn
+      (MpzGhost.withMalloc_framed entry entryHeap) (entry := entry) rfl
+      (fun _ found _ other named => Source.eq_of_mem_of_name_eq names found other named)
+      (callees entry entryHeap)
+      (fun _ found => by
+        obtain ⟨member, memberFound, rfl⟩ := List.mem_map.mp found
+        exact parameterNamesNodup member memberFound)
+      lines
+      (union.mono fun _ found => List.mem_append_left _ (List.mem_append_right _ found))
+      externals.defines changes
+      (fun _ closed d found code value _ declarationFound =>
+        CertiLean.Runtime.BigLet.of_immediateBigLets rfl rfl (bigLets d found code value) closed
+          declarationFound)
+      primitiveRuns declarationsNotExtern unmapped member value mapped arguments state entryState
+      result bodyState typed big bound execution
+
+/-- **The members of a module with checked drops, contract calls, the Nat arithmetic and reads of the
+`Array` table refine from big arguments**: `countedContractArrayModuleCallRefinesOverWith_linked` at
+`tails = false`. It holds for every program. -/
 theorem CalleeEntryReady.countedContractArrayModuleCallRefinesOver_linked
     (ready : input.CalleeEntryReady) {members : List Input} (links : List (Name × Clight.Function))
     (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
@@ -193,60 +510,10 @@ theorem CalleeEntryReady.countedContractArrayModuleCallRefinesOver_linked
       input.contractModuleFunctionsNat members links selection false intIds natSelected
         declaration.name = some function) :
     CountedContractArrayModuleCallRefinesOver base input.program projectionIds
-      (members.map Input.declaration) function declaration code := by
-  intro entry entryHeap arguments state entryState result bodyState typed big bound execution
-  have union := ContractLayer.includesOf_union
-    (Contract.layerRegistry ++ arrayEntries ++ Contract.NatArith.family.entries)
-    base (MpzGhost.withMalloc entry entryHeap).headed
-  have unmapped (op : Source.Model.ArrayOp) :
-      input.contractModuleFunctionsNat members links selection false intIds natSelected
-        op.name = none := by
-    obtain ⟨⟨⟨⟨comparison, ofNat⟩, intOfNat⟩, ofInt⟩, ofBitVec⟩ := by
-      simpa only [Bool.and_eq_true, Option.isNone_iff_eq_none, decide_eq_true_eq] using
-        contractSources_arrayOp op
-    have absent : moduleFunctions members op.name = none :=
-      moduleFunctions_eq_none fun member mem named => membersNotArray member mem
-        (named ▸ List.mem_map_of_mem (Source.Model.ArrayOp.mem_all op))
-    simp only [contractModuleFunctionsNat, contractModuleFunctions, absent, contractFunctionsTied,
-      contractFunctions, Contract.NatComparison.functions, Contract.OfNat.functions,
-      Contract.OfNat.ofIntFunctions, Contract.OfBitVec.ofBitVecFunctions, Bool.cond_true,
-      Bool.cond_false, comparison, ofNat, intOfNat, ofInt, ofBitVec, Option.filter_none,
-      Option.map_none, (ready.functions_unmapped notArray).2 op, unlinked op,
-      selectedFunctions_arrayOp natSelected op, Option.or_none]
-  have length : ∀ d ∈ members.map Input.declaration, ∀ function,
-      input.contractModuleFunctionsNat members links selection false intIds natSelected d.name =
-          some function →
-        (d.params.toList.filter fun parameter => !parameter.type.isVoid).length =
-          function.parameters.length := fun d found _ mapped => by
-    obtain ⟨callee, rfl, _, functionLookup, _⟩ := callees entry entryHeap d found
-    cases Option.some.inj (functionLookup.symm.trans mapped)
-    exact callee.parameters_length
-  exact ClightCallRunAt.allArguments (bindParams_length_eq_of_some bound)
-    (length declaration member function mapped)
-    (Tactic.Certify.ArrayCall.ReadTie.moduleCallRunOn (MpzGhost.withMalloc_framed entry entryHeap)
-      (entry := entry) (ids := countedCallIds (members.map Input.declaration))
-      (pre := countedBigArguments (members.map Input.declaration)) rfl
-      (callees entry entryHeap) lines
-      (union.mono fun _ found => List.mem_append_left _ (List.mem_append_right _ found))
-      externals.defines changes
-      (fun _ closed d found code value _ declarationFound =>
-        CertiLean.Runtime.BigLet.of_immediateBigLets rfl rfl (bigLets d found code value) closed
-          declarationFound)
-      (countedBigArguments_dropsPre _)
-      (fun d found body bodyValue =>
-        ContractLine.checkCountedWith_delFree (lines d found body bodyValue))
-      (ready.countedNatArithPrimitivesRefineAtAnd links linked (isScalar.lift _) sliced natSliced
-        notExtern (intIds := intIds) (entry := entry)
-        (ghost := (MpzGhost.withMalloc entry entryHeap).headed)
-        (runtime := contractArrayRuntimeOver base (MpzGhost.withMalloc entry entryHeap).headed)
-        (union.mono fun _ found => List.mem_append_left _ (List.mem_append_left _ found))
-        (union.mono fun _ found => List.mem_append_right _ found)
-        (Tactic.Certify.ArrayCall.ReadTie.natArithKeeps _))
-      (fun _ found => by
-        obtain ⟨other, otherMem, rfl⟩ := List.mem_map.mp found
-        exact notExtern other otherMem)
-      unmapped member value mapped arguments state entryState result bodyState typed big bound
-      execution)
+      (members.map Input.declaration) function declaration code :=
+  ready.countedContractArrayModuleCallRefinesOverWith_linked links linked unlinked isScalar sliced
+    natSliced externals changes notArray notExtern membersNotArray callees nofun lines bigLets member
+    value mapped
 
 end Closing.Input
 

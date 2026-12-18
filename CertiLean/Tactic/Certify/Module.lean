@@ -721,13 +721,6 @@ structure ShapedMember where
   that parameter (the constructor shape): the parameters of the object `cases` in the arms of the
   object `cases` on `parameter`, or those that the member's calls pass to other shaped members. -/
   others : List (FVarId × Name × List CtorInfo) := []
-  /-- The parameters of object type that the shape context claims with the fields shape
-  (`ObjectShape.fields`), each with its positions, and at each position the inductive type of the
-  object field and all the constructors of that type, whose layouts the fields shape gives that
-  position: the parameters whose object fields the member's calls pass to other shaped members.
-  The locals bound to those fields (`ShapedMember.fieldReads`) have the constructor shape of those
-  layouts. A parameter listed here has no other shape. -/
-  fields : List (FVarId × List (Nat × Name × List CtorInfo)) := []
 
 /-- The shaped members of the module route (`ShapedMember`) and the search of the witnesses of
 their bodies (a `ShapedWitness` and its short form) under a search context. -/
@@ -843,39 +836,11 @@ def ShapedMember.treeFields (member : ShapedMember) : List FVarId :=
   | some recursive, .code code => treeLocals recursive [member.parameter] code
   | _, _ => []
 
-/-- The locals of `code` bound to an object field of a parameter of `fields` at one of its
-positions (`let y := proj[i] x`), each with the inductive type and the constructors of that
-position, in the order of the body, through its `let`, `inc`, `dec` and `cases` nodes. -/
-partial def fieldLocals (fields : List (FVarId × List (Nat × Name × List CtorInfo))) :
-    Code .impure → List (FVarId × Name × List CtorInfo)
-  | .let declaration next =>
-      let here := match declaration.value with
-        | .oproj index objectId => Option.toList do
-            let positions ← fields.lookup objectId
-            let (typeName, constructors) ← positions.lookup index
-            return (declaration.fvarId, typeName, constructors)
-        | _ => []
-      here ++ fieldLocals fields next
-  | .inc _ _ _ _ next _ | .dec _ _ _ _ _ next _ => fieldLocals fields next
-  | .cases cases => cases.alts.toList.flatMap (fieldLocals fields ·.getCode)
-  | _ => []
-
-/-- The locals of the object fields of the parameters of the member `member` with the fields shape
-(`ShapedMember.fields`) at their positions (`fieldLocals`), which have the constructor shape of
-the layouts of those positions; `[]` without such parameters. -/
-def ShapedMember.fieldReads (member : ShapedMember) : List (FVarId × Name × List CtorInfo) :=
-  match member.fields, member.declaration.value with
-  | [], _ => []
-  | fields, .code code => fieldLocals fields code
-  | _, .extern _ => []
-
 /-- The locals that the shape context of the member `member` claims (`addSignature`): its
-parameter, its tree fields (`ShapedMember.treeFields`), its other claimed parameters
-(`ShapedMember.others`), its parameters with the fields shape (`ShapedMember.fields`) and the
-locals of their object fields (`ShapedMember.fieldReads`). -/
+parameter, its tree fields (`ShapedMember.treeFields`) and its other claimed parameters
+(`ShapedMember.others`). -/
 def ShapedMember.claimedLocals (member : ShapedMember) : List FVarId :=
-  member.parameter :: member.treeFields ++ member.others.map (·.1) ++ member.fields.map (·.1) ++
-    member.fieldReads.map (·.1)
+  member.parameter :: member.treeFields ++ member.others.map (·.1)
 
 /-- The signature `f.certified.signature` of the module of `f` with the shaped members `members`:
 the shape context `f.certified.callee.g.shapes` of each shaped member `g` (`ShapedMember`), added
@@ -906,33 +871,10 @@ def addSignature (hooks : Hooks) (f : Name) (members : List ShapedMember) : Term
     let otherClaim : String := String.join (member.others.map fun (localId, typeName, all) =>
       s!"; the parameter `{localId.name}` has the constructor shape with the layouts of the \
         constructors {all.map (·.name)} of `{typeName}`")
-    -- A parameter with the fields shape (`ShapedMember.fields`) has only that shape, and the
-    -- locals of its object fields at its positions the constructor shapes of those positions.
-    let layoutsType := mkApp (mkConst ``List [.zero]) (mkConst ``ConstructorLayout)
-    let fieldShapes ← member.fields.mapM fun (localId, positions) => do
-      let pairs ← positions.mapM fun (index, _, constructors) => do
-        return mkApp4 (mkConst ``Prod.mk [.zero, .zero]) (mkConst ``Nat) layoutsType
-          (mkNatLit index) (← layoutsE constructors)
-      return (localId, mkApp (mkConst ``ObjectShape.fields)
-        (← mkListLit (mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``Nat) layoutsType) pairs))
-    let reads ← member.fieldReads.mapM fun (localId, _, constructors) => do
-      return (localId, mkApp (mkConst ``ObjectShape.constructor) (← layoutsE constructors))
-    let fieldClaim : String := String.join (member.fields.map fun (localId, positions) =>
-      s!"; the parameter `{localId.name}` has the fields shape with the layouts of the \
-        constructors {positions.map fun (entry : Nat × Name × List CtorInfo) =>
-          (entry.1, entry.2.2.map CtorInfo.name)} at those positions (`ObjectShape.fields`)")
-    let readsClaim : String := if member.fields.isEmpty then "" else
-      s!"; the locals {member.fieldReads.map (·.1.name)} of those object fields have the \
-        constructor shapes of their positions"
-    let parameterEntries := ((member.parameter :: fields).filter fun localId =>
-      !member.fields.any (·.1 == localId)).map (·, shapeE)
-    -- The claim of a parameter with the fields shape is in `fieldClaim` only.
-    let parameterClaim := if member.fields.any (·.1 == member.parameter) then
-      s!"the parameter `{member.parameter.name}` has no constructor shape" else claim
     hooks.addDefinition shapesName (mkConst ``ShapeContext)
-      (← shapeContextE (parameterEntries ++ others ++ fieldShapes ++ reads))
+      (← shapeContextE ((member.parameter :: fields).map (·, shapeE) ++ others))
       s!"The shape context of `{name}`, a member of the module of `{f}` on the shaped route: \
-        {parameterClaim}{otherClaim}{fieldClaim}{readsClaim}; no other local has a shape."
+        {claim}{otherClaim}; no other local has a shape."
     entries := entries.push (name, mkConst shapesName)
   let localsE ← withLocalDeclD `name (mkConst ``Name) fun nameE => do
     let mut value ← withLocalDeclD `localId (mkConst ``FVarId) fun localId =>

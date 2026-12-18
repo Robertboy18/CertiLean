@@ -33,7 +33,7 @@ the tie of every framed ghost.** For every covered module `P`, every framed ghos
 a signature and every image of typed, unshared and cast arguments:
 `CoveredLeafModule.returning_of_imageArguments` at `CoveredModule.toLeaf`, the premise of caller
 worlds that always holds and `extra := MpzTied ghost.headed (BlockAllocation.entry .one)`
-(`mpzTied_premises`, `mpzTied_heaps`), whose `holds` is `HeapImage.source_mpzTied`. -/
+(`mpzTied_premises`), whose `holds` is `HeapImage.source_mpzTied`. -/
 theorem leafReturning_of_imageArguments {moduleName : Name} {declarationNames : Array Name}
     {output : String} {resolved : Resolve.FunctionSection}
     {runtimeBoundary : Resolve.RuntimeBoundary} {runtimeHeader : Program.HeaderBoundary}
@@ -86,7 +86,6 @@ theorem leafReturning_of_imageArguments {moduleName : Name} {declarationNames : 
     (fun _ _ _ _ _ _ => trivial) premises.1 premises.2.1 premises.2.2.1 premises.2.2.2.1
     premises.2.2.2.2.1 premises.2.2.2.2.2.1 premises.2.2.2.2.2.2.1 premises.2.2.2.2.2.2.2.1
     premises.2.2.2.2.2.2.2.2
-    (CertiLeanTest.CoveredLeafModule.mpzTied_heaps ghost.headed (BlockAllocation.entry .one))
     signature_eq inputs initialMemory room typed unshared casted
     fun _ _ => ⟨trivial, HeapImage.source_mpzTied _ _ _ _⟩
 

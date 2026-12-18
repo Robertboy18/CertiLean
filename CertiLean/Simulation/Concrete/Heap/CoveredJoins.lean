@@ -1919,6 +1919,7 @@ theorem CoveredJoinsReady.countedReturnRecursive
         LocatedRecursiveWith.withTrue_iff.mp
           (JumpStructuralEnvironment.countedCoveredResetHolderNestedJoinWith
             (extra := fun _ _ _ => True)
+            (bodyExtra := fun _ _ _ => True)
             (certified := certified) (frame := frame) (indices := indices)
             (executionContinuation := executionContinuation) (targetLocals := targetLocals)
             (rootAllocation := rootAllocation) (reserved := reserved) (rootMemory := rootMemory)

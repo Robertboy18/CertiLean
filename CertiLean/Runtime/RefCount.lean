@@ -75,13 +75,7 @@ theorem RefCount.increment_live
   cases references with
   | uncounted =>
       trivial
-  | singleThreaded current =>
-      simp only [RefCount.increment]
-      split
-      · simp only [RefCount.Live] at hlive ⊢
-        omega
-      · trivial
-  | multiThreaded current =>
+  | singleThreaded current | multiThreaded current =>
       simp only [RefCount.increment]
       split
       · simp only [RefCount.Live] at hlive ⊢
@@ -97,8 +91,7 @@ theorem RefCount.increment_increment
     (references.increment first).increment second =
       references.increment (first + second) := by
   cases references with
-  | uncounted => rfl
-  | stuck => rfl
+  | uncounted | stuck => rfl
   | singleThreaded current =>
       simp only [RefCount.increment]
       by_cases hfirst : current + first < 2 ^ 31
@@ -142,19 +135,7 @@ theorem RefCount.decrementNonfinal_live
       simp [RefCount.decrementNonfinal] at hdecrement
       subst next
       trivial
-  | singleThreaded current =>
-      cases current with
-      | zero =>
-          simp [RefCount.decrementNonfinal] at hdecrement
-      | succ current =>
-          cases current with
-          | zero =>
-              simp [RefCount.decrementNonfinal] at hdecrement
-          | succ current =>
-              simp [RefCount.decrementNonfinal] at hdecrement
-              subst next
-              simp [RefCount.Live]
-  | multiThreaded current =>
+  | singleThreaded current | multiThreaded current =>
       cases current with
       | zero =>
           simp [RefCount.decrementNonfinal] at hdecrement
@@ -395,9 +376,7 @@ theorem Increment.preserves_wellFormed
     (hstate : state.WellFormed limits) :
     state'.WellFormed limits := by
   cases hstep with
-  | persistent =>
-      exact hstate
-  | taggedChecked =>
+  | persistent | taggedChecked =>
       exact hstate
   | heap hlookup =>
       apply State.replaceObject_wellFormed
@@ -437,9 +416,7 @@ theorem DecrementNonfinal.preserves_wellFormed
     (hstate : state.WellFormed limits) :
     state'.WellFormed limits := by
   cases hstep with
-  | persistent =>
-      exact hstate
-  | taggedChecked =>
+  | persistent | taggedChecked =>
       exact hstate
   | heap hlookup hdecrement =>
       apply State.replaceObject_wellFormed

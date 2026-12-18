@@ -258,54 +258,15 @@ theorem scalarBoxCertificate_of_build
       (Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate
         context header type) := by
   cases type with
-  | uint8 =>
+  | uint8 | uint16 =>
       exact boxCertificate_of_build
         context importedInitializationFunctions header built
-  | uint16 =>
-      exact boxCertificate_of_build
-        context importedInitializationFunctions header built
-  | uint32 =>
+  | uint32 | uint64 | usize | float | float32 =>
       exact externalBoundaryCertificate_of_build
         context importedInitializationFunctions header
-        (ScalarBoxingHeaderClight.boxSpec context .uint32)
+        (ScalarBoxingHeaderClight.boxSpec context _)
         (mem_externalSpecs_of_mem_runtime
-          (ScalarBoxingHeaderClight.boxSpec_mem_externalSpecs context .uint32
-            (by decide) (by decide))
-          rfl rfl rfl)
-        built
-  | uint64 =>
-      exact externalBoundaryCertificate_of_build
-        context importedInitializationFunctions header
-        (ScalarBoxingHeaderClight.boxSpec context .uint64)
-        (mem_externalSpecs_of_mem_runtime
-          (ScalarBoxingHeaderClight.boxSpec_mem_externalSpecs context .uint64
-            (by decide) (by decide))
-          rfl rfl rfl)
-        built
-  | usize =>
-      exact externalBoundaryCertificate_of_build
-        context importedInitializationFunctions header
-        (ScalarBoxingHeaderClight.boxSpec context .usize)
-        (mem_externalSpecs_of_mem_runtime
-          (ScalarBoxingHeaderClight.boxSpec_mem_externalSpecs context .usize
-            (by decide) (by decide))
-          rfl rfl rfl)
-        built
-  | float =>
-      exact externalBoundaryCertificate_of_build
-        context importedInitializationFunctions header
-        (ScalarBoxingHeaderClight.boxSpec context .float)
-        (mem_externalSpecs_of_mem_runtime
-          (ScalarBoxingHeaderClight.boxSpec_mem_externalSpecs context .float
-            (by decide) (by decide))
-          rfl rfl rfl)
-        built
-  | float32 =>
-      exact externalBoundaryCertificate_of_build
-        context importedInitializationFunctions header
-        (ScalarBoxingHeaderClight.boxSpec context .float32)
-        (mem_externalSpecs_of_mem_runtime
-          (ScalarBoxingHeaderClight.boxSpec_mem_externalSpecs context .float32
+          (ScalarBoxingHeaderClight.boxSpec_mem_externalSpecs context _
             (by decide) (by decide))
           rfl rfl rfl)
         built

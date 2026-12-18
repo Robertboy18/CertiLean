@@ -152,13 +152,7 @@ theorem RunReaches.prepend {entry : FunctionEntry model} {function : Clight.Func
     (h : RunReaches entry function locals k middle o) :
     RunReaches entry function locals k start o := by
   cases o with
-  | normal temps memory =>
-    obtain ⟨tr, steps⟩ := h
-    exact ⟨_, pre.trans steps⟩
-  | «break» temps memory =>
-    obtain ⟨tr, steps⟩ := h
-    exact ⟨_, pre.trans steps⟩
-  | «continue» temps memory =>
+  | normal temps memory | «break» temps memory | «continue» temps memory =>
     obtain ⟨tr, steps⟩ := h
     exact ⟨_, pre.trans steps⟩
   | returned v memory =>
@@ -190,9 +184,7 @@ theorem Runs.sound {entry : FunctionEntry model} {function : Clight.Function}
     (h : Runs model locals function.returnType s temps memory o) (k : Continuation model) :
     RunReaches entry function locals k (.executing function s k locals temps memory) o := by
   induction h generalizing k with
-  | skip => exact ⟨[], .refl _⟩
-  | «break» => exact ⟨[], .refl _⟩
-  | «continue» => exact ⟨[], .refl _⟩
+  | skip | «break» | «continue» => exact ⟨[], .refl _⟩
   | setTemp eval => exact ⟨_, .single (.setTemp eval)⟩
   | assign lookup eval cast assign =>
     exact ⟨_, .single (.assign (EvalLValue.local lookup) eval cast assign)⟩

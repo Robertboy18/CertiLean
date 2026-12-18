@@ -27,12 +27,11 @@ import CertiLean.Simulation.Concrete.Heap.CoveredScalarJoins
   block runs the steps of `resetHeldStepsWith` before its reuse switch; each enclosing block reads
   fields of a holder, object fields and, when `scalar = true`, scalar fields, and runs the chain of
   that holder at the positions of its object fields, whose reuse body is the reuse switch of the
-  enclosing block. `resetChain?` is the case `scalar = false`.
+  enclosing block.
 * `resetChainWith?_sound`: a chain that passes `resetChainWith? … scalar …` is
   `NestedResetReadyWith … scalar …` from every headroom of its reuse body, at a fact that the
   layouts `ResetFieldsShaped shapes` of the holders give and that each write of a local named by no
-  holder and each count erasure keep, for every program; `resetChain?_sound` is its case
-  `scalar = false`.
+  holder and each count erasure keep, for every program.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -351,14 +350,6 @@ def resetChainWith? (context : Direct.Context) (fuel : Nat) (scalar : Bool) :
     | _, _ => none
   | _ + 1, _, _, _, _, _, _, _, _ => none
 
-/-- `resetChain? context fuel`: `resetChainWith? context fuel false`, a chain whose holders read
-object fields only (`holderReadsChecked`). -/
-def resetChain? (context : Direct.Context) (fuel : Nat) :
-    Nat → FVarId → FVarId → List FVarId → List FVarId → List Nat → List FVarId →
-      List (FVarId × List ConstructorLayout) → Code .impure →
-        Option (Source.Ownership.ResetSwitch × Nat × List FVarId × Code .impure × List FVarId) :=
-  resetChainWith? context fuel false
-
 open CertiLean.CompCert.V318.Concrete.Laws in
 /-- `resetChainWith? … scalar …` is sound, under the literal runtime header: a chain that passes it
 is `NestedResetReadyWith … scalar …` at its switch, from every headroom `bodyHeadroom` of its reuse
@@ -519,36 +510,6 @@ theorem resetChainWith?_sound {caller : Clight.Function}
               (List.mem_append_right (outerToken :: outerFlag :: outerMasked) member))
             ownedAlloc restKept (innerReady bodyHeadroom)
       all_goals simp [resetChainWith?] at found
-
-open CertiLean.CompCert.V318.Concrete.Laws in
-/-- `resetChain?` is sound, under the literal runtime header: a chain that passes it is
-`NestedResetReady` at its switch, from every headroom `bodyHeadroom` of its reuse body plus the
-headroom it spends, at a fact `pre` that `ResetFieldsShaped shapes` gives and that each write of a
-local named by no holder of the chain and each count erasure keep, for every program, runtime,
-primitives, context, generated function, depth, lists of locals and code:
-`resetChainWith?_sound` at `scalar = false`. -/
-theorem resetChain?_sound {caller : Clight.Function}
-    (header :
-      Clight1.LiteralRuntimeHeader.BoundaryCertificate LP64ClightContext.context runtimeHeader)
-    {fuel : Nat} :
-    ∀ {depth : Nat} {outerToken outerFlag : FVarId} {outerMasked guarded : List FVarId}
-      {indices : List Nat} {owned : List FVarId} {shapes : List (FVarId × List ConstructorLayout)}
-      {code : Code .impure} {sw : Source.Ownership.ResetSwitch} {total : Nat}
-      {bodyHeld : List FVarId} {body : Code .impure} {holders : List FVarId},
-      resetChain? directContext fuel depth outerToken outerFlag outerMasked guarded indices owned
-          shapes code = some (sw, total, bodyHeld, body, holders) →
-        ∃ pre : CertiLean.Runtime.State → Prop,
-          (∀ state, ResetFieldsShaped shapes state → pre state) ∧
-          (∀ {state : CertiLean.Runtime.State} {localId : FVarId}
-              {value : CertiLean.Runtime.Value}, pre state →
-            (∀ other ∈ holders, other.name ≠ localId.name) → pre (state.write localId value)) ∧
-          (∀ {state later : CertiLean.Runtime.State}, pre state → later.CountErasure state →
-            pre later) ∧
-          ∃ bodyJoins : JoinEnv → JoinEnv, ∀ bodyHeadroom,
-            NestedResetReady certified program runtime primitives directContext caller
-              (bodyHeadroom + total) outerToken outerFlag outerMasked guarded sw.origin
-              sw.released sw.masked indices owned pre code bodyJoins bodyHeadroom bodyHeld body :=
-  fun found => resetChainWith?_sound (scalar := false) header found
 
 end ByteComparisons
 

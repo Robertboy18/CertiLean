@@ -69,30 +69,12 @@ theorem emitBoxedArgumentEntry_noSetup
           (.integer index .none literalType)
           .leanObjectPointer) := by
   rcases entry with ⟨parameter, index⟩
-  cases hliteral :
-      Direct.natLiteral directContext index with
-  | error error =>
-      simp only [ConstructorCorrespondence.emitBoxedArgumentEntry,
-        hliteral, Bind.bind, Except.bind] at hemitted
-      cases hemitted
-  | ok literal =>
-      simp only [ConstructorCorrespondence.emitBoxedArgumentEntry,
-        hliteral, Bind.bind, Pure.pure, Except.bind, Except.pure]
-        at hemitted
-      injection hemitted with statement_eq
-      subst statement
-      obtain ⟨literalType, literal_eq⟩ :=
-        Direct.natLiteral_shape directContext index literal hliteral
-      subst literal
-      refine
-        ⟨parameter, index, literalType, rfl, hliteral, rfl, ?_⟩
-      exact
-        ToClight.ExpressionLowersWithoutSetup.subscript
-          (ToClight.ExpressionLowersWithoutSetup.local
-            clightContext "_args"
-            (.pointer .leanObjectPointer))
-          (ToClight.ExpressionLowersWithoutSetup.integer
-            clightContext index .none literalType)
+  lowering_cases hemitted [ConstructorCorrespondence.emitBoxedArgumentEntry] with literal
+  subst hemitted
+  obtain ⟨literalType, rfl⟩ := Direct.natLiteral_shape directContext index literal hliteral
+  exact ⟨parameter, index, literalType, rfl, hliteral, rfl,
+    .subscript (.local clightContext "_args" (.pointer .leanObjectPointer))
+      (.integer clightContext index .none literalType)⟩
 
 /--
 Successful checked lowering of an actual boxed-entry argument is
@@ -229,98 +211,92 @@ theorem lower_emitBoxedArgumentEntry_storeShape
           ToClight.LocalKind.variable)) =
       .ok (completeType, clightType, .variable)
     at hdeclarationType
-  cases helement :
-      ToClight.ofType clightContext .leanObjectPointer with
-  | error error =>
-      simp only [helement, Bind.bind, Except.bind]
-        at hdeclarationType
-      cases hdeclarationType
-  | ok elementType =>
-      simp only [helement, Bind.bind, Pure.pure, Except.bind,
-        Except.pure] at hdeclarationType
-      cases hdeclarationType
-      cases hargument :
-          ToClight.findLocal? "_args" addedState.locals with
-      | none =>
-          rw [ToClight.lowerExpr, StateT.run_bind] at hlowerValue
-          have hlocal :
+  obtain ⟨elementType, helement, hdeclarationType⟩ :=
+    CertiLean.Tactic.LoweringCases.bind_ok.mp hdeclarationType
+  simp only [Pure.pure, Except.pure] at hdeclarationType
+  cases hdeclarationType
+  cases hargument :
+      ToClight.findLocal? "_args" addedState.locals with
+  | none =>
+      rw [ToClight.lowerExpr, StateT.run_bind] at hlowerValue
+      have hlocal :
+          (ToClight.lowerExpr clightContext
+            (.local "_args"
+              (.pointer .leanObjectPointer))).run addedState =
+            .error (.missingLocal "_args") := by
+        simp [ToClight.lowerExpr, ToClight.getLocal,
+          hargument, StateT.run_map]
+        rfl
+      simp only [hlocal, Bind.bind, Except.bind] at hlowerValue
+      cases hlowerValue
+  | some argumentBinding =>
+      rw [ToClight.lowerExpr, StateT.run_bind] at hlowerValue
+      have hlocal :=
+        lower_local_expression clightContext addedState
+          argumentBinding "_args"
+          (.pointer .leanObjectPointer) hargument
+      rw [hlocal] at hlowerValue
+      simp only [Bind.bind, Pure.pure, Except.bind, Except.pure,
+        StateT.bind, StateT.lift, StateT.pure, StateT.run, liftM,
+        MonadLiftT.monadLift, MonadLift.monadLift] at hlowerValue
+      cases hindex :
+          ToClight.integerExprResult clightContext index .none
+            literalType with
+      | error error =>
+          have hlowerIndex :
               (ToClight.lowerExpr clightContext
-                (.local "_args"
-                  (.pointer .leanObjectPointer))).run addedState =
-                .error (.missingLocal "_args") := by
-            simp [ToClight.lowerExpr, ToClight.getLocal,
-              hargument, StateT.run_map]
+                (.integer index .none literalType)).run
+                  addedState =
+                .error error := by
+            simp only [ToClight.lowerExpr,
+              ToClight.integerExpr]
+            rw [hindex]
+            simp only [StateT.run_bind, StateT.run_lift,
+              StateT.run_pure]
             rfl
-          simp only [hlocal, Bind.bind, Except.bind] at hlowerValue
+          change
+            ToClight.lowerExpr clightContext
+                (.integer index .none literalType) addedState =
+              .error error
+            at hlowerIndex
+          simp only [hlowerIndex] at hlowerValue
           cases hlowerValue
-      | some argumentBinding =>
-          rw [ToClight.lowerExpr, StateT.run_bind] at hlowerValue
-          have hlocal :=
-            lower_local_expression clightContext addedState
-              argumentBinding "_args"
-              (.pointer .leanObjectPointer) hargument
-          rw [hlocal] at hlowerValue
-          simp only [Bind.bind, Pure.pure, Except.bind, Except.pure,
-            StateT.bind, StateT.lift, StateT.pure, StateT.run, liftM,
-            MonadLiftT.monadLift, MonadLift.monadLift] at hlowerValue
-          cases hindex :
-              ToClight.integerExprResult clightContext index .none
-                literalType with
-          | error error =>
-              have hlowerIndex :
-                  (ToClight.lowerExpr clightContext
-                    (.integer index .none literalType)).run
-                      addedState =
-                    .error error := by
-                simp only [ToClight.lowerExpr,
-                  ToClight.integerExpr]
-                rw [hindex]
-                simp only [StateT.run_bind, StateT.run_lift,
-                  StateT.run_pure]
-                rfl
-              change
-                ToClight.lowerExpr clightContext
-                    (.integer index .none literalType) addedState =
-                  .error error
-                at hlowerIndex
-              simp only [hlowerIndex] at hlowerValue
-              cases hlowerValue
-          | ok indexExpression =>
-              have hlowerIndex :
-                  (ToClight.lowerExpr clightContext
-                    (.integer index .none literalType)).run
-                      addedState =
-                    .ok
-                      ({ setup := []
-                         value := indexExpression },
-                        addedState) := by
-                simp only [ToClight.lowerExpr,
-                  ToClight.integerExpr]
-                rw [hindex]
-                simp only [StateT.run_bind, StateT.run_lift,
-                  StateT.run_pure]
-                rfl
-              change
-                ToClight.lowerExpr clightContext
-                    (.integer index .none literalType) addedState =
-                  .ok
-                    ({ setup := []
-                       value := indexExpression },
-                      addedState)
-                at hlowerIndex
-              simp only [hlowerIndex, helement] at hlowerValue
-              rcases hlowerValue with
-                ⟨rfl, rfl⟩
-              refine
-                ⟨parameter, index, literalType,
-                  destinationIdentifier, identifierState, finalState,
-                  argumentBinding, indexExpression, clightType,
-                  rfl, rfl, hidentifier, ?_, hargument, hindex,
-                  rfl, rfl, ?_⟩
-              · simpa using hadd
-              · simpa [ToClight.localExpr, ToClight.assignLValue,
-                  Clight.Statement.makeSeq,
-                  Clight.Statement.makeSeqFrom] using hstatement
+      | ok indexExpression =>
+          have hlowerIndex :
+              (ToClight.lowerExpr clightContext
+                (.integer index .none literalType)).run
+                  addedState =
+                .ok
+                  ({ setup := []
+                     value := indexExpression },
+                    addedState) := by
+            simp only [ToClight.lowerExpr,
+              ToClight.integerExpr]
+            rw [hindex]
+            simp only [StateT.run_bind, StateT.run_lift,
+              StateT.run_pure]
+            rfl
+          change
+            ToClight.lowerExpr clightContext
+                (.integer index .none literalType) addedState =
+              .ok
+                ({ setup := []
+                   value := indexExpression },
+                  addedState)
+            at hlowerIndex
+          simp only [hlowerIndex, helement] at hlowerValue
+          rcases hlowerValue with
+            ⟨rfl, rfl⟩
+          refine
+            ⟨parameter, index, literalType,
+              destinationIdentifier, identifierState, finalState,
+              argumentBinding, indexExpression, clightType,
+              rfl, rfl, hidentifier, ?_, hargument, hindex,
+              helement, rfl, ?_⟩
+          · simpa using hadd
+          · simpa [ToClight.localExpr, ToClight.assignLValue,
+              Clight.Statement.makeSeq,
+              Clight.Statement.makeSeqFrom] using hstatement
 
 /--
 If `_args` already resolves before a boxed declaration lowers, the

@@ -1,0 +1,190 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import CertiLean.Source.Claim.ByteArrayCall
+import CertiLean.Source.Claim.ExactCall
+
+/-!
+# The reads of a byte array as a table of calls
+
+`ByteArray.size` (`lean_byte_array_size`) and `ByteArray.get` (`lean_byte_array_fget`) read a
+byte array object, a scalar array of one-byte elements (`.scalarArray 1 size capacity bytes`),
+and keep the state. `ByteArray.get a i h` takes the array, the index and a proof `h : i < a.size`;
+the proof is erased, so the impure arguments are `[.heap a, .tagged i, p]` with `p` any value,
+and the C call drops the third one.
+
+* `ByteArrayOp`: the two operations, with their Lean constants (`ByteArrayOp.name`, injective by
+  `ByteArrayOp.name_inj`), C functions (`ByteArrayOp.symbol`) and drop masks
+  (`ByteArrayOp.dropped`).
+* `ByteArrayOp.name_outside`: no name of the table is in `Source.primNames`, in the `Array`
+  table, in the `Nat` table, in the table of the exact quotients or `ByteArray.mk`, so its calls
+  are disjoint from those of `Source.Model.Prim`, `ArrayOp.table`, `NatCallOp.table`,
+  `ExactOp.table` and `Primitives.withByteArrayCalls`.
+  `ByteArrayOp.call_of_withExacts`: so over every primitives `p`, a call of the name of a read with
+  the `Array` calls, the `Nat` calls and the exact quotients is a call of `p`.
+* `ByteArrayOp.Step`: the source step. `size`: on a byte array object of size `n < 2 ^ 63`, the
+  tagged `n`; `get`: on a byte array object and a tagged index `i < 2 ^ 63` at which its bytes hold
+  `byte`, the `UInt8` `byte`. Both keep the state. There is no step on any other argument.
+* `ByteArrayOp.Step.frame`, `ByteArrayOp.Step.reads`, `ByteArrayOp.Step.unique`: every step keeps
+  the invariant, the locals and every object of the state, and it is deterministic.
+* `ByteArrayOp.Step.size_allocate`, `ByteArrayOp.Step.get_allocate`: both steps exist on the
+  object that `ByteArray.mk` allocates (`byteArrayObject`), for every bytes below `2 ^ 63`.
+* `ByteArrayOp.table`: the `CallTable` of the two operations.
+-/
+
+open Lean CertiLean.Runtime
+
+namespace CertiLean.Source.Model
+
+/-- The reads of a byte array. -/
+inductive ByteArrayOp
+  /-- `ByteArray.size`, C `lean_byte_array_size`. -/
+  | size
+  /-- `ByteArray.get`, C `lean_byte_array_fget`. -/
+  | get
+  deriving DecidableEq
+
+namespace ByteArrayOp
+
+/-- The Lean constant of the operation. -/
+def name : ByteArrayOp → Name
+  | .size => ``ByteArray.size
+  | .get => ``ByteArray.get
+
+/-- The C function of the operation. -/
+def symbol : ByteArrayOp → String
+  | .size => "lean_byte_array_size"
+  | .get => "lean_byte_array_fget"
+
+/-- The parameters that the C call drops: for `get` the third one, the erased proof that the
+index is below the size. -/
+def dropped : ByteArrayOp → List Bool
+  | .size => [false]
+  | .get => [false, false, true]
+
+attribute [local instance high] CertiLean.EmitC.Utf8.Name.bytesDecEq
+  CertiLean.EmitC.Utf8.Name.bytesBEq in
+/-- The name of an operation determines the operation. -/
+theorem name_inj {op op' : ByteArrayOp} (same : op.name = op'.name) : op = op' := by
+  cases op <;> cases op' <;> first | rfl | exact absurd same (by decide +kernel)
+
+attribute [local instance high] CertiLean.EmitC.Utf8.Name.bytesDecEq
+  CertiLean.EmitC.Utf8.Name.bytesBEq in
+/-- No name of the table is a name of `Source.primNames`, of the `Array` table, of the `Nat`
+table, of the table of the exact quotients, or `ByteArray.mk`. -/
+theorem name_outside (op : ByteArrayOp) : op.name ∉ primNames ∧
+    op.name ∉ ArrayOp.all.map ArrayOp.name ∧ op.name ∉ NatCallOp.all.map NatCallOp.name ∧
+    op.name ∉ [ExactOp.nat.name, ExactOp.int.name] ∧ op.name ≠ ``ByteArray.mk := by
+  cases op <;> decide +kernel
+
+/-- **No name of the table has a call of the other tables**: over every primitives `p`, a call of
+the name `f` of a read (`named`) with the `Array` calls, the `Nat` calls and the exact quotients
+is a call of `p` (`ByteArrayOp.name_outside`). -/
+theorem call_of_withExacts {p : Primitives} {op : ByteArrayOp} {f : Name} (named : f = op.name)
+    {vs : List Value} {s s' : State} {r : Value}
+    (call : (p.withArrayCalls.withNatCalls.withTable ExactOp.table).call f vs s s' r) :
+    p.call f vs s s' r :=
+  CallTable.call_of_withTable (T := ArrayOp.table)
+    (fun op' same =>
+      (name_outside op).2.1
+        ((show op.name = ArrayOp.name op' from (same.trans named).symm) ▸
+          List.mem_map_of_mem (ArrayOp.mem_all op')))
+    (CallTable.call_of_withTable (T := NatCallOp.table)
+      (fun op' same =>
+        (name_outside op).2.2.1
+          ((show op.name = NatCallOp.name op' from (same.trans named).symm) ▸
+            List.mem_map_of_mem (NatCallOp.mem_all op')))
+      (CallTable.call_of_withTable (T := ExactOp.table)
+        (fun op' same =>
+          (name_outside op).2.2.2.1 (by
+            rw [show op.name = ExactOp.name op' from (same.trans named).symm]
+            cases op' <;> simp))
+        call))
+
+/-- The source step of the operation from `s` to `s'` with the result `r`. `size`: on `[.heap a]`
+where `a` holds a byte array object of size `n < 2 ^ 63`, the tagged `n`. `get`: on
+`[.heap a, .tagged i, p]` where `a` holds a byte array object whose bytes hold `byte` at
+`i < 2 ^ 63` and `p` is any value (the erased proof), the `UInt8` `byte`. Both keep the state. -/
+def Step : ByteArrayOp → List Value → State → State → Value → Prop
+  | .size, vs, s, s', r =>
+      ∃ a o n c bytes, vs = [.heap a] ∧ s.heap a = some o ∧ o.payload = .scalarArray 1 n c bytes ∧
+        n < bound ∧ s' = s ∧ r = .tagged n
+  | .get, vs, s, s', r =>
+      ∃ a o n c bytes i p byte, vs = [.heap a, .tagged i, p] ∧ s.heap a = some o ∧
+        o.payload = .scalarArray 1 n c bytes ∧ i < bound ∧ bytes[i]? = some byte ∧ s' = s ∧
+        r = .scalar (.uint8 byte)
+
+/-- **Every step keeps the state.** -/
+theorem Step.same {op : ByteArrayOp} {vs : List Value} {s s' : State} {r : Value}
+    (step : op.Step vs s s' r) : s' = s := by
+  cases op
+  · obtain ⟨_, _, _, _, _, -, -, -, -, same, -⟩ := step
+    exact same
+  · obtain ⟨_, _, _, _, _, _, _, _, -, -, -, -, -, same, -⟩ := step
+    exact same
+
+/-- **The frame of a step.** From a state with the invariant every step keeps the invariant and
+the locals, does not lower `next`, and keeps every object of the state: it keeps the state
+(`Step.same`). -/
+theorem Step.frame {op : ByteArrayOp} {vs : List Value} {s s' : State} {r : Value} (hs : Inv s)
+    (step : op.Step vs s s' r) :
+    Inv s' ∧ (∀ x, s'.read x = s.read x) ∧ s.next ≤ s'.next ∧
+      ∀ a o, s.heap a = some o → s'.heap a = some o := by
+  obtain rfl := step.same
+  exact ⟨hs, fun _ => rfl, Nat.le_refl _, fun _ _ found => found⟩
+
+/-- **A step keeps the locals**, from every state. -/
+theorem Step.reads {op : ByteArrayOp} {vs : List Value} {s s' : State} {r : Value}
+    (step : op.Step vs s s' r) : ∀ x, s'.read x = s.read x := by
+  obtain rfl := step.same
+  exact fun _ => rfl
+
+/-- **A step is deterministic.** -/
+theorem Step.unique {op : ByteArrayOp} {vs : List Value} {s s₁ s₂ : State} {r₁ r₂ : Value}
+    (step₁ : op.Step vs s s₁ r₁) (step₂ : op.Step vs s s₂ r₂) : s₁ = s₂ ∧ r₁ = r₂ := by
+  cases op
+  · obtain ⟨a, o, n, c, bytes, rfl, found, payload, -, rfl, rfl⟩ := step₁
+    obtain ⟨a', o', n', c', bytes', same, found', payload', -, rfl, rfl⟩ := step₂
+    obtain rfl : a = a' := by simpa using same
+    obtain rfl := Option.some.inj (found.symm.trans found')
+    rw [payload] at payload'
+    cases payload'
+    exact ⟨rfl, rfl⟩
+  · obtain ⟨a, o, n, c, bytes, i, p, byte, rfl, found, payload, -, got, rfl, rfl⟩ := step₁
+    obtain ⟨a', o', n', c', bytes', i', p', byte', same, found', payload', -, got', rfl, rfl⟩ :=
+      step₂
+    obtain ⟨rfl, rfl, rfl⟩ : a = a' ∧ i = i' ∧ p = p' := by simpa using same
+    obtain rfl := Option.some.inj (found.symm.trans found')
+    rw [payload] at payload'
+    cases payload'
+    obtain rfl := Option.some.inj (got.symm.trans got')
+    exact ⟨rfl, rfl⟩
+
+/-- **NON-VACUITY of the `size` step.** On the object that `ByteArray.mk` allocates for bytes
+`bytes` fewer than `2 ^ 63`, `ByteArray.size` steps to their number, the state kept. -/
+theorem Step.size_allocate (s : State) {bytes : List UInt8} (small : bytes.length < bound) :
+    ByteArrayOp.size.Step [.heap s.next] (s.allocate (byteArrayObject bytes)).1
+      (s.allocate (byteArrayObject bytes)).1 (.tagged bytes.length) :=
+  ⟨_, _, _, _, _, rfl, State.allocate_lookup s _, rfl, small, rfl, rfl⟩
+
+/-- **NON-VACUITY of the `get` step.** On the object that `ByteArray.mk` allocates for bytes
+`bytes` fewer than `2 ^ 63`, at every index `i` below their number and every value `p` of the
+erased proof, `ByteArray.get` steps to the byte at `i`, the state kept. -/
+theorem Step.get_allocate (s : State) {bytes : List UInt8} (small : bytes.length < bound)
+    {i : Nat} (inside : i < bytes.length) (p : Value) :
+    ByteArrayOp.get.Step [.heap s.next, .tagged i, p] (s.allocate (byteArrayObject bytes)).1
+      (s.allocate (byteArrayObject bytes)).1 (.scalar (.uint8 bytes[i])) :=
+  ⟨_, _, _, _, _, _, _, _, rfl, State.allocate_lookup s _, rfl, Nat.lt_trans inside small,
+    List.getElem?_eq_getElem inside, rfl, rfl⟩
+
+end ByteArrayOp
+
+/-- The table of the reads of a byte array. -/
+def ByteArrayOp.table : CallTable ByteArrayOp :=
+  ⟨ByteArrayOp.name, ByteArrayOp.symbol, ByteArrayOp.dropped, ByteArrayOp.Step,
+    ByteArrayOp.name_inj⟩
+
+end CertiLean.Source.Model

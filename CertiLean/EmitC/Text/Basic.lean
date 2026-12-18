@@ -220,22 +220,7 @@ theorem emitLiteralValue_render
       Direct.emitLiteralValue context literal = .ok value) :
     value.render = literalValue literal := by
   cases literal with
-  | uint8 literal =>
-      have hliteral :=
-        Correspondence.integerLiteral_render hemitted
-      simpa [literalValue, Surface.IntegerSuffix.render] using
-        hliteral
-  | uint16 literal =>
-      have hliteral :=
-        Correspondence.integerLiteral_render hemitted
-      simpa [literalValue, Surface.IntegerSuffix.render] using
-        hliteral
-  | uint32 literal =>
-      have hliteral :=
-        Correspondence.integerLiteral_render hemitted
-      simpa [literalValue, Surface.IntegerSuffix.render] using
-        hliteral
-  | uint64 literal =>
+  | uint8 literal | uint16 literal | uint32 literal | uint64 literal =>
       have hliteral :=
         Correspondence.integerLiteral_render hemitted
       simpa [literalValue, Surface.IntegerSuffix.render] using
@@ -615,15 +600,9 @@ theorem resetReleaseEntries_render
       subst hrest hpiece
       rw [resetReleaseEntries])
     (fun index statement h => by
-      cases hliteral : Direct.natLiteral context index with
-      | error error =>
-          simp only [emitResetRelease, hliteral, Bind.bind, Except.bind] at h
-          cases h
-      | ok literal =>
-          simp only [emitResetRelease, hliteral, Bind.bind, Pure.pure, Except.bind, Except.pure] at h
-          injection h with h
-          subst h
-          simp [Surface.IntegerSuffix.render, Correspondence.integerLiteral_render hliteral])
+      lowering_cases h [emitResetRelease] with literal
+      subst h
+      simp [Surface.IntegerSuffix.render, Correspondence.integerLiteral_render hliteral])
     hemitted)).symm
 
 /-- The C text of a `reset`: if `lean_is_exclusive(object)`, release fields `0` to `objectFields - 1` and assign

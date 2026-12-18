@@ -845,39 +845,11 @@ theorem boxCertificate_of_build
       simpa [BoxHeaderBoundaryCertificate] using
         BoxHeader.certificate_of_build
           context importedInitializationFunctions header built
-  | uint32 =>
+  | uint32 | uint64 | usize | float | float32 =>
       exact RuntimeHeader.externalBoundaryCertificate_of_build
         context importedInitializationFunctions header
-          (ScalarBoxingHeaderClight.boxSpec context .uint32)
-          (ScalarBoxingHeaderClight.boxSpec_mem_externalSpecs context .uint32
-            (by decide) (by decide))
-          built
-  | uint64 =>
-      exact RuntimeHeader.externalBoundaryCertificate_of_build
-        context importedInitializationFunctions header
-          (ScalarBoxingHeaderClight.boxSpec context .uint64)
-          (ScalarBoxingHeaderClight.boxSpec_mem_externalSpecs context .uint64
-            (by decide) (by decide))
-          built
-  | usize =>
-      exact RuntimeHeader.externalBoundaryCertificate_of_build
-        context importedInitializationFunctions header
-          (ScalarBoxingHeaderClight.boxSpec context .usize)
-          (ScalarBoxingHeaderClight.boxSpec_mem_externalSpecs context .usize
-            (by decide) (by decide))
-          built
-  | float =>
-      exact RuntimeHeader.externalBoundaryCertificate_of_build
-        context importedInitializationFunctions header
-          (ScalarBoxingHeaderClight.boxSpec context .float)
-          (ScalarBoxingHeaderClight.boxSpec_mem_externalSpecs context .float
-            (by decide) (by decide))
-          built
-  | float32 =>
-      exact RuntimeHeader.externalBoundaryCertificate_of_build
-        context importedInitializationFunctions header
-          (ScalarBoxingHeaderClight.boxSpec context .float32)
-          (ScalarBoxingHeaderClight.boxSpec_mem_externalSpecs context .float32
+          (ScalarBoxingHeaderClight.boxSpec context _)
+          (ScalarBoxingHeaderClight.boxSpec_mem_externalSpecs context _
             (by decide) (by decide))
           built
 

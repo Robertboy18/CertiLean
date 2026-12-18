@@ -69,6 +69,12 @@ The facts at the nodes of the checked tree (`JoinsFact`, `ScalarJoinsFact`, `Fie
   point may start with `let`s of unboxed scalar literals, boxed scalars and allocating constructors
   before its reuse join point, and `checkResetHolderWith_sound` gives the constructor
   `CoveredScalarJoinsReadyWith.resetHolderLiterals`.
+* `checkResetChainWith context call scalar budget fuel x owned masked indices pending shapes decl
+  next`: a reset block whose body reads fields of a holder before a chain of reset blocks nested at
+  any depth (`resetChainWith? … scalar …`); `checkResetPrefix` accepts it at `scalar = false` when
+  `resetCalls = true`, the prefix of the scalar route (`checkScalarResetPrefixWith`) at
+  `scalar = true`, and `checkResetChainWith_sound` gives the constructor `resetReuseNestedChain`
+  (`scalar = false`) or `CoveredScalarJoinsReadyWith.resetNestedChain` (`scalar = true`).
 
 It holds for every program. The shape it accepts: a reset block follows at least one field read of
 its reset local, the masked locals of its `isShared` switch are the locals read in the reverse order
@@ -77,7 +83,7 @@ are followed (when `resetCalls = true`) by covered call `let`s and boxed scalar 
 its reuse join point, the scalar stores of its slow arm fit their slots, and its reuse body declares
 no join point, except (when `resetCalls = true`) the reset block of a field local that
 `checkResetNested` or `checkResetHolder` accepts, or a chain of reset blocks nested at any depth that
-`checkResetChain` accepts.
+`checkResetChainWith` accepts.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -1236,17 +1242,22 @@ theorem checkResetHolder_sound
   (checkResetHolderWith_sound includes decrementRefinement incrementHeader decrementHeader lets
     literals constructors calls finalHeadroom names implies ready checked).1 rfl
 
-/-- A reset block that passes `checkResetChain`, at the premises of `checkCoveredBody_sound`, is
-`CoveredJoinsReadyWith` from `finalHeadroom + budget` to `finalHeadroom` at every fact that gives
-the covered fact of `x :: owned`, the positions `ResetPositions x released masked indices` with the
-positions `pending` of `released`, no unboxed scalar in an object local of `masked ++ owned`, and
-the layouts of the field locals `ResetFieldsShaped shapes`: the constructor `resetReuseNestedChain`
-with the chain of `resetChain?_sound` (whose fact `HolderFields.of_shaped` and the layouts give),
-the reuse switch of `chainReuse?_some` and the body of `checkCoveredBody_sound`, whose code is
-ready by `NestedResetReady.codeReady`, for every final headroom, frame and fact. -/
-theorem checkResetChain_sound {budget fuel : Nat} {x : FVarId} {owned masked : List FVarId}
-    {indices pending : List Nat} {shapes : List (FVarId × List ConstructorLayout)}
-    {decl : FunDecl .impure} {next : Code .impure} {fact : CertiLean.Runtime.State → Prop}
+/-- A reset block that passes `checkResetChainWith … scalar …`, at the premises of
+`checkCoveredBody_sound`, is, from `finalHeadroom + budget` to `finalHeadroom` at every fact that
+gives the covered fact of `x :: owned`, the positions `ResetPositions x released masked indices`
+with the positions `pending` of `released`, no unboxed scalar in an object local of
+`masked ++ owned`, and the layouts of the field locals `ResetFieldsShaped shapes`: at
+`scalar = false`, `CoveredJoinsReadyWith` by the constructor `resetReuseNestedChain`, whose holder
+reads are a `HolderReads` (`holderReadsChecked_sound`); at `scalar = true`,
+`CoveredScalarJoinsReadyWith` by the constructor `resetNestedChain`, whose holder reads are a
+`HolderScalarReads` (`holderReadsCheckedWith_sound`). In both the chain is that of
+`resetChainWith?_sound` (whose fact `HolderFields.of_shaped` and the layouts give), the reuse switch
+that of `chainReuse?_some` and the body that of `checkCoveredBody_sound`, whose code is ready by
+`NestedResetReadyWith.codeReady`, for every final headroom, frame and fact. -/
+theorem checkResetChainWith_sound {scalar : Bool} {budget fuel : Nat} {x : FVarId}
+    {owned masked : List FVarId} {indices pending : List Nat}
+    {shapes : List (FVarId × List ConstructorLayout)} {decl : FunDecl .impure}
+    {next : Code .impure} {fact : CertiLean.Runtime.State → Prop}
     {released : List (FVarId × Nat)}
     (names : released.map Prod.snd = pending)
     (implies : ∀ state, fact state → CoveredFact frame (x :: owned) state ∧
@@ -1254,12 +1265,17 @@ theorem checkResetChain_sound {budget fuel : Nat} {x : FVarId} {owned masked : L
       ObjectLocalsBoxed directContext (masked ++ owned) state ∧ ResetFieldsShaped shapes state)
     (ready : ReturnTypeReadiness.CodeReady directContext returnType (.jp decl next))
     (checked :
-      checkResetChain directContext call budget fuel x owned masked indices pending shapes decl
-        next = true) :
-    CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
-      returnType caller signatures frame finalHeadroom true (finalHeadroom + budget) fact
-      (.jp decl next) := by
-  unfold checkResetChain at checked
+      checkResetChainWith directContext call scalar budget fuel x owned masked indices pending
+        shapes decl next = true) :
+    (scalar = false →
+      CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
+        returnType caller signatures frame finalHeadroom true (finalHeadroom + budget) fact
+        (.jp decl next)) ∧
+    (scalar = true →
+      CoveredScalarJoinsReadyWith certified program runtime projectionIds primitives
+        directContext returnType caller signatures frame finalHeadroom true (finalHeadroom + budget)
+        fact (.jp decl next)) := by
+  unfold checkResetChainWith at checked
   split at checked
   rotate_left
   · cases checked
@@ -1268,6 +1284,7 @@ theorem checkResetChain_sound {budget fuel : Nat} {x : FVarId} {owned masked : L
   rotate_left
   · cases checked
   rename_i peek peekSwitch
+  dsimp only at checked
   split at checked
   rotate_left
   · cases checked
@@ -1283,7 +1300,7 @@ theorem checkResetChain_sound {budget fuel : Nat} {x : FVarId} {owned masked : L
   obtain ⟨typed, declarationType, discriminantType, releasedFresh, checkReleased, checkFresh,
     tokenFresh, flagFresh, distinct, -⟩ := chainBlockChecked_sound blockChecked
   obtain ⟨innerPre, innerShaped, innerWrite, innerErasure, innerBodyJoins, innerReady⟩ :=
-    resetChain?_sound (certified := certified) (program := program) (runtime := runtime)
+    resetChainWith?_sound (certified := certified) (program := program) (runtime := runtime)
       (primitives := primitives) (caller := caller) (Classical.choice literals.2.2) innerFound
   obtain ⟨reuseJoin, typeName, resultType, alternatives, rsw, z, consumed, restOwned, pairs,
     rfl, rfl, rfl, reuseSwitch, target, reuseParams, flagType, nonzero, fits, consumedArgs,
@@ -1304,21 +1321,22 @@ theorem checkResetChain_sound {budget fuel : Nat} {x : FVarId} {owned masked : L
     exact stripped _ _ outer
   have valueReady : ReturnTypeReadiness.CodeReady directContext returnType reuseJoin.value :=
     ((innerReady 0).codeReady innerCode).joinPoint_body
-  have readsHeld := holderReadsChecked_sound (released := inner.released) (masked := [])
-    (indices := []) readsChecked
-  simp only [List.append_nil] at readsHeld
-  rw [← innerMaskedEq] at readsHeld
   have member : (inner.origin, layouts) ∈ shapes := by
     have same := List.find?_some foundShape
     simp only [beq_iff_eq] at same
     have found := List.mem_of_find?_eq_some foundShape
     rw [same] at found
     exact found
-  have sized : ∀ layout ∈ layouts, layout.objectFields = reads.length + inner.released.length :=
+  have sized : ∀ layout ∈ layouts,
+      layout.objectFields =
+        (cond scalar (holderObjectReads reads) reads).length + inner.released.length :=
     fun layout layoutMember => by simpa using List.all_eq_true.mp sizedOk layout layoutMember
   have positions :
-      ((reads.map (fun declaration => (declaration.fvarId, holderReadIndex declaration)) ++
-        inner.released).map Prod.snd).Perm (List.range (reads.length + inner.released.length)) := by
+      (((cond scalar (holderObjectReads reads) reads).map
+          (fun declaration => (declaration.fvarId, holderReadIndex declaration)) ++
+        inner.released).map Prod.snd).Perm
+        (List.range
+          ((cond scalar (holderObjectReads reads) reads).length + inner.released.length)) := by
     simp only [List.map_append, List.map_map, Function.comp_def]
     exact List.isPerm_iff.mp positionsOk
   have reordered := List.isPerm_iff.mp maskedPerm
@@ -1333,7 +1351,8 @@ theorem checkResetChain_sound {budget fuel : Nat} {x : FVarId} {owned masked : L
         ResetPositions sw.origin sw.released sw.masked
           (reorderedIndices masked indices sw.masked) state ∧
         ObjectLocalsBoxed directContext (sw.masked ++ owned) state) ∧
-        HolderFields inner.origin (reads.length + inner.released.length) state ∧
+        HolderFields inner.origin
+          ((cond scalar (holderObjectReads reads) reads).length + inner.released.length) state ∧
           innerPre state := by
     intro state held
     obtain ⟨covered, positions, boxed, shaped⟩ := implies state held
@@ -1360,18 +1379,42 @@ theorem checkResetChain_sound {budget fuel : Nat} {x : FVarId} {owned masked : L
     have := of_decide_eq_true within
     omega
   rw [spent]
-  exact .resetReuseNestedChain rfl (owned := owned)
-    (indices := reorderedIndices masked indices sw.masked)
-    (count := reads.length + inner.released.length) switch params typed declarationType
-    discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct value
-    readsHeld (fun empty => by simp [empty] at nonemptyOk) positions
-    (fun declaration inside =>
-      names_ne_of_all (List.all_eq_true.mp readsOk declaration inside))
-    (fun holds fresh => innerWrite holds fun other inside =>
-      fresh other (by simpa using List.all_eq_true.mp holdersOk other inside))
-    innerErasure (List.isPerm_iff.mp reorderOk) (innerReady _) literals.2.1 reuseSwitch target
-    reuseParams flagType nonzero fits consumedArgs consumedTypes slow allocOk kept stored fast zOk
-    entry bodyReady
+  have readsFresh := fun declaration inside =>
+    names_ne_of_all (List.all_eq_true.mp readsOk declaration inside)
+  have holderWrite : ∀ {state : CertiLean.Runtime.State} {localId : FVarId}
+      {value : CertiLean.Runtime.Value}, innerPre state →
+      (∀ other ∈ sw.masked ++ owned, other.name ≠ localId.name) →
+        innerPre (state.write localId value) :=
+    fun holds fresh => innerWrite holds fun other inside =>
+      fresh other (by simpa using List.all_eq_true.mp holdersOk other inside)
+  refine ⟨fun same => ?_, fun same => ?_⟩
+  · subst same
+    simp only [Bool.cond_false] at innerMaskedEq
+    have readsHeld := holderReadsChecked_sound (released := inner.released) (masked := [])
+      (indices := []) readsChecked
+    simp only [List.append_nil] at readsHeld
+    rw [← innerMaskedEq] at readsHeld
+    exact .resetReuseNestedChain rfl (owned := owned)
+      (indices := reorderedIndices masked indices sw.masked)
+      (count := reads.length + inner.released.length) switch params typed declarationType
+      discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct value
+      readsHeld (fun empty => by simp [empty] at nonemptyOk) positions readsFresh holderWrite
+      innerErasure (List.isPerm_iff.mp reorderOk) (innerReady _) literals.2.1 reuseSwitch target
+      reuseParams flagType nonzero fits consumedArgs consumedTypes slow allocOk kept stored fast
+      zOk entry bodyReady
+  · subst same
+    simp only [Bool.cond_true] at innerMaskedEq
+    obtain ⟨readsHeld, -⟩ :=
+      holderReadsCheckedWith_sound (released := inner.released) readsChecked
+    rw [← innerMaskedEq] at readsHeld
+    exact .resetNestedChain rfl (owned := owned)
+      (indices := reorderedIndices masked indices sw.masked)
+      (count := (holderObjectReads reads).length + inner.released.length) switch params typed
+      declarationType discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh
+      distinct value readsHeld (fun empty => by simp [empty] at nonemptyOk) positions readsFresh
+      holderWrite innerErasure (List.isPerm_iff.mp reorderOk) (innerReady _) literals.2.1
+      reuseSwitch target reuseParams flagType nonzero fits consumedArgs consumedTypes slow allocOk
+      kept stored fast zOk entry bodyReady
 
 /-- Field reads and a reset block that pass `checkResetPrefixWithDelete deletion boxes`, at the premises of
 `checkCoveredBody_sound` and the facts that a tagged box needs (`TaggedBoxFacts`) when
@@ -1383,7 +1426,9 @@ the locals read, and the shape `fields positions` of the value of `x` for the fi
 `positions` that `fields` gives: each read is the constructor `projection`, whose premise
 `factWrite` is `ResetPositions.write_entry` and `ResetFieldsShaped.write_read`, and the block is
 `checkResetBlockAt_sound` or, when `resetCalls = true`, `checkResetNested_sound`,
-`checkResetHolder_sound` or `checkResetChain_sound`, for every final headroom, frame and fact. -/
+`checkResetHolder_sound` or `checkResetChainWith_sound` at `scalar = false`, and, when
+`deletion = true` too, `checkResetDecisionBlockAt_sound`, for every final headroom, frame and
+fact. -/
 theorem checkResetPrefixWithDelete_sound
     {deletion boxes resetCalls : Bool} {budget fuel : Nat} {x : FVarId} {owned : List FVarId}
     {fields : Option (List (Nat × List ConstructorLayout))}
@@ -1466,10 +1511,10 @@ theorem checkResetPrefixWithDelete_sound
           (fun state held => ⟨(implies state held).1, (implies state held).2.1,
             (implies state held).2.2.1, (implies state held).2.2.2.1⟩) ready holderChecked
       · subst allowed
-        exact checkResetChain_sound includes decrementRefinement incrementHeader
+        exact (checkResetChainWith_sound includes decrementRefinement incrementHeader
           decrementHeader lets literals constructors calls finalHeadroom names
           (fun state held => ⟨(implies state held).1, (implies state held).2.1,
-            (implies state held).2.2.1, (implies state held).2.2.2.1⟩) ready chainChecked
+            (implies state held).2.2.1, (implies state held).2.2.2.1⟩) ready chainChecked).1 rfl
       · subst allowed
         exact checkResetDecisionBlockAt_sound includes decrementRefinement incrementHeader
           decrementHeader lets literals constructors calls finalHeadroom (deleteHeader enabled)

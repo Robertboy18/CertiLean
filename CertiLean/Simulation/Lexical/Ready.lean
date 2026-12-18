@@ -352,77 +352,9 @@ def checkCodeWithFuel :
 
 namespace CodeReady
 
-/-- Function-local callable readiness of a `let` gives readiness of its bound value. -/
-def letDecl_value
-    (ready :
-      CodeReady directContext clightContext function
-        (.let declaration next)) :
-    LetValueReady directContext clightContext function declaration.value := by
-  cases ready
-  assumption
-
-/-- Function-local callable readiness of a `let` gives readiness of its continuation. -/
-def letDecl_next
-    (ready :
-      CodeReady directContext clightContext function
-        (.let declaration next)) :
-    CodeReady directContext clightContext function next := by
-  cases ready
-  assumption
-
-/-- Function-local callable readiness of a join-point declaration gives readiness of the join-point body. -/
-def joinPoint_body
-    (ready :
-      CodeReady directContext clightContext function
-        (.jp declaration next)) :
-    CodeReady directContext clightContext function declaration.value := by
-  cases ready
-  assumption
-
-/-- Function-local callable readiness of a join-point declaration gives readiness of its continuation. -/
-def joinPoint_next
-    (ready :
-      CodeReady directContext clightContext function
-        (.jp declaration next)) :
-    CodeReady directContext clightContext function next := by
-  cases ready
-  assumption
-
-/-- Function-local callable readiness of a `uset` gives readiness of its continuation. -/
-def usizeSet_next
-    (ready :
-      CodeReady directContext clightContext function
-        (.uset objectId index valueId next)) :
-    CodeReady directContext clightContext function next := by
-  cases ready
-  assumption
-
-/-- Function-local callable readiness of an `sset` gives readiness of its continuation. -/
-def scalarSet_next
-    (ready :
-      CodeReady directContext clightContext function
-        (.sset objectId wordIndex offset valueId type next)) :
-    CodeReady directContext clightContext function next := by
-  cases ready
-  assumption
-
-/-- Function-local callable readiness of an `inc` gives readiness of its continuation. -/
-def increment_next
-    (ready :
-      CodeReady directContext clightContext function
-        (.inc objectId count check persistent next)) :
-    CodeReady directContext clightContext function next := by
-  cases ready
-  assumption
-
-/-- Function-local callable readiness of a `dec` gives readiness of its continuation. -/
-def decrement_next
-    (ready :
-      CodeReady directContext clightContext function
-        (.dec objectId count check persistent objects next)) :
-    CodeReady directContext clightContext function next := by
-  cases ready
-  assumption
+field_inversions CodeReady letDecl.valueReady letDecl.nextReady joinPoint.bodyReady
+    joinPoint.nextReady usizeSet.nextReady scalarSet.nextReady increment.nextReady
+    decrement.nextReady
 
 /-- Function-local callable readiness of the constructor alternative body selected by `findCtorBody?`, from readiness of
 the alternatives. -/
@@ -961,77 +893,9 @@ end
 
 namespace CodeReady
 
-/-- Final-program callable readiness of a `let` gives readiness of its bound value. -/
-def letDecl_value
-    (ready :
-      CodeReady model directContext clightContext
-        (.let declaration next)) :
-    LetValueReady model directContext clightContext declaration.value := by
-  cases ready
-  assumption
-
-/-- Final-program callable readiness of a `let` gives readiness of its continuation. -/
-def letDecl_next
-    (ready :
-      CodeReady model directContext clightContext
-        (.let declaration next)) :
-    CodeReady model directContext clightContext next := by
-  cases ready
-  assumption
-
-/-- Final-program callable readiness of a join-point declaration gives readiness of the join-point body. -/
-def joinPoint_body
-    (ready :
-      CodeReady model directContext clightContext
-        (.jp declaration next)) :
-    CodeReady model directContext clightContext declaration.value := by
-  cases ready
-  assumption
-
-/-- Final-program callable readiness of a join-point declaration gives readiness of its continuation. -/
-def joinPoint_next
-    (ready :
-      CodeReady model directContext clightContext
-        (.jp declaration next)) :
-    CodeReady model directContext clightContext next := by
-  cases ready
-  assumption
-
-/-- Final-program callable readiness of a `uset` gives readiness of its continuation. -/
-def usizeSet_next
-    (ready :
-      CodeReady model directContext clightContext
-        (.uset objectId index valueId next)) :
-    CodeReady model directContext clightContext next := by
-  cases ready
-  assumption
-
-/-- Final-program callable readiness of an `sset` gives readiness of its continuation. -/
-def scalarSet_next
-    (ready :
-      CodeReady model directContext clightContext
-        (.sset objectId wordIndex offset valueId type next)) :
-    CodeReady model directContext clightContext next := by
-  cases ready
-  assumption
-
-/-- Final-program callable readiness of an `inc` gives readiness of its continuation. -/
-def increment_next
-    (ready :
-      CodeReady model directContext clightContext
-        (.inc objectId count check persistent next)) :
-    CodeReady model directContext clightContext next := by
-  cases ready
-  assumption
-
-/-- Final-program callable readiness of a `dec` gives readiness of its continuation. -/
-def decrement_next
-    (ready :
-      CodeReady model directContext clightContext
-        (.dec objectId count check persistent objects next)) :
-    CodeReady model directContext clightContext next := by
-  cases ready
-  assumption
+field_inversions CodeReady letDecl.valueReady letDecl.nextReady joinPoint.bodyReady
+    joinPoint.nextReady usizeSet.nextReady scalarSet.nextReady increment.nextReady
+    decrement.nextReady
 
 end CodeReady
 

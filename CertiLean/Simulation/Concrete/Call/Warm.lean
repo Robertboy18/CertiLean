@@ -89,18 +89,9 @@ def ClightCallRunWarm (warm : (Block → Prop) → BlockAllocation → Memory.St
     (∀ block, reserved block → memory.validBlock block) →
     allocation.ArgumentsRelation arguments argumentValues →
     ArgumentsCasted program runtime memory (function.parameters.map Prod.snd) argumentValues →
-    ∃ resultValue finalMemory finalAllocation traces,
-      ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
-        (.calling (.internal function) argumentValues
-          (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-        traces
-        (.executing caller .skip continuation callerLocals
-          (callerTemps.set temporary resultValue) finalMemory) ∧
-      allocation.Extends finalAllocation ∧
-      memory.PreservesReservedBlocks reserved finalMemory ∧
-      AllocationStateRelation projectionIds reserved finalAllocation finalState finalMemory ∧
-      finalAllocation.ValueRelation result resultValue ∧
-      resultTyped result
+    ClightCallReturns program runtime projectionIds reserved reserved function argumentValues caller
+        callerLocals callerTemps continuation temporary memory allocation resultTyped finalState
+        result
 
 /-- A `ClightCallRun` runs from every caller world, so from the worlds that satisfy any premise
 `warm`. -/

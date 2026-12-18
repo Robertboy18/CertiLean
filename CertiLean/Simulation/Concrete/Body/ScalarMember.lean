@@ -211,6 +211,136 @@ theorem argumentsClaimed_sound {primitives : Runtime.Primitives} {claims context
               intro path shape member
               exact locals read path shape (List.mem_of_elem_eq_true (checked.1 _ member))
 
+/-- `MemberCallRunsWith pre post program runtime projectionIds P signature memberClaims name
+function R`: every call in `R` of `name`, on arguments with the parameter types
+(`ModuleArgumentsTyped`), the parameter shapes of `signature` (`ArgumentsShaped`) and the parameter
+claims of `memberClaims name` of every declaration of `P` named `name`, from a state whose objects
+lie below its allocation frontier, is a `FundefCallRunWith` from `pre` to `post` of the internal
+definition of `function` whose result has the type of a declaration of `P` named `name`
+(`ModuleResultTyped`). -/
+def MemberCallRunsWith (pre post : BlockAllocation → Runtime.State → Memory.State → Prop)
+    (program : CheckedProgram) (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (P : List (Decl .impure))
+    (signature : ShapeSignature) (memberClaims : Name → ClaimContext) (name : Name)
+    (function : Clight.Function)
+    (R : Name → List Runtime.Value → Runtime.State → Runtime.State → Runtime.Value → Prop) :
+    Prop :=
+  ∀ arguments state finalState result,
+    ModuleArgumentsTyped P name arguments →
+    ArgumentsShaped P signature name state.heap arguments →
+    (∀ d ∈ P, d.name = name →
+      ParametersClaimed (memberClaims name) state.heap d.params.toList arguments) →
+    state.HeapBelowNext →
+    R name arguments state finalState result →
+    FundefCallRunWith pre post program runtime projectionIds (.internal function)
+      (function.parameters.map Prod.snd) (ModuleResultTyped P name) arguments state finalState
+      result
+
+/-- `MemberCallsRunWith pre post program runtime projectionIds P table signature memberClaims R`:
+the calls in `R` of every name `name` that `table` maps to `function` have the runs of
+`MemberCallRunsWith` of `function` at `name`. -/
+def MemberCallsRunWith (pre post : BlockAllocation → Runtime.State → Memory.State → Prop)
+    (program : CheckedProgram) (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (P : List (Decl .impure))
+    (table : Name → Option Clight.Function) (signature : ShapeSignature)
+    (memberClaims : Name → ClaimContext)
+    (R : Name → List Runtime.Value → Runtime.State → Runtime.State → Runtime.Value → Prop) :
+    Prop :=
+  ∀ name function, table name = some function →
+    MemberCallRunsWith pre post program runtime projectionIds P signature memberClaims name
+      function R
+
+/-- **The runs of the closed calls of a member from its claims.** Let no call of `primitives`
+answer `name` (`notPrimitive`), and let every declaration of `P` named `name` have a body that
+`function` refines from `pre` to `post` (`members`, `MemberCallRefinesWith`). Then the closed calls
+of `P` have the runs of `MemberCallRunsWith` at `name` and `function`: such a call runs the body of
+a declaration of `P` named `name` (`Source.closedCall_cases`), whose claim gives the run. For every
+program, runtime, module, primitive set, pair of premises, shape signature and member claims. -/
+theorem MemberCallRunsWith.ofClaims {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {primitives : Runtime.Primitives}
+    {pre post : BlockAllocation → Runtime.State → Memory.State → Prop}
+    {P : List (Decl .impure)} {signature : ShapeSignature} {memberClaims : Name → ClaimContext}
+    {name : Name} {function : Clight.Function}
+    (notPrimitive :
+      ∀ values state finalState result, ¬ primitives.call name values state finalState result)
+    (members :
+      ∀ d ∈ P, d.name = name → ∃ body, d.value = .code body ∧
+        MemberCallRefinesWith pre post program runtime projectionIds primitives
+          (signature.locals name) (memberClaims name) P function d body) :
+    MemberCallRunsWith pre post program runtime projectionIds P signature memberClaims name
+      function
+      (Source.closedCall
+        (rt := Runtime.model (primitives.withPartialApply (GlobalInfo.ofDecls P))) P
+        (primitives.withPartialApply (GlobalInfo.ofDecls P)).call Source.Model.enter
+        Source.Model.leave) := by
+  intro values state finalState result typed shaped claimed below called
+  rcases Source.closedCall_cases called with
+    primitive | ⟨d, member, named, body, value, entryState, bodyState, bound, execution, rfl⟩
+  · exact absurd primitive (notPrimitive _ _ _ _)
+  · obtain ⟨body', value', refines⟩ := members d member named
+    cases value.symm.trans value'
+    exact (refines values state entryState bodyState result (typed d member named)
+      (shaped d member named) (claimed d member named) below
+      ((Source.bindParams_withCall
+        (rt := Runtime.model (primitives.withPartialApply (GlobalInfo.ofDecls P)))
+        (primitives.closeCalls P).call _ _ _).trans bound)
+      execution).weaken (fun _ _ _ holds => holds)
+      fun typedResult _ => ⟨d, member, named, typedResult⟩
+
+/--
+**The runs of a call of a member from the runs of its calls (claim level 1).** Let no call of
+`primitives` answer the name `name` (`notPrimitive`), let the call relation `R` be in the closed
+calls of `P` (`closed`), and let the calls of `name` in `R` have the runs of `MemberCallRunsWith`
+of `function` (`runs`). When the arguments `arguments` fit the parameter shapes of `name` from
+`shapes` (`callArgumentsFit`) and meet its parameter claims from `claims` (`argumentsClaimed`),
+every typed call of `name` in `R`, on the values of `arguments`, keeps the caller's locals (it runs
+a body of `P`, `Source.closedCall_cases`) and, from a state with `FieldInvariant shapes claims`, is
+a `FundefCallRunWith` from `pre` to `post` of `function` whose result has the type of a
+declaration of `P` named `name`. For every program, runtime, module, primitive set, pair of
+premises, shape signature, member claims, call relation, shape context, claim context and call.
+-/
+theorem MemberCallRunsWith.memberRuns {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {primitives : Runtime.Primitives}
+    {pre post : BlockAllocation → Runtime.State → Memory.State → Prop}
+    {P : List (Decl .impure)} {signature : ShapeSignature} {memberClaims : Name → ClaimContext}
+    {shapes : ShapeContext} {claims : ClaimContext} {name : Name} {function : Clight.Function}
+    {arguments : List (Arg .impure)}
+    {R : Source.CallRel (Runtime.model (primitives.withPartialApply (GlobalInfo.ofDecls P)))}
+    (notPrimitive :
+      ∀ values state finalState result, ¬ primitives.call name values state finalState result)
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall
+          (rt := Runtime.model (primitives.withPartialApply (GlobalInfo.ofDecls P))) P
+          (primitives.withPartialApply (GlobalInfo.ofDecls P)).call Source.Model.enter
+          Source.Model.leave name arguments state finalState result)
+    (runs :
+      MemberCallRunsWith pre post program runtime projectionIds P signature memberClaims name
+        function R)
+    (fit : callArgumentsFit P signature shapes name arguments = true)
+    (claimed :
+      ∀ d ∈ P, d.name = name →
+        argumentsClaimed claims (memberClaims name) d.params.toList arguments = true) :
+    ∀ values state finalState result,
+      EvalArgs (Runtime.model (primitives.withPartialApply (GlobalInfo.ofDecls P))) state
+          arguments values →
+      typedCalls P R name values state finalState result →
+        (∀ fvarId, finalState.read fvarId = state.read fvarId) ∧
+          (FieldInvariant shapes claims state →
+            FundefCallRunWith pre post program runtime projectionIds
+              (.internal function) (function.parameters.map Prod.snd) (ModuleResultTyped P name)
+              values state finalState result) := by
+  rintro values state finalState result evaluated ⟨typed, called⟩
+  refine ⟨?_, fun invariant => runs values state finalState result typed
+    (callArgumentsFit_sound invariant.heapInvariant fit evaluated)
+    (fun d member named => argumentsClaimed_sound invariant.localsClaimed (claimed d member named)
+      evaluated)
+    invariant.heapInvariant.heapBelowNext called⟩
+  rcases Source.closedCall_cases (closed _ _ _ _ _ called) with
+    primitive | ⟨_, _, _, _, _, _, _, _, _, rfl⟩
+  · exact absurd primitive (notPrimitive _ _ _ _)
+  · exact fun _ => rfl
+
 /--
 **The runs of a call of a member (claim level 1).** Let no call of `primitives` answer the name
 `name` (`notPrimitive`), and let every declaration `d` of the module `P` named `name` have a body
@@ -220,8 +350,9 @@ that the Clight function `function` refines from `pre` to `post`, from the param
 (`callArgumentsFit`) and meet those claims from `claims` (`argumentsClaimed`), every typed call of
 `name` in the closed calls of `P`, on the values of `arguments`, keeps the caller's locals and,
 from a state with `FieldInvariant shapes claims`, is a `FundefCallRunWith` from `pre` to `post`
-of `function` whose result has the type of a declaration of `P` named `name`: the call
-runs the body of a declaration of `P` (`Source.closedCall_cases`), whose claim gives the run. At
+of `function` whose result has the type of a declaration of `P` named `name`:
+`MemberCallRunsWith.memberRuns` at the closed calls, with their runs from the claims
+(`MemberCallRunsWith.ofClaims`). At
 `pre := ScalarCallReady counted` and `post := fun _ _ _ => True` this is the premise `runs` of
 `ScalarShapedReadyWith.memberTailCall` (from `ScalarShapedCallRefinesWith` by
 `ScalarShapedCallRefinesWith.memberCallRefines`), at `pre := ScalarHeapReady` and
@@ -255,23 +386,9 @@ theorem memberRuns {program : CheckedProgram} {runtime : Runtime.Interface}
           (FieldInvariant shapes claims state →
             FundefCallRunWith pre post program runtime projectionIds
               (.internal function) (function.parameters.map Prod.snd) (ModuleResultTyped P name)
-              values state finalState result) := by
-  rintro values state finalState result evaluated ⟨typed, called⟩
-  rcases Source.closedCall_cases called with
-    primitive | ⟨d, member, named, body, value, entryState, bodyState, bound, execution, rfl⟩
-  · exact absurd primitive (notPrimitive _ _ _ _)
-  · refine ⟨fun _ => rfl, fun invariant => ?_⟩
-    obtain ⟨body', value', refines⟩ := members d member named
-    cases value.symm.trans value'
-    exact (refines values state entryState bodyState result (typed d member named)
-      (callArgumentsFit_sound invariant.heapInvariant fit evaluated d member named)
-      (argumentsClaimed_sound invariant.localsClaimed (claimed d member named) evaluated)
-      invariant.heapInvariant.heapBelowNext
-      ((Source.bindParams_withCall
-        (rt := Runtime.model (primitives.withPartialApply (GlobalInfo.ofDecls P)))
-        (primitives.closeCalls P).call _ _ _).trans bound)
-      execution).weaken (fun _ _ _ holds => holds)
-      fun typedResult _ => ⟨d, member, named, typedResult⟩
+              values state finalState result) :=
+  (MemberCallRunsWith.ofClaims notPrimitive members).memberRuns notPrimitive
+    (fun _ _ _ _ _ called => called) fit claimed
 
 /-- **Shaped closed calls keep the field invariant.** Let the closed calls of the module `P` over
 `primitives` be shaped under `signature` (`shaped`, `CallsShaped`; it follows from `ModuleShaped`

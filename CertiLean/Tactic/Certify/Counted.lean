@@ -1984,11 +1984,18 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
     if context.line then
       let (applications, tail) ← releasesAfterApply context.header
         (← closureApplications context.header calleeNames context.codeE)
-      -- At the header, a tree of `cases` blocks (`closureApplications` at `nested`, `pathsHead?`).
+      -- At the header, a tree of `cases` blocks (`closureApplications` at `nested`, `pathsHead?`),
+      -- after field projections, increments and releases when an arm applies a closure.
       if applications.isEmpty && context.header then
         let (steps, tail) ← releasesAfterApply true
           (← closureApplications true calleeNames context.codeE (nested := true))
-        if steps matches #[.branch ..] then
+        let prefixed := steps.back? matches some (.branch ..) &&
+          steps.pop.all ClosureStep.beforeApplyCases && steps.any fun
+            | .branch _ _ _ _ arms => arms.any (·.2.2.1.any fun
+              | .apply .. | .natArithApply .. => true
+              | _ => false)
+            | _ => false
+        if steps matches #[.branch ..] || prefixed then
           try return some (← certifyClosure hooks context increments steps tail calleeNames)
           catch error => trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"; setEnv env
       unless applications.isEmpty do

@@ -583,26 +583,10 @@ theorem TaggedCallRunsAbove.wrapperReturning_of_imageArguments
     (casted :
       ArgumentsCasted program runtime (inputs.image.target initialMemory).1
         (top.lowered.function.parameters.map Prod.snd) (inputs.targets initialMemory)) :
-    ∃ allocation,
-      HeapBoundary projectionIds (LocalBlock HeapImage.noLocals) (fun _ => none)
-          (headroom + cost) allocation inputs.image.source
-          (inputs.image.target initialMemory).1 ∧
-        ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
-          Source.closedCall (rt := Runtime.model primitives) P primitives.call
-              Source.Model.enter Source.Model.leave top.declaration.name inputs.sources
-              inputs.image.source finalState result →
-          ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
-            continuation.IsCall →
-            ∃ resultValue finalMemory finalAllocation traces,
-              ClightSemantics.Steps (clightModel program runtime)
-                  (Clight1FunctionEntry program runtime)
-                  (.calling (.internal top.lowered.function)
-                    (inputs.targets initialMemory) continuation
-                    (inputs.image.target initialMemory).1)
-                  traces
-                  (.returning resultValue continuation.callContinuation finalMemory) ∧
-                allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue :=
+    HeapCallReturns program runtime projectionIds (headroom + cost) inputs.image.source
+        (inputs.image.target initialMemory).1 (Source.closedCall (rt := Runtime.model primitives) P
+        primitives.call Source.Model.enter Source.Model.leave top.declaration.name inputs.sources
+        inputs.image.source) top.lowered.function (inputs.targets initialMemory) :=
   CountedClightCallReturn.returning_of_imageArguments inputs initialMemory room
     (fun call => runs.wrapperCallReturn (frame := []) top unique notPrimitive distinct code_eq
         isCall ready call typed (by rw [List.append_nil]; exact inputs.entry unshared)

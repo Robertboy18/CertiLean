@@ -700,6 +700,69 @@ open CertiLean.Simulation.Concrete.Heap
 
 namespace Closing.Input
 
+/-- **The facts of the arguments of a call on locals or erased values, for all programs.** For a
+call whose evaluated arguments `values` are read locals or `.erased`, from a state with `JoinsFact`
+at the shapes `layoutsTop` and `FieldShapes` at the field layouts `fieldLayoutsTop` of the caller's
+locals, where the argument at each parameter `x` of `params` with `layoutsOf x = some layouts`
+(`fieldLayoutsOf x = some positions`) is a local `y` with `layoutsTop y = some layouts`
+(`fieldLayoutsTop y = some positions`) (`linked`, `fieldsLinked`): every value is a constructor
+value (the erased value is a tagged scalar, `erased_or_read_of_mem_evalArgs`), and the value at each
+such parameter has the shape of its layouts and the fields shapes of its field layouts in the
+caller's heap. -/
+theorem presentArgumentFacts {primitives callerPrimitives : Runtime.Primitives}
+    {context : Direct.Context} {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+    {params : List (Param .impure)} {arguments : List (Arg .impure)}
+    {layoutsOf layoutsTop : FVarId → Option (List ConstructorLayout)}
+    {fieldLayoutsOf fieldLayoutsTop : FVarId → Option (List (Nat × List ConstructorLayout))}
+    (linked :
+      ∀ parameter argument, (parameter, argument) ∈ params.zip arguments →
+        ∀ layouts, layoutsOf parameter.fvarId = some layouts →
+          ∃ id, argument = .fvar id ∧ layoutsTop id = some layouts)
+    (fieldsLinked :
+      ∀ parameter argument, (parameter, argument) ∈ params.zip arguments →
+        ∀ positions, fieldLayoutsOf parameter.fvarId = some positions →
+          ∃ id, argument = .fvar id ∧ fieldLayoutsTop id = some positions)
+    {state : CertiLean.Runtime.State} {values : List CertiLean.Runtime.Value}
+    (joins : JoinsFact context callerPrimitives frame owned layoutsTop [] state)
+    (fields : FieldShapes fieldLayoutsTop state)
+    (evaluation : EvalArgs (CertiLean.Runtime.model primitives) state arguments values) :
+    (∀ value ∈ values, ObjectTagDiscriminant state value) ∧
+      (∀ parameter value, (parameter, value) ∈ params.zip values →
+        ∀ layouts, layoutsOf parameter.fvarId = some layouts →
+          ObjectShape.Holds state.heap (.constructor layouts) value) ∧
+      ∀ parameter value, (parameter, value) ∈ params.zip values →
+        ∀ positions, fieldLayoutsOf parameter.fvarId = some positions →
+          ObjectShape.Holds state.heap (.fields positions) value := by
+  have argumentsTagged : ∀ value ∈ values, ObjectTagDiscriminant state value := by
+    intro value inValues
+    rcases erased_or_read_of_mem_evalArgs evaluation value inValues with erased | ⟨_, _, read⟩
+    · subst erased
+      exact .tagged 0 (by decide)
+    · exact joins.tagged.locals read
+  -- A fact `holds` of the values of the caller's locals at the data `ofLocal` they have holds of
+  -- the arguments at the data `ofParameter` of their parameters, when the argument at each
+  -- parameter with data is a local with that data.
+  have linkedHolds : ∀ {α : Type} {holds : α → CertiLean.Runtime.Value → Prop}
+      {ofParameter ofLocal : FVarId → Option α},
+      (∀ parameter argument,
+        (parameter, argument) ∈ params.zip arguments →
+        ∀ data, ofParameter parameter.fvarId = some data →
+          ∃ id, argument = .fvar id ∧ ofLocal id = some data) →
+      (∀ ⦃x : FVarId⦄ ⦃data : α⦄, ofLocal x = some data →
+        ∀ ⦃value : CertiLean.Runtime.Value⦄, state.read x = some value → holds data value) →
+      ∀ parameter value, (parameter, value) ∈ params.zip values →
+        ∀ data, ofParameter parameter.fvarId = some data → holds data value := by
+    intro _ _ _ _ linkedData held parameter value zipped data found
+    obtain ⟨argument, argumentZipped, argumentEvaluation⟩ :=
+      evaluation.exists_arg_of_mem_zip zipped
+    obtain ⟨id, rfl, local_⟩ := linkedData _ _ argumentZipped data found
+    exact held local_ (EvalArg.fvar_read argumentEvaluation)
+  exact ⟨argumentsTagged,
+    linkedHolds (holds := fun layouts => ObjectShape.Holds state.heap (.constructor layouts))
+      linked joins.shapes,
+    linkedHolds (holds := fun positions => ObjectShape.Holds state.heap (.fields positions))
+      fieldsLinked fields⟩
+
 /-- **The runs of the calls of a joins member from a wrapper whose arguments are locals or erased,
 for all programs.** At the premises of `joinsMemberCallReturnAt` for the callee `callee` of the
 module `P` and a headroom with `1 + (headroom + budget) < 2 ^ 31`: every closed call of `P` of the
@@ -711,8 +774,8 @@ y = some layouts` (`fieldLayoutsTop y = some positions`) (`linked`, `fieldsLinke
 caller's reads and is a counted run of the generated function of `callee` from `headroom + budget`
 to `headroom`, where `ScalarHeapReady` holds when the member check is the scalar one (`scalar`). The
 run is from the entries of the argument values at the parameters that are not void
-(`nonvoidEntries`). The erased value is a tagged scalar, so every argument value is a constructor
-value (`erased_or_read_of_mem_evalArgs`); the run is `joinsMemberCallReturnAt`, or
+(`nonvoidEntries`). The argument values are constructor values with the shapes of their parameters
+(`presentArgumentFacts`); the run is `joinsMemberCallReturnAt`, or
 `scalarJoinsMemberCallReturnAt` through `CountedClightCallReturnAt.callRunAboveTo` when `scalar`
 holds. -/
 theorem joinsMemberPresentRun (input : Input) (inline : input.inlineClosure = true)
@@ -793,42 +856,8 @@ theorem joinsMemberPresentRun (input : Input) (inline : input.inlineClosure = tr
   intro state finalState values result callerFrame holds joins fields evaluation typed entry _
     closed
   subst named
-  have argumentsTagged : ∀ value ∈ values, ObjectTagDiscriminant state value := by
-    intro value inValues
-    rcases erased_or_read_of_mem_evalArgs evaluation value inValues with erased | ⟨_, _, read⟩
-    · subst erased
-      exact .tagged 0 (by decide)
-    · exact joins.tagged.locals read
-  -- A fact `holds` of the values of the caller's locals at the data `ofLocal` they have holds of
-  -- the arguments at the data `ofParameter` of their parameters, when the argument at each
-  -- parameter with data is a local with that data.
-  have linkedHolds : ∀ {α : Type} {holds : α → CertiLean.Runtime.Value → Prop}
-      {ofParameter ofLocal : FVarId → Option α},
-      (∀ parameter argument,
-        (parameter, argument) ∈ callee.declaration.params.toList.zip arguments →
-        ∀ data, ofParameter parameter.fvarId = some data →
-          ∃ id, argument = .fvar id ∧ ofLocal id = some data) →
-      (∀ ⦃x : FVarId⦄ ⦃data : α⦄, ofLocal x = some data →
-        ∀ ⦃value : CertiLean.Runtime.Value⦄, state.read x = some value → holds data value) →
-      ∀ parameter value, (parameter, value) ∈ callee.declaration.params.toList.zip values →
-        ∀ data, ofParameter parameter.fvarId = some data → holds data value := by
-    intro _ _ _ _ linkedData held parameter value zipped data found
-    obtain ⟨argument, argumentZipped, argumentEvaluation⟩ :=
-      evaluation.exists_arg_of_mem_zip zipped
-    obtain ⟨id, rfl, local_⟩ := linkedData _ _ argumentZipped data found
-    exact held local_ (EvalArg.fvar_read argumentEvaluation)
-  have argumentShapes :
-      ∀ parameter value, (parameter, value) ∈ callee.declaration.params.toList.zip values →
-        ∀ layouts, layoutsOf parameter.fvarId = some layouts →
-          ObjectShape.Holds state.heap (.constructor layouts) value :=
-    linkedHolds (holds := fun layouts => ObjectShape.Holds state.heap (.constructor layouts))
-      linked joins.shapes
-  have argumentFields :
-      ∀ parameter value, (parameter, value) ∈ callee.declaration.params.toList.zip values →
-        ∀ positions, fieldLayoutsOf parameter.fvarId = some positions →
-          ObjectShape.Holds state.heap (.fields positions) value :=
-    linkedHolds (holds := fun positions => ObjectShape.Holds state.heap (.fields positions))
-      fieldsLinked fields
+  obtain ⟨argumentsTagged, argumentShapes, argumentFields⟩ :=
+    presentArgumentFacts linked fieldsLinked joins fields evaluation
   refine ⟨?_, ?_⟩
   · rcases Source.closedCall_cases closed with primitive | ⟨_, _, _, _, _, _, _, _, _, rfl⟩
     · exact absurd (Source.Model.Prim.mem_primNames primitive) notExtern
@@ -853,6 +882,211 @@ theorem joinsMemberPresentRun (input : Input) (inline : input.inlineClosure = tr
         joins.tagged argumentsTagged argumentShapes argumentFields headroom bounded)
 
 
+/-- **The call of a wrapper `let y := f xs; return y` whose call passes erased arguments at void
+parameters, from the runs of its callee, for all programs.** For a generated callee `top` in `P`
+with distinct parameter names, whose name no modeled extern takes, whose body is a non-tail ordinary
+call `let` (`OrdinaryCallLet`) of the internal function `function` with the return of its local
+`y`: the parameters of the declaration `callee` have the void parameters of the call (`mask`), the
+arguments at the parameters that are not void are locals (`variables`), the owned locals among the
+owned arguments are `consumed`, and every closed call of the name of the call on its arguments from
+a state with the covered fact, `JoinsFact` at `layoutsTop` and `FieldShapes` at `fieldLayoutsTop`
+keeps the caller's reads and is a counted run of `function` from `headroom + budget` to `headroom`,
+from the entries of the argument values at the parameters of `callee` that are not void, where
+`ScalarHeapReady` holds when `scalar` does (`run`). Then every closed call of `P` of the name of
+`top` on typed arguments from a state at `Entry`, in the heap scope, whose bound entry state has
+`JoinsFact` at `layoutsTop`, `FieldShapes` at `fieldLayoutsTop` and, when `scalar` holds,
+`ScalarHeapReady` at the entry worlds that extend a caller world of `premise`, is a
+`CountedClightCallReturnAt premise` of the generated function of `top` from `headroom + budget` to
+`headroom`, from the entries of the arguments at the parameters of `top` that are not void
+(`nonvoidEntries`): `lower_presentCallReturnOfRun` at these facts, which the setup of the arguments
+keeps. -/
+theorem wrapperPresentCallReturnOfRun (input : Input) (inline : input.inlineClosure = true)
+    {P : List (Decl .impure)}
+    (nodup : (P.map (·.name)).Nodup)
+    {callee : Decl .impure} {function : Clight.Function} {scalar : Bool} {budget : Nat}
+    (top : GeneratedCallee (input.headerProgram inline) (input.headerRuntime inline))
+    (topMem : top.declaration ∈ P) (topExtern : top.declaration.name ∉ Source.primNames)
+    (distinct : (top.declaration.params.toList.map (·.fvarId.name)).Nodup)
+    {declaration : LetDecl .impure} {resultId : FVarId} {consumed kept : List FVarId}
+    (code_eq : top.code = .let declaration (.return resultId))
+    (call :
+      OrdinaryCallLet (input.headerProgram inline) top.directContext top.lowered.function
+        declaration)
+    (internal : call.fundef = .internal function)
+    (notTail : Direct.isTailCall top.directContext (.let declaration (.return resultId)) = false)
+    (mask :
+      callee.params.toList.map (·.type.isVoid) = call.parameters.map (·.type.isVoid))
+    (variables :
+      ∀ argument ∈ nonvoidEntries call.parameters call.arguments.toList, argument ≠ .erased)
+    (parameterTypes :
+      CallParameterTypes top.directContext call.arguments.toList
+        callee.params.toList)
+    (resultTyped :
+      ∀ result, GeneratedValueType result callee.type →
+        GeneratedValueType result declaration.type)
+    (consumed_eq :
+      (CertiLean.Runtime.ownedArguments (callee.params.toList.map (·.borrow))
+        call.arguments.toList).filterMap CertiLean.Runtime.argumentLocal = consumed)
+    (reorder :
+      (CertiLean.Runtime.ownedArguments (top.declaration.params.toList.map (·.borrow))
+        (top.declaration.params.toList.map (·.fvarId))).Perm (consumed ++ kept))
+    (returnReady :
+      ReturnTypeReadiness.ReturnReady top.directContext top.declaration.type resultId)
+    {layoutsTop : FVarId → Option (List ConstructorLayout)}
+    {fieldLayoutsTop : FVarId → Option (List (Nat × List ConstructorLayout))}
+    {arguments frame : List CertiLean.Runtime.Value}
+    {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
+    (closed :
+      Source.closedCall
+        (rt := CertiLean.Runtime.model
+          (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))) P
+        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).call
+        Source.Model.enter Source.Model.leave top.declaration.name arguments state finalState
+        result)
+    (typed : ParametersTyped top.declaration.params.toList arguments)
+    (entry :
+      CertiLean.Source.Ownership.Invariant.Entry
+        (CertiLean.Runtime.ownedArguments (top.declaration.params.toList.map (·.borrow))
+          arguments ++ frame) state state)
+    (scope :
+      CertiLean.Source.Ownership.Invariant.ChildrenPresent state ∧ state.CascadeHeap)
+    (entryJoins :
+      ∀ entryState,
+        bindParams
+            (CertiLean.Runtime.model
+              (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)))
+            top.declaration.params.toList arguments (Source.Model.enter state) =
+          some entryState →
+        CoveredFact frame
+            (CertiLean.Runtime.ownedArguments (top.declaration.params.toList.map (·.borrow))
+              (top.declaration.params.toList.map (·.fvarId))) entryState →
+          JoinsFact top.directContext
+            (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)) frame
+            (CertiLean.Runtime.ownedArguments (top.declaration.params.toList.map (·.borrow))
+              (top.declaration.params.toList.map (·.fvarId))) layoutsTop [] entryState)
+    (entryFields :
+      ∀ entryState,
+        bindParams
+            (CertiLean.Runtime.model
+              (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)))
+            top.declaration.params.toList arguments (Source.Model.enter state) =
+          some entryState →
+        FieldShapes fieldLayoutsTop entryState)
+    {premise : (Block → Prop) → BlockAllocation → Memory.State → Prop}
+    (entryScalar :
+      scalar = true → ∀ entryState,
+        bindParams
+            (CertiLean.Runtime.model
+              (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)))
+            top.declaration.params.toList arguments (Source.Model.enter state) =
+          some entryState →
+        ∀ (reserved : Block → Prop) (allocation : BlockAllocation) (memory : Memory.State),
+          premise reserved allocation memory →
+          AllocationStateRelation Program.GeneratedMainInlineHeader.identifiers.projection
+            reserved allocation state memory →
+          ∀ entryAllocation entryMemory, allocation.Extends entryAllocation →
+            memory.PreservesExistingBlocks entryMemory →
+            ScalarHeapReady entryAllocation entryState entryMemory)
+    {headroom : Nat}
+    (run :
+      ∀ {state finalState : CertiLean.Runtime.State} {values : List CertiLean.Runtime.Value}
+        {result : CertiLean.Runtime.Value} {callerFrame : List CertiLean.Runtime.Value},
+        CoveredFact frame
+            (CertiLean.Runtime.ownedArguments (top.declaration.params.toList.map (·.borrow))
+              (top.declaration.params.toList.map (·.fvarId))) state →
+        JoinsFact top.directContext (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))
+            frame
+            (CertiLean.Runtime.ownedArguments (top.declaration.params.toList.map (·.borrow))
+              (top.declaration.params.toList.map (·.fvarId))) layoutsTop [] state →
+        FieldShapes fieldLayoutsTop state →
+        EvalArgs
+            (CertiLean.Runtime.model
+              { Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P) with
+                call := Source.closedCall
+                  (rt := CertiLean.Runtime.model
+                    (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))) P
+                  (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).call
+                  Source.Model.enter Source.Model.leave })
+            state call.arguments.toList values →
+        ParametersTyped callee.params.toList values →
+        CertiLean.Source.Ownership.Invariant.Entry
+            (CertiLean.Runtime.ownedArguments (callee.params.toList.map (·.borrow))
+              values ++ callerFrame)
+            state state →
+        (∀ address, CertiLean.Runtime.Value.heap address ∈ values →
+          (state.heap address).isSome) →
+        Source.closedCall
+            (rt := CertiLean.Runtime.model
+              (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))) P
+            (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).call
+            Source.Model.enter Source.Model.leave call.name values state finalState result →
+        (∀ fvarId, finalState.read fvarId = state.read fvarId) ∧
+          CountedClightCallRunAboveTo (fun _ _ _ => True)
+            (fun allocation sourceState memory =>
+              scalar = true → ScalarHeapReady allocation sourceState memory)
+            (fun _ _ _ => True) (input.headerProgram inline) (input.headerRuntime inline)
+            Program.GeneratedMainInlineHeader.identifiers.projection function
+            (GeneratedValueType · callee.type) (headroom + budget) headroom
+            (nonvoidEntries callee.params.toList values) state finalState result) :
+    CountedClightCallReturnAt premise (input.headerProgram inline) (input.headerRuntime inline)
+      Program.GeneratedMainInlineHeader.identifiers.projection top.lowered.function
+      (GeneratedValueType · top.declaration.type) (headroom + budget) headroom
+      (nonvoidEntries top.declaration.params.toList arguments) state finalState result := by
+  rcases Source.closedCall_cases closed with primitive | ⟨d, inP, name_eq, body, value, entryState,
+    bodyState, binding, execution, rfl⟩
+  · exact absurd (Source.Model.Prim.mem_primNames primitive) topExtern
+  obtain rfl := Source.eq_of_mem_of_name_eq nodup inP topMem name_eq
+  have body_code : DeclValue.code body = .code top.code := value.symm.trans top.value
+  injection body_code with body_eq
+  subst body_eq
+  have bindingWithCall :
+      bindParams
+          (CertiLean.Runtime.model
+            { Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P) with
+              call :=
+                Source.closedCall
+                  (rt := CertiLean.Runtime.model
+                    (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))) P
+                  (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).call
+                  Source.Model.enter Source.Model.leave })
+          top.declaration.params.toList arguments (Source.Model.enter state) =
+        some entryState :=
+    (Source.bindParams_withCall
+      (rt := CertiLean.Runtime.model
+        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)))
+      (Source.closedCall
+        (rt := CertiLean.Runtime.model
+          (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))) P
+        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).call
+        Source.Model.enter Source.Model.leave) _ _ _).trans binding
+  have covered := CoveredFact.bindParams distinct bindingWithCall entry scope
+  exact lower_presentCallReturnOfRun top
+    (keeps := fun state =>
+      JoinsFact top.directContext
+          (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)) frame
+          (CertiLean.Runtime.ownedArguments (top.declaration.params.toList.map (·.borrow))
+            (top.declaration.params.toList.map (·.fvarId))) layoutsTop [] state ∧
+        FieldShapes fieldLayoutsTop state)
+    (extra := fun allocation sourceState memory =>
+      scalar = true → ScalarHeapReady allocation sourceState memory)
+    code_eq call internal notTail variables parameterTypes resultTyped consumed_eq
+    (fun keeps _ _ => .inr fun _ read => by
+      cases keeps.1.tagged.locals read with
+      | heap _ _ lookup => simp [lookup])
+    reorder returnReady (Nat.le_refl _)
+    (fun relation extension preservation ready scalar_eq =>
+      ScalarHeapReady.keepsPreserveTarget relation extension preservation (ready scalar_eq))
+    (fun holds keeps evaluation typed' entry' allocated called => by
+      rw [← nonvoidEntries_eq_of_mask _ mask]
+      exact run holds keeps.1 keeps.2 evaluation typed' entry' allocated called)
+    typed bindingWithCall covered
+    ⟨entryJoins entryState binding covered, entryFields entryState binding⟩
+    (fun reserved allocation memory holds relation entryAllocation entryMemory extension
+        preservation scalar_eq =>
+      entryScalar scalar_eq entryState binding reserved allocation memory holds relation
+        entryAllocation entryMemory extension preservation)
+    execution
+
 /-- **The call of a wrapper `let y := f xs; return y` of a joins member whose call passes erased
 arguments at void parameters, from a caller state, for all programs.** At the premises of
 `joinsMemberCallReturnAt` for the member `callee` of `P`, a generated callee `top` in `P` with
@@ -867,8 +1101,8 @@ each parameter with layouts or field layouts is a local with them at the wrapper
 at `fieldLayoutsTop` and, when `scalar` holds, `ScalarHeapReady` at the entry worlds that extend a
 caller world of `premise`, is a `CountedClightCallReturnAt premise` of the generated function of
 `top` from `headroom + budget` to `headroom`, from the entries of the arguments at the parameters of
-`top` that are not void (`nonvoidEntries`): `lower_presentCallReturnOfRun` at these facts, which the
-setup of the arguments keeps, with the runs of `joinsMemberPresentRun`. -/
+`top` that are not void (`nonvoidEntries`): `wrapperPresentCallReturnOfRun` with the runs of
+`joinsMemberPresentRun`. -/
 theorem joinsWrapperPresentCallReturn (input : Input) (inline : input.inlineClosure = true)
     {P : List (Decl .impure)}
     {signatures : Name → Option (CountedSignature input.programCertificate
@@ -994,72 +1228,135 @@ theorem joinsWrapperPresentCallReturn (input : Input) (inline : input.inlineClos
     CountedClightCallReturnAt premise (input.headerProgram inline) (input.headerRuntime inline)
       Program.GeneratedMainInlineHeader.identifiers.projection top.lowered.function
       (GeneratedValueType · top.declaration.type) (headroom + budget) headroom
-      (nonvoidEntries top.declaration.params.toList arguments) state finalState result := by
-  rcases Source.closedCall_cases closed with primitive | ⟨d, inP, name_eq, body, value, entryState,
-    bodyState, binding, execution, rfl⟩
-  · exact absurd (Source.Model.Prim.mem_primNames primitive) topExtern
-  obtain rfl := Source.eq_of_mem_of_name_eq nodup inP topMem name_eq
-  have body_code : DeclValue.code body = .code top.code := value.symm.trans top.value
-  injection body_code with body_eq
-  subst body_eq
-  have bindingWithCall :
-      bindParams
-          (CertiLean.Runtime.model
-            { Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P) with
-              call :=
-                Source.closedCall
+      (nonvoidEntries top.declaration.params.toList arguments) state finalState result :=
+  wrapperPresentCallReturnOfRun input inline nodup top topMem topExtern distinct code_eq call
+    internal notTail mask variables parameterTypes resultTyped consumed_eq reorder returnReady
+    closed typed entry scope entryJoins entryFields entryScalar
+    (joinsMemberPresentRun input inline module nodup callee baseContext_eq mem member notBoxed
+      calls checked notExtern linked fieldsLinked bounded named)
+
+/-- **The covered claim of a wrapper whose call passes erased arguments at void parameters, from
+the runs of its callee, for all programs.** At the premises of `wrapperPresentCallReturnOfRun` at
+the empty caller frame and the headroom `0`, with the runs `run` of the callee for every cost below
+`2 ^ 31`, the wrapper `top` has the claim `CoveredJoinsPresentEntryRefines` in `P` at the cost
+`budget`, the shapes `layoutsTop` and the field layouts `fieldLayoutsTop` of its parameters, from
+the C arguments at its parameters that are not void: on arguments placed by a heap image,
+`HeapBoundary.of_imageArguments` gives the caller world and `CountedClightCallReturnAt.returning`
+runs `wrapperPresentCallReturnOfRun` there from `budget` to `0`, at the premise `ScalarHeapReady` of
+the caller world when `scalar` holds. -/
+theorem wrapperPresentRefinesOfRun (input : Input) (inline : input.inlineClosure = true)
+    {P : List (Decl .impure)}
+    (nodup : (P.map (·.name)).Nodup)
+    {callee : Decl .impure} {function : Clight.Function} {scalar : Bool} {budget : Nat}
+    (top : GeneratedCallee (input.headerProgram inline) (input.headerRuntime inline))
+    (topMem : top.declaration ∈ P) (topExtern : top.declaration.name ∉ Source.primNames)
+    (distinct : (top.declaration.params.toList.map (·.fvarId.name)).Nodup)
+    {declaration : LetDecl .impure} {resultId : FVarId} {consumed kept : List FVarId}
+    (code_eq : top.code = .let declaration (.return resultId))
+    (call :
+      OrdinaryCallLet (input.headerProgram inline) top.directContext top.lowered.function
+        declaration)
+    (internal : call.fundef = .internal function)
+    (notTail : Direct.isTailCall top.directContext (.let declaration (.return resultId)) = false)
+    (mask :
+      callee.params.toList.map (·.type.isVoid) = call.parameters.map (·.type.isVoid))
+    (variables :
+      ∀ argument ∈ nonvoidEntries call.parameters call.arguments.toList, argument ≠ .erased)
+    (parameterTypes :
+      CallParameterTypes top.directContext call.arguments.toList
+        callee.params.toList)
+    (resultTyped :
+      ∀ result, GeneratedValueType result callee.type →
+        GeneratedValueType result declaration.type)
+    (consumed_eq :
+      (CertiLean.Runtime.ownedArguments (callee.params.toList.map (·.borrow))
+        call.arguments.toList).filterMap CertiLean.Runtime.argumentLocal = consumed)
+    (reorder :
+      (CertiLean.Runtime.ownedArguments (top.declaration.params.toList.map (·.borrow))
+        (top.declaration.params.toList.map (·.fvarId))).Perm (consumed ++ kept))
+    (returnReady :
+      ReturnTypeReadiness.ReturnReady top.directContext top.declaration.type resultId)
+    {layoutsTop : FVarId → Option (List ConstructorLayout)}
+    {fieldLayoutsTop : FVarId → Option (List (Nat × List ConstructorLayout))}
+    (run :
+      1 + (0 + budget) < 2 ^ 31 →
+      ∀ {state finalState : CertiLean.Runtime.State} {values : List CertiLean.Runtime.Value}
+        {result : CertiLean.Runtime.Value} {callerFrame : List CertiLean.Runtime.Value},
+        CoveredFact []
+            (CertiLean.Runtime.ownedArguments (top.declaration.params.toList.map (·.borrow))
+              (top.declaration.params.toList.map (·.fvarId))) state →
+        JoinsFact top.directContext (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))
+            []
+            (CertiLean.Runtime.ownedArguments (top.declaration.params.toList.map (·.borrow))
+              (top.declaration.params.toList.map (·.fvarId))) layoutsTop [] state →
+        FieldShapes fieldLayoutsTop state →
+        EvalArgs
+            (CertiLean.Runtime.model
+              { Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P) with
+                call := Source.closedCall
                   (rt := CertiLean.Runtime.model
                     (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))) P
                   (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).call
                   Source.Model.enter Source.Model.leave })
-          top.declaration.params.toList arguments (Source.Model.enter state) =
-        some entryState :=
-    (Source.bindParams_withCall
-      (rt := CertiLean.Runtime.model
-        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)))
-      (Source.closedCall
-        (rt := CertiLean.Runtime.model
-          (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))) P
-        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).call
-        Source.Model.enter Source.Model.leave) _ _ _).trans binding
-  have covered := CoveredFact.bindParams distinct bindingWithCall entry scope
-  exact lower_presentCallReturnOfRun top
-    (keeps := fun state =>
-      JoinsFact top.directContext
-          (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)) frame
-          (CertiLean.Runtime.ownedArguments (top.declaration.params.toList.map (·.borrow))
-            (top.declaration.params.toList.map (·.fvarId))) layoutsTop [] state ∧
-        FieldShapes fieldLayoutsTop state)
-    (extra := fun allocation sourceState memory =>
-      scalar = true → ScalarHeapReady allocation sourceState memory)
-    code_eq call internal notTail variables parameterTypes resultTyped consumed_eq
-    (fun keeps _ _ => .inr fun _ read => by
-      cases keeps.1.tagged.locals read with
-      | heap _ _ lookup => simp [lookup])
-    reorder returnReady (Nat.le_refl _)
-    (fun relation extension preservation ready scalar_eq =>
-      ScalarHeapReady.keepsPreserveTarget relation extension preservation (ready scalar_eq))
-    (fun holds keeps evaluation typed' entry' allocated called => by
-      rw [← nonvoidEntries_eq_of_mask _ mask]
-      exact joinsMemberPresentRun input inline module nodup callee baseContext_eq mem member
-        notBoxed calls checked notExtern linked fieldsLinked bounded named holds keeps.1
-        keeps.2 evaluation typed' entry' allocated called)
-    typed bindingWithCall covered
-    ⟨entryJoins entryState binding covered, entryFields entryState binding⟩
-    (fun reserved allocation memory holds relation entryAllocation entryMemory extension
-        preservation scalar_eq =>
-      entryScalar scalar_eq entryState binding reserved allocation memory holds relation
-        entryAllocation entryMemory extension preservation)
-    execution
+            state call.arguments.toList values →
+        ParametersTyped callee.params.toList values →
+        CertiLean.Source.Ownership.Invariant.Entry
+            (CertiLean.Runtime.ownedArguments (callee.params.toList.map (·.borrow))
+              values ++ callerFrame)
+            state state →
+        (∀ address, CertiLean.Runtime.Value.heap address ∈ values →
+          (state.heap address).isSome) →
+        Source.closedCall
+            (rt := CertiLean.Runtime.model
+              (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))) P
+            (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).call
+            Source.Model.enter Source.Model.leave call.name values state finalState result →
+        (∀ fvarId, finalState.read fvarId = state.read fvarId) ∧
+          CountedClightCallRunAboveTo (fun _ _ _ => True)
+            (fun allocation sourceState memory =>
+              scalar = true → ScalarHeapReady allocation sourceState memory)
+            (fun _ _ _ => True) (input.headerProgram inline) (input.headerRuntime inline)
+            Program.GeneratedMainInlineHeader.identifiers.projection function
+            (GeneratedValueType · callee.type) (0 + budget) 0
+            (nonvoidEntries callee.params.toList values) state finalState result) :
+    CoveredJoinsPresentEntryRefines (input.headerProgram inline) (input.headerRuntime inline)
+      Program.GeneratedMainInlineHeader.identifiers.projection
+      (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)) P top.declaration
+      top.lowered.function budget layoutsTop fieldLayoutsTop := by
+  intro inputs initialMemory headroom room typed fits fieldsFit shapedInputs fieldInputs unshared
+    casted
+  obtain ⟨allocation, boundary, related, scalarHeap⟩ :=
+    HeapBoundary.of_imageArguments Program.GeneratedMainInlineHeader.identifiers.projection inputs
+      initialMemory room
+  refine ⟨allocation, boundary, fun closed _ isCall => ?_⟩
+  exact (wrapperPresentCallReturnOfRun
+      (premise := fun _ allocation memory =>
+        scalar = true → ScalarHeapReady allocation inputs.image.source memory)
+      input inline nodup top topMem topExtern distinct code_eq call internal notTail
+      mask variables parameterTypes resultTyped consumed_eq reorder returnReady (frame := [])
+      closed typed
+      (by rw [List.append_nil]; exact inputs.entry unshared)
+      ⟨HeapImage.source_childrenPresent inputs.wellFormed, HeapImage.source_cascadeHeap _⟩
+      (fun _ binding covered =>
+        JoinsFact.of_imageArguments inputs distinct top.parameterTypes typed fits fieldsFit
+          shapedInputs binding covered)
+      (fun _ binding => FieldShapes.of_imageArguments inputs distinct fieldInputs binding)
+      (fun scalar_eq _ binding _ _ _ holds relation _ _ extension preservation =>
+        ScalarHeapReady.of_bindParams (holds scalar_eq) relation binding extension preservation)
+      (run (by omega))).returning isCall boundary.relation (boundary.counts.mono (by omega))
+    (fun _ held => by
+      obtain ⟨_, _, lookup⟩ := held
+      first | cases lookup | simp [HeapImage.noLocals] at lookup)
+    (fun _ => scalarHeap)
+    (related.presentEntries (fun parameter => parameter.type.isVoid) top.declaration.params.toList)
+    casted
 
 /-- **The covered claim of a wrapper of a joins member whose call passes erased arguments at void
 parameters, for all programs (claim level 1).** At the premises of `joinsWrapperPresentCallReturn`,
 the wrapper `top` has the claim `CoveredJoinsPresentEntryRefines` in `P` at the cost `budget`, the
 shapes `layoutsTop` and the field layouts `fieldLayoutsTop` of its parameters, from the C arguments
 at its parameters that are not void: on arguments placed by a heap image,
-`HeapBoundary.of_imageArguments` gives the caller world and `CountedClightCallReturnAt.returning`
-runs `joinsWrapperPresentCallReturn` there, at the premise `ScalarHeapReady` of the caller world
-when `scalar` holds. -/
+`wrapperPresentRefinesOfRun` with the runs of `joinsMemberPresentRun`. -/
 theorem joinsWrapperPresentRefines (input : Input) (inline : input.inlineClosure = true)
     {P : List (Decl .impure)}
     {signatures : Name → Option (CountedSignature input.programCertificate
@@ -1131,35 +1428,128 @@ theorem joinsWrapperPresentRefines (input : Input) (inline : input.inlineClosure
     CoveredJoinsPresentEntryRefines (input.headerProgram inline) (input.headerRuntime inline)
       Program.GeneratedMainInlineHeader.identifiers.projection
       (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)) P top.declaration
+      top.lowered.function budget layoutsTop fieldLayoutsTop :=
+  wrapperPresentRefinesOfRun input inline nodup top topMem topExtern distinct code_eq call internal
+    notTail mask variables parameterTypes resultTyped consumed_eq reorder returnReady
+    fun bounded => joinsMemberPresentRun input inline module nodup callee baseContext_eq mem member
+      notBoxed calls checked notExtern linked fieldsLinked bounded named
+
+/-- **The covered claim of a wrapper from the wrapper check and the runs of its callee, at the
+inline-closure header, for all programs.** The premises of `wrapperPresentRefinesOfRun` up to the
+wrapper callee `top`, where the call table `wrapperModule` gives the name of the declaration
+`callee` the C function `function` (`functions_eq`), the body of `top` passes `checkJoinsWrapper`
+with the call check `coveredPresentCallAt` of `wrapperModule` over `callee` alone, the owned and the
+borrowed parameters of `top`, and the layouts checks `joinsLayoutsLinkedPresent` at the layouts
+`layoutsOf` and the field layouts `fieldLayoutsOf` of the parameters of `callee`, and every closed
+call of the name of `callee` on arguments linked to these layouts runs `function` (`run`). The
+ordinary call `let`, its internal function, void parameters, arguments, types and the owned locals
+left come from `BodyModule.coveredPresentCallAt_sound` and `checkJoinsWrapper_sound`; the locals
+among the owned arguments are `filterMap_argumentLocal_ownedArguments`, and the links of the
+arguments are `joinsLayoutsLinkedPresent_sound`; then `wrapperPresentRefinesOfRun`. -/
+theorem wrapperPresentRefinesOfRun_of_check (input : Input) (inline : input.inlineClosure = true)
+    {P : List (Decl .impure)}
+    (nodup : (P.map (·.name)).Nodup)
+    {callee : Decl .impure} {function : Clight.Function} {scalar : Bool} {budget : Nat}
+    {layoutsOf : FVarId → Option (List ConstructorLayout)}
+    {fieldLayoutsOf : FVarId → Option (List (Nat × List ConstructorLayout))}
+    (top : GeneratedCallee (input.headerProgram inline) (input.headerRuntime inline))
+    (topMem : top.declaration ∈ P) (topExtern : top.declaration.name ∉ Source.primNames)
+    (distinct : (top.declaration.params.toList.map (·.fvarId.name)).Nodup)
+    {functions : Name → Option Clight.Function}
+    (wrapperModule : BodyModule (input.headerProgram inline) functions) (costs : Name → Nat)
+    (functions_eq : functions callee.name = some function)
+    {layoutsTop : FVarId → Option (List ConstructorLayout)}
+    {fieldLayoutsTop : FVarId → Option (List (Nat × List ConstructorLayout))}
+    (wrapperChecked :
+      checkJoinsWrapper
+        (wrapperModule.coveredPresentCallAt [callee] top.directContext
+          top.lowered.function costs)
+        (CertiLean.Runtime.ownedArguments (top.declaration.params.toList.map (·.borrow))
+          (top.declaration.params.toList.map (·.fvarId)))
+        (fun ids =>
+          joinsLayoutsLinkedPresent callee.params.toList layoutsOf layoutsTop ids &&
+            joinsLayoutsLinkedPresent callee.params.toList fieldLayoutsOf
+              fieldLayoutsTop ids)
+        top.code ((top.declaration.params.toList.filter (·.borrow)).map (·.fvarId)) = true)
+    (run :
+      ∀ {arguments : List (Arg .impure)} {name : Name},
+      (∀ parameter argument, (parameter, argument) ∈ callee.params.toList.zip arguments →
+        ∀ layouts, layoutsOf parameter.fvarId = some layouts →
+          ∃ id, argument = .fvar id ∧ layoutsTop id = some layouts) →
+      (∀ parameter argument, (parameter, argument) ∈ callee.params.toList.zip arguments →
+        ∀ positions, fieldLayoutsOf parameter.fvarId = some positions →
+          ∃ id, argument = .fvar id ∧ fieldLayoutsTop id = some positions) →
+      1 + (0 + budget) < 2 ^ 31 → name = callee.name →
+      ∀ {state finalState : CertiLean.Runtime.State} {values : List CertiLean.Runtime.Value}
+        {result : CertiLean.Runtime.Value} {callerFrame : List CertiLean.Runtime.Value},
+        CoveredFact []
+            (CertiLean.Runtime.ownedArguments (top.declaration.params.toList.map (·.borrow))
+              (top.declaration.params.toList.map (·.fvarId))) state →
+        JoinsFact top.directContext (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))
+            []
+            (CertiLean.Runtime.ownedArguments (top.declaration.params.toList.map (·.borrow))
+              (top.declaration.params.toList.map (·.fvarId))) layoutsTop [] state →
+        FieldShapes fieldLayoutsTop state →
+        EvalArgs
+            (CertiLean.Runtime.model
+              { Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P) with
+                call := Source.closedCall
+                  (rt := CertiLean.Runtime.model
+                    (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))) P
+                  (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).call
+                  Source.Model.enter Source.Model.leave })
+            state arguments values →
+        ParametersTyped callee.params.toList values →
+        CertiLean.Source.Ownership.Invariant.Entry
+            (CertiLean.Runtime.ownedArguments (callee.params.toList.map (·.borrow))
+              values ++ callerFrame)
+            state state →
+        (∀ address, CertiLean.Runtime.Value.heap address ∈ values →
+          (state.heap address).isSome) →
+        Source.closedCall
+            (rt := CertiLean.Runtime.model
+              (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))) P
+            (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).call
+            Source.Model.enter Source.Model.leave name values state finalState result →
+        (∀ fvarId, finalState.read fvarId = state.read fvarId) ∧
+          CountedClightCallRunAboveTo (fun _ _ _ => True)
+            (fun allocation sourceState memory =>
+              scalar = true → ScalarHeapReady allocation sourceState memory)
+            (fun _ _ _ => True) (input.headerProgram inline) (input.headerRuntime inline)
+            Program.GeneratedMainInlineHeader.identifiers.projection function
+            (GeneratedValueType · callee.type) (0 + budget) 0
+            (nonvoidEntries callee.params.toList values) state finalState result) :
+    CoveredJoinsPresentEntryRefines (input.headerProgram inline) (input.headerRuntime inline)
+      Program.GeneratedMainInlineHeader.identifiers.projection
+      (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)) P top.declaration
       top.lowered.function budget layoutsTop fieldLayoutsTop := by
-  intro inputs initialMemory headroom room typed fits fieldsFit shapedInputs fieldInputs unshared
-    casted
-  obtain ⟨allocation, boundary, related, scalarHeap⟩ :=
-    HeapBoundary.of_imageArguments Program.GeneratedMainInlineHeader.identifiers.projection inputs
-      initialMemory room
-  refine ⟨allocation, boundary, fun closed _ isCall => ?_⟩
-  exact (joinsWrapperPresentCallReturn
-      (premise := fun _ allocation memory =>
-        scalar = true → ScalarHeapReady allocation inputs.image.source memory)
-      input inline module nodup callee baseContext_eq mem member notBoxed
-      calls checked notExtern top topMem topExtern distinct code_eq call internal notTail
-      named mask variables parameterTypes resultTyped consumed_eq reorder
-      returnReady linked fieldsLinked (frame := []) closed typed
-      (by rw [List.append_nil]; exact inputs.entry unshared)
-      ⟨HeapImage.source_childrenPresent inputs.wellFormed, HeapImage.source_cascadeHeap _⟩
-      (fun _ binding covered =>
-        JoinsFact.of_imageArguments inputs distinct top.parameterTypes typed fits fieldsFit
-          shapedInputs binding covered)
-      (fun _ binding => FieldShapes.of_imageArguments inputs distinct fieldInputs binding)
-      (fun scalar_eq _ binding _ _ _ holds relation _ _ extension preservation =>
-        ScalarHeapReady.of_bindParams (holds scalar_eq) relation binding extension preservation)
-      headroom room).returning isCall boundary.relation boundary.counts
-    (fun _ held => by
-      obtain ⟨_, _, lookup⟩ := held
-      first | cases lookup | simp [HeapImage.noLocals] at lookup)
-    (fun _ => scalarHeap)
-    (related.presentEntries (fun parameter => parameter.type.isVoid) top.declaration.params.toList)
-    casted
+  obtain ⟨declaration, resultId, flags, ids, cost, kept, code_eq, found, -, reorder, linked⟩ :=
+    checkJoinsWrapper_sound wrapperChecked
+  simp only [Bool.and_eq_true] at linked
+  obtain ⟨linked, fieldsLinked⟩ := linked
+  obtain ⟨call, function', d, lookup, internal, d_mem, d_named, notTail, mask, length, erased,
+    present, variables, parameterTypes, resultTyped, flags_eq, -, -⟩ :=
+    BodyModule.coveredPresentCallAt_sound found
+  have d_eq := List.mem_singleton.mp d_mem
+  subst d
+  subst flags_eq
+  rw [d_named] at functions_eq
+  have function_eq : function' = function := Option.some.inj (lookup.symm.trans functions_eq)
+  subst function'
+  have returnReady :
+      ReturnTypeReadiness.ReturnReady top.directContext top.declaration.type resultId := by
+    have ready := top.returnTypesReady
+    rw [code_eq] at ready
+    cases ready with
+    | letDecl next =>
+      cases next with
+      | «return» returnReady => exact returnReady
+  exact wrapperPresentRefinesOfRun input inline nodup top topMem topExtern distinct code_eq call
+    internal notTail mask variables parameterTypes resultTyped
+    (CertiLean.Runtime.filterMap_argumentLocal_ownedArguments length erased present)
+    reorder returnReady fun bounded =>
+      run (joinsLayoutsLinkedPresent_sound linked present)
+        (joinsLayoutsLinkedPresent_sound fieldsLinked present) bounded d_named.symm
 
 /-- **The covered claim of a wrapper of a joins member from the wrapper check, at the inline-closure
 header, for all programs.** The premises of `joinsWrapperPresentRefines` up to the wrapper callee
@@ -1171,7 +1561,8 @@ and the layouts checks `joinsLayoutsLinkedPresent` at the layouts and the field 
 ordinary call `let`, its internal function, void parameters, arguments, types and the owned locals
 left come from `BodyModule.coveredPresentCallAt_sound` and `checkJoinsWrapper_sound`; the locals
 among the owned arguments are `filterMap_argumentLocal_ownedArguments`, and the links of the
-arguments are `joinsLayoutsLinkedPresent_sound`; then `joinsWrapperPresentRefines`. -/
+arguments are `joinsLayoutsLinkedPresent_sound`; then `wrapperPresentRefinesOfRun_of_check` with
+the runs of `joinsMemberPresentRun`. -/
 theorem joinsWrapperPresentRefines_of_check (input : Input) (inline : input.inlineClosure = true)
     {P : List (Decl .impure)}
     {signatures : Name → Option (CountedSignature input.programCertificate
@@ -1221,34 +1612,12 @@ theorem joinsWrapperPresentRefines_of_check (input : Input) (inline : input.inli
     CoveredJoinsPresentEntryRefines (input.headerProgram inline) (input.headerRuntime inline)
       Program.GeneratedMainInlineHeader.identifiers.projection
       (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)) P top.declaration
-      top.lowered.function budget layoutsTop fieldLayoutsTop := by
-  obtain ⟨declaration, resultId, flags, ids, cost, kept, code_eq, found, -, reorder, linked⟩ :=
-    checkJoinsWrapper_sound wrapperChecked
-  simp only [Bool.and_eq_true] at linked
-  obtain ⟨linked, fieldsLinked⟩ := linked
-  obtain ⟨call, function, d, lookup, internal, d_mem, d_named, notTail, mask, length, erased,
-    present, variables, parameterTypes, resultTyped, flags_eq, -, -⟩ :=
-    BodyModule.coveredPresentCallAt_sound found
-  obtain rfl := List.mem_singleton.mp d_mem
-  subst flags_eq
-  rw [d_named] at functions_eq
-  obtain rfl : function = callee.lowered.function :=
-    Option.some.inj (lookup.symm.trans functions_eq)
-  have returnReady :
-      ReturnTypeReadiness.ReturnReady top.directContext top.declaration.type resultId := by
-    have ready := top.returnTypesReady
-    rw [code_eq] at ready
-    cases ready with
-    | letDecl next =>
-      cases next with
-      | «return» returnReady => exact returnReady
-  exact joinsWrapperPresentRefines input inline module nodup callee baseContext_eq mem member
-    notBoxed calls checked notExtern top topMem topExtern distinct code_eq call internal notTail
-    d_named.symm mask variables parameterTypes resultTyped
-    (CertiLean.Runtime.filterMap_argumentLocal_ownedArguments length erased present)
-    reorder returnReady
-    (joinsLayoutsLinkedPresent_sound linked present)
-    (joinsLayoutsLinkedPresent_sound fieldsLinked present)
+      top.lowered.function budget layoutsTop fieldLayoutsTop :=
+  wrapperPresentRefinesOfRun_of_check input inline nodup top topMem topExtern distinct
+    wrapperModule costs functions_eq wrapperChecked
+    fun linked fieldsLinked bounded named =>
+      joinsMemberPresentRun input inline module nodup callee baseContext_eq mem member notBoxed
+        calls checked notExtern linked fieldsLinked bounded named
 
 /-- **The covered claim of a wrapper of a joins member, at the inline-closure header, for all
 programs.** The input `input` is a wrapper whose generated callee `top` (`declaration_eq`) has a

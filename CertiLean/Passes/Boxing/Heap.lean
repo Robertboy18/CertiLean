@@ -508,7 +508,7 @@ theorem ExplicitPayloadRelation.eraseTargetObject
       subst targetChildren
       exact .constructor
         (hfields.eraseTargetObject erasedAddress hcount)
-  | promise =>
+  | promise | structArray | task =>
       simp [Payload.synchronousChildren?] at hchildren
   | closure hfixed =>
       simp [Payload.synchronousChildren?] at hchildren
@@ -520,8 +520,6 @@ theorem ExplicitPayloadRelation.eraseTargetObject
       subst targetChildren
       exact .array
         (helements.eraseTargetObject erasedAddress hcount)
-  | structArray =>
-      simp [Payload.synchronousChildren?] at hchildren
   | scalarArray =>
       exact .scalarArray
   | string =>
@@ -536,17 +534,13 @@ theorem ExplicitPayloadRelation.eraseTargetObject
       exact .thunk
         (hvalue.eraseTargetObject erasedAddress hzero.1)
         (hclosure.eraseTargetObject erasedAddress hzero.2)
-  | task =>
-      simp [Payload.synchronousChildren?] at hchildren
   | ref hvalue =>
       simp [Payload.synchronousChildren?] at hchildren
       subst targetChildren
       exact .ref <|
         hvalue.eraseTargetObject erasedAddress <| by
           simpa [ownedAddressCount] using hcount
-  | external =>
-      simp [Payload.synchronousChildren?] at hchildren
-  | reserved =>
+  | external | reserved =>
       simp [Payload.synchronousChildren?] at hchildren
 
 /--
@@ -572,7 +566,7 @@ theorem ExplicitPayloadRelation.replaceTargetObject
       exact .constructor <|
         hfields.replaceTargetObject
           changedAddress replacement hcount
-  | promise =>
+  | promise | structArray =>
       simp [Payload.synchronousChildren?] at hchildren
   | closure hfixed =>
       simp [Payload.synchronousChildren?] at hchildren
@@ -586,8 +580,6 @@ theorem ExplicitPayloadRelation.replaceTargetObject
       exact .array <|
         helements.replaceTargetObject
           changedAddress replacement hcount
-  | structArray =>
-      simp [Payload.synchronousChildren?] at hchildren
   | scalarArray =>
       exact .scalarArray
   | string =>
@@ -613,9 +605,7 @@ theorem ExplicitPayloadRelation.replaceTargetObject
         hvalue.replaceTargetObject
           changedAddress replacement <| by
             simpa [ownedAddressCount] using hcount
-  | external =>
-      simp [Payload.synchronousChildren?] at hchildren
-  | reserved =>
+  | external | reserved =>
       simp [Payload.synchronousChildren?] at hchildren
 
 /-- Reference-count-only target updates preserve mapped object relations. -/

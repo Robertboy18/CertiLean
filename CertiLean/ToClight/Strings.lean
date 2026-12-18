@@ -214,13 +214,7 @@ theorem addDeclaredLocal_preservesRelation
   rw [addDeclaredLocal]
   exact (addLocal_preservesRelation binding).bind fun _ =>
     match binding.kind with
-    | .variable => by
-        intro initialState result finalState lowered
-        simp [modify, MonadState.modifyGet, MonadStateOf.modifyGet,
-          StateT.modifyGet, StateT.run] at lowered
-        cases lowered
-        exact StringRelation.ofProjections rfl rfl
-    | .temporary => by
+    | .variable | .temporary => by
         intro initialState result finalState lowered
         simp [modify, MonadState.modifyGet, MonadStateOf.modifyGet,
           StateT.modifyGet, StateT.run] at lowered
@@ -351,34 +345,20 @@ theorem ofLowering
           state.newStrings.reverse.map fun (value, identifier) =>
             stringGlobal context identifier value
       } : LoweredFunction)) = .ok lowered at lowering
-  cases computation :
-      (functionComputation context definition).run
-        { stringTable := inputStringTable } with
-  | error error =>
-      rw [computation] at lowering
-      simp only [Bind.bind, Except.bind] at lowering
-      cases lowering
-  | ok result =>
-      obtain ⟨output, finalState⟩ := result
-      obtain ⟨parameters, body⟩ := output
-      rw [computation] at lowering
-      simp only [Bind.bind, Except.bind] at lowering
-      cases resultType : ofType context definition.result with
-      | error error =>
-          rw [resultType] at lowering
-          cases lowering
-      | ok clightResult =>
-          rw [resultType] at lowering
-          injection lowering with loweredEq
-          subst lowered
-          exact ⟨{
-            parameters := parameters
-            body := body
-            finalState := finalState
-            computation := computation
-            stringTable := rfl
-            stringGlobals := rfl
-          }⟩
+  obtain ⟨⟨⟨parameters, body⟩, finalState⟩, computation, lowering⟩ :=
+    CertiLean.Tactic.LoweringCases.bind_ok.mp lowering
+  obtain ⟨clightResult, -, lowering⟩ :=
+    CertiLean.Tactic.LoweringCases.bind_ok.mp lowering
+  injection lowering with loweredEq
+  subst lowered
+  exact ⟨{
+    parameters := parameters
+    body := body
+    finalState := finalState
+    computation := computation
+    stringTable := rfl
+    stringGlobals := rfl
+  }⟩
 
 /-- Every input-table entry survives successful function lowering. -/
 theorem inputEntryMember
@@ -480,7 +460,7 @@ theorem lowerItems_registry
   intro _ _ _ _ _ _ _ tailCertificate step
   cases step with
   | skip => exact tailCertificate
-  | declaration =>
+  | declaration | global =>
       exact ⟨tailCertificate.inputEntries, tailCertificate.covered⟩
   | function _ functionLowering =>
       obtain ⟨functionCertificate⟩ := FunctionRegistryCertificate.ofLowering functionLowering
@@ -493,8 +473,6 @@ theorem lowerItems_registry
           · exact Or.inl inherited
           · exact Or.inr (List.mem_append.mpr (Or.inl functionGlobal))
         · exact Or.inr (List.mem_append.mpr (Or.inr tailGlobal))
-  | global =>
-      exact ⟨tailCertificate.inputEntries, tailCertificate.covered⟩
 
 /--
 An exact lowered-function occurrence together with preservation of its output

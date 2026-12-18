@@ -13,9 +13,8 @@ import CertiLean.Tactic.LoweringCases
 
 Preservation properties of the statement lowerer. `DeclarationFreeStatement`,
 `DeclarationFreeStatements` and `DeclarationFreeArms` mark Surface-C syntax without
-automatic declarations, and `lower_block` and `lower_codeBlock`, with their success
-inversions, show that a block lowers its body and then restores the incoming local
-stack.
+automatic declarations; `lower_block` and the code-block inversion `lower_codeBlock_success`
+show that a block lowers its body and then restores the incoming local stack.
 
 `PreservesVariable`, `PreservesLocal` and `PreservesSourceIdentifiers` say that a
 lowering computation keeps every earlier automatic variable, every earlier local lookup,
@@ -151,24 +150,6 @@ theorem lower_block
   rfl
 
 /--
-Lowering a code block has the same checked state transition as an
-ordinary block: its body is lowered and the incoming local stack is restored.
--/
-theorem lower_codeBlock
-    {context : Context}
-    {initialState bodyState : State}
-    {surfaceBody : List Surface.Statement}
-    {clightBody : List Clight.Statement}
-    (hbody :
-      (lowerStatements context surfaceBody).run initialState =
-        .ok (clightBody, bodyState)) :
-    (lowerStatement context (.codeBlock surfaceBody)).run initialState =
-      .ok
-        (Clight.Statement.sourceSeq clightBody,
-          { bodyState with locals := initialState.locals }) := by
-  simpa only [lowerStatement] using lower_block hbody
-
-/--
 Invert a successful code-block lowering to expose the exact body
 lowering before the block-local stack is restored.
 -/
@@ -186,31 +167,9 @@ theorem lower_codeBlock_success
         clightStatement = Clight.Statement.sourceSeq clightBody ∧
         finalState =
           { bodyState with locals := initialState.locals } := by
-  cases hbody :
-      (lowerStatements context surfaceBody).run initialState with
-  | error error =>
-      have hfailure :
-          (lowerStatement context
-            (.codeBlock surfaceBody)).run initialState =
-              .error error := by
-        change
-          lowerStatements context surfaceBody initialState =
-            .error error at hbody
-        simp [lowerStatement, getThe, MonadState.get, MonadStateOf.get,
-          modify, MonadState.modifyGet, MonadStateOf.modifyGet,
-          StateT.get, StateT.run, StateT.bind,
-          Bind.bind, Pure.pure, Except.bind, Except.pure, hbody]
-      rw [hfailure] at hlowering
-      cases hlowering
-  | ok result =>
-      obtain ⟨clightBody, bodyState⟩ := result
-      have expected := lower_codeBlock hbody
-      have output_eq :=
-        Except.ok.inj (expected.symm.trans hlowering)
-      exact
-        ⟨clightBody, bodyState, rfl,
-          (congrArg Prod.fst output_eq).symm,
-          (congrArg Prod.snd output_eq).symm⟩
+  lowering_cases hlowering [lowerStatement] with ⟨clightBody, bodyState⟩
+  obtain ⟨rfl, rfl⟩ := hlowering
+  exact ⟨clightBody, bodyState, hclightBody, rfl, rfl⟩
 
 /-- Every automatic-variable pair of the first state is one of the second. -/
 def RetainsVariables (initialState finalState : State) : Prop :=
@@ -288,24 +247,17 @@ theorem addDeclaredLocal_preservesVariable (binding : LocalBinding) :
       addDeclaredLocal_variable_success hkind lowered
     rw [variablesEq]
     exact mem_addVariable.mpr (Or.inr member)
-  · rw [addDeclaredLocal, StateT.run_bind] at lowered
-    cases hlocal :
-        (addLocal binding).run initialState with
-    | error error =>
-        rw [hlocal] at lowered
-        cases lowered
-    | ok pair =>
-        obtain ⟨unitResult, localState⟩ := pair
-        cases unitResult
-        rw [hlocal] at lowered
-        have localVariables :=
-          addLocal_preserves_variables hlocal
-        simp [hkind, modify, MonadState.modifyGet,
-          MonadStateOf.modifyGet, StateT.modifyGet,
-          StateT.run, Pure.pure, Except.pure] at lowered
-        cases lowered
-        rw [localVariables]
-        exact member
+  · rw [addDeclaredLocal] at lowered
+    obtain ⟨⟨⟩, localState, hlocal, lowered⟩ :=
+      CertiLean.Tactic.LoweringCases.run_bind_ok.mp lowered
+    have localVariables :=
+      addLocal_preserves_variables hlocal
+    simp [hkind, modify, MonadState.modifyGet,
+      MonadStateOf.modifyGet, StateT.modifyGet,
+      StateT.run, Pure.pure, Except.pure] at lowered
+    cases lowered
+    rw [localVariables]
+    exact member
 
 /--
 Restoring a saved local-binding stack after a computation leaves the
@@ -450,18 +402,12 @@ theorem PreservesSourceIdentifiers.bind
     (tail : ∀ value, PreservesSourceIdentifiers context (next value)) :
     PreservesSourceIdentifiers context (computation >>= next) := by
   intro initialState result finalState initialAgreement lowered
-  rw [StateT.run_bind] at lowered
-  cases hhead : computation.run initialState with
-  | error error =>
-      rw [hhead] at lowered
-      cases lowered
-  | ok pair =>
-      obtain ⟨value, middleState⟩ := pair
-      rw [hhead] at lowered
-      exact
-        tail value middleState result finalState
-          (head initialState value middleState initialAgreement hhead)
-          lowered
+  obtain ⟨value, middleState, hhead, lowered⟩ :=
+    CertiLean.Tactic.LoweringCases.run_bind_ok.mp lowered
+  exact
+    tail value middleState result finalState
+      (head initialState value middleState initialAgreement hhead)
+      lowered
 
 /--
 One checked automatic-local insertion extends source-identifier agreement by
@@ -951,13 +897,7 @@ theorem DeclarationFreeStatement.lowering_preservesRelation
       exact (lowerLValue_preservesRelation context left).bind fun _ =>
         (lowerExpr_preservesRelation context right).bind fun _ =>
           PreservesRelation.pure _
-  | block bodyFree =>
-      rw [lowerStatement]
-      exact scoped_preservesRelation
-        (lowerStatements context _)
-        Clight.Statement.sourceSeq
-        (bodyFree.lowering_preservesRelation context)
-  | codeBlock bodyFree =>
+  | block bodyFree | codeBlock bodyFree =>
       rw [lowerStatement]
       exact scoped_preservesRelation
         (lowerStatements context _)

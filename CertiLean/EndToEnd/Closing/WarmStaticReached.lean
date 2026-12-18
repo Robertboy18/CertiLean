@@ -85,20 +85,9 @@ def WarmCountedStaticReachedAt (program : CheckedProgram) (runtime : Runtime.Int
       allocation.ArgumentsRelation arguments argumentValues →
       ArgumentsCasted program runtime memory (function.parameters.map Prod.snd)
         argumentValues →
-      ∃ resultValue finalMemory finalAllocation traces,
-        ClightSemantics.Steps (clightModel program runtime)
-          (Clight1FunctionEntry program runtime)
-          (.calling (.internal function) argumentValues
-            (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-          traces
-          (.executing caller .skip continuation callerLocals
-            (callerTemps.set temporary resultValue) finalMemory) ∧
-        allocation.Extends finalAllocation ∧
-        memory.PreservesReservedBlocks reserved finalMemory ∧
-        AllocationStateRelation projectionIds reserved finalAllocation
-          (Source.Model.leave state bodyState) finalMemory ∧
-        finalAllocation.ValueRelation result resultValue ∧
-        GeneratedValueType result declaration.type
+      ClightCallReturns program runtime projectionIds reserved reserved function argumentValues
+          caller callerLocals callerTemps continuation temporary memory allocation
+          (GeneratedValueType · declaration.type) (Source.Model.leave state bodyState) result
 
 /-- **The counted warm claim at memories reached from a world with statics.** Every
 `WarmCountedRefinesAt` gives `WarmCountedStaticReachedAt`: at a reached memory,

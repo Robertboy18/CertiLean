@@ -65,8 +65,9 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
 /-- `CoveredScalarJoinsReadyWith` at another call relation `call` of the primitives, at every
 `resetCalls`: a scalar field read and a scalar unbox evaluate without a call, so their evaluation
 under `call` is one under the primitives' calls, and the boxing refinement does not depend on the
-calls; an object field read does not depend on the primitives; and the covered body after the reads
-is `CoveredJoinsReady.withCall`. -/
+calls; an object field read and an increment do not depend on the primitives; a chain of nested
+reset blocks is `NestedResetReadyWith.withCall`; and the covered body after the reads is
+`CoveredJoinsReady.withCall`. -/
 theorem CoveredScalarJoinsReadyWith.withCall
     {projectionIds : ProjectionHeaderClight.Identifiers} {directContext : Direct.Context}
     {returnType : Expr} {caller : Clight.Function}
@@ -123,6 +124,19 @@ theorem CoveredScalarJoinsReadyWith.withCall
         innerSlowReorder innerAllocFresh innerKeptPairs innerStoredPositions innerFastReorder
         innerZFresh reuseFresh ownedAllocFresh restKept (innerSteps.withCall call)
         literalRefinement entry stores storesJoins (CoveredJoinsReady.withCall call bodyReady)
+  | resetNestedChain allowed switch params typed declarationType discriminantType releasedFresh
+      checkReleased checkFresh tokenFresh flagFresh distinct value reads nonempty positions
+      readsFresh innerPreWrite innerPreErasure holderReorder inner literalRefinement reuseSwitch
+      reuseTarget reuseParams flagType reference fits consumedArgs consumedTypes slowReorder
+      allocFresh keptPairs storedPositions fastReorder zFresh entry bodyReady =>
+      exact .resetNestedChain allowed switch params typed declarationType discriminantType
+        releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct value reads nonempty
+        positions readsFresh innerPreWrite innerPreErasure holderReorder
+        (NestedResetReadyWith.withCall call inner) literalRefinement reuseSwitch reuseTarget
+        reuseParams flagType reference fits consumedArgs consumedTypes slowReorder allocFresh
+        keptPairs storedPositions fastReorder zFresh entry
+        (CoveredJoinsReady.withCall call bodyReady)
+  | increment allowed small transport _ ih => exact .increment allowed small transport ih
 
 /-- `CoveredScalarJoinsReady` at another call relation `call` of the primitives: a scalar field
 read evaluates without a call, so its evaluation under `call` is one under the primitives' calls;
@@ -739,22 +753,12 @@ theorem CoveredModule.scalarJoinsReturning_of_imageArgumentsWith
           (headroom + cost) allocation inputs.image.source
           (inputs.image.target initialMemory).1 ∧
         ScalarHeapReady allocation inputs.image.source (inputs.image.target initialMemory).1 ∧
-        ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
-          Source.closedCall (rt := Runtime.model primitives) P primitives.call
-              Source.Model.enter Source.Model.leave top.declaration.name inputs.sources
-              inputs.image.source finalState result →
-          ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
-            continuation.IsCall →
-            ∃ resultValue finalMemory finalAllocation traces,
-              ClightSemantics.Steps (clightModel program runtime)
-                  (Clight1FunctionEntry program runtime)
-                  (.calling (.internal top.lowered.function)
-                    (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))
-                    continuation (inputs.image.target initialMemory).1)
-                  traces
-                  (.returning resultValue continuation.callContinuation finalMemory) ∧
-                allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue := by
+        HeapCallPost program runtime
+            (Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+                Source.Model.leave top.declaration.name inputs.sources inputs.image.source)
+            top.lowered.function
+            (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))
+            (inputs.image.target initialMemory).1 allocation := by
   obtain ⟨allocation, boundary, related, scalarHeap⟩ :=
     HeapBoundary.of_imageArguments ids.release.projection inputs initialMemory room
   refine ⟨allocation, boundary, scalarHeap, @fun _ _ call _ isCall => ?_⟩
@@ -877,22 +881,12 @@ theorem CoveredModule.scalarJoinsReturning_of_imageArguments
           (headroom + cost) allocation inputs.image.source
           (inputs.image.target initialMemory).1 ∧
         ScalarHeapReady allocation inputs.image.source (inputs.image.target initialMemory).1 ∧
-        ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
-          Source.closedCall (rt := Runtime.model primitives) P primitives.call
-              Source.Model.enter Source.Model.leave top.declaration.name inputs.sources
-              inputs.image.source finalState result →
-          ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
-            continuation.IsCall →
-            ∃ resultValue finalMemory finalAllocation traces,
-              ClightSemantics.Steps (clightModel program runtime)
-                  (Clight1FunctionEntry program runtime)
-                  (.calling (.internal top.lowered.function)
-                    (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))
-                    continuation (inputs.image.target initialMemory).1)
-                  traces
-                  (.returning resultValue continuation.callContinuation finalMemory) ∧
-                allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue :=
+        HeapCallPost program runtime
+            (Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+                Source.Model.leave top.declaration.name inputs.sources inputs.image.source)
+            top.lowered.function
+            (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))
+            (inputs.image.target initialMemory).1 allocation :=
   module.scalarJoinsReturning_of_imageArgumentsWith (resetCalls := false) top baseContext_eq layer
     unique notPrimitive
     ⟨⟨includes, incrementHeader, decrementHeader, exclusive, objectLayout, namesNodup, tagHeader,

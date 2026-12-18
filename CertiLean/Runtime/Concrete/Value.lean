@@ -549,25 +549,10 @@ theorem ValueRelation.ne_reserved_pointer
       exact
         RepresentsHeapPointer.ne_reserved_pointer
           separated rfl isReserved offset
-  | uint8 value =>
+  | uint8 value | uint16 value | uint32 value | uint64 value | usize value =>
       intro equal
       contradiction
-  | uint16 value =>
-      intro equal
-      contradiction
-  | uint32 value =>
-      intro equal
-      contradiction
-  | uint64 value =>
-      intro equal
-      contradiction
-  | usize value =>
-      intro equal
-      contradiction
-  | floatBits bits =>
-      intro equal
-      contradiction
-  | float32Bits bits =>
+  | floatBits bits | float32Bits bits =>
       intro equal
       contradiction
 

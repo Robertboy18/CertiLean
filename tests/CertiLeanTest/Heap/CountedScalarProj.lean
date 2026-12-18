@@ -209,10 +209,19 @@ example {context : Direct.Context}
     cases next with
     | «let» nextDeclaration nextCode => exact absurd rfl (nextShape nextDeclaration nextCode)
     | _ => exact nextChecked
+  have nextScalar :
+      checkScalarJoinsOnAt false context call false budget shaped (fun _ => none)
+        (fun _ => none) [] [] fuel next = true := by
+    cases next with
+    | «let» nextDeclaration nextCode => exact absurd rfl (nextShape nextDeclaration nextCode)
+    | inc =>
+        simp only [checkScalarJoinsOnAt, Bool.false_and, Bool.or_false]
+        exact nextCovered
+    | _ => simpa only [checkScalarJoinsOnAt] using nextCovered
   have scalarChecked : scalarLocal context declaration.fvarId = true := by
     simp [scalarLocal, lookup, typed, Direct.isObjectType, uint8]
   simp [checkScalarJoins, checkScalarJoinsWith, checkScalarJoinsOn, checkScalarJoinsOnAt,
-    valueShape, found, scalarChecked, nextCovered, UInt32.size]
+    valueShape, found, scalarChecked, nextScalar, UInt32.size]
 
 end ByteComparisons
 

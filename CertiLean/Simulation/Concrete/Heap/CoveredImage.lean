@@ -348,26 +348,10 @@ theorem CoveredModule.returning_of_imageArguments
       ArgumentsCasted program runtime (inputs.image.target initialMemory).1
         (signature.callee.lowered.function.parameters.map Prod.snd)
         (inputs.targets initialMemory)) :
-    ∃ allocation,
-      HeapBoundary projectionIds (LocalBlock HeapImage.noLocals) (fun _ => none)
-          (headroom + signature.cost) allocation inputs.image.source
-          (inputs.image.target initialMemory).1 ∧
-        ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
-          Source.closedCall (rt := Runtime.model primitives) P primitives.call
-              Source.Model.enter Source.Model.leave name inputs.sources inputs.image.source
-              finalState result →
-          ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
-            continuation.IsCall →
-            ∃ resultValue finalMemory finalAllocation traces,
-              ClightSemantics.Steps (clightModel program runtime)
-                  (Clight1FunctionEntry program runtime)
-                  (.calling (.internal signature.callee.lowered.function)
-                    (inputs.targets initialMemory) continuation
-                    (inputs.image.target initialMemory).1)
-                  traces
-                  (.returning resultValue continuation.callContinuation finalMemory) ∧
-                allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue :=
+    HeapCallReturns program runtime projectionIds (headroom + signature.cost) inputs.image.source
+        (inputs.image.target initialMemory).1 (Source.closedCall (rt := Runtime.model primitives) P
+        primitives.call Source.Model.enter Source.Model.leave name inputs.sources
+        inputs.image.source) signature.callee.lowered.function (inputs.targets initialMemory) :=
   CountedClightCallReturn.returning_of_imageArguments inputs initialMemory room
     (fun call => ((module.coveredCalls signature_eq call).2 []
         (by rw [List.append_nil]; exact inputs.entry unshared)

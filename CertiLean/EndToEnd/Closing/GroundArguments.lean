@@ -129,19 +129,9 @@ theorem GroundReturnAt.immediates {program : CheckedProgram} {reserved : Block �
     (callerTemps : ClightSemantics.TempEnvironment (clightModel program (dispatcher program)))
     (continuation : ClightSemantics.Continuation (clightModel program (dispatcher program)))
     (temporary : Clight.Ident) :
-    ∃ resultValue finalMemory finalAllocation traces,
-      ClightSemantics.Steps (clightModel program (dispatcher program))
-        (Clight1FunctionEntry program (dispatcher program))
-        (.calling (.internal function) (arguments.map Immediate.clight)
-          (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-        traces
-        (.executing caller .skip continuation callerLocals
-          (callerTemps.set temporary resultValue) finalMemory) ∧
-      allocation.Extends finalAllocation ∧
-      memory.PreservesReservedBlocks reserved finalMemory ∧
-      AllocationStateRelation dispatcherIds reserved finalAllocation state finalMemory ∧
-      finalAllocation.ValueRelation result resultValue ∧
-      GeneratedValueType result declaration.type :=
+    ClightCallReturns program (dispatcher program) dispatcherIds reserved reserved function
+        (arguments.map Immediate.clight) caller callerLocals callerTemps continuation temporary
+        memory allocation (GeneratedValueType · declaration.type) state result :=
   runs _ caller callerLocals callerTemps continuation temporary
     (argumentsRelation_immediates allocation arguments fits)
     (argumentsCasted_of_calleeParametersReady ready typed
@@ -166,19 +156,9 @@ theorem GroundReadReturnFrom.immediates {program : CheckedProgram} {reserved : B
     (callerTemps : ClightSemantics.TempEnvironment (clightModel program (dispatcher program)))
     (continuation : ClightSemantics.Continuation (clightModel program (dispatcher program)))
     (temporary : Clight.Ident) :
-    ∃ resultValue finalMemory finalAllocation traces,
-      ClightSemantics.Steps (clightModel program (dispatcher program))
-        (Clight1FunctionEntry program (dispatcher program))
-        (.calling (.internal function) (arguments.map Immediate.clight)
-          (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-        traces
-        (.executing caller .skip continuation callerLocals
-          (callerTemps.set temporary resultValue) finalMemory) ∧
-      allocation.Extends finalAllocation ∧
-      memory.PreservesReservedBlocks reserved finalMemory ∧
-      AllocationStateRelation dispatcherIds reserved finalAllocation state finalMemory ∧
-      finalAllocation.ValueRelation result resultValue ∧
-      GeneratedValueType result declaration.type :=
+    ClightCallReturns program (dispatcher program) dispatcherIds reserved reserved function
+        (arguments.map Immediate.clight) caller callerLocals callerTemps continuation temporary
+        memory allocation (GeneratedValueType · declaration.type) state result :=
   (runs _ typed).immediates ready fits typed caller callerLocals callerTemps continuation temporary
 
 /-- The parameters of the declaration of an input whose `CalleeEntryReady` holds and none of whose

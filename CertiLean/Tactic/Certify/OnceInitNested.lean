@@ -8,6 +8,7 @@ import CertiLean.EndToEnd.Closing.OnceInitRuns
 import CertiLean.Tactic.Certify.OnceInitCalls
 import CertiLean.Tactic.Certify.OnceInitObject
 import CertiLean.Tactic.Certify.OnceInitObjectNested
+import CertiLean.Tactic.Certify.OnceInitStatic
 
 /-!
 # The once reads of an initializer, one depth up
@@ -470,9 +471,10 @@ the claim of a closed term whose initializer reads other once cells
 (`Once.addNestedInitialClaim`, `ns.refines_initial_nested`). At the cold claim of an object once
 read (`Once.objectCold`), the cold claim at the initializer of its closed term instead
 (`Once.addObjectInitClaim`, `ns.refines_cold_closed`), else the claim of closed terms whose
-initializers read object once cells (`Once.addObjectNestedClaim`, `ns.refines_initial_nested`).
-The kernel's cost, the zero cost when none
-is added. -/
+initializers read object once cells (`Once.addObjectNestedClaim`, `ns.refines_initial_nested`),
+else the claim from the caller worlds that place the ground statics that the initializer of its
+closed term reads (`Once.addObjectStaticClaim`, `ns.refines_static_closed`). The kernel's cost, the
+zero cost when none is added. -/
 def Once.addNoPremiseClaim (spent : IO.Ref (Nat × Array StepCost)) (configName : Name)
     (evaluation : Evaluation) (recordE evaluationE validE checksE : Expr) (ns f : Name)
     (reads : List Name) : Elab.Term.TermElabM KernelCost := do
@@ -480,7 +482,11 @@ def Once.addNoPremiseClaim (spent : IO.Ref (Nat × Array StepCost)) (configName 
     let closed ← Once.addObjectInitClaim configName evaluation recordE evaluationE validE checksE
       ns f reads
     if (← getEnv).contains (ns ++ `refines_initial_closed) then return closed
-    return ← Once.addObjectNestedClaim configName evaluation recordE evaluationE validE checksE ns f
+    let nested ← Once.addObjectNestedClaim configName evaluation recordE evaluationE validE
+      checksE ns f
+    if (← getEnv).contains (ns ++ `refines_initial_nested) then return nested
+    return ← Once.addObjectStaticClaim configName evaluation recordE evaluationE validE checksE ns
+      f reads
   let closed ← Once.addInitialClosedClaim spent configName evaluation recordE evaluationE validE
     checksE ns f reads
   if (← getEnv).contains (ns ++ `refines_initial_closed) then return closed

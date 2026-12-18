@@ -306,84 +306,74 @@ theorem emitFullApplication_text
     fullApplication?
         context declaration functionName arguments =
       some (Surface.Statement.renderAll statements) := by
-  cases hinfo :
-      Direct.requireFunction context functionName with
-  | error error =>
-      simp only [Direct.emitFullApplication, hinfo, Bind.bind,
-        Except.bind] at hemitted
-      cases hemitted
-  | ok info =>
-      cases harguments :
-          Direct.emitArgs context arguments with
-      | error error =>
-          simp only [Direct.emitFullApplication, hinfo, harguments,
-            Bind.bind, Except.bind] at hemitted
-          cases hemitted
-      | ok surfaceArguments =>
-          let parameters := info.signature.params.toList
-          by_cases harity :
-              info.signature.params.size =
-                surfaceArguments.length
-          · have harityList :
-                parameters.length = surfaceArguments.length := by
-              simpa [parameters] using harity
-            have whole := hemitted
-            cases hmode : info.callMode with
-            | standardExtern cName =>
-                lowering_cases hemitted [Direct.emitFullApplication,
-                    EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, hinfo, harguments,
-                    parameters, harityList, bne_self_eq_false, hmode]
-                  with filtered resultType statement
-                have hrender := emitFullApplication_standardExtern_render hinfo harguments harityList hmode
-                  hfiltered hresultType hstatement whole
-                simp [fullApplication?, resultValue?, hinfo, harguments, harity, hmode, hfiltered,
-                  hresultType, hrender]
-            | inlineExtern pattern =>
-                lowering_cases hemitted [Direct.emitFullApplication,
-                    EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, hinfo, harguments,
-                    parameters, harityList, bne_self_eq_false, hmode]
-                  with certificate statement
-                have hrender := emitFullApplication_inlineExtern_render hinfo harguments harityList hmode
-                  hcertificate hstatement whole
-                simp [fullApplication?, resultValue?, hinfo, harguments, harity, hmode, hcertificate, hrender]
-            | ordinary =>
-                by_cases hempty : surfaceArguments.isEmpty = true
-                · have hemptyList : surfaceArguments = [] := by
-                    simpa using hempty
-                  have hparametersEmpty : info.signature.params = #[] := by
-                    simpa [hemptyList] using harity
-                  lowering_cases hemitted [Direct.emitFullApplication,
-                    EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, hinfo, harguments,
-                    parameters, harityList, bne_self_eq_false, hmode, hempty]
-                    with reference statement
-                  have hrender := (emitFullApplication_ordinary_empty_render hinfo harguments harityList hmode
-                    hreference hempty hstatement whole).2
-                  simp [fullApplication?, resultValue?, hinfo, harguments, hmode,
-                    leanFunctionReference_render hreference, hemptyList, hparametersEmpty, hrender]
-                · have hnonemptyList : surfaceArguments ≠ [] := by
-                    simpa using hempty
-                  have hnonempty : surfaceArguments.isEmpty = false := by
-                    cases h : surfaceArguments.isEmpty <;> simp_all
-                  lowering_cases hemitted [Direct.emitFullApplication,
-                    EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, hinfo, harguments,
-                    parameters, harityList, bne_self_eq_false, hmode, hnonempty]
-                    with reference filtered resultType statement
-                  have hrender := (emitFullApplication_ordinary_call_render hinfo harguments harityList hmode
-                    hreference hnonempty hfiltered hresultType hstatement whole).2
-                  simp [fullApplication?, resultValue?, hinfo, harguments, harity, hmode,
-                    leanFunctionReference_render hreference, hnonemptyList, hfiltered, hrender]
-          · have harityList :
-                parameters.length ≠ surfaceArguments.length := by
-              simpa [parameters] using harity
-            have harityBoolean :
-                (info.signature.params.toList.length !=
-                    surfaceArguments.length) = true := by
-              simpa using harity
-            simp only [Direct.emitFullApplication,
-                EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, hinfo, harguments,
-              harityBoolean, ite_true, Bind.bind, Pure.pure,
-              Except.bind, Except.pure] at hemitted
-            cases hemitted
+  have unfolded := hemitted
+  unfold Direct.emitFullApplication at unfolded
+  obtain ⟨info, hinfo, unfolded⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp unfolded
+  obtain ⟨surfaceArguments, harguments, -⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp unfolded
+  let parameters := info.signature.params.toList
+  by_cases harity :
+      info.signature.params.size =
+        surfaceArguments.length
+  · have harityList :
+        parameters.length = surfaceArguments.length := by
+      simpa [parameters] using harity
+    have whole := hemitted
+    cases hmode : info.callMode with
+    | standardExtern cName =>
+        lowering_cases hemitted [Direct.emitFullApplication,
+            EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, hinfo, harguments,
+            parameters, harityList, bne_self_eq_false, hmode]
+          with filtered resultType statement
+        have hrender := emitFullApplication_standardExtern_render hinfo harguments harityList hmode
+          hfiltered hresultType hstatement whole
+        simp [fullApplication?, resultValue?, hinfo, harguments, harity, hmode, hfiltered,
+          hresultType, hrender]
+    | inlineExtern pattern =>
+        lowering_cases hemitted [Direct.emitFullApplication,
+            EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, hinfo, harguments,
+            parameters, harityList, bne_self_eq_false, hmode]
+          with certificate statement
+        have hrender := emitFullApplication_inlineExtern_render hinfo harguments harityList hmode
+          hcertificate hstatement whole
+        simp [fullApplication?, resultValue?, hinfo, harguments, harity, hmode, hcertificate, hrender]
+    | ordinary =>
+        by_cases hempty : surfaceArguments.isEmpty = true
+        · have hemptyList : surfaceArguments = [] := by
+            simpa using hempty
+          have hparametersEmpty : info.signature.params = #[] := by
+            simpa [hemptyList] using harity
+          lowering_cases hemitted [Direct.emitFullApplication,
+            EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, hinfo, harguments,
+            parameters, harityList, bne_self_eq_false, hmode, hempty]
+            with reference statement
+          have hrender := (emitFullApplication_ordinary_empty_render hinfo harguments harityList hmode
+            hreference hempty hstatement whole).2
+          simp [fullApplication?, resultValue?, hinfo, harguments, hmode,
+            leanFunctionReference_render hreference, hemptyList, hparametersEmpty, hrender]
+        · have hnonemptyList : surfaceArguments ≠ [] := by
+            simpa using hempty
+          have hnonempty : surfaceArguments.isEmpty = false := by
+            cases h : surfaceArguments.isEmpty <;> simp_all
+          lowering_cases hemitted [Direct.emitFullApplication,
+            EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, hinfo, harguments,
+            parameters, harityList, bne_self_eq_false, hmode, hnonempty]
+            with reference filtered resultType statement
+          have hrender := (emitFullApplication_ordinary_call_render hinfo harguments harityList hmode
+            hreference hnonempty hfiltered hresultType hstatement whole).2
+          simp [fullApplication?, resultValue?, hinfo, harguments, harity, hmode,
+            leanFunctionReference_render hreference, hnonemptyList, hfiltered, hrender]
+  · have harityList :
+        parameters.length ≠ surfaceArguments.length := by
+      simpa [parameters] using harity
+    have harityBoolean :
+        (info.signature.params.toList.length !=
+            surfaceArguments.length) = true := by
+      simpa using harity
+    simp only [Direct.emitFullApplication,
+        EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, hinfo, harguments,
+      harityBoolean, ite_true, Bind.bind, Pure.pure,
+      Except.bind, Except.pure] at hemitted
+    cases hemitted
 
 section LetRender
 
@@ -1200,114 +1190,108 @@ theorem emitLet_text
       Direct.emitLet context declaration = .ok statements) :
     let? context declaration =
       some (Surface.Statement.renderAll statements) := by
-  cases htype :
-      Direct.ofImpureType declaration.type with
-  | error error =>
-      simp only [Direct.emitLet, htype, Bind.bind, Except.bind]
-        at hemitted
-      cases hemitted
-  | ok targetType =>
-      cases hvalue : declaration.value with
-      | lit literal =>
-          have hrender :=
-            emitLet_literal_render hvalue hemitted
-          simp [let?, resultValue?, htype, hvalue, hrender]
-      | erased =>
-          have whole := hemitted
-          lowering_cases hemitted [Direct.emitLet, htype, hvalue] with zero statement
-          subst hemitted
-          have hrender := emitLet_erased_render hvalue htype hzero hstatement whole
-          simp [let?, resultValue?, htype, hvalue, hrender]
-      | proj _ _ _ purity =>
-          cases purity
-      | const _ _ _ purity =>
-          cases purity
-      | fvar functionId arguments =>
-          have whole := hemitted
-          lowering_cases hemitted [Direct.emitLet, htype, hvalue]
-          have houter := emitLet_closureApplication_render hvalue htype hemitted whole
-          simpa [let?, resultValue?, htype, hvalue, houter] using emitClosureApplication_text hemitted
-      | ctor info arguments =>
-          have whole := hemitted
-          by_cases hscalar : info.size = 0 && info.usize = 0 && info.ssize = 0
-          · lowering_cases hemitted [Direct.emitLet, htype, hvalue, hscalar] with surfaceArguments tag statement
-            subst hemitted
-            have hrender :=
-              emitLet_ctor_scalar_render hvalue htype hsurfaceArguments hscalar htag hstatement whole
-            simp [let?, resultValue?, htype, hvalue, hsurfaceArguments, hscalar, hrender]
-          · lowering_cases hemitted [Direct.emitLet, htype, hvalue, hscalar] with surfaceArguments allocation
-              allocationStatement setters
-            subst hemitted
-            have hrender := emitLet_ctor_reference_render hvalue htype hsurfaceArguments hscalar hallocation
-              hallocationStatement hsetters whole
-            simp [let?, resultValue?, htype, hvalue, hsurfaceArguments, hscalar, hrender]
-      | oproj index fvarId =>
-          have whole := hemitted
-          lowering_cases hemitted [Direct.emitLet, htype, hvalue] with object indexExpression statement
-          subst hemitted
-          have hrender := emitLet_oproj_render hvalue htype hobject hindexExpression hstatement whole
-          simp [let?, resultValue?, htype, hvalue, hobject, hrender]
-      | uproj index fvarId =>
-          have whole := hemitted
-          lowering_cases hemitted [Direct.emitLet, htype, hvalue] with object indexExpression statement
-          subst hemitted
-          have hrender := emitLet_uproj_render hvalue htype hobject hindexExpression hstatement whole
-          simp [let?, resultValue?, htype, hvalue, hobject, hrender]
-      | sproj wordIndex offset fvarId =>
-          have whole := hemitted
-          lowering_cases hemitted [Direct.emitLet, htype, hvalue] with object operation offsetExpression statement
-          subst hemitted
-          have hrender := emitLet_sproj_render hvalue htype hobject hoperation hoffsetExpression hstatement whole
-          simp [let?, resultValue?, htype, hvalue, hobject, hoperation, hrender]
-      | fap functionName arguments =>
-          have whole := hemitted
-          lowering_cases hemitted [Direct.emitLet, htype, hvalue]
-          have houter := emitLet_fullApplication_render hvalue htype hemitted whole
-          simpa [let?, resultValue?, htype, hvalue, houter] using emitFullApplication_text hemitted
-      | pap functionName arguments =>
-          have whole := hemitted
-          lowering_cases hemitted [Direct.emitLet, htype, hvalue]
-          have houter := emitLet_partialApplication_render hvalue htype hemitted whole
-          simpa [let?, resultValue?, htype, hvalue, houter] using emitPartialApplication_text hemitted
-      | reset objectFields fvarId =>
-          have whole := hemitted
-          lowering_cases hemitted [Direct.emitLet, htype, hvalue] with object releases exclusiveAssignment zero
-            sharedAssignment
-          have hrender := emitLet_reset_render hvalue htype hobject hreleases hexclusiveAssignment hzero
-            hsharedAssignment whole
-          simp [let?, resultValue?, htype, hvalue, hobject, hrender]
-      | reuse fvarId info updateHeader arguments =>
-          have whole := hemitted
-          cases hupdate : updateHeader with
-          | false =>
-              lowering_cases hemitted [Direct.emitLet, htype, hvalue, hupdate] with object surfaceArguments
-                allocation freshAssignment reusedAssignment setters
-              have hrender := emitLet_reuse_render hvalue htype hobject hsurfaceArguments hallocation
-                hfreshAssignment (by simp [hupdate]) hreusedAssignment hsetters whole
-              simp [let?, resultValue?, htype, hvalue, hobject, hsurfaceArguments, hupdate, hrender]
-          | true =>
-              lowering_cases hemitted [Direct.emitLet, htype, hvalue, hupdate] with object surfaceArguments
-                allocation freshAssignment tag reusedAssignment setters
-              have hrender := emitLet_reuse_render hvalue htype hobject hsurfaceArguments hallocation
-                hfreshAssignment (fun _ => ⟨tag, htag⟩) hreusedAssignment hsetters whole
-              simp [let?, resultValue?, htype, hvalue, hobject, hsurfaceArguments, hupdate, hrender]
-      | box type fvarId =>
-          have whole := hemitted
-          lowering_cases hemitted [Direct.emitLet, htype, hvalue] with operand statement
-          subst hemitted
-          have hrender := emitLet_box_render hvalue htype hoperand hstatement whole
-          simp [let?, resultValue?, htype, hvalue, hoperand, hrender]
-      | unbox fvarId =>
-          have whole := hemitted
-          lowering_cases hemitted [Direct.emitLet, htype, hvalue] with operand statement
-          subst hemitted
-          have hrender := emitLet_unbox_render hvalue htype hoperand hstatement whole
-          simp [let?, resultValue?, htype, hvalue, hoperand, hrender]
-      | isShared fvarId =>
-          have whole := hemitted
-          lowering_cases hemitted [Direct.emitLet, htype, hvalue] with operand statement
-          subst hemitted
-          have hrender := emitLet_isShared_render hvalue htype hoperand hstatement whole
-          simp [let?, resultValue?, htype, hvalue, hoperand, hrender]
+  have unfolded := hemitted
+  unfold Direct.emitLet at unfolded
+  obtain ⟨targetType, htype, -⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp unfolded
+  cases hvalue : declaration.value with
+  | lit literal =>
+      have hrender :=
+        emitLet_literal_render hvalue hemitted
+      simp [let?, resultValue?, htype, hvalue, hrender]
+  | erased =>
+      have whole := hemitted
+      lowering_cases hemitted [Direct.emitLet, htype, hvalue] with zero statement
+      subst hemitted
+      have hrender := emitLet_erased_render hvalue htype hzero hstatement whole
+      simp [let?, resultValue?, htype, hvalue, hrender]
+  | proj _ _ _ purity | const _ _ _ purity =>
+      cases purity
+  | fvar functionId arguments =>
+      have whole := hemitted
+      lowering_cases hemitted [Direct.emitLet, htype, hvalue]
+      have houter := emitLet_closureApplication_render hvalue htype hemitted whole
+      simpa [let?, resultValue?, htype, hvalue, houter] using emitClosureApplication_text hemitted
+  | ctor info arguments =>
+      have whole := hemitted
+      by_cases hscalar : info.size = 0 && info.usize = 0 && info.ssize = 0
+      · lowering_cases hemitted [Direct.emitLet, htype, hvalue, hscalar] with surfaceArguments tag statement
+        subst hemitted
+        have hrender :=
+          emitLet_ctor_scalar_render hvalue htype hsurfaceArguments hscalar htag hstatement whole
+        simp [let?, resultValue?, htype, hvalue, hsurfaceArguments, hscalar, hrender]
+      · lowering_cases hemitted [Direct.emitLet, htype, hvalue, hscalar] with surfaceArguments allocation
+          allocationStatement setters
+        subst hemitted
+        have hrender := emitLet_ctor_reference_render hvalue htype hsurfaceArguments hscalar hallocation
+          hallocationStatement hsetters whole
+        simp [let?, resultValue?, htype, hvalue, hsurfaceArguments, hscalar, hrender]
+  | oproj index fvarId =>
+      have whole := hemitted
+      lowering_cases hemitted [Direct.emitLet, htype, hvalue] with object indexExpression statement
+      subst hemitted
+      have hrender := emitLet_oproj_render hvalue htype hobject hindexExpression hstatement whole
+      simp [let?, resultValue?, htype, hvalue, hobject, hrender]
+  | uproj index fvarId =>
+      have whole := hemitted
+      lowering_cases hemitted [Direct.emitLet, htype, hvalue] with object indexExpression statement
+      subst hemitted
+      have hrender := emitLet_uproj_render hvalue htype hobject hindexExpression hstatement whole
+      simp [let?, resultValue?, htype, hvalue, hobject, hrender]
+  | sproj wordIndex offset fvarId =>
+      have whole := hemitted
+      lowering_cases hemitted [Direct.emitLet, htype, hvalue] with object operation offsetExpression statement
+      subst hemitted
+      have hrender := emitLet_sproj_render hvalue htype hobject hoperation hoffsetExpression hstatement whole
+      simp [let?, resultValue?, htype, hvalue, hobject, hoperation, hrender]
+  | fap functionName arguments =>
+      have whole := hemitted
+      lowering_cases hemitted [Direct.emitLet, htype, hvalue]
+      have houter := emitLet_fullApplication_render hvalue htype hemitted whole
+      simpa [let?, resultValue?, htype, hvalue, houter] using emitFullApplication_text hemitted
+  | pap functionName arguments =>
+      have whole := hemitted
+      lowering_cases hemitted [Direct.emitLet, htype, hvalue]
+      have houter := emitLet_partialApplication_render hvalue htype hemitted whole
+      simpa [let?, resultValue?, htype, hvalue, houter] using emitPartialApplication_text hemitted
+  | reset objectFields fvarId =>
+      have whole := hemitted
+      lowering_cases hemitted [Direct.emitLet, htype, hvalue] with object releases exclusiveAssignment zero
+        sharedAssignment
+      have hrender := emitLet_reset_render hvalue htype hobject hreleases hexclusiveAssignment hzero
+        hsharedAssignment whole
+      simp [let?, resultValue?, htype, hvalue, hobject, hrender]
+  | reuse fvarId info updateHeader arguments =>
+      have whole := hemitted
+      cases hupdate : updateHeader with
+      | false =>
+          lowering_cases hemitted [Direct.emitLet, htype, hvalue, hupdate] with object surfaceArguments
+            allocation freshAssignment reusedAssignment setters
+          have hrender := emitLet_reuse_render hvalue htype hobject hsurfaceArguments hallocation
+            hfreshAssignment (by simp [hupdate]) hreusedAssignment hsetters whole
+          simp [let?, resultValue?, htype, hvalue, hobject, hsurfaceArguments, hupdate, hrender]
+      | true =>
+          lowering_cases hemitted [Direct.emitLet, htype, hvalue, hupdate] with object surfaceArguments
+            allocation freshAssignment tag reusedAssignment setters
+          have hrender := emitLet_reuse_render hvalue htype hobject hsurfaceArguments hallocation
+            hfreshAssignment (fun _ => ⟨tag, htag⟩) hreusedAssignment hsetters whole
+          simp [let?, resultValue?, htype, hvalue, hobject, hsurfaceArguments, hupdate, hrender]
+  | box type fvarId =>
+      have whole := hemitted
+      lowering_cases hemitted [Direct.emitLet, htype, hvalue] with operand statement
+      subst hemitted
+      have hrender := emitLet_box_render hvalue htype hoperand hstatement whole
+      simp [let?, resultValue?, htype, hvalue, hoperand, hrender]
+  | unbox fvarId =>
+      have whole := hemitted
+      lowering_cases hemitted [Direct.emitLet, htype, hvalue] with operand statement
+      subst hemitted
+      have hrender := emitLet_unbox_render hvalue htype hoperand hstatement whole
+      simp [let?, resultValue?, htype, hvalue, hoperand, hrender]
+  | isShared fvarId =>
+      have whole := hemitted
+      lowering_cases hemitted [Direct.emitLet, htype, hvalue] with operand statement
+      subst hemitted
+      have hrender := emitLet_isShared_render hvalue htype hoperand hstatement whole
+      simp [let?, resultValue?, htype, hvalue, hoperand, hrender]
 
 end CertiLean.EmitC.ConstructorCorrespondence

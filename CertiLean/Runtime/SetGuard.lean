@@ -510,8 +510,7 @@ theorem Increment.keepsCounted {state next : State} {value : Value} {count : Nat
     {check persistent : Bool} (step : Increment value count check persistent state next) :
     state.KeepsCounted next := by
   cases step with
-  | persistent => exact State.KeepsCounted.refl _
-  | taggedChecked => exact State.KeepsCounted.refl _
+  | persistent | taggedChecked => exact State.KeepsCounted.refl _
   | heap lookup =>
       refine State.KeepsCounted.replaceObject lookup (fun uncounted => ?_)
       change RefCount.increment _ count = .uncounted at uncounted

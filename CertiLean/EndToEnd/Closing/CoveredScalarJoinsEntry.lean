@@ -88,22 +88,11 @@ def CoveredScalarJoinsEntryRefinesAt (program : CheckedProgram) (runtime : Runti
           (headroom + cost) allocation inputs.image.source
           (inputs.image.target initialMemory).1 ∧
         ScalarHeapReady allocation inputs.image.source (inputs.image.target initialMemory).1 ∧
-        ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
-          Source.closedCall (rt := Runtime.model primitives) P primitives.call
-              Source.Model.enter Source.Model.leave declaration.name inputs.sources
-              inputs.image.source finalState result →
-          ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
-            continuation.IsCall →
-            ∃ resultValue finalMemory finalAllocation traces,
-              ClightSemantics.Steps (clightModel program runtime)
-                  (Clight1FunctionEntry program runtime)
-                  (.calling (.internal function)
-                    (nonvoidEntries parameters (inputs.targets initialMemory)) continuation
-                    (inputs.image.target initialMemory).1)
-                  traces
-                  (.returning resultValue continuation.callContinuation finalMemory) ∧
-                allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue
+        HeapCallPost program runtime
+            (Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+                Source.Model.leave declaration.name inputs.sources inputs.image.source) function
+            (nonvoidEntries parameters (inputs.targets initialMemory))
+            (inputs.image.target initialMemory).1 allocation
 
 /-- **The claim of the covered route for a body with scalar field reads before its join points.**
 The claim `CoveredJoinsEntryRefines` of `declaration` in `P` at `function`, the cost `cost`, the
@@ -234,8 +223,7 @@ theorem coveredScalarJoinsEntryRefinesWithAt (input : Input) (inline : input.inl
   have keep : ∀ {α : Type}, (nonvoidEntries input.declaration.params.toList : List α → List α) =
       nonvoidEntries [] :=
     funext fun _ => nonvoidEntries_of_nonvoid (nonvoid_of_nonvoidCheck nonvoid)
-  rw [CoveredScalarJoinsPresentEntryRefines, CoveredScalarJoinsEntryRefinesAt, keep (α := Value),
-    keep (α := (clightModel (input.headerProgram inline) (input.headerRuntime inline)).Value)]
+  rw [CoveredScalarJoinsPresentEntryRefines, CoveredScalarJoinsEntryRefinesAt, keep (α := Value)]
     at claim
   exact claim
 

@@ -244,19 +244,7 @@ theorem RefCount.count?_of_decrementNonfinal
       simp [RefCount.decrementNonfinal] at hdecrement
       subst next
       simp [RefCount.count?] at hnext
-  | singleThreaded current =>
-      cases current with
-      | zero =>
-          simp [RefCount.decrementNonfinal] at hdecrement
-      | succ current =>
-          cases current with
-          | zero =>
-              simp [RefCount.decrementNonfinal] at hdecrement
-          | succ current =>
-              simp [RefCount.decrementNonfinal] at hdecrement
-              subst next
-              simpa [RefCount.count?] using hnext
-  | multiThreaded current =>
+  | singleThreaded current | multiThreaded current =>
       cases current with
       | zero =>
           simp [RefCount.decrementNonfinal] at hdecrement
@@ -279,14 +267,10 @@ theorem RefCount.decrementNonfinal_eq_self_of_count?_eq_none {references next : 
     (hdecrement : references.decrementNonfinal = some next) :
     next = references := by
   cases references with
-  | uncounted =>
+  | uncounted | stuck =>
       simp only [RefCount.decrementNonfinal, Option.some.injEq] at hdecrement
       exact hdecrement.symm
-  | stuck =>
-      simp only [RefCount.decrementNonfinal, Option.some.injEq] at hdecrement
-      exact hdecrement.symm
-  | singleThreaded current => simp [RefCount.count?] at hnone
-  | multiThreaded current => simp [RefCount.count?] at hnone
+  | singleThreaded current | multiThreaded current => simp [RefCount.count?] at hnone
 
 theorem RefCount.Final_count?
     (references : RefCount) (hfinal : references.Final) :
@@ -1396,14 +1380,8 @@ theorem RefCount.count?_of_increment {references : RefCount} {count after : Nat}
     (hafter : (references.increment count).count? = some after) :
     ∃ before, references.count? = some before ∧ after = before + count := by
   cases references with
-  | uncounted => simp [RefCount.increment, RefCount.count?] at hafter
-  | stuck => simp [RefCount.increment, RefCount.count?] at hafter
-  | singleThreaded current =>
-      simp only [RefCount.increment] at hafter
-      split at hafter
-      · exact ⟨current, rfl, (Option.some.inj hafter).symm⟩
-      · simp [RefCount.count?] at hafter
-  | multiThreaded current =>
+  | uncounted | stuck => simp [RefCount.increment, RefCount.count?] at hafter
+  | singleThreaded current | multiThreaded current =>
       simp only [RefCount.increment] at hafter
       split at hafter
       · exact ⟨current, rfl, (Option.some.inj hafter).symm⟩

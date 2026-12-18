@@ -420,21 +420,10 @@ def OnceCellsCallRefines (program : CheckedProgram) (statics : OnceStatics)
       allocation.ArgumentsRelation arguments argumentValues →
       ArgumentsCasted program (onceColdDispatcher program) memory
         (function.parameters.map Prod.snd) argumentValues →
-      ∃ resultValue finalMemory finalAllocation traces,
-        ClightSemantics.Steps (clightModel program (onceColdDispatcher program))
-          (Clight1FunctionEntry program (onceColdDispatcher program))
-          (.calling (.internal function) argumentValues
-            (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-          traces
-          (.executing caller .skip continuation callerLocals
-            (callerTemps.set temporary resultValue) finalMemory) ∧
-        allocation.Extends finalAllocation ∧
-        memory.PreservesReservedBlocks (statics.OutsideCells program.input reserved)
-          finalMemory ∧
-        AllocationStateRelation dispatcherIds reserved finalAllocation
-          (Source.Model.leave state bodyState) finalMemory ∧
-        finalAllocation.ValueRelation result resultValue ∧
-        GeneratedValueType result declaration.type
+      ClightCallReturns program (onceColdDispatcher program) dispatcherIds
+          (statics.OutsideCells program.input reserved) reserved function argumentValues caller
+          callerLocals callerTemps continuation temporary memory allocation
+          (GeneratedValueType · declaration.type) (Source.Model.leave state bodyState) result
 
 /--
 `OnceCellsCallRefines` from the caller worlds that satisfy `warm` only: the same claim with the
@@ -478,21 +467,10 @@ def OnceCellsCallRefinesWarm (warm : (Block → Prop) → BlockAllocation → Me
       allocation.ArgumentsRelation arguments argumentValues →
       ArgumentsCasted program (onceColdDispatcher program) memory
         (function.parameters.map Prod.snd) argumentValues →
-      ∃ resultValue finalMemory finalAllocation traces,
-        ClightSemantics.Steps (clightModel program (onceColdDispatcher program))
-          (Clight1FunctionEntry program (onceColdDispatcher program))
-          (.calling (.internal function) argumentValues
-            (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-          traces
-          (.executing caller .skip continuation callerLocals
-            (callerTemps.set temporary resultValue) finalMemory) ∧
-        allocation.Extends finalAllocation ∧
-        memory.PreservesReservedBlocks (statics.OutsideCells program.input reserved)
-          finalMemory ∧
-        AllocationStateRelation dispatcherIds reserved finalAllocation
-          (Source.Model.leave state bodyState) finalMemory ∧
-        finalAllocation.ValueRelation result resultValue ∧
-        GeneratedValueType result declaration.type
+      ClightCallReturns program (onceColdDispatcher program) dispatcherIds
+          (statics.OutsideCells program.input reserved) reserved function argumentValues caller
+          callerLocals callerTemps continuation temporary memory allocation
+          (GeneratedValueType · declaration.type) (Source.Model.leave state bodyState) result
 
 /-- At the premise on the caller worlds that always holds, `OnceCellsCallRefinesWarm` is
 `OnceCellsCallRefines`. -/

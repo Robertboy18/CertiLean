@@ -84,20 +84,9 @@ def WarmCallRefines (program : CheckedProgram) (stored : Name → Option SourceV
       allocation.ArgumentsRelation arguments argumentValues →
       ArgumentsCasted program (dispatcher program) memory (function.parameters.map Prod.snd)
         argumentValues →
-      ∃ resultValue finalMemory finalAllocation traces,
-        ClightSemantics.Steps (clightModel program (dispatcher program))
-          (Clight1FunctionEntry program (dispatcher program))
-          (.calling (.internal function) argumentValues
-            (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-          traces
-          (.executing caller .skip continuation callerLocals
-            (callerTemps.set temporary resultValue) finalMemory) ∧
-        allocation.Extends finalAllocation ∧
-        memory.PreservesReservedBlocks reserved finalMemory ∧
-        AllocationStateRelation dispatcherIds reserved finalAllocation
-          (Source.Model.leave state bodyState) finalMemory ∧
-        finalAllocation.ValueRelation result resultValue ∧
-        GeneratedValueType result declaration.type
+      ClightCallReturns program (dispatcher program) dispatcherIds reserved reserved function
+          argumentValues caller callerLocals callerTemps continuation temporary memory allocation
+          (GeneratedValueType · declaration.type) (Source.Model.leave state bodyState) result
 
 /-- `WarmCallRefines` under the premise `premise` gives it under every premise `stronger` that
 implies `premise` at every caller world. -/

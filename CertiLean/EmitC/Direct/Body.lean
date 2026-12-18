@@ -371,18 +371,10 @@ private theorem parameterExpression_type_and_name
         .ok (.local name surfaceType)) :
     ofImpureType parameter.type = .ok surfaceType ∧
       name = binderName parameter.binderName := by
-  unfold parameterExpression at emission
-  cases typeEmission : ofImpureType parameter.type with
-  | error error =>
-      simp only [typeEmission, Bind.bind, Except.bind] at emission
-      cases emission
-  | ok emittedType =>
-      simp only [typeEmission, Bind.bind, Except.bind, Pure.pure,
-        Except.pure] at emission
-      injection emission with expression_eq
-      injection expression_eq with name_eq surfaceType_eq
-      subst surfaceType
-      exact ⟨rfl, name_eq.symm⟩
+  lowering_cases emission [parameterExpression] with emittedType
+  injection emission with name_eq surfaceType_eq
+  subst surfaceType_eq
+  exact ⟨hemittedType, name_eq.symm⟩
 
 /--
 Successful parameter emission exposes the exact impure-type translation stored

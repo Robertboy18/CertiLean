@@ -50,15 +50,11 @@ attempt leaves to the run-check route with `cases` (`runCasesSeen` is set): it i
 with that route last. A candidate of the contract module route that the decision rejects
 (`contractSeen` is set) is decided again first without that route, so that the routes after it,
 such as the call route at the dispatcher, decide it; when they reject it too, the rejection is the
-first one. The first decision claims no fields shape on the shaped retry of that route
-(`ContractModule.attempt`); a body that the retry would claim it for (`fieldsSeen` is set) and that
-the decision without the route rejects too is decided last with it, after the join route with
-calls of members; when that does not certify it either, the rejection is the first one. A body
-that reads through its once cell a closed term whose body is a small `Int` literal, which the
-routes evaluate under the inline-closure header (`intInitSeen` is set), is decided again from the
-start without that flag when that decision rejects it or runs out of heartbeats, in the environment
-and with the costs before it and without counting the heartbeats of the first decision; the
-verdict is then the one of that second decision.
+first one. A body that reads through its once cell a closed term whose body is a small `Int`
+literal, which the routes evaluate under the inline-closure header (`intInitSeen` is set), is
+decided again from the start without that flag when that decision rejects it or runs out of
+heartbeats, in the environment and with the costs before it and without counting the heartbeats
+of the first decision; the verdict is then the one of that second decision.
 -/
 def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (f : Name)
     (recording : Recording) (counts : List (Option Nat)) (optionParameter : Bool)
@@ -77,16 +73,14 @@ def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (
     let callsFailure ← IO.mkRef none
     let runCasesSeen ← IO.mkRef false
     let contractSeen ← IO.mkRef false
-    let fieldsSeen ← IO.mkRef false
     -- After a failed call route, a rejection or an error of the line route (other than an
     -- interrupt) is the call route's rejection.
-    let run (shaped runCases : Bool) (contractModule : Bool := true) (fields : Bool := true) :
-        DecisionM Certified :=
+    let run (shaped runCases : Bool) (contractModule : Bool := true) : DecisionM Certified :=
       tryCatchThe Rejection
         (tryCatchThe Exception
           (certifyRecordedCostingWithRoots shaped taken casesLast callsFailure runCases runCasesSeen spent
             f recording counts optionParameter closeResidual? noTotal? (some contractSeen)
-            contractModule memberRoots intInit (some intInitSeen) (if fields then none else some fieldsSeen))
+            contractModule memberRoots intInit (some intInitSeen))
           fun error => do
             let some rejection ← callsFailure.get | throw error
             if error.isInterrupt || error.isRuntime then throw error
@@ -103,9 +97,9 @@ def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (
       tryCatchThe Rejection (run false false) fun rejection =>
         throwThe Rejection { rejection with
           reason := ContractModule.keptFailure first? rejection.reason }
-    let firstWith (contractModule : Bool) (fields : Bool := true) : DecisionM Certified :=
+    let firstWith (contractModule : Bool) : DecisionM Certified :=
       tryCatchThe Rejection
-        (tryCatchThe Exception (run true false contractModule fields)
+        (tryCatchThe Exception (run true false contractModule)
           fun error => do
             if ← taken.get then
               trace[CertiLean.kernel] "certilean {f}: decided again under Config.lp64 \
@@ -140,12 +134,10 @@ def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (
             if error.isInterrupt || error.isRuntime then throw error
             kept)
           fun _ => kept
-    -- A candidate of the contract module route without that route, with the first rejection, and
-    -- then with the fields shape on its shaped retry; the covered route for object `cases` or after
-    -- owned reads after the other routes, with the first rejection; then the run-check route for a
-    -- body of object `cases`, with the rejection before it.
-    let first := again (again (firstWith true false) contractSeen
-      (casesLast.set false *> firstWith false)) fieldsSeen (casesLast.set false *> firstWith true)
+    -- A candidate of the contract module route without that route, with the first rejection; the
+    -- covered route for object `cases` or after owned reads after the other routes, with the first
+    -- rejection; then the run-check route for a body of object `cases`, with the rejection before it.
+    let first := again (firstWith true) contractSeen (casesLast.set false *> firstWith false)
     again (again first casesLast (run true false)) runCasesSeen
       (casesLast.set false *> run true true)
   unless memberRoots.isEmpty do

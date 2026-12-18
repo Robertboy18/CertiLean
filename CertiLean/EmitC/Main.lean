@@ -534,29 +534,9 @@ theorem build_initializationFunction
             .runtime
           else
             .all) := by
-  unfold build at built
-  cases value_eq : declaration.value with
-  | code code =>
-      rw [value_eq] at built
-      cases arity_eq :
-          MainArity.ofParameterCount declaration.params.size with
-      | error error =>
-          simp [Except.mapError, arity_eq, Bind.bind,
-            Except.bind] at built
-      | ok arity =>
-          cases exit_eq :
-              Initialization.mainHasExitCode environment with
-          | error error =>
-              simp [Except.mapError, arity_eq, exit_eq, Bind.bind,
-                Except.bind] at built
-          | ok hasExitCode =>
-              simp [Except.mapError, arity_eq, exit_eq, Bind.bind,
-                Except.bind] at built
-              cases built
-              rfl
-  | extern externAttrData =>
-      rw [value_eq] at built
-      simp [Bind.bind, Except.bind] at built
+  lowering_cases built [build] with code arity hasExitCode
+  subst built
+  rfl
 
 /-- Evidence that `text` is the checked entry text of `declaration`: a program built from `declaration` that renders to
 `text`, agreement of `text` with `Initialization.mainText`, and a Clight lowering under `context` of the program's

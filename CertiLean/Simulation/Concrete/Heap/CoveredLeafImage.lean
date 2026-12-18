@@ -87,8 +87,8 @@ functions `functions` and the premise `extra` (`CoveredLeafModule`), every premi
 caller worlds that passes to later worlds and to larger sets of reserved blocks (`transport`,
 `mono`), when `extra` ties each entry to the headed ghost `ghost.headed` (`ties`), the steps keep
 it (`keeps`, `keepsIncrement`, `keepsDecrement`, `keepsRelease`, `keepsErase`, `keepsFree`,
-`keepsStore`, `keepsPreserve`) and it reads the source state only through its heap (`heaps`); for
-a name that `signatures` maps to `signature`, arguments placed by a heap image (`ImageArguments`)
+`keepsStore`, `keepsPreserve`) and it reads the source state only through its heap
+(`keeps.heap`); for a name that `signatures` maps to `signature`, arguments placed by a heap image (`ImageArguments`)
 of the parameter types (`typed`), whose owned arguments share no object with each other or with
 the object fields of the image (`unshared`), fixed by the cast to the parameter types of the
 generated function in the memory built from any initial memory `initialMemory` (`casted`), and
@@ -128,10 +128,6 @@ theorem CoveredLeafModule.returning_of_imageArguments
     (keepsFree : KeepsFree extra)
     (keepsStore : KeepsReplaceStore extra)
     (keepsPreserve : KeepsPreserveTarget extra)
-    (heaps :
-      ∀ ⦃allocation : BlockAllocation⦄ ⦃source later : CertiLean.Runtime.State⦄
-        ⦃memory : Memory.State⦄,
-        extra allocation source memory → later.heap = source.heap → extra allocation later memory)
     {name : Name} {signature : CountedSignature certified program runtime}
     (signature_eq : signatures name = some signature)
     (inputs : ImageArguments) (initialMemory : Memory.State) {headroom : Nat}
@@ -176,7 +172,7 @@ theorem CoveredLeafModule.returning_of_imageArguments
     HeapBoundary.of_imageArguments projectionIds inputs initialMemory room
   refine ⟨allocation, boundary, fun call _ isCall => ?_⟩
   exact ((module.leafCalls transport mono ties keeps keepsIncrement keepsDecrement keepsRelease
-      keepsErase keepsFree keepsStore keepsPreserve heaps (frame := []) signature_eq typed
+      keepsErase keepsFree keepsStore keepsPreserve (frame := []) signature_eq typed
       (by rw [List.append_nil]; exact inputs.entry unshared)
       ⟨HeapImage.source_childrenPresent inputs.wellFormed,
         (HeapImage.source_cascadeHeap _).kindHeap.mono fun _ constructor => .inl constructor⟩

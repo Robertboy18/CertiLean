@@ -382,32 +382,6 @@ theorem selectedFundef_mem
     · simpa [selectedIdentifier, selectedFundef, count_eq] using
         header.incNMember
 
-/-- Type of the selected reconstructed-header fundef. -/
-theorem selectedFundef_type
-    (context : ToClight.Context)
-    (count : Nat)
-    (check : Bool) :
-    ClightSemantics.fundefType (selectedFundef context count check) =
-      .function (clightParameters context count) .void
-        Clight.defaultCallingConvention := by
-  by_cases count_eq : count = 1
-  · cases check <;>
-      simp [selectedFundef, clightParameters, count_eq,
-        RuntimeHeaderClight.externalFundef_type,
-        OwnershipHeaderClight.incSpec,
-        OwnershipHeaderClight.incRefSpec,
-        OwnershipHeaderClight.oneArgumentSpec,
-        OwnershipHeaderClight.objectPointerType,
-        singleClightParameters]
-  · cases check <;>
-      simp [selectedFundef, clightParameters, count_eq,
-        RuntimeHeaderClight.externalFundef_type,
-        OwnershipHeaderClight.incNSpec,
-        OwnershipHeaderClight.incRefNSpec,
-        OwnershipHeaderClight.countedSpec,
-        OwnershipHeaderClight.objectPointerType,
-        countedClightParameters]
-
 /--
 The selected reconstructed-header declaration is the exact named external
 function used by the generated call.
@@ -439,6 +413,17 @@ theorem selectedFundef_eq_external
         OwnershipHeaderClight.incRefNSpec,
         OwnershipHeaderClight.countedSpec,
         RuntimeHeaderClight.externalFundef]
+
+/-- Type of the selected reconstructed-header fundef. -/
+theorem selectedFundef_type
+    (context : ToClight.Context)
+    (count : Nat)
+    (check : Bool) :
+    ClightSemantics.fundefType (selectedFundef context count check) =
+      .function (clightParameters context count) .void
+        Clight.defaultCallingConvention :=
+  congrArg ClightSemantics.fundefType
+    (selectedFundef_eq_external context count check)
 
 /-- Checked translation of the pinned `lean_object *` parameter type. -/
 theorem ofType_objectPointer
@@ -528,29 +513,20 @@ theorem emissionCertificate_of_emission
     Nonempty
       (EmissionCertificate context objectId count check statement) := by
   unfold Direct.emitIncrement at emission
-  cases localResult : context.objectLocal objectId with
-  | error error =>
-      simp only [localResult, Bind.bind, Except.bind] at emission
-      cases emission
-  | ok value =>
-      simp only [localResult, Bind.bind, Except.bind] at emission
-      by_cases count_eq : count = 1
-      · simp only [count_eq, ↓reduceIte, Pure.pure, Except.pure]
-          at emission
-        cases emission
-        exact ⟨.single count_eq value localResult⟩
-      · simp only [count_eq, ↓reduceIte] at emission
-        cases literalResult :
-            Direct.natLiteral context count with
-        | error error =>
-            simp only [literalResult] at emission
-            cases emission
-        | ok literal =>
-            simp only [literalResult, Pure.pure,
-              Except.pure] at emission
-            cases emission
-            exact
-              ⟨.counted count_eq value literal localResult literalResult⟩
+  obtain ⟨value, localResult, emission⟩ :=
+    CertiLean.Tactic.LoweringCases.bind_ok.mp emission
+  by_cases count_eq : count = 1
+  · simp only [count_eq, ↓reduceIte, Pure.pure, Except.pure]
+      at emission
+    cases emission
+    exact ⟨.single count_eq value localResult⟩
+  · simp only [count_eq, ↓reduceIte] at emission
+    obtain ⟨literal, literalResult, emission⟩ :=
+      CertiLean.Tactic.LoweringCases.bind_ok.mp emission
+    simp only [Pure.pure, Except.pure] at emission
+    cases emission
+    exact
+      ⟨.counted count_eq value literal localResult literalResult⟩
 
 /--
 Lowering two expressions that individually need no setup statements composes
@@ -1228,30 +1204,6 @@ theorem selectedFundef_mem
       simpa [selectedIdentifier, selectedFundef] using
         header.knownLayout.member
 
-/-- Type of the selected reconstructed-header fundef: a `void` function over `clightParameters context objects` with
-the default calling convention. -/
-theorem selectedFundef_type
-    (context : ToClight.Context)
-    (check : Bool)
-    (objects : Option Nat) :
-    ClightSemantics.fundefType
-        (selectedFundef context check objects) =
-      .function (clightParameters context objects) .void
-        Clight.defaultCallingConvention := by
-  cases objects with
-  | none =>
-      cases check <;>
-        simp [selectedFundef, clightParameters, Delete.clightParameters,
-          RuntimeHeaderClight.externalFundef_type,
-          OwnershipDecrementHeaderClight.decSpec,
-          OwnershipDecrementHeaderClight.decRefSpec,
-          OwnershipDecrementHeaderClight.oneArgumentSpec]
-  | some objectCount =>
-      simp [selectedFundef, clightParameters,
-        knownLayoutClightParameters,
-        RuntimeHeaderClight.externalFundef_type,
-        OwnershipDecrementHeaderClight.knownLayoutSpec]
-
 /-- The selected reconstructed-header fundef is the external function named `operation check objects` with parameters
 `clightParameters context objects`, result `void` and the default calling convention. -/
 theorem selectedFundef_eq_external
@@ -1280,6 +1232,19 @@ theorem selectedFundef_eq_external
         clightParameters, knownLayoutClightParameters,
         OwnershipDecrementHeaderClight.knownLayoutSpec,
         RuntimeHeaderClight.externalFundef]
+
+/-- Type of the selected reconstructed-header fundef: a `void` function over `clightParameters context objects` with
+the default calling convention. -/
+theorem selectedFundef_type
+    (context : ToClight.Context)
+    (check : Bool)
+    (objects : Option Nat) :
+    ClightSemantics.fundefType
+        (selectedFundef context check objects) =
+      .function (clightParameters context objects) .void
+        Clight.defaultCallingConvention :=
+  congrArg ClightSemantics.fundefType
+    (selectedFundef_eq_external context check objects)
 
 /-- Surface and Clight argument lists selected for one decrement call: the captured local alone for `objects = none`,
 or the captured local followed by the exact natural literal emitted for the known-layout count. -/

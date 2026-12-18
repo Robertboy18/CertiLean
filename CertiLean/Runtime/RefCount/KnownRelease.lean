@@ -105,8 +105,7 @@ theorem SynchronousReleaseStep.unnamed {worklist worklist' : List Value} {state 
     {address : Address} (step : SynchronousReleaseStep worklist state worklist' state')
     (unnamed : state.Unnamed address) : state'.Unnamed address := by
   cases step with
-  | tagged => exact unnamed
-  | uncounted => exact unnamed
+  | tagged | uncounted => exact unnamed
   | nonfinal lookup _ => exact unnamed.withReferences lookup _
   | final => exact unnamed.eraseObject _
 
@@ -191,9 +190,7 @@ theorem SynchronousReleaseStep.absent {closures bigs : Bool} {worklist worklist'
     (ready : ReleaseReady state worklist closures bigs) (unnamed : state.Unnamed address)
     (absent : Value.heap address ∉ worklist) : Value.heap address ∉ worklist' := by
   cases step with
-  | tagged => exact fun member => absent (List.mem_cons_of_mem _ member)
-  | uncounted => exact fun member => absent (List.mem_cons_of_mem _ member)
-  | nonfinal => exact fun member => absent (List.mem_cons_of_mem _ member)
+  | tagged | uncounted | nonfinal => exact fun member => absent (List.mem_cons_of_mem _ member)
   | final lookup final released =>
       obtain ⟨found, foundLookup, counted⟩ := ready _ (.root (List.mem_cons_self ..))
       have same := Option.some.inj (lookup.symm.trans foundLookup)

@@ -5,7 +5,6 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EmitC.Direct.Body
-import CertiLean.Tactic.LoweringCases
 
 /-!
 # Inversion of switch-arm and jump emission

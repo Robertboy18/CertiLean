@@ -914,10 +914,7 @@ theorem countedFramedLocatedRecursiveOnExacts
                   (assignedMemory := outcome.finalMemory) premises outcome.destinationLookup
                   outcome.assignment)
                 nextExecution
-  | unboxUInt32 _ _ _ valueShape =>
-      simp [ContractLine.checkCountedWith, ContractLine.checkValue,
-        valueShape] at line
-  | unboxNarrow _ _ _ valueShape =>
+  | unboxUInt32 _ _ _ valueShape | unboxNarrow _ _ _ valueShape =>
       simp [ContractLine.checkCountedWith, ContractLine.checkValue,
         valueShape] at line
   | call call notTail parameterTypes variables resultType _ nextRecursive =>
@@ -1161,8 +1158,7 @@ theorem countedFramedLocatedRecursiveOnExacts
   | isShared _ _ _ _ _ _ valueShape =>
       simp [ContractLine.checkCountedWith, ContractLine.checkValue,
         valueShape] at line
-  | setTag => simp [ContractLine.checkCountedWith] at line
-  | objectSet => simp [ContractLine.checkCountedWith] at line
+  | setTag | objectSet => simp [ContractLine.checkCountedWith] at line
   | @checkedDec objectId next base ids allowed _ runtime_eq includes release projectionIds_eq
       objectLayout decrementRefinement _ nextRecursive =>
       subst allowed runtime_eq projectionIds_eq

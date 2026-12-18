@@ -1334,19 +1334,10 @@ theorem GeneratedCallee.callRun_of_bodyRecursiveWith
         (nonvoidEntries callee.declaration.params.toList arguments) argumentValues →
       ArgumentsCasted program runtime memory (callee.lowered.function.parameters.map Prod.snd)
         argumentValues →
-      ∃ resultValue finalMemory finalAllocation traces,
-        ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
-          (.calling (.internal callee.lowered.function) argumentValues
-            (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-          traces
-          (.executing caller .skip continuation callerLocals
-            (callerTemps.set temporary resultValue) finalMemory) ∧
-        allocation.Extends finalAllocation ∧
-        memory.PreservesReservedBlocks reserved finalMemory ∧
-        AllocationStateRelation projectionIds reserved finalAllocation
-          (Source.Model.leave state bodyState) finalMemory ∧
-        finalAllocation.ValueRelation result resultValue ∧
-        GeneratedValueType result callee.declaration.type := by
+      ClightCallReturns program runtime projectionIds reserved reserved callee.lowered.function
+          argumentValues caller callerLocals callerTemps continuation temporary memory allocation
+          (GeneratedValueType · callee.declaration.type) (Source.Model.leave state bodyState)
+          result := by
   intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
     temporary relation entryReady reservedValid related casted
   obtain ⟨resultValue, finalMemory, finalAllocation, _, steps, extension, frame, finalRelation, -,
@@ -1436,19 +1427,10 @@ theorem GeneratedCallee.callRun_kept
     (casted :
       ArgumentsCasted program runtime memory (callee.lowered.function.parameters.map Prod.snd)
         argumentValues) :
-    ∃ resultValue finalMemory finalAllocation traces,
-      ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
-        (.calling (.internal callee.lowered.function) argumentValues
-          (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-        traces
-        (.executing caller .skip continuation callerLocals
-          (callerTemps.set temporary resultValue) finalMemory) ∧
-      allocation.Extends finalAllocation ∧
-      memory.PreservesReservedBlocks kept finalMemory ∧
-      AllocationStateRelation projectionIds reserved finalAllocation
-        (Source.Model.leave state bodyState) finalMemory ∧
-      finalAllocation.ValueRelation result resultValue ∧
-      GeneratedValueType result callee.declaration.type := by
+    ClightCallReturns program runtime projectionIds kept reserved callee.lowered.function
+        argumentValues caller callerLocals callerTemps continuation temporary memory allocation
+        (GeneratedValueType · callee.declaration.type) (Source.Model.leave state bodyState)
+        result := by
   obtain ⟨entryLocals, entryTemps, entryMemory, entryAllocation, entry, preservation, fresh,
       entryExtension, ⟨root⟩⟩ :=
     callee.locatedRoot bound relation related casted
@@ -1541,19 +1523,10 @@ theorem GeneratedCallee.callRun_at
     (casted :
       ArgumentsCasted program runtime memory (callee.lowered.function.parameters.map Prod.snd)
         argumentValues) :
-    ∃ resultValue finalMemory finalAllocation traces,
-      ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
-        (.calling (.internal callee.lowered.function) argumentValues
-          (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-        traces
-        (.executing caller .skip continuation callerLocals
-          (callerTemps.set temporary resultValue) finalMemory) ∧
-      allocation.Extends finalAllocation ∧
-      memory.PreservesReservedBlocks reserved finalMemory ∧
-      AllocationStateRelation projectionIds reserved finalAllocation
-        (Source.Model.leave state bodyState) finalMemory ∧
-      finalAllocation.ValueRelation result resultValue ∧
-      GeneratedValueType result callee.declaration.type :=
+    ClightCallReturns program runtime projectionIds reserved reserved callee.lowered.function
+        argumentValues caller callerLocals callerTemps continuation temporary memory allocation
+        (GeneratedValueType · callee.declaration.type) (Source.Model.leave state bodyState)
+        result :=
   callee.callRun_kept (kept := reserved) caller callerLocals callerTemps continuation temporary
     recursive bound typed entryInvariant execution relation reservedValid related casted
 

@@ -135,22 +135,19 @@ example :
 `isLong`. -/
 def timesLong (a b : Times) (s : String) : Bool := decide (a = b) && isLong s
 
--- The rejection without the shaped routes, with the error of the contract module route at the
--- inline-closure header (`ContractModule.keptFailure`), which names the member `isLong`.
-/--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.ContractModuleTests.timesLong (witness hole, without node checks): let _x.25 := CertiLean.Tactic.ContractModuleTests.instDecidableEqTimes.decEq a.22 b.23; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: the witness value (hole) of the member CertiLean.Tactic.ContractModuleTests.isLong has holes under the contract profile
--/
+-- Certified by the contract module route at the reads of the `Array` table: the module of
+-- `timesLong`, `instDecidableEqTimes.decEq` and `isLong` calls `String.length`, an operation of the
+-- table, and has no count steps.
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean timesLong
 
 /-- A comparison of two integers (a call of `Int.decEq`) and a call of `isLong`. -/
 def intLong (a b : Int) (s : String) : Bool := decide (a = b) && isLong s
 
--- Under the LP64 header: the rejection of the contract route of a single declaration, with the
--- error of the contract module route (`ContractModule.rejection`), which names the member `isLong`.
-/--
-error: certilean: S (selection): callee: the contract route: the witness call 1 (cases [leaf, hole]) has holes under the contract profile; the contract module route fails: the witness value (hole) of the member CertiLean.Tactic.ContractModuleTests.isLong has holes under the contract profile
--/
+-- Certified by the contract module route at the reads of the `Array` table, like `timesLong`:
+-- the module of `intLong` and `isLong` calls `String.length` and `Int.decEq`.
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean intLong
 

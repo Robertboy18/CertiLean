@@ -33,7 +33,8 @@ The target side of one call:
   its result in the call's temporary, in a memory that preserves the caller's blocks `reserved`
   (`Memory.State.PreservesReservedBlocks`; the callee may write the heap) and is related to the
   source state after the call in an extending world, with the result related and satisfying the
-  result predicate `resultTyped` of the run (`ClightCallRun.mono` weakens it).
+  result predicate `resultTyped` of the run (`ClightCallRun.mono` weakens it). Its conclusion is
+  `ClightCallReturns`, the return of one call into a temporary, which other call results state too.
 * `AllocationStateRelation.leave`: the block-world relation reads only the heap and the next address
   of the source state (`AllocationStateRelation.ofSameHeap`), so it holds at `leave state bodyState`
   whenever it holds at the callee's final state `bodyState`.
@@ -166,6 +167,40 @@ theorem AllocationStateRelation.leave
   relation.ofSameHeap rfl rfl
 
 /--
+**A call into a temporary returns (the conclusion of `ClightCallRun`).** `ClightCallReturns program
+runtime projectionIds kept reserved function argumentValues caller callerLocals callerTemps
+continuation temporary memory allocation resultTyped finalState result`: the call of `function` on
+`argumentValues` from the caller frame (function `caller`, locals `callerLocals`, temporaries
+`callerTemps`, continuation `continuation`, result temporary `temporary`) in `memory` steps to the
+caller's frame with a result value in the temporary, in a memory `finalMemory` that keeps the
+contents and permissions of every `kept` block of `memory`, related to `finalState` in a world
+extending `allocation` that avoids `reserved`, with the result value related to `result` in that
+world, and `result` satisfies `resultTyped`. It is an abbreviation, so its statements unfold to this
+text.
+-/
+abbrev ClightCallReturns (program : CheckedProgram) (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (kept reserved : Block → Prop)
+    (function : Clight.Function) (argumentValues : List Value) (caller : Clight.Function)
+    (callerLocals : ClightSemantics.LocalEnvironment (clightModel program runtime))
+    (callerTemps : ClightSemantics.TempEnvironment (clightModel program runtime))
+    (continuation : ClightSemantics.Continuation (clightModel program runtime))
+    (temporary : Clight.Ident) (memory : Memory.State) (allocation : BlockAllocation)
+    (resultTyped : Runtime.Value → Prop) (finalState : Runtime.State) (result : Runtime.Value) :
+    Prop :=
+  ∃ resultValue finalMemory finalAllocation traces,
+    ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
+      (.calling (.internal function) argumentValues
+        (.call (some temporary) caller callerLocals callerTemps continuation) memory)
+      traces
+      (.executing caller .skip continuation callerLocals
+        (callerTemps.set temporary resultValue) finalMemory) ∧
+    allocation.Extends finalAllocation ∧
+    memory.PreservesReservedBlocks kept finalMemory ∧
+    AllocationStateRelation projectionIds reserved finalAllocation finalState finalMemory ∧
+    finalAllocation.ValueRelation result resultValue ∧
+    resultTyped result
+
+/--
 The Clight function `function` refines one source call from `state` with arguments `arguments`
 that returned `result` in `finalState`: for every set `reserved` of caller blocks, world `allocation`
 and memory `memory` with `AllocationStateRelation` between `state` and `memory` in `allocation` avoiding
@@ -197,18 +232,9 @@ def ClightCallRun
     (∀ block, reserved block → memory.validBlock block) →
     allocation.ArgumentsRelation arguments argumentValues →
     ArgumentsCasted program runtime memory (function.parameters.map Prod.snd) argumentValues →
-    ∃ resultValue finalMemory finalAllocation traces,
-      ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
-        (.calling (.internal function) argumentValues
-          (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-        traces
-        (.executing caller .skip continuation callerLocals
-          (callerTemps.set temporary resultValue) finalMemory) ∧
-      allocation.Extends finalAllocation ∧
-      memory.PreservesReservedBlocks reserved finalMemory ∧
-      AllocationStateRelation projectionIds reserved finalAllocation finalState finalMemory ∧
-      finalAllocation.ValueRelation result resultValue ∧
-      resultTyped result
+    ClightCallReturns program runtime projectionIds reserved reserved function argumentValues caller
+        callerLocals callerTemps continuation temporary memory allocation resultTyped finalState
+        result
 
 /-- A `ClightCallRun` with the result predicate `resultTyped` is one with every weaker
 predicate. -/

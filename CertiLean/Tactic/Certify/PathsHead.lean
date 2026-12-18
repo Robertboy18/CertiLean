@@ -17,17 +17,19 @@ on the parameters of object type that its blocks inspect, which the claim then t
 `pathsReady` proves it: one `ClosureCasesReadyWith.objectCases` per block, one
 `ClosureCasesReadyWith.decrementOwned` per release before a block, and
 `ClosureCasesReadyWith.owned` of each other body. A block on a field `let y := proj[i] x` of a
-tagged parameter `x`, or of such a field, is a block on a spine: the claim then states the
-positions of these projections as spines of `x` and of `y` (`pathsSpines`), and `pathsReady`
-proves the tree by `ClosureCasesReadyOn` at these spines, with one
-`ClosureCasesReadyOn.projection` per such projection and one `ClosureCasesReadyOn.objectCasesSpine`
-per block on such a field.
+parameter `x`, or of such a field, is a block on a spine, and `x` is tagged even when no block
+inspects it: the claim then states the positions of these projections as spines of `x` and of
+`y` (`pathsSpines`), and `pathsReady` proves the tree by `ClosureCasesReadyOn` at these spines,
+with one `ClosureCasesReadyOn.projection` per such projection and one
+`ClosureCasesReadyOn.objectCasesSpine` per block on such a field.
 
 * `blockDiscriminants`: the discriminants of the `cases` blocks of a body behind `let`s,
   increments and releases, at any depth;
+* `fieldSources`: the locals that the field projections of the discriminants that `let`s bind
+  project from;
 * `pathsHead?`: the tree of a body whose steps hold a block with a block in the steps of an
-  arm, at the parameters of object type among those discriminants and the fields of them that
-  the others are;
+  arm, or a block on a field of a parameter, at the parameters of object type among those
+  discriminants and those locals, and the fields of them that the others are;
 * `pathsSpines`: the spines of the projections of such a tree;
 * `pathsHeadLocals`: the locals that such a tree owns and the locals that the closure
   applications of its leaves consume;
@@ -69,38 +71,80 @@ partial def blockDiscriminants (code : Expr) : MetaM (Array Name × Array Name) 
   | (``Code.dec, #[_, _, _, _, _, _, next, _]) => blockDiscriminants next
   | _ => return (#[], #[])
 
+/-- The names of the locals that the field projections `let y := proj[i] x` of the body `code`
+whose locals `y` are named in `fields` project from, behind `let`s, increments and releases and in
+the arms of `cases` blocks, at any depth, in order, as the kernel's head normal forms show. -/
+partial def fieldSources (fields : Array Name) (code : Expr) : MetaM (Array Name) := do
+  let head ← Body.kernelWhnf code
+  match head.getAppFnArgs with
+  | (``Code.cases, #[_, cases]) =>
+    let #[_, _, _, _, alternatives] := (← Body.kernelWhnf cases).getAppArgs | return #[]
+    let mut sources := #[]
+    for alternative in ← Body.listElements (← mkAppM ``Array.toList #[alternatives]) do
+      sources := sources ++ (← fieldSources fields (← mkAppM ``Alt.getCode #[alternative]))
+    return sources
+  | (``Code.let, #[_, declaration, next]) =>
+    let sources ← fieldSources fields next
+    let impure := mkConst ``Purity.impure
+    let some name ← Body.decodeName (mkApp (mkConst ``FVarId.name)
+        (mkApp2 (mkConst ``LetDecl.fvarId) impure declaration))
+      | return sources
+    unless fields.contains name do return sources
+    let value ← Body.kernelWhnf (mkApp2 (mkConst ``LetDecl.value) impure declaration)
+    let (``LetValue.oproj, #[_, _, objectId, _]) := value.getAppFnArgs | return sources
+    let some source ← Body.decodeName (mkApp (mkConst ``FVarId.name) objectId) | return sources
+    return #[source] ++ sources
+  | (``Code.inc, #[_, _, _, _, _, next, _])
+  | (``Code.dec, #[_, _, _, _, _, _, next, _]) => fieldSources fields next
+  | _ => return #[]
+
 /-- The tree (`pathsTree`) of the body `code` of steps `steps` (`closureApplications` at
-`nested`) when a `cases` block among them holds a block in the steps of an arm, at the parameters
-among `params` of object type that are discriminants of its blocks (`blockDiscriminants`), and
-the names of those parameters; `none` when no such block holds one. A block on a local of object
-type that a `let` binds is read as a block on a spine (`pathsTree` at the names of those locals),
-and it throws when such a block is off the projections of the tree (a `let` other than a field
-projection of a tagged local, or of such a field), when the tree is not a block, or when a leaf
-calls a callee or partially applies (`ClosureStep.callsOrPaps`). -/
+`nested`) when a `cases` block among them holds a block in the steps of an arm, or when a block
+among them inspects a local of object type that a `let` binds, at the parameters among `params`
+of object type that are discriminants of its blocks (`blockDiscriminants`) or that the field
+projections of such locals project from (`fieldSources`), and the names of those parameters;
+`none` when no such block holds one and no such block inspects such a local. A block on a local
+of object type that a `let` binds is read as a block on a spine (`pathsTree` at the names of those
+locals). When a block holds one, it throws when such a block is off the projections of the tree (a
+`let` other than a field projection of a tagged local, or of such a field), when the tree is not a
+block or a projection, or when a leaf calls a callee or partially applies
+(`ClosureStep.callsOrPaps`); when none does, it gives `none` in these cases and when no leaf
+applies a closure. -/
 def pathsHead? (projections : Bool) (callees : List Name) (params : Array Expr)
     (steps : Array ClosureStep) (code : Expr) : MetaM (Option (PathsTree × Array Name)) := do
-  unless steps.any fun
-      | .branch _ _ _ _ arms => arms.any (·.2.2.1.any (· matches .branch ..))
-      | _ => false do
-    return none
+  let nested := steps.any fun
+    | .branch _ _ _ _ arms => arms.any (·.2.2.1.any (· matches .branch ..))
+    | _ => false
+  unless nested || steps.any (· matches .branch ..) do return none
   let (discriminants, objects) ← blockDiscriminants code
   let fields := discriminants.filter objects.contains
+  unless nested || !fields.isEmpty do return none
+  let sources ← fieldSources fields code
   let mut tagged := #[]
   for param in params do
     let some name ← Body.decodeName
         (mkApp (mkConst ``FVarId.name) (← mkAppM ``Param.fvarId #[param]))
       | continue
-    if discriminants.contains name && !tagged.contains name && (← Body.kernelTrue
-        (mkApp (mkConst ``EmitC.Direct.isObjectType) (← mkAppM ``Param.type #[param]))) then
+    if (discriminants.contains name || sources.contains name) && !tagged.contains name &&
+        (← Body.kernelTrue
+          (mkApp (mkConst ``EmitC.Direct.isObjectType) (← mkAppM ``Param.type #[param]))) then
       tagged := tagged.push name
   let tree ← pathsTree projections callees tagged code fields
   let projected ← tree.projections.filterMapM fun (fvarId, _, _) =>
     Body.decodeName (mkApp (mkConst ``FVarId.name) fvarId)
   if let some name := fields.find? (!projected.contains ·) then
+    unless nested do return none
     throwError "counted: a `cases` block on the local {name} of object type, which is no parameter"
-  if !(tree matches .cases ..) || tree.leaves.any (·.any ClosureStep.callsOrPaps) then
+  if !(tree matches .cases .. | .projection ..) ||
+      tree.leaves.any (·.any ClosureStep.callsOrPaps) then
+    unless nested do return none
     throwError "counted: a `cases` block in an arm of a `cases` block, off a tree of blocks on \
       parameters of object type whose leaves call no callee and partially apply nothing"
+  -- With no block in an arm, a leaf applies a closure.
+  unless nested || tree.leaves.any (·.any fun
+      | .apply .. | .natArithApply .. => true
+      | _ => false) do
+    return none
   return some (tree, tagged)
 
 /-- The spines of the tree `tree` (`pathsHead?`): `none` when it projects no field; else, for each

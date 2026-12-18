@@ -326,18 +326,11 @@ theorem ToClight.Produces.bind
         ToClight.Produces (next value) resultReady) :
     ToClight.Produces (computation >>= next) resultReady := by
   intro initialState result finalState lowered
-  rw [StateT.run_bind] at lowered
-  cases hhead : computation.run initialState with
-  | error error =>
-      rw [hhead] at lowered
-      cases lowered
-  | ok pair =>
-      obtain ⟨value, middleState⟩ := pair
-      rw [hhead] at lowered
-      exact
-        tail value
-          (head initialState value middleState hhead)
-          middleState result finalState lowered
+  obtain ⟨value, middleState, hhead, lowered⟩ := CertiLean.Tactic.LoweringCases.run_bind_ok.mp lowered
+  exact
+    tail value
+      (head initialState value middleState hhead)
+      middleState result finalState lowered
 
 /-- A checked computation also produces every logical consequence of `ready`. -/
 theorem ToClight.Produces.mono
@@ -567,11 +560,7 @@ theorem ToClight.lowerExpr_producesLabelFree
       (ToClight.Produces.trivial (ToClight.getLocal name)).bind
         fun binding _ =>
           match binding.kind with
-          | ToClight.LocalKind.variable =>
-              ToClight.Produces.pure (by
-                simp [ToClight.SetupLabelFree,
-                  Clight.StatementList.declaredLabels])
-          | ToClight.LocalKind.temporary =>
+          | ToClight.LocalKind.variable | ToClight.LocalKind.temporary =>
               ToClight.Produces.pure (by
                 simp [ToClight.SetupLabelFree,
                   Clight.StatementList.declaredLabels])
@@ -746,11 +735,7 @@ theorem ToClight.lowerLValue_producesLabelFree
       (ToClight.Produces.trivial (ToClight.getLocal name)).bind
         fun binding _ =>
           match binding.kind with
-          | ToClight.LocalKind.variable =>
-              ToClight.Produces.pure (by
-                simp [ToClight.SetupLabelFree,
-                  Clight.StatementList.declaredLabels])
-          | ToClight.LocalKind.temporary =>
+          | ToClight.LocalKind.variable | ToClight.LocalKind.temporary =>
               ToClight.Produces.pure (by
                 simp [ToClight.SetupLabelFree,
                   Clight.StatementList.declaredLabels])

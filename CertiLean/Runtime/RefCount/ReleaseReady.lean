@@ -388,9 +388,7 @@ theorem Reaches.allocated {state : State} {worklist : List Value} {address : Add
     (reaches : Reaches state worklist address) : (state.heap address).isSome := by
   induction reaches with
   | root member => exact roots _ member
-  | field _ lookup _ payload member _ =>
-    exact fields lookup (by rw [payload]; exact List.count_pos_iff.mpr member)
-  | closureField _ lookup _ payload member _ =>
+  | field _ lookup _ payload member _ | closureField _ lookup _ payload member _ =>
     exact fields lookup (by rw [payload]; exact List.count_pos_iff.mpr member)
 
 /--
@@ -816,8 +814,7 @@ theorem ReleaseReadyExcept.step {closures bigs : Bool} {cells : List Address} {s
     (step : SynchronousReleaseStep worklist state worklist' state') :
     ReleaseReadyExcept cells state' worklist' closures bigs := by
   cases step with
-  | tagged => exact ready.tail
-  | uncounted => exact ready.tail
+  | tagged | uncounted => exact ready.tail
   | nonfinal lookup decrement => exact ready.nonfinal lookup decrement
   | final lookup final children => exact ready.final lookup bounded final children
 
@@ -1309,8 +1306,7 @@ theorem SynchronousReleaseStep.singleThreadedHeap {worklist worklist' : List Val
     {state state' : State} (step : SynchronousReleaseStep worklist state worklist' state')
     (single : state.SingleThreadedHeap) : state'.SingleThreadedHeap := by
   cases step with
-  | tagged => exact single
-  | uncounted => exact single
+  | tagged | uncounted => exact single
   | nonfinal lookup decrement =>
     obtain ⟨current, counted⟩ := single _ _ lookup
     rw [counted] at decrement
@@ -1398,8 +1394,7 @@ theorem SynchronousReleaseStep.fieldsBelowNext {worklist worklist' : List Value}
     {state state' : State} (step : SynchronousReleaseStep worklist state worklist' state')
     (fields : state.FieldsBelowNext) : state'.FieldsBelowNext := by
   cases step with
-  | tagged => exact fields
-  | uncounted => exact fields
+  | tagged | uncounted => exact fields
   | nonfinal lookup => apply fields.replaceObject lookup; rfl
   | final lookup =>
     intro holder target found foundLookup named

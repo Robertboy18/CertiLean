@@ -54,6 +54,16 @@ neither such a jump nor a join point with parameters; certify then asks, last, t
 locals and the headroom of each join point that the route computes, and the claim of `flipBoth` is
 `Closing.Input.coveredJumpsEntryRefines` (stated in `CoveredScalarJoinsEntryRefines`), for every
 program. `setWord` stays rejected by that check too: its `UInt64` box allocates.
+
+The same update on references that carry a proof of a bound on the gate, as `BoundedPair.invert`
+below, takes the gate bound `n` as an implicit argument that the compiled body does not use. Lean
+compiles it to a body `BoundedPair.invert._redArg` without `n`, the same join points as `flipBoth`,
+and a wrapper `BoundedPair.invert` that calls it. certify takes the module of the two by the
+covered wrapper route with the check `checkShapedJumpsOnAt` of the member body, and the claim of
+`BoundedPair.invert` is `Closing.Input.coveredJumpsWrapperPresentRefines` (stated in
+`CoveredJoinsEntryRefines`), which holds for every wrapper whose member passes that check.
+`ArrayPair.invert` below bounds the gates by the size of an array of a type `α`: its wrapper takes
+`α` at a void parameter, which the call of the member does not pass, and the claim is the same.
 -/
 
 namespace CertiLeanTest.Heap.ResetHeldScalarSet
@@ -173,5 +183,89 @@ run_meta do
         ``CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefines 10 &&
       type.getAppArgs[7]! == Lean.mkNatLit 4 do
     throwError "flipBoth.certified.refines is not CoveredScalarJoinsEntryRefines at cost 4"
+
+/-- A reference with an inversion flag and a proof that its gate is below `n`. -/
+structure BoundedFanin (n : Nat) where
+  /-- The gate. -/
+  gate : Nat
+  /-- Whether the gate is inverted. -/
+  invert : Bool
+  /-- The gate is below `n`. -/
+  bound : gate < n
+
+/-- A pair of references below `n`. -/
+structure BoundedPair (n : Nat) where
+  /-- The left reference. -/
+  lhs : BoundedFanin n
+  /-- The right reference. -/
+  rhs : BoundedFanin n
+
+/-- `fanin` with its flag replaced by `inv ^^ fanin.invert`, inlined into its callers. -/
+@[inline] def BoundedFanin.flip {n : Nat} (fanin : BoundedFanin n) (inv : Bool) :
+    BoundedFanin n :=
+  { fanin with invert := inv ^^ fanin.invert }
+
+/-- `pair` with the flag of `lhs` flipped by `linv` and that of `rhs` by `rinv`. -/
+def BoundedPair.invert {n : Nat} (pair : BoundedPair n) (linv rinv : Bool) : BoundedPair n :=
+  { pair with lhs := pair.lhs.flip linv, rhs := pair.rhs.flip rinv }
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean BoundedPair.invert
+
+-- `BoundedPair.invert` has the covered claim at the cost of its tables, by the claim of the
+-- wrapper route whose member passes the jumps check.
+run_meta do
+  let .thmInfo info ← Lean.getConstInfo ``BoundedPair.invert.certified.refines
+    | throwError "BoundedPair.invert.certified.refines is not a theorem"
+  unless info.type.isAppOfArity
+        ``CertiLean.CompCert.V318.Concrete.Runtime.CoveredJoinsEntryRefines 10 &&
+      info.type.getAppArgs[7]! == Lean.mkNatLit 4 do
+    throwError "BoundedPair.invert.certified.refines is not CoveredJoinsEntryRefines at cost 4"
+  unless info.value.getUsedConstants.contains
+      ``CertiLean.EndToEnd.Closing.Input.coveredJumpsWrapperPresentRefines do
+    throwError "BoundedPair.invert.certified.refines does not use coveredJumpsWrapperPresentRefines"
+
+/-- A reference with an inversion flag and a proof that its gate is below the size of `xs`. -/
+structure ArrayFanin {α : Type} (xs : Array α) where
+  /-- The gate. -/
+  gate : Nat
+  /-- Whether the gate is inverted. -/
+  invert : Bool
+  /-- The gate is below the size of `xs`. -/
+  bound : gate < xs.size
+
+/-- A pair of references below the size of `xs`. -/
+structure ArrayPair {α : Type} (xs : Array α) where
+  /-- The left reference. -/
+  lhs : ArrayFanin xs
+  /-- The right reference. -/
+  rhs : ArrayFanin xs
+
+/-- `fanin` with its flag replaced by `inv ^^ fanin.invert`, inlined into its callers. -/
+@[inline] def ArrayFanin.flip {α : Type} {xs : Array α} (fanin : ArrayFanin xs) (inv : Bool) :
+    ArrayFanin xs :=
+  { fanin with invert := inv ^^ fanin.invert }
+
+/-- `pair` with the flag of `lhs` flipped by `linv` and that of `rhs` by `rinv`. -/
+def ArrayPair.invert {α : Type} {xs : Array α} (pair : ArrayPair xs) (linv rinv : Bool) :
+    ArrayPair xs :=
+  { pair with lhs := pair.lhs.flip linv, rhs := pair.rhs.flip rinv }
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean ArrayPair.invert
+
+-- `ArrayPair.invert` has the same claim, with the void parameter `α` of its wrapper.
+run_meta do
+  let .thmInfo info ← Lean.getConstInfo ``ArrayPair.invert.certified.refines
+    | throwError "ArrayPair.invert.certified.refines is not a theorem"
+  unless info.type.isAppOf ``CertiLean.CompCert.V318.Concrete.Runtime.CoveredJoinsEntryRefines ||
+      info.type.isAppOf
+        ``CertiLean.CompCert.V318.Concrete.Runtime.CoveredJoinsPresentEntryRefines do
+    throwError "ArrayPair.invert.certified.refines is not a covered joins claim"
+  unless info.value.getUsedConstants.contains
+      ``CertiLean.EndToEnd.Closing.Input.coveredJumpsWrapperPresentRefines do
+    throwError "ArrayPair.invert.certified.refines does not use coveredJumpsWrapperPresentRefines"
 
 end CertiLeanTest.Heap.ResetHeldScalarSet

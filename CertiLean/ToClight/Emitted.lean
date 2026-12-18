@@ -104,25 +104,11 @@ theorem lower_label_success
       clightStatement =
         Clight.Statement.label identifier
           (Clight.Statement.sourceSeq clightBody) := by
-  cases hbody :
-      (ToClight.lowerStatements context surfaceBody).run
-        initialState with
-  | error error =>
-      simp [ToClight.lowerStatement, ToClight.resolveIdentifier,
-        hidentifier, hbody] at hlowering
-      cases hlowering
-  | ok result =>
-      obtain ⟨clightBody, bodyState⟩ := result
-      have expected := lower_label hidentifier hbody
-      have output_eq :=
-        Except.ok.inj (expected.symm.trans hlowering)
-      have finalState_eq :
-          finalState = bodyState := by
-        exact (congrArg Prod.snd output_eq).symm
-      subst finalState
-      exact
-        ⟨clightBody, rfl,
-          (congrArg Prod.fst output_eq).symm⟩
+  lowering_cases hlowering
+    [ToClight.lowerStatement, ToClight.resolveIdentifier, hidentifier] with
+    ⟨clightBody, bodyState⟩
+  obtain ⟨rfl, rfl⟩ := hlowering
+  exact ⟨clightBody, hclightBody, rfl⟩
 
 /--
 Successful lowering of a Surface C label also recovers the identifier selected
@@ -854,15 +840,9 @@ theorem lowerFunction_eq :
   unfold ToClight.lowerFunction at hlowered
   simp only at hlowered
   rw [hcomputation] at hlowered
-  cases hresult :
-      ToClight.ofType context definition.result with
-  | error error =>
-      simp [hresult, Bind.bind, Except.bind] at hlowered
-  | ok returnType =>
-      simp [hresult, Bind.bind, Pure.pure, Except.bind,
-        Except.pure] at hlowered
-      subst lowered
-      exact ⟨returnType, rfl, by simp⟩
+  lowering_cases hlowered with returnType
+  subst lowered
+  exact ⟨returnType, hreturnType, by simp⟩
 
 /--
 Successful whole-function lowering retains the exact generated result type

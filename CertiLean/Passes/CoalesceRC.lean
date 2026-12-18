@@ -616,7 +616,7 @@ theorem RefCount.sharedFlag_increment_eq_of_live
     (references.increment count).sharedFlag =
       references.sharedFlag := by
   cases references with
-  | uncounted =>
+  | uncounted | stuck =>
       simp [RefCount.increment, RefCount.sharedFlag,
         RefCount.isExclusive]
   | singleThreaded current =>
@@ -641,9 +641,6 @@ theorem RefCount.sharedFlag_increment_eq_of_live
   | multiThreaded current =>
       simp only [RefCount.increment]
       split <;> simp [RefCount.sharedFlag, RefCount.isExclusive]
-  | stuck =>
-      simp [RefCount.increment, RefCount.sharedFlag,
-        RefCount.isExclusive]
 
 /-- If `state` is well formed, holds `object` at `address`, and an increment of `.heap address` by `count` leads to
 `state'`, where `count = 0` or the object's reference count is not `.singleThreaded 1`, then `isShared` of
@@ -703,7 +700,7 @@ theorem RefCount.increment_ne_singleThreaded_one_of_positive
     (hlive : references.Live) (hpositive : 0 < count) :
     references.increment count ≠ .singleThreaded 1 := by
   cases references with
-  | uncounted =>
+  | uncounted | stuck =>
       simp [RefCount.increment]
   | singleThreaded current =>
       simp only [RefCount.Live] at hlive
@@ -716,8 +713,6 @@ theorem RefCount.increment_ne_singleThreaded_one_of_positive
   | multiThreaded current =>
       simp only [RefCount.increment]
       split <;> nofun
-  | stuck =>
-      simp [RefCount.increment]
 
 /-- After a non-persistent increment of `incremented` by a positive count from a well-formed state, every value
 satisfies `SharedObservationStable incremented observed second` in the resulting state, for any `second`. -/
@@ -764,9 +759,7 @@ theorem Increment.preserves_isShared
       SharedObservationStable incremented observed count state) :
     IsShared observed state' state' result := by
   cases hincrement with
-  | persistent =>
-      exact hshared
-  | taggedChecked =>
+  | persistent | taggedChecked =>
       exact hshared
   | @heap targetObject targetAddress _ _ _ htarget =>
       cases hshared with
@@ -808,9 +801,7 @@ theorem Increment.isShared_iff
       hstate hincrement hshared hstable
   · intro hshared
     cases hincrement with
-    | persistent =>
-        exact hshared
-    | taggedChecked =>
+    | persistent | taggedChecked =>
         exact hshared
     | @heap targetObject targetAddress _ _ _ htarget =>
         cases hshared with

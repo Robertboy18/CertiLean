@@ -11,10 +11,11 @@ import CertiLeanTest.Heap.CoveredLeafRun
 
 `CoveredModule.leafCallRunsAbove` asks of the premise `above` of caller worlds that it pass to
 later worlds and to larger sets of reserved blocks, and of the premise `extra` a tie to a headed
-ghost, the keeping laws and that it read the source state only through its heap. Proved here: the
-tie `MpzTied ghost.headed entry` of every framed ghost and every entry world reads the source state
-only through its heap (`mpzTied_heaps`), so with `mpzTied_premises` and the premise of caller
-worlds that always holds, the closed calls of every covered module are
+ghost and the keeping laws (among them, in `TieKeeps`, that it read the source state only through
+its heap). Proved here: the tie `MpzTied ghost entry` of every ghost and every entry world reads the
+source state only through its heap (`mpzTied_heaps`, the law `TieKeeps.heap` on its own); with
+`mpzTied_premises` and the premise of caller worlds that always holds, the closed calls of every
+covered module are
 `CoveredCallRunsKindAbove Payload.Leaf (MpzTied ghost.headed entry)`. The covered modules of the
 tests (`fieldOfOwned_coveredModule`, `Heap/OwnedCallCovered.lean`) are instances of the module.
 -/
@@ -38,7 +39,7 @@ theorem mpzTied_heaps (ghost : MpzGhost) (entry : BlockAllocation) :
 tie of every framed ghost.** For every covered module `P`, every framed ghost and every entry
 world, the closed calls of `P` are `CoveredCallRunsKindAbove Payload.Leaf
 (MpzTied ghost.headed entry)` from every caller world (`CoveredModule.leafCallRunsAbove`, with
-`mpzTied_premises` and `mpzTied_heaps`). -/
+`mpzTied_premises`). -/
 theorem leafCallRunsAbove_mpzTied {moduleName : Name} {declarationNames : Array Name}
     {output : String} {resolved : Resolve.FunctionSection}
     {runtimeBoundary : Resolve.RuntimeBoundary} {runtimeHeader : Program.HeaderBoundary}
@@ -63,6 +64,6 @@ theorem leafCallRunsAbove_mpzTied {moduleName : Name} {declarationNames : Array 
   module.leafCallRunsAbove (fun _ _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ => trivial)
     premises.1 premises.2.1 premises.2.2.1 premises.2.2.2.1 premises.2.2.2.2.1
     premises.2.2.2.2.2.1 premises.2.2.2.2.2.2.1 premises.2.2.2.2.2.2.2.1
-    premises.2.2.2.2.2.2.2.2 (mpzTied_heaps ghost.headed entry)
+    premises.2.2.2.2.2.2.2.2
 
 end CertiLeanTest.CoveredLeafModule

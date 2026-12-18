@@ -399,6 +399,22 @@ theorem afterPrefix
       lowering := childLowering
     }⟩
 
+/-- A checked lowering of `code` is one of `next` when both blocks emit the same statements. -/
+theorem of_emitBasicBlock_eq
+    {directContext : Direct.Context}
+    {clightContext : ToClight.Context}
+    {initialState : ToClight.State}
+    {code next : Code .impure}
+    (same :
+      Direct.emitBasicBlock directContext code =
+        Direct.emitBasicBlock directContext next)
+    (checked :
+      CheckedBasicBlockLowering directContext clightContext initialState
+        code) :
+    CheckedBasicBlockLowering directContext clightContext initialState next := by
+  rcases checked with ⟨checked⟩
+  exact ⟨{ checked with emission := same.symm.trans checked.emission }⟩
+
 /-- Join declarations emit no basic-block prefix. -/
 theorem joinPoint
     {directContext : Direct.Context}
@@ -409,16 +425,8 @@ theorem joinPoint
     (checked :
       CheckedBasicBlockLowering directContext clightContext initialState
         (.jp declaration next)) :
-    CheckedBasicBlockLowering directContext clightContext initialState next := by
-  rcases checked with ⟨checked⟩
-  exact ⟨{
-    surfaceStatements := checked.surfaceStatements
-    clightStatements := checked.clightStatements
-    finalState := checked.finalState
-    emission := by
-      simpa only [Direct.emitBasicBlock] using checked.emission
-    lowering := checked.lowering
-  }⟩
+    CheckedBasicBlockLowering directContext clightContext initialState next :=
+  of_emitBasicBlock_eq (by simp only [Direct.emitBasicBlock]) checked
 
 /-- Persistent increments are suppressed by the emitter. -/
 theorem persistentIncrement
@@ -432,16 +440,8 @@ theorem persistentIncrement
     (checked :
       CheckedBasicBlockLowering directContext clightContext initialState
         (.inc objectId count check true next)) :
-    CheckedBasicBlockLowering directContext clightContext initialState next := by
-  rcases checked with ⟨checked⟩
-  exact ⟨{
-    surfaceStatements := checked.surfaceStatements
-    clightStatements := checked.clightStatements
-    finalState := checked.finalState
-    emission := by
-      simpa only [Direct.emitBasicBlock, ite_true] using checked.emission
-    lowering := checked.lowering
-  }⟩
+    CheckedBasicBlockLowering directContext clightContext initialState next :=
+  of_emitBasicBlock_eq (by simp only [Direct.emitBasicBlock, ite_true]) checked
 
 /-- Persistent decrements are suppressed by the emitter. -/
 theorem persistentDecrement
@@ -456,16 +456,8 @@ theorem persistentDecrement
     (checked :
       CheckedBasicBlockLowering directContext clightContext initialState
         (.dec objectId count check true knownObjects next)) :
-    CheckedBasicBlockLowering directContext clightContext initialState next := by
-  rcases checked with ⟨checked⟩
-  exact ⟨{
-    surfaceStatements := checked.surfaceStatements
-    clightStatements := checked.clightStatements
-    finalState := checked.finalState
-    emission := by
-      simpa only [Direct.emitBasicBlock, ite_true] using checked.emission
-    lowering := checked.lowering
-  }⟩
+    CheckedBasicBlockLowering directContext clightContext initialState next :=
+  of_emitBasicBlock_eq (by simp only [Direct.emitBasicBlock, ite_true]) checked
 
 end CheckedBasicBlockLowering
 
@@ -1108,12 +1100,7 @@ theorem PreservesOuterLocalsStatement.lowering_preservesLocals
   induction preserves with
   | declarationFree free =>
       exact free.lowering_preservesLocals context
-  | block body =>
-      rw [ToClight.lowerStatement]
-      exact ToClight.scoped_preservesLocals
-        (ToClight.lowerStatements context body)
-        CompCert.V318.Clight.Statement.sourceSeq
-  | codeBlock body =>
+  | block body | codeBlock body =>
       rw [ToClight.lowerStatement]
       exact ToClight.scoped_preservesLocals
         (ToClight.lowerStatements context body)

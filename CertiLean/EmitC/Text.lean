@@ -189,30 +189,17 @@ theorem declarationParametersFull_text
       subst parameters
       simp [Surface.renderParameters, Surface.Parameter.render]
   | false =>
-      cases hparameters :
+      have hparameters :
           filtered.mapM (fun parameter => do
             return ({
               type := ← Direct.ofImpureType parameter.type
               name := none
-            } : Surface.Parameter)) with
-      | error error =>
-          simp only [Direct.declarationParameters,
-              EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, filtered, hboxed,
-            Bool.false_eq_true, ↓reduceIte, hparameters]
-            at hemitted
-          cases hemitted
-      | ok surfaceParameters =>
-          simp only [Direct.declarationParameters,
-              EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, filtered, hboxed,
-            Bool.false_eq_true, ↓reduceIte, hparameters]
-            at hemitted
-          injection hemitted with hequal
-          subst parameters
-          have hparameter :=
-            unnamedParameterMap_text hparameters
-          cases surfaceParameters <;>
-            simp [declarationParameterText?, filtered,
-              hboxed, hparameter, Surface.renderParameters]
+            } : Surface.Parameter)) = .ok parameters := by
+        simpa only [Direct.declarationParameters, EmitC.Utf8.Expr.bytesIsVoid_eq,
+          EmitC.Utf8.Expr.bytesIsErased_eq, filtered, hboxed, Bool.false_eq_true, ↓reduceIte] using hemitted
+      have hparameter := unnamedParameterMap_text hparameters
+      cases parameters <;>
+        simp [declarationParameterText?, filtered, hboxed, hparameter, Surface.renderParameters]
 
 /-- If `Direct.emitDeclarationItems context name` succeeds with `items`, then `declarationItemsFull? context name` is
 the rendering of `items`. -/
@@ -294,15 +281,10 @@ theorem boxedArgumentEntries_text
       "lean_object* " ++ Direct.binderName entry.1.binderName ++ " = _args[" ++ toString entry.2 ++ "];\n")
     rfl
     (fun ⟨parameter, index⟩ rest _ _ hrest hpiece => by
-      cases hliteral : Direct.natLiteral context index with
-      | error error =>
-          simp only [hliteral, resultValue?, Option.map] at hpiece
-          cases hpiece
-      | ok literal =>
-          simp only [hliteral, resultValue?, Option.map] at hpiece
-          injection hpiece with hpiece
-          subst hpiece
-          simp [boxedArgumentEntries?, resultValue?, hliteral, hrest, String.append_assoc])
+      cases hliteral : Direct.natLiteral context index <;>
+        simp only [hliteral, resultValue?, Option.map, Option.some.injEq, reduceCtorEq] at hpiece
+      subst hpiece
+      simp [boxedArgumentEntries?, resultValue?, hliteral, hrest, String.append_assoc])
     (fun ⟨parameter, index⟩ statement h => by
       lowering_cases h [emitBoxedArgumentEntry] with literal
       subst h
@@ -534,86 +516,82 @@ theorem emitFunctionDefinitionFull_text
     functionDefinitionFull?
         baseContext declaration =
       some (definition.map Surface.FunctionDefinition.render) := by
-  cases hinfo :
-      Direct.requireFunction baseContext declaration.name with
-  | error error =>
-      simp only [Direct.emitFunctionDefinition, hinfo,
-        Bind.bind, Except.bind] at hemitted
-      cases hemitted
-  | ok info =>
-      by_cases hskip :
-          info.hasInitAttribute ||
-            info.declarationMode = .simpleGround
-      · simp only [Direct.emitFunctionDefinition, EmitC.Utf8.Expr.bytesIsVoid_eq, hinfo, hskip,
-          ite_true, Bind.bind, Pure.pure, Except.bind,
+  have unfolded := hemitted
+  unfold Direct.emitFunctionDefinition at unfolded
+  obtain ⟨info, hinfo, -⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp unfolded
+  by_cases hskip :
+      info.hasInitAttribute ||
+        info.declarationMode = .simpleGround
+  · simp only [Direct.emitFunctionDefinition, EmitC.Utf8.Expr.bytesIsVoid_eq, hinfo, hskip,
+      ite_true, Bind.bind, Pure.pure, Except.bind,
+      Except.pure] at hemitted
+    injection hemitted with hequal
+    subst definition
+    unfold functionDefinitionFull?
+    rw [hinfo]
+    simp only [resultValue?, Bind.bind, Option.bind,
+      hskip, ite_true, Pure.pure, Option.map]
+  · cases hvalue : declaration.value with
+    | extern externAttrData =>
+        simp only [Direct.emitFunctionDefinition, hinfo,
+          hskip, Bool.false_eq_true, ↓reduceIte, hvalue,
+          Bind.bind, Pure.pure, Except.bind,
           Except.pure] at hemitted
         injection hemitted with hequal
         subst definition
-        unfold functionDefinitionFull?
-        rw [hinfo]
-        simp only [resultValue?, Bind.bind, Option.bind,
-          hskip, ite_true, Pure.pure, Option.map]
-      · cases hvalue : declaration.value with
-        | extern externAttrData =>
-            simp only [Direct.emitFunctionDefinition, hinfo,
-              hskip, Bool.false_eq_true, ↓reduceIte, hvalue,
-              Bind.bind, Pure.pure, Except.bind,
-              Except.pure] at hemitted
-            injection hemitted with hequal
-            subst definition
-            simp [functionDefinitionFull?,
-              resultValue?, hinfo, hvalue]
-        | code code =>
-            let context : Direct.Context := {
-              baseContext with
-              currentFunction := declaration.name
-              currentParameters := declaration.params
-            }
-            let boxedEntry :=
-              declaration.params.size >
-                  context.closureMaxArgs &&
-                info.boxedName
-            obtain ⟨result, parameters, unpack, codeStatement, hresult,
-              hparameters, hunpack, hcode, rfl⟩ :=
-              SemanticBridge.emitFunctionDefinition_components
-                hinfo hskip hvalue hemitted
-            change
-              emitDefinitionParameters context info declaration =
-                .ok parameters at hparameters
-            change
-              emitDefinitionUnpack context boxedEntry declaration =
-                .ok unpack at hunpack
-            change Direct.emitCode context code = .ok codeStatement
-              at hcode
-            have hinitFalse :
-                info.hasInitAttribute = false := by
-              cases hinit : info.hasInitAttribute with
-              | false =>
-                  rfl
-              | true =>
-                  exact False.elim (hskip (by simp [hinit]))
-            have hmodeNot :
-                info.declarationMode ≠ .simpleGround := by
-              intro hmode
-              exact hskip (by simp [hmode])
-            have hparametersEmitted :=
-              definitionParameters_text hparameters
-            have hunpackEmitted :=
-              definitionUnpack_text hunpack
-            have hcodeEmitted :=
-              emitCodeFull_text hcode
-            cases hempty : declaration.params.isEmpty <;>
-              simp [functionDefinitionFull?,
-                resultValue?, hinfo, hinitFalse, hmodeNot,
-                hvalue, hresult, context, boxedEntry,
-                hempty, hparametersEmitted,
-                hunpackEmitted, hcodeEmitted,
-                Surface.FunctionDefinition.render,
-                Surface.Linkage.render,
-                statement_renderAll_append,
-                Surface.Statement.renderAll,
-                Surface.Statement.render,
-                String.append_assoc]
+        simp [functionDefinitionFull?,
+          resultValue?, hinfo, hvalue]
+    | code code =>
+        let context : Direct.Context := {
+          baseContext with
+          currentFunction := declaration.name
+          currentParameters := declaration.params
+        }
+        let boxedEntry :=
+          declaration.params.size >
+              context.closureMaxArgs &&
+            info.boxedName
+        obtain ⟨result, parameters, unpack, codeStatement, hresult,
+          hparameters, hunpack, hcode, rfl⟩ :=
+          SemanticBridge.emitFunctionDefinition_components
+            hinfo hskip hvalue hemitted
+        change
+          emitDefinitionParameters context info declaration =
+            .ok parameters at hparameters
+        change
+          emitDefinitionUnpack context boxedEntry declaration =
+            .ok unpack at hunpack
+        change Direct.emitCode context code = .ok codeStatement
+          at hcode
+        have hinitFalse :
+            info.hasInitAttribute = false := by
+          cases hinit : info.hasInitAttribute with
+          | false =>
+              rfl
+          | true =>
+              exact False.elim (hskip (by simp [hinit]))
+        have hmodeNot :
+            info.declarationMode ≠ .simpleGround := by
+          intro hmode
+          exact hskip (by simp [hmode])
+        have hparametersEmitted :=
+          definitionParameters_text hparameters
+        have hunpackEmitted :=
+          definitionUnpack_text hunpack
+        have hcodeEmitted :=
+          emitCodeFull_text hcode
+        cases hempty : declaration.params.isEmpty <;>
+          simp [functionDefinitionFull?,
+            resultValue?, hinfo, hinitFalse, hmodeNot,
+            hvalue, hresult, context, boxedEntry,
+            hempty, hparametersEmitted,
+            hunpackEmitted, hcodeEmitted,
+            Surface.FunctionDefinition.render,
+            Surface.Linkage.render,
+            statement_renderAll_append,
+            Surface.Statement.renderAll,
+            Surface.Statement.render,
+            String.append_assoc]
 
 /-- `Surface.ExternalItem.renderAll` of `left ++ right` is the rendering of `left` followed by that of `right`. -/
 theorem externalItem_renderAll_append

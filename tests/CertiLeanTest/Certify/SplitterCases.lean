@@ -23,8 +23,14 @@ program has both (`ModuleEntryClosureSpinesRootsRefines`), and the body is
 `ClosureCasesReadyOn.objectCasesSpine`. `splitQ` below is certified there, and so are `splitLe`,
 which matches on a second parameter passed through to each case as the splitter of
 `List.mergeSort` does, and `splitOver`, a match on a list of lists with an erased proof argument.
-A block on a field of a parameter that no block inspects stays off the route: `pairTail`
-projects the list of its pair parameter and inspects its tail, and is rejected.
+A block on a field of a parameter that no block inspects is on the route too: `pairNil` matches
+on the list of its pair parameter, whose other field the arms read after the block, so the body
+projects the list and inspects it with the pair still alive; the claim states the spine of the
+pair at the position `1`. So is `pairTail`, whose pair is not needed after the projection: the
+body takes the list with an increment (`ClosureCasesReadyOn.increment`) and releases the pair
+before its block, and the tree no longer tags the pair after that release
+(`ClosureCasesReadyOn.forget`). `appTail`, a match on the list of the pair that a closure
+returns, stays off the route: its block inspects no field of a parameter.
 -/
 
 namespace CertiLean.Tactic.SplitterCasesTests
@@ -77,16 +83,55 @@ def splitOver (x : List (List Nat)) (h1 : Unit → Nat) (h2 : List Nat → Nat)
 #guard_msgs (drop warning, all) in
 certilean splitOver
 
+/-- A match on the list of a pair, each case by a closure parameter on the other field too: the
+pair is inspected by no block. -/
+def pairNil (x : Nat × List Nat) (h1 : Nat → Nat) (h2 : Nat → Nat → Nat) : Nat :=
+  match x with
+  | (u, []) => h1 u
+  | (u, a :: _) => h2 u a
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean pairNil
+
+-- The claim of `pairNil` is `ModuleEntryClosureSpinesRootsRefines` too.
+open Lean Meta in
+run_meta do
+  let info ← getConstInfo ``pairNil.certified.refines
+  forallTelescope info.type fun _ body => do
+    unless body.getAppFn.constName? ==
+        some ``CertiLean.EndToEnd.ModuleEntryClosureSpinesRootsRefines do
+      throwError "pairNil: unexpected claim {body}"
+
 /-- A match on the list of a pair and on its tail, each case by a closure parameter: the pair is
-inspected by no block. -/
+inspected by no block, and released before the first one. -/
 def pairTail (p : Nat × List Nat) (h1 : Unit → Nat) (h2 : Nat → Nat) : Nat :=
   match p.2 with
   | [] => h1 ()
   | [a] => h2 a
   | _ :: b :: _ => h2 b
 
-/-- error: certilean: G (residual): callee: the body validator leaves 3 holes in the body of CertiLean.Tactic.SplitterCasesTests.pairTail (witness value (rc (rc (cases [rc (value (hole)), rc (value (cases [value (rc (rc (hole))), rc (rc (value (rc (rc (hole)))))]))]))), without node checks): let _x.6 := h1.2 _uniq.5; let _x.9 := h2.3 _uniq.8; let _x.11 := h2.3 _uniq.10; the search has no case for these nodes, and the search with node checks leaves a hole at each of them or above it, so certify stops before the kernel evaluation -/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pairTail
+
+-- The claim of `pairTail` is `ModuleEntryClosureSpinesRootsRefines` too.
+open Lean Meta in
+run_meta do
+  let info ← getConstInfo ``pairTail.certified.refines
+  forallTelescope info.type fun _ body => do
+    unless body.getAppFn.constName? ==
+        some ``CertiLean.EndToEnd.ModuleEntryClosureSpinesRootsRefines do
+      throwError "pairTail: unexpected claim {body}"
+
+/-- A match on the list of the pair that a closure returns, each case by a closure parameter. -/
+def appTail (h0 : Unit → Nat × List Nat) (h1 : Unit → Nat) (h2 : Nat → Nat) : Nat :=
+  match (h0 ()).2 with
+  | [] => h1 ()
+  | a :: _ => h2 a
+
+/-- error: certilean: G (residual): callee: the body validator leaves 2 holes in the body of CertiLean.Tactic.SplitterCasesTests.appTail (witness value (rc (rc (cases [rc (hole), rc (value (rc (rc (hole))))]))), without node checks): let _x.7 := h1.2 _uniq.4; let _x.9 := h2.3 _uniq.8; the search has no case for these nodes, and the search with node checks leaves a hole at each of them or above it, so certify stops before the kernel evaluation -/
+#guard_msgs (drop warning, all) in
+certilean appTail
 
 end CertiLean.Tactic.SplitterCasesTests

@@ -7,6 +7,8 @@ Authors: Robert Joseph George
 import CertiLean.EmitC.ListInduction
 import CertiLean.EmitC.Types
 import CertiLean.Impure.Fuel
+import CertiLean.Tactic.CaseSelections
+import CertiLean.Tactic.FieldInversions
 
 /-!
 # Emission readiness
@@ -852,17 +854,11 @@ theorem checkLetValue_sound
       trivial
   | erased =>
       trivial
-  | proj _ _ _ purity =>
-      cases purity
-  | const _ _ _ purity =>
+  | proj _ _ _ purity | const _ _ _ purity =>
       cases purity
   | fvar _ _ =>
       trivial
-  | ctor _ _ _ =>
-      trivial
-  | oproj _ _ _ =>
-      trivial
-  | uproj _ _ _ =>
+  | ctor _ _ _ | oproj _ _ _ | uproj _ _ _ =>
       trivial
   | sproj _ _ _ _ =>
       trivial
@@ -874,17 +870,13 @@ theorem checkLetValue_sound
         simpa [checkLetValue] using checked
       · intro equality
         exact False.elim (same equality)
-  | pap _ _ _ =>
-      trivial
-  | reset _ _ _ =>
+  | pap _ _ _ | reset _ _ _ =>
       trivial
   | reuse _ _ _ _ _ =>
       trivial
   | box _ _ _ =>
       trivial
-  | unbox _ _ =>
-      trivial
-  | isShared _ _ =>
+  | unbox _ _ | isShared _ _ =>
       trivial
 
 /--
@@ -1252,55 +1244,8 @@ open Lean.Compiler.LCNF
 
 namespace EmitC.Readiness.CodeSelfCallsReady
 
-/-- `CodeSelfCallsReady` of a `uset` node implies `CodeSelfCallsReady` of its continuation. -/
-theorem usizeSet_next
-    (ready :
-      CodeSelfCallsReady currentFunction currentParameters
-        (.uset objectId index valueId next)) :
-    CodeSelfCallsReady currentFunction currentParameters next := by
-  cases ready
-  assumption
-
-/-- `CodeSelfCallsReady` of an `sset` node implies `CodeSelfCallsReady` of its continuation. -/
-theorem scalarSet_next
-    (ready :
-      CodeSelfCallsReady currentFunction currentParameters
-        (.sset objectId index offset valueId type next)) :
-    CodeSelfCallsReady currentFunction currentParameters next := by
-  cases ready
-  assumption
-
-/-- `CodeSelfCallsReady` of an `inc` node implies `CodeSelfCallsReady` of its continuation. -/
-theorem increment_next
-    (ready :
-      CodeSelfCallsReady currentFunction currentParameters
-        (.inc objectId count check persistent next)) :
-    CodeSelfCallsReady currentFunction currentParameters next := by
-  cases ready
-  assumption
-
-/-- `CodeSelfCallsReady` of a `dec` node implies `CodeSelfCallsReady` of its continuation. -/
-theorem decrement_next
-    (ready :
-      CodeSelfCallsReady currentFunction currentParameters
-        (.dec objectId count check persistent knownObjects next)) :
-    CodeSelfCallsReady currentFunction currentParameters next := by
-  cases ready
-  assumption
-
-/-- `CodeSelfCallsReady` of a `cases` node implies `CodeSelfCallsReady` of the alternative body that `selectAlt?`
-selects for `tag`. -/
-theorem cases_selected
-    (ready :
-      CodeSelfCallsReady currentFunction currentParameters
-        (.cases caseInfo))
-    (selection :
-      selectAlt? tag caseInfo.alts.toList = some body) :
-    CodeSelfCallsReady currentFunction currentParameters body := by
-  cases ready with
-  | cases alternativesReady =>
-      exact selectAlt?_of_forall (fun _ _ ready => by cases ready; assumption)
-        (fun _ ready => by cases ready; assumption) alternativesReady selection
+field_inversions CodeSelfCallsReady usizeSet.hnext scalarSet.hnext increment.hnext decrement.hnext
+case_selection CodeSelfCallsReady
 
 end EmitC.Readiness.CodeSelfCallsReady
 

@@ -260,96 +260,9 @@ theorem LetReady.objectProjectionObject
 
 namespace CodeReady
 
-/-- Select the object-representation contract of a leading let value. -/
-theorem letDecl_value
-    (ready : CodeReady context (.let declaration next)) :
-    LetReady context declaration := by
-  cases ready
-  assumption
-
-/-- Select readiness of the continuation following a leading let. -/
-theorem letDecl_next
-    (ready : CodeReady context (.let declaration next)) :
-    CodeReady context next := by
-  cases ready
-  assumption
-
-/-- Select readiness of a leading join body. -/
-theorem joinPoint_body
-    (ready : CodeReady context (.jp declaration next)) :
-    CodeReady context declaration.value := by
-  cases ready
-  assumption
-
-/-- Select readiness after a leading join declaration. -/
-theorem joinPoint_next
-    (ready : CodeReady context (.jp declaration next)) :
-    CodeReady context next := by
-  cases ready
-  assumption
-
-/-- Select readiness after a `usize` field update. -/
-theorem usizeSet_next
-    (ready :
-      CodeReady context (.uset objectId index valueId next)) :
-    CodeReady context next := by
-  cases ready
-  assumption
-
-/-- Select the receiver representation of a leading `usize` field update. -/
-theorem usizeSet_object
-    (ready :
-      CodeReady context (.uset objectId index valueId next)) :
-    ObjectLocalReady context objectId := by
-  cases ready
-  assumption
-
-/-- Select readiness after a scalar field update. -/
-theorem scalarSet_next
-    (ready :
-      CodeReady context
-        (.sset objectId index offset valueId type next)) :
-    CodeReady context next := by
-  cases ready
-  assumption
-
-/-- Select the receiver representation of a leading scalar field update. -/
-theorem scalarSet_object
-    (ready :
-      CodeReady context
-        (.sset objectId index offset valueId type next)) :
-    ObjectLocalReady context objectId := by
-  cases ready
-  assumption
-
-/-- Select readiness after an increment operation. -/
-theorem increment_next
-    (ready :
-      CodeReady context
-        (.inc objectId count check persistent next)) :
-    CodeReady context next := by
-  cases ready
-  assumption
-
-/-- Select readiness after a decrement operation. -/
-theorem decrement_next
-    (ready :
-      CodeReady context
-        (.dec objectId count check persistent knownObjects next)) :
-    CodeReady context next := by
-  cases ready
-  assumption
-
-/-- Select readiness for the exact case body chosen by a constructor tag. -/
-theorem cases_selected
-    (ready : CodeReady context (.cases caseInfo))
-    (selection :
-      selectAlt? tag caseInfo.alts.toList = some body) :
-    CodeReady context body := by
-  cases ready with
-  | cases alternativesReady =>
-      exact selectAlt?_of_forall (fun _ _ ready => by cases ready; assumption)
-        (fun _ ready => by cases ready; assumption) alternativesReady selection
+field_inversions CodeReady letDecl.hvalue letDecl.hnext joinPoint.hbody joinPoint.hnext
+    usizeSet.hnext usizeSet.object scalarSet.hnext scalarSet.object increment.hnext decrement.hnext
+case_selection CodeReady
 
 end CodeReady
 
@@ -748,77 +661,9 @@ theorem LetReady.boxResult
 
 namespace CodeReady
 
-/-- Select readiness of the leading let value. -/
-theorem letDecl_value
-    (ready : CodeReady (.let declaration next)) :
-    LetReady declaration := by
-  cases ready
-  assumption
-
-/-- Select readiness of the continuation following a leading let. -/
-theorem letDecl_next
-    (ready : CodeReady (.let declaration next)) :
-    CodeReady next := by
-  cases ready
-  assumption
-
-/-- Select readiness of a leading join body. -/
-theorem joinPoint_body
-    (ready : CodeReady (.jp declaration next)) :
-    CodeReady declaration.value := by
-  cases ready
-  assumption
-
-/-- Select readiness after a leading join declaration. -/
-theorem joinPoint_next
-    (ready : CodeReady (.jp declaration next)) :
-    CodeReady next := by
-  cases ready
-  assumption
-
-/-- Select readiness after a machine-word field update. -/
-theorem usizeSet_next
-    (ready : CodeReady (.uset objectId index valueId next)) :
-    CodeReady next := by
-  cases ready
-  assumption
-
-/-- Select readiness after a scalar field update. -/
-theorem scalarSet_next
-    (ready :
-      CodeReady
-        (.sset objectId wordIndex offset valueId type next)) :
-    CodeReady next := by
-  cases ready
-  assumption
-
-/-- Select readiness after an increment operation. -/
-theorem increment_next
-    (ready :
-      CodeReady (.inc fvarId count check persistent next)) :
-    CodeReady next := by
-  cases ready
-  assumption
-
-/-- Select readiness after a decrement operation. -/
-theorem decrement_next
-    (ready :
-      CodeReady
-        (.dec fvarId count check persistent objects next)) :
-    CodeReady next := by
-  cases ready
-  assumption
-
-/-- Select readiness for the exact case body chosen by a constructor tag. -/
-theorem cases_selected
-    (ready : CodeReady (.cases caseInfo))
-    (selection :
-      selectAlt? tag caseInfo.alts.toList = some body) :
-    CodeReady body := by
-  cases ready with
-  | cases alternativesReady =>
-      exact selectAlt?_of_forall (fun _ _ ready => by cases ready; assumption)
-        (fun _ ready => by cases ready; assumption) alternativesReady selection
+field_inversions CodeReady letDecl.hvalue letDecl.hnext joinPoint.hbody joinPoint.hnext
+    usizeSet.hnext scalarSet.hnext increment.hnext decrement.hnext
+case_selection CodeReady
 
 end CodeReady
 

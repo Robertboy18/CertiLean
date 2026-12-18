@@ -370,8 +370,7 @@ theorem MarkPersistentStep.preserves_wellFormed {worklist worklist' : List Value
     (wellFormed : state.WellFormed limits) :
     state'.WellFormed limits := by
   cases step with
-  | tagged => exact wellFormed
-  | persistent => exact wellFormed
+  | tagged | persistent => exact wellFormed
   | mark lookup _ _ =>
       exact State.replaceObject_wellFormed _ _ _ _ wellFormed lookup
         (HeapObject.withReferences_valid _ _ (wellFormed.validObjects _ _ lookup) trivial)

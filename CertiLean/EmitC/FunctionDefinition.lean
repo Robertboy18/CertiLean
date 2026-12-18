@@ -5,7 +5,6 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EmitC.Direct
-import CertiLean.Tactic.LoweringCases
 
 /-!
 # Inversion of the function-definition emitter

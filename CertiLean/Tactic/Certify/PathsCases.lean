@@ -50,12 +50,15 @@ discriminant and alternatives, with the subtree of the body of each alternative)
 (`leaf`: the body, its steps and the body after them, as `leafSteps` reads them), or a field
 projection `let y := proj[i] x` of a tagged local or of another such projection, whose local is
 the discriminant of a block below it (`projection`: the declaration, the body after it, `x`, `i`
-and the subtree of that body). -/
+and the subtree of that body), or an increment `inc x n c false` of a tagged local or of such a
+projection before a subtree (`increment`: its local, its count, its check, the body after it, the
+count's value and the subtree of that body). -/
 inductive PathsTree where
   | release (objectId check next : Expr) (rest : PathsTree)
   | cases (typeName resultType discriminant alternatives : Expr) (arms : Array (Expr × PathsTree))
   | leaf (code : Expr) (steps : Array ClosureStep) (tail : Expr)
   | projection (declaration next objectId index : Expr) (rest : PathsTree)
+  | increment (objectId count check next : Expr) (value : Nat) (rest : PathsTree)
 
 instance : Inhabited PathsTree := ⟨.leaf default #[] default⟩
 
@@ -79,8 +82,9 @@ def leafSteps (projections : Bool) (callees : List Name) (code : Expr) :
 release `dec x 1 c false none` (`releaseStep?`, with no object count) before a subtree that is
 not a leaf, a `cases` block on a local of `tagged` with the trees of its alternatives' bodies, a
 field projection `let y := proj[i] x` of a local `x` of `tagged` whose local `y` is named in
-`spines` before a subtree that is not a leaf, at the locals of `tagged` and `y`, or a leaf of
-its steps (`leafSteps`). -/
+`spines` before a subtree that is not a leaf, at the locals of `tagged` and `y`, an increment
+`inc x n c false` of a local `x` of `tagged` by a literal `n` of at most `0x10000` before a
+subtree that is not a leaf, when `spines` names a local, or a leaf of its steps (`leafSteps`). -/
 partial def pathsTree (projections : Bool) (callees : List Name) (tagged : Array Name)
     (code : Expr) (spines : Array Name := #[]) : MetaM PathsTree := do
   let head ← Body.kernelWhnf code
@@ -101,6 +105,14 @@ partial def pathsTree (projections : Bool) (callees : List Name) (tagged : Array
               let rest ← pathsTree projections callees (tagged.push name) next spines
               unless rest matches .leaf .. do
                 return .projection declaration next objectId (← Body.kernelWhnf index) rest
+  if let (``Code.inc, #[_, objectId, count, check, persistent, next, _]) := head.getAppFnArgs then
+    unless spines.isEmpty do
+      let name ← Body.decodeName (mkApp (mkConst ``FVarId.name) objectId)
+      if let .lit (.natVal value) ← Body.kernelWhnf count then
+        if name.any tagged.contains && value ≤ 0x10000 &&
+            (← Body.kernelWhnf persistent).isConstOf ``Bool.false then
+          let rest ← pathsTree projections callees tagged next spines
+          unless rest matches .leaf .. do return .increment objectId count check next value rest
   if let (``Code.cases, #[_, cases]) := head.getAppFnArgs then
     if let #[_, typeName, resultType, discriminant, alternativesArray] :=
         (← Body.kernelWhnf cases).getAppArgs then
@@ -128,7 +140,7 @@ partial def PathsTree.leaves : PathsTree → Array (Array ClosureStep)
   | .release _ _ _ rest => rest.leaves
   | .cases _ _ _ _ arms => arms.foldl (fun leaves (_, arm) => leaves ++ arm.leaves) #[]
   | .leaf _ steps _ => #[steps]
-  | .projection _ _ _ _ rest => rest.leaves
+  | .projection _ _ _ _ rest | .increment _ _ _ _ _ rest => rest.leaves
 
 /-- The projections of the tree `tree`, in order: of each, the local that it binds, the local
 that it projects from and the position of the field. -/
@@ -139,6 +151,7 @@ partial def PathsTree.projections : PathsTree → Array (Expr × Expr × Expr)
   | .projection declaration _ objectId index rest =>
     #[(mkApp2 (mkConst ``LetDecl.fvarId) (mkConst ``Purity.impure) declaration, objectId, index)] ++
       rest.projections
+  | .increment _ _ _ _ _ rest => rest.projections
 
 /-- The tree (`pathsTree`) of the body `code` of the declaration `declaration` and the names of
 its tagged parameters, those that `pathsTagged code` selects (by the kernel), when its blocks need
@@ -161,7 +174,7 @@ def pathsTree? (projections : Bool) (callees : List Name) (declaration code : Ex
   match tree with
   | .release .. => return some (tree, tagged)
   | .cases .. => return if 2 ≤ tagged.size then some (tree, tagged) else none
-  | .leaf .. | .projection .. => return none
+  | .leaf .. | .projection .. | .increment .. => return none
 
 /-- The locals that the tree `tree` releases or that the closure applications of the owned heads
 of its leaves consume (`headReleased`, `headConsumed`), in order. -/
@@ -172,7 +185,7 @@ partial def pathsLocals : PathsTree → MetaM (Array Expr)
   | .leaf _ steps _ => do
     let head := ownedPrefix steps
     return headReleased head ++ (← headConsumed head)
-  | .projection _ _ _ _ rest => pathsLocals rest
+  | .projection _ _ _ _ rest | .increment _ _ _ _ _ rest => pathsLocals rest
 
 /-- The names of the tagged locals `tagged` of the tree `tree`, then those of the locals that it
 releases or consumes (`pathsLocals`), each once: the parameters that its callee owns. -/
@@ -183,13 +196,14 @@ def pathsReleasedNames (tagged : Array Name) (tree : PathsTree) : MetaM (Array N
     return if names.contains name then names else names.push name
 
 /-- The room of the tree `tree`: the largest room of the owned heads of its leaves
-(`ownedRoom`). -/
+(`ownedRoom`), each after the counts of the increments on its path. -/
 partial def pathsRoom : PathsTree → MetaM Nat
   | .release _ _ _ rest => pathsRoom rest
   | .cases _ _ _ _ arms => arms.foldlM (init := 0) fun room (_, arm) =>
     return max room (← pathsRoom arm)
   | .leaf _ steps _ => ownedRoom (ownedPrefix steps)
   | .projection _ _ _ _ rest => pathsRoom rest
+  | .increment _ _ _ _ value rest => return value + (← pathsRoom rest)
 
 /-- The locals of the parameters of the declaration of the callee `callee` that its body `code`
 inspects on every path (`pathsTagged`), as a term. -/
@@ -294,7 +308,13 @@ proves, at the object-tag layer `layer` (`objectTagLayer`):
 
 * a release is `decrementOwned` at the decrement declarations of the header
   (`EndToEnd.inlineDecrementHeader`), its local owned and every tagged local owned after it by
-  `memberProof`;
+  `memberProof`; with spines, the tagged locals not owned after it are dropped first
+  (`ClosureCasesReadyOn.forget`, the others tagged by `memberProof`), and the subtree is read at
+  the others;
+* an increment by `n` is `ClosureCasesReadyOn.increment` at the reference-count layer of the
+  runtime and the ownership header (`EndToEnd.inlineOwnershipHeader`), the count by `decide`, its
+  local owned or borrowed by `sourceProof`, and the subtree at `n` more copies of its local owned
+  and the room less `n`;
 * a block is `objectCases` (`casesReady`, with its `3` premises), its discriminant tagged by
   `memberProof`, or else `ClosureCasesReadyOn.objectCasesSpine`, its discriminant and the
   positions that `spines` lists first for it (`spineMember`) among `spines`, and borrowed by
@@ -329,7 +349,7 @@ partial def pathsReady (parameters : Array Expr) (program certificate built glob
       #[mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.false)]
     else #[]
   let roomE := mkNatLit room
-  let ready (owned borrowed : Expr) (tree : PathsTree) :=
+  let ready (owned borrowed : Expr) (room : Nat) (tagged : Expr) (tree : PathsTree) :=
     pathsReady parameters program certificate built globals keeps? tagged room layer casesReady
       stepsReady armReady branchReady owned borrowed tree spines?
   let includes ← closureDataIncludes (← Term.exprToSyntax program) true
@@ -337,10 +357,20 @@ partial def pathsReady (parameters : Array Expr) (program certificate built glob
   match tree with
   | .release objectId check next rest =>
     let after ← mkAppM ``List.erase #[owned, objectId]
-    let nextReady ← ready after nilE rest
     let taggedLocals ← Body.listElements tagged
-    letReady (family ++ `decrementOwned) casesParameters
-      #[owned, borrowed, roomE, tagged, nilE, objectId, check, next]
+    let mut kept := #[]
+    for taggedLocal in taggedLocals do
+      if let some member ← memberProof taggedLocal after then
+        kept := kept.push (taggedLocal, member)
+      else if spines?.isNone then
+        throwError "counted: the tagged local {taggedLocal} is not owned after the release of \
+          {objectId}"
+    let forgets := kept.size != taggedLocals.size
+    let keptE ← if forgets then mkListLit (mkConst ``FVarId) (kept.map (·.1)).toList
+      else pure tagged
+    let nextReady ← ready after nilE room keptE rest
+    let released ← letReady (family ++ `decrementOwned) casesParameters
+      #[owned, borrowed, roomE, keptE, nilE, objectId, check, next]
       #[← `(⟨fun step => step, fun step => step⟩),
         ← `(Classical.choice (CertiLean.EndToEnd.inlineDecrementHeader $builtS)),
         ← `(($includes).refCount)]
@@ -348,17 +378,24 @@ partial def pathsReady (parameters : Array Expr) (program certificate built glob
           let some member ← memberProof objectId owned
             | throwError "counted: the released local {objectId} is not owned"
           return member,
-        fun type => do
-          let members ← taggedLocals.toList.mapM fun taggedLocal => do
-            let some member ← memberProof taggedLocal after
-              | throwError "counted: the tagged local {taggedLocal} is not owned after the release \
-                  of {objectId}"
-            return (taggedLocal, member)
-          Module.forallMem (mkConst ``FVarId) (← Module.memPredicate type) members,
+        fun type => do Module.forallMem (mkConst ``FVarId) (← Module.memPredicate type) kept.toList,
         reflOfEquation] nextReady
+    unless forgets do return released
+    let releasedArguments := (← instantiateMVars (← inferType released)).getAppArgs
+    let code := releasedArguments[releasedArguments.size - 2]!
+    letReady ``ClosureCasesReadyOn.forget casesParameters
+      #[owned, borrowed, roomE, tagged, nilE, keptE, code]
+      #[]
+      #[fun type => do
+          let members ← kept.toList.mapM fun (taggedLocal, _) => do
+            let some member ← memberProof taggedLocal tagged
+              | throwError "counted: the kept local {taggedLocal} is not tagged"
+            return (taggedLocal, member)
+          Module.forallMem (mkConst ``FVarId) (← Module.memPredicate type) members]
+      released
   | .cases typeName resultType discriminant alternatives arms =>
     let armProofs ← arms.toList.mapM fun (alternative, arm) => do
-      return (alternative, ← ready owned borrowed arm)
+      return (alternative, ← ready owned borrowed room tagged arm)
     if let some member ← memberProof discriminant tagged then
       return ← casesReady (mkAppN (mkConst (family ++ `objectCases))
         (casesParameters ++ #[owned, borrowed, roomE, tagged, nilE, discriminant, typeName,
@@ -376,7 +413,7 @@ partial def pathsReady (parameters : Array Expr) (program certificate built glob
     casesReady (mkAppN block #[live, layer]) 3 armProofs
   | .projection declaration next objectId index rest =>
     let fvarId := mkApp2 (mkConst ``LetDecl.fvarId) (mkConst ``Purity.impure) declaration
-    let nextReady ← ready owned (← mkAppM ``List.cons #[fvarId, borrowed]) rest
+    let nextReady ← ready owned (← mkAppM ``List.cons #[fvarId, borrowed]) room tagged rest
     letReady ``ClosureCasesReadyOn.projection casesParameters
       #[owned, borrowed, roomE, tagged, nilE, declaration, next, index, objectId]
       #[← `(rfl),
@@ -385,6 +422,17 @@ partial def pathsReady (parameters : Array Expr) (program certificate built glob
       #[reflOfEquation, reflOfEquation, reflOfEquation,
         fun type => sourceProof objectId owned borrowed type,
         mkDecideProof, mkDecideProof, mkDecideProof, mkDecideProof, reflOfEquation] nextReady
+  | .increment objectId count check next value rest =>
+    unless spines?.isSome do
+      throwError "counted: an increment of {objectId} in a tree of cases blocks with no spine"
+    unless value ≤ room do throwError "counted: an increment by {value} at room {room}"
+    let nextReady ← ready (← mkAppM ``HAppend.hAppend
+      #[← mkAppM ``List.replicate #[count, objectId], owned]) borrowed (room - value) tagged rest
+    letReady ``ClosureCasesReadyOn.increment casesParameters
+      #[owned, borrowed, mkNatLit (room - value), tagged, nilE, objectId, count, check, next]
+      #[← `(($includes).refCount),
+        ← `(Classical.choice (CertiLean.EndToEnd.inlineOwnershipHeader $builtS))]
+      #[mkDecideProof, sourceProof objectId owned borrowed] nextReady
   | .leaf code steps tail =>
     let head := ownedPrefix steps
     let rest := stepsReady (steps.extract head.size steps.size) tail

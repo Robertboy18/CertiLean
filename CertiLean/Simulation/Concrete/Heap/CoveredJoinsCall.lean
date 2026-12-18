@@ -235,22 +235,23 @@ theorem ResetDecisionReady.withCall {directContext : Direct.Context} {caller : C
   | byteCases byte route _ ih => exact .byteCases byte route ih
   | steps prefixSteps _ ih => exact .steps (prefixSteps.withCall call) ih
 
-/-- A chain of nested reset blocks (`NestedResetReady`) stays ready for every call relation `call`
-of the primitives: the held steps of its innermost block stay ready (`ResetHeldReady.withCall`),
-for every program, runtime, context, caller, headroom, locals, fact, code and join environments. -/
-theorem NestedResetReady.withCall {directContext : Direct.Context} {caller : Clight.Function}
-    {headroom : Nat} {outerToken outerFlag origin : FVarId}
+/-- A chain of nested reset blocks (`NestedResetReadyWith … scalar …`, whose holders read scalar
+fields only when `scalar = true`) stays ready for every call relation `call` of the primitives: the
+held steps of its innermost block stay ready (`ResetHeldReady.withCall`), for every program,
+runtime, context, caller, flag, headroom, locals, fact, code and join environments. -/
+theorem NestedResetReadyWith.withCall {directContext : Direct.Context} {caller : Clight.Function}
+    {scalar : Bool} {headroom : Nat} {outerToken outerFlag origin : FVarId}
     {outerMasked guarded masked owned bodyHeld : List FVarId} {released : List (FVarId × Nat)}
     {indices : List Nat} {pre : CertiLean.Runtime.State → Prop} {block body : Code .impure}
     {bodyJoins : JoinEnv → JoinEnv} {bodyHeadroom : Nat}
     (call : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
     (ready :
-      NestedResetReady certified program runtime primitives directContext caller headroom
-        outerToken outerFlag outerMasked guarded origin released masked indices owned pre block
-        bodyJoins bodyHeadroom bodyHeld body) :
-    NestedResetReady certified program runtime { primitives with call := call } directContext
-      caller headroom outerToken outerFlag outerMasked guarded origin released masked indices
+      NestedResetReadyWith certified program runtime primitives directContext caller scalar
+        headroom outerToken outerFlag outerMasked guarded origin released masked indices owned pre
+        block bodyJoins bodyHeadroom bodyHeld body) :
+    NestedResetReadyWith certified program runtime { primitives with call := call } directContext
+      caller scalar headroom outerToken outerFlag outerMasked guarded origin released masked indices
       owned pre block bodyJoins bodyHeadroom bodyHeld body := by
   induction ready with
   | held switch params typed declarationType discriminantType releasedFresh checkReleased
@@ -413,7 +414,8 @@ theorem CoveredJoinsReady.withCall
       slowReorder allocFresh keptPairs storedPositions fastReorder zFresh entry _ ih =>
       exact .resetReuseNestedChain allowed switch params typed declarationType discriminantType
         releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct value reads nonempty
-        positions readsFresh innerPreWrite innerPreErasure holderReorder (inner.withCall call)
+        positions readsFresh innerPreWrite innerPreErasure holderReorder
+        (NestedResetReadyWith.withCall call inner)
         literalRefinement reuseSwitch reuseTarget reuseParams flagType reference fits
         consumedArgs consumedTypes slowReorder allocFresh keptPairs storedPositions fastReorder
         zFresh entry ih
@@ -704,26 +706,12 @@ theorem CoveredModule.joinsReturning_of_imageArguments
       ArgumentsCasted program runtime (inputs.image.target initialMemory).1
         (top.lowered.function.parameters.map Prod.snd)
         (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))) :
-    ∃ allocation,
-      HeapBoundary ids.release.projection (LocalBlock HeapImage.noLocals) (fun _ => none)
-          (headroom + cost) allocation inputs.image.source
-          (inputs.image.target initialMemory).1 ∧
-        ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
-          Source.closedCall (rt := Runtime.model primitives) P primitives.call
-              Source.Model.enter Source.Model.leave top.declaration.name inputs.sources
-              inputs.image.source finalState result →
-          ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
-            continuation.IsCall →
-            ∃ resultValue finalMemory finalAllocation traces,
-              ClightSemantics.Steps (clightModel program runtime)
-                  (Clight1FunctionEntry program runtime)
-                  (.calling (.internal top.lowered.function)
-                    (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))
-                    continuation (inputs.image.target initialMemory).1)
-                  traces
-                  (.returning resultValue continuation.callContinuation finalMemory) ∧
-                allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue :=
+    HeapCallReturns program runtime ids.release.projection (headroom + cost) inputs.image.source
+        (inputs.image.target initialMemory).1
+        (Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+          Source.Model.leave top.declaration.name inputs.sources inputs.image.source)
+        top.lowered.function
+        (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory)) :=
   CountedClightCallReturn.returning_of_presentImageArguments (·.type.isVoid)
     top.declaration.params.toList inputs initialMemory room
     (fun call => module.joinsCallReturn (frame := []) top baseContext_eq layer unique notPrimitive

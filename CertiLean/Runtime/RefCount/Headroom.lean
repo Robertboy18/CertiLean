@@ -71,8 +71,7 @@ theorem RefCount.increment_eq_stuck_of_not_incrementFits {references : RefCount}
     (full : ¬ references.IncrementFits count) : references.increment count = .stuck := by
   cases references with
   | uncounted => exact absurd trivial full
-  | singleThreaded current => exact ite_eq_right full
-  | multiThreaded current => exact ite_eq_right full
+  | singleThreaded current | multiThreaded current => exact ite_eq_right full
   | stuck => rfl
 
 namespace RefCount.IncrementFits
@@ -83,10 +82,7 @@ theorem mono {references : RefCount} {n m : Nat}
     references.IncrementFits m := by
   cases references with
   | uncounted => trivial
-  | singleThreaded current =>
-      simp only [RefCount.IncrementFits] at fits ⊢
-      omega
-  | multiThreaded current =>
+  | singleThreaded current | multiThreaded current =>
       simp only [RefCount.IncrementFits] at fits ⊢
       omega
   | stuck => trivial
@@ -96,7 +92,7 @@ theorem increment {references : RefCount} {first second : Nat}
     (fits : references.IncrementFits (first + second)) :
     (references.increment first).IncrementFits second := by
   cases references with
-  | uncounted => trivial
+  | uncounted | stuck => trivial
   | singleThreaded current =>
       have total : current + (first + second) < 2 ^ 31 := fits
       rw [RefCount.increment_singleThreaded_of_lt (by omega)]
@@ -107,7 +103,6 @@ theorem increment {references : RefCount} {first second : Nat}
       rw [RefCount.increment_multiThreaded_of_lt (by omega)]
       show current + first + second < 0x60000000
       omega
-  | stuck => trivial
 
 end RefCount.IncrementFits
 
@@ -195,15 +190,7 @@ theorem RefCount.IncrementFits.decrementNonfinal {references next : RefCount} {n
       simp only [RefCount.decrementNonfinal, Option.some.injEq] at decrement
       subst decrement
       trivial
-  | singleThreaded current =>
-      rcases current with _ | _ | current
-      · simp [RefCount.decrementNonfinal] at decrement
-      · simp [RefCount.decrementNonfinal] at decrement
-      · simp only [RefCount.decrementNonfinal, Option.some.injEq] at decrement
-        subst decrement
-        simp only [RefCount.IncrementFits] at fits ⊢
-        omega
-  | multiThreaded current =>
+  | singleThreaded current | multiThreaded current =>
       rcases current with _ | _ | current
       · simp [RefCount.decrementNonfinal] at decrement
       · simp [RefCount.decrementNonfinal] at decrement

@@ -79,19 +79,9 @@ def WarmModuleCallRefinesFrom (program : CheckedProgram) (runtime : Concrete.Run
       (temporary : Clight.Ident),
       allocation.ArgumentsRelation arguments argumentValues →
       ArgumentsCasted program runtime memory (function.parameters.map Prod.snd) argumentValues →
-      ∃ resultValue finalMemory finalAllocation traces,
-        ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
-          (.calling (.internal function) argumentValues
-            (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-          traces
-          (.executing caller .skip continuation callerLocals
-            (callerTemps.set temporary resultValue) finalMemory) ∧
-        allocation.Extends finalAllocation ∧
-        memory.PreservesReservedBlocks reserved finalMemory ∧
-        AllocationStateRelation dispatcherIds reserved finalAllocation
-          (Source.Model.leave state bodyState) finalMemory ∧
-        finalAllocation.ValueRelation result resultValue ∧
-        GeneratedValueType result declaration.type
+      ClightCallReturns program runtime dispatcherIds reserved reserved function argumentValues
+          caller callerLocals callerTemps continuation temporary memory allocation
+          (GeneratedValueType · declaration.type) (Source.Model.leave state bodyState) result
 
 /--
 The run of a member of a module of the warm module route that reads string and constructor statics

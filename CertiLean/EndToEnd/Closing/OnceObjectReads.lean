@@ -1034,21 +1034,10 @@ def OnceCellsCallRefinesAt (program : CheckedProgram) (depth : Nat) (statics tab
       allocation.ArgumentsRelation arguments argumentValues →
       ArgumentsCasted program (onceColdDispatcherAt program depth) memory
         (function.parameters.map Prod.snd) argumentValues →
-      ∃ resultValue finalMemory finalAllocation traces,
-        ClightSemantics.Steps (clightModel program (onceColdDispatcherAt program depth))
-          (Clight1FunctionEntry program (onceColdDispatcherAt program depth))
-          (.calling (.internal function) argumentValues
-            (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-          traces
-          (.executing caller .skip continuation callerLocals
-            (callerTemps.set temporary resultValue) finalMemory) ∧
-        allocation.Extends finalAllocation ∧
-        memory.PreservesReservedBlocks (table.OutsideCells program.input reserved)
-          finalMemory ∧
-        AllocationStateRelation dispatcherIds reserved finalAllocation
-          (Source.Model.leave state bodyState) finalMemory ∧
-        finalAllocation.ValueRelation result resultValue ∧
-        GeneratedValueType result declaration.type
+      ClightCallReturns program (onceColdDispatcherAt program depth) dispatcherIds
+          (table.OutsideCells program.input reserved) reserved function argumentValues caller
+          callerLocals callerTemps continuation temporary memory allocation
+          (GeneratedValueType · declaration.type) (Source.Model.leave state bodyState) result
 
 /-- **Depth 1 over the cells of the body is the object cold claim.** `OnceCellsCallRefinesAt` at
 depth 1 with the table `statics` itself is `OnceCellsCallRefines` at `statics`: the table is cold

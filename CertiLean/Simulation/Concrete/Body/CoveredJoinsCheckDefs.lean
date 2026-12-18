@@ -18,12 +18,13 @@ import CertiLean.Simulation.Concrete.Heap.CoveredScalarJoins
 
 `checkCoveredJoinsOn` (with `checkCoveredJoinsWith` and `checkCoveredJoins`) and the checks of the
 reset blocks it accepts (`checkResetPrefix`, `checkResetBlock`, `checkResetArmsBlock`,
-`checkResetNested`, `checkResetHolderWith`, `checkResetHolder`, `checkResetChain`), with `resetPending`, `resetLets`,
-`allocatingCtorLet` and `holderInnerBlock?` (`scalarSlotFits` and the chain checks `resetChain?`,
-`chainReuse?` are in `Body.ResetChainCheck`), and the lemmas on them that the soundness proofs use
-(`resetLets_sound`, `allocatingCtorLet_sound`, `codeReady_of_resetHeldReady`,
-`holderInnerBlock?_some`, `NestedResetReady.codeReady`). `Body.CoveredJoinsCheck` describes the
-shape the check accepts and proves it sound for every program.
+`checkResetNested`, `checkResetHolderWith`, `checkResetHolder`, `checkResetChainWith`), with
+`resetPending`, `resetLets`, `allocatingCtorLet` and `holderInnerBlock?` (`scalarSlotFits` and the
+chain checks `resetChainWith?`, `chainReuse?` are in `Body.ResetChainCheck`), and the lemmas on them
+that the soundness proofs use (`resetLets_sound`, `allocatingCtorLet_sound`,
+`codeReady_of_resetHeldReady`, `holderInnerBlock?_some`, `NestedResetReadyWith.codeReady`).
+`Body.CoveredJoinsCheck` describes the shape the check accepts and proves it sound for every
+program.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -684,46 +685,50 @@ def checkResetHolder (context : Direct.Context)
   checkResetHolderWith context call false budget fuel x owned masked indices pending shapes decl
     next
 
-/-- `checkResetChain context call budget fuel x owned masked indices pending shapes decl next`: the
-reset block `jp resetjp t f := value; next` of `x`, whose `isShared` switch passes
+/-- `checkResetChainWith context call scalar budget fuel x owned masked indices pending shapes decl
+next`: the reset block `jp resetjp t f := value; next` of `x`, whose `isShared` switch passes
 `chainBlockChecked` (with no enclosing local), whose field locals read at `indices` are `masked`
 and whose positions `pending` are released, on the owned locals `owned`, where `value` is the
-object field reads `reads` of a holder `h` (`holderReadsChecked`, at least one, none binding `t`,
-`f` or a masked or owned local) before a chain of nested reset blocks of `h` (`resetChain?` at
+field reads `reads` of a holder `h` (`holderScalarReadsChecked` when `scalar = true`, which may
+also read scalar fields, else `holderReadsChecked`; at least one, none binding `t`, `f` or a masked
+or owned local) before a chain of nested reset blocks of `h` (`resetChainWith? … scalar …` at
 depth `fuel`, the token, flag and masked locals of this block and no guarded local), at the
-positions of the reads in reverse order, on the owned locals of this block without `h`, whose
-field locals are the reads in reverse order, whose holders are masked or owned locals of this
-block and whose released positions with those of the reads are the fields of the layouts of `h`
-in `shapes`; its reuse body is the reuse switch of `t` (`chainReuse?`), whose body emits no join
-point and passes `checkCoveredBody` within `budget` less the masked locals of this block and the
-headroom that the chain spends. -/
-def checkResetChain (context : Direct.Context)
+positions of the object reads (`holderObjectReads`; at `scalar = false` the check of the reads
+admits object reads only, so they are all the reads) in reverse order, on the owned locals of this
+block without `h`, whose field locals are the object reads in reverse order, whose holders are
+masked or owned locals of this block and whose released positions with those of the object reads
+are the fields of the layouts of `h` in `shapes`; its reuse body is the reuse switch of `t`
+(`chainReuse?`), whose body emits no join point and passes `checkCoveredBody` within `budget` less
+the masked locals of this block and the headroom that the chain spends. -/
+def checkResetChainWith (context : Direct.Context)
     (call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat))
-    (budget fuel : Nat) (x : FVarId) (owned masked : List FVarId) (indices pending : List Nat)
-    (shapes : List (FVarId × List ConstructorLayout)) (decl : FunDecl .impure)
-    (next : Code .impure) : Bool :=
+    (scalar : Bool) (budget fuel : Nat) (x : FVarId) (owned masked : List FVarId)
+    (indices pending : List Nat) (shapes : List (FVarId × List ConstructorLayout))
+    (decl : FunDecl .impure) (next : Code .impure) : Bool :=
   match Source.Ownership.resetSwitchOf? fuel decl next, decl.params.toList,
       holderBlock? decl.value with
   | some sw, [token, flag], some (reads, innerDecl, innerNext) =>
     match Source.Ownership.resetSwitchOf? fuel innerDecl innerNext with
     | some peek =>
-      match resetChain? context fuel fuel token.fvarId flag.fvarId sw.masked []
-          (reads.map holderReadIndex).reverse ((sw.masked ++ owned).erase peek.origin) shapes
+      let objects := cond scalar (holderObjectReads reads) reads
+      match resetChainWith? context fuel scalar fuel token.fvarId flag.fvarId sw.masked []
+          (objects.map holderReadIndex).reverse ((sw.masked ++ owned).erase peek.origin) shapes
           (.jp innerDecl innerNext) with
       | some (inner, innerTotal, innerHeld, innerBody, holders) =>
         match shapes.find? (·.1 == inner.origin),
             chainReuse? context fuel sw token.fvarId flag.fvarId [] owned
               (reorderedIndices masked indices sw.masked) innerHeld innerBody with
         | some (_, layouts), some (bodyHeld, body) =>
-          let count := reads.length + inner.released.length
+          let count := objects.length + inner.released.length
           sw.origin == x && masked.length == indices.length &&
             (sw.masked.zip (reorderedIndices masked indices sw.masked)).isPerm
               (masked.zip indices) &&
             sw.released.map Prod.snd == pending &&
             chainBlockChecked context sw token.fvarId flag.fvarId [] owned next &&
-            holderReadsChecked inner.origin [] reads && !reads.isEmpty &&
-            inner.masked == (reads.map (·.fvarId)).reverse &&
-            (reads.map holderReadIndex ++ inner.released.map Prod.snd).isPerm
+            cond scalar (holderScalarReadsChecked inner.origin [] reads)
+              (holderReadsChecked inner.origin [] reads) && !reads.isEmpty &&
+            inner.masked == (objects.map (·.fvarId)).reverse &&
+            (objects.map holderReadIndex ++ inner.released.map Prod.snd).isPerm
               (List.range count) &&
             reads.all (fun declaration =>
               (token.fvarId :: flag.fvarId :: (sw.masked ++ owned)).all
@@ -745,8 +750,8 @@ def checkResetChain (context : Direct.Context)
 locals read: each `let y := x.i` of object type reads the head `i` of `pending` into a fresh local,
 whose layouts are those of the position `i` of the field layouts `fields` of `x`
 (`readShapes`), and the block passes `checkResetBlockAt boxes` or, when `resetCalls = true`,
-`checkResetNested`, `checkResetHolder` or `checkResetChain` at `shapes`. When deletion is enabled,
-the reset body may instead branch to reuse or deletion. -/
+`checkResetNested`, `checkResetHolder` or `checkResetChainWith … false …` at `shapes`. When deletion
+is enabled, the reset body may instead branch to reuse or deletion. -/
 def checkResetPrefixWithDelete (deletion boxes : Bool) (context : Direct.Context)
     (call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat))
     (resetCalls : Bool) (budget fuel : Nat) (x : FVarId) (owned : List FVarId)
@@ -776,7 +781,8 @@ def checkResetPrefixWithDelete (deletion boxes : Bool) (context : Direct.Context
           checkResetHolder context call budget fuel x owned masked indices pending shapes decl
             next) ||
         (resetCalls &&
-          checkResetChain context call budget fuel x owned masked indices pending shapes decl next) ||
+          checkResetChainWith context call false budget fuel x owned masked indices pending shapes
+            decl next) ||
         (deletion && resetCalls &&
           checkResetDecisionBlockAt boxes context call budget fuel x owned masked indices pending
             decl next)
@@ -1040,20 +1046,22 @@ theorem holderInnerBlock?_some {caller : Clight.Function} {scalar : Bool} {token
         exact ⟨rfl, resetHeldStepsWith_sound (fun _ => header) CoveredCallsChecked.none stepsEq⟩
       · cases found
 
-/-- The reuse body `body` of a chain of nested reset blocks `code` that is `NestedResetReady` is
-ready at the return type `returnType` when `code` is: the body of each block, after its held steps
-(`codeReady_of_resetHeldReady`) or its field reads and the chain below it, is the reuse join point
-whose body is the reuse body, for every headroom, lists of locals, fact and code. -/
-theorem NestedResetReady.codeReady {returnType : Expr} {caller : Clight.Function}
-    {headroom : Nat} {outerToken outerFlag : FVarId} {outerMasked guarded : List FVarId}
+/-- The reuse body `body` of a chain of nested reset blocks `code` that is
+`NestedResetReadyWith … scalar …` is ready at the return type `returnType` when `code` is: the body
+of each block, after its held steps (`codeReady_of_resetHeldReady`) or its field reads and the chain
+below it, is the reuse join point whose body is the reuse body, for every flag, headroom, lists of
+locals, fact and code. -/
+theorem NestedResetReadyWith.codeReady {returnType : Expr} {caller : Clight.Function}
+    {scalar : Bool} {headroom : Nat} {outerToken outerFlag : FVarId}
+    {outerMasked guarded : List FVarId}
     {origin : FVarId} {released : List (FVarId × Nat)} {masked : List FVarId}
     {indices : List Nat} {owned : List FVarId} {pre : CertiLean.Runtime.State → Prop}
     {code : Code .impure} {bodyJoins : JoinEnv → JoinEnv} {bodyHeadroom : Nat}
     {held : List FVarId} {body : Code .impure}
     (ready :
-      NestedResetReady certified program runtime primitives directContext caller headroom
-        outerToken outerFlag outerMasked guarded origin released masked indices owned pre code
-        bodyJoins bodyHeadroom held body)
+      NestedResetReadyWith certified program runtime primitives directContext caller scalar
+        headroom outerToken outerFlag outerMasked guarded origin released masked indices owned pre
+        code bodyJoins bodyHeadroom held body)
     (codeReady : ReturnTypeReadiness.CodeReady directContext returnType code) :
     ReturnTypeReadiness.CodeReady directContext returnType body := by
   induction ready with

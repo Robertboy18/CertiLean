@@ -617,6 +617,23 @@ def basicBlock?
 termination_by code => 6 * sizeOf code + 4
 decreasing_by all_goals decreasing_tactic
 
+/-- If `code` and `next` emit the same basic block and both emissions succeed, the two statement lists render to the
+same text. -/
+theorem emitBasicBlock_render_of_eq
+    {context : Direct.Context}
+    {code next : Code .impure}
+    {nextStatements statements : List Surface.Statement}
+    (same : Direct.emitBasicBlock context code = Direct.emitBasicBlock context next)
+    (hnext :
+      Direct.emitBasicBlock context next = .ok nextStatements)
+    (hemitted :
+      Direct.emitBasicBlock context code = .ok statements) :
+    Surface.Statement.renderAll statements =
+      Surface.Statement.renderAll nextStatements := by
+  rw [same, hnext] at hemitted
+  cases hemitted
+  rfl
+
 /-- If `Direct.emitBasicBlock` succeeds on `.jp declaration next` and on `next`, the two statement lists render to the
 same text. -/
 theorem emitBasicBlock_joinPoint_render
@@ -630,10 +647,8 @@ theorem emitBasicBlock_joinPoint_render
       Direct.emitBasicBlock context (.jp declaration next) =
         .ok statements) :
     Surface.Statement.renderAll statements =
-      Surface.Statement.renderAll nextStatements := by
-  simp only [Direct.emitBasicBlock, hnext] at hemitted
-  injection hemitted with hequal
-  rw [← hequal]
+      Surface.Statement.renderAll nextStatements :=
+  emitBasicBlock_render_of_eq (by simp only [Direct.emitBasicBlock]) hnext hemitted
 
 /-- If `Direct.emitBasicBlock` succeeds on a `let` that is not a tail call, and the let and `next` emit, the block
 renders as the let's statements followed by those of `next`. -/
@@ -698,10 +713,8 @@ theorem emitBasicBlock_increment_persistent_render
           (.inc fvarId count check true next) =
         .ok statements) :
     Surface.Statement.renderAll statements =
-      Surface.Statement.renderAll nextStatements := by
-  simp only [Direct.emitBasicBlock, hnext] at hemitted
-  injection hemitted with hequal
-  rw [← hequal]
+      Surface.Statement.renderAll nextStatements :=
+  emitBasicBlock_render_of_eq (by simp only [Direct.emitBasicBlock, ite_true]) hnext hemitted
 
 /-- If `Direct.emitBasicBlock` succeeds on a non-persistent `inc` of the local `value` whose increment and continuation
 emit, the block renders as `emittedIncrement` of `value` with `count` and `check`, followed by the continuation. -/
@@ -754,10 +767,8 @@ theorem emitBasicBlock_decrement_persistent_render
           (.dec fvarId count check true objects next) =
         .ok statements) :
     Surface.Statement.renderAll statements =
-      Surface.Statement.renderAll nextStatements := by
-  simp only [Direct.emitBasicBlock, hnext] at hemitted
-  injection hemitted with hequal
-  rw [← hequal]
+      Surface.Statement.renderAll nextStatements :=
+  emitBasicBlock_render_of_eq (by simp only [Direct.emitBasicBlock, ite_true]) hnext hemitted
 
 /-- If `Direct.emitBasicBlock` succeeds on a non-persistent `dec` of the local `value` whose decrement and continuation
 emit, the block renders as `emittedDecrement` of `value` with `check` and `objects`, followed by the continuation. -/

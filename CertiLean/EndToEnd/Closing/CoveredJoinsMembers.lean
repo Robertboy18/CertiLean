@@ -438,8 +438,7 @@ theorem coveredScalarJoinsMembersRefinesWithAt (input : Input) (inline : input.i
   have keep : ∀ {α : Type}, (nonvoidEntries input.declaration.params.toList : List α → List α) =
       nonvoidEntries [] :=
     funext fun _ => nonvoidEntries_of_nonvoid (nonvoid_of_nonvoidCheck facts.nonvoid)
-  rw [CoveredScalarJoinsPresentEntryRefines, CoveredScalarJoinsEntryRefinesAt, keep (α := Value),
-    keep (α := (clightModel (input.headerProgram inline) (input.headerRuntime inline)).Value)]
+  rw [CoveredScalarJoinsPresentEntryRefines, CoveredScalarJoinsEntryRefinesAt, keep (α := Value)]
     at claim
   exact claim
 

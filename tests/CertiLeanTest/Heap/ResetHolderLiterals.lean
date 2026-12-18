@@ -32,14 +32,17 @@ takes it too. `setKnownSize`, a copy of `Std.Http.Protocol.H1.Machine.setKnownSi
 constructor `some size` with a field there, which allocates from the owned local `size`; the check
 takes it too, on the owned locals that the constructor leaves. `fixedUserDataBytes` declares
 `some (.fixed userDataBytes)` there after `inc userDataBytes` on a field local of the writer, a step
-that is not a `let`, and the check rejects it.
+that is not a `let`. The nested reset check rejects it, and the chain check at `scalar = true`
+(`checkResetChainWith … true`) takes the body: the reset block of `machine` with the holder `writer`,
+whose reads also read scalar fields, before the reset block of `writer`, whose held steps
+(`resetHeldStepsWith`) are that `inc` of a held field local and the two constructors.
 
 Each example below is one kernel evaluation (`decide +kernel`) of
 `CertiLeanTest.Heap.ScalarNestedReset.casesOnVerdict` (`checkScalarCasesOn … true`) on the
 recorded impure body. The current Machine, Reader and Writer each have six object fields and two
 scalar bytes. The five bodies pass with the reader layout at position 0 or the writer layout at
-position 1, with budget 16. `closeReader` does not pass with no field layouts or with budget 2,
-nor does `fixedUserDataBytes` pass with the writer field layouts.
+position 1, with budget 16, and so does `fixedUserDataBytes` with the writer layout at position 1.
+`closeReader` and `fixedUserDataBytes` do not pass with no field layouts or with budget 2.
 
 `closeReaderAny`, `noMoreInputAny`, `userClosedBodyAny`, `closeWriterAny` and `setKnownSizeAny` are
 the copies at every direction, as in the library, with `@[inline]`; they are certified
@@ -112,7 +115,15 @@ def fixedUserDataBytes (machine : Machine .receiving) : Machine .receiving :=
       knownSize := some (.fixed machine.writer.userDataBytes) } }
 
 example : casesOnVerdict (recording_of% fixedUserDataBytes) [some machineLayouts]
-    [some [(1, writerLayouts)]] 16 = false := by
+    [some [(1, writerLayouts)]] 16 = true := by
+  decide +kernel
+
+example : casesOnVerdict (recording_of% fixedUserDataBytes) [some machineLayouts]
+    [some [(1, writerLayouts)]] 2 = false := by
+  decide +kernel
+
+example : casesOnVerdict (recording_of% fixedUserDataBytes) [some machineLayouts] [none] 16 =
+    false := by
   decide +kernel
 
 example : casesOnVerdict (recording_of% closeReader) [some machineLayouts] [none] 16 = false := by

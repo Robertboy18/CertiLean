@@ -109,32 +109,15 @@ theorem coveredCalleeJoinsModuleRefines (input : Input) (inline : input.inlineCl
       ArgumentsCasted (input.headerProgram inline) (input.headerRuntime inline)
         (inputs.image.target initialMemory).1
         (callee.lowered.function.parameters.map Prod.snd) (inputs.targets initialMemory)) :
-    ∃ allocation,
-      HeapBoundary Program.GeneratedMainInlineHeader.identifiers.projection
-          (LocalBlock HeapImage.noLocals) (fun _ => none)
-          (headroom + cost) allocation inputs.image.source
-          (inputs.image.target initialMemory).1 ∧
-        ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
-          Source.closedCall
-              (rt := CertiLean.Runtime.model
-                (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))) P
-              (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).call
-              Source.Model.enter Source.Model.leave callee.declaration.name inputs.sources
-              inputs.image.source finalState result →
-          ∀ {continuation : ClightSemantics.Continuation
-              (clightModel (input.headerProgram inline) (input.headerRuntime inline))},
-            continuation.IsCall →
-            ∃ resultValue finalMemory finalAllocation traces,
-              ClightSemantics.Steps
-                  (clightModel (input.headerProgram inline) (input.headerRuntime inline))
-                  (Clight1FunctionEntry (input.headerProgram inline) (input.headerRuntime inline))
-                  (.calling (.internal callee.lowered.function)
-                    (inputs.targets initialMemory) continuation
-                    (inputs.image.target initialMemory).1)
-                  traces
-                  (.returning resultValue continuation.callContinuation finalMemory) ∧
-                allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue := by
+    HeapCallReturns (input.headerProgram inline) (input.headerRuntime inline)
+        Program.GeneratedMainInlineHeader.identifiers.projection (headroom + cost)
+        inputs.image.source (inputs.image.target initialMemory).1
+        (Source.closedCall
+          (rt := CertiLean.Runtime.model
+            (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)))
+          P (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).call Source.Model.enter
+          Source.Model.leave callee.declaration.name inputs.sources inputs.image.source)
+        callee.lowered.function (inputs.targets initialMemory) := by
   obtain ⟨includes, decrementRefinement, incrementHeader, ⟨decrementHeader⟩, lets, literals,
       -⟩ :=
     BodyProfile.facts_of_covered

@@ -93,26 +93,11 @@ def CoveredJoinsEntryRefinesAt (program : CheckedProgram) (runtime : Runtime.Int
     ArgumentsCasted program runtime (inputs.image.target initialMemory).1
         (function.parameters.map Prod.snd)
         (nonvoidEntries parameters (inputs.targets initialMemory)) →
-    ∃ allocation,
-      HeapBoundary projectionIds (LocalBlock HeapImage.noLocals) (fun _ => none)
-          (headroom + cost) allocation inputs.image.source
-          (inputs.image.target initialMemory).1 ∧
-        ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
-          Source.closedCall (rt := Runtime.model primitives) P primitives.call
-              Source.Model.enter Source.Model.leave declaration.name inputs.sources
-              inputs.image.source finalState result →
-          ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
-            continuation.IsCall →
-            ∃ resultValue finalMemory finalAllocation traces,
-              ClightSemantics.Steps (clightModel program runtime)
-                  (Clight1FunctionEntry program runtime)
-                  (.calling (.internal function)
-                    (nonvoidEntries parameters (inputs.targets initialMemory)) continuation
-                    (inputs.image.target initialMemory).1)
-                  traces
-                  (.returning resultValue continuation.callContinuation finalMemory) ∧
-                allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue
+    HeapCallReturns program runtime projectionIds (headroom + cost) inputs.image.source
+        (inputs.image.target initialMemory).1
+        (Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+          Source.Model.leave declaration.name inputs.sources inputs.image.source)
+        function (nonvoidEntries parameters (inputs.targets initialMemory))
 
 
 /-- **The claim of the covered route for a body whose object `cases` arms may declare reset
@@ -177,8 +162,7 @@ theorem CoveredJoinsEntryRefinesAt.of_nonvoid {program : CheckedProgram}
     argumentShapes argumentFields unshared (by rw [entries]; exact casted)
   refine ⟨allocation, boundary, fun {_ _} call {_} isCall => ?_⟩
   have steps := runs call isCall
-  rw [nonvoidEntries_of_nonvoid (α := (clightModel program runtime).Value)
-    (entries := inputs.targets initialMemory) nonvoid] at steps
+  rw [entries] at steps
   exact steps
 
 end CertiLean.CompCert.V318.Concrete.Runtime

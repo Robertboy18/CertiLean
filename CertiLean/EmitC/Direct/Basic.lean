@@ -8,6 +8,7 @@ import CertiLean.EmitC.NameBytes
 import CertiLean.EmitC.Mangle
 import CertiLean.EmitC.Surface
 import CertiLean.Impure.Ready
+import CertiLean.Tactic.LoweringCases
 import Lean.Compiler.LCNF.SimpleGroundExpr
 
 /-!
@@ -137,38 +138,39 @@ kernel-evaluable transcription `Mangle.name` (equal to `Name.mangle` by `Mangle.
 def binderName (name : Name) : String :=
   Mangle.name name "v_"
 
+/-- A generated LCNF binder name starts with `v`, so it differs from every string that starts with `_`. -/
+theorem binderName_ne_of_head {name : Name} {value : String}
+    (head : value.toList.head? = some '_') :
+    binderName name ≠ value := by
+  intro equality
+  have firstCharacter :=
+    congrArg (fun value : String => value.toList.head?) equality
+  rw [head] at firstCharacter
+  simp [binderName, Mangle.name] at firstCharacter
+
 /--
 Generated LCNF binder names cannot collide with the boxed calling-convention
 parameter.
 -/
 theorem binderName_ne_boxedArguments (name : Name) :
-    binderName name ≠ "_args" := by
-  intro equality
-  have firstCharacter :=
-    congrArg (fun value : String => value.toList.head?) equality
-  simp [binderName, Mangle.name] at firstCharacter
+    binderName name ≠ "_args" :=
+  binderName_ne_of_head (by simp)
 
 /--
 Generated LCNF binder names cannot collide with the function-body entry
 label reserved by the emitter.
 -/
 theorem binderName_ne_start (name : Name) :
-    binderName name ≠ "_start" := by
-  intro equality
-  have firstCharacter :=
-    congrArg (fun value : String => value.toList.head?) equality
-  simp [binderName, Mangle.name] at firstCharacter
+    binderName name ≠ "_start" :=
+  binderName_ne_of_head (by simp)
 
 /--
 Generated LCNF binder names cannot collide with the indexed locals used by
 the buffered self-tail-call pass.
 -/
 theorem binderName_ne_tailTemporary (name : Name) (index : Nat) :
-    binderName name ≠ "_tmp_" ++ toString index := by
-  intro equality
-  have firstCharacter :=
-    congrArg (fun value : String => value.toList.head?) equality
-  simp [binderName, Mangle.name] at firstCharacter
+    binderName name ≠ "_tmp_" ++ toString index :=
+  binderName_ne_of_head (by simp)
 
 /-- The Surface-C type of an impure LCNF type: the scalar C type of a float or fixed-width unsigned type,
 `lean_object *` for object, tagged, `tobject`, erased and void types, and `none` otherwise.
@@ -699,24 +701,27 @@ theorem Context.objectLocal_certificate
       context.objectLocal fvarId = .ok value) :
     context.local fvarId = .ok value ∧
       value.typeOf = .leanObjectPointer := by
-  unfold Context.objectLocal at emission
-  cases typeLookup : context.localType fvarId with
-  | none =>
-      simp [typeLookup] at emission
-  | some leanType =>
-      simp only [typeLookup, Bind.bind, Except.bind] at emission
-      cases localEmission : context.local fvarId with
-      | error error =>
-          simp [localEmission] at emission
-      | ok localValue =>
-          simp only [localEmission] at emission
-          split at emission
-          · next checked =>
-              cases emission
-              exact
-                ⟨rfl,
-                  type_eq_leanObjectPointer_of_check checked⟩
-          · simp_all
+  lowering_cases emission [Context.objectLocal] with leanType localValue checked
+  subst emission
+  exact ⟨hlocalValue, type_eq_leanObjectPointer_of_check hchecked⟩
+
+/--
+Invert a successful local emission: the context names the variable and stores its impure type,
+that type translates to `surfaceType`, and the emitted expression is `.local name surfaceType`.
+-/
+theorem Context.local_ok
+    {context : Context}
+    {fvarId : FVarId}
+    {value : SExpr}
+    (emission : context.local fvarId = .ok value) :
+    ∃ name leanType surfaceType,
+      context.localName fvarId = some name ∧
+        context.localType fvarId = some leanType ∧
+        ofImpureType leanType = .ok surfaceType ∧
+        value = .local name surfaceType := by
+  lowering_cases emission [Context.local] with resolvedName leanType emittedType
+  exact ⟨resolvedName, leanType, emittedType, hresolvedName, hleanType, hemittedType,
+    emission.symm⟩
 
 /--
 Successful local emission exposes the exact impure-type translation stored in
@@ -733,21 +738,11 @@ theorem Context.local_type
     (typeLookup :
       context.localType fvarId = some leanType) :
     ofImpureType leanType = .ok surfaceType := by
-  unfold Context.local at emission
-  cases nameLookup : context.localName fvarId with
-  | none =>
-      simp [nameLookup] at emission
-  | some resolvedName =>
-      simp only [nameLookup, typeLookup, Bind.bind, Except.bind] at emission
-      cases typeEmission : ofImpureType leanType with
-      | error error =>
-          simp [typeEmission] at emission
-      | ok emittedType =>
-          simp only [typeEmission, Pure.pure, Except.pure] at emission
-          injection emission with expression_eq
-          injection expression_eq with _ surfaceType_eq
-          subst surfaceType
-          rfl
+  obtain ⟨_, storedType, _, -, hstored, hsurface, hvalue⟩ := Context.local_ok emission
+  cases hvalue
+  rw [typeLookup] at hstored
+  cases hstored
+  exact hsurface
 
 /--
 Successful local emission recovers the exact source impure type stored in the
@@ -763,26 +758,9 @@ theorem Context.local_source_type
     ∃ leanType,
       context.localType fvarId = some leanType ∧
         ofImpureType leanType = .ok surfaceType := by
-  unfold Context.local at emission
-  cases nameLookup : context.localName fvarId with
-  | none =>
-      simp [nameLookup] at emission
-  | some resolvedName =>
-      simp only [nameLookup, Bind.bind, Except.bind] at emission
-      cases typeLookup : context.localType fvarId with
-      | none =>
-          simp [typeLookup] at emission
-      | some leanType =>
-          simp only [typeLookup] at emission
-          cases typeEmission : ofImpureType leanType with
-          | error error =>
-              simp [typeEmission] at emission
-          | ok emittedType =>
-              simp only [typeEmission, Pure.pure, Except.pure] at emission
-              injection emission with expression_eq
-              injection expression_eq with _ surfaceType_eq
-              subst surfaceType
-              exact ⟨leanType, rfl, typeEmission⟩
+  obtain ⟨_, leanType, _, -, htype, hsurface, hvalue⟩ := Context.local_ok emission
+  cases hvalue
+  exact ⟨leanType, htype, hsurface⟩
 
 /-- If `context.local` emits `.local name surfaceType` for a variable whose impure type in the context satisfies
 `isObjectType`, then `surfaceType` is `lean_object *`. -/

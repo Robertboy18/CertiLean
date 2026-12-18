@@ -71,18 +71,11 @@ theorem PreservesIdentifierAbsence.bindWithResult
         PreservesIdentifierAbsence identifier (next value)) :
     PreservesIdentifierAbsence identifier (computation >>= next) := by
   intro initialState result finalState lowered absent
-  rw [StateT.run_bind] at lowered
-  cases headLowering : computation.run initialState with
-  | error error =>
-      rw [headLowering] at lowered
-      cases lowered
-  | ok pair =>
-      obtain ⟨value, middleState⟩ := pair
-      rw [headLowering] at lowered
-      exact
-        tail value (property initialState value middleState headLowering)
-          middleState result finalState lowered
-          (head initialState value middleState headLowering absent)
+  obtain ⟨value, middleState, headLowering, lowered⟩ := CertiLean.Tactic.LoweringCases.run_bind_ok.mp lowered
+  exact
+    tail value (property initialState value middleState headLowering)
+      middleState result finalState lowered
+      (head initialState value middleState headLowering absent)
 
 /-- If `computation` and every `next value` preserve the absence of `identifier`, so does `computation >>= next`. -/
 theorem PreservesIdentifierAbsence.bind
@@ -117,25 +110,17 @@ theorem addDeclaredLocal_preservesIdentifierAbsence
     rcases ToClight.mem_addVariable.mp listedMember with rfl | earlier
     · exact identifier_ne listed_eq
     · exact absent (List.mem_map.mpr ⟨listed, earlier, listed_eq⟩)
-  · rw [ToClight.addDeclaredLocal, StateT.run_bind] at lowered
-    cases localLowering :
-        (ToClight.addLocal binding).run initialState with
-    | error error =>
-        rw [localLowering] at lowered
-        cases lowered
-    | ok pair =>
-        obtain ⟨unitResult, localState⟩ := pair
-        cases unitResult
-        rw [localLowering] at lowered
-        have variables_eq :=
-          ToClight.addLocal_preserves_variables localLowering
-        simp [kind_eq, modify, MonadState.modifyGet,
-          MonadStateOf.modifyGet, StateT.modifyGet,
-          StateT.run, Pure.pure, Except.pure] at lowered
-        cases lowered
-        change identifier ∉ localState.variables.map Prod.fst
-        rw [variables_eq]
-        exact absent
+  · rw [ToClight.addDeclaredLocal] at lowered
+    obtain ⟨⟨⟩, localState, localLowering, lowered⟩ := CertiLean.Tactic.LoweringCases.run_bind_ok.mp lowered
+    have variables_eq :=
+      ToClight.addLocal_preserves_variables localLowering
+    simp [kind_eq, modify, MonadState.modifyGet,
+      MonadStateOf.modifyGet, StateT.modifyGet,
+      StateT.run, Pure.pure, Except.pure] at lowered
+    cases lowered
+    change identifier ∉ localState.variables.map Prod.fst
+    rw [variables_eq]
+    exact absent
 
 /--
 Restoring a saved local-name stack retains the automatic-variable absence
@@ -455,9 +440,7 @@ theorem DeclaredNamesAvoidStatement.loweringPreservesIdentifierAbsence
                                 PreservesIdentifierAbsence.ofPreservesVariables
                                   (ToClight.lowerInitializer_preservesVariables
                                     context binding surfaceType value)
-    | static =>
-        simp at supported
-    | extern =>
+    | static | extern =>
         simp at supported
   case case6 =>
     intro body bodyIH safe

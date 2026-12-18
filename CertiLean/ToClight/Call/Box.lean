@@ -296,13 +296,7 @@ theorem boxIdentifier_eq
     context.identifier type.boxOperation =
       some (boxIdentifier type certificate) := by
   cases type with
-  | uint8 =>
-      simpa [boxIdentifier,
-        Correspondence.ScalarBoxingType.boxOperation,
-        Correspondence.ScalarBoxingType.supported,
-        Correspondence.SupportedType.boxOperation,
-        BoxHeaderClight.boxName] using certificate.boxIdentifier_eq
-  | uint16 =>
+  | uint8 | uint16 =>
       simpa [boxIdentifier,
         Correspondence.ScalarBoxingType.boxOperation,
         Correspondence.ScalarBoxingType.supported,
@@ -342,13 +336,7 @@ theorem boxFundef_type
     ClightSemantics.fundefType (boxFundef type certificate) =
       boxFunctionType context type := by
   cases type with
-  | uint8 =>
-      change
-        ClightSemantics.functionType
-            (BoxHeaderClight.boxFunction context certificate.ids) =
-          BoxHeaderClight.boxFunctionType context
-      exact BoxHeaderClight.boxFunction_type context certificate.ids
-  | uint16 =>
+  | uint8 | uint16 =>
       change
         ClightSemantics.functionType
             (BoxHeaderClight.boxFunction context certificate.ids) =
@@ -569,45 +557,18 @@ theorem boxIdentifier_eq
     context.identifier type.boxOperation =
       some (boxIdentifier type certificate) := by
   cases type with
-  | uint8 =>
+  | uint8 | uint16 =>
       simpa [boxIdentifier,
         Correspondence.ScalarBoxingType.boxOperation,
         Correspondence.ScalarBoxingType.supported,
         Correspondence.SupportedType.boxOperation,
         BoxHeader.boxName, BoxHeader.HeaderBoundaryCertificate.boxIdentifier] using
           certificate.runtime.initialization.boxIdentifier_eq
-  | uint16 =>
-      simpa [boxIdentifier,
-        Correspondence.ScalarBoxingType.boxOperation,
-        Correspondence.ScalarBoxingType.supported,
-        Correspondence.SupportedType.boxOperation,
-        BoxHeader.boxName, BoxHeader.HeaderBoundaryCertificate.boxIdentifier] using
-          certificate.runtime.initialization.boxIdentifier_eq
-  | uint32 =>
+  | uint32 | uint64 | usize | float | float32 =>
       dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
       simpa [boxIdentifier] using
         CertiLean.EmitC.ScalarBoxing.boxIdentifier_eq
-          .uint32 certificate
-  | uint64 =>
-      dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
-      simpa [boxIdentifier] using
-        CertiLean.EmitC.ScalarBoxing.boxIdentifier_eq
-          .uint64 certificate
-  | usize =>
-      dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
-      simpa [boxIdentifier] using
-        CertiLean.EmitC.ScalarBoxing.boxIdentifier_eq
-          .usize certificate
-  | float =>
-      dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
-      simpa [boxIdentifier] using
-        CertiLean.EmitC.ScalarBoxing.boxIdentifier_eq
-          .float certificate
-  | float32 =>
-      dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
-      simpa [boxIdentifier] using
-        CertiLean.EmitC.ScalarBoxing.boxIdentifier_eq
-          .float32 certificate
+          _ certificate
 
 /-- The source-stage header defines `boxIdentifier type certificate` as the function `boxFundef type certificate`. -/
 theorem boxMember
@@ -625,31 +586,11 @@ theorem boxMember
       simpa [boxIdentifier, boxFundef, BoxHeader.HeaderBoundaryCertificate.boxIdentifier,
         BoxHeader.HeaderBoundaryCertificate.ids, BoxHeader.boxFunction] using
         certificate.runtime.initialization.boxMember
-  | uint32 =>
+  | uint32 | uint64 | usize | float | float32 =>
       dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
       simpa [boxIdentifier, boxFundef] using
         CertiLean.EmitC.ScalarBoxing.boxMember
-          .uint32 certificate
-  | uint64 =>
-      dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
-      simpa [boxIdentifier, boxFundef] using
-        CertiLean.EmitC.ScalarBoxing.boxMember
-          .uint64 certificate
-  | usize =>
-      dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
-      simpa [boxIdentifier, boxFundef] using
-        CertiLean.EmitC.ScalarBoxing.boxMember
-          .usize certificate
-  | float =>
-      dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
-      simpa [boxIdentifier, boxFundef] using
-        CertiLean.EmitC.ScalarBoxing.boxMember
-          .float certificate
-  | float32 =>
-      dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
-      simpa [boxIdentifier, boxFundef] using
-        CertiLean.EmitC.ScalarBoxing.boxMember
-          .float32 certificate
+          _ certificate
 
 /-- The source-stage fundef `boxFundef type certificate` has Clight type `boxFunctionType context type`. -/
 theorem boxFundef_type
@@ -662,43 +603,17 @@ theorem boxFundef_type
     ClightSemantics.fundefType (boxFundef type certificate) =
       boxFunctionType context type := by
   cases type with
-  | uint8 =>
+  | uint8 | uint16 =>
       change
         ClightSemantics.functionType
             (BoxHeader.boxFunction context certificate.ids) =
           BoxHeader.boxFunctionType context
       exact InitializationHeader.boxFunction_type context certificate.ids
-  | uint16 =>
-      change
-        ClightSemantics.functionType
-            (BoxHeader.boxFunction context certificate.ids) =
-          BoxHeader.boxFunctionType context
-      exact InitializationHeader.boxFunction_type context certificate.ids
-  | uint32 =>
+  | uint32 | uint64 | usize | float | float32 =>
       dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
       simpa [boxFundef, boxFunctionType] using
         CertiLean.EmitC.ScalarBoxing.boxFundef_type
-          .uint32 certificate
-  | uint64 =>
-      dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
-      simpa [boxFundef, boxFunctionType] using
-        CertiLean.EmitC.ScalarBoxing.boxFundef_type
-          .uint64 certificate
-  | usize =>
-      dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
-      simpa [boxFundef, boxFunctionType] using
-        CertiLean.EmitC.ScalarBoxing.boxFundef_type
-          .usize certificate
-  | float =>
-      dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
-      simpa [boxFundef, boxFunctionType] using
-        CertiLean.EmitC.ScalarBoxing.boxFundef_type
-          .float certificate
-  | float32 =>
-      dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
-      simpa [boxFundef, boxFunctionType] using
-        CertiLean.EmitC.ScalarBoxing.boxFundef_type
-          .float32 certificate
+          _ certificate
 
 /-- For every type other than `UInt8` and `UInt16`, the source-stage boxing fundef is the external
 `boxExternal context type` with the exact boxing parameter and result types and the default calling convention. -/
@@ -719,31 +634,11 @@ theorem boxFundef_eq_external
   cases type with
   | uint8 => exact (notUInt8 rfl).elim
   | uint16 => exact (notUInt16 rfl).elim
-  | uint32 =>
+  | uint32 | uint64 | usize | float | float32 =>
       dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
       simpa [boxFundef, boxExternal] using
         CertiLean.EmitC.ScalarBoxing.boxFundef_eq_external
-          .uint32 certificate (by decide) (by decide)
-  | uint64 =>
-      dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
-      simpa [boxFundef, boxExternal] using
-        CertiLean.EmitC.ScalarBoxing.boxFundef_eq_external
-          .uint64 certificate (by decide) (by decide)
-  | usize =>
-      dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
-      simpa [boxFundef, boxExternal] using
-        CertiLean.EmitC.ScalarBoxing.boxFundef_eq_external
-          .usize certificate (by decide) (by decide)
-  | float =>
-      dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
-      simpa [boxFundef, boxExternal] using
-        CertiLean.EmitC.ScalarBoxing.boxFundef_eq_external
-          .float certificate (by decide) (by decide)
-  | float32 =>
-      dsimp [ScalarBoxingHeader.BoxHeaderBoundaryCertificate] at certificate
-      simpa [boxFundef, boxExternal] using
-        CertiLean.EmitC.ScalarBoxing.boxFundef_eq_external
-          .float32 certificate (by decide) (by decide)
+          _ certificate (by decide) (by decide)
 
 /-- The generated designator of the selected boxing helper lowers, without setup and without changing translator state,
 to `boxFunctionExpression type certificate`. -/

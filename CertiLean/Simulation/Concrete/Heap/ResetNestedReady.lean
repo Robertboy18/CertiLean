@@ -17,11 +17,15 @@ import CertiLean.Simulation.Concrete.Closure.ApplicationLet
   fields (`HolderScalarReads`), and runs a nested block of that holder, given
   `NestedResetReadyWith` of that inner block at the token, flag and field locals of this block.
   `NestedResetReady` is the case `scalar = false`, whose holders read object fields only.
+* `NestedResetSimulationSplit.of_extra_imp`: a simulation at a weaker block premise is one at a
+  stronger one.
 * `NestedResetReadyWith.simulation`: every block of `NestedResetReadyWith` has
-  `NestedResetSimulationWith` at its entry facts and a further entry premise `extra` that the steps
-  of the chain keep, from every headroom below `2 ^ 31 - 1`, for every frame, list of open reuse
-  cells named by it, kept fact and continuation, by induction on the chain:
-  `NestedResetSimulationWith.held` for the innermost block, `NestedResetSimulationWith.holder` with
+  `NestedResetSimulationSplit` at its entry facts, a further entry premise `extra` that the field
+  reads and the entry steps of the chain keep and a further premise `bodyExtra` of the reuse bodies
+  that `extra` implies and the steps of the chain keep, from every headroom below `2 ^ 31 - 1`, for
+  every frame, list of open reuse cells named by it, kept fact and continuation, by induction on
+  the chain: `NestedResetSimulationWith.held` at `bodyExtra` for the innermost block,
+  `NestedResetSimulationSplit.holder` with
   `LocatedEntryRelation.countedHolderFieldsScalarReadsRecursiveWith` for its field reads for each
   enclosing block. When `scalar = true` it asks the getter members of the program and that `extra`
   gives `ScalarHeapReady`, which the scalar reads need.
@@ -276,6 +280,53 @@ theorem NestedResetReadyWith.bodyHeadroom_le {moduleName : Name} {declarationNam
   | held => omega
   | holder => omega
 
+/-- `NestedResetSimulationSplit` is antitone in its block premise, for every program, runtime,
+context, frame, list of locals, list of indices, fact and pair of premises: a simulation at a block
+premise `weaker` that `extra` implies is one at `extra`, with the same reuse body premise
+(`LocatedRecursiveWith.of_entryPremises_imp`). -/
+theorem NestedResetSimulationSplit.of_extra_imp
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives} {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context} {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation} {reserved : Block → Prop} {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv} {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {root : Option LexicalRoot} {headroom : Nat} {frame : List CertiLean.Runtime.Value}
+    {held outerMasked : List FVarId} {outerIndices : List Nat} {outerSize : Nat}
+    {outerToken outerFlag : FVarId} {cells : List CertiLean.Runtime.Address}
+    {blockFacts keep : CertiLean.Runtime.State → Prop} {block : Code .impure}
+    {clightTail : List Clight.Statement} {bodyJoins : JoinEnv} {bodyHeadroom : Nat}
+    {bodyHeld : List FVarId} {body : Code .impure}
+    {extra weaker bodyExtra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (implies :
+      ∀ allocation sourceState targetMemory,
+        extra allocation sourceState targetMemory → weaker allocation sourceState targetMemory)
+    (simulation :
+      NestedResetSimulationSplit program runtime primitives projectionIds directContext lowered
+        functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+        sourceJoins sourceResult resultRelation root headroom frame held outerMasked outerIndices
+        outerSize outerToken outerFlag cells blockFacts keep block clightTail bodyJoins bodyHeadroom
+        bodyHeld body weaker bodyExtra) :
+    NestedResetSimulationSplit program runtime primitives projectionIds directContext lowered
+      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+      sourceJoins sourceResult resultRelation root headroom frame held outerMasked outerIndices
+      outerSize outerToken outerFlag cells blockFacts keep block clightTail bodyJoins bodyHeadroom
+      bodyHeld body extra bodyExtra :=
+  fun reuseBody => LocatedRecursiveWith.of_entryPremises_imp
+    (fun _ _ _ all premise member => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+      rcases member with rfl | rfl | rfl
+      · exact all _ List.mem_cons_self
+      · exact all _ (List.mem_cons_of_mem _ List.mem_cons_self)
+      · exact implies _ _ _
+          (all _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
+    (simulation reuseBody)
+
 section NestedResetReadySimulation
 
 open CertiLean.EmitC.GeneratedMain
@@ -369,23 +420,30 @@ include projection_eq certificate composites_eq includes decrementRefinement che
 
 /--
 **Nested reset blocks at every depth, under a further entry premise.** A reset block with
-`NestedResetReadyWith … scalar …` has `NestedResetSimulationWith … extra` from every `headroom` with
-`1 + headroom < 2 ^ 31`, under the facts and for every frame, list of open cells, fact `keep`,
-continuation, Clight tail, list of field indices and field count of
-`NestedResetReady.simulation`, for every premise `extra` that the held steps, the field reads and
-the reuse switches keep (the laws of `NestedResetSimulationWith.held`), and when `scalar = true`
-the getter members of the program and `ScalarHeapReady` from `extra`: by induction,
-`NestedResetSimulationWith.held` for the innermost block and `NestedResetSimulationWith.holder`
-for each enclosing block, whose field reads, which read a scalar field only when `scalar = true`
-(`scalarAllowed`), are `LocatedEntryRelation.countedHolderFieldsScalarReadsRecursiveWith`.
+`NestedResetReadyWith … scalar …` has `NestedResetSimulationSplit … extra bodyExtra` from every
+`headroom` with `1 + headroom < 2 ^ 31`, under the facts and for every frame, list of open cells,
+fact `keep`, continuation, Clight tail, list of field indices and field count of
+`NestedResetReady.simulation`, for every premise `extra` that the field reads and the entry steps
+keep and every premise `bodyExtra` that `extra` implies and the held steps and the reuse switches
+keep (the laws of `NestedResetSimulationWith.held`), and when `scalar = true` the getter members of
+the program and `ScalarHeapReady` from `extra`: by induction, `NestedResetSimulationWith.held` at
+`bodyExtra` for the innermost block (`NestedResetSimulationSplit.of_extra_imp`) and
+`NestedResetSimulationSplit.holder` for each enclosing block, whose field reads, which read a
+scalar field only when `scalar = true` (`scalarAllowed`), are
+`LocatedEntryRelation.countedHolderFieldsScalarReadsRecursiveWith`.
 -/
 theorem NestedResetReadyWith.simulation
-    {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {extra bodyExtra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (extraLetAssign : KeepsLetAssign extra) (extraJump : KeepsJump extra)
     (extraIncrement : KeepsIncrementZero extra) (extraDecrement : KeepsDecrement extra)
     (extraRelease : KeepsRelease extra) (extraPreserve : KeepsPreserveTarget extra)
-    (extraStore : KeepsScalarStoreExtend extra)
-    (extraConstructor :
+    (extraImp :
+      ∀ allocation state memory, extra allocation state memory → bodyExtra allocation state memory)
+    (bodyLetAssign : KeepsLetAssign bodyExtra) (bodyJump : KeepsJump bodyExtra)
+    (bodyIncrement : KeepsIncrementZero bodyExtra) (bodyDecrement : KeepsDecrement bodyExtra)
+    (bodyRelease : KeepsRelease bodyExtra) (bodyPreserve : KeepsPreserveTarget bodyExtra)
+    (bodyStore : KeepsScalarStoreExtend bodyExtra)
+    (bodyConstructor :
       ∀ {info : CtorInfo} {localId : FVarId} {allocation laterAllocation : BlockAllocation}
         {targetMemory laterMemory : Memory.State}
         {sourceState evaluatedState : CertiLean.Runtime.State}
@@ -404,10 +462,10 @@ theorem NestedResetReadyWith.simulation
               EmbeddedConstructorScalarHeapRelation laterAllocation.embedding
                 ((Runtime.model primitives).write evaluatedState localId value).heap
                 laterMemory) →
-          extra allocation sourceState targetMemory →
-            extra laterAllocation
+          bodyExtra allocation sourceState targetMemory →
+            bodyExtra laterAllocation
               ((Runtime.model primitives).write evaluatedState localId value) laterMemory)
-    (extraBox :
+    (bodyBox :
       ∀ {joins : JoinEnv} {tail : List Clight.Statement}
         {scalarBoxHeader :
           ∀ type : Correspondence.ScalarBoxingType,
@@ -445,14 +503,14 @@ theorem NestedResetReadyWith.simulation
               sourceState evaluatedState targetMemory destination fresh valueId sourceInput value
               read,
             evaluatedState = sourceState →
-            extra allocation sourceState targetMemory →
-              extra execution.targetExecution.runtimeOutcome.laterAllocation
+            bodyExtra allocation sourceState targetMemory →
+              bodyExtra execution.targetExecution.runtimeOutcome.laterAllocation
                 (evaluatedState.write declaration.fvarId value)
                 execution.targetExecution.finalMemory)
-    (extraSetTag :
+    (bodySetTag :
       ∀ {tag : Nat} ⦃allocation : BlockAllocation⦄ ⦃source later : Runtime.State⦄
         ⦃memory laterMemory : Memory.State⦄ ⦃address : SourceAddress⦄,
-        extra allocation source memory →
+        bodyExtra allocation source memory →
           GeneratedFunctionStateRelation ids.release.projection program.composites targetLocals
             allocation source memory →
           CertiLean.Runtime.SetTag (.heap address) tag source later →
@@ -464,12 +522,12 @@ theorem NestedResetReadyWith.simulation
           Memory.assign program.composites ProjectionHeaderClight.signedIntType memory
               (allocation.embedding address) Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
               (.int (UInt32.ofNat tag)) laterMemory →
-          extra allocation later laterMemory)
-    (extraObjectSet :
+          bodyExtra allocation later laterMemory)
+    (bodyObjectSet :
       ∀ {index : Nat} ⦃allocation : BlockAllocation⦄ ⦃source later : Runtime.State⦄
         ⦃memory laterMemory : Memory.State⦄ ⦃address : SourceAddress⦄ ⦃value : SourceValue⦄
         ⦃targetValue : Value⦄,
-        extra allocation source memory →
+        bodyExtra allocation source memory →
           GeneratedFunctionStateRelation ids.release.projection program.composites targetLocals
             allocation source memory →
           CertiLean.Runtime.ObjectSet (.heap address) index value source later →
@@ -483,7 +541,7 @@ theorem NestedResetReadyWith.simulation
           Memory.assign program.composites ids.release.projection.objectPointerType memory
               (allocation.embedding address) (Layout.constructorObjectFieldOffset index) .full
               targetValue laterMemory →
-          extra allocation later laterMemory)
+          bodyExtra allocation later laterMemory)
     {scalar : Bool} (getters : scalar = true → GetterMembers program)
     (scalarReady :
       scalar = true → ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
@@ -517,13 +575,14 @@ theorem NestedResetReadyWith.simulation
             CertiLean.Runtime.USizeSet object index value source later → keep later) →
         ∀ {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
           {clightTail : List Clight.Statement} {outerIndices : List Nat} {outerSize : Nat},
-          NestedResetSimulationWith program runtime primitives ids.release.projection directContext
+          NestedResetSimulationSplit program runtime primitives ids.release.projection directContext
             lowered functionContinuation executionContinuation targetLocals rootAllocation
             reserved rootMemory sourceJoins sourceResult resultRelation root headroom frame
             (origin :: owned) outerMasked outerIndices outerSize outerToken outerFlag cells
             (fun source => (ResetPositions origin released masked indices source ∧
               ObjectLocalsBoxed directContext (masked ++ owned) source) ∧ pre source)
-            keep block clightTail (bodyJoins sourceJoins) bodyHeadroom bodyHeld body extra := by
+            keep block clightTail (bodyJoins sourceJoins) bodyHeadroom bodyHeld body extra
+            bodyExtra := by
   induction ready with
   | held switch params typed declarationType discriminantType releasedFresh checkReleased
       checkFresh tokenFresh flagFresh distinct outerFresh guardedFresh steps reuseSwitch
@@ -531,18 +590,19 @@ theorem NestedResetReadyWith.simulation
       slowReorder allocFresh keptPairs storedPositions fastReorder zFresh reuseFresh
       guardedReuseFresh ownedAllocFresh restKept =>
     intro bounded _ _ _ named _ keepWrite keepHeap keepScalar keepUSize _ _ _ _
-    exact NestedResetSimulationWith.held projection_eq certificate composites_eq includes
-      decrementRefinement checkedProgramInput directTarget exclusive objectLayout namesNodup
-      incrementHeader decrementHeader functionNames compatibility argumentsEnvironment header
-      structural switch params typed declarationType discriminantType releasedFresh
-      checkReleased checkFresh tokenFresh flagFresh distinct named outerFresh guardedFresh
-      keepWrite keepHeap keepScalar keepUSize constructorIncludes setterIncludes objectSetHeader
-      tagHeader setters littleEndian steps literalRefinement reuseSwitch reuseTarget reuseParams
-      flagType reference (by omega) (by omega) fits consumedArgs consumedTypes slowReorder
-      allocFresh keptPairs storedPositions fastReorder zFresh reuseFresh guardedReuseFresh
-      ownedAllocFresh restKept extraLetAssign extraJump extraIncrement extraDecrement
-      extraRelease extraPreserve extraStore extraConstructor extraBox @extraSetTag
-      @extraObjectSet
+    exact NestedResetSimulationSplit.of_extra_imp extraImp
+      (NestedResetSimulationWith.held projection_eq certificate composites_eq includes
+        decrementRefinement checkedProgramInput directTarget exclusive objectLayout namesNodup
+        incrementHeader decrementHeader functionNames compatibility argumentsEnvironment header
+        structural switch params typed declarationType discriminantType releasedFresh
+        checkReleased checkFresh tokenFresh flagFresh distinct named outerFresh guardedFresh
+        keepWrite keepHeap keepScalar keepUSize constructorIncludes setterIncludes objectSetHeader
+        tagHeader setters littleEndian steps literalRefinement reuseSwitch reuseTarget reuseParams
+        flagType reference (by omega) (by omega) fits consumedArgs consumedTypes slowReorder
+        allocFresh keptPairs storedPositions fastReorder zFresh reuseFresh guardedReuseFresh
+        ownedAllocFresh restKept bodyLetAssign bodyJump bodyIncrement bodyDecrement
+        bodyRelease bodyPreserve bodyStore bodyConstructor bodyBox @bodySetTag
+        @bodyObjectSet)
   | @holder blockHeadroom _ _ _ _ _ _ _ _ _ _ _ _ switch params typed declarationType
       discriminantType releasedFresh checkReleased checkFresh tokenFresh flagFresh distinct
       outerFresh guardedFresh
@@ -554,7 +614,7 @@ theorem NestedResetReadyWith.simulation
       ownedAllocFresh restKept inner innerRecursive =>
     intro bounded _ _ _ named _ keepWrite keepHeap keepScalar keepUSize _ _ _ _
     have below := inner.bodyHeadroom_le
-    exact NestedResetSimulationWith.holder projection_eq certificate composites_eq includes
+    exact NestedResetSimulationSplit.holder projection_eq certificate composites_eq includes
       decrementRefinement checkedProgramInput directTarget exclusive objectLayout namesNodup
       incrementHeader decrementHeader functionNames compatibility argumentsEnvironment header
       structural switch params typed declarationType discriminantType releasedFresh
@@ -604,8 +664,8 @@ theorem NestedResetReadyWith.simulation
       holderReorder rfl reuseSwitch reuseTarget reuseParams flagType reference (by omega) fits
       consumedArgs consumedTypes slowReorder allocFresh keptPairs storedPositions fastReorder
       zFresh reuseFresh guardedReuseFresh ownedAllocFresh restKept extraLetAssign extraJump
-      extraIncrement extraDecrement extraRelease extraPreserve extraStore extraConstructor
-      @extraSetTag @extraObjectSet
+      extraIncrement extraDecrement extraRelease extraPreserve bodyJump bodyPreserve bodyStore
+      bodyConstructor @bodySetTag @bodyObjectSet
       fun {_ _} named {_} keepWrite keepHeap keepScalar keepUSize {_ _} =>
         innerRecursive (by omega) named keepWrite keepHeap keepScalar keepUSize
 
@@ -671,6 +731,11 @@ theorem NestedResetReady.simulation
         incrementHeader decrementHeader functionNames compatibility argumentsEnvironment header
         structural constructorIncludes setterIncludes objectSetHeader tagHeader setters
         littleEndian literalRefinement (extra := fun _ _ _ => True)
+        (bodyExtra := fun _ _ _ => True)
+        (by unfold KeepsLetAssign; intros; trivial) (by unfold KeepsJump; intros; trivial)
+        (by unfold KeepsIncrementZero; intros; trivial) (by unfold KeepsDecrement; intros; trivial)
+        (by unfold KeepsRelease; intros; trivial) (by unfold KeepsPreserveTarget; intros; trivial)
+        (fun _ _ _ held => held)
         (by unfold KeepsLetAssign; intros; trivial) (by unfold KeepsJump; intros; trivial)
         (by unfold KeepsIncrementZero; intros; trivial) (by unfold KeepsDecrement; intros; trivial)
         (by unfold KeepsRelease; intros; trivial) (by unfold KeepsPreserveTarget; intros; trivial)

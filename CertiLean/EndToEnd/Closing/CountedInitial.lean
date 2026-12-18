@@ -185,23 +185,14 @@ def EntryCountedInitialRuns (program : CheckedProgram) (function : Clight.Functi
             argumentValues →
           ArgumentsCasted program (dispatcher program) memory
             (function.parameters.map Prod.snd) argumentValues →
-          ∃ resultValue finalMemory finalAllocation traces,
-            ClightSemantics.Steps (clightModel program (dispatcher program))
-              (Clight1FunctionEntry program (dispatcher program))
-              (.calling (.internal function) argumentValues
-                (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-              traces
-              (.executing caller .skip continuation callerLocals
-                (callerTemps.set temporary resultValue) finalMemory) ∧
-            allocation.Extends finalAllocation ∧
-            memory.PreservesReservedBlocks
-              ((GroundStatics.mk [] address).PointerBlock program.input) finalMemory ∧
-            AllocationStateRelation dispatcherIds
-              ((GroundStatics.mk [] address).PointerBlock program.input) finalAllocation
-              (Source.Model.leave (GroundStatics.initialSourceOf allocation.sourceNext objects)
-                bodyState) finalMemory ∧
-            finalAllocation.ValueRelation result resultValue ∧
-            GeneratedValueType result declaration.type
+          ClightCallReturns program (dispatcher program) dispatcherIds
+              ((GroundStatics.mk [] address).PointerBlock program.input)
+              ((GroundStatics.mk [] address).PointerBlock program.input) function argumentValues
+              caller callerLocals callerTemps continuation temporary memory allocation
+              (GeneratedValueType · declaration.type)
+              (Source.Model.leave
+                (GroundStatics.initialSourceOf allocation.sourceNext objects) bodyState)
+              result
 
 /-- **A counted claim holds from the initial memory and the empty source heap.** From a world of
 no statics at the initial memory of the program, `EntryCountedRefines` at any headroom gives
@@ -327,23 +318,14 @@ def ModuleEntryCountedInitialRunsWith (program : CheckedProgram)
             argumentValues →
           ArgumentsCasted program runtime memory (function.parameters.map Prod.snd)
             argumentValues →
-          ∃ resultValue finalMemory finalAllocation traces,
-            ClightSemantics.Steps (clightModel program runtime)
-              (Clight1FunctionEntry program runtime)
-              (.calling (.internal function) argumentValues
-                (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-              traces
-              (.executing caller .skip continuation callerLocals
-                (callerTemps.set temporary resultValue) finalMemory) ∧
-            allocation.Extends finalAllocation ∧
-            memory.PreservesReservedBlocks
-              ((GroundStatics.mk [] address).PointerBlock program.input) finalMemory ∧
-            AllocationStateRelation projectionIds
-              ((GroundStatics.mk [] address).PointerBlock program.input) finalAllocation
-              (Source.Model.leave (GroundStatics.initialSourceOf allocation.sourceNext objects)
-                bodyState) finalMemory ∧
-            finalAllocation.ValueRelation result resultValue ∧
-            GeneratedValueType result declaration.type
+          ClightCallReturns program runtime projectionIds
+              ((GroundStatics.mk [] address).PointerBlock program.input)
+              ((GroundStatics.mk [] address).PointerBlock program.input) function argumentValues
+              caller callerLocals callerTemps continuation temporary memory allocation
+              (GeneratedValueType · declaration.type)
+              (Source.Model.leave
+                (GroundStatics.initialSourceOf allocation.sourceNext objects) bodyState)
+              result
 
 /-- **A module counted claim holds from the initial memory and the empty source heap.** From a
 world of no statics at the initial memory of the program, `ModuleEntryCountedRefinesWith` at any

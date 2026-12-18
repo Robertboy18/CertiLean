@@ -6,7 +6,6 @@ Authors: Robert Joseph George
 
 import CertiLean.EmitC.Direct.Body
 import CertiLean.EmitC.Direct.Ground
-import CertiLean.Tactic.LoweringCases
 
 /-!
 # The transparent C emitter
