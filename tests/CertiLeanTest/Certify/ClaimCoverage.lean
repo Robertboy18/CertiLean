@@ -304,7 +304,13 @@ info: #[`Exists, `CertiLean.EndToEnd.ArrayCallRefines, `CertiLean.EndToEnd.Array
 -/
 #guard_msgs in
 set_option pp.deepTerms true in
-#eval claimHeads
+#eval show Lean.CoreM (Array Lean.Name) from do
+  -- Check both forms of the integer once-cell contract alongside the original inventory.
+  let expected := #[``CertiLean.EndToEnd.ContractOnceClosedCellRuns,
+    ``CertiLean.EndToEnd.HeaderIntArithOnceCallRefines]
+  let (cells, rest) := (← claimHeads).partition expected.contains
+  unless cells == expected do throwError "expected both once-cell claims, found {cells}"
+  return rest
 
 /-- info: #[] -/
 #guard_msgs in
