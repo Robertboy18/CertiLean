@@ -5,17 +5,37 @@ actually runs is the C that Lean's compiler produces. [Lean4Lean](https://github
 kernel side of trust: is the proof really a proof? I think the compiler side matters just as much: is the program
 really the definition?
 
-CertiLean proves in Lean, one function at a time, that the C code Lean's compiler emits for a function does what the
-compiler's own intermediate code for it does, and for some functions that it computes the Lean definition itself.
-With CompCert4Lean, it takes these results down to x86-64 assembly, inside Lean.
+CertiLean checks Lean's existing compiler one function at a time. For supported calls, Lean's kernel
+can check a proof from the **Lean definition to x86-64 assembly**. For example, the
+[identity witness](Asm/CertiLeanAsm/Witness/Computes.lean) proves that the assembly for
+`identity 7` terminates with result `7` and an empty trace.
 
-<p align="center">
-  <img src="https://robertboy18.github.io/CertiLean/assets/figures/pipeline.svg" alt="Lean's compiler stages, from a Lean definition through impure LCNF and the emitted C to Clight and x86-64 assembly, with CertiLean's results around them" width="900">
-</p>
+```mermaid
+flowchart TB
+    F["Lean definition f"] -->|Lean compiler| I["Impure LCNF"]
+    I -->|Lean emitter| C["Emitted C"]
+    I -->|CertiLean emitter| R["Reconstructed C"]
+    C --> M["Check identical text"]
+    R --> M
+    M -->|Lower to Clight| P["Checked Clight program"]
+    I -. Level 1 · refines LCNF .-> P
+    F -. Level 3 · computes f .-> P
+    P -->|Level 3 for decide p| V["Same Clight system"]
+    P -->|Checked observation or replay| V
+    V -->|Returns true| D["certified_decide proves p"]
+    P -->|Translate checked entry| Q["CompCert4Lean Clight"]
+    M -->|Covered C reader| T["CompCert4Lean C"]
+    T -->|Check same RTL| B["RTL program"]
+    Q -->|Lower to RTL| B
+    B -->|CompCert4Lean backend| A["x86-64 assembly semantics"]
+    classDef result fill:#dcfce7,stroke:#15803d,color:#14532d
+    class D,A result
+```
 
-Along the middle are the stages of Lean's own compiler, which isn't verified. Around them are CertiLean's results:
-the C, read as CompCert's Clight, matches the impure LCNF (level 1) and, for some functions, computes the Lean
-definition (level 3), and CompCert4Lean's correctness theorem carries that to the assembly CompCert produces.
+The dotted arrows are theorems about individual functions. **Level 1** relates Clight to the
+compiler's intermediate code. **Level 3** relates Clight to the Lean definition itself.
+[`certified_decide`](#what-does-certified_decide-prove) uses level 3 at Clight. The
+[assembly proof](#down-to-assembly) separately checks the entry and the compiled program.
 
 - **The library:** `import CertiLean`. The library uses Lean 4.37.0 and nothing else (no Mathlib).
 - **The assembly package:** `Asm/`, `import CertiLeanAsm`, built on its own against CompCert4Lean.
@@ -76,46 +96,65 @@ Every result is at one of three levels, and we count them separately (`CertiLean
    terminates, and its result represents `f a`. certify states it mostly for functions whose parameters and result
    are scalars (`Bool`, `UInt8` to `USize`, `Char`, enumerations and one-field structures of these).
 
+## What does `certified_decide` prove?
+
+For a closed proposition `p` with a decision procedure, [the tactic](CertiLean/Tactic/Decide.lean)
+compiles `decide p`. To prove `p`, it supplies two proofs about the **same** Clight system.
+The first says that every execution terminates and computes `decide p`. The second says that
+every execution terminates and returns `true`. [The soundness theorem](CertiLean/Source/Decide.lean)
+combines them. An unchecked result from a native executable cannot establish either claim.
+
+The tactic tries the usual level 3 routes first. For a closed call it can also
+[replay the Clight steps](CertiLean/EndToEnd/Replay.lean) from the program's initial memory.
+The kernel checks the entry, each step and the returned value. Replay covers any call continuation
+at that memory. The proof depends on the [runtime model](docs/TRUST.md#closed-decision-procedures)
+used for the external calls. Neither route requires assembly generation.
+
+The Init and Std census below counts individual functions. The [decision procedure results](docs/COVERAGE.md#decision-procedures)
+count whole goals separately.
+
 ## How far does it get on Init and Std?
 
-On Lean 4.35.0's Init and Std, about 16,000 functions:
+The [December 17, 2026 census](docs/COVERAGE.md) for Lean 4.37.0 lists **11,717 entries** across Init and Std.
 
-- **Level 1:** about 1,650 functions.
-- **Level 1 under a premise** about the entry state (e.g., that every once cell is already filled): about 2,900 more.
-- **Level 3:** about 560, about 260 of them `@[extern]` functions whose `lean.h` body is proved to compute the Lean
-  definition.
-- **Not certified:** every one of the rest gets a reason in its report.
+| Public progress category | Entries | Share |
+| --- | ---: | ---: |
+| Green, certified within the reported scope | 2,930 | 25.01% |
+| Amber, conditional or unclassified | 2,218 | 18.93% |
+| Red, not certified | 6,569 | 56.06% |
 
-So, about a tenth of the functions at level 1 with no premise. Much work remains here, and the
-[progress page](https://robertboy18.github.io/CertiLean/progress.html) shows what's left, module by module. If certify
-breaks on a module of yours, please send it over :)
+**564 of the 2,930 green entries reach level 3**, including 268 `lean.h` rows. The other 2,366 green entries
+do not carry that label. Green alone does not establish that the assembly computes the Lean definition.
+The [live progress page](https://robertboy18.github.io/CertiLean/progress.html) lists individual functions.
+The [counting instructions](docs/COVERAGE.md) pin the release and explain how to check the totals.
 
 ## Down to assembly
 
-Cong Wang, Zhiyang Chen, Fan Long and Martin Rinard recently ported CompCert to Lean
-([CompCert4Lean](https://arxiv.org/abs/2611.21084)). Very cool work, and I think it's the missing half of this
-project: with it, the whole chain from a Lean definition to assembly becomes one Lean theorem, checked by one kernel.
-The assembly package ([Asm/README.md](Asm/README.md)) does that:
+The [assembly package](Asm/README.md) uses [CompCert4Lean](https://github.com/fanlong/compcert4lean).
+Its proofs end at the behavior of the x86-64 assembly program. Printing, assembling and linking
+that program are outside the proof.
 
-- **`CertiLean.computes`**, stated at the Lean definition: for a function `f` that certify proves at level 3, with an
-  integer result of at most 32 bits, and an argument `a`, if a few Boolean checks pass (the kernel evaluates them),
-  the x86-64 assembly CompCert4Lean compiles from the call has exactly one behaviour: it terminates with the value of
-  `f a`.
-- **`CertiLean.computesEvery`** gives the same at every argument, and **`CertiLean.headline`** is the form at the
-  entry check.
-- **From the C text itself:** CertiLean's front end reads the C that Lean prints into CompCert C syntax, so the same
-  theorems hold for that program compiled by CompCert's whole C compiler (`transf_c_program`).
-- **The middle step**, that our Clight semantics and CompCert4Lean's agree on every checked program, is proved
-  (`CertiLean.Lockstep.clightAgrees`).
-- **Where it holds:** at 32 worked examples, at 247 functions and constants of Init and Std (all with scalar
-  arguments or none), and at 80 functions sampled at random from our random test programs. At Lean 4.37,
-  `markerOfExtendedDayPeriod` is out of that set for now: its `.night` path calls `lean_obj_once_cold`, which the
-  package doesn't model yet.
-- **Not covered yet:** object arguments and other object results, programs that call external functions (`malloc`
-  included), and 64-bit results. [docs/ROADMAP.md](docs/ROADMAP.md) has what's next.
+- [`CertiLean.computes`](Asm/CertiLeanAsm/Computes.lean) takes a proof of the function's return value,
+  checks on the entry and initial state, and successful translation and compilation. For a supported
+  integer result up to 32 bits, the only assembly behavior is termination with the encoded value of
+  `f a` and an empty trace. A [witness](Asm/CertiLeanAsm/Witness/Computes.lean) discharges these
+  premises for a particular call. `computesEvery` still requires successful compilation at each argument.
+- [`CertiLean.headline`](Asm/CertiLeanAsm/Headline.lean) starts from a checked run at fixed arguments.
+  It proves the assembly returns the checked word. Relating that word to `f a` requires a separate proof.
+- `CertiLean.Lockstep.clightAgrees` connects the two Clight semantics. The
+  [emitted C path](Asm/CertiLeanAsm/FrontEnd/Emitted.lean) also checks reader coverage and agreement
+  at RTL, and uses the full C compiler (`transf_c_program`).
+- **Assembly examples.** The [assembly package](Asm/README.md) has 32 worked examples and an additional
+  random sample of 80 functions. The Lean 4.37 source retains **246 distinct Init and Std witness targets**
+  from the baseline corpus. Two rows dropped out, one missing declaration and one unsupported cold call.
+  This inventory is separate from the progress census and counts targets in source, pending a fresh audit.
+- [Open work](docs/ROADMAP.md) includes external calls such as `malloc`, general heap objects
+  and full 64-bit results. For `UInt64` and `USize`, the current entry returns the low 32 bits.
 
-Below Clight we take CompCert's semantics of x86-64 assembly as what the program means. Neither covers the printing of
-the assembly, the assembler or the linker, which CompCert doesn't verify either.
+**Other backends.** Meta's Lean CompCert and WebAssembly are prospective connections.
+[LeanExe](https://github.com/exaspec/leanexe) already proves a Wasm result for a subset of Lean.
+For a shared definition, a first bridge could prove both targets return the same encoded result
+on the same input. That would still leave compilation from CertiLean's Clight to Wasm open.
 
 ## What is trusted
 
@@ -148,7 +187,9 @@ lake env lean audit/Axioms.lean  # the axiom audit: only propext, Classical.choi
 lake exe certify <Module>        # a verdict and the theorems for each function of <Module>
 ```
 
-- `lake exe certify --json <Module>` prints the report as JSON.
+- `lake exe certify --json <Module>` prints the report as JSON. The checker looks for source files in
+  the working directory, `tests/`, then the pinned toolchain's `src/lean/`. For example, run
+  `lake exe certify --json --blockers Init.Data.Option.Basic` from the repository root.
 - With `--strict` it exits with 1 when a function isn't certified or the trust policy names anything beyond the three
   axioms.
 - `lake build` builds only the library, and the repository requires no other package. The assembly package builds on

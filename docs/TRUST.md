@@ -1,7 +1,7 @@
 # What is proved and what is trusted
 
 The theorems of this repository hold for stated programs and under stated premises, and they rest on a few things that
-no proof checks. Versions: Lean 4.35.0 (`lean-toolchain`), CompCert 3.18 (tag v3.18) for the transcribed Clight
+no proof checks. Versions: Lean 4.37.0 (`lean-toolchain`), CompCert 3.18 (tag v3.18) for the transcribed Clight
 semantics, and CompCert4Lean at commit 0aeaf3278af8, a Lean port of
 CompCert 3.17, for the assembly package.
 
@@ -61,6 +61,32 @@ functions do. Narrower scopes are the runtime `IsScalarRuntimeLayer.extend base`
 `GeneratedRuntime base`, the one runtime `EndToEnd.dispatcher` of the program, the program's initial memory only, or the
 contracts assumed of the big-number functions.
 
+## Closed decision procedures
+
+`certified_decide` first requests a total claim from the ordinary certifier. The additional
+[replay proof](../CertiLean/EndToEnd/Replay.lean) checks a closed entry in the linked Clight
+program. `Replay.check` looks up the entry and initializes the globals. `Replay.total` proves
+that all executions from this memory, with the recorded arguments at any call continuation,
+terminate and return the specified value. Each accepted step has a derivation and a unique
+successor, including calls of external functions. Fuel limits proof search. It adds no
+termination assumption to the theorem.
+
+[Heap replay](../CertiLean/EndToEnd/ReplayHeap.lean) uses the program's dispatcher.
+[Literal replay](../CertiLean/EndToEnd/ReplayLiteral.lean) uses `Replay.literalRuntime`.
+It reuses the string contracts and checks the canonical decimal representation of large
+natural literals. The [numeric model](../CertiLean/EndToEnd/ReplayNat.lean) gives large signed
+and unsigned results a fresh block with a reference count, an MPZ tag and a variable-length
+little-endian payload. `mpzMemory_sound` proves freshness and readback. `buildNat_sound`,
+`buildInt_sound` and `decimalCall` relate the checks to the runtime contracts. The payload
+models the integer abstractly. GMP's physical layout remains outside the proof. The
+release model adds the exclusive string case from [Lean 4.37's runtime](https://github.com/leanprover/lean4/blob/v4.37.0/src/runtime/object.cpp#L404-L406).
+`releaseCall` proves that the original dispatcher releases still hold in this model.
+The C++ implementations remain outside the proof.
+
+The kernel checks the replay equation once and checks the proposed output against the Lean root.
+The result is a proof of the proposition. The separate assembly bridge needs its own entry,
+compilation and runtime proofs.
+
 ## Premises
 
 A premise is part of a theorem's statement. Nothing discharges it for you, and certify lists it.
@@ -106,7 +132,7 @@ A premise is part of a theorem's statement. Nothing discharges it for you, and c
 
 Each item is assumed, not proved, by the results above.
 
-- **Lean's kernel and three axioms.** The kernel of Lean 4.35.0 checks every theorem of the library and of the
+- **Lean's kernel and three axioms.** The kernel of Lean 4.37.0 checks every theorem of the library and of the
   assembly package, and the only axioms they use are `propext`, `Classical.choice` and `Quot.sound`
   (`Tactic.Axioms.defaultAllowed`, checked by `audit/Axioms.lean` for every constant under `CertiLean` in the
   library and in the tests it imports, and in the build of the package by `#assert_axioms` in `CertiLean.Axioms`,

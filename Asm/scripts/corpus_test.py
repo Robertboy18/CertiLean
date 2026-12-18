@@ -260,6 +260,8 @@ def enum_out(base, later):
 
 class Last(unittest.TestCase):
     def setUp(self):
+        self.addCleanup(setattr, corpus, 'NAMESPACE', corpus.NAMESPACE)
+        corpus.NAMESPACE = 'CertiLeanAsm.Corpus'
         corpus.LEAN = BASE
 
     def test_call(self):
@@ -352,7 +354,7 @@ class Read(unittest.TestCase):
         self.root = tempfile.mkdtemp()
         shutil.copy(os.path.join(corpus.ROOT, 'lean-toolchain'), self.root)
         os.makedirs(os.path.join(self.root, 'scripts'))
-        os.makedirs(os.path.join(self.root, 'CertiLean', 'Witness', 'Corpus'))
+        os.makedirs(os.path.join(self.root, 'CertiLeanAsm', 'Witness', 'Corpus'))
         with open(os.path.join(self.root, 'scripts', 't.tsv'), 'w') as f:
             f.write('group\tmodule\tfunction\ttypes\tshort\nT\tInit.Data.Ord.Basic\tOrdering.isLE\t'
                     'Ordering\tisLE\n')
@@ -363,7 +365,7 @@ class Read(unittest.TestCase):
         r = corpus.declared()[0]
         self.src = '\n'.join(['-- a module', '', corpus.witness(r), '', corpus.witness(r, second=True),
                               '']).split('\n')
-        with open(os.path.join(self.root, 'CertiLean', 'Witness', 'Corpus', 'T.lean'), 'w') as f:
+        with open(os.path.join(self.root, 'CertiLeanAsm', 'Witness', 'Corpus', 'T.lean'), 'w') as f:
             f.write('\n'.join(self.src))
 
     def tearDown(self):
@@ -404,7 +406,7 @@ class Scratch(unittest.TestCase):
         globs = [g for l in re.findall(r'^globs = \[(.*)\]$', text, re.M)
                  for g in re.findall(r'"([^"]+)"', l)]
         self.assertTrue(globs)
-        self.assertTrue(covers('CertiLean.+', 'CertiLeanAsm.Witness.Corpus.Probe.Bool'))
+        self.assertTrue(covers('CertiLeanAsm.+', 'CertiLeanAsm.Witness.Corpus.Probe.Bool'))
         for name in ('Bool', 'RandomBool', 'Theorems', 'Deprecated'):
             path, module = corpus.scratch(name)
             # `read` finds the source of a module from its name
@@ -432,15 +434,15 @@ class Existing(unittest.TestCase):
         saved = corpus.ROOT
         root = tempfile.mkdtemp()
         try:
-            os.makedirs(os.path.join(root, 'CertiLean', 'Witness'))
-            with open(os.path.join(root, 'CertiLean', 'Certify.lean'), 'w') as f:
+            os.makedirs(os.path.join(root, 'CertiLeanAsm', 'Witness'))
+            with open(os.path.join(root, 'CertiLeanAsm', 'Certify.lean'), 'w') as f:
                 f.write('')
             text = ['computes_witness A.a', '  (call := a 1)', '',
                     '/-- error: computes_witness: `every`: a premise -/', '#guard_msgs in',
                     'computes_witness A.b', '  (call := b 2)', '',
                     '/-- error: computes_witness: no return theorem -/', '#guard_msgs in',
                     'computes_witness A.c', '  (call := c 3)', '']
-            with open(os.path.join(root, 'CertiLean', 'Witness', 'A.lean'), 'w') as f:
+            with open(os.path.join(root, 'CertiLeanAsm', 'Witness', 'A.lean'), 'w') as f:
                 f.write('\n'.join(text))
             corpus.ROOT = root
             instances = corpus.existing()[1]
@@ -459,10 +461,10 @@ class Front(unittest.TestCase):
                       corpus.LEAN)
         self.root = tempfile.mkdtemp()
         shutil.copy(os.path.join(corpus.ROOT, 'lean-toolchain'), self.root)
-        for d in (('scripts',), ('CertiLean', 'Witness', 'Corpus')):
+        for d in (('scripts',), ('CertiLeanAsm', 'Witness', 'Corpus')):
             os.makedirs(os.path.join(self.root, *d))
         corpus.ROOT = self.root
-        corpus.FRONTDIR = os.path.join(self.root, 'CertiLean', 'FrontEnd', 'Witness', 'Corpus')
+        corpus.FRONTDIR = os.path.join(self.root, 'CertiLeanAsm', 'FrontEnd', 'Witness', 'Corpus')
         corpus.DECLARED = os.path.join(self.root, 'scripts', 't.tsv')
         corpus.OUT = os.path.join(self.root, 'scripts', 't.out.tsv')
         corpus.NAMESPACE, corpus.LEAN = 'CertiLeanAsm.Corpus', BASE
@@ -492,7 +494,7 @@ class Front(unittest.TestCase):
 
     def test_generated_pin_absence_imports_owner_and_keeps_witnesses(self):
         corpus.LEAN = '4.37'
-        target = os.path.join(self.root, 'CertiLean', 'Witness', 'Corpus')
+        target = os.path.join(self.root, 'CertiLeanAsm', 'Witness', 'Corpus')
         previous = corpus.OUTDIR
         corpus.OUTDIR = target
         try:
@@ -530,9 +532,9 @@ class Front(unittest.TestCase):
             'certify': CERTIFY, 'witness': 'ok', 'last': 'ok',
             'probe': 'error: computes_witness: (row := probe) but the call Ordering.isLE Ordering.lt '
                      'has the row uint8'}})
-        with open(os.path.join(self.root, 'CertiLean', 'Certify.lean'), 'w') as f:
+        with open(os.path.join(self.root, 'CertiLeanAsm', 'Certify.lean'), 'w') as f:
             f.write('')
-        with open(os.path.join(self.root, 'CertiLean', 'Witness', 'Corpus', 'T.lean'), 'w') as f:
+        with open(os.path.join(self.root, 'CertiLeanAsm', 'Witness', 'Corpus', 'T.lean'), 'w') as f:
             f.write('')
         # the front-end module of a listed module must exist
         with self.assertRaises(SystemExit):
@@ -550,8 +552,11 @@ class Front(unittest.TestCase):
                  ('Z.lean',):
                  'import CertiLean.Certify\n/-!\nimport CertiLeanAsm.Witness.Corpus.T\n-/\n'
                  'def z := 0\nimport CertiLeanAsm.FrontEnd.Witness.X\n'}
+        # The indirect importer still lives under the old package name.
+        os.makedirs(os.path.join(self.root, 'CertiLean'))
         for parts, text in files.items():
-            with open(os.path.join(self.root, 'CertiLean', *parts), 'w') as f:
+            package = 'CertiLeanAsm' if parts[0] == 'FrontEnd' else 'CertiLean'
+            with open(os.path.join(self.root, package, *parts), 'w') as f:
                 f.write(text)
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):

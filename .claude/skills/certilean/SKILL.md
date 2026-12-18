@@ -15,13 +15,13 @@ The rules for changes are in [AGENTS.md](../../../AGENTS.md); read it first. Thi
 ## Set up (once)
 
 ```bash
-lake build                       # the library (Lean 4.35.0 via elan, no Mathlib)
+lake build                       # the library (Lean 4.37.0 via elan, no Mathlib)
 lake test                        # the regression tests
 lake exe certify <Module>        # a verdict for every function of a module of this package
 ```
 
-The package (`Asm/`) also needs CompCert4Lean: [Asm/README.md](../../../CertiLean/README.md) and
-[Asm/PORTING.md](../../../CertiLean/PORTING.md).
+The package (`Asm/`) also needs CompCert4Lean: [Asm/README.md](../../../Asm/README.md) and
+[Asm/PORTING.md](../../../Asm/PORTING.md).
 
 ## Certify a function
 
@@ -39,8 +39,10 @@ certilean addOne
 ```
 
 The theorems land under `addOne.certified` (`refines` at level (1), `total` at level (3) when it gets there). For a
-closed decidable goal, `by certified_decide` proves it from the certified C of `decide p`; it fails with certify's
-reason instead of falling back to `native_decide`.
+closed decidable goal, `by certified_decide` proves it from the certified C of `decide p`.
+It tries the ordinary total-correctness routes first. The additional Clight replay route checks
+the function in the linked program under a modeled runtime from the program's initial memory.
+See [decision procedures](../../../docs/COVERAGE.md#decision-procedures) for the precise scope.
 
 **Reading a verdict.** `lake exe certify --json --blockers <Module>` gives every function a status, its `premises`
 (assumptions about the entry state, such as `CountsReady entry`, that the claim still carries), its `level1Scope`

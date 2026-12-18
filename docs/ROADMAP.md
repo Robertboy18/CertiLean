@@ -33,50 +33,51 @@ CompCert4Lean's that it rests on (H1, `ClightAgrees`) is proved for every checke
    oracles of the certificate), so `behaves` and `computes` hold there with no premise at all. `every`, the form at
    every argument, still takes the compile equation as a premise at each argument.
 6. **More of Init and Std.** The corpus (declared in `Asm/scripts/corpus.tsv`; `scripts/corpus.py` generates its
-   modules and `corpus.md`) covers the 249 functions and constants that certify proves at level (3) without a `lean.h` row, and `computes` holds at 248.
-   It grows with Track 2.
+   modules and `corpus.md`) is a separate sample. [Asm/README.md](../Asm/README.md) records 248 assembly
+   examples at the baseline and 246 retained targets in 4.37 source. Cover the cold call
+   to `lean_obj_once_cold` on the `.night` path and restore its witness.
 
 Building the package needs CompCert4Lean from its authors; [Asm/README.md](../Asm/README.md) and
 [Asm/PORTING.md](../Asm/PORTING.md) say how.
 
 ## Track 2: more of what Lean's compiler emits
 
-We ran `lake exe certify` on Lean 4.35.0's Init and Std, about 16,000 functions: about 1,650 are certified at level (1),
-about 2,900 more under a premise about the entry state, and about 560 at level (3). `lake exe certify --json --blockers
-<Module>` gives every function it doesn't certify a phase and a reason, and every node a blocker class, so you can see
-what stops a function of yours. Most items below come with a test whose pinned rejection would turn into a certified
-verdict; that's the check.
+The [Lean 4.37.0 census](COVERAGE.md) counts 2,930 green entries (564 at level 3), 2,218 amber and 6,569 red.
+Start with the functions that share one premise or one set of blocker classes. Check the resulting verdicts
+with `lake exe certify --json --blockers <Module>`. A blocker is a diagnostic for the module route and a
+single class can cover several calls.
 
-- **A census** (good first, for the script). A small script that reads a directory of `--json --blockers` reports and
-  prints counts by status, phase, reason, blocker class and scope. Then publish the Init and Std reports it reads, so
-  the numbers above are reproducible and each item below gets a count.
-- **Calls into other modules.** A function of another module is an external declaration in the caller's C file.
-  *Done when* `certilean callTag` in `tests/CertiLeanTest/Certify/LinkCaller.lean` is certified.
-- **`Nat` and `Int` arithmetic and other externs.** Calls of `Nat.add`, `Nat.sub`, `Int.add`, `Int.sub` and `Int.mul`
-  are certified on the contract route, with the big paths of `lean.h` as contracts (`addSome`, `natSum` and the
-  `Int` tests are certified). Left: `Nat.mul`, whose `lean_nat_mul` the lowering doesn't define yet, `Int.neg` and the
-  other `Int` operations, and source steps for the externs that have none. *Done when* `mulOf`
-  (`tests/CertiLeanTest/Certify/NatArith.lean`) and `negOf` (`tests/CertiLeanTest/Certify/IntArith.lean`) are
-  certified.
-- **Reference counting.** The release cascade through `lean_del_core` is proved on heaps whose counts cover the
-  references (`CertiLean.Runtime.ReleaseReady`). Left: a validator node for nonpersistent `dec` that uses it.
-  *Done when* `pickSome` (`tests/CertiLeanTest/Certify/LineModuleWord.lean`) is certified.
+- **A census.** [The script](../audit/corpus/census.py) recounts the published pages and summarizes raw
+  reports separately. Publish the per-module reports and the inclusion rules so the selection can also be audited.
+- **Calls into other modules.** The tests in `tests/CertiLeanTest/Certify/LinkImportCall.lean` prove the
+  imported call of `tagByte` and check its target. Integrate the external call into the body validator and
+  search. The acceptance test is `certilean callTag` in `LinkCaller.lean`.
+- **Arithmetic and other externs.** `NatArith.lean` and `IntArith.lean` now certify `mulOf` on naturals and
+  `negOf` on integers under runtime contracts. Extend the coverage of external calls and prove the
+  remaining runtime contracts. Check the scope reported for callers that combine arithmetic with once reads.
+- **Reference counting.** `LineModuleWord.lean` now certifies `pickSome` via `CoveredEntryRefines`.
+  Extend checked decrements to more combinations of branches and closure calls, including the tree queries
+  in [the census](COVERAGE.md).
 - **Join points and jumps on the validator routes.** The framed steps exist. *Done when* the `jp` and `jmp` exemptions
   of the coverage inventory (`tests/CertiLeanTest/Coverage/Inventory.lean`) are gone.
 - **Object fields.** Field projections under the dispatcher profile and in the arms of object cases. *Done when*
   `fstOf` (`tests/CertiLeanTest/Residual/Open.lean`) is certified without a tactic.
 - **Scalar fields, `isShared`, `setTag` and in-place `oset`.** *Done when* these constructors meet the validator and
   framed requirements of the coverage inventory.
-- **Closures and partial applications.** Under- and over-application, shared closures and `lean_apply_m`. *Done when*
-  `addBoxed` (`tests/CertiLeanTest/Certify/CountedPap.lean`) is certified.
+- **Closures and partial applications.** `CountedPap.lean` now certifies `addBoxed` at the arity of
+  `Nat.add._boxed`. Cover the application of a closure in the validator, including under- and
+  over-application. Track the `LetValue.fvar` exemptions in `Coverage/Inventory.lean`.
 - **Wider `cases`, string literals and big `Nat` literals.** *Done when* `wide`
   (`tests/CertiLeanTest/Certify/TotalNat.lean`) is certified.
+- **Closed decision procedures.** [Checked replay](COVERAGE.md#decision-procedures) handles a
+  finite path through a linked Clight program from initial memory. Extend the supported runtime
+  operations with functional contracts and check proof cost as the path grows.
 - **Recursion.** Structural recursion on the call route, non-tail recursion and self calls on the validator routes
   (`tests/CertiLeanTest/Certify/Recursion.lean`).
 - **`partial_fixpoint` definitions.** A level (2) claim at Clight against the fixpoint equation, for `still` or `search`
   in `tests/CertiLeanTest/Certify/Recursion.lean`.
-- **Ground and `[init]` declarations.** A claim about the module initializer. *Done when* `farewell`
-  (`tests/CertiLeanTest/Certify/Ground.lean`) is certified.
+- **Ground and `[init]` declarations.** `Ground.lean` now proves `farewell.certified.groundRefines` for
+  the reconstructed initial memory. Prove that the module initializer establishes the required global state.
 - **`Float` and `Float32`.** The `lean.h` operations of both formats and eight casts are certified at level (3)
   through their `lean.h` rows. A function with float parameters or a float result of its own isn't yet: the
   fragments and the readback don't take floats. *Done when* `floatIdentity` (`tests/CertiLeanTest/Certify/Certify.lean`) is certified.
@@ -134,8 +135,8 @@ verdict; that's the check.
 
 - **Root imports** (good first). A check that fails when a module under `CertiLean/` is imported neither by another
   library module nor by `CertiLean.lean`, since the axiom audit reaches the library only through `import CertiLean`.
-- **Axioms of the tests' own theorems** (good first). 107 lines in 14 files under `tests/` start with a bare
-  `#print axioms`. Guard them with `#guard_msgs` or replace them with `#assert_axioms`.
+- **Axioms of the tests' own theorems.** Review the `#print axioms` lines under `tests/`.
+  Guard any bare ones with `#guard_msgs` or replace them with `#assert_axioms`.
 
 ## Good first tasks
 
@@ -143,7 +144,7 @@ Small, self-contained, and each with a check you can run locally:
 
 - **Guard the tests' bare `#print axioms` lines** (Track 4).
 - **The root imports check** (Track 4).
-- **The census script** (Track 2).
+- **Reproduce the census totals** and check the report selection (Track 2).
 - **certify on modules from other packages** (Track 2).
 - **`malloc` and `free` as external calls** (Track 1, item 1): two forward theorems with clear statements.
 
